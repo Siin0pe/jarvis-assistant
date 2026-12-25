@@ -131,7 +131,7 @@
     cursor: not-allowed;
   }
 
-  /* The onboarding's « Continuer » before the download ends. */
+  /* A disabled button: no outline, a flat face. */
   .button:disabled::before,
   .button[aria-disabled="true"]::before {
     border-color: transparent;

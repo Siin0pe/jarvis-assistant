@@ -106,7 +106,7 @@ At microphone pace (`--paced`, at rest), on the corpus `ab`: one real meeting ex
 | Silero v6 | 1.9 % | 4.2 % | 0.56 / 1.15 ms | 1.4 |
 | TEN | 2.2 % | 4.1 % | 0.67 / 1.22 ms | 1.1 |
 
-About 2 % of one core, 0.5 % of the 4-core machine: within ENF-02's 3 % at rest, with room for capture and the wake word. The bench's own threads (the resource monitor, the frame pacing) are in these figures; `jarvis-voice`'s `examples/vad_cpu.rs`, which runs the detector alone, measured 0.7 % of one core for Silero v5 (JAR-93). A paced frame costs more than an unpaced one (0.56 ms against 0.23 ms for v6): the processor idles and cools its caches between frames.
+About 2 % of one core, 0.5 % of the 4-core machine: within ENF-02's 3 % at rest, with room for capture and the wake word. The bench's own threads (the resource monitor, the frame pacing) are in these figures; `jarvis-voice`'s `examples/vad_cpu.rs` (removed; last in commit `9e2ca7d0`), which ran the detector alone, measured 0.7 % of one core for Silero v5 (JAR-93). A paced frame costs more than an unpaced one (0.56 ms against 0.23 ms for v6): the processor idles and cools its caches between frames.
 
 ## Reproduce
 

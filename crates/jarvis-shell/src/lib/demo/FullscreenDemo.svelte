@@ -6,12 +6,12 @@
   // before the fixture's `turn.started` (`typed_stop`). Commands go
   // nowhere: the replay plays the core's answer. Dev only.
   import { onDestroy } from "svelte";
-  import type { Send } from "../bridge/send";
   import { filesOf } from "../fullscreen/answer/request";
   import { Navigator } from "../nav/navigator.svelte";
   import type { EventEnvelope } from "../protocol/EventEnvelope";
   import Fullscreen from "../screens/Fullscreen.svelte";
   import type { HudStore } from "../stores/hud.svelte";
+  import { announced } from "./announce";
   import { replayFixture } from "./fixtureReplay";
   import { parseDemoParams } from "./params";
 
@@ -26,7 +26,7 @@
   let destroyed = false;
 
   const nav = new Navigator({ reduce: async () => {}, restore: async () => {}, reduced: async () => false });
-  const send: Send = async () => ({ status: "accepted" });
+  const send = announced(async () => ({ status: "accepted" }));
 
   void (async () => {
     const params = parseDemoParams(location.search);

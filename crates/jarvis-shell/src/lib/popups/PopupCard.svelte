@@ -17,13 +17,15 @@
     view: PopupView;
     /** The HUD's clock, in ms. */
     nowMs: number;
+    /** The calendar's time, in ms since the epoch. */
+    calendarMs: number;
     /** The system's preference or the core's setting (ENF-07). */
     reducedMotion: boolean;
     send: Send;
     onclose: (id: string) => void;
   }
 
-  let { view, nowMs, reducedMotion, send, onclose }: Props = $props();
+  let { view, nowMs, calendarMs, reducedMotion, send, onclose }: Props = $props();
 
   const motion = $derived(
     frameMotion({ openedAtMs: view.shownAtMs, closedAtMs: view.closedAtMs }, nowMs, reducedMotion),
@@ -63,6 +65,7 @@
       {send}
       {motion}
       {nowMs}
+      {calendarMs}
       shownAtMs={view.shownAtMs}
       {reducedMotion}
       {privacy}

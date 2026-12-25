@@ -84,6 +84,7 @@ impl TurnText {
             }
             EngineEvent::Speed(_)
             | EngineEvent::ToolSlow(_)
+            | EngineEvent::ToolAwaitsUser(_)
             | EngineEvent::ToolProgress { .. }
             | EngineEvent::ToolResult { .. } => String::new(),
         }
@@ -246,6 +247,11 @@ impl Relay {
                         .announce(wait, speech, &slow_text, last_call.take())
                         .await;
                 }
+            }
+            EngineEvent::ToolAwaitsUser(awaited) => {
+                wait.hush();
+                self.dismiss_wait(wait_notice);
+                *wait_notice = Some(PendingWait::shown(log, awaited, last_call.take()));
             }
             EngineEvent::ToolUse(call) => {
                 // Kept to dismiss a ToolSlow notice on ToolResult; `call` moves into `on_tool_use`.

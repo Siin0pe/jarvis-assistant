@@ -14,10 +14,6 @@ fn text_of(path: &Path) -> &str {
     path.to_str().expect("the fixture path is UTF-8")
 }
 
-fn plan(edit: Edit) -> EditPlan {
-    EditPlan { edits: vec![edit] }
-}
-
 fn replace(find: &str, replace: &str) -> Edit {
     Edit::Replace {
         find: find.to_owned(),
@@ -57,12 +53,12 @@ fn a_replacement_is_a_tracked_change_in_the_original_formatting() {
         fixture::write(dir.path(), &fixture::document(body)).expect("the fixture is written");
     let report = edit_at(
         text_of(&path),
-        &plan(replace("le", "un")),
+        &replace("le", "un"),
         &CancellationToken::new(),
         DATE.to_owned(),
     )
-    .expect("the plan applies");
-    assert_eq!(report, ["Replaced every occurrence of \"le\".".to_owned()]);
+    .expect("the edit applies");
+    assert_eq!(report, "Replaced every occurrence of \"le\".");
     assert_eq!(
         read(text_of(&path)).expect("the document reads"),
         "Bonjour un monde"
@@ -98,11 +94,11 @@ fn a_replacement_splits_a_run_and_keeps_each_piece_of_formatting() {
         fixture::write(dir.path(), &fixture::document(body)).expect("the fixture is written");
     edit_at(
         text_of(&path),
-        &plan(replace("jour", "X")),
+        &replace("jour", "X"),
         &CancellationToken::new(),
         DATE.to_owned(),
     )
-    .expect("the plan applies");
+    .expect("the edit applies");
     assert_eq!(
         read(text_of(&path)).expect("the document reads"),
         "BonX le monde"
@@ -134,11 +130,11 @@ fn a_replacement_spanning_two_runs_deletes_each_with_its_own_formatting() {
         fixture::write(dir.path(), &fixture::document(body)).expect("the fixture is written");
     edit_at(
         text_of(&path),
-        &plan(replace("Bonjour", "Salut")),
+        &replace("Bonjour", "Salut"),
         &CancellationToken::new(),
         DATE.to_owned(),
     )
-    .expect("the plan applies");
+    .expect("the edit applies");
     assert_eq!(read(text_of(&path)).expect("the document reads"), "Salut");
     let xml = String::from_utf8(fixture::part(&path, WORD_PART).expect("the fixture is read"))
         .expect("the part is UTF-8");
@@ -168,7 +164,7 @@ fn a_text_that_is_not_found_is_refused_and_the_file_is_unchanged() {
     let before = std::fs::read(&path).expect("the fixture reads");
     let error = edit_at(
         text_of(&path),
-        &plan(replace("absent", "new")),
+        &replace("absent", "new"),
         &CancellationToken::new(),
         DATE.to_owned(),
     )
@@ -191,13 +187,13 @@ fn an_insert_adds_a_tracked_paragraph_before_the_section_properties() {
         fixture::write(dir.path(), &fixture::document(body)).expect("the fixture is written");
     edit_at(
         text_of(&path),
-        &plan(Edit::Insert {
+        &Edit::Insert {
             text: "Fin".to_owned(),
-        }),
+        },
         &CancellationToken::new(),
         DATE.to_owned(),
     )
-    .expect("the plan applies");
+    .expect("the edit applies");
     assert_eq!(
         read(text_of(&path)).expect("the document reads"),
         "Début\nFin"
@@ -228,15 +224,15 @@ fn a_format_is_tracked_and_keeps_the_previous_properties() {
     .expect("the fixture is written");
     let report = edit_at(
         text_of(&path),
-        &plan(Edit::Format {
+        &Edit::Format {
             find: "old".to_owned(),
             format: bold(),
-        }),
+        },
         &CancellationToken::new(),
         DATE.to_owned(),
     )
-    .expect("the plan applies");
-    assert_eq!(report, ["Formatted 2 occurrence(s) of \"old\".".to_owned()]);
+    .expect("the edit applies");
+    assert_eq!(report, "Formatted 2 occurrence(s) of \"old\".");
     assert_eq!(
         read(text_of(&path)).expect("the document reads"),
         "old\nold"
@@ -267,11 +263,11 @@ fn the_other_parts_of_the_package_are_kept() {
     let before = fixture::part(&path, "[Content_Types].xml").expect("the fixture is read");
     edit_at(
         text_of(&path),
-        &plan(replace("Bonjour", "Salut")),
+        &replace("Bonjour", "Salut"),
         &CancellationToken::new(),
         DATE.to_owned(),
     )
-    .expect("the plan applies");
+    .expect("the edit applies");
     assert_eq!(
         fixture::part(&path, "[Content_Types].xml").expect("the fixture is read"),
         before
@@ -291,7 +287,7 @@ fn a_cancelled_edit_writes_nothing() {
     cancel.cancel();
     let error = edit_at(
         text_of(&path),
-        &plan(replace("Bonjour", "Salut")),
+        &replace("Bonjour", "Salut"),
         &cancel,
         DATE.to_owned(),
     )
@@ -326,24 +322,24 @@ fn a_written_document_keeps_its_exact_bytes() {
         font: Some("Calibri".to_owned()),
         ..Format::default()
     };
-    edit_at(
-        text_of(&path),
-        &EditPlan {
-            edits: vec![
-                replace("le", "un"),
-                Edit::Format {
-                    find: "monde".to_owned(),
-                    format,
-                },
-                Edit::Insert {
-                    text: "Fin".to_owned(),
-                },
-            ],
+    for change in [
+        replace("le", "un"),
+        Edit::Format {
+            find: "monde".to_owned(),
+            format,
         },
-        &CancellationToken::new(),
-        DATE.to_owned(),
-    )
-    .expect("the plan applies");
+        Edit::Insert {
+            text: "Fin".to_owned(),
+        },
+    ] {
+        edit_at(
+            text_of(&path),
+            &change,
+            &CancellationToken::new(),
+            DATE.to_owned(),
+        )
+        .expect("the edit applies");
+    }
     let xml = String::from_utf8(fixture::part(&path, WORD_PART).expect("the fixture is read"))
         .expect("the part is UTF-8");
     let expected = concat!(

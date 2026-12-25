@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { LAYOUT } from "./links";
-import { CHIPS_FROM_BOTTOM, stageOffset, stageScale } from "./stage";
+import { CHIPS_FROM_BOTTOM, PANEL_MIN_TOP, panelMaxHeight, panelTop, stageOffset, stageScale } from "./stage";
 
 describe("stageScale", () => {
   it("keeps the mockup's size once the core fits above the chips", () => {
@@ -49,5 +49,38 @@ describe("the bottom's room", () => {
       const coreBottom = (LAYOUT.coreTop + LAYOUT.coreSize) * stageScale(height) + stageOffset(height);
       expect(coreBottom).toBeLessThan(height - CHIPS_FROM_BOTTOM);
     }
+  });
+});
+
+describe("panelTop and panelMaxHeight", () => {
+  it("keep Sources and Activity at 181 px on screen at 960×600, 1280×800 and 1440×900", () => {
+    for (const height of [600, 800, 900]) {
+      const scale = stageScale(height);
+      const offset = stageOffset(height);
+      const top = panelTop(height);
+      const max = panelMaxHeight(height);
+      expect(top).toBeGreaterThan(LAYOUT.panelTop);
+      expect(top * scale + offset).toBeCloseTo(PANEL_MIN_TOP, 6);
+      expect(max).not.toBeNull();
+      expect((top + max!) * scale + offset).toBeCloseTo(height - CHIPS_FROM_BOTTOM, 6);
+    }
+    // At 960×600, 277 px sit above the bottom area, leaving 96 px under 181 px.
+    expect(panelMaxHeight(600)! * stageScale(600)).toBeCloseTo(96, 6);
+  });
+
+  it("leave the panels at the mockup's top from 991 px high and above", () => {
+    for (const height of [991, 1080, 1440]) {
+      const top = panelTop(height);
+      const max = panelMaxHeight(height);
+      expect(top).toBe(LAYOUT.panelTop);
+      expect(top * stageScale(height) + stageOffset(height)).toBeGreaterThanOrEqual(PANEL_MIN_TOP);
+      expect(max).not.toBeNull();
+      expect((top + max!) * stageScale(height) + stageOffset(height)).toBeCloseTo(height - CHIPS_FROM_BOTTOM, 6);
+    }
+  });
+
+  it("keep the mockup's top and no height cap before the window has a height", () => {
+    expect(panelTop(0)).toBe(LAYOUT.panelTop);
+    expect(panelMaxHeight(0)).toBeNull();
   });
 });

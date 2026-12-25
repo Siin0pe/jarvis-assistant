@@ -12,7 +12,7 @@ import type { Snapshot } from "./source";
 
 /**
  * Replaces in `state` what the snapshot carries: the listening state, the
- * model, the voice, the profile, the theme, the update, the settings, the
+ * model, the voice, the microphone's mode, the profile, the theme, the update, the settings, the
  * version that runs, the shortcuts, the notices, whether Jarvis speaks, the
  * first-launch journey, and the turn shown (the running one, else the last
  * one of the open conversation). The rest
@@ -28,6 +28,7 @@ export function reload(state: HudState, snapshot: Snapshot): void {
   if (snapshot.missed > 0) state.reloaded = { missed: snapshot.missed, atMs: tsMs };
   if (state.listen?.value !== status.listen) state.listen = { value: status.listen, sinceMs: tsMs };
   state.voiceOutput = status.voiceOutput;
+  state.voiceMode = status.voiceMode;
   state.profile = status.profile;
   state.model = status.model;
   state.modelRestarts += 1;

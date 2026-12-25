@@ -82,7 +82,7 @@ impl std::fmt::Debug for Reminders {
 impl Reminders {
     /// The reminders of `folder`, read at once so a file this build cannot
     /// use refuses the start.
-    fn open(folder: PathBuf, clock: Arc<dyn Clock>) -> Result<Self, RemindersError> {
+    pub(crate) fn open(folder: PathBuf, clock: Arc<dyn Clock>) -> Result<Self, RemindersError> {
         let state = Store::load(&folder)?;
         Ok(Self {
             folder,

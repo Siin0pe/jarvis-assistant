@@ -34,6 +34,15 @@ describe("the help names only keys that work", () => {
     ]);
   });
 
+  it("leaves out the keys a closed microphone does not answer", () => {
+    const wake = [{ action: "wake", keys: "Control+Space", state: "active" }] as const;
+    const actions = (mode: "listen" | "muted" | "ptt") => keyHints(wake, "windows", mode).map((h) => h.action);
+    const typed = ["Écrire une demande", "Passer en mode orbe"];
+    expect(actions("listen")).toEqual(["M'appeler", "Parler, touche maintenue", ...typed]);
+    expect(actions("ptt")).toEqual(["Parler, touche maintenue", ...typed]);
+    expect(actions("muted")).toEqual(typed);
+  });
+
   it("offers push to talk, held with Space in the window", () => {
     expect(keyHints(null, "linux")).toContainEqual({ keys: ["Espace"], action: "Parler, touche maintenue" });
   });

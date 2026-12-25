@@ -283,3 +283,9 @@ fn a_plugin_waits_too_when_the_connections_waiting_is_not_enough() {
     let (kept, _) = Deferred::split(&mut owners, specs, 32_768, 900);
     assert_eq!(names(&kept), ["ui.show", "files.tool", TOOLS_LOAD]);
 }
+
+#[test]
+fn a_context_above_32k_defers_tools_as_32k_does() {
+    assert_eq!(share(262_144), share(32_768));
+    assert!(share(8_192) < share(32_768));
+}

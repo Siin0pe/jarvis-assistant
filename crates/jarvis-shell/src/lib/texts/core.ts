@@ -13,6 +13,25 @@ export const coreTexts = {
   label: "État de Jarvis",
 } as const;
 
+/**
+ * What changes while the microphone does not listen by itself: cut, or in
+ * push to talk. The states it leaves out keep `coreTexts`' words.
+ */
+export const closedTexts = {
+  muted: {
+    rest: { title: "Micro coupé", caption: "Rétablis-le pour me parler" },
+    paused: { title: "En pause", caption: "Rétablis le micro pour reprendre" },
+    speaking: { title: "Je parle", caption: null },
+    waiting: { title: "J'attends ta réponse", caption: "Micro coupé : réponds sur la carte" },
+  },
+  ptt: {
+    rest: { title: "Au repos", caption: "Maintiens Espace pour parler" },
+    paused: { title: "En pause", caption: "Maintiens Espace pour reprendre" },
+    speaking: { title: "Je parle", caption: "Maintiens Espace pour m'interrompre" },
+    waiting: { title: "J'attends ta réponse", caption: "Dis « oui » ou « non », Espace maintenu" },
+  },
+} as const;
+
 /** The full screen's panels. */
 
 export const panelTexts = {

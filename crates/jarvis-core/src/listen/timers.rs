@@ -11,17 +11,18 @@ use tokio_util::sync::CancellationToken;
 
 use super::ListenController;
 use super::journal::{self, Marks};
-use super::schedule::{Bounds, Deadline, TRANSCRIPT_WAIT, Timers};
+use super::schedule::{Bounds, Deadline, Key, TRANSCRIPT_WAIT, Timers};
 use super::transition::{Request, Rest};
 
 impl ListenController {
     /// After an exchange: arms the return to rest in a conversation that
     /// listens, and the conversation's end unless it is paused; neither
-    /// while a turn or Jarvis's speech holds them off: their end arms them.
+    /// while a turn, Jarvis's speech or the push-to-talk key holds them off:
+    /// their end arms them.
     pub(super) fn arm_exchange(&self, timers: &mut Timers) {
         self.session_due.store(false, Ordering::Release);
         let state = self.state();
-        if timers.busy() {
+        if timers.busy() || timers.key == Key::Held {
             timers.auto_pause = None;
             timers.session_end = None;
             return;
@@ -37,7 +38,8 @@ impl ListenController {
 
     /// Arms `deadline` to fire `after` from now, replacing (and so
     /// cancelling) the one in place. A window armed ends the wait for a
-    /// transcript: the window hears it.
+    /// transcript: the window hears it. While the push-to-talk key is held,
+    /// the window has no timer: the release arms its end.
     pub(super) fn arm(&self, timers: &mut Timers, deadline: Deadline, after: Duration) {
         let now = tokio::time::Instant::now();
         let at = now + after;
@@ -47,6 +49,10 @@ impl ListenController {
                 opened: now,
                 ends: at,
             });
+            if timers.key == Key::Held {
+                timers.window = Some(CancellationToken::new().drop_guard());
+                return;
+            }
         }
         let cancel = CancellationToken::new();
         let token = cancel.clone();
@@ -85,6 +91,8 @@ impl ListenController {
             match deadline {
                 Deadline::Window => {
                     timers.window = None;
+                    // A voice that never answered the release.
+                    timers.key_settled();
                     let marks = Marks::of(&timers, tokio::time::Instant::now());
                     if timers.busy() {
                         // A turn or Jarvis's speech decides at its end.

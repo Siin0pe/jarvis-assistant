@@ -4,12 +4,13 @@
 use jarvis_protocol::{ChatMessage, Lang, MemoryItem, TurnContext};
 
 use super::skills::{LOAD_SKILL, SkillEntry};
-use crate::connections_tool::KnownConnection;
+use crate::connections_tool::{KnownConnection, LinkableAccount};
 use crate::plugins_tool::OffPlugin;
 
 mod asked_again;
 mod budget;
 mod messages;
+mod numbers;
 mod past_turn;
 mod request;
 
@@ -68,8 +69,21 @@ pub(crate) const CONNECTED_RULE: &str = "A request about a connected account goe
 account's own tools; when they are not offered yet, load them first with tools.load. To write or \
 send a mail, use them, not a mail template, unless the user names a template.\n";
 
+/// Introduces the accounts the user can link, or connect again: a request one of them serves
+/// gets it offered, never « I cannot » (ADR-0134).
+pub(crate) const LINKABLE: &str = "Accounts not connected: ";
+
+/// Follows the names after [`LINKABLE`].
+pub(crate) const LINKABLE_RULE: &str = ". When a request needs one (mails, agenda, Drive files), \
+never say you cannot: call connections.link, then go on.\n";
+
 /// The role line, before the system's name.
 const ROLE: &str = "You are Jarvis, a voice assistant running locally on the user's computer";
+
+/// Who made Jarvis, in the assistant's character: with nothing said of it, a
+/// small model names the company it guesses (« développée par Microsoft »,
+/// JAR-583).
+const CREATOR: &str = "Tony Stark created you, never a company.";
 
 /// The one rule on the answers' form.
 const BRIEF: &str = "You speak: keep answers brief.";
@@ -113,6 +127,7 @@ const PATH: &str = "A path may be a usual folder's name, alone or first: \"burea
 /// `agent/leak.rs` cuts an answer that copies a run of words from them.
 pub(crate) const FIXED_INSTRUCTIONS: &[&str] = &[
     ROLE,
+    CREATOR,
     BRIEF,
     ONLY_TOOL,
     NEVER_ANNOUNCE,
@@ -127,6 +142,8 @@ pub(crate) const FIXED_INSTRUCTIONS: &[&str] = &[
     CONNECTIONS,
     CONNECTIONS_RULE,
     CONNECTED_RULE,
+    LINKABLE,
+    LINKABLE_RULE,
     RECALLED,
 ];
 
@@ -145,6 +162,7 @@ pub(crate) fn system_prompt(
     off: &[OffPlugin],
     memories: &[MemoryItem],
     connections: &[KnownConnection],
+    linkable: &[LinkableAccount],
 ) -> Result<String, String> {
     // The turn's language: the request's for a spoken one, else the
     // setting. The voice reads the answer in it, so the model is not told
@@ -162,6 +180,7 @@ pub(crate) fn system_prompt(
     // hides the marks (`answer.ts`).
     let mut prompt = format!(
         "{ROLE} ({os}).\n\
+         {CREATOR}\n\
          Answer in {language}.\n\
          {BRIEF}\n\
          {ONLY_TOOL}\n\
@@ -222,6 +241,14 @@ pub(crate) fn system_prompt(
     if connections.iter().any(|known| known.connected) {
         prompt.push_str(CONNECTED_RULE);
     }
+    if !linkable.is_empty() {
+        prompt.push_str(LINKABLE);
+        for (index, account) in linkable.iter().enumerate() {
+            let separator = if index == 0 { "" } else { ", " };
+            prompt.extend([separator, account.name.as_str()]);
+        }
+        prompt.push_str(LINKABLE_RULE);
+    }
     if !memories.is_empty() {
         prompt.push_str(RECALLED);
         prompt.extend(
@@ -256,8 +283,9 @@ pub(crate) fn conversation(
     off: &[OffPlugin],
     memories: &[MemoryItem],
     connections: &[KnownConnection],
+    linkable: &[LinkableAccount],
 ) -> Result<Conversation, String> {
-    let system = system_prompt(context, skills, off, memories, connections)?;
+    let system = system_prompt(context, skills, off, memories, connections, linkable)?;
     let mut messages = vec![ChatMessage::System(system)];
     let mut history_turns = Vec::with_capacity(context.history.len());
     let request = input_text(&context.turn.input);
@@ -276,7 +304,7 @@ pub(crate) fn conversation(
         past_turn::push(&mut messages, past)?;
         history_turns.push(messages.len() - before);
     }
-    let mut parts = request_parts(&context.turn.input)?;
+    let mut parts = request_parts(&context.turn.input, context.turn.lang)?;
     if out_of_date {
         // Before the files, which are not out of date.
         parts.insert(1, text_part(EARLIER_ANSWERS));

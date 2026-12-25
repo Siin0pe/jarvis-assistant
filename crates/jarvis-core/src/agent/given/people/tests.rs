@@ -113,6 +113,8 @@ fn a_recipient_in_the_name_of_an_attached_file_was_not_given() {
         text: "Résume ce fichier.".to_owned(),
         attachments: AttachedFiles::try_from(vec!["/tmp/paul@example.com (1).pdf".to_owned()]).ok(),
     };
-    let messages = [ChatMessage::User(request_parts(&input).unwrap())];
+    let messages = [ChatMessage::User(
+        request_parts(&input, jarvis_protocol::Lang::Fr).unwrap(),
+    )];
     assert!(made_up(&to("paul@example.com"), &messages));
 }

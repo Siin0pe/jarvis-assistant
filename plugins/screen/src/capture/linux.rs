@@ -1,8 +1,8 @@
 //! Linux screen capture, a follow-up: the X11 grab and the `PipeWire`
 //! portal are not implemented yet, and the tool says so instead of guessing.
 
-use super::ports::Capturer;
-use crate::frame::{CaptureError, Frame};
+use super::ports::{Capturer, Shot};
+use crate::frame::CaptureError;
 use crate::screens::Display;
 use tokio_util::sync::CancellationToken;
 
@@ -19,7 +19,7 @@ impl Capturer for SystemCapturer {
         &self,
         _screen: &Display,
         _cancel: &CancellationToken,
-    ) -> Result<Frame, CaptureError> {
+    ) -> Result<Shot, CaptureError> {
         Err(CaptureError::Unavailable("Linux"))
     }
 }

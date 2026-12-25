@@ -1,8 +1,8 @@
-# ADR-0121: A Google account is linked in one click, with a client Jarvis's maintainers register once
+# ADR-0121: A Google account is linked without a key, with a client Jarvis's maintainers register once
 
 - Status: Proposed
 - Date: 2026-12-22
-- Ticket: JAR-420
+- Ticket: JAR-420; the one click amended by JAR-580
 - Replaces, in [ADR-0104](ADR-0104-connection-catalogue.md): « A Google entry signs in with the user's client »
 
 ## Context
@@ -17,13 +17,13 @@ Three facts, checked on 2026-12-22, shape the answer:
 
 ## Decision
 
-- **One Google client for Jarvis** (`CatalogueSignIn::ClientOfJarvis`), of type « Desktop app », registered once by the maintainers. The user clicks « Lier », signs in to Google in the browser, and sees no key.
+- **One Google client for Jarvis** (`CatalogueSignIn::ClientOfJarvis`), of type « Desktop app », registered once by the maintainers. The user chooses the service, reads what it opens, clicks « Se connecter », signs in to Google in the browser, and sees no key.
 - **The client is compiled into the official builds only.** The release workflow gives `JARVIS_GOOGLE_CLIENT_ID` and `JARVIS_GOOGLE_CLIENT_SECRET` from the repository's secrets, and `jarvis-plugins` reads them with `option_env!`. They are never in the repository nor in a log. A build without them compiles and works; the catalogue then leaves Google's servers out (`McpConnector::can_sign_in`), and one added by its address fails with `ClientMissing`.
 - **A server whose client is registered by hand is a `RegisteredServer`**: its origin, its client, the rights to ask, and what its sign-in page wants beyond OAuth. It is matched on the whole origin. Without kept tokens, `connect` asks for the sign-in and sends nothing.
 - **Each server asks its own rights**, those Google lists for its tools. Agenda and Gmail are linked separately.
 - **The sign-in asks `access_type=offline` and `prompt=consent`**: otherwise an account that signed in once may get no refresh token, and the user signs in again every hour.
 - **An error whose words mislead is explained** (`KnownFailure`, JAR-489). For an account made without a Gmail address, Google signs in, lists the tools, then answers « Gmail is not enabled for this Google Account » to every call; the model told the user to look for a setting. The server's description now holds what that error means, link an account that has a mailbox, and the model reads it after Google's words.
-- **The catalogue is shown** at the top of « Ajouter une connexion », each server with what it reads and changes, and its button.
+- **The catalogue is shown** under the field of « Ajouter une connexion ». A chosen server shows what it reads and changes before anything is added ([ADR-0103](ADR-0103-connections-in-functions.md)): a link in one click added the account before the user knew what it opened.
 
 ## Consequences
 

@@ -1,13 +1,7 @@
-// « Regarder l'écran » (`PopupEcran`): what the HUD draws while
-// the user chooses an area and Jarvis looks at it, as pure functions of the
-// HUD's clock, so the capture bench steps them frame by frame. What Jarvis
-// saw and answered comes from the screen plugin; the HUD only shows it.
-
-import type { LookMode } from "../../protocol/LookMode";
-import { cubicBezier } from "../motion";
-
-/** The modes, in the toolbar's order. */
-export const LOOK_MODES: readonly LookMode[] = Object.freeze(["zone", "window", "screen"]);
+// The screen look (`PopupEcran`): what the HUD draws around the area Jarvis
+// looked at, as pure functions of the HUD's clock, so the capture bench steps
+// them frame by frame. What Jarvis saw and answered comes from the screen
+// plugin; the HUD only shows it.
 
 /**
  * The selection's marching ants (`.sel` of `PopupEcran.dc.html`): dashes of
@@ -20,35 +14,4 @@ export function antsOffsetPx(nowMs: number, reducedMotion: boolean): number {
   if (reducedMotion) return 0;
   const phase = (((nowMs % ANTS.periodMs) + ANTS.periodMs) % ANTS.periodMs) / ANTS.periodMs;
   return phase * ANTS.travelPx;
-}
-
-/**
- * The scan line (`.scan`): it sweeps the area from top to bottom in 2.4 s on
- * `cubic-bezier(.5, 0, .5, 1)`, fading in over its first tenth and out over
- * its last, then starts again while Jarvis looks.
- */
-export const SCAN = Object.freeze({ periodMs: 2400, fade: 0.1, lineHeightPx: 2 });
-
-const scanEase = cubicBezier(0.5, 0, 0.5, 1);
-
-/** Where the scan line is: pixels from the area's top, and its opacity. */
-export interface ScanLine {
-  offsetPx: number;
-  opacity: number;
-}
-
-/**
- * The scan line `elapsedMs` after Jarvis started looking, over an area
- * `heightPx` tall; `null` before then and with `reducedMotion`, which shows
- * no line: a still line would read as part of the picture.
- */
-export function scanLine(elapsedMs: number, heightPx: number, reducedMotion: boolean): ScanLine | null {
-  if (reducedMotion || elapsedMs < 0) return null;
-  const p = (elapsedMs % SCAN.periodMs) / SCAN.periodMs;
-  // Each stretch between two keyframes of the mockup is eased on its own,
-  // as CSS does: the move has two (0 % and 100 %), the fade four.
-  let opacity = 1;
-  if (p < SCAN.fade) opacity = scanEase(p / SCAN.fade);
-  else if (p > 1 - SCAN.fade) opacity = 1 - scanEase((p - (1 - SCAN.fade)) / SCAN.fade);
-  return { offsetPx: Math.max(0, heightPx - SCAN.lineHeightPx) * scanEase(p), opacity };
 }

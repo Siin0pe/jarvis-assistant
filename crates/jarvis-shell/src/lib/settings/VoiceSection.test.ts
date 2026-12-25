@@ -21,6 +21,7 @@ const SETTINGS: CoreSettings = {
   autoPauseMs: 60000,
   followUpMs: 20000,
   wakeWord: true,
+  pushToTalk: false,
   inputDevice: null,
   voices: {},
   voiceOutput: true,
@@ -33,7 +34,9 @@ const SETTINGS: CoreSettings = {
   reducedMotion: false,
   showTelemetry: true,
   functionBar: "left",
+  display: { mode: "fullscreen", screen: null, resolution: null, windowSize: null },
   screenReading: "fast",
+  contextSize: "automatic",
   memory: true,
   shortcuts: { wake: "Control+Space", pause: "Control+Shift+KeyP", stop: "Control+Shift+KeyS" },
 };
@@ -175,6 +178,16 @@ describe("VoiceSection", () => {
     expect(last(sent, "settings.update")).toEqual({ type: "settings.update", settings: { ...SETTINGS, wakeWord: false } });
     expect(control<HTMLInputElement>(root, WAKE).checked).toBe(false);
     expect(root.textContent).toContain("Le raccourci réveille toujours Jarvis.");
+  });
+
+  it("turns push to talk on with settings.update, saying the name wakes nobody then", async () => {
+    const { send, sent } = core();
+    const { root } = await mounted(send);
+    toggle(control(root, "Appuyer pour parler"));
+    await settle();
+    expect(last(sent, "settings.update")).toEqual({ type: "settings.update", settings: { ...SETTINGS, pushToTalk: true } });
+    expect(control<HTMLInputElement>(root, "Appuyer pour parler").checked).toBe(true);
+    expect(root.textContent).toContain("Sans effet quand « Appuyer pour parler » est activé.");
   });
 
   it("cuts the voice with voice.output, the switch moving with the core's event", async () => {
@@ -319,7 +332,8 @@ describe("VoiceSection", () => {
     testButton(root).click();
     await settle();
     expect(sent.at(-1)).toEqual({ type: "voice.test", lang: "fr" });
-    expect(find(root, "[role=status].live").textContent?.trim()).toBe("");
+    expect(find(root, "[role=status].live").textContent?.trim()).toBe("Essai lancé : Jarvis dit une phrase avec cette voix.");
+    expect(find(root, "[role=status].live").querySelector(".problem")).toBeNull();
   });
 
   it("plays the sample of a voice still to download, and asks the core nothing", async () => {
@@ -344,12 +358,12 @@ describe("VoiceSection", () => {
     await settle();
     expect(played).toEqual(["pocket-tts-fr-estelle"]);
     expect(sent.filter((command) => command.type === "voice.test")).toEqual([]);
-    expect(find(root, "[role=status].live").textContent?.trim()).toBe("");
+    expect(find(root, "[role=status].live").textContent?.trim()).toBe("Essai lancé : Jarvis dit une phrase avec cette voix.");
 
     // A HUD without the voice's sample says the voice is not downloaded.
     testButton(root).click();
     await settle();
-    expect(find(root, "[role=status].live").textContent).toContain("Cette voix n'est pas encore téléchargée.");
+    expect(find(root, "[role=status].live").textContent?.trim()).toBe("Cette voix n'est pas encore téléchargée.");
     expect(sent.filter((command) => command.type === "voice.test")).toEqual([]);
   });
 
@@ -358,7 +372,7 @@ describe("VoiceSection", () => {
     const { root } = await mounted(send);
     testButton(root).click();
     await settle();
-    expect(find(root, "[role=status].live").textContent).toContain("Jarvis répond encore : réessaie après sa réponse.");
+    expect(find(root, "[role=status].live").textContent?.trim()).toBe("Jarvis répond encore : réessaie après sa réponse.");
   });
 
   it("says nothing of the voices while they load, and shows the chosen one as is when the list fails", async () => {

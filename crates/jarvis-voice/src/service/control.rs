@@ -10,15 +10,23 @@ use jarvis_protocol::{Lang, ListenState, RecognitionModel, TurnId, VoiceMode};
 use super::ports::LoadRecognizer;
 use crate::clock::Clock;
 
+/// The push-to-talk key.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub(super) struct Key {
+    pub(super) pressed: bool,
+    /// The number of its last press, as the core gave it.
+    pub(super) press: u32,
+}
+
 /// A change for the listening thread.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum Command {
-    /// `voice.set_mode`.
+    /// `VoiceLink::set_mode`.
     Mode(VoiceMode),
     /// `set_listen_state`.
     Listen(ListenState),
     /// `push_to_talk`.
-    PushToTalk(bool),
+    PushToTalk(Key),
     /// `CoreSettings::wake_word`: whether saying « Jarvis » wakes him.
     WakeWord(bool),
     /// Another microphone (`CoreSettings::input_device`).
@@ -92,10 +100,12 @@ impl Eq for Recognizer {}
 pub(super) struct Wanted {
     /// The microphone, `None` for the system default.
     pub(super) device: Option<String>,
-    /// `voice.set_mode`.
+    /// `VoiceLink::set_mode`.
     pub(super) mode: VoiceMode,
     /// `set_listen_state`.
     pub(super) listen: ListenState,
+    /// `push_to_talk`.
+    pub(super) key: Key,
     /// `CoreSettings::echo_cancellation`.
     pub(super) echo_cancellation: bool,
     /// `CoreSettings::wake_word`.

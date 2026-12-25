@@ -58,7 +58,7 @@ fn title(tool: &str, arguments: &Map<String, Value>, lang: Lang) -> String {
 
 /// Every argument, each on its line; the text of a mail last, after an
 /// empty line, as a mail reads.
-fn whole(arguments: &Map<String, Value>, lang: Lang) -> String {
+pub(super) fn whole(arguments: &Map<String, Value>, lang: Lang) -> String {
     let mut lines: Vec<String> = Vec::with_capacity(arguments.len() + 2);
     let rest = arguments
         .keys()

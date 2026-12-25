@@ -3,7 +3,9 @@
 
 use async_trait::async_trait;
 use jarvis_process::Child;
-use jarvis_protocol::{McpSession, PluginId, ProcessExit, ToolCall, ToolResult, ToolSpec, TurnId};
+use jarvis_protocol::{
+    CallObject, McpSession, PluginId, ProcessExit, ToolCall, ToolResult, ToolSpec, TurnId,
+};
 use rmcp::model::{CallToolRequestParams, CallToolResponse, CallToolResult};
 use rmcp::service::{RoleClient, RunningService, ServiceError};
 use rmcp::{ClientHandler, Peer};
@@ -11,6 +13,7 @@ use tokio::sync::watch;
 use tokio_util::sync::{CancellationToken, DropGuard};
 
 use crate::known_failure::{KnownFailure, explained};
+use crate::object_lookup::ObjectLookup;
 use crate::offered::Offered;
 use crate::{approval, convert, describe};
 
@@ -30,6 +33,8 @@ pub(crate) struct RmcpSession {
     known_failures: &'static [KnownFailure],
     /// The arguments the model was not given.
     offered: Offered,
+    /// How to read an object's name from the server before showing a card.
+    object_lookup: Option<ObjectLookup>,
     /// Sends the requests; usable from several calls at once.
     peer: Peer<RoleClient>,
     /// Set once by the watching task, when the server stopped.
@@ -69,6 +74,7 @@ impl RmcpSession {
             tools,
             known_failures: &[],
             offered: Offered::default(),
+            object_lookup: None,
             peer,
             exit,
             _stop_on_drop: stop.clone().drop_guard(),
@@ -85,6 +91,12 @@ impl RmcpSession {
     /// Refuses a call that uses an argument `offered` keeps from the model.
     pub(crate) fn with_offered(mut self, offered: Offered) -> Self {
         self.offered = offered;
+        self
+    }
+
+    /// Reads the name of an object before the permission card shows.
+    pub(crate) fn with_object_lookup(mut self, lookup: Option<ObjectLookup>) -> Self {
+        self.object_lookup = lookup;
         self
     }
 
@@ -206,23 +218,82 @@ impl McpSession for RmcpSession {
         &self.tools
     }
 
+    fn object_tool(&self, call: &ToolCall) -> Option<&'static str> {
+        self.object_lookup?.lookup_tool_for(&call.tool)
+    }
+
+    async fn object(
+        &self,
+        turn_id: &TurnId,
+        call: &ToolCall,
+        cancel: CancellationToken,
+    ) -> CallObject {
+        let Some(lookup) = self.object_lookup else {
+            return CallObject::Unneeded;
+        };
+        if lookup.lookup_tool_for(&call.tool).is_none() {
+            return CallObject::Unneeded;
+        }
+        if cancel.is_cancelled() {
+            return CallObject::Unknown;
+        }
+        let Some(params) = lookup.request(turn_id, call) else {
+            return CallObject::Unknown;
+        };
+        let result = tokio::select! {
+            biased;
+            () = cancel.cancelled() => return CallObject::Unknown,
+            response = self.peer.call_tool_once(params) => response,
+        };
+        match result {
+            Ok(CallToolResponse::Complete(done)) => lookup
+                .extract_name(&done)
+                .map_or(CallObject::Unknown, CallObject::Named),
+            Ok(_) => CallObject::Unknown,
+            Err(err) => {
+                let failure = describe::request(&err);
+                tracing::warn!(
+                    plugin_id = %self.plugin_id,
+                    server = %self.server,
+                    tool = %call.tool,
+                    failure,
+                    "could not read the object name before the card"
+                );
+                CallObject::Unknown
+            }
+        }
+    }
+
     async fn call(
         &self,
         turn_id: &TurnId,
         call: &ToolCall,
         cancel: CancellationToken,
     ) -> ToolResult {
-        let params = match convert::call_params(turn_id, call) {
-            Ok(params) => params,
-            Err(reason) => return convert::error_result(&call.id, reason),
-        };
-        if let Some(unshown) = self.offered.unshown(&call.tool, &call.arguments) {
-            let reason = format!(
-                "Nothing was done: `{unshown}` is not an argument of this tool here. Call it \
-                 again with its other arguments."
-            );
+        if self.offered.is_target(&call.tool) {
+            let reason = format!("Nothing was done: `{}` is not offered here.", call.tool);
             return convert::error_result(&call.id, reason);
         }
+        let params = match self.offered.translate(&call.tool, &call.arguments) {
+            Some(Ok(translated)) => {
+                convert::translated_params(turn_id, translated.tool, translated.arguments)
+            }
+            Some(Err(reason)) => return convert::error_result(&call.id, reason),
+            None => {
+                let params = match convert::call_params(turn_id, call) {
+                    Ok(params) => params,
+                    Err(reason) => return convert::error_result(&call.id, reason),
+                };
+                if let Some(unshown) = self.offered.unshown(&call.tool, &call.arguments) {
+                    let reason = format!(
+                        "Nothing was done: `{unshown}` is not an argument of this tool here. Call \
+                         it again with its other arguments."
+                    );
+                    return convert::error_result(&call.id, reason);
+                }
+                params
+            }
+        };
         let result = tokio::select! {
             // Dropping the request tells the server (`notifications/cancelled`).
             () = cancel.cancelled() => convert::error_result(&call.id, "the call was cancelled"),

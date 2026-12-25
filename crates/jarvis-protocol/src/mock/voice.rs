@@ -28,6 +28,7 @@ pub struct MockVoiceLink {
     levels: Mutex<bool>,
     level_sender: watch::Sender<VoiceLevels>,
     mode: Mutex<VoiceMode>,
+    mode_refused: Mutex<bool>,
     listen: Mutex<ListenState>,
     ptt: Mutex<bool>,
     sender: mpsc::UnboundedSender<VoiceEvent>,
@@ -52,6 +53,7 @@ impl Default for MockVoiceLink {
             levels: Mutex::default(),
             level_sender: watch::Sender::new(VoiceLevels::default()),
             mode: Mutex::new(VoiceMode::Listen),
+            mode_refused: Mutex::default(),
             listen: Mutex::new(ListenState::Idle),
             ptt: Mutex::default(),
             sender,
@@ -133,6 +135,12 @@ impl MockVoiceLink {
         *self.stops.lock()
     }
 
+    /// Makes every `set_mode` fail, or work again, as a voice chain whose
+    /// device is lost would.
+    pub fn refuse_modes(&self, refused: bool) {
+        *self.mode_refused.lock() = refused;
+    }
+
     /// Current microphone mode.
     #[must_use]
     pub fn mode(&self) -> VoiceMode {
@@ -196,6 +204,9 @@ impl VoiceLink for MockVoiceLink {
     }
 
     async fn set_mode(&self, mode: VoiceMode) -> Result<(), VoiceError> {
+        if *self.mode_refused.lock() {
+            return Err(VoiceError::Device("the mock refuses the mode".to_owned()));
+        }
         *self.mode.lock() = mode;
         Ok(())
     }
@@ -204,7 +215,7 @@ impl VoiceLink for MockVoiceLink {
         *self.listen.lock() = state;
     }
 
-    async fn push_to_talk(&self, pressed: bool) {
+    async fn push_to_talk(&self, pressed: bool, _press: u32) {
         *self.ptt.lock() = pressed;
     }
 

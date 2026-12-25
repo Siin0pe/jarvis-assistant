@@ -3,7 +3,7 @@
 
 use serde::Deserialize;
 
-use crate::edit::{Edit, EditPlan};
+use crate::edit::Edit;
 use crate::error::OfficeError;
 use crate::excel::{Area, CellContent, CellValue, CellWrite, check_cell, check_range};
 use crate::format::Format;
@@ -53,14 +53,14 @@ enum Action {
 }
 
 impl EditArgs {
-    /// The plan these arguments ask for.
+    /// The change these arguments ask for.
     ///
     /// # Errors
     ///
     /// [`OfficeError::Invalid`] when the action's own argument is missing,
     /// blank where it must not be, or not a usable format.
-    pub(crate) fn plan(self) -> Result<EditPlan, OfficeError> {
-        word_plan(self.action, self.find, self.replace, self.text, self.format)
+    pub(crate) fn plan(self) -> Result<Edit, OfficeError> {
+        word_change(self.action, self.find, self.replace, self.text, self.format)
     }
 }
 
@@ -92,24 +92,24 @@ pub(crate) struct FileEditArgs {
 }
 
 impl FileEditArgs {
-    /// The plan these arguments ask for.
+    /// The change these arguments ask for.
     ///
     /// # Errors
     ///
     /// As [`EditArgs::plan`].
-    pub(crate) fn plan(self) -> Result<EditPlan, OfficeError> {
-        word_plan(self.action, self.find, self.replace, self.text, self.format)
+    pub(crate) fn plan(self) -> Result<Edit, OfficeError> {
+        word_change(self.action, self.find, self.replace, self.text, self.format)
     }
 }
 
-/// The one-change plan a Word edit asks for, whatever names the document.
-fn word_plan(
+/// The change a Word edit asks for, whatever names the document.
+fn word_change(
     action: Action,
     find: Option<String>,
     replace: Option<String>,
     text: Option<String>,
     format: Option<Format>,
-) -> Result<EditPlan, OfficeError> {
+) -> Result<Edit, OfficeError> {
     let edit = match action {
         Action::Replace => Edit::Replace {
             find: required(find, "find")?,
@@ -131,7 +131,7 @@ fn word_plan(
             }
         }
     };
-    Ok(EditPlan { edits: vec![edit] })
+    Ok(edit)
 }
 
 /// What `pptx.read` takes: a presentation, and maybe one slide.

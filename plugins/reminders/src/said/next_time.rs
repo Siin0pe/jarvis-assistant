@@ -1,0 +1,175 @@
+//! An hour given with no day (« à quinze heures »): the reminder is for the
+//! next time it comes, never a later day the model chose (JAR-526).
+
+use jiff::ToSpan as _;
+use jiff::civil::DateTime;
+
+/// Words that make an hour a delay, or count from something else (« une heure
+/// avant mon rendez-vous », « 30 hours from now »).
+const COUNTED: &[&str] = &[
+    "dans", "ici", "avant", "après", "within", "before", "after", "from",
+];
+
+/// Days the plugin's day words leave out.
+const FEASTS: &[&str] = &[
+    "noël",
+    "noel",
+    "pâques",
+    "paques",
+    "toussaint",
+    "réveillon",
+    "reveillon",
+    "christmas",
+    "easter",
+];
+
+/// Words that announce an hour of the clock.
+const LEADS: &[&str] = &["à", "vers", "pour", "at", "around", "by"];
+
+/// The hours said as words after one of [`LEADS`], « vingt et une » included.
+const HOURS: &[&str] = &[
+    "une", "deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf", "dix", "onze",
+    "douze", "treize", "quatorze", "quinze", "seize", "vingt", "zéro", "one", "two", "three",
+    "four", "five", "seven", "eight", "nine", "ten", "eleven", "twelve", "half", "quarter",
+];
+
+/// Whether `text`, normalized, surely gives an hour of the clock and no date:
+/// « à quinze heures », « 15h30 », « midi ». A bare « 30 heures » may be a
+/// timer. When in doubt, no: a right date is never refused.
+pub(super) fn is_clock_hour(text: &str) -> bool {
+    // « de l'après-midi » is a part of the day, not « après ».
+    let text = text.replace("après-midi", "").replace("après midi", "");
+    let words: Vec<&str> = text
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|word| !word.is_empty())
+        .collect();
+    let dated = text.contains('/')
+        || words
+            .iter()
+            .any(|word| COUNTED.contains(word) || FEASTS.contains(word) || is_ordinal(word))
+        || words.windows(2).any(|pair| match pair[0] {
+            "le" => pair[1] != "matin" && pair[1] != "soir",
+            "in" => pair[1] != "the",
+            _ => false,
+        });
+    !dated
+        && (words
+            .iter()
+            .any(|word| ["midi", "minuit", "noon", "midnight"].contains(word))
+            || words.iter().any(|word| is_hour_mark(word))
+            || words.windows(2).any(|pair| {
+                is_hour(pair[0]) && ["h", "am", "pm"].contains(&pair[1])
+                    || LEADS.contains(&pair[0]) && (is_hour(pair[1]) || HOURS.contains(&pair[1]))
+            }))
+}
+
+/// Whether `word` is a day of the month: « 1er », « 15th ».
+fn is_ordinal(word: &str) -> bool {
+    let digits = word.trim_end_matches(|c: char| !c.is_ascii_digit());
+    !digits.is_empty() && ["er", "st", "nd", "rd", "th"].contains(&&word[digits.len()..])
+}
+
+/// Whether `word` is an hour with its mark: « 15h », « 15h30 », « 9am ».
+fn is_hour_mark(word: &str) -> bool {
+    word.split_once('h')
+        .or_else(|| word.split_once("am"))
+        .or_else(|| word.split_once("pm"))
+        .is_some_and(|(hour, rest)| is_hour(hour) && rest.bytes().all(|b| b.is_ascii_digit()))
+}
+
+/// Whether `word` is a number of the clock: a delay under a day ends at the
+/// next time its hour comes, so it may be taken for one.
+fn is_hour(word: &str) -> bool {
+    word.parse::<u8>().is_ok_and(|hour| hour < 24)
+}
+
+/// When the hour of `at` next comes, seen from `now`, when `at` is on another
+/// date.
+pub(super) fn contradicted(at: DateTime, now: DateTime) -> Option<DateTime> {
+    let today = now.date().to_datetime(at.time());
+    // The present minute is not past, as `Store::create` reads it.
+    let next = if today.checked_add(1.minute()).ok()? > now {
+        today
+    } else {
+        today.checked_add(1.day()).ok()?
+    };
+    (at.date() != next.date()).then_some(next)
+}
+
+#[cfg(test)]
+mod tests {
+    use jiff::civil::{DateTime, date};
+
+    use super::{contradicted, is_clock_hour};
+
+    fn at(day: i8, hour: i8, minute: i8) -> DateTime {
+        date(2026, 12, day).at(hour, minute, 0, 0)
+    }
+
+    /// Thursday 24 December 2026, 13:07.
+    fn now() -> DateTime {
+        at(24, 13, 7)
+    }
+
+    #[test]
+    fn an_hour_still_ahead_is_todays() {
+        let today = Some(at(24, 15, 0));
+        assert_eq!(contradicted(at(25, 15, 0), now()), today);
+        assert_eq!(contradicted(at(24, 15, 0), now()), None);
+    }
+
+    #[test]
+    fn an_hour_already_past_is_tomorrows() {
+        let tomorrow = Some(at(25, 12, 0));
+        assert_eq!(contradicted(at(24, 12, 0), now()), tomorrow);
+        assert_eq!(contradicted(at(26, 12, 0), now()), tomorrow);
+        assert_eq!(contradicted(at(25, 12, 0), now()), None);
+    }
+
+    #[test]
+    fn the_present_minute_is_still_today() {
+        let now = date(2026, 12, 24).at(13, 7, 40, 0);
+        assert_eq!(contradicted(at(24, 13, 7), now), None);
+    }
+
+    #[test]
+    fn an_hour_of_the_clock_is_told_from_a_delay_and_a_date() {
+        for said in [
+            "à quinze heures",
+            "à 15 heures",
+            "15h",
+            "à 15h30",
+            "15 h",
+            "vers huit heures",
+            "à midi",
+            "minuit",
+            "à trois heures de l'après-midi",
+            "à 9 heures le matin",
+            "at 3 in the afternoon",
+            "3 pm",
+            "9am",
+            "at 15:00",
+        ] {
+            assert!(is_clock_hour(said), "{said}");
+        }
+        for said in [
+            "30 heures",
+            "de 24 heures",
+            "48h",
+            "dix minutes",
+            "dans 30 heures",
+            "30 hours from now",
+            "in 30 hours",
+            "une heure avant",
+            "one hour before",
+            "à noël à 18 h",
+            "le 15 à 18 h",
+            "le quinze à 18 h",
+            "le 1er à 9 h",
+            "le 15/01 à 18h",
+            "on the 15th at 6 pm",
+        ] {
+            assert!(!is_clock_hour(said), "{said}");
+        }
+    }
+}

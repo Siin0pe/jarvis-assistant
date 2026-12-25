@@ -1,7 +1,7 @@
 //! The playback thread of [`super::Speaker`]: sends `tts.started`,
-//! `tts.sentence`, and `tts.ended` around [`AudioOutput`], and drops any
-//! cancellable wait announcement that became stale before its first sample
-//! played (ADR-0118).
+//! `tts.sentence`, `tts.ended`, and `tts.silent` around [`AudioOutput`], and
+//! drops any cancellable wait announcement that became stale before its first
+//! sample played (ADR-0118).
 
 use std::sync::mpsc::Receiver;
 
@@ -51,6 +51,8 @@ pub(super) fn play(
     let mut speaking: Speaking = None;
     // The sentence of the turn speaking whose `tts.sentence` was sent.
     let mut sounding = None;
+    // The last turn that started to sound (`tts.started` was sent).
+    let mut last_heard: Option<TurnId> = None;
     // A wait announcement dropped before its first sample played: skip any
     // remaining parts of that same sentence.
     let mut dropped: Option<(TurnId, u32)> = None;
@@ -89,6 +91,9 @@ pub(super) fn play(
                 }
                 if !is_speaking(&speaking, &turn_id) {
                     end(&mut speaking, &mut events);
+                    // Owned copy: `turn_id` is still needed for `TtsSentence`
+                    // and `speaking`.
+                    last_heard = Some(turn_id.clone());
                     events(VoiceEvent::TtsStarted {
                         turn_id: turn_id.clone(),
                     });
@@ -117,6 +122,8 @@ pub(super) fn play(
             ToPlayback::EndTurn(turn_id) => {
                 if is_speaking(&speaking, &turn_id) {
                     end(&mut speaking, &mut events);
+                } else if last_heard.as_ref() != Some(&turn_id) {
+                    events(VoiceEvent::TtsSilent { turn_id });
                 }
             }
         }

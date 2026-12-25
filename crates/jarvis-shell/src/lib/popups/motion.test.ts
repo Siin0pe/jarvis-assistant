@@ -42,7 +42,7 @@ describe("frameMotion", () => {
     expect(motion.moving).toBe(true);
   });
 
-  it("rests once the entry's 0.7 s are over, and asks for no more frames", () => {
+  it("rests once the entry's 0.4 s are over, and asks for no more frames", () => {
     expect(frameMotion(open, 1_000 + ENTER.durationMs, false)).toEqual({ opacity: 1, offsetPx: 0, present: true, moving: false });
     expect(frameMotion(closed, 4_999, false)).toBe(AT_REST);
   });
@@ -85,7 +85,7 @@ describe("rowMotion", () => {
 
   it("says when the whole list is in", () => {
     expect(rowsSettledAfterMs(0, false)).toBe(0);
-    expect(rowsSettledAfterMs(4, false)).toBe(2_200);
+    expect(rowsSettledAfterMs(4, false)).toBe(1_900);
     expect(rowsSettledAfterMs(4, true)).toBe(0);
     expect(rowMotion(3, rowsSettledAfterMs(4, false), false)).toBe(AT_REST);
     expect(rowMotion(3, rowsSettledAfterMs(4, false) - 1, false).moving).toBe(true);

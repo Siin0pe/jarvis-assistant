@@ -108,6 +108,7 @@
         size="compact"
         aria-label={recording ? texts.listening.cancel : texts.listening.editLabel(command.say)}
         aria-pressed={recording}
+        data-recording-shortcut={recording ? "" : undefined}
         disabled={shortcut === null}
         onclick={(event) => (recording ? stop() : start(event.currentTarget))}
         onkeydown={(event) => void onkeydown(event)}

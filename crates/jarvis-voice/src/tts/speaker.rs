@@ -3,10 +3,11 @@
 //!
 //! ```text
 //! speak / end_turn / stop ──► synthesis thread ──► playback thread ──► AudioOutput
-//!                             (joins short          (tts.started at a turn's
-//!                              sentences)            first sound, tts.sentence
+//!                                                   (tts.started at a turn's
+//!                                                    first sound, tts.sentence
 //!                                                    at each sentence's,
-//!                                                    tts.ended)
+//!                                                    tts.ended, or tts.silent
+//!                                                    when none sounded)
 //! ```
 //!
 //! Each message carries its turn, and the channels keep their order: a
@@ -18,8 +19,8 @@
 //! [`CancellationToken`], carried by its sentences and their audio.
 //! [`Speaker::stop`] cancels the tokens of every turn the queue knows, at
 //! once, from the caller's thread: the output checks the token at least
-//! every 10 ms, both threads drop what carries a cancelled one (a queued or
-//! held sentence, the late audio of a synthesis under way), and `stop` wakes
+//! every 10 ms, both threads drop what carries a cancelled one (a queued
+//! sentence, the late audio of a synthesis under way), and `stop` wakes
 //! the playback thread so that `tts.ended` does not wait for a synthesis.
 //! A stopped turn keeps its cancelled token until its end: its later
 //! sentences are dropped too.
@@ -41,23 +42,8 @@ use crate::clock::Clock;
 use crate::priority::{SystemPriority, raise_voice_thread};
 
 mod playback;
-mod sentences;
 
 use playback::{ToPlayback, is_stale, play};
-use sentences::{Sentence, ShortSentences};
-
-/// Settings of the [`Speaker`].
-///
-/// The default is the value the speech synthesis bench chose
-/// (ADR-0032): a short sentence is spoken at once.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct SpeakerSettings {
-    /// A sentence shorter than this, in characters, waits for the next one
-    /// of its turn and is spoken with it, so speech does not sound choppy.
-    /// The turn's last sentence is spoken however short. 0 by default:
-    /// joining short sentences costs 500 to 700 ms of first sound (ADR-0032).
-    pub min_sentence_chars: usize,
-}
 
 /// Why the [`Speaker`] could not take a sentence.
 #[derive(Debug, thiserror::Error)]
@@ -80,9 +66,11 @@ pub enum SpeakerError {
 /// sample of each turn goes to the output, `tts.sentence` just before the
 /// first sample of each of its sentences, `tts.ended` once its last sample
 /// was handed to the output and [`end_turn`](Self::end_turn) is called, when
-/// another turn starts speaking, or when [`stop`](Self::stop) cut it. A
-/// sentence held because it is short waits for `end_turn`: the voice link
-/// calls it when the core has sent the turn's last sentence.
+/// another turn starts speaking, or when [`stop`](Self::stop) cut it, and
+/// `tts.silent` when [`end_turn`](Self::end_turn) arrives for a turn that
+/// never started sounding, or for one that sounded before another turn did.
+/// The voice link calls `end_turn` when the core has sent the turn's last
+/// sentence.
 ///
 /// Dropping the speaker stops the sound within 10 ms of audio and drops the
 /// sentences not yet synthesized, without waiting: its threads end by
@@ -138,7 +126,6 @@ impl Speaker {
     pub fn start(
         engine: Box<dyn TtsEngine>,
         output: Box<dyn AudioOutput>,
-        settings: &SpeakerSettings,
         clock: Arc<dyn Clock>,
         events: impl FnMut(VoiceEvent) + Send + 'static,
     ) -> Result<Self, SpeakerError> {
@@ -155,7 +142,6 @@ impl Speaker {
                 play(output, &from_synthesis, events);
             })
             .map_err(SpeakerError::Spawn)?;
-        let short = ShortSentences::new(settings.min_sentence_chars);
         // When this spawn fails, `to_playback` is dropped with the closure
         // and `wake` on return: the playback thread ends by itself.
         let synthesis = std::thread::Builder::new()
@@ -163,7 +149,7 @@ impl Speaker {
             .spawn(move || {
                 let _worker = clock.register_worker();
                 raise_voice_thread(&SystemPriority);
-                synthesize(engine, &from_core, &to_playback, short);
+                synthesize(engine, &from_core, &to_playback);
             })
             .map_err(SpeakerError::Spawn)?;
         let root = CancellationToken::new();
@@ -233,8 +219,9 @@ impl Speaker {
         }))
     }
 
-    /// No more sentences for `turn_id`: a sentence held because it is short
-    /// is spoken, and `tts.ended` follows the turn's last sample.
+    /// No more sentences for `turn_id`: `tts.ended` follows the turn's last
+    /// sample, or `tts.silent` when the turn ended without making any sound.
+    /// A turn that sounded before another turn did gets `tts.silent` too.
     ///
     /// # Errors
     ///
@@ -247,8 +234,8 @@ impl Speaker {
 
     /// Stops speech within 100 ms and empties the queue (`tts.stop`, §6.1,
     /// EF-05): the sentence playing is cut, the sentences queued or being
-    /// synthesized are dropped, and so is a short sentence held for the next
-    /// one. `tts.ended` follows at once for the turn that was speaking.
+    /// synthesized are dropped. `tts.ended` follows at once for the turn
+    /// that was speaking.
     ///
     /// Every turn under way stays silent until its end: a sentence of one of
     /// them that comes after the stop (the core may have been sending it as
@@ -317,6 +304,23 @@ impl Drop for Speaker {
     }
 }
 
+/// One sentence to speak.
+#[derive(Debug)]
+struct Sentence {
+    text: String,
+    turn_id: TurnId,
+    lang: Lang,
+    /// Its turn's token: cancelled by a stop, it drops the sentence wherever
+    /// it is, and cuts it while it plays.
+    stop: CancellationToken,
+    /// Optional relevance token for a wait announcement (ADR-0118): when
+    /// cancelled before playback begins, the sentence is dropped without
+    /// cutting speech that has already started.
+    still_relevant: Option<CancellationToken>,
+    /// Its index in its turn, in the order the speaker took them.
+    index: u32,
+}
+
 enum ToSynthesis {
     Sentence(Sentence),
     EndTurn(TurnId),
@@ -326,11 +330,13 @@ fn synthesize(
     mut engine: Box<dyn TtsEngine>,
     commands: &Receiver<ToSynthesis>,
     playback: &SyncSender<ToPlayback>,
-    mut short: ShortSentences,
 ) {
     let mut speak = |mut sentence: Sentence| {
-        // Stopped or stale before synthesis starts: never synthesized.
-        if sentence.stop.is_cancelled() || is_stale(sentence.still_relevant.as_ref()) {
+        // Blank, stopped or stale before synthesis starts: never synthesized.
+        if sentence.text.trim().is_empty()
+            || sentence.stop.is_cancelled()
+            || is_stale(sentence.still_relevant.as_ref())
+        {
             return true;
         }
         // Each part plays as soon as it is computed; a voice that
@@ -374,11 +380,8 @@ fn synthesize(
     };
     for command in commands {
         let open = match command {
-            ToSynthesis::Sentence(sentence) => short.push(sentence).into_iter().all(&mut speak),
-            ToSynthesis::EndTurn(turn_id) => {
-                short.end_turn(&turn_id).is_none_or(&mut speak)
-                    && playback.send(ToPlayback::EndTurn(turn_id)).is_ok()
-            }
+            ToSynthesis::Sentence(sentence) => speak(sentence),
+            ToSynthesis::EndTurn(turn_id) => playback.send(ToPlayback::EndTurn(turn_id)).is_ok(),
         };
         if !open {
             // Nobody plays any more: the playback thread ended.

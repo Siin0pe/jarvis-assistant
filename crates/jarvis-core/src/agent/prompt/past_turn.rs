@@ -32,7 +32,7 @@ pub(super) fn push(messages: &mut Vec<ChatMessage>, turn: &Turn) -> Result<(), S
     match &turn.input {
         UserInput::Notice { text, .. } => messages.push(assistant(text)),
         input @ (UserInput::Text { .. } | UserInput::Voice { .. } | UserInput::Action { .. }) => {
-            messages.push(ChatMessage::User(request_parts(input)?));
+            messages.push(ChatMessage::User(request_parts(input, turn.lang)?));
             push_calls(messages, turn);
             if !turn.output.is_empty() {
                 messages.push(assistant(&turn.output));

@@ -1,9 +1,14 @@
 //! What the permission gate needs from outside the core: the canonical form
-//! of a path. The core reads no file (ADR-0023); the application resolves
-//! paths on the real file system.
+//! of a path, and the name of an online object read from its server before a
+//! card is shown (ADR-0023, ADR-0145). The core reads no file and reaches no
+//! server on its own.
 
 use std::fmt::Debug;
 use std::io;
+
+use async_trait::async_trait;
+use jarvis_protocol::{CallObject, ToolCall, TurnId};
+use tokio_util::sync::CancellationToken;
 
 /// Resolves paths for the protected folder check (ADR-0007, input handling
 /// §3): links followed, `..` and alternate spellings removed, so a path
@@ -17,4 +22,26 @@ pub trait PathResolver: Send + Sync + Debug {
     /// When the path cannot be resolved, for example a relative path or a
     /// drive that does not exist: the call is then refused.
     fn canonicalize(&self, path: &str) -> io::Result<String>;
+}
+
+/// Reads the name of the object a tool call acts on from its server before the
+/// gate shows its card (for example a Google Drive file's title from
+/// `get_file_metadata`, ADR-0145).
+#[async_trait]
+pub trait ObjectReader: Send + Sync + Debug {
+    /// The lookup tool [`object`](Self::object) calls for `call`, when it
+    /// needs one from the server. The gate checks whether the user set that
+    /// tool to « Jamais » before calling [`object`](Self::object).
+    fn lookup_tool(&self, call: &ToolCall) -> Option<&'static str>;
+
+    /// The name of the object `call` acts on: [`CallObject::Unneeded`] when
+    /// the tool needs none, [`CallObject::Named`] when the server named it, or
+    /// [`CallObject::Unknown`] when it could not be read (the gate then
+    /// refuses the step).
+    async fn object(
+        &self,
+        turn_id: &TurnId,
+        call: &ToolCall,
+        cancel: CancellationToken,
+    ) -> CallObject;
 }

@@ -8,7 +8,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use jarvis_plugins::{
-    Browser, HttpConnector, KnownFailure, Offered, RegisteredClient, RegisteredServer, Reworded,
+    Browser, HttpConnector, Kept, KnownFailure, Offered, RegisteredClient, RegisteredServer,
+    Reworded,
 };
 use jarvis_protocol::{
     ClientRegistration, ConnectError, Connection, ConnectionFailure, ConnectionId, ConnectionText,
@@ -22,6 +23,10 @@ use tokio_util::sync::CancellationToken;
 mod approval;
 #[path = "connection/fake.rs"]
 mod fake;
+#[path = "connection/object_lookup.rs"]
+mod object_lookup;
+#[path = "connection/translated.rs"]
+mod translated;
 
 use fake::{Behaviour, Fake};
 
@@ -285,13 +290,14 @@ async fn an_address_nobody_answers_is_unreachable() {
 /// what the build has.
 /// The fake's tool, one argument kept from the model.
 const OFFERED: Offered = Offered {
-    left_out: &[],
+    kept: Kept::AllBut(&[]),
     reworded: &[Reworded {
         tool: fake::TOOL,
         description: "Today's events",
         without: &["draftId"],
         described: &[],
     }],
+    translated: &[],
 };
 
 fn registered(origin: reqwest::Url, client: Option<RegisteredClient>) -> Vec<RegisteredServer> {
@@ -305,6 +311,7 @@ fn registered(origin: reqwest::Url, client: Option<RegisteredClient>) -> Vec<Reg
             means: "Link another account.",
         }],
         offered: OFFERED,
+        object_lookup: None,
     }]
 }
 

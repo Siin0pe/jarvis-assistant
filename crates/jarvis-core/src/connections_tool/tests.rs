@@ -29,6 +29,14 @@ impl ConnectionControl for Recorder {
         Vec::new()
     }
 
+    fn linkable(&self) -> Vec<LinkableAccount> {
+        Vec::new()
+    }
+
+    async fn link(self: Arc<Self>, _account: CatalogueId) -> Result<Linking, String> {
+        Err("not linked in these tests".to_owned())
+    }
+
     async fn add_proposed(self: Arc<Self>, proposed: Proposed) -> Result<String, String> {
         let name = proposed.name.to_string();
         self.0.lock().push(proposed);

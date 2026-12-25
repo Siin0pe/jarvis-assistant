@@ -7,22 +7,9 @@
 //! reads it. The French lists were written against Nemotron's transcripts
 //! on the reference machine; the English lists follow the same roles.
 
-/// Spellings of the name a recognizer writes, once repeated letters are
-/// reduced (« Jarvisse » is `jarvise`), after `j` or `dj` and `arv`:
-/// « Jarvis », « Jarvisse » (a French spelling of the name),
-/// « Jarvi » (how the French voices say « Jarvis »),
-/// « Jarvys », « Jarviz », « Jarvie », « Jarvist », « Jarves », « Jarvez ».
-pub(super) const NAME_ENDINGS: &[&str] = &[
-    "i", "is", "ise", "iz", "y", "ys", "ie", "ix", "ice", "ist", "iste", "es", "ez",
-];
-
-/// Other spellings of the name Nemotron writes, once repeated letters are
-/// reduced (« J'avvis » is `javis`); « J'arvis » is read as one word,
-/// `jarvis` (ADR-0080).
-pub(super) const SPELLINGS: &[&str] = &["javis", "jardis", "janvis"];
-
 /// Sounds a recognizer writes for the « dj » of a half-heard « Jarvis »,
-/// before `a`, an optional `r`, `v` and an ending of [`NAME_ENDINGS`]:
+/// before `a`, an optional `r`, `v` and an ending of the name
+/// (`jarvis_protocol::spoken_name::sounds_like_name`):
 /// « Travis », « Tavis », « Charvis », « Garvis », « Zarvis », « Parvis »,
 /// « Chavez ». Such a word is a real name or word elsewhere, so it counts
 /// only where a call stands: first in the sentence, and followed by a

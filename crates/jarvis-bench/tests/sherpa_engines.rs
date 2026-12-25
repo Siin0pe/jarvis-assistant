@@ -1,6 +1,6 @@
-//! The real engines on the CI corpus, unpaced.
+//! The real engine on the CI corpus, unpaced.
 //!
-//! Ignored by default: they need the models of the manifest, downloaded
+//! Ignored by default: it needs the model of the manifest, downloaded
 //! with `jarvis-models` into a folder named by `JARVIS_BENCH_MODELS`
 //! (`~/.local/share/jarvis-bench/models` on the bench machine):
 //!
@@ -15,14 +15,10 @@ use std::time::Duration;
 use jarvis_bench::Replayer;
 use jarvis_bench::corpus::{self, Recording};
 use jarvis_bench::engines::Streaming;
-use jarvis_bench::engines::offline::{OfflineKind, OfflineModel};
-use jarvis_bench::engines::window::{DetectorGate, SlidingWindow};
 use jarvis_bench::metrics::Summary;
 use jarvis_bench::metrics::normalize::Lang;
-use jarvis_bench::replay::{EngineInfo, ManualClock, Pace, Recognizer};
-use jarvis_voice::{
-    SileroVad, SileroVadSettings, SpeechDetector, SpeechDetectorSettings, TransducerSettings,
-};
+use jarvis_bench::replay::{ManualClock, Pace, Recognizer};
+use jarvis_voice::TransducerSettings;
 
 const CI_CORPUS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/corpus/ci");
 
@@ -69,42 +65,4 @@ fn the_streaming_transducer_transcribes_french() {
     assert!(summary.wer_rate < 0.3, "{:?}", summary.wer);
     assert_eq!(summary.early_finals, 0);
     assert!(summary.language.finals >= recordings.len());
-}
-
-#[test]
-#[ignore = "needs the Canary and Silero VAD models (JARVIS_BENCH_MODELS)"]
-fn the_sliding_window_transcribes_french() {
-    let models = models();
-    let canary = OfflineModel::open(
-        &models.join("canary-180m-flash-int8"),
-        OfflineKind::Canary { lang: Lang::Fr },
-        2,
-    )
-    .unwrap();
-    let silero = SileroVad::open(
-        &models.join("silero-vad-v5/silero_vad.onnx"),
-        &SileroVadSettings {
-            threshold: 0.5,
-            min_silence: Duration::from_millis(800),
-            min_speech: Duration::from_millis(250),
-            max_speech: Duration::from_secs(20),
-            threads: 1,
-        },
-    )
-    .unwrap();
-    let settings = SpeechDetectorSettings {
-        history: Duration::from_secs(22),
-        pre_speech: Duration::from_millis(300),
-    };
-    let vad = DetectorGate::new(SpeechDetector::new(silero, &settings).unwrap());
-    let info = EngineInfo {
-        name: "window".into(),
-        model: "canary".into(),
-        version: String::new(),
-        threads: 2,
-    };
-    let mut engine = SlidingWindow::new(canary, vad, 16_000, info).unwrap();
-    let summary = measure(&mut engine, &french());
-    assert!(summary.wer_rate < 0.3, "{:?}", summary.wer);
-    assert_eq!(summary.early_finals, 0);
 }

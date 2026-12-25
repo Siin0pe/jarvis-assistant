@@ -22,6 +22,7 @@ use crate::plugins_tool::PluginLink;
 use crate::settings_tool::SettingsLink;
 
 mod attached;
+mod calculation;
 mod calls;
 mod claims;
 mod given;

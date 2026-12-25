@@ -17,6 +17,7 @@
   import History from "../screens/History.svelte";
   import Journey from "../screens/Journey.svelte";
   import Settings from "../screens/Settings.svelte";
+  import Waiting from "../screens/Waiting.svelte";
   import AutostartQuestion from "../settings/AutostartQuestion.svelte";
   import { ThemeChoice } from "../settings/theme.svelte";
   import { texts } from "../texts";
@@ -85,7 +86,8 @@
   });
 
   function onkeydown(event: KeyboardEvent): void {
-    if (event.defaultPrevented || event.repeat) return;
+    // A key of an input method's composition is the field's, not the window's.
+    if (event.defaultPrevented || event.repeat || event.isComposing) return;
     void nav.key(event.key);
   }
 </script>
@@ -116,10 +118,15 @@
   <Fullscreen {nav} {store} {send} {children} appearance={theme.appearance} />
 {/if}
 
+{#if store !== null && (nav.screen.name === "settings" || nav.screen.name === "history")}
+  <Waiting {store} {nav} {send} />
+{/if}
+
 <!-- A plugin's popup sits over whatever screen is shown. -->
 <Popups
   popups={state.popups}
-  {clock}
+  clock={store?.clock ?? clock}
+  calendar={clock}
   {send}
   reducedMotion={state.settings?.reducedMotion ?? false}
 />

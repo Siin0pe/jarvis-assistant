@@ -2,8 +2,9 @@
 // states of the orb and the text at its centre, both read from
 // what the core said (ADR-0005).
 import type { HudState, TurnView } from "../../stores/hud";
-import { coreTexts } from "../../texts";
+import { closedTexts, coreTexts } from "../../texts";
 import type { Lang } from "../../protocol/Lang";
+import type { VoiceMode } from "../../protocol/VoiceMode";
 import { stepState } from "../panels/activity";
 import { toolLabel } from "../../tool-label";
 import { waking } from "../../orb/state";
@@ -40,12 +41,22 @@ export function coreMode(state: HudState): CoreMode {
  * Activity panel names it (`tool.call`); else the state's own caption.
  */
 export function coreCenter(state: HudState, mode: CoreMode): CoreCenter {
-  const phrase = coreTexts[mode];
+  const phrase = phraseOf(state.voiceMode, mode);
   const turn = state.turn;
   const ofTheTurn =
     turn !== null && (mode === "thinking" || (mode === "speaking" && state.speechTurn === turn.id));
   const step = ofTheTurn ? runningStep(turn, state.settings?.language) : null;
   return { title: phrase.title, caption: step ?? phrase.caption };
+}
+
+/**
+ * What the core says of `mode`: the voice cannot answer while the
+ * microphone is cut, and needs the key in push to talk.
+ */
+function phraseOf(microphone: VoiceMode | null, mode: CoreMode): CoreCenter {
+  if (microphone === null || microphone === "listen") return coreTexts[mode];
+  const closed: Partial<Record<CoreMode, CoreCenter>> = closedTexts[microphone];
+  return closed[mode] ?? coreTexts[mode];
 }
 
 /**

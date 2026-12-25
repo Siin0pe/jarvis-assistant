@@ -179,6 +179,45 @@ async fn the_commands_publish_each_new_state() {
 }
 
 #[tokio::test]
+async fn suspending_ends_the_turn_and_pauses_listening_in_the_same_conversation() {
+    let mut s = setup(
+        vec![Answer::Hang(text(&["Le mail parle de"]))],
+        FakeTools::new(&[]),
+        true,
+    );
+    // At rest, nothing to pause.
+    s.orchestrator
+        .try_handle(Command::ConversationSuspend)
+        .await
+        .unwrap();
+    assert_eq!(s.orchestrator.listen_state(), ListenState::Idle);
+
+    let _listener = s.orchestrator.listen().unwrap();
+    wake(&s.orchestrator, &mut s.events).await;
+    let turn_id = s.orchestrator.submit(ask("résume le mail")).await.unwrap();
+    while !matches!(next(&mut s.events).await.event, Event::TurnDelta { .. }) {}
+    let session = s.orchestrator.session().id;
+
+    assert_eq!(
+        s.orchestrator
+            .try_handle(Command::ConversationSuspend)
+            .await,
+        Ok(CommandOutcome::Accepted)
+    );
+
+    let ended = until_ended(&mut s.events, &turn_id).await;
+    assert!(matches!(
+        ended.last().unwrap().event,
+        Event::TurnEnded {
+            status: TurnStatus::Interrupted,
+            ..
+        }
+    ));
+    assert_eq!(s.orchestrator.listen_state(), ListenState::Paused);
+    assert_eq!(s.orchestrator.session().id, session);
+}
+
+#[tokio::test]
 async fn in_a_pause_a_transcript_never_cuts_the_answer_a_barge_in_does() {
     let mut s = setup(
         vec![Answer::Hang(text(&["Le mail parle de"]))],

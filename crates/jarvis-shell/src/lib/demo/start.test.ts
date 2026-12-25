@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import type { Component } from "svelte";
+import { Reveal } from "../fullscreen/answer/reveal";
 import { loadFixture } from "./fixtures";
 import { demoPages } from "./pages";
 import { startDemo } from "./start";
@@ -31,6 +32,30 @@ describe("startDemo", () => {
     expect(demo.props).toEqual({ openedAtMs: events[0].tsMs });
     expect(demo.store.state.turn?.status).toBe("waiting_permission");
     demo.stop();
+  });
+
+  it.each(["long_answer", "answer_stream", "web_search"])(
+    "shows every word of %s, which has no voice event",
+    async (name) => {
+      const demo = await startDemo({ name, atMs: 100_000, speed: 1 });
+      if (demo.kind !== "replay") throw new Error("not a replay");
+      const answer = demo.store.state.turn?.answer;
+      if (answer === undefined) throw new Error("no turn");
+      expect(answer.words.length).toBeGreaterThan(0);
+      expect(new Reveal().times(answer)).toHaveLength(answer.words.length);
+      demo.stop();
+    },
+  );
+
+  it("keeps the answer of a spoken stream tied to the voice, after a silent one", async () => {
+    const silent = await startDemo({ name: "web_search", atMs: 0, speed: 1 });
+    if (silent.kind !== "replay") throw new Error("not a replay");
+    silent.stop();
+    const spoken = await startDemo({ name: "full_turn", atMs: 100_000, speed: 1 });
+    if (spoken.kind !== "replay") throw new Error("not a replay");
+    expect(spoken.store.state.voiceOutput).toBe(true);
+    expect(spoken.store.state.turn?.answer.voiced).not.toBeNull();
+    spoken.stop();
   });
 
   it("starts a new count when a store connects a new stream", async () => {

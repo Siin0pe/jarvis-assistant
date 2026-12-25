@@ -1,0 +1,62 @@
+//! « today » and « tomorrow » beside a reminder's date.
+
+use super::*;
+
+/// The model said « demain » of a reminder postponed by ten minutes.
+#[test]
+fn a_reminder_postponed_from_tomorrow_to_today_is_said_today() {
+    let now = instant("2026-12-24T13:11:00");
+    let mut store = Store::default();
+    let created = store
+        .create(new("le garage", "2026-12-25T18:00:00"), now, "a".into())
+        .expect("created");
+    assert!(created.ends_with("2026-12-25 18:00 (UTC+01:00), Friday, tomorrow."));
+
+    let snoozed = store.snooze("a", 10, now).expect("postponed");
+    let today = "2026-12-24 13:21 (UTC+01:00), Thursday, today";
+    assert!(snoozed.contains(today), "{snoozed}");
+    let listed = store.list(now).expect("listed");
+    assert!(
+        listed.contains(&format!("postponed to {today}")),
+        "{listed}"
+    );
+    // The next day, the same reminder is no longer today's.
+    let later = store
+        .list(instant("2026-12-25T09:00:00"))
+        .expect("listed again");
+    assert!(!later.contains("today"), "{later}");
+}
+
+#[test]
+fn a_reminder_further_away_has_its_weekday_alone() {
+    let now = instant("2026-12-24T23:59:00");
+    let mut store = Store::default();
+    let created = store
+        .create(new("le garage", "2026-12-26T00:01:00"), now, "a".into())
+        .expect("created");
+    assert!(created.ends_with("(UTC+01:00), Saturday."), "{created}");
+}
+
+/// The night the clocks go back, 02:05 comes twice: a delay ends at the one
+/// it was counted to, and is not refused as past.
+#[test]
+fn a_delay_ends_at_the_right_one_of_two_hours() {
+    // 2026-10-25, 02:55 in summer time; ten minutes later it is 02:05 again.
+    let now = 1_792_889_700_000;
+    let ends = now + 600_000;
+    let mut store = Store::default();
+    let instant = jiff::Timestamp::from_millisecond(1_792_890_300_000).expect("in range");
+    let created = store
+        .create_at(
+            new("Minuteur", "2026-10-25T02:05:00"),
+            instant,
+            now,
+            "a".into(),
+        )
+        .expect("created");
+    assert!(
+        created.contains("2026-10-25 02:05 (UTC+01:00)"),
+        "{created}"
+    );
+    assert_eq!(store.next_due().expect("due"), Some(ends));
+}

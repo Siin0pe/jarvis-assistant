@@ -110,6 +110,8 @@ linkify = "0.12"
 # Local date and time in the user's time zone, for the system prompt
 # (JAR-59). Bundles the time zone database on Windows.
 jiff = "1"
+# Numbers said as words, French and English, in a delay (JAR-526).
+text2num = "2"
 # Mutexes without poisoning: a panic releases the lock, so no
 # `PoisonError` handling is needed. Tauri's `tao` still brings its own 0.12.
 parking_lot = "0.13"
@@ -133,6 +135,14 @@ caseless = "0.2"
 # NFC, to match a `deny` rule whatever way an accent is written (macOS,
 # JAR-122). Already compiled for `caseless`.
 unicode-normalization = "0.1"
+# The invisible characters a confirmation card refuses (ADR-0146); already in
+# the tree through `url`.
+icu_properties = "2.4"
+# Exact calculations with units, for `system.calculate` (JAR-567): no file
+# nor network, and limits on the length and size of a calculation.
+calculette = "0.2.0"
+# The numbers copied from the user in a calculation. Already compiled for `tauri`.
+regex = "1.13"
 # The globs of the permission rules, matched against canonical paths and
 # values (JAR-8).
 globset = "0.4"

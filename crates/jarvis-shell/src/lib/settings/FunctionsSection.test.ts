@@ -112,7 +112,7 @@ async function settle(): Promise<void> {
 function mount(answers: Answers): { root: HTMLElement; sent: Command[]; store: HudStore } {
   const store = new HudStore({ now: () => 0 });
   const { send, sent } = core(answers);
-  const root = render(FunctionsSection, { hud: store.state, send });
+  const root = render(FunctionsSection, { hud: store.state, send, nav: { open: () => {} } });
   return { root, sent, store };
 }
 
@@ -248,7 +248,7 @@ describe("FunctionsSection", () => {
   it("opens on the page of the function the screen names", async () => {
     const store = new HudStore({ now: () => 0 });
     const { send } = core({ "plugin.list": LIST });
-    const root = render(FunctionsSection, { hud: store.state, send, opened: "jarvis.files" });
+    const root = render(FunctionsSection, { hud: store.state, send, nav: { open: () => {} }, opened: "jarvis.files" });
     await settle();
     expect(find(root, "h3").textContent).toBe("Fichiers");
   });
@@ -431,7 +431,7 @@ describe("FunctionsSection", () => {
       if (command.type === "permission.update") return new Promise((resolve) => (answer = resolve));
       return Promise.resolve({ status: "rejected", error: { code: "unavailable", command: command.type } });
     });
-    const root = render(FunctionsSection, { hud: new HudStore({ now: () => 0 }).state, send });
+    const root = render(FunctionsSection, { hud: new HudStore({ now: () => 0 }).state, send, nav: { open: () => {} } });
     await settle();
     row(root, "Fichiers").click();
     flushSync();
@@ -463,7 +463,7 @@ describe("FunctionsSection", () => {
       if (command.type === "permission.update") return { status: "rejected", error: { code: "conflict", current: 9 } };
       return { status: "rejected", error: { code: "unavailable", command: command.type } };
     });
-    const root = render(FunctionsSection, { hud: new HudStore({ now: () => 0 }).state, send });
+    const root = render(FunctionsSection, { hud: new HudStore({ now: () => 0 }).state, send, nav: { open: () => {} } });
     await settle();
     row(root, "Fichiers").click();
     flushSync();

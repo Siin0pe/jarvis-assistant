@@ -52,7 +52,7 @@ use crate::capture::GatedMicrophones;
 use crate::levels::Levels;
 use crate::reading::spoken;
 use crate::tts::{Speaker, VoiceSwitch};
-use control::{Command, CommandSender};
+use control::{Command, CommandSender, Key};
 use listening::Listening;
 pub use offline::{Listen, OfflineListening};
 pub use ports::{ListeningParts, LoadRecognizer, SpeechParts, VoiceParts, VoiceStartError};
@@ -95,6 +95,7 @@ struct State {
     commands: Option<CommandSender>,
     mode: VoiceMode,
     listen: ListenState,
+    key: Key,
     /// The microphone, the voices and the echo canceller last asked for:
     /// by the start, or by a `configure`, which may come while the parts
     /// open.
@@ -138,6 +139,7 @@ impl VoiceServiceClient {
                 commands: None,
                 mode: VoiceMode::Listen,
                 listen: ListenState::Idle,
+                key: Key::default(),
                 device: None,
                 voices: BTreeMap::new(),
                 echo_cancellation: true,
@@ -385,8 +387,9 @@ impl VoiceLink for VoiceServiceClient {
         state.send(Command::Listen(listen));
     }
 
-    async fn push_to_talk(&self, pressed: bool) {
-        self.to_listening(Command::PushToTalk(pressed));
+    async fn push_to_talk(&self, pressed: bool, press: u32) {
+        let key = Key { pressed, press };
+        self.state.lock().push_to_talk(key, &self.events);
     }
 
     /// Applies the voices, the microphone, the echo canceller and the

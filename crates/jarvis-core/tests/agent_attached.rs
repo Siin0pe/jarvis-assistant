@@ -255,6 +255,19 @@ async fn a_figure_read_in_an_attached_file_is_told() {
     assert!(!said.contains("47 558"), "{said}");
 }
 
+/// Nor for one the model counted in its head (JAR-567), as it is when
+/// nothing could be opened.
+#[tokio::test]
+async fn a_calculation_read_in_an_attached_file_is_not_asked_again() {
+    let request = "Combien font les 3 lignes de ce ticket ?";
+    let answer = "Ça fait 391.";
+    let (said, asked) = answered(opening(), request, &[answer]).await;
+    assert_eq!((said.as_str(), asked), (answer, 1));
+    let (said, asked) = answered(FakeGate::default(), request, &[answer, answer]).await;
+    assert!(said.ends_with(answer), "{said}");
+    assert_eq!(asked, 2);
+}
+
 /// What a file holds comes from outside: a step asked after it says so.
 #[tokio::test]
 async fn a_step_after_an_attached_file_is_flagged_as_after_text_from_outside() {

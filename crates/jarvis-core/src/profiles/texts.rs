@@ -102,3 +102,22 @@ pub(super) fn restart_failed(lang: Lang, profile: &ShownName) -> String {
         Lang::En => format!("The model “{profile}” could not start again."),
     }
 }
+
+pub(super) fn smaller_context(lang: Lang, profile: &ShownName, asked: u32) -> String {
+    let asked = asked / 1_024;
+    match lang {
+        Lang::Fr => format!(
+            "Le modèle « {profile} » n'a pas démarré avec un contexte de {asked}k, je repars à 32k."
+        ),
+        Lang::En => format!(
+            "The model “{profile}” did not start with a {asked}k context, I am back to 32k."
+        ),
+    }
+}
+
+pub(super) fn start_failed(lang: Lang, profile: &ShownName) -> String {
+    match lang {
+        Lang::Fr => format!("Le modèle « {profile} » n'a pas pu démarrer."),
+        Lang::En => format!("The model “{profile}” could not start."),
+    }
+}

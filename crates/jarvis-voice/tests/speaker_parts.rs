@@ -8,9 +8,7 @@ use std::sync::mpsc::{self, Receiver, Sender};
 use std::time::{Duration, Instant};
 
 use jarvis_protocol::{Lang, TurnId, VoiceEvent};
-use jarvis_voice::{
-    AudioOutput, OutputError, Speaker, SpeakerSettings, Speech, TtsEngine, TtsError,
-};
+use jarvis_voice::{AudioOutput, OutputError, Speaker, Speech, TtsEngine, TtsError};
 use parking_lot::Mutex;
 use tokio_util::sync::CancellationToken;
 
@@ -166,7 +164,6 @@ fn setup() -> Setup {
             log: log.clone(),
             sentence: Arc::clone(&sentence),
         }),
-        &SpeakerSettings::default(),
         Arc::new(jarvis_voice::clock::SystemClock::start()),
         move |event| events.push(Entry::Event(event)),
     )

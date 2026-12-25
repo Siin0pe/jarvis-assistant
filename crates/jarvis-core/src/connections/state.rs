@@ -6,10 +6,11 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use jarvis_protocol::{
-    Connection, ConnectionId, ConnectionState, ConnectionStore, Event, Lang, McpConnector,
-    ServerHost,
+    CommandError, Connection, ConnectionId, ConnectionState, ConnectionStore, Event, Lang,
+    McpConnector, ServerHost,
 };
 use parking_lot::Mutex;
+use tokio::sync::watch;
 use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
 
@@ -18,8 +19,25 @@ use crate::events::EventBus;
 /// One connection and what runs for it.
 pub(super) struct Entry {
     pub(super) connection: Connection,
-    pub(super) state: ConnectionState,
+    /// Watched by who waits for it to connect (`linked`).
+    pub(super) state: watch::Sender<ConnectionState>,
     pub(super) run: Option<Run>,
+}
+
+impl Entry {
+    /// `connection`, neither connected nor connecting.
+    pub(super) fn disconnected(connection: Connection) -> Self {
+        Self {
+            connection,
+            state: watch::Sender::new(ConnectionState::Disconnected),
+            run: None,
+        }
+    }
+
+    /// Whether its server's tools are the model's now.
+    pub(super) fn is_connected(&self) -> bool {
+        matches!(*self.state.borrow(), ConnectionState::Connected { .. })
+    }
 }
 
 /// The task that connects a connection and watches its server.
@@ -45,14 +63,20 @@ impl Inner {
     /// Sets `id`'s state and publishes it, unless the connection is gone.
     pub(crate) fn set_state(&self, id: &ConnectionId, state: ConnectionState) {
         {
-            let mut entries = self.entries.lock();
-            let Some(entry) = entries.get_mut(id) else {
+            let entries = self.entries.lock();
+            let Some(entry) = entries.get(id) else {
                 return;
             };
-            if entry.state == state {
+            let changed = entry.state.send_if_modified(|current| {
+                let changes = *current != state;
+                if changes {
+                    current.clone_from(&state);
+                }
+                changes
+            });
+            if !changed {
                 return;
             }
-            entry.state = state.clone();
         }
         self.bus.publish(
             None,
@@ -61,5 +85,12 @@ impl Inner {
                 state,
             },
         );
+    }
+}
+
+/// The error of an `id` no connection has.
+pub(super) fn unknown(id: &ConnectionId) -> CommandError {
+    CommandError::UnknownConnection {
+        connection_id: id.clone(),
     }
 }

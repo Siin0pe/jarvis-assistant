@@ -130,8 +130,6 @@ pub struct TtsReport {
     pub machine: Machine,
     /// The background load.
     pub load: Load,
-    /// The queue's `min_sentence_chars`.
-    pub min_sentence_chars: usize,
     /// Process and machine resources over the whole measure, model loading
     /// included.
     pub resources: ResourceStats,
@@ -152,8 +150,8 @@ impl TtsReport {
         let load = self.load.label();
         let date = date_stem(&self.date);
         format!(
-            "tts-{}-t{}-min{}-{load}-{date}",
-            self.engine.name, self.engine.threads, self.min_sentence_chars
+            "tts-{}-t{}-{load}-{date}",
+            self.engine.name, self.engine.threads
         )
     }
 
@@ -191,9 +189,8 @@ impl TtsReport {
             machine_line(machine),
             load_line(&self.load, machine, resources),
             format!(
-                "- Queue: `min_sentence_chars` = {}; model loaded in {:.1} s, warmed up in \
+                "- Model loaded in {:.1} s, warmed up in \
                  {:.1} s; process CPU {:.0} % mean, {:.0} % peak; RAM peak {:.0} MiB",
-                self.min_sentence_chars,
                 self.load_seconds,
                 self.warm_up_seconds,
                 resources.cpu_mean_percent,

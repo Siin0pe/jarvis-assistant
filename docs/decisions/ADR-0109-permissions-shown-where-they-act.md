@@ -13,7 +13,7 @@ A page of their own showed the value rules and the folders apart from the tools 
 
 ## Decision
 
-1. **No settings page « Autorisations ».** The settings sections are `functions`, `general`, `model`, `listening`, `updates` and `privacy`, in the HUD's `SETTINGS_SECTIONS` and the core's `ui.show` pages alike.
+1. **No settings page « Autorisations ».** The settings sections are `functions`, `general`, `model`, `listening`, `updates` and `privacy` ([ADR-0136](ADR-0136-display-settings.md) adds `display`), in the HUD's `SETTINGS_SECTIONS` and the core's `ui.show` pages alike.
 2. **A rule on one value shows under its tool in « Fonctions »**, in the tool's row: its effect and its value (« Toujours autorisé pour D:\Projets »), the value as the user wrote or said it (`globset`'s escaping undone), and « Retirer ». A tool without such a rule shows nothing more. The tool's permission stays its rule with no argument (ADR-0084).
 3. **The folders show in « Confidentialité »**, after Jarvis's own folders: the forbidden ones, added from a field and each taken off with « Retirer », Jarvis's data folder, and the protected ones, each list with one sentence saying what Jarvis does there.
 4. **The commands do not change.** Both pages read `permission.settings` and send the whole settings with `permission.update` on the core's revision; a `conflict` reads them again and says so, any other refusal says why and leaves the page as the core has it.

@@ -8,7 +8,7 @@ import type { ModelItem } from "../protocol/ModelItem";
 import type { ModelItemStatus } from "../protocol/ModelItemStatus";
 import type { Lang } from "../protocol/Lang";
 import type { ModelPart } from "../protocol/ModelPart";
-import { canContinue, installRows, progressText, progressValue, remainingText, rowSize } from "./onboarding";
+import { installRows, progressText, progressValue, remainingText, rowSize } from "./onboarding";
 import { volumeText } from "./volume";
 
 function item(part: ModelPart, status: ModelItemStatus, done = 0, total = 100, lang: Lang | null = null): ModelItem {
@@ -137,14 +137,5 @@ describe("the time left", () => {
     expect(remainingText(install("paused", []))).toBeNull();
     expect(remainingText(install("failed", []))).toBeNull();
     expect(remainingText(install("ready", []))).toBe("Terminé");
-  });
-});
-
-describe("canContinue", () => {
-  it("waits for every model ready", () => {
-    expect(canContinue(null)).toBe(false);
-    expect(canContinue(mockup)).toBe(false);
-    expect(canContinue(install("failed", [item("language", { state: "failed", failure: "other" })]))).toBe(false);
-    expect(canContinue(install("ready", [ready("language")]))).toBe(true);
   });
 });

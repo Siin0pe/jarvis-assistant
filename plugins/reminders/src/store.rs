@@ -6,7 +6,7 @@ use std::fmt::Write as _;
 use jiff::civil::DateTime;
 
 use crate::error::RemindersError;
-use crate::model::{DayName, Reminder, Repeat};
+use crate::model::{self, DayName, Reminder, Repeat};
 
 pub(crate) mod file;
 
@@ -64,6 +64,10 @@ pub(crate) struct Due {
 /// A minute, in milliseconds.
 const MINUTE_MS: u64 = 60_000;
 
+/// What the model reads after a reminder that was there already.
+const TWIN: &str =
+    " Another reminder with the same text rings at the same time: tell the user there are two.";
+
 /// Every reminder of the user.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct Store {
@@ -85,7 +89,35 @@ impl Store {
         now_ms: u64,
         id: String,
     ) -> Result<String, RemindersError> {
-        let reminder = Reminder {
+        self.add(new, None, now_ms, id)
+    }
+
+    /// [`create`](Self::create), for a delay that ends at the instant `ends`,
+    /// of which the date of `new` is the local time. When the clocks go back,
+    /// that time comes twice: the reminder is then postponed to the right one.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`create`](Self::create).
+    pub(crate) fn create_at(
+        &mut self,
+        new: NewReminder,
+        ends: jiff::Timestamp,
+        now_ms: u64,
+        id: String,
+    ) -> Result<String, RemindersError> {
+        self.add(new, Some(ends), now_ms, id)
+    }
+
+    /// Adds a reminder, at its date or at the instant `ends`.
+    fn add(
+        &mut self,
+        new: NewReminder,
+        ends: Option<jiff::Timestamp>,
+        now_ms: u64,
+        id: String,
+    ) -> Result<String, RemindersError> {
+        let mut reminder = Reminder {
             id,
             text: new.text.trim().to_owned(),
             at: new.at.to_string(),
@@ -97,24 +129,53 @@ impl Store {
             snoozed_until_ms: None,
         };
         reminder.check()?;
-        to_come(&reminder, now_ms)?;
-        let said = describe(&reminder)?;
+        let ends = ends.map(model::millis).transpose()?;
+        let first = reminder.first_ms()?;
+        reminder.snoozed_until_ms = ends.filter(|ends| *ends != first);
+        if reminder.snoozed_until_ms.is_none() {
+            to_come(&reminder, now_ms)?;
+        }
+        let said = describe(&reminder, now_ms)?;
+        let twin = if self.has_twin(&reminder)? { TWIN } else { "" };
         self.reminders.push(reminder);
-        Ok(format!("Reminder created: {said}."))
+        Ok(format!("Reminder created: {said}.{twin}"))
     }
 
-    /// Every reminder, with its next occurrence.
+    /// Whether a reminder with the text of `new` already rings within a minute
+    /// of it: a timer asked for again, after a wrong answer, leaves two.
+    fn has_twin(&self, new: &Reminder) -> Result<bool, RemindersError> {
+        let Some(at) = next_ms(new)? else {
+            return Ok(false);
+        };
+        let text = new.text.to_lowercase();
+        for reminder in &self.reminders {
+            if reminder.text.to_lowercase() == text
+                && next_ms(reminder)?.is_some_and(|next| next.abs_diff(at) < MINUTE_MS)
+            {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
+    /// Every reminder, the next to ring first, with its next occurrence as
+    /// said at `now_ms`: the model reads the first line for the answer.
     ///
     /// # Errors
     ///
     /// When a stored reminder's date or time zone cannot be used.
-    pub(crate) fn list(&self) -> Result<String, RemindersError> {
+    pub(crate) fn list(&self, now_ms: u64) -> Result<String, RemindersError> {
         if self.reminders.is_empty() {
             return Ok("No reminder.".to_owned());
         }
-        let mut text = String::new();
+        let mut nearest = Vec::with_capacity(self.reminders.len());
         for reminder in &self.reminders {
-            let line = describe(reminder)?;
+            nearest.push((next_ms(reminder)?.unwrap_or(u64::MAX), reminder));
+        }
+        nearest.sort_by_key(|(next, _)| *next);
+        let mut text = String::new();
+        for (_, reminder) in nearest {
+            let line = describe(reminder, now_ms)?;
             // Writing to a `String` cannot fail.
             // The card of a step on this reminder reads its name from this
             // line (ADR-0112).
@@ -145,8 +206,8 @@ impl Store {
         let mut reminder = self.reminders[index].clone();
         // A reminder whose occurrence cannot be told (a snooze past the
         // clock's range) is still changed: a new date is what repairs it.
-        let before =
-            describe(&reminder).unwrap_or_else(|error| format!("« {} » ({error})", reminder.text));
+        let before = describe(&reminder, now_ms)
+            .unwrap_or_else(|error| format!("« {} » ({error})", reminder.text));
         if let Some(text) = change.text {
             text.trim().clone_into(&mut reminder.text);
         }
@@ -171,7 +232,7 @@ impl Store {
             reminder.last_rung_ms = None;
             reminder.snoozed_until_ms = None;
         }
-        let after = describe(&reminder)?;
+        let after = describe(&reminder, now_ms)?;
         self.reminders[index] = reminder;
         Ok(format!("Reminder updated: was {before}; now {after}."))
     }
@@ -193,15 +254,12 @@ impl Store {
             return Ok(format!("« {} » is done and gone.", reminder.text));
         }
         let reminder = &mut self.reminders[index];
-        let due = match reminder.snoozed_until_ms {
-            Some(snoozed) => Some(snoozed),
-            None => reminder.next_after(reminder.last_rung_ms)?,
-        };
+        let due = next_ms(reminder)?;
         if let Some(due) = due.filter(|due| *due <= now_ms) {
             reminder.last_rung_ms = Some(reminder.last_rung_ms.unwrap_or(0).max(due));
         }
         reminder.snoozed_until_ms = None;
-        let said = describe(reminder)?;
+        let said = describe(reminder, now_ms)?;
         Ok(format!("« {} » is done; {said}.", reminder.text))
     }
 
@@ -234,7 +292,7 @@ impl Store {
             .checked_add(delay)
             .ok_or_else(|| RemindersError::Time("the delay is too long".into()))?;
         reminder.snoozed_until_ms = Some(until);
-        let local = local(until, &reminder.time_zone)?;
+        let local = local_from(until, &reminder.time_zone, now_ms)?;
         Ok(format!("« {} » will ring again at {local}.", reminder.text))
     }
 
@@ -261,10 +319,7 @@ impl Store {
     pub(crate) fn due(&self, now_ms: u64) -> Result<Vec<Due>, RemindersError> {
         let mut due = Vec::new();
         for reminder in &self.reminders {
-            let occurrence = match reminder.snoozed_until_ms {
-                Some(snoozed) => Some(snoozed),
-                None => reminder.next_after(reminder.last_rung_ms)?,
-            };
+            let occurrence = next_ms(reminder)?;
             if let Some(occurrence_ms) = occurrence.filter(|due| *due <= now_ms) {
                 due.push(Due {
                     id: reminder.id.clone(),
@@ -285,10 +340,7 @@ impl Store {
     pub(crate) fn next_due(&self) -> Result<Option<u64>, RemindersError> {
         let mut next = None;
         for reminder in &self.reminders {
-            let occurrence = match reminder.snoozed_until_ms {
-                Some(snoozed) => Some(snoozed),
-                None => reminder.next_after(reminder.last_rung_ms)?,
-            };
+            let occurrence = next_ms(reminder)?;
             if let Some(occurrence) = occurrence {
                 next = Some(next.map_or(occurrence, |next: u64| next.min(occurrence)));
             }
@@ -311,10 +363,7 @@ impl Store {
         else {
             return Ok(());
         };
-        let current = match reminder.snoozed_until_ms {
-            Some(snoozed) => Some(snoozed),
-            None => reminder.next_after(reminder.last_rung_ms)?,
-        };
+        let current = next_ms(reminder)?;
         if current == Some(due.occurrence_ms) {
             // A repeating reminder that was missed for several days rings
             // once: the next occurrence is the first one after now, not
@@ -329,8 +378,18 @@ impl Store {
     }
 }
 
-/// What a reminder is and when it next rings, for the model and the list.
-fn describe(reminder: &Reminder) -> Result<String, RemindersError> {
+/// When a reminder next rings: the end of its postponement, or its next
+/// occurrence; `None` once a one-time reminder has rung.
+fn next_ms(reminder: &Reminder) -> Result<Option<u64>, RemindersError> {
+    match reminder.snoozed_until_ms {
+        Some(snoozed) => Ok(Some(snoozed)),
+        None => reminder.next_after(reminder.last_rung_ms),
+    }
+}
+
+/// What a reminder is and when it next rings, as said at `now_ms`, for the
+/// model and the list.
+fn describe(reminder: &Reminder, now_ms: u64) -> Result<String, RemindersError> {
     let repeat = match reminder.repeat {
         Repeat::Once => "once".to_owned(),
         Repeat::Daily => "every day".to_owned(),
@@ -347,17 +406,20 @@ fn describe(reminder: &Reminder) -> Result<String, RemindersError> {
         Repeat::Yearly => "every year".to_owned(),
     };
     let next = match reminder.snoozed_until_ms {
-        Some(snoozed) => format!("postponed to {}", local(snoozed, &reminder.time_zone)?),
+        Some(snoozed) => format!(
+            "postponed to {}",
+            local_from(snoozed, &reminder.time_zone, now_ms)?
+        ),
         None => match reminder.next_after(reminder.last_rung_ms)? {
-            Some(occurrence) => local(occurrence, &reminder.time_zone)?,
+            Some(occurrence) => local_from(occurrence, &reminder.time_zone, now_ms)?,
             None => "already rung".to_owned(),
         },
     };
     Ok(format!("« {} » ({repeat}), next {next}", reminder.text))
 }
 
-/// Refuses a one-time reminder whose moment has passed at `now_ms`. Its
-/// date has no seconds: the present minute is not past.
+/// Refuses a one-time reminder whose moment has passed at `now_ms`. The date
+/// the model writes has no seconds: the present minute is not past.
 fn to_come(reminder: &Reminder, now_ms: u64) -> Result<(), RemindersError> {
     let first = reminder.first_ms()?;
     if reminder.repeat != Repeat::Once || first.saturating_add(MINUTE_MS) > now_ms {
@@ -373,18 +435,28 @@ fn to_come(reminder: &Reminder, now_ms: u64) -> Result<(), RemindersError> {
 /// weekday is written, as the model works it out wrong, and the date comes
 /// first, as the plugin's window reads it.
 fn local(ms: u64, zone: &str) -> Result<String, RemindersError> {
-    let stamp = i64::try_from(ms)
-        .map_err(|_out_of_range| RemindersError::Time("after the clock's range".into()))
-        .and_then(|ms| {
-            jiff::Timestamp::from_millisecond(ms)
-                .map_err(|error| RemindersError::Time(error.to_string()))
-        })?;
-    let zone = jiff::tz::TimeZone::get(zone)
-        .map_err(|error| RemindersError::Invalid(error.to_string()))?;
-    Ok(stamp
-        .to_zoned_datetime(zone)
-        .strftime("%Y-%m-%d %H:%M (UTC%:z), %A")
-        .to_string())
+    Ok(written(&model::local(ms, zone)?))
+}
+
+/// [`local`], followed by « today » or « tomorrow » when `ms` is that day at
+/// `now_ms`: the model said « demain » of a reminder postponed by ten
+/// minutes (JAR-526).
+fn local_from(ms: u64, zone: &str, now_ms: u64) -> Result<String, RemindersError> {
+    let at = model::local(ms, zone)?;
+    let today = model::local(now_ms, zone)?.date();
+    let near = if at.date() == today {
+        ", today"
+    } else if today.tomorrow().is_ok_and(|tomorrow| at.date() == tomorrow) {
+        ", tomorrow"
+    } else {
+        ""
+    };
+    Ok(format!("{}{near}", written(&at)))
+}
+
+/// A moment as the model reads it.
+fn written(at: &jiff::ZonedDateTime) -> String {
+    at.strftime("%Y-%m-%d %H:%M (UTC%:z), %A").to_string()
 }
 
 #[cfg(test)]

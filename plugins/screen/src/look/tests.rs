@@ -65,6 +65,22 @@ fn a_look_returns_the_zone_as_a_png_image() {
 }
 
 #[test]
+fn a_screen_jarvis_hides_shows_and_names_the_window_behind() {
+    let capturer = FakeScreens::one(4, 3).hidden_by_jarvis("Bro\nwser");
+    let text = |arguments| text_of(&look_at(&arguments, &capturer)).to_owned();
+    assert_eq!(
+        text(serde_json::json!({})),
+        "Screen 1 (Screen): Jarvis's own window hides it, so this is the window behind, \
+         Browser: the whole window, 4x3 pixels."
+    );
+    assert_eq!(
+        text(serde_json::json!({ "x": 1, "y": 1, "width": 2, "height": 2 })),
+        "Screen 1 (Screen): Jarvis's own window hides it, so this is the window behind, \
+         Browser: a 2x2 pixel zone at (1, 1)."
+    );
+}
+
+#[test]
 fn no_argument_is_the_whole_screen_of_the_active_window() {
     let capturer = FakeScreens::desk();
     let result = look_at(&serde_json::json!({}), &capturer);

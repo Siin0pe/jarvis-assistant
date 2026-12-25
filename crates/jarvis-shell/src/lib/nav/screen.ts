@@ -8,6 +8,7 @@ import type { PluginId } from "../protocol/PluginId";
 export const SETTINGS_SECTIONS = [
   "functions",
   "general",
+  "display",
   "model",
   "listening",
   "updates",

@@ -5,6 +5,8 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use crate::context_size::ContextSize;
+use crate::display::DisplaySettings;
 use crate::screen_reading::ScreenReading;
 use crate::shortcut::Shortcuts;
 use crate::update::UpdateChannel;
@@ -71,6 +73,10 @@ pub struct CoreSettings {
     /// only the shortcut and the HUD wake him, and nothing is transcribed
     /// at rest.
     pub wake_word: bool,
+    /// Push to talk (ADR-0124), `false` by default: when on, Jarvis hears
+    /// only while the key or the button is held, neither his name nor a
+    /// follow-up.
+    pub push_to_talk: bool,
     /// Microphone, by `AudioDevice::id`; `None` follows the system default.
     pub input_device: Option<String>,
     /// Voice by language: the id of a voice model of `models.lock`
@@ -114,11 +120,17 @@ pub struct CoreSettings {
     /// Where the full screen's bar of functions sits; on the left by
     /// default.
     pub function_bar: FunctionBar,
+    /// How the main window takes a screen, which one, and at what size
+    /// (« Affichage »). Applied at once.
+    pub display: DisplaySettings,
     /// How finely the model reads a screen capture (« Lecture de
     /// l'écran »); by default, the one the vision projector's place gives
     /// ([`ScreenReading::for_projector`]). A change starts the model server
     /// again.
     pub screen_reading: ScreenReading,
+    /// The context the model is launched with (« Contexte »), chosen by
+    /// Jarvis by default. A change of the size starts the model server again.
+    pub context_size: ContextSize,
     /// The keys of the global shortcuts. Read at start; only
     /// `shortcut.set` changes them, once the system accepts the keys, so
     /// `settings.update` must leave them as they are.
@@ -134,6 +146,7 @@ impl Default for CoreSettings {
             auto_pause_ms: crate::Millis::new(60_000),
             follow_up_ms: crate::Millis::new(20_000),
             wake_word: true,
+            push_to_talk: false,
             input_device: None,
             voices: BTreeMap::new(),
             voice_output: true,
@@ -147,7 +160,9 @@ impl Default for CoreSettings {
             reduced_motion: false,
             show_telemetry: true,
             function_bar: FunctionBar::Left,
+            display: DisplaySettings::default(),
             screen_reading: ScreenReading::default(),
+            context_size: ContextSize::default(),
             shortcuts: Shortcuts::default(),
         }
     }

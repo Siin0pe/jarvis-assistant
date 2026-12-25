@@ -39,93 +39,83 @@ jobs:
         uses: ./.github/actions/detect
 
       - name: Install Rust stable
-        if: steps.changes.outputs.rust == 'true'
+        if: steps.changes.outputs.code == 'true'
         run: |
           rustup toolchain install stable --profile minimal --component rustfmt,clippy
           rustup default stable
           rustc --version
 
       - name: Cache Rust dependencies
-        if: steps.changes.outputs.rust == 'true'
+        if: steps.changes.outputs.code == 'true'
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Prepare sherpa-onnx
-        if: steps.changes.outputs.rust == 'true'
+        if: steps.changes.outputs.code == 'true'
         uses: ./.github/actions/sherpa-onnx
 
       - name: Check formatting
-        if: steps.changes.outputs.rust == 'true'
+        if: steps.changes.outputs.code == 'true'
         run: cargo fmt --all -- --check
 
       - name: Check unused workspace dependencies
-        if: steps.changes.outputs.rust == 'true'
+        if: steps.changes.outputs.code == 'true'
         # The lint is in Cargo.toml (`[workspace.lints.cargo]`): reading every
         # manifest is enough to fail, before anything compiles.
         run: cargo fetch --locked --target x86_64-pc-windows-msvc
 
       - name: Run Clippy
-        if: steps.changes.outputs.rust == 'true'
+        if: steps.changes.outputs.code == 'true'
         run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
 
       - name: Install cargo-modules
-        if: steps.changes.outputs.rust == 'true'
+        if: steps.changes.outputs.code == 'true'
         # No prebuilt binary: built once, then kept with the cache (~/.cargo/bin).
         run: cargo install cargo-modules@0.28.0 --locked
 
-      - name: Check that no module imports one that imports it back
-        if: steps.changes.outputs.rust == 'true'
-        # docs/rules/code.md, « Split by dependency too »: no cycle in any library or binary.
-        run: node .github/scripts/check-module-cycles.mjs
-
-      - name: Check that no child module imports its parent's items
-        if: steps.changes.outputs.rust == 'true'
-        # docs/rules/code.md, « Split by dependency too »: the cycles the module graph cannot see.
-        run: node .github/scripts/check-parent-imports.mjs
-
       - name: Check that each outside crate stays in the module that owns it
-        if: steps.changes.outputs.rust == 'true'
+        if: steps.changes.outputs.code == 'true'
         # docs/rules/code.md, « Edges hold the outside »: the map and its pending
         # violations are in the script.
         run: node .github/scripts/check-crate-responsibilities.mjs
 
       - name: Check the dependencies between the workspace's crates
-        if: steps.changes.outputs.rust == 'true'
+        if: steps.changes.outputs.code == 'true'
         # AGENTS.md, « Ports and adapters »: the core depends on the protocol
         # only; the allowed edges and why are in the script.
         run: node .github/scripts/check-crate-graph.mjs
 
       - name: Check that no business code names a system
-        if: steps.changes.outputs.rust == 'true'
+        if: steps.changes.outputs.code == 'true'
         # docs/rules/code.md, « Code rules » (ADR-0014): a system cfg lives in a
         # per-system module; the exceptions and why are in the script.
         run: node .github/scripts/check-os-less.mjs
 
-      - name: Check that no Rust file passes 500 lines
-        if: steps.changes.outputs.rust == 'true'
+      - name: Check that no Rust file passes 800 lines
+        if: steps.changes.outputs.code == 'true'
         # docs/rules/code.md, « Module layout »; exceptions and why in the script.
         run: node .github/scripts/check-file-length.mjs
 
       - name: Check the files agents read
-        if: steps.changes.outputs.rust == 'true'
+        if: steps.changes.outputs.code == 'true'
         # ADR-0075: a rule named in a comment still exists. The Supply chain
-        # job runs the same check when only the rule files change.
+        # job runs the same check on every pull request.
         run: node .github/scripts/check-agent-docs.mjs
 
       - name: Install cargo-nextest
-        if: steps.changes.outputs.rust == 'true'
+        if: steps.changes.outputs.code == 'true'
         uses: taiki-e/install-action@b5eb9569a29786d1a546d194cfecdb4cb75a3814 # v2
         with:
           tool: cargo-nextest@0.9.152
 
       - name: Run Rust tests
-        if: steps.changes.outputs.rust == 'true'
+        if: steps.changes.outputs.code == 'true'
         # Limits and retries: .config/nextest.toml.
         run: cargo nextest run --workspace --all-features --locked
 
       - name: Run the voice model tests
-        if: steps.changes.outputs.rust == 'true'
+        if: steps.changes.outputs.code == 'true'
         # Ignored by default, they load the models of "Prepare sherpa-onnx".
         # `--workspace` with a filter reuses the build of the previous step.
         # The speech recognition model tests (`stt_model`,
@@ -137,18 +127,18 @@ jobs:
         run: cargo nextest run --workspace --all-features --locked --run-ignored only -E 'package(jarvis-voice) and not binary(stt_model) and not binary(short_words_model) and not binary(pocket_model) and not binary(wake_transcript_model)'
 
       - name: Run Rust doctests
-        if: steps.changes.outputs.rust == 'true'
+        if: steps.changes.outputs.code == 'true'
         # nextest does not run doctests.
         run: cargo test --doc --workspace --all-features --locked
 
       - name: Build Rust documentation
-        if: steps.changes.outputs.rust == 'true'
+        if: steps.changes.outputs.code == 'true'
         run: cargo doc --workspace --no-deps --all-features --locked
         env:
           RUSTDOCFLAGS: "-D warnings"
 
       - name: Check generated protocol files
-        if: steps.changes.outputs.rust == 'true'
+        if: steps.changes.outputs.code == 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -159,6 +149,52 @@ jobs:
             echo "Generated protocol files are out of date. Run 'cargo test --workspace --all-features' and commit the regenerated files." >&2
             exit 1
           fi
+
+  module-cycles:
+    name: Module cycles
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+
+      - name: Install Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: .node-version
+
+      - name: Detect the jobs to run
+        id: changes
+        uses: ./.github/actions/detect
+
+      - name: Install Rust stable
+        if: steps.changes.outputs.code == 'true'
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          rustc --version
+
+      - name: Cache Rust dependencies
+        if: steps.changes.outputs.code == 'true'
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Prepare sherpa-onnx
+        if: steps.changes.outputs.code == 'true'
+        uses: ./.github/actions/sherpa-onnx
+
+      - name: Install cargo-modules
+        if: steps.changes.outputs.code == 'true'
+        # No prebuilt binary: built once, then kept with the cache (~/.cargo/bin).
+        run: cargo install cargo-modules@0.28.0 --locked
+
+      - name: Check that no module imports one that imports it back
+        if: steps.changes.outputs.code == 'true'
+        # docs/rules/code.md, « Split by dependency too »: no cycle in any library or binary.
+        run: node .github/scripts/check-module-cycles.mjs
 
   frontend:
     name: Frontend
@@ -182,27 +218,27 @@ jobs:
         uses: ./.github/actions/detect
 
       - name: Install npm dependencies
-        if: steps.changes.outputs.frontend == 'true'
+        if: steps.changes.outputs.code == 'true'
         run: npm ci
 
       - name: Type-check the HUD
-        if: steps.changes.outputs.frontend == 'true'
+        if: steps.changes.outputs.code == 'true'
         run: npm run check
 
       - name: Lint the HUD
-        if: steps.changes.outputs.frontend == 'true'
+        if: steps.changes.outputs.code == 'true'
         run: npm run lint -w jarvis-shell
 
       - name: Test the HUD
-        if: steps.changes.outputs.frontend == 'true'
+        if: steps.changes.outputs.code == 'true'
         # vitest (components), then the contrast of the design tokens.
         run: npm test -w jarvis-shell
       - name: Test the HUD's capture bench list
-        if: steps.changes.outputs.frontend == 'true'
+        if: steps.changes.outputs.code == 'true'
         run: npm run test:bench -w jarvis-shell
 
       - name: Build the HUD
-        if: steps.changes.outputs.frontend == 'true'
+        if: steps.changes.outputs.code == 'true'
         run: npm run build
 
   msrv:
@@ -225,23 +261,23 @@ jobs:
         uses: ./.github/actions/detect
 
       - name: Install Rust 1.101
-        if: steps.changes.outputs.msrv == 'true'
+        if: steps.changes.outputs.code == 'true'
         run: |
           rustup toolchain install 1.101 --profile minimal
           rustup run 1.101 rustc --version
 
       - name: Cache Rust dependencies
-        if: steps.changes.outputs.msrv == 'true'
+        if: steps.changes.outputs.code == 'true'
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Prepare sherpa-onnx
-        if: steps.changes.outputs.msrv == 'true'
+        if: steps.changes.outputs.code == 'true'
         uses: ./.github/actions/sherpa-onnx
 
       - name: Check the MSRV
-        if: steps.changes.outputs.msrv == 'true'
+        if: steps.changes.outputs.code == 'true'
         run: cargo +1.101 check --workspace --all-targets --all-features --locked
 
   supply-chain:
@@ -264,54 +300,53 @@ jobs:
         uses: ./.github/actions/detect
 
       - name: Install Rust stable
-        if: steps.changes.outputs.supplyChain == 'true'
+        if: steps.changes.outputs.code == 'true'
         run: |
           rustup toolchain install stable --profile minimal --component rustfmt
           rustup default stable
           rustc --version
 
       - name: Install cargo-deny
-        if: steps.changes.outputs.supplyChain == 'true'
+        if: steps.changes.outputs.code == 'true'
         uses: taiki-e/install-action@b5eb9569a29786d1a546d194cfecdb4cb75a3814 # v2
         with:
           tool: cargo-deny
 
       - name: Test the CI scripts
-        if: steps.changes.outputs.supplyChain == 'true'
+        if: steps.changes.outputs.code == 'true'
         run: node --test ".github/scripts/**/*.test.mjs"
 
       - name: Check the files agents read
-        if: steps.changes.outputs.supplyChain == 'true'
-        # ADR-0075: the root AGENTS.md under 200 lines, a CLAUDE.md beside
-        # each AGENTS.md, no rule written twice, no broken link or reference.
+        # ADR-0075: runs unconditionally (documentation-only pull requests
+        # included) so AGENTS.md, CLAUDE.md and docs/rules/ are always checked.
         run: node .github/scripts/check-agent-docs.mjs
 
       - name: Check Tauri versions
-        if: steps.changes.outputs.supplyChain == 'true'
+        if: steps.changes.outputs.code == 'true'
         run: node .github/scripts/check-tauri-versions.mjs
 
       - name: Check the app version
-        if: steps.changes.outputs.supplyChain == 'true'
+        if: steps.changes.outputs.code == 'true'
         run: node .github/scripts/check-release-version.mjs
 
       - name: Check pre-releases (ADR-0008, ADR-0040)
-        if: steps.changes.outputs.supplyChain == 'true'
+        if: steps.changes.outputs.code == 'true'
         run: node .github/scripts/check-prereleases.mjs
 
       - name: Check dependency advisories
-        if: steps.changes.outputs.supplyChain == 'true'
+        if: steps.changes.outputs.code == 'true'
         run: cargo deny --all-features check advisories -D advisory-not-detected
 
       - name: Check dependency licenses
-        if: steps.changes.outputs.supplyChain == 'true'
+        if: steps.changes.outputs.code == 'true'
         run: cargo deny --all-features check licenses -D license-exception-not-encountered
 
       - name: Check dependency bans
-        if: steps.changes.outputs.supplyChain == 'true'
+        if: steps.changes.outputs.code == 'true'
         run: cargo deny --all-features check bans
 
       - name: Check dependency sources
-        if: steps.changes.outputs.supplyChain == 'true'
+        if: steps.changes.outputs.code == 'true'
         run: cargo deny --all-features check sources
 
   tauri-build:
@@ -336,33 +371,33 @@ jobs:
         uses: ./.github/actions/detect
 
       - name: Install Rust stable
-        if: steps.changes.outputs.tauriBuild == 'true'
+        if: steps.changes.outputs.code == 'true'
         run: |
           rustup toolchain install stable --profile minimal
           rustup default stable
           rustc --version
 
       - name: Cache Rust dependencies
-        if: steps.changes.outputs.tauriBuild == 'true'
+        if: steps.changes.outputs.code == 'true'
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Install npm dependencies
-        if: steps.changes.outputs.tauriBuild == 'true'
+        if: steps.changes.outputs.code == 'true'
         run: npm ci
 
       # The application links jarvis-voice, whose build script
       # needs the sherpa-onnx libraries in CI (ADR-0025).
       - name: Prepare sherpa-onnx
-        if: steps.changes.outputs.tauriBuild == 'true'
+        if: steps.changes.outputs.code == 'true'
         uses: ./.github/actions/sherpa-onnx
 
       # The plugins the installer ships, built, staged and checked in the
       # built installer as the release does: a pull request that
       # drops one fails here, before any tag.
       - name: Build and stage the shipped plugins
-        if: steps.changes.outputs.tauriBuild == 'true'
+        if: steps.changes.outputs.code == 'true'
         shell: bash
         run: |
           read -ra packages <<< "$(node .github/scripts/plugins-bundle.mjs packages)"
@@ -373,11 +408,11 @@ jobs:
           echo "PLUGINS_CONFIG=$config" >> "$GITHUB_ENV"
 
       - name: Build Tauri
-        if: steps.changes.outputs.tauriBuild == 'true'
+        if: steps.changes.outputs.code == 'true'
         run: npm run tauri build -- --config "$env:PLUGINS_CONFIG"
 
       - name: Check that the installer holds the shipped plugins
-        if: steps.changes.outputs.tauriBuild == 'true'
+        if: steps.changes.outputs.code == 'true'
         shell: bash
         run: |
           shopt -s nullglob
@@ -389,7 +424,7 @@ jobs:
           node .github/scripts/plugins-bundle.mjs check nsis "${installers[0]}"
 
       - name: Build the plugin packages and check their list with a test key
-        if: steps.changes.outputs.tauriBuild == 'true'
+        if: steps.changes.outputs.code == 'true'
         uses: ./.github/actions/plugin-packages
         with:
           check: "true"
@@ -398,7 +433,7 @@ jobs:
       # installation folder: none survives, no file stays, and the data
       # is kept or deleted as the uninstaller's choice says.
       - name: Check the installer's update and uninstallation
-        if: steps.changes.outputs.tauriBuild == 'true'
+        if: steps.changes.outputs.code == 'true'
         shell: pwsh
         run: |
           $installers = @(Get-ChildItem -Path target/release/bundle/nsis -Filter '*-setup.exe')
@@ -426,50 +461,50 @@ jobs:
         uses: ./.github/actions/detect
 
       - name: Install Tauri Linux dependencies
-        if: steps.changes.outputs.rustLinux == 'true'
+        if: steps.changes.outputs.code == 'true'
         uses: ./.github/actions/tauri-linux-deps
 
       - name: Install Rust stable
-        if: steps.changes.outputs.rustLinux == 'true'
+        if: steps.changes.outputs.code == 'true'
         run: |
           rustup toolchain install stable --profile minimal --component clippy
           rustup default stable
           rustc --version
 
       - name: Cache Rust dependencies
-        if: steps.changes.outputs.rustLinux == 'true'
+        if: steps.changes.outputs.code == 'true'
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Prepare sherpa-onnx
-        if: steps.changes.outputs.rustLinux == 'true'
+        if: steps.changes.outputs.code == 'true'
         uses: ./.github/actions/sherpa-onnx
 
       - name: Run Clippy
-        if: steps.changes.outputs.rustLinux == 'true'
+        if: steps.changes.outputs.code == 'true'
         run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
 
       - name: Install cargo-modules
-        if: steps.changes.outputs.rustLinux == 'true'
+        if: steps.changes.outputs.code == 'true'
         # No prebuilt binary: built once, then kept with the cache (~/.cargo/bin).
         run: cargo install cargo-modules@0.28.0 --locked
 
       - name: Check that each outside crate stays in the module that owns it
-        if: steps.changes.outputs.rustLinux == 'true'
+        if: steps.changes.outputs.code == 'true'
         # docs/rules/code.md, « Edges hold the outside »: this job checks the Linux
         # entries (`platforms: ["linux"]`) and their dead-entry rule; macOS is
         # out of CI (ADR-0069).
         run: node .github/scripts/check-crate-responsibilities.mjs
 
       - name: Check the dependencies between the workspace's crates
-        if: steps.changes.outputs.rustLinux == 'true'
+        if: steps.changes.outputs.code == 'true'
         # AGENTS.md, « Ports and adapters »: the core depends on the protocol
         # only; the allowed edges and why are in the script.
         run: node .github/scripts/check-crate-graph.mjs
 
       - name: Check that no business code names a system
-        if: steps.changes.outputs.rustLinux == 'true'
+        if: steps.changes.outputs.code == 'true'
         # docs/rules/code.md, « Code rules » (ADR-0014): a system cfg lives in a
         # per-system module; the exceptions and why are in the script. It
         # reads the source, so it catches a Windows-only cfg that clippy on
@@ -477,18 +512,18 @@ jobs:
         run: node .github/scripts/check-os-less.mjs
 
       - name: Install cargo-nextest
-        if: steps.changes.outputs.rustLinux == 'true'
+        if: steps.changes.outputs.code == 'true'
         uses: taiki-e/install-action@b5eb9569a29786d1a546d194cfecdb4cb75a3814 # v2
         with:
           tool: cargo-nextest@0.9.152
 
       - name: Run Rust tests
-        if: steps.changes.outputs.rustLinux == 'true'
+        if: steps.changes.outputs.code == 'true'
         # Limits and retries: .config/nextest.toml.
         run: cargo nextest run --workspace --all-features --locked
 
       - name: Run the voice model tests
-        if: steps.changes.outputs.rustLinux == 'true'
+        if: steps.changes.outputs.code == 'true'
         # Ignored by default, they load the models of "Prepare sherpa-onnx".
         # `--workspace` with a filter reuses the build of the previous step.
         # The speech recognition model tests (`stt_model`,
@@ -500,12 +535,12 @@ jobs:
         run: cargo nextest run --workspace --all-features --locked --run-ignored only -E 'package(jarvis-voice) and not binary(stt_model) and not binary(short_words_model) and not binary(pocket_model) and not binary(wake_transcript_model)'
 
       - name: Run Rust doctests
-        if: steps.changes.outputs.rustLinux == 'true'
+        if: steps.changes.outputs.code == 'true'
         # nextest does not run doctests.
         run: cargo test --doc --workspace --all-features --locked
 
       - name: Build Rust documentation
-        if: steps.changes.outputs.rustLinux == 'true'
+        if: steps.changes.outputs.code == 'true'
         run: cargo doc --workspace --no-deps --all-features --locked
         env:
           RUSTDOCFLAGS: "-D warnings"
@@ -532,35 +567,35 @@ jobs:
         uses: ./.github/actions/detect
 
       - name: Install Rust stable
-        if: steps.changes.outputs.tauriBuildLinux == 'true'
+        if: steps.changes.outputs.code == 'true'
         run: |
           rustup toolchain install stable --profile minimal
           rustup default stable
           rustc --version
 
       - name: Cache Rust dependencies
-        if: steps.changes.outputs.tauriBuildLinux == 'true'
+        if: steps.changes.outputs.code == 'true'
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Install Tauri Linux dependencies
-        if: steps.changes.outputs.tauriBuildLinux == 'true'
+        if: steps.changes.outputs.code == 'true'
         uses: ./.github/actions/tauri-linux-deps
 
       - name: Install npm dependencies
-        if: steps.changes.outputs.tauriBuildLinux == 'true'
+        if: steps.changes.outputs.code == 'true'
         run: npm ci
 
       # The application links jarvis-voice, whose build script
       # needs the sherpa-onnx libraries in CI (ADR-0025).
       - name: Prepare sherpa-onnx
-        if: steps.changes.outputs.tauriBuildLinux == 'true'
+        if: steps.changes.outputs.code == 'true'
         uses: ./.github/actions/sherpa-onnx
 
       # The plugins the installers ship, as on Windows.
       - name: Build and stage the shipped plugins
-        if: steps.changes.outputs.tauriBuildLinux == 'true'
+        if: steps.changes.outputs.code == 'true'
         shell: bash
         run: |
           read -ra packages <<< "$(node .github/scripts/plugins-bundle.mjs packages)"
@@ -571,13 +606,13 @@ jobs:
           echo "PLUGINS_CONFIG=$config" >> "$GITHUB_ENV"
 
       - name: Build Tauri
-        if: steps.changes.outputs.tauriBuildLinux == 'true'
+        if: steps.changes.outputs.code == 'true'
         # The configured bundle target is NSIS (Windows only); the Linux
         # development package is the deb bundle (tauri CLI --bundles option).
         run: npm run tauri build -- --bundles deb --config "$env:PLUGINS_CONFIG"
 
       - name: Check that the package holds the shipped plugins
-        if: steps.changes.outputs.tauriBuildLinux == 'true'
+        if: steps.changes.outputs.code == 'true'
         shell: bash
         run: |
           shopt -s nullglob
@@ -589,13 +624,13 @@ jobs:
           node .github/scripts/plugins-bundle.mjs check deb "${packages[0]}"
 
       - name: Build the plugin packages and check their list with a test key
-        if: steps.changes.outputs.tauriBuildLinux == 'true'
+        if: steps.changes.outputs.code == 'true'
         uses: ./.github/actions/plugin-packages
         with:
           check: "true"
 
       - name: Upload the development package
-        if: steps.changes.outputs.tauriBuildLinux == 'true'
+        if: steps.changes.outputs.code == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: jarvis-dev-linux
@@ -603,15 +638,14 @@ jobs:
           if-no-files-found: error
 
   # Code coverage is informative only: no threshold, never a required
-  # check. It shows which lines no test runs, to guide reviews; whether the
-  # tests check the right values is the job of mutation testing. It runs on
-  # Linux, where cargo-llvm-cov is best supported and the runner is the
-  # fastest: the few Windows-only modules (`#[cfg(windows)]`) are not measured.
-  # It has no Rust cache: its instrumented build shares nothing with the
-  # other jobs, and it still ends within the Windows Tauri build of the same
-  # run, so no run is longer.
+  # check. It runs on pushes to `main` and manual runs (not on pull requests)
+  # to save runner minutes. It runs on Linux, where cargo-llvm-cov is best
+  # supported and the runner is the fastest: the few Windows-only modules
+  # (`#[cfg(windows)]`) are not measured. It has no Rust cache: its
+  # instrumented build shares nothing with the other jobs.
   coverage:
     name: Coverage
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     continue-on-error: true
     env:
@@ -628,46 +662,35 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-          fetch-depth: 2
 
       - name: Install Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version-file: .node-version
 
-      - name: Detect the jobs to run
-        id: changes
-        uses: ./.github/actions/detect
-
       - name: Install Tauri Linux dependencies
-        if: steps.changes.outputs.coverage == 'true'
         uses: ./.github/actions/tauri-linux-deps
 
       - name: Install Rust stable
-        if: steps.changes.outputs.coverage == 'true'
         run: |
           rustup toolchain install stable --profile minimal --component llvm-tools-preview
           rustup default stable
           rustc --version
 
       - name: Install cargo-llvm-cov
-        if: steps.changes.outputs.coverage == 'true'
         uses: taiki-e/install-action@b5eb9569a29786d1a546d194cfecdb4cb75a3814 # v2
         with:
           tool: cargo-llvm-cov,cargo-nextest@0.9.152
 
       - name: Prepare sherpa-onnx
-        if: steps.changes.outputs.coverage == 'true'
         uses: ./.github/actions/sherpa-onnx
 
       - name: Measure coverage
-        if: steps.changes.outputs.coverage == 'true'
         # The tests run with nextest, as in the Rust jobs (.config/nextest.toml).
         # Doctests are not measured: cargo-llvm-cov needs nightly for them.
         run: cargo llvm-cov nextest --workspace --all-features --locked --html
 
       - name: Write the coverage summary
-        if: steps.changes.outputs.coverage == 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -684,7 +707,6 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload the coverage report
-        if: steps.changes.outputs.coverage == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage

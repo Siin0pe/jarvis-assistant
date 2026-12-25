@@ -3,13 +3,16 @@
 
 use std::time::Duration;
 
-use jarvis_protocol::{CORE_PLUGIN, ToolCall, ToolResult, TurnId};
+use jarvis_protocol::{CORE_PLUGIN, EngineEvent, Lang, ToolCall, ToolResult, Turn};
+use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
 use super::super::calls::{error_result, text_result};
 use super::super::skills::{self, LOAD_SKILL};
 use super::deferred::{Deferred, TOOLS_LOAD};
 use super::parts::Parts;
+use super::stop::emit;
+use crate::account_tool;
 use crate::connections_tool;
 use crate::memory_tool;
 use crate::plugins_tool;
@@ -21,14 +24,15 @@ use crate::ui_show::{self, UI_SHOW};
 pub(crate) const TOOL_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// Runs one allowed call: the core's own tools here, the others through the
-/// executor, within [`TOOL_TIMEOUT`]; `None` when the turn is cancelled
-/// first.
+/// executor, within [`TOOL_TIMEOUT`], except `connections.link`, which waits
+/// for the user to sign in; `None` when the turn is cancelled first.
 pub(super) async fn execute(
     parts: &Parts,
     deferred: &Deferred,
-    turn_id: &TurnId,
+    turn: &Turn,
     call: &ToolCall,
     cancel: &CancellationToken,
+    events: &mpsc::Sender<EngineEvent>,
 ) -> Option<ToolResult> {
     // The tool's name only: its arguments may hold a file's or a mail's content.
     tracing::debug!(tool = %call.tool, plugin = %call.plugin_id.as_str(), "running a tool call");
@@ -52,6 +56,18 @@ pub(super) async fn execute(
             });
         }
     }
+    // Its wait is the user's, in the browser, and ends within the
+    // connector's own limit on a sign-in (ADR-0134).
+    if account_tool::is_link(call) {
+        let linked = cancel
+            .run_until_cancelled(link_account(parts, turn.lang, call, cancel, events))
+            .await?;
+        return Some(match linked {
+            Ok(text) => text_result(&call.id, text),
+            Err(reason) => error_result(&call.id, &reason),
+        });
+    }
+    let turn_id = &turn.id;
     let run = async {
         if settings_tool::is_settings_tool(call) {
             return match settings_tool::run(&parts.settings, turn_id, call).await {
@@ -94,4 +110,24 @@ pub(super) async fn execute(
             &format!("the tool did not answer within {} s", TOOL_TIMEOUT.as_secs()),
         )),
     }
+}
+
+/// Links the account of `call`, and says that Jarvis waits for the user once
+/// its sign-in page is open: the page may be closed without a sign, and the
+/// wait lasts minutes.
+async fn link_account(
+    parts: &Parts,
+    lang: Lang,
+    call: &ToolCall,
+    cancel: &CancellationToken,
+    events: &mpsc::Sender<EngineEvent>,
+) -> Result<String, String> {
+    let mut started = account_tool::start(&parts.connections_tool, call).await?;
+    if started.signs_in().await {
+        let waits = EngineEvent::ToolAwaitsUser(started.awaited(lang));
+        emit(events, cancel, waits)
+            .await
+            .map_err(|_stop| "the turn ended".to_owned())?;
+    }
+    started.ended().await
 }

@@ -1,7 +1,7 @@
 //! Word through `COM`, the way its object model is meant to be driven from a
 //! script: an `IDispatch` is called late-bound, Word's own `Find` does the
 //! targeted replacement and formatting, and `TrackRevisions` is switched on
-//! around every plan.
+//! around every change.
 //!
 //! Every call runs on the blocking pool of the `MCP` server, so its `COM`
 //! apartment is initialized and released on that same thread
@@ -12,7 +12,7 @@ use tokio_util::sync::CancellationToken;
 use super::ports::Word;
 use crate::com::{Dispatch, Value, with_app};
 use crate::document::{Kind, OpenDocument, Selector};
-use crate::edit::{Document, EditPlan, apply_plan};
+use crate::edit::{Document, Edit, apply_edit};
 use crate::error::OfficeError;
 use crate::format::Format;
 use crate::paths::matches;
@@ -56,12 +56,12 @@ impl Word for SystemWord {
     fn edit(
         &self,
         selector: &Selector,
-        plan: &EditPlan,
+        edit: &Edit,
         cancel: &CancellationToken,
-    ) -> Result<Vec<String>, OfficeError> {
+    ) -> Result<String, OfficeError> {
         with_app(PROGID, APP, |application| {
             let document = find_document(application, selector)?;
-            apply_plan(&document, plan, cancel)
+            apply_edit(&document, edit, cancel)
         })
     }
 }

@@ -2,8 +2,8 @@
 //! bound, the atomic batch, the re-remembered item, and the port's errors.
 
 use jarvis_protocol::{
-    MemoryCursor, MemoryId, MemoryItem, MemoryKind, MemoryStore, ModelProfileId, PageSize, Session,
-    SessionId, StoreError,
+    MemoryCursor, MemoryId, MemoryItem, MemoryKind, MemoryRewrite, MemoryStore, ModelProfileId,
+    PageSize, Session, SessionId, StoreError,
 };
 use jarvis_storage::{Database, MemoryBank, StorageError};
 
@@ -229,4 +229,52 @@ fn recall_of_equally_relevant_items_lists_the_newest_first() {
     let found = db.recall("jazz", 4).unwrap();
     let ids: Vec<&str> = found.iter().map(|item| item.id.as_str()).collect();
     assert_eq!(ids, ["new", "old"]);
+}
+
+#[test]
+fn a_corrected_item_keeps_its_place_and_is_found_by_its_new_words_only() {
+    let mut db = Database::open_in_memory().unwrap();
+    db.save_session(&session("s1")).unwrap();
+    db.remember(&[item(
+        "m1",
+        MemoryKind::Request,
+        "mets du jazz",
+        Some("s1"),
+        5,
+    )])
+    .unwrap();
+
+    let rewrite = db.update_memory(&MemoryId::new("m1"), "mets du rock");
+
+    assert_eq!(rewrite.unwrap(), MemoryRewrite::Done);
+    let corrected = item("m1", MemoryKind::Request, "mets du rock", Some("s1"), 5);
+    assert_eq!(db.recall("jazz", 4).unwrap(), []);
+    assert_eq!(
+        db.recall("rock", 4).unwrap(),
+        std::slice::from_ref(&corrected)
+    );
+    assert_eq!(
+        db.memory_item(&MemoryId::new("m1")).unwrap(),
+        Some(corrected)
+    );
+}
+
+#[test]
+fn a_correction_to_another_items_text_or_of_no_item_changes_nothing() {
+    let mut db = Database::open_in_memory().unwrap();
+    let kept = [
+        item("m1", MemoryKind::Request, "mets du jazz", None, 2),
+        item("m2", MemoryKind::Request, "mets du rock", None, 1),
+    ];
+    db.remember(&kept).unwrap();
+
+    let duplicate = db.update_memory(&MemoryId::new("m1"), "mets du rock");
+    let unknown = db.update_memory(&MemoryId::new("gone"), "mets du rock");
+    let same = db.update_memory(&MemoryId::new("m1"), "mets du jazz");
+
+    assert_eq!(duplicate.unwrap(), MemoryRewrite::Duplicate);
+    assert_eq!(unknown.unwrap(), MemoryRewrite::Unknown);
+    assert_eq!(same.unwrap(), MemoryRewrite::Done);
+    assert_eq!(db.list_memory(None, page(10)).unwrap().items, kept);
+    assert_eq!(db.recall("jazz", 4).unwrap(), &kept[..1]);
 }

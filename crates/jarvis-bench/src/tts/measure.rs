@@ -12,7 +12,7 @@ use std::sync::mpsc;
 use std::time::Duration;
 
 use jarvis_protocol::{Lang, TurnId, VoiceEvent};
-use jarvis_voice::{Speaker, SpeakerError, SpeakerSettings, Speech, TtsEngine, TtsError};
+use jarvis_voice::{Speaker, SpeakerError, Speech, TtsEngine, TtsError};
 use serde::{Deserialize, Serialize};
 
 use super::answers::Answer;
@@ -134,7 +134,6 @@ pub fn warm_up(
 pub fn speak_all(
     engine: Box<dyn TtsEngine>,
     answers: &[Answer],
-    settings: &SpeakerSettings,
     timeout: Duration,
     keep_speech_of: usize,
     clock: &Arc<dyn Clock>,
@@ -153,7 +152,6 @@ pub fn speak_all(
             clock: Arc::clone(clock),
         }),
         Box::new(RealTime::with_clock(Arc::clone(&log), Arc::clone(clock))),
-        settings,
         Arc::clone(clock),
         move |event| {
             if let VoiceEvent::TtsEnded { turn_id } = event

@@ -14,8 +14,7 @@ use tokio_util::sync::CancellationToken;
 
 use jarvis_voice::clock::Clock;
 
-/// One synthesis, as the queue asked for it: two short sentences joined
-/// count as one.
+/// One synthesis, as the queue asked for it.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SentenceTiming {

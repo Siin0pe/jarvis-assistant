@@ -1,9 +1,8 @@
 // @vitest-environment happy-dom
-// The buttons, chips, panels, badges and progress bars: what they render and
+// The buttons, panels, badges and progress bars: what they render and
 // what a screen reader is told.
 import { describe, expect, it, vi } from "vitest";
 import Button from "./Button.svelte";
-import Chip from "./Chip.svelte";
 import Panel from "./Panel.svelte";
 import ProgressBar from "./ProgressBar.svelte";
 import StatusBadge from "./StatusBadge.svelte";
@@ -33,27 +32,6 @@ describe("Button", () => {
     const button = find(root, "button");
     expect(button.classList).toContain("danger");
     expect(button.getAttribute("aria-label")).toBe("Supprimer la conversation");
-  });
-});
-
-describe("Chip", () => {
-  it("is a link marked as the current page when selected", () => {
-    const link = find(render(Chip, { href: "#web", selected: true, children: text("Web") }), "a");
-    expect(link.getAttribute("aria-current")).toBe("page");
-    const other = find(render(Chip, { href: "#ecran", children: text("Écran") }), "a");
-    expect(other.hasAttribute("aria-current")).toBe(false);
-  });
-
-  it("is a toggle button without a link, and a disabled button when disabled", () => {
-    const onclick = vi.fn();
-    const button = find(render(Chip, { selected: true, onclick, children: text("Web") }), "button");
-    expect(button.getAttribute("aria-pressed")).toBe("true");
-    button.click();
-    expect(onclick).toHaveBeenCalledTimes(1);
-
-    const disabled = render(Chip, { href: "#web", disabled: true, children: text("Web") });
-    expect(disabled.querySelector("a")).toBeNull();
-    expect(find<HTMLButtonElement>(disabled, "button").disabled).toBe(true);
   });
 });
 

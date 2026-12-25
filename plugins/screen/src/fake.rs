@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use tokio_util::sync::CancellationToken;
 
-use crate::capture::Capturer;
+use crate::capture::{Capturer, Shot};
 use crate::frame::{CaptureError, Frame};
 use crate::screens::Display;
 
@@ -15,6 +15,7 @@ use crate::screens::Display;
 pub(crate) struct FakeScreens {
     displays: Vec<Display>,
     failure: Option<CaptureError>,
+    behind_jarvis: Option<String>,
     captures: Arc<AtomicUsize>,
 }
 
@@ -24,6 +25,7 @@ impl FakeScreens {
         Self {
             displays,
             failure: None,
+            behind_jarvis: None,
             captures: Arc::new(AtomicUsize::new(0)),
         }
     }
@@ -53,6 +55,12 @@ impl FakeScreens {
         self
     }
 
+    /// Screens Jarvis hides, in front of `app`.
+    pub(crate) fn hidden_by_jarvis(mut self, app: &str) -> Self {
+        self.behind_jarvis = Some(app.to_owned());
+        self
+    }
+
     /// The count of captures taken, shared with the capturer.
     pub(crate) fn captures(&self) -> Arc<AtomicUsize> {
         Arc::clone(&self.captures)
@@ -76,11 +84,7 @@ impl Capturer for FakeScreens {
         Ok(self.displays.clone())
     }
 
-    fn capture(
-        &self,
-        screen: &Display,
-        _cancel: &CancellationToken,
-    ) -> Result<Frame, CaptureError> {
+    fn capture(&self, screen: &Display, _cancel: &CancellationToken) -> Result<Shot, CaptureError> {
         self.captures.fetch_add(1, Ordering::SeqCst);
         if let Some(failure) = &self.failure {
             return Err(failure.clone());
@@ -96,6 +100,9 @@ impl Capturer for FakeScreens {
                 pixels.extend_from_slice(&Self::pixel(place, x, y));
             }
         }
-        Frame::new(screen.width, screen.height, pixels)
+        Ok(Shot {
+            frame: Frame::new(screen.width, screen.height, pixels)?,
+            behind_jarvis: self.behind_jarvis.clone(),
+        })
     }
 }

@@ -3,7 +3,8 @@
 // from the stream the core publishes, its privacy sentence from the HUD's
 // text module, its buttons sent as `tool.run`, and its close as
 // `popup.close`. The fixtures are the ones `jarvis-protocol` writes.
-import { describe, expect, it } from "vitest";
+import { flushSync } from "svelte";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Clock } from "../clock";
 import { loadFixture } from "../demo/fixtures";
 import type { Command } from "../protocol/Command";
@@ -60,7 +61,38 @@ function button(root: HTMLElement, label: string): HTMLButtonElement {
   return found;
 }
 
+/** The popup of `state` on a clock that runs, `ms` after it was shown. */
+function after(state: HudState, ms: number): HTMLElement {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "requestAnimationFrame", "cancelAnimationFrame", "performance"] });
+  const shownAtMs = state.popups[0]?.shownAtMs ?? 0;
+  const startedAt = performance.now();
+  const root = popup(state, { clock: { now: () => shownAtMs + performance.now() - startedAt } }).root;
+  vi.advanceTimersByTime(ms);
+  flushSync();
+  return root;
+}
+
 describe("Popups", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("keeps drawing after its frame's entry until every source is in", async () => {
+    const rows = [...after(await shown("popup_sources"), 5_000).querySelectorAll("li")];
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.map((li) => [li.getAttribute("style") ?? "", li.inert])).toEqual(rows.map(() => ["", false]));
+  });
+
+  it("keeps drawing until every line of a changed file is in", async () => {
+    const lines = [...after(await shown("popup_file_change"), 5_000).querySelectorAll<HTMLElement>(".line")];
+    expect(lines.map((line) => line.style.opacity)).toEqual(["1", "1", "1", "1"]);
+  });
+
+  it("keeps drawing until every Office change is listed", async () => {
+    const rows = [...after(await shown("popup_office_changes"), 5_000).querySelectorAll("li")];
+    expect(rows.map((li) => li.style.opacity)).toEqual(["1", "1"]);
+  });
+
   it("draws a web search: its answer and its sources", async () => {
     const root = popup(await shown("popup_sources")).root;
     expect(find(root, "h2").textContent).toBe("Quels serveurs MCP de recherche web gratuits peut-on brancher ?");
@@ -101,6 +133,19 @@ describe("Popups", () => {
         label: "Ouvrir le fichier",
       },
     ]);
+  });
+
+  it("says that a changed file was put back, and where it is", async () => {
+    const events = await loadFixture("popup_file_change");
+    const [first] = events ?? [];
+    if (first?.event.type !== "popup.shown" || first.event.surface.kind !== "file_change") {
+      throw new Error("no file change in the fixture");
+    }
+    const state = initialState();
+    apply(state, { ...first, event: { ...first.event, surface: { ...first.event.surface, status: "undone" } } });
+    const root = popup(state).root;
+    expect(find(root, ".undone").textContent).toBe("Modification annulée.");
+    expect(find(root, ".subtitle").textContent).toContain("Dans ~/projets/api, ");
   });
 
   it("draws the Office changes, the slide's render and its check, and opens the document", async () => {

@@ -62,7 +62,8 @@ impl Screen {
                 "Looks at a screen and returns its image to the model. You cannot see the \
                  screen otherwise: call it whenever the user talks about what is on the \
                  screen (« à l'écran », « ce que je vois », an error or a window shown). \
-                 With no screen it looks at the screen of the active window; give a number \
+                 With no screen it looks at the screen of the active window, and past \
+                 Jarvis's own window when that one hides it; give a number \
                  from screen.list for another one, or \"all\" when the request may be on \
                  any of them. Omit x, y, width and height for the whole screen. A large \
                  capture is sent smaller: to read small text, look again at a zone, in the \
@@ -166,8 +167,9 @@ mod tests {
     use parking_lot::Mutex;
 
     use super::*;
+    use crate::capture::Shot;
     use crate::fake::FakeScreens;
-    use crate::frame::{CaptureError, Frame};
+    use crate::frame::CaptureError;
     use crate::screens::Display;
     use serde_json::{Value, json};
 
@@ -195,7 +197,7 @@ mod tests {
             &self,
             _screen: &Display,
             _cancel: &CancellationToken,
-        ) -> Result<Frame, CaptureError> {
+        ) -> Result<Shot, CaptureError> {
             let release = self.release.lock().take();
             if let Some(release) = release {
                 // The test drops the sender once it has seen the cancellation.

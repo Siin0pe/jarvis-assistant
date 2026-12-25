@@ -33,6 +33,13 @@ export const CHIPS_FROM_BOTTOM = Math.ceil(
 /** The space kept between the core's bottom and the chips, in px. */
 const GAP = 8;
 
+/**
+ * The highest screen y (in px) where Sources and Activity may start: 8 px
+ * below the clock column's 173 px reserved height, and below the right
+ * corner's actions and model state.
+ */
+export const PANEL_MIN_TOP = 181;
+
 /** The height the core's layer needs at the mockup's size: its top margin, the core, the gap. */
 const NEEDED = LAYOUT.coreTop + LAYOUT.coreSize + GAP;
 
@@ -58,4 +65,26 @@ export function stageOffset(height: number): number {
   const above = room(height);
   if (above === null) return 0;
   return Math.max(0, (above - NEEDED) / 2);
+}
+
+/**
+ * The panels' top, in the layer's px: `LAYOUT.panelTop`, or lower when
+ * scaling the layer would lift them above `PANEL_MIN_TOP` on screen.
+ */
+export function panelTop(height: number): number {
+  const scale = stageScale(height);
+  const offset = stageOffset(height);
+  return Math.max(LAYOUT.panelTop, (PANEL_MIN_TOP - offset) / scale);
+}
+
+/**
+ * The panels' maximum height, in the layer's px, so they stay above the
+ * request and scroll on a short window; `null` before the window has a height.
+ */
+export function panelMaxHeight(height: number): number | null {
+  const above = room(height);
+  if (above === null) return null;
+  const scale = stageScale(height);
+  const offset = stageOffset(height);
+  return Math.max(0, (above - offset) / scale - panelTop(height));
 }

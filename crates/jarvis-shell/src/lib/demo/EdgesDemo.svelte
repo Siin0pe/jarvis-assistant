@@ -15,6 +15,7 @@
   import type { Send } from "../bridge/send";
   import type { Clock } from "../clock";
   import { Navigator } from "../nav/navigator.svelte";
+  import type { FunctionBar } from "../protocol/FunctionBar";
   import Fullscreen from "../screens/Fullscreen.svelte";
   import { HudStore } from "../stores/hud.svelte";
   import { loadFixture } from "./fixtures";
@@ -38,15 +39,21 @@
     edges_indicators: { fixture: "indicators", plugins: true },
   };
 
-  const shown = CASES[new URLSearchParams(location.search).get("demo") ?? ""] ?? CASES.edges;
+  const search = new URLSearchParams(location.search);
+  const shown = CASES[search.get("demo") ?? ""] ?? CASES.edges;
+  const fixture = search.get("fixture") ?? shown.fixture;
+  const theme = search.get("theme");
+  if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme;
+  const barParam = search.get("bar");
+  const bar: FunctionBar | null = barParam === "left" || barParam === "top" || barParam === "right" ? barParam : null;
   const send: Send = shown.plugins ? demoSend : refuseAll;
   const nav = new Navigator({ reduce: async () => {}, restore: async () => {}, reduced: async () => false });
 
   void (async () => {
     const params = parseDemoParams(location.search);
-    const events = await loadFixture(shown.fixture);
+    const events = await loadFixture(fixture);
     if (params === null || events === null || events.length === 0) {
-      failure = `no fixture named ${shown.fixture}`;
+      failure = `no fixture named ${fixture}`;
       return;
     }
     const clock = new ReplayClock(events[0].tsMs, params.atMs, params.speed);
@@ -57,11 +64,24 @@
     failure = e instanceof Error ? e.message : String(e);
   });
 
+  $effect(() => {
+    const settings = replay?.store.state.settings;
+    if (bar !== null && replay !== null && settings != null && settings.functionBar !== bar) {
+      replay.store.state.settings = { ...settings, functionBar: bar };
+    }
+  });
+
   onDestroy(() => stop());
 </script>
 
 {#if failure !== null}
   <p role="alert">{failure}</p>
 {:else if replay !== null}
-  <Fullscreen {nav} store={replay.store} {send} wallClock={replay.wallClock} />
+  <Fullscreen
+    {nav}
+    store={replay.store}
+    {send}
+    wallClock={replay.wallClock}
+    appearance={theme === "light" ? "light" : "dark"}
+  />
 {/if}

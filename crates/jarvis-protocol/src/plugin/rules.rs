@@ -7,7 +7,8 @@
 //! no decision can meet a combination the manifest's check refuses.
 
 use super::access::ToolAccess;
-use super::manifest::{ManifestError, ToolPolicy};
+use super::manifest::ToolPolicy;
+use super::manifest_error::ManifestError;
 use crate::tool::{Localized, ToolLabel};
 use crate::verdict::PermissionReason;
 
@@ -125,8 +126,7 @@ impl ToolRules {
     /// wait sentence on
     /// a tool announced already ([`ManifestError::SlowAnnounced`]), or files
     /// opened by a tool that does more than read one
-    /// ([`ManifestError::OpensMoreThanAFile`],
-    /// [`ManifestError::BadExtension`]).
+    /// ([`ManifestError::OpensMoreThanAFile`], [`ManifestError::BadExtension`]).
     pub fn check(policy: &ToolPolicy) -> Result<(), ManifestError> {
         let name = || policy.name.clone();
         if policy.confirm.is_none() && policy.confirm_when.is_some() {

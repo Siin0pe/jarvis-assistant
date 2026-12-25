@@ -4,6 +4,7 @@
 
 use jarvis_protocol::Lang;
 
+use super::misheard::corrected;
 use super::ports::{ShortStep, SttEngine, SttError, Transcript};
 
 /// A model that transcribes a whole utterance at once.
@@ -57,7 +58,7 @@ impl<E: SttEngine, R: Retranscriber> SttEngine for TwoPass<E, R> {
     }
 
     fn retranscribe(&mut self, audio: &[f32], lang: Lang) -> Option<String> {
-        self.second.transcribe(audio, lang)
+        self.second.transcribe(audio, lang).map(corrected)
     }
 }
 
@@ -96,6 +97,18 @@ mod tests {
 
         assert_eq!(again.as_deref(), Some("320 samples"));
         assert_eq!(*engine.second.0.borrow(), [Lang::En]);
+    }
+
+    #[test]
+    fn a_word_the_second_pass_mishears_is_put_right() {
+        struct Heard;
+        impl Retranscriber for Heard {
+            fn transcribe(&self, _audio: &[f32], _lang: Lang) -> Option<String> {
+                Some("Mets un miniteur.".to_owned())
+            }
+        }
+        let again = TwoPass::new(stream(), Heard).retranscribe(&[0.1; 320], Lang::Fr);
+        assert_eq!(again.as_deref(), Some("Mets un minuteur."));
     }
 
     #[test]

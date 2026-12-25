@@ -12,9 +12,8 @@ use super::interface::{
     EventScope, InterfaceSurface, PluginWindow, RadialAction, THEME_TOKENS, WIDGET_COMMANDS,
     event_scope,
 };
-use super::manifest::{
-    DuplicateKind, EngineSurface, ManifestError, PLUGIN_API, PluginManifest, PluginPermission,
-};
+use super::manifest::{EngineSurface, PLUGIN_API, PluginManifest, PluginPermission};
+use super::manifest_error::{DuplicateKind, ManifestError};
 use super::rules::ToolRules;
 use super::settings::SettingKind;
 use crate::event::EVENT_TYPES;

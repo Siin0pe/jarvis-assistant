@@ -28,7 +28,7 @@ use jarvis_protocol::{Lang, RecognitionModel, VoiceEvent, VoiceHealth, VoiceMode
 use tokio::sync::mpsc::UnboundedSender;
 
 use super::config::{ECHO_TAIL, READ_EVERY, capture_settings, detector_settings};
-use super::control::{Command, Gate, Wanted};
+use super::control::{Command, Gate, Key, Wanted};
 use super::events;
 use super::hearing::{Hearing, Read};
 use super::ports::{ListeningParts, LoadRecognizer, VoiceStartError};
@@ -97,7 +97,7 @@ impl Listening {
         let gate = Gate {
             mode: wanted.mode,
             listen: wanted.listen,
-            pressed: false,
+            pressed: wanted.key.pressed,
             wake_word: wanted.wake_word,
         };
         let canceller = reference.map(|reference| {
@@ -322,10 +322,17 @@ impl Thread {
     fn apply(&mut self, command: Command) {
         let was_open = self.gate.open();
         let now = Instant::now();
+        let released = match command {
+            Command::PushToTalk(Key {
+                pressed: false,
+                press,
+            }) => Some(press),
+            _ => None,
+        };
         match command {
             Command::Mode(mode) => self.gate.mode = mode,
             Command::Listen(listen) => self.gate.listen = listen,
-            Command::PushToTalk(pressed) => self.gate.pressed = pressed,
+            Command::PushToTalk(key) => self.gate.pressed = key.pressed,
             Command::WakeWord(on) => self.gate.wake_word = on,
             Command::Device(device) => {
                 if device != self.device {
@@ -391,6 +398,10 @@ impl Thread {
             self.open();
         }
         self.gate_moved(was_open, now);
+        if let Some(press) = released {
+            // After the transcript of what the key ended.
+            self.send(VoiceEvent::Released { press });
+        }
     }
 
     /// Opens the microphone again: after a mute, a change of microphone, or

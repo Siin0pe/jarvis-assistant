@@ -67,7 +67,8 @@ const MIGRATION_LIST: &[M<'static>] = &[
     // item reaches it by a trigger; `forget` and `clear` delete from both
     // tables themselves: `id` is not indexed in FTS5, so a delete trigger
     // would scan the whole index once per row, and `memory.clear` would
-    // take quadratic time. Jarvis never changes an item's content.
+    // take quadratic time. No trigger follows a change of content:
+    // `update_memory` rewrites the entry itself.
     M::up(
         "CREATE INDEX memory_by_date ON memory_items (created_at_ms DESC, id);
     CREATE INDEX memory_by_content ON memory_items (content);

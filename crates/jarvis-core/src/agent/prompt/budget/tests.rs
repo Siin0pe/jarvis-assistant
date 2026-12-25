@@ -151,6 +151,17 @@ fn a_short_result_is_never_made_longer() {
 }
 
 #[test]
+fn a_larger_context_keeps_more_of_the_conversation_and_no_more_tools() {
+    let at_32k = PromptBudget::of_ctx_size(32_768);
+    for (ctx_size, tokens) in [(131_072, 96_000), (262_144, 192_000)] {
+        let larger = PromptBudget::of_ctx_size(ctx_size);
+        assert_eq!(larger.tokens, tokens);
+        assert_eq!(larger.tools_share(), at_32k.tools_share());
+    }
+    assert_eq!(PromptBudget::of_ctx_size(8_192).tools_share(), 3_000);
+}
+
+#[test]
 fn of_several_long_results_the_one_just_read_stays_whole() {
     // Three parts of a file, each under half the budget (6,000 tokens at
     // 8,192), a little longer each time, after a short result.

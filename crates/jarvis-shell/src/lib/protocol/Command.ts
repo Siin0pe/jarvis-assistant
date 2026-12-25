@@ -25,7 +25,6 @@ import type { Theme } from "./Theme";
 import type { ToolCallId } from "./ToolCallId";
 import type { TurnId } from "./TurnId";
 import type { UserDecision } from "./UserDecision";
-import type { VoiceMode } from "./VoiceMode";
 import type { JsonValue } from "./serde_json/JsonValue";
 
 /**
@@ -37,9 +36,8 @@ export type Command = { "type": "status" } | { "type": "turn.submit",
  */
 text: string, 
 /**
- * The files the user attached, their paths alone: left out when
- * there is none. A request with files always starts a turn, its
- * text is never read as an answer to a card.
+ * The files the user attached, their paths alone: left out when there is none. A
+ * request with files always starts a turn, its text never answers a card.
  */
 attachments?: AttachedFiles, } | { "type": "turn.interrupt", 
 /**
@@ -87,11 +85,19 @@ limit: PageSize, } | { "type": "memory.forget",
 /**
  * The item.
  */
-id: MemoryId, } | { "type": "memory.clear" } | { "type": "voice.set_mode", 
+id: MemoryId, } | { "type": "memory.update", 
 /**
- * The new mode.
+ * The item.
  */
-mode: VoiceMode, } | { "type": "voice.ptt", 
+id: MemoryId, 
+/**
+ * Its new text.
+ */
+content: string, } | { "type": "memory.clear" } | { "type": "voice.mute", 
+/**
+ * `true`: Jarvis hears nothing, his name included.
+ */
+muted: boolean, } | { "type": "voice.ptt", 
 /**
  * `true` on press, `false` on release.
  */
@@ -156,7 +162,7 @@ screen: HudScreen,
 /**
  * The settings' page; refused with another screen.
  */
-page: string | null, } | { "type": "speech.stop" } | { "type": "voice.output", 
+page: string | null, } | { "type": "speech.stop" } | { "type": "conversation.suspend" } | { "type": "voice.output", 
 /**
  * `false`: answers are text only.
  */
@@ -212,7 +218,7 @@ folder: string | null, } | { "type": "modelsFolder.cancel" } | { "type": "autost
 /**
  * `true` to start with the computer.
  */
-enabled: boolean, } | { "type": "onboarding.get" } | { "type": "onboarding.go", 
+enabled: boolean, } | { "type": "display.screens" } | { "type": "onboarding.get" } | { "type": "onboarding.go", 
 /**
  * The step to go to.
  */

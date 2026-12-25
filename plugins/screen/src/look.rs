@@ -9,7 +9,7 @@ use serde::Deserialize;
 use serde_json::{Map, Value};
 use tokio_util::sync::CancellationToken;
 
-use crate::capture::Capturer;
+use crate::capture::{Capturer, Shot};
 use crate::frame::{CaptureError, Rect};
 use crate::png;
 use crate::screens::{self, Choice, Display, ScreenError, Screens};
@@ -122,12 +122,12 @@ pub(crate) fn schema() -> Arc<JsonObject> {
             "x": {
                 "type": "integer",
                 "minimum": 0,
-                "description": "Left edge of the zone, in pixels from the screen's left edge."
+                "description": "Left edge of the zone, in pixels from the left edge of the whole image: the screen's, or the window's when Jarvis hides the screen."
             },
             "y": {
                 "type": "integer",
                 "minimum": 0,
-                "description": "Top edge of the zone, in pixels from the screen's top edge."
+                "description": "Top edge of the zone, in pixels from the top edge of the whole image."
             },
             "width": {
                 "type": "integer",
@@ -219,7 +219,10 @@ fn looked(
     let mut content = Vec::with_capacity(chosen.len().saturating_mul(2));
     for (number, display) in chosen {
         stop()?;
-        let frame = capturer.capture(display, cancel)?;
+        let Shot {
+            frame,
+            behind_jarvis,
+        } = capturer.capture(display, cancel)?;
         stop()?;
         let rect = request.zone.rect(frame.width(), frame.height())?;
         let sent = shrink::fit(frame.crop(rect)?, tokens)?;
@@ -232,6 +235,7 @@ fn looked(
             request.zone,
             rect,
             (sent_width, sent_height),
+            behind_jarvis.as_deref(),
         )));
         content.push(ContentBlock::image(
             base64::engine::general_purpose::STANDARD.encode(pixels),
@@ -243,16 +247,23 @@ fn looked(
 
 /// The line before a screen's image: which screen, what part of it, and the
 /// size it is sent at, so the model can ask a zone in the screen's pixels.
+/// `behind_jarvis` names the application shown in the screen's place.
 fn described(
     number: usize,
     display: &Display,
     zone: Zone,
     rect: Rect,
     (sent_width, sent_height): (u32, u32),
+    behind_jarvis: Option<&str>,
 ) -> String {
     let name = screens::shown_name(&display.name);
+    let (hidden, whole) = behind_jarvis.map_or((String::new(), "screen"), |app| {
+        let app = screens::shown_name(app);
+        let hidden = format!("Jarvis's own window hides it, so this is the window behind, {app}: ");
+        (hidden, "window")
+    });
     let part = if zone == Zone::Whole {
-        format!("the whole screen, {}x{} pixels", rect.width, rect.height)
+        format!("the whole {whole}, {}x{} pixels", rect.width, rect.height)
     } else {
         format!(
             "a {}x{} pixel zone at ({}, {})",
@@ -264,7 +275,7 @@ fn described(
     } else {
         format!(", sent at {sent_width}x{sent_height}")
     };
-    format!("Screen {number} ({name}): {part}{sent}.")
+    format!("Screen {number} ({name}): {hidden}{part}{sent}.")
 }
 
 /// Reads the tool's arguments into a request.

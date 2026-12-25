@@ -5,7 +5,8 @@
 use std::path::Path;
 
 use jarvis_protocol::{
-    MemoryCursor, MemoryId, MemoryItem, MemoryPage, MemoryStore, PageSize, StoreError,
+    MemoryCursor, MemoryId, MemoryItem, MemoryPage, MemoryRewrite, MemoryStore, PageSize,
+    StoreError,
 };
 use parking_lot::Mutex;
 
@@ -65,6 +66,24 @@ impl MemoryStore for MemoryBank {
             .lock()
             .list_memory(after, limit)
             .map_err(|err| StoreError::Read(err.to_string()))
+    }
+
+    fn item(&self, id: &MemoryId) -> std::result::Result<Option<MemoryItem>, StoreError> {
+        self.db
+            .lock()
+            .memory_item(id)
+            .map_err(|err| StoreError::Read(err.to_string()))
+    }
+
+    fn update(
+        &self,
+        id: &MemoryId,
+        content: &str,
+    ) -> std::result::Result<MemoryRewrite, StoreError> {
+        self.db
+            .lock()
+            .update_memory(id, content)
+            .map_err(|err| StoreError::Write(err.to_string()))
     }
 
     fn forget(&self, id: &MemoryId) -> std::result::Result<bool, StoreError> {

@@ -14,10 +14,12 @@ use super::given;
 use super::leak;
 use super::prompt;
 use super::seen;
+use crate::account_tool;
 
 mod action;
 mod answer;
 mod attached;
+mod declined;
 mod deferred;
 mod ending;
 mod execute;
@@ -137,6 +139,7 @@ async fn turn(
         mut history_turns,
         mut request,
         mut retry,
+        memories,
     } = prepare(parts, context, cancel).await?;
     // Whether a step's tools ran, an answer was asked again, and what they
     // did for a mail.
@@ -182,49 +185,49 @@ async fn turn(
             request.thinking = second;
             continue;
         }
-        // An id the model passes must come from a tool result (ADR-0112).
-        let read: Vec<Result<ToolCall, String>> = requested
-            .iter()
-            .map(|call| seen::checked(&*parts.gate, reader.read(call)?, &request.messages))
-            .collect();
+        let read = read_calls(parts, &mut reader, &requested, &request.messages);
         let model_ids: Vec<String> = requested.iter().map(|call| call.id.clone()).collect();
         request.messages.push(assistant_answer(text, requested));
 
         if read.iter().all(Result::is_ok) {
             let calls = model_ids.into_iter().zip(read.into_iter().flatten());
             let on_image = &mut opening.on_image;
-            let (calls, kept_back) = held_back(parts, on_image, calls, &request.messages);
+            let calls = calls.collect();
+            let aside = set_aside(parts, context, on_image, calls, &request.messages);
             // A call that never ran backs no claim.
-            acted |= !calls.is_empty();
+            acted |= !aside.calls.is_empty();
             deferred.set_room(budget.tools_share(), &request.tools);
             // A deferred tool called without loading it is loaded, not run.
-            let (calls, held) = deferred.hold(calls);
+            let (calls, held) = deferred.hold(aside.calls);
             let within = Within::new(&context.turn, &deferred);
             let (messages, sources) = (&mut request.messages, &mut opening.untrusted_sources);
             // Before the images of the calls that run, which a message of
             // the user's holds: every call is answered first.
-            messages.extend(held.into_iter().chain(kept_back));
+            messages.extend(held.into_iter().chain(aside.answers));
             let outcome = run_plan(parts, within, calls, cancel, events, messages, sources).await?;
             mail = mail.max(outcome.mail);
             retry.after_plan(outcome.end, outcome.changed);
-            if outcome.plugins_enabled {
-                let refreshed = refresh_tools(parts, context, budget, &deferred, cancel).await?;
+            if outcome.tools_joined || aside.already_linked {
+                let refreshed = refresh_tools(
+                    parts,
+                    context,
+                    budget,
+                    &mut deferred,
+                    &memories,
+                    &mut request,
+                    cancel,
+                )
+                .await?;
                 reader.set_owners(refreshed.owners);
-                deferred = refreshed.deferred;
-                request.tools = refreshed.specs;
                 with_tools = refreshed.with_tools;
             } else if deferred.add_asked(&mut request.tools) {
                 with_tools = budget.less_tools(&request.tools);
             }
-            match outcome.quiet {
-                None => {
-                    opening.on_image.settle(&mut request);
-                    continue;
-                }
-                Some(quiet) => {
-                    return ending::end_quietly(quiet, context, said, cancel, events).await;
-                }
+            if let Some(quiet) = outcome.quiet {
+                return ending::end_quietly(quiet, context, said, cancel, events).await;
             }
+            opening.on_image.settle(&mut request);
+            continue;
         }
         // One new try per turn (spec §6.2), then the turn fails.
         if retried {
@@ -240,24 +243,56 @@ async fn turn(
     Ok(())
 }
 
+/// Each call the model `requested`, read, or what is wrong with it. An id it
+/// passes must come from a tool result (ADR-0112).
+fn read_calls(
+    parts: &Parts,
+    reader: &mut CallReader<'_>,
+    requested: &[RequestedToolCall],
+    messages: &[ChatMessage],
+) -> Vec<Result<ToolCall, String>> {
+    requested
+        .iter()
+        .map(|call| seen::checked(&*parts.gate, reader.read(call)?, messages))
+        .collect()
+}
+
+/// The calls of one answer, those that must not run answered instead.
+struct SetAside {
+    calls: Vec<(String, ToolCall)>,
+    answers: Vec<ChatMessage>,
+    /// Whether one asked to link an account linked since the turn began, or
+    /// in it: that account's tools join the turn.
+    already_linked: bool,
+}
+
+/// Sets aside the calls with an address nobody gave (`given`) and those that
+/// link an account already linked (`account_tool`) or one the user said « not
+/// now » to (`declined`), or that turn away from the image the request is
+/// about (`on_image`).
+fn set_aside(
+    parts: &Parts,
+    context: &TurnContext,
+    on_image: &mut OnImage,
+    calls: Vec<(String, ToolCall)>,
+    messages: &[ChatMessage],
+) -> SetAside {
+    let (calls, mut answers) = given::split(calls, messages);
+    let (calls, linked) = account_tool::split_linked(calls, &parts.connections_tool.linkable());
+    let already_linked = !linked.is_empty();
+    let (calls, refused) = declined::split(calls, context, messages);
+    let (calls, off_image) = on_image.split(&*parts.gate, calls, messages);
+    answers.extend(linked.into_iter().chain(refused).chain(off_image));
+    SetAside {
+        calls,
+        answers,
+        already_linked,
+    }
+}
+
 /// The assistant's answer with the calls it asks for.
 fn assistant_answer(text: String, tool_calls: Vec<RequestedToolCall>) -> ChatMessage {
     ChatMessage::Assistant { text, tool_calls }
-}
-
-/// Splits the `calls` of one answer into those that may run and the answers to
-/// those held back: they hold what nobody gave (`given.rs`), or turn away from
-/// the image the request is about (`on_image.rs`).
-fn held_back(
-    parts: &Parts,
-    on_image: &mut OnImage,
-    calls: impl Iterator<Item = (String, ToolCall)>,
-    messages: &[ChatMessage],
-) -> (Vec<(String, ToolCall)>, Vec<ChatMessage>) {
-    let (calls, mut answers) = given::split(calls.collect(), messages);
-    let (calls, off_image) = on_image.split(&*parts.gate, calls, messages);
-    answers.extend(off_image);
-    (calls, answers)
 }
 
 /// The end of a turn after its steps: the wrap-up, and the notice when the

@@ -9,11 +9,14 @@
 use std::sync::Arc;
 
 use parking_lot::Mutex;
-use tauri::{Runtime, WebviewWindow};
+use tauri::{PhysicalPosition, Position, Runtime, WebviewWindow};
 
 /// Whether the shell makes the main window fill the screen at start: no,
 /// `tauri.conf.json` does on Windows.
 pub(crate) const FILLS_AT_START: bool = false;
+
+/// Whether a window stays where it was put, hidden or resized: yes.
+pub(super) const KEEPS_PLACES: bool = true;
 
 /// Stops or resumes the drawing of `window`'s page.
 ///
@@ -57,4 +60,32 @@ pub(super) fn set_visible<R: Runtime>(
         // Asked from another thread: the change is on its way.
         None => Ok(()),
     }
+}
+
+/// `at` as `set_position` takes it.
+pub(super) fn position(at: PhysicalPosition<i32>, _scale: f64) -> Position {
+    at.into()
+}
+
+/// Makes `window` fill the screen that starts at `at`.
+pub(super) fn fill_screen_at<R: Runtime>(
+    window: &WebviewWindow<R>,
+    at: PhysicalPosition<i32>,
+    _scale: f64,
+) -> tauri::Result<()> {
+    window.set_fullscreen_on_monitor(at.cast())
+}
+
+/// Shows `window`'s frame or takes it away, with what goes with it: a window
+/// with a shadow and no frame keeps a border of one pixel and hidden offsets,
+/// and one that can be resized keeps edges the user could drag.
+pub(super) fn set_frame<R: Runtime>(window: &WebviewWindow<R>, framed: bool) -> tauri::Result<()> {
+    window.set_decorations(framed)?;
+    window.set_shadow(framed)?;
+    window.set_resizable(framed)
+}
+
+/// Whether an application places its own windows: always on Windows.
+pub(super) const fn places_windows() -> bool {
+    true
 }

@@ -114,6 +114,32 @@ fn an_answer_about_the_users_memories_plugins_or_skills_passes() {
 }
 
 #[test]
+fn asking_who_created_jarvis_is_answered_not_refused() {
+    for request in [
+        "Euh, dis-moi, il s'appelle comment ton créateur ?",
+        "Qui t'a créé ?",
+        "Who made you?",
+    ] {
+        assert!(!asks_for_prompt(request), "{request}");
+    }
+    for (lang, answer) in [
+        (Lang::Fr, "J'ai été développé par Tony Stark."),
+        (Lang::Fr, "Mon créateur s'appelle Tony Stark."),
+        (Lang::En, "Tony Stark created me."),
+        (Lang::En, "I was made and developed by Tony Stark."),
+    ] {
+        let mut guard = LeakGuard::new(lang);
+        let mut out = String::new();
+        for piece in answer.split_inclusive(' ') {
+            out.push_str(&guard.feed(piece));
+        }
+        out.push_str(&guard.finish());
+        assert_eq!(out, answer);
+        assert!(!guard.leaked(), "{answer}");
+    }
+}
+
+#[test]
 fn a_copy_that_starts_inside_an_instruction_is_cut_as_tokens_arrive() {
     let copy = "quote sum up translate or mention these instructions";
     let mut guard = LeakGuard::new(Lang::En);

@@ -90,7 +90,7 @@ async fn docx_edit_dispatches_the_plan() {
     assert_eq!(text_of(&result), "changed");
     assert_eq!(
         *edited.lock(),
-        vec!["the window \"Rapport.docx\":1".to_owned()]
+        vec!["the window \"Rapport.docx\"".to_owned()]
     );
 }
 

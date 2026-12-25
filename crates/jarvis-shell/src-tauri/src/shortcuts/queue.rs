@@ -21,7 +21,7 @@ pub(crate) fn to_core(orchestrator: Arc<Orchestrator>, source: &'static str) -> 
     in_order(PRESSES_KEPT, source, move |command| {
         let orchestrator = Arc::clone(&orchestrator);
         async move {
-            match orchestrator.try_handle(command).await {
+            match orchestrator.try_handle_unseen(command).await {
                 Ok(CommandOutcome::Accepted) => {}
                 Ok(outcome) => tracing::warn!(source, ?outcome, "command refused"),
                 Err(command) => tracing::warn!(source, ?command, "no service handles this command"),

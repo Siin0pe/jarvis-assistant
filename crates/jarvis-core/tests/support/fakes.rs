@@ -80,6 +80,8 @@ pub(crate) enum Behavior {
     Returns(Vec<ToolContent>),
     /// Returns this content after running this long.
     Takes(Duration, Vec<ToolContent>),
+    /// Fails with this message.
+    Fails(String),
     /// Never answers.
     Hangs,
 }
@@ -176,6 +178,12 @@ impl ToolExecutor for FakeTools {
                     undo: None,
                 }
             }
+            Behavior::Fails(message) => ToolResult {
+                call_id: call.id.clone(),
+                content: vec![ToolContent::Text { text: message }],
+                outcome: ToolOutcome::Failed,
+                undo: None,
+            },
             Behavior::Hangs => std::future::pending().await,
         }
     }

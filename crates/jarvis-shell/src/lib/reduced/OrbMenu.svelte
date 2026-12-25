@@ -6,17 +6,16 @@
   // Every item asks the core, or ends Jarvis as the tray icon does; this
   // component decides nothing (`reduced/orb_menu.ts`).
   import { onMount } from "svelte";
-  import type { ListenState } from "../protocol/ListenState";
   import { texts } from "../texts";
-  import { ORB_MENU_ITEMS, type OrbMenuItem } from "./orb_menu";
+  import { menuItems, type OrbMenuItem, type OrbMenuState } from "./orb_menu";
 
   let {
-    listen,
+    core,
     onchoose,
     onclose,
   }: {
-    /** The listening state the listening item's words follow. */
-    listen: ListenState | null;
+    /** What the listening and voice items' words follow. */
+    core: OrbMenuState;
     /** Runs the item chosen; the owner closes the menu. */
     onchoose: (item: OrbMenuItem) => void;
     /** Closes the menu and gives the focus back to the orb. */
@@ -69,16 +68,18 @@
     }
   }
 
-  /** The words of `item`, the listening item's by the state. */
+  /** The words of `item`, the listening and voice items' by the state. */
   function label(item: OrbMenuItem): string {
     const words = texts.orb.menu;
     switch (item) {
       case "open":
         return words.open;
       case "listen":
-        return listen === "active" ? words.pause : listen === "paused" ? words.resume : words.listen;
+        return core.listen === "active" ? words.pause : core.listen === "paused" ? words.resume : words.listen;
       case "stop":
         return words.stop;
+      case "voice":
+        return core.voiceOutput === false ? texts.voiceOutput.restore : texts.voiceOutput.cut;
       case "settings":
         return words.settings;
       case "quit":
@@ -96,7 +97,7 @@
   bind:this={menu}
   {onkeydown}
 >
-  {#each ORB_MENU_ITEMS as item (item)}
+  {#each menuItems(core) as item (item)}
     <button type="button" role="menuitem" tabindex="-1" onclick={() => onchoose(item)}>
       {label(item)}
     </button>

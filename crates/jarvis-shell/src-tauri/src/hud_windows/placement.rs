@@ -1,9 +1,9 @@
-//! Where the orb's window sits: at the bottom right of the primary
-//! screen, away from its task bar or dock.
+//! Where the orb's window sits: at the bottom right of Jarvis's screen,
+//! away from its task bar or dock.
 
 use tauri::utils::config::WindowConfig;
 use tauri::{
-    LogicalSize, Manager, PhysicalPosition, PhysicalRect, PhysicalSize, Runtime, WebviewWindow,
+    LogicalSize, Manager as _, PhysicalPosition, PhysicalRect, PhysicalSize, Runtime, WebviewWindow,
 };
 
 /// Space between the orb's window and the edges of the work area, in
@@ -38,25 +38,47 @@ fn configured_size(window: &WindowConfig, scale: f64) -> PhysicalSize<u32> {
     LogicalSize::new(window.width, window.height).to_physical(scale)
 }
 
-/// Moves `orb` to the bottom right of the primary screen. A failure is
-/// logged: the orb then opens where the system puts it. Wayland lets no
-/// application place its windows (ADR-0044).
-pub(super) fn place<R: Runtime>(orb: &WebviewWindow<R>) {
-    let placed = (|| -> tauri::Result<bool> {
-        let Some(monitor) = orb.primary_monitor()? else {
-            return Ok(false);
+/// `window` in the configuration it was created from.
+pub(super) fn configured<R: Runtime>(window: &WebviewWindow<R>) -> Option<&WindowConfig> {
+    window
+        .config()
+        .app
+        .windows
+        .iter()
+        .find(|config| config.label == window.label())
+}
+
+/// Which size of the orb's window its corner is kept for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum OrbSize {
+    /// The configuration's: at start.
+    Configured,
+    /// The one it has: it may have grown to hold a card or a notice.
+    Current,
+}
+
+/// Moves `orb` to the bottom right of `work`, the work area of a screen of
+/// `scale`. A failure is logged: the orb then stays where it is. Wayland lets
+/// no application place its windows (ADR-0044).
+pub(super) fn place<R: Runtime>(
+    orb: &WebviewWindow<R>,
+    work: PhysicalRect<i32, u32>,
+    scale: f64,
+    size: OrbSize,
+) {
+    let placed = (|| -> tauri::Result<()> {
+        let size = match size {
+            OrbSize::Configured => {
+                let window = configured(orb).ok_or(tauri::Error::WindowNotFound)?;
+                configured_size(window, scale)
+            }
+            // The system resizes a window that enters a screen of another
+            // scale.
+            OrbSize::Current => orb
+                .outer_size()?
+                .to_logical::<f64>(orb.scale_factor()?)
+                .to_physical(scale),
         };
-        let config = orb.config();
-        let Some(window) = config
-            .app
-            .windows
-            .iter()
-            .find(|window| window.label == orb.label())
-        else {
-            return Err(tauri::Error::WindowNotFound);
-        };
-        let scale = monitor.scale_factor();
-        let size = configured_size(window, scale);
         let margin = ORB_MARGIN * scale;
         // Rounded and non-negative: a margin of a few dozen pixels.
         #[expect(
@@ -65,13 +87,13 @@ pub(super) fn place<R: Runtime>(orb: &WebviewWindow<R>) {
             reason = "a margin of a few dozen pixels, rounded and positive"
         )]
         let margin = margin.round().max(0.0) as u32;
-        orb.set_position(bottom_right(*monitor.work_area(), size, margin))?;
-        Ok(true)
+        let at = super::system::position(bottom_right(work, size, margin), scale);
+        orb.set_position(at)?;
+        // Windows may shift a window it resizes for a screen of another scale.
+        orb.set_position(at)
     })();
-    match placed {
-        Ok(true) => {}
-        Ok(false) => tracing::warn!("no primary screen to place the orb on"),
-        Err(err) => tracing::warn!(error = %err, "the orb could not be placed"),
+    if let Err(err) = placed {
+        tracing::warn!(error = %err, "the orb could not be placed");
     }
 }
 

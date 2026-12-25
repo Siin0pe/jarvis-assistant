@@ -3,9 +3,7 @@
 use std::io;
 use std::path::PathBuf;
 
-use jiff::civil::{Date, Weekday};
-
-use crate::said::MissingWhen;
+use crate::said::{MissingWhen, WrongDay};
 
 /// A refused or failed operation, as the model reads it.
 #[derive(Debug, thiserror::Error)]
@@ -32,21 +30,9 @@ pub enum RemindersError {
         /// The present, in the same time zone.
         now: String,
     },
-    /// The date of a one-time reminder is not on the weekday the user said:
-    /// the model worked it out wrong.
-    #[error(
-        "nothing was changed: you wrote a wrong date in \"at\": {at} is a {found:?}, the user \
-         said {said:?}. The user made no mistake: work out \"at\" again from today and call the \
-         tool again now, without asking."
-    )]
-    WrongWeekday {
-        /// The date the model gave.
-        at: Date,
-        /// The weekday of that date.
-        found: Weekday,
-        /// The weekday the user said.
-        said: Weekday,
-    },
+    /// The date of a one-time reminder is not the day the user's words give.
+    #[error(transparent)]
+    WrongDay(#[from] WrongDay),
     /// The text is empty or longer than the notice can carry.
     #[error("the reminder's text must hold 1 to {max} characters")]
     BadText {

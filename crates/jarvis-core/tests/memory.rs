@@ -1,6 +1,7 @@
 //! The long-term memory (EF-29): a closed conversation's requests
 //! kept, the relevant ones recalled in the next turn's prompt, the switch
-//! of the settings, and `memory.list`, `memory.forget`, `memory.clear`.
+//! of the settings, and `memory.list`, `memory.update`, `memory.forget`,
+//! `memory.clear`.
 
 #![expect(
     clippy::unwrap_used,
@@ -222,6 +223,10 @@ async fn a_memory_that_fails_is_refused_without_its_reason() {
             after: None,
             limit: PageSize::MAX,
         },
+        Command::MemoryUpdate {
+            id: MemoryId::new("m1"),
+            content: "mets du rock".into(),
+        },
         Command::MemoryForget {
             id: MemoryId::new("m1"),
         },
@@ -304,4 +309,164 @@ async fn clearing_the_memory_drops_the_requests_a_failed_write_was_holding() {
         .map(|item| item.content)
         .collect();
     assert_eq!(contents, ["Mets la radio"]);
+}
+
+fn correct(id: &str, content: impl Into<String>) -> Command {
+    Command::MemoryUpdate {
+        id: MemoryId::new(id),
+        content: content.into(),
+    }
+}
+
+fn contents(s: &Setup) -> Vec<String> {
+    let items = s.memory.items();
+    items.into_iter().map(|item| item.content).collect()
+}
+
+#[tokio::test]
+async fn a_corrected_memory_replaces_the_old_text_from_the_next_request() {
+    let mut s = setup(
+        vec![says(&["Voilà."]), says(&["Voilà."])],
+        FakeTools::new(&[]),
+        false,
+    );
+    s.memory.remember(&[item("m1", "mets du jazz", 1)]).unwrap();
+
+    assert_eq!(
+        handle(&s.orchestrator, correct("m1", "  écoute   Bach ")).await,
+        CommandOutcome::Accepted
+    );
+
+    assert_eq!(s.memory.items(), [item("m1", "écoute Bach", 1)]);
+    turn(&mut s, "Jazz ?").await;
+    assert!(!last_system_prompt(&s).contains("écoute Bach"));
+    assert!(!last_system_prompt(&s).contains("mets du jazz"));
+    turn(&mut s, "Bach ?").await;
+    assert!(last_system_prompt(&s).contains("- écoute Bach\n"));
+}
+
+#[tokio::test]
+async fn a_correction_takes_the_limits_of_a_new_memory_of_its_kind() {
+    let s = setup(Vec::new(), FakeTools::new(&[]), false);
+    let preference = MemoryItem {
+        kind: MemoryKind::Preference,
+        ..item("p", "sois bref", 2)
+    };
+    let kept = [item("m1", "mets du jazz", 1), preference];
+    s.memory.remember(&kept).unwrap();
+
+    for (id, text) in [
+        ("m1", "   ".to_owned()),
+        ("m1", "é".repeat(201)),
+        ("p", "a".repeat(301)),
+    ] {
+        let outcome = handle(&s.orchestrator, correct(id, text)).await;
+        assert!(
+            matches!(
+                outcome,
+                CommandOutcome::Rejected {
+                    error: CommandError::InvalidArgument { .. }
+                }
+            ),
+            "{id}: {outcome:?}"
+        );
+    }
+    assert_eq!(
+        handle(&s.orchestrator, correct("p", "mets du jazz")).await,
+        CommandOutcome::Rejected {
+            error: CommandError::MemoryItemExists
+        }
+    );
+    assert_eq!(
+        handle(&s.orchestrator, correct("gone", "a")).await,
+        CommandOutcome::Rejected {
+            error: CommandError::UnknownMemoryItem {
+                id: MemoryId::new("gone")
+            }
+        }
+    );
+    assert_eq!(s.memory.items(), kept);
+    // A request is not held to a preference's characters.
+    assert_eq!(
+        handle(&s.orchestrator, correct("m1", "a".repeat(400))).await,
+        CommandOutcome::Accepted
+    );
+}
+
+#[tokio::test]
+async fn a_failed_write_does_not_bring_a_corrected_or_forgotten_text_back() {
+    for forgotten in [false, true] {
+        let mut s = setup(
+            vec![says(&["Voilà."]), says(&["Voilà."])],
+            FakeTools::new(&[]),
+            false,
+        );
+        s.memory.remember(&[item("m1", "Mets du jazz", 1)]).unwrap();
+        turn(&mut s, "Mets du jazz").await;
+        s.memory.fail(true);
+        handle(&s.orchestrator, Command::ListenStop).await;
+        s.memory_service.flush().await;
+        s.memory.fail(false);
+
+        let (change, expected): (_, &[&str]) = if forgotten {
+            let id = MemoryId::new("m1");
+            (Command::MemoryForget { id }, &["Mets la radio"])
+        } else {
+            let change = correct("m1", "Mets du rock");
+            (change, &["Mets du rock", "Mets la radio"])
+        };
+        assert_eq!(
+            handle(&s.orchestrator, change).await,
+            CommandOutcome::Accepted
+        );
+        turn(&mut s, "Mets la radio").await;
+        handle(&s.orchestrator, Command::ListenStop).await;
+        s.memory_service.flush().await;
+
+        assert_eq!(contents(&s), expected);
+    }
+}
+
+/// A resumed conversation closes again with the requests it already gave:
+/// kept a second time, a corrected or forgotten one would come back.
+#[tokio::test]
+async fn a_resumed_conversation_gives_only_its_new_requests_at_its_close() {
+    for forgotten in [false, true] {
+        let mut s = setup(
+            vec![says(&["Voilà."]), says(&["Voilà."])],
+            FakeTools::new(&[]),
+            false,
+        );
+        turn(&mut s, "Mets du jazz").await;
+        let session_id = s.orchestrator.session_id().unwrap();
+        handle(&s.orchestrator, Command::ListenStop).await;
+        s.memory_service.flush().await;
+        let id = s.memory.items()[0].id.clone();
+        let change = if forgotten {
+            Command::MemoryForget { id }
+        } else {
+            correct(id.as_str(), "Mets du rock")
+        };
+        assert_eq!(
+            handle(&s.orchestrator, change).await,
+            CommandOutcome::Accepted
+        );
+
+        assert_eq!(
+            handle(&s.orchestrator, Command::HistoryResume { session_id }).await,
+            CommandOutcome::Accepted
+        );
+        turn(&mut s, "Mets la radio").await;
+        handle(&s.orchestrator, Command::ListenStop).await;
+        s.memory_service.flush().await;
+
+        let mut kept = contents(&s);
+        kept.sort();
+        let expected: &[&str] = if forgotten {
+            &["Mets la radio"]
+        } else {
+            &["Mets du rock", "Mets la radio"]
+        };
+        assert_eq!(kept, expected);
+    }
 }

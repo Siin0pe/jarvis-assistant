@@ -201,7 +201,8 @@ describe("the language and voice step", () => {
     find(root, ".listen button").click();
     await settled();
     expect(sent.at(-1)).toEqual({ type: "voice.test", lang: "fr" });
-    expect(find(root, ".live").textContent?.trim()).toBe("");
+    expect(find(root, ".live").textContent?.trim()).toBe(texts.voice.testStarted);
+    expect(find(root, ".live").querySelector(".problem")).toBeNull();
 
     named<HTMLButtonElement>(root, ".language", "Anglais").click();
     await settled();
@@ -229,7 +230,7 @@ describe("the language and voice step", () => {
 
     expect(played).toEqual(["estelle"]);
     expect(sent.filter((command) => command.type === "voice.test")).toEqual([]);
-    expect(find(root, ".live").textContent?.trim()).toBe("");
+    expect(find(root, ".live").textContent?.trim()).toBe(texts.voice.testStarted);
   });
 
   it("says a voice still to download is not downloaded when the HUD has no sample of it", async () => {
@@ -244,7 +245,7 @@ describe("the language and voice step", () => {
     await settled();
 
     expect(sent.filter((command) => command.type === "voice.test")).toEqual([]);
-    expect(find(root, ".live").textContent).toContain(
+    expect(find(root, ".live").textContent?.trim()).toBe(
       texts.journey.voiceStep.notDownloaded("Estelle"),
     );
   });

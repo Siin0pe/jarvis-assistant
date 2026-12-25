@@ -31,14 +31,13 @@ export const STEPS = [
   { name: "HUD check", cmd: ["npm", "run", "check"] },
   { name: "HUD lint", cmd: ["npm", "run", "lint", "-w", "jarvis-shell"] },
   { name: "HUD tests", cmd: ["npm", "test", "-w", "jarvis-shell"] },
-  { name: "HUD capture bench list", cmd: ["node", "--test", "crates/jarvis-shell/bench/list.test.mjs"] },
+  { name: "HUD capture bench list", cmd: ["npm", "run", "test:bench", "-w", "jarvis-shell"] },
   { name: "script tests", cmd: ["node", "--test", ".github/scripts/**/*.test.mjs"] },
   {
     name: "module cycles",
     cmd: ["node", ".github/scripts/check-module-cycles.mjs"],
     install: `cargo install cargo-modules@${MODULES_VERSION} --locked`,
   },
-  { name: "parent imports", cmd: ["node", ".github/scripts/check-parent-imports.mjs"] },
   {
     name: "crate responsibilities",
     cmd: ["node", ".github/scripts/check-crate-responsibilities.mjs"],

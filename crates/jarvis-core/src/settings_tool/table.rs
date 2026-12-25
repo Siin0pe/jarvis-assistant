@@ -171,11 +171,25 @@ pub(crate) const SETTINGS: &[Setting] = &[
         "screen reading",
     ),
     direct(
+        "contextSize",
+        Target::Core("/contextSize"),
+        "\"automatic\", \"32k\", \"128k\" or \"256k\" (larger keeps more of the conversation, slower when the graphics card lacks room)",
+        "taille du contexte",
+        "context size",
+    ),
+    direct(
         "wakeWord",
         Target::Core("/wakeWord"),
         BOOL,
         "mot-clé « Jarvis »",
         "\"Jarvis\" wake word",
+    ),
+    direct(
+        "pushToTalk",
+        Target::Core("/pushToTalk"),
+        "true (heard only while Space or the button is held) or false",
+        "appuyer pour parler",
+        "push to talk",
     ),
     delay(
         "idleTimeoutMs",
@@ -225,6 +239,13 @@ pub(crate) const SETTINGS: &[Setting] = &[
         "\"left\", \"top\" or \"right\"",
         "position de la barre des fonctions",
         "position of the functions bar",
+    ),
+    direct(
+        "displayMode",
+        Target::Core("/display/mode"),
+        "\"fullscreen\", \"borderless\" (the task bar stays visible) or \"windowed\"",
+        "mode d'affichage",
+        "display mode",
     ),
     direct(
         "shortcutWake",

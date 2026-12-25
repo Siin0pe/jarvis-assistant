@@ -28,11 +28,11 @@
 //! recognition models, a second pass transcribes a request's audio again
 //! once it has ended ([`whole`], ADR-0100).
 
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use jarvis_protocol::{Lang, Timestamp, TurnId, VoiceEvent};
 
-use super::config::{READ_EVERY, vad_settings};
+use super::config::{quiet_limit, vad_settings};
 use crate::answer::JarvisVoice;
 use crate::echo::{EchoFilter, EchoSettings, Heard, after_words, words};
 use crate::speech::{SpeechDetector, SpeechEvent};
@@ -96,6 +96,9 @@ pub(super) struct Hearing {
     /// What the endpointer was last told for the short words:
     /// none at first, as the endpointer starts.
     short_words: Option<ShortWord>,
+    /// Where the last released key ended the audio: a later utterance never
+    /// reads the words before it again.
+    released_at: u64,
     /// The audio read back from the history at a speech start.
     audio: Vec<f32>,
     /// The utterance's audio, for the second pass.
@@ -146,6 +149,7 @@ impl Hearing {
             echo_words: 0,
             speech_start: None,
             short_words: None,
+            released_at: 0,
             audio: Vec::new(),
             whole: Whole::new(),
         })
@@ -240,7 +244,8 @@ impl Hearing {
             };
             replay = events;
             self.audio.clear();
-            if let Err(error) = history.read(from.max(history.oldest())..end, &mut self.audio) {
+            let from = from.max(history.oldest()).max(self.released_at);
+            if let Err(error) = history.read(from..end, &mut self.audio) {
                 tracing::warn!(%error, "utterance no longer in the history");
                 self.drop_utterance();
                 return;
@@ -306,10 +311,8 @@ impl Hearing {
         if !std::mem::take(&mut self.feeding) {
             return;
         }
-        match self
-            .endpointer
-            .finish(detector.history().received(), read_at_ms)
-        {
+        self.released_at = detector.history().received();
+        match self.endpointer.finish(self.released_at, read_at_ms) {
             Ok(Some(event)) => {
                 let read = Read {
                     samples: &[],
@@ -476,19 +479,6 @@ impl Hearing {
         tracing::debug!("the user speaks over Jarvis");
         out.push(VoiceEvent::BargeIn);
     }
-}
-
-/// How long after the last speech the endpointer has ended or dropped the
-/// utterance: the longer of its two silences, the detector's own delay, and
-/// one more frame. Derived from the same numbers the endpointer validates;
-/// saturating so a duration past what a `usize` counts stays a value rather
-/// than a panic (the endpointer has already refused those settings).
-fn quiet_limit(settings: &EndpointSettings) -> Duration {
-    settings
-        .silence_without_text
-        .max(settings.end_silence.saturating_add(settings.detector_start))
-        .saturating_add(settings.detector_silence)
-        .saturating_add(READ_EVERY)
 }
 
 mod over_voice;

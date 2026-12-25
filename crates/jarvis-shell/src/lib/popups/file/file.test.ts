@@ -1,13 +1,10 @@
 // @vitest-environment happy-dom
-// « Fichier modifié »: the file, where and when, the diff as it
-// is given, and the undo through its owner.
-import { flushSync } from "svelte";
-import { describe, expect, it, vi } from "vitest";
+// The diff of a changed file: the lines as they are given, and the file as
+// it is once the change is undone.
+import { describe, expect, it } from "vitest";
 import { find, render } from "../../ui/test/mount";
-import { AT_REST } from "../motion";
 import type { FileChange } from "./change";
-import FileChangePopup from "./FileChangePopup.svelte";
-import UndoFixture from "./test/UndoFixture.svelte";
+import Diff from "./Diff.svelte";
 
 const change: FileChange = {
   file: "jest.config.js",
@@ -21,37 +18,20 @@ const change: FileChange = {
   ],
 };
 
-function popup(props: Partial<Parameters<typeof render<typeof FileChangePopup>>[1]> = {}) {
-  return render(FileChangePopup, {
-    change,
+function diff(props: Partial<Parameters<typeof render<typeof Diff>>[1]> = {}) {
+  return render(Diff, {
+    lines: change.lines,
     status: { kind: "applied" },
-    motion: AT_REST,
     nowMs: 10_000,
     openedAtMs: 0,
     reducedMotion: false,
-    onundo: () => {},
-    onopen: () => {},
-    onclose: () => {},
     ...props,
   });
 }
 
-function button(root: HTMLElement, label: string): HTMLButtonElement {
-  const found = [...root.querySelectorAll("button")].find((b) => b.textContent?.trim() === label);
-  if (!found) throw new Error(`no button ${label}`);
-  return found;
-}
-
-describe("FileChangePopup", () => {
-  it("names the file, where and when it was changed", () => {
-    const root = popup();
-    expect(find(root, "h2").textContent).toBe("Jarvis a modifié jest.config.js");
-    expect(find(root, ".subtitle").textContent).toBe("Dans ~/projets/api, il y a quelques secondes");
-    expect(root.querySelector(".privacy")).toBeNull();
-  });
-
+describe("Diff", () => {
   it("shows the lines it is given, in order, with their number, sign and kind", () => {
-    const lines = [...popup().querySelectorAll(".line")];
+    const lines = [...diff().querySelectorAll(".line")];
     expect(lines.map((l) => l.className.split(" ").filter((c) => c !== "line" && !c.startsWith("s-"))[0])).toEqual([
       "kept",
       "removed",
@@ -67,35 +47,12 @@ describe("FileChangePopup", () => {
   });
 
   it("shows a line's text as text, never as HTML", () => {
-    const root = popup({ change: { ...change, lines: [{ kind: "added", newNumber: 1, text: "<img src=x onerror=alert(1)>" }] } });
+    const root = diff({ lines: [{ kind: "added", newNumber: 1, text: "<img src=x onerror=alert(1)>" }] });
     expect(root.querySelector(".diff img")).toBeNull();
   });
 
-  it("asks its owner to undo and to open the file", () => {
-    const onundo = vi.fn();
-    const onopen = vi.fn();
-    const root = popup({ onundo, onopen });
-    button(root, "Annuler la modification").click();
-    button(root, "Ouvrir le fichier").click();
-    expect(onundo).toHaveBeenCalledTimes(1);
-    expect(onopen).toHaveBeenCalledTimes(1);
-  });
-
-  it("says the undo is under way and does not ask twice", () => {
-    const onundo = vi.fn();
-    const root = popup({ status: { kind: "undoing" }, onundo });
-    const busy = button(root, "Annulation…");
-    expect(busy.getAttribute("aria-disabled")).toBe("true");
-    busy.click();
-    expect(onundo).not.toHaveBeenCalled();
-  });
-
-  it("once undone, says so, drops the undo, folds the added line away and reads the file as it is", () => {
-    const root = popup({ status: { kind: "undone", atMs: 0 } });
-    expect(find(root, '[role="status"]').textContent).toBe(
-      "Modification annulée.",
-    );
-    expect([...root.querySelectorAll(".actions button")].map((b) => b.textContent?.trim())).toEqual(["Ouvrir le fichier"]);
+  it("once undone, folds the added line away and reads the file as it is", () => {
+    const root = diff({ status: { kind: "undone", atMs: 0 } });
     const [, removed, added] = [...root.querySelectorAll<HTMLElement>(".line")];
     expect(added.getAttribute("aria-hidden")).toBe("true");
     expect(added.style.opacity).toBe("0");
@@ -114,18 +71,9 @@ describe("FileChangePopup", () => {
       ],
     };
     const numbers = (root: HTMLElement) => [...root.querySelectorAll(".number")].map((n) => n.textContent);
-    expect(numbers(popup({ change: grown }))).toEqual(["14", "14", "15", "16"]);
-    const undone = popup({ change: grown, status: { kind: "undone", atMs: 0 } });
+    expect(numbers(diff({ lines: grown.lines }))).toEqual(["14", "14", "15", "16"]);
+    const undone = diff({ lines: grown.lines, status: { kind: "undone", atMs: 0 } });
     expect(numbers(undone)[3]).toBe("15");
     expect(undone.querySelectorAll(".visually-hidden")[3].textContent).toContain("ligne 15");
-  });
-
-  it("gives the focus to « Ouvrir le fichier » when the undo button it was on goes", () => {
-    const root = render(UndoFixture, { change });
-    button(root, "Annulation…").focus();
-    // A click from a script leaves the focus where it is.
-    find(root, ".restored").click();
-    flushSync();
-    expect(document.activeElement).toBe(button(root, "Ouvrir le fichier"));
   });
 });

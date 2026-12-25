@@ -4,7 +4,7 @@ use tokio_util::sync::CancellationToken;
 
 use super::ports::Word;
 use crate::document::{OpenDocument, Selector};
-use crate::edit::EditPlan;
+use crate::edit::Edit;
 use crate::error::OfficeError;
 
 /// The implementation of [`Word`] on Linux and macOS.
@@ -23,9 +23,9 @@ impl Word for SystemWord {
     fn edit(
         &self,
         _selector: &Selector,
-        _plan: &EditPlan,
+        _edit: &Edit,
         _cancel: &CancellationToken,
-    ) -> Result<Vec<String>, OfficeError> {
+    ) -> Result<String, OfficeError> {
         Err(OfficeError::Unavailable(std::env::consts::OS))
     }
 }

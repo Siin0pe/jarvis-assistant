@@ -5,7 +5,6 @@ import { describe, expect, it, vi } from "vitest";
 import Checkbox from "./Checkbox.svelte";
 import RadioCard from "./RadioCard.svelte";
 import Select from "./Select.svelte";
-import Slider from "./Slider.svelte";
 import Switch from "./Switch.svelte";
 import TextField from "./TextField.svelte";
 import SettingRowFixture from "./test/SettingRowFixture.svelte";
@@ -91,20 +90,6 @@ describe("Select", () => {
     expect(select.getAttribute("aria-invalid")).toBe("true");
     const valid = find(render(Select, { label: "Voix", options }), "select");
     expect(valid.hasAttribute("aria-invalid")).toBe(false);
-  });
-});
-
-describe("Slider", () => {
-  it("reports a change, and says its value in words when asked", () => {
-    const onchange = vi.fn();
-    const input = find<HTMLInputElement>(render(Slider, { label: "Sensibilité", value: 60, valueText: "Moyenne", onchange }), "input");
-    expect([input.value, input.getAttribute("aria-valuetext")]).toEqual(["60", "Moyenne"]);
-    input.value = "75";
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-    input.dispatchEvent(new Event("change", { bubbles: true }));
-    flushSync();
-    expect(onchange).toHaveBeenCalledTimes(1);
-    expect(input.value).toBe("75");
   });
 });
 

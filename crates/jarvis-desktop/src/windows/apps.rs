@@ -1,9 +1,12 @@
-//! Windows: the shortcuts of the Start menu, the user's and every user's.
+//! Windows: the applications of the Start menu, by their shortcut, the user's
+//! and every user's, then those of the Microsoft Store, which have none.
 
+use std::io;
 use std::path::Path;
 
 use known_folders::{KnownFolder, get_known_folder_path};
 
+use super::store;
 use crate::apps::{APPS_MAX, App};
 use crate::contract::AppCatalogue;
 use crate::error::DesktopError;
@@ -27,6 +30,14 @@ impl AppCatalogue for SystemApps {
         {
             gather(&folder, 0, &mut apps);
         }
+        // After the shortcuts, which win over a Store application of the same
+        // name.
+        match store::apps() {
+            Ok(packaged) => apps.extend(packaged),
+            // A Windows without the Store still has its shortcuts.
+            Err(error) => note(&error),
+        }
+        apps.truncate(APPS_MAX);
         if apps.is_empty() {
             return Err(DesktopError::Unavailable(
                 "the Start menu's list of applications",
@@ -34,6 +45,23 @@ impl AppCatalogue for SystemApps {
         }
         Ok(apps)
     }
+
+    fn open(&self, app: &App) -> io::Result<()> {
+        store::id_of(&app.shortcut).map_or_else(
+            || open::that_detached(&app.shortcut),
+            |id| store::start(id).map_err(io::Error::other),
+        )
+    }
+}
+
+/// Says on stderr, which the plugin host logs, why the Store's applications
+/// are missing.
+#[expect(
+    clippy::print_stderr,
+    reason = "a plugin's server on stdio has only its error output to say what the system refused"
+)]
+fn note(error: &DesktopError) {
+    eprintln!("jarvis-desktop: the Store's applications are not listed: {error}");
 }
 
 /// The `.lnk` shortcuts under `folder`, no link followed.

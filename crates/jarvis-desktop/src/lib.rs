@@ -1,5 +1,5 @@
 //! The computer Jarvis runs on, the same on every system: its battery, its
-//! sound volume, its applications and its folders.
+//! sound volume, its applications, its open windows and its folders.
 //!
 //! A caller never names a system: it calls the functions below. The system is
 //! chosen once, here, for the whole crate. Each one is a folder that
@@ -15,9 +15,11 @@
 
 mod apps;
 mod battery;
+mod behind;
 mod contract;
 mod error;
 mod volume;
+mod window;
 
 // The one place that chooses the system.
 #[cfg(windows)]
@@ -39,14 +41,23 @@ use self::macos as system;
 #[cfg(any(windows, target_os = "macos"))]
 mod scalar;
 
+// Only Windows reads its windows' places so far.
+#[cfg(any(windows, test))]
+mod area;
+
 use std::path::Path;
 
-use contract::{AppCatalogue as _, BatteryReader as _, FolderOpener as _, VolumeControl as _};
+use contract::{
+    AppCatalogue as _, BatteryReader as _, FolderOpener as _, VolumeControl as _,
+    WindowManager as _,
+};
 
 pub use apps::{APPS_MAX, App};
 pub use battery::Battery;
+pub use behind::{hidden_by_jarvis, screen_before_jarvis};
 pub use error::DesktopError;
 pub use volume::{Level, Volume};
+pub use window::{AppName, Arrangement, CloseOutcome, Place, Window};
 
 /// The battery of this computer, `None` without one.
 #[must_use]
@@ -94,6 +105,57 @@ pub fn open_application(app: &App) -> Result<(), DesktopError> {
             what: format!("{} could not be opened", app.name),
             source,
         })
+}
+
+/// The windows the taskbar shows, the front one first.
+///
+/// # Errors
+///
+/// The system has no way to list them here yet, or refuses.
+pub fn open_windows() -> Result<Vec<Window>, DesktopError> {
+    system::SystemWindows.windows()
+}
+
+/// Brings `window`, one of [`open_windows`], to the front, restored when it
+/// is minimized.
+///
+/// # Errors
+///
+/// The window was closed, or the system kept another one in front.
+pub fn raise_window(window: &Window) -> Result<(), DesktopError> {
+    system::SystemWindows.raise(window)
+}
+
+/// Puts `window`, one of [`open_windows`], into `arrangement` (ADR-0149).
+///
+/// # Errors
+///
+/// The system has no way to place windows here yet, the window was closed,
+/// there is only one screen for [`Arrangement::OtherScreen`], or the system
+/// refuses.
+pub fn place_window(window: &Window, arrangement: Arrangement) -> Result<(), DesktopError> {
+    system::SystemWindows.place(window, arrangement)
+}
+
+/// Minimizes `window`, one of [`open_windows`], to the taskbar (ADR-0149).
+///
+/// # Errors
+///
+/// The system has no way to minimize windows here yet, the window was closed,
+/// or the system refuses.
+pub fn minimize_window(window: &Window) -> Result<(), DesktopError> {
+    place_window(window, Arrangement::Minimized)
+}
+
+/// Asks `window`, one of [`open_windows`], to close, without killing its
+/// application, and waits briefly to see whether it closed (ADR-0149).
+///
+/// # Errors
+///
+/// The system has no way to close windows here yet, the window was already
+/// closed, or the system refuses.
+pub fn close_window(window: &Window) -> Result<CloseOutcome, DesktopError> {
+    system::SystemWindows.close(window)
 }
 
 /// Opens `folder` in the system's file manager; its window lives on when

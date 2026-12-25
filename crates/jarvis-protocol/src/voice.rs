@@ -32,7 +32,7 @@ pub enum WakeSource {
     Shortcut,
 }
 
-/// How the microphone is used (`voice.set_mode`).
+/// How the microphone is used (`voice.mode`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 #[ts(export)]
@@ -190,6 +190,14 @@ pub enum VoiceEvent {
     /// The user spoke over Jarvis.
     #[serde(rename = "voice.bargein")]
     BargeIn,
+    /// The release of the push-to-talk key was applied
+    /// (`VoiceLink::push_to_talk`): the transcript of the utterance it
+    /// ended, if any, was sent before, and nothing more comes of it.
+    #[serde(rename = "voice.released")]
+    Released {
+        /// The number of the press, as the core gave it.
+        press: u32,
+    },
     /// Speech started for a turn.
     #[serde(rename = "tts.started")]
     TtsStarted {
@@ -204,14 +212,23 @@ pub enum VoiceEvent {
         /// The turn being spoken.
         turn_id: TurnId,
         /// Which of the turn's sentences, in the order the voice took them
-        /// (`VoiceLink::speak`), from 0. Sentences joined into one sound
-        /// give the last one's.
+        /// (`VoiceLink::speak`), from 0.
         index: u32,
     },
     /// Speech ended for a turn.
     #[serde(rename = "tts.ended")]
     TtsEnded {
         /// The turn that was spoken.
+        turn_id: TurnId,
+    },
+    /// A turn ended without making any sound: stopped before its first sample,
+    /// failed on every sentence, or had nothing speakable. A turn that already
+    /// sounded and was replaced by another turn before its `end_turn` arrived
+    /// may also receive `tts.silent`, which is harmless because releasing the
+    /// answer text is idempotent.
+    #[serde(rename = "tts.silent")]
+    TtsSilent {
+        /// The turn that ended without sound.
         turn_id: TurnId,
     },
     /// The chain's state changed: microphone unplugged, service restarted.

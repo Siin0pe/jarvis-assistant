@@ -6,7 +6,9 @@
   // window), and so does a click elsewhere while it is empty. « + » attaches
   // files, which the request carries as paths (`attachments.ts`); a paste
   // anywhere in the window lands here, its text in the field, its image in a
-  // file the user saves (`clipboard.ts`). While a turn runs, « Arrêter » sends `turn.interrupt`. While
+  // file the user saves (`clipboard.ts`). « Arrêter » silences the answer,
+  // then pauses listening and keeps the conversation (ADR-0127); with no
+  // answer to cut, the same button is named for the pause. While
   // the model cannot answer, the field and its buttons are disabled: the
   // core would refuse the request.
   import { tick, untrack } from "svelte";
@@ -23,12 +25,18 @@
 
   let {
     turn,
+    speaking,
+    listening,
     send,
     ready,
     draft: initialDraft,
     attached = [],
   }: {
     turn: TurnView | null;
+    /** Whether Jarvis's voice sounds, which can outlast the turn. */
+    speaking: boolean;
+    /** Whether Jarvis listens (`listen.state` is `active`). */
+    listening: boolean;
     send: Send;
     /** Whether the model can answer a request (`canAnswer`). */
     ready: boolean;
@@ -50,8 +58,10 @@
   let composer: HTMLDivElement | undefined = $state();
   let field: HTMLInputElement | HTMLTextAreaElement | undefined = $state();
   let opener: HTMLButtonElement | undefined = $state();
+  let suspender: HTMLButtonElement | undefined = $state();
 
-  const stoppable = $derived(isRunning(turn) && turn.id !== null);
+  /** Whether there is an answer to cut; else the button only pauses listening. */
+  const answering = $derived(isRunning(turn) || speaking);
   const busy = $derived(sending || choosing);
   const empty = $derived(draft.trim() === "" && files.length === 0);
   const id = $props.id();
@@ -199,9 +209,18 @@
     if (outcome !== null) await close();
   }
 
-  async function stop(): Promise<void> {
-    if (turn?.id) await run({ type: "turn.interrupt", turnId: turn.id });
+  async function suspend(): Promise<void> {
+    if (sending) return;
+    await run({ type: "conversation.suspend" });
   }
+
+  // The button goes once Jarvis is silent and paused: the focus it held
+  // goes to the entry, not to `<body>`.
+  $effect.pre(() => {
+    if (answering || listening || suspender === undefined) return;
+    if (document.activeElement !== suspender) return;
+    void tick().then(() => (field ?? opener)?.focus());
+  });
 
   /** Sends `command`; the outcome when the core took it, else `null` with the reason shown. */
   async function run(command: Parameters<Send>[0]): Promise<CommandOutcome | null> {
@@ -256,8 +275,16 @@
       {texts.entry.open}
     </button>
   {/if}
-  {#if stoppable}
-    <Button size="compact" variant="danger" onclick={() => void stop()} disabled={sending}>{texts.entry.stop}</Button>
+  {#if answering || listening}
+    <Button
+      size="compact"
+      variant={answering ? "danger" : "secondary"}
+      bind:ref={suspender}
+      onclick={() => void suspend()}
+      aria-disabled={sending}
+    >
+      {answering ? texts.entry.stop : texts.entry.pause}
+    </Button>
   {/if}
   {#if files.length > 0 || error !== null}
     <div class="above">
@@ -286,11 +313,12 @@
     gap: var(--space-10);
   }
 
-  /* Discreet: a line under the text, as the mockup's hairlines. */
+  /* Discreet: a line under the text, as the mockup's hairlines. Its width
+     leaves the telemetry on two lines at 1280 px beside the longest button. */
   input,
   textarea {
     box-sizing: border-box;
-    width: clamp(180px, 28vw, 420px);
+    width: clamp(180px, 24vw, 420px);
     min-height: var(--target-compact);
     padding: 0 var(--space-4);
     border: 0;

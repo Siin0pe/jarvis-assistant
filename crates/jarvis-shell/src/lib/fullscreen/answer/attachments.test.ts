@@ -29,7 +29,7 @@ function mountComposer(draft?: string, answer: CommandOutcome = { status: "turn_
     sent.push(command);
     return answer;
   });
-  return { root: render(Composer, { turn: null, send, ready: true, draft }), sent };
+  return { root: render(Composer, { turn: null, speaking: false, listening: false, send, ready: true, draft }), sent };
 }
 
 function chips(root: HTMLElement): string[] {

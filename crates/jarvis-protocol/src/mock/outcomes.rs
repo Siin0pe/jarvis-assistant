@@ -17,10 +17,12 @@ use crate::shortcut::{ShortcutAction, ShortcutState, ShortcutStatus, Shortcuts};
 use crate::theme::{Appearance, Theme};
 use crate::voice::{Lang, ListenState, VoiceHealth, VoiceInfo, VoiceMode};
 
+mod display;
 mod memory;
 mod onboarding;
 mod plugins;
 
+pub use display::display_screens;
 pub use onboarding::{onboarding, onboarding_restarted};
 
 /// `status` of a core at rest, the model and the voice ready, after a
@@ -230,8 +232,8 @@ pub fn permission_update() -> CommandOutcome {
     CommandOutcome::Accepted
 }
 
-/// `plugin.enable`, `plugin.disable`, `theme.select`, `memory.forget` and
-/// `memory.clear`: accepted; the change itself is reported by events
+/// `plugin.enable`, `plugin.disable`, `theme.select`, `memory.update`,
+/// `memory.forget` and `memory.clear`: accepted; the change itself is reported by events
 /// (`plugin.state`, `theme.changed`) or by the list the settings read again.
 #[must_use]
 pub fn accepted() -> CommandOutcome {
@@ -312,6 +314,7 @@ pub fn all() -> Vec<(&'static str, CommandOutcome)> {
             autostart_on(),
         ),
         ("autostart.ask", autostart_ask()),
+        (Command::DisplayScreens.name(), display_screens()),
         (Command::OnboardingGet.name(), onboarding()),
         (
             Command::OnboardingGo {
@@ -389,8 +392,8 @@ fn taken() -> Vec<(&'static str, CommandOutcome)> {
     ]
 }
 
-/// The memory's scripted answers: both erasures taken; the list
-/// is a sequence, its first page then an empty last one.
+/// The memory's scripted answers: a correction and both erasures taken; the
+/// list is a sequence, its first page then an empty last one.
 fn memory_answers() -> Vec<(&'static str, CommandOutcome)> {
     vec![
         (
@@ -401,6 +404,14 @@ fn memory_answers() -> Vec<(&'static str, CommandOutcome)> {
             accepted(),
         ),
         (Command::MemoryClear.name(), accepted()),
+        (
+            Command::MemoryUpdate {
+                id: MemoryId::new("mem-partiel"),
+                content: String::new(),
+            }
+            .name(),
+            accepted(),
+        ),
     ]
 }
 

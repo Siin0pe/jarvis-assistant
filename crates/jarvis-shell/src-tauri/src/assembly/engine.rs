@@ -12,8 +12,8 @@ use jarvis_model::{LlamaClient, LlamaServerManager, LocalModel};
 use jarvis_protocol::ModelServer;
 
 /// What gives the model its `settings.get`, `settings.set`,
-/// `memory.remember`, `plugins.enable` and `connections.add` once what
-/// answers them, made after the loop, exists.
+/// `memory.remember`, `plugins.enable`, `connections.add` and
+/// `connections.link` once what answers them, made after the loop, exists.
 #[derive(Default)]
 pub(super) struct Links {
     pub(super) settings: SettingsLink,

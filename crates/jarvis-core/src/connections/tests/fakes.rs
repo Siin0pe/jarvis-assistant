@@ -2,6 +2,8 @@
 //! and a store in memory.
 
 use std::sync::Arc;
+
+use tokio::sync::Notify;
 use tokio_util::sync::CancellationToken;
 
 use async_trait::async_trait;
@@ -56,6 +58,8 @@ pub(super) struct Script {
     pub(super) signed_in: Vec<ConnectionId>,
     pub(super) asks_sign_in: bool,
     pub(super) refuses_sign_in: bool,
+    /// Holds a sign-in open until it is notified.
+    pub(super) hold_sign_in: Option<Arc<Notify>>,
     pub(super) unreachable: bool,
     /// The one server this build has no client for.
     pub(super) no_client_for: Option<ConnectionUrl>,
@@ -109,8 +113,15 @@ impl McpConnector for FakeConnector {
     }
 
     async fn authorize(&self, connection: &Connection, _lang: Lang) -> Result<(), ConnectError> {
+        let hold = {
+            let mut script = self.0.lock();
+            script.authorizations += 1;
+            script.hold_sign_in.clone()
+        };
+        if let Some(hold) = hold {
+            hold.notified().await;
+        }
         let mut script = self.0.lock();
-        script.authorizations += 1;
         if script.refuses_sign_in {
             return Err(ConnectError::Failed {
                 failure: ConnectionFailure::AuthorizationRefused,

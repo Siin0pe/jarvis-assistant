@@ -5,12 +5,14 @@
 import { flushSync } from "svelte";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { loadFixture } from "../../demo/fixtures";
+import type { Event } from "../../protocol/Event";
 import { apply, initialState, type TurnView } from "../../stores/hud";
 import { texts } from "../../texts";
 import { find, render } from "../../ui/test/mount";
 import answerSource from "./Answer.svelte?raw";
 import panel from "./AnswerPanel.svelte?raw";
 import Answer from "./Answer.svelte";
+import { liveState } from "./test/live.svelte";
 
 /** The turn at `atMs` after the fixture's first event, and a clock stopped there. */
 async function turnAt(name: string, atMs: number): Promise<{ turn: TurnView; clock: { now: () => number } }> {
@@ -22,6 +24,28 @@ async function turnAt(name: string, atMs: number): Promise<{ turn: TurnView; clo
   if (state.turn === null) throw new Error("no turn");
   return { turn: state.turn, clock: { now: () => now } };
 }
+
+/** A turn read aloud, of which the voice has said nothing yet, and what comes next. */
+function voicedTurn(): { turn: TurnView; send: (event: Event) => void } {
+  const state = liveState();
+  let seq = 0;
+  const send = (event: Event): void => {
+    seq += 1;
+    apply(state, { seq, tsMs: seq, turnId: "turn-1", event });
+    flushSync();
+  };
+  send({ type: "voice.output", enabled: true });
+  send({ type: "turn.started", input: { source: "text", text: "salut" } });
+  if (state.turn === null) throw new Error("no turn");
+  return { turn: state.turn, send };
+}
+
+const ended = (status: "done" | "failed"): Event => ({
+  type: "turn.ended",
+  status,
+  latency: { firstTokenMs: null, firstWordMs: null, totalMs: 400 },
+  error: null,
+});
 
 function showModalOpens(): void {
   vi.spyOn(HTMLDialogElement.prototype, "showModal").mockImplementation(function (this: HTMLDialogElement) {
@@ -110,5 +134,61 @@ describe("the answer opened large", () => {
     expect(find(document.body, ".whole").textContent).toBe("Je cherche.\nTrouvé : x.docx.");
     // happy-dom applies no component style: read the rule that keeps the breaks.
     expect(panel).toMatch(/\.whole\s*\{[^}]*white-space:\s*pre-line;/);
+  });
+
+  it("is reached by the keyboard as soon as it has text, before the voice says a word", () => {
+    showModalOpens();
+    const { turn, send } = voicedTurn();
+    const root = render(Answer, { turn, clock: { now: () => 10 }, reducedMotion: true });
+    const answer = find(root, ".answer");
+    expect(answer.tabIndex).toBe(-1);
+
+    send({ type: "turn.delta", text: "Bonjour. Il fait beau." });
+    expect(root.querySelectorAll(".word")).toHaveLength(0);
+    expect(answer.tabIndex).toBe(0);
+    answer.focus();
+    answer.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    flushSync();
+    expect(find(document.body, "dialog .whole").textContent).toBe("Bonjour. Il fait beau.");
+  });
+
+  it("keeps the focus and the caret from the turn's end to the voice's first word", () => {
+    const { turn, send } = voicedTurn();
+    const root = render(Answer, { turn, clock: { now: () => 10 }, reducedMotion: true });
+    send({ type: "turn.delta", text: "Bonjour." });
+    const answer = find(root, ".answer");
+    answer.focus();
+
+    send(ended("done"));
+    expect(root.querySelector(".answer")).toBe(answer);
+    expect(document.activeElement).toBe(answer);
+    expect(answer.tabIndex).toBe(0);
+    expect(answer.querySelector(".caret")).not.toBeNull();
+
+    send({ type: "speech.sentence", end: 8 });
+    expect(root.querySelectorAll(".word")).toHaveLength(1);
+    expect(answer.querySelector(".caret")).toBeNull();
+    expect(document.activeElement).toBe(answer);
+  });
+
+  it("is passed over by the keyboard when a turn fails with no text", () => {
+    const { turn, send } = voicedTurn();
+    const root = render(Answer, { turn, clock: { now: () => 10 }, reducedMotion: true });
+    send(ended("failed"));
+    const answer = find(root, ".answer");
+    expect(answer.tabIndex).toBe(-1);
+    expect(answer.querySelector(".caret")).toBeNull();
+  });
+
+  it("draws no caret beside a failure said before the first word shows", () => {
+    const { turn, send } = voicedTurn();
+    // A clock behind the events: no word is due yet.
+    const root = render(Answer, { turn, clock: { now: () => 0 } });
+    send({ type: "turn.delta", text: "Bonjour." });
+    send(ended("failed"));
+    const answer = find(root, ".answer");
+    expect(answer.querySelectorAll(".word")).toHaveLength(0);
+    expect(find(answer, "[role=status]").textContent).toBe(texts.answer.failed);
+    expect(answer.querySelector(".caret")).toBeNull();
   });
 });

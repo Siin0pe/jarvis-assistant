@@ -79,11 +79,11 @@ fn a_replacement_needs_both_texts_but_may_replace_with_nothing() {
     .plan()
     .expect("an empty replacement deletes the text");
     assert_eq!(
-        deleted.edits,
-        [Edit::Replace {
+        deleted,
+        Edit::Replace {
             find: "old".to_owned(),
             replace: String::new(),
-        }]
+        }
     );
 }
 
@@ -129,14 +129,14 @@ fn a_format_needs_a_text_and_something_to_change() {
     .plan()
     .expect("a known field is enough");
     assert_eq!(
-        bold.edits,
-        [Edit::Format {
+        bold,
+        Edit::Format {
             find: "old".to_owned(),
             format: Format {
                 bold: Some(true),
                 ..Format::default()
             },
-        }]
+        }
     );
 }
 

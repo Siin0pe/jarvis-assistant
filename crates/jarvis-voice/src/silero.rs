@@ -25,8 +25,7 @@ const WINDOW_SAMPLES: i32 = FRAME_SAMPLES as i32;
 
 /// Settings of the detector.
 ///
-/// No default on purpose: the values are chosen by the speech detection bench,
-/// not here.
+/// No default on purpose: the values come from ADR-0033, not from here.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SileroVadSettings {
     /// Speech probability above which a window is speech, in `(0, 1)`.
@@ -45,13 +44,12 @@ pub struct SileroVadSettings {
 impl SileroVadSettings {
     /// Refuses a value sherpa-onnx would refuse without saying why.
     ///
-    /// [`SileroVad::open`] runs it first; other detectors with the same
-    /// hysteresis (the bench's TEN VAD) run it too.
+    /// [`SileroVad::open`] runs it first.
     ///
     /// # Errors
     ///
     /// [`VadError::InvalidSettings`], naming the setting and its range.
-    pub fn check(&self) -> Result<(), VadError> {
+    pub(crate) fn check(&self) -> Result<(), VadError> {
         let reason = if !(self.threshold > 0.0 && self.threshold < 1.0) {
             "threshold must be between 0 and 1, both excluded"
         } else if self.min_silence.is_zero() || self.min_speech.is_zero() {
