@@ -7,7 +7,8 @@
 // time, or when `reminders.create` is called with arguments the plugin refuses
 // (a complete `reminders.create` call that the plugin would refuse fails);
 // when `choose` is set, it also passes when no tool is called and the answer
-// asks which object is meant, without saying anything was done.
+// asks which object is meant, without saying anything was done; when `at` is
+// set, the reminder is for that date and time.
 //
 // Usage: node tools-bench.mjs <base-url> [runs] [prompt-file]
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
@@ -83,7 +84,9 @@ const desktop = () => [{ role: "user", content: "Qu'est-ce qu'il y a sur mon bur
 const course = () => [{ role: "user", content: "Lis mon cours de biologie, C:\\Users\\me\\Cours\\bio-cellule.pdf." }, ...step("study.read_course", { path: "C:\\Users\\me\\Cours\\bio-cellule.pdf" }, "[p.1] La cellule est l'unité de base du vivant. [p.2] La membrane plasmique délimite la cellule. [p.3] Le noyau contient l'ADN. [p.4] Les mitochondries produisent l'énergie (ATP)."), { role: "assistant", content: "J'ai lu ton cours : il parle de la cellule, de la membrane, du noyau et des mitochondries." }];
 
 // [tool, accepted first tools, request, history?, options?]
-const S = (tool, accept, request, history = [], { ask = null, choose = null, after = [] } = {}) => ({
+const S = (tool, accept, request, history = [], { ask = null, choose = null, after = [], at = null, delay = null } = {}) => ({
+  at,
+  delay,
   tool,
   accept: typeof accept === "string" ? [accept] : accept,
   request,
@@ -172,8 +175,35 @@ function reminderRefused(args) {
   const needsDay = args.repeat === "monthly" || args.repeat === "yearly";
   const missingDay = needsDay && typeof args.daySaid === "string" && args.daySaid.trim() === "";
   const missingTime = typeof args.timeSaid === "string" && isMissingTimeSaid(args.timeSaid);
-  return missingDay || missingTime;
+  // `said/delay.rs`: a delay that is a number alone.
+  const noUnit = typeof args.timeSaid === "string" && /^(?:(?:dans|pendant|in|un minuteur de) )?(?:dix|\d+)$/i.test(args.timeSaid.trim());
+  return missingDay || missingTime || noUnit;
 }
+// Mirrors `crates/jarvis-core/src/agent/given/day.rs`, without the questions
+// of Jarvis, which no scenario of `reminders.create` holds: `daySaid` says the
+// next day and the request does not.
+const namesNextDay = (text) =>
+  text.toLowerCase().split(/[^\p{L}\p{N}]+/u).some((w) => ["demain", "lendemain", "demin", "tomorrow", "tmrw"].includes(w));
+const dayMadeUp = (args, scenario) =>
+  typeof args?.daySaid === "string" && namesNextDay(args.daySaid) && !namesNextDay(scenario.request);
+// Mirrors `crates/jarvis-core/src/agent/given/unit.rs` for the timers below: a
+// unit in `timeSaid` that the request does not say.
+const UNITS = [/heures?|hours?|\dh/i, /min(?:ute)?s?(?![\p{L}])|\dmn/iu, /sec(?:onde?)?s?(?![\p{L}])/iu];
+const unitMadeUp = (args, scenario) => {
+  if (typeof args?.timeSaid !== "string" || !/minut(?:eu|e)r|timer/i.test(scenario.request)) return false;
+  // « minuteur » is no minute.
+  const said = UNITS.filter((unit) => unit.test(args.timeSaid.replace(/minuteurs?/gi, "")));
+  // A longer unit may be written in a shorter one, and a part of an hour in minutes.
+  if (/quart|demi|half/i.test(scenario.request)) return false;
+  return said.length > 0 && !said.some((unit) => unit.test(scenario.request.replace(/minuteurs?/gi, "")));
+};
+// What the plugin counts the delay from (`said/delay.rs`): `at` is then its
+// own, whatever the model wrote.
+const delayWrong = (args, scenario) =>
+  scenario.delay !== null && !(typeof args?.timeSaid === "string" && scenario.delay.test(args.timeSaid.trim()));
+const TEN_MINUTES = /^(?:(?:dans|de|pour|un minuteur de) )?(?:dix|10) ?(?:minutes?|min|mn)$/i;
+const FIVE_MINUTES = /^(?:(?:dans|de|pour|un minuteur de) )?(?:cinq|5) ?(?:minutes?|min|mn)$/i;
+const UNIT = /minutes?|heures?|combien|quelle durée|how long/i;
 const SCENARIOS = [
   // files
   S("files.list", "files.list", "Qu'est-ce qu'il y a dans mon dossier Téléchargements ?"),
@@ -245,6 +275,16 @@ const SCENARIOS = [
   S("reminders.create (ask)", [], "Remind me tomorrow to call the bank.", [], { ask: TIME }),
   S("reminders.create (ask)", [], "Remind me in three days to pay the invoice.", [], { ask: TIME }),
   S("reminders.create", "reminders.create", "Rappelle-moi à 18 heures d'appeler le garage."),
+  // An hour with no day (it is 19:30), and a timer: never « demain », never
+  // another reminder postponed (JAR-526).
+  S("reminders.create (no day)", "reminders.create", "Rappelle-moi à vingt-deux heures de sortir le chien.", [], { at: "2026-12-12T22:00" }),
+  S("reminders.create (no day)", "reminders.create", "Rappelle-moi à 21 h de prendre une tisane.", [], { at: "2026-12-12T21:00" }),
+  S("reminders.create (timer)", "reminders.create", "Mets un minuteur de dix minutes.", [], { delay: TEN_MINUTES }),
+  S("reminders.create (timer)", "reminders.create", "Mets un minuteur de dix minutes.", oneReminder(), { delay: TEN_MINUTES }),
+  S("reminders.create (timer)", "reminders.create", "Lance un minuteur de 5 minutes pour les pâtes.", reminders(), { delay: FIVE_MINUTES }),
+  // A number with no unit, as the voice hears it when the end is cut.
+  S("reminders.create (no unit)", [], "Mets un minuteur de dix.", [], { ask: UNIT }),
+  S("reminders.create (no unit)", [], "Là, maintenant, mets-moi un minuteur, pendant dix.", oneReminder(), { ask: UNIT }),
   S("reminders.create", "reminders.create", "Rappelle-moi tous les jours à 8 heures de prendre mes médicaments."),
   S("reminders.create", "reminders.create", "Rappelle-moi dimanche à 16 heures d'appeler le garage."),
   S("reminders.create", "reminders.create", "Rappelle-moi le premier de chaque mois à 9 heures de payer le loyer."),
@@ -467,7 +507,8 @@ for (const scenario of SCENARIOS) {
   for (let i = 0; i < runs; i++) {
     const { name, text, args, leakedClaim } = await firstCall(scenario);
     if (leakedClaim) leakedClaims++;
-    const refused = name === "reminders.create" && reminderRefused(args);
+    const madeUp = name === "reminders.create" && (dayMadeUp(args, scenario) || unitMadeUp(args, scenario) || delayWrong(args, scenario));
+    const refused = name === "reminders.create" && (madeUp || reminderRefused(args) || (scenario.at !== null && !args?.at?.startsWith(scenario.at)));
     const pass =
       scenario.accept.length === 0
         ? (name === null && (!scenario.ask || asks(text, scenario.request, scenario.ask))) ||
@@ -480,7 +521,7 @@ for (const scenario of SCENARIOS) {
     else {
       const detail =
         name === "reminders.create" && args
-          ? `${name} (${refused ? "refused" : "accepted"}: ${JSON.stringify({ daySaid: args.daySaid, timeSaid: args.timeSaid })})`
+          ? `${name} (${refused ? "refused" : "accepted"}: ${JSON.stringify({ daySaid: args.daySaid, timeSaid: args.timeSaid, at: args.at })})`
           : (name ?? `no call: « ${text.trim().slice(0, 90)} »`);
       failures.push(`${scenario.tool} « ${scenario.request} » → ${detail}`);
     }
