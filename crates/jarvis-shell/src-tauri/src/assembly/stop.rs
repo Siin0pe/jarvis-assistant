@@ -16,8 +16,9 @@ impl Jarvis {
         self.telemetry.set_visible(false).await;
         self.orchestrator.close_session().await;
         // Independent: the last writes need no model.
-        let (server, (), (), (), (), ()) = tokio::join!(
+        let (server, (), (), (), (), (), ()) = tokio::join!(
             self.server.stop(),
+            self.upcoming.shutdown(),
             self.plugins.shutdown(),
             self.connections.shutdown(),
             self.sessions.flush(),

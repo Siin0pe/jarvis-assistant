@@ -10,6 +10,7 @@ use jarvis_protocol::{
     CallObject, Decision, Event, Lang, PlanId, PlannedCall, PluginId, ToolCall, ToolCallId,
     ToolPlan, ToolPolicy, ToolRules, TurnId,
 };
+use tokio::sync::watch;
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
@@ -147,6 +148,28 @@ impl PlanGate for PermissionGate {
         }
     }
 
+    async fn unasked(&self, call: ToolCall) -> Option<ToolCall> {
+        if assess::is_core(&call) {
+            return None;
+        }
+        let state = self.inner.state.load_full();
+        if !state.rules.allows_whole_tool(&call.tool) {
+            return None;
+        }
+        match self
+            .assess_with(state, vec![call], self.inner.language)
+            .await
+            .pop()?
+        {
+            Assessed::Planned(planned, _) if !planned.needs_validation => Some(planned.call),
+            Assessed::Planned(..) | Assessed::Refused { .. } => None,
+        }
+    }
+
+    fn changes(&self) -> Option<watch::Receiver<u64>> {
+        Some(self.inner.changes.subscribe())
+    }
+
     fn untrusted_output(&self, call: &ToolCall) -> bool {
         self.inner.state.load().untrusted_output(call)
     }
@@ -194,6 +217,7 @@ impl PlanGate for PermissionGate {
             }
             Ok::<_, Infallible>(())
         });
+        self.notify_changed();
     }
 
     fn unregister(&self, plugin_id: &PluginId) {
@@ -201,6 +225,7 @@ impl PlanGate for PermissionGate {
             state.policies.retain(|(plugin, _), _| plugin != plugin_id);
             Ok::<_, Infallible>(())
         });
+        self.notify_changed();
     }
 }
 

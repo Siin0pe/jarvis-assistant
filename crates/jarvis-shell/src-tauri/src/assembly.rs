@@ -23,7 +23,8 @@ use jarvis_core::{
     ConnectionHost, EventBus, JourneyHost, LanguageGate, Memory, ModelInstaller,
     ModelsFolderService, Onboarding, Orchestrator, OrchestratorConfig, OrchestratorPorts,
     PermissionGate, PluginHost, ProfileManager, Profiles, RecognitionChoice, ServerSearch,
-    SessionManager, StatusBoard, Telemetry, ToolRegistry, UpdateManager,
+    SessionManager, StatusBoard, Telemetry, ToolRegistry, UpcomingReader, UpcomingWatch,
+    UpdateManager,
 };
 use jarvis_model::{Launcher, LlamaServerConfig, LlamaServerManager};
 use jarvis_protocol::{
@@ -112,6 +113,8 @@ pub struct Jarvis {
     windows: PluginWindows,
     /// The connections to MCP servers online (`connection.*`).
     connections: ConnectionHost,
+    /// Reads permitted connected upcoming sources (Google Agenda) in the background.
+    upcoming: UpcomingWatch,
     /// The search for a service's server (`connection.search`).
     search: ServerSearch,
 }
@@ -270,13 +273,24 @@ impl Jarvis {
             sources: plugins,
             choices: &plugin_choices,
             engine,
-            registry,
+            registry: Arc::clone(&registry),
             bus: &bus,
             store: Arc::clone(&store) as Arc<dyn PluginStore>,
             orchestrator: &orchestrator,
             language: settings.language,
         });
         orchestrator.answer_plugins(&plugins, &links.plugins);
+        let upcoming = UpcomingWatch::new(
+            plugins.upcoming(),
+            registry as Arc<dyn UpcomingReader>,
+            Arc::new(permissions.clone()),
+            bus.clone(),
+            Arc::new(SystemClock),
+            {
+                let orchestrator = Arc::clone(&orchestrator);
+                Arc::new(move || orchestrator.settings().display.hide_upcoming)
+            },
+        );
         let (connections, search) =
             connection_host(servers, &store, &bus, settings.language, recorded);
         connections.answer_tool(&links.connections);
@@ -356,6 +370,7 @@ impl Jarvis {
             plugins,
             windows,
             connections,
+            upcoming,
             search,
         })
     }
@@ -456,6 +471,8 @@ impl Jarvis {
         self.orchestrator.follow_microphone().await;
         // Returns at once: each plugin starts on its own task.
         self.plugins.start();
+        // Subscribes ahead of the connections so no `Connected` event is missed.
+        self.upcoming.start();
         // Returns at once too: each connection connects on its own task.
         self.connections.start();
         // Returns at once: the folder a move left is cleaned on its own task.

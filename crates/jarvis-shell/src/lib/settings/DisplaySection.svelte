@@ -116,6 +116,7 @@
     <SwitchRow
       title={words.upcoming.title}
       description={words.upcoming.help}
+      note={words.upcoming.calendarNote}
       status={choice.problem?.field === "hideUpcoming" ? choice.problem.text : null}
       problem
       checked={!shown.hideUpcoming}
