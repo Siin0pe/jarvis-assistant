@@ -66,7 +66,11 @@ fn only_what_the_answer_covers_gives_way_to_it() {
     let no_access = opening("Je n'ai pas accès aux deux derniers emails.");
     assert!(no_access.is_some_and(|refusal| refusal.gives_way_to(given)));
     let other = opening("Je n'ai pas accès à ton agenda.");
-    assert!(other.is_some_and(|refusal| !refusal.gives_way_to(given)));
+    assert!(other.is_some_and(|refusal| {
+        !refusal.gives_way_to(given)
+            && !refusal.gives_way_to("Voici les mails qui parlent de ton agenda :")
+            && !refusal.gives_way_to("Voici les mails de ton agenda :")
+    }));
     assert!(Opening::Announcement.gives_way_to(given));
     for next in [
         "Voici comment faire :",

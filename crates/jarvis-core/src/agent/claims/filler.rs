@@ -52,6 +52,28 @@ const DETERMINERS: &[&str] = &[
 /// The words that do not count in what a refusal names.
 const EMPTY_WORDS: &[&str] = &["du", "de", "d", "au", "aux", "à"];
 
+/// The words that attach something else to what is presented: « les mails
+/// qui parlent de ton agenda » presents mails, not the agenda.
+const ATTACHES: &[&str] = &[
+    "de",
+    "d",
+    "du",
+    "des",
+    "à",
+    "au",
+    "aux",
+    "sur",
+    "qui",
+    "que",
+    "qu",
+    "dont",
+    "où",
+    "pour",
+    "dans",
+    "avec",
+    "concernant",
+];
+
 /// What an opening sentence does besides answering.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(in crate::agent) enum Opening {
@@ -105,7 +127,9 @@ pub(in crate::agent) fn opening(sentence: &str) -> Option<Opening> {
                 .iter()
                 .find_map(|to| rest.strip_prefix(to))
         });
-        return Some(named.map_or(Opening::Refusal, |named| Opening::NoAccess(content(named))));
+        return Some(named.map_or(Opening::Refusal, |named| {
+            Opening::NoAccess(content(words(named)))
+        }));
     }
     let announced = ANNOUNCEMENTS.iter().any(|pattern| {
         after(bare, pattern).is_some_and(|rest| {
@@ -152,8 +176,8 @@ pub(in crate::agent) fn may_present(text: &str) -> bool {
         .any(|words| words.starts_with(bare) || bare.starts_with(words))
 }
 
-/// The words of `sentence` when it presents what was asked for: « Voici tes
-/// deux derniers emails : ».
+/// What `sentence` presents, up to what is attached to it, when it presents
+/// what was asked for: « Voici tes deux derniers emails : ».
 fn presented(sentence: &str) -> Option<Vec<String>> {
     let sentence = normalize(sentence.trim());
     let bare = unlinked(&sentence);
@@ -163,7 +187,11 @@ fn presented(sentence: &str) -> Option<Vec<String>> {
     let determined = words(rest)
         .next()
         .is_some_and(|word| DETERMINERS.contains(&word));
-    (determined && bare.ends_with(':') && !tells_a_limit(bare)).then(|| content(rest))
+    // The first word is the determiner, and « des » attaches only later.
+    let head = words(rest)
+        .skip(1)
+        .take_while(|word| !ATTACHES.contains(word));
+    (determined && bare.ends_with(':') && !tells_a_limit(bare)).then(|| content(head))
 }
 
 /// `sentence` without the words that only link it to the one before.
@@ -193,9 +221,9 @@ fn tells_a_limit(sentence: &str) -> bool {
     sentence.contains("n't") || words(sentence).any(|word| LIMITS.contains(&word))
 }
 
-/// The words of `text` that name something, plurals ignored.
-fn content(text: &str) -> Vec<String> {
-    words(text)
+/// The words among `words` that name something, plurals ignored.
+fn content<'a>(words: impl Iterator<Item = &'a str>) -> Vec<String> {
+    words
         .filter(|word| !DETERMINERS.contains(word) && !EMPTY_WORDS.contains(word))
         .map(|word| word.strip_suffix(['s', 'x']).unwrap_or(word).to_owned())
         .collect()
