@@ -63,8 +63,8 @@ pub(super) const OFFERED: Offered = Offered {
                 PRESENTATION_ID,
                 (
                     "find",
-                    "Exact text to replace, case-sensitive. Every occurrence in the presentation \
-                     changes.",
+                    "Exact text to replace, one line, case-sensitive. Every occurrence in the \
+                     presentation changes.",
                 ),
                 ("replace", "Text that replaces every occurrence of `find`."),
             ],

@@ -8,7 +8,8 @@ use jarvis_protocol::connection::reorders_text;
 
 /// Refuses characters the card cannot show honestly: control characters other
 /// than newlines and tabs, line/paragraph separators, bidi reordering marks
-/// and invisible characters. Emoji joiners and variation selectors pass.
+/// and invisible characters. Emoji joiners and variation selectors pass, but
+/// not alone: a text made of them would show as nothing.
 pub(super) fn check_shown(text: &str) -> Result<(), String> {
     let unshown = |ch: char| {
         let disallowed_control = ch.is_control() && !matches!(ch, '\n' | '\t');
@@ -24,11 +25,14 @@ pub(super) fn check_shown(text: &str) -> Result<(), String> {
                 .to_owned(),
         );
     }
+    if !text.is_empty() && text.chars().all(|ch| ch.is_whitespace() || is_invisible(ch)) {
+        return Err("a text holds only hidden characters".to_owned());
+    }
     Ok(())
 }
 
 /// Unicode's `Default_Ignorable_Code_Point`: drawn as nothing.
-pub(super) fn is_invisible(ch: char) -> bool {
+fn is_invisible(ch: char) -> bool {
     CodePointSetData::new::<DefaultIgnorableCodePoint>().contains(ch)
 }
 

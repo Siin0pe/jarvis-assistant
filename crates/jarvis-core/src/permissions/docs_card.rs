@@ -201,6 +201,10 @@ mod tests {
             ),
             (
                 docs::REPLACE_IN_DOC,
+                json!({ "documentId": "d1", "find": "a", "replace": "\u{200d}" }),
+            ),
+            (
+                docs::REPLACE_IN_DOC,
                 json!({ "documentId": "d1", "find": "a", "replace": "\n" }),
             ),
             (

@@ -9,7 +9,7 @@ use std::collections::HashMap;
 use jarvis_protocol::connection::slides::{self, AddSlideArguments, ReplaceArguments};
 use jarvis_protocol::{CONNECTION_OWNER_PREFIX, Lang, PlannedCall, ToolCall, ToolCallId};
 
-use super::shown_text::{check_shown, is_invisible, replacement};
+use super::shown_text::{check_shown, replacement};
 
 /// The tool that reads a presentation's title, which tells these calls apart
 /// from another server's tools of the same names.
@@ -26,18 +26,16 @@ fn parse(call: &ToolCall) -> Option<Result<Change, String>> {
     let arguments = &call.arguments;
     let change = match call.tool.as_str() {
         slides::REPLACE_IN_SLIDES => ReplaceArguments::parse(arguments).and_then(|read| {
-            check_read(&read.find)?;
-            if !read.replace.is_empty() {
-                check_read(&read.replace)?;
-            }
+            check_shown(&read.find)?;
+            check_shown(&read.replace)?;
             Ok(Change::Replace {
                 find: read.find,
                 replace: read.replace,
             })
         }),
         slides::ADD_SLIDE => AddSlideArguments::parse(arguments).and_then(|read| {
-            check_read(&read.title)?;
-            check_read(&read.text)?;
+            check_shown(&read.title)?;
+            check_shown(&read.text)?;
             Ok(Change::Add {
                 title: read.title,
                 text: read.text,
@@ -46,16 +44,6 @@ fn parse(call: &ToolCall) -> Option<Result<Change, String>> {
         _ => return None,
     };
     Some(change.map_err(|reason| format!("nothing was done by `{}`: {reason}", call.tool)))
-}
-
-/// A text the card shows whole, and that shows as something: emoji joiners
-/// alone would read as nothing.
-fn check_read(text: &str) -> Result<(), String> {
-    check_shown(text)?;
-    if text.chars().all(|ch| ch.is_whitespace() || is_invisible(ch)) {
-        return Err("a text holds only hidden characters".to_owned());
-    }
-    Ok(())
 }
 
 /// Why a Slides change cannot run, `None` when its card can show all of it.

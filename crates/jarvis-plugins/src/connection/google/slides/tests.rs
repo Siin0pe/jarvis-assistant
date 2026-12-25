@@ -153,6 +153,10 @@ fn arguments_that_would_show_as_nothing_or_hold_more_are_not_translated() {
             json!({ "presentationId": "p", "find": "a", "replace": "b", "matchCase": false }),
         ),
         (
+            "replace_in_slides",
+            json!({ "presentationId": "p", "find": "a\nPar : b", "replace": "" }),
+        ),
+        (
             "add_slide",
             json!({ "presentationId": "p", "title": "", "text": "a" }),
         ),
