@@ -7,9 +7,9 @@
 use std::collections::HashMap;
 
 use jarvis_protocol::connection::slides::{self, AddSlideArguments, ReplaceArguments};
-use jarvis_protocol::{CONNECTION_OWNER_PREFIX, Lang, PlannedCall, ToolCall, ToolCallId};
+use jarvis_protocol::{Lang, PlannedCall, ToolCall, ToolCallId};
 
-use super::shown_text::{check_shown, replacement};
+use super::change_card::{check_shown, replacement, word_each};
 
 /// The tool that reads a presentation's title, which tells these calls apart
 /// from another server's tools of the same names.
@@ -59,27 +59,10 @@ pub(super) fn word(
     objects: &HashMap<ToolCallId, String>,
     lang: Lang,
 ) {
-    for (planned, said) in calls.iter_mut().zip(said) {
-        if !planned
-            .call
-            .plugin_id
-            .as_str()
-            .starts_with(CONNECTION_OWNER_PREFIX)
-        {
-            continue;
-        }
-        let Some(name) = objects.get(&planned.call.id) else {
-            continue;
-        };
-        let Some(Ok(change)) = parse(&planned.call) else {
-            continue;
-        };
-        let (title, detail) = wording(&change, name, lang);
-        planned.value = Some(detail);
-        planned.call.summary = Some(title.clone());
-        said.clone_from(&title);
-        planned.summary = title;
-    }
+    word_each(calls, said, objects, |call, name| {
+        let change = parse(call)?.ok()?;
+        Some(wording(&change, name, lang))
+    });
 }
 
 /// The card's sentence and the whole change it applies.
@@ -112,7 +95,7 @@ fn wording(change: &Change, name: &str, lang: Lang) -> (String, String) {
 
 #[cfg(test)]
 mod tests {
-    use jarvis_protocol::{AlwaysOffer, Decision, PermissionReason};
+    use jarvis_protocol::{AlwaysOffer, CONNECTION_OWNER_PREFIX, Decision, PermissionReason};
     use serde_json::{Value, json};
 
     use super::*;

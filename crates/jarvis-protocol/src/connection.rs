@@ -10,6 +10,7 @@
 use crate::ids::{ConnectionId, PluginId};
 
 mod address;
+mod arguments;
 mod catalogue;
 pub mod docs;
 mod ports;

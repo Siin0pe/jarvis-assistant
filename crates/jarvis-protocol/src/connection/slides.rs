@@ -5,6 +5,8 @@
 use serde::Deserialize;
 use serde_json::Value;
 
+use super::arguments::{not_blank, one_line, replacement};
+
 /// Reads a presentation's slides and title, which the card of a change names.
 pub const READ_PRESENTATION: &str = "read_presentation";
 /// Reads one slide.
@@ -49,16 +51,11 @@ impl ReplaceArguments {
     /// # Errors
     ///
     /// Why they cannot run: a wrong shape, a blank `find` or `replace`, which
-    /// would show as nothing on the card, or a `find` of several lines, which
-    /// could pass on the card for the new text.
+    /// would show as nothing on the card, or a `find` of several lines.
     pub fn parse(arguments: &Value) -> Result<Self, String> {
         let read = Self::deserialize(arguments).map_err(|err| err.to_string())?;
         not_blank("presentationId", &read.presentation_id)?;
-        not_blank("find", &read.find)?;
-        one_line("find", &read.find)?;
-        if !read.replace.is_empty() {
-            not_blank("replace", &read.replace)?;
-        }
+        replacement(&read.find, &read.replace)?;
         Ok(read)
     }
 }
@@ -78,18 +75,4 @@ impl AddSlideArguments {
         one_line("title", &read.title)?;
         Ok(read)
     }
-}
-
-fn not_blank(argument: &str, value: &str) -> Result<(), String> {
-    if value.trim().is_empty() {
-        return Err(format!("`{argument}` cannot be empty or only spaces"));
-    }
-    Ok(())
-}
-
-fn one_line(argument: &str, value: &str) -> Result<(), String> {
-    if value.contains(['\n', '\r']) {
-        return Err(format!("`{argument}` is one line"));
-    }
-    Ok(())
 }

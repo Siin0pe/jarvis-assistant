@@ -9,6 +9,8 @@ use uuid::Uuid;
 use crate::object_lookup::ObjectLookup;
 use crate::offered::{Kept, Offered, Reworded, Translated};
 
+use super::translated::{refused, replace_all_text, update_request};
+
 const PRESENTATION_ID: (&str, &str) = (
     "presentationId",
     "The Google Slides presentation id, from the link the user pasted \
@@ -108,16 +110,9 @@ pub(super) const OBJECT: ObjectLookup = ObjectLookup {
 fn translate_replace(arguments: &Value) -> Result<Map<String, Value>, String> {
     let read = ReplaceArguments::parse(arguments).map_err(|reason| refused(&reason))?;
     Ok(update_request(
+        "presentationId",
         read.presentation_id,
-        vec![json!({
-            "replaceAllText": {
-                "containsText": {
-                    "text": read.find,
-                    "matchCase": true,
-                },
-                "replaceText": read.replace,
-            },
-        })],
+        vec![replace_all_text(&read.find, &read.replace)],
     ))
 }
 
@@ -129,6 +124,7 @@ fn translate_add_slide(arguments: &Value) -> Result<Map<String, Value>, String> 
     let title_id = format!("title_{}", Uuid::now_v7().simple());
     let body_id = format!("body_{}", Uuid::now_v7().simple());
     Ok(update_request(
+        "presentationId",
         read.presentation_id,
         vec![
             json!({
@@ -150,17 +146,6 @@ fn translate_add_slide(arguments: &Value) -> Result<Map<String, Value>, String> 
             json!({ "insertText": { "objectId": body_id, "text": read.text } }),
         ],
     ))
-}
-
-fn refused(reason: &str) -> String {
-    format!("Nothing was done: {reason}.")
-}
-
-fn update_request(presentation_id: String, requests: Vec<Value>) -> Map<String, Value> {
-    let mut out = Map::with_capacity(2);
-    out.insert("presentationId".to_owned(), Value::String(presentation_id));
-    out.insert("requests".to_owned(), Value::Array(requests));
-    out
 }
 
 #[cfg(test)]

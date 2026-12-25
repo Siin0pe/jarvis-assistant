@@ -276,8 +276,7 @@ impl PermissionGate {
                 // `lookup_tool` already required a name from the server:
                 // `Unneeded` (e.g. connection detached mid-review) fails closed.
                 Ok(CallObject::Unknown | CallObject::Unneeded) => {
-                    let reason = unnamed(lookup_tool);
-                    refuse_call(reviewed, item.call, reason.to_owned());
+                    refuse_call(reviewed, item.call, unnamed(lookup_tool));
                 }
                 Err(reason) => {
                     refuse_call(reviewed, item.call, reason);
@@ -360,21 +359,14 @@ fn noun(lookup_tool: &str) -> &'static str {
 }
 
 /// What the model reads when the object of a step could not be named.
-fn unnamed(lookup_tool: &str) -> &'static str {
-    match lookup_tool {
-        sheets_card::LOOKUP_TOOL => {
-            "the spreadsheet could not be named before asking the user, so nothing was done. Ask \
-             the user for its link, or to link Google Drive so that it can be found by its name"
-        }
-        docs_card::LOOKUP_TOOL => {
-            "the document could not be named before asking the user, so nothing was done. Ask the \
+fn unnamed(lookup_tool: &str) -> String {
+    match noun(lookup_tool) {
+        "file" => "the file could not be named before asking the user, so the action was refused"
+            .to_owned(),
+        noun => format!(
+            "the {noun} could not be named before asking the user, so nothing was done. Ask the \
              user for its link, or to link Google Drive so that it can be found by its name"
-        }
-        slides_card::LOOKUP_TOOL => {
-            "the presentation could not be named before asking the user, so nothing was done. Ask \
-             the user for its link, or to link Google Drive so that it can be found by its name"
-        }
-        _ => "the file could not be named before asking the user, so the action was refused",
+        ),
     }
 }
 

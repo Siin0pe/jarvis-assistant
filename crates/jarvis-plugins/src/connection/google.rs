@@ -11,6 +11,7 @@ use crate::offered::{Kept, Offered, Reworded};
 
 mod docs;
 mod slides;
+mod translated;
 
 /// Google answers this for an account made without a Gmail address. Read
 /// alone, it had the model send the user to look for a setting (JAR-489).

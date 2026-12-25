@@ -9,6 +9,7 @@
 mod always;
 mod assess;
 mod card;
+mod change_card;
 mod connections_card;
 mod docs_card;
 mod drive_card;
@@ -21,7 +22,6 @@ mod rules;
 mod sending_card;
 mod settings_card;
 mod sheets_card;
-mod shown_text;
 mod slides_card;
 mod spoken;
 mod state;
