@@ -29,7 +29,9 @@ async fn drive_session(
     })
     .await;
     let conn = connection(&fake);
-    let origin = reqwest::Url::parse(&fake.base).expect("an origin");
+    let Ok(origin) = reqwest::Url::parse(&fake.base) else {
+        panic!("the fake's address is not an origin");
+    };
     let connector = HttpConnector::new(
         Arc::new(MemoryVault::default()),
         Arc::new(FollowingBrowser::default()),
@@ -43,8 +45,11 @@ async fn drive_session(
         offered: Offered::default(),
         object_lookup: Some(DRIVE_LOOKUP),
     }]);
-    connector.authorize(&conn, Lang::Fr).await.unwrap();
-    let session = connector.connect(&conn).await.unwrap();
+    let signed_in = connector.authorize(&conn, Lang::Fr).await;
+    assert!(signed_in.is_ok(), "{signed_in:?}");
+    let Ok(session) = connector.connect(&conn).await else {
+        panic!("the fake refuses the connection");
+    };
     (fake, session, conn)
 }
 

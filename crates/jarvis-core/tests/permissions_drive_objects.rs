@@ -2,6 +2,12 @@
 //! irreversible rules through [`PermissionGate`], [`ToolRegistry`] and
 //! [`AgentLoop`] (ADR-0145).
 
+#![expect(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    reason = "test support code outside #[test] functions"
+)]
+
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
