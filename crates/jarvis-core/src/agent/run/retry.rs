@@ -51,7 +51,7 @@ enum State {
     /// The awaited tool was not called; the second try runs, its text said
     /// only once it ends.
     SecondAwaiting,
-    /// Second try ended.
+    /// Second try ended, or none is due: an answer stands.
     Done,
 }
 
@@ -111,6 +111,15 @@ impl Retry {
             changed: false,
             calls: Calls::NoneRan,
             pending: None,
+        }
+    }
+
+    /// The state of a turn that asks for the user's own text in better words
+    /// (`reworked.rs`): what it says, Jarvis does not claim.
+    pub(super) fn unchecked() -> Self {
+        Self {
+            state: State::Done,
+            ..Self::default()
         }
     }
 

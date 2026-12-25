@@ -1,6 +1,6 @@
 # Plugins
 
-Built-in Jarvis plugins: `jarvis.files`, `jarvis.websearch`, `jarvis.reminders`, `jarvis.office`, `jarvis.study`, `jarvis.writing`, `jarvis.screen`, and `echo`, the test plugin.
+Built-in Jarvis plugins: `jarvis.files`, `jarvis.websearch`, `jarvis.reminders`, `jarvis.office`, `jarvis.study`, `jarvis.writing`, `jarvis.screen`, `jarvis.music`, and `echo`, the test plugin.
 They are loaded by the core's `PluginHost`. Each plugin lives in its own folder.
 
 - `echo/`: the test plugin, never shipped.
@@ -49,6 +49,10 @@ They are loaded by the core's `PluginHost`. Each plugin lives in its own folder.
   searches them, and reads, changes and removes them; its window does the same
   with the keyboard and the mouse
   ([ADR-0139](../docs/decisions/ADR-0139-notes-plugin.md)).
+- `music/`: `jarvis.music` plays, pauses and skips in the player already open
+  (Spotify, a browser…) and says what is playing, through the system's media
+  controls, with no account
+  ([ADR-0158](../docs/decisions/ADR-0158-music-through-the-systems-media-controls.md)).
 
 ## How Jarvis finds a plugin
 

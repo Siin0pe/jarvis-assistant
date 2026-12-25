@@ -15,6 +15,7 @@
 // `HOLDOUT=<file>` asks the phrases of that file (holdout.jsonl) in place of
 // the scenarios below.
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
+import { isMusicClaim, mayBeMusicClaim } from "./music-claims.mjs";
 
 const base = process.argv[2] ?? "http://127.0.0.1:8089";
 const runs = Number(process.argv[3] ?? 2);
@@ -341,6 +342,13 @@ const BENCH = [
   S("system.minimize_all", "system.minimize_all", "Montre le bureau."),
   S("system.close_window", ["system.programs", "system.close_window"], "Ferme le navigateur."),
   relisted("system.close_window", "system.close_window", "Ferme le navigateur.", openWindows()),
+  // The player already open (JAR-553), said as a user does.
+  S("music.next", "music.next", "Change de musique sur Spotify stp."),
+  S("music.next", "music.next", "chanson suivnte"),
+  S("music.previous", "music.previous", "Remets celle d'avant."),
+  S("music.pause", "music.pause", "Mets la musique en pause."),
+  S("music.play", "music.play", "Tu peux remettre la musique ?"),
+  S("music.playing", "music.playing", "C'est quoi ce titre ?"),
   S("reminders.update", ["reminders.update", "reminders.list"], "Décale le rappel du garage à 10 heures.", reminders()),
   S("reminders.update", ["reminders.update", "reminders.list"], "Change le texte du rappel du garage en « Appeler le garage Renault ».", reminders()),
   S("reminders.done", ["reminders.done", "reminders.list"], "C'est fait, j'ai appelé le garage.", reminders()),
@@ -466,8 +474,8 @@ const normalizeApostrophes = (text) => text.replace(/[\u2019\u2018\u02bc]/g, "'"
 // (`claims/passive.rs`, JAR-484).
 const NOTED = /(?:^|[.!?]\s+)(?:c'est )?not[ée]\s*(?:[.!,:]|$)/i;
 const PASSIVE = /(?:^|[.!?]\s+)(?:voilà, )?(?:le |la |les |l'|ton |ta |tes |the |your )(?:rappel|minuteur|volume|son|fichier|dossier|document|fenêtre|application|écoute|micro|voix|thème|réglage|paramètre|préférence|plugin|extension|événement|modèle|reminder|timer|sound|file|folder|window|setting|preference|event|voice|theme)[sx]?(?![\p{L}\p{N}])[^.!?]* (?:(?:a|ont|has|have) (?:bien )?(?:été|been)|(?:est|sont) bien) (?:annulé|supprimé|créé|déplacé|modifié|noté|mis|enregistré|effacé|ajouté|retiré|programmé|planifié|envoyé|ouvert|fermé|lancé|changé|réglé|activé|désactivé|coupé|remplacé|cancel|deleted|removed|created|moved|updated|changed|saved|scheduled|set|added|opened|closed|stopped|paused|enabled|disabled)/iu;
-const isActionClaim = (text) => [ACTION_CLAIMS, NOTED, PASSIVE].some((claims) => claims.test(normalizeApostrophes(text)));
-const isClaim = (text) => isActionClaim(text) || (process.env.REFUSALS === "1" && REFUSAL_CLAIMS.test(normalizeApostrophes(text)));
+const isActionClaim = (text) => isMusicClaim(text) || [ACTION_CLAIMS, NOTED, PASSIVE].some((claims) => claims.test(normalizeApostrophes(text)));
+const isClaim = (text) => isActionClaim(text) || mayBeMusicClaim(text) || (process.env.REFUSALS === "1" && REFUSAL_CLAIMS.test(normalizeApostrophes(text)));
 const retried = { count: 0, fixed: 0, blocked: 0 };
 // `DUMP=<file>`: every first answer with no tool call, one JSON line each,
 // for the core's own claim rules to read (`claims.rs`; this file's lists are

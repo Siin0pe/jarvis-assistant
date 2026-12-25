@@ -426,6 +426,12 @@ export const RESPONSIBILITIES = [
     reason: "the disks, processor, memory and programs the model asks about",
   },
   {
+    pkg: "jarvis-music",
+    crate: "nowplaying",
+    module: "jarvis_music::players::system",
+    reason: "ADR-0158: the players the system lists, through its media controls",
+  },
+  {
     pkg: "jarvis-screen",
     crate: "windows_capture",
     module: "jarvis_screen::capture::windows",
