@@ -7,29 +7,23 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 
 import {
+  detectPullRequest,
   formatOutputs,
-  JOB_KEYS,
-  OUTPUT_KEYS,
+  isDocPath,
+  mergeCommit,
+  needsCode,
   parseArgs,
-  requestAllJobs,
+  pullRequestPaths,
   writeOutputs,
 } from "./ci-changes.mjs";
 import { cleanGitEnv } from "./support/git-env.mjs";
 
 const SCRIPT = fileURLToPath(new URL("./ci-changes.mjs", import.meta.url));
+const REPOSITORY = fileURLToPath(new URL("../../", import.meta.url));
 
 const BASE = "a".repeat(40);
 const HEAD = "b".repeat(40);
-
-// Expected flags, written in full so that a test never recomputes them.
-const NONE = { all: false, rust: false, frontend: false, msrv: false, supplyChain: false, tauriBuild: false, rustLinux: false, tauriBuildLinux: false, coverage: false };
-const EVERY = { all: true, rust: true, frontend: true, msrv: true, supplyChain: true, tauriBuild: true, rustLinux: true, tauriBuildLinux: true, coverage: true };
-const RUST_MS_TAURI = { all: false, rust: true, frontend: false, msrv: true, supplyChain: false, tauriBuild: true, rustLinux: true, tauriBuildLinux: true, coverage: true };
-const RUST_FRONTEND_MS_TAURI = { all: false, rust: true, frontend: true, msrv: true, supplyChain: false, tauriBuild: true, rustLinux: true, tauriBuildLinux: true, coverage: true };
-const CARGO = { all: false, rust: true, frontend: false, msrv: true, supplyChain: true, tauriBuild: true, rustLinux: true, tauriBuildLinux: true, coverage: true };
-const NODE = { all: false, rust: false, frontend: true, msrv: false, supplyChain: true, tauriBuild: true, rustLinux: false, tauriBuildLinux: true, coverage: false };
-const SUPPLY_CHAIN = { all: false, rust: false, frontend: false, msrv: false, supplyChain: true, tauriBuild: false, rustLinux: false, tauriBuildLinux: false, coverage: false };
-const CLIPPY = { all: false, rust: true, frontend: false, msrv: false, supplyChain: false, tauriBuild: false, rustLinux: true, tauriBuildLinux: false, coverage: false };
+const MERGE = "c".repeat(40);
 
 const GIT_ENV = cleanGitEnv({
   GIT_AUTHOR_NAME: "Jarvis CI",
@@ -65,8 +59,6 @@ function createRepository(t) {
   write(directory, "README.md", "# jarvis\n");
   write(directory, "docs/architecture.md", "base\n");
   write(directory, "crates/jarvis-core/src/lib.rs", "// base\n");
-  write(directory, "crates/jarvis-protocol/src/lib.rs", "// base\n");
-  write(directory, "package.json", "{}\n");
   write(directory, "mystery.txt", "base\n");
   git(directory, ["add", "--all"]);
 
@@ -101,8 +93,6 @@ function mergePullRequest(repository, message) {
   return head;
 }
 
-// A pull request that changes `docs/architecture.md` only, merged as
-// `actions/checkout` leaves it.
 function docsPullRequest(t) {
   const repository = createPullRequest(t);
   repository.write("docs/architecture.md", "changed\n");
@@ -123,17 +113,75 @@ function runCli(cwd, args, extra = {}) {
   return result;
 }
 
-function outputsOf(stdout) {
-  const flags = {};
-  for (const line of stdout.split("\n")) {
-    if (line.length === 0) {
-      continue;
-    }
-    const [key, value] = line.split("=");
-    flags[key] = value === "true";
-  }
-  return flags;
+function pullRequestGit(diff) {
+  return (args, options) => (args[0] === "rev-list" ? `${MERGE} ${BASE} ${HEAD}\n` : diff(args, options));
 }
+
+function readLines(path) {
+  return readFileSync(join(REPOSITORY, path), "utf8").split(/\r?\n/);
+}
+
+test("classifies documentation and agent files as docs-only", () => {
+  const docs = [
+    "README.md",
+    "LICENSE",
+    ".github/pull_request_template.md",
+    ".github/renovate.json",
+    "docs/architecture.md",
+    "docs/decisions/ADR-0150-lighter-ci.md",
+    "docs/rules/code.md",
+    "AGENTS.md",
+    "CLAUDE.md",
+    "crates/jarvis-voice/AGENTS.md",
+    "crates/jarvis-shell/CLAUDE.md",
+    "plugins/AGENTS.md",
+  ];
+  for (const path of docs) {
+    assert.equal(isDocPath(path), true, path);
+    assert.equal(needsCode([path]), false, path);
+  }
+  assert.equal(needsCode(docs), false);
+});
+
+test("treats code, config, workflows, unknown and unsafe paths as code", () => {
+  const nonDocs = [
+    "crates/jarvis-core/src/lib.rs",
+    "Cargo.toml",
+    "Cargo.lock",
+    "package.json",
+    "deny.toml",
+    "clippy.toml",
+    ".github/workflows/ci.yml",
+    ".github/actions/detect/action.yml",
+    ".github/scripts/ci-changes.mjs",
+    "plugins/files/README.md",
+    "renovate.json",
+    ".github/renovate.json5",
+    "mystery.txt",
+    "rustfmt.toml",
+    "/etc/passwd",
+    "../secrets.txt",
+    "docs/../../crates/jarvis-core/src/lib.rs",
+    "docs\\..\\crates\\jarvis-core\\src\\lib.rs",
+    "docs//architecture.md",
+    "docs/",
+    "",
+    42,
+    null,
+  ];
+  for (const path of nonDocs) {
+    assert.equal(isDocPath(path), false, JSON.stringify(path));
+    assert.equal(needsCode([path]), true, JSON.stringify(path));
+  }
+  assert.equal(needsCode(["docs/architecture.md", "mystery.txt"]), true);
+});
+
+test("treats an empty or invalid path list as code", () => {
+  assert.equal(needsCode([]), true);
+  assert.equal(needsCode(undefined), true);
+  assert.equal(needsCode(null), true);
+  assert.equal(needsCode("docs/architecture.md"), true);
+});
 
 test("parses the all and pull-request modes", () => {
   assert.deepEqual(parseArgs(["--all"]), {
@@ -174,57 +222,115 @@ test("reports every argument problem instead of guessing", () => {
     const parsed = parseArgs(argv);
     assert.ok(parsed.errors.some((error) => pattern.test(error)), `${JSON.stringify(argv)}: ${JSON.stringify(parsed.errors)}`);
   }
-  assert.deepEqual(parseArgs(["--pull-request", "--expect-head", "main"]).expectHead, null);
+  assert.equal(parseArgs(["--pull-request", "--expect-head", "main"]).expectHead, null);
 });
 
-test("formats the outputs in a stable order", () => {
-  assert.equal(formatOutputs(RUST_MS_TAURI), "all=false\nrust=true\nfrontend=false\nmsrv=true\nsupplyChain=false\ntauriBuild=true\nrustLinux=true\ntauriBuildLinux=true\ncoverage=true\n");
-  assert.equal(formatOutputs(requestAllJobs()), "all=true\nrust=true\nfrontend=true\nmsrv=true\nsupplyChain=true\ntauriBuild=true\nrustLinux=true\ntauriBuildLinux=true\ncoverage=true\n");
-});
+test("formats and writes the single code output", (t) => {
+  assert.equal(formatOutputs(true), "code=true\n");
+  assert.equal(formatOutputs(false), "code=false\n");
 
-test("writes the outputs to GITHUB_OUTPUT when the variable is set", (t) => {
   const target = join(temporaryDirectory(t, "jarvis-ci-output-"), "github-output.txt");
   writeFileSync(target, "previous=1\n", "utf8");
 
   const written = [];
-  writeOutputs(requestAllJobs(), {
+  writeOutputs(true, {
     env: { GITHUB_OUTPUT: target },
     stdout: { write: (text) => written.push(text) },
   });
-
-  assert.equal(readFileSync(target, "utf8"), "previous=1\nall=true\nrust=true\nfrontend=true\nmsrv=true\nsupplyChain=true\ntauriBuild=true\nrustLinux=true\ntauriBuildLinux=true\ncoverage=true\n");
+  assert.equal(readFileSync(target, "utf8"), "previous=1\ncode=true\n");
   assert.deepEqual(written, []);
-});
 
-test("prints key=value lines when GITHUB_OUTPUT is not set", () => {
   for (const env of [{}, { GITHUB_OUTPUT: "" }]) {
-    const written = [];
-    writeOutputs(NONE, { env, stdout: { write: (text) => written.push(text) } });
-    assert.deepEqual(written, ["all=false\nrust=false\nfrontend=false\nmsrv=false\nsupplyChain=false\ntauriBuild=false\nrustLinux=false\ntauriBuildLinux=false\ncoverage=false\n"]);
+    const out = [];
+    writeOutputs(false, { env, stdout: { write: (text) => out.push(text) } });
+    assert.deepEqual(out, ["code=false\n"]);
   }
 });
 
-test("CLI requests no job for a documentation-only pull request", (t) => {
+test("diffs the base and merge commit with --no-renames and -z", () => {
+  const calls = [];
+  const runGit = pullRequestGit((args, options) => {
+    calls.push({ args, options });
+    return "docs/with space.md\0crates/jarvis-core/src/lib.rs\0";
+  });
+
+  const result = detectPullRequest({ cwd: "/repo", runGit, expectHead: HEAD });
+
+  assert.equal(result.code, true);
+  assert.deepEqual(result.warnings, []);
+  assert.equal(calls.length, 1);
+  assert.deepEqual(calls[0].args.slice(-2), [BASE, MERGE]);
+  for (const argument of ["diff", "--name-only", "--no-renames", "-z"]) {
+    assert.ok(calls[0].args.includes(argument), argument);
+  }
+  assert.equal(calls[0].options.cwd, "/repo");
+  assert.deepEqual(
+    pullRequestPaths({ runGit: pullRequestGit(() => "docs/with space.md\0README.md\0"), expectHead: HEAD }),
+    ["docs/with space.md", "README.md"],
+  );
+});
+
+test("reads the merge commit and refuses a non-merge HEAD or mismatched head", () => {
+  assert.deepEqual(mergeCommit({ runGit: () => `${MERGE} ${BASE} ${HEAD}\n` }), {
+    commit: MERGE,
+    base: BASE,
+    head: HEAD,
+  });
+  for (const output of [`${MERGE} ${BASE}\n`, `${MERGE} ${BASE} ${HEAD} ${MERGE}\n`, "not a sha\n"]) {
+    assert.throws(() => mergeCommit({ runGit: () => output }), /not a merge commit/);
+  }
+  assert.throws(
+    () => pullRequestPaths({ runGit: () => `${MERGE} ${BASE} ${HEAD}`, expectHead: "d".repeat(40) }),
+    /was built from/,
+  );
+});
+
+test("fails open on git errors, non-text git output, empty diff and invalid expectHead", () => {
+  const onError = detectPullRequest({
+    runGit: pullRequestGit(() => {
+      throw new Error("fatal: bad object");
+    }),
+  });
+  assert.equal(onError.code, true);
+  assert.match(onError.warnings[0], /pull request detection failed: fatal: bad object/);
+
+  const onNonText = detectPullRequest({ runGit: pullRequestGit(() => undefined) });
+  assert.equal(onNonText.code, true);
+  assert.match(onNonText.warnings[0], /something else than text/);
+
+  const onEmpty = detectPullRequest({ runGit: pullRequestGit(() => "") });
+  assert.equal(onEmpty.code, true);
+  assert.match(onEmpty.warnings[0], /no changed path/);
+
+  const onBadHead = detectPullRequest({ runGit: () => `${MERGE} ${BASE} ${HEAD}`, expectHead: "HEAD" });
+  assert.equal(onBadHead.code, true);
+  assert.match(onBadHead.warnings[0], /pull request detection failed/);
+});
+
+test("CLI outputs code=false for a documentation-only pull request", (t) => {
   const { repository, args } = docsPullRequest(t);
 
   const result = runCli(repository.directory, args);
 
   assert.equal(result.status, 0);
-  assert.deepEqual(outputsOf(result.stdout), NONE);
+  assert.equal(result.stdout, "code=false\n");
 });
 
-test("CLI requests the jobs of each category", (t) => {
-  const cases = [
-    { path: "crates/jarvis-core/src/lib.rs", expected: RUST_MS_TAURI },
-    { path: "crates/jarvis-protocol/src/lib.rs", expected: RUST_FRONTEND_MS_TAURI },
-    { path: "Cargo.toml", expected: CARGO },
-    { path: "package.json", expected: NODE },
-    { path: "deny.toml", expected: SUPPLY_CHAIN },
-    { path: "clippy.toml", expected: CLIPPY },
-    { path: ".github/workflows/ci.yml", expected: EVERY },
-    { path: "mystery.txt", expected: EVERY },
-  ];
-  for (const { path, expected } of cases) {
+test("CLI outputs code=false for an agent rules pull request", (t) => {
+  const repository = createPullRequest(t);
+  repository.write("crates/jarvis-core/AGENTS.md", "# rules\n");
+  repository.write("docs/rules/code.md", "# code\n");
+  repository.git(["add", "--all"]);
+  const head = mergePullRequest(repository, "agent docs");
+
+  const result = runCli(repository.directory, ["--pull-request", "--expect-head", head]);
+
+  assert.equal(result.status, 0);
+  assert.equal(result.stdout, "code=false\n");
+});
+
+test("CLI outputs code=true for a code or unknown file pull request", (t) => {
+  for (const path of ["crates/jarvis-core/src/lib.rs", ".github/workflows/ci.yml", "mystery.txt"]) {
     const repository = createPullRequest(t);
     repository.write(path, "changed\n");
     repository.git(["add", "--all"]);
@@ -233,23 +339,22 @@ test("CLI requests the jobs of each category", (t) => {
     const result = runCli(repository.directory, ["--pull-request", "--expect-head", head]);
 
     assert.equal(result.status, 0, path);
-    assert.deepEqual(outputsOf(result.stdout), expected, path);
+    assert.equal(result.stdout, "code=true\n", path);
   }
 });
 
-test("CLI reports the deleted path of a rename out of an unknown location", (t) => {
+test("CLI outputs code=true when code or an unknown file is renamed into docs", (t) => {
   const repository = createPullRequest(t);
-  repository.git(["mv", "mystery.txt", "docs/moved.md"]);
-  const head = mergePullRequest(repository, "rename");
+  repository.git(["mv", "crates/jarvis-core/src/lib.rs", "docs/moved.md"]);
+  const head = mergePullRequest(repository, "rename code to docs");
 
   const result = runCli(repository.directory, ["--pull-request", "--expect-head", head]);
 
   assert.equal(result.status, 0);
-  assert.deepEqual(outputsOf(result.stdout), EVERY);
-  assert.match(result.stderr, /unknown path\(s\): "mystery\.txt"/);
+  assert.equal(result.stdout, "code=true\n");
 });
 
-test("CLI fails open when the diff is empty", (t) => {
+test("CLI outputs code=true when the diff is empty", (t) => {
   const repository = createPullRequest(t);
   repository.git(["-c", "commit.gpgsign=false", "commit", "--quiet", "--allow-empty", "--message", "empty"]);
   const head = repository.git(["rev-parse", "HEAD"]);
@@ -260,122 +365,50 @@ test("CLI fails open when the diff is empty", (t) => {
   const result = runCli(repository.directory, ["--pull-request", "--expect-head", head]);
 
   assert.equal(result.status, 0);
-  assert.deepEqual(outputsOf(result.stdout), EVERY);
+  assert.equal(result.stdout, "code=true\n");
   assert.match(result.stderr, /no changed path/);
 });
 
-test("CLI fails open when an argument is missing or is not a SHA", (t) => {
-  const repository = createRepository(t);
-  const cases = [
-    [[], /--all or --pull-request is missing/],
-    [["--base", repository.base], /unknown argument/],
-    [["--pull-request", "--expect-head", "HEAD"], /--expect-head is not a commit SHA/],
-    [["--pull-request", "--expect-head", "--upload-pack=evil"], /--expect-head is not a commit SHA/],
-  ];
-  for (const [args, pattern] of cases) {
-    const result = runCli(repository.directory, args);
-    assert.equal(result.status, 0, JSON.stringify(args));
-    assert.deepEqual(outputsOf(result.stdout), EVERY, JSON.stringify(args));
-    assert.match(result.stderr, pattern);
-  }
-});
-
-test("CLI fails open outside a Git repository", (t) => {
-  const directory = temporaryDirectory(t, "jarvis-ci-changes-");
-
-  const result = runCli(directory, ["--pull-request"]);
-
-  assert.equal(result.status, 0);
-  assert.deepEqual(outputsOf(result.stdout), EVERY);
-  assert.match(result.stderr, /pull request detection failed/);
-});
-
-test("CLI writes the outputs to GITHUB_OUTPUT", (t) => {
-  const { repository, args } = docsPullRequest(t);
-  const target = join(repository.directory, "github-output.txt");
-
-  const result = runCli(repository.directory, args, { GITHUB_OUTPUT: target });
-
-  assert.equal(result.status, 0);
-  assert.equal(result.stdout, "");
-  assert.equal(readFileSync(target, "utf8"), "all=false\nrust=false\nfrontend=false\nmsrv=false\nsupplyChain=false\ntauriBuild=false\nrustLinux=false\ntauriBuildLinux=false\ncoverage=false\n");
-});
-
-test("CLI fails loudly when the outputs cannot be written", (t) => {
-  const { repository, args } = docsPullRequest(t);
-  const target = join(repository.directory, "missing-directory", "github-output.txt");
-
-  const result = runCli(repository.directory, args, { GITHUB_OUTPUT: target });
-
-  assert.equal(result.status, 1);
-  assert.deepEqual(outputsOf(result.stdout), NONE);
-  assert.match(result.stderr, /cannot write the outputs/);
-});
-
-test("CLI --all requests every job without touching Git", (t) => {
-  // Not a Git repository: --all must succeed anyway, without a warning.
-  const directory = temporaryDirectory(t, "jarvis-ci-changes-");
-
-  const result = runCli(directory, ["--all"]);
-
-  assert.equal(result.status, 0);
-  assert.deepEqual(outputsOf(result.stdout), EVERY);
-  assert.doesNotMatch(result.stderr, /warning/);
-  assert.match(result.stderr, /requested job\(s\): rust, frontend, msrv, supplyChain, tauriBuild, rustLinux, tauriBuildLinux, coverage/);
-});
-
-test("CLI classifies a pull request from its merge commit", (t) => {
+test("CLI outputs code=true when the pull request checkout head differs", (t) => {
   const repository = createPullRequest(t);
-  repository.write("crates/jarvis-core/src/lib.rs", "// changed\n");
+  repository.write("docs/architecture.md", "changed\n");
   repository.git(["add", "--all"]);
-  const head = mergePullRequest(repository, "pr");
+  mergePullRequest(repository, "docs");
 
-  const result = runCli(repository.directory, ["--pull-request", "--expect-head", head]);
-
-  assert.equal(result.status, 0);
-  assert.deepEqual(outputsOf(result.stdout), RUST_MS_TAURI);
-  assert.match(result.stderr, /requested job\(s\): rust, msrv, tauriBuild, rustLinux, tauriBuildLinux, coverage/);
-});
-
-test("CLI fails open when the pull request checkout is stale", (t) => {
-  const repository = createPullRequest(t);
-  repository.write("crates/jarvis-core/src/lib.rs", "// changed\n");
-  repository.git(["add", "--all"]);
-  mergePullRequest(repository, "pr");
-
-  const stale = "c".repeat(40);
+  const stale = "d".repeat(40);
   const result = runCli(repository.directory, ["--pull-request", "--expect-head", stale]);
 
   assert.equal(result.status, 0);
-  assert.deepEqual(outputsOf(result.stdout), EVERY);
+  assert.equal(result.stdout, "code=true\n");
   assert.match(result.stderr, /was built from/);
   assert.match(result.stderr, new RegExp(stale));
 });
 
-test("CLI fails open when HEAD is not a pull request merge commit", (t) => {
+test("CLI outputs code=true on invalid arguments, non-merge HEAD or outside Git", (t) => {
   const repository = createRepository(t);
   repository.write("docs/architecture.md", "changed\n");
   repository.git(["add", "--all"]);
   repository.commit("docs");
 
-  const result = runCli(repository.directory, ["--pull-request"]);
+  for (const args of [
+    [],
+    ["--base", repository.base],
+    ["--pull-request", "--expect-head", "HEAD"],
+    ["--pull-request"],
+  ]) {
+    const result = runCli(repository.directory, args);
+    assert.equal(result.status, 0, JSON.stringify(args));
+    assert.equal(result.stdout, "code=true\n", JSON.stringify(args));
+  }
 
+  const outside = temporaryDirectory(t, "jarvis-ci-changes-");
+  const result = runCli(outside, ["--pull-request"]);
   assert.equal(result.status, 0);
-  assert.deepEqual(outputsOf(result.stdout), EVERY);
+  assert.equal(result.stdout, "code=true\n");
   assert.match(result.stderr, /pull request detection failed/);
 });
 
-test("CLI fails open without a mode or with an unknown argument", (t) => {
-  const repository = createRepository(t);
-
-  for (const args of [[], ["--base", repository.base]]) {
-    const result = runCli(repository.directory, args);
-    assert.equal(result.status, 0, JSON.stringify(args));
-    assert.deepEqual(outputsOf(result.stdout), EVERY, JSON.stringify(args));
-  }
-});
-
-test("CLI --all writes the outputs to GITHUB_OUTPUT", (t) => {
+test("CLI --all outputs code=true without touching Git", (t) => {
   const directory = temporaryDirectory(t, "jarvis-ci-changes-");
   const target = join(directory, "github-output.txt");
 
@@ -383,19 +416,27 @@ test("CLI --all writes the outputs to GITHUB_OUTPUT", (t) => {
 
   assert.equal(result.status, 0);
   assert.equal(result.stdout, "");
-  assert.equal(readFileSync(target, "utf8"), "all=true\nrust=true\nfrontend=true\nmsrv=true\nsupplyChain=true\ntauriBuild=true\nrustLinux=true\ntauriBuildLinux=true\ncoverage=true\n");
+  assert.doesNotMatch(result.stderr, /warning/);
+  assert.equal(readFileSync(target, "utf8"), "code=true\n");
 });
 
-// The workflow reads the detector through the composite action: an output the
-// action forgets, or a job reading another job's flag, would silently skip
-// business steps. Raw lines are read, not YAML: the files are this repository's.
-const REPOSITORY = fileURLToPath(new URL("../../", import.meta.url));
+test("CLI writes to GITHUB_OUTPUT and fails loudly when it cannot", (t) => {
+  const { repository, args } = docsPullRequest(t);
+  const target = join(repository.directory, "github-output.txt");
 
-function readLines(path) {
-  return readFileSync(join(REPOSITORY, path), "utf8").split(/\r?\n/);
-}
+  const ok = runCli(repository.directory, args, { GITHUB_OUTPUT: target });
+  assert.equal(ok.status, 0);
+  assert.equal(ok.stdout, "");
+  assert.equal(readFileSync(target, "utf8"), "code=false\n");
 
-test("the detect action exposes every output from the detector", () => {
+  const missing = join(repository.directory, "missing-directory", "github-output.txt");
+  const failed = runCli(repository.directory, args, { GITHUB_OUTPUT: missing });
+  assert.equal(failed.status, 1);
+  assert.equal(failed.stdout, "code=false\n");
+  assert.match(failed.stderr, /cannot write the outputs/);
+});
+
+test("the detect action exposes only the code output", () => {
   const declared = [];
   let key = null;
   for (const line of readLines(".github/actions/detect/action.yml")) {
@@ -409,37 +450,73 @@ test("the detect action exposes every output from the detector", () => {
       declared.push(key);
     }
   }
-  assert.deepEqual(declared, OUTPUT_KEYS);
+  assert.deepEqual(declared, ["code"]);
 });
 
-test("each workflow job detects its changes and reads its own flag", () => {
-  const camelCase = (id) => id.replace(/-([a-z])/g, (_, letter) => letter.toUpperCase());
+test("workflow jobs wire the detector, module-cycles, supply-chain and coverage", () => {
   const jobs = new Map();
   let job = null;
   let inJobs = false;
+  let currentStep = null;
   for (const line of readLines(".github/workflows/ci.yml")) {
     if (/^\S/.test(line)) {
       inJobs = line === "jobs:";
       job = null;
+      currentStep = null;
       continue;
     }
     const id = inJobs ? line.match(/^  ([a-z][a-z-]*):$/) : null;
     if (id) {
-      job = { key: camelCase(id[1]), detects: false, reads: new Set() };
+      job = { name: null, jobIf: null, detects: false, reads: new Set(), steps: [] };
       jobs.set(id[1], job);
-    } else if (job) {
-      if (line.includes("uses: ./.github/actions/detect")) {
-        job.detects = true;
-      }
-      for (const read of line.matchAll(/steps\.changes\.outputs\.([A-Za-z]+)/g)) {
-        job.reads.add(read[1]);
-      }
+      currentStep = null;
+      continue;
+    }
+    if (!job) continue;
+
+    const jobName = line.match(/^    name: (.+)$/);
+    if (jobName) job.name = jobName[1].trim();
+    const jobIf = line.match(/^    if: (.+)$/);
+    if (jobIf) job.jobIf = jobIf[1].trim();
+
+    if (/^      - /.test(line)) {
+      currentStep = { hasIf: false, run: "" };
+      job.steps.push(currentStep);
+    }
+    if (currentStep) {
+      if (/^        if: /.test(line)) currentStep.hasIf = true;
+      const run = line.match(/^        run: (.+)$/);
+      if (run) currentStep.run = run[1].trim();
+    }
+    if (line.includes("uses: ./.github/actions/detect")) {
+      job.detects = true;
+    }
+    for (const read of line.matchAll(/steps\.changes\.outputs\.([A-Za-z]+)/g)) {
+      job.reads.add(read[1]);
     }
   }
 
-  assert.deepEqual([...jobs.values()].map((each) => each.key), JOB_KEYS);
+  assert.ok(jobs.has("module-cycles"), "module-cycles job missing");
+  assert.equal(jobs.get("module-cycles").name, "Module cycles");
+  assert.ok(
+    jobs.get("module-cycles").steps.some((step) => step.run === "node .github/scripts/check-module-cycles.mjs"),
+    "module-cycles does not run check-module-cycles.mjs",
+  );
+
   for (const [id, each] of jobs) {
-    assert.ok(each.detects, `${id} does not run the detect action`);
-    assert.deepEqual([...each.reads], [each.key], `${id} reads ${[...each.reads].join(", ")}`);
+    if (id === "coverage") {
+      assert.equal(each.jobIf, "github.event_name != 'pull_request'");
+      assert.equal(each.detects, false, "coverage should not run the detect action");
+      assert.deepEqual([...each.reads], []);
+    } else {
+      assert.ok(each.detects, `${id} does not run the detect action`);
+      assert.deepEqual([...each.reads], ["code"], `${id} reads ${[...each.reads].join(", ")}`);
+    }
   }
+
+  const agentDocsStep = jobs
+    .get("supply-chain")
+    .steps.find((step) => step.run === "node .github/scripts/check-agent-docs.mjs");
+  assert.ok(agentDocsStep, "supply-chain must run check-agent-docs.mjs");
+  assert.equal(agentDocsStep.hasIf, false, "supply-chain check-agent-docs step must run unconditionally");
 });
