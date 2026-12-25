@@ -286,7 +286,7 @@ describe("the reduced window's reply box", () => {
     const { store, root } = mountBubble();
     send(store, "turn-notice", {
       type: "turn.started",
-      input: { source: "notice", text: "Rappel" },
+      input: { source: "notice", pluginId: null, text: "Rappel" },
     });
     expect(replyOf(root)).toBeNull();
 
@@ -301,7 +301,7 @@ describe("the reduced window's reply box", () => {
 
     send(store, "turn-fail", {
       type: "turn.started",
-      input: { source: "notice", text: "Autre" },
+      input: { source: "notice", pluginId: null, text: "Autre" },
     });
     send(store, "turn-fail", ended("failed"));
     expect(find(root, '.reply [role="status"]').textContent).toBe(texts.answer.failed);

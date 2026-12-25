@@ -48,17 +48,14 @@
       return;
     }
     const current = untrack(() => store.state.turn);
-    if (
-      current !== null &&
-      (isRunning(current) ||
-        untrack(
-          () =>
-            store.state.speaking.value &&
-            store.state.speechTurn !== null &&
-            store.state.speechTurn === current.id,
-        ))
-    ) {
-      kept = current;
+    if (current !== null) {
+      const speakingCurrent = untrack(
+        () =>
+          store.state.speaking.value &&
+          store.state.speechTurn !== null &&
+          store.state.speechTurn === current.id,
+      );
+      if (speakingCurrent || isRunning(current)) kept = current;
     }
     return store.listen((envelope) => {
       const currentTurn = store.state.turn;
