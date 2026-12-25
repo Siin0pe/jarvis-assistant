@@ -88,11 +88,12 @@ pub fn close_window(id: &str) -> Result<String, SystemError> {
 
 /// Finds `id` among the current `windows`, refusing Jarvis's own windows.
 fn find_window<'a>(windows: &'a [Window], id: &str) -> Result<&'a Window, SystemError> {
-    let numeric = parse_window_id(id).ok_or_else(|| SystemError::UnknownWindow(id.to_owned()))?;
+    // The refusal never repeats `id`: the model may pass a title for one.
+    let numeric = parse_window_id(id).ok_or(SystemError::UnknownWindow)?;
     windows
         .iter()
         .find(|window| window.id == numeric && !window.is_jarvis())
-        .ok_or_else(|| SystemError::UnknownWindow(id.to_owned()))
+        .ok_or(SystemError::UnknownWindow)
 }
 
 fn place_with(
@@ -205,12 +206,9 @@ mod tests {
                 window(20, "winword", ON_SCREEN),
             ])
         };
-        for bad in ["", "20", "w", "wabc", "w999", "w10", "w11"] {
+        for bad in ["", "20", "w", "wabc", "w999", "w10", "w11", SECRET_TITLE] {
             let err = place_with(bad, WindowPlace::Left, windows, |_, _| Ok(())).unwrap_err();
-            assert!(
-                matches!(err, SystemError::UnknownWindow(_)),
-                "{bad:?}: {err}"
-            );
+            assert!(matches!(err, SystemError::UnknownWindow), "{bad:?}: {err}");
             let text = err.to_string();
             assert!(text.contains("system.programs"), "{text}");
             assert!(!text.contains(SECRET_TITLE), "{text}");
@@ -218,7 +216,7 @@ mod tests {
 
             let close_err = close_with(bad, windows, |_| Ok(CloseOutcome::Closed)).unwrap_err();
             assert!(
-                matches!(close_err, SystemError::UnknownWindow(_)),
+                matches!(close_err, SystemError::UnknownWindow),
                 "{bad:?}: {close_err}"
             );
         }
@@ -229,7 +227,7 @@ mod tests {
         // Gone before the action reads the list again.
         let gone =
             place_with("w20", WindowPlace::Right, || Ok(Vec::new()), |_, _| Ok(())).unwrap_err();
-        assert!(matches!(gone, SystemError::UnknownWindow(_)));
+        assert!(matches!(gone, SystemError::UnknownWindow));
 
         // Gone right as the OS call runs.
         let list = || Ok(vec![window(20, "winword", ON_SCREEN)]);

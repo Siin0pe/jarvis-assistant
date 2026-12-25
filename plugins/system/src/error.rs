@@ -57,10 +57,10 @@ pub enum SystemError {
     },
     /// A window identifier that is invalid, no longer open, or Jarvis's own.
     #[error(
-        "window {0:?} is not among the open windows: call system.programs again to read the \
+        "this window is not among the open windows: call system.programs again to read the \
          current list"
     )]
-    UnknownWindow(String),
+    UnknownWindow,
 }
 
 /// `near` as the model reads it after the error.
