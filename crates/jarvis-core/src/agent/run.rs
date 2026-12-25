@@ -36,7 +36,7 @@ use answer::{Answer, answer};
 use mail::MailWork;
 pub(crate) use parts::Parts;
 use plan::{Calls, Within, run_plan};
-use retry::Next;
+use retry::{Next, Retry};
 use said::StepText;
 use stop::{Stop, emit};
 use tools::{PreparedTurn, prepare, refresh_tools};
@@ -186,25 +186,16 @@ async fn turn(
         request.messages.push(assistant_answer(text, requested));
 
         if read.iter().all(Result::is_ok) {
-            let calls = model_ids.into_iter().zip(read.into_iter().flatten());
-            let aside = set_aside(parts, context, calls.collect(), &request.messages);
-            // A call that never ran backs no claim.
-            acted |= !aside.calls.is_empty();
-            if !aside.answers.is_empty() {
-                retry.note_calls(Calls::NotAllDone);
-            }
+            let calls = paired(model_ids, read);
             deferred.set_room(budget.tools_share(), &request.tools);
-            // A deferred tool called without loading it is loaded, not run.
-            let (calls, held, cannot_load) = deferred.hold(aside.calls);
-            if cannot_load {
-                retry.note_calls(Calls::NotAllDone);
-            }
+            let messages = &request.messages;
+            let aside = set_aside(parts, context, &deferred, &mut retry, calls, messages);
+            acted |= aside.acted;
             let within = Within::new(&context.turn, &deferred);
             let (messages, sources) = (&mut request.messages, &mut untrusted_sources);
+            let calls = aside.calls;
             let outcome = run_plan(parts, within, calls, cancel, events, messages, sources).await?;
-            request
-                .messages
-                .extend(held.into_iter().chain(aside.answers));
+            request.messages.extend(aside.answers);
             mail = mail.max(outcome.mail);
             retry.note_calls(outcome.calls);
             retry.after_plan(outcome.end, outcome.changed);
@@ -264,6 +255,9 @@ fn read_calls(
 struct SetAside {
     calls: Vec<(String, ToolCall)>,
     answers: Vec<ChatMessage>,
+    /// Whether a call is left to run or to load: one that never ran backs no
+    /// claim.
+    acted: bool,
     /// Whether one asked to link an account linked since the turn began, or
     /// in it: that account's tools join the turn.
     already_linked: bool,
@@ -271,10 +265,12 @@ struct SetAside {
 
 /// Sets aside the calls with an address nobody gave (`given`) and those that
 /// link an account already linked (`account_tool`) or one the user said « not
-/// now » to (`declined`).
+/// now » to (`declined`); holds those of a tool not loaded yet.
 fn set_aside(
     parts: &Parts,
     context: &TurnContext,
+    deferred: &Deferred,
+    retry: &mut Retry,
     calls: Vec<(String, ToolCall)>,
     messages: &[ChatMessage],
 ) -> SetAside {
@@ -283,11 +279,28 @@ fn set_aside(
     let already_linked = !linked.is_empty();
     let (calls, refused) = declined::split(calls, context, messages);
     answers.extend(linked.into_iter().chain(refused));
+    let acted = !calls.is_empty();
+    let set_aside_one = !answers.is_empty();
+    // A deferred tool called without loading it is loaded, not run.
+    let (calls, mut held, cannot_load) = deferred.hold(calls);
+    held.append(&mut answers);
+    if set_aside_one || cannot_load {
+        retry.note_calls(Calls::NotAllDone);
+    }
     SetAside {
         calls,
-        answers,
+        answers: held,
+        acted,
         already_linked,
     }
+}
+
+/// Each call that was `read`, with the id the model gave it.
+fn paired(model_ids: Vec<String>, read: Vec<Result<ToolCall, String>>) -> Vec<(String, ToolCall)> {
+    model_ids
+        .into_iter()
+        .zip(read.into_iter().flatten())
+        .collect()
 }
 
 /// The assistant's answer with the calls it asks for.

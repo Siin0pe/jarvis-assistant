@@ -62,6 +62,17 @@ pub(super) enum Calls {
     NotAllDone,
 }
 
+impl Calls {
+    /// How one call with `outcome` went.
+    fn of(outcome: &ToolOutcome) -> Self {
+        if *outcome == ToolOutcome::Done {
+            Self::AllDone
+        } else {
+            Self::NotAllDone
+        }
+    }
+}
+
 /// What running one plan changes for the rest of the turn.
 pub(super) struct PlanOutcome {
     pub(super) end: PlanEnd,
@@ -74,6 +85,20 @@ pub(super) struct PlanOutcome {
     pub(super) changed: bool,
     /// The most its successful calls did for a mail.
     pub(super) mail: MailWork,
+}
+
+impl PlanOutcome {
+    /// The outcome of a plan that holds no call.
+    fn empty() -> Self {
+        Self {
+            end: PlanEnd::Empty,
+            calls: Calls::NoneRan,
+            quiet: None,
+            tools_joined: false,
+            changed: false,
+            mail: MailWork::Nothing,
+        }
+    }
 }
 
 /// Records that `call` never ran, for `reason`: kept in the turn, so the
@@ -127,14 +152,7 @@ pub(super) async fn run_plan(
 ) -> Result<PlanOutcome, Stop> {
     // Every call of the answer waits for its tool to load: no plan to review.
     if calls.is_empty() {
-        return Ok(PlanOutcome {
-            end: PlanEnd::Empty,
-            calls: Calls::NoneRan,
-            quiet: None,
-            tools_joined: false,
-            changed: false,
-            mail: MailWork::Nothing,
-        });
+        return Ok(PlanOutcome::empty());
     }
     let turn_id = &turn.id;
     let mut end = PlanEnd::Refused;
@@ -210,11 +228,7 @@ pub(super) async fn run_plan(
                 (refuse(&call, reason, cancel, events).await?, None)
             }
         };
-        ran = ran.max(if result.outcome == ToolOutcome::Done {
-            Calls::AllDone
-        } else {
-            Calls::NotAllDone
-        });
+        ran = ran.max(Calls::of(&result.outcome));
         let text = result_text(&result);
         images.extend(
             result
