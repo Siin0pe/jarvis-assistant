@@ -30,8 +30,9 @@ enum State {
     /// never shown: whatever the tool's result asks, it tells of a success
     /// or a breakdown, or offers the same step again (JAR-500).
     UserRefused,
-    /// The first answer said Jarvis changed something, after tools that only
-    /// read; the second try runs held, only for any tool it calls (JAR-502).
+    /// The first answer said Jarvis changed something (JAR-502) or was about
+    /// to do something (JAR-527), after tools that only read; the second try
+    /// runs held, only for any tool it calls.
     SecondAfterRead,
     /// Second try ended.
     Done,
@@ -227,12 +228,12 @@ impl Retry {
     }
 
     /// An answer after tools ran: asked again when they only read and it says
-    /// Jarvis changed something. The second try has nothing to run twice.
+    /// Jarvis changed something, or announces a step it does not call. The second try has nothing to run twice.
     fn after_reading(&mut self, text: &str, thinking: Thinking, said: bool) -> Next {
         let false_claim = self.state == State::Idle
             && !self.changed
             && thinking == Thinking::Off
-            && claims::says_it_changed(text);
+            && (claims::says_it_changed(text) || claims::announces(text));
         if !false_claim {
             return Next::Finish;
         }

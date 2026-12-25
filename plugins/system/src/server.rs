@@ -149,8 +149,11 @@ fn tools() -> Vec<Tool> {
                     json!({}),
                 ),
                 SystemTool::Programs => (
-                    "List the programs running, the largest in memory first. \
-                     Example: \"quels programmes sont ouverts ?\" → {}.",
+                    "List the open windows, each with its application and title, then the \
+                     programs running, the largest in memory first. Call it to know whether an \
+                     application is open: looking at the screen misses a window behind another. \
+                     Example: \"quels programmes sont ouverts ?\" → {}; \
+                     \"tu vois ma calculatrice ouverte ?\" → {}.",
                     json!({}),
                 ),
                 SystemTool::Volume => (
@@ -164,7 +167,8 @@ fn tools() -> Vec<Tool> {
                     json!({ "level": { "type": "integer", "minimum": 0, "maximum": 100 } }),
                 ),
                 SystemTool::OpenApp => (
-                    "Open an application of the Start menu by its name. \
+                    "Open an application by its name, or bring it to the front when it is \
+                     already open. \
                      Example: \"ouvre la calculatrice\" → {\"name\":\"calculatrice\"}; \
                      \"lance Word\" → {\"name\":\"Word\"}.",
                     json!({ "name": { "type": "string" } }),
