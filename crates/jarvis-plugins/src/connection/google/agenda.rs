@@ -21,10 +21,7 @@ const SEVEN_DAYS_MS: u64 = 7 * 24 * 60 * 60 * 1_000;
 
 /// Google Agenda's upcoming-event reader, plugged into its
 /// [`RegisteredServer`](crate::RegisteredServer).
-pub(super) const READER: NextEventReader = NextEventReader {
-    request,
-    extract,
-};
+pub(super) const READER: NextEventReader = NextEventReader { request, extract };
 
 /// Google Agenda's upcoming-event reader, for wiring a test server like Google Agenda.
 #[must_use]

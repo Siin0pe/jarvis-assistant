@@ -25,7 +25,11 @@ use serde_json::json;
 
 #[tokio::test]
 async fn calendar_set_to_always_is_read_and_shown() {
-    let mut s = Setup::new(vec![whole_rule("list_events", Decision::Allow)], true, false);
+    let mut s = Setup::new(
+        vec![whole_rule("list_events", Decision::Allow)],
+        true,
+        false,
+    );
     let event = item(NOW_MS + HOUR_MS, "Point produit");
     s.calendar.set_next(Some(event.clone()));
     s.start_all().await;
@@ -40,7 +44,8 @@ async fn calendar_set_to_always_is_read_and_shown() {
 #[tokio::test]
 async fn calendar_left_to_its_default_is_not_read_and_opens_no_card() {
     let mut s = Setup::new(Vec::new(), true, false);
-    s.calendar.set_next(Some(item(NOW_MS + HOUR_MS, "Dentiste")));
+    s.calendar
+        .set_next(Some(item(NOW_MS + HOUR_MS, "Dentiste")));
     s.start_all().await;
     s.wait_connected().await;
     settle().await;
@@ -59,7 +64,8 @@ async fn calendar_left_to_its_default_is_not_read_and_opens_no_card() {
 #[tokio::test]
 async fn calendar_set_to_ask_is_not_read_and_opens_no_card() {
     let mut s = Setup::new(vec![whole_rule("list_events", Decision::Ask)], true, false);
-    s.calendar.set_next(Some(item(NOW_MS + HOUR_MS, "Dentiste")));
+    s.calendar
+        .set_next(Some(item(NOW_MS + HOUR_MS, "Dentiste")));
     s.start_all().await;
     s.wait_connected().await;
     settle().await;
@@ -72,7 +78,8 @@ async fn calendar_set_to_ask_is_not_read_and_opens_no_card() {
 #[tokio::test]
 async fn calendar_set_to_never_is_not_read() {
     let mut s = Setup::new(vec![whole_rule("list_events", Decision::Deny)], true, false);
-    s.calendar.set_next(Some(item(NOW_MS + HOUR_MS, "Dentiste")));
+    s.calendar
+        .set_next(Some(item(NOW_MS + HOUR_MS, "Dentiste")));
     s.start_all().await;
     s.wait_connected().await;
     settle().await;
@@ -91,7 +98,8 @@ async fn calendar_allowed_by_an_argument_rule_only_is_not_read() {
         effect: Decision::Allow,
     };
     let mut s = Setup::new(vec![argument_only], true, false);
-    s.calendar.set_next(Some(item(NOW_MS + HOUR_MS, "Dentiste")));
+    s.calendar
+        .set_next(Some(item(NOW_MS + HOUR_MS, "Dentiste")));
     s.start_all().await;
     s.wait_connected().await;
     settle().await;
@@ -105,7 +113,11 @@ async fn calendar_allowed_by_an_argument_rule_only_is_not_read() {
 async fn calendar_with_no_known_right_is_not_read() {
     // Even with a whole-tool `allow` rule, a session attached without any
     // registered policy in the gate has no known right and must not be read.
-    let mut s = Setup::new(vec![whole_rule("list_events", Decision::Allow)], false, false);
+    let mut s = Setup::new(
+        vec![whole_rule("list_events", Decision::Allow)],
+        false,
+        false,
+    );
     let direct_control = Arc::new(CalendarControl::default());
     direct_control.set_next(Some(item(NOW_MS + HOUR_MS, "Sans politique")));
     let owner = calendar_connection().id.owner();
@@ -127,7 +139,8 @@ async fn calendar_with_no_known_right_is_not_read() {
 #[tokio::test]
 async fn display_setting_does_not_grant_the_calendar() {
     let mut s = Setup::new(Vec::new(), true, true);
-    s.calendar.set_next(Some(item(NOW_MS + HOUR_MS, "Dentiste")));
+    s.calendar
+        .set_next(Some(item(NOW_MS + HOUR_MS, "Dentiste")));
     s.start_all().await;
     s.wait_connected().await;
     settle().await;
@@ -147,7 +160,11 @@ async fn display_setting_does_not_grant_the_calendar() {
 
 #[tokio::test]
 async fn withdrawn_right_removes_the_shown_event() {
-    let mut s = Setup::new(vec![whole_rule("list_events", Decision::Allow)], true, false);
+    let mut s = Setup::new(
+        vec![whole_rule("list_events", Decision::Allow)],
+        true,
+        false,
+    );
     let event = item(NOW_MS + HOUR_MS, "Dentiste");
     s.calendar.set_next(Some(event.clone()));
     s.start_all().await;
@@ -162,8 +179,13 @@ async fn withdrawn_right_removes_the_shown_event() {
 
 #[tokio::test]
 async fn right_withdrawn_during_a_read_publishes_nothing() {
-    let mut s = Setup::new(vec![whole_rule("list_events", Decision::Allow)], true, false);
-    s.calendar.set_next(Some(item(NOW_MS + HOUR_MS, "Confidentiel")));
+    let mut s = Setup::new(
+        vec![whole_rule("list_events", Decision::Allow)],
+        true,
+        false,
+    );
+    s.calendar
+        .set_next(Some(item(NOW_MS + HOUR_MS, "Confidentiel")));
     let (started, release) = s.calendar.hold_next();
     s.start_all().await;
     s.wait_connected().await;
@@ -174,7 +196,8 @@ async fn right_withdrawn_during_a_read_publishes_nothing() {
     assert_eq!(s.calendar.reads(), 1);
 
     // Withdraw the right while the read is in flight, then let it release.
-    s.update_rules(vec![whole_rule("list_events", Decision::Ask)]).await;
+    s.update_rules(vec![whole_rule("list_events", Decision::Ask)])
+        .await;
     release.notify_one();
     settle().await;
 
@@ -184,7 +207,11 @@ async fn right_withdrawn_during_a_read_publishes_nothing() {
 
 #[tokio::test]
 async fn linked_calendar_shows_the_next_event() {
-    let mut s = Setup::new(vec![whole_rule("list_events", Decision::Allow)], true, false);
+    let mut s = Setup::new(
+        vec![whole_rule("list_events", Decision::Allow)],
+        true,
+        false,
+    );
     let calendar_event = item(NOW_MS + HOUR_MS, "Réunion");
     let later_reminder = item(NOW_MS + 2 * HOUR_MS, "Prendre les clés");
     s.calendar.set_next(Some(calendar_event.clone()));
@@ -206,7 +233,11 @@ async fn linked_calendar_shows_the_next_event() {
 
 #[tokio::test]
 async fn no_linked_calendar_shows_reminders_only() {
-    let mut s = Setup::new(vec![whole_rule("list_events", Decision::Allow)], false, false);
+    let mut s = Setup::new(
+        vec![whole_rule("list_events", Decision::Allow)],
+        false,
+        false,
+    );
     s.start_all().await;
     let reminder = item(NOW_MS + HOUR_MS, "Appeler Alex");
     s.push_reminder(Some(reminder.clone())).await;
@@ -218,7 +249,11 @@ async fn no_linked_calendar_shows_reminders_only() {
 
 #[tokio::test]
 async fn disconnected_calendar_removes_its_event() {
-    let mut s = Setup::new(vec![whole_rule("list_events", Decision::Allow)], true, false);
+    let mut s = Setup::new(
+        vec![whole_rule("list_events", Decision::Allow)],
+        true,
+        false,
+    );
     let calendar_event = item(NOW_MS + HOUR_MS, "Dentiste");
     let reminder = item(NOW_MS + 2 * HOUR_MS, "Appeler Alex");
     s.calendar.set_next(Some(calendar_event.clone()));
@@ -238,7 +273,11 @@ async fn disconnected_calendar_removes_its_event() {
 
 #[tokio::test]
 async fn empty_calendar_shows_reminders_only() {
-    let mut s = Setup::new(vec![whole_rule("list_events", Decision::Allow)], true, false);
+    let mut s = Setup::new(
+        vec![whole_rule("list_events", Decision::Allow)],
+        true,
+        false,
+    );
     s.calendar.set_next(None);
     s.start_all().await;
     s.wait_connected().await;
@@ -347,7 +386,11 @@ async fn calendar_rereads_on_unmask_write_event_start_and_five_minutes() {
 async fn calendar_event_title_is_never_logged() {
     let secret = "MARKER-secret-calendar-event-9a4b";
     let (captured, _guard) = Captured::start();
-    let mut s = Setup::new(vec![whole_rule("list_events", Decision::Allow)], true, false);
+    let mut s = Setup::new(
+        vec![whole_rule("list_events", Decision::Allow)],
+        true,
+        false,
+    );
     s.calendar.set_next(Some(item(NOW_MS + HOUR_MS, secret)));
     s.start_all().await;
     s.wait_connected().await;

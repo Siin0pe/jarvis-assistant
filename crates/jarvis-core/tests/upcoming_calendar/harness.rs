@@ -430,7 +430,9 @@ impl Setup {
         )
         .expect("valid permission gate");
         let launcher = Arc::new(RemindersLauncher::default());
-        let registry = Arc::new(ToolRegistry::new(Arc::clone(&launcher) as Arc<dyn McpLauncher>));
+        let registry = Arc::new(ToolRegistry::new(
+            Arc::clone(&launcher) as Arc<dyn McpLauncher>
+        ));
         let loop_engine = Arc::new(AgentLoop::new(
             Arc::new(MockChatModel::new(Vec::new())),
             Arc::clone(&registry) as _,

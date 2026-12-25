@@ -8,8 +8,7 @@ use std::sync::Arc;
 
 use jarvis_plugins::{HttpConnector, Offered, RegisteredServer, google_agenda_next_event};
 use jarvis_protocol::{
-    Lang, McpConnector, McpSession, NextEventRequest, Timestamp, ToolCall, ToolCallId,
-    UpcomingItem,
+    Lang, McpConnector, McpSession, NextEventRequest, Timestamp, ToolCall, ToolCallId, UpcomingItem,
 };
 use serde_json::json;
 use tokio_util::sync::CancellationToken;
@@ -66,10 +65,7 @@ async fn agenda_session(
     (fake, session, conn)
 }
 
-fn approved_call(
-    conn: &jarvis_protocol::Connection,
-    request: &NextEventRequest,
-) -> ToolCall {
+fn approved_call(conn: &jarvis_protocol::Connection, request: &NextEventRequest) -> ToolCall {
     ToolCall {
         id: ToolCallId::new("upcoming-1"),
         plugin_id: conn.id.owner(),

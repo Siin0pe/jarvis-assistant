@@ -64,8 +64,8 @@ pub use known_failure::KnownFailure;
 use notices::Notices;
 pub use object_lookup::ObjectLookup;
 pub use offered::{Kept, Offered, Reworded, Translated};
-pub use session::{NextEventReader, PLUGIN_EXIT_GRACE};
 use session::RmcpSession;
+pub use session::{NextEventReader, PLUGIN_EXIT_GRACE};
 
 /// Starts each MCP server as a child process and speaks MCP over its
 /// standard input and output (the stdio transport).
