@@ -55,7 +55,7 @@ The real loop is interrupted within 200 ms in `tests/it/orchestrator.rs`.
    The announcement is written to be heard, apart from the card (built, [ADR-0079](../decisions/ADR-0079-announcement-written-to-be-heard.md)): a path by its last name, a setting by its name and new value in words, « , d'accord ? » at the end when a card waits.
    The voice skips what a person would not read aloud (`speech/unreadable.rs`): a web address written out, a technical id, a pictogram; the HUD shows them.
    The announcement goes through a Markdown filter of its own, not the one that tracks the answer's: a code block the answer opened and never closed cannot mute it.
-   The voice's filter (`SpeechFilter`) drops a sentence of the answer that names a tool with no label, or writes a call as text (`<tool_call>`, `<function=`, a call's JSON): the system prompt forbids both, and the HUD still shows them as written.
+   The voice's filter (`SpeechFilter`) drops a sentence of the answer that names a tool with no label, or writes a call as text (`<tool_call>`, `<function=`, a call's JSON): the system prompt forbids both, and the HUD still shows them as written. It also drops each run of `_` that is not inside a word, left by an emphasis that spans sentences, then looks for tools' names again.
    Then either nothing needs validation and the calls run, or, when a tool's permission asks for it, `permission.request` asks "Je continue ?" and the turn waits.
    The user answers by voice or by text: "oui" / "non" said or typed, the card's buttons, or the CLI; they may refuse some calls of the plan.
 5. Text deltas go to the HUD and to the sentence splitter, which sends one sentence at a time to `tts.speak`.

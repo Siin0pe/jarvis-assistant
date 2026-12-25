@@ -118,7 +118,12 @@ impl SpeechFilter {
         let mut text = self.names.said(&plain);
         // Marks of emphasis that spans sentences stay unparsed in each one.
         text.retain(|c| !matches!(c, '*' | '`'));
-        let text = unreadable::readable(&text)?;
+        let text = without_loose_underscores(&text);
+        // A name behind such a mark stands as a word only now.
+        if self.names.names_unlabelled(&text) {
+            return None;
+        }
+        let text = unreadable::readable(&self.names.said(&text))?;
         // Decoration only: nothing to say.
         if !text.chars().any(char::is_alphanumeric) {
             return None;
@@ -126,6 +131,24 @@ impl SpeechFilter {
         // One space between words, where a removed part left two.
         Some(text.split_whitespace().collect::<Vec<_>>().join(" "))
     }
+}
+
+/// `text` without its runs of `_` that are not inside a word: a voice does
+/// not say them, and one left by an emphasis would hide a tool's name.
+/// `mon_fichier` stays whole.
+fn without_loose_underscores(text: &str) -> String {
+    let mut kept = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(at) = rest.find('_') {
+        let (before, run) = rest.split_at(at);
+        kept.push_str(before);
+        rest = run.trim_start_matches('_');
+        if kept.ends_with(char::is_alphanumeric) && rest.starts_with(char::is_alphanumeric) {
+            kept.push_str(&run[..run.len() - rest.len()]);
+        }
+    }
+    kept.push_str(rest);
+    kept
 }
 
 /// The text of a line of Markdown: what a reader hears, without marks,
@@ -451,6 +474,37 @@ mod tests {
     }
 
     #[test]
+    fn a_tool_in_an_underscore_emphasis_across_sentences_is_never_said() {
+        for mark in ["_", "__"] {
+            let opening = format!("{mark}writing.replace_selection est là.");
+            let closing = format!("Voici writing.replace_selection{mark}.");
+            assert_eq!(
+                said_with_the_label(&opening).as_deref(),
+                Some("« Remplacer le texte sélectionné » est là.")
+            );
+            assert_eq!(
+                said_with_the_label(&closing).as_deref(),
+                Some("Voici « Remplacer le texte sélectionné ».")
+            );
+            let mut unlabelled = knowing(&[tool("mail.sort", false)], Lang::Fr);
+            assert_eq!(
+                unlabelled.speakable(&format!("{mark}mail.sort trie.")),
+                None
+            );
+            assert_eq!(
+                unlabelled.speakable(&format!("Voici mail.sort{mark}.")),
+                None
+            );
+        }
+    }
+
+    #[test]
+    fn underscores_inside_a_word_are_kept() {
+        let sentence = "Ouvre mon_fichier.txt, a__b et load_skillet.";
+        assert_eq!(spoken(&[sentence]), [sentence]);
+    }
+
+    #[test]
     fn keeps_plain_text_escapes_and_underscores_in_names() {
         assert_eq!(
             spoken(&["Ouvre mon_fichier.txt, c'est tout.", r"Le prix est 3 \* 2."]),
@@ -565,6 +619,23 @@ mod tests {
             let name = "writing.replace_selection";
             let mut filter = knowing(&[tool(name, labelled)], lang);
             let line = format!("{before} {name} {after}");
+            if let Some(said) = filter.speakable(&line) {
+                prop_assert!(!said.contains("replace_selection"), "{:?}", said);
+            }
+        }
+
+        #[test]
+        fn a_tools_name_between_underscores_is_never_said(
+            before in "[a-zA-Zé ,`*]{0,20}",
+            opening in "_{0,3}",
+            closing in "_{0,3}",
+            after in "[a-zA-Zé ,`*.]{0,20}",
+            labelled in any::<bool>(),
+            lang in select(vec![Lang::Fr, Lang::En]),
+        ) {
+            let name = "writing.replace_selection";
+            let mut filter = knowing(&[tool(name, labelled)], lang);
+            let line = format!("{before} {opening}{name}{closing} {after}");
             if let Some(said) = filter.speakable(&line) {
                 prop_assert!(!said.contains("replace_selection"), "{:?}", said);
             }
