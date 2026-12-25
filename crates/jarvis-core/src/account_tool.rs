@@ -50,8 +50,7 @@ struct LinkArgs {
 pub(crate) fn spec() -> ToolSpec {
     ToolSpec {
         name: CONNECTIONS_LINK.to_owned(),
-        description: "Link one of the user's accounts: they confirm on a card, then sign in."
-            .to_owned(),
+        description: "Link an account: the user confirms.".to_owned(),
         // No `additionalProperties`: `check` refuses any other argument, and
         // the definition is sent with every request.
         input_schema: json!({
