@@ -85,6 +85,31 @@ const fn account_card(account: CatalogueId, lang: Lang) -> (&'static str, &'stat
             "I will be able to read your events, create and change them, and answer invitations. \
              If Google asks, its page opens in your browser, then I go on with your request.",
         ),
+        (CatalogueId::GoogleDrive, Lang::Fr) => (
+            "Lier ton Google Drive",
+            "Je pourrai chercher et lire tes fichiers, en créer, et modifier ceux que j'ai créés. \
+             Partager un fichier ou le mettre à la corbeille demandera ton accord à chaque fois. \
+             Si Google le demande, sa page s'ouvre dans ton navigateur, puis je reprends ta \
+             demande.",
+        ),
+        (CatalogueId::GoogleDrive, Lang::En) => (
+            "Link your Google Drive",
+            "I will be able to search and read your files, create some, and change those I \
+             created. Sharing a file or moving it to the bin will ask for your approval each \
+             time. If Google asks, its page opens in your browser, then I go on with your request.",
+        ),
+        (CatalogueId::GoogleSheets, Lang::Fr) => (
+            "Lier ton Google Sheets",
+            "Je pourrai lire tes tableaux et y écrire. Écrire une formule ou vider des cases \
+             demandera ton accord à chaque fois. Si Google le demande, sa page s'ouvre dans ton \
+             navigateur, puis je reprends ta demande.",
+        ),
+        (CatalogueId::GoogleSheets, Lang::En) => (
+            "Link your Google Sheets",
+            "I will be able to read your spreadsheets and write in them. Writing a formula or \
+             clearing cells will ask for your approval each time. If Google asks, its page opens \
+             in your browser, then I go on with your request.",
+        ),
     }
 }
 
@@ -148,6 +173,12 @@ mod tests {
                 "google_calendar",
                 "Lier ton agenda Google",
                 "lire tes événements",
+            ),
+            ("google_drive", "Lier ton Google Drive", "lire tes fichiers"),
+            (
+                "google_sheets",
+                "Lier ton Google Sheets",
+                "lire tes tableaux",
             ),
         ] {
             let mut calls = [planned(CORE_PLUGIN, "connections.link")];

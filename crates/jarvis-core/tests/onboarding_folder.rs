@@ -101,6 +101,7 @@ fn catalogue_model(profile: &str, card_gib: u32) -> CatalogueModel {
         name: profile.to_owned(),
         download_bytes: jarvis_protocol::Bytes::new(4_000),
         vram_mib: jarvis_protocol::Mib::new(1_000),
+        context_bytes_per_token: jarvis_protocol::Bytes::new(17_408),
         card_gib: jarvis_protocol::Gib::new(card_gib),
         strength: ModelStrength::LargeDense,
         fits: true,

@@ -54,8 +54,10 @@ describe("the card's rules", () => {
     const call = card.plan.calls[0].call;
     call.pluginId = "jarvis.core";
     call.tool = "connections.link";
-    call.arguments = { account: "gmail" };
-    expect(linkedAccount(card)).toBe("gmail");
+    for (const account of ["gmail", "google_calendar", "google_drive", "google_sheets"]) {
+      call.arguments = { account };
+      expect(linkedAccount(card)).toBe(account);
+    }
     call.arguments = { account: "outlook" };
     expect(linkedAccount(card)).toBeNull();
     // Another plugin's tool of the same name is not the core's.

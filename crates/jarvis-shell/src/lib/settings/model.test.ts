@@ -52,6 +52,7 @@ describe("profileCard", () => {
       name: "Qwen4-35B-A3B",
       downloadBytes: 37_912_595_968,
       vramMib: 15_360,
+      contextBytesPerToken: 10_880,
       cardGib: 16,
       strength: "fastLarge",
       fits: true,

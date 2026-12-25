@@ -1,7 +1,7 @@
 //! The core tool that links an account Jarvis knows (ADR-0134): « lis mes
 //! mails » with no mailbox linked. `connections.link` takes an account of the
-//! catalogue, Gmail or Google Agenda, never an address. The gate asks it on
-//! a card whatever the tool's permission (`permissions/connections_card.rs`);
+//! catalogue (Gmail, Google Agenda, Google Drive, Google Sheets), never an address. The gate
+//! asks it on a card whatever the tool's permission (`permissions/connections_card.rs`);
 //! once allowed, the sign-in page opens in the browser, and the call ends
 //! when the account is linked or cannot be. Its tools then join the turn, so
 //! the model goes on with the request the user made.
@@ -49,9 +49,8 @@ struct LinkArgs {
 pub(crate) fn spec() -> ToolSpec {
     ToolSpec {
         name: CONNECTIONS_LINK.to_owned(),
-        description: "Link the user's Gmail or Google Agenda: they confirm on a card, then sign \
-                      in."
-        .to_owned(),
+        description: "Link one of the user's accounts: they confirm on a card, then sign in."
+            .to_owned(),
         // No `additionalProperties`: `check` refuses any other argument, and
         // the definition is sent with every request.
         input_schema: json!({
@@ -59,7 +58,12 @@ pub(crate) fn spec() -> ToolSpec {
             "properties": {
                 "account": {
                     "type": "string",
-                    "enum": [CatalogueId::Gmail, CatalogueId::GoogleCalendar],
+                    "enum": [
+                        CatalogueId::Gmail,
+                        CatalogueId::GoogleCalendar,
+                        CatalogueId::GoogleDrive,
+                        CatalogueId::GoogleSheets,
+                    ],
                 },
             },
             "required": ["account"],
@@ -233,7 +237,7 @@ fn linked(account: CatalogueId, name: &str) -> String {
         CatalogueId::Gmail => {
             " A mail you write as a draft is not sent: say it is in the user's drafts."
         }
-        CatalogueId::GoogleCalendar => "",
+        CatalogueId::GoogleCalendar | CatalogueId::GoogleDrive | CatalogueId::GoogleSheets => "",
     };
     format!(
         "{name} is linked and its tools are available. Go on with the user's request now, with \

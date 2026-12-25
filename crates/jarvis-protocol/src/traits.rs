@@ -351,6 +351,9 @@ pub enum ModelError {
     /// The server could not be stopped cleanly.
     #[error("model server failed to stop: {0}")]
     Stop(String),
+    /// A `stop` or another `start` replaced this launch: not a failure.
+    #[error("model server start cancelled")]
+    Cancelled,
 }
 
 /// The language model, one streamed answer per request (spec §6.2).
@@ -411,7 +414,8 @@ pub trait ModelServer: Send + Sync {
     ///
     /// [`ModelError::Start`] or [`ModelError::NotReady`] when it does not come
     /// up, and [`ModelError::Stop`] when the server it replaces cannot be
-    /// killed.
+    /// killed. [`ModelError::Cancelled`] when a `stop` or another `start`
+    /// replaced this launch, never reported as a failure.
     async fn start(&self, profile: &ModelProfile) -> Result<(), ModelError>;
     /// Stops the server.
     ///

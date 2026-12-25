@@ -2,9 +2,9 @@
 //! first by key, recalled by words through SQLite's FTS5.
 
 use jarvis_protocol::{
-    MemoryCursor, MemoryId, MemoryItem, MemoryKind, MemoryPage, PageSize, SessionId,
+    MemoryCursor, MemoryId, MemoryItem, MemoryKind, MemoryPage, MemoryRewrite, PageSize, SessionId,
 };
-use rusqlite::params;
+use rusqlite::{OptionalExtension, TransactionBehavior, params};
 
 use super::Database;
 use super::sql::Db;
@@ -144,6 +144,68 @@ impl Database {
             .query_row("SELECT COUNT(*) FROM memory_items", [], |row| row.get(0))
             .db()?;
         Ok(MemoryPage { items, total, next })
+    }
+
+    /// The memory item `id`; `None` when there is none.
+    ///
+    /// # Errors
+    ///
+    /// [`StorageError::Sqlite`](crate::StorageError::Sqlite).
+    pub fn memory_item(&self, id: &MemoryId) -> Result<Option<MemoryItem>> {
+        let item = self
+            .conn
+            .query_row(
+                &format!("SELECT {ITEM_COLUMNS} FROM memory_items m WHERE m.id = ?1"),
+                [id.as_str()],
+                read_item,
+            )
+            .optional()
+            .db()?;
+        Ok(item)
+    }
+
+    /// Gives the memory item `id` the text `content` and rewrites its search
+    /// entry, which no trigger follows: both or neither. Nothing changes when
+    /// another item has this text. The transaction takes the write lock from
+    /// its start, since the history writes the same database.
+    ///
+    /// # Errors
+    ///
+    /// [`StorageError::Sqlite`](crate::StorageError::Sqlite).
+    pub fn update_memory(&mut self, id: &MemoryId, content: &str) -> Result<MemoryRewrite> {
+        let tx = self
+            .conn
+            .transaction_with_behavior(TransactionBehavior::Immediate)
+            .db()?;
+        let changed = tx
+            .execute(
+                "UPDATE memory_items SET content = ?2 WHERE id = ?1",
+                [id.as_str(), content],
+            )
+            .db()?;
+        if changed == 0 {
+            return Ok(MemoryRewrite::Unknown);
+        }
+        let duplicate: bool = tx
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM memory_items WHERE content = ?2 AND id <> ?1)",
+                [id.as_str(), content],
+                |row| row.get(0),
+            )
+            .db()?;
+        if duplicate {
+            // Dropped without a commit: the text goes back.
+            return Ok(MemoryRewrite::Duplicate);
+        }
+        tx.execute("DELETE FROM memory_search WHERE id = ?1", [id.as_str()])
+            .db()?;
+        tx.execute(
+            "INSERT INTO memory_search (id, content) VALUES (?1, ?2)",
+            [id.as_str(), content],
+        )
+        .db()?;
+        tx.commit().db()?;
+        Ok(MemoryRewrite::Done)
     }
 
     /// Deletes the memory item `id` and its search entry; `false` when it

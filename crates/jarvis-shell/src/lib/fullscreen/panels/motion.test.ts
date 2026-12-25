@@ -64,3 +64,13 @@ describe("activityMoves", () => {
     expect(activityMoves(of(row(null, null)), 0)).toBe(false);
   });
 });
+
+describe("a panel closed as soon as it opened", () => {
+  it("leaves from where it had got to, without a jump, and is gone after the leave", () => {
+    const entering = panelMotion(1_000, null, 1_050, false);
+    const leaving = panelMotion(1_000, 1_050, 1_050, false);
+    expect(leaving.opacity).toBeCloseTo(entering.opacity, 10);
+    expect(leaving.offsetPx).toBeCloseTo(entering.offsetPx, 10);
+    expect(panelMotion(1_000, 1_050, 1_050 + LEAVE.durationMs, false)).toMatchObject({ present: false, moving: false });
+  });
+});

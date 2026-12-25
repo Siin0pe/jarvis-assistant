@@ -77,7 +77,12 @@ async fn linking_ends_once_the_user_signed_in_and_the_tools_are_there() {
     let link = bound(&setup);
     assert_eq!(
         linkable(&link),
-        [CatalogueId::GoogleCalendar, CatalogueId::Gmail]
+        [
+            CatalogueId::GoogleCalendar,
+            CatalogueId::Gmail,
+            CatalogueId::GoogleDrive,
+            CatalogueId::GoogleSheets
+        ]
     );
     let waiting = tokio::spawn({
         let link = link.clone();
@@ -104,7 +109,14 @@ async fn linking_ends_once_the_user_signed_in_and_the_tools_are_there() {
     assert_eq!(listed.len(), 1);
     assert_eq!(listed[0].connection.id, id);
     assert_eq!(listed[0].connection.name.as_str(), "Gmail");
-    assert_eq!(linkable(&link), [CatalogueId::GoogleCalendar]);
+    assert_eq!(
+        linkable(&link),
+        [
+            CatalogueId::GoogleCalendar,
+            CatalogueId::GoogleDrive,
+            CatalogueId::GoogleSheets
+        ]
+    );
 }
 
 #[tokio::test]
@@ -172,7 +184,14 @@ async fn an_account_is_not_linked_without_the_users_yes_nor_a_client() {
     without_gmail.no_client_for = Some(gmail_recorded().url);
     let setup = setup(without_gmail, Vec::new());
     let link = bound(&setup);
-    assert_eq!(linkable(&link), [CatalogueId::GoogleCalendar]);
+    assert_eq!(
+        linkable(&link),
+        [
+            CatalogueId::GoogleCalendar,
+            CatalogueId::GoogleDrive,
+            CatalogueId::GoogleSheets
+        ]
+    );
     assert!(link_gmail(&link).await.is_err(), "no client for Gmail");
     let unasked = link_call("google_calendar", Decision::Allow);
     assert!(run(&link, &unasked).await.is_err(), "no card was answered");

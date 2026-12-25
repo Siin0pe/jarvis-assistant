@@ -147,7 +147,7 @@ An A/B on the same 74 s of real French speech, unpaced, 3 threads:
 
 ## A short take's recovery off the listening thread (JAR-126)
 
-JAR-98 transcribes a short word the stream gave no text for (« oui », « stop ») again on its own: the take said twice, then three times, in a fresh stream, about 3 to 4 s of audio per try. Decoded at once, it held the listening thread for seconds. Four ways were measured with `examples/short_recovery_cost.rs`: 74 s of real French speech fed at the microphone's pace (20 ms frames, 3 threads), a recovery asked at 10 s then every 15 s (5 takes from JAR-98's clips, both tries decoded, the worst case). « Lag » is how far the listening thread falls behind the microphone; « longest block » is the longest the thread spent on one 20 ms frame.
+JAR-98 transcribes a short word the stream gave no text for (« oui », « stop ») again on its own: the take said twice, then three times, in a fresh stream, about 3 to 4 s of audio per try. Decoded at once, it held the listening thread for seconds. Four ways were measured with `jarvis-voice`'s `examples/short_recovery_cost.rs` (removed; last in commit `9e2ca7d0`): 74 s of real French speech fed at the microphone's pace (20 ms frames, 3 threads), a recovery asked at 10 s then every 15 s (5 takes from JAR-98's clips, both tries decoded, the worst case). « Lag » is how far the listening thread falls behind the microphone; « longest block » is the longest the thread spent on one 20 ms frame.
 
 | Way | Ambient load (9 to 13, other workers) | + `stress-ng --cpu 4` (load 17) |
 |---|---|---|

@@ -26,14 +26,9 @@ fn answer(lang: Lang, sentences: &[&str]) -> Answer {
     }
 }
 
-fn settings(min_sentence_chars: usize) -> SpeakerSettings {
-    SpeakerSettings { min_sentence_chars }
-}
-
 /// Asserts `value` lies in `[low, low + slack]`: the measure includes
 /// the known cost, plus what a loaded test machine adds (up to about
-/// 150 ms). 250 ms keeps the one bug value near a bound out:
-/// a short sentence joined when alone comes at 0.325 s, past 0.270 s.
+/// 150 ms).
 fn assert_near(value: f64, low: f64, what: &str) {
     let slack = 0.25;
     assert!(
@@ -53,15 +48,7 @@ fn first_sound_is_the_first_synthesis_and_gaps_close_when_synthesis_is_faster() 
         Lang::Fr,
         &["Première phrase.", "Deuxième phrase.", "Troisième."],
     )];
-    let spoken = speak_all(
-        Box::new(voice),
-        &answers,
-        &settings(0),
-        PATIENCE,
-        ALL,
-        &clock(),
-    )
-    .unwrap();
+    let spoken = speak_all(Box::new(voice), &answers, PATIENCE, ALL, &clock()).unwrap();
     let result = &spoken[0].result;
     assert_near(result.first_sound_seconds, 0.080, "first sound");
     assert_eq!(result.gaps_seconds.len(), 2);
@@ -79,50 +66,33 @@ fn first_sound_is_the_first_synthesis_and_gaps_close_when_synthesis_is_faster() 
 }
 
 #[test]
-fn a_short_sentence_alone_leaves_a_gap_that_joining_it_removes() {
+fn a_short_sentence_alone_leaves_a_gap() {
     // 5 ms of synthesis and 10 ms of speech per character: « Oui. »
     // (4 characters) is ready at 20 ms and lasts 40 ms, while the next
     // sentence (60 characters) takes 300 ms to synthesize, from 20 ms
     // to 320 ms: a gap of 320 - 60 = 260 ms.
     let long = "Il fait douze degrés à Paris, avec un ciel couvert ce matin.";
     assert_eq!(long.chars().count(), 60);
-    let voice = || {
-        Box::new(FakeVoice::new(
-            Duration::ZERO,
-            Duration::from_millis(5),
-            Duration::from_millis(10),
-        ))
-    };
+    let voice = Box::new(FakeVoice::new(
+        Duration::ZERO,
+        Duration::from_millis(5),
+        Duration::from_millis(10),
+    ));
     let answers = [answer(Lang::Fr, &["Oui.", long])];
 
-    let alone = speak_all(voice(), &answers, &settings(0), PATIENCE, ALL, &clock()).unwrap();
-    let alone = &alone[0].result;
-    assert_near(alone.first_sound_seconds, 0.020, "first sound, alone");
-    assert_eq!(alone.gaps_seconds.len(), 1);
+    let spoken = speak_all(voice, &answers, PATIENCE, ALL, &clock()).unwrap();
+    let result = &spoken[0].result;
+    assert_near(result.first_sound_seconds, 0.020, "first sound");
+    assert_eq!(result.gaps_seconds.len(), 1);
     // The gap shrinks by as much as the playback of « Oui. » ends
     // late, and grows with the late end of the long synthesis. It is
     // a difference of two sleeps, which a loaded machine stretches, so
     // only its order of size is checked.
-    let gap = alone.gaps_seconds[0];
+    let gap = result.gaps_seconds[0];
     assert!(
         (0.150..=1.0).contains(&gap),
         "gap after « Oui. »: {gap:.3} s"
     );
-
-    // Joined: one synthesis of 65 characters (325 ms), no gap.
-    let joined = speak_all(voice(), &answers, &settings(20), PATIENCE, ALL, &clock()).unwrap();
-    let joined = &joined[0].result;
-    assert_eq!(joined.syntheses.len(), 1);
-    assert_eq!(joined.syntheses[0].chars, 65);
-    // Not joined, the first sound would come at 0.020 s: only the lower
-    // bound tells the two apart. Above it, a sleep ending late on a
-    // loaded machine adds time, so only the order of size is checked.
-    let first = joined.first_sound_seconds;
-    assert!(
-        (0.325..1.0).contains(&first),
-        "first sound, joined: {first:.3} s"
-    );
-    assert_eq!(joined.gaps_seconds, Vec::<f64>::new());
 }
 
 #[test]
@@ -133,15 +103,7 @@ fn answers_are_measured_one_by_one() {
         answer(Lang::Fr, &["Oui.", "C'est fait."]),
         answer(Lang::En, &["Done."]),
     ];
-    let spoken = speak_all(
-        Box::new(voice),
-        &answers,
-        &settings(0),
-        PATIENCE,
-        ALL,
-        &clock(),
-    )
-    .unwrap();
+    let spoken = speak_all(Box::new(voice), &answers, PATIENCE, ALL, &clock()).unwrap();
     assert_eq!(spoken.len(), 2);
     assert_eq!(spoken[0].result.syntheses.len(), 2);
     assert_eq!(spoken[0].result.first_sentence, "Oui.");
@@ -174,15 +136,7 @@ fn a_failed_sentence_fails_the_measure() {
         answer(Lang::Fr, &["Oui."]),
         answer(Lang::En, &["Yes.", "Done."]),
     ];
-    let error = speak_all(
-        Box::new(voice),
-        &answers,
-        &settings(0),
-        PATIENCE,
-        ALL,
-        &clock(),
-    )
-    .unwrap_err();
+    let error = speak_all(Box::new(voice), &answers, PATIENCE, ALL, &clock()).unwrap_err();
     assert!(
         matches!(
             error,
@@ -201,15 +155,7 @@ fn a_failed_sentence_fails_the_measure() {
 fn keeps_the_speech_of_the_first_answers_only() {
     let voice = FakeVoice::new(Duration::ZERO, Duration::ZERO, Duration::from_millis(1));
     let answers = [answer(Lang::Fr, &["Oui."]), answer(Lang::En, &["Yes."])];
-    let spoken = speak_all(
-        Box::new(voice),
-        &answers,
-        &settings(0),
-        PATIENCE,
-        1,
-        &clock(),
-    )
-    .unwrap();
+    let spoken = speak_all(Box::new(voice), &answers, PATIENCE, 1, &clock()).unwrap();
     assert!(spoken[0].speech.is_some());
     assert!(spoken[1].speech.is_none());
 }
@@ -225,7 +171,6 @@ fn an_answer_that_never_sounds_fails_at_once() {
     let error = speak_all(
         Box::new(failing),
         &[answer(Lang::En, &["Yes."])],
-        &settings(0),
         PATIENCE,
         ALL,
         &clock(),
@@ -239,22 +184,6 @@ fn an_answer_that_never_sounds_fails_at_once() {
     let error = speak_all(
         Box::new(silent),
         &[answer(Lang::En, &["Yes.", "Done."])],
-        &settings(0),
-        PATIENCE,
-        ALL,
-        &clock(),
-    )
-    .unwrap_err();
-    assert!(
-        matches!(error, MeasureError::Silent { answer: 0 }),
-        "{error:?}"
-    );
-    // Joined short sentences make fewer syntheses than sentences.
-    let silent = FakeVoice::new(Duration::ZERO, Duration::ZERO, Duration::ZERO);
-    let error = speak_all(
-        Box::new(silent),
-        &[answer(Lang::En, &["Yes.", "Done."])],
-        &settings(20),
         PATIENCE,
         ALL,
         &clock(),

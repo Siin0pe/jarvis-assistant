@@ -34,7 +34,15 @@ export function linkedAccount(request: PermissionRequest): CatalogueId | null {
   const { pluginId, tool, arguments: given } = asked[0].call;
   if (pluginId !== "jarvis.core" || tool !== "connections.link") return null;
   if (given === null || typeof given !== "object" || !("account" in given)) return null;
-  return given.account === "gmail" || given.account === "google_calendar" ? given.account : null;
+  switch (given.account) {
+    case "gmail":
+    case "google_calendar":
+    case "google_drive":
+    case "google_sheets":
+      return given.account;
+    default:
+      return null;
+  }
 }
 
 /**
@@ -68,8 +76,8 @@ export function keyAnswer(key: string, request: PermissionRequest): UserDecision
   return null;
 }
 
-/** How long the card takes to come in (the mockup's `up`, 0.7 s). */
-export const ENTER_MS = 700;
+/** How long the card takes to come in (`--duration-enter`). */
+export const ENTER_MS = 400;
 
 /** How long the card takes to leave once answered. */
 export const LEAVE_MS = 250;
@@ -77,7 +85,7 @@ export const LEAVE_MS = 250;
 /**
  * Where an animation of `durationMs` started at `fromMs` stands at `nowMs`,
  * from 0 to 1, eased like the mockup's `cubic-bezier(.2,.7,.2,1)` (an
- * ease-out; a cubic approximation is close enough for 0.7 s).
+ * ease-out; a cubic approximation is close enough for 0.4 s).
  */
 export function progress(nowMs: number, fromMs: number, durationMs: number): number {
   const linear = Math.min(1, Math.max(0, (nowMs - fromMs) / durationMs));

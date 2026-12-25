@@ -36,6 +36,18 @@ pub(crate) enum Endpoint {
     AsksApproval,
 }
 
+/// How the fake answers `get_file_metadata` (ADR-0145).
+#[derive(Debug, Default, Clone)]
+pub(crate) enum MetadataReply {
+    /// Answers text with no `structuredContent`.
+    #[default]
+    Missing,
+    /// Answers this JSON in `structuredContent`.
+    Structured(Value),
+    /// Holds the call open without answering.
+    Hang,
+}
+
 /// How the fake behaves, and what it saw.
 #[derive(Debug, Default)]
 pub(crate) struct Behaviour {
@@ -60,6 +72,8 @@ pub(crate) struct Behaviour {
     pub(crate) grants: Vec<String>,
     /// Where `/moved` sends its requests, with a 307.
     pub(crate) moved_to: Option<String>,
+    /// How `get_file_metadata` answers.
+    pub(crate) metadata: MetadataReply,
 }
 
 /// A running fake.
@@ -355,6 +369,24 @@ fn approval() -> Value {
     })
 }
 
+async fn metadata_call(behaviour: &Mutex<Behaviour>, call_error: Option<&'static str>) -> Value {
+    let reply = behaviour.lock().metadata.clone();
+    match reply {
+        MetadataReply::Hang => std::future::pending().await,
+        MetadataReply::Structured(structured) => json!({
+            "resultType": "complete",
+            "content": [{ "type": "text", "text": "metadata" }],
+            "structuredContent": structured,
+            "isError": call_error.is_some(),
+        }),
+        MetadataReply::Missing => json!({
+            "resultType": "complete",
+            "content": [{ "type": "text", "text": call_error.unwrap_or("missing") }],
+            "isError": call_error.is_some(),
+        }),
+    }
+}
+
 async fn mcp(stream: &mut TcpStream, request: &Request, base: &str, behaviour: &Mutex<Behaviour>) {
     let authorization = request.headers.get("authorization").cloned();
     let refused = {
@@ -426,15 +458,19 @@ async fn mcp(stream: &mut TcpStream, request: &Request, base: &str, behaviour: &
             }],
         }),
         Some("tools/call") => {
-            behaviour
-                .lock()
-                .ran
-                .push(message["params"]["arguments"].clone());
-            json!({
-                "resultType": "complete",
-                "content": [{ "type": "text", "text": call_error.unwrap_or("Dentiste à 9 h") }],
-                "isError": call_error.is_some(),
-            })
+            if message["params"]["name"].as_str() == Some("get_file_metadata") {
+                metadata_call(behaviour, call_error).await
+            } else {
+                behaviour
+                    .lock()
+                    .ran
+                    .push(message["params"]["arguments"].clone());
+                json!({
+                    "resultType": "complete",
+                    "content": [{ "type": "text", "text": call_error.unwrap_or("Dentiste à 9 h") }],
+                    "isError": call_error.is_some(),
+                })
+            }
         }
         _ => json!({}),
     };

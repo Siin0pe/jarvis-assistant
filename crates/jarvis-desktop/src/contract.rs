@@ -8,6 +8,7 @@ use crate::apps::App;
 use crate::battery::Battery;
 use crate::error::DesktopError;
 use crate::volume::{Level, Volume};
+use crate::window::Window;
 
 /// Reads the computer's battery.
 pub(crate) trait BatteryReader {
@@ -63,4 +64,21 @@ pub(crate) trait FolderOpener {
     fn open(&self, folder: &Path) -> io::Result<()> {
         open::that_detached(folder)
     }
+}
+
+/// Lists the windows the user has open, and brings one to the front.
+pub(crate) trait WindowManager {
+    /// The windows the taskbar shows, the front one first.
+    ///
+    /// # Errors
+    ///
+    /// The system has no way to list them here yet, or refuses.
+    fn windows(&self) -> Result<Vec<Window>, DesktopError>;
+
+    /// Brings `window` to the front, restored when it is minimized.
+    ///
+    /// # Errors
+    ///
+    /// The window was closed, or the system kept another one in front.
+    fn raise(&self, window: &Window) -> Result<(), DesktopError>;
 }

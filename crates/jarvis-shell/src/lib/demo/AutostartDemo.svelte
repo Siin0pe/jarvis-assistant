@@ -42,17 +42,24 @@
     }
   }
 
+  // The rows above load after the store and push the row down: scrolls again
+  // until it stays in view, and gives up after 2 s.
+  async function keepInView(row: Element): Promise<void> {
+    const box = row.closest("main");
+    if (box === null) return;
+    for (let tries = 0; tries < 40; tries += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      const area = box.getBoundingClientRect();
+      const place = row.getBoundingClientRect();
+      if (place.top >= area.top && place.bottom <= area.bottom) return;
+      row.scrollIntoView({ block: "end" });
+    }
+  }
+
   async function play(): Promise<void> {
     const at = params?.atMs ?? 0;
     const target = await control();
-    // The switch sits under the plugins' rows: scrolled to once they are
-    // there, besides the theme's and its own.
-    if (setting) {
-      while ((root?.querySelectorAll('[role="switch"]').length ?? 0) <= 2) {
-        await new Promise((resolve) => requestAnimationFrame(resolve));
-      }
-      (target.parentElement ?? target).scrollIntoView({ block: "end" });
-    }
+    if (setting) await keepInView(target.parentElement ?? target);
     if (at >= FOCUS_MS) target.focus({ focusVisible: true } as FocusOptions);
     if (at >= PRESS_MS) {
       target.click();

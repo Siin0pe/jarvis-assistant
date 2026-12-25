@@ -5,7 +5,7 @@ use jarvis_protocol::{
 
 use super::messages::{assistant, user};
 use super::*;
-use connections::both_accounts;
+use connections::every_account;
 
 mod asked_again;
 mod connections;
@@ -94,7 +94,7 @@ fn the_longest_system_prompt_stays_within_the_token_budget() {
     for lang in [Lang::Fr, Lang::En] {
         context.turn.lang = lang;
         let prompt =
-            system_prompt(&context, &skills, &off, &memories, &[], &both_accounts()).unwrap();
+            system_prompt(&context, &skills, &off, &memories, &[], &every_account()).unwrap();
         // The model's template writes the tools in the system prompt too:
         // the settings', memory's, plugins', quieting and connections' tools
         // count in its budget.
@@ -134,6 +134,19 @@ fn asks_for_brief_spoken_answers_in_the_turn_language() {
     let english = system_prompt(&context, &[], &[], &[], &[], &[]).unwrap();
     assert!(english.contains("Answer in English.\n"), "{english}");
     assert!(!english.contains("Tutoie"), "{english}");
+}
+
+#[test]
+fn says_tony_stark_created_jarvis_in_each_language() {
+    for lang in [Lang::Fr, Lang::En] {
+        let mut context = context();
+        context.turn.lang = lang;
+        let prompt = system_prompt(&context, &[], &[], &[], &[], &[]).unwrap();
+        assert!(
+            prompt.contains("\nTony Stark created you, never a company.\n"),
+            "{prompt}"
+        );
+    }
 }
 
 #[test]

@@ -335,7 +335,7 @@ async fn the_hosts_commands_are_answered_and_others_given_back() {
         .unwrap();
     assert!(matches!(
         catalogue,
-        CommandOutcome::ConnectionCatalogue { entries } if entries.len() == 2
+        CommandOutcome::ConnectionCatalogue { entries } if entries.len() == 4
     ));
     let inspected = setup
         .host
@@ -417,5 +417,12 @@ async fn a_known_server_this_build_cannot_sign_in_to_is_not_offered() {
         panic!("{answered:?}");
     };
     let offered: Vec<CatalogueId> = entries.iter().map(|entry| entry.id).collect();
-    assert_eq!(offered, [CatalogueId::GoogleCalendar]);
+    assert_eq!(
+        offered,
+        [
+            CatalogueId::GoogleCalendar,
+            CatalogueId::GoogleDrive,
+            CatalogueId::GoogleSheets,
+        ]
+    );
 }
