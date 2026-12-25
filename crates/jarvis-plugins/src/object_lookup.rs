@@ -1,0 +1,155 @@
+//! Reads the human-readable name of the object a registered server's tool call
+//! acts on, before the permission gate shows its card (for example a Google
+//! Drive file's title from `get_file_metadata`, ADR-0145).
+
+use jarvis_protocol::{MCP_META_TURN_ID, ToolCall, TurnId};
+use rmcp::model::{CallToolRequestParams, CallToolResult, MetaObject, RequestMetaObject};
+use serde_json::{Map, Value};
+
+/// How a server looks up the name of the object a tool call acts on, when the
+/// call names it only by an identifier.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ObjectLookup {
+    /// Tools whose card must name the object before running.
+    pub tools: &'static [&'static str],
+    /// The read-only tool called on the same server to read its name.
+    pub lookup_tool: &'static str,
+    /// The identifier argument on both the call and the lookup tool.
+    pub id_arg: &'static str,
+    /// The field in the lookup's structured JSON holding the name.
+    pub name_field: &'static str,
+}
+
+impl ObjectLookup {
+    /// The lookup tool called for `tool`, when this lookup applies to it.
+    #[must_use]
+    pub fn lookup_tool_for(&self, tool: &str) -> Option<&'static str> {
+        self.tools.contains(&tool).then_some(self.lookup_tool)
+    }
+
+    /// The `tools/call` parameters to read the name of `call`'s object, with
+    /// `turn_id` in `_meta` (ENF-10); `None` when `call` has no non-empty
+    /// string value for [`id_arg`](Self::id_arg).
+    #[must_use]
+    pub(crate) fn request(
+        &self,
+        turn_id: &TurnId,
+        call: &ToolCall,
+    ) -> Option<CallToolRequestParams> {
+        let id = call
+            .arguments
+            .get(self.id_arg)
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|value| !value.is_empty())?;
+        let mut arguments = Map::with_capacity(1);
+        arguments.insert(self.id_arg.to_owned(), Value::String(id.to_owned()));
+        let mut meta = Map::with_capacity(1);
+        meta.insert(
+            MCP_META_TURN_ID.to_owned(),
+            Value::String(turn_id.as_str().to_owned()),
+        );
+        let mut params = CallToolRequestParams::new(self.lookup_tool);
+        params.arguments = Some(arguments);
+        params.meta = Some(RequestMetaObject(MetaObject(meta)));
+        Some(params)
+    }
+
+    /// The object's name from the lookup's structured JSON, never from free
+    /// text; `None` on an error result, a missing field or a blank value.
+    #[must_use]
+    pub(crate) fn extract_name(&self, result: &CallToolResult) -> Option<String> {
+        if result.is_error.unwrap_or(false) {
+            return None;
+        }
+        let raw = result
+            .structured_content
+            .as_ref()?
+            .get(self.name_field)
+            .and_then(Value::as_str)?;
+        let cleaned: String = raw
+            .chars()
+            .map(|ch| if ch.is_control() { ' ' } else { ch })
+            .collect();
+        let trimmed = cleaned.trim();
+        (!trimmed.is_empty()).then(|| trimmed.to_owned())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use jarvis_protocol::{PluginId, ToolCallId};
+    use serde_json::json;
+
+    use super::*;
+
+    const DRIVE: ObjectLookup = ObjectLookup {
+        tools: &["copy_file", "update_file", "share_file", "trash_file"],
+        lookup_tool: "get_file_metadata",
+        id_arg: "fileId",
+        name_field: "title",
+    };
+
+    fn call(tool: &str, arguments: Value) -> ToolCall {
+        ToolCall {
+            id: ToolCallId::new("c1"),
+            plugin_id: PluginId::new("mcp:drive"),
+            tool: tool.to_owned(),
+            arguments,
+            decision: None,
+            summary: None,
+            label: None,
+        }
+    }
+
+    #[test]
+    fn builds_the_metadata_request_with_the_turn_id() {
+        let params = DRIVE
+            .request(&TurnId::new("t-9"), &call("trash_file", json!({ "fileId": "f1" })))
+            .expect("a lookup request");
+        let wire = serde_json::to_value(&params).unwrap();
+        assert_eq!(wire["name"], "get_file_metadata");
+        assert_eq!(wire["arguments"], json!({ "fileId": "f1" }));
+        assert_eq!(wire["_meta"][MCP_META_TURN_ID], "t-9");
+    }
+
+    #[test]
+    fn refuses_a_missing_or_blank_id() {
+        for arguments in [json!({}), json!({ "fileId": "" }), json!({ "fileId": "   " }), json!({ "fileId": 42 })] {
+            assert!(
+                DRIVE.request(&TurnId::new("t-1"), &call("trash_file", arguments)).is_none()
+            );
+        }
+    }
+
+    #[test]
+    fn reads_only_the_structured_title_and_ignores_errors_or_plain_text() {
+        let ok: CallToolResult = serde_json::from_value(json!({
+            "content": [{ "type": "text", "text": "Faux nom" }],
+            "structuredContent": { "title": "Contrat.pdf" },
+        }))
+        .unwrap();
+        assert_eq!(DRIVE.extract_name(&ok).as_deref(), Some("Contrat.pdf"));
+
+        let text_only: CallToolResult = serde_json::from_value(json!({
+            "content": [{ "type": "text", "text": r#"{"title":"Faux.pdf"}"# }],
+        }))
+        .unwrap();
+        assert_eq!(DRIVE.extract_name(&text_only), None);
+
+        let errored: CallToolResult = serde_json::from_value(json!({
+            "content": [],
+            "structuredContent": { "title": "Contrat.pdf" },
+            "isError": true,
+        }))
+        .unwrap();
+        assert_eq!(DRIVE.extract_name(&errored), None);
+
+        let blank: CallToolResult = serde_json::from_value(json!({
+            "content": [],
+            "structuredContent": { "title": " \n " },
+        }))
+        .unwrap();
+        assert_eq!(DRIVE.extract_name(&blank), None);
+    }
+}

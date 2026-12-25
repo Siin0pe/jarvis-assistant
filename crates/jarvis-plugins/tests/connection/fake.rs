@@ -60,6 +60,10 @@ pub(crate) struct Behaviour {
     pub(crate) grants: Vec<String>,
     /// Where `/moved` sends its requests, with a 307.
     pub(crate) moved_to: Option<String>,
+    /// `structuredContent` answered to `get_file_metadata`, when set.
+    pub(crate) metadata: Option<Value>,
+    /// Holds `get_file_metadata` open without answering (cancel test).
+    pub(crate) hang_metadata: bool,
 }
 
 /// A running fake.
@@ -426,15 +430,40 @@ async fn mcp(stream: &mut TcpStream, request: &Request, base: &str, behaviour: &
             }],
         }),
         Some("tools/call") => {
-            behaviour
-                .lock()
-                .ran
-                .push(message["params"]["arguments"].clone());
-            json!({
-                "resultType": "complete",
-                "content": [{ "type": "text", "text": call_error.unwrap_or("Dentiste à 9 h") }],
-                "isError": call_error.is_some(),
-            })
+            let tool = message["params"]["name"].as_str().unwrap_or_default();
+            if tool == "get_file_metadata" {
+                let (hang, metadata) = {
+                    let behaviour = behaviour.lock();
+                    (behaviour.hang_metadata, behaviour.metadata.clone())
+                };
+                if hang {
+                    std::future::pending::<()>().await;
+                }
+                if let Some(structured) = metadata {
+                    json!({
+                        "resultType": "complete",
+                        "content": [{ "type": "text", "text": "metadata" }],
+                        "structuredContent": structured,
+                        "isError": call_error.is_some(),
+                    })
+                } else {
+                    json!({
+                        "resultType": "complete",
+                        "content": [{ "type": "text", "text": call_error.unwrap_or("missing") }],
+                        "isError": call_error.is_some(),
+                    })
+                }
+            } else {
+                behaviour
+                    .lock()
+                    .ran
+                    .push(message["params"]["arguments"].clone());
+                json!({
+                    "resultType": "complete",
+                    "content": [{ "type": "text", "text": call_error.unwrap_or("Dentiste à 9 h") }],
+                    "isError": call_error.is_some(),
+                })
+            }
         }
         _ => json!({}),
     };

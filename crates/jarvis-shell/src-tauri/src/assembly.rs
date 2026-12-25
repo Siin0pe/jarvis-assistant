@@ -217,7 +217,9 @@ impl Jarvis {
         let installation = permissions::installation_folders(&exe_dir, plugins);
         let mut forbidden = vec![data.root().to_path_buf()];
         forbidden.extend(installation.iter().cloned());
-        let permissions = permission_gate(data, &exe_dir, plugins, &bus, settings.language)?;
+        let registry = Arc::new(ToolRegistry::new(Arc::clone(&plugins.launcher)));
+        let permissions =
+            permission_gate(data, &exe_dir, plugins, &bus, &registry, settings.language)?;
         let profiles = ProfileManager::new(
             Arc::clone(&server) as Arc<dyn ModelServer>,
             Arc::clone(&store) as Arc<dyn ProfileStore>,
@@ -246,8 +248,6 @@ impl Jarvis {
         // The profile's files, checked now rather than when the model starts
         // in the background. The key is drawn at each launch: none here.
         journey::check_active_profile(&profiles, program, &models_dir)?;
-
-        let registry = Arc::new(ToolRegistry::new(Arc::clone(&plugins.launcher)));
         let (engine, links) = agent_loop(&server, &registry, &permissions, &memory)?;
         let engine = Arc::new(engine);
         // The agent loop also takes the connections' servers in.

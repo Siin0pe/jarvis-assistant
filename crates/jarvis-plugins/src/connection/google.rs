@@ -5,6 +5,7 @@ use reqwest::Url;
 
 use super::registered::{RegisteredClient, RegisteredServer};
 use crate::known_failure::KnownFailure;
+use crate::object_lookup::ObjectLookup;
 use crate::offered::{Offered, Reworded};
 
 /// Google answers this for an account made without a Gmail address. Read
@@ -94,18 +95,169 @@ const AGENDA: Offered = Offered {
     reworded: &[],
 };
 
+/// Google Drive's tools as the model gets them (ADR-0145): nine tools out of
+/// eighteen, narrowed to what the card can show. `parentId` is kept out of
+/// creation, copy and update because the card could not name the destination
+/// folder; `permissionId` and `chatSpaceId` are kept out of `share_file` so
+/// sharing targets an e-mail address, never a public link.
+const DRIVE: Offered = Offered {
+    left_out: &[
+        "download_file_content",
+        "upload_file_revision",
+        "request_access",
+        "add_comment_reply",
+        "resolve_comment_thread",
+        "get_file_permissions",
+        "list_file_revisions",
+        "list_shared_drives",
+        "get_shared_drive_metadata",
+    ],
+    reworded: &[
+        Reworded {
+            tool: "search_files",
+            description: "Finds Google Drive files by name, type or text inside them. Gives each \
+                file's id, title and type. Call this first when the user names a file instead of \
+                giving a link or id; never ask the user for an id.",
+            without: &[
+                "pageToken",
+                "excludeContentSnippets",
+                "snippetVerbosity",
+                "includeRichMetadata",
+                "includeExternalityState",
+            ],
+            described: &[
+                (
+                    "query",
+                    "Google Drive search query, e.g. name contains 'contract', fullText contains \
+                     'budget', mimeType = 'application/pdf'. Combine clauses with `and` or `or`.",
+                ),
+                (
+                    "orderBy",
+                    "Sort order: modifiedTime desc, modifiedTime asc, viewedByMeTime desc or \
+                     viewedByMeTime asc.",
+                ),
+            ],
+        },
+        Reworded {
+            tool: "list_recent_files",
+            description: "Lists the user's most recently opened or modified Google Drive files, \
+                newest first. Gives each file's id, title and dates.",
+            without: &[],
+            described: &[],
+        },
+        Reworded {
+            tool: "get_file_metadata",
+            description: "Reads a Google Drive file's title, type, owner and dates by its \
+                `fileId`. The id comes from search_files, list_recent_files or a link the user \
+                pasted: never ask the user for an id.",
+            without: &[],
+            described: &[],
+        },
+        Reworded {
+            tool: "read_file_content",
+            description: "Reads the text of a Google Drive file by its `fileId` (Google Docs, \
+                Sheets, Slides, PDF or text files). The id comes from search_files, \
+                list_recent_files or a link the user pasted: never ask the user for an id. If a \
+                file is too large or unreadable, tell the user clearly.",
+            without: &[],
+            described: &[],
+        },
+        Reworded {
+            tool: "create_file",
+            description: "Creates a new file in Google Drive with `title`, optional UTF-8 text in \
+                `textContent`, and `contentMimeType` (e.g. text/plain or text/markdown) when \
+                sending text. The user reads the title and text on a card before it is created.",
+            without: &[
+                "mimeType",
+                "base64Content",
+                "parentId",
+                "disableConversionToGoogleType",
+            ],
+            described: &[
+                ("textContent", "UTF-8 text content of the new file."),
+                (
+                    "contentMimeType",
+                    "MIME type of `textContent`, e.g. text/plain or text/markdown.",
+                ),
+            ],
+        },
+        Reworded {
+            tool: "copy_file",
+            description: "Copies a Google Drive file by its `fileId`, with an optional new \
+                `title`. The id comes from search_files, list_recent_files or a link the user \
+                pasted. The user confirms on a card before the copy is made.",
+            without: &["parentId", "pregeneratedId"],
+            described: &[],
+        },
+        Reworded {
+            tool: "update_file",
+            description: "Renames a file (`title`), changes its `description` or stars it \
+                (`starred`), by its `fileId`. Only files created by Jarvis can be changed with \
+                these rights: if Google refuses on another file, tell the user clearly. The user \
+                confirms on a card first.",
+            without: &[
+                "parentId",
+                "readOnly",
+                "readOnlyReason",
+                "folderColorRgb",
+                "upsertAppProperties",
+                "removeAppProperties",
+            ],
+            described: &[],
+        },
+        Reworded {
+            tool: "share_file",
+            description: "Shares a Google Drive file (`fileId`) with one person or group by \
+                `emailAddress` and `role` (`reader`, `commenter` or `writer`). Public link \
+                sharing is not offered. Only files created by Jarvis can be shared with these \
+                rights: if Google refuses on another file, tell the user clearly. Asked on a card \
+                every time.",
+            without: &["chatSpaceId", "permissionId", "expirationTime"],
+            described: &[
+                (
+                    "emailAddress",
+                    "Email address of the person or group to share the file with.",
+                ),
+                (
+                    "role",
+                    "Access right: reader (view), commenter (comment) or writer (edit).",
+                ),
+            ],
+        },
+        Reworded {
+            tool: "trash_file",
+            description: "Moves a Google Drive file to the trash by its `fileId`. Only files \
+                created by Jarvis can be trashed with these rights: if Google refuses on another \
+                file, tell the user clearly. Asked on a card every time.",
+            without: &[],
+            described: &[],
+        },
+    ],
+};
+
+/// Reads a Drive file's title from Google before showing the card for a tool
+/// that names it only by `fileId` (ADR-0145).
+const DRIVE_OBJECT: ObjectLookup = ObjectLookup {
+    tools: &["copy_file", "update_file", "share_file", "trash_file"],
+    lookup_tool: "get_file_metadata",
+    id_arg: "fileId",
+    name_field: "title",
+};
+
 /// What Jarvis knows of one of Google's servers.
 struct GoogleServer {
     origin: &'static str,
     scopes: &'static [&'static str],
     known_failures: &'static [KnownFailure],
     offered: Offered,
+    object_lookup: Option<ObjectLookup>,
 }
 
 /// The rights of each server, as Google lists them for its tools
 /// (<https://developers.google.com/workspace/guides/configure-mcp-servers>).
-/// Each server asks its own: Agenda never asks for the mails.
-const SERVERS: [GoogleServer; 2] = [
+/// Each server asks its own: Agenda never asks for the mails, and Drive asks
+/// only `drive.readonly` and `drive.file`, never full `drive` (ADR-0145).
+const SERVERS: [GoogleServer; 3] = [
     GoogleServer {
         origin: "https://calendarmcp.googleapis.com",
         scopes: &[
@@ -116,6 +268,7 @@ const SERVERS: [GoogleServer; 2] = [
         ],
         known_failures: &[],
         offered: AGENDA,
+        object_lookup: None,
     },
     GoogleServer {
         origin: "https://gmailmcp.googleapis.com",
@@ -127,6 +280,17 @@ const SERVERS: [GoogleServer; 2] = [
         ],
         known_failures: &[NO_MAILBOX],
         offered: GMAIL,
+        object_lookup: None,
+    },
+    GoogleServer {
+        origin: "https://drivemcp.googleapis.com",
+        scopes: &[
+            "https://www.googleapis.com/auth/drive.readonly",
+            "https://www.googleapis.com/auth/drive.file",
+        ],
+        known_failures: &[],
+        offered: DRIVE,
+        object_lookup: Some(DRIVE_OBJECT),
     },
 ];
 
@@ -170,29 +334,11 @@ fn servers(client: Option<&RegisteredClient>) -> Vec<RegisteredServer> {
                 parameters: PARAMETERS.to_vec(),
                 known_failures: known.known_failures,
                 offered: known.offered,
+                object_lookup: known.object_lookup,
             })
         })
         .collect()
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn half_a_client_or_an_empty_one_is_none() {
-        assert!(client(Some("id"), Some("secret")).is_some());
-        assert_eq!(client(Some("id"), None), None);
-        assert_eq!(client(None, Some("secret")), None);
-        assert_eq!(client(Some(""), Some("")), None);
-    }
-
-    #[test]
-    fn each_server_asks_only_its_own_rights() {
-        let servers = servers(None);
-        assert_eq!(servers.len(), SERVERS.len());
-        for (server, own) in servers.iter().zip(["auth/calendar.", "auth/gmail."]) {
-            assert!(server.scopes.iter().all(|scope| scope.contains(own)));
-        }
-    }
-}
+mod tests;
