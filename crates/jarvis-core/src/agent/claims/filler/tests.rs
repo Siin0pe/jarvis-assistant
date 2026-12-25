@@ -47,6 +47,12 @@ fn a_sentence_that_tells_something_opens_nothing() {
 }
 
 #[test]
+fn an_announcement_that_names_a_tool_loads_none() {
+    let sentence = "Je vais te prévenir, l'outil météo donne les relevés d'hier.";
+    assert_eq!(opening(sentence), Some(Opening::Announcement));
+}
+
+#[test]
 fn only_what_the_answer_covers_gives_way_to_it() {
     let given = "Voici tes deux derniers emails :";
     let no_access = opening("Je n'ai pas accès aux deux derniers emails.");

@@ -11,7 +11,8 @@ use super::words::normalize;
 /// them.
 const OUTPUT_ONLY: &[&str] = &["je charge", "je récupère", "un instant"];
 
-/// What makes an announcement about loading tools.
+/// What makes an announcement about loading tools: one of each list.
+const LOAD_WORDS: &[&str] = &["charge", "charger", "load", "loading"];
 const TOOL_WORDS: &[&str] = &["outil", "outils", "tool", "tools"];
 
 /// The words that make an announcement tell a limit (with any « n't »), so it
@@ -101,7 +102,10 @@ pub(in crate::agent) fn opening(sentence: &str) -> Option<Opening> {
     if !announced || tells_a_limit(bare) {
         return None;
     }
-    Some(if words(bare).any(|word| TOOL_WORDS.contains(&word)) {
+    let loading = [LOAD_WORDS, TOOL_WORDS]
+        .iter()
+        .all(|list| words(bare).any(|word| list.contains(&word)));
+    Some(if loading {
         Opening::LoadingTools
     } else {
         Opening::Announcement
