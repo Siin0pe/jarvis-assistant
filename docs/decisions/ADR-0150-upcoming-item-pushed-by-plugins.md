@@ -16,7 +16,7 @@ The full screen shows the next reminder, and later the next calendar event, unde
 3. A title past 300 characters is cut, never refused: a long title must not leave an older one on screen.
 4. The sender repeats its value: the relay drops a notification when its queue is full. The reminders plugin sends it at each turn of its scheduler, which sleeps a minute at most, with or without a reminder to come.
 5. The line is hidden by `DisplaySettings.hideUpcoming`, shown by default. The setting changes what the HUD shows and grants no right.
-6. `upcoming.changed` belongs to no widget scope: the title is the user's text.
+6. `upcoming.changed` is in the widgets' `conversation` scope, the narrowest one that fits: the title is the user's text.
 
 ## Consequences
 

@@ -98,13 +98,15 @@ pub enum EventScope {
     Conversation,
 }
 
-/// Scope of a core event type for widgets: `None` for an unknown type, for
-/// `ui.show`, which is for the HUD only, and for `upcoming.changed`, whose
-/// title is the user's text and which no widget is granted.
+/// Scope of a core event type for widgets: `None` for an unknown type and
+/// for `ui.show`, which is for the HUD only. `upcoming.changed` carries the
+/// user's text: it needs the right to read the conversation, as a notice.
 #[must_use]
 pub fn event_scope(event_type: &str) -> Option<EventScope> {
     Some(match event_type {
-        "turn.started" | "turn.delta" | "notice" | "notice.closed" => EventScope::Conversation,
+        "turn.started" | "turn.delta" | "notice" | "notice.closed" | "upcoming.changed" => {
+            EventScope::Conversation
+        }
         "tool.plan"
         | "popup.shown"
         | "popup.closed"
