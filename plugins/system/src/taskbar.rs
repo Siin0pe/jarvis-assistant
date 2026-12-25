@@ -60,7 +60,9 @@ fn one_line(text: &str) -> String {
     let mut letters = line.chars();
     let mut short: String = letters.by_ref().take(TITLE_MAX).collect();
     if letters.next().is_some() {
-        short.push('…');
+        // In brackets: a bare « … » before the closing « » » ends a sentence
+        // for the permission card, which then refuses a spoken « oui ».
+        short.push_str("[…]");
     }
     short
 }
@@ -117,6 +119,8 @@ fn shared_words(a: &str, b: &str) -> usize {
 #[cfg(test)]
 mod tests {
     use std::path::PathBuf;
+
+    use jarvis_protocol::{PermissionRequest, PlanId, ToolPlan};
 
     use super::*;
 
@@ -219,7 +223,7 @@ mod tests {
             notes,
             reader,
         ];
-        let long = format!("- w4: « Reader: {}… »", "a".repeat(TITLE_MAX));
+        let long = format!("- w4: « Reader: {}[…] »", "a".repeat(TITLE_MAX));
         assert_eq!(
             listed(&windows).lines().collect::<Vec<_>>(),
             [
@@ -231,6 +235,18 @@ mod tests {
         );
         let many = vec![window("Notes", "Notes"); LISTED_MAX + 1];
         assert!(listed(&many).ends_with("[30 of 31 windows]"));
+    }
+
+    #[test]
+    fn a_card_naming_a_cut_title_still_takes_a_spoken_yes() {
+        let title = one_line(&"a".repeat(TITLE_MAX + 1));
+        let card = PermissionRequest::new(ToolPlan {
+            id: PlanId::new("plan"),
+            calls: Vec::new(),
+            announcement: format!("Je vais fermer une fenêtre : « {title} », d'accord ?"),
+            untrusted_sources: vec!["system.programs".to_owned()],
+        });
+        assert!(card.spoken_yes);
     }
 
     #[test]
