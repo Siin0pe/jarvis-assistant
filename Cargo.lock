@@ -3108,7 +3108,6 @@ dependencies = [
  "caseless",
  "futures",
  "globset",
- "icu_properties",
  "jarvis-protocol",
  "jiff 1.1.0",
  "linkify",
@@ -3349,6 +3348,7 @@ version = "0.1.0-beta.11"
 dependencies = [
  "async-trait",
  "futures",
+ "icu_properties",
  "jarvis-protocol-derive",
  "parking_lot 0.13.0",
  "semver",

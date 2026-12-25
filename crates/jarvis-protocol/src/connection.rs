@@ -7,6 +7,9 @@
 //! Its tools go through the same permission gate as a plugin's, and what they
 //! return is text from outside (ADR-0030).
 
+use icu_properties::CodePointSetData;
+use icu_properties::props::DefaultIgnorableCodePoint;
+
 use crate::ids::{ConnectionId, PluginId};
 
 mod address;
@@ -46,6 +49,12 @@ pub const CONNECTION_OWNER_PREFIX: &str = "mcp:";
 #[must_use]
 pub fn reorders_text(ch: char) -> bool {
     matches!(ch, '\u{61c}' | '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
+}
+
+/// Whether `ch` is a Unicode `Default_Ignorable_Code_Point`, drawn as nothing.
+#[must_use]
+pub fn is_invisible(ch: char) -> bool {
+    CodePointSetData::new::<DefaultIgnorableCodePoint>().contains(ch)
 }
 
 impl ConnectionId {
