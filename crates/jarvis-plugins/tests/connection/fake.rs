@@ -36,6 +36,18 @@ pub(crate) enum Endpoint {
     AsksApproval,
 }
 
+/// How the fake answers `get_file_metadata` (ADR-0145).
+#[derive(Debug, Default, Clone)]
+pub(crate) enum MetadataReply {
+    /// Answers text with no `structuredContent`.
+    #[default]
+    Missing,
+    /// Answers this JSON in `structuredContent`.
+    Structured(Value),
+    /// Holds the call open without answering.
+    Hang,
+}
+
 /// How the fake behaves, and what it saw.
 #[derive(Debug, Default)]
 pub(crate) struct Behaviour {
@@ -60,10 +72,8 @@ pub(crate) struct Behaviour {
     pub(crate) grants: Vec<String>,
     /// Where `/moved` sends its requests, with a 307.
     pub(crate) moved_to: Option<String>,
-    /// `structuredContent` answered to `get_file_metadata`, when set.
-    pub(crate) metadata: Option<Value>,
-    /// Holds `get_file_metadata` open without answering (cancel test).
-    pub(crate) hang_metadata: bool,
+    /// How `get_file_metadata` answers.
+    pub(crate) metadata: MetadataReply,
 }
 
 /// A running fake.
@@ -359,6 +369,24 @@ fn approval() -> Value {
     })
 }
 
+async fn metadata_call(behaviour: &Mutex<Behaviour>, call_error: Option<&'static str>) -> Value {
+    let reply = behaviour.lock().metadata.clone();
+    match reply {
+        MetadataReply::Hang => std::future::pending().await,
+        MetadataReply::Structured(structured) => json!({
+            "resultType": "complete",
+            "content": [{ "type": "text", "text": "metadata" }],
+            "structuredContent": structured,
+            "isError": call_error.is_some(),
+        }),
+        MetadataReply::Missing => json!({
+            "resultType": "complete",
+            "content": [{ "type": "text", "text": call_error.unwrap_or("missing") }],
+            "isError": call_error.is_some(),
+        }),
+    }
+}
+
 async fn mcp(stream: &mut TcpStream, request: &Request, base: &str, behaviour: &Mutex<Behaviour>) {
     let authorization = request.headers.get("authorization").cloned();
     let refused = {
@@ -430,29 +458,8 @@ async fn mcp(stream: &mut TcpStream, request: &Request, base: &str, behaviour: &
             }],
         }),
         Some("tools/call") => {
-            let tool = message["params"]["name"].as_str().unwrap_or_default();
-            if tool == "get_file_metadata" {
-                let (hang, metadata) = {
-                    let behaviour = behaviour.lock();
-                    (behaviour.hang_metadata, behaviour.metadata.clone())
-                };
-                if hang {
-                    std::future::pending::<()>().await;
-                }
-                if let Some(structured) = metadata {
-                    json!({
-                        "resultType": "complete",
-                        "content": [{ "type": "text", "text": "metadata" }],
-                        "structuredContent": structured,
-                        "isError": call_error.is_some(),
-                    })
-                } else {
-                    json!({
-                        "resultType": "complete",
-                        "content": [{ "type": "text", "text": call_error.unwrap_or("missing") }],
-                        "isError": call_error.is_some(),
-                    })
-                }
+            if message["params"]["name"].as_str() == Some("get_file_metadata") {
+                metadata_call(behaviour, call_error).await
             } else {
                 behaviour
                     .lock()

@@ -10,7 +10,7 @@ use jarvis_protocol::{CallObject, Lang, McpConnector, McpSession, ToolCall, Tool
 use serde_json::json;
 use tokio_util::sync::CancellationToken;
 
-use super::fake::{Behaviour, Fake};
+use super::fake::{Behaviour, Fake, MetadataReply};
 use super::{FollowingBrowser, MemoryVault, connection, known_client};
 
 const DRIVE_LOOKUP: ObjectLookup = ObjectLookup {
@@ -68,7 +68,7 @@ fn tool_call(conn: &jarvis_protocol::Connection, tool: &str, args: serde_json::V
 #[tokio::test]
 async fn reads_the_file_title_from_structured_content_over_http() {
     let (fake, session, conn) = drive_session(Behaviour {
-        metadata: Some(json!({ "title": "Contrat.pdf" })),
+        metadata: MetadataReply::Structured(json!({ "title": "Contrat.pdf" })),
         ..Behaviour::default()
     })
     .await;
@@ -89,14 +89,14 @@ async fn reads_the_file_title_from_structured_content_over_http() {
             .await,
         CallObject::Unneeded
     );
-    assert!(fake.behaviour.lock().ran.is_empty());
+    assert_eq!(*fake.behaviour.lock().ran, [] as [serde_json::Value; 0]);
     session.stop().await;
 }
 
 #[tokio::test]
 async fn returns_unknown_when_metadata_fails_lacks_title_or_is_cancelled() {
     let (_fake, session, conn) = drive_session(Behaviour {
-        metadata: Some(json!({ "mimeType": "application/pdf" })),
+        metadata: MetadataReply::Structured(json!({ "mimeType": "application/pdf" })),
         ..Behaviour::default()
     })
     .await;
@@ -110,7 +110,7 @@ async fn returns_unknown_when_metadata_fails_lacks_title_or_is_cancelled() {
     session.stop().await;
 
     let (_fake, session, conn) = drive_session(Behaviour {
-        hang_metadata: true,
+        metadata: MetadataReply::Hang,
         ..Behaviour::default()
     })
     .await;
