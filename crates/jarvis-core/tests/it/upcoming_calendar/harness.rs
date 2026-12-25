@@ -238,6 +238,7 @@ impl McpSession for CalendarSession {
             content: Vec::new(),
             outcome: ToolOutcome::Done,
             undo: None,
+            awaits: None,
         }
     }
 
@@ -310,6 +311,7 @@ impl McpSession for IdleSession {
             content: Vec::new(),
             outcome: ToolOutcome::Done,
             undo: None,
+            awaits: None,
         }
     }
 
@@ -564,6 +566,7 @@ impl Setup {
                     content: Vec::new(),
                     outcome: ToolOutcome::Done,
                     undo: None,
+                    awaits: None,
                 },
                 duration_ms: None,
             },

@@ -80,6 +80,7 @@ pub(crate) fn text_result(call_id: &ToolCallId, text: String) -> ToolResult {
         content: vec![ToolContent::Text { text }],
         outcome: ToolOutcome::Done,
         undo: None,
+        awaits: None,
     }
 }
 

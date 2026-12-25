@@ -9,6 +9,7 @@ use std::fs;
 use std::path::Path;
 
 mod agent_action;
+mod agent_awaited;
 mod agent_between_tools;
 mod agent_cancel;
 mod agent_claims;
@@ -48,6 +49,7 @@ mod models_folder_cleanup;
 mod onboarding;
 mod onboarding_folder;
 mod orchestrator;
+mod orchestrator_awaited;
 mod orchestrator_awaits_user;
 mod orchestrator_between;
 mod orchestrator_commands;

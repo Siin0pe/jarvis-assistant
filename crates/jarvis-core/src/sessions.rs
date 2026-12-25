@@ -168,6 +168,29 @@ impl OpenSession {
             .map(Arc::make_mut)
     }
 
+    /// Forgets what the last two exchanges' results await, the two
+    /// `agent/pending.rs` reads: the user left. Gives the turns changed.
+    pub(crate) fn forget_awaited(&mut self) -> Vec<TurnId> {
+        self.turns
+            .iter_mut()
+            .rev()
+            .filter(|turn| !matches!(turn.input, UserInput::Notice { .. }))
+            .take(2)
+            .filter(|turn| {
+                turn.tool_results
+                    .iter()
+                    .any(|result| result.awaits.is_some())
+            })
+            .map(|turn| {
+                let turn = Arc::make_mut(turn);
+                for result in &mut turn.tool_results {
+                    result.awaits = None;
+                }
+                turn.id.clone()
+            })
+            .collect()
+    }
+
     /// The session as it stands, one pointer per turn: taken under a lock,
     /// turned into a [`Session`] after it.
     pub(crate) fn snapshot(&self) -> Snapshot {

@@ -2,7 +2,8 @@
 
 use std::fmt::Write as _;
 
-use rmcp::model::{CallToolResponse, CallToolResult, ContentBlock, ErrorData};
+use jarvis_protocol::{Awaits, MCP_META_AWAITS};
+use rmcp::model::{CallToolResponse, CallToolResult, ContentBlock, ErrorData, MetaObject};
 
 use crate::StudyError;
 use crate::course::Course;
@@ -91,6 +92,24 @@ pub(super) fn text_response(result: Result<String, StudyError>) -> CallToolRespo
         Ok(text) => CallToolResult::success(vec![ContentBlock::text(text)]).into(),
         Err(error) => tool_error(&error),
     }
+}
+
+/// [`text_response`], telling the core the answer the quiz waits for.
+pub(super) fn quiz_response(
+    result: Result<String, StudyError>,
+    awaits: Option<Awaits>,
+) -> CallToolResponse {
+    let text = match result {
+        Ok(text) => text,
+        Err(error) => return tool_error(&error),
+    };
+    let mut response = CallToolResult::success(vec![ContentBlock::text(text)]);
+    if let Some(Ok(awaits)) = awaits.map(serde_json::to_value) {
+        let mut meta = serde_json::Map::with_capacity(1);
+        meta.insert(MCP_META_AWAITS.to_owned(), awaits);
+        response.meta = Some(MetaObject(meta));
+    }
+    response.into()
 }
 
 /// What a failure the model can read gives.

@@ -36,6 +36,11 @@ impl Orchestrator {
         }
     }
 
+    /// The user left what a plugin waited for (`Shared::forget_awaited`).
+    pub(super) fn forget_awaited(&self) {
+        self.shared.lock().forget_awaited();
+    }
+
     /// Silences the current answer without stopping the turn
     /// (`speech.stop`): the voice (§6.1, 100 ms), and the spoken wait
     /// announcement of the turn that was speaking, which stays unsaid.

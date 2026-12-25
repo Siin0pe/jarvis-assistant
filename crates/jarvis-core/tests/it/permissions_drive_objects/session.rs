@@ -138,6 +138,7 @@ impl McpSession for DriveSession {
             content: vec![ToolContent::Text { text }],
             outcome: ToolOutcome::Done,
             undo: None,
+            awaits: None,
         }
     }
 

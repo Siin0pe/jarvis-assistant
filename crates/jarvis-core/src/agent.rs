@@ -27,6 +27,7 @@ mod claims;
 mod given;
 mod leak;
 mod live;
+mod pending;
 mod ports;
 mod prompt;
 mod run;

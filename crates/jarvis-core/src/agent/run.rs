@@ -147,17 +147,15 @@ async fn turn(
     // this turn (ADR-0030).
     let mut untrusted_sources = Vec::new();
     for _ in 0..MAX_STEPS {
-        // The turn grows with its tool results.
-        prompt::bound(&mut request.messages, &mut history_turns, with_tools);
-        prompt::fits(&request.messages, &request.tools, context.profile.ctx_size)
-            .map_err(Stop::ContextFull)?;
+        let size = context.profile.ctx_size;
+        let kept = make_room(&mut request, &mut history_turns, with_tools, &retry, size)?;
         // Only a second try or a step that checks thinks otherwise.
         let step = retry.step(acted, request.thinking != thinking, thinking);
-        let Answer::Given { text, finish, said } =
-            answer(parts, &request, step, lang, cancel, events).await?
-        else {
-            let Some(second) = finish_no_calls(retry.after_cut(), lang, cancel, events).await?
-            else {
+        let answered = answer(parts, &request, step, lang, cancel, events).await?;
+        request.messages.truncate(kept);
+        let Answer::Given { text, finish, said } = answered else {
+            let next = retry.after_cut();
+            let Some(second) = finish_no_calls(next, &retry, lang, cancel, events).await? else {
                 return Ok(());
             };
             request.thinking = second;
@@ -176,7 +174,7 @@ async fn turn(
             if next == Next::Finish {
                 return correct_mail(parts, &text, mail, lang, cancel, events).await;
             }
-            let Some(second) = finish_no_calls(next, lang, cancel, events).await? else {
+            let Some(second) = finish_no_calls(next, &retry, lang, cancel, events).await? else {
                 return Ok(());
             };
             request.thinking = second;
@@ -195,11 +193,12 @@ async fn turn(
             let within = Within::new(&context.turn, &deferred);
             let (messages, sources) = (&mut request.messages, &mut untrusted_sources);
             let calls = aside.calls;
+            let proposed: Vec<String> = calls.iter().map(|(_, call)| call.tool.clone()).collect();
             let outcome = run_plan(parts, within, calls, cancel, events, messages, sources).await?;
             request.messages.extend(aside.answers);
             mail = mail.max(outcome.mail);
             retry.note_calls(outcome.calls);
-            retry.after_plan(outcome.end, outcome.changed);
+            retry.after_plan(&proposed, outcome.end, outcome.changed);
             if outcome.tools_joined || aside.already_linked {
                 let refreshed = refresh_tools(
                     parts,
@@ -236,6 +235,28 @@ async fn turn(
         finish_turn(parts, request, history_turns, budget, lang, cancel, events).await?;
     *usage = usage_end.or(*usage);
     Ok(())
+}
+
+/// Makes the next request fit, then adds what its step alone reads: the line
+/// of a second try for an awaited tool. Returns how many messages the
+/// conversation keeps after it: kept, the line's arguments would pass for the
+/// user's words (`given.rs`).
+fn make_room(
+    request: &mut ChatRequest,
+    history_turns: &mut Vec<usize>,
+    with_tools: prompt::PromptBudget,
+    retry: &Retry,
+    ctx_size: u32,
+) -> Result<usize, Stop> {
+    let line = retry
+        .second_try_line()
+        .map(|text| ChatMessage::User(vec![ToolContent::Text { text }]));
+    let added = usize::from(line.is_some());
+    request.messages.extend(line);
+    // The turn grows with its tool results.
+    prompt::bound(&mut request.messages, history_turns, with_tools);
+    prompt::fits(&request.messages, &request.tools, ctx_size).map_err(Stop::ContextFull)?;
+    Ok(request.messages.len() - added)
 }
 
 /// Each call the model `requested`, read, or what is wrong with it. An id it
@@ -331,6 +352,7 @@ async fn finish_turn(
 /// when the loop asks the model again, or `None` when the turn ends.
 async fn finish_no_calls(
     next: Next,
+    retry: &Retry,
     lang: Lang,
     cancel: &CancellationToken,
     events: &mpsc::Sender<EngineEvent>,
@@ -355,6 +377,13 @@ async fn finish_no_calls(
         }
         Next::SayRefused => {
             ending::say_refused(lang, cancel, events).await?;
+            Ok(None)
+        }
+        Next::SayReminder { after_text } => {
+            if let Some(pending) = retry.pending() {
+                let reminder = pending.reminder(lang);
+                ending::say_reminder(reminder, after_text, cancel, events).await?;
+            }
             Ok(None)
         }
         Next::Finish => Ok(None),

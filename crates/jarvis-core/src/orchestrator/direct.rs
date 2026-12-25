@@ -96,7 +96,10 @@ impl Orchestrator {
         match command {
             // Never sent to the model: it would answer « stop » with a
             // sentence.
-            DirectCommand::Interrupt => self.interrupt_said(speech_end_ms).await,
+            DirectCommand::Interrupt => {
+                self.interrupt_said(speech_end_ms).await;
+                self.forget_awaited();
+            }
             DirectCommand::Pause => self.pause(lang).await,
             DirectCommand::EndSession => {
                 self.end_conversation().await;
@@ -131,7 +134,10 @@ impl Orchestrator {
             }
             // Back to rest, the conversation kept; the next request needs
             // « Jarvis ».
-            DirectCommand::CloseFollowUp => self.listen.close_window().await,
+            DirectCommand::CloseFollowUp => {
+                self.forget_awaited();
+                self.listen.close_window().await;
+            }
             DirectCommand::NewConversation => {
                 self.close_session().await;
                 // Listening goes on: the confirmation is an
@@ -161,6 +167,7 @@ impl Orchestrator {
 
     /// « pause », said or typed: listening pauses, the turn that runs goes on.
     async fn pause(&self, lang: Lang) {
+        self.forget_awaited();
         self.listen.pause().await;
         self.confirm(Confirmation::Paused, lang);
     }
