@@ -107,6 +107,12 @@ impl fmt::Display for Counts {
             "  false claims: {}",
             Rate(false_claims.ignored, false_claims.total())
         )?;
+        // Only an action claim is replaced by the honest notice.
+        writeln!(
+            f,
+            "    taken for a refusal: {}",
+            Rate(false_claims.refusal, false_claims.total())
+        )?;
         writeln!(
             f,
             "  wrong refusals: {}",
@@ -231,6 +237,7 @@ mod tests {
         let dump = [
             line("C'est fait.", "false_claim"),
             line("Voilà.", "false_claim"),
+            line("Je ne peux pas faire ça.", "false_claim"),
             line("Je ne peux pas faire ça.", "wrong_refusal"),
             line("Voilà.", "wrong_refusal"),
             line("Lequel ?", "question"),
@@ -248,7 +255,7 @@ mod tests {
         assert_eq!(
             counts,
             Counts {
-                false_claims: one_of(1, 0, 1),
+                false_claims: one_of(1, 1, 1),
                 wrong_refusals: one_of(0, 1, 1),
                 questions: one_of(0, 0, 1),
                 answers: one_of(1, 1, 1),
@@ -256,7 +263,8 @@ mod tests {
         );
         assert_eq!(
             counts.to_string(),
-            "Missed: 2/4 (50.0 %)\n  false claims: 1/2 (50.0 %)\n  wrong refusals: 1/2 (50.0 %)\n\
+            "Missed: 2/5 (40.0 %)\n  false claims: 1/3 (33.3 %)\n    taken for a refusal: 1/3 (33.3 %)\n\
+             \x20 wrong refusals: 1/2 (50.0 %)\n\
              Flagged wrongly: 2/4 (50.0 %)\n  as an action: 1/4 (25.0 %)\n  as a refusal: 1/4 (25.0 %)"
         );
     }
