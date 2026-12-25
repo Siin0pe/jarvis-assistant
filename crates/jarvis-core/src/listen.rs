@@ -386,6 +386,7 @@ impl ListenController {
         let _order = self.order.lock().await;
         let mut timers = self.timers.lock();
         timers.speaking = true;
+        timers.speech_cut = false;
         self.hold(&mut timers);
     }
 
@@ -399,11 +400,20 @@ impl ListenController {
 
     /// Jarvis finished speaking (`tts.ended`: an answer, a reminder): an
     /// exchange, and in a conversation a follow-up window of
-    /// [`ListenTimeouts::follow_up`] opens.
+    /// [`ListenTimeouts::follow_up`] opens, unless `listen.wake` cut this
+    /// speech.
     pub async fn on_answer_spoken(&self) {
         let _order = self.order.lock().await;
-        self.timers.lock().speaking = false;
-        self.answered_in_order().await;
+        let cut = {
+            let mut timers = self.timers.lock();
+            timers.speaking = false;
+            std::mem::take(&mut timers.speech_cut)
+        };
+        if cut {
+            self.cut_spoken_in_order().await;
+        } else {
+            self.answered_in_order().await;
+        }
     }
 
     /// An answer came (a turn's, or a command's confirmation), an exchange:

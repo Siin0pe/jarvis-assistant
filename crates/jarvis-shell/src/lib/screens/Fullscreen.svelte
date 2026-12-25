@@ -19,6 +19,7 @@
   import Composer from "../fullscreen/answer/Composer.svelte";
   import { canAnswer } from "../fullscreen/answer/entry";
   import Stage from "../fullscreen/FullScreen.svelte";
+  import { coreMode } from "../fullscreen/core/mode";
   import { CHIPS_FROM_BOTTOM, panelMaxHeight, panelTop, stageOffset, stageScale } from "../fullscreen/stage";
   import FunctionBar from "../fullscreen/edges/FunctionBar.svelte";
   import Header from "../fullscreen/edges/Header.svelte";
@@ -125,6 +126,7 @@
   });
 
   const hud = $derived(store?.state ?? null);
+  const mode = $derived(hud === null ? "rest" : coreMode(hud));
   // A fresh store reads the recorded settings in its first snapshot:
   // before it comes, nothing is shown from a setting we do not know.
   const lang = $derived(hud?.settings?.language ?? "fr");
@@ -294,7 +296,7 @@
     {#if store !== null}
       <div class="entry">
         {#if voiceMode !== null && hud?.settings}
-          <Microphone mode={voiceMode} send={send ?? coreSend} {hold} />
+          <Microphone mode={voiceMode} coreMode={mode} voice={hud.voice} send={send ?? coreSend} {hold} />
         {/if}
         <!-- Typing waits for the bridge to show what it starts. -->
         <Composer

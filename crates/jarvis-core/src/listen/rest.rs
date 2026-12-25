@@ -9,7 +9,7 @@ use std::sync::atomic::Ordering;
 use jarvis_protocol::ListenState;
 
 use super::ListenController;
-use super::schedule::{Deadline, Key, Opener};
+use super::schedule::{Deadline, Key, Opener, TRANSCRIPT_WAIT};
 use super::transition::{Request, Rest};
 
 impl ListenController {
@@ -97,5 +97,43 @@ impl ListenController {
         if rest {
             self.apply_in_order(Request::Rest(Rest::NothingHolds)).await;
         }
+    }
+
+    /// Whether Jarvis speaks now, marking that speech as cut so its late
+    /// `tts.ended` does not reopen a follow-up window over the one
+    /// `listen.wake` opens. Takes only the synchronous timers lock, never
+    /// `order`, so silencing never waits for a listening transition.
+    #[must_use]
+    pub(crate) fn cut_speech(&self) -> bool {
+        let mut timers = self.timers.lock();
+        if !timers.speaking {
+            return false;
+        }
+        timers.speech_cut = true;
+        true
+    }
+
+    /// A speech cut by `listen.wake` ended (`tts.ended`): arms the exchange
+    /// timers without reopening an `Opener::Answer` follow-up window over
+    /// the wake window, and returns to rest (or awaits an utterance started
+    /// in the window) when nothing holds listening any more.
+    pub(super) async fn cut_spoken_in_order(&self) {
+        {
+            let mut timers = self.timers.lock();
+            self.arm_exchange(&mut timers);
+            let unheld = self.state() == ListenState::Active
+                && timers.window.is_none()
+                && timers.transcript.is_none()
+                && !timers.busy()
+                && timers.key != Key::Held;
+            if !unheld {
+                return;
+            }
+            if timers.utterance.is_some_and(|u| u.in_window) {
+                self.arm(&mut timers, Deadline::Transcript, TRANSCRIPT_WAIT);
+                return;
+            }
+        }
+        self.apply_in_order(Request::Rest(Rest::NothingHolds)).await;
     }
 }

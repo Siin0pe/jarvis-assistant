@@ -1,22 +1,30 @@
 // @vitest-environment happy-dom
 // The microphone's buttons: the mode each click asks, the sound played only
-// once the core took it, a refusal said without a sound, quick clicks, and
-// push to talk held by the pointer or the keyboard.
+// once the core took it, a refusal said without a sound, quick clicks, the
+// permanent « Parler » button in every state, and push to talk held by the
+// pointer or the keyboard.
 import { flushSync } from "svelte";
 import { describe, expect, it, vi } from "vitest";
 import type { Send } from "../../bridge/send";
 import type { Command } from "../../protocol/Command";
 import type { CommandOutcome } from "../../protocol/CommandOutcome";
+import type { VoiceHealth } from "../../protocol/VoiceHealth";
 import type { VoiceMode } from "../../protocol/VoiceMode";
 import { find, render } from "../../ui/test/mount";
+import type { CoreMode } from "../core/mode";
 import { pushToTalk } from "./hold";
 import Microphone from "./Microphone.svelte";
 import { tonePlayer, type Tone } from "./tones";
 
 const ACCEPTED: CommandOutcome = { status: "accepted" };
 const REFUSED: CommandOutcome = { status: "rejected", error: { code: "voice_unavailable", reason: "x" } };
+const READY: VoiceHealth = { state: "ready" };
 
-function shown(mode: VoiceMode, answer: () => Promise<CommandOutcome> = async () => ACCEPTED) {
+function shown(
+  mode: VoiceMode,
+  answer: () => Promise<CommandOutcome> = async () => ACCEPTED,
+  options: { coreMode?: CoreMode; voice?: VoiceHealth | null } = {},
+) {
   const sent: Command[] = [];
   const tones: Tone[] = [];
   const send: Send = (command) => {
@@ -25,6 +33,8 @@ function shown(mode: VoiceMode, answer: () => Promise<CommandOutcome> = async ()
   };
   const root = render(Microphone, {
     mode,
+    coreMode: options.coreMode ?? "rest",
+    voice: options.voice === undefined ? READY : options.voice,
     send,
     hold: pushToTalk(send),
     playTone: (tone) => void tones.push(tone),
@@ -96,21 +106,137 @@ describe("the microphone's button", () => {
   });
 });
 
+describe("the « Parler » button", () => {
+  it("shows « Parler » when ready and sends listen.wake on click", async () => {
+    const { root, sent } = shown("listen", async () => ACCEPTED, { coreMode: "rest", voice: READY });
+    const button = find<HTMLButtonElement>(root, ".talk .button");
+    expect(button.textContent?.trim()).toBe("Parler");
+    expect(button.type).toBe("button");
+    expect(button.disabled).toBe(false);
+    expect(button.hasAttribute("aria-disabled")).toBe(false);
+    button.click();
+    await settle();
+    expect(sent).toEqual([{ type: "listen.wake" }]);
+  });
+
+  it("shows « Je t'écoute » while listening", async () => {
+    const { root, sent } = shown("listen", async () => ACCEPTED, { coreMode: "listening", voice: READY });
+    const button = find<HTMLButtonElement>(root, ".talk .button");
+    expect(button.textContent?.trim()).toBe("Je t'écoute");
+    expect(find(root, ".talk").classList.contains("listening")).toBe(true);
+    expect(button.hasAttribute("aria-disabled")).toBe(false);
+    button.click();
+    await settle();
+    expect(sent).toEqual([{ type: "listen.wake" }]);
+  });
+
+  it("stays active as « Parler » while Jarvis speaks", async () => {
+    const { root, sent } = shown("listen", async () => ACCEPTED, { coreMode: "speaking", voice: READY });
+    const button = find<HTMLButtonElement>(root, ".talk .button");
+    expect(button.textContent?.trim()).toBe("Parler");
+    expect(button.hasAttribute("aria-disabled")).toBe(false);
+    expect(button.disabled).toBe(false);
+    button.click();
+    await settle();
+    expect(sent).toEqual([{ type: "listen.wake" }]);
+  });
+
+  it("is disabled with « Micro coupé » when the microphone is muted", async () => {
+    const { root, sent } = shown("muted", async () => ACCEPTED, { coreMode: "rest", voice: READY });
+    const button = find<HTMLButtonElement>(root, ".talk .button");
+    expect(button.textContent?.trim()).toBe("Micro coupé");
+    expect(button.getAttribute("aria-disabled")).toBe("true");
+    expect(button.disabled).toBe(false);
+    button.click();
+    await settle();
+    expect(sent).toEqual([]);
+  });
+
+  it("is disabled with « Aucun micro » when no microphone is found", async () => {
+    const { root, sent } = shown("listen", async () => ACCEPTED, {
+      coreMode: "rest",
+      voice: { state: "no_device" },
+    });
+    const button = find<HTMLButtonElement>(root, ".talk .button");
+    expect(button.textContent?.trim()).toBe("Aucun micro");
+    expect(button.getAttribute("aria-disabled")).toBe("true");
+    expect(button.disabled).toBe(false);
+    button.click();
+    await settle();
+    expect(sent).toEqual([]);
+  });
+
+  it("is disabled with « Voix indisponible » when the voice failed", async () => {
+    const { root, sent } = shown("listen", async () => ACCEPTED, {
+      coreMode: "rest",
+      voice: { state: "failed", reason: "no model" },
+    });
+    const button = find<HTMLButtonElement>(root, ".talk .button");
+    expect(button.textContent?.trim()).toBe("Voix indisponible");
+    expect(button.getAttribute("aria-disabled")).toBe("true");
+    expect(button.disabled).toBe(false);
+    button.click();
+    await settle();
+    expect(sent).toEqual([]);
+  });
+
+  it("is disabled with « La voix démarre » before voice health is announced", async () => {
+    const { root, sent } = shown("listen", async () => ACCEPTED, { coreMode: "rest", voice: null });
+    const button = find<HTMLButtonElement>(root, ".talk .button");
+    expect(button.textContent?.trim()).toBe("La voix démarre");
+    expect(button.getAttribute("aria-disabled")).toBe("true");
+    expect(button.disabled).toBe(false);
+    button.click();
+    await settle();
+    expect(sent).toEqual([]);
+  });
+
+  it("is replaced by the hold button in push to talk", () => {
+    const { root } = shown("ptt", async () => ACCEPTED, { coreMode: "rest", voice: READY });
+    expect(root.querySelector(".talk")).toBeNull();
+    expect(find(root, ".hold .button").textContent?.trim()).toBe("Maintenir pour parler");
+    const listening = shown("ptt", async () => ACCEPTED, { coreMode: "listening", voice: READY });
+    expect(find(listening.root, ".hold .button").textContent?.trim()).toBe("Je t'écoute");
+  });
+
+  it("leaves the focus where it was under a pointer", () => {
+    const press = new MouseEvent("mousedown", { bubbles: true, cancelable: true });
+    find(shown("listen").root, ".talk .button").dispatchEvent(press);
+    expect(press.defaultPrevented).toBe(true);
+  });
+
+  it("shows a refusal of listen.wake in the microphone's error slot", async () => {
+    for (const [answer, text] of [
+      [async () => REFUSED, "L'écoute n'a pas démarré. Réessaie dans un instant."],
+      [async () => Promise.reject(new Error("gone")), "Jarvis ne répond pas : l'écoute n'a pas démarré."],
+    ] as const) {
+      const { root } = shown("listen", answer);
+      const button = find<HTMLButtonElement>(root, ".talk .button");
+      button.click();
+      await settle();
+      const alert = find(root, '[role="alert"]');
+      expect(alert.textContent).toBe(text);
+      expect(button.getAttribute("aria-describedby")).toBe(alert.id);
+    }
+  });
+});
+
 describe("push to talk held on the screen", () => {
   const PRESSED: Command = { type: "voice.ptt", pressed: true };
   const RELEASED: Command = { type: "voice.ptt", pressed: false };
 
   function held() {
     const { root, sent } = shown("ptt");
-    const button = find<HTMLButtonElement>(root, ".button");
+    const button = find<HTMLButtonElement>(root, ".hold .button");
     button.setPointerCapture = vi.fn();
     return { button, sent };
   }
 
-  it("shows its button only in push to talk", () => {
+  it("shows its button only in push to talk when the voice is ready", () => {
     expect(held().button.textContent?.trim()).toBe("Maintenir pour parler");
-    expect(shown("listen").root.querySelector(".button")).toBeNull();
-    expect(shown("muted").root.querySelector(".button")).toBeNull();
+    expect(shown("listen").root.querySelector(".hold")).toBeNull();
+    expect(shown("muted").root.querySelector(".hold")).toBeNull();
+    expect(shown("ptt", async () => ACCEPTED, { voice: null }).root.querySelector(".hold")).toBeNull();
   });
 
   it("is released once, however the hold ends", () => {
