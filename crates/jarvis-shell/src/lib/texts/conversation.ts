@@ -62,6 +62,16 @@ export const conversation = {
     /** Another refusal of `turn.submit` or `turn.interrupt`. */
     refused: "Jarvis n'a pas pu prendre la demande.",
   },
+  /**
+   * Jarvis's own voice, by the keyboard entry and in the orb's menu: « le
+   * son », told apart from « Arrêter la voix », which stops one answer.
+   */
+  voiceOutput: {
+    cut: "Couper le son",
+    restore: "Rétablir le son",
+    refused: "La voix n'a pas changé. Réessaie dans un instant.",
+    unreachable: "Jarvis ne répond pas : la voix n'a pas changé.",
+  },
   popups: {
     /** The frame's close button, read by a screen reader (the glyph is ×). */
     close: "Fermer",

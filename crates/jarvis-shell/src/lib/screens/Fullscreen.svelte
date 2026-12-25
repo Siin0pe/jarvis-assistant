@@ -8,7 +8,8 @@
   // Behind them, the central core and its panels, fed by
   // the same store in the app as in the demo. The core's notices
   // pile up at the top right, with their buttons, and a downloaded update's
-  // with them; while it waits, the gear leads to « Mises à jour ».
+  // with them; while it waits, the gear leads to « Mises à jour ». Beside the
+  // keyboard entry, a button cuts Jarvis's voice and restores it.
   import { onDestroy, type Snippet, untrack } from "svelte";
   import Approval from "../approval/Approval.svelte";
   import { send as coreSend, type Send } from "../bridge/send";
@@ -21,6 +22,7 @@
   import FunctionBar from "../fullscreen/edges/FunctionBar.svelte";
   import Header from "../fullscreen/edges/Header.svelte";
   import Telemetry from "../fullscreen/edges/Telemetry.svelte";
+  import VoiceOutput from "../fullscreen/edges/VoiceOutput.svelte";
   import { machineClock } from "../fullscreen/edges/clock";
   import { activeFunction, functionEntries, loadPlugins, unlisted, windowed } from "../fullscreen/edges/functions";
   import FunctionWindow from "../function-window/FunctionWindow.svelte";
@@ -300,7 +302,12 @@
     {:else}
       <span></span>
     {/if}
-    <span></span>
+    <!-- Nothing until the core said whether it answers aloud. -->
+    {#if hud !== null && hud.voiceOutput !== null}
+      <VoiceOutput on={hud.voiceOutput} send={send ?? coreSend} />
+    {:else}
+      <span></span>
+    {/if}
   </footer>
 </div>
 
