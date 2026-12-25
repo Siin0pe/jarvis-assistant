@@ -64,6 +64,7 @@ pub mod tool;
 pub mod traits;
 pub mod turn;
 pub mod units;
+pub mod upcoming;
 pub mod update;
 pub mod verdict;
 pub mod voice;
@@ -94,14 +95,16 @@ pub use feed::Feed;
 pub use folder::JarvisFolder;
 pub use gpu::{GpuProbe, GpuSample};
 pub use history::{
-    HISTORY_PAGE_MAX, HISTORY_PREVIEW_CHARS, HistoryCursor, HistoryPage, HistoryQuery, PageSize,
-    SessionHead, SessionSummary,
+    Exchange, HISTORY_PAGE_MAX, HISTORY_PREVIEW_CHARS, HistoryCursor, HistoryPage, HistoryQuery,
+    PageSize, RECENT_EXCHANGES_MAX, SessionHead, SessionSummary,
 };
 pub use ids::{
     ConnectionId, MemoryId, ModelProfileId, NoticeId, PlanId, PluginId, PopupId, SessionId,
     ToolCallId, TurnId,
 };
-pub use mcp::{AttachedServer, CallObject, McpLauncher, McpSession, NoticeSender, ServerHost};
+pub use mcp::{
+    AttachedServer, CallObject, McpLauncher, McpSession, NextEventRequest, NoticeSender, ServerHost,
+};
 pub use memory::{
     MEMORY_ITEM_MAX_BYTES, MemoryCursor, MemoryItem, MemoryKind, MemoryPage, MemoryRewrite,
     MemoryStore,
@@ -154,8 +157,8 @@ pub use settings::{AudioDevice, CoreSettings, FunctionBar, QuietHours, SettingsE
 pub use shortcut::{ShortcutAction, ShortcutState, ShortcutStatus, Shortcuts};
 pub use theme::{Appearance, Theme};
 pub use tool::{
-    Localized, MCP_META_TURN_ID, ToolCall, ToolContent, ToolLabel, ToolOutcome, ToolResult,
-    ToolSpec, Undo, link_line, link_line_len,
+    Awaits, Localized, MCP_META_AWAITS, MCP_META_TURN_ID, ToolCall, ToolContent, ToolLabel,
+    ToolOutcome, ToolResult, ToolSpec, Undo, link_line, link_line_len,
 };
 pub use traits::{
     AnswerStream, ChatModel, Engine, EngineError, EngineEvent, McpServerSpec, ModelEndpoint,
@@ -165,6 +168,7 @@ pub use traits::{
 };
 pub use turn::{LatencyStats, Session, TURN_SPAN, Turn, TurnError, TurnStatus, UserInput};
 pub use units::{Bytes, Gib, Mib, Millis, Timestamp};
+pub use upcoming::{PLUGIN_UPCOMING_METHOD, PluginUpcoming, UpcomingItem};
 pub use update::{
     AvailableUpdate, DownloadOutcome, UpdateChannel, UpdateNotes, UpdateState, Updater,
     UpdaterError,
@@ -178,4 +182,4 @@ pub use voice_models::{VoiceEngine, VoiceModelSpec, VoiceModels, VoiceModelsErro
 /// Version of the protocol exchanged between components.
 ///
 /// Bump it on any breaking change to a serialized type.
-pub const PROTOCOL_VERSION: u32 = 68;
+pub const PROTOCOL_VERSION: u32 = 71;

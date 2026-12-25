@@ -266,7 +266,7 @@
     reducedMotion: false,
     showTelemetry: true,
     functionBar: "left",
-    display: { mode: "fullscreen", screen: null, resolution: null, windowSize: null },
+    display: { mode: "fullscreen", screen: null, resolution: null, windowSize: null, hideUpcoming: false },
     screenReading: "fast",
     contextSize: "automatic",
     shortcuts: {

@@ -33,6 +33,7 @@ fn after(tool: &str, arguments: Value, outcome: ToolOutcome) -> Vec<ChatMessage>
             outcome,
             undo: None,
             receipt: None,
+            awaits: None,
         }],
         ..context().turn
     };

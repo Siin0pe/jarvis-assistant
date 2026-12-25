@@ -131,7 +131,10 @@ impl Orchestrator {
             }
             // Back to rest, the conversation kept; the next request needs
             // « Jarvis ».
-            DirectCommand::CloseFollowUp => self.listen.close_window().await,
+            DirectCommand::CloseFollowUp => {
+                self.forget_awaited();
+                self.listen.close_window().await;
+            }
             DirectCommand::NewConversation => {
                 self.close_session().await;
                 // Listening goes on: the confirmation is an
@@ -161,6 +164,7 @@ impl Orchestrator {
 
     /// « pause », said or typed: listening pauses, the turn that runs goes on.
     async fn pause(&self, lang: Lang) {
+        self.forget_awaited();
         self.listen.pause().await;
         self.confirm(Confirmation::Paused, lang);
     }
@@ -275,8 +279,8 @@ impl Orchestrator {
             return;
         }
         let mut splitter = SentenceSplitter::new();
-        let mut sentences = splitter.feed(&turn.output);
-        sentences.extend(splitter.flush());
+        let mut sentences = splitter.feed_lines(&turn.output);
+        sentences.extend(splitter.flush_lines());
         // Its own id, not the answer's: a « stop » that cut the answer
         // leaves the voice silent for that turn, and its first word heard
         // (ENF-01) is never this one.
@@ -285,7 +289,7 @@ impl Orchestrator {
         let names = ToolNames::new(&self.plugins.spoken_tools(), turn.lang);
         let mut filter = SpeechFilter::new(Arc::new(names));
         let mut spoke = false;
-        for text in sentences.iter().filter_map(|s| filter.speakable(s)) {
+        for text in sentences.iter().filter_map(|s| filter.speakable_next(s)) {
             if let Err(err) = self.voice.speak(text, speech_id.clone(), turn.lang).await {
                 tracing::warn!(turn_id = %turn.id.as_str(), error = %err, "cannot repeat the answer");
                 break;

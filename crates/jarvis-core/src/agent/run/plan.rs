@@ -50,9 +50,33 @@ pub(super) enum PlanEnd {
     Ran,
 }
 
+/// How the calls of the turn went: the worst of them.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub(super) enum Calls {
+    /// None ran yet.
+    #[default]
+    NoneRan,
+    /// Each one succeeded.
+    AllDone,
+    /// One failed, or was refused or set aside.
+    NotAllDone,
+}
+
+impl Calls {
+    /// How one call with `outcome` went.
+    fn of(outcome: ToolOutcome) -> Self {
+        if outcome == ToolOutcome::Done {
+            Self::AllDone
+        } else {
+            Self::NotAllDone
+        }
+    }
+}
+
 /// What running one plan changes for the rest of the turn.
 pub(super) struct PlanOutcome {
     pub(super) end: PlanEnd,
+    pub(super) calls: Calls,
     pub(super) quiet: Option<Quiet>,
     /// Whether the plugins or the connections give new tools: the loop reads
     /// them again.
@@ -61,6 +85,20 @@ pub(super) struct PlanOutcome {
     pub(super) changed: bool,
     /// The most its successful calls did for a mail.
     pub(super) mail: MailWork,
+}
+
+impl PlanOutcome {
+    /// The outcome of a plan that holds no call.
+    fn empty() -> Self {
+        Self {
+            end: PlanEnd::Empty,
+            calls: Calls::NoneRan,
+            quiet: None,
+            tools_joined: false,
+            changed: false,
+            mail: MailWork::Nothing,
+        }
+    }
 }
 
 /// Records that `call` never ran, for `reason`: kept in the turn, so the
@@ -125,16 +163,11 @@ pub(super) async fn run_plan(
 ) -> Result<PlanOutcome, Stop> {
     // Every call of the answer waits for its tool to load: no plan to review.
     if calls.is_empty() {
-        return Ok(PlanOutcome {
-            end: PlanEnd::Empty,
-            quiet: None,
-            tools_joined: false,
-            changed: false,
-            mail: MailWork::Nothing,
-        });
+        return Ok(PlanOutcome::empty());
     }
     let turn_id = &turn.id;
     let mut end = PlanEnd::Refused;
+    let mut ran = Calls::NoneRan;
     let mut quiet = None;
     let mut tools_joined = false;
     let mut changed = false;
@@ -212,6 +245,7 @@ pub(super) async fn run_plan(
             name.map(String::as_str),
             turn.lang,
         );
+        ran = ran.max(Calls::of(result.outcome));
         let text = result_text(&result);
         images.extend(images_of(&result));
         // The result moves into its event: only its images were copied.
@@ -224,6 +258,7 @@ pub(super) async fn run_plan(
     messages.extend(images_message(images));
     Ok(PlanOutcome {
         end,
+        calls: ran,
         quiet,
         tools_joined,
         changed,

@@ -23,6 +23,7 @@ use tokio::task::JoinHandle;
 
 use crate::events::{Delivery, EventBus};
 use crate::plugins_tool::SpokenTool;
+use crate::upcoming::Upcoming;
 
 mod builtin;
 mod notices;
@@ -92,6 +93,7 @@ impl PluginHost {
             inner: Arc::new(Inner {
                 engine,
                 registry,
+                upcoming: Upcoming::new(bus.clone()),
                 bus,
                 store,
                 language,
@@ -132,6 +134,7 @@ impl PluginHost {
                 allowed,
                 Arc::clone(&self.inner.voice_output),
                 self.inner.language,
+                self.inner.upcoming.clone(),
             );
             *self.inner.relay.lock() = Some(tokio::spawn(relay.run(received)));
         }
@@ -164,6 +167,12 @@ impl PluginHost {
     #[must_use]
     pub fn list(&self) -> Vec<PluginInfo> {
         Self::listed(&self.inner)
+    }
+
+    /// What comes next, shared with the background sources (ADR-0151).
+    #[must_use]
+    pub fn upcoming(&self) -> Upcoming {
+        self.inner.upcoming.clone()
     }
 
     /// The plugins of `inner`, with their state.

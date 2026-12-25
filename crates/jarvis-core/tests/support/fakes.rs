@@ -1,10 +1,5 @@
 //! Doubles of the agent loop's ports: a scripted model, recorded tools and
-//! a configurable gate. Shared by the loop's test files through `#[path]`.
-
-#![allow(
-    dead_code,
-    reason = "each test file uses a different part of the doubles"
-)]
+//! a configurable gate. Shared by the loop's test files.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -17,10 +12,10 @@ use jarvis_core::{
 use jarvis_protocol::ToolOutcome;
 pub(crate) use jarvis_protocol::mock::{MockAnswer as Answer, MockChatModel};
 use jarvis_protocol::{
-    ChatEvent, ChatFinish, ChatMessage, Decision, Engine, EngineError, EngineEvent, FinishReason,
-    Lang, ModelProfile, ModelProfileId, PluginEngineSpec, PluginId, PluginNoticeMessage,
-    ProfileOrigin, RequestedToolCall, SessionId, TokenUsage, ToolCall, ToolContent, ToolResult,
-    ToolSpec, Turn, TurnContext, TurnId, TurnStatus, UserInput,
+    Awaits, ChatEvent, ChatFinish, ChatMessage, Decision, Engine, EngineError, EngineEvent,
+    FinishReason, Lang, ModelProfile, ModelProfileId, PluginEngineSpec, PluginId,
+    PluginNoticeMessage, ProfileOrigin, RequestedToolCall, SessionId, TokenUsage, ToolCall,
+    ToolContent, ToolResult, ToolSpec, Turn, TurnContext, TurnId, TurnStatus, UserInput,
 };
 use parking_lot::Mutex;
 use serde_json::json;
@@ -82,6 +77,8 @@ pub(crate) enum Behavior {
     Takes(Duration, Vec<ToolContent>),
     /// Fails with this message.
     Fails(String),
+    /// Succeeds, and waits for the user's answer.
+    Asks(Awaits),
     /// Never answers.
     Hangs,
 }
@@ -174,6 +171,7 @@ impl ToolExecutor for FakeTools {
                 outcome: ToolOutcome::Done,
                 undo: None,
                 receipt: None,
+                awaits: None,
             },
             Behavior::Takes(duration, content) => {
                 tokio::time::sleep(duration).await;
@@ -183,14 +181,26 @@ impl ToolExecutor for FakeTools {
                     outcome: ToolOutcome::Done,
                     undo: None,
                     receipt: None,
+                    awaits: None,
                 }
             }
+            Behavior::Asks(awaits) => ToolResult {
+                call_id: call.id.clone(),
+                content: vec![ToolContent::Text {
+                    text: "asked".to_owned(),
+                }],
+                outcome: ToolOutcome::Done,
+                undo: None,
+                awaits: Some(awaits),
+                receipt: None,
+            },
             Behavior::Fails(message) => ToolResult {
                 call_id: call.id.clone(),
                 content: vec![ToolContent::Text { text: message }],
                 outcome: ToolOutcome::Failed,
                 undo: None,
                 receipt: None,
+                awaits: None,
             },
             Behavior::Hangs => std::future::pending().await,
         }

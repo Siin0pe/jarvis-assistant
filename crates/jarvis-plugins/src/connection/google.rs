@@ -8,10 +8,14 @@ use super::registered::{RegisteredClient, RegisteredServer};
 use crate::known_failure::KnownFailure;
 use crate::object_lookup::ObjectLookup;
 use crate::offered::{Kept, Offered, Reworded};
+use crate::session::NextEventReader;
 
+mod agenda;
 mod docs;
 mod slides;
 mod translated;
+
+pub use agenda::google_agenda_next_event;
 
 /// Google answers this for an account made without a Gmail address. Read
 /// alone, it had the model send the user to look for a setting (JAR-489).
@@ -347,6 +351,7 @@ struct GoogleServer {
     known_failures: &'static [KnownFailure],
     offered: Offered,
     object_lookup: Option<ObjectLookup>,
+    next_event: Option<NextEventReader>,
 }
 
 /// The rights of each server, as Google lists them for its tools
@@ -368,6 +373,7 @@ const SERVERS: [GoogleServer; 6] = [
         known_failures: &[],
         offered: AGENDA,
         object_lookup: None,
+        next_event: Some(agenda::READER),
     },
     GoogleServer {
         origin: "https://gmailmcp.googleapis.com",
@@ -380,6 +386,7 @@ const SERVERS: [GoogleServer; 6] = [
         known_failures: &[NO_MAILBOX],
         offered: GMAIL,
         object_lookup: None,
+        next_event: None,
     },
     GoogleServer {
         origin: "https://drivemcp.googleapis.com",
@@ -390,6 +397,7 @@ const SERVERS: [GoogleServer; 6] = [
         known_failures: &[],
         offered: DRIVE,
         object_lookup: Some(DRIVE_OBJECT),
+        next_event: None,
     },
     GoogleServer {
         origin: "https://sheetsmcp.googleapis.com",
@@ -397,6 +405,7 @@ const SERVERS: [GoogleServer; 6] = [
         known_failures: &[],
         offered: SHEETS,
         object_lookup: Some(SHEETS_OBJECT),
+        next_event: None,
     },
     GoogleServer {
         origin: "https://docsmcp.googleapis.com",
@@ -404,6 +413,7 @@ const SERVERS: [GoogleServer; 6] = [
         known_failures: &[],
         offered: docs::OFFERED,
         object_lookup: Some(docs::OBJECT),
+        next_event: None,
     },
     GoogleServer {
         origin: "https://slidesmcp.googleapis.com",
@@ -411,6 +421,7 @@ const SERVERS: [GoogleServer; 6] = [
         known_failures: &[],
         offered: slides::OFFERED,
         object_lookup: Some(slides::OBJECT),
+        next_event: None,
     },
 ];
 
@@ -455,6 +466,7 @@ fn servers(client: Option<&RegisteredClient>) -> Vec<RegisteredServer> {
                 known_failures: known.known_failures,
                 offered: known.offered,
                 object_lookup: known.object_lookup,
+                next_event: known.next_event,
             })
         })
         .collect()

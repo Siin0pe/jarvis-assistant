@@ -14,8 +14,7 @@ runs:
     # release data it pins (version and digests), never with the Cargo
     # manifests. Saved on `main` only, like the Rust caches: a pull request
     # restores `main`'s entry, and one that changes the script or a pin
-    # downloads again; the cache cleanup deletes an entry of `main` that a
-    # newer key supersedes.
+    # downloads again.
     - name: Restore the sherpa-onnx files
       id: restore
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

@@ -42,6 +42,7 @@ use jarvis_protocol::{
     UserDecision,
 };
 use parking_lot::Mutex;
+use tokio::sync::watch;
 
 use crate::agent::{Reviewed, Verdict};
 use crate::events::{Delivery, EventBus};
@@ -94,6 +95,9 @@ struct Inner {
     /// Held while saving: the saves run one at a time, each of the settings
     /// as they are once it holds it, so the last one written is the newest.
     saving: tokio::sync::Mutex<()>,
+    /// Bumped whenever the gate's rules or tool policies change, so a
+    /// background reader drops or refreshes its data at once (ADR-0151).
+    changes: watch::Sender<u64>,
     /// Language of the gate's notices: the answers' language (EF-03).
     language: Lang,
 }
@@ -165,6 +169,7 @@ impl PermissionGate {
                 changing: Mutex::new(()),
                 open: OpenCards::default(),
                 saving: tokio::sync::Mutex::new(()),
+                changes: watch::channel(0).0,
                 language,
             }),
         })
@@ -237,6 +242,7 @@ impl PermissionGate {
             state.folders = folders;
             Ok(())
         })?;
+        self.notify_changed();
         self.record().await;
         Ok(())
     }
@@ -252,12 +258,29 @@ impl PermissionGate {
         Ok(value)
     }
 
+    /// Signals subscribers that the gate's rules or policies changed.
+    fn notify_changed(&self) {
+        self.inner
+            .changes
+            .send_modify(|version| *version = version.wrapping_add(1));
+    }
+
     /// Assesses each call of a step on a blocking thread, on a snapshot of
     /// the state: resolving paths reads the file system, and no lock is held
     /// meanwhile. If that thread panics, nothing is reviewed, so nothing
     /// runs.
     async fn assess(&self, calls: Vec<ToolCall>, lang: Lang) -> Vec<Assessed> {
-        let state = self.inner.state.load_full();
+        self.assess_with(self.inner.state.load_full(), calls, lang)
+            .await
+    }
+
+    /// Assesses `calls` against `state`, already snapshotted by the caller.
+    async fn assess_with(
+        &self,
+        state: Arc<State>,
+        calls: Vec<ToolCall>,
+        lang: Lang,
+    ) -> Vec<Assessed> {
         let resolver = Arc::clone(&self.inner.resolver);
         let data_dir = Arc::clone(&self.inner.data_dir);
         let models_dir = Arc::clone(&self.inner.models_dir);
@@ -302,30 +325,35 @@ impl PermissionGate {
     /// Adds the « always allow » rules of the calls the user allowed;
     /// `true` when there is a new one to record.
     fn always_allow(&self, calls: &[&ToolCall]) -> bool {
-        self.change(|state| {
-            let mut added: Vec<PermissionRule> = Vec::new();
-            for rule in calls.iter().filter_map(|call| always::always_allow(call)) {
-                if !state.settings.rules.contains(&rule) && !added.contains(&rule) {
-                    added.push(rule);
-                }
-            }
-            if added.is_empty() {
-                return Ok(false);
-            }
-            for rule in added {
-                // An escaped value is always a valid glob; a failure is
-                // logged and the answer counts once.
-                match state.rules.push(rule.clone()) {
-                    Ok(()) => state.settings.rules.push(rule),
-                    Err(err) => {
-                        tracing::error!(error = %err, "an always allow rule did not compile");
+        let added = self
+            .change(|state| {
+                let mut added: Vec<PermissionRule> = Vec::new();
+                for rule in calls.iter().filter_map(|call| always::always_allow(call)) {
+                    if !state.settings.rules.contains(&rule) && !added.contains(&rule) {
+                        added.push(rule);
                     }
                 }
-            }
-            state.settings.revision = state.settings.revision.wrapping_add(1);
-            Ok::<_, Infallible>(true)
-        })
-        .unwrap_or_else(|never| match never {})
+                if added.is_empty() {
+                    return Ok(false);
+                }
+                for rule in added {
+                    // An escaped value is always a valid glob; a failure is
+                    // logged and the answer counts once.
+                    match state.rules.push(rule.clone()) {
+                        Ok(()) => state.settings.rules.push(rule),
+                        Err(err) => {
+                            tracing::error!(error = %err, "an always allow rule did not compile");
+                        }
+                    }
+                }
+                state.settings.revision = state.settings.revision.wrapping_add(1);
+                Ok::<_, Infallible>(true)
+            })
+            .unwrap_or_else(|never| match never {});
+        if added {
+            self.notify_changed();
+        }
+        added
     }
 
     /// Records the settings, off the async threads and outside the state's

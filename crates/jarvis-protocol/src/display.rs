@@ -61,6 +61,9 @@ pub struct DisplaySettings {
     /// The inner size [`DisplayMode::Windowed`] opens at; `None` is the
     /// size Jarvis is designed for.
     pub window_size: Option<PixelSize>,
+    /// Keeps what comes next off the full screen, for a shared screen
+    /// (JAR-543). It grants no right.
+    pub hide_upcoming: bool,
 }
 
 /// A screen of the computer (`display.screens`).
@@ -105,6 +108,7 @@ mod tests {
                 "screen": null,
                 "resolution": null,
                 "windowSize": null,
+                "hideUpcoming": false,
             })
         );
     }

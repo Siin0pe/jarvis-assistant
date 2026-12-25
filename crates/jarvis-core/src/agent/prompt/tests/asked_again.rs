@@ -24,6 +24,7 @@ fn after_disks(request: &str, outcome: ToolOutcome) -> Vec<ChatMessage> {
             outcome,
             undo: None,
             receipt: None,
+            awaits: None,
         }],
         ..context.turn.clone()
     })];

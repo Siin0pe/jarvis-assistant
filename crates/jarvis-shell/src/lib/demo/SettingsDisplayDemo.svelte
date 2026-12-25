@@ -7,7 +7,7 @@
   import type { DisplaySettings } from "../protocol/DisplaySettings";
   import SettingsDemo from "./SettingsDemo.svelte";
 
-  const DEFAULTS: DisplaySettings = { mode: "fullscreen", screen: null, resolution: null, windowSize: null };
+  const DEFAULTS: DisplaySettings = { mode: "fullscreen", screen: null, resolution: null, windowSize: null, hideUpcoming: false };
   /** Each case after `settings_display`, by its name. */
   const CASES: Record<string, Partial<DisplaySettings>> = {
     _borderless: { mode: "borderless", screen: "\\\\.\\DISPLAY2", resolution: { width: 1920, height: 1080 } },

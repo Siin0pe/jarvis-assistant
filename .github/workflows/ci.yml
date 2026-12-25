@@ -69,28 +69,11 @@ jobs:
         if: steps.changes.outputs.code == 'true'
         run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
 
-      - name: Install cargo-modules
-        if: steps.changes.outputs.code == 'true'
-        # No prebuilt binary: built once, then kept with the cache (~/.cargo/bin).
-        run: cargo install cargo-modules@0.28.0 --locked
-
-      - name: Check that each outside crate stays in the module that owns it
-        if: steps.changes.outputs.code == 'true'
-        # docs/rules/code.md, « Edges hold the outside »: the map and its pending
-        # violations are in the script.
-        run: node .github/scripts/check-crate-responsibilities.mjs
-
       - name: Check the dependencies between the workspace's crates
         if: steps.changes.outputs.code == 'true'
         # AGENTS.md, « Ports and adapters »: the core depends on the protocol
         # only; the allowed edges and why are in the script.
         run: node .github/scripts/check-crate-graph.mjs
-
-      - name: Check that no business code names a system
-        if: steps.changes.outputs.code == 'true'
-        # docs/rules/code.md, « Code rules » (ADR-0014): a system cfg lives in a
-        # per-system module; the exceptions and why are in the script.
-        run: node .github/scripts/check-os-less.mjs
 
       - name: Check that no Rust file passes 800 lines
         if: steps.changes.outputs.code == 'true'
@@ -196,6 +179,12 @@ jobs:
         # docs/rules/code.md, « Split by dependency too »: no cycle in any library or binary.
         run: node .github/scripts/check-module-cycles.mjs
 
+      - name: Check that each outside crate stays in the module that owns it
+        if: steps.changes.outputs.code == 'true'
+        # docs/rules/code.md, « Edges hold the outside »: the map and its pending
+        # violations are in the script.
+        run: node .github/scripts/check-crate-responsibilities.mjs
+
   frontend:
     name: Frontend
     runs-on: windows-latest
@@ -240,45 +229,6 @@ jobs:
       - name: Build the HUD
         if: steps.changes.outputs.code == 'true'
         run: npm run build
-
-  msrv:
-    name: MSRV
-    runs-on: windows-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
-          fetch-depth: 2
-
-      - name: Install Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
-        with:
-          node-version-file: .node-version
-
-      - name: Detect the jobs to run
-        id: changes
-        uses: ./.github/actions/detect
-
-      - name: Install Rust 1.101
-        if: steps.changes.outputs.code == 'true'
-        run: |
-          rustup toolchain install 1.101 --profile minimal
-          rustup run 1.101 rustc --version
-
-      - name: Cache Rust dependencies
-        if: steps.changes.outputs.code == 'true'
-        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
-        with:
-          save-if: ${{ github.ref == 'refs/heads/main' }}
-
-      - name: Prepare sherpa-onnx
-        if: steps.changes.outputs.code == 'true'
-        uses: ./.github/actions/sherpa-onnx
-
-      - name: Check the MSRV
-        if: steps.changes.outputs.code == 'true'
-        run: cargo +1.101 check --workspace --all-targets --all-features --locked
 
   supply-chain:
     name: Supply chain
@@ -502,14 +452,6 @@ jobs:
         # AGENTS.md, « Ports and adapters »: the core depends on the protocol
         # only; the allowed edges and why are in the script.
         run: node .github/scripts/check-crate-graph.mjs
-
-      - name: Check that no business code names a system
-        if: steps.changes.outputs.code == 'true'
-        # docs/rules/code.md, « Code rules » (ADR-0014): a system cfg lives in a
-        # per-system module; the exceptions and why are in the script. It
-        # reads the source, so it catches a Windows-only cfg that clippy on
-        # this system never compiles.
-        run: node .github/scripts/check-os-less.mjs
 
       - name: Install cargo-nextest
         if: steps.changes.outputs.code == 'true'

@@ -9,6 +9,7 @@ use reqwest::Url;
 use crate::known_failure::KnownFailure;
 use crate::object_lookup::ObjectLookup;
 use crate::offered::Offered;
+use crate::session::NextEventReader;
 
 /// An OAuth client registered by hand with an authorization server.
 #[derive(Clone, PartialEq, Eq)]
@@ -44,6 +45,8 @@ pub struct RegisteredServer {
     pub offered: Offered,
     /// How to read the name of an object before the permission card shows.
     pub object_lookup: Option<ObjectLookup>,
+    /// How to read the nearest upcoming item without the model.
+    pub next_event: Option<NextEventReader>,
 }
 
 impl RegisteredServer {
@@ -77,6 +80,7 @@ mod tests {
             known_failures: &[],
             offered: Offered::default(),
             object_lookup: None,
+            next_event: None,
         }
     }
 

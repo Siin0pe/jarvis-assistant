@@ -9,6 +9,7 @@ use tokio_util::sync::CancellationToken;
 use super::speech::SpeechFilter;
 use super::tool_names::ToolNames;
 use super::turn_log::TurnLog;
+use crate::sentence::Sentence;
 
 /// Drives the voice output for a single running turn.
 pub(super) struct TurnSpeech {
@@ -43,13 +44,13 @@ impl TurnSpeech {
         &mut self,
         log: &TurnLog,
         cancel: &CancellationToken,
-        sentence: &str,
+        sentence: &Sentence,
         end: u32,
     ) {
         if !self.can_speak(log, cancel) {
             return;
         }
-        let Some(text) = self.filter.speakable(sentence) else {
+        let Some(text) = self.filter.speakable_next(sentence) else {
             return;
         };
         self.say(log, text, end, None).await;

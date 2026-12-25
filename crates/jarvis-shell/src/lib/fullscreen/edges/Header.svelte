@@ -10,11 +10,13 @@
   import { focusOnMount } from "../../nav/focus";
   import type { Lang } from "../../protocol/Lang";
   import type { ModelHealth } from "../../protocol/ModelHealth";
+  import type { UpcomingItem } from "../../protocol/UpcomingItem";
   import { texts } from "../../texts";
   import { formatClock, untilNextMinute } from "./clock";
   import type { KeyHint } from "../keys";
   import CornerActions from "./CornerActions.svelte";
   import { modelLine } from "./model";
+  import Upcoming from "./Upcoming.svelte";
 
   let {
     lang,
@@ -25,6 +27,7 @@
     onreduce,
     hints = [],
     updateReady = false,
+    upcoming = null,
   }: {
     /** Jarvis's language, for the date. */
     lang: Lang;
@@ -42,6 +45,8 @@
     hints?: readonly KeyHint[];
     /** Whether a downloaded update waits: the gear carries its mark. */
     updateReady?: boolean;
+    /** What comes next, under the date; `null` shows nothing. */
+    upcoming?: UpcomingItem | null;
   } = $props();
 
   let now = $state(0);
@@ -78,6 +83,7 @@
       <span class="time num">{clock.time}</span>
       <span class="date">{clock.date}</span>
     </time>
+    <Upcoming next={upcoming} {now} {lang} />
   </div>
   <div class="end">
     <div class="actions"><CornerActions {onsettings} {onhistory} {onreduce} {hints} {updateReady} /></div>

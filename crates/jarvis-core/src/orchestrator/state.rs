@@ -355,6 +355,21 @@ impl Shared {
         self.reopen(OpenSession::resumed(session))
     }
 
+    /// The user left what a plugin waited for (« stop », a pause): the next
+    /// request is not held to it, after a restart either. A running turn is
+    /// recorded at its end.
+    pub(super) fn forget_awaited(&mut self) {
+        for turn_id in self.session.forget_awaited() {
+            if self
+                .session
+                .turn(&turn_id)
+                .is_some_and(|turn| turn.status.is_final())
+            {
+                self.record(&turn_id);
+            }
+        }
+    }
+
     /// Queues the turn `turn_id` and its session for the store: one
     /// pointer, the turn is not copied.
     fn record(&self, turn_id: &TurnId) {

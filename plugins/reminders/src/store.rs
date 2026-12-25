@@ -3,6 +3,7 @@
 
 use std::fmt::Write as _;
 
+use jarvis_protocol::{Timestamp, UpcomingItem};
 use jiff::civil::DateTime;
 
 use crate::error::RemindersError;
@@ -197,6 +198,34 @@ impl Store {
         change: Change,
         now_ms: u64,
     ) -> Result<String, RemindersError> {
+        self.change(id, change, None, now_ms)
+    }
+
+    /// [`update`](Self::update), for a delay that ends at the instant `ends`,
+    /// of which the new date of `change` is the local time, as
+    /// [`create_at`](Self::create_at).
+    ///
+    /// # Errors
+    ///
+    /// Those of [`update`](Self::update).
+    pub(crate) fn update_at(
+        &mut self,
+        id: &str,
+        change: Change,
+        ends: jiff::Timestamp,
+        now_ms: u64,
+    ) -> Result<String, RemindersError> {
+        self.change(id, change, Some(ends), now_ms)
+    }
+
+    /// Changes a reminder, to its new date or to the instant `ends`.
+    fn change(
+        &mut self,
+        id: &str,
+        change: Change,
+        ends: Option<jiff::Timestamp>,
+        now_ms: u64,
+    ) -> Result<String, RemindersError> {
         let reschedules = change.reschedules();
         let index = self
             .reminders
@@ -228,9 +257,13 @@ impl Store {
         }
         reminder.check()?;
         if reschedules {
-            to_come(&reminder, now_ms)?;
+            let ends = ends.map(model::millis).transpose()?;
+            let first = reminder.first_ms()?;
             reminder.last_rung_ms = None;
-            reminder.snoozed_until_ms = None;
+            reminder.snoozed_until_ms = ends.filter(|ends| *ends != first);
+            if reminder.snoozed_until_ms.is_none() {
+                to_come(&reminder, now_ms)?;
+            }
         }
         let after = describe(&reminder, now_ms)?;
         self.reminders[index] = reminder;
@@ -331,21 +364,25 @@ impl Store {
         Ok(due)
     }
 
-    /// The earliest occurrence among the reminders, in milliseconds since
-    /// the Unix epoch; `None` when none will ring again.
+    /// The reminder that rings first, with its time; `None` when none will
+    /// ring again.
     ///
     /// # Errors
     ///
     /// When a stored reminder's date or time zone cannot be used.
-    pub(crate) fn next_due(&self) -> Result<Option<u64>, RemindersError> {
-        let mut next = None;
+    pub(crate) fn next_up(&self) -> Result<Option<UpcomingItem>, RemindersError> {
+        let mut first: Option<(u64, &Reminder)> = None;
         for reminder in &self.reminders {
-            let occurrence = next_ms(reminder)?;
-            if let Some(occurrence) = occurrence {
-                next = Some(next.map_or(occurrence, |next: u64| next.min(occurrence)));
+            if let Some(occurrence) = next_ms(reminder)?
+                && first.is_none_or(|(at, _)| occurrence < at)
+            {
+                first = Some((occurrence, reminder));
             }
         }
-        Ok(next)
+        Ok(first.map(|(at, reminder)| UpcomingItem {
+            at_ms: Timestamp::new(at),
+            title: reminder.text.clone(),
+        }))
     }
 
     /// Records that `due` rang, unless it changed meanwhile (a snooze, a

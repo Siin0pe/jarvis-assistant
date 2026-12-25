@@ -12,7 +12,7 @@ use jarvis_protocol::{
     ToolCall, ToolCallId, ToolOutcome, ToolPolicy, ToolResult, ToolSpec, TurnId,
 };
 use serde_json::Value;
-use tokio::sync::mpsc;
+use tokio::sync::{mpsc, watch};
 use tokio_util::sync::CancellationToken;
 
 /// A tool a plugin offers, with the plugin it belongs to.
@@ -150,6 +150,24 @@ pub trait PlanGate: Send + Sync {
     /// `None` for any other call, which goes through
     /// [`review`](Self::review) in a turn. By default, none runs unseen.
     async fn unseen(&self, _call: ToolCall, _lang: Lang) -> Option<ToolCall> {
+        None
+    }
+
+    /// The call as it runs when `call` may run unasked, outside any turn:
+    /// only when a whole-tool `allow` rule (« Toujours ») covers the tool
+    /// and the gate assesses it as `Planned` without validation (ADR-0084,
+    /// ADR-0151). An argument-only rule, « Demander », « Jamais », a missing
+    /// or unknown policy, or anything that asks every time returns `None`
+    /// without opening a card. By default, none runs unasked.
+    async fn unasked(&self, _call: ToolCall) -> Option<ToolCall> {
+        None
+    }
+
+    /// Signals whenever the gate's rules or tool policies change, so a
+    /// background reader can drop an item as soon as its right is withdrawn
+    /// or read it as soon as « Toujours » is granted. `None` for a double
+    /// whose rights never change.
+    fn changes(&self) -> Option<watch::Receiver<u64>> {
         None
     }
 

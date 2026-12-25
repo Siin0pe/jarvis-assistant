@@ -60,6 +60,15 @@ impl Rules {
             rule.tool == tool && rule.argument.is_none() && rule.effect == Decision::Deny
         })
     }
+
+    /// Whether a rule allows every call of `tool` without narrowing by
+    /// argument: « Toujours » on the whole tool in « Fonctions » (ADR-0084,
+    /// ADR-0151).
+    pub(super) fn allows_whole_tool(&self, tool: &str) -> bool {
+        self.0.iter().any(|(rule, _)| {
+            rule.tool == tool && rule.argument.is_none() && rule.effect == Decision::Allow
+        })
+    }
 }
 
 /// How strongly `effect` holds against another matching rule: `deny`, then

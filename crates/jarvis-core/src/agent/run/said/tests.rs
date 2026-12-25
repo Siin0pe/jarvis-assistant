@@ -187,15 +187,101 @@ fn a_second_try_cuts_an_action_claim_and_streams_a_true_refusal() {
 
     let mut refusal = StepText::of_step(false, false, Some(Watch::ActionOnly));
     assert_eq!(refusal.feed("Je"), None);
-    assert_eq!(
-        refusal.feed(" ne peux pas.").as_deref(),
-        Some("Je ne peux pas.")
-    );
+    // It waits for another sentence or the step's end: a call would drop it.
+    assert_eq!(refusal.feed(" ne peux pas."), None);
     assert_eq!(
         refusal.finish(StepEnd::Answer),
         Ended::Kept {
             text: "Je ne peux pas.".to_owned(),
-            rest: None,
+            rest: Some("Je ne peux pas.".to_owned()),
+        }
+    );
+}
+
+/// A step of a turn where every call succeeded.
+fn after_success() -> StepText {
+    StepText::new(true).after_success(true)
+}
+
+#[test]
+fn an_announced_step_before_its_call_is_not_said() {
+    let out = play(
+        judged(),
+        &["Je char", "ge les outils nécessaires…", " Un instant."],
+        true,
+    );
+    assert_eq!(out, "");
+}
+
+#[test]
+fn a_refusal_the_answer_proves_wrong_is_not_said_in_streaming() {
+    let mut step = after_success();
+    assert_eq!(step.feed("Je charge les outils nécessaires… "), None);
+    assert_eq!(
+        step.feed("Je n'ai pas accès aux deux derniers emails… "),
+        None
+    );
+    assert_eq!(step.feed("Voici tes deux "), None);
+    assert_eq!(step.feed("derniers emails :"), None);
+    assert_eq!(
+        step.feed("\n").as_deref(),
+        Some("Voici tes deux derniers emails :\n")
+    );
+    assert_eq!(step.feed("1. Alex").as_deref(), Some("1. Alex"));
+}
+
+#[test]
+fn a_refusal_the_answer_does_not_cover_is_said() {
+    let deltas = [
+        "Je n'ai pas accès à ton agenda. ",
+        "Voici tes mails :\n",
+        "1. Alex",
+    ];
+    assert_eq!(play(after_success(), &deltas, false), deltas.concat());
+}
+
+#[test]
+fn a_refusal_is_said_when_a_call_did_not_succeed() {
+    let deltas = [
+        "Je n'ai pas accès à tes mails. ",
+        "Voici les tiens :\n",
+        "rien",
+    ];
+    assert_eq!(play(StepText::new(true), &deltas, false), deltas.concat());
+    let deltas = ["Je n'ai pas accès à tes mails. Voici tes mails :"];
+    assert_eq!(play(StepText::new(true), &deltas, false), deltas.concat());
+}
+
+#[test]
+fn a_real_answer_or_refusal_is_said_whole() {
+    for deltas in [
+        &["Je vais bien, ", "merci."][..],
+        &["Voici comment faire :\n", "ouvre le menu."],
+        &["Je vais regarder."],
+        &["Je charge les outils."],
+        &["Je ne peux pas ", "faire ça."],
+        &["Je n'ai pas accès à tes mails. ", "Connecte ton compte."],
+        &["Un instant. ", "Je vais regarder."],
+    ] {
+        assert_eq!(play(after_success(), deltas, false), deltas.concat());
+    }
+}
+
+#[test]
+fn loading_tools_is_not_said_before_an_answer() {
+    let deltas = ["Je charge les outils. ", "Il fait 12 degrés."];
+    assert_eq!(play(after_success(), &deltas, false), "Il fait 12 degrés.");
+}
+
+#[test]
+fn an_answer_cut_by_the_length_limit_keeps_its_opening() {
+    let mut step = after_success();
+    assert_eq!(step.feed("Je charge les outils. "), None);
+    assert_eq!(
+        step.finish(StepEnd::Length),
+        Ended::Kept {
+            text: "Je charge les outils. ".to_owned(),
+            rest: Some("Je charge les outils. ".to_owned()),
         }
     );
 }

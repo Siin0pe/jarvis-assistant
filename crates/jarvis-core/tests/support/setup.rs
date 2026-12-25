@@ -14,7 +14,7 @@ use tokio::sync::broadcast;
 use super::cards::FakeCards;
 use super::clock::FixedClock;
 use super::profiles::FakeProfiles;
-use crate::fakes::{self, Answer, FakeGate, FakeTools, MockChatModel};
+use crate::support::fakes::{self, Answer, FakeGate, FakeTools, MockChatModel};
 
 /// An orchestrator and what a test looks at.
 pub(crate) struct Setup<V = MockVoiceLink> {

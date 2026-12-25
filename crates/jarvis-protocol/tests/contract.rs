@@ -6,12 +6,12 @@
 use jarvis_protocol::ToolOutcome;
 use jarvis_protocol::{
     AlwaysOffer, Command, CommandOutcome, ConnectionId, ConnectionState, EVENT_TYPES, Event,
-    EventEnvelope, Hello, InstallPhase, LatencyStats, ListenState, LookMode, LookRect, ModelHealth,
-    ModelInstall, ModelProfile, ModelProfileId, ModelsFolderInfo, ModelsFolderMove,
+    EventEnvelope, Exchange, Hello, InstallPhase, LatencyStats, ListenState, LookMode, LookRect,
+    ModelHealth, ModelInstall, ModelProfile, ModelProfileId, ModelsFolderInfo, ModelsFolderMove,
     ModelsFolderState, PROTOCOL_VERSION, PermissionReason, PermissionRequest, PipeFrame, PlanId,
     PlannedCall, PluginId, PluginState, PopupId, PopupSurface, PrivacyNote, ProfileOrigin,
     ScreenLookPopup, ToolCall, ToolCallId, ToolContent, ToolPlan, ToolResult, TurnId, TurnStatus,
-    UserDecision, UserInput, VoiceEvent, check_version,
+    UpcomingItem, UserDecision, UserInput, VoiceEvent, check_version,
 };
 use jarvis_protocol::{
     Appearance, CoreSettings, HudView, Lang, Notice, NoticeId, NoticeLevel, OnboardingState,
@@ -93,6 +93,7 @@ fn events_use_spec_names() {
                         label: "Restaurer a.txt".into(),
                     }),
                     receipt: Some("Supprimé : a.txt".into()),
+                    awaits: None,
                 },
                 duration_ms: Some(jarvis_protocol::Millis::new(1_200)),
             },
@@ -224,6 +225,25 @@ fn events_use_spec_names() {
                 id: NoticeId::new("n1"),
             },
             "notice.closed",
+        ),
+        (
+            Event::UpcomingChanged {
+                next: Some(UpcomingItem {
+                    at_ms: jarvis_protocol::Timestamp::new(1_796_636_000_000),
+                    title: "Appeler Alex".into(),
+                }),
+            },
+            "upcoming.changed",
+        ),
+        (
+            Event::SessionChanged {
+                exchanges: vec![Exchange {
+                    turn_id: TurnId::new("t1"),
+                    request: Some("Quelle heure est-il ?".into()),
+                    answer: "Il est 9 h 30.".into(),
+                }],
+            },
+            "session.changed",
         ),
         (
             Event::PopupShown {

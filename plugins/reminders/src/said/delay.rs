@@ -58,6 +58,32 @@ const BEFORE_TIMER: &[&str] = &[
     "met", "moi", "lance", "démarre", "set", "start",
 ];
 
+/// Words that add time to a running timer or take some off.
+const CHANGES: &[&str] = &[
+    "ajoute", "ajoutez", "ajouter", "rajoute", "rajoutez", "rajouter", "retire", "retirez",
+    "retirer", "enlève", "enlevez", "enlever", "add", "remove", "more", "less", "extra",
+];
+
+/// Words that say so in pairs: « cinq minutes de plus ». « Plus tard » is none.
+const CHANGE_PAIRS: &[[&str; 2]] = &[
+    ["de", "plus"],
+    ["en", "plus"],
+    ["de", "moins"],
+    ["en", "moins"],
+];
+
+/// Whether `said`, normalized, adds time or takes some off, so its duration is
+/// not the whole new one.
+pub(super) fn adds_or_removes(said: &str) -> bool {
+    let words = words(said);
+    words.iter().any(|word| CHANGES.contains(&word.as_str()))
+        || words.windows(2).any(|pair| {
+            CHANGE_PAIRS
+                .iter()
+                .any(|[first, second]| pair[0] == *first && pair[1] == *second)
+        })
+}
+
 /// The longest number read: a delay past a year is a date.
 const LONGEST: i64 = 9_999;
 

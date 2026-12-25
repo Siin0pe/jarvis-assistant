@@ -16,7 +16,7 @@
 id = "jarvis.study"
 name = "Révisions"
 description = "Lit tes cours, écrit une fiche et des exercices corrigés, te fait réviser par un quiz oral et garde tes fiches question-réponse à revoir."
-version = "0.1.0"
+version = "0.1.1"
 api = "1"
 icon = "book"
 # The user turns it on: it reads course files and writes documents.
