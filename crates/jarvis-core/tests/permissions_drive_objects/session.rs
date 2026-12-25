@@ -7,7 +7,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use async_trait::async_trait;
 use jarvis_core::{
-    EventBus, ObjectReader, OwnFolders, PermissionGate, PlanFacts, PlanGate, ToolRegistry, Verdict,
+    EventBus, ObjectReader, OwnFolders, PermissionGate, PlanFacts, PlanGate, Reviewed,
+    ToolRegistry, Verdict,
 };
 use jarvis_protocol::{
     CallObject, Lang, McpSession, PermissionReason, PermissionSettings, PluginId, ProcessExit,
@@ -39,6 +40,7 @@ pub(crate) const DRIVE_TOOLS: &[&str] = &[
 pub(crate) enum LookupMode {
     Named(String),
     Unknown,
+    Unneeded,
     Hold {
         reached: Arc<Notify>,
         token: Arc<Mutex<Option<CancellationToken>>>,
@@ -102,6 +104,7 @@ impl McpSession for DriveSession {
         match &self.mode {
             LookupMode::Named(name) => CallObject::Named(name.clone()),
             LookupMode::Unknown => CallObject::Unknown,
+            LookupMode::Unneeded => CallObject::Unneeded,
             LookupMode::Hold { reached, token } => {
                 *token.lock() = Some(cancel.clone());
                 reached.notify_one();
@@ -174,11 +177,11 @@ pub(crate) fn call(plugin: &str, id: &str, tool: &str, arguments: Value) -> Tool
     }
 }
 
-pub(crate) async fn review_one(
+pub(crate) async fn review_many(
     gate: &PermissionGate,
-    tool_call: ToolCall,
+    tool_calls: Vec<ToolCall>,
     cancel: &CancellationToken,
-) -> Verdict {
+) -> Vec<Reviewed> {
     let (named, settings, off) = (HashMap::new(), HashMap::new(), HashMap::new());
     let facts = PlanFacts {
         lang: Lang::Fr,
@@ -187,7 +190,16 @@ pub(crate) async fn review_one(
         plugins_off: &off,
         named: &named,
     };
-    gate.review(&TurnId::new("t1"), vec![tool_call], &facts, cancel)
+    gate.review(&TurnId::new("t1"), tool_calls, &facts, cancel)
+        .await
+}
+
+pub(crate) async fn review_one(
+    gate: &PermissionGate,
+    tool_call: ToolCall,
+    cancel: &CancellationToken,
+) -> Verdict {
+    review_many(gate, vec![tool_call], cancel)
         .await
         .pop()
         .expect("one verdict")

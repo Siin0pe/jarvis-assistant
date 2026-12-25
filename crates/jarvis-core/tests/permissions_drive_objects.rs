@@ -37,7 +37,8 @@ use permissions::{
     DATA, INSTALLATION, MODELS, Paths, Saved, allowing, decide, next_card, whole, with_rules,
 };
 use session::{
-    DRIVE_TOOLS, DriveSession, LOOKUP_TOOLS, LookupMode, call, policy, review_one, wired_gate,
+    DRIVE_TOOLS, DriveSession, LOOKUP_TOOLS, LookupMode, call, policy, review_many, review_one,
+    wired_gate,
 };
 
 #[tokio::test]
@@ -390,4 +391,58 @@ async fn gmail_send_card_and_agenda_calls_remain_unchanged() {
     assert_eq!(lookups.load(Ordering::SeqCst), 0);
     decide(&gate, &plan, UserDecision::AllowOnce, Vec::new()).await;
     review.await.unwrap();
+}
+
+#[tokio::test]
+async fn a_lookup_returning_unneeded_fails_closed_with_no_card() {
+    let drive = DriveSession::new(DRIVE_TOOLS, LookupMode::Unneeded, LOOKUP_TOOLS);
+    let (gate, _reg, mut events, _saved) =
+        wired_gate(permissions::settings(), drive, "mcp:drive").await;
+    let verdict = review_one(
+        &gate,
+        call("mcp:drive", "c1", "trash_file", json!({ "fileId": "f1" })),
+        &CancellationToken::new(),
+    )
+    .await;
+    assert!(matches!(verdict, Verdict::Refuse { .. }));
+    assert!(events.try_recv().is_err(), "no card published");
+}
+
+#[tokio::test]
+async fn cancelling_a_lookup_publishes_no_card_for_sibling_steps() {
+    let reached = Arc::new(Notify::new());
+    let drive = DriveSession::new(
+        DRIVE_TOOLS,
+        LookupMode::Hold {
+            reached: Arc::clone(&reached),
+            token: Arc::new(Mutex::new(None)),
+        },
+        LOOKUP_TOOLS,
+    );
+    let (gate, _reg, mut events, _saved) =
+        wired_gate(permissions::settings(), drive, "mcp:drive").await;
+    let cancel = CancellationToken::new();
+    let cancel_after = cancel.clone();
+    let stopper = tokio::spawn(async move {
+        reached.notified().await;
+        cancel_after.cancel();
+    });
+    let reviewed = review_many(
+        &gate,
+        vec![
+            call(
+                "mcp:drive",
+                "c1",
+                "create_file",
+                json!({ "title": "Note.txt" }),
+            ),
+            call("mcp:drive", "c2", "trash_file", json!({ "fileId": "f1" })),
+        ],
+        &cancel,
+    )
+    .await;
+    stopper.await.unwrap();
+    assert_eq!(reviewed.len(), 2);
+    assert!(reviewed.iter().all(|one| matches!(one.verdict, Verdict::Refuse { .. })));
+    assert!(events.try_recv().is_err(), "no ghost plan or card");
 }

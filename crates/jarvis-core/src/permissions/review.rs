@@ -212,33 +212,38 @@ impl PermissionGate {
         };
         let mut kept_planned = Vec::with_capacity(planned.len());
         let mut kept_said = Vec::with_capacity(said.len());
-        for (mut item, spoken) in planned.drain(..).zip(said.drain(..)) {
+        let mut cancelled = false;
+        for (item, spoken) in planned.drain(..).zip(said.drain(..)) {
+            if cancelled {
+                refuse_call(
+                    reviewed,
+                    item.call,
+                    "the turn ended before the user answered".to_owned(),
+                );
+                continue;
+            }
             if !item.needs_validation {
                 kept_planned.push(item);
                 kept_said.push(spoken);
                 continue;
             }
-            let lookup_tool = reader.lookup_tool(&item.call);
-            if lookup_tool.is_some_and(|tool| self.inner.state.load().rules.refuses_tool(tool)) {
-                item.call.decision = Some(Decision::Deny);
-                reviewed.push(Reviewed {
-                    call: item.call,
-                    verdict: Verdict::Refuse {
-                        reason: "the file could not be named because reading its metadata is set \
-                                 to Never (Jamais)"
-                            .to_owned(),
-                    },
-                });
+            let Some(lookup_tool) = reader.lookup_tool(&item.call) else {
+                kept_planned.push(item);
+                kept_said.push(spoken);
+                continue;
+            };
+            if self.inner.state.load().rules.refuses_tool(lookup_tool) {
+                refuse_call(
+                    reviewed,
+                    item.call,
+                    "the file could not be named because reading its metadata is set to Never \
+                     (Jamais)"
+                        .to_owned(),
+                );
                 continue;
             }
-            if lookup_tool.is_some()
-                && let Some(reason) = drive_card::invalid_share(&item.call)
-            {
-                item.call.decision = Some(Decision::Deny);
-                reviewed.push(Reviewed {
-                    call: item.call,
-                    verdict: Verdict::Refuse { reason },
-                });
+            if let Some(reason) = drive_card::invalid_share(&item.call) {
+                refuse_call(reviewed, item.call, reason);
                 continue;
             }
             let lookup_cancel = cancel.child_token();
@@ -252,34 +257,35 @@ impl PermissionGate {
                 found = reader.object(turn_id, &item.call, lookup_cancel) => Ok(found),
             };
             match outcome {
-                Ok(CallObject::Unneeded) => {
-                    kept_planned.push(item);
-                    kept_said.push(spoken);
-                }
                 Ok(CallObject::Named(name)) => {
                     objects.insert(item.call.id.clone(), name);
                     kept_planned.push(item);
                     kept_said.push(spoken);
                 }
-                Ok(CallObject::Unknown) => {
-                    item.call.decision = Some(Decision::Deny);
-                    reviewed.push(Reviewed {
-                        call: item.call,
-                        verdict: Verdict::Refuse {
-                            reason: "the file could not be named before asking the user, so the \
-                                     action was refused"
-                                .to_owned(),
-                        },
-                    });
+                // `lookup_tool` already required a name from the server:
+                // `Unneeded` (e.g. connection detached mid-review) fails closed.
+                Ok(CallObject::Unknown | CallObject::Unneeded) => {
+                    refuse_call(
+                        reviewed,
+                        item.call,
+                        "the file could not be named before asking the user, so the action was \
+                         refused"
+                            .to_owned(),
+                    );
                 }
                 Err(reason) => {
-                    item.call.decision = Some(Decision::Deny);
-                    reviewed.push(Reviewed {
-                        call: item.call,
-                        verdict: Verdict::Refuse {
-                            reason: reason.to_owned(),
-                        },
-                    });
+                    refuse_call(reviewed, item.call, reason.to_owned());
+                    if cancel.is_cancelled() {
+                        cancelled = true;
+                        for kept in kept_planned.drain(..) {
+                            refuse_call(
+                                reviewed,
+                                kept.call,
+                                "the turn ended before the user answered".to_owned(),
+                            );
+                        }
+                        kept_said.clear();
+                    }
                 }
             }
         }
@@ -287,4 +293,12 @@ impl PermissionGate {
         *said = kept_said;
         objects
     }
+}
+
+fn refuse_call(reviewed: &mut Vec<Reviewed>, mut call: ToolCall, reason: String) {
+    call.decision = Some(Decision::Deny);
+    reviewed.push(Reviewed {
+        call,
+        verdict: Verdict::Refuse { reason },
+    });
 }
