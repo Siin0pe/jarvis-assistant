@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <title>Mes notes</title>
+    <link rel="stylesheet" href="window.css" />
+    <script type="module" src="window.js"></script>
+  </head>
+  <body>
+    <main>
+      <section class="editor" aria-labelledby="editor-title">
+        <h3 id="editor-title">Nouvelle note</h3>
+        <label class="field">
+          <span id="body-label">Texte</span>
+          <textarea id="body" rows="3" maxlength="4000"></textarea>
+        </label>
+        <div class="actions">
+          <button id="save" type="button" class="primary">Ajouter</button>
+          <button id="cancel" type="button" hidden>Annuler</button>
+        </div>
+      </section>
+      <label class="field">
+        <span id="search-label">Chercher dans les notes</span>
+        <input id="search" type="search" autocomplete="off" />
+      </label>
+      <p id="status" class="status" role="status" aria-live="polite"></p>
+      <h2 id="list-title" class="visually-hidden">Mes notes</h2>
+      <ul id="list" class="list" aria-labelledby="list-title"></ul>
+      <p id="more" class="muted" hidden></p>
+    </main>
+  </body>
+</html>

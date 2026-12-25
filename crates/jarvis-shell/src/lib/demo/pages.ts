@@ -21,6 +21,7 @@ import { popupSamples } from "./popups";
 import OrbDemo from "./orb/OrbDemo.svelte";
 import OrbStatesDemo from "./orb/OrbStatesDemo.svelte";
 import ReducedDemo from "./ReducedDemo.svelte";
+import SettingsConnectionDemo from "./SettingsConnectionDemo.svelte";
 import SettingsDemo from "./SettingsDemo.svelte";
 import SettingsListeningDemo from "./SettingsListeningDemo.svelte";
 import SettingsMissingDemo from "./SettingsMissingDemo.svelte";
@@ -28,14 +29,20 @@ import SettingsVoiceDemo from "./SettingsVoiceDemo.svelte";
 import SettingsWaylandDemo from "./SettingsWaylandDemo.svelte";
 import SettingsRulesDemo from "./SettingsRulesDemo.svelte";
 import SettingsPrivacyDemo from "./SettingsPrivacyDemo.svelte";
+import SettingsMemoryEditDemo from "./SettingsMemoryEditDemo.svelte";
+import SettingsContextDemo from "./SettingsContextDemo.svelte";
 import SettingsRestartDemo from "./SettingsRestartDemo.svelte";
 import SettingsRuleRemovalDemo from "./SettingsRuleRemovalDemo.svelte";
 import SettingsThemeDemo from "./SettingsThemeDemo.svelte";
 import SettingsUpdatesDemo from "./SettingsUpdatesDemo.svelte";
+import SettingsWaitingDemo from "./SettingsWaitingDemo.svelte";
 import { SETTINGS_SECTIONS } from "../nav/screen";
 import FileChangeDemo from "./FileChangeDemo.svelte";
 import ScreenLookDemo from "./ScreenLookDemo.svelte";
 import TokensPage from "./TokensPage.svelte";
+
+/** The screens of the search for a service, in the window that adds a connection. */
+const SEARCH_DEMOS = ["_searching", "_found", "_unofficial", "_servers", "_none", "_unreachable"];
 
 /** Demo pages, by `?demo=` name. */
 export const demoPages: Partial<Record<string, Component>> = {
@@ -55,14 +62,25 @@ export const demoPages: Partial<Record<string, Component>> = {
   // The listening commands, their keys and the automatic pause.
   settings_listening: SettingsListeningDemo,
   settings_listening_wayland: SettingsWaylandDemo,
+  // The window that adds a connection, a screen at a time, in each theme.
+  ...Object.fromEntries(
+    ["", "_rights", "_address", "_waiting", "_ready", ...SEARCH_DEMOS].flatMap((screen) =>
+      ["", "_light"].map((theme) => [`settings_connection${screen}${theme}`, SettingsConnectionDemo]),
+    ),
+  ),
+  // A memory being corrected.
+  settings_memory_edit: SettingsMemoryEditDemo,
   // « Fonctions » on the rules of « Fichiers », one taken off, and « Confidentialité ».
   settings_rules: SettingsRulesDemo,
   settings_rule_removal: SettingsRuleRemovalDemo,
   settings_privacy: SettingsPrivacyDemo,
   // « Général » at « Relancer l'accueil ».
+  settings_context: SettingsContextDemo,
   settings_restart: SettingsRestartDemo,
   // The update found, downloaded and ready.
   settings_updates: SettingsUpdatesDemo,
+  // The settings with the waiting layer (approval card, notice and answer line).
+  settings_waiting: SettingsWaitingDemo,
   // The light theme turned on and off, on each section.
   settings_theme: SettingsThemeDemo,
   ...Object.fromEntries(SETTINGS_SECTIONS.map((section) => [`settings_theme_${section}`, SettingsThemeDemo])),
@@ -112,6 +130,9 @@ export const demoPages: Partial<Record<string, Component>> = {
   // The files' window opened from the bar.
   files_window: FunctionWindowDemo,
   files_window_light: FunctionWindowDemo,
+  // The notes' window opened from the bar.
+  notes_window: FunctionWindowDemo,
+  notes_window_light: FunctionWindowDemo,
   // The revision cards' window, in each theme.
   function_window_study: FunctionWindowDemo,
   function_window_study_light: FunctionWindowDemo,

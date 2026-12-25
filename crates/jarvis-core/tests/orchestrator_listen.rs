@@ -144,7 +144,7 @@ async fn goodbye_closes_the_conversation_and_the_next_wake_opens_a_new_one() {
 #[tokio::test]
 async fn the_commands_publish_each_new_state() {
     let mut s = setup(vec![says(&["Un."])], FakeTools::new(&[]), false);
-    let turn_id = s.orchestrator.submit(ask("a")).await;
+    let turn_id = s.orchestrator.submit(ask("a")).await.unwrap();
     until_ended(&mut s.events, &turn_id).await;
     let typed = s.orchestrator.session().id;
 
@@ -187,7 +187,7 @@ async fn in_a_pause_a_transcript_never_cuts_the_answer_a_barge_in_does() {
     );
     let _listener = s.orchestrator.listen().unwrap();
     wake(&s.orchestrator, &mut s.events).await;
-    let turn_id = s.orchestrator.submit(ask("résume le mail")).await;
+    let turn_id = s.orchestrator.submit(ask("résume le mail")).await.unwrap();
     while !matches!(next(&mut s.events).await.event, Event::TurnDelta { .. }) {}
     s.orchestrator
         .try_handle(Command::ListenPause)

@@ -3,7 +3,8 @@
 //! `turn.submit`, `turn.interrupt`, `speech.stop`, `voice.output`,
 //! `voice.ptt`, `profile.list`, `profile.select`, `listen.wake`,
 //! `listen.pause`, `listen.stop`, `history.list`, `history.get`,
-//! `history.resume`, `history.delete`, `memory.list`, `memory.forget`,
+//! `history.resume`, `history.delete`, `memory.list`, `memory.update`,
+//! `memory.forget`,
 //! `memory.clear`, `settings.get`, `settings.update`, `audio.devices`,
 //! `voice.list`, `voice.test`, `theme.select`, `hud.show`, `tool.run`.
 
@@ -11,7 +12,7 @@ use std::sync::Arc;
 
 use jarvis_protocol::{
     Command, CommandError, CommandOutcome, Event, ModelHealth, ModelProfileId, RequestedAction,
-    UserInput, WakeSource,
+    TurnId, UserInput, WakeSource,
 };
 
 use super::Orchestrator;
@@ -50,9 +51,7 @@ impl Orchestrator {
             Command::TurnSubmit { text } => match self.typed_answer(&text).await {
                 Some(outcome) => outcome,
                 None => match self.model_ready() {
-                    Ok(()) => CommandOutcome::TurnStarted {
-                        turn_id: self.submit(UserInput::Text { text }).await,
-                    },
+                    Ok(()) => started(self.submit(UserInput::Text { text }).await),
                     Err(error) => CommandOutcome::Rejected { error },
                 },
             },
@@ -73,23 +72,7 @@ impl Orchestrator {
                 profiles: self.profiles.all(),
                 active: self.profiles.active().name,
             },
-            Command::ProfileSelect { profile } => {
-                // Checked first: a mistyped name never cuts the answer in
-                // progress. A real switch ends the running turn, as any new
-                // request does.
-                if self.moving() {
-                    CommandOutcome::Rejected {
-                        error: crate::models_move::moving_error(),
-                    }
-                } else if self.has_profile(&profile) {
-                    self.interrupt_current().await;
-                    accepted(self.profiles.select(&profile).await)
-                } else {
-                    CommandOutcome::Rejected {
-                        error: CommandError::UnknownProfile { profile },
-                    }
-                }
-            }
+            Command::ProfileSelect { profile } => self.select_profile(profile).await,
             // A GGUF file the user brought: checked and recorded,
             // not chosen; `profile.select` chooses it. Adding one ends no
             // turn: the model in use does not change.
@@ -121,9 +104,10 @@ impl Orchestrator {
                 limit,
             } => self.history_list(query, after, limit).await,
             Command::HistoryGet { session_id } => self.history_get(session_id).await,
-            // The memory (EF-29): listed and erased whether it is on
-            // or off.
+            // The memory (EF-29): listed, corrected and erased whether it
+            // is on or off.
             Command::MemoryList { after, limit } => self.memory.list(after, limit).await,
+            Command::MemoryUpdate { id, content } => self.memory.update(id, content).await,
             Command::MemoryForget { id } => self.memory.forget(id).await,
             Command::MemoryClear => self.memory.clear().await,
             Command::SettingsGet => CommandOutcome::Settings {
@@ -165,6 +149,28 @@ impl Orchestrator {
         Ok(outcome)
     }
 
+    /// `profile.select`. Checked first: a mistyped name never cuts the answer
+    /// in progress. A real switch ends the running turn, as any new request
+    /// does.
+    async fn select_profile(&self, profile: ModelProfileId) -> CommandOutcome {
+        if self.moving() {
+            CommandOutcome::Rejected {
+                error: crate::models_move::moving_error(),
+            }
+        } else if self.has_profile(&profile) {
+            // Held until the switch is accepted: no install starts in
+            // between.
+            match self.interrupt_for_change().await {
+                Ok(_running) => accepted(self.profiles.select(&profile).await),
+                Err(error) => CommandOutcome::Rejected { error },
+            }
+        } else {
+            CommandOutcome::Rejected {
+                error: CommandError::UnknownProfile { profile },
+            }
+        }
+    }
+
     /// `tool.run`: a read the gate lets run unseen runs at once and its
     /// result is the answer; any other call is a turn that runs it,
     /// reviewed by the gate and announced like any other. Neither asks the
@@ -197,9 +203,7 @@ impl Orchestrator {
             plugin_id: action.plugin_id.clone(),
             text: label,
         };
-        CommandOutcome::TurnStarted {
-            turn_id: self.start_with(input, None, None, Some(action)).await,
-        }
+        started(self.start_with(input, None, None, Some(action)).await)
     }
 
     /// Whether `config.toml` has the profile `name`.
@@ -219,6 +223,13 @@ impl Orchestrator {
             ) => Err(CommandError::ModelUnavailable),
             Some(ModelHealth::Ready | ModelHealth::Degraded { .. }) | None => Ok(()),
         }
+    }
+}
+
+fn started(result: Result<TurnId, CommandError>) -> CommandOutcome {
+    match result {
+        Ok(turn_id) => CommandOutcome::TurnStarted { turn_id },
+        Err(error) => CommandOutcome::Rejected { error },
     }
 }
 

@@ -7,8 +7,8 @@ use std::time::Duration;
 
 use jarvis_protocol::{Lang, TurnId};
 use jarvis_voice::{
-    AudioOutput, OutputError, Priority, Speaker, SpeakerSettings, Speech, SystemPriority,
-    ThreadPriority, TtsEngine, TtsError,
+    AudioOutput, OutputError, Priority, Speaker, Speech, SystemPriority, ThreadPriority, TtsEngine,
+    TtsError,
 };
 use tokio_util::sync::CancellationToken;
 
@@ -55,7 +55,6 @@ fn the_synthesis_and_playback_threads_are_raised() {
     let speaker = Speaker::start(
         Box::new(Engine(sender.clone())),
         Box::new(Output(sender)),
-        &SpeakerSettings::default(),
         std::sync::Arc::new(jarvis_voice::clock::SystemClock::start()),
         |_| {},
     )

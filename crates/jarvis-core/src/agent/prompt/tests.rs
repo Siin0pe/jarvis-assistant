@@ -133,6 +133,19 @@ fn asks_for_brief_spoken_answers_in_the_turn_language() {
 }
 
 #[test]
+fn says_tony_stark_created_jarvis_in_each_language() {
+    for lang in [Lang::Fr, Lang::En] {
+        let mut context = context();
+        context.turn.lang = lang;
+        let prompt = system_prompt(&context, &[], &[], &[], &[]).unwrap();
+        assert!(
+            prompt.contains("\nTony Stark created you, never a company.\n"),
+            "{prompt}"
+        );
+    }
+}
+
+#[test]
 fn forbids_writing_a_tool_name_in_the_answer() {
     for lang in [Lang::Fr, Lang::En] {
         let mut context = context();

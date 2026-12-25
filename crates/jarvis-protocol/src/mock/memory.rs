@@ -4,7 +4,7 @@ use parking_lot::Mutex;
 
 use crate::history::PageSize;
 use crate::ids::MemoryId;
-use crate::memory::{MemoryCursor, MemoryItem, MemoryKind, MemoryPage, MemoryStore};
+use crate::memory::{MemoryCursor, MemoryItem, MemoryKind, MemoryPage, MemoryRewrite, MemoryStore};
 use crate::traits::StoreError;
 
 use super::refusal::Refusal;
@@ -114,6 +114,32 @@ impl MemoryStore for MockMemoryStore {
         items.truncate(limit);
         let next = items.last().filter(|_| more).map(MemoryCursor::after);
         Ok(MemoryPage { items, total, next })
+    }
+
+    fn item(&self, id: &MemoryId) -> Result<Option<MemoryItem>, StoreError> {
+        self.refusal.check(StoreError::Read)?;
+        Ok(self
+            .items
+            .lock()
+            .iter()
+            .find(|item| &item.id == id)
+            .cloned())
+    }
+
+    fn update(&self, id: &MemoryId, content: &str) -> Result<MemoryRewrite, StoreError> {
+        self.refusal.check(StoreError::Write)?;
+        let mut kept = self.items.lock();
+        let Some(at) = kept.iter().position(|item| &item.id == id) else {
+            return Ok(MemoryRewrite::Unknown);
+        };
+        if kept
+            .iter()
+            .any(|item| item.content == content && &item.id != id)
+        {
+            return Ok(MemoryRewrite::Duplicate);
+        }
+        content.clone_into(&mut kept[at].content);
+        Ok(MemoryRewrite::Done)
     }
 
     fn forget(&self, id: &MemoryId) -> Result<bool, StoreError> {

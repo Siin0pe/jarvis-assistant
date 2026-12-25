@@ -80,7 +80,15 @@ limit: PageSize, } | { "type": "memory.forget",
 /**
  * The item.
  */
-id: MemoryId, } | { "type": "memory.clear" } | { "type": "voice.set_mode", 
+id: MemoryId, } | { "type": "memory.update", 
+/**
+ * The item.
+ */
+id: MemoryId, 
+/**
+ * Its new text.
+ */
+content: string, } | { "type": "memory.clear" } | { "type": "voice.set_mode", 
 /**
  * The new mode.
  */
@@ -221,7 +229,11 @@ folder: JarvisFolder, } | { "type": "connection.list" } | { "type": "connection.
 /**
  * The address of its MCP endpoint.
  */
-url: ConnectionUrl, } | { "type": "connection.add", 
+url: ConnectionUrl, } | { "type": "connection.search", 
+/**
+ * The service's name (« Notion »).
+ */
+service: ConnectionText, } | { "type": "connection.search_cancel" } | { "type": "connection.add", 
 /**
  * Its name, as the user knows it.
  */

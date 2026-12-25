@@ -11,8 +11,8 @@ use std::time::{Duration, Instant};
 use jarvis_protocol::Lang;
 use jarvis_voice::Speaker;
 use tts::{
-    Entry, FIRST, Log, PATIENCE, SECOND, STOP_BUDGET, ended, heard, played, sentence, speaker,
-    speaker_with, started, synthesized, turn, wait_for,
+    Entry, FIRST, Log, PATIENCE, SECOND, STOP_BUDGET, ended, heard, played, speaker, speaker_with,
+    started, synthesized, turn, wait_for,
 };
 
 const NEXT: &str = "Une nouvelle réponse, après la coupure.";
@@ -22,7 +22,6 @@ const NEXT: &str = "Une nouvelle réponse, après la coupure.";
 fn speaker_holding(held: &'static str) -> (Speaker, Log, Receiver<()>, Sender<()>) {
     let (release, released) = mpsc::channel::<()>();
     let (speaker, log, woken) = speaker_with(
-        0,
         Box::new(move |text| {
             if text == held && released.recv_timeout(PATIENCE).is_err() {
                 // The test failed before releasing the engine.
@@ -35,7 +34,7 @@ fn speaker_holding(held: &'static str) -> (Speaker, Log, Receiver<()>, Sender<()
 
 #[test]
 fn stop_cuts_the_sound_within_100_ms_and_nothing_plays_after() {
-    let (speaker, log, woken) = speaker(0);
+    let (speaker, log, woken) = speaker();
     // Ten seconds of sound, then a sentence already synthesized and queued.
     let ten_seconds = "x".repeat(10_000);
     speaker
@@ -66,7 +65,7 @@ fn stop_cuts_the_sound_within_100_ms_and_nothing_plays_after() {
 /// over it: the stop still cuts the sentence playing.
 #[test]
 fn stop_cuts_a_turn_already_ended_by_the_core() {
-    let (speaker, log, woken) = speaker(0);
+    let (speaker, log, woken) = speaker();
     let ten_seconds = "x".repeat(10_000);
     speaker
         .speak(ten_seconds.clone(), turn("a"), Lang::Fr)
@@ -87,7 +86,7 @@ fn stop_cuts_a_turn_already_ended_by_the_core() {
 /// next turn's sentences are.
 #[test]
 fn a_sentence_of_a_stopped_turn_is_dropped_but_a_new_turn_speaks() {
-    let (speaker, log, woken) = speaker(0);
+    let (speaker, log, woken) = speaker();
     speaker
         .speak(FIRST.to_owned(), turn("a"), Lang::Fr)
         .unwrap();
@@ -121,7 +120,7 @@ fn a_sentence_of_a_stopped_turn_is_dropped_but_a_new_turn_speaks() {
 /// sentences stay silent, even after a second stop.
 #[test]
 fn a_stopped_turn_stays_silent_until_its_end() {
-    let (speaker, log, woken) = speaker(0);
+    let (speaker, log, woken) = speaker();
     speaker
         .speak(FIRST.to_owned(), turn("a"), Lang::Fr)
         .unwrap();
@@ -153,31 +152,6 @@ fn a_stopped_turn_stays_silent_until_its_end() {
     );
 }
 
-/// A short sentence held for the next one is dropped by the stop: the
-/// turn's end does not speak it.
-#[test]
-fn stop_drops_a_held_short_sentence() {
-    let (speaker, log, woken) = speaker(15);
-    speaker
-        .speak("Oui.".to_owned(), turn("a"), Lang::Fr)
-        .unwrap();
-    speaker.stop();
-    speaker.end_turn(turn("a")).unwrap();
-    speaker.speak(NEXT.to_owned(), turn("b"), Lang::Fr).unwrap();
-    speaker.end_turn(turn("b")).unwrap();
-    let entries = wait_for(&log, &woken, &ended("b"));
-    assert_eq!(
-        entries,
-        [
-            synthesized(NEXT),
-            started("b"),
-            sentence("b", 0),
-            played(NEXT),
-            ended("b"),
-        ]
-    );
-}
-
 /// The audio of a sentence whose synthesis was under way at the stop comes
 /// late: it is dropped, and its turn sends no event.
 #[test]
@@ -198,7 +172,7 @@ fn late_audio_of_a_cancelled_sentence_is_dropped() {
 /// A stop with nothing to say changes nothing for the next turn.
 #[test]
 fn stop_while_silent_sends_no_event() {
-    let (speaker, log, woken) = speaker(0);
+    let (speaker, log, woken) = speaker();
     speaker.stop();
     speaker.speak(NEXT.to_owned(), turn("b"), Lang::Fr).unwrap();
     speaker.end_turn(turn("b")).unwrap();
@@ -210,7 +184,7 @@ fn stop_while_silent_sends_no_event() {
 /// interleaving, nothing of the stopped turn plays once `stop` returned.
 #[test]
 fn nothing_of_the_stopped_turn_plays_after_stop_returns() {
-    let (speaker, log, woken) = speaker(0);
+    let (speaker, log, woken) = speaker();
     let speaker = std::sync::Arc::new(speaker);
     let sender = {
         let speaker = std::sync::Arc::clone(&speaker);

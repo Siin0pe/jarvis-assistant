@@ -240,7 +240,10 @@ describe("the answer", () => {
     expect(request.getAttribute("role")).toBe("region");
     expect(request.getAttribute("aria-label")).toBe("Ta demande");
     expect(request.textContent).toMatch(/^« Bon alors écoute, .* cet après-midi \? »$/);
-    expect(request.nextElementSibling).toBe(find(root, ".answer"));
+    expect(request.parentElement?.nextElementSibling).toBe(find(root, ".answer").parentElement);
+    // Each box's own frame draws its keyboard focus (`style.test.ts`).
+    expect(request.parentElement?.classList).toContain("frame");
+    expect(find(root, ".answer").parentElement?.classList).toContain("frame");
     expect(request.contains(find(root, ".answer"))).toBe(false);
   });
 
@@ -318,6 +321,13 @@ describe("the keyboard entry", () => {
     find<HTMLFormElement>(root, "form").requestSubmit();
     await vi.waitFor(() => expect(root.querySelector("[role=alert]")?.textContent).toBe("Le modèle n'est pas prêt : réessaie dans un instant."));
     expect(find<HTMLInputElement>(root, "input").value).toBe("a");
+  });
+
+  it("says that Jarvis is updating", async () => {
+    const { root } = mountComposer(null, { status: "rejected", error: { code: "update_installing" } });
+    key(document.body, { key: "a" });
+    find<HTMLFormElement>(root, "form").requestSubmit();
+    await vi.waitFor(() => expect(root.querySelector("[role=alert]")?.textContent).toBe("Jarvis se met à jour : réessaie dans un instant."));
   });
 
   it("cannot be opened or sent while the model cannot answer", async () => {

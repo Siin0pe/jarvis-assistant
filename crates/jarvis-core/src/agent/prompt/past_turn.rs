@@ -9,6 +9,7 @@ use jarvis_protocol::{
 };
 
 use super::messages::{assistant, input_text, user};
+use super::numbers;
 
 /// What a past call answered, as the model reads it: never what the tool
 /// gave, which is out of date, may be long, and would let an id or an
@@ -26,7 +27,7 @@ pub(super) fn push(messages: &mut Vec<ChatMessage>, turn: &Turn) {
     match &turn.input {
         UserInput::Notice { text, .. } => messages.push(assistant(text)),
         input @ (UserInput::Text { .. } | UserInput::Voice { .. } | UserInput::Action { .. }) => {
-            messages.push(user(input_text(input)));
+            messages.push(user(&numbers::plain(input_text(input), turn.lang)));
             push_calls(messages, turn);
             if !turn.output.is_empty() {
                 messages.push(assistant(&turn.output));

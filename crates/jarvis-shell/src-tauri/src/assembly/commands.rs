@@ -32,6 +32,7 @@ impl Jarvis {
                 &self.updates,
                 &self.plugins,
                 &self.connections,
+                &self.search,
             ],
             command,
         )

@@ -387,6 +387,18 @@ export const RESPONSIBILITIES = [
   },
   {
     pkg: "jarvis-system",
+    crate: "fend_core",
+    module: "jarvis_system::calculate",
+    reason: "the calculations, checked before the library reads them",
+  },
+  {
+    pkg: "jarvis-system",
+    crate: "rust_decimal",
+    module: "jarvis_system::calculate",
+    reason: "the rounding of a result, which the calculator's library gets wrong",
+  },
+  {
+    pkg: "jarvis-system",
     crate: "sysinfo",
     module: "jarvis_system::readings",
     reason: "the disks, processor, memory and programs the model asks about",
@@ -412,7 +424,7 @@ export const RESPONSIBILITIES = [
     pkg: "jarvis-bench",
     crate: "sherpa_onnx",
     module: "jarvis_bench",
-    reason: "docs/architecture.md: the bench replays models through sherpa-onnx",
+    reason: "docs/architecture.md: the version of sherpa-onnx under the recognizer, written in the bench's reports",
   },
   {
     pkg: "jarvis-bench",

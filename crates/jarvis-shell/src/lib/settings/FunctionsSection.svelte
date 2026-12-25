@@ -13,9 +13,12 @@
   // turned off (ADR-0095): the page says the first, and asks first for the
   // second. The connections of `connection.list` follow the plugins
   // (ADR-0102), each with its state from the store; « Ajouter une
-  // connexion » opens the window that adds one.
+  // connexion » opens the window that adds one, whose « Essayer » leaves for
+  // the conversation.
   import { untrack } from "svelte";
   import type { Send } from "../bridge/send";
+  import type { Navigator } from "../nav/navigator.svelte";
+  import { FULLSCREEN } from "../nav/screen";
   import type { Command } from "../protocol/Command";
   import type { CommandOutcome } from "../protocol/CommandOutcome";
   import type { ConnectionId } from "../protocol/ConnectionId";
@@ -41,10 +44,12 @@
   let {
     hud,
     send,
+    nav,
     opened,
   }: {
     hud: HudState;
     send: Send;
+    nav: Pick<Navigator, "open">;
     /** The plugin whose page shows first, when the screen names one. */
     opened?: PluginId;
   } = $props();
@@ -179,6 +184,12 @@
   function added(info: ConnectionInfo): void {
     listedConnections = [...listedConnections.filter((one) => one.connection.id !== info.connection.id), info];
     chosen = info.connection.id;
+  }
+
+  /** Shows a connection's page, reading the list again for one added since. */
+  function shown(connectionId: ConnectionId): void {
+    choose(connectionId);
+    if (!listedConnections.some((info) => info.connection.id === connectionId)) void loadConnections();
   }
 
   /** Reads the permissions; `false` when they could not be read. */
@@ -356,7 +367,16 @@
   </div>
 {/if}
 {#if adding}
-  <ConnectionDialog connections={hud.connections} {send} onadded={added} onclose={() => (adding = false)} />
+  <ConnectionDialog
+    {connections}
+    states={hud.connections}
+    {send}
+    reducedMotion={hud.settings?.reducedMotion}
+    onadded={added}
+    onshow={shown}
+    onconversation={() => nav.open(FULLSCREEN)}
+    onclose={() => (adding = false)}
+  />
 {/if}
 
 <style>

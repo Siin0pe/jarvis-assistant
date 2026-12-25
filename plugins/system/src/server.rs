@@ -12,6 +12,7 @@ use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use tokio_util::sync::CancellationToken;
 
+use crate::calculate::calculate;
 use crate::clock::time;
 use crate::error::SystemError;
 use crate::launch::{open_app, open_folder};
@@ -30,6 +31,12 @@ struct NoArgs {}
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct TimeArgs {
     time_zone: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ExpressionArgs {
+    expression: String,
 }
 
 #[derive(Deserialize)]
@@ -57,6 +64,8 @@ struct PathArgs {
 enum SystemTool {
     #[serde(rename = "system.time")]
     Time,
+    #[serde(rename = "system.calculate")]
+    Calculate,
     #[serde(rename = "system.disks")]
     Disks,
     #[serde(rename = "system.machine")]
@@ -112,6 +121,21 @@ fn tools() -> Vec<Tool> {
                     json!({ "timeZone": {
                         "type": "string",
                         "description": "Only for another place: its IANA time zone.",
+                    } }),
+                ),
+                SystemTool::Calculate => (
+                    "Work out a calculation exactly: arithmetic, a percentage, a conversion of \
+                     units, cups and spoons included. Call it for every calculation, even an easy one, and never count \
+                     yourself. It knows no currency rate. \
+                     Example: \"combien font 17,5 % de 2 349,90 ?\" → \
+                     {\"expression\":\"17.5% of 2349.90\"}; \
+                     \"80 kilos en livres ?\" → {\"expression\":\"80 kg to pounds\"}.",
+                    json!({ "expression": {
+                        "type": "string",
+                        "description": "Numbers with a point and no space, units in English: \
+                                        \"1250 / 7\", \"2349 * 1.2\" to add 20%, \
+                                        \"3 feet 5 inches to cm\", \
+                                        \"437 km / (5 hours) to km/h\", \"20 °C to °F\".",
                     } }),
                 ),
                 SystemTool::Disks => (
@@ -178,6 +202,9 @@ fn run(
                 .time_zone
                 .as_deref(),
         ),
+        SystemTool::Calculate => {
+            calculate(&parse_json_object::<ExpressionArgs>(arguments)?.expression)
+        }
         SystemTool::Disks => parse_json_object::<NoArgs>(arguments).map(|_none| disks())?,
         SystemTool::Machine => parse_json_object::<NoArgs>(arguments).map(|_none| machine())?,
         SystemTool::Programs => parse_json_object::<NoArgs>(arguments).map(|_none| programs())?,

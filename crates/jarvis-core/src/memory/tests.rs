@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use jarvis_protocol::mock::MockMemoryStore;
-use jarvis_protocol::{Lang, MemoryId, MemoryPage, TurnId};
+use jarvis_protocol::{Lang, MEMORY_ITEM_MAX_BYTES, MemoryId, MemoryPage, MemoryRewrite, TurnId};
 use parking_lot::Condvar;
 use tokio::sync::Notify;
 
@@ -224,6 +224,14 @@ impl MemoryStore for HeldStore {
         self.inner.list(after, limit)
     }
 
+    fn item(&self, id: &MemoryId) -> Result<Option<MemoryItem>, StoreError> {
+        self.inner.item(id)
+    }
+
+    fn update(&self, id: &MemoryId, content: &str) -> Result<MemoryRewrite, StoreError> {
+        self.inner.update(id, content)
+    }
+
     fn forget(&self, id: &MemoryId) -> Result<bool, StoreError> {
         self.inner.forget(id)
     }
@@ -424,4 +432,35 @@ async fn a_clear_waits_for_a_keep_registered_while_it_waits() {
         [],
         "the keep that waited wrote after the clear"
     );
+}
+
+/// A correction waits for the keeps asked before it: one writing the old
+/// text behind it would bring that text back.
+#[tokio::test]
+async fn a_correction_waits_for_the_keeps_asked_before_it() {
+    use std::task::Poll;
+
+    let store = Arc::new(MockMemoryStore::new());
+    let memory = Arc::new(Memory::new(store.clone()));
+    memory
+        .remember_preference("sois bref".to_owned(), jarvis_protocol::Timestamp::new(1))
+        .await
+        .unwrap();
+    let id = store.items()[0].id.clone();
+    let release = Arc::new(Notify::new());
+    let held = Arc::clone(&release);
+    memory.keep_after(
+        async move { held.notified().await },
+        &SessionId::new("s1"),
+        &[turn("t1", text("sois bref"), TurnStatus::Done, 2)],
+    );
+
+    let mut update = std::pin::pin!(memory.update(id, "sois précis".to_owned()));
+    let first = std::future::poll_fn(|cx| Poll::Ready(update.as_mut().poll(cx))).await;
+    assert!(first.is_pending(), "the correction waits for the keep");
+
+    release.notify_one();
+    assert_eq!(update.await, CommandOutcome::Accepted);
+    let contents: Vec<String> = store.items().into_iter().map(|item| item.content).collect();
+    assert_eq!(contents, ["sois précis"]);
 }

@@ -33,6 +33,7 @@ mod config;
 mod confirmation;
 mod direct;
 mod first_launch;
+mod interrupt;
 mod pending_wait;
 mod ports;
 mod profile_switch;
@@ -52,8 +53,8 @@ mod voices;
 mod wait;
 
 pub use config::OrchestratorConfig;
-pub use ports::{Cards, OrchestratorPorts, Profiles, SpokenAnswer};
-use running::Running;
+pub use ports::{BetweenAnswers, Cards, OrchestratorPorts, Profiles, SpokenAnswer};
+use running::{Running, Slot};
 use state::Shared;
 pub use state::TurnMeasures;
 
@@ -83,7 +84,7 @@ pub struct Orchestrator {
     plugins: PluginLink,
     bus: EventBus,
     shared: Arc<Mutex<Shared>>,
-    running: tokio::sync::Mutex<Option<Running>>,
+    running: tokio::sync::Mutex<Slot>,
     /// The last turn's hush token, cancelled by `speech.stop`: its wait is
     /// no longer said aloud. Read without waiting for `running`, which a
     /// turn being replaced holds.
@@ -152,7 +153,7 @@ impl Orchestrator {
             plugins: PluginLink::default(),
             bus,
             shared: Arc::new(Mutex::new(shared)),
-            running: tokio::sync::Mutex::new(None),
+            running: tokio::sync::Mutex::default(),
             hush: Mutex::new(CancellationToken::new()),
             settings_write: Arc::default(),
             ptt: tokio::sync::Mutex::new(()),
@@ -167,39 +168,12 @@ impl Orchestrator {
     /// Starts a turn for `input` (`turn.submit`), after interrupting the
     /// running one. Returns at once with the turn's id; its events follow
     /// on the bus.
-    pub async fn submit(&self, input: UserInput) -> TurnId {
-        self.start(input, None).await
-    }
-
-    /// Interrupts `turn_id` if it is the running turn (`turn.interrupt`),
-    /// and returns once its `turn.ended` is published. A turn of this
-    /// session already over is accepted and nothing happens.
     ///
     /// # Errors
     ///
-    /// [`CommandError::UnknownTurn`] when this session never had that turn.
-    pub async fn interrupt(&self, turn_id: &TurnId) -> Result<(), CommandError> {
-        let mut running = self.running.lock().await;
-        if let Some(current) = running.take_if(|current| &current.turn_id == turn_id) {
-            self.stop(current).await;
-            return Ok(());
-        }
-        if self.shared.lock().knows(turn_id) {
-            Ok(())
-        } else {
-            Err(CommandError::UnknownTurn {
-                turn_id: turn_id.clone(),
-            })
-        }
-    }
-
-    /// Silences the current answer without stopping the turn
-    /// (`speech.stop`): the voice (§6.1, 100 ms), and the spoken wait
-    /// announcement of the turn that was speaking, which stays unsaid.
-    pub async fn stop_speech(&self) {
-        let hush = self.hush.lock().clone();
-        self.voice.stop().await;
-        hush.cancel();
+    /// [`CommandError::UpdateInstalling`] while an update is installed.
+    pub async fn submit(&self, input: UserInput) -> Result<TurnId, CommandError> {
+        self.start(input, None).await
     }
 
     /// The listening state (`listen.state`).
@@ -323,25 +297,32 @@ impl Orchestrator {
         &self,
         input: UserInput,
         speech_end_ms: Option<jarvis_protocol::Timestamp>,
-    ) -> TurnId {
+    ) -> Result<TurnId, CommandError> {
         self.start_with(input, speech_end_ms, None, None).await
     }
 
     /// [`start`](Self::start), with `instruction` added to the system
     /// prompt of this turn only (« plus court »), or `action`, the one call
-    /// the turn runs without the model (`tool.run`).
+    /// the turn runs without the model (`tool.run`). Refused while an update
+    /// is installed, before anything changes.
     async fn start_with(
         &self,
         input: UserInput,
         speech_end_ms: Option<jarvis_protocol::Timestamp>,
         instruction: Option<&'static str>,
         action: Option<RequestedAction>,
-    ) -> TurnId {
+    ) -> Result<TurnId, CommandError> {
         // Held while one turn replaces another: the wait inside is the end
         // of an interrupted turn, which the engine bounds (200 ms, ADR-0016).
         let mut running = self.running.lock().await;
-        if let Some(previous) = running.take() {
+        if running.installing() {
+            return Err(CommandError::UpdateInstalling);
+        }
+        if let Some(previous) = running.take_turn() {
             self.stop(previous).await;
+        } else if matches!(*running, Slot::Installing(_)) {
+            // The turn before a failed install may still be sounding.
+            self.voice.stop().await;
         }
         let profile = self.profiles.active();
         let mut context = self.shared.lock().begin(input, profile, speech_end_ms);
@@ -397,83 +378,23 @@ impl Orchestrator {
             tools: self.plugins.spoken_tools(),
         };
         let task = relay.spawn(stream, seen, span);
-        *running = Some(Running {
+        *running = Slot::Turn(Running {
             turn_id: turn_id.clone(),
             started_at_ms,
             cancel: cancel.drop_guard(),
             task,
         });
-        turn_id
+        Ok(turn_id)
     }
 
     /// The id of the turn that runs, `None` once it ended: an ended turn
-    /// stays in `running` until the next one replaces it.
+    /// stays in `running` until the next one, or an install, replaces it.
     async fn running_turn(&self) -> Option<TurnId> {
         self.running
             .lock()
             .await
-            .as_ref()
-            .filter(|current| current.is_live())
+            .live_turn()
             .map(|current| current.turn_id.clone())
-    }
-
-    /// Interrupts whatever turn runs (barge-in, « stop », a profile
-    /// switch). With no turn running, still stops the voice: the end of an
-    /// answer may still be playing.
-    async fn interrupt_current(&self) {
-        drop(self.interrupt_held().await);
-    }
-
-    /// « stop », its speech ended at `said_at_ms`: interrupts the turn said
-    /// over, as [`interrupt_current`](Self::interrupt_current)
-    /// does. A turn that started after it answers a later request, typed or
-    /// said, and goes on: its transcript can come once that turn runs (the
-    /// end of the utterance, a short word read again).
-    async fn interrupt_said(&self, said_at_ms: jarvis_protocol::Timestamp) {
-        let mut running = self.running.lock().await;
-        if running
-            .as_ref()
-            .is_some_and(|current| current.started_at_ms > said_at_ms)
-        {
-            tracing::debug!("stop said ahead of the running turn, the turn goes on");
-            return;
-        }
-        match running.take() {
-            Some(current) => self.stop(current).await,
-            None => self.voice.stop().await,
-        }
-    }
-
-    /// Interrupts whatever turn runs, as [`interrupt_current`](Self::interrupt_current)
-    /// does, and keeps the running lock: no turn starts until the caller,
-    /// which changes the session, drops it.
-    async fn interrupt_held(&self) -> tokio::sync::MutexGuard<'_, Option<Running>> {
-        let mut running = self.running.lock().await;
-        match running.take() {
-            Some(current) => self.stop(current).await,
-            None => self.voice.stop().await,
-        }
-        running
-    }
-
-    /// Cancels a turn, stops the voice, and waits for the turn's end.
-    ///
-    /// The voice is stopped at once (speech stops within 100 ms, spec
-    /// §6.1), and once more when the turn has ended: a sentence handed over
-    /// just as the token was cancelled is cut too.
-    async fn stop(&self, running: Running) {
-        let Running {
-            turn_id,
-            cancel,
-            task,
-            ..
-        } = running;
-        cancel.disarm().cancel();
-        self.voice.stop().await;
-        if let Err(err) = task.await {
-            tracing::warn!(turn_id = %turn_id.as_str(), error = %err, "turn task failed");
-        }
-        self.voice.stop().await;
     }
 }
 

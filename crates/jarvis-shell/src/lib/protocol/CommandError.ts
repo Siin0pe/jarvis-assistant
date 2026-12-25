@@ -65,7 +65,7 @@ failure: ConnectionFailure, } | { "code": "unknown_memory_item",
 /**
  * The item.
  */
-id: MemoryId, } | { "code": "unknown_session", 
+id: MemoryId, } | { "code": "memory_item_exists" } | { "code": "unknown_session", 
 /**
  * The session.
  */
@@ -129,7 +129,7 @@ maxMib: Mib, } | { "code": "voice_unavailable",
 /**
  * Why, for the user.
  */
-reason: string, } | { "code": "model_unavailable" } | { "code": "models_folder_failed", 
+reason: string, } | { "code": "model_unavailable" } | { "code": "update_installing" } | { "code": "models_folder_failed", 
 /**
  * Why.
  */

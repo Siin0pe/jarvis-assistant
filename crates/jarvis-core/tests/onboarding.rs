@@ -124,6 +124,7 @@ fn setup(stored: Option<OnboardingProgress>) -> Setup {
         name: model.to_owned(),
         download_bytes: jarvis_protocol::Bytes::new(1_000 * (u64::try_from(index).unwrap() + 1)),
         vram_mib: jarvis_protocol::Mib::new(1_000),
+        context_bytes_per_token: jarvis_protocol::Bytes::new(17_408),
         card_gib: jarvis_protocol::Gib::new(4 * (u32::try_from(index).unwrap() + 1)),
         strength,
         fits: true,

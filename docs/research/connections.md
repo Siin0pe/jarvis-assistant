@@ -4,14 +4,14 @@ Checked on 2026-12-14 against the publishers' pages and the servers' code. Resea
 
 ## Google's MCP servers
 
-| | Google Agenda | Gmail |
-|---|---|---|
-| Endpoint, every tool | `https://calendarmcp.googleapis.com/mcp/v1` | `https://gmailmcp.googleapis.com/mcp/v1` |
-| Endpoint, no form elicitation | `https://calendarmcp.googleapis.com/mcp/v1self` | `https://gmailmcp.googleapis.com/mcp/v1self` |
-| Read tools | `get_event`, `list_calendars`, `list_events`, `search_events`, `suggest_time` | `get_message`, `get_thread`, `search_threads`, `get_draft`, `list_drafts`, `list_labels`, `list_filters` |
-| Change tools on `/mcp/v1self` | `create_event`, `update_event`, `respond_to_event` | `create_draft`, `update_draft`, the label tools, `create_filter`, the spam tools, the trash tools |
-| Only on `/mcp/v1` | `delete_event` | `send_message`, `reply`, `forward`, `apply_sensitive_message_label`, `apply_sensitive_thread_label` |
-| APIs to enable | `calendar-json.googleapis.com`, `calendarmcp.googleapis.com` | `gmail.googleapis.com`, `gmailmcp.googleapis.com` |
+| | Google Agenda | Gmail | Google Drive |
+|---|---|---|---|
+| Endpoint, every tool | `https://calendarmcp.googleapis.com/mcp/v1` | `https://gmailmcp.googleapis.com/mcp/v1` | `https://drivemcp.googleapis.com/mcp/v1` |
+| Endpoint, no form elicitation | `https://calendarmcp.googleapis.com/mcp/v1self` | `https://gmailmcp.googleapis.com/mcp/v1self` | `https://drivemcp.googleapis.com/mcp/v1self` |
+| Read tools | `get_event`, `list_calendars`, `list_events`, `search_events`, `suggest_time` | `get_message`, `get_thread`, `search_threads`, `get_draft`, `list_drafts`, `list_labels`, `list_filters` | `search_files`, `list_recent_files`, `get_file_metadata`, `read_file_content` (offered; shared drives, permissions and revisions omitted) |
+| Change tools on `/mcp/v1self` | `create_event`, `update_event`, `respond_to_event` | `create_draft`, `update_draft`, the label tools, `create_filter`, the spam tools, the trash tools | `create_file`, `copy_file`, `update_file`, `trash_file` (offered; downloads, uploads, comments and access requests omitted) |
+| Only on `/mcp/v1` | `delete_event` | `send_message`, `reply`, `forward`, `apply_sensitive_message_label`, `apply_sensitive_thread_label` | `share_file` |
+| APIs to enable | `calendar-json.googleapis.com`, `calendarmcp.googleapis.com` | `gmail.googleapis.com`, `gmailmcp.googleapis.com` | `drive.googleapis.com`, `drivemcp.googleapis.com` |
 
 - Confirmed: generally available since 2026-11-24 ([Workspace Updates](https://workspaceupdates.googleblog.com/2026/11/mcp-servers-cli-standardized-usage-tiers-now-available.html)). The tools and the two endpoints are on [mcp-server-tools](https://developers.google.com/workspace/guides/mcp-server-tools). `/mcp/v1self` is the « fallback self-mode toolset endpoint for MCP hosts and clients that don't support form elicitation », which « omits tools that always require interactive approval under default policy ». Gmail on that endpoint can write a draft but never send it. The catalogue uses `/mcp/v1` since [ADR-0122](../decisions/ADR-0122-mail-sent-after-a-card.md).
 - Confirmed on 2026-12-22 against both servers: `server/discover` answers and lists 2026-07-28, the version whose `input_required` carries the approval ([mcp-elicitation](https://developers.google.com/workspace/guides/mcp-elicitation)). Its choices are `ALLOW_ONCE`, `DENY_ONCE` and lasting ones; a mail to one's own address, a draft and reads on a personal account ask none.
@@ -28,6 +28,8 @@ Checked on 2026-12-14 against the publishers' pages and the servers' code. Resea
 | `gmail.send` | Sensitive |
 | `gmail.labels` | Non-sensitive |
 | Agenda scopes (`calendar.events`, `calendar.events.readonly`, `calendar.calendarlist.readonly`, `calendar.events.freebusy`) | Not labelled on [Calendar's page](https://developers.google.com/workspace/calendar/api/auth). The [sensitive scope page](https://developers.google.com/identity/protocols/oauth2/production-readiness/sensitive-scope-verification) gives « reading events stored in Google Calendar » as a sensitive example; none is listed as restricted. |
+| `drive.readonly`, `drive` ([Drive scopes](https://developers.google.com/workspace/drive/api/guides/api-specific-auth)) | Restricted (`drive` is not asked by Jarvis, [ADR-0145](../decisions/ADR-0145-google-drive-and-object-lookup.md)) |
+| `drive.file` ([Drive scopes](https://developers.google.com/workspace/drive/api/guides/api-specific-auth)) | Non-sensitive: only creates new files and modifies files created or opened with the app |
 
 - Confirmed: reading Gmail is restricted. A project that offers it to any user needs restricted scope verification: brand verification (a public home page, a privacy policy on the same domain, domains verified in Search Console), a demo video and a reason for each scope. It is verified again every year ([restricted-scope-verification](https://developers.google.com/identity/protocols/oauth2/production-readiness/restricted-scope-verification), [answer 13463073](https://support.google.com/cloud/answer/13463073)). On top of that, « every app that requests access to Google users' restricted data and has the ability to access data from or through a third-party server » passes a CASA security assessment by an assessor Google approves, at least every 12 months. Sensitive scope verification « can take up to 10 days »; the restricted one « several weeks ».
 - Caution: the assessor's fee is not on Google's current pages. An older Google page gives « $500 to $4,500 USD » ([developers.google.com/health/app-verification](https://developers.google.com/health/app-verification)).
@@ -48,9 +50,9 @@ Checked on 2026-12-14 against the publishers' pages and the servers' code. Resea
 Jarvis's maintainers do this once for the official builds ([ADR-0121](../decisions/ADR-0121-google-client-of-jarvis.md)), with an account of the project: its contact address is shown to every user who signs in. They publish the app as External instead of step 3, then keep the client's id and secret in the repository's secrets `JARVIS_GOOGLE_CLIENT_ID` and `JARVIS_GOOGLE_CLIENT_SECRET`. A developer who builds Jarvis from its sources follows the steps below for their own account, and sets the two variables before building. Agents never create the project nor its keys.
 
 1. In the [Google Cloud console](https://console.cloud.google.com/), create a project (IAM & Admin, Create a Project).
-2. Enable the Google Calendar API and the Calendar MCP API for Agenda, the Gmail API and the Gmail MCP API for Gmail (APIs & Services, Library). Personal mode enables them itself.
+2. Enable the Google Calendar API and the Calendar MCP API for Agenda, the Gmail API and the Gmail MCP API for Gmail, and the Google Drive API and the Drive MCP API for Drive (APIs & Services, Library). Personal mode enables them itself.
 3. In Google Auth Platform, choose the Personal mode audience: only your account will sign in, with no verification by Google.
-4. In Data Access, add the scopes: for Agenda `calendar.events`, `calendar.events.readonly`, `calendar.calendarlist.readonly` and `calendar.events.freebusy`; for Gmail `gmail.readonly`, `gmail.compose` and `gmail.modify`, plus `gmail.settings.basic` to create filters.
+4. In Data Access, add the scopes: for Agenda `calendar.events`, `calendar.events.readonly`, `calendar.calendarlist.readonly` and `calendar.events.freebusy`; for Gmail `gmail.readonly`, `gmail.compose` and `gmail.modify`, plus `gmail.settings.basic` to create filters; for Drive `drive.readonly` and `drive.file`.
 5. In Clients, create a client of type « Desktop app » (Personal mode offers it for a client that signs in through a loopback redirect, as Jarvis does; to prototype with the sign-in), choose « Use this client for an AI-powered agent » ([configure-mcp-servers](https://developers.google.com/workspace/guides/configure-mcp-servers)), then give its client id and its secret to the build. Google treats a desktop app's secret as public: « desktop apps are public clients and cannot keep secrets confidential » ([native-app](https://developers.google.com/identity/protocols/oauth2/native-app)). Its terms still forbid it in public code.
 
 To offer Gmail to other people from one project, the project's owner asks for verification in Google Auth Platform (Verification Center) after publishing the app as External. This needs a public home page and privacy policy on a domain they own, verified in Search Console, a demo video of the sign-in, a reason for each restricted scope, then the CASA assessment by an approved assessor, renewed every year.

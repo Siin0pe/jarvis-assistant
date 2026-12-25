@@ -9,8 +9,9 @@
 
 use jarvis_protocol::{PermissionReason, ToolAccess, ToolPolicy, ToolSpec};
 
-/// The words of a tool that cannot be taken back.
-const IRREVERSIBLE: [&str; 4] = ["send", "reply", "forward", "delete"];
+/// The words of a tool that cannot be taken back or exposes data to others
+/// (ADR-0122, ADR-0145).
+const IRREVERSIBLE: [&str; 6] = ["send", "reply", "forward", "delete", "share", "trash"];
 
 /// Why `tool`, a connection's, asks.
 pub(super) fn reason(tool: &str) -> PermissionReason {
@@ -58,17 +59,28 @@ mod tests {
     }
 
     #[test]
-    fn a_tool_that_sends_or_deletes_is_asked_each_time() {
+    fn a_tool_that_sends_shares_or_deletes_is_asked_each_time() {
         for tool in [
             "send_message",
             "sendMail",
             "reply",
             "forward",
             "delete_event",
+            "share_file",
+            "trash_file",
+            "trash_message",
+            "trash_thread",
         ] {
             assert!(reason(tool).this_time_only(), "{tool}");
         }
-        for tool in ["create_draft", "get_message", "label_thread"] {
+        for tool in [
+            "create_draft",
+            "get_message",
+            "label_thread",
+            "create_file",
+            "copy_file",
+            "update_file",
+        ] {
             assert!(!reason(tool).this_time_only(), "{tool}");
         }
     }

@@ -90,6 +90,13 @@ fn commands_use_spec_names() {
             "memory.forget",
         ),
         (Command::MemoryClear, "memory.clear"),
+        (
+            Command::MemoryUpdate {
+                id: MemoryId::new("m1"),
+                content: "mets du jazz".into(),
+            },
+            "memory.update",
+        ),
         (Command::SpeechStop, "speech.stop"),
         (
             Command::ToolRun {
@@ -121,6 +128,13 @@ fn commands_use_spec_names() {
         ),
         (Command::ConnectionList, "connection.list"),
         (Command::ConnectionCatalogue, "connection.catalogue"),
+        (
+            Command::ConnectionSearch {
+                service: ConnectionText::new("Notion").unwrap(),
+            },
+            "connection.search",
+        ),
+        (Command::ConnectionSearchCancel, "connection.search_cancel"),
         (
             Command::ConnectionInspect { url: url() },
             "connection.inspect",
@@ -348,8 +362,11 @@ const fn variant(command: &Command) -> usize {
         Command::ModelsFolderCheck { .. } => 60,
         Command::ModelsFolderMove { .. } => 61,
         Command::ModelsFolderCancel => 62,
+        Command::ConnectionSearch { .. } => 63,
+        Command::ConnectionSearchCancel => 64,
+        Command::MemoryUpdate { .. } => 65,
     }
 }
 
 /// How many commands [`variant`] numbers.
-const COMMANDS: usize = 63;
+const COMMANDS: usize = 66;

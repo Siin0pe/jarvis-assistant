@@ -30,7 +30,7 @@ async fn stopped_first(then: Answer) -> (Setup, TurnId) {
     // Its task goes on once the handle is dropped, until the orchestrator is.
     drop(s.orchestrator.listen().unwrap());
     wake(&s.orchestrator, &mut s.events).await;
-    let first = s.orchestrator.submit(ask("résume le mail")).await;
+    let first = s.orchestrator.submit(ask("résume le mail")).await.unwrap();
     while !matches!(next(&mut s.events).await.event, Event::TurnDelta { .. }) {}
     s.voice.emit(said("Stop.", Lang::Fr));
     let ended = until_ended(&mut s.events, &first).await;
@@ -62,7 +62,11 @@ fn spoken_for(s: &Setup, turn: &TurnId) -> Vec<String> {
 async fn a_request_typed_after_a_stop_is_answered_and_spoken_to_the_end() {
     let (mut s, _) = stopped_first(says(&["Il est midi. ", "Bonne journée."])).await;
 
-    let next_turn = s.orchestrator.submit(ask("quelle heure est-il")).await;
+    let next_turn = s
+        .orchestrator
+        .submit(ask("quelle heure est-il"))
+        .await
+        .unwrap();
     let ended = until_ended(&mut s.events, &next_turn).await;
     assert_eq!(status(&ended), Some(TurnStatus::Done));
     assert_eq!(
@@ -104,7 +108,11 @@ async fn a_request_said_after_a_stop_is_answered_and_spoken_to_the_end() {
 #[tokio::test]
 async fn a_stop_heard_once_the_next_turn_runs_leaves_that_turn_alone() {
     let (mut s, _) = stopped_first(Answer::Hang(text(&["Il est"]))).await;
-    let next_turn = s.orchestrator.submit(ask("quelle heure est-il")).await;
+    let next_turn = s
+        .orchestrator
+        .submit(ask("quelle heure est-il"))
+        .await
+        .unwrap();
     while !matches!(next(&mut s.events).await.event, Event::TurnDelta { .. }) {}
     let stops = s.voice.stops();
 

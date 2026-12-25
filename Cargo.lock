@@ -198,6 +198,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "arrayvec"
+version = "0.7.9"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "47a64a0fd06e123e9e3cf3ad01432af17dcab8185e8023edcf184fe696f9675d"
+
+[[package]]
 name = "async-broadcast"
 version = "0.7.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -563,6 +569,30 @@ dependencies = [
  "futures-io",
  "futures-lite",
  "piper",
+]
+
+[[package]]
+name = "borsh"
+version = "1.9.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8a1f4a482976d8fcdf7c3077aace5d52caadd1a736cd79dbceeb339a934c6706"
+dependencies = [
+ "borsh-derive",
+ "bytes",
+ "cfg_aliases",
+]
+
+[[package]]
+name = "borsh-derive"
+version = "1.9.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b1a69e8200f49ed7aa75b19107fae0a78aaf87356cb2383f959e4933a22f44c5"
+dependencies = [
+ "once_cell",
+ "proc-macro-crate",
+ "proc-macro2",
+ "quote",
+ "syn 3.0.10",
 ]
 
 [[package]]
@@ -1948,6 +1978,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "fend-core"
+version = "1.5.9"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7bf10938a7681e32b5b7d82ada720a04837f120e671c1e653309053e92c9e1e2"
+
+[[package]]
 name = "field-offset"
 version = "0.3.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3225,6 +3261,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "jarvis-notes"
+version = "0.1.0-beta.11"
+dependencies = [
+ "dirs 7.0.0",
+ "jarvis-plugins",
+ "jarvis-protocol",
+ "jarvis-protocol-derive",
+ "jiff 1.1.0",
+ "rmcp",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-util",
+ "unicode-normalization",
+]
+
+[[package]]
 name = "jarvis-office"
 version = "0.1.0-beta.11"
 dependencies = [
@@ -3268,10 +3323,12 @@ dependencies = [
  "parking_lot 0.13.0",
  "reqwest",
  "rmcp",
+ "serde",
  "serde_json",
  "tokio",
  "tokio-util",
  "tracing",
+ "url",
 ]
 
 [[package]]
@@ -3455,11 +3512,14 @@ name = "jarvis-system"
 version = "0.1.0-beta.11"
 dependencies = [
  "bytesize",
+ "fend-core",
  "jarvis-desktop",
  "jarvis-protocol",
  "jarvis-protocol-derive",
  "jiff 1.1.0",
+ "regex",
  "rmcp",
+ "rust_decimal",
  "serde",
  "serde_json",
  "sysinfo",
@@ -3486,7 +3546,6 @@ dependencies = [
  "num2words",
  "parking_lot 0.13.0",
  "pocket-tts",
- "proptest",
  "rtrb",
  "rubato",
  "rustix",
@@ -5904,6 +5963,23 @@ checksum = "7ebdcf690caa87fbe286387def857714dd5582121df5bc1e985cbc8bba3bbb7b"
 dependencies = [
  "log",
  "rusqlite",
+]
+
+[[package]]
+name = "rust_decimal"
+version = "1.43.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7653272e75dcac41dc199fbea6f5797633994fafd339943c06c9af16bf29cd3a"
+dependencies = [
+ "arrayvec",
+ "borsh",
+ "bytes",
+ "num-traits",
+ "rand 0.8.8",
+ "rand 0.9.5",
+ "serde",
+ "serde_json",
+ "wasm-bindgen",
 ]
 
 [[package]]

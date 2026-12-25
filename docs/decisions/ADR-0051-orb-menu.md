@@ -2,7 +2,7 @@
 
 - Status: Proposed
 - Date: 2026-12-08
-- Ticket: JAR-188 (after JAR-186's tray icon, JAR-148's window that grows)
+- Tickets: JAR-188, JAR-460 (the voice cut and restored) (after JAR-186's tray icon, JAR-148's window that grows)
 - Supplements: [ADR-0044](ADR-0044-hud-windows-per-system.md)'s windows and
   [ADR-0048](ADR-0048-tray-icon-per-system.md)'s menu, with the reduced window's own
 
@@ -39,7 +39,8 @@ is drawn by the orb's page, which already has the one command that reaches the c
      for the card and the notices (`fit.ts`): the menu sits
      above the orb in `.content`, right-aligned, and the window's bottom right
      corner stays.
-2. **The items are the tray icon's** (JAR-186), and each is a protocol command:
+2. **The items are the tray icon's** (JAR-186) and Jarvis's voice, cut or restored
+   (JAR-460), and each is a protocol command:
    - « Ouvrir en plein écran » and « Réglages » send `hud.show` (`fullscreen`,
      `settings`), which the core publishes as `ui.show`; the main window follows it
      and comes back, as it does from the tray.
@@ -48,13 +49,18 @@ is drawn by the orb's page, which already has the one command that reaches the c
      the tray's item does.
    - « Arrêter la voix » sends `speech.stop`, which silences the answer without
      stopping the turn.
+   - « Couper le son » and « Rétablir le son », which the tray's menu does not have,
+     follow the core's `voice.output` and send it: the answers to come are written
+     only, or read aloud again (EF-14), as with the full screen's button and the
+     settings' switch. The item shows once the core said that value.
    - « Quitter Jarvis » calls Tauri's core `app.exit` (`@tauri-apps/api/app`'s
      `exit`), i.e. `AppHandle::exit(0)`, the path the tray's item runs: `run_return`
      returns, `run` stops the core and writes the last log lines. No Tauri app
      command is added; the orb's capability grants `core:app:allow-exit` for it.
 3. **The orb's window may send those commands and no more**: `hud_windows::may_send`
    keeps a closed list (visibility, a notice, a card, `hud.show` of the full
-   screen or the settings with no page, `listen.pause`, `listen.wake`, `speech.stop`). Nothing that starts a turn, runs a
+   screen or the settings with no page, `listen.pause`, `listen.wake`, `speech.stop`,
+   `voice.output`). Nothing that starts a turn, runs a
    tool or interrupts one is reachable from the reduced window.
 4. **The keyboard opens and works the menu**: a right click (`contextmenu`), the Menu
    key or Shift+F10 while the orb has the focus; ArrowUp, ArrowDown, Home and End
