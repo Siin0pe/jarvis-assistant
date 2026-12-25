@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
-// The full screen's corner actions: the settings and the history
-// open from the header, and no « Réduire » button is left (Escape, tested in
-// `MainWindow.test.ts`, and the tray icon are the ways to the orb). A fresh
+// The full screen's corner actions: the settings and the history open from
+// the header, and « Réduire en orbe » does what Escape does (tested in
+// `MainWindow.test.ts`). A fresh
 // store reads the recorded settings and the registered shortcuts from its
 // first snapshot.
 import { flushSync, mount, unmount } from "svelte";
@@ -11,6 +11,7 @@ import { Navigator } from "../nav/navigator.svelte";
 import { DEFAULT_SECTION } from "../nav/screen";
 import type { Command } from "../protocol/Command";
 import type { CommandOutcome } from "../protocol/CommandOutcome";
+import type { Event } from "../protocol/Event";
 import type { Feed } from "../protocol/Feed";
 import { HudStore } from "../stores/hud.svelte";
 import type { Snapshot } from "../stores/source";
@@ -57,7 +58,7 @@ function startSnapshot(): Snapshot {
   };
 }
 
-function fullscreen(): { nav: Navigator; root: HTMLElement; sent: Command[] } {
+function fullscreen() {
   const windows = { reduce: vi.fn(async () => {}), restore: vi.fn(async () => {}), reduced: async () => false };
   const nav = new Navigator(windows);
   const sent: Command[] = [];
@@ -68,7 +69,7 @@ function fullscreen(): { nav: Navigator; root: HTMLElement; sent: Command[] } {
   const root = render(Fullscreen, { nav, send });
   // The screen reads the plugin list when it mounts; only the keys matter.
   sent.length = 0;
-  return { nav, root, sent };
+  return { nav, root, sent, windows };
 }
 
 /** A key press on the window, as a browser sends it. */
@@ -83,6 +84,16 @@ describe("the full screen's corner actions", () => {
     expect(nav.screen).toEqual({ name: "settings", section: DEFAULT_SECTION });
     find(root, 'button[aria-label="Historique"]').click();
     expect(nav.screen).toEqual({ name: "history" });
+  });
+
+  it("reduces to the orb, and stays on the full screen for the way back", () => {
+    const { nav, root, windows } = fullscreen();
+    const button = find<HTMLButtonElement>(root, 'button[aria-label="Réduire en orbe"]');
+    expect(button.type).toBe("button");
+    button.click();
+    expect(windows.reduce).toHaveBeenCalledOnce();
+    expect(windows.restore).not.toHaveBeenCalled();
+    expect(nav.screen).toEqual({ name: "fullscreen" });
   });
 });
 
@@ -203,7 +214,50 @@ describe("push to talk with Space", () => {
     ]);
   });
 
+  it("leaves a microphone the user cut alone", () => {
+    const store = new HudStore({ now: () => 0 });
+    const snapshot = startSnapshot();
+    store.reload({ ...snapshot, status: { ...snapshot.status, voiceMode: "muted" } });
+    const sent: Command[] = [];
+    const root = render(Fullscreen, {
+      nav: navigator(),
+      store,
+      send: async (command) => {
+        sent.push(command);
+        return noPlugins();
+      },
+    });
+    press("keydown");
+    press("keyup");
+    expect(sent.filter((c) => c.type === "voice.ptt")).toEqual([]);
+    expect(root.textContent).not.toContain("Parler, touche maintenue");
+
+    // Typing still works: a letter opens the field.
+    press("keydown", { key: "b" });
+    flushSync();
+    expect(find<HTMLInputElement>(root, "footer input").value).toBe("b");
+  });
+
   it("names the key in the help", () => {
     expect(fullscreen().root.textContent).toContain("Parler, touche maintenue");
+  });
+});
+
+describe("« Arrêter » beside the entry", () => {
+  it("shows while Jarvis speaks, and is named for the pause while he only listens", () => {
+    const store = new HudStore({ now: () => 0 });
+    const snapshot = startSnapshot();
+    store.reload({ ...snapshot, status: { ...snapshot.status, listen: "idle", speaking: false } });
+    const root = render(Fullscreen, { nav: navigator(), store, send: async () => noPlugins() });
+    const names = () => [...root.querySelectorAll("footer .composer button")].map((b) => b.textContent?.trim());
+    const receive = (seq: number, event: Event) => {
+      store.receive({ seq, tsMs: seq, turnId: null, event });
+      flushSync();
+    };
+    expect(names()).toEqual(["Écrire"]);
+    receive(1, { type: "listen.state", state: "active" });
+    expect(names()).toEqual(["Écrire", "Mettre l'écoute en pause"]);
+    receive(2, { type: "speech.state", speaking: true });
+    expect(names()).toEqual(["Écrire", "Arrêter"]);
   });
 });

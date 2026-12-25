@@ -3,6 +3,7 @@
 // keeps (`always`) and which « oui » it takes by voice (`spokenYes`,
 // ADR-0106); these functions only read it.
 
+import type { CatalogueId } from "../protocol/CatalogueId";
 import type { PermissionRequest } from "../protocol/PermissionRequest";
 import type { PlannedCall } from "../protocol/PlannedCall";
 import type { UserDecision } from "../protocol/UserDecision";
@@ -20,6 +21,29 @@ export function quoted(sources: string[]): string {
 /** The question for one call: its summary as the tool writes it. */
 export function question(call: PlannedCall): string {
   return `${call.call.summary ?? call.summary} ?`;
+}
+
+/**
+ * The account the card offers to link, or `null` for any other step: the
+ * core's `connections.link` alone on the card (ADR-0134), whose buttons then
+ * say what they do.
+ */
+export function linkedAccount(request: PermissionRequest): CatalogueId | null {
+  const asked = askedCalls(request);
+  if (asked.length !== 1) return null;
+  const { pluginId, tool, arguments: given } = asked[0].call;
+  if (pluginId !== "jarvis.core" || tool !== "connections.link") return null;
+  if (given === null || typeof given !== "object" || !("account" in given)) return null;
+  switch (given.account) {
+    case "gmail":
+    case "google_calendar":
+    case "google_drive":
+    case "google_sheets":
+    case "google_docs":
+      return given.account;
+    default:
+      return null;
+  }
 }
 
 /**
@@ -53,8 +77,8 @@ export function keyAnswer(key: string, request: PermissionRequest): UserDecision
   return null;
 }
 
-/** How long the card takes to come in (the mockup's `up`, 0.7 s). */
-export const ENTER_MS = 700;
+/** How long the card takes to come in (`--duration-enter`). */
+export const ENTER_MS = 400;
 
 /** How long the card takes to leave once answered. */
 export const LEAVE_MS = 250;
@@ -62,7 +86,7 @@ export const LEAVE_MS = 250;
 /**
  * Where an animation of `durationMs` started at `fromMs` stands at `nowMs`,
  * from 0 to 1, eased like the mockup's `cubic-bezier(.2,.7,.2,1)` (an
- * ease-out; a cubic approximation is close enough for 0.7 s).
+ * ease-out; a cubic approximation is close enough for 0.4 s).
  */
 export function progress(nowMs: number, fromMs: number, durationMs: number): number {
   const linear = Math.min(1, Math.max(0, (nowMs - fromMs) / durationMs));

@@ -7,6 +7,7 @@
 
 import type { KeySystem } from "../platform";
 import type { ShortcutStatus } from "../protocol/ShortcutStatus";
+import type { VoiceMode } from "../protocol/VoiceMode";
 import { texts } from "../texts";
 
 const SUPER_KEYS = new Set(["Super", "Meta", "Command", "Cmd", "Win"]);
@@ -51,10 +52,19 @@ export function startsPushToTalk(event: Pick<KeyboardEvent, "key" | "ctrlKey" | 
   return !(event.target instanceof Element && event.target.closest("button, a[href], summary, [role='button'], [tabindex='0']"));
 }
 
-/** The hints of the help, in order: the active global shortcuts, then the window's keys. */
-export function keyHints(shortcuts: readonly ShortcutStatus[] | null, system: KeySystem): KeyHint[] {
+/**
+ * The hints of the help, in order: the active global shortcuts, then the
+ * window's keys. The microphone cut, neither Space nor the wake shortcut
+ * opens it; in push to talk, only Space does.
+ */
+export function keyHints(
+  shortcuts: readonly ShortcutStatus[] | null,
+  system: KeySystem,
+  mode: VoiceMode | null = null,
+): KeyHint[] {
+  const wakes = mode === null || mode === "listen";
   const global = (shortcuts ?? [])
-    .filter((s) => s.state === "active")
+    .filter((s) => s.state === "active" && (wakes || s.action !== "wake"))
     .map((s) => ({ keys: keyLabels(s.keys, system), action: texts.keys.actions[s.action] }));
-  return [...global, texts.keys.ptt, texts.keys.type, texts.keys.reduce];
+  return [...global, ...(mode === "muted" ? [] : [texts.keys.ptt]), texts.keys.type, texts.keys.reduce];
 }

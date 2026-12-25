@@ -20,6 +20,7 @@ function header(props: Partial<ComponentProps<typeof Header>> = {}): HTMLElement
     wallClock: clock,
     onsettings: () => {},
     onhistory: () => {},
+    onreduce: () => {},
     ...props,
   });
 }
@@ -31,7 +32,7 @@ describe("Header", () => {
     expect(find(root, "h1").classList).toContain("visually-hidden");
     // The actions open the header, the clock closes it: apart, in two corners.
     const [start, end] = [...find(root, "header").children];
-    expect(start.querySelectorAll("button")).toHaveLength(2);
+    expect(start.querySelectorAll("button")).toHaveLength(3);
     expect(end.firstElementChild?.tagName).toBe("TIME");
     expect(end.children[1]?.getAttribute("role")).toBe("status");
     // The live region is there, empty, so a later state is announced.
@@ -51,10 +52,10 @@ describe("Header", () => {
     expect(find(down, ".reason").textContent).toBe(texts.modelState.downHint);
   });
 
-  it("holds exactly the settings and history actions", () => {
+  it("holds exactly the settings, history and reduce actions", () => {
     const root = header();
     const buttons = [...root.querySelectorAll("button")];
-    expect(buttons.map((b) => b.getAttribute("aria-label"))).toEqual(["Réglages", "Historique"]);
+    expect(buttons.map((b) => b.getAttribute("aria-label"))).toEqual(["Réglages", "Historique", "Réduire en orbe"]);
   });
 
   it("opens the settings and the history from its corner", () => {

@@ -11,7 +11,7 @@ use crate::vad::SAMPLE_RATE;
 
 /// The injected clock's time at position 0: a fixed instant, never the
 /// machine's.
-const T0: u64 = 1_700_000_000_000;
+pub(super) const T0: u64 = 1_700_000_000_000;
 /// Samples in a millisecond.
 pub(super) const MS: u64 = 16;
 const _: () = assert!(SAMPLE_RATE == 16_000, "MS counts samples at 16 kHz");
@@ -42,7 +42,7 @@ pub(super) fn engine(script: Vec<ScriptedUtterance>, word_ms: u64, end_ms: u64) 
 }
 
 /// ADR-0033's detector settings.
-fn settings() -> EndpointSettings {
+pub(super) fn settings() -> EndpointSettings {
     EndpointSettings::with_detector(&SileroVadSettings {
         threshold: 0.5,
         min_silence: Duration::from_millis(500),

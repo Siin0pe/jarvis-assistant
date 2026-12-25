@@ -1,0 +1,124 @@
+[
+  {
+    "seq": 1,
+    "tsMs": 10000,
+    "turnId": null,
+    "event": {
+      "type": "listen.state",
+      "state": "idle"
+    }
+  },
+  {
+    "seq": 2,
+    "tsMs": 10000,
+    "turnId": null,
+    "event": {
+      "type": "settings.changed",
+      "settings": {
+        "revision": 0,
+        "language": "fr",
+        "idleTimeoutMs": 8000,
+        "autoPauseMs": 60000,
+        "followUpMs": 20000,
+        "wakeWord": true,
+        "pushToTalk": false,
+        "inputDevice": null,
+        "voices": {},
+        "voiceOutput": true,
+        "echoCancellation": true,
+        "recognitionModel": "light",
+        "thinking": false,
+        "memory": true,
+        "quietHours": null,
+        "autoUpdateCheck": true,
+        "updateChannel": "live",
+        "reducedMotion": false,
+        "showTelemetry": true,
+        "functionBar": "left",
+        "display": {
+          "mode": "fullscreen",
+          "screen": null,
+          "resolution": null,
+          "windowSize": null
+        },
+        "screenReading": "precise",
+        "contextSize": "automatic",
+        "shortcuts": {
+          "wake": "Control+Space",
+          "pause": "Control+Shift+KeyP",
+          "stop": "Control+Shift+KeyS"
+        }
+      }
+    }
+  },
+  {
+    "seq": 3,
+    "tsMs": 11000,
+    "turnId": null,
+    "event": {
+      "type": "voice.mode",
+      "mode": "muted"
+    }
+  },
+  {
+    "seq": 4,
+    "tsMs": 12500,
+    "turnId": null,
+    "event": {
+      "type": "voice.mode",
+      "mode": "listen"
+    }
+  },
+  {
+    "seq": 5,
+    "tsMs": 14000,
+    "turnId": null,
+    "event": {
+      "type": "settings.changed",
+      "settings": {
+        "revision": 1,
+        "language": "fr",
+        "idleTimeoutMs": 8000,
+        "autoPauseMs": 60000,
+        "followUpMs": 20000,
+        "wakeWord": true,
+        "pushToTalk": true,
+        "inputDevice": null,
+        "voices": {},
+        "voiceOutput": true,
+        "echoCancellation": true,
+        "recognitionModel": "light",
+        "thinking": false,
+        "memory": true,
+        "quietHours": null,
+        "autoUpdateCheck": true,
+        "updateChannel": "live",
+        "reducedMotion": false,
+        "showTelemetry": true,
+        "functionBar": "left",
+        "display": {
+          "mode": "fullscreen",
+          "screen": null,
+          "resolution": null,
+          "windowSize": null
+        },
+        "screenReading": "precise",
+        "contextSize": "automatic",
+        "shortcuts": {
+          "wake": "Control+Space",
+          "pause": "Control+Shift+KeyP",
+          "stop": "Control+Shift+KeyS"
+        }
+      }
+    }
+  },
+  {
+    "seq": 6,
+    "tsMs": 14000,
+    "turnId": null,
+    "event": {
+      "type": "voice.mode",
+      "mode": "ptt"
+    }
+  }
+]

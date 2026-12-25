@@ -1,0 +1,99 @@
+//! A window the user has open, whatever the system.
+
+/// A window the taskbar shows.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Window {
+    /// The system's number for it, only good while the window is open.
+    pub id: usize,
+    /// The application it belongs to.
+    pub app: AppName,
+    /// The name of its program's file, without extension; empty where the
+    /// system does not say it.
+    pub program: String,
+    /// What its title bar says: text of the program, a web page's or a
+    /// mail's included.
+    pub title: String,
+    /// Where it is.
+    pub place: Place,
+    /// Whether it stays above the others, used or not: a pinned player, the
+    /// Task Manager.
+    pub pinned: bool,
+}
+
+/// What a window's application is called, and who says so.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum AppName {
+    /// Its program names itself so.
+    Program(String),
+    /// Only the window's title says it: whoever writes the title, a page or
+    /// the sender of a mail included, may have chosen part of it.
+    Title(String),
+}
+
+impl AppName {
+    /// The name, whoever says it.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::Program(name) | Self::Title(name) => name,
+        }
+    }
+}
+
+/// Jarvis's program, the shell's binary.
+const JARVIS: &str = "jarvis-shell";
+
+/// Where a window is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Place {
+    /// Reduced to the taskbar.
+    Minimized,
+    /// On a screen, behind other windows or not.
+    OnScreen {
+        /// The system's number for that screen.
+        screen: usize,
+        /// Whether it hides nearly all of it, maximized or not.
+        covers: bool,
+    },
+}
+
+impl Window {
+    /// Whether it is one of Jarvis's own.
+    #[must_use]
+    pub fn is_jarvis(&self) -> bool {
+        self.program.eq_ignore_ascii_case(JARVIS)
+    }
+
+    /// Whether it is on `screen`, minimized windows being on none.
+    #[must_use]
+    pub fn is_on(&self, screen: usize) -> bool {
+        self.screen() == Some(screen)
+    }
+
+    /// The screen it is on, `None` when it is minimized.
+    #[must_use]
+    pub const fn screen(&self) -> Option<usize> {
+        match self.place {
+            Place::Minimized => None,
+            Place::OnScreen { screen, .. } => Some(screen),
+        }
+    }
+
+    /// Whether it hides nearly all of the screen it is on.
+    #[must_use]
+    pub const fn covers_its_screen(&self) -> bool {
+        matches!(self.place, Place::OnScreen { covers: true, .. })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The name compared is the one the shell is built under.
+    #[test]
+    fn jarvis_is_known_by_its_binary() {
+        let shell = include_str!("../../jarvis-shell/src-tauri/Cargo.toml");
+        assert!(shell.contains(&format!("name = \"{JARVIS}\"")));
+    }
+}

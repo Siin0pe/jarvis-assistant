@@ -23,6 +23,9 @@ pub(super) struct Shared {
     pub(super) config: OrchestratorConfig,
     /// The last state relayed from the model server; `None` before any.
     pub(super) model: Option<ModelHealth>,
+    /// The user cut the microphone (`voice.mute`): never recorded, a
+    /// start opens it.
+    pub(super) muted: bool,
     /// When the user stopped asking, for the first word of the turn.
     heard: Option<FirstWord>,
     /// The last turn's request, when more speech may still go on with it.
@@ -122,6 +125,7 @@ impl Shared {
             session: OpenSession::new(profile.name.clone(), clock.now()),
             config,
             model: None,
+            muted: false,
             heard: None,
             open_request: None,
             said: Said::default(),

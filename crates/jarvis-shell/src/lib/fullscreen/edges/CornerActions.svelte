@@ -1,8 +1,8 @@
 <script lang="ts">
-  // The full screen's discreet actions: the settings, the history and the
-  // help, in the header's top left corner. The help lists the keys that
-  // work: shown on a click, closed by a second click, Escape, or the focus
-  // leaving the corner. Real buttons, named for a screen reader by their
+  // The full screen's discreet actions: the settings, the history, the way
+  // to the orb (as Escape) and the help, in the header's top left corner. The
+  // help lists the keys that work: shown on a click, closed by a second click,
+  // Escape, or the focus leaving the corner. Real buttons, named for a screen reader by their
   // `aria-label` and their tooltip; the icons are inline SVG, drawn in the
   // accent colour dimmed at rest and lit on hover or focus.
   // The help is a panel titled « Raccourcis »: each line draws its
@@ -20,11 +20,14 @@
   let {
     onsettings,
     onhistory,
+    onreduce,
     hints = [],
     updateReady = false,
   }: {
     onsettings: () => void;
     onhistory: () => void;
+    /** Reduces Jarvis to the orb. */
+    onreduce: () => void;
     /** The keys that work, as the help lists them; no help without one. */
     hints?: readonly KeyHint[];
     /** Whether a downloaded update waits for a restart. */
@@ -69,6 +72,14 @@
       <path d="M12 7v5l3 1.8"></path>
     </svg>
     <span class="tooltip" aria-hidden="true">{texts.nav.history}</span>
+  </button>
+  <button type="button" class="action" aria-label={texts.nav.reduce} onclick={onreduce}>
+    <!-- A screen, and the orb at its bottom right. -->
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path d="M10.5 19H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4.5"></path>
+      <circle cx="17.5" cy="16.5" r="3.5"></circle>
+    </svg>
+    <span class="tooltip" aria-hidden="true">{texts.nav.reduce}</span>
   </button>
   {#if hints.length > 0}
     <button

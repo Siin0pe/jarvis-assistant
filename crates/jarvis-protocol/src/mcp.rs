@@ -48,11 +48,46 @@ pub trait McpLauncher: Send + Sync {
     ) -> Result<Box<dyn McpSession>, EngineError>;
 }
 
+/// The object a tool call acts on, read from its server before the
+/// permission gate shows its card.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CallObject {
+    /// This call does not need an object name from the server.
+    Unneeded,
+    /// The object's name as the server gave it.
+    Named(String),
+    /// The object could not be named (missing id, lookup failed, cancelled or
+    /// refused): the gate refuses the step.
+    Unknown,
+}
+
 /// One running MCP server of a plugin.
 #[async_trait]
 pub trait McpSession: Send + Sync {
     /// The tools the server listed when it started.
     fn tools(&self) -> &[ToolSpec];
+
+    /// The lookup tool [`object`](Self::object) calls for `call`, when it
+    /// needs an object name from the server. The permission gate checks
+    /// whether the user set that tool to « Jamais » before calling
+    /// [`object`](Self::object).
+    fn object_tool(&self, _call: &ToolCall) -> Option<&'static str> {
+        None
+    }
+
+    /// The name of the object `call` acts on, read from the server before
+    /// the permission gate shows its card.
+    ///
+    /// Cancel safe: when `cancel` fires, the lookup stops and returns
+    /// [`CallObject::Unknown`].
+    async fn object(
+        &self,
+        _turn_id: &TurnId,
+        _call: &ToolCall,
+        _cancel: CancellationToken,
+    ) -> CallObject {
+        CallObject::Unneeded
+    }
 
     /// Calls `call.tool` with `call.arguments`, the turn's id in
     /// `_meta["jarvis/turnId"]` ([`crate::MCP_META_TURN_ID`], ENF-10).

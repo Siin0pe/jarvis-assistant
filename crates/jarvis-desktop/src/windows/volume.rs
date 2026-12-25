@@ -7,41 +7,19 @@
 
 use windows::Win32::Media::Audio::Endpoints::IAudioEndpointVolume;
 use windows::Win32::Media::Audio::{IMMDeviceEnumerator, MMDeviceEnumerator, eConsole, eRender};
-use windows::Win32::System::Com::{
-    CLSCTX_ALL, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx, CoUninitialize,
-};
+use windows::Win32::System::Com::{CLSCTX_ALL, COINIT_MULTITHREADED, CoCreateInstance};
 
+use super::apartment::Apartment;
 use crate::contract::VolumeControl;
 use crate::error::DesktopError;
 use crate::scalar;
 use crate::volume::{Level, Volume};
 
-/// A `COM` apartment, released when the call ends, errors and panics included.
-struct Apartment;
-
-impl Apartment {
-    fn init() -> Result<Self, DesktopError> {
-        // SAFETY: no reserved value, and the apartment is released by `Drop`.
-        let initialized = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
-        initialized
-            .ok()
-            .map_err(DesktopError::system("COM could not start"))?;
-        Ok(Self)
-    }
-}
-
-impl Drop for Apartment {
-    fn drop(&mut self) {
-        // SAFETY: this thread initialized COM once, and this balances it.
-        unsafe { CoUninitialize() };
-    }
-}
-
 /// The default output's volume control, used inside `work`.
 fn with_volume<T>(
     work: impl FnOnce(&IAudioEndpointVolume) -> Result<T, DesktopError>,
 ) -> Result<T, DesktopError> {
-    let _apartment = Apartment::init()?;
+    let _apartment = Apartment::init(COINIT_MULTITHREADED)?;
     // SAFETY: COM is initialized on this thread for the whole block, and
     // every interface is released before the apartment.
     let volume: IAudioEndpointVolume = unsafe {

@@ -143,7 +143,7 @@ impl VoiceLink for DeafVoice {
     async fn set_listen_state(&self, _state: ListenState) {
         std::future::pending::<()>().await;
     }
-    async fn push_to_talk(&self, _pressed: bool) {}
+    async fn push_to_talk(&self, _pressed: bool, _press: u32) {}
     async fn configure(
         &self,
         _settings: &jarvis_protocol::CoreSettings,

@@ -13,7 +13,8 @@
     "tauri": "tauri",
     "screens": "node bench/screens.mjs",
     "screens:publish": "node bench/publish.mjs",
-    "test:bench": "node --test bench/list.test.mjs"
+    "keyboard": "node bench/keyboard.mjs",
+    "test:bench": "node --test bench/list.test.mjs bench/keyboard.test.mjs"
   },
   "dependencies": {
     "@fontsource/saira": "^5.3.1",

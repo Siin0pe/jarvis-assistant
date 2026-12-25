@@ -299,6 +299,27 @@ fn a_released_key_ends_the_utterance_at_once() {
     assert_eq!(rig.read(3_000, false, true), []);
 }
 
+/// The key pressed again just after a release: the end of the first request
+/// is not read again with the second, whose start reaches 1.2 s back.
+#[test]
+fn a_request_right_after_a_released_key_starts_at_the_release() {
+    let mut rig = rig("allume la lampe", Lang::Fr);
+    rig.read(2_000, false, true);
+    rig.read(1_024, true, true);
+    rig.detector.finish();
+    let mut out = Vec::new();
+    rig.hearing.finish(&rig.detector, T0, rig.now, &mut out);
+    assert_eq!(texts(&out), ["final: allume la lampe"]);
+    let released = rig.detector.history().received();
+    let before = rig.accepted.load(Ordering::SeqCst);
+
+    rig.read(320, false, true);
+    rig.read(320, true, true);
+    let since = rig.detector.history().received() - released;
+    // All that came since the release, and nothing before it.
+    assert_eq!((rig.accepted.load(Ordering::SeqCst) - before) as u64, since);
+}
+
 #[test]
 fn a_request_under_way_when_the_gate_opens_is_heard() {
     // The push-to-talk key pressed 300 ms into the speech: no new speech

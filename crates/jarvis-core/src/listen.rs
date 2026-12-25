@@ -18,6 +18,7 @@ use crate::events::EventBus;
 
 mod follow_up;
 mod journal;
+mod key;
 mod rest;
 mod schedule;
 mod timeouts;
@@ -28,7 +29,7 @@ mod utterance;
 pub use follow_up::{Cue, FollowUp, Said};
 pub(crate) use follow_up::{Exchange, FLOW_CHARS, Heard, REPLY_WORDS};
 use journal::{Marks, OnSpeech, OnTranscript};
-use schedule::{Deadline, Opener, Timers, Utterance};
+use schedule::{Deadline, Key, Opener, Timers, Utterance};
 pub use timeouts::{ListenTimeouts, SESSION_END};
 use transition::{Request, Rest, next};
 
@@ -58,7 +59,7 @@ use transition::{Request, Rest, next};
 /// (EF-28); for [`ListenTimeouts::session_end`], the conversation closes as
 /// `listen.stop` closes it, and the next wake opens a new one (ADR-0083);
 /// neither while a turn runs or Jarvis speaks. Only a pause asked for
-/// (« pause », `listen.pause`) leads to `Paused`, which keeps the
+/// (« pause », `listen.pause`, `conversation.suspend`) leads to `Paused`, which keeps the
 /// conversation for as long as it lasts. Only what addresses Jarvis counts
 /// as an exchange: a request accepted (its turn), an answer, a card
 /// answered. Speech alone holds neither the rest nor the window: a
@@ -108,6 +109,8 @@ pub struct ListenController {
     /// published and changes no state. Set by [`sleep`](Self::sleep),
     /// cleared by [`awaken`](Self::awaken).
     asleep: AtomicBool,
+    /// See [`set_hands_free`](Self::set_hands_free); `true` at start.
+    hands_free: AtomicBool,
     /// The controller itself, for the timers' tasks.
     me: Weak<Self>,
 }
@@ -136,6 +139,7 @@ impl ListenController {
             session_ended: tokio::sync::Notify::new(),
             session_due: AtomicBool::new(false),
             asleep: AtomicBool::new(false),
+            hands_free: AtomicBool::new(true),
             me: me.clone(),
         })
     }
@@ -181,6 +185,10 @@ impl ListenController {
     /// with no window and no conversation.
     pub async fn wake(&self, source: WakeSource) -> ListenState {
         let _order = self.order.lock().await;
+        // The name heard just before the microphone was cut.
+        if source == WakeSource::WakeWord && !self.hands_free.load(Ordering::Acquire) {
+            return self.state();
+        }
         let state = if self.asleep.load(Ordering::Acquire) {
             self.state()
         } else {
@@ -203,7 +211,7 @@ impl ListenController {
 
     /// Stops listening and keeps the conversation (EF-26), for as long as
     /// the pause lasts: only the user asks for it (« pause »,
-    /// `listen.pause`). At rest, nothing changes. Returns the new state.
+    /// `listen.pause`, `conversation.suspend`). At rest, nothing changes. Returns the new state.
     pub async fn pause(&self) -> ListenState {
         self.apply(Request::Pause).await
     }
@@ -328,7 +336,7 @@ impl ListenController {
             };
             if heard {
                 timers.heard_since_wake = timers.heard_since_wake.saturating_add(1);
-                if !timers.follows_up() {
+                if !timers.follows_up() && timers.key == Key::Up {
                     timers.window = None;
                     decision = OnTranscript::HeardLast;
                 }
@@ -407,28 +415,6 @@ impl ListenController {
     pub(crate) async fn answered(&self) {
         let _order = self.order.lock().await;
         self.answered_in_order().await;
-    }
-
-    /// [`answered`](Self::answered), with `order` held by the caller.
-    async fn answered_in_order(&self) {
-        let rest = {
-            let mut timers = self.timers.lock();
-            self.arm_exchange(&mut timers);
-            if self.state() != ListenState::Active {
-                return;
-            }
-            if timers.follows_up() {
-                let follow_up = self.timeouts.lock().follow_up;
-                self.arm(&mut timers, Deadline::Window, follow_up);
-                timers.opened_by = Opener::Answer;
-                false
-            } else {
-                !timers.busy()
-            }
-        };
-        if rest {
-            self.apply_in_order(Request::Rest(Rest::NoFollowUp)).await;
-        }
     }
 
     /// Tells the voice the new state, then records and publishes it.

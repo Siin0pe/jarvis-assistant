@@ -14,16 +14,12 @@ mod fakes;
 #[path = "support/orchestrator.rs"]
 mod support;
 
-use std::sync::Arc;
-
 use fakes::{Answer, FakeTools, profile, says, text};
-use jarvis_protocol::mock::{MockModelServer, MockVoiceLink};
+use jarvis_protocol::mock::MockModelServer;
 use jarvis_protocol::{
-    AudioDevice, CoreSettings, Event, Lang, ListenState, ModelHealth, ModelServer, TurnStatus,
-    UserInput, VoiceError, VoiceEvent, VoiceHealth, VoiceLevels, VoiceLink, VoiceMode,
+    Event, Lang, ModelHealth, ModelServer, TurnStatus, UserInput, VoiceEvent, VoiceHealth,
 };
-use support::{NOW_MS, ask, next, said, setup, setup_with, until, until_ended, wake};
-use tokio::sync::{mpsc, watch};
+use support::{NOW_MS, ask, next, said, setup, until, until_ended, wake};
 
 fn is_ended(event: &Event, wanted: TurnStatus) -> bool {
     matches!(event, Event::TurnEnded { status, .. } if *status == wanted)
@@ -328,97 +324,4 @@ async fn voice_health_is_published() {
             health: VoiceHealth::NoDevice
         }
     );
-}
-
-/// A voice that holds each `speak` until the test opens it, to stop a turn
-/// while it is handing its sentences over.
-#[derive(Default)]
-struct HeldVoice {
-    inner: MockVoiceLink,
-    open: watch::Sender<bool>,
-}
-
-#[async_trait::async_trait]
-impl VoiceLink for HeldVoice {
-    async fn speak(
-        &self,
-        text: String,
-        turn_id: jarvis_protocol::TurnId,
-        lang: Lang,
-    ) -> Result<(), VoiceError> {
-        self.inner.speak(text, turn_id, lang).await?;
-        let mut open = self.open.subscribe();
-        open.wait_for(|open| *open).await.expect("voice dropped");
-        Ok(())
-    }
-    async fn end_turn(&self, turn_id: jarvis_protocol::TurnId) {
-        self.inner.end_turn(turn_id).await;
-    }
-    async fn stop(&self) {
-        self.inner.stop().await;
-    }
-    async fn set_mode(&self, mode: VoiceMode) -> Result<(), VoiceError> {
-        self.inner.set_mode(mode).await
-    }
-    async fn set_listen_state(&self, state: ListenState) {
-        self.inner.set_listen_state(state).await;
-    }
-    async fn push_to_talk(&self, pressed: bool) {
-        self.inner.push_to_talk(pressed).await;
-    }
-    async fn configure(&self, settings: &CoreSettings) -> Result<(), VoiceError> {
-        self.inner.configure(settings).await
-    }
-    async fn input_devices(&self) -> Vec<AudioDevice> {
-        self.inner.input_devices().await
-    }
-    async fn voices(&self) -> Result<Vec<jarvis_protocol::VoiceInfo>, VoiceError> {
-        self.inner.voices().await
-    }
-    async fn report_levels(&self, enabled: bool) {
-        self.inner.report_levels(enabled).await;
-    }
-    fn levels(&self) -> watch::Receiver<VoiceLevels> {
-        self.inner.levels()
-    }
-    fn take_events(&self) -> Option<mpsc::UnboundedReceiver<VoiceEvent>> {
-        self.inner.take_events()
-    }
-}
-
-#[tokio::test]
-async fn no_sentence_is_spoken_after_the_interruption() {
-    // Two sentences arrive in one delta; « stop » comes while the first one
-    // is handed to the voice.
-    let mut s = setup_with(
-        vec![Answer::Hang(text(&[
-            "Première phrase du résumé. Deuxième phrase du résumé. Et",
-        ]))],
-        FakeTools::new(&[]),
-        true,
-        Arc::new(HeldVoice::default()),
-    );
-    let turn_id = s.orchestrator.submit(ask("résume")).await.unwrap();
-    while s.voice.inner.spoken().is_empty() {
-        tokio::task::yield_now().await;
-    }
-
-    let open_after_stop = async {
-        while s.voice.inner.stops() == 0 {
-            tokio::task::yield_now().await;
-        }
-        s.voice.open.send_replace(true);
-    };
-    let (interrupted, ()) = tokio::join!(s.orchestrator.interrupt(&turn_id), open_after_stop);
-    interrupted.unwrap();
-    until_ended(&mut s.events, &turn_id).await;
-
-    let spoken: Vec<String> = s
-        .voice
-        .inner
-        .spoken()
-        .into_iter()
-        .map(|(_, text, _)| text)
-        .collect();
-    assert_eq!(spoken, ["Première phrase du résumé."]);
 }

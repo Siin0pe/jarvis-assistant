@@ -97,6 +97,9 @@ pub(super) struct Hearing {
     /// What the endpointer was last told for the short words:
     /// none at first, as the endpointer starts.
     short_words: Option<ShortWord>,
+    /// Where the last released key ended the audio: a later utterance never
+    /// reads the words before it again.
+    released_at: u64,
     /// The audio read back from the history at a speech start.
     audio: Vec<f32>,
     /// The utterance's audio, for the second pass.
@@ -148,6 +151,7 @@ impl Hearing {
             echo_words: 0,
             speech_start: None,
             short_words: None,
+            released_at: 0,
             audio: Vec::new(),
             whole: Whole::new(),
         })
@@ -242,7 +246,8 @@ impl Hearing {
             };
             replay = events;
             self.audio.clear();
-            if let Err(error) = history.read(from.max(history.oldest())..end, &mut self.audio) {
+            let from = from.max(history.oldest()).max(self.released_at);
+            if let Err(error) = history.read(from..end, &mut self.audio) {
                 tracing::warn!(%error, "utterance no longer in the history");
                 self.drop_utterance();
                 return;
@@ -308,10 +313,8 @@ impl Hearing {
         if !std::mem::take(&mut self.feeding) {
             return;
         }
-        match self
-            .endpointer
-            .finish(detector.history().received(), read_at_ms)
-        {
+        self.released_at = detector.history().received();
+        match self.endpointer.finish(self.released_at, read_at_ms) {
             Ok(Some(event)) => {
                 let read = Read {
                     samples: &[],

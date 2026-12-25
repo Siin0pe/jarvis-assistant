@@ -123,14 +123,15 @@ impl Orchestrator {
         }
     }
 
-    /// Hands a closed session's requests to the memory (ADR-0039), once
-    /// the manager has written its turns. A deleted session gives none.
+    /// Hands a closed session's requests since it was opened to the memory
+    /// (ADR-0039), once the manager has written its turns. A deleted session
+    /// gives none.
     fn remember(&self, closed: &OpenSession) {
         let sessions = Arc::clone(&self.sessions);
         self.memory.keep_after(
             async move { sessions.flush().await },
             closed.id(),
-            &closed.context(),
+            &closed.context_since_opened(),
         );
     }
 

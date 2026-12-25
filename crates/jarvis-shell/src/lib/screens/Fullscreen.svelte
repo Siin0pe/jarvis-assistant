@@ -3,12 +3,14 @@
   // and the corner actions, the bar of functions on the side the settings
   // say, each icon opening its function's window over the full screen,
   // and the telemetry with the keyboard hints. At the bottom, the request and the
-  // answer word by word, the keyboard entry and « Arrêter ». The
+  // answer word by word, the microphone, the
+  // keyboard entry and « Arrêter ». The
   // approval card waits at the bottom right, as near the orb.
   // Behind them, the central core and its panels, fed by
   // the same store in the app as in the demo. The core's notices
   // pile up at the top right, with their buttons, and a downloaded update's
-  // with them; while it waits, the gear leads to « Mises à jour ».
+  // with them; while it waits, the gear leads to « Mises à jour ». Beside the
+  // keyboard entry, a button cuts Jarvis's voice and restores it.
   import { onDestroy, type Snippet, untrack } from "svelte";
   import Approval from "../approval/Approval.svelte";
   import { send as coreSend, type Send } from "../bridge/send";
@@ -21,6 +23,7 @@
   import FunctionBar from "../fullscreen/edges/FunctionBar.svelte";
   import Header from "../fullscreen/edges/Header.svelte";
   import Telemetry from "../fullscreen/edges/Telemetry.svelte";
+  import VoiceOutput from "../fullscreen/edges/VoiceOutput.svelte";
   import { machineClock } from "../fullscreen/edges/clock";
   import { activeFunction, functionEntries, loadPlugins, unlisted, windowed } from "../fullscreen/edges/functions";
   import FunctionWindow from "../function-window/FunctionWindow.svelte";
@@ -29,6 +32,8 @@
   import { readyVersion } from "../notices/update";
   import { currentKeySystem } from "../platform";
   import { keyHints, startsPushToTalk } from "../fullscreen/keys";
+  import { pushToTalk } from "../fullscreen/microphone/hold";
+  import Microphone from "../fullscreen/microphone/Microphone.svelte";
   import type { Navigator } from "../nav/navigator.svelte";
   import { DEFAULT_SECTION } from "../nav/screen";
   import type { EventEnvelope } from "../protocol/EventEnvelope";
@@ -78,40 +83,27 @@
   // The system's preference or the core's setting, whichever asks (ENF-07).
   const reducedMotion = $derived(stillMotion(store?.state.settings?.reducedMotion));
   const system = currentKeySystem();
-  const hints = $derived(keyHints(store?.state.shortcuts ?? null, system));
+  /** The microphone's mode; `null` until the core said it. */
+  const voiceMode = $derived(store?.state.voiceMode ?? null);
+  const hints = $derived(keyHints(store?.state.shortcuts ?? null, system, voiceMode));
 
-  /** Whether Space is held for push to talk: one press per hold. */
-  let talking = false;
+  /** Space and the held button: the core hears one press, one release. */
+  const hold = pushToTalk((command) => (send ?? coreSend)(command));
 
-  /** Space starts a request: once, and never on a control it operates. */
+  /** Space starts a request: once, never on a control it operates, nor on a microphone the user cut. */
   function onpttkeydown(event: KeyboardEvent): void {
-    if (event.repeat || event.defaultPrevented || talking || !startsPushToTalk(event)) return;
-    talking = true;
-    tellPushToTalk(true);
+    if (event.repeat || event.defaultPrevented || voiceMode === "muted" || !startsPushToTalk(event)) return;
+    hold.press();
   }
 
   /** Space ends the request where the audio stops. */
   function onpttkeyup(event: KeyboardEvent): void {
-    if (event.key === " ") release();
-  }
-
-  /** A window that loses the focus, or a screen left, sees no key release. */
-  function release(): void {
-    if (!talking) return;
-    talking = false;
-    tellPushToTalk(false);
-  }
-
-  /** The key state to the core; the HUD has no place to show its refusal. */
-  function tellPushToTalk(pressed: boolean): void {
-    void (send ?? coreSend)({ type: "voice.ptt", pressed }).catch((error: unknown) => {
-      console.error("push to talk did not reach the core", error);
-    });
+    if (event.key === " ") hold.release();
   }
 
   // Another screen may come while the key is held (`ui.show`, Escape): its
   // release would never be seen, the microphone left in push to talk.
-  onDestroy(release);
+  onDestroy(hold.release);
 
   /** The bar says it loads (`aria-busy`) until the first answer of `plugin.list`. */
   let loading = $state(true);
@@ -217,7 +209,7 @@
   const updateReady = $derived(readyVersion(hud?.update ?? null) !== null);
 </script>
 
-<svelte:window onkeydown={onpttkeydown} onkeyup={onpttkeyup} onblur={release} />
+<svelte:window onkeydown={onpttkeydown} onkeyup={onpttkeyup} onblur={hold.release} />
 
 <div
   class="fullscreen"
@@ -237,6 +229,7 @@
     {wallClock}
     onsettings={() => nav.open({ name: "settings", section: updateReady ? "updates" : DEFAULT_SECTION })}
     onhistory={() => nav.open({ name: "history" })}
+    onreduce={() => void nav.reduce()}
     {hints}
     {updateReady}
   />
@@ -295,12 +288,29 @@
       <span></span>
     {/if}
     {#if store !== null}
-      <!-- Typing waits for the bridge to show what it starts. -->
-      <Composer {turn} send={send ?? coreSend} ready={canAnswer(hud?.model ?? null)} {draft} />
+      <div class="entry">
+        {#if voiceMode !== null && hud?.settings}
+          <Microphone mode={voiceMode} send={send ?? coreSend} {hold} />
+        {/if}
+        <!-- Typing waits for the bridge to show what it starts. -->
+        <Composer
+          {turn}
+          speaking={hud?.speaking.value ?? false}
+          listening={hud?.listen?.value === "active"}
+          send={send ?? coreSend}
+          ready={canAnswer(hud?.model ?? null)}
+          {draft}
+        />
+      </div>
     {:else}
       <span></span>
     {/if}
-    <span></span>
+    <!-- Nothing until the core said whether it answers aloud. -->
+    {#if hud !== null && hud.voiceOutput !== null}
+      <VoiceOutput on={hud.voiceOutput} send={send ?? coreSend} />
+    {:else}
+      <span></span>
+    {/if}
   </footer>
 </div>
 
@@ -412,4 +422,9 @@
     gap: var(--space-24);
   }
 
+  .entry {
+    display: flex;
+    align-items: center;
+    gap: var(--space-10);
+  }
 </style>

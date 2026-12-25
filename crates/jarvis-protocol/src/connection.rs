@@ -11,9 +11,11 @@ use crate::ids::{ConnectionId, PluginId};
 
 mod address;
 mod catalogue;
+pub mod docs;
 mod ports;
 mod record;
 mod search;
+pub mod sheets;
 
 pub use address::{
     CONNECTION_TEXT_MAX_CHARS, CONNECTION_URL_MAX_BYTES, ConnectionInputError, ConnectionText,
@@ -36,6 +38,13 @@ pub use search::{
 /// (`mcp:<connection id>`). A built-in plugin's id never holds a colon, so
 /// the two never meet.
 pub const CONNECTION_OWNER_PREFIX: &str = "mcp:";
+
+/// Whether `ch` changes the reading order of the text around it on screen, so
+/// that a card would show something else than what is written.
+#[must_use]
+pub fn reorders_text(ch: char) -> bool {
+    matches!(ch, '\u{61c}' | '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
+}
 
 impl ConnectionId {
     /// The plugin id that owns this connection's tools in the engine, the

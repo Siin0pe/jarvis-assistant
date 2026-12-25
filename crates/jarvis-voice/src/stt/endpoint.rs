@@ -356,8 +356,8 @@ impl<E: SttEngine> Endpointer<E> {
     /// The audio stops at `end`, read at `read_at_ms` (the push-to-talk
     /// key was released): closes the utterance under way at once, its
     /// speech ending where the audio stopped, and gives its `voice.final`
-    /// when the recognizer heard words in it. The next block opens a new
-    /// utterance.
+    /// when the recognizer heard words in it, the last ones included. The
+    /// next block opens a new utterance.
     ///
     /// # Errors
     ///
@@ -375,7 +375,9 @@ impl<E: SttEngine> Endpointer<E> {
             end,
             read_at_ms,
         };
-        let closed = self.close(end, &block);
+        let closed = self
+            .close_on_silence(end)
+            .and_then(|()| self.close(end, &block));
         self.reset();
         match closed? {
             VoiceEvent::Final { text, .. } if text.is_empty() => Ok(None),
@@ -423,6 +425,9 @@ fn ms_at(position: u64, block: &Block<'_>) -> jarvis_protocol::Timestamp {
     jarvis_protocol::Timestamp::new(block.read_at_ms.saturating_sub(before_ms))
 }
 
+#[cfg(test)]
+mod chunk_tests;
+mod cut;
 mod settings;
 #[cfg(test)]
 mod short_tests;

@@ -9,8 +9,13 @@
 
 use jarvis_protocol::{PermissionReason, ToolAccess, ToolPolicy, ToolSpec};
 
-/// The words of a tool that cannot be taken back.
-const IRREVERSIBLE: [&str; 4] = ["send", "reply", "forward", "delete"];
+/// The words of a tool that cannot be taken back, exposes data to others,
+/// writes a formula, which can call an address on the internet, or replaces
+/// every matching passage, which can empty a document (ADR-0122, ADR-0145,
+/// ADR-0146, ADR-0148).
+const IRREVERSIBLE: [&str; 9] = [
+    "send", "reply", "forward", "delete", "share", "trash", "clear", "formula", "replace",
+];
 
 /// Why `tool`, a connection's, asks.
 pub(super) fn reason(tool: &str) -> PermissionReason {
@@ -58,17 +63,35 @@ mod tests {
     }
 
     #[test]
-    fn a_tool_that_sends_or_deletes_is_asked_each_time() {
+    fn a_tool_that_sends_shares_or_deletes_is_asked_each_time() {
         for tool in [
             "send_message",
             "sendMail",
             "reply",
             "forward",
             "delete_event",
+            "share_file",
+            "trash_file",
+            "trash_message",
+            "trash_thread",
+            "batch_clear_values",
+            "update_formulas",
+            "replace_in_doc",
         ] {
             assert!(reason(tool).this_time_only(), "{tool}");
         }
-        for tool in ["create_draft", "get_message", "label_thread"] {
+        for tool in [
+            "create_draft",
+            "get_message",
+            "label_thread",
+            "create_file",
+            "copy_file",
+            "update_file",
+            "append_values",
+            "update_values",
+            "read_doc",
+            "append_to_doc",
+        ] {
             assert!(!reason(tool).this_time_only(), "{tool}");
         }
     }

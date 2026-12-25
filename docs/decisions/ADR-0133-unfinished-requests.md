@@ -20,7 +20,7 @@ Nemotron gives no sign that a sentence is over: it seldom writes a final punctua
 5. **A rest that takes the request back replaces it.** « Non, plutôt dans vingt minutes » opens on a word of correction (« non », « laisse », « attends », « en fait »…, one short list per language in `continuation.rs`): it starts a turn of its own, and the model reads the request it corrects in the history. Joined, the model did both one time in five ([stt-bench.md](../research/stt-bench.md), « What the model makes of a joined request »).
 6. **The model never reads a start that was joined**: the turn stays in the user's history, and neither the next requests nor the memory read it (`OpenSession::context`).
 7. **A rest outside the listening window is nothing by itself.** When the turn it goes on with calls a tool before it is replaced, the rest is dropped, and that turn stays stopped if the call came while it was being stopped; inside the window, it is a request of its own (`Orchestrator::start_rest`).
-8. `PROTOCOL_VERSION` is 62: `voice.final` has `speechStartMs`.
+8. `PROTOCOL_VERSION` is 66: `voice.final` has `speechStartMs`.
 
 ## Consequences
 

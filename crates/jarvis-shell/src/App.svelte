@@ -28,7 +28,11 @@
   const bridgePage = import.meta.env.DEV && new URLSearchParams(location.search).has("bridge");
   const label = currentWindowLabel();
   // Once the windows have moved, the shell looks at them again.
-  const windows = tauriWindowSwitch(() => visibility.report());
+  const windows = tauriWindowSwitch(
+    () => visibility.report(),
+    // Full screen until the settings say otherwise, as Jarvis opens.
+    () => (live?.state.settings?.display.mode ?? "fullscreen") === "fullscreen",
+  );
   const fit = label === ORB_WINDOW ? tauriWindowFit() : undefined;
 
   let view: View | null = $state(null);

@@ -21,7 +21,7 @@ use crate::plugin::SettingValue;
 use crate::settings::CoreSettings;
 use crate::shortcut::ShortcutAction;
 use crate::theme::Theme;
-use crate::voice::{Lang, VoiceMode};
+use crate::voice::Lang;
 
 mod error;
 mod outcome;
@@ -125,7 +125,8 @@ pub enum Command {
         plugin_id: PluginId,
     },
     /// Start listening, as the shortcut does (EF-01); resumes a paused
-    /// conversation (EF-26).
+    /// conversation (EF-26). Refused (`microphone_closed`) while the
+    /// microphone does not listen by itself: cut, or in push to talk.
     #[serde(rename = "listen.wake")]
     ListenWake,
     /// Stop listening and keep the conversation (EF-26).
@@ -149,16 +150,27 @@ pub enum Command {
         /// The item.
         id: MemoryId,
     },
+    /// Correct the text of one memory item in place: same item, date, kind
+    /// and source. The text takes the limits of a new item.
+    #[serde(rename = "memory.update")]
+    MemoryUpdate {
+        /// The item.
+        id: MemoryId,
+        /// Its new text.
+        content: String,
+    },
     /// Erase the whole memory.
     #[serde(rename = "memory.clear")]
     MemoryClear,
-    /// Change how the microphone is used.
-    #[serde(rename = "voice.set_mode")]
-    VoiceSetMode {
-        /// The new mode.
-        mode: VoiceMode,
+    /// Cut the microphone, or open it again. The core knows the mode it
+    /// opens in: `CoreSettings::push_to_talk` says it.
+    #[serde(rename = "voice.mute")]
+    VoiceMute {
+        /// `true`: Jarvis hears nothing, his name included.
+        muted: bool,
     },
-    /// Push-to-talk key pressed or released, in `ptt` mode.
+    /// Push-to-talk key pressed or released, in `listen` and `ptt` modes; a
+    /// press is refused (`microphone_closed`) while the microphone is cut.
     #[serde(rename = "voice.ptt")]
     VoicePtt {
         /// `true` on press, `false` on release.
@@ -272,6 +284,11 @@ pub enum Command {
     /// without stopping the turn: the text keeps coming in the HUD.
     #[serde(rename = "speech.stop")]
     SpeechStop,
+    /// « Arrêter »: silence Jarvis, stop the turn that runs, if any, then
+    /// pause listening and keep the conversation, as one command (EF-05,
+    /// EF-26). At rest there is nothing to pause. Never refused.
+    #[serde(rename = "conversation.suspend")]
+    ConversationSuspend,
     /// Cut or restore the assistant's voice (EF-14).
     #[serde(rename = "voice.output")]
     VoiceOutput {
@@ -380,6 +397,10 @@ pub enum Command {
         /// `true` to start with the computer.
         enabled: bool,
     },
+    /// The computer's screens, and the sizes Jarvis can take on each, for
+    /// the settings « Affichage » (ADR-0136).
+    #[serde(rename = "display.screens")]
+    DisplayScreens,
     /// Where the first-launch journey stands (ADR-0072).
     #[serde(rename = "onboarding.get")]
     OnboardingGet,

@@ -23,6 +23,8 @@ use uuid::Uuid;
 pub(crate) struct OpenSession {
     head: SessionHead,
     turns: Vec<Arc<Turn>>,
+    /// How many of `turns` were read back by `history.resume`.
+    resumed: usize,
     /// The turns whose request a later one holds whole (ADR-0133): shown in
     /// the history, and never read by the model, which would do both. Not
     /// recorded: a conversation opened again shows them to the model.
@@ -41,6 +43,7 @@ impl OpenSession {
                 created_at_ms: session.created_at_ms,
                 updated_at_ms: session.updated_at_ms,
             },
+            resumed: session.turns.len(),
             turns: session.turns.into_iter().map(Arc::new).collect(),
             replaced: Vec::new(),
         }
@@ -56,6 +59,7 @@ impl OpenSession {
                 updated_at_ms: now,
             },
             turns: Vec::new(),
+            resumed: 0,
             replaced: Vec::new(),
         }
     }
@@ -69,10 +73,15 @@ impl OpenSession {
         &self.head
     }
 
-    /// The turns the next one reads as history, and the memory: those not
-    /// replaced, one pointer each.
+    /// The turns the next one reads as history: those not replaced, one
+    /// pointer each.
     pub(crate) fn context(&self) -> Vec<Arc<Turn>> {
-        self.turns
+        self.not_replaced(&self.turns)
+    }
+
+    /// The `turns` no later one replaced.
+    fn not_replaced(&self, turns: &[Arc<Turn>]) -> Vec<Arc<Turn>> {
+        turns
             .iter()
             .filter(|turn| !self.replaced.contains(&turn.id))
             .cloned()
@@ -82,6 +91,13 @@ impl OpenSession {
     /// The turn `id` is replaced: the next one holds its request.
     pub(crate) fn replace(&mut self, id: TurnId) {
         self.replaced.push(id);
+    }
+
+    /// The turns since the conversation was opened, those not replaced: what
+    /// the memory takes at its close. A resumed one gave its earlier requests
+    /// when it closed then, and they may have been corrected or forgotten since.
+    pub(crate) fn context_since_opened(&self) -> Vec<Arc<Turn>> {
+        self.not_replaced(self.turns.get(self.resumed..).unwrap_or_default())
     }
 
     /// Adds `turn` on `profile` at `now`.
@@ -459,7 +475,7 @@ pub(crate) async fn read<T: Send + 'static>(
 
 /// Runs a call of the store on a blocking thread. A panic there is the
 /// call's failure, made by `failed`, not a panic of the caller.
-async fn blocking<T: Send + 'static>(
+pub(crate) async fn blocking<T: Send + 'static>(
     work: impl FnOnce() -> Result<T, StoreError> + Send + 'static,
     failed: fn(String) -> StoreError,
 ) -> Result<T, StoreError> {

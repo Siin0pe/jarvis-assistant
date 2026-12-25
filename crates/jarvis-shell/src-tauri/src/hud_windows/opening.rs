@@ -6,15 +6,16 @@
 //! [`super::bring_back`] and the HUD's switch fill the screen when it comes
 //! back.
 
-use jarvis_protocol::OnboardingState;
+use jarvis_protocol::{DisplaySettings, OnboardingState};
 
+use super::display;
 use super::names::{MAIN_WINDOW, ORB_WINDOW, WayBack};
 use super::reveal::AtStart;
 
 /// What a start opens.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Opening {
-    /// The main window, full screen: the user started Jarvis.
+    /// The main window: the user started Jarvis.
     FullScreen,
     /// The orb alone: the computer started Jarvis.
     Orb,
@@ -35,17 +36,18 @@ impl Opening {
         }
     }
 
-    /// Makes `config`'s windows start as this opening asks.
-    pub(crate) fn prepare(self, config: &mut tauri::Config) {
-        if self == Self::FullScreen {
-            return;
-        }
+    /// Makes `config`'s windows start as this opening and the settings
+    /// « Affichage » ask.
+    pub(crate) fn prepare(self, config: &mut tauri::Config, settings: &DisplaySettings) {
         for window in &mut config.app.windows {
             if window.label == MAIN_WINDOW {
-                window.visible = false;
-                window.focus = false;
-                window.fullscreen = false;
-            } else if window.label == ORB_WINDOW {
+                display::prepare(settings, window);
+                if self != Self::FullScreen {
+                    window.visible = false;
+                    window.focus = false;
+                    window.fullscreen = false;
+                }
+            } else if window.label == ORB_WINDOW && self != Self::FullScreen {
                 window.visible = self == Self::Orb;
                 window.focus = false;
             }
@@ -123,7 +125,7 @@ mod tests {
     #[test]
     fn a_start_with_the_computer_creates_the_orb_shown_without_the_focus() {
         for mut config in configs() {
-            Opening::Orb.prepare(&mut config);
+            Opening::Orb.prepare(&mut config, &DisplaySettings::default());
             let orb = window(&config, ORB_WINDOW);
             assert!(orb.visible && !orb.focus);
             let main = window(&config, MAIN_WINDOW);
@@ -134,7 +136,7 @@ mod tests {
     #[test]
     fn a_start_during_the_journey_creates_no_visible_window() {
         for mut config in configs() {
-            Opening::Nothing.prepare(&mut config);
+            Opening::Nothing.prepare(&mut config, &DisplaySettings::default());
             assert!(config.app.windows.iter().all(|window| !window.visible));
             let main = window(&config, MAIN_WINDOW);
             assert!(!main.focus && !main.fullscreen);
@@ -145,7 +147,7 @@ mod tests {
     fn a_start_by_hand_changes_no_window() {
         for before in configs() {
             let mut after = before.clone();
-            Opening::FullScreen.prepare(&mut after);
+            Opening::FullScreen.prepare(&mut after, &DisplaySettings::default());
             assert_eq!(before.app.windows, after.app.windows);
         }
     }
