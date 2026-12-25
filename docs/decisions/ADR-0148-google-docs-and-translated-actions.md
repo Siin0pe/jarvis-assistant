@@ -40,7 +40,7 @@ Exposing `update_doc` directly fails two rules: a small local model struggles to
 ## Consequences
 
 - `PROTOCOL_VERSION` is 62: `CatalogueId::GoogleDocs`, `ConnectionReading::Documents`, and `ConnectionChange::{AppendToDocuments, ReplaceInDocuments}` are added.
-- `PROTOCOL_VERSION` is 65 with Google Slides: `CatalogueId::GoogleSlides`, `ConnectionReading::Presentations`, and `ConnectionChange::{ReplaceInPresentations, AddSlides}`.
+- `PROTOCOL_VERSION` is 66 with Google Slides: `CatalogueId::GoogleSlides`, `ConnectionReading::Presentations`, and `ConnectionChange::{ReplaceInPresentations, AddSlides}`.
 - No release ships with Google Slides until `slides.googleapis.com` and `slidesmcp.googleapis.com` are enabled and `presentations` (sensitive) is added to OAuth verification (JAR-504). Not tried with a real account: where the title is read, that `presentations` alone is enough, that every theme has `TITLE_AND_BODY`, and whether a replacement reaches speaker notes and layouts.
 - Formatting, tables, images, comments, suggestions, multiple tabs and empty document creation remain out of scope (document creation goes through Google Drive).
 - No release ships with Google Docs enabled until the Google Docs API (`docs.googleapis.com`) and the Docs MCP API (`docsmcp.googleapis.com`) are enabled in Jarvis's Google Cloud project and `documents` (sensitive) is added to OAuth verification (JAR-504).
