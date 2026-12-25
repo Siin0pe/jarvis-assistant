@@ -78,7 +78,7 @@ impl ObjectLookup {
             .chars()
             // A shared file's title must not rearrange the card around it.
             .map(|ch| {
-                if ch.is_control() || reorders_text(ch) {
+                if ch.is_control() || matches!(ch, '\u{2028}' | '\u{2029}') || reorders_text(ch) {
                     ' '
                 } else {
                     ch
@@ -217,7 +217,7 @@ mod tests {
 
         let reordering: CallToolResult = serde_json::from_value(json!({
             "content": [],
-            "structuredContent": { "title": "Frais\u{202e}2026" },
+            "structuredContent": { "title": "Frais\u{202e}2026\u{2028}bis" },
         }))
         .unwrap();
         assert_eq!(
