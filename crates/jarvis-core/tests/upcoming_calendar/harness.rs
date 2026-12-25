@@ -28,8 +28,8 @@ use jarvis_protocol::{
     NoticeSender, PLUGIN_API, PermissionRule, PermissionSettings, PermissionStore,
     PluginEngineSpec, PluginId, PluginManifest, PluginMeta, PluginNoticeMessage, PluginPermission,
     PluginStore, PluginUpcoming, ProcessExit, RecordedSettings, SecretValues, ServerHost,
-    SettingDecl, SettingValue, StoreError, Timestamp, ToolCall, ToolOutcome, ToolResult, ToolSpec,
-    TurnId, UpcomingItem,
+    SettingDecl, SettingValue, StoreError, Timestamp, ToolCall, ToolCallId, ToolOutcome,
+    ToolResult, ToolSpec, TurnId, UpcomingItem,
 };
 use parking_lot::Mutex;
 use serde_json::json;
