@@ -11,8 +11,8 @@ use std::time::{Duration, Instant};
 
 use jarvis_protocol::{Lang, VoiceEvent};
 use tts::{
-    Entry, FIRST, PATIENCE, SECOND, STOP_BUDGET, ended, heard, played, speaker, speaker_with,
-    started, synthesized, turn, wait_for,
+    Entry, FIRST, PATIENCE, SECOND, STOP_BUDGET, ended, heard, played, silent, speaker,
+    speaker_with, started, synthesized, turn, wait_for,
 };
 
 fn syntheses(entries: &[Entry]) -> Vec<Entry> {
@@ -267,10 +267,22 @@ fn a_new_turn_ends_the_previous_one() {
             ended("b"),
         ]
     );
-    // A late end of the first turn changes nothing.
+    // A late end of the first turn sends no second `tts.ended` (only a
+    // harmless `tts.silent`, since playback keeps only the latest heard turn).
     speaker.end_turn(turn("a")).unwrap();
     speaker.shutdown();
-    assert_eq!(heard(&log.entries()).len(), 6, "{:#?}", log.entries());
+    assert_eq!(
+        heard(&log.entries()),
+        [
+            started("a"),
+            played(FIRST),
+            ended("a"),
+            started("b"),
+            played("A new answer."),
+            ended("b"),
+            silent("a"),
+        ]
+    );
 }
 
 #[test]
@@ -288,7 +300,26 @@ fn a_sentence_that_fails_is_skipped_and_the_answer_goes_on() {
 }
 
 #[test]
-fn a_turn_with_nothing_to_say_sends_no_event() {
+fn a_turn_whose_sentences_all_fail_sends_tts_silent() {
+    let (speaker, log, woken) = speaker();
+    speaker
+        .speak("First sentence will fail.".to_owned(), turn("a"), Lang::En)
+        .unwrap();
+    speaker
+        .speak(
+            "Second sentence will fail too.".to_owned(),
+            turn("a"),
+            Lang::En,
+        )
+        .unwrap();
+    speaker.end_turn(turn("a")).unwrap();
+    let entries = wait_for(&log, &woken, &silent("a"));
+    speaker.shutdown();
+    assert_eq!(heard(&log.entries()), [silent("a")], "{entries:#?}");
+}
+
+#[test]
+fn a_turn_with_nothing_to_say_sends_tts_silent() {
     let (speaker, log, woken) = speaker();
     speaker.speak("  ".to_owned(), turn("a"), Lang::Fr).unwrap();
     speaker.end_turn(turn("a")).unwrap();
@@ -298,7 +329,10 @@ fn a_turn_with_nothing_to_say_sends_no_event() {
     speaker.end_turn(turn("b")).unwrap();
     let entries = wait_for(&log, &woken, &ended("b"));
     assert_eq!(syntheses(&entries), [synthesized(FIRST)]);
-    assert_eq!(heard(&entries), [started("b"), played(FIRST), ended("b")]);
+    assert_eq!(
+        heard(&entries),
+        [silent("a"), started("b"), played(FIRST), ended("b")]
+    );
 }
 
 /// How long the sound may take to stop once the speaker is dropped, on a
@@ -377,7 +411,7 @@ fn dropping_the_speaker_synthesizes_nothing_more() {
 }
 
 #[test]
-fn a_sentence_without_sound_starts_nothing() {
+fn a_sentence_without_sound_sends_tts_silent() {
     let (speaker, log, woken) = speaker();
     speaker
         .speak("…silent…".to_owned(), turn("a"), Lang::Fr)
@@ -388,7 +422,10 @@ fn a_sentence_without_sound_starts_nothing() {
         .unwrap();
     speaker.end_turn(turn("b")).unwrap();
     let entries = wait_for(&log, &woken, &ended("b"));
-    assert_eq!(heard(&entries), [started("b"), played(FIRST), ended("b")]);
+    assert_eq!(
+        heard(&entries),
+        [silent("a"), started("b"), played(FIRST), ended("b")]
+    );
 }
 
 /// A speaker dropped by an async task gives the thread back at once, even
