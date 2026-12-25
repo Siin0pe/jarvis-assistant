@@ -64,8 +64,8 @@ pub(super) enum Calls {
 
 impl Calls {
     /// How one call with `outcome` went.
-    fn of(outcome: &ToolOutcome) -> Self {
-        if *outcome == ToolOutcome::Done {
+    fn of(outcome: ToolOutcome) -> Self {
+        if outcome == ToolOutcome::Done {
             Self::AllDone
         } else {
             Self::NotAllDone
@@ -228,7 +228,7 @@ pub(super) async fn run_plan(
                 (refuse(&call, reason, cancel, events).await?, None)
             }
         };
-        ran = ran.max(Calls::of(&result.outcome));
+        ran = ran.max(Calls::of(result.outcome));
         let text = result_text(&result);
         images.extend(
             result
