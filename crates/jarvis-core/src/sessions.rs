@@ -9,7 +9,7 @@ use std::collections::VecDeque;
 use std::sync::Arc;
 
 use jarvis_protocol::{
-    Exchange, HistoryCursor, HistoryPage, HistoryQuery, ModelProfileId, PageSize,
+    CoreToolName, Exchange, HistoryCursor, HistoryPage, HistoryQuery, ModelProfileId, PageSize,
     RECENT_EXCHANGES_MAX, Session, SessionHead, SessionId, SessionStore, StoreError, Timestamp,
     Turn, TurnId, TurnStatus, UserInput,
 };
@@ -17,11 +17,18 @@ use parking_lot::Mutex;
 use tokio::sync::watch;
 use uuid::Uuid;
 
-/// Whether `turn` was stopped, or failed, before it said or called anything:
+/// Whether `tool` only loads a tool or a skill, which does nothing.
+pub(crate) fn only_loads(tool: &str) -> bool {
+    [CoreToolName::LoadSkill, CoreToolName::ToolsLoad]
+        .iter()
+        .any(|loader| loader.as_str() == tool)
+}
+
+/// Whether `turn` was stopped, or failed, before it said or did anything:
 /// no exchange, as when the user goes on speaking over a held step.
 pub(crate) fn cut_unheard(turn: &Turn) -> bool {
     matches!(turn.status, TurnStatus::Interrupted | TurnStatus::Failed)
-        && turn.tool_calls.is_empty()
+        && turn.tool_calls.iter().all(|call| only_loads(&call.tool))
         && turn.output.is_empty()
 }
 

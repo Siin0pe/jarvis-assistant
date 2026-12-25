@@ -6,12 +6,12 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use jarvis_protocol::{
-    Awaits, CONNECTION_OWNER_PREFIX, CoreToolName, Lang, PluginId, ToolOutcome, Turn, UserInput,
+    Awaits, CONNECTION_OWNER_PREFIX, Lang, PluginId, ToolOutcome, Turn, UserInput,
 };
 
 use super::prompt::input_text;
 use crate::direct_command::words;
-use crate::sessions::cut_unheard;
+use crate::sessions::{cut_unheard, only_loads};
 
 /// The words of a request that leave the wait, as [`words`] folds them: the
 /// user is never held in it.
@@ -37,12 +37,8 @@ impl Pending {
     /// did something, which a second try could do twice. Loading a tool or a
     /// skill does nothing.
     pub(super) fn ended_by(&self, proposed: &[String], ran: bool) -> bool {
-        let loads = |tool: &String| {
-            [CoreToolName::LoadSkill, CoreToolName::ToolsLoad]
-                .iter()
-                .any(|loader| loader.as_str() == tool)
-        };
-        proposed.contains(&self.awaits.tool) || (ran && !proposed.iter().all(loads))
+        proposed.contains(&self.awaits.tool)
+            || (ran && !proposed.iter().all(|tool| only_loads(tool)))
     }
 
     /// What the model reads with its second try, as a message of the request.

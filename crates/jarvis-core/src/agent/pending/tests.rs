@@ -2,12 +2,13 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use jarvis_protocol::{
-    Awaits, Lang, PluginId, SessionId, ToolCall, ToolCallId, ToolOutcome, ToolResult, Turn, TurnId,
-    TurnStatus, UserInput,
+    Awaits, Lang, ModelProfileId, PluginId, SessionId, Timestamp, ToolCall, ToolCallId,
+    ToolOutcome, ToolResult, Turn, TurnId, TurnStatus, UserInput,
 };
 use serde_json::json;
 
 use super::{Pending, read};
+use crate::sessions::OpenSession;
 
 const STUDY: &str = "jarvis.study";
 const ANSWER: &str = "study.quiz_answer";
@@ -52,7 +53,7 @@ fn turn(plugin: &str, tool: &str, outcome: ToolOutcome, awaits: Option<Awaits>) 
             awaits,
         }],
         latency: None,
-        started_at_ms: jarvis_protocol::Timestamp::new(0),
+        started_at_ms: Timestamp::new(0),
         ended_at_ms: None,
     }
 }
@@ -146,6 +147,27 @@ fn a_turn_cut_before_it_did_anything_is_no_exchange() {
         ..cut
     };
     assert_eq!(pending(vec![asked(), left], "Quelle heure ?"), None);
+    // Cut once it had only loaded a tool: nothing was done either.
+    let loading = Turn {
+        status: TurnStatus::Interrupted,
+        output: String::new(),
+        ..turn(STUDY, "tools.load", ToolOutcome::Done, None)
+    };
+    assert!(pending(vec![asked(), loading], "Je crois.").is_some());
+}
+
+#[test]
+fn leaving_after_a_cut_turn_reaches_the_turn_that_asked() {
+    let reminded = chat("Ce n'est pas pris en compte. La question reste : Qui ?");
+    let cut = Turn {
+        status: TurnStatus::Interrupted,
+        ..chat("")
+    };
+    let mut session = OpenSession::new(ModelProfileId::new("p"), Timestamp::new(0));
+    for turn in [asked(), reminded, cut] {
+        session.push(turn, ModelProfileId::new("p"), Timestamp::new(0));
+    }
+    assert_eq!(session.forget_awaited(), [TurnId::new("t1")]);
 }
 
 #[test]
