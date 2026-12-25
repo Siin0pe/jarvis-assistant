@@ -20,6 +20,7 @@ mod shortcuts;
 mod states;
 mod theme;
 mod turns;
+mod upcoming;
 mod updates;
 mod voice_settings;
 
@@ -40,6 +41,7 @@ pub use states::{
 };
 pub use theme::theme_switch;
 pub use turns::{failed_turn, full_turn, interrupted_turn, permission_ask};
+pub use upcoming::upcoming_reminder;
 pub use updates::updates;
 pub use voice_settings::voice_settings;
 
@@ -86,6 +88,7 @@ pub fn all() -> Vec<(&'static str, Vec<EventEnvelope>)> {
         ("popup_file_change", popup_file_change()),
         ("popup_office_changes", popup_office_changes()),
         ("updates", updates()),
+        ("upcoming_reminder", upcoming_reminder()),
     ]
 }
 
@@ -134,6 +137,7 @@ mod tests {
                         | Event::PopupShown { .. }
                         | Event::PopupClosed { .. }
                         | Event::UpdateState { .. }
+                        | Event::UpcomingChanged { .. }
                 ) {
                     assert_eq!(envelope.turn_id, None, "{name}: seq {}", envelope.seq);
                 }

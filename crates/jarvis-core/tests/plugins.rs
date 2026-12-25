@@ -17,10 +17,12 @@ mod plugin_host;
 use jarvis_core::ToolExecutor;
 use jarvis_protocol::ToolOutcome;
 use jarvis_protocol::{
-    Command, CommandError, CommandOutcome, Event, Localized, NoticeLevel, PluginId, PluginNotice,
-    PluginNoticeMessage, PluginPermission, PluginState, ToolCall, ToolCallId, TurnId,
+    Command, CommandError, CommandOutcome, Event, EventEnvelope, Localized, NoticeLevel, PluginId,
+    PluginNotice, PluginNoticeMessage, PluginPermission, PluginState, PluginUpcoming, Timestamp,
+    ToolCall, ToolCallId, TurnId, UpcomingItem,
 };
 use serde_json::json;
+use tokio::sync::broadcast::Receiver;
 
 use mcp::{FakeLauncher, FakePluginStore};
 use plugin_host::{WAIT, next, notice_of, plugin, setup, state_of, tool_names};
@@ -218,6 +220,115 @@ async fn shows_the_notices_of_a_plugin_with_the_notify_right_only() {
     let notice = notice_of(&mut s.events).await;
     assert_eq!(notice.text, "from mail");
     assert_eq!(notice.plugin_id, Some(PluginId::new("jarvis.mail")));
+}
+
+/// The next `upcoming.changed`.
+async fn upcoming_of(events: &mut Receiver<EventEnvelope>) -> Option<UpcomingItem> {
+    next(events, |event| match event {
+        Event::UpcomingChanged { next } => Some(next),
+        _ => None,
+    })
+    .await
+}
+
+#[tokio::test]
+async fn a_pushed_item_is_published_and_goes_with_its_plugin() {
+    let launcher = FakeLauncher::with(&[("reminders", &[])]);
+    let mut s = setup(
+        launcher,
+        vec![plugin(
+            "jarvis.reminders",
+            "reminders",
+            true,
+            vec![PluginPermission::Notify],
+        )],
+        FakePluginStore::default(),
+    );
+    s.host.start();
+    let sender = tokio::time::timeout(WAIT, async {
+        loop {
+            if let Some(sender) = s.launcher.notices.lock().clone() {
+                return sender;
+            }
+            tokio::task::yield_now().await;
+        }
+    })
+    .await
+    .unwrap();
+    let id = PluginId::new("jarvis.reminders");
+    let item = UpcomingItem {
+        at_ms: Timestamp::new(10),
+        title: "Appeler Alex".to_owned(),
+    };
+    sender
+        .send((
+            id.clone(),
+            PluginNoticeMessage::Upcoming(PluginUpcoming {
+                next: Some(item.clone()),
+            }),
+        ))
+        .await
+        .unwrap();
+    assert_eq!(upcoming_of(&mut s.events).await, Some(item));
+    s.host.disable(&id).await.unwrap();
+    assert_eq!(upcoming_of(&mut s.events).await, None);
+}
+
+#[tokio::test]
+async fn a_crashed_plugin_loses_its_item_restarted_or_given_up() {
+    let launcher = FakeLauncher::with(&[("reminders", &[])]);
+    let mut s = setup(
+        launcher,
+        vec![plugin(
+            "jarvis.reminders",
+            "reminders",
+            true,
+            vec![PluginPermission::Notify],
+        )],
+        FakePluginStore::default(),
+    );
+    s.host.start();
+    let sender = tokio::time::timeout(WAIT, async {
+        loop {
+            if let Some(sender) = s.launcher.notices.lock().clone() {
+                return sender;
+            }
+            tokio::task::yield_now().await;
+        }
+    })
+    .await
+    .unwrap();
+    let id = PluginId::new("jarvis.reminders");
+    let item = UpcomingItem {
+        at_ms: Timestamp::new(10),
+        title: "Appeler Alex".to_owned(),
+    };
+    while state_of(&mut s.events, "jarvis.reminders").await != PluginState::Running {}
+    // Three restarts, then given up.
+    for attempt in 1..=4 {
+        sender
+            .send((
+                id.clone(),
+                PluginNoticeMessage::Upcoming(PluginUpcoming {
+                    next: Some(item.clone()),
+                }),
+            ))
+            .await
+            .unwrap();
+        assert_eq!(upcoming_of(&mut s.events).await, Some(item.clone()));
+        s.launcher.crash("reminders", "boom");
+        assert_eq!(upcoming_of(&mut s.events).await, None);
+        let state = state_of(&mut s.events, "jarvis.reminders").await;
+        if attempt <= 3 {
+            assert_eq!(state, PluginState::Restarting { attempt });
+            assert_eq!(
+                state_of(&mut s.events, "jarvis.reminders").await,
+                PluginState::Running
+            );
+        } else {
+            assert!(matches!(state, PluginState::Failed { .. }), "{state:?}");
+        }
+    }
 }
 
 #[tokio::test]

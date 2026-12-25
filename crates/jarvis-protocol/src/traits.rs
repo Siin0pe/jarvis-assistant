@@ -23,6 +23,7 @@ use crate::screen_reading::ScreenReading;
 use crate::settings::{AudioDevice, CoreSettings};
 use crate::tool::{ToolCall, ToolResult};
 use crate::turn::{Turn, TurnStatus};
+use crate::upcoming::PluginUpcoming;
 use crate::voice::{Lang, ListenState, VoiceEvent, VoiceInfo, VoiceLevels, VoiceMode};
 
 mod stores;
@@ -186,6 +187,8 @@ pub enum PluginNoticeMessage {
     Show(PluginNotice),
     /// [`crate::notice::PLUGIN_NOTICE_CLEAR_METHOD`].
     Clear(PluginNoticeClear),
+    /// [`crate::upcoming::PLUGIN_UPCOMING_METHOD`].
+    Upcoming(PluginUpcoming),
 }
 
 /// Errors of an [`Engine`].

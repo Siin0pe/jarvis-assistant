@@ -10,7 +10,7 @@
 id = "jarvis.reminders"
 name = "Rappels"
 description = "Crée, liste, modifie et reporte tes rappels, et les fait sonner à l'heure."
-version = "0.1.0"
+version = "0.1.1"
 api = "1"
 icon = "bell"
 defaultEnabled = true

@@ -58,5 +58,6 @@ fn a_delay_ends_at_the_right_one_of_two_hours() {
         created.contains("2026-10-25 02:05 (UTC+01:00)"),
         "{created}"
     );
-    assert_eq!(store.next_due().expect("due"), Some(ends));
+    let next = store.next_up().expect("due");
+    assert_eq!(next.map(|next| next.at_ms.get()), Some(ends));
 }

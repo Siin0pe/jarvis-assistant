@@ -31,6 +31,7 @@ import type { ToolPlan } from "../protocol/ToolPlan";
 import type { ToolResult } from "../protocol/ToolResult";
 import type { TurnId } from "../protocol/TurnId";
 import type { TurnStatus } from "../protocol/TurnStatus";
+import type { UpcomingItem } from "../protocol/UpcomingItem";
 import type { UpdateState } from "../protocol/UpdateState";
 import type { UserDecision } from "../protocol/UserDecision";
 import type { UserInput } from "../protocol/UserInput";
@@ -194,6 +195,8 @@ export interface HudState {
   turn: TurnView | null;
   /** Notices open, oldest first. */
   notices: Notice[];
+  /** What comes next (`upcoming.changed`); `null` when nothing is to come. */
+  upcoming: UpcomingItem | null;
   /** The popups a plugin showed, oldest first, closed ones until their leave ends. */
   popups: PopupView[];
   /** The last telemetry tick. */
@@ -269,6 +272,7 @@ export function initialState(): HudState {
     levels: { input: 0, output: 0, atMs: 0 },
     turn: null,
     notices: [],
+    upcoming: null,
     popups: [],
     telemetry: null,
     history: [],

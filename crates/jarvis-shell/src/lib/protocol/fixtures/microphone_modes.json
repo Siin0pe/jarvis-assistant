@@ -50,7 +50,8 @@
           "mode": "fullscreen",
           "screen": null,
           "resolution": null,
-          "windowSize": null
+          "windowSize": null,
+          "hideUpcoming": false
         },
         "screenReading": "precise",
         "contextSize": "automatic",
@@ -111,7 +112,8 @@
           "mode": "fullscreen",
           "screen": null,
           "resolution": null,
-          "windowSize": null
+          "windowSize": null,
+          "hideUpcoming": false
         },
         "screenReading": "precise",
         "contextSize": "automatic",

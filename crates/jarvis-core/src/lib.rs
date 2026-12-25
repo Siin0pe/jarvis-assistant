@@ -50,6 +50,7 @@ mod settings_tool;
 mod status;
 mod telemetry;
 mod ui_show;
+mod upcoming;
 mod update;
 
 pub use agent::{

@@ -480,6 +480,18 @@ describe("the snapshot a HUD starts from", () => {
     expect(state.onboarding).toEqual(JOURNEY);
   });
 
+  it("carries what comes next, published only when it changes", () => {
+    const feeds = import.meta.glob<Feed>("../protocol/fixtures/feed/*.json", { import: "default", eager: true });
+    const feed = feeds["../protocol/fixtures/feed/snapshot_mid_turn.json"];
+    if (feed?.kind !== "snapshot") throw new Error("no snapshot fixture");
+    const state = initialState();
+    const upcoming = { atMs: 2_000, title: "Appeler Alex" };
+
+    reload(state, { ...feed, status: { ...feed.status, upcoming } });
+
+    expect(state.upcoming).toEqual(upcoming);
+  });
+
   it("counts as a possible restart of the model server: the lost events may hold one", () => {
     const feeds = import.meta.glob<Feed>("../protocol/fixtures/feed/*.json", { import: "default", eager: true });
     const feed = feeds["../protocol/fixtures/feed/snapshot_mid_turn.json"];

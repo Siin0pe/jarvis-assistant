@@ -211,6 +211,8 @@
   // Shown only when the core says so: a setting not yet known counts as off.
   const showTelemetry = $derived(hud?.settings?.showTelemetry === true);
   const updateReady = $derived(readyVersion(hud?.update ?? null) !== null);
+  // Shown only when the core says the line is not hidden, as the telemetry.
+  const upcoming = $derived(hud?.settings?.display.hideUpcoming === false ? hud.upcoming : null);
 </script>
 
 <svelte:window onkeydown={onpttkeydown} onkeyup={onpttkeyup} onblur={hold.release} />
@@ -238,6 +240,7 @@
     onreduce={() => void nav.reduce()}
     {hints}
     {updateReady}
+    {upcoming}
   />
 
   {#if children !== undefined}

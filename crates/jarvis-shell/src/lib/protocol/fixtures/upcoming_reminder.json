@@ -1,0 +1,25 @@
+[
+  {
+    "seq": 1,
+    "tsMs": 10000,
+    "turnId": null,
+    "event": {
+      "type": "model.health",
+      "health": {
+        "state": "ready"
+      }
+    }
+  },
+  {
+    "seq": 2,
+    "tsMs": 10000,
+    "turnId": null,
+    "event": {
+      "type": "upcoming.changed",
+      "next": {
+        "atMs": 1796117400000,
+        "title": "Appeler Alex pour le dîner"
+      }
+    }
+  }
+]

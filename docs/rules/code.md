@@ -41,7 +41,7 @@ Worked examples of each rule (errors, docs, ts-rs types, untrusted input, logs, 
 
 ## Design rules
 
-- **The core holds no business features** (spec §5, principle 1): orchestration, agent engine, permissions and plugin hosting only. Features such as reminders, mail or agenda go in a plugin under `plugins/`.
+- **The core holds no business features** (spec §5, principle 1): orchestration, agent engine, permissions and plugin hosting only. Features such as reminders, mail or agenda go in a plugin under `plugins/`. The core may keep and publish a typed, bounded value a plugin pushes without knowing what feature it comes from, as it does a notice or what comes next ([ADR-0151](../decisions/ADR-0151-upcoming-item-pushed-by-plugins.md)).
 - **A child module never holds the parent's service type**: an `Arc<Parent>` in a child makes the parent↔child cycle `check-module-cycles.mjs` refuses; what a leaf needs from its parent is a closure or a port built where both meet (`OnboardingHost`; « Split by dependency too »).
 - **A child imports nothing of its parent but the type its own `impl` blocks extend**: the parent declares and calls the child, so a child that takes the parent's function, constant or type is a cycle, which `check-module-cycles.mjs` cannot see when the parent calls the child by its path (`child::run()`, no `uses` edge). Put the vocabulary both need in a module below both (`connections/state.rs`, `claims/phrases.rs`, `plugin/manifest.rs` beside `plugin/validate.rs`).
 - **A helper three modules share is a leaf of the crate, not a child of one of them**: `jarvis-storage`'s TOML reading and atomic writing sit in `src/toml_file.rs`, beside `config`, `config_store` and `permissions`, which all use them.
