@@ -17,6 +17,7 @@
   import History from "../screens/History.svelte";
   import Journey from "../screens/Journey.svelte";
   import Settings from "../screens/Settings.svelte";
+  import Waiting from "../screens/Waiting.svelte";
   import AutostartQuestion from "../settings/AutostartQuestion.svelte";
   import { ThemeChoice } from "../settings/theme.svelte";
   import { texts } from "../texts";
@@ -115,6 +116,10 @@
   />
 {:else}
   <Fullscreen {nav} {store} {send} {children} appearance={theme.appearance} />
+{/if}
+
+{#if store !== null && (nav.screen.name === "settings" || nav.screen.name === "history")}
+  <Waiting {store} {nav} {send} />
 {/if}
 
 <!-- A plugin's popup sits over whatever screen is shown. -->

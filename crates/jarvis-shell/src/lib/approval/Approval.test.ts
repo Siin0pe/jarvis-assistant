@@ -217,4 +217,135 @@ describe("the approval card", () => {
     const { root } = await answeredWhileEntering(true);
     expect(root.querySelector("[role=dialog]")).toBeNull();
   });
+
+  /** A non-risky card (Enter runs it when focused), opened on a fresh store. */
+  function openSafeCard(planId = "plan-safe") {
+    const store = new HudStore({ now: () => 0 });
+    store.state.settings = settings({ reducedMotion: true });
+    const plan = {
+      id: planId,
+      calls: [
+        {
+          call: {
+            id: "call-1",
+            pluginId: "jarvis.notes",
+            tool: "notes.add",
+            arguments: {},
+            decision: null,
+            summary: "Ajouter une note",
+          },
+          summary: "ajouter une note",
+          readOnly: false,
+          reason: null,
+          needsValidation: true,
+          value: null,
+          folder: null,
+          always: "tool" as const,
+        },
+      ],
+      announcement: "",
+      untrustedSources: [],
+    };
+    const open = () => {
+      store.receive({ seq: 1, tsMs: 0, turnId: "turn-1", event: { type: "turn.started", input: { source: "text", text: "x" } } });
+      store.receive({
+        seq: 2,
+        tsMs: 1,
+        turnId: "turn-1",
+        event: { type: "permission.request", request: { plan, always: "tool", spokenYes: true } },
+      });
+      flushSync();
+    };
+    const close = () => {
+      store.receive({
+        seq: 3,
+        tsMs: 2,
+        turnId: "turn-1",
+        event: { type: "permission.decision", planId, decision: "deny", rejected: [] },
+      });
+      flushSync();
+    };
+    return { store, open, close };
+  }
+
+  it("leaves the focus on a filled text field when keepTypingFocus is set, so Enter sends nothing", () => {
+    const { store, open, close } = openSafeCard();
+    const { send, sent } = sender();
+    const onunfocused = vi.fn();
+    const input = document.createElement("input");
+    input.type = "text";
+    input.value = "facture";
+    document.body.append(input);
+    input.focus();
+
+    const root = render(Approval, { store, send, keepTypingFocus: true, onunfocused });
+    open();
+
+    expect(find(root, "[role=dialog]")).not.toBeNull();
+    expect(document.activeElement).toBe(input);
+    expect(onunfocused).toHaveBeenCalledWith(true);
+
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    expect(sent).toEqual([]);
+
+    close();
+    expect(root.querySelector("[role=dialog]")).toBeNull();
+    expect(onunfocused).toHaveBeenLastCalledWith(false);
+  });
+
+  it("leaves the focus on a filled textarea or a shortcut being recorded when keepTypingFocus is set", () => {
+    const area = document.createElement("textarea");
+    area.value = "brouillon";
+    document.body.append(area);
+    area.focus();
+    const first = openSafeCard("plan-area");
+    render(Approval, { store: first.store, send: sender().send, keepTypingFocus: true });
+    first.open();
+    expect(document.activeElement).toBe(area);
+
+    const recorder = document.createElement("button");
+    recorder.setAttribute("data-recording-shortcut", "");
+    document.body.append(recorder);
+    recorder.focus();
+    const second = openSafeCard("plan-shortcut");
+    render(Approval, { store: second.store, send: sender().send, keepTypingFocus: true });
+    second.open();
+    expect(document.activeElement).toBe(recorder);
+  });
+
+  it("takes the focus from an empty text field or a non-text control even with keepTypingFocus", () => {
+    const empty = document.createElement("input");
+    empty.type = "search";
+    empty.value = "";
+    document.body.append(empty);
+    empty.focus();
+    const onunfocused = vi.fn();
+    const first = openSafeCard("plan-empty");
+    const firstRoot = render(Approval, { store: first.store, send: sender().send, keepTypingFocus: true, onunfocused });
+    first.open();
+    expect(document.activeElement).toBe(find(firstRoot, "[role=dialog]"));
+    expect(onunfocused).not.toHaveBeenCalled();
+
+    const radio = document.createElement("input");
+    radio.type = "radio";
+    radio.value = "16gb";
+    document.body.append(radio);
+    radio.focus();
+    const second = openSafeCard("plan-radio");
+    const secondRoot = render(Approval, { store: second.store, send: sender().send, keepTypingFocus: true });
+    second.open();
+    expect(document.activeElement).toBe(find(secondRoot, "[role=dialog]"));
+  });
+
+  it("still takes the focus from a filled text field by default", () => {
+    const input = document.createElement("input");
+    input.type = "text";
+    input.value = "facture";
+    document.body.append(input);
+    input.focus();
+    const { store, open } = openSafeCard("plan-default");
+    const root = render(Approval, { store, send: sender().send });
+    open();
+    expect(document.activeElement).toBe(find(root, "[role=dialog]"));
+  });
 });

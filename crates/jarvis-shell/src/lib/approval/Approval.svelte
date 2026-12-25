@@ -15,7 +15,19 @@
   import { ENTER_MS, LEAVE_MS, progress } from "./card";
   import { Ticker } from "./ticker.svelte";
 
-  let { store, send }: { store: HudStore; send: Send } = $props();
+  let {
+    store,
+    send,
+    keepTypingFocus = false,
+    onunfocused,
+  }: {
+    store: HudStore;
+    send: Send;
+    /** Leaves the focus on a filled text field or a shortcut being recorded. */
+    keepTypingFocus?: boolean;
+    /** Reports whether the card opened without taking the focus, then `false` on exit. */
+    onunfocused?: (unfocused: boolean) => void;
+  } = $props();
 
   // The store is the window's for its whole life.
   const ticker = new Ticker(untrack(() => store.clock));
@@ -89,6 +101,8 @@
       {shown}
       busy={busy || open === null}
       {error}
+      {keepTypingFocus}
+      {onunfocused}
     />
   {/key}
 {/if}
