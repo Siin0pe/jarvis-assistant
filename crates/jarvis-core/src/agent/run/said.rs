@@ -22,6 +22,11 @@
 //! first sentence, says nothing: the second only counts for the tool it
 //! calls. Without a call it would say the same answer twice.
 //!
+//! A step's first sentences that only announce or refuse wait for another one
+//! (`filler.rs`): dropped before a tool, and in an answer they are dropped
+//! only when every call succeeded and what follows proves them wrong
+//! (JAR-499).
+//!
 //! The model still reads its whole text in the conversation: only what the
 //! user sees and hears is cut. One exception: on a request for a figure that
 //! changes (`agent/live.rs`), what it writes before its call comes from
@@ -32,6 +37,10 @@
 use super::super::claims::{self, Watch};
 use super::super::live;
 use crate::SentenceSplitter;
+
+mod filler;
+
+use filler::Lead;
 
 /// What a step lets out of its text, one state at a time.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -87,6 +96,8 @@ pub(super) struct StepText {
     sent: usize,
     release: Release,
     splitter: SentenceSplitter,
+    /// What of the text on its way out still waits.
+    lead: Lead,
 }
 
 impl StepText {
@@ -96,7 +107,14 @@ impl StepText {
             sent: 0,
             release,
             splitter: SentenceSplitter::new(),
+            lead: Lead::holding(),
         }
+    }
+
+    /// The same step, in a turn whose calls all succeeded (`succeeded`).
+    pub(super) fn after_success(mut self, succeeded: bool) -> Self {
+        self.lead.set_succeeded(succeeded);
+        self
     }
 
     /// A step of a turn where a tool ran (`acted`) waits until it proves to
@@ -111,7 +129,10 @@ impl StepText {
 
     /// A step that cannot call a tool: everything streams.
     pub(super) fn open() -> Self {
-        Self::with(Release::Open)
+        Self {
+            lead: Lead::flowing(),
+            ..Self::with(Release::Open)
+        }
     }
 
     /// The second try of an answer already said: nothing of it goes out.
@@ -159,7 +180,10 @@ impl StepText {
             unchanged => unchanged,
         };
         match self.release {
-            Release::Open => self.take(),
+            Release::Open => {
+                let out = self.take()?;
+                self.lead.feed(out)
+            }
             Release::UntilSentence
             | Release::Judging(_)
             | Release::Claimed
@@ -214,6 +238,11 @@ impl StepText {
             None
         } else {
             self.take()
+        };
+        let rest = match end {
+            StepEnd::Calls => self.lead.before_calls(rest),
+            StepEnd::Answer => self.lead.at_answer(rest),
+            StepEnd::Length => self.lead.whole(rest),
         };
         Ended::Kept {
             text: self.text,
