@@ -76,9 +76,7 @@ fn a_changed_delay_ends_at_the_right_one_of_two_hours() {
         ..Change::default()
     };
     let instant = jiff::Timestamp::from_millisecond(1_792_890_300_000).expect("in range");
-    let changed = store
-        .update_at("a", change, instant, now)
-        .expect("changed");
+    let changed = store.update_at("a", change, instant, now).expect("changed");
     assert!(
         changed.contains("2026-10-25 02:05 (UTC+01:00)"),
         "{changed}"
