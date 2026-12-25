@@ -411,4 +411,24 @@ describe("the reduced window's reply box", () => {
     });
     expect(replyOf(root)).toBeNull();
   });
+
+  it("does not reopen a turn without text when « répète » says an earlier answer", () => {
+    const { store, root } = mountBubble();
+    send(store, "turn-1", {
+      type: "turn.started",
+      input: { source: "voice", text: "Quelle heure ?", lang: "fr" },
+    });
+    send(store, "turn-1", { type: "turn.delta", text: "Il est 10 h." });
+    send(store, "turn-1", ended("done"));
+    send(store, "turn-2", {
+      type: "turn.started",
+      input: { source: "voice", text: "Et la météo ?", lang: "fr" },
+    });
+    send(store, "turn-2", ended("failed"));
+    closeButton(root).click();
+    flushSync();
+
+    send(store, "speech-repeat-1", { type: "speech.state", speaking: true });
+    expect(replyOf(root)).toBeNull();
+  });
 });

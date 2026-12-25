@@ -72,7 +72,10 @@
         event.type === "speech.state" &&
         event.speaking &&
         turnId !== null &&
-        turnId !== currentTurn.id
+        turnId !== currentTurn.id &&
+        // The core repeats the last turn that answered: a turn with no text is
+        // not the one being said.
+        currentTurn.text.trim() !== ""
       ) {
         kept = currentTurn;
         dismissed = null;
