@@ -10,7 +10,7 @@ Checked on 2026-12-24, Linux (Debian 12), Playwright 1.64.0's Chromium, on the d
 
 ## Essential path
 
-Type a request, send it, read the answer, stop it, answer a confirmation card: possible with the keyboard alone and the sound off, in the full screen. One defect on the reading step: the focused answer and request boxes draw no focus ring (JAR-622).
+Type a request, send it, read the answer, stop it, answer a confirmation card: possible with the keyboard alone and the sound off, in the full screen. One defect on the reading step: the focused answer and request boxes draw no focus ring (JAR-622, fixed since).
 
 ## Keyboard, by screen
 
@@ -18,8 +18,8 @@ Type a request, send it, read the answer, stop it, answer a confirmation card: p
 |---|---|---|
 | First launch (`journey`, its 8 steps and their other states; `onboarding`; `autostart_question`) | passed; « Suivant » keeps the focus | |
 | Full screen at rest (`fullscreen`, `rest`): type and send, open and close the field, help | passed | |
-| Full screen: read the answer, open it large, close it | passed, but no focus ring on the answer box | JAR-622 |
-| Full screen: long request | no focus ring on the request box | JAR-622 |
+| Full screen: read the answer, open it large, close it | passed, but no focus ring on the answer box, fixed since | JAR-622 |
+| Full screen: long request | no focus ring on the request box, fixed since | JAR-622 |
 | Full screen: answer under way, no word said yet | a click opens the answer box, no key does | JAR-627 |
 | Full screen: « Arrêter », a failed turn, panels, header, notices (`typed_stop`, `failed_turn`, `activity_turn`, `edges`, `notices_fullscreen`) | passed; the answer box of `typed_stop`, shown since and replayed on 2026-12-25, as in « read the answer » above | JAR-622 |
 | Small bubble (`reduced_notices`): the orb, its menu with Shift+F10, Escape back to the orb | passed | |
