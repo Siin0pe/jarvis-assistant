@@ -21,12 +21,12 @@ Type a request, send it, read the answer, stop it, answer a confirmation card: p
 | Full screen: read the answer, open it large, close it | passed, but no focus ring on the answer box | JAR-622 |
 | Full screen: long request | no focus ring on the request box | JAR-622 |
 | Full screen: answer under way, no word said yet | a click opens the answer box, no key does | JAR-627 |
-| Full screen: « Arrêter », a failed turn, panels, header, notices (`typed_stop`, `failed_turn`, `activity_turn`, `edges`, `notices_fullscreen`) | passed, the answer box of `typed_stop` aside (the row above) | JAR-627 |
+| Full screen: « Arrêter », a failed turn, panels, header, notices (`typed_stop`, `failed_turn`, `activity_turn`, `edges`, `notices_fullscreen`) | passed, but no focus ring on the answer box of `typed_stop` (replayed on 2026-12-25) | JAR-622 |
 | Small bubble (`reduced_notices`): the orb, its menu with Shift+F10, Escape back to the orb | passed | |
 | Between the windows (`nav`): settings, history, the orb and back | passed; Escape out of the settings or the history puts the focus on the full screen's heading, not on the button that opened it, as every screen change does (`nav/focus.ts`) | |
 | Confirmation card (`card_orb`, `card_orb_untrusted`, `card_orb_delete`, `card_fullscreen`): « Lancer », « Non », Escape | passed | |
 | Settings (every section, the rules, the memory correction, the « Ajouter une connexion » window) | passed | |
-| Settings · « Lancer au démarrage » (`autostart_setting`) | not walked, its demo never loads; the section is walked as `settings_theme` | JAR-626 |
+| Settings · « Lancer au démarrage » (`autostart_setting`, walked on 2026-12-25) | passed | |
 | History (`history`, `history_empty`, `history_unavailable`, `history_resume`, `history_delete`) | passed | |
 | Functions' windows (reminders, files, mail templates, notes, revision cards; bar left, top, right) | passed; « Fermer » keeps the focus in the page | |
 | Popups (`popup_web`, `popup_screen`, `popup_file`, `popup_office`) | every control reached and marked; closing **to try by hand** | |
