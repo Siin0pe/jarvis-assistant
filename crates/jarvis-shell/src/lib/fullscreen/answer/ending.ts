@@ -1,5 +1,5 @@
-// How a stopped or failed turn says it ended, shared by the full screen,
-// the waiting layer and the reduced window.
+// How a stopped or failed turn says it ended, shared by the waiting layer and
+// the reduced window. The full screen's `Answer.svelte` keeps its own copy.
 
 import type { TurnView } from "../../stores/hud";
 import { texts } from "../../texts";
