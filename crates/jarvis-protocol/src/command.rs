@@ -21,7 +21,7 @@ use crate::plugin::SettingValue;
 use crate::settings::CoreSettings;
 use crate::shortcut::ShortcutAction;
 use crate::theme::Theme;
-use crate::voice::{Lang, VoiceMode};
+use crate::voice::Lang;
 
 mod error;
 mod outcome;
@@ -125,7 +125,8 @@ pub enum Command {
         plugin_id: PluginId,
     },
     /// Start listening, as the shortcut does (EF-01); resumes a paused
-    /// conversation (EF-26).
+    /// conversation (EF-26). Refused (`microphone_closed`) while the
+    /// microphone does not listen by itself: cut, or in push to talk.
     #[serde(rename = "listen.wake")]
     ListenWake,
     /// Stop listening and keep the conversation (EF-26).
@@ -161,13 +162,15 @@ pub enum Command {
     /// Erase the whole memory.
     #[serde(rename = "memory.clear")]
     MemoryClear,
-    /// Change how the microphone is used.
-    #[serde(rename = "voice.set_mode")]
-    VoiceSetMode {
-        /// The new mode.
-        mode: VoiceMode,
+    /// Cut the microphone, or open it again. The core knows the mode it
+    /// opens in: `CoreSettings::push_to_talk` says it.
+    #[serde(rename = "voice.mute")]
+    VoiceMute {
+        /// `true`: Jarvis hears nothing, his name included.
+        muted: bool,
     },
-    /// Push-to-talk key pressed or released, in `ptt` mode.
+    /// Push-to-talk key pressed or released, in `listen` and `ptt` modes; a
+    /// press is refused (`microphone_closed`) while the microphone is cut.
     #[serde(rename = "voice.ptt")]
     VoicePtt {
         /// `true` on press, `false` on release.

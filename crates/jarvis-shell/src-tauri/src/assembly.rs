@@ -30,7 +30,7 @@ use jarvis_protocol::{
     CoreSettings, CoreStatus, CpuProbe, Engine, GpuProbe, ModelServer, ModelStore, ModelsLocation,
     PluginStore, ProfileStore, ServerHost, SettingsStore, Updater, VoiceLink,
 };
-use jarvis_storage::{Config, ConfigStore, DataDir, Secrets};
+use jarvis_storage::{Config, ConfigStore, DataDir};
 use jarvis_voice::{VoiceParts, VoiceServiceClient};
 
 use crate::builtin_plugins::PluginSources;
@@ -38,7 +38,7 @@ use crate::clock::SystemClock;
 use crate::cpu::SystemCpu;
 use crate::gpu;
 use crate::plugin_windows::PluginWindows;
-use config::{shown_theme, system_time_zone};
+use config::{config_store, shown_theme, system_time_zone};
 use connections::connection_host;
 use database::open_database;
 use engine::agent_loop;
@@ -203,16 +203,7 @@ impl Jarvis {
         let bus = EventBus::with_theme(theme);
         // One store for every record in `config.toml`: they are made one at
         // a time.
-        // The plugins' secrets go to the system credential store; without
-        // one, a plugin's secret setting is refused, never kept in a file.
-        let store = match Secrets::system() {
-            Ok(secrets) => ConfigStore::new(&config_file).with_secrets(secrets),
-            Err(err) => {
-                tracing::warn!(error = %err, "no credential store: the plugins' secrets cannot be kept");
-                ConfigStore::new(&config_file)
-            }
-        };
-        let store = Arc::new(store);
+        let store = Arc::new(config_store(&config_file));
         let exe_dir = exe_dir()?;
         let installation = permissions::installation_folders(&exe_dir, plugins);
         let mut forbidden = vec![data.root().to_path_buf()];
@@ -461,6 +452,8 @@ impl Jarvis {
         // The relays run as long as the server and the voice publish.
         drop(self.orchestrator.relay_model_health(self.server.as_ref()));
         drop(self.orchestrator.listen());
+        // Before the voice opens the microphone: push to talk is recorded.
+        self.orchestrator.follow_microphone().await;
         // Returns at once: each plugin starts on its own task.
         self.plugins.start();
         // Returns at once too: each connection connects on its own task.

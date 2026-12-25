@@ -8,7 +8,7 @@ use jarvis_protocol::{VoiceEvent, VoiceHealth};
 use parking_lot::Mutex;
 use tokio::sync::mpsc;
 
-use super::control::{self, Command, CommandSender, Recognizer, Wanted};
+use super::control::{self, Command, CommandSender, Key, Recognizer, Wanted};
 use super::listening::{Listening, Start};
 use super::ports::{VoiceParts, VoiceStartError};
 use super::{State, events};
@@ -32,6 +32,9 @@ fn catch_up(state: &State, wanted: &Wanted, commands: &CommandSender) {
     if state.listen != wanted.listen {
         commands.send(Command::Listen(state.listen));
     }
+    if state.key != wanted.key {
+        commands.send(Command::PushToTalk(state.key));
+    }
     if state.device != wanted.device {
         commands.send(Command::Device(state.device.clone()));
     }
@@ -47,12 +50,25 @@ fn catch_up(state: &State, wanted: &Wanted, commands: &CommandSender) {
 }
 
 impl State {
+    /// The push-to-talk key moved: told to the listening thread, or kept
+    /// for the one to come. Without a thread nothing was heard, so a
+    /// release is answered here.
+    pub(super) fn push_to_talk(&mut self, key: Key, events: &mpsc::UnboundedSender<VoiceEvent>) {
+        self.key = key;
+        if self.commands.is_some() {
+            self.send(Command::PushToTalk(key));
+        } else if !key.pressed {
+            events::send(events, VoiceEvent::Released { press: key.press });
+        }
+    }
+
     /// What the core asked of the listening thread so far.
     fn wanted(&self) -> Wanted {
         Wanted {
             device: self.device.clone(),
             mode: self.mode,
             listen: self.listen,
+            key: self.key,
             echo_cancellation: self.echo_cancellation,
             wake_word: self.wake_word,
             lang: self.lang,

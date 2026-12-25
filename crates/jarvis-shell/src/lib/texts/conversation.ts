@@ -56,6 +56,15 @@ export const conversation = {
     /** Opens the full screen to read the answer. */
     show: "Voir la réponse",
   },
+  /** The microphone's buttons, by the keyboard entry. */
+  microphone: {
+    cut: "Couper le micro",
+    open: "Rétablir le micro",
+    /** Held to speak, in push to talk. */
+    hold: "Maintenir pour parler",
+    refused: "Le micro n'a pas changé. Réessaie dans un instant.",
+    unreachable: "Jarvis ne répond pas : le micro n'a pas changé.",
+  },
   entry: {
     /** The button that opens the field. */
     open: "Écrire",

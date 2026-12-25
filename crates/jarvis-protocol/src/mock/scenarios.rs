@@ -9,6 +9,7 @@ mod answers;
 mod cards;
 mod edges;
 mod idle;
+mod microphone;
 mod models;
 mod navigation;
 mod popups;
@@ -27,6 +28,7 @@ pub use answers::{answer_stream, long_answer, long_request, typed_stop};
 pub use cards::{permission_command, permission_untrusted};
 pub use edges::{indicators, model_down, model_starting, web_search};
 pub use idle::{idle_events, reminder_notice};
+pub use microphone::microphone_modes;
 pub use models::first_start;
 pub use navigation::navigation;
 pub use popups::{popup_file_change, popup_office_changes, popup_screen_look, popup_sources};
@@ -73,6 +75,7 @@ pub fn all() -> Vec<(&'static str, Vec<EventEnvelope>)> {
         ("indicators", indicators()),
         ("notice_stack", notice_stack()),
         ("profile_switch", profile_switch()),
+        ("microphone_modes", microphone_modes()),
         ("voice_settings", voice_settings()),
         ("shortcuts_unavailable", shortcuts_unavailable()),
         ("theme_switch", theme_switch()),
@@ -125,6 +128,7 @@ mod tests {
                         | Event::ListenWoke { .. }
                         | Event::ProfileChanged { .. }
                         | Event::VoiceOutput { .. }
+                        | Event::VoiceMode { .. }
                         | Event::ShortcutsState { .. }
                         | Event::ModelsState { .. }
                         | Event::PopupShown { .. }

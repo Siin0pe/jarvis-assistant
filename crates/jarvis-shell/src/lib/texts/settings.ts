@@ -192,6 +192,10 @@ export const settings = {
     voiceOutput: "Réponses à voix haute",
     /** Waking on the name is off: nothing is transcribed at rest. */
     wakeWordOff: "Le raccourci réveille toujours Jarvis.",
+    /** Push to talk is on: the name wakes nobody. */
+    wakeWordPushToTalk: "Sans effet quand « Appuyer pour parler » est activé.",
+    pushToTalk: "Appuyer pour parler",
+    pushToTalkHelp: "Jarvis n'écoute que si tu maintiens Espace ou le bouton du plein écran.",
     voice: "Voix de Jarvis",
     /** The voice in use while its model downloads. */
     downloading: (name: string) => `${name} (en téléchargement)`,

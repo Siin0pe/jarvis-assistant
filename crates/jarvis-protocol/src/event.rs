@@ -20,7 +20,7 @@ use crate::theme::Theme;
 use crate::tool::{ToolCall, ToolResult};
 use crate::turn::{LatencyStats, TurnStatus, UserInput};
 use crate::update::UpdateState;
-use crate::voice::{ListenState, VoiceHealth, WakeSource};
+use crate::voice::{ListenState, VoiceHealth, VoiceMode, WakeSource};
 
 /// The `type` of every [`Event`], for checks such as the widgets' event lists.
 pub const EVENT_TYPES: &[&str] = &[
@@ -52,6 +52,7 @@ pub const EVENT_TYPES: &[&str] = &[
     "onboarding.state",
     "voice.health",
     "voice.level",
+    "voice.mode",
     "ui.show",
     "shortcuts.state",
     "models.state",
@@ -341,6 +342,14 @@ pub enum Event {
     VoiceOutput {
         /// `false`: answers are text only.
         enabled: bool,
+    },
+    /// The microphone was cut, opened again, or put in push to talk
+    /// (`voice.mute`, or `pushToTalk` in the settings), once the voice
+    /// took the mode. A key held in the `listen` mode publishes nothing.
+    #[serde(rename = "voice.mode")]
+    VoiceMode {
+        /// The mode in use.
+        mode: VoiceMode,
     },
     /// The global shortcuts were registered at start, or one changed
     /// (`shortcut.set`): their keys and whether they work.

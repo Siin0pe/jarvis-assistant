@@ -366,8 +366,8 @@ impl VoiceLink for HeldVoice {
         let mut held = self.transition_held.subscribe();
         held.wait_for(|held| !*held).await.expect("voice dropped");
     }
-    async fn push_to_talk(&self, pressed: bool) {
-        self.inner.push_to_talk(pressed).await;
+    async fn push_to_talk(&self, pressed: bool, press: u32) {
+        self.inner.push_to_talk(pressed, press).await;
     }
     async fn configure(&self, settings: &CoreSettings) -> Result<(), VoiceError> {
         self.inner.configure(settings).await

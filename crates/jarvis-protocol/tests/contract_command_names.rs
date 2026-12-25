@@ -5,7 +5,7 @@
 use jarvis_protocol::{
     Command, ConnectionId, ConnectionText, ConnectionUrl, HudScreen, JarvisFolder, Lang, MemoryId,
     ModelProfileId, NoticeId, OnboardingStep, PageSize, PermissionSettings, PlanId, PluginId,
-    PopupId, SessionId, ShortcutAction, Theme, TurnId, UserDecision, VoiceMode,
+    PopupId, SessionId, ShortcutAction, Theme, TurnId, UserDecision,
 };
 use serde_json::json;
 
@@ -39,12 +39,7 @@ fn commands_use_spec_names() {
             "profile.add",
         ),
         (Command::ListenWake, "listen.wake"),
-        (
-            Command::VoiceSetMode {
-                mode: VoiceMode::Ptt,
-            },
-            "voice.set_mode",
-        ),
+        (Command::VoiceMute { muted: true }, "voice.mute"),
         (Command::VoicePtt { pressed: true }, "voice.ptt"),
         (Command::TurnSubmit { text: "hi".into() }, "turn.submit"),
         (
@@ -316,7 +311,7 @@ const fn variant(command: &Command) -> usize {
         Command::MemoryList { .. } => 13,
         Command::MemoryForget { .. } => 14,
         Command::MemoryClear => 15,
-        Command::VoiceSetMode { .. } => 16,
+        Command::VoiceMute { .. } => 16,
         Command::VoicePtt { .. } => 17,
         Command::ToolRun { .. } => 18,
         Command::PluginSettings { .. } => 19,

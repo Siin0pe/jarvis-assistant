@@ -51,6 +51,12 @@ followUpMs: Millis,
  */
 wakeWord: boolean, 
 /**
+ * Push to talk (ADR-0124), `false` by default: when on, Jarvis hears
+ * only while the key or the button is held, neither his name nor a
+ * follow-up.
+ */
+pushToTalk: boolean, 
+/**
  * Microphone, by `AudioDevice::id`; `None` follows the system default.
  */
 inputDevice: string | null, 

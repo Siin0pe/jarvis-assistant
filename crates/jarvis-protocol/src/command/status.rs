@@ -22,7 +22,7 @@ use crate::voice::{ListenState, VoiceHealth, VoiceMode};
 pub struct CoreStatus {
     /// Listening state.
     pub listen: ListenState,
-    /// Microphone mode.
+    /// Microphone mode (`voice.mode`), whether or not a key is held.
     pub voice_mode: VoiceMode,
     /// `false` when the assistant's voice is cut (EF-14).
     pub voice_output: bool,

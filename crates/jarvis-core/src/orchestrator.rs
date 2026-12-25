@@ -8,7 +8,7 @@ use std::time::Instant;
 use jarvis_protocol::{
     CommandError, Engine, Event, Lang, ListenState, ModelHealth, ModelProfileId, ModelServer,
     NoticeLevel, RequestedAction, Session, SessionId, SettingsStore, TURN_SPAN, TurnId, UserInput,
-    VoiceLink,
+    VoiceLink, VoiceMode,
 };
 use parking_lot::Mutex;
 use tokio::task::JoinHandle;
@@ -34,6 +34,7 @@ mod confirmation;
 mod direct;
 mod first_launch;
 mod interrupt;
+mod microphone;
 mod pending_wait;
 mod ports;
 mod profile_switch;
@@ -48,6 +49,7 @@ mod turn;
 mod turn_log;
 mod turn_speech;
 mod voice;
+mod voice_output;
 mod voice_replies;
 mod voices;
 mod wait;
@@ -92,10 +94,11 @@ pub struct Orchestrator {
     /// Held while a setting or the theme is recorded: one record at a
     /// time, each of the value in use.
     settings_write: Arc<tokio::sync::Mutex<()>>,
-    /// Held by `voice.ptt` from a press or a release to its last voice
-    /// call: a quick tap must not let the release overtake the press,
-    /// which would leave the key held and the microphone in `Ptt`.
-    ptt: tokio::sync::Mutex<()>,
+    /// The microphone's mode last published. Held by `voice.ptt` and
+    /// `voice.mute` to their last voice call: a quick tap must not let
+    /// the release overtake the press, nor a press reopen a microphone
+    /// being cut.
+    microphone: tokio::sync::Mutex<VoiceMode>,
     /// The records spoken commands started, waited for at the end.
     records: TaskTracker,
     /// The profile the model last asked to switch to once its answer ends,
@@ -156,7 +159,7 @@ impl Orchestrator {
             running: tokio::sync::Mutex::default(),
             hush: Mutex::new(CancellationToken::new()),
             settings_write: Arc::default(),
-            ptt: tokio::sync::Mutex::new(()),
+            microphone: tokio::sync::Mutex::new(VoiceMode::Listen),
             records: TaskTracker::new(),
             pending_profile: Mutex::new(profile_switch::PendingSwitch::default()),
             shortcut_keys: OnceLock::new(),

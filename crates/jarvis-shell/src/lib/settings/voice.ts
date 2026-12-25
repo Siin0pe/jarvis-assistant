@@ -13,7 +13,7 @@ import { texts } from "../texts";
 import type { PlaySample } from "./voice-sample";
 
 /** The settings the section edits; the others are sent back as read. */
-export type VoiceChange = Partial<Pick<CoreSettings, "wakeWord" | "inputDevice" | "voices">>;
+export type VoiceChange = Partial<Pick<CoreSettings, "wakeWord" | "pushToTalk" | "inputDevice" | "voices">>;
 
 /** The value of the microphone list that follows the system's default. */
 export const SYSTEM_MICROPHONE = "";

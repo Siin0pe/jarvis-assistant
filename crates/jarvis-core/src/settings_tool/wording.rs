@@ -253,6 +253,7 @@ mod tests {
             ("autoPauseMs", json!(60_005), "60,005 s", "60.005 s"),
             ("memory", json!(true), "activé", "on"),
             ("wakeWord", json!(false), "désactivé", "off"),
+            ("pushToTalk", json!(true), "activé", "on"),
             ("theme", json!("light"), "clair", "light"),
             ("theme", json!("dark"), "sombre", "dark"),
             ("language", json!("en"), "anglais", "English"),

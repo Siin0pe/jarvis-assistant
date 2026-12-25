@@ -24,7 +24,6 @@ import type { Theme } from "./Theme";
 import type { ToolCallId } from "./ToolCallId";
 import type { TurnId } from "./TurnId";
 import type { UserDecision } from "./UserDecision";
-import type { VoiceMode } from "./VoiceMode";
 import type { JsonValue } from "./serde_json/JsonValue";
 
 /**
@@ -88,11 +87,11 @@ id: MemoryId,
 /**
  * Its new text.
  */
-content: string, } | { "type": "memory.clear" } | { "type": "voice.set_mode", 
+content: string, } | { "type": "memory.clear" } | { "type": "voice.mute", 
 /**
- * The new mode.
+ * `true`: Jarvis hears nothing, his name included.
  */
-mode: VoiceMode, } | { "type": "voice.ptt", 
+muted: boolean, } | { "type": "voice.ptt", 
 /**
  * `true` on press, `false` on release.
  */

@@ -1,9 +1,9 @@
-//! Wire contract of the settings and the shortcuts (CDC §6.7). Events are in
+//! Wire contract of the settings, the permission rules and the shortcuts (CDC §6.7). Events are in
 //! `contract.rs`, commands in `contract_commands.rs`.
 
 use jarvis_protocol::{
-    CoreSettings, RecognitionModel, ScreenReading, ShortcutAction, ShortcutState, ShortcutStatus,
-    Shortcuts,
+    CoreSettings, PermissionSettings, RecognitionModel, ScreenReading, ShortcutAction,
+    ShortcutState, ShortcutStatus, Shortcuts,
 };
 use serde_json::json;
 
@@ -131,4 +131,28 @@ fn shortcut_status_shape() {
         serde_json::to_value(&status).unwrap(),
         json!({ "action": "stop", "keys": "Control+Shift+KeyS", "state": "unavailable" })
     );
+}
+
+#[test]
+fn permission_settings_and_rules() {
+    let settings: PermissionSettings = serde_json::from_value(json!({
+        "revision": 2,
+        "rules": [
+            { "tool": "files.delete", "argument": "/path", "pattern": "C:\\\\Drafts\\\\*", "effect": "allow" },
+            { "tool": "web.search", "argument": null, "pattern": null, "effect": "allow" }
+        ],
+        "protectedFolders": [],
+        "forbiddenFolders": []
+    }))
+    .unwrap();
+    assert_eq!(settings.rules[1].argument, None);
+    // An unknown key is refused.
+    let unknown = json!({
+        "revision": 2,
+        "rules": [],
+        "protectedFolders": [],
+        "forbiddenFolders": [],
+        "unknown": true
+    });
+    assert!(serde_json::from_value::<PermissionSettings>(unknown).is_err());
 }

@@ -1,6 +1,6 @@
 <script lang="ts">
   // The voice section (mockup `Reglages`, right column): waking on
-  // the name (`settings.update`), the spoken answers on
+  // the name and push to talk (`settings.update`), the spoken answers on
   // or off (`voice.output`, EF-14), the microphone (`audio.devices`). The
   // screen follows the core: a change shows at once, then the next
   // `settings.changed` decides; a refusal puts back what the core holds, and
@@ -104,6 +104,10 @@
       : listed !== null && voiceChoices.length === 0
         ? texts.voice.noVoice
         : undefined,
+  );
+
+  const wakeWordHelp = $derived(
+    shown?.pushToTalk ? texts.voice.wakeWordPushToTalk : shown?.wakeWord ? undefined : texts.voice.wakeWordOff,
   );
 
   async function loadVoices(): Promise<void> {
@@ -220,13 +224,23 @@
   {:else}
     {#key resets}
       <div class="rows">
-        <SettingRow label={texts.voice.wakeWord} help={shown.wakeWord ? undefined : texts.voice.wakeWordOff}>
+        <SettingRow label={texts.voice.wakeWord} help={wakeWordHelp}>
           {#snippet control(id, helpId)}
             <Checkbox
               {id}
               checked={shown.wakeWord}
               aria-describedby={helpId}
               onchange={(event) => void change({ wakeWord: checked(event) })}
+            />
+          {/snippet}
+        </SettingRow>
+        <SettingRow label={texts.voice.pushToTalk} help={texts.voice.pushToTalkHelp}>
+          {#snippet control(id, helpId)}
+            <Checkbox
+              {id}
+              checked={shown.pushToTalk}
+              aria-describedby={helpId}
+              onchange={(event) => void change({ pushToTalk: checked(event) })}
             />
           {/snippet}
         </SettingRow>

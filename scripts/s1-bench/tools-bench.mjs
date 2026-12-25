@@ -32,7 +32,7 @@ It is now 2026-12-12 19:30 (UTC+00:00) in the user's time zone, UTC.
 `;
 
 const empty = { type: "object", properties: {}, additionalProperties: false };
-const KEYS = ["language", "voiceOutput", "voiceFr", "voiceEn", "theme", "profile", "thinking", "inputDevice", "echoCancellation", "wakeWord", "wakeThreshold", "idleTimeoutMs", "followUpMs", "autoPauseMs", "quietHours", "reducedMotion", "showTelemetry", "shortcutWake", "shortcutPause", "shortcutStop", "memory", "autoUpdateCheck", "updateChannel"];
+const KEYS = ["language", "voiceOutput", "voiceFr", "voiceEn", "theme", "profile", "thinking", "inputDevice", "echoCancellation", "wakeWord", "pushToTalk", "wakeThreshold", "idleTimeoutMs", "followUpMs", "autoPauseMs", "quietHours", "reducedMotion", "showTelemetry", "shortcutWake", "shortcutPause", "shortcutStop", "memory", "autoUpdateCheck", "updateChannel"];
 // The core's tools, in the order `tool_specs` offers them after the plugins'.
 // The core's description of settings.set (settings_tool.rs, `specs`), kept in
 // step with it; `SETTINGS_SET=<file>` replaces it to compare wordings.
@@ -48,7 +48,7 @@ const CORE = [
   { name: "ui.show", description: "Open a view of the HUD: the orb, full screen, the settings or the history.", parameters: { type: "object", properties: { view: { type: "string", enum: ["orb", "fullscreen", "settings", "history"] }, page: { type: "string", description: "Settings page: functions, model, listening, permissions, updates or privacy." } }, required: ["view"], additionalProperties: false } },
   { name: "listen.pause", description: "Stop listening and answering until the user calls « Jarvis » again; the conversation is kept. Call it when the user asks you, in any words, to be quiet, to stop answering or to stop listening.", parameters: empty },
   { name: "settings.get", description: SETTINGS_GET_DESCRIPTION, parameters: empty },
-  { name: "settings.set", description: SETTINGS_SET_DESCRIPTION, parameters: { type: "object", properties: { key: { type: "string", enum: KEYS }, value: { description: "The new value, of the type settings.get gives." } }, required: ["key", "value"], additionalProperties: false } },
+  { name: "settings.set", description: SETTINGS_SET_DESCRIPTION, parameters: { type: "object", properties: { key: { type: "string", enum: KEYS }, value: { description: "The new value, of the type settings.get gives." } }, required: ["key", "value"] } },
   { name: "memory.remember", description: "Remember a lasting preference the user states (how to be called, how long the answers should be, what to avoid), so that later conversations know it. Call it once per preference; never for a one-off request.", parameters: { type: "object", properties: { text: { type: "string", description: "The preference, in the user's words, at most 300 characters." } }, required: ["text"], additionalProperties: false } },
   { name: "plugins.enable", description: "Restart a plugin Jarvis gave up on after it failed, only when the user asks for it.", parameters: { type: "object", properties: { plugin: { type: "string", description: "The plugin's name, as the user says it." } }, required: ["plugin"], additionalProperties: false } },
   { name: "connections.link", description: "Link one of the user's accounts: they confirm on a card, then sign in.", parameters: { type: "object", properties: { account: { type: "string", enum: ["gmail", "google_calendar", "google_drive", "google_sheets", "google_docs"] } }, required: ["account"] } },

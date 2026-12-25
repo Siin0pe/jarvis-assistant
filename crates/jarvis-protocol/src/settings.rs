@@ -72,6 +72,10 @@ pub struct CoreSettings {
     /// only the shortcut and the HUD wake him, and nothing is transcribed
     /// at rest.
     pub wake_word: bool,
+    /// Push to talk (ADR-0124), `false` by default: when on, Jarvis hears
+    /// only while the key or the button is held, neither his name nor a
+    /// follow-up.
+    pub push_to_talk: bool,
     /// Microphone, by `AudioDevice::id`; `None` follows the system default.
     pub input_device: Option<String>,
     /// Voice by language: the id of a voice model of `models.lock`
@@ -138,6 +142,7 @@ impl Default for CoreSettings {
             auto_pause_ms: crate::Millis::new(60_000),
             follow_up_ms: crate::Millis::new(20_000),
             wake_word: true,
+            push_to_talk: false,
             input_device: None,
             voices: BTreeMap::new(),
             voice_output: true,

@@ -312,6 +312,11 @@ describe("the orb's menu", () => {
         async () => ({ status: "rejected", error: { code: "unavailable", command: "hud.show" } }),
         "Jarvis n'a pas pu le faire. Réessaie dans un instant.",
       ],
+      [
+        "Écouter",
+        async () => ({ status: "rejected", error: { code: "microphone_closed", mode: "muted" } }),
+        "Mon micro n'écoute pas : change-le en plein écran.",
+      ],
       ["Réglages", lost, "Jarvis ne répond pas : rien n'a changé."],
       ["Quitter Jarvis", fakeSend().send, "Jarvis ne répond pas : rien n'a changé."],
     ];

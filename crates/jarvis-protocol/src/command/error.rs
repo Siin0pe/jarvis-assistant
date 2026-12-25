@@ -10,6 +10,7 @@ use crate::ids::{
     ConnectionId, MemoryId, ModelProfileId, PlanId, PluginId, SessionId, ToolCallId, TurnId,
 };
 use crate::shortcut::ShortcutAction;
+use crate::voice::VoiceMode;
 
 /// Why a command was refused.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS, thiserror::Error)]
@@ -209,6 +210,13 @@ pub enum CommandError {
         /// Why, for the user.
         reason: String,
     },
+    /// The microphone does not listen by itself: cut (`voice.ptt`,
+    /// `listen.wake`), or in push to talk (`listen.wake`).
+    #[error("the microphone does not listen by itself")]
+    MicrophoneClosed {
+        /// Its mode, `muted` or `ptt`.
+        mode: VoiceMode,
+    },
     /// The model server is not ready (starting, down): see `model.health`.
     #[error("the model is not ready")]
     ModelUnavailable,
@@ -277,6 +285,7 @@ impl CommandError {
             Self::SplitGguf { .. } => "split_gguf",
             Self::ModelTooLarge { .. } => "model_too_large",
             Self::VoiceUnavailable { .. } => "voice_unavailable",
+            Self::MicrophoneClosed { .. } => "microphone_closed",
             Self::ModelUnavailable => "model_unavailable",
             Self::UpdateInstalling => "update_installing",
             Self::ModelsFolderFailed { .. } => "models_folder_failed",
@@ -385,6 +394,9 @@ mod tests {
             },
             CommandError::VoiceUnavailable {
                 reason: String::new(),
+            },
+            CommandError::MicrophoneClosed {
+                mode: VoiceMode::Muted,
             },
             CommandError::ModelUnavailable,
             CommandError::UpdateInstalling,

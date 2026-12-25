@@ -184,6 +184,13 @@ pub(crate) const SETTINGS: &[Setting] = &[
         "mot-clé « Jarvis »",
         "\"Jarvis\" wake word",
     ),
+    direct(
+        "pushToTalk",
+        Target::Core("/pushToTalk"),
+        "true (heard only while Space or the button is held) or false",
+        "appuyer pour parler",
+        "push to talk",
+    ),
     delay(
         "idleTimeoutMs",
         Target::Core("/idleTimeoutMs"),

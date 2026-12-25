@@ -13,6 +13,7 @@ import type { SessionId } from "./SessionId";
 import type { ShortcutAction } from "./ShortcutAction";
 import type { ToolCallId } from "./ToolCallId";
 import type { TurnId } from "./TurnId";
+import type { VoiceMode } from "./VoiceMode";
 
 /**
  * Why a command was refused.
@@ -129,7 +130,11 @@ maxMib: Mib, } | { "code": "voice_unavailable",
 /**
  * Why, for the user.
  */
-reason: string, } | { "code": "model_unavailable" } | { "code": "update_installing" } | { "code": "models_folder_failed", 
+reason: string, } | { "code": "microphone_closed", 
+/**
+ * Its mode, `muted` or `ptt`.
+ */
+mode: VoiceMode, } | { "code": "model_unavailable" } | { "code": "update_installing" } | { "code": "models_folder_failed", 
 /**
  * Why.
  */
