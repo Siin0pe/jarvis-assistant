@@ -3,7 +3,7 @@ use serde_json::{Value, json};
 
 use super::*;
 
-fn drive_tool(name: &str, properties: Value) -> Tool {
+fn drive_tool(name: &str, properties: &Value) -> Tool {
     let Ok(tool) = serde_json::from_value(json!({
         "name": name,
         "description": "Google's.",
@@ -64,7 +64,7 @@ fn drive_offers_only_the_nine_tools() {
         "get_shared_drive_metadata",
     ]
     .into_iter()
-    .map(|name| drive_tool(name, json!({})))
+    .map(|name| drive_tool(name, &json!({})))
     .collect();
 
     let offered = DRIVE.apply(all);
@@ -90,7 +90,7 @@ fn drive_keeps_only_the_allowed_arguments_on_its_tools() {
     let tools = vec![
         drive_tool(
             "search_files",
-            json!({
+            &json!({
                 "query": {},
                 "pageSize": {},
                 "orderBy": {},
@@ -103,7 +103,7 @@ fn drive_keeps_only_the_allowed_arguments_on_its_tools() {
         ),
         drive_tool(
             "create_file",
-            json!({
+            &json!({
                 "title": {},
                 "textContent": {},
                 "contentMimeType": {},
@@ -115,11 +115,11 @@ fn drive_keeps_only_the_allowed_arguments_on_its_tools() {
         ),
         drive_tool(
             "copy_file",
-            json!({ "fileId": {}, "title": {}, "parentId": {}, "pregeneratedId": {} }),
+            &json!({ "fileId": {}, "title": {}, "parentId": {}, "pregeneratedId": {} }),
         ),
         drive_tool(
             "update_file",
-            json!({
+            &json!({
                 "fileId": {},
                 "title": {},
                 "description": {},
@@ -134,7 +134,7 @@ fn drive_keeps_only_the_allowed_arguments_on_its_tools() {
         ),
         drive_tool(
             "share_file",
-            json!({
+            &json!({
                 "fileId": {},
                 "emailAddress": {},
                 "role": {},
