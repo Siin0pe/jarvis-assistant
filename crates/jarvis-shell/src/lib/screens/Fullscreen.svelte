@@ -19,7 +19,7 @@
   import Composer from "../fullscreen/answer/Composer.svelte";
   import { canAnswer } from "../fullscreen/answer/entry";
   import Stage from "../fullscreen/FullScreen.svelte";
-  import { CHIPS_FROM_BOTTOM, stageOffset, stageScale } from "../fullscreen/stage";
+  import { CHIPS_FROM_BOTTOM, panelMaxHeight, panelTop, stageOffset, stageScale } from "../fullscreen/stage";
   import FunctionBar from "../fullscreen/edges/FunctionBar.svelte";
   import Header from "../fullscreen/edges/Header.svelte";
   import Telemetry from "../fullscreen/edges/Telemetry.svelte";
@@ -202,6 +202,8 @@
   }
   const scale = $derived(stageScale(height));
   const offset = $derived(stageOffset(height));
+  const panelsTop = $derived(panelTop(height));
+  const panelsMaxHeight = $derived(panelMaxHeight(height));
   // A window either shrinks the core or moves it down, never both.
   const place = $derived(offset > 0 ? `translateY(${offset}px)` : scale === 1 ? null : `scale(${scale})`);
   // Shown only when the core says so: a setting not yet known counts as off.
@@ -220,7 +222,9 @@
 >
   {#if store !== null}
     <!-- First, so the edges below paint over it. -->
-    <div class="stage" style:transform={place}><Stage {store} framed /></div>
+    <div class="stage" style:transform={place}>
+      <Stage {store} framed panelTop={panelsTop} panelMaxHeight={panelsMaxHeight} />
+    </div>
   {/if}
 
   <Header
