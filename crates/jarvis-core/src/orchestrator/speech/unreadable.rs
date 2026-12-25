@@ -54,8 +54,12 @@ fn is_said(c: char) -> bool {
         || c.is_whitespace()
         || c.is_ascii()
         || MARKS.contains(c)
-        // An accent written after its letter.
-        || ('\u{300}'..='\u{36f}').contains(&c)
+        || is_accent(c)
+}
+
+/// Whether `c` is an accent written after its letter.
+pub(super) fn is_accent(c: char) -> bool {
+    ('\u{300}'..='\u{36f}').contains(&c)
 }
 
 #[cfg(test)]

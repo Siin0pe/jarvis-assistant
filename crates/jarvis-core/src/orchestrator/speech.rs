@@ -143,7 +143,11 @@ fn without_loose_underscores(text: &str) -> String {
         let (before, run) = rest.split_at(at);
         kept.push_str(before);
         rest = run.trim_start_matches('_');
-        if kept.ends_with(char::is_alphanumeric) && rest.starts_with(char::is_alphanumeric) {
+        if kept
+            .trim_end_matches(unreadable::is_accent)
+            .ends_with(char::is_alphanumeric)
+            && rest.starts_with(char::is_alphanumeric)
+        {
             kept.push_str(&run[..run.len() - rest.len()]);
         }
     }
@@ -500,7 +504,8 @@ mod tests {
 
     #[test]
     fn underscores_inside_a_word_are_kept() {
-        let sentence = "Ouvre mon_fichier.txt, a__b et load_skillet.";
+        // The last one writes its accent after its letter.
+        let sentence = "Ouvre mon_fichier.txt, a__b, load_skillet et cafe\u{301}_menu.pdf.";
         assert_eq!(spoken(&[sentence]), [sentence]);
     }
 
