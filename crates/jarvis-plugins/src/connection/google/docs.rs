@@ -25,13 +25,13 @@ pub(super) const OFFERED: Offered = Offered {
             comes from search_files when Google Drive is linked; otherwise ask the user for the \
             link, or to link Google Drive to find the document by name. A very long document is \
             read in part: tell the user when it is cut.",
-        without: &["commentsIncluded"],
+        without: &["commentsIncluded", "suggestionsViewMode"],
         described: &[],
     }],
     translated: &[
         Translated {
             name: docs::APPEND_TO_DOC,
-            description: "Adds plain `text` to the end of a Google Docs document. The user reads \
+            description: "Adds plain `text` to the end of a Google Docs document, in its first tab. The user reads \
                 the document's name and the whole text on a card before anything is written. \
                 `documentId` is in the link the user pasted (docs.google.com/document/d/ID/edit) \
                 or comes from search_files when Google Drive is linked; otherwise ask the user \
@@ -144,7 +144,7 @@ mod tests {
         let all = vec![
             raw_tool(
                 "read_doc",
-                &json!({ "documentId": {}, "commentsIncluded": {} }),
+                &json!({ "documentId": {}, "commentsIncluded": {}, "suggestionsViewMode": {} }),
             ),
             raw_tool("update_doc", &json!({ "documentId": {}, "requests": {} })),
             raw_tool("a_tool_google_adds_later", &json!({})),

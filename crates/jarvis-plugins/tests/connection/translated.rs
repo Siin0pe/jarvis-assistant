@@ -23,7 +23,7 @@ fn docs_tools() -> Vec<Value> {
             "description": "Reads a document.",
             "inputSchema": {
                 "type": "object",
-                "properties": { "documentId": {}, "commentsIncluded": {} },
+                "properties": { "documentId": {}, "commentsIncluded": {}, "suggestionsViewMode": {} },
             },
         }),
         json!({

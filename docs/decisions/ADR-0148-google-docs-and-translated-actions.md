@@ -21,7 +21,7 @@ Exposing `update_doc` directly fails two rules: a small local model struggles to
 2. **Google Docs enters the catalogue after Google Sheets, asking `documents` alone.**
    - `CatalogueId::GoogleDocs` (`https://docsmcp.googleapis.com/mcp/v1`), signed in with Jarvis's Google client, requests only `https://www.googleapis.com/auth/documents`. Drive scopes (`drive.readonly`, `drive.file`) are not asked, for the same reason as [ADR-0146](ADR-0146-google-sheets-rights-and-simple-tools.md): if a real account shows Google requires them, they are added and shown on the rights screen.
 3. **Three tools are offered**:
-   - `read_doc` (reworded, `commentsIncluded` omitted), and no tool Google adds later (`Kept::Reworded`).
+   - `read_doc` (reworded, `commentsIncluded` and `suggestionsViewMode` omitted: a suggested text is not in the document, and a replacement built on it would miss), and no tool Google adds later (`Kept::Reworded`).
    - `append_to_doc (documentId, text)` → `update_doc` with one `insertText` request using `endOfSegmentLocation: { segmentId: "" }` (end of the main body of the first tab, which the card says; `replaceAllText` changes every tab).
    - `replace_in_doc (documentId, find, replace)` → `update_doc` with one `replaceAllText` request using `containsText: { text: find, matchCase: true }` (case-sensitive literal match, no `searchByRegex`) and `replaceText: replace`.
 4. **The card of each change names the document and shows every character written** (`permissions/docs_card.rs`).
