@@ -22,6 +22,8 @@ use tokio_util::sync::CancellationToken;
 mod approval;
 #[path = "connection/fake.rs"]
 mod fake;
+#[path = "connection/object_lookup.rs"]
+mod object_lookup;
 
 use fake::{Behaviour, Fake};
 
@@ -305,6 +307,7 @@ fn registered(origin: reqwest::Url, client: Option<RegisteredClient>) -> Vec<Reg
             means: "Link another account.",
         }],
         offered: OFFERED,
+        object_lookup: None,
     }]
 }
 

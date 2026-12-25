@@ -130,12 +130,17 @@ describe("connections", () => {
       changes: [],
       signIn: "client_of_jarvis",
     });
-    const entries = [entry("google_calendar", "Google Agenda"), entry("gmail", "Gmail")];
+    const entries = [
+      entry("google_calendar", "Google Agenda"),
+      entry("gmail", "Gmail"),
+      entry("google_drive", "Google Drive"),
+    ];
     const ids = (query: string) => matching(entries, query).map((one) => one.id);
-    expect(ids("")).toEqual(["google_calendar", "gmail"]);
+    expect(ids("")).toEqual(["google_calendar", "gmail", "google_drive"]);
     expect(ids(" GMAIL ")).toEqual(["gmail"]);
-    expect(ids("google")).toEqual(["google_calendar", "gmail"]);
+    expect(ids("google")).toEqual(["google_calendar", "gmail", "google_drive"]);
     expect(ids("événements")).toEqual(["google_calendar"]);
+    expect(ids("fichiers")).toEqual(["google_drive"]);
     expect(ids("https://gmail.example/mcp")).toEqual([]);
   });
 

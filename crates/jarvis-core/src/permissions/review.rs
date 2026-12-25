@@ -2,11 +2,13 @@
 //! announced and asked, a read let run unseen, and the plugins' tools
 //! learnt and forgotten.
 
+use std::collections::HashMap;
 use std::convert::Infallible;
 
 use async_trait::async_trait;
 use jarvis_protocol::{
-    Event, Lang, PlanId, PluginId, ToolCall, ToolCallId, ToolPlan, ToolPolicy, ToolRules, TurnId,
+    CallObject, Decision, Event, Lang, PlanId, PlannedCall, PluginId, ToolCall, ToolCallId,
+    ToolPlan, ToolPolicy, ToolRules, TurnId,
 };
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
@@ -14,10 +16,10 @@ use uuid::Uuid;
 use super::assess::{self, Assessed};
 use super::spoken::announcement;
 use super::{
-    PermissionGate, connections_card, named_card, plugins_card, sending_card, settings_card,
-    untrusted,
+    PermissionGate, connections_card, drive_card, named_card, plugins_card, sending_card,
+    settings_card, untrusted,
 };
-use crate::agent::{PlanFacts, PlanGate, Reviewed, Verdict};
+use crate::agent::{PlanFacts, PlanGate, Reviewed, TOOL_TIMEOUT, Verdict};
 
 #[async_trait]
 impl PlanGate for PermissionGate {
@@ -52,8 +54,15 @@ impl PlanGate for PermissionGate {
         // A connection is added only on the user's click (ADR-0105).
         connections_card::ask_to_add(&mut planned, facts.lang);
         settings_card::word(&mut planned, facts);
+        // Online objects named only by an id are read from their server before
+        // the card shows; without a name, the step is refused (ADR-0145).
+        let objects = self
+            .resolve_objects(turn_id, &mut planned, &mut said, &mut reviewed, cancel)
+            .await;
         // What a connection sends or deletes is shown whole (ADR-0122).
         sending_card::word(&mut planned, &mut said, facts.lang);
+        // Google Drive change cards name the file and hide its raw id (ADR-0145).
+        drive_card::word(&mut planned, &mut said, &objects, facts.lang);
         // The object an id stands for is named (ADR-0112).
         named_card::word(&mut planned, &mut said, facts);
         let announced = planned
@@ -181,4 +190,117 @@ impl PlanGate for PermissionGate {
             Ok::<_, Infallible>(())
         });
     }
+}
+
+impl PermissionGate {
+    /// Reads the name of the online object each validated step acts on through
+    /// the [`ObjectReader`](super::ObjectReader) port, bounded by
+    /// [`TOOL_TIMEOUT`] and `cancel` with no lock held (ADR-0145). A step
+    /// whose object cannot be named (or whose lookup tool is set to « Jamais »)
+    /// is moved out of `planned`/`said` and into `reviewed` as refused.
+    async fn resolve_objects(
+        &self,
+        turn_id: &TurnId,
+        planned: &mut Vec<PlannedCall>,
+        said: &mut Vec<String>,
+        reviewed: &mut Vec<Reviewed>,
+        cancel: &CancellationToken,
+    ) -> HashMap<ToolCallId, String> {
+        let mut objects = HashMap::new();
+        let Some(reader) = self.inner.objects.get() else {
+            return objects;
+        };
+        let mut kept_planned = Vec::with_capacity(planned.len());
+        let mut kept_said = Vec::with_capacity(said.len());
+        let mut cancelled = false;
+        for (item, spoken) in planned.drain(..).zip(said.drain(..)) {
+            if cancelled {
+                refuse_call(
+                    reviewed,
+                    item.call,
+                    "the turn ended before the user answered".to_owned(),
+                );
+                continue;
+            }
+            if !item.needs_validation {
+                kept_planned.push(item);
+                kept_said.push(spoken);
+                continue;
+            }
+            let Some(lookup_tool) = reader.lookup_tool(&item.call) else {
+                kept_planned.push(item);
+                kept_said.push(spoken);
+                continue;
+            };
+            if self.inner.state.load().rules.refuses_tool(lookup_tool) {
+                refuse_call(
+                    reviewed,
+                    item.call,
+                    "the file could not be named because reading its metadata is set to Never \
+                     (Jamais)"
+                        .to_owned(),
+                );
+                continue;
+            }
+            if lookup_tool == "get_file_metadata"
+                && let Some(reason) = drive_card::invalid_call(&item.call)
+            {
+                refuse_call(reviewed, item.call, reason);
+                continue;
+            }
+            let lookup_cancel = cancel.child_token();
+            let _cancel_on_drop = lookup_cancel.clone().drop_guard();
+            let outcome = tokio::select! {
+                biased;
+                () = cancel.cancelled() => Err("the turn ended before the file could be named"),
+                () = tokio::time::sleep(TOOL_TIMEOUT) => {
+                    Err("reading the file name timed out before asking the user, so the action was refused")
+                }
+                found = reader.object(turn_id, &item.call, lookup_cancel) => Ok(found),
+            };
+            match outcome {
+                Ok(CallObject::Named(name)) => {
+                    objects.insert(item.call.id.clone(), name);
+                    kept_planned.push(item);
+                    kept_said.push(spoken);
+                }
+                // `lookup_tool` already required a name from the server:
+                // `Unneeded` (e.g. connection detached mid-review) fails closed.
+                Ok(CallObject::Unknown | CallObject::Unneeded) => {
+                    refuse_call(
+                        reviewed,
+                        item.call,
+                        "the file could not be named before asking the user, so the action was \
+                         refused"
+                            .to_owned(),
+                    );
+                }
+                Err(reason) => {
+                    refuse_call(reviewed, item.call, reason.to_owned());
+                    if cancel.is_cancelled() {
+                        cancelled = true;
+                        for kept in kept_planned.drain(..) {
+                            refuse_call(
+                                reviewed,
+                                kept.call,
+                                "the turn ended before the user answered".to_owned(),
+                            );
+                        }
+                        kept_said.clear();
+                    }
+                }
+            }
+        }
+        *planned = kept_planned;
+        *said = kept_said;
+        objects
+    }
+}
+
+fn refuse_call(reviewed: &mut Vec<Reviewed>, mut call: ToolCall, reason: String) {
+    call.decision = Some(Decision::Deny);
+    reviewed.push(Reviewed {
+        call,
+        verdict: Verdict::Refuse { reason },
+    });
 }

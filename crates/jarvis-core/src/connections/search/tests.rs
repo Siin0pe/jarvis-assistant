@@ -175,14 +175,14 @@ async fn an_unlisted_service_gives_three_servers_named_after_it_marked_unofficia
 #[tokio::test]
 async fn a_name_of_several_words_is_asked_as_the_registry_writes_names() {
     let setup = listing(vec![RegistryEntry {
-        title: Some("Google Drive".to_owned()),
-        ..entry("click.someone/google-drive", "https://drive.example/mcp")
+        title: Some("Microsoft Teams".to_owned()),
+        ..entry("click.someone/microsoft-teams", "https://teams.example/mcp")
     }]);
     assert_eq!(
-        urls(search(&setup, "Google Drive").await),
-        ["https://drive.example/mcp"]
+        urls(search(&setup, "Microsoft Teams").await),
+        ["https://teams.example/mcp"]
     );
-    assert_eq!(setup.registry.asked(), ["google-drive"]);
+    assert_eq!(setup.registry.asked(), ["microsoft-teams"]);
 }
 
 #[tokio::test]
@@ -322,6 +322,8 @@ async fn a_catalogue_service_is_given_without_asking_the_registry() {
         ("google-calendar", CatalogueId::GoogleCalendar),
         ("google_agenda", CatalogueId::GoogleCalendar),
         ("Google Mail", CatalogueId::Gmail),
+        ("Google Drive", CatalogueId::GoogleDrive),
+        ("Drive", CatalogueId::GoogleDrive),
     ] {
         let setup = listing(Vec::new());
         let entry = catalogue::entries()

@@ -1,0 +1,234 @@
+use rmcp::model::Tool;
+use serde_json::{Value, json};
+
+use super::*;
+
+fn drive_tool(name: &str, properties: &Value) -> Tool {
+    let Ok(tool) = serde_json::from_value(json!({
+        "name": name,
+        "description": "Google's.",
+        "inputSchema": { "type": "object", "properties": properties },
+    })) else {
+        panic!("valid tool schema for {name}");
+    };
+    tool
+}
+
+#[test]
+fn half_a_client_or_an_empty_one_is_none() {
+    assert!(client(Some("id"), Some("secret")).is_some());
+    assert_eq!(client(Some("id"), None), None);
+    assert_eq!(client(None, Some("secret")), None);
+    assert_eq!(client(Some(""), Some("")), None);
+}
+
+#[test]
+fn each_server_asks_only_its_own_rights() {
+    let servers = servers(None);
+    assert_eq!(servers.len(), SERVERS.len());
+    for (server, own) in servers
+        .iter()
+        .zip(["auth/calendar.", "auth/gmail.", "auth/drive."])
+    {
+        assert!(server.scopes.iter().all(|scope| scope.contains(own)));
+    }
+    assert_eq!(
+        servers[2].scopes,
+        [
+            "https://www.googleapis.com/auth/drive.readonly",
+            "https://www.googleapis.com/auth/drive.file",
+        ]
+    );
+}
+
+#[test]
+fn drive_offers_only_the_nine_tools() {
+    let all = [
+        "search_files",
+        "list_recent_files",
+        "get_file_metadata",
+        "read_file_content",
+        "create_file",
+        "copy_file",
+        "update_file",
+        "share_file",
+        "trash_file",
+        "download_file_content",
+        "upload_file_revision",
+        "request_access",
+        "add_comment_reply",
+        "resolve_comment_thread",
+        "get_file_permissions",
+        "list_file_revisions",
+        "list_shared_drives",
+        "get_shared_drive_metadata",
+    ]
+    .into_iter()
+    .map(|name| drive_tool(name, &json!({})))
+    .collect();
+
+    let offered = DRIVE.apply(all);
+    let names: Vec<&str> = offered.iter().map(|tool| tool.name.as_ref()).collect();
+    assert_eq!(
+        names,
+        [
+            "search_files",
+            "list_recent_files",
+            "get_file_metadata",
+            "read_file_content",
+            "create_file",
+            "copy_file",
+            "update_file",
+            "share_file",
+            "trash_file",
+        ]
+    );
+}
+
+#[test]
+fn drive_keeps_only_the_allowed_arguments_on_its_tools() {
+    let tools = vec![
+        drive_tool(
+            "search_files",
+            &json!({
+                "query": {},
+                "pageSize": {},
+                "orderBy": {},
+                "pageToken": {},
+                "excludeContentSnippets": {},
+                "snippetVerbosity": {},
+                "includeRichMetadata": {},
+                "includeExternalityState": {},
+            }),
+        ),
+        drive_tool(
+            "create_file",
+            &json!({
+                "title": {},
+                "textContent": {},
+                "contentMimeType": {},
+                "mimeType": {},
+                "base64Content": {},
+                "parentId": {},
+                "pregeneratedId": {},
+                "disableConversionToGoogleType": {},
+            }),
+        ),
+        drive_tool(
+            "copy_file",
+            &json!({ "fileId": {}, "title": {}, "parentId": {}, "pregeneratedId": {} }),
+        ),
+        drive_tool(
+            "update_file",
+            &json!({
+                "fileId": {},
+                "title": {},
+                "description": {},
+                "starred": {},
+                "parentId": {},
+                "readOnly": {},
+                "readOnlyReason": {},
+                "folderColorRgb": {},
+                "upsertAppProperties": {},
+                "removeAppProperties": {},
+            }),
+        ),
+        drive_tool(
+            "share_file",
+            &json!({
+                "fileId": {},
+                "emailAddress": {},
+                "role": {},
+                "chatSpaceId": {},
+                "permissionId": {},
+                "expirationTime": {},
+            }),
+        ),
+    ];
+
+    let offered = DRIVE.apply(tools);
+    let props = |name: &str| -> Vec<String> {
+        let mut keys: Vec<String> = offered
+            .iter()
+            .find(|tool| tool.name == name)
+            .expect(name)
+            .input_schema["properties"]
+            .as_object()
+            .expect("properties")
+            .keys()
+            .cloned()
+            .collect();
+        keys.sort();
+        keys
+    };
+    assert_eq!(props("search_files"), ["orderBy", "pageSize", "query"]);
+    assert_eq!(
+        props("create_file"),
+        ["contentMimeType", "textContent", "title"]
+    );
+    assert_eq!(props("copy_file"), ["fileId", "title"]);
+    assert_eq!(
+        props("update_file"),
+        ["description", "fileId", "starred", "title"]
+    );
+    assert_eq!(props("share_file"), ["emailAddress", "fileId", "role"]);
+}
+
+#[test]
+fn drive_blocks_arguments_the_card_cannot_show() {
+    assert_eq!(
+        DRIVE.unshown("create_file", &json!({ "title": "a", "parentId": "p1" })),
+        Some("parentId")
+    );
+    assert_eq!(
+        DRIVE.unshown(
+            "create_file",
+            &json!({ "title": "a", "pregeneratedId": "g1" })
+        ),
+        Some("pregeneratedId")
+    );
+    assert_eq!(
+        DRIVE.unshown(
+            "share_file",
+            &json!({ "fileId": "f1", "permissionId": "anyoneWithLink", "role": "reader" })
+        ),
+        Some("permissionId")
+    );
+    assert_eq!(
+        DRIVE.unshown(
+            "share_file",
+            &json!({ "fileId": "f1", "chatSpaceId": "spaces/1", "role": "reader" })
+        ),
+        Some("chatSpaceId")
+    );
+    assert_eq!(
+        DRIVE.unshown("update_file", &json!({ "fileId": "f1", "parentId": "p2" })),
+        Some("parentId")
+    );
+    assert_eq!(
+        DRIVE.unshown("copy_file", &json!({ "fileId": "f1", "parentId": "p2" })),
+        Some("parentId")
+    );
+}
+
+#[test]
+fn drive_reads_the_file_title_for_the_four_id_change_tools() {
+    let drive = &servers(None)[2];
+    let lookup = drive.object_lookup.expect("Drive looks up titles");
+    assert_eq!(lookup.lookup_tool, "get_file_metadata");
+    for tool in ["copy_file", "update_file", "share_file", "trash_file"] {
+        assert_eq!(lookup.lookup_tool_for(tool), Some("get_file_metadata"));
+    }
+    for tool in [
+        "search_files",
+        "list_recent_files",
+        "get_file_metadata",
+        "read_file_content",
+        "create_file",
+    ] {
+        assert_eq!(lookup.lookup_tool_for(tool), None);
+    }
+    // Agenda and Gmail are unchanged.
+    assert_eq!(servers(None)[0].object_lookup, None);
+    assert_eq!(servers(None)[1].object_lookup, None);
+}

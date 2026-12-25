@@ -7,7 +7,7 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use futures::future::{self, Either};
 use jarvis_protocol::{
-    CORE_TOOLS, EngineError, McpLauncher, McpSession, PluginEngineSpec, PluginId,
+    CORE_TOOLS, CallObject, EngineError, McpLauncher, McpSession, PluginEngineSpec, PluginId,
     PluginNoticeMessage, ProcessExit, ToolCall, ToolResult, TurnId,
 };
 use parking_lot::{Mutex, RwLock};
@@ -15,6 +15,7 @@ use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
 use crate::agent::{RegisteredTool, ToolExecutor, error_result};
+use crate::permissions::ObjectReader;
 
 /// Plugin notices waiting for the core, at most; a notice past them is
 /// dropped and logged by the MCP client ([ADR-0029]; the
@@ -294,5 +295,34 @@ impl ToolExecutor for ToolRegistry {
 
     fn take_notices(&self) -> Option<mpsc::Receiver<(PluginId, PluginNoticeMessage)>> {
         self.received.lock().take()
+    }
+}
+
+#[async_trait]
+impl ObjectReader for ToolRegistry {
+    fn lookup_tool(&self, call: &ToolCall) -> Option<&'static str> {
+        let plugins = self.plugins.read();
+        let hosted = plugins.get(&call.plugin_id)?;
+        let &index = hosted.tools.get(&call.tool)?;
+        hosted.sessions[index].object_tool(call)
+    }
+
+    async fn object(
+        &self,
+        turn_id: &TurnId,
+        call: &ToolCall,
+        cancel: CancellationToken,
+    ) -> CallObject {
+        let session = {
+            let plugins = self.plugins.read();
+            let Some(hosted) = plugins.get(&call.plugin_id) else {
+                return CallObject::Unneeded;
+            };
+            let Some(&index) = hosted.tools.get(&call.tool) else {
+                return CallObject::Unneeded;
+            };
+            Arc::clone(&hosted.sessions[index])
+        };
+        session.object(turn_id, call, cancel).await
     }
 }

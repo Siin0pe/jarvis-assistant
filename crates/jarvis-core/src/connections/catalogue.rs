@@ -1,5 +1,5 @@
 //! The catalogue (ADR-0104): the MCP servers online Jarvis knows, offered
-//! in this order: Google Agenda, then Gmail.
+//! in this order: Google Agenda, Gmail, then Google Drive.
 //!
 //! Each address is Google's whole endpoint (`/mcp/v1`), whose sending tools
 //! ask an approval: Jarvis's own card gives it (ADR-0122). A connection
@@ -18,14 +18,14 @@ struct Known {
     publisher: &'static str,
     url: &'static str,
     /// Its address before (ADR-0104), which a recorded connection may have.
-    before: &'static str,
+    before: Option<&'static str>,
     reads: &'static [ConnectionReading],
     changes: &'static [ConnectionChange],
     sign_in: CatalogueSignIn,
 }
 
 /// The servers, in the order they are offered.
-const KNOWN: [Known; 2] = [
+const KNOWN: [Known; 3] = [
     // https://developers.google.com/workspace/guides/mcp-server-tools:
     // get_event, list_calendars, list_events, search_events, suggest_time;
     // create_event, update_event, respond_to_event.
@@ -34,7 +34,7 @@ const KNOWN: [Known; 2] = [
         name: "Google Agenda",
         publisher: "Google",
         url: "https://calendarmcp.googleapis.com/mcp/v1",
-        before: "https://calendarmcp.googleapis.com/mcp/v1self",
+        before: Some("https://calendarmcp.googleapis.com/mcp/v1self"),
         reads: &[
             ConnectionReading::Events,
             ConnectionReading::Calendars,
@@ -56,7 +56,7 @@ const KNOWN: [Known; 2] = [
         name: "Gmail",
         publisher: "Google",
         url: "https://gmailmcp.googleapis.com/mcp/v1",
-        before: "https://gmailmcp.googleapis.com/mcp/v1self",
+        before: Some("https://gmailmcp.googleapis.com/mcp/v1self"),
         reads: &[
             ConnectionReading::Mail,
             ConnectionReading::Drafts,
@@ -73,6 +73,24 @@ const KNOWN: [Known; 2] = [
         ],
         sign_in: CatalogueSignIn::ClientOfJarvis,
     },
+    // The same page (ADR-0145): search_files, list_recent_files,
+    // get_file_metadata, read_file_content; create_file, copy_file,
+    // update_file, share_file, trash_file.
+    Known {
+        id: CatalogueId::GoogleDrive,
+        name: "Google Drive",
+        publisher: "Google",
+        url: "https://drivemcp.googleapis.com/mcp/v1",
+        before: None,
+        reads: &[ConnectionReading::Files],
+        changes: &[
+            ConnectionChange::CreateFiles,
+            ConnectionChange::UpdateFiles,
+            ConnectionChange::ShareFiles,
+            ConnectionChange::TrashFiles,
+        ],
+        sign_in: CatalogueSignIn::ClientOfJarvis,
+    },
 ];
 
 /// The catalogue, in the order it is offered (`connection.catalogue`).
@@ -85,7 +103,7 @@ pub(crate) fn entries() -> Vec<CatalogueEntry> {
 pub(super) fn moved(mut connection: Connection) -> Connection {
     let now = KNOWN
         .iter()
-        .find(|known| known.before == connection.url.as_str())
+        .find(|known| known.before == Some(connection.url.as_str()))
         .and_then(entry);
     if let Some(now) = now {
         connection.url = now.url;
@@ -140,7 +158,14 @@ mod tests {
     #[test]
     fn every_known_server_is_offered_agenda_first() {
         let ids: Vec<CatalogueId> = entries().iter().map(|entry| entry.id).collect();
-        assert_eq!(ids, [CatalogueId::GoogleCalendar, CatalogueId::Gmail]);
+        assert_eq!(
+            ids,
+            [
+                CatalogueId::GoogleCalendar,
+                CatalogueId::Gmail,
+                CatalogueId::GoogleDrive,
+            ]
+        );
     }
 
     #[test]
