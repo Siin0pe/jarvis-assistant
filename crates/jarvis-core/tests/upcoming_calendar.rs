@@ -2,6 +2,11 @@
 //! case, every ticket scenario, concurrency races, refresh triggers and no
 //! event title in logs.
 
+#![expect(
+    clippy::unwrap_used,
+    reason = "test support code outside #[test] functions"
+)]
+
 #[path = "upcoming_calendar/harness.rs"]
 mod harness;
 #[path = "support/logs.rs"]
