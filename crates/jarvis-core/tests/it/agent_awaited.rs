@@ -241,7 +241,7 @@ async fn a_failed_awaited_tool_ends_the_wait() {
     let (said, requests) =
         heard(vec![asked()], "1789.", answers, &tools, FakeGate::default()).await;
     assert_eq!(said, "Le quiz n'existe plus.");
-    assert!(second_tries(&requests).is_empty());
+    assert_eq!(second_tries(&requests), [] as [usize; 0]);
 }
 
 #[tokio::test]
@@ -257,7 +257,7 @@ async fn another_tool_that_ran_leaves_no_second_try() {
     )
     .await;
     assert_eq!((said.as_str(), requests.len()), ("Il est midi.", 2));
-    assert!(second_tries(&requests).is_empty());
+    assert_eq!(second_tries(&requests), [] as [usize; 0]);
 }
 
 /// An awaited tool left out of the request (`tools.load`): a call loads it,
