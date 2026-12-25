@@ -96,8 +96,9 @@
     const text = requestOf(turn.input);
     return text !== null && text.trim() !== "" ? text : null;
   });
-  const answer = $derived(turn === null ? "" : shownText(turn.text));
-  const hasAnswer = $derived(answer.trim() !== "");
+  // Trimmed: the model's leading blank lines would fill the small box.
+  const answer = $derived(turn === null ? "" : shownText(turn.text).trim());
+  const hasAnswer = $derived(answer !== "");
   const ending = $derived(endingOf(turn));
   const shown = $derived(active && (request !== null || hasAnswer || ending !== null));
 

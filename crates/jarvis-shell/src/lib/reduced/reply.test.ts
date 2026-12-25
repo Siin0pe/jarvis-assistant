@@ -431,4 +431,14 @@ describe("the reduced window's reply box", () => {
     send(store, "speech-repeat-1", { type: "speech.state", speaking: true });
     expect(replyOf(root)).toBeNull();
   });
+
+  it("drops the blank lines around an answer", () => {
+    const { store, root } = mountBubble();
+    send(store, "turn-1", {
+      type: "turn.started",
+      input: { source: "voice", text: "Météo ?", lang: "fr" },
+    });
+    send(store, "turn-1", { type: "turn.delta", text: "\n\nIl fait beau.\n" });
+    expect(find(root, ".reply .answer").textContent).toBe("Il fait beau.");
+  });
 });
