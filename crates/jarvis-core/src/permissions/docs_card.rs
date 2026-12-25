@@ -7,30 +7,13 @@ use std::collections::HashMap;
 
 use icu_properties::CodePointSetData;
 use icu_properties::props::DefaultIgnorableCodePoint;
-use jarvis_protocol::connection::{docs, reorders_text};
+use jarvis_protocol::connection::docs::{self, AppendArguments, ReplaceArguments};
+use jarvis_protocol::connection::reorders_text;
 use jarvis_protocol::{CONNECTION_OWNER_PREFIX, Lang, PlannedCall, ToolCall, ToolCallId};
-use serde::Deserialize;
 
 /// The tool that reads a document's title, which tells these calls apart from
 /// another server's tools of the same names.
 pub(super) const LOOKUP_TOOL: &str = docs::READ_DOC;
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct AppendArguments {
-    #[serde(rename = "documentId")]
-    document_id: String,
-    text: String,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct ReplaceArguments {
-    #[serde(rename = "documentId")]
-    document_id: String,
-    find: String,
-    replace: String,
-}
 
 /// A change the card can show whole.
 enum Change {
@@ -42,34 +25,18 @@ enum Change {
 fn parse(call: &ToolCall) -> Option<Result<Change, String>> {
     let arguments = &call.arguments;
     let change = match call.tool.as_str() {
-        docs::APPEND_TO_DOC => AppendArguments::deserialize(arguments)
-            .map_err(|err| err.to_string())
-            .and_then(|read| {
-                if read.document_id.trim().is_empty() {
-                    return Err("`documentId` cannot be empty".to_owned());
-                }
-                if read.text.is_empty() {
-                    return Err("`text` cannot be empty".to_owned());
-                }
-                check_shown(&read.text)?;
-                Ok(Change::Append { text: read.text })
-            }),
-        docs::REPLACE_IN_DOC => ReplaceArguments::deserialize(arguments)
-            .map_err(|err| err.to_string())
-            .and_then(|read| {
-                if read.document_id.trim().is_empty() {
-                    return Err("`documentId` cannot be empty".to_owned());
-                }
-                if read.find.is_empty() {
-                    return Err("`find` cannot be empty".to_owned());
-                }
-                check_shown(&read.find)?;
-                check_shown(&read.replace)?;
-                Ok(Change::Replace {
-                    find: read.find,
-                    replace: read.replace,
-                })
-            }),
+        docs::APPEND_TO_DOC => AppendArguments::parse(arguments).and_then(|read| {
+            check_shown(&read.text)?;
+            Ok(Change::Append { text: read.text })
+        }),
+        docs::REPLACE_IN_DOC => ReplaceArguments::parse(arguments).and_then(|read| {
+            check_shown(&read.find)?;
+            check_shown(&read.replace)?;
+            Ok(Change::Replace {
+                find: read.find,
+                replace: read.replace,
+            })
+        }),
         _ => return None,
     };
     Some(change.map_err(|reason| format!("nothing was done by `{}`: {reason}", call.tool)))
@@ -141,9 +108,10 @@ pub(super) fn word(
 fn wording(change: Change, name: &str, lang: Lang) -> (String, String) {
     match change {
         Change::Append { text } => {
+            // `insertText` with no tab writes in the first one (Google Docs API).
             let title = match lang {
-                Lang::Fr => format!("Ajouter du texte à la fin de « {name} »"),
-                Lang::En => format!("Add text to the end of “{name}”"),
+                Lang::Fr => format!("Ajouter du texte à la fin de « {name} » (premier onglet)"),
+                Lang::En => format!("Add text to the end of “{name}” (first tab)"),
             };
             (title, text)
         }
@@ -207,7 +175,7 @@ mod tests {
             json!({ "documentId": "raw-id", "text": "Point 1\nPoint 2" }),
             Lang::Fr,
         );
-        assert_eq!(said, "Ajouter du texte à la fin de « Compte rendu »");
+        assert_eq!(said, "Ajouter du texte à la fin de « Compte rendu » (premier onglet)");
         assert_eq!(value.as_deref(), Some("Point 1\nPoint 2"));
 
         let (said, value) = worded(
@@ -215,7 +183,7 @@ mod tests {
             json!({ "documentId": "raw-id", "text": "Summary" }),
             Lang::En,
         );
-        assert_eq!(said, "Add text to the end of “Compte rendu”");
+        assert_eq!(said, "Add text to the end of “Compte rendu” (first tab)");
         assert_eq!(value.as_deref(), Some("Summary"));
     }
 
@@ -251,6 +219,18 @@ mod tests {
             (
                 docs::APPEND_TO_DOC,
                 json!({ "documentId": "d1", "text": "ok", "extra": true }),
+            ),
+            (
+                docs::APPEND_TO_DOC,
+                json!({ "documentId": "d1", "text": " \n\t" }),
+            ),
+            (
+                docs::REPLACE_IN_DOC,
+                json!({ "documentId": "d1", "find": " ", "replace": "" }),
+            ),
+            (
+                docs::REPLACE_IN_DOC,
+                json!({ "documentId": "d1", "find": "a", "replace": "\n" }),
             ),
             (
                 docs::APPEND_TO_DOC,

@@ -2,8 +2,7 @@
 //! offered directly, and `update_doc` is hidden behind `append_to_doc` and
 //! `replace_in_doc`, translated right before sending.
 
-use jarvis_protocol::connection::docs;
-use serde::Deserialize;
+use jarvis_protocol::connection::docs::{self, AppendArguments, ReplaceArguments};
 use serde_json::{Map, Value, json};
 
 use crate::object_lookup::ObjectLookup;
@@ -79,34 +78,11 @@ pub(super) const OBJECT: ObjectLookup = ObjectLookup {
     name_pointer: "/content/title",
 };
 
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct AppendArguments {
-    #[serde(rename = "documentId")]
-    document_id: String,
-    text: String,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct ReplaceArguments {
-    #[serde(rename = "documentId")]
-    document_id: String,
-    find: String,
-    replace: String,
-}
-
 /// Translates `append_to_doc` into one `update_doc` `insertText` request at
 /// the end of the main document body (`endOfSegmentLocation` with empty
 /// `segmentId`, Google Docs API v1).
 fn translate_append(arguments: &Value) -> Result<Map<String, Value>, String> {
-    let read = AppendArguments::deserialize(arguments).map_err(|err| err.to_string())?;
-    if read.document_id.trim().is_empty() {
-        return Err("Nothing was done: `documentId` is empty.".to_owned());
-    }
-    if read.text.is_empty() {
-        return Err("Nothing was done: `text` is empty.".to_owned());
-    }
+    let read = AppendArguments::parse(arguments).map_err(refused)?;
     Ok(update_request(
         read.document_id,
         json!({
@@ -121,13 +97,7 @@ fn translate_append(arguments: &Value) -> Result<Map<String, Value>, String> {
 /// Translates `replace_in_doc` into one `update_doc` `replaceAllText` request
 /// with `matchCase: true` and literal matching (no regular expression).
 fn translate_replace(arguments: &Value) -> Result<Map<String, Value>, String> {
-    let read = ReplaceArguments::deserialize(arguments).map_err(|err| err.to_string())?;
-    if read.document_id.trim().is_empty() {
-        return Err("Nothing was done: `documentId` is empty.".to_owned());
-    }
-    if read.find.is_empty() {
-        return Err("Nothing was done: `find` is empty.".to_owned());
-    }
+    let read = ReplaceArguments::parse(arguments).map_err(refused)?;
     Ok(update_request(
         read.document_id,
         json!({
@@ -140,6 +110,10 @@ fn translate_replace(arguments: &Value) -> Result<Map<String, Value>, String> {
             },
         }),
     ))
+}
+
+fn refused(reason: String) -> String {
+    format!("Nothing was done: {reason}.")
 }
 
 fn update_request(document_id: String, request: Value) -> Map<String, Value> {
@@ -240,6 +214,11 @@ mod tests {
         for (tool, bad) in [
             ("append_to_doc", json!({ "documentId": " ", "text": "a" })),
             ("append_to_doc", json!({ "documentId": "d1", "text": "" })),
+            ("append_to_doc", json!({ "documentId": "d1", "text": "\n" })),
+            (
+                "replace_in_doc",
+                json!({ "documentId": "d1", "find": " ", "replace": "" }),
+            ),
             (
                 "append_to_doc",
                 json!({ "documentId": "d1", "text": "a", "extra": 1 }),

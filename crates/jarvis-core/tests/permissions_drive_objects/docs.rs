@@ -84,7 +84,7 @@ async fn docs_change_cards_name_the_document_hide_its_id_and_warn_replace_change
         (
             "append_to_doc",
             json!({ "documentId": "raw-doc-1", "text": "Dernier paragraphe." }),
-            "Ajouter du texte à la fin de « Compte rendu »",
+            "Ajouter du texte à la fin de « Compte rendu » (premier onglet)",
             "Dernier paragraphe.",
         ),
         (

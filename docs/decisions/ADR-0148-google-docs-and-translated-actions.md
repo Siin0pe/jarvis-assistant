@@ -22,12 +22,12 @@ Exposing `update_doc` directly fails two rules: a small local model struggles to
    - `CatalogueId::GoogleDocs` (`https://docsmcp.googleapis.com/mcp/v1`), signed in with Jarvis's Google client, requests only `https://www.googleapis.com/auth/documents`. Drive scopes (`drive.readonly`, `drive.file`) are not asked, for the same reason as [ADR-0146](ADR-0146-google-sheets-rights-and-simple-tools.md): if a real account shows Google requires them, they are added and shown on the rights screen.
 3. **Three tools are offered**:
    - `read_doc` (reworded, `commentsIncluded` omitted), and no tool Google adds later (`Kept::Reworded`).
-   - `append_to_doc (documentId, text)` → `update_doc` with one `insertText` request using `endOfSegmentLocation: { segmentId: "" }` (end of the main body).
+   - `append_to_doc (documentId, text)` → `update_doc` with one `insertText` request using `endOfSegmentLocation: { segmentId: "" }` (end of the main body of the first tab, which the card says; `replaceAllText` changes every tab).
    - `replace_in_doc (documentId, find, replace)` → `update_doc` with one `replaceAllText` request using `containsText: { text: find, matchCase: true }` (case-sensitive literal match, no `searchByRegex`) and `replaceText: replace`.
 4. **The card of each change names the document and shows every character written** (`permissions/docs_card.rs`).
    - Before showing the card, the gate reads the document's title through `ObjectReader` ([ADR-0145](ADR-0145-google-drive-and-object-lookup.md)) by calling `read_doc` with `documentId` and keeping only `structuredContent.content.title` (never free text). Without a title, or if `read_doc` is set to « Jamais », the step is refused with no card.
    - `replace_in_doc` is asked each time (`replace` joins the words of `connections/policy.rs`): one call can change or empty a whole document, so « Toujours » and the rules do not cover it. `append_to_doc` only adds, and can be set to « Toujours », like the simple writes of Drive and Sheets: it then runs with no card, its arguments still checked.
-   - Replacing explicitly states on the card that every occurrence changes. Arguments are parsed with `deny_unknown_fields`, and texts holding disallowed control, line-reordering or invisible characters are refused before any lookup (newlines, tabs, emoji joiners and variation selectors pass).
+   - Replacing explicitly states on the card that every occurrence changes. Arguments are parsed once for the card and the translation (`jarvis_protocol::connection::docs`), with `deny_unknown_fields`; a blank `text`, `find` or non-empty `replace` would show as nothing and is refused. Texts holding disallowed control, line-reordering or invisible characters are refused before any lookup (newlines, tabs, emoji joiners and variation selectors pass).
 
 ## Consequences
 
