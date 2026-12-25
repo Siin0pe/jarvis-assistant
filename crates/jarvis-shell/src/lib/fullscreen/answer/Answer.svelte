@@ -2,9 +2,9 @@
   // The bottom of the full screen (mockup `01-plein-ecran.png`):
   // the request between quotes, then the answer written word by word, each
   // word fading in (at the pace of the voice when it reads the answer,
-  // `reveal.ts`), a caret after it while the turn runs, and how it ended
-  // when it was stopped or failed. Each has its own box with a height of
-  // whole lines (`size.ts`), so a long request never runs into the answer
+  // `reveal.ts`), a caret after it while the turn runs or until the first
+  // word shows, and how it ended when it was stopped or failed. Each has its
+  // own box with a height of whole lines (`size.ts`), so a long request never runs into the answer
   // and a long answer never falls under the footer: the request
   // shows its first lines and scrolls; a long answer is written smaller and
   // scrolls in place, following the last word unless the user scrolled up
@@ -175,7 +175,7 @@
         </div>
       </div>
     {/if}
-    {#if count > 0 || running || ending !== null}
+    {#if openable || running || ending !== null}
       <div class="frame answer-frame">
         <!-- Focusable so a long answer scrolls with the keyboard too, and opens
              large with Enter: a region keeps its words read, which a button's
@@ -194,13 +194,13 @@
           role="region"
           aria-label={texts.answer.region}
           aria-describedby={openable ? hintId : undefined}
-          tabindex={count > 0 ? 0 : -1}
+          tabindex={openable ? 0 : -1}
         >
           <p class="text-answer" bind:this={text}>
             {#each { length: settled }, i}{@render word(i)}{/each}{#each { length: count - settled }, j}{@render word(
                 settled + j,
                 opacityAt(schedule.times[settled + j] ?? 0, frame.now),
-              )}{/each}{#if running}<span class="caret" aria-hidden="true">▍</span>{/if}<span
+              )}{/each}{#if running || (openable && count === 0 && ending === null)}<span class="caret" aria-hidden="true">▍</span>{/if}<span
                 class="ending"
                 class:failed={ending?.failed ?? false}
                 role="status">{ending?.text ?? ""}</span
