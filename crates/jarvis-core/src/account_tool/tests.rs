@@ -22,6 +22,7 @@ fn takes_an_account_of_the_catalogue_and_nothing_else() {
         ("google_calendar", CatalogueId::GoogleCalendar),
         ("google_drive", CatalogueId::GoogleDrive),
         ("google_sheets", CatalogueId::GoogleSheets),
+        ("google_docs", CatalogueId::GoogleDocs),
     ] {
         let call = call(CORE_PLUGIN, json!({ "account": named }));
         assert_eq!(account(&call), Ok(id));
@@ -45,7 +46,7 @@ fn the_schema_lists_the_accounts_as_the_arguments_read_them() {
     let listed = schema["properties"]["account"]["enum"]
         .as_array()
         .expect("the accounts");
-    assert_eq!(listed.len(), 4);
+    assert_eq!(listed.len(), 5);
     for named in listed {
         let call = call(CORE_PLUGIN, json!({ "account": named }));
         assert_eq!(check(&call), Ok(()), "{named}");

@@ -63,6 +63,7 @@ pub(crate) fn spec() -> ToolSpec {
                         CatalogueId::GoogleCalendar,
                         CatalogueId::GoogleDrive,
                         CatalogueId::GoogleSheets,
+                        CatalogueId::GoogleDocs,
                     ],
                 },
             },
@@ -237,7 +238,10 @@ fn linked(account: CatalogueId, name: &str) -> String {
         CatalogueId::Gmail => {
             " A mail you write as a draft is not sent: say it is in the user's drafts."
         }
-        CatalogueId::GoogleCalendar | CatalogueId::GoogleDrive | CatalogueId::GoogleSheets => "",
+        CatalogueId::GoogleCalendar
+        | CatalogueId::GoogleDrive
+        | CatalogueId::GoogleSheets
+        | CatalogueId::GoogleDocs => "",
     };
     format!(
         "{name} is linked and its tools are available. Go on with the user's request now, with \

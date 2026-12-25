@@ -10,6 +10,7 @@ mod always;
 mod assess;
 mod card;
 mod connections_card;
+mod docs_card;
 mod drive_card;
 mod named_card;
 mod own;

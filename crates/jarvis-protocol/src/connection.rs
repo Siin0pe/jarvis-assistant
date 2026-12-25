@@ -11,6 +11,7 @@ use crate::ids::{ConnectionId, PluginId};
 
 mod address;
 mod catalogue;
+pub mod docs;
 mod ports;
 mod record;
 mod search;

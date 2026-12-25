@@ -19,6 +19,7 @@ export const conversation = {
       google_calendar: "Lier mon agenda",
       google_drive: "Lier mon Drive",
       google_sheets: "Lier mes tableaux",
+      google_docs: "Lier mes documents",
     } satisfies Record<CatalogueId, string>,
     notNow: "Pas maintenant",
     /** « Toujours », for the whole tool, as in « Fonctions » (ADR-0084). */
