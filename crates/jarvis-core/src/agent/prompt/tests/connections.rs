@@ -61,7 +61,7 @@ fn the_prompt_offers_the_accounts_the_user_can_link() {
     let prompt = system_prompt(&context(), &[], &[], &[], &[], &every_account()).unwrap();
     assert!(
         prompt.contains(&format!(
-            "{LINKABLE}Google Agenda, Gmail, Google Drive, Google Sheets, Google Docs{LINKABLE_RULE}"
+            "{LINKABLE}Google Agenda, Gmail, Google Drive, Google Sheets, Google Docs, Google Slides{LINKABLE_RULE}"
         )),
         "{prompt}"
     );
