@@ -138,6 +138,8 @@ unicode-normalization = "0.1"
 fend-core = "1.5"
 # The writings `fend-core` would misread. Already compiled for `tauri`.
 regex = "1.13"
+# Rounds the results of `fend-core`, which carries over zeros (10.008 is 11).
+rust_decimal = { version = "1.43", default-features = false, features = ["std"] }
 # The globs of the permission rules, matched against canonical paths and
 # values (JAR-8).
 globset = "0.4"
