@@ -14,7 +14,7 @@ An audit on 24 December 2026 identified five low-value bottlenecks (points 13 to
 ## Decision
 
 1. **Remove `check-parent-imports.mjs`, keep the rule in prose, and move `check-module-cycles.mjs` to a parallel required job `Module cycles` (point 14).**
-   - `check-parent-imports.mjs` never caught a real violation; the design rule (« A child imports nothing of its parent but the type its own `impl` blocks extend ») remains in [docs/rules/code.md](../rules/code.md).
+   - `check-parent-imports.mjs` has not failed a CI run since the violations present when it was written were fixed. No other check sees such an import when the parent calls the child by its path, so review holds it: the design rule (« A child imports nothing of its parent but the type its own `impl` blocks extend ») remains in [docs/rules/code.md](../rules/code.md).
    - `check-module-cycles.mjs` moves out of `Rust` into its own `windows-latest` job (`module-cycles`, display name `Module cycles`) with its own `Swatinem/rust-cache` entry and `sherpa-onnx` preparation, so it runs in parallel with `Rust`. `Module cycles` becomes an eighth required check on `main` once merged, while the names of the seven existing required checks remain unchanged.
    - `Rust` and `Rust (Linux)` keep `cargo-modules` installed while `check-crate-responsibilities.mjs` still runs there.
 2. **Simplify the change detector `.github/scripts/ci-changes.mjs` to a single `code` flag (point 15).**
@@ -39,4 +39,4 @@ An audit on 24 December 2026 identified five low-value bottlenecks (points 13 to
 
 - [ADR-0041](ADR-0041-checks-never-bypassed.md) (checks never bypassed, former 500-line limit).
 - [ADR-0075](ADR-0075-agent-files-by-zone.md) (`check-agent-docs.mjs`).
-- GitHub Actions runs `51782858966`, `51781495235`, `51779191244` on `main`.
+- GitHub Actions pull request runs `51782858966`, `51781495235`, `51779191244`.
