@@ -59,11 +59,14 @@ impl SpeechFilter {
     /// The text to speak for `line`, a line of its own: a line break in a
     /// value it quotes opens no block. See [`Self::said_of`].
     pub(super) fn speakable(&mut self, line: &str) -> Option<String> {
+        // One line for the block reader and the Markdown parser alike: a
+        // fence in the value would cut the sentence short.
+        let line = line.replace(['\n', '\r'], " ");
         self.lines.break_line();
         for c in line.chars() {
-            self.lines.pass(if c == '\n' { ' ' } else { c });
+            self.lines.pass(c);
         }
-        self.said_of(line)
+        self.said_of(&line)
     }
 
     /// The text to speak for the next sentence of an answer, which may go on
@@ -291,7 +294,11 @@ mod tests {
     #[test]
     fn a_line_break_in_a_whole_line_opens_no_block() {
         let announcement = "Je vais écrire « Voici :\n```\nls », d'accord ?";
-        assert!(SpeechFilter::default().speakable(announcement).is_some());
+        let said = SpeechFilter::default().speakable(announcement);
+        assert!(
+            said.as_ref().is_some_and(|said| said.contains("d'accord")),
+            "{said:?}"
+        );
     }
 
     #[test]
