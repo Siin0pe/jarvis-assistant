@@ -176,12 +176,7 @@ fn only_the_plugin_s_own_offered_tool_is_awaited() {
     // The plugin is off, its tool set to « Jamais », or another plugin's.
     assert_eq!(read(&history, "Hugo", &HashMap::new()), None);
     assert_eq!(read(&history, "Hugo", &owners("jarvis.other")), None);
-    let connection = turn(
-        "mcp:x",
-        "x.ask",
-        ToolOutcome::Done,
-        Some(awaits("?")),
-    );
+    let connection = turn("mcp:x", "x.ask", ToolOutcome::Done, Some(awaits("?")));
     let history = vec![Arc::new(connection)];
     assert_eq!(read(&history, "Hugo", &owners("mcp:x")), None);
 }
