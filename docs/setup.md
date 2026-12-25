@@ -230,8 +230,8 @@ The `CI` workflow in `.github/workflows/ci.yml` runs on every pull request to `m
 
 | Job | Checks |
 |---|---|
-| Rust | Formatting, unused workspace dependencies, Clippy with warnings denied, outside crates in the module that owns them (`check-crate-responsibilities.mjs`), file length (`check-file-length.mjs`), the files agents read (`check-agent-docs.mjs`), tests (cargo-nextest), the voice model tests, doctests, documentation and generated protocol files |
-| Module cycles | Module cycles in every library and binary target (cargo-modules and `check-module-cycles.mjs`) |
+| Rust | Formatting, unused workspace dependencies, Clippy with warnings denied, file length (`check-file-length.mjs`), the files agents read (`check-agent-docs.mjs`), tests (cargo-nextest), the voice model tests, doctests, documentation and generated protocol files |
+| Module cycles | Module cycles in every library and binary target (cargo-modules and `check-module-cycles.mjs`), then outside crates in the module that owns them (`check-crate-responsibilities.mjs`) |
 | Frontend | `npm ci`, `npm run check`, `npm test -w jarvis-shell` (vitest, then the design tokens' contrast), the tests of the capture bench's list and of the keyboard walk's rules (`npm run test:bench`) and `npm run build` |
 | Supply chain | The files agents read (`check-agent-docs.mjs`, always run including on documentation-only pull requests), tests of the CI scripts, Tauri version alignment, pre-releases (ADR-0008, ADR-0042), and cargo-deny advisories, licenses, bans and sources, an ignored advisory or a license exception that no longer matches included |
 | Tauri build | `npm run tauri build`, including the NSIS bundle |

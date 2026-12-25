@@ -6,7 +6,7 @@ How a change is checked and how an installed application is updated.
 
 Status: **built**: Windows and Linux jobs, required on `main`; change detection and a cache policy; coverage; nextest.
 The `CI` workflow runs for pull requests to `main`, pushes to `main`, and manual runs.
-Seven jobs are the required checks on `main`: on Windows, Rust quality and generated protocol files, module cycles (`Module cycles`), the frontend, dependency policy and Tauri versions, and the complete Tauri/NSIS build;
+Seven jobs are the required checks on `main`: on Windows, Rust quality and generated protocol files, module cycles and the outside crates' modules (`Module cycles`), the frontend, dependency policy and Tauri versions, and the complete Tauri/NSIS build;
 on Linux (`Rust (Linux)`, `Tauri build (Linux)`), Clippy, the tests and the documentation, and a development package (deb) as a workflow artifact ([ADR-0014](../decisions/ADR-0014-windows-linux-macos.md)). macOS is neither built nor tested ([ADR-0069](../decisions/ADR-0069-macos-out-of-ci.md)).
 A non-blocking `Coverage` job runs on pushes to `main` and manual runs (not on pull requests, [ADR-0150](../decisions/ADR-0150-lighter-ci.md)), measures the tests' line coverage with cargo-llvm-cov on Linux and publishes it in the run's summary and as an HTML and lcov artifact; it is informative only, with no threshold, and never a required check.
 Third-party actions are pinned by commit SHA. Each job except `Coverage` starts with the in-repo change detector `.github/scripts/ci-changes.mjs` (fail-open, tested with node:test), which reports whether a pull request touches code or only documentation and skips the code steps for documentation-only pull requests (while `Supply chain` still runs `check-agent-docs.mjs`);

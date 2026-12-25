@@ -508,6 +508,10 @@ test("workflow jobs wire the detector, module-cycles, supply-chain and coverage"
     jobs.get("module-cycles").steps.some((step) => step.run === "node .github/scripts/check-module-cycles.mjs"),
     "module-cycles does not run check-module-cycles.mjs",
   );
+  assert.ok(
+    jobs.get("module-cycles").steps.some((step) => step.run === "node .github/scripts/check-crate-responsibilities.mjs"),
+    "module-cycles does not run check-crate-responsibilities.mjs",
+  );
 
   for (const [id, each] of jobs) {
     if (id === "coverage") {
