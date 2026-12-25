@@ -15,8 +15,8 @@ A filter in `StepText` (`agent/run/said/filler.rs`, rules in `agent/claims/fille
 
 1. **The sentences that open a step by announcing or refusing wait** for the first other sentence or the step's end. The openings are those of `ANNOUNCEMENTS` and `REFUSAL_CLAIMS`, read as they are, and « je charge », « je récupère » and « un instant », which only the filter knows: the second try does not change.
 2. **A step that calls tools drops them**, as nothing is said before a tool.
-3. **An answer drops them only after calls that all succeeded** (none failed, refused, set aside, malformed or without room to load): a sentence about loading tools, when another sentence follows; an announcement, when a « Voici » or « Voilà » sentence with a determiner and ending with « : » follows; « je n'ai pas accès à X », when that sentence also holds every word of X.
-4. **Everything else is said**: a sentence alone in its answer, a question, a sentence with a colon, one that waits for the user, an announcement that says « ne », « pas » or « mais », an answer cut at its length limit.
+3. **An answer drops them only after calls that all succeeded** (none failed, refused, set aside, malformed or without room to load): a sentence about loading tools (a verb of loading and « outil » or « tool »), when another sentence follows; an announcement, when a « Voici » or « Voilà » sentence with a determiner and ending with « : » follows; « je n'ai pas accès à X », when what that sentence presents, up to « de », « sur », « qui » and the like, holds every word of X.
+4. **Everything else is said**: a sentence alone in its answer, a question, a sentence with a colon, one that waits for the user, an announcement that tells a limit (« ne », « pas », « mais », « seulement », « sauf », « sans », "only" and the like), an answer cut at its length limit, the wrap-up after the last step.
 5. **The model keeps its whole text**; the display, the voice and the history get the filtered one. The system prompt does not change.
 
 ## Consequences

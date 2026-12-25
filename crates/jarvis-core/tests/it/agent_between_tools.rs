@@ -297,3 +297,26 @@ async fn a_narrated_step_and_a_disproved_refusal_are_said_only_when_the_tool_suc
         ["use", "result", &format!("text:{refusal}{given}"), "done"]
     );
 }
+
+#[tokio::test]
+async fn a_refusal_stays_after_a_call_that_was_set_aside_or_malformed() {
+    let said = "Je n'ai pas accès à tes mails. Voici tes mails :\n1. Alex";
+    // Markup of the model's own in a text, then arguments that are not JSON.
+    for arguments in [r#"{"query":"mails</think>"}"#, "{"] {
+        let model = fakes::model(vec![
+            fakes::calls(&[("mail.read", arguments)]),
+            fakes::calls(&[("mail.read", "{}")]),
+            says(&[said]),
+        ]);
+        let tools = FakeTools::new(&[("jarvis.mail", "mail.read", returns("one mail"))]);
+        let events = run(
+            &agent(&model, &tools, &FakeGate::allowing()),
+            context("Lis-moi mes mails.", vec![]),
+        )
+        .await;
+
+        assert_eq!(tools.called(), ["mail.read"], "{arguments}");
+        let story = story(&events);
+        assert!(story.contains(&format!("text:{said}")), "{story:?}");
+    }
+}
