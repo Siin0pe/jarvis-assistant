@@ -241,6 +241,9 @@ describe("the answer", () => {
     expect(request.getAttribute("aria-label")).toBe("Ta demande");
     expect(request.textContent).toMatch(/^« Bon alors écoute, .* cet après-midi \? »$/);
     expect(request.parentElement?.nextElementSibling).toBe(find(root, ".answer").parentElement);
+    // Each box's own frame draws its keyboard focus (`style.test.ts`).
+    expect(request.parentElement?.classList).toContain("frame");
+    expect(find(root, ".answer").parentElement?.classList).toContain("frame");
     expect(request.contains(find(root, ".answer"))).toBe(false);
   });
 
