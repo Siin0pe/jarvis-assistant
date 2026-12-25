@@ -189,9 +189,10 @@ async fn replacing_in_a_document_asks_even_when_set_to_always() {
         "replace_in_doc",
         json!({ "documentId": "d1", "find": "a", "replace": "" }),
     );
-    let review = tokio::spawn(async move {
-        review_one(&gate_task, tool_call, &CancellationToken::new()).await
-    });
+    let review =
+        tokio::spawn(
+            async move { review_one(&gate_task, tool_call, &CancellationToken::new()).await },
+        );
     let plan = next_card(&mut events).await;
     decide(&gate, &plan, UserDecision::AllowOnce, Vec::new()).await;
     assert_eq!(review.await.unwrap(), Verdict::Allow);

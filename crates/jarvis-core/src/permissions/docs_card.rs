@@ -175,7 +175,10 @@ mod tests {
             json!({ "documentId": "raw-id", "text": "Point 1\nPoint 2" }),
             Lang::Fr,
         );
-        assert_eq!(said, "Ajouter du texte à la fin de « Compte rendu » (premier onglet)");
+        assert_eq!(
+            said,
+            "Ajouter du texte à la fin de « Compte rendu » (premier onglet)"
+        );
         assert_eq!(value.as_deref(), Some("Point 1\nPoint 2"));
 
         let (said, value) = worded(
