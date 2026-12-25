@@ -163,7 +163,7 @@ mod tests {
         ms
     }
 
-    fn answer(structured: Value, is_error: bool) -> CallToolResult {
+    fn answer(structured: &Value, is_error: bool) -> CallToolResult {
         let Ok(result) = serde_json::from_value(json!({
             "content": [],
             "structuredContent": structured,
@@ -185,7 +185,7 @@ mod tests {
     fn picks_the_earliest_qualifying_event_within_seven_days() {
         let now = Timestamp::new(ms("2026-12-25T10:00:00Z"));
         let result = answer(
-            json!({
+            &json!({
                 "events": [
                     {
                         "summary": "Later",
@@ -219,7 +219,7 @@ mod tests {
     fn skips_all_day_started_cancelled_declined_and_untitled_events() {
         let now = Timestamp::new(ms("2026-12-25T10:00:00Z"));
         let result = answer(
-            json!({
+            &json!({
                 "events": [
                     {
                         "summary": "Jour férié",
@@ -289,7 +289,7 @@ mod tests {
     fn cleans_control_and_bidi_characters_from_titles() {
         let now = Timestamp::new(ms("2026-12-25T10:00:00Z"));
         let result = answer(
-            json!({
+            &json!({
                 "events": [{
                     "summary": "Point\u{202e}équipe\n2026",
                     "start": { "dateTime": "2026-12-25T11:00:00Z" }
@@ -310,7 +310,7 @@ mod tests {
     fn returns_none_on_error_plain_text_empty_or_unreadable_response() {
         let now = Timestamp::new(ms("2026-12-25T10:00:00Z"));
         let errored = answer(
-            json!({
+            &json!({
                 "events": [{
                     "summary": "Dentiste",
                     "start": { "dateTime": "2026-12-25T11:00:00Z" }
@@ -326,10 +326,10 @@ mod tests {
         .expect("valid tool result");
         assert_eq!(extract(&text_only, now), None);
 
-        assert_eq!(extract(&answer(json!({}), false), now), None);
-        assert_eq!(extract(&answer(json!({ "events": [] }), false), now), None);
+        assert_eq!(extract(&answer(&json!({}), false), now), None);
+        assert_eq!(extract(&answer(&json!({ "events": [] }), false), now), None);
         assert_eq!(
-            extract(&answer(json!({ "events": "not-a-list" }), false), now),
+            extract(&answer(&json!({ "events": "not-a-list" }), false), now),
             None
         );
     }
