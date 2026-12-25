@@ -33,6 +33,7 @@ mod tools;
 pub(crate) use execute::TOOL_TIMEOUT;
 
 use answer::{Answer, answer};
+use deferred::Deferred;
 use mail::MailWork;
 pub(crate) use parts::Parts;
 use plan::{Calls, Within, run_plan};
