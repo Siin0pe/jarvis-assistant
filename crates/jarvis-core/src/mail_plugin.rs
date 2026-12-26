@@ -19,9 +19,9 @@ const SEND: &str = "mail.send";
 
 /// What the model reads when it asks to link the Gmail the plugin stands in
 /// for.
-pub(crate) const GMAIL_GIVES_WAY: &str = "Not run: Gmail is not offered while the mail plugin \
-     reads the user's mailbox; read it with mail.list. To link Gmail instead, the user turns \
-     the Mail plugin off in Fonctions.";
+pub(crate) const GMAIL_GIVES_WAY: &str = "Not run: Gmail is not offered while the Mail plugin \
+     is on; use its tools for the user's mails. To link Gmail instead, the user turns the Mail \
+     plugin off in Fonctions.";
 
 /// Whether the plugin, serving, stands in for `account`: a Gmail never linked.
 pub(crate) fn stands_in(account: &LinkableAccount) -> bool {

@@ -107,9 +107,9 @@ pub(crate) fn check(call: &ToolCall) -> Result<(), String> {
 type Calls = Vec<(String, ToolCall)>;
 
 /// Splits `calls` into those that may run and the answers to each
-/// `connections.link` of an account not among the `linkable` ones: no card
-/// offers to link what is already linked. Arguments that cannot be read are
-/// the gate's to refuse.
+/// `connections.link` of an account not among the `linkable` ones, or of the
+/// Gmail the mail plugin stands in for when `mail_served`: no card offers to
+/// link either. Arguments that cannot be read are the gate's to refuse.
 pub(crate) fn split_linked(
     calls: Calls,
     linkable: &[LinkableAccount],
