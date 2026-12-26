@@ -19,8 +19,8 @@ use super::Orchestrator;
 use super::profile_switch::Asked;
 use crate::events::Delivery;
 use crate::settings_tool::{
-    Change, DISPLAY_MODE, NewValue, SETTINGS, Setting, SettingsControl, SettingsLink, ShortcutKeys,
-    Target, with_core, wording,
+    Change, DISPLAY_MODE, MINIMAL_VIEW, NewValue, SETTINGS, Setting, SettingsControl, SettingsLink,
+    ShortcutKeys, Target, with_core, wording,
 };
 use crate::ui_show;
 
@@ -73,7 +73,7 @@ impl Orchestrator {
         );
     }
 
-    /// Shows Jarvis's own window, whose mode was just asked for: from the orb,
+    /// Shows Jarvis's own window, whose mode or view was just asked for: from the orb,
     /// the change would not be seen. `done` is what the model reads, with
     /// what is shown now.
     fn show_window(&self, done: String) -> String {
@@ -280,7 +280,8 @@ impl SettingsControl for Orchestrator {
             after,
         } = change;
         let before = self.current(setting);
-        let displays = setting.target == DISPLAY_MODE;
+        // Asked from the orb, neither would be seen.
+        let displays = [DISPLAY_MODE, MINIMAL_VIEW].contains(&setting.target);
         // Not for the profile, which changes after the answer: asking for the
         // one in use cancels a pending change.
         if before == after && !matches!(&value, NewValue::Profile(_)) {

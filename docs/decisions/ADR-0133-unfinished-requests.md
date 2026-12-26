@@ -21,7 +21,7 @@ Nemotron gives no sign that a sentence is over: it seldom writes a final punctua
 6. **The model never reads a start that was joined**: the turn stays in the user's history, and neither the next requests nor the memory read it (`OpenSession::context`).
 7. **A rest outside the listening window is nothing by itself.** When the turn it goes on with calls a tool before it is replaced, the rest is dropped, and that turn stays stopped if the call came while it was being stopped; inside the window, it is a request of its own (`Orchestrator::start_rest`).
 8. **An answer to a card with its step** ([ADR-0157](ADR-0157-card-answered-by-voice.md)) does not wait longer (point 1). With no card open, such words go on with the request as any other rest: « le fichier notes.txt… tu peux le supprimer ». A card counts as an answer (`Shared::opens_card`): what the user begins to say after it answers it, and what they were already saying is joined to the request, whose card the whole request replaces. A « oui », a refusal or the card's own step that the listening window hears still goes to the card, by the rules of ADR-0157.
-9. The start of speech is `speechStartMs` of `voice.final`, in the protocol since version 72 (ADR-0157). It has none when the speech opened on Jarvis's own voice: that speech is joined to nothing.
+9. The start of speech is `speechStartMs` of `voice.final`, in the protocol since version 75 (ADR-0157). It has none when the speech opened on Jarvis's own voice: that speech is joined to nothing.
 
 ## Consequences
 

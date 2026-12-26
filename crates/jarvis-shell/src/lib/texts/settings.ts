@@ -75,6 +75,10 @@ export const settings = {
   },
   /** « Affichage »: how the main window takes the screen. */
   display: {
+    minimalView: {
+      title: "Vue épurée",
+      help: "Seulement l'orbe, ta demande et la réponse.",
+    },
     upcoming: {
       title: "Prochain rappel ou événement sous la date",
       help: "Désactive-le si ton écran est partagé.",

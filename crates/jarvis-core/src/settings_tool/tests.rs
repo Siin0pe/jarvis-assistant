@@ -380,4 +380,6 @@ fn the_descriptions_name_the_voice_and_the_window_so_the_model_changes_them() {
             .contains("fullscreen takes the whole screen")
     );
     assert!(set.description.contains("not the orb"));
+    change(&json!({ "key": "minimalView", "value": true })).unwrap();
+    assert!(set.description.contains("minimalView"));
 }

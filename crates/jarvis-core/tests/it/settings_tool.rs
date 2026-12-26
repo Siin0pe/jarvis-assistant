@@ -141,6 +141,28 @@ async fn a_display_mode_asked_for_shows_the_window_even_when_it_is_the_one_in_us
 }
 
 #[tokio::test]
+async fn the_minimal_view_asked_for_changes_at_once_and_shows_the_window() {
+    let mut s = setup(
+        vec![set("minimalView", "true"), says(&["Voilà."])],
+        settings(),
+        "",
+    )
+    .await;
+    let seen = run(&mut s, "montre seulement l'orbe et les sous-titres").await;
+
+    assert!(!asked(&seen), "{seen:?}");
+    assert!(s.orchestrator.settings().display.minimal_view);
+    assert!(s.store.settings().unwrap().display.minimal_view);
+    // From the orb, the change would not be seen.
+    assert!(seen.iter().any(|envelope| matches!(
+        envelope.event,
+        Event::UiShow {
+            view: HudView::Fullscreen
+        }
+    )));
+}
+
+#[tokio::test]
 async fn a_view_asked_for_as_a_display_mode_opens_and_keeps_the_mode() {
     let mut s = setup(
         vec![

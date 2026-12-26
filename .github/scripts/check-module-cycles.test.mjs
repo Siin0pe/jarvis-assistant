@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { findCycles, graphGap, isAllowed, moduleTargets, parseUses, unusedAllowed, versionGap } from "./check-module-cycles.mjs";
+import { checkCycles, findCycles, graphGap, isAllowed, moduleTargets, parseUses, unusedAllowed, versionGap } from "./check-module-cycles.mjs";
 
 const DOT = `
 digraph {
@@ -110,4 +110,40 @@ test("only the pinned cargo-modules version is trusted", () => {
   assert.equal(versionGap("cargo-modules 0.28.0"), null);
   assert.match(versionGap("cargo-modules 0.29.0"), /0\.28\.0/);
   assert.match(versionGap(""), /0\.28\.0/);
+});
+
+/** The verdict of the check on one target whose call is `graphOf`, and its errors. */
+async function verdict(graphOf) {
+  const errors = [];
+  const report = { log: () => {}, error: (line) => errors.push(line) };
+  const failed = await checkCycles([{ name: "app (lib)", root: "app" }], graphOf, report);
+  return { failed, errors: errors.join("\n") };
+}
+
+test("an empty graph fails the check", async () => {
+  for (const stdout of ["", "digraph {\n}\n"]) {
+    const { failed, errors } = await verdict(async () => ({ stdout, stderr: "" }));
+    assert.equal(failed, true);
+    assert.match(errors, /app \(lib\): cargo modules returned no/);
+  }
+});
+
+test("a truncated graph fails the check", async () => {
+  const stdout = `
+digraph {
+    "app" [label="crate|app"];
+    "app::a" [label="mod|a"];
+    "app::a" -> "app::b" [label="uses", color="#7f7f7f"];
+`;
+  const { failed, errors } = await verdict(async () => ({ stdout, stderr: "" }));
+  assert.equal(failed, true);
+  assert.match(errors, /app \(lib\): the DOT digraph is truncated/);
+});
+
+test("a cargo modules that fails fails the check", async () => {
+  const { failed, errors } = await verdict(async () => {
+    throw new Error("Command failed: cargo modules");
+  });
+  assert.equal(failed, true);
+  assert.match(errors, /app \(lib\): Command failed/);
 });
