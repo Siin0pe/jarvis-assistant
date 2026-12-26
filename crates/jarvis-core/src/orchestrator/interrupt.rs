@@ -7,6 +7,7 @@ use jarvis_protocol::{CommandError, TurnId, TurnStatus};
 use tracing::Instrument;
 
 use super::running::{Running, Slot};
+use super::turn_log::TurnLog;
 use super::{Orchestrator, TURN_SPAN};
 
 impl Orchestrator {
@@ -116,13 +117,13 @@ impl Orchestrator {
             // No task runs any more, so no late sentence can arrive; still cut
             // an answer whose last sentence may still be playing.
             self.voice.stop().await;
-            log.end(TurnStatus::Interrupted, None, None).await;
+            self.cut(&log).await;
             if let Err(err) = task.await {
                 tracing::warn!(turn_id = %turn_id.as_str(), error = %err, "turn task failed");
             }
         } else {
             self.voice.stop_turn(turn_id.clone()).await;
-            log.end(TurnStatus::Interrupted, None, None).await;
+            self.cut(&log).await;
             let voice = Arc::clone(&self.voice);
             let span = tracing::error_span!(TURN_SPAN, turn_id = %turn_id.as_str());
             self.draining.spawn(
@@ -134,6 +135,14 @@ impl Orchestrator {
                 }
                 .instrument(span),
             );
+        }
+    }
+
+    /// Closes the turn as interrupted. When nothing closed it first, a
+    /// profile change it asked for is marked as cut.
+    async fn cut(&self, log: &TurnLog) {
+        if log.end(TurnStatus::Interrupted, None, None).await {
+            self.pending_profile.lock().cut(&log.turn_id);
         }
     }
 

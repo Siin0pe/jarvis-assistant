@@ -117,6 +117,11 @@ impl Orchestrator {
             let recorded = |turn: &TurnId| self.shared.lock().status_of(turn);
             let mut waited = turn_id;
             let mut status = ended(&mut events, &waited, recorded).await;
+            // The last turn waited for whose end was seen `done`.
+            let mut answered = None;
+            if status == Some(TurnStatus::Done) {
+                answered = Some(waited.clone());
+            }
             loop {
                 match status {
                     Some(TurnStatus::Done) => {}
@@ -153,6 +158,9 @@ impl Orchestrator {
                     drop(running);
                     waited = next;
                     status = ended(&mut events, &waited, recorded).await;
+                    if status == Some(TurnStatus::Done) {
+                        answered = Some(waited.clone());
+                    }
                     continue;
                 }
                 // Judged once: an earlier turn's end says nothing more.
@@ -164,15 +172,20 @@ impl Orchestrator {
                     self.wait_draining().await;
                     continue;
                 }
-                // A request made while it drained may have been cut: its own
-                // end says whether its change stands.
-                let asked = self.pending_profile.lock().asked_in().cloned();
-                if let Some(asked) = asked
-                    && recorded(&asked).is_some_and(|end| end.is_final() && end != TurnStatus::Done)
-                    && self.pending_profile.lock().abandon(&asked)
+                // A request made while it drained may have been cut, or have
+                // failed: its own end says whether its change stands.
                 {
-                    tracing::info!("the answer did not end: the profile stays");
-                    return;
+                    let mut pending = self.pending_profile.lock();
+                    if let Some(asked) = pending.asked_in().cloned()
+                        && answered.as_ref() != Some(&asked)
+                        && (pending.is_cut()
+                            || recorded(&asked)
+                                .is_some_and(|end| end.is_final() && end != TurnStatus::Done))
+                        && pending.abandon(&asked)
+                    {
+                        tracing::info!("the answer did not end: the profile stays");
+                        return;
+                    }
                 }
                 let (target, revision) = self.pending_profile.lock().target();
                 // None when cancelled, or already switched from the HUD: no

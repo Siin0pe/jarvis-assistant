@@ -404,6 +404,17 @@ async fn the_switch_waits_for_a_draining_turn_and_blocks_no_request() {
 /// for the drain leaves the profile.
 #[tokio::test]
 async fn a_request_cut_while_the_switch_drains_leaves_the_profile() {
+    cut_a_request_while_the_switch_drains(false).await;
+}
+
+/// The same when the conversation is closed meanwhile: the cut request is no
+/// longer in the session.
+#[tokio::test]
+async fn a_cut_request_leaves_the_profile_once_its_conversation_is_closed() {
+    cut_a_request_while_the_switch_drains(true).await;
+}
+
+async fn cut_a_request_while_the_switch_drains(then_close: bool) {
     let (release, held) = oneshot::channel();
     let mut s = setup_with_engine(
         vec![
@@ -439,7 +450,16 @@ async fn a_request_cut_while_the_switch_drains_leaves_the_profile() {
     })
     .await;
     s.orchestrator.interrupt(&cut).await.unwrap();
+    let orchestrator = Arc::clone(&s.orchestrator);
+    // The close waits for the drain too, ahead of or behind the switch.
+    let closing = tokio::spawn(async move {
+        if then_close {
+            orchestrator.close_session().await;
+        }
+    });
+    tokio::time::sleep(Duration::from_millis(50)).await;
     release.send(()).unwrap();
+    closing.await.unwrap();
     tokio::time::sleep(Duration::from_millis(100)).await;
 
     assert_eq!(s.profiles.selected(), Vec::<ModelProfileId>::new());
