@@ -134,6 +134,7 @@ impl VoiceLink for DeafVoice {
     }
     async fn end_turn(&self, _turn_id: jarvis_protocol::TurnId) {}
     async fn stop(&self) {}
+    async fn stop_turn(&self, _turn_id: jarvis_protocol::TurnId) {}
     async fn set_mode(
         &self,
         _mode: jarvis_protocol::VoiceMode,

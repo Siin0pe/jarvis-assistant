@@ -314,9 +314,7 @@ pub trait VoiceLink: Send + Sync {
     /// Stops speech within 100 ms, empties the queue, and keeps `turn_id`
     /// silent until its [`end_turn`](Self::end_turn), even when its very
     /// first sentence has not reached the voice yet.
-    async fn stop_turn(&self, _turn_id: TurnId) {
-        self.stop().await;
-    }
+    async fn stop_turn(&self, turn_id: TurnId);
     /// Changes how the microphone is used.
     async fn set_mode(&self, mode: VoiceMode) -> Result<(), VoiceError>;
     /// Moves the chain between wake-word only (`Idle`, `Paused`) and
