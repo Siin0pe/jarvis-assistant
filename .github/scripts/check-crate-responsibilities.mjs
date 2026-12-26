@@ -241,10 +241,15 @@ export function modulesGap(dot) {
 }
 
 /**
- * Whether the check fails on `targets`, their graphs read from `graphOf`;
- * what it found is written to `report`.
+ * Whether the check fails on `targets`, their graphs read from `graphOf`,
+ * against `responsibilities`; what it found is written to `report`.
  */
-export async function checkResponsibilities(targets, graphOf, report = console) {
+export async function checkResponsibilities(
+  targets,
+  graphOf,
+  report = console,
+  responsibilities = RESPONSIBILITIES,
+) {
   let failed = false;
   let graphs;
   try {
@@ -278,15 +283,18 @@ export async function checkResponsibilities(targets, graphOf, report = console) 
     uses.push(...parseExternalUses(dot, target.pkg, crates));
   }
 
-  const found = [...violations(uses), ...staleEntries(uses, modulesByPkg)];
+  const found = [
+    ...violations(uses, responsibilities),
+    ...staleEntries(uses, modulesByPkg, responsibilities),
+  ];
   for (const message of found) report.error(message);
   if (found.length > 0) failed = true;
   if (!failed) {
     const mapped = uses.filter((use) =>
-      RESPONSIBILITIES.some((entry) => entry.crate === use.crate),
+      responsibilities.some((entry) => entry.crate === use.crate),
     );
     report.log(
-      `${mapped.length} uses of an outside crate, ${RESPONSIBILITIES.length} responsibilities`,
+      `${mapped.length} uses of an outside crate, ${responsibilities.length} responsibilities`,
     );
   }
   if (failed) {

@@ -128,13 +128,23 @@ test("an entry that names no workspace package is reported", () => {
   assert.match(found[0], /missing.*no workspace package/);
 });
 
-/** The verdict of the check on one target whose call is `graphOf`, and its errors. */
+/**
+ * The verdict of the check on one target whose call is `graphOf`, and its
+ * errors. No responsibility is listed, so no stale entry can fail it.
+ */
 async function verdict(graphOf) {
   const errors = [];
   const report = { log: () => {}, error: (line) => errors.push(line) };
-  const failed = await checkResponsibilities([{ name: "app (lib)", pkg: "app", root: "app" }], graphOf, report);
+  const targets = [{ name: "app (lib)", pkg: "app", root: "app" }];
+  const failed = await checkResponsibilities(targets, graphOf, report, []);
   return { failed, errors: errors.join("\n") };
 }
+
+test("a whole graph passes the check", async () => {
+  const { failed, errors } = await verdict(async () => ({ stdout: DOT, stderr: "" }));
+  assert.equal(errors, "");
+  assert.equal(failed, false);
+});
 
 test("an empty graph fails the check", async () => {
   for (const stdout of ["", "digraph {\n}\n"]) {
