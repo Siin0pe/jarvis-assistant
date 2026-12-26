@@ -2,8 +2,8 @@
 //! it asks for, give it the results, until it answers.
 
 use jarvis_protocol::{
-    ChatFinish, ChatMessage, ChatRequest, EngineEvent, FinishReason, Lang, RequestedToolCall,
-    Thinking, TokenUsage, ToolCall, ToolContent, TurnContext, TurnStatus,
+    ChatMessage, ChatRequest, EngineEvent, FinishReason, Lang, RequestedToolCall, Thinking,
+    TokenUsage, ToolCall, ToolContent, TurnContext, TurnStatus,
 };
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
@@ -235,11 +235,16 @@ async fn turn(
         retry_malformed(&mut retried, &mut retry, &mut request, model_ids, read)?;
     }
 
-    request
-        .messages
-        .push(user_line(repeats.last_ask().to_owned()));
-    let usage_end =
-        finish_turn(parts, request, history_turns, budget, lang, cancel, events).await?;
+    let last = Last {
+        request,
+        history_turns,
+        budget,
+        repeats,
+        retry,
+        mail,
+        reader,
+    };
+    let usage_end = wrap_up(parts, last, lang, cancel, events).await?;
     *usage = usage_end.or(*usage);
     Ok(())
 }
@@ -350,24 +355,6 @@ fn assistant_answer(text: String, tool_calls: Vec<RequestedToolCall>) -> ChatMes
     ChatMessage::Assistant { text, tool_calls }
 }
 
-/// The end of a turn after its steps: the wrap-up, and the notice when the
-/// answer was cut at the length limit; returns the wrap-up's token usage.
-async fn finish_turn(
-    parts: &Parts,
-    request: ChatRequest,
-    history_turns: Vec<usize>,
-    budget: prompt::PromptBudget,
-    lang: Lang,
-    cancel: &CancellationToken,
-    events: &mpsc::Sender<EngineEvent>,
-) -> Result<Option<TokenUsage>, Stop> {
-    let finish = wrap_up(parts, request, history_turns, budget, cancel, events).await?;
-    if finish.reason == FinishReason::Length {
-        ending::say_cut(lang, cancel, events).await?;
-    }
-    Ok(finish.usage)
-}
-
 /// Applies `next` after a step with no tool call: returns `Some(thinking)`
 /// when the loop asks the model again, or `None` when the turn ends.
 async fn finish_no_calls(
@@ -432,25 +419,67 @@ async fn correct_mail(
     }
 }
 
+/// What the turn's last request is made of.
+struct Last<'a> {
+    request: ChatRequest,
+    history_turns: Vec<usize>,
+    budget: prompt::PromptBudget,
+    repeats: Repeats,
+    retry: Retry,
+    mail: MailWork,
+    reader: CallReader<'a>,
+}
+
 /// After twelve steps, or a call repeated for nothing, the model says what it
-/// did and what is left, without tools; returns how its answer finished.
+/// did and what is left, without tools; returns the tokens it used. After a
+/// repetition, what it says stays held to what the turn's answers are held to
+/// (`Retry::last_step`).
 async fn wrap_up(
     parts: &Parts,
-    mut request: ChatRequest,
-    mut history_turns: Vec<usize>,
-    budget: prompt::PromptBudget,
+    last: Last<'_>,
+    lang: Lang,
     cancel: &CancellationToken,
     events: &mpsc::Sender<EngineEvent>,
-) -> Result<ChatFinish, Stop> {
+) -> Result<Option<TokenUsage>, Stop> {
+    let Last {
+        mut request,
+        mut history_turns,
+        budget,
+        repeats,
+        mut retry,
+        mail,
+        reader,
+    } = last;
+    request.messages.push(repeats.last_ask());
     request.tools.clear();
     // No tool is sent with this one.
     prompt::bound(&mut request.messages, &mut history_turns, budget);
+    let guard = repeats.stuck().then(|| retry.last_step()).flatten();
+    let held = guard.is_some();
     // An open step is never cut.
-    let answered = answer(parts, &request, StepText::open(), cancel, events).await?;
-    match answered {
-        Answer::Given { finish, .. } => Ok(finish),
-        Answer::Cut => Err(Stop::Failed("the wrap-up was cut".to_owned())),
+    let step = guard.unwrap_or_else(StepText::open);
+    let answered = answer(parts, &request, step, cancel, events).await?;
+    let Answer::Given { text, finish, said } = answered else {
+        if !held {
+            return Err(Stop::Failed("the wrap-up was cut".to_owned()));
+        }
+        let next = retry.after_cut();
+        finish_no_calls(next, &retry, lang, cancel, events).await?;
+        return Ok(None);
+    };
+    let next = if held {
+        retry.after_answer(&text, request.thinking, false, said)
+    } else {
+        Next::Finish
+    };
+    if next != Next::Finish {
+        finish_no_calls(next, &retry, lang, cancel, events).await?;
+    } else if finish.reason == FinishReason::Length {
+        ending::say_cut(lang, cancel, events).await?;
+    } else {
+        correct_mail(parts, &text, mail, lang, cancel, events, &reader).await?;
     }
+    Ok(finish.usage)
 }
 
 /// The results of an answer with a malformed call: none of its calls runs,

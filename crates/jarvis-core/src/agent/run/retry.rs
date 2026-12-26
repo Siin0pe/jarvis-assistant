@@ -195,6 +195,26 @@ impl Retry {
         StepText::of_step(false, false, watch)
     }
 
+    /// The text of the last step of a turn ended on a repetition, when what it
+    /// says is still held back: after a refusal, a figure not checked or an
+    /// awaited tool not called. `after_cut` and `after_answer` then never ask
+    /// again.
+    pub(super) fn last_step(&mut self) -> Option<StepText> {
+        match self.state {
+            // No step is left to call the tool: this one is the second try.
+            State::Awaiting => self.state = State::SecondAwaiting,
+            State::SecondAwaiting | State::Refused | State::UserRefused | State::Checking => {}
+            State::Idle
+            | State::Counting
+            | State::SecondAfterCut
+            | State::SecondAfterCount
+            | State::SecondAfterSaid { .. }
+            | State::SecondAfterRead
+            | State::Done => return None,
+        }
+        Some(self.watched(false, false, Thinking::Off))
+    }
+
     /// A plan ended as `end`. After one refused whole, a claim is replaced by
     /// the honest notice, never asked again: a second try could show the same
     /// card twice. `proposed`: the tools of the calls the gate reviewed.

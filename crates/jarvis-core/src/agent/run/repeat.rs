@@ -4,17 +4,17 @@
 
 use std::hash::{DefaultHasher, Hash, Hasher};
 
-use jarvis_protocol::{ToolCall, ToolContent};
+use jarvis_protocol::{ChatMessage, ToolCall, ToolContent, ToolOutcome, ToolResult};
 use serde_json::Value;
 
 use super::super::prompt;
 
 /// Times in a row the same call gives the same result before the turn ends
-/// (OpenHands' `action_observation`, docs/rules/numbers.md).
+/// (`OpenHands`' `action_observation`, docs/rules/numbers.md).
 const SAME_RESULT: usize = 4;
 
 /// Times in a row the same call fails, whatever it says, before the turn ends
-/// (OpenHands' `action_error`, docs/rules/numbers.md).
+/// (`OpenHands`' `action_error`, docs/rules/numbers.md).
 const SAME_FAILURE: usize = 3;
 
 /// What makes two calls the same: the tool and its arguments, compared as
@@ -25,10 +25,10 @@ struct Called {
     arguments: Value,
 }
 
-/// A call of one answer, under the id the model gave it.
+/// A call of one answer, under the ids the model gave it and its twins.
 #[derive(Debug)]
 pub(super) struct Tried {
-    id: String,
+    ids: Vec<String>,
     called: Called,
 }
 
@@ -38,11 +38,13 @@ pub(super) fn tries(calls: &[(String, ToolCall)]) -> Vec<Tried> {
     let mut tries: Vec<Tried> = Vec::with_capacity(calls.len());
     for (id, call) in calls {
         let twin = tries
-            .iter()
-            .any(|one| one.called.tool == call.tool && one.called.arguments == call.arguments);
-        if !twin {
+            .iter_mut()
+            .find(|one| one.called.tool == call.tool && one.called.arguments == call.arguments);
+        if let Some(twin) = twin {
+            twin.ids.push(id.clone());
+        } else {
             tries.push(Tried {
-                id: id.clone(),
+                ids: vec![id.clone()],
                 called: Called {
                     tool: call.tool.clone(),
                     arguments: call.arguments.clone(),
@@ -53,9 +55,15 @@ pub(super) fn tries(calls: &[(String, ToolCall)]) -> Vec<Tried> {
     tries
 }
 
+/// The call `id` and the digest of what it gave, if it succeeded.
+pub(super) fn succeeded(id: &str, result: &ToolResult, text: &str) -> Option<(String, u64)> {
+    (result.outcome == ToolOutcome::Done)
+        .then(|| (id.to_owned(), fingerprint(text, &result.content)))
+}
+
 /// A digest of what a successful call gave: its text, and its images, which
 /// the text does not tell apart.
-pub(super) fn fingerprint(text: &str, content: &[ToolContent]) -> u64 {
+fn fingerprint(text: &str, content: &[ToolContent]) -> u64 {
     let mut hasher = DefaultHasher::new();
     text.hash(&mut hasher);
     for part in content {
@@ -93,13 +101,13 @@ impl Repeats {
         done: &[(String, u64)],
         loading: &[String],
     ) -> bool {
-        for Tried { id, called } in tries {
-            if loading.contains(&id) {
+        for Tried { ids, called } in tries {
+            if ids.iter().any(|id| loading.contains(id)) {
                 continue;
             }
             let ended = done
                 .iter()
-                .find(|(done_id, _)| *done_id == id)
+                .find(|(done_id, _)| ids.contains(done_id))
                 .map_or(Ended::Failed, |&(_, digest)| Ended::Done(digest));
             let now = (called, ended);
             if self.last.as_ref() == Some(&now) {
@@ -114,15 +122,16 @@ impl Repeats {
 
     /// What the last request of the turn, without tools, asks for: the end
     /// after a repetition, else after the steps' limit.
-    pub(super) fn last_ask(&self) -> &'static str {
-        if self.stuck() {
+    pub(super) fn last_ask(&self) -> ChatMessage {
+        let line = if self.stuck() {
             prompt::REPEATED
         } else {
             prompt::WRAP_UP
-        }
+        };
+        super::user_line(line.to_owned())
     }
 
-    fn stuck(&self) -> bool {
+    pub(super) fn stuck(&self) -> bool {
         match self.last {
             Some((_, Ended::Done(_))) => self.times >= SAME_RESULT,
             Some((_, Ended::Failed)) => self.times >= SAME_FAILURE,

@@ -236,12 +236,7 @@ pub(super) async fn run_plan(
         };
         ran = ran.max(Calls::of(result.outcome));
         let text = result_text(&result);
-        if result.outcome == ToolOutcome::Done {
-            done.push((
-                model_id.clone(),
-                repeat::fingerprint(&text, &result.content),
-            ));
-        }
+        done.extend(repeat::succeeded(&model_id, &result, &text));
         images.extend(
             result
                 .content

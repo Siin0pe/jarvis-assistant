@@ -113,6 +113,22 @@ fn identical_calls_of_one_answer_are_one_try() {
 }
 
 #[test]
+fn a_try_succeeds_when_one_of_its_twins_does() {
+    let mut repeats = Repeats::default();
+    let twins = || {
+        tries(&[
+            call("m0", "files.search", "{}"),
+            call("m1", "files.search", "{}"),
+        ])
+    };
+    let done = [("m1".to_owned(), 1)];
+    for _ in 0..3 {
+        assert!(!repeats.note(twins(), &done, &[]));
+    }
+    assert!(repeats.note(twins(), &done, &[]));
+}
+
+#[test]
 fn a_call_waiting_for_its_tool_to_load_does_not_count() {
     let mut repeats = Repeats::default();
     let held = tries(&[call("m0", "files.search", "{}")]);

@@ -301,3 +301,27 @@ async fn an_awaited_tool_not_loaded_yet_is_loaded_then_called() {
         .collect();
     assert_eq!(said, ["Juste."]);
 }
+
+/// A repetition ends the turn with the awaited tool not called.
+#[tokio::test]
+async fn a_repetition_while_a_tool_is_awaited_says_the_question_again() {
+    let tools = FakeTools::new(&[
+        (STUDY, START, returns("started")),
+        (STUDY, ANSWER, returns("Wrong. Say it.")),
+        ("mcp:gmail", "create_draft", returns("saved")),
+    ]);
+    // An address nobody gave: set aside each time, so nothing ends the wait.
+    let draft = || calls(&[("create_draft", r#"{"to":["test@example.com"]}"#)]);
+    let answers = vec![draft(), draft(), draft(), says(&["Il est midi."])];
+    let (said, requests) = heard(
+        vec![asked()],
+        "Quelle heure est-il ?",
+        answers,
+        &tools,
+        FakeGate::default(),
+    )
+    .await;
+
+    assert_eq!(said, format!("Il est midi.\n{REMINDER}"));
+    assert_eq!(requests.len(), 4);
+}
