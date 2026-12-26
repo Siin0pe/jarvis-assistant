@@ -355,6 +355,36 @@ fn an_unwritable_file_is_an_error() {
 }
 
 #[test]
+fn a_converted_deny_takes_the_comment_of_no_other_rule() {
+    // Before the `deny`: an `allow` on a value of the same tool, then a
+    // `deny` whose value is no string.
+    for (before, kept) in [
+        (
+            table("mail.send", "allow", ON_A_VALUE[0]),
+            table("mail.send", "deny", ON_A_VALUE[0]),
+        ),
+        (
+            table("mail.send", "deny", "argument = 3"),
+            table("mail.send", "deny", ""),
+        ),
+    ] {
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("permissions.toml");
+        let typed = format!(
+            "revision = 1\nprotectedFolders = []\nforbiddenFolders = []\n\n\
+             # Dropped.\n{before}# Kept.\n{kept}"
+        );
+        std::fs::write(&path, typed).unwrap();
+        let read = load_permissions(&path).unwrap().unwrap().settings;
+
+        ConfigPermissions::new(&path).save(&read).unwrap();
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(text.contains("# Kept.\n[[rules]]"), "{text}");
+        assert!(!text.contains("# Dropped."), "{text}");
+    }
+}
+
+#[test]
 fn a_permissions_file_without_forbidden_folders_reads_as_empty() {
     let temp = tempfile::tempdir().unwrap();
     let path = temp.path().join("permissions.toml");

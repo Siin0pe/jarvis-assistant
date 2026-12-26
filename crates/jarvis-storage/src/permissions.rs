@@ -115,21 +115,24 @@ fn merge_rules(old: &mut ArrayOfTables, next: &ArrayOfTables) {
     for next_table in next {
         // A rule whose fields did not change first, so an edited rule does
         // not take the table (and the comment) of another one for the same
-        // tool; then one for the same tool, whose fields change.
+        // tool; then one for the same tool and effect, so a converted `deny`
+        // keeps its own comment (ADR-0161); then one for the same tool.
         let unchanged = unused.iter().position(|candidate| {
             candidate
                 .as_ref()
                 .is_some_and(|table| same_rule(table, next_table))
         });
-        let same_tool = || {
+        let alike = |keys: &[&str]| {
             unused.iter().position(|candidate| {
-                candidate
-                    .as_ref()
-                    .is_some_and(|table| field(table, "tool") == field(next_table, "tool"))
+                candidate.as_ref().is_some_and(|table| {
+                    keys.iter()
+                        .all(|key| field(table, key) == field(next_table, key))
+                })
             })
         };
         match unchanged
-            .or_else(same_tool)
+            .or_else(|| alike(&["tool", "effect"]))
+            .or_else(|| alike(&["tool"]))
             .and_then(|index| unused[index].take())
         {
             Some(mut table) => {
@@ -152,7 +155,7 @@ fn field<'a>(table: &'a Table, key: &str) -> Option<&'a str> {
 fn same_rule(a: &Table, b: &Table) -> bool {
     ["tool", "argument", "pattern", "effect"]
         .iter()
-        .all(|key| field(a, key) == field(b, key))
+        .all(|key| a.contains_key(key) == b.contains_key(key) && field(a, key) == field(b, key))
 }
 
 /// Writes the fields of `next` into `table`, keeping the comment above each
