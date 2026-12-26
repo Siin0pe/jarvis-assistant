@@ -86,7 +86,8 @@ pub(crate) fn picture(path: &Path, bytes: Vec<u8>) -> Result<Picture, FilesError
 }
 
 /// The image of `bytes` as the model is given it. Made smaller before it is
-/// turned or converted: only one image is ever held whole.
+/// turned or converted, so no second one is held whole (but for one in 16 bits
+/// with transparency, brought to 8).
 fn decoded(bytes: Vec<u8>, format: ImageFormat) -> ImageResult<DynamicImage> {
     let mut limits = Limits::default();
     limits.max_alloc = Some(DECODED_MAX_BYTES);
@@ -133,8 +134,9 @@ fn fitted(image: DynamicImage) -> DynamicImage {
     if width * height <= most {
         return image;
     }
-    // The widest that fits: width² × height / width within the bound.
-    let wide = (most * width / height).isqrt().clamp(1, width);
+    // The widest that fits: width² × height / width within the bound. A line
+    // of a million pixels is brought within it by its width alone.
+    let wide = (most * width / height).isqrt().clamp(1, width.min(most));
     let high = (wide * height / width).clamp(1, most / wide);
     let side = |pixels: u64| u32::try_from(pixels).unwrap_or(u32::MAX);
     image.resize_exact(side(wide), side(high), FilterType::Triangle)
@@ -286,6 +288,8 @@ mod tests {
             (4_000, 2_000, (1_619, 809)),
             (1_280, 1_024, (1_280, 1_024)),
             (16_000, 90, (15_264, 85)),
+            (2_000_000, 1, (PIXELS_MAX, 1)),
+            (1, 2_000_000, (1, PIXELS_MAX)),
         ] {
             let image = fitted(DynamicImage::new_rgb8(width, height));
             assert_eq!((image.width(), image.height()), sent);
