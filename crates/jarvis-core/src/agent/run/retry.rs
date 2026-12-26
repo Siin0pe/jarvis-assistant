@@ -244,24 +244,28 @@ impl Retry {
     /// no longer taken for one from memory, nor for one the model counted;
     /// and what the model says of files the user refused to open is not
     /// shown, as for its own calls. Files a rule refused change nothing else.
-    /// `calls` count as the model's own do.
+    /// `calls` count as the model's own do. As another tool that ran, they end
+    /// the wait for an answer (ADR-0155); files the user refused to open leave
+    /// it, whatever they answered beside.
     pub(super) fn after_opening(&mut self, end: Option<PlanEnd>, calls: Calls) {
         self.note_calls(calls);
         match end {
             Some(end @ (PlanEnd::Ran | PlanEnd::Failed)) => {
                 self.given = Given::Files;
                 // With no file read, a calculation is still counted.
-                let from_a_file = match self.state {
-                    State::Checking => true,
+                let settled = match self.state {
+                    State::Checking | State::Awaiting => true,
                     State::Counting => end == PlanEnd::Ran,
                     _ => false,
                 };
-                if from_a_file {
+                if settled {
                     self.state = State::Idle;
                 }
             }
-            Some(PlanEnd::UserRefused) => self.state = State::UserRefused,
-            Some(PlanEnd::Refused | PlanEnd::Empty) | None => {}
+            Some(PlanEnd::UserRefused) if self.state != State::Awaiting => {
+                self.state = State::UserRefused;
+            }
+            Some(PlanEnd::UserRefused | PlanEnd::Refused | PlanEnd::Empty) | None => {}
         }
     }
 

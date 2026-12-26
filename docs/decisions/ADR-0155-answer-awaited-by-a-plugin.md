@@ -16,7 +16,7 @@ During an oral quiz, the model knows the answer and judges it itself instead of 
 3. The wait is read from the history: the last exchange's declaration, or the one before when the last answer is the reminder, once. Jarvis's notices, and a turn stopped or failed before it said or did anything (loading a tool or a skill does nothing), are no exchange. An exchange whose request said « stop » or « arrête » gives no wait, nor does any before it.
 4. While it holds, an answer that does not call the tool is not said. It is asked again once, with a line naming the tool and the arguments, never the question, and saying to call nothing when the message is no answer. The line is read by that step alone.
 5. Still without the call, the text goes out, followed by « Ce n'est pas pris en compte. La question reste : … », never twice in a row. A claimed action is cut.
-6. The user is never held: the awaited call once proposed to the gate (run, failed or refused) ends the wait, as does another tool that ran, a request that says « stop » or « arrête », a « stop », « merci » or pause (said, typed or from the screen), a plugin off, and the conversation's end.
+6. The user is never held: the awaited call once proposed to the gate (run, failed or refused) ends the wait, as does another tool that ran (the core's own read of an attached file included, ADR-0126), a request that says « stop » or « arrête », a « stop », « merci » or pause (said, typed or from the screen), a plugin off, and the conversation's end.
 
 ## Consequences
 

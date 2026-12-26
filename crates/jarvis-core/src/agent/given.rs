@@ -251,6 +251,42 @@ mod tests {
         assert_eq!((run.len(), refused.len()), (0, 1));
     }
 
+    /// « Recette 45 minutes.pdf » asks for no timer, « Réunion de demain.docx »
+    /// for no day (JAR-526).
+    #[test]
+    fn a_time_in_the_name_of_an_attached_file_was_not_given() {
+        for (text, name, arguments) in [
+            (
+                "Résume ce fichier et mets un minuteur",
+                "Recette 45 minutes.pdf",
+                json!({ "timeSaid": "45 minutes", "text": "Minuteur" }),
+            ),
+            (
+                "Résume ce fichier et mets un minuteur de dix",
+                "Lettre à Paul.docx",
+                json!({ "timeSaid": "dix heures", "text": "Minuteur" }),
+            ),
+            (
+                "Résume ce fichier et rappelle-moi à quinze heures d'appeler Alex",
+                "Réunion de demain.docx",
+                json!({ "timeSaid": "quinze heures", "daySaid": "demain", "text": "appeler Alex" }),
+            ),
+        ] {
+            let mut call = add("").1;
+            call.plugin_id = PluginId::new("jarvis.reminders");
+            call.tool = "reminders.create".to_owned();
+            call.arguments = arguments;
+            let input = UserInput::Text {
+                text: text.to_owned(),
+                attachments: AttachedFiles::try_from(vec![format!("/home/me/{name}")]).ok(),
+            };
+            let asked =
+                ChatMessage::User(request_parts(&input, jarvis_protocol::Lang::Fr).unwrap());
+            let (run, refused) = split(vec![("c1".to_owned(), call)], &[asked]);
+            assert_eq!((run.len(), refused.len()), (0, 1), "{name}");
+        }
+    }
+
     #[test]
     fn an_address_the_user_gave_is_added() {
         let messages = [user("ajoute le serveur mcp.example.com")];

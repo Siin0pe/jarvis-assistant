@@ -171,7 +171,7 @@ fn boundary(text: &str) -> Option<usize> {
 
 /// Whether the `.` at byte `dot` follows an abbreviation, an initial or a
 /// list number at the start of a line, and so does not end the sentence.
-fn keeps_going(text: &str, dot: usize) -> bool {
+pub(crate) fn keeps_going(text: &str, dot: usize) -> bool {
     let before = text.get(..dot).unwrap_or_default();
     let word = before
         .rsplit(|c: char| c.is_whitespace() || matches!(c, '(' | '«' | '"' | '“'))

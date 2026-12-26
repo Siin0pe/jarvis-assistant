@@ -1,24 +1,27 @@
 //! « Je ne peux pas voir les images » : an answer that says Jarvis sees no
 //! image, or opens no file, when Jarvis itself just told the user why this one
 //! is not seen (ADR-0126). It is false once the « Fichiers » function is on.
+//!
+//! A sentence is left out only when every word of it is one of [`KNOWN`]: a
+//! name, a number, another program or another thing to do is what the user
+//! needs to know, and keeps it whole.
 
 use super::words::{normalize, starts_a_word};
 
-/// What says that something cannot be done, before its verb. « Je n'ai pas pu
-/// ouvrir » is not here: it tells of a try, which the user needs to know.
+/// What says that Jarvis cannot do something, before its verb. « Je n'ai pas
+/// pu ouvrir » is not here: it tells of a try, which the user needs to know.
 const CANNOT: &[&str] = &[
-    "peux pas ",
-    "peut pas ",
-    "arrive pas à ",
-    "parviens pas à ",
+    "je ne peux pas ",
+    "je n'arrive pas à ",
+    "je ne parviens pas à ",
     "ai pas la capacité de ",
     "ai pas la capacité d'",
     "suis pas capable de ",
     "suis pas capable d'",
     "suis pas en mesure de ",
     "suis pas en mesure d'",
-    "cannot ",
-    "can't ",
+    "i cannot ",
+    "i can't ",
     "don't have the ability to ",
     "do not have the ability to ",
     "not able to ",
@@ -54,20 +57,23 @@ const SEE: &[&str] = &[
 const ADVERBS_MAX: usize = 2;
 
 /// What says it with no verb of seeing after it.
-const NOT_SEEN: &[&str] = &[
-    "ai pas accès ",
-    "ai pas d'accès ",
-    "a pas accès ",
-    "dispose pas ",
-    "vois pas ",
-    "vois aucun",
-    "don't have access ",
-    "do not have access ",
-    "don't see ",
-    "do not see ",
+const NO_ACCESS: &[&str] = &[
+    "je n'ai pas accès ",
+    "je n'ai pas d'accès ",
+    "je ne dispose pas ",
+    "i don't have access ",
+    "i do not have access ",
 ];
 
-/// The starts of the words that name an image.
+/// What says that nothing is seen: a result, once a tool looked for it.
+const NOT_SEEN: &[&str] = &[
+    "je ne vois pas ",
+    "je ne vois aucun",
+    "i don't see ",
+    "i do not see ",
+];
+
+/// The words that name an image, without the « s » of the plural.
 const IMAGES: &[&str] = &[
     "image",
     "photo",
@@ -79,15 +85,8 @@ const IMAGES: &[&str] = &[
     "vision",
 ];
 
-/// The starts of the words that name any file.
-const FILES: &[&str] = &[
-    "fichier",
-    "pièce",
-    "document",
-    "contenu",
-    "file",
-    "attachment",
-];
+/// The words that name any file, without the « s » of the plural.
+const FILES: &[&str] = &["fichier", "pièce", "document", "file", "attachment"];
 
 /// How the model explains itself: « Je suis un assistant qui ne traite pas les
 /// fichiers visuels. »
@@ -102,40 +101,34 @@ const SELF: &[&str] = &[
     "i am an ai",
 ];
 
-/// What comes before a denial or after it, whatever ends the clause.
-const LEADS: &[&str] = &[
-    "en tant qu'assistant",
-    "tu m'as demandé",
-    "je peux t'aider",
-    "je ne peux pas te dire ce qu",
-    "je peux cependant t'aider",
-    "as a voice",
-    "as an ai",
-    "you asked",
-    "i can help",
-    "i can still help",
-];
+/// What makes of [`SELF`] a denial.
+const NEGATIONS: &[&str] = &[" ne ", " n'", " not ", "n't ", " only "];
 
-/// What goes with a denial, alone in its clause.
-const AROUND: &[&str] = &[
-    "",
-    "désolé",
-    "je suis désolé",
-    "malheureusement",
-    "pour le moment",
-    "pour l'instant",
-    "sorry",
-    "i'm sorry",
-    "unfortunately",
+/// The other words of a sentence that only denies: what Jarvis is, why it does
+/// not see, and an offer to help that says nothing of how.
+#[rustfmt::skip]
+const KNOWN: &[&str] = &[
+    // French
+    "je", "j", "ne", "n", "pas", "peux", "peut", "ai", "suis", "es", "est", "en", "de", "d",
+    "des", "du", "le", "la", "les", "l", "un", "une", "que", "qu", "qui", "ce", "cet", "cette",
+    "ces", "c", "tu", "t", "te", "m", "me", "as", "à", "a", "aux", "au", "mes", "mon", "ma",
+    "tes", "ton", "ta", "elle", "il", "y", "et", "ou", "ni", "mais", "car", "donc", "comme",
+    "tant", "aucun", "aucune", "non", "plus", "encore", "directement", "actuellement",
+    "malheureusement", "désolé", "cependant", "pour", "moment", "instant", "sur", "dans",
+    "capable", "capacité", "mesure", "arrive", "parviens", "accès", "direct", "dispose", "vois",
+    "joint", "jointe", "attaché", "attachée", "envoyé", "envoyée", "partagé", "partagée",
+    "fourni", "fournie", "demandé", "contenu", "contient", "contiennent", "montre", "montrent",
+    "dire", "aider", "autre", "manière", "façon", "chose", "gère", "traite", "fonctionne",
+    "assistant", "assistante", "ia", "vocal", "vocale", "virtuel", "virtuelle", "local",
+    "locale", "texte", "outil", "ordinateur", "système", "exploitation", "écran",
+    // English
+    "i", "am", "an", "can", "cannot", "not", "don", "do", "have", "the", "this", "that", "these",
+    "those", "you", "ve", "your", "my", "to", "of", "any", "in", "for", "from", "it", "they",
+    "and", "or", "but", "so", "since", "because", "as", "able", "unable", "ability", "capability",
+    "currently", "directly", "sorry", "unfortunately", "however", "help", "with", "other", "way",
+    "something", "else", "still", "attached", "shared", "sent", "provided", "uploaded", "asked",
+    "content", "contain", "show", "voice", "text", "based", "only", "ai", "computer", "system",
 ];
-
-/// What starts a clause of its own.
-const JOINS: &[&str] = &[
-    ",", ";", ":", " mais ", " et ", " car ", " donc ", " but ", " and ", " so ",
-];
-
-/// The words before one more thing of a list: « des images et des fichiers ».
-const PLURALS: &[&str] = &["des", "les", "de", "aux", "mes", "tes"];
 
 /// What Jarvis told the user it could not see.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -149,62 +142,46 @@ pub(in crate::agent) enum Told {
 
 /// Whether `sentence` says that what `told` names is not seen, and nothing
 /// else. One that says anything more stays whole: « Je ne peux pas voir
-/// l'image, mais 12 fois 12 font 144. »
+/// l'image, mais 12 fois 12 font 144. » A question stays too: it waits for
+/// the user.
 pub(in crate::agent) fn only_denies(sentence: &str, told: Told) -> bool {
     let sentence = normalize(sentence);
-    let mut clauses = vec![sentence.as_str()];
-    for join in JOINS {
-        clauses = clauses.iter().flat_map(|part| part.split(join)).collect();
-    }
-    clauses.iter().any(|clause| denies(clause, told))
-        && clauses
-            .iter()
-            .all(|clause| denies(clause, told) || goes_with_a_denial(clause))
+    let names = |word| holds(IMAGES, word) || (told == Told::Files && holds(FILES, word));
+    let known = |word| names(word) || holds(KNOWN, word) || holds(SEE, word);
+    !sentence.contains('?')
+        && denies(&sentence, told)
+        && words(&sentence).any(names)
+        && words(&sentence).all(known)
 }
 
-/// Whether `clause`, normalized, says nothing the user would miss once the
-/// denial beside it is not said.
-fn goes_with_a_denial(clause: &str) -> bool {
-    let clause = clause.trim_matches(|letter: char| !letter.is_alphanumeric());
-    let starts = |known: &[&str]| known.iter().any(|start| clause.starts_with(start));
-    let mut all = words(clause);
-    let listed = all.next().is_some_and(|word| PLURALS.contains(&word)) && all.count() == 1;
-    AROUND.contains(&clause)
-        || listed
-        || starts(SELF)
-        || starts(LEADS)
-        || cannot_see(clause).is_some()
-}
-
-/// Whether `clause`, normalized, says that what `told` names is not seen.
-fn denies(clause: &str, told: Told) -> bool {
-    let names = |text: &str| {
-        words(text).any(|word| {
-            let starts = |known: &[&str]| known.iter().any(|start| word.starts_with(start));
-            starts(IMAGES) || (told == Told::Files && starts(FILES))
-        })
-    };
-    let clause = clause.trim_start();
-    cannot_see(clause).is_some_and(names)
-        || after(clause, NOT_SEEN).is_some_and(names)
-        || (SELF.iter().any(|start| clause.starts_with(start)) && names(clause))
-}
-
-/// What `clause` says after « je ne peux pas », when a verb of seeing follows.
-fn cannot_see(clause: &str) -> Option<&str> {
-    after(clause, CANNOT).filter(|rest| {
+/// Whether `sentence`, normalized, says of Jarvis that it does not see.
+fn denies(sentence: &str, told: Told) -> bool {
+    let is_there = |leads: &[&str]| after(sentence, leads).next().is_some();
+    let cannot_see = after(sentence, CANNOT).any(|rest| {
         words(rest)
             .take(ADVERBS_MAX + 1)
             .any(|word| SEE.contains(&word))
+    });
+    cannot_see
+        || is_there(NO_ACCESS)
+        || (told == Told::Files && is_there(NOT_SEEN))
+        || (is_there(SELF) && NEGATIONS.iter().any(|negation| sentence.contains(negation)))
+}
+
+/// What follows each of `leads` that `sentence` holds.
+fn after<'a>(sentence: &'a str, leads: &[&str]) -> impl Iterator<Item = &'a str> {
+    leads.iter().filter_map(|lead| {
+        let at = sentence.find(lead)?;
+        starts_a_word(sentence, at).then(|| &sentence[at + lead.len()..])
     })
 }
 
-/// What follows the first of `leads` that `clause` holds.
-fn after<'a>(clause: &'a str, leads: &[&str]) -> Option<&'a str> {
-    leads.iter().find_map(|lead| {
-        let at = clause.find(lead)?;
-        starts_a_word(clause, at).then(|| &clause[at + lead.len()..])
-    })
+/// Whether `list` holds `word`, or what it is the plural of.
+fn holds(list: &[&str], word: &str) -> bool {
+    list.contains(&word)
+        || word
+            .strip_suffix('s')
+            .is_some_and(|one| list.contains(&one))
 }
 
 fn words(text: &str) -> impl Iterator<Item = &str> {
@@ -268,11 +245,31 @@ mod tests {
             "Je ne peux pas voir l'image, mais je peux t'aider : 12 fois 12 font 144.",
             "Je ne peux pas voir l'image : 12 fois 12 font 144.",
             "Malheureusement le mail n'est pas parti, et je ne peux pas voir l'image.",
+            "Je ne peux pas voir l'image — 12 fois 12 font 144.",
+            "Je ne peux pas voir l'image (12 fois 12 font 144).",
+            "Je ne peux pas voir l'image, mais je peux t'aider avec le calcul 12 × 12 = 144.",
+            "I can't see the image, but I can help with 12 times 12 which is 144.",
+            // Another program, in an answer about an error on the screen.
+            "Cette erreur signifie que Windows ne peut pas lire le fichier.",
+            "This error means Windows cannot open the file.",
+            "WhatsApp n'a pas accès à tes photos.",
+            "L'application ne peut pas ouvrir l'image.",
+            "Je ne peux pas ouvrir Photoshop.",
+            // Another thing asked, and refused.
+            "Je ne peux pas voir l'image et je ne peux pas lire tes mails.",
+            "I can't see the image, and I can't access your calendar.",
+            "Je n'ai pas accès au contenu de ton agenda.",
+            "Je suis un assistant vocal qui peut ouvrir tes fichiers.",
+            "Je ne peux pas voir l'image, tu peux me la décrire ?",
         ] {
             assert!(!only_denies(said, Told::Files), "{said}");
         }
-        // Said of a text beside the image.
+        // Said of a text beside the image, or of what a tool looked for.
         for said in [
+            "Je ne vois aucune photo dans ce dossier.",
+            "Je ne vois pas d'image dans ce document.",
+            "Je ne vois aucune photo.",
+            "I don't see any pictures.",
             "Je ne vois pas de date dans ce fichier.",
             "Je ne peux pas lire le fichier notes.txt.",
         ] {

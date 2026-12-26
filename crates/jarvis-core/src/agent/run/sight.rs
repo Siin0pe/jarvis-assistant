@@ -8,6 +8,7 @@
 //! out without these sentences.
 
 use super::super::claims::{Told, only_denies};
+use crate::sentence::keeps_going;
 
 /// Takes out of an answer, as it streams, what Jarvis already said.
 #[derive(Debug, Default)]
@@ -18,6 +19,8 @@ pub(super) struct Sight {
     pending: String,
     /// Whether something of the answer went out.
     said: bool,
+    /// Whether what went out last ends its line.
+    line_ended: bool,
 }
 
 impl Sight {
@@ -60,6 +63,12 @@ impl Sight {
                 bytes = sentence.len(),
                 "a denial Jarvis already told is not said"
             );
+            // The line said before it ends there too, or a list right after
+            // would go on with that line.
+            if self.said && !self.line_ended && sentence.ends_with('\n') {
+                out.push('\n');
+                self.line_ended = true;
+            }
             return;
         }
         // The line break before it went with what was taken out.
@@ -69,12 +78,16 @@ impl Sight {
             sentence.trim_start()
         };
         self.said |= !kept.is_empty();
+        if !kept.is_empty() {
+            self.line_ended = kept.ends_with('\n');
+        }
         out.push_str(kept);
     }
 }
 
 /// Where the first sentence of `text` ends, the white space after it included;
-/// `None` while it may still go on.
+/// `None` while it may still go on. As for the voice, « M. » and the number
+/// of a list end none.
 fn sentence_end(text: &str) -> Option<usize> {
     let mut closed = false;
     for (at, letter) in text.char_indices() {
@@ -85,7 +98,8 @@ fn sentence_end(text: &str) -> Option<usize> {
             return Some(at + letter.len_utf8());
         }
         // « **144.** » and « "Salut." » end after their mark.
-        closed = matches!(letter, '.' | '!' | '?' | '…')
+        closed = (letter == '.' && !keeps_going(text, at))
+            || matches!(letter, '!' | '?' | '…')
             || (closed && matches!(letter, '*' | '_' | '"' | '”' | '»' | ')'));
     }
     None
@@ -122,6 +136,20 @@ mod tests {
         assert_eq!(
             said("Je n'ai pas accès à tes fichiers.", Some(Told::Files)),
             ""
+        );
+        // A numbered answer and a name stay whole, and a list stays one.
+        for whole in [
+            "1. Je ne peux pas voir l'image.\n2. 12 fois 12 font 144.",
+            "Je ne peux pas voir la photo de M. Dupont, mais 12 fois 12 font 144.",
+        ] {
+            assert_eq!(said(whole, Some(Told::Files)), whole);
+        }
+        assert_eq!(
+            said(
+                "Voici. Je ne peux pas voir l'image.\n- un\n- deux",
+                Some(Told::Files)
+            ),
+            "Voici. \n- un\n- deux"
         );
     }
 
