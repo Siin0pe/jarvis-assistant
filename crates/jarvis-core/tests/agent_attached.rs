@@ -199,6 +199,75 @@ async fn an_image_nobody_can_open_is_told_by_jarvis_with_the_reason() {
     assert_eq!(said(&events), "Voilà.");
 }
 
+/// The real model added « je n'ai pas accès aux fichiers », as if turning the
+/// function on would change nothing. What it says of the rest stays.
+#[tokio::test]
+async fn after_jarvis_said_why_an_image_is_not_seen_the_model_does_not_deny_seeing_images() {
+    let told = "Je n'ai pas pu ouvrir Photo.PNG : vérifie dans Fonctions que la lecture des \
+                fichiers est activée.\n";
+    let denial = "Je ne peux pas voir les images. Je n'ai pas accès aux fichiers. ";
+    for (answers, expected) in [
+        ([denial, denial], ""),
+        (
+            [
+                denial,
+                "Je ne peux pas voir l'image.\n\n12 fois 12 font 144.",
+            ],
+            "12 fois 12 font 144.",
+        ),
+        (
+            [
+                "Désolé, je ne peux pas voir l'image.",
+                "12 fois 12 font 144.",
+            ],
+            "12 fois 12 font 144.",
+        ),
+    ] {
+        let (said, _) = answered(FakeGate::default(), "Décris, et 12 fois 12 ?", &answers).await;
+        assert_eq!(said, format!("{told}{expected}"));
+    }
+    // Beside a text that was read, what the answer says of that file stays.
+    let mut blind = with_files("Résume", &[PHOTO, NOTES]);
+    blind.profile.mmproj = None;
+    let answer = "Je ne vois pas de date dans ce fichier. Je ne peux pas voir l'image.";
+    let model = fakes::model(vec![says(&[answer]), says(&[])]);
+    let events = run(&agent(&model, &files(), &Arc::new(opening())), blind).await;
+    let said = said(&events);
+    assert!(said.contains("Je ne vois pas de date"), "{said}");
+    assert!(!said.contains("Je ne peux pas voir l'image."), "{said}");
+    // An image that was opened: nothing is taken out.
+    let answer = "Un chat dort. Je ne peux pas lire le texte de l'image, il est flou.";
+    let (told, _) = answered(opening(), "Décris", &[answer]).await;
+    assert_eq!(told.trim_end(), answer);
+}
+
+/// Jarvis spoke of the image only: what the answer says of another file, one of
+/// the request or one a tool looked for, is all the user learns of it.
+#[tokio::test]
+async fn what_the_model_says_of_another_file_than_the_image_stays() {
+    let unread = "Je ne peux pas lire le fichier notes.txt.";
+    let searched = "Je ne vois aucun fichier nommé budget.";
+    let search = calls(&[("system.open_app", r#"{"name":"Spotify"}"#)]);
+    for (paths, answers, stays) in [
+        (
+            vec![PHOTO, NOTES],
+            vec![says(&[unread]), says(&[unread])],
+            unread,
+        ),
+        (
+            vec![PHOTO],
+            vec![search, says(&[searched]), says(&[])],
+            searched,
+        ),
+    ] {
+        let model = fakes::model(answers);
+        let gate = Arc::new(FakeGate::default());
+        let request = with_files("Et ça ?", &paths);
+        let said = said(&run(&agent(&model, &files(), &gate), request).await);
+        assert!(said.contains(stays), "{said}");
+    }
+}
+
 /// Sends `request` with a photo to a model that answers `answers`, in order;
 /// returns what the turn says and how many times the model was asked.
 async fn answered(gate: FakeGate, request: &str, answers: &[&str]) -> (String, usize) {

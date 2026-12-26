@@ -27,11 +27,13 @@ mod mail;
 mod own;
 mod passive;
 mod phrases;
+mod sight;
 mod unseen;
 pub(super) mod words;
 
 pub(super) use mail::{MailClaim, claimed as mail_claimed};
 pub(super) use own::says_it_changed;
+pub(super) use sight::{Told, only_denies};
 
 use announcements::{ANNOUNCEMENTS, NOTHING_TO_CALL, WAITS_FOR_THE_USER, announces_after};
 use phrases::{

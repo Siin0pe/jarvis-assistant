@@ -255,7 +255,13 @@ impl Retry {
                     return Next::Finish;
                 };
                 let claimed_action = claims::claim(text, self.given) == Some(Claim::Action);
-                self.state = State::SecondAfterSaid { claimed_action };
+                self.state = if said {
+                    State::SecondAfterSaid { claimed_action }
+                } else {
+                    // Jarvis had said it all (`run/sight.rs`): the second try
+                    // is the answer the user reads.
+                    State::SecondAfterCut
+                };
                 Next::AskAgain {
                     thinking: second,
                     add_newline: said,

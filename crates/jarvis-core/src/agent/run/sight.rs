@@ -1,0 +1,135 @@
+//! What an answer may not say after Jarvis told the user that an attached image
+//! is not seen, and why (`ending::say_unseen`, ADR-0126).
+//!
+//! Asked in its instructions not to repeat it, the 4B model still added
+//! « Je n'ai pas accès aux fichiers » nearly every time, which is false: the
+//! user only has to turn the function on. Other words for the instruction made
+//! it promise to look later, or call tools nobody asked for. So the answer goes
+//! out without these sentences.
+
+use super::super::claims::{Told, only_denies};
+
+/// Takes out of an answer, as it streams, what Jarvis already said.
+#[derive(Debug, Default)]
+pub(super) struct Sight {
+    /// `None` when Jarvis said nothing: the answer goes out as it comes.
+    told: Option<Told>,
+    /// The sentence still arriving.
+    pending: String,
+    /// Whether something of the answer went out.
+    said: bool,
+}
+
+impl Sight {
+    pub(super) fn new(told: Option<Told>) -> Self {
+        Self {
+            told,
+            ..Self::default()
+        }
+    }
+
+    /// Takes the next piece of the answer, and returns what may go out now.
+    pub(super) fn feed(&mut self, delta: String) -> String {
+        let Some(told) = self.told else {
+            return delta;
+        };
+        self.pending.push_str(&delta);
+        let mut out = String::new();
+        while let Some(end) = sentence_end(&self.pending) {
+            let sentence: String = self.pending.drain(..end).collect();
+            self.keep(&sentence, told, &mut out);
+        }
+        out
+    }
+
+    /// Ends the answer: its last sentence.
+    pub(super) fn finish(&mut self) -> String {
+        let mut out = String::new();
+        if let Some(told) = self.told {
+            let sentence = std::mem::take(&mut self.pending);
+            self.keep(&sentence, told, &mut out);
+        }
+        out
+    }
+
+    /// Adds `sentence` to `out`, unless Jarvis already said it.
+    fn keep(&mut self, sentence: &str, told: Told, out: &mut String) {
+        if only_denies(sentence, told) {
+            // Its size only: the text is the user's conversation.
+            tracing::debug!(
+                bytes = sentence.len(),
+                "a denial Jarvis already told is not said"
+            );
+            return;
+        }
+        // The line break before it went with what was taken out.
+        let kept = if self.said {
+            sentence
+        } else {
+            sentence.trim_start()
+        };
+        self.said |= !kept.is_empty();
+        out.push_str(kept);
+    }
+}
+
+/// Where the first sentence of `text` ends, the white space after it included;
+/// `None` while it may still go on.
+fn sentence_end(text: &str) -> Option<usize> {
+    let mut closed = false;
+    for (at, letter) in text.char_indices() {
+        if letter == '\n' {
+            return Some(at + 1);
+        }
+        if letter.is_whitespace() && closed {
+            return Some(at + letter.len_utf8());
+        }
+        // « **144.** » and « "Salut." » end after their mark.
+        closed = matches!(letter, '.' | '!' | '?' | '…')
+            || (closed && matches!(letter, '*' | '_' | '"' | '”' | '»' | ')'));
+    }
+    None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// What goes out of `answer`, received letter by letter.
+    fn said(answer: &str, told: Option<Told>) -> String {
+        let mut sight = Sight::new(told);
+        let mut out: String = answer
+            .chars()
+            .map(|letter| sight.feed(letter.to_string()))
+            .collect();
+        out.push_str(&sight.finish());
+        out
+    }
+
+    #[test]
+    fn an_answer_goes_out_without_what_jarvis_already_said() {
+        let answer = "Je ne peux pas voir les images que tu as attachées.\n\n12 fois 12 font \
+                      144. Le nombre pi vaut 3.14 environ";
+        assert_eq!(
+            said(answer, Some(Told::Files)),
+            "12 fois 12 font 144. Le nombre pi vaut 3.14 environ"
+        );
+        assert_eq!(said(answer, None), answer);
+        assert_eq!(
+            said("**144.** Je ne peux pas voir l'image.", Some(Told::Files)),
+            "**144.** "
+        );
+        assert_eq!(
+            said("Je n'ai pas accès à tes fichiers.", Some(Told::Files)),
+            ""
+        );
+    }
+
+    #[test]
+    fn a_sentence_that_stays_goes_out_as_soon_as_it_ends() {
+        let mut sight = Sight::new(Some(Told::Files));
+        assert_eq!(sight.feed("C'est fait. Je ne ".to_owned()), "C'est fait. ");
+        assert_eq!(sight.feed("peux pas voir l'image. ".to_owned()), "");
+        assert_eq!(sight.finish(), "");
+    }
+}

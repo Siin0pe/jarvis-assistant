@@ -30,6 +30,7 @@ mod parts;
 mod plan;
 mod retry;
 mod said;
+mod sight;
 mod stop;
 mod tools;
 
@@ -42,6 +43,7 @@ pub(crate) use parts::Parts;
 use plan::{Within, run_plan};
 use retry::Next;
 use said::StepText;
+use sight::Sight;
 use stop::{Stop, emit};
 use tools::{PreparedTurn, prepare, refresh_tools};
 
@@ -157,8 +159,9 @@ async fn turn(
             .map_err(Stop::ContextFull)?;
         // Only a second try or a step that checks thinks otherwise.
         let step = retry.step(acted, request.thinking != thinking, thinking);
+        let shown = (step, opening.sight(acted));
         let Answer::Given { text, finish, said } =
-            answer(parts, &request, step, lang, cancel, events).await?
+            answer(parts, &request, shown, lang, cancel, events).await?
         else {
             let Some(second) = finish_no_calls(retry.after_cut(), lang, cancel, events).await?
             else {
@@ -230,10 +233,9 @@ async fn turn(
             continue;
         }
         // One new try per turn (spec §6.2), then the turn fails.
-        if retried {
+        if std::mem::replace(&mut retried, true) {
             return Err(malformed_twice(&read));
         }
-        retried = true;
         request.messages.extend(not_run(model_ids, read));
     }
 
@@ -387,7 +389,8 @@ async fn wrap_up(
     // No tool is sent with this one.
     prompt::bound(&mut request.messages, &mut history_turns, budget);
     // An open step is never cut.
-    let answered = answer(parts, &request, StepText::open(), lang, cancel, events).await?;
+    let shown = (StepText::open(), Sight::default());
+    let answered = answer(parts, &request, shown, lang, cancel, events).await?;
     match answered {
         Answer::Given { finish, .. } => Ok(finish),
         Answer::Cut => Err(Stop::Failed("the wrap-up was cut".to_owned())),

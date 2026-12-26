@@ -11,6 +11,7 @@ use tokio_util::sync::CancellationToken;
 use super::super::leak::LeakGuard;
 use super::parts::Parts;
 use super::said::{Ended, StepEnd, StepText};
+use super::sight::Sight;
 use super::stop::{Stop, emit, race};
 
 /// What the model answered in one step.
@@ -26,11 +27,12 @@ pub(super) enum Answer {
     Cut,
 }
 
-/// Asks the model and streams the text of the step that `step` lets out.
+/// Asks the model and streams the text of the step that `step` lets out,
+/// without what `sight` takes out of it.
 pub(super) async fn answer(
     parts: &Parts,
     request: &ChatRequest,
-    mut step: StepText,
+    (mut step, mut sight): (StepText, Sight),
     lang: Lang,
     cancel: &CancellationToken,
     events: &mpsc::Sender<EngineEvent>,
@@ -44,7 +46,7 @@ pub(super) async fn answer(
         match race(cancel, stream.next()).await? {
             Ok(Some(ChatEvent::Text(delta))) => {
                 if let Some(out) = step.feed(&delta) {
-                    show(&mut leak, &out, &mut said, cancel, events).await?;
+                    show(&mut leak, &mut sight, &out, &mut said, cancel, events).await?;
                 }
             }
             Ok(Some(ChatEvent::Speed(speed))) => {
@@ -67,7 +69,8 @@ pub(super) async fn answer(
                 if let Some(rest) = rest {
                     leak.push(&rest);
                 }
-                let tail = leak.finish();
+                let mut tail = sight.feed(leak.finish());
+                tail.push_str(&sight.finish());
                 if !tail.is_empty() {
                     said |= !tail.trim().is_empty();
                     emit(events, cancel, EngineEvent::TextDelta(tail)).await?;
@@ -87,16 +90,17 @@ pub(super) async fn answer(
     }
 }
 
-/// Passes `out` through `leak`, sends what it lets out, and keeps whether
-/// any of it was said.
+/// Passes `out` through `leak` and `sight`, sends what they let out, and keeps
+/// whether any of it was said.
 async fn show(
     leak: &mut LeakGuard,
+    sight: &mut Sight,
     out: &str,
     said: &mut bool,
     cancel: &CancellationToken,
     events: &mpsc::Sender<EngineEvent>,
 ) -> Result<(), Stop> {
-    let out = leak.feed(out);
+    let out = sight.feed(leak.feed(out));
     if out.is_empty() {
         return Ok(());
     }

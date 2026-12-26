@@ -16,6 +16,7 @@ use tokio_util::sync::CancellationToken;
 
 use super::super::attached::is_image;
 use super::super::calls::CallReader;
+use super::super::claims::Told;
 use super::super::prompt::OpenedFiles;
 use super::deferred::Deferred;
 use super::ending::{Unseen, say_unseen};
@@ -23,6 +24,7 @@ use super::long_file::Reading;
 use super::on_image::OnImage;
 use super::parts::Parts;
 use super::plan::{PlanEnd, Within, push_answers, run_calls};
+use super::sight::Sight;
 use super::stop::Stop;
 
 /// What opening the files changes for the rest of the turn.
@@ -35,6 +37,19 @@ pub(super) struct Opening {
     pub(super) untrusted_sources: Vec<String>,
     /// What keeps the turn on the images attached.
     pub(super) on_image: OnImage,
+    /// What Jarvis told the user it could not see, if anything.
+    told: Option<Told>,
+}
+
+impl Opening {
+    /// What the next answer leaves out. Once a tool ran (`acted`), a file the
+    /// answer speaks of may be one it found.
+    pub(super) fn sight(&self, acted: bool) -> Sight {
+        Sight::new(
+            self.told
+                .map(|told| if acted { Told::Images } else { told }),
+        )
+    }
 }
 
 /// Opens the files attached to the request of `context`, the last of
@@ -88,8 +103,15 @@ pub(super) async fn open(
     }
     if calls.is_empty() {
         put_in(&opened, messages, Vec::new())?;
+        // Jarvis said nothing of a text it did not open: the model does.
+        let told = if opened.unread.is_empty() {
+            Told::Files
+        } else {
+            Told::Images
+        };
         return Ok(Opening {
             on_image: OnImage::new(&context.turn.input, &[], 0),
+            told: (!opened.unseen.is_empty()).then_some(told),
             ..Opening::default()
         });
     }
@@ -125,6 +147,7 @@ pub(super) async fn open(
         }
     }
     let on_image = OnImage::new(&context.turn.input, &opened.shown, images.len());
+    let unseen = (!opened.unseen.is_empty()).then_some(Told::Images);
     put_in(&opened, messages, images)?;
     if !tool_calls.is_empty() {
         messages.push(ChatMessage::Assistant {
@@ -137,6 +160,7 @@ pub(super) async fn open(
         end: Some(outcome.end),
         untrusted_sources,
         on_image,
+        told: unseen,
     })
 }
 
