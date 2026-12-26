@@ -234,3 +234,85 @@ fn the_new_file_comes_after_the_words_on_earlier_answers() {
     assert_eq!(*earlier, text_part(EARLIER_ANSWERS));
     assert!(is_attached_paths(note), "{note}");
 }
+
+/// A turn for `input` that called a tool on `path`, which went as `outcome`.
+fn opened(input: UserInput, path: &str, outcome: ToolOutcome) -> Arc<Turn> {
+    let id = ToolCallId::new("t1.1");
+    Arc::new(Turn {
+        input,
+        output: "Voilà.".to_owned(),
+        tool_calls: vec![ToolCall {
+            id: id.clone(),
+            plugin_id: PluginId::new("jarvis.files"),
+            tool: "files.read".to_owned(),
+            arguments: json!({ "path": path }),
+            decision: None,
+            summary: None,
+            label: None,
+        }],
+        tool_results: vec![ToolResult {
+            call_id: id,
+            content: Vec::new(),
+            outcome,
+            undo: None,
+            awaits: None,
+        }],
+        ..context().turn
+    })
+}
+
+/// « Et la couleur du fond ? » : the model made it up from its last answer.
+#[test]
+fn a_request_after_an_attached_file_was_opened_is_told_to_open_it_again() {
+    let plain = |text: &str| UserInput::Text {
+        text: text.to_owned(),
+        attachments: None,
+    };
+    let done = || opened(with_file(QUESTION, COURSE), COURSE, ToolOutcome::Done);
+    let thanks = || {
+        Arc::new(Turn {
+            input: plain("Merci"),
+            output: "De rien.".to_owned(),
+            ..context().turn
+        })
+    };
+    let refused = opened(with_file(QUESTION, COURSE), COURSE, ToolOutcome::Refused);
+    let never_attached = opened(plain("Lis fiche.pdf"), SHEET, ToolOutcome::Done);
+    let far = vec![done(), thanks(), thanks(), thanks()];
+    for (history, request, told) in [
+        (vec![done()], plain("C'est de quelle couleur ?"), true),
+        (vec![done(), thanks()], plain("Et le fond ?"), true),
+        (far, plain("C'est de quelle couleur ?"), false),
+        (vec![refused], plain("C'est de quelle couleur ?"), false),
+        (
+            vec![never_attached],
+            plain("C'est de quelle couleur ?"),
+            false,
+        ),
+        // Its own file is what it is about.
+        (vec![done()], with_file("Et celui-ci ?", SHEET), false),
+    ] {
+        let mut context = context();
+        context.history = history;
+        context.turn.input = request;
+        let messages = conversation(&context, &[], &[], &[], &[], &[])
+            .unwrap()
+            .messages;
+        let Some(ChatMessage::User(parts)) = messages.last() else {
+            panic!("the request comes last: {messages:?}");
+        };
+        let note = parts.iter().find_map(|part| match part {
+            ToolContent::Text { text } if text.contains("open it again first") => Some(text),
+            _ => None,
+        });
+        assert_eq!(note.is_some(), told, "{parts:?}");
+        if let Some(note) = note {
+            assert!(
+                note.contains(&serde_json::to_string(COURSE).unwrap()),
+                "{note}"
+            );
+            // Its name is not the user's words (`given.rs`).
+            assert!(is_attached_paths(note), "{note}");
+        }
+    }
+}

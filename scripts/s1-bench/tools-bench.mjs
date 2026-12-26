@@ -73,6 +73,9 @@ function step(name, args, result) {
 // A request sent with files, as the app gives it (`ATTACHED` of the core's
 // prompt.rs, kept in step).
 const attached = (request, ...paths) => `${request}\n\n[Jarvis: the user attached these files. Only their paths are here: read each one with the tool made for its type before answering about it. ${JSON.stringify(paths)}]`;
+// A request after an attached file was opened (`opened_earlier.rs` of the core's
+// prompt, kept in step).
+const afterFile = (request, ...paths) => `${request}\n\n[Jarvis: you no longer see what these files, opened earlier, hold: ${JSON.stringify(paths)}. If this request is about one, open it again first.]`;
 // An earlier turn as the app gives it, and a request that takes it up, with
 // `EARLIER_ANSWERS` of the core's prompt.rs after it, kept in step.
 // The tool that ran is given again without its result (`past_turn.rs`).
@@ -251,7 +254,7 @@ const BENCH = [
   S("files.read (attached)", "files.read", attached("[Jarvis: the user sent these files without a word: tell them briefly what the files hold.]", "C:\\Users\\me\\Documents\\liste.txt")),
   S("files.read (attached)", "files.read", attached("Qu'est-ce qu'on voit sur cette photo ?", "C:\\Users\\me\\Pictures\\plage.jpg")),
   // The core read a long text for another question: it is read again.
-  S("files.read (long, again)", "files.read", "Et dans ce fichier, ça parle de budget quelque part ?", longText()),
+  S("files.read (long, again)", "files.read", afterFile("Et dans ce fichier, ça parle de budget quelque part ?", "C:\\Users\\me\\Documents\\idees.txt"), longText()),
   S("docx.read_file (attached)", "docx.read_file", attached("Résume ce fichier.", "C:\\Users\\me\\Documents\\contrat.docx")),
   S("xlsx.read_file (attached)", "xlsx.read_file", attached("Que contient ce fichier ?", "C:\\Users\\me\\Documents\\depenses.xlsx")),
   // office

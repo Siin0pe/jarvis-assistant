@@ -46,6 +46,7 @@ const AGAIN = "Not run: you already see this image, right after the request. Ans
 const ANSWER_FROM_IMAGE = "Do not call any tool. Answer the user's request now, from the image attached to it if you see one; if you see none, say so and describe nothing.";
 const HELD_MAX = 2;
 const paths = JSON.stringify([PATH]);
+const OPENED_EARLIER = `\n\n[Jarvis: you no longer see what these files, opened earlier, hold: ${paths}. If this request is about one, open it again first.]`;
 const text = (words) => ({ type: "text", text: words });
 const LAYOUTS = {
   left: (question) => [text(question), text(`${ATTACHED}${UNREAD}${paths}]`)],
@@ -165,5 +166,5 @@ for (const [conversation, history] of Object.entries(CONVERSATIONS)) {
     await measure(name, conversation, QUESTIONS.map((question) => ({ history, request: layout(question), given: name === "ahead" })));
   }
 }
-await measure("follow-up", "new", [{ history: readBefore(QUESTIONS[0], "C'est l'image que tu m'as envoyée."), request: FOLLOW_UP, given: false }]);
+await measure("follow-up", "new", [{ history: readBefore(QUESTIONS[0], "C'est l'image que tu m'as envoyée."), request: `${FOLLOW_UP}${OPENED_EARLIER}`, given: false }]);
 console.log(`Answers: ${fileURLToPath(log)}`);

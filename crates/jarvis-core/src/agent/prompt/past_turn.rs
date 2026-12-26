@@ -69,7 +69,7 @@ fn push_calls(messages: &mut Vec<ChatMessage>, turn: &Turn) {
 
 /// Whether `call` did what it asked. One refused or failed is told by the
 /// answer.
-fn ran(call: &ToolCall, turn: &Turn) -> bool {
+pub(super) fn ran(call: &ToolCall, turn: &Turn) -> bool {
     turn.tool_results
         .iter()
         .any(|result| result.call_id == call.id && result.outcome == ToolOutcome::Done)

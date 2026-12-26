@@ -4,6 +4,7 @@ use jarvis_protocol::{Lang, ToolContent, UserInput};
 
 use super::messages::{input_text, text_part};
 use super::numbers;
+use super::opened_earlier;
 
 /// What the note on the files attached to a request starts with, whatever it
 /// says next: how [`is_attached_paths`] knows it.
@@ -138,8 +139,9 @@ impl OpenedFiles<'_> {
     }
 }
 
-/// Whether `text` of a request is the paths of its files. They came from
+/// Whether `text` of a request is the paths of its files, or of those opened
+/// before it. They came from
 /// outside with the files: what a name holds was not given by the user.
 pub(in crate::agent) fn is_attached_paths(text: &str) -> bool {
-    text.starts_with(ATTACHED)
+    text.starts_with(ATTACHED) || opened_earlier::is_note(text)
 }
