@@ -6,7 +6,9 @@ use crate::support::{attached, fakes};
 use std::sync::Arc;
 
 use attached::{NOTES, PHOTO, files, image, opening, said, user, with_files};
-use fakes::{FakeGate, MockChatModel, agent, calls, run, says, status, tool_names, turn};
+use fakes::{
+    Behavior, FakeGate, FakeTools, MockChatModel, agent, calls, run, says, status, tool_names, turn,
+};
 use jarvis_protocol::{
     ChatMessage, EngineEvent, PluginId, ToolCall, ToolCallId, ToolOutcome, ToolResult, Turn,
     TurnStatus, UserInput,
@@ -137,6 +139,47 @@ async fn a_file_the_user_refuses_to_open_is_told_as_refused() {
         matches!(&messages[2], ChatMessage::Tool { text, .. } if text.contains("the user refused")),
         "{messages:?}"
     );
+}
+
+/// A GIF: the model reads why, tells it, and still sees the other image.
+#[tokio::test]
+async fn an_image_its_tool_refuses_is_told_with_the_reason() {
+    const ANIMATED: &str = r"C:\Users\me\Pictures\chat.gif";
+    let reason = "you do not see it: an image of the kind image/gif";
+    let answer = "Je ne peux pas ouvrir ce GIF. Enregistre-le en PNG.";
+    for (paths, seen) in [
+        (vec![ANIMATED], vec![]),
+        (vec![ANIMATED, PHOTO], vec![image("PIXELS")]),
+    ] {
+        let model = fakes::model(vec![says(&[answer]), says(&[answer])]);
+        let tools = FakeTools::new(&[
+            (
+                "jarvis.files",
+                "files.gif",
+                Behavior::Fails(reason.to_owned()),
+            ),
+            (
+                "jarvis.files",
+                "files.look",
+                Behavior::Returns(vec![image("PIXELS")]),
+            ),
+        ]);
+        let mut gate = opening();
+        gate.opens.push(("gif", "files.gif"));
+        let events = run(
+            &agent(&model, &tools, &Arc::new(gate)),
+            with_files("C'est quoi ?", &paths),
+        )
+        .await;
+        assert_eq!(status(&events).0, TurnStatus::Done);
+        assert!(said(&events).ends_with(answer), "{}", said(&events));
+        let messages = first_request(&model);
+        assert_eq!(user(&messages[0]).1, seen);
+        assert!(
+            matches!(&messages[2], ChatMessage::Tool { text, .. } if text.contains(reason)),
+            "{messages:?}"
+        );
+    }
 }
 
 #[tokio::test]

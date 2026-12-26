@@ -98,18 +98,19 @@ impl OnImage {
 
     /// Puts the attached images after those a tool just gave, the last message:
     /// a model answers about the last image it sees. They are given again once
-    /// at most, and only while `budget` keeps every image: one the model asked
-    /// for would leave the request otherwise.
+    /// at most, and only while `budget` keeps them beside those just given,
+    /// which would leave the request otherwise. Older captures may leave it
+    /// (`prompt::bound`): the newest and the attached images matter more.
     fn show_again(&self, messages: &mut [ChatMessage], budget: PromptBudget) {
         if self.images == 0 {
             return;
         }
         let most = budget.images_max();
         let given = matches!(messages.last(), Some(ChatMessage::User(_)));
-        if given || count(messages) > most {
+        if given || self.images + newest(messages) > most {
             take_back(messages);
         }
-        if !given || count(messages) + self.images > most {
+        if !given || 2 * self.images + newest(messages) > most {
             return;
         }
         let attached: Vec<ToolContent> = attached_images(messages).into_iter().cloned().collect();
@@ -157,15 +158,14 @@ fn images(parts: &[ToolContent]) -> impl Iterator<Item = &ToolContent> {
         .filter(|part| matches!(part, ToolContent::Image { .. }))
 }
 
-/// How many images `messages` hold.
-fn count(messages: &[ChatMessage]) -> usize {
-    messages
-        .iter()
-        .map(|message| match message {
-            ChatMessage::User(parts) => images(parts).count(),
-            _ => 0,
-        })
-        .sum()
+/// How many images the last message of the user's holds, the one that carries
+/// what a tool gave.
+fn newest(messages: &[ChatMessage]) -> usize {
+    let last = messages.iter().rev().find_map(|message| match message {
+        ChatMessage::User(parts) => Some(images(parts).count()),
+        _ => None,
+    });
+    last.unwrap_or(0)
 }
 
 /// Takes out the attached images that were given again.

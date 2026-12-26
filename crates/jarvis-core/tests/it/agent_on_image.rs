@@ -119,6 +119,21 @@ async fn an_attached_image_is_given_again_once_after_two_looks() {
     );
 }
 
+/// The third look too: the oldest capture leaves the request, never the
+/// attached image or the newest capture.
+#[tokio::test]
+async fn an_attached_image_still_comes_last_after_many_looks() {
+    let look = || calls(&[("screen.look", "{}")]);
+    let model = fakes::model(vec![look(), look(), look(), look(), says(&["Un chat."])]);
+    let mut context = with_files("Tu vois quoi stp", &[PHOTO]);
+    context.profile.ctx_size = 16_384;
+    run(&agent(&model, &files(), &Arc::new(opening())), context).await;
+    let last = model.requests().pop().expect("a request").messages;
+    let (_, images) = user(last.last().expect("the images"));
+    assert_eq!(images, [image("SCREEN"), image("PIXELS")]);
+    assert_eq!(user(&last[2]).1, [image("PIXELS")]);
+}
+
 /// Four images fit in this context: the two attached, given twice, would push the screen out.
 #[tokio::test]
 async fn the_image_the_model_asked_for_never_leaves_for_the_attached_ones() {
