@@ -59,8 +59,8 @@ export function versionGap(output) {
 
 /**
  * What is wrong with a target's `dot` graph: `null` when it was read, else a
- * message. A graph without a `digraph`, cut before its closing line, with no
- * module, or with several modules and no « uses » edge at all, is not « no
+ * message. A graph without a `digraph`, cut before its closing line, with
+ * neither module nor edge, or with several modules and no « uses » edge at all, is not « no
  * cycle »: it is a graph the check could not read, and the check fails closed.
  */
 export function graphGap(dot, root) {
@@ -71,7 +71,7 @@ export function graphGap(dot, root) {
     return "the DOT digraph is truncated: its closing line is missing";
   }
   const nodes = moduleNodes(dot);
-  if (nodes.length === 0) {
+  if (nodes.length === 0 && parseUses(dot).length === 0) {
     return "cargo modules returned no module: check its version and options";
   }
   const modules = nodes.filter((module) => module !== root);
