@@ -88,6 +88,9 @@ pub(super) struct Hearing {
     judged_at: Option<u64>,
     /// A barge-in was sent for this utterance.
     barged: bool,
+    /// Takes each barge-in as soon as it is judged ([`cut`]); `None` when
+    /// the caller reads it with the block's events.
+    cut: Option<Box<dyn FnMut()>>,
     /// Words that open the utterance's text and were judged Jarvis's echo:
     /// the user's words come after them.
     echo_words: usize,
@@ -146,6 +149,7 @@ impl Hearing {
             quiet_limit: samples_in(longest, SAMPLE_RATE).map_or(u64::MAX, |n| n as u64),
             judged_at: None,
             barged: false,
+            cut: None,
             echo_words: 0,
             speech_start: None,
             short_words: None,
@@ -473,14 +477,9 @@ impl Hearing {
     fn may_cut(&self) -> bool {
         !self.barged && self.sounding.is_some() && self.sounding == self.over
     }
-
-    fn barge_in(&mut self, out: &mut Vec<VoiceEvent>) {
-        self.barged = true;
-        tracing::debug!("the user speaks over Jarvis");
-        out.push(VoiceEvent::BargeIn);
-    }
 }
 
+mod cut;
 mod over_voice;
 mod replay;
 #[cfg(test)]

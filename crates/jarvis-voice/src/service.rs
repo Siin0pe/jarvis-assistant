@@ -319,18 +319,18 @@ impl VoiceServiceClient {
         // keeps the sentence as written.
         let text = spoken(text, lang);
         // Never waits: the speaker's queue takes the sentence at once.
-        let queued = match still_relevant {
-            Some(token) => speaker.speak_while(text.clone(), turn_id.clone(), lang, token),
-            None => speaker.speak(text.clone(), turn_id.clone(), lang),
-        };
-        queued.map_err(|error| VoiceError::Synthesis(error.to_string()))?;
+        let queued = speaker.enqueue(text.clone(), turn_id.clone(), lang, still_relevant);
+        let heard = queued.map_err(|error| VoiceError::Synthesis(error.to_string()))?;
         // Its echo may come back: the listening thread's filter knows the
-        // words it hears.
-        self.to_listening(Command::Said {
-            turn_id,
-            text,
-            lang,
-        });
+        // words it hears. A sentence of a silenced turn is never heard, and
+        // the user's words like it are no echo.
+        if heard {
+            self.to_listening(Command::Said {
+                turn_id,
+                text,
+                lang,
+            });
+        }
         Ok(())
     }
 }
