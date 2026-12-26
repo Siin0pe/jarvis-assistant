@@ -62,6 +62,13 @@ describe("the design scale", () => {
     expect(THEME_TOKENS.filter((token) => !declared.has(token))).toEqual([]);
   });
 
+  it("keeps the frame's edge when the system forces its colors", () => {
+    const base = readFileSync(join(shell, "src/lib/design/base.css"), "utf8");
+    const forced = base.slice(base.indexOf("@media (forced-colors: active)"));
+    expect(forced).toMatch(/\.chamfered::before \{\s*background: CanvasText;/);
+    expect(forced).toMatch(/\.chamfered::after \{\s*background: Canvas;/);
+  });
+
   it("writes no text size outside the tokens", () => {
     const literal = /(?<![-\w])font(?:-size)?\s*:[^;{}]*?\d(?:px|rem)\b/g;
     const written = sources

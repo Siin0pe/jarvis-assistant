@@ -190,6 +190,23 @@ a:hover {
   background: var(--color-surface);
 }
 
+/* A forced-colors mode paints every ground alike: the hairline takes the
+   text's color, so the frame still has an edge. */
+@media (forced-colors: active) {
+  .chamfered::before,
+  .chamfered::after {
+    forced-color-adjust: none;
+  }
+
+  .chamfered::before {
+    background: CanvasText;
+  }
+
+  .chamfered::after {
+    background: Canvas;
+  }
+}
+
 /* Read by a screen reader, not shown. */
 /* Pinned to the top left: left at its place in the flow, a hidden line
    after a screen of 100 % sat under it and stretched the page. */
