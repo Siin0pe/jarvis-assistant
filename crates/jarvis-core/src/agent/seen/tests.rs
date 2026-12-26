@@ -118,7 +118,7 @@ fn a_window_listing_names_the_window_even_with_quotes_in_its_title() {
         label: None,
     };
     let windows = listed(
-        "Open windows, the front one first:\n\
+        "Open windows, Jarvis's own left out, the front one first:\n\
          - w10: « Word: Rapport annuel »\n\
          - w42: « Music: A song » (minimized)\n\
          - w9: « Browser: Lire « Dune » — Notes » (minimized)",

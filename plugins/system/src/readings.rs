@@ -108,8 +108,13 @@ pub fn programs() -> Result<String, SystemError> {
         windows
     });
     let windows = match others {
-        Ok(windows) if windows.is_empty() => "Open windows: none.".to_owned(),
-        Ok(windows) => format!("Open windows, the front one first:\n{}", listed(&windows)),
+        Ok(windows) if windows.is_empty() => {
+            "Open windows, Jarvis's own left out: none.".to_owned()
+        }
+        Ok(windows) => format!(
+            "Open windows, Jarvis's own left out, the front one first:\n{}",
+            listed(&windows)
+        ),
         Err(error) => format!("Open windows: unknown ({error})."),
     };
     Ok(format!(

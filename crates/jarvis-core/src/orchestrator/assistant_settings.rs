@@ -8,8 +8,8 @@ use std::sync::{Arc, Weak};
 
 use async_trait::async_trait;
 use jarvis_protocol::{
-    CommandOutcome, Event, EventEnvelope, Lang, ModelProfileId, NoticeLevel, Theme, TurnId,
-    TurnStatus,
+    CommandOutcome, Event, EventEnvelope, HudView, Lang, ModelProfileId, NoticeLevel, Theme,
+    TurnId, TurnStatus,
 };
 use serde_json::{Map, Value, json};
 use tokio::sync::broadcast::{self, error::RecvError};
@@ -19,8 +19,8 @@ use super::Orchestrator;
 use super::profile_switch::Asked;
 use crate::events::Delivery;
 use crate::settings_tool::{
-    Change, NewValue, SETTINGS, Setting, SettingsControl, SettingsLink, ShortcutKeys, Target,
-    check_ceiling, with_core, wording,
+    Change, DISPLAY_MODE, NewValue, SETTINGS, Setting, SettingsControl, SettingsLink, ShortcutKeys,
+    Target, check_ceiling, with_core, wording,
 };
 
 impl Orchestrator {
@@ -70,6 +70,19 @@ impl Orchestrator {
             changed(lang, setting, before, after),
             Delivery::Shown,
         );
+    }
+
+    /// Shows Jarvis's own window, whose mode was just asked for: from the orb,
+    /// the change would not be seen. `done` is what the model reads, with
+    /// what is shown now.
+    fn show_window(&self, done: String) -> String {
+        self.bus.publish(
+            None,
+            Event::UiShow {
+                view: HudView::Fullscreen,
+            },
+        );
+        done + ". Jarvis's own window is shown."
     }
 
     /// Switches the profile once `turn_id` has answered: a switch restarts
@@ -256,10 +269,16 @@ impl SettingsControl for Orchestrator {
             after,
         } = change;
         let before = self.current(setting);
+        let displays = setting.target == DISPLAY_MODE;
         // Not for the profile, which changes after the answer: asking for the
         // one in use cancels a pending change.
         if before == after && !matches!(&value, NewValue::Profile(_)) {
-            return Ok(format!("{} is already {after}", setting.key));
+            let already = format!("{} is already {after}", setting.key);
+            return Ok(if displays {
+                self.show_window(already)
+            } else {
+                already
+            });
         }
         match value {
             NewValue::Core(pointer, value) => {
@@ -315,7 +334,8 @@ impl SettingsControl for Orchestrator {
             }
         }
         self.tell_changed(setting, &before, &after);
-        Ok(format!("{} was {before}, now {after}", setting.key))
+        let now = format!("{} was {before}, now {after}", setting.key);
+        Ok(if displays { self.show_window(now) } else { now })
     }
 }
 

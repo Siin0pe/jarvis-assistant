@@ -3,7 +3,9 @@
 //! orchestrator publishes `ui.show` when it relays the allowed call. Both
 //! read the tool's contract here, so neither depends on the other.
 
-use jarvis_protocol::{CORE_PLUGIN, CoreToolName, HudScreen, HudView, ToolCall, ToolSpec};
+use jarvis_protocol::{
+    CORE_PLUGIN, CoreToolName, DisplayMode, HudScreen, HudView, ToolCall, ToolSpec,
+};
 use serde::Deserialize;
 use serde::de::Error as _;
 use serde_json::json;
@@ -78,7 +80,7 @@ struct Args {
 pub(crate) fn spec() -> ToolSpec {
     ToolSpec {
         name: UI_SHOW.to_owned(),
-        description: "Open a view of the HUD: the orb, full screen, the settings or the history; back closes the settings or the history and returns to the view they were opened from. Its result says what the opened settings page holds."
+        description: "Open a view of your own window: the orb, fullscreen (\"agrandis-toi\"), the settings or the history; back closes the settings or the history and returns to the view they were opened from. Its result says what the opened settings page holds."
             .to_owned(),
         input_schema: json!({
             "type": "object",
@@ -97,18 +99,32 @@ pub(crate) fn spec() -> ToolSpec {
 }
 
 /// What the model reads once `view` is open: for the settings, the page
-/// opened and what the user sets there.
-pub(crate) fn result(view: &HudView) -> String {
+/// opened and what the user sets there; for the full screen, that it is not
+/// one when the window is in another `mode`, so that a request for full
+/// screen goes on.
+pub(crate) fn result(view: &HudView, mode: Option<DisplayMode>) -> String {
     match view {
+        HudView::Fullscreen => {
+            let shown_as = |mode: &str| {
+                format!(
+                    "Shown: Jarvis's own window, in displayMode {mode}, not full screen. Only if \
+                     the user asked for full screen, set displayMode to \"fullscreen\" with \
+                     settings.set."
+                )
+            };
+            match mode {
+                Some(DisplayMode::Borderless) => shown_as("borderless"),
+                Some(DisplayMode::Windowed) => shown_as("windowed"),
+                Some(DisplayMode::Fullscreen) | None => "Shown: Jarvis's own window.".to_owned(),
+            }
+        }
         HudView::Settings { page: asked } => {
             let (name, holds) = page(asked.as_deref());
             format!("Shown: the settings page {name}, which holds {holds}.")
         }
-        HudView::Orb
-        | HudView::Fullscreen
-        | HudView::History
-        | HudView::Back
-        | HudView::Widget { .. } => "Shown.".to_owned(),
+        HudView::Orb | HudView::History | HudView::Back | HudView::Widget { .. } => {
+            "Shown.".to_owned()
+        }
     }
 }
 
@@ -172,9 +188,12 @@ mod tests {
 
     #[test]
     fn the_result_of_a_settings_page_says_what_it_holds() {
-        let voice = result(&HudView::Settings {
-            page: Some("model".into()),
-        });
+        let voice = result(
+            &HudView::Settings {
+                page: Some("model".into()),
+            },
+            None,
+        );
         assert!(
             voice.starts_with("Shown: the settings page model"),
             "{voice}"
@@ -187,20 +206,47 @@ mod tests {
         ] {
             assert!(voice.contains(holds), "{voice}");
         }
-        let memory = result(&HudView::Settings {
-            page: Some("listening".into()),
-        });
+        let memory = result(
+            &HudView::Settings {
+                page: Some("listening".into()),
+            },
+            None,
+        );
         assert!(memory.contains("memories to forget"), "{memory}");
-        assert_eq!(result(&HudView::History), "Shown.");
+        assert_eq!(result(&HudView::History, None), "Shown.");
     }
 
     #[test]
     fn a_settings_page_the_hud_does_not_know_reads_as_the_model_page() {
-        let model = result(&HudView::Settings {
-            page: Some("model".into()),
-        });
+        let model = result(
+            &HudView::Settings {
+                page: Some("model".into()),
+            },
+            None,
+        );
         for page in [None, Some("voice".to_owned())] {
-            assert_eq!(result(&HudView::Settings { page }), model);
+            assert_eq!(result(&HudView::Settings { page }, None), model);
+        }
+    }
+
+    #[test]
+    fn a_window_that_is_not_full_screen_is_told_to_the_model() {
+        for mode in [None, Some(DisplayMode::Fullscreen)] {
+            assert_eq!(
+                result(&HudView::Fullscreen, mode),
+                "Shown: Jarvis's own window."
+            );
+        }
+        for (mode, name) in [
+            (DisplayMode::Borderless, "borderless"),
+            (DisplayMode::Windowed, "windowed"),
+        ] {
+            let told = result(&HudView::Fullscreen, Some(mode));
+            assert!(
+                told.contains(&format!("in displayMode {name}, not")),
+                "{told}"
+            );
+            assert!(told.contains("set displayMode to \"fullscreen\""), "{told}");
         }
     }
 

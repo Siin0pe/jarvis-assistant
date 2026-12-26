@@ -13,7 +13,7 @@ use std::sync::{Arc, OnceLock, Weak};
 
 use async_trait::async_trait;
 use jarvis_protocol::{
-    Appearance, CORE_PLUGIN, CommandError, CoreSettings, CoreToolName, ModelProfileId,
+    Appearance, CORE_PLUGIN, CommandError, CoreSettings, CoreToolName, DisplayMode, ModelProfileId,
     ShortcutAction, ToolCall, ToolCallId, ToolSpec, TurnId,
 };
 use serde::Deserialize;
@@ -23,7 +23,7 @@ use tracing::Instrument;
 mod table;
 pub(crate) mod wording;
 
-pub(crate) use table::{SETTINGS, Setting, Target};
+pub(crate) use table::{DISPLAY_MODE, SETTINGS, Setting, Target};
 
 /// Name of the core tool that reads the settings.
 pub(crate) const SETTINGS_GET: &str = CoreToolName::SettingsGet.as_str();
@@ -201,12 +201,12 @@ pub(crate) fn specs() -> [ToolSpec; 2] {
         },
         ToolSpec {
             name: SETTINGS_SET.to_owned(),
-            description: "Change one of Jarvis's own settings, as the user asked. Never the \
-                          permissions or the plugins: only the user changes those. Call it \
-                          when the user asks you to change how you work: your voice on or \
-                          off, the voice you speak with (voiceFr, voiceEn: an installed voice \
-                          of settings.get), the theme, the thinking mode, the wake word, the \
-                          language."
+            description: "Change one of Jarvis's own settings, never permissions or plugins \
+                          (user only). Call it when the user asks to change how you work: \
+                          your voice on or off, the voice you speak with (voiceFr, voiceEn: \
+                          an installed voice of settings.get), your window (displayMode: \
+                          fullscreen, borderless, windowed), the theme, the thinking mode, \
+                          the wake word, the language."
                 .to_owned(),
             input_schema: json!({
                 "type": "object",
@@ -284,6 +284,15 @@ pub(crate) fn current_values(
             Some((call.id.clone(), control.current(setting)))
         })
         .collect()
+}
+
+/// How Jarvis's own window takes the screen, for the result of `ui.show`;
+/// `None` when nothing answers `link`.
+pub(crate) fn display_mode(link: &SettingsLink) -> Option<DisplayMode> {
+    let setting = SETTINGS
+        .iter()
+        .find(|setting| setting.target == DISPLAY_MODE)?;
+    DisplayMode::deserialize(link.control()?.current(setting)).ok()
 }
 
 /// Runs an allowed `settings.get` or `settings.set` through `link`.

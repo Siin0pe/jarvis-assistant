@@ -324,7 +324,7 @@ async fn run_applies_a_change_through_the_answerer() {
 }
 
 #[test]
-fn the_descriptions_name_the_voice_so_the_model_changes_it() {
+fn the_descriptions_name_the_voice_and_the_window_so_the_model_changes_them() {
     let [get, set] = specs();
     // Measured on the tools bench (docs/research/core-and-model.md): a
     // setting the description does not name is one the model says it
@@ -332,4 +332,10 @@ fn the_descriptions_name_the_voice_so_the_model_changes_it() {
     assert!(set.description.contains("voiceFr") && set.description.contains("voiceEn"));
     assert!(set.description.contains("the voice you speak with"));
     assert!(get.description.contains("installed voices"));
+    // Each mode by the value it takes, so the model needs no settings.get.
+    for mode in ["fullscreen", "borderless", "windowed"] {
+        change(&json!({ "key": "displayMode", "value": mode })).unwrap();
+        assert!(set.description.contains(mode), "{mode}");
+    }
+    assert!(set.description.contains("your window (displayMode"));
 }

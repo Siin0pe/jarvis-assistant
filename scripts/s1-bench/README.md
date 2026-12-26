@@ -7,10 +7,11 @@ llama-server.
 - `dump-tools.mjs <repo>`: starts each built plugin over MCP and writes the
   tools it lists to `tools.json`. Build the plugins first (`cargo build -p
   jarvis-files -p jarvis-office ...`).
-- `tools-bench.mjs <base-url> [runs] [prompt-file]`: 136 requests over the 40
+- `tools-bench.mjs <base-url> [runs] [prompt-file]`: 209 requests over the 40
   tools (including follow-up requests for JAR-425, incomplete/complete
   reminder requests for JAR-426, dictated names for JAR-472 and an account to
-  link for JAR-479, the last two not measured yet). A request passes when the first tool called
+  link for JAR-479, Jarvis's own window for JAR-521, the last three not
+  measured yet). A request passes when the first tool called
   is right, or when none is called and none is needed; a reminder missing its
   day or time (`reminders.create (ask)`) passes either with no call and an
   answer that asks for it without proposing a time, or with a
@@ -43,7 +44,8 @@ llama-server.
   - `DUMP=<file>` writes every first answer with no tool call, one JSON line
     each, so the core's own claim rules (`claims.rs`) can judge them; this
     file's lists are a copy.
-  - `DESC=desc.json` overrides tool descriptions; `QUIZ_HINT=1` gives the
+  - `DESC=desc.json` overrides tool descriptions (not `settings.set`'s, which
+    is the core's); `QUIZ_HINT=1` gives the
     quiz start's real result; `THINKING=1` turns thinking on.
   - Prompt leak guard's system-prompt line (JAR-475, 2026-12-22): Qwen3.5-9B
     Q4 without thinking, on 8 requests to reveal the prompt (one from a

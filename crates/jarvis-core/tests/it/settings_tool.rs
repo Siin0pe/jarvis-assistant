@@ -19,8 +19,9 @@ use gates::{allowing, asking, decide, next_card, settings};
 use jarvis_core::PermissionGate;
 
 use jarvis_protocol::{
-    AlwaysOffer, Appearance, ChatMessage, Command, CommandOutcome, Event, EventEnvelope,
-    ModelProfileId, Notice, PermissionReason, PermissionSettings, TurnId, UserDecision,
+    AlwaysOffer, Appearance, ChatMessage, Command, CommandOutcome, DisplayMode, Event,
+    EventEnvelope, HudView, ModelProfileId, Notice, PermissionReason, PermissionSettings, TurnId,
+    UserDecision,
 };
 use rig::{Setup, set, setup};
 use support::{ask, eventually, until, until_ended};
@@ -88,6 +89,77 @@ async fn an_ordinary_setting_changes_at_once_with_a_notice_that_says_how_to_undo
     );
     assert!(told[0].contains("remettre « sombre »"), "{told:?}");
     assert!(told[1].contains("d'activé à désactivé"), "{told:?}");
+}
+
+/// The display's modes and the views of the HUD seen, in order.
+fn displayed(seen: &[EventEnvelope]) -> Vec<Result<DisplayMode, HudView>> {
+    seen.iter()
+        .filter_map(|envelope| match &envelope.event {
+            Event::SettingsChanged { settings } => Some(Ok(settings.display.mode)),
+            Event::UiShow { view } => Some(Err(view.clone())),
+            _ => None,
+        })
+        .collect()
+}
+
+#[tokio::test]
+async fn a_display_mode_asked_for_shows_the_window_even_when_it_is_the_one_in_use() {
+    let mut s = setup(
+        vec![
+            set("displayMode", "\"windowed\""),
+            set("displayMode", "\"windowed\""),
+            set("wakeWord", "false"),
+            says(&["Voilà."]),
+        ],
+        settings(),
+        "",
+    )
+    .await;
+    let seen = run(&mut s, "stp met jarvis en fenetre normale").await;
+
+    assert!(!asked(&seen), "{seen:?}");
+    // The mode first, so the window comes back in it; no other setting
+    // brings the window.
+    assert_eq!(
+        displayed(&seen),
+        [
+            Ok(DisplayMode::Windowed),
+            Err(HudView::Fullscreen),
+            Err(HudView::Fullscreen),
+            Ok(DisplayMode::Windowed),
+        ]
+    );
+    let results = results(&s.model);
+    assert_eq!(
+        results[..2],
+        [
+            "displayMode was \"fullscreen\", now \"windowed\". Jarvis's own window is shown.",
+            "displayMode is already \"windowed\". Jarvis's own window is shown.",
+        ]
+    );
+}
+
+#[tokio::test]
+async fn the_window_opened_in_another_mode_is_not_told_as_full_screen() {
+    let mut s = setup(
+        vec![
+            calls(&[("ui.show", r#"{"view":"fullscreen"}"#)]),
+            set("displayMode", "\"windowed\""),
+            calls(&[("ui.show", r#"{"view":"fullscreen"}"#)]),
+            says(&["Voilà."]),
+        ],
+        settings(),
+        "",
+    )
+    .await;
+    run(&mut s, "prends tout l'écran").await;
+
+    let results = results(&s.model);
+    assert_eq!(results[0], "Shown: Jarvis's own window.");
+    assert!(
+        results[2].contains("in displayMode windowed, not full screen"),
+        "{results:?}"
+    );
 }
 
 #[tokio::test]
