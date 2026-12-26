@@ -8,6 +8,7 @@ pub(super) fn every_account() -> [LinkableAccount; 6] {
     let account = |id, name: &str| LinkableAccount {
         id,
         name: jarvis_protocol::ConnectionText::new(name).unwrap(),
+        recorded: false,
     };
     [
         account(
