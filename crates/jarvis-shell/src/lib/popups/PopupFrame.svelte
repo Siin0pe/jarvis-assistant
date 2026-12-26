@@ -34,6 +34,8 @@
     width?: number;
     /** For `side`: px from the top of the screen, to stack a second card under the first. */
     top?: number;
+    /** For `side`: px from the right of the screen, to set a second card beside the first. */
+    right?: number;
     /** A short accent line above the heading, naming what speaks (« Vérifié par rendu »). */
     eyebrow?: string;
     /** The heading, which also names the dialog. */
@@ -66,6 +68,7 @@
     placement,
     width = 440,
     top = 48,
+    right = 48,
     eyebrow,
     title,
     tone = "title",
@@ -153,6 +156,7 @@
   style:--popup-opacity={motion.opacity}
   style:--popup-width={placement === "center" ? undefined : `${width}px`}
   style:--popup-top={placement === "side" ? `${top}px` : undefined}
+  style:--popup-right={placement === "side" ? `${right}px` : undefined}
   style:transform="translateY({motion.offsetPx}px)"
   use:present={placement === "center"}
   {onkeydown}
@@ -248,8 +252,8 @@
   }
 
   .side {
-    inset: var(--popup-top) 48px auto auto;
-    width: min(var(--popup-width), calc(100vw - 2 * 48px));
+    inset: var(--popup-top) var(--popup-right) auto auto;
+    width: min(var(--popup-width), calc(100vw - var(--popup-right) - var(--space-24)));
     max-height: calc(100vh - var(--popup-top) - 48px);
     padding: var(--space-24);
     border-radius: 0;
