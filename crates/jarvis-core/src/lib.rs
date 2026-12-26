@@ -31,6 +31,7 @@ mod core_label;
 mod direct_command;
 mod events;
 mod listen;
+mod mail_plugin;
 mod memory;
 mod memory_tool;
 mod model_install;
@@ -76,8 +77,8 @@ pub use onboarding::{
     policy as onboarding_policy,
 };
 pub use orchestrator::{
-    BetweenAnswers, Cards, Orchestrator, OrchestratorConfig, OrchestratorPorts, Profiles,
-    SpokenAnswer, TurnMeasures,
+    AddedProfile, BetweenAnswers, Cards, Orchestrator, OrchestratorConfig, OrchestratorPorts,
+    Profiles, SpokenAnswer, TurnMeasures,
 };
 pub use permissions::{ObjectReader, OwnFolders, PathResolver, PermissionGate};
 pub use plugins::{

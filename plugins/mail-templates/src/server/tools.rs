@@ -70,7 +70,7 @@ pub(crate) fn list() -> Vec<Tool> {
         ),
         Tool::new(
             TemplatesTool::Fill.name(),
-            "Fill one of the user's mail templates with the values of its fields; it sends nothing. Call it first whenever the user asks to send or write a mail from a template, with the values the request gives. When a field has no value yet, the result names it: ask the user, then call it again. With the filled subject and text, send the mail with the send tool of the user's mail connection (Gmail or Outlook).",
+            "Fill one of the user's mail templates with the values of its fields; it sends nothing. Call it first whenever the user asks to send or write a mail from a template, with the values the request gives. When a field has no value yet, the result names it: ask the user, then call it again. With the filled subject and text, send the mail with the send tool of the user's mail (mail.send, or a Gmail or Outlook connection's).",
             rmcp::object!({
                 "type": "object",
                 "properties": {

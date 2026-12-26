@@ -136,8 +136,8 @@ fn when_as_read() -> (&'static str, Value) {
 /// What `system.place_window` does and what it takes, as the model reads it.
 fn place_window_as_read() -> (&'static str, Value) {
     (
-        "Move, minimize, maximize or restore an open window, chosen by its id from \
-         system.programs. Call system.programs first to get the id; never guess one. \
+        "Move, minimize, maximize or restore the open window of another application, never \
+         Jarvis's own, chosen by its id from system.programs. Call system.programs first to get the id; never guess one. \
          Example: \"mets Word à gauche\" → {\"id\":\"w1234\",\"place\":\"left\"}; \
          \"passe le navigateur sur l'autre écran\" → \
          {\"id\":\"w5678\",\"place\":\"other_screen\"}.",
@@ -165,7 +165,8 @@ fn place_window_as_read() -> (&'static str, Value) {
 /// What `system.close_window` does and what it takes, as the model reads it.
 fn close_window_as_read() -> (&'static str, Value) {
     (
-        "Ask an open window to close, chosen by its id from system.programs. It \
+        "Ask the open window of another application, never Jarvis's own, to close, chosen by \
+         its id from system.programs. It \
          never kills the application, which may still ask to save unsaved work. Call \
          system.programs first to get the id; never guess one. \
          Example: \"ferme le navigateur\" → {\"id\":\"w5678\"}.",

@@ -1,6 +1,6 @@
 # ADR-0112: An identifier the model passes comes from a tool result of the turn
 
-- Status: Accepted
+- Status: Accepted; confirmed by [ADR-0159](ADR-0159-no-ceiling-on-listening-delays.md) (JAR-615 point 24)
 - Date: 2026-12-17
 - Ticket: JAR-428
 

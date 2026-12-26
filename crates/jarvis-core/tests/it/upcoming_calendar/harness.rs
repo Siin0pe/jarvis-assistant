@@ -396,8 +396,6 @@ pub(crate) fn item(at_ms: u64, title: &str) -> UpcomingItem {
 pub(crate) fn whole_rule(tool: &str, effect: Decision) -> PermissionRule {
     PermissionRule {
         tool: tool.to_owned(),
-        argument: None,
-        pattern: None,
         effect,
     }
 }

@@ -2,7 +2,8 @@
 
 use super::*;
 use jarvis_protocol::{
-    CoreSettings, Lang, ModelProfile, ModelsFolder, ModelsPath, ProfileOrigin, Shortcuts,
+    CoreSettings, Lang, ModelProfile, ModelsFolder, ModelsPath, PreviousModelsFolder,
+    ProfileOrigin, Shortcuts,
 };
 
 fn profile(name: &str) -> ModelProfile {
@@ -358,8 +359,9 @@ fn records_the_models_folder_and_the_previous_one_together() {
     let path = temp.path().join("config.toml");
     let chosen = temp.path().join("chosen").join("Jarvis").join("models");
     let folder = ModelsFolder::parse(chosen.to_str().unwrap()).unwrap();
+    let destination = ModelsPath::parse(chosen.to_str().unwrap()).unwrap();
     let old = temp.path().join("old").join("models");
-    let previous = ModelsPath::parse(old.to_str().unwrap()).unwrap();
+    let previous = PreviousModelsFolder::parse(old.to_str().unwrap()).unwrap();
     std::fs::write(
         &path,
         "# mine\nautostartAsked = true\n\n[settings]\nlanguage = \"en\"\n",
@@ -368,7 +370,7 @@ fn records_the_models_folder_and_the_previous_one_together() {
     let store = ConfigStore::new(&path);
 
     store
-        .save_models_folder(Some(&folder), &previous, Some(&previous))
+        .save_models_folder(Some(&folder), &destination, Some(&previous))
         .unwrap();
     let text = std::fs::read_to_string(&path).unwrap();
     assert!(
@@ -387,7 +389,7 @@ fn records_the_models_folder_and_the_previous_one_together() {
     assert!(text.contains("modelsFolder = "), "{text}");
     assert_eq!(Config::load(&path).unwrap().previous_models_folder, None);
 
-    store.save_models_folder(None, &previous, None).unwrap();
+    store.save_models_folder(None, &destination, None).unwrap();
     let text = std::fs::read_to_string(&path).unwrap();
     assert!(!text.contains("modelsFolder"), "{text}");
     assert!(
@@ -405,7 +407,7 @@ fn a_move_rewrites_a_custom_model_inside_the_old_folder_in_the_same_write() {
     let path = temp.path().join("config.toml");
     let old = temp.path().join("old").join("models");
     let new = temp.path().join("new").join("Jarvis").join("models");
-    let previous = ModelsPath::parse(old.to_str().unwrap()).unwrap();
+    let previous = PreviousModelsFolder::parse(old.to_str().unwrap()).unwrap();
     let destination = ModelsPath::parse(new.to_str().unwrap()).unwrap();
     let folder = ModelsFolder::parse(new.to_str().unwrap()).unwrap();
     let custom = old.join("mine").join("model.gguf");
@@ -451,8 +453,8 @@ fn a_stale_cleanup_keeps_the_previous_folder_a_newer_move_recorded() {
     let path = temp.path().join("config.toml");
     let old = temp.path().join("old").join("models");
     let newer = temp.path().join("new").join("models");
-    let old = ModelsPath::parse(old.to_str().unwrap()).unwrap();
-    let newer = ModelsPath::parse(newer.to_str().unwrap()).unwrap();
+    let old = PreviousModelsFolder::parse(old.to_str().unwrap()).unwrap();
+    let newer = PreviousModelsFolder::parse(newer.to_str().unwrap()).unwrap();
     let destination = ModelsPath::parse(
         temp.path()
             .join("dest")
@@ -475,4 +477,27 @@ fn a_stale_cleanup_keeps_the_previous_folder_a_newer_move_recorded() {
 
     store.clear_previous_models_folder(&newer).unwrap();
     assert_eq!(Config::load(&path).unwrap().previous_models_folder, None);
+}
+
+#[test]
+fn a_delay_at_the_toml_integer_limit_saves_and_one_above_it_fails() {
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("config.toml");
+    let store = ConfigStore::new(&path);
+    let max = jarvis_protocol::Millis::new(i64::MAX.unsigned_abs());
+    let at_limit = CoreSettings {
+        auto_pause_ms: max,
+        ..CoreSettings::default()
+    };
+    SettingsStore::save_settings(&store, &at_limit).unwrap();
+    assert_eq!(Config::load(&path).unwrap().settings.auto_pause_ms, max);
+
+    let above_limit = CoreSettings {
+        auto_pause_ms: jarvis_protocol::Millis::new(i64::MAX.unsigned_abs() + 1),
+        ..CoreSettings::default()
+    };
+    assert!(matches!(
+        SettingsStore::save_settings(&store, &above_limit),
+        Err(StoreError::Write(_))
+    ));
 }

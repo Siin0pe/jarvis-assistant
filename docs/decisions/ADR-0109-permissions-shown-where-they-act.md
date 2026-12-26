@@ -1,6 +1,6 @@
 # ADR-0109: The permission rules shown under their tool, the folders in « Confidentialité », no « Autorisations » page
 
-- Status: Proposed
+- Status: Proposed; point 2 superseded by [ADR-0161](ADR-0161-permissions-on-whole-tools-only.md)
 - Date: 2026-12-14
 - Ticket: JAR-442
 - Supersedes: in [ADR-0084](ADR-0084-tool-permission-set-by-the-user.md), the consequence that a settings page « Autorisations » lists the rules and the folders

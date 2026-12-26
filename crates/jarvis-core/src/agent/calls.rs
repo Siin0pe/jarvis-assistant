@@ -10,6 +10,8 @@ use jarvis_protocol::{
 use jarvis_protocol::{ToolOutcome, link_line};
 use serde_json::Value;
 
+use crate::mail_plugin;
+
 /// Reads the model's tool calls during one turn, giving each a unique id.
 #[derive(Debug)]
 pub(crate) struct CallReader<'a> {
@@ -32,6 +34,11 @@ impl<'a> CallReader<'a> {
     /// registers a new plugin's tools) while keeping call numbering monotonic.
     pub(crate) fn set_owners(&mut self, owners: HashMap<String, PluginId>) {
         self.owners = owners;
+    }
+
+    /// Whether the mail plugin gives one of the turn's tools.
+    pub(crate) fn serves_mail(&self) -> bool {
+        mail_plugin::serves(&self.owners)
     }
 
     /// Turns one of the model's calls into a protocol call, or says what is

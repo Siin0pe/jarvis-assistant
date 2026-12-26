@@ -131,7 +131,7 @@
 
   th,
   td {
-    padding: var(--space-10) var(--space-12);
+    padding: var(--space-8) var(--space-12);
     border-top: var(--stroke-hairline) solid var(--color-line-faint);
     text-align: left;
     vertical-align: middle;
@@ -152,6 +152,6 @@
 
   .pair {
     display: inline-flex;
-    gap: var(--space-10);
+    gap: var(--space-8);
   }
 </style>

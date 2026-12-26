@@ -109,7 +109,7 @@
   }
 
   .description {
-    margin: var(--space-6) 0 var(--space-10);
+    margin: var(--space-4) 0 var(--space-8);
     font-size: var(--text-body);
     line-height: 1.5;
     color: var(--color-text-soft);
@@ -130,7 +130,7 @@
   }
 
   .status:not(:empty) {
-    margin-top: var(--space-6);
+    margin-top: var(--space-4);
   }
 
   .problem {

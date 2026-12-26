@@ -1,12 +1,15 @@
-//! The date a change gives a reminder: a timer is counted again from now, out
-//! of the user's own words, and any other reminder takes the model's date.
+//! The date a change gives a reminder, out of the user's own words: time added
+//! or taken off moves the end it has, a timer's new length is counted from now,
+//! and any other change of a reminder takes the model's date.
 
+use jarvis_protocol::said_length::Shift;
 use jiff::ZonedDateTime;
 use jiff::civil::DateTime;
 
 use super::args::UpdateArgs;
 use crate::error::RemindersError;
 use crate::model::{self, Reminder, Repeat};
+use crate::store;
 
 /// When a changed reminder rings.
 #[derive(Debug)]
@@ -17,6 +20,8 @@ pub(super) enum NewDate {
     At(DateTime),
     /// This delay after now.
     Counted(ZonedDateTime),
+    /// The time it had, moved by what the user adds or takes off.
+    Shifted(ZonedDateTime),
 }
 
 /// The date `arguments` give `reminder`, at `now_ms`.
@@ -26,7 +31,10 @@ pub(super) enum NewDate {
 /// [`RemindersError::Unchanged`] or [`RemindersError::NoNewDate`] when the
 /// user's words give no date and the model wrote none,
 /// [`RemindersError::Relative`] when they add time to a timer or take some
-/// off, and the errors of a date the model wrote wrong.
+/// off without saying how much for sure, [`RemindersError::Repeats`] when they
+/// do so to a reminder that repeats, [`RemindersError::Rung`] when the timer
+/// has rung, [`RemindersError::NothingLeft`] when they take
+/// off more than is left, and the errors of a date the model wrote wrong.
 pub(super) fn new_date(
     reminder: &Reminder,
     arguments: &UpdateArgs,
@@ -34,6 +42,15 @@ pub(super) fn new_date(
 ) -> Result<NewDate, RemindersError> {
     let at = arguments.at.as_deref().map(model::parse_at);
     let said = arguments.said();
+    // The window, which has no such field, may set any reminder again.
+    let words = arguments.day_said.is_some() || arguments.time_said.is_some();
+    if words
+        && (said.has_time() || at.is_some())
+        && reminder.is_a_timer()
+        && store::next_ms(reminder)?.is_none()
+    {
+        return Err(RemindersError::Rung);
+    }
     if said.is_absent() {
         return Ok(match at.transpose()? {
             Some(at) => NewDate::At(at),
@@ -43,13 +60,23 @@ pub(super) fn new_date(
     let zone = arguments.time_zone.as_ref().unwrap_or(&reminder.time_zone);
     let now = model::local(now_ms, zone)?;
     let once = arguments.repeat.unwrap_or(reminder.repeat) == Repeat::Once;
+    if let Some(shift) = said.shift(now.day()) {
+        return if once {
+            shifted(reminder, shift, &now)
+        } else {
+            Err(RemindersError::Repeats)
+        };
+    }
     // The stored text or the new one: a timer renamed stays one.
     let timer = std::iter::once(&reminder.text)
         .chain(&arguments.text)
         .find(|text| said.names_a_timer(text));
+    if timer.is_some() && said.adds_or_removes() {
+        return Err(RemindersError::Relative);
+    }
     if once && let Some(text) = timer {
-        if said.adds_or_removes() {
-            return Err(RemindersError::Relative);
+        if let Some(ends) = said.replaced(&now) {
+            return Ok(NewDate::Counted(ends));
         }
         let written = at.as_ref().and_then(|at| at.as_ref().ok()).copied();
         if let Some(ends) = said
@@ -78,4 +105,34 @@ pub(super) fn new_date(
         return Err(RemindersError::NoNewDate);
     }
     Ok(NewDate::Kept)
+}
+
+/// When `reminder` rings once moved by `shift`, to the second: the model read
+/// its end to the minute, or an older one (JAR-526). One that has rung counts
+/// from `now`.
+fn shifted(
+    reminder: &Reminder,
+    shift: Shift,
+    now: &ZonedDateTime,
+) -> Result<NewDate, RemindersError> {
+    let rings = store::next_ms(reminder)?
+        .map(|next| {
+            model::local(
+                next,
+                now.time_zone().iana_name().unwrap_or(&reminder.time_zone),
+            )
+        })
+        .transpose()?
+        .filter(|rings| rings > now);
+    let from = rings.as_ref().unwrap_or(now);
+    let moved = if shift.less {
+        from.checked_sub(shift.length)
+    } else {
+        from.checked_add(shift.length)
+    };
+    moved
+        .ok()
+        .filter(|moved| moved > now)
+        .map(NewDate::Shifted)
+        .ok_or(RemindersError::NothingLeft)
 }

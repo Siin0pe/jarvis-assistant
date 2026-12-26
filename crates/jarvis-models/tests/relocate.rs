@@ -15,10 +15,16 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use jarvis_models::{DiskModelsLocation, FreeSpace};
-use jarvis_protocol::{ModelsFolderCopy, ModelsFolderFailure, ModelsRelocation};
+use jarvis_models::{CurrentFolder, DefaultFolder, DiskModelsLocation, FreeSpace};
+use jarvis_protocol::{
+    ModelsFolderCopy, ModelsFolderFailure, ModelsRelocation, PreviousModelsFolder,
+};
 use support::{disk_location, write};
 use tokio_util::sync::CancellationToken;
+
+fn previous_folder(path: &Path) -> PreviousModelsFolder {
+    PreviousModelsFolder::parse(&path.to_string_lossy()).unwrap()
+}
 
 fn tree(root: &Path) -> Vec<(String, Vec<u8>)> {
     let mut found = Vec::new();
@@ -159,8 +165,12 @@ async fn a_full_disk_and_a_protected_folder_are_refused_before_copying() {
     let chosen = temp.path().join("disk");
     write(&current.join("model.gguf"), b"0123456789");
     let full: FreeSpace = Arc::new(|_: &Path| Some(10));
-    let location = DiskModelsLocation::new(current.clone(), default.clone(), vec![data.clone()])
-        .with_free_space(full);
+    let location = DiskModelsLocation::new(
+        CurrentFolder::new(current.as_path()),
+        DefaultFolder::new(default.as_path()),
+        vec![data.clone()],
+    )
+    .with_free_space(full);
 
     let checked = location.check(Some(chosen.to_str().unwrap())).await;
     assert_eq!(checked.failure, Some(ModelsFolderFailure::DiskFull));
@@ -232,7 +242,7 @@ async fn the_previous_folder_loses_only_the_files_identical_in_the_new_one() {
     write(&previous.join(".lock"), b"held");
     let location = disk_location(&current, &current, &[]);
 
-    location.cleanup(&previous.to_string_lossy()).await.unwrap();
+    location.cleanup(&previous_folder(&previous)).await.unwrap();
     assert!(!previous.join("same.gguf").exists());
     assert!(previous.join("changed.gguf").exists());
     assert!(previous.join("extra.txt").exists());
@@ -243,7 +253,7 @@ async fn the_previous_folder_loses_only_the_files_identical_in_the_new_one() {
     let empty = temp.path().join("empty-old").join("models");
     write(&empty.join("same.gguf"), b"same");
     write(&empty.join(".lock"), b"");
-    location.cleanup(&empty.to_string_lossy()).await.unwrap();
+    location.cleanup(&previous_folder(&empty)).await.unwrap();
     assert!(!empty.exists(), "the emptied previous folder stays");
 }
 
@@ -256,7 +266,7 @@ async fn a_previous_folder_overlapping_the_current_one_is_refused() {
     write(&previous.join("same.gguf"), b"same");
     let location = disk_location(&current, &current, &[]);
     let error = location
-        .cleanup(&previous.to_string_lossy())
+        .cleanup(&previous_folder(&previous))
         .await
         .unwrap_err();
     assert_eq!(error.failure, ModelsFolderFailure::Folder);
@@ -342,8 +352,12 @@ async fn only_the_missing_files_need_room() {
     write(&current.join("there.gguf"), b"0123456789");
     write(&current.join("missing.gguf"), b"012");
     write(&chosen.join("Jarvis/models/there.gguf"), b"0123456789");
-    let location = DiskModelsLocation::new(current.clone(), current, Vec::new())
-        .with_free_space(Arc::new(|_: &Path| Some(jarvis_models::RESERVE + 3)));
+    let location = DiskModelsLocation::new(
+        CurrentFolder::new(current.as_path()),
+        DefaultFolder::new(current),
+        Vec::new(),
+    )
+    .with_free_space(Arc::new(|_: &Path| Some(jarvis_models::RESERVE + 3)));
 
     let checked = location.check(Some(chosen.to_str().unwrap())).await;
 
@@ -359,11 +373,11 @@ async fn a_previous_folder_deleted_by_hand_is_done_an_absent_disk_is_not() {
     let location = disk_location(&current, &current, &[]);
 
     let deleted = temp.path().join("Jarvis").join("models");
-    location.cleanup(deleted.to_str().unwrap()).await.unwrap();
+    location.cleanup(&previous_folder(&deleted)).await.unwrap();
 
     let unplugged = temp.path().join("disk").join("Jarvis").join("models");
     let error = location
-        .cleanup(unplugged.to_str().unwrap())
+        .cleanup(&previous_folder(&unplugged))
         .await
         .unwrap_err();
     assert_eq!(error.failure, ModelsFolderFailure::Folder);
@@ -412,7 +426,7 @@ async fn the_jarvis_folder_left_empty_goes_with_the_old_models() {
     let location = disk_location(&current, &default, &[]);
 
     for previous in [&alone, &beside, &default] {
-        location.cleanup(&previous.to_string_lossy()).await.unwrap();
+        location.cleanup(&previous_folder(previous)).await.unwrap();
         assert!(!previous.exists(), "{}", previous.display());
     }
 
@@ -438,10 +452,32 @@ async fn a_jarvis_link_above_the_old_models_stays() {
     let location = disk_location(&current, &current, &[]);
 
     location
-        .cleanup(&link.join("models").to_string_lossy())
+        .cleanup(&previous_folder(&link.join("models")))
         .await
         .unwrap();
 
     assert!(!real.join("models").exists());
     assert!(fs::symlink_metadata(&link).is_ok(), "the user's link");
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn a_linked_previous_folder_written_with_a_trailing_slash_is_refused() {
+    let temp = tempfile::tempdir().unwrap();
+    let current = temp.path().join("new").join("Jarvis").join("models");
+    write(&current.join("same.gguf"), b"same");
+    let real = temp.path().join("real");
+    write(&real.join("same.gguf"), b"same");
+    let link = temp.path().join("models");
+    std::os::unix::fs::symlink(&real, &link).unwrap();
+    let location = disk_location(&current, &current, &[]);
+
+    for suffix in ["/", "/."] {
+        let written = format!("{}{suffix}", link.display());
+        let previous = PreviousModelsFolder::parse(&written).unwrap();
+        let error = location.cleanup(&previous).await.unwrap_err();
+        assert_eq!(error.failure, ModelsFolderFailure::Symlink, "{suffix}");
+    }
+
+    assert!(real.join("same.gguf").exists(), "the linked file");
 }

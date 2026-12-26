@@ -166,7 +166,7 @@ pub(super) fn assess(
         confirm_reason(&call, policy)
     };
     // The tool's permission (ADR-0084): « Demander » set by the user asks,
-    // « Toujours » or a rule on this precise value runs, and with neither
+    // « Toujours » runs, and with neither
     // the tool keeps its default: it asks when it has a reason to.
     let asked_by_rule = effect == Some(Decision::Ask);
     let needs_validation = reason.is_some_and(PermissionReason::this_time_only)

@@ -2,7 +2,6 @@
 import type { ConnectionFailure } from "./ConnectionFailure";
 import type { ConnectionId } from "./ConnectionId";
 import type { MemoryId } from "./MemoryId";
-import type { Mib } from "./Mib";
 import type { ModelProfileId } from "./ModelProfileId";
 import type { ModelsFolderFailure } from "./ModelsFolderFailure";
 import type { ModelsFolderProblem } from "./ModelsFolderProblem";
@@ -114,19 +113,7 @@ path: string, } | { "code": "split_gguf",
 /**
  * The file the user chose.
  */
-path: string, } | { "code": "model_too_large", 
-/**
- * The file the user chose.
- */
-path: string, 
-/**
- * The file's size, in MiB.
- */
-sizeMib: Mib, 
-/**
- * The largest file the card holds, in MiB.
- */
-maxMib: Mib, } | { "code": "voice_unavailable", 
+path: string, } | { "code": "voice_unavailable", 
 /**
  * Why, for the user.
  */

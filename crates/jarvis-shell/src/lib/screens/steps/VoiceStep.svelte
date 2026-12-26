@@ -290,12 +290,12 @@
   }
 
   .group + .group {
-    margin-top: var(--space-28);
+    margin-top: var(--space-24);
   }
 
   legend {
     padding: 0;
-    margin-bottom: var(--space-10);
+    margin-bottom: var(--space-8);
     font-size: var(--text-body);
     font-weight: var(--weight-semibold);
     color: var(--color-text);
@@ -308,7 +308,7 @@
 
   .language {
     min-height: var(--target-min);
-    padding: 0 var(--space-20);
+    padding: 0 var(--space-16);
     border: var(--stroke-hairline) solid var(--color-line-faint);
     border-radius: var(--radius);
     background: transparent;
@@ -389,7 +389,7 @@
 
   .state {
     margin-left: auto;
-    font-size: var(--text-caption);
+    font-size: var(--text-small);
     color: var(--color-text-muted);
   }
 
@@ -404,7 +404,7 @@
   .hint,
   .note {
     margin: var(--space-12) 0 0;
-    font-size: var(--text-caption);
+    font-size: var(--text-small);
     line-height: var(--leading-list);
     color: var(--color-text-muted);
   }
@@ -421,7 +421,7 @@
   .problem {
     max-width: 560px;
     margin: var(--space-12) 0 0;
-    font-size: var(--text-caption);
+    font-size: var(--text-small);
     color: var(--color-danger);
   }
 </style>

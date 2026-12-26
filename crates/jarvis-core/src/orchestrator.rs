@@ -60,7 +60,7 @@ mod voices;
 mod wait;
 
 pub use config::OrchestratorConfig;
-pub use ports::{BetweenAnswers, Cards, OrchestratorPorts, Profiles, SpokenAnswer};
+pub use ports::{AddedProfile, BetweenAnswers, Cards, OrchestratorPorts, Profiles, SpokenAnswer};
 use running::{Running, Slot};
 pub(crate) use spoken_question::said_whole;
 use state::Shared;

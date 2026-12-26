@@ -3,7 +3,6 @@
 // updates. Part of `texts`.
 
 import type { SettingsSection } from "../nav/screen";
-import type { Decision } from "../protocol/Decision";
 import type { DisplayMode } from "../protocol/DisplayMode";
 import type { FunctionBar } from "../protocol/FunctionBar";
 import type { ModelsFolderFailure } from "../protocol/ModelsFolderFailure";
@@ -421,18 +420,8 @@ export const settings = {
     },
   },
   permissions: {
-    effects: {
-      allow: "Toujours autorisé",
-      deny: "Toujours refusé",
-      ask: "Toujours demandé",
-    } satisfies Record<Decision, string>,
-    /** A rule of a tool on one value: « Toujours autorisé pour D:\Projets ». */
-    valueRule: (effect: string, value: string) => `${effect} pour ${value}`,
     remove: "Retirer",
-    /** Names the button for a screen reader: « Retirer la règle paul@… ». */
-    removeRule: (what: string) => `Retirer la règle ${what}`,
     removeFolder: (folder: string) => `Retirer le dossier ${folder}`,
-    removed: (what: string) => `Règle retirée : ${what}.`,
     foldersTitle: "Accès aux dossiers",
     forbiddenTitle: "Interdits",
     forbiddenHelp: "Toujours refusés.",

@@ -15,7 +15,7 @@ export const LAYOUT = {
   coreSize: SIZE,
   /** The panels' top, their distance from the window's sides, and their width. */
   panelTop: 196,
-  panelMargin: 56,
+  panelMargin: 48,
   panelWidth: 320,
 } as const;
 
@@ -37,7 +37,7 @@ export interface Link {
 /**
  * The link to the panel on `side`, for a window `width` px wide and a panel
  * starting at `panelTop` px in the layer. `null` when the panel's inner edge
- * reaches past the dot on the core (`width / 2 - 376 < 208`).
+ * reaches past the dot on the core (`width / 2 - 368 < 208`).
  */
 export function linkPoints(side: "left" | "right", width: number, panelTop: number = LAYOUT.panelTop): Link | null {
   const centre = width / 2;

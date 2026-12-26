@@ -108,7 +108,7 @@ pub trait SettingsStore: Send + Sync {
         &self,
         folder: Option<&crate::ModelsFolder>,
         destination: &crate::ModelsPath,
-        previous: Option<&crate::ModelsPath>,
+        previous: Option<&crate::PreviousModelsFolder>,
     ) -> Result<(), StoreError>;
 
     /// Removes `previousModelsFolder` once its cleanup succeeded, when the
@@ -118,7 +118,10 @@ pub trait SettingsStore: Send + Sync {
     /// # Errors
     ///
     /// [`StoreError::Write`] when the file cannot be read or written.
-    fn clear_previous_models_folder(&self, previous: &crate::ModelsPath) -> Result<(), StoreError>;
+    fn clear_previous_models_folder(
+        &self,
+        previous: &crate::PreviousModelsFolder,
+    ) -> Result<(), StoreError>;
 }
 
 /// Where the core's `PermissionGate` records the permission

@@ -50,6 +50,7 @@ mod tests {
         Window {
             id,
             app: AppName::Program(program.to_owned()),
+            described: None,
             program: program.to_owned(),
             title: program.to_owned(),
             place: screen.map_or(Place::Minimized, |screen| Place::OnScreen {

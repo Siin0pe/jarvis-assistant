@@ -21,6 +21,6 @@
   pre {
     margin: 0;
     padding: 1rem;
-    font-size: 0.75rem;
+    font-size: var(--text-micro);
   }
 </style>

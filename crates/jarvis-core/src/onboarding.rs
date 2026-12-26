@@ -153,10 +153,11 @@ impl Onboarding {
     }
 
     /// Applies what the machine read decides beyond the journey's state:
-    /// the largest model file the user may bring (`profiles`), and on a
-    /// first launch the recognition model recommended for the processor,
-    /// put in the settings through `orchestrator` so it downloads with the
-    /// journey's other models (ADR-0114).
+    /// the card's video memory (`profiles`, for context sizing and the
+    /// brought-model warning), and on a first launch the recognition model
+    /// recommended for the processor, put in the settings through
+    /// `orchestrator` so it downloads with the journey's other models
+    /// (ADR-0114).
     pub async fn apply_machine(&self, profiles: &ProfileManager, orchestrator: &Orchestrator) {
         let machine = self.journey.lock().machine.clone();
         profiles.card_memory(
@@ -165,7 +166,6 @@ impl Onboarding {
                 .and_then(|machine| machine.card.as_ref())
                 .and_then(|card| card.vram_total_mib),
         );
-        profiles.limit_brought_model(machine.and_then(|machine| machine.brought_model_max_mib));
         if let Some(model) = self.first_launch_recognition()
             && let CommandOutcome::Rejected { error } =
                 orchestrator.preselect_recognition(model).await

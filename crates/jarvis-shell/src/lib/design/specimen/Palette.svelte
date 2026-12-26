@@ -7,7 +7,7 @@
   const groups: { name: string; tokens: string[] }[] = [
     {
       name: "Surfaces",
-      tokens: ["bg", "surface", "surface-raised", "bg-glow-center", "bg-glow-mid", "panel-glass", "scrim"],
+      tokens: ["bg", "surface", "surface-raised", "bg-glow-center", "bg-glow-mid", "scrim"],
     },
     { name: "Texte", tokens: ["text", "text-soft", "text-muted"] },
     {
@@ -85,7 +85,7 @@
   li {
     display: grid;
     grid-template-columns: 28px minmax(0, 1fr);
-    column-gap: var(--space-10);
+    column-gap: var(--space-8);
     align-items: center;
   }
 
@@ -104,9 +104,9 @@
   .sample {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--space-14);
-    margin: var(--space-20) 0 0;
-    padding: var(--space-12) var(--space-14);
+    gap: var(--space-12);
+    margin: var(--space-16) 0 0;
+    padding: var(--space-12);
     background: var(--color-surface-raised);
   }
 </style>

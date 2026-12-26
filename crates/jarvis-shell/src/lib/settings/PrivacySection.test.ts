@@ -47,7 +47,7 @@ function button(root: HTMLElement, name: string): HTMLButtonElement {
 
 const SETTINGS: PermissionSettings = {
   revision: 7,
-  rules: [{ tool: "mail.send", argument: "/to", pattern: "paul@exemple.fr", effect: "allow" }],
+  rules: [{ tool: "mail.send", effect: "allow" }],
   protectedFolders: ["/etc", "/home/lea/.ssh"],
   forbiddenFolders: ["/home/lea/Banque"],
 };

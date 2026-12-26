@@ -23,8 +23,6 @@ use support::{ran, settings, setup_with};
 async fn refused_at_once(tool: &str, arguments: &str) -> (Vec<String>, String) {
     let allow = PermissionRule {
         tool: tool.to_owned(),
-        argument: None,
-        pattern: None,
         effect: Decision::Allow,
     };
     let s = setup_with(

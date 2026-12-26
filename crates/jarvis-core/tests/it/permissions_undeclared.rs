@@ -64,8 +64,6 @@ async fn an_undeclared_tool_never_runs_whatever_its_permission() {
 async fn a_rule_that_allows_it_does_not_make_it_run() {
     let allow = PermissionRule {
         tool: "files.wipe".to_owned(),
-        argument: None,
-        pattern: None,
         effect: Decision::Allow,
     };
     never_runs(PermissionSettings {

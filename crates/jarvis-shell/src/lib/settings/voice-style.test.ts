@@ -44,7 +44,7 @@ describe("the voice section's microphone layout", () => {
   it("wraps long direct microphone button labels with vertical padding", () => {
     const button = declarations(processedMicrophone, ".processed :global(button)");
     expect(button["max-width"]).toBe("100%");
-    expect(button["padding-block"]).toBe("var(--space-6)");
+    expect(button["padding-block"]).toBe("var(--space-4)");
     expect(button["white-space"]).toBe("normal");
     expect(button["overflow-wrap"]).toBe("anywhere");
   });

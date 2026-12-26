@@ -139,7 +139,7 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-8);
-    padding: var(--space-16) var(--space-18);
+    padding: var(--space-16);
     border: var(--stroke-hairline) solid var(--color-line-faint);
     border-radius: var(--radius);
     background: var(--color-surface-raised);
@@ -157,7 +157,7 @@
   }
 
   .say {
-    font-size: var(--text-section);
+    font-size: var(--text-body);
     font-weight: var(--weight-medium);
   }
 

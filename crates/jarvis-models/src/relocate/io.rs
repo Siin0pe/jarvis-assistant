@@ -8,6 +8,8 @@ use std::path::{Path, PathBuf};
 use jarvis_protocol::{ModelsFolder, ModelsFolderError, ModelsFolderFailure};
 use sha2::{Digest as _, Sha256};
 
+use super::folders::{DefaultFolder, Destination, DestinationFile, PreviousFile};
+
 /// The block read and written at a time, as the download's disk side uses
 /// (1 MiB).
 pub(super) const CHUNK_BYTES: usize = 1024 * 1024;
@@ -33,11 +35,11 @@ pub(super) struct Tree {
 impl Tree {
     /// The bytes still to copy into `target`: the files it holds with the
     /// same size are compared there, and take no more room.
-    pub(super) fn missing_from(&self, target: &Path) -> u64 {
+    pub(super) fn missing_from(&self, target: &Destination) -> u64 {
         self.entries
             .iter()
             .filter(|entry| {
-                !fs::symlink_metadata(target.join(&entry.relative))
+                !fs::symlink_metadata(target.file(&entry.relative).path())
                     .is_ok_and(|meta| meta.is_file() && meta.len() == entry.size)
             })
             .map(|entry| entry.size)
@@ -60,7 +62,15 @@ pub(super) fn folder(path: &Path, reason: impl std::fmt::Display) -> ModelsFolde
     )
 }
 
-pub(super) fn remove_if_present(path: &Path) -> Result<(), ModelsFolderError> {
+pub(super) fn remove_destination_file(file: &DestinationFile) -> Result<(), ModelsFolderError> {
+    remove_if_present(file.path())
+}
+
+pub(super) fn remove_previous_file(file: &PreviousFile) -> Result<(), ModelsFolderError> {
+    remove_if_present(file.path())
+}
+
+fn remove_if_present(path: &Path) -> Result<(), ModelsFolderError> {
     match fs::remove_file(path) {
         Ok(()) => Ok(()),
         Err(err) if err.kind() == io::ErrorKind::NotFound => Ok(()),
@@ -151,8 +161,8 @@ pub(super) fn lock_source(current: &Path) -> Result<File, ModelsFolderError> {
     }
 }
 
-pub(super) fn create_target(target: &Path) -> Result<(), ModelsFolderError> {
-    fs::create_dir_all(target).map_err(|err| failure_io(target, &err))
+pub(super) fn create_target(target: &Destination) -> Result<(), ModelsFolderError> {
+    fs::create_dir_all(target.path()).map_err(|err| failure_io(target.path(), &err))
 }
 
 pub(super) fn hash_file(path: &Path) -> Result<[u8; 32], ModelsFolderError> {
@@ -171,10 +181,15 @@ pub(super) fn hash_file(path: &Path) -> Result<[u8; 32], ModelsFolderError> {
     Ok(hasher.finalize().into())
 }
 
-pub(super) fn target(default: &Path, chosen: Option<&str>) -> Result<PathBuf, &'static str> {
+pub(super) fn target(
+    default: &DefaultFolder,
+    chosen: Option<&str>,
+) -> Result<Destination, &'static str> {
     match chosen {
-        None => Ok(default.to_path_buf()),
-        Some(chosen) => ModelsFolder::for_chosen(chosen).map(|folder| folder.path().to_path_buf()),
+        None => Ok(default.as_destination()),
+        Some(chosen) => {
+            ModelsFolder::for_chosen(chosen).map(|folder| Destination::new(folder.path()))
+        }
     }
 }
 

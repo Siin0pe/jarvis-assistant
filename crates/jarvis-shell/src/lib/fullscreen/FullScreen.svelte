@@ -19,6 +19,7 @@
   import SourcesPanel from "./panels/SourcesPanel.svelte";
   import { sourcesOf, type Source } from "./panels/sources";
   import { LAYOUT, LINK_DROP, linkPoints, type Link } from "./links";
+  import { NARROW_PANELS, type NarrowCore } from "./stage";
 
   let {
     store,
@@ -27,6 +28,7 @@
     panelTop = LAYOUT.panelTop,
     panelMaxHeight = null,
     hideActivity = false,
+    narrowCore = null,
   }: {
     store: HudStore;
     /** When the screen opened, on the store's clock; now when not given. */
@@ -43,6 +45,8 @@
     panelMaxHeight?: number | null;
     /** Hides the Activity panel while recent exchanges are recalled in its place. */
     hideActivity?: boolean;
+    /** The core's own place when the layer is not scaled (`stage.ts`). */
+    narrowCore?: NarrowCore | null;
   } = $props();
 
   const activity = $derived(activityRows(store.state.turn, store.state.settings?.language));
@@ -153,8 +157,8 @@
   style:--core-top="{LAYOUT.coreTop}px"
   style:--panel-top="{panelTop}px"
   style:--panel-max-height={panelMaxHeight === null ? null : `${panelMaxHeight}px`}
-  style:--panel-margin="{LAYOUT.panelMargin}px"
-  style:--panel-width="{LAYOUT.panelWidth}px"
+  style:--panel-margin="{narrowCore === null ? LAYOUT.panelMargin : NARROW_PANELS.margin}px"
+  style:--panel-width="{narrowCore === null ? LAYOUT.panelWidth : NARROW_PANELS.width}px"
 >
   <svg
     class="links"
@@ -169,9 +173,12 @@
   <div
     class="core"
     style:opacity={entry.core}
-    style:transform={entry.core === 1
-      ? null
-      : `translateX(-50%) scale(${0.82 + 0.18 * entry.core}) rotate(${-20 * (1 - entry.core)}deg)`}
+    style:top={narrowCore === null ? null : `${narrowCore.top}px`}
+    style:transform={narrowCore !== null
+      ? `translateX(-50%) scale(${narrowCore.scale})`
+      : entry.core === 1
+        ? null
+        : `translateX(-50%) scale(${0.82 + 0.18 * entry.core}) rotate(${-20 * (1 - entry.core)}deg)`}
   >
     <CentralCore {store} />
   </div>
@@ -215,6 +222,7 @@
     left: 50%;
     top: var(--core-top);
     transform: translateX(-50%);
+    transform-origin: 50% 0;
   }
   .links {
     position: absolute;
@@ -235,8 +243,13 @@
     position: absolute;
     top: var(--panel-top);
     width: var(--panel-width);
+    display: flex;
+    flex-direction: column;
     max-height: var(--panel-max-height, none);
-    overflow: hidden auto;
+  }
+  /* A panel past its room keeps its frame and scrolls inside it. */
+  .side > :global(*) {
+    min-height: 0;
   }
   .left {
     left: var(--panel-margin);

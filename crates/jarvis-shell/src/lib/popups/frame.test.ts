@@ -49,7 +49,7 @@ describe("PopupFrame", () => {
   });
 
   it("puts the eyebrow above the heading, and a side card at the top asked for", () => {
-    const root = frame({ placement: "side", top: 470, corners: "two", eyebrow: "Documents Office" });
+    const root = frame({ placement: "side", top: 470, eyebrow: "Documents Office" });
     const heading = find(root, "h2");
     // Above the heading's line, which also holds `PopupWeb`'s badge.
     const eyebrow = find(root, ".eyebrow");
@@ -57,7 +57,6 @@ describe("PopupFrame", () => {
     expect(eyebrow.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     const dialog = find<HTMLDialogElement>(root, "dialog");
     expect(dialog.style.getPropertyValue("--popup-top")).toBe("470px");
-    expect(dialog.querySelectorAll(".corner")).toHaveLength(2);
   });
 
   it("has no description without a privacy line", () => {
@@ -145,9 +144,9 @@ describe("PopupFrame", () => {
     expect(style).toContain("translateY(7px)");
   });
 
-  it("draws the bracket corners on the side only", () => {
-    expect(frame({ placement: "side" }).querySelectorAll(".corner")).toHaveLength(4);
-    expect(frame({ placement: "orb" }).querySelectorAll(".corner")).toHaveLength(0);
+  it("frames the side card only", () => {
+    expect(frame({ placement: "side" }).querySelector("dialog.chamfered")).not.toBeNull();
+    expect(frame({ placement: "orb" }).querySelector("dialog.chamfered")).toBeNull();
   });
 
   it("puts the close button and the privacy line in its aside panel, at the center", () => {

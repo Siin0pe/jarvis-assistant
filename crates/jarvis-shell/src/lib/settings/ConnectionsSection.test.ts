@@ -176,7 +176,7 @@ describe("connections in « Fonctions »", () => {
       type: "permission.update",
       settings: {
         revision: 2,
-        rules: [{ tool: "events.create", argument: null, pattern: null, effect: "allow" }],
+        rules: [{ tool: "events.create", effect: "allow" }],
         protectedFolders: [],
         forbiddenFolders: [],
       },

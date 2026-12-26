@@ -47,7 +47,7 @@
   }
 
   .name {
-    font-size: var(--text-section);
+    font-size: var(--text-body);
     font-weight: var(--weight-semibold);
     line-height: var(--leading-title);
   }

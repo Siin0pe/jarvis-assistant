@@ -23,6 +23,10 @@ parking_lot = { workspace = true, optional = true }
 semver.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+# « minuttes » is « minutes », « vingt et une » is 21, in the user's words for
+# a length of time (JAR-526).
+strsim.workspace = true
+text2num.workspace = true
 thiserror.workspace = true
 tokio = { workspace = true, features = ["sync"] }
 tokio-util.workspace = true
