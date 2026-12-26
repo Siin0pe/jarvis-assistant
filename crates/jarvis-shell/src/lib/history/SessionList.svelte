@@ -120,9 +120,12 @@
     flex: 1;
     min-height: 0;
     overflow-y: auto;
-    /* Room for the focus ring of the entries. */
-    padding: var(--space-4);
+    /* Room for the focus ring of the entries, and under the last one for the
+       fade, so an entry at the list's end is never faded. */
+    padding: var(--space-4) var(--space-4) var(--space-32);
     margin: 0 calc(-1 * var(--space-4));
+    scroll-padding-bottom: var(--space-32);
+    mask-image: linear-gradient(to bottom, black calc(100% - var(--space-32)), transparent);
   }
 
   h2 {
