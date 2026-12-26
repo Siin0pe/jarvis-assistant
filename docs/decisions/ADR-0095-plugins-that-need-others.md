@@ -1,6 +1,6 @@
 # ADR-0095: A plugin names the plugins it needs, turned on and off with it
 
-- Status: Proposed
+- Status: Proposed, « Fonctions » confirmation superseded by [ADR-0157](ADR-0157-turn-off-plugin-without-confirmation.md)
 - Date: 2026-12-13
 - Ticket: JAR-403
 

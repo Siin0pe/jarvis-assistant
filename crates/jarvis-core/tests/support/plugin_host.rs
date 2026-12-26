@@ -81,6 +81,15 @@ pub(crate) fn setup(
     plugins: Vec<BuiltinPlugin>,
     store: FakePluginStore,
 ) -> Setup {
+    setup_in(Lang::Fr, launcher, plugins, store)
+}
+
+pub(crate) fn setup_in(
+    language: Lang,
+    launcher: Arc<FakeLauncher>,
+    plugins: Vec<BuiltinPlugin>,
+    store: FakePluginStore,
+) -> Setup {
     let registry = Arc::new(ToolRegistry::new(launcher.clone()));
     let engine: Arc<dyn Engine> = Arc::new(AgentLoop::new(
         model(Vec::new()),
@@ -100,7 +109,7 @@ pub(crate) fn setup(
         registry.clone(),
         bus.clone(),
         store.clone(),
-        Lang::Fr,
+        language,
         voice_output,
         plugins,
     );

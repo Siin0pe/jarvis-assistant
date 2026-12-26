@@ -10,8 +10,9 @@
   // the user changes it, here. Under a tool, its rules on one of its values
   // (`permissions.toml`), each taken off with « Retirer ». The core turns on
   // what a plugin needs with it, and off what needs a plugin
-  // turned off (ADR-0095): the page says the first, and asks first for the
-  // second. The connections of `connection.list` follow the plugins
+  // turned off (ADR-0095, ADR-0157): the page says the first, and sends
+  // `plugin.disable` straight away while the core publishes a notice when
+  // dependent plugins were stopped too. The connections of `connection.list` follow the plugins
   // (ADR-0102), each with its state from the store; « Ajouter une
   // connexion » opens the window that adds one, whose « Essayer » leaves for
   // the conversation.
@@ -37,7 +38,7 @@
   import { connectionRefusal, current, isConnected } from "./connections";
   import FunctionCard from "./FunctionCard.svelte";
   import FunctionList from "./FunctionList.svelte";
-  import { alsoOff, alsoOn, drawnState, isOn, pluginRefusal } from "./functions";
+  import { alsoOn, drawnState, isOn, pluginRefusal } from "./functions";
   import { accepted, refusalText, withoutRule } from "./permissions";
   import { allAsked, withLevel } from "./tools";
 
@@ -84,8 +85,6 @@
   let sending = $state<Record<PluginId, boolean>>({});
   let asked = $state<Record<PluginId, Asked>>({});
   let refusals = $state<Record<PluginId, string>>({});
-  /** The plugin whose switch-off waits for the user: others on need it. */
-  let confirming = $state<PluginId | null>(null);
   /** A permission change is on its way to the core. */
   let busy = $state(false);
   let notice: { text: string; problem: boolean } | null = $state(null);
@@ -205,18 +204,7 @@
     }
   }
 
-  /** A switch moved: turned off at once, unless plugins on need it. */
-  function moved(info: PluginInfo, on: boolean): void {
-    const id = info.manifest.plugin.id;
-    if (!on && alsoOff(info, plugins, onOf).length > 0) {
-      confirming = id;
-      return;
-    }
-    void toggle(id, on);
-  }
-
   async function toggle(pluginId: PluginId, on: boolean): Promise<void> {
-    confirming = null;
     sending[pluginId] = on;
     delete refusals[pluginId];
     let outcome: CommandOutcome | null;
@@ -271,12 +259,11 @@
   /** A switch of the list moved: its function's page shows, to say what follows. */
   function switched(info: PluginInfo, on: boolean): void {
     choose(info.manifest.plugin.id);
-    moved(info, on);
+    void toggle(info.manifest.plugin.id, on);
   }
 
   function choose(id: PluginId | ConnectionId): void {
     chosen = id;
-    confirming = null;
     removing = null;
     notice = null;
   }
@@ -348,15 +335,12 @@
         switching={sending[id] !== undefined}
         refusal={refusals[id] ?? null}
         alsoOn={alsoOn(selected, plugins, onOf)}
-        neededBy={confirming === id ? alsoOff(selected, plugins, onOf) : null}
         settings={permissions.kind === "ready" ? permissions.settings : null}
         permissionsFailed={permissions.kind === "failed"}
         {busy}
         {notice}
         {send}
-        ontoggle={(on) => moved(selected, on)}
-        onconfirmoff={() => void toggle(id, false)}
-        oncanceloff={() => (confirming = null)}
+        ontoggle={(on) => void toggle(id, on)}
         onlevel={(policy: ToolPolicy, wanted: ToolLevel) => void update((s) => withLevel(s, policy, wanted))}
         onallask={(policies: ToolPolicy[]) => void update((s) => allAsked(s, policies))}
         onremoverule={(index: number, value: string) =>
