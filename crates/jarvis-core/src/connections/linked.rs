@@ -25,6 +25,9 @@ impl Inner {
             .map(|account| LinkableAccount {
                 id: account.id,
                 name: account.name,
+                recorded: entries
+                    .values()
+                    .any(|entry| entry.connection.url == account.url),
             })
             .collect()
     }

@@ -43,7 +43,7 @@ const NOT_GIVEN: &str = "Not run: the user gave no such address, and one is neve
      address.";
 
 /// What the model reads for a person's address nobody gave.
-const NOBODY_GAVE: &str = "Not run: an email address in the arguments was given by nobody, and one \
+const NOBODY_GAVE: &str = "Not run: an e-mail address in the arguments was given by nobody, and one \
      is never guessed. Nothing was written or sent. Ask the user for the address, or find it \
      with a tool that reads their mails or events.";
 

@@ -30,7 +30,6 @@
     oncancelremove,
     onlevel,
     onallask,
-    onremoverule,
     onretry,
   }: {
     /** The connection and its last state. */
@@ -54,7 +53,6 @@
     oncancelremove: () => void;
     onlevel: (policy: ToolPolicy, wanted: ToolLevel) => void;
     onallask: (policies: ToolPolicy[]) => void;
-    onremoverule: (index: number, value: string) => Promise<boolean>;
     onretry: () => void;
   } = $props();
 
@@ -122,7 +120,7 @@
     {#if manyTools !== null}
       <p class="note" role="status">{manyTools}</p>
     {/if}
-    <ToolList {tools} {settings} {permissionsFailed} {busy} {notice} {onlevel} {onallask} {onremoverule} {onretry} />
+    <ToolList {tools} {settings} {permissionsFailed} {busy} {notice} {onlevel} {onallask} {onretry} />
   {:else}
     <p class="note">{texts.connections.toolsLater}</p>
   {/if}
@@ -130,7 +128,7 @@
 
 <style>
   .head {
-    padding-bottom: var(--space-20);
+    padding-bottom: var(--space-16);
     border-bottom: var(--stroke-hairline) solid var(--color-line-faint);
   }
 
@@ -143,20 +141,20 @@
   }
 
   h3 {
-    font-size: var(--text-subtitle);
+    font-size: var(--text-heading);
     font-weight: var(--weight-semibold);
     line-height: var(--leading-title);
   }
 
   .description {
-    margin-top: var(--space-6);
+    margin-top: var(--space-4);
     font-size: var(--text-body);
     line-height: var(--leading-body);
     color: var(--color-text-soft);
   }
 
   .meta {
-    margin-top: var(--space-6);
+    margin-top: var(--space-4);
     font-size: var(--text-small);
     color: var(--color-text-muted);
   }
@@ -179,7 +177,7 @@
   }
 
   .hint {
-    padding-top: var(--space-10);
+    padding-top: var(--space-8);
     font-size: var(--text-small);
     color: var(--color-accent);
   }
@@ -194,7 +192,7 @@
   .confirm {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--space-10) var(--space-16);
+    gap: var(--space-8) var(--space-16);
     align-items: center;
     justify-content: space-between;
     margin-top: var(--space-16);
@@ -216,12 +214,12 @@
   }
 
   .refusal:not(:empty) {
-    padding-top: var(--space-10);
+    padding-top: var(--space-8);
   }
 
   h4 {
-    margin: var(--space-28) 0 var(--space-10);
-    font-size: var(--text-section);
+    margin: var(--space-24) 0 var(--space-8);
+    font-size: var(--text-body);
     font-weight: var(--weight-semibold);
   }
 

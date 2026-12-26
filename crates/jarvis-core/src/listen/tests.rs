@@ -251,3 +251,33 @@ async fn a_late_tts_ended_after_a_cut_awaits_an_utterance_started_in_the_window(
     assert_eq!(listen.state(), Idle);
     assert_eq!(voice.listen_state(), Idle);
 }
+
+#[tokio::test(start_paused = true)]
+async fn a_delay_past_instant_range_does_not_panic_and_session_end_still_closes() {
+    let (listen, voice, _events) = controller();
+    // Both the maximum wire delay (`2^53 - 1` ms, which overflows Windows's
+    // `Instant`) and `Duration::MAX` (which overflows every OS's `Instant`).
+    for huge in [
+        std::time::Duration::from_millis((1_u64 << 53) - 1),
+        std::time::Duration::MAX,
+    ] {
+        listen.set_timeouts(ListenTimeouts {
+            idle: huge,
+            follow_up: huge,
+            auto_pause: huge,
+            session_end: SESSION_END,
+        });
+        assert_eq!(listen.wake(WakeSource::Shortcut).await, Active);
+        assert!(listen.hears_requests());
+        listen.on_turn_ended().await;
+        assert!(listen.hears_requests());
+
+        tokio::time::advance(SESSION_END + std::time::Duration::from_millis(1)).await;
+        for _ in 0..20 {
+            tokio::task::yield_now().await;
+        }
+        assert_eq!(listen.state(), Idle);
+        assert_eq!(voice.listen_state(), Idle);
+        assert!(listen.take_session_due());
+    }
+}

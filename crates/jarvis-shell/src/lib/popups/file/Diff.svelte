@@ -66,10 +66,10 @@
     grid-template-columns: 34px 14px minmax(0, 1fr);
     box-sizing: border-box;
     height: var(--row);
-    padding: 2px var(--space-14);
+    padding: 2px var(--space-12);
     overflow: hidden;
     font-family: var(--font-mono);
-    font-size: var(--text-caption);
+    font-size: var(--text-small);
     line-height: calc(var(--row) - 4px);
     white-space: pre;
     color: var(--color-text-muted);

@@ -112,7 +112,7 @@
   .search {
     display: flex;
     flex-direction: column;
-    gap: var(--space-6);
+    gap: var(--space-4);
     margin-bottom: var(--space-12);
   }
 
@@ -120,20 +120,23 @@
     flex: 1;
     min-height: 0;
     overflow-y: auto;
-    /* Room for the focus ring of the entries. */
-    padding: var(--space-2);
-    margin: 0 calc(-1 * var(--space-2));
+    /* Room for the focus ring of the entries, and under the last one for the
+       fade, so an entry at the list's end is never faded. */
+    padding: var(--space-4) var(--space-4) var(--space-32);
+    margin: 0 calc(-1 * var(--space-4));
+    scroll-padding-bottom: var(--space-32);
+    mask-image: linear-gradient(to bottom, black calc(100% - var(--space-32)), transparent);
   }
 
   h2 {
-    margin: var(--space-14) var(--space-14) var(--space-4);
+    margin: var(--space-12) var(--space-12) var(--space-4);
     font-size: var(--text-small);
     font-weight: var(--weight-medium);
     color: var(--color-text-muted);
   }
 
   h2:first-child {
-    margin-top: var(--space-6);
+    margin-top: var(--space-4);
   }
 
   ul {
@@ -146,8 +149,8 @@
   .conversation {
     display: flex;
     flex-direction: column;
-    gap: var(--space-2);
-    padding: var(--space-12) var(--space-14);
+    gap: var(--space-4);
+    padding: var(--space-12);
   }
 
   .preview {
@@ -168,7 +171,7 @@
   }
 
   .note {
-    margin: var(--space-12) var(--space-14);
+    margin: var(--space-12);
     font-size: var(--text-small);
     color: var(--color-text-muted);
   }

@@ -8,8 +8,8 @@ use jarvis_core::{EventBus, ModelInstaller, ModelsFolderService};
 use jarvis_protocol::mock::{MockModelStore, MockSettingsStore};
 use jarvis_protocol::{
     Bytes, Command, CommandError, CommandOutcome, ModelsFolderCopy, ModelsFolderDestination,
-    ModelsFolderError, ModelsFolderFailure, ModelsFolderInfo, ModelsFolderProgress, ModelsPath,
-    ModelsRelocation,
+    ModelsFolderError, ModelsFolderFailure, ModelsFolderInfo, ModelsFolderProgress,
+    ModelsRelocation, PreviousModelsFolder,
 };
 use tokio::sync::Notify;
 use tokio_util::sync::CancellationToken;
@@ -48,7 +48,7 @@ impl ModelsRelocation for SlowCleanup {
         Ok(ModelsFolderCopy::Cancelled)
     }
 
-    async fn cleanup(&self, _previous: &str) -> Result<(), ModelsFolderError> {
+    async fn cleanup(&self, _previous: &PreviousModelsFolder) -> Result<(), ModelsFolderError> {
         self.0.notified().await;
         Ok(())
     }
@@ -67,7 +67,7 @@ async fn a_move_waits_for_the_cleanup_the_start_does_not() {
             bus,
             Arc::new(MockModelStore::installed()),
         )),
-        Some(ModelsPath::parse(previous.to_str().unwrap()).unwrap()),
+        Some(PreviousModelsFolder::parse(previous.to_str().unwrap()).unwrap()),
     );
     let refused = |failure| {
         Ok(CommandOutcome::Rejected {

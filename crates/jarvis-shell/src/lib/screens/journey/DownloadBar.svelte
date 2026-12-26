@@ -70,9 +70,9 @@
     flex-wrap: wrap;
     justify-content: space-between;
     align-items: baseline;
-    gap: var(--space-2) var(--space-12);
+    gap: var(--space-4) var(--space-12);
     margin: 0;
-    font-size: var(--text-caption);
+    font-size: var(--text-small);
     line-height: var(--leading-list);
   }
 
@@ -85,11 +85,11 @@
   }
 
   .bar {
-    margin-top: var(--space-10);
+    margin-top: var(--space-8);
   }
 
   .figures {
-    margin-top: var(--space-10);
+    margin-top: var(--space-8);
     color: var(--color-text-soft);
   }
 
@@ -99,7 +99,7 @@
 
   .note {
     margin: var(--space-16) 0 0;
-    font-size: var(--text-caption);
+    font-size: var(--text-small);
     line-height: var(--leading-list);
     color: var(--color-text-soft);
   }

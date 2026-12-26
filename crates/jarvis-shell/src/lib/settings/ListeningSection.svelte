@@ -175,11 +175,11 @@
   .commands {
     display: flex;
     flex-direction: column;
-    gap: var(--space-10);
+    gap: var(--space-8);
   }
 
   .rows {
-    margin-top: var(--space-18);
+    margin-top: var(--space-16);
   }
 
   .note {

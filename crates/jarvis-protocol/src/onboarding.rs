@@ -142,10 +142,6 @@ pub struct MachineState {
     /// The card's video memory is below the smallest tier of the catalogue,
     /// so the smallest runs partly on the processor.
     pub below_smallest_tier: bool,
-    /// The largest GGUF file the user may bring for this card, in MiB: its
-    /// video memory less what the model server leaves free. `None` when the
-    /// card's memory is unknown, and then no size is refused.
-    pub brought_model_max_mib: Option<crate::Mib>,
     /// The recognition model the journey recommends for the processor,
     /// preselected on a first launch (ADR-0114).
     pub recommended_recognition: crate::RecognitionModel,

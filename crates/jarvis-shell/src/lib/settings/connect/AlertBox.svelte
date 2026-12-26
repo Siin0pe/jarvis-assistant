@@ -13,7 +13,7 @@
 
 <style>
   div {
-    padding: var(--space-12) var(--space-14);
+    padding: var(--space-12);
     border: var(--stroke-hairline) solid var(--color-danger);
     background: var(--color-danger-fill);
   }

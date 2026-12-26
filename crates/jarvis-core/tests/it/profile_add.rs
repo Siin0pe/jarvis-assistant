@@ -16,9 +16,10 @@ use std::time::Duration;
 use jarvis_core::{EventBus, ProfileManager, Profiles};
 use jarvis_protocol::mock::{MockModelServer, MockProfileStore};
 use jarvis_protocol::{
-    CUSTOM_PROFILE, CommandError, Lang, ModelFileError, ModelFileHead, ModelFiles, ModelProfile,
-    ModelProfileId, ProfileOrigin,
+    CUSTOM_PROFILE, CommandError, Event, EventEnvelope, Lang, Mib, ModelFileError, ModelFileHead,
+    ModelFiles, ModelProfile, ModelProfileId, NoticeLevel, ProfileOrigin,
 };
+use tokio::sync::broadcast;
 
 /// Reads a model file from the disk, as the models' adapter does: the core
 /// reads it only through this port.
@@ -50,7 +51,9 @@ impl ModelFiles for Disk {
 
 struct Setup {
     manager: ProfileManager,
+    server: Arc<MockModelServer>,
     store: Arc<MockProfileStore>,
+    events: broadcast::Receiver<EventEnvelope>,
     dir: tempfile::TempDir,
 }
 
@@ -78,19 +81,34 @@ fn without_reader() -> Setup {
         }],
         None,
     ));
-    let manager = ProfileManager::new(
-        server,
-        store.clone(),
-        store.saved(),
-        EventBus::new(),
-        Lang::En,
-    )
-    .unwrap();
+    let bus = EventBus::new();
+    let events = bus.subscribe();
+    let manager =
+        ProfileManager::new(server.clone(), store.clone(), store.saved(), bus, Lang::En).unwrap();
     Setup {
         manager,
+        server,
         store,
+        events,
         dir: tempfile::tempdir().unwrap(),
     }
+}
+
+/// The next `profile.changed` or `notice` event on the bus, within 5 s.
+async fn next_outcome(events: &mut broadcast::Receiver<EventEnvelope>) -> Event {
+    tokio::time::timeout(Duration::from_secs(5), async {
+        loop {
+            let envelope = events.recv().await.expect("bus closed");
+            if matches!(
+                envelope.event,
+                Event::ProfileChanged { .. } | Event::Notice { .. }
+            ) {
+                return envelope.event;
+            }
+        }
+    })
+    .await
+    .expect("no profile outcome event")
 }
 
 /// A file of `bytes` in the test's folder.
@@ -115,7 +133,9 @@ async fn a_brought_gguf_becomes_the_custom_profile_read_where_it_is() {
     let s = manager();
     let path = file(s.dir.path(), "mon-modele.gguf", b"GGUF\x03\x00\x00\x00");
 
-    let profile = s.manager.add(&text(&path)).await.unwrap();
+    let added = s.manager.add(&text(&path)).await.unwrap();
+    assert!(!added.exceeds_card);
+    let profile = added.profile;
 
     assert_eq!(profile.name.as_str(), CUSTOM_PROFILE);
     assert_eq!(profile.model, "mon-modele.gguf");
@@ -255,7 +275,7 @@ async fn the_recorded_path_is_canonical_through_dots_and_links() {
     fs::create_dir(&folder).unwrap();
     let dotted = folder.join("..").join("real.gguf");
 
-    let profile = s.manager.add(&text(&dotted)).await.unwrap();
+    let profile = s.manager.add(&text(&dotted)).await.unwrap().profile;
 
     assert_eq!(
         profile.origin.brought_path(),
@@ -271,7 +291,7 @@ async fn the_recorded_path_is_canonical_through_dots_and_links() {
     {
         let link = s.dir.path().join("link.gguf");
         std::os::unix::fs::symlink(&real, &link).unwrap();
-        let profile = s.manager.add(&text(&link)).await.unwrap();
+        let profile = s.manager.add(&text(&link)).await.unwrap().profile;
         // The link's target is what the server will read, never the link.
         assert_eq!(
             profile.origin.brought_path(),
@@ -324,32 +344,163 @@ async fn one_part_of_a_split_model_is_refused_and_a_whole_one_is_not() {
 }
 
 #[tokio::test]
-async fn a_file_larger_than_the_card_holds_is_refused_with_both_sizes() {
+async fn a_file_larger_than_the_card_holds_is_accepted_with_exceeds_card() {
     let s = manager();
-    s.manager
-        .limit_brought_model(Some(jarvis_protocol::Mib::new(1)));
+    // 1,025 MiB card less FIT_FREE_MIB (1,024 MiB) leaves a 1 MiB threshold.
+    s.manager.card_memory(Some(Mib::new(1_025)));
     let mut bytes = b"GGUF\x03\x00\x00\x00".to_vec();
     bytes.resize(1_024 * 1_024 + 1, 0);
     let path = file(s.dir.path(), "gros.gguf", &bytes);
 
-    let error = s.manager.add(&text(&path)).await.unwrap_err();
+    let added = s.manager.add(&text(&path)).await.unwrap();
 
+    assert!(added.exceeds_card);
+    assert_eq!(added.profile.name.as_str(), CUSTOM_PROFILE);
     assert_eq!(
-        error,
-        CommandError::ModelTooLarge {
-            path: text(&path),
-            size_mib: jarvis_protocol::Mib::new(2),
-            max_mib: jarvis_protocol::Mib::new(1),
-        }
+        s.store.custom_model().as_deref(),
+        Some(canonical(&path).as_str())
     );
-    assert_eq!(s.store.custom_model(), None);
 
-    // At the limit it is taken.
+    // At the threshold, no warning is flagged.
     bytes.truncate(1_024 * 1_024);
     let fits = file(s.dir.path(), "juste.gguf", &bytes);
-    assert!(s.manager.add(&text(&fits)).await.is_ok());
+    assert!(!s.manager.add(&text(&fits)).await.unwrap().exceeds_card);
 
-    // The card's memory unknown: no size is refused.
-    s.manager.limit_brought_model(None);
-    assert!(s.manager.add(&text(&path)).await.is_ok());
+    // The card's memory unknown: no warning is flagged.
+    s.manager.card_memory(None);
+    assert!(!s.manager.add(&text(&path)).await.unwrap().exceeds_card);
+}
+
+#[tokio::test]
+async fn a_large_brought_model_starts_when_the_server_loads_it() {
+    let mut s = manager();
+    s.manager.card_memory(Some(Mib::new(1_025)));
+    let mut bytes = b"GGUF\x03\x00\x00\x00".to_vec();
+    bytes.resize(1_024 * 1_024 + 1, 0);
+    let path = file(s.dir.path(), "gros.gguf", &bytes);
+
+    assert!(s.manager.add(&text(&path)).await.unwrap().exceeds_card);
+    s.manager
+        .select(&ModelProfileId::new(CUSTOM_PROFILE))
+        .await
+        .unwrap();
+
+    assert_eq!(
+        next_outcome(&mut s.events).await,
+        Event::ProfileChanged {
+            profile: ModelProfileId::new(CUSTOM_PROFILE),
+        }
+    );
+    assert_eq!(s.manager.active().name.as_str(), CUSTOM_PROFILE);
+    assert_eq!(s.server.starts(), [ModelProfileId::new(CUSTOM_PROFILE)]);
+}
+
+#[tokio::test]
+async fn a_large_brought_model_that_fails_to_start_falls_back_with_a_notice() {
+    let mut s = manager();
+    s.manager.card_memory(Some(Mib::new(1_025)));
+    let mut bytes = b"GGUF\x03\x00\x00\x00".to_vec();
+    bytes.resize(1_024 * 1_024 + 1, 0);
+    let path = file(s.dir.path(), "gros.gguf", &bytes);
+
+    assert!(s.manager.add(&text(&path)).await.unwrap().exceeds_card);
+    s.server.fail_profile(ModelProfileId::new(CUSTOM_PROFILE));
+    s.manager
+        .select(&ModelProfileId::new(CUSTOM_PROFILE))
+        .await
+        .unwrap();
+
+    let Event::Notice { notice } = next_outcome(&mut s.events).await else {
+        panic!("a notice was expected");
+    };
+    assert_eq!(notice.level, NoticeLevel::Error);
+    assert!(notice.spoken);
+    assert_eq!(
+        notice.text,
+        "The model “gros” could not start, I am staying on “8gb”."
+    );
+    assert_eq!(s.manager.active().name.as_str(), "8gb");
+    assert_eq!(s.store.active(), None);
+    assert_eq!(
+        s.server.starts(),
+        [
+            ModelProfileId::new(CUSTOM_PROFILE),
+            ModelProfileId::new("8gb"),
+        ]
+    );
+}
+
+#[tokio::test]
+async fn a_failed_brought_model_does_not_launch_an_uninstalled_previous_profile() {
+    let mut s = manager();
+    s.manager
+        .awaiting_install(Arc::new(|profile| profile.name.as_str() == "8gb"));
+    s.manager.card_memory(Some(Mib::new(1_025)));
+    let mut bytes = b"GGUF\x03\x00\x00\x00".to_vec();
+    bytes.resize(1_024 * 1_024 + 1, 0);
+    let path = file(s.dir.path(), "gros.gguf", &bytes);
+
+    assert!(s.manager.add(&text(&path)).await.unwrap().exceeds_card);
+    s.server.fail_profile(ModelProfileId::new(CUSTOM_PROFILE));
+    s.manager
+        .select(&ModelProfileId::new(CUSTOM_PROFILE))
+        .await
+        .unwrap();
+
+    let Event::Notice { notice } = next_outcome(&mut s.events).await else {
+        panic!("a notice was expected");
+    };
+    assert_eq!(notice.level, NoticeLevel::Error);
+    assert!(notice.spoken);
+    assert_eq!(notice.text, "The model “gros” could not start.");
+    // The health relay stays held: it does not add « the model has stopped ».
+    assert!(s.manager.switching());
+    assert_eq!(s.server.starts(), [ModelProfileId::new(CUSTOM_PROFILE)]);
+    assert_eq!(s.manager.active().name.as_str(), "8gb");
+    assert_eq!(s.store.active(), None);
+}
+
+#[tokio::test]
+async fn a_brought_model_that_fails_at_the_first_launch_is_named() {
+    let mut s = manager();
+    let path = file(s.dir.path(), "gros.gguf", b"GGUF\x03\x00\x00\x00");
+    // The first-launch journey: the choice is recorded, nothing starts yet.
+    s.manager.sleep();
+    s.manager.add(&text(&path)).await.unwrap();
+    s.server.fail_profile(ModelProfileId::new(CUSTOM_PROFILE));
+    s.manager
+        .select(&ModelProfileId::new(CUSTOM_PROFILE))
+        .await
+        .unwrap();
+    assert_eq!(
+        next_outcome(&mut s.events).await,
+        Event::ProfileChanged {
+            profile: ModelProfileId::new(CUSTOM_PROFILE),
+        }
+    );
+
+    s.manager.start().await.unwrap_err();
+
+    let Event::Notice { notice } = next_outcome(&mut s.events).await else {
+        panic!("a notice was expected");
+    };
+    assert_eq!(notice.text, "The model “gros” could not start.");
+    assert!(s.manager.switching());
+}
+
+#[tokio::test]
+async fn a_brought_model_that_starts_leaves_the_health_relay_free() {
+    let s = manager();
+    let path = file(s.dir.path(), "petit.gguf", b"GGUF\x03\x00\x00\x00");
+    s.manager.sleep();
+    s.manager.add(&text(&path)).await.unwrap();
+    s.manager
+        .select(&ModelProfileId::new(CUSTOM_PROFILE))
+        .await
+        .unwrap();
+
+    s.manager.start().await.unwrap();
+
+    // A later crash of this model is still told.
+    assert!(!s.manager.switching());
 }

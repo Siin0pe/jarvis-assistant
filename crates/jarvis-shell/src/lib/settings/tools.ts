@@ -1,13 +1,12 @@
 // A plugin's tools in « Fonctions »: what each does (read, change, delete)
 // and its permission (« Toujours », « Demander », « Jamais »), any of the
-// three for any tool. A tool's permission is a rule with no argument in
+// three for any tool. A tool's permission is its rule in
 // `permission.settings` (ADR-0084); without one the tool keeps its default,
 // « Demander » when it has a reason to confirm, else « Toujours », as the
 // core's gate does. Pure: the page sends what these return with
 // `permission.update`, and the core checks it.
 
 import type { Decision } from "../protocol/Decision";
-import type { PermissionRule } from "../protocol/PermissionRule";
 import type { PermissionSettings } from "../protocol/PermissionSettings";
 import type { ToolPolicy } from "../protocol/ToolPolicy";
 import { texts } from "../texts";
@@ -33,20 +32,16 @@ export function defaultLevel(policy: ToolPolicy): ToolLevel {
   return policy.confirm === null ? "always" : "ask";
 }
 
-function isWhole(rule: PermissionRule, tool: string): boolean {
-  return rule.tool === tool && rule.argument === null && rule.pattern === null;
-}
-
 const STRENGTH: Record<Decision, number> = { allow: 0, ask: 1, deny: 2 };
 
 const LEVEL: Record<Decision, ToolLevel> = { allow: "always", ask: "ask", deny: "never" };
 
 /**
- * The tool's permission: its rule with no argument (`deny` over `ask` over
- * `allow`, as the gate reads them), else its default.
+ * The tool's permission: its rule (`deny` over `ask` over `allow`, as the
+ * gate reads them), else its default.
  */
 export function level(settings: PermissionSettings, policy: ToolPolicy): ToolLevel {
-  const effects = settings.rules.filter((rule) => isWhole(rule, policy.name)).map((rule) => rule.effect);
+  const effects = settings.rules.filter((rule) => rule.tool === policy.name).map((rule) => rule.effect);
   const strongest = effects.sort((a, b) => STRENGTH[b] - STRENGTH[a])[0];
   return strongest === undefined ? defaultLevel(policy) : LEVEL[strongest];
 }
@@ -54,14 +49,13 @@ export function level(settings: PermissionSettings, policy: ToolPolicy): ToolLev
 const EFFECT: Record<ToolLevel, Decision> = { always: "allow", ask: "ask", never: "deny" };
 
 /**
- * `settings` with the tool at `wanted`: its rules with no argument
- * replaced by one, or by none when its default already does `wanted`.
- * Rules on a precise value stay.
+ * `settings` with the tool at `wanted`: its rules replaced by one, or by
+ * none when its default already does `wanted`.
  */
 export function withLevel(settings: PermissionSettings, policy: ToolPolicy, wanted: ToolLevel): PermissionSettings {
-  const rules = settings.rules.filter((rule) => !isWhole(rule, policy.name));
+  const rules = settings.rules.filter((rule) => rule.tool !== policy.name);
   if (wanted !== defaultLevel(policy)) {
-    rules.push({ tool: policy.name, argument: null, pattern: null, effect: EFFECT[wanted] });
+    rules.push({ tool: policy.name, effect: EFFECT[wanted] });
   }
   return { ...settings, rules };
 }

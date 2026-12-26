@@ -62,10 +62,10 @@
   button {
     display: inline-flex;
     align-items: center;
-    gap: var(--space-6);
+    gap: var(--space-4);
     min-width: 0;
     min-height: var(--target-compact);
-    padding: 0 var(--space-10);
+    padding: 0 var(--space-8);
     border: var(--stroke-hairline) solid var(--color-line-strong);
     background: var(--color-surface-raised);
     color: var(--color-text);

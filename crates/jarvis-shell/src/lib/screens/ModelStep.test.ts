@@ -66,7 +66,6 @@ function journey(over: Partial<OnboardingState> = {}): OnboardingState {
       driverTooOld: false,
       proposedProfile: "16gb",
       belowSmallestTier: false,
-      broughtModelMaxMib: 15_279,
       recommendedRecognition: "medium",
     },
     models: MODELS,
@@ -238,9 +237,10 @@ describe("the model step", () => {
 
   it("adds the GGUF file the user brings and selects it, keeping the file where it is", async () => {
     const add: CommandOutcome = {
-      status: "profiles",
+      status: "profile_added",
       profiles: [...MODELS.map((one) => catalogueProfile(one.profile)), CUSTOM],
       active: "8gb",
+      exceedsCard: false,
     };
     const { send, sent } = core(add);
     const onchoose = vi.fn();
@@ -260,6 +260,7 @@ describe("the model step", () => {
     expect(onchoose).toHaveBeenCalledWith("custom");
     expect(root.textContent).toContain("mine.gguf");
     expect(radios(root)["custom"]).toBeDefined();
+    expect(root.querySelector(".warning")).toBeNull();
   });
 
   it("says a file that is not a GGUF by its name", async () => {
@@ -287,29 +288,62 @@ describe("the model step", () => {
     );
   });
 
-  it("says a file too large for the card with both sizes", async () => {
-    const add: CommandOutcome = {
-      status: "rejected",
-      error: { code: "model_too_large", path: "/home/me/Modeles/gros.gguf", sizeMib: 20_480, maxMib: 15_279 },
+  it("warns without blocking when the brought model exceeds the card's memory, and clears on another choice", async () => {
+    let exceeds = true;
+    const send: Send = async (command) => {
+      if (command.type === "profile.list") {
+        return {
+          status: "profiles",
+          profiles: MODELS.map((one) => catalogueProfile(one.profile)),
+          active: "8gb",
+        };
+      }
+      if (command.type === "profile.add") {
+        return {
+          status: "profile_added",
+          profiles: [...MODELS.map((one) => catalogueProfile(one.profile)), CUSTOM],
+          active: "8gb",
+          exceedsCard: exceeds,
+        };
+      }
+      return { status: "accepted" };
     };
-    const { send } = core(add);
+    const onchoose = vi.fn();
     const root = render(ModelStep, {
       journey: journey(),
       choice: null,
-      onchoose: () => {},
+      onchoose,
       send,
       pick: async () => "/home/me/Modeles/gros.gguf",
     });
     await settled();
 
-    [...root.querySelectorAll("button")]
-      .find((one) => one.textContent?.trim() === texts.journey.modelStep.bring)
-      ?.click();
+    const bringButton = [...root.querySelectorAll("button")].find(
+      (one) => one.textContent?.trim() === texts.journey.modelStep.bring,
+    );
+    bringButton?.click();
     await settled();
 
-    expect(find(root, '[role="alert"]').textContent).toBe(
-      "gros.gguf fait 20 Go : ta carte en prend 14,9 Go au plus.",
+    expect(onchoose).toHaveBeenCalledWith("custom");
+    expect(radios(root)["custom"]?.disabled).toBe(false);
+    expect(find(root, '[role="status"] > .warning').textContent).toBe(
+      "Ce modèle dépasse la mémoire de ta carte : il sera lent.",
     );
+    expect(root.querySelector('[role="alert"]')).toBeNull();
+
+    // Choosing another model clears the warning.
+    radios(root)["8gb"]?.click();
+    flushSync();
+    expect(root.querySelector(".warning")).toBeNull();
+
+    // Bringing a smaller model afterwards keeps no stale warning.
+    bringButton?.click();
+    await settled();
+    expect(root.querySelector(".warning")).not.toBeNull();
+    exceeds = false;
+    bringButton?.click();
+    await settled();
+    expect(root.querySelector(".warning")).toBeNull();
   });
 
   it("shows under the button what file it takes, tied to the button", async () => {
@@ -319,7 +353,7 @@ describe("the model step", () => {
 
     const hint = find(root, "#journey-model-hint");
     expect(hint.textContent).toBe(
-      "Un modèle de conversation, en un seul fichier .gguf de 14,9 Go au plus.",
+      "Un modèle de conversation, en un seul fichier .gguf.",
     );
     const bring = find(root, "[data-model-bring]");
     expect(bring.getAttribute("aria-describedby")).toBe("journey-model-hint");

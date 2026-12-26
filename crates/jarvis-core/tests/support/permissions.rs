@@ -74,8 +74,6 @@ pub(crate) fn with_rules(rules: Vec<PermissionRule>) -> PermissionSettings {
 pub(crate) fn whole(tool: &str, effect: Decision) -> PermissionRule {
     PermissionRule {
         tool: tool.to_owned(),
-        argument: None,
-        pattern: None,
         effect,
     }
 }

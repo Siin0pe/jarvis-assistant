@@ -49,7 +49,7 @@ describe("recent exchanges visibility rules", () => {
     });
   });
 
-  it("hides automatically on narrow screens (< 1,168 px) and recalls on an opaque ground", () => {
+  it("hides automatically on narrow screens (< 1,152 px) and recalls on an opaque ground", () => {
     expect(exchangesVisibility(base({ narrow: true, recalled: false }))).toEqual({
       present: true,
       list: false,

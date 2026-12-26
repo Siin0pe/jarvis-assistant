@@ -6,6 +6,9 @@ use tauri::{
     LogicalSize, Manager as _, PhysicalPosition, PhysicalRect, PhysicalSize, Runtime, WebviewWindow,
 };
 
+use super::contract::HudSystem;
+use super::system::SystemHud;
+
 /// Space between the orb's window and the edges of the work area, in
 /// logical pixels: the mockup's 40 px to the orb, less the window's own
 /// margin around it (96 px for an 80 px orb).
@@ -87,7 +90,7 @@ pub(super) fn place<R: Runtime>(
             reason = "a margin of a few dozen pixels, rounded and positive"
         )]
         let margin = margin.round().max(0.0) as u32;
-        let at = super::system::position(bottom_right(work, size, margin), scale);
+        let at = SystemHud::position(bottom_right(work, size, margin), scale);
         orb.set_position(at)?;
         // Windows may shift a window it resizes for a screen of another scale.
         orb.set_position(at)

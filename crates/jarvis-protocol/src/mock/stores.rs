@@ -115,7 +115,7 @@ pub struct MockSettingsStore {
     autostart_asked: Mutex<bool>,
     onboarding: Mutex<Option<crate::OnboardingProgress>>,
     models_folder: Mutex<Option<crate::ModelsFolder>>,
-    previous_models_folder: Mutex<Option<crate::ModelsPath>>,
+    previous_models_folder: Mutex<Option<crate::PreviousModelsFolder>>,
     last_destination: Mutex<Option<crate::ModelsPath>>,
     shortcuts: Mutex<BTreeMap<ShortcutAction, String>>,
     saves: Mutex<u32>,
@@ -196,7 +196,7 @@ impl MockSettingsStore {
 
     /// The previous models folder recorded, `None` when none was.
     #[must_use]
-    pub fn previous_models_folder(&self) -> Option<crate::ModelsPath> {
+    pub fn previous_models_folder(&self) -> Option<crate::PreviousModelsFolder> {
         self.previous_models_folder.lock().clone()
     }
 
@@ -266,7 +266,7 @@ impl SettingsStore for MockSettingsStore {
         &self,
         folder: Option<&crate::ModelsFolder>,
         destination: &crate::ModelsPath,
-        previous: Option<&crate::ModelsPath>,
+        previous: Option<&crate::PreviousModelsFolder>,
     ) -> Result<(), StoreError> {
         self.record(|| {
             *self.models_folder.lock() = folder.cloned();
@@ -275,7 +275,10 @@ impl SettingsStore for MockSettingsStore {
         })
     }
 
-    fn clear_previous_models_folder(&self, previous: &crate::ModelsPath) -> Result<(), StoreError> {
+    fn clear_previous_models_folder(
+        &self,
+        previous: &crate::PreviousModelsFolder,
+    ) -> Result<(), StoreError> {
         self.record(|| {
             let mut slot = self.previous_models_folder.lock();
             if slot.as_ref() == Some(previous) {

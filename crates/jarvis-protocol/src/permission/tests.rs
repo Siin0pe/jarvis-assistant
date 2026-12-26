@@ -120,62 +120,21 @@ fn a_spoken_yes_after_untrusted_text_needs_a_local_step_said_in_one_sentence() {
 }
 
 #[test]
-fn a_rule_needs_a_pattern_that_is_not_blank() {
-    let blank_pattern = PermissionRule {
-        tool: "files.delete".into(),
-        argument: Some("/path".into()),
-        pattern: Some("  ".into()),
-        effect: Decision::Allow,
-    };
-    assert_eq!(
-        blank_pattern.check(),
-        Err(RuleError::Incomplete("files.delete".into()))
-    );
-    let blank_argument = PermissionRule {
-        tool: "files.delete".into(),
-        argument: Some(String::new()),
-        pattern: Some("x".into()),
-        effect: Decision::Allow,
-    };
-    assert!(matches!(
-        blank_argument.check(),
-        Err(RuleError::BadPointer(_))
-    ));
-}
-
-/// « Demander » is a whole tool's permission (ADR-0084).
-#[test]
-fn an_ask_rule_covers_a_whole_tool_only() {
-    let whole = PermissionRule {
-        tool: "files.write".into(),
-        argument: None,
-        pattern: None,
+fn a_rule_names_a_tool() {
+    let rule = |tool: &str| PermissionRule {
+        tool: tool.to_owned(),
         effect: Decision::Ask,
     };
-    assert_eq!(whole.check(), Ok(()));
-    let on_a_value = PermissionRule {
-        argument: Some("/path".into()),
-        pattern: Some("/home/me/*".into()),
-        ..whole
-    };
+    assert_eq!(rule("files.write").check(), Ok(()));
+    for tool in ["", " ", " files.write", "files.write "] {
+        assert_eq!(
+            rule(tool).check(),
+            Err(RuleError::NoTool(tool.to_owned())),
+            "{tool:?}"
+        );
+    }
     assert_eq!(
-        on_a_value.check(),
-        Err(RuleError::AskValue("files.write".into()))
-    );
-}
-
-#[test]
-fn a_refused_rule_says_what_to_fix() {
-    assert_eq!(
-        RuleError::AskValue("files.write".into()).to_string(),
-        "rule for files.write: an ask rule covers a whole tool"
-    );
-    assert_eq!(
-        RuleError::Incomplete("files.delete".into()).to_string(),
-        "rule for files.delete: argument and pattern go together"
-    );
-    assert_eq!(
-        RuleError::BadPointer("files.delete".into()).to_string(),
-        "rule for files.delete: the argument must be a JSON pointer"
+        rule(" ").check().unwrap_err().to_string(),
+        "rule for \" \": the tool must be a tool's name"
     );
 }

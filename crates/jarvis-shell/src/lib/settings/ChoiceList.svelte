@@ -90,7 +90,7 @@
     display: flex;
     align-items: center;
     gap: var(--space-12);
-    padding: var(--space-10);
+    padding: var(--space-8);
     border: var(--stroke-hairline) solid transparent;
     cursor: pointer;
   }

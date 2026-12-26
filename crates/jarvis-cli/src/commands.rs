@@ -34,6 +34,7 @@ where
         | CommandOutcome::TurnStarted { .. }
         | CommandOutcome::ToolAnswered { .. }
         | CommandOutcome::Profiles { .. }
+        | CommandOutcome::ProfileAdded { .. }
         | CommandOutcome::Plugins { .. }
         | CommandOutcome::Memory { .. }
         | CommandOutcome::Sessions { .. }
@@ -88,6 +89,7 @@ where
         CommandOutcome::Status { .. }
         | CommandOutcome::ToolAnswered { .. }
         | CommandOutcome::Profiles { .. }
+        | CommandOutcome::ProfileAdded { .. }
         | CommandOutcome::Plugins { .. }
         | CommandOutcome::Memory { .. }
         | CommandOutcome::Sessions { .. }
@@ -182,6 +184,7 @@ where
         | CommandOutcome::TurnStarted { .. }
         | CommandOutcome::ToolAnswered { .. }
         | CommandOutcome::Profiles { .. }
+        | CommandOutcome::ProfileAdded { .. }
         | CommandOutcome::Plugins { .. }
         | CommandOutcome::Memory { .. }
         | CommandOutcome::Sessions { .. }

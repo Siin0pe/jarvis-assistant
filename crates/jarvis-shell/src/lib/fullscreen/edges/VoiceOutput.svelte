@@ -74,7 +74,7 @@
   button {
     display: inline-flex;
     align-items: center;
-    gap: var(--space-6);
+    gap: var(--space-4);
     min-height: var(--target-compact);
     padding: 0 var(--space-12);
     border: 0;
@@ -120,9 +120,9 @@
     /* Wider than the button: it grows over the entry, never past the
        window's edge. */
     right: 0;
-    margin: 0 0 var(--space-6);
+    margin: 0 0 var(--space-4);
     white-space: nowrap;
-    font-size: var(--text-caption);
+    font-size: var(--text-small);
     color: var(--color-danger);
   }
 </style>

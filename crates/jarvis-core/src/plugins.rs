@@ -233,13 +233,15 @@ impl PluginHost {
     /// Stops `plugin_id` and turns it off (`plugin.disable`, EF-10), with
     /// the plugins that need it, directly or not, that are on, each one
     /// ahead of those it needs: their tools, skills and servers are gone when
-    /// this returns.
+    /// this returns. When any dependent plugin was running and turned off
+    /// too, publishes a shown info notice naming them (ADR-0160).
     ///
     /// # Errors
     ///
     /// [`CommandError::UnknownPlugin`] when no plugin has this id.
     pub async fn disable(&self, plugin_id: &PluginId) -> Result<(), CommandError> {
         let _changing = self.inner.changes.lock().await;
+        let mut also_off = Vec::new();
         let runs: Vec<(PluginId, Option<JoinHandle<()>>)> = {
             let mut plugins = self.inner.plugins.lock();
             if !plugins.contains_key(plugin_id) {
@@ -253,8 +255,10 @@ impl PluginHost {
                     let entry = plugins.get_mut(&id)?;
                     // The plugin asked for is turned off whatever its
                     // state; one that needs it, only when it runs.
-                    if &id != plugin_id && entry.run.is_none() {
-                        return None;
+                    if &id != plugin_id {
+                        entry.run.as_ref()?;
+                        // Kept out of the lock to publish after the stop loop.
+                        also_off.push(entry.plugin.manifest.plugin.name.clone());
                     }
                     self.inner.offer.withdraw(&self.inner.bus, &id);
                     let run = take_run(entry);
@@ -266,6 +270,13 @@ impl PluginHost {
             stop(&self.inner, &id, run).await;
             set_state(&self.inner, &id, PluginState::Disabled);
             self.record(&id, false).await;
+        }
+        if !also_off.is_empty() {
+            self.inner.bus.notify(
+                NoticeLevel::Info,
+                texts::also_disabled(self.inner.language, &also_off),
+                Delivery::Shown,
+            );
         }
         Ok(())
     }

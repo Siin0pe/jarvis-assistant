@@ -2,13 +2,10 @@
 //! out, and its finish, or nothing when it claimed an action and called no
 //! tool (`said.rs`).
 
-use jarvis_protocol::{
-    ChatError, ChatEvent, ChatFinish, ChatRequest, EngineEvent, FinishReason, Lang,
-};
+use jarvis_protocol::{ChatError, ChatEvent, ChatFinish, ChatRequest, EngineEvent, FinishReason};
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
-use super::super::leak::LeakGuard;
 use super::parts::Parts;
 use super::said::{Ended, StepEnd, StepText};
 use super::sight::Sight;
@@ -33,12 +30,10 @@ pub(super) async fn answer(
     parts: &Parts,
     request: &ChatRequest,
     (mut step, mut sight): (StepText, Sight),
-    lang: Lang,
     cancel: &CancellationToken,
     events: &mpsc::Sender<EngineEvent>,
 ) -> Result<Answer, Stop> {
     let mut said = false;
-    let mut leak = LeakGuard::new(lang);
     let mut stream = race(cancel, parts.model.chat(request))
         .await?
         .map_err(|err| model_failed(&err))?;
@@ -46,7 +41,11 @@ pub(super) async fn answer(
         match race(cancel, stream.next()).await? {
             Ok(Some(ChatEvent::Text(delta))) => {
                 if let Some(out) = step.feed(&delta) {
-                    show(&mut leak, &mut sight, &out, &mut said, cancel, events).await?;
+                    let out = sight.feed(out);
+                    if !out.is_empty() {
+                        said |= !out.trim().is_empty();
+                        emit(events, cancel, EngineEvent::TextDelta(out)).await?;
+                    }
                 }
             }
             Ok(Some(ChatEvent::Speed(speed))) => {
@@ -66,18 +65,12 @@ pub(super) async fn answer(
                 let Ended::Kept { text, rest } = step.finish(end) else {
                     return Ok(Answer::Cut);
                 };
-                if let Some(rest) = rest {
-                    leak.push(&rest);
-                }
-                let mut tail = sight.feed(leak.finish());
+                let mut tail = rest.map_or_else(String::new, |rest| sight.feed(rest));
                 tail.push_str(&sight.finish());
                 if !tail.is_empty() {
                     said |= !tail.trim().is_empty();
                     emit(events, cancel, EngineEvent::TextDelta(tail)).await?;
                 }
-                // A cut copy stays out of the conversation too, so neither
-                // an action claim nor a mail claim reads it.
-                let text = if leak.leaked() { String::new() } else { text };
                 return Ok(Answer::Given { text, finish, said });
             }
             Ok(None) => {
@@ -88,24 +81,6 @@ pub(super) async fn answer(
             Err(err) => return Err(model_failed(&err)),
         }
     }
-}
-
-/// Passes `out` through `leak` and `sight`, sends what they let out, and keeps
-/// whether any of it was said.
-async fn show(
-    leak: &mut LeakGuard,
-    sight: &mut Sight,
-    out: &str,
-    said: &mut bool,
-    cancel: &CancellationToken,
-    events: &mpsc::Sender<EngineEvent>,
-) -> Result<(), Stop> {
-    let out = sight.feed(leak.feed(out));
-    if out.is_empty() {
-        return Ok(());
-    }
-    *said |= !out.trim().is_empty();
-    emit(events, cancel, EngineEvent::TextDelta(out)).await
 }
 
 /// How the turn stops on a model's error: a request past the context is told

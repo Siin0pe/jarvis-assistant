@@ -66,6 +66,7 @@ fn an_account_already_linked_gets_no_card() {
     let agenda = LinkableAccount {
         id: CatalogueId::GoogleCalendar,
         name: ConnectionText::new("Google Agenda").expect("a name"),
+        recorded: false,
     };
     let calls = vec![
         (
@@ -79,7 +80,7 @@ fn an_account_already_linked_gets_no_card() {
         // Unreadable: the gate refuses it with its reason.
         ("m3".to_owned(), call(CORE_PLUGIN, json!({}))),
     ];
-    let (run, linked) = split_linked(calls, &[agenda]);
+    let (run, linked) = split_linked(calls, &[agenda], false);
     let run: Vec<&str> = run.iter().map(|(id, _)| id.as_str()).collect();
     assert_eq!(run, ["m2", "m3"]);
     assert_eq!(

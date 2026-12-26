@@ -5,11 +5,6 @@
     clippy::unwrap_used,
     reason = "test support code outside #[test] functions"
 )]
-#![allow(
-    dead_code,
-    reason = "each test file uses a different part of the support"
-)]
-
 use std::fmt::Write as _;
 use std::time::Duration;
 

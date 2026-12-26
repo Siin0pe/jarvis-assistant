@@ -23,7 +23,17 @@
   import RecentExchanges from "../fullscreen/exchanges/RecentExchanges.svelte";
   import { linkPoints } from "../fullscreen/links";
   import { activityRows } from "../fullscreen/panels/activity";
-  import { CHIPS_FROM_BOTTOM, panelMaxHeight, panelTop, stageOffset, stageScale } from "../fullscreen/stage";
+  import {
+    NARROW_PANELS,
+    PANEL_MIN_TOP,
+    chipsFromBottom,
+    narrowCore,
+    panelMaxHeight,
+    panelTop,
+    stageOffset,
+    stageScale,
+  } from "../fullscreen/stage";
+  import { answerLines } from "../fullscreen/answer/size";
   import FunctionBar from "../fullscreen/edges/FunctionBar.svelte";
   import Header from "../fullscreen/edges/Header.svelte";
   import Telemetry from "../fullscreen/edges/Telemetry.svelte";
@@ -210,14 +220,20 @@
     const kept = windows.find((w) => w.id === id);
     if (kept !== undefined) places.set(id, kept.at);
   }
-  const scale = $derived(stageScale(height));
-  const offset = $derived(stageOffset(height));
-  const panelsTop = $derived(panelTop(height));
-  const panelsMaxHeight = $derived(panelMaxHeight(height));
+  // Too narrow for the panels to be linked, on a window that shrinks the
+  // core: the panels keep their own size, and only the core shrinks to fit
+  // between them. A tall window keeps the mockup's sizes.
+  const narrow = $derived(width > 0 && linkPoints("right", width) === null);
+  const smallCore = $derived(narrow && stageScale(height) < 1 ? narrowCore(width, height) : null);
+  const scale = $derived(smallCore === null ? stageScale(height) : 1);
+  const offset = $derived(smallCore === null ? stageOffset(height) : 0);
+  const panelsTop = $derived(smallCore === null ? panelTop(height) : PANEL_MIN_TOP);
+  const panelsMaxHeight = $derived(
+    smallCore === null ? panelMaxHeight(height) : Math.max(0, height - chipsFromBottom(height) - PANEL_MIN_TOP),
+  );
   // Screen-space geometry of the right-hand panel slot for recent exchanges.
   const exchangesTop = $derived(offset + panelsTop * scale);
   const exchangesMaxHeight = $derived(panelsMaxHeight === null ? null : panelsMaxHeight * scale);
-  const narrow = $derived(width > 0 && linkPoints("right", width, panelsTop) === null);
   const hasActivity = $derived(activityRows(hud?.turn ?? null, lang).rows.length > 0);
   // A window either shrinks the core or moves it down, never both.
   const place = $derived(offset > 0 ? `translateY(${offset}px)` : scale === 1 ? null : `scale(${scale})`);
@@ -243,7 +259,7 @@
   bind:this={root}
   bind:clientHeight={height}
   bind:clientWidth={width}
-  style:--chips-from-bottom="{CHIPS_FROM_BOTTOM}px"
+  style:--chips-from-bottom="{chipsFromBottom(height)}px"
 >
   {#if store !== null}
     <!-- First, so the edges below paint over it. -->
@@ -254,6 +270,7 @@
         panelTop={panelsTop}
         panelMaxHeight={panelsMaxHeight}
         hideActivity={exchangesOverActivity}
+        narrowCore={smallCore}
       />
     </div>
   {/if}
@@ -285,6 +302,7 @@
       blocked={exchangesBlocked}
       activityShown={hasActivity}
       {narrow}
+      column={smallCore === null ? undefined : NARROW_PANELS}
       topPx={exchangesTop}
       maxHeightPx={exchangesMaxHeight}
       onhistory={() => nav.open({ name: "history" })}
@@ -298,7 +316,7 @@
 
   <div class="bottom">
     {#if store !== null}
-      <Answer {turn} clock={store.clock} {reducedMotion} />
+      <Answer {turn} clock={store.clock} {reducedMotion} lines={answerLines(height)} />
     {/if}
   </div>
 
@@ -399,20 +417,19 @@
 
   .content {
     position: absolute;
-    left: var(--space-56);
-    right: var(--space-56);
+    left: var(--space-48);
+    right: var(--space-48);
     top: 140px;
     bottom: var(--chips-from-bottom);
     overflow: auto;
   }
 
-  /* The chips `CHIPS_FROM_BOTTOM` above the bottom whatever the window's
-     height, so the request's box and the answer's, each of a fixed number
+  /* The chips `chipsFromBottom` above the bottom, so the request's box and the answer's, each of a fixed number
      of lines, never reach the footer. */
   .bottom {
     position: absolute;
-    left: max(var(--space-56), calc(50% - 420px));
-    right: max(var(--space-56), calc(50% - 420px));
+    left: max(var(--space-48), calc(50% - 420px));
+    right: max(var(--space-48), calc(50% - 420px));
     top: calc(100% - var(--chips-from-bottom));
     display: flex;
     flex-direction: column;
@@ -441,7 +458,7 @@
   }
 
   .side.top {
-    top: var(--space-20);
+    top: var(--space-16);
     left: 50%;
     transform: translateX(-50%);
   }
@@ -460,20 +477,20 @@
 
   .approval {
     position: absolute;
-    right: var(--space-40);
+    right: var(--space-32);
     bottom: 140px;
   }
 
   .notices {
     position: absolute;
-    right: var(--space-56);
+    right: var(--space-48);
     top: 120px;
   }
 
   footer {
     position: absolute;
-    left: var(--space-56);
-    right: var(--space-56);
+    left: var(--space-48);
+    right: var(--space-48);
     /* Low enough that the two lines of telemetry stay under the
        longest answer's box. */
     bottom: var(--space-12);
@@ -486,6 +503,6 @@
   .entry {
     display: flex;
     align-items: center;
-    gap: var(--space-10);
+    gap: var(--space-8);
   }
 </style>

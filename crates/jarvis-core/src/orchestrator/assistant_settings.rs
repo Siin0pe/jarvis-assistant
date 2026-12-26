@@ -20,7 +20,7 @@ use super::profile_switch::Asked;
 use crate::events::Delivery;
 use crate::settings_tool::{
     Change, DISPLAY_MODE, NewValue, SETTINGS, Setting, SettingsControl, SettingsLink, ShortcutKeys,
-    Target, check_ceiling, with_core, wording,
+    Target, with_core, wording,
 };
 use crate::ui_show;
 
@@ -239,9 +239,6 @@ impl SettingsControl for Orchestrator {
             if setting.needs_card {
                 entry["needsUserApproval"] = json!(true);
             }
-            if let Some(ceiling) = setting.ceiling_ms {
-                entry["atMost"] = json!(ceiling);
-            }
             settings.insert(setting.key.to_owned(), entry);
         }
         let (devices, listed) = tokio::join!(self.voice.input_devices(), self.voice.voices());
@@ -354,33 +351,26 @@ impl SettingsControl for Orchestrator {
     }
 }
 
-/// The notice of a change the model made, the values in words. It offers to
-/// ask for the old value back only when the model may ask for it (ADR-0055).
+/// The notice of a change the model made, the values in words, with how to
+/// undo it.
 fn changed(lang: Lang, setting: &Setting, before: &Value, after: &Value) -> String {
-    let may_ask = check_ceiling(setting, before).is_ok();
     let (before, after) = (
         wording::said(lang, setting, before),
         wording::said(lang, setting, after),
     );
-    let undo = match (lang, may_ask) {
-        (Lang::Fr, true) => {
-            format!("demande-moi de remettre « {before} », ou passe par les Réglages")
-        }
-        (Lang::Fr, false) => "passe par les Réglages".to_owned(),
-        (Lang::En, true) => format!("ask me to put \"{before}\" back, or use the settings screen"),
-        (Lang::En, false) => "use the settings screen".to_owned(),
-    };
     let name = wording::name(lang, setting);
     match lang {
         Lang::Fr => {
             let from = wording::from(&before);
             format!(
-                "J'ai passé le réglage {name} {from} à {after}. Pour revenir en arrière, {undo}."
+                "J'ai passé le réglage {name} {from} à {after}. Pour revenir en arrière, \
+                 demande-moi de remettre « {before} », ou passe par les Réglages."
             )
         }
-        Lang::En => {
-            format!("I changed the {name} from {before} to {after}. To undo it, {undo}.")
-        }
+        Lang::En => format!(
+            "I changed the {name} from {before} to {after}. To undo it, \
+             ask me to put \"{before}\" back, or use the settings screen."
+        ),
     }
 }
 
@@ -426,6 +416,12 @@ mod tests {
                 "I changed the return to rest from 60 seconds to 120 seconds. To undo it, ask me to put \"60 seconds\" back, or use the settings screen.",
             ),
             (
+                "autoPauseMs",
+                json!(3_600_000),
+                json!(300_000),
+                "I changed the return to rest from 3600 seconds to 300 seconds. To undo it, ask me to put \"3600 seconds\" back, or use the settings screen.",
+            ),
+            (
                 "echoCancellation",
                 json!(true),
                 json!(false),
@@ -436,32 +432,6 @@ mod tests {
                 json!("Control+Shift+KeyS"),
                 json!("Control+Alt+KeyS"),
                 "I changed the stop shortcut from Ctrl+Shift+S to Ctrl+Alt+S. To undo it, ask me to put \"Ctrl+Shift+S\" back, or use the settings screen.",
-            ),
-        ] {
-            assert_eq!(notice(key, &before, &after), expected, "{key}");
-        }
-    }
-
-    #[test]
-    fn the_english_notice_offers_no_undo_past_the_ceiling_exactly() {
-        for (key, before, after, expected) in [
-            (
-                "idleTimeoutMs",
-                json!(90_000),
-                json!(80_000),
-                "I changed the wait after \"Jarvis\" from 90 seconds to 80 seconds. To undo it, use the settings screen.",
-            ),
-            (
-                "followUpMs",
-                json!(300_000),
-                json!(200_000),
-                "I changed the listening after an answer from 300 seconds to 200 seconds. To undo it, use the settings screen.",
-            ),
-            (
-                "autoPauseMs",
-                json!(3_600_000),
-                json!(300_000),
-                "I changed the return to rest from 3600 seconds to 300 seconds. To undo it, use the settings screen.",
             ),
         ] {
             assert_eq!(notice(key, &before, &after), expected, "{key}");

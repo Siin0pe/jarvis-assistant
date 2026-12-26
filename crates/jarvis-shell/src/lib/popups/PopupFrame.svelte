@@ -6,8 +6,8 @@
    * - `orb`: a card above the orb, at the bottom right (look at the screen,
    *   file changed: 48 px from the right, 128 px from the bottom), that
    *   leaves the rest of the screen usable.
-   * - `side`: a bracketed card at the top right (Office changes: 56 px from
-   *   the right, 48 px from the top), beside the application it talks about;
+   * - `side`: a chamfered card at the top right (Office changes: 48 px from
+   *   the right and from the top), beside the application it talks about;
    *   not modal either.
    */
   export type PopupPlacement = "center" | "orb" | "side";
@@ -25,7 +25,6 @@
   import type { Snippet } from "svelte";
   import { focusOnMount } from "../nav/focus";
   import { texts } from "../texts";
-  import Corners from "../ui/Corners.svelte";
   import type { FrameMotion } from "./motion";
 
   interface Props {
@@ -35,8 +34,8 @@
     width?: number;
     /** For `side`: px from the top of the screen, to stack a second card under the first. */
     top?: number;
-    /** For `side`: the brackets on four corners, or two (top left, bottom right). */
-    corners?: "four" | "two";
+    /** For `side`: px from the right of the screen, to set a second card beside the first. */
+    right?: number;
     /** A short accent line above the heading, naming what speaks (« Vérifié par rendu »). */
     eyebrow?: string;
     /** The heading, which also names the dialog. */
@@ -69,7 +68,7 @@
     placement,
     width = 440,
     top = 48,
-    corners = "four",
+    right = 48,
     eyebrow,
     title,
     tone = "title",
@@ -151,11 +150,13 @@
 <dialog
   class="popup {placement}"
   class:split
+  class:chamfered={placement === "side"}
   aria-labelledby="{id}-title"
   aria-describedby={privacy ? `${id}-privacy` : undefined}
   style:--popup-opacity={motion.opacity}
   style:--popup-width={placement === "center" ? undefined : `${width}px`}
   style:--popup-top={placement === "side" ? `${top}px` : undefined}
+  style:--popup-right={placement === "side" ? `${right}px` : undefined}
   style:transform="translateY({motion.offsetPx}px)"
   use:present={placement === "center"}
   {onkeydown}
@@ -182,9 +183,6 @@
       {@render privacyLine()}
     </section>
   {:else}
-    {#if placement === "side"}
-      <Corners count={corners} />
-    {/if}
     <header>
       {@render heading()}
       {@render close()}
@@ -208,7 +206,7 @@
     color: var(--color-text);
     font-family: var(--font-sans);
     flex-direction: column;
-    gap: var(--space-14);
+    gap: var(--space-12);
     opacity: var(--popup-opacity, 1);
   }
 
@@ -230,16 +228,16 @@
 
   .center {
     inset: 0;
-    width: min(1200px, calc(100vw - 2 * var(--space-40)));
-    height: min(732px, calc(100vh - 2 * var(--space-40)));
+    width: min(1200px, calc(100vw - 2 * var(--space-32)));
+    height: min(732px, calc(100vh - 2 * var(--space-32)));
     margin: auto;
   }
 
   /* The center popup's ground, or its main panel's when it has an aside. */
   .center,
   .main {
-    gap: var(--space-28);
-    padding: var(--space-36) var(--space-44);
+    gap: var(--space-24);
+    padding: var(--space-32) var(--space-48);
     background: var(--color-surface);
     box-shadow: var(--shadow-popup);
   }
@@ -254,12 +252,12 @@
   }
 
   .side {
-    inset: var(--popup-top) 56px auto auto;
-    width: min(var(--popup-width), calc(100vw - 2 * 56px));
+    inset: var(--popup-top) var(--popup-right) auto auto;
+    width: min(var(--popup-width), calc(100vw - var(--popup-right) - var(--space-24)));
     max-height: calc(100vh - var(--popup-top) - 48px);
-    padding: 22px var(--space-24);
+    padding: var(--space-24);
     border-radius: 0;
-    background: var(--color-scrim);
+    background: transparent;
   }
 
   /*
@@ -287,14 +285,14 @@
   }
 
   .aside {
-    padding: var(--space-28) 30px;
+    padding: var(--space-24) var(--space-32);
     background: var(--color-surface-raised);
     box-shadow: var(--shadow-popup);
   }
 
   /* `PopupWeb`'s heading: the user's question, beside its small core. */
   .main h2 {
-    font-size: var(--text-section);
+    font-size: var(--text-body);
   }
 
   .aside h3 {
@@ -306,15 +304,15 @@
   }
 
   .aside .subtitle {
-    margin-top: var(--space-6);
+    margin-top: var(--space-4);
   }
 
   .aside .body {
-    margin-top: var(--space-18);
+    margin-top: var(--space-16);
   }
 
   .aside .privacy {
-    padding-top: var(--space-18);
+    padding-top: var(--space-16);
   }
 
   header {
@@ -332,7 +330,7 @@
 
   h2 {
     margin: 0;
-    font-size: var(--text-subtitle);
+    font-size: var(--text-heading);
     font-weight: var(--weight-semibold);
     letter-spacing: var(--tracking-title);
     line-height: var(--leading-title);
@@ -354,7 +352,7 @@
 
   /* The Office cards' line above the heading: condensed, in the accent. */
   .eyebrow {
-    margin: 0 0 var(--space-6);
+    margin: 0 0 var(--space-4);
     font-family: var(--font-condensed);
     font-size: var(--text-small);
     letter-spacing: var(--tracking-condensed);

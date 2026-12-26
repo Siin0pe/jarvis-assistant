@@ -207,7 +207,6 @@ fn no_card_or_unknown_memory_still_proposes_the_smallest_and_accuses_nobody() {
     assert!(!machine.driver_too_old);
     assert_eq!(machine.proposed_profile, Some(ModelProfileId::new("4gb")));
     assert!(!machine.below_smallest_tier);
-    assert_eq!(machine.brought_model_max_mib, None);
     // A catalogue with no tier proposes nothing.
     assert_eq!(propose_profile(Some(Mib::new(32_760)), &[]), None);
 }
@@ -241,7 +240,6 @@ fn the_machine_carries_the_card_the_driver_and_the_proposal() {
     assert!(machine.driver_too_old);
     assert_eq!(machine.proposed_profile, Some(ModelProfileId::new("16gb")));
     assert!(!machine.below_smallest_tier);
-    assert_eq!(machine.brought_model_max_mib, Some(Mib::new(15_279)));
 }
 
 #[test]
@@ -254,12 +252,12 @@ fn a_brought_model_may_fill_the_card_less_the_room_fit_leaves_free() {
         brought_model_max_mib(Some(Mib::new(8_187))),
         Some(Mib::new(7_163))
     );
-    // A card smaller than the room left free takes no file at all.
+    // A card smaller than the room left free warns on any file.
     assert_eq!(
         brought_model_max_mib(Some(Mib::new(512))),
         Some(Mib::new(0))
     );
-    // Memory unknown: no size refused.
+    // Memory unknown: no warning.
     assert_eq!(brought_model_max_mib(None), None);
 }
 

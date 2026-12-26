@@ -45,12 +45,6 @@ proposedProfile: ModelProfileId | null,
  */
 belowSmallestTier: boolean, 
 /**
- * The largest GGUF file the user may bring for this card, in MiB: its
- * video memory less what the model server leaves free. `None` when the
- * card's memory is unknown, and then no size is refused.
- */
-broughtModelMaxMib: Mib | null, 
-/**
  * The recognition model the journey recommends for the processor,
  * preselected on a first launch (ADR-0114).
  */

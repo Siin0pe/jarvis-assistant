@@ -304,13 +304,13 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: var(--space-10);
+    gap: var(--space-8);
   }
 
   form {
     display: flex;
     align-items: center;
-    gap: var(--space-10);
+    gap: var(--space-8);
   }
 
   /* Discreet: a line under the text, as the mockup's hairlines. Its width
@@ -371,12 +371,12 @@
   }
 
   .tool {
-    padding: 0 var(--space-6);
+    padding: 0 var(--space-4);
   }
 
   .attach {
     min-width: var(--target-compact);
-    font-size: var(--text-subtitle);
+    font-size: var(--text-heading);
   }
 
   .open:disabled,
@@ -410,21 +410,21 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: var(--space-6);
+    gap: var(--space-4);
     box-sizing: border-box;
     width: max-content;
     max-width: min(80vw, 560px);
     max-height: 25vh;
     overflow-y: auto;
-    margin: 0 0 var(--space-6);
-    padding: var(--space-6);
+    margin: 0 0 var(--space-4);
+    padding: var(--space-4);
     background: var(--color-surface);
   }
 
   .error {
     margin: 0;
     text-align: center;
-    font-size: var(--text-caption);
+    font-size: var(--text-small);
     color: var(--color-danger);
   }
 </style>

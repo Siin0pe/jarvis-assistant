@@ -1,12 +1,15 @@
 //! The GGUF file the user brings (`profile.add`): a path on their
 //! disk, resolved to its canonical form and checked to be a GGUF model by its
-//! header, in one file, of a size the card holds, then kept where it is. The disk is read through the
-//! [`ModelFiles`] port; the rules stay here. The reading blocks,
-//! so the caller runs it on the blocking pool.
+//! header, in one file, then kept where it is. A file larger than the card
+//! holds is accepted and flagged so the HUD can warn that it will run slower.
+//! The disk is read through the [`ModelFiles`] port; the rules stay here. The
+//! reading blocks, so the caller runs it on the blocking pool.
 
 use std::path::Path;
 
 use jarvis_protocol::{CommandError, ModelFileError, ModelFiles, ModelProfile};
+
+use crate::orchestrator::AddedProfile;
 
 /// The versions of the GGUF format llama.cpp reads (`gguf.h`: 2 and 3; the
 /// first, 1, is refused by ggml).
@@ -15,26 +18,25 @@ const GGUF_VERSIONS: [u32; 2] = [2, 3];
 /// The bytes a GGUF header is read from: the magic `GGUF`, then the version.
 const HEADER_LEN: usize = 8;
 
-/// The bytes of a MiB.
 /// The profile of the GGUF file at `path`, once it is checked: an absolute
 /// path to a readable file, resolved through links and `..` to its canonical
 /// form (the profile keeps that path, never the one typed), whose header is
-/// `GGUF` followed by a version llama.cpp reads, that is not one part of a
-/// split model, and no larger than `max_mib` when the card's memory is
-/// known. Nothing is copied.
+/// `GGUF` followed by a version llama.cpp reads, and that is not one part of
+/// a split model. When `max_mib` is known and the file's size rounded up
+/// exceeds it, `exceeds_card` is `true` so the user is warned instead of
+/// refused. Nothing is copied.
 ///
 /// # Errors
 ///
 /// [`CommandError::NotAGguf`] when the file's header is not a GGUF one,
-/// [`CommandError::SplitGguf`] when it is one part of a split model,
-/// [`CommandError::ModelTooLarge`] when it is larger than `max_mib`, and
+/// [`CommandError::SplitGguf`] when it is one part of a split model, and
 /// [`CommandError::InvalidArgument`] when the path is not absolute, does not
 /// resolve to a file, or cannot be read.
 pub(crate) fn checked(
     files: &dyn ModelFiles,
     path: &str,
     max_mib: Option<jarvis_protocol::Mib>,
-) -> Result<ModelProfile, CommandError> {
+) -> Result<AddedProfile, CommandError> {
     if !Path::new(path).is_absolute() {
         return Err(refused("the model path must be absolute"));
     }
@@ -65,18 +67,12 @@ pub(crate) fn checked(
             path: path.to_owned(),
         });
     }
-    if let Some(max_mib) = max_mib {
-        // Rounded up: a file a few bytes past the limit is past it.
-        let size_mib = head.size.mib_rounded_up();
-        if size_mib > max_mib {
-            return Err(CommandError::ModelTooLarge {
-                path: path.to_owned(),
-                size_mib,
-                max_mib,
-            });
-        }
-    }
-    Ok(ModelProfile::custom(&head.canonical))
+    // Rounded up: a file a few bytes past the threshold exceeds it.
+    let exceeds_card = max_mib.is_some_and(|max| head.size.mib_rounded_up() > max);
+    Ok(AddedProfile {
+        profile: ModelProfile::custom(&head.canonical),
+        exceeds_card,
+    })
 }
 
 /// Whether the file at `path` is one part of a model split in several

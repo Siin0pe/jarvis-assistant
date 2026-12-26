@@ -30,8 +30,6 @@ const settings = (rules: PermissionRule[] = []): PermissionSettings => ({
 
 const whole = (tool: string, effect: PermissionRule["effect"]): PermissionRule => ({
   tool,
-  argument: null,
-  pattern: null,
   effect,
 });
 
@@ -84,11 +82,6 @@ describe("level", () => {
     expect(level(settings([whole("files.read", "allow"), whole("files.read", "ask")]), READ)).toBe("ask");
   });
 
-  it("ignores a rule on a value", () => {
-    const value: PermissionRule = { tool: "files.read", argument: "/path", pattern: "/a", effect: "deny" };
-    expect(level(settings([value]), READ)).toBe("always");
-  });
-
   it("takes each of the three choices on a tool that sends a mail", () => {
     for (const wanted of ["always", "ask", "never"] as const) {
       expect(level(withLevel(settings(), SEND, wanted), SEND)).toBe(wanted);
@@ -98,17 +91,17 @@ describe("level", () => {
 });
 
 describe("withLevel", () => {
-  const value: PermissionRule = { tool: "files.delete", argument: "/path", pattern: "/a", effect: "allow" };
+  const other = whole("mail.send", "allow");
 
-  it("replaces the tool's whole rules by one, and keeps the rules on a value", () => {
-    const before = settings([value, whole("files.delete", "deny")]);
-    expect(withLevel(before, DELETE, "never").rules).toEqual([value, whole("files.delete", "deny")]);
+  it("replaces the tool's rules by one, and keeps the other tools' rules", () => {
+    const before = settings([other, whole("files.delete", "allow"), whole("files.delete", "deny")]);
+    expect(withLevel(before, DELETE, "never").rules).toEqual([other, whole("files.delete", "deny")]);
     expect(withLevel(before, READ, "ask").rules).toEqual([...before.rules, whole("files.read", "ask")]);
   });
 
   it("writes no rule for what the tool's default already does", () => {
-    const before = settings([value, whole("files.delete", "deny")]);
-    expect(withLevel(before, DELETE, "ask").rules).toEqual([value]);
+    const before = settings([other, whole("files.delete", "deny")]);
+    expect(withLevel(before, DELETE, "ask").rules).toEqual([other]);
     expect(withLevel(settings([whole("files.read", "ask")]), READ, "always").rules).toEqual([]);
   });
 

@@ -21,8 +21,7 @@ use harness::{
 };
 use jarvis_core::{ToolExecutor, UPCOMING_REFRESH_EVERY};
 use jarvis_protocol::{
-    CoreSettings, Decision, Event, PermissionRule, ToolCall, ToolCallId, ToolOutcome, ToolResult,
-    UpcomingItem,
+    CoreSettings, Decision, Event, ToolCall, ToolCallId, ToolOutcome, ToolResult, UpcomingItem,
 };
 use logs::Captured;
 use serde_json::json;
@@ -82,26 +81,6 @@ async fn calendar_set_to_ask_is_not_read_and_opens_no_card() {
 #[tokio::test]
 async fn calendar_set_to_never_is_not_read() {
     let mut s = Setup::new(vec![whole_rule("list_events", Decision::Deny)], true, false);
-    s.calendar
-        .set_next(Some(item(NOW_MS + HOUR_MS, "Dentiste")));
-    s.start_all().await;
-    s.wait_connected().await;
-    settle().await;
-
-    assert_eq!(s.calendar.reads(), 0);
-    assert_eq!(s.drain_without_cards(), [] as [Option<UpcomingItem>; 0]);
-    s.shutdown().await;
-}
-
-#[tokio::test]
-async fn calendar_allowed_by_an_argument_rule_only_is_not_read() {
-    let argument_only = PermissionRule {
-        tool: "list_events".to_owned(),
-        argument: Some("/orderBy".to_owned()),
-        pattern: Some("startTime".to_owned()),
-        effect: Decision::Allow,
-    };
-    let mut s = Setup::new(vec![argument_only], true, false);
     s.calendar
         .set_next(Some(item(NOW_MS + HOUR_MS, "Dentiste")));
     s.start_all().await;

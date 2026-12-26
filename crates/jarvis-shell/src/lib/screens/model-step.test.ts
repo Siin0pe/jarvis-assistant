@@ -10,7 +10,6 @@ import { fileName } from "../file-name";
 import { texts } from "../texts";
 import {
   addRefusal,
-  bringHint,
   cardMemory,
   catalogueRow,
   customProfiles,
@@ -66,7 +65,6 @@ function journey(over: Partial<OnboardingState> = {}): OnboardingState {
       driverTooOld: false,
       proposedProfile: "16gb",
       belowSmallestTier: false,
-      broughtModelMaxMib: 15_279,
       recommendedRecognition: "medium",
     },
     models: MODELS,
@@ -220,27 +218,11 @@ describe("the model step's list", () => {
     expect(addRefusal({ code: "split_gguf", path: "/home/me/m-00001-of-00002.gguf" })).toBe(
       texts.journey.modelStep.splitGguf("m-00001-of-00002.gguf"),
     );
-    expect(
-      addRefusal({ code: "model_too_large", path: "C:\\Modeles\\gros.gguf", sizeMib: 20_480, maxMib: 15_279 }),
-    ).toBe("gros.gguf fait 20 Go : ta carte en prend 14,9 Go au plus.");
-    // A file a MiB past the limit never reads as small as it.
-    expect(
-      addRefusal({ code: "model_too_large", path: "/m.gguf", sizeMib: 15_280, maxMib: 15_279 }),
-    ).toBe("m.gguf fait 15 Go : ta carte en prend 14,9 Go au plus.");
     expect(addRefusal({ code: "invalid_argument", reason: "no" })).toBe(
       texts.journey.modelStep.unreadable,
     );
     expect(addRefusal({ code: "unavailable", command: "profile.add" })).toBe(
       texts.journey.modelStep.refused,
-    );
-  });
-
-  it("says under the button what file it takes, with the card's largest once read", () => {
-    expect(bringHint(journey())).toBe(
-      "Un modèle de conversation, en un seul fichier .gguf de 14,9 Go au plus.",
-    );
-    expect(bringHint(journey({ machine: null }))).toBe(
-      "Un modèle de conversation, en un seul fichier .gguf.",
     );
   });
 });

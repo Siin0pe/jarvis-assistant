@@ -10,6 +10,7 @@ use jarvis_protocol::{
 use tokio_util::sync::CancellationToken;
 
 use super::super::calculation::asks_calculation;
+use super::super::calls::CallReader;
 use super::super::live::asks_live_figure;
 use super::super::pending;
 use super::super::ports::RegisteredTool;
@@ -23,6 +24,7 @@ use super::retry::Retry;
 use super::stop::{Stop, race};
 use crate::account_tool;
 use crate::connections_tool;
+use crate::mail_plugin;
 use crate::memory_tool;
 use crate::plugins_tool;
 use crate::quiet_tool;
@@ -56,7 +58,13 @@ pub(super) fn offered_tools(
         (CoreTool::Connections, parts.connections_tool.offers_tool()),
         (
             CoreTool::Accounts,
-            !parts.connections_tool.linkable().is_empty(),
+            !mail_plugin::proposable(
+                parts.connections_tool.linkable(),
+                registered
+                    .iter()
+                    .any(|tool| mail_plugin::is_plugin(&tool.plugin_id)),
+            )
+            .is_empty(),
         ),
         (CoreTool::Skills, with_skills),
     ]
@@ -110,10 +118,10 @@ pub(super) fn tool_specs(
     (owners, specs)
 }
 
-/// The request, tool owners and context budget built once at the start of a
-/// turn.
-pub(super) struct PreparedTurn {
-    pub(super) owners: HashMap<String, PluginId>,
+/// The request, the reader of its calls and the context budget, built once at
+/// the start of a turn.
+pub(super) struct PreparedTurn<'a> {
+    pub(super) reader: CallReader<'a>,
     pub(super) deferred: Deferred,
     pub(super) budget: PromptBudget,
     pub(super) with_tools: PromptBudget,
@@ -142,18 +150,17 @@ fn build_tools(
 }
 
 /// Builds the turn's initial request, tools and budget.
-pub(super) async fn prepare(
+pub(super) async fn prepare<'a>(
     parts: &Parts,
-    context: &TurnContext,
+    context: &'a TurnContext,
     cancel: &CancellationToken,
-) -> Result<PreparedTurn, Stop> {
+) -> Result<PreparedTurn<'a>, Stop> {
     let skills = parts.skills.read().list();
     let (registered, memories) = listed_and_recalled(parts, context, cancel).await?;
     // Each is named in the prompt, for `plugins.enable` to turn it on.
     let off = parts.plugins_tool.off();
     // Named in the prompt, so the model never claims one the user lacks.
     let connections = parts.connections_tool.known();
-    let linkable = parts.connections_tool.linkable();
     let budget = PromptBudget::of_ctx_size(context.profile.ctx_size);
     let (owners, deferred, specs) = build_tools(
         parts,
@@ -161,6 +168,10 @@ pub(super) async fn prepare(
         !skills.is_empty(),
         context.profile.ctx_size,
         budget,
+    );
+    let linkable = mail_plugin::proposable(
+        parts.connections_tool.linkable(),
+        mail_plugin::serves(&owners),
     );
     let prompt::Conversation {
         mut messages,
@@ -192,7 +203,7 @@ pub(super) async fn prepare(
     request.thinking = retry.first_thinking(request.thinking);
     let with_tools = budget.less_tools(&request.tools);
     Ok(PreparedTurn {
-        owners,
+        reader: CallReader::new(owners, &context.turn.id),
         deferred,
         budget,
         with_tools,
@@ -265,7 +276,10 @@ pub(super) async fn refresh_tools(
         &parts.plugins_tool.off(),
         memories,
         &parts.connections_tool.known(),
-        &parts.connections_tool.linkable(),
+        &mail_plugin::proposable(
+            parts.connections_tool.linkable(),
+            mail_plugin::serves(&owners),
+        ),
     )
     .map_err(Stop::Failed)?;
     if let Some(first) = request.messages.first_mut() {

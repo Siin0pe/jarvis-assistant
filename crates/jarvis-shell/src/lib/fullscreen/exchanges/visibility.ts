@@ -1,7 +1,7 @@
 // Pure visibility and idle-timer rules for the full screen's recent exchanges
 // (JAR-571, ADR-0154): the right column yields to the confirmation card,
 // notices and Activity; hover or focus recalls the exchanges in place of
-// Activity (never over a card or notice); below 1,168 px they show only on
+// Activity (never over a card or notice); below 1,152 px they show only on
 // recall on an opaque ground; after 1 minute without a turn or voice they
 // fade until recalled or new activity starts.
 
@@ -16,7 +16,7 @@ export interface ExchangesVisibilityInput {
   blocked: boolean;
   /** Whether the Activity panel currently has rows to show. */
   activityShown: boolean;
-  /** Whether the window is too narrow for side panels to clear the core (< 1,168 px). */
+  /** Whether the window is too narrow for side panels to clear the core (< 1,152 px). */
   narrow: boolean;
   /** Whether a turn is running or Jarvis is speaking (holds the idle fade). */
   active: boolean;

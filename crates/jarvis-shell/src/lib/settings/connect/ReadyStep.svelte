@@ -69,7 +69,7 @@
   }
 
   .ready {
-    font-size: var(--text-answer);
+    font-size: var(--text-title);
     font-weight: var(--weight-semibold);
     line-height: var(--leading-title);
     color: var(--color-success);
@@ -82,7 +82,7 @@
 
   .example {
     margin-top: var(--space-8);
-    padding: var(--space-14) var(--space-16);
+    padding: var(--space-12) var(--space-16);
     background: var(--color-accent-fill);
     font-size: var(--text-heading);
     line-height: var(--leading-list);

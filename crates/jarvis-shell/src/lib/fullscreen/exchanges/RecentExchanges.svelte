@@ -6,7 +6,7 @@
   // `--duration-word`, instant with reduced motion) and recalled by hovering
   // or focusing the « Derniers échanges » handle. Yields to the confirmation
   // card, notices and Activity; hover or focus replaces only Activity. Below
-  // 1,168 px, never shown alone and recalled on an opaque ground.
+  // 1,152 px, never shown alone and recalled on an opaque ground.
   import { onDestroy, untrack } from "svelte";
   import type { Clock } from "../../clock";
   import type { Exchange } from "../../protocol/Exchange";
@@ -27,6 +27,7 @@
     blocked = false,
     activityShown = false,
     narrow = false,
+    column = { margin: LAYOUT.panelMargin, width: LAYOUT.panelWidth },
     topPx,
     maxHeightPx,
     onhistory,
@@ -48,8 +49,10 @@
     blocked?: boolean;
     /** The Activity panel has rows: hide automatically, recall replaces it. */
     activityShown?: boolean;
-    /** Window width below 1,168 px: hide automatically, recall on opaque ground. */
+    /** Window width below 1,152 px: hide automatically, recall on opaque ground. */
     narrow?: boolean;
+    /** The side panels' margin and width, which the list takes. */
+    column?: { margin: number; width: number };
     /** Screen y where the right-hand panel area starts, in px (`stage.ts`). */
     topPx: number;
     /** Maximum height of the panel area above the request, in px (`stage.ts`). */
@@ -152,8 +155,8 @@
     aria-label={texts.exchanges.title}
     style:--exchanges-top="{topPx}px"
     style:--exchanges-max-height={maxHeightPx === null ? null : `${maxHeightPx}px`}
-    style:--exchanges-margin="{LAYOUT.panelMargin}px"
-    style:--exchanges-width="{LAYOUT.panelWidth}px"
+    style:--exchanges-margin="{column.margin}px"
+    style:--exchanges-width="{column.width}px"
     onmouseenter={() => (hovered = true)}
     onmouseleave={() => (hovered = false)}
     onfocusin={() => (focused = true)}
@@ -205,7 +208,7 @@
      so it never covers the Activity panel when Activity is visible. */
   .exchanges {
     --handle-height: 28px;
-    --handle-gap: var(--space-6);
+    --handle-gap: var(--space-4);
     position: absolute;
     right: var(--exchanges-margin);
     top: calc(var(--exchanges-top) - var(--handle-height) - var(--handle-gap));
@@ -225,10 +228,10 @@
     display: inline-flex;
     align-items: center;
     line-height: 1;
-    padding: 0 var(--space-10);
+    padding: 0 var(--space-8);
     border: var(--stroke-hairline) solid var(--color-line-faint);
     border-radius: var(--radius);
-    background: var(--color-panel-glass);
+    background: var(--color-surface);
     color: var(--color-text-muted);
     cursor: pointer;
     transition:
@@ -249,11 +252,11 @@
     width: 100%;
     max-height: var(--exchanges-max-height, none);
     box-sizing: border-box;
-    padding: var(--space-14) var(--space-16);
+    padding: var(--space-12) var(--space-16);
     display: flex;
     flex-direction: column;
     gap: var(--space-12);
-    background: var(--color-panel-glass);
+    background: var(--color-surface);
     border: var(--stroke-hairline) solid var(--color-line-faint);
     opacity: 1;
     visibility: visible;
@@ -276,7 +279,6 @@
   }
 
   .panel.opaque {
-    background: var(--color-scrim);
     border-color: var(--color-line);
     box-shadow: var(--shadow-card);
   }
@@ -305,17 +307,17 @@
     min-height: 0;
     display: flex;
     flex-direction: column;
-    gap: var(--space-10);
+    gap: var(--space-8);
   }
 
   .item + .item {
-    padding-top: var(--space-10);
+    padding-top: var(--space-8);
     border-top: var(--stroke-hairline) solid var(--color-line-faint);
   }
 
   .request {
-    margin: 0 0 var(--space-2);
-    font-size: var(--text-caption);
+    margin: 0 0 var(--space-4);
+    font-size: var(--text-small);
     color: var(--color-text-muted);
     white-space: nowrap;
     overflow: hidden;
