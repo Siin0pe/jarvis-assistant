@@ -2,7 +2,7 @@
 
 - Status: Proposed
 - Date: 2026-12-23
-- Ticket: JAR-510
+- Ticket: JAR-510, JAR-572
 
 ## Context
 
@@ -16,6 +16,8 @@ The voice chain runs in three modes, `listen`, `muted` and `ptt` ([ADR-0038](ADR
 - **Out of `listen`, Jarvis never shows that he listens when he hears nothing.** The listening goes back to rest, the conversation kept, and an answer opens no follow-up window. `listen.wake` (the shortcut, the tray, the orb's menu) is refused with `microphone_closed`, and so is a press of the key while the microphone is cut. A refusal to the shortcut or the tray, which show none, is a notice that says why. A running turn goes on, and typing works.
 - **A key held listens until it is let go.** Its window has no end while it is held: neither an answer that ends, nor a barge-in, nor silence closes it. Released, the voice sends the transcript of what was said, then `voice.released`, and in push to talk the core closes the window on that event. No delay is guessed: only the voice knows whether speech began just before the release. Each press has a number, which `voice.released` names, so the release of an older one never closes a newer one's window. A key pressed before the voice started is kept for it. A voice that never answers leaves the window its usual end (`idleTimeoutMs`).
 - **Push to talk is Space held in the window, or a button held on the screen.** No global shortcut: Space alone cannot be taken from every application.
+- **A permanent « Parler » button sits beside the microphone cut button** (replaced by « Maintenir pour parler » in push to talk). It sends `listen.wake`, shows « Je t'écoute » while listening, stays active as « Parler » while Jarvis speaks, and is disabled through `aria-disabled` with its reason whenever nobody would hear (« Micro coupé », « Aucun micro », « Voix indisponible », « La voix démarre »).
+- **`listen.wake` silences Jarvis when he speaks.** While Jarvis speaks, `listen.wake` silences the voice first (before any listening transition wait, [ADR-0127](ADR-0127-stop-silences-then-pauses.md)) and interrupts the running turn, unless a validation card waits, where only the voice stops so the user can answer the card. The speech is marked cut under the synchronous timers lock so its late `tts.ended` does not reopen an answer follow-up window over the wake window. The cut runs before taking the microphone lock (avoiding a deadlock with a turn changing `pushToTalk`), and the mode is checked before cutting and re-read under that lock before opening listening; a closed microphone (`muted` or `ptt`) refuses without cutting anything.
 - **The sounds are the HUD's**, two tones made by Web Audio after the core accepted: no file, no change of the CSP.
 
 ## Consequences

@@ -57,7 +57,7 @@ pub use battery::Battery;
 pub use behind::{hidden_by_jarvis, screen_before_jarvis};
 pub use error::DesktopError;
 pub use volume::{Level, Volume};
-pub use window::{AppName, Place, Window};
+pub use window::{AppName, Arrangement, CloseOutcome, Place, Window};
 
 /// The battery of this computer, `None` without one.
 #[must_use]
@@ -124,6 +124,38 @@ pub fn open_windows() -> Result<Vec<Window>, DesktopError> {
 /// The window was closed, or the system kept another one in front.
 pub fn raise_window(window: &Window) -> Result<(), DesktopError> {
     system::SystemWindows.raise(window)
+}
+
+/// Puts `window`, one of [`open_windows`], into `arrangement` (ADR-0149).
+///
+/// # Errors
+///
+/// The system has no way to place windows here yet, the window was closed,
+/// there is only one screen for [`Arrangement::OtherScreen`], or the system
+/// refuses.
+pub fn place_window(window: &Window, arrangement: Arrangement) -> Result<(), DesktopError> {
+    system::SystemWindows.place(window, arrangement)
+}
+
+/// Minimizes `window`, one of [`open_windows`], to the taskbar (ADR-0149).
+///
+/// # Errors
+///
+/// The system has no way to minimize windows here yet, the window was closed,
+/// or the system refuses.
+pub fn minimize_window(window: &Window) -> Result<(), DesktopError> {
+    place_window(window, Arrangement::Minimized)
+}
+
+/// Asks `window`, one of [`open_windows`], to close, without killing its
+/// application, and waits briefly to see whether it closed (ADR-0149).
+///
+/// # Errors
+///
+/// The system has no way to close windows here yet, the window was already
+/// closed, or the system refuses.
+pub fn close_window(window: &Window) -> Result<CloseOutcome, DesktopError> {
+    system::SystemWindows.close(window)
 }
 
 /// Opens `folder` in the system's file manager; its window lives on when

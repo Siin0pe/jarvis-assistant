@@ -23,6 +23,7 @@ Type a request, send it, read the answer, stop it, answer a confirmation card: p
 | Full screen: answer under way, no word said yet | a click opened the answer box, no key did; fixed since | JAR-627 |
 | Full screen: « Arrêter », a failed turn, panels, header, notices (`typed_stop`, `failed_turn`, `activity_turn`, `edges`, `notices_fullscreen`) | passed; the answer box of `typed_stop`, shown since and replayed on 2026-12-25, as in « read the answer » above | JAR-622 |
 | Small bubble (`reduced_notices`): the orb, its menu with Shift+F10, Escape back to the orb | passed | |
+| Small bubble (`reduced_answer`): the reply box and « Fermer » | added to `bench/keyboard.list.mjs`, **to try by hand** | JAR-623 |
 | Between the windows (`nav`): settings, history, the orb and back | passed; Escape out of the settings or the history puts the focus on the full screen's heading, not on the button that opened it, as every screen change does (`nav/focus.ts`) | |
 | Confirmation card (`card_orb`, `card_orb_untrusted`, `card_orb_delete`, `card_fullscreen`): « Lancer », « Non », Escape | passed | |
 | Settings (every section, the rules, the memory correction, the « Ajouter une connexion » window) | passed | |
@@ -37,10 +38,10 @@ Type a request, send it, read the answer, stop it, answer a confirmation card: p
 
 | What is said | Full screen, voice off | Full screen, PC muted | Small bubble | Ticket |
 |---|---|---|---|---|
-| The model's answer | shown as it arrives | shown at the voice's pace | orb state only, no text | JAR-623 |
+| The model's answer | shown as it arrives | shown at the voice's pace | shown in the reply box (`reduced/Reply.svelte`) as it arrives, with the request and « Fermer » | JAR-623 |
 | The wait sentence (« Je m'en occupe. », a slow tool) | notice | notice and spoken | notice | |
 | The card's question, « Je continue ? » included | card | card and spoken | card | |
-| « répète » | the answer again, as a notice | the answer is already on screen, nothing new | voice off: notice; PC muted: voice only | JAR-623 |
+| « répète » | the answer again, as a notice | the answer is already on screen, nothing new | voice off: notice; PC muted: reopens the reply box when spoken aloud | JAR-623 |
 | Ready-made phrases (pause, goodbye, « je suis là »…), model down, a plugin's notices and reminders | notice (saying them aloud is [planned](../architecture/core.md)) | notice | notice | |
 | Voice test (« Tester la voix », « Écouter un essai ») | « Essai lancé : Jarvis dit une phrase avec cette voix. » (added by #600 after this reading, which found nothing shown: JAR-625); the sentence itself is not written | same | not there | |
 | « Jarvis » heard (no sound) | ripple, then « Je t'écoute » | same | ripple and the orb's listening state, no text | |

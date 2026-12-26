@@ -8,6 +8,8 @@ use serde_json::{Map, Value, json};
 use crate::object_lookup::ObjectLookup;
 use crate::offered::{Kept, Offered, Reworded, Translated};
 
+use super::translated::{refused, replace_all_text, update_request};
+
 const DOCUMENT_ID: (&str, &str) = (
     "documentId",
     "The Google Docs document id, from the link the user pasted \
@@ -56,8 +58,8 @@ pub(super) const OFFERED: Offered = Offered {
                 DOCUMENT_ID,
                 (
                     "find",
-                    "Exact text to replace, case-sensitive. Every occurrence in the document \
-                     changes.",
+                    "Exact text to replace, one line, case-sensitive. Every occurrence in the \
+                     document changes.",
                 ),
                 ("replace", "Text that replaces every occurrence of `find`."),
             ],
@@ -84,13 +86,14 @@ pub(super) const OBJECT: ObjectLookup = ObjectLookup {
 fn translate_append(arguments: &Value) -> Result<Map<String, Value>, String> {
     let read = AppendArguments::parse(arguments).map_err(|reason| refused(&reason))?;
     Ok(update_request(
+        "documentId",
         read.document_id,
-        json!({
+        vec![json!({
             "insertText": {
                 "text": read.text,
                 "endOfSegmentLocation": { "segmentId": "" },
             },
-        }),
+        })],
     ))
 }
 
@@ -99,28 +102,10 @@ fn translate_append(arguments: &Value) -> Result<Map<String, Value>, String> {
 fn translate_replace(arguments: &Value) -> Result<Map<String, Value>, String> {
     let read = ReplaceArguments::parse(arguments).map_err(|reason| refused(&reason))?;
     Ok(update_request(
+        "documentId",
         read.document_id,
-        json!({
-            "replaceAllText": {
-                "containsText": {
-                    "text": read.find,
-                    "matchCase": true,
-                },
-                "replaceText": read.replace,
-            },
-        }),
+        vec![replace_all_text(&read.find, &read.replace)],
     ))
-}
-
-fn refused(reason: &str) -> String {
-    format!("Nothing was done: {reason}.")
-}
-
-fn update_request(document_id: String, request: Value) -> Map<String, Value> {
-    let mut out = Map::with_capacity(2);
-    out.insert("documentId".to_owned(), Value::String(document_id));
-    out.insert("requests".to_owned(), Value::Array(vec![request]));
-    out
 }
 
 #[cfg(test)]

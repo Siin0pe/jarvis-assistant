@@ -1,6 +1,7 @@
 # ADR-0043: The listening thread runs the recognizer, the echo canceller and the echo filter; barge-in comes from the text
 
 - Status: Proposed
+- Amended by: [ADR-0157](ADR-0157-card-answered-by-voice.md): over an open card, a barge-in stops the voice only (point 4)
 - Date: 2026-12-06
 - Ticket: JAR-111 (parent JAR-16)
 - Supersedes: in [ADR-0038](ADR-0038-voice-service-client.md), point 6 (an utterance handed whole to a `Transcriber` at its end); in [ADR-0036](ADR-0036-echo-cancellation-aec3.md), the consequence that speech detected through the canceller stops the answer

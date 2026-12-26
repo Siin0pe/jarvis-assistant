@@ -20,11 +20,15 @@ pub(super) enum Confirmation {
     NothingSaid,
     /// « répète » while a turn runs.
     StillAnswering,
-    /// « oui » to a card that names untrusted sources (ADR-0030).
+    /// « oui » to a card that takes it on screen only
+    /// ([`SpokenAnswer::OnScreenOnly`](super::SpokenAnswer::OnScreenOnly)).
     OnScreen,
     /// A typed « oui » or « non » while a turn runs with no card open:
     /// the turn goes on.
     NoCardOpen,
+    /// « annule » to a card that asks to cancel something: yes or no. The
+    /// phrase holds neither word, which its echo would answer.
+    Unclear,
     /// « nouvelle conversation »: a new session opened.
     NewConversation,
     /// « coupe ta voix »: the answers are only shown.
@@ -56,6 +60,8 @@ impl Confirmation {
             (Self::OnScreen, Lang::En) => "Confirm that one on screen.",
             (Self::NoCardOpen, Lang::Fr) => "Je ne t'avais rien demandé.",
             (Self::NoCardOpen, Lang::En) => "I hadn't asked you anything.",
+            (Self::Unclear, Lang::Fr) => "Je n'ai pas compris si je dois le faire.",
+            (Self::Unclear, Lang::En) => "I didn't understand your answer.",
             (Self::NewConversation, Lang::Fr) => "Nouvelle conversation.",
             (Self::NewConversation, Lang::En) => "New conversation.",
             (Self::VoiceOff, Lang::Fr) => "Ma voix est coupée : je réponds par écrit.",
@@ -103,6 +109,11 @@ mod tests {
                 Confirmation::NoCardOpen,
                 "Je ne t'avais rien demandé.",
                 "I hadn't asked you anything.",
+            ),
+            (
+                Confirmation::Unclear,
+                "Je n'ai pas compris si je dois le faire.",
+                "I didn't understand your answer.",
             ),
             (
                 Confirmation::NewConversation,

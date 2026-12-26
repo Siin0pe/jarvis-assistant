@@ -15,6 +15,16 @@ const ABBREVIATIONS: &[&str] = &[
     "mr", "mrs", "ms", "prof", "sr", "jr", "vs", "e.g", "i.e", "approx",
 ];
 
+/// A sentence, and where it stands in the answer's lines.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Sentence {
+    /// The sentence, trimmed.
+    pub(crate) text: String,
+    /// The line breaks since the sentence ahead of it: 0 when it goes on
+    /// with that sentence's line.
+    pub(crate) breaks: usize,
+}
+
 /// Groups the text deltas of an answer into whole sentences.
 ///
 /// A sentence ends at `.`, `!`, `?` or `…` (or a run of them), with its
@@ -40,6 +50,8 @@ const ABBREVIATIONS: &[&str] = &[
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct SentenceSplitter {
     pending: String,
+    /// The line breaks since the last sentence released.
+    breaks: usize,
 }
 
 impl SentenceSplitter {
@@ -51,13 +63,26 @@ impl SentenceSplitter {
 
     /// Adds a delta and returns the sentences it completes, in order, trimmed.
     pub fn feed(&mut self, delta: &str) -> Vec<String> {
+        let sentences = self.feed_lines(delta).into_iter();
+        sentences.map(|sentence| sentence.text).collect()
+    }
+
+    /// As [`feed`](Self::feed), each sentence with its place in the lines.
+    pub(crate) fn feed_lines(&mut self, delta: &str) -> Vec<Sentence> {
         self.pending.push_str(delta);
         let mut sentences = Vec::new();
         while let Some(end) = boundary(&self.pending) {
-            let sentence = self.pending[..end].trim();
-            if !sentence.is_empty() {
-                sentences.push(sentence.to_owned());
+            let piece = &self.pending[..end];
+            // A line break after a `.` comes as a piece of its own, empty.
+            let ends_line = piece.ends_with('\n');
+            let text = piece.trim();
+            if !text.is_empty() {
+                sentences.push(Sentence {
+                    text: text.to_owned(),
+                    breaks: std::mem::take(&mut self.breaks),
+                });
             }
+            self.breaks += usize::from(ends_line);
             self.pending.drain(..end);
         }
         sentences
@@ -72,9 +97,18 @@ impl SentenceSplitter {
     /// Returns what is left at the end of the answer, trimmed, and empties
     /// the splitter; `None` when nothing is left.
     pub fn flush(&mut self) -> Option<String> {
+        self.flush_lines().map(|sentence| sentence.text)
+    }
+
+    /// As [`flush`](Self::flush), with its place in the lines.
+    pub(crate) fn flush_lines(&mut self) -> Option<Sentence> {
         let rest = std::mem::take(&mut self.pending);
+        let breaks = std::mem::take(&mut self.breaks);
         let rest = rest.trim();
-        (!rest.is_empty()).then(|| rest.to_owned())
+        (!rest.is_empty()).then(|| Sentence {
+            text: rest.to_owned(),
+            breaks,
+        })
     }
 }
 

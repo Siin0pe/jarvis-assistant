@@ -38,7 +38,7 @@ pub(crate) struct SaidDay(String);
 
 impl SaidDay {
     /// Whether the user gave no day words.
-    fn is_empty(&self) -> bool {
+    pub(crate) fn is_empty(&self) -> bool {
         self.0.trim().is_empty()
     }
 
@@ -84,6 +84,11 @@ const NOW_WORDS: &[&str] = &[
 pub(crate) struct SaidTime(String);
 
 impl SaidTime {
+    /// Whether the user gave no time words.
+    pub(crate) fn is_empty(&self) -> bool {
+        self.0.trim().is_empty()
+    }
+
     /// Whether the words carry no time of day and no delay in minutes or hours:
     /// either empty, or naming only a day with no time mark.
     fn is_missing(&self) -> bool {
@@ -135,6 +140,31 @@ impl<'a> SaidWhen<'a> {
     /// Wraps the optional `daySaid` and `timeSaid` fields of a call.
     pub(crate) const fn new(day: Option<&'a SaidDay>, time: Option<&'a SaidTime>) -> Self {
         Self { day, time }
+    }
+
+    /// Whether `text`, what the reminder is for, or the time words name a
+    /// timer: « Minuteur pâtes », « un minuteur de dix minutes ».
+    pub(crate) fn names_a_timer(self, text: &str) -> bool {
+        std::iter::once(text)
+            .chain(self.time.map(|time| time.0.as_str()))
+            .any(|said| delay::names_a_timer(&normalize(said)))
+    }
+
+    /// Whether the time words add time or take some off: « rajoute cinq
+    /// minutes », « dix minutes de moins ».
+    pub(crate) fn adds_or_removes(self) -> bool {
+        self.time
+            .is_some_and(|time| delay::adds_or_removes(&normalize(&time.0)))
+    }
+
+    /// Whether time words are given.
+    pub(crate) const fn has_time(self) -> bool {
+        self.time.is_some()
+    }
+
+    /// Whether neither field is given.
+    pub(crate) const fn is_absent(self) -> bool {
+        self.day.is_none() && self.time.is_none()
     }
 
     /// Checks that every required part was actually stated by the user.

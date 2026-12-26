@@ -43,7 +43,7 @@ mod registry;
 mod vault;
 
 pub use browser::{Browser, SystemBrowser};
-pub use google::google_servers;
+pub use google::{google_agenda_next_event, google_servers};
 pub use registered::{RegisteredClient, RegisteredServer};
 pub use registry::McpRegistry;
 
@@ -320,11 +320,13 @@ impl McpConnector for HttpConnector {
         );
         let known = registered.map_or(&[][..], |server| server.known_failures);
         let object_lookup = registered.and_then(|server| server.object_lookup);
+        let next_event = registered.and_then(|server| server.next_event);
         Ok(Box::new(
             session
                 .with_known_failures(known)
                 .with_offered(offered)
-                .with_object_lookup(object_lookup),
+                .with_object_lookup(object_lookup)
+                .with_next_event(next_event),
         ))
     }
 

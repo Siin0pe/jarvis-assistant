@@ -5,8 +5,8 @@
 //! [ADR-0072]: https://github.com/Siin0pe/jarvis-assistant/blob/main/docs/decisions/ADR-0072-onboarding-journey.md
 
 use jarvis_protocol::{
-    Bytes, CATALOGUE_CONTEXT, CatalogueModel, CatalogueTier, ContextSize, Gib, Hardware,
-    LARGE_CONTEXT, MINIMUM_DRIVER_MAJOR, MachineState, Mib, ModelProfileId, NvidiaCard,
+    Bytes, CATALOGUE_CONTEXT, CatalogueModel, CatalogueTier, ContextSize, Gib, GraphicsCard,
+    Hardware, LARGE_CONTEXT, MINIMUM_DRIVER_MAJOR, MachineState, Mib, ModelProfileId,
     OnboardingProgress, OnboardingStep, Processor, RecognitionModel,
 };
 
@@ -286,7 +286,7 @@ pub fn recommended_recognition(processor: Option<&Processor>) -> RecognitionMode
 /// and the processor and memory as the system gave them.
 #[must_use]
 pub fn machine(
-    card: Option<NvidiaCard>,
+    card: Option<GraphicsCard>,
     hardware: Hardware,
     tiers: &[CatalogueTier],
 ) -> MachineState {

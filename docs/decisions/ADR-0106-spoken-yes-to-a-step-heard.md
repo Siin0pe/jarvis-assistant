@@ -1,6 +1,6 @@
 # ADR-0106: A spoken « oui » answers a card after text from outside when Jarvis said its step aloud and the step stays on the computer
 
-- Status: Accepted; amends point 3 of [ADR-0030](ADR-0030-untrusted-sources-on-the-card.md) for the spoken « oui »
+- Status: Accepted; amends point 3 of [ADR-0030](ADR-0030-untrusted-sources-on-the-card.md) for the spoken « oui »; « without untrusted sources, it is true » (point 1) superseded by [ADR-0156](ADR-0156-spoken-yes-needs-the-whole-announcement.md)
 - Date: 2026-12-14
 - Ticket: JAR-443
 
@@ -20,7 +20,7 @@ The risk ADR-0030 addresses is indirect prompt injection: a text read from outsi
 2. **After text from outside, a spoken « oui » answers the card only when all three hold**:
    - every step the card asks stays on the computer: `PermissionReason::stays_on_the_computer` is true for a deletion, a change to a document or to the selected text, and a protected folder; false for a system command, a mail, an invitation, a sensitive setting and a service online. A step asked with no reason (a tool set to « Demander », a core step after text from outside) is not known to stay: it is answered on screen;
    - the plan's announcement is said in one sentence (no line break, no mark that ends a sentence followed by more text): a value quoted in it that holds a sentence of its own makes it two, and the card is answered on screen;
-   - Jarvis said that sentence aloud: the turn's relay records each plan whose announcement the voice took (`Shared::announced`), and the orchestrator gives these plans to the card with the « oui » (`Cards::decide_open`). With the voice off, a « stop » that cut it, or a voice that refused it, the card is answered on screen.
+   - Jarvis said that sentence aloud: the voice reports the end of the card's question, said whole (`Said::heard_plans`, [ADR-0157](ADR-0157-card-answered-by-voice.md)), and the orchestrator gives these plans to the card with the « oui » (`Cards::decide_open`). With the voice off, a « stop » that cut it, or a voice that refused it, the card is answered on screen.
 3. **An announcement past 200 characters is said by the names of its steps** (`ANNOUNCEMENT_CHARS`, the bound past which a transcript is a flow of speech, `FLOW_CHARS`): « Remplacer le texte sélectionné, d'accord ? », each tool by its label, a step of a tool with no label as it is said. The detail stays on the card. That sentence is the one the user hears, so a spoken « oui » to it is taken under point 2, and a step that sends something out is still answered on screen.
 4. **A spoken « non » is always taken.**
 5. **The HUD's voice hint reads `spokenYes`**: « oui ou non » when the card takes both by voice, « non » otherwise.

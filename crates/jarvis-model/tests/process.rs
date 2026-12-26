@@ -270,6 +270,30 @@ mod unix {
     }
 
     #[tokio::test]
+    async fn lists_the_devices_with_the_log_and_the_order_of_the_cards() {
+        let program = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/support/list_devices.sh");
+        let listing = SystemLauncher
+            .list_devices(Path::new(program))
+            .await
+            .unwrap();
+        assert_eq!(listing.stdout.trim(), "Available devices:");
+        assert_eq!(listing.stderr.trim(), "order: PCI_BUS_ID");
+        // The server numbers the cards the same way.
+        let how = run(r#"echo "order: $CUDA_DEVICE_ORDER" >&2"#).await;
+        assert_eq!(how.last_error_line.as_deref(), Some("order: PCI_BUS_ID"));
+    }
+
+    #[tokio::test]
+    async fn a_listing_that_fails_is_an_error() {
+        assert!(
+            SystemLauncher
+                .list_devices(Path::new("false"))
+                .await
+                .is_err()
+        );
+    }
+
+    #[tokio::test]
     async fn kill_after_the_server_exited_succeeds() {
         let mut process = SystemLauncher.launch(&spec("exit 0", &[])).await.unwrap();
         // Nothing waits for it: the leader stays a zombie, the only member of

@@ -34,6 +34,7 @@ fn each_server_asks_only_its_own_rights() {
         "auth/drive.",
         "auth/spreadsheets",
         "auth/documents",
+        "auth/presentations",
     ]) {
         assert!(server.scopes.iter().all(|scope| scope.contains(own)));
     }
@@ -233,9 +234,18 @@ fn drive_reads_the_file_title_for_the_four_id_change_tools() {
     ] {
         assert_eq!(lookup.lookup_tool_for(tool), None);
     }
-    // Agenda and Gmail are unchanged.
+    // Agenda and Gmail have no object lookup.
     assert_eq!(servers(None)[0].object_lookup, None);
     assert_eq!(servers(None)[1].object_lookup, None);
+}
+
+#[test]
+fn only_agenda_reads_its_next_event_without_the_model() {
+    let list = servers(None);
+    assert!(list[0].next_event.is_some());
+    for server in &list[1..] {
+        assert!(server.next_event.is_none());
+    }
 }
 
 #[test]
@@ -317,6 +327,14 @@ fn docs_asks_only_the_documents_right() {
 }
 
 #[test]
+fn slides_asks_only_the_presentations_right() {
+    assert_eq!(
+        servers(None)[5].scopes,
+        ["https://www.googleapis.com/auth/presentations"]
+    );
+}
+
+#[test]
 fn offered_tool_names_are_unique_across_all_google_services() {
     let raw: &[(&[&str], Offered)] = &[
         (
@@ -384,6 +402,15 @@ fn offered_tool_names_are_unique_across_all_google_services() {
             SHEETS,
         ),
         (&["read_doc", "update_doc"], docs::OFFERED),
+        (
+            &[
+                "read_presentation",
+                "read_slide_page",
+                "read_slide_page_thumbnail",
+                "update_presentation",
+            ],
+            slides::OFFERED,
+        ),
     ];
     let mut seen = HashSet::new();
     for &(names, offered) in raw {

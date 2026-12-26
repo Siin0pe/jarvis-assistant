@@ -140,7 +140,7 @@ pub(super) fn fin(text: &str, lang: Lang, speech: Range<u64>) -> VoiceEvent {
     VoiceEvent::Final {
         text: text.to_owned(),
         lang,
-        speech_start_ms: jarvis_protocol::Timestamp::new(T0 + speech.start),
+        speech_start_ms: Some(jarvis_protocol::Timestamp::new(T0 + speech.start)),
         speech_end_ms: jarvis_protocol::Timestamp::new(T0 + speech.end),
     }
 }
@@ -309,6 +309,24 @@ fn an_unfinished_text_with_nothing_after_it_ends_after_2_s() {
     let finals = run(&mut endpointer, 0, 5_000, &[start(400), end(1_300)]);
     // 800 ms + 2 s, and the detector's 250 ms.
     assert_eq!(finals, [(3_050, fin("ouvre le", Lang::Fr, 400..800))]);
+}
+
+#[test]
+fn a_yes_with_its_step_ends_as_soon_as_any_finished_text() {
+    // « oui » and « supprime le » in one piece, or in two.
+    let whole = vec![utterance("oui supprime le", Some(Lang::Fr), 500)];
+    let pieces = vec![
+        utterance("oui", Some(Lang::Fr), 500),
+        utterance("supprime le", Some(Lang::Fr), 50),
+    ];
+    for (script, end_ms) in [(whole, 10_000), (pieces, 50)] {
+        let mut endpointer = endpointer(engine(script, 100, end_ms), Lang::Fr);
+        let finals = run(&mut endpointer, 0, 5_000, &[start(400), end(1_600)]);
+        assert_eq!(
+            finals,
+            [(2_150, fin("oui supprime le", Lang::Fr, 400..1_100))]
+        );
+    }
 }
 
 #[test]

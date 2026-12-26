@@ -13,6 +13,7 @@ use jarvis_protocol::{
 use uuid::Uuid;
 
 use super::config::OrchestratorConfig;
+use super::said::Said;
 use crate::clock::Clock;
 use crate::sessions::{OpenSession, SessionManager};
 
@@ -31,7 +32,7 @@ pub(super) struct Shared {
     /// The last turn's request, when more speech may still go on with it.
     pub(super) open_request: Option<OpenRequest>,
     /// The sentences the voice took of the last turn it was given.
-    said: Said,
+    pub(super) said: Said,
     /// The last measures of the turns, for the telemetry (`telemetry.tick`).
     measures: Measures,
     clock: Arc<dyn Clock>,
@@ -74,18 +75,6 @@ struct Measures {
     context: Option<(ModelProfileId, u32)>,
 }
 
-/// Where each sentence the voice took of a turn ends in its answer, in
-/// the order the voice took them: `tts.sentence` gives the index, the HUD
-/// gets the end (`speech.sentence`).
-#[derive(Debug, Default)]
-struct Said {
-    turn_id: Option<TurnId>,
-    ends: Vec<u32>,
-    /// The plans of that turn whose announcement the voice took: a spoken
-    /// « oui » answers a card the user heard (ADR-0106).
-    announced: Vec<PlanId>,
-}
-
 /// The first word heard of the current turn (ENF-01).
 #[derive(Debug)]
 struct FirstWord {
@@ -96,18 +85,11 @@ struct FirstWord {
     after_ms: Option<jarvis_protocol::Millis>,
 }
 
-/// When a request was said (epoch milliseconds).
-#[derive(Debug, Clone, Copy)]
-pub(super) struct SpokenAt {
-    pub(super) start_ms: jarvis_protocol::Timestamp,
-    pub(super) end_ms: jarvis_protocol::Timestamp,
-}
-
 /// A spoken request its user may still be saying (ADR-0133).
 #[derive(Debug)]
 pub(super) struct OpenRequest {
     pub(super) turn_id: TurnId,
-    /// When its answer's first text came, `None` before.
+    /// When its answer's first text or its card came, `None` before.
     pub(super) answered_at_ms: Option<jarvis_protocol::Timestamp>,
     /// How many utterances went on with its first one.
     pub(super) rests: u8,
@@ -185,6 +167,31 @@ impl Shared {
         }
     }
 
+    /// `plan_id`, a plan of `turn_id`, asks the user on a card from now on.
+    pub(super) fn opens_card(&mut self, turn_id: &TurnId, plan_id: &PlanId) {
+        self.said.opens_card(turn_id, plan_id, self.clock.now());
+        // What the user says from now on answers it; what they were already
+        // saying may still go on with their request.
+        self.answers_request();
+    }
+
+    /// The voice ended `speech_id`: whether it was a card's question.
+    pub(super) fn question_ended(&mut self, speech_id: &TurnId) -> bool {
+        self.said.question_ended(speech_id, self.clock.now())
+    }
+
+    /// The voice is stopped: a question it says is not heard whole.
+    pub(super) fn question_cut(&mut self) {
+        self.said.question_cut(self.clock.now());
+    }
+
+    /// The voice said nothing of `speech_id`: whether it was a card's
+    /// question.
+    pub(super) fn question_never_sounded(&mut self, speech_id: &TurnId) -> bool {
+        self.said
+            .question_never_sounded(speech_id, self.clock.now())
+    }
+
     /// Appends answer text to the turn: kept even when it is interrupted.
     pub(super) fn append(&mut self, turn_id: &TurnId, text: &str) {
         if let Some(turn) = self.session.turn_mut(turn_id) {
@@ -229,44 +236,6 @@ impl Shared {
         Some(after_ms)
     }
 
-    /// The voice takes the next sentence of `turn_id`, which ends at `end`
-    /// in its answer. The first sentence of another turn starts the list
-    /// again: the voice ends a turn when it takes another one's sentence.
-    pub(super) fn said(&mut self, turn_id: &TurnId, end: u32) {
-        if self.said.turn_id.as_ref() != Some(turn_id) {
-            self.said.turn_id = Some(turn_id.clone());
-            self.said.ends.clear();
-            self.said.announced.clear();
-        }
-        self.said.ends.push(end);
-    }
-
-    /// The voice took the announcement of `plan_id`, a plan of `turn_id`,
-    /// right after its sentence ([`Shared::said`]).
-    pub(super) fn announced(&mut self, turn_id: &TurnId, plan_id: &PlanId) {
-        if self.said.turn_id.as_ref() == Some(turn_id) {
-            self.said.announced.push(plan_id.clone());
-        }
-    }
-
-    /// The plans of `turn_id` whose announcement the voice took.
-    pub(super) fn heard_plans(&self, turn_id: &TurnId) -> Vec<PlanId> {
-        if self.said.turn_id.as_ref() == Some(turn_id) {
-            self.said.announced.clone()
-        } else {
-            Vec::new()
-        }
-    }
-
-    /// Where the sentence `index` the voice took of `turn_id` ends in its
-    /// answer; `None` for a turn the voice is not reading.
-    pub(super) fn said_end(&self, turn_id: &TurnId, index: u32) -> Option<u32> {
-        if self.said.turn_id.as_ref() != Some(turn_id) {
-            return None;
-        }
-        self.said.ends.get(usize::try_from(index).ok()?).copied()
-    }
-
     /// The first word heard of `turn_id`, when the voice spoke it already.
     pub(super) fn first_word_ms(&self, turn_id: &TurnId) -> Option<jarvis_protocol::Millis> {
         self.heard
@@ -284,9 +253,14 @@ impl Shared {
     /// turn.
     pub(super) fn first_token(&mut self, after_ms: jarvis_protocol::Millis) {
         self.measures.first_token_ms = Some(after_ms);
+        self.answers_request();
+    }
+
+    /// The open request has its answer from now on, a text or a card.
+    fn answers_request(&mut self) {
         let now = self.clock.now();
         if let Some(open) = &mut self.open_request {
-            open.answered_at_ms = Some(now);
+            open.answered_at_ms.get_or_insert(now);
         }
     }
 
@@ -377,6 +351,21 @@ impl Shared {
     /// memory.
     pub(super) fn resume(&mut self, session: Session) -> OpenSession {
         self.reopen(OpenSession::resumed(session))
+    }
+
+    /// The user left what a plugin waited for (« stop », a pause): the next
+    /// request is not held to it, after a restart either. A running turn is
+    /// recorded at its end.
+    pub(super) fn forget_awaited(&mut self) {
+        for turn_id in self.session.forget_awaited() {
+            if self
+                .session
+                .turn(&turn_id)
+                .is_some_and(|turn| turn.status.is_final())
+            {
+                self.record(&turn_id);
+            }
+        }
     }
 
     /// Queues the turn `turn_id` and its session for the store: one

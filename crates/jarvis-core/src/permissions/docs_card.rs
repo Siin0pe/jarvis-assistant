@@ -5,11 +5,10 @@
 
 use std::collections::HashMap;
 
-use icu_properties::CodePointSetData;
-use icu_properties::props::DefaultIgnorableCodePoint;
 use jarvis_protocol::connection::docs::{self, AppendArguments, ReplaceArguments};
-use jarvis_protocol::connection::reorders_text;
-use jarvis_protocol::{CONNECTION_OWNER_PREFIX, Lang, PlannedCall, ToolCall, ToolCallId};
+use jarvis_protocol::{Lang, PlannedCall, ToolCall, ToolCallId};
+
+use super::change_card::{check_shown, replacement, word_each};
 
 /// The tool that reads a document's title, which tells these calls apart from
 /// another server's tools of the same names.
@@ -47,32 +46,6 @@ pub(super) fn invalid_call(call: &ToolCall) -> Option<String> {
     parse(call)?.err()
 }
 
-/// Refuses characters the card cannot show honestly: control characters other
-/// than newlines and tabs, line/paragraph separators, bidi reordering marks
-/// and invisible characters. Emoji joiners and variation selectors pass.
-fn check_shown(text: &str) -> Result<(), String> {
-    let unshown = |ch: char| {
-        let disallowed_control = ch.is_control() && !matches!(ch, '\n' | '\t');
-        disallowed_control
-            || matches!(ch, '\u{2028}' | '\u{2029}')
-            || reorders_text(ch)
-            || (is_invisible(ch)
-                && !matches!(ch, '\u{200c}' | '\u{200d}' | '\u{fe00}'..='\u{fe0f}'))
-    };
-    if text.chars().any(unshown) {
-        return Err(
-            "a text holds invisible, control or reordering characters, which the card cannot show"
-                .to_owned(),
-        );
-    }
-    Ok(())
-}
-
-/// Unicode's `Default_Ignorable_Code_Point`: drawn as nothing.
-fn is_invisible(ch: char) -> bool {
-    CodePointSetData::new::<DefaultIgnorableCodePoint>().contains(ch)
-}
-
 /// Rewrites each Docs change of `calls` whose document Google named in
 /// `objects`, and its spoken sentence in `said` (same order).
 pub(super) fn word(
@@ -81,27 +54,10 @@ pub(super) fn word(
     objects: &HashMap<ToolCallId, String>,
     lang: Lang,
 ) {
-    for (planned, said) in calls.iter_mut().zip(said) {
-        if !planned
-            .call
-            .plugin_id
-            .as_str()
-            .starts_with(CONNECTION_OWNER_PREFIX)
-        {
-            continue;
-        }
-        let Some(name) = objects.get(&planned.call.id) else {
-            continue;
-        };
-        let Some(Ok(change)) = parse(&planned.call) else {
-            continue;
-        };
-        let (title, detail) = wording(change, name, lang);
-        planned.value = Some(detail);
-        planned.call.summary = Some(title.clone());
-        said.clone_from(&title);
-        planned.summary = title;
-    }
+    word_each(calls, said, objects, |call, name| {
+        let change = parse(call)?.ok()?;
+        Some(wording(change, name, lang))
+    });
 }
 
 /// The card's sentence and the whole change it applies.
@@ -120,12 +76,7 @@ fn wording(change: Change, name: &str, lang: Lang) -> (String, String) {
                 Lang::Fr => format!("Remplacer toutes les occurrences dans « {name} »"),
                 Lang::En => format!("Replace every occurrence in “{name}”"),
             };
-            let detail = match (replace.is_empty(), lang) {
-                (true, Lang::Fr) => format!("Remplacer : {find}\nPar : (vide)"),
-                (false, Lang::Fr) => format!("Remplacer : {find}\nPar : {replace}"),
-                (true, Lang::En) => format!("Replace: {find}\nWith: (empty)"),
-                (false, Lang::En) => format!("Replace: {find}\nWith: {replace}"),
-            };
+            let detail = replacement(&find, &replace, lang);
             (title, detail)
         }
     }
@@ -133,7 +84,7 @@ fn wording(change: Change, name: &str, lang: Lang) -> (String, String) {
 
 #[cfg(test)]
 mod tests {
-    use jarvis_protocol::{AlwaysOffer, Decision, PermissionReason};
+    use jarvis_protocol::{AlwaysOffer, CONNECTION_OWNER_PREFIX, Decision, PermissionReason};
     use serde_json::{Value, json};
 
     use super::*;
@@ -230,6 +181,14 @@ mod tests {
             (
                 docs::REPLACE_IN_DOC,
                 json!({ "documentId": "d1", "find": " ", "replace": "" }),
+            ),
+            (
+                docs::REPLACE_IN_DOC,
+                json!({ "documentId": "d1", "find": "a", "replace": "\u{200d}" }),
+            ),
+            (
+                docs::REPLACE_IN_DOC,
+                json!({ "documentId": "d1", "find": "a\nPar : b", "replace": "" }),
             ),
             (
                 docs::REPLACE_IN_DOC,

@@ -20,6 +20,7 @@ export const conversation = {
       google_drive: "Lier mon Drive",
       google_sheets: "Lier mes tableaux",
       google_docs: "Lier mes documents",
+      google_slides: "Lier mes présentations",
     } satisfies Record<CatalogueId, string>,
     notNow: "Pas maintenant",
     /** « Toujours », for the whole tool, as in « Fonctions » (ADR-0084). */
@@ -56,14 +57,31 @@ export const conversation = {
     /** Opens the full screen to read the answer. */
     show: "Voir la réponse",
   },
+  /** The recent exchanges shown on the right of the full screen (JAR-571). */
+  exchanges: {
+    /** The region's name and the focusable handle that recalls the list. */
+    title: "Derniers échanges",
+    /** Opens the full history screen from the recent exchanges zone. */
+    allHistory: "Tout l'historique",
+  },
   /** The microphone's buttons, by the keyboard entry. */
   microphone: {
     cut: "Couper le micro",
     open: "Rétablir le micro",
+    /** Click to speak, in hands-free mode. */
+    talk: "Parler",
     /** Held to speak, in push to talk. */
     hold: "Maintenir pour parler",
+    /** Why the talk button is disabled. */
+    muted: "Micro coupé",
+    noDevice: "Aucun micro",
+    unavailable: "Voix indisponible",
+    starting: "La voix démarre",
     refused: "Le micro n'a pas changé. Réessaie dans un instant.",
     unreachable: "Jarvis ne répond pas : le micro n'a pas changé.",
+    /** Shown when `listen.wake` is refused or never reached the core. */
+    wakeRefused: "L'écoute n'a pas démarré. Réessaie dans un instant.",
+    wakeUnreachable: "Jarvis ne répond pas : l'écoute n'a pas démarré.",
   },
   entry: {
     /** The button that opens the field. */
@@ -119,21 +137,13 @@ export const conversation = {
     screen: {
       /** The card's heading before the plugin sends the question. */
       title: "Regard sur l'écran",
-      /** The toolbar, read by a screen reader. */
-      toolbar: "Zone à regarder",
       modes: {
         zone: "Zone",
         window: "Fenêtre",
         screen: "Écran entier",
       } satisfies Record<LookMode, string>,
-      look: "Regarder",
-      /** The look button while Jarvis looks. */
-      looking: "Jarvis regarde…",
-      /** The selection, read by a screen reader while Jarvis looks. */
+      /** The card while the plugin has not sent its answer. */
       lookingArea: "Jarvis regarde la zone choisie.",
-      privacy: PRIVACY.analyzed_locally_not_saved,
-      save: "Enregistrer l'image",
-      lookElsewhere: "Regarder ailleurs",
     },
     /** « Fichier modifié » (`PopupFichier`). */
     file: {
@@ -157,10 +167,8 @@ export const conversation = {
       } satisfies Record<DiffLine["kind"], string>,
       line: (n: number) => `ligne ${n}`,
       undo: "Annuler la modification",
-      undoing: "Annulation…",
       undone: "Modification annulée.",
       open: "Ouvrir le fichier",
-      privacy: PRIVACY.kept_undoable,
     },
     /** The Office surfaces. */
     office: {

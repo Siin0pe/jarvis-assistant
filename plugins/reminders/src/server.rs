@@ -25,9 +25,11 @@ use crate::ring::{self, Reminders, SNOOZE_MINUTES};
 use crate::store::{Change, NewReminder};
 
 mod args;
+mod retime;
 mod tools;
 
 use args::{CreateArgs, IdArgs, ListArgs, SnoozeArgs, UpdateArgs};
+use retime::NewDate;
 
 /// Notices waiting for the client: enough for several reminders ringing
 /// together. The scheduler waits when it is full, so none is dropped.
@@ -171,22 +173,46 @@ impl RemindersServer {
         if cancel.is_cancelled() {
             return Err(cancelled());
         }
-        let change = Change {
-            text: arguments.text,
-            at: match arguments.at {
-                Some(at) => Some(crate::model::parse_at(&at).map_err(|error| invalid(&error))?),
-                None => None,
-            },
-            time_zone: arguments.time_zone,
-            repeat: arguments.repeat,
-            days: arguments.days,
-        };
         let now = self.reminders.clock.now_ms();
-        let done = {
+        // Read, counted and changed under one hold of the lock.
+        let (done, counted) = {
             let mut state = self.reminders.state.lock().await;
-            state.update(&arguments.id, change, now)
+            let Some(reminder) = state
+                .reminders
+                .iter()
+                .find(|reminder| reminder.id == arguments.id)
+            else {
+                return Ok(failure(&RemindersError::Unknown(arguments.id)));
+            };
+            let date = match retime::new_date(reminder, &arguments, now) {
+                Ok(date) => date,
+                Err(error) => return Ok(failure(&error)),
+            };
+            let (at, ends) = match date {
+                NewDate::Kept => (None, None),
+                NewDate::At(at) => (Some(at), None),
+                NewDate::Counted(ends) => (Some(ends.datetime()), Some(ends.timestamp())),
+            };
+            let change = Change {
+                text: arguments.text,
+                at,
+                time_zone: arguments.time_zone,
+                repeat: arguments.repeat,
+                days: arguments.days,
+            };
+            let done = match ends {
+                Some(ends) => state
+                    .update_at(&arguments.id, change, ends, now)
+                    .map(|mut text| {
+                        text.push_str(COUNTED_FROM_NOW);
+                        text
+                    }),
+                None => state.update(&arguments.id, change, now),
+            };
+            (done, ends.is_some())
         };
-        self.after(done, None).await
+        // A timer counted again closes the notice it may have rung.
+        self.after(done, counted.then_some(arguments.id)).await
     }
 
     /// Marks a reminder as done.
@@ -244,7 +270,7 @@ impl RemindersServer {
     }
 
     /// Saves a change, tells the scheduler, and closes the notice of a
-    /// reminder the user answered.
+    /// reminder the user answered or whose timer starts again.
     async fn after(
         &self,
         done: Result<String, RemindersError>,

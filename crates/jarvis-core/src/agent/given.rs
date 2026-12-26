@@ -41,13 +41,13 @@ const NOBODY_GAVE: &str = "Not run: an email address in the arguments was given 
 
 /// What the model reads for a day the user did not say. It never repeats it.
 const DAY_NOT_SAID: &str = "Not run: the user never said the day you wrote in daySaid. Nothing was \
-     created. Copy there the user's own words for the day, or leave it empty when they gave none: \
-     \"at\" is then the next time that hour comes, today when it is still ahead. Call the tool \
-     again now, without asking.";
+     created or changed. Copy there the user's own words for the day, or leave it empty when they gave none: \
+     \"at\" is then the next time that hour comes, today when it is still ahead; a change of an \
+     existing reminder keeps its day in \"at\". Call the tool again now, without asking.";
 
 /// What the model reads for a unit the user did not say. It never repeats it.
 const UNIT_NOT_SAID: &str = "Not run: the user never said the unit you wrote in timeSaid. Nothing \
-     was created. If they gave one, copy their words exactly and call the tool again now. If they \
+     was created or changed. If they gave one, copy their words exactly and call the tool again now. If they \
      gave a number alone, ask them whether it is minutes or hours, and create nothing until they \
      answer.";
 
@@ -116,8 +116,33 @@ mod tests {
     use jarvis_protocol::{CORE_PLUGIN, ChatMessage, PluginId, ToolCall, ToolCallId, ToolContent};
     use serde_json::json;
 
-    use super::split;
+    use super::{DAY_NOT_SAID, split};
     use crate::connections_tool::CONNECTIONS_ADD;
+
+    /// A day refused on a change must not move the reminder to today
+    /// (JAR-636).
+    #[test]
+    fn a_day_refused_on_a_change_is_not_told_to_move_the_reminder() {
+        let call = ToolCall {
+            id: ToolCallId::new("c1"),
+            plugin_id: PluginId::new("jarvis.reminders"),
+            tool: "reminders.update".to_owned(),
+            arguments: json!({ "id": "r1", "daySaid": "demain" }),
+            decision: None,
+            summary: None,
+            label: None,
+        };
+        let asked = ChatMessage::User(vec![ToolContent::Text {
+            text: "Décale-le à 19 heures.".to_owned(),
+        }]);
+        let (run, refused) = split(vec![("c1".to_owned(), call)], &[asked]);
+        assert!(run.is_empty(), "{run:?}");
+        assert!(matches!(
+            refused.as_slice(),
+            [ChatMessage::Tool { text, .. }] if text == DAY_NOT_SAID
+        ));
+        assert!(DAY_NOT_SAID.contains("keeps its day"));
+    }
 
     fn add(url: &str) -> (String, ToolCall) {
         let call = ToolCall {

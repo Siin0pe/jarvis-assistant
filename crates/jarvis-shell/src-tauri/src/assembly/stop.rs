@@ -1,8 +1,6 @@
 //! Stopping Jarvis at the end of a run: the telemetry, the conversation, the
 //! plugins, the model server and the last writes.
 
-use jarvis_protocol::ModelServer;
-
 use super::Jarvis;
 
 impl Jarvis {
@@ -16,8 +14,9 @@ impl Jarvis {
         self.telemetry.set_visible(false).await;
         self.orchestrator.close_session().await;
         // Independent: the last writes need no model.
-        let (server, (), (), (), (), ()) = tokio::join!(
-            self.server.stop(),
+        let (server, (), (), (), (), (), ()) = tokio::join!(
+            self.server.close(),
+            self.upcoming.shutdown(),
             self.plugins.shutdown(),
             self.connections.shutdown(),
             self.sessions.flush(),

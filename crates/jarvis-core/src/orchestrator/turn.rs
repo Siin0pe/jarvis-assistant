@@ -294,7 +294,7 @@ impl Relay {
                 // An interrupted answer stops where it is: its last words
                 // are not spoken.
                 if status != TurnStatus::Interrupted
-                    && let Some(rest) = text.sentences.flush()
+                    && let Some(rest) = text.sentences.flush_lines()
                 {
                     speech
                         .speak(&self.log, &self.cancel, &rest, text.answer.length())
@@ -325,7 +325,7 @@ impl Relay {
         let piece = text.answer.text(piece);
         wait.text(tokio::time::Instant::now());
         self.dismiss_wait(wait_notice);
-        let ready = text.sentences.feed(&piece);
+        let ready = text.sentences.feed_lines(&piece);
         // The sentences ready end before what the splitter holds.
         let end = text
             .answer
@@ -432,7 +432,7 @@ impl Relay {
         let still_relevant = CancellationToken::new();
         // Shared handle: PendingWait cancels it when the step moves on; the speaker polls it.
         speech
-            .speak_own(&self.log, &self.cancel, text, Some(still_relevant.clone()))
+            .speak_own(&self.log, &self.cancel, text, still_relevant.clone())
             .await;
         Some(PendingWait {
             notice,
@@ -451,9 +451,10 @@ impl Relay {
     }
 
     /// Follows the bus for a plan of this turn: only a plan asking for the
-    /// user's confirmation on a card is spoken aloud (under the turn's id,
-    /// kept as heard for ADR-0106) and silences the wait announcement; plans
-    /// that run without a card show on the HUD silently (ADR-0118).
+    /// user's confirmation on a card is spoken aloud (kept as heard for
+    /// ADR-0106) and silences the wait announcement; plans
+    /// that run without a card show on the HUD silently (ADR-0118). The
+    /// card's answer, said or clicked, closes the window it was awaited in.
     async fn on_seen(
         &self,
         text: &mut TurnText,
@@ -467,20 +468,26 @@ impl Relay {
                 if let Event::ToolPlan { plan } = &envelope.event
                     && envelope.turn_id.as_ref() == Some(&self.log.turn_id)
                 {
+                    if plan.asks_validation() {
+                        let mut shared = self.log.shared.lock();
+                        shared.opens_card(&self.log.turn_id, &plan.id);
+                    }
                     let piece = text.names.flush();
                     self.write(text, piece, speech, wait, wait_notice).await;
                     self.show_working(wait);
                     if plan.asks_validation() {
                         wait.hush();
                         self.dismiss_wait(wait_notice);
-                        if speech
-                            .speak_own(&self.log, &self.cancel, &plan.announcement, None)
-                            .await
-                        {
-                            let turn_id = &self.log.turn_id;
-                            self.log.shared.lock().announced(turn_id, &plan.id);
+                        // Not said: the card alone asks, from now on. Said,
+                        // the end of its speech opens the window.
+                        if !speech.ask(&self.log, &self.cancel, plan).await {
+                            self.log.listen.on_question().await;
                         }
                     }
+                } else if matches!(envelope.event, Event::PermissionDecision { .. })
+                    && envelope.turn_id.as_ref() == Some(&self.log.turn_id)
+                {
+                    self.log.listen.on_question_answered().await;
                 }
             }
             Err(RecvError::Lagged(_) | RecvError::Closed) => wait.hush(),

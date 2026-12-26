@@ -2,6 +2,7 @@
 import type { ConnectionId } from "./ConnectionId";
 import type { ConnectionState } from "./ConnectionState";
 import type { CoreSettings } from "./CoreSettings";
+import type { Exchange } from "./Exchange";
 import type { HudView } from "./HudView";
 import type { LatencyStats } from "./LatencyStats";
 import type { ListenState } from "./ListenState";
@@ -28,6 +29,7 @@ import type { ToolCallId } from "./ToolCallId";
 import type { ToolPlan } from "./ToolPlan";
 import type { ToolResult } from "./ToolResult";
 import type { TurnStatus } from "./TurnStatus";
+import type { UpcomingItem } from "./UpcomingItem";
 import type { UpdateState } from "./UpdateState";
 import type { UserDecision } from "./UserDecision";
 import type { UserInput } from "./UserInput";
@@ -147,6 +149,11 @@ vramTotalMib: Mib | null,
  */
 gpuPercent: number | null, 
 /**
+ * The card `gpu_percent` is the load of, as its driver names it.
+ * `None` when no card is read, or when the system does not name it.
+ */
+gpuName: string | null, 
+/**
  * CPU load of the whole machine since the previous tick, 0 to 100.
  * `None` on the first tick after the HUD is shown.
  */
@@ -212,7 +219,16 @@ notice: Notice, } | { "type": "notice.closed",
 /**
  * The notice.
  */
-id: NoticeId, } | { "type": "settings.changed", 
+id: NoticeId, } | { "type": "upcoming.changed", 
+/**
+ * The nearest item; `None` when nothing is to come.
+ */
+next: UpcomingItem | null, } | { "type": "session.changed", 
+/**
+ * The new open conversation's recent answered exchanges, empty
+ * when a new conversation starts or the open one was deleted.
+ */
+exchanges: Array<Exchange>, } | { "type": "settings.changed", 
 /**
  * The new settings.
  */

@@ -9,7 +9,7 @@
 use std::sync::Arc;
 
 use jarvis_protocol::{
-    CommandError, CommandOutcome, HistoryCursor, PageSize, SessionId, StoreError,
+    CommandError, CommandOutcome, Event, HistoryCursor, PageSize, SessionId, StoreError,
 };
 
 use super::Orchestrator;
@@ -44,7 +44,15 @@ impl Orchestrator {
             // Held while the session changes: no turn starts in between.
             let _running = self.interrupt_held().await;
             let profile = self.profiles.active();
-            self.shared.lock().take(&profile)
+            let mut shared = self.shared.lock();
+            let closed = shared.take(&profile);
+            self.bus.publish(
+                None,
+                Event::SessionChanged {
+                    exchanges: Vec::new(),
+                },
+            );
+            closed
         };
         self.remember(&closed);
     }
@@ -73,7 +81,13 @@ impl Orchestrator {
         };
         // Held while the session changes, as `close_session` holds it.
         let closed = match self.interrupt_for_change().await {
-            Ok(_running) => self.shared.lock().resume(session),
+            Ok(_running) => {
+                let mut shared = self.shared.lock();
+                let closed = shared.resume(session);
+                let exchanges = shared.session.recent_exchanges();
+                self.bus.publish(None, Event::SessionChanged { exchanges });
+                closed
+            }
             Err(error) => return CommandOutcome::Rejected { error },
         };
         self.remember(&closed);
@@ -110,14 +124,27 @@ impl Orchestrator {
             Err(error) => return CommandOutcome::Rejected { error },
         };
         let profile = self.profiles.active();
-        let closed = self.shared.lock().take(&profile);
+        let closed = {
+            let mut shared = self.shared.lock();
+            let closed = shared.take(&profile);
+            self.bus.publish(
+                None,
+                Event::SessionChanged {
+                    exchanges: Vec::new(),
+                },
+            );
+            closed
+        };
         match self.sessions.delete(session_id.clone()).await {
             // Its turns may all have been waiting to be written: deleted
             // before they were, it is no less gone.
             Ok(_) => CommandOutcome::Accepted,
             Err(err) => {
                 // The new empty session gives nothing to the memory.
-                drop(self.shared.lock().reopen(closed));
+                let mut shared = self.shared.lock();
+                drop(shared.reopen(closed));
+                let exchanges = shared.session.recent_exchanges();
+                self.bus.publish(None, Event::SessionChanged { exchanges });
                 unavailable(&err)
             }
         }

@@ -96,6 +96,7 @@ impl Orchestrator {
                 self.wake_by_shortcut().await
             }
             Command::ListenPause => {
+                self.forget_awaited();
                 self.listen.pause().await;
                 CommandOutcome::Accepted
             }

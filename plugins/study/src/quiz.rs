@@ -3,6 +3,9 @@
 
 use std::fmt::Write as _;
 
+use jarvis_protocol::Awaits;
+use serde_json::json;
+
 use crate::error::StudyError;
 
 mod input;
@@ -42,10 +45,10 @@ impl QuizStore {
     ///
     /// # Errors
     ///
-    /// [`StudyError::Invalid`] when the id is empty or past its limit, when a
-    /// quiz under that id is still in progress, when the quiz holds no
-    /// question or more than [`MAX_QUESTIONS`], or when a question, its
-    /// answer or its explanation is empty or past its limit.
+    /// [`StudyError::Invalid`] when the id is empty, when a quiz under that id
+    /// is still in progress, when the quiz holds no question or more than
+    /// [`MAX_QUESTIONS`], when a question or its answer is empty, or when the
+    /// quiz's text is past its bound.
     pub(crate) fn start(
         &mut self,
         id: &str,
@@ -60,7 +63,7 @@ impl QuizStore {
             }
             self.quizzes.remove(index);
         }
-        let questions = checked_questions(questions)?;
+        let questions = checked_questions(&id, questions)?;
         if self.quizzes.len() >= MAX_QUIZZES {
             self.quizzes.remove(0);
         }
@@ -185,6 +188,19 @@ impl QuizStore {
         Ok(text)
     }
 
+    /// The answer the quiz `id` waits for, while a question of it remains:
+    /// its `tool` takes it, with the quiz's id.
+    pub(crate) fn awaits(&self, id: &str, tool: &str) -> Option<Awaits> {
+        let id = checked_id(id).ok()?;
+        let quiz = &self.quizzes[self.position(&id)?];
+        let question = quiz.questions.get(quiz.next)?;
+        Some(Awaits {
+            tool: tool.to_owned(),
+            arguments: json!({ "quizId": quiz.id }),
+            question: Some(question.question.clone()),
+        })
+    }
+
     /// The index of the quiz named `id`.
     fn position(&self, id: &str) -> Option<usize> {
         self.quizzes.iter().position(|quiz| quiz.id == id)
@@ -251,6 +267,25 @@ mod tests {
     }
 
     #[test]
+    fn the_answer_is_awaited_while_a_question_remains() {
+        let mut store = QuizStore::default();
+        store
+            .start("chapter-3", vec![question(1), question(2)])
+            .expect("the quiz starts");
+        let asked = |store: &QuizStore| {
+            store
+                .awaits(" chapter-3 ", "study.quiz_answer")
+                .and_then(|awaits| awaits.question)
+        };
+        assert_eq!(asked(&store).as_deref(), Some("Question 1?"));
+        store.answer("chapter-3", true).expect("the answer counts");
+        assert_eq!(asked(&store).as_deref(), Some("Question 2?"));
+        store.answer("chapter-3", true).expect("the answer counts");
+        assert_eq!(asked(&store), None);
+        assert_eq!(store.awaits("nothing", "study.quiz_answer"), None);
+    }
+
+    #[test]
     fn a_wrong_answer_s_correction_holds_its_explanation_in_one_sentence() {
         let mut store = QuizStore::default();
         let mut explained = question(1);
@@ -266,14 +301,40 @@ mod tests {
     }
 
     #[test]
-    fn a_question_too_long_to_say_in_one_sentence_is_refused() {
+    fn a_quiz_is_bounded_by_its_whole_text_not_by_field() {
         let mut store = QuizStore::default();
         let mut long = question(1);
         long.question = "x".repeat(301);
-        let error = store
+        store
             .start("chapter-3", vec![long])
-            .expect_err("the question is refused");
-        assert!(matches!(error, StudyError::Invalid(_)), "{error:?}");
+            .expect("a long question fits in the quiz's text");
+
+        // Each question is far below the bound, the ten of them are past it.
+        let questions = (1..=MAX_QUESTIONS)
+            .map(|number| {
+                let mut long = question(number);
+                long.explanation = Some("x".repeat(4 * 1024));
+                long
+            })
+            .collect();
+        let error = store
+            .start("chapter-4", questions)
+            .expect_err("the quiz's text is refused");
+        assert!(error.to_string().contains("32 KiB"), "{error}");
+
+        // The id fits alone, and leaves no room for the question.
+        let error = store
+            .start(&"x".repeat(32 * 1024 - 10), vec![question(1)])
+            .expect_err("the id counts in the quiz's text");
+        assert!(error.to_string().contains("32 KiB"), "{error}");
+
+        let id = "x".repeat(32 * 1024 + 1);
+        for error in [
+            store.answer(&id, true).expect_err("the id is refused"),
+            store.score(&id).expect_err("the id is refused"),
+        ] {
+            assert!(error.to_string().contains("32 KiB"), "{error}");
+        }
     }
 
     #[test]

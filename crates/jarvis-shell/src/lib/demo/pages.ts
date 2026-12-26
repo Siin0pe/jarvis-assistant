@@ -7,7 +7,6 @@ import type { Component } from "svelte";
 import ApprovalDemo from "./ApprovalDemo.svelte";
 import AutostartDemo from "./AutostartDemo.svelte";
 import ComponentsPage from "./ComponentsPage.svelte";
-import DiagnosticDemo from "./DiagnosticDemo.svelte";
 import FullscreenDemo from "./FullscreenDemo.svelte";
 import FunctionWindowDemo from "./FunctionWindowDemo.svelte";
 import EdgesDemo from "./EdgesDemo.svelte";
@@ -15,9 +14,7 @@ import HistoryDemo from "./HistoryDemo.svelte";
 import JourneyDemo from "./JourneyDemo.svelte";
 import NavigationDemo from "./NavigationDemo.svelte";
 import OfficeDemo from "./OfficeDemo.svelte";
-import OnboardingDemo from "./OnboardingDemo.svelte";
 import PopupsDemo from "./PopupsDemo.svelte";
-import { popupSamples } from "./popups";
 import OrbDemo from "./orb/OrbDemo.svelte";
 import OrbStatesDemo from "./orb/OrbStatesDemo.svelte";
 import ReducedDemo from "./ReducedDemo.svelte";
@@ -38,8 +35,6 @@ import SettingsThemeDemo from "./SettingsThemeDemo.svelte";
 import SettingsUpdatesDemo from "./SettingsUpdatesDemo.svelte";
 import SettingsWaitingDemo from "./SettingsWaitingDemo.svelte";
 import { SETTINGS_SECTIONS } from "../nav/screen";
-import FileChangeDemo from "./FileChangeDemo.svelte";
-import ScreenLookDemo from "./ScreenLookDemo.svelte";
 import TokensPage from "./TokensPage.svelte";
 
 /** The screens of the search for a service, in the window that adds a connection. */
@@ -47,8 +42,6 @@ const SEARCH_DEMOS = ["_searching", "_found", "_unofficial", "_servers", "_none"
 
 /** Demo pages, by `?demo=` name. */
 export const demoPages: Partial<Record<string, Component>> = {
-  // The commands' bridge: `status` and `profile.list`.
-  diag: DiagnosticDemo,
   // Both windows and the moves between them.
   nav: NavigationDemo,
   // The reduced mode's orb, fed by `&stream=<fixture>`.
@@ -101,13 +94,14 @@ export const demoPages: Partial<Record<string, Component>> = {
   edges_starting: EdgesDemo,
   edges_down: EdgesDemo,
   edges_indicators: EdgesDemo,
-  // The notices, by the orb and full screen.
+  // The notices and the reply, by the orb and full screen.
   reduced_notices: ReducedDemo,
+  reduced_answer: ReducedDemo,
   notices_fullscreen: ReducedDemo,
   // The base components, in each state.
   components: ComponentsPage,
-  // The popup frame, one page per surface.
-  ...Object.fromEntries(["web", ...Object.keys(popupSamples)].map((surface) => [`popup_${surface}`, PopupsDemo])),
+  // The web search's popup.
+  popup_web: PopupsDemo,
   // The approval card: by the orb, with text from outside, a
   // deletion with the voice off, and in the full screen.
   card_orb: ApprovalDemo,
@@ -118,9 +112,6 @@ export const demoPages: Partial<Record<string, Component>> = {
   history: HistoryDemo,
   history_empty: HistoryDemo,
   history_unavailable: HistoryDemo,
-  // « Regarder l'écran » and « Fichier modifié », with their content.
-  popup_screen: ScreenLookDemo,
-  popup_file: FileChangeDemo,
   // The Office cards.
   popup_office: OfficeDemo,
   // Resuming and deleting a conversation.
@@ -143,8 +134,6 @@ export const demoPages: Partial<Record<string, Component>> = {
   // The revision cards' window, in each theme.
   function_window_study: FunctionWindowDemo,
   function_window_study_light: FunctionWindowDemo,
-  // The first launch's model download, on the demo's install stream.
-  onboarding: OnboardingDemo,
   // The first-launch journey's frame, a step at a time.
   journey: JourneyDemo,
   // The start with the computer: the first launch's question, and its switch

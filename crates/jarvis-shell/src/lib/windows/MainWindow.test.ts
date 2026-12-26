@@ -77,6 +77,7 @@ function machine(): MachineState {
   return {
     card: {
       name: "NVIDIA GeForce RTX 5080",
+      backend: "cuda",
       vramTotalMib: 16_303,
       vramFreeMib: 15_279,
       driverVersion: "580.65.06",
@@ -746,7 +747,7 @@ describe("Waiting layer on settings and history", () => {
 });
 
 describe("App outside the demo", () => {
-  it("mounts the main window with the core, not the bridge's page", async () => {
+  it("mounts the main window with the core outside the demo", async () => {
     // Outside Tauri, `TauriSource` and `loadPlugins` fail to reach the core and
     // log it; filter only those two messages so any real failure still surfaces.
     const realError = console.error.bind(console);
@@ -764,7 +765,6 @@ describe("App outside the demo", () => {
       await new Promise((resolve) => setTimeout(resolve, 0));
       flushSync();
       expect(root.querySelector(`section[aria-label="${coreTexts.label}"]`)).not.toBeNull();
-      expect(root.textContent).not.toContain("Diagnostic du pont");
     } finally {
       error.mockRestore();
       warn.mockRestore();

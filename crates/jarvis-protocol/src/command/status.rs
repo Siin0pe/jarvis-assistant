@@ -12,6 +12,7 @@ use crate::permission::PermissionRequest;
 use crate::settings::CoreSettings;
 use crate::shortcut::ShortcutStatus;
 use crate::theme::Theme;
+use crate::upcoming::UpcomingItem;
 use crate::update::UpdateState;
 use crate::voice::{ListenState, VoiceHealth, VoiceMode};
 
@@ -63,4 +64,7 @@ pub struct CoreStatus {
     /// Each global shortcut and whether it works (`shortcuts.state`), kept
     /// by the bus; empty until the shell published one.
     pub shortcuts: Vec<ShortcutStatus>,
+    /// What comes next (`upcoming.changed`), kept by the bus; `None` when
+    /// nothing is to come.
+    pub upcoming: Option<UpcomingItem>,
 }

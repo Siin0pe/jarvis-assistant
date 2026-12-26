@@ -14,7 +14,6 @@ async-trait.workspace = true
 futures.workspace = true
 arc-swap.workspace = true
 globset.workspace = true
-icu_properties.workspace = true
 scopeguard.workspace = true
 caseless.workspace = true
 unicode-normalization.workspace = true
@@ -29,6 +28,11 @@ pulldown-cmark.workspace = true
 linkify.workspace = true
 tracing.workspace = true
 uuid.workspace = true
+
+# The measure's tests run with the crate's (JAR-517).
+[[example]]
+name = "holdout"
+test = true
 
 [dev-dependencies]
 # The tests' reader of a brought model file resolves paths as the adapter does.

@@ -96,7 +96,7 @@ async function main() {
     const config = JSON.parse(await readFile(configFile, "utf8"));
     await writeFile(configFile, JSON.stringify(withSidecar(config, bundle)));
   }
-  console.log(`llama-server ${RELEASE.tag} (CUDA ${RELEASE.cuda}): ${Object.keys(bundle.resources).length} files staged`);
+  console.log(`llama-server ${RELEASE.tag} (CUDA ${RELEASE.cuda} + Vulkan): ${Object.keys(bundle.resources).length} files staged`);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {

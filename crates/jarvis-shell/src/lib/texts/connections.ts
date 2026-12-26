@@ -67,6 +67,7 @@ export const connectionTexts = {
         google_drive: "Tes fichiers et leurs contenus",
         google_sheets: "Tes tableaux et leurs cellules",
         google_docs: "Tes documents et leur texte",
+        google_slides: "Tes présentations et leurs diapos",
       } satisfies Record<CatalogueId, string>,
       choose: "Choisir",
       added: "Déjà ajouté",
@@ -133,6 +134,7 @@ export const connectionTexts = {
         google_drive: "Quels sont mes derniers fichiers dans Drive ?",
         google_sheets: "Comment te désigner un de mes tableaux Google Sheets ?",
         google_docs: "Comment te désigner un de mes documents Google Docs ?",
+        google_slides: "Comment te désigner une de mes présentations Google Slides ?",
       } satisfies Record<CatalogueId, string>,
       quoted: (request: string) => `« ${request} »`,
       askAnything: (name: string) =>
@@ -184,6 +186,7 @@ export const connectionTexts = {
       files: "tes fichiers et leur texte",
       spreadsheets: "tes tableaux et leurs cellules",
       documents: "tes documents et leur texte",
+      presentations: "tes présentations et leurs diapos",
     } satisfies Record<ConnectionReading, string>,
     /** What it changes, after « Avec ton accord ». */
     changing: {
@@ -206,6 +209,8 @@ export const connectionTexts = {
       clear_cells: "vider des cellules, avec ton accord à chaque fois",
       append_to_documents: "ajouter du texte à la fin d'un document",
       replace_in_documents: "remplacer un passage partout dans un document, avec ton accord à chaque fois",
+      replace_in_presentations: "remplacer un passage partout dans une présentation, avec ton accord à chaque fois",
+      add_slides: "ajouter une diapo avec un titre et un texte",
     } satisfies Record<ConnectionChange, string>,
   },
 } as const;

@@ -1,0 +1,193 @@
+//! What the voice says of the running turn, and the card the turn asks:
+//! where its sentences end in the answer, and which questions were heard.
+
+use std::time::Duration;
+
+use jarvis_protocol::{Millis, PlanId, Timestamp, TurnId};
+
+use super::spoken::SpokenAt;
+
+/// Where each sentence the voice took of a turn ends in its answer, in
+/// the order the voice took them: `tts.sentence` gives the index, the HUD
+/// gets the end (`speech.sentence`).
+#[derive(Debug, Default)]
+pub(super) struct Said {
+    turn_id: Option<TurnId>,
+    ends: Vec<u32>,
+    /// The plans of that turn whose question was said to its end, and when
+    /// it ended: a spoken « oui » answers a card the user heard (ADR-0106).
+    heard: Vec<(PlanId, Timestamp)>,
+    /// The last question of that turn, and when Jarvis stopped asking it:
+    /// said whole, cut, or without a sound.
+    asked_until: Option<(PlanId, Timestamp)>,
+    /// The question of that turn the voice says now, if any.
+    question: Option<Question>,
+    /// The last card of that turn, and when it asked: a « oui » begun
+    /// earlier is for something else.
+    card: Option<(PlanId, Timestamp)>,
+}
+
+/// The question a card asks, said under an id of its own: the voice then
+/// reports its end while the turn waits for the answer.
+#[derive(Debug)]
+struct Question {
+    speech_id: TurnId,
+    plan_id: PlanId,
+    /// Its voice was stopped: the user did not hear its step whole.
+    cut: bool,
+}
+
+impl Said {
+    /// The voice takes the next sentence of `turn_id`, which ends at `end`
+    /// in its answer. The first sentence of another turn starts the list
+    /// again: the voice ends a turn when it takes another one's sentence.
+    pub(super) fn takes(&mut self, turn_id: &TurnId, end: u32) {
+        self.reads(turn_id);
+        self.ends.push(end);
+    }
+
+    /// What the voice says is `turn_id`'s: what is kept of another turn goes.
+    fn reads(&mut self, turn_id: &TurnId) {
+        if self.turn_id.as_ref() != Some(turn_id) {
+            *self = Self {
+                turn_id: Some(turn_id.clone()),
+                ..Self::default()
+            };
+        }
+    }
+
+    /// `plan_id`, a plan of `turn_id`, asks the user on a card from now on.
+    pub(super) fn opens_card(&mut self, turn_id: &TurnId, plan_id: &PlanId, now: Timestamp) {
+        self.reads(turn_id);
+        self.card = Some((plan_id.clone(), now));
+    }
+
+    /// When the card of `plan_id` asked, once it was seen to.
+    fn asked_at(&self, plan_id: &PlanId) -> Option<Timestamp> {
+        self.card
+            .as_ref()
+            .filter(|(asked, _)| asked == plan_id)
+            .map(|(_, at_ms)| *at_ms)
+    }
+
+    /// Whether the card of `plan_id` was already asked when the user spoke,
+    /// at `said_at_ms`: a card not seen asked yet was not.
+    pub(super) fn asked_by(&self, plan_id: &PlanId, said_at_ms: Timestamp) -> bool {
+        self.asked_at(plan_id)
+            .is_some_and(|at_ms| at_ms <= said_at_ms)
+    }
+
+    /// Whether the user was already speaking when the card of `plan_id`
+    /// asked, as far as `spoken` tells.
+    pub(super) fn asked_during(&self, plan_id: &PlanId, spoken: SpokenAt) -> bool {
+        self.asked_at(plan_id)
+            .is_some_and(|at_ms| spoken.went_on_at(at_ms))
+    }
+
+    /// The voice is handed the announcement of `plan_id`, a plan of
+    /// `turn_id` that waits on a card, under `speech_id`.
+    pub(super) fn asks(&mut self, turn_id: &TurnId, plan_id: &PlanId, speech_id: &TurnId) {
+        self.reads(turn_id);
+        self.question = Some(Question {
+            speech_id: speech_id.clone(),
+            plan_id: plan_id.clone(),
+            cut: false,
+        });
+    }
+
+    /// The turn whose words the voice says under `speech_id`: the turn that
+    /// asks for its question, `speech_id` itself otherwise.
+    pub(super) fn speaker_of(&self, speech_id: &TurnId) -> TurnId {
+        self.question
+            .as_ref()
+            .filter(|question| &question.speech_id == speech_id)
+            .and(self.turn_id.as_ref())
+            .unwrap_or(speech_id)
+            .clone()
+    }
+
+    /// The voice ended `speech_id` at `now`: whether it was a question of
+    /// the turn. Said to its end, it was heard from then on.
+    pub(super) fn question_ended(&mut self, speech_id: &TurnId, now: Timestamp) -> bool {
+        let Some(question) = self.take_question(speech_id) else {
+            return false;
+        };
+        if !question.cut {
+            self.asked_until = Some((question.plan_id.clone(), now));
+            self.heard.push((question.plan_id, now));
+        }
+        true
+    }
+
+    /// The voice is stopped at `now`: the user does not hear the question
+    /// still being said, or still to come, whole (ADR-0106).
+    pub(super) fn question_cut(&mut self, now: Timestamp) {
+        if let Some(question) = &mut self.question
+            && !question.cut
+        {
+            question.cut = true;
+            self.asked_until = Some((question.plan_id.clone(), now));
+        }
+    }
+
+    /// `speech_id` made no sound, or the voice refused it, at `now`: whether
+    /// it was a question of the turn, which the user then did not hear.
+    pub(super) fn question_never_sounded(&mut self, speech_id: &TurnId, now: Timestamp) -> bool {
+        let Some(question) = self.take_question(speech_id) else {
+            return false;
+        };
+        self.asked_until = Some((question.plan_id, now));
+        true
+    }
+
+    /// The question said under `speech_id`, which is over.
+    fn take_question(&mut self, speech_id: &TurnId) -> Option<Question> {
+        self.question
+            .take_if(|question| &question.speech_id == speech_id)
+    }
+
+    /// The plans of `turn_id` whose question the user had heard to its end
+    /// when the answer was given: at `answered_at_ms` for one said, now for
+    /// one typed.
+    pub(super) fn heard_plans(
+        &self,
+        turn_id: &TurnId,
+        answered_at_ms: Option<Timestamp>,
+    ) -> Vec<PlanId> {
+        if self.turn_id.as_ref() != Some(turn_id) {
+            return Vec::new();
+        }
+        self.heard
+            .iter()
+            .filter(|(_, ended)| answered_at_ms.is_none_or(|answered| *ended <= answered))
+            .map(|(plan_id, _)| plan_id.clone())
+            .collect()
+    }
+
+    /// Whether a speech that ended at `speech_end_ms` was over before
+    /// Jarvis had stopped asking `plan_id` for `rings_for`, though its
+    /// transcript may come after: it may be his echo.
+    pub(super) fn said_over(
+        &self,
+        plan_id: &PlanId,
+        speech_end_ms: Timestamp,
+        rings_for: Duration,
+    ) -> bool {
+        let asks = self
+            .question
+            .as_ref()
+            .is_some_and(|question| &question.plan_id == plan_id && !question.cut);
+        asks || self.asked_until.as_ref().is_some_and(|(asked, until)| {
+            asked == plan_id && speech_end_ms < until.plus(Millis::of(rings_for))
+        })
+    }
+
+    /// Where the sentence `index` the voice took of `turn_id` ends in its
+    /// answer; `None` for a turn the voice is not reading.
+    pub(super) fn said_end(&self, turn_id: &TurnId, index: u32) -> Option<u32> {
+        if self.turn_id.as_ref() != Some(turn_id) {
+            return None;
+        }
+        self.ends.get(usize::try_from(index).ok()?).copied()
+    }
+}

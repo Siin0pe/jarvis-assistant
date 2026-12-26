@@ -77,6 +77,7 @@ mod tests {
             "batch_clear_values",
             "update_formulas",
             "replace_in_doc",
+            "replace_in_slides",
         ] {
             assert!(reason(tool).this_time_only(), "{tool}");
         }
@@ -91,6 +92,8 @@ mod tests {
             "update_values",
             "read_doc",
             "append_to_doc",
+            "read_slide_page",
+            "add_slide",
         ] {
             assert!(!reason(tool).this_time_only(), "{tool}");
         }

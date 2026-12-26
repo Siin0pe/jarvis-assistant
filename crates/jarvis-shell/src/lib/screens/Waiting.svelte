@@ -8,6 +8,7 @@
   import { untrack } from "svelte";
   import Approval from "../approval/Approval.svelte";
   import type { Send } from "../bridge/send";
+  import { endingOf, type TurnEnding } from "../fullscreen/answer/ending";
   import type { Navigator } from "../nav/navigator.svelte";
   import { FULLSCREEN } from "../nav/screen";
   import NoticeStack from "../notices/NoticeStack.svelte";
@@ -42,16 +43,12 @@
     return turn === seen || (seen.id !== null && turn.id === seen.id);
   }
 
-  interface AnswerLine {
-    text: string;
-    failed: boolean;
-  }
-
-  function lineOf(turn: TurnView | null): AnswerLine | null {
+  function lineOf(turn: TurnView | null): TurnEnding | null {
     if (turn === null || alreadySeen(turn)) return null;
-    if (turn.status === "failed") return { text: texts.answer.failed, failed: true };
+    const ending = endingOf(turn);
+    if (ending?.failed) return ending;
     if (turn.text.trim() === "") return null;
-    if (turn.status === "interrupted") return { text: texts.answer.interrupted, failed: false };
+    if (ending !== null) return ending;
     return { text: isRunning(turn) ? texts.answer.answering : texts.answer.answered, failed: false };
   }
 

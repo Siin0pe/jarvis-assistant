@@ -15,8 +15,10 @@ use jarvis_protocol::{
 };
 
 use super::Orchestrator;
-use super::state::{OpenRequest, Shared, SpokenAt};
-use crate::direct_command::words;
+use super::spoken::SpokenAt;
+use super::state::{OpenRequest, Shared};
+use crate::direct_command::{Refusal, StepVerb, without_hesitations};
+use crate::sessions::only_loads;
 
 /// Longest time from a turn's start to speech that goes on with its
 /// request: past it, speech is a request of its own. ENF-01's 90th
@@ -32,6 +34,8 @@ const RESTS_IN_A_ROW: u8 = 3;
 /// accents: « non, plutôt dans vingt minutes ». Joined to it, the model did
 /// both requests, or asked which one (`docs/research/stt-bench.md`).
 const FRENCH_TAKES_BACK: &[&str] = &[
+    "stop",
+    "arrete",
     "non",
     "nan",
     "laisse",
@@ -44,6 +48,7 @@ const FRENCH_TAKES_BACK: &[&str] = &[
     "oublie",
 ];
 const ENGLISH_TAKES_BACK: &[&str] = &[
+    "stop",
     "no",
     "nope",
     "wait",
@@ -55,14 +60,19 @@ const ENGLISH_TAKES_BACK: &[&str] = &[
     "nevermind",
 ];
 
-/// What may come before them.
-const SOUNDS: &[&str] = &[
-    "euh", "heu", "e", "ah", "oh", "ben", "bah", "mais", "uh", "um", "but",
-];
+/// What may come before them, beside the sounds of someone who hesitates.
+const SOUNDS: &[&str] = &["e", "ah", "oh", "mais", "but"];
 
 /// Whether `rest`, in `lang`, takes back the request it follows.
 fn takes_back(rest: &str, lang: Lang) -> bool {
-    let words = words(rest);
+    // « ne le supprime pas », « tu peux annuler ».
+    if matches!(
+        Refusal::recognize(rest),
+        Some(Refusal::Plain | Refusal::Verb(StepVerb::Cancel))
+    ) {
+        return true;
+    }
+    let words = without_hesitations(rest);
     let mut said = words
         .iter()
         .map(String::as_str)
@@ -77,20 +87,23 @@ fn takes_back(rest: &str, lang: Lang) -> bool {
 }
 
 /// Whether the turn may be replaced by a longer request: no tool ran or was
-/// refused, which a second turn would do again.
+/// refused, which a second turn would do again. Loading one does nothing.
 fn may_go_on(turn: &Turn) -> bool {
-    turn.tool_calls.is_empty()
+    turn.tool_calls.iter().all(|call| only_loads(&call.tool))
         && match turn.status {
             TurnStatus::Running | TurnStatus::Interrupted | TurnStatus::Done => true,
-            // A card is open, or an error was told: an answer already.
+            // An error was told: an answer already. A turn whose card waits
+            // is `Running`: `opens_card` marks its request answered.
             TurnStatus::WaitingPermission | TurnStatus::Failed => false,
         }
 }
 
 impl Shared {
     /// The open request that speech begun at `start_ms` goes on with, and
-    /// its turn.
-    fn resumed(&self, start_ms: Timestamp) -> Option<(&OpenRequest, &Turn)> {
+    /// its turn. None when that start is not known: the speech opened on
+    /// Jarvis's own voice, so he was answering.
+    fn resumed(&self, start_ms: Option<Timestamp>) -> Option<(&OpenRequest, &Turn)> {
+        let start_ms = start_ms?;
         let open = self.open_request.as_ref()?;
         let turn = self
             .session
@@ -142,7 +155,7 @@ impl Shared {
 
 impl Orchestrator {
     /// Whether speech begun at `start_ms` goes on with the last request.
-    pub(super) fn goes_on(&self, start_ms: Timestamp) -> bool {
+    pub(super) fn goes_on(&self, start_ms: Option<Timestamp>) -> bool {
         self.shared.lock().resumed(start_ms).is_some()
     }
 
@@ -178,7 +191,7 @@ impl Orchestrator {
                 return Ok(());
             }
         }
-        tracing::info!("the last request called a tool meanwhile, its rest is dropped");
+        tracing::info!("the last request went on without its rest, dropped");
         Ok(())
     }
 

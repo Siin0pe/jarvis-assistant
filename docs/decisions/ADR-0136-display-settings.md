@@ -2,7 +2,7 @@
 
 - Status: Proposed
 - Date: 2026-12-23
-- Ticket: JAR-521
+- Ticket: JAR-521 (decision 1 amended by JAR-541)
 - Supersedes: in [ADR-0044](ADR-0044-hud-windows-per-system.md), decision 3's « primary screen » and decision 6's « `main` fills the screen », which become the defaults; and JAR-194's header without a « Réduire » button
 
 ## Context
@@ -13,7 +13,7 @@ Tauri 2.13 lets an application fill a given screen (`set_fullscreen_on_monitor`)
 
 ## Decision
 
-1. **A button in the full screen's top left corner, « Réduire en orbe »**, beside the settings and the history, does what Escape does. Its icon is a screen with a disc at its bottom right.
+1. **A button in the full screen's top right corner, « Réduire en orbe »**, beside the settings, the history and the help, does what Escape does. Its icon is a screen with a disc at its bottom right.
 2. **Three modes** (`DisplayMode`): `fullscreen`, the default, over the task bar; `borderless`, the screen's work area with no frame, so the task bar stays; `windowed`, in the system's frame.
 3. **The screen** is the system's primary one unless another is chosen, and the orb sits on it too. A chosen screen that is unplugged keeps its place in the settings: the primary one stands in, and Jarvis goes back when it returns. The screens are named by the system: `\\.\DISPLAY1` on Windows, the model on Linux, with its position when two share it.
 4. **« Résolution » is the one Jarvis is drawn for, not the screen's**: a smaller one enlarges the page by the ratio of the two (`set_zoom`), and the system's resolution never changes. It exists in the two full modes. Only common sizes of the screen's shape (within 1 %) are offered.

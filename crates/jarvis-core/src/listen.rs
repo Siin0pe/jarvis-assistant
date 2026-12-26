@@ -19,6 +19,7 @@ use crate::events::EventBus;
 mod follow_up;
 mod journal;
 mod key;
+mod question;
 mod rest;
 mod schedule;
 mod timeouts;
@@ -320,12 +321,8 @@ impl ListenController {
             // The transcript awaited past the window came.
             timers.transcript = None;
             let in_window = active && (timers.window.is_some() || started_in_window);
-            // No word of a request is no request, whatever opened the window.
-            let elsewhere = in_window
-                && (said.follow_up == FollowUp::Empty
-                    || (timers.opened_by == Opener::Answer
-                        && said.follow_up == FollowUp::Flow
-                        && !cut_jarvis));
+            let follow_up = self.timeouts.lock().follow_up;
+            let elsewhere = in_window && timers.ignores(&said, cut_jarvis, follow_up);
             let heard = in_window && !elsewhere;
             let mut decision = if heard {
                 OnTranscript::Heard
@@ -336,7 +333,11 @@ impl ListenController {
             };
             if heard {
                 timers.heard_since_wake = timers.heard_since_wake.saturating_add(1);
-                if !timers.follows_up() && timers.key == Key::Up {
+                // A command over a card leaves its window for the answer:
+                // « merci » is none.
+                let to_a_card = timers.opened_by == Opener::Question
+                    && said.follow_up == FollowUp::Answers(Cue::Command);
+                if !timers.follows_up() && timers.key == Key::Up && !to_a_card {
                     timers.window = None;
                     decision = OnTranscript::HeardLast;
                 }
@@ -386,6 +387,7 @@ impl ListenController {
         let _order = self.order.lock().await;
         let mut timers = self.timers.lock();
         timers.speaking = true;
+        timers.speech_cut = false;
         self.hold(&mut timers);
     }
 
@@ -399,11 +401,20 @@ impl ListenController {
 
     /// Jarvis finished speaking (`tts.ended`: an answer, a reminder): an
     /// exchange, and in a conversation a follow-up window of
-    /// [`ListenTimeouts::follow_up`] opens.
+    /// [`ListenTimeouts::follow_up`] opens, unless `listen.wake` cut this
+    /// speech.
     pub async fn on_answer_spoken(&self) {
         let _order = self.order.lock().await;
-        self.timers.lock().speaking = false;
-        self.answered_in_order().await;
+        let cut = {
+            let mut timers = self.timers.lock();
+            timers.speaking = false;
+            std::mem::take(&mut timers.speech_cut)
+        };
+        if cut {
+            self.cut_spoken_in_order().await;
+        } else {
+            self.answered_in_order().await;
+        }
     }
 
     /// An answer came (a turn's, or a command's confirmation), an exchange:

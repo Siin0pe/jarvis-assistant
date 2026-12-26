@@ -117,8 +117,26 @@ impl Orchestrator {
     }
 
     /// `listen.wake`: opens the listening, unless the microphone does not
-    /// listen by itself: nobody would be heard in that window.
+    /// listen by itself: nobody would be heard in that window. While Jarvis
+    /// speaks, silences him first and interrupts the running turn unless a
+    /// validation card waits for an answer, where only the voice stops.
     pub(super) async fn wake_by_shortcut(&self) -> CommandOutcome {
+        // Checked before cutting: a closed microphone refuses without
+        // silencing an answer.
+        if let mode @ (VoiceMode::Muted | VoiceMode::Ptt) = self.voice_mode() {
+            return CommandOutcome::Rejected {
+                error: CommandError::MicrophoneClosed { mode },
+            };
+        }
+        // Cut before taking `microphone`: a turn that changes `pushToTalk`
+        // waits for that lock and would deadlock against `interrupt_current`.
+        if self.listen.cut_speech() {
+            // The voice first, before any wait (ADR-0127).
+            self.stop_speech().await;
+            if self.cards.pending().is_empty() {
+                self.interrupt_current().await;
+            }
+        }
         // Held to the end: a cut meanwhile must find the window to close.
         let _microphone = self.microphone.lock().await;
         match self.voice_mode() {

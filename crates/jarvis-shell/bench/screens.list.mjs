@@ -37,38 +37,6 @@ export default [
     mockup: FULL_SCREEN,
     tickets: ["JAR-132", "JAR-134"],
   },
-  {
-    name: "diag",
-    title: "Diagnostic du pont des commandes (?demo=diag)",
-    demo: "diag",
-    t: 0,
-  },
-  // The first launch: the mockup's instant, the failed model with
-  // its retry, then the end where « Continuer » is enabled; the GIF runs the
-  // stream from « Lecture des modèles… » to that end.
-  {
-    name: "onboarding",
-    title: "Premier lancement : les modèles se téléchargent (?demo=onboarding), face à la planche du haut",
-    demo: "onboarding",
-    t: 1600,
-    mockup: { board: "04-premier-lancement-historique-mises-a-jour.png", x: 0, y: 0, width: 1223, height: 764 },
-    animation: { fromMs: 0, durationMs: 6000, fps: 15 },
-    tickets: ["JAR-158"],
-  },
-  {
-    name: "onboarding-error",
-    title: "Premier lancement : un modèle a échoué, « Réessayer » proposé (?demo=onboarding)",
-    demo: "onboarding",
-    t: 3000,
-    tickets: ["JAR-158"],
-  },
-  {
-    name: "onboarding-ready",
-    title: "Premier lancement : tout est prêt, « Continuer » actif (?demo=onboarding)",
-    demo: "onboarding",
-    t: 5000,
-    tickets: ["JAR-158"],
-  },
   // The first-launch journey's frame: its eight steps, still empty
   // of controls, in both themes. The line of the language model's download
   // is carried on « Langue et voix » and « Le micro », from `models.state`;
@@ -337,47 +305,6 @@ export default [
     mockup: { board: "05-popups-web-ecran-fichiers.png", x: 0, y: 0, width: 1223, height: 764 },
     tickets: ["JAR-161"],
   },
-  // « Regarder l'écran »: Jarvis looking (the scan line over the
-  // area, the toolbar busy), then the answer card at rest beside its
-  // mockup; the GIF runs `SCREEN_TIMELINE`: the marching ants, « Regarder »,
-  // one sweep of the scan line, the card's entry.
-  {
-    name: "popup-screen",
-    title: "Regarder l'écran : la zone, la barre et la réponse (?demo=popup_screen)",
-    demo: "popup_screen",
-    t: 4400,
-    mockup: { board: "05-popups-web-ecran-fichiers.png", x: 0, y: 776, width: 1223, height: 764 },
-    animation: { fromMs: 0, durationMs: 4400, fps: 20 },
-    tickets: ["JAR-160", "JAR-162"],
-  },
-  {
-    name: "popup-screen-looking",
-    title: "Regarder l'écran : Jarvis regarde, la ligne de scan passe (?demo=popup_screen)",
-    demo: "popup_screen",
-    t: 2000,
-    mockup: { board: "05-popups-web-ecran-fichiers.png", x: 0, y: 776, width: 1223, height: 764 },
-    tickets: ["JAR-162"],
-  },
-  // « Fichier modifié »: at rest once its lines are in, beside its
-  // mockup, then undone; the GIF runs `FILE_TIMELINE`: the entry, the lines'
-  // flash, « Annuler la modification », the diff folding back, the close.
-  {
-    name: "popup-file",
-    title: "Fichier modifié : le diff et ses actions (?demo=popup_file)",
-    demo: "popup_file",
-    t: 2700,
-    mockup: { board: "05-popups-web-ecran-fichiers.png", x: 0, y: 1552, width: 1223, height: 764 },
-    animation: { fromMs: 0, durationMs: 6000, fps: 15 },
-    tickets: ["JAR-160", "JAR-162"],
-  },
-  {
-    name: "popup-file-undone",
-    title: "Fichier modifié : la modification annulée (?demo=popup_file)",
-    demo: "popup_file",
-    t: 4400,
-    mockup: { board: "05-popups-web-ecran-fichiers.png", x: 0, y: 1552, width: 1223, height: 764 },
-    tickets: ["JAR-162"],
-  },
   // The Office cards, beside where Word stands: the changes come
   // in one after another, then the render's card.
   {
@@ -520,6 +447,90 @@ export default [
     mockup: FULL_BOARD,
     tickets: ["JAR-145"],
   },
+  // The large clock on the top left, corner actions on the top right,
+  // panels kept under 181 px on screen: 960 × 600 with each side of the
+  // function bar, 1280 × 800 with links drawn, and the light theme.
+  ...[
+    ["left", "barre à gauche"],
+    ["top", "barre en haut"],
+    ["right", "barre à droite"],
+  ].map(([bar, label]) => ({
+    name: bar === "left" ? "edges-960" : `edges-960-${bar}`,
+    title: `Plein écran 960 × 600 : grande horloge, panneaux et ${label} (?demo=edges&fixture=activity_turn&bar=${bar})`,
+    demo: "edges",
+    query: { fixture: "activity_turn", bar },
+    t: 3000,
+    viewport: { width: 960, height: 600 },
+    tickets: ["JAR-541"],
+  })),
+  {
+    name: "edges-1280",
+    title: "Plein écran 1280 × 800 : grande horloge, panneaux et liens (?demo=edges&fixture=activity_turn&bar=left)",
+    demo: "edges",
+    query: { fixture: "activity_turn", bar: "left" },
+    t: 3000,
+    viewport: { width: 1280, height: 800 },
+    tickets: ["JAR-541"],
+  },
+  {
+    name: "edges-light",
+    title: "Plein écran en thème clair : grande horloge, icônes à droite et panneaux (?demo=edges&fixture=activity_turn&theme=light)",
+    demo: "edges",
+    query: { fixture: "activity_turn", theme: "light" },
+    t: 3000,
+    tickets: ["JAR-541"],
+  },
+  {
+    name: "edges-960-light",
+    title: "Plein écran 960 × 600 en thème clair : grande horloge et panneaux (?demo=edges&fixture=activity_turn&theme=light)",
+    demo: "edges",
+    query: { fixture: "activity_turn", theme: "light" },
+    t: 3000,
+    viewport: { width: 960, height: 600 },
+    tickets: ["JAR-541"],
+  },
+  {
+    name: "edges-upcoming",
+    title: "Plein écran 960 × 600 : le prochain rappel sous la date (?demo=edges&fixture=upcoming_reminder)",
+    demo: "edges",
+    query: { fixture: "upcoming_reminder" },
+    t: 1000,
+    viewport: { width: 960, height: 600 },
+    tickets: ["JAR-543"],
+  },
+  {
+    name: "fullscreen-recent-exchanges",
+    title: "Plein écran : derniers échanges affichés à droite (?demo=fullscreen&fixture=recent_exchanges)",
+    demo: "fullscreen",
+    query: { fixture: "recent_exchanges" },
+    t: 2000,
+    tickets: ["JAR-571"],
+  },
+  {
+    name: "fullscreen-recent-exchanges-faded",
+    title: "Plein écran : derniers échanges effacés après 1 minute, poignée visible (?demo=fullscreen&fixture=recent_exchanges)",
+    demo: "fullscreen",
+    query: { fixture: "recent_exchanges" },
+    t: 65000,
+    tickets: ["JAR-571"],
+  },
+  {
+    name: "fullscreen-recent-exchanges-light",
+    title: "Plein écran en thème clair : derniers échanges à droite (?demo=edges&fixture=recent_exchanges&theme=light)",
+    demo: "edges",
+    query: { fixture: "recent_exchanges", theme: "light" },
+    t: 2000,
+    tickets: ["JAR-571"],
+  },
+  {
+    name: "fullscreen-recent-exchanges-960",
+    title: "Plein écran 960 × 600 : poignée seule sous 1168 px (?demo=edges&fixture=recent_exchanges)",
+    demo: "edges",
+    query: { fixture: "recent_exchanges" },
+    t: 2000,
+    viewport: { width: 960, height: 600 },
+    tickets: ["JAR-571"],
+  },
   {
     // A written answer after a minute of ticks: the curves of the CPU, the
     // GPU and the speed, the figures live.
@@ -618,8 +629,9 @@ export default [
     tickets: ["JAR-150"],
   },
   {
-    // The microphone's button by « Écrire »: cut from 1 s to 2.5 s, then in
-    // push to talk from 4 s with the button to hold.
+    // The microphone's buttons by « Écrire »: ready « Parler », cut from 1 s
+    // to 2.5 s, open again, then in push to talk from 4 s with the button to
+    // hold.
     name: "microphone",
     title: "Micro coupé, rétabli, puis appuyer pour parler (?demo=fullscreen&fixture=microphone_modes)",
     demo: "fullscreen",
@@ -627,7 +639,25 @@ export default [
     t: 1500,
     mockup: FULL_SCREEN,
     animation: { fromMs: 0, durationMs: 5000, fps: 15 },
-    tickets: ["JAR-510"],
+    tickets: ["JAR-510", "JAR-572"],
+  },
+  {
+    name: "microphone-talk",
+    title: "Bouton « Parler » prêt à côté de la coupure du micro (?demo=fullscreen&fixture=microphone_modes)",
+    demo: "fullscreen",
+    query: { fixture: "microphone_modes" },
+    t: 0,
+    mockup: FULL_SCREEN,
+    tickets: ["JAR-572"],
+  },
+  {
+    name: "microphone-talk-1280",
+    title: "Plein écran 1280 × 800 : bouton « Parler » et télémétrie (?demo=fullscreen&fixture=microphone_modes)",
+    demo: "fullscreen",
+    query: { fixture: "microphone_modes" },
+    t: 0,
+    viewport: { width: 1280, height: 800 },
+    tickets: ["JAR-572"],
   },
   {
     name: "microphone-push-to-talk",
@@ -636,7 +666,7 @@ export default [
     query: { fixture: "microphone_modes" },
     t: 4500,
     mockup: FULL_SCREEN,
-    tickets: ["JAR-510"],
+    tickets: ["JAR-510", "JAR-572"],
   },
   {
     // The voice column: waking on the name goes off and on, then

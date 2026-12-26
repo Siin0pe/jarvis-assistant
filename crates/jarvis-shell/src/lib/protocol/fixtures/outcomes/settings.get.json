@@ -25,10 +25,12 @@
       "mode": "fullscreen",
       "screen": null,
       "resolution": null,
-      "windowSize": null
+      "windowSize": null,
+      "hideUpcoming": false
     },
     "screenReading": "precise",
     "contextSize": "automatic",
+    "graphics": "automatic",
     "shortcuts": {
       "wake": "Control+Space",
       "pause": "Control+Shift+KeyP",

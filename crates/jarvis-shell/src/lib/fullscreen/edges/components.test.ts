@@ -4,9 +4,11 @@
 import type { ComponentProps } from "svelte";
 import { describe, expect, it, vi } from "vitest";
 import { find, render } from "../../ui/test/mount";
+import CornerActionsSource from "./CornerActions.svelte?raw";
 import FunctionBar from "./FunctionBar.svelte";
 import { texts } from "../../texts";
 import Header from "./Header.svelte";
+import HeaderSource from "./Header.svelte?raw";
 import Telemetry from "./Telemetry.svelte";
 
 const AT = new Date(2026, 11, 1, 9, 42).getTime();
@@ -26,14 +28,17 @@ function header(props: Partial<ComponentProps<typeof Header>> = {}): HTMLElement
 }
 
 describe("Header", () => {
-  it("holds the corner actions on one side and the clock with the model's state on the other", () => {
+  it("holds the clock in the top left corner and the corner actions with the model's state in the top right", () => {
     const root = header();
     // The brand is the hidden heading a screen reader lands on.
     expect(find(root, "h1").classList).toContain("visually-hidden");
-    // The actions open the header, the clock closes it: apart, in two corners.
+    // The clock opens the header on the left; the actions and the model's state close it on the right.
     const [start, end] = [...find(root, "header").children];
-    expect(start.querySelectorAll("button")).toHaveLength(3);
-    expect(end.firstElementChild?.tagName).toBe("TIME");
+    expect(start.querySelectorAll("button")).toHaveLength(0);
+    expect(start.querySelector("time")).not.toBeNull();
+    expect(end.querySelector("time")).toBeNull();
+    expect(end.querySelectorAll("button")).toHaveLength(3);
+    expect(end.children[0]?.classList).toContain("actions");
     expect(end.children[1]?.getAttribute("role")).toBe("status");
     // The live region is there, empty, so a later state is announced.
     expect(find(root, "[role=status]").textContent?.trim()).toBe("");
@@ -45,11 +50,26 @@ describe("Header", () => {
   it("shows the model starting, and a failure with what to do", () => {
     const starting = header({ model: { state: "starting" } });
     expect(find(starting, "[role=status]").textContent?.trim()).toBe("Le modèle démarre");
-    // Under the clock.
-    expect(find(starting, "time + [role=status] .model")).toBeDefined();
+    // Under the corner actions on the right.
+    expect(find(starting, ".actions + [role=status] .model")).toBeDefined();
     const down = header({ model: { state: "down", reason: "llama-server exited" } });
     expect(find(down, "[role=status] .model").classList).toContain("danger");
     expect(find(down, ".reason").textContent).toBe(texts.modelState.downHint);
+  });
+
+  it("sets the clock at --text-clock on the left and aligns the corner actions, tooltips and help to the right", () => {
+    const styleOf = (source: string) => (source.match(/<style>([\s\S]*)<\/style>/)?.[1] ?? "").replace(/\/\*[\s\S]*?\*\//g, "");
+    const headerStyle = styleOf(HeaderSource);
+    expect(headerStyle).toMatch(/\.time\s*\{[^}]*font-size:\s*var\(--text-clock\)/);
+    expect(headerStyle).toMatch(/\.date\s*\{[^}]*font-size:\s*var\(--text-heading\)/);
+    expect(headerStyle).toMatch(/\.clock\s*\{[^}]*align-items:\s*flex-start/);
+    expect(headerStyle).toMatch(/\.actions\s*\{[^}]*margin-right:/);
+    expect(headerStyle).not.toMatch(/\.actions\s*\{[^}]*margin-left:/);
+    const cornerStyle = styleOf(CornerActionsSource);
+    expect(cornerStyle).toMatch(/\.tooltip\s*\{[^}]*right:\s*0/);
+    expect(cornerStyle).not.toMatch(/\.tooltip\s*\{[^}]*left:\s*0/);
+    expect(cornerStyle).toMatch(/\.help\s*\{[^}]*right:\s*0/);
+    expect(cornerStyle).not.toMatch(/\.help\s*\{[^}]*left:\s*0/);
   });
 
   it("holds exactly the settings, history and reduce actions", () => {
@@ -124,6 +144,7 @@ describe("Telemetry", () => {
         vramUsedMib: null,
         vramTotalMib: null,
         gpuPercent: null,
+        gpuName: null,
         cpuPercent: null,
         tokensPerSecond: null,
         lastFirstWordMs: null,
@@ -132,12 +153,39 @@ describe("Telemetry", () => {
         contextMaxTokens: 32_768,
       },
       history: [],
+      processor: null,
       lang: "fr",
     });
     expect(find(root, "dl").classList).toContain("num");
     expect([...root.querySelectorAll("dd.figure")].map((d) => d.textContent)).toEqual(["—", "—", "—"]);
     // The footer's three figures: CPU, GPU and speed.
     expect([...root.querySelectorAll("dt")].map((d) => d.textContent)).toEqual(["CPU", "GPU", "Débit"]);
+    // No name to show: the keyboard does not stop there.
+    expect(root.querySelector(".tooltip")).toBeNull();
+    expect(root.querySelector("[tabindex]")).toBeNull();
+  });
+
+  it("names the processor and the card measured over their loads, reached by the keyboard too", () => {
+    const root = render(Telemetry, {
+      tick: {
+        vramUsedMib: 4_349,
+        vramTotalMib: 16_368,
+        gpuPercent: 93,
+        gpuName: "AMD Radeon RX 6800 XT",
+        cpuPercent: 12,
+        tokensPerSecond: 88,
+        lastFirstWordMs: null,
+        lastFirstTokenMs: null,
+        contextUsedTokens: 0,
+        contextMaxTokens: 32_768,
+      },
+      history: [],
+      processor: "AMD Ryzen 7 7800X3D",
+      lang: "fr",
+    });
+    expect([...root.querySelectorAll(".tooltip")].map((d) => d.textContent)).toEqual(["AMD Ryzen 7 7800X3D", "AMD Radeon RX 6800 XT"]);
+    expect(find(root, ".cpu .tooltip").textContent).toBe("AMD Ryzen 7 7800X3D");
+    expect([...root.querySelectorAll("[tabindex]")].map((d) => d.className.split(" ")[0])).toEqual(["cpu", "gpu"]);
   });
 });
 

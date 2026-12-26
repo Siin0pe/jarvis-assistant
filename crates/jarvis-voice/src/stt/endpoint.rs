@@ -26,7 +26,7 @@ use tracing::debug;
 
 pub use self::settings::EndpointSettings;
 use self::state::{Limits, Utterance};
-use self::unfinished::is_unfinished;
+use self::unfinished::{answers_with_a_step, is_unfinished};
 use super::ports::{SttEngine, SttError};
 use super::short::{Recovered, ShortRecovery, ShortWord};
 use crate::speech::SpeechEvent;
@@ -304,7 +304,7 @@ impl<E: SttEngine> Endpointer<E> {
         Some(Ok(Some(VoiceEvent::Final {
             text: word.to_owned(),
             lang,
-            speech_start_ms: ms_at(start, block),
+            speech_start_ms: Some(ms_at(start, block)),
             speech_end_ms: ms_at(end, block),
         })))
     }
@@ -334,7 +334,8 @@ impl<E: SttEngine> Endpointer<E> {
             // The text is read only once the shorter silence is over.
             let over = silence >= self.limits.end_wait
                 && (silence >= self.limits.unfinished_wait
-                    || !is_unfinished(u.last_text(), self.lang));
+                    || !is_unfinished(u.last_text(), self.lang)
+                    || answers_with_a_step(&u.text(), self.lang));
             over.then_some(Ending::Close(end))
         } else {
             // A short answer waits as long as a request would: speech that
@@ -407,7 +408,7 @@ impl<E: SttEngine> Endpointer<E> {
         Ok(VoiceEvent::Final {
             text: utterance.text(),
             lang: self.lang,
-            speech_start_ms: ms_at(utterance.start.unwrap_or(end), block),
+            speech_start_ms: Some(ms_at(utterance.start.unwrap_or(end), block)),
             speech_end_ms: ms_at(end, block),
         })
     }

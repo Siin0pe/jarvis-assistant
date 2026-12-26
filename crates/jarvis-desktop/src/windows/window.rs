@@ -1,4 +1,5 @@
-//! Windows: the windows the taskbar shows, and one brought to the front.
+//! Windows: the windows the taskbar shows, brought to the front, placed, or
+//! asked to close.
 //!
 //! Windows lets a process set the foreground window only when it shares the
 //! input of the thread that has it ([`SetForegroundWindow`]'s conditions).
@@ -8,31 +9,27 @@
 //!
 //! [`SetForegroundWindow`]: https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setforegroundwindow
 
+mod actions;
+mod handles;
+
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::sync_channel;
 use std::time::{Duration, Instant};
 
 use winsafe::{
-    AttachThreadInput, DwmAttr, EnumWindows, GetCurrentThreadId, HPROCESS, HVERSIONINFO, HWND,
-    HwndPlace, POINT, RECT, SIZE, SysResult, co,
+    AttachThreadInput, EnumWindows, GetCurrentThreadId, HPROCESS, HVERSIONINFO, HWND, HwndPlace,
+    POINT, SIZE, SysResult, co,
 };
 
-use crate::area::Area;
+use self::handles::{FRONT_POLL, FRONT_WAIT, Looks, area_of, handle_of};
 use crate::contract::WindowManager;
 use crate::error::DesktopError;
-use crate::window::{AppName, Place, Window};
+use crate::window::{AppName, Arrangement, CloseOutcome, Place, Window};
 
 /// Windows read at most, proposed: far above what a taskbar holds, a bound on
 /// what a program that opens windows without end could make Jarvis read.
 const WINDOWS_MAX: usize = 200;
-
-/// How long a window may take to come to the front: what the writing plugin
-/// gives its own.
-const FRONT_WAIT: Duration = Duration::from_millis(500);
-
-/// How often the foreground window is looked at meanwhile.
-const FRONT_POLL: Duration = Duration::from_millis(10);
 
 /// The process that draws the frame of every Store application: its name
 /// says nothing of the application, the window's title does.
@@ -67,6 +64,14 @@ impl WindowManager for SystemWindows {
             std::thread::sleep(FRONT_POLL);
         }
         Ok(())
+    }
+
+    fn place(&self, window: &Window, arrangement: Arrangement) -> Result<(), DesktopError> {
+        actions::place(window, arrangement)
+    }
+
+    fn close(&self, window: &Window) -> Result<CloseOutcome, DesktopError> {
+        actions::close(window)
     }
 }
 
@@ -151,55 +156,6 @@ fn is_in_front(id: usize) -> bool {
     })
 }
 
-/// The system's handle of the window numbered `id`, found among the windows
-/// open now: no number is trusted as a handle.
-fn handle_of(id: usize) -> Option<HWND> {
-    let mut found = None;
-    // Stopping at the window found is reported as an error.
-    let _stopped: SysResult<()> = EnumWindows(|handle: HWND| {
-        let other = handle.ptr().addr() != id;
-        if !other {
-            found = Some(handle);
-        }
-        other
-    });
-    found
-}
-
-/// What decides whether the taskbar shows a window.
-#[derive(Debug, Clone, Copy)]
-struct Looks {
-    visible: bool,
-    /// Made invisible by the system: a Store application at rest, another
-    /// virtual desktop.
-    cloaked: bool,
-    /// Another window's dialog.
-    owned: bool,
-    style: co::WS_EX,
-}
-
-impl Looks {
-    fn of(handle: &HWND) -> Self {
-        Self {
-            visible: handle.IsWindowVisible(),
-            cloaked: matches!(
-                handle.DwmGetWindowAttribute(co::DWMWA::CLOAKED),
-                Ok(DwmAttr::Cloaked(by)) if by.raw() != 0
-            ),
-            owned: handle.GetWindow(co::GW::OWNER).is_ok(),
-            style: handle.style_ex(),
-        }
-    }
-
-    /// Whether the taskbar shows it, by its documented rule.
-    fn in_taskbar(self) -> bool {
-        let apart = self.owned
-            || self.style.has(co::WS_EX::TOOLWINDOW)
-            || self.style.has(co::WS_EX::NOACTIVATE);
-        self.visible && !self.cloaked && (!apart || self.style.has(co::WS_EX::APPWINDOW))
-    }
-}
-
 /// The window of `handle` when the taskbar shows it and it has a title.
 fn shown(handle: &HWND) -> Option<Window> {
     if !Looks::of(handle).in_taskbar() {
@@ -246,17 +202,11 @@ fn place(handle: &HWND) -> Place {
     if handle.IsIconic() {
         return Place::Minimized;
     }
-    let area = |rect: RECT| Area {
-        left: rect.left,
-        top: rect.top,
-        right: rect.right,
-        bottom: rect.bottom,
-    };
     let monitor = handle.MonitorFromWindow(co::MONITOR::DEFAULTTONEAREST);
     // The screen without the taskbar, which a maximized window leaves visible.
     let covers = handle
         .GetWindowRect()
-        .and_then(|window| Ok(area(window).covers(area(monitor.GetMonitorInfo()?.rcWork))))
+        .and_then(|window| Ok(area_of(window).covers(area_of(monitor.GetMonitorInfo()?.rcWork))))
         .unwrap_or(false);
     Place::OnScreen {
         screen: monitor.ptr().addr(),
@@ -316,37 +266,6 @@ impl Drop for Attached {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn the_taskbar_shows_no_hidden_window_nor_another_s_dialog() {
-        let plain = Looks {
-            visible: true,
-            cloaked: false,
-            owned: false,
-            style: co::WS_EX::default(),
-        };
-        let with = |style| Looks { style, ..plain };
-        assert!(plain.in_taskbar());
-        let hidden = [
-            Looks {
-                visible: false,
-                ..plain
-            },
-            Looks {
-                cloaked: true,
-                ..plain
-            },
-            Looks {
-                owned: true,
-                ..plain
-            },
-            with(co::WS_EX::TOOLWINDOW),
-            with(co::WS_EX::NOACTIVATE),
-        ];
-        assert!(!hidden.into_iter().any(Looks::in_taskbar));
-        // A window that asks for its button has it.
-        assert!(with(co::WS_EX::APPWINDOW | co::WS_EX::TOOLWINDOW).in_taskbar());
-    }
 
     #[test]
     fn a_title_names_its_application_last() {

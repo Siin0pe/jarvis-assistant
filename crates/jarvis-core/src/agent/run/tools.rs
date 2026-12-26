@@ -11,6 +11,7 @@ use tokio_util::sync::CancellationToken;
 
 use super::super::calculation::asks_calculation;
 use super::super::live::asks_live_figure;
+use super::super::pending;
 use super::super::ports::RegisteredTool;
 use super::super::prompt::{self, PromptBudget};
 use super::super::skills::{LOAD_SKILL, load_skill_schema};
@@ -170,8 +171,11 @@ pub(super) async fn prepare(
         thinking: Thinking::from_setting(context.thinking),
     };
     let input = prompt::input_text(&context.turn.input);
+    // A figure to check comes first, then an answer awaited.
     let retry = if owes_live_figure(parts, input, &owners, &request.tools) {
         Retry::checking()
+    } else if let Some(pending) = pending::read(&context.history, input, &owners) {
+        Retry::awaiting(pending)
     } else if asks_calculation(input) && !request.tools.is_empty() {
         Retry::counting()
     } else {

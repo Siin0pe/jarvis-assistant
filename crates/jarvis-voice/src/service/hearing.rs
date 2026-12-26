@@ -28,7 +28,6 @@
 //! recognition models, a second pass transcribes a request's audio again
 //! once it has ended ([`whole`], ADR-0100).
 
-use std::ops::Range;
 use std::time::Instant;
 
 use jarvis_protocol::{Lang, Timestamp, TurnId, VoiceEvent};
@@ -198,9 +197,12 @@ impl Hearing {
 
     /// The core ended `turn_id` (`VoiceLink::end_turn`): a turn whose voice
     /// never sounded has no `tts.ended`, so its echo stops being possible
-    /// from here. One still sounding ends at its `tts.ended`.
+    /// from here. One still sounding ends at its `tts.ended`, and one ended
+    /// while another still sounds (a card's question, handed over behind the
+    /// turn's words) at its own `tts.ended` or `tts.silent`: he speaks until
+    /// then.
     pub(super) fn turn_ended(&mut self, turn_id: &TurnId, now: Instant) {
-        if self.sounding.as_ref() != Some(turn_id) {
+        if self.sounding.is_none() {
             self.filter.stopped(turn_id, now);
         }
     }
@@ -427,6 +429,7 @@ impl Hearing {
                     read.now,
                 );
                 let said = kept.as_str();
+                let start = speech_start_ms.filter(|_| !opens_on_echo(text, said, *lang));
                 if read.requests {
                     // Called again during a conversation: the window opens
                     // again, and all the user's words are the request.
@@ -438,11 +441,11 @@ impl Hearing {
                     out.push(VoiceEvent::Final {
                         text: again.unwrap_or_else(|| said.to_owned()),
                         lang: *lang,
-                        speech_start_ms: *speech_start_ms,
+                        speech_start_ms: start,
                         speech_end_ms: *speech_end_ms,
                     });
                 } else if read.names {
-                    self.addressed(said, *lang, *speech_start_ms..*speech_end_ms, out);
+                    self.addressed(said, *lang, start, *speech_end_ms, out);
                 }
             }
         }
@@ -455,7 +458,8 @@ impl Hearing {
         &mut self,
         text: &str,
         lang: Lang,
-        speech: Range<Timestamp>,
+        start: Option<Timestamp>,
+        end: Timestamp,
         out: &mut Vec<VoiceEvent>,
     ) {
         match Addressing::read(text) {
@@ -468,8 +472,8 @@ impl Hearing {
                     out.push(VoiceEvent::Final {
                         text: (self.whole).request(&mut self.endpointer, text, lang, request),
                         lang,
-                        speech_start_ms: speech.start,
-                        speech_end_ms: speech.end,
+                        speech_start_ms: start,
+                        speech_end_ms: end,
                     });
                 }
             }
@@ -490,6 +494,12 @@ impl Hearing {
         tracing::debug!("the user speaks over Jarvis");
         out.push(VoiceEvent::BargeIn);
     }
+}
+
+/// Whether `text`, an utterance's, opens on Jarvis's echo, `said` being the
+/// user's words in it: the speech then began before theirs.
+fn opens_on_echo(text: &str, said: &str, lang: Lang) -> bool {
+    words(text, lang).first() != words(said, lang).first()
 }
 
 mod over_voice;

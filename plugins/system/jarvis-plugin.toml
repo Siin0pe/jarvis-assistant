@@ -7,7 +7,7 @@
 [plugin]
 id = "jarvis.system"
 name = "Système"
-description = "Dit l'heure, fait un calcul, donne l'espace disque, l'état de la machine et des programmes ; ouvre une application ou un dossier ; règle le volume."
+description = "Dit l'heure, fait un calcul, donne l'espace disque, l'état de la machine et des programmes ; ouvre une application ou un dossier ; règle le volume ; place, réduit et ferme les fenêtres."
 version = "0.1.0"
 api = "1"
 defaultEnabled = true
@@ -27,4 +27,7 @@ tools = [
   { name = "system.set_volume", label = { en = "Set the volume", fr = "Régler le volume" }, summary = { en = "Set the volume to {/level} %", fr = "Régler le volume à {/level} %" } },
   { name = "system.open_app", label = { en = "Open an application", fr = "Ouvrir une application" }, summary = { en = "Open {/name}", fr = "Ouvrir {/name}" } },
   { name = "system.open_folder", label = { en = "Open a folder", fr = "Ouvrir un dossier" }, paths = ["/path"], summary = { en = "Open {/path}", fr = "Ouvrir {/path}" } },
+  { name = "system.place_window", ids = ["/id"], label = { en = "Place a window", fr = "Placer une fenêtre" }, summary = { en = "Place a window", fr = "Placer une fenêtre" } },
+  { name = "system.minimize_all", label = { en = "Minimize all windows", fr = "Réduire toutes les fenêtres" }, summary = { en = "Minimize all windows", fr = "Réduire toutes les fenêtres" } },
+  { name = "system.close_window", ids = ["/id"], confirm = "close_window", label = { en = "Close a window", fr = "Fermer une fenêtre" }, summary = { en = "Close a window", fr = "Fermer une fenêtre" } },
 ]

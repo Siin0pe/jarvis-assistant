@@ -1,26 +1,37 @@
 <script lang="ts">
-  // The microphone on the main screen: its button cuts it, name included,
-  // and opens it again in the mode it had (`voice.mute`); in push to
-  // talk, a second button is held to speak, as Space is. The buttons follow
-  // the core's mode: a click changes nothing until the core took it, and
-  // only then a short sound says which way it went.
+  // The microphone on the main screen: its icon cuts it, name included,
+  // and opens it again in the mode it had (`voice.mute`); beside it, a
+  // permanent « Parler » button opens listening (and silences Jarvis when
+  // he speaks) with `listen.wake`, disabled with its reason whenever nobody
+  // would hear. In push to talk, the held button takes its place. The
+  // buttons follow the core's state: a mute click changes nothing until the
+  // core took it, and only then a short sound says which way it went.
   // The icons are the `mic` and `mic-off` paths of Feather Icons (MIT,
   // © Cole Bemis).
   import type { Send } from "../../bridge/send";
+  import type { VoiceHealth } from "../../protocol/VoiceHealth";
   import type { VoiceMode } from "../../protocol/VoiceMode";
-  import { texts } from "../../texts";
+  import { coreTexts, texts } from "../../texts";
+  import Button from "../../ui/Button.svelte";
+  import type { CoreMode } from "../core/mode";
   import type { Hold } from "./hold";
   import HoldButton from "./HoldButton.svelte";
   import { playTone as playHudTone, type PlayTone } from "./tones";
 
   let {
     mode,
+    coreMode,
+    voice,
     send,
     hold,
     playTone = playHudTone,
   }: {
     /** The core's mode. */
     mode: VoiceMode;
+    /** The core's displayed state (`coreMode`). */
+    coreMode: CoreMode;
+    /** The voice chain's health; `null` until the core reported it. */
+    voice: VoiceHealth | null;
     send: Send;
     /** Push to talk, shared with the window's Space. */
     hold: Hold;
@@ -32,10 +43,22 @@
   // opens in is the core's to say.
   let muted = $derived(mode === "muted");
   let sending = $state(false);
+  let waking = $state(false);
   let error: string | null = $state(null);
   const id = $props.id();
 
   const label = $derived(muted ? texts.microphone.open : texts.microphone.cut);
+  const listening = $derived(coreMode === "listening");
+  const unavailable = $derived.by<string | null>(() => {
+    if (muted) return texts.microphone.muted;
+    if (voice === null) return texts.microphone.starting;
+    if (voice.state === "no_device") return texts.microphone.noDevice;
+    if (voice.state === "failed") return texts.microphone.unavailable;
+    return null;
+  });
+  const talkLabel = $derived(
+    unavailable ?? (listening ? coreTexts.listening.title : texts.microphone.talk),
+  );
 
   async function toggle(): Promise<void> {
     if (sending) return;
@@ -54,6 +77,22 @@
       error = texts.microphone.unreachable;
     } finally {
       sending = false;
+    }
+  }
+
+  async function talk(): Promise<void> {
+    if (unavailable !== null || waking) return;
+    waking = true;
+    error = null;
+    try {
+      const outcome = await send({ type: "listen.wake" });
+      if (outcome.status === "rejected") {
+        error = texts.microphone.wakeRefused;
+      }
+    } catch {
+      error = texts.microphone.wakeUnreachable;
+    } finally {
+      waking = false;
     }
   }
 </script>
@@ -87,8 +126,20 @@
       <span class="tooltip" aria-hidden="true">{label}</span>
     {/if}
   </button>
-  {#if mode === "ptt" && !muted}
-    <HoldButton {hold} />
+  {#if unavailable === null && mode === "ptt"}
+    <HoldButton {hold} label={listening ? coreTexts.listening.title : texts.microphone.hold} />
+  {:else}
+    <span class="talk" class:listening={unavailable === null && listening}>
+      <Button
+        size="compact"
+        aria-disabled={unavailable !== null || waking ? true : undefined}
+        aria-describedby={error !== null ? `${id}-error` : undefined}
+        onmousedown={(event) => event.preventDefault()}
+        onclick={() => void talk()}
+      >
+        {talkLabel}
+      </Button>
+    </span>
   {/if}
   {#if error !== null}
     <p id="{id}-error" class="error" role="alert">{error}</p>
@@ -175,6 +226,11 @@
   .toggle:focus-visible .tooltip {
     opacity: 1;
     visibility: visible;
+  }
+
+  .talk.listening :global(.button::before) {
+    border-color: var(--color-accent);
+    background: var(--color-accent-fill);
   }
 
   .error {

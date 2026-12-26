@@ -42,6 +42,11 @@ pub(super) struct Timers {
     /// return to rest and the conversation's end wait for the end of the
     /// speech.
     pub(super) speaking: bool,
+    /// Jarvis's speech was silenced by `listen.wake`: its late `tts.ended`
+    /// clears `speaking` without reopening a follow-up window in
+    /// `Opener::Answer` mode. Cleared by `on_answer_spoken` or a new
+    /// `on_tts_started`.
+    pub(super) speech_cut: bool,
     /// Where the push-to-talk key is.
     pub(super) key: Key,
     /// How many times it was pressed: the voice names the press whose
@@ -90,6 +95,9 @@ pub(super) enum Opener {
     Wake,
     /// Jarvis's answer: only a reply to the conversation is heard.
     Answer,
+    /// A card's question: heard as after an answer, then only a direct
+    /// command is (« oui », « non », « supprime-le »).
+    Question,
 }
 
 /// The push-to-talk key, as the listening window sees it.
@@ -258,6 +266,7 @@ mod tests {
             opened_by: Opener::Answer,
             turn_running: true,
             speaking: true,
+            speech_cut: true,
             key: Key::Held,
             presses: 1,
             heard_since_wake: 2,
@@ -269,7 +278,10 @@ mod tests {
         assert!(timers.utterance.is_none());
         assert_eq!(timers.opened_by, Opener::Wake);
         assert_eq!(timers.heard_since_wake, 0);
-        assert!(timers.turn_running && timers.speaking, "still known");
+        assert!(
+            timers.turn_running && timers.speaking && timers.speech_cut,
+            "still known"
+        );
         assert_eq!(timers.key, Key::Held, "only its release lets it go");
         assert!(
             timers.session_end.is_some(),

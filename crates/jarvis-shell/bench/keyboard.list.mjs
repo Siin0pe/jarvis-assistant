@@ -40,7 +40,6 @@ export default [
     ["microphone", "mic", "failed"],
     ["microphone", "mic", "timeout"],
   ].map(([step, key, value]) => ({ name: `journey-${step}-${value}`, demo: "journey", query: { step, [key]: value }, t: 1600 })),
-  screen("onboarding", 3000),
   screen("autostart_question", 800),
   {
     name: "journey-next",
@@ -76,6 +75,7 @@ export default [
   ]),
   fullscreen("fullscreen-failed", "failed_turn", 1500, []),
   fullscreen("fullscreen-activity", "activity_turn", 3000, []),
+  fullscreen("fullscreen-recent-exchanges", "recent_exchanges", 2000, []),
   screen("edges", 1500),
   screen("notices_fullscreen", 3300),
 
@@ -99,6 +99,14 @@ export default [
       {
         name: "menu de l'orbe",
         steps: [{ tab: "plein écran" }, { press: "Shift+F10" }, { shown: "[role=menu]" }, { press: "Escape" }, { gone: "[role=menu]" }, { focus: "plein écran" }],
+      },
+    ],
+  }),
+  screen("reduced_answer", 3000, {
+    flows: [
+      {
+        name: "fermer la réponse",
+        steps: [{ tab: "Fermer" }, { press: "Enter" }, { gone: ".reply" }],
       },
     ],
   }),
@@ -169,7 +177,5 @@ export default [
 
   // Popups.
   screen("popup_web", 2600),
-  screen("popup_screen", 4400),
-  screen("popup_file", 2700),
   screen("popup_office", 4000),
 ];

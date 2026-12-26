@@ -28,6 +28,7 @@ mod assistant_memory;
 mod assistant_plugins;
 mod assistant_settings;
 mod between;
+mod card_answer;
 mod commands;
 mod config;
 mod confirmation;
@@ -35,14 +36,18 @@ mod continuation;
 mod direct;
 mod first_launch;
 mod interrupt;
+mod markdown;
 mod microphone;
 mod pending_wait;
 mod ports;
 mod profile_switch;
 mod running;
+mod said;
 mod sessions;
 mod settings;
 mod speech;
+mod spoken;
+mod spoken_question;
 mod state;
 mod theme;
 mod tool_names;
@@ -58,6 +63,7 @@ mod wait;
 pub use config::OrchestratorConfig;
 pub use ports::{BetweenAnswers, Cards, OrchestratorPorts, Profiles, SpokenAnswer};
 use running::{Running, Slot};
+pub(crate) use spoken_question::said_whole;
 use state::Shared;
 pub use state::TurnMeasures;
 
@@ -295,12 +301,13 @@ impl Orchestrator {
         })
     }
 
-    /// Starts a turn, after interrupting the running one. `speech_end_ms`
-    /// is when a spoken request ended, for its first word (ENF-01).
+    /// Starts a turn, after interrupting the running one. `spoken` is
+    /// when a spoken request was said, for its first word (ENF-01) and the
+    /// request it may go on with (ADR-0133).
     async fn start(
         &self,
         input: UserInput,
-        spoken: Option<state::SpokenAt>,
+        spoken: Option<spoken::SpokenAt>,
     ) -> Result<TurnId, CommandError> {
         self.start_with(input, spoken, None, None).await
     }
@@ -312,7 +319,7 @@ impl Orchestrator {
     async fn start_with(
         &self,
         input: UserInput,
-        spoken: Option<state::SpokenAt>,
+        spoken: Option<spoken::SpokenAt>,
         instruction: Option<&'static str>,
         action: Option<RequestedAction>,
     ) -> Result<TurnId, CommandError> {

@@ -6,12 +6,12 @@
 use jarvis_protocol::ToolOutcome;
 use jarvis_protocol::{
     AlwaysOffer, Command, CommandOutcome, ConnectionId, ConnectionState, EVENT_TYPES, Event,
-    EventEnvelope, Hello, InstallPhase, LatencyStats, ListenState, LookMode, LookRect, ModelHealth,
-    ModelInstall, ModelProfile, ModelProfileId, ModelsFolderInfo, ModelsFolderMove,
+    EventEnvelope, Exchange, Hello, InstallPhase, LatencyStats, ListenState, LookMode, LookRect,
+    ModelHealth, ModelInstall, ModelProfile, ModelProfileId, ModelsFolderInfo, ModelsFolderMove,
     ModelsFolderState, PROTOCOL_VERSION, PermissionReason, PermissionRequest, PipeFrame, PlanId,
     PlannedCall, PluginId, PluginState, PopupId, PopupSurface, PrivacyNote, ProfileOrigin,
     ScreenLookPopup, ToolCall, ToolCallId, ToolContent, ToolPlan, ToolResult, TurnId, TurnStatus,
-    UserDecision, UserInput, VoiceEvent, check_version,
+    UpcomingItem, UserDecision, UserInput, VoiceEvent, check_version,
 };
 use jarvis_protocol::{
     Appearance, CoreSettings, HudView, Lang, Notice, NoticeId, NoticeLevel, OnboardingState,
@@ -92,6 +92,7 @@ fn events_use_spec_names() {
                         arguments: json!({ "path": "a.txt" }),
                         label: "Restaurer a.txt".into(),
                     }),
+                    awaits: None,
                 },
                 duration_ms: Some(jarvis_protocol::Millis::new(1_200)),
             },
@@ -136,6 +137,7 @@ fn events_use_spec_names() {
                 vram_used_mib: Some(jarvis_protocol::Mib::new(14_000)),
                 vram_total_mib: Some(jarvis_protocol::Mib::new(24_576)),
                 gpu_percent: None,
+                gpu_name: None,
                 cpu_percent: Some(12.5),
                 tokens_per_second: Some(31.5),
                 last_first_token_ms: Some(jarvis_protocol::Millis::new(420)),
@@ -223,6 +225,25 @@ fn events_use_spec_names() {
                 id: NoticeId::new("n1"),
             },
             "notice.closed",
+        ),
+        (
+            Event::UpcomingChanged {
+                next: Some(UpcomingItem {
+                    at_ms: jarvis_protocol::Timestamp::new(1_796_636_000_000),
+                    title: "Appeler Alex".into(),
+                }),
+            },
+            "upcoming.changed",
+        ),
+        (
+            Event::SessionChanged {
+                exchanges: vec![Exchange {
+                    turn_id: TurnId::new("t1"),
+                    request: Some("Quelle heure est-il ?".into()),
+                    answer: "Il est 9 h 30.".into(),
+                }],
+            },
+            "session.changed",
         ),
         (
             Event::PopupShown {
@@ -351,7 +372,7 @@ fn voice_events_use_spec_names() {
             VoiceEvent::Final {
                 text: "bonjour".into(),
                 lang: Lang::Fr,
-                speech_start_ms: jarvis_protocol::Timestamp::new(1_796_302_799_000),
+                speech_start_ms: Some(jarvis_protocol::Timestamp::new(1_796_302_799_000)),
                 speech_end_ms: jarvis_protocol::Timestamp::new(1_796_302_800_000),
             },
             "voice.final",

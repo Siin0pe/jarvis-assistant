@@ -18,12 +18,15 @@
   import { activityMoves, panelMotion } from "./panels/motion";
   import SourcesPanel from "./panels/SourcesPanel.svelte";
   import { sourcesOf, type Source } from "./panels/sources";
-  import { LAYOUT, linkPoints, type Link } from "./links";
+  import { LAYOUT, LINK_DROP, linkPoints, type Link } from "./links";
 
   let {
     store,
     openedAtMs,
     framed = false,
+    panelTop = LAYOUT.panelTop,
+    panelMaxHeight = null,
+    hideActivity = false,
   }: {
     store: HudStore;
     /** When the screen opened, on the store's clock; now when not given. */
@@ -34,6 +37,12 @@
      * clock (a stopped demo clock, the core's clock aligned on its snapshot).
      */
     framed?: boolean;
+    /** The panels' top, in the layer's px (`stage.ts`). */
+    panelTop?: number;
+    /** The panels' maximum height, in the layer's px; `null` when unbounded. */
+    panelMaxHeight?: number | null;
+    /** Hides the Activity panel while recent exchanges are recalled in its place. */
+    hideActivity?: boolean;
   } = $props();
 
   const activity = $derived(activityRows(store.state.turn, store.state.settings?.language));
@@ -77,7 +86,7 @@
   );
   const firstSource = $derived(sourcesShown.reduce<number | null>((first, s) => first ?? s.shownAtMs, null));
   const sourcesPanel = $derived(panelMotion(firstSource, heldSources?.leftAtMs ?? null, now, still));
-  const showActivity = $derived(activityShown.rows.length > 0 && activityPanel.present);
+  const showActivity = $derived(!hideActivity && activityShown.rows.length > 0 && activityPanel.present);
   const showSources = $derived(sourcesShown.length > 0 && sourcesPanel.present);
 
   $effect(() => {
@@ -118,8 +127,8 @@
     }
   });
 
-  const left = $derived(linkPoints("left", width));
-  const right = $derived(linkPoints("right", width));
+  const left = $derived(linkPoints("left", width, panelTop));
+  const right = $derived(linkPoints("right", width, panelTop));
   /** How far each panel has come in, its entry and its own motion together. */
   const leftIn = $derived(Math.min(entry.left, sourcesPanel.opacity));
   const rightIn = $derived(Math.min(entry.right, activityPanel.opacity));
@@ -142,13 +151,19 @@
   class:bare={framed}
   bind:clientWidth={width}
   style:--core-top="{LAYOUT.coreTop}px"
-  style:--panel-top="{LAYOUT.panelTop}px"
+  style:--panel-top="{panelTop}px"
+  style:--panel-max-height={panelMaxHeight === null ? null : `${panelMaxHeight}px`}
   style:--panel-margin="{LAYOUT.panelMargin}px"
   style:--panel-width="{LAYOUT.panelWidth}px"
 >
-  <svg class="links" {width} height={LAYOUT.coreTop + LAYOUT.coreSize} aria-hidden="true">
-    {#if showSources}{@render line(left, sourcesPanel.opacity)}{/if}
-    {#if showActivity}{@render line(right, activityPanel.opacity)}{/if}
+  <svg
+    class="links"
+    {width}
+    height={Math.max(LAYOUT.coreTop + LAYOUT.coreSize, Math.ceil(panelTop + LINK_DROP))}
+    aria-hidden="true"
+  >
+    {#if showSources && left !== null}{@render line(left, sourcesPanel.opacity)}{/if}
+    {#if showActivity && right !== null}{@render line(right, activityPanel.opacity)}{/if}
   </svg>
 
   <div
@@ -188,8 +203,11 @@
     );
     color: var(--color-text);
   }
+  /* Inside `Fullscreen.svelte`, the stage scales down on short windows while
+     the frame itself clips at the window's edges. */
   .bare {
     background: none;
+    overflow: visible;
   }
   /* Centred across; its top and the panels' places come from `LAYOUT`. */
   .core {
@@ -217,6 +235,8 @@
     position: absolute;
     top: var(--panel-top);
     width: var(--panel-width);
+    max-height: var(--panel-max-height, none);
+    overflow: hidden auto;
   }
   .left {
     left: var(--panel-margin);

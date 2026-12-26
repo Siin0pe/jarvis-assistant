@@ -23,8 +23,8 @@ use crate::orchestrator::Profiles;
 mod context_size;
 mod custom;
 mod installed;
+mod launch_settings;
 mod move_gate;
-mod screen_reading;
 mod sizing;
 mod texts;
 
@@ -63,6 +63,9 @@ struct Inner {
     /// The active profile was chosen by the user, or read from
     /// `config.toml`: its name is written there.
     chosen: AtomicBool,
+    /// The launch settings changed and no restart followed: the switch in
+    /// progress, once over, starts the server again if it read others.
+    relaunch_owed: AtomicBool,
     /// Jarvis is not awake yet: until [`ProfileManager::start`], a choice
     /// is adopted and an installed model starts nothing.
     asleep: AtomicBool,
@@ -143,6 +146,7 @@ impl ProfileManager {
                     active,
                 }),
                 switching: AtomicBool::new(false),
+                relaunch_owed: AtomicBool::new(false),
                 chosen: AtomicBool::new(chosen),
                 asleep: AtomicBool::new(false),
                 awaiting_install: OnceLock::new(),
@@ -251,13 +255,15 @@ impl ProfileManager {
         tokio::spawn(async move {
             let ended = task.await;
             let inner = &manager.inner;
-            inner.switching.store(false, Ordering::Release);
+            // A swap, not a store: it sees what a refused caller wrote
+            // before it was refused, `relaunch_owed` among it.
+            inner.switching.swap(false, Ordering::AcqRel);
             if let Err(err) = ended {
                 tracing::error!(error = %err, "the model switch task failed");
                 inner.notify(NoticeLevel::Error, texts::broken(inner.language));
             }
-            // A size chosen while the switch ran was refused a restart.
-            manager.relaunch_for_context().await;
+            // A choice made while the switch ran was refused a restart.
+            manager.relaunch_if_changed().await;
         });
         Ok(())
     }

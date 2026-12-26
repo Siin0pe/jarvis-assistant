@@ -35,7 +35,7 @@ async function serve(bodies) {
 
 const sha256 = (content) => createHash("sha256").update(content).digest("hex");
 
-/** A release of two small archives, served by `server`, with the real file names. */
+/** A release of small archives, served by `server`, with the real file names. */
 function testRelease(server, archives) {
   return {
     ...RELEASE,
@@ -60,9 +60,14 @@ test("the llama.cpp release is one pinned tag, a CUDA with sm_120 code, checked 
     assert.match(archive.sha256, /^[0-9a-f]{64}$/);
     assert.ok(archive.url.startsWith(`https://github.com/ggml-org/llama.cpp/releases/download/${RELEASE.tag}/`));
     assert.ok(archive.url.endsWith(archive.name));
-    assert.ok(archive.name.includes(`win-cuda-${RELEASE.cuda}-x64`), archive.name);
+    if (archive === RELEASE.archives[2]) {
+      assert.equal(archive.name, `llama-${RELEASE.tag}-bin-win-vulkan-x64.zip`);
+    } else {
+      assert.ok(archive.name.includes(`win-cuda-${RELEASE.cuda}-x64`), archive.name);
+    }
   }
-  const [llama, cudart] = RELEASE.archives;
+  const [llama, cudart, vulkan] = RELEASE.archives;
+  assert.deepEqual(vulkan.entries, ["ggml-vulkan.dll"]);
   assert.ok(llama.entries.includes("llama-server.exe"));
   assert.ok(llama.entries.includes("ggml-cuda.dll"));
   assert.ok(llama.entries.includes("llama-server-impl.dll"));
@@ -95,7 +100,7 @@ test("tauri.conf.json names no sidecar: only the release adds it", async () => {
 
 test("the files are downloaded, checked and extracted, and the archives deleted", async () => {
   const archives = fakeArchives();
-  const server = await serve({ "/0.zip": archives[0], "/1.zip": archives[1] });
+  const server = await serve({ "/0.zip": archives[0], "/1.zip": archives[1], "/2.zip": archives[2] });
   const folder = await mkdtemp(join(tmpdir(), "llama-server-"));
   try {
     const release = testRelease(server, archives);
@@ -117,7 +122,7 @@ test("the files are downloaded, checked and extracted, and the archives deleted"
 
 test("an archive whose digest is not the pinned one is refused", async () => {
   const archives = fakeArchives();
-  const server = await serve({ "/0.zip": archives[0], "/1.zip": archives[1] });
+  const server = await serve({ "/0.zip": archives[0], "/1.zip": archives[1], "/2.zip": archives[2] });
   const folder = await mkdtemp(join(tmpdir(), "llama-server-"));
   try {
     const release = testRelease(server, archives);
@@ -134,7 +139,7 @@ test("an archive that lacks a file the application needs is refused", async () =
   const archives = fakeArchives();
   // The second archive misses its first file.
   archives[1] = zipOf(RELEASE.archives[1].entries.slice(1).map((name) => [name, "x"]));
-  const server = await serve({ "/0.zip": archives[0], "/1.zip": archives[1] });
+  const server = await serve({ "/0.zip": archives[0], "/1.zip": archives[1], "/2.zip": archives[2] });
   const folder = await mkdtemp(join(tmpdir(), "llama-server-"));
   try {
     await assert.rejects(fetchFiles(folder, testRelease(server, archives)));
