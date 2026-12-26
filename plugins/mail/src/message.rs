@@ -33,14 +33,13 @@ pub(crate) fn read(folder: &str, uid: u32, seen: bool, raw: &[u8], with_text: bo
         folder: folder.to_owned(),
         uid,
         seen,
-        from: message.from().map(people).unwrap_or_default(),
-        to: message.to().map(people).unwrap_or_default(),
-        cc: message.cc().map(people).unwrap_or_default(),
-        reply_to: message.reply_to().map(people).unwrap_or_default(),
+        from: message.from().map_or_default(people),
+        to: message.to().map_or_default(people),
+        cc: message.cc().map_or_default(people),
+        reply_to: message.reply_to().map_or_default(people),
         date: message
             .date()
-            .map(mail_parser::DateTime::to_rfc3339)
-            .unwrap_or_default(),
+            .map_or_default(mail_parser::DateTime::to_rfc3339),
         timestamp: message.date().map(mail_parser::DateTime::to_timestamp),
         subject: message.subject().unwrap_or_default().to_owned(),
         message_id,
