@@ -7,7 +7,7 @@
 
 ## Context
 
-[ADR-0095](ADR-0095-plugins-that-need-others.md) made « Fonctions » ask for confirmation before sending `plugin.disable` whenever another running plugin required the one being turned off. Turning a plugin off is reversible in one click (turning the dependent plugin back on turns its requirements back on too), so the extra confirmation added interface state and copy without protecting against data loss.
+[ADR-0095](ADR-0095-plugins-that-need-others.md) made « Fonctions » ask for confirmation before sending `plugin.disable` whenever another running plugin required the one being turned off. Turning a plugin off loses no data and is undone from the same switches (turning a dependent plugin back on turns its requirements back on too), so the extra confirmation added interface state and copy without protecting against data loss.
 
 ## Decision
 
@@ -20,4 +20,4 @@
 
 - Turning off a dependency takes one click; the existing `NoticeStack` over « Fonctions » (`Waiting.svelte`) shows what else was turned off until the user dismisses it.
 - No protocol type, command or stored value changes.
-- The notice carries no « Annuler » button: Jarvis notices carry no action button, and turning the dependent back on restores both plugins.
+- The notice carries no « Annuler » button: Jarvis notices carry no action button, and each stopped plugin is turned back on with its switch; turning a dependent back on turns on what it needs too, not the other dependents.
