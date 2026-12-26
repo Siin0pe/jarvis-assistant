@@ -302,7 +302,7 @@ fn an_update_says_the_old_and_the_new_reminder() {
         .expect("changed");
     assert_eq!(
         said,
-        "Reminder updated: was « sortir le linge » (every day), next 2026-12-10 09:00 (UTC+01:00), Thursday; now « sortir le linge » (every day), next 2026-12-10 10:30 (UTC+01:00), Thursday."
+        "Reminder updated: was « sortir le linge » (every day), rings 2026-12-10 09:00 (UTC+01:00), Thursday; now « sortir le linge » (every day), rings 2026-12-10 10:30 (UTC+01:00), Thursday."
     );
 }
 
@@ -409,7 +409,7 @@ fn a_new_date_repairs_a_reminder_whose_occurrence_cannot_be_told() {
     };
     assert_eq!(
         store.update("rem-1", change, 0).expect("repaired"),
-        "Reminder updated: was « appeler Paul » (the date cannot be used: after the clock's range); now « appeler Paul » (once), next 2026-12-10 10:30 (UTC+01:00), Thursday."
+        "Reminder updated: was « appeler Paul » (the date cannot be used: after the clock's range); now « appeler Paul » (once), rings 2026-12-10 10:30 (UTC+01:00), Thursday."
     );
     store.list(0).expect("listed again");
 }

@@ -12,6 +12,7 @@
 //! for, reads « stop, stop » as « stop ».
 
 use jarvis_protocol::Lang;
+use jarvis_protocol::stop_words::{ARRETE, OverVoice, STOP, over_voice};
 
 use crate::words::normalize_words;
 
@@ -23,14 +24,6 @@ const YES: [&str; 10] = [
 
 /// Spellings of « non », French and English.
 const NO: [&str; 6] = ["non", "nan", "no", "nope", "nah", "nono"];
-
-/// Spellings of « stop »: the imperative of « stopper » too.
-const STOP: [&str; 3] = ["stop", "stoppe", "stopp"];
-
-/// The French way of saying it that counts in a text read whole, never in
-/// the one word the echo filter reads. The imperative only: Jarvis
-/// says « arrêt » too.
-const STOP_FR: &str = "arrête";
 
 /// A short answer said alone.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -66,7 +59,7 @@ impl ShortAnswer {
     fn of_words(words: &[String]) -> Option<Self> {
         let mut answer = None;
         for word in words {
-            let this = if word == STOP_FR {
+            let this = if over_voice(word) == Some(OverVoice::CutsReadWhole) {
                 Self::Stop
             } else {
                 Self::of_word(word)?
@@ -85,7 +78,7 @@ impl ShortAnswer {
             Some(Self::Yes)
         } else if NO.contains(&word) {
             Some(Self::No)
-        } else if STOP.contains(&word) {
+        } else if over_voice(word) == Some(OverVoice::Cuts) {
             Some(Self::Stop)
         } else {
             None
@@ -101,7 +94,7 @@ impl ShortAnswer {
             (Self::Yes, Lang::En) => "yes",
             (Self::No, Lang::Fr) => "non",
             (Self::No, Lang::En) => "no",
-            (Self::Stop, _) => "stop",
+            (Self::Stop, _) => STOP,
         }
     }
 
@@ -111,8 +104,8 @@ impl ShortAnswer {
     /// says; « arrête » it drops when Jarvis has just said it.
     #[must_use]
     pub(crate) fn word_heard(self, text: &str, lang: Lang) -> &'static str {
-        if self == Self::Stop && normalize_words(text, lang).iter().all(|w| w == STOP_FR) {
-            STOP_FR
+        if self == Self::Stop && normalize_words(text, lang).iter().all(|w| w == ARRETE) {
+            ARRETE
         } else {
             self.word(lang)
         }

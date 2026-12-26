@@ -160,6 +160,7 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0161](ADR-0161-permissions-on-whole-tools-only.md) | A permission is a tool's, never one value's: an older `deny` on a value reads as « Jamais » on the tool, an `allow` on a value is ignored, both announced at start | Proposed, supersedes 0058 |
 | [0162](ADR-0162-mail-plugin-for-other-providers.md) | `jarvis.mail` comes back reduced (list, thread, send over IMAP and SMTP) for providers that take a password; every mail sent is asked each time and held to the guards of a connection; a Gmail never linked gives way to it | Proposed, supersedes parts of 0085 and 0084 |
 | [0163](ADR-0163-hud-visual-signature.md) | The HUD's one visual signature is the chamfer, its panels are opaque, its text has seven sizes and its spacing a 4 px grid | Proposed |
+| [0164](ADR-0164-dependency-checks.md) | Unused dependencies, a feature that does not build alone and a crate locked in two series fail the CI | Accepted |
 
 ## Template
 

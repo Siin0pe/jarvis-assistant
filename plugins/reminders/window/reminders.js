@@ -2,11 +2,12 @@
 // text, one line per reminder (`store.rs`, `list`), and the words of the
 // window in French and in English.
 
-/** `- <id>: « <text> » (<repeat>), next <next>`, the text kept whole. */
-const LINE = /^- ([^:\s]+): « (.*) » \(([^()]*)\), next (.*)$/;
+/** `- <id>: « <text> » (<repeat>), <next>`, the text kept whole. */
+const LINE = /^- ([^:\s]+): « (.*) » \(([^()]*)\), ((?:rings|postponed to|already rung).*)$/;
 
-/** `2026-12-10 09:00 (UTC+01:00)`, an occurrence in the reminder's zone. */
-const STAMP = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})/;
+/** `2026-12-10 09:00 (UTC+01:00)`, an occurrence in the reminder's zone, after its
+ * day when it is near (`today, `). */
+const STAMP = /^(?:rings|postponed to) (?:today, |tomorrow, )?(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})/;
 
 /**
  * @typedef {{ y: number, m: number, d: number, h: number, min: number }} Stamp
@@ -37,7 +38,7 @@ export function parseList(text) {
     const [, id, said, repeat, next] = found;
     /** @type {Kind} */
     const kind = next === "already rung" ? "rung" : next.startsWith("postponed to ") ? "postponed" : "due";
-    const stamp = STAMP.exec(next.replace(/^postponed to /, ""));
+    const stamp = STAMP.exec(next);
     const at =
       stamp === null
         ? null

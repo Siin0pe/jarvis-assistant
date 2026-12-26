@@ -33,7 +33,8 @@ fn after_disks(request: &str, outcome: ToolOutcome) -> Vec<ChatMessage> {
     let mut messages = conversation(&context, &[], &[], &[], &[], &[])
         .unwrap()
         .messages;
-    messages.remove(0);
+    // The system prompt and the request's context are not the subject here.
+    messages.retain(|message| !matches!(message, ChatMessage::System(_) | ChatMessage::Context(_)));
     messages
 }
 

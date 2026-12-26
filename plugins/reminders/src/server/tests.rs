@@ -338,7 +338,7 @@ async fn a_timer_starts_now_whatever_date_the_model_wrote() {
         let (refused, told) = said(&server, [day, time, text, at]).await;
         assert!(!refused, "{time}: {told}");
         assert!(
-            told.contains(&format!("next 2026-12-{rings}")),
+            told.contains(&format!("rings today, 2026-12-{rings}")),
             "{time}: {told}"
         );
         assert!(told.contains("list nothing"), "{told}");

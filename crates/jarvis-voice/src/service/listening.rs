@@ -18,6 +18,7 @@
 //! The recognizer loads first thing on the thread, which raises
 //! it above other programs as it does (ADR-0035).
 
+mod cut;
 mod gate;
 
 use std::sync::Arc;
@@ -37,6 +38,7 @@ use crate::capture::{AudioBackend, AudioCapture, CaptureError, GatedMicrophones}
 use crate::clock::{Clock, epoch_ms};
 use crate::levels::{InputMeter, Levels};
 use crate::speech::SpeechDetector;
+use crate::tts::Speaker;
 use crate::vad::Vad;
 
 /// The running listening thread. Dropping it ends the thread at its next
@@ -58,10 +60,10 @@ impl std::fmt::Debug for Listening {
 pub(super) struct Start {
     /// What the core asked so far.
     pub(super) wanted: Wanted,
-    /// Whether the voice speaks: only then does the thread report the
-    /// microphone in `voice.health`, which would otherwise hide why the
-    /// voice failed.
-    pub(super) speech_ready: bool,
+    /// The voice, which a barge-in stops; `None` when it did not start.
+    /// Only with one does the thread report the microphone in
+    /// `voice.health`, which would otherwise hide why the voice failed.
+    pub(super) speaker: Option<Arc<Speaker>>,
     /// What the loudspeaker plays, for the echo canceller; `None` without
     /// a voice.
     pub(super) reference: Option<ReferenceReader>,
@@ -87,7 +89,7 @@ impl Listening {
     ) -> Result<(Self, Option<VoiceHealth>), VoiceStartError> {
         let Start {
             wanted,
-            speech_ready,
+            speaker,
             reference,
             commands,
             clock,
@@ -134,7 +136,7 @@ impl Listening {
                     recognition: None,
                     meter,
                     gate,
-                    speech_ready,
+                    speaker,
                     unheard: None,
                     started: false,
                     lang,
@@ -142,7 +144,7 @@ impl Listening {
                     clock,
                 };
                 // Without a recognizer, requests are typed: the HUD says why.
-                match recognizer.map(|load| hearing(load, lang)) {
+                match recognizer.map(|load| thread.hearing(load)) {
                     Some(Ok(hearing)) => {
                         thread.hearing = Some(hearing);
                         thread.recognition = Some(recognition);
@@ -185,16 +187,6 @@ impl Listening {
     }
 }
 
-/// Loads the recognizer, or says why it cannot, for `voice.health`.
-fn hearing(load: LoadRecognizer, lang: Lang) -> Result<Hearing, String> {
-    let failed = |error: &dyn std::fmt::Display| {
-        tracing::warn!(%error, "no speech recognition");
-        format!("speech recognition: {error}")
-    };
-    let engine = load().map_err(|error| failed(&error))?;
-    Hearing::on(engine, lang).map_err(|error| failed(&error))
-}
-
 struct Thread {
     audio: Arc<dyn AudioBackend>,
     device: Option<String>,
@@ -210,7 +202,8 @@ struct Thread {
     recognition: Option<RecognitionModel>,
     meter: InputMeter,
     gate: Gate,
-    speech_ready: bool,
+    /// The voice, which a barge-in stops; `None` when it did not start.
+    speaker: Option<Arc<Speaker>>,
     /// Why requests are not heard: the recognizer did not load.
     unheard: Option<VoiceHealth>,
     /// The start is over: a command may open the microphone.
@@ -435,7 +428,7 @@ impl Thread {
     /// microphone while the model loads: the capture ring holds 4 s, and
     /// the audio past them is dropped and counted.
     fn load_recognizer(&mut self, load: LoadRecognizer, model: RecognitionModel) {
-        match hearing(load, self.lang) {
+        match self.hearing(load) {
             Ok(hearing) => {
                 if self.hearing.is_some() {
                     self.end_audio();
@@ -465,7 +458,7 @@ impl Thread {
     }
 
     fn report(&self, health: VoiceHealth) {
-        if self.speech_ready {
+        if self.speaker.is_some() {
             self.send(VoiceEvent::Health { health });
         }
     }

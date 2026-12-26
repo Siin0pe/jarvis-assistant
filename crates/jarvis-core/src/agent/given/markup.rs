@@ -43,7 +43,7 @@ fn gives(message: &ChatMessage, markup: &str) -> bool {
             ToolContent::Image { .. } | ToolContent::ResourceLink { .. } => false,
         }),
         ChatMessage::Tool { text, .. } => text.contains(markup),
-        ChatMessage::System(_) | ChatMessage::Assistant { .. } => false,
+        ChatMessage::System(_) | ChatMessage::Context(_) | ChatMessage::Assistant { .. } => false,
     }
 }
 

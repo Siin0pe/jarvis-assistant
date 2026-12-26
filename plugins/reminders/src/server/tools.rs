@@ -74,7 +74,7 @@ pub(crate) fn list() -> Vec<Tool> {
     vec![
         Tool::new(
             CREATE,
-            "Create a reminder, one time or repeating, or a timer (\"un minuteur de dix minutes\": the text is « Minuteur », timeSaid is \"dix minutes\"). A timer starts now, never tomorrow; for one the user starts later, timeSaid holds that start too. The user's request gives the date: compute it from the current date and time zone in the system prompt.",
+            "Create a reminder, one time or repeating, or a timer (\"un minuteur de dix minutes\": the text is « Minuteur », timeSaid is \"dix minutes\"). A timer starts now, never tomorrow; for one the user starts later, timeSaid holds that start too. The user's request gives the date: compute it from the current date and time Jarvis gives with it.",
             rmcp::object!({
                 "type": "object",
                 "properties": {
@@ -207,7 +207,7 @@ mod tests {
         assert_eq!(
             create.description.as_deref(),
             Some(
-                "Create a reminder, one time or repeating, or a timer (\"un minuteur de dix minutes\": the text is « Minuteur », timeSaid is \"dix minutes\"). A timer starts now, never tomorrow; for one the user starts later, timeSaid holds that start too. The user's request gives the date: compute it from the current date and time zone in the system prompt."
+                "Create a reminder, one time or repeating, or a timer (\"un minuteur de dix minutes\": the text is « Minuteur », timeSaid is \"dix minutes\"). A timer starts now, never tomorrow; for one the user starts later, timeSaid holds that start too. The user's request gives the date: compute it from the current date and time Jarvis gives with it."
             )
         );
         let properties = create.input_schema["properties"]
