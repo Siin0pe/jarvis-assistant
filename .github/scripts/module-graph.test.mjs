@@ -46,8 +46,10 @@ test("a failed call fails the whole, with the first failure in order", async () 
   await end(0);
   await end(2, new Error("third"));
   await end(1, new Error("second"));
-  await refused;
+  // Before the wait: a call started after the failure is never ended here, and
+  // awaiting the pool would hang instead of failing.
   assert.deepEqual(started, [0, 1, 2]);
+  await refused;
 });
 
 test("a first call that fails starts no other", async () => {
