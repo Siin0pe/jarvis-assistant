@@ -101,7 +101,7 @@ describe("the receipts of a turn", () => {
     expect(short(turnWith(ended("a", "done", "Un")))).toEqual(["✓ Un"]);
   });
 
-  it("keep to two lines together, and are read whole in the panel before any word", () => {
+  it("keep to two lines together, and make the answer open before any word", () => {
     const clamp = (shown: TurnView, height?: number) =>
       render(Answer, { turn: shown, lines: height, clock: { now: () => 100 } })
         .querySelector<HTMLElement>(".receipts")

@@ -9,7 +9,7 @@
   // shows its first lines and scrolls; a long answer is written smaller and
   // scrolls in place, following the last word unless the user scrolled up
   // (`follow.ts`). The model's text is shown as plain text, its Markdown
-  // marks hidden (`shownWord`): never `{@html}`. Once it has text, the
+  // marks hidden (`shownWord`): never `{@html}`. Once it has text or a receipt, the
   // answer lights up under the pointer; a click, or Enter while it has the
   // focus, opens it whole in a large panel (`AnswerPanel`), which follows
   // the text as it goes on: all of it received, ahead of the voice too.
@@ -140,6 +140,14 @@
 
   // The whole answer, large.
   let whole = $state(false);
+  // Closed with its turn: left open, it would come back over the next one's
+  // answer and take the focus. By id: a reload makes a new object for the
+  // same turn (`stores/snapshot.ts`), still being read.
+  const turnId = $derived(turn?.id ?? null);
+  $effect(() => {
+    void turnId;
+    whole = false;
+  });
   const hintId = $props.id();
   const written = $derived(turn !== null && turn.text.trim() !== "");
   // A receipt cut or only counted is read whole there, before any word too.
