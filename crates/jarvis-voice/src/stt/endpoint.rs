@@ -371,6 +371,7 @@ impl<E: SttEngine> Endpointer<E> {
                 return Some(Err(error));
             }
         };
+        let start = self.utterance.start.unwrap_or(end);
         // The stream holds the same word, not decoded yet: dropped, or its
         // text would come later as a second `voice.final`.
         self.engine.reset();
@@ -378,6 +379,7 @@ impl<E: SttEngine> Endpointer<E> {
         Some(Ok(Some(VoiceEvent::Final {
             text: word.to_owned(),
             lang,
+            speech_start_ms: Some(ms_at(start, block)),
             speech_end_ms: ms_at(end, block),
         })))
     }
@@ -475,6 +477,7 @@ impl<E: SttEngine> Endpointer<E> {
         Ok(VoiceEvent::Final {
             text: utterance.text(),
             lang: self.lang,
+            speech_start_ms: Some(ms_at(utterance.start.unwrap_or(end), block)),
             speech_end_ms: ms_at(end, block),
         })
     }

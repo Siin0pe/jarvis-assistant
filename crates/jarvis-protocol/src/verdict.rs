@@ -101,6 +101,24 @@ impl PermissionReason {
             | Self::OnlineIrreversible => false,
         }
     }
+
+    /// Whether the call deletes something: « oui, supprime-le » answers its
+    /// card, as « oui » does (ADR-0157).
+    #[must_use]
+    pub const fn deletes(self) -> bool {
+        match self {
+            Self::DeleteFile | Self::DeleteData => true,
+            Self::SystemCommand
+            | Self::SendMail
+            | Self::Invite
+            | Self::EditDocument
+            | Self::ProtectedFolder
+            | Self::CloseWindow
+            | Self::SensitiveSetting
+            | Self::OnlineService
+            | Self::OnlineIrreversible => false,
+        }
+    }
 }
 
 #[cfg(test)]

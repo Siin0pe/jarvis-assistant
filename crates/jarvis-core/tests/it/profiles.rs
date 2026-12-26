@@ -14,7 +14,7 @@ use std::time::Duration;
 use async_trait::async_trait;
 use jarvis_core::{
     Cards, Clock, EventBus, Memory, Orchestrator, OrchestratorConfig, OrchestratorPorts,
-    ProfileError, ProfileManager, Profiles, SessionManager, SpokenAnswer,
+    ProfileError, ProfileManager, Profiles, SessionManager, SpokenAnswer, StepVerb,
 };
 use jarvis_protocol::mock::{
     MockEngine, MockMemoryStore, MockModelServer, MockProfileStore, MockSessionStore,
@@ -128,6 +128,10 @@ struct NoCards;
 
 impl Cards for NoCards {
     fn decide_open(&self, _: &TurnId, _: UserDecision, _: &[PlanId]) -> SpokenAnswer {
+        SpokenAnswer::NoCard
+    }
+
+    fn confirm_step(&self, _: &TurnId, _: StepVerb, _: &[PlanId]) -> SpokenAnswer {
         SpokenAnswer::NoCard
     }
 
