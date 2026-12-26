@@ -45,9 +45,9 @@ const GMAIL: Offered = Offered {
     reworded: &[
         Reworded {
             tool: "search_threads",
-            description: "Finds and lists the user's emails, the latest first. For « my last three \
-                emails »: `query` \"in:inbox\", `pageSize` 3. `query` takes Gmail's search words \
-                (from:, to:, subject:, is:unread, newer_than:7d). It gives each email's sender, \
+            description: "Finds and lists the user's e-mails, the latest first. For « my last three \
+                e-mails »: `query` \"in:inbox\", `pageSize` 3. `query` takes Gmail's search words \
+                (from:, to:, subject:, is:unread, newer_than:7d). It gives each e-mail's sender, \
                 subject, date, extract and ids: often enough to answer.",
             without: &["view", "includeTrash", "pageToken"],
             described: &[(
@@ -66,29 +66,29 @@ const GMAIL: Offered = Offered {
         },
         Reworded {
             tool: "get_message",
-            description: "Reads the whole text of one email, by its id. The id comes from \
+            description: "Reads the whole text of one e-mail, by its id. The id comes from \
                 search_threads: load and call it first. Never ask the user for an id.",
             without: &["messageFormat"],
             described: &[],
         },
         Reworded {
             tool: "send_message",
-            description: "Sends an email now. Write the recipients in `to`, `cc` or `bcc`, the \
+            description: "Sends an e-mail now. Write the recipients in `to`, `cc` or `bcc`, the \
                 `subject`, and the whole text in `body` (plain text, no Markdown): the user reads \
-                them on a card and says yes before it leaves. To answer an email, find it \
+                them on a card and says yes before it leaves. To answer an e-mail, find it \
                 with search_threads, then also give its id in `replyToMessageId` and its sender's \
                 address in `to`. To send a draft, read \
                 it with get_draft, then write its recipients, subject and text here.",
             without: &["draftId", "htmlBody", "attachments", "replyThreadId"],
             described: &[(
                 "replyToMessageId",
-                "Only to answer an email the user received: its id, as search_threads gives it. \
-                 Leave it out of a new email.",
+                "Only to answer an e-mail the user received: its id, as search_threads gives it. \
+                 Leave it out of a new e-mail.",
             )],
         },
         Reworded {
             tool: "forward",
-            description: "Forwards an email now, with its attachments, to the recipients in `to`, \
+            description: "Forwards an e-mail now, with its attachments, to the recipients in `to`, \
                 `cc` or `bcc`. `forwardText` adds a text above it (plain text, no Markdown). The \
                 user reads the recipients and the text on a card and says yes before it leaves.",
             without: UNSHOWN,
@@ -228,7 +228,7 @@ const DRIVE: Offered = Offered {
             described: &[
                 (
                     "emailAddress",
-                    "Email address of the person or group to share the file with.",
+                    "E-mail address of the person or group to share the file with.",
                 ),
                 (
                     "role",

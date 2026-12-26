@@ -59,9 +59,9 @@ impl MailWork {
                 "Correction: it is a draft, it is not sent."
             }
             (MailClaim::Sent, _, Lang::Fr) => "Je corrige : aucun mail n'a été envoyé.",
-            (MailClaim::Sent, _, Lang::En) => "Correction: no email was sent.",
+            (MailClaim::Sent, _, Lang::En) => "Correction: no e-mail was sent.",
             (MailClaim::Written, _, Lang::Fr) => "Je corrige : aucun mail n'a été créé.",
-            (MailClaim::Written, _, Lang::En) => "Correction: no email was created.",
+            (MailClaim::Written, _, Lang::En) => "Correction: no e-mail was created.",
         };
         let hint = match lang {
             _ if linked || self == Self::Draft => "",

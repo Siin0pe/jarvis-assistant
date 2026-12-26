@@ -4,6 +4,8 @@ Jarvis is a voice-driven desktop assistant: a language model served by llama.cpp
 
 **Platforms:** Windows 10 and 11, x64. Linux x86_64: development builds only, some functions are Windows-only ([ADR-0014](docs/decisions/ADR-0014-windows-linux-macos.md)). macOS: not built ([ADR-0069](docs/decisions/ADR-0069-macos-out-of-ci.md)).
 
+The interface is in French only (`crates/jarvis-shell/src/lib/texts.ts`).
+
 ## Getting started
 
 Install the [requirements](docs/setup.md#requirements), then:
