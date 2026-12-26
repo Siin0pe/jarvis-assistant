@@ -350,6 +350,9 @@
 
   .rail {
     grid-row: 1 / -1;
+    /* Scrolls when notices above the journey leave it less than its steps. */
+    min-height: 0;
+    overflow-y: auto;
     display: flex;
     flex-direction: column;
     gap: var(--space-40);

@@ -170,14 +170,10 @@ export const onboardingTexts = {
     } satisfies Record<ModelStrength, string>,
     /** A GGUF file of the user's own. */
     bring: "Utiliser ton propre modèle",
-    /**
-     * What the button accepts, under it: one GGUF file of a conversation
-     * model, and the largest the card holds when the core knows it.
-     */
-    bringHint: (max: string | null) =>
-      max === null
-        ? "Un modèle de conversation, en un seul fichier .gguf."
-        : `Un modèle de conversation, en un seul fichier .gguf de ${max} au plus.`,
+    /** What the button accepts, under it: one GGUF file of a conversation model. */
+    bringHint: "Un modèle de conversation, en un seul fichier .gguf.",
+    /** The brought model is larger than the card holds: accepted, runs slower. */
+    exceedsCard: "Ce modèle dépasse la mémoire de ta carte : il sera lent.",
     /** The file picker's title. */
     pickTitle: "Choisis un fichier de modèle (.gguf)",
     /** The file picker's filter. */
@@ -187,9 +183,6 @@ export const onboardingTexts = {
     /** The core refused the file: one part of a model in several files. */
     splitGguf: (file: string) =>
       `${file} n'est qu'une partie d'un modèle : choisis un modèle en un seul fichier.`,
-    /** The core refused the file: larger than the card holds. */
-    tooLarge: (file: string, size: string, max: string) =>
-      `${file} fait ${size} : ta carte en prend ${max} au plus.`,
     /** The core refused the file: its header is not a GGUF one. */
     notGguf: (file: string) => `${file} n'est pas un fichier de modèle : choisis-en un autre.`,
     /** The file cannot be read, or its path is not one Jarvis accepts. */

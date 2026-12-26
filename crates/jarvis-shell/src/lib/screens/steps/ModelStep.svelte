@@ -14,7 +14,6 @@
   import Button from "../../ui/Button.svelte";
   import {
     addRefusal,
-    bringHint,
     customProfiles,
     initialModelChoice,
     modelRows,
@@ -53,9 +52,10 @@
   let busy = $state(false);
   /** Why the last command did not work, for the user. */
   let problem = $state<string | null>(null);
+  /** Non-blocking warning about the model just brought (e.g. exceeds card memory). */
+  let warning = $state<string | null>(null);
 
   const rows = $derived(modelRows(journey, listed ?? []));
-  const hint = $derived(bringHint(journey));
   const recommended = $derived(recommendedRow(rows));
   const others = $derived(otherRows(rows, recommended));
   // The step shows the frame's selection; until the frame has one, the one
@@ -90,6 +90,7 @@
   /** Chooses a row: view state only, sent by the frame on « Suivant ». */
   function choose(row: ModelRow): void {
     if (row.reason !== null || busy) return;
+    warning = null;
     onchoose(row.profile);
   }
 
@@ -103,13 +104,15 @@
     if (busy) return;
     busy = true;
     problem = null;
+    warning = null;
     try {
       const path = await pick();
       if (path === null) return;
       const outcome = await send({ type: "profile.add", path });
-      if (outcome.status === "profiles") {
+      if (outcome.status === "profile_added") {
         listed = outcome.profiles;
         active = outcome.active;
+        warning = outcome.exceedsCard ? texts.journey.modelStep.exceedsCard : null;
         const added = customProfiles(outcome.profiles)[0];
         if (added !== undefined) onchoose(added.name);
       } else if (outcome.status === "rejected") {
@@ -172,7 +175,7 @@
       {#if busy}<p class="note">{texts.journey.modelStep.checking}</p>{/if}
     </div>
   </div>
-  <p class="hint" id="journey-model-hint">{hint}</p>
+  <p class="hint" id="journey-model-hint">{texts.journey.modelStep.bringHint}</p>
 {/snippet}
 
 <div class="step">
@@ -227,6 +230,14 @@
     <p class="note" role="status">{texts.journey.modelStep.failed}</p>
     <Button size="compact" onclick={() => void load()}>{texts.journey.modelStep.retry}</Button>
   {/if}
+
+  <!-- Mounted before the warning comes: a screen reader misses a live
+       region inserted with its text already in it. -->
+  <div role="status">
+    {#if warning !== null}
+      <p class="warning">{warning}</p>
+    {/if}
+  </div>
 
   {#if problem !== null}
     <p class="problem" role="alert">{problem}</p>
@@ -394,6 +405,13 @@
     font-size: var(--text-small);
     line-height: var(--leading-list);
     color: var(--color-text-muted);
+  }
+
+  .warning {
+    margin: var(--space-12) 0 0;
+    font-size: var(--text-small);
+    line-height: var(--leading-list);
+    color: var(--color-warning);
   }
 
   .problem {

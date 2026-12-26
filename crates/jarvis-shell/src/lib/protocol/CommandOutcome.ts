@@ -50,7 +50,20 @@ profiles: Array<ModelProfile>,
 /**
  * The active one.
  */
-active: ModelProfileId, } | { "status": "plugins", 
+active: ModelProfileId, } | { "status": "profile_added", 
+/**
+ * The profiles.
+ */
+profiles: Array<ModelProfile>, 
+/**
+ * The active one.
+ */
+active: ModelProfileId, 
+/**
+ * The file is larger than the card holds (its video memory less what
+ * the model server leaves free): it may still run, slower.
+ */
+exceedsCard: boolean, } | { "status": "plugins", 
 /**
  * The built-in plugins.
  */

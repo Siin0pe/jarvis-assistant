@@ -5,6 +5,7 @@
 // reads in the same colours, a model the card cannot hold adding its reason.
 import { describe, expect, it } from "vitest";
 import button from "../ui/Button.svelte?raw";
+import mainWindow from "../windows/MainWindow.svelte?raw";
 import journey from "./Journey.svelte?raw";
 import modelStep from "./steps/ModelStep.svelte?raw";
 
@@ -53,6 +54,14 @@ describe("the journey's frame", () => {
     const face = declarations(button, ".button");
     expect(face["font-family"]).toBe("var(--button-font, var(--font-condensed))");
     expect(face["letter-spacing"]).toBe("var(--button-tracking, var(--tracking-button))");
+  });
+});
+
+describe("the journey's notices", () => {
+  it("take their own band, so they cover none of the step's buttons", () => {
+    expect(declarations(mainWindow, ".journey-window")["flex-direction"]).toBe("column");
+    expect(declarations(mainWindow, ".journey-notices").position).toBeUndefined();
+    expect(declarations(mainWindow, ".journey-frame")["min-height"]).toBe("0");
   });
 });
 

@@ -312,6 +312,27 @@ async fn profile_list_names_the_active_profile() {
 }
 
 #[tokio::test]
+async fn profile_add_answers_profile_added_with_exceeds_card() {
+    let s = setup(Vec::new(), FakeTools::new(&[]), false);
+    s.profiles.set_exceeds_card(true);
+    let outcome = s
+        .orchestrator
+        .try_handle(Command::ProfileAdd {
+            path: "/home/me/gros.gguf".into(),
+        })
+        .await
+        .unwrap();
+    assert_eq!(
+        outcome,
+        CommandOutcome::ProfileAdded {
+            profiles: vec![profile(), FakeProfiles::light()],
+            active: ModelProfileId::new("standard"),
+            exceeds_card: true,
+        }
+    );
+}
+
+#[tokio::test]
 async fn profile_select_ends_the_turn_and_the_next_one_runs_on_the_new_profile() {
     let mut s = setup(
         vec![Answer::Hang(text(&["Il"])), says(&["b"])],

@@ -17,13 +17,14 @@ fn profile(name: &str, origin: ProfileOrigin) -> ModelProfile {
 #[test]
 fn each_notice_is_written_in_the_answers_language() {
     let none = HashMap::new();
-    for (lang, stayed, neither, not_recorded, broken) in [
+    for (lang, stayed, neither, not_recorded, broken, start_failed) in [
         (
             Lang::Fr,
             "Le modèle « rapide » n'a pas pu démarrer, je reste sur le modèle « bureau ».",
             "Le modèle « rapide » n'a pas pu démarrer, et le modèle « bureau » non plus.",
             "Je suis passé au modèle « rapide », mais je reprendrai l'ancien au prochain démarrage.",
             "Le changement de modèle a échoué.",
+            "Le modèle « rapide » n'a pas pu démarrer.",
         ),
         (
             Lang::En,
@@ -31,6 +32,7 @@ fn each_notice_is_written_in_the_answers_language() {
             "Neither the model “rapide” nor “bureau” could start.",
             "I switched to the model “rapide”, but I will be back on the old one at the next start.",
             "The model switch failed.",
+            "The model “rapide” could not start.",
         ),
     ] {
         let fast = texts::shown(&profile("rapide", ProfileOrigin::Manual), &none);
@@ -39,6 +41,7 @@ fn each_notice_is_written_in_the_answers_language() {
         assert_eq!(texts::neither(lang, &fast, &desk), neither, "{lang:?}");
         assert_eq!(texts::not_recorded(lang, &fast), not_recorded);
         assert_eq!(texts::broken(lang), broken, "{lang:?}");
+        assert_eq!(texts::start_failed(lang, &fast), start_failed, "{lang:?}");
     }
 }
 
