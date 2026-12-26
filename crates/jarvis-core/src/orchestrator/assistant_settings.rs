@@ -17,6 +17,7 @@ use tracing::Instrument;
 
 use super::Orchestrator;
 use super::profile_switch::Asked;
+use super::running::Slot;
 use crate::events::Delivery;
 use crate::settings_tool::{
     Change, DISPLAY_MODE, MINIMAL_VIEW, NewValue, SETTINGS, Setting, SettingsControl, SettingsLink,
@@ -172,49 +173,11 @@ impl Orchestrator {
                     self.wait_draining().await;
                     continue;
                 }
-                // A request made while it drained may have been cut, or have
-                // failed: its own end says whether its change stands.
-                {
-                    let mut pending = self.pending_profile.lock();
-                    if let Some(asked) = pending.asked_in().cloned()
-                        && answered.as_ref() != Some(&asked)
-                        && (pending.is_cut()
-                            || recorded(&asked)
-                                .is_some_and(|end| end.is_final() && end != TurnStatus::Done))
-                        && pending.abandon(&asked)
-                    {
-                        tracing::info!("the answer did not end: the profile stays");
-                        return;
-                    }
+                if self.drop_unanswered(answered.as_ref()) {
+                    return;
                 }
                 let (target, revision) = self.pending_profile.lock().target();
-                // None when cancelled, or already switched from the HUD: no
-                // `profile.changed` would follow.
-                let before = self.profiles.active().name;
-                if let Some(profile) = target.filter(|target| *target != before) {
-                    let accepted = self.profiles.select(&profile).await;
-                    // Not held while the new model loads: the user can still
-                    // ask and interrupt.
-                    drop(running);
-                    match accepted {
-                        // Said once the new model runs; a switch that fails is
-                        // told by the profiles themselves.
-                        Ok(()) => {
-                            if switched(&mut events, &profile).await {
-                                self.tell_changed(setting, &json!(before), &json!(profile));
-                            }
-                        }
-                        Err(error) => {
-                            tracing::warn!(%error, "the profile did not change");
-                            let lang = self.settings().language;
-                            self.bus.notify(
-                                NoticeLevel::Warning,
-                                profile_refused(lang),
-                                Delivery::Shown,
-                            );
-                        }
-                    }
-                }
+                self.switch_to(target, running, &mut events, setting).await;
                 // A later request replaced this one: apply it too.
                 if self.pending_profile.lock().finish(revision) {
                     return;
@@ -222,6 +185,65 @@ impl Orchestrator {
             }
         };
         tokio::spawn(task.in_current_span());
+    }
+
+    /// Gives the change up when the last request for it, made while an
+    /// earlier turn drained, was cut or failed; `answered` is the turn
+    /// already seen `done`.
+    fn drop_unanswered(&self, answered: Option<&TurnId>) -> bool {
+        let mut pending = self.pending_profile.lock();
+        let Some(asked) = pending.asked_in().cloned() else {
+            return false;
+        };
+        if answered == Some(&asked) {
+            return false;
+        }
+        let failed = self
+            .shared
+            .lock()
+            .status_of(&asked)
+            .is_some_and(|end| end.is_final() && end != TurnStatus::Done);
+        let dropped = (pending.is_cut() || failed) && pending.abandon(&asked);
+        if dropped {
+            tracing::info!("the answer did not end: the profile stays");
+        }
+        dropped
+    }
+
+    /// Switches to `target`, holding `running` until the switch is accepted,
+    /// then says the change once the new model runs.
+    async fn switch_to(
+        &self,
+        target: Option<ModelProfileId>,
+        running: tokio::sync::MutexGuard<'_, Slot>,
+        events: &mut broadcast::Receiver<EventEnvelope>,
+        setting: &'static Setting,
+    ) {
+        // None when cancelled, or already switched from the HUD: no
+        // `profile.changed` would follow.
+        let before = self.profiles.active().name;
+        let Some(profile) = target.filter(|target| *target != before) else {
+            return;
+        };
+        let accepted = self.profiles.select(&profile).await;
+        // Not held while the new model loads: the user can still ask and
+        // interrupt.
+        drop(running);
+        match accepted {
+            // Said once the new model runs; a switch that fails is told by
+            // the profiles themselves.
+            Ok(()) => {
+                if switched(events, &profile).await {
+                    self.tell_changed(setting, &json!(before), &json!(profile));
+                }
+            }
+            Err(error) => {
+                tracing::warn!(%error, "the profile did not change");
+                let lang = self.settings().language;
+                self.bus
+                    .notify(NoticeLevel::Warning, profile_refused(lang), Delivery::Shown);
+            }
+        }
     }
 }
 
