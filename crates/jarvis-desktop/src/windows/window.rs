@@ -140,8 +140,10 @@ fn within<T: Send + 'static>(
 /// Asks the system to put the window numbered `id` in front, restored when
 /// it is minimized. What it refuses, a window of a program run as
 /// administrator for one, is read by the caller: the window does not come.
-/// Nothing is asked once `deadline` has passed: a window that came after the
-/// answer would take the focus from what the user does by then.
+/// Nothing new is asked of a window not restored [`FRONT_WAIT`] before
+/// `deadline`: one that came after the answer would take the focus from what
+/// the user does by then. What a frozen program was asked before may still
+/// happen when it answers again.
 fn ask_front(id: usize, deadline: Instant) {
     let Some(handle) = handle_of(id) else {
         return;
@@ -150,12 +152,13 @@ fn ask_front(id: usize, deadline: Instant) {
         // Asked, not waited for: the program may no longer answer.
         let _asked: SysResult<()> = handle.ShowWindowAsync(co::SW::RESTORE);
         // A minimized window is refused the front.
-        while handle.IsIconic() && Instant::now() < deadline {
+        while handle.IsIconic() {
+            // The rest of the time is for the front.
+            if Instant::now() + FRONT_WAIT >= deadline {
+                return;
+            }
             std::thread::sleep(FRONT_POLL);
         }
-    }
-    if Instant::now() >= deadline {
-        return;
     }
     let _above: SysResult<()> = handle.SetWindowPos(
         HwndPlace::Place(co::HWND_PLACE::TOP),
@@ -171,9 +174,10 @@ fn ask_front(id: usize, deadline: Instant) {
     let _allowed: bool = handle.SetForegroundWindow();
 }
 
-/// Whether the window numbered `id` is still open, minimized or not. One the
-/// system cloaks counts: it does so to a window moved to another virtual
-/// desktop, which is open, and no less to a Store application put at rest.
+/// Whether the window numbered `id` is still open, minimized or not. A window
+/// the system cloaks counts as open, as one on another virtual desktop is. A
+/// Store application closed at this very moment may be cloaked too, and is
+/// then said to be open: an accepted limit.
 fn is_shown(id: usize) -> bool {
     handle_of(id).is_some_and(|handle| handle.IsWindowVisible())
 }
@@ -181,13 +185,10 @@ fn is_shown(id: usize) -> bool {
 /// Whether the window numbered `id`, no longer minimized, or a dialog it owns
 /// has the focus.
 fn is_in_front(id: usize) -> bool {
-    let is_it = |handle: &HWND| handle.ptr().addr() == id;
-    HWND::GetForegroundWindow().is_some_and(|front| {
-        (is_it(&front) && !front.IsIconic())
-            || front
-                .GetAncestor(co::GA::ROOTOWNER)
-                .is_some_and(|owner| is_it(&owner))
-    })
+    // A window with no owner is its own root owner.
+    HWND::GetForegroundWindow()
+        .and_then(|front| front.GetAncestor(co::GA::ROOTOWNER))
+        .is_some_and(|root| root.ptr().addr() == id && !root.IsIconic())
 }
 
 /// The window of `handle` when the taskbar shows it and it has a title.

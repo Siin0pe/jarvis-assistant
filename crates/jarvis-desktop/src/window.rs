@@ -91,7 +91,8 @@ pub enum CloseOutcome {
 pub enum RaiseOutcome {
     /// It, or a dialog of its own, has the focus.
     InFront,
-    /// Still open, and without the focus: the system did not let it come.
+    /// Still open, and it did not come: the system refused, or a program does
+    /// not answer.
     Behind,
     /// Closed or hidden meanwhile: the user no longer has it.
     Gone,

@@ -80,8 +80,8 @@ fn open_or_raise(
             }
             RaiseOutcome::Behind => {
                 return Ok(format!(
-                    "{shown} was already open, so it was not opened again. The system did not let \
-                     its window come to the front: the user can click it in the taskbar."
+                    "{shown} was already open, so it was not opened again. Its window did \
+                     not come to the front: the user can click it in the taskbar."
                 ));
             }
             RaiseOutcome::Gone => {}
@@ -260,7 +260,7 @@ mod tests {
         let said = said.expect("said");
         assert!(said.starts_with("Music was already open"), "{said}");
         assert!(said.contains("not opened again"), "{said}");
-        assert!(said.contains("did not let its window come"), "{said}");
+        assert!(said.contains("did not come to the front"), "{said}");
         assert_eq!(
             asked("music", &["Music"], RaiseOutcome::Gone),
             (
