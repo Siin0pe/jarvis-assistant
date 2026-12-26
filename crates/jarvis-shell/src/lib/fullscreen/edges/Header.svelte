@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The full screen's header: the clock (57 px) and date (18 px) in the top
+  // The full screen's header: the clock (57 px) and date (20 px) in the top
   // left corner, and the corner actions in the top right one, with the
   // model's state under them, small, while it is not ready.
   // No brand nor tagline on screen: the

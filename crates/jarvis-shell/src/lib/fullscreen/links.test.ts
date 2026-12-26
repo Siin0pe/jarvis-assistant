@@ -62,10 +62,10 @@ describe("the links to the panels", () => {
     }
   });
 
-  it("omit the link only when the panel's edge reaches past the dot (960×600 and under 1168 px)", () => {
+  it("omit the link only when the panel's edge reaches past the dot (960×600 and under 1152 px)", () => {
     expect(linkPoints("left", 960, panelTop(600))).toBeNull();
     expect(linkPoints("right", 960, panelTop(600))).toBeNull();
-    expect(linkPoints("left", 1167, panelTop(800))).toBeNull();
-    expect(linkPoints("left", 1168, panelTop(800))).not.toBeNull();
+    expect(linkPoints("left", 1151, panelTop(800))).toBeNull();
+    expect(linkPoints("left", 1152, panelTop(800))).not.toBeNull();
   });
 });

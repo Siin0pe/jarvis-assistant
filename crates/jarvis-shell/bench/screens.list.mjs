@@ -524,7 +524,7 @@ export default [
   },
   {
     name: "fullscreen-recent-exchanges-960",
-    title: "Plein écran 960 × 600 : poignée seule sous 1168 px (?demo=edges&fixture=recent_exchanges)",
+    title: "Plein écran 960 × 600 : poignée seule sous 1152 px (?demo=edges&fixture=recent_exchanges)",
     demo: "edges",
     query: { fixture: "recent_exchanges" },
     t: 2000,

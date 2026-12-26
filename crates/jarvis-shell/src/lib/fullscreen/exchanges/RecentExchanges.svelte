@@ -6,7 +6,7 @@
   // `--duration-word`, instant with reduced motion) and recalled by hovering
   // or focusing the « Derniers échanges » handle. Yields to the confirmation
   // card, notices and Activity; hover or focus replaces only Activity. Below
-  // 1,168 px, never shown alone and recalled on an opaque ground.
+  // 1,152 px, never shown alone and recalled on an opaque ground.
   import { onDestroy, untrack } from "svelte";
   import type { Clock } from "../../clock";
   import type { Exchange } from "../../protocol/Exchange";
@@ -48,7 +48,7 @@
     blocked?: boolean;
     /** The Activity panel has rows: hide automatically, recall replaces it. */
     activityShown?: boolean;
-    /** Window width below 1,168 px: hide automatically, recall on opaque ground. */
+    /** Window width below 1,152 px: hide automatically, recall on opaque ground. */
     narrow?: boolean;
     /** Screen y where the right-hand panel area starts, in px (`stage.ts`). */
     topPx: number;

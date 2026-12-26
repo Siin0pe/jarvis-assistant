@@ -4,7 +4,7 @@ import { CHIPS_FROM_BOTTOM, PANEL_MIN_TOP, panelMaxHeight, panelTop, stageOffset
 
 describe("stageScale", () => {
   it("keeps the mockup's size once the core fits above the chips", () => {
-    expect(stageScale(1000)).toBe(1);
+    expect(stageScale(1005)).toBe(1);
     expect(stageScale(1200)).toBe(1);
   });
 
