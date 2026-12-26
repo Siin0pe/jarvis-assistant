@@ -433,7 +433,8 @@ async fn a_large_brought_model_that_fails_to_start_falls_back_with_a_notice() {
 #[tokio::test]
 async fn a_failed_brought_model_does_not_launch_an_uninstalled_previous_profile() {
     let mut s = manager();
-    s.manager.awaiting_install(Arc::new(|profile| profile.name.as_str() == "8gb"));
+    s.manager
+        .awaiting_install(Arc::new(|profile| profile.name.as_str() == "8gb"));
     s.manager.card_memory(Some(Mib::new(1_025)));
     let mut bytes = b"GGUF\x03\x00\x00\x00".to_vec();
     bytes.resize(1_024 * 1_024 + 1, 0);

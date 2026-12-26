@@ -296,7 +296,12 @@ impl Profiles for ProfileManager {
         // record adds nothing.
         // The canonical path the check resolved, never the one typed.
         let store = Arc::clone(&self.inner.store);
-        let written = added.profile.origin.brought_path().unwrap_or_default().to_owned();
+        let written = added
+            .profile
+            .origin
+            .brought_path()
+            .unwrap_or_default()
+            .to_owned();
         let recorded = tokio::task::spawn_blocking(move || store.save_custom_model(&written)).await;
         if !matches!(recorded, Ok(Ok(()))) {
             tracing::error!("cannot record the model the user brought");
