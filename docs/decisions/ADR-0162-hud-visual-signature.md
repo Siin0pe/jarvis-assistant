@@ -19,7 +19,7 @@ This departs from the mockups, which still give colors, shapes and motion.
 ## Consequences
 
 - Below 1296 px of width, Sources and Activity cover the outer rings of the central core instead of showing them through.
-- At 960 × 600 those two panels are 82 px high and scroll.
+- At 960 × 600 those two panels have 82 px and scroll past it.
 - The full screen writes an answer at 28 px (20 px when long) and keeps 337 px under the core, which is drawn a little smaller.
 
 ## Considered and rejected
