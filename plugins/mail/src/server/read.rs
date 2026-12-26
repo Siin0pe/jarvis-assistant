@@ -108,6 +108,10 @@ async fn gather(session: &mut dyn Session, folder: &str, uid: u32) -> Result<Vec
     Ok(mails)
 }
 
+/// The most bytes of a sender's, recipients' or subject line in a thread:
+/// five such lines of [`THREAD_MAILS`] mails leave the texts over a third of
+/// [`THREAD_TEXT_BYTES`].
+const LINE_BYTES: usize = THREAD_TEXT_BYTES / (8 * THREAD_MAILS);
 /// What ends a text cut to its share.
 const CUT: &str = "\n[cut]";
 
@@ -117,7 +121,7 @@ pub(super) fn write_thread(mails: &[Mail]) -> String {
     let subject = mails.first().map_or("", |mail| mail.subject.as_str());
     let mut text = format!(
         "Thread « {} »: {} mails, oldest first.",
-        or_none(subject, "no subject"),
+        clipped(or_none(subject, "no subject")),
         mails.len()
     );
     let heads: Vec<String> = mails.iter().enumerate().map(head).collect();
@@ -138,17 +142,6 @@ pub(super) fn write_thread(mails: &[Mail]) -> String {
             line(&mut text, format_args!("{head}\n{body}"));
         }
     }
-    // Headers alone past the budget: a sender's doing.
-    if text.len() > THREAD_TEXT_BYTES {
-        text.truncate(text.floor_char_boundary(THREAD_TEXT_BYTES));
-        line(
-            &mut text,
-            format_args!(
-                "[cut: the thread's text goes past {} KiB]",
-                THREAD_TEXT_BYTES / 1024
-            ),
-        );
-    }
     text
 }
 
@@ -160,20 +153,28 @@ fn head((index, mail): (usize, &Mail)) -> String {
         mail.folder,
         mail.uid,
         or_none(&mail.date, "no date"),
-        or_none(&mail.from, "unknown sender"),
-        or_none(&mail.to, "no recipient"),
+        clipped(or_none(&mail.from, "unknown sender")),
+        clipped(or_none(&mail.to, "no recipient")),
     );
     if !mail.cc.is_empty() {
-        line(&mut head, format_args!("Cc: {}", mail.cc));
+        line(&mut head, format_args!("Cc: {}", clipped(&mail.cc)));
     }
     if !mail.reply_to.is_empty() {
-        line(&mut head, format_args!("Reply-To: {}", mail.reply_to));
+        line(
+            &mut head,
+            format_args!("Reply-To: {}", clipped(&mail.reply_to)),
+        );
     }
     line(
         &mut head,
-        format_args!("Subject: {}", or_none(&mail.subject, "no subject")),
+        format_args!("Subject: {}", clipped(or_none(&mail.subject, "no subject"))),
     );
     head
+}
+
+/// `value` within [`LINE_BYTES`].
+fn clipped(value: &str) -> &str {
+    &value[..value.floor_char_boundary(LINE_BYTES)]
 }
 
 /// The most bytes each of texts this long keeps so they hold in `budget`

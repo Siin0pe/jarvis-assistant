@@ -234,6 +234,21 @@ fn a_long_thread_keeps_every_mail_and_cuts_the_long_texts() {
     assert_eq!(text.matches("[cut]").count(), 4);
 }
 
+#[test]
+fn huge_recipient_lines_leave_the_texts_and_every_mail() {
+    let mails: Vec<Mail> = (1..=20)
+        .map(|uid| Mail {
+            to: "paul@example.org, ".repeat(1_000),
+            cc: "lea@example.org, ".repeat(1_000),
+            reply_to: "équipe@example.org, ".repeat(1_000),
+            ..mail("INBOX", uid, "a@x", "a@x", "Devis", i64::from(uid))
+        })
+        .collect();
+    let text = write_thread(&mails);
+    assert!(text.len() <= THREAD_TEXT_BYTES, "{}", text.len());
+    assert_eq!(text.matches("text of Devis").count(), 20);
+}
+
 #[tokio::test]
 async fn a_mail_sent_as_an_answer_goes_in_its_thread() {
     let outbox = FakeOutbox::default();
