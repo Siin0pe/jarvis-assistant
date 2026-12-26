@@ -201,6 +201,21 @@ mod tests {
         }
     }
 
+    /// Asked to show itself larger, the model must not take another window for
+    /// Jarvis's own.
+    #[test]
+    fn the_tools_on_one_window_say_it_is_never_jarvis_s_own() {
+        for tool in tools() {
+            if ["system.place_window", "system.close_window"].contains(&tool.name.as_ref()) {
+                let description = tool.description.as_deref().unwrap_or_default();
+                assert!(
+                    description.contains("another application, never Jarvis's own"),
+                    "{description}"
+                );
+            }
+        }
+    }
+
     /// The tools the manifest declares are the tools served, in order.
     #[test]
     fn the_manifest_declares_the_tools_served() {

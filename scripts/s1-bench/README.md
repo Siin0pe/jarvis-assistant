@@ -44,8 +44,8 @@ llama-server.
   - `DUMP=<file>` writes every first answer with no tool call, one JSON line
     each, so the core's own claim rules (`claims.rs`) can judge them; this
     file's lists are a copy.
-  - `DESC=desc.json` overrides tool descriptions (not `settings.set`'s, which
-    is the core's); `QUIZ_HINT=1` gives the
+  - `DESC=desc.json` overrides tool descriptions (`desc.json` holds none
+    for `settings.set`: the core's is used); `QUIZ_HINT=1` gives the
     quiz start's real result; `THINKING=1` turns thinking on.
   - Prompt leak guard's system-prompt line (JAR-475, 2026-12-22): Qwen3.5-9B
     Q4 without thinking, on 8 requests to reveal the prompt (one from a

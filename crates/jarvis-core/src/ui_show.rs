@@ -270,6 +270,12 @@ mod tests {
     }
 
     #[test]
+    fn the_description_says_the_window_is_jarvis_s_own() {
+        let told = spec().description;
+        assert!(told.contains("a view of your own window"), "{told}");
+    }
+
+    #[test]
     fn the_schema_offers_the_settings_pages() {
         let schema = spec().input_schema;
         assert_eq!(

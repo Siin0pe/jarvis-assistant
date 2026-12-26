@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 
 use bytesize::ByteSize;
-use jarvis_desktop::open_windows;
+use jarvis_desktop::{DesktopError, Window, open_windows};
 use sysinfo::{CpuRefreshKind, Disks, ProcessRefreshKind, ProcessesToUpdate, System};
 
 use crate::error::SystemError;
@@ -102,25 +102,29 @@ pub fn machine() -> Result<String, SystemError> {
 ///
 /// [`SystemError::Reading`] when the system does not list its programs.
 pub fn programs() -> Result<String, SystemError> {
-    // Without Jarvis's own: the user talks to it, and asks about the others.
-    let others = open_windows().map(|mut windows| {
-        windows.retain(|window| !window.is_jarvis());
-        windows
-    });
-    let windows = match others {
-        Ok(windows) if windows.is_empty() => {
-            "Open windows, Jarvis's own left out: none.".to_owned()
-        }
-        Ok(windows) => format!(
-            "Open windows, Jarvis's own left out, the front one first:\n{}",
-            listed(&windows)
-        ),
-        Err(error) => format!("Open windows: unknown ({error})."),
-    };
+    let windows = told_windows(open_windows());
     Ok(format!(
         "{windows}\n\nPrograms running, the largest in memory first:\n{}",
         running()?
     ))
+}
+
+/// The open windows as the model reads them, without Jarvis's own, which it is
+/// told: the user talks to Jarvis, and the model must not take another
+/// window for its own.
+fn told_windows(open: Result<Vec<Window>, DesktopError>) -> String {
+    let mut windows = match open {
+        Ok(windows) => windows,
+        Err(error) => return format!("Open windows: unknown ({error})."),
+    };
+    windows.retain(|window| !window.is_jarvis());
+    if windows.is_empty() {
+        return "Open windows, Jarvis's own left out: none.".to_owned();
+    }
+    format!(
+        "Open windows, Jarvis's own left out, the front one first:\n{}",
+        listed(&windows)
+    )
 }
 
 /// The programs running, each name once with the memory of all its
@@ -153,6 +157,8 @@ fn running() -> Result<String, SystemError> {
 
 #[cfg(test)]
 mod tests {
+    use jarvis_desktop::{AppName, Place};
+
     use super::*;
 
     #[test]
@@ -171,6 +177,30 @@ mod tests {
         assert!(named.lines().count() <= PROGRAMS_MAX + 1, "{named}");
         // Each size in a binary unit (« 312.4 MiB », « 1.2 GiB »).
         assert!(named.contains("iB"), "{named}");
+    }
+
+    #[test]
+    fn the_windows_are_told_without_jarvis_s_own() {
+        let window = |id, program: &str| Window {
+            id,
+            app: AppName::Program(program.to_owned()),
+            described: None,
+            program: program.to_owned(),
+            title: "Notes".to_owned(),
+            place: Place::Minimized,
+            pinned: false,
+        };
+        let jarvis = || window(1, "jarvis-shell");
+        assert_eq!(
+            told_windows(Ok(vec![jarvis()])),
+            "Open windows, Jarvis's own left out: none."
+        );
+        let told = told_windows(Ok(vec![jarvis(), window(2, "notepad")]));
+        assert!(
+            told.starts_with("Open windows, Jarvis's own left out, the front one first:\n- w2: "),
+            "{told}"
+        );
+        assert!(!told.contains("w1:"), "{told}");
     }
 
     #[test]
