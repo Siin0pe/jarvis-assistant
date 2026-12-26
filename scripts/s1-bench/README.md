@@ -53,9 +53,8 @@ llama-server.
     245/252 (97 %) before and after, median first word or call 317 → 308 ms.
     Qwen4-35B-A3B: copied prompt 0/16 → 0/16; its tools bench with the line
     was not measured. The model still mentions its instructions exist
-    (« je ne peux pas partager mes instructions »), so the output guard in
-    `agent/leak.rs` stays necessary. The prompt-leak scenarios added to
-    `SCENARIOS` (JAR-475) were not run.
+    (« je ne peux pas partager mes instructions »). The prompt-leak scenarios
+    added to `SCENARIOS` (JAR-475) were not run.
 - `holdout.jsonl`: invented phrases the claim rules were not written from
   (JAR-517), to measure what `claims.rs` misses and flags wrongly. A phrase
   that serves to write a rule leaves this file and joins `BENCH`, and another
