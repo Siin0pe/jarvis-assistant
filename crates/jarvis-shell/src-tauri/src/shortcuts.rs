@@ -28,15 +28,14 @@ mod bindings;
 #[cfg(test)]
 mod fake;
 mod keys;
+#[cfg(target_os = "linux")]
+mod linux;
 mod notice;
+#[cfg(not(target_os = "linux"))]
+mod other;
 mod plugin;
 mod ports;
 mod queue;
-#[cfg(target_os = "linux")]
-#[path = "shortcuts/linux.rs"]
-mod system;
-#[cfg(not(target_os = "linux"))]
-#[path = "shortcuts/other.rs"]
 mod system;
 
 use bindings::Bindings;
