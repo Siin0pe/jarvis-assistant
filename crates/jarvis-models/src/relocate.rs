@@ -138,11 +138,8 @@ impl ModelsRelocation for DiskModelsLocation {
     }
 
     async fn cleanup(&self, previous: &PreviousModelsFolder) -> Result<(), ModelsFolderError> {
-        let (current, default, previous) = (
-            self.current.clone(),
-            self.default.clone(),
-            previous.clone(),
-        );
+        let (current, default, previous) =
+            (self.current.clone(), self.default.clone(), previous.clone());
         tokio::task::spawn_blocking(move || copy::cleanup(&current, &default, &previous))
             .await
             .map_err(|err| join_error(&err))?

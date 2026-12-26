@@ -130,7 +130,10 @@ pub(super) fn validate(
     {
         return Err(ModelsFolderError::new(
             ModelsFolderFailure::Protected,
-            format!("{} overlaps the models folder in use", target.path().display()),
+            format!(
+                "{} overlaps the models folder in use",
+                target.path().display()
+            ),
         ));
     }
     if chosen
@@ -141,7 +144,10 @@ pub(super) fn validate(
     {
         return Err(ModelsFolderError::new(
             ModelsFolderFailure::Protected,
-            format!("{} is inside a folder Jarvis guards", target.path().display()),
+            format!(
+                "{} is inside a folder Jarvis guards",
+                target.path().display()
+            ),
         ));
     }
     let probe = existing_ancestor(target)?;
@@ -181,8 +187,8 @@ pub(super) fn validate(
 }
 
 fn check_existing(target: &Destination, source: &Tree) -> Result<(), ModelsFolderError> {
-    let destination = tree(target.path())?
-        .ok_or_else(|| folder(target.path(), "the destination went away"))?;
+    let destination =
+        tree(target.path())?.ok_or_else(|| folder(target.path(), "the destination went away"))?;
     for entry in &source.entries {
         let file = target.file(&entry.relative);
         if let Ok(meta) = fs::symlink_metadata(file.path()) {
