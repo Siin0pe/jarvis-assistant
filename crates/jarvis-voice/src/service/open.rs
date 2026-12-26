@@ -126,7 +126,7 @@ pub(super) fn open(
     };
     // The voice speaks while the recognizer loads: a typed
     // request is answered aloud meanwhile.
-    {
+    let speaker = {
         let mut state = state.lock();
         // The listening thread takes the microphone over from the level's
         // probe.
@@ -143,13 +143,14 @@ pub(super) fn open(
                 Err(error.to_string())
             }
         });
-    }
+        state.speaker().ok()
+    };
     let listening = match parts.listening(recognition) {
         Ok(listening) => Listening::start(
             listening,
             Start {
                 wanted,
-                speech_ready: speech_health.is_none(),
+                speaker,
                 reference,
                 commands: commands.1,
                 clock,
@@ -236,21 +237,18 @@ pub(super) fn hear_again(
     let commands = control::commands(Arc::clone(&clock));
     // Read and queued under one lock: a command that comes later goes to
     // the new queue.
-    let (wanted, reference, speech_ready) = {
+    let (wanted, reference, speaker) = {
         let mut state = state.lock();
         state.commands = Some(commands.0.clone());
         state.probe = None;
-        (
-            state.wanted(),
-            state.reference.take(),
-            matches!(state.speech, Some(Ok(_))),
-        )
+        (state.wanted(), state.reference.take(), state.speaker().ok())
     };
+    let speech_ready = speaker.is_some();
     let started = Listening::start(
         listening,
         Start {
             wanted,
-            speech_ready,
+            speaker,
             reference,
             commands: commands.1,
             clock,
