@@ -104,19 +104,25 @@
 {:else if nav.screen.name === "history"}
   <History {nav} {send} {clock} />
 {:else if state.onboarding !== null}
-  <Journey
-    journey={state.onboarding}
-    install={state.models}
-    profile={state.profile}
-    level={state.levels.input}
-    woke={state.woke}
-    settings={state.settings}
-    shortcuts={state.shortcuts}
-    {send}
-    reducedMotion={state.settings?.reducedMotion ?? false}
-  />
-  <div class="journey-notices">
-    <NoticeStack notices={state.notices} {send} actions />
+  <!-- The notices take a band of their own above the journey: they never
+       cover a step's buttons. -->
+  <div class="journey-window">
+    <div class="journey-notices" class:shown={state.notices.length > 0}>
+      <NoticeStack notices={state.notices} {send} actions />
+    </div>
+    <div class="journey-frame">
+      <Journey
+        journey={state.onboarding}
+        install={state.models}
+        profile={state.profile}
+        level={state.levels.input}
+        woke={state.woke}
+        settings={state.settings}
+        shortcuts={state.shortcuts}
+        {send}
+        reducedMotion={state.settings?.reducedMotion ?? false}
+      />
+    </div>
   </div>
 {:else}
   <Fullscreen {nav} {store} {send} {children} appearance={theme.appearance} />
@@ -147,11 +153,31 @@
   }
 
   /* Notices during the first-launch journey (e.g. a brought model failing to
-     start): top right, clear of the rail and the footer's navigation buttons. */
+     start): in the flow, so the journey gets the height left under them. Past
+     two fifths of the window they scroll. */
+  .journey-window {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    background: var(--color-bg);
+  }
+
   .journey-notices {
-    position: fixed;
-    top: var(--space-28);
-    right: var(--space-28);
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    align-items: flex-end;
+    max-height: 40%;
+    overflow-y: auto;
+  }
+
+  .journey-notices.shown {
+    padding: var(--space-12) var(--space-28);
+  }
+
+  .journey-frame {
+    flex: 1;
+    min-height: 0;
   }
 
   .failure {

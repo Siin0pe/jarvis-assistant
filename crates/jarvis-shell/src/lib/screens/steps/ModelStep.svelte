@@ -231,9 +231,13 @@
     <Button size="compact" onclick={() => void load()}>{texts.journey.modelStep.retry}</Button>
   {/if}
 
-  {#if warning !== null}
-    <p class="warning" role="status">{warning}</p>
-  {/if}
+  <!-- Mounted before the warning comes: a screen reader misses a live
+       region inserted with its text already in it. -->
+  <div role="status">
+    {#if warning !== null}
+      <p class="warning">{warning}</p>
+    {/if}
+  </div>
 
   {#if problem !== null}
     <p class="problem" role="alert">{problem}</p>

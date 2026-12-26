@@ -326,7 +326,7 @@ describe("the model step", () => {
 
     expect(onchoose).toHaveBeenCalledWith("custom");
     expect(radios(root)["custom"]?.disabled).toBe(false);
-    expect(find(root, '.warning[role="status"]').textContent).toBe(
+    expect(find(root, '[role="status"] > .warning').textContent).toBe(
       "Ce modèle dépasse la mémoire de ta carte : il sera lent.",
     );
     expect(root.querySelector('[role="alert"]')).toBeNull();
