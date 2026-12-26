@@ -128,6 +128,10 @@
     () => store?.state.settings ?? null,
   );
   const minimal = $derived(display.shown?.minimalView === true);
+  /** The minimal view shows the microphone only when nobody would hear. */
+  const micShown = $derived(
+    !minimal || voiceMode === "muted" || store?.state.voice?.state === "no_device" || store?.state.voice?.state === "failed",
+  );
 
   function toggleMinimal(): void {
     void display.choose("minimalView", { minimalView: !minimal });
@@ -147,6 +151,7 @@
   // What the view hides or drops may hold the focus.
   $effect(() => {
     void voiceMode;
+    void micShown;
     if (!minimal) return;
     const held = document.activeElement;
     if (held === null || held === document.body || !held.isConnected || held.closest("[hidden]")) focusHeading();
@@ -404,8 +409,11 @@
     {/if}
     {#if store !== null}
       <div class="entry">
-        {#if voiceMode !== null && hud?.settings && (!minimal || voiceMode === "muted")}
-          <Microphone mode={voiceMode} coreMode={mode} voice={hud.voice} send={send ?? coreSend} {hold} />
+        {#if voiceMode !== null && hud?.settings}
+          <!-- Hidden, not unmounted: its held button releases Space's hold when it goes. -->
+          <div hidden={!micShown}>
+            <Microphone mode={voiceMode} coreMode={mode} voice={hud.voice} send={send ?? coreSend} {hold} />
+          </div>
         {/if}
         <!-- Typing waits for the bridge to show what it starts. -->
         <Composer

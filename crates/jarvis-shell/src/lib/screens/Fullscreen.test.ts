@@ -650,7 +650,7 @@ describe("the minimal view", () => {
     const { root, receive } = mid(true);
     const entry = () => find(root, ".entry").textContent ?? "";
     expect(entry()).toContain(texts.entry.stop);
-    expect(root.querySelector(".entry .microphone")).toBeNull();
+    expect(find(root, ".entry .microphone").closest("[hidden]")).not.toBeNull();
 
     receive({ type: "turn.ended", status: "done", latency: { firstTokenMs: 1, firstWordMs: null, totalMs: 1 }, error: null });
     receive({ type: "speech.state", speaking: false }, null);
@@ -658,6 +658,27 @@ describe("the minimal view", () => {
     expect(entry()).not.toContain(texts.entry.pause);
 
     receive({ type: "voice.mode", mode: "muted" }, null);
-    expect(root.querySelector(".entry .microphone")).not.toBeNull();
+    expect(find(root, ".entry .microphone").closest("[hidden]")).toBeNull();
+  });
+
+  it("says that the microphone is missing or failed", () => {
+    const { root, receive } = mid(true);
+    const hidden = () => find(root, ".entry .microphone").closest("[hidden]") !== null;
+    for (const health of [{ state: "no_device" }, { state: "failed", reason: "stream" }] as const) {
+      receive({ type: "voice.health", health }, null);
+      expect(hidden()).toBe(false);
+      receive({ type: "voice.health", health: { state: "ready" } }, null);
+      expect(hidden()).toBe(true);
+    }
+  });
+
+  it("keeps Space held when the view changes under it", async () => {
+    const { receive, sent } = mid();
+    receive({ type: "voice.mode", mode: "ptt" }, null);
+    press("keydown");
+    ctrlE();
+    await settle();
+    expect(sent.filter((command) => command.type === "voice.ptt")).toEqual([{ type: "voice.ptt", pressed: true }]);
+    press("keyup");
   });
 });
