@@ -9,10 +9,7 @@ use jarvis_protocol::{
 };
 use jarvis_storage::{Config, ConfigStore};
 
-#[path = "support/config.rs"]
-mod support;
-
-use support::{WRITTEN, read, recorded};
+use crate::support::config::{WRITTEN, read, recorded};
 
 #[test]
 fn only_the_changed_keys_are_written_and_the_comments_stay() {

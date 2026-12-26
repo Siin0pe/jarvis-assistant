@@ -1,19 +1,13 @@
 //! `LlamaClient` against a fake server that answers one request with a
 //! scripted HTTP response, sent in small pieces like a real stream.
 
-#![expect(
-    clippy::unwrap_used,
-    reason = "test support code outside #[test] functions"
-)]
-
-#[path = "support/fake_http.rs"]
-mod fake_http;
-#[path = "support/logs.rs"]
-mod logs;
+use crate::support::fake_http::{
+    Received, collect, delta, finish, finished, read_request, request, serve, sse,
+};
+use crate::support::logs;
 
 use std::time::Duration;
 
-use fake_http::{Received, collect, delta, finish, finished, read_request, request, serve, sse};
 use jarvis_model::LlamaClient;
 use jarvis_protocol::{
     ChatError, ChatEvent, ChatMessage, ChatRequest, FinishReason, ModelEndpoint, RequestedToolCall,

@@ -1,21 +1,15 @@
 //! [`LocalModel`] over the manager: what it does while the server is not
 //! ready, and how it passes the server's own refusal on.
 
-#[path = "support/fake_http.rs"]
-mod fake_http;
-#[path = "support/fake_server.rs"]
-mod fake_server;
-#[path = "support/setup.rs"]
-mod setup;
+use crate::support::fake_http::request;
+use crate::support::fake_server::Answer;
+use crate::support::setup::{setup, timings};
 
 use std::sync::Arc;
 use std::time::Duration;
 
-use fake_http::request;
-use fake_server::Answer;
 use jarvis_model::{LlamaClient, LocalModel};
 use jarvis_protocol::{ChatError, ChatModel, ChatRequest, ModelServer};
-use setup::{setup, timings};
 
 /// The error of one chat request. Its `Ok` side cannot be formatted, so
 /// `unwrap_err` is no use here.

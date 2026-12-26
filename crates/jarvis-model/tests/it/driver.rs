@@ -8,15 +8,10 @@
     reason = "test support code outside #[test] functions"
 )]
 
-#[path = "support/fake_server.rs"]
-mod fake_server;
-#[path = "support/logs.rs"]
-mod logs;
-#[path = "support/setup.rs"]
-mod setup;
+use crate::support::logs;
+use crate::support::setup::{setup, timings};
 
 use jarvis_protocol::{ModelHealth, ModelServer};
-use setup::{setup, timings};
 
 /// Starts a server whose process exits at once with `status` and `line`, and
 /// returns the reason of the `down` state it ends in.

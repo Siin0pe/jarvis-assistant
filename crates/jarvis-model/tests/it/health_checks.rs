@@ -2,21 +2,11 @@
 //! a refused connection, a frozen check, and the names the states get in the
 //! logs.
 
-#![expect(
-    clippy::unwrap_used,
-    reason = "test support code outside #[test] functions"
-)]
+use crate::support::fake_server::Answer;
+use crate::support::logs;
+use crate::support::setup::{self, setup, timings, wait_for};
 
-#[path = "support/fake_server.rs"]
-mod fake_server;
-#[path = "support/logs.rs"]
-mod logs;
-#[path = "support/setup.rs"]
-mod setup;
-
-use fake_server::Answer;
 use jarvis_protocol::{ModelHealth, ModelServer};
-use setup::{setup, timings, wait_for};
 
 /// The reason of the published `degraded` state.
 async fn degraded_reason(s: &setup::Setup) -> String {

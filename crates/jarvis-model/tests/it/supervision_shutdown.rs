@@ -1,24 +1,14 @@
 //! Stopping llama-server and the protections of a stop: a cancelled start,
 //! a frozen server, a kill that fails and a profile switch.
 
-#![expect(
-    clippy::unwrap_used,
-    reason = "test support code outside #[test] functions"
-)]
-
-#[path = "support/fake_server.rs"]
-mod fake_server;
-#[path = "support/logs.rs"]
-mod logs;
-#[path = "support/setup.rs"]
-mod setup;
+use crate::support::fake_server::Answer;
+use crate::support::logs;
+use crate::support::setup::{free_port, profile, setup, timings, wait_for};
 
 use std::sync::Arc;
 use std::time::Duration;
 
-use fake_server::Answer;
 use jarvis_protocol::{ModelError, ModelHealth, ModelServer};
-use setup::{free_port, profile, setup, timings, wait_for};
 
 #[tokio::test]
 async fn stop_cancels_a_start_still_loading() {
