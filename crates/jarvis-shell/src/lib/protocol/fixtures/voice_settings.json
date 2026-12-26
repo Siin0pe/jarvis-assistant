@@ -40,7 +40,8 @@
           "screen": null,
           "resolution": null,
           "windowSize": null,
-          "hideUpcoming": false
+          "hideUpcoming": false,
+          "minimalView": false
         },
         "screenReading": "precise",
         "contextSize": "automatic",
@@ -85,7 +86,8 @@
           "screen": null,
           "resolution": null,
           "windowSize": null,
-          "hideUpcoming": false
+          "hideUpcoming": false,
+          "minimalView": false
         },
         "screenReading": "precise",
         "contextSize": "automatic",
@@ -139,7 +141,8 @@
           "screen": null,
           "resolution": null,
           "windowSize": null,
-          "hideUpcoming": false
+          "hideUpcoming": false,
+          "minimalView": false
         },
         "screenReading": "precise",
         "contextSize": "automatic",
@@ -193,7 +196,8 @@
           "screen": null,
           "resolution": null,
           "windowSize": null,
-          "hideUpcoming": false
+          "hideUpcoming": false,
+          "minimalView": false
         },
         "screenReading": "precise",
         "contextSize": "automatic",

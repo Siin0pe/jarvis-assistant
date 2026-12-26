@@ -35,23 +35,23 @@ It is now 2026-12-12 19:30 (UTC+00:00) in the user's time zone, UTC.
 `;
 
 const empty = { type: "object", properties: {}, additionalProperties: false };
-const KEYS = ["language", "voiceOutput", "voiceFr", "voiceEn", "theme", "profile", "thinking", "inputDevice", "echoCancellation", "recognitionModel", "screenReading", "contextSize", "graphics", "wakeWord", "pushToTalk", "idleTimeoutMs", "followUpMs", "autoPauseMs", "quietHours", "reducedMotion", "showTelemetry", "functionBar", "displayMode", "shortcutWake", "shortcutPause", "shortcutStop", "memory", "autoUpdateCheck", "updateChannel"];
+const KEYS = ["language", "voiceOutput", "voiceFr", "voiceEn", "theme", "profile", "thinking", "inputDevice", "echoCancellation", "recognitionModel", "screenReading", "contextSize", "graphics", "wakeWord", "pushToTalk", "idleTimeoutMs", "followUpMs", "autoPauseMs", "quietHours", "reducedMotion", "showTelemetry", "functionBar", "displayMode", "minimalView", "shortcutWake", "shortcutPause", "shortcutStop", "memory", "autoUpdateCheck", "updateChannel"];
 // The core's tools, in the order `tool_specs` offers them after the plugins'.
 // The core's description of settings.set (settings_tool.rs, `specs`), kept in
 // step with it; `SETTINGS_SET=<file>` replaces it to compare wordings.
 const SETTINGS_SET_DESCRIPTION = process.env.SETTINGS_SET
   ? readFileSync(process.env.SETTINGS_SET, "utf8").trim()
-  : "Change one of your settings, never permissions or plugins (user only). Call it when the user asks to change how you work: your voice on or off, the voice you speak with (voiceFr, voiceEn: one of settings.get), your window (displayMode: fullscreen takes the whole screen, borderless, windowed; not the orb), the theme, the thinking mode, the wake word, the language.";
+  : "Change one of your settings, never permissions or plugins (user only). Call it when asked to change how you work: your voice on or off, the voice you speak with (voiceFr, voiceEn: one of settings.get), your window (displayMode: fullscreen takes the whole screen, borderless, windowed; not the orb), minimalView (orb and subtitles only), theme, thinking mode, wake word, language.";
 // The core's description of settings.get, kept in step; `SETTINGS_GET=<file>`
 // replaces it to compare wordings.
 const SETTINGS_GET_DESCRIPTION = process.env.SETTINGS_GET
   ? readFileSync(process.env.SETTINGS_GET, "utf8").trim()
-  : "Read Jarvis's own settings, the values each one allows and the installed voices and microphones. Call it before settings.set, and when the user asks what you can change, such as your voice.";
+  : "Read your settings, the values each one allows and the installed voices and microphones. Call it before settings.set, and when asked what you can change, such as your voice.";
 const CORE = [
   { name: "ui.show", description: "Open a view of your own window: the orb (small and round, a bubble: it closes the large window), large (\"agrandis-toi\"), the settings or the history; back closes the settings or the history and returns to the view they were opened from. To take the whole screen, use settings.set displayMode instead. Its result says what the opened settings page holds.", parameters: { type: "object", properties: { view: { type: "string", enum: ["orb", "large", "settings", "history", "back"] }, page: { type: "string", enum: ["functions", "general", "display", "model", "listening", "updates", "privacy"], description: "Settings page: the voice and the microphone are on model, the memory on listening, the plugins on functions." } }, required: ["view"], additionalProperties: false } },
   { name: "listen.pause", description: "Stop listening and answering until the user calls « Jarvis » again; the conversation is kept. Call it when the user asks you, in any words, to be quiet, to stop answering or to stop listening.", parameters: empty },
   { name: "settings.get", description: SETTINGS_GET_DESCRIPTION, parameters: empty },
-  { name: "settings.set", description: SETTINGS_SET_DESCRIPTION, parameters: { type: "object", properties: { key: { type: "string", enum: KEYS }, value: { description: "The new value, of the type settings.get gives." } }, required: ["key", "value"] } },
+  { name: "settings.set", description: SETTINGS_SET_DESCRIPTION, parameters: { type: "object", properties: { key: { type: "string", enum: KEYS }, value: { description: "Of the type settings.get gives." } }, required: ["key", "value"] } },
   { name: "memory.remember", description: "Remember a lasting preference the user states (how to be called, how long the answers should be, what to avoid), so that later conversations know it. Call it once per preference; never for a one-off request.", parameters: { type: "object", properties: { text: { type: "string", description: "The preference, in the user's words, at most 300 characters." } }, required: ["text"], additionalProperties: false } },
   { name: "plugins.enable", description: "Restart a plugin Jarvis gave up on after it failed, only when the user asks for it.", parameters: { type: "object", properties: { plugin: { type: "string", description: "The plugin's name, as the user says it." } }, required: ["plugin"], additionalProperties: false } },
   { name: "connections.link", description: "Link an account: the user confirms.", parameters: { type: "object", properties: { account: { type: "string", enum: ["gmail", "google_calendar", "google_drive", "google_sheets", "google_docs", "google_slides"] } }, required: ["account"] } },

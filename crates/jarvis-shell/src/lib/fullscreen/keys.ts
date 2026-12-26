@@ -53,6 +53,18 @@ export function startsPushToTalk(event: Pick<KeyboardEvent, "key" | "ctrlKey" | 
 }
 
 /**
+ * Whether a key press switches the minimal view: Ctrl+E, Cmd+E on macOS.
+ * Never with Alt: AltGr+E, which Windows reads as Ctrl+Alt, types « € ».
+ */
+export function togglesMinimalView(
+  event: Pick<KeyboardEvent, "key" | "ctrlKey" | "altKey" | "metaKey" | "shiftKey">,
+  system: KeySystem,
+): boolean {
+  if (event.key.toLowerCase() !== "e" || event.altKey || event.shiftKey) return false;
+  return system === "macos" ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey;
+}
+
+/**
  * The hints of the help, in order: the active global shortcuts, then the
  * window's keys. The microphone cut, neither Space nor the wake shortcut
  * opens it; in push to talk, only Space does.
@@ -66,5 +78,7 @@ export function keyHints(
   const global = (shortcuts ?? [])
     .filter((s) => s.state === "active" && (wakes || s.action !== "wake"))
     .map((s) => ({ keys: keyLabels(s.keys, system), action: texts.keys.actions[s.action] }));
-  return [...global, ...(mode === "muted" ? [] : [texts.keys.ptt]), texts.keys.type, texts.keys.reduce];
+  const command = system === "macos" ? texts.keys.superKey.macos : texts.keys.names.Control;
+  const minimal = { keys: [command, "E"], action: texts.keys.minimalView };
+  return [...global, ...(mode === "muted" ? [] : [texts.keys.ptt]), texts.keys.type, minimal, texts.keys.reduce];
 }

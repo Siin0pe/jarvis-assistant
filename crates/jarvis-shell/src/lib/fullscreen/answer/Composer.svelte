@@ -10,7 +10,9 @@
   // then pauses listening and keeps the conversation (ADR-0127); with no
   // answer to cut, the same button is named for the pause. While
   // the model cannot answer, the field and its buttons are disabled: the
-  // core would refuse the request.
+  // core would refuse the request. The minimal view has no « Écrire » nor
+  // « Pause »: typing still opens the field, and « Arrêter » shows while there
+  // is an answer to cut.
   import { tick, untrack } from "svelte";
   import type { Send } from "../../bridge/send";
   import type { CommandOutcome } from "../../protocol/CommandOutcome";
@@ -31,6 +33,8 @@
     ready,
     draft: initialDraft,
     attached = [],
+    minimal = false,
+    onfocuslost,
   }: {
     turn: TurnView | null;
     /** Whether Jarvis's voice sounds, which can outlast the turn. */
@@ -44,6 +48,10 @@
     draft?: string;
     /** The files of that text (the demo's). */
     attached?: readonly string[];
+    /** Whether the minimal view is on. */
+    minimal?: boolean;
+    /** Takes the focus when none of the entry's controls is left to hold it. */
+    onfocuslost?: () => void;
   } = $props();
 
   let open = $state(untrack(() => initialDraft !== undefined));
@@ -64,6 +72,8 @@
   const answering = $derived(isRunning(turn) || speaking);
   const busy = $derived(sending || choosing);
   const empty = $derived(draft.trim() === "" && files.length === 0);
+  /** Whether that button shows. */
+  const stoppable = $derived(answering || (listening && !minimal));
   const id = $props.id();
 
   /** What the field has on one line and on several. */
@@ -93,7 +103,12 @@
     open = false;
     clear();
     await tick();
-    opener?.focus();
+    keepFocus(opener);
+  }
+
+  function keepFocus(control: HTMLElement | null | undefined): void {
+    if (control) control.focus();
+    else onfocuslost?.();
   }
 
   function clear(): void {
@@ -214,12 +229,12 @@
     await run({ type: "conversation.suspend" });
   }
 
-  // The button goes once Jarvis is silent and paused: the focus it held
-  // goes to the entry, not to `<body>`.
+  // The button goes once Jarvis is silent and paused, or in the minimal view
+  // once silent: the focus it held goes to the entry, not to `<body>`.
   $effect.pre(() => {
-    if (answering || listening || suspender === undefined) return;
+    if (stoppable || suspender === undefined) return;
     if (document.activeElement !== suspender) return;
-    void tick().then(() => (field ?? opener)?.focus());
+    void tick().then(() => keepFocus(field ?? opener));
   });
 
   /** Sends `command`; the outcome when the core took it, else `null` with the reason shown. */
@@ -270,12 +285,12 @@
         {texts.entry.send}
       </Button>
     </form>
-  {:else}
+  {:else if !minimal}
     <button type="button" class="open" bind:this={opener} disabled={!ready} onclick={() => void openWith("")}>
       {texts.entry.open}
     </button>
   {/if}
-  {#if answering || listening}
+  {#if stoppable}
     <Button
       size="compact"
       variant={answering ? "danger" : "secondary"}

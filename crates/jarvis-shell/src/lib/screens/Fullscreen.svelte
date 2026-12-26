@@ -11,6 +11,11 @@
   // pile up at the top right, with their buttons, and a downloaded update's
   // with them; while it waits, the gear leads to « Mises à jour ». Beside the
   // keyboard entry, a button cuts Jarvis's voice and restores it.
+  // The minimal view (`display.minimalView`, Ctrl+E) keeps the orb, the
+  // request and the answer, with what asks for the user: the card, the
+  // messages, the model's state, a microphone that is cut, missing or failed.
+  // The functions' windows and the recent exchanges are hidden, never
+  // unmounted, and the answer and the draft stay as they are: nothing is lost.
   import { onDestroy, type Snippet, untrack } from "svelte";
   import Approval from "../approval/Approval.svelte";
   import { send as coreSend, type Send } from "../bridge/send";
@@ -45,7 +50,7 @@
   import NoticeStack from "../notices/NoticeStack.svelte";
   import { noticeVersion, readyVersion, storedClosedVersion } from "../notices/update";
   import { currentKeySystem } from "../platform";
-  import { keyHints, startsPushToTalk } from "../fullscreen/keys";
+  import { keyHints, startsPushToTalk, togglesMinimalView } from "../fullscreen/keys";
   import { pushToTalk } from "../fullscreen/microphone/hold";
   import Microphone from "../fullscreen/microphone/Microphone.svelte";
   import type { Navigator } from "../nav/navigator.svelte";
@@ -53,6 +58,7 @@
   import type { EventEnvelope } from "../protocol/EventEnvelope";
   import type { PluginId } from "../protocol/PluginId";
   import type { PluginInfo } from "../protocol/PluginInfo";
+  import { DisplayChoice } from "../settings/display.svelte";
   import { isRunning } from "../stores/hud";
   import type { HudStore } from "../stores/hud.svelte";
   import { processorName } from "./journey/machine";
@@ -119,6 +125,46 @@
   function onpttkeyup(event: KeyboardEvent): void {
     if (event.key === " ") hold.release();
   }
+
+  const display = new DisplayChoice(
+    (command) => (send ?? coreSend)(command),
+    () => store?.state.settings ?? null,
+  );
+  const minimal = $derived(display.shown?.minimalView === true);
+  /** The minimal view shows the microphone only when nobody would hear. */
+  const micShown = $derived(
+    !minimal || voiceMode === "muted" || store?.state.voice?.state === "no_device" || store?.state.voice?.state === "failed",
+  );
+
+  // A refusal is about the view it was asked on.
+  $effect(() => {
+    void minimal;
+    display.problem = null;
+  });
+
+  function toggleMinimal(): void {
+    void display.choose("minimalView", { minimalView: !minimal });
+  }
+
+  function onkeydown(event: KeyboardEvent): void {
+    if (event.defaultPrevented || !togglesMinimalView(event, system)) return onpttkeydown(event);
+    event.preventDefault();
+    if (!event.repeat) toggleMinimal();
+  }
+
+  /** The hidden heading, where a screen reader landed. */
+  function focusHeading(): void {
+    root?.querySelector<HTMLElement>("h1")?.focus();
+  }
+
+  // What the view hides or drops may hold the focus.
+  $effect(() => {
+    void voiceMode;
+    void micShown;
+    if (!minimal) return;
+    const held = document.activeElement;
+    if (held === null || held === document.body || !held.isConnected || held.closest("[hidden]")) focusHeading();
+  });
 
   // Another screen may come while the key is held (`ui.show`, Escape): its
   // release would never be seen, the microphone left in push to talk.
@@ -252,7 +298,7 @@
   let exchangesOverActivity = $state(false);
 </script>
 
-<svelte:window onkeydown={onpttkeydown} onkeyup={onpttkeyup} onblur={hold.release} />
+<svelte:window {onkeydown} onkeyup={onpttkeyup} onblur={hold.release} />
 
 <div
   class="fullscreen"
@@ -270,6 +316,7 @@
         panelTop={panelsTop}
         panelMaxHeight={panelsMaxHeight}
         hideActivity={exchangesOverActivity}
+        hidePanels={minimal}
         narrowCore={smallCore}
       />
     </div>
@@ -283,6 +330,9 @@
     onhistory={() => nav.open({ name: "history" })}
     onreduce={() => void nav.reduce()}
     {hints}
+    onminimal={store === null ? undefined : toggleMinimal}
+    {minimal}
+    problem={display.problem?.text ?? null}
     {updateReady}
     {upcoming}
   />
@@ -303,6 +353,7 @@
       activityShown={hasActivity}
       {narrow}
       column={smallCore === null ? undefined : NARROW_PANELS}
+      hidden={minimal}
       topPx={exchangesTop}
       maxHeightPx={exchangesMaxHeight}
       onhistory={() => nav.open({ name: "history" })}
@@ -310,7 +361,7 @@
     />
   {/if}
 
-  <div class="side {side}" aria-busy={loading}>
+  <div class="side {side}" aria-busy={loading} hidden={minimal}>
     <FunctionBar {side} {entries} {active} open={windows.map((w) => w.id)} ontoggle={toggle} />
   </div>
 
@@ -321,7 +372,7 @@
   </div>
 
   {#each shown as open (open.id)}
-    <div class="window" style:z-index={stack.indexOf(open.id) + 1}>
+    <div class="window" style:z-index={stack.indexOf(open.id) + 1} hidden={minimal}>
       <FunctionWindow
         plugin={open.plugin}
         at={open.at}
@@ -360,7 +411,7 @@
   {/if}
 
   <footer class="text-caption">
-    {#if showTelemetry}
+    {#if showTelemetry && !minimal}
       <Telemetry tick={hud?.telemetry ?? null} history={hud?.history ?? []} {processor} {lang} />
     {:else}
       <span></span>
@@ -368,7 +419,10 @@
     {#if store !== null}
       <div class="entry">
         {#if voiceMode !== null && hud?.settings}
-          <Microphone mode={voiceMode} coreMode={mode} voice={hud.voice} send={send ?? coreSend} {hold} />
+          <!-- Hidden, not unmounted: its held button releases Space's hold when it goes. -->
+          <div hidden={!micShown}>
+            <Microphone mode={voiceMode} coreMode={mode} voice={hud.voice} send={send ?? coreSend} {hold} />
+          </div>
         {/if}
         <!-- Typing waits for the bridge to show what it starts. -->
         <Composer
@@ -379,13 +433,15 @@
           ready={canAnswer(hud?.model ?? null)}
           {draft}
           {attached}
+          {minimal}
+          onfocuslost={focusHeading}
         />
       </div>
     {:else}
       <span></span>
     {/if}
     <!-- Nothing until the core said whether it answers aloud. -->
-    {#if hud !== null && hud.voiceOutput !== null}
+    {#if !minimal && hud !== null && hud.voiceOutput !== null}
       <VoiceOutput on={hud.voiceOutput} send={send ?? coreSend} />
     {:else}
       <span></span>

@@ -60,6 +60,9 @@ export const chrome = {
     history: "Historique",
     /** The corner's way to the orb, as Escape does. */
     reduce: "Réduire en orbe",
+    /** The full screen's corner button: only the orb and the words, and back. */
+    minimalView: "Vue épurée",
+    showAll: "Tout afficher",
     /** The full screen's help: the keys, behind a small corner button. */
     help: "Aide",
     /** The reduced window's button, read by a screen reader. */
@@ -76,6 +79,8 @@ export const chrome = {
     type: { keys: ["A…Z"], action: "Écrire une demande" },
     /** Escape reduces the window to the orb (the tray's « Passer en mode orbe »). */
     reduce: { keys: ["Échap"], action: "Passer en mode orbe" },
+    /** Ctrl+E (Cmd+E on macOS), in the window. */
+    minimalView: "Passer à la vue épurée",
     /** What each global shortcut does, beside its keys. */
     actions: {
       wake: "M'appeler",

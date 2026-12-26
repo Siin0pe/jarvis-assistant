@@ -134,7 +134,7 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0128](ADR-0128-models-in-a-chosen-folder.md) | The models can live in `<chosen>/Jarvis/models` through `modelsFolder` in `config.toml`, guarded like the data folder even absent, a missing disk starts without creating or downloading, and the Windows uninstaller removes only its own `Jarvis\models` | Proposed |
 | [0129](ADR-0129-first-launch-models-folder.md) | The first launch opens on a folder step that shows the models folder, its disk, its free space and the needed bytes; no download starts until it is left, and a chosen folder is checked, recorded and applied by a clean restart | Proposed |
 | [0134](ADR-0134-account-linked-for-a-request.md) | With no mailbox or agenda linked, the model offers it with `connections.link`; the user confirms on a card and signs in in the browser, the turn waits, then goes on with the request | Proposed |
-| [0136](ADR-0136-display-settings.md) | « Affichage » sets the main window's mode (full screen, borderless, windowed), its screen, which the orb follows, and the resolution Jarvis is drawn for, the system's never changed; a corner button reduces Jarvis to the orb | Proposed |
+| [0136](ADR-0136-display-settings.md) | « Affichage » sets the main window's mode (full screen, borderless, windowed), its screen, which the orb follows, and the resolution Jarvis is drawn for, the system's never changed; a corner button reduces Jarvis to the orb; a recorded minimal view leaves the orb and the words | Proposed |
 | [0137](ADR-0137-one-crate-for-the-computer.md) | `jarvis-desktop`: the battery, the volume and the applications, the same on Windows, Linux and macOS, the system chosen once | Proposed |
 | [0138](ADR-0138-team-plugins-installed-afterwards.md) | The team's plugins may be installed afterwards: packages per system, a signed list on the `plugins` prerelease, published by a `plugins-v*` tag | Proposed |
 | [0139](ADR-0139-notes-plugin.md) | `jarvis.notes` keeps the user's notes on the computer, apart from reminders and memory: five tools, ids never given twice, a removal asked on a card that names the note, and the choice between note, reminder and memory said in the tools' descriptions | Proposed |
@@ -160,6 +160,7 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0161](ADR-0161-permissions-on-whole-tools-only.md) | A permission is a tool's, never one value's: an older `deny` on a value reads as « Jamais » on the tool, an `allow` on a value is ignored, both announced at start | Proposed, supersedes 0058 |
 | [0162](ADR-0162-mail-plugin-for-other-providers.md) | `jarvis.mail` comes back reduced (list, thread, send over IMAP and SMTP) for providers that take a password; every mail sent is asked each time and held to the guards of a connection; a Gmail never linked gives way to it | Proposed, supersedes parts of 0085 and 0084 |
 | [0163](ADR-0163-hud-visual-signature.md) | The HUD's one visual signature is the chamfer, its panels are opaque, its text has seven sizes and its spacing a 4 px grid | Proposed |
+| [0164](ADR-0164-dependency-checks.md) | Unused dependencies, a feature that does not build alone and a crate locked in two series fail the CI | Accepted |
 
 ## Template
 
