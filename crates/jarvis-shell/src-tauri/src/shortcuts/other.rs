@@ -1,6 +1,6 @@
 //! Windows and macOS: every session has global shortcuts.
 
-use super::contract::SessionKeys;
+use super::ports::SessionKeys;
 
 /// A session that is not Linux's.
 pub(super) struct SystemSession;

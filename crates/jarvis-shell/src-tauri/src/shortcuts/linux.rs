@@ -6,7 +6,7 @@
 
 use std::ffi::OsStr;
 
-use super::contract::SessionKeys;
+use super::ports::SessionKeys;
 
 /// Linux's session.
 pub(super) struct SystemSession;

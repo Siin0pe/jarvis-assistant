@@ -5,9 +5,8 @@ use anyhow::{Context, bail};
 use tauri::{AppHandle, Runtime};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 
-use super::contract::SessionKeys;
 use super::keys::Keys;
-use super::ports::{GlobalKeys, OnPress};
+use super::ports::{GlobalKeys, OnPress, SessionKeys};
 use super::system::SystemSession;
 
 /// The plugin, added to the application.

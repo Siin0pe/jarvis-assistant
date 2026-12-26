@@ -25,7 +25,6 @@ use jarvis_protocol::{
 use parking_lot::Mutex;
 
 mod bindings;
-mod contract;
 #[cfg(test)]
 mod fake;
 mod keys;
