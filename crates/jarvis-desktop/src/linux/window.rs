@@ -2,7 +2,7 @@
 
 use crate::contract::WindowManager;
 use crate::error::DesktopError;
-use crate::window::{Arrangement, CloseOutcome, Window};
+use crate::window::{Arrangement, CloseOutcome, RaiseOutcome, Window};
 
 /// What is missing here when listing or raising.
 const WINDOWS: &str = "the list of open windows";
@@ -18,7 +18,7 @@ impl WindowManager for SystemWindows {
         Err(DesktopError::Unavailable(WINDOWS))
     }
 
-    fn raise(&self, _window: &Window) -> Result<(), DesktopError> {
+    fn raise(&self, _window: &Window) -> Result<RaiseOutcome, DesktopError> {
         Err(DesktopError::Unavailable(WINDOWS))
     }
 

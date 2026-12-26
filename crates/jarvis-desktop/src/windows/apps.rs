@@ -7,6 +7,7 @@ use std::path::Path;
 use known_folders::{KnownFolder, get_known_folder_path};
 
 use super::store;
+use super::window::let_the_next_one_in_front;
 use crate::apps::{APPS_MAX, App};
 use crate::contract::AppCatalogue;
 use crate::error::DesktopError;
@@ -47,6 +48,7 @@ impl AppCatalogue for SystemApps {
     }
 
     fn open(&self, app: &App) -> io::Result<()> {
+        let_the_next_one_in_front();
         store::id_of(&app.shortcut).map_or_else(
             || open::that_detached(&app.shortcut),
             |id| store::start(id).map_err(io::Error::other),
