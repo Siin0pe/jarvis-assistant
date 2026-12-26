@@ -24,6 +24,7 @@ mod execute;
 mod mail;
 mod parts;
 mod plan;
+mod repeat;
 mod retry;
 mod said;
 mod stop;
@@ -36,6 +37,7 @@ use deferred::Deferred;
 use mail::MailWork;
 pub(crate) use parts::Parts;
 use plan::{Calls, Within, run_plan};
+use repeat::Repeats;
 use retry::{Next, Retry};
 use said::StepText;
 use stop::{Stop, emit};
@@ -103,6 +105,23 @@ fn failed(error: String, usage: Option<TokenUsage>) -> EngineEvent {
     }
 }
 
+/// One new try per turn for an answer with a malformed call (spec §6.2), then
+/// the turn fails.
+fn retry_malformed(
+    retried: &mut bool,
+    retry: &mut Retry,
+    request: &mut ChatRequest,
+    model_ids: Vec<String>,
+    read: Vec<Result<ToolCall, String>>,
+) -> Result<(), Stop> {
+    if std::mem::replace(retried, true) {
+        return Err(malformed_twice(&read));
+    }
+    retry.note_calls(Calls::NotAllDone);
+    request.messages.extend(not_run(model_ids, read));
+    Ok(())
+}
+
 /// The turn's failure when the model's tool calls are malformed again.
 fn malformed_twice(read: &[Result<ToolCall, String>]) -> Stop {
     let problems: Vec<&str> = read
@@ -140,6 +159,7 @@ async fn turn(
     // The tools whose results, text from outside, the model has read in
     // this turn (ADR-0030).
     let mut untrusted_sources = Vec::new();
+    let mut repeats = Repeats::default();
     for _ in 0..MAX_STEPS {
         let size = context.profile.ctx_size;
         let kept = make_room(&mut request, &mut history_turns, with_tools, &retry, size)?;
@@ -207,16 +227,17 @@ async fn turn(
             if let Some(quiet) = outcome.quiet {
                 return ending::end_quietly(quiet, context, said, cancel, events).await;
             }
+            if repeats.note(aside.counted, &outcome.done, &aside.loading) {
+                break;
+            }
             continue;
         }
-        // One new try per turn (spec §6.2), then the turn fails.
-        if std::mem::replace(&mut retried, true) {
-            return Err(malformed_twice(&read));
-        }
-        retry.note_calls(Calls::NotAllDone);
-        request.messages.extend(not_run(model_ids, read));
+        retry_malformed(&mut retried, &mut retry, &mut request, model_ids, read)?;
     }
 
+    request
+        .messages
+        .push(user_line(repeats.last_ask().to_owned()));
     let usage_end =
         finish_turn(parts, request, history_turns, budget, lang, cancel, events).await?;
     *usage = usage_end.or(*usage);
@@ -234,15 +255,18 @@ fn make_room(
     retry: &Retry,
     ctx_size: u32,
 ) -> Result<usize, Stop> {
-    let line = retry
-        .second_try_line()
-        .map(|text| ChatMessage::User(vec![ToolContent::Text { text }]));
+    let line = retry.second_try_line().map(user_line);
     let added = usize::from(line.is_some());
     request.messages.extend(line);
     // The turn grows with its tool results.
     prompt::bound(&mut request.messages, history_turns, with_tools);
     prompt::fits(&request.messages, &request.tools, ctx_size).map_err(Stop::ContextFull)?;
     Ok(request.messages.len() - added)
+}
+
+/// A line of the core's, given to the model as a message of the user's.
+fn user_line(text: String) -> ChatMessage {
+    ChatMessage::User(vec![ToolContent::Text { text }])
 }
 
 /// Each call the model `requested`, read, or what is wrong with it. An id it
@@ -261,11 +285,15 @@ fn read_calls(
 
 /// The calls of one answer, those that must not run answered instead.
 struct SetAside {
+    /// The answer's calls as `repeat.rs` counts them, those set aside too.
+    counted: Vec<repeat::Tried>,
     calls: Vec<(String, ToolCall)>,
     answers: Vec<ChatMessage>,
     /// Whether a call is left to run or to load: one that never ran backs no
     /// claim.
     acted: bool,
+    /// The calls held until their tool is loaded, to be asked again.
+    loading: Vec<String>,
     /// Whether one asked to link an account linked since the turn began, or
     /// in it: that account's tools join the turn.
     already_linked: bool,
@@ -283,6 +311,7 @@ fn set_aside(
     messages: &[ChatMessage],
     reader: &CallReader<'_>,
 ) -> SetAside {
+    let counted = repeat::tries(&calls);
     let (calls, mut answers) = given::split(calls, messages);
     let linkable = parts.connections_tool.linkable();
     let (calls, linked) = account_tool::split_linked(calls, &linkable, reader.serves_mail());
@@ -292,15 +321,18 @@ fn set_aside(
     let acted = !calls.is_empty();
     let set_aside_one = !answers.is_empty();
     // A deferred tool called without loading it is loaded, not run.
-    let (calls, mut held, cannot_load) = deferred.hold(calls);
+    let (calls, mut held, loading) = deferred.hold(calls);
+    let cannot_load = held.len() > loading.len();
     held.append(&mut answers);
     if set_aside_one || cannot_load {
         retry.note_calls(Calls::NotAllDone);
     }
     SetAside {
+        counted,
         calls,
         answers: held,
         acted,
+        loading,
         already_linked,
     }
 }
@@ -400,8 +432,8 @@ async fn correct_mail(
     }
 }
 
-/// After twelve steps, the model says what it did and what is left,
-/// without tools; returns how its answer finished.
+/// After twelve steps, or a call repeated for nothing, the model says what it
+/// did and what is left, without tools; returns how its answer finished.
 async fn wrap_up(
     parts: &Parts,
     mut request: ChatRequest,
@@ -411,11 +443,6 @@ async fn wrap_up(
     events: &mpsc::Sender<EngineEvent>,
 ) -> Result<ChatFinish, Stop> {
     request.tools.clear();
-    request
-        .messages
-        .push(ChatMessage::User(vec![ToolContent::Text {
-            text: prompt::WRAP_UP.to_owned(),
-        }]));
     // No tool is sent with this one.
     prompt::bound(&mut request.messages, &mut history_turns, budget);
     // An open step is never cut.
