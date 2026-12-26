@@ -3,7 +3,7 @@
 
 use std::fs;
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use jarvis_protocol::{
     Bytes, ModelsFolderDestination, ModelsFolderError, ModelsFolderFailure, ModelsFolderInfo,
@@ -11,16 +11,17 @@ use jarvis_protocol::{
 
 use crate::space::{FreeSpace, RESERVE};
 
+use super::folders::{CurrentFolder, DefaultFolder, Destination};
 use super::io::{Tree, failure_io, folder, inside, label, resolve_path, same_path, target, tree};
 
 pub(super) fn info(
-    current: &Path,
-    default: &Path,
+    current: &CurrentFolder,
+    default: &DefaultFolder,
     free_space: &FreeSpace,
 ) -> Result<ModelsFolderInfo, ModelsFolderError> {
-    let folder = label(current);
-    let is_default = same_path(&resolve_path(current), &resolve_path(default));
-    match tree(current)? {
+    let folder = label(current.path());
+    let is_default = same_path(&resolve_path(current.path()), &resolve_path(default.path()));
+    match tree(current.path())? {
         None => Ok(ModelsFolderInfo {
             folder,
             size_bytes: Bytes::new(0),
@@ -31,7 +32,7 @@ pub(super) fn info(
         Some(tree) => Ok(ModelsFolderInfo {
             folder,
             size_bytes: Bytes::new(tree.total),
-            free_bytes: free_space(current).map(Bytes::new),
+            free_bytes: free_space(current.path()).map(Bytes::new),
             present: true,
             is_default,
         }),
@@ -39,13 +40,13 @@ pub(super) fn info(
 }
 
 pub(super) fn check(
-    current: &Path,
-    default: &Path,
+    current: &CurrentFolder,
+    default: &DefaultFolder,
     forbidden: &[PathBuf],
     free_space: &FreeSpace,
     chosen: Option<&str>,
 ) -> ModelsFolderDestination {
-    let source = match tree(current) {
+    let source = match tree(current.path()) {
         Ok(source) => source,
         Err(error) => {
             return refused(chosen, default, Bytes::new(0), None, error.failure);
@@ -60,7 +61,7 @@ pub(super) fn check(
             failure: Some(ModelsFolderFailure::Invalid),
         };
     };
-    let folder = label(&target);
+    let folder = label(target.path());
     let missing = source.as_ref().map_or(0, |tree| tree.missing_from(&target));
     let needed = Bytes::new(missing);
     match validate(
@@ -89,7 +90,7 @@ pub(super) fn check(
 
 fn refused(
     chosen: Option<&str>,
-    default: &Path,
+    default: &DefaultFolder,
     needed: Bytes,
     free: Option<Bytes>,
     failure: ModelsFolderFailure,
@@ -97,7 +98,7 @@ fn refused(
     ModelsFolderDestination {
         folder: match chosen {
             Some(chosen) => chosen.to_owned(),
-            None => label(default),
+            None => label(default.path()),
         },
         needed_bytes: needed,
         free_bytes: free,
@@ -108,20 +109,20 @@ fn refused(
 /// Checks the destination, with room for the `missing` bytes to copy, and
 /// returns its free space when known.
 pub(super) fn validate(
-    current: &Path,
-    target: &Path,
+    current: &CurrentFolder,
+    target: &Destination,
     chosen: bool,
     forbidden: &[PathBuf],
     free_space: &FreeSpace,
     missing: u64,
     source: Option<&Tree>,
 ) -> Result<Option<u64>, ModelsFolderError> {
-    let canonical_target = resolve_path(target);
-    let canonical_current = resolve_path(current);
+    let canonical_target = resolve_path(target.path());
+    let canonical_current = resolve_path(current.path());
     if same_path(&canonical_target, &canonical_current) {
         return Err(ModelsFolderError::new(
             ModelsFolderFailure::Current,
-            format!("{} is the models folder in use", target.display()),
+            format!("{} is the models folder in use", target.path().display()),
         ));
     }
     if inside(&canonical_target, &canonical_current)
@@ -129,7 +130,7 @@ pub(super) fn validate(
     {
         return Err(ModelsFolderError::new(
             ModelsFolderFailure::Protected,
-            format!("{} overlaps the models folder in use", target.display()),
+            format!("{} overlaps the models folder in use", target.path().display()),
         ));
     }
     if chosen
@@ -140,7 +141,7 @@ pub(super) fn validate(
     {
         return Err(ModelsFolderError::new(
             ModelsFolderFailure::Protected,
-            format!("{} is inside a folder Jarvis guards", target.display()),
+            format!("{} is inside a folder Jarvis guards", target.path().display()),
         ));
     }
     let probe = existing_ancestor(target)?;
@@ -172,28 +173,29 @@ pub(super) fn validate(
         ));
     }
     if let Some(source) = source
-        && fs::symlink_metadata(target).is_ok()
+        && fs::symlink_metadata(target.path()).is_ok()
     {
         check_existing(target, source)?;
     }
     Ok(free)
 }
 
-fn check_existing(target: &Path, source: &Tree) -> Result<(), ModelsFolderError> {
-    let destination = tree(target)?.ok_or_else(|| folder(target, "the destination went away"))?;
+fn check_existing(target: &Destination, source: &Tree) -> Result<(), ModelsFolderError> {
+    let destination = tree(target.path())?
+        .ok_or_else(|| folder(target.path(), "the destination went away"))?;
     for entry in &source.entries {
-        let path = target.join(&entry.relative);
-        if let Ok(meta) = fs::symlink_metadata(&path) {
+        let file = target.file(&entry.relative);
+        if let Ok(meta) = fs::symlink_metadata(file.path()) {
             if meta.file_type().is_symlink() {
                 return Err(ModelsFolderError::new(
                     ModelsFolderFailure::Symlink,
-                    format!("{} is a symbolic link", path.display()),
+                    format!("{} is a symbolic link", file.path().display()),
                 ));
             }
             if !meta.is_file() {
                 return Err(ModelsFolderError::new(
                     ModelsFolderFailure::Conflict,
-                    format!("{} is not a file", path.display()),
+                    format!("{} is not a file", file.path().display()),
                 ));
             }
         }
@@ -205,14 +207,14 @@ fn check_existing(target: &Path, source: &Tree) -> Result<(), ModelsFolderError>
         {
             return Err(ModelsFolderError::new(
                 ModelsFolderFailure::Conflict,
-                format!("{} differs in size", path.display()),
+                format!("{} differs in size", file.path().display()),
             ));
         }
         for parent in entry.relative.ancestors().skip(1) {
             if parent.is_empty() {
                 continue;
             }
-            let path = target.join(parent);
+            let path = target.path().join(parent);
             if let Ok(meta) = fs::symlink_metadata(&path)
                 && (!meta.is_dir() || meta.file_type().is_symlink())
             {
@@ -226,8 +228,8 @@ fn check_existing(target: &Path, source: &Tree) -> Result<(), ModelsFolderError>
     Ok(())
 }
 
-fn existing_ancestor(target: &Path) -> Result<PathBuf, ModelsFolderError> {
-    for ancestor in target.ancestors() {
+fn existing_ancestor(target: &Destination) -> Result<PathBuf, ModelsFolderError> {
+    for ancestor in target.path().ancestors() {
         match fs::symlink_metadata(ancestor) {
             Ok(meta) if meta.is_dir() => return Ok(ancestor.to_path_buf()),
             Ok(meta) if meta.file_type().is_symlink() => {
@@ -246,5 +248,8 @@ fn existing_ancestor(target: &Path) -> Result<PathBuf, ModelsFolderError> {
             Err(err) => return Err(failure_io(ancestor, &err)),
         }
     }
-    Err(folder(target, "no existing folder above the destination"))
+    Err(folder(
+        target.path(),
+        "no existing folder above the destination",
+    ))
 }

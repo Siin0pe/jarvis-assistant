@@ -182,6 +182,37 @@ impl<'de> Deserialize<'de> for ModelsPath {
     }
 }
 
+/// The models folder a move left behind (`previousModelsFolder` in
+/// `config.toml`, ADR-0128), and the only folder [`ModelsRelocation::cleanup`]
+/// may delete files from.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct PreviousModelsFolder(ModelsPath);
+
+impl PreviousModelsFolder {
+    /// Reads `text` as a previous models folder: an absolute path ending in
+    /// `models`, without `..`.
+    ///
+    /// # Errors
+    ///
+    /// An `invalid value` message naming the rule `text` breaks.
+    pub fn parse(text: &str) -> std::result::Result<Self, &'static str> {
+        ModelsPath::parse(text).map(Self)
+    }
+
+    /// The path.
+    #[must_use]
+    pub fn path(&self) -> &Path {
+        self.0.path()
+    }
+
+    /// The path as text with this system's separator.
+    #[must_use]
+    pub fn text(&self) -> String {
+        self.0.text()
+    }
+}
+
 /// A path as text with this system's separator, as the Windows uninstaller
 /// reads it (`\` on Windows).
 fn path_text(path: &Path) -> String {
@@ -431,7 +462,7 @@ pub trait ModelsRelocation: Send + Sync {
     ///
     /// [`ModelsFolderFailure::Folder`] when the disk of `previous` is absent
     /// or it cannot be read or cleaned; the caller keeps the key to try again.
-    async fn cleanup(&self, previous: &str) -> Result<(), ModelsFolderError>;
+    async fn cleanup(&self, previous: &PreviousModelsFolder) -> Result<(), ModelsFolderError>;
 }
 
 #[cfg(test)]
