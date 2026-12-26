@@ -59,14 +59,14 @@
 {/if}
 
 <style>
-  /* Under the header, on the left: the notices pile up on the right, the
-     approval card waits at the bottom right. */
+  /* Under the header, on the left, past the function bar and short of the
+     core: the notices pile up on the right, the approval card waits at the
+     bottom right. */
   .question {
     position: fixed;
-    left: var(--space-48);
+    left: calc(var(--space-24) + var(--space-64));
     top: 120px;
-    width: 360px;
-    max-width: calc(100% - 2 * var(--space-48));
+    width: min(360px, calc(50% - 192px));
   }
 
   p {

@@ -11,15 +11,15 @@ The mockups frame the same cards in two ways, corner brackets and cut corners, a
 ## Decision
 
 1. **The signature is the chamfer.** A framed surface takes `.chamfered` (`design/base.css`): a hairline and two cut corners, drawn on `::before` and `::after`. There are no brackets.
-2. **A panel is opaque**, in `--color-surface`. The approval card, the messages, the reply bubble, the orb's menu, the header's help, the waiting screen and a function's window stay on `--color-scrim`; the Office side card and the start-up question take the frame's ground.
+2. **A panel is opaque**, in `--color-surface`, as are the approval card and a function's window, which cover text. The messages, the reply bubble, the orb's menu, the header's help and the waiting screen stay on `--color-scrim`; the Office side card and the start-up question take the frame's ground.
 3. **Seven text sizes** (12, 14, 16, 20, 28, 44, 57 px) and **eight spaces** on a 4 px grid (4, 8, 12, 16, 24, 32, 48, 64 px), held by `design/scale.test.ts`.
 
 This departs from the mockups, which still give colors, shapes and motion.
 
 ## Consequences
 
-- Below 1296 px of width, Sources and Activity cover the outer rings of the central core instead of showing them through.
-- At 960 × 600 those two panels have 82 px and scroll past it.
+- From 1,152 to 1,296 px of width, Sources and Activity cover the outer rings of the central core instead of showing them through. Under 1,152 px, the panels keep their text size, narrow to 264 px past the function bar, and the core shrinks to fit between them.
+- Under 720 px of height, the answer shows two lines, so the panels have 160 px at 960 × 600; past it they scroll inside their frame.
 - The full screen writes an answer at 28 px (20 px when long) and keeps 337 px under the core, which is drawn a little smaller.
 
 ## Considered and rejected

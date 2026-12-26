@@ -18,14 +18,24 @@
   {#if title}
     <svelte:element this={`h${level}`} id={titleId} class="title text-section">{title}</svelte:element>
   {/if}
-  {@render children()}
+  <div class="content">
+    {@render children()}
+  </div>
 </section>
 
 <style>
   .panel {
     position: relative;
     box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
     padding: var(--space-12) var(--space-16);
+  }
+
+  /* Scrolls under the title when the panel's room is capped. */
+  .content {
+    min-height: 0;
+    overflow: hidden auto;
   }
 
   .title {

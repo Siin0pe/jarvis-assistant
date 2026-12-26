@@ -30,11 +30,14 @@
     turn,
     clock,
     reducedMotion = false,
+    lines = ANSWER_LINES,
   }: {
     turn: TurnView | null;
     clock: Clock;
     /** The core's `reducedMotion` setting; the system's preference also counts (ENF-07). */
     reducedMotion?: boolean;
+    /** The answer's lines at 28 px before it scrolls (`size.ts`). */
+    lines?: number;
   } = $props();
 
   // The clock of a window does not change: read once.
@@ -55,7 +58,7 @@
   // Words before this one have faded in: they are drawn once and left alone.
   const settled = $derived(still ? count : shownCount(schedule.times, frame.now - WORD_FADE_MS));
   const lastAt = $derived(still ? null : (schedule.times.at(-1) ?? null));
-  const size = $derived(answerSize(words));
+  const size = $derived(answerSize(words, lines));
   const running = $derived(isRunning(turn));
   // Frames only while a word is due or fading: the caret blinks in CSS, so
   // a turn waiting on a card asks for no frame (ENF-02).
@@ -156,7 +159,7 @@
   >{" "}{/snippet}
 
 {#if turn !== null}
-  <div class="conversation" style:--request-lines={REQUEST_LINES} style:--answer-lines={ANSWER_LINES}>
+  <div class="conversation" style:--request-lines={REQUEST_LINES} style:--answer-lines={lines}>
     {#if request !== null}
       <div class="frame request-frame">
         <!-- Focusable once it scrolls, so a long request scrolls with the keyboard too. -->
@@ -320,7 +323,7 @@
     --size: var(--text-title);
     --line: calc(var(--leading-answer) * var(--size));
     /* At the mockup's size, whatever the size: it never grows over the
-       footer (`stage.ts`'s `CHIPS_FROM_BOTTOM`); written smaller, more
+       footer (`stage.ts`'s `chipsFromBottom`); written smaller, more
        lines show in the same box. */
     --lines: var(--answer-lines);
     max-height: calc(var(--lines) * var(--leading-answer) * var(--text-title));

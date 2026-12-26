@@ -1,11 +1,11 @@
 // The core's layer in the full screen: drawn for the mockup's
 // 900 px, it shrinks on a lower window so the core ends above the chips,
-// which sit `CHIPS_FROM_BOTTOM` above the bottom whatever the height
+// which sit `chipsFromBottom` above the bottom
 // (`Fullscreen.svelte`). On a higher window it moves down instead, so the
 // core sits in the middle of the room between the header and the chips.
 // The bottom keeps room for a long request and a long answer,
 // each in its own box, so the core moves up a little to leave it.
-import { ANSWER_LINES, REQUEST_LINES } from "./answer/size";
+import { REQUEST_LINES, answerLines } from "./answer/size";
 import { LAYOUT } from "./links";
 
 /** The parts of the full screen's bottom, in px, from the chips down to the window's bottom. */
@@ -16,20 +16,21 @@ export const BOTTOM = {
   gap: 12,
   /** The request's box: `REQUEST_LINES` lines of 16 px (`--text-body`) at a leading of 1.5. */
   request: REQUEST_LINES * 16 * 1.5,
-  /** The answer's box: `ANSWER_LINES` lines of 28 px (`--text-title`) at a leading of 1.4. */
-  answer: ANSWER_LINES * 28 * 1.4,
+  /** One line of the answer: 28 px (`--text-title`) at a leading of 1.4. */
+  answerLine: 28 * 1.4,
   /** The footer's two lines of telemetry (60 px from the bottom), and 12 px above them. */
   footer: 60 + 12,
 } as const;
 
 /**
- * The chips' top, from the window's bottom, in px: the chips, the request's
- * box and the answer's, each scrolling past its height, the gaps
- * between them, and the footer. The boxes are `Answer.svelte`'s.
+ * The chips' top, from the bottom of a window `height` px high, in px: the
+ * chips, the request's box and the answer's, each scrolling past its height,
+ * the gaps between them, and the footer. The boxes are `Answer.svelte`'s.
  */
-export const CHIPS_FROM_BOTTOM = Math.ceil(
-  BOTTOM.chips + BOTTOM.gap + BOTTOM.request + BOTTOM.gap + BOTTOM.answer + BOTTOM.footer,
-);
+export function chipsFromBottom(height: number): number {
+  const answer = answerLines(height) * BOTTOM.answerLine;
+  return Math.ceil(BOTTOM.chips + BOTTOM.gap + BOTTOM.request + BOTTOM.gap + answer + BOTTOM.footer);
+}
 /** The space kept between the core's bottom and the chips, in px. */
 const GAP = 8;
 
@@ -45,7 +46,7 @@ const NEEDED = LAYOUT.coreTop + LAYOUT.coreSize + GAP;
 
 /** The room above the chips on a window `height` px high, or `null` before it has a height. */
 function room(height: number): number | null {
-  const above = height - CHIPS_FROM_BOTTOM;
+  const above = height - chipsFromBottom(height);
   return above > 0 ? above : null;
 }
 
@@ -87,4 +88,30 @@ export function panelMaxHeight(height: number): number | null {
   const scale = stageScale(height);
   const offset = stageOffset(height);
   return Math.max(0, (above - offset) / scale - panelTop(height));
+}
+
+/**
+ * The panels on a window too narrow for links: past the function bar (24 px
+ * from the side, 52 px wide, then 12 px), and narrower so the core keeps room.
+ */
+export const NARROW_PANELS = { margin: 88, width: 264 } as const;
+
+/** The core of a window too narrow for the panels beside it at the mockup's size. */
+export interface NarrowCore {
+  /** The core's top and its scale, on screen. */
+  top: number;
+  scale: number;
+}
+
+/**
+ * The core where the panels keep their own size: small enough to fit between
+ * them and above the chips. `null` before the window has a height.
+ */
+export function narrowCore(width: number, height: number): NarrowCore | null {
+  const above = room(height);
+  if (above === null) return null;
+  const between = width - 2 * (NARROW_PANELS.margin + NARROW_PANELS.width);
+  const scale = Math.min(stageScale(height), Math.max(0, between) / LAYOUT.coreSize);
+  const spare = Math.max(0, above - NEEDED * scale);
+  return { top: LAYOUT.coreTop * scale + spare / 2, scale };
 }
