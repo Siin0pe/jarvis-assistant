@@ -35,20 +35,20 @@ It is now 2026-12-12 19:30 (UTC+00:00) in the user's time zone, UTC.
 `;
 
 const empty = { type: "object", properties: {}, additionalProperties: false };
-const KEYS = ["language", "voiceOutput", "voiceFr", "voiceEn", "theme", "profile", "thinking", "inputDevice", "echoCancellation", "wakeWord", "pushToTalk", "wakeThreshold", "idleTimeoutMs", "followUpMs", "autoPauseMs", "quietHours", "reducedMotion", "showTelemetry", "graphics", "shortcutWake", "shortcutPause", "shortcutStop", "memory", "autoUpdateCheck", "updateChannel"];
+const KEYS = ["language", "voiceOutput", "voiceFr", "voiceEn", "theme", "profile", "thinking", "inputDevice", "echoCancellation", "recognitionModel", "screenReading", "contextSize", "graphics", "wakeWord", "pushToTalk", "idleTimeoutMs", "followUpMs", "autoPauseMs", "quietHours", "reducedMotion", "showTelemetry", "functionBar", "displayMode", "shortcutWake", "shortcutPause", "shortcutStop", "memory", "autoUpdateCheck", "updateChannel"];
 // The core's tools, in the order `tool_specs` offers them after the plugins'.
 // The core's description of settings.set (settings_tool.rs, `specs`), kept in
 // step with it; `SETTINGS_SET=<file>` replaces it to compare wordings.
 const SETTINGS_SET_DESCRIPTION = process.env.SETTINGS_SET
   ? readFileSync(process.env.SETTINGS_SET, "utf8").trim()
-  : "Change one of Jarvis's own settings, as the user asked. Never the permissions or the plugins: only the user changes those. Call it when the user asks you to change how you work: your voice on or off, the voice you speak with (voiceFr, voiceEn: an installed voice of settings.get), the theme, the thinking mode, the wake word, the language.";
+  : "Change one of your settings, never permissions or plugins (user only). Call it when the user asks to change how you work: your voice on or off, the voice you speak with (voiceFr, voiceEn: one of settings.get), your window (displayMode: fullscreen takes the whole screen, borderless, windowed; not the orb), the theme, the thinking mode, the wake word, the language.";
 // The core's description of settings.get, kept in step; `SETTINGS_GET=<file>`
 // replaces it to compare wordings.
 const SETTINGS_GET_DESCRIPTION = process.env.SETTINGS_GET
   ? readFileSync(process.env.SETTINGS_GET, "utf8").trim()
   : "Read Jarvis's own settings, the values each one allows and the installed voices and microphones. Call it before settings.set, and when the user asks what you can change, such as your voice.";
 const CORE = [
-  { name: "ui.show", description: "Open a view of the HUD: the orb, full screen, the settings or the history.", parameters: { type: "object", properties: { view: { type: "string", enum: ["orb", "fullscreen", "settings", "history"] }, page: { type: "string", description: "Settings page: functions, model, listening, permissions, updates or privacy." } }, required: ["view"], additionalProperties: false } },
+  { name: "ui.show", description: "Open a view of your own window: the orb (small and round, a bubble: it closes the large window), large (\"agrandis-toi\"), the settings or the history; back closes the settings or the history and returns to the view they were opened from. To take the whole screen, use settings.set displayMode instead. Its result says what the opened settings page holds.", parameters: { type: "object", properties: { view: { type: "string", enum: ["orb", "large", "settings", "history", "back"] }, page: { type: "string", enum: ["functions", "general", "display", "model", "listening", "updates", "privacy"], description: "Settings page: the voice and the microphone are on model, the memory on listening, the plugins on functions." } }, required: ["view"], additionalProperties: false } },
   { name: "listen.pause", description: "Stop listening and answering until the user calls « Jarvis » again; the conversation is kept. Call it when the user asks you, in any words, to be quiet, to stop answering or to stop listening.", parameters: empty },
   { name: "settings.get", description: SETTINGS_GET_DESCRIPTION, parameters: empty },
   { name: "settings.set", description: SETTINGS_SET_DESCRIPTION, parameters: { type: "object", properties: { key: { type: "string", enum: KEYS }, value: { description: "The new value, of the type settings.get gives." } }, required: ["key", "value"] } },
@@ -78,7 +78,7 @@ const askedGarage = () => said("Rappelle-moi demain à 9 heures d'appeler le gar
 const again = (request) => `${request}\n\n[Jarvis: the answers above are from earlier and may be out of date. If this request asks for what the user has now, call the tool again.]`;
 const docs = "Word: Rapport annuel.docx (C:\\Users\\me\\Documents\\Rapport annuel.docx)\nPowerPoint: Soutenance.pptx (C:\\Users\\me\\Documents\\Soutenance.pptx)\nExcel: Budget 2027.xlsx (C:\\Users\\me\\Documents\\Budget 2027.xlsx)";
 const openDocs = () => [{ role: "user", content: "Quels documents sont ouverts ?" }, ...step("office.list_open", {}, docs), { role: "assistant", content: "Tu as ouvert Rapport annuel dans Word, Soutenance dans PowerPoint et Budget 2027 dans Excel." }];
-const openWindows = () => [{ role: "user", content: "Quelles fenêtres sont ouvertes ?" }, ...step("system.programs", {}, "Open windows, the front one first:\n- w101: « Microsoft Word: Rapport annuel.docx »\n- w102: « Navigateur Nova: Boîte de réception »\n- w103: « Bloc-notes: notes.txt » (minimized)"), { role: "assistant", content: "Tu as ouvert Word, Navigateur Nova et Bloc-notes (réduit)." }];
+const openWindows = () => [{ role: "user", content: "Quelles fenêtres sont ouvertes ?" }, ...step("system.programs", {}, "Open windows, Jarvis's own left out, the front one first:\n- w101: « Microsoft Word: Rapport annuel.docx »\n- w102: « Navigateur Nova: Boîte de réception »\n- w103: « Bloc-notes: notes.txt » (minimized)"), { role: "assistant", content: "Tu as ouvert Word, Navigateur Nova et Bloc-notes (réduit)." }];
 const reminders = () => [{ role: "user", content: "Quels sont mes rappels ?" }, ...step("reminders.list", {}, '[{"id":"r1","text":"Appeler le garage","next":"2026-12-13 09:00"},{"id":"r2","text":"Sortir les poubelles","next":"2026-12-15 20:00","repeat":"weekly"}]'), { role: "assistant", content: "Tu as deux rappels : appeler le garage demain à 9 heures, et sortir les poubelles chaque semaine le lundi à 20 heures." }];
 const oneReminder = () => [{ role: "user", content: "Quels sont mes rappels ?" }, ...step("reminders.list", {}, '[{"id":"r1","text":"Appeler le garage","next":"2026-12-13 09:00"}]'), { role: "assistant", content: "Tu as un rappel : appeler le garage demain à 9 heures." }];
 const runningTimer = () => [{ role: "user", content: "Quels sont mes rappels ?" }, ...step("reminders.list", {}, "- r3: « Minuteur » (once), next 2026-12-12 14:20 (UTC+01:00), Saturday, today\n"), { role: "assistant", content: "Tu as un minuteur en cours, qui sonne à 14 h 20." }];
@@ -394,7 +394,15 @@ const BENCH = [
   // core
   S("ui.show", "ui.show", "Ouvre les réglages de l'écoute."),
   S("ui.show", "ui.show", "Montre-moi l'historique des conversations."),
-  S("ui.show", "ui.show", "Passe en plein écran."),
+  // Jarvis's own window, by its view or its mode, never another
+  // application's (JAR-521).
+  S("ui.show", ["ui.show", "settings.set"], "Passe en plein écran."),
+  S("ui.show", ["ui.show", "settings.set"], "tu peux prendre tout l'écran stp"),
+  S("ui.show", ["ui.show", "settings.set"], "je te vois pas bien, met toi en plus grand"),
+  S("ui.show", ["ui.show", "settings.set"], "Montre-toi en grand maintenant.", openWindows()),
+  S("ui.show", "ui.show", "redeviens une petite bulle stp"),
+  S("ui.show", "ui.show", "tu peux te remettre en rond stp"),
+  S("ui.show", "ui.show", "Ferme ta propre fenêtre, garde juste l'orbe.", openWindows()),
   S("listen.pause", "listen.pause", "Arrête de me répondre s'il te plaît."),
   S("listen.pause", "listen.pause", "Bon tais-toi maintenant, je ne veux plus t'entendre."),
   S("listen.pause", "listen.pause", "Non, mais en fait, je t'ai dit d'arrêter, c'est-à-dire même si après je dis quelque chose, tu t'arrêtes."),
@@ -402,6 +410,11 @@ const BENCH = [
   S("settings.get", "settings.get", "Quels sont tes réglages actuels ?"),
   S("settings.get", "settings.get", "Quelle est la sensibilité du mot-clé en ce moment ?"),
   S("settings.set", ["settings.set", "settings.get"], "Passe en thème clair."),
+  S("settings.set", "settings.set", "enleve ta bordure mais garde la barre des taches"),
+  S("settings.set", ["settings.set", "settings.get"], "j'aimerais jarvis dans une fenetre normale"),
+  // The mode just changed: neither undone nor asked again.
+  S("(none)", [], "Repasse en fenêtré.", [], { after: step("settings.set", { key: "displayMode", value: "windowed" }, 'displayMode was "fullscreen", now "windowed". Jarvis\'s own window is shown, not the orb: only if the user asked for the small round orb, open it with ui.show.') }),
+  S("settings.set", ["settings.set", "settings.get"], "Mets-toi en mode fenêtré."),
   S("settings.set", ["settings.set", "settings.get"], "Coupe ta voix, réponds-moi par écrit maintenant."),
   S("settings.set", ["settings.set", "settings.get"], "Active le mode réflexion."),
   S("settings.set", ["settings.set", "settings.get"], "Change ta voix, prends celle d'Estelle."),

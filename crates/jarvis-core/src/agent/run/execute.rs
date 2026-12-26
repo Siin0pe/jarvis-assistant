@@ -51,7 +51,10 @@ pub(super) async fn execute(
         // `ui.show` only checks the view here: the orchestrator opens it.
         if call.tool == UI_SHOW {
             return Some(match ui_show::view(call) {
-                Ok(view) => text_result(&call.id, ui_show::result(&view)),
+                Ok(view) => {
+                    let mode = settings_tool::display_mode(&parts.settings);
+                    text_result(&call.id, ui_show::result(&view, mode))
+                }
                 Err(err) => error_result(&call.id, &format!("unknown view: {err}")),
             });
         }

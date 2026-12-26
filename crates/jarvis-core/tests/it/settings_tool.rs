@@ -19,8 +19,9 @@ use gates::{allowing, asking, decide, next_card, settings};
 use jarvis_core::PermissionGate;
 
 use jarvis_protocol::{
-    AlwaysOffer, Appearance, ChatMessage, Command, CommandOutcome, Event, EventEnvelope,
-    ModelProfileId, Notice, PermissionReason, PermissionSettings, TurnId, UserDecision,
+    AlwaysOffer, Appearance, ChatMessage, Command, CommandOutcome, DisplayMode, Event,
+    EventEnvelope, HudView, ModelProfileId, Notice, PermissionReason, PermissionSettings, TurnId,
+    UserDecision,
 };
 use rig::{Setup, set, setup};
 use support::{ask, eventually, until, until_ended};
@@ -90,6 +91,126 @@ async fn an_ordinary_setting_changes_at_once_with_a_notice_that_says_how_to_undo
     assert!(told[1].contains("d'activé à désactivé"), "{told:?}");
 }
 
+/// The display's modes and the views of the HUD seen, in order.
+fn displayed(seen: &[EventEnvelope]) -> Vec<Result<DisplayMode, HudView>> {
+    seen.iter()
+        .filter_map(|envelope| match &envelope.event {
+            Event::SettingsChanged { settings } => Some(Ok(settings.display.mode)),
+            Event::UiShow { view } => Some(Err(view.clone())),
+            _ => None,
+        })
+        .collect()
+}
+
+#[tokio::test]
+async fn a_display_mode_asked_for_shows_the_window_even_when_it_is_the_one_in_use() {
+    let mut s = setup(
+        vec![
+            set("displayMode", "\"windowed\""),
+            set("displayMode", "\"windowed\""),
+            set("wakeWord", "false"),
+            says(&["Voilà."]),
+        ],
+        settings(),
+        "",
+    )
+    .await;
+    let seen = run(&mut s, "stp met jarvis en fenetre normale").await;
+
+    assert!(!asked(&seen), "{seen:?}");
+    // The mode first, so the window comes back in it; no other setting
+    // brings the window.
+    assert_eq!(
+        displayed(&seen),
+        [
+            Ok(DisplayMode::Windowed),
+            Err(HudView::Fullscreen),
+            Err(HudView::Fullscreen),
+            Ok(DisplayMode::Windowed),
+        ]
+    );
+    let shown = "Jarvis's own window is shown, not the orb: only if the user asked for the small \
+                 round orb, open it with ui.show.";
+    let results = results(&s.model);
+    assert_eq!(
+        results[..2],
+        [
+            format!("displayMode was \"fullscreen\", now \"windowed\". {shown}"),
+            format!("displayMode is already \"windowed\". {shown}"),
+        ]
+    );
+}
+
+#[tokio::test]
+async fn a_view_asked_for_as_a_display_mode_opens_and_keeps_the_mode() {
+    let mut s = setup(
+        vec![
+            set("displayMode", "\"windowed\""),
+            set("displayMode", "\"orb\""),
+            set("displayMode", "\"maximized\""),
+            set("displayMode", "\"fullscreen\""),
+            set("displayMode", "\"maximized\""),
+            says(&["Voilà."]),
+        ],
+        settings(),
+        "",
+    )
+    .await;
+    let seen = run(&mut s, "redeviens tout petit").await;
+
+    // Two changes of the mode, none by a view.
+    assert_eq!(
+        displayed(&seen),
+        [
+            Ok(DisplayMode::Windowed),
+            Err(HudView::Fullscreen),
+            Err(HudView::Orb),
+            Err(HudView::Fullscreen),
+            Ok(DisplayMode::Fullscreen),
+            Err(HudView::Fullscreen),
+            Err(HudView::Fullscreen),
+        ]
+    );
+    assert_eq!(
+        s.orchestrator.settings().display.mode,
+        DisplayMode::Fullscreen
+    );
+    assert_eq!(notices(&seen).len(), 2, "{seen:?}");
+    let results = results(&s.model);
+    assert_eq!(
+        results[1],
+        "The orb is shown, the large window closed. displayMode stays \"windowed\"."
+    );
+    assert!(
+        results[2].contains("in windowed mode, not full screen"),
+        "{results:?}"
+    );
+    assert!(results[4].contains("in full screen."), "{results:?}");
+}
+
+#[tokio::test]
+async fn the_window_opened_in_another_mode_is_not_told_as_full_screen() {
+    let mut s = setup(
+        vec![
+            calls(&[("ui.show", r#"{"view":"large"}"#)]),
+            set("displayMode", "\"windowed\""),
+            calls(&[("ui.show", r#"{"view":"large"}"#)]),
+            says(&["Voilà."]),
+        ],
+        settings(),
+        "",
+    )
+    .await;
+    run(&mut s, "prends tout l'écran").await;
+
+    let results = results(&s.model);
+    assert!(results[0].contains("in full screen"), "{results:?}");
+    assert!(
+        results[2].contains("in windowed mode, not full screen"),
+        "{results:?}"
+    );
+}
+
 #[tokio::test]
 async fn cutting_the_voice_goes_the_way_voice_output_does() {
     let mut s = setup(
@@ -107,6 +228,31 @@ async fn cutting_the_voice_goes_the_way_voice_output_does() {
     );
     s.orchestrator.flush_settings().await;
     assert!(!s.store.voice_output());
+}
+
+#[tokio::test]
+async fn a_switch_written_on_or_off_is_applied_as_true_or_false() {
+    let mut s = setup(
+        vec![
+            set("voiceOutput", "\"off\""),
+            set("thinking", "\"on\""),
+            says(&["Voilà."]),
+        ],
+        settings(),
+        "",
+    )
+    .await;
+    run(&mut s, "Coupe ta voix et réfléchis").await;
+
+    assert!(!s.orchestrator.voice_output());
+    assert!(s.orchestrator.settings().thinking);
+    assert_eq!(
+        results(&s.model)[..2],
+        [
+            "voiceOutput was true, now false",
+            "thinking was false, now true",
+        ]
+    );
 }
 
 #[tokio::test]

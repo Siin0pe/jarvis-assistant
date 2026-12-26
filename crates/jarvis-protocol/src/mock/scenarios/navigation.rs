@@ -41,7 +41,8 @@ pub fn navigation() -> Vec<EventEnvelope> {
 
 /// Appends one request, its `ui.show` call, the view and the answer, two
 /// seconds after the previous one. The call's arguments are the view as
-/// it serializes (`{ "view": …, "page": … }`), the tool's own schema.
+/// it serializes (`{ "view": …, "page": … }`), which `ui.show`
+/// reads.
 fn request(script: Script, n: usize, said: &str, view: HudView, answer: &str) -> Script {
     // A `HudView` always serializes (strings and a tag); `Null` never shows.
     let arguments = serde_json::to_value(&view).unwrap_or_default();

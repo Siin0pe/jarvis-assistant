@@ -2,11 +2,12 @@
 //! notice of a change: its name, never its key, and a value with its unit,
 //! in French or English.
 
-use jarvis_protocol::{Lang, QuietHours};
+use jarvis_protocol::{HudView, Lang, QuietHours};
 use serde::Deserialize;
 use serde_json::Value;
 
 use super::table::{Setting, Target};
+use super::{Change, NewValue};
 
 /// The name of `setting`.
 pub(crate) fn name(lang: Lang, setting: &Setting) -> &'static str {
@@ -41,13 +42,29 @@ pub(crate) fn said(lang: Lang, setting: &Setting, value: &Value) -> String {
 }
 
 /// The step of a change as Jarvis says it, after « Je vais » or « I will »:
-/// the setting's name and its new value; the card shows the one before.
-pub(crate) fn step(lang: Lang, setting: &Setting, after: &Value) -> String {
-    let name = name(lang, setting);
-    let after = said(lang, setting, after);
+/// the setting's name and its new value; the card shows the one before. A
+/// view opened changes no setting, and is said as what it does.
+pub(crate) fn step(lang: Lang, change: &Change) -> String {
+    if let NewValue::View(view) = &change.value {
+        let (verb, shown) = opening(lang, view);
+        return format!("{} {shown}", verb.to_lowercase());
+    }
+    let name = name(lang, change.setting);
+    let after = said(lang, change.setting, &change.after);
     match lang {
         Lang::Fr => format!("passer le réglage {name} à {after}"),
         Lang::En => format!("set the {name} to {after}"),
+    }
+}
+
+/// « Afficher » and `view`, which `settings.set` opens instead of changing a
+/// setting.
+fn opening(lang: Lang, view: &HudView) -> (&'static str, &'static str) {
+    match (lang, view) {
+        (Lang::Fr, HudView::Orb) => ("Afficher", "l'orbe"),
+        (Lang::Fr, _) => ("Afficher", "la grande fenêtre"),
+        (Lang::En, HudView::Orb) => ("Show", "the orb"),
+        (Lang::En, _) => ("Show", "the large window"),
     }
 }
 
@@ -120,17 +137,18 @@ fn worded(lang: Lang, setting: &Setting, value: &Value) -> String {
     }
 }
 
-/// What a card asks about: `setting` becoming `after`, and what it was
-/// before when that is known (« before », not « now »: the history keeps the
-/// sentence). The gate puts « Je vais » or « I will » before it.
-pub(crate) fn question(
-    lang: Lang,
-    setting: &Setting,
-    after: &Value,
-    now: Option<&Value>,
-) -> String {
+/// What a card asks about: the setting of `change` becoming its new value,
+/// and what it was before when that is known (« before », not « now »: the
+/// history keeps the sentence); or the view it opens. The gate puts « Je
+/// vais » or « I will » before it.
+pub(crate) fn question(lang: Lang, change: &Change, now: Option<&Value>) -> String {
+    if let NewValue::View(view) = &change.value {
+        let (verb, shown) = opening(lang, view);
+        return format!("{verb} {shown}");
+    }
+    let setting = change.setting;
     let name = name(lang, setting);
-    let after = value(lang, setting, after);
+    let after = value(lang, setting, &change.after);
     let now = now.map(|now| value(lang, setting, now));
     match (lang, now) {
         (Lang::Fr, Some(now)) => {
@@ -239,10 +257,14 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::settings_tool::SETTINGS;
+    use crate::settings_tool::{SETTINGS, change};
 
     fn setting(key: &str) -> &'static Setting {
         SETTINGS.iter().find(|setting| setting.key == key).unwrap()
+    }
+
+    fn asked(key: &str, value: &Value) -> Change {
+        change(&json!({ "key": key, "value": value })).unwrap()
     }
 
     #[test]
@@ -350,27 +372,27 @@ mod tests {
             assert_eq!(said(Lang::En, delay, &json!(ms)), en);
         }
         assert_eq!(
-            step(Lang::Fr, delay, &json!(30_000)),
+            step(Lang::Fr, &asked("followUpMs", &json!(30_000))),
             "passer le réglage écoute après une réponse à 30 secondes"
         );
         assert_eq!(
-            step(Lang::En, setting("echoCancellation"), &json!(false)),
+            step(Lang::En, &asked("echoCancellation", &json!(false))),
             "set the echo cancellation to off"
         );
-        let stop = setting("shortcutStop");
-        let keys = step(Lang::Fr, stop, &json!("Control+Shift+KeyS"));
+        let stop = asked("shortcutStop", &json!("Control+Shift+KeyS"));
+        let keys = step(Lang::Fr, &stop);
         assert_eq!(keys, "passer le réglage raccourci d'arrêt à Ctrl+Maj+S");
     }
 
     #[test]
     fn an_unknown_value_in_use_is_left_out_of_the_question() {
-        let delay = setting("followUpMs");
+        let delay = asked("followUpMs", &json!(30_000));
         assert_eq!(
-            question(Lang::Fr, delay, &json!(30_000), None),
+            question(Lang::Fr, &delay, None),
             "Changer un réglage, écoute après une réponse : 30 s"
         );
         assert_eq!(
-            question(Lang::En, delay, &json!(30_000), None),
+            question(Lang::En, &delay, None),
             "Change a setting, listening after an answer: 30 s"
         );
     }
