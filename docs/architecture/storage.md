@@ -16,7 +16,7 @@ A move records `modelsFolder`, `previousModelsFolder` and a rewritten `customMod
 | Item | Where | Format |
 |---|---|---|
 | Core settings, model profiles, active profile, `modelsFolder`, `previousModelsFolder` | `config.toml` | TOML parsed into `CoreSettings` and `ModelProfile`, unknown keys refused, atomic writes; `modelsFolder` is an absolute path ending in `Jarvis/models`; `previousModelsFolder` is an absolute path ending in `models`, without `..`; `SettingsStore::save_models_folder` writes both and rewrites `customModel` in the same write; the first-launch folder step records `modelsFolder` there before any download ([ADR-0129](../decisions/ADR-0129-first-launch-models-folder.md)) |
-| Permission settings | `permissions.toml` | TOML parsed into `PermissionSettings` |
+| Permission settings | `permissions.toml` | TOML parsed into `PermissionSettings`, unknown keys refused; an older rule on one value is converted as it is read, nothing written until the next record (`load_permissions`, [ADR-0161](../decisions/ADR-0161-permissions-on-whole-tools-only.md)) |
 | Sessions, turns, memory | `jarvis.db` | SQLite (WAL, foreign keys), schema migrations with `user_version`; a turn is the JSON of `Turn`, written alone as it ends (`HistoryStore`) |
 | Secrets (API keys, tokens) | System credential store, service `jarvis`: Windows Credential Manager, Linux Secret Service, macOS Keychain; no file fallback | Never in clear on disk or in logs |
 | Plugin settings | `config.toml`, table `[pluginSettings."<id>"]`; a `secret` setting in the credential store as `<plugin id>/<key>` | Each value checked against its declaration when read; one Jarvis cannot read keeps the plugin from starting (`ConfigStore`'s `PluginStore`) |

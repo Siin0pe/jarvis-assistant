@@ -5,14 +5,18 @@
 
 use std::path::{Path, PathBuf};
 
-use jarvis_protocol::{Decision, PermissionSettings, PermissionStore, StoreError};
+use jarvis_protocol::{PermissionSettings, PermissionStore, StoreError};
 use parking_lot::Mutex;
 use toml_edit::{Array, ArrayOfTables, DocumentMut, Item, Table, Value};
-use unicode_normalization::UnicodeNormalization;
 
 use crate::config::edit;
 use crate::error::{Result, StorageError};
 use crate::toml_file;
+
+mod stored;
+
+use stored::DROPPED_KEY;
+pub use stored::{StoredPermissions, ValueRules};
 
 /// The `permissions.toml` of the data folder.
 ///
@@ -37,36 +41,18 @@ impl ConfigPermissions {
 }
 
 /// Reads `permissions.toml`; `None` when the file does not exist yet, so the
-/// permission gate applies its defaults.
+/// permission gate applies its defaults. Nothing is written: a rule on a
+/// value is rewritten by the next record.
 ///
 /// # Errors
 ///
-/// [`StorageError::Io`] when the file cannot be read, and
-/// [`StorageError::TomlRead`] when it does not match [`PermissionSettings`].
-pub fn load_permissions(path: &Path) -> Result<Option<PermissionSettings>> {
+/// [`StorageError::Io`] when the file cannot be read,
+/// [`StorageError::TomlRead`] when it does not match its shape, and
+/// [`StorageError::AskOnValue`] for an `ask` rule on a value.
+pub fn load_permissions(path: &Path) -> Result<Option<StoredPermissions>> {
     toml_file::read_text(path)?
-        .map(|text| parse_permissions(path, &text))
+        .map(|text| stored::parse(path, &text))
         .transpose()
-}
-
-/// A key of `permissions.toml` that each tool's permission replaces
-/// (ADR-0084): read without error and ignored, and removed by the next
-/// record.
-const DROPPED_KEY: &str = "validation";
-
-/// Parses `text`, the content of `permissions.toml` at `path`. A file
-/// without `forbiddenFolders` reads it as empty, and [`DROPPED_KEY`] is
-/// ignored. Any other missing key, or an unknown one, is still an error
-/// (`PermissionSettings` requires every field on the wire).
-fn parse_permissions(path: &Path, text: &str) -> Result<PermissionSettings> {
-    let mut table: toml::Table = toml_file::parse(path, text)?;
-    table.remove(DROPPED_KEY);
-    table
-        .entry("forbiddenFolders")
-        .or_insert_with(|| toml::Value::Array(Vec::new()));
-    table
-        .try_into()
-        .map_err(|source| StorageError::toml_read(path, text, source))
 }
 
 impl PermissionStore for ConfigPermissions {
@@ -80,26 +66,12 @@ impl PermissionStore for ConfigPermissions {
         // Read once: the text checked is the text edited.
         let text = toml_file::read_text(&self.path).map_err(storage_error)?;
         if let Some(text) = &text {
-            let read = parse_permissions(&self.path, text).map_err(storage_error)?;
+            let read = stored::parse(&self.path, text).map_err(storage_error)?;
             // A rule typed by hand that the start would refuse is kept for
             // the user to fix, not silently written over.
-            for rule in &read.rules {
-                let refused =
-                    |why: String| StoreError::Write(format!("{}: {why}", self.path.display()));
-                rule.check().map_err(|err| refused(err.to_string()))?;
-                // The gate refuses an invalid glob at start too, a `deny` one
-                // read in NFC, so it is read the same way here.
-                if let Some(pattern) = &rule.pattern {
-                    let pattern: String = match rule.effect {
-                        Decision::Deny => pattern.nfc().collect(),
-                        Decision::Allow | Decision::Ask => pattern.clone(),
-                    };
-                    // The error quotes the pattern, a path or an address,
-                    // and this message is logged: the tool alone is named.
-                    if globset::Glob::new(&pattern).is_err() {
-                        return Err(refused(format!("rule for {}: invalid glob", rule.tool)));
-                    }
-                }
+            for rule in &read.settings.rules {
+                rule.check()
+                    .map_err(|err| StoreError::Write(format!("{}: {err}", self.path.display())))?;
             }
         }
         let mut document: DocumentMut = text.unwrap_or_default().parse().map_err(toml_error)?;
@@ -175,7 +147,8 @@ fn field<'a>(table: &'a Table, key: &str) -> Option<&'a str> {
     table.get(key).and_then(Item::as_str)
 }
 
-/// Whether two rule tables hold the same fields.
+/// Whether two rule tables hold the same fields, `argument` and `pattern` of
+/// an older file included: a rule on a value is not the whole tool's.
 fn same_rule(a: &Table, b: &Table) -> bool {
     ["tool", "argument", "pattern", "effect"]
         .iter()

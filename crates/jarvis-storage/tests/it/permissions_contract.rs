@@ -11,8 +11,6 @@ fn settings(revision: u32) -> PermissionSettings {
         revision,
         rules: vec![PermissionRule {
             tool: "files.delete".to_owned(),
-            argument: Some("/path".to_owned()),
-            pattern: Some("C:\\Users\\me\\Drafts\\*".to_owned()),
             effect: Decision::Allow,
         }],
         protected_folders: vec!["C:\\Windows".to_owned()],
@@ -49,12 +47,12 @@ fn a_file_with_an_unknown_effect_is_refused_and_kept() {
 }
 
 #[test]
-fn a_rule_with_a_blank_pattern_is_refused_and_kept() {
+fn an_ask_rule_on_a_value_is_refused_and_kept() {
     let temp = tempfile::tempdir().unwrap();
     let path = temp.path().join("permissions.toml");
     let typed = "revision = 1\nprotectedFolders = []\n\
                  [[rules]]\ntool = \"files.delete\"\nargument = \"/path\"\n\
-                 pattern = \"   \"\neffect = \"allow\"\n";
+                 pattern = \"C:\\\\Users\\\\me\\\\*\"\neffect = \"ask\"\n";
     fs::write(&path, typed).unwrap();
 
     let err = ConfigPermissions::new(&path)

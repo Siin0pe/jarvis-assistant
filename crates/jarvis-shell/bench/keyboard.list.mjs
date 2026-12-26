@@ -137,9 +137,6 @@ export default [
   screen("settings_memory_edit", 0, {
     flows: [{ name: "annuler la correction", steps: [{ tab: "Annuler" }, { press: "Enter" }, { gone: "textarea" }, { kept: true }] }],
   }),
-  screen("settings_rules", 500, {
-    flows: [{ name: "retirer une règle", steps: [{ tab: "Retirer" }, { press: "Enter" }, { kept: true }] }],
-  }),
   screen("settings_privacy", 0),
   screen("settings_updates", 5000),
   screen("settings_missing", 0),

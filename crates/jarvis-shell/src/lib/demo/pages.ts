@@ -25,12 +25,10 @@ import SettingsListeningDemo from "./SettingsListeningDemo.svelte";
 import SettingsMissingDemo from "./SettingsMissingDemo.svelte";
 import SettingsVoiceDemo from "./SettingsVoiceDemo.svelte";
 import SettingsWaylandDemo from "./SettingsWaylandDemo.svelte";
-import SettingsRulesDemo from "./SettingsRulesDemo.svelte";
 import SettingsPrivacyDemo from "./SettingsPrivacyDemo.svelte";
 import SettingsMemoryEditDemo from "./SettingsMemoryEditDemo.svelte";
 import SettingsContextDemo from "./SettingsContextDemo.svelte";
 import SettingsRestartDemo from "./SettingsRestartDemo.svelte";
-import SettingsRuleRemovalDemo from "./SettingsRuleRemovalDemo.svelte";
 import SettingsThemeDemo from "./SettingsThemeDemo.svelte";
 import SettingsUpdatesDemo from "./SettingsUpdatesDemo.svelte";
 import SettingsWaitingDemo from "./SettingsWaitingDemo.svelte";
@@ -64,9 +62,7 @@ export const demoPages: Partial<Record<string, Component>> = {
   ),
   // A memory being corrected.
   settings_memory_edit: SettingsMemoryEditDemo,
-  // « Fonctions » on the rules of « Fichiers », one taken off, and « Confidentialité ».
-  settings_rules: SettingsRulesDemo,
-  settings_rule_removal: SettingsRuleRemovalDemo,
+  // « Confidentialité ».
   settings_privacy: SettingsPrivacyDemo,
   // « Affichage » in each mode, its screen unplugged, its screens unread.
   settings_display: SettingsDisplayDemo,

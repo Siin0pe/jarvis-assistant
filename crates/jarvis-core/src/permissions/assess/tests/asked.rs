@@ -44,14 +44,11 @@ fn a_read_runs_by_default() {
 }
 
 #[test]
-fn ask_wins_over_a_narrower_allow_and_deny_over_ask() {
-    let allowed = PermissionRule {
-        tool: "files.delete".to_owned(),
-        argument: Some("/path".to_owned()),
-        pattern: Some("/home/me/*".to_owned()),
-        effect: Decision::Allow,
-    };
-    let asked = settings(&[allowed, whole("files.delete", Decision::Ask)]);
+fn ask_wins_over_allow_and_deny_over_ask() {
+    let asked = settings(&[
+        whole("files.delete", Decision::Allow),
+        whole("files.delete", Decision::Ask),
+    ]);
     let planned = planned(assess_in(
         delete("/home/me/a.txt"),
         &delete_policy(),
@@ -72,18 +69,6 @@ fn ask_wins_over_a_narrower_allow_and_deny_over_ask() {
         &Paths,
     );
     assert!(matches!(refused, Assessed::Refused { .. }), "{refused:?}");
-}
-
-#[test]
-fn an_ask_rule_on_a_value_is_refused() {
-    let rule = PermissionRule {
-        tool: "files.delete".to_owned(),
-        argument: Some("/path".to_owned()),
-        pattern: Some("/home/me/*".to_owned()),
-        effect: Decision::Ask,
-    };
-    let err = Rules::compile(&[rule]).expect_err("an ask rule on a value was taken");
-    assert!(err.contains("covers a whole tool"), "{err}");
 }
 
 fn send(to: &str) -> ToolCall {

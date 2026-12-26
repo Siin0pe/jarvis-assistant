@@ -8,7 +8,7 @@ use jarvis_protocol::{
 };
 use jarvis_protocol::{
     HudScreen, HudView, Lang, Notice, NoticeAction, NoticeId, NoticeLevel, PermissionRule,
-    RuleError, ShortcutAction,
+    ShortcutAction,
 };
 use serde_json::json;
 
@@ -207,29 +207,14 @@ fn notice_actions_run_the_plugins_tools() {
 
 #[test]
 fn every_tool_may_be_allowed_as_a_whole() {
-    let rule = |argument: Option<&str>, pattern: Option<&str>, effect| PermissionRule {
-        tool: "mail.send".into(),
-        argument: argument.map(Into::into),
-        pattern: pattern.map(Into::into),
-        effect,
-    };
     // « Toujours », « Demander » and « Jamais » on a tool that sends a mail.
     for effect in [Decision::Allow, Decision::Ask, Decision::Deny] {
-        assert!(rule(None, None, effect).check().is_ok(), "{effect:?}");
+        let rule = PermissionRule {
+            tool: "mail.send".into(),
+            effect,
+        };
+        assert!(rule.check().is_ok(), "{effect:?}");
     }
-    assert!(
-        rule(Some("/to"), Some("paul@example.com"), Decision::Allow)
-            .check()
-            .is_ok()
-    );
-    assert!(matches!(
-        rule(Some("/to"), None, Decision::Allow).check(),
-        Err(RuleError::Incomplete(_))
-    ));
-    assert!(matches!(
-        rule(Some("to"), Some("x"), Decision::Allow).check(),
-        Err(RuleError::BadPointer(_))
-    ));
 }
 
 #[test]
