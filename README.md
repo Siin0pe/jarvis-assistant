@@ -14,11 +14,11 @@ Jarvis is a voice assistant for Windows and Linux that runs on your computer: sp
 - Connections you add yourself: Google (mail, calendar, Drive, Docs, Sheets) or another online [MCP](https://modelcontextprotocol.io/) server.
 - It remembers things about you from one conversation to the next, and you can correct or delete them.
 
-Some functions are Windows only, among them screen capture, rewriting the selected text and editing documents open in Office ([plugins](plugins/README.md)).
+Some functions are Windows only, among them listing and arranging windows, screen capture, rewriting the selected text and editing documents open in Office ([plugins](plugins/README.md)).
 
 ## Principles
 
-- **Local first.** No online model. What goes over the internet is a web search and the pages it reads, the download of models and updates, and the services you link ([privacy policy](docs/site/privacy.html)).
+- **Local first.** No online model. What goes over the internet is a web search and the pages it reads, the download of models and updates, a search for an MCP server to link (the official registry and the servers found), and the services you link ([privacy policy](https://siin0pe.github.io/jarvis-assistant/privacy.html)).
 - **You stay in control.** Each tool is set to « Toujours » (always), « Demander » (ask) or « Jamais » (never). A tool with a reason to confirm asks on a card by default, and the model never changes a permission ([ADR-0084](docs/decisions/ADR-0084-tool-permission-set-by-the-user.md), [ADR-0052](docs/decisions/ADR-0052-settings-changed-by-the-model.md)).
 - **A small core, functions as plugins.** The core orchestrates, runs the agent loop and checks permissions; plugins are MCP servers in their own processes ([ADR-0004](docs/decisions/ADR-0004-built-in-plugins-as-mcp-servers.md)).
 - **Multi-OS by design.** Code for one system sits in its own module; CI builds and tests Windows and Linux ([ADR-0014](docs/decisions/ADR-0014-windows-linux-macos.md)).
@@ -65,7 +65,7 @@ cargo build           # the Rust workspace
 npm run tauri dev     # run the app in development mode
 ```
 
-To answer, a development build also needs `llama-server`, the models and a profile in `config.toml`: see [docs/setup.md](docs/setup.md), which lists every command.
+To answer, a development build also needs a `llama-server` of your own, named by `JARVIS_LLAMA_SERVER`; the first start downloads the models. [docs/setup.md](docs/setup.md) lists every command.
 
 ## Contributing
 

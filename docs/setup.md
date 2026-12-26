@@ -141,7 +141,7 @@ cargo run --release -p jarvis-bench -- stt --engine transducer --model <models>/
 
 The tests (`cargo nextest run` or `cargo test`) also regenerate the TypeScript bindings of the protocol and the HUD's JSON fixtures ([ADR-0006](decisions/ADR-0006-typescript-bindings-ts-rs.md)). Commit the regenerated files with the Rust change.
 
-To start, the app needs a model ([ADR-0022](decisions/ADR-0022-composition-root.md)): llama-server, a profile in `config.toml` and its model file in `<data>/models/`; the start error names what is missing. In development, point to llama-server with `JARVIS_LLAMA_SERVER` (a release ships it next to the executable), and describe the profile in `%LOCALAPPDATA%\Jarvis\config.toml`:
+To answer, the app needs llama-server and a model ([ADR-0022](decisions/ADR-0022-composition-root.md)); the start error names what is missing. In development, point to llama-server with `JARVIS_LLAMA_SERVER` (the Windows installer ships it next to the executable). With no profile in `config.toml`, the catalogue of `models.lock` applies and the first start downloads the model ([ADR-0071](decisions/ADR-0071-profiles-by-card-memory.md)). To use another model, describe its profile in `%LOCALAPPDATA%\Jarvis\config.toml` and put its file in `<data>/models/`; the profiles written there replace the catalogue:
 
 ```toml
 [[profiles]]
