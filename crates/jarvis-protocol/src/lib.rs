@@ -55,6 +55,7 @@ pub mod pipe;
 pub mod plugin;
 pub mod popup;
 pub mod process;
+pub mod said_length;
 pub mod screen_reading;
 pub mod settings;
 pub mod shortcut;

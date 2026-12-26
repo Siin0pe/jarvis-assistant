@@ -159,6 +159,38 @@ impl Store {
         Ok(false)
     }
 
+    /// What the model reads after a new timer when others still run, so the
+    /// user is told: « mets plutôt vingt minutes » may add one where they
+    /// wanted another length (JAR-526). Empty when none runs.
+    ///
+    /// # Errors
+    ///
+    /// When a stored reminder's date or time zone cannot be used.
+    pub(crate) fn timers_running(&self, now_ms: u64) -> Result<String, RemindersError> {
+        let mut count = 0_usize;
+        let mut nearest = None;
+        for reminder in &self.reminders {
+            if !reminder.is_a_timer() {
+                continue;
+            }
+            let Some(next) = next_ms(reminder)?.filter(|next| *next > now_ms) else {
+                continue;
+            };
+            count += 1;
+            if nearest.is_none_or(|(first, _)| next < first) {
+                nearest = Some((next, reminder));
+            }
+        }
+        let Some((_, first)) = nearest else {
+            return Ok(String::new());
+        };
+        Ok(format!(
+            " This is one more timer: {count} already running, the next one {}. Nothing replaced \
+             it. Tell the user it still runs, and ask whether to cancel it.",
+            describe(first, now_ms)?
+        ))
+    }
+
     /// Every reminder, the next to ring first, with its next occurrence as
     /// said at `now_ms`: the model reads the first line for the answer.
     ///
@@ -300,7 +332,8 @@ impl Store {
     ///
     /// # Errors
     ///
-    /// [`RemindersError::Unknown`] when no reminder has the id, and
+    /// [`RemindersError::Unknown`] when no reminder has the id,
+    /// [`RemindersError::NotRung`] when it is a timer that still runs, and
     /// [`RemindersError::Time`] when the delay is out of the clock's range.
     pub(crate) fn snooze(
         &mut self,
@@ -318,6 +351,9 @@ impl Store {
             .iter_mut()
             .find(|reminder| reminder.id == id)
             .ok_or_else(|| RemindersError::Unknown(id.to_owned()))?;
+        if reminder.is_a_timer() && next_ms(reminder)?.is_some_and(|next| next > now_ms) {
+            return Err(RemindersError::NotRung);
+        }
         let delay = u64::from(minutes)
             .checked_mul(MINUTE_MS)
             .ok_or_else(|| RemindersError::Time("the delay is too long".into()))?;
@@ -417,7 +453,7 @@ impl Store {
 
 /// When a reminder next rings: the end of its postponement, or its next
 /// occurrence; `None` once a one-time reminder has rung.
-fn next_ms(reminder: &Reminder) -> Result<Option<u64>, RemindersError> {
+pub(crate) fn next_ms(reminder: &Reminder) -> Result<Option<u64>, RemindersError> {
     match reminder.snoozed_until_ms {
         Some(snoozed) => Ok(Some(snoozed)),
         None => reminder.next_after(reminder.last_rung_ms),

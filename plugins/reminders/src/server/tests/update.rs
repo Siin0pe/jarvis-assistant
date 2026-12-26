@@ -99,38 +99,181 @@ async fn a_duration_that_cannot_be_read_leaves_the_timer_running() {
     let (server, id) = with_timer(&dir).await;
     let told = refused(&server, &id, json!({ "timeSaid": "un petit moment" })).await;
     assert!(
-        told.starts_with("nothing was changed: timeSaid gives no delay"),
+        told.starts_with("nothing was changed: the length the user gave is not a single clear one"),
         "{told}"
     );
 }
 
+/// A change reads the words a creation does (JAR-526).
 #[tokio::test]
-async fn time_added_to_a_timer_is_not_counted_from_now() {
+async fn a_new_duration_in_everyday_words_is_read_or_refused_as_at_creation() {
     let dir = tempfile::tempdir().expect("tempdir");
     let (server, id) = with_timer(&dir).await;
-    for words in ["cinq minutes de plus", "rajoute cinq minutes"] {
-        let fields = json!({ "timeSaid": words, "at": "2026-12-24T13:22" });
-        let told = refused(&server, &id, fields).await;
-        assert!(
-            told.starts_with("nothing was changed: timeSaid adds or removes time"),
-            "{told}"
-        );
+    for words in ["quelques minutes", "dix voire quinze minutes"] {
+        let told = refused(&server, &id, json!({ "timeSaid": words, "at": TOMORROW })).await;
+        assert!(told.contains("not a single clear one"), "{words}: {told}");
     }
-    let fields = json!({ "timeSaid": "", "at": "2026-12-24T13:22" });
-    let (is_error, told) = update(&server, &id, fields).await;
+    for (words, rings) in [
+        ("plutôt une vingtaine de minutes stp", "13:27"),
+        ("1,5 heure", "14:37"),
+        ("à 5 petites minutes", "13:12"),
+        ("passe-le à 15 minutes", "13:22"),
+        ("passe le minuteur de 30 à 15 minutes", "13:22"),
+        ("5 minutes au lieu de 30 minutes", "13:12"),
+        ("réduis le minuteur à 5 minutes", "13:12"),
+    ] {
+        let fields = json!({ "timeSaid": words, "at": TOMORROW });
+        let (is_error, told) = update(&server, &id, fields).await;
+        assert!(!is_error, "{words}: {told}");
+        assert!(told.contains(&format!("next 2026-12-24 {rings}")), "{told}");
+    }
+}
+
+/// « Rajoute cinq minutes » gave 4.0 to 4.7: the model read the end to the
+/// minute. Its date is not taken any more.
+#[tokio::test]
+async fn time_added_or_taken_off_is_counted_from_the_end_the_timer_had() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let (server, id) = with_timer(&dir).await;
+    let end = async || {
+        let state = server.reminders.state.lock().await;
+        crate::store::next_ms(&state.reminders[0])
+            .expect("a time")
+            .expect("to come")
+    };
+    for (words, minutes) in [
+        ("rajoute cinq minutes", 5),
+        ("cinq minutes de plus", 5),
+        ("prolonge le minuteur de 5 minutes", 5),
+        ("extend the timer by 5 minutes", 5),
+        ("enlève 2 minutes", -2),
+        ("rajoute 1 heure", 60),
+        ("enlève 90 secondes", 0),
+    ] {
+        let before = end().await;
+        let fields = json!({ "timeSaid": words, "at": "2026-12-24T13:22" });
+        let (is_error, told) = update(&server, &id, fields).await;
+        assert!(!is_error, "{words}: {told}");
+        assert!(told.ends_with(COUNTED_FROM_ITS_END), "{told}");
+        let moved = if minutes == 0 {
+            -90_000
+        } else {
+            minutes * 60_000
+        };
+        assert_eq!(end().await, before.saturating_add_signed(moved), "{words}");
+    }
+}
+
+#[tokio::test]
+async fn more_time_than_is_left_is_not_taken_off() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let (server, id) = with_timer(&dir).await;
+    let told = refused(&server, &id, json!({ "timeSaid": "enlève 10 minutes" })).await;
+    assert!(told.contains("less time left"), "{told}");
+    let told = refused(&server, &id, json!({ "timeSaid": "prolonge-le" })).await;
+    assert!(told.contains("does not say clearly how much"), "{told}");
+}
+
+/// A timer due and not rung yet, or just rung, goes on from now.
+#[tokio::test]
+async fn time_added_to_a_timer_that_ended_is_counted_from_now() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let (server, id) = with_timer(&dir).await;
+    let now = server.reminders.clock.now_ms();
+    server.reminders.state.lock().await.reminders[0].snoozed_until_ms = Some(now - 60_000);
+    let (is_error, told) = update(&server, &id, json!({ "timeSaid": "rajoute 5 minutes" })).await;
+    assert!(
+        !is_error && told.contains("next 2026-12-24 13:12"),
+        "{told}"
+    );
+}
+
+/// The model took the id of a timer that had rung, and started it again while
+/// the user meant the one that runs. The window, which gives no words, may.
+#[tokio::test]
+async fn a_timer_that_has_rung_is_not_changed_but_may_ring_again() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let (server, id) = with_timer(&dir).await;
+    {
+        let mut state = server.reminders.state.lock().await;
+        let ends = crate::store::next_ms(&state.reminders[0]).expect("a time");
+        state.reminders[0].last_rung_ms = ends;
+        state.reminders[0].snoozed_until_ms = None;
+    }
+    for fields in [
+        json!({ "timeSaid": "rajoute 5 minutes" }),
+        json!({ "timeSaid": "5 minutes" }),
+        json!({ "daySaid": "", "at": "2026-12-24T13:20" }),
+    ] {
+        let told = refused(&server, &id, fields).await;
+        assert!(told.contains("already rung"), "{told}");
+    }
+    let by_window = json!({ "at": "2026-12-24T13:20" });
+    let state = server.reminders.state.lock().await.clone();
+    let (is_error, told) = update(&server, &id, by_window).await;
     assert!(!is_error, "{told}");
-    assert!(told.contains("next 2026-12-24 13:22"), "{told}");
+    // Rung as before.
+    *server.reminders.state.lock().await = state;
+    let snoozed = snooze(&server, &id, 5).await;
+    assert!(!snoozed.0 && snoozed.1.contains("13:12"), "{snoozed:?}");
+}
+
+/// « Prolonge », then « cinq minutes », postponed a timer that had twenty
+/// minutes left: it rang after five.
+#[tokio::test]
+async fn a_timer_that_runs_is_not_postponed_from_now() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let (server, id) = with_timer(&dir).await;
+    let before = server.reminders.state.lock().await.clone();
+    let (is_error, told) = snooze(&server, &id, 5).await;
+    assert!(is_error && told.contains("rajoute 5 minutes"), "{told}");
+    assert_eq!(*server.reminders.state.lock().await, before);
+}
+
+/// What `reminders.snooze` answers about `id`.
+async fn snooze(server: &RemindersServer, id: &str, minutes: u32) -> (bool, String) {
+    let fields = json!({ "id": id, "minutes": minutes });
+    let response = server
+        .snooze(arguments(&fields), &CancellationToken::new())
+        .await;
+    response_text(&response.expect("a tool result"))
+}
+
+/// « À demain, une heure plus tard » gives a day: it is no time added to today.
+#[tokio::test]
+async fn time_added_beside_a_day_is_a_new_date() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let (server, id) = with_timer(&dir).await;
+    let words = json!({ "daySaid": "demain", "timeSaid": "rajoute 60 minutes" });
+    let told = refused(&server, &id, words).await;
+    assert!(told.contains("a new day"), "{told}");
+}
+
+/// Any reminder moves by what is added; one that repeats is asked about: the
+/// next time only, or all of them.
+#[tokio::test]
+async fn a_reminder_that_is_no_timer_moves_by_what_is_added() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let (server, id) = with_garage(&dir).await;
+    let words = json!({ "timeSaid": "repousse le rappel de 10 minutes" });
+    let (is_error, told) = update(&server, &id, words.clone()).await;
+    assert!(!is_error && told.contains("18:10"), "{told}");
+    update(&server, &id, json!({ "repeat": "daily" })).await;
+    let told = refused(&server, &id, words).await;
+    assert!(told.contains("this reminder repeats"), "{told}");
 }
 
 #[tokio::test]
 async fn an_hour_with_no_date_leaves_the_timer_running() {
     let dir = tempfile::tempdir().expect("tempdir");
     let (server, id) = with_timer(&dir).await;
-    let told = refused(&server, &id, json!({ "timeSaid": "à 18 h" })).await;
-    assert!(
-        told.starts_with("nothing was changed: the new date is missing"),
-        "{told}"
-    );
+    for words in ["à 18 h", "à 18:30", "jusqu'à 18:30", "at 6:30 pm"] {
+        let told = refused(&server, &id, json!({ "timeSaid": words })).await;
+        assert!(
+            told.starts_with("nothing was changed: the new date is missing"),
+            "{words}: {told}"
+        );
+    }
 }
 
 #[tokio::test]

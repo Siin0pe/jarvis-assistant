@@ -20,8 +20,14 @@ pub enum MissingWhen {
     /// A number alone, for a reminder: an hour of the clock, as the answer to
     /// « À quelle heure ? », or a delay.
     HourOrDelay,
-    /// The time of a timer is neither a delay nor an hour.
+    /// The user gave a length that cannot be read: « quelques minutes ». The
+    /// date the model wrote is never kept for it: it set twenty minutes for
+    /// « une dizaine de minutes ».
     Unread,
+    /// The time of a timer is neither a length nor an hour.
+    NoLength,
+    /// A length for another day or part of the day, with no hour.
+    NoStart,
 }
 
 impl MissingWhen {
@@ -36,7 +42,7 @@ impl MissingWhen {
             }
             Self::Unit => {
                 "the user gave a number alone. Ask the user whether it is minutes or hours, \
-                 and create nothing until they answer."
+                 and create or change nothing until they answer."
             }
             Self::HourOrDelay => {
                 "timeSaid is a number alone. If the user gave an hour of the clock, call the \
@@ -44,9 +50,18 @@ impl MissingWhen {
                  delay, ask whether it is minutes or hours."
             }
             Self::Unread => {
-                "timeSaid gives no delay that can be read. Call the tool again now with the \
-                 delay the user gave and its unit, such as \"10 minutes\" or \"1 h 30\"; if \
-                 they gave none, ask them how long."
+                "the length the user gave is not a single clear one. Ask them now, in one short \
+                 sentence, how many minutes or hours they want, and write only that question. \
+                 Never choose a length yourself, and never say that the unit is missing."
+            }
+            Self::NoLength => {
+                "timeSaid gives no length for the timer. If the user gave one, call the tool \
+                 again now with their exact words; if they gave none, ask them how long, and \
+                 propose none."
+            }
+            Self::NoStart => {
+                "the user gave a length for another moment than now, and no hour. Ask the user \
+                 at what hour it must ring, and propose none."
             }
         }
     }

@@ -1,6 +1,7 @@
 //! A reminder, how often it comes back, and when it next falls due, in the
 //! user's local time zone (`jiff`).
 
+use jarvis_protocol::said_length;
 use jiff::civil::{DateTime, Weekday};
 use jiff::tz::TimeZone;
 use serde::{Deserialize, Serialize};
@@ -125,6 +126,11 @@ pub(crate) struct Reminder {
 }
 
 impl Reminder {
+    /// Whether it is a timer: it rings once, and its text names one.
+    pub(crate) fn is_a_timer(&self) -> bool {
+        self.repeat == Repeat::Once && said_length::names_a_timer(&self.text)
+    }
+
     /// Checks what the types cannot express.
     ///
     /// # Errors

@@ -124,7 +124,7 @@ The other implementations found in the core are test doubles.
 
 The top-level modules of each library (or binary) root, from its `mod` declarations, without the `#[cfg(test)]` ones (the count is the number of names listed). A module's role is in the `//!` header of its file.
 
-**`jarvis-protocol`** (38 modules; `src/lib.rs`): `autostart`, `chat`, `command`, `connection`, `cpu`, `display`, `event`, `feed`, `folder`, `gpu`, `history`, `ids`, `mcp`, `memory`, `model`, `model_file`, `model_install`, `models_folder`, `notice`, `onboarding`, `permission`, `pipe`, `plugin`, `popup`, `process`, `screen_reading`, `settings`, `shortcut`, `theme`, `tool`, `traits`, `turn`, `units`, `update`, `verdict`, `voice`, `voice_models`, `mock`.
+**`jarvis-protocol`** (41 modules; `src/lib.rs`): `autostart`, `chat`, `command`, `connection`, `context_size`, `cpu`, `display`, `event`, `feed`, `folder`, `gpu`, `history`, `ids`, `mcp`, `memory`, `model`, `model_file`, `model_install`, `models_folder`, `notice`, `onboarding`, `permission`, `pipe`, `plugin`, `popup`, `process`, `said_length`, `screen_reading`, `settings`, `shortcut`, `spoken_name`, `theme`, `tool`, `traits`, `turn`, `units`, `update`, `verdict`, `voice`, `voice_models`, `mock`.
 
 **`jarvis-core`** (25 modules; `src/lib.rs`): `agent`, `clock`, `connections`, `direct_command`, `events`, `listen`, `memory`, `memory_tool`, `model_install`, `models_folder`, `models_move`, `onboarding`, `orchestrator`, `permissions`, `plugins`, `plugins_tool`, `profiles`, `selected_models`, `sentence`, `sessions`, `settings_tool`, `status`, `telemetry`, `ui_show`, `update`.
 
