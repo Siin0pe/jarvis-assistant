@@ -10,8 +10,8 @@
 //! « oui, relance-le » turns on again the plugin given up after
 //! its crashes; « tu es là ? » is answered « Oui, je suis là. »; « oui » and « non » answer the card the running
 //! turn waits on (ADR-0010), for the calls exactly as the card shows them;
-//! a « oui » to a card that names untrusted sources is asked on screen
-//! unless the card takes it once its step is heard (ADR-0030, ADR-0106).
+//! a « oui » the card does not take by voice is asked on screen (ADR-0030,
+//! ADR-0106, ADR-0156).
 //! A short ready-made phrase confirms what the user cannot see happen, in
 //! the language they spoke.
 
@@ -207,7 +207,7 @@ impl Orchestrator {
     /// A « oui » or « non » while a turn runs answers the card the turn
     /// waits on, as when said aloud. Without a card open (one answered by
     /// its buttons already), or for a « oui » the card takes on screen only
-    /// (ADR-0106: the card's buttons show its untrusted sources), it is
+    /// ([`SpokenAnswer::OnScreenOnly`]), it is
     /// refused with the reason, in the user's language, and the turn goes
     /// on: a new turn would cut it. A « oui, relance-le » answers a plugin's
     /// notice.

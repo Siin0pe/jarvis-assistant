@@ -55,6 +55,8 @@ mod tests {
                 Lang::En,
                 "I will write “1 250 €” to mon_fichier.txt, all right?",
             ),
+            // The mark `jarvis.system` puts where it cuts a window's title.
+            (Lang::Fr, "Je vais fermer « Reader: abc[…] », d'accord ?"),
         ] {
             assert!(said_whole(asked), "{asked}");
             assert_eq!(question(asked, lang), asked);
