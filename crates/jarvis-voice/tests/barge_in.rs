@@ -14,8 +14,8 @@ use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
 use jarvis_protocol::{
-    CoreSettings, Lang, ListenState, RecognitionModel, TurnId, VoiceEvent, VoiceHealth, VoiceInfo, VoiceLink,
-    VoiceMode,
+    CoreSettings, Lang, ListenState, RecognitionModel, TurnId, VoiceEvent, VoiceHealth, VoiceInfo,
+    VoiceLink, VoiceMode,
 };
 use jarvis_voice::{
     AudioOutput, ListeningParts, OutputError, ShortStep, Speech, SpeechParts, SttEngine, SttError,
