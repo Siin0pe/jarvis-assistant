@@ -11,7 +11,7 @@ The mockups frame the same cards in two ways, corner brackets and cut corners, a
 ## Decision
 
 1. **The signature is the chamfer.** A framed surface takes `.chamfered` (`design/base.css`): a hairline and two cut corners, drawn on `::before` and `::after`. There are no brackets.
-2. **A panel is opaque**, in `--color-surface`. The approval card, the messages, the reply bubble, the orb's menu, the waiting screen and a function's window stay on `--color-scrim`; the Office side card and the start-up question take the frame's ground.
+2. **A panel is opaque**, in `--color-surface`. The approval card, the messages, the reply bubble, the orb's menu, the header's help, the waiting screen and a function's window stay on `--color-scrim`; the Office side card and the start-up question take the frame's ground.
 3. **Seven text sizes** (12, 14, 16, 20, 28, 44, 57 px) and **eight spaces** on a 4 px grid (4, 8, 12, 16, 24, 32, 48, 64 px), held by `design/scale.test.ts`.
 
 This departs from the mockups, which still give colors, shapes and motion.
