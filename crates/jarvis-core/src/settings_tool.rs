@@ -88,26 +88,43 @@ pub(crate) fn change(arguments: &Value) -> Result<Change, String> {
             "{key:?} is not a setting you can change. {NOT_YOURS}"
         ));
     };
-    let wrong = |err: serde_json::Error| format!("{key} takes {}: {err}", setting.takes);
-    let after = value.clone();
-    let value = match setting.target {
-        Target::Core(pointer) => {
-            check_core(pointer, &value).map_err(wrong)?;
-            check_ceiling(setting, &value)?;
-            NewValue::Core(pointer, value)
-        }
-        Target::VoiceOutput => NewValue::VoiceOutput(bool::deserialize(&value).map_err(wrong)?),
-        Target::Appearance => NewValue::Appearance(Appearance::deserialize(&value).map_err(wrong)?),
-        Target::Profile => NewValue::Profile(ModelProfileId::deserialize(&value).map_err(wrong)?),
-        Target::Shortcut(action) => {
-            NewValue::Shortcut(action, String::deserialize(&value).map_err(wrong)?)
-        }
+    let (value, after) = match new_value(setting, &value) {
+        Ok(new) => (new, value),
+        Err(err) => switch(&value)
+            .and_then(|on| Some((new_value(setting, &on).ok()?, on)))
+            .ok_or_else(|| format!("{key} takes {}: {err}", setting.takes))?,
     };
+    check_ceiling(setting, &after)?;
     Ok(Change {
         setting,
         value,
         after,
     })
+}
+
+/// `value` by the path that applies `setting`, when it has its type.
+fn new_value(setting: &Setting, value: &Value) -> Result<NewValue, serde_json::Error> {
+    Ok(match setting.target {
+        Target::Core(pointer) => {
+            check_core(pointer, value)?;
+            NewValue::Core(pointer, value.clone())
+        }
+        Target::VoiceOutput => NewValue::VoiceOutput(bool::deserialize(value)?),
+        Target::Appearance => NewValue::Appearance(Appearance::deserialize(value)?),
+        Target::Profile => NewValue::Profile(ModelProfileId::deserialize(value)?),
+        Target::Shortcut(action) => NewValue::Shortcut(action, String::deserialize(value)?),
+    })
+}
+
+/// The `true` or `false` meant by the model's "on" or "off" (it writes them
+/// for a setting turned on or off). Asked only once the setting refused the
+/// text itself, so a setting that takes a text keeps it.
+fn switch(value: &Value) -> Option<Value> {
+    match value.as_str()? {
+        "on" => Some(Value::Bool(true)),
+        "off" => Some(Value::Bool(false)),
+        _ => None,
+    }
 }
 
 /// Whether a delay is one the model may ask for: refused here, before any
@@ -201,12 +218,12 @@ pub(crate) fn specs() -> [ToolSpec; 2] {
         },
         ToolSpec {
             name: SETTINGS_SET.to_owned(),
-            description: "Change one of Jarvis's own settings, never permissions or plugins \
-                          (user only). Call it when the user asks to change how you work: \
-                          your voice on or off, the voice you speak with (voiceFr, voiceEn: \
-                          an installed voice of settings.get), your window (displayMode: \
-                          fullscreen, borderless, windowed), the theme, the thinking mode, \
-                          the wake word, the language."
+            description: "Change one of your settings, never permissions or plugins (user \
+                          only). Call it when the user asks to change how you work: your voice \
+                          on or off, the voice you speak with (voiceFr, voiceEn: one of \
+                          settings.get), your window (displayMode: fullscreen takes the whole \
+                          screen, borderless, windowed; not the orb), the theme, the thinking \
+                          mode, the wake word, the language."
                 .to_owned(),
             input_schema: json!({
                 "type": "object",

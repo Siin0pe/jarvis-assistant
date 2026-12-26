@@ -1,5 +1,5 @@
-//! The core tool `ui.show`: the model opens a HUD view, for « Jarvis, plein
-//! écran ». The agent loop offers it and checks its arguments; the
+//! The core tool `ui.show`: the model opens a HUD view, for
+//! « agrandis-toi ». The agent loop offers it and checks its arguments; the
 //! orchestrator publishes `ui.show` when it relays the allowed call. Both
 //! read the tool's contract here, so neither depends on the other.
 
@@ -70,22 +70,37 @@ fn page(page: Option<&str>) -> (&'static str, &'static str) {
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Args {
-    /// The screens the model may open: those the user opens with
-    /// `hud.show`.
-    view: HudScreen,
+    view: String,
     page: Option<String>,
 }
+
+/// The views the model may open, by the names it reads: the screens the user
+/// opens with `hud.show`. [`HudScreen::Fullscreen`] is `large`: it fills the
+/// screen in one display mode only, and under its own name the model says it
+/// is in full screen when the window is not.
+const VIEWS: [(&str, HudScreen); 5] = [
+    ("orb", HudScreen::Orb),
+    (LARGE, HudScreen::Fullscreen),
+    ("settings", HudScreen::Settings),
+    ("history", HudScreen::History),
+    ("back", HudScreen::Back),
+];
+
+const LARGE: &str = "large";
+
+/// The HUD's own name of [`LARGE`], still read.
+const LARGE_IN_HUD: &str = "fullscreen";
 
 /// The tool as the model sees it.
 pub(crate) fn spec() -> ToolSpec {
     ToolSpec {
         name: UI_SHOW.to_owned(),
-        description: "Open a view of your own window: the orb, fullscreen (\"agrandis-toi\"), the settings or the history; back closes the settings or the history and returns to the view they were opened from. Its result says what the opened settings page holds."
+        description: "Open a view of your own window: the orb (small and round, a bubble: it closes the large window), large (\"agrandis-toi\"), the settings or the history; back closes the settings or the history and returns to the view they were opened from. To take the whole screen, use settings.set displayMode instead. Its result says what the opened settings page holds."
             .to_owned(),
         input_schema: json!({
             "type": "object",
             "properties": {
-                "view": { "type": "string", "enum": ["orb", "fullscreen", "settings", "history", "back"] },
+                "view": { "type": "string", "enum": VIEWS.map(|(name, _)| name) },
                 "page": {
                     "type": "string",
                     "enum": PAGES.map(|(name, _)| name),
@@ -99,23 +114,27 @@ pub(crate) fn spec() -> ToolSpec {
 }
 
 /// What the model reads once `view` is open: for the settings, the page
-/// opened and what the user sets there; for the full screen, that it is not
-/// one when the window is in another `mode`, so that a request for full
-/// screen goes on.
+/// opened and what the user sets there; for the large view, the `mode` the
+/// window is in, so that Jarvis claims neither a full screen nor a change that
+/// did not happen, and a request for full screen goes on.
 pub(crate) fn result(view: &HudView, mode: Option<DisplayMode>) -> String {
     match view {
         HudView::Fullscreen => {
             let shown_as = |mode: &str| {
                 format!(
-                    "Shown: Jarvis's own window, in displayMode {mode}, not full screen. Only if \
-                     the user asked for full screen, set displayMode to \"fullscreen\" with \
-                     settings.set."
+                    "Shown: Jarvis's own window, in {mode} mode, not full screen. If it was \
+                     already shown, nothing changed: never say it grew. If the user asked for \
+                     full screen, set displayMode to \"fullscreen\" with settings.set; if only \
+                     for bigger, offer it."
                 )
             };
             match mode {
                 Some(DisplayMode::Borderless) => shown_as("borderless"),
                 Some(DisplayMode::Windowed) => shown_as("windowed"),
-                Some(DisplayMode::Fullscreen) | None => "Shown: Jarvis's own window.".to_owned(),
+                Some(DisplayMode::Fullscreen) => "Shown: Jarvis's own window, in full screen. If \
+                                                  it was already shown, nothing changed."
+                    .to_owned(),
+                None => "Shown: Jarvis's own window.".to_owned(),
             }
         }
         HudView::Settings { page: asked } => {
@@ -142,7 +161,17 @@ pub(crate) fn is_ui_show(call: &ToolCall) -> bool {
 /// settings.
 pub(crate) fn view(call: &ToolCall) -> Result<HudView, serde_json::Error> {
     let Args { view, page } = Args::deserialize(&call.arguments)?;
-    view.view(page)
+    let name = if view == LARGE_IN_HUD { LARGE } else { &view };
+    let screen = VIEWS
+        .iter()
+        .find(|(offered, _)| *offered == name)
+        .map(|(_, screen)| *screen)
+        .ok_or_else(|| {
+            let offered = VIEWS.map(|(name, _)| name).join(", ");
+            serde_json::Error::custom(format!("{view:?} is none of {offered}"))
+        })?;
+    screen
+        .view(page)
         .ok_or_else(|| serde_json::Error::custom("only the settings have pages"))
 }
 
@@ -169,10 +198,12 @@ mod tests {
 
     #[test]
     fn reads_the_views() {
-        assert_eq!(
-            view(&call(json!({ "view": "fullscreen" }))).unwrap(),
-            HudView::Fullscreen
-        );
+        for large in ["large", "fullscreen"] {
+            assert_eq!(
+                view(&call(json!({ "view": large }))).unwrap(),
+                HudView::Fullscreen
+            );
+        }
         assert_eq!(
             view(&call(json!({ "view": "settings", "page": "model" }))).unwrap(),
             HudView::Settings {
@@ -231,21 +262,25 @@ mod tests {
 
     #[test]
     fn a_window_that_is_not_full_screen_is_told_to_the_model() {
-        for mode in [None, Some(DisplayMode::Fullscreen)] {
-            assert_eq!(
-                result(&HudView::Fullscreen, mode),
-                "Shown: Jarvis's own window."
-            );
-        }
+        assert_eq!(
+            result(&HudView::Fullscreen, None),
+            "Shown: Jarvis's own window."
+        );
+        assert_eq!(
+            result(&HudView::Fullscreen, Some(DisplayMode::Fullscreen)),
+            "Shown: Jarvis's own window, in full screen. If it was already shown, nothing changed."
+        );
         for (mode, name) in [
             (DisplayMode::Borderless, "borderless"),
             (DisplayMode::Windowed, "windowed"),
         ] {
             let told = result(&HudView::Fullscreen, Some(mode));
             assert!(
-                told.contains(&format!("in displayMode {name}, not")),
+                told.contains(&format!("in {name} mode, not full screen")),
                 "{told}"
             );
+            assert!(told.contains("never say it grew"), "{told}");
+            assert!(told.contains("if only for bigger, offer it"), "{told}");
             assert!(told.contains("set displayMode to \"fullscreen\""), "{told}");
         }
     }
@@ -273,6 +308,34 @@ mod tests {
     fn the_description_says_the_window_is_jarvis_s_own() {
         let told = spec().description;
         assert!(told.contains("a view of your own window"), "{told}");
+        assert!(
+            told.contains("the orb (small and round, a bubble: it closes the large window)"),
+            "{told}"
+        );
+    }
+
+    #[test]
+    fn no_view_is_offered_as_a_full_screen() {
+        let spec = spec();
+        let views = &spec.input_schema["properties"]["view"]["enum"];
+        assert_eq!(
+            *views,
+            json!(["orb", "large", "settings", "history", "back"])
+        );
+        assert!(!spec.description.contains("fullscreen"));
+        assert!(
+            spec.description
+                .contains("the whole screen, use settings.set displayMode")
+        );
+        assert!(spec.description.contains("large (\"agrandis-toi\")"));
+        let refused = view(&call(json!({ "view": "kitchen" }))).unwrap_err();
+        assert_eq!(
+            refused.to_string(),
+            "\"kitchen\" is none of orb, large, settings, history, back"
+        );
+        for name in views.as_array().unwrap() {
+            assert!(view(&call(json!({ "view": name }))).is_ok(), "{name}");
+        }
     }
 
     #[test]
@@ -313,6 +376,7 @@ mod tests {
         prop_oneof![
             select(vec![
                 "orb",
+                "large",
                 "fullscreen",
                 "settings",
                 "history",
@@ -362,7 +426,7 @@ mod tests {
         match (fields.get("view")?.as_str()?, page) {
             ("settings", page) => Some(HudView::Settings { page }),
             ("orb", None) => Some(HudView::Orb),
-            ("fullscreen", None) => Some(HudView::Fullscreen),
+            ("large" | "fullscreen", None) => Some(HudView::Fullscreen),
             ("history", None) => Some(HudView::History),
             ("back", None) => Some(HudView::Back),
             _ => None,

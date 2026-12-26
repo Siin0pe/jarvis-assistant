@@ -129,12 +129,14 @@ async fn a_display_mode_asked_for_shows_the_window_even_when_it_is_the_one_in_us
             Ok(DisplayMode::Windowed),
         ]
     );
+    let shown = "Jarvis's own window is shown, not the orb: only if the user asked for the small \
+                 round orb, open it with ui.show.";
     let results = results(&s.model);
     assert_eq!(
         results[..2],
         [
-            "displayMode was \"fullscreen\", now \"windowed\". Jarvis's own window is shown.",
-            "displayMode is already \"windowed\". Jarvis's own window is shown.",
+            format!("displayMode was \"fullscreen\", now \"windowed\". {shown}"),
+            format!("displayMode is already \"windowed\". {shown}"),
         ]
     );
 }
@@ -143,9 +145,9 @@ async fn a_display_mode_asked_for_shows_the_window_even_when_it_is_the_one_in_us
 async fn the_window_opened_in_another_mode_is_not_told_as_full_screen() {
     let mut s = setup(
         vec![
-            calls(&[("ui.show", r#"{"view":"fullscreen"}"#)]),
+            calls(&[("ui.show", r#"{"view":"large"}"#)]),
             set("displayMode", "\"windowed\""),
-            calls(&[("ui.show", r#"{"view":"fullscreen"}"#)]),
+            calls(&[("ui.show", r#"{"view":"large"}"#)]),
             says(&["Voilà."]),
         ],
         settings(),
@@ -155,9 +157,9 @@ async fn the_window_opened_in_another_mode_is_not_told_as_full_screen() {
     run(&mut s, "prends tout l'écran").await;
 
     let results = results(&s.model);
-    assert_eq!(results[0], "Shown: Jarvis's own window.");
+    assert!(results[0].contains("in full screen"), "{results:?}");
     assert!(
-        results[2].contains("in displayMode windowed, not full screen"),
+        results[2].contains("in windowed mode, not full screen"),
         "{results:?}"
     );
 }
@@ -179,6 +181,31 @@ async fn cutting_the_voice_goes_the_way_voice_output_does() {
     );
     s.orchestrator.flush_settings().await;
     assert!(!s.store.voice_output());
+}
+
+#[tokio::test]
+async fn a_switch_written_on_or_off_is_applied_as_true_or_false() {
+    let mut s = setup(
+        vec![
+            set("voiceOutput", "\"off\""),
+            set("thinking", "\"on\""),
+            says(&["Voilà."]),
+        ],
+        settings(),
+        "",
+    )
+    .await;
+    run(&mut s, "Coupe ta voix et réfléchis").await;
+
+    assert!(!s.orchestrator.voice_output());
+    assert!(s.orchestrator.settings().thinking);
+    assert_eq!(
+        results(&s.model)[..2],
+        [
+            "voiceOutput was true, now false",
+            "thinking was false, now true",
+        ]
+    );
 }
 
 #[tokio::test]

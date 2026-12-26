@@ -82,7 +82,8 @@ impl Orchestrator {
                 view: HudView::Fullscreen,
             },
         );
-        done + ". Jarvis's own window is shown."
+        done + ". Jarvis's own window is shown, not the orb: only if the user asked for the small \
+                round orb, open it with ui.show."
     }
 
     /// Switches the profile once `turn_id` has answered: a switch restarts

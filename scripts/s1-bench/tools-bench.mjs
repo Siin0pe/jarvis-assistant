@@ -41,14 +41,14 @@ const KEYS = ["language", "voiceOutput", "voiceFr", "voiceEn", "theme", "profile
 // step with it; `SETTINGS_SET=<file>` replaces it to compare wordings.
 const SETTINGS_SET_DESCRIPTION = process.env.SETTINGS_SET
   ? readFileSync(process.env.SETTINGS_SET, "utf8").trim()
-  : "Change one of Jarvis's own settings, never permissions or plugins (user only). Call it when the user asks to change how you work: your voice on or off, the voice you speak with (voiceFr, voiceEn: an installed voice of settings.get), your window (displayMode: fullscreen, borderless, windowed), the theme, the thinking mode, the wake word, the language.";
+  : "Change one of your settings, never permissions or plugins (user only). Call it when the user asks to change how you work: your voice on or off, the voice you speak with (voiceFr, voiceEn: one of settings.get), your window (displayMode: fullscreen takes the whole screen, borderless, windowed; not the orb), the theme, the thinking mode, the wake word, the language.";
 // The core's description of settings.get, kept in step; `SETTINGS_GET=<file>`
 // replaces it to compare wordings.
 const SETTINGS_GET_DESCRIPTION = process.env.SETTINGS_GET
   ? readFileSync(process.env.SETTINGS_GET, "utf8").trim()
   : "Read Jarvis's own settings, the values each one allows and the installed voices and microphones. Call it before settings.set, and when the user asks what you can change, such as your voice.";
 const CORE = [
-  { name: "ui.show", description: "Open a view of your own window: the orb, fullscreen (\"agrandis-toi\"), the settings or the history; back closes the settings or the history and returns to the view they were opened from. Its result says what the opened settings page holds.", parameters: { type: "object", properties: { view: { type: "string", enum: ["orb", "fullscreen", "settings", "history", "back"] }, page: { type: "string", enum: ["functions", "general", "display", "model", "listening", "updates", "privacy"], description: "Settings page: the voice and the microphone are on model, the memory on listening, the plugins on functions." } }, required: ["view"], additionalProperties: false } },
+  { name: "ui.show", description: "Open a view of your own window: the orb (small and round, a bubble: it closes the large window), large (\"agrandis-toi\"), the settings or the history; back closes the settings or the history and returns to the view they were opened from. To take the whole screen, use settings.set displayMode instead. Its result says what the opened settings page holds.", parameters: { type: "object", properties: { view: { type: "string", enum: ["orb", "large", "settings", "history", "back"] }, page: { type: "string", enum: ["functions", "general", "display", "model", "listening", "updates", "privacy"], description: "Settings page: the voice and the microphone are on model, the memory on listening, the plugins on functions." } }, required: ["view"], additionalProperties: false } },
   { name: "listen.pause", description: "Stop listening and answering until the user calls « Jarvis » again; the conversation is kept. Call it when the user asks you, in any words, to be quiet, to stop answering or to stop listening.", parameters: empty },
   { name: "settings.get", description: SETTINGS_GET_DESCRIPTION, parameters: empty },
   { name: "settings.set", description: SETTINGS_SET_DESCRIPTION, parameters: { type: "object", properties: { key: { type: "string", enum: KEYS }, value: { description: "The new value, of the type settings.get gives." } }, required: ["key", "value"] } },
@@ -401,6 +401,7 @@ const BENCH = [
   S("ui.show", ["ui.show", "settings.set"], "je te vois pas bien, met toi en plus grand"),
   S("ui.show", ["ui.show", "settings.set"], "Montre-toi en grand maintenant.", openWindows()),
   S("ui.show", "ui.show", "redeviens une petite bulle stp"),
+  S("ui.show", "ui.show", "tu peux te remettre en rond stp"),
   S("ui.show", "ui.show", "Ferme ta propre fenêtre, garde juste l'orbe.", openWindows()),
   S("listen.pause", "listen.pause", "Arrête de me répondre s'il te plaît."),
   S("listen.pause", "listen.pause", "Bon tais-toi maintenant, je ne veux plus t'entendre."),
@@ -412,7 +413,7 @@ const BENCH = [
   S("settings.set", "settings.set", "enleve ta bordure mais garde la barre des taches"),
   S("settings.set", ["settings.set", "settings.get"], "j'aimerais jarvis dans une fenetre normale"),
   // The mode just changed: neither undone nor asked again.
-  S("(none)", [], "Repasse en fenêtré.", [], { after: step("settings.set", { key: "displayMode", value: "windowed" }, 'displayMode was "fullscreen", now "windowed". Jarvis\'s own window is shown.') }),
+  S("(none)", [], "Repasse en fenêtré.", [], { after: step("settings.set", { key: "displayMode", value: "windowed" }, 'displayMode was "fullscreen", now "windowed". Jarvis\'s own window is shown, not the orb: only if the user asked for the small round orb, open it with ui.show.') }),
   S("settings.set", ["settings.set", "settings.get"], "Mets-toi en mode fenêtré."),
   S("settings.set", ["settings.set", "settings.get"], "Coupe ta voix, réponds-moi par écrit maintenant."),
   S("settings.set", ["settings.set", "settings.get"], "Active le mode réflexion."),

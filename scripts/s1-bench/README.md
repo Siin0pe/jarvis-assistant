@@ -7,7 +7,7 @@ llama-server.
 - `dump-tools.mjs <repo>`: starts each built plugin over MCP and writes the
   tools it lists to `tools.json`. Build the plugins first (`cargo build -p
   jarvis-files -p jarvis-office ...`).
-- `tools-bench.mjs <base-url> [runs] [prompt-file]`: 209 requests over the 40
+- `tools-bench.mjs <base-url> [runs] [prompt-file]`: 214 requests over the 40
   tools (including follow-up requests for JAR-425, incomplete/complete
   reminder requests for JAR-426, dictated names for JAR-472 and an account to
   link for JAR-479, Jarvis's own window for JAR-521, the last three not

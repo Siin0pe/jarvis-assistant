@@ -171,6 +171,7 @@ fn a_value_is_read_by_the_settings_own_type() {
 
     for (key, value) in [
         ("wakeWord", json!("false")),
+        ("wakeWord", json!("Off")),
         ("autoPauseMs", json!(-1)),
         ("language", json!("de")),
         ("theme", json!("blue")),
@@ -324,6 +325,31 @@ async fn run_applies_a_change_through_the_answerer() {
 }
 
 #[test]
+fn a_setting_turned_on_or_off_reads_the_words_too() {
+    let after = |key: &str, value: &str| change(&json!({ "key": key, "value": value }));
+    for (word, on) in [("on", true), ("off", false)] {
+        let voice = after("voiceOutput", word).unwrap();
+        assert_eq!(voice.value, NewValue::VoiceOutput(on), "{word}");
+        assert_eq!(voice.after, json!(on), "{word}");
+        // A setting asked on a card shows the value it takes.
+        let memory = after("memory", word).unwrap();
+        assert_eq!(memory.value, NewValue::Core("/memory", json!(on)));
+        assert_eq!(memory.after, json!(on));
+        assert!(memory.setting.needs_card);
+        // A setting that takes a text keeps it, and the others refuse it.
+        assert_eq!(after("voiceFr", word).unwrap().after, json!(word));
+        for key in ["theme", "idleTimeoutMs", "displayMode"] {
+            assert!(after(key, word).is_err(), "{key} {word}");
+        }
+    }
+    let err = after("voiceOutput", "maybe").unwrap_err();
+    assert!(
+        err.starts_with("voiceOutput takes true or false: "),
+        "{err}"
+    );
+}
+
+#[test]
 fn the_descriptions_name_the_voice_and_the_window_so_the_model_changes_them() {
     let [get, set] = specs();
     // Measured on the tools bench (docs/research/core-and-model.md): a
@@ -338,4 +364,9 @@ fn the_descriptions_name_the_voice_and_the_window_so_the_model_changes_them() {
         assert!(set.description.contains(mode), "{mode}");
     }
     assert!(set.description.contains("your window (displayMode"));
+    assert!(
+        set.description
+            .contains("fullscreen takes the whole screen")
+    );
+    assert!(set.description.contains("not the orb"));
 }
