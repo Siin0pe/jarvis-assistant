@@ -110,7 +110,8 @@ impl Whole {
 
     /// The request of a call whose stream text is `text` and whose request
     /// the stream read as `request`: the second pass's, when it reads a
-    /// call with a request too, otherwise `request`.
+    /// call with a request too, otherwise `request`. A request that is
+    /// only a stop is not read again, whatever greets Jarvis before it.
     pub(super) fn request(
         &self,
         endpointer: &mut Endpointer<Box<dyn SttEngine>>,
@@ -118,6 +119,9 @@ impl Whole {
         lang: Lang,
         request: String,
     ) -> String {
+        if only_stops(&request) {
+            return request;
+        }
         match self
             .again(endpointer, text, lang, 0)
             .map(|again| Addressing::read(&again))

@@ -70,13 +70,26 @@ fn a_stop_never_waits_for_the_second_pass() {
         assert_eq!(texts(&rig.utterance(true)), [format!("final: {text}")]);
         assert_eq!(rig.asked.load(Ordering::SeqCst), 0, "{text}");
     }
-    let mut rig = two_pass("Jarvis, stop, tais-toi", "Jarvis, autre chose.");
-    rig.names = true;
+    for text in ["Jarvis, stop, tais-toi", "OK Jarvis, stop, tais-toi"] {
+        let mut rig = two_pass(text, "Jarvis, autre chose.");
+        rig.names = true;
+        assert_eq!(
+            texts(&rig.utterance(false)),
+            ["Wake", "final: stop, tais-toi"]
+        );
+        assert_eq!(rig.asked.load(Ordering::SeqCst), 0, "{text}");
+    }
+}
+
+/// The name alone is no stop.
+#[test]
+fn the_name_said_alone_is_read_again() {
+    let mut rig = two_pass("Jarvis, Jarvis, Jarvis", "Jarvis, Jarvis, Jarvis.");
     assert_eq!(
-        texts(&rig.utterance(false)),
-        ["Wake", "final: stop, tais-toi"]
+        texts(&rig.utterance(true)),
+        ["final: Jarvis, Jarvis, Jarvis."]
     );
-    assert_eq!(rig.asked.load(Ordering::SeqCst), 0);
+    assert_eq!(rig.asked.load(Ordering::SeqCst), 1);
 }
 
 #[test]
