@@ -12,7 +12,7 @@ Jarvis is a voice assistant for Windows and Linux that runs on your computer: sp
 - Reminders and timers, web search with its sources, and questions about the computer (volume, applications, windows, battery, disks) work from the first start.
 - Functions you turn on in the settings: files, Word, PowerPoint and Excel documents, notes, revision sheets and quizzes from course files, rewriting the selected text, looking at the screen, mail templates.
 - Connections you add yourself: Google (mail, calendar, Drive, Docs, Sheets) or another online [MCP](https://modelcontextprotocol.io/) server.
-- It remembers what you ask it to, and you can correct or delete it.
+- It remembers things about you from one conversation to the next, and you can correct or delete them.
 
 Some functions are Windows only, among them screen capture, rewriting the selected text and editing documents open in Office ([plugins](plugins/README.md)).
 
