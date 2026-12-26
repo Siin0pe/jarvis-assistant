@@ -44,7 +44,7 @@ fn a_deny_rule_wins_over_ask_and_ask_over_allow() {
         [Decision::Allow, Decision::Ask, Decision::Deny].map(|effect| rule("files.delete", effect));
     for (rules, expected) in [
         ([allow.clone(), deny.clone()], Decision::Deny),
-        ([deny.clone(), ask.clone()], Decision::Deny),
+        ([deny, ask.clone()], Decision::Deny),
         ([ask, allow], Decision::Ask),
     ] {
         assert_eq!(effect(&rules, &delete), Some(expected), "{rules:?}");

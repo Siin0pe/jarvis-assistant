@@ -21,11 +21,11 @@ fn settings(revision: u32) -> PermissionSettings {
 }
 
 /// What a file holding no rule on a value reads as.
-fn stored(settings: PermissionSettings) -> Option<StoredPermissions> {
-    Some(StoredPermissions {
+fn stored(settings: PermissionSettings) -> StoredPermissions {
+    StoredPermissions {
         settings,
         value_rules: ValueRules::default(),
-    })
+    }
 }
 
 #[test]
@@ -34,7 +34,7 @@ fn saves_the_settings() {
     let path = temp.path().join("permissions.toml");
     let store = ConfigPermissions::new(&path);
     store.save(&settings(3)).unwrap();
-    assert_eq!(load_permissions(&path).unwrap(), stored(settings(3)));
+    assert_eq!(load_permissions(&path).unwrap(), Some(stored(settings(3))));
 }
 
 #[test]
@@ -69,7 +69,7 @@ fn a_record_keeps_the_comments_of_the_file() {
         text.starts_with("# My rules: ask before anything.\n"),
         "{text}"
     );
-    assert_eq!(load_permissions(&path).unwrap(), stored(settings(2)));
+    assert_eq!(load_permissions(&path).unwrap(), Some(stored(settings(2))));
 }
 
 #[test]
@@ -89,7 +89,7 @@ fn a_record_keeps_a_comment_inside_a_rule() {
         text.contains("# never touch my drafts\neffect = "),
         "{text}"
     );
-    assert_eq!(load_permissions(&path).unwrap(), stored(settings(2)));
+    assert_eq!(load_permissions(&path).unwrap(), Some(stored(settings(2))));
 }
 
 #[test]
@@ -118,7 +118,7 @@ fn a_rule_added_keeps_the_comments_of_the_ones_before_it() {
         "{text}"
     );
     assert!(text.contains("tool = \"mail.send\""), "{text}");
-    assert_eq!(load_permissions(&path).unwrap(), stored(grown));
+    assert_eq!(load_permissions(&path).unwrap(), Some(stored(grown)));
 }
 
 #[test]
@@ -139,7 +139,7 @@ fn a_record_keeps_a_comment_inside_a_folder_list() {
     store.save(&settings(2)).unwrap();
     let text = std::fs::read_to_string(&path).unwrap();
     assert!(text.contains("# system folders\n"), "{text}");
-    assert_eq!(load_permissions(&path).unwrap(), stored(settings(2)));
+    assert_eq!(load_permissions(&path).unwrap(), Some(stored(settings(2))));
 }
 
 #[test]
@@ -148,7 +148,7 @@ fn a_file_saved_before_forbidden_folders_is_recorded_over() {
     let path = temp.path().join("permissions.toml");
     std::fs::write(&path, "revision = 0\nrules = []\nprotectedFolders = []\n").unwrap();
     ConfigPermissions::new(&path).save(&settings(1)).unwrap();
-    assert_eq!(load_permissions(&path).unwrap(), stored(settings(1)));
+    assert_eq!(load_permissions(&path).unwrap(), Some(stored(settings(1))));
 }
 
 #[test]
@@ -164,7 +164,7 @@ fn a_validation_key_is_read_ignored_and_removed_by_the_next_record() {
     ConfigPermissions::new(&path).save(&settings(2)).unwrap();
     let saved = std::fs::read_to_string(&path).unwrap();
     assert!(!saved.contains("validation"), "{saved}");
-    assert_eq!(load_permissions(&path).unwrap(), stored(settings(2)));
+    assert_eq!(load_permissions(&path).unwrap(), Some(stored(settings(2))));
 }
 
 #[test]
@@ -339,7 +339,7 @@ fn the_next_record_rewrites_a_converted_rule_and_keeps_its_comment() {
     assert!(!text.contains("pattern"), "{text}");
     assert!(text.contains("# Never write to them.\n[[rules]]"), "{text}");
     assert!(text.contains("# Not even once.\neffect = "), "{text}");
-    assert_eq!(load_permissions(&path).unwrap(), stored(read));
+    assert_eq!(load_permissions(&path).unwrap(), Some(stored(read)));
 }
 
 #[test]
