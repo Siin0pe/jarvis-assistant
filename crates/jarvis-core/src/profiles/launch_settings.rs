@@ -3,10 +3,9 @@
 //! change starts the active profile's server again, through the restart a
 //! profile choice uses.
 
-use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
-use jarvis_protocol::{Event, GraphicsChoice, LaunchSettings, ModelHealth};
+use jarvis_protocol::{Event, GraphicsChoice, LaunchSettings};
 use tokio::sync::broadcast::error::RecvError;
 
 use super::{Inner, ProfileManager};
@@ -44,53 +43,27 @@ impl ProfileManager {
     }
 
     /// Gives the server `settings` and starts it again on the active
-    /// profile. A server that is not started reads them at its start: while
-    /// Jarvis sleeps, before its model is installed, or stopped.
+    /// profile, between two answers and never during a models folder move
+    /// ([`relaunch_if_changed`](Self::relaunch_if_changed)). A server that is
+    /// not started reads them at its start: while Jarvis sleeps, before its
+    /// model is installed, or stopped.
     pub(crate) async fn launch_with(&self, settings: LaunchSettings) {
         self.inner.give(settings);
-        self.relaunch().await;
-    }
-
-    /// After a switch: starts the server again when its last launch read
-    /// other settings than the user's last choice, made while the model
-    /// loaded. One restart per change at most, so a launch that fails before
-    /// it reads them is not repeated for ever. Returns whether it asked for a
-    /// restart, which reads the context size too.
-    pub(super) async fn relaunch_if_owed(&self) -> bool {
-        if self.inner.relaunch_owed.swap(false, Ordering::AcqRel)
-            && self.inner.server.launched_with_other_settings()
-        {
-            self.relaunch().await;
-            return true;
-        }
-        false
-    }
-
-    async fn relaunch(&self) {
-        let active = self.inner.state.lock().active.clone();
-        if self.inner.held(&active)
-            || matches!(self.inner.server.health().await, ModelHealth::Stopped)
-        {
-            return;
-        }
-        // Said before asking: a switch that ends just after it refuses this
-        // one finds it.
+        // Said before asking: what refuses the restart now (an answer, a
+        // switch, a move) finds it once over.
         self.inner.relaunch_owed.store(true, Ordering::Release);
-        let inner = Arc::clone(&self.inner);
-        let name = active.name.clone();
-        let started = self.spawn_switch(async move {
-            // This launch reads every setting given so far. Taken here, never
-            // after `spawn_switch`: a change refused meanwhile owes its own.
-            inner.relaunch_owed.swap(false, Ordering::AcqRel);
-            inner.restart(active).await;
-        });
-        if started.is_err() {
-            tracing::debug!(profile = %name, "the launch settings wait for the running switch");
-        }
+        self.relaunch_if_changed().await;
     }
 }
 
 impl Inner {
+    /// Whether the server's last launch read other settings than the user's
+    /// last choice. One restart per change at most, so a launch that fails
+    /// before it reads them is not repeated for ever.
+    pub(super) fn owes_relaunch(&self) -> bool {
+        self.relaunch_owed.load(Ordering::Acquire) && self.server.launched_with_other_settings()
+    }
+
     /// Gives the server `settings` for its next launch. On the processor, the
     /// card's memory sizes no context (`context_size.rs`).
     fn give(&self, settings: LaunchSettings) {

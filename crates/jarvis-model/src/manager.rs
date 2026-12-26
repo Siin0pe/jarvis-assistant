@@ -61,6 +61,8 @@ struct Slot {
     /// the lock to stop the previous server can tell that a `stop` or another
     /// `start` took its place meanwhile.
     generation: u64,
+    /// Jarvis is closing: nothing starts any more.
+    closed: bool,
 }
 
 impl LlamaServerManager {
@@ -101,6 +103,19 @@ impl LlamaServerManager {
             }),
             supervisor: tokio::sync::Mutex::new(Slot::default()),
         })
+    }
+
+    /// Stops the server for good, at the end of Jarvis: a later start is
+    /// [`Cancelled`](ModelError::Cancelled). A restart owed to a setting is
+    /// asked when the stop cancels the load it waited for, and would
+    /// otherwise leave a llama-server behind the stop.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`ModelServer::stop`].
+    pub async fn close(&self) -> Result<(), ModelError> {
+        self.supervisor.lock().await.closed = true;
+        self.stop().await
     }
 
     /// The card [`GraphicsChoice::Automatic`] runs the model on, asked of
@@ -147,6 +162,9 @@ impl ModelServer for LlamaServerManager {
             // outside the lock, so that `stop` or another `start` can win
             // meanwhile instead of waiting for the kill.
             let mut slot = self.supervisor.lock().await;
+            if slot.closed {
+                return Err(ModelError::Cancelled);
+            }
             (slot.supervisor.take(), slot.generation)
         };
         if let Some(previous) = previous

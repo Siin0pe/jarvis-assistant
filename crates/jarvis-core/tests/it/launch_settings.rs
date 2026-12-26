@@ -8,14 +8,17 @@
 )]
 
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::Duration;
 
 use async_trait::async_trait;
-use jarvis_core::{EventBus, ProfileManager};
+use jarvis_core::{BetweenAnswers, EventBus, ModelsMoveGate, ProfileManager};
 use jarvis_protocol::mock::{MockModelServer, MockProfileStore};
 use jarvis_protocol::{
-    CoreSettings, Event, GraphicsChoice, Lang, LaunchSettings, ModelEndpoint, ModelError,
-    ModelHealth, ModelProfile, ModelProfileId, ModelServer, ProfileOrigin, ScreenReading,
+    Bytes, ContextSize, CoreSettings, Event, GraphicsChoice, Lang, LatencyStats, LaunchSettings,
+    ModelEndpoint, ModelError, ModelHealth, ModelProfile, ModelProfileId, ModelServer,
+    ModelsFolderInfo, ModelsFolderMove, ModelsFolderState, ProfileOrigin, ScreenReading, TurnId,
+    TurnStatus,
 };
 use tokio::sync::watch;
 
@@ -62,6 +65,15 @@ fn chosen(reading: ScreenReading) -> Event {
     }
 }
 
+fn on(graphics: GraphicsChoice) -> Event {
+    Event::SettingsChanged {
+        settings: CoreSettings {
+            graphics,
+            ..CoreSettings::default()
+        },
+    }
+}
+
 /// Waits up to 5 s for the server to have started `count` times.
 async fn started(server: &MockModelServer, count: usize) -> bool {
     for _ in 0..500 {
@@ -98,15 +110,7 @@ async fn another_graphics_choice_starts_the_running_server_again_with_it() {
     let (manager, server, bus) = manager();
     manager.follow_launch_settings(&bus, LaunchSettings::default());
     manager.start().await.unwrap();
-    bus.publish(
-        None,
-        Event::SettingsChanged {
-            settings: CoreSettings {
-                graphics: GraphicsChoice::Processor,
-                ..CoreSettings::default()
-            },
-        },
-    );
+    bus.publish(None, on(GraphicsChoice::Processor));
     assert!(started(&server, 2).await, "no restart");
     assert_eq!(server.launch_settings().graphics, GraphicsChoice::Processor);
 }
@@ -180,15 +184,7 @@ async fn launched_on(choices: &[GraphicsChoice], starts: usize) -> Vec<GraphicsC
     manager.start().await.unwrap();
     server.loading.send_replace(true);
     for (made, choice) in choices.iter().enumerate() {
-        bus.publish(
-            None,
-            Event::SettingsChanged {
-                settings: CoreSettings {
-                    graphics: *choice,
-                    ..CoreSettings::default()
-                },
-            },
-        );
+        bus.publish(None, on(*choice));
         if made == 0 {
             assert!(started(&server.inner, 2).await, "no restart");
         }
@@ -229,4 +225,87 @@ async fn a_choice_taken_back_while_the_model_loads_starts_nothing_again() {
         launched_on(&[Processor, Vulkan, Processor], 2).await,
         [Automatic, Processor]
     );
+}
+
+/// The orchestrator's place between two answers: refuses while one is under
+/// way, and counts what it was asked.
+#[derive(Debug, Default)]
+struct Answering {
+    under_way: AtomicBool,
+    asked: AtomicUsize,
+}
+
+#[async_trait]
+impl BetweenAnswers for Answering {
+    async fn between_answers(&self, _ended: Option<TurnId>, restart: Box<dyn FnOnce() + Send>) {
+        self.asked.fetch_add(1, Ordering::SeqCst);
+        if !self.under_way.load(Ordering::SeqCst) {
+            restart();
+        }
+    }
+}
+
+/// A restart kills the server: under an answer, it would cut it.
+#[tokio::test]
+async fn a_choice_made_during_an_answer_starts_the_server_again_after_it() {
+    let (manager, server, bus) = manager();
+    let answers = Arc::new(Answering::default());
+    manager.restart_between_answers(Arc::<Answering>::downgrade(&answers));
+    manager.follow_launch_settings(&bus, LaunchSettings::default());
+    manager.follow_context_size(&bus, ContextSize::default());
+    manager.start().await.unwrap();
+    answers.under_way.store(true, Ordering::SeqCst);
+    bus.publish(None, on(GraphicsChoice::Processor));
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    assert_eq!(answers.asked.load(Ordering::SeqCst), 1);
+    assert_eq!(server.starts().len(), 1, "the answer was cut");
+
+    answers.under_way.store(false, Ordering::SeqCst);
+    bus.publish(
+        Some(TurnId::new("turn")),
+        Event::TurnEnded {
+            status: TurnStatus::Done,
+            latency: LatencyStats::default(),
+            error: None,
+        },
+    );
+    assert!(started(&server, 2).await, "no restart after the answer");
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    let launched: Vec<_> = server.launched().iter().map(|l| l.graphics).collect();
+    assert_eq!(
+        launched,
+        [GraphicsChoice::Automatic, GraphicsChoice::Processor]
+    );
+}
+
+#[tokio::test]
+async fn a_choice_made_during_a_models_move_waits_for_its_end() {
+    let (manager, server, bus) = manager();
+    let gate = Arc::new(ModelsMoveGate::new());
+    manager.guard_moves(Arc::clone(&gate));
+    manager.follow_launch_settings(&bus, LaunchSettings::default());
+    manager.follow_context_size(&bus, ContextSize::default());
+    manager.start().await.unwrap();
+    assert!(gate.begin());
+    bus.publish(None, on(GraphicsChoice::Processor));
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    assert_eq!(server.starts().len(), 1);
+
+    gate.end();
+    bus.publish(
+        None,
+        Event::ModelsFolderState {
+            state: ModelsFolderState {
+                folder: ModelsFolderInfo {
+                    folder: "models".to_owned(),
+                    size_bytes: Bytes::new(0),
+                    free_bytes: None,
+                    present: true,
+                    is_default: true,
+                },
+                moving: ModelsFolderMove::Cancelled,
+            },
+        },
+    );
+    assert!(started(&server, 2).await, "no restart after the move");
 }

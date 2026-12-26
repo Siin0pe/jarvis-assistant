@@ -262,11 +262,8 @@ impl ProfileManager {
                 tracing::error!(error = %err, "the model switch task failed");
                 inner.notify(NoticeLevel::Error, texts::broken(inner.language));
             }
-            // A launch reads every setting: one restart for them all.
-            if !manager.relaunch_if_owed().await {
-                // A size chosen while the switch ran was refused a restart.
-                manager.relaunch_for_context().await;
-            }
+            // A choice made while the switch ran was refused a restart.
+            manager.relaunch_if_changed().await;
         });
         Ok(())
     }
