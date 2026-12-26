@@ -8,9 +8,7 @@
   // answer. Dev only.
   import { onDestroy } from "svelte";
   import { Navigator } from "../nav/navigator.svelte";
-  import type { CoreSettings } from "../protocol/CoreSettings";
   import type { EventEnvelope } from "../protocol/EventEnvelope";
-  import recorded from "../protocol/fixtures/outcomes/settings.get.json";
   import Fullscreen from "../screens/Fullscreen.svelte";
   import type { HudStore } from "../stores/hud.svelte";
   import { announced } from "./announce";
@@ -44,10 +42,10 @@
     failure = e instanceof Error ? e.message : String(e);
   });
 
+  /** Set in place: the replay's snapshot and events own every `seq`. */
   function showMinimal(replayed: HudStore): void {
-    const base = replayed.state.settings ?? (recorded.settings as CoreSettings);
-    const settings = { ...base, display: { ...base.display, minimalView: true } };
-    replayed.receive({ seq: 0, tsMs: 0, turnId: null, event: { type: "settings.changed", settings } });
+    const settings = replayed.state.settings;
+    if (settings !== null) replayed.state.settings = { ...settings, display: { ...settings.display, minimalView: true } };
   }
 
   /** What the user has typed `atMs` into the fixture: its first typed request, before it is sent. */
