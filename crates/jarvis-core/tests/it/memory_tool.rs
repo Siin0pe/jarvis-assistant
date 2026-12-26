@@ -13,7 +13,7 @@ use crate::support::orchestrator as support;
 use crate::support::permissions as gates;
 use crate::support::settings_tool as rig;
 
-use fakes::{MockChatModel, calls, says, text_of};
+use fakes::{MockChatModel, calls, says, text_of, told};
 use gates::{decide, next_card, settings};
 use jarvis_protocol::{
     AlwaysOffer, ChatMessage, Command, CommandOutcome, Event, EventEnvelope, MemoryKind, Notice,
@@ -61,11 +61,9 @@ async fn run(s: &mut Setup, request: &str) -> Vec<EventEnvelope> {
     until_ended(&mut s.events, &turn).await
 }
 
-fn last_system_prompt(s: &Setup) -> String {
-    match s.model.requests().last().unwrap().messages.first() {
-        Some(ChatMessage::System(text)) => text.clone(),
-        other => panic!("no system prompt: {other:?}"),
-    }
+/// What the model's last request was told beside its words.
+fn last_told(s: &Setup) -> String {
+    told(s.model.requests().last().unwrap())
 }
 
 #[tokio::test]
@@ -187,6 +185,6 @@ async fn a_preference_is_listed_with_its_kind_and_recalled_by_the_next_turn() {
     // The next request shares a word with it: the prompt carries the
     // preference as it carries a past request.
     run(&mut s, "Des réponses courtes, s'il te plaît.").await;
-    let prompt = last_system_prompt(&s);
-    assert!(prompt.contains(&format!("- {PREFERENCE}\n")), "{prompt}");
+    let prompt = last_told(&s);
+    assert!(prompt.contains(&format!("\n- {PREFERENCE}]")), "{prompt}");
 }
