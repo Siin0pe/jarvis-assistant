@@ -119,9 +119,8 @@ impl<'de> Deserialize<'de> for ModelsFolder {
     }
 }
 
-/// An absolute path ending in `models`, without `..`, stored in
-/// `config.toml` as the models folder a move left (`previousModelsFolder`,
-/// ADR-0128). Unlike [`ModelsFolder`], it keeps the default
+/// An absolute path ending in `models`, without `..`: a move's destination,
+/// and the value inside [`PreviousModelsFolder`] (ADR-0128). Unlike [`ModelsFolder`], it keeps the default
 /// `<data>/models/` whatever the data folder is named.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ModelsPath(PathBuf);
@@ -150,7 +149,9 @@ impl ModelsPath {
         if !ends_models {
             return Err("invalid value: previousModelsFolder must end in models");
         }
-        Ok(Self(path))
+        // Rebuilt from its components: a trailing separator or `.` would make
+        // the cleanup follow a link it must refuse.
+        Ok(Self(path.components().collect()))
     }
 
     /// The path.

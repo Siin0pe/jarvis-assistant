@@ -459,3 +459,25 @@ async fn a_jarvis_link_above_the_old_models_stays() {
     assert!(!real.join("models").exists());
     assert!(fs::symlink_metadata(&link).is_ok(), "the user's link");
 }
+
+#[cfg(unix)]
+#[tokio::test]
+async fn a_linked_previous_folder_written_with_a_trailing_slash_is_refused() {
+    let temp = tempfile::tempdir().unwrap();
+    let current = temp.path().join("new").join("Jarvis").join("models");
+    write(&current.join("same.gguf"), b"same");
+    let real = temp.path().join("real");
+    write(&real.join("same.gguf"), b"same");
+    let link = temp.path().join("models");
+    std::os::unix::fs::symlink(&real, &link).unwrap();
+    let location = disk_location(&current, &current, &[]);
+
+    for suffix in ["/", "/."] {
+        let written = format!("{}{suffix}", link.display());
+        let previous = PreviousModelsFolder::parse(&written).unwrap();
+        let error = location.cleanup(&previous).await.unwrap_err();
+        assert_eq!(error.failure, ModelsFolderFailure::Symlink, "{suffix}");
+    }
+
+    assert!(real.join("same.gguf").exists(), "the linked file");
+}
