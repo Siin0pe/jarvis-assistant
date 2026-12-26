@@ -310,7 +310,7 @@
 
   .lead {
     margin: var(--space-8) 0 var(--space-24);
-    font-size: var(--text-lead);
+    font-size: var(--text-body);
     color: var(--color-text-muted);
   }
 
@@ -321,7 +321,7 @@
 
   .state-card,
   .card {
-    padding: var(--space-20) var(--space-24);
+    padding: var(--space-16) var(--space-24);
     border: var(--stroke-hairline) solid var(--color-line-faint);
     border-radius: var(--radius);
     background: var(--color-surface-raised);
@@ -339,7 +339,7 @@
 
   .state-title {
     margin: 0;
-    font-size: var(--text-section);
+    font-size: var(--text-body);
     font-weight: var(--weight-semibold);
   }
 
@@ -357,7 +357,7 @@
 
   .card h3 {
     margin: 0;
-    font-size: var(--text-section);
+    font-size: var(--text-body);
     font-weight: var(--weight-semibold);
   }
 
@@ -368,7 +368,7 @@
   }
 
   .notes {
-    margin-top: var(--space-20);
+    margin-top: var(--space-16);
     font-size: var(--text-body);
     line-height: 1.7;
     color: var(--color-text-muted);
@@ -380,7 +380,7 @@
   }
 
   .notes ul {
-    padding-left: var(--space-18);
+    padding-left: var(--space-16);
   }
 
   .notes ul + p,
@@ -395,7 +395,7 @@
   }
 
   .check {
-    margin-top: var(--space-20);
+    margin-top: var(--space-16);
   }
 
   .options {
@@ -403,7 +403,7 @@
   }
 
   .footer {
-    margin: var(--space-18) 0 0;
+    margin: var(--space-16) 0 0;
     font-size: var(--text-small);
     color: var(--color-text-muted);
   }

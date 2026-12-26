@@ -279,7 +279,7 @@
   }
 
   /* The text is as tall as its lines. Saira's glyph boxes are taller than
-     its leading (39 px for a line of 35 px at 25 px), and each word's span
+     its leading (44 px for a line of 39 px at 28 px), and each word's span
      would add the difference under the last line: the box would scroll
      that far with every line in view, take the fade of a hidden line, and
      draw its first line faded and raised. The glyphs' ink stays inside the
@@ -307,23 +307,23 @@
 
   .request {
     --lines: var(--request-lines);
-    --line: calc(var(--leading-body) * var(--text-section));
+    --line: calc(var(--leading-body) * var(--text-body));
     /* Half its last line, so a request cut there reads as going on. */
     --fade-bottom: calc(var(--line) / 2);
-    font-size: var(--text-section);
+    font-size: var(--text-body);
     line-height: var(--leading-body);
     color: var(--color-text-muted);
     overflow-wrap: anywhere;
   }
 
   .answer {
-    --size: var(--text-answer);
+    --size: var(--text-title);
     --line: calc(var(--leading-answer) * var(--size));
     /* At the mockup's size, whatever the size: it never grows over the
        footer (`stage.ts`'s `CHIPS_FROM_BOTTOM`); written smaller, more
        lines show in the same box. */
     --lines: var(--answer-lines);
-    max-height: calc(var(--lines) * var(--leading-answer) * var(--text-answer));
+    max-height: calc(var(--lines) * var(--leading-answer) * var(--text-title));
     /* A whole line: the words that went up fade out, and a smaller line
        cut at the box's top never shows half its letters sharp. */
     --fade-top: var(--line);
@@ -345,7 +345,7 @@
 
   /* A long answer: smaller, so more of it fits in the same box. */
   .answer.compact {
-    --size: var(--text-subtitle);
+    --size: var(--text-heading);
   }
 
 

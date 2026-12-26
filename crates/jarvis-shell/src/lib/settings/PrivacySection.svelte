@@ -200,7 +200,7 @@
 
   ul {
     list-style: none;
-    margin: var(--space-14) 0 0;
+    margin: var(--space-12) 0 0;
     padding: 0;
   }
 
@@ -209,7 +209,7 @@
     grid-template-columns: minmax(0, 1fr) auto;
     gap: var(--space-16);
     align-items: center;
-    padding: var(--space-10) 0;
+    padding: var(--space-8) 0;
     border-top: var(--stroke-hairline) solid var(--color-line-faint);
     font-size: var(--text-body);
   }
@@ -219,7 +219,7 @@
   }
 
   .problem {
-    margin: var(--space-14) 0 0;
+    margin: var(--space-12) 0 0;
     font-size: var(--text-small);
     color: var(--color-danger);
   }

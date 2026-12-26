@@ -14,10 +14,10 @@ export const BOTTOM = {
   chips: 36,
   /** The gap between the chips, the request and the answer (`--space-12`). */
   gap: 12,
-  /** The request's box: `REQUEST_LINES` lines of 17 px (`--text-section`) at a leading of 1.5. */
-  request: REQUEST_LINES * 17 * 1.5,
-  /** The answer's box: `ANSWER_LINES` lines of 25 px (`--text-answer`) at a leading of 1.4. */
-  answer: ANSWER_LINES * 25 * 1.4,
+  /** The request's box: `REQUEST_LINES` lines of 16 px (`--text-body`) at a leading of 1.5. */
+  request: REQUEST_LINES * 16 * 1.5,
+  /** The answer's box: `ANSWER_LINES` lines of 28 px (`--text-title`) at a leading of 1.4. */
+  answer: ANSWER_LINES * 28 * 1.4,
   /** The footer's two lines of telemetry (60 px from the bottom), and 12 px above them. */
   footer: 60 + 12,
 } as const;

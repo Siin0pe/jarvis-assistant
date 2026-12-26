@@ -143,7 +143,7 @@
   .input {
     width: 100%;
     min-height: var(--field-min);
-    padding: var(--space-8) var(--space-10);
+    padding: var(--space-8);
     font: inherit;
     font-size: var(--text-body);
     color: var(--color-text);
@@ -160,7 +160,7 @@
   .actions {
     display: flex;
     justify-content: flex-end;
-    margin-top: var(--space-14);
+    margin-top: var(--space-12);
   }
 
   .note {

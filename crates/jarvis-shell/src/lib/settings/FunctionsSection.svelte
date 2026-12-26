@@ -379,9 +379,9 @@
   .manager {
     display: grid;
     grid-template-columns: minmax(260px, 0.8fr) minmax(0, 1.4fr);
-    gap: var(--space-56);
+    gap: var(--space-48);
     align-items: start;
-    margin-top: var(--space-28);
+    margin-top: var(--space-24);
   }
 
   .note {

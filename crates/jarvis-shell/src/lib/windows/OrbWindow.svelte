@@ -234,7 +234,7 @@
   /* An item the core refused: above the orb, where the menu was. */
   .menu-error {
     margin: 0;
-    padding: var(--space-10) var(--space-16);
+    padding: var(--space-8) var(--space-16);
     font-size: var(--text-small);
     color: var(--color-danger);
     background: var(--color-scrim);

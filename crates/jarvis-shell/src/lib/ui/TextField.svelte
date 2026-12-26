@@ -42,7 +42,7 @@
   .field {
     display: flex;
     flex-direction: column;
-    gap: var(--space-6);
+    gap: var(--space-4);
   }
 
   label {
@@ -82,7 +82,7 @@
 
   .error {
     margin: 0;
-    font-size: var(--text-caption);
+    font-size: var(--text-small);
     color: var(--color-danger);
   }
 </style>

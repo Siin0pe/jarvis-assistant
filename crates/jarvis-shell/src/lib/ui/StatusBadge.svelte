@@ -13,7 +13,7 @@
 
 <style>
   .badge {
-    font-size: var(--text-caption);
+    font-size: var(--text-small);
     font-weight: var(--weight-medium);
     white-space: nowrap;
   }
@@ -35,14 +35,14 @@
   .working {
     display: inline-flex;
     align-items: center;
-    gap: var(--space-6);
+    gap: var(--space-4);
     color: var(--color-accent);
   }
 
   .working::before {
     content: "";
-    width: var(--space-6);
-    height: var(--space-6);
+    width: var(--space-8);
+    height: var(--space-8);
     background: currentColor;
     animation: beat var(--duration-beat) var(--ease-pulse) infinite;
   }

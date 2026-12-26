@@ -157,6 +157,7 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0159](ADR-0159-no-ceiling-on-listening-delays.md) | The model's ceiling on listening delays is removed (zero and values past the `2^53 - 1` wire/storage safe integer limit stay refused before any card; cards and the 5-minute conversation end still guard them); ADR-0112's identifier check stays unchanged | Proposed, supersedes point 2 of [0055](ADR-0055-listening-settings-asked.md) |
 | [0160](ADR-0160-turn-off-plugin-without-confirmation.md) | Turning off a plugin asks no confirmation in « Fonctions »; `plugin.disable` publishes a shown info notice naming the running dependents stopped too, in French or English | Proposed, supersedes the « Fonctions » confirmation of 0095 |
 | [0161](ADR-0161-permissions-on-whole-tools-only.md) | A permission is a tool's, never one value's: an older `deny` on a value reads as « Jamais » on the tool, an `allow` on a value is ignored, both announced at start | Proposed, supersedes 0058 |
+| [0162](ADR-0162-hud-visual-signature.md) | The HUD's one visual signature is the chamfer, its panels are opaque, its text has seven sizes and its spacing a 4 px grid | Proposed |
 
 ## Template
 

@@ -17,12 +17,12 @@
   ol {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
-    gap: var(--space-6);
+    gap: var(--space-4);
     margin: 0;
     padding: 0;
     list-style: none;
     font-family: var(--font-condensed);
-    font-size: var(--text-caption);
+    font-size: var(--text-small);
     color: var(--color-text-muted);
   }
 

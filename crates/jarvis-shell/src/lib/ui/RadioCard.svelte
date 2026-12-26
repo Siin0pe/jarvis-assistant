@@ -42,9 +42,9 @@
   .card {
     display: grid;
     grid-template-columns: 22px minmax(0, 1fr) auto;
-    gap: var(--space-14);
+    gap: var(--space-12);
     align-items: start;
-    padding: var(--space-16) var(--space-18);
+    padding: var(--space-16);
     border: var(--stroke-hairline) solid var(--color-line-faint);
     border-radius: var(--radius);
     background: var(--color-surface-raised);
@@ -85,7 +85,7 @@
 
   .title {
     display: block;
-    font-size: var(--text-lead);
+    font-size: var(--text-body);
     font-weight: var(--weight-semibold);
   }
 

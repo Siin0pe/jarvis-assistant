@@ -11,7 +11,7 @@
  *   `textarea`.
  * - `.list`: a `<ul>` of rows split by a faint line; `.muted` a line of
  *   detail; `.status` the line that says what happens.
- * - `.panel`: a group on the HUD's glass, an accent hairline, the glow.
+ * - `.panel`: a group on the HUD's surface, an accent hairline, the glow.
  */
 
 :root {
@@ -26,8 +26,8 @@
    rules once a standard one applies, so the standard ones wait behind this
    condition. */
 ::-webkit-scrollbar {
-  width: var(--space-6);
-  height: var(--space-6);
+  width: var(--space-8);
+  height: var(--space-8);
 }
 
 ::-webkit-scrollbar-track,
@@ -63,7 +63,7 @@ h3 {
   margin: 0;
   color: var(--color-accent);
   font-family: var(--font-condensed);
-  font-size: var(--text-section);
+  font-size: var(--text-body);
   font-weight: var(--weight-medium);
   letter-spacing: var(--tracking-condensed);
 }
@@ -166,7 +166,7 @@ button[aria-disabled="true"]::before {
 .field {
   display: flex;
   flex-direction: column;
-  gap: var(--space-6);
+  gap: var(--space-4);
   color: var(--color-text-soft);
   font-size: var(--text-small);
 }
@@ -258,7 +258,7 @@ textarea:disabled {
 .panel {
   padding: var(--space-16);
   border: var(--stroke-hairline) solid var(--color-line);
-  background: var(--color-panel-glass);
+  background: var(--color-surface);
   box-shadow: var(--shadow-glow);
 }
 

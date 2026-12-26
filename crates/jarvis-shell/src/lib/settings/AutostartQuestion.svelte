@@ -48,7 +48,7 @@
 
 {#if ask}
   <div class="question">
-    <Panel title={texts.autostart.question} ground="solid">
+    <Panel title={texts.autostart.question}>
       <p class="problem" role="status">{problem ?? ""}</p>
       <div class="buttons">
         <Button variant="primary" aria-disabled={busy} onclick={() => void answer(true)}>{texts.autostart.yes}</Button>
@@ -63,10 +63,10 @@
      approval card waits at the bottom right. */
   .question {
     position: fixed;
-    left: var(--space-56);
+    left: var(--space-48);
     top: 120px;
     width: 360px;
-    max-width: calc(100% - 2 * var(--space-56));
+    max-width: calc(100% - 2 * var(--space-48));
   }
 
   p {
@@ -86,7 +86,7 @@
   .buttons {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--space-10);
+    gap: var(--space-8);
     margin-top: var(--space-16);
   }
 </style>

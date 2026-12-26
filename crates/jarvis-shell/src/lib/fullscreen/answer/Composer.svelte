@@ -168,13 +168,13 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: var(--space-10);
+    gap: var(--space-8);
   }
 
   form {
     display: flex;
     align-items: center;
-    gap: var(--space-10);
+    gap: var(--space-8);
   }
 
   /* Discreet: a line under the text, as the mockup's hairlines. Its width
@@ -239,9 +239,9 @@
     bottom: 100%;
     left: 50%;
     transform: translateX(-50%);
-    margin: 0 0 var(--space-6);
+    margin: 0 0 var(--space-4);
     white-space: nowrap;
-    font-size: var(--text-caption);
+    font-size: var(--text-small);
     color: var(--color-danger);
   }
 </style>

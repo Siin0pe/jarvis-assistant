@@ -130,7 +130,7 @@
   .rows {
     display: flex;
     flex-direction: column;
-    margin-top: var(--space-20);
+    margin-top: var(--space-16);
   }
 
   .unread {

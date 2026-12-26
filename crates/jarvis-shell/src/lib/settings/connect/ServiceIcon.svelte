@@ -34,8 +34,8 @@
     display: grid;
     flex: none;
     place-items: center;
-    width: var(--space-40);
-    height: var(--space-40);
+    width: var(--space-32);
+    height: var(--space-32);
     border: var(--stroke-hairline) solid var(--color-line);
     background: var(--color-surface-raised);
     color: var(--color-accent);
@@ -47,8 +47,8 @@
   }
 
   svg {
-    width: var(--space-20);
-    height: var(--space-20);
+    width: var(--space-16);
+    height: var(--space-16);
     fill: none;
     stroke: currentColor;
     stroke-width: 1.5;

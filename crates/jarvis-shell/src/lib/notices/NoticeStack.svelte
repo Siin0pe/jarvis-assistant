@@ -250,7 +250,7 @@
   .level {
     margin: 0 0 var(--space-4);
     font-family: var(--font-condensed);
-    font-size: var(--text-caption);
+    font-size: var(--text-small);
     letter-spacing: var(--tracking-condensed);
     color: var(--level);
   }
@@ -288,14 +288,14 @@
 
   .refused {
     margin: var(--space-8) 0 0;
-    font-size: var(--text-caption);
+    font-size: var(--text-small);
     color: var(--color-danger);
   }
 
   .actions {
     display: flex;
     gap: var(--space-8);
-    margin-top: var(--space-10);
+    margin-top: var(--space-8);
   }
 
   .dismiss {
@@ -307,7 +307,7 @@
     padding: 0;
     border: 0;
     background: none;
-    font-size: var(--text-lead);
+    font-size: var(--text-body);
     color: var(--color-text-muted);
     cursor: pointer;
   }

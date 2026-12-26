@@ -33,9 +33,9 @@ describe("stageOffset", () => {
       // As far below the mockup's top margin as above the chips, with the gap.
       expect(offset).toBeCloseTo(chips - bottom - 8, 6);
     }
-    // 1920×1080: the core's top sits at 144.5 px, leaving the request and
+    // 1920×1080: the core's top sits at 137.5 px, leaving the request and
     // the answer their boxes.
-    expect(LAYOUT.coreTop + stageOffset(1080)).toBe(144.5);
+    expect(LAYOUT.coreTop + stageOffset(1080)).toBe(137.5);
   });
 
   it("does not move a core that shrinks, nor before the window has a height", () => {
@@ -64,12 +64,12 @@ describe("panelTop and panelMaxHeight", () => {
       expect(max).not.toBeNull();
       expect((top + max!) * scale + offset).toBeCloseTo(height - CHIPS_FROM_BOTTOM, 6);
     }
-    // At 960×600, 277 px sit above the bottom area, leaving 96 px under 181 px.
-    expect(panelMaxHeight(600)! * stageScale(600)).toBeCloseTo(96, 6);
+    // At 960×600, 263 px sit above the bottom area, leaving 82 px under 181 px.
+    expect(panelMaxHeight(600)! * stageScale(600)).toBeCloseTo(82, 6);
   });
 
-  it("leave the panels at the mockup's top from 991 px high and above", () => {
-    for (const height of [991, 1080, 1440]) {
+  it("leave the panels at the mockup's top from 1005 px high and above", () => {
+    for (const height of [1005, 1080, 1440]) {
       const top = panelTop(height);
       const max = panelMaxHeight(height);
       expect(top).toBe(LAYOUT.panelTop);

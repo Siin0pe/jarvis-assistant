@@ -136,20 +136,12 @@
      cut, drawn on `::before` and `::after` so nothing focusable is clipped
      (WCAG 2.4.7). */
   .window {
-    --clip-window: polygon(
-      var(--chamfer-md) 0,
-      100% 0,
-      100% calc(100% - var(--chamfer-md)),
-      calc(100% - var(--chamfer-md)) 100%,
-      0 100%,
-      0 var(--chamfer-md)
-    );
     position: absolute;
     isolation: isolate;
     box-sizing: border-box;
     display: flex;
     flex-direction: column;
-    padding: var(--space-8) var(--space-18) var(--space-16);
+    padding: var(--space-8) var(--space-16) var(--space-16);
     color: var(--color-text);
     filter: drop-shadow(var(--shadow-card));
     transition: opacity var(--duration-word) var(--ease-out);
@@ -166,7 +158,7 @@
     content: "";
     position: absolute;
     z-index: -1;
-    clip-path: var(--clip-window);
+    clip-path: var(--clip-chamfer-md);
   }
 
   .window::before {
@@ -183,7 +175,7 @@
     display: flex;
     align-items: center;
     gap: var(--space-4);
-    margin: 0 calc(-1 * var(--space-10)) var(--space-12) calc(-1 * var(--space-12));
+    margin: 0 calc(-1 * var(--space-8)) var(--space-12) calc(-1 * var(--space-12));
     padding-bottom: var(--space-4);
     border-bottom: var(--stroke-hairline) solid var(--color-line-faint);
     cursor: grab;
@@ -202,7 +194,7 @@
     overflow: hidden;
     color: var(--color-accent);
     font-family: var(--font-condensed);
-    font-size: var(--text-section);
+    font-size: var(--text-body);
     font-weight: var(--weight-medium);
     letter-spacing: var(--tracking-condensed);
     text-overflow: ellipsis;

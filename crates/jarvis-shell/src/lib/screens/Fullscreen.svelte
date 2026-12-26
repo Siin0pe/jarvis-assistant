@@ -395,8 +395,8 @@
 
   .content {
     position: absolute;
-    left: var(--space-56);
-    right: var(--space-56);
+    left: var(--space-48);
+    right: var(--space-48);
     top: 140px;
     bottom: var(--chips-from-bottom);
     overflow: auto;
@@ -407,8 +407,8 @@
      of lines, never reach the footer. */
   .bottom {
     position: absolute;
-    left: max(var(--space-56), calc(50% - 420px));
-    right: max(var(--space-56), calc(50% - 420px));
+    left: max(var(--space-48), calc(50% - 420px));
+    right: max(var(--space-48), calc(50% - 420px));
     top: calc(100% - var(--chips-from-bottom));
     display: flex;
     flex-direction: column;
@@ -437,7 +437,7 @@
   }
 
   .side.top {
-    top: var(--space-20);
+    top: var(--space-16);
     left: 50%;
     transform: translateX(-50%);
   }
@@ -456,20 +456,20 @@
 
   .approval {
     position: absolute;
-    right: var(--space-40);
+    right: var(--space-32);
     bottom: 140px;
   }
 
   .notices {
     position: absolute;
-    right: var(--space-56);
+    right: var(--space-48);
     top: 120px;
   }
 
   footer {
     position: absolute;
-    left: var(--space-56);
-    right: var(--space-56);
+    left: var(--space-48);
+    right: var(--space-48);
     /* Low enough that the two lines of telemetry stay under the
        longest answer's box. */
     bottom: var(--space-12);
@@ -482,6 +482,6 @@
   .entry {
     display: flex;
     align-items: center;
-    gap: var(--space-10);
+    gap: var(--space-8);
   }
 </style>

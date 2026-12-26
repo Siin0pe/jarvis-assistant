@@ -2,7 +2,7 @@
   // Spacing, shapes, shadows and motion tokens, each shown in use.
   import { readCssVars } from "./cssVars";
 
-  const spaces = [2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 24, 28, 32, 36, 40, 44, 56, 64, 72];
+  const spaces = [4, 8, 12, 16, 24, 32, 48, 64];
   const shadows = ["popup", "card", "window", "glow"];
   const motions = [
     "--duration-switch",
@@ -39,11 +39,9 @@
 
   <h2 class="text-title">Formes et ombres</h2>
   <div class="shapes">
-    <div class="panel">
-      <span class="corner tl"></span><span class="corner tr"></span>
-      <span class="corner bl"></span><span class="corner br"></span>
+    <div class="panel chamfered">
       <p class="text-section">Panneau</p>
-      <p class="text-caption">Coins en équerre de 10 px, fond translucide</p>
+      <p class="text-caption">Deux coins coupés, fond plein</p>
     </div>
     <button type="button" class="primary text-label">Web</button>
     <button type="button" class="ghost text-label">Réduire</button>
@@ -72,7 +70,7 @@
 
 <style>
   h2 {
-    margin: var(--space-40) 0 var(--space-16);
+    margin: var(--space-32) 0 var(--space-16);
   }
 
   .spaces {
@@ -106,39 +104,11 @@
   .panel {
     position: relative;
     width: 280px;
-    padding: var(--space-18) var(--space-20);
-    background: var(--color-panel-glass);
+    padding: var(--space-16);
   }
 
   .panel p {
     margin: 0;
-  }
-
-  .corner {
-    position: absolute;
-    width: var(--bracket-size);
-    height: var(--bracket-size);
-    border: 0 solid var(--color-accent);
-  }
-
-  .tl {
-    inset: 0 auto auto 0;
-    border-width: var(--stroke-hairline) 0 0 var(--stroke-hairline);
-  }
-
-  .tr {
-    inset: 0 0 auto auto;
-    border-width: var(--stroke-hairline) var(--stroke-hairline) 0 0;
-  }
-
-  .bl {
-    inset: auto auto 0 0;
-    border-width: 0 0 var(--stroke-hairline) var(--stroke-hairline);
-  }
-
-  .br {
-    inset: auto 0 0 auto;
-    border-width: 0 var(--stroke-hairline) var(--stroke-hairline) 0;
   }
 
   button {
@@ -189,7 +159,7 @@
   .motions {
     display: grid;
     grid-template-columns: 200px minmax(0, 1fr);
-    gap: var(--space-6) var(--space-24);
+    gap: var(--space-4) var(--space-24);
     margin: 0;
   }
 
@@ -201,7 +171,7 @@
     display: flex;
     align-items: center;
     gap: var(--space-24);
-    margin-top: var(--space-20);
+    margin-top: var(--space-16);
   }
 
   .enter {

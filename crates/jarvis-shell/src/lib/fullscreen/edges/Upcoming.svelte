@@ -34,9 +34,9 @@
 <style>
   .upcoming {
     display: flex;
-    gap: var(--space-10);
+    gap: var(--space-8);
     max-width: 100%;
-    margin: var(--space-6) 0 0;
+    margin: var(--space-4) 0 0;
     font-size: var(--text-body);
     line-height: var(--leading-list);
   }

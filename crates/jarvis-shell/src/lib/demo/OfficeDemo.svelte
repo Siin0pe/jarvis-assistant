@@ -106,7 +106,6 @@
       placement="side"
       width={448}
       top={slideTop}
-      corners="two"
       title={t.slideAdded(slideRendered.slide, slideRendered.document)}
       motion={slideMotion}
       onclose={close}

@@ -49,7 +49,7 @@
 <style>
   /* The mockup sets the caption 2 px under the title, the list 14 px under it. */
   .caption {
-    margin: calc(var(--space-2) - var(--space-14)) 0 var(--space-14);
+    margin: calc(var(--space-4) - var(--space-12)) 0 var(--space-12);
   }
   ol {
     margin: 0;

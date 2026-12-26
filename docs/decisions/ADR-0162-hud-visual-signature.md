@@ -1,0 +1,29 @@
+# ADR-0162: One visual signature, opaque panels
+
+- Status: Proposed
+- Date: 2026-12-26
+- Ticket: JAR-341
+
+## Context
+
+The mockups frame the same cards in two ways, corner brackets and cut corners, and let the backdrop through the panels (55 % glass in the dark theme, 70 % in the light one). They also write text in thirteen sizes, seven of them about 1 px apart, and space with nineteen steps.
+
+## Decision
+
+1. **The signature is the chamfer.** A framed surface takes `.chamfered` (`design/base.css`): a hairline and two cut corners, drawn on `::before` and `::after`. There are no brackets.
+2. **A panel is opaque**, in `--color-surface`. A card or a message that already sits on `--color-scrim` keeps it.
+3. **Seven text sizes** (12, 14, 16, 20, 28, 44, 57 px) and **eight spaces** on a 4 px grid (4, 8, 12, 16, 24, 32, 48, 64 px), held by `design/scale.test.ts`.
+
+This departs from the mockups, which still give colors, shapes and motion.
+
+## Consequences
+
+- Below 1296 px of width, Sources and Activity cover the outer rings of the central core instead of showing them through.
+- At 960 × 600 those two panels are 82 px high and scroll.
+- The full screen writes an answer at 28 px (20 px when long) and keeps 337 px under the core, which is drawn a little smaller.
+
+## Considered and rejected
+
+- **Brackets**: they say nothing a cut corner does not, and the buttons and cards are already chamfered.
+- **A `Frame.svelte` component**: the framed surfaces are a `section`, a `nav` and two `dialog`s; a class fits each as it is.
+- **Keeping the glass**: the core and the backdrop showed through the text of the panels.

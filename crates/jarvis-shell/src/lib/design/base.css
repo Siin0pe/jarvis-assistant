@@ -42,8 +42,8 @@ textarea,
  * properties go only to an engine without the pseudo-elements (Firefox).
  */
 ::-webkit-scrollbar {
-  width: var(--space-6);
-  height: var(--space-6);
+  width: var(--space-8);
+  height: var(--space-8);
 }
 
 ::-webkit-scrollbar-track,
@@ -123,14 +123,14 @@ a:hover {
 
 .text-section {
   font-family: var(--font-condensed);
-  font-size: var(--text-section);
+  font-size: var(--text-body);
   font-weight: var(--weight-semibold);
   letter-spacing: var(--tracking-condensed);
   color: var(--color-accent);
 }
 
 .text-answer {
-  font-size: var(--text-answer);
+  font-size: var(--text-title);
   font-weight: var(--weight-light);
   line-height: var(--leading-answer);
 }
@@ -146,7 +146,7 @@ a:hover {
 }
 
 .text-caption {
-  font-size: var(--text-caption);
+  font-size: var(--text-small);
   color: var(--color-text-muted);
 }
 
@@ -157,18 +157,37 @@ a:hover {
   letter-spacing: var(--tracking-condensed);
 }
 
-.text-brand {
-  font-family: var(--font-condensed);
-  font-size: var(--text-heading);
-  font-weight: var(--weight-semibold);
-  letter-spacing: var(--tracking-brand);
-  color: var(--color-accent);
-}
-
 .text-figure {
-  font-size: var(--text-figure);
+  font-size: var(--text-display);
   font-weight: var(--weight-light);
   line-height: 1;
+}
+
+/*
+ * A framed surface (a panel, a dialog): an opaque ground and a hairline, the
+ * top left and bottom right corners cut. Drawn on `::before` and `::after`, so
+ * the focus outline of what it holds is never clipped (WCAG 2.4.7).
+ */
+.chamfered {
+  isolation: isolate;
+}
+
+.chamfered::before,
+.chamfered::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  clip-path: var(--clip-chamfer-md);
+}
+
+.chamfered::before {
+  inset: 0;
+  background: var(--color-line);
+}
+
+.chamfered::after {
+  inset: var(--stroke-hairline);
+  background: var(--color-surface);
 }
 
 /* Read by a screen reader, not shown. */

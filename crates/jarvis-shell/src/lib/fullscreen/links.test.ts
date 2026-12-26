@@ -11,10 +11,10 @@ function parse(points: string): [number, number][] {
 
 describe("the links to the panels", () => {
   it("are the mockup's at 1440 px", () => {
-    // `Main.dc.html`: `512,300 452,300 412,260 376,260` and its mirror.
-    expect(linkPoints("left", 1440)).toEqual({ points: "512,300 452,300 412,260 376,260", dot: { x: 512, y: 300 } });
+    // `Main.dc.html`'s shape, the panels 48 px from the sides, and its mirror.
+    expect(linkPoints("left", 1440)).toEqual({ points: "512,300 452,300 412,260 368,260", dot: { x: 512, y: 300 } });
     expect(linkPoints("right", 1440)).toEqual({
-      points: "928,300 988,300 1028,260 1064,260",
+      points: "928,300 988,300 1028,260 1072,260",
       dot: { x: 928, y: 300 },
     });
   });
@@ -25,8 +25,8 @@ describe("the links to the panels", () => {
     expect(left).not.toBeNull();
     expect(right).not.toBeNull();
     expect(left!.dot.x).toBe(960 - 208);
-    expect(left!.points.endsWith(" 376,260")).toBe(true);
-    expect(right!.points.endsWith(` ${1920 - 376},260`)).toBe(true);
+    expect(left!.points.endsWith(" 368,260")).toBe(true);
+    expect(right!.points.endsWith(` ${1920 - 368},260`)).toBe(true);
   });
 
   it("follow the panels' effective top at 1440×900 and 1280×800 without doubling back", () => {

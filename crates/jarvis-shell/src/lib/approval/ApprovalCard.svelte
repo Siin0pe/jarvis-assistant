@@ -181,10 +181,10 @@
     box-sizing: border-box;
     width: 400px;
     max-width: 100%;
-    padding: 22px;
+    padding: var(--space-24);
     display: flex;
     flex-direction: column;
-    gap: var(--space-14);
+    gap: var(--space-12);
     color: var(--color-text);
     font-family: var(--font-sans);
   }
@@ -229,27 +229,27 @@
   .call {
     display: flex;
     flex-direction: column;
-    gap: var(--space-10);
+    gap: var(--space-8);
   }
 
   .calls {
-    gap: var(--space-14);
+    gap: var(--space-12);
   }
 
   h2 {
-    font-size: 19px;
+    font-size: var(--text-heading);
     font-weight: var(--weight-medium);
     overflow-wrap: anywhere;
   }
 
   code {
     font-family: ui-monospace, "SF Mono", Consolas, monospace;
-    font-size: var(--text-caption);
+    font-size: var(--text-small);
     overflow-wrap: anywhere;
   }
 
   .value {
-    padding: var(--space-10) var(--space-12);
+    padding: var(--space-8) var(--space-12);
     background: var(--color-accent-fill);
     color: var(--color-text);
     /* A mail keeps its lines, and a long one scrolls inside the card. */
@@ -265,7 +265,7 @@
 
   .folder,
   .hint {
-    font-size: var(--text-caption);
+    font-size: var(--text-small);
     color: var(--color-text-muted);
   }
 
@@ -274,12 +274,12 @@
   }
 
   .untrusted {
-    font-size: var(--text-caption);
+    font-size: var(--text-small);
     color: var(--color-warning);
   }
 
   .error {
-    font-size: var(--text-caption);
+    font-size: var(--text-small);
     color: var(--color-danger);
   }
 

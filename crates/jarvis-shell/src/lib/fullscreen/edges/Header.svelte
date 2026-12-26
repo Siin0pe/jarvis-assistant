@@ -105,9 +105,9 @@
 <style>
   header {
     position: absolute;
-    left: var(--space-56);
-    right: var(--space-56);
-    top: var(--space-36);
+    left: var(--space-48);
+    right: var(--space-48);
+    top: var(--space-32);
     display: flex;
     justify-content: space-between;
     align-items: flex-start;
@@ -123,7 +123,7 @@
   }
 
   /* The actions' 44 px targets reach past the header's right edge, so their
-     20 px icons line up with the margin, 56 px in like the clock. */
+     20 px icons line up with the margin, 48 px in like the clock. */
   .actions {
     margin-right: calc(-1 * (var(--target-min) - 20px) / 2);
     margin-top: calc(-1 * (var(--target-min) - 20px) / 2);
@@ -141,10 +141,10 @@
     flex-wrap: wrap;
     justify-content: flex-end;
     align-items: center;
-    gap: var(--space-4) var(--space-6);
+    gap: var(--space-4);
     max-width: 280px;
-    margin-top: var(--space-6);
-    font-size: var(--text-caption);
+    margin-top: var(--space-4);
+    font-size: var(--text-small);
     font-weight: var(--weight-regular);
     text-align: right;
   }
@@ -156,8 +156,8 @@
   /* A beating mark, never the words: they keep their contrast (StatusBadge). */
   .working::before {
     content: "";
-    width: var(--space-6);
-    height: var(--space-6);
+    width: var(--space-8);
+    height: var(--space-8);
     background: currentColor;
     animation: beat var(--duration-beat) var(--ease-pulse) infinite;
   }
