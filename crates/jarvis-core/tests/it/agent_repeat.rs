@@ -25,7 +25,10 @@ fn ended_on_the_repetition(model: &MockChatModel, steps: usize) {
     assert_eq!(requests.len(), steps + 1);
     let last = &requests[steps];
     assert_eq!(last.tools, []);
-    let asked = text_of(last.messages.last().unwrap());
+    let Some(line) = last.messages.last() else {
+        panic!("an empty request");
+    };
+    let asked = text_of(line);
     assert!(asked.contains("same tool call"), "{asked}");
     assert!(!asked.contains("12"), "{asked}");
 }
