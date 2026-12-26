@@ -20,7 +20,7 @@ The maintainer agreed on 26 December 2026 to block duplicate versions, with the 
 ## Consequences
 
 - A dependency update that brings a new series, or drops one, turns its pull request red. A dead entry is removed on the same branch; a new one is first avoided by moving a version, then asked for. A grouped update is blocked by one such entry.
-- cargo-machete judges neither development nor build dependencies, and neither tool sees a feature that is enabled and not used: review holds those.
+- cargo-machete reads `[dependencies]` only: it judges no development, build or `[target.….dependencies]` entry, and neither tool sees a feature that is enabled and not used: review holds those. `--with-metadata` would reach those tables, but it judges build dependencies without reading `build.rs`, which would need exceptions.
 - Duplicates reached through development dependencies only are not judged (`multiple-versions-include-dev` stays off): they are not shipped.
 
 ## Sources

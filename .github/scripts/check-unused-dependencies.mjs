@@ -4,7 +4,9 @@
 // (https://github.com/bnjbvr/cargo-machete/blob/v0.10.1/src/main.rs), so an
 // entry that no longer applies would never show. `--with-metadata` is left
 // out: it resolves every workspace again for renames the sources already
-// show. Development and build dependencies are not judged by the tool.
+// show, and it would judge the build dependencies without reading
+// `build.rs`. So the tool reads `[dependencies]` only: development, build and
+// `[target.….dependencies]` entries are not judged.
 import { spawnSync } from "node:child_process";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
