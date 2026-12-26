@@ -5,62 +5,62 @@ use std::ffi::OsStr;
 
 use tauri::{PhysicalPosition, Position, Runtime, WebviewWindow};
 
-/// Whether the shell makes the main window fill the screen at start: no, `tauri.conf.json` does.
-pub(crate) const FILLS_AT_START: bool = false;
+use super::contract::HudSystem;
 
-/// Whether a window stays where it was put: no. The window manager places a
-/// window anew at each show unless it was moved while hidden, and the page
-/// that grows the orb's window from its corner can read a position older than
-/// GTK's last `configure` event (tao 0.38).
-pub(super) const KEEPS_PLACES: bool = false;
+/// Linux's windows.
+pub(super) struct SystemHud;
 
-/// Does nothing: the page already knows whether its window is seen.
-#[expect(
-    clippy::unnecessary_wraps,
-    reason = "the same signature as the Windows call, which can be refused"
-)]
-pub(super) fn set_visible<R: Runtime>(
-    _window: &WebviewWindow<R>,
-    _visible: bool,
-) -> Result<(), String> {
-    Ok(())
-}
+impl HudSystem for SystemHud {
+    /// Whether the shell makes the main window fill the screen at start: no, `tauri.conf.json` does.
+    const FILLS_AT_START: bool = false;
 
-/// `at` as `set_position` takes it.
-pub(super) fn position(at: PhysicalPosition<i32>, _scale: f64) -> Position {
-    at.into()
-}
+    /// Whether a window stays where it was put: no. The window manager places a
+    /// window anew at each show unless it was moved while hidden, and the page
+    /// that grows the orb's window from its corner can read a position older than
+    /// GTK's last `configure` event (tao 0.38).
+    const KEEPS_PLACES: bool = false;
 
-/// Makes `window` fill the screen that starts at `at`; under Wayland, the one
-/// the system put it on.
-pub(super) fn fill_screen_at<R: Runtime>(
-    window: &WebviewWindow<R>,
-    at: PhysicalPosition<i32>,
-    _scale: f64,
-) -> tauri::Result<()> {
-    if places_windows() {
-        window.set_fullscreen_on_monitor(at.cast())
-    } else {
-        window.set_simple_fullscreen(true)
+    /// Does nothing: the page already knows whether its window is seen.
+    fn set_visible<R: Runtime>(_window: &WebviewWindow<R>, _visible: bool) -> Result<(), String> {
+        Ok(())
     }
-}
 
-/// Shows `window`'s frame or takes it away, with its shadow. GTK gives a window that
-/// cannot be resized its natural size, so it stays resizable.
-pub(super) fn set_frame<R: Runtime>(window: &WebviewWindow<R>, framed: bool) -> tauri::Result<()> {
-    window.set_decorations(framed)?;
-    window.set_shadow(framed)
-}
+    /// `at` as `set_position` takes it.
+    fn position(at: PhysicalPosition<i32>, _scale: f64) -> Position {
+        at.into()
+    }
 
-/// Whether an application places its own windows: under X11, never under
-/// Wayland (ADR-0044). GDK opens the session's Wayland display unless
-/// `GDK_BACKEND` asks for X11 first.
-pub(super) fn places_windows() -> bool {
-    !on_wayland(
-        std::env::var_os("GDK_BACKEND").as_deref(),
-        std::env::var_os("XDG_SESSION_TYPE").as_deref(),
-        std::env::var_os("WAYLAND_DISPLAY").as_deref(),
-    )
+    /// Makes `window` fill the screen that starts at `at`; under Wayland, the one
+    /// the system put it on.
+    fn fill_screen_at<R: Runtime>(
+        window: &WebviewWindow<R>,
+        at: PhysicalPosition<i32>,
+        _scale: f64,
+    ) -> tauri::Result<()> {
+        if Self::places_windows() {
+            window.set_fullscreen_on_monitor(at.cast())
+        } else {
+            window.set_simple_fullscreen(true)
+        }
+    }
+
+    /// Shows `window`'s frame or takes it away, with its shadow. GTK gives a window that
+    /// cannot be resized its natural size, so it stays resizable.
+    fn set_frame<R: Runtime>(window: &WebviewWindow<R>, framed: bool) -> tauri::Result<()> {
+        window.set_decorations(framed)?;
+        window.set_shadow(framed)
+    }
+
+    /// Whether an application places its own windows: under X11, never under
+    /// Wayland (ADR-0044). GDK opens the session's Wayland display unless
+    /// `GDK_BACKEND` asks for X11 first.
+    fn places_windows() -> bool {
+        !on_wayland(
+            std::env::var_os("GDK_BACKEND").as_deref(),
+            std::env::var_os("XDG_SESSION_TYPE").as_deref(),
+            std::env::var_os("WAYLAND_DISPLAY").as_deref(),
+        )
+    }
 }
 
 fn on_wayland(
