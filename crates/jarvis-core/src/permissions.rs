@@ -111,8 +111,9 @@ impl PermissionGate {
     ///
     /// When a protected folder or one of Jarvis's own folders cannot be
     /// resolved, or a rule is refused (`InvalidData`: it names no tool, so it
-    /// could never match): Jarvis cannot read its settings. A models folder that cannot be resolved yet is kept as
-    /// written, so a missing disk does not stop the start (ADR-0128).
+    /// could never match): Jarvis cannot read its settings. A models folder
+    /// that cannot be resolved yet is kept as written, so a missing disk does
+    /// not stop the start (ADR-0128).
     pub fn new(
         bus: EventBus,
         resolver: Arc<dyn PathResolver>,

@@ -91,14 +91,14 @@ mod texts {
         }
         let (intro, blocked_title, ignored_title, fix) = match lang {
             Lang::Fr => (
-                "Jarvis ne lit plus les règles sur une valeur.",
+                "Je ne lis plus les règles sur une valeur.",
                 "Outils bloqués : ",
                 "Autorisations oubliées : ",
-                "Réglez-les dans Fonctions ; un outil absent de cette page se corrige dans \
+                "Règle-les dans Fonctions ; un outil absent de cette page se corrige dans \
                  permissions.toml, Jarvis fermé.",
             ),
             Lang::En => (
-                "Jarvis no longer reads rules on a value.",
+                "I no longer read rules on a value.",
                 "Blocked tools: ",
                 "Forgotten permissions: ",
                 "Set them in Fonctions; a tool missing from that page is corrected in \
@@ -157,8 +157,8 @@ mod tests {
         assert_eq!(
             texts::value_rules(Lang::Fr, &both).as_deref(),
             Some(
-                "Jarvis ne lit plus les règles sur une valeur. Outils bloqués : files.delete, \
-                 mail.send. Autorisations oubliées : files.write. Réglez-les dans Fonctions ; un \
+                "Je ne lis plus les règles sur une valeur. Outils bloqués : files.delete, \
+                 mail.send. Autorisations oubliées : files.write. Règle-les dans Fonctions ; un \
                  outil absent de cette page se corrige dans permissions.toml, Jarvis fermé."
             )
         );
