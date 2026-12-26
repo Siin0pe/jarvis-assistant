@@ -50,6 +50,7 @@ The CI, the lints, crates and their licenses, documentation, git and how a chang
 
 ## CI and its checks
 
+- **Set a build setting meant for CI in the job's `env`, never in `.cargo/config.toml`**: the release and local builds read that file too. It goes before the `rust-cache` step, which hashes the `CARGO*` variables into its key, and it is kept only when its warm builds on GitHub both beat both warm builds without it: two runs of the same build differ by minutes on a Windows runner.
 - **A check the CI runs, the local CI runs too**: every step of the workflows that checks the source is in `local-ci.mjs` (`check-release-version.mjs` included), and a test names the step, so the `pre-push` hook catches what GitHub would.
 - **A check that reads `git diff` never sees a new file**: the generated-bindings step runs `check-generated-bindings.mjs`, which reads `git status --porcelain --untracked-files=all`, as GitHub's `git status --porcelain` does.
 - **A graph check fails on a graph it could not read**: `check-module-cycles.mjs` refuses a DOT without a `digraph` or a multi-module target with no « uses » edge, and checks `cargo modules --version` against the pinned 0.28.0, so another release or an option that returns an empty graph cannot pass as « no module cycle ».
