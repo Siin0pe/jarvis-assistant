@@ -16,6 +16,13 @@ mod linked;
 
 use fakes::{FakeConnector, FakeServers, MemoryStore, Script};
 
+#[expect(
+    dead_code,
+    reason = "shared with tests/it, which reads the turn's span"
+)]
+#[path = "../../tests/support/logs.rs"]
+mod logs;
+
 struct Setup {
     host: ConnectionHost,
     connector: Arc<FakeConnector>,
@@ -180,6 +187,33 @@ async fn connects_after_a_sign_in_and_gives_untrusted_tools_to_the_gate() {
         policies[0].confirm.is_some(),
         "a connection's tool asks by default"
     );
+}
+
+#[tokio::test]
+async fn a_known_servers_tool_with_no_words_is_logged_and_another_servers_is_not() {
+    let gmail = catalogue::entries()
+        .into_iter()
+        .find(|entry| entry.id == CatalogueId::Gmail)
+        .unwrap()
+        .url;
+    for (address, logged) in [(gmail, true), (url(), false)] {
+        let (captured, _guard) = logs::Captured::start();
+        let mut setup = setup(Script::default(), Vec::new());
+        let added = setup.host.add(name(), address, None).await.unwrap();
+        let CommandOutcome::Connection { connection } = added else {
+            panic!("not a connection");
+        };
+        let id = connection.connection.id;
+        setup.host.connect(&id).await.unwrap();
+        states_until(&mut setup.events, &id, |state| {
+            matches!(state, ConnectionState::Connected { .. })
+        })
+        .await;
+        let warned = captured.lines().iter().any(|line| {
+            line["level"] == "WARN" && line["fields"]["tools"] == r#"["agenda.today"]"#
+        });
+        assert_eq!(warned, logged, "{}", captured.text());
+    }
 }
 
 #[tokio::test]

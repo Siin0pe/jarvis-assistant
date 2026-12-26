@@ -1,4 +1,4 @@
-use jarvis_protocol::{CORE_PLUGIN, Localized, ToolConfirmation};
+use jarvis_protocol::{CORE_PLUGIN, Localized, PluginManifest, ToolConfirmation};
 use serde_json::json;
 
 use super::*;
@@ -294,6 +294,55 @@ fn a_connection_never_shows_its_tools_name() {
             said(tool, confirm, Some("Brouillon créé"), to, outcome).as_deref(),
             Some(shown),
             "{tool} {outcome:?}"
+        );
+    }
+}
+
+#[test]
+fn a_mail_sent_says_to_whom_with_its_copies() {
+    let manifest = PluginManifest::from_toml(include_str!(
+        "../../../../../plugins/mail/jarvis-plugin.toml"
+    ))
+    .unwrap();
+    let send = manifest.engine.unwrap().tools;
+    let send = send
+        .into_iter()
+        .find(|tool| tool.name == "mail.send")
+        .unwrap();
+    let rules = ToolRules::try_from(send).unwrap();
+    let mut mail = call("jarvis.mail", "mail.send");
+    mail.arguments = json!({
+        "to": "paul@example.com",
+        "cc": "lea@example.com",
+        "subject": "Devis",
+        "body": "Bonjour Paul.",
+    });
+    for (outcome, lang, said) in [
+        (
+            Done,
+            Lang::Fr,
+            "Mail envoyé à paul@example.com, lea@example.com",
+        ),
+        (
+            Done,
+            Lang::En,
+            "Email sent to paul@example.com, lea@example.com",
+        ),
+        (
+            Failed,
+            Lang::Fr,
+            "Envoyer un mail à paul@example.com, lea@example.com",
+        ),
+        (
+            Refused,
+            Lang::En,
+            "Send an email to paul@example.com, lea@example.com",
+        ),
+    ] {
+        assert_eq!(
+            receipt(&mail, &rules, outcome, None, lang).as_deref(),
+            Some(said),
+            "{outcome:?} {lang:?}"
         );
     }
 }

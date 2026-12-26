@@ -7,7 +7,7 @@
 //! None of it reaches a permission (`policy.rs`).
 
 use jarvis_protocol::connection::{docs, sheets, slides};
-use jarvis_protocol::{CatalogueId, Localized, ToolLabel};
+use jarvis_protocol::{CatalogueId, Localized, ToolLabel, ToolSpec};
 
 /// A tool that changes something, its words in English then in French.
 struct Change {
@@ -364,9 +364,9 @@ pub(super) struct Words {
     pub(super) receipt: Option<Localized>,
 }
 
-/// The words of `tool`, of the catalogue's `server` or of another one.
-pub(super) fn of(server: Option<CatalogueId>, tool: &str) -> Words {
-    let (lookups, changes): (&[&str], &[Change]) = match server {
+/// The lookups and the changes Jarvis knows of `server`.
+fn known(server: Option<CatalogueId>) -> (&'static [&'static str], &'static [Change]) {
+    match server {
         Some(CatalogueId::GoogleCalendar) => (&AGENDA_LOOKUPS, &AGENDA),
         Some(CatalogueId::Gmail) => (&GMAIL_LOOKUPS, &GMAIL),
         Some(CatalogueId::GoogleDrive) => (&DRIVE_LOOKUPS, &DRIVE),
@@ -374,7 +374,29 @@ pub(super) fn of(server: Option<CatalogueId>, tool: &str) -> Words {
         Some(CatalogueId::GoogleDocs) => (&DOCS_LOOKUPS, &DOCS),
         Some(CatalogueId::GoogleSlides) => (&SLIDES_LOOKUPS, &SLIDES),
         None => (&[], &[]),
-    };
+    }
+}
+
+/// The tools of the catalogue's `server` that no table above names: Google
+/// added or renamed them, and their receipt says « Fait : Une action en
+/// ligne ». None for another server, of which Jarvis knows no tool.
+pub(super) fn unnamed(server: Option<CatalogueId>, tools: &[ToolSpec]) -> Vec<&str> {
+    if server.is_none() {
+        return Vec::new();
+    }
+    let (lookups, changes) = known(server);
+    tools
+        .iter()
+        .map(|spec| spec.name.as_str())
+        .filter(|name| {
+            !lookups.contains(name) && !changes.iter().any(|change| change.tool == *name)
+        })
+        .collect()
+}
+
+/// The words of `tool`, of the catalogue's `server` or of another one.
+pub(super) fn of(server: Option<CatalogueId>, tool: &str) -> Words {
+    let (lookups, changes) = known(server);
     if lookups.contains(&tool) {
         return Words::default();
     }
@@ -469,6 +491,17 @@ mod tests {
                 "{tool}"
             );
         }
+    }
+
+    #[test]
+    fn only_a_known_servers_new_tools_are_unnamed() {
+        let tools = ["search_threads", "create_draft", "send_later"].map(|name| ToolSpec {
+            name: name.to_owned(),
+            description: String::new(),
+            input_schema: serde_json::json!({ "type": "object" }),
+        });
+        assert_eq!(unnamed(Some(CatalogueId::Gmail), &tools), ["send_later"]);
+        assert_eq!(unnamed(None, &tools), [""; 0]);
     }
 
     #[test]

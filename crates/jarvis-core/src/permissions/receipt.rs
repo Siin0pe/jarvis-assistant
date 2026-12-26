@@ -28,9 +28,12 @@ pub(super) fn receipt(
     };
     let done = outcome == ToolOutcome::Done;
     let online = call.plugin_id.as_str().starts_with(CONNECTION_OWNER_PREFIX);
-    let sends = confirm
-        .as_ref()
-        .is_some_and(|confirm| confirm.reason == PermissionReason::OnlineIrreversible);
+    let sends = confirm.as_ref().is_some_and(|confirm| {
+        matches!(
+            confirm.reason,
+            PermissionReason::OnlineIrreversible | PermissionReason::SendMail
+        )
+    });
     // A lookup of a server Jarvis knows (`connections/words.rs`).
     if online && receipt.is_none() {
         return None;
@@ -43,7 +46,16 @@ pub(super) fn receipt(
     // A mail names who gets it, as its card did.
     let mail = sends.then(|| sending_card::mail_of(call, lang)).flatten();
     if let Some(mail) = mail {
-        return Some(if done { finished(&mail, lang) } else { mail });
+        if !done {
+            return Some(mail);
+        }
+        // « Mail envoyé à … », in the tool's own words when Jarvis has them:
+        // an unknown server's have no label.
+        let own = receipt.as_ref().filter(|_| rules.label.is_some());
+        return Some(match (own, sending_card::recipients_of(call)) {
+            (Some(own), Some(to)) => sent(own.get(lang), &to, lang),
+            _ => finished(&mail, lang),
+        });
     }
     let step = step(call, rules, name, lang);
     if !done {
@@ -57,6 +69,14 @@ pub(super) fn receipt(
         return Some(said);
     }
     Some(settings_tool::changed(call, lang).unwrap_or_else(|| finished(&step, lang)))
+}
+
+/// `done`, what was done with a mail, and who got it.
+fn sent(done: &str, to: &str, lang: Lang) -> String {
+    match lang {
+        Lang::Fr => format!("{done} à {to}"),
+        Lang::En => format!("{done} to {to}"),
+    }
 }
 
 /// `step`, once done, for a call with no receipt of its own.

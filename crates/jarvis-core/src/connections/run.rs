@@ -13,7 +13,7 @@ use tokio_util::sync::CancellationToken;
 use tracing::Instrument;
 
 use super::state::{Inner, Run};
-use super::{catalogue, policy};
+use super::{catalogue, policy, words};
 
 /// How long reaching a connection's server and listing its tools may take:
 /// 30 s, a plugin server's start (spec §6.4). The sign-in in the browser is
@@ -83,6 +83,10 @@ async fn run(
         })
         .collect();
     let server = catalogue::server(&connection.url);
+    let unnamed = words::unnamed(server, session.tools());
+    if !unnamed.is_empty() {
+        tracing::warn!(tools = ?unnamed, "tools of a known server have no words of their own");
+    }
     let policies = session
         .tools()
         .iter()

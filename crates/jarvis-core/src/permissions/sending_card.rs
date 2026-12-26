@@ -43,6 +43,12 @@ pub(super) fn mail_of(call: &ToolCall, lang: Lang) -> Option<String> {
     mail(&call.tool, call.arguments.as_object()?, lang)
 }
 
+/// Who gets the mail `call` sends, copies included; `None` without a
+/// recipient.
+pub(super) fn recipients_of(call: &ToolCall) -> Option<String> {
+    recipients(call.arguments.as_object()?)
+}
+
 /// What the call does, on one line.
 fn title(tool: &str, arguments: &Map<String, Value>, lang: Lang) -> String {
     // Another service's tool, whose recipient has another name.
@@ -52,8 +58,8 @@ fn title(tool: &str, arguments: &Map<String, Value>, lang: Lang) -> String {
     })
 }
 
-/// The mail the call sends, and to whom; `None` without a recipient.
-fn mail(tool: &str, arguments: &Map<String, Value>, lang: Lang) -> Option<String> {
+/// The recipients, the copies and the hidden copies; `None` without any.
+fn recipients(arguments: &Map<String, Value>) -> Option<String> {
     let to = ["to", "cc", "bcc"]
         .iter()
         .filter_map(|&name| arguments.get(name))
@@ -61,9 +67,12 @@ fn mail(tool: &str, arguments: &Map<String, Value>, lang: Lang) -> Option<String
         .filter(|people| !people.is_empty())
         .collect::<Vec<_>>()
         .join(", ");
-    if to.is_empty() {
-        return None;
-    }
+    (!to.is_empty()).then_some(to)
+}
+
+/// The mail the call sends, and to whom; `None` without a recipient.
+fn mail(tool: &str, arguments: &Map<String, Value>, lang: Lang) -> Option<String> {
+    let to = recipients(arguments)?;
     let forwards = tool.to_lowercase().contains("forward");
     Some(match (forwards, lang) {
         (false, Lang::Fr) => format!("Envoyer un mail à {to}"),

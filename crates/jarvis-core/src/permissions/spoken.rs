@@ -4,7 +4,7 @@
 //! card waits for the answer, a full stop when the step runs. Past
 //! `ANNOUNCEMENT_CHARS`, Jarvis says only the names of the steps.
 
-use jarvis_protocol::{CONNECTION_OWNER_PREFIX, Lang, PlannedCall};
+use jarvis_protocol::{CONNECTION_OWNER_PREFIX, Lang, PermissionReason, PlannedCall};
 
 use crate::agent::PlanFacts;
 use crate::listen::FLOW_CHARS;
@@ -21,7 +21,7 @@ pub(super) const ANNOUNCEMENT_CHARS: usize = FLOW_CHARS;
 /// `calls`, in the same order), in the turn's language: every step is said
 /// in it. Past `ANNOUNCEMENT_CHARS`, the names of the steps alone: each
 /// tool's label, a step as it is said for a tool that declares none, or that
-/// acts online: who gets a mail is said, or a « oui » would send it unheard.
+/// acts online or sends a mail: who gets a mail is said, or a « oui » would send it unheard.
 pub(super) fn announcement(
     facts: &PlanFacts<'_>,
     calls: &[PlannedCall],
@@ -63,7 +63,8 @@ pub(super) fn announcement(
             .as_ref()
             .filter(|_| {
                 let owner = planned.call.plugin_id.as_str();
-                !owner.starts_with(CONNECTION_OWNER_PREFIX)
+                let sends = planned.reason == Some(PermissionReason::SendMail);
+                !sends && !owner.starts_with(CONNECTION_OWNER_PREFIX)
             })
             .map_or(said.as_str(), |label| match lang {
                 Lang::Fr => label.fr.as_str(),
@@ -240,6 +241,14 @@ mod tests {
             fr: "Envoyer un mail".to_owned(),
         });
         assert_eq!(spoken(Lang::Fr, &[mail]), format!("{said}, d'accord ?"));
+        // The mail plugin's, too (ADR-0162).
+        let mut plugins = asked(planned("jarvis.mail", "mail.send", &said));
+        plugins.call.label = Some(ToolLabel {
+            en: "Send a mail".to_owned(),
+            fr: "Envoyer un mail".to_owned(),
+        });
+        plugins.reason = Some(PermissionReason::SendMail);
+        assert_eq!(spoken(Lang::Fr, &[plugins]), format!("{said}, d'accord ?"));
     }
 
     #[test]
