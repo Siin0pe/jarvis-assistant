@@ -385,6 +385,29 @@ fn a_converted_deny_takes_the_comment_of_no_other_rule() {
 }
 
 #[test]
+fn an_allow_set_in_the_settings_takes_no_comment_of_an_ignored_one() {
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("permissions.toml");
+    let typed = format!(
+        "revision = 1\nprotectedFolders = []\nforbiddenFolders = []\n\n\
+         # Kept.\n{}# Dropped.\n{}",
+        table("mail.send", "ask", ""),
+        table("mail.send", "allow", ON_A_VALUE[0]),
+    );
+    std::fs::write(&path, typed).unwrap();
+    let mut read = load_permissions(&path).unwrap().unwrap().settings;
+    read.rules = vec![PermissionRule {
+        tool: "mail.send".to_owned(),
+        effect: Decision::Allow,
+    }];
+
+    ConfigPermissions::new(&path).save(&read).unwrap();
+    let text = std::fs::read_to_string(&path).unwrap();
+    assert!(text.contains("# Kept.\n[[rules]]"), "{text}");
+    assert!(!text.contains("# Dropped."), "{text}");
+}
+
+#[test]
 fn a_permissions_file_without_forbidden_folders_reads_as_empty() {
     let temp = tempfile::tempdir().unwrap();
     let path = temp.path().join("permissions.toml");

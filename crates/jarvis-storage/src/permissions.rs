@@ -110,29 +110,33 @@ fn merge_item(slot: &mut Item, next: &Item) {
 /// its table, updated field by field, so the comment written inside it
 /// stays; only a rule the file does not hold is written as it is.
 fn merge_rules(old: &mut ArrayOfTables, next: &ArrayOfTables) {
-    let mut unused: Vec<Option<Table>> = old.iter().cloned().map(Some).collect();
+    // An `allow` on a value of an older file is dropped, its comment with it:
+    // no rule of `next` takes its table (ADR-0161).
+    let mut unused: Vec<Option<Table>> = old
+        .iter()
+        .filter(|table| !allows_a_value(table))
+        .cloned()
+        .map(Some)
+        .collect();
     let mut merged = ArrayOfTables::new();
     for next_table in next {
         // A rule whose fields did not change first, so an edited rule does
         // not take the table (and the comment) of another one for the same
-        // tool; then one for the same tool and effect, so a converted `deny`
-        // keeps its own comment (ADR-0161); then one for the same tool.
+        // tool; then one for the same tool, whose fields change.
         let unchanged = unused.iter().position(|candidate| {
             candidate
                 .as_ref()
                 .is_some_and(|table| same_rule(table, next_table))
         });
-        let alike = |keys: &[&str]| {
+        let same_tool = || {
             unused.iter().position(|candidate| {
-                candidate.as_ref().is_some_and(|table| {
-                    keys.iter()
-                        .all(|key| field(table, key) == field(next_table, key))
-                })
+                candidate
+                    .as_ref()
+                    .is_some_and(|table| field(table, "tool") == field(next_table, "tool"))
             })
         };
         match unchanged
-            .or_else(|| alike(&["tool", "effect"]))
-            .or_else(|| alike(&["tool"]))
+            .or_else(same_tool)
             .and_then(|index| unused[index].take())
         {
             Some(mut table) => {
@@ -143,6 +147,12 @@ fn merge_rules(old: &mut ArrayOfTables, next: &ArrayOfTables) {
         }
     }
     *old = merged;
+}
+
+/// Whether `table` is an `allow` on one value.
+fn allows_a_value(table: &Table) -> bool {
+    field(table, "effect") == Some("allow")
+        && (table.contains_key("argument") || table.contains_key("pattern"))
 }
 
 /// The rule's `key` as text; `None` when the file leaves it out.

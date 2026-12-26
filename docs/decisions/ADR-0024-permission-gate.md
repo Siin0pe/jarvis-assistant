@@ -1,6 +1,6 @@
 # ADR-0024: The permission gate
 
-- Status: Accepted; the refusal of protected folders (point 1), its `unicase` comparison, and the open questions of its consequences superseded by [ADR-0028](ADR-0028-protected-folders-asked.md); the glob matching of points 2, 3, 6 and 7 and point 5 superseded by [ADR-0161](ADR-0161-permissions-on-whole-tools-only.md)
+- Status: Accepted; the refusal of protected folders (point 1), its `unicase` comparison, and the open questions of its consequences superseded by [ADR-0028](ADR-0028-protected-folders-asked.md); point 5 and the glob matching of points 2, 4 and 6 superseded by [ADR-0161](ADR-0161-permissions-on-whole-tools-only.md)
 - Date: 2026-12-05
 - Tickets: JAR-8
 - Supersedes: in [ADR-0022](ADR-0022-composition-root.md), the `CoreToolsOnly` stand-in of the permission gate (point 3)
