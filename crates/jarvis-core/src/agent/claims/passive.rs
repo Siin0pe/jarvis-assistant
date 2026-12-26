@@ -4,9 +4,9 @@
 //! fact, and « une fois que le rappel a été supprimé » a condition.
 
 use super::phrases::{
-    ACTION_PARTICIPLES, OWN_THINGS, PASSIVE_AUXILIARIES, PASSIVE_PARTICIPLES_EN, SENTENCE_LEADS,
-    THING_DETERMINERS,
+    ACTION_PARTICIPLES, OWN_THINGS, PASSIVE_AUXILIARIES, PASSIVE_PARTICIPLES_EN, THING_DETERMINERS,
 };
+use super::words::after_lead;
 
 /// Whether `sentence`, normalized, says something of Jarvis's was acted on.
 pub(super) fn claimed(sentence: &str) -> bool {
@@ -51,14 +51,6 @@ fn opens_with_own_thing(sentence: &str) -> bool {
                 .iter()
                 .any(|thing| noun == *thing || noun.strip_suffix(['s', 'x']) == Some(*thing))
         })
-}
-
-/// `sentence` without the word that may open it (« Voilà, le rappel… »).
-fn after_lead(sentence: &str) -> &str {
-    SENTENCE_LEADS
-        .iter()
-        .find_map(|lead| sentence.strip_prefix(lead)?.strip_prefix(", "))
-        .unwrap_or(sentence)
 }
 
 #[cfg(test)]

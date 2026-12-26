@@ -1,0 +1,26 @@
+# Jarvis's music plugin (JAR-553, ADR-0158): the player the user already has
+# open, driven through the system's media controls. No account, no network and
+# no window touched.
+#
+# A title is written by whoever published the song or the video, and a player's
+# name by whoever made it, so every tool is `untrustedOutput` (ADR-0030).
+# Nothing here is hard to undo: no tool asks by default, and each follows its
+# permission (ADR-0084).
+[plugin]
+id = "jarvis.music"
+name = "Musique"
+description = "Met en lecture ou en pause, change de morceau et dit ce qui joue, dans le lecteur déjà ouvert (Spotify, navigateur…)."
+version = "0.1.0"
+api = "1"
+defaultEnabled = true
+permissions = ["system_commands"]
+
+[engine]
+mcp = [{ name = "music", bin = "jarvis-music" }]
+tools = [
+  { name = "music.playing", label = { en = "Read what is playing", fr = "Lire ce qui joue" }, access = "reads", untrustedOutput = true, summary = { en = "Read what is playing", fr = "Lire ce qui joue" } },
+  { name = "music.play", label = { en = "Play the music", fr = "Mettre la musique en lecture" }, untrustedOutput = true, summary = { en = "Play the music", fr = "Mettre la musique en lecture" } },
+  { name = "music.pause", label = { en = "Pause the music", fr = "Mettre la musique en pause" }, untrustedOutput = true, summary = { en = "Pause the music", fr = "Mettre la musique en pause" } },
+  { name = "music.next", label = { en = "Skip to the next song", fr = "Passer au morceau suivant" }, untrustedOutput = true, summary = { en = "Skip to the next song", fr = "Passer au morceau suivant" } },
+  { name = "music.previous", label = { en = "Go back to the previous song", fr = "Revenir au morceau précédent" }, untrustedOutput = true, summary = { en = "Go back to the previous song", fr = "Revenir au morceau précédent" } },
+]

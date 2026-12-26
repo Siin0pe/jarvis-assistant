@@ -320,3 +320,84 @@ async fn a_late_action_claim_whose_retry_still_calls_nothing_appends_an_honest_n
     );
     assert_eq!(status(&events).0, TurnStatus::Done);
 }
+
+/// As on the tools bench: the model said it, and nothing changed in the
+/// player (JAR-553).
+#[tokio::test]
+async fn the_music_said_changed_with_no_call_is_asked_again_and_changed() {
+    let model = fakes::model(vec![
+        says(&["Je remets ", "la chanson précédente."]),
+        calls(&[("music.previous", "{}")]),
+        says(&["Voilà."]),
+    ]);
+    let tools = FakeTools::new(&[("jarvis.music", "music.previous", returns("Done."))]);
+    let events = run(
+        &agent(&model, &tools, &FakeGate::allowing()),
+        context("Remets celle d'avant.", vec![]),
+    )
+    .await;
+
+    assert_eq!(used(&events), ["music.previous"]);
+    assert_eq!(said(&events), "Voilà.");
+}
+
+/// The user's sentence asks for no song, and the model's correction of it is
+/// no claim (JAR-553).
+#[tokio::test]
+async fn a_sentence_to_correct_changes_no_music_and_is_given_back() {
+    let model = fakes::model(vec![
+        calls(&[("music.next", "{}")]),
+        says(&["Je passe à la chanson suivante."]),
+    ]);
+    let tools = FakeTools::new(&[("jarvis.music", "music.next", returns("Done."))]);
+    let events = run(
+        &agent(&model, &tools, &FakeGate::allowing()),
+        context(
+            "corrige cette phrase : je passe a la chanson suivante",
+            vec![],
+        ),
+    )
+    .await;
+
+    assert_eq!(used(&events), [""; 0]);
+    assert_eq!(said(&events), "Je passe à la chanson suivante.");
+}
+
+/// The same with no call: the correction is not asked again.
+#[tokio::test]
+async fn a_sentence_corrected_with_no_call_stands() {
+    let model = fakes::model(vec![says(&["Je passe à la chanson suivante."])]);
+    let events = run(
+        &agent(&model, &FakeTools::new(&[]), &FakeGate::allowing()),
+        context(
+            "corrige cette phrase : je passe a la chanson suivante",
+            vec![],
+        ),
+    )
+    .await;
+
+    assert_eq!(said(&events), "Je passe à la chanson suivante.");
+}
+
+/// As on the tools bench: the model said it cannot, with the tool at hand
+/// (JAR-553).
+#[tokio::test]
+async fn the_music_said_impossible_with_no_call_is_asked_again_and_changed() {
+    let model = fakes::model(vec![
+        says(&[
+            "Je ne peux pas changer la musique sur Spotify directement ",
+            "car cette fonctionnalité n'est pas disponible.",
+        ]),
+        calls(&[("music.next", "{}")]),
+        says(&["Voilà."]),
+    ]);
+    let tools = FakeTools::new(&[("jarvis.music", "music.next", returns("Done."))]);
+    let events = run(
+        &agent(&model, &tools, &FakeGate::allowing()),
+        context("Change de musique sur Spotify stp.", vec![]),
+    )
+    .await;
+
+    assert_eq!(used(&events), ["music.next"]);
+    assert_eq!(said(&events), "Voilà.");
+}

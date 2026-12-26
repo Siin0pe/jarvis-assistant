@@ -11,11 +11,11 @@
 /**
  * The folders of `plugins/` the installers ship, on every system the release
  * builds (Windows NSIS, Linux AppImage). Each manifest says whether it starts
- * on (`defaultEnabled`): `reminders`, `websearch` and `system` do, the others wait for
+ * on (`defaultEnabled`): `reminders`, `websearch`, `system` and `music` do, the others wait for
  * the user to turn them on in Réglages, « Fonctions ». The installation folder
  * is guarded first (ADR-0077).
  */
-export const SHIPPED = ["reminders", "websearch", "files", "study", "office", "writing", "screen", "system", "mail-templates", "notes"];
+export const SHIPPED = ["reminders", "websearch", "files", "study", "office", "writing", "screen", "system", "mail-templates", "notes", "music"];
 
 /**
  * The folders of `plugins/` the signed list offers without the installers

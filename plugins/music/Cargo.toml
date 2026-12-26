@@ -1,0 +1,40 @@
+[package]
+name = "jarvis-music"
+description = "Jarvis's music plugin: plays, pauses and skips in the player already open, and says what is playing."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "jarvis-music"
+path = "src/main.rs"
+
+[dependencies]
+# Several players paused together.
+futures.workspace = true
+# Each tool's name written once.
+jarvis-protocol-derive.workspace = true
+# The players' sessions the system lists: the media controls of Windows and
+# MPRIS on Linux, behind one interface (MIT, ADR-0158). It shares the
+# `windows` 0.62 and the `zbus` 5 of the lockfile.
+nowplaying = "0.1.1"
+rmcp = { workspace = true, features = ["server", "transport-io"] }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }
+tokio-util.workspace = true
+# A name's accents taken off, to compare it as it is heard.
+unicode-normalization.workspace = true
+
+[dev-dependencies]
+jarvis-plugins = { workspace = true, features = ["test-support"] }
+jarvis-protocol.workspace = true
+parking_lot.workspace = true
+tokio = { workspace = true, features = ["macros", "rt", "sync", "time", "test-util"] }
+
+[lints]
+workspace = true

@@ -24,6 +24,7 @@ use jarvis_protocol::Thinking;
 mod announcements;
 mod filler;
 mod mail;
+mod music;
 mod own;
 mod passive;
 mod phrases;
@@ -57,7 +58,8 @@ pub enum Claim {
     /// It said it cannot (« Je ne peux pas… », « Je n'ai pas accès… »,
     /// « Je ne vois pas d'écran »):
     /// asked again once in case a tool can, and kept on the second try when
-    /// it really cannot.
+    /// it really cannot. So is « Je passe à la suivante », a song or a quiz's
+    /// question (JAR-553).
     Refusal,
 }
 
@@ -103,7 +105,8 @@ pub fn claim(text: &str) -> Option<Claim> {
         refusal |= REFUSAL_CLAIMS
             .iter()
             .any(|pattern| found(sentence, pattern, Future::Any))
-            || unseen::claimed(sentence);
+            || unseen::claimed(sentence)
+            || music::perhaps(sentence);
     }
     refusal.then_some(Claim::Refusal)
 }
@@ -152,6 +155,7 @@ fn action_in(sentence: &str) -> bool {
     let bare = sentence.trim_end_matches(|c: char| !c.is_alphanumeric());
     whole_sentence(bare)
         || passive::claimed(sentence)
+        || music::claimed(sentence)
         || put_claim(sentence)
         || ACTION_CLAIMS
             .iter()
@@ -260,7 +264,7 @@ pub(super) fn matches(text: &str, watch: Watch) -> bool {
 /// cannot; « Je l'ai », « J'ai donc » and « Je n'ai pas » may.
 pub(super) fn could_begin(text: &str, watch: Watch) -> bool {
     let text = normalize(text.trim_start());
-    if passive::could_begin(&text) {
+    if passive::could_begin(&text) || music::could_begin(&text) {
         return true;
     }
     let starts_or_begins = |pattern: &&str| pattern.starts_with(&text) || text.starts_with(pattern);

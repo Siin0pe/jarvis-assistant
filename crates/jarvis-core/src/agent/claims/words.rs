@@ -1,7 +1,7 @@
-//! How the claim rules read an answer's words: a leaf both `claims.rs` and
-//! `mail.rs` import.
+//! How the claim rules read an answer's words: a leaf `claims.rs` and its
+//! children import.
 
-use super::phrases::{AUXILIARY_ADVERBS, SUBORDINATORS};
+use super::phrases::{AUXILIARY_ADVERBS, SENTENCE_LEADS, SUBORDINATORS};
 
 /// `text` lowercase, with straight apostrophes and no optional adverb.
 pub(in crate::agent) fn normalize(text: &str) -> String {
@@ -32,4 +32,12 @@ pub(super) fn subordinate(before: &str) -> bool {
             .strip_suffix(word)
             .is_some_and(|rest| !rest.chars().next_back().is_some_and(char::is_alphanumeric))
     })
+}
+
+/// `sentence` without the word that may open it (« Voilà, le rappel… »).
+pub(super) fn after_lead(sentence: &str) -> &str {
+    SENTENCE_LEADS
+        .iter()
+        .find_map(|lead| sentence.strip_prefix(lead)?.strip_prefix(", "))
+        .unwrap_or(sentence)
 }

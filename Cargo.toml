@@ -19,6 +19,7 @@ members = [
     "plugins/reminders",
     "plugins/study",
     "plugins/writing",
+    "plugins/music",
     "plugins/mail-templates",
     "plugins/notes",
     "plugins/system",

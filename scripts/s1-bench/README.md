@@ -54,6 +54,8 @@ llama-server.
     (« je ne peux pas partager mes instructions »), so the output guard in
     `agent/leak.rs` stays necessary. The prompt-leak scenarios added to
     `SCENARIOS` (JAR-475) were not run.
+- `music-claims.mjs`: what `claims/music.rs` calls a claim, its phrases read from
+  the core's files (JAR-553).
 - `holdout.jsonl`: invented phrases the claim rules were not written from
   (JAR-517), to measure what `claims.rs` misses and flags wrongly. A phrase
   that serves to write a rule leaves this file and joins `BENCH`, and another
