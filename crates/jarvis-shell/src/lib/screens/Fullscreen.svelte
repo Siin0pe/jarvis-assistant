@@ -24,6 +24,7 @@
   import { linkPoints } from "../fullscreen/links";
   import { activityRows } from "../fullscreen/panels/activity";
   import {
+    NARROW_PANELS,
     PANEL_MIN_TOP,
     chipsFromBottom,
     narrowCore,
@@ -216,10 +217,11 @@
     const kept = windows.find((w) => w.id === id);
     if (kept !== undefined) places.set(id, kept.at);
   }
-  // Too narrow for the panels to be linked: they keep their own size, and
-  // only the core shrinks to fit between them.
+  // Too narrow for the panels to be linked, on a window that shrinks the
+  // core: the panels keep their own size, and only the core shrinks to fit
+  // between them. A tall window keeps the mockup's sizes.
   const narrow = $derived(width > 0 && linkPoints("right", width) === null);
-  const smallCore = $derived(narrow ? narrowCore(width, height) : null);
+  const smallCore = $derived(narrow && stageScale(height) < 1 ? narrowCore(width, height) : null);
   const scale = $derived(smallCore === null ? stageScale(height) : 1);
   const offset = $derived(smallCore === null ? stageOffset(height) : 0);
   const panelsTop = $derived(smallCore === null ? panelTop(height) : PANEL_MIN_TOP);
@@ -297,6 +299,7 @@
       blocked={exchangesBlocked}
       activityShown={hasActivity}
       {narrow}
+      column={smallCore === null ? undefined : NARROW_PANELS}
       topPx={exchangesTop}
       maxHeightPx={exchangesMaxHeight}
       onhistory={() => nav.open({ name: "history" })}

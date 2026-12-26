@@ -169,6 +169,7 @@ button.danger:hover::before {
 
 button:disabled,
 button[aria-disabled="true"] {
+  --button-edge: transparent;
   color: var(--color-text-muted);
   cursor: not-allowed;
 }

@@ -18,7 +18,7 @@ This departs from the mockups, which still give colors, shapes and motion.
 
 ## Consequences
 
-- From 1,152 to 1,296 px of width, Sources and Activity cover the outer rings of the central core instead of showing them through. Under 1,152 px, the panels keep their text size, narrow to 264 px past the function bar, and the core shrinks to fit between them.
+- From 1,152 to 1,296 px of width, Sources and Activity cover the outer rings of the central core instead of showing them through. Under 1,152 px and under 1005 px of height, the panels keep their text size, narrow to 264 px past the function bar, and the core shrinks to fit between them.
 - Under 720 px of height, the answer shows two lines, so the panels have 160 px at 960 × 600; past it they scroll inside their frame.
 - The full screen writes an answer at 28 px (20 px when long) and keeps 337 px under the core, which is drawn a little smaller.
 

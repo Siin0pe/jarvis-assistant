@@ -27,6 +27,7 @@
     blocked = false,
     activityShown = false,
     narrow = false,
+    column = { margin: LAYOUT.panelMargin, width: LAYOUT.panelWidth },
     topPx,
     maxHeightPx,
     onhistory,
@@ -50,6 +51,8 @@
     activityShown?: boolean;
     /** Window width below 1,152 px: hide automatically, recall on opaque ground. */
     narrow?: boolean;
+    /** The side panels' margin and width, which the list takes. */
+    column?: { margin: number; width: number };
     /** Screen y where the right-hand panel area starts, in px (`stage.ts`). */
     topPx: number;
     /** Maximum height of the panel area above the request, in px (`stage.ts`). */
@@ -152,8 +155,8 @@
     aria-label={texts.exchanges.title}
     style:--exchanges-top="{topPx}px"
     style:--exchanges-max-height={maxHeightPx === null ? null : `${maxHeightPx}px`}
-    style:--exchanges-margin="{LAYOUT.panelMargin}px"
-    style:--exchanges-width="{LAYOUT.panelWidth}px"
+    style:--exchanges-margin="{column.margin}px"
+    style:--exchanges-width="{column.width}px"
     onmouseenter={() => (hovered = true)}
     onmouseleave={() => (hovered = false)}
     onfocusin={() => (focused = true)}

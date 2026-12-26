@@ -32,10 +32,14 @@
     padding: var(--space-12) var(--space-16);
   }
 
-  /* Scrolls under the title when the panel's room is capped. */
+  /* Scrolls under the title when the panel's room is capped. Its clip leaves
+     room for a focus ring, and above for a line pulled up into the title's
+     gap. */
   .content {
     min-height: 0;
     overflow: hidden auto;
+    margin: calc(-1 * var(--space-8)) calc(-1 * var(--space-4)) calc(-1 * var(--space-4));
+    padding: var(--space-8) var(--space-4) var(--space-4);
   }
 
   .title {
