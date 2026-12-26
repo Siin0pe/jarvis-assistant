@@ -4,11 +4,11 @@ Checked on 2026-12-26 against the publishers' pages and, for Home Assistant, its
 
 ## Recommendation
 
-**Go through Home Assistant, first as a connection** ([ADR-0102](../decisions/ADR-0102-connections.md)) to its « Device control » MCP server, `/api/mcp/assist`, with lights only (JAR-554). No plugin and no code per brand.
+**Go through Home Assistant, first as a connection** ([ADR-0102](../decisions/ADR-0102-connections.md)) to its « Device control » MCP server, `/api/mcp/assist`, for lights only (JAR-554). No plugin and no code per brand. The connection does not limit itself to lights: the owner does, by unexposing everything else.
 
 Three conditions, the first two to settle before JAR-554:
 
-1. **Jarvis reaches it over HTTPS only.** The usual address on a home network, `http://homeassistant.local:8123`, is refused (see [As a connection](#home-assistant-as-a-connection-of-jarvis)).
+1. **Jarvis reaches it over HTTPS only.** The usual address on a home network, `http://homeassistant.local` (port 80 on Home Assistant OS since 2026.8, [8123 on Container](https://www.home-assistant.io/integrations/http/)), is refused (see [As a connection](#home-assistant-as-a-connection-of-jarvis)).
 2. **Jarvis cannot confirm every sensitive action.** A lock, an alarm or a garage door is safe only while it is not exposed in Home Assistant (see [Sensitive actions](#sensitive-actions)).
 3. **Prototype the sign-in and the tools** against a real server: both fit on paper, neither was tried.
 
@@ -63,9 +63,9 @@ The ticket asks that a lock or an alarm be **always confirmed**. Through the con
 - Every tool of a connection asks by default, and the user may set it to « Toujours » ([ADR-0103](../decisions/ADR-0103-connections-in-functions.md)).
 - Home Assistant's tools are verbs, not devices. **`HassTurnOff` on a lock unlocks it**, `HassTurnOn` opens a cover, a garage door included ([`intent/__init__.py`](https://github.com/home-assistant/core/blob/master/homeassistant/components/intent/__init__.py)). One « Toujours » given for the lights therefore covers them, and « turn everything off in the hall » can match an exposed lock. Home Assistant asks for no confirmation of its own.
 - A rule of Jarvis cannot make up for it: a call may name a device or an area without saying its kind.
-- What is exposed protects, and the owner sets it ([exposing entities](https://www.home-assistant.io/voice_control/voice_remote_expose_devices/)): locks, alarm control panels and scripts are **not** exposed unless added; **covers, garage doors and gates, are exposed by default** and must be removed. An exposed script does whatever it does, under its own name.
+- What is exposed protects, and the owner sets it ([exposing entities](https://www.home-assistant.io/voice_control/voice_remote_expose_devices/)): locks, alarm control panels and scripts are **not** exposed unless added; **covers (garage doors and gates included), switches and scenes are exposed by default** and must be removed: a gate opener wired to a relay is a switch, and a scene may set a lock. New entities of these kinds are exposed as they are added, until the owner turns off « Expose new entities » ([default domains](https://github.com/home-assistant/core/blob/2026.12.3/homeassistant/components/homeassistant/exposed_entities.py)). An exposed script does whatever it does, under its own name.
 
-So: lights first, with a line in the guide telling the user what not to expose. Before Jarvis supports locks or alarms, it needs to know each device's kind and to ask whatever the permission: a built-in plugin over Home Assistant's [REST](https://developers.home-assistant.io/docs/api/rest/) or WebSocket API, which gives each entity's domain, or a rule of the permission gate for such a server. Neither is designed here.
+So: lights first, with a line in the guide telling the user to turn off « Expose new entities » and to expose lights only, checking switches and scenes. Before Jarvis supports locks or alarms, it needs to know each device's kind and to ask whatever the permission: a built-in plugin over Home Assistant's [REST](https://developers.home-assistant.io/docs/api/rest/) or WebSocket API, which gives each entity's domain, or a rule of the permission gate for such a server. Neither is designed here.
 
 ## One API per brand
 
@@ -76,7 +76,7 @@ Read from the publisher where its page could be read; the rest comes from Home A
 | Philips Hue | A local API on the bridge and a remote one; [the documentation](https://developers.meethue.com/) is behind a developer account and was **not read** | Local ([integration](https://www.home-assistant.io/integrations/hue/), `local_push`) | A key per bridge, obtained by its button (not confirmed from Signify) |
 | Shelly | [Documented local RPC](https://shelly-api-docs.shelly.cloud/gen2/General/Authentication/), digest authentication the owner can turn on | Local | The simplest of the list: discovery and RPC |
 | TP-Link Tapo, Kasa | **No public API found** | Local, through [unofficial libraries](https://www.home-assistant.io/integrations/tplink/) that ask the TP-Link account's password for newer devices and, on some firmware, a « Third-Party Compatibility » switch | Following a protocol the vendor changes |
-| Tuya (many white-label brands) | [Cloud platform](https://developer.tuya.com/en/docs/iot/membership-service?id=K9m8k45jwvg9j) | Cloud | A developer project per user: the free trial is for individuals or debugging, forbids commercial use, 50 devices, 26,000 calls a month |
+| Tuya (many white-label brands) | [Cloud platform](https://developer.tuya.com/en/docs/iot/membership-service?id=K9m8k45jwvg9j) | Cloud | A developer project per user: the free trial is for individuals or debugging, forbids commercial use, 50 devices of which 10 can be controlled, 26,000 calls a month |
 | SmartThings | [REST API](https://developer.smartthings.com/docs/getting-started/authorization-and-permissions); a personal token lasts 24 hours | Cloud | [A paid API plan](https://www.home-assistant.io/integrations/smartthings/), 100,000 calls a month; the same applies through Home Assistant |
 | Netatmo | [Netatmo Connect](https://dev.netatmo.com/), OAuth; its pages could not be read | Cloud | An application registered with Netatmo |
 | Google Home | [Home APIs](https://developers.home.google.com/apis), for Android and iOS | Not checked | Nothing possible from a desktop application: no SDK nor REST API offered for it |
