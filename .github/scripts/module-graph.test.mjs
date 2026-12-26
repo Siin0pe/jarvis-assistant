@@ -73,3 +73,12 @@ test("graphs and error outputs come in the order of the targets", async () => {
   assert.deepEqual(graphs, ["graph a", "graph b", "graph c"]);
   assert.deepEqual(errors, ["warning a", "warning b", "warning c"]);
 });
+
+test("a killed call names its target and its signal", async () => {
+  const graphOf = async () => {
+    throw Object.assign(new Error("Command failed: cargo modules"), { signal: "SIGKILL" });
+  };
+  await assert.rejects(readGraphs([{ name: "a" }], graphOf), {
+    message: "a: killed by SIGKILL: Command failed: cargo modules",
+  });
+});

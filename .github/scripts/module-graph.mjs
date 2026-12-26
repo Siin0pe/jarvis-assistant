@@ -143,7 +143,9 @@ export async function readGraphs(targets, graphOf, report = console) {
     try {
       return await graphOf(target);
     } catch (error) {
-      throw new Error(`${target.name}: ${error.message}`, { cause: error });
+      // The message of a killed call does not say that it was killed.
+      const killed = error.signal ? `killed by ${error.signal}: ` : "";
+      throw new Error(`${target.name}: ${killed}${error.message}`, { cause: error });
     }
   });
   for (const { stderr } of outputs) {
