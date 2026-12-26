@@ -5,9 +5,10 @@ use anyhow::{Context, bail};
 use tauri::{AppHandle, Runtime};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 
+use super::contract::SessionKeys;
 use super::keys::Keys;
 use super::ports::{GlobalKeys, OnPress};
-use super::system::unavailable;
+use super::system::SystemSession;
 
 /// The plugin, added to the application.
 #[derive(Debug)]
@@ -25,7 +26,7 @@ impl<R: Runtime> PluginKeys<R> {
     pub(crate) fn open(app: &AppHandle<R>) -> anyhow::Result<Self> {
         // Checked first: there, the plugin would register nothing and still
         // answer `Ok` (see `linux`).
-        if let Some(reason) = unavailable() {
+        if let Some(reason) = SystemSession::unavailable() {
             bail!("{reason}");
         }
         app.plugin(tauri_plugin_global_shortcut::Builder::new().build())

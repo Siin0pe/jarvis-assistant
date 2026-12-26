@@ -6,14 +6,20 @@
 
 use std::ffi::OsStr;
 
-/// Why this session has no global shortcut: it runs Wayland, or it has no
-/// X server. `None` in an X11 session.
-pub(super) fn unavailable() -> Option<&'static str> {
-    reason(
-        std::env::var_os("XDG_SESSION_TYPE").as_deref(),
-        std::env::var_os("WAYLAND_DISPLAY").as_deref(),
-        std::env::var_os("DISPLAY").as_deref(),
-    )
+use super::contract::SessionKeys;
+
+/// Linux's session.
+pub(super) struct SystemSession;
+
+impl SessionKeys for SystemSession {
+    /// A reason under Wayland or without an X server, none in an X11 session.
+    fn unavailable() -> Option<&'static str> {
+        reason(
+            std::env::var_os("XDG_SESSION_TYPE").as_deref(),
+            std::env::var_os("WAYLAND_DISPLAY").as_deref(),
+            std::env::var_os("DISPLAY").as_deref(),
+        )
+    }
 }
 
 /// Wayland when the session says so (`XDG_SESSION_TYPE`, set by the login

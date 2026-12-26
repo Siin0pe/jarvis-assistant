@@ -25,12 +25,15 @@ use jarvis_protocol::{
 use parking_lot::Mutex;
 
 mod bindings;
+mod contract;
 #[cfg(test)]
 mod fake;
 mod keys;
 #[cfg(target_os = "linux")]
 mod linux;
 mod notice;
+#[cfg(not(target_os = "linux"))]
+mod other;
 mod plugin;
 mod ports;
 mod queue;
