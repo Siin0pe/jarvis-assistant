@@ -33,7 +33,9 @@ fn sent_tokens(request: &ChatRequest) -> usize {
         .messages
         .iter()
         .map(|message| match message {
-            ChatMessage::System(text) | ChatMessage::Tool { text, .. } => estimated(text),
+            ChatMessage::System(text)
+            | ChatMessage::Context(text)
+            | ChatMessage::Tool { text, .. } => estimated(text),
             ChatMessage::User(parts) => parts
                 .iter()
                 .map(|part| match part {

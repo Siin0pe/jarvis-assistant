@@ -266,10 +266,13 @@ fn interrupt_phrase() -> impl Strategy<Value = String> {
 fn phrase_of(
     wanted: impl Fn(DirectCommand) -> bool,
 ) -> impl Strategy<Value = (String, DirectCommand)> {
-    let phrases: Vec<_> = PHRASES
+    let stops = STOP_PHRASES.iter().map(|(phrase, _)| (*phrase, Interrupt));
+    let others = PHRASES
         .iter()
-        .filter(|(command, _)| wanted(*command))
-        .flat_map(|(command, phrases)| phrases.iter().map(|phrase| (*phrase, *command)))
+        .flat_map(|(command, phrases)| phrases.iter().map(|phrase| (*phrase, *command)));
+    let phrases: Vec<_> = stops
+        .chain(others)
+        .filter(|(_, command)| wanted(*command))
         .collect();
     (
         select(phrases),

@@ -50,10 +50,21 @@ export const STEPS = [
   { name: "app version", cmd: ["node", ".github/scripts/check-release-version.mjs"] },
   { name: "pre-releases", cmd: ["node", ".github/scripts/check-prereleases.mjs"] },
   {
+    name: "unused dependencies",
+    cmd: ["node", ".github/scripts/check-unused-dependencies.mjs"],
+    install: "cargo install cargo-machete@0.10.1 --locked",
+  },
+  {
+    name: "features",
+    cmd: ["node", ".github/scripts/check-features.mjs"],
+    install: "cargo install cargo-hack@0.6.48 --locked",
+  },
+  {
     name: "dependencies",
     cmd: [
       "cargo", "deny", "--all-features", "check",
       "-D", "advisory-not-detected", "-D", "license-exception-not-encountered",
+      "-D", "unmatched-skip", "-D", "unnecessary-skip",
     ],
     install: "cargo install cargo-deny --locked",
   },

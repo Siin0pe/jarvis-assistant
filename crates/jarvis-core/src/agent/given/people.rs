@@ -90,7 +90,9 @@ fn gives(message: &ChatMessage, address: &str) -> bool {
             ToolContent::Text { text } => names_whole(text, address) || says(text, address),
             ToolContent::Image { .. } | ToolContent::ResourceLink { .. } => false,
         }),
-        ChatMessage::System(text) | ChatMessage::Tool { text, .. } => names_whole(text, address),
+        ChatMessage::System(text) | ChatMessage::Context(text) | ChatMessage::Tool { text, .. } => {
+            names_whole(text, address)
+        }
         ChatMessage::Assistant { .. } => false,
     }
 }

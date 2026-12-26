@@ -461,7 +461,8 @@ pub(crate) fn next_ms(reminder: &Reminder) -> Result<Option<u64>, RemindersError
 }
 
 /// What a reminder is and when it next rings, as said at `now_ms`, for the
-/// model and the list.
+/// model and the list. « rings today » has the day read right more often than
+/// « next today » (JAR-649).
 fn describe(reminder: &Reminder, now_ms: u64) -> Result<String, RemindersError> {
     let repeat = match reminder.repeat {
         Repeat::Once => "once".to_owned(),
@@ -484,11 +485,14 @@ fn describe(reminder: &Reminder, now_ms: u64) -> Result<String, RemindersError> 
             local_from(snoozed, &reminder.time_zone, now_ms)?
         ),
         None => match reminder.next_after(reminder.last_rung_ms)? {
-            Some(occurrence) => local_from(occurrence, &reminder.time_zone, now_ms)?,
+            Some(occurrence) => format!(
+                "rings {}",
+                local_from(occurrence, &reminder.time_zone, now_ms)?
+            ),
             None => "already rung".to_owned(),
         },
     };
-    Ok(format!("« {} » ({repeat}), next {next}", reminder.text))
+    Ok(format!("« {} » ({repeat}), {next}", reminder.text))
 }
 
 /// Refuses a one-time reminder whose moment has passed at `now_ms`. The date
@@ -511,20 +515,21 @@ fn local(ms: u64, zone: &str) -> Result<String, RemindersError> {
     Ok(written(&model::local(ms, zone)?))
 }
 
-/// [`local`], followed by « today » or « tomorrow » when `ms` is that day at
+/// [`local`], after « today » or « tomorrow » when `ms` is that day at
 /// `now_ms`: the model said « demain » of a reminder postponed by ten
-/// minutes (JAR-526).
+/// minutes (JAR-526). The day comes first: written after the date, it was
+/// mixed up with the next reminder's (JAR-649).
 fn local_from(ms: u64, zone: &str, now_ms: u64) -> Result<String, RemindersError> {
     let at = model::local(ms, zone)?;
     let today = model::local(now_ms, zone)?.date();
     let near = if at.date() == today {
-        ", today"
+        "today, "
     } else if today.tomorrow().is_ok_and(|tomorrow| at.date() == tomorrow) {
-        ", tomorrow"
+        "tomorrow, "
     } else {
         ""
     };
-    Ok(format!("{}{near}", written(&at)))
+    Ok(format!("{near}{}", written(&at)))
 }
 
 /// A moment as the model reads it.

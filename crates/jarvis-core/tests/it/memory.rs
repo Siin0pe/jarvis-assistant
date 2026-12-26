@@ -12,10 +12,10 @@ use crate::support::fakes;
 use crate::support::orchestrator as support;
 use crate::support::sessions;
 
-use fakes::{FakeTools, says};
+use fakes::{FakeTools, says, told};
 use jarvis_protocol::{
-    ChatMessage, Command, CommandError, CommandOutcome, CoreSettings, MemoryId, MemoryItem,
-    MemoryKind, MemoryStore, PageSize,
+    Command, CommandError, CommandOutcome, CoreSettings, MemoryId, MemoryItem, MemoryKind,
+    MemoryStore, PageSize,
 };
 use sessions::{handle, turn};
 use support::{NOW_MS, Setup, setup};
@@ -30,12 +30,9 @@ fn item(id: &str, content: &str, at: u64) -> MemoryItem {
     }
 }
 
-/// The system prompt of the model's last request.
-fn last_system_prompt(s: &Setup) -> String {
-    match s.model.requests().last().unwrap().messages.first() {
-        Some(ChatMessage::System(text)) => text.clone(),
-        other => panic!("no system prompt: {other:?}"),
-    }
+/// What the model's last request was told beside its words.
+fn last_told(s: &Setup) -> String {
+    told(s.model.requests().last().unwrap())
 }
 
 async fn set_memory(s: &Setup, memory: bool) {
@@ -104,9 +101,9 @@ async fn the_next_turn_reads_the_relevant_requests_of_earlier_conversations() {
     turn(&mut s, "Remets le jazz").await;
 
     assert_eq!(s.memory.recalls(), ["Remets le jazz"]);
-    let prompt = last_system_prompt(&s);
+    let prompt = last_told(&s);
     assert!(
-        prompt.contains("- mets du jazz dans le salon\n"),
+        prompt.contains("\n- mets du jazz dans le salon]"),
         "{prompt}"
     );
     assert!(!prompt.contains("Léa"), "{prompt}");
@@ -118,7 +115,7 @@ async fn a_memory_that_cannot_be_read_does_not_stop_the_turn() {
     s.memory.fail(true);
     turn(&mut s, "Mets du jazz").await;
     assert_eq!(s.model.requests().len(), 1);
-    assert!(!last_system_prompt(&s).contains("earlier conversations"));
+    assert!(!last_told(&s).contains("earlier conversations"));
 }
 
 #[tokio::test]
@@ -133,7 +130,7 @@ async fn switched_off_the_memory_keeps_and_recalls_nothing() {
 
     turn(&mut s, "Remets le jazz").await;
     assert_eq!(s.memory.recalls(), Vec::<String>::new());
-    assert!(!last_system_prompt(&s).contains("mets du jazz"));
+    assert!(!last_told(&s).contains("mets du jazz"));
     handle(&s.orchestrator, Command::ListenStop).await;
     s.memory_service.flush().await;
     assert_eq!(s.memory.items(), [item("m1", "mets du jazz", 1)]);
@@ -335,10 +332,10 @@ async fn a_corrected_memory_replaces_the_old_text_from_the_next_request() {
 
     assert_eq!(s.memory.items(), [item("m1", "écoute Bach", 1)]);
     turn(&mut s, "Jazz ?").await;
-    assert!(!last_system_prompt(&s).contains("écoute Bach"));
-    assert!(!last_system_prompt(&s).contains("mets du jazz"));
+    assert!(!last_told(&s).contains("écoute Bach"));
+    assert!(!last_told(&s).contains("mets du jazz"));
     turn(&mut s, "Bach ?").await;
-    assert!(last_system_prompt(&s).contains("- écoute Bach\n"));
+    assert!(last_told(&s).contains("\n- écoute Bach]"));
 }
 
 #[tokio::test]

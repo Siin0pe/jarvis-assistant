@@ -26,7 +26,7 @@ export function reminders(): WindowPlugin {
   ]);
   function listed(): string {
     if (list.size === 0) return "No reminder.";
-    return [...list].map(([id, [text, repeat, next]]) => `- ${id}: « ${text} » (${repeat}), next ${next} (UTC+01:00)`).join("\n");
+    return [...list].map(([id, [text, repeat, next]]) => `- ${id}: « ${text} » (${repeat}), rings ${next} (UTC+01:00)`).join("\n");
   }
   return {
     id: "jarvis.reminders" as PluginId,

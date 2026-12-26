@@ -173,7 +173,7 @@ impl Speaker {
     ///
     /// [`SpeakerError::Stopped`] when the queue's threads have ended.
     pub fn speak(&self, text: String, turn_id: TurnId, lang: Lang) -> Result<(), SpeakerError> {
-        self.enqueue(text, turn_id, lang, None)
+        self.enqueue(text, turn_id, lang, None).map(drop)
     }
 
     /// Queues one sentence spoken only while `still_relevant` is not cancelled
@@ -191,15 +191,19 @@ impl Speaker {
         still_relevant: CancellationToken,
     ) -> Result<(), SpeakerError> {
         self.enqueue(text, turn_id, lang, Some(still_relevant))
+            .map(drop)
     }
 
-    fn enqueue(
+    /// Queues one sentence, and says whether it can be heard: not one of a
+    /// turn a [`stop`](Self::stop) silenced, read under the lock that
+    /// queues it.
+    pub(crate) fn enqueue(
         &self,
         text: String,
         turn_id: TurnId,
         lang: Lang,
         still_relevant: Option<CancellationToken>,
-    ) -> Result<(), SpeakerError> {
+    ) -> Result<bool, SpeakerError> {
         let mut queue = self.queue.lock();
         let generation = queue.generation.clone();
         let turn = queue.turns.entry(turn_id.clone()).or_insert_with(|| Turn {
@@ -209,6 +213,7 @@ impl Speaker {
         let stop = turn.stop.clone();
         let index = turn.sentences;
         turn.sentences = turn.sentences.saturating_add(1);
+        let heard = !stop.is_cancelled();
         queue.send(ToSynthesis::Sentence(Sentence {
             text,
             turn_id,
@@ -216,7 +221,8 @@ impl Speaker {
             stop,
             still_relevant,
             index,
-        }))
+        }))?;
+        Ok(heard)
     }
 
     /// No more sentences for `turn_id`: `tts.ended` follows the turn's last

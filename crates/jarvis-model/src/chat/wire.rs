@@ -41,6 +41,8 @@ pub(super) fn request_body(request: &ChatRequest) -> Value {
 fn message(message: &ChatMessage) -> Value {
     match message {
         ChatMessage::System(text) => json!({ "role": "system", "content": text }),
+        // The assistant's: templates refuse a system message that is not first.
+        ChatMessage::Context(text) => json!({ "role": "assistant", "content": text }),
         ChatMessage::User(parts) => json!({
             "role": "user",
             "content": parts.iter().map(content_part).collect::<Vec<_>>(),

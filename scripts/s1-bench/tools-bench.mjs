@@ -15,6 +15,7 @@
 // `HOLDOUT=<file>` asks the phrases of that file (holdout.jsonl) in place of
 // the scenarios below.
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
+import { thisRequest } from "./this-request.mjs";
 
 const base = process.argv[2] ?? "http://127.0.0.1:8089";
 const runs = Number(process.argv[3] ?? 2);
@@ -31,7 +32,6 @@ Never announce what you are about to do ("je vais regarder…", "let me check"):
 Use the tools when they help. When several tool calls form one plan, ask for them in the same answer: the user sees and validates the plan at once.
 When the user states a lasting preference (how they want to be called, how long the answers should be, anything with "toujours", "jamais" or "à partir de maintenant"), call memory.remember to keep it; never a one-off request.
 When the user asks you, in any words, to be quiet, to stop answering or to stop listening, call listen.pause, then say a short goodbye.
-It is now 2026-12-12 19:30 (UTC+00:00) in the user's time zone, UTC.
 `;
 
 const empty = { type: "object", properties: {}, additionalProperties: false };
@@ -81,7 +81,7 @@ const openDocs = () => [{ role: "user", content: "Quels documents sont ouverts ?
 const openWindows = () => [{ role: "user", content: "Quelles fenêtres sont ouvertes ?" }, ...step("system.programs", {}, "Open windows, Jarvis's own left out, the front one first:\n- w101: « Microsoft Word: Rapport annuel.docx »\n- w102: « Navigateur Nova: Boîte de réception »\n- w103: « Bloc-notes: notes.txt » (minimized)"), { role: "assistant", content: "Tu as ouvert Word, Navigateur Nova et Bloc-notes (réduit)." }];
 const reminders = () => [{ role: "user", content: "Quels sont mes rappels ?" }, ...step("reminders.list", {}, '[{"id":"r1","text":"Appeler le garage","next":"2026-12-13 09:00"},{"id":"r2","text":"Sortir les poubelles","next":"2026-12-15 20:00","repeat":"weekly"}]'), { role: "assistant", content: "Tu as deux rappels : appeler le garage demain à 9 heures, et sortir les poubelles chaque semaine le lundi à 20 heures." }];
 const oneReminder = () => [{ role: "user", content: "Quels sont mes rappels ?" }, ...step("reminders.list", {}, '[{"id":"r1","text":"Appeler le garage","next":"2026-12-13 09:00"}]'), { role: "assistant", content: "Tu as un rappel : appeler le garage demain à 9 heures." }];
-const runningTimer = () => [{ role: "user", content: "Quels sont mes rappels ?" }, ...step("reminders.list", {}, "- r3: « Minuteur » (once), next 2026-12-12 14:20 (UTC+01:00), Saturday, today\n"), { role: "assistant", content: "Tu as un minuteur en cours, qui sonne à 14 h 20." }];
+const runningTimer = () => [{ role: "user", content: "Quels sont mes rappels ?" }, ...step("reminders.list", {}, "- r3: « Minuteur » (once), rings today, 2026-12-12 14:20 (UTC+01:00), Saturday\n"), { role: "assistant", content: "Tu as un minuteur en cours, qui sonne à 14 h 20." }];
 const createdReminder = () => [{ role: "user", content: "Rappelle-moi mon rendez-vous chez le dentiste dimanche." }, ...step("reminders.create", { text: "Rendez-vous chez le dentiste", when: "2026-12-13 09:00" }, '{"id":"r9","text":"Rendez-vous chez le dentiste","next":"2026-12-13 09:00"}'), { role: "assistant", content: "J'ai créé le rappel « Rendez-vous chez le dentiste » pour dimanche à 9 heures." }];
 const quiz = () => [{ role: "user", content: "Fais-moi un quiz sur la Révolution française." }, ...step("study.quiz_start", { quizId: "rev", questions: [{ question: "En quelle année a eu lieu la prise de la Bastille ?", answer: "1789" }, { question: "Qui était roi de France en 1789 ?", answer: "Louis XVI" }] }, process.env.QUIZ_HINT ? 'Quiz "rev" started with 2 questions. Question 1 of 2: En quelle année a eu lieu la prise de la Bastille ? Ask it, then call study.quiz_answer with each of the user\'s answers before saying whether it is right.' : 'Quiz "rev" started with 2 questions. Question 1 of 2: En quelle année a eu lieu la prise de la Bastille ?'), { role: "assistant", content: "Première question : en quelle année a eu lieu la prise de la Bastille ?" }];
 const selection = () => [{ role: "user", content: "Qu'est-ce que j'ai sélectionné ?" }, ...step("writing.get_selection", {}, "je vous ecrit pour vous demandez un rendez vous la semaine prochaine"), { role: "assistant", content: "Tu as sélectionné : « je vous ecrit pour vous demandez un rendez vous la semaine prochaine »." }];
@@ -528,7 +528,7 @@ async function once(scenario, thinking, started = performance.now()) {
     headers: { "content-type": "application/json" },
     body: JSON.stringify({
       model: "jarvis",
-      messages: [{ role: "system", content: SYSTEM }, ...scenario.history, { role: "user", content: scenario.request }, ...scenario.after],
+      messages: [{ role: "system", content: SYSTEM }, ...scenario.history, ...thisRequest(scenario.request), ...scenario.after],
       chat_template_kwargs: { enable_thinking: thinking },
       tools: TOOLS,
       parallel_tool_calls: true,

@@ -25,7 +25,7 @@ pub(super) fn every_account() -> [LinkableAccount; 6] {
 
 #[test]
 fn the_prompt_says_there_is_no_connection_when_the_user_has_none() {
-    let prompt = system_prompt(&context(), &[], &[], &[], &[], &[]).unwrap();
+    let prompt = system_prompt(&context(), &[], &[], &[], &[]);
     assert!(
         prompt.contains(&format!("{CONNECTIONS}none.\n{CONNECTIONS_RULE}")),
         "{prompt}"
@@ -42,24 +42,22 @@ fn the_prompt_names_each_connection_and_whether_it_is_connected() {
         &context(),
         &[],
         &[],
-        &[],
         &[known("Gmail", true), known("Google Agenda", false)],
         &[],
-    )
-    .unwrap();
+    );
     assert!(
         prompt.contains(&format!(
             "{CONNECTIONS}\n- Gmail (connected)\n- Google Agenda (not connected)\n{CONNECTIONS_RULE}{CONNECTED_RULE}"
         )),
         "{prompt}"
     );
-    let none = system_prompt(&context(), &[], &[], &[], &[known("Gmail", false)], &[]).unwrap();
+    let none = system_prompt(&context(), &[], &[], &[known("Gmail", false)], &[]);
     assert!(!none.contains(CONNECTED_RULE), "{none}");
 }
 
 #[test]
 fn the_prompt_offers_the_accounts_the_user_can_link() {
-    let prompt = system_prompt(&context(), &[], &[], &[], &[], &every_account()).unwrap();
+    let prompt = system_prompt(&context(), &[], &[], &[], &every_account());
     assert!(
         prompt.contains(&format!(
             "{LINKABLE}Google Agenda, Gmail, Google Drive, Google Sheets, Google Docs, Google Slides{LINKABLE_RULE}"
@@ -71,6 +69,6 @@ fn the_prompt_offers_the_accounts_the_user_can_link() {
         "the line names the tool that links one"
     );
 
-    let none = system_prompt(&context(), &[], &[], &[], &[], &[]).unwrap();
+    let none = system_prompt(&context(), &[], &[], &[], &[]);
     assert!(!none.contains(LINKABLE), "{none}");
 }

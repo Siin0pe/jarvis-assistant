@@ -14,16 +14,16 @@ use crate::support::orchestrator as support;
 
 use std::sync::Arc;
 
-use fakes::{FakeTools, says, text_of};
+use fakes::{FakeTools, says, text_of, told};
 use jarvis_core::{EventBus, Orchestrator, SessionManager};
 use jarvis_protocol::mock::{MockSessionStore, MockVoiceLink};
 use jarvis_protocol::{
-    AlwaysOffer, ChatMessage, Command, CommandError, CommandOutcome, Event, EventEnvelope, Lang,
-    ListenState, Notice, PermissionReason, PermissionRequest, PlanId, PlannedCall, PluginId,
-    ToolCall, ToolCallId, ToolPlan, TurnId, TurnStatus, UserDecision, UserInput, VoiceEvent,
+    AlwaysOffer, Command, CommandError, CommandOutcome, Event, EventEnvelope, Lang, ListenState,
+    Notice, PermissionReason, PermissionRequest, PlanId, PlannedCall, PluginId, ToolCall,
+    ToolCallId, ToolPlan, TurnId, TurnStatus, UserDecision, UserInput, VoiceEvent,
 };
 use support::{
-    DrivenEngine, FakeCards, Setup, done, eventually, next, said, setup, setup_engine_with_cards,
+    DrivenEngine, FakeCards, done, eventually, next, said, setup, setup_engine_with_cards,
     spoken_turn, until, until_ended, wake,
 };
 use tokio::sync::broadcast;
@@ -37,14 +37,6 @@ async fn notice(events: &mut broadcast::Receiver<EventEnvelope>) -> Notice {
     match seen.into_iter().last().unwrap().event {
         Event::Notice { notice } => notice,
         _ => unreachable!(),
-    }
-}
-
-/// The system prompt of the model's request `index`.
-fn system_prompt(s: &Setup, index: usize) -> String {
-    match &s.model.requests()[index].messages[0] {
-        message @ ChatMessage::System(_) => text_of(message),
-        other => panic!("not a system prompt: {other:?}"),
     }
 }
 
@@ -143,11 +135,11 @@ async fn shorter_asks_the_model_again_for_a_shorter_answer() {
     let _listener = s.orchestrator.listen().unwrap();
     wake(&s.orchestrator, &mut s.events).await;
     spoken_turn(&mut s, "Explique-moi le budget.", Lang::Fr).await;
-    // The user's words stay the request; the instruction is the system's.
+    // The user's words stay the request; the instruction is Jarvis's.
     spoken_turn(&mut s, "Jarvis, plus court.", Lang::Fr).await;
     let instruction = "shorter version of your last answer";
-    assert!(!system_prompt(&s, 0).contains(instruction));
-    assert!(system_prompt(&s, 1).contains(instruction));
+    assert!(!told(&s.model.requests()[0]).contains(instruction));
+    assert!(told(&s.model.requests()[1]).contains(instruction));
     // The model reads the answer to shorten.
     let request = s.model.requests().pop().unwrap();
     assert!(

@@ -11,6 +11,7 @@ use std::sync::LazyLock;
 
 use caseless::Caseless;
 use jarvis_protocol::spoken_name::is_spoken_name;
+use jarvis_protocol::stop_words::{STOP_PHRASES, nothing_but};
 use jarvis_protocol::{PermissionReason, PlannedCall, ToolPlan};
 use unicode_normalization::UnicodeNormalization;
 use unicode_normalization::char::is_combining_mark;
@@ -66,43 +67,12 @@ pub enum DirectCommand {
     Presence,
 }
 
-/// Each command's phrases, French then English. Both languages are checked
-/// whatever the transcript's language: speech recognition may tag a short
-/// word with the wrong one. A phrase belongs to one command only. Keep the
-/// list short: anything else goes to the model.
+/// Each command's phrases, French then English, but those of
+/// [`DirectCommand::Interrupt`], the protocol's [`STOP_PHRASES`]. Both
+/// languages are checked whatever the transcript's language: speech
+/// recognition may tag a short word with the wrong one. A phrase belongs to
+/// one command only. Keep the list short: anything else goes to the model.
 const PHRASES: &[(DirectCommand, &[&str])] = &[
-    (
-        DirectCommand::Interrupt,
-        &[
-            "stop",
-            "stoppe",
-            "stopp",
-            "stop toi",
-            "stoppe-toi",
-            "tais-toi",
-            "taisez-vous",
-            "chut",
-            "attends",
-            "arrête",
-            "arrête-toi",
-            "arrêtes",
-            "arrêtes-toi",
-            "arrêtez",
-            "arrêtez-vous",
-            "silence",
-            "ça suffit",
-            "wait",
-            "stop it",
-            "stop talking",
-            "shut up",
-            "be quiet",
-            "quiet",
-            "hush",
-            "shush",
-            "enough",
-            "that's enough",
-        ],
-    ),
     (
         DirectCommand::CloseFollowUp,
         &[
@@ -216,12 +186,16 @@ const PHRASES: &[(DirectCommand, &[&str])] = &[
     ),
 ];
 
-/// The words of each phrase of [`PHRASES`] and its command, split once.
+/// The words of each phrase of [`STOP_PHRASES`] and [`PHRASES`] and its
+/// command, split once.
 static SPLIT_PHRASES: LazyLock<Vec<(Vec<String>, DirectCommand)>> = LazyLock::new(|| {
-    PHRASES
+    let stops = STOP_PHRASES
         .iter()
-        .flat_map(|(command, phrases)| phrases.iter().map(|phrase| (words(phrase), *command)))
-        .collect()
+        .map(|(phrase, _)| (words(phrase), DirectCommand::Interrupt));
+    let others = PHRASES
+        .iter()
+        .flat_map(|(command, phrases)| phrases.iter().map(|phrase| (words(phrase), *command)));
+    stops.chain(others).collect()
 });
 
 /// [`companions::YES`], split once.
@@ -288,7 +262,7 @@ impl DirectCommand {
     pub(crate) fn over_a_card(text: &str) -> Option<Self> {
         let said = without_hesitations(text);
         let politely = &*YES_COMPANIONS;
-        if only(&said, politely) {
+        if nothing_but(&said, politely) {
             // « Ok Jarvis » calls him, as « Hey Jarvis » does: a request
             // comes next.
             let calls = said.iter().any(|word| is_spoken_name(word));
@@ -301,7 +275,7 @@ impl DirectCommand {
         step_verb::PHRASES
             .iter()
             .filter(|verb| verb.verb != StepVerb::Cancel)
-            .find(|verb| only(&said, politely.iter().chain(&verb.beside)))
+            .find(|verb| nothing_but(&said, politely.iter().chain(&verb.beside)))
             .map(|verb| Self::ConfirmStep(verb.verb))
     }
 }
@@ -316,48 +290,21 @@ fn in_a_row(said: &[String]) -> Option<DirectCommand> {
             .filter(move |(_, command)| *command == wanted)
             .map(|(phrase, _)| phrase)
     };
-    if only(said, of(Interrupt)) {
+    if nothing_but(said, of(Interrupt)) {
         return Some(Interrupt);
     }
     let politely = &*YES_COMPANIONS;
-    if only(said, of(Yes).chain(politely)) && !only(said, politely) {
+    if nothing_but(said, of(Yes).chain(politely)) && !nothing_but(said, politely) {
         return Some(Yes);
     }
     step_verb::PHRASES
         .iter()
         .find(|verb| {
             let companions = || politely.iter().chain(&verb.beside);
-            only(said, of(Yes).chain(&verb.alone).chain(companions())) && !only(said, companions())
+            nothing_but(said, of(Yes).chain(&verb.alone).chain(companions()))
+                && !nothing_but(said, companions())
         })
         .map(|verb| ConfirmStep(verb.verb))
-}
-
-/// Whether `said` is nothing but `phrases` and the assistant's name, in any
-/// order: « stop, stop », « stop, arrête », « tais-toi, Jarvis, tais-toi ».
-fn only<'a>(said: &[String], phrases: impl IntoIterator<Item = &'a Vec<String>>) -> bool {
-    let phrases: Vec<&[String]> = phrases.into_iter().map(Vec::as_slice).collect();
-    // `ends[i]`: the first `i` words are such phrases.
-    let mut ends = vec![false; said.len() + 1];
-    if let Some(start) = ends.first_mut() {
-        *start = true;
-    }
-    for start in 0..said.len() {
-        if !ends.get(start).copied().unwrap_or(false) {
-            continue;
-        }
-        let rest = said.get(start..).unwrap_or_default();
-        let lengths = phrases
-            .iter()
-            .filter(|phrase| rest.starts_with(phrase))
-            .map(|phrase| phrase.len())
-            .chain(rest.first().filter(|word| is_spoken_name(word)).map(|_| 1));
-        for length in lengths {
-            if let Some(end) = ends.get_mut(start + length) {
-                *end = true;
-            }
-        }
-    }
-    ends.last().copied().unwrap_or(false)
 }
 
 /// The words of `text`, case folded and without accents (« arrete » is
@@ -487,16 +434,17 @@ impl Refusal {
         let said = without_hesitations(text);
         let parts = &*REFUSAL_PARTS;
         let unsure = |word: &Vec<String>| said.windows(word.len()).any(|at| at == word);
-        if parts.unsure.iter().any(unsure) && only(&said, parts.unsure.iter().chain(&parts.neutral))
+        if parts.unsure.iter().any(unsure)
+            && nothing_but(&said, parts.unsure.iter().chain(&parts.neutral))
         {
             return Some(Self::Unsure);
         }
         let any = parts.plain.iter().chain(&parts.cancel);
-        if !only(&said, any.chain(&parts.neutral).chain(&parts.yes)) {
+        if !nothing_but(&said, any.chain(&parts.neutral).chain(&parts.yes)) {
             // Over the card that asks for that step, it decides nothing.
             return step_verb::PHRASES
                 .iter()
-                .find(|verb| only(&said, verb.beside.iter().chain(&parts.neutral)))
+                .find(|verb| nothing_but(&said, verb.beside.iter().chain(&parts.neutral)))
                 .map(|verb| Self::Verb(verb.verb));
         }
         // One of `refusals`, with nothing after it but neutral words.
@@ -506,7 +454,7 @@ impl Refusal {
                 refusals
                     .iter()
                     .filter_map(|refusal| rest.strip_prefix(refusal.as_slice()))
-                    .any(|after| only(after, &parts.neutral))
+                    .any(|after| nothing_but(after, &parts.neutral))
             })
         };
         if ends_with(&parts.plain) {
