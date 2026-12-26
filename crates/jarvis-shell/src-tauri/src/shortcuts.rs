@@ -31,7 +31,8 @@ mod keys;
 #[cfg(target_os = "linux")]
 mod linux;
 mod notice;
-#[cfg(not(target_os = "linux"))]
+// Named, not `not(linux)`: see docs/rules/code.md, « A per-system seam ».
+#[cfg(any(windows, target_os = "macos"))]
 mod other;
 mod plugin;
 mod ports;
