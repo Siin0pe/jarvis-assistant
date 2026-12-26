@@ -487,7 +487,7 @@ fn a_delay_at_the_toml_integer_limit_saves_and_one_above_it_fails() {
         auto_pause_ms: max,
         ..CoreSettings::default()
     };
-    store.save_settings(&at_limit).unwrap();
+    SettingsStore::save_settings(&store, &at_limit).unwrap();
     assert_eq!(Config::load(&path).unwrap().settings.auto_pause_ms, max);
 
     let above_limit = CoreSettings {
@@ -495,7 +495,7 @@ fn a_delay_at_the_toml_integer_limit_saves_and_one_above_it_fails() {
         ..CoreSettings::default()
     };
     assert!(matches!(
-        store.save_settings(&above_limit),
+        SettingsStore::save_settings(&store, &above_limit),
         Err(StoreError::Write(_))
     ));
 }

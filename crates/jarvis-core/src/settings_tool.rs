@@ -123,8 +123,8 @@ fn new_value(setting: &Setting, value: &Value) -> Result<NewValue, ValueError> {
     }
     match setting.target {
         Target::Core(pointer) => {
-            let settings = with_core(&CoreSettings::default(), pointer, value)
-                .map_err(ValueError::Type)?;
+            let settings =
+                with_core(&CoreSettings::default(), pointer, value).map_err(ValueError::Type)?;
             settings.check().map_err(ValueError::Rule)?;
             Ok(NewValue::Core(pointer, value.clone()))
         }
