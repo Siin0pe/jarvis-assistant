@@ -453,7 +453,54 @@ async fn a_failed_brought_model_does_not_launch_an_uninstalled_previous_profile(
     assert_eq!(notice.level, NoticeLevel::Error);
     assert!(notice.spoken);
     assert_eq!(notice.text, "The model “gros” could not start.");
+    // The health relay stays held: it does not add « the model has stopped ».
+    assert!(s.manager.switching());
     assert_eq!(s.server.starts(), [ModelProfileId::new(CUSTOM_PROFILE)]);
     assert_eq!(s.manager.active().name.as_str(), "8gb");
     assert_eq!(s.store.active(), None);
+}
+
+#[tokio::test]
+async fn a_brought_model_that_fails_at_the_first_launch_is_named() {
+    let mut s = manager();
+    let path = file(s.dir.path(), "gros.gguf", b"GGUF\x03\x00\x00\x00");
+    // The first-launch journey: the choice is recorded, nothing starts yet.
+    s.manager.sleep();
+    s.manager.add(&text(&path)).await.unwrap();
+    s.server.fail_profile(ModelProfileId::new(CUSTOM_PROFILE));
+    s.manager
+        .select(&ModelProfileId::new(CUSTOM_PROFILE))
+        .await
+        .unwrap();
+    assert_eq!(
+        next_outcome(&mut s.events).await,
+        Event::ProfileChanged {
+            profile: ModelProfileId::new(CUSTOM_PROFILE),
+        }
+    );
+
+    s.manager.start().await.unwrap_err();
+
+    let Event::Notice { notice } = next_outcome(&mut s.events).await else {
+        panic!("a notice was expected");
+    };
+    assert_eq!(notice.text, "The model “gros” could not start.");
+    assert!(s.manager.switching());
+}
+
+#[tokio::test]
+async fn a_brought_model_that_starts_leaves_the_health_relay_free() {
+    let s = manager();
+    let path = file(s.dir.path(), "petit.gguf", b"GGUF\x03\x00\x00\x00");
+    s.manager.sleep();
+    s.manager.add(&text(&path)).await.unwrap();
+    s.manager
+        .select(&ModelProfileId::new(CUSTOM_PROFILE))
+        .await
+        .unwrap();
+
+    s.manager.start().await.unwrap();
+
+    // A later crash of this model is still told.
+    assert!(!s.manager.switching());
 }

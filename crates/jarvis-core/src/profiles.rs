@@ -83,9 +83,9 @@ struct Inner {
     move_gate: OnceLock<Arc<ModelsMoveGate>>,
     /// What sizes the context of the next launch (`context_size.rs`).
     context: Mutex<sizing::ContextSizing>,
-    /// The last launch above 32k says its own failure: raised by it, lowered
-    /// when it succeeds or the next one begins.
-    falling_back: AtomicBool,
+    /// The last launch says its own failure (above 32k, or on a brought
+    /// model): raised by it, lowered when it succeeds or the next one begins.
+    says_failure: AtomicBool,
 }
 
 /// Tells whether the model of a profile is not installed yet.
@@ -151,7 +151,7 @@ impl ProfileManager {
                 catalogue_names: OnceLock::new(),
                 move_gate: OnceLock::new(),
                 context: Mutex::default(),
-                falling_back: AtomicBool::new(false),
+                says_failure: AtomicBool::new(false),
             }),
         })
     }
@@ -262,7 +262,7 @@ impl ProfileManager {
 impl Profiles for ProfileManager {
     fn switching(&self) -> bool {
         self.inner.switching.load(Ordering::Acquire)
-            || self.inner.falling_back.load(Ordering::Acquire)
+            || self.inner.says_failure.load(Ordering::Acquire)
     }
 
     fn active(&self) -> ModelProfile {
