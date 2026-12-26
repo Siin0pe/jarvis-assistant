@@ -235,15 +235,8 @@ async fn turn(
         retry_malformed(&mut retried, &mut retry, &mut request, model_ids, read)?;
     }
 
-    let last = Last {
-        request,
-        history_turns,
-        budget,
-        repeats,
-        retry,
-        mail,
-        reader,
-    };
+    let did = (mail, acted);
+    let last = Last(request, history_turns, budget, repeats, retry, did, reader);
     let usage_end = wrap_up(parts, last, lang, cancel, events).await?;
     *usage = usage_end.or(*usage);
     Ok(())
@@ -419,16 +412,17 @@ async fn correct_mail(
     }
 }
 
-/// What the turn's last request is made of.
-struct Last<'a> {
-    request: ChatRequest,
-    history_turns: Vec<usize>,
-    budget: prompt::PromptBudget,
-    repeats: Repeats,
-    retry: Retry,
-    mail: MailWork,
-    reader: CallReader<'a>,
-}
+/// What the turn's last request is made of: the conversation, what it was
+/// bounded by, then what the turn's steps did, `(mail, acted)` included.
+struct Last<'a>(
+    ChatRequest,
+    Vec<usize>,
+    prompt::PromptBudget,
+    Repeats,
+    Retry,
+    (MailWork, bool),
+    CallReader<'a>,
+);
 
 /// After twelve steps, or a call repeated for nothing, the model says what it
 /// did and what is left, without tools; returns the tokens it used. After a
@@ -441,20 +435,13 @@ async fn wrap_up(
     cancel: &CancellationToken,
     events: &mpsc::Sender<EngineEvent>,
 ) -> Result<Option<TokenUsage>, Stop> {
-    let Last {
-        mut request,
-        mut history_turns,
-        budget,
-        repeats,
-        mut retry,
-        mail,
-        reader,
-    } = last;
+    let Last(mut request, mut history_turns, budget, repeats, mut retry, did, reader) = last;
+    let (mail, acted) = did;
     request.messages.push(repeats.last_ask());
     request.tools.clear();
     // No tool is sent with this one.
     prompt::bound(&mut request.messages, &mut history_turns, budget);
-    let guard = repeats.stuck().then(|| retry.last_step()).flatten();
+    let guard = repeats.stuck().then(|| retry.last_step(acted)).flatten();
     let held = guard.is_some();
     // An open step is never cut.
     let step = guard.unwrap_or_else(StepText::open);
@@ -467,17 +454,19 @@ async fn wrap_up(
         finish_no_calls(next, &retry, lang, cancel, events).await?;
         return Ok(None);
     };
-    let next = if held {
-        retry.after_answer(&text, request.thinking, false, said)
-    } else {
-        Next::Finish
-    };
-    if next != Next::Finish {
-        finish_no_calls(next, &retry, lang, cancel, events).await?;
-    } else if finish.reason == FinishReason::Length {
+    if finish.reason == FinishReason::Length {
         ending::say_cut(lang, cancel, events).await?;
     } else {
-        correct_mail(parts, &text, mail, lang, cancel, events, &reader).await?;
+        let next = if held {
+            retry.after_answer(&text, request.thinking, false, said)
+        } else {
+            Next::Finish
+        };
+        if next == Next::Finish {
+            correct_mail(parts, &text, mail, lang, cancel, events, &reader).await?;
+        } else {
+            finish_no_calls(next, &retry, lang, cancel, events).await?;
+        }
     }
     Ok(finish.usage)
 }

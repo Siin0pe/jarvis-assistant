@@ -134,12 +134,18 @@ async fn a_success_claimed_after_a_repeated_refusal_of_a_rule_is_replaced() {
 }
 
 #[tokio::test]
-async fn a_mail_said_sent_after_a_repetition_is_corrected() {
+async fn a_success_claimed_when_no_call_ran_is_replaced_after_a_repetition() {
     let call = ("create_draft", r#"{"to":["test@example.com"]}"#);
-    let gate = FakeGate::default();
-    let said = said_after_repeating(gate, 3, call, "Le mail a été envoyé.").await;
+    let said = said_after_repeating(FakeGate::default(), 3, call, "C'est fait.").await;
+    assert_eq!(said, "Je ne l'ai pas encore fait.");
+}
+
+#[tokio::test]
+async fn a_mail_said_sent_after_a_repetition_is_corrected() {
+    let call = ("create_draft", "{}");
+    let said = said_after_repeating(FakeGate::default(), 4, call, "Le mail a été envoyé.").await;
     assert!(
-        said.contains("Je corrige : aucun mail n'a été envoyé."),
+        said.contains("Je corrige : c'est un brouillon, il n'est pas envoyé."),
         "{said}"
     );
 }

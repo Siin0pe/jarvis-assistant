@@ -196,23 +196,35 @@ impl Retry {
     }
 
     /// The text of the last step of a turn ended on a repetition, when what it
-    /// says is still held back: after a refusal, a figure not checked or an
-    /// awaited tool not called. `after_cut` and `after_answer` then never ask
-    /// again.
-    pub(super) fn last_step(&mut self) -> Option<StepText> {
+    /// says is still held back: after a refusal, a figure not checked, an
+    /// awaited tool not called, or with no call that ran (`acted`) to back a
+    /// claim. `after_cut` and `after_answer` then never ask again.
+    pub(super) fn last_step(&mut self, acted: bool) -> Option<StepText> {
         match self.state {
             // No step is left to call the tool: this one is the second try.
             State::Awaiting => self.state = State::SecondAwaiting,
-            State::SecondAwaiting | State::Refused | State::UserRefused | State::Checking => {}
+            State::SecondAwaiting
+            | State::Refused
+            | State::UserRefused
+            | State::Checking
+            | State::SecondAfterRead => {}
+            // The claim already said is still to be answered.
+            State::SecondAfterSaid {
+                claimed_action: true,
+            } if !acted => {}
+            State::Idle | State::SecondAfterCut | State::SecondAfterSaid { .. } | State::Done
+                if !acted =>
+            {
+                self.state = State::SecondAfterCut;
+            }
             State::Idle
             | State::Counting
             | State::SecondAfterCut
             | State::SecondAfterCount
             | State::SecondAfterSaid { .. }
-            | State::SecondAfterRead
             | State::Done => return None,
         }
-        Some(self.watched(false, false, Thinking::Off))
+        Some(self.watched(false, true, Thinking::Off))
     }
 
     /// A plan ended as `end`. After one refused whole, a claim is replaced by
