@@ -41,8 +41,8 @@ pub struct Picture {
 /// JPEG blurs, stays under it as a PNG.
 const PNG_MAX_BYTES: usize = 1024 * 1024;
 
-/// The image in `bytes`, read at `path`: a PNG, a JPEG, a WebP, a GIF (its
-/// first frame) or a BMP, upright, on white where it is transparent, and
+/// The image in `bytes`, read at `path`: a PNG, a JPEG, a WebP or a
+/// BMP, upright, on white where it is transparent, and
 /// within [`PIXELS_MAX`]. The bytes say which it is, never the name.
 ///
 /// # Errors
@@ -62,7 +62,6 @@ pub(crate) fn picture(path: &Path, bytes: Vec<u8>) -> Result<Picture, FilesError
         "image/png" => ImageFormat::Png,
         "image/jpeg" => ImageFormat::Jpeg,
         "image/webp" => ImageFormat::WebP,
-        "image/gif" => ImageFormat::Gif,
         "image/bmp" => ImageFormat::Bmp,
         _ => {
             return Err(FilesError::NotShown {
@@ -168,11 +167,10 @@ mod tests {
 
     use super::*;
 
-    const KINDS: [ImageFormat; 5] = [
+    const KINDS: [ImageFormat; 4] = [
         ImageFormat::Png,
         ImageFormat::Jpeg,
         ImageFormat::WebP,
-        ImageFormat::Gif,
         ImageFormat::Bmp,
     ];
 
@@ -306,7 +304,9 @@ mod tests {
         };
         let heic = refused(b"\0\0\0\x18ftypheic\0\0\0\0mif1heic\xff");
         assert!(heic.contains("image/heif"), "{heic}");
-        assert!(heic.contains("PNG, JPEG, WebP, GIF and BMP"), "{heic}");
+        assert!(heic.contains("PNG, JPEG, WebP and BMP"), "{heic}");
+        let gif = refused(b"GIF89a\x01\0\x01\0\0\0\0;");
+        assert!(gif.contains("image/gif"), "{gif}");
         let cut = refused(b"RIFF\xff\0\0\0WEBPVP8 ");
         assert!(cut.contains("damaged"), "{cut}");
         // « BMW série 3 » in Windows-1252 is a text, not a BMP.
