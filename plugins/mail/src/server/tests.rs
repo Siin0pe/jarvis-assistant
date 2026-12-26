@@ -10,7 +10,7 @@ use parking_lot::Mutex;
 use tokio_util::sync::CancellationToken;
 
 use super::args::{ListArgs, ReplyArg, SendArgs, ThreadArgs};
-use super::read::{THREAD_TEXT_BYTES, write_thread};
+use super::read::{THREAD_TEXT_BYTES, cut_text, write_thread};
 use super::{Deadline, MailServer, tools};
 use crate::error::MailError;
 use crate::mailbox::{Folder, Mail, Mailbox, Session};
@@ -238,6 +238,8 @@ fn a_long_thread_keeps_every_mail_and_cuts_the_long_texts() {
 fn huge_recipient_lines_leave_the_texts_and_every_mail() {
     let mails: Vec<Mail> = (1..=20)
         .map(|uid| Mail {
+            from: "paul@example.org, ".repeat(1_000),
+            subject: "Devis ".repeat(1_000),
             to: "paul@example.org, ".repeat(1_000),
             cc: "lea@example.org, ".repeat(1_000),
             reply_to: "équipe@example.org, ".repeat(1_000),
@@ -247,6 +249,22 @@ fn huge_recipient_lines_leave_the_texts_and_every_mail() {
     let text = write_thread(&mails);
     assert!(text.len() <= THREAD_TEXT_BYTES, "{}", text.len());
     assert_eq!(text.matches("text of Devis").count(), 20);
+    // Every line is bounded, and cut between two addresses, never inside one.
+    assert!(text.lines().all(|line| line.len() < 1_500), "{text}");
+    for whole in [
+        "Cc: lea@example.org, ",
+        "lea@example.org [cut]",
+        "équipe@example.org [cut]",
+        "paul@example.org [cut]",
+    ] {
+        assert!(text.contains(whole), "{whole}");
+    }
+}
+
+#[test]
+fn a_text_is_never_cut_inside_an_address() {
+    assert_eq!(cut_text("write to jean@acme.com today", 21), "write to");
+    assert_eq!(cut_text("write to Jean today", 11), "write to Je");
 }
 
 #[tokio::test]

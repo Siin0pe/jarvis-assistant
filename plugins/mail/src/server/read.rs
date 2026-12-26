@@ -1,5 +1,6 @@
 //! The tools that read: a listing and a thread.
 
+use std::borrow::Cow;
 use std::collections::BTreeSet;
 
 use super::args::{LIST_DEFAULT, LIST_MAX, ListArgs, ThreadArgs};
@@ -49,8 +50,8 @@ impl MailServer {
                     "- uid {} · {state} · {} · From: {} · Subject: {}",
                     mail.uid,
                     or_none(&mail.date, "no date"),
-                    or_none(&mail.from, "unknown sender"),
-                    or_none(&mail.subject, "no subject"),
+                    clipped_people(or_none(&mail.from, "unknown sender")),
+                    clipped(or_none(&mail.subject, "no subject")),
                 ),
             );
         }
@@ -112,6 +113,8 @@ async fn gather(session: &mut dyn Session, folder: &str, uid: u32) -> Result<Vec
 /// five such lines of [`THREAD_MAILS`] mails leave the texts over a third of
 /// [`THREAD_TEXT_BYTES`].
 const LINE_BYTES: usize = THREAD_TEXT_BYTES / (8 * THREAD_MAILS);
+/// What ends a line cut to [`LINE_BYTES`].
+const CUT_LINE: &str = " [cut]";
 /// What ends a text cut to its share.
 const CUT: &str = "\n[cut]";
 
@@ -136,7 +139,7 @@ pub(super) fn write_thread(mails: &[Mail]) -> String {
     );
     for (head, body) in heads.iter().zip(bodies) {
         if body.len() > most {
-            let kept = &body[..body.floor_char_boundary(most)];
+            let kept = cut_text(body, most);
             line(&mut text, format_args!("{head}\n{kept}{CUT}"));
         } else {
             line(&mut text, format_args!("{head}\n{body}"));
@@ -153,16 +156,16 @@ fn head((index, mail): (usize, &Mail)) -> String {
         mail.folder,
         mail.uid,
         or_none(&mail.date, "no date"),
-        clipped(or_none(&mail.from, "unknown sender")),
-        clipped(or_none(&mail.to, "no recipient")),
+        clipped_people(or_none(&mail.from, "unknown sender")),
+        clipped_people(or_none(&mail.to, "no recipient")),
     );
     if !mail.cc.is_empty() {
-        line(&mut head, format_args!("Cc: {}", clipped(&mail.cc)));
+        line(&mut head, format_args!("Cc: {}", clipped_people(&mail.cc)));
     }
     if !mail.reply_to.is_empty() {
         line(
             &mut head,
-            format_args!("Reply-To: {}", clipped(&mail.reply_to)),
+            format_args!("Reply-To: {}", clipped_people(&mail.reply_to)),
         );
     }
     line(
@@ -172,9 +175,34 @@ fn head((index, mail): (usize, &Mail)) -> String {
     head
 }
 
-/// `value` within [`LINE_BYTES`].
-fn clipped(value: &str) -> &str {
-    &value[..value.floor_char_boundary(LINE_BYTES)]
+/// `value` within [`LINE_BYTES`], marked when cut.
+fn clipped(value: &str) -> Cow<'_, str> {
+    if value.len() <= LINE_BYTES {
+        return Cow::Borrowed(value);
+    }
+    let kept = &value[..value.floor_char_boundary(LINE_BYTES)];
+    Cow::Owned(format!("{kept}{CUT_LINE}"))
+}
+
+/// The same for a line of people, cut between two of them: an address shown
+/// in part could pass for another one, and be written to.
+fn clipped_people(people: &str) -> Cow<'_, str> {
+    if people.len() <= LINE_BYTES {
+        return Cow::Borrowed(people);
+    }
+    let kept = &people[..people.floor_char_boundary(LINE_BYTES)];
+    let whole = kept.rfind(", ").map_or("", |end| &kept[..end]);
+    Cow::Owned(format!("{whole}{CUT_LINE}"))
+}
+
+/// The first `most` bytes of `body` at most, without an address cut short at
+/// the end.
+pub(super) fn cut_text(body: &str, most: usize) -> &str {
+    let kept = &body[..body.floor_char_boundary(most)];
+    match kept.rsplit_once(char::is_whitespace) {
+        Some((before, last)) if last.contains('@') => before,
+        _ => kept,
+    }
 }
 
 /// The most bytes each of texts this long keeps so they hold in `budget`
