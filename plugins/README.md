@@ -5,8 +5,9 @@ They are loaded by the core's `PluginHost`. Each plugin lives in its own folder.
 
 - `echo/`: the test plugin, never shipped.
 - `system/`: `jarvis.system` tells the time, works out calculations, reads the
-  disks, the machine, the programs and the volume, opens applications and
-  folders, and places or closes windows (windows: Windows only); on by default.
+  disks and the machine, reads and sets the volume, opens applications and
+  folders, and lists, minimizes, places and closes windows (the windows are
+  Windows only); on by default.
 - `screen/`: `jarvis.screen` looks at a zone of the screen and gives the image
   to the model's vision projector, through Windows Graphics Capture. Windows
   only.

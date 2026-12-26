@@ -15,7 +15,7 @@ Trunk-based ([ADR-0009](docs/decisions/ADR-0009-trunk-based-development.md)):
 3. Run `npm run ci`: it runs the checks in order, and the `pre-push` hook runs it on each push. [docs/setup.md](docs/setup.md#commands) says how to install the tools it needs.
 4. Open a pull request to `main`. The CI must be green; the merge is a squash.
 
-Everything published on GitHub is in English. The interface is in French; what Jarvis says and the texts a plugin shows exist in French and English.
+Everything published on GitHub is in English. The interface is in French; what Jarvis says, and a plugin's tool labels, summaries and notices, exist in French and English.
 
 ## Rules
 
@@ -29,4 +29,4 @@ Everything published on GitHub is in English. The interface is in French; what J
 
 A plugin is an MCP server in its own folder under `plugins/`, run as a separate process. Open an issue first: what the plugin does, its tools, what each one reads or changes, and which ones must ask before they act.
 
-Then read [plugins/AGENTS.md](plugins/AGENTS.md) and [plugins/README.md](plugins/README.md). A new folder is listed as shipped, offered or held back in [shipped.mjs](.github/scripts/plugins-bundle/shipped.mjs), and the texts it shows exist in English and in French.
+Then read [plugins/AGENTS.md](plugins/AGENTS.md) and [plugins/README.md](plugins/README.md). A new folder is listed as shipped, offered or held back in [shipped.mjs](.github/scripts/plugins-bundle/shipped.mjs), and its tool labels, summaries and notices exist in English and in French.
