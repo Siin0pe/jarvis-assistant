@@ -562,7 +562,11 @@ mod tests {
         cards.close_turn(&turn);
         assert_eq!(cards.pending(), [] as [PermissionRequest; 0]);
         assert_eq!(
-            cards.decide_spoken(&turn, UserDecision::AllowOnce, &[plan.id.clone()]),
+            cards.decide_spoken(
+                &turn,
+                UserDecision::AllowOnce,
+                std::slice::from_ref(&plan.id)
+            ),
             SpokenAnswer::NoCard
         );
         assert_eq!(

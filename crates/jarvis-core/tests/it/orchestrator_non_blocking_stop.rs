@@ -47,11 +47,13 @@ struct LeakyEngine {
 
 impl LeakyEngine {
     fn send(&self, index: usize, event: EngineEvent) {
-        self.turns.lock()[index]
-            .as_ref()
-            .unwrap()
-            .try_send(event)
-            .unwrap();
+        let turns = self.turns.lock();
+        let Some(turn) = turns[index].as_ref() else {
+            panic!("turn {index} was released");
+        };
+        if let Err(err) = turn.try_send(event) {
+            panic!("turn {index} takes no event: {err}");
+        }
     }
 
     /// Drops the channel of turn `index`, letting its stream finish draining.
