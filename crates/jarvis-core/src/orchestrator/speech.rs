@@ -126,7 +126,7 @@ impl SpeechFilter {
         let text = unreadable::readable(&self.names.said(&text))?;
         // Whatever the removals above glued to a name, none that the sentence
         // wrote as a word is said.
-        if self.names.survives(&without_marks(line), &text) {
+        if self.names.survives(&without_escapes(line), &text) {
             return None;
         }
         // Decoration only: nothing to say.
@@ -138,21 +138,25 @@ impl SpeechFilter {
     }
 }
 
-/// `line` with the marks of Markdown that move a word's edges taken as
-/// spaces, and without its loose `_`. A `\` ahead of a letter or a digit is a
-/// path's, and stays.
-fn without_marks(line: &str) -> String {
-    let mut spaced = String::with_capacity(line.len());
+/// `line` as the rule of the word reads it: without the `\` of an escape,
+/// which the Markdown parser drops even inside a name, and without its loose
+/// `_`. A `\` ahead of a letter or a digit is a path's, and stays. The other
+/// marks of Markdown already end a word for that rule.
+fn without_escapes(line: &str) -> String {
+    let mut bare = String::with_capacity(line.len());
     let mut chars = line.chars().peekable();
     while let Some(c) = chars.next() {
-        let mark = match c {
-            '*' | '`' | '~' => true,
-            '\\' => !chars.peek().is_some_and(|next| next.is_alphanumeric()),
-            _ => false,
-        };
-        spaced.push(if mark { ' ' } else { c });
+        if c != '\\' {
+            bare.push(c);
+            continue;
+        }
+        match chars.peek() {
+            Some(next) if next.is_ascii_punctuation() => {}
+            Some(next) if next.is_alphanumeric() => bare.push(c),
+            _ => bare.push(' '),
+        }
     }
-    without_loose_underscores(&spaced)
+    without_loose_underscores(&bare)
 }
 
 /// `text` without its runs of `_` that are not inside a word: a voice does
@@ -464,10 +468,21 @@ mod tests {
             "a` writing.replace_selection_ `",
             "a`writing.replace_selection_`",
             r"a` writing.replace_selection\* `",
+            // An escape inside the name, which the voice's text loses.
+            r"a**writing.replace\_selection**",
+            r"a**writing\.replace_selection**",
         ] {
             assert_eq!(said_with_the_label(line), None, "{line}");
             assert_eq!(unlabelled.speakable(line), None, "{line}");
         }
+    }
+
+    #[test]
+    fn a_path_that_holds_a_tools_name_is_still_said() {
+        let mut unlabelled = knowing(&[tool("writing.replace_selection", false)], Lang::Fr);
+        let line = r"Ouvre C:\writing.replace_selection\a.";
+        assert_eq!(said_with_the_label(line).as_deref(), Some(line));
+        assert_eq!(unlabelled.speakable(line).as_deref(), Some(line));
     }
 
     #[test]
