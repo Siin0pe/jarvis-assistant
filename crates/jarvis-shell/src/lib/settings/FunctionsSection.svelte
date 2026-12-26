@@ -10,7 +10,7 @@
   // the user changes it, here. Under a tool, its rules on one of its values
   // (`permissions.toml`), each taken off with « Retirer ». The core turns on
   // what a plugin needs with it, and off what needs a plugin
-  // turned off (ADR-0095, ADR-0157): the page says the first, and sends
+  // turned off (ADR-0095, ADR-0160): the page says the first, and sends
   // `plugin.disable` straight away while the core publishes a notice when
   // dependent plugins were stopped too. The connections of `connection.list` follow the plugins
   // (ADR-0102), each with its state from the store; « Ajouter une

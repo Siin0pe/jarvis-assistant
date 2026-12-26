@@ -1,4 +1,4 @@
-# ADR-0157: Turning off a plugin asks no confirmation and notifies what else stopped
+# ADR-0160: Turning off a plugin asks no confirmation and notifies what else stopped
 
 - Status: Proposed
 - Date: 2026-12-26

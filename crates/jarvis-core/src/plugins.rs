@@ -234,7 +234,7 @@ impl PluginHost {
     /// the plugins that need it, directly or not, that are on, each one
     /// ahead of those it needs: their tools, skills and servers are gone when
     /// this returns. When any dependent plugin was running and turned off
-    /// too, publishes a shown info notice naming them (ADR-0157).
+    /// too, publishes a shown info notice naming them (ADR-0160).
     ///
     /// # Errors
     ///
@@ -256,9 +256,7 @@ impl PluginHost {
                     // The plugin asked for is turned off whatever its
                     // state; one that needs it, only when it runs.
                     if &id != plugin_id {
-                        if entry.run.is_none() {
-                            return None;
-                        }
+                        entry.run.as_ref()?;
                         // Kept out of the lock to publish after the stop loop.
                         also_off.push(entry.plugin.manifest.plugin.name.clone());
                     }

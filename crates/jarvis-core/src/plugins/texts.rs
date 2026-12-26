@@ -37,7 +37,7 @@ pub(super) fn not_recorded(lang: Lang, name: &str) -> String {
 }
 
 /// Dependent plugins turned off together with the one the user disabled
-/// (ADR-0157).
+/// (ADR-0160).
 pub(super) fn also_disabled(lang: Lang, names: &[String]) -> String {
     match lang {
         Lang::Fr => format!("J'ai aussi désactivé {}.", joined(names, "et")),
