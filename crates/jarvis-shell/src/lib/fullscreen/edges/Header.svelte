@@ -5,7 +5,8 @@
   // No brand nor tagline on screen: the
   // brand stays as the hidden heading a screen reader lands on. The orb is
   // reached by a corner action, by Escape and by the tray icon's « Passer en
-  // mode orbe ».
+  // mode orbe ». The minimal view keeps the model's state and drops the
+  // clock and what comes next.
   import type { Clock } from "../../clock";
   import { focusOnMount } from "../../nav/focus";
   import type { Lang } from "../../protocol/Lang";
@@ -25,6 +26,9 @@
     onsettings,
     onhistory,
     onreduce,
+    onminimal,
+    minimal = false,
+    problem = null,
     hints = [],
     updateReady = false,
     upcoming = null,
@@ -41,6 +45,12 @@
     onhistory: () => void;
     /** Reduces Jarvis to the orb from the header's corner. */
     onreduce: () => void;
+    /** Switches the minimal view. */
+    onminimal?: () => void;
+    /** Whether the minimal view is on. */
+    minimal?: boolean;
+    /** Why the last switch of the view was not taken. */
+    problem?: string | null;
     /** The keys that work, listed by the corner's help. */
     hints?: readonly KeyHint[];
     /** Whether a downloaded update waits: the gear carries its mark. */
@@ -79,14 +89,19 @@
 <header>
   <div class="start">
     <h1 class="visually-hidden" tabindex="-1" use:focusOnMount>{texts.brand.name}</h1>
-    <time class="clock" datetime={clock.datetime}>
-      <span class="time num">{clock.time}</span>
-      <span class="date">{clock.date}</span>
-    </time>
-    <Upcoming next={upcoming} {now} {lang} />
+    {#if !minimal}
+      <time class="clock" datetime={clock.datetime}>
+        <span class="time num">{clock.time}</span>
+        <span class="date">{clock.date}</span>
+      </time>
+      <Upcoming next={upcoming} {now} {lang} />
+    {/if}
   </div>
   <div class="end">
-    <div class="actions"><CornerActions {onsettings} {onhistory} {onreduce} {hints} {updateReady} /></div>
+    <div class="actions">
+      <CornerActions {onsettings} {onhistory} {onreduce} {onminimal} {minimal} {hints} {updateReady} />
+    </div>
+    {#if problem !== null}<p class="model danger" role="alert">{problem}</p>{/if}
     <!-- Always there, so a screen reader announces a change of state; the
          share of a download is shown, not announced at each percent. -->
     <div role="status">

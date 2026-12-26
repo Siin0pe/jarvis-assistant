@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  checkResponsibilities,
   modulesGap,
   parseExternalUses,
   staleEntries,
@@ -125,4 +126,45 @@ test("an entry that names no workspace package is reported", () => {
   );
   assert.equal(found.length, 1);
   assert.match(found[0], /missing.*no workspace package/);
+});
+
+/**
+ * The verdict of the check on one target whose call is `graphOf`, and its
+ * errors. No responsibility is listed, so no stale entry can fail it.
+ */
+async function verdict(graphOf) {
+  const errors = [];
+  const report = { log: () => {}, error: (line) => errors.push(line) };
+  const targets = [{ name: "app (lib)", pkg: "app", root: "app" }];
+  const failed = await checkResponsibilities(targets, graphOf, report, []);
+  return { failed, errors: errors.join("\n") };
+}
+
+test("a whole graph passes the check", async () => {
+  const { failed, errors } = await verdict(async () => ({ stdout: DOT, stderr: "" }));
+  assert.equal(errors, "");
+  assert.equal(failed, false);
+});
+
+test("an empty graph fails the check", async () => {
+  for (const stdout of ["", "digraph {\n}\n"]) {
+    const { failed, errors } = await verdict(async () => ({ stdout, stderr: "" }));
+    assert.equal(failed, true);
+    assert.match(errors, /app \(lib\): cargo modules returned no/);
+  }
+});
+
+test("a truncated graph fails the check", async () => {
+  const stdout = DOT.slice(0, DOT.lastIndexOf("}"));
+  const { failed, errors } = await verdict(async () => ({ stdout, stderr: "" }));
+  assert.equal(failed, true);
+  assert.match(errors, /app \(lib\): the DOT digraph is truncated/);
+});
+
+test("a cargo modules that fails fails the check", async () => {
+  const { failed, errors } = await verdict(async () => {
+    throw new Error("Command failed: cargo modules");
+  });
+  assert.equal(failed, true);
+  assert.match(errors, /app \(lib\): Command failed/);
 });

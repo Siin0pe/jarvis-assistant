@@ -403,6 +403,14 @@ export default [
     tickets: ["JAR-143"],
   },
   {
+    name: "fullscreen-minimal",
+    title: "Plein écran : la vue épurée, l'orbe, la demande et la réponse (?demo=fullscreen&fixture=answer_stream&minimal=1)",
+    demo: "fullscreen",
+    query: { fixture: "answer_stream", minimal: "1" },
+    t: 3030,
+    tickets: ["JAR-545"],
+  },
+  {
     name: "fullscreen-failed",
     title: "Plein écran : un tour en échec (?demo=fullscreen&fixture=failed_turn)",
     demo: "fullscreen",
