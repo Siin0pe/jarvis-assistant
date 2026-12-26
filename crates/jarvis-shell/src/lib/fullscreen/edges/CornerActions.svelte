@@ -98,7 +98,15 @@
     </button>
   {/if}
   {#if onminimal !== undefined}
-    <button type="button" class="action" aria-label={viewLabel} onclick={onminimal}>
+    <!-- A pointer leaves the focus where it was: this button stays, and Space
+         would switch the view again instead of talking. -->
+    <button
+      type="button"
+      class="action"
+      aria-label={viewLabel}
+      onmousedown={(event) => event.preventDefault()}
+      onclick={onminimal}
+    >
       <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
         {#if minimal}
           <!-- The panels back, around. -->

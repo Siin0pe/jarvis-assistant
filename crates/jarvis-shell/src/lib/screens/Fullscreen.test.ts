@@ -611,9 +611,26 @@ describe("the minimal view", () => {
     expect(field.value).toBe("Et dem");
   });
 
+  it("leaves the focus where it was when its button is clicked", () => {
+    const { root } = mid();
+    const down = new MouseEvent("mousedown", { bubbles: true, cancelable: true });
+    button(root, MINIMAL)!.dispatchEvent(down);
+    expect(down.defaultPrevented).toBe(true);
+  });
+
+  it("gives the heading the focus that a hidden control held", async () => {
+    const { root } = mid();
+    button(root, SETTINGS)!.focus();
+    ctrlE();
+    await settle();
+    expect(document.activeElement).toBe(find(root, "h1"));
+  });
+
   it("is switched by Ctrl+E, once per press, at the revision read last", async () => {
     const { root, sent } = mid();
     ctrlE();
+    await settle();
+    // Once the first is taken: a change on its way would ignore it anyway.
     ctrlE({ repeat: true });
     await settle();
     expect(button(root, ALL)).not.toBeNull();
