@@ -12,6 +12,7 @@ use serde::ser::Serializer;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use crate::gpu::GraphicsCard;
 use crate::ids::ModelProfileId;
 use crate::model::CatalogueModel;
 use crate::models_folder::ModelsFolderReport;
@@ -95,27 +96,6 @@ impl fmt::Display for OnboardingStep {
 /// [ADR-0070]: https://github.com/Siin0pe/jarvis-assistant/blob/main/docs/decisions/ADR-0070-llama-server-cuda-sidecar.md
 pub const MINIMUM_DRIVER_MAJOR: u32 = 580;
 
-/// The NVIDIA card the shipped CUDA build runs on, as its driver
-/// reports it.
-///
-/// Each value the driver did not give is `None`, never a made-up zero. The
-/// name and version are shown to the user; the memory is what the tier is
-/// proposed from.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-#[ts(export)]
-pub struct NvidiaCard {
-    /// The card's name, as its driver reports it, for example
-    /// `NVIDIA GeForce RTX 5080`.
-    pub name: Option<String>,
-    /// Total video memory, in MiB.
-    pub vram_total_mib: Option<crate::Mib>,
-    /// Free video memory, in MiB.
-    pub vram_free_mib: Option<crate::Mib>,
-    /// The driver's version, as it reports it, for example `580.65.06`.
-    pub driver_version: Option<String>,
-}
-
 /// The processor, as the system reports it.
 ///
 /// Each value the system did not give is `None`, never a made-up zero, and
@@ -142,8 +122,8 @@ pub struct Processor {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[ts(export)]
 pub struct MachineState {
-    /// The NVIDIA card, `None` on a machine without one.
-    pub card: Option<NvidiaCard>,
+    /// The graphics card, `None` on a machine without a dedicated one.
+    pub card: Option<GraphicsCard>,
     /// The processor, `None` when the system gave nothing of it.
     pub processor: Option<Processor>,
     /// The machine's memory, in MiB; `None` when the system did not give it.

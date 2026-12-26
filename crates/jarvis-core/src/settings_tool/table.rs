@@ -178,6 +178,13 @@ pub(crate) const SETTINGS: &[Setting] = &[
         "context size",
     ),
     direct(
+        "graphics",
+        Target::Core("/graphics"),
+        "\"automatic\", \"cuda\", \"vulkan\" or \"processor\"",
+        "carte graphique du modèle",
+        "model's graphics card",
+    ),
+    direct(
         "wakeWord",
         Target::Core("/wakeWord"),
         BOOL,

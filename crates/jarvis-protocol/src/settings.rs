@@ -7,6 +7,7 @@ use ts_rs::TS;
 
 use crate::context_size::ContextSize;
 use crate::display::DisplaySettings;
+use crate::gpu::GraphicsChoice;
 use crate::screen_reading::ScreenReading;
 use crate::shortcut::Shortcuts;
 use crate::update::UpdateChannel;
@@ -114,8 +115,9 @@ pub struct CoreSettings {
     pub update_channel: UpdateChannel,
     /// Fewer animations in the HUD (ENF-07); the system setting also counts.
     pub reduced_motion: bool,
-    /// The model's telemetry at the bottom of the full screen (EF-13):
-    /// graphics memory, speed and context; `true` by default.
+    /// The telemetry at the bottom of the full screen (EF-13): the
+    /// processor's and the graphics card's load, and the model's speed;
+    /// `true` by default.
     pub show_telemetry: bool,
     /// Where the full screen's bar of functions sits; on the left by
     /// default.
@@ -131,6 +133,9 @@ pub struct CoreSettings {
     /// The context the model is launched with (« Contexte »), chosen by
     /// Jarvis by default. A change of the size starts the model server again.
     pub context_size: ContextSize,
+    /// What the language model runs on (« Carte graphique »), chosen by
+    /// Jarvis by default. A change starts the model server again.
+    pub graphics: GraphicsChoice,
     /// The keys of the global shortcuts. Read at start; only
     /// `shortcut.set` changes them, once the system accepts the keys, so
     /// `settings.update` must leave them as they are.
@@ -163,6 +168,7 @@ impl Default for CoreSettings {
             display: DisplaySettings::default(),
             screen_reading: ScreenReading::default(),
             context_size: ContextSize::default(),
+            graphics: GraphicsChoice::default(),
             shortcuts: Shortcuts::default(),
         }
     }

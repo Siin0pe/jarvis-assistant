@@ -69,6 +69,14 @@ export const RELEASE = {
       // llama-server loads: the CUDA runtime and cuBLAS.
       entries: ["cudart64_13.dll", "cublas64_13.dll", "cublasLt64_13.dll"],
     },
+    {
+      // Only the matching dynamic backend. The base libraries remain those
+      // of the CUDA archive, so each machine loads one copy of ggml.
+      name: "llama-b13551-bin-win-vulkan-x64.zip",
+      url: "https://github.com/ggml-org/llama.cpp/releases/download/b13551/llama-b13551-bin-win-vulkan-x64.zip",
+      sha256: "b6dd8f6cd0e05e83de28c798c44dcf0003b1f72fcf5c44852a6d31798d159a48",
+      entries: ["ggml-vulkan.dll"],
+    },
   ],
   /** The OpenMP license, which keeps the name the bundle gives it. */
   licenseEntry: "LICENSE-LLVM-OpenMP",

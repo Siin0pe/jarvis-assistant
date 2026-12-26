@@ -36,7 +36,7 @@ pub(super) async fn run(
             return Ok(());
         }
     };
-    inner.ready(running.endpoint.clone());
+    inner.ready(running.serving.clone());
     if started.send(Ok(())).is_err() {
         tracing::debug!("the server is ready after its caller stopped waiting");
     }
@@ -62,7 +62,7 @@ pub(super) async fn run(
             match launch_until_ready(&inner, &profile, &cancel).await {
                 Ok(relaunched) => {
                     running = relaunched;
-                    inner.ready(running.endpoint.clone());
+                    inner.ready(running.serving.clone());
                     break;
                 }
                 Err(LaunchFailure::Cancelled) => return Ok(()),
@@ -141,7 +141,7 @@ async fn monitor(
                     }
                     checked = health::probe(
                         &inner.client,
-                        &running.endpoint.base_url,
+                        &running.serving.endpoint.base_url,
                         timings.health_interval,
                     ) => checked,
                 };

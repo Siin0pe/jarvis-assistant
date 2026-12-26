@@ -77,6 +77,7 @@ function machine(): MachineState {
   return {
     card: {
       name: "NVIDIA GeForce RTX 5080",
+      backend: "cuda",
       vramTotalMib: 16_303,
       vramFreeMib: 15_279,
       driverVersion: "580.65.06",

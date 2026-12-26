@@ -93,7 +93,7 @@ pub use display::{DisplayMode, DisplaySettings, PixelSize, ScreenInfo};
 pub use event::{EVENT_TYPES, Event, EventEnvelope, HudView};
 pub use feed::Feed;
 pub use folder::JarvisFolder;
-pub use gpu::{GpuProbe, GpuSample};
+pub use gpu::{GpuBackend, GpuProbe, GpuSample, GraphicsCard, GraphicsChoice};
 pub use history::{
     Exchange, HISTORY_PAGE_MAX, HISTORY_PREVIEW_CHARS, HistoryCursor, HistoryPage, HistoryQuery,
     PageSize, RECENT_EXCHANGES_MAX, SessionHead, SessionSummary,
@@ -129,8 +129,8 @@ pub use notice::{
     PluginNotice, PluginNoticeAction, PluginNoticeClear,
 };
 pub use onboarding::{
-    MINIMUM_DRIVER_MAJOR, MachineState, NvidiaCard, OnboardingProgress, OnboardingState,
-    OnboardingStep, Processor,
+    MINIMUM_DRIVER_MAJOR, MachineState, OnboardingProgress, OnboardingState, OnboardingStep,
+    Processor,
 };
 pub use permission::{
     AlwaysOffer, Decision, PermissionReason, PermissionRequest, PermissionRule, PermissionSettings,
@@ -161,10 +161,10 @@ pub use tool::{
     ToolOutcome, ToolResult, ToolSpec, Undo, link_line, link_line_len,
 };
 pub use traits::{
-    AnswerStream, ChatModel, Engine, EngineError, EngineEvent, McpServerSpec, ModelEndpoint,
-    ModelError, ModelServer, PermissionStore, PluginEngineSpec, PluginNoticeMessage, PluginStore,
-    ProfileStore, RecordedSettings, RequestedAction, SecretValues, SessionStore, SettingsStore,
-    SkillDoc, StoreError, TokenUsage, TurnContext, VoiceError, VoiceLink,
+    AnswerStream, ChatModel, Engine, EngineError, EngineEvent, LaunchSettings, McpServerSpec,
+    ModelEndpoint, ModelError, ModelServer, PermissionStore, PluginEngineSpec, PluginNoticeMessage,
+    PluginStore, ProfileStore, RecordedSettings, RequestedAction, SecretValues, SessionStore,
+    SettingsStore, SkillDoc, StoreError, TokenUsage, TurnContext, VoiceError, VoiceLink,
 };
 pub use turn::{LatencyStats, Session, TURN_SPAN, Turn, TurnError, TurnStatus, UserInput};
 pub use units::{Bytes, Gib, Mib, Millis, Timestamp};
@@ -182,4 +182,4 @@ pub use voice_models::{VoiceEngine, VoiceModelSpec, VoiceModels, VoiceModelsErro
 /// Version of the protocol exchanged between components.
 ///
 /// Bump it on any breaking change to a serialized type.
-pub const PROTOCOL_VERSION: u32 = 70;
+pub const PROTOCOL_VERSION: u32 = 71;

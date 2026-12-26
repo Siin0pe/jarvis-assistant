@@ -8,6 +8,7 @@ import type { DisplayMode } from "../protocol/DisplayMode";
 import type { FunctionBar } from "../protocol/FunctionBar";
 import type { ModelsFolderFailure } from "../protocol/ModelsFolderFailure";
 import type { RecognitionModel } from "../protocol/RecognitionModel";
+import type { GraphicsChoice } from "../protocol/GraphicsChoice";
 import type { ScreenReading } from "../protocol/ScreenReading";
 import type { ContextSize } from "../protocol/ContextSize";
 import type { ShortcutAction } from "../protocol/ShortcutAction";
@@ -237,6 +238,21 @@ export const settings = {
     conflict: "Les réglages ont changé entre-temps : choisis de nouveau.",
     other: "Le changement n'a pas pu se faire. Réessaie dans un instant.",
     unreachable: "Jarvis ne répond pas : le contexte n'a pas changé.",
+  },
+  /** « Carte graphique » (`CoreSettings::graphics`, ADR-0125): what the model runs on. */
+  graphics: {
+    title: "Carte graphique",
+    choices: {
+      automatic: { title: "Automatique", help: "La carte qui a le plus de mémoire. CUDA passe avant Vulkan sur une même carte." },
+      cuda: { title: "CUDA", help: "Une carte NVIDIA. Sans carte compatible, Jarvis choisit comme en Automatique." },
+      vulkan: { title: "Vulkan", help: "Une carte AMD, Intel ou NVIDIA. Sans carte compatible, Jarvis choisit comme en Automatique." },
+      processor: { title: "Processeur", help: "Sans carte graphique. Les réponses sont plus lentes." },
+    } satisfies Record<GraphicsChoice, { title: string; help: string }>,
+    /** Applies the choice moved with the arrow keys. */
+    apply: "Utiliser ce choix",
+    conflict: "Les réglages ont changé entre-temps : choisis de nouveau.",
+    other: "Le changement n'a pas pu se faire. Réessaie dans un instant.",
+    unreachable: "Jarvis ne répond pas : la carte graphique n'a pas changé.",
   },
   voice: {
     title: "Voix",

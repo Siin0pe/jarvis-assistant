@@ -226,7 +226,8 @@ fn a_driver_older_than_the_cuda_build_is_flagged_and_an_unreadable_one_is_not() 
 
 #[test]
 fn the_machine_carries_the_card_the_driver_and_the_proposal() {
-    let card = NvidiaCard {
+    let card = GraphicsCard {
+        backend: jarvis_protocol::GpuBackend::Cuda,
         name: Some("NVIDIA GeForce RTX 5080".to_owned()),
         vram_total_mib: Some(jarvis_protocol::Mib::new(16_303)),
         vram_free_mib: Some(jarvis_protocol::Mib::new(14_100)),
@@ -295,7 +296,8 @@ fn the_proposals_go_from_the_card_s_model_to_the_lightest() {
 fn a_model_fits_the_card_its_tier_is_for_and_the_proposed_one_always_does() {
     let card = |mib: u32| {
         machine(
-            Some(NvidiaCard {
+            Some(GraphicsCard {
+                backend: jarvis_protocol::GpuBackend::Cuda,
                 name: Some("NVIDIA GeForce RTX 5080".to_owned()),
                 vram_total_mib: Some(Mib::new(mib)),
                 vram_free_mib: None,
@@ -328,7 +330,8 @@ fn a_model_fits_the_card_its_tier_is_for_and_the_proposed_one_always_does() {
 fn a_large_model_fits_with_ram_offload_when_gpu_and_ram_suffice() {
     let at = |vram_mib: u32, ram_mib: u32| {
         machine(
-            Some(NvidiaCard {
+            Some(GraphicsCard {
+                backend: jarvis_protocol::GpuBackend::Cuda,
                 name: Some("NVIDIA GeForce RTX 5080".to_owned()),
                 vram_total_mib: Some(Mib::new(vram_mib)),
                 vram_free_mib: None,

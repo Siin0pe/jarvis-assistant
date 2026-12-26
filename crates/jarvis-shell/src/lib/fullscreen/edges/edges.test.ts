@@ -35,6 +35,7 @@ function tick(fields: Partial<Telemetry> = {}): Telemetry {
     vramUsedMib: 14_541,
     vramTotalMib: 24_576,
     gpuPercent: null,
+    gpuName: null,
     cpuPercent: 11.6,
     tokensPerSecond: 38,
     lastFirstWordMs: null,

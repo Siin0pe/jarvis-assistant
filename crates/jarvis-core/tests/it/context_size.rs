@@ -7,102 +7,25 @@
     reason = "test support code outside #[test] functions"
 )]
 
+mod card;
+
 use std::sync::Arc;
 use std::time::Duration;
 
 use async_trait::async_trait;
+use card::{Card, K32, Launch};
 use jarvis_core::{BetweenAnswers, EventBus, ModelReady, ModelsMoveGate, ProfileManager, Profiles};
 use jarvis_protocol::mock::MockProfileStore;
 use jarvis_protocol::{
-    Bytes, CatalogueModel, ContextSize, CoreSettings, Event, EventEnvelope, Gib, Lang,
-    LatencyStats, Mib, ModelEndpoint, ModelError, ModelHealth, ModelProfile, ModelProfileId,
-    ModelServer, ModelStrength, ModelsFolderInfo, ModelsFolderMove, ModelsFolderState,
-    ProfileOrigin, ScreenReading, TurnId, TurnStatus, UserInput,
+    Bytes, CatalogueModel, ContextSize, CoreSettings, Event, EventEnvelope, Gib, GraphicsChoice,
+    Lang, LatencyStats, LaunchSettings, Mib, ModelError, ModelProfile, ModelProfileId,
+    ModelStrength, ModelsFolderInfo, ModelsFolderMove, ModelsFolderState, ProfileOrigin,
+    ScreenReading, TurnId, TurnStatus, UserInput,
 };
 use parking_lot::Mutex;
-use tokio::sync::{broadcast, watch};
+use tokio::sync::broadcast;
 
-const K32: u32 = 32_768;
 const K128: u32 = 131_072;
-
-/// How a launch of [`Card`] ends.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Launch {
-    Ready,
-    /// Every size above 32k fails.
-    OnlySmall,
-    Never,
-    Cancelled,
-}
-
-/// A model server that records the context of each launch.
-#[derive(Debug)]
-struct Card {
-    launches: Mutex<Vec<(String, u32)>>,
-    how: Mutex<Launch>,
-    health: watch::Sender<ModelHealth>,
-    /// Closed, a launch waits.
-    open: watch::Sender<bool>,
-}
-
-impl Card {
-    fn new(how: Launch) -> Arc<Self> {
-        Arc::new(Self {
-            launches: Mutex::default(),
-            how: Mutex::new(how),
-            health: watch::Sender::new(ModelHealth::Stopped),
-            open: watch::Sender::new(true),
-        })
-    }
-
-    fn sizes(&self) -> Vec<u32> {
-        self.launches.lock().iter().map(|(_, size)| *size).collect()
-    }
-}
-
-#[async_trait]
-impl ModelServer for Card {
-    async fn start(&self, profile: &ModelProfile) -> Result<(), ModelError> {
-        self.launches
-            .lock()
-            .push((profile.name.as_str().to_owned(), profile.ctx_size));
-        self.health.send_replace(ModelHealth::Starting);
-        let mut open = self.open.subscribe();
-        open.wait_for(|open| *open).await.unwrap();
-        let outcome = match *self.how.lock() {
-            Launch::Ready => Ok(()),
-            Launch::OnlySmall if profile.ctx_size <= K32 => Ok(()),
-            Launch::OnlySmall | Launch::Never => Err(ModelError::Start("no room".to_owned())),
-            Launch::Cancelled => Err(ModelError::Cancelled),
-        };
-        self.health.send_replace(match outcome {
-            Ok(()) => ModelHealth::Ready,
-            Err(_) => ModelHealth::Down {
-                reason: "no room".to_owned(),
-            },
-        });
-        outcome
-    }
-
-    async fn stop(&self) -> Result<(), ModelError> {
-        self.health.send_replace(ModelHealth::Stopped);
-        Ok(())
-    }
-
-    async fn health(&self) -> ModelHealth {
-        self.health.borrow().clone()
-    }
-
-    fn health_updates(&self) -> watch::Receiver<ModelHealth> {
-        self.health.subscribe()
-    }
-
-    async fn endpoint(&self) -> Option<ModelEndpoint> {
-        None
-    }
-
-    fn read_screens(&self, _reading: ScreenReading) {}
-}
 
 fn profile(name: &str) -> ModelProfile {
     ModelProfile {
@@ -204,6 +127,21 @@ async fn until(done: impl Fn() -> bool) -> bool {
 /// Long enough for a restart that should not come.
 async fn pause() {
     tokio::time::sleep(Duration::from_millis(200)).await;
+}
+
+/// The card's memory says nothing of a model the processor runs (ADR-0125).
+#[tokio::test]
+async fn on_the_processor_automatic_is_32k_whatever_the_card() {
+    let s = setup(Launch::Ready, ContextSize::Automatic, Some(12_282));
+    let graphics = GraphicsChoice::Processor;
+    let screen_reading = ScreenReading::default();
+    let settings = LaunchSettings {
+        graphics,
+        screen_reading,
+    };
+    s.manager.follow_launch_settings(&s.bus, settings);
+    s.manager.start().await.unwrap();
+    assert_eq!(s.server.sizes(), [K32]);
 }
 
 #[tokio::test]

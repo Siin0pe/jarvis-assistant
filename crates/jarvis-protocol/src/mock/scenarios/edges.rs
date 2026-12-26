@@ -4,8 +4,10 @@
 
 use serde_json::json;
 
+use crate::command::CommandOutcome;
 use crate::event::{Event, EventEnvelope};
 use crate::ids::{PluginId, ToolCallId};
+use crate::mock::outcomes::onboarding;
 use crate::model::ModelHealth;
 use crate::permission::Decision;
 use crate::tool::{ToolCall, ToolOutcome, ToolResult};
@@ -23,6 +25,7 @@ fn tick(vram_used_mib: Option<u32>, tokens_per_second: Option<f32>, context: u32
         vram_used_mib: vram_used_mib.map(crate::Mib::new),
         vram_total_mib: Some(crate::Mib::new(24_576)),
         gpu_percent: None,
+        gpu_name: None,
         cpu_percent: None,
         tokens_per_second,
         last_first_token_ms: None,
@@ -171,6 +174,7 @@ fn reading(cpu: f32, gpu: f32, speed: f32, first_token_ms: u64, context: u32) ->
         vram_used_mib: Some(crate::Mib::new(if gpu > 10.0 { 17_400 } else { 14_541 })),
         vram_total_mib: Some(crate::Mib::new(24_576)),
         gpu_percent: Some(gpu),
+        gpu_name: Some("NVIDIA GeForce RTX 4090".to_owned()),
         cpu_percent: Some(cpu),
         tokens_per_second: Some(speed),
         last_first_word_ms: None,
@@ -186,6 +190,11 @@ fn reading(cpu: f32, gpu: f32, speed: f32, first_token_ms: u64, context: u32) ->
 #[must_use]
 pub fn indicators() -> Vec<EventEnvelope> {
     let mut script = with_model(ModelHealth::Ready);
+    if let CommandOutcome::Onboarding { mut onboarding } = onboarding() {
+        // The journey is over: the footer names the processor it read.
+        onboarding.open = false;
+        script = script.after(0, Event::OnboardingState { state: onboarding });
+    }
     for second in 0..55_u8 {
         let wobble = f32::from(second % 5);
         script = script.after(
