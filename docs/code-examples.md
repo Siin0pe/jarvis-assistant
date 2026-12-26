@@ -380,11 +380,13 @@ for sentence in ready {
     self.voice.speak(sentence, turn_id.clone(), lang).await?;
 }
 
-// Right (crates/jarvis-core/src/orchestrator/turn.rs): checked before each sentence.
-fn can_speak(&self, speech: &TurnSpeech) -> bool {
-    !self.cancel.is_cancelled()
-        && !speech.voice_failed
-        && self.log.shared.lock().config.settings.voice_output
+// Right (crates/jarvis-core/src/orchestrator/turn_speech.rs): checked before each sentence.
+fn can_speak(&self, log: &TurnLog, cancel: &CancellationToken) -> bool {
+    if cancel.is_cancelled() || self.voice_failed {
+        return false;
+    }
+    let shared = log.shared.lock();
+    shared.is_open(&log.turn_id) && shared.config.settings.voice_output
 }
 ```
 

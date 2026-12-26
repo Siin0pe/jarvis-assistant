@@ -74,24 +74,31 @@ impl OpenCards {
         let mut request = PermissionRequest::new(plan.clone());
         request.spoken_yes &= !adds_connection(plan);
         request.spoken_yes &= said_whole(&plan.announcement);
-        self.0.lock().insert(
-            plan.id.clone(),
-            Card {
-                turn_id: turn_id.clone(),
-                calls: to_validate,
-                request: request.clone(),
-                answer: send,
-            },
-        );
+        {
+            let mut open = self.0.lock();
+            if cancel.is_cancelled() {
+                return None;
+            }
+            open.insert(
+                plan.id.clone(),
+                Card {
+                    turn_id: turn_id.clone(),
+                    calls: to_validate,
+                    request: request.clone(),
+                    answer: send,
+                },
+            );
+            bus.publish(Some(turn_id.clone()), Event::PermissionRequest { request });
+        }
         // Closes a card that was not answered (the turn ended, or this wait
         // was dropped): a late answer then gets `unknown_plan`.
         scopeguard::defer! {
             self.0.lock().remove(&plan.id);
         }
-        bus.publish(Some(turn_id.clone()), Event::PermissionRequest { request });
         let answer = tokio::select! {
-            answer = receive => answer.ok(),
+            biased;
             () = cancel.cancelled() => None,
+            answer = receive => answer.ok(),
         }?;
         bus.publish(
             Some(turn_id.clone()),
@@ -102,6 +109,13 @@ impl OpenCards {
             },
         );
         Some(answer)
+    }
+
+    /// Closes every open card belonging to `turn_id` at once (ADR-0165), so
+    /// neither a spoken « oui » nor `permission.decide` can accept a card of
+    /// a turn the core has already closed.
+    pub(super) fn close_turn(&self, turn_id: &TurnId) {
+        self.0.lock().retain(|_, card| &card.turn_id != turn_id);
     }
 
     /// The cards waiting for an answer, as they were announced, by plan id:
@@ -513,5 +527,48 @@ mod tests {
             SpokenAnswer::Decided
         );
         assert_eq!(waiting.await.unwrap().unwrap().decision, UserDecision::Deny);
+    }
+
+    #[tokio::test]
+    async fn a_cancelled_turn_opens_no_late_card() {
+        let cards = Arc::new(OpenCards::default());
+        let bus = EventBus::new();
+        let mut events = bus.subscribe();
+        let cancel = CancellationToken::new();
+        cancel.cancel();
+
+        let answer = cards
+            .ask(&bus, &TurnId::new("t1"), &plan(), Vec::new(), &cancel)
+            .await;
+        assert!(answer.is_none());
+        assert_eq!(cards.pending(), [] as [PermissionRequest; 0]);
+        assert!(events.try_recv().is_err(), "no PermissionRequest published");
+    }
+
+    #[tokio::test]
+    async fn closing_a_turn_drops_its_open_card() {
+        let cards = Arc::new(OpenCards::default());
+        let bus = EventBus::new();
+        let mut events = bus.subscribe();
+        let plan = plan();
+        let turn = TurnId::new("t1");
+        let waiting = opened(&cards, &bus, &plan, &turn);
+        while !matches!(
+            events.recv().await.unwrap().event,
+            Event::PermissionRequest { .. }
+        ) {}
+        assert_eq!(cards.pending().len(), 1);
+
+        cards.close_turn(&turn);
+        assert_eq!(cards.pending(), [] as [PermissionRequest; 0]);
+        assert_eq!(
+            cards.decide_spoken(&turn, UserDecision::AllowOnce, &[plan.id.clone()]),
+            SpokenAnswer::NoCard
+        );
+        assert_eq!(
+            cards.decide(&plan.id, UserDecision::AllowOnce, Vec::new()),
+            Err(CommandError::UnknownPlan { plan_id: plan.id })
+        );
+        assert!(waiting.await.unwrap().is_none());
     }
 }

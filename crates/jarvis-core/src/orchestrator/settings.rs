@@ -331,6 +331,8 @@ mod tests {
         fn pending(&self) -> Vec<PermissionRequest> {
             Vec::new()
         }
+
+        fn close_turn(&self, _turn_id: &TurnId) {}
     }
 
     /// A clock stopped at one instant.

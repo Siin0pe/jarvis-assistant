@@ -23,17 +23,15 @@ pub(super) struct PendingWait {
 
 impl PendingWait {
     /// Shows `text`, never said aloud, while `for_call` waits for the user
-    /// (`ToolAwaitsUser`).
-    pub(super) fn shown(log: &TurnLog, text: String, for_call: Option<ToolCallId>) -> Self {
-        let turn_id = Some(log.turn_id.clone());
-        Self {
-            notice: log
-                .bus
-                .notify_turn(turn_id, NoticeLevel::Info, text, Delivery::Shown),
+    /// (`ToolAwaitsUser`). Returns `None` once the turn has closed.
+    pub(super) fn shown(log: &TurnLog, text: String, for_call: Option<ToolCallId>) -> Option<Self> {
+        let notice = log.notify_if_open(NoticeLevel::Info, text, Delivery::Shown)?;
+        Some(Self {
+            notice,
             // Nothing was queued in the voice.
             _cancel_on_drop: CancellationToken::new().drop_guard(),
             for_call,
-        }
+        })
     }
 }
 

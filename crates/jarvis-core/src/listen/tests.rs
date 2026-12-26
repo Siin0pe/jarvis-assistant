@@ -269,7 +269,9 @@ async fn a_delay_past_instant_range_does_not_panic_and_session_end_still_closes(
         });
         assert_eq!(listen.wake(WakeSource::Shortcut).await, Active);
         assert!(listen.hears_requests());
-        listen.on_turn_ended().await;
+        let turn = TurnId::new("t1");
+        listen.on_turn_started(turn.clone()).await;
+        listen.on_turn_ended(&turn).await;
         assert!(listen.hears_requests());
 
         tokio::time::advance(SESSION_END + std::time::Duration::from_millis(1)).await;

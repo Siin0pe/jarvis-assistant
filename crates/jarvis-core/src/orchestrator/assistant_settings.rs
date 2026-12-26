@@ -156,6 +156,7 @@ impl Orchestrator {
                 }
                 // Judged once: an earlier turn's end says nothing more.
                 status = Some(TurnStatus::Done);
+                self.wait_draining().await;
                 let (target, revision) = self.pending_profile.lock().target();
                 // None when cancelled, or already switched from the HUD: no
                 // `profile.changed` would follow.

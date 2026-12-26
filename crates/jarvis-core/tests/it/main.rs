@@ -60,6 +60,7 @@ mod orchestrator_direct_switches;
 mod orchestrator_listen;
 mod orchestrator_listen_timers;
 mod orchestrator_microphone;
+mod orchestrator_non_blocking_stop;
 mod orchestrator_push_to_talk;
 mod orchestrator_quiet;
 mod orchestrator_settings;

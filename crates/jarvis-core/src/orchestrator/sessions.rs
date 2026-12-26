@@ -41,8 +41,11 @@ impl Orchestrator {
     /// ADR-0039): the close never waits for the disk.
     pub async fn close_session(&self) {
         let closed = {
-            // Held while the session changes: no turn starts in between.
+            // Held while the session changes: no turn starts in between, and
+            // any draining turn task finishes before the session is replaced
+            // or Jarvis shuts down (ADR-0165).
             let _running = self.interrupt_held().await;
+            self.wait_draining().await;
             let profile = self.profiles.active();
             let mut shared = self.shared.lock();
             let closed = shared.take(&profile);
