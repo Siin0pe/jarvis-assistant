@@ -42,7 +42,17 @@ impl ListenController {
     /// the window has no timer: the release arms its end.
     pub(super) fn arm(&self, timers: &mut Timers, deadline: Deadline, after: Duration) {
         let now = tokio::time::Instant::now();
-        let at = now + after;
+        let Some(at) = now.checked_add(after) else {
+            if deadline == Deadline::Window {
+                timers.transcript = None;
+                timers.bounds = None;
+            }
+            // Past what the system clock's `Instant` can represent: keep the
+            // slot armed until cancelled (`SESSION_END` still closes the
+            // conversation after 5 minutes).
+            *timers.slot(deadline) = Some(CancellationToken::new().drop_guard());
+            return;
+        };
         if deadline == Deadline::Window {
             timers.transcript = None;
             timers.bounds = Some(Bounds {

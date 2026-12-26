@@ -14,7 +14,7 @@ use std::sync::{Arc, OnceLock, Weak};
 use async_trait::async_trait;
 use jarvis_protocol::{
     Appearance, CORE_PLUGIN, CommandError, CoreSettings, CoreToolName, DisplayMode, HudView,
-    ModelProfileId, ShortcutAction, ToolCall, ToolCallId, ToolSpec, TurnId,
+    ModelProfileId, SettingsError, ShortcutAction, ToolCall, ToolCallId, ToolSpec, TurnId,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -82,8 +82,8 @@ and the plugins are changed only by the user, on the settings screen.";
 ///
 /// # Errors
 ///
-/// A reason the model can read: an unknown setting or field, or a value
-/// that is not of the setting's type.
+/// A reason the model can read: an unknown setting or field, a value that is
+/// not of the setting's type, or one [`CoreSettings::check`] refuses.
 pub(crate) fn change(arguments: &Value) -> Result<Change, String> {
     let SetArgs { key, value } = SetArgs::deserialize(arguments)
         .map_err(|err| format!("settings.set takes a key and a value: {err}"))?;
@@ -94,11 +94,11 @@ pub(crate) fn change(arguments: &Value) -> Result<Change, String> {
     };
     let (value, after) = match new_value(setting, &value) {
         Ok(new) => (new, value),
-        Err(err) => switch(&value)
+        Err(ValueError::Rule(err)) => return Err(err.to_string()),
+        Err(ValueError::Type(err)) => switch(&value)
             .and_then(|on| Some((new_value(setting, &on).ok()?, on)))
             .ok_or_else(|| format!("{key} takes {}: {err}", setting.takes))?,
     };
-    check_ceiling(setting, &after)?;
     Ok(Change {
         setting,
         value,
@@ -106,23 +106,41 @@ pub(crate) fn change(arguments: &Value) -> Result<Change, String> {
     })
 }
 
-/// `value` by the path that applies `setting`, when it has its type.
-fn new_value(setting: &Setting, value: &Value) -> Result<NewValue, serde_json::Error> {
+/// Why [`new_value`] refused a value: wrong JSON type (so `"on"` and `"off"`
+/// can still be tried for a switch), or a rule of [`CoreSettings::check`].
+enum ValueError {
+    Type(serde_json::Error),
+    Rule(SettingsError),
+}
+
+/// `value` by the path that applies `setting`, when it has its type and
+/// passes [`CoreSettings::check`].
+fn new_value(setting: &Setting, value: &Value) -> Result<NewValue, ValueError> {
     if setting.target == DISPLAY_MODE
         && let Some(view) = view_as_mode(value)
     {
         return Ok(NewValue::View(view));
     }
-    Ok(match setting.target {
+    match setting.target {
         Target::Core(pointer) => {
-            check_core(pointer, value)?;
-            NewValue::Core(pointer, value.clone())
+            let settings =
+                with_core(&CoreSettings::default(), pointer, value).map_err(ValueError::Type)?;
+            settings.check().map_err(ValueError::Rule)?;
+            Ok(NewValue::Core(pointer, value.clone()))
         }
-        Target::VoiceOutput => NewValue::VoiceOutput(bool::deserialize(value)?),
-        Target::Appearance => NewValue::Appearance(Appearance::deserialize(value)?),
-        Target::Profile => NewValue::Profile(ModelProfileId::deserialize(value)?),
-        Target::Shortcut(action) => NewValue::Shortcut(action, String::deserialize(value)?),
-    })
+        Target::VoiceOutput => bool::deserialize(value)
+            .map(NewValue::VoiceOutput)
+            .map_err(ValueError::Type),
+        Target::Appearance => Appearance::deserialize(value)
+            .map(NewValue::Appearance)
+            .map_err(ValueError::Type),
+        Target::Profile => ModelProfileId::deserialize(value)
+            .map(NewValue::Profile)
+            .map_err(ValueError::Type),
+        Target::Shortcut(action) => String::deserialize(value)
+            .map(|keys| NewValue::Shortcut(action, keys))
+            .map_err(ValueError::Type),
+    }
 }
 
 /// The view the model means by a `displayMode` that is none: a small
@@ -145,32 +163,6 @@ fn switch(value: &Value) -> Option<Value> {
         "off" => Some(Value::Bool(false)),
         _ => None,
     }
-}
-
-/// Whether a delay is one the model may ask for: refused here, before any
-/// card (ADR-0055).
-pub(crate) fn check_ceiling(setting: &Setting, value: &Value) -> Result<(), String> {
-    let (Some(ceiling), Some(asked)) = (setting.ceiling_ms, value.as_u64()) else {
-        return Ok(());
-    };
-    let key = setting.key;
-    if asked == 0 {
-        return Err(format!("{key} cannot be 0"));
-    }
-    if asked > u64::from(ceiling) {
-        return Err(format!(
-            "{key} cannot be above {ceiling} for you: only the user sets a longer one, \
-             on the settings screen"
-        ));
-    }
-    Ok(())
-}
-
-/// Whether `value` has the type of the field of [`CoreSettings`] at
-/// `pointer`, read by the type itself. Its range is checked by
-/// `settings.update`'s own rules when it applies.
-fn check_core(pointer: &str, value: &Value) -> Result<(), serde_json::Error> {
-    with_core(&CoreSettings::default(), pointer, value).map(drop)
 }
 
 /// `settings` with the field at `pointer` (`/language`, `/voices/fr`) set to

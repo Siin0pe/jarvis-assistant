@@ -476,3 +476,26 @@ fn a_stale_cleanup_keeps_the_previous_folder_a_newer_move_recorded() {
     store.clear_previous_models_folder(&newer).unwrap();
     assert_eq!(Config::load(&path).unwrap().previous_models_folder, None);
 }
+
+#[test]
+fn a_delay_at_the_toml_integer_limit_saves_and_one_above_it_fails() {
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("config.toml");
+    let store = ConfigStore::new(&path);
+    let max = jarvis_protocol::Millis::new(i64::MAX.unsigned_abs());
+    let at_limit = CoreSettings {
+        auto_pause_ms: max,
+        ..CoreSettings::default()
+    };
+    SettingsStore::save_settings(&store, &at_limit).unwrap();
+    assert_eq!(Config::load(&path).unwrap().settings.auto_pause_ms, max);
+
+    let above_limit = CoreSettings {
+        auto_pause_ms: jarvis_protocol::Millis::new(i64::MAX.unsigned_abs() + 1),
+        ..CoreSettings::default()
+    };
+    assert!(matches!(
+        SettingsStore::save_settings(&store, &above_limit),
+        Err(StoreError::Write(_))
+    ));
+}

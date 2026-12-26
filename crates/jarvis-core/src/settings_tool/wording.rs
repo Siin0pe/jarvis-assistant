@@ -21,8 +21,7 @@ pub(crate) fn name(lang: Lang, setting: &Setting) -> &'static str {
 /// the HUD writes them (« Ctrl+Maj+S »); one with no wording of its own (a
 /// voice, a custom profile) stays as it is.
 pub(crate) fn value(lang: Lang, setting: &Setting, value: &Value) -> String {
-    // Every setting with a ceiling is a delay in milliseconds.
-    if setting.ceiling_ms.is_some()
+    if setting.delay
         && let Some(ms) = value.as_u64()
     {
         return seconds(lang, ms);
@@ -33,7 +32,7 @@ pub(crate) fn value(lang: Lang, setting: &Setting, value: &Value) -> String {
 /// A value of `setting` as Jarvis says it: a delay in words (« 30
 /// secondes »).
 pub(crate) fn said(lang: Lang, setting: &Setting, value: &Value) -> String {
-    if setting.ceiling_ms.is_some()
+    if setting.delay
         && let Some(ms) = value.as_u64()
     {
         return seconds_said(lang, ms);
