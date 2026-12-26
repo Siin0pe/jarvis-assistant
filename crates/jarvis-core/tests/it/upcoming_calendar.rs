@@ -21,8 +21,7 @@ use harness::{
 };
 use jarvis_core::{ToolExecutor, UPCOMING_REFRESH_EVERY};
 use jarvis_protocol::{
-    CoreSettings, Decision, Event, ToolCall, ToolCallId, ToolOutcome, ToolResult,
-    UpcomingItem,
+    CoreSettings, Decision, Event, ToolCall, ToolCallId, ToolOutcome, ToolResult, UpcomingItem,
 };
 use logs::Captured;
 use serde_json::json;

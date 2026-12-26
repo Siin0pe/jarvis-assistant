@@ -218,8 +218,7 @@ impl PermissionGate {
     /// settings applied at once, under it.
     async fn update(&self, settings: PermissionSettings) -> Result<(), CommandError> {
         let invalid = |reason: String| CommandError::InvalidArgument { reason };
-        let rules = Rules::new(&settings.rules)
-            .map_err(|err| invalid(err.to_string()))?;
+        let rules = Rules::new(&settings.rules).map_err(|err| invalid(err.to_string()))?;
         let resolver = Arc::clone(&self.inner.resolver);
         // The settings move to the blocking thread and back: nothing copied.
         let (settings, folders) = tokio::task::spawn_blocking(move || {

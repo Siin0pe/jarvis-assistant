@@ -262,9 +262,7 @@ async fn settings_are_updated_on_the_current_revision_only() {
     };
     assert!(matches!(
         s.gate
-            .try_handle(Command::PermissionUpdate {
-                settings: no_tool
-            })
+            .try_handle(Command::PermissionUpdate { settings: no_tool })
             .await
             .unwrap(),
         CommandOutcome::Rejected {

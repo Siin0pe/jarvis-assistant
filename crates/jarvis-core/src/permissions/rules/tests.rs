@@ -40,8 +40,8 @@ fn a_rule_covers_every_call_of_its_tool_and_no_other_tool() {
 #[test]
 fn a_deny_rule_wins_over_ask_and_ask_over_allow() {
     let delete = call("files.delete", json!({}));
-    let [allow, ask, deny] = [Decision::Allow, Decision::Ask, Decision::Deny]
-        .map(|effect| rule("files.delete", effect));
+    let [allow, ask, deny] =
+        [Decision::Allow, Decision::Ask, Decision::Deny].map(|effect| rule("files.delete", effect));
     for (rules, expected) in [
         ([allow.clone(), deny.clone()], Decision::Deny),
         ([deny.clone(), ask.clone()], Decision::Deny),
@@ -74,9 +74,6 @@ fn only_a_deny_refuses_the_tool_and_only_an_allow_allows_it() {
 fn a_rule_naming_no_tool_is_never_added() {
     let padded = rule(" files.delete", Decision::Deny);
     let said = RuleError::NoTool(" files.delete".to_owned());
-    assert_eq!(
-        Rules::new(std::slice::from_ref(&padded)).unwrap_err(),
-        said
-    );
+    assert_eq!(Rules::new(std::slice::from_ref(&padded)).unwrap_err(), said);
     assert_eq!(Rules::default().push(padded).unwrap_err(), said);
 }
