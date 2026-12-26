@@ -124,6 +124,11 @@ impl SpeechFilter {
             return None;
         }
         let text = unreadable::readable(&self.names.said(&text))?;
+        // Whatever the removals above glued to a name, none that the sentence
+        // wrote as a word is said.
+        if self.names.survives(&without_marks(line), &text) {
+            return None;
+        }
         // Decoration only: nothing to say.
         if !text.chars().any(char::is_alphanumeric) {
             return None;
@@ -131,6 +136,23 @@ impl SpeechFilter {
         // One space between words, where a removed part left two.
         Some(text.split_whitespace().collect::<Vec<_>>().join(" "))
     }
+}
+
+/// `line` with the marks of Markdown that move a word's edges taken as
+/// spaces, and without its loose `_`. A `\` ahead of a letter or a digit is a
+/// path's, and stays.
+fn without_marks(line: &str) -> String {
+    let mut spaced = String::with_capacity(line.len());
+    let mut chars = line.chars().peekable();
+    while let Some(c) = chars.next() {
+        let mark = match c {
+            '*' | '`' | '~' => true,
+            '\\' => !chars.peek().is_some_and(|next| next.is_alphanumeric()),
+            _ => false,
+        };
+        spaced.push(if mark { ' ' } else { c });
+    }
+    without_loose_underscores(&spaced)
 }
 
 /// `text` without its runs of `_` that are not inside a word: a voice does
@@ -432,6 +454,20 @@ mod tests {
         );
         let mut unlabelled = knowing(&[tool("mail.sort", false)], Lang::Fr);
         assert_eq!(unlabelled.speakable("Je lance _mail.sort_."), None);
+    }
+
+    #[test]
+    fn a_tools_name_glued_to_a_word_by_a_code_span_is_never_said() {
+        let mut unlabelled = knowing(&[tool("writing.replace_selection", false)], Lang::Fr);
+        // The code span loses its edge spaces, which glues « a » to the name.
+        for line in [
+            "a` writing.replace_selection_ `",
+            "a`writing.replace_selection_`",
+            r"a` writing.replace_selection\* `",
+        ] {
+            assert_eq!(said_with_the_label(line), None, "{line}");
+            assert_eq!(unlabelled.speakable(line), None, "{line}");
+        }
     }
 
     #[test]
