@@ -16,6 +16,7 @@ GitHub evicts them by last access date past its 10 GB limit ([ADR-0152](../decis
 the Supply chain job has no Cargo cache, and the npm cache stays enabled on the Frontend and Tauri build jobs only.
 The tests run with cargo-nextest (`.config/nextest.toml`: 30 s per test, 150 s for the ignored real llama-server test, a flaky test fails the run), and the doctests with `cargo test --doc`.
 The `Rust` and `Rust (Linux)` jobs compile with `CARGO_PROFILE_DEV_DEBUG=line-tables-only`: a failing test still names its file and line, and the test build is shorter. Linux already links with `rust-lld`, Rust's default there; on Windows it gave no measured gain and the system's linker stays.
+The same two jobs build their dependencies with no debug information (`[profile.dev.package."*"]`, written in the runner's `CARGO_HOME`), which keeps the Rust caches of two `Cargo.lock` smaller; the workspace's crates keep their lines, and a backtrace names no file or line for code compiled in a dependency (a dependency's generic code compiled in a workspace crate keeps them). The `vendor/` crates are not cached and are compiled again by each run.
 `deny.toml` defines the allowed dependency licenses and sources; [ADR-0011](../decisions/ADR-0011-tauri-version-alignment.md) defines Tauri version alignment.
 Renovate proposes the dependency updates for Cargo, npm and GitHub Actions, with the Tauri crates and npm packages in one pull request ([ADR-0019](../decisions/ADR-0019-renovate-dependency-updates.md));
 it needs the Mend Renovate GitHub App installed on the repository.
