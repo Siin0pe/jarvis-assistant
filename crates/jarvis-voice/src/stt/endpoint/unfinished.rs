@@ -12,9 +12,8 @@ use jarvis_protocol::spoken_name::is_spoken_name;
 
 /// French words that end no request, or hardly ever. A word that often ends
 /// one stays out: « baisse le son », « c'est quand », « tu viens avec ».
-/// « le », « la » and « les » stay in although « ouvre-le » is a request,
-/// because the recognizer writes « ouvre le » with the hyphen too. An
-/// elision (« l' », « qu' ») is not listed: any word it cuts is open.
+/// « le », « la » and « les » stay in although « ouvre-le » is a request:
+/// [`is_whole_order`] tells it. An elision (« l' », « qu' ») is not listed: any word it cuts is open.
 const FRENCH: &[&str] = &[
     // Hesitations; Nemotron also writes « euh » as « E ».
     "euh", "heu", "e", "hum", "hm", "hmm", "ben", "bah", "donc", // Conjunctions.
@@ -58,41 +57,68 @@ pub(super) fn is_unfinished(text: &str, lang: Lang) -> bool {
     open.iter().any(|word| last.clone().eq(word.chars()))
 }
 
-/// The words that answer a card: « oui », « vas-y », « allez-y », « je
-/// confirme », « non ».
-const FRENCH_ANSWERS: &[&str] = &["oui", "ouais", "vas", "allez", "confirme", "non"];
+/// The words that end as an order's verb does (« ouvre », « éteins »,
+/// « fermez ») and are none, beside those of [`FRENCH`]: « je le… », « tous
+/// les… ».
+const FRENCH_NO_ORDER: &[&str] = &[
+    "je",
+    "elle",
+    "nous",
+    "vous",
+    "ils",
+    "elles",
+    "tous",
+    "toute",
+    "toutes",
+    "entre",
+    "sous",
+    "sans",
+    "après",
+    "pas",
+    "plus",
+    "comme",
+    "alors",
+    "puis",
+    "depuis",
+    "ensuite",
+    "même",
+    "encore",
+    "derrière",
+    "contre",
+];
 
-/// What may stand among them, and answers nothing alone: « oui, bien sûr ».
-const FRENCH_BESIDE: &[&str] = &["y", "je", "bien", "sûr"];
-
-/// Whether `text`, in `lang`, is a « oui » or a « non » with one verb and its
-/// pronoun: « oui, supprime le », « non, annule le ». It answers a
-/// confirmation card, and is whole though it ends on a word of the lists
-/// (ADR-0157). With no card open, the core joins what follows to it.
-pub(super) fn answers_with_a_step(text: &str, lang: Lang) -> bool {
+/// Whether `text`, in `lang`, is an order of one verb and its pronoun
+/// (« ouvre-le », « éteins les »), alone or after an answer to a card
+/// (« oui, supprime le »): it is whole though it ends on a word of the lists.
+/// « Ouvre la… porte », cut here, is joined again by the core.
+pub(super) fn is_whole_order(text: &str, lang: Lang) -> bool {
     if lang != Lang::Fr {
         return false;
     }
     let text = text.to_lowercase();
-    let mut words = text
+    let words: Vec<&str> = text
         .split(|c: char| !c.is_alphanumeric() && !is_apostrophe(c))
         .filter(|word| !matches!(*word, "" | "euh" | "heu" | "ben" | "bah"))
         .filter(|word| !is_spoken_name(word))
-        .peekable();
-    let mut answers = false;
-    while let Some(word) =
-        words.next_if(|word| FRENCH_ANSWERS.contains(word) || FRENCH_BESIDE.contains(word))
+        .collect();
+    let mut order = words.as_slice();
+    while let ["je", "confirme", rest @ ..]
+    | [
+        "oui" | "ouais" | "ok" | "okay" | "d'accord" | "d’accord" | "non" | "confirme" | "bon"
+        | "vas" | "allez" | "y" | "bien" | "sûr",
+        rest @ ..,
+    ] = order
     {
-        answers |= FRENCH_ANSWERS.contains(&word);
+        order = rest;
     }
-    // « oui, c'est le… » holds no verb of a step.
-    let verb = words
-        .next()
-        .is_some_and(|word| !FRENCH.contains(&word) && !word.contains(is_apostrophe));
-    let pronoun = words
-        .next()
-        .is_some_and(|word| matches!(word, "le" | "la" | "les"));
-    answers && verb && pronoun && words.next().is_none()
+    let [verb, "le" | "la" | "les"] = order else {
+        return false;
+    };
+    // « J'aime les… » opens on an elision, no order does.
+    verb.ends_with(['e', 's', 'z'])
+        && !verb.contains(is_apostrophe)
+        && !FRENCH.contains(verb)
+        && !FRENCH_NO_ORDER.contains(verb)
 }
 
 /// The typewriter's apostrophe and the typographic one.
@@ -154,37 +180,50 @@ mod tests {
     }
 
     #[test]
-    fn an_answer_with_a_verb_and_its_pronoun_is_whole() {
+    fn an_order_of_a_verb_and_its_pronoun_is_whole() {
         for text in [
+            "Ouvre-le",
+            "Éteins-les",
+            "Supprime le",
+            "Fermez-la",
+            "Jarvis, euh, lis-le",
             "Oui, supprime-le.",
             "Euh, oui, supprime le",
             "Ouais vas-y ferme-les",
-            "Vas-y, envoie-la",
-            "Oui, euh, supprime-le",
             "Oui, Jarvis, supprime-le",
             "Oui bien sûr, supprime-les",
             "Je confirme, supprime-le",
             "Non, annule-le",
+            "Bien, mets le",
+            "D'accord, supprime-le",
+            "Ok, ouvre-le",
         ] {
-            assert!(answers_with_a_step(text, Lang::Fr), "{text}");
+            assert!(is_whole_order(text, Lang::Fr), "{text}");
         }
         for text in [
             "",
             "Oui",
-            "Supprime le",
+            "Le",
+            "Vas-y, le",
+            "Je le",
+            "Tu les",
+            "Avec le",
+            "Dans le",
+            "Tous les",
+            "J'aimerais la",
+            "Alors, les",
             "Oui dans le",
             "Oui et le",
             "Oui, c'est le",
-            "Je le",
             "Je cherche le",
-            "Bien, mets le",
-            "Oui, supprime",
-            "Oui, supprime le de",
-            "Oui, supprime le dossier et le",
+            "Tu ouvres le",
+            "Supprime",
+            "Supprime le de",
+            "Supprime le dossier et le",
         ] {
-            assert!(!answers_with_a_step(text, Lang::Fr), "{text}");
+            assert!(!is_whole_order(text, Lang::Fr), "{text}");
         }
-        assert!(!answers_with_a_step("Oui supprime le", Lang::En));
+        assert!(!is_whole_order("Ouvre le", Lang::En));
     }
 
     #[test]
@@ -195,7 +234,7 @@ mod tests {
 
     #[test]
     fn the_lists_hold_lower_case_words_once() {
-        for words in [FRENCH, ENGLISH] {
+        for words in [FRENCH, ENGLISH, FRENCH_NO_ORDER] {
             for (at, word) in words.iter().enumerate() {
                 assert_eq!(*word, word.to_lowercase());
                 assert!(!words[at + 1..].contains(word), "{word} is listed twice");

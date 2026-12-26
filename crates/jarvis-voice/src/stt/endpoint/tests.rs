@@ -301,40 +301,45 @@ fn a_text_that_stops_on_a_hesitation_waits_2_s_and_what_follows_joins_it() {
 #[test]
 fn an_unfinished_text_with_nothing_after_it_ends_after_2_s() {
     let stt = engine(
-        vec![utterance("ouvre le", Some(Lang::Fr), 500)],
+        vec![utterance("ouvre le dossier de", Some(Lang::Fr), 500)],
         300,
         10_000,
     );
     let mut endpointer = endpointer(stt, Lang::Fr);
     let finals = run(&mut endpointer, 0, 5_000, &[start(400), end(1_300)]);
     // 800 ms + 2 s, and the detector's 250 ms.
-    assert_eq!(finals, [(3_050, fin("ouvre le", Lang::Fr, 400..800))]);
+    assert_eq!(
+        finals,
+        [(3_050, fin("ouvre le dossier de", Lang::Fr, 400..800))]
+    );
 }
 
 #[test]
-fn a_yes_with_its_step_ends_as_soon_as_any_finished_text() {
+fn an_order_with_its_pronoun_ends_as_soon_as_any_finished_text() {
     // « oui » and « supprime le » in one piece, or in two.
     let whole = vec![utterance("oui supprime le", Some(Lang::Fr), 500)];
     let pieces = vec![
         utterance("oui", Some(Lang::Fr), 500),
         utterance("supprime le", Some(Lang::Fr), 50),
     ];
-    for (script, end_ms) in [(whole, 10_000), (pieces, 50)] {
+    let alone = vec![utterance("ouvre le", Some(Lang::Fr), 500)];
+    for (script, end_ms, text) in [
+        (whole, 10_000, "oui supprime le"),
+        (pieces, 50, "oui supprime le"),
+        (alone, 10_000, "ouvre le"),
+    ] {
         let mut endpointer = endpointer(engine(script, 100, end_ms), Lang::Fr);
         let finals = run(&mut endpointer, 0, 5_000, &[start(400), end(1_600)]);
-        assert_eq!(
-            finals,
-            [(2_150, fin("oui supprime le", Lang::Fr, 400..1_100))]
-        );
+        assert_eq!(finals, [(2_150, fin(text, Lang::Fr, 400..1_100))]);
     }
 }
 
 #[test]
 fn a_word_that_comes_late_and_finishes_the_text_ends_it_at_once() {
-    // At 1.85 s the text stops on « le », and « salon » comes at 2 s from
+    // At 1.85 s the text stops on « mon », and « salon » comes at 2 s from
     // audio already heard (the recognizer's chunk).
     let stt = engine(
-        vec![utterance("éteins le salon", Some(Lang::Fr), 500)],
+        vec![utterance("éteins mon salon", Some(Lang::Fr), 500)],
         750,
         10_000,
     );
@@ -342,21 +347,21 @@ fn a_word_that_comes_late_and_finishes_the_text_ends_it_at_once() {
     let finals = run(&mut endpointer, 0, 5_000, &[start(400), end(1_300)]);
     assert_eq!(
         finals,
-        [(2_000, fin("éteins le salon", Lang::Fr, 400..800))]
+        [(2_000, fin("éteins mon salon", Lang::Fr, 400..800))]
     );
 }
 
 #[test]
 fn a_released_key_ends_an_unfinished_text_at_once() {
     let stt = engine(
-        vec![utterance("ouvre le", Some(Lang::Fr), 500)],
+        vec![utterance("ouvre le dossier de", Some(Lang::Fr), 500)],
         300,
         10_000,
     );
     let mut endpointer = endpointer(stt, Lang::Fr);
     assert_eq!(run(&mut endpointer, 0, 1_500, &[start(400)]), []);
     let last = endpointer.finish(1_500 * MS, T0 + 1_500).unwrap();
-    assert_eq!(last, Some(fin("ouvre le", Lang::Fr, 400..1_500)));
+    assert_eq!(last, Some(fin("ouvre le dossier de", Lang::Fr, 400..1_500)));
 }
 
 #[test]

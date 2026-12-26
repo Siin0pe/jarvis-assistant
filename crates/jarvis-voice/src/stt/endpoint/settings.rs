@@ -19,8 +19,8 @@ pub struct EndpointSettings {
     /// Silence after speech with text that ends the utterance.
     pub end_silence: Duration,
     /// The same silence after a text that stops in the middle of a sentence
-    /// (« Mets un minuteur de… »): the user looks for a word. « oui,
-    /// supprime le » is whole (ADR-0133, point 8).
+    /// (« Mets un minuteur de… »): the user looks for a word. « Ouvre-le »
+    /// is whole (ADR-0133, point 1).
     pub unfinished_silence: Duration,
     /// Silence that drops an utterance in which nothing was recognized: a
     /// cough, a noise.

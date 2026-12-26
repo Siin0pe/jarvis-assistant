@@ -166,6 +166,22 @@ async fn speech_that_resumes_before_the_answer_goes_on_with_the_request() {
 }
 
 #[tokio::test]
+async fn a_request_begun_again_replaces_its_start() {
+    let (mut rig, first) = Rig::started().await;
+    let again = "Le Bitcoin est à combien aujourd'hui";
+    assert_eq!(rig.says(again).await.1, again);
+    assert_eq!(rig.status(&first), TurnStatus::Interrupted);
+}
+
+#[tokio::test]
+async fn words_that_only_accept_a_card_go_on_with_the_request_without_one() {
+    for rest in ["d'accord", "ok", "supprime-le"] {
+        let (mut rig, _) = Rig::started().await;
+        assert_eq!(rig.says(rest).await.1, format!("{START} {rest}"));
+    }
+}
+
+#[tokio::test]
 async fn an_answer_that_comes_while_the_rest_is_said_leaves_it_joined() {
     // Cut by the user's words.
     let (mut rig, _) = Rig::started().await;

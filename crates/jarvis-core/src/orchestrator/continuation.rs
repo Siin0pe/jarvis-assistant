@@ -17,7 +17,7 @@ use jarvis_protocol::{
 use super::Orchestrator;
 use super::spoken::SpokenAt;
 use super::state::{OpenRequest, Shared};
-use crate::direct_command::{Refusal, StepVerb, without_hesitations};
+use crate::direct_command::{Refusal, StepVerb, without_hesitations, without_name};
 use crate::sessions::only_loads;
 
 /// Longest time from a turn's start to speech that goes on with its
@@ -86,6 +86,31 @@ fn takes_back(rest: &str, lang: Lang) -> bool {
         || (lang == Lang::Fr && first == Some("en") && said.next() == Some("fait"))
 }
 
+/// The whole request: `start` then `rest`, or `rest` alone when it says all
+/// of `start` again: someone who hesitates begins the sentence again
+/// (« est-ce que t'as déjà… est-ce que t'as déjà vu la mer »), whose last
+/// word may be cut in its middle (« t'as dé »). A part of `start` said again
+/// is kept, as it may be meant: « note le code vingt… vingt trente ».
+fn joined(start: &str, rest: &str) -> String {
+    let said = without_hesitations(start);
+    let again = without_hesitations(rest);
+    let begun_again = match without_name(&said) {
+        [] => false,
+        [only] => again.first() == Some(only),
+        [first @ .., cut] => {
+            again.starts_with(first)
+                && again
+                    .get(first.len())
+                    .is_some_and(|word| word.starts_with(cut.as_str()))
+        }
+    };
+    if begun_again {
+        rest.to_owned()
+    } else {
+        format!("{} {rest}", start.trim_end())
+    }
+}
+
 /// Whether the turn may be replaced by a longer request: no tool ran or was
 /// refused, which a second turn would do again. Loading one does nothing.
 fn may_go_on(turn: &Turn) -> bool {
@@ -135,7 +160,7 @@ impl Shared {
             // The model needs the request taken back to read « non, plutôt
             // vingt ».
             if !takes_back(text, *lang) {
-                *text = format!("{} {text}", turn.input.text().trim_end());
+                *text = joined(turn.input.text(), text);
                 whole = Some(turn.id.clone());
             }
         }
@@ -200,5 +225,50 @@ impl Orchestrator {
     /// request of its own.
     pub(super) fn close_request(&self) {
         self.shared.lock().open_request = None;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::joined;
+
+    #[test]
+    fn a_sentence_begun_again_is_joined_once() {
+        for (start, rest, whole) in [
+            // The whole start, however short.
+            (
+                "Est-ce que t'as déjà",
+                "est-ce que t'as déjà vu la mer ?",
+                "est-ce que t'as déjà vu la mer ?",
+            ),
+            ("Mets un, euh…", "Mets un minuteur", "Mets un minuteur"),
+            ("Jarvis, mets un", "mets un minuteur", "mets un minuteur"),
+            // Its last word cut in its middle.
+            (
+                "Est-ce que t'as dé",
+                "Est-ce que t'as déjà vu",
+                "Est-ce que t'as déjà vu",
+            ),
+            // Only a part of it, which may be meant.
+            (
+                "Note le numéro quatre-vingt-dix",
+                "quatre-vingt-dix douze",
+                "Note le numéro quatre-vingt-dix quatre-vingt-dix douze",
+            ),
+            // Begun again in other words, or gone on with.
+            (
+                "Est-ce que t'as",
+                "Est-ce que tu as vu",
+                "Est-ce que t'as Est-ce que tu as vu",
+            ),
+            (
+                "Le Bitcoin est à com",
+                "bien aujourd'hui",
+                "Le Bitcoin est à com bien aujourd'hui",
+            ),
+            ("Euh…", "quelle heure est-il", "Euh… quelle heure est-il"),
+        ] {
+            assert_eq!(joined(start, rest), whole);
+        }
     }
 }

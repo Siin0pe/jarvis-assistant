@@ -427,7 +427,7 @@ fn is_apostrophe(c: char) -> bool {
 /// `words` without the assistant's name at the start and at the end, said
 /// once or more: the wake word may stay in a transcript that names Jarvis
 /// again (« Jarvis… Jarvis, stop »), in any of its spellings (« Jarvisse »).
-fn without_name(mut words: &[String]) -> &[String] {
+pub(crate) fn without_name(mut words: &[String]) -> &[String] {
     while let [first, rest @ ..] = words
         && is_spoken_name(first)
     {

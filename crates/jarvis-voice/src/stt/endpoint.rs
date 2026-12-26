@@ -26,7 +26,7 @@ use tracing::debug;
 
 pub use self::settings::EndpointSettings;
 use self::state::{Limits, Utterance};
-use self::unfinished::{answers_with_a_step, is_unfinished};
+use self::unfinished::{is_unfinished, is_whole_order};
 use super::ports::{SttEngine, SttError};
 use super::short::{Recovered, ShortRecovery, ShortWord};
 use crate::speech::SpeechEvent;
@@ -335,7 +335,7 @@ impl<E: SttEngine> Endpointer<E> {
             let over = silence >= self.limits.end_wait
                 && (silence >= self.limits.unfinished_wait
                     || !is_unfinished(u.last_text(), self.lang)
-                    || answers_with_a_step(&u.text(), self.lang));
+                    || is_whole_order(&u.text(), self.lang));
             over.then_some(Ending::Close(end))
         } else {
             // A short answer waits as long as a request would: speech that

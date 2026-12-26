@@ -135,6 +135,17 @@ JAR-423, 2026-12-24, on the listening chain (`OfflineListening`: Silero v6, Nemo
 
 The 11 requests still cut end on a word the recognizer changed or left out (« la recette des » written « la recetter ») or on a finished word (« est-ce que tu peux »); the core joins their rest when the model has not answered yet ([ADR-0133](../decisions/ADR-0133-unfinished-requests.md)), which this chain does not measure. Three finished requests wait longer because the last word is not decoded yet when 800 ms have passed: the text then stops on « à », and the wait brings « Lyon », which the 800 ms rule lost.
 
+#### An order that ends on its pronoun
+
+JAR-423, 2026-12-26, same chain and voices (Nemotron alone, no second pass), on a 4-core cloud machine. The recognizer writes « ouvre-le » as « ouvre le » too, and may not have decoded « calculatrice » of « ouvre la calculatrice » when 800 ms have passed. 28 sentences by 3 voices, each at 4 places of the recognizer's 1.12 s chunk.
+
+| End of utterance after « ouvre le », « ferme la »… | 264 clips of 22 orders with a noun (« ouvre la calculatrice »), cut on « la » | 72 clips of 6 orders with a pronoun (« ouvre-le »): final after the end of speech, median |
+|---|--:|--:|
+| 2 s, as any text that ends on « le » | 0 | 2.34 s |
+| 800 ms, as a finished text | **0** | **1.18 s** |
+
+10 of the 72 clips and 2 of the 264 gave no text, with either rule. A pause between « ouvre la » and « porte » is not measured here: the core joins the two, unless the model has answered or called a tool meanwhile. The speech is synthetic, and a slower machine may decode the noun later.
+
 #### What the model makes of a joined request
 
 JAR-423, 2026-12-24, Qwen3.5 4B and 9B Q4_K_M (the files of `models.lock`) on llama-server b13551, processor only, thinking off, with the tools of four plugins and the prompt of `scripts/s1-bench`: `joined-bench.mjs`, 20 pairs of sentences, 2 passes on the 4B and 1 on the 9B. A line passes when the calls are the right ones.
