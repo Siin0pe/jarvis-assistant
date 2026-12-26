@@ -1,5 +1,5 @@
-//! A call of a connection that sends or deletes (ADR-0122), as its card and
-//! Jarvis's sentence say it: who gets it on one line, then everything the
+//! A mail a plugin sends (ADR-0162), or a call of a connection that sends or
+//! deletes (ADR-0122), as its card and Jarvis's sentence say it: who gets it on one line, then everything the
 //! call holds, taken from its arguments and never from what the model said
 //! of them. The user reads a mail whole before it leaves.
 
@@ -16,13 +16,15 @@ const TEXTS: [&str; 2] = ["body", "forwardText"];
 /// (one sentence per call, in the same order).
 pub(super) fn word(calls: &mut [PlannedCall], said: &mut [String], lang: Lang) {
     for (planned, said) in calls.iter_mut().zip(said) {
-        if planned.reason != Some(PermissionReason::OnlineIrreversible)
-            || !planned
-                .call
-                .plugin_id
-                .as_str()
-                .starts_with(CONNECTION_OWNER_PREFIX)
-        {
+        let owner = planned.call.plugin_id.as_str();
+        let shown_whole = match planned.reason {
+            Some(PermissionReason::SendMail) => true,
+            Some(PermissionReason::OnlineIrreversible) => {
+                owner.starts_with(CONNECTION_OWNER_PREFIX)
+            }
+            _ => false,
+        };
+        if !shown_whole {
             continue;
         }
         let nothing = Map::new();
@@ -87,6 +89,8 @@ fn label(name: &str, lang: Lang) -> &str {
         ("bcc", Lang::En) => "Bcc",
         ("subject", Lang::Fr) => "Objet",
         ("subject", Lang::En) => "Subject",
+        ("reply", Lang::Fr) => "En réponse au mail",
+        ("reply", Lang::En) => "In reply to the mail",
         _ => name,
     }
 }
@@ -96,6 +100,11 @@ fn shown(value: &Value) -> String {
     match value {
         Value::String(text) => text.clone(),
         Value::Array(items) => items.iter().map(shown).collect::<Vec<_>>().join(", "),
+        Value::Object(fields) => fields
+            .iter()
+            .map(|(name, value)| format!("{name} {}", shown(value)))
+            .collect::<Vec<_>>()
+            .join(", "),
         other => other.to_string(),
     }
 }
@@ -155,6 +164,47 @@ mod tests {
             Some(
                 "À : paul@example.com\nCopie cachée : cache@example.com\nObjet : Réunion\n\
                  replyToMessageId : m1\n\nBonjour Paul,\nje serai là."
+            )
+        );
+    }
+
+    #[test]
+    fn a_mail_a_plugin_sends_is_shown_whole() {
+        let mut calls = [PlannedCall {
+            call: ToolCall {
+                id: ToolCallId::new("c1"),
+                plugin_id: PluginId::new("jarvis.mail"),
+                tool: "mail.send".to_owned(),
+                arguments: json!({
+                    "to": "paul@example.com",
+                    "cc": "lea@example.com",
+                    "subject": "Devis",
+                    "body": "Bonjour Paul.",
+                    "reply": { "uid": 4 },
+                }),
+                decision: Some(Decision::Ask),
+                summary: None,
+                label: None,
+            },
+            summary: "Envoyer".to_owned(),
+            read_only: false,
+            reason: Some(PermissionReason::SendMail),
+            needs_validation: true,
+            value: None,
+            folder: None,
+            always: AlwaysOffer::Never,
+        }];
+        let mut said = ["Envoyer".to_owned()];
+        word(&mut calls, &mut said, Lang::Fr);
+        assert_eq!(
+            said,
+            ["Envoyer un mail à paul@example.com, lea@example.com"]
+        );
+        assert_eq!(
+            calls[0].value.as_deref(),
+            Some(
+                "À : paul@example.com\nCopie : lea@example.com\nObjet : Devis\n\
+                 En réponse au mail : uid 4\n\nBonjour Paul."
             )
         );
     }

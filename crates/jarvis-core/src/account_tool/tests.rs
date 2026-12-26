@@ -66,6 +66,7 @@ fn an_account_already_linked_gets_no_card() {
     let agenda = LinkableAccount {
         id: CatalogueId::GoogleCalendar,
         name: ConnectionText::new("Google Agenda").expect("a name"),
+        recorded: false,
     };
     let calls = vec![
         (

@@ -1,0 +1,84 @@
+//! The tool list the model reads.
+
+use rmcp::model::Tool;
+use serde_json::json;
+
+use super::args::{LIST_DEFAULT, LIST_MAX};
+use crate::names::MailTool;
+
+/// The plugin's tools, with the schemas the model reads.
+pub(crate) fn list() -> Vec<Tool> {
+    let folder = || {
+        json!({
+            "type": "string",
+            "description": "A folder's name, as mail.thread gives it; INBOX when left out."
+        })
+    };
+    let uid = || {
+        json!({
+            "type": "integer",
+            "minimum": 1,
+            "description": "A mail's uid in its folder, as mail.list gives it."
+        })
+    };
+    vec![
+        Tool::new(
+            MailTool::List.name(),
+            format!(
+                "List the latest mails of the user's mailbox, newest first, with each mail's uid, sender, subject and date. Lists {LIST_DEFAULT} mails unless the call asks for up to {LIST_MAX}. Reading marks no mail as read."
+            ),
+            rmcp::object!({
+                "type": "object",
+                "properties": {
+                    "folder": folder(),
+                    "limit": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": LIST_MAX,
+                        "description": "How many mails to list."
+                    },
+                    "unread": {
+                        "type": "boolean",
+                        "description": "Only the unread mails."
+                    }
+                },
+                "additionalProperties": false
+            }),
+        ),
+        Tool::new(
+            MailTool::Thread.name(),
+            "Read a mail and the other mails of its conversation, sent ones included, oldest first, with their text. Call it when the user asks what a mail or a conversation says or asks for its summary, then answer from it.",
+            rmcp::object!({
+                "type": "object",
+                "properties": {
+                    "folder": folder(),
+                    "uid": uid()
+                },
+                "required": ["uid"],
+                "additionalProperties": false
+            }),
+        ),
+        Tool::new(
+            MailTool::Send.name(),
+            "Send a mail from the user's mailbox, with exactly these recipients, subject and text. Call it when the user asks to send or to answer a mail: they read the whole mail on a card and approve it before it leaves.",
+            rmcp::object!({
+                "type": "object",
+                "properties": {
+                    "to": { "type": "string", "description": "Recipients, comma separated, Name <address> or address." },
+                    "cc": { "type": "string", "description": "Copies, comma separated." },
+                    "subject": { "type": "string", "description": "The subject." },
+                    "body": { "type": "string", "description": "The text." },
+                    "reply": {
+                        "type": "object",
+                        "properties": { "folder": folder(), "uid": uid() },
+                        "required": ["uid"],
+                        "additionalProperties": false,
+                        "description": "The mail this one answers, so it goes in its thread."
+                    }
+                },
+                "required": ["to", "subject", "body"],
+                "additionalProperties": false
+            }),
+        ),
+    ]
+}

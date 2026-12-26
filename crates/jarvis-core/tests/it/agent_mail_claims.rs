@@ -81,3 +81,35 @@ async fn a_true_report_is_left_alone() {
         assert_eq!(said_after(Some((tool, "{}")), answer).await, answer);
     }
 }
+
+#[tokio::test]
+async fn the_mail_plugins_send_counts_and_its_reading_does_not() {
+    let answer = "Le mail a été envoyé.";
+    for (tool, expected) in [
+        ("mail.send", answer.to_owned()),
+        // The mailbox is set up: no hint to link one.
+        (
+            "mail.thread",
+            format!("{answer}\nJe corrige : aucun mail n'a été envoyé."),
+        ),
+    ] {
+        let model = fakes::model(vec![calls(&[(tool, "{}")]), says(&[answer])]);
+        let tools = FakeTools::new(&[
+            ("jarvis.mail", "mail.thread", returns("1 mail")),
+            ("jarvis.mail", "mail.send", returns("Mail sent.")),
+        ]);
+        let events = run(
+            &agent(&model, &tools, &FakeGate::allowing()),
+            context("Qu'en est-il du mail à Paul ?", vec![]),
+        )
+        .await;
+        let said: String = events
+            .iter()
+            .filter_map(|event| match event {
+                EngineEvent::TextDelta(text) => Some(text.as_str()),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(said, expected, "{tool}");
+    }
+}

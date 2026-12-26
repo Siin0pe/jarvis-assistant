@@ -31,6 +31,7 @@ mod core_label;
 mod direct_command;
 mod events;
 mod listen;
+mod mail_plugin;
 mod memory;
 mod memory_tool;
 mod model_install;

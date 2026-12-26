@@ -14,6 +14,7 @@ use super::given;
 use super::prompt;
 use super::seen;
 use crate::account_tool;
+use crate::mail_plugin;
 
 mod action;
 mod answer;
@@ -167,7 +168,7 @@ async fn turn(
         if requested.is_empty() {
             let next = retry.after_answer(&text, thinking, acted, said);
             if next == Next::Finish {
-                return correct_mail(parts, &text, mail, lang, cancel, events).await;
+                return correct_mail(parts, &text, mail, lang, cancel, events, &reader).await;
             }
             let Some(second) = finish_no_calls(next, &retry, lang, cancel, events).await? else {
                 return Ok(());
@@ -183,7 +184,9 @@ async fn turn(
             let calls = paired(model_ids, read);
             deferred.set_room(budget.tools_share(), &request.tools);
             let messages = &request.messages;
-            let aside = set_aside(parts, context, &deferred, &mut retry, calls, messages);
+            let aside = set_aside(
+                parts, context, &deferred, &mut retry, calls, messages, &reader,
+            );
             acted |= aside.acted;
             let within = Within::new(&context.turn, &deferred);
             let (messages, sources) = (&mut request.messages, &mut untrusted_sources);
@@ -290,9 +293,11 @@ fn set_aside(
     retry: &mut Retry,
     calls: Vec<(String, ToolCall)>,
     messages: &[ChatMessage],
+    reader: &CallReader<'_>,
 ) -> SetAside {
     let (calls, mut answers) = given::split(calls, messages);
-    let (calls, linked) = account_tool::split_linked(calls, &parts.connections_tool.linkable());
+    let linkable = mail_plugin::proposable(parts.connections_tool.linkable(), reader.serves_mail());
+    let (calls, linked) = account_tool::split_linked(calls, &linkable);
     let already_linked = !linked.is_empty();
     let (calls, refused) = declined::split(calls, context, messages);
     answers.extend(linked.into_iter().chain(refused));
@@ -394,11 +399,13 @@ async fn correct_mail(
     lang: Lang,
     cancel: &CancellationToken,
     events: &mpsc::Sender<EngineEvent>,
+    reader: &CallReader<'_>,
 ) -> Result<(), Stop> {
     let Some(claim) = claims::mail_claimed(text) else {
         return Ok(());
     };
-    let linked = parts.connections_tool.known().iter().any(|c| c.connected);
+    // A mailbox is linked, or the mail plugin reads one.
+    let linked = reader.serves_mail() || parts.connections_tool.known().iter().any(|c| c.connected);
     match mail.correction(claim, lang, linked) {
         Some(correction) => emit(events, cancel, EngineEvent::TextDelta(correction)).await,
         None => Ok(()),

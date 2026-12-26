@@ -34,8 +34,8 @@ const LINK_WAIT: Duration = Duration::from_mins(11);
 
 /// What the model reads when it asks to link an account that is not among
 /// those the user can link.
-const NOT_LINKABLE: &str = "Not run: this account is already linked, or cannot be linked here. \
-     Use its own tools if you have them; load them first with tools.load when they are not \
+const NOT_LINKABLE: &str = "Not run: this account is already linked, or cannot be linked here \
+     (the user links one in Fonctions). Use its own tools if you have them; load them first with tools.load when they are not \
      offered.";
 
 /// The arguments of `connections.link`, parsed strictly: the model's output

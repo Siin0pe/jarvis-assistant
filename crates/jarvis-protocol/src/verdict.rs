@@ -77,7 +77,10 @@ impl PermissionReason {
     pub const fn this_time_only(self) -> bool {
         matches!(
             self,
-            Self::ProtectedFolder | Self::SensitiveSetting | Self::OnlineIrreversible
+            Self::SendMail
+                | Self::ProtectedFolder
+                | Self::SensitiveSetting
+                | Self::OnlineIrreversible
         )
     }
 
@@ -109,11 +112,11 @@ mod tests {
 
     #[test]
     fn only_a_protected_folder_a_sensitive_setting_or_a_sending_counts_once() {
+        assert!(PermissionReason::SendMail.this_time_only());
         assert!(PermissionReason::OnlineIrreversible.this_time_only());
         assert!(PermissionReason::ProtectedFolder.this_time_only());
         assert!(PermissionReason::SensitiveSetting.this_time_only());
         for reason in [
-            PermissionReason::SendMail,
             PermissionReason::DeleteFile,
             PermissionReason::DeleteData,
             PermissionReason::SystemCommand,

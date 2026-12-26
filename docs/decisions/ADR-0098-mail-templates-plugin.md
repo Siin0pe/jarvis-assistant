@@ -1,6 +1,6 @@
 # ADR-0098: Mail templates are a plugin that sends nothing; the model sends the filled mail through a mail connection
 
-- Status: Proposed
+- Status: Proposed; the filled mail may also leave through `jarvis.mail` ([ADR-0162](ADR-0162-mail-plugin-for-other-providers.md))
 - Date: 2026-12-13
 - Ticket: JAR-400
 

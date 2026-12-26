@@ -6,6 +6,7 @@
 use jarvis_protocol::{CONNECTION_OWNER_PREFIX, CORE_PLUGIN, Lang, ToolCall};
 
 use super::super::claims::MailClaim;
+use crate::mail_plugin;
 
 /// The most a turn's successful calls did for a mail, least first.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -13,13 +14,15 @@ pub(super) enum MailWork {
     /// No tool ran, or only the core's, which touch no mail.
     #[default]
     Nothing,
-    /// A plugin's tool: it may have filled a mail template; none sends.
+    /// A plugin's tool: it may have filled a mail template; only the mail
+    /// plugin's sends.
     Plugin,
-    /// A connection's tool: it may have read a mail already sent.
+    /// A connection's tool, or the mail plugin's reading: it may have read a
+    /// mail already sent.
     Connection,
     /// A connection wrote a draft.
     Draft,
-    /// A connection sent a mail.
+    /// A connection or the mail plugin sent a mail.
     Sent,
 }
 
@@ -30,6 +33,13 @@ impl MailWork {
         let owner = call.plugin_id.as_str();
         if owner == CORE_PLUGIN {
             return Self::Nothing;
+        }
+        if mail_plugin::is_plugin(&call.plugin_id) {
+            return if mail_plugin::is_send(call) {
+                Self::Sent
+            } else {
+                Self::Connection
+            };
         }
         if !owner.starts_with(CONNECTION_OWNER_PREFIX) {
             return Self::Plugin;
