@@ -11,10 +11,12 @@ import { IDLE_HIDE_MS } from "../fullscreen/exchanges/visibility";
 import { Navigator } from "../nav/navigator.svelte";
 import { DEFAULT_SECTION } from "../nav/screen";
 import { CLOSED_KEY } from "../notices/update";
+import onboardingFixture from "../protocol/fixtures/outcomes/onboarding.get.json";
 import type { Command } from "../protocol/Command";
 import type { CommandOutcome } from "../protocol/CommandOutcome";
 import type { Event } from "../protocol/Event";
 import type { Feed } from "../protocol/Feed";
+import type { OnboardingState } from "../protocol/OnboardingState";
 import { HudStore } from "../stores/hud.svelte";
 import type { Snapshot } from "../stores/source";
 import { settings } from "../stores/test/settings";
@@ -154,6 +156,18 @@ describe("a fresh start", () => {
     find(root, 'button[aria-label="Aide"]').click();
     flushSync();
     expect(root.textContent).toContain("Ctrl+Espace M'appeler");
+  });
+});
+
+describe("the footer's processor", () => {
+  it("is named over its load as the core read it, without its trademark signs", () => {
+    const store = new HudStore({ now: () => 0 });
+    const snapshot = startSnapshot();
+    const settings = { ...snapshot.status.settings, showTelemetry: true };
+    const onboarding = { ...onboardingFixture.onboarding, open: false } as OnboardingState;
+    store.reload({ ...snapshot, status: { ...snapshot.status, settings, onboarding } });
+    const root = render(Fullscreen, { nav: navigator(), store, send: async () => noPlugins() });
+    expect(find(root, ".cpu .tooltip").textContent).toBe("AMD Ryzen 9 9950X");
   });
 });
 

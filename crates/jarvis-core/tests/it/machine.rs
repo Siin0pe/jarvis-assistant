@@ -18,17 +18,18 @@ use async_trait::async_trait;
 use jarvis_core::{EventBus, Onboarding};
 use jarvis_protocol::mock::MockSettingsStore;
 use jarvis_protocol::{
-    CatalogueTier, Command, CommandOutcome, CpuProbe, Event, GpuProbe, GpuSample, Hardware,
-    MachineState, ModelProfileId, NvidiaCard, OnboardingState, Processor,
+    CatalogueTier, Command, CommandOutcome, CpuProbe, Event, GpuProbe, GpuSample, GraphicsCard,
+    Hardware, MachineState, ModelProfileId, OnboardingState, Processor,
 };
 use tokio::sync::broadcast;
 
 /// NVML as a card of the test reports it; no card when `card` is `None`.
-struct FakeNvml(Option<NvidiaCard>);
+struct FakeNvml(Option<GraphicsCard>);
 
 impl FakeNvml {
     fn with(vram_total_mib: u32, driver_version: &str) -> Self {
-        Self(Some(NvidiaCard {
+        Self(Some(GraphicsCard {
+            backend: jarvis_protocol::GpuBackend::Cuda,
             name: Some("NVIDIA GeForce RTX 5080".to_owned()),
             vram_total_mib: Some(jarvis_protocol::Mib::new(vram_total_mib)),
             vram_free_mib: Some(jarvis_protocol::Mib::new(vram_total_mib - 1_024)),
@@ -47,7 +48,7 @@ impl GpuProbe for FakeNvml {
         GpuSample::default()
     }
 
-    async fn card(&self) -> Option<NvidiaCard> {
+    async fn card(&self) -> Option<GraphicsCard> {
         self.0.clone()
     }
 }

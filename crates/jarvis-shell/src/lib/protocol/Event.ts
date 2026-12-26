@@ -149,6 +149,11 @@ vramTotalMib: Mib | null,
  */
 gpuPercent: number | null, 
 /**
+ * The card `gpu_percent` is the load of, as its driver names it.
+ * `None` when no card is read, or when the system does not name it.
+ */
+gpuName: string | null, 
+/**
  * CPU load of the whole machine since the previous tick, 0 to 100.
  * `None` on the first tick after the HUD is shown.
  */

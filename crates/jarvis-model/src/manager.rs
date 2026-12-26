@@ -4,14 +4,15 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use jarvis_protocol::{
-    ModelEndpoint, ModelError, ModelHealth, ModelProfile, ModelServer, ScreenReading,
+    LaunchSettings, Mib, ModelEndpoint, ModelError, ModelHealth, ModelProfile, ModelServer,
 };
 use parking_lot::Mutex;
 use reqwest::Client;
-use tokio::sync::{oneshot, watch};
+use tokio::sync::{OnceCell, oneshot, watch};
 use tokio::task::JoinHandle;
 use tokio_util::sync::{CancellationToken, DropGuard};
 
+use crate::devices::{Device, DeviceMemory, Placement};
 use crate::process::{Launcher, SystemLauncher};
 
 mod config;
@@ -35,6 +36,22 @@ pub struct LlamaServerManager {
     supervisor: tokio::sync::Mutex<Slot>,
 }
 
+/// A server that answers, for the telemetry
+/// ([`LlamaServerManager::running`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RunningServer {
+    /// Its process, for the system.
+    pub process_id: Option<u32>,
+    /// What it was told to compute on; `None` when that was left to it.
+    pub placement: Option<Placement>,
+    /// The memory of its card; `None` on the processor, on a card that
+    /// shares the machine's memory, or when it is not known.
+    pub dedicated: Option<Mib>,
+    /// The name of its card, as the card's driver reports it; `None` on the
+    /// processor, or when it is not known.
+    pub card: Option<String>,
+}
+
 /// What the manager holds of the running server. The lock is never held while
 /// a process is killed or the model loads.
 #[derive(Debug, Default)]
@@ -44,6 +61,8 @@ struct Slot {
     /// the lock to stop the previous server can tell that a `stop` or another
     /// `start` took its place meanwhile.
     generation: u64,
+    /// Jarvis is closing: nothing starts any more.
+    closed: bool,
 }
 
 impl LlamaServerManager {
@@ -77,10 +96,59 @@ impl LlamaServerManager {
                 launcher,
                 client,
                 health: watch::Sender::new(ModelHealth::Stopped),
-                endpoint: Mutex::new(None),
-                reading: Mutex::new(ScreenReading::default()),
+                serving: Mutex::new(None),
+                launch: Mutex::new(LaunchSettings::default()),
+                launched: Mutex::new(None),
+                devices: OnceCell::new(),
             }),
             supervisor: tokio::sync::Mutex::new(Slot::default()),
+        })
+    }
+
+    /// Stops the server for good, at the end of Jarvis: a later start is
+    /// [`Cancelled`](ModelError::Cancelled). A restart owed to a setting is
+    /// asked when the stop cancels the load it waited for, and would
+    /// otherwise leave a llama-server behind the stop.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`ModelServer::stop`].
+    pub async fn close(&self) -> Result<(), ModelError> {
+        self.supervisor.lock().await.closed = true;
+        self.stop().await
+    }
+
+    /// The card [`GraphicsChoice::Automatic`] runs the model on, asked of
+    /// llama-server once; `None` when the machine has no dedicated card it
+    /// can compute on, or when it did not list its devices.
+    ///
+    /// [`GraphicsChoice::Automatic`]: jarvis_protocol::GraphicsChoice::Automatic
+    pub async fn best_device(&self) -> Option<Device> {
+        self.inner.devices().await?.best().cloned()
+    }
+
+    /// The server that answers now, and what it computes on: what the
+    /// telemetry measures. Asks nothing of the system.
+    #[must_use]
+    pub fn running(&self) -> Option<RunningServer> {
+        let (process_id, placement) = {
+            let serving = self.inner.serving.lock();
+            let serving = serving.as_ref()?;
+            (serving.process_id, serving.placement)
+        };
+        let device = match placement {
+            Some(Placement::Card(id)) => {
+                self.inner.devices.get().and_then(|devices| devices.get(id))
+            }
+            Some(Placement::Processor) | None => None,
+        };
+        Some(RunningServer {
+            process_id,
+            placement,
+            dedicated: device
+                .filter(|device| device.memory == DeviceMemory::Dedicated)
+                .map(|device| device.total),
+            card: device.map(|device| device.name.clone()),
         })
     }
 }
@@ -94,6 +162,9 @@ impl ModelServer for LlamaServerManager {
             // outside the lock, so that `stop` or another `start` can win
             // meanwhile instead of waiting for the kill.
             let mut slot = self.supervisor.lock().await;
+            if slot.closed {
+                return Err(ModelError::Cancelled);
+            }
             (slot.supervisor.take(), slot.generation)
         };
         if let Some(previous) = previous
@@ -160,11 +231,23 @@ impl ModelServer for LlamaServerManager {
     }
 
     async fn endpoint(&self) -> Option<ModelEndpoint> {
-        self.inner.endpoint.lock().clone()
+        self.inner
+            .serving
+            .lock()
+            .as_ref()
+            .map(|serving| serving.endpoint.clone())
     }
 
-    fn read_screens(&self, reading: ScreenReading) {
-        *self.inner.reading.lock() = reading;
+    fn launch_with(&self, settings: LaunchSettings) {
+        *self.inner.launch.lock() = settings;
+    }
+
+    fn launched_with_other_settings(&self) -> bool {
+        let wanted = *self.inner.launch.lock();
+        self.inner
+            .launched
+            .lock()
+            .is_some_and(|launched| launched != wanted)
     }
 }
 

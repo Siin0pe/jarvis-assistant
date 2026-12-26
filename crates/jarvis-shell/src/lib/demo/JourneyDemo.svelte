@@ -34,7 +34,7 @@
   import type { MachineState } from "../protocol/MachineState";
   import type { ModelInstall } from "../protocol/ModelInstall";
   import type { ModelItem } from "../protocol/ModelItem";
-  import type { NvidiaCard } from "../protocol/NvidiaCard";
+  import type { GraphicsCard } from "../protocol/GraphicsCard";
   import type { Processor } from "../protocol/Processor";
   import type { ModelProfile } from "../protocol/ModelProfile";
   import type { OnboardingState } from "../protocol/OnboardingState";
@@ -75,12 +75,13 @@
   /**
    * The machine the demo core reports, by `&machine=`: a healthy
    * RTX 5080 beside a Ryzen 9 by default, or one of the three cases the
-   * machine step explains. The laptop without an NVIDIA card gives no core
+   * machine step explains. The laptop without a graphics card gives no core
    * count, as a system that does not report it.
    */
   function machineFrom(asked: string | null): MachineState {
-    const card = (name: string, vramTotalMib: number, driverVersion: string): NvidiaCard => ({
+    const card = (name: string, vramTotalMib: number, driverVersion: string): GraphicsCard => ({
       name,
+      backend: "cuda",
       vramTotalMib,
       vramFreeMib: vramTotalMib - 1_024,
       driverVersion,
@@ -269,6 +270,7 @@
     display: { mode: "fullscreen", screen: null, resolution: null, windowSize: null, hideUpcoming: false },
     screenReading: "fast",
     contextSize: "automatic",
+    graphics: "automatic",
     shortcuts: {
       wake: "Control+Space",
       pause: "Control+Shift+KeyP",

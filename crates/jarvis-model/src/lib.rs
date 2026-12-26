@@ -25,6 +25,7 @@
 
 #![forbid(unsafe_code)]
 mod chat;
+mod devices;
 mod driver;
 mod health;
 mod launch;
@@ -33,6 +34,7 @@ mod process;
 mod server_log;
 
 pub use chat::{ChatStream, LlamaClient, LocalModel};
+pub use devices::{Device, DeviceId, DeviceListing, DeviceMemory, Placement};
 pub use launch::{API_KEY_ENV, LaunchSpec, ProfileError};
-pub use manager::{LlamaServerConfig, LlamaServerManager, Timings};
+pub use manager::{LlamaServerConfig, LlamaServerManager, RunningServer, Timings};
 pub use process::{Launcher, ProcessExit, ServerProcess, SystemLauncher};

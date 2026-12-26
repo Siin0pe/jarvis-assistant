@@ -18,16 +18,16 @@ use jarvis_core::{EventBus, Onboarding, OnboardingHost};
 use jarvis_protocol::mock::MockSettingsStore;
 use jarvis_protocol::{
     CatalogueModel, CatalogueTier, Command, CommandError, CommandOutcome, CpuProbe, Event,
-    GpuProbe, GpuSample, Hardware, ModelProfileId, ModelStrength, NvidiaCard, OnboardingProgress,
+    GpuProbe, GpuSample, GraphicsCard, Hardware, ModelProfileId, ModelStrength, OnboardingProgress,
     OnboardingState, OnboardingStep as Step,
 };
 use tokio::sync::broadcast;
 
 /// The card the core reads once, at start.
-struct FakeGpu(Option<NvidiaCard>);
+struct FakeGpu(Option<GraphicsCard>);
 
 impl FakeGpu {
-    fn with(card: NvidiaCard) -> Self {
+    fn with(card: GraphicsCard) -> Self {
         Self(Some(card))
     }
 }
@@ -38,7 +38,7 @@ impl GpuProbe for FakeGpu {
         GpuSample::default()
     }
 
-    async fn card(&self) -> Option<NvidiaCard> {
+    async fn card(&self) -> Option<GraphicsCard> {
         self.0.clone()
     }
 }
@@ -193,7 +193,8 @@ async fn a_first_launch_opens_on_the_folder_step_and_writes_nothing() {
 #[tokio::test]
 async fn the_state_says_which_models_fit_the_card_and_whether_a_profile_was_chosen() {
     let s = setup(None);
-    let card = jarvis_protocol::NvidiaCard {
+    let card = jarvis_protocol::GraphicsCard {
+        backend: jarvis_protocol::GpuBackend::Cuda,
         name: Some("NVIDIA GeForce RTX 5080".to_owned()),
         vram_total_mib: Some(jarvis_protocol::Mib::new(16_303)),
         vram_free_mib: Some(jarvis_protocol::Mib::new(14_100)),

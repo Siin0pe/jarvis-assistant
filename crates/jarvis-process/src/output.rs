@@ -72,6 +72,29 @@ pub(crate) async fn drain(
     last.map(|mut line| String::from_utf8_lossy(line.make_contiguous()).into_owned())
 }
 
+/// Reads an output of the process until it closes and returns its first
+/// `limit` bytes, decoded lossily. What comes past them is read and dropped,
+/// so the pipe never fills up and blocks the process.
+pub(crate) async fn read_start(
+    mut output: impl AsyncRead + Unpin,
+    limit: usize,
+) -> io::Result<String> {
+    // On the heap: the callers' futures would hold two of them.
+    let mut chunk = vec![0u8; READ_CHUNK_BYTES];
+    let mut kept = Vec::new();
+    loop {
+        let read = match output.read(&mut chunk).await {
+            Ok(0) => return Ok(String::from_utf8_lossy(&kept).into_owned()),
+            Ok(read) => read,
+            // A read cut short by a signal is not the end of the pipe.
+            Err(err) if err.kind() == io::ErrorKind::Interrupted => continue,
+            Err(err) => return Err(err),
+        };
+        let room = limit.saturating_sub(kept.len()).min(read);
+        kept.extend_from_slice(&chunk[..room]);
+    }
+}
+
 /// Ends `line` at a newline: it goes to `report` and becomes the last line
 /// kept when it holds anything but whitespace, and the reader moves on to
 /// the next one.

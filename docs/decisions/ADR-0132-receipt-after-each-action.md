@@ -24,7 +24,7 @@ The core already knows what ran: the call the gate reviewed, its arguments, and 
 
 ## Consequences
 
-- `PROTOCOL_VERSION` is 71. The field is optional: a turn recorded before it reads as it was, and shows its summaries as before, so the database needs no migration.
+- `PROTOCOL_VERSION` is 72. The field is optional: a turn recorded before it reads as it was, and shows its summaries as before, so the database needs no migration.
 - The tests read every shipped manifest: a tool that changes something without a receipt in both languages fails (`tests/plugins.rs` of `jarvis-protocol`).
 - A file is shown by its name, never by its whole path, whether the step was done or not; a move shows each file with its folder.
 - The box under the answer keeps two lines for the receipts: past two, the last one and how many others, with how many of those were not done. The whole answer's panel and the history show them all.

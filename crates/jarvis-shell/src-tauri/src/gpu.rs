@@ -1,8 +1,13 @@
 //! The graphics card's reading for the HUD's telemetry
 //! ([`GpuProbe`](jarvis_protocol::GpuProbe)): NVIDIA's
-//! NVML on Windows and Linux, the kernel's
-//! counters under `/sys/class/drm` on Linux for AMD, and no reading on
-//! macOS yet.
+//! NVML on Windows and Linux, the system's own counters for a card Vulkan
+//! computes on (WMI on Windows, `/sys/class/drm` on Linux), and no reading
+//! on macOS yet.
+//!
+//! The model server says which card that is ([`RunningServer`](jarvis_model::RunningServer)), so on a
+//! machine with several the HUD shows the one the model is on. On Linux,
+//! Vulkan's card is not found by its number: the AMD card with the most
+//! memory is read.
 //!
 //! Each system's adapter sits in its own submodule, compiled only there:
 //! `windows`, `linux` and `macos`; the core never names a system. The shell
@@ -14,16 +19,33 @@
 
 use std::sync::Arc;
 
+use jarvis_model::LlamaServerManager;
+
+// Declared apart for the other systems, whose tests run these two: cargo-modules
+// drops a module whose `cfg` names `test`, and `check-module-cycles.mjs` would
+// read what they give `windows` and `wmi` as imports of this module.
+#[cfg(windows)]
+mod counters;
+#[cfg(all(test, not(windows)))]
+mod counters;
+#[cfg(windows)]
+mod latest;
+#[cfg(all(test, not(windows)))]
+mod latest;
 #[cfg(target_os = "linux")]
 mod linux;
 #[cfg(target_os = "macos")]
 mod macos;
 #[cfg(any(windows, target_os = "linux"))]
 mod nvml;
+#[cfg(any(windows, target_os = "linux"))]
+mod served;
 #[cfg(target_os = "linux")]
 mod sysfs;
 #[cfg(windows)]
 mod windows;
+#[cfg(windows)]
+mod wmi;
 
 #[cfg(target_os = "linux")]
 pub(crate) use linux::Probe as SystemGpu;
@@ -34,8 +56,8 @@ pub(crate) use windows::Probe as SystemGpu;
 
 /// The graphics card's probe of this system, wired into the core's
 /// telemetry by [`Jarvis::assemble`](crate::Jarvis::assemble).
-pub(crate) fn system() -> Arc<SystemGpu> {
-    Arc::new(SystemGpu::new())
+pub(crate) fn system(server: Arc<LlamaServerManager>) -> Arc<SystemGpu> {
+    Arc::new(SystemGpu::new(server))
 }
 
 #[cfg(all(test, target_os = "linux"))]
@@ -46,6 +68,7 @@ mod tests {
     use std::path::Path;
 
     use super::*;
+    use jarvis_model::LlamaServerConfig;
     use jarvis_protocol::{GpuProbe, GpuSample};
     use tempfile::tempdir;
 
@@ -60,9 +83,13 @@ mod tests {
 
     #[test]
     fn the_shell_wires_the_systems_own_reader() {
+        let server = LlamaServerManager::new(LlamaServerConfig::new("llama-server", "models"));
         // `Jarvis::assemble` hands `system()` to the core's telemetry: the
         // real adapter, pointed at the kernel's own folder, not a stand-in.
-        assert_eq!(system().drm(), Path::new("/sys/class/drm"));
+        assert_eq!(
+            system(Arc::new(server.unwrap())).drm(),
+            Path::new("/sys/class/drm")
+        );
     }
 
     #[tokio::test]
@@ -78,6 +105,7 @@ mod tests {
                 vram_used_mib: Some(jarvis_protocol::Mib::new(2_048)),
                 vram_total_mib: Some(jarvis_protocol::Mib::new(8_192)),
                 gpu_percent: Some(37.0),
+                name: None,
             }
         );
     }

@@ -229,6 +229,9 @@ pub enum Event {
         vram_total_mib: Option<crate::Mib>,
         /// GPU load, 0 to 100.
         gpu_percent: Option<f32>,
+        /// The card `gpu_percent` is the load of, as its driver names it.
+        /// `None` when no card is read, or when the system does not name it.
+        gpu_name: Option<String>,
         /// CPU load of the whole machine since the previous tick, 0 to 100.
         /// `None` on the first tick after the HUD is shown.
         cpu_percent: Option<f32>,

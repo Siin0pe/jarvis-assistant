@@ -339,6 +339,13 @@ export const RESPONSIBILITIES = [
   },
   {
     pkg: "jarvis-shell",
+    crate: "wmi",
+    module: "jarvis_shell_lib::gpu::wmi",
+    platforms: ["windows"],
+    reason: "Windows' counters of the card Vulkan computes on (ADR-0125)",
+  },
+  {
+    pkg: "jarvis-shell",
     crate: "known_folders",
     module: "jarvis_shell_lib::system_paths",
     platforms: ["windows"],

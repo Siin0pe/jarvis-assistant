@@ -105,6 +105,7 @@
       },
       "screenReading": "precise",
       "contextSize": "automatic",
+      "graphics": "automatic",
       "shortcuts": {
         "wake": "Control+Space",
         "pause": "Control+Shift+KeyP",

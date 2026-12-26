@@ -244,3 +244,35 @@ async fn a_replaced_start_is_never_reported_down() {
         .any(|line| line["fields"]["state"] == "down");
     assert!(!down, "a cancelled start was reported down: {text}");
 }
+
+/// The end of Jarvis: a restart owed to a setting is asked once the stop has
+/// cancelled the load it waited for, and must not leave a server behind.
+#[tokio::test]
+async fn nothing_starts_after_a_close() {
+    let mut timings = timings();
+    timings.start_timeout = Duration::from_secs(30);
+    let s = setup(timings);
+    s.fake.state().answer = Answer::Loading;
+    let manager = Arc::new(s.manager);
+    let loading = {
+        let manager = Arc::clone(&manager);
+        let profile = s.profile.clone();
+        tokio::spawn(async move {
+            let first = manager.start(&profile).await;
+            // As the profile manager does for a choice made meanwhile.
+            (first, manager.start(&profile).await)
+        })
+    };
+    while s.fake.launches() == 0 {
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+    manager.close().await.unwrap();
+    let (first, second) = tokio::time::timeout(Duration::from_secs(2), loading)
+        .await
+        .expect("a server was started after the close")
+        .unwrap();
+    assert!(matches!(first, Err(ModelError::Cancelled)), "{first:?}");
+    assert!(matches!(second, Err(ModelError::Cancelled)), "{second:?}");
+    assert_eq!(s.fake.launches(), 1);
+    assert_eq!(manager.health().await, ModelHealth::Stopped);
+}

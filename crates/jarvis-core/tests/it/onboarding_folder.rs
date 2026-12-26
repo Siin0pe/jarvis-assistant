@@ -8,13 +8,13 @@ use async_trait::async_trait;
 use jarvis_core::{EventBus, Onboarding, OnboardingHost};
 use jarvis_protocol::mock::MockSettingsStore;
 use jarvis_protocol::{
-    CatalogueModel, CatalogueTier, Command, CommandError, CommandOutcome, CpuProbe, GpuProbe,
-    GpuSample, Hardware, MissingModels, ModelProfileId, ModelStrength, ModelsFolderPlace,
-    ModelsFolderProblem, ModelsLocation, NvidiaCard, OnboardingProgress, OnboardingStep,
+    CatalogueModel, CatalogueTier, Command, CommandError, CommandOutcome, CpuProbe, GpuBackend,
+    GpuProbe, GpuSample, GraphicsCard, Hardware, MissingModels, ModelProfileId, ModelStrength,
+    ModelsFolderPlace, ModelsFolderProblem, ModelsLocation, OnboardingProgress, OnboardingStep,
     WantedModels,
 };
 
-struct FakeGpu(NvidiaCard);
+struct FakeGpu(GraphicsCard);
 
 #[async_trait]
 impl GpuProbe for FakeGpu {
@@ -22,7 +22,7 @@ impl GpuProbe for FakeGpu {
         GpuSample::default()
     }
 
-    async fn card(&self) -> Option<NvidiaCard> {
+    async fn card(&self) -> Option<GraphicsCard> {
         Some(self.0.clone())
     }
 }
@@ -86,9 +86,10 @@ fn missing(bytes: u64) -> MissingModels {
     }
 }
 
-fn card() -> NvidiaCard {
-    NvidiaCard {
+fn card() -> GraphicsCard {
+    GraphicsCard {
         name: Some("NVIDIA GeForce RTX 5080".to_owned()),
+        backend: GpuBackend::Cuda,
         vram_total_mib: Some(jarvis_protocol::Mib::new(16_303)),
         vram_free_mib: None,
         driver_version: Some("580.65.06".to_owned()),

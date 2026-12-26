@@ -12,7 +12,7 @@ use fakes::FakeTools;
 use jarvis_core::{EventBus, Onboarding};
 use jarvis_protocol::mock::MockSettingsStore;
 use jarvis_protocol::{
-    CpuProbe, GpuProbe, GpuSample, Hardware, NvidiaCard, OnboardingProgress, OnboardingStep,
+    CpuProbe, GpuProbe, GpuSample, GraphicsCard, Hardware, OnboardingProgress, OnboardingStep,
     Processor, RecognitionModel,
 };
 use support::setup;
@@ -26,7 +26,7 @@ impl GpuProbe for NoCard {
         GpuSample::default()
     }
 
-    async fn card(&self) -> Option<NvidiaCard> {
+    async fn card(&self) -> Option<GraphicsCard> {
         None
     }
 }

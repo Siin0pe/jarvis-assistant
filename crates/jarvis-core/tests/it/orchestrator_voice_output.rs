@@ -220,7 +220,8 @@ async fn a_confirmation_plan_is_said_after_an_answer_left_a_code_block_open() {
     .await;
     // The next step asks confirmation: « Je vais … » is Jarvis's own
     // sentence, so the answer's open block must not mute it.
-    // The marks a quoted value carries are still not read.
+    // The marks a quoted value carries are still not read, and the question
+    // says that a part is not.
     turn.announce(plan("Je vais supprimer **a.txt**, d'accord ?", false, true))
         .await;
     // What came before the block was said too; the code never is.
@@ -230,7 +231,9 @@ async fn a_confirmation_plan_is_said_after_an_answer_left_a_code_block_open() {
             (turn_id.clone(), "Voici le code :".to_owned(), Lang::Fr),
             (
                 turn_id,
-                "Je vais supprimer a.txt, d'accord ?".to_owned(),
+                "Je vais supprimer a.txt, d'accord ? \
+                 Une partie n'est pas lue : réponds à l'écran."
+                    .to_owned(),
                 Lang::Fr
             ),
         ]

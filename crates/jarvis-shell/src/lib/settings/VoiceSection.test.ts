@@ -37,6 +37,7 @@ const SETTINGS: CoreSettings = {
   display: { mode: "fullscreen", screen: null, resolution: null, windowSize: null, hideUpcoming: false },
   screenReading: "fast",
   contextSize: "automatic",
+  graphics: "automatic",
   memory: true,
   shortcuts: { wake: "Control+Space", pause: "Control+Shift+KeyP", stop: "Control+Shift+KeyS" },
 };

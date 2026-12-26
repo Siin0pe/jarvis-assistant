@@ -99,7 +99,12 @@ fn worded(lang: Lang, setting: &Setting, value: &Value) -> String {
         (_, Some("heavy"), Target::Core("/recognitionModel")) => words("lourd", "heavy"),
         (_, Some("fast"), Target::Core("/screenReading")) => words("rapide", "fast"),
         (_, Some("precise"), Target::Core("/screenReading")) => words("précise", "precise"),
-        (_, Some("automatic"), Target::Core("/contextSize")) => words("automatique", "automatic"),
+        (_, Some("automatic"), Target::Core("/contextSize" | "/graphics")) => {
+            words("automatique", "automatic")
+        }
+        (_, Some("cuda"), Target::Core("/graphics")) => words("CUDA", "CUDA"),
+        (_, Some("vulkan"), Target::Core("/graphics")) => words("Vulkan", "Vulkan"),
+        (_, Some("processor"), Target::Core("/graphics")) => words("processeur", "processor"),
         // A profile by its name on the settings screen, and the light
         // recognition model.
         (_, Some("light"), Target::Profile | Target::Core("/recognitionModel")) => {
@@ -307,6 +312,10 @@ mod tests {
                 "automatic",
             ),
             ("contextSize", json!("128k"), "128k", "128k"),
+            ("graphics", json!("automatic"), "automatique", "automatic"),
+            ("graphics", json!("cuda"), "CUDA", "CUDA"),
+            ("graphics", json!("vulkan"), "Vulkan", "Vulkan"),
+            ("graphics", json!("processor"), "processeur", "processor"),
             ("voiceFr", Value::Null, "par défaut", "default"),
             ("profile", json!("light"), "léger", "light"),
             ("profile", json!("standard"), "standard", "standard"),

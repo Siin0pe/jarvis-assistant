@@ -74,12 +74,15 @@ impl ToolNames {
         self.0
             .iter()
             .filter(|tool| tool.label.is_none())
-            .any(|tool| {
-                line.match_indices(&tool.name).any(|(at, _)| {
-                    starts_word(line[..at].chars().next_back())
-                        && ends_word(&line[at + tool.name.len()..])
-                })
-            })
+            .any(|tool| is_word_of(&tool.name, line))
+    }
+
+    /// Whether a tool's name that is a word of `source` is still written in
+    /// `said`, even inside another word.
+    pub(super) fn survives(&self, source: &str, said: &str) -> bool {
+        self.0
+            .iter()
+            .any(|tool| said.contains(&tool.name) && is_word_of(&tool.name, source))
     }
 
     /// `sentence`, as the voice takes it, with the label of each tool it
@@ -167,6 +170,13 @@ impl ToolNames {
         }
         found
     }
+}
+
+/// Whether `name` stands as a word somewhere in `line`.
+fn is_word_of(name: &str, line: &str) -> bool {
+    line.match_indices(name).any(|(at, _)| {
+        starts_word(line[..at].chars().next_back()) && ends_word(&line[at + name.len()..])
+    })
 }
 
 /// Whether a name may start after `before`: `ui.show` is no name in

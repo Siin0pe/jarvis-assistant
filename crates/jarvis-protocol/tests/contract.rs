@@ -138,6 +138,7 @@ fn events_use_spec_names() {
                 vram_used_mib: Some(jarvis_protocol::Mib::new(14_000)),
                 vram_total_mib: Some(jarvis_protocol::Mib::new(24_576)),
                 gpu_percent: None,
+                gpu_name: None,
                 cpu_percent: Some(12.5),
                 tokens_per_second: Some(31.5),
                 last_first_token_ms: Some(jarvis_protocol::Millis::new(420)),
