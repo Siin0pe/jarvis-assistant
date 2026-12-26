@@ -58,7 +58,7 @@ async fn a_new_duration_is_counted_from_now_and_leaves_one_timer() {
     .await;
     assert!(!is_error, "{told}");
     assert!(
-        told.contains("now « Minuteur » (once), next 2026-12-24 13:12"),
+        told.contains("now « Minuteur » (once), rings today, 2026-12-24 13:12"),
         "{told}"
     );
     assert!(told.ends_with(COUNTED_FROM_NOW), "{told}");
@@ -125,7 +125,10 @@ async fn a_new_duration_in_everyday_words_is_read_or_refused_as_at_creation() {
         let fields = json!({ "timeSaid": words, "at": TOMORROW });
         let (is_error, told) = update(&server, &id, fields).await;
         assert!(!is_error, "{words}: {told}");
-        assert!(told.contains(&format!("next 2026-12-24 {rings}")), "{told}");
+        assert!(
+            told.contains(&format!("rings today, 2026-12-24 {rings}")),
+            "{told}"
+        );
     }
 }
 
@@ -183,7 +186,7 @@ async fn time_added_to_a_timer_that_ended_is_counted_from_now() {
     server.reminders.state.lock().await.reminders[0].snoozed_until_ms = Some(now - 60_000);
     let (is_error, told) = update(&server, &id, json!({ "timeSaid": "rajoute 5 minutes" })).await;
     assert!(
-        !is_error && told.contains("next 2026-12-24 13:12"),
+        !is_error && told.contains("rings today, 2026-12-24 13:12"),
         "{told}"
     );
 }
@@ -338,7 +341,7 @@ async fn a_reminder_that_is_no_timer_takes_the_date_written() {
     )
     .await;
     assert!(!is_error, "{told}");
-    assert!(told.contains("next 2026-12-24 19:00"), "{told}");
+    assert!(told.contains("rings today, 2026-12-24 19:00"), "{told}");
     assert!(!told.contains("list nothing"), "{told}");
 }
 
