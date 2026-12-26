@@ -1,8 +1,10 @@
-// What a past turn shows in the history: its actions, each named by
+// What a past turn shows in the history: its actions, each named by its
+// receipt when it changes something (ADR-0132), else by
 // the summary the core filled from the tool's template (never the raw
 // arguments), and how it ended. Read from the recorded turn only.
 
 import type { Turn } from "../protocol/Turn";
+import { outcomeOf } from "../receipts";
 import type { ActionOutcome, TurnEnd } from "../texts";
 import { texts } from "../texts";
 
@@ -10,8 +12,10 @@ import { texts } from "../texts";
 export interface Action {
   /** The call's identifier, unique in the turn. */
   id: string;
-  /** The summary, else the tool's label, never its identifier. */
+  /** Its receipt, else the summary, else the tool's label, never its identifier. */
   text: string;
+  /** Whether `text` is the core's receipt, for an action that changes something (ADR-0132). */
+  receipt: boolean;
   outcome: ActionOutcome;
 }
 
@@ -22,9 +26,14 @@ export function actionsOf(turn: Turn): Action[] {
     let outcome: ActionOutcome;
     if (call.decision === "deny" || result?.outcome === "refused") outcome = "refused";
     else if (result === undefined) outcome = "pending";
-    else if (result.outcome === "failed") outcome = "notDone";
-    else outcome = call.decision === "ask" ? "agreed" : "done";
-    return { id: call.id, text: call.summary ?? call.label?.fr ?? texts.history.tool, outcome };
+    else if (result.outcome === "done" && call.decision === "ask") outcome = "agreed";
+    else outcome = outcomeOf(result);
+    return {
+      id: call.id,
+      text: result?.receipt ?? call.summary ?? call.label?.fr ?? texts.history.tool,
+      receipt: result?.receipt !== undefined,
+      outcome,
+    };
   });
 }
 

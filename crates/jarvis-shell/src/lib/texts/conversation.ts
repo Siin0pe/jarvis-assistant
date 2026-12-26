@@ -46,6 +46,11 @@ export const conversation = {
     open: "Entrée pour l'ouvrir en grand",
     /** The request's scrolling region, read by a screen reader. */
     request: "Ta demande",
+    /** The receipts under the answer, read by a screen reader. */
+    receipts: "Actions de Jarvis",
+    /** The receipts the answer's box has no room for (two at least). */
+    otherReceipts: (others: number, notDone: number) =>
+      notDone === 0 ? `et ${others} autres actions` : `et ${others} autres actions, dont ${notDone} en échec ou refusées`,
     /** A turn stopped before its end (`turn.ended` interrupted). */
     interrupted: "Réponse arrêtée.",
     /** A turn that failed without saying why. */

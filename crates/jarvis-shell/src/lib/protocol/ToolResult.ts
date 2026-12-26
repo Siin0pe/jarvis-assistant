@@ -29,6 +29,14 @@ outcome: ToolOutcome,
  */
 undo: Undo | null, 
 /**
+ * What the user is told of a call that changes something, in the turn's
+ * language, whatever the model says of it: what was done when `outcome`
+ * is `done` (« Rappel annulé »), the step that was not when it is
+ * another. The core alone writes it, from the tool's declaration; absent
+ * for a call that changes nothing (ADR-0132).
+ */
+receipt?: string, 
+/**
  * The answer the plugin now waits for from the user, if any.
  */
 awaits?: Awaits, };

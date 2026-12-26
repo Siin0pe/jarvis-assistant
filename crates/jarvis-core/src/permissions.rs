@@ -17,6 +17,7 @@ mod named_card;
 mod own;
 mod plugins_card;
 mod ports;
+mod receipt;
 mod review;
 mod rules;
 mod sending_card;
@@ -164,6 +165,7 @@ impl PermissionGate {
                     rules,
                     folders,
                     policies: HashMap::new(),
+                    left: HashMap::new(),
                 }),
                 changing: Mutex::new(()),
                 open: OpenCards::default(),

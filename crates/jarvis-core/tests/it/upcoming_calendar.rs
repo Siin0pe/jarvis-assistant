@@ -354,6 +354,7 @@ async fn calendar_rereads_on_unmask_write_event_start_and_five_minutes() {
                 content: Vec::new(),
                 outcome: ToolOutcome::Done,
                 undo: None,
+                receipt: None,
                 awaits: None,
             },
             duration_ms: None,

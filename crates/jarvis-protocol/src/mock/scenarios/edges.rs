@@ -139,6 +139,7 @@ pub fn web_search() -> Vec<EventEnvelope> {
                     content: text("3 pages lues."),
                     outcome: ToolOutcome::Done,
                     undo: None,
+                    receipt: None,
                     awaits: None,
                 },
                 duration_ms: None,

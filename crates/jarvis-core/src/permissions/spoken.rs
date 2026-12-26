@@ -4,7 +4,7 @@
 //! card waits for the answer, a full stop when the step runs. Past
 //! `ANNOUNCEMENT_CHARS`, Jarvis says only the names of the steps.
 
-use jarvis_protocol::{Lang, PlannedCall};
+use jarvis_protocol::{CONNECTION_OWNER_PREFIX, Lang, PlannedCall};
 
 use crate::agent::PlanFacts;
 use crate::listen::FLOW_CHARS;
@@ -20,7 +20,8 @@ pub(super) const ANNOUNCEMENT_CHARS: usize = FLOW_CHARS;
 /// « Je vais … » from the steps as they are said (`said`, one per call of
 /// `calls`, in the same order), in the turn's language: every step is said
 /// in it. Past `ANNOUNCEMENT_CHARS`, the names of the steps alone: each
-/// tool's label, a step as it is said for a tool that declares none.
+/// tool's label, a step as it is said for a tool that declares none, or that
+/// acts online: who gets a mail is said, or a « oui » would send it unheard.
 pub(super) fn announcement(
     facts: &PlanFacts<'_>,
     calls: &[PlannedCall],
@@ -60,6 +61,10 @@ pub(super) fn announcement(
             .call
             .label
             .as_ref()
+            .filter(|_| {
+                let owner = planned.call.plugin_id.as_str();
+                !owner.starts_with(CONNECTION_OWNER_PREFIX)
+            })
             .map_or(said.as_str(), |label| match lang {
                 Lang::Fr => label.fr.as_str(),
                 Lang::En => label.en.as_str(),
@@ -222,6 +227,19 @@ mod tests {
             spoken(Lang::Fr, &[long.clone(), long, other]),
             "Remplacer le texte sélectionné et supprimer a.txt, d'accord ?"
         );
+    }
+
+    #[test]
+    fn past_its_bound_a_step_online_still_says_who_gets_it() {
+        let to = ["quelqu.un@example.com"; 12].join(", ");
+        let said = format!("Envoyer un mail à {to}");
+        let owner = format!("{CONNECTION_OWNER_PREFIX}mail-1");
+        let mut mail = asked(planned(&owner, "send_message", &said));
+        mail.call.label = Some(ToolLabel {
+            en: "Send an email".to_owned(),
+            fr: "Envoyer un mail".to_owned(),
+        });
+        assert_eq!(spoken(Lang::Fr, &[mail]), format!("{said}, d'accord ?"));
     }
 
     #[test]

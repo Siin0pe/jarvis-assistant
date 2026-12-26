@@ -94,6 +94,7 @@ pub(crate) async fn setup_with_profiles<P: Profiles + 'static>(
                 untrusted_output: true,
                 live_data: false,
                 slow: None,
+                receipt: None,
                 label: None,
             }],
         })

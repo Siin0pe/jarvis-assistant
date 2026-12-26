@@ -355,6 +355,7 @@ impl ToolExecutor for GatedTool {
             }],
             outcome: ToolOutcome::Done,
             undo: None,
+            receipt: None,
             awaits: None,
         }
     }

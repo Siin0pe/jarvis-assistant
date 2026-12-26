@@ -13,7 +13,7 @@ use std::sync::{Arc, OnceLock, Weak};
 
 use async_trait::async_trait;
 use jarvis_protocol::{
-    Appearance, CORE_PLUGIN, CommandError, CoreSettings, CoreToolName, ModelProfileId,
+    Appearance, CORE_PLUGIN, CommandError, CoreSettings, CoreToolName, Lang, ModelProfileId,
     ShortcutAction, ToolCall, ToolCallId, ToolSpec, TurnId,
 };
 use serde::Deserialize;
@@ -169,6 +169,18 @@ pub(crate) fn is_settings_tool(call: &ToolCall) -> bool {
 /// Whether `call` is the core's `settings.set`.
 pub(crate) fn is_set(call: &ToolCall) -> bool {
     call.plugin_id.as_str() == CORE_PLUGIN && call.tool == SETTINGS_SET
+}
+
+/// What the user is told once `call`, a `settings.set`, has run; `None` for
+/// any other call.
+pub(crate) fn changed(call: &ToolCall, lang: Lang) -> Option<String> {
+    if !is_set(call) {
+        return None;
+    }
+    let change = change(&call.arguments).ok()?;
+    // The model's profile changes once the answer ends.
+    let later = matches!(change.value, NewValue::Profile(_));
+    Some(wording::changed(lang, change.setting, &change.after, later))
 }
 
 /// Whether the user must approve `call` on a card, this time: a

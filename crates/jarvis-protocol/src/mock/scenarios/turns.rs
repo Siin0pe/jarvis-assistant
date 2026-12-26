@@ -142,6 +142,7 @@ pub fn permission_ask() -> Vec<EventEnvelope> {
                         arguments: json!({ "path": "C:\\Users\\me\\Documents\\brouillon.docx" }),
                         label: "Restaurer brouillon.docx".into(),
                     }),
+                    receipt: Some("Supprimé : brouillon.docx".into()),
                     awaits: None,
                 },
                 duration_ms: None,

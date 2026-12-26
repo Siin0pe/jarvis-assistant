@@ -135,6 +135,17 @@ fn images_message(images: Vec<ToolContent>) -> Option<ChatMessage> {
     })
 }
 
+/// Why a call the gate gave no verdict on does not run.
+const NOT_REVIEWED: &str = "the call was not reviewed";
+
+/// The images of `result`, copied for the model.
+fn images_of(result: &ToolResult) -> impl Iterator<Item = ToolContent> {
+    let parts = result.content.iter();
+    parts
+        .filter(|part| matches!(part, ToolContent::Image { .. }))
+        .cloned()
+}
+
 /// Has the calls of one answer reviewed together, then runs the allowed
 /// ones in order, one at a time, and gives every result to the model. A
 /// call whose result is text from outside joins `untrusted_sources`, which
@@ -176,7 +187,8 @@ pub(super) async fn run_plan(
 
     let mut images = Vec::new();
     for (model_id, call) in calls {
-        let (result, duration) = match reviewed.iter().find(|review| review.call.id == call.id) {
+        let review = reviewed.iter().find(|review| review.call.id == call.id);
+        let (mut result, duration) = match review {
             Some(Reviewed {
                 call: allowed,
                 verdict: Verdict::Allow,
@@ -223,20 +235,19 @@ pub(super) async fn run_plan(
             }
             // Never run a call the gate did not see, and let the turn show
             // why.
-            None => {
-                let reason = "the call was not reviewed";
-                (refuse(&call, reason, cancel, events).await?, None)
-            }
+            None => (refuse(&call, NOT_REVIEWED, cancel, events).await?, None),
         };
+        let name = named.get(&call.id).or_else(|| plugins_off.get(&call.id));
+        // The model never reads it: it is the user's, whatever the answer says.
+        result.receipt = parts.gate.receipt(
+            review.map_or(&call, |review| &review.call),
+            result.outcome,
+            name.map(String::as_str),
+            turn.lang,
+        );
         ran = ran.max(Calls::of(result.outcome));
         let text = result_text(&result);
-        images.extend(
-            result
-                .content
-                .iter()
-                .filter(|part| matches!(part, ToolContent::Image { .. }))
-                .cloned(),
-        );
+        images.extend(images_of(&result));
         // The result moves into its event: only its images were copied.
         emit(events, cancel, EngineEvent::ToolResult { result, duration }).await?;
         messages.push(ChatMessage::Tool {

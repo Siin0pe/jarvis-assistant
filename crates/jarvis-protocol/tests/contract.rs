@@ -92,6 +92,7 @@ fn events_use_spec_names() {
                         arguments: json!({ "path": "a.txt" }),
                         label: "Restaurer a.txt".into(),
                     }),
+                    receipt: Some("Supprimé : a.txt".into()),
                     awaits: None,
                 },
                 duration_ms: Some(jarvis_protocol::Millis::new(1_200)),

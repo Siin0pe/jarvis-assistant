@@ -94,6 +94,7 @@ mod profile_add;
 mod profile_adoption;
 mod profile_install;
 mod profiles;
+mod receipts;
 mod recognition_choice;
 mod refused_call;
 mod sessions;

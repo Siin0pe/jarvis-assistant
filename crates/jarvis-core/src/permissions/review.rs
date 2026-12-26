@@ -8,7 +8,7 @@ use std::convert::Infallible;
 use async_trait::async_trait;
 use jarvis_protocol::{
     CallObject, Decision, Event, Lang, PlanId, PlannedCall, PluginId, ToolCall, ToolCallId,
-    ToolPlan, ToolPolicy, ToolRules, TurnId,
+    ToolOutcome, ToolPlan, ToolPolicy, ToolRules, TurnId,
 };
 use tokio::sync::watch;
 use tokio_util::sync::CancellationToken;
@@ -190,6 +190,16 @@ impl PlanGate for PermissionGate {
         self.inner.state.load().slow(call, lang)
     }
 
+    fn receipt(
+        &self,
+        call: &ToolCall,
+        outcome: ToolOutcome,
+        name: Option<&str>,
+        lang: Lang,
+    ) -> Option<String> {
+        self.inner.state.load().receipt(call, outcome, name, lang)
+    }
+
     fn never(&self, tool: &str) -> bool {
         self.inner.state.load().rules.refuses_tool(tool)
     }
@@ -222,7 +232,10 @@ impl PlanGate for PermissionGate {
 
     fn unregister(&self, plugin_id: &PluginId) {
         let Ok(()) = self.change(|state| {
-            state.policies.retain(|(plugin, _), _| plugin != plugin_id);
+            let left = state
+                .policies
+                .extract_if(|(plugin, _), _| plugin == plugin_id);
+            state.left.extend(left);
             Ok::<_, Infallible>(())
         });
         self.notify_changed();

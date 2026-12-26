@@ -163,7 +163,8 @@
           }
         ],
         "outcome": "refused",
-        "undo": null
+        "undo": null,
+        "receipt": "envoyer « Re: Devis » à paul@example.org"
       },
       "durationMs": null
     }

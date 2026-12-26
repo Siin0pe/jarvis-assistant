@@ -154,6 +154,7 @@ impl McpSession for FakeSession {
             }],
             outcome: ToolOutcome::Done,
             undo: None,
+            receipt: None,
             awaits: None,
         }
     }

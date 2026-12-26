@@ -9,7 +9,7 @@ use std::collections::HashMap;
 use async_trait::async_trait;
 use jarvis_protocol::{
     EngineError, Lang, McpSession, PluginEngineSpec, PluginId, PluginNoticeMessage, ProcessExit,
-    ToolCall, ToolCallId, ToolPolicy, ToolResult, ToolSpec, TurnId,
+    ToolCall, ToolCallId, ToolOutcome, ToolPolicy, ToolResult, ToolSpec, TurnId,
 };
 use serde_json::Value;
 use tokio::sync::{mpsc, watch};
@@ -201,6 +201,20 @@ pub trait PlanGate: Send + Sync {
     /// The sentence that says the wait of `call`, in `lang`, when its tool
     /// is slow (its manifest's `slow`, ADR-0108). By default, none.
     fn slow(&self, _call: &ToolCall, _lang: Lang) -> Option<String> {
+        None
+    }
+
+    /// What the user is told of `call`, which ended as `outcome`, in `lang`
+    /// (ADR-0132): what was done, else the step that was not; `name` is the
+    /// object it names by its id ([`PlanFacts::named`]). `None` for a call
+    /// that changes nothing. By default, none.
+    fn receipt(
+        &self,
+        _call: &ToolCall,
+        _outcome: ToolOutcome,
+        _name: Option<&str>,
+        _lang: Lang,
+    ) -> Option<String> {
         None
     }
 

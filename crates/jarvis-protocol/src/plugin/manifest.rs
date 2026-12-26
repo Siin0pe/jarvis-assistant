@@ -180,6 +180,16 @@ pub struct ToolPolicy {
     /// `{ en = "Delete {/path}", fr = "Supprimer {/path}" }`. It names what
     /// the step acts on, never an identifier the user did not choose.
     pub summary: Option<Localized>,
+    /// Template of the receipt the user reads once the tool has succeeded,
+    /// in each language, with arguments in braces as in `summary`: what was
+    /// done, in the past, for example
+    /// `{ en = "Reminder cancelled", fr = "Rappel annulé" }`. The core adds
+    /// the name of an object the call names by its id (ADR-0132). Only for a
+    /// tool that changes something (`changes`); without it, the receipt
+    /// says the summary is done.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub receipt: Option<Localized>,
     /// The tool's short name in each language, for the activity, for
     /// example `{ en = "Search the web", fr = "Chercher sur le web" }`.
     /// Without it the activity shows the summary, else the tool's name.
@@ -351,6 +361,13 @@ pub enum ManifestError {
     /// A summary template whose braces do not hold a JSON pointer.
     #[error("summary {0:?}: write arguments as {{/pointer}}")]
     BadSummary(String),
+    /// A receipt template left blank, or whose braces do not hold a JSON
+    /// pointer.
+    #[error("receipt {0:?}: write arguments as {{/pointer}}")]
+    BadReceipt(String),
+    /// A receipt on a tool that changes nothing: it has nothing to tell.
+    #[error("tool {0} changes nothing and cannot have a receipt")]
+    ReceiptWithoutChange(String),
     /// A tool that only reads (`access = "reads"` or `"readsShallow"`) and
     /// needs confirmation.
     #[error("tool {0} only reads and cannot need confirmation")]

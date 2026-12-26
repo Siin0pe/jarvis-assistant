@@ -1,0 +1,299 @@
+use jarvis_protocol::{CORE_PLUGIN, Localized, ToolConfirmation};
+use serde_json::json;
+
+use super::*;
+use crate::permissions::assess::core_policy;
+use crate::permissions::test_support::call;
+use ToolOutcome::{Done, Failed, Refused};
+
+/// `reminders.cancel` as its manifest describes it.
+fn cancel() -> ToolRules {
+    ToolRules {
+        effect: ToolEffect::Changes {
+            confirm: None,
+            receipt: Some(Localized {
+                en: "Reminder cancelled".to_owned(),
+                fr: "Rappel annulé".to_owned(),
+            }),
+        },
+        summary: None,
+        label: Some(ToolLabel {
+            en: "Cancel a reminder".to_owned(),
+            fr: "Annuler un rappel".to_owned(),
+        }),
+        paths: Vec::new(),
+        ids: vec!["/id".to_owned()],
+        always_allow_by: None,
+        untrusted_output: false,
+        live_data: false,
+    }
+}
+
+/// A `reminders.cancel` whose card named the reminder.
+fn reviewed() -> ToolCall {
+    ToolCall {
+        summary: Some("Annuler un rappel : « garage »".to_owned()),
+        ..call("jarvis.reminders", "reminders.cancel")
+    }
+}
+
+#[test]
+fn a_success_says_what_was_done_and_to_what() {
+    let said = |name, lang| receipt(&reviewed(), &cancel(), Done, name, lang);
+    assert_eq!(
+        said(Some("garage"), Lang::Fr).as_deref(),
+        Some("Rappel annulé : « garage »")
+    );
+    assert_eq!(
+        said(Some("garage"), Lang::En).as_deref(),
+        Some("Reminder cancelled: “garage”")
+    );
+    assert_eq!(said(None, Lang::Fr).as_deref(), Some("Rappel annulé"));
+}
+
+#[test]
+fn a_failure_or_a_refusal_names_the_step_never_what_was_done() {
+    for outcome in [Failed, Refused] {
+        assert_eq!(
+            receipt(&reviewed(), &cancel(), outcome, Some("garage"), Lang::Fr).as_deref(),
+            Some("Annuler un rappel : « garage »"),
+            "{outcome:?}"
+        );
+    }
+}
+
+#[test]
+fn a_tool_that_changes_nothing_has_no_receipt() {
+    for effect in [
+        ToolEffect::Reads { slow: None },
+        ToolEffect::ReadsShallow { slow: None },
+        ToolEffect::ChangesNothing,
+    ] {
+        let rules = ToolRules { effect, ..cancel() };
+        for outcome in [Done, Failed, Refused] {
+            assert_eq!(receipt(&reviewed(), &rules, outcome, None, Lang::Fr), None);
+        }
+    }
+}
+
+#[test]
+fn a_tool_with_no_receipt_of_its_own_says_its_step_and_never_its_name() {
+    let mut rules = cancel();
+    rules.effect = ToolEffect::Changes {
+        confirm: None,
+        receipt: None,
+    };
+    let said = |call: &ToolCall, rules: &ToolRules| {
+        receipt(call, rules, Done, None, Lang::Fr).expect("a receipt")
+    };
+    assert_eq!(
+        said(&reviewed(), &rules),
+        "Fait : Annuler un rappel : « garage »"
+    );
+    // The gate's summary of a tool with no template is the tool's name.
+    let named = ToolCall {
+        summary: Some("reminders.cancel".to_owned()),
+        ..reviewed()
+    };
+    assert_eq!(said(&named, &rules), "Fait : Annuler un rappel");
+    rules.label = None;
+    assert_eq!(said(&named, &rules), "Fait : Une action");
+}
+
+#[test]
+fn a_file_is_said_by_its_name() {
+    let mut rules = cancel();
+    rules.paths = vec!["/path".to_owned()];
+    rules.effect = ToolEffect::Changes {
+        confirm: None,
+        receipt: Some(Localized {
+            en: "Deleted: {/path}".to_owned(),
+            fr: "Supprimé : {/path}".to_owned(),
+        }),
+    };
+    let mut deleted = call("jarvis.files", "files.delete");
+    deleted.arguments = json!({ "path": r"C:\Users\me\Documents\a.txt" });
+    assert_eq!(
+        receipt(&deleted, &rules, Done, None, Lang::Fr).as_deref(),
+        Some("Supprimé : a.txt")
+    );
+}
+
+#[test]
+fn each_core_tool_that_changes_something_words_its_receipt() {
+    for (tool, arguments, said) in [
+        (
+            "memory.remember",
+            json!({ "text": "Je préfère le thé" }),
+            "Retenu : « Je préfère le thé »",
+        ),
+        (
+            "plugins.enable",
+            json!({ "plugin": "Fichiers" }),
+            "Fonction activée",
+        ),
+        (
+            "connections.add",
+            json!({ "url": "https://mcp.example.com/mcp" }),
+            "Connexion ajoutée : mcp.example.com",
+        ),
+        (
+            "connections.link",
+            json!({ "account": "gmail" }),
+            "Compte lié : Gmail",
+        ),
+        (
+            "settings.set",
+            json!({ "key": "language", "value": "en" }),
+            "Réglage en place, langue des réponses : anglais",
+        ),
+    ] {
+        let mut asked = call(CORE_PLUGIN, tool);
+        asked.arguments = arguments;
+        let rules = core_policy(tool).expect(tool);
+        assert_eq!(
+            receipt(&asked, &rules, Done, None, Lang::Fr).as_deref(),
+            Some(said)
+        );
+    }
+}
+
+#[test]
+fn a_refused_connection_says_a_short_step_not_its_card() {
+    let mut added = call(CORE_PLUGIN, "connections.add");
+    added.arguments = json!({ "url": "https://mcp.example.com/mcp" });
+    added.summary = Some("Ajouter la connexion mcp.example.com. Elle pourra lire.".to_owned());
+    let rules = core_policy("connections.add").expect("a policy");
+    assert_eq!(
+        receipt(&added, &rules, Refused, None, Lang::Fr).as_deref(),
+        Some("Ajouter la connexion mcp.example.com")
+    );
+}
+
+#[test]
+fn a_refused_plugin_is_said_by_its_name() {
+    let rules = core_policy("plugins.enable").expect("a policy");
+    let mut enable = call(CORE_PLUGIN, "plugins.enable");
+    enable.arguments = json!({ "plugin": "jarvis.files" });
+    let said = receipt(&enable, &rules, Refused, Some("Fichiers"), Lang::Fr).expect("a receipt");
+    assert!(said.ends_with(" : « Fichiers »"), "{said}");
+    assert!(!said.contains("jarvis.files"), "{said}");
+}
+
+#[test]
+fn an_account_is_named_whether_it_was_linked_or_not() {
+    let rules = core_policy("connections.link").expect("a policy");
+    let mut link = call(CORE_PLUGIN, "connections.link");
+    // The card's words, which are not the receipt's.
+    link.summary = Some("Lier ton agenda Google".to_owned());
+    link.arguments = json!({ "account": "google_calendar" });
+    for (outcome, lang, said) in [
+        (Done, Lang::Fr, "Compte lié : Google Agenda"),
+        (Done, Lang::En, "Account linked: Google Calendar"),
+        (Refused, Lang::Fr, "Lier Google Agenda"),
+        (Failed, Lang::En, "Link Google Calendar"),
+    ] {
+        assert_eq!(
+            receipt(&link, &rules, outcome, None, lang).as_deref(),
+            Some(said)
+        );
+    }
+}
+
+#[test]
+fn a_model_that_changes_after_the_answer_is_only_asked_for() {
+    let mut asked = call(CORE_PLUGIN, "settings.set");
+    asked.arguments = json!({ "key": "profile", "value": "qwen" });
+    let rules = core_policy("settings.set").expect("a policy");
+    let said = receipt(&asked, &rules, Done, None, Lang::Fr).expect("a receipt");
+    assert!(said.starts_with("Réglage demandé, "), "{said}");
+}
+
+#[test]
+fn a_step_that_failed_shows_a_file_by_its_name() {
+    let mut rules = cancel();
+    rules.ids = Vec::new();
+    rules.paths = vec!["/path".to_owned()];
+    rules.summary = Some(Localized {
+        en: "Write {/path}".to_owned(),
+        fr: "Écrire {/path}".to_owned(),
+    });
+    let mut written = call("jarvis.files", "files.write");
+    written.arguments = json!({ "path": "/home/me/Documents/notes.txt" });
+    written.summary = Some("Écrire /home/me/Documents/notes.txt".to_owned());
+    assert_eq!(
+        receipt(&written, &rules, Failed, None, Lang::Fr).as_deref(),
+        Some("Écrire notes.txt")
+    );
+}
+
+#[test]
+fn a_connection_never_shows_its_tools_name() {
+    let said = |tool: &str, confirm, words: Option<&str>, to, outcome| {
+        let rules = ToolRules {
+            effect: ToolEffect::Changes {
+                confirm: Some(ToolConfirmation {
+                    reason: confirm,
+                    when: None,
+                }),
+                receipt: words.map(|fr| Localized {
+                    en: "Done".to_owned(),
+                    fr: fr.to_owned(),
+                }),
+            },
+            label: None,
+            ..cancel()
+        };
+        let mut online = call(&format!("{CONNECTION_OWNER_PREFIX}mail"), tool);
+        online.summary = Some(format!("Utiliser « {tool} » en ligne"));
+        online.arguments = json!({ "to": to });
+        receipt(&online, &rules, outcome, None, Lang::Fr)
+    };
+    let (service, sends) = (
+        PermissionReason::OnlineService,
+        PermissionReason::OnlineIrreversible,
+    );
+    let paul = || json!(["paul@example.com"]);
+    // A lookup Jarvis knows, whatever became of it.
+    for outcome in [Done, Failed, Refused] {
+        assert_eq!(said("search_threads", service, None, paul(), outcome), None);
+    }
+    for (tool, confirm, to, outcome, shown) in [
+        ("create_draft", service, paul(), Done, "Brouillon créé"),
+        (
+            "create_draft",
+            service,
+            paul(),
+            Failed,
+            "Une action en ligne",
+        ),
+        (
+            "send_message",
+            sends,
+            paul(),
+            Done,
+            "Fait : Envoyer un mail à paul@example.com",
+        ),
+        (
+            "send_message",
+            sends,
+            paul(),
+            Failed,
+            "Envoyer un mail à paul@example.com",
+        ),
+        ("delete_event", sends, json!([]), Done, "Brouillon créé"),
+        (
+            "delete_event",
+            sends,
+            json!([]),
+            Refused,
+            "Une action en ligne",
+        ),
+    ] {
+        assert_eq!(
+            said(tool, confirm, Some("Brouillon créé"), to, outcome).as_deref(),
+            Some(shown),
+            "{tool} {outcome:?}"
+        );
+    }
+}

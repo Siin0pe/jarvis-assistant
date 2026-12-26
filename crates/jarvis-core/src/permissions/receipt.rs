@@ -1,0 +1,115 @@
+//! What the user is told of a call that changes something, once it ended
+//! (ADR-0132): « Rappel annulé : « appeler le garage » ». The words come from
+//! the tool's declaration and the call the gate reviewed, never from the
+//! model's answer, so they hold when the answer is wrong.
+
+use jarvis_protocol::{
+    CONNECTION_OWNER_PREFIX, Lang, PermissionReason, ToolCall, ToolEffect, ToolLabel, ToolOutcome,
+    ToolRules,
+};
+
+use super::assess::brief;
+use super::{named_card, sending_card};
+use crate::{account_tool, connections_tool, settings_tool};
+
+/// The receipt of `call`, which ended as `outcome`, in `lang`: what was done,
+/// else the step that was not. `name` is the object the call names by its id
+/// alone, when a listing gave it. `None` for a tool that changes nothing, and
+/// for a lookup of a connection Jarvis knows.
+pub(super) fn receipt(
+    call: &ToolCall,
+    rules: &ToolRules,
+    outcome: ToolOutcome,
+    name: Option<&str>,
+    lang: Lang,
+) -> Option<String> {
+    let ToolEffect::Changes { receipt, confirm } = &rules.effect else {
+        return None;
+    };
+    let done = outcome == ToolOutcome::Done;
+    let online = call.plugin_id.as_str().starts_with(CONNECTION_OWNER_PREFIX);
+    let sends = confirm
+        .as_ref()
+        .is_some_and(|confirm| confirm.reason == PermissionReason::OnlineIrreversible);
+    // A lookup of a server Jarvis knows (`connections/words.rs`).
+    if online && receipt.is_none() {
+        return None;
+    }
+    let connection = connections_tool::receipt(call, done, lang)
+        .or_else(|| account_tool::receipt(call, done, lang));
+    if let Some(said) = connection {
+        return Some(said);
+    }
+    // A mail names who gets it, as its card did.
+    let mail = sends.then(|| sending_card::mail_of(call, lang)).flatten();
+    if let Some(mail) = mail {
+        return Some(if done { finished(&mail, lang) } else { mail });
+    }
+    let step = step(call, rules, name, lang);
+    if !done {
+        return Some(step);
+    }
+    if let Some(template) = receipt {
+        let mut said = brief(template.get(lang), &call.arguments, &rules.paths);
+        if let Some(name) = name {
+            said.push_str(&named_card::quoted(name, lang));
+        }
+        return Some(said);
+    }
+    Some(settings_tool::changed(call, lang).unwrap_or_else(|| finished(&step, lang)))
+}
+
+/// `step`, once done, for a call with no receipt of its own.
+fn finished(step: &str, lang: Lang) -> String {
+    match lang {
+        Lang::Fr => format!("Fait : {step}"),
+        Lang::En => format!("Done: {step}"),
+    }
+}
+
+/// The step as its card names it, a file by its name, else the tool's label,
+/// else words: never the tool's name, which means nothing to the user.
+fn step(call: &ToolCall, rules: &ToolRules, name: Option<&str>, lang: Lang) -> String {
+    // The object is given by a value the user may not know, a plugin's
+    // identifier (`plugins.enable`): its name says it, not the summary.
+    if let (Some(name), Some(label), true) = (name, &rules.label, rules.ids.is_empty()) {
+        return format!(
+            "{}{}",
+            labelled(label, lang),
+            named_card::quoted(name, lang)
+        );
+    }
+    if let Some(template) = &rules.summary {
+        let mut step = brief(template.get(lang), &call.arguments, &rules.paths);
+        if let Some(name) = name {
+            step.push_str(&named_card::quoted(name, lang));
+        }
+        return step;
+    }
+    let online = call.plugin_id.as_str().starts_with(CONNECTION_OWNER_PREFIX);
+    // A connection's card may name the tool.
+    if let Some(summary) = call
+        .summary
+        .as_ref()
+        .filter(|said| !online && **said != call.tool)
+    {
+        return summary.clone();
+    }
+    match (&rules.label, lang) {
+        (Some(label), _) => labelled(label, lang).to_owned(),
+        (None, Lang::Fr) if online => "Une action en ligne".to_owned(),
+        (None, Lang::En) if online => "An action online".to_owned(),
+        (None, Lang::Fr) => "Une action".to_owned(),
+        (None, Lang::En) => "An action".to_owned(),
+    }
+}
+
+fn labelled(label: &ToolLabel, lang: Lang) -> &str {
+    match lang {
+        Lang::Fr => &label.fr,
+        Lang::En => &label.en,
+    }
+}
+
+#[cfg(test)]
+mod tests;

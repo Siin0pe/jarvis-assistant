@@ -116,6 +116,7 @@ pub(crate) fn tool_result(call_id: &ToolCallId, result: CallToolResult) -> ToolR
         content,
         outcome,
         undo: None,
+        receipt: None,
         awaits,
     }
 }
@@ -141,6 +142,7 @@ pub(crate) fn error_result(call_id: &ToolCallId, text: impl Into<String>) -> Too
         content: vec![ToolContent::Text { text: text.into() }],
         outcome: ToolOutcome::Failed,
         undo: None,
+        receipt: None,
         awaits: None,
     }
 }

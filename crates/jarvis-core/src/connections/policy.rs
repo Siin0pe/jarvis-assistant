@@ -7,7 +7,9 @@
 //! says it sends or deletes is asked each time (ADR-0122): a name can only
 //! make a tool asked more, never less.
 
-use jarvis_protocol::{PermissionReason, ToolAccess, ToolPolicy, ToolSpec};
+use jarvis_protocol::{CatalogueId, PermissionReason, ToolAccess, ToolPolicy, ToolSpec};
+
+use super::words::{self, Words};
 
 /// The words of a tool that cannot be taken back, exposes data to others,
 /// writes a formula, which can call an address on the internet, or replaces
@@ -27,8 +29,10 @@ pub(super) fn reason(tool: &str) -> PermissionReason {
     }
 }
 
-/// The gate's metadata for `spec`, a tool of a connection's server.
-pub(super) fn for_tool(spec: &ToolSpec) -> ToolPolicy {
+/// The gate's metadata for `spec`, a tool of a connection's server: the
+/// catalogue's `server`, or another one. Only its words depend on it.
+pub(super) fn for_tool(server: Option<CatalogueId>, spec: &ToolSpec) -> ToolPolicy {
+    let Words { label, receipt } = words::of(server, &spec.name);
     ToolPolicy {
         ids: Vec::new(),
         name: spec.name.clone(),
@@ -36,12 +40,13 @@ pub(super) fn for_tool(spec: &ToolSpec) -> ToolPolicy {
         confirm_when: None,
         access: ToolAccess::Changes,
         summary: None,
-        label: None,
+        label,
         paths: Vec::new(),
         always_allow_by: None,
         untrusted_output: true,
         live_data: false,
         slow: None,
+        receipt,
     }
 }
 
@@ -56,10 +61,29 @@ mod tests {
             description: "Creates an event.".to_owned(),
             input_schema: serde_json::json!({ "type": "object" }),
         };
-        let policy = for_tool(&spec);
+        let policy = for_tool(None, &spec);
         assert_eq!(policy.confirm, Some(PermissionReason::OnlineService));
         assert!(!policy.access.reads_only());
         assert!(policy.untrusted_output);
+    }
+
+    #[test]
+    fn a_lookup_jarvis_knows_is_judged_as_any_other_tool() {
+        let spec = ToolSpec {
+            name: "search_threads".to_owned(),
+            description: "Searches.".to_owned(),
+            input_schema: serde_json::json!({ "type": "object" }),
+        };
+        let known = for_tool(Some(CatalogueId::Gmail), &spec);
+        let other = for_tool(None, &spec);
+        assert_eq!(known.receipt, None);
+        assert_eq!(
+            ToolPolicy {
+                receipt: other.receipt.clone(),
+                ..known
+            },
+            other
+        );
     }
 
     #[test]

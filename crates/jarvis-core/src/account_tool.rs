@@ -90,6 +90,36 @@ pub(crate) fn account(call: &ToolCall) -> Result<CatalogueId, String> {
         .map_err(|err| format!("connections.link takes one account it lists: {err}"))
 }
 
+/// What the user is told of `call`, a `connections.link`: the account linked
+/// when it is `done`, else the step that was not. `None` for any other call,
+/// and for an account Jarvis does not know.
+pub(crate) fn receipt(call: &ToolCall, done: bool, lang: Lang) -> Option<String> {
+    if !is_link(call) {
+        return None;
+    }
+    let name = account_name(account(call).ok()?, lang);
+    Some(match (done, lang) {
+        (true, Lang::Fr) => format!("Compte lié : {name}"),
+        (true, Lang::En) => format!("Account linked: {name}"),
+        (false, Lang::Fr) => format!("Lier {name}"),
+        (false, Lang::En) => format!("Link {name}"),
+    })
+}
+
+/// The name of `account` for the user: in French, the one its entry of the
+/// catalogue has, which a test of `connections/catalogue.rs` holds.
+pub(crate) const fn account_name(account: CatalogueId, lang: Lang) -> &'static str {
+    match (account, lang) {
+        (CatalogueId::Gmail, _) => "Gmail",
+        (CatalogueId::GoogleCalendar, Lang::Fr) => "Google Agenda",
+        (CatalogueId::GoogleCalendar, Lang::En) => "Google Calendar",
+        (CatalogueId::GoogleDrive, _) => "Google Drive",
+        (CatalogueId::GoogleSheets, _) => "Google Sheets",
+        (CatalogueId::GoogleDocs, _) => "Google Docs",
+        (CatalogueId::GoogleSlides, _) => "Google Slides",
+    }
+}
+
 /// Whether the arguments of `call` can be read.
 ///
 /// # Errors

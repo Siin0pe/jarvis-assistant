@@ -22,19 +22,19 @@ tools = [
   { name = "docx.read", label = { en = "Read a Word document", fr = "Lire un document Word" }, access = "reads", untrustedOutput = true, summary = { en = "Read {/document}", fr = "Lire {/document}" } },
   # A write asks on a card by default: a model does not rewrite a document
   # without the user's « oui ».
-  { name = "docx.edit", label = { en = "Edit a Word document", fr = "Modifier un document Word" }, confirm = "edit_document", summary = { en = "Edit {/document}", fr = "Modifier {/document}" } },
+  { name = "docx.edit", label = { en = "Edit a Word document", fr = "Modifier un document Word" }, confirm = "edit_document", summary = { en = "Edit {/document}", fr = "Modifier {/document}" }, receipt = { en = "Word document edited: {/document}", fr = "Document Word modifié : {/document}" } },
   # A file that is not open: its `path` is declared, so the gate canonicalizes
   # it and applies the protected folders before the plugin sees it (ADR-0065).
   { name = "docx.read_file", label = { en = "Read a Word file", fr = "Lire un fichier Word" }, access = "reads", untrustedOutput = true, paths = ["/path"], summary = { en = "Read {/path}", fr = "Lire {/path}" } },
-  { name = "docx.edit_file", label = { en = "Edit a Word file", fr = "Modifier un fichier Word" }, confirm = "edit_document", paths = ["/path"], summary = { en = "Edit {/path}", fr = "Modifier {/path}" } },
+  { name = "docx.edit_file", label = { en = "Edit a Word file", fr = "Modifier un fichier Word" }, confirm = "edit_document", paths = ["/path"], summary = { en = "Edit {/path}", fr = "Modifier {/path}" }, receipt = { en = "Word file edited: {/path}", fr = "Fichier Word modifié : {/path}" } },
   { name = "pptx.read", label = { en = "Read a PowerPoint presentation", fr = "Lire une présentation PowerPoint" }, access = "reads", untrustedOutput = true, summary = { en = "Read {/document}", fr = "Lire {/document}" } },
-  { name = "pptx.edit", label = { en = "Edit a PowerPoint slide", fr = "Modifier une diapositive PowerPoint" }, confirm = "edit_document", summary = { en = "Edit {/document}", fr = "Modifier {/document}" } },
+  { name = "pptx.edit", label = { en = "Edit a PowerPoint slide", fr = "Modifier une diapositive PowerPoint" }, confirm = "edit_document", summary = { en = "Edit {/document}", fr = "Modifier {/document}" }, receipt = { en = "PowerPoint slide edited: {/document}", fr = "Diapositive PowerPoint modifiée : {/document}" } },
   { name = "xlsx.read", label = { en = "Read an Excel workbook", fr = "Lire un classeur Excel" }, access = "reads", untrustedOutput = true, summary = { en = "Read {/document}", fr = "Lire {/document}" } },
-  { name = "xlsx.write", label = { en = "Write an Excel cell", fr = "Écrire une cellule Excel" }, confirm = "edit_document", summary = { en = "Write in {/document}", fr = "Écrire dans {/document}" } },
+  { name = "xlsx.write", label = { en = "Write an Excel cell", fr = "Écrire une cellule Excel" }, confirm = "edit_document", summary = { en = "Write in {/document}", fr = "Écrire dans {/document}" }, receipt = { en = "Excel cell written: {/document}", fr = "Cellule Excel écrite : {/document}" } },
   # An Excel or a PowerPoint file that is not open, reached by its path as a
   # Word one is.
   { name = "xlsx.read_file", label = { en = "Read an Excel file", fr = "Lire un fichier Excel" }, access = "reads", untrustedOutput = true, paths = ["/path"], summary = { en = "Read {/path}", fr = "Lire {/path}" } },
-  { name = "xlsx.write_file", label = { en = "Write in an Excel file", fr = "Écrire dans un fichier Excel" }, confirm = "edit_document", paths = ["/path"], summary = { en = "Write in {/path}", fr = "Écrire dans {/path}" } },
+  { name = "xlsx.write_file", label = { en = "Write in an Excel file", fr = "Écrire dans un fichier Excel" }, confirm = "edit_document", paths = ["/path"], summary = { en = "Write in {/path}", fr = "Écrire dans {/path}" }, receipt = { en = "Excel file edited: {/path}", fr = "Fichier Excel modifié : {/path}" } },
   { name = "pptx.read_file", label = { en = "Read a PowerPoint file", fr = "Lire un fichier PowerPoint" }, access = "reads", untrustedOutput = true, paths = ["/path"], summary = { en = "Read {/path}", fr = "Lire {/path}" } },
-  { name = "pptx.edit_file", label = { en = "Edit a PowerPoint file", fr = "Modifier un fichier PowerPoint" }, confirm = "edit_document", paths = ["/path"], summary = { en = "Edit {/path}", fr = "Modifier {/path}" } },
+  { name = "pptx.edit_file", label = { en = "Edit a PowerPoint file", fr = "Modifier un fichier PowerPoint" }, confirm = "edit_document", paths = ["/path"], summary = { en = "Edit {/path}", fr = "Modifier {/path}" }, receipt = { en = "PowerPoint file edited: {/path}", fr = "Fichier PowerPoint modifié : {/path}" } },
 ]

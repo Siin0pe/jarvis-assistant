@@ -12,8 +12,8 @@ use jarvis_protocol::{
 use tokio_util::sync::CancellationToken;
 use tracing::Instrument;
 
-use super::policy;
 use super::state::{Inner, Run};
+use super::{catalogue, policy};
 
 /// How long reaching a connection's server and listing its tools may take:
 /// 30 s, a plugin server's start (spec §6.4). The sign-in in the browser is
@@ -82,7 +82,12 @@ async fn run(
             confirm: Some(policy::reason(&spec.name)),
         })
         .collect();
-    let policies = session.tools().iter().map(policy::for_tool).collect();
+    let server = catalogue::server(&connection.url);
+    let policies = session
+        .tools()
+        .iter()
+        .map(|spec| policy::for_tool(server, spec))
+        .collect();
     let owner = id.owner();
     let attached = inner
         .servers

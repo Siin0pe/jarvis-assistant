@@ -132,6 +132,11 @@ pub(crate) fn returns(text: &str) -> Behavior {
     }])
 }
 
+/// A tool failing with `error`.
+pub(crate) fn fails(error: &str) -> Behavior {
+    Behavior::Fails(error.to_owned())
+}
+
 #[async_trait]
 impl ToolExecutor for FakeTools {
     async fn tools(&self) -> Vec<RegisteredTool> {
@@ -165,6 +170,7 @@ impl ToolExecutor for FakeTools {
                 content,
                 outcome: ToolOutcome::Done,
                 undo: None,
+                receipt: None,
                 awaits: None,
             },
             Behavior::Takes(duration, content) => {
@@ -174,6 +180,7 @@ impl ToolExecutor for FakeTools {
                     content,
                     outcome: ToolOutcome::Done,
                     undo: None,
+                    receipt: None,
                     awaits: None,
                 }
             }
@@ -185,12 +192,14 @@ impl ToolExecutor for FakeTools {
                 outcome: ToolOutcome::Done,
                 undo: None,
                 awaits: Some(awaits),
+                receipt: None,
             },
             Behavior::Fails(message) => ToolResult {
                 call_id: call.id.clone(),
                 content: vec![ToolContent::Text { text: message }],
                 outcome: ToolOutcome::Failed,
                 undo: None,
+                receipt: None,
                 awaits: None,
             },
             Behavior::Hangs => std::future::pending().await,
@@ -289,6 +298,18 @@ impl PlanGate for FakeGate {
                 Reviewed { call, verdict }
             })
             .collect()
+    }
+
+    /// Only for a refused change, as the real gate gives one.
+    fn receipt(
+        &self,
+        call: &ToolCall,
+        outcome: ToolOutcome,
+        _name: Option<&str>,
+        _lang: Lang,
+    ) -> Option<String> {
+        (outcome == ToolOutcome::Refused && !self.changes_nothing(call))
+            .then(|| "Une action".to_owned())
     }
 
     async fn unseen(&self, call: ToolCall, _lang: Lang) -> Option<ToolCall> {

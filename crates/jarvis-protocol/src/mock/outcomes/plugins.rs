@@ -30,6 +30,7 @@ fn tool(name: &str, fr: &str, access: ToolAccess, confirm: Option<PermissionReas
         untrusted_output: false,
         live_data: false,
         slow: None,
+        receipt: None,
     }
 }
 
