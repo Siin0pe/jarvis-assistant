@@ -77,3 +77,38 @@ async fn a_setting_the_user_asks_about_is_named_in_its_sentence_and_offers_no_al
         "Changer un réglage, thème : clair (avant : sombre)"
     );
 }
+
+#[tokio::test]
+async fn a_view_asked_for_as_a_display_mode_is_worded_as_what_it_does() {
+    for (lang, value, summary, announcement) in [
+        (
+            Lang::Fr,
+            "\"orb\"",
+            "Afficher l'orbe",
+            "Je vais afficher l'orbe, d'accord ?",
+        ),
+        (
+            Lang::Fr,
+            "\"maximized\"",
+            "Afficher la grande fenêtre",
+            "Je vais afficher la grande fenêtre, d'accord ?",
+        ),
+        (
+            Lang::En,
+            "\"orb\"",
+            "Show the orb",
+            "I will show the orb, all right?",
+        ),
+        (
+            Lang::En,
+            "\"maximized\"",
+            "Show the large window",
+            "I will show the large window, all right?",
+        ),
+    ] {
+        let plan = card(lang, asking(&["settings.set"]), "displayMode", value).await;
+        assert_eq!(plan.calls[0].summary, summary);
+        assert_eq!(plan.calls[0].call.summary.as_deref(), Some(summary));
+        assert_eq!(plan.announcement, announcement);
+    }
+}

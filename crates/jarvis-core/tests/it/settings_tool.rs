@@ -148,6 +148,8 @@ async fn a_view_asked_for_as_a_display_mode_opens_and_keeps_the_mode() {
             set("displayMode", "\"windowed\""),
             set("displayMode", "\"orb\""),
             set("displayMode", "\"maximized\""),
+            set("displayMode", "\"fullscreen\""),
+            set("displayMode", "\"maximized\""),
             says(&["Voilà."]),
         ],
         settings(),
@@ -156,7 +158,7 @@ async fn a_view_asked_for_as_a_display_mode_opens_and_keeps_the_mode() {
     .await;
     let seen = run(&mut s, "redeviens tout petit").await;
 
-    // One change of the mode, and each view opened once.
+    // Two changes of the mode, none by a view.
     assert_eq!(
         displayed(&seen),
         [
@@ -164,13 +166,16 @@ async fn a_view_asked_for_as_a_display_mode_opens_and_keeps_the_mode() {
             Err(HudView::Fullscreen),
             Err(HudView::Orb),
             Err(HudView::Fullscreen),
+            Ok(DisplayMode::Fullscreen),
+            Err(HudView::Fullscreen),
+            Err(HudView::Fullscreen),
         ]
     );
     assert_eq!(
         s.orchestrator.settings().display.mode,
-        DisplayMode::Windowed
+        DisplayMode::Fullscreen
     );
-    assert_eq!(notices(&seen).len(), 1, "{seen:?}");
+    assert_eq!(notices(&seen).len(), 2, "{seen:?}");
     let results = results(&s.model);
     assert_eq!(
         results[1],
@@ -180,6 +185,7 @@ async fn a_view_asked_for_as_a_display_mode_opens_and_keeps_the_mode() {
         results[2].contains("in windowed mode, not full screen"),
         "{results:?}"
     );
+    assert!(results[4].contains("in full screen."), "{results:?}");
 }
 
 #[tokio::test]

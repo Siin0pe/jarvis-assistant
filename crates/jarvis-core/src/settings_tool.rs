@@ -37,7 +37,8 @@ pub(crate) struct Change {
     pub(crate) setting: &'static Setting,
     /// What it becomes.
     pub(crate) value: NewValue,
-    /// The same, as the tools write it.
+    /// The same, as the tools write it; for a [`NewValue::View`], the word
+    /// the model wrote, which the setting never becomes.
     pub(crate) after: Value,
 }
 
@@ -124,8 +125,9 @@ fn new_value(setting: &Setting, value: &Value) -> Result<NewValue, serde_json::E
     })
 }
 
-/// The view the model means by a `displayMode` that is none: measured with
-/// the real model, asked for the small bubble or for a larger window.
+/// The view the model means by a `displayMode` that is none: a small
+/// model writes these by itself when asked for the small bubble or for a
+/// larger window (ADR-0136).
 fn view_as_mode(value: &Value) -> Option<HudView> {
     match value.as_str()? {
         "orb" => Some(HudView::Orb),

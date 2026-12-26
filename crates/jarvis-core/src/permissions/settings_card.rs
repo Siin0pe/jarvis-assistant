@@ -29,5 +29,5 @@ fn question(lang: Lang, planned: &PlannedCall, facts: &PlanFacts<'_>) -> Option<
     }
     let change = settings_tool::change(&planned.call.arguments).ok()?;
     let now = facts.settings_now.get(&planned.call.id);
-    Some(wording::question(lang, change.setting, &change.after, now))
+    Some(wording::question(lang, &change, now))
 }
