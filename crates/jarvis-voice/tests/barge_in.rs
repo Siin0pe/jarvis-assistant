@@ -65,7 +65,7 @@ impl VoiceParts for Watched {
         let mut listening = self.parts.listening(recognition)?;
         let judged = Arc::clone(&self.judged);
         listening.recognizer = listening.recognizer.map(|load| {
-            Box::new(move || {
+            Box::new(move || -> Result<Box<dyn SttEngine>, SttError> {
                 let engine = load()?;
                 Ok(Box::new(Engine { engine, judged }) as Box<dyn SttEngine>)
             }) as jarvis_voice::LoadRecognizer
