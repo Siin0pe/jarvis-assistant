@@ -155,6 +155,11 @@ async fn a_thread_holds_its_first_mail_and_the_replies() {
     let mut uids = session.thread("INBOX", "root@x").await.unwrap();
     uids.sort_unstable();
     assert_eq!(uids, [3, 5]);
+    // A piece of an id is not that id, and one outside ASCII finds nothing.
+    for root in ["x", ".", "réunion@x"] {
+        let found = session.thread("INBOX", root).await.unwrap();
+        assert!(found.is_empty(), "{root}: {found:?}");
+    }
 }
 
 #[tokio::test]
@@ -170,6 +175,27 @@ async fn reading_sends_no_command_that_changes_the_mailbox() {
     for refused in ["SELECT", "STORE", "EXPUNGE", "DELETE", "COPY", "MOVE"] {
         assert!(!log.contains(refused), "{refused} in {log}");
     }
+}
+
+#[tokio::test]
+async fn a_command_answered_without_end_is_refused() {
+    let (client, server) = tokio::io::duplex(1 << 16);
+    let (mut read, mut write) = tokio::io::split(server);
+    tokio::spawn(async move {
+        write.write_all(b"* OK ready\r\n").await.unwrap();
+        let mut command = [0; 64];
+        let _read = read.read(&mut command).await.unwrap();
+        let text = "x".repeat(1_000_000);
+        let one = format!("* 1 FETCH (BODY[] {{{}}}\r\n{text})\r\n", text.len());
+        // The client hangs up once it has had enough.
+        while write.write_all(one.as_bytes()).await.is_ok() {}
+    });
+    let login = ImapSession::login(client, &account("s3cret")).await;
+    assert!(
+        matches!(login, Err(MailError::Protocol)),
+        "{:?}",
+        login.err()
+    );
 }
 
 #[tokio::test]

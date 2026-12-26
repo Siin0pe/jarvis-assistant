@@ -30,6 +30,10 @@ pub(crate) struct Mail {
     pub(crate) from: String,
     /// The recipients, `Name <address>`, comma separated.
     pub(crate) to: String,
+    /// The copies, the same way.
+    pub(crate) cc: String,
+    /// Where the author asks to be answered, when not at `from`.
+    pub(crate) reply_to: String,
     /// The `Date` header as RFC 3339, empty when absent.
     pub(crate) date: String,
     /// The same date as seconds since 1970, to order a thread.
@@ -82,7 +86,7 @@ pub(crate) trait Session: Send {
         with_text: bool,
     ) -> Result<Vec<Mail>, MailError>;
     /// The UIDs of the mails of `folder` that are the thread's first mail
-    /// (`root`) or reference it.
+    /// (`root`) or reference it; none for a `root` no search can carry.
     async fn thread(&mut self, folder: &str, root: &str) -> Result<Vec<u32>, MailError>;
     /// Logs out; a failure changes nothing for the caller.
     async fn close(self: Box<Self>);

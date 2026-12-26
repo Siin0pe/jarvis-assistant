@@ -159,7 +159,7 @@ impl Fake {
             let (section, data) = if headers {
                 let end = mail.raw.find("\r\n\r\n").unwrap() + 4;
                 (
-                    "BODY[HEADER.FIELDS (FROM TO SUBJECT DATE MESSAGE-ID IN-REPLY-TO REFERENCES)]"
+                    "BODY[HEADER.FIELDS (FROM TO CC REPLY-TO SUBJECT DATE MESSAGE-ID IN-REPLY-TO REFERENCES)]"
                         .to_owned(),
                     mail.raw[..end].to_owned(),
                 )

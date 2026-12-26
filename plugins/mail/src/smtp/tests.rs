@@ -49,6 +49,8 @@ async fn session(stream: TcpStream, script: Script, written: Arc<Mutex<Log>>) {
             let expected = format!("\0ana@example.org\0{}", script.password);
             if decoded == expected.as_bytes() {
                 b"235 2.7.0 ok\r\n"
+            } else if decoded.ends_with(b"\0account-password") {
+                b"534 5.7.9 application-specific password required\r\n"
             } else {
                 b"535 5.7.8 bad credentials marker-server-text\r\n"
             }
@@ -180,8 +182,10 @@ async fn a_wrong_password_is_a_login_error_and_sends_nothing() {
         after_data: AfterData::Queued,
     })
     .await;
-    let error = outbox(port, "wrong").send(&reply()).await.unwrap_err();
-    assert!(matches!(error, MailError::Login), "{error:?}");
+    for password in ["wrong", "account-password"] {
+        let error = outbox(port, password).send(&reply()).await.unwrap_err();
+        assert!(matches!(error, MailError::Login), "{password}: {error:?}");
+    }
     assert!(
         !log.lock()
             .commands
@@ -218,6 +222,7 @@ fn each_recipient_piece_holds_exactly_one_address() {
         "Paul <paul@example.org> lea@example.org",
         "paul",
         "paul@",
+        "\"paul x\"@example.org",
     ] {
         assert!(recipients(bad).is_err(), "{bad}");
     }

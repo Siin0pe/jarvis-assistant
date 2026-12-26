@@ -16,6 +16,10 @@ const READ_CHUNK: usize = 64 * 1024;
 /// with its flags and headers, fits four times over.
 const RESPONSE_MAX: usize = 1024 * 1024;
 
+/// The most the responses of one command hold together: the largest fetch, a
+/// thread's 20 mails of [`super::MAIL_BYTES`], twice over.
+const COMMAND_MAX: usize = 10 * 1024 * 1024;
+
 /// One IMAP connection.
 pub(super) struct Wire<S> {
     stream: S,
@@ -59,8 +63,14 @@ impl<S: AsyncRead + AsyncWrite + Unpin + Send> Wire<S> {
     ) -> Result<Vec<Response<'static>>, MailError> {
         let tag = self.send(command).await?;
         let mut data = Vec::new();
+        let mut held = 0;
         loop {
-            match self.read().await? {
+            let (size, response) = self.read_sized().await?;
+            held += size;
+            if held > COMMAND_MAX {
+                return Err(MailError::Protocol);
+            }
+            match response {
                 Response::Done {
                     tag: done, status, ..
                 } if done.0 == tag => {
@@ -131,6 +141,11 @@ impl<S: AsyncRead + AsyncWrite + Unpin + Send> Wire<S> {
     /// The next response; an untagged line this build cannot parse is
     /// skipped, as RFC 3501 section 7 lets a client ignore unknown data.
     async fn read(&mut self) -> Result<Response<'static>, MailError> {
+        self.read_sized().await.map(|(_, response)| response)
+    }
+
+    /// The next response, and the bytes it took.
+    async fn read_sized(&mut self) -> Result<(usize, Response<'static>), MailError> {
         loop {
             if !self.buffer.is_empty() {
                 let parsed = match Response::parse(&self.buffer) {
@@ -143,7 +158,7 @@ impl<S: AsyncRead + AsyncWrite + Unpin + Send> Wire<S> {
                 match parsed {
                     Some(Ok((used, response))) => {
                         self.buffer.drain(..used);
-                        return Ok(response);
+                        return Ok((used, response));
                     }
                     Some(Err(())) if self.skip_untagged() => continue,
                     Some(Err(())) => return Err(MailError::Protocol),

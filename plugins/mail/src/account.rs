@@ -104,9 +104,13 @@ impl Account {
             }
         };
         let port = port_number("port", read("JARVIS_SETTING_PORT"), DEFAULT_PORT)?;
-        let smtp_host = match (read("JARVIS_SETTING_SMTP_HOST"), provider) {
-            (Some(typed), _) => Some(host_name("smtp_host", &typed)?),
-            (None, provider) => provider.map(|provider| provider.smtp.to_owned()),
+        // The provider's SMTP server only with its IMAP one: a password typed
+        // for another server never goes to it.
+        let smtp_host = match read("JARVIS_SETTING_SMTP_HOST") {
+            Some(typed) => Some(host_name("smtp_host", &typed)?),
+            None => provider
+                .filter(|provider| host.eq_ignore_ascii_case(provider.imap))
+                .map(|provider| provider.smtp.to_owned()),
         };
         let smtp_port = port_number(
             "smtp_port",
@@ -241,6 +245,18 @@ mod tests {
             (sender.host.as_str(), sender.port),
             ("smtp.example.org", 587)
         );
+    }
+
+    #[test]
+    fn a_password_typed_for_another_server_never_goes_to_the_providers_smtp() {
+        let account = Account::from_settings(settings(&[
+            ("JARVIS_SETTING_ADDRESS", "ana@gmail.com"),
+            ("JARVIS_SETTING_PASSWORD", "x"),
+            ("JARVIS_SETTING_HOST", "imap.example.org"),
+        ]))
+        .unwrap()
+        .unwrap();
+        assert_eq!(account.sender, None);
     }
 
     #[test]

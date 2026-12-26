@@ -29,9 +29,11 @@ mod read;
 mod tools;
 mod write;
 
-/// The most time a call spends on the mail server: a tool's time (spec
-/// §6.2), after which the core gives up on the call anyway.
-pub(crate) const CALL_LIMIT: Duration = Duration::from_secs(30);
+/// The most time a call spends on the mail server: a tool's time (30 s, spec
+/// §6.2) less a margin, so the plugin's answer, « may have been sent » above
+/// all, arrives before the core gives up on the call.
+pub(crate) const CALL_LIMIT: Duration = Duration::from_secs(27);
+const _: () = assert!(CALL_LIMIT.as_secs() < 30);
 
 /// Whether the plugin can reach a mailbox.
 enum Access {

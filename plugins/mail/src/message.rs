@@ -35,6 +35,8 @@ pub(crate) fn read(folder: &str, uid: u32, seen: bool, raw: &[u8], with_text: bo
         seen,
         from: message.from().map(people).unwrap_or_default(),
         to: message.to().map(people).unwrap_or_default(),
+        cc: message.cc().map(people).unwrap_or_default(),
+        reply_to: message.reply_to().map(people).unwrap_or_default(),
         date: message
             .date()
             .map(mail_parser::DateTime::to_rfc3339)
@@ -106,6 +108,8 @@ mod tests {
 
     const REPLY: &[u8] = b"From: =?UTF-8?Q?Ana=C3=AFs?= <anais@example.org>\r\n\
 To: Paul <paul@example.org>, team@example.org\r\n\
+Cc: lea@example.org\r\n\
+Reply-To: equipe@example.org\r\n\
 Subject: =?UTF-8?B?UmU6IFLDqXVuaW9u?=\r\n\
 Date: Fri, 11 Dec 2026 09:30:00 +0100\r\n\
 Message-ID: <reply-2@example.org>\r\n\
@@ -121,6 +125,8 @@ D'accord pour jeudi =C3=A0 10 h.\r\n";
         let mail = read("INBOX", 7, true, REPLY, true);
         assert_eq!(mail.from, "Anaïs <anais@example.org>");
         assert_eq!(mail.to, "Paul <paul@example.org>, team@example.org");
+        assert_eq!(mail.cc, "lea@example.org");
+        assert_eq!(mail.reply_to, "equipe@example.org");
         assert_eq!(mail.subject, "Re: Réunion");
         assert_eq!(mail.message_id.as_deref(), Some("reply-2@example.org"));
         assert_eq!(mail.root.as_deref(), Some("root@example.org"));

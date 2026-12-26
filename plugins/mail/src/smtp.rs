@@ -178,7 +178,8 @@ impl SmtpOutbox {
     /// code: never the server's text, which could quote the mail.
     fn refused(&self, error: &lettre::transport::smtp::Error) -> MailError {
         let code = error.status().map(|code| code.to_string());
-        if code.as_deref() == Some("535") {
+        // 534: Gmail's answer to an account password where it takes an app one.
+        if matches!(code.as_deref(), Some("534" | "535")) {
             return MailError::Login;
         }
         let code = code.map_or_else(String::new, |code| format!(" (code {code})"));
@@ -214,7 +215,11 @@ fn recipients(text: &str) -> Result<Vec<Address>, MailError> {
         let address = Address::from_str(piece).map_err(|error| {
             MailError::Invalid(format!("{piece:?} is not one mail address: {error}"))
         })?;
-        if piece.matches('@').count() != 1 || !piece.contains(&address.email.to_string()) {
+        // A quoted local part can hide a second address from the core's guard.
+        if piece.matches('@').count() != 1
+            || address.email.user().contains('"')
+            || !piece.contains(&address.email.to_string())
+        {
             return Err(refused());
         }
         addresses.push(address);

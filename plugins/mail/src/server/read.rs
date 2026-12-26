@@ -108,46 +108,87 @@ async fn gather(session: &mut dyn Session, folder: &str, uid: u32) -> Result<Vec
     Ok(mails)
 }
 
-/// The thread as the model reads it, cut at [`THREAD_TEXT_BYTES`].
-fn write_thread(mails: &[Mail]) -> String {
+/// What ends a text cut to its share.
+const CUT: &str = "\n[cut]";
+
+/// The thread as the model reads it, within [`THREAD_TEXT_BYTES`]: every mail
+/// stays, the long texts cut to an equal share of what the others leave.
+pub(super) fn write_thread(mails: &[Mail]) -> String {
     let subject = mails.first().map_or("", |mail| mail.subject.as_str());
     let mut text = format!(
         "Thread « {} »: {} mails, oldest first.",
         or_none(subject, "no subject"),
         mails.len()
     );
-    for (index, mail) in mails.iter().enumerate() {
+    let heads: Vec<String> = mails.iter().enumerate().map(head).collect();
+    let bodies: Vec<&str> = mails
+        .iter()
+        .map(|mail| mail.text.as_deref().unwrap_or_default().trim())
+        .collect();
+    let spent: usize = heads.iter().map(|head| head.len() + CUT.len() + 2).sum();
+    let most = share(
+        bodies.iter().copied().map(str::len).collect(),
+        THREAD_TEXT_BYTES.saturating_sub(text.len() + spent),
+    );
+    for (head, body) in heads.iter().zip(bodies) {
+        if body.len() > most {
+            let kept = &body[..body.floor_char_boundary(most)];
+            line(&mut text, format_args!("{head}\n{kept}{CUT}"));
+        } else {
+            line(&mut text, format_args!("{head}\n{body}"));
+        }
+    }
+    // Headers alone past the budget: a sender's doing.
+    if text.len() > THREAD_TEXT_BYTES {
+        text.truncate(text.floor_char_boundary(THREAD_TEXT_BYTES));
         line(
             &mut text,
             format_args!(
-                "\n[{}] {} uid {} · {} · From: {} · To: {}\nSubject: {}\n{}",
-                index + 1,
-                mail.folder,
-                mail.uid,
-                or_none(&mail.date, "no date"),
-                or_none(&mail.from, "unknown sender"),
-                or_none(&mail.to, "no recipient"),
-                or_none(&mail.subject, "no subject"),
-                mail.text.as_deref().unwrap_or_default().trim(),
+                "[cut: the thread's text goes past {} KiB]",
+                THREAD_TEXT_BYTES / 1024
             ),
         );
-        if text.len() > THREAD_TEXT_BYTES {
-            let mut end = THREAD_TEXT_BYTES;
-            while !text.is_char_boundary(end) {
-                end -= 1;
-            }
-            text.truncate(end);
-            line(
-                &mut text,
-                format_args!(
-                    "[cut: the thread's text goes past {} KiB]",
-                    THREAD_TEXT_BYTES / 1024
-                ),
-            );
-            break;
-        }
     }
     text
+}
+
+/// The lines before a mail's text.
+fn head((index, mail): (usize, &Mail)) -> String {
+    let mut head = format!(
+        "\n[{}] {} uid {} · {} · From: {} · To: {}",
+        index + 1,
+        mail.folder,
+        mail.uid,
+        or_none(&mail.date, "no date"),
+        or_none(&mail.from, "unknown sender"),
+        or_none(&mail.to, "no recipient"),
+    );
+    if !mail.cc.is_empty() {
+        line(&mut head, format_args!("Cc: {}", mail.cc));
+    }
+    if !mail.reply_to.is_empty() {
+        line(&mut head, format_args!("Reply-To: {}", mail.reply_to));
+    }
+    line(
+        &mut head,
+        format_args!("Subject: {}", or_none(&mail.subject, "no subject")),
+    );
+    head
+}
+
+/// The most bytes each of texts this long keeps so they hold in `budget`
+/// together: the short ones whole, the long ones an equal share of the rest.
+fn share(mut lengths: Vec<usize>, budget: usize) -> usize {
+    lengths.sort_unstable();
+    let mut left = budget;
+    for (index, length) in lengths.iter().enumerate() {
+        let fair = left / (lengths.len() - index);
+        if *length > fair {
+            return fair;
+        }
+        left -= length;
+    }
+    usize::MAX
 }
 
 fn or_none<'a>(value: &'a str, none: &'a str) -> &'a str {

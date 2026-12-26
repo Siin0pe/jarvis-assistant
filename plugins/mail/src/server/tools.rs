@@ -60,7 +60,7 @@ pub(crate) fn list() -> Vec<Tool> {
         ),
         Tool::new(
             MailTool::Send.name(),
-            "Send a mail from the user's mailbox, with exactly these recipients, subject and text. Call it when the user asks to send or to answer a mail: they read the whole mail on a card and approve it before it leaves.",
+            "Send a mail from the user's mailbox, with exactly these recipients, subject and text. Call it when the user asks to send or to answer a mail: they read the whole mail on a card and approve it before it leaves. An answer goes to the mail's Reply-To address when mail.thread gives one.",
             rmcp::object!({
                 "type": "object",
                 "properties": {

@@ -28,7 +28,7 @@ pub(crate) const MAIL_BYTES: u32 = 256 * 1024;
 
 /// The headers a listing reads.
 const LISTED_HEADERS: &str =
-    "BODY.PEEK[HEADER.FIELDS (FROM TO SUBJECT DATE MESSAGE-ID IN-REPLY-TO REFERENCES)]";
+    "BODY.PEEK[HEADER.FIELDS (FROM TO CC REPLY-TO SUBJECT DATE MESSAGE-ID IN-REPLY-TO REFERENCES)]";
 
 /// The mailbox of an IMAP account.
 #[derive(Debug)]
@@ -220,7 +220,11 @@ impl<S: AsyncRead + AsyncWrite + Unpin + Send> Session for ImapSession<S> {
 
     async fn thread(&mut self, folder: &str, root: &str) -> Result<Vec<u32>, MailError> {
         self.open(folder).await?;
-        let id = quoted(root)?;
+        // A sender's id outside ASCII cannot be searched: the mail is read alone.
+        // The brackets keep a short id from matching inside every other.
+        let Ok(id) = quoted(&format!("<{root}>")) else {
+            return Ok(Vec::new());
+        };
         self.search(&format!("OR HEADER Message-ID {id} HEADER References {id}"))
             .await
     }

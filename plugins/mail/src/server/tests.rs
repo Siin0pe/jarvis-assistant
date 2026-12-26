@@ -10,6 +10,7 @@ use parking_lot::Mutex;
 use tokio_util::sync::CancellationToken;
 
 use super::args::{ListArgs, ReplyArg, SendArgs, ThreadArgs};
+use super::read::{THREAD_TEXT_BYTES, write_thread};
 use super::{Deadline, MailServer, tools};
 use crate::error::MailError;
 use crate::mailbox::{Folder, Mail, Mailbox, Session};
@@ -213,6 +214,24 @@ async fn a_thread_gathers_the_replies_and_the_sent_ones_oldest_first() {
     let sent = text.find("Envoyés uid 9").unwrap();
     let last = text.find("INBOX uid 4").unwrap();
     assert!(first < sent && sent < last, "{text}");
+}
+
+#[test]
+fn a_long_thread_keeps_every_mail_and_cuts_the_long_texts() {
+    let mails: Vec<Mail> = (1..=4)
+        .map(|uid| Mail {
+            text: Some("é".repeat(THREAD_TEXT_BYTES / 4)),
+            cc: "lea@example.org".to_owned(),
+            ..mail("INBOX", uid, "a@x", "a@x", "Devis", i64::from(uid))
+        })
+        .collect();
+    let text = write_thread(&mails);
+    assert!(text.len() <= THREAD_TEXT_BYTES, "{}", text.len());
+    for uid in 1..=4 {
+        assert!(text.contains(&format!("INBOX uid {uid} ")), "uid {uid}");
+    }
+    assert!(text.contains("Cc: lea@example.org"));
+    assert_eq!(text.matches("[cut]").count(), 4);
 }
 
 #[tokio::test]
