@@ -44,7 +44,6 @@ export const STEPS = [
     install: `cargo install cargo-modules@${MODULES_VERSION} --locked`,
   },
   { name: "crate graph", cmd: ["node", ".github/scripts/check-crate-graph.mjs"] },
-  { name: "OS-less code", cmd: ["node", ".github/scripts/check-os-less.mjs"] },
   { name: "file length", cmd: ["node", ".github/scripts/check-file-length.mjs"] },
   { name: "agent files", cmd: ["node", ".github/scripts/check-agent-docs.mjs"] },
   { name: "Tauri versions", cmd: ["node", ".github/scripts/check-tauri-versions.mjs"] },

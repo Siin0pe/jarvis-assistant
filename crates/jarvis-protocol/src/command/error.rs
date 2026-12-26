@@ -1,6 +1,7 @@
 //! Why the core refuses a command: [`CommandError`], the `error` of a
 //! `rejected` answer.
 
+use jarvis_protocol_derive::WireName;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -13,7 +14,11 @@ use crate::shortcut::ShortcutAction;
 use crate::voice::VoiceMode;
 
 /// Why a command was refused.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS, thiserror::Error)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS, thiserror::Error, WireName)]
+// `code()`: the error's `code` on the wire, as `shortcut_invalid`, read from
+// the serde attributes; it names an error in a log line without the values it
+// carries, which may hold what the user or the model wrote.
+#[wire_name(get = "code")]
 #[serde(
     tag = "code",
     rename_all = "snake_case",
@@ -249,52 +254,6 @@ pub enum CommandError {
     },
 }
 
-impl CommandError {
-    /// The error's `code` on the wire, as `shortcut_invalid`: names it in a
-    /// log line without the values it carries, which may hold what the user
-    /// or the model wrote.
-    #[must_use]
-    pub const fn code(&self) -> &'static str {
-        match self {
-            Self::UnknownTurn { .. } => "unknown_turn",
-            Self::UnknownPlan { .. } => "unknown_plan",
-            Self::UnknownToolCall { .. } => "unknown_tool_call",
-            Self::UnknownProfile { .. } => "unknown_profile",
-            Self::UnknownPlugin { .. } => "unknown_plugin",
-            Self::PluginRequirementMissing { .. } => "plugin_requirement_missing",
-            Self::PluginRequirementCycle { .. } => "plugin_requirement_cycle",
-            Self::UnknownConnection { .. } => "unknown_connection",
-            Self::ConnectionExists { .. } => "connection_exists",
-            Self::ConnectionsUnavailable => "connections_unavailable",
-            Self::ConnectionFailed { .. } => "connection_failed",
-            Self::UnknownMemoryItem { .. } => "unknown_memory_item",
-            Self::MemoryItemExists => "memory_item_exists",
-            Self::UnknownSession { .. } => "unknown_session",
-            Self::HistoryUnavailable => "history_unavailable",
-            Self::MemoryUnavailable => "memory_unavailable",
-            Self::InvalidArgument { .. } => "invalid_argument",
-            Self::Conflict { .. } => "conflict",
-            Self::ShortcutInvalid { .. } => "shortcut_invalid",
-            Self::ShortcutRefused { .. } => "shortcut_refused",
-            Self::ShortcutInUse { .. } => "shortcut_in_use",
-            Self::ShortcutsUnavailable => "shortcuts_unavailable",
-            Self::AutostartFailed => "autostart_failed",
-            Self::OnboardingRefused { .. } => "onboarding_refused",
-            Self::ModelsFolderRefused { .. } => "models_folder_refused",
-            Self::NotAGguf { .. } => "not_a_gguf",
-            Self::SplitGguf { .. } => "split_gguf",
-            Self::ModelTooLarge { .. } => "model_too_large",
-            Self::VoiceUnavailable { .. } => "voice_unavailable",
-            Self::MicrophoneClosed { .. } => "microphone_closed",
-            Self::ModelUnavailable => "model_unavailable",
-            Self::UpdateInstalling => "update_installing",
-            Self::ModelsFolderFailed { .. } => "models_folder_failed",
-            Self::Unavailable { .. } => "unavailable",
-            Self::VersionMismatch { .. } => "version_mismatch",
-        }
-    }
-}
-
 impl From<RequirementError> for CommandError {
     fn from(error: RequirementError) -> Self {
         match error {
@@ -316,99 +275,17 @@ mod tests {
 
     #[test]
     fn an_errors_code_is_its_name_on_the_wire() {
+        // `code()` and serde read the same attributes: these prove the casing,
+        // a single letter word included.
         let samples = [
             CommandError::UnknownTurn {
                 turn_id: TurnId::new("t1"),
-            },
-            CommandError::UnknownPlan {
-                plan_id: PlanId::new("p1"),
-            },
-            CommandError::UnknownToolCall {
-                call_id: ToolCallId::new("c1"),
-            },
-            CommandError::UnknownProfile {
-                profile: ModelProfileId::new("local"),
-            },
-            CommandError::UnknownPlugin {
-                plugin_id: PluginId::new("jarvis.files"),
-            },
-            CommandError::PluginRequirementMissing {
-                plugin_id: PluginId::new("jarvis.study"),
-                requires: PluginId::new("jarvis.office"),
-            },
-            CommandError::PluginRequirementCycle {
-                plugin_id: PluginId::new("jarvis.study"),
-            },
-            CommandError::UnknownConnection {
-                connection_id: ConnectionId::new("c1"),
-            },
-            CommandError::ConnectionExists {
-                connection_id: ConnectionId::new("c1"),
-            },
-            CommandError::ConnectionsUnavailable,
-            CommandError::ConnectionFailed {
-                failure: ConnectionFailure::Unreachable,
-            },
-            CommandError::UnknownMemoryItem {
-                id: MemoryId::new("m1"),
-            },
-            CommandError::MemoryItemExists,
-            CommandError::UnknownSession {
-                session_id: SessionId::new("s1"),
-            },
-            CommandError::HistoryUnavailable,
-            CommandError::MemoryUnavailable,
-            CommandError::InvalidArgument {
-                reason: String::new(),
-            },
-            CommandError::Conflict { current: 4 },
-            CommandError::ShortcutInvalid {
-                keys: String::new(),
-            },
-            CommandError::ShortcutRefused {
-                keys: String::new(),
-            },
-            CommandError::ShortcutInUse {
-                keys: String::new(),
-                action: ShortcutAction::Wake,
-            },
-            CommandError::ShortcutsUnavailable,
-            CommandError::AutostartFailed,
-            CommandError::OnboardingRefused {
-                step: crate::OnboardingStep::Model,
-                reason: String::new(),
-            },
-            CommandError::ModelsFolderRefused {
-                reason: crate::ModelsFolderProblem::Invalid,
             },
             CommandError::NotAGguf {
                 path: String::new(),
             },
             CommandError::SplitGguf {
                 path: String::new(),
-            },
-            CommandError::ModelTooLarge {
-                path: String::new(),
-                size_mib: crate::Mib::new(20_480),
-                max_mib: crate::Mib::new(15_279),
-            },
-            CommandError::VoiceUnavailable {
-                reason: String::new(),
-            },
-            CommandError::MicrophoneClosed {
-                mode: VoiceMode::Muted,
-            },
-            CommandError::ModelUnavailable,
-            CommandError::UpdateInstalling,
-            CommandError::ModelsFolderFailed {
-                failure: crate::ModelsFolderFailure::Busy,
-            },
-            CommandError::Unavailable {
-                command: String::new(),
-            },
-            CommandError::VersionMismatch {
-                expected: 24,
-                got: 3,
             },
         ];
         for error in samples {

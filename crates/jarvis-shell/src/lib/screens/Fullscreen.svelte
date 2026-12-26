@@ -20,6 +20,9 @@
   import { canAnswer } from "../fullscreen/answer/entry";
   import Stage from "../fullscreen/FullScreen.svelte";
   import { coreMode } from "../fullscreen/core/mode";
+  import RecentExchanges from "../fullscreen/exchanges/RecentExchanges.svelte";
+  import { linkPoints } from "../fullscreen/links";
+  import { activityRows } from "../fullscreen/panels/activity";
   import { CHIPS_FROM_BOTTOM, panelMaxHeight, panelTop, stageOffset, stageScale } from "../fullscreen/stage";
   import FunctionBar from "../fullscreen/edges/FunctionBar.svelte";
   import Header from "../fullscreen/edges/Header.svelte";
@@ -30,7 +33,7 @@
   import FunctionWindow from "../function-window/FunctionWindow.svelte";
   import { besideIcon, fit, inside, type Point, WindowPlaces } from "../function-window/place";
   import NoticeStack from "../notices/NoticeStack.svelte";
-  import { readyVersion } from "../notices/update";
+  import { noticeVersion, readyVersion, storedClosedVersion } from "../notices/update";
   import { currentKeySystem } from "../platform";
   import { keyHints, startsPushToTalk } from "../fullscreen/keys";
   import { pushToTalk } from "../fullscreen/microphone/hold";
@@ -40,7 +43,9 @@
   import type { EventEnvelope } from "../protocol/EventEnvelope";
   import type { PluginId } from "../protocol/PluginId";
   import type { PluginInfo } from "../protocol/PluginInfo";
+  import { isRunning } from "../stores/hud";
   import type { HudStore } from "../stores/hud.svelte";
+  import { processorName } from "./journey/machine";
   import { stillMotion } from "../still";
 
   let {
@@ -209,11 +214,26 @@
   const offset = $derived(stageOffset(height));
   const panelsTop = $derived(panelTop(height));
   const panelsMaxHeight = $derived(panelMaxHeight(height));
+  // Screen-space geometry of the right-hand panel slot for recent exchanges.
+  const exchangesTop = $derived(offset + panelsTop * scale);
+  const exchangesMaxHeight = $derived(panelsMaxHeight === null ? null : panelsMaxHeight * scale);
+  const narrow = $derived(width > 0 && linkPoints("right", width, panelsTop) === null);
+  const hasActivity = $derived(activityRows(hud?.turn ?? null, lang).rows.length > 0);
   // A window either shrinks the core or moves it down, never both.
   const place = $derived(offset > 0 ? `translateY(${offset}px)` : scale === 1 ? null : `scale(${scale})`);
   // Shown only when the core says so: a setting not yet known counts as off.
   const showTelemetry = $derived(hud?.settings?.showTelemetry === true);
+  // Read once by the core at start; shown as the journey's machine step does.
+  const processor = $derived(processorName(hud?.onboarding?.machine?.processor?.name ?? ""));
   const updateReady = $derived(readyVersion(hud?.update ?? null) !== null);
+  let closedUpdate = $state<string | null>(storedClosedVersion.read());
+  const updateNoticeShown = $derived(send !== undefined && noticeVersion(hud?.update ?? null, closedUpdate) !== null);
+  // Shown only when the core says the line is not hidden, as the telemetry.
+  const upcoming = $derived(hud?.settings?.display.hideUpcoming === false ? hud.upcoming : null);
+  const exchangesBlocked = $derived(
+    hud?.turn?.permission != null || (hud?.notices.length ?? 0) > 0 || updateNoticeShown,
+  );
+  let exchangesOverActivity = $state(false);
 </script>
 
 <svelte:window onkeydown={onpttkeydown} onkeyup={onpttkeyup} onblur={hold.release} />
@@ -228,7 +248,13 @@
   {#if store !== null}
     <!-- First, so the edges below paint over it. -->
     <div class="stage" style:transform={place}>
-      <Stage {store} framed panelTop={panelsTop} panelMaxHeight={panelsMaxHeight} />
+      <Stage
+        {store}
+        framed
+        panelTop={panelsTop}
+        panelMaxHeight={panelsMaxHeight}
+        hideActivity={exchangesOverActivity}
+      />
     </div>
   {/if}
 
@@ -241,10 +267,29 @@
     onreduce={() => void nav.reduce()}
     {hints}
     {updateReady}
+    {upcoming}
   />
 
   {#if children !== undefined}
     <div class="content">{@render children()}</div>
+  {/if}
+
+  {#if store !== null && hud !== null}
+    <RecentExchanges
+      exchanges={hud.exchanges}
+      currentTurnId={hud.turn?.id ?? null}
+      active={isRunning(hud.turn) || hud.speaking.value}
+      lastActivityAtMs={hud.lastActivityAtMs}
+      clock={store.clock}
+      {reducedMotion}
+      blocked={exchangesBlocked}
+      activityShown={hasActivity}
+      {narrow}
+      topPx={exchangesTop}
+      maxHeightPx={exchangesMaxHeight}
+      onhistory={() => nav.open({ name: "history" })}
+      onrecall={(recalled) => (exchangesOverActivity = recalled)}
+    />
   {/if}
 
   <div class="side {side}" aria-busy={loading}>
@@ -286,13 +331,19 @@
 
   {#if store !== null}
     <div class="notices">
-      <NoticeStack notices={store.state.notices} {send} actions update={store.state.update} />
+      <NoticeStack
+        notices={store.state.notices}
+        {send}
+        actions
+        update={store.state.update}
+        onupdateclosed={(version) => (closedUpdate = version)}
+      />
     </div>
   {/if}
 
   <footer class="text-caption">
     {#if showTelemetry}
-      <Telemetry tick={hud?.telemetry ?? null} history={hud?.history ?? []} {lang} />
+      <Telemetry tick={hud?.telemetry ?? null} history={hud?.history ?? []} {processor} {lang} />
     {:else}
       <span></span>
     {/if}

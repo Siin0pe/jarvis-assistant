@@ -17,6 +17,7 @@ use super::registry::ToolRegistry;
 use super::restarts::Restarts;
 use crate::events::EventBus;
 use crate::plugins_tool::SpokenTool;
+use crate::upcoming::Upcoming;
 
 /// One plugin's place in the host.
 pub(super) struct Entry {
@@ -48,6 +49,8 @@ pub(super) struct Inner {
     pub(super) engine: Arc<dyn Engine>,
     pub(super) registry: Arc<ToolRegistry>,
     pub(super) bus: EventBus,
+    /// What comes next, which a plugin's item enters only while it runs.
+    pub(super) upcoming: Upcoming,
     pub(super) store: Arc<dyn PluginStore>,
     /// Language of the notices: the answers' language (EF-03).
     pub(super) language: Lang,

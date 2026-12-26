@@ -125,9 +125,11 @@ pub enum SpokenAnswer {
     Decided,
     /// The turn waits on no card.
     NoCard,
-    /// A « oui » the card does not take by voice (ADR-0106): it names
-    /// untrusted sources (ADR-0030), and its step sends something out of the
-    /// computer, is not said in one sentence, or is not heard. It is
-    /// answered on screen; the card stays open. A « non » is always taken.
+    /// A « oui » the card does not take by voice: the voice cannot say its
+    /// announcement whole (ADR-0156), it adds a connection (ADR-0105), or it
+    /// names untrusted sources (ADR-0030) and its step sends something out of
+    /// the computer, is not said in one sentence, or is not heard (ADR-0106).
+    /// It is answered on screen; the card stays open. A « non » is always
+    /// taken.
     OnScreenOnly,
 }

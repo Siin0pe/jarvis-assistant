@@ -62,9 +62,21 @@ mod output;
 mod program;
 
 pub use output::LineReport;
-use output::{ErrorOutput, drain};
+use output::{ErrorOutput, drain, read_start};
 pub use program::{Pipes, Program};
 use system::{Current, Group as _, System};
+
+/// What a program that ran to its end wrote ([`Child::output`]). It may hold
+/// user content: the caller decides what it logs.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Output {
+    /// How the program ended.
+    pub status: ExitStatus,
+    /// The start of its standard output.
+    pub stdout: String,
+    /// The start of its error output.
+    pub stderr: String,
+}
 
 /// A running child process.
 pub struct Child {
@@ -102,7 +114,53 @@ impl Child {
         Self::start(program, pipes, Some(report)).await
     }
 
+    /// Runs `program` to its end and returns the first `limit` bytes of each
+    /// of its outputs; what comes past them is read and dropped. Its standard
+    /// input is closed at once.
+    ///
+    /// Cancel safe: a run the caller stops waiting for is killed.
+    ///
+    /// # Errors
+    ///
+    /// The [`io::Error`] of the failed start (missing program, no rights…),
+    /// or of an output that could not be read.
+    pub async fn output(program: Program, limit: usize) -> io::Result<Output> {
+        let mut child = Self::launch(program, Pipes::Stdio).await?;
+        drop(child.take_stdin());
+        let stdout = child.take_stdout();
+        let stderr = child.process.stderr().take();
+        let read = tokio::try_join!(
+            async {
+                match stdout {
+                    Some(stdout) => read_start(stdout, limit).await,
+                    None => Ok(String::new()),
+                }
+            },
+            async {
+                match stderr {
+                    Some(stderr) => read_start(stderr, limit).await,
+                    None => Ok(String::new()),
+                }
+            },
+        );
+        let (stdout, stderr) = read?;
+        Ok(Output {
+            status: child.reap().await?,
+            stdout,
+            stderr,
+        })
+    }
+
     async fn start(program: Program, pipes: Pipes, report: Option<LineReport>) -> io::Result<Self> {
+        let mut child = Self::launch(program, pipes).await?;
+        if let Some(stderr) = child.process.stderr().take() {
+            child.stderr = ErrorOutput::Reading(tokio::spawn(drain(stderr, report)));
+        }
+        Ok(child)
+    }
+
+    /// Starts `program`, its error output not read yet.
+    async fn launch(program: Program, pipes: Pipes) -> io::Result<Self> {
         let mut command = CommandWrap::with_new(&program.path, |command| {
             command
                 .args(&program.args)
@@ -113,16 +171,18 @@ impl Child {
         });
         command.wrap(KillOnDrop);
         Current::wrap(&mut command)?;
-        let mut child = Current::spawn(command).await?;
-        let stderr = match child.stderr().take() {
-            Some(stderr) => ErrorOutput::Reading(tokio::spawn(drain(stderr, report))),
-            None => ErrorOutput::Read(None),
-        };
         Ok(Self {
-            process: child,
-            stderr,
+            process: Current::spawn(command).await?,
+            stderr: ErrorOutput::Read(None),
             group: <Current as System>::Group::new(),
         })
+    }
+
+    /// The process's id for the system, `None` once it has exited and was
+    /// waited for.
+    #[must_use]
+    pub fn id(&self) -> Option<u32> {
+        self.process.id()
     }
 
     /// The standard input, once, with [`Pipes::Stdio`].

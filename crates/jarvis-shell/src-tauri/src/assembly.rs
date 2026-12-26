@@ -23,12 +23,13 @@ use jarvis_core::{
     ConnectionHost, EventBus, JourneyHost, LanguageGate, Memory, ModelInstaller,
     ModelsFolderService, Onboarding, Orchestrator, OrchestratorConfig, OrchestratorPorts,
     PermissionGate, PluginHost, ProfileManager, Profiles, RecognitionChoice, ServerSearch,
-    SessionManager, StatusBoard, Telemetry, ToolRegistry, UpdateManager,
+    SessionManager, StatusBoard, Telemetry, ToolRegistry, UpcomingReader, UpcomingWatch,
+    UpdateManager,
 };
 use jarvis_model::{Launcher, LlamaServerConfig, LlamaServerManager};
 use jarvis_protocol::{
-    CoreSettings, CoreStatus, CpuProbe, Engine, GpuProbe, ModelServer, ModelStore, ModelsLocation,
-    PluginStore, ProfileStore, ServerHost, SettingsStore, Updater, VoiceLink,
+    CoreSettings, CoreStatus, CpuProbe, Engine, GpuProbe, LaunchSettings, ModelServer, ModelStore,
+    ModelsLocation, PluginStore, ProfileStore, ServerHost, SettingsStore, Updater, VoiceLink,
 };
 use jarvis_storage::{Config, ConfigStore, DataDir};
 use jarvis_voice::{VoiceParts, VoiceServiceClient};
@@ -112,6 +113,8 @@ pub struct Jarvis {
     windows: PluginWindows,
     /// The connections to MCP servers online (`connection.*`).
     connections: ConnectionHost,
+    /// Reads permitted connected upcoming sources (Google Agenda) in the background.
+    upcoming: UpcomingWatch,
     /// The search for a service's server (`connection.search`).
     search: ServerSearch,
 }
@@ -270,13 +273,24 @@ impl Jarvis {
             sources: plugins,
             choices: &plugin_choices,
             engine,
-            registry,
+            registry: Arc::clone(&registry),
             bus: &bus,
             store: Arc::clone(&store) as Arc<dyn PluginStore>,
             orchestrator: &orchestrator,
             language: settings.language,
         });
         orchestrator.answer_plugins(&plugins, &links.plugins);
+        let upcoming = UpcomingWatch::new(
+            plugins.upcoming(),
+            registry as Arc<dyn UpcomingReader>,
+            Arc::new(permissions.clone()),
+            bus.clone(),
+            Arc::new(SystemClock),
+            {
+                let orchestrator = Arc::clone(&orchestrator);
+                Arc::new(move || orchestrator.settings().display.hide_upcoming)
+            },
+        );
         let (connections, search) =
             connection_host(servers, &store, &bus, settings.language, recorded);
         connections.answer_tool(&links.connections);
@@ -287,7 +301,7 @@ impl Jarvis {
             Arc::new(permissions.clone()),
             version,
         );
-        let gpu: Arc<dyn GpuProbe> = gpu::system();
+        let gpu: Arc<dyn GpuProbe> = gpu::system(Arc::clone(&server));
         let cpu: Arc<dyn CpuProbe> = Arc::new(SystemCpu::default());
         let telemetry = telemetry::of(&bus, &orchestrator, &voice, &gpu, &cpu);
         let recognition = Arc::new(RecognitionChoice::new(settings.recognition_model));
@@ -356,6 +370,7 @@ impl Jarvis {
             plugins,
             windows,
             connections,
+            upcoming,
             search,
         })
     }
@@ -436,6 +451,9 @@ impl Jarvis {
     ///
     /// When the model server does not start; its state is `down` then.
     pub async fn start(&self) -> anyhow::Result<()> {
+        // Before the machine is read, which can take seconds.
+        self.profiles
+            .follow_launch_settings(&self.bus, LaunchSettings::from(&self.settings));
         // The card, the processor and the memory, once: the journey's
         // machine step and the tier it proposes.
         self.onboarding
@@ -456,6 +474,8 @@ impl Jarvis {
         self.orchestrator.follow_microphone().await;
         // Returns at once: each plugin starts on its own task.
         self.plugins.start();
+        // Subscribes ahead of the connections so no `Connected` event is missed.
+        self.upcoming.start();
         // Returns at once too: each connection connects on its own task.
         self.connections.start();
         // Returns at once: the folder a move left is cleaned on its own task.
@@ -469,8 +489,6 @@ impl Jarvis {
         );
         // And the recognition model chosen in the settings (ADR-0100).
         Arc::clone(&self.recognition).follow(&self.bus, Arc::clone(&self.models));
-        self.profiles
-            .follow_screen_reading(&self.bus, self.settings.screen_reading);
         self.profiles
             .follow_context_size(&self.bus, self.settings.context_size);
         // Checks now and every 6 hours, on its own task.

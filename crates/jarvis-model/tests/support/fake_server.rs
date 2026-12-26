@@ -13,12 +13,13 @@
 )]
 
 use std::io;
+use std::path::Path;
 use std::sync::Arc;
 
 use parking_lot::Mutex;
 
 use async_trait::async_trait;
-use jarvis_model::{LaunchSpec, Launcher, ProcessExit, ServerProcess};
+use jarvis_model::{DeviceListing, LaunchSpec, Launcher, ProcessExit, ServerProcess};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
 use tokio::sync::oneshot;
@@ -27,6 +28,9 @@ use tokio::task::JoinHandle;
 /// The last error line of every fake process: it may hold user content, so
 /// it must reach the `down` reason but never a log line.
 pub(crate) const ERROR_LINE: &str = "stderr-marker-7f3a: the user's prompt";
+
+/// The id every fake process gives.
+pub(crate) const FAKE_PROCESS: u32 = 4_242;
 
 /// What the fake `/health` answers once the loading polls are used up.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -44,6 +48,11 @@ pub(crate) enum Answer {
 #[derive(Debug)]
 pub(crate) struct FakeState {
     pub(crate) launches: Vec<LaunchSpec>,
+    /// What the program lists as its devices; `None`, it fails.
+    pub(crate) devices: Option<DeviceListing>,
+    /// The program never ends its listing.
+    pub(crate) listing_hangs: bool,
+    pub(crate) listings: u32,
     /// 503 answers before `answer`, for each launch.
     pub(crate) loading_polls: u32,
     pub(crate) answer: Answer,
@@ -72,6 +81,9 @@ impl FakeLauncher {
     pub(crate) fn new() -> Self {
         Self(Arc::new(Mutex::new(FakeState {
             launches: Vec::new(),
+            devices: None,
+            listing_hangs: false,
+            listings: 0,
             loading_polls: 2,
             answer: Answer::Ok,
             exit_after: None,
@@ -110,6 +122,18 @@ impl FakeLauncher {
 
 #[async_trait]
 impl Launcher for FakeLauncher {
+    async fn list_devices(&self, _program: &Path) -> io::Result<DeviceListing> {
+        let (devices, hangs) = {
+            let mut state = self.state();
+            state.listings += 1;
+            (state.devices.clone(), state.listing_hangs)
+        };
+        if hangs {
+            std::future::pending::<()>().await;
+        }
+        devices.ok_or_else(|| io::Error::other("exit code: 1"))
+    }
+
     async fn launch(&self, spec: &LaunchSpec) -> io::Result<Box<dyn ServerProcess>> {
         let (exits_at_once, fails, exit) = {
             let mut state = self.state();
@@ -212,6 +236,10 @@ impl FakeProcess {
 
 #[async_trait]
 impl ServerProcess for FakeProcess {
+    fn id(&self) -> Option<u32> {
+        Some(FAKE_PROCESS)
+    }
+
     async fn wait(&mut self) -> ProcessExit {
         // Cleared as soon as it fires: `select!` may drop this future right
         // after, and polling a finished oneshot again panics.

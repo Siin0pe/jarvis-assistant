@@ -2,13 +2,6 @@
 //! that stand in for the file system, the settings, and the agent loop with
 //! the gate and fake tools.
 
-#![allow(
-    dead_code,
-    clippy::unwrap_used,
-    clippy::expect_used,
-    reason = "test support code, each test file using part of it"
-)]
-
 use std::io;
 use std::sync::Arc;
 
@@ -24,7 +17,7 @@ use jarvis_protocol::{
 };
 use tokio::sync::broadcast::Receiver;
 
-use crate::fakes::{self, FakeTools, returns};
+use crate::support::fakes::{self, FakeTools, returns};
 
 /// The Jarvis data folder of the tests.
 pub(crate) const DATA: &str = "/data/jarvis";

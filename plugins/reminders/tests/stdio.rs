@@ -84,7 +84,7 @@ async fn a_reminder_is_created_listed_answered_and_saved_locally() {
     )
     .await;
     assert!(created.contains("appeler Paul"), "{created}");
-    let (_, shown) = timeout(WAIT, notices.recv())
+    let (_, shown) = timeout(WAIT, rung(&mut notices))
         .await
         .expect("a notice arrived")
         .expect("a notice");
@@ -120,7 +120,7 @@ async fn a_reminder_is_created_listed_answered_and_saved_locally() {
     // « C'est fait » closes the notice and the reminder.
     let done = call_tool("reminders.done", json!({ "id": id })).await;
     assert!(done.contains("done"), "{done}");
-    let (_, closed) = timeout(WAIT, notices.recv())
+    let (_, closed) = timeout(WAIT, rung(&mut notices))
         .await
         .expect("a clear arrived")
         .expect("a clear");
@@ -143,7 +143,7 @@ async fn a_reminder_is_created_listed_answered_and_saved_locally() {
     )
     .await;
     assert!(second.contains("sortir le linge"), "{second}");
-    let (_, shown) = timeout(WAIT, notices.recv())
+    let (_, shown) = timeout(WAIT, rung(&mut notices))
         .await
         .expect("a notice arrived")
         .expect("a notice");
@@ -155,7 +155,7 @@ async fn a_reminder_is_created_listed_answered_and_saved_locally() {
     let id = id_of(&listed);
     let snoozed = call_tool("reminders.snooze", json!({ "id": id, "minutes": 10 })).await;
     assert!(snoozed.contains("will ring again"), "{snoozed}");
-    let (_, closed) = timeout(WAIT, notices.recv())
+    let (_, closed) = timeout(WAIT, rung(&mut notices))
         .await
         .expect("a clear arrived")
         .expect("a clear");
@@ -209,7 +209,7 @@ async fn a_reminder_missed_before_the_start_rings_at_once() {
     .await
     .expect("the start took too long")
     .expect("the reminders server starts");
-    let (_, shown) = timeout(WAIT, notices.recv())
+    let (_, shown) = timeout(WAIT, rung(&mut notices))
         .await
         .expect("a notice arrived")
         .expect("a notice");
@@ -220,6 +220,19 @@ async fn a_reminder_missed_before_the_start_rings_at_once() {
     assert_eq!(notice.text.en, "Reminder: appeler Paul.");
     assert_eq!(notice.tag.as_deref(), Some("reminder-rem-1"));
     session.stop().await;
+}
+
+/// The next notice or clear, past what comes next, sent at each turn of the
+/// scheduler.
+async fn rung(
+    notices: &mut mpsc::Receiver<(PluginId, PluginNoticeMessage)>,
+) -> Option<(PluginId, PluginNoticeMessage)> {
+    loop {
+        let message = notices.recv().await?;
+        if !matches!(message.1, PluginNoticeMessage::Upcoming(_)) {
+            return Some(message);
+        }
+    }
 }
 
 /// The id of the only reminder a list holds, from its line

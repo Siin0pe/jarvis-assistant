@@ -29,6 +29,7 @@
     actions = false,
     update = null,
     closedUpdate = storedClosedVersion,
+    onupdateclosed,
   }: {
     /** The open notices, oldest first, as the store keeps them. */
     notices: readonly Notice[];
@@ -40,6 +41,8 @@
     update?: UpdateState | null;
     /** Where the version whose update notice was closed is kept. */
     closedUpdate?: ClosedVersion;
+    /** Told when the user closes the update's notice. */
+    onupdateclosed?: (version: string) => void;
   } = $props();
 
   /** The version whose notice the user closed, read once at the start. */
@@ -54,6 +57,7 @@
     closedUpdate.write(version);
     closed = version;
     installRefused = null;
+    onupdateclosed?.(version);
   }
 
   /** Asks the core to restart on the update: once at a time. */

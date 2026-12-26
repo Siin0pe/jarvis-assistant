@@ -27,6 +27,7 @@ use crate::fake_server::FakeLauncher;
 pub(crate) fn timings() -> Timings {
     Timings {
         start_timeout: Duration::from_secs(2),
+        device_listing: Duration::from_millis(200),
         start_poll: Duration::from_millis(20),
         health_interval: Duration::from_millis(50),
         max_health_failures: 3,

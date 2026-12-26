@@ -76,6 +76,12 @@ pub(super) fn set_state(inner: &Inner, plugin_id: &PluginId, state: PluginState)
 /// Sets `entry`'s state, publishes it on the bus and wakes waiters; the
 /// caller holds the host's lock.
 fn publish_state(inner: &Inner, plugin_id: &PluginId, entry: &mut Entry, state: PluginState) {
+    match state {
+        // A new run: what the last one pushed goes.
+        PluginState::Starting | PluginState::Restarting { .. } => inner.upcoming.open(plugin_id),
+        PluginState::Failed { .. } | PluginState::Disabled => inner.upcoming.close(plugin_id),
+        PluginState::Running => {}
+    }
     entry.state = state.clone();
     inner.bus.publish(
         None,

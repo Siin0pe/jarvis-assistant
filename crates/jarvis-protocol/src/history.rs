@@ -5,11 +5,32 @@ use crate::units::Timestamp;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::ids::{ModelProfileId, SessionId};
+use crate::ids::{ModelProfileId, SessionId, TurnId};
 
 /// Most items returned by one page: sessions of `history.list`, memory
 /// items of `memory.list`.
 pub const HISTORY_PAGE_MAX: u32 = 100;
+
+/// Most answered exchanges carried by
+/// [`Event::SessionChanged`](crate::Event::SessionChanged) and shown in the
+/// full screen's recent exchanges (proposed: LangChain's
+/// `ConversationBufferWindowMemory` default `k = 5`).
+pub const RECENT_EXCHANGES_MAX: usize = 5;
+
+/// One answered exchange of the open conversation, carried by
+/// [`Event::SessionChanged`](crate::Event::SessionChanged) for the full
+/// screen's recent exchanges.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[ts(export)]
+pub struct Exchange {
+    /// The turn it came from, so the HUD never lists one turn twice.
+    pub turn_id: TurnId,
+    /// What the user asked; `None` for a notice spoken by Jarvis.
+    pub request: Option<String>,
+    /// The answer text, non-empty.
+    pub answer: String,
+}
 
 /// Longest preview of a session, in characters
 /// ([`SessionSummary::preview`]).
@@ -215,5 +236,31 @@ mod tests {
             PageSize::try_from(HISTORY_PAGE_MAX + 1).unwrap_err(),
             "page size 101 is not 1 to 100"
         );
+    }
+
+    #[test]
+    fn an_exchange_is_camel_case_and_refuses_unknown_fields() {
+        let exchange = Exchange {
+            turn_id: TurnId::new("t1"),
+            request: Some("Quelle heure est-il ?".into()),
+            answer: "Il est 9 h 30.".into(),
+        };
+        let value = serde_json::to_value(&exchange).unwrap();
+        assert_eq!(
+            value,
+            serde_json::json!({
+                "turnId": "t1",
+                "request": "Quelle heure est-il ?",
+                "answer": "Il est 9 h 30.",
+            })
+        );
+        assert_eq!(serde_json::from_value::<Exchange>(value).unwrap(), exchange);
+        let extra = serde_json::json!({
+            "turnId": "t1",
+            "request": null,
+            "answer": "Bonjour.",
+            "extra": true,
+        });
+        assert!(serde_json::from_value::<Exchange>(extra).is_err());
     }
 }

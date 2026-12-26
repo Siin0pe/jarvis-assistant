@@ -305,7 +305,10 @@ fn summaries_hold_json_pointers() {
 
 #[test]
 fn every_event_has_a_widget_scope() {
-    for event in EVENT_TYPES.iter().filter(|e| **e != "ui.show") {
+    for event in EVENT_TYPES
+        .iter()
+        .filter(|e| !matches!(**e, "ui.show" | "session.changed"))
+    {
         assert!(event_scope(event).is_some(), "{event}");
     }
     assert!(matches!(
@@ -313,6 +316,22 @@ fn every_event_has_a_widget_scope() {
         Err(ManifestError::UnknownEvent(_))
     ));
     assert_eq!(event_scope("tool.result"), Some(EventScope::OwnCalls));
+}
+
+#[test]
+fn no_widget_receives_session_changed() {
+    assert_eq!(event_scope("session.changed"), None);
+    assert!(matches!(
+        with("\"listen.state\"]", "\"session.changed\"]"),
+        Err(ManifestError::UnknownEvent(_))
+    ));
+    let with_conversation = EXAMPLE
+        .replacen("\"listen.state\"]", "\"session.changed\"]", 1)
+        .replacen("[\"network\"]", "[\"network\", \"conversation\"]", 1);
+    assert!(matches!(
+        PluginManifest::from_toml(&with_conversation),
+        Err(ManifestError::UnknownEvent(_))
+    ));
 }
 
 #[test]

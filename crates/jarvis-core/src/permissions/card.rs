@@ -3,8 +3,9 @@
 //! (ADR-0106), closed whichever way the wait ends. A card that adds a
 //! connection (ADR-0105) takes only « non » by voice: its « oui » is a
 //! click on what the user reads. One that links an account Jarvis knows
-//! (ADR-0134) takes both: the user still signs in in the browser. A leaf of
-//! the gate: the open cards and the rules of their answers live here, and
+//! (ADR-0134) takes both: the user still signs in in the browser. A card
+//! whose announcement the voice cannot say whole takes only « non » too
+//! (ADR-0156). A leaf of the gate: the open cards and the rules of their answers live here, and
 //! the gate only delegates to them.
 
 use std::collections::HashMap;
@@ -19,7 +20,7 @@ use tokio_util::sync::CancellationToken;
 
 use crate::connections_tool;
 use crate::events::EventBus;
-use crate::orchestrator::SpokenAnswer;
+use crate::orchestrator::{SpokenAnswer, said_whole};
 
 /// An open card: its calls, and where its answer goes.
 #[derive(Debug)]
@@ -72,6 +73,7 @@ impl OpenCards {
         let (send, receive) = oneshot::channel();
         let mut request = PermissionRequest::new(plan.clone());
         request.spoken_yes &= !adds_connection(plan);
+        request.spoken_yes &= said_whole(&plan.announcement);
         self.0.lock().insert(
             plan.id.clone(),
             Card {
@@ -374,6 +376,78 @@ mod tests {
             spoken(plan, UserDecision::Deny, &[]).await,
             (SpokenAnswer::Decided, Some(UserDecision::Deny))
         );
+    }
+
+    /// A spoken « oui » to a card announced as `announcement` is refused, with
+    /// and without text from outside, even heard; a « non » is taken.
+    async fn assert_only_a_no_by_voice(announcement: &str) {
+        for untrusted in [true, false] {
+            let mut plan = local_after_untrusted();
+            plan.announcement = announcement.to_owned();
+            if !untrusted {
+                plan.untrusted_sources.clear();
+            }
+            let heard = [plan.id.clone()];
+            assert_eq!(
+                spoken(plan.clone(), UserDecision::AllowOnce, &heard).await,
+                (SpokenAnswer::OnScreenOnly, None),
+                "{announcement} (untrusted: {untrusted})"
+            );
+            assert_eq!(
+                spoken(plan, UserDecision::Deny, &heard).await,
+                (SpokenAnswer::Decided, Some(UserDecision::Deny)),
+                "{announcement} (untrusted: {untrusted})"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn a_spoken_yes_never_accepts_a_value_holding_html() {
+        assert_only_a_no_by_voice(
+            "Je vais remplacer « a » par « b <span title=\"c\">d</span> », d'accord ?",
+        )
+        .await;
+    }
+
+    #[tokio::test]
+    async fn a_spoken_yes_never_accepts_a_value_holding_an_image() {
+        assert_only_a_no_by_voice("Je vais remplacer « a » par « b ![c](d.png) », d'accord ?")
+            .await;
+    }
+
+    #[tokio::test]
+    async fn a_spoken_yes_never_accepts_a_value_holding_an_address() {
+        for address in [
+            "<https://example.com/a>",
+            "https://example.com/a",
+            "[b](https://example.com/a)",
+        ] {
+            assert_only_a_no_by_voice(&format!(
+                "Je vais remplacer « a » par « {address} », d'accord ?"
+            ))
+            .await;
+        }
+    }
+
+    #[tokio::test]
+    async fn a_spoken_yes_never_accepts_a_question_the_voice_would_not_say() {
+        assert_only_a_no_by_voice("Je vais remplacer « a » par « ui.show », d'accord ?").await;
+    }
+
+    #[tokio::test]
+    async fn an_announcement_in_plain_words_takes_a_spoken_yes() {
+        for untrusted in [true, false] {
+            let mut plan = local_after_untrusted();
+            if !untrusted {
+                plan.untrusted_sources.clear();
+            }
+            let heard = [plan.id.clone()];
+            assert_eq!(
+                spoken(plan, UserDecision::AllowOnce, &heard).await,
+                (SpokenAnswer::Decided, Some(UserDecision::AllowOnce)),
+                "untrusted: {untrusted}"
+            );
+        }
     }
 
     #[test]

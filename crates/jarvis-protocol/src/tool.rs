@@ -108,6 +108,64 @@ pub struct ToolResult {
     /// up, ADR-0007): the HUD shows an "Annuler" button that sends
     /// `tool.run`, and "annule" said aloud makes the model call it.
     pub undo: Option<Undo>,
+    /// The answer the plugin now waits for from the user, if any.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub awaits: Option<Awaits>,
+}
+
+/// A question a plugin asked through the model, whose answer goes back
+/// through one of its tools. A plugin's words, untrusted: read it through
+/// [`Awaits::bounded`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[ts(export)]
+pub struct Awaits {
+    /// The tool the answer goes to, one of the same plugin.
+    pub tool: String,
+    /// The arguments already known, a JSON object.
+    pub arguments: Value,
+    /// The question, to say it again when the answer was not taken.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub question: Option<String>,
+}
+
+/// The longest tool name of an [`Awaits`], in bytes: MCP's limit on a
+/// tool's name (`docs/rules/numbers.md`).
+const AWAITED_TOOL_BYTES: usize = 128;
+
+/// The longest arguments of an [`Awaits`], in bytes of JSON
+/// (`docs/rules/numbers.md`).
+const AWAITED_ARGUMENTS_BYTES: usize = 1_000;
+
+/// The longest question of an [`Awaits`] said again, in characters
+/// (`docs/rules/numbers.md`).
+const AWAITED_QUESTION_CHARS: usize = 300;
+
+impl Awaits {
+    /// The same within its bounds: `None` for a tool name too long, or
+    /// arguments that are not a JSON object or are too long. The question is
+    /// put on one line without control characters, and left out when empty or
+    /// too long.
+    #[must_use]
+    pub fn bounded(mut self) -> Option<Self> {
+        let fits = self.tool.len() <= AWAITED_TOOL_BYTES
+            && self.arguments.is_object()
+            && self.arguments.to_string().len() <= AWAITED_ARGUMENTS_BYTES;
+        if !fits {
+            return None;
+        }
+        self.question = self.question.and_then(|question| {
+            let line = question
+                .split(|c: char| c.is_whitespace() || c.is_control())
+                .filter(|word| !word.is_empty())
+                .collect::<Vec<_>>()
+                .join(" ");
+            (!line.is_empty() && line.chars().count() <= AWAITED_QUESTION_CHARS).then_some(line)
+        });
+        Some(self)
+    }
 }
 
 /// How a tool call ended.
@@ -237,6 +295,10 @@ fn one_line_len(text: &str) -> usize {
 /// so a plugin's logs join the core's (ENF-10).
 pub const MCP_META_TURN_ID: &str = "jarvis/turnId";
 
+/// Key of the MCP `_meta` field of a `tools/call` result that holds an
+/// [`Awaits`].
+pub const MCP_META_AWAITS: &str = "jarvis/awaits";
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -319,6 +381,42 @@ mod tests {
                 "{uri:?} {name:?} {title:?}"
             );
         }
+    }
+
+    #[test]
+    fn a_result_stored_without_awaits_still_reads() {
+        let stored = serde_json::json!({
+            "callId": "c1", "content": [], "outcome": "done", "undo": null,
+        });
+        let result: ToolResult = serde_json::from_value(stored.clone()).unwrap();
+        assert_eq!(result.awaits, None);
+        assert_eq!(serde_json::to_value(&result).unwrap(), stored);
+    }
+
+    #[test]
+    fn what_a_plugin_waits_for_is_bounded() {
+        let awaits = |tool: String, arguments: Value, question: &str| {
+            Awaits {
+                tool,
+                arguments,
+                question: Some(question.to_owned()),
+            }
+            .bounded()
+        };
+        let ok = || "study.quiz_answer".to_owned();
+        let small = || serde_json::json!({ "quizId": "q" });
+        let kept = awaits(ok(), small(), " Qui\n\u{7}a écrit ? ").unwrap();
+        assert_eq!(kept.question.as_deref(), Some("Qui a écrit ?"));
+        let longest = "é".repeat(AWAITED_QUESTION_CHARS);
+        let kept = awaits(ok(), small(), &longest).unwrap();
+        assert_eq!(kept.question, Some(longest.clone()));
+        let kept = awaits(ok(), small(), &format!("{longest}é")).unwrap();
+        assert_eq!(kept.question, None);
+        assert_eq!(awaits(ok(), small(), " ").unwrap().question, None);
+        assert_eq!(awaits("t".repeat(129), small(), "?"), None);
+        assert_eq!(awaits(ok(), serde_json::json!(["q"]), "?"), None);
+        let long = serde_json::json!({ "quizId": "q".repeat(AWAITED_ARGUMENTS_BYTES) });
+        assert_eq!(awaits(ok(), long, "?"), None);
     }
 
     #[test]

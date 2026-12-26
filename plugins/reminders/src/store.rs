@@ -3,6 +3,7 @@
 
 use std::fmt::Write as _;
 
+use jarvis_protocol::{Timestamp, UpcomingItem};
 use jiff::civil::DateTime;
 
 use crate::error::RemindersError;
@@ -158,6 +159,38 @@ impl Store {
         Ok(false)
     }
 
+    /// What the model reads after a new timer when others still run, so the
+    /// user is told: « mets plutôt vingt minutes » may add one where they
+    /// wanted another length (JAR-526). Empty when none runs.
+    ///
+    /// # Errors
+    ///
+    /// When a stored reminder's date or time zone cannot be used.
+    pub(crate) fn timers_running(&self, now_ms: u64) -> Result<String, RemindersError> {
+        let mut count = 0_usize;
+        let mut nearest = None;
+        for reminder in &self.reminders {
+            if !reminder.is_a_timer() {
+                continue;
+            }
+            let Some(next) = next_ms(reminder)?.filter(|next| *next > now_ms) else {
+                continue;
+            };
+            count += 1;
+            if nearest.is_none_or(|(first, _)| next < first) {
+                nearest = Some((next, reminder));
+            }
+        }
+        let Some((_, first)) = nearest else {
+            return Ok(String::new());
+        };
+        Ok(format!(
+            " This is one more timer: {count} already running, the next one {}. Nothing replaced \
+             it. Tell the user it still runs, and ask whether to cancel it.",
+            describe(first, now_ms)?
+        ))
+    }
+
     /// Every reminder, the next to ring first, with its next occurrence as
     /// said at `now_ms`: the model reads the first line for the answer.
     ///
@@ -197,6 +230,34 @@ impl Store {
         change: Change,
         now_ms: u64,
     ) -> Result<String, RemindersError> {
+        self.change(id, change, None, now_ms)
+    }
+
+    /// [`update`](Self::update), for a delay that ends at the instant `ends`,
+    /// of which the new date of `change` is the local time, as
+    /// [`create_at`](Self::create_at).
+    ///
+    /// # Errors
+    ///
+    /// Those of [`update`](Self::update).
+    pub(crate) fn update_at(
+        &mut self,
+        id: &str,
+        change: Change,
+        ends: jiff::Timestamp,
+        now_ms: u64,
+    ) -> Result<String, RemindersError> {
+        self.change(id, change, Some(ends), now_ms)
+    }
+
+    /// Changes a reminder, to its new date or to the instant `ends`.
+    fn change(
+        &mut self,
+        id: &str,
+        change: Change,
+        ends: Option<jiff::Timestamp>,
+        now_ms: u64,
+    ) -> Result<String, RemindersError> {
         let reschedules = change.reschedules();
         let index = self
             .reminders
@@ -228,9 +289,13 @@ impl Store {
         }
         reminder.check()?;
         if reschedules {
-            to_come(&reminder, now_ms)?;
+            let ends = ends.map(model::millis).transpose()?;
+            let first = reminder.first_ms()?;
             reminder.last_rung_ms = None;
-            reminder.snoozed_until_ms = None;
+            reminder.snoozed_until_ms = ends.filter(|ends| *ends != first);
+            if reminder.snoozed_until_ms.is_none() {
+                to_come(&reminder, now_ms)?;
+            }
         }
         let after = describe(&reminder, now_ms)?;
         self.reminders[index] = reminder;
@@ -267,7 +332,8 @@ impl Store {
     ///
     /// # Errors
     ///
-    /// [`RemindersError::Unknown`] when no reminder has the id, and
+    /// [`RemindersError::Unknown`] when no reminder has the id,
+    /// [`RemindersError::NotRung`] when it is a timer that still runs, and
     /// [`RemindersError::Time`] when the delay is out of the clock's range.
     pub(crate) fn snooze(
         &mut self,
@@ -285,6 +351,9 @@ impl Store {
             .iter_mut()
             .find(|reminder| reminder.id == id)
             .ok_or_else(|| RemindersError::Unknown(id.to_owned()))?;
+        if reminder.is_a_timer() && next_ms(reminder)?.is_some_and(|next| next > now_ms) {
+            return Err(RemindersError::NotRung);
+        }
         let delay = u64::from(minutes)
             .checked_mul(MINUTE_MS)
             .ok_or_else(|| RemindersError::Time("the delay is too long".into()))?;
@@ -331,21 +400,25 @@ impl Store {
         Ok(due)
     }
 
-    /// The earliest occurrence among the reminders, in milliseconds since
-    /// the Unix epoch; `None` when none will ring again.
+    /// The reminder that rings first, with its time; `None` when none will
+    /// ring again.
     ///
     /// # Errors
     ///
     /// When a stored reminder's date or time zone cannot be used.
-    pub(crate) fn next_due(&self) -> Result<Option<u64>, RemindersError> {
-        let mut next = None;
+    pub(crate) fn next_up(&self) -> Result<Option<UpcomingItem>, RemindersError> {
+        let mut first: Option<(u64, &Reminder)> = None;
         for reminder in &self.reminders {
-            let occurrence = next_ms(reminder)?;
-            if let Some(occurrence) = occurrence {
-                next = Some(next.map_or(occurrence, |next: u64| next.min(occurrence)));
+            if let Some(occurrence) = next_ms(reminder)?
+                && first.is_none_or(|(at, _)| occurrence < at)
+            {
+                first = Some((occurrence, reminder));
             }
         }
-        Ok(next)
+        Ok(first.map(|(at, reminder)| UpcomingItem {
+            at_ms: Timestamp::new(at),
+            title: reminder.text.clone(),
+        }))
     }
 
     /// Records that `due` rang, unless it changed meanwhile (a snooze, a
@@ -380,7 +453,7 @@ impl Store {
 
 /// When a reminder next rings: the end of its postponement, or its next
 /// occurrence; `None` once a one-time reminder has rung.
-fn next_ms(reminder: &Reminder) -> Result<Option<u64>, RemindersError> {
+pub(crate) fn next_ms(reminder: &Reminder) -> Result<Option<u64>, RemindersError> {
     match reminder.snoozed_until_ms {
         Some(snoozed) => Ok(Some(snoozed)),
         None => reminder.next_after(reminder.last_rung_ms),

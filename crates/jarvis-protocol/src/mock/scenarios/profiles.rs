@@ -23,6 +23,7 @@ pub fn profile_switch() -> Vec<EventEnvelope> {
         vram_used_mib: vram.map(crate::Mib::new),
         vram_total_mib: Some(crate::Mib::new(VRAM_TOTAL_MIB)),
         gpu_percent: Some(1.0),
+        gpu_name: None,
         cpu_percent: None,
         tokens_per_second: None,
         last_first_token_ms: None,

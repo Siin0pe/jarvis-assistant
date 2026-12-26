@@ -24,6 +24,7 @@ fn after_disks(request: &str, outcome: ToolOutcome) -> Vec<ChatMessage> {
             content: Vec::new(),
             outcome,
             undo: None,
+            awaits: None,
         }],
         ..context.turn.clone()
     })];

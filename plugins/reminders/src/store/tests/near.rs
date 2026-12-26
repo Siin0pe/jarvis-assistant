@@ -58,5 +58,29 @@ fn a_delay_ends_at_the_right_one_of_two_hours() {
         created.contains("2026-10-25 02:05 (UTC+01:00)"),
         "{created}"
     );
-    assert_eq!(store.next_due().expect("due"), Some(ends));
+    let next = store.next_up().expect("due");
+    assert_eq!(next.map(|next| next.at_ms.get()), Some(ends));
+}
+
+/// The same night, for a timer counted again.
+#[test]
+fn a_changed_delay_ends_at_the_right_one_of_two_hours() {
+    let now = 1_792_889_700_000;
+    let ends = now + 600_000;
+    let mut store = Store::default();
+    store
+        .create(new("Minuteur", "2026-10-25T03:00:00"), now, "a".into())
+        .expect("created");
+    let change = Change {
+        at: Some(at("2026-10-25T02:05:00")),
+        ..Change::default()
+    };
+    let instant = jiff::Timestamp::from_millisecond(1_792_890_300_000).expect("in range");
+    let changed = store.update_at("a", change, instant, now).expect("changed");
+    assert!(
+        changed.contains("2026-10-25 02:05 (UTC+01:00)"),
+        "{changed}"
+    );
+    let next = store.next_up().expect("due");
+    assert_eq!(next.map(|next| next.at_ms.get()), Some(ends));
 }

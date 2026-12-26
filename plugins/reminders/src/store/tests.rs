@@ -239,8 +239,8 @@ fn a_repeating_reminder_missed_for_days_rings_once() {
     assert_eq!(due.len(), 1);
     store.mark_rung(&due[0], now).expect("rung");
     assert_eq!(store.due(now).expect("due"), Vec::new());
-    let next = store.next_due().expect("a next occurrence");
-    assert_eq!(next, Some(instant("2026-12-11T09:00:00")));
+    let next = store.next_up().expect("a next occurrence").expect("one");
+    assert_eq!(next.at_ms.get(), instant("2026-12-11T09:00:00"));
 }
 
 #[test]

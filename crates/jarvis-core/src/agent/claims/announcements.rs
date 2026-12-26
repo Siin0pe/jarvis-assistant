@@ -21,7 +21,7 @@ const AT_A_CLAUSE_START: &[&str] = &["laisse-moi ", "je regarde ", "let me "];
 
 /// Words that may open a clause before one of those (« alors je regarde »,
 /// "now let me check").
-const LINKS: &[&str] = &[
+pub(super) const LINKS: &[&str] = &[
     "alors",
     "donc",
     "et",

@@ -1,10 +1,5 @@
 //! A plugin host on the fake MCP launcher, and waits on its events. Shared
-//! by the plugin tests through `#[path]`, with `fakes.rs` and `mcp.rs`.
-
-#![allow(
-    dead_code,
-    reason = "each test file uses a different part of the doubles"
-)]
+//! by the plugin tests, with `fakes.rs` and `mcp.rs`.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -17,8 +12,8 @@ use jarvis_protocol::{
 };
 use tokio::sync::broadcast;
 
-use crate::fakes::{FakeGate, model};
-use crate::mcp::{FakeLauncher, FakePluginStore};
+use crate::support::fakes::{FakeGate, model};
+use crate::support::mcp::{FakeLauncher, FakePluginStore};
 
 pub(crate) const WAIT: Duration = Duration::from_secs(5);
 

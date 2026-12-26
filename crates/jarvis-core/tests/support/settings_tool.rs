@@ -1,12 +1,6 @@
 //! The doubles of the settings tools' test files: Jarvis as the shell
 //! assembles it.
 
-#![allow(
-    dead_code,
-    clippy::unwrap_used,
-    reason = "test support code, each file using a part of it"
-)]
-
 use std::sync::Arc;
 
 use jarvis_core::{
@@ -20,9 +14,9 @@ use jarvis_protocol::{
 use jarvis_protocol::{ToolAccess, ToolPolicy};
 use tokio::sync::broadcast;
 
-use crate::fakes::{self, Answer, FakeTools, MockChatModel, calls, returns};
-use crate::gates::{DATA, MODELS, Paths, Saved};
-use crate::support::{self, FakeProfiles, FixedClock};
+use crate::support::fakes::{self, Answer, FakeTools, MockChatModel, calls, returns};
+use crate::support::orchestrator::{self as support, FakeProfiles, FixedClock};
+use crate::support::permissions::{DATA, MODELS, Paths, Saved};
 
 pub(crate) struct Setup<P = FakeProfiles> {
     pub(crate) orchestrator: Arc<Orchestrator>,

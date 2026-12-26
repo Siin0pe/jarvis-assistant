@@ -35,7 +35,7 @@
 //!     sha256 = "0000000000000000000000000000000000000000000000000000000000000000"
 //! "#)?;
 //! assert_eq!(manifest.model("silero-vad-v5")?.files.len(), 1);
-//! assert!(Manifest::from_toml("version = 2").is_err());
+//! assert!(Manifest::from_toml("version = 'one'").is_err());
 //! # Ok::<(), jarvis_models::ModelsError>(())
 //! ```
 

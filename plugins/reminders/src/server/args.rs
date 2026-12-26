@@ -47,6 +47,12 @@ impl CreateArgs {
 pub(crate) struct UpdateArgs {
     /// The reminder to change.
     pub(crate) id: String,
+    /// The user's own words that give the new day.
+    #[serde(default)]
+    pub(crate) day_said: Option<SaidDay>,
+    /// The user's own words that give the new time or delay.
+    #[serde(default)]
+    pub(crate) time_said: Option<SaidTime>,
     /// A new text.
     #[serde(default)]
     pub(crate) text: Option<String>,
@@ -62,6 +68,17 @@ pub(crate) struct UpdateArgs {
     /// New weekdays, for a weekly repeat.
     #[serde(default)]
     pub(crate) days: Option<Vec<DayName>>,
+}
+
+impl UpdateArgs {
+    /// The day and time words that hold something: a change leaves them empty
+    /// when it keeps the date or only moves the day.
+    pub(crate) fn said(&self) -> SaidWhen<'_> {
+        SaidWhen::new(
+            self.day_said.as_ref().filter(|day| !day.is_empty()),
+            self.time_said.as_ref().filter(|time| !time.is_empty()),
+        )
+    }
 }
 
 /// What `reminders.done` and `reminders.cancel` take.

@@ -19,6 +19,8 @@ use jarvis_protocol::{
 use parking_lot::Mutex;
 use tokio_util::sync::CancellationToken;
 
+#[path = "connection/agenda.rs"]
+mod agenda;
 #[path = "connection/approval.rs"]
 mod approval;
 #[path = "connection/fake.rs"]
@@ -312,6 +314,7 @@ fn registered(origin: reqwest::Url, client: Option<RegisteredClient>) -> Vec<Reg
         }],
         offered: OFFERED,
         object_lookup: None,
+        next_event: None,
     }]
 }
 

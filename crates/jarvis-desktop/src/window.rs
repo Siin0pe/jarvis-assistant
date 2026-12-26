@@ -7,6 +7,9 @@ pub struct Window {
     pub id: usize,
     /// The application it belongs to.
     pub app: AppName,
+    /// What its program says of itself, only when the menu names the
+    /// application otherwise (« Windows Terminal Host » for « Terminal »).
+    pub described: Option<String>,
     /// The name of its program's file, without extension; empty where the
     /// system does not say it.
     pub program: String,
@@ -84,6 +87,18 @@ pub enum CloseOutcome {
     StillOpen,
     /// Not asked: a dialog of its own is open and has to be answered first.
     Blocked,
+}
+
+/// What became of a window asked to come to the front.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RaiseOutcome {
+    /// It, or a dialog of its own, has the focus.
+    InFront,
+    /// Still open, and it did not come: the system refused, or a program does
+    /// not answer.
+    Behind,
+    /// Closed or hidden meanwhile: the user no longer has it.
+    Gone,
 }
 
 impl Window {

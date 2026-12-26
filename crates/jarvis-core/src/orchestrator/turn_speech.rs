@@ -7,8 +7,10 @@ use jarvis_protocol::{Event, Lang, VoiceLink};
 use tokio_util::sync::CancellationToken;
 
 use super::speech::SpeechFilter;
+use super::spoken_question;
 use super::tool_names::ToolNames;
 use super::turn_log::TurnLog;
+use crate::sentence::Sentence;
 
 /// Drives the voice output for a single running turn.
 pub(super) struct TurnSpeech {
@@ -43,40 +45,57 @@ impl TurnSpeech {
         &mut self,
         log: &TurnLog,
         cancel: &CancellationToken,
-        sentence: &str,
+        sentence: &Sentence,
         end: u32,
     ) {
         if !self.can_speak(log, cancel) {
             return;
         }
-        let Some(text) = self.filter.speakable(sentence) else {
+        let Some(text) = self.filter.speakable_next(sentence) else {
             return;
         };
         self.say(log, text, end, None).await;
     }
 
-    /// Speaks a sentence of Jarvis's own (a confirmation card's announcement
-    /// or a wait announcement) through a filter of its own: the values it
-    /// quotes are still read without their marks and addresses, and an open
-    /// code block in the answer cannot mute it. Returns whether the voice
-    /// took it.
+    /// Asks aloud a confirmation card's `announcement`, without what a voice
+    /// does not read; when that cuts any of it, the question says that the
+    /// answer is given on screen (ADR-0156). Returns whether the voice took
+    /// it.
+    pub(super) async fn speak_question(
+        &mut self,
+        log: &TurnLog,
+        cancel: &CancellationToken,
+        announcement: &str,
+    ) -> bool {
+        if !self.can_speak(log, cancel) {
+            return false;
+        }
+        let text = spoken_question::question(announcement, self.lang);
+        // Not in the answer: it shows no more of it.
+        let end = self.reached;
+        self.say(log, text, end, None).await;
+        !self.voice_failed
+    }
+
+    /// Speaks a sentence of Jarvis's own (a wait announcement) through a
+    /// filter of its own: an open code block in the answer cannot mute it.
+    /// The voice drops it when `still_relevant` is cancelled before it plays.
     pub(super) async fn speak_own(
         &mut self,
         log: &TurnLog,
         cancel: &CancellationToken,
         sentence: &str,
-        still_relevant: Option<CancellationToken>,
-    ) -> bool {
+        still_relevant: CancellationToken,
+    ) {
         if !self.can_speak(log, cancel) {
-            return false;
+            return;
         }
         let Some(text) = SpeechFilter::default().speakable(sentence) else {
-            return false;
+            return;
         };
         // Not in the answer: it shows no more of it.
         let end = self.reached;
-        self.say(log, text, end, still_relevant).await;
-        !self.voice_failed
+        self.say(log, text, end, Some(still_relevant)).await;
     }
 
     /// Tells the voice that the turn has no more sentences, once, when it

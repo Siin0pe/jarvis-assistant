@@ -2,6 +2,27 @@
 
 The notes of each release, newest first: the updater shows them in the app, and the Release on GitHub carries them, so they are written in plain English, for the people who use Jarvis. A section says what changes for them, without ticket or pull request numbers. Its heading is the version exactly, without the `v` of the tag (`## 0.2.0`, `## 0.2.0-beta.1`). A tag whose version has no section here, or an empty one, stops the release (`.github/scripts/release-notes.mjs`).
 
+## 0.1.0-beta.12
+
+- Connections: Google Drive, Docs and Sheets join Google Agenda and Gmail. Jarvis finds a file, reads it, and changes a document or a table after a card that names it. Google Slides is listed too, but does not work yet.
+- Adding a connection takes one field: search a service by its name or paste an address. Its rights are shown first, a failure is explained, and an example to try is offered once it is ready.
+- Ask for your mail or your calendar with no account linked: Jarvis offers to link it, then goes on with your request.
+- Notes: a new function keeps your notes, with its own window.
+- On Windows, place, minimize or close an open window by voice.
+- Calculations are worked out by a real calculator instead of by the model, and "3.500" or "2,500" is read as you mean it.
+- Full screen: a large clock, your next reminder, your next Google Agenda event if you always allow its reading, and your latest exchanges on the right.
+- A "Parler" button starts listening, even while Jarvis speaks. You can also cut the microphone or Jarvis's voice in one click, or choose to hold a key to talk.
+- Jarvis goes quiet first when you interrupt it. The "Arrêter" button now also pauses listening: say "Jarvis" to take up the conversation.
+- The voice skips code blocks and goes on with the rest of the answer, and no longer says the technical name of a tool.
+- Jarvis no longer narrates each step, nor says it has no access to something it then shows you.
+- Reminders: changing the length of a running timer keeps it, a timer starts at once, and Jarvis no longer keeps a day you never said.
+- Settings, "Mémoire": correct something Jarvis remembers without deleting it.
+- Quiz: your answer is passed to the quiz, which corrects it, instead of being judged by Jarvis alone.
+- Settings: choose how much of a conversation the model keeps in mind (32k, 128k or 256k).
+- The small window shows your request and the answer, and a card waiting for your approval shows on every screen.
+- Every screen can be used with the keyboard alone or with the sound off.
+- Linux: volume, applications and battery work by voice.
+
 ## 0.1.0-beta.11
 
 - First launch: Jarvis asks where to put its models before downloading anything, shows the space they need, and waits until the disk has enough room.

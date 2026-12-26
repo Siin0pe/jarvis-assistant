@@ -26,6 +26,7 @@
     framed = false,
     panelTop = LAYOUT.panelTop,
     panelMaxHeight = null,
+    hideActivity = false,
   }: {
     store: HudStore;
     /** When the screen opened, on the store's clock; now when not given. */
@@ -40,6 +41,8 @@
     panelTop?: number;
     /** The panels' maximum height, in the layer's px; `null` when unbounded. */
     panelMaxHeight?: number | null;
+    /** Hides the Activity panel while recent exchanges are recalled in its place. */
+    hideActivity?: boolean;
   } = $props();
 
   const activity = $derived(activityRows(store.state.turn, store.state.settings?.language));
@@ -83,7 +86,7 @@
   );
   const firstSource = $derived(sourcesShown.reduce<number | null>((first, s) => first ?? s.shownAtMs, null));
   const sourcesPanel = $derived(panelMotion(firstSource, heldSources?.leftAtMs ?? null, now, still));
-  const showActivity = $derived(activityShown.rows.length > 0 && activityPanel.present);
+  const showActivity = $derived(!hideActivity && activityShown.rows.length > 0 && activityPanel.present);
   const showSources = $derived(sourcesShown.length > 0 && sourcesPanel.present);
 
   $effect(() => {

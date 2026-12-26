@@ -10,8 +10,8 @@
 //! « oui, relance-le » turns on again the plugin given up after
 //! its crashes; « tu es là ? » is answered « Oui, je suis là. »; « oui » and « non » answer the card the running
 //! turn waits on (ADR-0010), for the calls exactly as the card shows them;
-//! a « oui » to a card that names untrusted sources is asked on screen
-//! unless the card takes it once its step is heard (ADR-0030, ADR-0106).
+//! a « oui » the card does not take by voice is asked on screen (ADR-0030,
+//! ADR-0106, ADR-0156).
 //! A short ready-made phrase confirms what the user cannot see happen, in
 //! the language they spoke.
 
@@ -131,7 +131,10 @@ impl Orchestrator {
             }
             // Back to rest, the conversation kept; the next request needs
             // « Jarvis ».
-            DirectCommand::CloseFollowUp => self.listen.close_window().await,
+            DirectCommand::CloseFollowUp => {
+                self.forget_awaited();
+                self.listen.close_window().await;
+            }
             DirectCommand::NewConversation => {
                 self.close_session().await;
                 // Listening goes on: the confirmation is an
@@ -161,6 +164,7 @@ impl Orchestrator {
 
     /// « pause », said or typed: listening pauses, the turn that runs goes on.
     async fn pause(&self, lang: Lang) {
+        self.forget_awaited();
         self.listen.pause().await;
         self.confirm(Confirmation::Paused, lang);
     }
@@ -203,7 +207,7 @@ impl Orchestrator {
     /// A « oui » or « non » while a turn runs answers the card the turn
     /// waits on, as when said aloud. Without a card open (one answered by
     /// its buttons already), or for a « oui » the card takes on screen only
-    /// (ADR-0106: the card's buttons show its untrusted sources), it is
+    /// ([`SpokenAnswer::OnScreenOnly`]), it is
     /// refused with the reason, in the user's language, and the turn goes
     /// on: a new turn would cut it. A « oui, relance-le » answers a plugin's
     /// notice.
@@ -275,8 +279,8 @@ impl Orchestrator {
             return;
         }
         let mut splitter = SentenceSplitter::new();
-        let mut sentences = splitter.feed(&turn.output);
-        sentences.extend(splitter.flush());
+        let mut sentences = splitter.feed_lines(&turn.output);
+        sentences.extend(splitter.flush_lines());
         // Its own id, not the answer's: a « stop » that cut the answer
         // leaves the voice silent for that turn, and its first word heard
         // (ENF-01) is never this one.
@@ -285,7 +289,7 @@ impl Orchestrator {
         let names = ToolNames::new(&self.plugins.spoken_tools(), turn.lang);
         let mut filter = SpeechFilter::new(Arc::new(names));
         let mut spoke = false;
-        for text in sentences.iter().filter_map(|s| filter.speakable(s)) {
+        for text in sentences.iter().filter_map(|s| filter.speakable_next(s)) {
             if let Err(err) = self.voice.speak(text, speech_id.clone(), turn.lang).await {
                 tracing::warn!(turn_id = %turn.id.as_str(), error = %err, "cannot repeat the answer");
                 break;

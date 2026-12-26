@@ -70,11 +70,14 @@ fn one_line(text: &str) -> String {
 /// The front window of the application the user calls `name`, `chosen` among
 /// the `apps` of the menu, if any is. A window says its program's own name,
 /// which is not always the menu's (« Microsoft Word » for « Word », « Nova
-/// Internet Browser » for « Navigateur Nova »): it is the application
-/// when both names are heard the same, else when it holds `name` in whole
-/// words, no other application of the menu is closer to it, and no
-/// window of another program does as well. A name read in a title is only ever
-/// compared whole: a mail about « Music » is not that application.
+/// Internet Browser » for « Navigateur Nova »). The window is the
+/// application's when both names are heard the same, else when its name holds
+/// `name` in whole words, no other application of the menu is closer to it,
+/// and no window of another application does as well. A name read in a title
+/// is only ever compared whole: a mail about « Music » is not that
+/// application. A window of the Store has the menu's name, and is also known
+/// by what its program says, unless its name is another application's of the
+/// menu than the `chosen` one.
 pub(crate) fn window_of<'a>(
     windows: &'a [Window],
     apps: &[App],
@@ -86,9 +89,21 @@ pub(crate) fn window_of<'a>(
         return None;
     }
     let menu = chosen.map(|app| spoken(&app.name));
+    let of_the_menu = |window: &Window| {
+        let name = spoken(window.app.as_str());
+        apps.iter().any(|app| spoken(&app.name) == name)
+    };
     let named: Vec<(&Window, String)> = windows
         .iter()
-        .map(|window| (window, spoken(window.app.as_str())))
+        .flat_map(|window| {
+            let described = window
+                .described
+                .as_deref()
+                .filter(|_| chosen.is_none() || !of_the_menu(window));
+            std::iter::once(window.app.as_str())
+                .chain(described)
+                .map(move |name| (window, spoken(name)))
+        })
         .collect();
     let same = named
         .iter()
@@ -105,8 +120,10 @@ pub(crate) fn window_of<'a>(
                     .all(|other| shared_words(&spoken(&other.name), app) <= shared)
             })
     });
-    let (window, app) = close.next()?;
-    close.all(|(_, other)| other == app).then_some(*window)
+    let (window, _) = close.next()?;
+    close
+        .all(|(other, _)| other.app == window.app)
+        .then_some(*window)
 }
 
 /// How many words of `a` are in `b`.
@@ -128,6 +145,7 @@ mod tests {
         Window {
             id: 1,
             app: AppName::Program(app.to_owned()),
+            described: None,
             program: String::new(),
             title: title.to_owned(),
             place: Place::OnScreen {
@@ -179,6 +197,51 @@ mod tests {
         assert_eq!(meant(&windows, &[], None, "Music"), Some("A song"));
         assert_eq!(named(Some("Microsoft Edge"), "edge"), None);
         assert_eq!(named(None, "-"), None);
+    }
+
+    /// The window of an application of the Store, named `menu` there.
+    fn stored(menu: &str, described: &str) -> Window {
+        Window {
+            described: Some(described.to_owned()),
+            ..window(menu, menu)
+        }
+    }
+
+    /// What Windows 11 says of its own applications: Paint names itself
+    /// « mspaint.exe », the notepad « Notepad.exe » (JAR-648).
+    #[test]
+    fn an_application_of_the_store_is_found_whatever_its_program_says() {
+        let windows = [
+            stored("Paint", "mspaint.exe"),
+            stored("Bloc-notes", "Notepad.exe"),
+            stored("Terminal", "Windows Terminal Host"),
+        ];
+        let apps = [app("Paint"), app("Bloc-notes"), app("Terminal")];
+        for (menu, name) in [
+            ("Paint", "paint"),
+            ("Bloc-notes", "bloc notes"),
+            ("Terminal", "terminal"),
+        ] {
+            assert_eq!(meant(&windows, &apps, Some(menu), name), Some(menu));
+        }
+        // Not a name of the menu: known by what the program says.
+        let said = meant(&windows, &apps, None, "windows terminal");
+        assert_eq!(said, Some("Terminal"));
+        let listed = listed(&windows);
+        assert!(listed.starts_with("- w1: « Paint »"), "{listed}");
+        // Both names hold the word: one application, not two.
+        let preview = [stored("Terminal Preview", "Windows Terminal Host")];
+        let said = meant(&preview, &[], None, "terminal");
+        assert_eq!(said, Some("Terminal Preview"));
+    }
+
+    #[test]
+    fn a_window_the_menu_names_is_never_another_application_s() {
+        let windows = [stored("Notes Pro", "Notes")];
+        let apps = [app("Notes"), app("Notes Pro")];
+        assert_eq!(meant(&windows, &apps, Some("Notes"), "notes"), None);
+        let pro = meant(&windows, &apps, Some("Notes Pro"), "notes pro");
+        assert_eq!(pro, Some("Notes Pro"));
     }
 
     #[test]

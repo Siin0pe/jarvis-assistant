@@ -1,9 +1,9 @@
 //! One launch of llama-server, up to its first `/health` answer.
 
-use jarvis_protocol::{ModelEndpoint, ModelError, ModelProfile};
+use jarvis_protocol::{LaunchSettings, ModelEndpoint, ModelError, ModelProfile};
 use tokio_util::sync::CancellationToken;
 
-use super::state::Inner;
+use super::state::{Inner, Serving};
 use crate::driver::driver_hint;
 use crate::health;
 use crate::launch::{LaunchSpec, new_api_key};
@@ -13,7 +13,7 @@ use crate::process::{ProcessExit, ServerProcess};
 #[derive(Debug)]
 pub(super) struct Running {
     pub(super) process: Box<dyn ServerProcess>,
-    pub(super) endpoint: ModelEndpoint,
+    pub(super) serving: Serving,
 }
 
 /// Why a launch did not reach `ready`.
@@ -80,6 +80,18 @@ pub(super) async fn launch_until_ready(
     profile: &ModelProfile,
     cancel: &CancellationToken,
 ) -> Result<Running, LaunchFailure> {
+    tokio::select! {
+        biased;
+        () = cancel.cancelled() => return Err(LaunchFailure::Cancelled),
+        () = inner.list_devices() => {}
+    }
+    // Read after the wait: a choice made during it is this launch's. One made
+    // later is told by `launched_with_other_settings`.
+    let LaunchSettings {
+        screen_reading,
+        graphics,
+    } = inner.settings_to_launch();
+    let placement = inner.placement(graphics);
     let api_key = new_api_key()
         .map_err(|err| LaunchFailure::Start(format!("cannot create the api key: {err}")))?;
     // The model files' stats and the port's bind are blocking: on a slow
@@ -90,10 +102,10 @@ pub(super) async fn launch_until_ready(
         let profile = profile.clone();
         let program = inner.config.binary.clone();
         let models_dir = inner.config.models_dir.clone();
-        let reading = *inner.reading.lock();
         move || {
-            let spec = LaunchSpec::new(&profile, reading, &program, &models_dir, api_key)
-                .map_err(|err| LaunchFailure::Start(err.to_string()))?;
+            let spec = LaunchSpec::new(&profile, screen_reading, &program, &models_dir, api_key)
+                .map_err(|err| LaunchFailure::Start(err.to_string()))?
+                .on(placement);
             ensure_port_free(spec.port)?;
             Ok::<LaunchSpec, LaunchFailure>(spec)
         }
@@ -137,9 +149,13 @@ pub(super) async fn launch_until_ready(
     let failure = match waited {
         Ok(Ok(())) => {
             return Ok(Running {
-                endpoint: ModelEndpoint {
-                    base_url: spec.base_url,
-                    api_key: Some(spec.api_key),
+                serving: Serving {
+                    endpoint: ModelEndpoint {
+                        base_url: spec.base_url,
+                        api_key: Some(spec.api_key),
+                    },
+                    process_id: process.id(),
+                    placement,
                 },
                 process,
             });

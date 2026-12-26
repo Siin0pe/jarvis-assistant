@@ -1,15 +1,13 @@
 //! A request with files, for the tests of what the core does with them
 //! (ADR-0126).
 
-#![allow(dead_code, reason = "each test file uses a different part of it")]
-
 use std::sync::Arc;
 
 use jarvis_protocol::{
     AttachedFiles, ChatMessage, EngineEvent, ToolContent, TurnContext, UserInput,
 };
 
-use crate::fakes::{Behavior, FakeGate, FakeTools, context, returns};
+use super::fakes::{Behavior, FakeGate, FakeTools, context, returns};
 
 pub(crate) const PHOTO: &str = r"C:\Users\me\Pictures\Photo.PNG";
 pub(crate) const NOTES: &str = r"C:\Users\me\Documents\notes.txt";

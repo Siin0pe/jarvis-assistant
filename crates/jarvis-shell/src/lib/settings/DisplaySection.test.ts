@@ -16,7 +16,7 @@ import DisplaySection from "./DisplaySection.svelte";
 
 const SCREENS = answered as Extract<CommandOutcome, { status: "screens" }>;
 const [FIRST, SECOND] = SCREENS.screens.map((screen) => screen.id);
-const { mode: MODE, screen: SCREEN, resolution: RESOLUTION, windowSize: SIZE, refused } = texts.display;
+const { mode: MODE, screen: SCREEN, resolution: RESOLUTION, windowSize: SIZE, upcoming: UPCOMING, refused } = texts.display;
 
 /** The answer of the shell while the settings choose `screen`: it says which one Jarvis takes. */
 function screensFor(screen: string | null): typeof SCREENS {
@@ -112,6 +112,7 @@ describe("« Affichage »", () => {
       screen: null,
       resolution: null,
       windowSize: { width: 1600, height: 900 },
+      hideUpcoming: false,
     });
     expect(core.held.revision).toBe(9);
     expect(core.root.textContent).not.toContain(refused.conflict);
@@ -119,9 +120,20 @@ describe("« Affichage »", () => {
 
   it("offers a resolution when the screen is filled, a window size in a window", async () => {
     for (const mode of ["fullscreen", "borderless"] as const) {
-      expect(titles((await open({ mode })).root)).toEqual([MODE.title, SCREEN.title, RESOLUTION.title]);
+      expect(titles((await open({ mode })).root)).toEqual([MODE.title, SCREEN.title, RESOLUTION.title, UPCOMING.title]);
     }
-    expect(titles((await open({ mode: "windowed" })).root)).toEqual([MODE.title, SCREEN.title, SIZE.title]);
+    expect(titles((await open({ mode: "windowed" })).root)).toEqual([MODE.title, SCREEN.title, SIZE.title, UPCOMING.title]);
+  });
+
+  it("keeps the next reminder or event off the full screen when its switch is turned off", async () => {
+    const core = await open();
+    expect(core.root.textContent).toContain(UPCOMING.calendarNote);
+    const input = list(core.root, UPCOMING.title) as unknown as HTMLInputElement;
+    expect(input.checked).toBe(true);
+    input.click();
+    await settle();
+    expect(core.held.display.hideUpcoming).toBe(true);
+    expect(input.checked).toBe(false);
   });
 
   it("lists the resolutions of the screen in use, its own first", async () => {
@@ -145,7 +157,13 @@ describe("« Affichage »", () => {
 
     await pick(core.root, SCREEN.title, SECOND);
 
-    expect(core.held.display).toEqual({ mode: "fullscreen", screen: SECOND, resolution: small, windowSize: small });
+    expect(core.held.display).toEqual({
+      mode: "fullscreen",
+      screen: SECOND,
+      resolution: small,
+      windowSize: small,
+      hideUpcoming: false,
+    });
     expect(labels(list(core.root, RESOLUTION.title))[0]).toBe("Celle de l'écran · 2560 × 1440");
 
     await pick(core.root, SCREEN.title, "");
@@ -175,7 +193,7 @@ describe("« Affichage »", () => {
 
   it("offers no screen where the system places the windows", async () => {
     const { root } = await open({}, { "display.screens": async () => ({ ...SCREENS, placeable: false }) });
-    expect(titles(root)).toEqual([MODE.title, RESOLUTION.title]);
+    expect(titles(root)).toEqual([MODE.title, RESOLUTION.title, UPCOMING.title]);
   });
 
   it("still sets the mode when the screens cannot be read, and says so", async () => {
@@ -188,7 +206,7 @@ describe("« Affichage »", () => {
         }),
       },
     );
-    expect(titles(core.root)).toEqual([MODE.title]);
+    expect(titles(core.root)).toEqual([MODE.title, UPCOMING.title]);
     expect(core.root.textContent).toContain(texts.display.screensUnknown);
     await pick(core.root, MODE.title, "windowed");
     expect(core.held.display.mode).toBe("windowed");

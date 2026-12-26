@@ -102,6 +102,7 @@ pub fn demo_store() -> Result<MockSessionStore, StoreError> {
                 content: vec![ToolContent::Text { text: "ok".into() }],
                 outcome: ToolOutcome::Done,
                 undo: None,
+                awaits: None,
             })
             .collect();
         let turn = Turn {

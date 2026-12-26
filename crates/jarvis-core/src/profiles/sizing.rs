@@ -14,6 +14,9 @@ pub(super) struct ContextSizing {
     pub(super) choice: ContextSize,
     /// The card's video memory, `None` while unknown.
     pub(super) card: Option<Mib>,
+    /// The user runs the model on the processor (`GraphicsChoice::Processor`):
+    /// the card's memory holds none of it.
+    pub(super) on_processor: bool,
     /// The video memory of each model of the built-in catalogue at 32k, and
     /// what each token of context takes. A profile not listed keeps its
     /// `ctxSize`.

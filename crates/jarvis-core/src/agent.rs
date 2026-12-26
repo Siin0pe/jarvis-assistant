@@ -28,6 +28,7 @@ mod claims;
 mod given;
 mod leak;
 mod live;
+mod pending;
 mod ports;
 mod prompt;
 mod run;
@@ -40,6 +41,7 @@ pub(crate) use prompt::IMAGES_MAX;
 pub(crate) use run::TOOL_TIMEOUT;
 mod skills;
 
+pub use claims::{Claim, claim};
 pub use ports::{PlanFacts, PlanGate, RegisteredTool, Reviewed, ToolExecutor, Verdict};
 
 /// Runs turns: asks the model, has every tool call reviewed by the gate,

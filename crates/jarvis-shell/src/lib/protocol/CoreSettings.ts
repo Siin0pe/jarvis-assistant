@@ -2,6 +2,7 @@
 import type { ContextSize } from "./ContextSize";
 import type { DisplaySettings } from "./DisplaySettings";
 import type { FunctionBar } from "./FunctionBar";
+import type { GraphicsChoice } from "./GraphicsChoice";
 import type { Lang } from "./Lang";
 import type { Millis } from "./Millis";
 import type { QuietHours } from "./QuietHours";
@@ -117,8 +118,9 @@ updateChannel: UpdateChannel,
  */
 reducedMotion: boolean, 
 /**
- * The model's telemetry at the bottom of the full screen (EF-13):
- * graphics memory, speed and context; `true` by default.
+ * The telemetry at the bottom of the full screen (EF-13): the
+ * processor's and the graphics card's load, and the model's speed;
+ * `true` by default.
  */
 showTelemetry: boolean, 
 /**
@@ -143,6 +145,11 @@ screenReading: ScreenReading,
  * Jarvis by default. A change of the size starts the model server again.
  */
 contextSize: ContextSize, 
+/**
+ * What the language model runs on (« Carte graphique »), chosen by
+ * Jarvis by default. A change starts the model server again.
+ */
+graphics: GraphicsChoice, 
 /**
  * The keys of the global shortcuts. Read at start; only
  * `shortcut.set` changes them, once the system accepts the keys, so

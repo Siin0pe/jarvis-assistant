@@ -57,7 +57,7 @@ pub use battery::Battery;
 pub use behind::{hidden_by_jarvis, screen_before_jarvis};
 pub use error::DesktopError;
 pub use volume::{Level, Volume};
-pub use window::{AppName, Arrangement, CloseOutcome, Place, Window};
+pub use window::{AppName, Arrangement, CloseOutcome, Place, RaiseOutcome, Window};
 
 /// The battery of this computer, `None` without one.
 #[must_use]
@@ -117,12 +117,12 @@ pub fn open_windows() -> Result<Vec<Window>, DesktopError> {
 }
 
 /// Brings `window`, one of [`open_windows`], to the front, restored when it
-/// is minimized.
+/// is minimized, and says whether it came.
 ///
 /// # Errors
 ///
-/// The window was closed, or the system kept another one in front.
-pub fn raise_window(window: &Window) -> Result<(), DesktopError> {
+/// The system has no way to raise them here yet.
+pub fn raise_window(window: &Window) -> Result<RaiseOutcome, DesktopError> {
     system::SystemWindows.raise(window)
 }
 

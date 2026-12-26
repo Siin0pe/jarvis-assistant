@@ -20,7 +20,8 @@ pub(super) enum Confirmation {
     NothingSaid,
     /// « répète » while a turn runs.
     StillAnswering,
-    /// « oui » to a card that names untrusted sources (ADR-0030).
+    /// « oui » to a card that takes it on screen only
+    /// ([`SpokenAnswer::OnScreenOnly`](super::SpokenAnswer::OnScreenOnly)).
     OnScreen,
     /// A typed « oui » or « non » while a turn runs with no card open:
     /// the turn goes on.

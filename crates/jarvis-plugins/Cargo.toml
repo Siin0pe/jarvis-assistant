@@ -25,6 +25,7 @@ rmcp = { workspace = true, features = [
     "auth",
     "reqwest-native-tls",
 ] }
+jiff.workspace = true
 open.workspace = true
 reqwest.workspace = true
 serde.workspace = true

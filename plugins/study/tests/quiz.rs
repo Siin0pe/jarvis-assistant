@@ -4,7 +4,7 @@
 #[path = "support/session.rs"]
 mod session;
 
-use jarvis_protocol::ToolOutcome;
+use jarvis_protocol::{Awaits, ToolOutcome};
 use serde_json::{Value, json};
 
 use session::{run, start, text};
@@ -30,6 +30,32 @@ async fn start_quiz(session: &dyn jarvis_protocol::McpSession) -> jarvis_protoco
         json!({ "quizId": "histoire-1", "questions": questions() }),
     )
     .await
+}
+
+#[tokio::test]
+async fn the_quiz_declares_the_answer_it_waits_for() {
+    let session = start().await;
+    let awaits = |question: &str| {
+        Some(Awaits {
+            tool: "study.quiz_answer".to_owned(),
+            arguments: json!({ "quizId": "histoire-1" }),
+            question: Some(question.to_owned()),
+        })
+    };
+    let first = awaits("En quelle année a eu lieu la prise de la Bastille ?");
+    let started = start_quiz(session.as_ref()).await;
+    assert_eq!(started.awaits, first);
+    let score = json!({ "quizId": "histoire-1" });
+    let read = run(session.as_ref(), "study.quiz_score", score.clone()).await;
+    assert_eq!(read.awaits, first);
+    let right = json!({ "quizId": "histoire-1", "correct": true });
+    let second = run(session.as_ref(), "study.quiz_answer", right.clone()).await;
+    assert_eq!(second.awaits, awaits("Qui a écrit Les Misérables ?"));
+    let last = run(session.as_ref(), "study.quiz_answer", right).await;
+    assert_eq!(last.awaits, None, "no question remains");
+    let read = run(session.as_ref(), "study.quiz_score", score).await;
+    assert_eq!(read.awaits, None);
+    session.stop().await;
 }
 
 #[tokio::test]

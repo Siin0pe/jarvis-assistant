@@ -1,6 +1,6 @@
 # ADR-0150: Lighter CI — parallel module cycles, binary change detector, coverage off PRs, 800-line limit
 
-- Status: Accepted
+- Status: Accepted; its cache cleanup superseded by [ADR-0152](ADR-0152-three-ci-checks-removed.md)
 - Date: 2026-12-25
 - Tickets: JAR-608
 - Supersedes: the 500-line file-length limit of [ADR-0041](ADR-0041-checks-never-bypassed.md) (point 2). Its other checks and the rule that checks are never bypassed stay.

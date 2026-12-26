@@ -30,6 +30,8 @@ lopdf = { version = "0.48", default-features = false }
 # kin elsewhere. MIT.
 open = "5.4.5"
 parking_lot.workspace = true
+# The answer the quiz waits for, as the core reads it (JAR-478).
+jarvis-protocol.workspace = true
 rmcp = { workspace = true, features = ["server", "transport-io"] }
 # Each tool's name written once (JAR-312).
 jarvis-protocol-derive.workspace = true
@@ -47,7 +49,6 @@ tokio-util.workspace = true
 
 [dev-dependencies]
 jarvis-plugins.workspace = true
-jarvis-protocol.workspace = true
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time"] }
 
 [lints]

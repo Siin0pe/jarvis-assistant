@@ -26,4 +26,9 @@ resolution: PixelSize | null,
  * The inner size [`DisplayMode::Windowed`] opens at; `None` is the
  * size Jarvis is designed for.
  */
-windowSize: PixelSize | null, };
+windowSize: PixelSize | null, 
+/**
+ * Keeps what comes next off the full screen, for a shared screen
+ * (JAR-543). It grants no right.
+ */
+hideUpcoming: boolean, };

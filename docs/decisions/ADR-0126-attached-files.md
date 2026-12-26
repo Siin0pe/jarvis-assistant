@@ -73,7 +73,7 @@ The user wants to ask about a file without typing its path: a course, a spreadsh
 - The words that name the screen are a short list in two languages (`agent/attached/screen.rs`): a request that means the screen in other words (« compare avec ce que j'ai devant moi ») is answered from the image alone.
 - Beside a file, « La photo a été déplacée. » with no call is no longer caught: nothing tells it from a fact read in the file. « J'ai déplacé la photo » still is.
 - A later question about the image, with no file attached, may still make the model look at the screen: nothing says then what « cette image » is.
-- `PROTOCOL_VERSION` is 68.
+- `PROTOCOL_VERSION` is 74.
 - The page writes no file, and `tauri-plugin-fs` is not registered: the scope it would check is shared by the paths chosen to open and to save ([security rules](../rules/security.md)).
 - The plugins that read files are off by default: with « Fichiers » off, Jarvis says that it could not open the image; for a text, the model says so.
 - A long file costs its whole reading at each question about it: about 30,000 tokens for 104 KB, a minute at 500 tokens per second. The conversation is not read again for it: llama-server keeps it in memory while the parts are read (checked with b13098 and the 4B model).

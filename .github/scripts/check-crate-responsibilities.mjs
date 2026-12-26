@@ -24,8 +24,8 @@
 // neither `libc` nor `windows-sys` on this workspace, even when a module
 // imports it, so neither is in the map.
 //
-// Linux and Windows run this check in CI (`rust-linux` and `rust`); macOS is
-// out of CI (ADR-0069), so an entry that names macOS is checked only
+// Linux and Windows run this check in CI (`rust-linux` and `module-cycles`);
+// macOS is out of CI (ADR-0069), so an entry that names macOS is checked only
 // when someone runs the script there.
 //
 // clippy's `disallowed_*` lints and `cargo deny`'s bans apply per crate, not

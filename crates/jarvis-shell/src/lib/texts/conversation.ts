@@ -57,6 +57,13 @@ export const conversation = {
     /** Opens the full screen to read the answer. */
     show: "Voir la réponse",
   },
+  /** The recent exchanges shown on the right of the full screen (JAR-571). */
+  exchanges: {
+    /** The region's name and the focusable handle that recalls the list. */
+    title: "Derniers échanges",
+    /** Opens the full history screen from the recent exchanges zone. */
+    allHistory: "Tout l'historique",
+  },
   /** The microphone's buttons, by the keyboard entry. */
   microphone: {
     cut: "Couper le micro",

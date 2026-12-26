@@ -6,19 +6,21 @@ How a change is checked and how an installed application is updated.
 
 Status: **built**: Windows and Linux jobs, required on `main`; change detection and a cache policy; coverage; nextest.
 The `CI` workflow runs for pull requests to `main`, pushes to `main`, and manual runs.
-Eight jobs are the required checks on `main`: on Windows, Rust quality and generated protocol files, module cycles (`Module cycles`), the frontend, Rust 1.101, dependency policy and Tauri versions, and the complete Tauri/NSIS build;
+Seven jobs are the required checks on `main`: on Windows, Rust quality and generated protocol files, module cycles and the outside crates' modules (`Module cycles`), the frontend, dependency policy and Tauri versions, and the complete Tauri/NSIS build;
 on Linux (`Rust (Linux)`, `Tauri build (Linux)`), Clippy, the tests and the documentation, and a development package (deb) as a workflow artifact ([ADR-0014](../decisions/ADR-0014-windows-linux-macos.md)). macOS is neither built nor tested ([ADR-0069](../decisions/ADR-0069-macos-out-of-ci.md)).
 A non-blocking `Coverage` job runs on pushes to `main` and manual runs (not on pull requests, [ADR-0150](../decisions/ADR-0150-lighter-ci.md)), measures the tests' line coverage with cargo-llvm-cov on Linux and publishes it in the run's summary and as an HTML and lcov artifact; it is informative only, with no threshold, and never a required check.
 Third-party actions are pinned by commit SHA. Each job except `Coverage` starts with the in-repo change detector `.github/scripts/ci-changes.mjs` (fail-open, tested with node:test), which reports whether a pull request touches code or only documentation and skips the code steps for documentation-only pull requests (while `Supply chain` still runs `check-agent-docs.mjs`);
-the required job names never change. The Rust jobs also fail on a system `cfg` outside a per-system module (`.github/scripts/check-os-less.mjs`, AGENTS.md, ADR-0014).
-Rust caches serve the Rust, Module cycles, MSRV and Tauri build jobs on every system (not the coverage job) and are saved only on `main`;
-the `Cache cleanup` workflow deletes the entries a newer one supersedes after each run on `main`, to stay under GitHub's 10 GB limit;
+the required job names never change.
+Rust caches serve the Rust, Module cycles and Tauri build jobs on every system (not the coverage job) and are saved only on `main`;
+GitHub evicts them by last access date past its 10 GB limit ([ADR-0152](../decisions/ADR-0152-three-ci-checks-removed.md));
 the Supply chain job has no Cargo cache, and the npm cache stays enabled on the Frontend and Tauri build jobs only.
 The tests run with cargo-nextest (`.config/nextest.toml`: 30 s per test, 150 s for the ignored real llama-server test, a flaky test fails the run), and the doctests with `cargo test --doc`.
+The `Rust` and `Rust (Linux)` jobs compile with `CARGO_PROFILE_DEV_DEBUG=line-tables-only`: a failing test still names its file and line, and the test build is shorter. Linux already links with `rust-lld`, Rust's default there; on Windows it gave no measured gain and the system's linker stays.
+The same two jobs build their dependencies with no debug information (`[profile.dev.package."*"]`, written in the runner's `CARGO_HOME`), which keeps the Rust caches of two `Cargo.lock` smaller; the workspace's crates keep their lines, and a backtrace names no file or line for code compiled in a dependency (a dependency's generic code compiled in a workspace crate keeps them). The `vendor/` crates are not cached and are compiled again by each run.
 `deny.toml` defines the allowed dependency licenses and sources; [ADR-0011](../decisions/ADR-0011-tauri-version-alignment.md) defines Tauri version alignment.
 Renovate proposes the dependency updates for Cargo, npm and GitHub Actions, with the Tauri crates and npm packages in one pull request ([ADR-0019](../decisions/ADR-0019-renovate-dependency-updates.md));
 it needs the Mend Renovate GitHub App installed on the repository.
-It runs on Monday mornings, groups the minor and patch updates in one pull request, waits 3 days after a release, rebases only on a conflict, holds back versions that need a newer Rust than the MSRV, and still proposes a security fix at any time ([ADR-0021](../decisions/ADR-0021-quieter-renovate.md)).
+It runs on Monday mornings, groups the minor and patch updates in one pull request, waits 3 days after a release, rebases only on a conflict, and still proposes a security fix at any time ([ADR-0021](../decisions/ADR-0021-quieter-renovate.md)).
 
 ## Updates
 
@@ -41,9 +43,9 @@ Spec §6.8.
   The language models and their vision projectors are in `models.lock` ([ADR-0071](../decisions/ADR-0071-language-model-installed-at-first-start.md)), one model per profile of the catalogue;
   the voice does not start again by itself when its models are installed (a restart does).
 
-**Model manifest** (`models.lock` at the repository root, built into `jarvis-models`). TOML, format `version = 1`, unknown fields refused.
+**Model manifest** (`models.lock` at the repository root, built into `jarvis-models`). TOML, format `version = 1`, unknown fields and malformed digests refused at reading. The rules below (version, portable and unique names, addresses, sizes, the voices) are not replayed at reading: the only manifest read is the built-in one, and `jarvis-models`' tests hold it to them, so a wrong list fails CI.
 Each `[[models]]` entry has an `id` (its folder, `<models>/<id>/`, under `<data>/models/` or the chosen folder, [ADR-0128](../decisions/ADR-0128-models-in-a-chosen-folder.md)), a description, the license as its publisher states it, a home page, for a voice Jarvis speaks with a `[models.voice]` table (`name`, shown in the settings; `lang`, `engine`: `"pocket"` (ADR-0042), `speaker`) and always `app = "voice"`, so every voice the settings list is one Jarvis installs itself, and `[[models.files]]`: `name`, `url`, `size`, `sha256`, and `unpack = "tar_bz2"` for a sherpa-onnx archive, which is then the model's only file and is unpacked without its top folder.
-Addresses are `https` (`http` only on the loopback interface, for tests); Hugging Face addresses are pinned to a commit (`check_url` refuses a branch), and a model whose publisher exports it again under the same release asset (Parakeet TDT 0.6B v3) is read from its Hugging Face files at a commit.
+Addresses are `https` (`http` only on the loopback interface, for tests); Hugging Face addresses are pinned to a commit (a test refuses a branch), and a model whose publisher exports it again under the same release asset (Parakeet TDT 0.6B v3) is read from its Hugging Face files at a commit.
 A download goes to `<models>/.partial/<id>/<name>.part`, resumes with `Range` after a cut, keeps a file cut short to resume it, refuses and deletes a file longer than the manifest says or with another SHA-256, and starts over a single time when a resume fails (range refused, or the resumed file has another SHA-256);
 a redirect to plain `http` is refused; it fails after 30 s to connect or 60 s without a byte, with no overall limit and no retry by itself (the next run resumes);
 only a checked, flushed (`sync_all`) file is renamed into place, and an archive is unpacked into a temporary folder that replaces the model's folder (the old one is moved aside and put back if the swap fails), with the archive's SHA-256 written last in `.archive.sha256`.

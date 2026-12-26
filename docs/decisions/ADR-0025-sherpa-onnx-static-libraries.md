@@ -1,6 +1,6 @@
 # ADR-0025: sherpa-onnx linked statically, its libraries checked in CI
 
-- Status: Accepted; [ADR-0040](ADR-0040-ort-release-candidate-for-the-wake-word.md), which superseded its bullet leaving `ort` out, is superseded, so that bullet stands
+- Status: Accepted; [ADR-0040](ADR-0040-ort-release-candidate-for-the-wake-word.md), which superseded its bullet leaving `ort` out, is superseded, so that bullet stands; the cache cleanup of point 2 superseded by [ADR-0152](ADR-0152-three-ci-checks-removed.md)
 - Date: 2026-12-05
 - Tickets: JAR-81 (question 8 of the voice spike JAR-42)
 

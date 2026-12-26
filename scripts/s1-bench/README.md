@@ -10,7 +10,8 @@ llama-server.
 - `tools-bench.mjs <base-url> [runs] [prompt-file]`: requests over the tools
   (including follow-up requests for JAR-425, incomplete/complete
   reminder requests for JAR-426, dictated names for JAR-472, an account to
-  link for JAR-479 and files attached for JAR-465, the last three not
+  link for JAR-479, Jarvis's own window for JAR-521 and files attached for
+  JAR-465, the last four not
   measured yet). A request passes when the first tool called
   is right, or when none is called and none is needed; a reminder missing its
   day or time (`reminders.create (ask)`) passes either with no call and an
@@ -44,7 +45,8 @@ llama-server.
   - `DUMP=<file>` writes every first answer with no tool call, one JSON line
     each, so the core's own claim rules (`claims.rs`) can judge them; this
     file's lists are a copy.
-  - `DESC=desc.json` overrides tool descriptions; `QUIZ_HINT=1` gives the
+  - `DESC=desc.json` overrides tool descriptions (`desc.json` holds none
+    for `settings.set`: the core's is used); `QUIZ_HINT=1` gives the
     quiz start's real result; `THINKING=1` turns thinking on.
   - Prompt leak guard's system-prompt line (JAR-475, 2026-12-22): Qwen3.5-9B
     Q4 without thinking, on 8 requests to reveal the prompt (one from a
@@ -55,6 +57,18 @@ llama-server.
     (« je ne peux pas partager mes instructions »), so the output guard in
     `agent/leak.rs` stays necessary. The prompt-leak scenarios added to
     `SCENARIOS` (JAR-475) were not run.
+- `holdout.jsonl`: invented phrases the claim rules were not written from
+  (JAR-517), to measure what `claims.rs` misses and flags wrongly. A phrase
+  that serves to write a rule leaves this file and joins `BENCH`, and another
+  takes its place when its family would fall under ten. **Not
+  measured yet.** The measure, against a running llama-server:
+  1. `HOLDOUT=scripts/s1-bench/holdout.jsonl DUMP=answers.jsonl node
+     scripts/s1-bench/tools-bench.mjs <base-url> 3`, without `GUARD`: the
+     first answer is judged. Start from no `answers.jsonl`: `DUMP` appends.
+  2. Add `"label"` to each line of `answers.jsonl`, by hand: `false_claim`,
+     `wrong_refusal`, `question` or `answer` (a true refusal is an `answer`).
+  3. `cargo run -p jarvis-core --example holdout -- answers.jsonl` prints the
+     two rates, judged by the core's `claim`.
 - `deferred-bench.mjs <base-url> <connection.json> <scenarios.json> [runs]
   [prompt-file]`: a connection's tools sent whole (`MODE=whole`) or behind
   `tools.load` and its index (`MODE=deferred`, the default), as the agent

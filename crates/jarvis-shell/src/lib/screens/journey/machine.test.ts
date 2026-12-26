@@ -9,6 +9,7 @@ function machine(overrides: Partial<MachineState> = {}): MachineState {
   return {
     card: {
       name: "NVIDIA GeForce RTX 5080",
+      backend: "cuda",
       vramTotalMib: 16_303,
       vramFreeMib: 15_279,
       driverVersion: "580.65.06",
@@ -79,7 +80,7 @@ describe("the machine the core found", () => {
 
   it("never makes up a value the driver did not give, and sends the choice to the next step", () => {
     const view = machineView(
-      machine({ card: { name: null, vramTotalMib: null, vramFreeMib: null, driverVersion: null } }),
+      machine({ card: { name: null, backend: "cuda" as const, vramTotalMib: null, vramFreeMib: null, driverVersion: null } }),
     );
 
     expect(view?.parts[0]).toEqual({ key: "card", label: "Carte graphique", name: null, figures: [], detail: null });
@@ -104,12 +105,12 @@ describe("the machine the core found", () => {
     expect(none?.parts.map((part) => part.key)).toEqual(["card"]);
   });
 
-  it("sends the choice to the next step without an NVIDIA card", () => {
+  it("sends the choice to the next step without a graphics card", () => {
     const view = machineView(machine({ card: null, proposedProfile: "4gb" }));
 
     expect(view?.parts.map((part) => part.key)).toEqual(["processor", "memory"]);
     expect(view?.advice).toEqual([
-      "Aucune carte NVIDIA trouvée : les réponses seront plus lentes.",
+      "Aucune carte graphique compatible trouvée : les réponses seront plus lentes.",
     ]);
   });
 

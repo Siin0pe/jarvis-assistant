@@ -3,6 +3,7 @@
 
 use jarvis_protocol::{
     PLUGIN_NOTICE_CLEAR_METHOD, PLUGIN_NOTICE_METHOD, PluginNoticeClear, PluginNoticeMessage,
+    UpcomingItem,
 };
 use serde_json::json;
 
@@ -254,4 +255,70 @@ async fn reminders_not_shown_to_a_client_gone_stay_due() {
         2,
         "none shown, none lost"
     );
+}
+
+/// The next message that says what comes next, the notices rung aside.
+async fn pushed(notices: &mut mpsc::Receiver<PluginNoticeMessage>) -> Option<UpcomingItem> {
+    loop {
+        let message = tokio::time::timeout(MAX_SLEEP * 2, notices.recv())
+            .await
+            .expect("a message")
+            .expect("open");
+        if let PluginNoticeMessage::Upcoming(upcoming) = message {
+            return upcoming.next;
+        }
+    }
+}
+
+/// The scheduler over `store`, saved in a folder of its own.
+fn scheduled(
+    store: &Store,
+    now: u64,
+) -> (
+    tempfile::TempDir,
+    mpsc::Receiver<PluginNoticeMessage>,
+    CancellationToken,
+) {
+    let folder = tempfile::tempdir().expect("a folder");
+    store.save(folder.path()).expect("saved");
+    let reminders =
+        Reminders::open(folder.path().to_path_buf(), Arc::new(Fixed(now))).expect("opened");
+    let (sender, notices) = mpsc::channel(8);
+    let stop = CancellationToken::new();
+    tokio::spawn(schedule(Arc::new(reminders), sender, stop.clone()));
+    (folder, notices, stop)
+}
+
+#[tokio::test]
+async fn the_next_reminder_is_pushed() {
+    let mut store = Store::default();
+    for (id, text, at) in [
+        ("rem-1", "appeler Léa", "2026-12-03T09:00:00"),
+        ("rem-2", "payer le loyer", "2026-12-02T08:00:00"),
+    ] {
+        store
+            .create(paris(text, at, Repeat::Once), 0, id.into())
+            .expect("created");
+    }
+    let (_folder, mut notices, stop) = scheduled(&store, 0);
+    let next = pushed(&mut notices).await.expect("something to come");
+    assert_eq!(next.title, "payer le loyer");
+    let expected = "2026-12-02T08:00:00+01:00"
+        .parse::<jiff::Timestamp>()
+        .expect("a time")
+        .as_millisecond();
+    assert_eq!(i64::try_from(next.at_ms.get()), Ok(expected));
+    stop.cancel();
+}
+
+/// The core may drop a message: what comes next, « nothing » included, is
+/// sent again with no change and no reminder to wait for.
+#[tokio::test(start_paused = true)]
+async fn a_lost_nothing_is_sent_again() {
+    let (_folder, mut notices, stop) = scheduled(&Store::default(), 0);
+    assert_eq!(pushed(&mut notices).await, None);
+    let first = tokio::time::Instant::now();
+    assert_eq!(pushed(&mut notices).await, None);
+    assert_eq!(first.elapsed(), MAX_SLEEP);
+    stop.cancel();
 }

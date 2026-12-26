@@ -460,10 +460,22 @@ mod tests {
 - Helpers shared by several test files go in `tests/support/<name>.rs`, included with `#[path]`: a file in a subfolder is not compiled as a test of its own. The Rust Book uses `tests/common/mod.rs` (ch. 11.3); this repository has no `mod.rs`. Items there are `pub(crate)` (`unreachable_pub` refuses `pub`):
 
 ```rust
-// crates/jarvis-core/tests/agent_loop.rs
-#[path = "support/fakes.rs"]
-mod fakes;
+// crates/jarvis-model/tests/chat.rs
+#[path = "support/fake_http.rs"]
+mod fake_http;
 ```
+
+- A crate with many test files links them as one binary, as `jarvis-core` does: `tests/it/main.rs` declares a module per file, and `tests/it/support.rs` each helper once, so no file is compiled twice (clippy `duplicate_mod`):
+
+```rust
+// crates/jarvis-core/tests/it/support.rs
+#[path = "../support/fakes.rs"]
+pub(crate) mod fakes;
+
+// crates/jarvis-core/tests/it/agent_loop.rs
+use crate::support::fakes;
+```
+
 - Every new behaviour and every bug fix gets a test that fails without the change.
 - Code that reads untrusted input (the model's stream and tool calls, a transcript) gets [`proptest`](https://docs.rs/proptest) properties next to its examples, in the same `mod tests`: the same output whatever the cutting of a stream (`SentenceSplitter`, `ChatStream`, cuts inside a UTF-8 character included), an oracle written from the contract (`ui_show`'s schema), and no panic on any `String` or bytes. Keep the default 256 cases; run more locally with `PROPTEST_CASES=20000`. A failing case is saved in `proptest-regressions/`: turn it into a named `#[test]` with the fix.
 - A generator follows the format's specification, not intuition: CommonMark reads `<à@jarvis.fr>` as text, because an address autolink is ASCII only. Check the spec before calling such a failure a bug.

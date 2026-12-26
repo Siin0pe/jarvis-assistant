@@ -23,6 +23,7 @@ use jarvis_protocol::Thinking;
 
 mod announcements;
 mod files;
+mod filler;
 mod mail;
 mod own;
 mod passive;
@@ -31,6 +32,7 @@ mod sight;
 mod unseen;
 pub(super) mod words;
 
+pub(super) use filler::{Opening, may_open, may_present, opening};
 pub(super) use mail::{MailClaim, claimed as mail_claimed};
 pub(super) use own::says_it_changed;
 pub(super) use sight::{Told, only_denies};
@@ -49,7 +51,7 @@ pub(super) const SECOND_TRY_THINKING_TOKENS: u32 = 32;
 
 /// What an answer with no tool call claimed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Claim {
+pub enum Claim {
     /// It said it did, noted or will do something (« J'ai annulé… »,
     /// « Je l'ai… », « C'est fait », « Je vais… »): asked again once, and
     /// replaced by an honest notice when the second try still calls no tool
@@ -95,13 +97,19 @@ pub(super) fn second_try(
     thinking: Thinking,
     acted_or_asked: bool,
 ) -> Option<Thinking> {
-    (!acted_or_asked && thinking == Thinking::Off && claim(text, given).is_some())
+    (!acted_or_asked && thinking == Thinking::Off && claim_given(text, given).is_some())
         .then_some(Thinking::Budget(SECOND_TRY_THINKING_TOKENS))
 }
 
 /// What `text` claims, if anything, judged sentence by sentence: a question
 /// claims nothing, and an action claim wins over a refusal.
-pub(super) fn claim(text: &str, given: Given) -> Option<Claim> {
+#[must_use]
+pub fn claim(text: &str) -> Option<Claim> {
+    claim_given(text, Given::Request)
+}
+
+/// What `text` claims ([`claim`]), as an answer to `given`.
+pub(super) fn claim_given(text: &str, given: Given) -> Option<Claim> {
     let text = normalize(text);
     let mut splitter = crate::SentenceSplitter::new();
     let mut sentences = splitter.feed(&text);
@@ -271,8 +279,8 @@ fn acts_after(rest: &str) -> bool {
 /// Whether `text` makes a claim that `watch` watches for.
 pub(super) fn matches(text: &str, given: Given, watch: Watch) -> bool {
     match watch {
-        Watch::Any => claim(text, given).is_some(),
-        Watch::ActionOnly => claim(text, given) == Some(Claim::Action),
+        Watch::Any => claim_given(text, given).is_some(),
+        Watch::ActionOnly => claim_given(text, given) == Some(Claim::Action),
     }
 }
 

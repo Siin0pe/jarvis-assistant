@@ -34,9 +34,10 @@ const SETTINGS: CoreSettings = {
   reducedMotion: false,
   showTelemetry: true,
   functionBar: "left",
-  display: { mode: "fullscreen", screen: null, resolution: null, windowSize: null },
+  display: { mode: "fullscreen", screen: null, resolution: null, windowSize: null, hideUpcoming: false },
   screenReading: "fast",
   contextSize: "automatic",
+  graphics: "automatic",
   memory: true,
   shortcuts: { wake: "Control+Space", pause: "Control+Shift+KeyP", stop: "Control+Shift+KeyS" },
 };

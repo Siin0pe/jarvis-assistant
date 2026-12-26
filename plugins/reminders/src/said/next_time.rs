@@ -1,6 +1,7 @@
 //! An hour given with no day (« à quinze heures »): the reminder is for the
 //! next time it comes, never a later day the model chose (JAR-526).
 
+use jarvis_protocol::said_length::{self, SaidLength};
 use jiff::ToSpan as _;
 use jiff::civil::DateTime;
 
@@ -53,6 +54,7 @@ pub(super) fn is_clock_hour(text: &str) -> bool {
             _ => false,
         });
     !dated
+        && !is_a_length(&text)
         && (words
             .iter()
             .any(|word| ["midi", "minuit", "noon", "midnight"].contains(word))
@@ -61,6 +63,13 @@ pub(super) fn is_clock_hour(text: &str) -> bool {
                 is_hour(pair[0]) && ["h", "am", "pm"].contains(&pair[1])
                     || LEADS.contains(&pair[0]) && (is_hour(pair[1]) || HOURS.contains(&pair[1]))
             }))
+}
+
+/// Whether `text` gives a length and no hour: « pour une dizaine de minutes »,
+/// « 5 à 10 minutes », « à 2 petites minutes ».
+fn is_a_length(text: &str) -> bool {
+    matches!(said_length::read(text, false), Some(SaidLength::Of(_)))
+        || said_length::is_unread(text, false, false)
 }
 
 /// Whether `word` is a day of the month: « 1er », « 15th ».
@@ -157,6 +166,9 @@ mod tests {
             "de 24 heures",
             "48h",
             "dix minutes",
+            "pour une dizaine de minutes",
+            "pour une petite heure",
+            "5 à 10 minutes",
             "dans 30 heures",
             "30 hours from now",
             "in 30 hours",

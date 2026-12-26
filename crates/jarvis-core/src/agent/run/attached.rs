@@ -23,7 +23,7 @@ use super::ending::{Unseen, say_unseen};
 use super::long_file::Reading;
 use super::on_image::OnImage;
 use super::parts::Parts;
-use super::plan::{PlanEnd, Within, push_answers, run_calls};
+use super::plan::{Calls, PlanEnd, Within, push_answers, run_calls};
 use super::sight::Sight;
 use super::stop::Stop;
 
@@ -32,6 +32,8 @@ use super::stop::Stop;
 pub(super) struct Opening {
     /// How the plan of these reads ended; `None` when nothing was to open.
     pub(super) end: Option<PlanEnd>,
+    /// How these reads went: an image nobody opened is one that did not.
+    pub(super) calls: Calls,
     /// The tools whose results, text from outside, the model has read in the
     /// turn: the steps after add theirs (ADR-0030).
     pub(super) untrusted_sources: Vec<String>,
@@ -112,6 +114,7 @@ pub(super) async fn open(
         return Ok(Opening {
             on_image: OnImage::new(&context.turn.input, &[], 0),
             told: (!opened.unseen.is_empty()).then_some(told),
+            calls: missing(&opened),
             ..Opening::default()
         });
     }
@@ -148,6 +151,7 @@ pub(super) async fn open(
     }
     let on_image = OnImage::new(&context.turn.input, &opened.shown, images.len());
     let unseen = (!opened.unseen.is_empty()).then_some(Told::Images);
+    let calls = outcome.calls.max(missing(&opened));
     put_in(&opened, messages, images)?;
     if !tool_calls.is_empty() {
         messages.push(ChatMessage::Assistant {
@@ -158,10 +162,20 @@ pub(super) async fn open(
     }
     Ok(Opening {
         end: Some(outcome.end),
+        calls,
         untrusted_sources,
         on_image,
         told: unseen,
     })
+}
+
+/// What a file of `opened` that no tool opens counts for among the calls.
+fn missing(opened: &OpenedFiles<'_>) -> Calls {
+    if opened.unseen.is_empty() && opened.unread.is_empty() {
+        Calls::NoneRan
+    } else {
+        Calls::NotAllDone
+    }
 }
 
 /// Puts `images` and the note of `opened` in the request, the last of

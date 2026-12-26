@@ -56,6 +56,7 @@ pub fn at_rest() -> CoreStatus {
         models: Some(models_installed()),
         settings: demo_settings(),
         shortcuts: demo_shortcuts(),
+        upcoming: None,
     }
 }
 

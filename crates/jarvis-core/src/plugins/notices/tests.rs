@@ -1,6 +1,9 @@
 use std::sync::Arc;
 
-use jarvis_protocol::{Localized, NoticeLevel, PluginNoticeAction, PluginNoticeClear};
+use jarvis_protocol::{
+    Localized, NoticeLevel, PluginNoticeAction, PluginNoticeClear, PluginUpcoming, Timestamp,
+    UpcomingItem,
+};
 use serde_json::json;
 use tokio::sync::broadcast::error::TryRecvError;
 
@@ -34,6 +37,7 @@ fn relay_with_voice(bus: &EventBus, voice_output: bool) -> NoticeRelay {
         HashSet::from([PluginId::new("jarvis.mail")]),
         Arc::new(move || voice_output),
         Lang::Fr,
+        Upcoming::new(bus.clone()),
     )
 }
 
@@ -96,10 +100,11 @@ fn shows_a_notice_and_its_buttons_in_the_settings_language() {
         let bus = EventBus::new();
         let mut events = bus.subscribe();
         let relay = NoticeRelay::new(
-            bus,
+            bus.clone(),
             HashSet::from([PluginId::new("jarvis.mail")]),
             Arc::new(|| true),
             lang,
+            Upcoming::new(bus),
         );
         let mail = PluginNoticeMessage::Show(PluginNotice {
             level: NoticeLevel::Info,
@@ -212,4 +217,35 @@ async fn the_relay_ends_when_no_plugin_can_send_any_more() {
     let task = tokio::spawn(relay(&bus).run(received));
     drop(send);
     task.await.unwrap();
+}
+
+#[test]
+fn what_comes_next_needs_the_notify_right() {
+    let bus = EventBus::new();
+    let mut events = bus.subscribe();
+    let upcoming = Upcoming::new(bus.clone());
+    let (mail, files) = (PluginId::new("jarvis.mail"), PluginId::new("jarvis.files"));
+    upcoming.open(&mail);
+    upcoming.open(&files);
+    let relay = NoticeRelay::new(
+        bus,
+        HashSet::from([mail.clone()]),
+        Arc::new(|| true),
+        Lang::Fr,
+        upcoming,
+    );
+    let pushed = |title: &str| {
+        PluginNoticeMessage::Upcoming(PluginUpcoming {
+            next: Some(UpcomingItem {
+                at_ms: Timestamp::new(10),
+                title: title.to_owned(),
+            }),
+        })
+    };
+    relay.apply(files, pushed("from files"));
+    relay.apply(mail, pushed("from mail"));
+    assert!(matches!(
+        next(&mut events),
+        Event::UpcomingChanged { next: Some(item) } if item.title == "from mail"
+    ));
 }

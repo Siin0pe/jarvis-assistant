@@ -161,15 +161,16 @@ impl Deferred {
     /// Splits the calls of one answer: those that may go to the gate, and,
     /// for each call of a deferred tool not in the request yet, its result:
     /// the tool is asked to load, and the model to call it again once its
-    /// definition is in.
+    /// definition is in. The last value tells whether one of them cannot load.
     pub(super) fn hold(
         &self,
         calls: Vec<(String, ToolCall)>,
-    ) -> (Vec<(String, ToolCall)>, Vec<ChatMessage>) {
+    ) -> (Vec<(String, ToolCall)>, Vec<ChatMessage>, bool) {
         if self.specs.is_empty() {
-            return (calls, Vec::new());
+            return (calls, Vec::new(), false);
         }
         let mut held = Vec::new();
+        let mut cannot_load = false;
         let mut run = Vec::with_capacity(calls.len());
         for (model_id, call) in calls {
             let waiting = self.specs.iter().any(|spec| spec.name == call.tool)
@@ -183,17 +184,20 @@ impl Deferred {
                     "Not run: {} is not loaded. Its definition comes with the next request: call it again.",
                     call.tool
                 ),
-                Asked::NoRoom | Asked::Unknown => format!(
-                    "Not run: {} is not loaded, and the context has no room left for it.",
-                    call.tool
-                ),
+                Asked::NoRoom | Asked::Unknown => {
+                    cannot_load = true;
+                    format!(
+                        "Not run: {} is not loaded, and the context has no room left for it.",
+                        call.tool
+                    )
+                }
             };
             held.push(ChatMessage::Tool {
                 call_id: model_id,
                 text,
             });
         }
-        (run, held)
+        (run, held, cannot_load)
     }
 
     /// Adds the tools asked since the last step to `tools`, marked sent;

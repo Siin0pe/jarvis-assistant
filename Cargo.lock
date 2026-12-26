@@ -3109,7 +3109,7 @@ checksum = "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4"
 
 [[package]]
 name = "jarvis-bench"
-version = "0.1.0-beta.11"
+version = "0.1.0-beta.12"
 dependencies = [
  "anyhow",
  "clap",
@@ -3135,7 +3135,7 @@ dependencies = [
 
 [[package]]
 name = "jarvis-cli"
-version = "0.1.0-beta.11"
+version = "0.1.0-beta.12"
 dependencies = [
  "anyhow",
  "clap",
@@ -3151,7 +3151,7 @@ dependencies = [
 
 [[package]]
 name = "jarvis-core"
-version = "0.1.0-beta.11"
+version = "0.1.0-beta.12"
 dependencies = [
  "arc-swap",
  "async-trait",
@@ -3180,7 +3180,7 @@ dependencies = [
 
 [[package]]
 name = "jarvis-desktop"
-version = "0.1.0-beta.11"
+version = "0.1.0-beta.12"
 dependencies = [
  "freedesktop-desktop-entry",
  "known-folders",
@@ -3198,7 +3198,7 @@ dependencies = [
 
 [[package]]
 name = "jarvis-echo"
-version = "0.1.0-beta.11"
+version = "0.1.0-beta.12"
 dependencies = [
  "jarvis-plugins",
  "jarvis-protocol",
@@ -3212,7 +3212,7 @@ dependencies = [
 
 [[package]]
 name = "jarvis-files"
-version = "0.1.0-beta.11"
+version = "0.1.0-beta.12"
 dependencies = [
  "base64 0.22.1",
  "bytesize",
@@ -3240,7 +3240,7 @@ dependencies = [
 
 [[package]]
 name = "jarvis-mail-templates"
-version = "0.1.0-beta.11"
+version = "0.1.0-beta.12"
 dependencies = [
  "dirs 7.0.0",
  "jarvis-plugins",
@@ -3257,7 +3257,7 @@ dependencies = [
 
 [[package]]
 name = "jarvis-model"
-version = "0.1.0-beta.11"
+version = "0.1.0-beta.12"
 dependencies = [
  "async-trait",
  "futures",
@@ -3282,7 +3282,7 @@ dependencies = [
 
 [[package]]
 name = "jarvis-models"
-version = "0.1.0-beta.11"
+version = "0.1.0-beta.12"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -3312,7 +3312,7 @@ dependencies = [
 
 [[package]]
 name = "jarvis-notes"
-version = "0.1.0-beta.11"
+version = "0.1.0-beta.12"
 dependencies = [
  "dirs 7.0.0",
  "jarvis-plugins",
@@ -3331,7 +3331,7 @@ dependencies = [
 
 [[package]]
 name = "jarvis-office"
-version = "0.1.0-beta.11"
+version = "0.1.0-beta.12"
 dependencies = [
  "calamine",
  "jarvis-ooxml",
@@ -3354,7 +3354,7 @@ dependencies = [
 
 [[package]]
 name = "jarvis-ooxml"
-version = "0.1.0-beta.11"
+version = "0.1.0-beta.12"
 dependencies = [
  "quick-xml 0.42.0",
  "tempfile",
@@ -3364,11 +3364,12 @@ dependencies = [
 
 [[package]]
 name = "jarvis-plugins"
-version = "0.1.0-beta.11"
+version = "0.1.0-beta.12"
 dependencies = [
  "async-trait",
  "jarvis-process",
  "jarvis-protocol",
+ "jiff 1.1.0",
  "open",
  "parking_lot 0.13.0",
  "reqwest",
@@ -3384,7 +3385,7 @@ dependencies = [
 
 [[package]]
 name = "jarvis-process"
-version = "0.1.0-beta.11"
+version = "0.1.0-beta.12"
 dependencies = [
  "jarvis-protocol",
  "libc",
@@ -3397,7 +3398,7 @@ dependencies = [
 
 [[package]]
 name = "jarvis-protocol"
-version = "0.1.0-beta.11"
+version = "0.1.0-beta.12"
 dependencies = [
  "async-trait",
  "futures",
@@ -3407,7 +3408,9 @@ dependencies = [
  "semver",
  "serde",
  "serde_json",
+ "strsim",
  "syn 2.0.119",
+ "text2num",
  "thiserror 2.0.21",
  "tokio",
  "tokio-util",
@@ -3418,7 +3421,7 @@ dependencies = [
 
 [[package]]
 name = "jarvis-protocol-derive"
-version = "0.1.0-beta.11"
+version = "0.1.0-beta.12"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -3429,7 +3432,7 @@ dependencies = [
 
 [[package]]
 name = "jarvis-reminders"
-version = "0.1.0-beta.11"
+version = "0.1.0-beta.12"
 dependencies = [
  "dirs 7.0.0",
  "jarvis-plugins",
@@ -3441,7 +3444,6 @@ dependencies = [
  "serde",
  "serde_json",
  "tempfile",
- "text2num",
  "thiserror 2.0.21",
  "tokio",
  "tokio-util",
@@ -3450,7 +3452,7 @@ dependencies = [
 
 [[package]]
 name = "jarvis-screen"
-version = "0.1.0-beta.11"
+version = "0.1.0-beta.12"
 dependencies = [
  "base64 0.22.1",
  "display-info",
@@ -3470,13 +3472,14 @@ dependencies = [
 
 [[package]]
 name = "jarvis-shell"
-version = "0.1.0-beta.11"
+version = "0.1.0-beta.12"
 dependencies = [
  "anyhow",
  "async-trait",
  "auto-launch",
  "caseless",
  "dirs 7.0.0",
+ "futures",
  "jarvis-bench",
  "jarvis-core",
  "jarvis-echo",
@@ -3508,11 +3511,12 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "unicode-normalization",
+ "wmi",
 ]
 
 [[package]]
 name = "jarvis-storage"
-version = "0.1.0-beta.11"
+version = "0.1.0-beta.12"
 dependencies = [
  "apple-native-keyring-store",
  "dbus-secret-service-keyring-store",
@@ -3539,7 +3543,7 @@ dependencies = [
 
 [[package]]
 name = "jarvis-study"
-version = "0.1.0-beta.11"
+version = "0.1.0-beta.12"
 dependencies = [
  "dirs 7.0.0",
  "jarvis-ooxml",
@@ -3562,7 +3566,7 @@ dependencies = [
 
 [[package]]
 name = "jarvis-system"
-version = "0.1.0-beta.11"
+version = "0.1.0-beta.12"
 dependencies = [
  "bytesize",
  "calculette",
@@ -3584,7 +3588,7 @@ dependencies = [
 
 [[package]]
 name = "jarvis-voice"
-version = "0.1.0-beta.11"
+version = "0.1.0-beta.12"
 dependencies = [
  "anyhow",
  "arc-swap",
@@ -3617,7 +3621,7 @@ dependencies = [
 
 [[package]]
 name = "jarvis-websearch"
-version = "0.1.0-beta.11"
+version = "0.1.0-beta.12"
 dependencies = [
  "dom_smoothie",
  "encoding_rs",
@@ -3639,7 +3643,7 @@ dependencies = [
 
 [[package]]
 name = "jarvis-writing"
-version = "0.1.0-beta.11"
+version = "0.1.0-beta.12"
 dependencies = [
  "clipboard-win",
  "jarvis-plugins",
@@ -9089,6 +9093,20 @@ name = "wit-bindgen"
 version = "0.57.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1ebf944e87a7c253233ad6766e082e3cd714b5d03812acc24c318f549614536e"
+
+[[package]]
+name = "wmi"
+version = "0.18.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7c81b85c57a57500e56669586496bf2abd5cf082b9d32995251185d105208b64"
+dependencies = [
+ "futures",
+ "log",
+ "serde",
+ "thiserror 2.0.21",
+ "windows",
+ "windows-core",
+]
 
 [[package]]
 name = "wrapcenum-derive"
