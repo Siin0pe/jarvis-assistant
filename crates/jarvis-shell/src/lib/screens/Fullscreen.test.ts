@@ -547,14 +547,18 @@ describe("the minimal view", () => {
   function mid(minimalView = false, draft?: string) {
     const store = new HudStore({ now: () => 12_000 });
     const snapshot = startSnapshot();
+    // The running turn, which the other cases drop.
+    const feed = feeds["../protocol/fixtures/feed/snapshot_mid_turn.json"];
+    if (feed?.kind !== "snapshot") throw new Error("no snapshot fixture");
     let held = {
       ...snapshot.status.settings,
       showTelemetry: true,
       display: { ...snapshot.status.settings.display, minimalView },
     };
-    store.reload({ ...snapshot, status: { ...snapshot.status, settings: held } });
+    const { activeTurn, sessionId } = feed.status;
+    store.reload({ ...snapshot, session: feed.session, status: { ...snapshot.status, activeTurn, sessionId, settings: held } });
     let seq = 0;
-    const receive = (event: Event, turnId: string | null = snapshot.status.activeTurn) => {
+    const receive = (event: Event, turnId: string | null = feed.status.activeTurn) => {
       store.receive({ seq: ++seq, tsMs: 12_000, turnId, event });
       flushSync();
     };
