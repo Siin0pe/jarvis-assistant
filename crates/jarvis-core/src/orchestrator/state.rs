@@ -346,6 +346,11 @@ impl Shared {
         }
     }
 
+    /// The status of `turn_id`; `None` when this session holds no such turn.
+    pub(super) fn status_of(&self, turn_id: &TurnId) -> Option<TurnStatus> {
+        self.session.turn(turn_id).map(|turn| turn.status)
+    }
+
     /// Whether `turn_id` belongs to this session (`turn.interrupt`).
     pub(super) fn knows(&self, turn_id: &TurnId) -> bool {
         self.session.turn(turn_id).is_some()

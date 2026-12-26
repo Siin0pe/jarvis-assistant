@@ -400,6 +400,51 @@ async fn the_switch_waits_for_a_draining_turn_and_blocks_no_request() {
     eventually(|| profiles.selected() == [ModelProfileId::new("light")]).await;
 }
 
+/// A later request that asks for a profile and is cut while the switch waits
+/// for the drain leaves the profile.
+#[tokio::test]
+async fn a_request_cut_while_the_switch_drains_leaves_the_profile() {
+    let (release, held) = oneshot::channel();
+    let mut s = setup_with_engine(
+        vec![
+            set("profile", "\"light\""),
+            says(&["Je passe au rapide."]),
+            set("profile", "\"light\""),
+            still_answering(),
+        ],
+        settings(),
+        "",
+        Arc::new(FakeProfiles::new()),
+        |inner| {
+            Arc::new(HeldFirstTurn {
+                inner,
+                release: Mutex::new(Some(held)),
+            })
+        },
+    )
+    .await;
+    s.orchestrator.submit(ask("Bonjour")).await.unwrap();
+    let asking = s.orchestrator.submit(ask("Passe au rapide")).await.unwrap();
+    until_ended(&mut s.events, &asking).await;
+    // The switch now waits for the first turn to drain.
+    tokio::time::sleep(Duration::from_millis(100)).await;
+
+    let cut = s
+        .orchestrator
+        .submit(ask("Au rapide, j'ai dit"))
+        .await
+        .unwrap();
+    until(&mut s.events, |envelope| {
+        envelope.turn_id.as_ref() == Some(&cut) && matches!(envelope.event, Event::TurnDelta { .. })
+    })
+    .await;
+    s.orchestrator.interrupt(&cut).await.unwrap();
+    release.send(()).unwrap();
+    tokio::time::sleep(Duration::from_millis(100)).await;
+
+    assert_eq!(s.profiles.selected(), Vec::<ModelProfileId>::new());
+}
+
 /// Shortcuts the system takes its time to register.
 #[derive(Default)]
 struct SlowKeys {

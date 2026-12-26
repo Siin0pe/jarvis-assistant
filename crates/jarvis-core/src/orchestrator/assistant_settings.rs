@@ -114,8 +114,9 @@ impl Orchestrator {
         // missed.
         let mut events = self.bus.subscribe();
         let task = async move {
+            let recorded = |turn: &TurnId| self.shared.lock().status_of(turn);
             let mut waited = turn_id;
-            let mut status = ended(&mut events, &waited).await;
+            let mut status = ended(&mut events, &waited, recorded).await;
             loop {
                 match status {
                     Some(TurnStatus::Done) => {}
@@ -151,7 +152,7 @@ impl Orchestrator {
                 if let Some(next) = next {
                     drop(running);
                     waited = next;
-                    status = ended(&mut events, &waited).await;
+                    status = ended(&mut events, &waited, recorded).await;
                     continue;
                 }
                 // Judged once: an earlier turn's end says nothing more.
@@ -162,6 +163,16 @@ impl Orchestrator {
                     drop(running);
                     self.wait_draining().await;
                     continue;
+                }
+                // A request made while it drained may have been cut: its own
+                // end says whether its change stands.
+                let asked = self.pending_profile.lock().asked_in().cloned();
+                if let Some(asked) = asked
+                    && recorded(&asked).is_some_and(|end| end.is_final() && end != TurnStatus::Done)
+                    && self.pending_profile.lock().abandon(&asked)
+                {
+                    tracing::info!("the answer did not end: the profile stays");
+                    return;
                 }
                 let (target, revision) = self.pending_profile.lock().target();
                 // None when cancelled, or already switched from the HUD: no
@@ -201,12 +212,23 @@ impl Orchestrator {
     }
 }
 
-/// How `turn_id` ended; `None` when its end was not seen.
+/// How `turn_id` ended; `None` when its end cannot be known. `recorded`
+/// reads its status in the session: its end may have been published before
+/// `events` was subscribed to, or be among the events it lagged past.
 async fn ended(
     events: &mut broadcast::Receiver<EventEnvelope>,
     turn_id: &TurnId,
+    recorded: impl Fn(&TurnId) -> Option<TurnStatus>,
 ) -> Option<TurnStatus> {
+    let mut look = true;
     loop {
+        if look {
+            let status = recorded(turn_id)?;
+            if status.is_final() {
+                return Some(status);
+            }
+            look = false;
+        }
         match events.recv().await {
             Ok(envelope) if envelope.turn_id.as_ref() == Some(turn_id) => {
                 if let Event::TurnEnded { status, .. } = envelope.event {
@@ -214,7 +236,8 @@ async fn ended(
                 }
             }
             Ok(_) => {}
-            Err(RecvError::Lagged(_) | RecvError::Closed) => return None,
+            Err(RecvError::Lagged(_)) => look = true,
+            Err(RecvError::Closed) => return None,
         }
     }
 }
@@ -392,6 +415,21 @@ fn profile_refused(lang: Lang) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A turn can end before the task that waits for it subscribes, since
+    /// the core closes an interrupted turn without its tools (ADR-0165).
+    #[tokio::test]
+    async fn an_end_published_before_the_subscription_is_read_in_the_session() {
+        let bus = crate::events::EventBus::new();
+        let mut events = bus.subscribe();
+        let turn = TurnId::new("t1");
+        let seen = tokio::time::timeout(
+            std::time::Duration::from_secs(5),
+            ended(&mut events, &turn, |_| Some(TurnStatus::Interrupted)),
+        )
+        .await;
+        assert_eq!(seen, Ok(Some(TurnStatus::Interrupted)));
+    }
 
     /// The English notice of `key` changing from `before` to `after`.
     fn notice(key: &str, before: &Value, after: &Value) -> String {

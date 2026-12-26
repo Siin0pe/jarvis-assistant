@@ -48,6 +48,11 @@ impl PendingSwitch {
         Asked::Switching { start_waiting }
     }
 
+    /// The turn that made the last request.
+    pub(super) fn asked_in(&self) -> Option<&TurnId> {
+        self.asked_in.as_ref()
+    }
+
     /// The target to apply now, with the revision it was read at.
     pub(super) fn target(&self) -> (Option<ModelProfileId>, u64) {
         (self.target.clone(), self.revision)
