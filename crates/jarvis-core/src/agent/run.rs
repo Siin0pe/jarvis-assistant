@@ -12,7 +12,6 @@ use super::calls::CallReader;
 use super::claims;
 use super::given;
 use super::prompt;
-use super::reworked;
 use super::seen;
 use crate::account_tool;
 
@@ -282,7 +281,7 @@ struct SetAside {
 
 /// Sets aside the calls with an address nobody gave (`given`) and those that
 /// link an account already linked (`account_tool`) or one the user said « not
-/// now » to (`declined`), and those a text to correct asked for (`reworked`); holds those of a tool not loaded yet.
+/// now » to (`declined`); holds those of a tool not loaded yet.
 fn set_aside(
     parts: &Parts,
     context: &TurnContext,
@@ -297,8 +296,7 @@ fn set_aside(
     let (calls, linked) = account_tool::split_linked(calls, &linkable, reader.serves_mail());
     let already_linked = !linked.is_empty();
     let (calls, refused) = declined::split(calls, context, messages);
-    let (calls, no_orders) = reworked::split(calls, prompt::input_text(&context.turn.input));
-    answers.extend(linked.into_iter().chain(refused).chain(no_orders));
+    answers.extend(linked.into_iter().chain(refused));
     let acted = !calls.is_empty();
     let set_aside_one = !answers.is_empty();
     // A deferred tool called without loading it is loaded, not run.

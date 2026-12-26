@@ -7,8 +7,8 @@ llama-server.
 - `dump-tools.mjs <repo>`: starts each built plugin over MCP and writes the
   tools it lists to `tools.json`. Build the plugins first (`cargo build -p
   jarvis-files -p jarvis-office ...`).
-- `tools-bench.mjs <base-url> [runs] [prompt-file]`: 214 requests over the 40
-  tools (including follow-up requests for JAR-425, incomplete/complete
+- `tools-bench.mjs <base-url> [runs] [prompt-file]`: 220 requests over the
+  tools of `tools.json` (including follow-up requests for JAR-425, incomplete/complete
   reminder requests for JAR-426, dictated names for JAR-472 and an account to
   link for JAR-479, Jarvis's own window for JAR-521, the last three not
   measured yet). A request passes when the first tool called
@@ -43,7 +43,7 @@ llama-server.
     again too.
   - `DUMP=<file>` writes every first answer with no tool call, one JSON line
     each, so the core's own claim rules (`claims.rs`) can judge them; this
-    file's lists are a copy.
+    file reads its action phrases from the core, its other lists are copies.
   - `DESC=desc.json` overrides tool descriptions (`desc.json` holds none
     for `settings.set`: the core's is used); `QUIZ_HINT=1` gives the
     quiz start's real result; `THINKING=1` turns thinking on.
@@ -55,8 +55,6 @@ llama-server.
     was not measured. The model still mentions its instructions exist
     (« je ne peux pas partager mes instructions »). The prompt-leak scenarios
     added to `SCENARIOS` (JAR-475) were not run.
-- `music-claims.mjs`: what `claims/music.rs` calls a claim, its phrases read from
-  the core's files (JAR-553).
 - `holdout.jsonl`: invented phrases the claim rules were not written from
   (JAR-517), to measure what `claims.rs` misses and flags wrongly. A phrase
   that serves to write a rule leaves this file and joins `BENCH`, and another

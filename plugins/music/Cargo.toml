@@ -20,7 +20,8 @@ jarvis-protocol-derive.workspace = true
 # The players' sessions the system lists: the media controls of Windows and
 # MPRIS on Linux, behind one interface (MIT, ADR-0158). It shares the
 # `windows` 0.62 and the `zbus` 5 of the lockfile.
-nowplaying = "0.1.1"
+# Pinned: 0.1 is young, and an update is read before it is taken (ADR-0158).
+nowplaying = "=0.1.1"
 rmcp = { workspace = true, features = ["server", "transport-io"] }
 serde.workspace = true
 serde_json.workspace = true

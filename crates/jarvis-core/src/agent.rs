@@ -29,7 +29,6 @@ mod live;
 mod pending;
 mod ports;
 mod prompt;
-mod reworked;
 mod run;
 mod seen;
 mod unseen;
