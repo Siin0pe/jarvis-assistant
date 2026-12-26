@@ -23,7 +23,7 @@ fn listed(text: &str) -> ChatMessage {
 }
 
 const LIST: &str =
-    "- 01a274e3-32bc-7260-923e-694e162af318: « Rendez-vous » (once), next 2026-12-20 14:00";
+    "- 01a274e3-32bc-7260-923e-694e162af318: « Rendez-vous » (once), rings 2026-12-20 14:00";
 const ID: &str = "01a274e3-32bc-7260-923e-694e162af318";
 
 fn ids() -> Vec<String> {
@@ -84,7 +84,7 @@ fn a_number_id_is_matched_as_its_text() {
 #[test]
 fn an_id_counts_only_as_a_whole_word() {
     assert!(!contains_word("r12 et r10", "r1"));
-    assert!(!contains_word("next 2026-12-01 09:00", "1"));
+    assert!(!contains_word("rings 2026-12-01 09:00", "1"));
     assert!(!contains_word("id_r1", "r1"));
     assert!(contains_word("(r1)", "r1"));
     assert!(contains_word("r1", "r1"));
