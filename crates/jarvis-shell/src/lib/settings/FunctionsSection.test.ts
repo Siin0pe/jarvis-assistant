@@ -280,7 +280,7 @@ describe("FunctionsSection", () => {
     ]);
   });
 
-  it("asks first when turning off a plugin others on need, and turns off both on the answer", async () => {
+  it("turns off a plugin others on need straight away, without asking first", async () => {
     const office = plugin("jarvis.office", "Bureautique", [], ["office"], []);
     const study = plugin("jarvis.study", "Révisions", [], ["files"], []);
     study.manifest.plugin.requires = ["jarvis.office"];
@@ -291,22 +291,11 @@ describe("FunctionsSection", () => {
     await settle();
     find<HTMLInputElement>(root, ".card input[role=switch]").click();
     await settle();
-    expect(sent.some((one) => one.type === "plugin.disable")).toBe(false);
-    expect(find(root, ".confirm").textContent).toContain("Révisions a besoin de Bureautique.");
-    expect(find<HTMLInputElement>(root, ".card input[role=switch]").checked).toBe(true);
-
-    button(root, "Annuler").click();
-    flushSync();
-    expect(root.querySelector(".confirm")).toBeNull();
-
-    find<HTMLInputElement>(root, ".card input[role=switch]").click();
-    await settle();
-    button(root, "Désactiver les deux").click();
-    await settle();
     expect(sent.filter((one) => one.type === "plugin.disable")).toEqual([
       { type: "plugin.disable", pluginId: "jarvis.office" },
     ]);
     expect(root.querySelector(".confirm")).toBeNull();
+    expect(find<HTMLInputElement>(root, ".card input[role=switch]").checked).toBe(false);
   });
 
   it("shows each tool's permission as its default and the rules give it", async () => {

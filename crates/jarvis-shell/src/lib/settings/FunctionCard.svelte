@@ -4,8 +4,7 @@
   // manifest's `permissions`, a row of labels with the granted ones filled;
   // then its tools with their permission, and its own settings when its
   // manifest declares some. Off, its tools are dimmed and it names the
-  // functions its switch turns on too; a switch-off that would turn off
-  // functions needing it waits for the user's answer.
+  // functions its switch turns on too.
   import type { Send } from "../bridge/send";
   import type { PermissionSettings } from "../protocol/PermissionSettings";
   import type { PluginInfo } from "../protocol/PluginInfo";
@@ -13,7 +12,6 @@
   import type { ToolPolicy } from "../protocol/ToolPolicy";
   import { texts } from "../texts";
   import type { ToolLevel } from "../texts/plugins";
-  import Button from "../ui/Button.svelte";
   import Switch from "../ui/Switch.svelte";
   import { accesses, stateLine } from "./functions";
   import PluginSettingsForm from "./PluginSettingsForm.svelte";
@@ -26,15 +24,12 @@
     switching,
     refusal,
     alsoOn,
-    neededBy,
     settings,
     permissionsFailed,
     busy,
     notice,
     send,
     ontoggle,
-    onconfirmoff,
-    oncanceloff,
     onlevel,
     onallask,
     onremoverule,
@@ -50,8 +45,6 @@
     refusal: string | null;
     /** The plugins it needs that are off, by name. */
     alsoOn: string[];
-    /** The plugins on that need it, by name, while its switch-off waits. */
-    neededBy: string[] | null;
     /** The permissions, once read. */
     settings: PermissionSettings | null;
     permissionsFailed: boolean;
@@ -60,8 +53,6 @@
     notice: { text: string; problem: boolean } | null;
     send: Send;
     ontoggle: (on: boolean) => void;
-    onconfirmoff: () => void;
-    oncanceloff: () => void;
     onlevel: (policy: ToolPolicy, wanted: ToolLevel) => void;
     onallask: (policies: ToolPolicy[]) => void;
     onremoverule: (index: number, value: string) => Promise<boolean>;
@@ -107,15 +98,6 @@
       }}
     />
   </div>
-  {#if neededBy !== null}
-    <div class="confirm" role="alert">
-      <p>{texts.functions.neededBy(neededBy, meta.name)}</p>
-      <div class="actions">
-        <Button variant="warning" onclick={onconfirmoff}>{texts.functions.offAll(neededBy.length)}</Button>
-        <Button onclick={oncanceloff}>{texts.functions.cancel}</Button>
-      </div>
-    </div>
-  {/if}
   <p class="refusal" role="status">{refusal ?? ""}</p>
 
   <h4>{texts.functions.access.title}</h4>
@@ -202,25 +184,6 @@
     margin-top: var(--space-6);
     font-size: var(--text-small);
     color: var(--color-accent);
-  }
-
-  .confirm {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-10) var(--space-16);
-    align-items: center;
-    justify-content: space-between;
-    margin-top: var(--space-16);
-    padding: var(--space-12) var(--space-16);
-    border: var(--stroke-hairline) solid var(--color-line);
-    border-left-color: var(--color-warning);
-    border-radius: var(--radius);
-    font-size: var(--text-small);
-  }
-
-  .confirm .actions {
-    display: flex;
-    gap: var(--space-8);
   }
 
   .refusal {
