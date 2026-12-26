@@ -1,5 +1,6 @@
 //! What opens: an application chosen among those the system's menu
-//! shows, or one already open, whose window is brought to the front; or a folder the gate checked. Nothing the model writes is run: an
+//! shows, or one already open, whose window is brought to the front; or a
+//! folder the gate checked. Nothing the model writes is run: an
 //! application's name only picks one of those the system lists or shows, and
 //! a folder is opened only when it is a folder.
 
@@ -8,7 +9,8 @@ use std::io::ErrorKind;
 use std::path::Path;
 
 use jarvis_desktop::{
-    App, DesktopError, Window, applications, open_application, open_windows, raise_window,
+    App, DesktopError, RaiseOutcome, Window, applications, open_application, open_windows,
+    raise_window,
 };
 
 use crate::error::SystemError;
@@ -23,7 +25,8 @@ const ENTRIES_MAX: usize = 1_000;
 /// else the only one heard the same (« bloc notes » for `Bloc-notes`), else
 /// the shortest whose name starts with it, else the shortest that holds it.
 /// An application already open has its window brought to the front instead,
-/// one the menu does not list included.
+/// one the menu does not list included. It is never opened a second time
+/// because the system kept that window behind: the answer says so (JAR-648).
 ///
 /// # Errors
 ///
@@ -32,23 +35,27 @@ const ENTRIES_MAX: usize = 1_000;
 pub fn open_app(name: &str) -> Result<String, SystemError> {
     // A system that cannot list its windows opens the application, as it
     // does when none is open.
-    let windows = open_windows().unwrap_or_default();
     open_or_raise(
         name,
         applications(),
-        &windows,
+        || open_windows().unwrap_or_default(),
         raise_window,
         open_application,
     )
 }
+
+/// How many times the windows are read, proposed: once, and once more when the
+/// one found was closed meanwhile, as another of the same application may be
+/// open (a splash screen, then the main window).
+const READS_MAX: usize = 2;
 
 /// [`open_app`] among the `listed` applications and the open `windows`,
 /// through `raise` and `open`.
 fn open_or_raise(
     name: &str,
     listed: Result<Vec<App>, DesktopError>,
-    windows: &[Window],
-    raise: impl Fn(&Window) -> Result<(), DesktopError>,
+    windows: impl Fn() -> Vec<Window>,
+    raise: impl Fn(&Window) -> Result<RaiseOutcome, DesktopError>,
     open: impl Fn(&App) -> Result<(), DesktopError>,
 ) -> Result<String, SystemError> {
     let (apps, unlisted) = match listed {
@@ -57,17 +64,28 @@ fn open_or_raise(
     };
     let chosen = choose(&apps, name);
     let menu = chosen.as_ref().ok().copied();
-    if let Some(window) = window_of(windows, &apps, menu, name)
-        // One the system keeps behind is asked of the application itself,
-        // which comes to the front when it runs once only.
-        && raise(window).is_ok()
-    {
-        // Never the window's own name: a program writes it as it likes, and
-        // this answer is not marked as text from outside.
-        let shown = menu.map_or(name, |app| &app.name);
-        return Ok(format!(
-            "{shown} was already open: its window is now in front."
-        ));
+    // Never the window's own name: a program writes it as it likes, and this
+    // answer is not marked as text from outside.
+    let shown = menu.map_or(name, |app| &app.name);
+    for _read in 0..READS_MAX {
+        let windows = windows();
+        let Some(window) = window_of(&windows, &apps, menu, name) else {
+            break;
+        };
+        match raise(window)? {
+            RaiseOutcome::InFront => {
+                return Ok(format!(
+                    "{shown} was already open: its window is now in front."
+                ));
+            }
+            RaiseOutcome::Behind => {
+                return Ok(format!(
+                    "{shown} was already open, so it was not opened again. The system did not let \
+                     its window come to the front: the user can click it in the taskbar."
+                ));
+            }
+            RaiseOutcome::Gone => {}
+        }
     }
     if let Some(error) = unlisted {
         return Err(error.into());
@@ -198,7 +216,7 @@ mod tests {
     }
 
     #[test]
-    fn an_open_application_is_brought_to_the_front_and_opened_only_when_that_fails() {
+    fn an_open_application_is_opened_again_only_when_its_window_is_gone() {
         let window = |app: &str| Window {
             id: 1,
             app: AppName::Program(app.to_owned()),
@@ -208,17 +226,17 @@ mod tests {
             pinned: false,
         };
         // What is said, then what was done.
-        let asked = |name: &str, menu: &[&str], raised: bool| {
+        let asked = |name: &str, menu: &[&str], outcome: RaiseOutcome| {
             let done = RefCell::new(Vec::new());
+            // Read last first: closed once its window is gone.
+            let windows = RefCell::new(vec![vec![window("Music Player")]]);
             let said = open_or_raise(
                 name,
                 Ok(apps(menu)),
-                &[window("Music Player")],
+                || windows.borrow_mut().pop().unwrap_or_default(),
                 |window| {
                     done.borrow_mut().push(format!("raise {}", window.program));
-                    raised
-                        .then_some(())
-                        .ok_or(DesktopError::Unavailable("the front"))
+                    Ok(outcome)
                 },
                 |app| {
                     done.borrow_mut().push(format!("open {}", app.name));
@@ -231,17 +249,56 @@ mod tests {
             let said = format!("{name} was already open: its window is now in front.");
             (Some(said), vec!["raise Music Player".to_owned()])
         };
-        assert_eq!(asked("music", &["Music"], true), front("Music"));
-        // In no menu: said as it was asked, never as its window says.
-        assert_eq!(asked("music", &[], true), front("music"));
         assert_eq!(
-            asked("music", &["Music"], false),
+            asked("music", &["Music"], RaiseOutcome::InFront),
+            front("Music")
+        );
+        // In no menu: said as it was asked, never as its window says.
+        assert_eq!(asked("music", &[], RaiseOutcome::InFront), front("music"));
+        let (said, done) = asked("music", &["Music"], RaiseOutcome::Behind);
+        assert_eq!(done, ["raise Music Player"]);
+        let said = said.expect("said");
+        assert!(said.starts_with("Music was already open"), "{said}");
+        assert!(said.contains("not opened again"), "{said}");
+        assert!(said.contains("did not let its window come"), "{said}");
+        assert_eq!(
+            asked("music", &["Music"], RaiseOutcome::Gone),
             (
                 Some("Music is opening.".to_owned()),
                 vec!["raise Music Player".to_owned(), "open Music".to_owned()]
             )
         );
-        assert_eq!(asked("word", &["Word"], true).1, ["open Word"]);
+        assert_eq!(
+            asked("word", &["Word"], RaiseOutcome::InFront).1,
+            ["open Word"]
+        );
+    }
+
+    #[test]
+    fn another_window_of_the_application_is_raised_when_the_first_one_is_gone() {
+        let window = |id| Window {
+            id,
+            app: AppName::Program("Music".to_owned()),
+            program: "music".to_owned(),
+            title: "A title".to_owned(),
+            place: Place::Minimized,
+            pinned: false,
+        };
+        let reads = RefCell::new(vec![vec![window(2)], vec![window(1), window(2)]]);
+        let said = open_or_raise(
+            "music",
+            Ok(apps(&["Music"])),
+            || reads.borrow_mut().pop().unwrap_or_default(),
+            |window| {
+                Ok(if window.id == 1 {
+                    RaiseOutcome::Gone
+                } else {
+                    RaiseOutcome::InFront
+                })
+            },
+            |app| panic!("{} was opened a second time", app.name),
+        );
+        assert!(said.expect("said").contains("now in front"));
     }
 
     #[test]

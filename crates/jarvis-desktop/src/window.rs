@@ -86,6 +86,17 @@ pub enum CloseOutcome {
     Blocked,
 }
 
+/// What became of a window asked to come to the front.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RaiseOutcome {
+    /// It, or a dialog of its own, has the focus.
+    InFront,
+    /// Still open, and without the focus: the system did not let it come.
+    Behind,
+    /// Closed or hidden meanwhile: the user no longer has it.
+    Gone,
+}
+
 impl Window {
     /// Whether it is one of Jarvis's own.
     #[must_use]
