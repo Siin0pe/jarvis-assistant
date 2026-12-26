@@ -22,7 +22,8 @@ pub(super) struct Sight {
     /// Whether what went out last ends its line.
     line_ended: bool,
     /// Whether what follows is written for someone else: « Bonjour Paul, » or
-    /// « Voici la traduction : » ended a line. There, « je » is not Jarvis.
+    /// « Voici la traduction : » ended a line, or a quote was left open. There,
+    /// « je » is not Jarvis.
     drafting: bool,
 }
 
@@ -83,13 +84,19 @@ impl Sight {
         self.said |= !kept.is_empty();
         if !kept.is_empty() {
             self.line_ended = kept.ends_with('\n');
-            self.drafting |= self.line_ended
-                && kept
-                    .trim_end_matches(|last: char| last.is_whitespace() || last == '*')
-                    .ends_with([',', ':']);
+            let announces = kept
+                .trim_end_matches(|last: char| last.is_whitespace() || last == '*')
+                .ends_with([',', ':']);
+            self.drafting |= (self.line_ended && announces) || leaves_a_quote_open(kept);
         }
         out.push_str(kept);
     }
+}
+
+/// Whether a quote that starts in `sentence` goes on after it.
+fn leaves_a_quote_open(sentence: &str) -> bool {
+    let count = |mark: char| sentence.matches(mark).count();
+    count('«') > count('»') || count('“') > count('”') || !count('"').is_multiple_of(2)
 }
 
 /// Where the first sentence of `text` ends, the white space after it included;
@@ -147,6 +154,8 @@ mod tests {
         // A numbered answer, a name and a draft stay whole, and a list stays one.
         for whole in [
             "Bonjour Paul,\nJe n'arrive pas à ouvrir la pièce jointe.\nMerci",
+            "Un message : « Bonjour. Je n'arrive pas à ouvrir la pièce jointe. Merci. »",
+            "It says: \"Hello. I can't open the attached file. Thanks.\"",
             "**Voici la traduction :**\n\nI can't open the attached file.",
             "1. Je ne peux pas voir l'image.\n2. 12 fois 12 font 144.",
             "Je ne peux pas voir la photo de M. Dupont, mais 12 fois 12 font 144.",

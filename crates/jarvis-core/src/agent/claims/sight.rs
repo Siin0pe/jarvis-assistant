@@ -28,6 +28,10 @@ const CANNOT: &[&str] = &[
     "i am not able to ",
     "i'm unable to ",
     "i am unable to ",
+    "i'm currently not able to ",
+    "i am currently not able to ",
+    "i'm currently unable to ",
+    "i am currently unable to ",
 ];
 
 /// The verbs of seeing a file, after [`CANNOT`]. « Je ne peux pas supprimer
@@ -120,7 +124,7 @@ const KNOWN: &[&str] = &[
     // French
     "je", "j", "ne", "n", "pas", "peux", "peut", "ai", "suis", "es", "est", "en", "de", "d",
     "des", "du", "le", "la", "les", "l", "un", "une", "que", "qu", "qui", "ce", "cet", "cette",
-    "ces", "c", "tu", "t", "te", "m", "me", "as", "à", "a", "aux", "au", "mes", "mon", "ma",
+    "ces", "c", "tu", "t", "te", "m", "as", "à", "a", "aux", "au", "mes", "mon", "ma",
     "tes", "ton", "ta", "elle", "il", "y", "et", "ou", "ni", "mais", "car", "donc", "comme",
     "tant", "aucun", "aucune", "non", "plus", "encore", "directement", "actuellement",
     "malheureusement", "désolé", "cependant", "pour", "moment", "instant", "sur", "dans",
@@ -245,6 +249,7 @@ mod tests {
             "Je ne peux pas voir les images, donc je ne peux pas te dire ce qu'elles contiennent.",
             "I'm a text-based voice assistant and don't have the ability to view images.",
             "I'm sorry, but I can't open the picture.",
+            "I'm sorry, but I'm currently unable to view the image.",
         ] {
             assert!(only_denies(denial, Told::Files), "{denial}");
         }
@@ -291,6 +296,7 @@ mod tests {
             // What can be done about it.
             "Je ne peux pas voir l'image, mais tu peux me dire ce qu'elle contient.",
             "I can't see the image, but you can describe it to me.",
+            "I can't see the image, so describe it to me.",
             "Je ne peux pas voir l'image, mais je peux regarder ton écran.",
             "I can't view images, but I can read text files.",
             "Je ne peux pas voir l'image, mais je peux t'aider d'autres manières :",
