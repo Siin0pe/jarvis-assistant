@@ -1,4 +1,4 @@
-# ADR-0162: One visual signature, opaque panels
+# ADR-0163: One visual signature, opaque panels
 
 - Status: Proposed
 - Date: 2026-12-26
