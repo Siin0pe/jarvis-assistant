@@ -300,7 +300,7 @@ impl PlanGate for FakeGate {
             .collect()
     }
 
-    /// As the real gate: a refused change says the step that was not done.
+    /// Only for a refused change, as the real gate gives one.
     fn receipt(
         &self,
         call: &ToolCall,

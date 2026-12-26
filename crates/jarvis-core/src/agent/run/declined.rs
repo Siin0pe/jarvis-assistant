@@ -114,13 +114,14 @@ fn declined_before(history: &[Arc<Turn>], account: CatalogueId) -> bool {
             let call = turn.tool_calls.iter().rfind(|call| {
                 account_tool::is_link(call) && account_tool::account(call) == Ok(account)
             })?;
-            let result = turn
-                .tool_results
-                .iter()
-                .find(|result| result.call_id == call.id)?;
             // Not the whole result: it also holds its receipt (ADR-0132).
             let refused = refused_result(&call.id, USER_REFUSED);
-            Some(result.outcome == refused.outcome && result.content == refused.content)
+            // A call with no result was allowed, then cut by « stop ».
+            Some(turn.tool_results.iter().any(|result| {
+                result.call_id == call.id
+                    && result.outcome == refused.outcome
+                    && result.content == refused.content
+            }))
         })
         .unwrap_or(false)
 }

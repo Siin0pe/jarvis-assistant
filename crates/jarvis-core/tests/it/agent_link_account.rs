@@ -310,6 +310,25 @@ async fn after_not_now_asking_to_link_the_mailbox_opens_the_card() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn a_yes_cut_by_stop_counts_more_than_an_older_not_now() {
+    let refused = refused_turn("Lis mes mails.").await;
+    let mut cut = refused.clone();
+    cut.id = TurnId::new("t8b");
+    cut.tool_results.clear();
+    let model = fakes::model(vec![calls(&[LINK]), says(&["Voilà."])]);
+    let gate = FakeGate::allowing();
+    let (engine, _host, _tools) = unlinked(&model, &gate);
+
+    run(
+        &engine,
+        context("Et mes derniers mails ?", vec![refused, cut]),
+    )
+    .await;
+
+    assert_eq!(gate.plans(), [["connections.link"]]);
+}
+
+#[tokio::test(start_paused = true)]
 async fn a_card_refused_for_the_mailbox_leaves_the_agenda_to_offer() {
     let past = refused_turn("Lis mes mails.").await;
     let agenda = ("connections.link", r#"{"account":"google_calendar"}"#);
