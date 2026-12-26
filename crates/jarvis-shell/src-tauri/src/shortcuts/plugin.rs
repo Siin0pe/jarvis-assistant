@@ -24,7 +24,7 @@ impl<R: Runtime> PluginKeys<R> {
     /// plugin cannot start.
     pub(crate) fn open(app: &AppHandle<R>) -> anyhow::Result<Self> {
         // Checked first: there, the plugin would register nothing and still
-        // answer `Ok` (see `linux`).
+        // answer `Ok` (see `shortcuts/linux.rs`).
         if let Some(reason) = SystemSession::unavailable() {
             bail!("{reason}");
         }
