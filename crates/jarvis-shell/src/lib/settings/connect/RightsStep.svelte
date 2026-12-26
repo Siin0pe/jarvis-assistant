@@ -100,14 +100,14 @@
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
     gap: var(--space-16);
-    padding: var(--space-14) 0;
+    padding: var(--space-12) 0;
     border-block: var(--stroke-hairline) solid var(--color-line-faint);
     font-size: var(--text-small);
     color: var(--color-text-soft);
   }
 
   h3 {
-    margin-bottom: var(--space-6);
+    margin-bottom: var(--space-4);
     font-family: var(--font-condensed);
     font-size: var(--text-body);
     font-weight: var(--weight-semibold);

@@ -123,7 +123,7 @@ pub use models_folder::{
     MissingModels, ModelsFolder, ModelsFolderCheck, ModelsFolderCopy, ModelsFolderDestination,
     ModelsFolderError, ModelsFolderFailure, ModelsFolderInfo, ModelsFolderMove, ModelsFolderPlace,
     ModelsFolderProblem, ModelsFolderProgress, ModelsFolderReport, ModelsFolderState,
-    ModelsLocation, ModelsPath, ModelsRelocation, WantedModels,
+    ModelsLocation, ModelsPath, ModelsRelocation, PreviousModelsFolder, WantedModels,
 };
 pub use notice::{
     Notice, NoticeAction, NoticeLevel, PLUGIN_NOTICE_CLEAR_METHOD, PLUGIN_NOTICE_METHOD,
@@ -183,4 +183,4 @@ pub use voice_models::{VoiceEngine, VoiceModelSpec, VoiceModels, VoiceModelsErro
 /// Version of the protocol exchanged between components.
 ///
 /// Bump it on any breaking change to a serialized type.
-pub const PROTOCOL_VERSION: u32 = 71;
+pub const PROTOCOL_VERSION: u32 = 73;

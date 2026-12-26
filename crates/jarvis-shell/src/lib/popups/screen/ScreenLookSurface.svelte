@@ -63,8 +63,8 @@
   }
 
   .mode {
-    margin: var(--space-14) 0 0;
-    font-size: var(--text-caption);
+    margin: var(--space-12) 0 0;
+    font-size: var(--text-small);
     color: var(--color-text-muted);
   }
 </style>

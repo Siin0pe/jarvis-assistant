@@ -39,15 +39,27 @@ impl WindowPlace {
         }
     }
 
-    /// The plain confirmation text, carrying no window title.
+    /// The plain confirmation text, carrying no window title. It says that
+    /// Jarvis's own window is not the one changed: the model may take another
+    /// for it.
     const fn done_text(self) -> &'static str {
         match self {
-            Self::Minimized => "The window is minimized.",
-            Self::Maximized => "The window is maximized.",
-            Self::Restored => "The window is restored.",
-            Self::Left => "The window is on the left half of its screen.",
-            Self::Right => "The window is on the right half of its screen.",
-            Self::OtherScreen => "The window moved to the other screen.",
+            Self::Minimized => {
+                "The application's window is minimized. Jarvis's own did not change."
+            }
+            Self::Maximized => {
+                "The application's window is maximized. Jarvis's own did not change."
+            }
+            Self::Restored => "The application's window is restored. Jarvis's own did not change.",
+            Self::Left => {
+                "The application's window is on the left half of its screen. Jarvis's own did not change."
+            }
+            Self::Right => {
+                "The application's window is on the right half of its screen. Jarvis's own did not change."
+            }
+            Self::OtherScreen => {
+                "The application's window moved to the other screen. Jarvis's own did not change."
+            }
         }
     }
 }
@@ -163,7 +175,9 @@ fn close_with(
     let windows = list()?;
     let window = find_window(&windows, id)?;
     match close(window)? {
-        CloseOutcome::Closed => Ok("The window is closed.".to_owned()),
+        CloseOutcome::Closed => {
+            Ok("The application's window is closed, not Jarvis's own.".to_owned())
+        }
         CloseOutcome::StillOpen => Ok(
             "The close request was sent, and the window is still open: the application may be \
              asking whether to save unsaved work."
@@ -347,11 +361,14 @@ mod tests {
             assert_eq!(seen, Some(place.arrangement()));
             assert!(!text.contains(SECRET_TITLE), "{text}");
             assert!(!text.contains(SECRET_APP), "{text}");
+            // The model said another window's place was Jarvis's own.
+            assert!(text.contains("Jarvis's own did not change"), "{text}");
         }
 
         let closed = close_with("w20", list, |_| Ok(CloseOutcome::Closed)).expect("closed");
         assert!(!closed.contains(SECRET_TITLE), "{closed}");
         assert!(!closed.contains(SECRET_APP), "{closed}");
+        assert!(closed.contains("not Jarvis's own"), "{closed}");
 
         let still_open =
             close_with("w20", list, |_| Ok(CloseOutcome::StillOpen)).expect("still open is ok");

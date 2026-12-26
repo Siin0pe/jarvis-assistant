@@ -6,9 +6,9 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use anyhow::Context as _;
-use jarvis_core::{EventBus, ObjectReader, OwnFolders, PermissionGate, ToolRegistry};
-use jarvis_protocol::{Lang, PermissionSettings};
-use jarvis_storage::{ConfigPermissions, DataDir, load_permissions};
+use jarvis_core::{Delivery, EventBus, ObjectReader, OwnFolders, PermissionGate, ToolRegistry};
+use jarvis_protocol::{Lang, NoticeLevel, PermissionSettings};
+use jarvis_storage::{ConfigPermissions, DataDir, ValueRules, load_permissions};
 
 use crate::builtin_plugins::PluginSources;
 use crate::system_paths::{SystemPaths, default_protected_folders};
@@ -17,7 +17,8 @@ use crate::system_paths::{SystemPaths, default_protected_folders};
 /// spec's defaults: each tool at its default permission, this system's
 /// protected folders (ADR-0024). The data folder and the
 /// installation's folders, `exe_dir` the folder of Jarvis's executable, are
-/// refused whatever they say (ADR-0077).
+/// refused whatever they say (ADR-0077). A notice names the tools whose
+/// rules on one value the file still holds (ADR-0161).
 pub(super) fn permission_gate(
     data: &DataDir,
     exe_dir: &Path,
@@ -27,14 +28,20 @@ pub(super) fn permission_gate(
     language: Lang,
 ) -> anyhow::Result<PermissionGate> {
     let file = data.permissions_file();
-    let settings = load_permissions(&file)
+    let (settings, value_rules) = load_permissions(&file)
         .with_context(|| format!("permissions: cannot read {}", file.display()))?
-        .unwrap_or_else(|| PermissionSettings {
-            revision: 0,
-            rules: Vec::new(),
-            protected_folders: default_protected_folders(),
-            forbidden_folders: Vec::new(),
-        });
+        .map_or_else(
+            || {
+                let defaults = PermissionSettings {
+                    revision: 0,
+                    rules: Vec::new(),
+                    protected_folders: default_protected_folders(),
+                    forbidden_folders: Vec::new(),
+                };
+                (defaults, ValueRules::default())
+            },
+            |stored| (stored.settings, stored.value_rules),
+        );
     let installation = installation_folders(exe_dir, plugins);
     let installation: Vec<String> = installation
         .iter()
@@ -43,7 +50,7 @@ pub(super) fn permission_gate(
     let installation: Vec<&str> = installation.iter().map(String::as_str).collect();
     let models = data.models_dir();
     let models = models.to_string_lossy();
-    PermissionGate::new(
+    let gate = PermissionGate::new(
         bus.clone(),
         Arc::new(SystemPaths),
         Arc::new(ConfigPermissions::new(&file)),
@@ -62,7 +69,57 @@ pub(super) fn permission_gate(
              that is refused)",
             file.display()
         )
-    })
+    })?;
+    if let Some(notice) = texts::value_rules(language, &value_rules) {
+        bus.notify(NoticeLevel::Warning, notice, Delivery::Shown);
+    }
+    Ok(gate)
+}
+
+mod texts {
+    use std::collections::BTreeSet;
+
+    use jarvis_protocol::Lang;
+    use jarvis_storage::ValueRules;
+
+    /// The notice on the rules on one value the file still holds, naming the
+    /// tools alone; `None` when it holds none.
+    pub(super) fn value_rules(lang: Lang, rules: &ValueRules) -> Option<String> {
+        let ValueRules { blocked, ignored } = rules;
+        if blocked.is_empty() && ignored.is_empty() {
+            return None;
+        }
+        let (intro, blocked_title, ignored_title, fix) = match lang {
+            Lang::Fr => (
+                "Je ne lis plus les règles sur une valeur.",
+                "Outils bloqués : ",
+                "Autorisations oubliées : ",
+                "Règle-les dans Fonctions ; un outil absent de cette page se corrige dans \
+                 permissions.toml, Jarvis fermé.",
+            ),
+            Lang::En => (
+                "I no longer read rules on a value.",
+                "Blocked tools: ",
+                "Forgotten permissions: ",
+                "Set them in Fonctions; a tool missing from that page is corrected in \
+                 permissions.toml, with Jarvis closed.",
+            ),
+        };
+        let sentence = |title: &str, tools: &BTreeSet<String>| {
+            (!tools.is_empty()).then(|| {
+                let names: Vec<&str> = tools.iter().map(String::as_str).collect();
+                format!("{title}{}.", names.join(", "))
+            })
+        };
+        let sentences = [
+            Some(intro.to_owned()),
+            sentence(blocked_title, blocked),
+            sentence(ignored_title, ignored),
+            Some(fix.to_owned()),
+        ];
+        let said: Vec<String> = sentences.into_iter().flatten().collect();
+        Some(said.join(" "))
+    }
 }
 
 /// The installation's folders (ADR-0077): the folder of Jarvis's executable,
@@ -88,6 +145,34 @@ mod tests {
     use jarvis_plugins::StdioLauncher;
 
     use super::*;
+
+    #[test]
+    fn the_notice_names_the_tools_and_leaves_out_an_empty_list() {
+        let tools = |names: &[&str]| names.iter().map(|&name| name.to_owned()).collect();
+        assert_eq!(texts::value_rules(Lang::Fr, &ValueRules::default()), None);
+        let both = ValueRules {
+            blocked: tools(&["files.delete", "mail.send"]),
+            ignored: tools(&["files.write"]),
+        };
+        assert_eq!(
+            texts::value_rules(Lang::Fr, &both).as_deref(),
+            Some(
+                "Je ne lis plus les règles sur une valeur. Outils bloqués : files.delete, \
+                 mail.send. Autorisations oubliées : files.write. Règle-les dans Fonctions ; un \
+                 outil absent de cette page se corrige dans permissions.toml, Jarvis fermé."
+            )
+        );
+        let blocked_only = ValueRules {
+            ignored: tools(&[]),
+            ..both
+        };
+        let said = texts::value_rules(Lang::En, &blocked_only).unwrap();
+        assert!(
+            said.contains("Blocked tools: files.delete, mail.send."),
+            "{said}"
+        );
+        assert!(!said.contains("Forgotten"), "{said}");
+    }
 
     #[test]
     fn the_installation_is_the_executable_folder_and_the_plugins_manifests() {

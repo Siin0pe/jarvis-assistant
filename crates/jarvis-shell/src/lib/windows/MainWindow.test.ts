@@ -88,7 +88,6 @@ function machine(): MachineState {
     driverTooOld: false,
     proposedProfile: "16gb",
     belowSmallestTier: false,
-    broughtModelMaxMib: 15_279,
     recommendedRecognition: "medium",
   };
 }
@@ -411,6 +410,47 @@ describe("MainWindow outside the demo", () => {
     });
     flushSync();
     expect(root.querySelector(`section[aria-label="${coreTexts.label}"]`)).not.toBeNull();
+  });
+
+  it("shows an error notice during the first-launch journey and dismisses it", async () => {
+    const store = new HudStore({ now: () => 0 });
+    const sent: Command[] = [];
+    const send = async (command: Command): Promise<CommandOutcome> => {
+      sent.push(command);
+      if (command.type === "profile.list") return { status: "profiles", profiles: [], active: "8gb" };
+      if (command.type === "plugin.list") return { status: "plugins", plugins: [] };
+      return { status: "accepted" };
+    };
+    const root = render(MainWindow, { store, send, windows });
+    store.receive({
+      seq: 1,
+      tsMs: 0,
+      turnId: null,
+      event: { type: "onboarding.state", state: journey("model", true) },
+    });
+    store.receive({
+      seq: 2,
+      tsMs: 1,
+      turnId: null,
+      event: {
+        type: "notice",
+        notice: {
+          id: "notice-model",
+          pluginId: null,
+          level: "error",
+          text: "Le modèle « gros » n'a pas pu démarrer.",
+          spoken: true,
+          actions: [],
+        },
+      },
+    });
+    flushSync();
+
+    expect(root.querySelectorAll(`section[aria-label="${texts.notices.region}"]`)).toHaveLength(1);
+    expect(root.textContent).toContain("Le modèle « gros » n'a pas pu démarrer.");
+    find<HTMLButtonElement>(root, ".journey-notices button.dismiss").click();
+    await settled();
+    expect(sent).toContainEqual({ type: "notice.dismiss", id: "notice-model" });
   });
 });
 

@@ -22,7 +22,6 @@
   import type { FoundServer } from "../protocol/FoundServer";
   import { texts } from "../texts";
   import Button from "../ui/Button.svelte";
-  import Corners from "../ui/Corners.svelte";
   import Actions from "./connect/Actions.svelte";
   import AddedStep from "./connect/AddedStep.svelte";
   import AlertBox from "./connect/AlertBox.svelte";
@@ -325,76 +324,77 @@
   }
 </script>
 
-<dialog bind:this={box} class="window" aria-labelledby="{id}-title" use:presentModal={leaving} {oncancel} onclose={closed}>
-  <Corners />
-  <h2 id="{id}-title" class="text-section" tabindex="-1">{dialog.title}</h2>
-  <Trail {step} />
+<dialog bind:this={box} class="window chamfered" aria-labelledby="{id}-title" use:presentModal={leaving} {oncancel} onclose={closed}>
+  <div class="content">
+    <h2 id="{id}-title" class="text-section" tabindex="-1">{dialog.title}</h2>
+    <Trail {step} />
 
-  {#if view.kind === "rights"}
-    {@const service = view.service}
-    <RightsStep {service} bind:name {working} {problem} onconnect={() => void add(service)} onback={home} />
-  {:else if view.kind === "unsupported"}
-    <ServiceHeader service={null} name={view.name} />
-    <FailureStep
-      title={heading(texts.connections.failures.authorization_unsupported)}
-      advice={texts.connections.adviceBeforeAdding.authorization_unsupported}
-      onanother={home}
-      {onclose}
-    />
-  {:else if view.kind === "follow" && shown !== null}
-    {@const service = view.service}
-    {@const connection = view.info.connection}
-    {@const catalogued = entryAt(known, connection.url)?.id ?? null}
-    <ServiceHeader
-      service={catalogued}
-      name={connection.name}
-      letter={service.kind === "found" ? letterOf(connection.name) : undefined}
-    />
-    {#if refusal !== null}
+    {#if view.kind === "rights"}
+      {@const service = view.service}
+      <RightsStep {service} bind:name {working} {problem} onconnect={() => void add(service)} onback={home} />
+    {:else if view.kind === "unsupported"}
+      <ServiceHeader service={null} name={view.name} />
       <FailureStep
-        title={heading(refusal.why)}
-        advice={dialog.unreadAdvice}
-        onretry={refusal.again}
+        title={heading(texts.connections.failures.authorization_unsupported)}
+        advice={texts.connections.adviceBeforeAdding.authorization_unsupported}
+        onanother={home}
         {onclose}
       />
-    {:else if shown.kind === "connected"}
-      <ReadyStep service={catalogued} name={connection.name} ontry={tryIt} onfinish={onclose} />
-    {:else if shown.kind === "failed"}
-      {@const unsupported = shown.failure === "authorization_unsupported"}
-      <FailureStep
-        title={heading(texts.connections.failures[shown.failure])}
-        advice={texts.connections.advice[shown.failure]}
-        onretry={unsupported ? null : () => retry(connection.id)}
-        onanother={unsupported ? home : null}
-        {onclose}
+    {:else if view.kind === "follow" && shown !== null}
+      {@const service = view.service}
+      {@const connection = view.info.connection}
+      {@const catalogued = entryAt(known, connection.url)?.id ?? null}
+      <ServiceHeader
+        service={catalogued}
+        name={connection.name}
+        letter={service.kind === "found" ? letterOf(connection.name) : undefined}
       />
+      {#if refusal !== null}
+        <FailureStep
+          title={heading(refusal.why)}
+          advice={dialog.unreadAdvice}
+          onretry={refusal.again}
+          {onclose}
+        />
+      {:else if shown.kind === "connected"}
+        <ReadyStep service={catalogued} name={connection.name} ontry={tryIt} onfinish={onclose} />
+      {:else if shown.kind === "failed"}
+        {@const unsupported = shown.failure === "authorization_unsupported"}
+        <FailureStep
+          title={heading(texts.connections.failures[shown.failure])}
+          advice={texts.connections.advice[shown.failure]}
+          onretry={unsupported ? null : () => retry(connection.id)}
+          onanother={unsupported ? home : null}
+          {onclose}
+        />
+      {:else}
+        <WaitingStep
+          who={signInName(service, connection.name)}
+          signingIn={shown.signingIn}
+          {working}
+          {reducedMotion}
+          onreopen={() => reopen(connection.id)}
+          oncancel={() => void cancel()}
+        />
+      {/if}
     {:else}
-      <WaitingStep
-        who={signInName(service, connection.name)}
-        signingIn={shown.signingIn}
-        {working}
-        {reducedMotion}
-        onreopen={() => reopen(connection.id)}
-        oncancel={() => void cancel()}
+      <ChooseStep
+        bind:value={address}
+        entries={known}
+        {connections}
+        invalid={view.kind === "unread"}
+        onedit={edited}
+        onpick={pick}
+        onenter={entered}
+        servers={view.kind === "servers" ? view.servers : null}
+        onserver={(server) => view.kind === "servers" && void lookup.choose(view.typed, server)}
+        children={view.kind === "choose" ? undefined : came}
       />
+      {#if view.kind === "choose"}
+        <Actions><Button onclick={onclose}>{dialog.close}</Button></Actions>
+      {/if}
     {/if}
-  {:else}
-    <ChooseStep
-      bind:value={address}
-      entries={known}
-      {connections}
-      invalid={view.kind === "unread"}
-      onedit={edited}
-      onpick={pick}
-      onenter={entered}
-      servers={view.kind === "servers" ? view.servers : null}
-      onserver={(server) => view.kind === "servers" && void lookup.choose(view.typed, server)}
-      children={view.kind === "choose" ? undefined : came}
-    />
-    {#if view.kind === "choose"}
-      <Actions><Button onclick={onclose}>{dialog.close}</Button></Actions>
-    {/if}
-  {/if}
+  </div>
 </dialog>
 
 {#snippet came()}
@@ -434,17 +434,16 @@
 {/snippet}
 
 <style>
+  /* The frame stays still: what it holds scrolls inside it. */
   .window {
     position: fixed;
     box-sizing: border-box;
     width: min(520px, calc(100vw - 2 * var(--space-24)));
     max-height: calc(100vh - 2 * var(--space-24));
-    overflow: auto;
-    padding: var(--space-24);
+    padding: 0;
+    border: 0;
     color: var(--color-text);
-    background: var(--color-panel-glass);
-    border: var(--stroke-hairline) solid var(--color-line);
-    box-shadow: var(--shadow-glow);
+    background: transparent;
   }
 
   .window::backdrop {
@@ -454,7 +453,15 @@
   .window[open] {
     display: flex;
     flex-direction: column;
+  }
+
+  .content {
+    display: flex;
+    flex-direction: column;
     gap: var(--space-16);
+    min-height: 0;
+    overflow: auto;
+    padding: var(--space-24);
   }
 
   h2 {

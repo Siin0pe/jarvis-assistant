@@ -21,4 +21,4 @@ Rules on the way of working rather than on the code: what to check before a tick
 
 ## Outside the conversation
 
-- **Write no one's personal data outside the conversation**: no name, username, email address, local path that holds a username (`C:\Users\<name>`, a home folder), nor anything the user's own use of the application holds (their requests, reminders, mails, history), in a commit, a file of the repository, a pull request, a ticket or a comment. Tests, demos and examples use placeholders: `C:\Users\me`, « Alex ». Read every text for them before it leaves the machine.
+- **Write no one's personal data outside the conversation**: no name, username, e-mail address, local path that holds a username (`C:\Users\<name>`, a home folder), nor anything the user's own use of the application holds (their requests, reminders, mails, history), in a commit, a file of the repository, a pull request, a ticket or a comment. Tests, demos and examples use placeholders: `C:\Users\me`, « Alex ». Read every text for them before it leaves the machine.

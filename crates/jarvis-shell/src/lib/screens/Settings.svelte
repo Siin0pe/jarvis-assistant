@@ -93,7 +93,7 @@
   .columns {
     display: grid;
     grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
-    gap: var(--space-56);
+    gap: var(--space-48);
     align-content: start;
   }
 

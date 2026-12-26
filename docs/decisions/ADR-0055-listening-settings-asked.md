@@ -1,6 +1,6 @@
 # ADR-0055: Listening settings changed by the model are asked, and its delays capped
 
-- Status: Accepted
+- Status: Accepted; point 2 (the model's delay ceiling) superseded by [ADR-0159](ADR-0159-no-ceiling-on-listening-delays.md)
 - Date: 2026-12-08
 - Ticket: JAR-200
 - Supersedes, for these five settings: [ADR-0052](ADR-0052-settings-changed-by-the-model.md)

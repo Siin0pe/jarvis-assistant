@@ -196,18 +196,6 @@ pub enum CommandError {
         /// The file the user chose.
         path: String,
     },
-    /// `profile.add`: the file is larger than the card holds
-    /// ([`crate::MachineState::brought_model_max_mib`]). Nothing was
-    /// recorded.
-    #[error("the model file is too large for the card: {path}")]
-    ModelTooLarge {
-        /// The file the user chose.
-        path: String,
-        /// The file's size, in MiB.
-        size_mib: crate::Mib,
-        /// The largest file the card holds, in MiB.
-        max_mib: crate::Mib,
-    },
     /// The voice cannot do it: not started, no voice for the language, or
     /// its models cannot be read (`voice.list`, `voice.test`).
     #[error("the voice cannot do it: {reason}")]

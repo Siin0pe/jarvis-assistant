@@ -56,7 +56,7 @@
 
 <style>
   .undone {
-    margin: var(--space-14) 0 0;
+    margin: var(--space-12) 0 0;
     font-size: var(--text-small);
     color: var(--color-success);
   }
@@ -67,6 +67,6 @@
   }
 
   .actions-wrap {
-    margin-top: var(--space-14);
+    margin-top: var(--space-12);
   }
 </style>

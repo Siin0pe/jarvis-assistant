@@ -22,6 +22,7 @@ use super::retry::Retry;
 use super::stop::{Stop, race};
 use crate::account_tool;
 use crate::connections_tool;
+use crate::mail_plugin;
 use crate::memory_tool;
 use crate::plugins_tool;
 use crate::quiet_tool;
@@ -55,7 +56,13 @@ pub(super) fn offered_tools(
         (CoreTool::Connections, parts.connections_tool.offers_tool()),
         (
             CoreTool::Accounts,
-            !parts.connections_tool.linkable().is_empty(),
+            !mail_plugin::proposable(
+                parts.connections_tool.linkable(),
+                registered
+                    .iter()
+                    .any(|tool| mail_plugin::is_plugin(&tool.plugin_id)),
+            )
+            .is_empty(),
         ),
         (CoreTool::Skills, with_skills),
     ]
@@ -151,7 +158,6 @@ pub(super) async fn prepare(
     let off = parts.plugins_tool.off();
     // Named in the prompt, so the model never claims one the user lacks.
     let connections = parts.connections_tool.known();
-    let linkable = parts.connections_tool.linkable();
     let budget = PromptBudget::of_ctx_size(context.profile.ctx_size);
     let (owners, deferred, specs) = build_tools(
         parts,
@@ -159,6 +165,10 @@ pub(super) async fn prepare(
         !skills.is_empty(),
         context.profile.ctx_size,
         budget,
+    );
+    let linkable = mail_plugin::proposable(
+        parts.connections_tool.linkable(),
+        mail_plugin::serves(&owners),
     );
     let prompt::Conversation {
         messages,
@@ -261,7 +271,10 @@ pub(super) async fn refresh_tools(
         &parts.plugins_tool.off(),
         memories,
         &parts.connections_tool.known(),
-        &parts.connections_tool.linkable(),
+        &mail_plugin::proposable(
+            parts.connections_tool.linkable(),
+            mail_plugin::serves(&owners),
+        ),
     )
     .map_err(Stop::Failed)?;
     if let Some(first) = request.messages.first_mut() {

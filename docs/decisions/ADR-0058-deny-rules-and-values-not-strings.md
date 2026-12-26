@@ -1,6 +1,6 @@
 # ADR-0058: A deny rule never lets an unreadable value through
 
-- Status: Proposed
+- Status: Superseded by [ADR-0161](ADR-0161-permissions-on-whole-tools-only.md)
 - Date: 2026-12-08
 - Ticket: JAR-215, amended by JAR-241 before acceptance
 

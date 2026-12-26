@@ -93,7 +93,7 @@
     height: var(--space-12);
   }
   .steps {
-    margin-top: var(--space-6);
+    margin-top: var(--space-4);
     padding-left: var(--space-12);
     border-left: 1px solid var(--color-line);
     font-size: var(--text-micro);
@@ -134,7 +134,7 @@
     color: var(--color-text-muted);
   }
   .earlier {
-    margin: calc(var(--space-6) - var(--space-14)) 0 var(--space-12);
+    margin: calc(var(--space-4) - var(--space-12)) 0 var(--space-12);
   }
   .earlier-steps {
     margin-bottom: var(--space-4);

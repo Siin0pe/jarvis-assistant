@@ -2,11 +2,6 @@
 //! application writes (`jarvis_storage::logs`): every span of a line, at
 //! every level.
 
-#![allow(
-    dead_code,
-    reason = "each test file uses a different part of the support"
-)]
-
 use std::io;
 use std::sync::{Arc, LazyLock};
 
@@ -81,9 +76,4 @@ impl MakeWriter<'_> for Captured {
     fn make_writer(&self) -> Self {
         self.clone()
     }
-}
-
-/// The `turn_id` of the outermost span of `line`, if any.
-pub(crate) fn turn_id(line: &Value) -> Option<&str> {
-    line["spans"][0]["turn_id"].as_str()
 }

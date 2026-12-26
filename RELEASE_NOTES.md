@@ -2,6 +2,10 @@
 
 The notes of each release, newest first: the updater shows them in the app, and the Release on GitHub carries them, so they are written in plain English, for the people who use Jarvis. A section says what changes for them, without ticket or pull request numbers. Its heading is the version exactly, without the `v` of the tag (`## 0.2.0`, `## 0.2.0-beta.1`). A tag whose version has no section here, or an empty one, stops the release (`.github/scripts/release-notes.mjs`).
 
+## 0.1.0-beta.13
+
+- Mail: a new function reads and sends the mail of Free, Orange, Wanadoo and other providers that take a password. Turn it on in "Fonctions" and enter your address and password (Gmail and Orange want an app password). Every mail is shown whole and waits for your approval.
+
 ## 0.1.0-beta.12
 
 - Connections: Google Drive, Docs and Sheets join Google Agenda and Gmail. Jarvis finds a file, reads it, and changes a document or a table after a card that names it. Google Slides is listed too, but does not work yet.
@@ -99,7 +103,7 @@ The notes of each release, newest first: the updater shows them in the app, and 
 
 - Mail and Calendar are removed. They will come back as connections to the services you use, such as Gmail, Outlook and Google Calendar. Jarvis starts as before if you had turned them on.
 - Connections: Jarvis knows how to connect to online services that speak MCP, with the sign-in in your browser and the keys in the Windows credential vault. The screen to add one comes in the next beta.
-- Mail templates: keep the emails you write again and again, with the words that change in braces, such as {prénom}. Jarvis fills one in, asks you for what is missing, and, once connections can be added, sends it through your Gmail or Outlook connection after you approve it. Turn it on in "Fonctions".
+- Mail templates: keep the e-mails you write again and again, with the words that change in braces, such as {prénom}. Jarvis fills one in, asks you for what is missing, and, once connections can be added, sends it through your Gmail or Outlook connection after you approve it. Turn it on in "Fonctions".
 - Permissions are set tool by tool in "Fonctions": always, ask or never, for every tool. The global validation mode is gone. Jarvis never changes a permission itself.
 - When a function you need is turned off, Jarvis names it and offers to turn it on, instead of saying it cannot. You confirm on a card.
 - A plugin can need another one: turning it on turns on the other too.
@@ -129,7 +133,7 @@ The notes of each release, newest first: the updater shows them in the app, and 
 ## 0.1.0-beta.5
 
 - Every plugin is installed: Mail, Calendar, Study, Office, Writing and Screen join Files, Reminders and Web search. They start turned off, except Reminders and Web search: turn them on in "Fonctions".
-- Mail: Jarvis reads your inbox, sums up a thread, files your emails by your rules and can undo a filing. It writes from your templates and shows you each email for approval before sending it.
+- Mail: Jarvis reads your inbox, sums up a thread, files your e-mails by your rules and can undo a filing. It writes from your templates and shows you each e-mail for approval before sending it.
 - Calendar: your schedule, free slots and an announcement before each event, on your computer or on a CalDAV calendar. Each invitation is shown to you before it goes out.
 - Plugin accounts are set in each plugin's settings, and passwords go into the Windows credential vault.
 - The model fits entirely on an 8 GB graphics card: answers come faster and the voice keeps up with the text.

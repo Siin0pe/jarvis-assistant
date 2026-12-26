@@ -17,7 +17,7 @@
 
 <div class="page" data-theme={theme} bind:this={page}>
   <header>
-    <p class="text-brand">JARVIS</p>
+    <p class="text-section">JARVIS</p>
     <h1 class="text-display">Composants de base</h1>
     <p class="text-caption">Chaque composant dans chacun de ses états, puis assemblés comme dans les maquettes.</p>
   </header>
@@ -33,17 +33,17 @@
   .page {
     box-sizing: border-box;
     min-height: 100%;
-    padding: var(--space-40) var(--space-56) var(--space-64);
+    padding: var(--space-32) var(--space-48) var(--space-64);
     background: var(--color-bg);
     color: var(--color-text);
   }
 
   header p,
   h1 {
-    margin: 0 0 var(--space-6);
+    margin: 0 0 var(--space-4);
   }
 
   h2 {
-    margin: var(--space-40) 0 var(--space-16);
+    margin: var(--space-32) 0 var(--space-16);
   }
 </style>

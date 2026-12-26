@@ -56,6 +56,17 @@ impl std::fmt::Debug for OrchestratorPorts {
     }
 }
 
+/// What [`Profiles::add`] recorded for a GGUF file the user brought.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AddedProfile {
+    /// The profile added or replaced under
+    /// [`CUSTOM_PROFILE`](jarvis_protocol::CUSTOM_PROFILE).
+    pub profile: ModelProfile,
+    /// The file is larger than the card holds (its video memory less what
+    /// the model server leaves free): it may still run, slower.
+    pub exceeds_card: bool,
+}
+
 /// The model profiles (EF-12), owned by the
 /// [`ProfileManager`](crate::ProfileManager):
 /// `Orchestrator → ProfileManager → ModelServer` in the design. The
@@ -77,10 +88,11 @@ pub trait Profiles: Send + Sync {
     ///
     /// # Errors
     ///
-    /// [`CommandError::NotAGguf`] when the first bytes are not `GGUF`, and
+    /// [`CommandError::NotAGguf`] when the first bytes are not `GGUF`,
+    /// [`CommandError::SplitGguf`] when it is one part of a split model, and
     /// [`CommandError::InvalidArgument`] when the path is not an absolute
     /// readable file or the record failed.
-    async fn add(&self, path: &str) -> Result<ModelProfile, CommandError>;
+    async fn add(&self, path: &str) -> Result<AddedProfile, CommandError>;
 
     /// Switches to `profile`. The orchestrator has checked the name, then
     /// interrupted the running turn. Returns once the switch is accepted:

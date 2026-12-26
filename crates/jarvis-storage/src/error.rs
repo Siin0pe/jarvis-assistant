@@ -125,6 +125,15 @@ pub enum StorageError {
         /// as large as this one error.
         details: Box<toml::de::Error>,
     },
+    /// An `ask` rule of `permissions.toml` on one value of a tool. The tool
+    /// alone names it, never the value: this message goes to the log.
+    #[error("invalid {}: rule for {tool}: an ask rule covers a whole tool", .path.display())]
+    AskOnValue {
+        /// The file.
+        path: PathBuf,
+        /// The rule's tool.
+        tool: String,
+    },
     /// A plugin manifest the protocol refuses.
     #[error("invalid {}: {source}", .path.display())]
     Manifest {

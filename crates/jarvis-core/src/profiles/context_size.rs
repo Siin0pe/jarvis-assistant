@@ -20,7 +20,8 @@ use crate::orchestrator::BetweenAnswers;
 
 impl ProfileManager {
     /// The first load of the model, then the size chosen while it ran. A
-    /// failure above 32k is said here: the health relay is held meanwhile.
+    /// failure above 32k, or of a brought model, is said here by name: the
+    /// health relay is held meanwhile.
     pub(super) async fn first_load(&self, profile: &ModelProfile) -> Result<(), ModelError> {
         self.inner.context.lock().first_load = true;
         let launched = self.inner.launch(profile).await;
@@ -28,7 +29,7 @@ impl ProfileManager {
         if launched
             .as_ref()
             .is_err_and(|err| !matches!(err, ModelError::Cancelled))
-            && self.inner.falling_back.load(Ordering::Acquire)
+            && self.inner.says_failure.load(Ordering::Acquire)
         {
             self.inner.notify(
                 NoticeLevel::Error,
@@ -221,9 +222,13 @@ impl Inner {
             ..profile.clone()
         };
         let large = size > CATALOGUE_CONTEXT;
-        self.falling_back.store(large, Ordering::Release);
+        // A brought model may not fit this machine at all: its failure is
+        // named by the caller, never only « the model has stopped ».
+        let said = large || profile.origin.brought_path().is_some();
+        self.says_failure.store(said, Ordering::Release);
         if !large {
             self.server.start(&sized).await?;
+            self.says_failure.store(false, Ordering::Release);
             return Ok(sized);
         }
         let started = match self.server.start(&sized).await {
@@ -244,7 +249,7 @@ impl Inner {
         // Lowered on success only: the health relay, which reads it late,
         // must not say a second time a failure said here.
         if started.is_ok() {
-            self.falling_back.store(false, Ordering::Release);
+            self.says_failure.store(false, Ordering::Release);
         }
         started.map(|()| sized)
     }

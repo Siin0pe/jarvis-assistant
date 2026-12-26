@@ -107,7 +107,7 @@
 <style>
   .parts {
     max-width: 560px;
-    margin: var(--space-28) 0 0;
+    margin: var(--space-24) 0 0;
   }
 
   .part {
@@ -167,7 +167,7 @@
 
   .reading {
     max-width: 560px;
-    margin: var(--space-28) 0 0;
+    margin: var(--space-24) 0 0;
     font-size: var(--text-body);
     color: var(--color-text-muted);
   }

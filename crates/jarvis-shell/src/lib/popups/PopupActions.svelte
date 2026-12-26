@@ -71,7 +71,7 @@
 
   .refused {
     margin: var(--space-8) 0 0;
-    font-size: var(--text-caption);
+    font-size: var(--text-small);
     color: var(--color-danger);
   }
 </style>

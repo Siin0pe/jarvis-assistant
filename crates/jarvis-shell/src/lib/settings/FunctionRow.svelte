@@ -79,7 +79,7 @@
   .row {
     display: block;
     min-height: var(--target-min);
-    padding: var(--space-14) var(--space-12);
+    padding: var(--space-12);
     font: inherit;
     color: var(--color-text);
     text-align: left;
@@ -96,7 +96,7 @@
 
   .name {
     display: block;
-    font-size: var(--text-lead);
+    font-size: var(--text-body);
     font-weight: var(--weight-semibold);
   }
 
