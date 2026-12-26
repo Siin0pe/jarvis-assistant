@@ -189,10 +189,11 @@ pub fn below_smallest_tier(vram_mib: Option<Mib>, tiers: &[CatalogueTier]) -> bo
 /// (its default `--fit-target`, ADR-0088).
 pub const FIT_FREE_MIB: Mib = Mib::new(1_024);
 
-/// The largest GGUF file the user may bring for a card of `vram_mib` of
-/// video memory: the card's memory less what `--fit` leaves free, so the
-/// model's weights all sit on the card. `None` when the memory is unknown
-/// (no card, or a driver that did not give it): no size is then refused.
+/// The largest GGUF file the user brings before Jarvis warns that it will run
+/// slower on a card of `vram_mib` of video memory: the card's memory less
+/// what `--fit` leaves free, so the model's weights all sit on the card.
+/// `None` when the memory is unknown (no card, or a driver that did not give
+/// it): no warning is then shown.
 #[must_use]
 pub fn brought_model_max_mib(vram_mib: Option<Mib>) -> Option<Mib> {
     vram_mib.map(|total| total.saturating_sub(FIT_FREE_MIB))
@@ -300,7 +301,6 @@ pub fn machine(
             .is_some_and(driver_too_old),
         proposed_profile: propose_profile(vram_mib, tiers),
         below_smallest_tier: below_smallest_tier(vram_mib, tiers),
-        brought_model_max_mib: brought_model_max_mib(vram_mib),
         recommended_recognition: recommended_recognition(hardware.processor.as_ref()),
         processor: hardware.processor,
         card,

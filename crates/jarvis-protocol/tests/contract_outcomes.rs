@@ -54,4 +54,18 @@ fn the_paged_and_profile_answers_keep_the_huds_shape() {
     assert_eq!(value["active"], json!("standard"));
     assert_eq!(value["profiles"][0]["name"], json!("standard"));
     assert_eq!(value["profiles"][0]["ctxSize"], json!(32_768));
+
+    let added = CommandOutcome::ProfileAdded {
+        profiles: vec![ModelProfile::custom("/home/me/gros.gguf")],
+        active: ModelProfileId::new("standard"),
+        exceeds_card: true,
+    };
+    let value = serde_json::to_value(&added).unwrap();
+    assert_eq!(value["status"], json!("profile_added"));
+    assert_eq!(value["active"], json!("standard"));
+    assert_eq!(value["exceedsCard"], json!(true));
+    assert_eq!(
+        value["profiles"][0]["name"],
+        json!(jarvis_protocol::CUSTOM_PROFILE)
+    );
 }

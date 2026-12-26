@@ -1,8 +1,10 @@
 //! The profiles an orchestrator's switch test sees: two profiles, the light
 //! one selectable, and what a switch was asked for.
 
+use std::sync::atomic::{AtomicBool, Ordering};
+
 use async_trait::async_trait;
-use jarvis_core::Profiles;
+use jarvis_core::{AddedProfile, Profiles};
 use jarvis_protocol::{CommandError, ModelProfile, ModelProfileId};
 use parking_lot::Mutex;
 
@@ -13,6 +15,7 @@ use crate::support::fakes;
 pub(crate) struct FakeProfiles {
     active: Mutex<ModelProfile>,
     selected: Mutex<Vec<ModelProfileId>>,
+    exceeds_card: AtomicBool,
 }
 
 impl FakeProfiles {
@@ -20,7 +23,13 @@ impl FakeProfiles {
         Self {
             active: Mutex::new(fakes::profile()),
             selected: Mutex::default(),
+            exceeds_card: AtomicBool::new(false),
         }
+    }
+
+    /// Sets whether `add` reports the file as larger than the card holds.
+    pub(crate) fn set_exceeds_card(&self, value: bool) {
+        self.exceeds_card.store(value, Ordering::Release);
     }
 
     /// The light profile.
@@ -47,8 +56,11 @@ impl Profiles for FakeProfiles {
         vec![fakes::profile(), Self::light()]
     }
 
-    async fn add(&self, path: &str) -> Result<ModelProfile, CommandError> {
-        Ok(ModelProfile::custom(path))
+    async fn add(&self, path: &str) -> Result<AddedProfile, CommandError> {
+        Ok(AddedProfile {
+            profile: ModelProfile::custom(path),
+            exceeds_card: self.exceeds_card.load(Ordering::Acquire),
+        })
     }
 
     async fn select(&self, profile: &ModelProfileId) -> Result<(), CommandError> {

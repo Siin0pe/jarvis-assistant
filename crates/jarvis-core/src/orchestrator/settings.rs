@@ -273,7 +273,7 @@ mod tests {
     use crate::events::EventBus;
     use crate::memory::Memory;
     use crate::orchestrator::{
-        Cards, OrchestratorConfig, OrchestratorPorts, Profiles, SpokenAnswer,
+        AddedProfile, Cards, OrchestratorConfig, OrchestratorPorts, Profiles, SpokenAnswer,
     };
     use crate::sessions::SessionManager;
 
@@ -303,8 +303,11 @@ mod tests {
             vec![profile()]
         }
 
-        async fn add(&self, path: &str) -> Result<ModelProfile, CommandError> {
-            Ok(ModelProfile::custom(path))
+        async fn add(&self, path: &str) -> Result<AddedProfile, CommandError> {
+            Ok(AddedProfile {
+                profile: ModelProfile::custom(path),
+                exceeds_card: false,
+            })
         }
 
         async fn select(&self, _profile: &ModelProfileId) -> Result<(), CommandError> {

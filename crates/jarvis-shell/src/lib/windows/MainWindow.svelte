@@ -10,6 +10,7 @@
   import { systemClock, type Clock } from "../clock";
   import { Navigator } from "../nav/navigator.svelte";
   import { FULLSCREEN, type Screen } from "../nav/screen";
+  import NoticeStack from "../notices/NoticeStack.svelte";
   import Popups from "../popups/Popups.svelte";
   import { initialState, type HudState } from "../stores/hud";
   import type { HudStore } from "../stores/hud.svelte";
@@ -114,6 +115,9 @@
     {send}
     reducedMotion={state.settings?.reducedMotion ?? false}
   />
+  <div class="journey-notices">
+    <NoticeStack notices={state.notices} {send} actions />
+  </div>
 {:else}
   <Fullscreen {nav} {store} {send} {children} appearance={theme.appearance} />
 {/if}
@@ -140,6 +144,14 @@
      screen reader and the start of Tab, not a control: no ring. */
   :global(h1[tabindex="-1"]:focus) {
     outline: none;
+  }
+
+  /* Notices during the first-launch journey (e.g. a brought model failing to
+     start): top right, clear of the rail and the footer's navigation buttons. */
+  .journey-notices {
+    position: fixed;
+    top: var(--space-28);
+    right: var(--space-28);
   }
 
   .failure {

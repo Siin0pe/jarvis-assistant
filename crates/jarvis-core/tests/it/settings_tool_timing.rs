@@ -13,7 +13,7 @@ use std::time::Duration;
 use async_trait::async_trait;
 use fakes::{Answer, calls, says};
 use gates::settings;
-use jarvis_core::{Profiles, ShortcutKeys};
+use jarvis_core::{AddedProfile, Profiles, ShortcutKeys};
 use jarvis_protocol::{
     CommandError, Event, EventEnvelope, LatencyStats, ModelProfile, ModelProfileId, NoticeLevel,
     ShortcutAction, TurnStatus,
@@ -129,8 +129,11 @@ impl Profiles for SwitchingProfiles {
         vec![fakes::profile(), support::FakeProfiles::light()]
     }
 
-    async fn add(&self, path: &str) -> Result<ModelProfile, CommandError> {
-        Ok(ModelProfile::custom(path))
+    async fn add(&self, path: &str) -> Result<AddedProfile, CommandError> {
+        Ok(AddedProfile {
+            profile: ModelProfile::custom(path),
+            exceeds_card: false,
+        })
     }
 
     async fn select(&self, profile: &ModelProfileId) -> Result<(), CommandError> {
