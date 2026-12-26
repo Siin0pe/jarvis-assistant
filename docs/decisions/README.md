@@ -154,7 +154,6 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0154](ADR-0154-recent-exchanges-on-fullscreen.md) | Recent answered exchanges (up to 5) on the right of the full screen, faded after 1 min without a turn or voice and recalled by hover or focus; core publishes `session.changed` under the session lock, forbidden to plugin widgets | Proposed |
 | [0155](ADR-0155-answer-awaited-by-a-plugin.md) | A plugin declares the answer it waits for (`ToolResult.awaits`): a step that does not call its tool is asked again once, unsaid, then followed by the question; the user is never held | Proposed |
 | [0156](ADR-0156-spoken-yes-needs-the-whole-announcement.md) | A « oui » said aloud answers a card only when the voice says its whole announcement, spaces aside; otherwise Jarvis says that a part is not read and the answer is given on screen | Proposed, supersedes point 1 of 0106 |
-| [0157](ADR-0157-pull-requests-build-without-lto.md) | On pull requests only, the Windows `Tauri build` job compiles the release profile without LTO and on 16 codegen units, by environment variables set after the cache step; `main` and the releases keep `[profile.release]` | Accepted |
 
 ## Template
 

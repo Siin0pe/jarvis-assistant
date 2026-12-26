@@ -352,17 +352,6 @@ jobs:
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
-      # A pull request builds without LTO, on more codegen units (ADR-0157);
-      # `main` and the releases keep [profile.release]. After the cache step,
-      # which hashes the CARGO* variables into its key: `main`'s entry is
-      # still the one restored.
-      - name: Build without LTO on a pull request
-        if: steps.changes.outputs.code == 'true' && github.event_name == 'pull_request'
-        shell: bash
-        run: |
-          echo "CARGO_PROFILE_RELEASE_LTO=false" >> "$GITHUB_ENV"
-          echo "CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16" >> "$GITHUB_ENV"
-
       - name: Install npm dependencies
         if: steps.changes.outputs.code == 'true'
         run: npm ci
