@@ -1,7 +1,6 @@
 //! The model manifest, `models.lock` (spec §6.8): for each model, where to
 //! download its files, their size and their SHA-256.
 
-use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
@@ -9,12 +8,11 @@ use serde::{Deserialize, Serialize};
 use jarvis_protocol::ModelPart;
 
 use crate::digest::Sha256Digest;
-use crate::error::{ModelsError, Result, io_error};
+use crate::error::{ModelsError, Result};
 use crate::voice::Voice;
 
+#[cfg(test)]
 mod names;
-
-use names::{Letters, portable_name};
 
 /// The manifest kept at the root of the repository, built into the crate.
 pub const BUNDLED_MANIFEST: &str = include_str!("../../../models.lock");
@@ -24,8 +22,10 @@ pub const MANIFEST_VERSION: u32 = 1;
 
 /// The model manifest: every model Jarvis or its benches can download.
 ///
-/// Read from TOML with [`Manifest::from_toml`], which refuses an unknown
-/// field, an unknown version, a malformed digest and an unsafe name.
+/// Read from TOML with [`Manifest::from_toml`], which only types the text.
+/// The rules a list must keep (version, names, addresses, sizes, duplicates,
+/// voices) are held by this module's tests on [`BUNDLED_MANIFEST`], the only
+/// list the application reads.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Manifest {
@@ -93,19 +93,14 @@ pub enum Unpack {
 }
 
 impl Manifest {
-    /// Reads and checks a manifest.
+    /// Reads a manifest.
     ///
     /// # Errors
     ///
-    /// [`ModelsError::Parse`] when the text is not a manifest (syntax,
-    /// missing or unknown field, malformed digest), [`ModelsError::Invalid`]
-    /// when it breaks a rule: another version, an unsafe id or name, a
-    /// duplicate, an address that is not `https`, an empty file, or an
-    /// archive next to other files.
+    /// [`ModelsError::Parse`] when the text is not a manifest: syntax,
+    /// missing or unknown field, malformed digest.
     pub fn from_toml(text: &str) -> Result<Self> {
-        let manifest: Self = toml::from_str(text)?;
-        manifest.validate()?;
-        Ok(manifest)
+        Ok(toml::from_str(text)?)
     }
 
     /// The manifest of this repository, [`BUNDLED_MANIFEST`].
@@ -115,20 +110,6 @@ impl Manifest {
     /// As [`Manifest::from_toml`]; a test keeps the bundled one valid.
     pub fn bundled() -> Result<Self> {
         Self::from_toml(BUNDLED_MANIFEST)
-    }
-
-    /// Reads and checks the manifest at `path`.
-    ///
-    /// Blocking: it reads the file and the whole manifest before it answers,
-    /// so an async caller runs it on a blocking thread.
-    ///
-    /// # Errors
-    ///
-    /// [`ModelsError::Io`] when the file cannot be read, else as
-    /// [`Manifest::from_toml`].
-    pub fn load(path: &Path) -> Result<Self> {
-        let text = std::fs::read_to_string(path).map_err(io_error(path))?;
-        Self::from_toml(&text)
     }
 
     /// The model with this id.
@@ -158,25 +139,6 @@ impl Manifest {
             .iter()
             .filter_map(|model| model.voice.as_ref().map(|voice| (model, voice)))
     }
-
-    /// Checks what the types cannot express.
-    fn validate(&self) -> Result<()> {
-        if self.version != MANIFEST_VERSION {
-            return Err(invalid(format!(
-                "version {} is not {MANIFEST_VERSION}",
-                self.version
-            )));
-        }
-        let mut ids = HashSet::new();
-        for model in &self.models {
-            check_id(&model.id)?;
-            if !ids.insert(model.id.as_str()) {
-                return Err(invalid(format!("model {} is listed twice", model.id)));
-            }
-            model.validate()?;
-        }
-        Ok(())
-    }
 }
 
 impl Model {
@@ -186,82 +148,13 @@ impl Model {
     pub fn dir_in(&self, models: &Path) -> PathBuf {
         models.join(&self.id)
     }
-
-    fn validate(&self) -> Result<()> {
-        let id = &self.id;
-        if self.files.is_empty() {
-            return Err(invalid(format!("model {id} has no file")));
-        }
-        if self.files.len() > 1 && self.files.iter().any(|file| file.unpack.is_some()) {
-            // An archive becomes the whole model folder: another file would
-            // be lost when it is unpacked.
-            return Err(invalid(format!(
-                "model {id}: an archive must be the model's only file"
-            )));
-        }
-        // A voice the settings list is one the application installs: a
-        // voice it never downloads would be shown and never usable.
-        if (self.app == Some(ModelPart::Voice)) != self.voice.is_some() {
-            return Err(invalid(format!(
-                "model {id}: the part voice goes with a [models.voice] table, and only it"
-            )));
-        }
-        let mut names = HashSet::new();
-        for file in &self.files {
-            check_name(id, &file.name)?;
-            // Without case: `Tokens.txt` and `tokens.txt` are one file on
-            // Windows and macOS.
-            if !names.insert(file.name.to_ascii_lowercase()) {
-                return Err(invalid(format!(
-                    "model {id}: {} is listed twice",
-                    file.name
-                )));
-            }
-            check_url(id, &file.url)?;
-            if file.size == 0 {
-                return Err(invalid(format!("model {id}: {} is empty", file.name)));
-            }
-        }
-        if self
-            .voice
-            .as_ref()
-            .is_some_and(|voice| voice.name.trim().is_empty())
-        {
-            return Err(invalid(format!("model {id}: the voice has no name")));
-        }
-        Ok(())
-    }
-}
-
-fn invalid(reason: String) -> ModelsError {
-    ModelsError::Invalid(reason)
-}
-
-/// A model id is its folder's name: lowercase.
-fn check_id(id: &str) -> Result<()> {
-    if portable_name(id, Letters::Lowercase) {
-        Ok(())
-    } else {
-        Err(invalid(format!(
-            "model id {id:?} is not a portable lowercase folder name"
-        )))
-    }
-}
-
-/// A file name stays in its model's folder.
-fn check_name(id: &str, name: &str) -> Result<()> {
-    if portable_name(name, Letters::AnyCase) {
-        Ok(())
-    } else {
-        Err(invalid(format!(
-            "model {id}: file name {name:?} is not a portable file name"
-        )))
-    }
 }
 
 /// `https`, or `http` on the loopback interface only (tests, a local
 /// mirror): the digest already guards the content, TLS keeps what is
-/// downloaded private. Redirects are held to the same rule.
+/// downloaded private. A redirect is held to it at run time, since the
+/// server chooses its address; the listed addresses, by a test.
+#[cfg(any(feature = "download", test))]
 pub(crate) fn allowed_url(url: &url::Url) -> bool {
     let loopback = match url.host() {
         Some(url::Host::Ipv4(ip)) => ip.is_loopback(),
@@ -274,31 +167,6 @@ pub(crate) fn allowed_url(url: &url::Url) -> bool {
         "http" => loopback,
         _ => false,
     }
-}
-
-fn check_url(id: &str, url: &str) -> Result<()> {
-    let parsed = url::Url::parse(url)
-        .map_err(|err| invalid(format!("model {id}: address {url:?}: {err}")))?;
-    if !allowed_url(&parsed) {
-        return Err(invalid(format!("model {id}: address {url:?} is not https")));
-    }
-    if parsed.host_str() == Some("huggingface.co") && !at_a_commit(&parsed) {
-        return Err(invalid(format!(
-            "model {id}: address {url:?} is not pinned to a commit"
-        )));
-    }
-    Ok(())
-}
-
-/// A Hugging Face file read at a commit (`<repo>/resolve/<40 hex>/<file>`):
-/// a branch moves when the repository is exported again, and the file
-/// would no longer match its digest.
-fn at_a_commit(url: &url::Url) -> bool {
-    let mut segments = url.path_segments().into_iter().flatten();
-    segments.any(|segment| segment == "resolve")
-        && segments.next().is_some_and(|commit| {
-            commit.len() == 40 && commit.bytes().all(|byte| byte.is_ascii_hexdigit())
-        })
 }
 
 #[cfg(test)]
