@@ -9,8 +9,8 @@ import { start } from "../../../../../plugins/reminders/window/window.js";
 import { parseList } from "../../../../../plugins/reminders/window/reminders.js";
 
 const LIST = [
-  "- r1: « Appeler Paul » (once), next 2026-12-14 09:00 (UTC+01:00), Monday",
-  "- r2: « Sortir les poubelles » (every Monday, Thursday), next 2026-12-15 19:30 (UTC+01:00), Tuesday",
+  "- r1: « Appeler Paul » (once), rings 2026-12-14 09:00 (UTC+01:00), Monday",
+  "- r2: « Sortir les poubelles » (every Monday, Thursday), rings 2026-12-15 19:30 (UTC+01:00), Tuesday",
 ].join("\n");
 
 /** The page's port to the HUD: the calls and cancels it posted, what else it said, and a way to answer it. */
@@ -263,7 +263,7 @@ describe("the reminders' window", () => {
     hud.hear(answer(1, "No reminder."));
     await settle();
     expect(status()).toBe("Aucun rappel à venir.");
-    hud.hear(answer(99, "- x: « y » (once), next already rung"));
+    hud.hear(answer(99, "- x: « y » (once), already rung"));
     hud.hear({ type: "hello", api: 1, lang: "fr", theme: {} });
     expect(hud.posted).toHaveLength(1);
   });
@@ -272,10 +272,20 @@ describe("the reminders' window", () => {
 describe("parseList", () => {
   it("reads a postponed and a rung reminder, a text with brackets kept whole", () => {
     const [postponed, rung] = parseList(
-      "- a: « Voir (et appeler) Léa » (every day), next postponed to 2026-12-14 09:10 (UTC+01:00)\n" +
-        "- b: « Pain » (once), next already rung\nNo reminder.",
+      "- a: « Voir (et appeler) Léa » (every day), postponed to 2026-12-14 09:10 (UTC+01:00)\n" +
+        "- b: « Pain » (once), already rung\nNo reminder.",
     );
     expect(postponed).toMatchObject({ id: "a", text: "Voir (et appeler) Léa", kind: "postponed", at: { h: 9, min: 10 } });
     expect(rung).toMatchObject({ id: "b", kind: "rung", at: null });
+  });
+
+  // The plugin writes the day before the date (JAR-649).
+  it.each([
+    ["rings today, 2026-12-14 09:10 (UTC+01:00), Monday", "due"],
+    ["rings tomorrow, 2026-12-14 09:10 (UTC+01:00), Monday", "due"],
+    ["postponed to today, 2026-12-14 09:10 (UTC+01:00), Monday", "postponed"],
+  ])("reads the date after its day: %s", (next, kind) => {
+    const [reminder] = parseList(`- a: « Pain » (once), ${next}`);
+    expect(reminder).toMatchObject({ kind, at: { y: 2026, m: 12, d: 14, h: 9, min: 10 } });
   });
 });

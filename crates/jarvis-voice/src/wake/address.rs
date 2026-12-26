@@ -88,6 +88,11 @@ impl Addressing {
     pub(crate) fn names(text: &str) -> bool {
         !names(text, &words(text), &sentence_ends(text)).is_empty()
     }
+
+    /// The folded words of `text`, as the call rule cuts them.
+    pub(crate) fn keys(text: &str) -> Vec<String> {
+        words(text).into_iter().map(|word| word.key).collect()
+    }
 }
 
 /// Classifies the name at `words[at]` by its sentence.

@@ -1,4 +1,4 @@
-//! « today » and « tomorrow » beside a reminder's date.
+//! « today » and « tomorrow » before a reminder's date.
 
 use super::*;
 
@@ -10,10 +10,10 @@ fn a_reminder_postponed_from_tomorrow_to_today_is_said_today() {
     let created = store
         .create(new("le garage", "2026-12-25T18:00:00"), now, "a".into())
         .expect("created");
-    assert!(created.ends_with("2026-12-25 18:00 (UTC+01:00), Friday, tomorrow."));
+    assert!(created.ends_with("rings tomorrow, 2026-12-25 18:00 (UTC+01:00), Friday."));
 
     let snoozed = store.snooze("a", 10, now).expect("postponed");
-    let today = "2026-12-24 13:21 (UTC+01:00), Thursday, today";
+    let today = "today, 2026-12-24 13:21 (UTC+01:00), Thursday";
     assert!(snoozed.contains(today), "{snoozed}");
     let listed = store.list(now).expect("listed");
     assert!(
