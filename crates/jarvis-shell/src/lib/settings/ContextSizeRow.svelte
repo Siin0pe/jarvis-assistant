@@ -126,14 +126,14 @@
   .context-size {
     display: flex;
     flex-direction: column;
-    gap: var(--space-10);
+    gap: var(--space-8);
     margin: var(--space-24) 0 0;
     padding: 0;
     border: 0;
   }
 
   legend {
-    margin-bottom: var(--space-10);
+    margin-bottom: var(--space-8);
     padding: 0;
   }
 

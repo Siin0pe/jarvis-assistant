@@ -261,8 +261,8 @@
 
   .recommended {
     display: flex;
-    gap: var(--space-14);
-    padding: var(--space-16) var(--space-18);
+    gap: var(--space-12);
+    padding: var(--space-16);
     border: var(--stroke-hairline) solid var(--color-line);
     border-radius: var(--radius);
     cursor: pointer;
@@ -278,7 +278,7 @@
   }
 
   .title {
-    font-size: var(--text-subtitle);
+    font-size: var(--text-heading);
     line-height: var(--leading-title);
     color: var(--color-text);
   }
@@ -290,7 +290,7 @@
   }
 
   .others {
-    margin-top: var(--space-20);
+    margin-top: var(--space-16);
   }
 
   summary {
@@ -311,7 +311,7 @@
     content: "";
     width: 6px;
     height: 6px;
-    margin: 0 var(--space-10) 0 2px;
+    margin: 0 var(--space-8) 0 2px;
     border-right: var(--stroke-hairline) solid currentcolor;
     border-bottom: var(--stroke-hairline) solid currentcolor;
     transform: rotate(-45deg);
@@ -331,8 +331,8 @@
 
   .row {
     display: flex;
-    gap: var(--space-14);
-    padding: var(--space-10) 0;
+    gap: var(--space-12);
+    padding: var(--space-8) 0;
     border-top: var(--stroke-hairline) solid var(--color-line-faint);
     cursor: pointer;
   }

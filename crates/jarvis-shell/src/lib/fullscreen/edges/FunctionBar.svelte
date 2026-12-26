@@ -1,6 +1,6 @@
 <script lang="ts">
   // The full screen's bar of functions: an icon for each function on that
-  // has a window, on the glass of the panels between two corner brackets, down
+  // has a window, in the panels' chamfered frame, down
   // the left side, across the top or down the right side as the settings
   // say. Each icon is a real button, named by its function, that opens or
   // closes its window (`aria-pressed`); the function in use carries the
@@ -10,7 +10,6 @@
   import type { FunctionBar } from "../../protocol/FunctionBar";
   import type { PluginId } from "../../protocol/PluginId";
   import { texts } from "../../texts";
-  import Corners from "../../ui/Corners.svelte";
   import FunctionIcon from "../../ui/FunctionIcon.svelte";
   import type { FunctionEntry } from "./functions";
 
@@ -33,8 +32,7 @@
 </script>
 
 {#if entries.length > 0}
-  <nav class="bar {side}" aria-label={texts.functions.label}>
-    <Corners count="two" />
+  <nav class="bar chamfered {side}" aria-label={texts.functions.label}>
     {#each entries as entry (entry.id)}
       <button
         type="button"
@@ -61,8 +59,9 @@
     position: relative;
     display: flex;
     gap: var(--space-4);
+    /* The frame isolates the bar: its tooltips stay over the panels. */
+    z-index: 1;
     padding: var(--space-4);
-    background: var(--color-panel-glass);
   }
 
   .left,
@@ -106,17 +105,17 @@
   }
 
   .left .action[aria-pressed="true"]::after {
-    inset: var(--space-10) auto var(--space-10) calc(-1 * var(--space-4));
+    inset: var(--space-8) auto var(--space-8) calc(-1 * var(--space-4));
     width: var(--stroke-hairline);
   }
 
   .right .action[aria-pressed="true"]::after {
-    inset: var(--space-10) calc(-1 * var(--space-4)) var(--space-10) auto;
+    inset: var(--space-8) calc(-1 * var(--space-4)) var(--space-8) auto;
     width: var(--stroke-hairline);
   }
 
   .top .action[aria-pressed="true"]::after {
-    inset: auto var(--space-10) calc(-1 * var(--space-4)) var(--space-10);
+    inset: auto var(--space-8) calc(-1 * var(--space-4)) var(--space-8);
     height: var(--stroke-hairline);
   }
 
@@ -127,29 +126,29 @@
 
   .initial {
     font-family: var(--font-condensed);
-    font-size: var(--text-section);
+    font-size: var(--text-body);
     font-weight: var(--weight-medium);
   }
 
   /* `StatusBadge`'s still square, by the icon's top right. */
   .mark {
     position: absolute;
-    top: var(--space-10);
-    right: var(--space-10);
-    width: var(--space-6);
-    height: var(--space-6);
+    top: var(--space-8);
+    right: var(--space-8);
+    width: var(--space-8);
+    height: var(--space-8);
     background: var(--color-accent);
   }
 
   .tooltip {
     position: absolute;
     z-index: 1;
-    padding: var(--space-2) var(--space-8);
+    padding: var(--space-4) var(--space-8);
     border: var(--stroke-hairline) solid var(--color-line);
     background: var(--color-surface-raised);
     color: var(--color-text);
     font-family: var(--font-condensed);
-    font-size: var(--text-caption);
+    font-size: var(--text-small);
     font-weight: var(--weight-medium);
     letter-spacing: var(--tracking-condensed);
     white-space: nowrap;

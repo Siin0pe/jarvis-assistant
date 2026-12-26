@@ -11,6 +11,7 @@
   import ChangeList from "../popups/office/ChangeList.svelte";
   import { changeRowAtMs } from "../popups/office/changes";
   import SlideCheck from "../popups/office/SlideCheck.svelte";
+  import { STACK_GAP_PX, secondCard } from "../popups/office/place";
   import { texts } from "../texts";
   import Button from "../ui/Button.svelte";
   import { OFFICE_TIMELINE, officeChanges, slideRendered } from "./office";
@@ -40,17 +41,16 @@
   const slideMotion = $derived(frameMotion(slideTimes, ticker.now, prefersReducedMotion.current));
   let said: string | null = $state(null);
 
-  /**
-   * The render's card sits 16 px under the changes' card, whatever height
-   * its title and rows give it (the mockup's 470 px assumed one-line titles).
-   */
-  const GAP_PX = 16;
+  // The render's card follows the changes' card, whatever height its title and
+  // rows give it (the mockup's 470 px assumed one-line titles).
   let changesCard: HTMLElement | undefined = $state();
   let slideTop = $state(470);
+  let windowHeight = $state(900);
+  const slidePlace = $derived(secondCard(slideTop, windowHeight));
   $effect(() => {
     const dialog = changesCard?.querySelector("dialog");
     if (!dialog) return;
-    const observer = new ResizeObserver(() => (slideTop = dialog.offsetTop + dialog.offsetHeight + GAP_PX));
+    const observer = new ResizeObserver(() => (slideTop = dialog.offsetTop + dialog.offsetHeight + STACK_GAP_PX));
     observer.observe(dialog);
     return () => observer.disconnect();
   });
@@ -75,6 +75,8 @@
   ticker.run(OPEN_AT_MS);
   onDestroy(() => ticker.stop());
 </script>
+
+<svelte:window bind:innerHeight={windowHeight} />
 
 <div class="desktop">
   {#if motion.present}
@@ -105,8 +107,8 @@
     <PopupFrame
       placement="side"
       width={448}
-      top={slideTop}
-      corners="two"
+      top={slidePlace.top}
+      right={slidePlace.right}
       title={t.slideAdded(slideRendered.slide, slideRendered.document)}
       motion={slideMotion}
       onclose={close}

@@ -93,7 +93,7 @@
     display: grid;
     grid-template-columns: 28px minmax(0, 1fr);
     gap: var(--space-12);
-    padding: var(--space-14) var(--space-8);
+    padding: var(--space-12) var(--space-8);
     margin: 0 calc(-1 * var(--space-8));
     border-radius: var(--radius);
     color: var(--color-text);

@@ -27,7 +27,7 @@
 
   p {
     margin: var(--space-12) 0 0;
-    font-size: var(--text-caption);
+    font-size: var(--text-small);
     line-height: var(--leading-body);
     color: var(--color-text-muted);
   }

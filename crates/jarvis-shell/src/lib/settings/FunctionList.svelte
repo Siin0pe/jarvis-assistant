@@ -84,6 +84,6 @@
   }
 
   .add {
-    margin-top: var(--space-20);
+    margin-top: var(--space-16);
   }
 </style>

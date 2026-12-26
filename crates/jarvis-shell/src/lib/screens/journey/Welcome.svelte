@@ -11,8 +11,8 @@
 <style>
   .what {
     max-width: 560px;
-    margin: var(--space-28) 0 0;
-    font-size: var(--text-lead);
+    margin: var(--space-24) 0 0;
+    font-size: var(--text-body);
     line-height: var(--leading-body);
     color: var(--color-text-soft);
   }

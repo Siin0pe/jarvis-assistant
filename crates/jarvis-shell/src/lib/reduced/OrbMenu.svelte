@@ -112,7 +112,7 @@
     min-width: 210px;
     display: flex;
     flex-direction: column;
-    padding: var(--space-6) 0;
+    padding: var(--space-4) 0;
     background: var(--color-scrim);
     border: var(--stroke-hairline) solid rgb(var(--color-accent-rgb) / 0.2);
     box-shadow: var(--shadow-window);

@@ -264,13 +264,13 @@
 
 <style>
   h2 {
-    margin: 0;
+    margin: 0 0 var(--space-24);
   }
 
   fieldset {
     display: flex;
     flex-direction: column;
-    gap: var(--space-10);
+    gap: var(--space-8);
     margin: 0;
     padding: 0;
     border: 0;
@@ -285,7 +285,7 @@
   .detail {
     padding: var(--space-12) var(--space-16);
     border-left: var(--stroke-hairline) solid var(--color-line);
-    margin-left: var(--space-10);
+    margin-left: var(--space-8);
   }
 
   .detail .note {

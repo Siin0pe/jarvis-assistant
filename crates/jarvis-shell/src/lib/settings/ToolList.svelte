@@ -114,7 +114,7 @@
   }
 
   .risk {
-    font-size: var(--text-caption);
+    font-size: var(--text-small);
     color: var(--color-text-muted);
   }
 
@@ -130,7 +130,7 @@
 
   .levels button {
     min-height: var(--target-compact);
-    padding: 0 var(--space-14);
+    padding: 0 var(--space-12);
     font: inherit;
     font-size: var(--text-small);
     color: var(--color-text-soft);

@@ -13,6 +13,7 @@
   import { officeChangesOf, slideOf } from "../surface";
   import ChangeList from "./ChangeList.svelte";
   import SlideCheck from "./SlideCheck.svelte";
+  import { STACK_GAP_PX, secondCard } from "./place";
 
   interface Props {
     popup: OfficeChangesPopup;
@@ -34,18 +35,20 @@
   const changes = $derived(officeChangesOf(popup));
   const slide = $derived(slideOf(popup));
 
-  /** The gap between the two cards, as the mockup stacks them. */
-  const GAP_PX = 16;
   let changesCard: HTMLElement | undefined = $state();
   let slideTop = $state(470);
+  let windowHeight = $state(900);
+  const slidePlace = $derived(secondCard(slideTop, windowHeight));
   $effect(() => {
     const dialog = changesCard?.querySelector("dialog");
     if (!dialog) return;
-    const observer = new ResizeObserver(() => (slideTop = dialog.offsetTop + dialog.offsetHeight + GAP_PX));
+    const observer = new ResizeObserver(() => (slideTop = dialog.offsetTop + dialog.offsetHeight + STACK_GAP_PX));
     observer.observe(dialog);
     return () => observer.disconnect();
   });
 </script>
+
+<svelte:window bind:innerHeight={windowHeight} />
 
 {#snippet actions()}
   <PopupActions actions={popup.actions} {pluginId} {send} app={popup.app} />
@@ -75,8 +78,8 @@
   <PopupFrame
     placement="side"
     width={448}
-    top={slideTop}
-    corners="two"
+    top={slidePlace.top}
+    right={slidePlace.right}
     title={t.slideAdded(slide.slide, changes.document)}
     {privacy}
     {motion}

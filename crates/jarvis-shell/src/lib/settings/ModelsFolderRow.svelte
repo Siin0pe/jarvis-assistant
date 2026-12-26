@@ -294,14 +294,14 @@ void check(null);
   }
 
   .path {
-    margin-top: var(--space-6);
+    margin-top: var(--space-4);
     font-size: var(--text-small);
     overflow-wrap: anywhere;
   }
 
   .note,
   .status {
-    margin-top: var(--space-6);
+    margin-top: var(--space-4);
     font-size: var(--text-small);
     color: var(--color-text-muted);
   }
