@@ -12,10 +12,10 @@ Trunk-based ([ADR-0009](docs/decisions/ADR-0009-trunk-based-development.md)):
 
 1. Branch from an up-to-date `main`: `feat/…`, `fix/…`, `docs/…` or `chore/…` (`feat/jar-N` when there is a ticket). One change, one pull request.
 2. Write commits as short [Conventional Commits](https://www.conventionalcommits.org/), with `Refs: JAR-N` or `Fixes: JAR-N` in the footer when there is a ticket.
-3. Run `npm run ci`: it runs the checks in order, and the `pre-push` hook runs it on each push. [AGENTS.md](AGENTS.md#commands) lists the tools it needs.
+3. Run `npm run ci`: it runs the checks in order, and the `pre-push` hook runs it on each push. [docs/setup.md](docs/setup.md#commands) says how to install the tools it needs.
 4. Open a pull request to `main`. The CI must be green; the merge is a squash.
 
-Everything published on GitHub is in English; what Jarvis says and shows is in French.
+Everything published on GitHub is in English. The interface is in French; what Jarvis says and the texts a plugin shows exist in French and English.
 
 ## Rules
 
