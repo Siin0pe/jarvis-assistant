@@ -38,7 +38,7 @@ impl HudSystem for SystemHud {
         scale: f64,
     ) -> tauri::Result<()> {
         window.set_simple_fullscreen(false)?;
-        window.set_position(position(at, scale))?;
+        window.set_position(Self::position(at, scale))?;
         window.set_simple_fullscreen(true)
     }
 
