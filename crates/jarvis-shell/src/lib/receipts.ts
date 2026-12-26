@@ -2,6 +2,7 @@
 // something, worded by the core from what ran, never from the answer. The
 // HUD adds only how it ended, read from the result's `outcome`.
 
+import { ANSWER_LINES } from "./fullscreen/answer/size";
 import type { ToolResult } from "./protocol/ToolResult";
 import type { ToolStep, TurnView } from "./stores/hud";
 import type { ActionOutcome } from "./texts";
@@ -61,19 +62,26 @@ export function receiptsOf(turn: TurnView | null): Receipt[] {
   });
 }
 
-/** The lines the answer's box gives the receipts, so its words stay in view. */
-export const RECEIPT_LINES = 2;
+/** The lines a box of `lines` answer lines gives the receipts, so its words stay in view. */
+export function receiptLines(lines: number): number {
+  return lines < ANSWER_LINES ? 1 : 2;
+}
 
 /**
- * The receipts as the answer's box shows them: all of them on
- * `RECEIPT_LINES`, else the last one and how many others, with how many of
- * those were not done. The whole answer's panel and the history show them all.
+ * The receipts as a box shows them on `room` lines: all of them when they
+ * fit, else the last ones and how many others on the last line, with how many
+ * of those were not done: on one line, that count alone. The whole answer's
+ * panel and the history show them all.
  */
-export function briefReceipts(receipts: Receipt[]): { shown: Receipt[]; others: number; othersNotDone: number } {
-  if (receipts.length <= RECEIPT_LINES) return { shown: receipts, others: 0, othersNotDone: 0 };
-  const others = receipts.slice(0, 1 - RECEIPT_LINES);
+export function briefReceipts(
+  receipts: Receipt[],
+  room: number,
+): { shown: Receipt[]; others: number; othersNotDone: number } {
+  if (receipts.length <= room) return { shown: receipts, others: 0, othersNotDone: 0 };
+  const kept = receipts.length - (room - 1);
+  const others = receipts.slice(0, kept);
   return {
-    shown: receipts.slice(1 - RECEIPT_LINES),
+    shown: receipts.slice(kept),
     others: others.length,
     othersNotDone: others.filter(({ outcome }) => outcome !== "done").length,
   };

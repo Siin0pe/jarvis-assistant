@@ -95,6 +95,10 @@ describe("the receipts of a turn", () => {
       "✓ Trois",
       "et 2 autres actions, dont 1 en échec ou refusées",
     ]);
+    // A short window holds two lines of answer: one is left to the words.
+    const short = (shown: TurnView) => lines(render(Answer, { turn: shown, lines: 2, clock: { now: () => 100 } }));
+    expect(short(turn)).toEqual(["3 actions, dont 1 en échec ou refusées"]);
+    expect(short(turnWith(ended("a", "done", "Un")))).toEqual(["✓ Un"]);
   });
 
   it("say nothing of a mistake the model corrected by itself", () => {

@@ -207,9 +207,7 @@ pub(crate) fn changed(call: &ToolCall, lang: Lang) -> Option<String> {
         return None;
     }
     let change = change(&call.arguments).ok()?;
-    // The model's profile changes once the answer ends.
-    let later = matches!(change.value, NewValue::Profile(_));
-    Some(wording::changed(lang, change.setting, &change.after, later))
+    Some(wording::changed(lang, &change))
 }
 
 /// Whether the user must approve `call` on a card, this time: a

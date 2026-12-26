@@ -43,16 +43,17 @@ pub(super) fn receipt(
     if let Some(said) = connection {
         return Some(said);
     }
-    // A mail names who gets it, as its card did.
-    let mail = sends.then(|| sending_card::mail_of(call, lang)).flatten();
+    // A mail names who gets it, as its card did. Of a server Jarvis does not
+    // know (no label), a `to` may be anything's: nothing says it is a mail.
+    let mail = (sends && rules.label.is_some())
+        .then(|| sending_card::mail_of(call, lang))
+        .flatten();
     if let Some(mail) = mail {
         if !done {
             return Some(mail);
         }
-        // « Mail envoyé à … », in the tool's own words when Jarvis has them:
-        // an unknown server's have no label.
-        let own = receipt.as_ref().filter(|_| rules.label.is_some());
-        return Some(match (own, sending_card::recipients_of(call)) {
+        // « Mail envoyé à … », in the tool's own words.
+        return Some(match (receipt, sending_card::recipients_of(call)) {
             (Some(own), Some(to)) => sent(own.get(lang), &to, lang),
             _ => finished(&mail, lang),
         });

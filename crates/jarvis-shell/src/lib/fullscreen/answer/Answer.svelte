@@ -19,7 +19,7 @@
   import type { Clock } from "../../clock";
   import { shownWord } from "../../stores/answer";
   import { isRunning, type TurnView } from "../../stores/hud";
-  import { RECEIPT_LINES, briefReceipts, receiptsOf } from "../../receipts";
+  import { briefReceipts, receiptLines, receiptsOf } from "../../receipts";
   import { stillMotion } from "../../still";
   import { texts } from "../../texts";
   import ReceiptLine from "../../ui/ReceiptLine.svelte";
@@ -63,8 +63,9 @@
   const settled = $derived(still ? count : shownCount(schedule.times, frame.now - WORD_FADE_MS));
   const lastAt = $derived(still ? null : (schedule.times.at(-1) ?? null));
   const receipts = $derived(receiptsOf(turn));
-  const brief = $derived(briefReceipts(receipts));
-  const size = $derived(answerSize(words, lines, Math.min(receipts.length, RECEIPT_LINES)));
+  const room = $derived(receiptLines(lines));
+  const brief = $derived(briefReceipts(receipts, room));
+  const size = $derived(answerSize(words, lines, Math.min(receipts.length, room)));
   const running = $derived(isRunning(turn));
   // Frames only while a word is due or fading: the caret blinks in CSS, so
   // a turn waiting on a card asks for no frame (ENF-02).
@@ -216,12 +217,12 @@
               >
           </p>
           <!-- Mounted before its first line, so a screen reader hears it. -->
-          <ul class="receipts" aria-label={texts.answer.receipts} aria-live="polite">
+          <ul class="receipts" style:--receipt-lines={room} aria-label={texts.answer.receipts} aria-live="polite">
             {#each brief.shown as receipt (receipt.id)}
               <li><ReceiptLine text={receipt.text} outcome={receipt.outcome} /></li>
             {/each}
             {#if brief.others > 0}
-              <li class="others">{texts.answer.otherReceipts(brief.others, brief.othersNotDone)}</li>
+              <li class="others">{texts.answer.otherReceipts(brief.others, brief.othersNotDone, brief.shown.length === 0)}</li>
             {/if}
           </ul>
         </div>
@@ -382,6 +383,16 @@
     font-size: var(--text-body);
     line-height: var(--leading-body);
     color: var(--color-text-soft);
+  }
+
+  /* A long one (a mail to many people) never pushes the answer out: whole in
+     the large panel and in the history. */
+  .receipts li {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: var(--receipt-lines);
+    line-clamp: var(--receipt-lines);
+    overflow: hidden;
   }
 
   /* The mockup's caret: shown, then hidden, each half of 1 s. Stopped with

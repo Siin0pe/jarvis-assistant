@@ -147,6 +147,12 @@ fn each_core_tool_that_changes_something_words_its_receipt() {
             json!({ "key": "language", "value": "en" }),
             "Réglage en place, langue des réponses : anglais",
         ),
+        // A view opened, not a mode set (ADR-0136).
+        (
+            "settings.set",
+            json!({ "key": "displayMode", "value": "orb" }),
+            "Affichage demandé : l'orbe",
+        ),
     ] {
         let mut asked = call(CORE_PLUGIN, tool);
         asked.arguments = arguments;
@@ -267,20 +273,9 @@ fn a_connection_never_shows_its_tools_name() {
             Failed,
             "Une action en ligne",
         ),
-        (
-            "send_message",
-            sends,
-            paul(),
-            Done,
-            "Fait : Envoyer un mail à paul@example.com",
-        ),
-        (
-            "send_message",
-            sends,
-            paul(),
-            Failed,
-            "Envoyer un mail à paul@example.com",
-        ),
+        // An unknown server's `to` is not always a mail's.
+        ("send_money", sends, paul(), Done, "Brouillon créé"),
+        ("send_money", sends, paul(), Failed, "Une action en ligne"),
         ("delete_event", sends, json!([]), Done, "Brouillon créé"),
         (
             "delete_event",
@@ -345,4 +340,32 @@ fn a_mail_sent_says_to_whom_with_its_copies() {
             "{outcome:?} {lang:?}"
         );
     }
+}
+
+#[test]
+fn a_mail_of_a_known_server_says_to_whom_in_its_own_words() {
+    let rules = ToolRules {
+        effect: ToolEffect::Changes {
+            confirm: Some(ToolConfirmation {
+                reason: PermissionReason::OnlineIrreversible,
+                when: None,
+            }),
+            receipt: Some(Localized {
+                en: "Email forwarded".to_owned(),
+                fr: "Mail transféré".to_owned(),
+            }),
+        },
+        ..cancel()
+    };
+    let mut forward = call(&format!("{CONNECTION_OWNER_PREFIX}mail"), "forward");
+    forward.arguments = json!({ "to": ["paul@example.com"], "bcc": ["lea@example.com"] });
+    let said = |outcome| receipt(&forward, &rules, outcome, None, Lang::Fr);
+    assert_eq!(
+        said(Done).as_deref(),
+        Some("Mail transféré à paul@example.com, lea@example.com")
+    );
+    assert_eq!(
+        said(Failed).as_deref(),
+        Some("Transférer un mail à paul@example.com, lea@example.com")
+    );
 }
