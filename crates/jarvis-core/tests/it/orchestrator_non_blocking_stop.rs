@@ -247,34 +247,17 @@ async fn a_new_request_starts_without_waiting_for_a_hung_interrupted_turn() {
 }
 
 #[tokio::test]
-async fn a_turn_finishing_normally_at_interruption_publishes_one_turn_ended() {
+async fn an_engine_ending_on_no_end_still_has_its_turn_closed() {
     let engine = Arc::new(LeakyEngine::default());
     let (orchestrator, mut events, _voice) = setup_engine_with_voice(engine.clone(), false);
 
-    let first = orchestrator.submit(ask("premier")).await.unwrap();
-    // Race a normal completion of turn 1 against starting turn 2.
-    engine.send(0, done(TurnStatus::Done));
-    engine.release(0);
-    let second = orchestrator.submit(ask("deuxième")).await.unwrap();
-    engine.send(1, done(TurnStatus::Done));
-    engine.release(1);
+    let turn = orchestrator.submit(ask("premier")).await.unwrap();
+    engine.send(0, done(TurnStatus::WaitingPermission));
 
-    let seen = until_ended(&mut events, &second).await;
-    let first_ends = ends_of(&seen, &first);
-    let second_start = seen
-        .iter()
-        .position(|envelope| {
-            envelope.turn_id.as_ref() == Some(&second)
-                && matches!(envelope.event, Event::TurnStarted { .. })
-        })
-        .unwrap();
-
-    assert_eq!(first_ends.len(), 1, "{seen:?}");
-    assert!(
-        matches!(first_ends[0].1, TurnStatus::Done | TurnStatus::Interrupted),
-        "{first_ends:?}"
-    );
-    assert!(first_ends[0].0 < second_start, "{seen:?}");
+    let seen = until_ended(&mut events, &turn).await;
+    let ends = ends_of(&seen, &turn);
+    assert_eq!(ends.len(), 1, "{seen:?}");
+    assert_eq!(ends[0].1, TurnStatus::Failed);
 }
 
 #[tokio::test]

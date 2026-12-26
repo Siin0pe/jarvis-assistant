@@ -40,6 +40,13 @@ impl TurnLog {
         error: Option<String>,
         usage: Option<TokenUsage>,
     ) -> bool {
+        // An engine that broke its contract still has its turn closed.
+        let status = if status.is_final() {
+            status
+        } else {
+            tracing::error!(?status, "the engine ended the turn on no end");
+            TurnStatus::Failed
+        };
         let closed = {
             // One lock for « already closed? », the first token and first word,
             // the end (which records), and publishing `turn.ended`: only one
