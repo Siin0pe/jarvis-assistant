@@ -154,7 +154,7 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0154](ADR-0154-recent-exchanges-on-fullscreen.md) | Recent answered exchanges (up to 5) on the right of the full screen, faded after 1 min without a turn or voice and recalled by hover or focus; core publishes `session.changed` under the session lock, forbidden to plugin widgets | Proposed |
 | [0155](ADR-0155-answer-awaited-by-a-plugin.md) | A plugin declares the answer it waits for (`ToolResult.awaits`): a step that does not call its tool is asked again once, unsaid, then followed by the question; the user is never held | Proposed |
 | [0156](ADR-0156-spoken-yes-needs-the-whole-announcement.md) | A « oui » said aloud answers a card only when the voice says its whole announcement, spaces aside; otherwise Jarvis says that a part is not read and the answer is given on screen | Proposed, supersedes point 1 of 0106 |
-| [0159](ADR-0159-no-ceiling-on-listening-delays.md) | The model's ceiling on listening delays is removed (zero and values past `config.toml`'s signed 64-bit integer limit stay refused before any card; cards and the 5-minute conversation end still guard them); ADR-0112's identifier check stays unchanged | Proposed, supersedes point 2 of [0055](ADR-0055-listening-settings-asked.md) |
+| [0159](ADR-0159-no-ceiling-on-listening-delays.md) | The model's ceiling on listening delays is removed (zero and values past the `2^53 - 1` wire/storage safe integer limit stay refused before any card; cards and the 5-minute conversation end still guard them); ADR-0112's identifier check stays unchanged | Proposed, supersedes point 2 of [0055](ADR-0055-listening-settings-asked.md) |
 
 ## Template
 

@@ -605,9 +605,14 @@ async fn a_zero_delay_is_refused_with_no_card() {
 }
 
 #[tokio::test]
-async fn a_delay_above_config_toml_integer_range_is_refused_with_no_card() {
+async fn a_delay_above_safe_integer_range_is_refused_with_no_card() {
     for key in ["idleTimeoutMs", "followUpMs", "autoPauseMs"] {
-        for value in ["9223372036854775808", "18446744073709551615"] {
+        let expected = format!("{key} is above the maximum safe integer (9007199254740991)");
+        for value in [
+            "9007199254740992",
+            "9223372036854775808",
+            "18446744073709551615",
+        ] {
             let mut s = setup(
                 vec![set(key, value), says(&["Impossible."])],
                 allowing(&["settings.set"]),
@@ -619,10 +624,7 @@ async fn a_delay_above_config_toml_integer_range_is_refused_with_no_card() {
             assert!(!asked(&seen), "{key} {value}: {seen:?}");
             assert_eq!(s.orchestrator.settings(), before, "{key} {value}");
             let results = results(&s.model);
-            assert!(
-                results[0].contains(&format!("{key} is above what config.toml can store")),
-                "{key} {value}: {results:?}"
-            );
+            assert!(results[0].contains(&expected), "{key} {value}: {results:?}");
         }
     }
 }

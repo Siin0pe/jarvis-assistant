@@ -104,21 +104,19 @@ fn the_sensitive_settings_need_a_card_and_no_other_does() {
 }
 
 #[test]
-fn a_listening_delay_has_no_ceiling_but_zero_and_values_past_config_toml_are_refused() {
-    let max_toml = i64::MAX.unsigned_abs();
+fn a_listening_delay_has_no_ceiling_but_zero_and_unsafe_integers_are_refused() {
+    let max_safe = (1_u64 << 53) - 1;
     for key in ["idleTimeoutMs", "followUpMs", "autoPauseMs"] {
         let set_to = |value: u64| change(&json!({ "key": key, "value": value }));
         assert!(set_to(1).is_ok(), "{key}");
         assert!(set_to(u64::from(u32::MAX)).is_ok(), "{key}");
-        assert!(set_to(max_toml).is_ok(), "{key}");
+        assert!(set_to(max_safe).is_ok(), "{key}");
         let reason = set_to(0).unwrap_err();
         assert!(reason.contains(&format!("{key} cannot be 0")), "{reason}");
-        for too_large in [max_toml + 1, u64::MAX] {
+        let expected = format!("{key} is above the maximum safe integer ({max_safe})");
+        for too_large in [max_safe + 1, i64::MAX.unsigned_abs(), u64::MAX] {
             let reason = set_to(too_large).unwrap_err();
-            assert!(
-                reason.contains(&format!("{key} is above what config.toml can store")),
-                "{key} {too_large}: {reason}"
-            );
+            assert!(reason.contains(&expected), "{key} {too_large}: {reason}");
         }
     }
 }
