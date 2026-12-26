@@ -318,6 +318,7 @@ impl VoiceServiceClient {
         // The voice reads numbers and Roman numerals in words; the HUD
         // keeps the sentence as written.
         let text = spoken(text, lang);
+        let silenced = speaker.is_silenced(&turn_id);
         // Never waits: the speaker's queue takes the sentence at once.
         let queued = match still_relevant {
             Some(token) => speaker.speak_while(text.clone(), turn_id.clone(), lang, token),
@@ -325,12 +326,15 @@ impl VoiceServiceClient {
         };
         queued.map_err(|error| VoiceError::Synthesis(error.to_string()))?;
         // Its echo may come back: the listening thread's filter knows the
-        // words it hears.
-        self.to_listening(Command::Said {
-            turn_id,
-            text,
-            lang,
-        });
+        // words it hears. A sentence of a silenced turn is never heard, and
+        // the user's words like it are no echo.
+        if !silenced {
+            self.to_listening(Command::Said {
+                turn_id,
+                text,
+                lang,
+            });
+        }
         Ok(())
     }
 }

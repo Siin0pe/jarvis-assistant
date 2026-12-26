@@ -232,6 +232,14 @@ impl Speaker {
         queue.send(ToSynthesis::EndTurn(turn_id))
     }
 
+    /// Whether a [`stop`](Self::stop) silenced `turn_id`, still under way:
+    /// a sentence it is given now is never heard.
+    pub(crate) fn is_silenced(&self, turn_id: &TurnId) -> bool {
+        let queue = self.queue.lock();
+        let turn = queue.turns.get(turn_id);
+        turn.is_some_and(|turn| turn.stop.is_cancelled())
+    }
+
     /// Stops speech within 100 ms and empties the queue (`tts.stop`, §6.1,
     /// EF-05): the sentence playing is cut, the sentences queued or being
     /// synthesized are dropped. `tts.ended` follows at once for the turn

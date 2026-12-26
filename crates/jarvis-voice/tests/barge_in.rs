@@ -14,7 +14,7 @@ use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
 use jarvis_protocol::{
-    CoreSettings, Lang, RecognitionModel, TurnId, VoiceEvent, VoiceHealth, VoiceInfo, VoiceLink,
+    CoreSettings, Lang, ListenState, RecognitionModel, TurnId, VoiceEvent, VoiceHealth, VoiceInfo, VoiceLink,
     VoiceMode,
 };
 use jarvis_voice::{
@@ -228,4 +228,40 @@ async fn listening_opened_after_the_start_cuts_the_voice_too() {
 #[tokio::test]
 async fn a_recognizer_loaded_after_the_start_cuts_the_voice_too() {
     cut_without_the_core(Listening::RecognizerInstalled).await;
+}
+
+/// The core, late, still gives the cut turn a sentence: it is never heard,
+/// so the user's words that are in it are not taken for its echo.
+#[tokio::test]
+async fn a_sentence_of_the_cut_turn_is_no_echo() {
+    let parts = FakeParts {
+        heard: "attends",
+        sentence: Duration::from_secs(10),
+        ..FakeParts::new(Start::Works, Start::Works)
+    };
+    let sink = Arc::clone(&parts.microphone.sink);
+    let voice = VoiceServiceClient::new(Arc::new(parts));
+    let mut events = voice.take_events().unwrap();
+    voice.set_listen_state(ListenState::Active).await;
+    voice.start(&CoreSettings::default()).await;
+    next(&mut events).await; // voice.health
+    let turn = TurnId::new("t1");
+    voice
+        .speak("Il fera beau demain.".to_owned(), turn.clone(), Lang::Fr)
+        .await
+        .unwrap();
+    fakes::sounds(&mut events, &turn).await;
+    // The barge-in, then the request it opens.
+    say(&sink, &utterance(600, 1_500)).await;
+    while !matches!(next(&mut events).await, VoiceEvent::Final { .. }) {}
+
+    voice
+        .speak("Attends encore un peu.".to_owned(), turn.clone(), Lang::Fr)
+        .await
+        .unwrap();
+    voice.end_turn(turn).await;
+    say(&sink, &utterance(400, 1_500)).await;
+
+    // `next` fails when no request comes.
+    while !matches!(next(&mut events).await, VoiceEvent::Final { .. }) {}
 }
