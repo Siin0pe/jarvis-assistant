@@ -43,6 +43,7 @@ mod running;
 mod sessions;
 mod settings;
 mod speech;
+mod spoken_question;
 mod state;
 mod theme;
 mod tool_names;
@@ -58,6 +59,7 @@ mod wait;
 pub use config::OrchestratorConfig;
 pub use ports::{BetweenAnswers, Cards, OrchestratorPorts, Profiles, SpokenAnswer};
 use running::{Running, Slot};
+pub(crate) use spoken_question::said_whole;
 use state::Shared;
 pub use state::TurnMeasures;
 
