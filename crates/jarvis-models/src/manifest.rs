@@ -17,7 +17,8 @@ mod names;
 /// The manifest kept at the root of the repository, built into the crate.
 pub const BUNDLED_MANIFEST: &str = include_str!("../../../models.lock");
 
-/// The only manifest format this crate reads.
+/// The manifest's format version. Reading does not check it: a test holds
+/// [`BUNDLED_MANIFEST`] to it.
 pub const MANIFEST_VERSION: u32 = 1;
 
 /// The model manifest: every model Jarvis or its benches can download.
