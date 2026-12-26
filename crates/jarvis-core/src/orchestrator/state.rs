@@ -572,7 +572,10 @@ mod tests {
         shared.append(&first, "trop tard");
 
         let measures = shared.measures(&profile);
-        assert_eq!(measures.first_token_ms, Some(jarvis_protocol::Millis::new(80)));
+        assert_eq!(
+            measures.first_token_ms,
+            Some(jarvis_protocol::Millis::new(80))
+        );
         assert_eq!(measures.tokens_per_second, Some(30.0));
         assert_eq!(measures.context_used_tokens, 0);
         assert_eq!(shared.session.turn(&first).unwrap().output, "");

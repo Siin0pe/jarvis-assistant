@@ -4,9 +4,10 @@
 use std::sync::Arc;
 
 use jarvis_protocol::{CommandError, TurnId, TurnStatus};
+use tracing::Instrument;
 
-use super::Orchestrator;
 use super::running::{Running, Slot};
+use super::{Orchestrator, TURN_SPAN};
 
 impl Orchestrator {
     /// Interrupts `turn_id` if it is the running turn (`turn.interrupt`),
@@ -123,12 +124,16 @@ impl Orchestrator {
             self.voice.stop_turn(turn_id.clone()).await;
             log.end(TurnStatus::Interrupted, None, None).await;
             let voice = Arc::clone(&self.voice);
-            self.draining.spawn(async move {
-                if let Err(err) = task.await {
-                    tracing::warn!(turn_id = %turn_id.as_str(), error = %err, "turn task failed");
+            let span = tracing::error_span!(TURN_SPAN, turn_id = %turn_id.as_str());
+            self.draining.spawn(
+                async move {
+                    if let Err(err) = task.await {
+                        tracing::warn!(error = %err, "turn task failed");
+                    }
+                    voice.end_turn(turn_id).await;
                 }
-                voice.end_turn(turn_id).await;
-            });
+                .instrument(span),
+            );
         }
     }
 

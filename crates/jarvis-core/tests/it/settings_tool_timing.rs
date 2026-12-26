@@ -12,16 +12,20 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use fakes::{Answer, calls, says};
+use futures::stream::BoxStream;
+use futures::{FutureExt, StreamExt};
 use gates::settings;
 use jarvis_core::{AddedProfile, Profiles, ShortcutKeys};
 use jarvis_protocol::{
-    CommandError, Event, EventEnvelope, LatencyStats, ModelProfile, ModelProfileId, NoticeLevel,
-    ShortcutAction, TurnStatus,
+    CommandError, Engine, EngineError, EngineEvent, Event, EventEnvelope, LatencyStats,
+    ModelProfile, ModelProfileId, NoticeLevel, PluginEngineSpec, PluginId, PluginNoticeMessage,
+    ShortcutAction, TurnContext, TurnStatus,
 };
 use parking_lot::Mutex;
-use rig::{set, setup, setup_with_profiles};
-use support::{ask, eventually, until, until_ended};
-use tokio::sync::Notify;
+use rig::{set, setup, setup_with_engine, setup_with_profiles};
+use support::{FakeProfiles, ask, eventually, until, until_ended};
+use tokio::sync::{Notify, mpsc, oneshot};
+use tokio_util::sync::CancellationToken;
 
 /// The profile's answer, left open after the call: the turn still runs.
 fn still_answering() -> Answer {
@@ -313,6 +317,87 @@ async fn an_interrupted_later_request_leaves_the_profile() {
     tokio::time::sleep(Duration::from_millis(100)).await;
 
     assert_eq!(s.profiles.selected(), Vec::<ModelProfileId>::new());
+}
+
+/// The first turn ignores its cancel and ends only once released; the later
+/// ones run on the agent loop.
+struct HeldFirstTurn {
+    inner: Arc<dyn Engine>,
+    release: Mutex<Option<oneshot::Receiver<()>>>,
+}
+
+#[async_trait]
+impl Engine for HeldFirstTurn {
+    fn run_turn(
+        &self,
+        context: TurnContext,
+        cancel: CancellationToken,
+    ) -> BoxStream<'static, EngineEvent> {
+        match self.release.lock().take() {
+            Some(release) => release
+                .into_stream()
+                .filter_map(|_released| futures::future::ready(None))
+                .boxed(),
+            None => self.inner.run_turn(context, cancel),
+        }
+    }
+
+    async fn register(&self, plugin: PluginEngineSpec) -> Result<(), EngineError> {
+        self.inner.register(plugin).await
+    }
+
+    async fn unregister(&self, plugin_id: &PluginId) {
+        self.inner.unregister(plugin_id).await;
+    }
+
+    fn take_notices(&self) -> Option<mpsc::Receiver<(PluginId, PluginNoticeMessage)>> {
+        self.inner.take_notices()
+    }
+}
+
+/// The model about to be replaced may still serve an interrupted turn: the
+/// switch waits for it, and holds no request meanwhile (ADR-0165).
+#[tokio::test]
+async fn the_switch_waits_for_a_draining_turn_and_blocks_no_request() {
+    let (release, held) = oneshot::channel();
+    let mut s = setup_with_engine(
+        vec![
+            set("profile", "\"light\""),
+            says(&["Je passe au rapide."]),
+            still_answering(),
+        ],
+        settings(),
+        "",
+        Arc::new(FakeProfiles::new()),
+        |inner| {
+            Arc::new(HeldFirstTurn {
+                inner,
+                release: Mutex::new(Some(held)),
+            })
+        },
+    )
+    .await;
+    // Interrupted by the next request, and still draining.
+    s.orchestrator.submit(ask("Bonjour")).await.unwrap();
+    let asking = s.orchestrator.submit(ask("Passe au rapide")).await.unwrap();
+    until_ended(&mut s.events, &asking).await;
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    assert_eq!(
+        s.profiles.selected(),
+        Vec::<ModelProfileId>::new(),
+        "switched under a draining turn"
+    );
+
+    tokio::time::timeout(Duration::from_secs(2), async {
+        let next = s.orchestrator.submit(ask("Et l'heure ?")).await.unwrap();
+        s.orchestrator.interrupt(&next).await.unwrap();
+    })
+    .await
+    .expect("the waiting switch holds the requests");
+
+    release.send(()).unwrap();
+    let profiles = s.profiles.clone();
+    eventually(|| profiles.selected() == [ModelProfileId::new("light")]).await;
 }
 
 /// Shortcuts the system takes its time to register.

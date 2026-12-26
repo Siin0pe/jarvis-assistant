@@ -156,7 +156,13 @@ impl Orchestrator {
                 }
                 // Judged once: an earlier turn's end says nothing more.
                 status = Some(TurnStatus::Done);
-                self.wait_draining().await;
+                // An interrupted turn still drains: waited for without the
+                // lock, so requests go on, then judged again (ADR-0165).
+                if !self.draining.is_empty() {
+                    drop(running);
+                    self.wait_draining().await;
+                    continue;
+                }
                 let (target, revision) = self.pending_profile.lock().target();
                 // None when cancelled, or already switched from the HUD: no
                 // `profile.changed` would follow.

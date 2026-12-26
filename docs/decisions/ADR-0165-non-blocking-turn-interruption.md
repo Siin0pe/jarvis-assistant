@@ -18,7 +18,7 @@ Under [ADR-0016](ADR-0016-orchestrator-and-event-bus.md) (points 2 and 3), inter
 
 ## Consequences
 
-- A new request or « stop » always completes within 200 ms even if an interrupted engine or tool refuses to finish.
+- A new request or « stop » completes within 200 ms even if an interrupted engine or tool refuses to finish, unless a change of point 5 is waiting for that task: `interrupt_for_change` and `close_session` keep the running lock while it drains, so no turn starts on a conversation or a model about to be replaced. A profile switch the model asked for waits without the lock.
 - The lock exception in `docs/rules/concurrency.md` is removed.
 - Every state write, event publication, card opening, voice queue entry and listening hook tied to a turn must carry and check the turn's id so a draining task cannot leak into the session or the next turn.
 - A hung engine task remains tracked until it exits, so a subsequent profile switch, session change, update install or quit waits for it as before.

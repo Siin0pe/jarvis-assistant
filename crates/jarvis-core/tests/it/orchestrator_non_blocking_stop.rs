@@ -33,30 +33,30 @@ use support::{
 use tokio::sync::{Notify, mpsc};
 use tokio_util::sync::CancellationToken;
 
+/// The events a turn's channel holds before the relay reads them, more than
+/// any test pushes at once.
+const HELD_EVENTS: usize = 16;
+
 /// An engine whose turns ignore cancellation and stream only what the test
 /// pushes into each turn's channel, so a test can hold an interrupted turn
 /// open or emit late events after closure.
 #[derive(Default)]
 struct LeakyEngine {
-    turns: Mutex<Vec<mpsc::UnboundedSender<EngineEvent>>>,
+    turns: Mutex<Vec<Option<mpsc::Sender<EngineEvent>>>>,
 }
 
 impl LeakyEngine {
-    fn sender(&self, index: usize) -> mpsc::UnboundedSender<EngineEvent> {
-        self.turns.lock()[index].clone()
+    fn send(&self, index: usize, event: EngineEvent) {
+        self.turns.lock()[index]
+            .as_ref()
+            .unwrap()
+            .try_send(event)
+            .unwrap();
     }
 
     /// Drops the channel of turn `index`, letting its stream finish draining.
     fn release(&self, index: usize) {
-        let mut turns = self.turns.lock();
-        if let Some(slot) = turns.get_mut(index) {
-            #[expect(
-                clippy::disallowed_methods,
-                reason = "a test fake: replaces the closed sender with an unused one"
-            )]
-            let (unused, _dropped) = mpsc::unbounded_channel();
-            *slot = unused;
-        }
+        self.turns.lock()[index] = None;
     }
 }
 
@@ -67,12 +67,8 @@ impl Engine for LeakyEngine {
         _context: TurnContext,
         _cancel: CancellationToken,
     ) -> BoxStream<'static, EngineEvent> {
-        #[expect(
-            clippy::disallowed_methods,
-            reason = "a test fake: the test sends a few events per turn"
-        )]
-        let (tx, rx) = mpsc::unbounded_channel();
-        self.turns.lock().push(tx);
+        let (tx, rx) = mpsc::channel(HELD_EVENTS);
+        self.turns.lock().push(Some(tx));
         stream::unfold(rx, |mut rx| async move {
             let event = rx.recv().await?;
             Some((event, rx))
@@ -211,10 +207,7 @@ async fn a_new_request_starts_without_waiting_for_a_hung_interrupted_turn() {
     let (orchestrator, mut events, _voice) = setup_engine_with_voice(engine.clone(), true);
 
     let first = orchestrator.submit(ask("premier")).await.unwrap();
-    engine
-        .sender(0)
-        .send(EngineEvent::TextDelta("En cours".to_owned()))
-        .unwrap();
+    engine.send(0, EngineEvent::TextDelta("En cours".to_owned()));
     while !matches!(next(&mut events).await.event, Event::TurnDelta { .. }) {}
 
     // The first turn's engine ignores cancel and never finishes.
@@ -223,11 +216,8 @@ async fn a_new_request_starts_without_waiting_for_a_hung_interrupted_turn() {
     let took = asked.elapsed();
     assert!(took < Duration::from_millis(200), "replaced in {took:?}");
 
-    engine
-        .sender(1)
-        .send(EngineEvent::TextDelta("Prêt.".to_owned()))
-        .unwrap();
-    engine.sender(1).send(done(TurnStatus::Done)).unwrap();
+    engine.send(1, EngineEvent::TextDelta("Prêt.".to_owned()));
+    engine.send(1, done(TurnStatus::Done));
     engine.release(1);
 
     let seen = until_ended(&mut events, &second).await;
@@ -261,10 +251,10 @@ async fn a_turn_finishing_normally_at_interruption_publishes_one_turn_ended() {
 
     let first = orchestrator.submit(ask("premier")).await.unwrap();
     // Race a normal completion of turn 1 against starting turn 2.
-    engine.sender(0).send(done(TurnStatus::Done)).unwrap();
+    engine.send(0, done(TurnStatus::Done));
     engine.release(0);
     let second = orchestrator.submit(ask("deuxième")).await.unwrap();
-    engine.sender(1).send(done(TurnStatus::Done)).unwrap();
+    engine.send(1, done(TurnStatus::Done));
     engine.release(1);
 
     let seen = until_ended(&mut events, &second).await;
@@ -319,11 +309,8 @@ async fn late_text_tool_result_and_measures_from_closed_turn_are_ignored() {
     let (orchestrator, mut events, _voice) = setup_engine_with_voice(engine.clone(), false);
 
     let first = orchestrator.submit(ask("un")).await.unwrap();
-    engine
-        .sender(0)
-        .send(EngineEvent::TextDelta("Avant.".to_owned()))
-        .unwrap();
-    engine.sender(0).send(EngineEvent::Speed(15.0)).unwrap();
+    engine.send(0, EngineEvent::TextDelta("Avant.".to_owned()));
+    engine.send(0, EngineEvent::Speed(15.0));
     while !matches!(next(&mut events).await.event, Event::TurnDelta { .. }) {}
 
     let second = orchestrator.submit(ask("deux")).await.unwrap();
@@ -333,11 +320,8 @@ async fn late_text_tool_result_and_measures_from_closed_turn_are_ignored() {
     })
     .await;
 
-    engine
-        .sender(1)
-        .send(EngineEvent::TextDelta("Nouveau.".to_owned()))
-        .unwrap();
-    engine.sender(1).send(EngineEvent::Speed(42.0)).unwrap();
+    engine.send(1, EngineEvent::TextDelta("Nouveau.".to_owned()));
+    engine.send(1, EngineEvent::Speed(42.0));
     until(&mut events, |envelope| {
         envelope.turn_id.as_ref() == Some(&second)
             && matches!(envelope.event, Event::TurnDelta { .. })
@@ -363,20 +347,19 @@ async fn late_text_tool_result_and_measures_from_closed_turn_are_ignored() {
         undo: None,
         awaits: None,
     };
-    let first_tx = engine.sender(0);
-    first_tx
-        .send(EngineEvent::TextDelta(" En retard.".to_owned()))
-        .unwrap();
-    first_tx.send(EngineEvent::ToolUse(late_call)).unwrap();
-    first_tx
-        .send(EngineEvent::ToolResult {
+    engine.send(0, EngineEvent::TextDelta(" En retard.".to_owned()));
+    engine.send(0, EngineEvent::ToolUse(late_call));
+    engine.send(
+        0,
+        EngineEvent::ToolResult {
             result: late_result,
             duration: Some(Duration::from_millis(5)),
-        })
-        .unwrap();
-    first_tx.send(EngineEvent::Speed(1.0)).unwrap();
-    first_tx
-        .send(EngineEvent::Done {
+        },
+    );
+    engine.send(0, EngineEvent::Speed(1.0));
+    engine.send(
+        0,
+        EngineEvent::Done {
             status: TurnStatus::Done,
             error: None,
             usage: Some(TokenUsage {
@@ -384,14 +367,13 @@ async fn late_text_tool_result_and_measures_from_closed_turn_are_ignored() {
                 completion_tokens: 9_999,
                 tokens_per_second: Some(1.0),
             }),
-        })
-        .unwrap();
-    drop(first_tx);
+        },
+    );
     engine.release(0);
 
-    engine
-        .sender(1)
-        .send(EngineEvent::Done {
+    engine.send(
+        1,
+        EngineEvent::Done {
             status: TurnStatus::Done,
             error: None,
             usage: Some(TokenUsage {
@@ -399,8 +381,8 @@ async fn late_text_tool_result_and_measures_from_closed_turn_are_ignored() {
                 completion_tokens: 50,
                 tokens_per_second: Some(42.0),
             }),
-        })
-        .unwrap();
+        },
+    );
     engine.release(1);
 
     let rest = until_ended(&mut events, &second).await;
@@ -535,16 +517,13 @@ async fn a_late_first_sentence_of_an_interrupted_turn_is_dropped_and_the_next_tu
         .unwrap();
 
     // Turn 2 answers and speaks normally.
-    engine
-        .sender(1)
-        .send(EngineEvent::TextDelta("Deuxième réponse.".to_owned()))
-        .unwrap();
-    engine.sender(1).send(done(TurnStatus::Done)).unwrap();
+    engine.send(1, EngineEvent::TextDelta("Deuxième réponse.".to_owned()));
+    engine.send(1, done(TurnStatus::Done));
     engine.release(1);
     until_ended(&mut events, &second).await;
 
     // Now turn 1 finishes draining: no second stop fires to cut turn 2.
-    engine.sender(0).send(done(TurnStatus::Interrupted)).unwrap();
+    engine.send(0, done(TurnStatus::Interrupted));
     engine.release(0);
     eventually(|| voice.ended().contains(&first)).await;
 
@@ -626,7 +605,7 @@ async fn history_resume_waits_for_a_draining_turn() {
         Arc::new(FakeCards::default()),
     );
     let recorded_turn = orchestrator.submit(ask("ancien")).await.unwrap();
-    engine.sender(0).send(done(TurnStatus::Done)).unwrap();
+    engine.send(0, done(TurnStatus::Done));
     engine.release(0);
     until_ended(&mut events, &recorded_turn).await;
     let recorded = orchestrator.session_id().unwrap();
