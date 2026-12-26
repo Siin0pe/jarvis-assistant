@@ -194,10 +194,6 @@ impl PlanGate for PermissionGate {
         self.inner.state.load().reads_file(call)
     }
 
-    fn shows_screen(&self, call: &ToolCall) -> bool {
-        self.inner.state.load().shows_screen(call)
-    }
-
     fn slow(&self, call: &ToolCall, lang: Lang) -> Option<String> {
         self.inner.state.load().slow(call, lang)
     }

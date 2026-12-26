@@ -100,7 +100,6 @@ mod tests {
             untrusted_output: false,
             live_data: false,
             opens: Vec::new(),
-            shows_screen: false,
             slow: None,
             label: None,
         }

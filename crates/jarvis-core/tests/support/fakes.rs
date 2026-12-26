@@ -245,8 +245,6 @@ pub(crate) struct FakeGate {
     /// The tool that opens the attached files of each extension, by its
     /// argument `path`.
     pub(crate) opens: Vec<(&'static str, &'static str)>,
-    /// The tools that give an image of the screen.
-    pub(crate) shows_screen: Vec<&'static str>,
 }
 
 impl FakeGate {
@@ -325,10 +323,6 @@ impl PlanGate for FakeGate {
         let opens = self.opens.iter().any(|(_, tool)| *tool == call.tool);
         let path = call.arguments.get("path")?.as_str()?;
         opens.then(|| path.to_owned())
-    }
-
-    fn shows_screen(&self, call: &ToolCall) -> bool {
-        self.shows_screen.contains(&call.tool.as_str())
     }
 
     fn untrusted_output(&self, call: &ToolCall) -> bool {

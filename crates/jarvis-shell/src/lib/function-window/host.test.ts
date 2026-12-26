@@ -33,7 +33,6 @@ function plugin(id: string, tools: string[], page: string | null = "window/index
           untrustedOutput: false,
           liveData: false,
           opens: [],
-          showsScreen: false,
         })),
       },
       front: { widgets: [], popups: [], ...(page === null ? {} : { window: { page } }) },

@@ -112,7 +112,7 @@ pub(super) async fn open(
             Told::Images
         };
         return Ok(Opening {
-            on_image: OnImage::new(&context.turn.input, &[], 0),
+            on_image: OnImage::default(),
             told: (!opened.unseen.is_empty()).then_some(told),
             calls: missing(&opened),
             ..Opening::default()
@@ -149,7 +149,7 @@ pub(super) async fn open(
             }
         }
     }
-    let on_image = OnImage::new(&context.turn.input, &opened.shown, images.len());
+    let on_image = OnImage::new(&opened.shown, images.len());
     let unseen = (!opened.unseen.is_empty()).then_some(Told::Images);
     let calls = outcome.calls.max(missing(&opened));
     put_in(&opened, messages, images)?;

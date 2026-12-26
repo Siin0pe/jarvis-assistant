@@ -1,5 +1,5 @@
-//! A request about an attached image is answered from that image, never from
-//! the screen (ADR-0126).
+//! An image attached to a request is seen once, and the model chooses between
+//! it and the screen (ADR-0126).
 
 #![expect(
     clippy::expect_used,
@@ -11,8 +11,10 @@ use crate::support::{attached, fakes};
 use std::sync::Arc;
 
 use attached::{NOTES, PHOTO, files, image, opening, said, user, with_files};
-use fakes::{FakeGate, FakeTools, MockChatModel, agent, calls, run, says, status};
+use fakes::{Answer, MockChatModel, agent, calls, run, says, status};
 use jarvis_protocol::{ChatMessage, TurnStatus};
+
+const OTHER: &str = r"C:\Users\me\Pictures\Autre.png";
 
 /// What the tools answered to the model, in order.
 fn tool_answers(model: &MockChatModel) -> Vec<String> {
@@ -27,57 +29,37 @@ fn tool_answers(model: &MockChatModel) -> Vec<String> {
     answers.collect()
 }
 
-/// Given the image, the model still looked at the screen and described it.
-#[tokio::test]
-async fn a_question_about_an_attached_image_never_shows_the_screen() {
-    let look = || calls(&[("screen.look", r#"{"screen":1}"#)]);
-    for request in [
-        "Tu vois quoi sur cette image décris la moi",
-        "Décris cette capture d'écran",
-    ] {
-        let model = fakes::model(vec![look(), says(&["Un chat dort."])]);
-        let (tools, gate) = (files(), Arc::new(opening()));
-        let events = run(&agent(&model, &tools, &gate), with_files(request, &[PHOTO])).await;
-        assert_eq!(said(&events), "Un chat dort.", "{request}");
-        assert_eq!(tools.called(), ["files.look"], "{request}");
-        let answers = tool_answers(&model);
-        assert!(answers[0].contains("you already see it"), "{answers:?}");
-        // The tools stay the same: another list makes the server read the
-        // whole conversation again.
-        let sent = model.requests();
-        assert_eq!(sent[0].tools, sent[1].tools);
-    }
+/// The call that opens the attached image again.
+fn again() -> Answer {
+    let path = format!(r#"{{"path":{}}}"#, serde_json::json!(PHOTO));
+    calls(&[("files.look", &path)])
 }
 
 #[tokio::test]
-async fn an_image_that_could_not_be_opened_is_not_replaced_by_the_screen() {
-    let model = fakes::model(vec![
-        calls(&[("screen.look", "{}")]),
-        says(&["Active « Fichiers »."]),
-    ]);
+async fn an_attached_image_is_not_opened_again() {
+    let model = fakes::model(vec![again(), says(&["Un chat dort."])]);
     let (tools, gate) = (files(), Arc::new(opening()));
-    ask_a_blind_model(&model, &tools, &gate).await;
-    assert_eq!(tools.called(), [] as [&str; 0]);
+    let events = run(
+        &agent(&model, &tools, &gate),
+        with_files("Tu vois quoi stp", &[PHOTO]),
+    )
+    .await;
+    assert_eq!(said(&events), "Un chat dort.");
+    assert_eq!(tools.called(), ["files.look"]);
     let answers = tool_answers(&model);
-    assert!(answers[0].contains("could not be opened"), "{answers:?}");
+    assert!(answers[0].contains("you already see"), "{answers:?}");
+    // The tools stay the same: another list makes the server read the whole
+    // conversation again.
+    let sent = model.requests();
+    assert_eq!(sent[0].tools, sent[1].tools);
 }
 
-/// The same photo, for a model with no projector: nothing opens it.
-async fn ask_a_blind_model(
-    model: &Arc<MockChatModel>,
-    tools: &Arc<FakeTools>,
-    gate: &Arc<FakeGate>,
-) {
-    let mut blind = with_files("Décris cette image", &[PHOTO]);
-    blind.profile.mmproj = None;
-    run(&agent(model, tools, gate), blind).await;
-}
-
+/// No list of words decides it: the model does, in any language.
 #[tokio::test]
-async fn the_screen_is_looked_at_when_the_request_names_it_or_holds_no_image() {
+async fn the_model_may_look_at_the_screen_beside_an_attached_file() {
     for (request, file) in [
         ("Compare cette image avec mon écran", PHOTO),
-        ("Compare the picture with the screen", PHOTO),
+        ("Ist das dasselbe wie auf meinem Bildschirm?", PHOTO),
         ("Qu'est-ce que je regarde ?", NOTES),
     ] {
         let model = fakes::model(vec![calls(&[("screen.look", "{}")]), says(&["Voilà."])]);
@@ -94,15 +76,69 @@ async fn the_screen_is_looked_at_when_the_request_names_it_or_holds_no_image() {
     }
 }
 
-/// The model opened again the image it had, then looked three times.
+/// Given the screen alone after the request, a small model described the
+/// screen: the attached image comes last.
+#[tokio::test]
+async fn an_attached_image_follows_the_one_a_tool_gives() {
+    let model = fakes::model(vec![calls(&[("screen.look", "{}")]), says(&["Un chat."])]);
+    run(
+        &agent(&model, &files(), &Arc::new(opening())),
+        with_files("Tu vois quoi stp", &[PHOTO]),
+    )
+    .await;
+    let last = model.requests().pop().expect("a request").messages;
+    let (text, images) = user(last.last().expect("the images"));
+    assert!(text.contains("the user attached none of these"), "{text}");
+    assert_eq!(images, [image("SCREEN"), image("PIXELS")]);
+    // The request still holds its own.
+    assert_eq!(user(&last[1]).1, [image("PIXELS")]);
+}
+
+/// Two looks: only the newest is followed by the attached image, or the first
+/// would leave the request for a second copy.
+#[tokio::test]
+async fn an_attached_image_is_given_again_once_after_two_looks() {
+    let look = || calls(&[("screen.look", "{}")]);
+    let model = fakes::model(vec![look(), look(), says(&["Un chat."])]);
+    let mut context = with_files("Compare avec mon écran", &[PHOTO]);
+    context.profile.ctx_size = 16_384;
+    run(&agent(&model, &files(), &Arc::new(opening())), context).await;
+    let last = model.requests().pop().expect("a request").messages;
+    let given: Vec<_> = last
+        .iter()
+        .filter(|message| matches!(message, ChatMessage::User(_)))
+        .map(|message| user(message).1)
+        .collect();
+    assert_eq!(
+        given,
+        [
+            vec![image("PIXELS")],
+            vec![image("SCREEN")],
+            vec![image("SCREEN"), image("PIXELS")]
+        ]
+    );
+}
+
+/// Four images fit in this context: the two attached, given twice, would push the screen out.
+#[tokio::test]
+async fn the_image_the_model_asked_for_never_leaves_for_the_attached_ones() {
+    let model = fakes::model(vec![
+        calls(&[("screen.look", "{}")]),
+        says(&["Deux chats."]),
+    ]);
+    let mut context = with_files("Compare les deux avec mon écran", &[PHOTO, OTHER]);
+    context.profile.ctx_size = 16_384;
+    run(&agent(&model, &files(), &Arc::new(opening())), context).await;
+    let last = model.requests().pop().expect("a request").messages;
+    let (_, images) = user(last.last().expect("the images"));
+    assert_eq!(images, [image("SCREEN")]);
+    assert_eq!(user(&last[1]).1.len(), 2);
+}
+
+/// The model asked twice for the image it had.
 #[tokio::test]
 async fn a_model_that_insists_answers_without_tools_from_the_image() {
-    let again = format!(r#"{{"path":{}}}"#, serde_json::json!(PHOTO));
-    let model = fakes::model(vec![
-        calls(&[("files.look", &again)]),
-        calls(&[("screen.look", "{}")]),
-        says(&["Un chat dort."]),
-    ]);
+    let model = fakes::model(vec![again(), again(), says(&["Un chat dort."])]);
     let (tools, gate) = (files(), Arc::new(opening()));
     let events = run(
         &agent(&model, &tools, &gate),
@@ -118,31 +154,15 @@ async fn a_model_that_insists_answers_without_tools_from_the_image() {
     assert_eq!(images, [image("PIXELS")]);
 }
 
-/// What the model says after « non » is never shown, held calls or not.
-#[tokio::test]
-async fn a_refused_image_stays_refused_when_the_model_insists() {
-    let look = || calls(&[("screen.look", "{}")]);
-    let model = fakes::model(vec![look(), look(), says(&["Un chat dort."])]);
-    let gate = Arc::new(FakeGate {
-        refuse: vec!["files.look".to_owned()],
-        ..opening()
-    });
-    let events = run(
-        &agent(&model, &files(), &gate),
-        with_files("Décris", &[PHOTO]),
-    )
-    .await;
-    assert_eq!(said(&events), "D'accord, je ne le fais pas.");
-}
-
 /// A held call is answered before the message that holds the images of the
 /// calls that ran: a tool's answer after it would belong to no call.
 #[tokio::test]
 async fn every_call_of_an_answer_is_answered_before_the_images() {
+    let path = format!(r#"{{"path":{}}}"#, serde_json::json!(PHOTO));
     let model = fakes::model(vec![
         calls(&[
             ("files.look", r#"{"path":"other.png"}"#),
-            ("screen.look", "{}"),
+            ("files.look", &path),
         ]),
         says(&["Deux chats."]),
     ]);
@@ -166,33 +186,13 @@ async fn every_call_of_an_answer_is_answered_before_the_images() {
     );
 }
 
-/// A kind nothing shows is an image all the same.
-#[tokio::test]
-async fn an_image_of_a_kind_nothing_opens_is_not_replaced_by_the_screen() {
-    let model = fakes::model(vec![
-        calls(&[("screen.look", "{}")]),
-        says(&["Je ne peux pas l'ouvrir."]),
-        says(&["Je ne peux pas l'ouvrir."]),
-    ]);
-    let tools = files();
-    run(
-        &agent(&model, &tools, &Arc::new(opening())),
-        with_files("Décris cette image", &["/home/me/photo.HEIC"]),
-    )
-    .await;
-    assert_eq!(tools.called(), [] as [&str; 0]);
-    let answers = tool_answers(&model);
-    assert!(answers[0].contains("Read its file"), "{answers:?}");
-}
-
 /// A useful step between two held calls: the model does not insist.
 #[tokio::test]
 async fn a_model_that_acts_in_between_keeps_its_tools() {
-    let look = || calls(&[("screen.look", "{}")]);
     let model = fakes::model(vec![
-        look(),
+        again(),
         calls(&[("system.open_app", r#"{"name":"Spotify"}"#)]),
-        look(),
+        again(),
         says(&["C'est ouvert."]),
     ]);
     run(

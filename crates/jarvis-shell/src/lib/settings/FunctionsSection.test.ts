@@ -30,7 +30,6 @@ const tool = (name: string, fr: string, readOnly: boolean, confirm: ToolPolicy["
   untrustedOutput: false,
   liveData: false,
   opens: [],
-  showsScreen: false,
 });
 
 const plugin = (

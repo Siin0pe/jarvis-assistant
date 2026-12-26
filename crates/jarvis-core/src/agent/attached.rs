@@ -1,17 +1,8 @@
-//! What the name of an attached file says of it, before anything opens it,
-//! and what the words beside it are about (`screen.rs`).
-
-mod screen;
-
-pub(super) use screen::names_the_screen;
+//! What the name of an attached file says of it, before anything opens it.
 
 /// The extensions of the images a tool may show. An image under another name
 /// is still read, by the tool the model calls.
 const IMAGE_EXTENSIONS: [&str; 6] = ["png", "jpg", "jpeg", "webp", "gif", "bmp"];
-
-/// The extensions of the other images: no tool of Jarvis's shows them, but the
-/// user speaks of them as of any image.
-const OTHER_IMAGE_EXTENSIONS: [&str; 7] = ["heic", "heif", "avif", "tif", "tiff", "ico", "svg"];
 
 /// The name of the file at `path`, on either system's paths.
 pub(super) fn file_name(path: &str) -> &str {
@@ -28,11 +19,6 @@ pub(super) fn extension(path: &str) -> Option<&str> {
 /// Whether `path` is named as an image.
 pub(crate) fn is_image(path: &str) -> bool {
     has_extension(path, &IMAGE_EXTENSIONS)
-}
-
-/// Whether `path` is named as an image of a kind no tool of Jarvis's shows.
-pub(super) fn is_other_image(path: &str) -> bool {
-    has_extension(path, &OTHER_IMAGE_EXTENSIONS)
 }
 
 /// Whether `path` ends with one of `extensions`.

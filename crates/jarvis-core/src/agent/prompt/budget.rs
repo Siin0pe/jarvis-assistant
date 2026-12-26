@@ -48,6 +48,11 @@ impl PromptBudget {
         self.tokens.min(PROMPT_TOKENS) / 3 * BYTES_PER_TOKEN
     }
 
+    /// The most images of a turn a request keeps ([`drop_old_images`]).
+    pub(crate) fn images_max(self) -> usize {
+        (self.tokens / 2 / IMAGE_TOKENS).max(1)
+    }
+
     /// The estimated tokens the tools' definitions may take (proposed): half
     /// the budget, as for one tool result, so the conversation always keeps
     /// the other half. A context above 32k gives them no more: more tools
@@ -179,7 +184,7 @@ fn drop_old_images(turn: &mut [ChatMessage], budget: PromptBudget) {
     let Some((request, after)) = turn.split_first_mut() else {
         return;
     };
-    let most = (budget.tokens / 2 / IMAGE_TOKENS).max(1);
+    let most = budget.images_max();
     let attached = keep_newest_images(std::slice::from_mut(request), most);
     keep_newest_images(after, (most - attached).max(1));
 }

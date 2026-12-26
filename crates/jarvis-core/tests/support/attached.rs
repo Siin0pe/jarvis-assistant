@@ -53,7 +53,6 @@ pub(crate) fn files() -> Arc<FakeTools> {
 pub(crate) fn opening() -> FakeGate {
     FakeGate {
         opens: vec![("png", "files.look"), ("txt", "files.read")],
-        shows_screen: vec!["screen.look"],
         ..FakeGate::default()
     }
 }

@@ -223,7 +223,7 @@ async fn turn(
             if let Some(quiet) = outcome.quiet {
                 return ending::end_quietly(quiet, context, said, cancel, events).await;
             }
-            opening.on_image.settle(&mut request);
+            opening.on_image.settle(&mut request, with_tools);
             continue;
         }
         // One new try per turn (spec §6.2), then the turn fails.

@@ -18,7 +18,6 @@ const policy = (name: string, readOnly: boolean, confirm: ToolPolicy["confirm"] 
   untrustedOutput: false,
   liveData: false,
   opens: [],
-  showsScreen: false,
 });
 
 const settings = (rules: PermissionRule[] = []): PermissionSettings => ({
