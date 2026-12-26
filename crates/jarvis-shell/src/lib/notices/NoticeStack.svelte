@@ -220,6 +220,8 @@
   .more {
     margin: 0;
     align-self: flex-end;
+    padding: var(--space-4) var(--space-8);
+    background: var(--color-scrim);
     color: var(--color-text-muted);
   }
 

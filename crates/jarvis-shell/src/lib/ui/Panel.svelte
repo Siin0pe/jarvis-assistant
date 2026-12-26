@@ -25,7 +25,7 @@
   .panel {
     position: relative;
     box-sizing: border-box;
-    padding: var(--space-16);
+    padding: var(--space-12) var(--space-16);
   }
 
   .title {

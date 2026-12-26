@@ -129,7 +129,7 @@
 
 <div class="page">
   <section aria-labelledby="{id}-erase">
-    <h2 id="{id}-erase" class="text-title">{texts.privacy.eraseTitle}</h2>
+    <h2 id="{id}-erase" class="text-heading">{texts.privacy.eraseTitle}</h2>
     <ul>
       <li class="row">
         <span id="{id}-memories">{texts.privacy.memories}</span>
@@ -147,7 +147,7 @@
   </section>
 
   <section aria-labelledby="{id}-folders">
-    <h2 id="{id}-folders" class="text-title">{texts.privacy.foldersTitle}</h2>
+    <h2 id="{id}-folders" class="text-heading">{texts.privacy.foldersTitle}</h2>
     <ul>
       <li class="row">
         <span id="{id}-data">{texts.privacy.dataFolder}</span>

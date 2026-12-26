@@ -43,7 +43,7 @@
 </script>
 
 <section aria-labelledby="folders-title">
-  <h2 id="folders-title" class="text-title">{texts.permissions.foldersTitle}</h2>
+  <h2 id="folders-title" class="text-heading">{texts.permissions.foldersTitle}</h2>
 
   <div class="group" bind:this={forbiddenList}>
     <h3>{texts.permissions.forbiddenTitle}</h3>

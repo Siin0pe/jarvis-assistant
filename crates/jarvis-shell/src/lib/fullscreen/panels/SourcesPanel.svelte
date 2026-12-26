@@ -56,11 +56,11 @@
     padding: 0;
     list-style: none;
   }
-  /* The 12 px between pages lies inside the part that grows. */
+  /* The 8 px between pages lies inside the part that grows. */
   li + li > .inner::before {
     content: "";
     display: block;
-    height: var(--space-12);
+    height: var(--space-8);
   }
   .moving {
     display: grid;

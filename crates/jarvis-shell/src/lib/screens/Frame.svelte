@@ -137,7 +137,7 @@
   }
 
   h1 {
-    margin: 0;
+    margin: 0 0 var(--space-24);
   }
 
   .side-title {

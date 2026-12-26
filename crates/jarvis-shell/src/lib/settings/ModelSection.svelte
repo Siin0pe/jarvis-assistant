@@ -264,7 +264,7 @@
 
 <style>
   h2 {
-    margin: 0;
+    margin: 0 0 var(--space-24);
   }
 
   fieldset {
