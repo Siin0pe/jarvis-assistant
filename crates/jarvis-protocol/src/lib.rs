@@ -123,7 +123,7 @@ pub use models_folder::{
     MissingModels, ModelsFolder, ModelsFolderCheck, ModelsFolderCopy, ModelsFolderDestination,
     ModelsFolderError, ModelsFolderFailure, ModelsFolderInfo, ModelsFolderMove, ModelsFolderPlace,
     ModelsFolderProblem, ModelsFolderProgress, ModelsFolderReport, ModelsFolderState,
-    ModelsLocation, ModelsPath, ModelsRelocation, WantedModels,
+    ModelsLocation, ModelsPath, ModelsRelocation, PreviousModelsFolder, WantedModels,
 };
 pub use notice::{
     Notice, NoticeAction, NoticeLevel, PLUGIN_NOTICE_CLEAR_METHOD, PLUGIN_NOTICE_METHOD,
