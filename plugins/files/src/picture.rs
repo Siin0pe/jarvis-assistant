@@ -10,8 +10,8 @@ use std::path::Path;
 
 use image::imageops::FilterType;
 use image::{
-    DynamicImage, ImageDecoder as _, ImageFormat, ImageReader, ImageResult, Limits, Rgb, RgbImage,
-    Rgba,
+    DynamicImage, ImageBuffer, ImageDecoder as _, ImageError, ImageFormat, ImageReader,
+    ImageResult, Limits, LumaA, Pixel, Rgba,
 };
 
 use crate::error::FilesError;
@@ -20,6 +20,11 @@ use crate::error::FilesError;
 /// 32x32 pixels, the most the vision projector reads (`--image-max-tokens`,
 /// `docs/rules/numbers.md`). More would only make it heavier.
 const PIXELS_MAX: u32 = 1_280 * 32 * 32;
+
+/// The most memory a decoded image takes, 256 MiB (proposed), half of the
+/// library's default: 89 million pixels in three colours. A file of a few
+/// hundred KiB may hold more, beside a model that fills the machine.
+const DECODED_MAX_BYTES: u64 = 256 * 1024 * 1024;
 
 /// An image for the model.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -43,6 +48,7 @@ const PNG_MAX_BYTES: usize = 1024 * 1024;
 /// # Errors
 ///
 /// [`FilesError::NotShown`] for another kind of image,
+/// [`FilesError::TooManyPixels`] past [`DECODED_MAX_BYTES`],
 /// [`FilesError::Damaged`] for one that cannot be decoded, and
 /// [`FilesError::NotText`] when it is no image at all.
 pub(crate) fn picture(path: &Path, bytes: Vec<u8>) -> Result<Picture, FilesError> {
@@ -66,55 +72,62 @@ pub(crate) fn picture(path: &Path, bytes: Vec<u8>) -> Result<Picture, FilesError
         }
     };
     decoded(bytes, format)
-        .and_then(|image| encoded(&fitted(on_white(image)).into()))
-        .map_err(|source| match format {
+        .and_then(|image| encoded(&image))
+        .map_err(|source| match (source, format) {
             // A BMP is told by its first two letters, « BM »: a text in an
             // old encoding may start with them.
-            ImageFormat::Bmp => FilesError::NotText(path.to_owned()),
-            _ => FilesError::Damaged {
+            (_, ImageFormat::Bmp) => FilesError::NotText(path.to_owned()),
+            (ImageError::Limits(_), _) => FilesError::TooManyPixels(path.to_owned()),
+            (source, _) => FilesError::Damaged {
                 path: path.to_owned(),
                 source,
             },
         })
 }
 
-/// The image of `bytes`, turned as the phone that took it says.
+/// The image of `bytes` as the model is given it. Made smaller before it is
+/// turned or converted: only one image is ever held whole.
 fn decoded(bytes: Vec<u8>, format: ImageFormat) -> ImageResult<DynamicImage> {
-    // The library's default limits hold the memory of a small file that
-    // claims a huge picture (512 MiB). The size is checked here, as
-    // `ImageReader::decode` does: a decoder does not check its own output.
     let mut limits = Limits::default();
-    let mut decoder = ImageReader::with_format(Cursor::new(bytes), format).into_decoder()?;
+    limits.max_alloc = Some(DECODED_MAX_BYTES);
+    let mut reader = ImageReader::with_format(Cursor::new(bytes), format);
+    reader.limits(limits.clone());
+    let mut decoder = reader.into_decoder()?;
+    // As `ImageReader::decode` does: a decoder does not check its own output.
     limits.reserve(decoder.total_bytes())?;
     let orientation = decoder.orientation()?;
-    let mut image = DynamicImage::from_decoder(decoder)?;
+    let mut image = fitted(on_white(DynamicImage::from_decoder(decoder)?));
     image.apply_orientation(orientation);
-    Ok(image)
+    Ok(image.into_rgb8().into())
 }
 
 /// `image` on a white page: the server drops transparency, which would leave
 /// a drawing on whatever colour its transparent pixels hold, often black.
-/// Done before the size, so that hidden colour is never mixed in the edges.
-fn on_white(image: DynamicImage) -> RgbImage {
-    if !image.color().has_alpha() {
-        return image.into_rgb8();
+/// Done before the size, so that hidden colour is never mixed in the edges,
+/// and in place: `imageops::overlay` needs a white image as large.
+fn on_white(image: DynamicImage) -> DynamicImage {
+    match image {
+        DynamicImage::ImageLumaA8(grey) => whitened(grey, LumaA([u8::MAX; 2])).into(),
+        image if image.has_alpha() => whitened(image.into_rgba8(), Rgba([u8::MAX; 4])).into(),
+        image => image,
     }
-    let image = image.into_rgba8();
-    RgbImage::from_fn(image.width(), image.height(), |x, y| {
-        let Rgba([red, green, blue, alpha]) = *image.get_pixel(x, y);
-        Rgb([red, green, blue].map(|colour| over_white(colour, alpha)))
-    })
 }
 
-/// `colour`, as opaque as `alpha` says, over white.
-fn over_white(colour: u8, alpha: u8) -> u8 {
-    let (white, alpha) = (u16::from(u8::MAX), u16::from(alpha));
-    let mixed = (u16::from(colour) * alpha + white * (white - alpha)) / white;
-    u8::try_from(mixed).unwrap_or(u8::MAX)
+/// `image` with each of its pixels laid over the pixel `white`.
+fn whitened<P: Pixel<Subpixel = u8>>(
+    mut image: ImageBuffer<P, Vec<u8>>,
+    white: P,
+) -> ImageBuffer<P, Vec<u8>> {
+    for pixel in image.pixels_mut() {
+        let mut page = white;
+        page.blend(pixel);
+        *pixel = page;
+    }
+    image
 }
 
 /// `image` brought within [`PIXELS_MAX`], its shape kept.
-fn fitted(image: RgbImage) -> RgbImage {
+fn fitted(image: DynamicImage) -> DynamicImage {
     let (width, height) = (u64::from(image.width()), u64::from(image.height()));
     let most = u64::from(PIXELS_MAX);
     if width * height <= most {
@@ -124,7 +137,7 @@ fn fitted(image: RgbImage) -> RgbImage {
     let wide = (most * width / height).isqrt().clamp(1, width);
     let high = (wide * height / width).clamp(1, most / wide);
     let side = |pixels: u64| u32::try_from(pixels).unwrap_or(u32::MAX);
-    image::imageops::resize(&image, side(wide), side(high), FilterType::Triangle)
+    image.resize_exact(side(wide), side(high), FilterType::Triangle)
 }
 
 /// `image` as a PNG, or as a JPEG when that is too heavy.
@@ -149,7 +162,7 @@ fn encoded(image: &DynamicImage) -> ImageResult<Picture> {
 
 #[cfg(test)]
 mod tests {
-    use image::RgbaImage;
+    use image::{GrayAlphaImage, Rgb, RgbImage, RgbaImage};
 
     use super::*;
 
@@ -207,22 +220,27 @@ mod tests {
         assert!(read.width() * read.height() <= PIXELS_MAX);
     }
 
-    /// 24,000 × 24,000 pixels, 1.6 GiB once decoded, in a file that only
-    /// claims them.
+    /// A file that only claims its pixels: 9,500 × 9,500 in three colours, a
+    /// little past the bound, and within the library's own.
     #[test]
     fn a_small_file_that_claims_a_huge_image_is_refused() {
-        let mut png = file(&plain(1, 1, [0; 3]), ImageFormat::Png);
-        let side = 24_000_u32.to_be_bytes();
-        png[16..20].copy_from_slice(&side);
-        png[20..24].copy_from_slice(&side);
-        // The header's checksum, computed over the new size.
-        let sum = crc(&png[12..29]).to_be_bytes();
-        png[29..33].copy_from_slice(&sum);
-        let refused = picture(Path::new("photo"), png).expect_err("refused");
-        assert!(
-            refused.to_string().contains("Memory limit exceeded"),
-            "{refused}"
-        );
+        let claims = |side: u32| {
+            let mut png = file(&plain(1, 1, [0; 3]), ImageFormat::Png);
+            png[16..20].copy_from_slice(&side.to_be_bytes());
+            png[20..24].copy_from_slice(&side.to_be_bytes());
+            // The header's checksum, computed over the new size.
+            let sum = crc(&png[12..29]).to_be_bytes();
+            png[29..33].copy_from_slice(&sum);
+            picture(Path::new("photo"), png).expect_err("refused")
+        };
+        for side in [9_500, 24_000] {
+            assert!(
+                matches!(claims(side), FilesError::TooManyPixels(_)),
+                "{side}"
+            );
+        }
+        // Within the bound, only its missing pixels are wrong.
+        assert!(matches!(claims(9_400), FilesError::Damaged { .. }));
     }
 
     /// The checksum of a PNG chunk (CRC-32, PNG specification annex D).
@@ -245,9 +263,14 @@ mod tests {
 
     #[test]
     fn what_is_transparent_is_white_to_its_edges() {
-        assert_eq!(over_white(0, 255), 0);
-        assert_eq!(over_white(0, 0), 255);
-        assert_eq!(over_white(100, 128), 177);
+        for (alpha, sent) in [(255, 100), (0, 255), (128, 177)] {
+            let one = RgbaImage::from_pixel(4, 4, Rgba([100, 100, 100, alpha]));
+            let png = shown(file(&one.into(), ImageFormat::Png));
+            assert_eq!(png.get_pixel(0, 0).0, [sent; 3], "{alpha}");
+            let grey = GrayAlphaImage::from_pixel(4, 4, LumaA([100, alpha]));
+            let png = shown(file(&grey.into(), ImageFormat::Png));
+            assert_eq!(png.get_pixel(0, 0).0, [sent; 3], "grey, {alpha}");
+        }
         // Black hidden under the transparent half, beside white: once made
         // smaller, no pixel is grey.
         let clear = RgbaImage::from_fn(1_600, 1_200, |x, _| {
@@ -264,7 +287,7 @@ mod tests {
             (1_280, 1_024, (1_280, 1_024)),
             (16_000, 90, (15_264, 85)),
         ] {
-            let image = fitted(RgbImage::new(width, height));
+            let image = fitted(DynamicImage::new_rgb8(width, height));
             assert_eq!((image.width(), image.height()), sent);
             assert!(image.width() * image.height() <= PIXELS_MAX);
         }

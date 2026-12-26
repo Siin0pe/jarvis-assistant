@@ -48,6 +48,12 @@ pub enum FilesError {
         /// Its kind, a MIME type.
         kind: &'static str,
     },
+    /// An image that would take too much memory once decoded.
+    #[error(
+        "{0:?} is an image with too many pixels to be opened. The user can save a smaller copy of \
+         it"
+    )]
+    TooManyPixels(PathBuf),
     /// An image that cannot be decoded.
     #[error("{path:?} is a damaged image: {source}")]
     Damaged {
