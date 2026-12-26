@@ -68,7 +68,7 @@ fn deletion() -> ToolPlan {
             folder: None,
             always: AlwaysOffer::Never,
         }],
-        announcement: "Je vais supprimer a.txt, d'accord ?".to_owned(),
+        announcement: "Je vais supprimer a.txt, je le fais ?".to_owned(),
         untrusted_sources: Vec::new(),
     }
 }
@@ -84,6 +84,10 @@ impl Cards for FakeCards {
         let mut open = self.open.lock();
         if open.as_ref() != Some(turn_id) {
             return SpokenAnswer::NoCard;
+        }
+        let on_screen = |card: &PermissionRequest| !card.spoken_yes;
+        if decision != UserDecision::Deny && self.pending.lock().first().is_some_and(on_screen) {
+            return SpokenAnswer::OnScreenOnly;
         }
         *open = None;
         self.decided.lock().push((turn_id.clone(), decision));

@@ -19,7 +19,7 @@ mod companions;
 mod refusal;
 mod step_verb;
 
-pub(crate) use refusal::{Refusal, UNSURE};
+pub(crate) use refusal::Refusal;
 pub use step_verb::StepVerb;
 
 /// A command recognized in an utterance by [`DirectCommand::recognize`].
@@ -148,8 +148,8 @@ const PHRASES: &[(DirectCommand, &[&str])] = &[
     ),
     (DirectCommand::Repeat, &["répète", "repeat"]),
     (DirectCommand::Shorter, &["plus court", "shorter"]),
-    // Never « d'accord », nor « all right »: Jarvis ends its own question
-    // with it, and its echo would answer (ADR-0157).
+    // Not « d'accord » nor « ok »: with no card open they are for the model
+    // or for someone else in the room (`over_a_card`).
     (
         DirectCommand::Yes,
         &[
@@ -228,6 +228,10 @@ static SPLIT_PHRASES: LazyLock<Vec<(Vec<String>, DirectCommand)>> = LazyLock::ne
 static YES_COMPANIONS: LazyLock<Vec<Vec<String>>> =
     LazyLock::new(|| companions::YES.iter().map(|phrase| words(phrase)).collect());
 
+/// [`refusal::AGREES`], split once.
+static AGREES: LazyLock<Vec<Vec<String>>> =
+    LazyLock::new(|| refusal::AGREES.iter().map(|phrase| words(phrase)).collect());
+
 /// [`companions::NO`], split once.
 static NO_COMPANIONS: LazyLock<Vec<Vec<String>>> =
     LazyLock::new(|| companions::NO.iter().map(|phrase| words(phrase)).collect());
@@ -273,6 +277,32 @@ impl DirectCommand {
             .find(|(phrase, _)| said == phrase.as_slice())
             .map(|(_, command)| *command)
             .or_else(|| in_a_row(said))
+    }
+
+    /// What `text` accepts when a card is open, in words that are no command
+    /// without one: « d'accord », « ok », « supprime-le ». `None` for
+    /// anything else, a reserve (« d'accord, attends ») included.
+    ///
+    /// « annule » alone is never here: it may as well refuse the card.
+    #[must_use]
+    pub(crate) fn over_a_card(text: &str) -> Option<Self> {
+        let said = without_hesitations(text);
+        let politely = &*YES_COMPANIONS;
+        if only(&said, politely) {
+            // « Ok Jarvis » calls him, as « Hey Jarvis » does: a request
+            // comes next.
+            let calls = said.iter().any(|word| is_spoken_name(word));
+            let agrees = |phrase: &Vec<String>| {
+                said.windows(phrase.len()).any(|at| at == phrase)
+                    && !(calls && matches!(phrase.as_slice(), [ok] if ok.starts_with("ok")))
+            };
+            return AGREES.iter().any(agrees).then_some(Self::Yes);
+        }
+        step_verb::PHRASES
+            .iter()
+            .filter(|verb| verb.verb != StepVerb::Cancel)
+            .find(|verb| only(&said, politely.iter().chain(&verb.beside)))
+            .map(|verb| Self::ConfirmStep(verb.verb))
     }
 }
 
@@ -361,8 +391,8 @@ pub(crate) fn without_hesitations(text: &str) -> Vec<String> {
 
 /// The phrases of `said`, folded words, that accept a card, in order, the
 /// longest first where several start: « oui » and « vas-y » in « euh, oui,
-/// vas-y », « oui » and « supprime-le » in « oui, supprime-le ». Words that
-/// only go with them (« bien sûr », « merci ») are none.
+/// vas-y », « oui » and « supprime-le » in « oui, supprime-le », « d'accord »
+/// in any. Words that only go with them (« bien sûr », « merci ») are none.
 pub(crate) fn accepting(mut said: &[String]) -> Vec<&[String]> {
     let mut found = Vec::new();
     while !said.is_empty() {
@@ -370,6 +400,7 @@ pub(crate) fn accepting(mut said: &[String]) -> Vec<&[String]> {
             .iter()
             .filter(|(_, command)| *command == DirectCommand::Yes)
             .map(|(phrase, _)| phrase)
+            .chain(&*AGREES)
             .chain(
                 step_verb::PHRASES
                     .iter()
@@ -434,7 +465,7 @@ static REFUSAL_PARTS: LazyLock<RefusalParts> = LazyLock::new(|| {
             .chain(step_verb::negated())
             .collect(),
         cancel: step_verb::said_alone(StepVerb::Cancel),
-        unsure: split(refusal::UNSURE).collect(),
+        unsure: AGREES.clone(),
         neutral: split(refusal::NEUTRAL)
             .chain(NO_COMPANIONS.iter().cloned())
             .collect(),

@@ -122,7 +122,7 @@ describe("History", () => {
   it("searches what is typed, and says the search covers the first request only", async () => {
     const { root, sent } = await screen("history");
     const input = find<HTMLInputElement>(root, "input[type=search]");
-    expect(input.placeholder).toBe("Chercher dans les premières demandes");
+    expect(input.placeholder).toBe("Chercher une demande");
     expect(input.hasAttribute("aria-describedby")).toBe(false);
     await type(root, "build");
     expect(sent.at(-1)).toMatchObject({ type: "history.list", query: "build", after: null });

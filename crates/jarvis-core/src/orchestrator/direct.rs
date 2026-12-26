@@ -10,8 +10,8 @@
 //! « oui, relance-le » turns on again the plugin given up after
 //! its crashes; « tu es là ? » is answered « Oui, je suis là. »; « oui » and « non » answer the card the running
 //! turn waits on (ADR-0010), for the calls exactly as the card shows them, and
-//! « oui, supprime-le » or « oui, annule » a card whose every step does just
-//! that (ADR-0157);
+//! « oui, supprime-le », « supprime-le » or « oui, annule » a card whose every
+//! step does just that; « d'accord » is a « oui » to a card (ADR-0157);
 //! a « oui » the card does not take by voice is asked on screen (ADR-0030,
 //! ADR-0106, ADR-0156).
 //! A short ready-made phrase confirms what the user cannot see happen, in
@@ -51,11 +51,14 @@ impl Orchestrator {
     /// A request said in `lang`: a direct command runs at once, anything
     /// else goes to the model.
     pub(super) async fn on_said(&self, text: String, lang: Lang, at: SpokenAt) {
-        if let Some(refusal) = self.refusal(&text).await {
+        let agreement = self.agreement(&text).await;
+        if agreement.is_none()
+            && let Some(refusal) = self.refusal(&text).await
+        {
             self.refuse_card(refusal, lang).await;
             return;
         }
-        let handled = match DirectCommand::recognize(&text) {
+        let handled = match agreement.or_else(|| DirectCommand::recognize(&text)) {
             None => Handled::ByTheModel(None),
             Some(command) => {
                 // Never the transcript: it is what the user said (ENF-10).
@@ -218,8 +221,8 @@ impl Orchestrator {
     /// « pause » and its phrases pause listening, as when said: left to the
     /// model, a pause was often promised with no tool called.
     ///
-    /// A « oui » or « non » (or « annule », « laisse tomber » with a card
-    /// open) while a turn runs answers the card the turn
+    /// A « oui » or « non » (or « d'accord », « annule », « laisse tomber »
+    /// with a card open) while a turn runs answers the card the turn
     /// waits on, as when said aloud. Without a card open (one answered by
     /// its buttons already), or for a « oui » the card takes on screen only
     /// ([`SpokenAnswer::OnScreenOnly`]), it is
@@ -231,12 +234,15 @@ impl Orchestrator {
     /// « supprime-le » with no card that asks it: the text is then a
     /// request.
     pub(super) async fn typed_answer(&self, text: &str) -> Option<CommandOutcome> {
-        if let Some(refusal) = self.refusal(text).await {
+        let agreement = self.agreement(text).await;
+        if agreement.is_none()
+            && let Some(refusal) = self.refusal(text).await
+        {
             let lang = self.shared.lock().config.settings.language;
             self.refuse_card(refusal, lang).await;
             return Some(CommandOutcome::Accepted);
         }
-        let command = DirectCommand::recognize(text)?;
+        let command = agreement.or_else(|| DirectCommand::recognize(text))?;
         if command == DirectCommand::Pause {
             let lang = self.shared.lock().config.settings.language;
             self.pause(lang).await;

@@ -74,7 +74,7 @@
   li {
     display: grid;
     grid-template-columns: 18px minmax(0, 1fr);
-    gap: var(--space-10);
+    gap: var(--space-8);
     padding: var(--space-12) 0;
     border-top: var(--stroke-hairline) solid rgb(var(--color-accent-rgb) / 0.14);
     font-size: var(--text-small);

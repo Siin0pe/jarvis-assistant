@@ -206,12 +206,12 @@
     left: 50%;
     z-index: 1;
     transform: translateX(-50%);
-    padding: var(--space-2) var(--space-8);
+    padding: var(--space-4) var(--space-8);
     border: var(--stroke-hairline) solid var(--color-line);
     background: var(--color-surface-raised);
     color: var(--color-text);
     font-family: var(--font-condensed);
-    font-size: var(--text-caption);
+    font-size: var(--text-small);
     font-weight: var(--weight-medium);
     letter-spacing: var(--tracking-condensed);
     white-space: nowrap;
@@ -228,8 +228,11 @@
     visibility: visible;
   }
 
+  .talk.listening :global(.button) {
+    --button-edge: var(--color-accent);
+  }
+
   .talk.listening :global(.button::before) {
-    border-color: var(--color-accent);
     background: var(--color-accent-fill);
   }
 
@@ -237,9 +240,9 @@
     position: absolute;
     bottom: 100%;
     left: 0;
-    margin: 0 0 var(--space-6);
+    margin: 0 0 var(--space-4);
     white-space: nowrap;
-    font-size: var(--text-caption);
+    font-size: var(--text-small);
     color: var(--color-danger);
   }
 </style>

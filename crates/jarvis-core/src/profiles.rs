@@ -18,7 +18,8 @@ use parking_lot::Mutex;
 
 use crate::events::{Delivery, EventBus};
 use crate::models_move::{ModelsMoveGate, moving_error};
-use crate::orchestrator::Profiles;
+use crate::onboarding::policy;
+use crate::orchestrator::{AddedProfile, Profiles};
 
 mod context_size;
 mod custom;
@@ -75,10 +76,6 @@ struct Inner {
     /// Reads the model file the user brings, set at assembly:
     /// without it, `profile.add` is refused.
     model_files: OnceLock<Arc<dyn ModelFiles>>,
-    /// The largest file `profile.add` accepts, in MiB, from the card the
-    /// journey read; `None` while it is unknown, and then no size is
-    /// refused.
-    brought_max_mib: Mutex<Option<jarvis_protocol::Mib>>,
     /// The model's name of each profile of the catalogue, set at assembly:
     /// a notice names a profile as the settings show it (ADR-0087).
     catalogue_names: OnceLock<HashMap<ModelProfileId, String>>,
@@ -86,9 +83,9 @@ struct Inner {
     move_gate: OnceLock<Arc<ModelsMoveGate>>,
     /// What sizes the context of the next launch (`context_size.rs`).
     context: Mutex<sizing::ContextSizing>,
-    /// The last launch above 32k says its own failure: raised by it, lowered
-    /// when it succeeds or the next one begins.
-    falling_back: AtomicBool,
+    /// The last launch says its own failure (above 32k, or on a brought
+    /// model): raised by it, lowered when it succeeds or the next one begins.
+    says_failure: AtomicBool,
 }
 
 /// Tells whether the model of a profile is not installed yet.
@@ -151,11 +148,10 @@ impl ProfileManager {
                 asleep: AtomicBool::new(false),
                 awaiting_install: OnceLock::new(),
                 model_files: OnceLock::new(),
-                brought_max_mib: Mutex::new(None),
                 catalogue_names: OnceLock::new(),
                 move_gate: OnceLock::new(),
                 context: Mutex::default(),
-                falling_back: AtomicBool::new(false),
+                says_failure: AtomicBool::new(false),
             }),
         })
     }
@@ -204,13 +200,6 @@ impl ProfileManager {
         if self.inner.model_files.set(files).is_err() {
             tracing::warn!("the model file reader was given twice: the first one stays");
         }
-    }
-
-    /// Sets the largest GGUF file `profile.add` accepts, in MiB, from the
-    /// card the journey read (`MachineState::brought_model_max_mib`); `None`
-    /// refuses no size.
-    pub fn limit_brought_model(&self, max_mib: Option<jarvis_protocol::Mib>) {
-        *self.inner.brought_max_mib.lock() = max_mib;
     }
 
     /// Gives the manager the model's name of each profile of the catalogue
@@ -273,7 +262,7 @@ impl ProfileManager {
 impl Profiles for ProfileManager {
     fn switching(&self) -> bool {
         self.inner.switching.load(Ordering::Acquire)
-            || self.inner.falling_back.load(Ordering::Acquire)
+            || self.inner.says_failure.load(Ordering::Acquire)
     }
 
     fn active(&self) -> ModelProfile {
@@ -284,7 +273,7 @@ impl Profiles for ProfileManager {
         self.inner.state.lock().profiles.clone()
     }
 
-    async fn add(&self, path: &str) -> Result<ModelProfile, CommandError> {
+    async fn add(&self, path: &str) -> Result<AddedProfile, CommandError> {
         // No reader, no check: the file is refused, never read by the core.
         let Some(files) = self.inner.model_files.get().map(Arc::clone) else {
             tracing::error!("no model file reader: profile.add is refused");
@@ -293,8 +282,8 @@ impl Profiles for ProfileManager {
             });
         };
         let checked = path.to_owned();
-        let max_mib = *self.inner.brought_max_mib.lock();
-        let profile =
+        let max_mib = policy::brought_model_max_mib(self.inner.context.lock().card);
+        let added =
             tokio::task::spawn_blocking(move || custom::checked(files.as_ref(), &checked, max_mib))
                 .await
                 .map_err(|err| {
@@ -307,7 +296,12 @@ impl Profiles for ProfileManager {
         // record adds nothing.
         // The canonical path the check resolved, never the one typed.
         let store = Arc::clone(&self.inner.store);
-        let written = profile.origin.brought_path().unwrap_or_default().to_owned();
+        let written = added
+            .profile
+            .origin
+            .brought_path()
+            .unwrap_or_default()
+            .to_owned();
         let recorded = tokio::task::spawn_blocking(move || store.save_custom_model(&written)).await;
         if !matches!(recorded, Ok(Ok(()))) {
             tracing::error!("cannot record the model the user brought");
@@ -321,10 +315,10 @@ impl Profiles for ProfileManager {
             .iter_mut()
             .find(|known| known.name.as_str() == CUSTOM_PROFILE)
         {
-            Some(existing) => *existing = profile.clone(),
-            None => state.profiles.push(profile.clone()),
+            Some(existing) => *existing = added.profile.clone(),
+            None => state.profiles.push(added.profile.clone()),
         }
-        Ok(profile)
+        Ok(added)
     }
 
     async fn select(&self, profile: &ModelProfileId) -> Result<(), CommandError> {
@@ -434,14 +428,24 @@ impl Inner {
             Err(ModelError::Cancelled) => return,
             Err(err) => {
                 tracing::warn!(profile = %next.name, error = %err, "cannot start the profile");
-                let text = match self.launch(&previous).await {
-                    Ok(launched) => {
-                        self.ran(launched);
-                        texts::stayed(self.language, &self.named(&next), &self.named(&previous))
-                    }
-                    Err(err) => {
-                        tracing::error!(profile = %previous.name, error = %err, "cannot restart the previous profile");
-                        texts::neither(self.language, &self.named(&next), &self.named(&previous))
+                let text = if self.held(&previous) {
+                    // The previous profile is not installed yet (or Jarvis sleeps):
+                    // do not try to launch it; report only the failed model.
+                    texts::start_failed(self.language, &self.named(&next))
+                } else {
+                    match self.launch(&previous).await {
+                        Ok(launched) => {
+                            self.ran(launched);
+                            texts::stayed(self.language, &self.named(&next), &self.named(&previous))
+                        }
+                        Err(err) => {
+                            tracing::error!(profile = %previous.name, error = %err, "cannot restart the previous profile");
+                            texts::neither(
+                                self.language,
+                                &self.named(&next),
+                                &self.named(&previous),
+                            )
+                        }
                     }
                 };
                 self.notify(NoticeLevel::Error, text);

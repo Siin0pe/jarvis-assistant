@@ -104,20 +104,20 @@ fn the_sensitive_settings_need_a_card_and_no_other_does() {
 }
 
 #[test]
-fn the_models_ceiling_is_ten_times_each_default_delay() {
-    let defaults = serde_json::to_value(CoreSettings::default()).unwrap();
+fn a_listening_delay_has_no_ceiling_but_zero_and_unsafe_integers_are_refused() {
+    let max_safe = (1_u64 << 53) - 1;
     for key in ["idleTimeoutMs", "followUpMs", "autoPauseMs"] {
-        let ceiling = defaults[key].as_u64().unwrap() * 10;
         let set_to = |value: u64| change(&json!({ "key": key, "value": value }));
         assert!(set_to(1).is_ok(), "{key}");
-        assert!(set_to(ceiling).is_ok(), "{key}");
-        let reason = set_to(ceiling + 1).unwrap_err();
-        assert!(
-            reason.contains(&format!("cannot be above {ceiling}")),
-            "{reason}"
-        );
+        assert!(set_to(u64::from(u32::MAX)).is_ok(), "{key}");
+        assert!(set_to(max_safe).is_ok(), "{key}");
         let reason = set_to(0).unwrap_err();
         assert!(reason.contains(&format!("{key} cannot be 0")), "{reason}");
+        let expected = format!("{key} is above the maximum safe integer ({max_safe})");
+        for too_large in [max_safe + 1, i64::MAX.unsigned_abs(), u64::MAX] {
+            let reason = set_to(too_large).unwrap_err();
+            assert!(reason.contains(&expected), "{key} {too_large}: {reason}");
+        }
     }
 }
 
@@ -171,6 +171,7 @@ fn a_value_is_read_by_the_settings_own_type() {
 
     for (key, value) in [
         ("wakeWord", json!("false")),
+        ("wakeWord", json!("Off")),
         ("autoPauseMs", json!(-1)),
         ("language", json!("de")),
         ("theme", json!("blue")),
@@ -324,7 +325,43 @@ async fn run_applies_a_change_through_the_answerer() {
 }
 
 #[test]
-fn the_descriptions_name_the_voice_so_the_model_changes_it() {
+fn a_view_asked_for_as_a_display_mode_is_opened() {
+    let asked = |key: &str, value: &str| change(&json!({ "key": key, "value": value }));
+    for (value, view) in [("orb", HudView::Orb), ("maximized", HudView::Fullscreen)] {
+        let change = asked("displayMode", value).unwrap();
+        assert_eq!(change.value, NewValue::View(view), "{value}");
+        assert!(!change.setting.needs_card);
+        assert!(asked("theme", value).is_err(), "{value}");
+    }
+}
+
+#[test]
+fn a_setting_turned_on_or_off_reads_the_words_too() {
+    let after = |key: &str, value: &str| change(&json!({ "key": key, "value": value }));
+    for (word, on) in [("on", true), ("off", false)] {
+        let voice = after("voiceOutput", word).unwrap();
+        assert_eq!(voice.value, NewValue::VoiceOutput(on), "{word}");
+        assert_eq!(voice.after, json!(on), "{word}");
+        // A setting asked on a card shows the value it takes.
+        let memory = after("memory", word).unwrap();
+        assert_eq!(memory.value, NewValue::Core("/memory", json!(on)));
+        assert_eq!(memory.after, json!(on));
+        assert!(memory.setting.needs_card);
+        // A setting that takes a text keeps it, and the others refuse it.
+        assert_eq!(after("voiceFr", word).unwrap().after, json!(word));
+        for key in ["theme", "idleTimeoutMs", "displayMode"] {
+            assert!(after(key, word).is_err(), "{key} {word}");
+        }
+    }
+    let err = after("voiceOutput", "maybe").unwrap_err();
+    assert!(
+        err.starts_with("voiceOutput takes true or false: "),
+        "{err}"
+    );
+}
+
+#[test]
+fn the_descriptions_name_the_voice_and_the_window_so_the_model_changes_them() {
     let [get, set] = specs();
     // Measured on the tools bench (docs/research/core-and-model.md): a
     // setting the description does not name is one the model says it
@@ -332,4 +369,15 @@ fn the_descriptions_name_the_voice_so_the_model_changes_it() {
     assert!(set.description.contains("voiceFr") && set.description.contains("voiceEn"));
     assert!(set.description.contains("the voice you speak with"));
     assert!(get.description.contains("installed voices"));
+    // Each mode by the value it takes, so the model needs no settings.get.
+    for mode in ["fullscreen", "borderless", "windowed"] {
+        change(&json!({ "key": "displayMode", "value": mode })).unwrap();
+        assert!(set.description.contains(mode), "{mode}");
+    }
+    assert!(set.description.contains("your window (displayMode"));
+    assert!(
+        set.description
+            .contains("fullscreen takes the whole screen")
+    );
+    assert!(set.description.contains("not the orb"));
 }

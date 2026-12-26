@@ -337,10 +337,10 @@ async fn a_plan_announced_keeps_the_wait_unsaid() {
     let s = setup(true);
     let turn_id = s.ask("supprime a.txt").await;
     s.at(500).await;
-    // « Je vais supprimer a.txt, d'accord ? », then the card waits for the user.
+    // « Je vais supprimer a.txt, je le fais ? », then the card waits for the user.
     s.bus.publish(
         Some(turn_id),
-        plan("p1", "Je vais supprimer a.txt, d'accord ?", true),
+        plan("p1", "Je vais supprimer a.txt, je le fais ?", true),
     );
     s.at(30_000).await;
     s.engine.send(done(TurnStatus::Done));
@@ -361,10 +361,10 @@ async fn only_a_plan_of_this_turn_counts() {
     // Plans of another turn, and of no turn, are not this turn's.
     s.bus.publish(
         Some(TurnId::new("other")),
-        plan("p2", "Je vais écrire b.txt, d'accord ?", true),
+        plan("p2", "Je vais écrire b.txt, je le fais ?", true),
     );
     s.bus
-        .publish(None, plan("p3", "Je vais lire c.txt, d'accord ?", true));
+        .publish(None, plan("p3", "Je vais lire c.txt, je le fais ?", true));
     s.at(1_499).await;
     assert_eq!(s.seen().await, []);
     s.at(6_000).await;

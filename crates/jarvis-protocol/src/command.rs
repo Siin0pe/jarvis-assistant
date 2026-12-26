@@ -101,7 +101,9 @@ pub enum Command {
     },
     /// Use a GGUF file the user chose on their disk as the language model:
     /// the core checks it is a GGUF model, keeps it where it is
-    /// and records a profile for it, answered as `profile.list` would be.
+    /// and records a profile for it, answered with `profile_added`
+    /// ([`CommandOutcome::ProfileAdded`]),
+    /// including whether the file exceeds what the card holds.
     /// `profile.select` then chooses it; the journey never writes a choice
     /// here.
     #[serde(rename = "profile.add")]

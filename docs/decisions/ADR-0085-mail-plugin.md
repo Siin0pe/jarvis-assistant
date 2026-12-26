@@ -1,6 +1,6 @@
 # ADR-0085: What `jarvis.mail` may do to a mailbox, and how it reaches it
 
-- Status: Superseded: mail is planned as MCP connections to the services people use (Gmail, Outlook); `jarvis.mail` is not in the repository
+- Status: Superseded in part: points 1, 2 and 9 hold again, the rest is replaced, by [ADR-0162](ADR-0162-mail-plugin-for-other-providers.md); Gmail is reached through its connection
 - Date: 2026-12-13
 - Tickets: JAR-29, JAR-30, JAR-373
 

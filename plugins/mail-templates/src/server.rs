@@ -173,10 +173,10 @@ impl TemplatesServer {
             ),
             Filled::Mail { subject, body } => format!(
                 "Template « {} » filled; nothing is sent.\nSubject: {subject}\nText:\n{body}\n\n\
-                 To send it, call the send tool of the user's mail connection (Gmail or Outlook) \
-                 with exactly this subject and this text, to the recipient the user named; the \
-                 user approves the mail on its card. When no mail connection's tool is offered, \
-                 say that Gmail or Outlook must be connected first.",
+                 To send it, call the send tool of the user's mail (mail.send, or a Gmail or \
+                 Outlook connection's) with exactly this subject and this text, to the recipient the user named; the \
+                 user approves the mail on its card. When no tool that sends mail is offered, \
+                 say that the user must first turn on the Mail plugin or connect Gmail or Outlook.",
                 template.name
             ),
         })

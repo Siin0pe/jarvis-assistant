@@ -28,7 +28,7 @@ calls: Array<PlannedCall>,
  * "Je vais …", the sentence Jarvis says, written apart from the
  * summaries: a file by its name, and a question at the end when a card
  * waits, for example "Je vais supprimer brouillon.docx et envoyer le
- * mail à Paul, d'accord ?"
+ * mail à Paul, je le fais ?"
  */
 announcement: string, 
 /**

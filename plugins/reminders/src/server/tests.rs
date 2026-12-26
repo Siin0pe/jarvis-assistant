@@ -5,6 +5,7 @@ use serde_json::{Value, json};
 
 use super::*;
 
+mod length;
 mod update;
 
 fn arguments(value: &Value) -> Map<String, Value> {
@@ -391,7 +392,6 @@ async fn a_delay_with_no_unit_or_that_cannot_be_read_creates_nothing() {
         ("", "dix", "Minuteur", "minutes or hours"),
         ("demain", "dix", "Minuteur", "minutes or hours"),
         ("", "dans dix", "le four", "minutes or hours"),
-        ("", "dans 1,5 heure", "Minuteur", "1 h 30"),
         // The answer to « À quelle heure ? »: written again, not asked again.
         ("", "dix-huit", "le four", "\"à\" before it"),
     ] {

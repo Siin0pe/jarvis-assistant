@@ -82,9 +82,10 @@ impl Orchestrator {
             // not chosen; `profile.select` chooses it. Adding one ends no
             // turn: the model in use does not change.
             Command::ProfileAdd { path } => match self.profiles.add(&path).await {
-                Ok(_) => CommandOutcome::Profiles {
+                Ok(added) => CommandOutcome::ProfileAdded {
                     profiles: self.profiles.all(),
                     active: self.profiles.active().name,
+                    exceeds_card: added.exceeds_card,
                 },
                 Err(error) => CommandOutcome::Rejected { error },
             },

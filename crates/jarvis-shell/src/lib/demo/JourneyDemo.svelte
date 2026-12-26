@@ -97,7 +97,6 @@
           driverTooOld: false,
           proposedProfile: "4gb",
           belowSmallestTier: false,
-          broughtModelMaxMib: null,
           recommendedRecognition: "medium",
         };
       case "small":
@@ -109,7 +108,6 @@
           driverTooOld: false,
           proposedProfile: "4gb",
           belowSmallestTier: true,
-          broughtModelMaxMib: 2_559,
           recommendedRecognition: "medium",
         };
       case "old":
@@ -121,7 +119,6 @@
           driverTooOld: true,
           proposedProfile: "16gb-qwen4",
           belowSmallestTier: false,
-          broughtModelMaxMib: 15_279,
           recommendedRecognition: "medium",
         };
       default:
@@ -133,7 +130,6 @@
           driverTooOld: false,
           proposedProfile: "16gb-qwen4",
           belowSmallestTier: false,
-          broughtModelMaxMib: 15_279,
           recommendedRecognition: "medium",
         };
     }
@@ -324,7 +320,12 @@
         if (bad) {
           return { status: "rejected", error: { code: "not_a_gguf", path: command.path } };
         }
-        return { status: "profiles", profiles: [...catalogueProfiles(), customProfile], active };
+        return {
+          status: "profile_added",
+          profiles: [...catalogueProfiles(), customProfile],
+          active,
+          exceedsCard: false,
+        };
       case "onboarding.go": {
         const from = STEPS.indexOf(journey.step);
         const to = STEPS.indexOf(command.step);

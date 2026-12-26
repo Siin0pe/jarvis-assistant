@@ -17,19 +17,21 @@
 //!
 //! The weekday they name is checked against the date of a one-time reminder.
 
+mod day;
 mod delay;
 mod next_time;
 mod refusal;
 mod weekday;
 mod words;
 
+use jarvis_protocol::said_length::{self, Change, SaidLength, Shift, Unit};
 use jiff::ZonedDateTime;
 use jiff::civil::DateTime;
 use serde::Deserialize;
 
-use self::delay::Delay;
+use self::day::{names_a_day, names_a_day_but_today, names_another_time};
 pub use self::refusal::{MissingWhen, WrongDay};
-use self::words::normalize;
+use self::words::{normalize, split};
 
 /// The user's own words for the day, copied by the model (`daySaid`).
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -42,40 +44,21 @@ impl SaidDay {
         self.0.trim().is_empty()
     }
 
-    /// Whether the words leave a delay counted from now: none, « aujourd'hui »,
-    /// « maintenant », or the delay itself, copied here too.
-    fn is_now(&self) -> bool {
+    /// Whether the words leave a length counted from now: they name no other
+    /// day than `today` and no other part of it, or they count from now.
+    fn is_now(&self, today: i8) -> bool {
         let text = normalize(&self.0);
-        if matches!(
-            delay::read(&text, true),
-            Some(Delay::Of(_) | Delay::OrClock { .. })
-        ) {
-            return true;
-        }
-        split(&text).iter().all(|word| NOW_WORDS.contains(word))
+        said_length::says_from_now(&text)
+            || said_length::read(&text, true).is_some()
+            || !names_another_time(&text, today)
+    }
+
+    /// Whether the words are a length from now, which the model wrote as a day.
+    fn is_a_length(&self) -> bool {
+        said_length::says_from_now(&self.0)
+            && matches!(said_length::read(&self.0, true), Some(SaidLength::Of(_)))
     }
 }
-
-/// Words of a day that is the present: « là, maintenant », « tout de suite ».
-const NOW_WORDS: &[&str] = &[
-    "aujourd",
-    "hui",
-    "là",
-    "maintenant",
-    "tout",
-    "de",
-    "suite",
-    "dès",
-    "à",
-    "partir",
-    "immédiatement",
-    "today",
-    "right",
-    "straight",
-    "away",
-    "now",
-    "immediately",
-];
 
 /// The user's own words for the time of day or delay, copied by the model
 /// (`timeSaid`).
@@ -111,22 +94,71 @@ fn gives_a_start(text: &str) -> bool {
     names_a_day(&words)
         || has_colon_time(text)
         || next_time::is_clock_hour(text)
-        || words.iter().skip(1).any(|word| STARTS.contains(word))
+        || words.windows(2).any(|pair| pair == ["o", "clock"])
+        || STARTS.iter().any(|start| {
+            text.split_once(start)
+                .is_some_and(|(_, after)| next_time::is_clock_hour(after))
+        })
         || words
-            .first()
-            .is_some_and(|word| ["jusqu", "until", "à", "at"].contains(word))
+            .iter()
+            .skip_while(|word| Unit::of(word).is_none())
+            .collect::<Vec<_>>()
+            .windows(3)
+            .any(|near| {
+                // « Dans dix minutes, non, dans vingt » is no start.
+                !CORRECTIONS.contains(near[0]) && LATER.contains(near[1]) && !is_a_place(near[2])
+            })
+        || matches!(words[..], ["à" | "at", next, ..] if !["peine", "peu"].contains(&next))
 }
 
-/// Words that say when a timer starts or ends, after its length or its hour.
-const STARTS: &[&str] = &[
-    "dans", "in", "ici", "jusqu", "until", "clock", "après", "avant", "after", "before",
+/// What is missing from a normalized `time` that holds no length read, if the
+/// date `at` of the model would be kept for one nobody could read.
+fn unread(time: &str, timer: bool, now_or_soon: bool, at: Option<DateTime>) -> Option<MissingWhen> {
+    let start = gives_a_start(time);
+    let colon = timer && now_or_soon && delay::colon_time_is_not(time, at);
+    if colon || said_length::is_unread(time, timer, start) {
+        return Some(MissingWhen::Unread);
+    }
+    (timer && now_or_soon && !start).then_some(MissingWhen::NoLength)
+}
+
+/// The words of `time` before what a length is for: « dix minutes », in « dix
+/// minutes pour le gâteau de dimanche ».
+fn length_words(time: &str) -> &str {
+    [" pour ", " for "]
+        .iter()
+        .find_map(|purpose| time.split_once(purpose))
+        .map(|(length, _)| length)
+        .filter(|length| said_length::read(length, true).is_some())
+        .unwrap_or(time)
+}
+
+/// Words that say when a timer starts or ends, before an hour: « dix minutes
+/// avant midi », and not « avant de partir ».
+const STARTS: &[&str] = &["jusqu", "until", "après", "avant", "after", "before"];
+
+/// Words that say when a timer starts after its length only: « dix minutes
+/// dans une heure », and not « un minuteur dans quelques minutes ».
+const LATER: &[&str] = &["dans", "in", "ici"];
+
+/// Words before a second length that takes the place of the first.
+const CORRECTIONS: &[&str] = &[
+    "ou",
+    "or",
+    "non",
+    "no",
+    "enfin",
+    "plutôt",
+    "plutot",
+    "pardon",
+    "finalement",
+    "euh",
 ];
 
-/// The words of a normalized text.
-fn split(text: &str) -> Vec<&str> {
-    text.split(|c: char| !c.is_alphanumeric())
-        .filter(|word| !word.is_empty())
-        .collect()
+/// Whether the word after « dans » starts a place: « dans le four ». A part of
+/// the day (« dans la soirée ») is found with the days.
+fn is_a_place(next: &str) -> bool {
+    said_length::DAY_PARTS.contains(&next)
 }
 
 /// The day and time words supplied on a `reminders.create` call, if any.
@@ -147,14 +179,32 @@ impl<'a> SaidWhen<'a> {
     pub(crate) fn names_a_timer(self, text: &str) -> bool {
         std::iter::once(text)
             .chain(self.time.map(|time| time.0.as_str()))
-            .any(|said| delay::names_a_timer(&normalize(said)))
+            .any(said_length::names_a_timer)
     }
 
     /// Whether the time words add time or take some off: « rajoute cinq
     /// minutes », « dix minutes de moins ».
     pub(crate) fn adds_or_removes(self) -> bool {
-        self.time
-            .is_some_and(|time| delay::adds_or_removes(&normalize(&time.0)))
+        self.time.is_some_and(|time| {
+            matches!(
+                said_length::change(&time.0),
+                Change::Added | Change::AddedUnsaid
+            )
+        })
+    }
+
+    /// How much time the words add or take off, when they say it for sure and
+    /// name no other day than `today`: « à demain, une heure plus tard » is a
+    /// new date.
+    pub(crate) fn shift(self, today: i8) -> Option<Shift> {
+        said_length::shift(&self.time?.0).filter(|_| self.day.is_none_or(|day| day.is_now(today)))
+    }
+
+    /// The moment the new length of a timer ends, counted from `now`, when the
+    /// time words give the old one too: « passe de dix à vingt minutes ».
+    pub(crate) fn replaced(self, now: &ZonedDateTime) -> Option<ZonedDateTime> {
+        let length = said_length::new_length(&self.time?.0)?;
+        delay::after(now, length)
     }
 
     /// Whether time words are given.
@@ -176,7 +226,8 @@ impl<'a> SaidWhen<'a> {
     /// [`MissingWhen`] naming whether the day, the time, or both are missing.
     pub(crate) fn check(self, day_required: bool) -> Result<(), MissingWhen> {
         let missing_day = day_required && self.day.is_some_and(SaidDay::is_empty);
-        let missing_time = self.time.is_some_and(SaidTime::is_missing);
+        let missing_time = self.time.is_some_and(SaidTime::is_missing)
+            && !self.day.is_some_and(SaidDay::is_a_length);
         match (missing_day, missing_time) {
             (false, false) => Ok(()),
             (false, true) => Err(MissingWhen::Time),
@@ -192,8 +243,10 @@ impl<'a> SaidWhen<'a> {
     ///
     /// # Errors
     ///
-    /// [`MissingWhen::Unit`] when the delay is a number alone, and
-    /// [`MissingWhen::Unread`] when a timer has neither a delay nor a start.
+    /// [`MissingWhen::Unit`] when the delay is a number alone,
+    /// [`MissingWhen::Unread`] when they gave a length that cannot be read,
+    /// [`MissingWhen::NoLength`] when a timer has neither a length nor a
+    /// start, and [`MissingWhen::NoStart`] when a length is for a later day.
     pub(crate) fn delayed(
         self,
         text: &str,
@@ -203,33 +256,47 @@ impl<'a> SaidWhen<'a> {
         let Some(time) = self.time else {
             return Ok(None);
         };
-        let time = normalize(&time.0);
-        let timer = delay::names_a_timer(&normalize(text)) || delay::names_a_timer(&time);
-        let read = delay::read(&time, timer);
-        let now_or_soon = self.day.is_none_or(SaidDay::is_now);
-        // « Demain à neuf » is an hour of the clock.
-        if read == Some(Delay::NoUnit) && (timer || now_or_soon) {
-            return Err(if timer || !delay::is_bare_number(&time) {
-                MissingWhen::Unit
-            } else {
-                MissingWhen::HourOrDelay
-            });
+        let mut time = normalize(&time.0);
+        if let Some(day) = self.day.filter(|day| day.is_a_length())
+            && matches!(
+                said_length::read(&time, true),
+                None | Some(SaidLength::NoUnit)
+            )
+            && split(&time).len() < 2
+        {
+            time = normalize(&day.0);
         }
-        if !now_or_soon {
-            return Ok(None);
-        }
-        let length = match read {
-            Some(Delay::Of(length)) => length,
-            Some(Delay::OrClock { length, purpose })
+        let timer = said_length::names_a_timer(text) || said_length::names_a_timer(&time);
+        let now_or_soon = !names_a_day_but_today(length_words(&time))
+            && (self.day.is_none_or(|day| day.is_now(now.day()))
+                || said_length::says_from_now(&time));
+        let length = match said_length::read(&time, timer) {
+            // « Demain à neuf » is an hour of the clock.
+            Some(SaidLength::NoUnit) if timer || now_or_soon => {
+                return Err(if timer || !said_length::is_bare_number(&time) {
+                    MissingWhen::Unit
+                } else {
+                    MissingWhen::HourOrDelay
+                });
+            }
+            None => {
+                return match unread(&time, timer, now_or_soon, at) {
+                    Some(missing) => Err(missing),
+                    None => Ok(None),
+                };
+            }
+            Some(SaidLength::Of(_)) if !now_or_soon => return Err(MissingWhen::NoStart),
+            Some(SaidLength::Of(length)) => length,
+            Some(SaidLength::OrClock { length, purpose })
                 if timer
+                    && now_or_soon
                     && !at.is_some_and(|at| {
                         delay::is_the_clock_of(length, purpose, at, now.datetime())
                     }) =>
             {
                 length
             }
-            None if timer && !gives_a_start(&time) => return Err(MissingWhen::Unread),
-            Some(Delay::OrClock { .. } | Delay::NoUnit) | None => return Ok(None),
+            Some(SaidLength::OrClock { .. } | SaidLength::NoUnit) => return Ok(None),
         };
         Ok(delay::after(now, length))
     }
@@ -262,104 +329,6 @@ impl<'a> SaidWhen<'a> {
     }
 }
 
-/// Words that name a day, a weekday, a month or a multi-day period, in French
-/// and English. « aujourd » comes from « aujourd'hui » once split on `'`;
-/// « week » also covers « week-end » once split on `-`; « an » is left out so
-/// the English article in « in an hour » never counts as a day.
-const DAY_WORDS: &[&str] = &[
-    // Relative days and multi-day periods, French.
-    "demain",
-    "aujourd",
-    "jour",
-    "jours",
-    "journée",
-    "journee",
-    "journées",
-    "journees",
-    "semaine",
-    "semaines",
-    "mois",
-    "ans",
-    "année",
-    "annee",
-    "années",
-    "annees",
-    // Relative days and multi-day periods, English (and « week-end »).
-    "today",
-    "tomorrow",
-    "day",
-    "days",
-    "week",
-    "weeks",
-    "weekend",
-    "weekends",
-    "weekday",
-    "weekdays",
-    "month",
-    "months",
-    "year",
-    "years",
-    // Weekdays, French.
-    "lundi",
-    "lundis",
-    "mardi",
-    "mardis",
-    "mercredi",
-    "mercredis",
-    "jeudi",
-    "jeudis",
-    "vendredi",
-    "vendredis",
-    "samedi",
-    "samedis",
-    "dimanche",
-    "dimanches",
-    // Weekdays, English.
-    "monday",
-    "mondays",
-    "tuesday",
-    "tuesdays",
-    "wednesday",
-    "wednesdays",
-    "thursday",
-    "thursdays",
-    "friday",
-    "fridays",
-    "saturday",
-    "saturdays",
-    "sunday",
-    "sundays",
-    // Months, French.
-    "janvier",
-    "février",
-    "fevrier",
-    "mars",
-    "avril",
-    "mai",
-    "juin",
-    "juillet",
-    "août",
-    "aout",
-    "septembre",
-    "octobre",
-    "novembre",
-    "décembre",
-    "decembre",
-    // Months, English.
-    "january",
-    "february",
-    "march",
-    "april",
-    "may",
-    "june",
-    "july",
-    "august",
-    "september",
-    "october",
-    "november",
-    "december",
-];
-
 /// Words that by themselves name a time of day or a sub-day delay unit, in
 /// French and English.
 const TIME_WORDS: &[&str] = &[
@@ -384,19 +353,16 @@ const HOUR_WORDS: &[&str] = &[
     "twelve", "half", "quarter",
 ];
 
-/// Whether `words` contains at least one day, weekday, month or multi-day word.
-fn names_a_day(words: &[&str]) -> bool {
-    words.iter().any(|word| DAY_WORDS.contains(word))
-        || words.windows(2).any(|pair| pair == ["un", "an"])
-}
-
 /// Whether `text` / `words` contains any mark of a time of day or a delay in
 /// seconds, minutes or hours.
 fn has_time_mark(text: &str, words: &[&str]) -> bool {
     if has_colon_time(text) || has_dotted_meridiem(text) {
         return true;
     }
-    if words.iter().any(|word| TIME_WORDS.contains(word)) {
+    // « 10 minuttes »; a letter alone is no unit.
+    let names_time =
+        |word: &&str| TIME_WORDS.contains(word) || word.len() > 1 && Unit::of(word).is_some();
+    if words.iter().any(names_time) {
         return true;
     }
     if words.windows(2).any(|pair| pair == ["o", "clock"]) {

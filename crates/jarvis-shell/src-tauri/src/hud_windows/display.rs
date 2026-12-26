@@ -23,9 +23,10 @@ use tokio::sync::broadcast::{self, error::RecvError};
 use tokio::sync::oneshot;
 use tokio_util::sync::{CancellationToken, DropGuard};
 
+use super::contract::HudSystem;
 use super::names::{MAIN_WINDOW, ORB_WINDOW};
 use super::placement::{self, OrbSize};
-use super::system;
+use super::system::SystemHud;
 use crate::routing::Handler;
 
 mod plan;
@@ -212,7 +213,7 @@ pub(super) fn settle<R: Runtime>(app: &AppHandle<R>) {
 /// window in its frame stays where the user or the system puts it, and so
 /// does any window under Wayland. On the main thread.
 pub(super) fn main_moved<R: Runtime>(app: &AppHandle<R>) {
-    if system::places_windows() && mode(app) != DisplayMode::Windowed {
+    if SystemHud::places_windows() && mode(app) != DisplayMode::Windowed {
         settle_after(app, Cause::MainMoved);
     }
 }
@@ -266,7 +267,7 @@ pub(super) fn orb_resized<R: Runtime>(app: &AppHandle<R>, size: PhysicalSize<u32
 /// Puts the orb back in its corner after it was shown, hidden or resized,
 /// where the system does not keep it there. On the main thread.
 pub(super) fn keep_orb_in_its_corner<R: Runtime>(app: &AppHandle<R>) {
-    if system::KEEPS_PLACES {
+    if SystemHud::KEEPS_PLACES {
         return;
     }
     let screen = app
@@ -284,7 +285,7 @@ fn screen_for<R: Runtime>(
     settings: &DisplaySettings,
     screens: &[Screen],
 ) -> Option<Screen> {
-    let given = if system::places_windows() {
+    let given = if SystemHud::places_windows() {
         None
     } else {
         app.get_webview_window(MAIN_WINDOW)
@@ -306,7 +307,7 @@ fn main_now<R: Runtime>(main: &WebviewWindow<R>, allowed: &[Screen]) -> MainNow 
     if !on_screen(main) {
         return MainNow::Away;
     }
-    if !system::places_windows() {
+    if !SystemHud::places_windows() {
         return MainNow::Shown;
     }
     let (Ok(position), Ok(size)) = (main.outer_position(), main.outer_size()) else {
@@ -378,10 +379,10 @@ fn apply<R: Runtime>(main: &WebviewWindow<R>, step: Step, scale: f64) -> tauri::
             main.set_simple_fullscreen(false)?;
             main.unmaximize()
         }
-        Step::Frame(framed) => system::set_frame(main, framed),
-        Step::MoveTo(at) => main.set_position(system::position(at, scale)),
+        Step::Frame(framed) => SystemHud::set_frame(main, framed),
+        Step::MoveTo(at) => main.set_position(SystemHud::position(at, scale)),
         Step::Resize(size) => main.set_size(size),
-        Step::FillAt(at) => system::fill_screen_at(main, at, scale),
+        Step::FillAt(at) => SystemHud::fill_screen_at(main, at, scale),
         Step::Zoom(zoom) => main.set_zoom(zoom),
     }
 }
@@ -450,7 +451,7 @@ impl ScreenService {
         let screens = answered.await.ok().filter(|screens| !screens.is_empty())?;
         Some(CommandOutcome::Screens {
             screens,
-            placeable: system::places_windows(),
+            placeable: SystemHud::places_windows(),
         })
     }
 }

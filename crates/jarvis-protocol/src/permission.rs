@@ -98,7 +98,7 @@ pub struct ToolPlan {
     /// "Je vais …", the sentence Jarvis says, written apart from the
     /// summaries: a file by its name, and a question at the end when a card
     /// waits, for example "Je vais supprimer brouillon.docx et envoyer le
-    /// mail à Paul, d'accord ?"
+    /// mail à Paul, je le fais ?"
     pub announcement: String,
     /// The tools whose results, text from outside (`untrustedOutput`), the
     /// model read earlier in this turn, in the order first read, each by its
@@ -208,14 +208,9 @@ pub enum UserDecision {
     Deny,
 }
 
-/// A rule of `permissions.toml` (spec §6.6), for example "always allow
-/// `files.delete` when `/path` is in `C:\\Users\\me\\Documents\\Drafts\\*`",
-/// "always allow `web.search`" (no argument, no pattern), or "always ask
-/// before `files.write`".
-///
-/// A rule with no argument is the tool's own permission, set in the
-/// settings' plugin page: `allow` (« Toujours »), `ask` (« Demander ») or
-/// `deny` (« Jamais ») for every call of the tool, any tool (ADR-0084). A
+/// A rule of `permissions.toml` (spec §6.6): the tool's own permission, set
+/// in the settings' plugin page: `allow` (« Toujours »), `ask` (« Demander »)
+/// or `deny` (« Jamais ») for every call of the tool, any tool (ADR-0084). A
 /// tool without one keeps its default: « Demander » when it has a reason to
 /// confirm (`ToolPolicy::confirm`), « Toujours » otherwise.
 ///
@@ -227,20 +222,8 @@ pub enum UserDecision {
 pub struct PermissionRule {
     /// Tool name.
     pub tool: String,
-    /// JSON pointer of the argument the rule looks at, for example `/path` or
-    /// `/to`. `None`, with no `pattern`: every call of the tool.
-    pub argument: Option<String>,
-    /// Glob matched against that argument, after path canonicalization.
-    /// Set exactly when `argument` is. An `allow` rule matches a string
-    /// only. A `deny` rule also matches a list holding a string it names,
-    /// and any value it cannot read: a number, a boolean, `null`, an object,
-    /// or a list holding one or another list. On the way to the argument it
-    /// follows a list by index or through each element, and matches what it
-    /// cannot follow: a value that is no object (ADR-0058).
-    pub pattern: Option<String>,
-    /// What to do when it matches. `deny` wins over `ask`, which wins over
-    /// `allow`. An `ask` covers a whole tool only (ADR-0084); one on an
-    /// argument is refused ([`Self::check`]).
+    /// What a call of the tool gets. `deny` wins over `ask`, which wins over
+    /// `allow`.
     pub effect: Decision,
 }
 
@@ -248,19 +231,9 @@ pub struct PermissionRule {
 /// `invalid_argument` with it).
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum RuleError {
-    /// `argument` and `pattern` must be set together.
-    #[error("rule for {0}: argument and pattern go together")]
-    Incomplete(String),
-    /// `argument` is not a JSON pointer.
-    #[error("rule for {0}: the argument must be a JSON pointer")]
-    BadPointer(String),
     /// `tool` is blank or has spaces around it: no call has that name.
     #[error("rule for {0:?}: the tool must be a tool's name")]
     NoTool(String),
-    /// An `ask` rule on an argument: a tool is asked as a whole or not at
-    /// all (ADR-0084).
-    #[error("rule for {0}: an ask rule covers a whole tool")]
-    AskValue(String),
 }
 
 impl PermissionRule {
@@ -268,31 +241,12 @@ impl PermissionRule {
     ///
     /// # Errors
     ///
-    /// - [`RuleError::NoTool`] when `tool` is blank or padded with spaces;
-    /// - [`RuleError::AskValue`] for an `ask` rule on an argument;
-    /// - [`RuleError::BadPointer`] when `argument` is not a JSON pointer;
-    /// - [`RuleError::Incomplete`] when only one of `argument` and `pattern`
-    ///   is set, or the pattern is blank.
+    /// [`RuleError::NoTool`] when `tool` is blank or padded with spaces.
     pub fn check(&self) -> Result<(), RuleError> {
         if self.tool.is_empty() || self.tool.trim() != self.tool {
             return Err(RuleError::NoTool(self.tool.clone()));
         }
-        if self.effect == Decision::Ask && (self.argument.is_some() || self.pattern.is_some()) {
-            return Err(RuleError::AskValue(self.tool.clone()));
-        }
-        match (&self.argument, &self.pattern) {
-            (Some(argument), Some(pattern)) => {
-                if !argument.starts_with('/') {
-                    return Err(RuleError::BadPointer(self.tool.clone()));
-                }
-                if pattern.trim().is_empty() {
-                    return Err(RuleError::Incomplete(self.tool.clone()));
-                }
-                Ok(())
-            }
-            (None, None) => Ok(()),
-            _ => Err(RuleError::Incomplete(self.tool.clone())),
-        }
+        Ok(())
     }
 }
 

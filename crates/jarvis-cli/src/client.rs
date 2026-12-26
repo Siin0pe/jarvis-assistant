@@ -244,6 +244,7 @@ where
                 | CommandOutcome::TurnStarted { .. }
                 | CommandOutcome::ToolAnswered { .. }
                 | CommandOutcome::Profiles { .. }
+                | CommandOutcome::ProfileAdded { .. }
                 | CommandOutcome::Plugins { .. }
                 | CommandOutcome::Memory { .. }
                 | CommandOutcome::Sessions { .. }

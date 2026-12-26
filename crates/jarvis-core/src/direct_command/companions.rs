@@ -2,8 +2,8 @@
 
 /// What a « oui » may be said with, and is none without it: « oui, s'il te
 /// plaît », « oui, je te dis oui », « oui, lance ». No reserve is here: « oui
-/// mais… » is for the model. « d'accord » is here only:
-/// Jarvis's own question ends with it.
+/// mais… » is for the model. « d'accord » and
+/// « ok » accept a card by themselves too (`refusal::AGREES`).
 pub(super) const YES: &[&str] = &[
     "s'il te plaît",
     "s'il vous plaît",

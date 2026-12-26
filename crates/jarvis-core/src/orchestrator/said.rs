@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use jarvis_protocol::{Millis, PlanId, Timestamp, TurnId};
 
-use super::spoken::SpokenAt;
+use super::spoken::{RINGS_FOR, Spoken, SpokenAt};
 
 /// Where each sentence the voice took of a turn ends in its answer, in
 /// the order the voice took them: `tts.sentence` gives the index, the HUD
@@ -164,21 +164,22 @@ impl Said {
             .collect()
     }
 
-    /// Whether a speech that ended at `speech_end_ms` was over before
-    /// Jarvis had stopped asking `plan_id` for `rings_for`, though its
-    /// transcript may come after: it may be his echo.
-    pub(super) fn said_over(
-        &self,
-        plan_id: &PlanId,
-        speech_end_ms: Timestamp,
-        rings_for: Duration,
-    ) -> bool {
+    /// Whether `spoken` was over before Jarvis had stopped asking `plan_id`
+    /// for `rings_for`, though its transcript may come after: it may be his
+    /// echo. For [`RINGS_FOR`] when words of his may have been taken out of
+    /// it (« … Vassy, je le fais ? » heard « Vas-y, je le fais »).
+    pub(super) fn said_over(&self, plan_id: &PlanId, spoken: &Spoken, rings_for: Duration) -> bool {
         let asks = self
             .question
             .as_ref()
             .is_some_and(|question| &question.plan_id == plan_id && !question.cut);
         asks || self.asked_until.as_ref().is_some_and(|(asked, until)| {
-            asked == plan_id && speech_end_ms < until.plus(Millis::of(rings_for))
+            let rings_for = if spoken.may_lack_his(*until) {
+                RINGS_FOR
+            } else {
+                rings_for
+            };
+            asked == plan_id && spoken.at.end_ms < until.plus(Millis::of(rings_for))
         })
     }
 

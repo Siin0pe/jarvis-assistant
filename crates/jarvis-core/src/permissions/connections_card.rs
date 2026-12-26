@@ -70,7 +70,7 @@ const fn account_card(account: CatalogueId, lang: Lang) -> (&'static str, &'stat
         ),
         (CatalogueId::Gmail, Lang::En) => (
             "Link your Gmail mailbox",
-            "I will be able to read and sort your emails, write drafts, and send an email with \
+            "I will be able to read and sort your e-mails, write drafts, and send an e-mail with \
              your approval each time. If Google asks, its page opens in your browser, then I go \
              on with your request.",
         ),

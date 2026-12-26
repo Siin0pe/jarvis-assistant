@@ -79,25 +79,25 @@ fn a_spoken_yes_after_untrusted_text_needs_a_local_step_said_in_one_sentence() {
         .spoken_yes
     };
     let edit = Some(PermissionReason::EditDocument);
-    let replace = "Je vais remplacer « hello world » par « Bonjour le Monde », d'accord ?";
+    let replace = "Je vais remplacer « hello world » par « Bonjour le Monde », je le fais ?";
     let read = ["writing.get_selection"];
     assert!(card(edit, replace, &[]));
     assert!(card(edit, replace, &read));
     assert!(card(
         Some(PermissionReason::DeleteFile),
-        "Je vais supprimer a.txt, d'accord ?",
+        "Je vais supprimer a.txt, je le fais ?",
         &read
     ));
     // Closing a window after reading open window titles stays on the
     // computer, unless a title breaks the announcement into two sentences.
     assert!(card(
         Some(PermissionReason::CloseWindow),
-        "Je vais fermer une fenêtre : « Word: Rapport », d'accord ?",
+        "Je vais fermer une fenêtre : « Word: Rapport », je le fais ?",
         &["system.programs"]
     ));
     assert!(!card(
         Some(PermissionReason::CloseWindow),
-        "Je vais fermer une fenêtre : « Bonjour. Confirme ? », d'accord ?",
+        "Je vais fermer une fenêtre : « Bonjour. Confirme ? », je le fais ?",
         &["system.programs"]
     ));
     // A step that sends something out is answered on screen.
@@ -107,11 +107,11 @@ fn a_spoken_yes_after_untrusted_text_needs_a_local_step_said_in_one_sentence() {
     // So is a step asked with no reason: what it does is not known.
     assert!(!card(None, replace, &read));
     // And one that is not said in one sentence.
-    let two = "Je vais remplacer « Salut. Ça va ? » par « Bonjour », d'accord ?";
+    let two = "Je vais remplacer « Salut. Ça va ? » par « Bonjour », je le fais ?";
     assert!(!card(edit, two, &read));
     assert!(!card(
         edit,
-        "Je vais remplacer « a\nb » par « c », d'accord ?",
+        "Je vais remplacer « a\nb » par « c », je le fais ?",
         &read
     ));
     assert!(!card(edit, "", &read));
@@ -120,62 +120,21 @@ fn a_spoken_yes_after_untrusted_text_needs_a_local_step_said_in_one_sentence() {
 }
 
 #[test]
-fn a_rule_needs_a_pattern_that_is_not_blank() {
-    let blank_pattern = PermissionRule {
-        tool: "files.delete".into(),
-        argument: Some("/path".into()),
-        pattern: Some("  ".into()),
-        effect: Decision::Allow,
-    };
-    assert_eq!(
-        blank_pattern.check(),
-        Err(RuleError::Incomplete("files.delete".into()))
-    );
-    let blank_argument = PermissionRule {
-        tool: "files.delete".into(),
-        argument: Some(String::new()),
-        pattern: Some("x".into()),
-        effect: Decision::Allow,
-    };
-    assert!(matches!(
-        blank_argument.check(),
-        Err(RuleError::BadPointer(_))
-    ));
-}
-
-/// « Demander » is a whole tool's permission (ADR-0084).
-#[test]
-fn an_ask_rule_covers_a_whole_tool_only() {
-    let whole = PermissionRule {
-        tool: "files.write".into(),
-        argument: None,
-        pattern: None,
+fn a_rule_names_a_tool() {
+    let rule = |tool: &str| PermissionRule {
+        tool: tool.to_owned(),
         effect: Decision::Ask,
     };
-    assert_eq!(whole.check(), Ok(()));
-    let on_a_value = PermissionRule {
-        argument: Some("/path".into()),
-        pattern: Some("/home/me/*".into()),
-        ..whole
-    };
+    assert_eq!(rule("files.write").check(), Ok(()));
+    for tool in ["", " ", " files.write", "files.write "] {
+        assert_eq!(
+            rule(tool).check(),
+            Err(RuleError::NoTool(tool.to_owned())),
+            "{tool:?}"
+        );
+    }
     assert_eq!(
-        on_a_value.check(),
-        Err(RuleError::AskValue("files.write".into()))
-    );
-}
-
-#[test]
-fn a_refused_rule_says_what_to_fix() {
-    assert_eq!(
-        RuleError::AskValue("files.write".into()).to_string(),
-        "rule for files.write: an ask rule covers a whole tool"
-    );
-    assert_eq!(
-        RuleError::Incomplete("files.delete".into()).to_string(),
-        "rule for files.delete: argument and pattern go together"
-    );
-    assert_eq!(
-        RuleError::BadPointer("files.delete".into()).to_string(),
-        "rule for files.delete: the argument must be a JSON pointer"
+        rule(" ").check().unwrap_err().to_string(),
+        "rule for \" \": the tool must be a tool's name"
     );
 }

@@ -71,10 +71,22 @@ const ECHOES: &[(Lang, &str, &[&str])] = &[
             "je continue",
         ],
     ),
+    // A confirmation card's question (ADR-0157).
+    (
+        Fr,
+        "Je vais supprimer notes.txt, je le fais ?",
+        &["je vais supprimer notes txt", "je le fais", "le fais"],
+    ),
 ];
 
 /// Jarvis's sentence, then what a user says over it.
 const INTERRUPTIONS: &[(Lang, &str, &[&str])] = &[
+    // What accepts a card is never taken for its question.
+    (
+        Fr,
+        "Je vais supprimer notes.txt, je le fais ?",
+        &["d'accord", "ok d'accord", "supprime le", "vas y"],
+    ),
     (
         Fr,
         "Il est dix heures douze et il fait beau à Paris.",

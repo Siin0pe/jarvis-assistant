@@ -1,8 +1,7 @@
 //! The model's `settings.get` and `settings.set`, over the real
 //! agent loop, permission gate and orchestrator: a direct change, a card
-//! each time for privacy, online data, listening and stopping, a ceiling on
-//! the delays the model asks for, and the permissions never, even when a
-//! tool's result asks for it.
+//! each time for privacy, online data, listening and stopping, and the
+//! permissions never, even when a tool's result asks for it.
 
 #![expect(
     clippy::unwrap_used,
@@ -19,8 +18,9 @@ use gates::{allowing, asking, decide, next_card, settings};
 use jarvis_core::PermissionGate;
 
 use jarvis_protocol::{
-    AlwaysOffer, Appearance, ChatMessage, Command, CommandOutcome, Event, EventEnvelope,
-    ModelProfileId, Notice, PermissionReason, PermissionSettings, TurnId, UserDecision,
+    AlwaysOffer, Appearance, ChatMessage, Command, CommandOutcome, DisplayMode, Event,
+    EventEnvelope, HudView, ModelProfileId, Notice, PermissionReason, PermissionSettings, TurnId,
+    UserDecision,
 };
 use rig::{Setup, set, setup};
 use support::{ask, eventually, until, until_ended};
@@ -90,6 +90,126 @@ async fn an_ordinary_setting_changes_at_once_with_a_notice_that_says_how_to_undo
     assert!(told[1].contains("d'activé à désactivé"), "{told:?}");
 }
 
+/// The display's modes and the views of the HUD seen, in order.
+fn displayed(seen: &[EventEnvelope]) -> Vec<Result<DisplayMode, HudView>> {
+    seen.iter()
+        .filter_map(|envelope| match &envelope.event {
+            Event::SettingsChanged { settings } => Some(Ok(settings.display.mode)),
+            Event::UiShow { view } => Some(Err(view.clone())),
+            _ => None,
+        })
+        .collect()
+}
+
+#[tokio::test]
+async fn a_display_mode_asked_for_shows_the_window_even_when_it_is_the_one_in_use() {
+    let mut s = setup(
+        vec![
+            set("displayMode", "\"windowed\""),
+            set("displayMode", "\"windowed\""),
+            set("wakeWord", "false"),
+            says(&["Voilà."]),
+        ],
+        settings(),
+        "",
+    )
+    .await;
+    let seen = run(&mut s, "stp met jarvis en fenetre normale").await;
+
+    assert!(!asked(&seen), "{seen:?}");
+    // The mode first, so the window comes back in it; no other setting
+    // brings the window.
+    assert_eq!(
+        displayed(&seen),
+        [
+            Ok(DisplayMode::Windowed),
+            Err(HudView::Fullscreen),
+            Err(HudView::Fullscreen),
+            Ok(DisplayMode::Windowed),
+        ]
+    );
+    let shown = "Jarvis's own window is shown, not the orb: only if the user asked for the small \
+                 round orb, open it with ui.show.";
+    let results = results(&s.model);
+    assert_eq!(
+        results[..2],
+        [
+            format!("displayMode was \"fullscreen\", now \"windowed\". {shown}"),
+            format!("displayMode is already \"windowed\". {shown}"),
+        ]
+    );
+}
+
+#[tokio::test]
+async fn a_view_asked_for_as_a_display_mode_opens_and_keeps_the_mode() {
+    let mut s = setup(
+        vec![
+            set("displayMode", "\"windowed\""),
+            set("displayMode", "\"orb\""),
+            set("displayMode", "\"maximized\""),
+            set("displayMode", "\"fullscreen\""),
+            set("displayMode", "\"maximized\""),
+            says(&["Voilà."]),
+        ],
+        settings(),
+        "",
+    )
+    .await;
+    let seen = run(&mut s, "redeviens tout petit").await;
+
+    // Two changes of the mode, none by a view.
+    assert_eq!(
+        displayed(&seen),
+        [
+            Ok(DisplayMode::Windowed),
+            Err(HudView::Fullscreen),
+            Err(HudView::Orb),
+            Err(HudView::Fullscreen),
+            Ok(DisplayMode::Fullscreen),
+            Err(HudView::Fullscreen),
+            Err(HudView::Fullscreen),
+        ]
+    );
+    assert_eq!(
+        s.orchestrator.settings().display.mode,
+        DisplayMode::Fullscreen
+    );
+    assert_eq!(notices(&seen).len(), 2, "{seen:?}");
+    let results = results(&s.model);
+    assert_eq!(
+        results[1],
+        "The orb is shown, the large window closed. displayMode stays \"windowed\"."
+    );
+    assert!(
+        results[2].contains("in windowed mode, not full screen"),
+        "{results:?}"
+    );
+    assert!(results[4].contains("in full screen."), "{results:?}");
+}
+
+#[tokio::test]
+async fn the_window_opened_in_another_mode_is_not_told_as_full_screen() {
+    let mut s = setup(
+        vec![
+            calls(&[("ui.show", r#"{"view":"large"}"#)]),
+            set("displayMode", "\"windowed\""),
+            calls(&[("ui.show", r#"{"view":"large"}"#)]),
+            says(&["Voilà."]),
+        ],
+        settings(),
+        "",
+    )
+    .await;
+    run(&mut s, "prends tout l'écran").await;
+
+    let results = results(&s.model);
+    assert!(results[0].contains("in full screen"), "{results:?}");
+    assert!(
+        results[2].contains("in windowed mode, not full screen"),
+        "{results:?}"
+    );
+}
+
 #[tokio::test]
 async fn cutting_the_voice_goes_the_way_voice_output_does() {
     let mut s = setup(
@@ -107,6 +227,31 @@ async fn cutting_the_voice_goes_the_way_voice_output_does() {
     );
     s.orchestrator.flush_settings().await;
     assert!(!s.store.voice_output());
+}
+
+#[tokio::test]
+async fn a_switch_written_on_or_off_is_applied_as_true_or_false() {
+    let mut s = setup(
+        vec![
+            set("voiceOutput", "\"off\""),
+            set("thinking", "\"on\""),
+            says(&["Voilà."]),
+        ],
+        settings(),
+        "",
+    )
+    .await;
+    run(&mut s, "Coupe ta voix et réfléchis").await;
+
+    assert!(!s.orchestrator.voice_output());
+    assert!(s.orchestrator.settings().thinking);
+    assert_eq!(
+        results(&s.model)[..2],
+        [
+            "voiceOutput was true, now false",
+            "thinking was false, now true",
+        ]
+    );
 }
 
 #[tokio::test]
@@ -257,7 +402,7 @@ async fn the_model_reads_the_settings_without_the_permissions() {
     assert_eq!(read["settings"]["autoPauseMs"]["value"], 60_000);
     assert_eq!(read["settings"]["memory"]["needsUserApproval"], true);
     assert_eq!(read["settings"]["followUpMs"]["needsUserApproval"], true);
-    assert_eq!(read["settings"]["followUpMs"]["atMost"], 200_000);
+    assert_eq!(read["settings"]["followUpMs"].get("atMost"), None);
     assert_eq!(read["profiles"][1], "light");
     let text = read.to_string();
     for hidden in ["validation", "protectedFolders", "rules"] {
@@ -370,14 +515,14 @@ async fn a_delay_the_user_approves_is_applied() {
 }
 
 #[tokio::test]
-async fn the_notice_offers_no_undo_the_ceiling_would_refuse() {
+async fn the_notice_offers_an_undo_for_a_long_delay_too() {
     let mut s = setup(
         vec![set("autoPauseMs", "300000"), says(&["Voilà."])],
         settings(),
         "",
     )
     .await;
-    // Set on the settings screen, past what the model may ask for.
+    // Set on the settings screen, past the former 600 s ceiling.
     let mut wanted = s.orchestrator.settings();
     wanted.auto_pause_ms = jarvis_protocol::Millis::new(3_600_000);
     s.orchestrator
@@ -400,39 +545,93 @@ async fn the_notice_offers_no_undo_the_ceiling_would_refuse() {
         told[0].contains("de 3600 secondes à 300 secondes"),
         "{told:?}"
     );
-    assert!(told[0].contains("passe par les Réglages"), "{told:?}");
-    assert!(!told[0].contains("remettre"), "{told:?}");
+    assert!(told[0].contains("remettre « 3600 secondes »"), "{told:?}");
 }
 
 #[tokio::test]
-async fn a_delay_past_the_models_ceiling_is_refused_with_no_card() {
-    for (key, value) in [
-        ("idleTimeoutMs", "80001"),
-        ("followUpMs", "200001"),
-        ("autoPauseMs", "600001"),
-        ("autoPauseMs", "4294967295"),
-    ] {
+async fn a_very_long_delay_asks_on_a_card_in_seconds_and_changes_nothing_when_refused() {
+    for key in ["idleTimeoutMs", "followUpMs", "autoPauseMs"] {
         let mut s = setup(
-            vec![set(key, value), says(&["Impossible."])],
+            vec![set(key, "4294967295"), says(&["Non."])],
             allowing(&["settings.set"]),
             "",
         )
         .await;
         let before = s.orchestrator.settings();
-        let seen = run(&mut s, "Écoute sans fin").await;
-        assert!(!asked(&seen), "{key} {value}: {seen:?}");
-        assert_eq!(s.orchestrator.settings(), before, "{key} {value}");
+        let turn = s
+            .orchestrator
+            .submit(ask("Écoute très longtemps"))
+            .await
+            .unwrap();
+        let card = next_card(&mut s.events).await;
+        assert_eq!(
+            card.calls[0].reason,
+            Some(PermissionReason::SensitiveSetting),
+            "{key}"
+        );
+        assert_eq!(card.calls[0].always, AlwaysOffer::Never, "{key}");
+        assert!(
+            card.calls[0].summary.contains("4294967,295 s"),
+            "{key}: {}",
+            card.calls[0].summary
+        );
+        assert_eq!(s.orchestrator.settings(), before, "{key}");
+        decide(&s.gate, &card, UserDecision::Deny, Vec::new()).await;
+        let seen = until_ended(&mut s.events, &turn).await;
+        assert_eq!(notices(&seen), [] as [&Notice; 0], "{key}: {seen:?}");
+        assert_eq!(s.orchestrator.settings(), before, "{key}");
+    }
+}
+
+#[tokio::test]
+async fn a_zero_delay_is_refused_with_no_card() {
+    for key in ["idleTimeoutMs", "followUpMs", "autoPauseMs"] {
+        let mut s = setup(
+            vec![set(key, "0"), says(&["Impossible."])],
+            allowing(&["settings.set"]),
+            "",
+        )
+        .await;
+        let before = s.orchestrator.settings();
+        let seen = run(&mut s, "Pause immédiate").await;
+        assert!(!asked(&seen), "{key}: {seen:?}");
+        assert_eq!(s.orchestrator.settings(), before, "{key}");
         let results = results(&s.model);
         assert!(
-            results[0].contains(&format!("{key} cannot be above ")),
+            results[0].contains(&format!("{key} cannot be 0")),
             "{results:?}"
         );
     }
 }
 
 #[tokio::test]
+async fn a_delay_above_safe_integer_range_is_refused_with_no_card() {
+    for key in ["idleTimeoutMs", "followUpMs", "autoPauseMs"] {
+        let expected = format!("{key} is above the maximum safe integer (9007199254740991)");
+        for value in [
+            "9007199254740992",
+            "9223372036854775808",
+            "18446744073709551615",
+        ] {
+            let mut s = setup(
+                vec![set(key, value), says(&["Impossible."])],
+                allowing(&["settings.set"]),
+                "",
+            )
+            .await;
+            let before = s.orchestrator.settings();
+            let seen = run(&mut s, "Écoute sans fin").await;
+            assert!(!asked(&seen), "{key} {value}: {seen:?}");
+            assert_eq!(s.orchestrator.settings(), before, "{key} {value}");
+            let results = results(&s.model);
+            assert!(results[0].contains(&expected), "{key} {value}: {results:?}");
+        }
+    }
+}
+
+#[tokio::test]
 async fn the_user_still_sets_any_delay_on_the_settings_screen() {
-    // The ceiling is the model's alone.
+    // The settings screen still accepts long delays without a card.
     let s = setup(Vec::new(), settings(), "").await;
     let mut wanted = s.orchestrator.settings();
     wanted.idle_timeout_ms = jarvis_protocol::Millis::new(u64::from(u32::MAX));

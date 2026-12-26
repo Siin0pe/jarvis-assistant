@@ -17,7 +17,8 @@ use jarvis_protocol::mock::{MockModelStore, MockSettingsStore};
 use jarvis_protocol::{
     Bytes, Command, CommandError, CommandOutcome, Event, ModelsFolderCopy, ModelsFolderDestination,
     ModelsFolderError, ModelsFolderFailure, ModelsFolderInfo, ModelsFolderMove,
-    ModelsFolderProgress, ModelsFolderState, ModelsPath, ModelsRelocation, SettingsStore,
+    ModelsFolderProgress, ModelsFolderState, ModelsPath, ModelsRelocation, PreviousModelsFolder,
+    SettingsStore,
 };
 use parking_lot::Mutex;
 use tokio::sync::{Notify, oneshot};
@@ -40,7 +41,7 @@ struct FakeLocation {
     info: ModelsFolderInfo,
     destination: ModelsFolderDestination,
     copy: Mutex<Option<Copy>>,
-    cleanups: Mutex<Vec<String>>,
+    cleanups: Mutex<Vec<PreviousModelsFolder>>,
     cleanup_fails: bool,
 }
 
@@ -110,8 +111,8 @@ impl ModelsRelocation for FakeLocation {
         }
     }
 
-    async fn cleanup(&self, previous: &str) -> Result<(), ModelsFolderError> {
-        self.cleanups.lock().push(previous.to_owned());
+    async fn cleanup(&self, previous: &PreviousModelsFolder) -> Result<(), ModelsFolderError> {
+        self.cleanups.lock().push(previous.clone());
         if self.cleanup_fails {
             Err(ModelsFolderError::new(
                 ModelsFolderFailure::Folder,
@@ -171,7 +172,7 @@ fn service(
     location: Arc<dyn ModelsRelocation>,
     store: &Arc<MockSettingsStore>,
     installer: &Arc<ModelInstaller>,
-    previous: Option<ModelsPath>,
+    previous: Option<PreviousModelsFolder>,
 ) -> ModelsFolderService {
     ModelsFolderService::new(
         bus.clone(),
@@ -284,9 +285,10 @@ async fn a_move_publishes_restarting_and_records_both_folders() {
         store.models_folder().unwrap().text(),
         ModelsPath::parse(&target_path()).unwrap().text()
     );
+    let expected_previous = PreviousModelsFolder::parse(&current_path()).unwrap();
     assert_eq!(
         store.previous_models_folder().unwrap().text(),
-        ModelsPath::parse(&current_path()).unwrap().text()
+        expected_previous.text()
     );
     assert!(service.gate().moving(), "the gate stays until the restart");
     let again = service
@@ -437,8 +439,8 @@ async fn start_cleans_the_previous_folder_and_clears_its_key() {
     let bus = EventBus::new();
     let store = Arc::new(MockSettingsStore::new(true));
     let installer = installer(&bus);
-    let previous =
-        ModelsPath::parse(&path(&["jarvis-515-test", "old", "Jarvis", "models"])).unwrap();
+    let old = path(&["jarvis-515-test", "old", "Jarvis", "models"]);
+    let previous = PreviousModelsFolder::parse(&old).unwrap();
     let location = Arc::new(FakeLocation::new(
         info(true),
         destination(None),
@@ -448,12 +450,9 @@ async fn start_cleans_the_previous_folder_and_clears_its_key() {
         },
     ));
     let calls = Arc::clone(&location);
-    let service = service(&bus, location, &store, &installer, Some(previous));
+    let service = service(&bus, location, &store, &installer, Some(previous.clone()));
     service.start().await.unwrap();
-    assert_eq!(
-        *calls.cleanups.lock(),
-        vec![path(&["jarvis-515-test", "old", "Jarvis", "models"])]
-    );
+    assert_eq!(*calls.cleanups.lock(), vec![previous]);
     assert_eq!(store.previous_models_folder(), None);
 }
 
@@ -462,10 +461,11 @@ async fn a_failed_cleanup_keeps_the_previous_folder_key() {
     let bus = EventBus::new();
     let store = Arc::new(MockSettingsStore::new(true));
     let installer = installer(&bus);
-    let previous =
-        ModelsPath::parse(&path(&["jarvis-515-test", "old", "Jarvis", "models"])).unwrap();
+    let old = path(&["jarvis-515-test", "old", "Jarvis", "models"]);
+    let previous = PreviousModelsFolder::parse(&old).unwrap();
+    let destination_path = ModelsPath::parse(&target_path()).unwrap();
     store
-        .save_models_folder(None, &previous, Some(&previous))
+        .save_models_folder(None, &destination_path, Some(&previous))
         .unwrap();
     let saves = store.saves();
     let mut location = FakeLocation::new(

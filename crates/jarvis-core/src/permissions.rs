@@ -111,10 +111,10 @@ impl PermissionGate {
     /// # Errors
     ///
     /// When a protected folder or one of Jarvis's own folders cannot be
-    /// resolved, or a rule is refused (`InvalidData`: it could never match,
-    /// names no tool, asks, or is not a valid glob): Jarvis cannot read its
-    /// settings. A models folder that cannot be resolved yet is kept as
-    /// written, so a missing disk does not stop the start (ADR-0128).
+    /// resolved, or a rule is refused (`InvalidData`: it names no tool, so it
+    /// could never match): Jarvis cannot read its settings. A models folder
+    /// that cannot be resolved yet is kept as written, so a missing disk does
+    /// not stop the start (ADR-0128).
     pub fn new(
         bus: EventBus,
         resolver: Arc<dyn PathResolver>,
@@ -148,7 +148,7 @@ impl PermissionGate {
             })
             .collect::<std::io::Result<Arc<[_]>>>()?;
         let folders = FolderKeys::of(resolver.as_ref(), &settings)?;
-        let rules = Rules::compile(&settings.rules)
+        let rules = Rules::new(&settings.rules)
             .map_err(|err| std::io::Error::new(std::io::ErrorKind::InvalidData, err))?;
         Ok(Self {
             inner: Arc::new(Inner {
@@ -214,12 +214,12 @@ impl PermissionGate {
     }
 
     /// Replaces the settings (`permission.update`), then records them. The
-    /// patterns are compiled and the folders resolved first, off the async
+    /// rules are checked and the folders resolved first, off the async
     /// threads and outside the lock; the revision is then checked and the
     /// settings applied at once, under it.
     async fn update(&self, settings: PermissionSettings) -> Result<(), CommandError> {
         let invalid = |reason: String| CommandError::InvalidArgument { reason };
-        let rules = Rules::compile(&settings.rules).map_err(invalid)?;
+        let rules = Rules::new(&settings.rules).map_err(|err| invalid(err.to_string()))?;
         let resolver = Arc::clone(&self.inner.resolver);
         // The settings move to the blocking thread and back: nothing copied.
         let (settings, folders) = tokio::task::spawn_blocking(move || {
@@ -337,12 +337,12 @@ impl PermissionGate {
                     return Ok(false);
                 }
                 for rule in added {
-                    // An escaped value is always a valid glob; a failure is
-                    // logged and the answer counts once.
+                    // A call whose tool is no tool's name: logged, and the
+                    // answer counts once.
                     match state.rules.push(rule.clone()) {
                         Ok(()) => state.settings.rules.push(rule),
                         Err(err) => {
-                            tracing::error!(error = %err, "an always allow rule did not compile");
+                            tracing::error!(error = %err, "an always allow rule was refused");
                         }
                     }
                 }

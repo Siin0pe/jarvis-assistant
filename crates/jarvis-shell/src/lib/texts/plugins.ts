@@ -48,11 +48,6 @@ export const pluginTexts = {
     enable: (name: string) => `Activer ${name}`,
     /** The plugins it needs that are off: its switch turns them on too. */
     alsoOn: (needed: readonly string[]) => `Active aussi : ${names(needed)}`,
-    /** Turning it off would turn off the plugins on that need it. */
-    neededBy: (dependents: readonly string[], name: string) =>
-      `${names(dependents)} ${dependents.length > 1 ? "ont" : "a"} besoin de ${name}.`,
-    offAll: (dependents: number) => (dependents > 1 ? "Tout désactiver" : "Désactiver les deux"),
-    cancel: "Annuler",
     access: {
       title: "Accès",
       yes: "oui",

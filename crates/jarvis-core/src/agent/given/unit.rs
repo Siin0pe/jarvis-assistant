@@ -3,20 +3,13 @@
 //! said. Asked for « un minuteur de dix », the model wrote « dix minutes »
 //! once and « dix heures » the next time (JAR-526).
 
+use jarvis_protocol::said_length::{DAY_PARTS, FROM_NOW, TIMERS, Unit, lasts_as_long};
 use jarvis_protocol::{ChatMessage, ToolCall};
-use serde_json::Value;
 
 use super::request;
 
 /// The argument that holds the user's own words for the time or the delay.
-const TIME_SAID: &str = "timeSaid";
-
-/// Words that make hours a delay, just before them. « Dix heures » alone is an
-/// hour of the clock, which « à dix » says too.
-const DELAYS: &[&str] = &["dans", "in", "ici", "within", "pendant"];
-
-/// What follows « dans » or « in » when it says a part of the day.
-const DAY_PARTS: &[&str] = &["la", "le", "les", "l", "the"];
+pub(super) const TIME_SAID: &str = "timeSaid";
 
 /// What follows « à » when it announces no hour: « à partir de maintenant ».
 const NO_HOUR: &[&str] = &["la", "le", "les", "l", "the", "partir", "compter"];
@@ -27,40 +20,26 @@ const NAMED_HOURS: &[&str] = &["midi", "minuit", "noon", "midnight"];
 /// Words before an hour of the clock.
 const CLOCK_LEADS: &[&str] = &["à", "vers", "at", "around", "until"];
 
-/// The names of a timer, whose hours are a delay.
-const TIMERS: &[&str] = &[
-    "minuteur",
-    "minuterie",
-    "chrono",
-    "chronomètre",
-    "rebours",
-    "timer",
-    "countdown",
-];
-
 /// Parts of an hour, which the model may write in minutes.
 const PARTS: &[&str] = &[
     "quart", "quarts", "demi", "demie", "quarter", "quarters", "half",
 ];
 
-/// A unit of time, in French and in English.
-/// The shortest first.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-enum Unit {
-    Second,
-    Minute,
-    Hour,
+/// The words `call` gives for a delay, when they are one: they name a unit,
+/// and are no hour of the clock.
+pub(super) fn delay<'a>(call: &'a ToolCall, messages: &[ChatMessage]) -> Option<&'a str> {
+    let said = call.arguments.get(TIME_SAID)?.as_str()?;
+    let units = units(said);
+    let clock = units.contains(&Unit::Hour) && is_clock(said, messages);
+    (!units.is_empty() && !clock).then_some(said)
 }
 
 /// Whether `call` gives a delay in a unit the request does not say.
 pub(super) fn made_up(call: &ToolCall, messages: &[ChatMessage]) -> bool {
-    let Some(said) = call.arguments.get(TIME_SAID).and_then(Value::as_str) else {
+    let Some(said) = delay(call, messages) else {
         return false;
     };
     let units = units(said);
-    if units.is_empty() || is_clock(said, messages) && units.contains(&Unit::Hour) {
-        return false;
-    }
     // A longer unit may be written in a shorter one: « une heure et demie »
     // is 90 minutes.
     let gives = |found: &[Unit]| {
@@ -70,7 +49,7 @@ pub(super) fn made_up(call: &ToolCall, messages: &[ChatMessage]) -> bool {
     };
     !request::says(
         messages,
-        |text| names(text, PARTS) || gives(&self::units(text)),
+        |text| names(text, PARTS) || lasts_as_long(text, said) || gives(&self::units(text)),
         // « En minutes ou en heures ? » gives neither.
         |text| {
             let mut asked = self::units(text);
@@ -83,8 +62,8 @@ pub(super) fn made_up(call: &ToolCall, messages: &[ChatMessage]) -> bool {
 /// Whether the hours of `said` are of the clock: no word makes them a delay,
 /// and they or the request follow « à », or the request gives no delay.
 fn is_clock(said: &str, messages: &[ChatMessage]) -> bool {
-    let delay = |text: &str| names(text, TIMERS) || follows(text, DELAYS, DAY_PARTS);
-    !follows(said, DELAYS, DAY_PARTS)
+    let delay = |text: &str| names(text, TIMERS) || follows(text, FROM_NOW, DAY_PARTS);
+    !follows(said, FROM_NOW, DAY_PARTS)
         && (gives_an_hour(said)
             || request::says(messages, gives_an_hour, gives_an_hour)
             || !(delay(said) || request::says(messages, delay, delay)))
@@ -142,15 +121,9 @@ fn units(text: &str) -> Vec<Unit> {
             .split(|c: char| c.is_ascii_digit())
             .next()
             .unwrap_or_default();
-        units.extend(match letters {
-            "heure" | "heures" | "hour" | "hours" | "hr" | "hrs" => Some(Unit::Hour),
-            "minute" | "minutes" | "min" | "mins" | "mn" => Some(Unit::Minute),
-            "seconde" | "secondes" | "second" | "seconds" | "sec" | "secs" => Some(Unit::Second),
-            "h" if counted => Some(Unit::Hour),
-            "m" if counted => Some(Unit::Minute),
-            "s" if counted => Some(Unit::Second),
-            _ => None,
-        });
+        if counted || letters.len() > 1 {
+            units.extend(Unit::of(letters));
+        }
         after_number = name.is_empty();
     }
     units
@@ -198,6 +171,7 @@ mod tests {
                 "le four",
             ),
             ("Set a timer for ten", "ten minutes", "Timer"),
+            ("Les fours dans dix", "dans dix heures", "les fours"),
             (
                 "Un minuteur de dix pour les pâtes",
                 "dix heures",
@@ -223,6 +197,11 @@ mod tests {
             ("Mets un minuteur de 10 minutes", "dix minutes", "Minuteur"),
             ("Un minuteur de 10min", "dix minutes", "Minuteur"),
             ("Un minuteur de 5 m", "5 minutes", "Minuteur"),
+            ("Un minuteur de 10 minuttes", "10 minutes", "Minuteur"),
+            ("minuteur 10 munites stp", "10 minutes", "Minuteur"),
+            ("minuteur 90 minutes", "1h30", "Minuteur"),
+            ("minuteur 10 mns", "10 minutes", "Minuteur"),
+            ("Le four dans 2 eures", "dans 2 heures", "le four"),
             ("Un minuteur d'1h30", "une heure trente", "Minuteur"),
             ("Un minuteur d'un quart d'heure", "15 minutes", "Minuteur"),
             ("Set a timer for ten minutes", "dix minutes", "Minuteur"),

@@ -1,7 +1,7 @@
 //! The list of what the model can change, each setting with its
 //! category: direct, or asked on a card each time. What is not here, the
 //! model cannot change. The categories of ADR-0052 are a proposal for the
-//! user to confirm; the listening ones are decided (ADR-0055).
+//! user to confirm; the listening ones are decided (ADR-0055, ADR-0159).
 
 use jarvis_protocol::ShortcutAction;
 
@@ -15,9 +15,9 @@ pub(crate) struct Setting {
     /// Privacy, data sent online, or listening and stopping: a card each
     /// time, never « always ».
     pub(crate) needs_card: bool,
-    /// For a delay, the most the model may ask for, in milliseconds
-    /// (ADR-0055). The user's settings screen has no such ceiling.
-    pub(crate) ceiling_ms: Option<u32>,
+    /// Whether the value is a delay in milliseconds, shown and spoken in
+    /// seconds on the card and in notices.
+    pub(crate) delay: bool,
     /// What a value is, for the model.
     pub(crate) takes: &'static str,
     /// Its name for a French reader, on the card and in a notice.
@@ -41,6 +41,9 @@ pub(crate) enum Target {
     Shortcut(ShortcutAction),
 }
 
+/// How Jarvis's own window takes the screen (ADR-0136).
+pub(crate) const DISPLAY_MODE: Target = Target::Core("/display/mode");
+
 const BOOL: &str = "true or false";
 const DELAY: &str = "a number of milliseconds";
 const KEYS: &str = "keys such as \"Control+Shift+KeyP\"";
@@ -56,7 +59,7 @@ const fn direct(
         key,
         target,
         needs_card: false,
-        ceiling_ms: None,
+        delay: false,
         takes,
         fr,
         en,
@@ -76,17 +79,11 @@ const fn asked(
     }
 }
 
-/// A delay during which Jarvis listens: asked, and from 1 ms to
-/// `ceiling_ms`, ten times its default (ADR-0055).
-const fn delay(
-    key: &'static str,
-    target: Target,
-    ceiling_ms: u32,
-    fr: &'static str,
-    en: &'static str,
-) -> Setting {
+/// A delay during which Jarvis listens: asked on a card each time
+/// (ADR-0055, ADR-0159).
+const fn delay(key: &'static str, target: Target, fr: &'static str, en: &'static str) -> Setting {
     Setting {
-        ceiling_ms: Some(ceiling_ms),
+        delay: true,
         ..asked(key, target, DELAY, fr, en)
     }
 }
@@ -201,21 +198,18 @@ pub(crate) const SETTINGS: &[Setting] = &[
     delay(
         "idleTimeoutMs",
         Target::Core("/idleTimeoutMs"),
-        80_000,
         "attente après « Jarvis »",
         "wait after \"Jarvis\"",
     ),
     delay(
         "followUpMs",
         Target::Core("/followUpMs"),
-        200_000,
         "écoute après une réponse",
         "listening after an answer",
     ),
     delay(
         "autoPauseMs",
         Target::Core("/autoPauseMs"),
-        600_000,
         "retour au repos",
         "return to rest",
     ),
@@ -249,7 +243,7 @@ pub(crate) const SETTINGS: &[Setting] = &[
     ),
     direct(
         "displayMode",
-        Target::Core("/display/mode"),
+        DISPLAY_MODE,
         "\"fullscreen\", \"borderless\" (the task bar stays visible) or \"windowed\"",
         "mode d'affichage",
         "display mode",

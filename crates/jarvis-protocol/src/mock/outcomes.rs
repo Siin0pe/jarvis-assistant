@@ -186,31 +186,22 @@ pub fn shortcut_set() -> Vec<CommandOutcome> {
     ]
 }
 
-/// `permission.settings` on Windows, the reference system: two rules that
-/// allow one exact value each, one tool set to « Toujours », the spec's
-/// protected folders and one folder the user forbids.
+/// `permission.settings` on Windows, the reference system: one tool set to
+/// « Demander », one to « Toujours », the spec's protected folders and one
+/// folder the user forbids.
 #[must_use]
 pub fn permission_settings() -> CommandOutcome {
-    let rule = |tool: &str, value: Option<(&str, &str)>| PermissionRule {
+    let rule = |tool: &str, effect| PermissionRule {
         tool: tool.to_owned(),
-        argument: value.map(|(argument, _)| argument.to_owned()),
-        pattern: value.map(|(_, pattern)| pattern.to_owned()),
-        effect: Decision::Allow,
+        effect,
     };
     let home = r"C:\Users\Lea";
     CommandOutcome::PermissionSettings {
         settings: PermissionSettings {
             revision: 3,
             rules: vec![
-                rule("mail.send", Some(("/to", "paul.martin@exemple.fr"))),
-                rule(
-                    "files.delete",
-                    Some((
-                        "/path",
-                        &format!(r"{home}\Documents\Brouillons\rapport-v1.docx"),
-                    )),
-                ),
-                rule("web.search", None),
+                rule("mail.send", Decision::Ask),
+                rule("web.search", Decision::Allow),
             ],
             protected_folders: vec![
                 r"C:\Windows".to_owned(),

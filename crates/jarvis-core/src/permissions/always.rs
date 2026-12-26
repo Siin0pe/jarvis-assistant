@@ -15,8 +15,6 @@ use super::untrusted;
 pub(super) fn always_allow(call: &ToolCall) -> Option<PermissionRule> {
     (!untrusted::asked_once(call)).then(|| PermissionRule {
         tool: call.tool.clone(),
-        argument: None,
-        pattern: None,
         effect: Decision::Allow,
     })
 }
@@ -66,8 +64,6 @@ mod tests {
                 added,
                 PermissionRule {
                     tool: asked.tool,
-                    argument: None,
-                    pattern: None,
                     effect: Decision::Allow,
                 }
             );

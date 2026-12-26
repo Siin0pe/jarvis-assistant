@@ -35,6 +35,6 @@ import ModelsFolderRow from "./ModelsFolderRow.svelte";
   .rows {
     display: flex;
     flex-direction: column;
-    margin-top: var(--space-20);
+    margin-top: var(--space-16);
   }
 </style>

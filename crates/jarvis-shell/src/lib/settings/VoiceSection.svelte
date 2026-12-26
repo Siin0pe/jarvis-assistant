@@ -310,13 +310,13 @@
   }
 
   .test {
-    margin-top: var(--space-20);
+    margin-top: var(--space-16);
   }
 
   .devices {
     display: flex;
     align-items: center;
-    gap: var(--space-10);
+    gap: var(--space-8);
     min-width: 0;
   }
 

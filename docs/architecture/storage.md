@@ -16,7 +16,7 @@ A move records `modelsFolder`, `previousModelsFolder` and a rewritten `customMod
 | Item | Where | Format |
 |---|---|---|
 | Core settings, model profiles, active profile, `modelsFolder`, `previousModelsFolder` | `config.toml` | TOML parsed into `CoreSettings` and `ModelProfile`, unknown keys refused, atomic writes; `modelsFolder` is an absolute path ending in `Jarvis/models`; `previousModelsFolder` is an absolute path ending in `models`, without `..`; `SettingsStore::save_models_folder` writes both and rewrites `customModel` in the same write; the first-launch folder step records `modelsFolder` there before any download ([ADR-0129](../decisions/ADR-0129-first-launch-models-folder.md)) |
-| Permission settings | `permissions.toml` | TOML parsed into `PermissionSettings` |
+| Permission settings | `permissions.toml` | TOML parsed into `PermissionSettings`, unknown keys refused; an older rule on one value is converted as it is read, nothing written until the next record (`load_permissions`, [ADR-0161](../decisions/ADR-0161-permissions-on-whole-tools-only.md)) |
 | Sessions, turns, memory | `jarvis.db` | SQLite (WAL, foreign keys), schema migrations with `user_version`; a turn is the JSON of `Turn`, written alone as it ends (`HistoryStore`) |
 | Secrets (API keys, tokens) | System credential store, service `jarvis`: Windows Credential Manager, Linux Secret Service, macOS Keychain; no file fallback | Never in clear on disk or in logs |
 | Plugin settings | `config.toml`, table `[pluginSettings."<id>"]`; a `secret` setting in the credential store as `<plugin id>/<key>` | Each value checked against its declaration when read; one Jarvis cannot read keeps the plugin from starting (`ConfigStore`'s `PluginStore`) |
@@ -41,8 +41,8 @@ Lines go through a channel to a writer thread (`tracing-appender`, not lossy: a 
 a rotated file deleted while Jarvis runs changes nothing, as `rolling-file` renames by fixed names and keeps no list of files;
 when Windows refuses a rename (another program holds a rotated file open), the lines go on into the same file and the next line tries again; if only the older renames are refused, older lines may go sooner than the file count says.
 At exit, dropping `LogGuard` waits about 1.1 s at most for the lines still queued (`tracing-appender`'s `WorkerGuard`: 100 ms to send the stop, then 1 s for the thread); lines still queued after that are lost.
-What a line holds is the caller's choice: never a secret, a token, the user's words, or the content of a file or a mail (`crates/jarvis-core/tests/it/turn_logs.rs` and `crates/jarvis-model/tests/chat.rs` check it with marker values at the `trace` level). llama-server's output stays unlogged until the S1 spike (JAR-41) checks it ([ADR-0013](../decisions/ADR-0013-model-server-supervision.md)): its last error line goes only to the `down` reason shown in the HUD (an event, not a log line);
-the logs get the exit status and the state's name (`crates/jarvis-model/tests/supervision.rs` checks it).
+What a line holds is the caller's choice: never a secret, a token, the user's words, or the content of a file or a mail (`crates/jarvis-core/tests/it/turn_logs.rs` and `crates/jarvis-model/tests/it/chat.rs` check it with marker values at the `trace` level). llama-server's output stays unlogged until the S1 spike (JAR-41) checks it ([ADR-0013](../decisions/ADR-0013-model-server-supervision.md)): its last error line goes only to the `down` reason shown in the HUD (an event, not a log line);
+the logs get the exit status and the state's name (`crates/jarvis-model/tests/it/supervision.rs` checks it).
 
 Plugins: the host's lines about a tool call are written in the turn's span, so they carry the `turn_id`. A plugin gets the turn's id in `_meta["jarvis/turnId"]` of each `tools/call` and writes it as `turnId` in its own log lines.
 

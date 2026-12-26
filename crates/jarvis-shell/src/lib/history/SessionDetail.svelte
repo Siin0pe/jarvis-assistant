@@ -194,7 +194,7 @@
   }
 
   .meta {
-    margin: var(--space-6) 0 0;
+    margin: var(--space-4) 0 0;
     font-size: var(--text-small);
     color: var(--color-text-muted);
   }
@@ -217,7 +217,7 @@
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    gap: var(--space-6);
+    gap: var(--space-4);
   }
 
   .asked {
@@ -232,7 +232,7 @@
   .request {
     max-width: 520px;
     margin: 0;
-    padding: var(--space-14) var(--space-18);
+    padding: var(--space-12) var(--space-16);
     font-size: var(--text-body);
     line-height: var(--leading-body);
     white-space: pre-wrap;
@@ -253,9 +253,9 @@
   .actions {
     display: flex;
     flex-direction: column;
-    gap: var(--space-6);
+    gap: var(--space-4);
     margin: 0;
-    padding: 0 0 0 var(--space-2);
+    padding: 0 0 0 var(--space-4);
     list-style: none;
     font-size: var(--text-small);
     color: var(--color-text-muted);
@@ -277,7 +277,7 @@
 
   .note {
     margin: 0;
-    font-size: var(--text-lead);
+    font-size: var(--text-body);
     color: var(--color-text-muted);
   }
 
@@ -285,7 +285,7 @@
     margin-top: auto;
     display: flex;
     flex-direction: column;
-    gap: var(--space-10);
+    gap: var(--space-8);
   }
 
   .buttons {
@@ -296,7 +296,7 @@
   .confirm {
     display: flex;
     flex-direction: column;
-    gap: var(--space-10);
+    gap: var(--space-8);
   }
 
   .confirm p {

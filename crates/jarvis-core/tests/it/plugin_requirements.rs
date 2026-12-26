@@ -7,10 +7,12 @@ use crate::support::plugin_host;
 
 use std::collections::BTreeSet;
 
-use jarvis_protocol::{Command, CommandError, CommandOutcome, Event, PluginId, PluginState};
+use jarvis_protocol::{
+    Command, CommandError, CommandOutcome, Event, Lang, NoticeLevel, PluginId, PluginState,
+};
 
 use mcp::{FakeLauncher, FakePluginStore};
-use plugin_host::{next, plugin, requiring, setup, tool_names};
+use plugin_host::{next, plugin, requiring, setup, setup_in, tool_names};
 
 /// Waits until every plugin of `ids` has published `wanted`.
 async fn until_all(
@@ -39,6 +41,16 @@ fn disable(id: &str) -> Command {
     Command::PluginDisable {
         plugin_id: PluginId::new(id),
     }
+}
+
+fn drain(
+    events: &mut tokio::sync::broadcast::Receiver<jarvis_protocol::EventEnvelope>,
+) -> Vec<Event> {
+    let mut seen = Vec::new();
+    while let Ok(envelope) = events.try_recv() {
+        seen.push(envelope.event);
+    }
+    seen
 }
 
 #[tokio::test]
@@ -239,4 +251,169 @@ async fn at_start_a_plugin_on_starts_what_it_needs() {
         tool_names(&s.registry).await,
         ["office.list_open", "study.read_course"]
     );
+}
+
+#[tokio::test]
+async fn turning_one_off_notifies_the_dependents_turned_off_in_french() {
+    let launcher = FakeLauncher::with(&[
+        ("study", &["study.read_course"]),
+        ("office", &["office.list_open"]),
+        ("extra", &["extra.do"]),
+    ]);
+    let mut study = requiring(
+        plugin("jarvis.study", "study", true, Vec::new()),
+        &["jarvis.office"],
+    );
+    study.manifest.plugin.name = "Révisions".to_owned();
+    let mut office = plugin("jarvis.office", "office", true, Vec::new());
+    office.manifest.plugin.name = "Bureautique".to_owned();
+    let mut extra = requiring(
+        plugin("jarvis.extra", "extra", false, Vec::new()),
+        &["jarvis.office"],
+    );
+    extra.manifest.plugin.name = "Notes".to_owned();
+    let mut s = setup(
+        launcher,
+        vec![study, office, extra],
+        FakePluginStore::default(),
+    );
+    s.host.start();
+    until_all(
+        &mut s.events,
+        &["jarvis.study", "jarvis.office"],
+        &PluginState::Running,
+    )
+    .await;
+    assert_eq!(
+        s.host.try_handle(disable("jarvis.office")).await.unwrap(),
+        CommandOutcome::Accepted
+    );
+
+    let events = drain(&mut s.events);
+    let notice_pos = events
+        .iter()
+        .position(|event| matches!(event, Event::Notice { .. }))
+        .unwrap();
+    let disabled_before = events[..notice_pos]
+        .iter()
+        .filter(|event| {
+            matches!(
+                event,
+                Event::PluginState {
+                    state: PluginState::Disabled,
+                    ..
+                }
+            )
+        })
+        .count();
+    assert_eq!(disabled_before, 2);
+
+    let notices: Vec<_> = events
+        .into_iter()
+        .filter_map(|event| match event {
+            Event::Notice { notice } => Some(notice),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(notices.len(), 1);
+    let notice = &notices[0];
+    assert_eq!(notice.level, NoticeLevel::Info);
+    assert!(!notice.spoken);
+    assert_eq!(notice.plugin_id, None);
+    assert_eq!(notice.actions, Vec::new());
+    assert_eq!(notice.text, "J'ai aussi désactivé Révisions.");
+}
+
+#[tokio::test]
+async fn turning_one_off_notifies_the_dependents_turned_off_in_english() {
+    let launcher = FakeLauncher::with(&[
+        ("study", &["study.read_course"]),
+        ("office", &["office.list_open"]),
+    ]);
+    let mut study = requiring(
+        plugin("jarvis.study", "study", true, Vec::new()),
+        &["jarvis.office"],
+    );
+    study.manifest.plugin.name = "Revisions".to_owned();
+    let mut office = plugin("jarvis.office", "office", true, Vec::new());
+    office.manifest.plugin.name = "Office".to_owned();
+    let mut s = setup_in(
+        Lang::En,
+        launcher,
+        vec![study, office],
+        FakePluginStore::default(),
+    );
+    s.host.start();
+    until_all(
+        &mut s.events,
+        &["jarvis.study", "jarvis.office"],
+        &PluginState::Running,
+    )
+    .await;
+    assert_eq!(
+        s.host.try_handle(disable("jarvis.office")).await.unwrap(),
+        CommandOutcome::Accepted
+    );
+
+    let notices: Vec<_> = drain(&mut s.events)
+        .into_iter()
+        .filter_map(|event| match event {
+            Event::Notice { notice } => Some(notice),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(notices.len(), 1);
+    let notice = &notices[0];
+    assert_eq!(notice.level, NoticeLevel::Info);
+    assert!(!notice.spoken);
+    assert_eq!(notice.plugin_id, None);
+    assert_eq!(notice.actions, Vec::new());
+    assert_eq!(notice.text, "I also turned off Revisions.");
+}
+
+#[tokio::test]
+async fn turning_one_off_with_no_running_dependent_publishes_no_notice() {
+    let launcher = FakeLauncher::with(&[
+        ("study", &["study.read_course"]),
+        ("office", &["office.list_open"]),
+        ("mail", &["mail.list"]),
+    ]);
+    let mut study = requiring(
+        plugin("jarvis.study", "study", false, Vec::new()),
+        &["jarvis.office"],
+    );
+    study.manifest.plugin.name = "Révisions".to_owned();
+    let mut office = plugin("jarvis.office", "office", true, Vec::new());
+    office.manifest.plugin.name = "Bureautique".to_owned();
+    let mut mail = plugin("jarvis.mail", "mail", true, Vec::new());
+    mail.manifest.plugin.name = "Mail".to_owned();
+    let mut s = setup(
+        launcher,
+        vec![study, office, mail],
+        FakePluginStore::default(),
+    );
+    s.host.start();
+    until_all(
+        &mut s.events,
+        &["jarvis.office", "jarvis.mail"],
+        &PluginState::Running,
+    )
+    .await;
+    assert_eq!(
+        s.host.try_handle(disable("jarvis.office")).await.unwrap(),
+        CommandOutcome::Accepted
+    );
+    assert_eq!(
+        s.host.try_handle(disable("jarvis.mail")).await.unwrap(),
+        CommandOutcome::Accepted
+    );
+
+    let notices: Vec<_> = drain(&mut s.events)
+        .into_iter()
+        .filter_map(|event| match event {
+            Event::Notice { notice } => Some(notice),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(notices, Vec::new());
 }

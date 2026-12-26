@@ -98,7 +98,7 @@ pub fn permission_ask() -> Vec<EventEnvelope> {
             folder: None,
             always: AlwaysOffer::Tool,
         }],
-        announcement: "Je vais supprimer brouillon.docx, d'accord ?".into(),
+        announcement: "Je vais supprimer brouillon.docx, je le fais ?".into(),
         untrusted_sources: Vec::new(),
     };
     let request = PermissionRequest::new(plan.clone());

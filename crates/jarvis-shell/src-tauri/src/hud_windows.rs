@@ -30,7 +30,10 @@ use jarvis_protocol::{Command, DisplayMode, HudScreen};
 use tauri::{AppHandle, Manager, Runtime, Window, WindowEvent};
 
 use crate::HudPresence;
+use contract::HudSystem;
+use system::SystemHud;
 
+mod contract;
 pub(crate) mod display;
 mod names;
 mod opening;
@@ -99,7 +102,7 @@ impl<R: Runtime> HudWindow for tauri::WebviewWindow<R> {
         tauri::WebviewWindow::is_minimized(self)
     }
     fn set_page_visible(&self, visible: bool) -> Result<(), String> {
-        system::set_visible(self, visible)
+        SystemHud::set_visible(self, visible)
     }
 }
 
@@ -164,7 +167,7 @@ pub(crate) fn restore<W: HudWindow>(main: Option<&W>, orb: Option<&W>, mode: Dis
 /// (macOS, `set_simple_fullscreen`); `tauri.conf.json` does elsewhere. A
 /// start with the computer leaves it alone.
 pub(crate) fn fill_at_start<R: Runtime>(app: &AppHandle<R>, opening: Opening) {
-    if system::FILLS_AT_START
+    if SystemHud::FILLS_AT_START
         && opening == Opening::FullScreen
         && display::mode(app) == DisplayMode::Fullscreen
         && let Some(main) = app.get_webview_window(MAIN_WINDOW)

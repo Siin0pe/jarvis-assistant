@@ -86,10 +86,10 @@
             "needsValidation": true,
             "value": "paul@example.org",
             "folder": null,
-            "always": "tool"
+            "always": "never"
           }
         ],
-        "announcement": "Je vais envoyer « Re: Devis » à paul@example.org, d'accord ?",
+        "announcement": "Je vais envoyer « Re: Devis » à paul@example.org, je le fais ?",
         "untrustedSources": [
           "Lire un mail"
         ]
@@ -124,10 +124,10 @@
               "needsValidation": true,
               "value": "paul@example.org",
               "folder": null,
-              "always": "tool"
+              "always": "never"
             }
           ],
-          "announcement": "Je vais envoyer « Re: Devis » à paul@example.org, d'accord ?",
+          "announcement": "Je vais envoyer « Re: Devis » à paul@example.org, je le fais ?",
           "untrustedSources": [
             "Lire un mail"
           ]

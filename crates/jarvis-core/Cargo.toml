@@ -13,7 +13,6 @@ jarvis-protocol.workspace = true
 async-trait.workspace = true
 futures.workspace = true
 arc-swap.workspace = true
-globset.workspace = true
 scopeguard.workspace = true
 caseless.workspace = true
 unicode-normalization.workspace = true

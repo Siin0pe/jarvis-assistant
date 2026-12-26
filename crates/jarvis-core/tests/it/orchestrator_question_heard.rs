@@ -114,9 +114,10 @@ async fn an_echo_whose_transcript_comes_after_the_question_stopped_accepts_nothi
     s.hears(said_at("Confirme.", 900)).await;
     s.hears(said_at("Ouais.", 900)).await;
     s.hears(said_at("Euh, oui.", 900)).await;
-    s.hears(said_at("Vas-y, d'accord.", 900)).await;
+    s.hears(said_at("D'accord.", 900)).await;
+    s.hears(said_at("Supprime-le.", 1_400)).await;
     s.hears(said_at("Bien sûr, oui.", 900)).await;
-    s.hears(said_at("Oui, d'accord.", 1_400)).await;
+    s.hears(said_at("Oui, fais-le.", 1_400)).await;
     assert_eq!(s.cards.decided(), []);
     s.hears(said_at("Oui, supprime-le.", 900)).await;
     s.accepted();
@@ -124,14 +125,14 @@ async fn an_echo_whose_transcript_comes_after_the_question_stopped_accepts_nothi
 
 #[tokio::test(start_paused = true)]
 async fn the_end_of_his_question_misheard_accepts_nothing() {
-    // « … Louis, d'accord ? » heard « Oui, d'accord »: judged once he is
+    // « … Louis, je le fais ? » heard « Oui, fais-le »: judged once he is
     // silent, it ends with his voice or rings after it.
     for end_ms in [900, 1_000, 1_499] {
         let mut s = Asked::start(true).await;
         s.sounds(500).await;
         s.clock.advance(1_000);
         s.is_silent().await;
-        s.hears(said_at("Oui, d'accord.", end_ms)).await;
+        s.hears(said_at("Oui, fais-le.", end_ms)).await;
         assert_eq!(s.cards.decided(), [], "{end_ms}");
         let turn_id = s.turn_id.clone();
         let seen = s.seen();
@@ -141,9 +142,34 @@ async fn the_end_of_his_question_misheard_accepts_nothing() {
                 .any(|envelope| matches!(&envelope.event, Event::Notice { notice } if notice.text.contains("pas compris"))),
             "{end_ms}: the user knows"
         );
-        s.hears(said_at("Oui, d'accord.", 1_500)).await;
+        s.hears(said_at("Oui, fais-le.", 1_500)).await;
         s.accepted();
     }
+}
+
+/// The voice takes « je le fais » out of « Vas-y, je le fais », what the
+/// microphone keeps of « … Vassy, je le fais ? »: only its start tells.
+#[tokio::test(start_paused = true)]
+async fn an_answer_begun_on_his_voice_may_lack_his_words() {
+    let at = |ms| Timestamp::new(NOW_MS + ms);
+    for words in ["Vas-y.", "D'accord.", "Euh, oui."] {
+        let s = Asked::start(true).await;
+        s.sounds(500).await;
+        s.clock.advance(1_000);
+        s.is_silent().await;
+        s.hears(said_during(words, at(800)..at(1_200))).await;
+        assert_eq!(s.cards.decided(), [], "{words}");
+        // Begun once he is silent, it is the user's.
+        s.hears(said_during(words, at(1_000)..at(1_300))).await;
+        s.accepted();
+    }
+    // One word left of such a text is never his: a quick « oui » counts.
+    let s = Asked::start(true).await;
+    s.sounds(500).await;
+    s.clock.advance(1_000);
+    s.is_silent().await;
+    s.hears(said_during("Oui.", at(800)..at(1_200))).await;
+    s.accepted();
 }
 
 #[tokio::test(start_paused = true)]

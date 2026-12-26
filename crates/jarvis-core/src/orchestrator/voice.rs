@@ -232,11 +232,14 @@ impl Orchestrator {
     }
 
     /// What `text` is if a window an answer opened hears it: a direct
-    /// command always answers (« merci », « stop », « oui »), and so does a
-    /// refusal of the open card (« annule »); anything else
+    /// command always answers (« merci », « stop », « oui »), and so does
+    /// what answers the open card only (« d'accord », « annule »); anything else
     /// is read against the conversation's last exchange.
     async fn said(&self, text: &str) -> Said {
-        if DirectCommand::recognize(text).is_some() || self.refusal(text).await.is_some() {
+        if DirectCommand::recognize(text).is_some()
+            || self.agreement(text).await.is_some()
+            || self.refusal(text).await.is_some()
+        {
             return Said::as_read(text, FollowUp::Answers(Cue::Command));
         }
         let last = self.shared.lock().session.last_answer();

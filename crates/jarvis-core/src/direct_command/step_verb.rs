@@ -51,7 +51,7 @@ struct Forms {
 }
 
 impl StepVerb {
-    const ALL: [Self; 16] = [
+    pub(super) const ALL: [Self; 16] = [
         Self::Delete,
         Self::Cancel,
         Self::Remove,
@@ -108,10 +108,9 @@ pub(super) struct Phrases {
     pub(super) verb: StepVerb,
     /// Enough to confirm: « tu peux l'envoyer ».
     pub(super) alone: Vec<Vec<String>>,
-    /// Counts only beside a « oui ». The verb by itself may be what the
-    /// microphone keeps of Jarvis's own « Je vais supprimer… », and
-    /// « supprime le… » the start of « … dossier Photos », cut by a
-    /// pause.
+    /// Confirms beside a « oui », or by itself over a card that asks for just
+    /// that ([`DirectCommand::over_a_card`](super::DirectCommand::over_a_card)):
+    /// with no card open, « supprime-le » is a request.
     pub(super) beside: Vec<Vec<String>>,
 }
 

@@ -1,23 +1,31 @@
 //! Windows: the applications of the Microsoft Store. The Start menu shows
 //! them with no shortcut file: the shell lists them in its applications
-//! folder, and starts one from its application user model ID.
+//! folder, and starts one from its application user model ID. A process of one
+//! has that ID too, so a window is named as the menu names its application,
+//! whatever its program's file says of itself.
 
 #![expect(
     unsafe_code,
-    reason = "the shell's applications folder and its activation manager are unsafe COM interfaces, and no maintained crate wraps both (ADR-0147)"
+    reason = "the shell's applications folder, its activation manager and the ID of a packaged process are unsafe interfaces, and no maintained crate wraps them (ADR-0147)"
 )]
 
 use std::path::{Path, PathBuf};
 
+use windows::Win32::Foundation::{ERROR_SUCCESS, HANDLE};
+use windows::Win32::Storage::Packaging::Appx::{
+    APPLICATION_USER_MODEL_ID_MAX_LENGTH, GetApplicationUserModelId,
+};
 use windows::Win32::System::Com::{
     CLSCTX_ALL, COINIT_APARTMENTTHREADED, CoCreateInstance, CoTaskMemFree,
 };
+use windows::Win32::System::Threading::{OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION};
 use windows::Win32::UI::Shell::{
     AO_NONE, ApplicationActivationManager, BHID_EnumItems, FOLDERID_AppsFolder,
     IApplicationActivationManager, IEnumShellItems, IShellItem, KF_FLAG_DEFAULT,
-    SHGetKnownFolderItem, SIGDN, SIGDN_NORMALDISPLAY, SIGDN_PARENTRELATIVEPARSING,
+    SHCreateItemFromParsingName, SHGetKnownFolderItem, SIGDN, SIGDN_NORMALDISPLAY,
+    SIGDN_PARENTRELATIVEPARSING,
 };
-use windows::core::HSTRING;
+use windows::core::{HSTRING, Owned, PWSTR};
 
 use super::apartment::Apartment;
 use crate::apps::{APPS_MAX, App};
@@ -72,6 +80,45 @@ pub(super) fn apps() -> Result<Vec<App>, DesktopError> {
     Ok(apps)
 }
 
+/// The name the menu gives the packaged application `process` runs, `None`
+/// for a program without a package, or one the menu does not show. Asked on a
+/// thread that runs COM for several threads (MTA), it is always `None`: the
+/// window then keeps the name its program gives.
+pub(super) fn menu_name(process: u32) -> Option<String> {
+    name_of_id(&id_of_process(process)?)
+}
+
+/// The name the menu gives the packaged application `id`.
+fn name_of_id(id: &str) -> Option<String> {
+    let _apartment = Apartment::init(COINIT_APARTMENTTHREADED).ok()?;
+    // SAFETY: COM is started on this thread for the whole function, the text
+    // outlives the call, and the interface is released before the apartment.
+    let item: IShellItem = unsafe {
+        SHCreateItemFromParsingName(&HSTRING::from(format!("{APPS_FOLDER}{id}")), None).ok()?
+    };
+    name_of(&item, SIGDN_NORMALDISPLAY).filter(|name| !name.trim().is_empty())
+}
+
+/// The ID of the packaged application `process` runs, `None` without a
+/// package.
+fn id_of_process(process: u32) -> Option<String> {
+    let mut id = [0_u16; APPLICATION_USER_MODEL_ID_MAX_LENGTH as usize];
+    let mut length = APPLICATION_USER_MODEL_ID_MAX_LENGTH;
+    // SAFETY: the handle is ours alone, open during the call and closed by
+    // its owner, and `length` is the size of `id`, both live meanwhile.
+    let read = unsafe {
+        let process: Owned<HANDLE> =
+            Owned::new(OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, process).ok()?);
+        GetApplicationUserModelId(*process, &raw mut length, Some(PWSTR(id.as_mut_ptr())))
+    };
+    if read != ERROR_SUCCESS {
+        return None;
+    }
+    // The length counts the zero that ends the text.
+    let end = usize::try_from(length).ok()?.checked_sub(1)?;
+    String::from_utf16(id.get(..end)?).ok()
+}
+
 /// The `form` of the name of `item`, `None` when it has none.
 fn name_of(item: &IShellItem, form: SIGDN) -> Option<String> {
     // SAFETY: `item` is a live interface; the text it gives is ours to free,
@@ -117,6 +164,25 @@ mod tests {
         let packaged = Path::new(r"shell:AppsFolder\Vendor.Music_abc123!Music");
         assert_eq!(id_of(packaged), Some("Vendor.Music_abc123!Music"));
         assert_eq!(id_of(Path::new(r"C:\Menu\Notes.lnk")), None);
+    }
+
+    #[test]
+    fn a_program_without_a_package_has_no_menu_name() {
+        assert_eq!(id_of_process(std::process::id()), None);
+        assert_eq!(menu_name(std::process::id()), None);
+        // No process has this number.
+        assert_eq!(menu_name(u32::MAX), None);
+    }
+
+    /// The name read from an ID is the one listed: what a window is compared
+    /// with. A Windows with no Store lists none.
+    #[test]
+    fn an_id_gives_back_the_name_the_menu_shows() {
+        let _apartment = Apartment::init(COINIT_APARTMENTTHREADED).expect("COM started");
+        for app in apps().expect("the applications folder is read") {
+            let id = id_of(&app.shortcut).expect("an ID");
+            assert_eq!(name_of_id(id).as_ref(), Some(&app.name), "{id}");
+        }
     }
 
     /// A Windows with no Store, a server's, lists none.

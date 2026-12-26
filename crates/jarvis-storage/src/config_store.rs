@@ -14,8 +14,8 @@ use std::path::{Component, Path, PathBuf};
 
 use jarvis_protocol::{
     CoreSettings, ModelProfileId, ModelsFolder, ModelsPath, OnboardingProgress, PluginId,
-    PluginStore, ProfileStore, RecordedSettings, SecretValues, SettingDecl, SettingValue,
-    SettingsStore, ShortcutAction, StoreError, Theme,
+    PluginStore, PreviousModelsFolder, ProfileStore, RecordedSettings, SecretValues, SettingDecl,
+    SettingValue, SettingsStore, ShortcutAction, StoreError, Theme,
 };
 use parking_lot::Mutex;
 use serde::Serialize;
@@ -94,12 +94,16 @@ impl ConfigStore {
 
 /// `custom` rewritten under `destination` when it sits inside `previous`:
 /// the path of the same file relative to the old models folder.
-fn rewritten_custom_model(previous: &Path, custom: &str, destination: &Path) -> Option<String> {
+fn rewritten_custom_model(
+    previous: &PreviousModelsFolder,
+    custom: &str,
+    destination: &ModelsPath,
+) -> Option<String> {
     let custom = Path::new(custom);
     if !custom.is_absolute() {
         return None;
     }
-    let folder = names(previous);
+    let folder = names(previous.path());
     let path = names(custom);
     if path.len() <= folder.len() || !path.starts_with(&folder) {
         return None;
@@ -111,7 +115,8 @@ fn rewritten_custom_model(previous: &Path, custom: &str, destination: &Path) -> 
     {
         return None;
     }
-    Some(destination.join(suffix).to_string_lossy().into_owned())
+    let rewritten = destination.path().join(suffix);
+    Some(rewritten.to_string_lossy().into_owned())
 }
 
 /// Each component of `path`, folded by the Unicode canonical caseless
@@ -257,7 +262,7 @@ impl SettingsStore for ConfigStore {
         &self,
         folder: Option<&ModelsFolder>,
         destination: &ModelsPath,
-        previous: Option<&ModelsPath>,
+        previous: Option<&PreviousModelsFolder>,
     ) -> Result<(), StoreError> {
         self.record(|document, file| {
             match folder {
@@ -282,8 +287,7 @@ impl SettingsStore for ConfigStore {
             }
             if let Some(previous) = previous
                 && let Some(custom) = &file.custom_model
-                && let Some(rewritten) =
-                    rewritten_custom_model(previous.path(), custom, destination.path())
+                && let Some(rewritten) = rewritten_custom_model(previous, custom, destination)
             {
                 edit::set_value(
                     document.as_table_mut(),
@@ -294,7 +298,10 @@ impl SettingsStore for ConfigStore {
         })
     }
 
-    fn clear_previous_models_folder(&self, previous: &ModelsPath) -> Result<(), StoreError> {
+    fn clear_previous_models_folder(
+        &self,
+        previous: &PreviousModelsFolder,
+    ) -> Result<(), StoreError> {
         self.record(|document, file| {
             if file.previous_models_folder.as_ref() == Some(previous) {
                 document.as_table_mut().remove("previousModelsFolder");

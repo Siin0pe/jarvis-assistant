@@ -141,7 +141,7 @@ cargo run --release -p jarvis-bench -- stt --engine transducer --model <models>/
 
 The tests (`cargo nextest run` or `cargo test`) also regenerate the TypeScript bindings of the protocol and the HUD's JSON fixtures ([ADR-0006](decisions/ADR-0006-typescript-bindings-ts-rs.md)). Commit the regenerated files with the Rust change.
 
-To start, the app needs a model ([ADR-0022](decisions/ADR-0022-composition-root.md)): llama-server, a profile in `config.toml` and its model file in `<data>/models/`; the start error names what is missing. In development, point to llama-server with `JARVIS_LLAMA_SERVER` (a release ships it next to the executable), and describe the profile in `%LOCALAPPDATA%\Jarvis\config.toml`:
+To answer, the app needs llama-server and a model ([ADR-0022](decisions/ADR-0022-composition-root.md)); the start error names what is missing. In development, point to llama-server with `JARVIS_LLAMA_SERVER` (the Windows installer ships it next to the executable). With no profile in `config.toml`, the catalogue of `models.lock` applies and the first start downloads the model ([ADR-0071](decisions/ADR-0071-profiles-by-card-memory.md)). To use another model, describe its profile in `%LOCALAPPDATA%\Jarvis\config.toml` and put its file in `<data>/models/`; the profiles written there replace the catalogue:
 
 ```toml
 [[profiles]]
@@ -222,7 +222,7 @@ cargo run -p jarvis-models -- fetch                     # all but the language m
 cargo run -p jarvis-models -- fetch silero-vad-v6 nemotron-3.5-asr-streaming-1120ms-int8 --dest /path/to/models
 ```
 
-Each model goes to `<dest>/<id>/`; a sherpa-onnx archive is unpacked there without its top folder. A model already present is checked and kept; a download cut short is kept and resumes on the next run; a file longer than the manifest says, or with another SHA-256, is refused and deleted, and a resume that fails starts the file over once. Redirects to plain `http` are refused. A download fails after 30 s without connecting or 60 s without a byte received, with no limit on its whole length; it is not tried again by itself: the error names the file, and the next run resumes it. `--manifest <file>` reads another manifest than the one built into the tool. To add a model, take its SHA-256 from the publisher when it gives one (the Hugging Face API's LFS `oid`, a GitHub release asset's `digest`), otherwise from a download, and pin a Hugging Face address to a commit.
+Each model goes to `<dest>/<id>/`; a sherpa-onnx archive is unpacked there without its top folder. A model already present is checked and kept; a download cut short is kept and resumes on the next run; a file longer than the manifest says, or with another SHA-256, is refused and deleted, and a resume that fails starts the file over once. Redirects to plain `http` are refused. A download fails after 30 s without connecting or 60 s without a byte received, with no limit on its whole length; it is not tried again by itself: the error names the file, and the next run resumes it. To add a model, take its SHA-256 from the publisher when it gives one (the Hugging Face API's LFS `oid`, a GitHub release asset's `digest`), otherwise from a download, and pin a Hugging Face address to a commit; `jarvis-models`' tests refuse a list that breaks its rules, and the tool itself reads only the manifest built into it.
 
 ## Continuous integration
 

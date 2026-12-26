@@ -160,12 +160,12 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: var(--space-6);
+    gap: var(--space-4);
     max-width: 210px;
     text-align: center;
   }
   .title {
-    font-size: var(--text-subtitle);
+    font-size: var(--text-heading);
     font-weight: var(--weight-light);
     line-height: var(--leading-title);
     color: var(--color-text);
@@ -180,7 +180,7 @@
     -webkit-line-clamp: 2;
     line-clamp: 2;
     overflow: hidden;
-    font-size: var(--text-caption);
+    font-size: var(--text-small);
     color: var(--color-text-muted);
   }
 </style>

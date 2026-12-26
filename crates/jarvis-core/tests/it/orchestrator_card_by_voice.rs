@@ -34,6 +34,47 @@ async fn words_over_the_question_answer_its_card() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn an_agreement_after_the_question_accepts_its_card() {
+    for words in [
+        "D'accord.",
+        "Ok.",
+        "Euh, d'accord, merci.",
+        "All right.",
+        "Supprime-le.",
+        "Supprime.",
+        "D'accord, supprime-le.",
+    ] {
+        let mut s = Asked::start(true).await;
+        s.sounds(500).await;
+        s.clock.advance(1_000);
+        s.is_silent().await;
+        // Past the time a request is heard, its answer still is.
+        after(50_000).await;
+        s.hears(said_at(words, 1_600)).await;
+        s.accepted();
+        let turn_id = s.turn_id.clone();
+        assert!(!ended(&s.seen(), &turn_id), "{words}: the turn goes on");
+
+        // Typed, nothing is his echo.
+        let s = Asked::start(true).await;
+        let typed = Command::TurnSubmit { text: words.into() };
+        s.takes(typed).await;
+        s.accepted();
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_agreement_that_names_another_step_is_a_request() {
+    let mut s = Asked::start(true).await;
+    s.sounds(500).await;
+    s.is_silent().await;
+    s.hears(said("D'accord, envoie-le.", Lang::Fr)).await;
+    assert_eq!(s.cards.decided(), []);
+    let turn_id = s.turn_id.clone();
+    assert!(ended(&s.seen(), &turn_id), "the model reads it");
+}
+
+#[tokio::test(start_paused = true)]
 async fn the_question_said_opens_a_window_for_its_answer() {
     let s = Asked::start(true).await;
     // Its end is reported while the turn waits.

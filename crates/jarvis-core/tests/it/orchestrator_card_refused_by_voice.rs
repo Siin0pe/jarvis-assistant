@@ -4,7 +4,7 @@ use crate::support::asked;
 use crate::support::orchestrator as support;
 use crate::support::time;
 
-use asked::{Asked, ended, plan};
+use asked::{Asked, ended, plan, said_at};
 use jarvis_protocol::{
     Command, CommandOutcome, Event, Lang, PermissionRequest, ToolPlan, VoiceEvent,
 };
@@ -86,17 +86,32 @@ async fn a_refusal_typed_closes_the_card_too() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn the_verb_of_the_step_alone_decides_nothing() {
+async fn an_agreement_with_a_reserve_or_over_his_voice_decides_nothing() {
     // What the microphone may keep of Jarvis's own question.
-    for words in ["Supprime.", "Supprime le…", "Supprime-le.", "D'accord."] {
+    for (words, over) in [
+        ("Supprime.", true),
+        ("Supprime le…", true),
+        ("Supprime-le.", true),
+        ("D'accord.", true),
+        ("Ok.", true),
+        ("D'accord, attends.", false),
+        ("Ok Jarvis.", false),
+        ("Attends, supprime-le.", false),
+    ] {
         let mut s = Asked::start(true).await;
         s.sounds(500).await;
-        s.hears(VoiceEvent::BargeIn).await;
-        s.hears(said(words, Lang::Fr)).await;
+        s.clock.advance(1_000);
+        if over {
+            s.hears(VoiceEvent::BargeIn).await;
+        } else {
+            s.is_silent().await;
+        }
+        s.hears(said_at(words, if over { 999 } else { 3_000 }))
+            .await;
         assert_eq!(s.cards.decided(), [], "{words}");
         let turn_id = s.turn_id.clone();
         assert!(!ended(&s.seen(), &turn_id), "{words}: the card waits");
-        s.hears(said("Oui, supprime-le.", Lang::Fr)).await;
+        s.hears(said_at("Oui, supprime-le.", 3_500)).await;
         s.accepted();
     }
 }

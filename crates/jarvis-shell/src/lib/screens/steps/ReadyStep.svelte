@@ -105,7 +105,7 @@
   }
 
   .row {
-    padding: var(--space-10) 0;
+    padding: var(--space-8) 0;
     border-top: var(--stroke-hairline) solid var(--color-line-faint);
   }
 
@@ -134,7 +134,7 @@
   }
 
   .plus {
-    font-size: var(--text-caption);
+    font-size: var(--text-small);
     color: var(--color-text-muted);
   }
 
@@ -151,7 +151,7 @@
 
   .note {
     margin: var(--space-12) 0 0;
-    font-size: var(--text-caption);
+    font-size: var(--text-small);
     line-height: var(--leading-list);
     color: var(--color-text-muted);
   }

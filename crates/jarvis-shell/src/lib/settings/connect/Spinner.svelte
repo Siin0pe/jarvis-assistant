@@ -15,7 +15,7 @@
   .wait {
     display: flex;
     align-items: center;
-    gap: var(--space-14);
+    gap: var(--space-12);
   }
 
   p {

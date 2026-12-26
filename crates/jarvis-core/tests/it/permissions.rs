@@ -94,7 +94,7 @@ async fn non_runs_nothing() {
     });
     let plan = next_card(&mut s.events).await;
     // Said by its name, and asked: a card waits for the answer.
-    assert_eq!(plan.announcement, "Je vais supprimer a.txt, d'accord ?");
+    assert_eq!(plan.announcement, "Je vais supprimer a.txt, je le fais ?");
     assert_eq!(plan.calls[0].summary, "Supprimer /real/a.txt");
     // Nothing from outside was read before this step.
     assert_eq!(plan.untrusted_sources, Vec::<String>::new());
@@ -255,21 +255,14 @@ async fn settings_are_updated_on_the_current_revision_only() {
     else {
         panic!("no settings");
     };
-    // « Demander » on one value is refused: it covers a whole tool.
-    let on_a_value = PermissionSettings {
-        rules: vec![PermissionRule {
-            tool: "files.delete".to_owned(),
-            argument: Some("/path".to_owned()),
-            pattern: Some("/real/*".to_owned()),
-            effect: Decision::Ask,
-        }],
+    // A rule that names no tool is refused.
+    let no_tool = PermissionSettings {
+        rules: vec![whole(" files.delete", Decision::Deny)],
         ..settings.clone()
     };
     assert!(matches!(
         s.gate
-            .try_handle(Command::PermissionUpdate {
-                settings: on_a_value
-            })
+            .try_handle(Command::PermissionUpdate { settings: no_tool })
             .await
             .unwrap(),
         CommandOutcome::Rejected {
@@ -337,8 +330,6 @@ async fn a_forbidden_folder_is_refused_without_a_question_whatever_the_rules() {
     // refused, and no card waits for an answer (ADR-0028).
     let allow = PermissionRule {
         tool: "files.read".to_owned(),
-        argument: None,
-        pattern: None,
         effect: Decision::Allow,
     };
     let s = setup_with(
@@ -430,29 +421,6 @@ async fn the_settings_name_the_data_folder_apart_canonical() {
 async fn other_commands_are_given_back() {
     let s = setup(Vec::new(), settings()).await;
     assert!(s.gate.try_handle(Command::SpeechStop).await.is_err());
-}
-
-#[tokio::test]
-async fn a_rule_that_is_not_a_valid_glob_is_refused() {
-    let s = setup(Vec::new(), settings()).await;
-    let bad = PermissionSettings {
-        rules: vec![PermissionRule {
-            tool: "files.read".to_owned(),
-            argument: Some("/path".to_owned()),
-            pattern: Some("[unclosed".to_owned()),
-            effect: Decision::Allow,
-        }],
-        ..settings()
-    };
-    assert!(matches!(
-        s.gate
-            .try_handle(Command::PermissionUpdate { settings: bad })
-            .await
-            .unwrap(),
-        CommandOutcome::Rejected {
-            error: CommandError::InvalidArgument { .. }
-        }
-    ));
 }
 
 #[tokio::test]

@@ -10,7 +10,8 @@ use std::time::Instant;
 use jarvis_protocol::{
     Command, CommandError, CommandOutcome, Event, ModelsFolder, ModelsFolderCheck,
     ModelsFolderCopy, ModelsFolderFailure, ModelsFolderInfo, ModelsFolderMove,
-    ModelsFolderProgress, ModelsFolderState, ModelsPath, ModelsRelocation, SettingsStore,
+    ModelsFolderProgress, ModelsFolderState, ModelsPath, ModelsRelocation, PreviousModelsFolder,
+    SettingsStore,
 };
 use parking_lot::Mutex;
 use tokio::task::JoinHandle;
@@ -46,7 +47,7 @@ struct Inner {
     gate: Arc<ModelsMoveGate>,
     /// The previous models folder `config.toml` still names, until the
     /// start's cleanup removes it.
-    previous: Mutex<Option<ModelsPath>>,
+    previous: Mutex<Option<PreviousModelsFolder>>,
     state: Mutex<State>,
     /// Held while the previous folder is cleaned: a move back into it would
     /// have its files deleted.
@@ -78,7 +79,7 @@ impl ModelsFolderService {
         store: Arc<dyn SettingsStore>,
         location: Arc<dyn ModelsRelocation>,
         installer: Arc<ModelInstaller>,
-        previous: Option<ModelsPath>,
+        previous: Option<PreviousModelsFolder>,
     ) -> Self {
         Self {
             inner: Arc::new(Inner {
@@ -127,7 +128,7 @@ impl ModelsFolderService {
         let Some(previous) = previous else {
             return;
         };
-        match self.inner.location.cleanup(&previous.text()).await {
+        match self.inner.location.cleanup(&previous).await {
             Ok(()) => {
                 let store = Arc::clone(&self.inner.store);
                 let written = tokio::task::spawn_blocking(move || {
@@ -258,11 +259,10 @@ impl ModelsFolderService {
             self.publish(&state);
         }
         let service = self.clone();
-        let old_folder = info.folder;
         let destination = destination.folder;
         tokio::spawn(async move {
             service
-                .run_move(id, cancel, folder, old_folder, destination)
+                .run_move(id, cancel, folder, info, destination)
                 .await;
         });
         CommandOutcome::Accepted
@@ -273,7 +273,7 @@ impl ModelsFolderService {
         id: u64,
         cancel: CancellationToken,
         folder: Option<String>,
-        old_folder: String,
+        current: ModelsFolderInfo,
         destination: String,
     ) {
         self.inner.installer.pause_for_move().await;
@@ -328,7 +328,7 @@ impl ModelsFolderService {
                     self.finish_cancelled(id).await;
                     return;
                 }
-                self.commit_move(id, folder.as_deref(), &old_folder, moved, copied)
+                self.commit_move(id, folder.as_deref(), &current, moved, copied)
                     .await;
             }
         }
@@ -338,7 +338,7 @@ impl ModelsFolderService {
         &self,
         id: u64,
         chosen: Option<&str>,
-        old_folder: &str,
+        current: &ModelsFolderInfo,
         moved: String,
         copied: bool,
     ) {
@@ -363,10 +363,10 @@ impl ModelsFolderService {
             }
         };
         let previous = if copied {
-            match ModelsPath::parse(old_folder) {
+            match PreviousModelsFolder::parse(&current.folder) {
                 Ok(path) => Some(path),
                 Err(reason) => {
-                    tracing::error!(%reason, path = %old_folder, "the old folder path cannot be recorded");
+                    tracing::error!(%reason, path = %current.folder, "the old folder path cannot be recorded");
                     self.finish_failed(id, ModelsFolderFailure::Other).await;
                     return;
                 }

@@ -1,7 +1,8 @@
 //! What the shortcuts' modules share: the system's global shortcuts as a
-//! trait, what a press runs, and where its command goes. A leaf: the
-//! service, its bindings, the plugin, the queue and the fake import it, and
-//! it imports only the keys (docs/rules/code.md, « Split by dependency too »).
+//! trait, whether a session has them, what a press runs, and where its
+//! command goes. A leaf: the service, its bindings, the plugin, the sessions,
+//! the queue and the fake import it, and it imports only the keys
+//! (docs/rules/code.md, « Split by dependency too »).
 
 use std::sync::Arc;
 
@@ -46,4 +47,11 @@ impl<T: GlobalKeys + ?Sized> GlobalKeys for Arc<T> {
     fn unregister(&self, keys: Keys) -> anyhow::Result<()> {
         (**self).unregister(keys)
     }
+}
+
+/// Whether a session gives global shortcuts, one implementation per system:
+/// `linux`, or `other`.
+pub(super) trait SessionKeys {
+    /// Why this session has no global shortcut, `None` when it has them.
+    fn unavailable() -> Option<&'static str>;
 }
