@@ -482,15 +482,13 @@ async fn a_request_after_an_attached_file_is_told_to_open_it_again() {
         },
         ..thanks()
     };
-    let deleted = past(plain("Supprime-la"), &[("files.delete", REAL)]);
-    let searched = past(plain("Il y en a d'autres ?"), &[("files.search", REAL)]);
+    let edited = past(plain("Recadre-la"), &[("files.write", REAL)]);
     for (history, sees, told) in [
         (vec![shown()], true, true),
         (vec![shown()], false, false),
         (vec![shown(), thanks(), notice, thanks()], true, true),
         (vec![shown(), thanks(), thanks(), thanks()], true, false),
-        (vec![shown(), searched], true, true),
-        (vec![shown(), deleted], true, false),
+        (vec![shown(), edited], true, true),
         // Never attached.
         (vec![past(plain("Regarde"), &[look])], true, false),
         (vec![past(attached(PHOTO), &[])], true, false),
@@ -500,10 +498,7 @@ async fn a_request_after_an_attached_file_is_told_to_open_it_again() {
             (attached(NOTES), false),
         ] {
             let model = fakes::model(vec![says(&["Bleu."])]);
-            let gate = Arc::new(FakeGate {
-                reads: vec!["files.search".to_owned()],
-                ..opening()
-            });
+            let gate = Arc::new(opening());
             let mut context = with_files("", &[NOTES]);
             context.turn.input = request;
             context.history = history.iter().cloned().map(Arc::new).collect();

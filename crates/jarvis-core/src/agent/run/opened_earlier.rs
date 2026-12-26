@@ -45,7 +45,8 @@ pub(super) fn remind(
 }
 
 /// The files the user attached that a call of the last [`EXCHANGES`] opened,
-/// the newest first, less those changed, moved or deleted since.
+/// the newest first. One deleted since stays: opening it again fails and says
+/// so, where an answer from memory would not.
 fn opened(gate: &dyn PlanGate, context: &TurnContext) -> Vec<String> {
     let history = &context.history;
     // By its name: the gate gives a call the real path of the file, which is
@@ -58,21 +59,18 @@ fn opened(gate: &dyn PlanGate, context: &TurnContext) -> Vec<String> {
             .any(|given| file_name(given).eq_ignore_ascii_case(file_name(path)))
     };
     let mut found: Vec<String> = Vec::new();
-    let mut changed: Vec<String> = Vec::new();
     let exchanges = history
         .iter()
         .rev()
         .filter(|turn| !matches!(turn.input, UserInput::Notice { .. }));
     for turn in exchanges.take(EXCHANGES) {
         let turn: &Turn = turn;
-        for call in turn.tool_calls.iter().rev().filter(|call| ran(call, turn)) {
-            if let Some(path) = gate.reads_file(call) {
-                let gone = changed.iter().any(|what| what.contains(file_name(&path)));
-                if !gone && attached(&path) && !found.contains(&path) {
-                    found.push(path);
-                }
-            } else if !gate.changes_nothing(call) {
-                changed.push(call.arguments.to_string());
+        for call in turn.tool_calls.iter().filter(|call| ran(call, turn)) {
+            if let Some(path) = gate.reads_file(call)
+                && attached(&path)
+                && !found.contains(&path)
+            {
+                found.push(path);
             }
         }
     }
