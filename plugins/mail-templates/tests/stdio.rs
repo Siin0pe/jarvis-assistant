@@ -127,7 +127,7 @@ async fn a_template_is_kept_listed_filled_and_its_missing_fields_named() {
         "{filled}"
     );
     assert!(
-        filled.contains("send tool of the user's mail connection"),
+        filled.contains("send tool of the user's mail (mail.send"),
         "{filled}"
     );
 
