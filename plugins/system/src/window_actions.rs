@@ -190,6 +190,7 @@ mod tests {
         Window {
             id,
             app: AppName::Program(SECRET_APP.to_owned()),
+            described: None,
             program: program.to_owned(),
             title: SECRET_TITLE.to_owned(),
             place,

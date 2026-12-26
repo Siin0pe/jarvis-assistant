@@ -7,6 +7,9 @@ pub struct Window {
     pub id: usize,
     /// The application it belongs to.
     pub app: AppName,
+    /// What its program says of itself, only when the menu names the
+    /// application otherwise (« Windows Terminal Host » for « Terminal »).
+    pub described: Option<String>,
     /// The name of its program's file, without extension; empty where the
     /// system does not say it.
     pub program: String,

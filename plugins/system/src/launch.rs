@@ -220,6 +220,7 @@ mod tests {
         let window = |app: &str| Window {
             id: 1,
             app: AppName::Program(app.to_owned()),
+            described: None,
             program: app.to_owned(),
             title: "A title".to_owned(),
             place: Place::Minimized,
@@ -279,6 +280,7 @@ mod tests {
         let window = |id| Window {
             id,
             app: AppName::Program("Music".to_owned()),
+            described: None,
             program: "music".to_owned(),
             title: "A title".to_owned(),
             place: Place::Minimized,

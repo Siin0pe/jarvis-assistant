@@ -20,12 +20,15 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::sync_channel;
 use std::time::{Duration, Instant};
 
+use windows::Win32::System::Com::COINIT_APARTMENTTHREADED;
 use winsafe::{
-    AttachThreadInput, EnumWindows, GetCurrentThreadId, HPROCESS, HVERSIONINFO, HWND, HwKbMouse,
-    HwndPlace, MOUSEINPUT, POINT, SIZE, SendInput, SysResult, co,
+    AllowSetForegroundWindow, AttachThreadInput, EnumWindows, GetCurrentThreadId, HPROCESS,
+    HVERSIONINFO, HWND, HwKbMouse, HwndPlace, MOUSEINPUT, POINT, SIZE, SendInput, SysResult, co,
 };
 
 use self::handles::{FRONT_POLL, FRONT_WAIT, Looks, area_of, handle_of};
+use super::apartment::Apartment;
+use super::store;
 use crate::contract::WindowManager;
 use crate::error::DesktopError;
 use crate::window::{AppName, Arrangement, CloseOutcome, Place, RaiseOutcome, Window};
@@ -43,6 +46,9 @@ pub(crate) struct SystemWindows;
 
 impl WindowManager for SystemWindows {
     fn windows(&self) -> Result<Vec<Window>, DesktopError> {
+        // Held for the whole list, so that each name of the menu does not
+        // start COM again. Without it, a window has its program's name.
+        let _apartment = Apartment::init(COINIT_APARTMENTTHREADED);
         let mut windows = Vec::new();
         // From the front to the back. Stopping at the bound is reported as an
         // error, and is none.
@@ -166,12 +172,27 @@ fn ask_front(id: usize, deadline: Instant) {
         SIZE::default(),
         co::SWP::ASYNCWINDOWPOS | co::SWP::NOMOVE | co::SWP::NOSIZE,
     );
-    let _last_input: SysResult<u32> = SendInput(&[HwKbMouse::Mouse(MOUSEINPUT::default())]);
+    take_last_input();
     if handle.SetForegroundWindow() {
         return;
     }
     let _attached = Attached::to_foreground();
     let _allowed: bool = handle.SetForegroundWindow();
+}
+
+/// Makes this process the last to have had an input, with a mouse event that
+/// moves and clicks nothing: what Windows asks of one that takes the front.
+/// Refused while a program run as administrator is in front.
+fn take_last_input() {
+    let _sent: SysResult<u32> = SendInput(&[HwKbMouse::Mouse(MOUSEINPUT::default())]);
+}
+
+/// Lets the application about to be opened come to the front, whichever
+/// process starts it, until the user's next input. Left behind when Windows
+/// refuses: it opens all the same.
+pub(super) fn let_the_next_one_in_front() {
+    take_last_input();
+    let _allowed: SysResult<()> = AllowSetForegroundWindow(None);
 }
 
 /// Whether the window numbered `id` is still open, minimized or not. A window
@@ -200,25 +221,47 @@ fn shown(handle: &HWND) -> Option<Window> {
     if title.trim().is_empty() {
         return None;
     }
-    let image = image_of(handle);
+    let (_, process) = handle.GetWindowThreadProcessId();
+    let image = image_of(process);
     let program = image
         .as_deref()
         .and_then(|image| Path::new(image).file_stem())
         .map_or_default(|stem| stem.to_string_lossy().into_owned());
-    let app = if program.is_empty() || program == STORE_FRAME {
-        AppName::Title(name_in(&title).to_owned())
-    } else {
-        let described = image.as_deref().and_then(description);
-        AppName::Program(described.unwrap_or_else(|| program.clone()))
-    };
+    let described = image.as_deref().and_then(description);
+    let (app, described) = named(&program, &title, store::menu_name(process), described);
     Some(Window {
         id: handle.ptr().addr(),
         app,
+        described,
         program,
         title,
         place: place(handle),
         pinned: handle.style_ex().has(co::WS_EX::TOPMOST),
     })
+}
+
+/// What the application of a window is called, and what its program says of
+/// itself when that differs. The menu's name wins, as it is the one the user
+/// reads; then what the program says, then its file's name.
+fn named(
+    program: &str,
+    title: &str,
+    menu: Option<String>,
+    described: Option<String>,
+) -> (AppName, Option<String>) {
+    if program.is_empty() || program == STORE_FRAME {
+        return (AppName::Title(name_in(title).to_owned()), None);
+    }
+    match menu {
+        Some(menu) => {
+            let described = described.filter(|described| *described != menu);
+            (AppName::Program(menu), described)
+        }
+        None => (
+            AppName::Program(described.unwrap_or_else(|| program.to_owned())),
+            None,
+        ),
+    }
 }
 
 /// The name an application writes at the end of its `title`, after what it
@@ -249,10 +292,9 @@ fn place(handle: &HWND) -> Place {
     }
 }
 
-/// The path of the program that owns the window, `None` when the system
+/// The path of the program that `process` runs, `None` when the system
 /// refuses to say.
-fn image_of(handle: &HWND) -> Option<String> {
-    let (_, process) = handle.GetWindowThreadProcessId();
+fn image_of(process: u32) -> Option<String> {
     HPROCESS::OpenProcess(co::PROCESS::QUERY_LIMITED_INFORMATION, false, process)
         .ok()?
         .QueryFullProcessImageName(co::PROCESS_NAME::WIN32)
@@ -308,6 +350,30 @@ mod tests {
         assert_eq!(name_in("Calculator"), "Calculator");
     }
 
+    /// Paint's program calls itself « mspaint.exe » (JAR-648).
+    #[test]
+    fn a_window_has_the_menu_s_name_then_its_program_s() {
+        let text = |name: &str| Some(name.to_owned());
+        let program = |name: &str| AppName::Program(name.to_owned());
+        assert_eq!(
+            named("mspaint", "A", text("Paint"), text("mspaint.exe")),
+            (program("Paint"), text("mspaint.exe"))
+        );
+        assert_eq!(
+            named("notes", "A", text("Notes"), text("Notes")),
+            (program("Notes"), None)
+        );
+        assert_eq!(
+            named("nova", "A", None, text("Nova Browser")),
+            (program("Nova Browser"), None)
+        );
+        assert_eq!(named("nova", "A", None, None), (program("nova"), None));
+        assert_eq!(
+            named(STORE_FRAME, "Calculator", None, text("Frame Host")),
+            (AppName::Title("Calculator".to_owned()), None)
+        );
+    }
+
     #[test]
     fn a_program_is_named_by_its_own_description() {
         let system = known_folders::get_known_folder_path(known_folders::KnownFolder::System)
@@ -352,6 +418,7 @@ mod tests {
         let closed = Window {
             id: usize::MAX,
             app: AppName::Program("Notes".to_owned()),
+            described: None,
             program: "notes".to_owned(),
             title: "Notes".to_owned(),
             place: Place::Minimized,
