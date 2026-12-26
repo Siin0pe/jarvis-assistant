@@ -26,6 +26,11 @@ const PIXELS_MAX: u32 = 1_280 * 32 * 32;
 /// hundred KiB may hold more, beside a model that fills the machine.
 const DECODED_MAX_BYTES: u64 = 256 * 1024 * 1024;
 
+/// The widest image opened (proposed): a JPEG's own limit. The library brings
+/// the height down first, at 16 bytes a pixel: a line of 200 million pixels, a
+/// PNG of 200 KB, would take 3 GB there.
+const WIDTH_MAX: u32 = 65_535;
+
 /// An image for the model.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Picture {
@@ -48,7 +53,7 @@ const PNG_MAX_BYTES: usize = 1024 * 1024;
 /// # Errors
 ///
 /// [`FilesError::NotShown`] for another kind of image,
-/// [`FilesError::TooManyPixels`] past [`DECODED_MAX_BYTES`],
+/// [`FilesError::TooManyPixels`] past [`DECODED_MAX_BYTES`] or [`WIDTH_MAX`],
 /// [`FilesError::Damaged`] for one that cannot be decoded, and
 /// [`FilesError::NotText`] when it is no image at all.
 pub(crate) fn picture(path: &Path, bytes: Vec<u8>) -> Result<Picture, FilesError> {
@@ -90,6 +95,7 @@ pub(crate) fn picture(path: &Path, bytes: Vec<u8>) -> Result<Picture, FilesError
 fn decoded(bytes: Vec<u8>, format: ImageFormat) -> ImageResult<DynamicImage> {
     let mut limits = Limits::default();
     limits.max_alloc = Some(DECODED_MAX_BYTES);
+    limits.max_image_width = Some(WIDTH_MAX);
     let mut reader = ImageReader::with_format(Cursor::new(bytes), format);
     reader.limits(limits.clone());
     let mut decoder = reader.into_decoder()?;
@@ -224,23 +230,28 @@ mod tests {
     /// little past the bound, and within the library's own.
     #[test]
     fn a_small_file_that_claims_a_huge_image_is_refused() {
-        let claims = |side: u32| {
+        let claims = |width: u32, height: u32| {
             let mut png = file(&plain(1, 1, [0; 3]), ImageFormat::Png);
-            png[16..20].copy_from_slice(&side.to_be_bytes());
-            png[20..24].copy_from_slice(&side.to_be_bytes());
+            png[16..20].copy_from_slice(&width.to_be_bytes());
+            png[20..24].copy_from_slice(&height.to_be_bytes());
             // The header's checksum, computed over the new size.
             let sum = crc(&png[12..29]).to_be_bytes();
             png[29..33].copy_from_slice(&sum);
             picture(Path::new("photo"), png).expect_err("refused")
         };
-        for side in [9_500, 24_000] {
+        for (width, height) in [(9_500, 9_500), (24_000, 24_000), (WIDTH_MAX + 1, 1)] {
             assert!(
-                matches!(claims(side), FilesError::TooManyPixels(_)),
-                "{side}"
+                matches!(claims(width, height), FilesError::TooManyPixels(_)),
+                "{width} x {height}"
             );
         }
-        // Within the bound, only its missing pixels are wrong.
-        assert!(matches!(claims(9_400), FilesError::Damaged { .. }));
+        // Within the bounds, only its missing pixels are wrong.
+        for (width, height) in [(9_400, 9_400), (WIDTH_MAX, 1)] {
+            assert!(
+                matches!(claims(width, height), FilesError::Damaged { .. }),
+                "{width} x {height}"
+            );
+        }
     }
 
     /// The checksum of a PNG chunk (CRC-32, PNG specification annex D).

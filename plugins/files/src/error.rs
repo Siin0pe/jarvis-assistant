@@ -39,8 +39,8 @@ pub enum FilesError {
     },
     /// An image of a kind the model is not given.
     #[error(
-        "{path:?} is an image of the kind {kind}, which cannot be shown: only PNG, JPEG, WebP \
-         and BMP can. The user can save it as one of them"
+        "you do not see {path:?}: it is an image of the kind {kind}, and only PNG, JPEG, WebP and \
+         BMP can be opened. The user can save it as one of them"
     )]
     NotShown {
         /// The file.
