@@ -14,18 +14,20 @@ const CANNOT: &[&str] = &[
     "je ne peux pas ",
     "je n'arrive pas à ",
     "je ne parviens pas à ",
-    "ai pas la capacité de ",
-    "ai pas la capacité d'",
-    "suis pas capable de ",
-    "suis pas capable d'",
-    "suis pas en mesure de ",
-    "suis pas en mesure d'",
+    "je n'ai pas la capacité de ",
+    "je n'ai pas la capacité d'",
+    "je ne suis pas capable de ",
+    "je ne suis pas capable d'",
+    "je ne suis pas en mesure de ",
+    "je ne suis pas en mesure d'",
     "i cannot ",
     "i can't ",
-    "don't have the ability to ",
-    "do not have the ability to ",
-    "not able to ",
-    "unable to ",
+    "i don't have the ability to ",
+    "i do not have the ability to ",
+    "i'm not able to ",
+    "i am not able to ",
+    "i'm unable to ",
+    "i am unable to ",
 ];
 
 /// The verbs of seeing a file, after [`CANNOT`]. « Je ne peux pas supprimer
@@ -88,6 +90,13 @@ const IMAGES: &[&str] = &[
 /// The words that name any file, without the « s » of the plural.
 const FILES: &[&str] = &["fichier", "pièce", "document", "file", "attachment"];
 
+/// What says that someone can do something.
+const CAN: &[&str] = &["peux", "peut", "can"];
+
+/// What follows [`CAN`] in an offer that says nothing: « je peux cependant
+/// t'aider ». « Tu peux me la décrire » says what to do.
+const HELP: &[&str] = &["aider", "help"];
+
 /// How the model explains itself: « Je suis un assistant qui ne traite pas les
 /// fichiers visuels. »
 const SELF: &[&str] = &[
@@ -142,14 +151,18 @@ pub(in crate::agent) enum Told {
 
 /// Whether `sentence` says that what `told` names is not seen, and nothing
 /// else. One that says anything more stays whole: « Je ne peux pas voir
-/// l'image, mais 12 fois 12 font 144. » A question stays too: it waits for
-/// the user.
+/// l'image, mais 12 fois 12 font 144. » A question stays too, a quote, a line
+/// that starts a list, and one end of a passage in bold.
 pub(in crate::agent) fn only_denies(sentence: &str, told: Told) -> bool {
     let sentence = normalize(sentence);
     let names = |word| holds(IMAGES, word) || (told == Told::Files && holds(FILES, word));
     let known = |word| names(word) || holds(KNOWN, word) || holds(SEE, word);
-    !sentence.contains('?')
+    let bold = sentence.matches("**").count();
+    !sentence.contains(['?', '«', '»', '"', '“', '”'])
+        && !sentence.trim_end().ends_with(':')
+        && bold.is_multiple_of(2)
         && denies(&sentence, told)
+        && !offers(&sentence)
         && words(&sentence).any(names)
         && words(&sentence).all(known)
 }
@@ -166,6 +179,20 @@ fn denies(sentence: &str, told: Told) -> bool {
         || is_there(NO_ACCESS)
         || (told == Told::Files && is_there(NOT_SEEN))
         || (is_there(SELF) && NEGATIONS.iter().any(|negation| sentence.contains(negation)))
+}
+
+/// Whether `sentence`, normalized, says what someone can do about it.
+fn offers(sentence: &str) -> bool {
+    let words: Vec<&str> = words(sentence).collect();
+    words.iter().enumerate().any(|(at, word)| {
+        let next = words.iter().skip(at + 1);
+        CAN.contains(word)
+            && !match next.clone().next() {
+                Some(&"pas" | &"not") => true,
+                Some(&"t") if *word == "can" => true,
+                _ => next.take(ADVERBS_MAX + 1).any(|word| HELP.contains(word)),
+            }
+    })
 }
 
 /// What follows each of `leads` that `sentence` holds.
@@ -261,6 +288,17 @@ mod tests {
             "Je n'ai pas accès au contenu de ton agenda.",
             "Je suis un assistant vocal qui peut ouvrir tes fichiers.",
             "Je ne peux pas voir l'image, tu peux me la décrire ?",
+            // What can be done about it.
+            "Je ne peux pas voir l'image, mais tu peux me dire ce qu'elle contient.",
+            "I can't see the image, but you can describe it to me.",
+            "Je ne peux pas voir l'image, mais je peux regarder ton écran.",
+            "I can't view images, but I can read text files.",
+            "Je ne peux pas voir l'image, mais je peux t'aider d'autres manières :",
+            // Of someone else, quoted, or cut in the middle of the bold.
+            "Unable to open the file",
+            "You don't have the ability to open this file.",
+            "« I can't open the file. »",
+            "**Je ne peux pas voir l'image.",
         ] {
             assert!(!only_denies(said, Told::Files), "{said}");
         }

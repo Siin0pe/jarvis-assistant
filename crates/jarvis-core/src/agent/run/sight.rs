@@ -21,6 +21,9 @@ pub(super) struct Sight {
     said: bool,
     /// Whether what went out last ends its line.
     line_ended: bool,
+    /// Whether what follows is written for someone else: « Bonjour Paul, » or
+    /// « Voici la traduction : » ended a line. There, « je » is not Jarvis.
+    drafting: bool,
 }
 
 impl Sight {
@@ -57,7 +60,7 @@ impl Sight {
 
     /// Adds `sentence` to `out`, unless Jarvis already said it.
     fn keep(&mut self, sentence: &str, told: Told, out: &mut String) {
-        if only_denies(sentence, told) {
+        if !self.drafting && only_denies(sentence, told) {
             // Its size only: the text is the user's conversation.
             tracing::debug!(
                 bytes = sentence.len(),
@@ -80,6 +83,10 @@ impl Sight {
         self.said |= !kept.is_empty();
         if !kept.is_empty() {
             self.line_ended = kept.ends_with('\n');
+            self.drafting |= self.line_ended
+                && kept
+                    .trim_end_matches(|last: char| last.is_whitespace() || last == '*')
+                    .ends_with([',', ':']);
         }
         out.push_str(kept);
     }
@@ -137,8 +144,10 @@ mod tests {
             said("Je n'ai pas accès à tes fichiers.", Some(Told::Files)),
             ""
         );
-        // A numbered answer and a name stay whole, and a list stays one.
+        // A numbered answer, a name and a draft stay whole, and a list stays one.
         for whole in [
+            "Bonjour Paul,\nJe n'arrive pas à ouvrir la pièce jointe.\nMerci",
+            "**Voici la traduction :**\n\nI can't open the attached file.",
             "1. Je ne peux pas voir l'image.\n2. 12 fois 12 font 144.",
             "Je ne peux pas voir la photo de M. Dupont, mais 12 fois 12 font 144.",
         ] {
