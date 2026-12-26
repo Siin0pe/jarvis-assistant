@@ -133,6 +133,12 @@
     !minimal || voiceMode === "muted" || store?.state.voice?.state === "no_device" || store?.state.voice?.state === "failed",
   );
 
+  // A refusal is about the view it was asked on.
+  $effect(() => {
+    void minimal;
+    display.problem = null;
+  });
+
   function toggleMinimal(): void {
     void display.choose("minimalView", { minimalView: !minimal });
   }

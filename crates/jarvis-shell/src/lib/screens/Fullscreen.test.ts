@@ -544,7 +544,7 @@ describe("recent exchanges on the right of the full screen", () => {
 
 describe("the minimal view", () => {
   /** The full screen mid turn, on a core that keeps the view and publishes it. */
-  function mid(minimalView = false, draft?: string) {
+  function mid(minimalView = false, draft?: string, refused?: CommandOutcome) {
     const store = new HudStore({ now: () => 12_000 });
     const snapshot = startSnapshot();
     // The running turn, which the other cases drop.
@@ -567,6 +567,7 @@ describe("the minimal view", () => {
       sent.push(command);
       if (command.type === "settings.get") return { status: "settings", settings: held };
       if (command.type === "settings.update") {
+        if (refused !== undefined) return refused;
         held = { ...command.settings, revision: held.revision + 1 };
         receive({ type: "settings.changed", settings: held }, null);
         return { status: "accepted" };
@@ -640,6 +641,18 @@ describe("the minimal view", () => {
     const updates = sent.filter((command) => command.type === "settings.update") as Extract<Command, { type: "settings.update" }>[];
     expect(updates.map((command) => command.settings.display.minimalView)).toEqual([true, false]);
     expect(updates.map((command) => command.settings.revision)).toEqual([4, 5]);
+  });
+
+  it("drops a refusal once the view changed otherwise", async () => {
+    const conflict: CommandOutcome = { status: "rejected", error: { code: "conflict", current: 5 } };
+    const { root, receive } = mid(false, undefined, conflict);
+    ctrlE();
+    await settle();
+    expect(root.querySelector("header [role='alert']")).not.toBeNull();
+    const held = startSnapshot().status.settings;
+    const display = { ...held.display, minimalView: true };
+    receive({ type: "settings.changed", settings: { ...held, revision: 6, display } }, null);
+    expect(root.querySelector("header [role='alert']")).toBeNull();
   });
 
   it("is on from the start when the settings recorded it", () => {
