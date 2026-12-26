@@ -32,7 +32,6 @@
     ontoggle,
     onlevel,
     onallask,
-    onremoverule,
     onretry,
   }: {
     info: PluginInfo;
@@ -55,7 +54,6 @@
     ontoggle: (on: boolean) => void;
     onlevel: (policy: ToolPolicy, wanted: ToolLevel) => void;
     onallask: (policies: ToolPolicy[]) => void;
-    onremoverule: (index: number, value: string) => Promise<boolean>;
     onretry: () => void;
   } = $props();
 
@@ -140,7 +138,7 @@
         <PluginSettingsForm pluginId={meta.id} decls={info.manifest.settings} {send} />
       {/key}
     {:else}
-      <ToolList {tools} {settings} {permissionsFailed} {busy} {notice} {onlevel} {onallask} {onremoverule} {onretry} />
+      <ToolList {tools} {settings} {permissionsFailed} {busy} {notice} {onlevel} {onallask} {onretry} />
     {/if}
   </div>
 </section>

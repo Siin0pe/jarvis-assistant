@@ -728,32 +728,6 @@ export default [
     tickets: ["JAR-152"],
   },
   {
-    // The rules on one value, under their tool of « Fichiers ».
-    name: "settings-rules",
-    title: "Réglages · Fonctions, les règles enregistrées sous les outils de « Fichiers » (?demo=settings_rules)",
-    demo: "settings_rules",
-    t: 500,
-    tickets: ["JAR-155", "JAR-442"],
-  },
-  {
-    name: "settings-light-rules",
-    title: "Réglages en thème clair · Fonctions, les règles sous les outils de « Fichiers » (?demo=settings_rules&theme=light)",
-    demo: "settings_rules",
-    query: { theme: "light" },
-    t: 2000,
-    tickets: ["JAR-442"],
-  },
-  {
-    // The first rule's « Retirer » takes the focus, is pressed, and the list
-    // closes up with the focus on the rule that took its place.
-    name: "settings-rule-removal",
-    title: "Réglages · Fonctions, retrait d'une règle « toujours » (?demo=settings_rule_removal)",
-    demo: "settings_rule_removal",
-    t: 2400,
-    animation: { fromMs: 0, durationMs: 2400, fps: 15 },
-    tickets: ["JAR-155", "JAR-442"],
-  },
-  {
     name: "settings-privacy",
     title: "Réglages · Confidentialité (?demo=settings_privacy), sans maquette : face à « Écoute et mémoire »",
     demo: "settings_privacy",

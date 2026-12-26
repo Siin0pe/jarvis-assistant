@@ -2,7 +2,7 @@
 //! `contract.rs`, commands in `contract_commands.rs`.
 
 use jarvis_protocol::{
-    CoreSettings, GraphicsChoice, PermissionSettings, RecognitionModel, ScreenReading,
+    Command, CoreSettings, GraphicsChoice, PermissionSettings, RecognitionModel, ScreenReading,
     ShortcutAction, ShortcutState, ShortcutStatus, Shortcuts,
 };
 use serde_json::json;
@@ -151,14 +151,27 @@ fn permission_settings_and_rules() {
     let settings: PermissionSettings = serde_json::from_value(json!({
         "revision": 2,
         "rules": [
-            { "tool": "files.delete", "argument": "/path", "pattern": "C:\\\\Drafts\\\\*", "effect": "allow" },
-            { "tool": "web.search", "argument": null, "pattern": null, "effect": "allow" }
+            { "tool": "files.delete", "effect": "deny" },
+            { "tool": "web.search", "effect": "allow" }
         ],
         "protectedFolders": [],
         "forbiddenFolders": []
     }))
     .unwrap();
-    assert_eq!(settings.rules[1].argument, None);
+    assert_eq!(settings.rules[1].tool, "web.search");
+    // `permission.update` carries a tool and an effect: a rule on a value is
+    // refused, never read as one on the whole tool.
+    let on_a_value = json!({
+        "type": "permission.update",
+        "settings": {
+            "revision": 2,
+            "rules": [{ "tool": "mail.send", "argument": "/to", "effect": "allow" }],
+            "protectedFolders": [],
+            "forbiddenFolders": []
+        }
+    });
+    let refused = serde_json::from_value::<Command>(on_a_value).unwrap_err();
+    assert!(refused.to_string().contains("argument"), "{refused}");
     // An unknown key is refused.
     let unknown = json!({
         "revision": 2,

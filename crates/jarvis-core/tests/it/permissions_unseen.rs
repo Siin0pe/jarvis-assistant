@@ -38,8 +38,6 @@ async fn a_read_runs_unseen_by_default_and_under_toujours() {
     let mut allowed = settings();
     allowed.rules.push(PermissionRule {
         tool: "files.read".to_owned(),
-        argument: None,
-        pattern: None,
         effect: Decision::Allow,
     });
     for settings in [settings(), allowed] {
@@ -75,8 +73,6 @@ async fn a_read_the_gate_would_show_or_refuse_is_left_to_a_turn() {
         let mut asked = settings();
         asked.rules.push(PermissionRule {
             tool: "files.read".to_owned(),
-            argument: None,
-            pattern: None,
             effect,
         });
         assert_eq!(

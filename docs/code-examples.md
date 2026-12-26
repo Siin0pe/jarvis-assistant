@@ -150,7 +150,7 @@ if protected_folders.iter().any(|p| path.starts_with(p)) {
 ```
 
 - `deny_unknown_fields` does not reject extra fields on a **unit** variant of an internally tagged enum (`{"type":"status","x":1}` is accepted). Harmless when the variant carries no data; never rely on it to carry data.
-- "Always allow" is checked, not trusted: `PermissionRule::check` refuses a rule on a whole tool that asks for confirmation.
+- A rule from the webview or a file is checked, not trusted: `PermissionRule::check` refuses one that names no tool.
 - A number from outside never sizes an allocation: a tool-call `index` streamed by the server, used as a length, grows a vector to its value.
 
 ```rust

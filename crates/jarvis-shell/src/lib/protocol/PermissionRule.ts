@@ -2,14 +2,9 @@
 import type { Decision } from "./Decision";
 
 /**
- * A rule of `permissions.toml` (spec §6.6), for example "always allow
- * `files.delete` when `/path` is in `C:\\Users\\me\\Documents\\Drafts\\*`",
- * "always allow `web.search`" (no argument, no pattern), or "always ask
- * before `files.write`".
- *
- * A rule with no argument is the tool's own permission, set in the
- * settings' plugin page: `allow` (« Toujours »), `ask` (« Demander ») or
- * `deny` (« Jamais ») for every call of the tool, any tool (ADR-0084). A
+ * A rule of `permissions.toml` (spec §6.6): the tool's own permission, set
+ * in the settings' plugin page: `allow` (« Toujours »), `ask` (« Demander »)
+ * or `deny` (« Jamais ») for every call of the tool, any tool (ADR-0084). A
  * tool without one keeps its default: « Demander » when it has a reason to
  * confirm (`ToolPolicy::confirm`), « Toujours » otherwise.
  *
@@ -22,23 +17,7 @@ export type PermissionRule = {
  */
 tool: string, 
 /**
- * JSON pointer of the argument the rule looks at, for example `/path` or
- * `/to`. `None`, with no `pattern`: every call of the tool.
- */
-argument: string | null, 
-/**
- * Glob matched against that argument, after path canonicalization.
- * Set exactly when `argument` is. An `allow` rule matches a string
- * only. A `deny` rule also matches a list holding a string it names,
- * and any value it cannot read: a number, a boolean, `null`, an object,
- * or a list holding one or another list. On the way to the argument it
- * follows a list by index or through each element, and matches what it
- * cannot follow: a value that is no object (ADR-0058).
- */
-pattern: string | null, 
-/**
- * What to do when it matches. `deny` wins over `ask`, which wins over
- * `allow`. An `ask` covers a whole tool only (ADR-0084); one on an
- * argument is refused ([`Self::check`]).
+ * What a call of the tool gets. `deny` wins over `ask`, which wins over
+ * `allow`.
  */
 effect: Decision, };

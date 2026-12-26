@@ -146,9 +146,6 @@ icu_properties = "2.4"
 calculette = "0.2.0"
 # The numbers copied from the user in a calculation. Already compiled for `tauri`.
 regex = "1.13"
-# The globs of the permission rules, matched against canonical paths and
-# values (JAR-8).
-globset = "0.4"
 # Plugin versions, parsed as SemVer 2.0.0 (JAR-59).
 semver = "1"
 # Page addresses of the web search plugin (JAR-24), parsed and its query
