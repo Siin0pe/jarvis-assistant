@@ -9,17 +9,18 @@ use super::StepVerb;
 pub(crate) enum Refusal {
     /// « non, laisse », « laisse tomber », « ne le supprime pas ».
     Plain,
-    /// A step's verb, and nothing that accepts or refuses beside it:
-    /// « annule », « supprime-le ». Over a card that asks for that step, it
-    /// may as well accept; over any other, « annule » alone refuses.
+    /// A step's verb, and nothing that refuses beside it: « annule »,
+    /// « attends, supprime-le ». Over a card that asks for that step, it may
+    /// as well accept; over any other, « annule » alone refuses.
     Verb(StepVerb),
-    /// « d'accord » alone: Jarvis's question ends with it, so it may be his
-    /// voice heard back. It decides nothing, whatever the card asks.
+    /// « d'accord, attends »: an agreement with a reserve. It decides
+    /// nothing, whatever the card asks.
     Unsure,
 }
 
-/// What agrees to no card by itself ([`Refusal::Unsure`]).
-pub(crate) const UNSURE: &[&str] = &["d'accord", "ok", "okay", "all right", "alright"];
+/// What agrees to a card said by itself, and to nothing with no card open
+/// ([`DirectCommand::over_a_card`](super::DirectCommand::over_a_card)).
+pub(super) const AGREES: &[&str] = &["d'accord", "ok", "okay", "all right", "alright"];
 
 /// What refuses a card whatever it asks, beside « non ».
 pub(super) const REFUSES: &[&str] = &[

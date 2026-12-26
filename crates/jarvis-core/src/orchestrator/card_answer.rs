@@ -19,6 +19,18 @@ impl Orchestrator {
         self.running_turn().await.map(|_| card.plan)
     }
 
+    /// What `text` accepts of the open card though it is no command without
+    /// one: « d'accord », or « supprime-le » over a card that asks for just
+    /// that. `None` with no card open.
+    pub(super) async fn agreement(&self, text: &str) -> Option<DirectCommand> {
+        let command = DirectCommand::over_a_card(text)?;
+        let plan = self.open_card().await?;
+        match command {
+            DirectCommand::ConfirmStep(verb) => only_does(&plan, verb).then_some(command),
+            _ => Some(command),
+        }
+    }
+
     /// The refusal `text` is to the open card: « annule », « laisse
     /// tomber ». With no card open, these words are not one; nor is
     /// « supprime » over a card that asks anything else, which is a request.
@@ -32,9 +44,8 @@ impl Orchestrator {
     }
 
     /// Refuses the open card, or leaves it open and says that Jarvis did not
-    /// understand. The verb of its own step (« annule » to a card that asks
-    /// to cancel something, « supprime » to one that deletes) may as well
-    /// accept, or be Jarvis's question heard back, as « d'accord » may.
+    /// understand: « annule » to a card that asks to cancel something may as
+    /// well accept, and « d'accord, attends » says neither.
     pub(super) async fn refuse_card(&self, refusal: Refusal, lang: Lang) {
         let unclear = match refusal {
             Refusal::Plain => false,
@@ -79,7 +90,7 @@ impl Orchestrator {
             .may_echo(&card.announcement)
             .is_some_and(|rings_for| {
                 let shared = self.shared.lock();
-                shared.said.said_over(&card.id, spoken.at.end_ms, rings_for)
+                shared.said.said_over(&card.id, spoken, rings_for)
             })
     }
 

@@ -177,7 +177,7 @@ fn local_after_untrusted() -> ToolPlan {
     ToolPlan {
         id: PlanId::new("p1"),
         calls: vec![call],
-        announcement: "Je vais remplacer « hello world » par « Bonjour », d'accord ?".to_owned(),
+        announcement: "Je vais remplacer « hello world » par « Bonjour », je le fais ?".to_owned(),
         untrusted_sources: vec!["writing.get_selection".to_owned()],
     }
 }
@@ -283,14 +283,14 @@ async fn assert_only_a_no_by_voice(announcement: &str) {
 #[tokio::test]
 async fn a_spoken_yes_never_accepts_a_value_holding_html() {
     assert_only_a_no_by_voice(
-        "Je vais remplacer « a » par « b <span title=\"c\">d</span> », d'accord ?",
+        "Je vais remplacer « a » par « b <span title=\"c\">d</span> », je le fais ?",
     )
     .await;
 }
 
 #[tokio::test]
 async fn a_spoken_yes_never_accepts_a_value_holding_an_image() {
-    assert_only_a_no_by_voice("Je vais remplacer « a » par « b ![c](d.png) », d'accord ?").await;
+    assert_only_a_no_by_voice("Je vais remplacer « a » par « b ![c](d.png) », je le fais ?").await;
 }
 
 #[tokio::test]
@@ -301,7 +301,7 @@ async fn a_spoken_yes_never_accepts_a_value_holding_an_address() {
         "[b](https://example.com/a)",
     ] {
         assert_only_a_no_by_voice(&format!(
-            "Je vais remplacer « a » par « {address} », d'accord ?"
+            "Je vais remplacer « a » par « {address} », je le fais ?"
         ))
         .await;
     }
@@ -309,7 +309,7 @@ async fn a_spoken_yes_never_accepts_a_value_holding_an_address() {
 
 #[tokio::test]
 async fn a_spoken_yes_never_accepts_a_question_the_voice_would_not_say() {
-    assert_only_a_no_by_voice("Je vais remplacer « a » par « ui.show », d'accord ?").await;
+    assert_only_a_no_by_voice("Je vais remplacer « a » par « ui.show », je le fais ?").await;
 }
 
 #[tokio::test]
@@ -332,10 +332,13 @@ async fn an_announcement_in_plain_words_takes_a_spoken_yes() {
 async fn a_step_confirmed_by_its_verb_needs_the_whole_announcement_too() {
     for (announcement, answer) in [
         (
-            "Je vais supprimer *.txt, d'accord ?",
+            "Je vais supprimer *.txt, je le fais ?",
             SpokenAnswer::OnScreenOnly,
         ),
-        ("Je vais supprimer a.txt, d'accord ?", SpokenAnswer::Decided),
+        (
+            "Je vais supprimer a.txt, je le fais ?",
+            SpokenAnswer::Decided,
+        ),
     ] {
         let turn = TurnId::new("t1");
         let cards = Arc::new(OpenCards::default());

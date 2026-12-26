@@ -19,8 +19,8 @@ use jarvis_core::{EventBus, Orchestrator, SessionManager};
 use jarvis_protocol::mock::{MockSessionStore, MockVoiceLink};
 use jarvis_protocol::{
     AlwaysOffer, ChatMessage, Command, CommandError, CommandOutcome, Event, EventEnvelope, Lang,
-    ListenState, Notice, PermissionRequest, PlanId, PlannedCall, PluginId, ToolCall, ToolCallId,
-    ToolPlan, TurnId, TurnStatus, UserDecision, UserInput, VoiceEvent,
+    ListenState, Notice, PermissionReason, PermissionRequest, PlanId, PlannedCall, PluginId,
+    ToolCall, ToolCallId, ToolPlan, TurnId, TurnStatus, UserDecision, UserInput, VoiceEvent,
 };
 use support::{
     DrivenEngine, FakeCards, Setup, done, eventually, next, said, setup, setup_engine_with_cards,
@@ -244,7 +244,7 @@ async fn oui_answers_the_card_with_the_plans_jarvis_said_aloud() {
     })
     .await;
     let turn_id = started.last().unwrap().turn_id.clone().unwrap();
-    let announcement = "Je vais remplacer « hello » par « Bonjour », d'accord ?";
+    let announcement = "Je vais remplacer « hello » par « Bonjour », je le fais ?";
     let plan = ToolPlan {
         id: PlanId::new("p1"),
         calls: vec![PlannedCall {
@@ -259,7 +259,7 @@ async fn oui_answers_the_card_with_the_plans_jarvis_said_aloud() {
             },
             summary: "remplacer « hello » par « Bonjour »".to_owned(),
             read_only: false,
-            reason: None,
+            reason: Some(PermissionReason::EditDocument),
             needs_validation: true,
             value: None,
             folder: None,

@@ -98,7 +98,7 @@ pub struct ToolPlan {
     /// "Je vais …", the sentence Jarvis says, written apart from the
     /// summaries: a file by its name, and a question at the end when a card
     /// waits, for example "Je vais supprimer brouillon.docx et envoyer le
-    /// mail à Paul, d'accord ?"
+    /// mail à Paul, je le fais ?"
     pub announcement: String,
     /// The tools whose results, text from outside (`untrustedOutput`), the
     /// model read earlier in this turn, in the order first read, each by its

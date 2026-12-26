@@ -5,13 +5,13 @@ use std::time::Duration;
 
 use jarvis_protocol::Timestamp;
 
-use crate::direct_command::{UNSURE, accepting, without_hesitations, words};
+use crate::direct_command::{accepting, without_hesitations, words};
 
 /// How long after his last sample Jarvis's voice still rings in the room:
 /// the reverberation of a living room (ADR-0036). The delay that ADR adds
 /// for the echo canceller is the longest it searches, not a usual one, and
-/// would refuse a quick « oui, d'accord ».
-const RINGS_FOR: Duration = Duration::from_millis(500);
+/// would refuse a quick « oui, fais-le ».
+pub(super) const RINGS_FOR: Duration = Duration::from_millis(500);
 
 /// Accepting phrases he did not say that make an answer the user's: the
 /// recognizer may write one of his words « oui » or « vas-y » (« Louis »,
@@ -45,6 +45,9 @@ pub(super) struct Spoken {
     pub(super) at: SpokenAt,
     /// Its words, folded, without « euh ».
     words: Vec<String>,
+    /// Whether the voice's echo filter counts several words in it: « euh,
+    /// oui » and « d'accord » are two.
+    several: bool,
 }
 
 impl Spoken {
@@ -52,7 +55,20 @@ impl Spoken {
         Self {
             at,
             words: without_hesitations(text),
+            several: words(text)
+                .iter()
+                .flat_map(|word| word.split('\''))
+                .nth(1)
+                .is_some(),
         }
+    }
+
+    /// Whether they may have come with words of his that the voice took out
+    /// (`EchoFilter::without_echo`): speech begun before he stopped, at
+    /// `until_ms`, or on his voice. One word is never left of such a text:
+    /// the filter drops it whole, three words of his in four being his echo.
+    pub(super) fn may_lack_his(&self, until_ms: Timestamp) -> bool {
+        self.several && self.at.start_ms.is_none_or(|start| start < until_ms)
     }
 
     /// Until how long after Jarvis stopped saying `question` these words may
@@ -60,11 +76,10 @@ impl Spoken {
     /// accept in more ways than that explains: « oui, vas-y ».
     ///
     /// « oui » alone is his only while he speaks. Beside words of his (« oui,
-    /// d'accord »), it may be the end of his question, still ringing.
+    /// fais-le »), it may be the end of his question, still ringing.
     pub(super) fn may_echo(&self, question: &str) -> Option<Duration> {
-        let mut his = words(question);
-        his.extend(UNSURE.iter().flat_map(|phrase| words(phrase)));
-        // « supprime… oui, d'accord », of « Supprimer Louis, d'accord ? »:
+        let his = words(question);
+        // « supprime… oui », of « Supprimer Louis, je le fais ? »:
         // his words before the « oui » are his in any form.
         let first = self
             .words
@@ -103,15 +118,13 @@ mod tests {
     #[test]
     fn one_new_phrase_may_be_his_question_misheard() {
         let may_echo = |text: &str, question: &str| Spoken::of(text, NEVER_MIND).may_echo(question);
-        let louis = "Je vais supprimer « Appeler Louis », d'accord ?";
+        let louis = "Je vais supprimer « Appeler Louis », je le fais ?";
         for text in [
-            "Oui, d'accord.",
-            "Oui, ok.",
-            "D'accord, oui, oui.",
-            "Supprime, oui, d'accord.",
-            "Euh, oui, d'accord.",
-            "Euh, supprime, oui, d'accord.",
-            "Vas-y, d'accord.",
+            "Fais-le, oui, oui.",
+            "Supprime, oui.",
+            "Euh, supprime, oui.",
+            "Supprime.",
+            "Supprime-le.",
         ] {
             assert_eq!(may_echo(text, louis), Some(RINGS_FOR), "{text}");
         }
@@ -124,15 +137,17 @@ mod tests {
             "Mais oui.",
             "Bien sûr, oui.",
             "Oui, Jarvis.",
+            "D'accord.",
+            "Ok.",
         ] {
             assert_eq!(may_echo(text, louis), Some(Duration::ZERO), "{text}");
         }
         assert_eq!(
-            may_echo("Confirmé.", "Confirmer le dentiste, d'accord ?"),
+            may_echo("Confirmé.", "Confirmer le dentiste, je le fais ?"),
             Some(RINGS_FOR)
         );
         assert_eq!(
-            may_echo("Yes, all right.", "Delete notes.txt, all right?"),
+            may_echo("Yes, delete it.", "I will delete it.txt, shall I?"),
             Some(RINGS_FOR)
         );
         for text in [
@@ -141,6 +156,8 @@ mod tests {
             "Euh, oui, supprime.",
             "Oui, je confirme.",
             "Oui, tu peux le supprimer.",
+            "Oui, d'accord.",
+            "Ok, vas-y.",
         ] {
             assert_eq!(may_echo(text, louis), None, "{text}");
         }
@@ -150,10 +167,10 @@ mod tests {
     #[test]
     fn no_word_of_his_question_misheard_makes_it_the_users() {
         for question in [
-            "Je vais supprimer « Appeler Louis », d'accord ?",
-            "Annuler un rappel : « Train pour Vassy », d'accord ?",
-            "Fermer une fenêtre : « Oui, vas-y, je confirme », d'accord ?",
-            "I will delete notes.txt and call Edith, all right?",
+            "Je vais supprimer « Appeler Louis », je le fais ?",
+            "Annuler un rappel : « Train pour Vassy », je le fais ?",
+            "Fermer une fenêtre : « Oui, vas-y, je confirme », je le fais ?",
+            "I will delete notes.txt and call Edith, shall I?",
         ] {
             let his = words(question);
             for phrase in [
@@ -171,6 +188,8 @@ mod tests {
                 "go ahead",
                 "do it",
                 "confirm",
+                "d'accord",
+                "ok",
             ] {
                 for misheard in 0..his.len() {
                     let mut heard = his.clone();

@@ -62,7 +62,7 @@ pub(crate) fn plan() -> ToolPlan {
             folder: None,
             always: AlwaysOffer::Never,
         }],
-        announcement: "Je vais supprimer notes.txt, d'accord ?".into(),
+        announcement: "Je vais supprimer notes.txt, je le fais ?".into(),
         untrusted_sources: Vec::new(),
     }
 }

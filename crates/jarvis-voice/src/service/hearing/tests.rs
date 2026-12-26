@@ -308,7 +308,7 @@ fn a_question_ended_behind_the_turns_words_leaves_him_speaking() {
         rig.hearing
             .said(&turn, "Oui, je regarde.", Lang::Fr, rig.now);
         rig.hearing.sounds(turn.clone(), rig.now);
-        let asked = "Je vais le supprimer, d'accord ?";
+        let asked = "Je vais le supprimer, je le fais ?";
         rig.hearing.said(&question, asked, Lang::Fr, rig.now);
         rig.hearing.turn_ended(&question, rig.now);
         for step in steps {
