@@ -32,7 +32,10 @@ pub(super) fn parts(messages: &[ChatMessage]) -> Vec<Part<'_>> {
                 // What the question answers is read next.
                 question = true;
             }
-            ChatMessage::Assistant { .. } | ChatMessage::Tool { .. } | ChatMessage::System(_) => {}
+            ChatMessage::Assistant { .. }
+            | ChatMessage::Tool { .. }
+            | ChatMessage::System(_)
+            | ChatMessage::Context(_) => {}
         }
     }
     parts

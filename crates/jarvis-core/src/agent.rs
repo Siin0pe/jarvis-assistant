@@ -94,7 +94,7 @@ impl AgentLoop {
     }
 
     /// The same loop, recalling from `memory` the earlier requests relevant
-    /// to each turn, given to the model with the system prompt (EF-29, spec
+    /// to each turn, given to the model beside the request (EF-29, spec
     /// §6.2 step 1).
     #[must_use]
     pub fn with_memory(mut self, memory: Arc<Memory>) -> Self {

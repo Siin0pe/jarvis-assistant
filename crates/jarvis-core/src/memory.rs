@@ -35,7 +35,7 @@ pub(crate) use text::{PREFERENCE_MAX_CHARS, TextRefusal, memory_text};
 /// LangChain's retriever default (`VectorStore.as_retriever`, `k = 4`).
 /// Four items of at most
 /// [`MEMORY_ITEM_MAX_BYTES`](jarvis_protocol::MEMORY_ITEM_MAX_BYTES) bytes add at
-/// most about 540 tokens to the system prompt (AGENTS.md's count, 1 token
+/// most about 540 tokens beside the request (AGENTS.md's count, 1 token
 /// per 3 bytes).
 pub(crate) const RECALL_K: usize = 4;
 

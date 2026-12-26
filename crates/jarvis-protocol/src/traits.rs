@@ -46,7 +46,7 @@ pub struct TurnContext {
     pub turn: Turn,
     /// The active model profile (`baseUrl`, model, context size), EF-12.
     pub profile: ModelProfile,
-    /// Context added to the system prompt by the core for this turn only
+    /// Context the core gives the model with this request only
     /// (« plus court » asks to shorten the last answer), read-only.
     /// Plugins' `turn.before` context is planned (ADR-0062).
     pub extra_context: Vec<String>,

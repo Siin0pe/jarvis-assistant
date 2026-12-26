@@ -31,7 +31,7 @@ use crate::DirectCommand;
 use crate::events::Delivery;
 use crate::sentence::SentenceSplitter;
 
-/// What the model reads, in the system prompt, of a turn started by « plus
+/// What the model reads, beside the request, of a turn started by « plus
 /// court »: the user's words stay the request.
 pub(super) const SHORTER: &str = "The user asks for a shorter version of your last answer: \
      say it again in one or two short sentences, without anything new.";
@@ -41,8 +41,8 @@ pub(super) const SHORTER: &str = "The user asks for a shorter version of your la
 enum Handled {
     /// A direct command, run without the model.
     Here,
-    /// The model: a turn starts, with the instruction it adds to the
-    /// system prompt, if any.
+    /// The model: a turn starts, with the instruction told
+    /// beside its request, if any.
     ByTheModel(Option<&'static str>),
 }
 

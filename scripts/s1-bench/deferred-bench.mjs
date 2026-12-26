@@ -9,6 +9,7 @@
 // - connection.json: the connection server's `tools/list` result, `{ "tools": [{ name, description, inputSchema }] }`.
 // - scenarios.json: `[{ "tool": "list_issues", "request": "Quels sont mes tickets ouverts ?" }]`.
 import { readFileSync, writeFileSync } from "node:fs";
+import { thisRequest } from "./this-request.mjs";
 
 const base = process.argv[2] ?? "http://127.0.0.1:8089";
 const connection = JSON.parse(readFileSync(process.argv[3], "utf8")).tools;
@@ -116,7 +117,7 @@ async function ask(messages, tools, started) {
 // as the loop gives them, then the next answer is read.
 async function runScenario(scenario) {
   const started = performance.now();
-  const messages = [{ role: "system", content: SYSTEM }, { role: "user", content: scenario.request }];
+  const messages = [{ role: "system", content: SYSTEM }, ...thisRequest(scenario.request)];
   const first = await ask(messages, OFFERED, started);
   const firstName = first.calls[0]?.name ?? null;
   const result = { firstMs: first.firstMs, prompt: first.prompt, steps: 1, called: firstName, text: first.text };

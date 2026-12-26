@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use fakes::{
     Answer, Behavior, FakeGate, FakeTools, agent, calls, context, returns, run, says, status,
-    text_of, tool_names, turn,
+    text_of, told, tool_names, turn,
 };
 use jarvis_protocol::ToolOutcome;
 use jarvis_protocol::{ChatError, ChatEvent, ChatMessage, FinishReason};
@@ -47,10 +47,15 @@ async fn answers_with_text_and_ends_done() {
         system.contains("You speak: keep answers brief."),
         "{system}"
     );
-    // 08:30 UTC is given as Paris time: the model does no conversion.
     assert!(
-        system.contains("2026-12-04 09:30 (UTC+01:00) in the user's time zone, Europe/Paris"),
+        system.contains("The user's time zone is Europe/Paris."),
         "{system}"
+    );
+    // 08:30 UTC is given as Paris time: the model does no conversion.
+    let told = told(request);
+    assert!(
+        told.contains("It is now 2026-12-04 09:30 (UTC+01:00)."),
+        "{told}"
     );
     assert_eq!(text_of(request.messages.last().unwrap()), "salut");
 }
@@ -434,6 +439,7 @@ async fn the_history_comes_before_the_request() {
 
     let messages: Vec<String> = model.requests()[0].messages[1..]
         .iter()
+        .filter(|message| !matches!(message, ChatMessage::Context(_)))
         .map(text_of)
         .collect();
     assert_eq!(

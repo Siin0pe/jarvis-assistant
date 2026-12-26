@@ -15,6 +15,7 @@
 // `HOLDOUT=<file>` asks the phrases of that file (holdout.jsonl) in place of
 // the scenarios below.
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
+import { thisRequest } from "./this-request.mjs";
 
 const base = process.argv[2] ?? "http://127.0.0.1:8089";
 const runs = Number(process.argv[3] ?? 2);
@@ -31,7 +32,6 @@ Never announce what you are about to do ("je vais regarder…", "let me check"):
 Use the tools when they help. When several tool calls form one plan, ask for them in the same answer: the user sees and validates the plan at once.
 When the user states a lasting preference (how they want to be called, how long the answers should be, anything with "toujours", "jamais" or "à partir de maintenant"), call memory.remember to keep it; never a one-off request.
 When the user asks you, in any words, to be quiet, to stop answering or to stop listening, call listen.pause, then say a short goodbye.
-It is now 2026-12-12 19:30 (UTC+00:00) in the user's time zone, UTC.
 `;
 
 const empty = { type: "object", properties: {}, additionalProperties: false };
@@ -528,7 +528,7 @@ async function once(scenario, thinking, started = performance.now()) {
     headers: { "content-type": "application/json" },
     body: JSON.stringify({
       model: "jarvis",
-      messages: [{ role: "system", content: SYSTEM }, ...scenario.history, { role: "user", content: scenario.request }, ...scenario.after],
+      messages: [{ role: "system", content: SYSTEM }, ...scenario.history, ...thisRequest(scenario.request), ...scenario.after],
       chat_template_kwargs: { enable_thinking: thinking },
       tools: TOOLS,
       parallel_tool_calls: true,
