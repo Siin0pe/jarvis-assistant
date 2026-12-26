@@ -80,9 +80,7 @@ fn failure(error: &ModelsError) -> ModelFailure {
         ModelsError::NotEnoughSpace { .. } => ModelFailure::DiskFull,
         ModelsError::Busy(_) => ModelFailure::Busy,
         ModelsError::Io { .. } => ModelFailure::Folder,
-        ModelsError::Parse(_) | ModelsError::Invalid(_) | ModelsError::UnknownModel(_) => {
-            ModelFailure::Other
-        }
+        ModelsError::Parse(_) | ModelsError::UnknownModel(_) => ModelFailure::Other,
     }
 }
 

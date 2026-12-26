@@ -222,7 +222,8 @@ impl Installer {
 }
 
 /// Follows at most 10 redirects (reqwest's default), never to an address
-/// the manifest could not hold: a redirect to plain `http` is refused.
+/// a listed file may not have (`allowed_url`): a redirect to plain `http`
+/// is refused.
 fn redirect_policy() -> reqwest::redirect::Policy {
     reqwest::redirect::Policy::custom(|attempt| {
         if attempt.previous().len() >= 10 {

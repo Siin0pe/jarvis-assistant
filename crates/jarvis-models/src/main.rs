@@ -2,8 +2,8 @@
 //! `models.lock` and checks them.
 //!
 //! ```text
-//! jarvis-models list  [--manifest <file>]
-//! jarvis-models fetch [--manifest <file>] [--dest <folder>] [<id>…]
+//! jarvis-models list
+//! jarvis-models fetch [--dest <folder>] [<id>…]
 //! ```
 //!
 //! `fetch` installs every model but the language models and their vision
@@ -11,8 +11,7 @@
 //! into `--dest`, by default the models folder the running application
 //! records in `models-folder.txt`, else `<data>/models/` (`JARVIS_DATA_DIR`
 //! moves the data folder). It goes on after a model fails and exits with an
-//! error if any did. Without `--manifest`, it reads the manifest built into
-//! the binary.
+//! error if any did. It reads the manifest built into the binary.
 
 #![forbid(unsafe_code)]
 use std::fs;
@@ -75,8 +74,8 @@ fn read_pointer(bytes: &[u8]) -> anyhow::Result<PathBuf> {
 }
 
 const USAGE: &str = "usage:
-  jarvis-models list  [--manifest <file>]
-  jarvis-models fetch [--manifest <file>] [--dest <folder>] [<id>...]";
+  jarvis-models list
+  jarvis-models fetch [--dest <folder>] [<id>...]";
 
 #[derive(Debug)]
 enum Action {
@@ -87,15 +86,9 @@ enum Action {
     },
 }
 
-#[derive(Debug)]
-struct Args {
-    action: Action,
-    manifest: Option<PathBuf>,
-}
-
-fn parse_args() -> anyhow::Result<Args> {
+fn parse_args() -> anyhow::Result<Action> {
     let mut parser = lexopt::Parser::from_env();
-    let action = match parser.next()? {
+    let mut action = match parser.next()? {
         Some(Value(word)) if word == "list" => Action::List,
         Some(Value(word)) if word == "fetch" => Action::Fetch {
             dest: None,
@@ -103,19 +96,14 @@ fn parse_args() -> anyhow::Result<Args> {
         },
         _ => bail!("{USAGE}"),
     };
-    let mut args = Args {
-        action,
-        manifest: None,
-    };
     while let Some(arg) = parser.next()? {
-        match (arg, &mut args.action) {
-            (Long("manifest"), _) => args.manifest = Some(parser.value()?.into()),
+        match (arg, &mut action) {
             (Long("dest"), Action::Fetch { dest, .. }) => *dest = Some(parser.value()?.into()),
             (Value(id), Action::Fetch { ids, .. }) => ids.push(id.string()?),
             (arg, _) => bail!("{}\n{USAGE}", arg.unexpected()),
         }
     }
-    Ok(args)
+    Ok(action)
 }
 
 #[tokio::main]
@@ -129,12 +117,9 @@ async fn main() -> anyhow::Result<ExitCode> {
         .with_writer(std::io::stderr)
         .init();
 
-    let args = parse_args()?;
-    let manifest = match &args.manifest {
-        Some(path) => Manifest::load(path)?,
-        None => Manifest::bundled()?,
-    };
-    match args.action {
+    let action = parse_args()?;
+    let manifest = Manifest::bundled()?;
+    match action {
         Action::List => list(&manifest),
         Action::Fetch { dest, ids } => fetch(&manifest, dest, &ids).await,
     }
