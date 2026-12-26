@@ -10,9 +10,9 @@ pub(super) struct PendingSwitch {
     target: Option<ModelProfileId>,
     /// The turn that made the last request.
     asked_in: Option<TurnId>,
-    /// Whether an interruption closed that turn: kept here, since a change
-    /// of conversation takes the turn out of the session.
-    cut: bool,
+    /// Whether that turn ended otherwise than `done`, noted as a change of
+    /// conversation takes it out of the session.
+    unanswered: bool,
     /// Bumped at each request, so the waiting task knows a later one replaced
     /// the one it read.
     revision: u64,
@@ -41,7 +41,7 @@ impl PendingSwitch {
     ) -> Asked {
         self.revision = self.revision.wrapping_add(1);
         self.asked_in = Some(turn.clone());
-        self.cut = false;
+        self.unanswered = false;
         if profile == active {
             self.target = None;
             return Asked::Staying;
@@ -57,16 +57,15 @@ impl PendingSwitch {
         self.asked_in.as_ref()
     }
 
-    /// Records that an interruption closed `turn`.
-    pub(super) fn cut(&mut self, turn: &TurnId) {
-        if self.asked_in.as_ref() == Some(turn) {
-            self.cut = true;
-        }
+    /// Records that the turn of the last request did not end `done`.
+    pub(super) fn mark_unanswered(&mut self) {
+        self.unanswered = true;
     }
 
-    /// Whether an interruption closed the turn of the last request.
-    pub(super) fn is_cut(&self) -> bool {
-        self.cut
+    /// Whether [`mark_unanswered`](Self::mark_unanswered) was called since
+    /// the last request.
+    pub(super) fn is_unanswered(&self) -> bool {
+        self.unanswered
     }
 
     /// The target to apply now, with the revision it was read at.

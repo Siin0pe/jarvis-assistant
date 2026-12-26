@@ -187,6 +187,25 @@ impl Orchestrator {
         tokio::spawn(task.in_current_span());
     }
 
+    /// Notes, before the session is replaced, that the turn of the last
+    /// profile request did not end `done`: its status goes with the session.
+    pub(super) fn settle_pending_switch(&self) {
+        let mut pending = self.pending_profile.lock();
+        if pending
+            .asked_in()
+            .is_some_and(|asked| self.ended_without_answer(asked))
+        {
+            pending.mark_unanswered();
+        }
+    }
+
+    fn ended_without_answer(&self, turn_id: &TurnId) -> bool {
+        self.shared
+            .lock()
+            .status_of(turn_id)
+            .is_some_and(|end| end.is_final() && end != TurnStatus::Done)
+    }
+
     /// Gives the change up when the last request for it, made while an
     /// earlier turn drained, was cut or failed; `answered` is the turn
     /// already seen `done`.
@@ -198,12 +217,8 @@ impl Orchestrator {
         if answered == Some(&asked) {
             return false;
         }
-        let failed = self
-            .shared
-            .lock()
-            .status_of(&asked)
-            .is_some_and(|end| end.is_final() && end != TurnStatus::Done);
-        let dropped = (pending.is_cut() || failed) && pending.abandon(&asked);
+        let dropped = (pending.is_unanswered() || self.ended_without_answer(&asked))
+            && pending.abandon(&asked);
         if dropped {
             tracing::info!("the answer did not end: the profile stays");
         }
