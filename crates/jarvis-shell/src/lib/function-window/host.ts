@@ -402,6 +402,7 @@ export const THEME_TOKENS = [
   "--radius",
   "--stroke-hairline",
   "--clip-chamfer-sm",
+  "--clip-chamfer-edge-sm",
   "--target-compact",
   "--field-min",
   "--focus-ring",

@@ -136,6 +136,20 @@
     0 100%,
     0 var(--chamfer-sm)
   );
+  /* The hairline along the two cuts of `--clip-chamfer-sm`, which a border
+     alone leaves open: 1.41 px is one hairline measured across a 45° edge. */
+  --clip-chamfer-edge-sm: polygon(
+    0 var(--chamfer-sm),
+    var(--chamfer-sm) 0,
+    calc(var(--chamfer-sm) + 1.41px) 0,
+    0 calc(var(--chamfer-sm) + 1.41px),
+    0 var(--chamfer-sm),
+    100% calc(100% - var(--chamfer-sm)),
+    calc(100% - var(--chamfer-sm)) 100%,
+    calc(100% - var(--chamfer-sm) - 1.41px) 100%,
+    100% calc(100% - var(--chamfer-sm) - 1.41px),
+    100% calc(100% - var(--chamfer-sm))
+  );
   /* The 8 px chamfer of a framed surface, two corners cut. */
   --clip-chamfer-md: polygon(
     var(--chamfer-md) 0,

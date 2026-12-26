@@ -228,8 +228,11 @@
     visibility: visible;
   }
 
+  .talk.listening :global(.button) {
+    --button-edge: var(--color-accent);
+  }
+
   .talk.listening :global(.button::before) {
-    border-color: var(--color-accent);
     background: var(--color-accent-fill);
   }
 
