@@ -432,7 +432,7 @@ impl Relay {
         let still_relevant = CancellationToken::new();
         // Shared handle: PendingWait cancels it when the step moves on; the speaker polls it.
         speech
-            .speak_own(&self.log, &self.cancel, text, Some(still_relevant.clone()))
+            .speak_own(&self.log, &self.cancel, text, still_relevant.clone())
             .await;
         Some(PendingWait {
             notice,
@@ -474,7 +474,7 @@ impl Relay {
                         wait.hush();
                         self.dismiss_wait(wait_notice);
                         if speech
-                            .speak_own(&self.log, &self.cancel, &plan.announcement, None)
+                            .speak_question(&self.log, &self.cancel, &plan.announcement)
                             .await
                         {
                             let turn_id = &self.log.turn_id;
