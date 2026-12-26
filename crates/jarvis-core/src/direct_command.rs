@@ -9,6 +9,7 @@ use std::sync::LazyLock;
 
 use caseless::Caseless;
 use jarvis_protocol::spoken_name::is_spoken_name;
+use jarvis_protocol::stop_words::{STOP_PHRASES, nothing_but};
 use unicode_normalization::UnicodeNormalization;
 use unicode_normalization::char::is_combining_mark;
 
@@ -53,43 +54,12 @@ pub enum DirectCommand {
     Presence,
 }
 
-/// Each command's phrases, French then English. Both languages are checked
-/// whatever the transcript's language: speech recognition may tag a short
-/// word with the wrong one. A phrase belongs to one command only. Keep the
-/// list short: anything else goes to the model.
+/// Each command's phrases, French then English, but those of
+/// [`DirectCommand::Interrupt`], the protocol's [`STOP_PHRASES`]. Both
+/// languages are checked whatever the transcript's language: speech
+/// recognition may tag a short word with the wrong one. A phrase belongs to
+/// one command only. Keep the list short: anything else goes to the model.
 const PHRASES: &[(DirectCommand, &[&str])] = &[
-    (
-        DirectCommand::Interrupt,
-        &[
-            "stop",
-            "stoppe",
-            "stopp",
-            "stop toi",
-            "stoppe-toi",
-            "tais-toi",
-            "taisez-vous",
-            "chut",
-            "attends",
-            "arrête",
-            "arrête-toi",
-            "arrêtes",
-            "arrêtes-toi",
-            "arrêtez",
-            "arrêtez-vous",
-            "silence",
-            "ça suffit",
-            "wait",
-            "stop it",
-            "stop talking",
-            "shut up",
-            "be quiet",
-            "quiet",
-            "hush",
-            "shush",
-            "enough",
-            "that's enough",
-        ],
-    ),
     (
         DirectCommand::CloseFollowUp,
         &[
@@ -175,12 +145,16 @@ const PHRASES: &[(DirectCommand, &[&str])] = &[
     ),
 ];
 
-/// The words of each phrase of [`PHRASES`] and its command, split once.
+/// The words of each phrase of [`STOP_PHRASES`] and [`PHRASES`] and its
+/// command, split once.
 static SPLIT_PHRASES: LazyLock<Vec<(Vec<String>, DirectCommand)>> = LazyLock::new(|| {
-    PHRASES
+    let stops = STOP_PHRASES
         .iter()
-        .flat_map(|(command, phrases)| phrases.iter().map(|phrase| (words(phrase), *command)))
-        .collect()
+        .map(|(phrase, _)| (words(phrase), DirectCommand::Interrupt));
+    let others = PHRASES
+        .iter()
+        .flat_map(|(command, phrases)| phrases.iter().map(|phrase| (words(phrase), *command)));
+    stops.chain(others).collect()
 });
 
 impl DirectCommand {
@@ -218,33 +192,13 @@ impl DirectCommand {
 }
 
 /// Whether `said` is nothing but phrases of [`DirectCommand::Interrupt`]
-/// and the assistant's name, in any order: « stop, stop », « stop, arrête »,
-/// « tais-toi, Jarvis, tais-toi ».
+/// and the assistant's name: « stop, arrête ».
 fn only_interrupts(said: &[String]) -> bool {
-    // `ends[i]`: the first `i` words are such phrases.
-    let mut ends = vec![false; said.len() + 1];
-    if let Some(start) = ends.first_mut() {
-        *start = true;
-    }
-    for start in 0..said.len() {
-        if !ends.get(start).copied().unwrap_or(false) {
-            continue;
-        }
-        let rest = said.get(start..).unwrap_or_default();
-        let lengths = SPLIT_PHRASES
-            .iter()
-            .filter(|(phrase, command)| {
-                *command == DirectCommand::Interrupt && rest.starts_with(phrase)
-            })
-            .map(|(phrase, _)| phrase.len())
-            .chain(rest.first().filter(|word| is_spoken_name(word)).map(|_| 1));
-        for length in lengths {
-            if let Some(end) = ends.get_mut(start + length) {
-                *end = true;
-            }
-        }
-    }
-    ends.last().copied().unwrap_or(false)
+    let interrupts = SPLIT_PHRASES
+        .iter()
+        .filter(|(_, command)| *command == DirectCommand::Interrupt)
+        .map(|(phrase, _)| phrase);
+    nothing_but(said, interrupts)
 }
 
 /// The words of `text`, case folded and without accents (« arrete » is
