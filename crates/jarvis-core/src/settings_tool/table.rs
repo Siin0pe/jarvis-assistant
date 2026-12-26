@@ -43,6 +43,8 @@ pub(crate) enum Target {
 
 /// How Jarvis's own window takes the screen (ADR-0136).
 pub(crate) const DISPLAY_MODE: Target = Target::Core("/display/mode");
+/// Only the orb and the words on that window (ADR-0136).
+pub(crate) const MINIMAL_VIEW: Target = Target::Core("/display/minimalView");
 
 const BOOL: &str = "true or false";
 const DELAY: &str = "a number of milliseconds";
@@ -247,6 +249,13 @@ pub(crate) const SETTINGS: &[Setting] = &[
         "\"fullscreen\", \"borderless\" (the task bar stays visible) or \"windowed\"",
         "mode d'affichage",
         "display mode",
+    ),
+    direct(
+        "minimalView",
+        MINIMAL_VIEW,
+        BOOL,
+        "vue épurée",
+        "minimal view",
     ),
     direct(
         "shortcutWake",

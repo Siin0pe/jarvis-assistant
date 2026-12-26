@@ -1,6 +1,8 @@
 <script lang="ts">
   // The full screen's discreet actions: the settings, the history, the way
-  // to the orb (as Escape) and the help, in the header's top right corner. The
+  // to the orb (as Escape), the minimal view and the help, in the header's top
+  // right corner. In the minimal view only its button stays, to show all
+  // again: the same element, so it keeps the focus. The
   // help lists the keys that work: shown on a click, closed by a second click,
   // Escape, or the focus leaving the corner. Real buttons, named for a screen reader by their
   // `aria-label` and their tooltip; the icons are inline SVG, drawn in the
@@ -21,6 +23,8 @@
     onsettings,
     onhistory,
     onreduce,
+    onminimal,
+    minimal = false,
     hints = [],
     updateReady = false,
   }: {
@@ -28,6 +32,10 @@
     onhistory: () => void;
     /** Reduces Jarvis to the orb. */
     onreduce: () => void;
+    /** Switches the minimal view; no button without it. */
+    onminimal?: () => void;
+    /** Whether the minimal view is on. */
+    minimal?: boolean;
     /** The keys that work, as the help lists them; no help without one. */
     hints?: readonly KeyHint[];
     /** Whether a downloaded update waits for a restart. */
@@ -35,9 +43,15 @@
   } = $props();
 
   const settingsLabel = $derived(updateReady ? texts.nav.settingsUpdate : texts.nav.settings);
+  const viewLabel = $derived(minimal ? texts.nav.showAll : texts.nav.minimalView);
 
   let helpOpen = $state(false);
   const helpId = $props.id();
+
+  // Ctrl+E leaves the focus on the help's button, which goes with no focusout.
+  $effect.pre(() => {
+    if (minimal) helpOpen = false;
+  });
 
   function onkeydown(event: KeyboardEvent): void {
     // Escape closes the help first; the window's Escape (reduce) waits.
@@ -55,33 +69,50 @@
 </script>
 
 <div class="corner" {onfocusout}>
-  <button type="button" class="action" aria-label={settingsLabel} onclick={onsettings}>
-    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-      <circle cx="12" cy="12" r="3.1"></circle>
-      <path
-        d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"
-      ></path>
-    </svg>
-    {#if updateReady}<span class="mark" aria-hidden="true"></span>{/if}
-    <span class="tooltip" aria-hidden="true">{settingsLabel}</span>
-  </button>
-  <button type="button" class="action" aria-label={texts.nav.history} onclick={onhistory}>
-    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-      <path d="M3 12a9 9 0 1 0 3.2-6.88L3 8"></path>
-      <path d="M3 3v5h5"></path>
-      <path d="M12 7v5l3 1.8"></path>
-    </svg>
-    <span class="tooltip" aria-hidden="true">{texts.nav.history}</span>
-  </button>
-  <button type="button" class="action" aria-label={texts.nav.reduce} onclick={onreduce}>
-    <!-- A screen, and the orb at its bottom right. -->
-    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-      <path d="M10.5 19H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4.5"></path>
-      <circle cx="17.5" cy="16.5" r="3.5"></circle>
-    </svg>
-    <span class="tooltip" aria-hidden="true">{texts.nav.reduce}</span>
-  </button>
-  {#if hints.length > 0}
+  {#if !minimal}
+    <button type="button" class="action" aria-label={settingsLabel} onclick={onsettings}>
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <circle cx="12" cy="12" r="3.1"></circle>
+        <path
+          d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"
+        ></path>
+      </svg>
+      {#if updateReady}<span class="mark" aria-hidden="true"></span>{/if}
+      <span class="tooltip" aria-hidden="true">{settingsLabel}</span>
+    </button>
+    <button type="button" class="action" aria-label={texts.nav.history} onclick={onhistory}>
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <path d="M3 12a9 9 0 1 0 3.2-6.88L3 8"></path>
+        <path d="M3 3v5h5"></path>
+        <path d="M12 7v5l3 1.8"></path>
+      </svg>
+      <span class="tooltip" aria-hidden="true">{texts.nav.history}</span>
+    </button>
+    <button type="button" class="action" aria-label={texts.nav.reduce} onclick={onreduce}>
+      <!-- A screen, and the orb at its bottom right. -->
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <path d="M10.5 19H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4.5"></path>
+        <circle cx="17.5" cy="16.5" r="3.5"></circle>
+      </svg>
+      <span class="tooltip" aria-hidden="true">{texts.nav.reduce}</span>
+    </button>
+  {/if}
+  {#if onminimal !== undefined}
+    <button type="button" class="action" aria-label={viewLabel} onclick={onminimal}>
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        {#if minimal}
+          <!-- The panels back, around. -->
+          <path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"></path>
+        {:else}
+          <!-- The orb and a line of words. -->
+          <circle cx="12" cy="9" r="5"></circle>
+          <path d="M5 18h14M8 21h8"></path>
+        {/if}
+      </svg>
+      <span class="tooltip" aria-hidden="true">{viewLabel}</span>
+    </button>
+  {/if}
+  {#if !minimal && hints.length > 0}
     <button
       type="button"
       class="action"

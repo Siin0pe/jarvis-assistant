@@ -35,13 +35,13 @@ It is now 2026-12-12 19:30 (UTC+00:00) in the user's time zone, UTC.
 `;
 
 const empty = { type: "object", properties: {}, additionalProperties: false };
-const KEYS = ["language", "voiceOutput", "voiceFr", "voiceEn", "theme", "profile", "thinking", "inputDevice", "echoCancellation", "recognitionModel", "screenReading", "contextSize", "graphics", "wakeWord", "pushToTalk", "idleTimeoutMs", "followUpMs", "autoPauseMs", "quietHours", "reducedMotion", "showTelemetry", "functionBar", "displayMode", "shortcutWake", "shortcutPause", "shortcutStop", "memory", "autoUpdateCheck", "updateChannel"];
+const KEYS = ["language", "voiceOutput", "voiceFr", "voiceEn", "theme", "profile", "thinking", "inputDevice", "echoCancellation", "recognitionModel", "screenReading", "contextSize", "graphics", "wakeWord", "pushToTalk", "idleTimeoutMs", "followUpMs", "autoPauseMs", "quietHours", "reducedMotion", "showTelemetry", "functionBar", "displayMode", "minimalView", "shortcutWake", "shortcutPause", "shortcutStop", "memory", "autoUpdateCheck", "updateChannel"];
 // The core's tools, in the order `tool_specs` offers them after the plugins'.
 // The core's description of settings.set (settings_tool.rs, `specs`), kept in
 // step with it; `SETTINGS_SET=<file>` replaces it to compare wordings.
 const SETTINGS_SET_DESCRIPTION = process.env.SETTINGS_SET
   ? readFileSync(process.env.SETTINGS_SET, "utf8").trim()
-  : "Change one of your settings, never permissions or plugins (user only). Call it when the user asks to change how you work: your voice on or off, the voice you speak with (voiceFr, voiceEn: one of settings.get), your window (displayMode: fullscreen takes the whole screen, borderless, windowed; not the orb), the theme, the thinking mode, the wake word, the language.";
+  : "Change one of your settings, never permissions or plugins (user only). Call it when the user asks to change how you work: your voice on or off, the voice you speak with (voiceFr, voiceEn: one of settings.get), your window (displayMode: fullscreen takes the whole screen, borderless, windowed; not the orb), minimalView (only the orb and subtitles), the theme, the thinking mode, the wake word, the language.";
 // The core's description of settings.get, kept in step; `SETTINGS_GET=<file>`
 // replaces it to compare wordings.
 const SETTINGS_GET_DESCRIPTION = process.env.SETTINGS_GET

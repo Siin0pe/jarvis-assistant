@@ -64,6 +64,9 @@ pub struct DisplaySettings {
     /// Keeps what comes next off the full screen, for a shared screen
     /// (JAR-543). It grants no right.
     pub hide_upcoming: bool,
+    /// Leaves only the orb, the request and the answer on the full screen,
+    /// with what asks for the user.
+    pub minimal_view: bool,
 }
 
 /// A screen of the computer (`display.screens`).
@@ -109,6 +112,7 @@ mod tests {
                 "resolution": null,
                 "windowSize": null,
                 "hideUpcoming": false,
+                "minimalView": false,
             })
         );
     }

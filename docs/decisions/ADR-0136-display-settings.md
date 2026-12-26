@@ -2,7 +2,7 @@
 
 - Status: Proposed
 - Date: 2026-12-23
-- Ticket: JAR-521 (decision 1 amended by JAR-541)
+- Ticket: JAR-521 (decision 1 amended by JAR-541, decision 10 added by JAR-545)
 - Supersedes: in [ADR-0044](ADR-0044-hud-windows-per-system.md), decision 3's « primary screen » and decision 6's « `main` fills the screen », which become the defaults; and JAR-194's header without a « Réduire » button
 
 ## Context
@@ -22,6 +22,7 @@ Tauri 2.13 lets an application fill a given screen (`set_fullscreen_on_monitor`)
 7. **The shell applies the settings** (`hud_windows/display.rs`), at start, when they change, and when a window comes back on screen. It compares what is asked with what it last applied, so a window the user moved stays there, unless the screen it was on is gone. The window enters another screen small, then takes its size: Windows resizes a window that enters a screen of another scale, full screen included. It never changes the main window while it is hidden, except at start before it is made to fill a screen: Windows may show a hidden window whose placement changes.
 8. **`display.screens`** gives the HUD the screens, the one Jarvis takes (`current`) and the sizes offered for each, so the rules stay in the shell. A resolution or a window size is kept when the screen changes, within the limit of point 6. The model may change the mode only (`displayMode`), at once, as it does the function bar; the description of `settings.set` names it with its three values, since the model says it cannot change a setting that is not named there. A mode asked for also shows the main window, the one in use included: from the orb, nothing would be seen. `ui.show` tells the model when the window it opens is not in full screen, so that a request for full screen goes on with `settings.set`. The model reads that view as `large`: named `fullscreen`, it was told as a full screen in every mode. `"orb"` and `"maximized"`, which the model writes as modes by itself when asked for the small bubble or a larger window, open the orb and the large view as `ui.show` does: no mode is recorded, no notice of a change is shown, and the card, the history and the spoken question say « Afficher l'orbe »; the activity keeps the tool's label ([ADR-0064](ADR-0064-tool-labels.md)).
 9. **Under Wayland the screen is not offered** (`placeable: false`): no application places its windows there.
+10. **« Vue épurée » (`display.minimalView`) is a recorded setting of the full screen, not a screen of its own**: the orb, the request and the answer stay, with what asks for the user (the approval card, the messages, the model's state while it is not ready, a cut microphone) and « Tout afficher » in the corner. What it takes away is hidden where it holds something to lose (the answer's scroll, the draft, the functions' windows, the recent exchanges), so a switch during an answer keeps everything. It is switched by the corner's button, by Ctrl+E in the window (Cmd+E on macOS, never with Alt, as AltGr+E types « € »), by its switch in « Affichage » and by the model (`settings.set` `minimalView`), at once, which also shows the main window. « Écrire » is hidden, typing still opens the field, and « Arrêter » shows while there is an answer to cut, never « Pause », which keeps its global shortcut. A file recorded before it reads « off ».
 
 The common sizes, in `display/sizes.rs`: 3840 × 2160, 3440 × 1440, 2560 × 1600, 2560 × 1440, 2560 × 1080, 1920 × 1200, 1920 × 1080, 1680 × 1050, 1600 × 900, 1440 × 900, 1366 × 768, 1280 × 800, 1280 × 720 and 1024 × 768. The list, the 1 % and the 40 logical pixels kept for a title bar are proposed in [numbers.md](../rules/numbers.md).
 
@@ -39,6 +40,7 @@ The common sizes, in `display/sizes.rs`: 3840 × 2160, 3440 × 1440, 2560 × 160
 
 ## Rejected
 
+- For the minimal view, a screen of its own (the answer and the draft would start again), a view of `ui.show` (it is not recorded) and a larger orb window (the view asked for is not the small bubble).
 - Changing the screen's video mode: every return to the orb would switch it back and forth with a black screen, it moves the user's other windows, a crash could leave the screen changed, and Tauri does not offer it.
 - One button per mode in the header: the mode is chosen once, not at each use.
 - Recording the window's last place and size: not asked for, and a place may be off every screen the next day.

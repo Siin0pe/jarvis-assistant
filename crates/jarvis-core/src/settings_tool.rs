@@ -23,7 +23,7 @@ use tracing::Instrument;
 mod table;
 pub(crate) mod wording;
 
-pub(crate) use table::{DISPLAY_MODE, SETTINGS, Setting, Target};
+pub(crate) use table::{DISPLAY_MODE, MINIMAL_VIEW, SETTINGS, Setting, Target};
 
 /// Name of the core tool that reads the settings.
 pub(crate) const SETTINGS_GET: &str = CoreToolName::SettingsGet.as_str();
@@ -234,8 +234,9 @@ pub(crate) fn specs() -> [ToolSpec; 2] {
                           only). Call it when the user asks to change how you work: your voice \
                           on or off, the voice you speak with (voiceFr, voiceEn: one of \
                           settings.get), your window (displayMode: fullscreen takes the whole \
-                          screen, borderless, windowed; not the orb), the theme, the thinking \
-                          mode, the wake word, the language."
+                          screen, borderless, windowed; not the orb), minimalView (only the orb \
+                          and subtitles), the theme, the thinking mode, the wake word, the \
+                          language."
                 .to_owned(),
             input_schema: json!({
                 "type": "object",
