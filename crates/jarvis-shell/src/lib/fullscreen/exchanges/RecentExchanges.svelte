@@ -30,6 +30,7 @@
     column = { margin: LAYOUT.panelMargin, width: LAYOUT.panelWidth },
     topPx,
     maxHeightPx,
+    hidden = false,
     onhistory,
     onrecall,
   }: {
@@ -57,6 +58,8 @@
     topPx: number;
     /** Maximum height of the panel area above the request, in px (`stage.ts`). */
     maxHeightPx: number | null;
+    /** Hidden in the minimal view, its state kept. */
+    hidden?: boolean;
     /** Opens the full history screen. */
     onhistory: () => void;
     /** Reports whether hover/focus is currently replacing the Activity panel. */
@@ -152,6 +155,7 @@
   <aside
     class="exchanges"
     class:still={reducedMotion}
+    {hidden}
     aria-label={texts.exchanges.title}
     style:--exchanges-top="{topPx}px"
     style:--exchanges-max-height={maxHeightPx === null ? null : `${maxHeightPx}px`}
@@ -219,6 +223,10 @@
     align-items: flex-end;
     gap: var(--handle-gap);
     pointer-events: none;
+  }
+
+  .exchanges[hidden] {
+    display: none;
   }
 
   .handle {
