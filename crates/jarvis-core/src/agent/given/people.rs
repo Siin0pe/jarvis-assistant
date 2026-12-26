@@ -1,4 +1,4 @@
-//! The email address of a person in a call to a connection: a recipient, a
+//! The e-mail address of a person in a call to a connection: a recipient, a
 //! guest. It comes from the user, typed or said aloud, from what Jarvis
 //! remembers of them, or from a tool (the mail to answer). What the model
 //! writes while it answers does not count: it filled in `test@example.com`
@@ -18,7 +18,7 @@ const SAID_AT: [&str; 3] = ["arobase", "arrobase", "at"];
 /// How the other signs of an address are said.
 const SAID_SIGNS: [&str; 5] = ["point", "dot", "tiret", "dash", "underscore"];
 
-/// Whether `call`, to a connection, holds an email address that `messages`
+/// Whether `call`, to a connection, holds an e-mail address that `messages`
 /// give nowhere.
 pub(super) fn made_up(call: &ToolCall, messages: &[ChatMessage]) -> bool {
     call.plugin_id.as_str().starts_with(CONNECTION_OWNER_PREFIX) && {
