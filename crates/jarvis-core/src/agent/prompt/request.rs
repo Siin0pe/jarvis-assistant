@@ -4,7 +4,6 @@ use jarvis_protocol::{Lang, ToolContent, UserInput};
 
 use super::messages::{input_text, text_part};
 use super::numbers;
-use super::opened_earlier;
 
 /// What the note on the files attached to a request starts with, whatever it
 /// says next: how [`is_attached_paths`] knows it.
@@ -30,6 +29,14 @@ none of them, and do not say it again: ";
 /// [`UNREAD`], after files that were read.
 const OTHERS_UNREAD: &str = "Of these, only the paths are here: read each one with the tool made \
 for its type before answering about it. ";
+
+/// What the note on the files opened by an earlier request starts with.
+const OPENED: &str = "\n\n[Jarvis: you no longer see what these files, opened earlier, hold: ";
+
+/// Ends that note, after the paths. Beside the request, because such words
+/// beside the past one, or in place of its result, changed little (3 of 24
+/// opened again, against 19 of 20 here, Qwen3.5-9B).
+const AGAIN: &str = ". If this request is about one, open it again first.]";
 
 /// In place of the text of a request made of files alone: the user wrote
 /// nothing, so neither the history nor the memory holds these words.
@@ -66,6 +73,18 @@ pub(in crate::agent) fn request_parts(
         ..OpenedFiles::default()
     };
     Ok(vec![text_part(text), text_part(&unread.note()?)])
+}
+
+/// The note that has the files at `paths`, opened by an earlier request, opened
+/// again for this one.
+///
+/// # Errors
+///
+/// The reason the paths cannot be written as JSON.
+pub(in crate::agent) fn opened_earlier_note(paths: &[String]) -> Result<ToolContent, String> {
+    // As JSON: a file's name is text from outside.
+    let paths = serde_json::to_string(paths).map_err(|err| err.to_string())?;
+    Ok(text_part(&[OPENED, &paths, AGAIN].concat()))
 }
 
 /// What became of a request's files before the model reads it, by path.
@@ -140,8 +159,8 @@ impl OpenedFiles<'_> {
 }
 
 /// Whether `text` of a request is the paths of its files, or of those opened
-/// before it. They came from
-/// outside with the files: what a name holds was not given by the user.
+/// before it. They came from outside with the files: what a name holds was not
+/// given by the user.
 pub(in crate::agent) fn is_attached_paths(text: &str) -> bool {
-    text.starts_with(ATTACHED) || opened_earlier::is_note(text)
+    text.starts_with(ATTACHED) || text.starts_with(OPENED)
 }

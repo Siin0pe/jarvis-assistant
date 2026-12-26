@@ -11,7 +11,6 @@ mod asked_again;
 mod budget;
 mod messages;
 mod numbers;
-mod opened_earlier;
 mod past_turn;
 mod request;
 
@@ -21,7 +20,10 @@ pub(crate) use budget::{
 };
 pub(crate) use messages::input_text;
 use messages::text_part;
-pub(super) use request::{OpenedFiles, attached_request, is_attached_paths, request_parts};
+pub(super) use past_turn::ran;
+pub(super) use request::{
+    OpenedFiles, attached_request, is_attached_paths, opened_earlier_note, request_parts,
+};
 
 /// Sent after the 12th tool step, with the tools removed, so the model says
 /// what it did and what is left instead of going on (spec §6.2).
@@ -271,8 +273,7 @@ pub(crate) fn system_prompt(
 /// `memories`), the session's previous turns (request, tools that ran and
 /// answer, including the part kept from an interrupted turn), then the
 /// current request. A turn it asks again is left out, or the request says its
-/// answer is out of date ([`AskedAgain`]), or that the files it may be about are
-/// to be opened again (`opened_earlier.rs`). [`bound`] cuts it to the profile's
+/// answer is out of date ([`AskedAgain`]). [`bound`] cuts it to the profile's
 /// budget before each request.
 ///
 /// # Errors
@@ -311,7 +312,6 @@ pub(crate) fn conversation(
         // Before the files, which are not out of date.
         parts.insert(1, text_part(EARLIER_ANSWERS));
     }
-    parts.extend(opened_earlier::note(&context.turn.input, &context.history)?);
     messages.push(ChatMessage::User(parts));
     Ok(Conversation {
         messages,

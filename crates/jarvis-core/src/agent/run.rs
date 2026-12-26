@@ -26,6 +26,7 @@ mod execute;
 mod long_file;
 mod mail;
 mod on_image;
+mod opened_earlier;
 mod parts;
 mod plan;
 mod retry;

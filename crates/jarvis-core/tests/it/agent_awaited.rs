@@ -286,6 +286,24 @@ async fn a_file_sent_during_the_wait_ends_it_once_it_is_opened() {
     }
 }
 
+/// The quiz of an attached course: told to open the course again, the model
+/// would end the wait and leave the answer uncounted.
+#[tokio::test]
+async fn an_answer_to_a_quiz_is_not_told_to_open_the_course_again() {
+    let mut course = asked();
+    course.input = with_files("Interroge-moi.", &[NOTES]).turn.input;
+    course.tool_calls[0].tool = "files.read".to_owned();
+    course.tool_calls[0].arguments = json!({ "path": NOTES });
+    let mut quiz = course.clone();
+    quiz.tool_results[0].awaits = None;
+    for (history, told) in [(course, false), (quiz, true)] {
+        let answers = vec![says(&["Juste."]), says(&["Juste."])];
+        let (_, requests) = heard(vec![history], "1789.", answers, &study(), opening()).await;
+        let note = format!("{:?}", requests[0]).contains("open it again first");
+        assert_eq!(note, told);
+    }
+}
+
 /// An awaited tool left out of the request (`tools.load`): a call loads it,
 /// runs nothing, and the wait holds until it is proposed.
 #[tokio::test]

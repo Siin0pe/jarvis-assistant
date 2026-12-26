@@ -73,8 +73,8 @@ function step(name, args, result) {
 // A request sent with files, as the app gives it (`ATTACHED` of the core's
 // prompt.rs, kept in step).
 const attached = (request, ...paths) => `${request}\n\n[Jarvis: the user attached these files. Only their paths are here: read each one with the tool made for its type before answering about it. ${JSON.stringify(paths)}]`;
-// A request after an attached file was opened (`opened_earlier.rs` of the core's
-// prompt, kept in step).
+// A request after an attached file was opened (`AGAIN` of the core's
+// prompt/request.rs, kept in step).
 const afterFile = (request, ...paths) => `${request}\n\n[Jarvis: you no longer see what these files, opened earlier, hold: ${JSON.stringify(paths)}. If this request is about one, open it again first.]`;
 // An earlier turn as the app gives it, and a request that takes it up, with
 // `EARLIER_ANSWERS` of the core's prompt.rs after it, kept in step.

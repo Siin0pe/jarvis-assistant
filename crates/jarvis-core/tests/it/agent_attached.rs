@@ -6,8 +6,12 @@ use crate::support::{attached, fakes};
 use std::sync::Arc;
 
 use attached::{NOTES, PHOTO, files, image, opening, said, user, with_files};
-use fakes::{FakeGate, MockChatModel, agent, calls, run, says, status, tool_names};
-use jarvis_protocol::{ChatMessage, EngineEvent, ToolOutcome, TurnStatus};
+use fakes::{FakeGate, MockChatModel, agent, calls, run, says, status, tool_names, turn};
+use jarvis_protocol::{
+    ChatMessage, EngineEvent, PluginId, ToolCall, ToolCallId, ToolOutcome, ToolResult, Turn,
+    TurnStatus, UserInput,
+};
+use serde_json::json;
 
 const COURSE: &str = r"C:\Users\me\Documents\cours.pdf";
 
@@ -430,5 +434,93 @@ async fn an_act_claimed_after_the_file_was_opened_is_told_as_not_done() {
             said(&events).ends_with("Je ne l'ai pas encore fait."),
             "{claim}"
         );
+    }
+}
+
+/// A past turn for `input` that called each tool on its path, done.
+fn past(input: UserInput, called: &[(&str, &str)]) -> Turn {
+    let mut past = turn("t1", input, "Voilà.");
+    for (at, &(tool, path)) in called.iter().enumerate() {
+        let id = ToolCallId::new(format!("t1.{at}"));
+        past.tool_calls.push(ToolCall {
+            id: id.clone(),
+            plugin_id: PluginId::new("jarvis.files"),
+            tool: tool.to_owned(),
+            arguments: json!({ "path": path }),
+            decision: None,
+            summary: None,
+            label: None,
+        });
+        past.tool_results.push(ToolResult {
+            call_id: id,
+            content: Vec::new(),
+            outcome: ToolOutcome::Done,
+            undo: None,
+            awaits: None,
+        });
+    }
+    past
+}
+
+/// « Et la couleur du fond ? » : the model made it up from its last answer.
+#[tokio::test]
+async fn a_request_after_an_attached_file_is_told_to_open_it_again() {
+    // The gate gives the call the real path of the file.
+    const REAL: &str = r"\\?\UNC\server\share\Photo.PNG";
+    let plain = |text: &str| UserInput::Text {
+        text: text.to_owned(),
+        attachments: None,
+    };
+    let attached = |path| with_files("C'est quoi ?", &[path]).turn.input;
+    let look = ("files.look", REAL);
+    let shown = || past(attached(PHOTO), &[look]);
+    let thanks = || past(plain("Merci"), &[]);
+    let notice = Turn {
+        input: UserInput::Notice {
+            text: "Le minuteur sonne.".to_owned(),
+            plugin_id: Some(PluginId::new("jarvis.timer")),
+        },
+        ..thanks()
+    };
+    let deleted = past(plain("Supprime-la"), &[("files.delete", REAL)]);
+    let searched = past(plain("Il y en a d'autres ?"), &[("files.search", REAL)]);
+    for (history, sees, told) in [
+        (vec![shown()], true, true),
+        (vec![shown()], false, false),
+        (vec![shown(), thanks(), notice, thanks()], true, true),
+        (vec![shown(), thanks(), thanks(), thanks()], true, false),
+        (vec![shown(), searched], true, true),
+        (vec![shown(), deleted], true, false),
+        // Never attached.
+        (vec![past(plain("Regarde"), &[look])], true, false),
+        (vec![past(attached(PHOTO), &[])], true, false),
+    ] {
+        for (request, speaks) in [
+            (plain("Et la couleur du fond ?"), true),
+            (attached(NOTES), false),
+        ] {
+            let model = fakes::model(vec![says(&["Bleu."])]);
+            let gate = Arc::new(FakeGate {
+                reads: vec!["files.search".to_owned()],
+                ..opening()
+            });
+            let mut context = with_files("", &[NOTES]);
+            context.turn.input = request;
+            context.history = history.iter().cloned().map(Arc::new).collect();
+            if !sees {
+                context.profile.mmproj = None;
+            }
+            run(&agent(&model, &files(), &gate), context).await;
+            let messages = first_request(&model);
+            let text = messages
+                .iter()
+                .filter(|message| matches!(message, ChatMessage::User(_)))
+                .map(|message| user(message).0)
+                .next_back()
+                .unwrap_or_default();
+            let note = text.contains("open it again first");
+            assert_eq!(note, told && speaks, "{history:?} {text}");
+            assert!(!note || text.contains("share"), "{text}");
+        }
     }
 }
