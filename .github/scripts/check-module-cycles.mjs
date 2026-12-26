@@ -14,6 +14,7 @@
 
 import { execFile, execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { measure } from "./measure.mjs";
 import { promisify } from "node:util";
 
 import { cargoMetadata } from "./cargo-metadata.mjs";
@@ -196,6 +197,7 @@ async function main() {
     console.error(wrongVersion);
     process.exit(1);
   }
+  await measure(workspaceTargets(), moduleGraph);
   // Not process.exit: it can cut what is still being written to a pipe.
   if (await checkCycles(workspaceTargets(), moduleGraph)) {
     process.exitCode = 1;
