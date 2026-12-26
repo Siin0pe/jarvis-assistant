@@ -50,7 +50,9 @@ describe("the design scale", () => {
   it("names only tokens that exist, in the HUD and in the functions' windows", () => {
     const declarations = (css: string) => [...css.matchAll(/(--[a-z0-9-]+):/g)].map((m) => m[1]);
     const declared = new Set(declarations(tokens));
-    const used = /var\(\s*(--(?:text|space|tracking|color|clip|chamfer)-[a-z0-9-]+)(?=[\s,)])/g;
+    const families =
+      "text|space|tracking|color|clip|chamfer|bracket|shadow|leading|font|weight|duration|ease|stroke|radius|target|focus|opacity";
+    const used = new RegExp(`var\\(\\s*(--(?:${families})-[a-z0-9-]+)(?=[\\s,)])`, "g");
     // A component may declare its own (`--clip-card`), in the same file.
     const unknown = sources.flatMap(({ name, css }) => {
       const own = new Set(declarations(css));
