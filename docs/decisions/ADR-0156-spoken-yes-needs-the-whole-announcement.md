@@ -12,7 +12,7 @@ A card's announcement quotes the values of its steps: a text, a recipient, a fil
 ## Decision
 
 1. **What the voice gets is compared with the announcement**: unless both hold the same characters in the same order, spaces aside, `PermissionRequest::spoken_yes` is false (`said_whole`), with or without untrusted sources, voice on or off. No list of what the filter removes is kept, so a new removal is seen with no change.
-2. **The card closes the spoken « oui » as it opens**: a « oui » said or typed gets « Confirme celle-là à l'écran. », and the card's buttons and the CLI still accept. A « non » is always taken.
+2. **The card closes the spoken « oui » as it opens**: a « oui » said or typed gets « Confirme celle-là à l'écran. », and the card's buttons (`permission.decide`) still accept; `jarvis-cli`, which only submits text, is refused like the voice. A « non » is always taken.
 3. **Jarvis says why**: the filtered question, then « Une partie n'est pas lue : réponds à l'écran. », or that sentence alone when nothing of the question is left. The announcement itself is unchanged, and the wait notices do not take the sentence.
 4. Points 2 to 7 of ADR-0106 hold.
 
