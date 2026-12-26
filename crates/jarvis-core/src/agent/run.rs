@@ -14,7 +14,6 @@ use super::given;
 use super::prompt;
 use super::seen;
 use crate::account_tool;
-use crate::mail_plugin;
 
 mod action;
 mod answer;
@@ -213,18 +212,15 @@ async fn turn(
             } else if deferred.add_asked(&mut request.tools) {
                 with_tools = budget.less_tools(&request.tools);
             }
-            match outcome.quiet {
-                None => continue,
-                Some(quiet) => {
-                    return ending::end_quietly(quiet, context, said, cancel, events).await;
-                }
+            if let Some(quiet) = outcome.quiet {
+                return ending::end_quietly(quiet, context, said, cancel, events).await;
             }
+            continue;
         }
         // One new try per turn (spec §6.2), then the turn fails.
-        if retried {
+        if std::mem::replace(&mut retried, true) {
             return Err(malformed_twice(&read));
         }
-        retried = true;
         retry.note_calls(Calls::NotAllDone);
         request.messages.extend(not_run(model_ids, read));
     }
@@ -296,8 +292,8 @@ fn set_aside(
     reader: &CallReader<'_>,
 ) -> SetAside {
     let (calls, mut answers) = given::split(calls, messages);
-    let linkable = mail_plugin::proposable(parts.connections_tool.linkable(), reader.serves_mail());
-    let (calls, linked) = account_tool::split_linked(calls, &linkable);
+    let linkable = parts.connections_tool.linkable();
+    let (calls, linked) = account_tool::split_linked(calls, &linkable, reader.serves_mail());
     let already_linked = !linked.is_empty();
     let (calls, refused) = declined::split(calls, context, messages);
     answers.extend(linked.into_iter().chain(refused));

@@ -17,6 +17,17 @@ const PLUGIN: &str = "jarvis.mail";
 /// Its tool that sends a mail.
 const SEND: &str = "mail.send";
 
+/// What the model reads when it asks to link the Gmail the plugin stands in
+/// for.
+pub(crate) const GMAIL_GIVES_WAY: &str = "Not run: Gmail is not offered while the mail plugin \
+     reads the user's mailbox; read it with mail.list. To link Gmail instead, the user turns \
+     the Mail plugin off in Fonctions.";
+
+/// Whether the plugin, serving, stands in for `account`: a Gmail never linked.
+pub(crate) fn stands_in(account: &LinkableAccount) -> bool {
+    account.id == CatalogueId::Gmail && !account.recorded
+}
+
 /// Whether `owner` is the mail plugin.
 pub(crate) fn is_plugin(owner: &PluginId) -> bool {
     owner.as_str() == PLUGIN
@@ -40,8 +51,7 @@ pub(crate) fn proposable(
     mut linkable: Vec<LinkableAccount>,
     mail_served: bool,
 ) -> Vec<LinkableAccount> {
-    linkable
-        .retain(|account| !(mail_served && account.id == CatalogueId::Gmail && !account.recorded));
+    linkable.retain(|account| !(mail_served && stands_in(account)));
     linkable
 }
 

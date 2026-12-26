@@ -83,17 +83,22 @@ async fn a_true_report_is_left_alone() {
 }
 
 #[tokio::test]
-async fn the_mail_plugins_send_counts_and_its_reading_does_not() {
+async fn the_mail_plugins_send_and_reading_back_a_report_as_a_connections_do() {
     let answer = "Le mail a été envoyé.";
     for (tool, expected) in [
-        ("mail.send", answer.to_owned()),
+        (Some("mail.send"), answer.to_owned()),
+        // It may have read a mail already sent.
+        (Some("mail.thread"), answer.to_owned()),
         // The mailbox is set up: no hint to link one.
         (
-            "mail.thread",
+            None,
             format!("{answer}\nJe corrige : aucun mail n'a été envoyé."),
         ),
     ] {
-        let model = fakes::model(vec![calls(&[(tool, "{}")]), says(&[answer])]);
+        let mut script = Vec::new();
+        script.extend(tool.map(|name| calls(&[(name, "{}")])));
+        script.push(says(&[answer]));
+        let model = fakes::model(script);
         let tools = FakeTools::new(&[
             ("jarvis.mail", "mail.thread", returns("1 mail")),
             ("jarvis.mail", "mail.send", returns("Mail sent.")),
@@ -110,6 +115,6 @@ async fn the_mail_plugins_send_counts_and_its_reading_does_not() {
                 _ => None,
             })
             .collect();
-        assert_eq!(said, expected, "{tool}");
+        assert_eq!(said, expected, "{tool:?}");
     }
 }

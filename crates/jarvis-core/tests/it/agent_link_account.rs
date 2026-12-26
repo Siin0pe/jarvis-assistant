@@ -249,6 +249,9 @@ async fn with_the_mail_plugin_serving_gmail_is_not_proposed() {
 
     assert_eq!(gate.plans(), Vec::<Vec<String>>::new(), "no card");
     assert_eq!(host.list(), []);
+    // The call is answered with why, never « already linked ».
+    let answered = text_of(model.requests()[1].messages.last().unwrap());
+    assert!(answered.contains("turns the Mail plugin off"), "{answered}");
     let system = text_of(&model.requests()[0].messages[0]);
     assert!(
         system.contains("Accounts not connected: Google Agenda, Google Drive"),

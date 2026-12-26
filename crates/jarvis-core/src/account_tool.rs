@@ -22,6 +22,7 @@ use tokio::time::Instant;
 use tracing::Instrument;
 
 use crate::connections_tool::{ConnectionLink, LinkableAccount, Linking};
+use crate::mail_plugin;
 
 /// Name of the core tool that links an account.
 pub(crate) const CONNECTIONS_LINK: &str = CoreToolName::ConnectionsLink.as_str();
@@ -112,16 +113,23 @@ type Calls = Vec<(String, ToolCall)>;
 pub(crate) fn split_linked(
     calls: Calls,
     linkable: &[LinkableAccount],
+    mail_served: bool,
 ) -> (Calls, Vec<ChatMessage>) {
     let mut run = Calls::with_capacity(calls.len());
     let mut linked = Vec::new();
     for (call_id, call) in calls {
-        let already = is_link(&call)
-            && account(&call).is_ok_and(|id| !linkable.iter().any(|known| known.id == id));
-        if already {
+        let named = is_link(&call).then(|| account(&call).ok()).flatten();
+        let refusal = named.and_then(|id| match linkable.iter().find(|known| known.id == id) {
+            None => Some(NOT_LINKABLE),
+            Some(known) if mail_served && mail_plugin::stands_in(known) => {
+                Some(mail_plugin::GMAIL_GIVES_WAY)
+            }
+            Some(_) => None,
+        });
+        if let Some(refusal) = refusal {
             linked.push(ChatMessage::Tool {
                 call_id,
-                text: NOT_LINKABLE.to_owned(),
+                text: refusal.to_owned(),
             });
         } else {
             run.push((call_id, call));
