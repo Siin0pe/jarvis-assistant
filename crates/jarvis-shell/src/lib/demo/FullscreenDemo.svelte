@@ -3,8 +3,9 @@
   // replayed fixture, the request and the answer at the bottom.
   // A fixture whose first request is typed late enough also plays the
   // typing, by the demo clock: a character every 80 ms, ending 200 ms
-  // before the fixture's `turn.started` (`typed_stop`). Commands go
-  // nowhere: the replay plays the core's answer. Dev only.
+  // before the fixture's `turn.started` (`typed_stop`). `&minimal=1` shows
+  // the minimal view. Commands go nowhere: the replay plays the core's
+  // answer. Dev only.
   import { onDestroy } from "svelte";
   import { Navigator } from "../nav/navigator.svelte";
   import type { EventEnvelope } from "../protocol/EventEnvelope";
@@ -35,10 +36,17 @@
     if (destroyed) return replay.stop();
     stop = replay.stop;
     if (params.atMs !== null) draft = typed(replay.events, params.atMs);
+    if (new URLSearchParams(location.search).has("minimal")) showMinimal(replay.store);
     store = replay.store;
   })().catch((e: unknown) => {
     failure = e instanceof Error ? e.message : String(e);
   });
+
+  /** Set in place: the replay's snapshot and events own every `seq`. */
+  function showMinimal(replayed: HudStore): void {
+    const settings = replayed.state.settings;
+    if (settings !== null) replayed.state.settings = { ...settings, display: { ...settings.display, minimalView: true } };
+  }
 
   /** What the user has typed `atMs` into the fixture: its first typed request, before it is sent. */
   function typed(events: EventEnvelope[], atMs: number): string | undefined {

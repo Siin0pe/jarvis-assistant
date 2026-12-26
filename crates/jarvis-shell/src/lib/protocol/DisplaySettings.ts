@@ -31,4 +31,9 @@ windowSize: PixelSize | null,
  * Keeps what comes next off the full screen, for a shared screen
  * (JAR-543). It grants no right.
  */
-hideUpcoming: boolean, };
+hideUpcoming: boolean, 
+/**
+ * Leaves only the orb, the request and the answer on the full screen,
+ * with what asks for the user.
+ */
+minimalView: boolean, };
