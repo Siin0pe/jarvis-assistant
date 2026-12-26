@@ -132,18 +132,6 @@ async fn create_refuses_missing_day_or_time_and_creates_nothing() {
             }),
             "Not created: the user gave no day and no time. Ask the user for it, and propose none.",
         ),
-        (
-            json!({
-                "daySaid": "",
-                "timeSaid": "vendredi à 9 heures",
-                "text": "appeler le garage",
-                "at": "2099-12-26T09:00",
-                "timeZone": "Europe/Paris"
-            }),
-            "nothing was changed: you wrote a wrong date in \"at\": 2099-12-26 is a Saturday, the \
-             user said Friday. The user made no mistake: work out \"at\" again from today and call \
-             the tool again now, without asking.",
-        ),
     ] {
         let response = server
             .create(arguments(&payload), &cancel)
@@ -411,7 +399,94 @@ async fn the_next_to_ring_is_listed_first() {
     let listed = server
         .list(arguments(&json!({})), &CancellationToken::new())
         .await;
-    let (_, listed) = response_text(&listed.expect("listed"));
+    let listed = listed.expect("listed");
+    // What Jarvis says keeps the order (ADR-0166).
+    let CallToolResponse::Complete(result) = &listed else {
+        panic!("a result at once");
+    };
+    let meta = result.meta.as_ref().expect("an answer");
+    let said = meta.0[MCP_META_ANSWER]["fr"].as_str();
+    assert_eq!(
+        said.and_then(|said| said.lines().next()),
+        Some("Minuteur, 13:17.")
+    );
+    let (_, listed) = response_text(&listed);
     let first = listed.lines().next().unwrap_or_default();
     assert!(first.contains("13:17"), "{listed}");
+}
+
+/// The model counted « vendredi » wrong twice in a row: the refusal counts it.
+#[tokio::test]
+async fn a_wrong_weekday_is_refused_with_the_right_date() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let server = afternoon(&dir);
+    let wrong = [
+        "",
+        "vendredi à 9 heures",
+        "appeler le garage",
+        "2099-12-26T09:00",
+    ];
+    let (refused, told) = said(&server, wrong).await;
+    assert!(refused, "{told}");
+    let next = told.split("The next Friday is ").nth(1).expect("the date");
+    let next = next.trim_end_matches('.');
+    let right = ["", wrong[1], wrong[2], &format!("{next}T09:00")];
+    let (refused, told) = said(&server, right).await;
+    assert!(!refused, "{told}");
+}
+
+#[tokio::test]
+async fn a_weekday_said_alone_is_counted_by_the_plugin() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let server = afternoon(&dir);
+    // A Thursday at 13:07: this one's 9 o'clock has passed.
+    for (day, time, at, rings) in [
+        (
+            "vendredi",
+            "à 9 heures",
+            "2026-12-28T09:00",
+            "2026-12-25 09:00",
+        ),
+        (
+            "jeudi",
+            "à 9 heures",
+            "2026-12-26T09:00",
+            "2026-12-31 09:00",
+        ),
+        (
+            "ce jeudi",
+            "à 20 heures",
+            "2026-12-26T20:00",
+            "2026-12-24 20:00",
+        ),
+        // Last Saturday, and this Thursday's 9 o'clock.
+        (
+            "samedi",
+            "à 10 heures",
+            "2026-12-19T10:00",
+            "2026-12-26 10:00",
+        ),
+        (
+            "jeudi",
+            "à 9 heures",
+            "2026-12-24T09:00",
+            "2026-12-31 09:00",
+        ),
+    ] {
+        let (refused, told) = said(&server, [day, time, "le garage", at]).await;
+        assert!(!refused && told.contains(rings), "{day}: {told}");
+    }
+}
+
+/// « Tous les lundis et jeudis » made one reminder, for Monday alone.
+#[tokio::test]
+async fn days_that_come_back_need_a_repeat() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let server = afternoon(&dir);
+    for day in ["tous les lundis et jeudis", "chaque jour", "every Monday"] {
+        let (refused, told) = said(&server, [day, "à 19 h", "les plantes", TOMORROW]).await;
+        assert!(refused && told.contains("\"repeat\" is missing"), "{told}");
+    }
+    let (refused, told) = said(&server, ["demain", "à 19 h", "les plantes", TOMORROW]).await;
+    assert!(!refused, "{told}");
 }

@@ -82,8 +82,8 @@ pub enum WrongDay {
     /// The date is not on the weekday the user said.
     #[error(
         "nothing was changed: you wrote a wrong date in \"at\": {at} is a {found:?}, the user \
-         said {said:?}. The user made no mistake: work out \"at\" again from today and call the \
-         tool again now, without asking."
+         said {said:?}. The user made no mistake: call the tool again now, without asking. The \
+         next {said:?} is {next}."
     )]
     Weekday {
         /// The date the model gave.
@@ -92,6 +92,8 @@ pub enum WrongDay {
         found: Weekday,
         /// The weekday the user said.
         said: Weekday,
+        /// The next time that weekday comes at that hour.
+        next: Date,
     },
     /// The user gave an hour and no day, and the date is not the next time
     /// that hour comes: the model chose the day alone.

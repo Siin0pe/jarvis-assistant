@@ -1,8 +1,6 @@
 //! The reminders file: what `reminders.json` holds, and every change made to
 //! it. One task changes it at a time, so its order is kept.
 
-use std::fmt::Write as _;
-
 use jarvis_protocol::{Timestamp, UpcomingItem};
 use jiff::civil::DateTime;
 
@@ -66,7 +64,7 @@ pub(crate) struct Due {
 const MINUTE_MS: u64 = 60_000;
 
 /// What the model reads after a reminder that was there already.
-const TWIN: &str =
+pub(crate) const TWIN: &str =
     " Another reminder with the same text rings at the same time: tell the user there are two.";
 
 /// Every reminder of the user.
@@ -191,32 +189,6 @@ impl Store {
         ))
     }
 
-    /// Every reminder, the next to ring first, with its next occurrence as
-    /// said at `now_ms`: the model reads the first line for the answer.
-    ///
-    /// # Errors
-    ///
-    /// When a stored reminder's date or time zone cannot be used.
-    pub(crate) fn list(&self, now_ms: u64) -> Result<String, RemindersError> {
-        if self.reminders.is_empty() {
-            return Ok("No reminder.".to_owned());
-        }
-        let mut nearest = Vec::with_capacity(self.reminders.len());
-        for reminder in &self.reminders {
-            nearest.push((next_ms(reminder)?.unwrap_or(u64::MAX), reminder));
-        }
-        nearest.sort_by_key(|(next, _)| *next);
-        let mut text = String::new();
-        for (_, reminder) in nearest {
-            let line = describe(reminder, now_ms)?;
-            // Writing to a `String` cannot fail.
-            // The card of a step on this reminder reads its name from this
-            // line (ADR-0112).
-            writeln!(text, "- {}: {line}", reminder.id).ok();
-        }
-        Ok(text)
-    }
-
     /// Changes a reminder; a changed schedule starts it anew, and the result
     /// gives the reminder before and after the change.
     ///
@@ -333,7 +305,7 @@ impl Store {
     /// # Errors
     ///
     /// [`RemindersError::Unknown`] when no reminder has the id,
-    /// [`RemindersError::NotRung`] when it is a timer that still runs, and
+    /// [`RemindersError::NotRung`] when it is a one-time reminder still to come, and
     /// [`RemindersError::Time`] when the delay is out of the clock's range.
     pub(crate) fn snooze(
         &mut self,
@@ -351,7 +323,7 @@ impl Store {
             .iter_mut()
             .find(|reminder| reminder.id == id)
             .ok_or_else(|| RemindersError::Unknown(id.to_owned()))?;
-        if reminder.is_a_timer() && next_ms(reminder)?.is_some_and(|next| next > now_ms) {
+        if reminder.repeat == Repeat::Once && next_ms(reminder)?.is_some_and(|next| next > now_ms) {
             return Err(RemindersError::NotRung);
         }
         let delay = u64::from(minutes)
@@ -463,7 +435,7 @@ pub(crate) fn next_ms(reminder: &Reminder) -> Result<Option<u64>, RemindersError
 /// What a reminder is and when it next rings, as said at `now_ms`, for the
 /// model and the list. « rings today » has the day read right more often than
 /// « next today » (JAR-649).
-fn describe(reminder: &Reminder, now_ms: u64) -> Result<String, RemindersError> {
+pub(crate) fn describe(reminder: &Reminder, now_ms: u64) -> Result<String, RemindersError> {
     let repeat = match reminder.repeat {
         Repeat::Once => "once".to_owned(),
         Repeat::Daily => "every day".to_owned(),

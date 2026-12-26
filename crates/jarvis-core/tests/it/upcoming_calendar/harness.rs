@@ -239,6 +239,7 @@ impl McpSession for CalendarSession {
             outcome: ToolOutcome::Done,
             undo: None,
             awaits: None,
+            answer: None,
         }
     }
 
@@ -312,6 +313,7 @@ impl McpSession for IdleSession {
             outcome: ToolOutcome::Done,
             undo: None,
             awaits: None,
+            answer: None,
         }
     }
 
@@ -565,6 +567,7 @@ impl Setup {
                     outcome: ToolOutcome::Done,
                     undo: None,
                     awaits: None,
+                    answer: None,
                 },
                 duration_ms: None,
             },

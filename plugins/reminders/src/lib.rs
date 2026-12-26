@@ -23,10 +23,13 @@
 mod error;
 mod model;
 mod names;
+mod period;
 mod ring;
 mod said;
 mod server;
+mod spoken;
 mod store;
+mod wanted;
 
 pub use error::RemindersError;
 pub use model::MAX_TEXT_CHARS;

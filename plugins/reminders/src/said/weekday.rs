@@ -1,9 +1,9 @@
 //! The weekday the user named for a one-time reminder: the model works a
 //! date out wrong now and then (« vendredi » given as a Saturday).
 
-use jiff::civil::{DateTime, Weekday};
+use jiff::civil::{Date, DateTime, Time, Weekday};
 
-use super::words::normalize;
+use super::words::{normalize, split};
 
 /// The weekdays, in French and English.
 const WEEKDAYS: &[(&str, Weekday)] = &[
@@ -65,11 +65,63 @@ pub(super) fn contradicted<'a>(
     (day != at.weekday()).then_some(day)
 }
 
+/// The weekday `said` names and nothing else: « jeudi », « ce jeudi ». « Jeudi
+/// 31 décembre » and « jeudi en huit » say more.
+pub(crate) fn alone(said: &str) -> Option<Weekday> {
+    let text = normalize(said);
+    let only = split(&text)
+        .into_iter()
+        .all(|word| LEADS.contains(&word) || WEEKDAYS.iter().any(|(name, _)| *name == word));
+    only.then(|| named(said)).flatten()
+}
+
+/// The next `day` at `time` after `now`: today when that hour is still ahead.
+/// The model counted it wrong twice in a row, so the refusal gives it.
+pub(super) fn next(day: Weekday, time: Time, now: DateTime) -> Date {
+    if now.weekday() == day && time > now.time() {
+        return now.date();
+    }
+    // Only past the year 9999.
+    now.date().nth_weekday(1, day).unwrap_or(now.date())
+}
+
 #[cfg(test)]
 mod tests {
     use jiff::civil::{DateTime, Weekday, date};
 
-    use super::contradicted;
+    use super::{alone, contradicted, next};
+
+    #[test]
+    fn a_weekday_alone_says_nothing_else() {
+        assert_eq!(alone("ce Jeudi"), Some(Weekday::Thursday));
+        assert_eq!(alone("friday"), Some(Weekday::Friday));
+        for more in [
+            "jeudi 31 décembre",
+            "jeudi en huit",
+            "jeudi prochain",
+            "avant jeudi",
+            "jeudi ou vendredi",
+            "demain",
+            "",
+        ] {
+            assert_eq!(alone(more), None, "{more}");
+        }
+    }
+
+    #[test]
+    fn the_next_weekday_is_today_only_while_its_hour_is_ahead() {
+        // A Sunday.
+        let now = date(2026, 12, 27).at(12, 0, 0, 0);
+        for (day, hour, expected) in [
+            (Weekday::Friday, 9, date(2027, 1, 1)),
+            (Weekday::Monday, 9, date(2026, 12, 28)),
+            (Weekday::Sunday, 13, date(2026, 12, 27)),
+            (Weekday::Sunday, 12, date(2027, 1, 3)),
+        ] {
+            let time = jiff::civil::time(hour, 0, 0, 0);
+            assert_eq!(next(day, time, now), expected, "{day:?} {hour}");
+        }
+    }
 
     /// Saturday 26 December 2026, at nine.
     fn saturday() -> DateTime {

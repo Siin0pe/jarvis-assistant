@@ -334,6 +334,7 @@ async fn calendar_rereads_on_unmask_write_event_start_and_five_minutes() {
                 outcome: ToolOutcome::Done,
                 undo: None,
                 awaits: None,
+                answer: None,
             },
             duration_ms: None,
         },

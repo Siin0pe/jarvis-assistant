@@ -156,6 +156,7 @@ pub(super) fn tool_result(id: &str, content: &str, outcome: ToolOutcome) -> Even
             outcome,
             undo: None,
             awaits: None,
+            answer: None,
         },
         duration_ms: None,
     }
