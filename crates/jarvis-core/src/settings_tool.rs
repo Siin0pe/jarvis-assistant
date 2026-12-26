@@ -222,27 +222,26 @@ pub(crate) fn specs() -> [ToolSpec; 2] {
     [
         ToolSpec {
             name: SETTINGS_GET.to_owned(),
-            description: "Read Jarvis's own settings, the values each one allows and the \
-                          installed voices and microphones. Call it before settings.set, and \
-                          when the user asks what you can change, such as your voice."
+            description: "Read your settings, the values each one allows and the installed \
+                          voices and microphones. Call it before settings.set, and when asked \
+                          what you can change, such as your voice."
                 .to_owned(),
             input_schema: json!({ "type": "object", "properties": {} }),
         },
         ToolSpec {
             name: SETTINGS_SET.to_owned(),
             description: "Change one of your settings, never permissions or plugins (user \
-                          only). Call it when the user asks to change how you work: your voice \
-                          on or off, the voice you speak with (voiceFr, voiceEn: one of \
+                          only). Call it when asked to change how you work: your voice on or \
+                          off, the voice you speak with (voiceFr, voiceEn: one of \
                           settings.get), your window (displayMode: fullscreen takes the whole \
-                          screen, borderless, windowed; not the orb), minimalView (only the orb \
-                          and subtitles), the theme, the thinking mode, the wake word, the \
-                          language."
+                          screen, borderless, windowed; not the orb), minimalView (orb and \
+                          subtitles only), theme, thinking mode, wake word, language."
                 .to_owned(),
             input_schema: json!({
                 "type": "object",
                 "properties": {
                     "key": { "type": "string", "enum": keys },
-                    "value": { "description": "The new value, of the type settings.get gives." },
+                    "value": { "description": "Of the type settings.get gives." },
                 },
                 "required": ["key", "value"],
             }),
