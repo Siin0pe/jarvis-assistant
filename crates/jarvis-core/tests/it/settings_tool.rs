@@ -1,8 +1,7 @@
 //! The model's `settings.get` and `settings.set`, over the real
 //! agent loop, permission gate and orchestrator: a direct change, a card
-//! each time for privacy, online data, listening and stopping, a ceiling on
-//! the delays the model asks for, and the permissions never, even when a
-//! tool's result asks for it.
+//! each time for privacy, online data, listening and stopping, and the
+//! permissions never, even when a tool's result asks for it.
 
 #![expect(
     clippy::unwrap_used,
@@ -403,7 +402,7 @@ async fn the_model_reads_the_settings_without_the_permissions() {
     assert_eq!(read["settings"]["autoPauseMs"]["value"], 60_000);
     assert_eq!(read["settings"]["memory"]["needsUserApproval"], true);
     assert_eq!(read["settings"]["followUpMs"]["needsUserApproval"], true);
-    assert_eq!(read["settings"]["followUpMs"]["atMost"], 200_000);
+    assert_eq!(read["settings"]["followUpMs"].get("atMost"), None);
     assert_eq!(read["profiles"][1], "light");
     let text = read.to_string();
     for hidden in ["validation", "protectedFolders", "rules"] {
@@ -516,14 +515,14 @@ async fn a_delay_the_user_approves_is_applied() {
 }
 
 #[tokio::test]
-async fn the_notice_offers_no_undo_the_ceiling_would_refuse() {
+async fn the_notice_offers_an_undo_for_a_long_delay_too() {
     let mut s = setup(
         vec![set("autoPauseMs", "300000"), says(&["Voilà."])],
         settings(),
         "",
     )
     .await;
-    // Set on the settings screen, past what the model may ask for.
+    // Set on the settings screen, past the former 600 s ceiling.
     let mut wanted = s.orchestrator.settings();
     wanted.auto_pause_ms = jarvis_protocol::Millis::new(3_600_000);
     s.orchestrator
@@ -546,39 +545,91 @@ async fn the_notice_offers_no_undo_the_ceiling_would_refuse() {
         told[0].contains("de 3600 secondes à 300 secondes"),
         "{told:?}"
     );
-    assert!(told[0].contains("passe par les Réglages"), "{told:?}");
-    assert!(!told[0].contains("remettre"), "{told:?}");
+    assert!(told[0].contains("remettre « 3600 secondes »"), "{told:?}");
 }
 
 #[tokio::test]
-async fn a_delay_past_the_models_ceiling_is_refused_with_no_card() {
-    for (key, value) in [
-        ("idleTimeoutMs", "80001"),
-        ("followUpMs", "200001"),
-        ("autoPauseMs", "600001"),
-        ("autoPauseMs", "4294967295"),
-    ] {
+async fn a_very_long_delay_asks_on_a_card_in_seconds_and_changes_nothing_when_refused() {
+    for key in ["idleTimeoutMs", "followUpMs", "autoPauseMs"] {
         let mut s = setup(
-            vec![set(key, value), says(&["Impossible."])],
+            vec![set(key, "4294967295"), says(&["Non."])],
             allowing(&["settings.set"]),
             "",
         )
         .await;
         let before = s.orchestrator.settings();
-        let seen = run(&mut s, "Écoute sans fin").await;
-        assert!(!asked(&seen), "{key} {value}: {seen:?}");
-        assert_eq!(s.orchestrator.settings(), before, "{key} {value}");
+        let turn = s
+            .orchestrator
+            .submit(ask("Écoute très longtemps"))
+            .await
+            .unwrap();
+        let card = next_card(&mut s.events).await;
+        assert_eq!(
+            card.calls[0].reason,
+            Some(PermissionReason::SensitiveSetting),
+            "{key}"
+        );
+        assert_eq!(card.calls[0].always, AlwaysOffer::Never, "{key}");
+        assert!(
+            card.calls[0].summary.contains("4294967,295 s"),
+            "{key}: {}",
+            card.calls[0].summary
+        );
+        assert_eq!(s.orchestrator.settings(), before, "{key}");
+        decide(&s.gate, &card, UserDecision::Deny, Vec::new()).await;
+        let seen = until_ended(&mut s.events, &turn).await;
+        assert_eq!(notices(&seen), [] as [&Notice; 0], "{key}: {seen:?}");
+        assert_eq!(s.orchestrator.settings(), before, "{key}");
+    }
+}
+
+#[tokio::test]
+async fn a_zero_delay_is_refused_with_no_card() {
+    for key in ["idleTimeoutMs", "followUpMs", "autoPauseMs"] {
+        let mut s = setup(
+            vec![set(key, "0"), says(&["Impossible."])],
+            allowing(&["settings.set"]),
+            "",
+        )
+        .await;
+        let before = s.orchestrator.settings();
+        let seen = run(&mut s, "Pause immédiate").await;
+        assert!(!asked(&seen), "{key}: {seen:?}");
+        assert_eq!(s.orchestrator.settings(), before, "{key}");
         let results = results(&s.model);
         assert!(
-            results[0].contains(&format!("{key} cannot be above ")),
+            results[0].contains(&format!("{key} cannot be 0")),
             "{results:?}"
         );
     }
 }
 
 #[tokio::test]
+async fn a_delay_above_config_toml_integer_range_is_refused_with_no_card() {
+    for key in ["idleTimeoutMs", "followUpMs", "autoPauseMs"] {
+        for value in ["9223372036854775808", "18446744073709551615"] {
+            let mut s = setup(
+                vec![set(key, value), says(&["Impossible."])],
+                allowing(&["settings.set"]),
+                "",
+            )
+            .await;
+            let before = s.orchestrator.settings();
+            let seen = run(&mut s, "Écoute sans fin").await;
+            assert!(!asked(&seen), "{key} {value}: {seen:?}");
+            assert_eq!(s.orchestrator.settings(), before, "{key} {value}");
+            let results = results(&s.model);
+            assert!(
+                results[0].contains(&format!("{key} is above what config.toml can store")),
+                "{key} {value}: {results:?}"
+            );
+        }
+    }
+}
+
+#[tokio::test]
 async fn the_user_still_sets_any_delay_on_the_settings_screen() {
-    // The ceiling is the model's alone.
+    // The settings screen still accepts long delays without a card.
     let s = setup(Vec::new(), settings(), "").await;
     let mut wanted = s.orchestrator.settings();
     wanted.idle_timeout_ms = jarvis_protocol::Millis::new(u64::from(u32::MAX));

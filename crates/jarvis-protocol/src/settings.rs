@@ -185,6 +185,10 @@ pub enum SettingsError {
     /// moment it starts: no request could ever be heard.
     #[error("{0} cannot be 0")]
     NoDelay(&'static str),
+    /// A listening delay above `i64::MAX`, which `config.toml` cannot hold
+    /// (TOML integers are signed 64-bit).
+    #[error("{0} is above what config.toml can store")]
+    DelayTooLarge(&'static str),
     /// A time of `quietHours` past the day's last minute.
     #[error("quiet hours go from minute 0 to 1439 of the day, not {0}")]
     QuietHours(u16),
@@ -204,6 +208,9 @@ impl CoreSettings {
         ] {
             if delay == crate::Millis::new(0) {
                 return Err(SettingsError::NoDelay(key));
+            }
+            if i64::try_from(delay.get()).is_err() {
+                return Err(SettingsError::DelayTooLarge(key));
             }
         }
         if let Some(hours) = self.quiet_hours {
@@ -270,6 +277,27 @@ mod tests {
             ),
             (
                 CoreSettings {
+                    idle_timeout_ms: crate::Millis::new(i64::MAX.unsigned_abs() + 1),
+                    ..base.clone()
+                },
+                SettingsError::DelayTooLarge("idleTimeoutMs"),
+            ),
+            (
+                CoreSettings {
+                    follow_up_ms: crate::Millis::new(i64::MAX.unsigned_abs() + 1),
+                    ..base.clone()
+                },
+                SettingsError::DelayTooLarge("followUpMs"),
+            ),
+            (
+                CoreSettings {
+                    auto_pause_ms: crate::Millis::new(i64::MAX.unsigned_abs() + 1),
+                    ..base.clone()
+                },
+                SettingsError::DelayTooLarge("autoPauseMs"),
+            ),
+            (
+                CoreSettings {
                     quiet_hours: Some(QuietHours {
                         start_min: 1_320,
                         end_min: 1_440,
@@ -288,6 +316,7 @@ mod tests {
     fn the_bounds_themselves_pass() {
         let settings = CoreSettings {
             idle_timeout_ms: crate::Millis::new(1),
+            follow_up_ms: crate::Millis::new(i64::MAX.unsigned_abs()),
             quiet_hours: Some(QuietHours {
                 start_min: 0,
                 end_min: 1_439,

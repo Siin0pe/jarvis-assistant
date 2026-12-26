@@ -104,20 +104,22 @@ fn the_sensitive_settings_need_a_card_and_no_other_does() {
 }
 
 #[test]
-fn the_models_ceiling_is_ten_times_each_default_delay() {
-    let defaults = serde_json::to_value(CoreSettings::default()).unwrap();
+fn a_listening_delay_has_no_ceiling_but_zero_and_values_past_config_toml_are_refused() {
+    let max_toml = i64::MAX.unsigned_abs();
     for key in ["idleTimeoutMs", "followUpMs", "autoPauseMs"] {
-        let ceiling = defaults[key].as_u64().unwrap() * 10;
         let set_to = |value: u64| change(&json!({ "key": key, "value": value }));
         assert!(set_to(1).is_ok(), "{key}");
-        assert!(set_to(ceiling).is_ok(), "{key}");
-        let reason = set_to(ceiling + 1).unwrap_err();
-        assert!(
-            reason.contains(&format!("cannot be above {ceiling}")),
-            "{reason}"
-        );
+        assert!(set_to(u64::from(u32::MAX)).is_ok(), "{key}");
+        assert!(set_to(max_toml).is_ok(), "{key}");
         let reason = set_to(0).unwrap_err();
         assert!(reason.contains(&format!("{key} cannot be 0")), "{reason}");
+        for too_large in [max_toml + 1, u64::MAX] {
+            let reason = set_to(too_large).unwrap_err();
+            assert!(
+                reason.contains(&format!("{key} is above what config.toml can store")),
+                "{key} {too_large}: {reason}"
+            );
+        }
     }
 }
 
