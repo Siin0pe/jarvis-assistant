@@ -19,6 +19,7 @@ members = [
     "plugins/reminders",
     "plugins/study",
     "plugins/writing",
+    "plugins/mail",
     "plugins/mail-templates",
     "plugins/notes",
     "plugins/system",
@@ -112,6 +113,9 @@ linkify = "0.12"
 jiff = "1"
 # Numbers said as words, French and English, in a delay (JAR-526).
 text2num = "2"
+# A unit of time with a typing mistake, « minuttes » (JAR-526). Already
+# compiled for `clap`.
+strsim = "0.11"
 # Mutexes without poisoning: a panic releases the lock, so no
 # `PoisonError` handling is needed. Tauri's `tao` still brings its own 0.12.
 parking_lot = "0.13"
@@ -143,9 +147,6 @@ icu_properties = "2.4"
 calculette = "0.2.0"
 # The numbers copied from the user in a calculation. Already compiled for `tauri`.
 regex = "1.13"
-# The globs of the permission rules, matched against canonical paths and
-# values (JAR-8).
-globset = "0.4"
 # Plugin versions, parsed as SemVer 2.0.0 (JAR-59).
 semver = "1"
 # Page addresses of the web search plugin (JAR-24), parsed and its query
@@ -204,6 +205,24 @@ base64 = "0.22"
 # Runtime. Linked statically (ADR-0024); CI gives the verified libraries in
 # `SHERPA_ONNX_LIB_DIR` (.github/scripts/sherpa-onnx.mjs).
 sherpa-onnx = { version = "2.0.3", default-features = false, features = ["static"] }
+
+# The mail plugin: IMAP over implicit TLS. `imap-proto` parses the server's
+# responses (nom only, MIT or Apache-2.0): every IMAP client crate
+# (`async-imap`, `imap`, `imap-types`) needs `chrono`, which stays out
+# (ADR-0162). TLS through `tokio-native-tls`, the system's TLS (`SChannel` on
+# Windows, OpenSSL on Linux) and its trust store, as `jarvis.websearch`'s
+# `reqwest` uses `native-tls`; `mail-parser` decodes MIME (0.11: 1.0 needs
+# Rust 1.98).
+imap-proto = "0.17"
+# The parser `imap-proto` is built on, to tell a response cut short from a
+# malformed one (`nom::Err::Incomplete`).
+nom = "8"
+tokio-native-tls = "0.3"
+mail-parser = { version = "0.11", default-features = false, features = ["full_encoding"] }
+# The mail plugin's sending: SMTP over implicit TLS or STARTTLS through the
+# system's TLS, and the message builder that encodes headers and text. MIT,
+# no `chrono`.
+lettre = { version = "0.11", default-features = false, features = ["builder", "smtp-transport", "tokio1", "tokio1-native-tls"] }
 
 # Tests
 # Property tests of untrusted inputs (JAR-55). Without the default `fork`

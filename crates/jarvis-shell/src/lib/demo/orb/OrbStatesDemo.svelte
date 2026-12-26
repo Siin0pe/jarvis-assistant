@@ -49,13 +49,13 @@
   section {
     box-sizing: border-box;
     width: 820px;
-    padding: var(--space-20) var(--space-24);
+    padding: var(--space-16) var(--space-24);
     background: var(--color-scrim);
     border: var(--stroke-hairline) solid var(--color-line-faint);
   }
   h2 {
     margin: 0 0 var(--space-16);
-    font-size: var(--text-lead);
+    font-size: var(--text-body);
     font-weight: var(--weight-semibold);
     color: var(--color-accent);
   }
@@ -70,6 +70,6 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: var(--space-10);
+    gap: var(--space-8);
   }
 </style>

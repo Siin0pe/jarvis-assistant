@@ -235,6 +235,7 @@ mod tests {
         let closed = Window {
             id: usize::MAX,
             app: AppName::Program("Notes".to_owned()),
+            described: None,
             program: "notes".to_owned(),
             title: "Notes".to_owned(),
             place: Place::Minimized,

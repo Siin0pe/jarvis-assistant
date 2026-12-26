@@ -154,10 +154,10 @@
   /* `StatusBadge`'s still square, by the gear's top right. */
   .mark {
     position: absolute;
-    top: var(--space-10);
-    right: var(--space-10);
-    width: var(--space-6);
-    height: var(--space-6);
+    top: var(--space-8);
+    right: var(--space-8);
+    width: var(--space-8);
+    height: var(--space-8);
     background: var(--color-accent);
   }
 
@@ -178,12 +178,12 @@
     /* In the top right corner: it opens toward the screen. */
     right: 0;
     z-index: 1;
-    padding: var(--space-2) var(--space-8);
+    padding: var(--space-4) var(--space-8);
     border: var(--stroke-hairline) solid var(--color-line);
     background: var(--color-surface-raised);
     color: var(--color-text);
     font-family: var(--font-condensed);
-    font-size: var(--text-caption);
+    font-size: var(--text-small);
     font-weight: var(--weight-medium);
     letter-spacing: var(--tracking-condensed);
     white-space: nowrap;
@@ -198,22 +198,14 @@
      top left and bottom right corners cut. The shape is drawn on `::before`
      and `::after`, so nothing focusable is clipped (WCAG 2.4.7). */
   .help {
-    --clip-help: polygon(
-      var(--chamfer-md) 0,
-      100% 0,
-      100% calc(100% - var(--chamfer-md)),
-      calc(100% - var(--chamfer-md)) 100%,
-      0 100%,
-      0 var(--chamfer-md)
-    );
     position: absolute;
     top: 100%;
     right: 0;
     z-index: 2;
     isolation: isolate;
     display: block;
-    margin-top: var(--space-6);
-    padding: var(--space-14) var(--space-18) var(--space-16);
+    margin-top: var(--space-4);
+    padding: var(--space-12) var(--space-16) var(--space-16);
     color: var(--color-text);
     font-family: var(--font-sans);
     white-space: nowrap;
@@ -231,13 +223,13 @@
   .help[hidden] {
     display: none;
     opacity: 0;
-    transform: translateY(calc(-1 * var(--space-6)));
+    transform: translateY(calc(-1 * var(--space-4)));
   }
 
   @starting-style {
     .help {
       opacity: 0;
-      transform: translateY(calc(-1 * var(--space-6)));
+      transform: translateY(calc(-1 * var(--space-4)));
     }
   }
 
@@ -246,7 +238,7 @@
     content: "";
     position: absolute;
     z-index: -1;
-    clip-path: var(--clip-help);
+    clip-path: var(--clip-chamfer-md);
   }
 
   .help::before {
@@ -274,7 +266,7 @@
     display: grid;
     grid-template-columns: auto auto;
     align-items: center;
-    gap: var(--space-10) var(--space-20);
+    gap: var(--space-8) var(--space-16);
     margin: 0;
   }
 
@@ -296,7 +288,7 @@
   dd {
     margin: 0;
     color: var(--color-text-soft);
-    font-size: var(--text-caption);
+    font-size: var(--text-small);
   }
 
   @media (prefers-reduced-motion: reduce) {

@@ -50,9 +50,9 @@
   .telemetry {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--space-4) var(--space-20);
+    gap: var(--space-4) var(--space-16);
     margin: 0;
-    font-size: var(--text-caption);
+    font-size: var(--text-small);
     color: var(--color-text-muted);
   }
 
@@ -91,7 +91,7 @@
     z-index: 1;
     bottom: 100%;
     left: 0;
-    padding: var(--space-2) var(--space-8);
+    padding: var(--space-4) var(--space-8);
     border: var(--stroke-hairline) solid var(--color-line);
     background: var(--color-surface-raised);
     font-family: var(--font-condensed);

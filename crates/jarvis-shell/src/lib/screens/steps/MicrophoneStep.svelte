@@ -322,7 +322,7 @@
 
   .track {
     height: 6px;
-    margin-top: var(--space-10);
+    margin-top: var(--space-8);
     overflow: hidden;
     border-radius: var(--radius);
     background: var(--color-line-faint);
@@ -354,7 +354,7 @@
 
   .note {
     margin: var(--space-12) 0 0;
-    font-size: var(--text-caption);
+    font-size: var(--text-small);
     line-height: var(--leading-list);
     color: var(--color-text-muted);
   }

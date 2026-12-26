@@ -2,16 +2,16 @@
 # and a text with fields written in braces (`{prénom}`), and fills one with
 # the values the model gives. It sends nothing and reaches nothing outside
 # its own file: the model sends the filled mail with the send tool of the
-# user's mail connection (Gmail, Outlook), which asks on its own card
-# (ADR-0098). The templates are the user's own words, so no output is
+# user's mail (`mail.send`, or a Gmail or Outlook connection's), which asks
+# on its own card (ADR-0098, ADR-0162). The templates are the user's own words, so no output is
 # untrusted; a template removed asks first (ADR-0112). Its window
 # (`window/`) lists the templates, adds one, changes
 # one and removes one, through its own tools only.
 [plugin]
 id = "jarvis.mail_templates"
 name = "Modèles de mails"
-description = "Garde tes modèles de mails avec des champs à remplir, comme {prénom}, et les remplit pour un envoi par ta connexion Gmail ou Outlook."
-version = "0.1.0"
+description = "Garde tes modèles de mails avec des champs à remplir, comme {prénom}, et les remplit pour un envoi par le plugin Mail ou ta connexion Gmail ou Outlook."
+version = "0.1.1"
 api = "1"
 icon = "pen"
 defaultEnabled = false

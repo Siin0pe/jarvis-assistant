@@ -8,8 +8,8 @@ use std::sync::{Arc, Weak};
 
 use async_trait::async_trait;
 use jarvis_protocol::{
-    CommandOutcome, Event, EventEnvelope, Lang, ModelProfileId, NoticeLevel, Theme, TurnId,
-    TurnStatus,
+    CommandOutcome, Event, EventEnvelope, HudView, Lang, ModelProfileId, NoticeLevel, Theme,
+    TurnId, TurnStatus,
 };
 use serde_json::{Map, Value, json};
 use tokio::sync::broadcast::{self, error::RecvError};
@@ -19,9 +19,10 @@ use super::Orchestrator;
 use super::profile_switch::Asked;
 use crate::events::Delivery;
 use crate::settings_tool::{
-    Change, NewValue, SETTINGS, Setting, SettingsControl, SettingsLink, ShortcutKeys, Target,
-    check_ceiling, with_core, wording,
+    Change, DISPLAY_MODE, NewValue, SETTINGS, Setting, SettingsControl, SettingsLink, ShortcutKeys,
+    Target, with_core, wording,
 };
+use crate::ui_show;
 
 impl Orchestrator {
     /// Answers the settings' tools of the loop that holds `link`.
@@ -70,6 +71,32 @@ impl Orchestrator {
             changed(lang, setting, before, after),
             Delivery::Shown,
         );
+    }
+
+    /// Shows Jarvis's own window, whose mode was just asked for: from the orb,
+    /// the change would not be seen. `done` is what the model reads, with
+    /// what is shown now.
+    fn show_window(&self, done: String) -> String {
+        self.bus.publish(
+            None,
+            Event::UiShow {
+                view: HudView::Fullscreen,
+            },
+        );
+        done + ". Jarvis's own window is shown, not the orb: only if the user asked for the small \
+                round orb, open it with ui.show."
+    }
+
+    /// Opens `view`, asked for as a display mode; the mode in use, `before`,
+    /// stays. Returns what the model reads.
+    fn show_view(&self, view: HudView, before: &Value) -> String {
+        let shown = if view == HudView::Orb {
+            "The orb is shown, the large window closed.".to_owned()
+        } else {
+            ui_show::result(&view, Some(self.settings().display.mode))
+        };
+        self.bus.publish(None, Event::UiShow { view });
+        format!("{shown} displayMode stays {before}.")
     }
 
     /// Switches the profile once `turn_id` has answered: a switch restarts
@@ -212,9 +239,6 @@ impl SettingsControl for Orchestrator {
             if setting.needs_card {
                 entry["needsUserApproval"] = json!(true);
             }
-            if let Some(ceiling) = setting.ceiling_ms {
-                entry["atMost"] = json!(ceiling);
-            }
             settings.insert(setting.key.to_owned(), entry);
         }
         let (devices, listed) = tokio::join!(self.voice.input_devices(), self.voice.voices());
@@ -256,12 +280,19 @@ impl SettingsControl for Orchestrator {
             after,
         } = change;
         let before = self.current(setting);
+        let displays = setting.target == DISPLAY_MODE;
         // Not for the profile, which changes after the answer: asking for the
         // one in use cancels a pending change.
         if before == after && !matches!(&value, NewValue::Profile(_)) {
-            return Ok(format!("{} is already {after}", setting.key));
+            let already = format!("{} is already {after}", setting.key);
+            return Ok(if displays {
+                self.show_window(already)
+            } else {
+                already
+            });
         }
         match value {
+            NewValue::View(view) => return Ok(self.show_view(view, &before)),
             NewValue::Core(pointer, value) => {
                 let settings = with_core(&self.settings(), pointer, &value)
                     .map_err(|err| format!("{} takes {}: {err}", setting.key, setting.takes))?;
@@ -315,37 +346,31 @@ impl SettingsControl for Orchestrator {
             }
         }
         self.tell_changed(setting, &before, &after);
-        Ok(format!("{} was {before}, now {after}", setting.key))
+        let now = format!("{} was {before}, now {after}", setting.key);
+        Ok(if displays { self.show_window(now) } else { now })
     }
 }
 
-/// The notice of a change the model made, the values in words. It offers to
-/// ask for the old value back only when the model may ask for it (ADR-0055).
+/// The notice of a change the model made, the values in words, with how to
+/// undo it.
 fn changed(lang: Lang, setting: &Setting, before: &Value, after: &Value) -> String {
-    let may_ask = check_ceiling(setting, before).is_ok();
     let (before, after) = (
         wording::said(lang, setting, before),
         wording::said(lang, setting, after),
     );
-    let undo = match (lang, may_ask) {
-        (Lang::Fr, true) => {
-            format!("demande-moi de remettre « {before} », ou passe par les Réglages")
-        }
-        (Lang::Fr, false) => "passe par les Réglages".to_owned(),
-        (Lang::En, true) => format!("ask me to put \"{before}\" back, or use the settings screen"),
-        (Lang::En, false) => "use the settings screen".to_owned(),
-    };
     let name = wording::name(lang, setting);
     match lang {
         Lang::Fr => {
             let from = wording::from(&before);
             format!(
-                "J'ai passé le réglage {name} {from} à {after}. Pour revenir en arrière, {undo}."
+                "J'ai passé le réglage {name} {from} à {after}. Pour revenir en arrière, \
+                 demande-moi de remettre « {before} », ou passe par les Réglages."
             )
         }
-        Lang::En => {
-            format!("I changed the {name} from {before} to {after}. To undo it, {undo}.")
-        }
+        Lang::En => format!(
+            "I changed the {name} from {before} to {after}. To undo it, \
+             ask me to put \"{before}\" back, or use the settings screen."
+        ),
     }
 }
 
@@ -391,6 +416,12 @@ mod tests {
                 "I changed the return to rest from 60 seconds to 120 seconds. To undo it, ask me to put \"60 seconds\" back, or use the settings screen.",
             ),
             (
+                "autoPauseMs",
+                json!(3_600_000),
+                json!(300_000),
+                "I changed the return to rest from 3600 seconds to 300 seconds. To undo it, ask me to put \"3600 seconds\" back, or use the settings screen.",
+            ),
+            (
                 "echoCancellation",
                 json!(true),
                 json!(false),
@@ -401,32 +432,6 @@ mod tests {
                 json!("Control+Shift+KeyS"),
                 json!("Control+Alt+KeyS"),
                 "I changed the stop shortcut from Ctrl+Shift+S to Ctrl+Alt+S. To undo it, ask me to put \"Ctrl+Shift+S\" back, or use the settings screen.",
-            ),
-        ] {
-            assert_eq!(notice(key, &before, &after), expected, "{key}");
-        }
-    }
-
-    #[test]
-    fn the_english_notice_offers_no_undo_past_the_ceiling_exactly() {
-        for (key, before, after, expected) in [
-            (
-                "idleTimeoutMs",
-                json!(90_000),
-                json!(80_000),
-                "I changed the wait after \"Jarvis\" from 90 seconds to 80 seconds. To undo it, use the settings screen.",
-            ),
-            (
-                "followUpMs",
-                json!(300_000),
-                json!(200_000),
-                "I changed the listening after an answer from 300 seconds to 200 seconds. To undo it, use the settings screen.",
-            ),
-            (
-                "autoPauseMs",
-                json!(3_600_000),
-                json!(300_000),
-                "I changed the return to rest from 3600 seconds to 300 seconds. To undo it, use the settings screen.",
             ),
         ] {
             assert_eq!(notice(key, &before, &after), expected, "{key}");

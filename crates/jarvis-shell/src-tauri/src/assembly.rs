@@ -459,8 +459,9 @@ impl Jarvis {
         self.onboarding
             .detect_machine(self.gpu.as_ref(), self.cpu.as_ref())
             .await;
-        // The largest model file the user may bring, and on a first launch
-        // the recognition model the processor gets (ADR-0114).
+        // The card's memory, for context sizing and the brought-model
+        // warning, and on a first launch the recognition model the processor
+        // gets (ADR-0114).
         self.onboarding
             .apply_machine(&self.profiles, &self.orchestrator)
             .await;

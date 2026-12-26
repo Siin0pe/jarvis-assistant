@@ -34,11 +34,14 @@
     turn,
     clock,
     reducedMotion = false,
+    lines = ANSWER_LINES,
   }: {
     turn: TurnView | null;
     clock: Clock;
     /** The core's `reducedMotion` setting; the system's preference also counts (ENF-07). */
     reducedMotion?: boolean;
+    /** The answer's lines at 28 px before it scrolls (`size.ts`). */
+    lines?: number;
   } = $props();
 
   // The clock of a window does not change: read once.
@@ -61,7 +64,7 @@
   const lastAt = $derived(still ? null : (schedule.times.at(-1) ?? null));
   const receipts = $derived(receiptsOf(turn));
   const brief = $derived(briefReceipts(receipts));
-  const size = $derived(answerSize(words, Math.min(receipts.length, RECEIPT_LINES)));
+  const size = $derived(answerSize(words, lines, Math.min(receipts.length, RECEIPT_LINES)));
   const running = $derived(isRunning(turn));
   // Frames only while a word is due or fading: the caret blinks in CSS, so
   // a turn waiting on a card asks for no frame (ENF-02).
@@ -162,7 +165,7 @@
   >{" "}{/snippet}
 
 {#if turn !== null}
-  <div class="conversation" style:--request-lines={REQUEST_LINES} style:--answer-lines={ANSWER_LINES}>
+  <div class="conversation" style:--request-lines={REQUEST_LINES} style:--answer-lines={lines}>
     {#if request !== null}
       <div class="frame request-frame">
         <!-- Focusable once it scrolls, so a long request scrolls with the keyboard too. -->
@@ -294,7 +297,7 @@
   }
 
   /* The text is as tall as its lines. Saira's glyph boxes are taller than
-     its leading (39 px for a line of 35 px at 25 px), and each word's span
+     its leading (44 px for a line of 39 px at 28 px), and each word's span
      would add the difference under the last line: the box would scroll
      that far with every line in view, take the fade of a hidden line, and
      draw its first line faded and raised. The glyphs' ink stays inside the
@@ -322,23 +325,23 @@
 
   .request {
     --lines: var(--request-lines);
-    --line: calc(var(--leading-body) * var(--text-section));
+    --line: calc(var(--leading-body) * var(--text-body));
     /* Half its last line, so a request cut there reads as going on. */
     --fade-bottom: calc(var(--line) / 2);
-    font-size: var(--text-section);
+    font-size: var(--text-body);
     line-height: var(--leading-body);
     color: var(--color-text-muted);
     overflow-wrap: anywhere;
   }
 
   .answer {
-    --size: var(--text-answer);
+    --size: var(--text-title);
     --line: calc(var(--leading-answer) * var(--size));
     /* At the mockup's size, whatever the size: it never grows over the
-       footer (`stage.ts`'s `CHIPS_FROM_BOTTOM`); written smaller, more
+       footer (`stage.ts`'s `chipsFromBottom`); written smaller, more
        lines show in the same box. */
     --lines: var(--answer-lines);
-    max-height: calc(var(--lines) * var(--leading-answer) * var(--text-answer));
+    max-height: calc(var(--lines) * var(--leading-answer) * var(--text-title));
     /* A whole line: the words that went up fade out, and a smaller line
        cut at the box's top never shows half its letters sharp. */
     --fade-top: var(--line);
@@ -360,7 +363,7 @@
 
   /* A long answer: smaller, so more of it fits in the same box. */
   .answer.compact {
-    --size: var(--text-subtitle);
+    --size: var(--text-heading);
   }
 
 

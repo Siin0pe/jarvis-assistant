@@ -51,10 +51,23 @@ jobs:
           rustup default stable
           rustc --version
 
+      # Dependencies without debug information, so that the Rust caches of two
+      # Cargo.lock take less of GitHub's 10 GB; the workspace's crates keep
+      # their lines. In CARGO_HOME: Cargo reads no environment variable for a
+      # package override, and the release and local builds must not read it.
+      - name: Build dependencies without debug information
+        if: steps.changes.outputs.code == 'true'
+        run: |
+          $cargoHome = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { Join-Path $HOME .cargo }
+          Add-Content (Join-Path $cargoHome config.toml) "`n[profile.dev.package.`"*`"]`ndebug = false"
+
       - name: Cache Rust dependencies
         if: steps.changes.outputs.code == 'true'
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
+          # rust-cache does not hash CARGO_HOME's config.toml: without this,
+          # the entry saved with debug information stays.
+          key: deps-without-debug
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Prepare sherpa-onnx
@@ -430,10 +443,23 @@ jobs:
           rustup default stable
           rustc --version
 
+      # Dependencies without debug information, so that the Rust caches of two
+      # Cargo.lock take less of GitHub's 10 GB; the workspace's crates keep
+      # their lines. In CARGO_HOME: Cargo reads no environment variable for a
+      # package override, and the release and local builds must not read it.
+      - name: Build dependencies without debug information
+        if: steps.changes.outputs.code == 'true'
+        run: |
+          $cargoHome = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { Join-Path $HOME .cargo }
+          Add-Content (Join-Path $cargoHome config.toml) "`n[profile.dev.package.`"*`"]`ndebug = false"
+
       - name: Cache Rust dependencies
         if: steps.changes.outputs.code == 'true'
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
+          # rust-cache does not hash CARGO_HOME's config.toml: without this,
+          # the entry saved with debug information stays.
+          key: deps-without-debug
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Prepare sherpa-onnx

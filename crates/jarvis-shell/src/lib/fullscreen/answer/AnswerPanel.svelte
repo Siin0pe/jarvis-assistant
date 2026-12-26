@@ -52,7 +52,7 @@
   }
 
   .receipts {
-    margin: var(--space-14) 0 0;
+    margin: var(--space-16) 0 0;
     padding: 0;
     list-style: none;
     font-size: var(--text-body);

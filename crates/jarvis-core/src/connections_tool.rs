@@ -157,6 +157,8 @@ pub(crate) struct LinkableAccount {
     pub(crate) id: CatalogueId,
     /// Its name, as the user knows it (« Gmail »).
     pub(crate) name: ConnectionText,
+    /// Whether the user linked it before and it is not connected now.
+    pub(crate) recorded: bool,
 }
 
 /// An account being linked: its connection's state, as it changes.

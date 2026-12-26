@@ -87,18 +87,18 @@
 
   .top {
     position: absolute;
-    top: var(--space-28);
-    right: var(--space-28);
+    top: var(--space-24);
+    right: var(--space-24);
   }
 
   .bottom {
     position: absolute;
-    right: var(--space-28);
-    bottom: var(--space-28);
+    right: var(--space-24);
+    bottom: var(--space-24);
     display: flex;
     flex-direction: column;
     align-items: flex-end;
-    max-width: calc(100% - 2 * var(--space-28));
+    max-width: calc(100% - 2 * var(--space-24));
   }
 
   .top,
@@ -119,7 +119,7 @@
     display: flex;
     align-items: center;
     gap: var(--space-16);
-    padding: var(--space-10) var(--space-12) var(--space-10) var(--space-16);
+    padding: var(--space-8) var(--space-12) var(--space-8) var(--space-16);
     background: var(--color-scrim);
     border: var(--stroke-hairline) solid var(--color-line);
     border-left: 2px solid var(--color-accent);

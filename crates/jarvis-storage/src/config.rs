@@ -12,8 +12,8 @@ use std::path::Path;
 
 use jarvis_protocol::{
     Connection, ConnectionId, ConnectionText, ConnectionUrl, CoreSettings, ModelProfile,
-    ModelProfileId, ModelsFolder, ModelsPath, OnboardingProgress, PluginId, ProfileOrigin,
-    SavedProfiles, SettingValue, Theme,
+    ModelProfileId, ModelsFolder, OnboardingProgress, PluginId, PreviousModelsFolder,
+    ProfileOrigin, SavedProfiles, SettingValue, Theme,
 };
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Deserializer, Serialize};
@@ -67,7 +67,7 @@ pub struct Config {
     /// identical in the current folder are deleted at the next start,
     /// removed once that cleanup ran.
     #[serde(default)]
-    pub previous_models_folder: Option<ModelsPath>,
+    pub previous_models_folder: Option<PreviousModelsFolder>,
     /// The plugins the user turned on or off (`plugin.enable`,
     /// `plugin.disable`, EF-10), by id; one left out takes its manifest's
     /// `defaultEnabled`.

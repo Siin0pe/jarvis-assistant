@@ -388,7 +388,7 @@
 
   .items {
     list-style: none;
-    margin: var(--space-20) 0 0;
+    margin: var(--space-16) 0 0;
     padding: 0;
   }
 
@@ -398,7 +398,7 @@
     grid-template-columns: minmax(0, 1fr) auto;
     gap: var(--space-16);
     align-items: center;
-    padding: 13px 0;
+    padding: var(--space-12) 0;
     border-top: var(--stroke-hairline) solid var(--color-line-faint);
   }
 
@@ -416,12 +416,12 @@
   .date {
     display: block;
     margin-top: 3px;
-    font-size: var(--text-caption);
+    font-size: var(--text-small);
     color: var(--color-text-muted);
   }
 
   .more {
-    margin-top: var(--space-14);
+    margin-top: var(--space-12);
   }
 
   /* « 5 souvenirs affichés sur 38 », then the amber « Tout effacer ». */
@@ -430,7 +430,7 @@
     justify-content: space-between;
     align-items: center;
     gap: var(--space-16);
-    margin-top: var(--space-20);
+    margin-top: var(--space-16);
   }
 
   .count {
@@ -440,7 +440,7 @@
 
   .confirm {
     margin-top: var(--space-16);
-    padding: var(--space-14) var(--space-16);
+    padding: var(--space-12) var(--space-16);
     border: var(--stroke-hairline) solid var(--color-warning);
     border-radius: var(--radius);
     font-size: var(--text-small);
@@ -452,7 +452,7 @@
 
   .actions {
     display: flex;
-    gap: var(--space-10);
+    gap: var(--space-8);
     flex-wrap: wrap;
   }
 

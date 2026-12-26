@@ -138,7 +138,7 @@
     top: var(--space-24);
     transform: translateX(-50%);
     margin: 0;
-    padding: var(--space-8) var(--space-14);
+    padding: var(--space-8) var(--space-12);
     font-size: var(--text-small);
     color: var(--color-danger);
     background: var(--color-surface);

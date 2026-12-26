@@ -10,7 +10,6 @@
     { name: "text-small", sample: "Lecture de logs/test.log" },
     { name: "text-label", sample: "Réduire" },
     { name: "text-caption", sample: "Téléchargement des modèles" },
-    { name: "text-brand", sample: "JARVIS" },
   ];
 
   const weights: { family: string; label: string; weights: number[] }[] = [
@@ -53,7 +52,7 @@
     grid-template-columns: 200px minmax(0, 1fr);
     gap: var(--space-12) var(--space-24);
     align-items: baseline;
-    margin: 0 0 var(--space-40);
+    margin: 0 0 var(--space-32);
   }
 
   dd {
@@ -62,7 +61,7 @@
 
   .font p {
     margin: 0 0 var(--space-8);
-    font-size: var(--text-subtitle);
+    font-size: var(--text-heading);
   }
 
   .font p .text-caption {

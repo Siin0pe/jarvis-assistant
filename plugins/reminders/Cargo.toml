@@ -23,8 +23,6 @@ jarvis-protocol-derive.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tempfile.workspace = true
-# « vingt et une minutes », « ninety seconds » (JAR-526).
-text2num.workspace = true
 thiserror.workspace = true
 tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }
 tokio-util.workspace = true

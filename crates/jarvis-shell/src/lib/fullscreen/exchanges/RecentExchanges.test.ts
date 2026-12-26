@@ -151,7 +151,7 @@ describe("RecentExchanges", () => {
     expect(panel.classList.contains("opaque")).toBe(true);
     expect(onrecall).toHaveBeenLastCalledWith(true);
 
-    // Narrow screen (< 1,168 px): hidden alone, opaque on recall.
+    // Narrow screen (< 1,152 px): hidden alone, opaque on recall.
     const narrowRoot = render(RecentExchanges, {
       exchanges: SAMPLE,
       currentTurnId: null,

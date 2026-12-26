@@ -58,6 +58,17 @@ pub enum CommandOutcome {
         /// The active one.
         active: ModelProfileId,
     },
+    /// Answer to `profile.add`: the profiles with the brought model added or
+    /// replaced, and whether the file exceeds what the card holds.
+    ProfileAdded {
+        /// The profiles.
+        profiles: Vec<ModelProfile>,
+        /// The active one.
+        active: ModelProfileId,
+        /// The file is larger than the card holds (its video memory less what
+        /// the model server leaves free): it may still run, slower.
+        exceeds_card: bool,
+    },
     /// Answer to `plugin.list`.
     Plugins {
         /// The built-in plugins.

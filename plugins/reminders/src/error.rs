@@ -16,13 +16,44 @@ pub enum RemindersError {
     /// was.
     #[error("nothing was changed: {}", .0.reason())]
     Unchanged(MissingWhen),
-    /// The words of a change add time to a timer or take some off: counted
-    /// from now, they would replace its whole duration.
+    /// The words of a change add time to a timer or take some off, and do not
+    /// say how much: counted from now, they would replace its whole duration.
     #[error(
-        "nothing was changed: timeSaid adds or removes time. Work out \"at\" from the timer's \
-         end in reminders.list, or from now if that end has passed, and call the tool again now with timeSaid empty, without asking."
+        "nothing was changed: timeSaid adds or removes time, and does not say clearly how much. \
+         If the user gave a number, call the tool again now with timeSaid \"rajoute 5 minutes\" or \
+         \"enlève 5 minutes\", with their number and no daySaid. If they gave a new day or a new hour, write the new \
+         date in \"at\" and leave timeSaid empty. If they gave no number, ask them how much."
     )]
     Relative,
+    /// Time added to a reminder that repeats: it may be for the next time or
+    /// for all of them.
+    #[error(
+        "nothing was changed: this reminder repeats. Ask the user, in one short sentence, at what \
+         hour it should ring from now on."
+    )]
+    Repeats,
+    /// More time taken off than what is left before the reminder rings.
+    #[error(
+        "nothing was changed: there is less time left than what the user takes off. Tell the user \
+         so, and ask what they want."
+    )]
+    NothingLeft,
+    /// A timer that has rung is changed: the model took it for the one that
+    /// runs (JAR-526).
+    #[error(
+        "nothing was changed: this timer has already rung. Call reminders.list: if another timer \
+         is still to come, change that one instead. If none is, and the user wants this one to \
+         ring again, call reminders.snooze with the minutes they gave."
+    )]
+    Rung,
+    /// A timer that still runs is postponed: counted from now, it would lose the
+    /// time it has left (JAR-526).
+    #[error(
+        "nothing was changed: this timer has not rung yet. To add time, call reminders.update with \
+         the same id and timeSaid \"rajoute 5 minutes\", with the number the user gave. If they \
+         gave none, ask them how many minutes."
+    )]
+    NotRung,
     /// A change gives the user's words and no date: only a timer is counted
     /// from them.
     #[error(

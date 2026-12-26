@@ -44,10 +44,8 @@ describe("Panel", () => {
     expect(section.getAttribute("aria-labelledby")).toBe(heading.id);
   });
 
-  it("draws the brackets it is asked for, hidden from screen readers", () => {
-    const count = (corners: "none" | "two" | "four") =>
-      render(Panel, { corners, children: text("…") }).querySelectorAll('.corner[aria-hidden="true"]').length;
-    expect([count("none"), count("two"), count("four")]).toEqual([0, 2, 4]);
+  it("is framed by the chamfered surface", () => {
+    expect(find(render(Panel, { children: text("…") }), "section").classList).toContain("chamfered");
   });
 
   it("is not named when it has no title", () => {

@@ -86,7 +86,7 @@
             "needsValidation": true,
             "value": "paul@example.org",
             "folder": null,
-            "always": "tool"
+            "always": "never"
           }
         ],
         "announcement": "Je vais envoyer « Re: Devis » à paul@example.org, d'accord ?",
@@ -124,7 +124,7 @@
               "needsValidation": true,
               "value": "paul@example.org",
               "folder": null,
-              "always": "tool"
+              "always": "never"
             }
           ],
           "announcement": "Je vais envoyer « Re: Devis » à paul@example.org, d'accord ?",

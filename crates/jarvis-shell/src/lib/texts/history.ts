@@ -7,7 +7,7 @@ export const history = {
   history: {
     search: "Chercher",
     /** What the search covers: `history.list`'s preview, nothing more. */
-    searchPlaceholder: "Chercher dans les premières demandes",
+    searchPlaceholder: "Chercher une demande",
     today: "Aujourd'hui",
     yesterday: "Hier",
     /** A day of the month as French writes it: « 1er », then « 2 ». */

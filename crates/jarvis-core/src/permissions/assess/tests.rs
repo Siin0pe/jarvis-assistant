@@ -26,15 +26,13 @@ impl PathResolver for Paths {
 }
 
 fn settings(rules: &[PermissionRule]) -> Rules {
-    Rules::compile(rules).unwrap()
+    Rules::new(rules).unwrap()
 }
 
 /// A rule on the whole `tool`: its permission (ADR-0084).
 fn whole(tool: &str, effect: Decision) -> PermissionRule {
     PermissionRule {
         tool: tool.to_owned(),
-        argument: None,
-        pattern: None,
         effect,
     }
 }
@@ -184,26 +182,17 @@ fn a_link_into_a_protected_folder_is_asked_whatever_the_tool_s_permission() {
 #[test]
 fn a_rule_that_allows_does_not_skip_the_question_and_one_that_denies_refuses() {
     let protected = [PathBuf::from("/real/secret")];
-    let rule = |effect| PermissionRule {
-        tool: "files.delete".to_owned(),
-        argument: Some("/path".to_owned()),
-        pattern: Some("/real/secret/*".to_owned()),
-        effect,
-    };
     assert_asked(assess_in(
         delete("/real/secret/key"),
         &delete_policy(),
-        &settings(&[
-            rule(Decision::Allow),
-            whole("files.delete", Decision::Allow),
-        ]),
+        &settings(&[whole("files.delete", Decision::Allow)]),
         &protected,
         &Paths,
     ));
     let denied = assess_in(
         delete("/real/secret/key"),
         &delete_policy(),
-        &settings(&[rule(Decision::Deny)]),
+        &settings(&[whole("files.delete", Decision::Deny)]),
         &protected,
         &Paths,
     );
@@ -225,8 +214,6 @@ fn jarvis_data_folder_is_refused_whatever_the_rules_and_the_list() {
     // refused, so no « oui » can open Jarvis's own settings.
     let allow = PermissionRule {
         tool: "files.delete".to_owned(),
-        argument: None,
-        pattern: None,
         effect: Decision::Allow,
     };
     let assessed = assess_in(
@@ -312,28 +299,18 @@ fn each_tool_asks_by_default_only_with_a_reason_to_confirm() {
 
 #[test]
 fn an_allow_rule_skips_the_card_and_a_deny_rule_refuses() {
-    let allow = PermissionRule {
-        tool: "files.delete".to_owned(),
-        argument: Some("/path".to_owned()),
-        pattern: Some("/real/drafts/*".to_owned()),
-        effect: Decision::Allow,
-    };
     let asked = planned(assess_in(
         delete("/link/drafts/a.txt"),
         &delete_policy(),
-        &settings(std::slice::from_ref(&allow)),
+        &settings(&[whole("files.delete", Decision::Allow)]),
         &[],
         &Paths,
     ));
     assert!(!asked.needs_validation);
-    let deny = PermissionRule {
-        effect: Decision::Deny,
-        ..allow
-    };
     let refused = assess_in(
         delete("/real/drafts/a.txt"),
         &delete_policy(),
-        &settings(&[deny]),
+        &settings(&[whole("files.delete", Decision::Deny)]),
         &[],
         &Paths,
     );

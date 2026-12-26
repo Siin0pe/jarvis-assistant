@@ -87,8 +87,8 @@
       <Panel title="Recherche web">
         <p class="text-caption flush">3 pages</p>
       </Panel>
-      <Panel title="Documents Office" corners="two" ground="solid">
-        <p class="text-caption flush">Deux crochets, fond plein</p>
+      <Panel title="Documents Office">
+        <p class="text-caption flush">2 documents</p>
       </Panel>
     </div>
   </section>
@@ -134,7 +134,7 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-12);
-    padding: var(--space-24) var(--space-28);
+    padding: var(--space-24);
     background: var(--color-surface);
   }
 
@@ -151,26 +151,26 @@
   }
 
   h4 {
-    margin: 0 0 var(--space-20);
+    margin: 0 0 var(--space-16);
   }
 
   .two {
     display: grid;
     grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
-    gap: var(--space-56);
+    gap: var(--space-48);
   }
 
   fieldset {
     display: flex;
     flex-direction: column;
-    gap: var(--space-10);
+    gap: var(--space-8);
     margin: 0;
     padding: 0;
     border: 0;
   }
 
   .after {
-    margin-top: var(--space-20);
+    margin-top: var(--space-16);
   }
 
   .panels {
@@ -204,7 +204,7 @@
   }
 
   .items li {
-    padding: 13px 0;
+    padding: var(--space-12) 0;
     border-top: var(--stroke-hairline) solid var(--color-line-faint);
   }
 

@@ -81,7 +81,7 @@ describe("the receipts of a turn", () => {
     expect(turn.text).toBe("");
     expect(lines(render(Answer, { turn, clock: { now: () => 100 } }))).toEqual(["✓ Rappel annulé"]);
     const words = Array.from({ length: 10 }, () => ({ text: "mot" }));
-    expect(answerSize(words, 20)).not.toBe(answerSize(words));
+    expect(answerSize(words, undefined, 20)).not.toBe(answerSize(words));
   });
 
   it("past two, keep the last and count the others, those not done apart", () => {

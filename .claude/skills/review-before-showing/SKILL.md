@@ -18,7 +18,7 @@ The rules are in [docs/rules/agent-work.md](../../../docs/rules/agent-work.md) a
 4. **The rest of the Rust Book.** Walk [the checklist](../rust-book-review/SKILL.md): structs rather than tuples with a `bool`, an enum where flags describe one state, `Result` and `?`, `let … else`, iterators where they simplify. Parse into the type the deciding code keeps, rather than validating and keeping the text.
 5. **Other systems.** Search `linux.rs`, `unix.rs`, `other.rs`, `macos.rs` and every `#[cfg(not(windows))]` block for what the diff renamed or changed.
 6. **Copies in step.** Protocol type changed: bindings regenerated (`cargo nextest run -p jarvis-protocol`) and in the diff. System prompt or claim lists changed: the bench's copies (`scripts/s1-bench/`) changed with them.
-7. **Personal data.** Grep the diff, the commit message, the pull request text and any ticket text for a name, a username, an email address, a local path with a username, the user's own requests or history.
+7. **Personal data.** Grep the diff, the commit message, the pull request text and any ticket text for a name, a username, an e-mail address, a local path with a username, the user's own requests or history.
 8. **The checks.** The commands of the root [AGENTS.md](../../../AGENTS.md) (`npm run ci` runs them all). Each fix has a named test that a mutation of the fix makes fail.
 9. **Around the change.** The open pull requests: files in common and a simulated merge. The ticket: status moved, `Fixes` or `Refs`.
 10. **The message.** What changed, what it costs, what was not run or not measured, one recommendation.

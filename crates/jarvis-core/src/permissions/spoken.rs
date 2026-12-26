@@ -37,7 +37,7 @@ pub(super) fn announcement(
                 .flatten();
             setting.map_or_else(
                 || lowercase_first(said),
-                |change| wording::step(lang, change.setting, &change.after),
+                |change| wording::step(lang, &change),
             )
         })
         .collect();

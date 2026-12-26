@@ -73,7 +73,7 @@ describe("connections", () => {
     expect(manyToolsWarning(tools, settings)).toBe(
       "42 outils, c'est beaucoup pour Jarvis : mets « Jamais » sur ceux qui ne te servent pas.",
     );
-    const never = (name: string) => ({ tool: name, argument: null, pattern: null, effect: "deny" as const });
+    const never = (name: string) => ({ tool: name, effect: "deny" as const });
     const cut = { ...settings, rules: [never("tool_0"), never("tool_1")] };
     expect(manyToolsWarning(tools, cut)).toBeNull();
     expect(manyToolsWarning(tools, null)).toBeNull();

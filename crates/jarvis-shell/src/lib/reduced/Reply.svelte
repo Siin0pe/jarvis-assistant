@@ -231,7 +231,7 @@
     width: 340px;
     display: flex;
     flex-direction: column;
-    gap: var(--space-10);
+    gap: var(--space-8);
     padding: var(--space-12) var(--space-16);
     background: var(--color-scrim);
     border: var(--stroke-hairline) solid rgb(var(--color-accent-rgb) / 0.2);
@@ -265,8 +265,8 @@
 
   .request {
     --lines: var(--request-lines);
-    --line: calc(var(--leading-list) * var(--text-caption));
-    font-size: var(--text-caption);
+    --line: calc(var(--leading-list) * var(--text-small));
+    font-size: var(--text-small);
     line-height: var(--leading-list);
     color: var(--color-text-muted);
   }
@@ -292,7 +292,7 @@
 
   .ending {
     margin: 0;
-    font-size: var(--text-caption);
+    font-size: var(--text-small);
     color: var(--color-text-muted);
   }
 

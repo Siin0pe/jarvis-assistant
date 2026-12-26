@@ -98,7 +98,7 @@ Asked on 2026-12-14 for an engine a program may query with no key:
 |---|---|---|---|
 | Wikipedia (`MediaWiki` Action API, `list=search`) | The Wikimedia API access policy admits unauthenticated clients; a `User-Agent` with a contact URL or address gets 200 requests a minute, at most 3 at once; on a `429` without `Retry-After`, wait | 200, 2.3 KB of JSON, results in French | chosen: the only one allowed with no key; encyclopedic results, not the whole Web |
 | Mojeek | Its terms forbid scraping without consent; automated use is for its API users, with a key and paid credits | 200 with a CAPTCHA page | refused by its terms |
-| Marginalia (`api2.marginalia-search.com`) | The shared `public` key is for trying an integration, often rate-limited; keys are free for non-commercial use under CC-BY-NC-SA 4.0, by email | 504 on the deprecated API | not for a shipped client without its own key |
+| Marginalia (`api2.marginalia-search.com`) | The shared `public` key is for trying an integration, often rate-limited; keys are free for non-commercial use under CC-BY-NC-SA 4.0, by e-mail | 504 on the deprecated API | not for a shipped client without its own key |
 | Brave Search | Points programs to its Search API, with a key | 429 | refused |
 | Bing | Its results page answered, but no keyless route it offers to programs was found; its search API was retired | 200, 10 `b_algo` results | left aside |
 | Startpage, Yahoo | — | 200 with a challenge; 500 | do not answer |

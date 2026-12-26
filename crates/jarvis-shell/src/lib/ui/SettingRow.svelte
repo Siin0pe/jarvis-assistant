@@ -43,7 +43,7 @@
     justify-content: space-between;
     align-items: center;
     gap: var(--space-24);
-    padding: var(--space-14) 0;
+    padding: var(--space-12) 0;
     border-top: var(--stroke-hairline) solid var(--color-line-faint);
     font-size: var(--text-body);
   }
@@ -57,7 +57,7 @@
   }
 
   .help {
-    margin: var(--space-2) 0 0;
+    margin: var(--space-4) 0 0;
   }
 
   .field {
@@ -76,6 +76,6 @@
   }
 
   .field .help {
-    margin-top: var(--space-6);
+    margin-top: var(--space-4);
   }
 </style>
