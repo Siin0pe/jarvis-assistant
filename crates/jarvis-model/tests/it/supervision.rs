@@ -3,23 +3,13 @@
 //! The fake launcher answers `/health` on the requested port as scripted and
 //! lets a test make the "process" crash.
 
-#![expect(
-    clippy::unwrap_used,
-    reason = "test support code outside #[test] functions"
-)]
-
-#[path = "support/fake_server.rs"]
-mod fake_server;
-#[path = "support/logs.rs"]
-mod logs;
-#[path = "support/setup.rs"]
-mod setup;
+use crate::support::fake_server::{Answer, ERROR_LINE};
+use crate::support::logs;
+use crate::support::setup::{free_port, profile, setup, timings, wait_for, wait_relaunched};
 
 use std::time::Duration;
 
-use fake_server::{Answer, ERROR_LINE};
 use jarvis_protocol::{ModelError, ModelHealth, ModelServer};
-use setup::{free_port, profile, setup, timings, wait_for, wait_relaunched};
 
 #[tokio::test]
 async fn start_waits_for_health_and_gives_a_keyed_endpoint() {

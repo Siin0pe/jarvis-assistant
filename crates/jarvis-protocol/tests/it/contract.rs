@@ -20,10 +20,7 @@ use jarvis_protocol::{
 };
 use serde_json::json;
 
-#[path = "support/wire.rs"]
-mod wire;
-
-use wire::type_of;
+use crate::support::wire::type_of;
 
 fn call() -> ToolCall {
     ToolCall {

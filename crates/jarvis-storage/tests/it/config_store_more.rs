@@ -10,10 +10,7 @@ use jarvis_protocol::{
 };
 use jarvis_storage::{Config, ConfigStore};
 
-#[path = "support/config.rs"]
-mod support;
-
-use support::{WRITTEN, read, recorded};
+use crate::support::config::{WRITTEN, read, recorded};
 
 #[test]
 fn a_setting_recorded_in_a_missing_file_creates_the_settings_table() {

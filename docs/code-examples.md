@@ -456,16 +456,16 @@ mod tests {
 }
 ```
 
-- Contract tests across the public API go in `crates/<crate>/tests/` (for example `tests/contract.rs` and `tests/contract_commands.rs` check the exact JSON of every event and command).
+- Contract tests across the public API go in `crates/<crate>/tests/` (for example `tests/it/contract.rs` and `tests/it/contract_commands.rs` of `jarvis-protocol` check the exact JSON of every event and command).
 - Helpers shared by several test files go in `tests/support/<name>.rs`, included with `#[path]`: a file in a subfolder is not compiled as a test of its own. The Rust Book uses `tests/common/mod.rs` (ch. 11.3); this repository has no `mod.rs`. Items there are `pub(crate)` (`unreachable_pub` refuses `pub`):
 
 ```rust
-// crates/jarvis-model/tests/chat.rs
-#[path = "support/fake_http.rs"]
-mod fake_http;
+// crates/jarvis-models/tests/download.rs
+#[path = "support/file_server.rs"]
+mod file_server;
 ```
 
-- A crate with many test files links them as one binary, as `jarvis-core` does: `tests/it/main.rs` declares a module per file, and `tests/it/support.rs` each helper once, so no file is compiled twice (clippy `duplicate_mod`):
+- A crate with many test files links them as one binary, as `jarvis-core` and `jarvis-protocol` do: `tests/it/main.rs` declares a module per file, and `tests/it/support.rs` each helper once, so no file is compiled twice (clippy `duplicate_mod`):
 
 ```rust
 // crates/jarvis-core/tests/it/support.rs

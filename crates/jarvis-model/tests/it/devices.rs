@@ -6,15 +6,11 @@
     reason = "test support code outside #[test] functions"
 )]
 
-#[path = "support/fake_server.rs"]
-mod fake_server;
-#[path = "support/setup.rs"]
-mod setup;
+use crate::support::fake_server::FAKE_PROCESS;
+use crate::support::setup::{Setup, setup, timings};
 
-use fake_server::FAKE_PROCESS;
 use jarvis_model::{DeviceId, DeviceListing, Placement};
 use jarvis_protocol::{GpuBackend, GraphicsChoice, LaunchSettings, Mib, ModelServer as _};
-use setup::{Setup, setup, timings};
 
 const RADEON: DeviceId = DeviceId {
     backend: GpuBackend::Vulkan,

@@ -1,15 +1,11 @@
 //! Where the launch's checks run, against the fake launcher.
 
-#[path = "support/fake_server.rs"]
-mod fake_server;
-#[path = "support/setup.rs"]
-mod setup;
+use crate::support::setup::{setup, timings};
 
 use std::sync::Arc;
 use std::time::Duration;
 
 use jarvis_protocol::{ModelHealth, ModelServer};
-use setup::{setup, timings};
 
 /// The launch's checks (the model files' stats and the port's bind) are
 /// blocking: they run on the blocking pool, never on a worker a slow network

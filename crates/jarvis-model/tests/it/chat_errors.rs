@@ -2,10 +2,8 @@
 //! request past the context, a request that carries no key, and an endpoint
 //! nobody listens on.
 
-#[path = "support/fake_http.rs"]
-mod fake_http;
+use crate::support::fake_http::{collect, finish, request, serve, sse};
 
-use fake_http::{collect, finish, request, serve, sse};
 use jarvis_model::LlamaClient;
 use jarvis_protocol::{ChatError, ModelEndpoint};
 
