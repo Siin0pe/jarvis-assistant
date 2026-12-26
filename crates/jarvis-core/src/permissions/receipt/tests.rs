@@ -153,6 +153,11 @@ fn each_core_tool_that_changes_something_words_its_receipt() {
             json!({ "key": "displayMode", "value": "orb" }),
             "Affichage demandé : l'orbe",
         ),
+        (
+            "settings.set",
+            json!({ "key": "displayMode", "value": "maximized" }),
+            "Affichage demandé : la grande fenêtre",
+        ),
     ] {
         let mut asked = call(CORE_PLUGIN, tool);
         asked.arguments = arguments;

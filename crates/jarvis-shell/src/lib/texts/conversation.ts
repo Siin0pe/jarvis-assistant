@@ -51,7 +51,7 @@ export const conversation = {
     /** The receipts the answer's box has no room for (two at least), `alone` when it shows none. */
     otherReceipts: (others: number, notDone: number, alone: boolean) => {
       const actions = alone ? `${others} actions` : `et ${others} autres actions`;
-      return notDone === 0 ? actions : `${actions}, dont ${notDone} en échec ou refusées`;
+      return notDone === 0 ? actions : `${actions}, dont ${notDone} en échec ou ${notDone === 1 ? "refusée" : "refusées"}`;
     },
     /** A turn stopped before its end (`turn.ended` interrupted). */
     interrupted: "Réponse arrêtée.",

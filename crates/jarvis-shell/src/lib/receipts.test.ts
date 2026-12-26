@@ -93,12 +93,24 @@ describe("the receipts of a turn", () => {
     );
     expect(lines(render(Answer, { turn, clock: { now: () => 100 } }))).toEqual([
       "✓ Trois",
-      "et 2 autres actions, dont 1 en échec ou refusées",
+      "et 2 autres actions, dont 1 en échec ou refusée",
     ]);
     // A short window holds two lines of answer: one is left to the words.
     const short = (shown: TurnView) => lines(render(Answer, { turn: shown, lines: 2, clock: { now: () => 100 } }));
-    expect(short(turn)).toEqual(["3 actions, dont 1 en échec ou refusées"]);
+    expect(short(turn)).toEqual(["3 actions, dont 1 en échec ou refusée"]);
     expect(short(turnWith(ended("a", "done", "Un")))).toEqual(["✓ Un"]);
+  });
+
+  it("keep to two lines together, and are read whole in the panel before any word", () => {
+    const clamp = (shown: TurnView, height?: number) =>
+      render(Answer, { turn: shown, lines: height, clock: { now: () => 100 } })
+        .querySelector<HTMLElement>(".receipts")
+        ?.style.getPropertyValue("--receipt-lines");
+    const one = turnWith(ended("a", "done", "Un"));
+    const two = turnWith(ended("a", "done", "Un"), ended("b", "refused", "Deux"));
+    expect([clamp(one), clamp(two), clamp(one, 2)]).toEqual(["2", "1", "1"]);
+    const root = render(Answer, { turn: two, lines: 2, clock: { now: () => 100 } });
+    expect(root.querySelector(".answer")?.classList.contains("openable")).toBe(true);
   });
 
   it("say nothing of a mistake the model corrected by itself", () => {

@@ -65,6 +65,8 @@
   const receipts = $derived(receiptsOf(turn));
   const room = $derived(receiptLines(lines));
   const brief = $derived(briefReceipts(receipts, room));
+  // Together they keep to the room: a receipt alone has all of it.
+  const receiptClamp = $derived(receipts.length > 1 ? 1 : room);
   const size = $derived(answerSize(words, lines, Math.min(receipts.length, room)));
   const running = $derived(isRunning(turn));
   // Frames only while a word is due or fading: the caret blinks in CSS, so
@@ -139,7 +141,9 @@
   // The whole answer, large.
   let whole = $state(false);
   const hintId = $props.id();
-  const openable = $derived(turn !== null && turn.text.trim() !== "");
+  const written = $derived(turn !== null && turn.text.trim() !== "");
+  // A receipt cut or only counted is read whole there, before any word too.
+  const openable = $derived(written || receipts.length > 0);
 
   function openWhole(): void {
     // A click that ends a selection of words leaves them selected.
@@ -185,7 +189,7 @@
         </div>
       </div>
     {/if}
-    {#if openable || running || ending !== null || receipts.length > 0}
+    {#if openable || running || ending !== null}
       <div class="frame answer-frame">
         <!-- Focusable so a long answer scrolls with the keyboard too, and opens
              large with Enter: a region keeps its words read, which a button's
@@ -204,20 +208,20 @@
           role="region"
           aria-label={texts.answer.region}
           aria-describedby={openable ? hintId : undefined}
-          tabindex={openable || receipts.length > 0 ? 0 : -1}
+          tabindex={openable ? 0 : -1}
         >
           <p class="text-answer" bind:this={text}>
             {#each { length: settled }, i}{@render word(i)}{/each}{#each { length: count - settled }, j}{@render word(
                 settled + j,
                 opacityAt(schedule.times[settled + j] ?? 0, frame.now),
-              )}{/each}{#if running || (openable && count === 0 && ending === null)}<span class="caret" aria-hidden="true">▍</span>{/if}<span
+              )}{/each}{#if running || (written && count === 0 && ending === null)}<span class="caret" aria-hidden="true">▍</span>{/if}<span
                 class="ending"
                 class:failed={ending?.failed ?? false}
                 role="status">{ending?.text ?? ""}</span
               >
           </p>
           <!-- Mounted before its first line, so a screen reader hears it. -->
-          <ul class="receipts" style:--receipt-lines={room} aria-label={texts.answer.receipts} aria-live="polite">
+          <ul class="receipts" style:--receipt-lines={receiptClamp} aria-label={texts.answer.receipts} aria-live="polite">
             {#each brief.shown as receipt (receipt.id)}
               <li><ReceiptLine text={receipt.text} outcome={receipt.outcome} /></li>
             {/each}
