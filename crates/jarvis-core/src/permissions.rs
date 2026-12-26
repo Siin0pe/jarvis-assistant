@@ -165,6 +165,7 @@ impl PermissionGate {
                     rules,
                     folders,
                     policies: HashMap::new(),
+                    left: HashMap::new(),
                 }),
                 changing: Mutex::new(()),
                 open: OpenCards::default(),

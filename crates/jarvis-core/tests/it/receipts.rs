@@ -14,11 +14,16 @@ use crate::support::permissions as gates;
 use ToolOutcome::{Done, Failed, Refused};
 use fakes::{Answer, Behavior, FakeTools, calls, context, fails, returns, says};
 use gates::{DATA, MODELS, Paths, Saved, decide, next_card, settings};
-use jarvis_core::{AgentLoop, EventBus, OwnFolders, PermissionGate};
-use jarvis_protocol::{
-    Engine as _, EngineEvent, Lang, PluginEngineSpec, PluginManifest, ToolOutcome, UserDecision,
+use jarvis_core::{
+    AgentLoop, EventBus, OwnFolders, PermissionGate, PlanFacts, PlanGate as _, Verdict,
 };
+use jarvis_protocol::{
+    Engine as _, EngineEvent, Lang, PluginEngineSpec, PluginManifest, ToolCall, ToolCallId,
+    ToolOutcome, TurnId, UserDecision,
+};
+use std::collections::HashMap;
 use std::sync::Arc;
+use tokio_util::sync::CancellationToken;
 
 const LISTED: &str = "- r1: « appeler le garage » (once)";
 
@@ -181,4 +186,57 @@ async fn of_two_actions_each_has_its_own_receipt_and_the_failed_one_says_so() {
             said(Failed, "Modifier un rappel : « appeler le garage »"),
         ]
     );
+}
+
+#[tokio::test]
+async fn a_plugin_turned_off_while_its_card_is_open_still_says_what_was_not_done() {
+    let manifest = PluginManifest::from_toml(include_str!(
+        "../../../../plugins/reminders/jarvis-plugin.toml"
+    ))
+    .unwrap();
+    let plugin = manifest.plugin.id.clone();
+    let own = OwnFolders {
+        data: DATA,
+        models: MODELS,
+        installation: &[],
+    };
+    let saved = Arc::new(Saved::default());
+    let gate = PermissionGate::new(
+        EventBus::new(),
+        Arc::new(Paths),
+        saved,
+        own,
+        settings(),
+        Lang::Fr,
+    )
+    .unwrap();
+    gate.register(&plugin, manifest.engine.unwrap().tools);
+    gate.unregister(&plugin);
+    let call = |tool: &str| ToolCall {
+        id: ToolCallId::new("c1"),
+        plugin_id: plugin.clone(),
+        tool: tool.to_owned(),
+        arguments: serde_json::json!({ "id": "r1" }),
+        decision: None,
+        summary: None,
+        label: None,
+    };
+    let receipt = |tool: &str| gate.receipt(&call(tool), Refused, None, Lang::Fr);
+    assert_eq!(
+        receipt("reminders.cancel").as_deref(),
+        Some("Annuler un rappel")
+    );
+    assert_eq!(receipt("reminders.list"), None);
+    // Its words are kept, not its right to run.
+    let facts = PlanFacts {
+        lang: Lang::Fr,
+        untrusted_sources: &[],
+        settings_now: &HashMap::new(),
+        plugins_off: &HashMap::new(),
+        named: &HashMap::new(),
+    };
+    let plan = vec![call("reminders.list")];
+    let cancel = CancellationToken::new();
+    let reviewed = gate.review(&TurnId::new("t1"), plan, &facts, &cancel).await;
+    assert!(matches!(reviewed[0].verdict, Verdict::Refuse { .. }));
 }

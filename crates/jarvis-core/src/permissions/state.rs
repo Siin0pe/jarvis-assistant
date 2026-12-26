@@ -25,6 +25,10 @@ pub(super) struct State {
     pub(super) folders: FolderKeys,
     /// The tools of the enabled plugins.
     pub(super) policies: HashMap<(PluginId, String), ToolRules>,
+    /// The tools of the plugins turned off since the start, for their
+    /// receipts alone: a plugin turned off while its card was open still
+    /// tells what was not done.
+    pub(super) left: HashMap<(PluginId, String), ToolRules>,
 }
 
 impl State {
@@ -92,7 +96,12 @@ impl State {
         name: Option<&str>,
         lang: Lang,
     ) -> Option<String> {
-        receipt(call, &*self.policy(call)?, outcome, name, lang)
+        let policy = self.policy(call).or_else(|| {
+            self.left
+                .get(&(call.plugin_id.clone(), call.tool.clone()))
+                .map(Cow::Borrowed)
+        })?;
+        receipt(call, &policy, outcome, name, lang)
     }
 
     /// The tool `name` as the card names it in `lang`: its label, as the
@@ -171,6 +180,7 @@ mod tests {
                 forbidden: Vec::new(),
             },
             policies: HashMap::new(),
+            left: HashMap::new(),
         }
     }
 

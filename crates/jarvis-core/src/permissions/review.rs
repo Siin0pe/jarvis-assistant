@@ -232,7 +232,10 @@ impl PlanGate for PermissionGate {
 
     fn unregister(&self, plugin_id: &PluginId) {
         let Ok(()) = self.change(|state| {
-            state.policies.retain(|(plugin, _), _| plugin != plugin_id);
+            let left = state
+                .policies
+                .extract_if(|(plugin, _), _| plugin == plugin_id);
+            state.left.extend(left);
             Ok::<_, Infallible>(())
         });
         self.notify_changed();

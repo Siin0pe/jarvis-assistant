@@ -32,6 +32,8 @@ The core already knows what ran: the call the gate reviewed, its arguments, and 
 - The reduced window's reply box (`reduced/Reply.svelte`) and the recent exchanges (`fullscreen/exchanges/RecentExchanges.svelte`) show no receipt: they are in the full screen and in the history.
 - A lookup of a server outside the catalogue says « Fait : Une action en ligne ». A tool Google adds does too, until `connections/words.rs` names it.
 - Jarvis's sentence before a change of Gmail or Google Agenda names it (« créer un brouillon ») instead of « utiliser un outil ».
+- Those tools now have a label, but an announcement past 200 characters never shortens an online step to it (ADR-0106, point 3): it still says who gets the mail, so a spoken « oui » does not send it to someone the user did not hear.
+- A plugin turned off while its card is open still has its receipt: the gate keeps the words of a plugin turned off, for receipts alone.
 - A call that ran over its time, then succeeded when called again, shows only the success under the answer, though the first one may have acted. The history shows the two.
 - An application is « Ouverture demandée » by the name the user gave: the system plugin may match another name.
 - `files.write` with the content the file already has succeeds, so it says « Fichier écrit ».
