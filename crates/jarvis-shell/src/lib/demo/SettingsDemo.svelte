@@ -7,8 +7,7 @@
   // `?demo=settings_voice` replays `voice_settings`, the voice column's
   // settings changing. `?demo=settings_listening` opens « Écoute et
   // mémoire » at rest, `?demo=settings_listening_wayland` with the shortcuts
-  // the session cannot have. A `plugin` opens « Fonctions » on that
-  // function's page, a `display` answers these settings of « Affichage ».
+  // the session cannot have. A `display` answers these settings of « Affichage ».
   // A `stream` replays another fixture, and
   // the commands in `without` are refused as a core without their service
   // refuses them; `answer` answers a command no fixture scripts. Dev only.
@@ -19,7 +18,6 @@
   import type { Command } from "../protocol/Command";
   import type { CommandOutcome } from "../protocol/CommandOutcome";
   import type { DisplaySettings } from "../protocol/DisplaySettings";
-  import type { PluginId } from "../protocol/PluginId";
   import { HudStore } from "../stores/hud.svelte";
   import MainWindow from "../windows/MainWindow.svelte";
   import type { WindowSwitch } from "../windows/switch";
@@ -29,7 +27,6 @@
 
   let {
     section = "model",
-    plugin,
     stream = "profile_switch",
     without = [],
     scrollTo = null,
@@ -37,7 +34,6 @@
     display = null,
   }: {
     section?: SettingsSection;
-    plugin?: PluginId;
     stream?: string;
     without?: Command["type"][];
     /**
@@ -116,5 +112,5 @@
 </script>
 
 {#if store !== null}
-  <MainWindow hud={store.state} {send} {windows} {clock} screen={{ name: "settings", section, plugin }} />
+  <MainWindow hud={store.state} {send} {windows} {clock} screen={{ name: "settings", section }} />
 {/if}

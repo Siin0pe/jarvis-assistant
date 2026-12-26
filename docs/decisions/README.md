@@ -28,7 +28,7 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0021](ADR-0021-quieter-renovate.md) | A weekly, grouped Renovate: Monday mornings, minor and patch in one pull request, 3 days' release age, rebase on conflict only, MSRV holds | Accepted, MSRV check superseded by [0152](ADR-0152-three-ci-checks-removed.md) |
 | [0022](ADR-0022-composition-root.md) | The shell assembles Jarvis: required services named at start, optional ones (voice, plugins, gate, secrets) off with honest stand-ins, llama-server beside the executable | Accepted, `voice_output` off superseded by 0026, `NoVoice` superseded by 0038 |
 | [0023](ADR-0023-core-without-system-access.md) | The core reads no file, clock or system name: skills given as `SkillDoc`s, a `Clock` port, the system named by the shell | Accepted |
-| [0024](ADR-0024-permission-gate.md) | The permission gate: canonical paths and protected folders, rules, plan and card, « always allow » on one precise value | Accepted |
+| [0024](ADR-0024-permission-gate.md) | The permission gate: canonical paths and protected folders, rules, plan and card, « always allow » on one precise value | Accepted, glob matching superseded by 0161 |
 | [0025](ADR-0025-sherpa-onnx-static-libraries.md) | sherpa-onnx linked statically in `jarvis-voice`; CI builds with `SHERPA_ONNX_LIB_DIR` from an archive checked by SHA-256, in its own cache | Accepted, cache cleanup superseded by [0152](ADR-0152-three-ci-checks-removed.md) |
 | [0026](ADR-0026-voice-output-kept-in-config.md) | The voice output is kept in `config.toml` (`SettingsStore`, one `ConfigStore`), applied before it is recorded, one key edited at a time with `toml_edit` | Accepted |
 | [0027](ADR-0027-bounded-event-bus.md) | The event bus is one `tokio::sync::broadcast` of 1,024 events: memory bounded, a subscriber that falls behind gets `Lagged(n)` and reloads the state | Accepted |
@@ -156,6 +156,7 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0156](ADR-0156-spoken-yes-needs-the-whole-announcement.md) | A « oui » said aloud answers a card only when the voice says its whole announcement, spaces aside; otherwise Jarvis says that a part is not read and the answer is given on screen | Proposed, supersedes point 1 of 0106 |
 | [0159](ADR-0159-no-ceiling-on-listening-delays.md) | The model's ceiling on listening delays is removed (zero and values past the `2^53 - 1` wire/storage safe integer limit stay refused before any card; cards and the 5-minute conversation end still guard them); ADR-0112's identifier check stays unchanged | Proposed, supersedes point 2 of [0055](ADR-0055-listening-settings-asked.md) |
 | [0160](ADR-0160-turn-off-plugin-without-confirmation.md) | Turning off a plugin asks no confirmation in « Fonctions »; `plugin.disable` publishes a shown info notice naming the running dependents stopped too, in French or English | Proposed, supersedes the « Fonctions » confirmation of 0095 |
+| [0161](ADR-0161-permissions-on-whole-tools-only.md) | A permission is a tool's, never one value's: an older `deny` on a value reads as « Jamais » on the tool, an `allow` on a value is ignored, both announced at start | Proposed, supersedes 0058 |
 
 ## Template
 
@@ -178,4 +179,3 @@ What it makes easier or harder.
 ## Sources
 Primary sources only.
 ```
-| [0161](ADR-0161-permissions-on-whole-tools-only.md) | A permission is a tool's, never one value's: an older `deny` on a value reads as « Jamais » on the tool, an `allow` on a value is ignored, both announced at start | Proposed, supersedes 0058 |

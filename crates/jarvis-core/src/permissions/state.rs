@@ -16,7 +16,7 @@ use super::rules::Rules;
 #[derive(Debug, Clone)]
 pub(super) struct State {
     pub(super) settings: PermissionSettings,
-    /// The settings' rules, compiled.
+    /// The settings' rules, checked.
     pub(super) rules: Rules,
     /// The settings' folder lists, canonical and folded once.
     pub(super) folders: FolderKeys,

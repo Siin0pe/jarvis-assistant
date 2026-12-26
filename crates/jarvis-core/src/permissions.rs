@@ -213,7 +213,7 @@ impl PermissionGate {
     }
 
     /// Replaces the settings (`permission.update`), then records them. The
-    /// patterns are compiled and the folders resolved first, off the async
+    /// rules are checked and the folders resolved first, off the async
     /// threads and outside the lock; the revision is then checked and the
     /// settings applied at once, under it.
     async fn update(&self, settings: PermissionSettings) -> Result<(), CommandError> {
