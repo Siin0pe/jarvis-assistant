@@ -15,10 +15,11 @@ use serde_json::json;
 
 const COURSE: &str = r"C:\Users\me\Documents\cours.pdf";
 
-/// The messages of the model's first request, after the system prompt.
+/// The messages of the model's first request, but the system prompt and the time.
 fn first_request(model: &MockChatModel) -> Vec<ChatMessage> {
     let mut messages = model.requests().swap_remove(0).messages;
     messages.remove(0);
+    messages.retain(|message| !matches!(message, ChatMessage::Context(_)));
     messages
 }
 
@@ -392,7 +393,7 @@ async fn a_tool_that_waits_to_be_loaded_still_opens_the_file() {
     .await;
     let sent = model.requests().swap_remove(0);
     assert!(!tool_names(&sent).contains(&"files.look"));
-    assert_eq!(user(&sent.messages[1]).1, [image("PIXELS")]);
+    assert_eq!(user(&sent.messages[2]).1, [image("PIXELS")]);
 }
 
 /// What the file says is no claim of Jarvis's, nor is telling that it was

@@ -147,7 +147,9 @@ pub(crate) const IMAGES_MAX: usize = PROMPT_TOKENS / 2 / 2 / IMAGE_TOKENS;
 /// The estimated tokens of one message.
 fn message_tokens(message: &ChatMessage) -> usize {
     match message {
-        ChatMessage::System(text) | ChatMessage::Tool { text, .. } => estimated_tokens(text),
+        ChatMessage::System(text) | ChatMessage::Context(text) | ChatMessage::Tool { text, .. } => {
+            estimated_tokens(text)
+        }
         ChatMessage::User(parts) => parts.iter().map(part_tokens).sum(),
         ChatMessage::Assistant { text, tool_calls } => {
             estimated_tokens(text)
@@ -221,7 +223,7 @@ const TRUNCATED: &str = "\n[The result was truncated: it was too long to fit the
 #[derive(Debug)]
 pub(crate) struct Conversation {
     /// The system prompt, the history turns as built, then the current
-    /// request: [`bound`] keeps the newest that fit.
+    /// request after its context: [`bound`] keeps the newest that fit.
     pub(crate) messages: Vec<ChatMessage>,
     /// The number of messages of each history turn kept, oldest first:
     /// [`bound`] drops them whole.
@@ -241,8 +243,8 @@ pub(crate) fn bound(
     history_turns: &mut Vec<usize>,
     budget: PromptBudget,
 ) {
-    // The system prompt, the history, then the current request.
-    let request = 1 + history_turns.iter().sum::<usize>();
+    // The system prompt, the history, the request's context, then the request.
+    let request = 2 + history_turns.iter().sum::<usize>();
     if let Some(turn) = messages.get_mut(request..) {
         drop_old_images(turn, budget);
     }
@@ -292,6 +294,7 @@ fn shortenable(message: &mut ChatMessage) -> Option<&mut String> {
     match message {
         ChatMessage::Tool { text, .. } if text.len() > TRUNCATED.len() => Some(text),
         ChatMessage::System(_)
+        | ChatMessage::Context(_)
         | ChatMessage::User(_)
         | ChatMessage::Assistant { .. }
         | ChatMessage::Tool { .. } => None,

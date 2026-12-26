@@ -139,7 +139,6 @@ async fn turn(
         mut request,
         mut retry,
         mut reading,
-        memories,
     } = prepare(parts, context, cancel).await?;
     // Whether a step's tools ran, an answer was asked again, and what they
     // did for a mail.
@@ -205,16 +204,9 @@ async fn turn(
             mail = mail.max(outcome.mail);
             retry.after_plan(&aside.proposed, &outcome);
             if outcome.tools_joined || aside.already_linked {
-                let refreshed = refresh_tools(
-                    parts,
-                    context,
-                    budget,
-                    &mut deferred,
-                    &memories,
-                    &mut request,
-                    cancel,
-                )
-                .await?;
+                let refreshed =
+                    refresh_tools(parts, context, budget, &mut deferred, &mut request, cancel)
+                        .await?;
                 reader.set_owners(refreshed.owners);
                 with_tools = refreshed.with_tools;
             } else if deferred.add_asked(&mut request.tools) {

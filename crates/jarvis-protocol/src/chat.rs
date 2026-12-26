@@ -23,6 +23,9 @@ pub struct TokenUsage {
 pub enum ChatMessage {
     /// The system prompt.
     System(String),
+    /// What Jarvis tells of the request that follows, for it alone (the time,
+    /// what the memory recalled): never the user's words.
+    Context(String),
     /// What the user said or typed, with images (screen captures, EF-09).
     User(Vec<ToolContent>),
     /// A previous answer of the model, with the tool calls it asked for.

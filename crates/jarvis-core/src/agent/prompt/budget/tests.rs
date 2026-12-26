@@ -19,6 +19,7 @@ fn turn_with(result: &str, after: Vec<ToolContent>) -> Vec<ChatMessage> {
             text: "past answer".to_owned(),
             tool_calls: Vec::new(),
         },
+        ChatMessage::Context("time".to_owned()),
         ChatMessage::User(vec![text("now")]),
         ChatMessage::Assistant {
             text: String::new(),
@@ -109,6 +110,25 @@ fn a_screen_capture_does_not_push_the_history_out() {
 }
 
 #[test]
+fn the_requests_own_picture_outlives_the_captures_of_its_turn() {
+    let image = |data: &str| ToolContent::Image {
+        mime_type: "image/png".to_owned(),
+        data: data.to_owned(),
+    };
+    let mut messages = turn_with("a capture", vec![image("old"), image("new")]);
+    let request = ChatMessage::User(vec![text("now"), image("given")]);
+    messages[4] = request.clone();
+    // Room for one capture.
+    let budget = PromptBudget::of_ctx_size(8_192);
+    bound(&mut messages, &mut vec![2], budget);
+    assert!(messages.contains(&request), "{messages:?}");
+    assert_eq!(
+        messages.last(),
+        Some(&ChatMessage::User(vec![text(IMAGE_REMOVED), image("new")]))
+    );
+}
+
+#[test]
 fn the_oldest_history_goes_before_a_result_under_half() {
     // A result under half the budget and a past turn that together pass
     // it: the turn goes whole, and the result stays as it is.
@@ -119,7 +139,7 @@ fn the_oldest_history_goes_before_a_result_under_half() {
     let budget = PromptBudget::of_ctx_size(8_192);
     bound(&mut messages, &mut history, budget);
     assert_eq!(history, Vec::<usize>::new());
-    assert_eq!(messages.len(), 4, "{messages:?}");
+    assert_eq!(messages.len(), 5, "{messages:?}");
     let Some(ChatMessage::Tool { text, .. }) = messages.last() else {
         panic!("no result");
     };
@@ -136,8 +156,8 @@ fn one_huge_result_leaves_room_for_the_conversation() {
         PromptBudget::of_ctx_size(8_192),
     );
     assert_eq!(history, [2]);
-    assert_eq!(messages.len(), 6, "{messages:?}");
-    assert!(matches!(&messages[5], ChatMessage::Tool { text, .. }
+    assert_eq!(messages.len(), 7, "{messages:?}");
+    assert!(matches!(&messages[6], ChatMessage::Tool { text, .. }
         if estimated_tokens(text) <= 3_000 && text.ends_with(TRUNCATED)));
 }
 
@@ -146,8 +166,8 @@ fn a_short_result_is_never_made_longer() {
     // Nothing can fit: the system prompt and the request still go.
     let mut messages = turn_with("ok", Vec::new());
     bound(&mut messages, &mut vec![2], PromptBudget::of_ctx_size(0));
-    assert_eq!(messages.len(), 4);
-    assert!(matches!(&messages[3], ChatMessage::Tool { text, .. } if text == "ok"));
+    assert_eq!(messages.len(), 5);
+    assert!(matches!(&messages[4], ChatMessage::Tool { text, .. } if text == "ok"));
 }
 
 #[test]
@@ -242,6 +262,7 @@ fn the_images_attached_to_the_request_outlast_those_of_the_tools() {
         let of = |names: &[&str]| ChatMessage::User(names.iter().map(|name| image(name)).collect());
         let mut messages = vec![
             ChatMessage::System("s".to_owned()),
+            ChatMessage::Context("time".to_owned()),
             of(&attached),
             of(&taken),
         ];
@@ -249,7 +270,7 @@ fn the_images_attached_to_the_request_outlast_those_of_the_tools() {
             tokens: PROMPT_TOKENS / 2,
         };
         bound(&mut messages, &mut Vec::new(), budget);
-        assert_eq!(images(&messages[1]), attached);
-        assert_eq!(images(&messages[2]), kept);
+        assert_eq!(images(&messages[2]), attached);
+        assert_eq!(images(&messages[3]), kept);
     }
 }

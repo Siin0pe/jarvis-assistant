@@ -129,8 +129,6 @@ pub(super) struct PreparedTurn<'a> {
     pub(super) request: ChatRequest,
     pub(super) retry: Retry,
     pub(super) reading: Reading,
-    /// What the request recalled, kept for the prompt written again mid-turn.
-    pub(super) memories: Vec<MemoryItem>,
 }
 
 /// Builds the turn's offered tool definitions, owner map and deferred
@@ -211,7 +209,6 @@ pub(super) async fn prepare<'a>(
         request,
         retry,
         reading: Reading::new(context),
-        memories,
     })
 }
 
@@ -248,7 +245,6 @@ pub(super) async fn refresh_tools(
     context: &TurnContext,
     budget: PromptBudget,
     deferred: &mut Deferred,
-    memories: &[MemoryItem],
     request: &mut ChatRequest,
     cancel: &CancellationToken,
 ) -> Result<RefreshedTools, Stop> {
@@ -274,14 +270,12 @@ pub(super) async fn refresh_tools(
         context,
         &skills,
         &parts.plugins_tool.off(),
-        memories,
         &parts.connections_tool.known(),
         &mail_plugin::proposable(
             parts.connections_tool.linkable(),
             mail_plugin::serves(&owners),
         ),
-    )
-    .map_err(Stop::Failed)?;
+    );
     if let Some(first) = request.messages.first_mut() {
         *first = ChatMessage::System(system);
     }

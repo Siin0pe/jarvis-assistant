@@ -435,6 +435,7 @@ pub(crate) fn tool_names(request: &jarvis_protocol::ChatRequest) -> Vec<&str> {
 pub(crate) fn text_of(message: &ChatMessage) -> String {
     match message {
         ChatMessage::System(text)
+        | ChatMessage::Context(text)
         | ChatMessage::Assistant { text, .. }
         | ChatMessage::Tool { text, .. } => text.clone(),
         ChatMessage::User(parts) => parts
@@ -445,4 +446,14 @@ pub(crate) fn text_of(message: &ChatMessage) -> String {
             })
             .collect(),
     }
+}
+
+/// What Jarvis told the model beside the words of the current request: the
+/// time, the memories, its own context.
+pub(crate) fn told(request: &jarvis_protocol::ChatRequest) -> String {
+    let context = request
+        .messages
+        .iter()
+        .find(|message| matches!(message, ChatMessage::Context(_)));
+    text_of(context.expect("a context"))
 }

@@ -91,7 +91,7 @@ async fn an_attached_image_follows_the_one_a_tool_gives() {
     assert!(text.contains("the user attached none of these"), "{text}");
     assert_eq!(images, [image("SCREEN"), image("PIXELS")]);
     // The request still holds its own.
-    assert_eq!(user(&last[1]).1, [image("PIXELS")]);
+    assert_eq!(user(&last[2]).1, [image("PIXELS")]);
 }
 
 /// Two looks: only the newest is followed by the attached image, or the first
@@ -132,7 +132,7 @@ async fn the_image_the_model_asked_for_never_leaves_for_the_attached_ones() {
     let last = model.requests().pop().expect("a request").messages;
     let (_, images) = user(last.last().expect("the images"));
     assert_eq!(images, [image("SCREEN")]);
-    assert_eq!(user(&last[1]).1.len(), 2);
+    assert_eq!(user(&last[2]).1.len(), 2);
 }
 
 /// The model asked twice for the image it had.
@@ -150,7 +150,7 @@ async fn a_model_that_insists_answers_without_tools_from_the_image() {
     assert_eq!(status(&events).0, TurnStatus::Done);
     let last = model.requests().pop().expect("a request");
     assert_eq!(last.tools, []);
-    let (_, images) = user(&last.messages[1]);
+    let (_, images) = user(&last.messages[2]);
     assert_eq!(images, [image("PIXELS")]);
 }
 

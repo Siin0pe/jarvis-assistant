@@ -21,6 +21,7 @@
 import { appendFileSync, readFileSync } from "node:fs";
 import { basename } from "node:path";
 import { fileURLToPath } from "node:url";
+import { thisRequest } from "./this-request.mjs";
 
 const [base, file, count = "10", promptFile] = process.argv.slice(2);
 if (!base || !file) {
@@ -113,7 +114,7 @@ async function ask(messages, tools) {
 
 /** Runs one request to its answer, `files.read` doing what the app's does. */
 async function run(history, request, given) {
-  const messages = [{ role: "system", content: SYSTEM }, ...history, { role: "user", content: request }];
+  const messages = [{ role: "system", content: SYSTEM }, ...history, ...thisRequest(request)];
   const called = [];
   const ahead = given;
   let held = 0;

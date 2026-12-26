@@ -36,7 +36,8 @@ fn read_with_file(text: &str, path: &str) -> ChatMessage {
     ])
 }
 
-/// What follows the system prompt for `request`, after a turn for `earlier`.
+/// What follows the system prompt for `request`, after a turn for `earlier`,
+/// but the time.
 fn after(earlier: UserInput, request: UserInput) -> Vec<ChatMessage> {
     let mut context = context();
     context.history = vec![Arc::new(Turn {
@@ -57,6 +58,7 @@ fn after(earlier: UserInput, request: UserInput) -> Vec<ChatMessage> {
         .unwrap()
         .messages;
     messages.remove(0);
+    messages.retain(|message| !matches!(message, ChatMessage::Context(_)));
     messages
 }
 

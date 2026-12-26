@@ -105,6 +105,16 @@ llama-server.
   run, whose figures are in ADR-0087.
 - `prompt.txt`: the system prompt measured. The core's prompt is in
   `crates/jarvis-core/src/agent/prompt.rs`: keep the two in step.
+- `this-request.mjs`: the current request, after what the core tells of it, the
+  time first (`agent/prompt/this_request.rs`), kept in step the same way.
+  Where the time goes, on the 214 requests (JAR-637, 2026-12-26):
+
+  | The time | Right |
+  |---|---|
+  | in the system prompt | 400 of 428 (93 %) |
+  | in the user's message, after their words | 382 of 428 (89 %) |
+  | in a tool result before the request | 191 of 214 (89 %) |
+  | in a message of the assistant before the request (kept) | 391 of 428 (91 %) |
 
 Start llama-server with the app's arguments, for example:
 
