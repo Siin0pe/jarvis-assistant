@@ -325,6 +325,17 @@ async fn run_applies_a_change_through_the_answerer() {
 }
 
 #[test]
+fn a_view_asked_for_as_a_display_mode_is_opened() {
+    let asked = |key: &str, value: &str| change(&json!({ "key": key, "value": value }));
+    for (value, view) in [("orb", HudView::Orb), ("maximized", HudView::Fullscreen)] {
+        let change = asked("displayMode", value).unwrap();
+        assert_eq!(change.value, NewValue::View(view), "{value}");
+        assert!(!change.setting.needs_card);
+        assert!(asked("theme", value).is_err(), "{value}");
+    }
+}
+
+#[test]
 fn a_setting_turned_on_or_off_reads_the_words_too() {
     let after = |key: &str, value: &str| change(&json!({ "key": key, "value": value }));
     for (word, on) in [("on", true), ("off", false)] {

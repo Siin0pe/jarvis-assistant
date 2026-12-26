@@ -13,8 +13,8 @@ use std::sync::{Arc, OnceLock, Weak};
 
 use async_trait::async_trait;
 use jarvis_protocol::{
-    Appearance, CORE_PLUGIN, CommandError, CoreSettings, CoreToolName, DisplayMode, ModelProfileId,
-    ShortcutAction, ToolCall, ToolCallId, ToolSpec, TurnId,
+    Appearance, CORE_PLUGIN, CommandError, CoreSettings, CoreToolName, DisplayMode, HudView,
+    ModelProfileId, ShortcutAction, ToolCall, ToolCallId, ToolSpec, TurnId,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -54,6 +54,9 @@ pub(crate) enum NewValue {
     Profile(ModelProfileId),
     /// `shortcut.set`.
     Shortcut(ShortcutAction, String),
+    /// Not a value of the setting: a view of Jarvis's own window that the
+    /// model asks for as a `displayMode`, opened as `ui.show` does.
+    View(HudView),
 }
 
 /// The arguments of `settings.set`, parsed strictly: the model's output is
@@ -104,6 +107,11 @@ pub(crate) fn change(arguments: &Value) -> Result<Change, String> {
 
 /// `value` by the path that applies `setting`, when it has its type.
 fn new_value(setting: &Setting, value: &Value) -> Result<NewValue, serde_json::Error> {
+    if setting.target == DISPLAY_MODE
+        && let Some(view) = view_as_mode(value)
+    {
+        return Ok(NewValue::View(view));
+    }
     Ok(match setting.target {
         Target::Core(pointer) => {
             check_core(pointer, value)?;
@@ -114,6 +122,16 @@ fn new_value(setting: &Setting, value: &Value) -> Result<NewValue, serde_json::E
         Target::Profile => NewValue::Profile(ModelProfileId::deserialize(value)?),
         Target::Shortcut(action) => NewValue::Shortcut(action, String::deserialize(value)?),
     })
+}
+
+/// The view the model means by a `displayMode` that is none: measured with
+/// the real model, asked for the small bubble or for a larger window.
+fn view_as_mode(value: &Value) -> Option<HudView> {
+    match value.as_str()? {
+        "orb" => Some(HudView::Orb),
+        "maximized" => Some(HudView::Fullscreen),
+        _ => None,
+    }
 }
 
 /// The `true` or `false` meant by the model's "on" or "off" (it writes them

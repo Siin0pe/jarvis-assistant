@@ -142,6 +142,47 @@ async fn a_display_mode_asked_for_shows_the_window_even_when_it_is_the_one_in_us
 }
 
 #[tokio::test]
+async fn a_view_asked_for_as_a_display_mode_opens_and_keeps_the_mode() {
+    let mut s = setup(
+        vec![
+            set("displayMode", "\"windowed\""),
+            set("displayMode", "\"orb\""),
+            set("displayMode", "\"maximized\""),
+            says(&["Voilà."]),
+        ],
+        settings(),
+        "",
+    )
+    .await;
+    let seen = run(&mut s, "redeviens tout petit").await;
+
+    // One change of the mode, and each view opened once.
+    assert_eq!(
+        displayed(&seen),
+        [
+            Ok(DisplayMode::Windowed),
+            Err(HudView::Fullscreen),
+            Err(HudView::Orb),
+            Err(HudView::Fullscreen),
+        ]
+    );
+    assert_eq!(
+        s.orchestrator.settings().display.mode,
+        DisplayMode::Windowed
+    );
+    assert_eq!(notices(&seen).len(), 1, "{seen:?}");
+    let results = results(&s.model);
+    assert_eq!(
+        results[1],
+        "The orb is shown, the large window closed. displayMode stays \"windowed\"."
+    );
+    assert!(
+        results[2].contains("in windowed mode, not full screen"),
+        "{results:?}"
+    );
+}
+
+#[tokio::test]
 async fn the_window_opened_in_another_mode_is_not_told_as_full_screen() {
     let mut s = setup(
         vec![
