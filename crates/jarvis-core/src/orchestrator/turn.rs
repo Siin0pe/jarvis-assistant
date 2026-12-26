@@ -317,8 +317,11 @@ impl Relay {
                             .speak(&self.log, &self.cancel, &rest, text.answer.length())
                             .await;
                     }
-                    speech.end(&self.log).await;
                 }
+                // Cancelled or not: a stop may lose the race to close a turn
+                // that ends `done`, and the HUD then needs to be told what
+                // the voice reads of it. Nothing is published once closed.
+                speech.end(&self.log).await;
                 log.end(status, error, usage).await;
                 return true;
             }
