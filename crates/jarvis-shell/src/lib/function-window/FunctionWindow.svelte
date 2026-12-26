@@ -168,7 +168,7 @@
 
   .window::after {
     inset: var(--stroke-hairline);
-    background: var(--color-scrim);
+    background: var(--color-surface);
   }
 
   header {

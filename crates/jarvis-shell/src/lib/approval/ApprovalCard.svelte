@@ -163,7 +163,7 @@
 </div>
 
 <style>
-  /* The mockup's card: amber hairline, dark scrim, 12 px chamfers. The shape
+  /* The mockup's card: amber hairline, opaque ground, 12 px chamfers. The shape
      is drawn on `::before` and `::after`, so the focus ring is not cut
      (WCAG 2.4.7, as the buttons). */
   .card {
@@ -204,7 +204,7 @@
 
   .card::after {
     inset: 1px;
-    background: var(--color-scrim);
+    background: var(--color-surface);
   }
 
   /* Focused on arrival so its keys answer and a screen reader reads it:
