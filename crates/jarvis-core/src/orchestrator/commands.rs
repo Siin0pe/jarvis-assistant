@@ -91,7 +91,10 @@ impl Orchestrator {
             // The shortcuts' and the HUD's: a pause keeps the
             // session, which the next wake resumes (EF-26); a stop closes it
             // (EF-27).
-            Command::ListenWake => self.wake_by_shortcut().await,
+            Command::ListenWake => {
+                self.close_request();
+                self.wake_by_shortcut().await
+            }
             Command::ListenPause => {
                 self.forget_awaited();
                 self.listen.pause().await;

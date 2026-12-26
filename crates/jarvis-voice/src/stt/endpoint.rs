@@ -6,7 +6,8 @@
 //! and the transcripts of the [`SttEngine`], and decides with the silences
 //! the transcription bench chose ([ADR-0034]) when the request is over: a
 //! pause shorter than [`EndpointSettings::end_silence`] in the middle of a
-//! question does not end it. At the end it flushes the recognizer, so the
+//! question does not end it, and a text that stops in the middle of a
+//! sentence ([`unfinished`]) waits longer. At the end it flushes the recognizer, so the
 //! last words come at once instead of waiting for the model's next chunk
 //! (lead 2 of `docs/research/s2-voice-chain.md`).
 //!
@@ -20,93 +21,16 @@
 //!
 //! [ADR-0034]: https://github.com/Siin0pe/jarvis-assistant/blob/main/docs/decisions/ADR-0034-voice-models.md
 
-use std::time::Duration;
-
 use jarvis_protocol::{Lang, VoiceEvent};
 use tracing::debug;
 
+pub use self::settings::EndpointSettings;
 use self::state::{Limits, Utterance};
-use super::model::TransducerSettings;
+use self::unfinished::{answers_with_a_step, is_unfinished};
 use super::ports::{SttEngine, SttError};
 use super::short::{Recovered, ShortRecovery, ShortWord};
-use crate::silero::SileroVadSettings;
 use crate::speech::SpeechEvent;
-use crate::vad::{SAMPLE_RATE, samples_in};
-
-/// The silences that end an utterance.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct EndpointSettings {
-    /// Silence after speech with text that ends the utterance.
-    pub end_silence: Duration,
-    /// Silence that drops an utterance in which nothing was recognized: a
-    /// cough, a noise.
-    pub silence_without_text: Duration,
-    /// Longest utterance, counted from its first speech: longer speech is
-    /// sent as it is, cut where it stands.
-    pub max_utterance: Duration,
-    /// Silence the speech detector waits for before it reports an end: the
-    /// speech itself ended this long before
-    /// [`SpeechEvent::End`]'s position. The detector's `min_silence`.
-    pub detector_silence: Duration,
-    /// Speech the detector waits for before it reports a start: speech that
-    /// resumes after a pause is known only this long after it resumed. The
-    /// end waits for it on top of `end_silence`, or a pause just shorter
-    /// than `end_silence` would cut the sentence before the detector says
-    /// the user went on. The detector's `min_speech`.
-    pub detector_start: Duration,
-}
-
-impl EndpointSettings {
-    /// The values of [ADR-0034] point 1, the bench's: 800 ms of
-    /// silence end an utterance, 2.4 s drop one without text, 20 s at
-    /// most; the same as the recognizer's own rules
-    /// ([`TransducerSettings::NEMOTRON`]). The detector's delays come from
-    /// the settings it runs with: with [ADR-0033]'s, it reports an end after
-    /// 500 ms of silence and a start after 250 ms of speech, so
-    /// `voice.final` comes 1.05 s after the end of speech, which it
-    /// carries.
-    ///
-    /// [ADR-0033]: https://github.com/Siin0pe/jarvis-assistant/blob/main/docs/decisions/ADR-0033-silero-vad-v6.md
-    /// [ADR-0034]: https://github.com/Siin0pe/jarvis-assistant/blob/main/docs/decisions/ADR-0034-voice-models.md
-    #[must_use]
-    pub const fn with_detector(detector: &SileroVadSettings) -> Self {
-        Self {
-            end_silence: TransducerSettings::NEMOTRON.end_silence,
-            silence_without_text: TransducerSettings::NEMOTRON.silence_without_text,
-            max_utterance: TransducerSettings::NEMOTRON.max_utterance,
-            detector_silence: detector.min_silence,
-            detector_start: detector.min_speech,
-        }
-    }
-
-    /// The settings in samples.
-    fn in_samples(&self) -> Result<Limits, SttError> {
-        if self.end_silence.is_zero() || self.silence_without_text.is_zero() {
-            return Err(SttError::InvalidSettings {
-                reason: "end_silence and silence_without_text must be longer than zero",
-            });
-        }
-        if self.max_utterance <= self.end_silence {
-            return Err(SttError::InvalidSettings {
-                reason: "max_utterance must be longer than end_silence",
-            });
-        }
-        let samples = |duration: Duration| {
-            samples_in(duration, SAMPLE_RATE)
-                .map(|n| n as u64)
-                .ok_or(SttError::InvalidSettings {
-                    reason: "an endpoint duration is too long",
-                })
-        };
-        Ok(Limits {
-            end_wait: samples(self.end_silence.saturating_add(self.detector_start))?,
-            silence_without_text: samples(self.silence_without_text)?,
-            max_utterance: samples(self.max_utterance)?,
-            detector_silence: samples(self.detector_silence)?,
-            detector_start: samples(self.detector_start)?,
-        })
-    }
-}
+use crate::vad::SAMPLE_RATE;
 
 /// One block of the microphone's audio, as the listening thread read it.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -173,7 +97,8 @@ impl<E: SttEngine> Endpointer<E> {
     /// # Errors
     ///
     /// [`SttError::InvalidSettings`] when a silence is zero or
-    /// `max_utterance` is not longer than `end_silence`.
+    /// `max_utterance` is not longer than `unfinished_silence`, or that one
+    /// is shorter than `end_silence`.
     pub fn new(mut engine: E, settings: &EndpointSettings, lang: Lang) -> Result<Self, SttError> {
         let limits = settings.in_samples()?;
         engine.set_language(lang);
@@ -371,6 +296,7 @@ impl<E: SttEngine> Endpointer<E> {
                 return Some(Err(error));
             }
         };
+        let start = self.utterance.start.unwrap_or(end);
         // The stream holds the same word, not decoded yet: dropped, or its
         // text would come later as a second `voice.final`.
         self.engine.reset();
@@ -378,6 +304,7 @@ impl<E: SttEngine> Endpointer<E> {
         Some(Ok(Some(VoiceEvent::Final {
             text: word.to_owned(),
             lang,
+            speech_start_ms: Some(ms_at(start, block)),
             speech_end_ms: ms_at(end, block),
         })))
     }
@@ -403,7 +330,13 @@ impl<E: SttEngine> Endpointer<E> {
         if u.has_text() {
             // Without a speech end from the detector, the text's last change.
             let end = u.speech_end.or(u.text_at)?;
-            (now.saturating_sub(end) >= self.limits.end_wait).then_some(Ending::Close(end))
+            let silence = now.saturating_sub(end);
+            // The text is read only once the shorter silence is over.
+            let over = silence >= self.limits.end_wait
+                && (silence >= self.limits.unfinished_wait
+                    || !is_unfinished(u.last_text(), self.lang)
+                    || answers_with_a_step(&u.text(), self.lang));
+            over.then_some(Ending::Close(end))
         } else {
             // A short answer waits as long as a request would: speech that
             // goes on after a pause (« non… mets plutôt un minuteur ») is one
@@ -475,6 +408,7 @@ impl<E: SttEngine> Endpointer<E> {
         Ok(VoiceEvent::Final {
             text: utterance.text(),
             lang: self.lang,
+            speech_start_ms: Some(ms_at(utterance.start.unwrap_or(end), block)),
             speech_end_ms: ms_at(end, block),
         })
     }
@@ -492,9 +426,13 @@ fn ms_at(position: u64, block: &Block<'_>) -> jarvis_protocol::Timestamp {
     jarvis_protocol::Timestamp::new(block.read_at_ms.saturating_sub(before_ms))
 }
 
+#[cfg(test)]
+mod chunk_tests;
 mod cut;
+mod settings;
 #[cfg(test)]
 mod short_tests;
 mod state;
 #[cfg(test)]
 mod tests;
+mod unfinished;

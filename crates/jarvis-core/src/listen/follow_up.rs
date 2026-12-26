@@ -80,6 +80,18 @@ pub struct Said {
     pub chars: usize,
 }
 
+/// What a transcript is to Jarvis.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Heard {
+    /// Nothing: another voice, or a sound.
+    No,
+    /// A request.
+    Request,
+    /// Heard outside the window, only because it goes on with the last
+    /// request.
+    AsRest,
+}
+
 impl Said {
     /// `said` read as `follow_up`.
     pub(crate) fn as_read(said: &str, follow_up: FollowUp) -> Self {

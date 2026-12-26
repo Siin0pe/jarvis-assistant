@@ -95,6 +95,9 @@ pub(super) enum Opener {
     Wake,
     /// Jarvis's answer: only a reply to the conversation is heard.
     Answer,
+    /// A card's question: heard as after an answer, then only a direct
+    /// command is (« oui », « non », « supprime-le »).
+    Question,
 }
 
 /// The push-to-talk key, as the listening window sees it.
@@ -121,7 +124,8 @@ pub(super) const FOLLOW_UPS_WITHOUT_WAKE: u8 = 3;
 /// started inside it: 22 s, the longest utterance the recognizer takes
 /// (20 s, Nemotron's `max_utterance`), its end silence and the short
 /// answer's second reading (800 ms + 250 ms), rounded up
-/// (`docs/rules/numbers.md`). An utterance the voice drops (a cough, a
+/// (`docs/rules/numbers.md`). The longer silence after an unfinished text
+/// (ADR-0133) adds nothing: the 20 s count it. An utterance the voice drops (a cough, a
 /// breath, Jarvis's echo) sends no event: without this end, Jarvis would
 /// stay awake with no window.
 pub(super) const TRANSCRIPT_WAIT: Duration = Duration::from_secs(22);

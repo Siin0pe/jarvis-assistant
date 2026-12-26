@@ -107,13 +107,17 @@ pub(super) fn open(
                 match &event {
                     VoiceEvent::TtsStarted { turn_id } => {
                         to_listening.lock().send(Command::Sounds(turn_id.clone()));
+                        events::send(&to_core, event);
                     }
-                    VoiceEvent::TtsEnded { turn_id } => {
-                        to_listening.lock().send(Command::Silent(turn_id.clone()));
+                    // The core first: a short word judged after his voice
+                    // must reach it after the end of that voice.
+                    VoiceEvent::TtsEnded { turn_id } | VoiceEvent::TtsSilent { turn_id } => {
+                        let silent = Command::Silent(turn_id.clone());
+                        events::send(&to_core, event);
+                        to_listening.lock().send(silent);
                     }
-                    _ => {}
+                    _ => events::send(&to_core, event),
                 }
-                events::send(&to_core, event);
             },
         )
         .map_err(|error| VoiceStartError::Thread(error.to_string()))?;

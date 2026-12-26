@@ -1,6 +1,7 @@
 //! The voice's events and direct commands (spec §6.1, §6.2): the wake word
 //! wakes Jarvis, a spoken request starts a turn or runs a direct
-//! command (`direct.rs`), a barge-in ends the turn, and the speech state
+//! command (`direct.rs`), a barge-in ends the turn unless it waits on a
+//! card, and the speech state
 //! and the first word heard (ENF-01, published as `turn.first_word`) come
 //! from `tts.started` / `tts.ended`, and the sentence the voice reads
 //! (`speech.sentence`) from `tts.sentence`.
@@ -17,13 +18,14 @@
 
 use std::sync::{Arc, Weak};
 
-use jarvis_protocol::{Event, ListenState, VoiceEvent, WakeSource};
+use jarvis_protocol::{Event, ListenState, TurnId, VoiceEvent, WakeSource};
 use tokio::task::JoinHandle;
 
 use super::Orchestrator;
+use super::spoken::SpokenAt;
 use super::voice_replies::is_test_speech;
 use crate::DirectCommand;
-use crate::listen::{Cue, Exchange, FollowUp, Said};
+use crate::listen::{Cue, Exchange, FollowUp, Heard, Said};
 
 impl Orchestrator {
     /// Starts listening to the voice's events, and to the end of a
@@ -63,15 +65,25 @@ impl Orchestrator {
     async fn on_voice(&self, event: VoiceEvent) {
         match event {
             VoiceEvent::Wake => {
+                // Called by his name: a request of its own follows.
+                self.close_request();
                 self.listen.wake(WakeSource::WakeWord).await;
             }
             VoiceEvent::Final {
                 text,
                 lang,
+                speech_start_ms,
                 speech_end_ms,
             } => {
-                if self.listen.hears_final(self.said(&text)).await {
-                    self.on_said(text, lang, speech_end_ms).await;
+                let spoken = SpokenAt {
+                    start_ms: speech_start_ms,
+                    end_ms: speech_end_ms,
+                };
+                let heard = self.hears(&text, spoken).await;
+                if heard == Heard::AsRest {
+                    self.on_rest(text, lang, spoken).await;
+                } else if heard == Heard::Request {
+                    self.on_said(text, lang, spoken).await;
                 } else if self.stops_outside_window(&text).await {
                     tracing::debug!("stop outside a listening window");
                     self.interrupt_said(speech_end_ms).await;
@@ -86,9 +98,9 @@ impl Orchestrator {
             VoiceEvent::BargeIn => {
                 // First: the listening may wait for a transition under way,
                 // and he would speak meanwhile.
-                self.voice.stop().await;
+                self.cut_voice().await;
                 self.listen.on_barge_in().await;
-                self.interrupt_current().await;
+                self.cut_by_the_user().await;
             }
             // A voice test is no answer: neither its start nor its
             // end touch the listening timers. Its id says so, so no list has
@@ -102,10 +114,15 @@ impl Orchestrator {
                     .publish(None, Event::SpeechState { speaking: false });
             }
             VoiceEvent::TtsStarted { turn_id } => {
-                let first_word = self.shared.lock().first_word(&turn_id);
+                let (speaker, first_word) = {
+                    let mut shared = self.shared.lock();
+                    let speaker = shared.said.speaker_of(&turn_id);
+                    let first_word = shared.first_word(&speaker);
+                    (speaker, first_word)
+                };
                 if let Some(after_ms) = first_word {
                     self.bus
-                        .publish(Some(turn_id.clone()), Event::TurnFirstWord { after_ms });
+                        .publish(Some(speaker), Event::TurnFirstWord { after_ms });
                 }
                 self.listen.on_tts_started().await;
                 self.bus
@@ -115,7 +132,7 @@ impl Orchestrator {
             // Where the sentence ends in the answer: the HUD shows the answer
             // as far as the voice reads it.
             VoiceEvent::TtsSentence { turn_id, index } => {
-                let end = self.shared.lock().said_end(&turn_id, index);
+                let end = self.shared.lock().said.said_end(&turn_id, index);
                 if let Some(end) = end {
                     self.bus
                         .publish(Some(turn_id), Event::SpeechSentence { end: Some(end) });
@@ -125,15 +142,21 @@ impl Orchestrator {
                 // An answer is an exchange: the automatic pause counts from
                 // its end, and Jarvis listens without the wake word for a
                 // while.
-                self.listen.on_answer_spoken().await;
+                // While a card waits, any speech that ends leaves the window
+                // its answer comes in.
+                let question = self.shared.lock().question_ended(&turn_id);
+                if self.open_card().await.is_some() {
+                    self.await_answer().await;
+                } else if question && self.running_turn().await.is_some() {
+                    self.listen.on_question_outlived().await;
+                } else {
+                    self.listen.on_answer_spoken().await;
+                }
                 self.bus
                     .publish(Some(turn_id), Event::SpeechState { speaking: false });
             }
             VoiceEvent::TtsSilent { turn_id } if is_test_speech(&turn_id) => {}
-            VoiceEvent::TtsSilent { turn_id } => {
-                self.bus
-                    .publish(Some(turn_id), Event::SpeechSentence { end: None });
-            }
+            VoiceEvent::TtsSilent { turn_id } => self.on_never_sounded(turn_id).await,
             VoiceEvent::Health { health } => {
                 self.bus.publish(None, Event::VoiceHealth { health });
             }
@@ -142,11 +165,78 @@ impl Orchestrator {
         }
     }
 
+    /// What `text`, said at `spoken`, is to Jarvis: the rest of the last
+    /// request, or one the listening window hears.
+    async fn hears(&self, text: &str, spoken: SpokenAt) -> Heard {
+        match DirectCommand::recognize(text) {
+            // « Le fichier notes.txt… tu peux le supprimer »: with no card
+            // to answer, these words are for the model, joined or not. What is
+            // begun once a card asked is never joined (`opens_card`).
+            None | Some(DirectCommand::ConfirmStep(_)) => {}
+            Some(_) => self.close_request(),
+        }
+        let said = self.said(text).await;
+        // A flow of speech or a sound is left to the window's own rules.
+        if matches!(said.follow_up, FollowUp::Answers(_)) && self.goes_on(spoken.start_ms) {
+            self.listen.hears_rest(said).await
+        } else if self.listen.hears_final(said).await {
+            Heard::Request
+        } else {
+            Heard::No
+        }
+    }
+
+    /// The voice made no sound of `turn_id`: the answer shows whole. Of a
+    /// card's question, no part of the answer, the card alone asks from now
+    /// on, as when the voice is off: its window opens.
+    async fn on_never_sounded(&self, turn_id: TurnId) {
+        let question = self.shared.lock().question_never_sounded(&turn_id);
+        if !question {
+            self.bus
+                .publish(Some(turn_id), Event::SpeechSentence { end: None });
+        } else if self.open_card().await.is_some() {
+            self.await_answer().await;
+        }
+    }
+
+    /// Opens the window of the open card's answer. A click may close the
+    /// card meanwhile, its turn telling the listening first: the window
+    /// closes again.
+    async fn await_answer(&self) {
+        self.listen.on_question().await;
+        if self.open_card().await.is_none() {
+            self.listen.on_question_answered().await;
+        }
+    }
+
+    /// Stops the voice: a question it was saying was not heard whole
+    /// (ADR-0106). Marked first, as its `tts.ended` follows.
+    pub(super) async fn cut_voice(&self) {
+        self.shared.lock().question_cut();
+        self.voice.stop().await;
+    }
+
+    /// The user speaks over Jarvis (`voice.bargein`): the turn ends, unless
+    /// it waits on a card. There the words may be its answer, so only the
+    /// voice stops, and their transcript decides: « oui » and « non » answer
+    /// the card, « stop » ends the turn, another request takes its place.
+    async fn cut_by_the_user(&self) {
+        if self.open_card().await.is_none() {
+            self.interrupt_current().await;
+            return;
+        }
+        self.cut_voice().await;
+        // Ahead of the `tts.ended` of what was cut: the transcript may
+        // come first.
+        self.await_answer().await;
+    }
+
     /// What `text` is if a window an answer opened hears it: a direct
-    /// command always answers (« merci », « stop », « oui »); anything else
+    /// command always answers (« merci », « stop », « oui »), and so does a
+    /// refusal of the open card (« annule »); anything else
     /// is read against the conversation's last exchange.
-    fn said(&self, text: &str) -> Said {
-        if DirectCommand::recognize(text).is_some() {
+    async fn said(&self, text: &str) -> Said {
+        if DirectCommand::recognize(text).is_some() || self.refusal(text).await.is_some() {
             return Said::as_read(text, FollowUp::Answers(Cue::Command));
         }
         let last = self.shared.lock().session.last_answer();
@@ -173,7 +263,8 @@ impl Orchestrator {
     /// The voice first: a listening transition under way would delay it.
     /// The turn last: what is said while it ends is no longer a request.
     pub(super) async fn suspend(&self) {
-        self.voice.stop().await;
+        self.close_request();
+        self.cut_voice().await;
         self.listen.pause().await;
         self.interrupt_current().await;
         // After the turn's end: what it declared is forgotten too.

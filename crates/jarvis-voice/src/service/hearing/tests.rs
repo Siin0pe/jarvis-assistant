@@ -85,8 +85,8 @@ mod second_pass;
 
 const T0: u64 = 1_700_000_000_000;
 
-/// The wait after speech before feeding stops is the longer of the
-/// endpointer's two silences, the detector's delay, and one frame of the
+/// The wait after speech before feeding stops is the longest of
+/// the endpointer's silences, the detector's delay, and one frame of the
 /// listening loop: a value pinned from the settings, not a copy of the
 /// frame length (the sum, and `READ_EVERY`).
 #[test]
@@ -94,6 +94,7 @@ fn the_quiet_limit_is_one_frame_after_the_longest_delay() {
     let mut settings = EndpointSettings::with_detector(&vad_settings());
     // Dropping an utterance without text is the longer delay.
     settings.end_silence = Duration::from_millis(700);
+    settings.unfinished_silence = Duration::from_millis(800);
     settings.silence_without_text = Duration::from_millis(1_900);
     settings.detector_silence = Duration::from_millis(400);
     settings.detector_start = Duration::from_millis(250);
@@ -101,10 +102,10 @@ fn the_quiet_limit_is_one_frame_after_the_longest_delay() {
         quiet_limit(&settings),
         Duration::from_millis(1_900 + 400) + READ_EVERY
     );
-    // The end of an utterance with text is: 1,800 ms plus the detector's
+    // The end of an unfinished text is: 1,800 ms plus the detector's
     // start delay, then its silence and one frame.
     settings.silence_without_text = Duration::from_millis(1_000);
-    settings.end_silence = Duration::from_millis(1_800);
+    settings.unfinished_silence = Duration::from_millis(1_800);
     assert_eq!(
         quiet_limit(&settings),
         Duration::from_millis(1_800 + 250 + 400) + READ_EVERY
@@ -208,6 +209,26 @@ impl Rig {
     }
 }
 
+/// How long a second of speech lasts in `voice.final`: 31 blocks of 32 ms,
+/// 250 ms more for the delay of a start and 500 ms less for that of an end,
+/// which [`Loud`] does not have.
+const SPOKEN_MS: u64 = 31 * 32 + 250 - 500;
+
+/// How long the speech of each `voice.final` lasted, by its start and end.
+fn speech_ms(events: &[VoiceEvent]) -> Vec<Option<u64>> {
+    events
+        .iter()
+        .filter_map(|event| match event {
+            VoiceEvent::Final {
+                speech_start_ms,
+                speech_end_ms,
+                ..
+            } => Some(speech_start_ms.map(|start| speech_end_ms.get() - start.get())),
+            _ => None,
+        })
+        .collect()
+}
+
 fn texts(events: &[VoiceEvent]) -> Vec<String> {
     events
         .iter()
@@ -223,6 +244,7 @@ fn a_request_in_a_listening_conversation_is_final_without_a_barge_in() {
     let mut rig = rig("attends une seconde", Lang::Fr);
     let events = rig.utterance(true);
     assert_eq!(texts(&events), ["final: attends une seconde"]);
+    assert_eq!(speech_ms(&events), [Some(SPOKEN_MS)]);
 }
 
 #[test]
@@ -274,6 +296,39 @@ fn a_turn_ended_before_its_voice_sounded_still_has_its_echo_told() {
     rig.hearing.turn_ended(&turn, rig.now);
     rig.hearing.sounds(turn, rig.now);
     assert_eq!(rig.utterance(true), []);
+}
+
+#[test]
+fn a_question_ended_behind_the_turns_words_leaves_him_speaking() {
+    // A card's question is ended as soon as it is handed over, while the
+    // turn's own words still sound: « oui » alone is his echo until both are
+    // over, whether the question sounds or not.
+    let heard_after = |steps: &[fn(&mut Rig, &TurnId, &TurnId)]| {
+        let (turn, question) = (TurnId::new("t1"), TurnId::new("q1"));
+        let mut rig = rig("oui", Lang::Fr);
+        rig.hearing
+            .said(&turn, "Oui, je regarde.", Lang::Fr, rig.now);
+        rig.hearing.sounds(turn.clone(), rig.now);
+        let asked = "Je vais le supprimer, d'accord ?";
+        rig.hearing.said(&question, asked, Lang::Fr, rig.now);
+        rig.hearing.turn_ended(&question, rig.now);
+        for step in steps {
+            step(&mut rig, &turn, &question);
+        }
+        texts(&rig.utterance(true))
+    };
+    let turn_over = |rig: &mut Rig, turn: &TurnId, _: &TurnId| rig.hearing.silent(turn, rig.now);
+    let question_sounds =
+        |rig: &mut Rig, _: &TurnId, asked: &TurnId| rig.hearing.sounds(asked.clone(), rig.now);
+    let question_over =
+        |rig: &mut Rig, _: &TurnId, asked: &TurnId| rig.hearing.silent(asked, rig.now);
+    assert!(heard_after(&[]).is_empty(), "the turn's words sound");
+    assert_eq!(heard_after(&[turn_over, question_sounds]), [""; 0]);
+    assert_eq!(
+        heard_after(&[turn_over, question_sounds, question_over]),
+        ["final: oui"]
+    );
+    assert_eq!(heard_after(&[turn_over, question_over]), ["final: oui"]);
 }
 
 #[test]

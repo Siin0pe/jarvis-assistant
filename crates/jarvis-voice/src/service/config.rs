@@ -71,17 +71,11 @@ pub(super) fn capture_settings(device: Option<String>) -> CaptureSettings {
     }
 }
 
-/// How long after the last speech the endpointer has ended or dropped the
-/// utterance: the longer of its two silences, the detector's own delay, and
-/// one more frame. Derived from the same numbers the endpointer validates;
-/// saturating so a duration past what a `usize` counts stays a value rather
-/// than a panic (the endpointer has already refused those settings).
+/// How long after the last speech feeding stops: the utterance has ended or
+/// was dropped by then ([`EndpointSettings::longest_quiet`]), and one more
+/// frame.
 pub(super) fn quiet_limit(settings: &EndpointSettings) -> Duration {
-    settings
-        .silence_without_text
-        .max(settings.end_silence.saturating_add(settings.detector_start))
-        .saturating_add(settings.detector_silence)
-        .saturating_add(READ_EVERY)
+    settings.longest_quiet().saturating_add(READ_EVERY)
 }
 
 #[cfg(test)]

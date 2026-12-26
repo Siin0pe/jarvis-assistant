@@ -121,6 +121,38 @@ Nemotron 1.12 s, 3 threads, French, first replay:
 
 **Recommended: 800 ms.** 500 ms cuts half the meeting utterances at a hesitation; 1,200 ms gains 2 points of WER but adds 0.4 s to every answer, against ENF-01's 1.5 s median for the first word heard. The final text arrives about 1.2 s after the silence ends: the 1.12 s chunk must fill before the end is seen. Real commands are shorter and have fewer pauses than meetings: JAR-76 can re-check 800 ms on them.
 
+### A sentence cut by a hesitation
+
+JAR-423, 2026-12-24, on the listening chain (`OfflineListening`: Silero v6, Nemotron, light model, in a conversation), with the audio of three synthetic French voices (Piper siwis, tom and upmc). **Synthetic speech, not spontaneous speech**: it shows what the rule does with the recognizer's text, not how long people hesitate.
+
+- 30 requests said in two parts with 1.1, 1.4, 1.7 or 2 s of silence between them (« Mets un minuteur de, euh … dix minutes »).
+- 36 finished requests.
+
+| End of utterance | Cut requests that reach the core whole | Finished requests: final after the end of speech, median / longest |
+|---|--:|--:|
+| 800 ms for every text | 2 of 30 | 1.07 / 1.08 s |
+| 2 s when the text stops in the middle of a sentence | **19 of 30** | 1.07 / 1.53 s |
+
+The 11 requests still cut end on a word the recognizer changed or left out (« la recette des » written « la recetter ») or on a finished word (« est-ce que tu peux »); the core joins their rest when the model has not answered yet ([ADR-0133](../decisions/ADR-0133-unfinished-requests.md)), which this chain does not measure. Three finished requests wait longer because the last word is not decoded yet when 800 ms have passed: the text then stops on « à », and the wait brings « Lyon », which the 800 ms rule lost.
+
+#### What the model makes of a joined request
+
+JAR-423, 2026-12-24, Qwen3.5 4B and 9B Q4_K_M (the files of `models.lock`) on llama-server b13551, processor only, thinking off, with the tools of four plugins and the prompt of `scripts/s1-bench`: `joined-bench.mjs`, 20 pairs of sentences, 2 passes on the 4B and 1 on the 9B. A line passes when the calls are the right ones.
+
+| Request, then what is said within 3 s | Joined, start in the history | Joined, start left out | Replaced by the second sentence |
+|---|--:|--:|--:|
+| Taken back: « Mets le son à trente », « non attends à cinquante » | 14 of 24 | 11 of 24 | **18 of 24** |
+| Someone else speaks: « tu viens manger c'est prêt » | 3 of 6 | **6 of 6** | 3 of 6 |
+| A second request | 6 of 6 | 6 of 6 | 6 of 6 |
+| Cut in its middle: « Quelle heure est-il à », « Tokyo » | 21 of 24 | 20 of 24 | 20 of 24 |
+
+- A correction joined to its request gave both calls in 10 answers of 48, and other wrong answers in 13: so it replaces it.
+- No run did the cut start and the whole request both. The start is left out for the second line, where the model that read it was wrong half the time: a call nobody asked for, or none at all.
+- On cut requests the three ways are within one or two answers: a model that reads « Quelle heure est-il à » in the history understands « Tokyo ». The join is worth its other effects: one whole request in the history, and a rest heard when the window has closed.
+- Small samples, and written sentences: the list of correction words was written with the same phrases in mind. Real corrections stay to be measured.
+
+Of 248 texts of sentences finished or cut, given alone to the recognizer (sherpa-onnx 1.13.8, the same model), none ended with a punctuation mark; in the chain, 2 of the 36 finished ones did. Its absence says nothing.
+
 ## Why the first measure was slow
 
 This bench first measured Nemotron 560 ms int8 at RTF 1.12 to 1.25 on one stream, where sherpa-onnx's own Python decoder ran the same files under 1. Every setting was compared:

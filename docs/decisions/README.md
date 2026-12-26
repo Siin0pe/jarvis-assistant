@@ -132,6 +132,7 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0127](ADR-0127-stop-silences-then-pauses.md) | The voice stops first on a barge-in and on « Arrêter », one command (`conversation.suspend`) that silences Jarvis, then pauses listening and keeps the conversation | Proposed |
 | [0128](ADR-0128-models-in-a-chosen-folder.md) | The models can live in `<chosen>/Jarvis/models` through `modelsFolder` in `config.toml`, guarded like the data folder even absent, a missing disk starts without creating or downloading, and the Windows uninstaller removes only its own `Jarvis\models` | Proposed |
 | [0129](ADR-0129-first-launch-models-folder.md) | The first launch opens on a folder step that shows the models folder, its disk, its free space and the needed bytes; no download starts until it is left, and a chosen folder is checked, recorded and applied by a clean restart | Proposed |
+| [0133](ADR-0133-unfinished-requests.md) | A request whose text stops on a hesitation or an open word (« euh », « le », « de ») waits 2 s instead of 800 ms, and speech that resumes within 3 s, before any answer or tool, is joined to the request | Proposed |
 | [0134](ADR-0134-account-linked-for-a-request.md) | With no mailbox or agenda linked, the model offers it with `connections.link`; the user confirms on a card and signs in in the browser, the turn waits, then goes on with the request | Proposed |
 | [0136](ADR-0136-display-settings.md) | « Affichage » sets the main window's mode (full screen, borderless, windowed), its screen, which the orb follows, and the resolution Jarvis is drawn for, the system's never changed; a corner button reduces Jarvis to the orb | Proposed |
 | [0137](ADR-0137-one-crate-for-the-computer.md) | `jarvis-desktop`: the battery, the volume and the applications, the same on Windows, Linux and macOS, the system chosen once | Proposed |
@@ -154,6 +155,7 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0154](ADR-0154-recent-exchanges-on-fullscreen.md) | Recent answered exchanges (up to 5) on the right of the full screen, faded after 1 min without a turn or voice and recalled by hover or focus; core publishes `session.changed` under the session lock, forbidden to plugin widgets | Proposed |
 | [0155](ADR-0155-answer-awaited-by-a-plugin.md) | A plugin declares the answer it waits for (`ToolResult.awaits`): a step that does not call its tool is asked again once, unsaid, then followed by the question; the user is never held | Proposed |
 | [0156](ADR-0156-spoken-yes-needs-the-whole-announcement.md) | A « oui » said aloud answers a card only when the voice says its whole announcement, spaces aside; otherwise Jarvis says that a part is not read and the answer is given on screen | Proposed, supersedes point 1 of 0106 |
+| [0157](ADR-0157-card-answered-by-voice.md) | A confirmation card is answered aloud, while its question is said or after it: a barge-in over a card stops the voice only, a window opens for the answer, « oui, supprime-le » and « annule » count | Proposed; amends point 4 of [0043](ADR-0043-listening-thread-recognizer-and-barge-in.md) |
 
 ## Template
 

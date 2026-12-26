@@ -15,6 +15,8 @@ impl Orchestrator {
     ///
     /// [`CommandError::UnknownTurn`] when this session never had that turn.
     pub async fn interrupt(&self, turn_id: &TurnId) -> Result<(), CommandError> {
+        // Cut by hand: what the user says next is a request of its own.
+        self.close_request();
         let mut running = self.running.lock().await;
         if matches!(&*running, Slot::Turn(current) if &current.turn_id == turn_id)
             && let Some(current) = running.take_turn()
@@ -43,10 +45,11 @@ impl Orchestrator {
 
     /// Silences the current answer without stopping the turn
     /// (`speech.stop`): the voice (§6.1, 100 ms), and the spoken wait
-    /// announcement of the turn that was speaking, which stays unsaid.
+    /// announcement of the turn that was speaking, which stays unsaid. A
+    /// card's question cut so was not heard whole (ADR-0106).
     pub async fn stop_speech(&self) {
         let hush = self.hush.lock().clone();
-        self.voice.stop().await;
+        self.cut_voice().await;
         hush.cancel();
     }
 

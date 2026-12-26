@@ -80,6 +80,10 @@ llama-server.
   again; a follow-up on a template just made must change it, not add one.
   `NOTE=<text>` appends a line to each result of a tool that changes
   something, to compare wordings.
+- `joined-bench.mjs <base-url> [runs] [prompt-file]`: a request that goes on
+  after a pause (JAR-423): cut in its middle, taken back (« non, plutôt… »)
+  or followed by another sentence, its rest joined to it or replacing it.
+  The figures are in `docs/research/stt-bench.md`.
 - `why.mjs <base-url>`: replays failing requests with thinking on and prints
   the model's reasoning.
 - Diagnosis, the tools that found the line of the prompt that kept the
