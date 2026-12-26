@@ -227,6 +227,12 @@ impl Retry {
         Some(self.watched(false, true, Thinking::Off))
     }
 
+    /// Whether `text`, said after calls that only read, claims a change: the
+    /// case `after_reading` asks again, with no step left to do it here.
+    pub(super) fn claims_unbacked(&self, text: &str) -> bool {
+        self.state == State::Idle && !self.changed && claims::says_it_changed(text)
+    }
+
     /// A plan ended as `end`. After one refused whole, a claim is replaced by
     /// the honest notice, never asked again: a second try could show the same
     /// card twice. `proposed`: the tools of the calls the gate reviewed.

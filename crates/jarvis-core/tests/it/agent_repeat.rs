@@ -94,6 +94,7 @@ async fn said_after_repeating(
     let model = fakes::model(answers);
     let tools = FakeTools::new(&[
         ("jarvis.reminders", "reminders.cancel", returns("cancelled")),
+        ("jarvis.reminders", "reminders.list", returns("- r1")),
         ("mcp:gmail", "create_draft", returns("saved")),
     ]);
     let events = run(
@@ -148,4 +149,15 @@ async fn a_mail_said_sent_after_a_repetition_is_corrected() {
         said.contains("Je corrige : c'est un brouillon, il n'est pas envoyé."),
         "{said}"
     );
+}
+
+#[tokio::test]
+async fn a_change_claimed_after_a_repeated_reading_is_denied() {
+    let gate = FakeGate {
+        reads: vec!["reminders.list".to_owned()],
+        ..FakeGate::default()
+    };
+    let claim = "Je t'ai annulé le rappel « Pain ».";
+    let said = said_after_repeating(gate, 4, ("reminders.list", "{}"), claim).await;
+    assert_eq!(said, format!("{claim}\nJe ne l'ai pas encore fait."));
 }

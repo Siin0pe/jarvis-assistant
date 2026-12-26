@@ -459,6 +459,8 @@ async fn wrap_up(
     } else {
         let next = if held {
             retry.after_answer(&text, request.thinking, false, said)
+        } else if repeats.stuck() && retry.claims_unbacked(&text) {
+            Next::SayNotDone { after_text: said }
         } else {
             Next::Finish
         };
