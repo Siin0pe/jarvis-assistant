@@ -260,6 +260,51 @@ async fn an_engine_ending_on_no_end_still_has_its_turn_closed() {
     assert_eq!(ends[0].1, TurnStatus::Failed);
 }
 
+/// An engine whose turn is cancelled in the very poll that ends it, so the
+/// relay reads `done` with its token already cancelled.
+struct CancelledAsDoneEngine;
+
+#[async_trait]
+impl Engine for CancelledAsDoneEngine {
+    fn run_turn(
+        &self,
+        _context: TurnContext,
+        cancel: CancellationToken,
+    ) -> BoxStream<'static, EngineEvent> {
+        stream::once(async move {
+            cancel.cancel();
+            done(TurnStatus::Done)
+        })
+        .boxed()
+    }
+
+    async fn register(&self, _plugin: PluginEngineSpec) -> Result<(), EngineError> {
+        Ok(())
+    }
+
+    async fn unregister(&self, _plugin_id: &PluginId) {}
+
+    fn take_notices(&self) -> Option<mpsc::Receiver<(PluginId, PluginNoticeMessage)>> {
+        None
+    }
+}
+
+#[tokio::test]
+async fn a_turn_done_as_it_is_cancelled_says_the_voice_reads_none_of_it() {
+    let engine = Arc::new(CancelledAsDoneEngine);
+    let (orchestrator, mut events, _voice) = setup_engine_with_voice(engine, true);
+
+    let turn = orchestrator.submit(ask("premier")).await.unwrap();
+    let seen = until_ended(&mut events, &turn).await;
+
+    assert!(
+        seen.iter()
+            .any(|envelope| matches!(envelope.event, Event::SpeechSentence { end: None })),
+        "{seen:?}"
+    );
+    assert_eq!(ends_of(&seen, &turn)[0].1, TurnStatus::Done);
+}
+
 #[tokio::test]
 async fn a_panicking_interrupted_turn_publishes_only_one_turn_ended() {
     let panic_now = Arc::new(Notify::new());
