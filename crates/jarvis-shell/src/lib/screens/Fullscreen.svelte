@@ -13,9 +13,9 @@
   // keyboard entry, a button cuts Jarvis's voice and restores it.
   // The minimal view (`display.minimalView`, Ctrl+E) keeps the orb, the
   // request and the answer, with what asks for the user: the card, the
-  // messages, the model's state, a cut microphone. The functions' windows and
-  // the recent exchanges are hidden, never unmounted, and the answer and the
-  // draft stay as they are: nothing is lost.
+  // messages, the model's state, a microphone that is cut, missing or failed.
+  // The functions' windows and the recent exchanges are hidden, never
+  // unmounted, and the answer and the draft stay as they are: nothing is lost.
   import { onDestroy, type Snippet, untrack } from "svelte";
   import Approval from "../approval/Approval.svelte";
   import { send as coreSend, type Send } from "../bridge/send";
