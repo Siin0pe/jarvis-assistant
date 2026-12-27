@@ -222,7 +222,9 @@ enum Piece {
 
 /// The one walk of the visible body, shared by both readings. Left out:
 /// deleted text, field codes, tab stop definitions (their `w:tab` is no tab),
-/// and `mc:Fallback`, the same content as `mc:Choice` for an older program.
+/// and `mc:Fallback`, what `mc:Choice` holds, for an older program. Word writes
+/// some emoji in `mc:Choice` as a `w16se:symEx` code point, read here since
+/// their `w:t` is only in the fallback.
 fn walk(element: &Element, visit: &mut impl FnMut(Piece)) {
     for child in element.elements() {
         match child.name.as_str() {
@@ -238,6 +240,11 @@ fn walk(element: &Element, visit: &mut impl FnMut(Piece)) {
             }
             "w:br" | "w:cr" => visit(Piece::Char('\n')),
             "w:noBreakHyphen" => visit(Piece::Char('-')),
+            "w16se:symEx" => {
+                if let Some(character) = symbol_of(child) {
+                    visit(Piece::Char(character));
+                }
+            }
             "w:lastRenderedPageBreak" | "w:pageBreakBefore" => visit(Piece::PageStart),
             "w:p" => {
                 walk(child, visit);
@@ -246,6 +253,12 @@ fn walk(element: &Element, visit: &mut impl FnMut(Piece)) {
             _ => walk(child, visit),
         }
     }
+}
+
+/// The character a `w16se:symEx` names by its hexadecimal code point.
+fn symbol_of(element: &Element) -> Option<char> {
+    let code = element.attr("w16se:char")?;
+    u32::from_str_radix(code, 16).ok().and_then(char::from_u32)
 }
 
 /// The whole visible text, a line break after each paragraph.

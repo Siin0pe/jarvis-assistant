@@ -77,6 +77,26 @@ fn a_text_box_is_read_once() {
 }
 
 #[test]
+fn an_emoji_written_as_a_code_point_is_read() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let body = concat!(
+        r#"<w:p><w:r><w:t>Bravo </w:t><mc:AlternateContent xmlns:mc="mc">"#,
+        r#"<mc:Choice Requires="w16se">"#,
+        r#"<w16se:symEx w16se:font="Segoe UI Emoji" w16se:char="1F60A"/></mc:Choice>"#,
+        r"<mc:Fallback><w:t>😊</w:t></mc:Fallback>",
+        r"</mc:AlternateContent></w:r></w:p>"
+    );
+    let path =
+        fixture::write(dir.path(), &fixture::document(body)).expect("the fixture is written");
+    assert_eq!(
+        read(text_of_path(&path)).expect("the document reads"),
+        "Bravo 😊"
+    );
+    let pages = read_pages(&path).expect("the document reads");
+    assert_eq!(pages[0].text, "Bravo 😊");
+}
+
+#[test]
 fn tab_stops_add_no_tab() {
     let dir = tempfile::tempdir().expect("a folder");
     let body = concat!(
