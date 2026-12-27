@@ -2,7 +2,7 @@
 // The approval card in place: it opens on `permission.request`, closes on
 // `permission.decision` only, offers the answers the core takes, and sends
 // `permission.decide`.
-import { flushSync } from "svelte";
+import { flushSync, mount, unmount } from "svelte";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Send } from "../bridge/send";
 import { loadFixture } from "../demo/fixtures";
@@ -223,6 +223,50 @@ describe("the approval card", () => {
     // `show` moves the focus in a browser: the card asks for it again.
     expect(log).toEqual(["card", "beside", "card"]);
     expect(document.activeElement).toBe(find(root, "[role=dialog]"));
+  });
+
+  function button(parent: Element = document.body): HTMLButtonElement {
+    const element = document.createElement("button");
+    parent.append(element);
+    element.focus();
+    return element;
+  }
+
+  it("gives a popup opened from the page the focus while it waits", async () => {
+    const { store, advance } = await replayed("permission_command", 1_000);
+    render(Approval, { store, send: sender().send });
+    advance(3_000);
+    button();
+    const popup = web();
+    expect(document.activeElement).toBe(find(popup, "h2"));
+  });
+
+  it("keeps the user's place inside the popup once it leaves", async () => {
+    const { store, advance } = await replayed("permission_command", 1_000);
+    const popup = web();
+    const source = button(find(popup, "dialog"));
+    render(Approval, { store, send: sender().send });
+    advance(3_000);
+    advance(6_000);
+    expect(document.activeElement).toBe(source);
+  });
+
+  it("closes a popup opened while it waited back to where the card sent the focus", async () => {
+    const { store, advance } = await replayed("permission_command", 1_000);
+    const elsewhere = button();
+    render(Approval, { store, send: sender().send });
+    advance(3_000);
+    const target = document.createElement("div");
+    document.body.append(target);
+    const popup = mount(PopupFrame, {
+      target,
+      props: { placement: "center", title: "Web", motion: AT_REST, onclose: () => {}, children: text("x") },
+    });
+    flushSync();
+    advance(6_000);
+    void unmount(popup);
+    flushSync();
+    expect(document.activeElement).toBe(elsewhere);
   });
 
   it("is drawn over a popup that stood aside, on every screen", () => {

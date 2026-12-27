@@ -112,6 +112,7 @@
 
 <div
   class="card"
+  data-approval-card
   role="dialog"
   aria-labelledby="{id}-title"
   aria-describedby="{id}-body"

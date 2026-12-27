@@ -89,17 +89,22 @@
    * Opens the dialog. A modal one takes the focus on its heading, so a
    * screen reader says what opened and Tab starts inside it; a card beside
    * the user's work leaves the focus where it is, so typing goes on. A
-   * centred one is modal only while no approval card waits. On unmount, a
-   * focus still inside the dialog (or lost to the page) goes back where it
-   * was before; a focus the user moved elsewhere stays.
+   * centred one is modal only while no approval card waits; opened while one
+   * does, it takes the focus on its heading unless the card holds it. On
+   * unmount, a focus still inside the dialog (or lost to the page) goes back
+   * where it was before; a focus the user moved elsewhere stays.
    */
   function present(dialog: HTMLDialogElement, centred: boolean) {
-    const before = document.activeElement;
+    let before = document.activeElement;
+
+    function focusHeading() {
+      const heading = dialog.querySelector("h2");
+      if (heading !== null) focusOnMount(heading);
+    }
 
     function openModal() {
       dialog.showModal();
-      const heading = dialog.querySelector("h2");
-      if (heading !== null) focusOnMount(heading);
+      focusHeading();
     }
 
     /** `show` moves the focus into the dialog: it goes back to `held`. */
@@ -112,8 +117,13 @@
       }
     }
 
-    if (centred && !cardWaits()) openModal();
-    else openBeside(before);
+    if (centred && !cardWaits()) {
+      openModal();
+    } else {
+      openBeside(before);
+      // Opened by the user from the page: Escape must reach it, not the screen.
+      if (centred && !before?.closest("[data-approval-card]")) focusHeading();
+    }
 
     const leave = centred
       ? joinFrames({
@@ -125,8 +135,15 @@
           comeBack() {
             // `showModal` throws on a dialog out of the page.
             if (!dialog.isConnected) return;
+            const held = document.activeElement;
+            const elsewhere = held instanceof HTMLElement && held !== document.body ? held : null;
+            const inside = elsewhere !== null && dialog.contains(elsewhere) ? elsewhere : null;
+            // `before` may be the card that is leaving: where it sent the focus replaces it.
+            if (inside === null && elsewhere !== null) before = elsewhere;
             dialog.close();
             openModal();
+            // The user keeps their place inside the popup.
+            inside?.focus({ preventScroll: true });
           },
         })
       : null;
