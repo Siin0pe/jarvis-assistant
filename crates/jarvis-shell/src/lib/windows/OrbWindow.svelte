@@ -18,6 +18,7 @@
   import OrbMenu from "../reduced/OrbMenu.svelte";
   import Reply from "../reduced/Reply.svelte";
   import { choose, type OrbMenuItem, type OrbMenuState } from "../reduced/orb_menu";
+  import { drawTheme } from "../settings/theme.svelte";
   import type { HudStore } from "../stores/hud.svelte";
   import { texts } from "../texts";
   import { quit as endJarvis, type Quit } from "./quit";
@@ -44,6 +45,9 @@
     /** Ends Jarvis, as the tray icon's « Quitter » does; a fake in tests. */
     quit?: Quit;
   } = $props();
+
+  // From the store alone: this window may not send `status` (`may_send`).
+  drawTheme(() => store?.state.theme ?? null);
 
   // The orb inside the button's hairline border.
   const ORB_SIZE = 78;
