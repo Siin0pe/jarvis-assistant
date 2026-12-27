@@ -138,16 +138,16 @@ fn unlinked(
     model: &Arc<MockChatModel>,
     gate: &Arc<FakeGate>,
 ) -> (AgentLoop, ConnectionHost, Arc<FakeTools>) {
-    unlinked_from(Google::default(), model, gate)
+    unlinked_from(FakeTools::new(&[]), Google::default(), model, gate)
 }
 
-/// [`unlinked`], the accounts being `google`'s.
+/// [`unlinked`] with `tools` already offered, the accounts being `google`'s.
 fn unlinked_from(
+    tools: Arc<FakeTools>,
     google: Google,
     model: &Arc<MockChatModel>,
     gate: &Arc<FakeGate>,
 ) -> (AgentLoop, ConnectionHost, Arc<FakeTools>) {
-    let tools = FakeTools::new(&[]);
     let host = ConnectionHost::new(
         Arc::new(google),
         Arc::new(Servers(Arc::clone(&tools))),
@@ -287,11 +287,15 @@ async fn not_now_goes_on_when_the_plan_held_a_call_the_card_did_not_ask() {
         refuse: vec!["connections.link".to_owned(), "clock.now".to_owned()],
         ..FakeGate::default()
     });
-    let (engine, _host, _tools) = unlinked(&model, &gate);
+    let clock = FakeTools::new(&[("jarvis.clock", "clock.now", returns("12:00"))]);
+    let (engine, _host, tools) = unlinked_from(clock, Google::default(), &model, &gate);
 
-    run(&engine, context("Lis mes mails.", vec![])).await;
+    let events = run(&engine, context("Lis mes mails.", vec![])).await;
 
+    assert_eq!(gate.plans(), [["connections.link", "clock.now"]]);
+    assert_eq!(tools.called(), Vec::<String>::new());
     assert_eq!(model.requests().len(), 2);
+    assert_eq!(said(&events), "D'accord, je ne le fais pas.");
 }
 
 #[tokio::test(start_paused = true)]
@@ -452,7 +456,7 @@ async fn the_only_account_linked_in_the_turn_can_be_asked_again_with_no_card_nor
         only_mail: true,
         ..Google::default()
     };
-    let (engine, _host, _tools) = unlinked_from(google, &model, &gate);
+    let (engine, _host, _tools) = unlinked_from(FakeTools::new(&[]), google, &model, &gate);
 
     let events = run(&engine, context("Connecte mon mail.", vec![])).await;
 
