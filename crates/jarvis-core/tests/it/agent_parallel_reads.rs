@@ -644,9 +644,12 @@ async fn only_allowed_reads_run_and_a_refused_call_stays_a_barrier() {
     });
     let engine = AgentLoop::new(model, tools.clone(), gate.clone());
 
+    let started = tokio::time::Instant::now();
     let events = run(&engine, context("lis trois choses", vec![])).await;
     assert_eq!(status(&events).0, TurnStatus::Done);
     assert_eq!(gate.plans(), [vec!["read.a", "read.b", "read.c"]]);
+    assert_eq!(tools.max_in_flight(), 1);
+    assert_eq!(started.elapsed(), step * 2);
     let called: Vec<String> = tools
         .traces()
         .into_iter()
