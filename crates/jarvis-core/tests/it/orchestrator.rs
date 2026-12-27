@@ -7,7 +7,7 @@ use crate::support::orchestrator as support;
 
 use std::time::{Duration, Instant};
 
-use fakes::{Answer, FakeTools, calls, profile, returns, says, text, text_of};
+use fakes::{Answer, FakeTools, calls, profile, returns, says, text, text_of, told};
 use futures::stream::{self, BoxStream, StreamExt};
 use jarvis_protocol::mock::MockModelServer;
 use jarvis_protocol::{
@@ -102,7 +102,8 @@ async fn the_time_and_the_system_come_from_the_application() {
         Some(jarvis_protocol::Timestamp::new(NOW_MS))
     );
     let system = text_of(&s.model.requests()[0].messages[0]);
-    assert!(system.contains("2026-12-04 09:30 (UTC+01:00)"), "{system}");
+    let told = told(&s.model.requests()[0]);
+    assert!(told.contains("2026-12-04 09:30 (UTC+01:00)"), "{told}");
     assert!(system.contains("(freebsd)"), "{system}");
 }
 
@@ -228,9 +229,9 @@ async fn interrupts_the_real_loop_within_200_ms() {
             ..
         }
     ));
-    // Stopped at once, and again once the turn ended: a sentence handed
-    // over as the token was cancelled is cut too.
-    assert_eq!(s.voice.stops(), 2);
+    // Stopped once (`stop_turn` keeps the interrupted turn silent until its
+    // task drains, without a second stop that would cut the next turn).
+    assert_eq!(s.voice.stops(), 1);
     // The partial answer stays, for « non, plutôt… ».
     let turn = s.orchestrator.session().turns.pop().unwrap();
     assert_eq!(turn.output, "Le mail parle de");

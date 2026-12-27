@@ -366,6 +366,8 @@ struct HeldVoice {
     inner: MockVoiceLink,
     open: watch::Sender<bool>,
     transition_held: watch::Sender<bool>,
+    /// Holds `stop_turn`, once the mock has taken it.
+    stop_held: watch::Sender<bool>,
 }
 
 #[async_trait::async_trait]
@@ -386,6 +388,11 @@ impl VoiceLink for HeldVoice {
     }
     async fn stop(&self) {
         self.inner.stop().await;
+    }
+    async fn stop_turn(&self, turn_id: jarvis_protocol::TurnId) {
+        self.inner.stop_turn(turn_id).await;
+        let mut held = self.stop_held.subscribe();
+        held.wait_for(|held| !*held).await.expect("voice dropped");
     }
     async fn set_mode(&self, mode: VoiceMode) -> Result<(), VoiceError> {
         self.inner.set_mode(mode).await
@@ -526,4 +533,58 @@ async fn within_5_s(done: impl Fn() -> bool) -> bool {
     };
     let limit = std::time::Duration::from_secs(5);
     tokio::time::timeout(limit, wait).await.is_ok()
+}
+
+/// The relay may end the turn `done` while the interruption still silences
+/// the voice: it ends once, before the next turn starts, and the voice is
+/// told that it has no more sentences.
+#[tokio::test]
+async fn a_turn_ending_done_while_interrupted_ends_once_before_the_next() {
+    let voice = Arc::new(HeldVoice::default());
+    let answers = vec![says(&["Bonjour"]), says(&["Suite"])];
+    let mut s = setup_with(answers, FakeTools::new(&[]), true, voice);
+    s.voice.stop_held.send_replace(true);
+    let first = s.orchestrator.submit(ask("premier")).await.unwrap();
+    // The relay has read the answer's end, and hands over its last words.
+    assert!(within_5_s(|| !s.voice.inner.spoken().is_empty()).await);
+
+    let ending = async {
+        assert!(within_5_s(|| s.voice.inner.stops() > 0).await);
+        s.voice.open.send_replace(true);
+        // Told while the interruption still waits, by the relay alone.
+        assert!(within_5_s(|| s.voice.inner.ended() == [first.clone()]).await);
+        s.voice.stop_held.send_replace(false);
+    };
+    let (second, ()) = tokio::join!(s.orchestrator.submit(ask("deuxième")), ending);
+    let second = second.unwrap();
+
+    let seen = until_ended(&mut s.events, &second).await;
+    let order: Vec<(bool, &Event)> = seen
+        .iter()
+        .filter(|envelope| {
+            matches!(
+                envelope.event,
+                Event::TurnStarted { .. } | Event::TurnEnded { .. }
+            )
+        })
+        .map(|envelope| (envelope.turn_id.as_ref() == Some(&first), &envelope.event))
+        .collect();
+    assert!(
+        matches!(
+            order.as_slice(),
+            [
+                (true, Event::TurnStarted { .. }),
+                (
+                    true,
+                    Event::TurnEnded {
+                        status: TurnStatus::Done,
+                        ..
+                    }
+                ),
+                (false, Event::TurnStarted { .. }),
+                (false, Event::TurnEnded { .. }),
+            ]
+        ),
+        "{order:?}"
+    );
 }

@@ -18,7 +18,7 @@ use std::time::Duration;
 
 use jarvis_core::{Cue, EventBus, FollowUp, ListenController, ListenTimeouts, WakeSource};
 use jarvis_protocol::mock::MockVoiceLink;
-use jarvis_protocol::{Event, EventEnvelope, ListenState};
+use jarvis_protocol::{Event, EventEnvelope, ListenState, TurnId};
 use said::said;
 use time::after;
 use tokio::sync::broadcast;
@@ -292,8 +292,9 @@ async fn a_turn_ended_1_ms_before_the_pause_restarts_the_minute() {
     let mut s = setup_with_long_windows();
     woken(&mut s).await;
     after(59_999).await;
-    s.listen.on_turn_started().await;
-    s.listen.on_turn_ended().await;
+    let turn = TurnId::new("t1");
+    s.listen.on_turn_started(turn.clone()).await;
+    s.listen.on_turn_ended(&turn).await;
     after(59_999).await;
     assert_eq!(s.listen.state(), ListenState::Active);
     assert!(s.events.try_recv().is_err());
@@ -414,12 +415,13 @@ async fn the_shortcut_opens_only_the_window() {
 async fn no_pause_while_a_turn_runs_and_the_minute_counts_from_its_end() {
     let mut s = setup_with_long_windows();
     woken(&mut s).await;
-    s.listen.on_turn_started().await;
+    let turn = TurnId::new("t1");
+    s.listen.on_turn_started(turn.clone()).await;
     // Tools may take minutes (12 steps, 30 s each).
     after(300_000).await;
     assert_eq!(s.listen.state(), ListenState::Active);
     assert!(s.events.try_recv().is_err());
-    s.listen.on_turn_ended().await;
+    s.listen.on_turn_ended(&turn).await;
     // The answer, only shown, opens the follow-up window.
     after(19_999).await;
     assert!(s.listen.hears_requests());
@@ -433,9 +435,10 @@ async fn no_pause_while_a_turn_runs_and_the_minute_counts_from_its_end() {
 async fn no_pause_while_jarvis_speaks() {
     let mut s = setup_with_long_windows();
     woken(&mut s).await;
-    s.listen.on_turn_started().await;
+    let turn = TurnId::new("t1");
+    s.listen.on_turn_started(turn.clone()).await;
     s.listen.on_tts_started().await;
-    s.listen.on_turn_ended().await;
+    s.listen.on_turn_ended(&turn).await;
     // A long answer read after the turn ended.
     after(90_000).await;
     assert_eq!(s.listen.state(), ListenState::Active);
@@ -450,11 +453,33 @@ async fn no_pause_while_jarvis_speaks() {
 #[tokio::test(start_paused = true)]
 async fn a_wake_during_a_turn_does_not_arm_the_pause() {
     let mut s = setup();
-    s.listen.on_turn_started().await;
+    s.listen.on_turn_started(TurnId::new("t1")).await;
     woken(&mut s).await;
     after(120_000).await;
     assert_eq!(s.listen.state(), ListenState::Active);
     assert!(s.events.try_recv().is_err());
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_late_turn_end_never_ends_the_new_turn() {
+    let mut s = setup_with_long_windows();
+    woken(&mut s).await;
+    let first = TurnId::new("t1");
+    let second = TurnId::new("t2");
+    s.listen.on_turn_started(first.clone()).await;
+    s.listen.on_turn_started(second.clone()).await;
+    // A late end of `first` must not clear `second` or start the idle pause.
+    s.listen.on_turn_ended(&first).await;
+    after(120_000).await;
+    assert_eq!(s.listen.state(), ListenState::Active);
+    assert!(s.events.try_recv().is_err());
+
+    // Once `second` ends, the minute counts from its end.
+    s.listen.on_turn_ended(&second).await;
+    after(59_999).await;
+    assert_eq!(s.listen.state(), ListenState::Active);
+    after(2).await;
+    rested(&mut s);
 }
 
 #[tokio::test(start_paused = true)]

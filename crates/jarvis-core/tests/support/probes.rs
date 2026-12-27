@@ -66,6 +66,9 @@ impl VoiceLink for HeldVoice {
     async fn stop(&self) {
         self.0.stop().await;
     }
+    async fn stop_turn(&self, turn_id: TurnId) {
+        self.0.stop_turn(turn_id).await;
+    }
     async fn set_mode(&self, mode: VoiceMode) -> Result<(), VoiceError> {
         self.0.set_mode(mode).await
     }

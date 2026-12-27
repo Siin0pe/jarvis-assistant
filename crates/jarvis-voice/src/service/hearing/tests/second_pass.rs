@@ -55,3 +55,52 @@ fn at_rest_the_second_pass_writes_a_call_s_request_and_hears_nothing_else() {
     assert_eq!(texts(&rig.utterance(false)), Vec::<String>::new());
     assert_eq!(rig.asked.load(Ordering::SeqCst), 0);
 }
+
+/// A stop is obeyed on the stream's text, in a conversation and in a call at
+/// rest.
+#[test]
+fn a_stop_never_waits_for_the_second_pass() {
+    for text in [
+        "Stop, arrête-toi",
+        "Jarvis, stop, tais-toi",
+        "be quiet, stop it",
+        "J'arvis, ça suffit",
+    ] {
+        let mut rig = two_pass(text, "autre chose");
+        assert_eq!(texts(&rig.utterance(true)), [format!("final: {text}")]);
+        assert_eq!(rig.asked.load(Ordering::SeqCst), 0, "{text}");
+    }
+    for text in ["Jarvis, stop, tais-toi", "OK Jarvis, stop, tais-toi"] {
+        let mut rig = two_pass(text, "Jarvis, autre chose.");
+        rig.names = true;
+        assert_eq!(
+            texts(&rig.utterance(false)),
+            ["Wake", "final: stop, tais-toi"]
+        );
+        assert_eq!(rig.asked.load(Ordering::SeqCst), 0, "{text}");
+    }
+}
+
+/// The name alone is no stop.
+#[test]
+fn the_name_said_alone_is_read_again() {
+    let mut rig = two_pass("Jarvis, Jarvis, Jarvis", "Jarvis, Jarvis, Jarvis.");
+    assert_eq!(
+        texts(&rig.utterance(true)),
+        ["final: Jarvis, Jarvis, Jarvis."]
+    );
+    assert_eq!(rig.asked.load(Ordering::SeqCst), 1);
+}
+
+#[test]
+fn a_request_that_starts_like_a_stop_is_read_again() {
+    let mut rig = two_pass(
+        "Arrête le minuteur de dix minutes",
+        "Arrête le minuteur de dix minutes.",
+    );
+    assert_eq!(
+        texts(&rig.utterance(true)),
+        ["final: Arrête le minuteur de dix minutes."]
+    );
+    assert_eq!(rig.asked.load(Ordering::SeqCst), 1);
+}

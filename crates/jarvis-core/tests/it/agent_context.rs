@@ -20,7 +20,9 @@ fn estimated(text: &str) -> usize {
 /// What the core counts for one message: its text, images and tool calls.
 fn message_tokens(message: &ChatMessage) -> usize {
     match message {
-        ChatMessage::System(text) | ChatMessage::Tool { text, .. } => estimated(text),
+        ChatMessage::System(text) | ChatMessage::Context(text) | ChatMessage::Tool { text, .. } => {
+            estimated(text)
+        }
         ChatMessage::User(parts) => parts
             .iter()
             .map(|part| match part {
@@ -85,14 +87,11 @@ async fn a_long_history_then_a_huge_tool_result_stay_within_the_budget() {
         first.messages.first(),
         Some(ChatMessage::System(_))
     ));
-    let Some(last) = first.messages.last() else {
-        panic!("the request is empty");
+    let [_, history @ .., ChatMessage::Context(_), last] = first.messages.as_slice() else {
+        panic!("no request with its context: {:?}", first.messages);
     };
     assert_eq!(text_of(last), "la demande en cours");
-    let history_texts: Vec<String> = first.messages[1..first.messages.len() - 1]
-        .iter()
-        .map(text_of)
-        .collect();
+    let history_texts: Vec<String> = history.iter().map(text_of).collect();
     let kept = |prefix: &str| history_texts.iter().any(|text| text.starts_with(prefix));
     assert!(kept("tour-2 "), "{history_texts:?}");
     assert!(kept("tour-3 "), "{history_texts:?}");
@@ -140,7 +139,7 @@ async fn the_request_after_the_last_step_is_bounded_too() {
     // Twelve steps, each reading a result larger than the budget, then the
     // wrap-up request with the tools removed (§6.2).
     let mut answers: Vec<_> = (0..12)
-        .map(|_| calls(&[("files.read", r#"{"path":"gros.txt"}"#)]))
+        .map(|n| calls(&[("files.read", &format!(r#"{{"path":"gros{n}.txt"}}"#))]))
         .collect();
     answers.push(says(&["Voilà ce que j'ai fait."]));
     let model = fakes::model(answers);
@@ -215,8 +214,10 @@ async fn images_count_so_the_history_and_then_the_older_ones_go() {
         mime_type: "image/png".to_owned(),
         data: "iVBORw0KGgo=".to_owned(),
     }]);
-    let look = || calls(&[("screen.look", "{}")]);
-    let mut answers: Vec<_> = (0..11).map(|_| look()).collect();
+    // A different call each step: the same one would end the turn sooner.
+    let mut answers: Vec<_> = (0..11)
+        .map(|n| calls(&[("screen.look", &format!(r#"{{"screen":{n}}}"#))]))
+        .collect();
     answers.push(says(&["Vu."]));
     let model = fakes::model(answers);
     let tools = FakeTools::new(&[("jarvis.screen", "screen.look", capture)]);

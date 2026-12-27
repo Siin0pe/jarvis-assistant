@@ -100,7 +100,7 @@ fn declined_now(messages: &[ChatMessage]) -> bool {
         ChatMessage::Tool { call_id, text } => {
             links.contains(&call_id.as_str()) && *text == refused
         }
-        ChatMessage::System(_) | ChatMessage::User(_) => false,
+        ChatMessage::System(_) | ChatMessage::Context(_) | ChatMessage::User(_) => false,
     })
 }
 

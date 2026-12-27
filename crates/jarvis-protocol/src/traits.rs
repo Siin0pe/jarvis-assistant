@@ -46,7 +46,7 @@ pub struct TurnContext {
     pub turn: Turn,
     /// The active model profile (`baseUrl`, model, context size), EF-12.
     pub profile: ModelProfile,
-    /// Context added to the system prompt by the core for this turn only
+    /// Context the core gives the model with this request only
     /// (« plus court » asks to shorten the last answer), read-only.
     /// Plugins' `turn.before` context is planned (ADR-0062).
     pub extra_context: Vec<String>,
@@ -311,6 +311,10 @@ pub trait VoiceLink: Send + Sync {
     async fn end_turn(&self, turn_id: TurnId);
     /// Stops speech within 100 ms and empties the queue (`tts.stop`).
     async fn stop(&self);
+    /// Stops speech within 100 ms, empties the queue, and keeps `turn_id`
+    /// silent until its [`end_turn`](Self::end_turn), even when its very
+    /// first sentence has not reached the voice yet.
+    async fn stop_turn(&self, turn_id: TurnId);
     /// Changes how the microphone is used.
     async fn set_mode(&self, mode: VoiceMode) -> Result<(), VoiceError>;
     /// Moves the chain between wake-word only (`Idle`, `Paused`) and

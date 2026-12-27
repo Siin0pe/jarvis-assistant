@@ -161,16 +161,17 @@ impl Deferred {
     /// Splits the calls of one answer: those that may go to the gate, and,
     /// for each call of a deferred tool not in the request yet, its result:
     /// the tool is asked to load, and the model to call it again once its
-    /// definition is in. The last value tells whether one of them cannot load.
+    /// definition is in. The last value holds the ids of those that will load:
+    /// the others held cannot.
     pub(super) fn hold(
         &self,
         calls: Vec<(String, ToolCall)>,
-    ) -> (Vec<(String, ToolCall)>, Vec<ChatMessage>, bool) {
+    ) -> (Vec<(String, ToolCall)>, Vec<ChatMessage>, Vec<String>) {
         if self.specs.is_empty() {
-            return (calls, Vec::new(), false);
+            return (calls, Vec::new(), Vec::new());
         }
         let mut held = Vec::new();
-        let mut cannot_load = false;
+        let mut loading = Vec::new();
         let mut run = Vec::with_capacity(calls.len());
         for (model_id, call) in calls {
             let waiting = self.specs.iter().any(|spec| spec.name == call.tool)
@@ -180,12 +181,14 @@ impl Deferred {
                 continue;
             }
             let text = match self.ask(&call.tool) {
-                Asked::Loaded => format!(
-                    "Not run: {} is not loaded. Its definition comes with the next request: call it again.",
-                    call.tool
-                ),
+                Asked::Loaded => {
+                    loading.push(model_id.clone());
+                    format!(
+                        "Not run: {} is not loaded. Its definition comes with the next request: call it again.",
+                        call.tool
+                    )
+                }
                 Asked::NoRoom | Asked::Unknown => {
-                    cannot_load = true;
                     format!(
                         "Not run: {} is not loaded, and the context has no room left for it.",
                         call.tool
@@ -197,7 +200,7 @@ impl Deferred {
                 text,
             });
         }
-        (run, held, cannot_load)
+        (run, held, loading)
     }
 
     /// Adds the tools asked since the last step to `tools`, marked sent;

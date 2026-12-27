@@ -9,7 +9,7 @@ use jarvis_core::{
 };
 use jarvis_protocol::mock::{MockMemoryStore, MockSessionStore, MockSettingsStore, MockVoiceLink};
 use jarvis_protocol::{
-    Engine as _, EventEnvelope, Lang, PermissionSettings, PluginEngineSpec, PluginId,
+    Engine, EventEnvelope, Lang, PermissionSettings, PluginEngineSpec, PluginId,
 };
 use jarvis_protocol::{ToolAccess, ToolPolicy};
 use tokio::sync::broadcast;
@@ -50,6 +50,18 @@ pub(crate) async fn setup_with_profiles<P: Profiles + 'static>(
     permissions: PermissionSettings,
     fetched: &str,
     profiles: Arc<P>,
+) -> Setup<P> {
+    setup_with_engine(answers, permissions, fetched, profiles, |engine| engine).await
+}
+
+/// [`setup_with_profiles`] with the agent loop wrapped by `wrap`, for a test
+/// that holds a turn's engine.
+pub(crate) async fn setup_with_engine<P: Profiles + 'static>(
+    answers: Vec<Answer>,
+    permissions: PermissionSettings,
+    fetched: &str,
+    profiles: Arc<P>,
+    wrap: impl FnOnce(Arc<dyn Engine>) -> Arc<dyn Engine>,
 ) -> Setup<P> {
     let bus = EventBus::new();
     let events = bus.subscribe();
@@ -104,7 +116,7 @@ pub(crate) async fn setup_with_profiles<P: Profiles + 'static>(
     let voice = Arc::new(MockVoiceLink::default());
     let orchestrator = Arc::new(Orchestrator::new(
         OrchestratorPorts {
-            engine: Arc::new(engine),
+            engine: wrap(Arc::new(engine)),
             voice: voice.clone(),
             profiles: profiles.clone(),
             cards: Arc::new(gate.clone()),

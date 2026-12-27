@@ -16,6 +16,7 @@ use super::deferred::Deferred;
 use super::execute::execute;
 use super::mail::MailWork;
 use super::parts::Parts;
+use super::repeat;
 use super::stop::{Stop, emit, race};
 use crate::account_tool;
 use crate::plugins_tool;
@@ -85,6 +86,9 @@ pub(super) struct PlanOutcome {
     pub(super) changed: bool,
     /// The most its successful calls did for a mail.
     pub(super) mail: MailWork,
+    /// The calls that succeeded, by the model's id, each with the digest of
+    /// its result (`repeat.rs`).
+    pub(super) done: Vec<(String, u64)>,
 }
 
 impl PlanOutcome {
@@ -97,6 +101,7 @@ impl PlanOutcome {
             tools_joined: false,
             changed: false,
             mail: MailWork::Nothing,
+            done: Vec::new(),
         }
     }
 }
@@ -186,6 +191,7 @@ pub(super) async fn run_plan(
     let reviewed = race(cancel, parts.gate.review(turn_id, plan, &facts, cancel)).await?;
 
     let mut images = Vec::new();
+    let mut done = Vec::new();
     for (model_id, call) in calls {
         let review = reviewed.iter().find(|review| review.call.id == call.id);
         let (mut result, duration) = match review {
@@ -247,6 +253,7 @@ pub(super) async fn run_plan(
         );
         ran = ran.max(Calls::of(result.outcome));
         let text = result_text(&result);
+        done.extend(repeat::succeeded(&model_id, &result, &text));
         images.extend(images_of(&result));
         // The result moves into its event: only its images were copied.
         emit(events, cancel, EngineEvent::ToolResult { result, duration }).await?;
@@ -263,5 +270,6 @@ pub(super) async fn run_plan(
         tools_joined,
         changed,
         mail,
+        done,
     })
 }
