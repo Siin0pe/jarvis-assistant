@@ -1,8 +1,9 @@
 // What the listening section shows, and the keys a press gives.
 import { describe, expect, it } from "vitest";
+import { keyLabels } from "../keys";
 import { currentKeySystem } from "../platform";
 import type { ShortcutStatus } from "../protocol/ShortcutStatus";
-import { autoPauseOptions, delayText, keyLabels, recorded, shortcutOf, shortcutRefusal, stateNote, SUPER_KEY, type Press } from "./listening";
+import { autoPauseOptions, delayText, recorded, shortcutOf, shortcutRefusal, stateNote, SUPER_KEY, type Press } from "./listening";
 
 const press = (code: string, mods: Partial<Omit<Press, "code">> = {}): Press => ({
   code,
@@ -15,20 +16,20 @@ const press = (code: string, mods: Partial<Omit<Press, "code">> = {}): Press => 
 
 describe("keyLabels", () => {
   it("names the core's keys as a French keyboard labels them", () => {
-    expect(keyLabels("Control+Space")).toEqual(["Ctrl", "Espace"]);
-    expect(keyLabels("Control+Shift+KeyP")).toEqual(["Ctrl", "Maj", "P"]);
-    expect(keyLabels("Alt+Super+Digit7")).toEqual(["Alt", "Super", "7"]);
-    expect(keyLabels("Ctrl+Alt+F5")).toEqual(["Ctrl", "Alt", "F5"]);
-    expect(keyLabels("Control+Numpad7")).toEqual(["Ctrl", "Pavé 7"]);
-    expect(keyLabels("Super+KeyK", "Cmd")).toEqual(["Cmd", "K"]);
+    expect(keyLabels("Control+Space", "linux")).toEqual(["Ctrl", "Espace"]);
+    expect(keyLabels("Control+Shift+KeyP", "linux")).toEqual(["Ctrl", "Maj", "P"]);
+    expect(keyLabels("Alt+Super+Digit7", "linux")).toEqual(["Alt", "Super", "7"]);
+    expect(keyLabels("Ctrl+Alt+F5", "linux")).toEqual(["Ctrl", "Alt", "F5"]);
+    expect(keyLabels("Control+Numpad7", "linux")).toEqual(["Ctrl", "Pavé 7"]);
+    expect(keyLabels("Super+KeyK", "macos")).toEqual(["Cmd", "K"]);
   });
 
   it("names the Super key as the system does, the same name as the help", () => {
-    expect(keyLabels("Super")).toEqual([SUPER_KEY]);
+    expect(keyLabels("Super", "linux")).toEqual([SUPER_KEY]);
   });
 
   it("keeps a key it does not know as the core wrote it", () => {
-    expect(keyLabels("Control+Banana")).toEqual(["Ctrl", "Banana"]);
+    expect(keyLabels("Control+Banana", "linux")).toEqual(["Ctrl", "Banana"]);
   });
 });
 
