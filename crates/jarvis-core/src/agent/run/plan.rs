@@ -13,6 +13,7 @@ use super::super::calls::{USER_REFUSED, refused_result, result_text};
 use super::super::ports::{PlanFacts, Reviewed, Verdict};
 use super::super::seen;
 use super::deferred::Deferred;
+use super::exact::PlanWords;
 use super::execute::execute;
 use super::mail::MailWork;
 use super::parts::Parts;
@@ -89,6 +90,8 @@ pub(super) struct PlanOutcome {
     /// The calls that succeeded, by the model's id, each with the digest of
     /// its result (`repeat.rs`).
     pub(super) done: Vec<(String, u64)>,
+    /// What the plugins wrote for the user (ADR-0166).
+    pub(super) words: PlanWords,
 }
 
 impl PlanOutcome {
@@ -102,6 +105,7 @@ impl PlanOutcome {
             changed: false,
             mail: MailWork::Nothing,
             done: Vec::new(),
+            words: PlanWords::default(),
         }
     }
 }
@@ -179,10 +183,9 @@ pub(super) async fn run_plan(
     };
     let reviewed = race(cancel, parts.gate.review(turn_id, plan, &facts, cancel)).await?;
 
-    let mut images = Vec::new();
-    let mut done = Vec::new();
+    let (mut images, mut done, mut words) = (Vec::new(), Vec::new(), PlanWords::default());
     for (model_id, call) in calls {
-        let (result, duration) = match reviewed.iter().find(|review| review.call.id == call.id) {
+        let (mut result, duration) = match reviewed.iter().find(|one| one.call.id == call.id) {
             Some(Reviewed {
                 call: allowed,
                 verdict: Verdict::Allow,
@@ -235,6 +238,7 @@ pub(super) async fn run_plan(
             }
         };
         ran = ran.max(Calls::of(result.outcome));
+        words.take(&*parts.gate, &call, &mut result, turn.lang);
         let text = result_text(&result);
         done.extend(repeat::succeeded(&model_id, &result, &text));
         images.extend(
@@ -260,5 +264,6 @@ pub(super) async fn run_plan(
         changed,
         mail,
         done,
+        words,
     })
 }

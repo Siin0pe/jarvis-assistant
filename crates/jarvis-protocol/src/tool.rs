@@ -112,6 +112,12 @@ pub struct ToolResult {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub awaits: Option<Awaits>,
+    /// The answer to the user, written by the plugin: Jarvis says it as it
+    /// is, and the model, which could copy a date wrong, says nothing. Taken
+    /// from a built-in plugin only (ADR-0166).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub answer: Option<Localized>,
 }
 
 /// A question a plugin asked through the model, whose answer goes back
@@ -298,6 +304,10 @@ pub const MCP_META_TURN_ID: &str = "jarvis/turnId";
 /// Key of the MCP `_meta` field of a `tools/call` result that holds an
 /// [`Awaits`].
 pub const MCP_META_AWAITS: &str = "jarvis/awaits";
+
+/// Key of the MCP `_meta` field of a `tools/call` result that holds the
+/// answer to say to the user, a [`Localized`].
+pub const MCP_META_ANSWER: &str = "jarvis/answer";
 
 #[cfg(test)]
 mod tests {

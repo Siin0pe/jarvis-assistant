@@ -2,9 +2,10 @@
 
 use super::*;
 
-/// The model said « demain » of a reminder postponed by ten minutes.
+/// The model said « demain » of a reminder postponed by ten minutes. Before it
+/// rings, ten minutes from now would bring it forward: refused.
 #[test]
-fn a_reminder_postponed_from_tomorrow_to_today_is_said_today() {
+fn a_reminder_of_tomorrow_is_postponed_once_it_rang_and_said_today() {
     let now = instant("2026-12-24T13:11:00");
     let mut store = Store::default();
     let created = store
@@ -12,8 +13,11 @@ fn a_reminder_postponed_from_tomorrow_to_today_is_said_today() {
         .expect("created");
     assert!(created.ends_with("rings tomorrow, 2026-12-25 18:00 (UTC+01:00), Friday."));
 
+    let early = store.snooze("a", 10, now);
+    assert!(matches!(early, Err(RemindersError::NotRung)), "{early:?}");
+    let now = instant("2026-12-25T18:01:00");
     let snoozed = store.snooze("a", 10, now).expect("postponed");
-    let today = "today, 2026-12-24 13:21 (UTC+01:00), Thursday";
+    let today = "today, 2026-12-25 18:11 (UTC+01:00), Friday";
     assert!(snoozed.contains(today), "{snoozed}");
     let listed = store.list(now).expect("listed");
     assert!(
@@ -22,7 +26,7 @@ fn a_reminder_postponed_from_tomorrow_to_today_is_said_today() {
     );
     // The next day, the same reminder is no longer today's.
     let later = store
-        .list(instant("2026-12-25T09:00:00"))
+        .list(instant("2026-12-26T09:00:00"))
         .expect("listed again");
     assert!(!later.contains("today"), "{later}");
 }

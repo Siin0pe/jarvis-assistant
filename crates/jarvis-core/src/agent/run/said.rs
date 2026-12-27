@@ -62,6 +62,9 @@ enum Release {
     /// no tool gave it yet: the step waits for its end. What comes before a
     /// call is dropped, and an answer that gives a figure is cut.
     UntilChecked,
+    /// The plugins' words are said in place of the step's
+    /// (`StepText::replaced_by`).
+    Replaced,
     /// As [`UntilChecked`](Self::UntilChecked), but a figure stands: the
     /// model was already asked again.
     UntilEnded,
@@ -98,6 +101,11 @@ pub(super) struct StepText {
     splitter: SentenceSplitter,
     /// What of the text on its way out still waits.
     lead: Lead,
+    /// The plugins' words, until they go out (`written.rs`).
+    instead: Option<String>,
+    /// Whether the step goes on from words already said: what it adds starts
+    /// on its own line.
+    adds: bool,
 }
 
 impl StepText {
@@ -108,6 +116,8 @@ impl StepText {
             release,
             splitter: SentenceSplitter::new(),
             lead: Lead::holding(),
+            instead: None,
+            adds: false,
         }
     }
 
@@ -132,6 +142,24 @@ impl StepText {
         Self {
             lead: Lead::flowing(),
             ..Self::with(Release::Open)
+        }
+    }
+
+    /// A step whose text gives way to `words`. They go out as soon as it
+    /// writes a second line: it is telling a list, and the user need not wait
+    /// for its end. The step itself is never cut, as it may still call a tool.
+    pub(super) fn replaced_by(words: String) -> Self {
+        Self {
+            instead: Some(words),
+            ..Self::with(Release::Replaced)
+        }
+    }
+
+    /// A step that goes on from words already said.
+    pub(super) fn added() -> Self {
+        Self {
+            adds: true,
+            ..Self::open()
         }
     }
 
@@ -190,6 +218,10 @@ impl StepText {
             | Release::Held
             | Release::UntilChecked
             | Release::UntilEnded => None,
+            Release::Replaced => {
+                let lists = self.text.trim().contains('\n');
+                lists.then(|| self.instead.take()).flatten()
+            }
         }
     }
 
@@ -199,6 +231,16 @@ impl StepText {
     /// nor between tools (ADR-0118). An answer cut by the length limit keeps
     /// its text, never asked again.
     pub(super) fn finish(mut self, end: StepEnd) -> Ended {
+        if self.release == Release::Replaced {
+            // Only what the user heard stays before a call.
+            if end == StepEnd::Calls {
+                self.text.clear();
+            }
+            return Ended::Kept {
+                text: self.text,
+                rest: None,
+            };
+        }
         if matches!(self.release, Release::UntilChecked | Release::UntilEnded) {
             if end == StepEnd::Calls {
                 self.text.clear();
@@ -215,7 +257,8 @@ impl StepText {
             | Release::UntilSentence
             | Release::Held
             | Release::UntilChecked
-            | Release::UntilEnded => false,
+            | Release::UntilEnded
+            | Release::Replaced => false,
         };
         if claims && end == StepEnd::Answer {
             return Ended::Cut;
@@ -225,7 +268,8 @@ impl StepText {
             | Release::Claimed
             | Release::UntilSentence
             | Release::UntilChecked
-            | Release::UntilEnded => true,
+            | Release::UntilEnded
+            | Release::Replaced => true,
             Release::Judging(_) => claims,
             Release::Open => false,
         };
@@ -252,7 +296,16 @@ impl StepText {
 
     fn take(&mut self) -> Option<String> {
         let out = self.text.get(self.sent..).filter(|out| !out.is_empty())?;
-        let out = out.to_owned();
+        let out = if self.adds {
+            let added = out.trim_start();
+            if added.is_empty() {
+                return None;
+            }
+            self.adds = false;
+            format!("\n{added}")
+        } else {
+            out.to_owned()
+        };
         self.sent = self.text.len();
         Some(out)
     }

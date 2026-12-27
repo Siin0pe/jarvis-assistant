@@ -299,8 +299,7 @@ async fn a_past_date_leaves_the_timer_running() {
 async fn a_date_on_another_weekday_than_said_leaves_the_reminder_as_it_was() {
     let dir = tempfile::tempdir().expect("tempdir");
     let (server, id) = with_garage(&dir).await;
-    let fields =
-        json!({ "daySaid": "vendredi", "timeSaid": "à 9 heures", "at": "2026-12-26T09:00" });
+    let fields = json!({ "daySaid": "vendredi prochain", "timeSaid": "à 9 heures", "at": "2026-12-26T09:00" });
     let told = refused(&server, &id, fields).await;
     assert!(told.starts_with("nothing was changed"), "{told}");
 }
@@ -353,4 +352,38 @@ async fn an_hour_with_an_empty_day_may_move_to_a_later_day() {
     let fields = json!({ "daySaid": "", "timeSaid": "à 15 heures", "at": "2026-12-26T15:00" });
     let (is_error, told) = update(&server, &id, fields).await;
     assert!(!is_error, "{told}");
+}
+
+#[tokio::test]
+async fn a_reminder_moved_to_a_weekday_takes_the_day_the_plugin_counts() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let (server, id) = with_garage(&dir).await;
+    let fields = json!({ "daySaid": "samedi", "timeSaid": "à 9 h", "at": "2026-12-28T09:00" });
+    let (is_error, told) = update(&server, &id, fields).await;
+    assert!(!is_error, "{told}");
+    assert!(told.contains("2026-12-26 09:00"), "{told}");
+}
+
+/// « Décale le loyer à 10 heures » moved Friday's reminder to today.
+#[tokio::test]
+async fn an_hour_alone_never_brings_a_reminder_to_an_earlier_day() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let (server, id) = with_garage(&dir).await;
+    let friday = json!({ "daySaid": "vendredi", "timeSaid": "à 9 h", "at": "2026-12-25T09:00" });
+    assert!(!update(&server, &id, friday).await.0);
+    for words in [
+        json!({ "at": "2026-12-24T20:00" }),
+        json!({ "daySaid": "", "timeSaid": "à 20 heures", "at": "2026-12-24T20:00" }),
+    ] {
+        let told = refused(&server, &id, words).await;
+        assert!(told.contains("is on 2026-12-25"), "{told}");
+    }
+    for words in [
+        json!({ "at": "2026-12-25T10:00" }),
+        json!({ "daySaid": "", "timeSaid": "à 11 heures", "at": "2026-12-25T11:00" }),
+        json!({ "daySaid": "aujourd'hui", "timeSaid": "à 20 heures", "at": "2026-12-24T20:00" }),
+    ] {
+        let (is_error, told) = update(&server, &id, words).await;
+        assert!(!is_error, "{told}");
+    }
 }
