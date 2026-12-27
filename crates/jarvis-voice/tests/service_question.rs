@@ -47,8 +47,8 @@ async fn a_question_that_never_sounds_leaves_a_lone_yes_heard() {
             break;
         }
     }
-    voice.end_turn(turn).await;
 
+    // The turn goes on: it waits for this answer.
     say(&sink, &utterance(600, 1_500)).await;
     let mut heard = Vec::new();
     while let Ok(Some(event)) = tokio::time::timeout(Duration::from_secs(1), events.recv()).await {

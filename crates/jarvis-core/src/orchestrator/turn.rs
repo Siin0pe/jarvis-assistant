@@ -106,6 +106,7 @@ impl Relay {
     ) -> JoinHandle<()> {
         let log = self.log.clone();
         let cancel = self.cancel.clone();
+        let voice = Arc::clone(&self.voice);
         let relay = tokio::spawn(self.run(stream, seen).instrument(span.clone()));
         tokio::spawn(
             async move {
@@ -114,6 +115,9 @@ impl Relay {
                     Err(err) if err.is_panic() => {
                         tracing::error!(error = %err, "the turn's task panicked");
                         cancel.cancel();
+                        // Whatever it said: the voice takes what comes next
+                        // for the same speech until it is told.
+                        voice.end_turn(log.turn_id.clone()).await;
                         log.end(
                             TurnStatus::Failed,
                             None,
