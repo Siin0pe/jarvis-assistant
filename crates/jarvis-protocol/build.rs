@@ -301,11 +301,7 @@ fn note_read(
         if is_option(field)
             && serde_value(&field.attrs, "deserialize_with")?.as_deref() != Some(REQUIRED_OPTION)
         {
-            let name = field
-                .ident
-                .as_ref()
-                .map(ToString::to_string)
-                .unwrap_or_default();
+            let name = field.ident.as_ref().map_or_default(ToString::to_string);
             read.omissible.push(format!(
                 "{}: {shown_name}.{name} is an Option a command reads, so a missing key is None: \
                  add #[serde(deserialize_with = \"{REQUIRED_OPTION}\")]",
