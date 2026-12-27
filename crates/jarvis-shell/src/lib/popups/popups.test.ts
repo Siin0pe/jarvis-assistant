@@ -42,7 +42,14 @@ async function shown(name: string): Promise<HudState> {
   return state;
 }
 
-function popup(state: HudState, props: { clock?: Clock; send?: ReturnType<typeof fakeSend>["send"] } = {}) {
+interface PopupOptions {
+  clock?: Clock;
+  calendar?: Clock;
+  send?: ReturnType<typeof fakeSend>["send"];
+  reducedMotion?: boolean;
+}
+
+function popup(state: HudState, props: PopupOptions = {}) {
   const fake = fakeSend();
   return {
     sent: fake.sent,
@@ -50,7 +57,8 @@ function popup(state: HudState, props: { clock?: Clock; send?: ReturnType<typeof
       popups: state.popups,
       clock: props.clock ?? new FixedClock(),
       send: props.send ?? fake.send,
-      reducedMotion: false,
+      calendar: props.calendar,
+      reducedMotion: props.reducedMotion ?? false,
     }),
   };
 }
@@ -61,20 +69,37 @@ function button(root: HTMLElement, label: string): HTMLButtonElement {
   return found;
 }
 
-/** The popup of `state` on a clock that runs, `ms` after it was shown. */
-function after(state: HudState, ms: number): HTMLElement {
+/**
+ * The popup of `state` on a clock that runs, `ms` after it was shown; with
+ * `changedAtMs`, the calendar starts then and runs too.
+ */
+function after(
+  state: HudState,
+  ms: number,
+  { changedAtMs, reducedMotion }: { changedAtMs?: number; reducedMotion?: boolean } = {},
+): HTMLElement {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "requestAnimationFrame", "cancelAnimationFrame", "performance"] });
   const shownAtMs = state.popups[0]?.shownAtMs ?? 0;
   const startedAt = performance.now();
-  const root = popup(state, { clock: { now: () => shownAtMs + performance.now() - startedAt } }).root;
+  const elapsed = () => performance.now() - startedAt;
+  const root = popup(state, {
+    clock: { now: () => shownAtMs + elapsed() },
+    calendar: changedAtMs === undefined ? undefined : { now: () => changedAtMs + elapsed() },
+    reducedMotion,
+  }).root;
+  advance(ms);
+  return root;
+}
+
+function advance(ms: number): void {
   vi.advanceTimersByTime(ms);
   flushSync();
-  return root;
 }
 
 describe("Popups", () => {
   afterEach(() => {
     vi.useRealTimers();
+    vi.unstubAllGlobals();
   });
 
   it("keeps drawing after its frame's entry until every source is in", async () => {
@@ -91,6 +116,33 @@ describe("Popups", () => {
   it("keeps drawing until every Office change is listed", async () => {
     const rows = [...after(await shown("popup_office_changes"), 5_000).querySelectorAll("li")];
     expect(rows.map((li) => li.style.opacity)).toEqual(["1", "1"]);
+  });
+
+  it("keeps the dashes around the looked-at area moving", async () => {
+    const area = find(after(await shown("popup_screen_look"), 2_000), ".selection");
+    const before = area.getAttribute("style");
+    advance(300);
+    expect(area.getAttribute("style")).not.toBe(before);
+  });
+
+  it("draws no frame for a look at the screen with reduced motion", async () => {
+    const frames = vi.fn();
+    vi.stubGlobal("requestAnimationFrame", frames);
+    const area = find(popup(await shown("popup_screen_look"), { reducedMotion: true }).root, ".selection");
+    expect(area.getAttribute("style")).toContain("left: 112px");
+    expect(frames).not.toHaveBeenCalled();
+  });
+
+  it.each([false, true])("says how long ago a file changed as time passes, reduced motion %s", async (reducedMotion) => {
+    const state = await shown("popup_file_change");
+    const surface = state.popups[0]?.surface;
+    if (surface?.kind !== "file_change") throw new Error("no file change in the fixture");
+    const root = after(state, 5_000, { changedAtMs: surface.changedAtMs, reducedMotion });
+    expect(find(root, ".subtitle").textContent).toContain("il y a quelques secondes");
+    advance(56_000);
+    expect(find(root, ".subtitle").textContent).toContain("il y a une minute");
+    advance(60_000);
+    expect(find(root, ".subtitle").textContent).toContain("il y a 2 minutes");
   });
 
   it("draws a web search: its answer and its sources", async () => {

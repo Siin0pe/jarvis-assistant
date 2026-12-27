@@ -4,7 +4,7 @@
   // place, and the one before it once its leave has ended. The frame's
   // motion and its content's are pure functions of the HUD's clock, drawn at
   // most 30 frames a second (§ 6.5) and not at all at rest or with reduced
-  // motion (ENF-07).
+  // motion (ENF-07). An open screen look is never at rest: its dashes march.
   import { onDestroy, untrack } from "svelte";
   import type { Send } from "../bridge/send";
   import { systemClock, type Clock } from "../clock";
@@ -12,6 +12,7 @@
   import { stillMotion } from "../still";
   import PopupCard from "./PopupCard.svelte";
   import { frameMotion } from "./motion";
+  import { sinceChangesInMs } from "./file/change";
   import { contentSettledAtMs } from "./settle";
 
   interface Props {
@@ -43,7 +44,7 @@
   );
   /** The newest popup still on screen: a closed one keeps its place while it leaves. */
   const shown = $derived(views.filter((entry) => entry.motion.present).at(-1) ?? null);
-  /** The drawn popup's rows or lines are still coming in, after its frame. */
+  /** The drawn popup's content still moves: rows or lines coming in, or the screen look's dashes. */
   const filling = $derived(shown !== null && shown.view.closedAtMs === null && now < contentSettledAtMs(shown.view));
   const moving = $derived(filling || views.some((entry) => entry.motion.moving));
   /** The next popup due, when the clock is behind its `popup.shown`. */
@@ -57,10 +58,22 @@
     ),
   );
 
-  /** Read again at each frame drawn. */
+  /** When the drawn popup's file was changed; `null` for any other popup. */
+  const changedAtMs = $derived(shown?.view.surface.kind === "file_change" ? shown.view.surface.changedAtMs : null);
+  /** Counts the waits ended below. */
+  let minutes = $state(0);
+  /** Read again at each frame drawn, and each time the file's age reaches a new minute. */
   const calendarMs = $derived.by(() => {
     void now;
+    void minutes;
     return calendar.now();
+  });
+
+  // « il y a une minute » moves on with no frame to draw, reduced motion included.
+  $effect(() => {
+    if (changedAtMs === null) return;
+    const next = setTimeout(() => (minutes += 1), sinceChangesInMs(changedAtMs, calendarMs));
+    return () => clearTimeout(next);
   });
 
   let frameId: number | null = null;
