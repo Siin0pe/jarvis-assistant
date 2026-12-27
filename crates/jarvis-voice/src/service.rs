@@ -375,7 +375,18 @@ impl VoiceLink for VoiceServiceClient {
 
     async fn stop_turn(&self, turn_id: TurnId) {
         if let Ok(speaker) = self.speaker() {
-            speaker.stop_turn(turn_id);
+            speaker.stop_turn(turn_id.clone());
+        }
+        // What the next turn says is another speech, however long this one's
+        // task takes to end.
+        self.to_listening(Command::TurnEnded(turn_id));
+    }
+
+    async fn release_turn(&self, turn_id: TurnId) {
+        if let Ok(speaker) = self.speaker()
+            && let Err(error) = speaker.release_turn(turn_id)
+        {
+            tracing::warn!(%error, "cannot release the stopped turn");
         }
     }
 

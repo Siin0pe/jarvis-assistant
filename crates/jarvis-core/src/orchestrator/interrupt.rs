@@ -102,7 +102,7 @@ impl Orchestrator {
     /// background (ADR-0165).
     ///
     /// The voice is stopped once (`VoiceLink::stop_turn`), keeping `turn_id`
-    /// silent until the draining task ends and calls `end_turn`: a late first
+    /// silent until the draining task ends and calls `release_turn`: a late first
     /// sentence is dropped without a second `voice.stop()` that would cut the
     /// next turn's answer.
     pub(super) async fn stop(&self, running: Running) {
@@ -140,9 +140,9 @@ impl Orchestrator {
                         tracing::warn!(error = %err, "turn task failed");
                     }
                     if let Some(question) = question {
-                        voice.end_turn(question).await;
+                        voice.release_turn(question).await;
                     }
-                    voice.end_turn(turn_id).await;
+                    voice.release_turn(turn_id).await;
                 }
                 .instrument(span),
             );

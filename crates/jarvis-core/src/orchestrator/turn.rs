@@ -521,7 +521,9 @@ impl Relay {
                         self.dismiss_wait(wait_notice);
                         // Not said: the card alone asks, from now on. Said,
                         // the end of its speech opens the window.
-                        if !speech.ask(&self.log, &self.cancel, plan).await {
+                        if !speech.ask(&self.log, &self.cancel, plan).await
+                            && !self.cancel.is_cancelled()
+                        {
                             self.log.listen.on_question().await;
                             // Interrupted meanwhile: the turn asks nothing.
                             if self.cancel.is_cancelled() {
