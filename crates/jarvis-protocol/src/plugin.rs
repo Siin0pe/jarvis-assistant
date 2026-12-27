@@ -26,7 +26,7 @@ pub use interface::{
 };
 pub use manifest::{
     DuplicateKind, EngineSurface, HookTopic, ManifestError, McpServerDecl, PLUGIN_API, PluginIcon,
-    PluginManifest, PluginMeta, PluginPermission, ToolPolicy,
+    PluginManifest, PluginMeta, PluginPermission, SUGGESTION_MAX_CHARS, ToolPolicy,
 };
 pub use requirements::{RequirementError, Requirements};
 pub use rules::{ToolConfirmation, ToolEffect, ToolRules};

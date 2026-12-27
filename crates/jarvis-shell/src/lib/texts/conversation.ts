@@ -108,6 +108,16 @@ export const conversation = {
     /** Another refusal of `turn.submit` or `turn.interrupt`. */
     refused: "Jarvis n'a pas pu prendre la demande.",
   },
+  /** Requests offered on the full screen at rest (JAR-544). */
+  suggestions: {
+    /** Names the row of suggestions for a screen reader. */
+    label: "Suggestions de demandes",
+    /** Connected accounts, named by the tool their server lists. */
+    accounts: {
+      list_events: { en: "What's on my calendar?", fr: "Qu'est-ce que j'ai de prévu ?" },
+      search_threads: { en: "Search my e-mails", fr: "Cherche dans mes e-mails" },
+    },
+  },
   /**
    * Jarvis's own voice, by the keyboard entry and in the orb's menu: « le
    * son », told apart from « Arrêter la voix », which stops one answer.

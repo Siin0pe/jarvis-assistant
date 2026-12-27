@@ -163,7 +163,7 @@ fn io_at(path: &Path) -> impl Fn(io::Error) -> NotesError + '_ {
 mod tests {
     use jiff::civil::date;
 
-    use super::*;
+    use super::{Book, FILE_NAME, NotesError, fs};
 
     #[test]
     fn a_book_round_trips_with_its_next_id() {

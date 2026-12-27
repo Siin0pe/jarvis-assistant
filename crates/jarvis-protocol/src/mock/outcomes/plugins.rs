@@ -8,7 +8,7 @@ use crate::plugin::{
     EngineSurface, FrontSurface, McpServerDecl, PLUGIN_API, PluginIcon, PluginInfo, PluginManifest,
     PluginMeta, PluginPermission, PluginState, PluginWindow, ToolAccess, ToolPolicy,
 };
-use crate::tool::ToolLabel;
+use crate::tool::{Localized, ToolLabel};
 use crate::verdict::PermissionReason;
 
 /// One tool of a plugin: its name, its French label, what it does to the
@@ -31,7 +31,17 @@ fn tool(name: &str, fr: &str, access: ToolAccess, confirm: Option<PermissionReas
         live_data: false,
         slow: None,
         receipt: None,
+        suggestion: None,
     }
+}
+
+/// A tool that offers a request on the full screen at rest.
+fn suggested(mut tool: ToolPolicy, en: &str, fr: &str) -> ToolPolicy {
+    tool.suggestion = Some(Localized {
+        en: en.to_owned(),
+        fr: fr.to_owned(),
+    });
+    tool
 }
 
 /// One built-in plugin of `plugin.list`, running, with one MCP server.
@@ -188,11 +198,15 @@ fn notes() -> PluginInfo {
         &[],
         vec![
             tool("notes.add", "Prendre une note", ToolAccess::Changes, None),
-            tool(
-                "notes.list",
-                "Lister ou chercher les notes",
-                ToolAccess::Reads,
-                None,
+            suggested(
+                tool(
+                    "notes.list",
+                    "Lister ou chercher les notes",
+                    ToolAccess::Reads,
+                    None,
+                ),
+                "List my notes",
+                "Quelles sont mes notes ?",
             ),
             tool("notes.read", "Lire une note", ToolAccess::Reads, None),
             tool(
@@ -222,11 +236,15 @@ fn reminders() -> PluginInfo {
         vec![PluginPermission::Notify],
         &[],
         vec![
-            tool(
-                "reminders.list",
-                "Lister les rappels",
-                ToolAccess::Reads,
-                None,
+            suggested(
+                tool(
+                    "reminders.list",
+                    "Lister les rappels",
+                    ToolAccess::Reads,
+                    None,
+                ),
+                "What are my reminders?",
+                "Quels sont mes rappels ?",
             ),
             tool(
                 "reminders.create",
@@ -266,11 +284,15 @@ pub(super) fn plugin_list() -> CommandOutcome {
                 vec![Network],
                 &["api.search.brave.com"],
                 vec![
-                    tool(
-                        "websearch.search",
-                        "Chercher sur le web",
-                        ToolAccess::Reads,
-                        None,
+                    suggested(
+                        tool(
+                            "websearch.search",
+                            "Chercher sur le web",
+                            ToolAccess::Reads,
+                            None,
+                        ),
+                        "Search the latest news",
+                        "Cherche les dernières nouvelles",
                     ),
                     tool(
                         "websearch.read",

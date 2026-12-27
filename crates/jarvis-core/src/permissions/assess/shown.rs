@@ -101,6 +101,7 @@ mod tests {
             live_data: false,
             slow: None,
             receipt: None,
+            suggestion: None,
             label: None,
         }
     }

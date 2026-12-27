@@ -45,7 +45,7 @@ pub(crate) fn decode(bytes: &[u8]) -> (u32, u32, Vec<u8>) {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{Frame, decode, encode};
 
     #[test]
     fn a_frame_becomes_a_png_of_its_size() {

@@ -107,6 +107,7 @@ pub(crate) async fn setup_with_engine<P: Profiles + 'static>(
                 live_data: false,
                 slow: None,
                 receipt: None,
+                suggestion: None,
                 label: None,
             }],
         })

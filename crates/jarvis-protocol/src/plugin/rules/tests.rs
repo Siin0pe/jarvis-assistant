@@ -16,6 +16,7 @@ fn policy(access: ToolAccess) -> ToolPolicy {
         live_data: false,
         slow: None,
         receipt: None,
+        suggestion: None,
     }
 }
 

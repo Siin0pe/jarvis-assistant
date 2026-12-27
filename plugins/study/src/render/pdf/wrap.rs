@@ -178,7 +178,7 @@ fn columns(count: usize) -> f32 {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{CODE, CODE_COLUMNS, Font, TEXT, Token, code_lines, rich, wrap};
     use crate::render::pdf::style::{BODY, CONTENT_WIDTH, PADDING};
 
     #[test]

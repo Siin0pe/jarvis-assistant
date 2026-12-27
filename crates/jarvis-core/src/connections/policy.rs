@@ -47,6 +47,7 @@ pub(super) fn for_tool(server: Option<CatalogueId>, spec: &ToolSpec) -> ToolPoli
         live_data: false,
         slow: None,
         receipt,
+        suggestion: None,
     }
 }
 

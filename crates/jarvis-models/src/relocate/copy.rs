@@ -401,6 +401,12 @@ pub(super) fn cleanup(
             if !current_meta.is_file() || current_meta.len() != meta.len() {
                 continue;
             }
+            // The model in use by another path: deleting it would lose it.
+            if same_file::is_same_file(previous_file.path(), current_file.path())
+                .map_err(|err| failure_io(previous_file.path(), &err))?
+            {
+                continue;
+            }
             if hash_file(previous_file.path())? == hash_file(current_file.path())? {
                 remove_previous_file(&previous_file)?;
             }

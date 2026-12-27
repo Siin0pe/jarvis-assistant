@@ -297,7 +297,10 @@ fn correction_path(path: &str) -> Result<String, StudyError> {
 mod tests {
     use serde_json::json;
 
-    use super::*;
+    use super::{
+        CancellationToken, CodeExample, ExercisesArgs, MAX_EXERCISES_BYTES, Part, StudyError,
+        correction_path, write,
+    };
 
     fn path_in(dir: &std::path::Path, name: &str) -> String {
         dir.join(name).to_string_lossy().into_owned()

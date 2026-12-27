@@ -166,7 +166,10 @@ mod tests {
 
     use parking_lot::Mutex;
 
-    use super::*;
+    use super::{
+        CallToolRequestParams, CallToolResponse, CallToolResult, CancellationToken, Capturer,
+        ContentBlock, Screen, ScreenTool, look,
+    };
     use crate::capture::Shot;
     use crate::fake::FakeScreens;
     use crate::frame::CaptureError;

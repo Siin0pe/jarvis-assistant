@@ -43,6 +43,7 @@ fn policy(name: &str, access: ToolAccess) -> ToolPolicy {
         live_data: false,
         slow: None,
         receipt: None,
+        suggestion: None,
         label: None,
     }
 }

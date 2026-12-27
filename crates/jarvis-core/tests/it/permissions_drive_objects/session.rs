@@ -176,6 +176,7 @@ pub(crate) fn policy(tool: &str) -> ToolPolicy {
         live_data: false,
         slow: None,
         receipt: None,
+        suggestion: None,
     }
 }
 

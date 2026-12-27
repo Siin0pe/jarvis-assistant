@@ -9,7 +9,9 @@ use crate::voice::VoiceEngine;
 use jarvis_protocol::Lang;
 
 use super::names::{Letters, portable_name};
-use super::*;
+use super::{
+    MANIFEST_VERSION, Manifest, Model, ModelPart, ModelsError, Result, Unpack, allowed_url,
+};
 
 const DIGEST: &str = "9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6";
 

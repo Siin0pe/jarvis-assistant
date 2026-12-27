@@ -98,6 +98,7 @@ fn reminders() -> plugin_host::Setup {
             live_data: false,
             slow: None,
             receipt: None,
+            suggestion: None,
         }],
     });
     plugin_host::setup(

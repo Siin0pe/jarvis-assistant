@@ -173,7 +173,7 @@ const HELVETICA_BOLD: [u16; 224] = [
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{Font, encode};
 
     #[test]
     fn french_text_is_one_byte_per_character() {

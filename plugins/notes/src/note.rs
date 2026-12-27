@@ -146,7 +146,7 @@ pub(crate) fn folded(text: &str) -> String {
 mod tests {
     use jiff::civil::date;
 
-    use super::*;
+    use super::{EXTRACT_CHARS, Note, TEXT_MAX_CHARS, checked, folded, words};
 
     fn note(text: &str) -> Note {
         Note::new(1, text.to_owned(), date(2026, 12, 24)).unwrap()

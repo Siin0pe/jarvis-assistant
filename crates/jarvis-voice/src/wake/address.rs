@@ -18,8 +18,9 @@ mod lexicon;
 
 use jarvis_protocol::spoken_name::{is_spoken_name, sounds_like_name};
 use lexicon::{
-    AFTER_MENTION, AUXILIARIES, BEFORE_MENTION, GLUED, GREETINGS, HEARD_ALONE_ONSETS, HEARD_ONSETS,
-    HYPHENATED_SUBJECTS, INTERJECTIONS, INVERTED_SUBJECTS, REQUEST_OPENERS, YOU,
+    ADDRESSED_SUBJECTS, AFTER_MENTION, AUXILIARIES, BEFORE_MENTION, GLUED, GREETINGS,
+    HEARD_ALONE_ONSETS, HEARD_ONSETS, HEARD_YOU, HYPHENATED_SUBJECTS, INTERJECTIONS,
+    INVERTED_SUBJECTS, NEGATED_ORDERS, REQUEST_OPENERS, YOU,
 };
 use unicode_normalization::char::is_combining_mark;
 
@@ -132,12 +133,16 @@ fn classify(text: &str, words: &[Word], ends: &[usize], at: usize) -> Addressing
     // « Jarvis is it raining », « Jarvis est-ce que… »: a question.
     let asks = text[name.end..stop].trim_end().ends_with('?');
     let inverted = at_head && inverted_question(text, &after_words, asks);
-    // « Jarvis a dit… », unless the sentence speaks to someone.
-    let about_him =
-        !punctuation_after && !inverted && !you && next.is_some_and(|w| AFTER_MENTION.contains(&w));
     // « Est-ce que Jarvis… »: this « que » is not « ce que Jarvis dit ».
     let keys: Vec<&str> = before_words.iter().map(|w| w.key.as_str()).collect();
     let est_ce_que = keys.ends_with(&["est", "ce", "que"]);
+    // « Jarvis a dit… », unless the sentence speaks to someone. No order
+    // follows « est-ce que Jarvis ».
+    let about_him = !punctuation_after
+        && !inverted
+        && !you
+        && next.is_some_and(|w| AFTER_MENTION.contains(&w))
+        && (est_ce_que || !speaks_to_him(text, &after_words));
     let call_at_head = at_head || keys == ["est", "ce", "que"];
     let mention_before =
         !comma_before && !est_ce_que && previous.is_some_and(|w| BEFORE_MENTION.contains(&w));
@@ -235,6 +240,54 @@ fn inverted_question(text: &str, after_words: &[&Word], asks: bool) -> bool {
     } else {
         AUXILIARIES.contains(&verb.key.as_str()) && (asks || INVERTED_SUBJECTS.contains(&key))
     }
+}
+
+/// Whether the words after the name, though the first is one of
+/// [`AFTER_MENTION`], still speak to Jarvis: « à midi… », « s'il te
+/// plaît… », « n'oublie pas… », « m'entends-tu ? ».
+fn speaks_to_him(text: &str, after_words: &[&Word]) -> bool {
+    let [first, rest @ ..] = after_words else {
+        return false;
+    };
+    // « à » folds to the verb « a »: only its accent tells them apart. It
+    // opens an order or a question (« à midi rappelle-moi… ») as well as a
+    // sentence about him (« à la maison marche bien »).
+    if first.key == "a" {
+        return !text[first.start..first.end].eq_ignore_ascii_case("a") && asks_him(text, rest);
+    }
+    let [verb, rest @ ..] = rest else {
+        return false;
+    };
+    match first.key.as_str() {
+        "s" => {
+            verb.key == "il"
+                && matches!(rest, [you, please, ..]
+                    if matches!(you.key.as_str(), "te" | "vous") && please.key == "plait")
+        }
+        // « oublie » is written the same about him: only « n'oublie pas »
+        // is an order, not « n'oublie jamais rien » or « n'oublie-t-il ».
+        "n" | "ne" if verb.key == "oublie" => rest.first().is_some_and(|w| w.key == "pas"),
+        "n" | "ne" => NEGATED_ORDERS.contains(&verb.key.as_str()),
+        "m" => {
+            HEARD_YOU.contains(&verb.key.as_str())
+                || rest.first().is_some_and(|subject| {
+                    ADDRESSED_SUBJECTS.contains(&subject.key.as_str())
+                        && text[verb.end..subject.start].contains('-')
+                })
+        }
+        _ => false,
+    }
+}
+
+/// Whether `words` hold an order or a question to him: a word of
+/// [`REQUEST_OPENERS`], the second person, or « -moi » after a verb.
+fn asks_him(text: &str, words: &[&Word]) -> bool {
+    words.iter().any(|w| {
+        let key = w.key.as_str();
+        REQUEST_OPENERS.contains(&key)
+            || YOU.contains(&key)
+            || (key == "moi" && text[..w.start].ends_with('-'))
+    })
 }
 
 /// The words of `text`: runs of letters and digits, combining marks

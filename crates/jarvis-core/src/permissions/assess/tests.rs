@@ -112,6 +112,7 @@ fn delete_policy() -> ToolPolicy {
         live_data: false,
         slow: None,
         receipt: None,
+        suggestion: None,
         label: None,
     }
 }
@@ -332,6 +333,7 @@ fn confirm_when_asks_only_when_its_argument_is_given() {
         live_data: false,
         slow: None,
         receipt: None,
+        suggestion: None,
         label: None,
     };
     let event = |attendees: Value| ToolCall {
@@ -465,6 +467,7 @@ fn plain(name: &str) -> ToolPolicy {
         live_data: false,
         slow: None,
         receipt: None,
+        suggestion: None,
         label: None,
     }
 }

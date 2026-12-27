@@ -22,6 +22,9 @@ use crate::verdict::PermissionReason;
 /// compatible across the whole 1.x line.
 pub const PLUGIN_API: &str = "1";
 
+/// The longest suggestion phrase of a tool, in characters (JAR-544).
+pub const SUGGESTION_MAX_CHARS: usize = 32;
+
 /// A plugin manifest.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -235,6 +238,13 @@ pub struct ToolPolicy {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub slow: Option<Localized>,
+    /// The request the full screen offers for this tool at rest, in each
+    /// language, for example `{ en = "What time is it?", fr = "Quelle heure est-il ?" }`.
+    /// From 1 to 32 characters, no control, invisible or line-separator
+    /// character; the HUD sends the visible phrase as typed text.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub suggestion: Option<Localized>,
 }
 
 /// One MCP server of a plugin.
@@ -432,6 +442,13 @@ pub enum ManifestError {
     /// says the step.
     #[error("tool {0} is slow but not read-only: its plan says the step")]
     SlowAnnounced(String),
+    /// A suggestion phrase that is empty, longer than
+    /// [`SUGGESTION_MAX_CHARS`], or holds a control, invisible or
+    /// line-separator character.
+    #[error(
+        "tool {0} suggestion must be 1 to 32 characters with no control, invisible or line-separator character"
+    )]
+    BadSuggestion(String),
     /// A setting whose options or default do not match its kind.
     #[error("setting {0}: options or default do not match its kind")]
     BadSetting(String),
@@ -476,6 +493,7 @@ mod tests {
         assert_eq!(policy.paths, Vec::<String>::new());
         assert_eq!(policy.always_allow_by, None);
         assert!(!policy.untrusted_output);
+        assert_eq!(policy.suggestion, None);
     }
 
     #[test]

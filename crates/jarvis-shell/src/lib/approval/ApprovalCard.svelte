@@ -5,6 +5,7 @@
   // (ADR-0010, ADR-0028). It shows what it is given and calls `onanswer`;
   // `Approval.svelte` opens it, closes it and sends the answer.
   import Button from "../ui/Button.svelte";
+  import { stopHeldEnter } from "../ui/held";
   import type { PermissionRequest } from "../protocol/PermissionRequest";
   import type { UserDecision } from "../protocol/UserDecision";
   import { texts } from "../texts";
@@ -89,7 +90,9 @@
   }
 
   function onkeydown(event: KeyboardEvent): void {
-    if (event.defaultPrevented) return;
+    // An answer is a new press: a key held since before the card, or one that
+    // ends a composition, answers nothing.
+    if (event.defaultPrevented || event.repeat || event.isComposing) return;
     // Enter on a button presses that button; on the card itself it runs,
     // when the step is not risky.
     if (event.key === "Enter" && event.target !== event.currentTarget) return;
@@ -111,6 +114,7 @@
   style:opacity={shown}
   style:transform={shown < 1 ? `translateY(${(1 - shown) * 14}px)` : undefined}
   use:present
+  onkeydowncapture={stopHeldEnter}
   {onkeydown}
 >
   <p class="kicker" id="{id}-title">{texts.approval.waiting}</p>

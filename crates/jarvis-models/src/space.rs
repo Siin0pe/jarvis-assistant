@@ -39,7 +39,7 @@ pub fn system_free_space(path: &Path) -> Option<u64> {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::system_free_space;
 
     #[test]
     fn the_system_reports_the_free_space_of_a_folder_that_exists() {
