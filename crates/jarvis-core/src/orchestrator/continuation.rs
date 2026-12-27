@@ -10,6 +10,7 @@
 
 use std::time::Duration;
 
+use jarvis_protocol::stop_words::{OverVoice, STOP_PHRASES};
 use jarvis_protocol::{
     CommandError, Lang, Millis, ModelProfile, Timestamp, Turn, TurnContext, TurnStatus, UserInput,
 };
@@ -17,7 +18,7 @@ use jarvis_protocol::{
 use super::Orchestrator;
 use super::spoken::SpokenAt;
 use super::state::{OpenRequest, Shared};
-use crate::direct_command::{Refusal, StepVerb, without_hesitations, without_name};
+use crate::direct_command::{Refusal, StepVerb, without_hesitations, without_name, words};
 use crate::sessions::only_loads;
 
 /// Longest time from a turn's start to speech that goes on with its
@@ -31,11 +32,10 @@ const RESUMES_WITHIN: Duration = Duration::from_secs(3);
 const RESTS_IN_A_ROW: u8 = 3;
 
 /// The words that open a sentence that takes the last request back, without
-/// accents: « non, plutôt dans vingt minutes ». Joined to it, the model did
+/// accents, beside the ones that cut Jarvis ([`cuts`]): « non, plutôt dans vingt minutes ». Joined to it, the model did
 /// both requests, or asked which one (`docs/research/stt-bench.md`).
 const FRENCH_TAKES_BACK: &[&str] = &[
-    "stop",
-    "arrete",
+    "arretez",
     "non",
     "nan",
     "laisse",
@@ -48,7 +48,6 @@ const FRENCH_TAKES_BACK: &[&str] = &[
     "oublie",
 ];
 const ENGLISH_TAKES_BACK: &[&str] = &[
-    "stop",
     "no",
     "nope",
     "wait",
@@ -63,6 +62,15 @@ const ENGLISH_TAKES_BACK: &[&str] = &[
 /// What may come before them, beside the sounds of someone who hesitates.
 const SOUNDS: &[&str] = &["e", "ah", "oh", "mais", "but"];
 
+/// Whether `word`, without accents, cuts Jarvis said alone: « stop »,
+/// « arrête ». The other stops open a request too (« silence radio… »).
+fn cuts(word: &str) -> bool {
+    STOP_PHRASES
+        .iter()
+        .filter(|(_, over)| *over != OverVoice::NoCut)
+        .any(|(phrase, _)| words(phrase) == [word])
+}
+
 /// Whether `rest`, in `lang`, takes back the request it follows.
 fn takes_back(rest: &str, lang: Lang) -> bool {
     // « ne le supprime pas », « tu peux annuler ».
@@ -72,8 +80,8 @@ fn takes_back(rest: &str, lang: Lang) -> bool {
     ) {
         return true;
     }
-    let words = without_hesitations(rest);
-    let mut said = words
+    let heard = without_hesitations(rest);
+    let mut said = heard
         .iter()
         .map(String::as_str)
         .skip_while(|word| SOUNDS.contains(word));
@@ -82,7 +90,7 @@ fn takes_back(rest: &str, lang: Lang) -> bool {
         Lang::Fr => FRENCH_TAKES_BACK,
         Lang::En => ENGLISH_TAKES_BACK,
     };
-    first.is_some_and(|first| openers.contains(&first))
+    first.is_some_and(|first| openers.contains(&first) || cuts(first))
         || (lang == Lang::Fr && first == Some("en") && said.next() == Some("fait"))
 }
 

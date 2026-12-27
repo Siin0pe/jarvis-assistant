@@ -387,6 +387,9 @@ async fn a_correction_replaces_the_request_it_takes_back() {
         "Non merci.",
         "Hum, non, annule.",
         "Stop, annule.",
+        "Stoppe, plutôt dans vingt minutes",
+        "Arrête, mets plutôt de la musique",
+        "Arrêtez, plutôt dans vingt minutes",
         "Ne le supprime pas.",
         "Tu peux annuler.",
     ] {
