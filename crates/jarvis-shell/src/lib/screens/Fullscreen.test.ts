@@ -786,7 +786,9 @@ describe("the suggestions at rest", () => {
     receive(8, { type: "turn.delta", text: "Il est midi." }, "t1");
     expect(root.querySelector(".suggestions")).toBeNull();
     receive(9, { type: "turn.ended", status: "done", latency: { firstTokenMs: null, firstWordMs: null, totalMs: 100 }, error: null }, "t1");
-    // The last answer stays shown at rest, under the row.
+    // The last answer stays shown at rest, under the row; the voice done with
+    // the turn, all of it is written.
+    receive(10, { type: "speech.state", speaking: false }, "t1");
     expect(root.querySelector(".suggestions")).not.toBeNull();
     expect(find(root, ".answer").textContent).toContain("Il est midi.");
   });
