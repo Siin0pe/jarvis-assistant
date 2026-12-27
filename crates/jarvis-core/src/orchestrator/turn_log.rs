@@ -66,6 +66,10 @@ impl TurnLog {
                 shared.measured(&self.turn_id, usage);
                 let ended = shared.end(&self.turn_id, status, latency);
                 if ended {
+                    // Before `turn.ended`: the draining task comes too late.
+                    if let Some(id) = shared.wait_notice.take() {
+                        self.publish(Event::NoticeClosed { id });
+                    }
                     self.publish(Event::TurnEnded {
                         status,
                         latency,
@@ -115,21 +119,30 @@ impl TurnLog {
         true
     }
 
-    /// Publishes a turn notice only while this turn is still open.
-    pub(super) fn notify_if_open(
-        &self,
-        level: NoticeLevel,
-        text: String,
-        delivery: Delivery,
-    ) -> Option<NoticeId> {
-        let shared = self.shared.lock();
+    /// Shows the notice of a wait while this turn is still open; the close
+    /// of the turn closes it, unless [`close_wait`](Self::close_wait) did.
+    pub(super) fn notify_wait(&self, text: String, delivery: Delivery) -> Option<NoticeId> {
+        let mut shared = self.shared.lock();
         if !shared.is_open(&self.turn_id) {
             return None;
         }
-        Some(
-            self.bus
-                .notify_turn(Some(self.turn_id.clone()), level, text, delivery),
-        )
+        let id = self.bus.notify_turn(
+            Some(self.turn_id.clone()),
+            NoticeLevel::Info,
+            text,
+            delivery,
+        );
+        shared.wait_notice = Some(id.clone());
+        Some(id)
+    }
+
+    /// Closes the wait notice `id`, unless the close of its turn did.
+    pub(super) fn close_wait(&self, id: NoticeId) {
+        let mut shared = self.shared.lock();
+        if shared.wait_notice.as_ref() == Some(&id) {
+            shared.wait_notice = None;
+            self.publish(Event::NoticeClosed { id });
+        }
     }
 
     /// Records `call` and publishes `tool.call` (and `ui.show` when `view` is

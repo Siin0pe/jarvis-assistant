@@ -2,7 +2,7 @@
 //! the token that drops it from the voice queue if the step or the turn moves
 //! on before playback begins (ADR-0118).
 
-use jarvis_protocol::{NoticeId, NoticeLevel, ToolCallId};
+use jarvis_protocol::{NoticeId, ToolCallId};
 use tokio_util::sync::{CancellationToken, DropGuard};
 
 use super::turn_log::TurnLog;
@@ -25,7 +25,7 @@ impl PendingWait {
     /// Shows `text`, never said aloud, while `for_call` waits for the user
     /// (`ToolAwaitsUser`). Returns `None` once the turn has closed.
     pub(super) fn shown(log: &TurnLog, text: String, for_call: Option<ToolCallId>) -> Option<Self> {
-        let notice = log.notify_if_open(NoticeLevel::Info, text, Delivery::Shown)?;
+        let notice = log.notify_wait(text, Delivery::Shown)?;
         Some(Self {
             notice,
             // Nothing was queued in the voice.

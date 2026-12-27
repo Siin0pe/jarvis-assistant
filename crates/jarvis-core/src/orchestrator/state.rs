@@ -6,8 +6,8 @@
 use std::sync::Arc;
 
 use jarvis_protocol::{
-    LatencyStats, ModelHealth, ModelProfile, ModelProfileId, PlanId, Session, TokenUsage, ToolCall,
-    ToolResult, Turn, TurnContext, TurnId, TurnStatus, UserInput,
+    LatencyStats, ModelHealth, ModelProfile, ModelProfileId, NoticeId, PlanId, Session, TokenUsage,
+    ToolCall, ToolResult, Turn, TurnContext, TurnId, TurnStatus, UserInput,
 };
 
 use uuid::Uuid;
@@ -28,6 +28,9 @@ pub(super) struct Shared {
     pub(super) muted: bool,
     /// When the user stopped asking, for the first word of the turn.
     heard: Option<FirstWord>,
+    /// The wait notice the running turn shows, kept here so the close of the
+    /// turn closes it first (ADR-0118, ADR-0165).
+    pub(super) wait_notice: Option<NoticeId>,
     /// When the current turn wrote its first token, kept by turn id so the
     /// orchestrator records it when closing an interrupted turn itself.
     first_token: Option<(TurnId, jarvis_protocol::Millis)>,
@@ -111,6 +114,7 @@ impl Shared {
             model: None,
             muted: false,
             heard: None,
+            wait_notice: None,
             first_token: None,
             said: Said::default(),
             measures: Measures::default(),

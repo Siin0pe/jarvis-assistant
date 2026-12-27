@@ -11,8 +11,8 @@ use std::time::Duration;
 use futures::StreamExt;
 use futures::stream::BoxStream;
 use jarvis_protocol::{
-    EngineEvent, Event, EventEnvelope, Lang, Millis, NoticeLevel, ToolCall, ToolCallId, ToolResult,
-    TurnStatus, VoiceLink,
+    EngineEvent, Event, EventEnvelope, Lang, Millis, ToolCall, ToolCallId, ToolResult, TurnStatus,
+    VoiceLink,
 };
 use tokio::sync::broadcast::{self, error::RecvError};
 use tokio::task::JoinHandle;
@@ -445,9 +445,7 @@ impl Relay {
         }
         let delivery = Delivery::as_answers(self.log.shared.lock().config.settings.voice_output);
         tracing::debug!(turn_id = %self.log.turn_id.as_str(), "the wait is announced");
-        let notice = self
-            .log
-            .notify_if_open(NoticeLevel::Info, text.to_owned(), delivery)?;
+        let notice = self.log.notify_wait(text.to_owned(), delivery)?;
         let still_relevant = CancellationToken::new();
         // Shared handle: PendingWait cancels it when the step moves on; the speaker polls it.
         speech
@@ -465,7 +463,7 @@ impl Relay {
     fn dismiss_wait(&self, wait_notice: &mut Option<PendingWait>) {
         if let Some(pending) = wait_notice.take() {
             // Its guard, dropped with it, cancels the announcement.
-            self.log.publish(Event::NoticeClosed { id: pending.notice });
+            self.log.close_wait(pending.notice);
         }
     }
 
