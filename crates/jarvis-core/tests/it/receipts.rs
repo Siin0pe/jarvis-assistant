@@ -189,6 +189,40 @@ async fn of_two_actions_each_has_its_own_receipt_and_the_failed_one_says_so() {
 }
 
 #[tokio::test]
+async fn reads_beside_actions_give_no_receipt_and_leave_them_theirs_in_order() {
+    let made = receipts(
+        &[
+            ("reminders.list", returns(LISTED)),
+            ("reminders.create", returns("created")),
+            ("reminders.update", fails("the file cannot be written")),
+        ],
+        vec![
+            calls(&[("reminders.list", "{}")]),
+            calls(&[
+                ("reminders.list", r#"{"text":"garage"}"#),
+                ("reminders.list", r#"{"text":"pain"}"#),
+                ("reminders.create", r#"{"text":"pain"}"#),
+                ("reminders.list", "{}"),
+                ("reminders.update", r#"{"id":"r1","text":"garage à 9 h"}"#),
+            ]),
+            says(&["C'est fait."]),
+        ],
+        None,
+    )
+    .await;
+    assert_eq!(
+        made[1..],
+        [
+            (Done, None),
+            (Done, None),
+            said(Done, "Rappel créé : « pain »"),
+            (Done, None),
+            said(Failed, "Modifier un rappel : « appeler le garage »"),
+        ]
+    );
+}
+
+#[tokio::test]
 async fn a_plugin_turned_off_while_its_card_is_open_still_says_what_was_not_done() {
     let manifest = PluginManifest::from_toml(include_str!(
         "../../../../plugins/reminders/jarvis-plugin.toml"
