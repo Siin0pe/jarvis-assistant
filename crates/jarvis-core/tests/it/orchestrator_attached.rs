@@ -107,10 +107,15 @@ async fn a_new_request_cuts_the_reading_of_a_long_file_and_opens_it_again() {
     let tools = FakeTools::new(&[("jarvis.files", "files.read", returns(&long))]);
     let engine = Arc::new(agent(&model, &tools, &Arc::new(opening())));
     let (orchestrator, mut events, _voice) = setup_engine_with_voice(engine, false);
-    let paths = vec![NOTES.to_owned(), NOTES.replace("notes", "suite")];
+    let paths = [
+        NOTES.to_owned(),
+        NOTES.replace("notes", "suite"),
+        NOTES.replace("Documents", "Bureau"),
+        NOTES.replace("notes.txt", "photos.zip"),
+    ];
     let read = UserInput::Text {
         text: "Résume ces fichiers stp".to_owned(),
-        attachments: Some(AttachedFiles::try_from(paths).unwrap()),
+        attachments: Some(AttachedFiles::try_from(paths.to_vec()).unwrap()),
     };
     let first = orchestrator.submit(read.clone()).await.unwrap();
     let in_parts = |envelope: &EventEnvelope| matches!(envelope.event, Event::ToolProgress { .. });
@@ -143,8 +148,11 @@ async fn a_new_request_cuts_the_reading_of_a_long_file_and_opens_it_again() {
     let (text, _) = user(request.messages.last().unwrap());
     assert!(text.contains("open it again first"), "{text}");
     assert!(text.contains("notes.txt"), "{text}");
-    // Its turn to be opened had not come.
+    // Their turn to be opened had not come.
     assert!(text.contains("suite.txt"), "{text}");
+    assert!(text.contains("Bureau"), "{text}");
+    // Nothing opens this one.
+    assert!(!text.contains("photos.zip"), "{text}");
 }
 
 /// The recent exchanges name what was asked, as the history does.

@@ -222,7 +222,7 @@ impl Retry {
             | State::SecondAfterSaid { .. }
             | State::Done => return None,
         }
-        Some(self.watched(false, true, Thinking::Off))
+        Some(self.watched(false, true, Thinking::Off).given(self.given))
     }
 
     /// Whether `text`, said after calls that only read, claims a change: the

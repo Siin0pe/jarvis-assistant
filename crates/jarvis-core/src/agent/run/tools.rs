@@ -180,7 +180,7 @@ pub(super) async fn prepare<'a>(
     let pending = pending::read(&context.history, input, &owners);
     // Reading a course again would end the wait for the answer to its quiz.
     if pending.is_none() {
-        remind(&*parts.gate, context, &mut messages).map_err(Stop::Failed)?;
+        remind(&*parts.gate, &owners, context, &mut messages).map_err(Stop::Failed)?;
     }
     let mut request = ChatRequest {
         model: context.profile.name.as_str().to_owned(),

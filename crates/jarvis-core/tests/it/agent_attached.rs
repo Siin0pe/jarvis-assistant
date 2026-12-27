@@ -7,7 +7,8 @@ use std::sync::Arc;
 
 use attached::{NOTES, PHOTO, files, image, opening, said, user, with_files};
 use fakes::{
-    Behavior, FakeGate, FakeTools, MockChatModel, agent, calls, run, says, status, tool_names, turn,
+    Behavior, FakeGate, FakeTools, MockChatModel, agent, calls, returns, run, says, status,
+    tool_names, turn,
 };
 use jarvis_protocol::{
     ChatMessage, EngineEvent, PluginId, ToolCall, ToolCallId, ToolOutcome, ToolResult, Turn,
@@ -460,6 +461,26 @@ async fn a_summary_that_tells_what_became_of_the_document_is_kept_whole() {
     }
 }
 
+/// The same in the last answer of a turn ended for a repeated call.
+#[tokio::test]
+async fn what_the_file_says_is_kept_after_a_repeated_call() {
+    let answer = "Le document a été modifié le 3 mars.";
+    // An address nobody gave: the call never runs.
+    let write = || calls(&[("create_draft", r#"{"to":["test@example.com"]}"#)]);
+    let model = fakes::model(vec![write(), write(), write(), says(&[answer])]);
+    let tools = FakeTools::new(&[
+        ("jarvis.files", "files.read", returns("Modifié le 3 mars.")),
+        ("mcp:gmail", "create_draft", returns("saved")),
+    ]);
+    let events = run(
+        &agent(&model, &tools, &Arc::new(opening())),
+        with_files("Résume", &[NOTES]),
+    )
+    .await;
+    assert_eq!(model.requests().len(), 4);
+    assert_eq!(said(&events), answer);
+}
+
 /// The files opened back no other act.
 #[tokio::test]
 async fn an_act_claimed_after_the_file_was_opened_is_told_as_not_done() {
@@ -527,7 +548,8 @@ async fn a_request_after_an_attached_file_is_told_to_open_it_again() {
         },
         ..thanks()
     };
-    // Cut by a new request before the file was read, or once it failed.
+    // Cut before the file was read, by a new request or an error, or once
+    // its reading failed.
     let ended = |status, results: bool| {
         let mut cut = shown();
         cut.status = status;
@@ -547,7 +569,7 @@ async fn a_request_after_an_attached_file_is_told_to_open_it_again() {
         (vec![shown(), edited], true, true),
         (vec![ended(TurnStatus::Interrupted, false)], true, true),
         (vec![ended(TurnStatus::Interrupted, true)], true, false),
-        (vec![ended(TurnStatus::Failed, false)], true, false),
+        (vec![ended(TurnStatus::Failed, false)], true, true),
         // Never attached.
         (vec![past(plain("Regarde"), &[look])], true, false),
         (vec![past(attached(PHOTO), &[])], true, false),

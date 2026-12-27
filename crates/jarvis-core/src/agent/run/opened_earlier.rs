@@ -3,11 +3,13 @@
 //! only (`prompt/past_turn.rs`); asked « et la couleur du fond ? » after, the
 //! model answered from its last answer, and made the colour up.
 
+use std::collections::HashMap;
+
 use jarvis_protocol::{
-    AttachedFiles, ChatMessage, ToolCall, Turn, TurnContext, TurnStatus, UserInput,
+    AttachedFiles, ChatMessage, PluginId, ToolCall, Turn, TurnContext, UserInput,
 };
 
-use super::super::attached::{file_name, is_image};
+use super::super::attached::{extension, file_name, is_image};
 use super::super::ports::PlanGate;
 use super::super::prompt::{opened_earlier_note, ran};
 
@@ -16,13 +18,15 @@ use super::super::prompt::{opened_earlier_note, ran};
 const EXCHANGES: usize = 3;
 
 /// Adds to the request of `context`, the last of `messages`, that the files
-/// opened lately are to be opened again. Nothing when it has files of its own.
+/// opened lately are to be opened again. `owners`: the running tools, by name.
+/// Nothing when it has files of its own.
 ///
 /// # Errors
 ///
 /// The reason the paths cannot be written as JSON.
 pub(super) fn remind(
     gate: &dyn PlanGate,
+    owners: &HashMap<String, PluginId>,
     context: &TurnContext,
     messages: &mut [ChatMessage],
 ) -> Result<(), String> {
@@ -32,7 +36,7 @@ pub(super) fn remind(
         UserInput::Action { .. } | UserInput::Notice { .. } => false,
     };
     let mut paths = if speaks {
-        opened(gate, context)
+        opened(gate, owners, context)
     } else {
         Vec::new()
     };
@@ -47,20 +51,21 @@ pub(super) fn remind(
 }
 
 /// The files the user attached that a call of the last [`EXCHANGES`] opened, or
-/// was opening when a new request cut its turn (« non, dis-moi juste la
-/// date »), the newest first. One deleted since stays: opening it again fails
-/// and says so, where an answer from memory would not.
-fn opened(gate: &dyn PlanGate, context: &TurnContext) -> Vec<String> {
+/// was to open when a new request (« non, dis-moi juste la date ») or an error
+/// cut its turn, the newest first. One deleted since stays: opening it again
+/// fails and says so, where an answer from memory would not.
+fn opened(
+    gate: &dyn PlanGate,
+    owners: &HashMap<String, PluginId>,
+    context: &TurnContext,
+) -> Vec<String> {
     let history = &context.history;
-    // By its name: the gate gives a call the real path of the file, which is
-    // another one behind a link or on a network drive.
-    let named = |path: &str, given: &String| file_name(given).eq_ignore_ascii_case(file_name(path));
     let attached = |path: &str| {
         history
             .iter()
             .filter_map(|turn| turn.input.attachments())
             .flat_map(AttachedFiles::paths)
-            .any(|given| named(path, given))
+            .any(|given| same_name(given, path))
     };
     let mut found: Vec<String> = Vec::new();
     let exchanges = history
@@ -69,45 +74,63 @@ fn opened(gate: &dyn PlanGate, context: &TurnContext) -> Vec<String> {
         .filter(|turn| !matches!(turn.input, UserInput::Notice { .. }));
     for turn in exchanges.take(EXCHANGES) {
         let turn: &Turn = turn;
-        let mut opened = Vec::new();
+        let mut asked = Vec::new();
         let mut unfinished = false;
         for call in &turn.tool_calls {
-            let cut = cut(call, turn);
-            if let Some(path) = gate.reads_file(call)
-                && (cut || ran(call, turn))
-                && attached(&path)
-            {
-                unfinished |= cut;
-                opened.push(path);
-            }
-        }
-        // The files after the one cut were not even asked for.
-        if let (true, Some(files)) = (unfinished, turn.input.attachments()) {
-            let missing = |given: &&String| {
-                let mut asked = turn
-                    .tool_calls
-                    .iter()
-                    .filter_map(|call| gate.reads_file(call));
-                !asked.any(|path| named(&path, given))
+            let Some(path) = gate.reads_file(call) else {
+                continue;
             };
-            let rest = files.paths().iter().filter(missing);
-            opened.extend(rest.cloned());
+            let cut = cut(call, turn);
+            if (cut || ran(call, turn)) && attached(&path) {
+                unfinished |= cut;
+                if !found.contains(&path) {
+                    found.push(path.clone());
+                }
+            }
+            asked.push(path);
         }
-        for path in opened {
-            if !found.contains(&path) {
-                found.push(path);
+        if !unfinished {
+            continue;
+        }
+        // The core opens the files in order: those after the one cut were not
+        // even asked for.
+        let given = turn
+            .input
+            .attachments()
+            .map_or(&[][..], AttachedFiles::paths);
+        for path in given {
+            if let Some(at) = asked.iter().position(|asked| same_name(path, asked)) {
+                asked.swap_remove(at);
+            } else if opens(gate, owners, path) && !found.contains(path) {
+                found.push(path.clone());
             }
         }
     }
     found
 }
 
-/// Whether `call` was under way when its turn was interrupted: the core keeps
-/// no result that comes after (ADR-0165).
-fn cut(call: &ToolCall, turn: &Turn) -> bool {
-    turn.status == TurnStatus::Interrupted
-        && !turn
-            .tool_results
+/// Whether two paths name the same file, as far as their names tell: the gate
+/// gives a call the real path of the file, which is another one behind a link
+/// or on a network drive.
+fn same_name(one: &str, other: &str) -> bool {
+    file_name(one).eq_ignore_ascii_case(file_name(other))
+}
+
+/// Whether a running tool opens the kind of file of `path`.
+fn opens(gate: &dyn PlanGate, owners: &HashMap<String, PluginId>, path: &str) -> bool {
+    extension(path).is_some_and(|kind| {
+        let kind = kind.to_ascii_lowercase();
+        owners
             .iter()
-            .any(|result| result.call_id == call.id)
+            .any(|(tool, plugin)| gate.opens(plugin, tool, &kind).is_some())
+    })
+}
+
+/// Whether `call` was under way when its turn ended: one refused or failed has
+/// a result, and the core keeps none that comes after the end (ADR-0165).
+fn cut(call: &ToolCall, turn: &Turn) -> bool {
+    !turn
+        .tool_results
+        .iter()
+        .any(|result| result.call_id == call.id)
 }
