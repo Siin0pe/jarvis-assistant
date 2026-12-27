@@ -159,6 +159,7 @@ impl TryFrom<ToolPolicy> for ToolRules {
             untrusted_output,
             live_data,
             slow,
+            suggestion: _,
         } = policy;
         let effect = match access {
             ToolAccess::Reads => ToolEffect::Reads { slow },

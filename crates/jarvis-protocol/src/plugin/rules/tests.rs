@@ -15,6 +15,7 @@ fn policy(access: ToolAccess) -> ToolPolicy {
         untrusted_output: false,
         live_data: false,
         slow: None,
+        suggestion: None,
     }
 }
 

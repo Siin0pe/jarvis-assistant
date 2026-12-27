@@ -100,6 +100,7 @@ mod tests {
             untrusted_output: false,
             live_data: false,
             slow: None,
+            suggestion: None,
             label: None,
         }
     }
