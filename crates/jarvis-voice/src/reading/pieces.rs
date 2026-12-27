@@ -174,12 +174,16 @@ fn names_a_model(tail: &[char]) -> bool {
 /// or the day of « 2026-12-13 ».
 fn ends_a_time_or_date(head: &[char], digits: usize) -> bool {
     match head {
-        [.., hour, space, 'h', gap] if space.is_whitespace() && gap.is_whitespace() => {
-            digits == 2 && hour.is_ascii_digit()
+        [before @ .., 'h', gap] if gap.is_whitespace() => {
+            let hour = before.iter().rfind(|c| !c.is_whitespace());
+            digits == 2 && hour.is_some_and(char::is_ascii_digit)
         }
-        [.., hour, 'h', gap] if gap.is_whitespace() => digits == 2 && hour.is_ascii_digit(),
-        [.., a, b, c, d, '-', e, f, '-'] => {
-            digits <= 2 && [a, b, c, d, e, f].iter().all(|c| c.is_ascii_digit())
+        [year @ .., '-', tens, ones, '-'] => {
+            digits <= 2
+                && [tens, ones].iter().all(|c| c.is_ascii_digit())
+                && year
+                    .last_chunk::<4>()
+                    .is_some_and(|year| year.iter().all(char::is_ascii_digit))
         }
         _ => false,
     }
