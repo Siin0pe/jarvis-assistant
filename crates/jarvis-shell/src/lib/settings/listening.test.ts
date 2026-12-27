@@ -25,7 +25,7 @@ describe("keyLabels", () => {
   });
 
   it("names the Super key as the system does, the same name as the help", () => {
-    expect(keyLabels("Super", "linux")).toEqual([SUPER_KEY]);
+    expect(keyLabels("Super", currentKeySystem())).toEqual([SUPER_KEY]);
   });
 
   it("keeps a key it does not know as the core wrote it", () => {
