@@ -462,9 +462,9 @@ mod tests {
 - Helpers shared by several test files go in `tests/support/<name>.rs`, included with `#[path]`: a file in a subfolder is not compiled as a test of its own. The Rust Book uses `tests/common/mod.rs` (ch. 11.3); this repository has no `mod.rs`. Items there are `pub(crate)` (`unreachable_pub` refuses `pub`):
 
 ```rust
-// crates/jarvis-models/tests/download.rs
-#[path = "support/file_server.rs"]
-mod file_server;
+// crates/jarvis-voice/tests/capture.rs
+#[path = "support/audio.rs"]
+mod audio;
 ```
 
 - A crate with many test files links them as one binary, as `jarvis-core` and `jarvis-protocol` do: `tests/it/main.rs` declares a module per file, and `tests/it/support.rs` each helper once, so no file is compiled twice (clippy `duplicate_mod`):

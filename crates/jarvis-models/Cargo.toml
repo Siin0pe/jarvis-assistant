@@ -14,31 +14,7 @@ path = "src/main.rs"
 required-features = ["download"]
 
 [[test]]
-name = "archive"
-required-features = ["download"]
-
-[[test]]
-name = "download"
-required-features = ["download"]
-
-[[test]]
-name = "install"
-required-features = ["download"]
-
-[[test]]
-name = "space"
-required-features = ["download"]
-
-[[test]]
-name = "relocate"
-required-features = ["download"]
-
-[[test]]
-name = "relocate_refusals"
-required-features = ["download"]
-
-[[test]]
-name = "store"
+name = "it"
 required-features = ["download"]
 
 [features]
