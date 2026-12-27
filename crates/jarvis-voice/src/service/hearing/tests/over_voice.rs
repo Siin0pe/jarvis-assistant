@@ -129,3 +129,98 @@ fn a_voice_over_jarvis_with_no_echo_tells_when_it_began() {
     events.extend(rig.read(3_000, false, true));
     assert_eq!(speech_ms(&events), [Some(SPOKEN_MS)]);
 }
+
+/// Jarvis asks a card's question behind the turn's words, and an utterance
+/// begun on his echo goes on over it: `ended` when the core had told the
+/// turn's end first, so what follows is another answer.
+fn stop_over_what_follows(ended: bool) -> Vec<String> {
+    let mut rig = over_jarvis("demain il fera beau sur toute la stop");
+    let (turn, next) = (TurnId::new("t1"), TurnId::new("q1"));
+    if ended {
+        rig.hearing.turn_ended(&turn, rig.now);
+    }
+    let asks = "Je vais supprimer le fichier, je le fais ?";
+    rig.hearing.said(&next, asks, Lang::Fr, rig.now);
+    rig.hearing.turn_ended(&next, rig.now);
+    // Three words of his echo over the turn's own.
+    let mut events: Vec<VoiceEvent> = replay(&mut rig, 512, false).into_iter().flatten().collect();
+    rig.hearing.silent(&turn, rig.now);
+    rig.hearing.sounds(next, rig.now);
+    events.extend(rig.read(1_500, true, false));
+    texts(&events)
+}
+
+#[test]
+fn a_stop_over_a_question_cuts_it_though_the_speech_began_on_the_words_before() {
+    assert_eq!(stop_over_what_follows(false), ["BargeIn"]);
+    assert_eq!(stop_over_what_follows(true), Vec::<String>::new());
+}
+
+/// The turn goes on as soon as its question ends, its card clicked meanwhile:
+/// speech begun over one is over the other, and a second question too.
+#[test]
+fn a_stop_cuts_what_follows_a_question_in_the_same_turn() {
+    for asks_again in [false, true] {
+        let mut rig = over_jarvis("je vais supprimer le stop");
+        let (turn, asked, next) = (TurnId::new("t1"), TurnId::new("q1"), TurnId::new("q2"));
+        let ask = |rig: &mut Rig, id: &TurnId| {
+            let text = "Je vais supprimer le fichier, je le fais ?";
+            rig.hearing.said(id, text, Lang::Fr, rig.now);
+            rig.hearing.turn_ended(id, rig.now);
+        };
+        ask(&mut rig, &asked);
+        rig.hearing.silent(&turn, rig.now);
+        rig.hearing.sounds(asked.clone(), rig.now);
+        let mut events: Vec<VoiceEvent> =
+            replay(&mut rig, 512, false).into_iter().flatten().collect();
+        let after = if asks_again { next } else { turn };
+        if asks_again {
+            ask(&mut rig, &after);
+        } else {
+            (rig.hearing).said(&after, "C'est supprimé.", Lang::Fr, rig.now);
+        }
+        rig.hearing.silent(&asked, rig.now);
+        rig.hearing.sounds(after, rig.now);
+        events.extend(rig.read(1_000, true, false));
+        assert_eq!(texts(&events), ["BargeIn"], "asks again: {asks_again}");
+    }
+}
+
+/// The question is handed over while the first words of a long text sound:
+/// they are still told as his.
+#[test]
+fn a_long_text_before_a_question_is_his_echo_to_its_first_words() {
+    let mut rig = over_jarvis("demain il fera beau sur toute la région");
+    let turn = TurnId::new("t1");
+    for _ in 0..20 {
+        let text = "Ensuite je range chaque document dans un dossier par année.";
+        rig.hearing.said(&turn, text, Lang::Fr, rig.now);
+    }
+    let asks = "Je vais supprimer le fichier, je le fais ?";
+    (rig.hearing).said(&TurnId::new("q1"), asks, Lang::Fr, rig.now);
+    rig.hearing.turn_ended(&TurnId::new("q1"), rig.now);
+    let mut events: Vec<VoiceEvent> = replay(&mut rig, 2_000, true)
+        .into_iter()
+        .flatten()
+        .collect();
+    events.extend(rig.read(3_000, false, true));
+    assert_eq!(events, []);
+}
+
+/// The turn ends without another word while its question sounds
+/// (`tts.silent`): he speaks still.
+#[test]
+fn a_turn_over_during_its_question_leaves_him_speaking() {
+    let mut rig = over_jarvis("oui");
+    let (turn, asked) = (TurnId::new("t1"), TurnId::new("q1"));
+    let asks = "Je vais supprimer le fichier, je le fais ?";
+    rig.hearing.said(&asked, asks, Lang::Fr, rig.now);
+    rig.hearing.turn_ended(&asked, rig.now);
+    rig.hearing.silent(&turn, rig.now);
+    rig.hearing.sounds(asked, rig.now);
+    rig.hearing.turn_ended(&turn, rig.now);
+    rig.hearing.silent(&turn, rig.now);
+    let mut events: Vec<VoiceEvent> = replay(&mut rig, 512, true).into_iter().flatten().collect();
+    events.extend(rig.read(3_000, false, true));
+    assert_eq!(events, [], "« oui » alone over his voice may be his");
+}

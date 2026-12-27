@@ -27,6 +27,16 @@ async fn only_a_question_said_whole_counts_as_heard() {
     s.accepted();
     assert_eq!(*s.cards.heard.lock(), []);
 
+    // The voice stops itself before the core reads the cut (ADR-0043): its
+    // end follows at once, and is not the question's.
+    let s = Asked::start(true).await;
+    s.sounds(500).await;
+    s.hears(VoiceEvent::BargeIn).await;
+    s.is_silent().await;
+    s.hears(said("Oui, vas-y.", Lang::Fr)).await;
+    s.accepted();
+    assert_eq!(*s.cards.heard.lock(), []);
+
     // Words over it that the voice did not take for a cut, then none heard.
     for sounding in [true, false] {
         let s = Asked::start(true).await;

@@ -24,6 +24,7 @@ mod agent_many_tools;
 mod agent_quiet;
 mod agent_read_only_claims;
 mod agent_refused;
+mod agent_repeat;
 mod agent_skills;
 mod agent_slow;
 mod context_size;

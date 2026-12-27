@@ -14,7 +14,7 @@ use jarvis_protocol::{
     ChatMessage, CommandError, Engine, EngineError, EngineEvent, Event, HudView, Lang, ModelHealth,
     ModelServer, PluginEngineSpec, PluginId, PluginNoticeMessage, TurnContext, TurnId, TurnStatus,
 };
-use support::{NOW_MS, ask, kind, next, setup, setup_engine, until_ended};
+use support::{NOW_MS, ask, kind, next, setup, setup_engine_with_voice, until_ended};
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
@@ -374,7 +374,7 @@ impl Engine for Panicking {
 #[tokio::test]
 async fn a_panic_in_the_turn_still_ends_it() {
     let engine = std::sync::Arc::new(Panicking::default());
-    let (orchestrator, mut events) = setup_engine(engine.clone());
+    let (orchestrator, mut events, voice) = setup_engine_with_voice(engine.clone(), true);
     let turn_id = orchestrator.submit(ask("x")).await.unwrap();
     let ended = until_ended(&mut events, &turn_id).await;
     let Event::TurnEnded { status, error, .. } = &ended.last().unwrap().event else {
@@ -389,6 +389,8 @@ async fn a_panic_in_the_turn_still_ends_it() {
     // The engine's work (model request, tools) is cancelled too.
     let cancel = engine.cancel.lock().clone().unwrap();
     assert!(cancel.is_cancelled());
+    // The voice too: what comes next is another speech.
+    assert_eq!(voice.ended(), [turn_id]);
     // The orchestrator goes on: the next turn starts after it.
     let next_turn = orchestrator.submit(ask("y")).await.unwrap();
     until_ended(&mut events, &next_turn).await;
