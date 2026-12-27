@@ -222,7 +222,11 @@ async fn turn(
             request.messages.extend(aside.answers);
             mail = mail.max(outcome.mail);
             retry.note_calls(outcome.calls);
-            retry.after_plan(&proposed, outcome.end, outcome.changed);
+            if let Some(next) = retry.after_plan(&proposed, outcome.end, outcome.changed) {
+                return finish_no_calls(next, &retry, lang, cancel, events)
+                    .await
+                    .map(|_| ());
+            }
             if outcome.tools_joined || aside.already_linked {
                 let refreshed =
                     refresh_tools(parts, context, budget, &mut deferred, &mut request, cancel)
@@ -246,8 +250,15 @@ async fn turn(
     if let Some(words) = written.into_waiting() {
         return ending::say_words(words, false, cancel, events).await;
     }
-    let did = (mail, acted);
-    let last = Last(request, history_turns, budget, repeats, retry, did, reader);
+    let last = Last(
+        request,
+        history_turns,
+        budget,
+        repeats,
+        retry,
+        (mail, acted),
+        reader,
+    );
     let usage_end = wrap_up(parts, last, lang, cancel, events).await?;
     *usage = usage_end.or(*usage);
     Ok(())
@@ -383,6 +394,10 @@ async fn finish_no_calls(
         }
         Next::SayRefused => {
             ending::say_refused(lang, cancel, events).await?;
+            // A wait the « non » did not end keeps its question.
+            if let Some(pending) = retry.unanswered() {
+                ending::say_reminder(pending.reminder(lang), true, cancel, events).await?;
+            }
             Ok(None)
         }
         Next::SayReminder { after_text } => {

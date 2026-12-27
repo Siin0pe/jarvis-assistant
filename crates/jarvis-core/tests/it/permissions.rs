@@ -10,7 +10,7 @@ use crate::support::permissions as support;
 use std::sync::Arc;
 use std::time::Duration;
 
-use fakes::{calls, context, run, says, text_of};
+use fakes::{calls, context, refused_by_user, run, says, text_of};
 use futures::StreamExt;
 use jarvis_core::{EventBus, OwnFolders, PermissionGate};
 use jarvis_protocol::{
@@ -102,10 +102,9 @@ async fn non_runs_nothing() {
         decide(&s.gate, &plan, UserDecision::Deny, Vec::new()).await,
         CommandOutcome::Accepted
     );
-    turn.await.unwrap();
+    let events = turn.await.unwrap();
     assert_eq!(ran(&s.tools), Vec::<String>::new());
-    let result = text_of(s.model.requests()[1].messages.last().unwrap());
-    assert!(result.contains("the user refused"), "{result}");
+    assert!(refused_by_user(&events), "{events:?}");
 }
 
 #[tokio::test]

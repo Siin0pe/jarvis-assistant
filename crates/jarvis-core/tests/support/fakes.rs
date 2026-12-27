@@ -397,6 +397,17 @@ pub(crate) async fn run(engine: &AgentLoop, context: TurnContext) -> Vec<EngineE
     .expect("the turn never ended")
 }
 
+/// Whether a call of `events` ended refused by the user.
+pub(crate) fn refused_by_user(events: &[EngineEvent]) -> bool {
+    events.iter().any(|event| {
+        matches!(event, EngineEvent::ToolResult { result, .. }
+        if result.outcome == ToolOutcome::Refused
+            && result.content.iter().any(|part| {
+                matches!(part, ToolContent::Text { text } if text.contains("the user refused"))
+            }))
+    })
+}
+
 pub(crate) fn status(events: &[EngineEvent]) -> (TurnStatus, Option<String>) {
     match events.last() {
         Some(EngineEvent::Done { status, error, .. }) => (*status, error.clone()),

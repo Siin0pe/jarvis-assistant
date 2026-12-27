@@ -272,6 +272,25 @@ async fn not_now_links_nothing() {
 
     assert_eq!(host.list(), []);
     assert_eq!(tools.called(), Vec::<String>::new());
+    // The request may go on without the account: the model is asked again.
+    assert_eq!(model.requests().len(), 2);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_success_claimed_after_not_now_and_repeated_asks_is_never_said() {
+    let answers = vec![
+        calls(&[LINK]),
+        calls(&[LINK]),
+        calls(&[LINK]),
+        says(&["C'est fait."]),
+    ];
+    let model = fakes::model(answers);
+    let (engine, _host, _tools) = unlinked(&model, &refusing());
+
+    let events = run(&engine, context("Lis mes mails.", vec![])).await;
+
+    assert_eq!(said(&events), "D'accord, je ne le fais pas.");
+    assert_eq!(model.requests()[3].tools, []);
 }
 
 /// A turn that asked `request`, whose card to link Gmail the user refused,

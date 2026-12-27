@@ -13,6 +13,7 @@ use super::super::claims::{self, Claim, SECOND_TRY_THINKING_TOKENS, Watch};
 use super::super::pending::Pending;
 use super::plan::{Calls, PlanEnd};
 use super::said::StepText;
+use crate::account_tool;
 
 /// Where the turn's single retry stands.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -37,9 +38,10 @@ enum State {
     /// A rule refused the turn's last plan whole: an action claim would
     /// report what did not run (JAR-484).
     Refused,
-    /// The user refused the turn's last plan. What the model then says is
-    /// never shown: whatever the tool's result asks, it tells of a success
-    /// or a breakdown, or offers the same step again (JAR-500).
+    /// The user said « not now » to linking an account, the turn's last
+    /// plan. The request may go on without it (ADR-0134), but what the model
+    /// then says is never shown: it tells of a success or a breakdown, or
+    /// offers the same step again (JAR-500).
     UserRefused,
     /// The first answer said Jarvis changed something (JAR-502) or was about
     /// to do something (JAR-527), after tools that only read; the second try
@@ -70,8 +72,7 @@ pub(super) enum Next {
     /// The model gave from memory a figure that changes: say it is not
     /// checked, in its place.
     SayNotChecked,
-    /// The user refused the step, and the model called nothing else: say
-    /// that it is left undone.
+    /// The user refused the step: say that it is left undone.
     SayRefused,
     /// The second try still did not call the awaited tool: say the answer is
     /// not taken and the question again, starting with a newline when
@@ -233,11 +234,26 @@ impl Retry {
         self.state == State::Idle && !self.changed && claims::says_it_changed(text)
     }
 
-    /// A plan ended as `end`. After one refused whole, a claim is replaced by
-    /// the honest notice, never asked again: a second try could show the same
-    /// card twice. `proposed`: the tools of the calls the gate reviewed.
-    /// `changed`: a call that may change something ran.
-    pub(super) fn after_plan(&mut self, proposed: &[String], end: PlanEnd, changed: bool) {
+    /// The awaited answer the turn still owes a reminder of, its wait not
+    /// ended.
+    pub(super) fn unanswered(&self) -> Option<&Pending> {
+        self.pending.as_ref().filter(|pending| {
+            !pending.reminded() && matches!(self.state, State::Awaiting | State::SecondAwaiting)
+        })
+    }
+
+    /// A plan ended as `end`. After one a rule refused whole, a claim is
+    /// replaced by the honest notice, never asked again: a second try could
+    /// show the same card twice. `proposed`: the tools of the calls the gate
+    /// reviewed. `changed`: a call that may change something ran. Returns how
+    /// the turn ends when the model is not to be asked again: the user said
+    /// « non » to the plan.
+    pub(super) fn after_plan(
+        &mut self,
+        proposed: &[String],
+        end: PlanEnd,
+        changed: bool,
+    ) -> Option<Next> {
         self.changed |= changed;
         let ran = matches!(end, PlanEnd::Failed | PlanEnd::Ran);
         if self
@@ -253,6 +269,15 @@ impl Retry {
         }
         match end {
             PlanEnd::Refused => self.state = State::Refused,
+            // « Pas maintenant » is the card of an account alone: a « non »
+            // that covers another step ends the turn.
+            PlanEnd::UserRefused
+                if proposed
+                    .iter()
+                    .any(|tool| tool != account_tool::CONNECTIONS_LINK) =>
+            {
+                return Some(Next::SayRefused);
+            }
             PlanEnd::UserRefused => self.state = State::UserRefused,
             PlanEnd::Empty => {}
             PlanEnd::Ran | PlanEnd::Failed => {
@@ -274,6 +299,7 @@ impl Retry {
                 };
             }
         }
+        None
     }
 
     /// A step made a watched claim, or gave a figure to check, and called no
