@@ -83,8 +83,7 @@ fn without_reader() -> Setup {
     ));
     let bus = EventBus::with_theme_and_language(Theme::default(), Lang::En);
     let events = bus.subscribe();
-    let manager =
-        ProfileManager::new(server.clone(), store.clone(), store.saved(), bus).unwrap();
+    let manager = ProfileManager::new(server.clone(), store.clone(), store.saved(), bus).unwrap();
     Setup {
         manager,
         server,

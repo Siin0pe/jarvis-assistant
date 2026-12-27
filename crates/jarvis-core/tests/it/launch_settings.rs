@@ -38,13 +38,8 @@ fn manager() -> (ProfileManager, Arc<MockModelServer>, EventBus) {
     let server = Arc::new(MockModelServer::default());
     let store = Arc::new(MockProfileStore::new(vec![profile()], None));
     let bus = EventBus::new();
-    let manager = ProfileManager::new(
-        server.clone(),
-        store.clone(),
-        store.saved(),
-        bus.clone(),
-    )
-    .unwrap();
+    let manager =
+        ProfileManager::new(server.clone(), store.clone(), store.saved(), bus.clone()).unwrap();
     (manager, server, bus)
 }
 

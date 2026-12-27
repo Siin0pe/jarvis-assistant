@@ -142,7 +142,11 @@ async fn connected(
         }
     }
     inner.set_state(id, ConnectionState::Authorizing);
-    if let Err(err) = inner.connector.authorize(connection, inner.bus.language()).await {
+    if let Err(err) = inner
+        .connector
+        .authorize(connection, inner.bus.language())
+        .await
+    {
         return Err(ConnectionState::Failed {
             failure: failure(&err, "authorize"),
         });
