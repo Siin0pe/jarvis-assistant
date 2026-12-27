@@ -4,6 +4,7 @@
   // step may come from (ADR-0030), and the answers the core takes
   // (ADR-0010, ADR-0028). It shows what it is given and calls `onanswer`;
   // `Approval.svelte` opens it, closes it and sends the answer.
+  import { cardArrives } from "../popups/card-waits";
   import Button from "../ui/Button.svelte";
   import { stopHeldEnter } from "../ui/held";
   import type { PermissionRequest } from "../protocol/PermissionRequest";
@@ -74,6 +75,8 @@
   function present(node: HTMLElement) {
     const before = document.activeElement;
     const defer = keepTypingFocus && isTyping(before);
+    // First: a modal popup would leave the card inert, and its focus refused.
+    const leave = cardArrives();
     if (defer) {
       onunfocused?.(true);
     } else {
@@ -85,6 +88,8 @@
         const active = document.activeElement;
         const ours = active === null || active === document.body || node.contains(active);
         if (ours && before instanceof HTMLElement && before.isConnected) before.focus({ preventScroll: true });
+        // Last: a popup that comes back modal takes the focus from the page under it.
+        leave();
       },
     };
   }

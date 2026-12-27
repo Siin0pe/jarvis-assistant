@@ -588,7 +588,9 @@
     pointer-events: auto;
   }
 
+  /* Over the function windows and the popups (`PopupFrame`). */
   .approval {
+    z-index: 100;
     position: absolute;
     right: var(--space-32);
     bottom: 140px;

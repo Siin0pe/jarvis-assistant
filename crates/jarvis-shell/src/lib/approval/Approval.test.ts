@@ -11,7 +11,9 @@ import type { EventEnvelope } from "../protocol/EventEnvelope";
 import { HudStore } from "../stores/hud.svelte";
 import { settings } from "../stores/test/settings";
 import { texts } from "../texts";
-import { find, render } from "../ui/test/mount";
+import { find, render, text } from "../ui/test/mount";
+import PopupFrame from "../popups/PopupFrame.svelte";
+import { AT_REST } from "../popups/motion";
 import Approval from "./Approval.svelte";
 import { ENTER_MS, LEAVE_MS, progress } from "./card";
 
@@ -167,6 +169,56 @@ describe("the approval card", () => {
     dialog.dispatchEvent(again);
     expect(again.defaultPrevented).toBe(true);
     expect(sent).toHaveLength(1);
+  });
+
+  const web = () =>
+    render(PopupFrame, { placement: "center", title: "Web", motion: AT_REST, onclose: () => {}, children: text("x") });
+
+  /** Records how each dialog is opened, and where the focus was asked for, in order. */
+  function openings(): string[] {
+    const log: string[] = [];
+    const { show, showModal } = HTMLDialogElement.prototype;
+    const { focus } = HTMLElement.prototype;
+    vi.spyOn(HTMLDialogElement.prototype, "showModal").mockImplementation(function (this: HTMLDialogElement) {
+      log.push("modal");
+      showModal.call(this);
+    });
+    vi.spyOn(HTMLDialogElement.prototype, "show").mockImplementation(function (this: HTMLDialogElement) {
+      log.push("beside");
+      show.call(this);
+    });
+    vi.spyOn(HTMLElement.prototype, "focus").mockImplementation(function (this: HTMLElement, options) {
+      if (this.classList.contains("card")) log.push("card");
+      focus.call(this, options);
+    });
+    return log;
+  }
+
+  it("makes an open centred popup non-modal before it takes the focus, then modal again", async () => {
+    const log = openings();
+    const { store, advance } = await replayed("permission_command", 1_000);
+    const popup = web();
+    const root = render(Approval, { store, send: sender().send });
+    advance(3_000);
+    // A modal dialog leaves the card inert: it must be gone first.
+    expect(log).toEqual(["modal", "beside", "card"]);
+    expect(document.activeElement).toBe(find(root, "[role=dialog]"));
+    expect(find<HTMLDialogElement>(popup, "dialog").open).toBe(true);
+    advance(6_000);
+    expect(log).toEqual(["modal", "beside", "card", "modal"]);
+    expect(document.activeElement).toBe(find(popup, "h2"));
+    vi.restoreAllMocks();
+  });
+
+  it("keeps the focus when a popup opens while it waits, which is not modal", async () => {
+    const log = openings();
+    const { store, advance } = await replayed("permission_command", 1_000);
+    const root = render(Approval, { store, send: sender().send });
+    advance(3_000);
+    web();
+    expect(log).toEqual(["card", "beside"]);
+    expect(document.activeElement).toBe(find(root, "[role=dialog]"));
+    vi.restoreAllMocks();
   });
 
   it("gives the focus back where it was once the card leaves", async () => {
