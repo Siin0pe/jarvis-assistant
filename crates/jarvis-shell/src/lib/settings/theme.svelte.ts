@@ -10,6 +10,21 @@ import type { Appearance } from "../protocol/Appearance";
 import type { Theme } from "../protocol/Theme";
 import { texts } from "../texts";
 
+/** The appearance `theme` asks for: dark until the core said one. */
+function appearanceOf(theme: Theme | null): Appearance {
+  return theme?.appearance ?? "dark";
+}
+
+/**
+ * Draws the theme `said` returns on the whole document, through the tokens'
+ * `[data-theme]` sets. Each window calls it while it is created.
+ */
+export function drawTheme(said: () => Theme | null): void {
+  $effect(() => {
+    document.documentElement.dataset.theme = appearanceOf(said());
+  });
+}
+
 export class ThemeChoice {
   /** The theme in use; `null` until the core said it. */
   current: Theme | null = $state(null);
@@ -24,9 +39,9 @@ export class ThemeChoice {
     this.#send = send;
   }
 
-  /** The appearance to draw: the core's, dark until it is known. */
+  /** The appearance in use: the core's, dark until it is known. */
   get appearance(): Appearance {
-    return this.current?.appearance ?? "dark";
+    return appearanceOf(this.current);
   }
 
   /** Reads the theme in use from `status`. */

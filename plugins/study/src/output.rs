@@ -93,7 +93,7 @@ fn new_file_path(path: &str) -> Result<PathBuf, StudyError> {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{Document, Format, StudyError, write};
     use crate::document::{Language, Part};
 
     fn document() -> Document {

@@ -69,7 +69,7 @@ fn outside(value: &OsStr, image: &Path) -> Option<OsString> {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{Command, OsStr, Path, leave_image};
 
     /// What `leave_image` changes of `vars`, by name.
     fn changes(vars: &[(&str, &str)]) -> Vec<(String, Option<String>)> {

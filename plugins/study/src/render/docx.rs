@@ -56,7 +56,7 @@ pub(crate) fn blocks(document: &Document) -> Vec<Block> {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{Block, Document, Part, blocks};
     use crate::document::{Callout, CodeExample, Language, Tone};
 
     #[test]

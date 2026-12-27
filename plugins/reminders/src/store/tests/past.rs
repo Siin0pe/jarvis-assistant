@@ -1,6 +1,6 @@
 //! A one-time reminder whose moment has passed.
 
-use super::*;
+use super::{Change, NewReminder, RemindersError, Repeat, Store, at, instant, new};
 
 /// A wrong year from the model was confirmed, and never rang.
 #[test]

@@ -70,7 +70,7 @@ impl Format {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{Format, StudyError};
 
     #[test]
     fn the_path_ends_with_the_format_s_extension() {

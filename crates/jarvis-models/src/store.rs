@@ -178,7 +178,7 @@ impl ModelStore for ModelsFolder {
 mod tests {
     use std::path::PathBuf;
 
-    use super::*;
+    use super::{ModelFailure, ModelsError, store_error};
 
     #[test]
     fn each_failure_says_what_the_user_can_do_about_it() {

@@ -215,7 +215,7 @@ fn color_operation(operator: &str, color: Rgb) -> Operation {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{CONTENT_WIDTH, Document, FOOTER_SIZE, Font, footer, render};
     use crate::document::{Callout, CodeExample, Language, Part, Tone};
 
     fn document() -> Document {

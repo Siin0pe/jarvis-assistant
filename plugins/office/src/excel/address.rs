@@ -156,7 +156,7 @@ pub(crate) fn column_name(mut column: i32) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{Area, Position, check_cell, check_range, column_name};
 
     #[test]
     fn a_cell_inside_the_grid_is_accepted() {

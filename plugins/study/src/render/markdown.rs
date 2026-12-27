@@ -104,7 +104,7 @@ fn fence(code: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{Document, Part, fence, render};
     use crate::document::{Callout, CodeExample, Language, Tone};
 
     #[test]

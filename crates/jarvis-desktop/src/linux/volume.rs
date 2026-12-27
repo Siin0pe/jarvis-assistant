@@ -191,7 +191,7 @@ impl VolumeControl for SystemVolume {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{ChannelVolume, Level, ServerVolume, at, volume};
 
     fn channels(raw: &[u32]) -> ChannelVolume {
         let mut channels = ChannelVolume::empty();

@@ -100,7 +100,7 @@ impl fmt::Debug for Sha256Digest {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{BadDigest, Sha256Digest};
 
     const DIGEST: &str = "9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6";
 
