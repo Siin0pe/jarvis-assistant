@@ -124,7 +124,9 @@ fn separators(chars: &[char], lang: Lang) -> Vec<char> {
 }
 
 /// « 12 000 »: plain spaces group thousands after one to three digits that
-/// can start a number, not « 06 », « MP3 » or the minutes of « 10:30 ».
+/// can start a number, not « MP3 » or the minutes of « 10:30 ». The groups of
+/// a phone number (« 0 800 123 456 », « +33 612 345 678 ») stay apart, and so
+/// does a group against a capital (« 9 950X »).
 fn group_by_spaces(chars: &[char], parsed: &mut [char]) {
     let mut i = 0;
     while i < chars.len() {
@@ -133,15 +135,41 @@ fn group_by_spaces(chars: &[char], parsed: &mut [char]) {
             i += 1;
             continue;
         }
-        let inside = i.checked_sub(1).is_some_and(|before| {
-            chars[before].is_alphanumeric() || matches!(chars[before], ':' | '/' | '.' | ',')
-        });
-        let starts = first <= 3 && chars[i] != '0' && !inside;
+        let before = i.checked_sub(1).map(|before| chars[before]);
+        let inside = before
+            .is_some_and(|c| c.is_alphanumeric() || matches!(c, ':' | '/' | '.' | ','))
+            || ends_a_time_or_date(&chars[..i], first);
+        let phone = !inside && (chars[i] == '0' || before == Some('+'));
+        let starts = first <= 3 && !inside && !phone;
         i += first;
-        while starts && chars.get(i) == Some(&' ') && digits_at(chars, i + 1) == 3 {
+        if phone {
+            while chars.get(i) == Some(&' ') && digits_at(chars, i + 1) > 0 {
+                i += 1 + digits_at(chars, i + 1);
+            }
+        }
+        while starts
+            && chars.get(i) == Some(&' ')
+            && digits_at(chars, i + 1) == 3
+            && !chars.get(i + 4).is_some_and(|c| c.is_uppercase())
+        {
             parsed[i] = '\u{a0}';
             i += 4;
         }
+    }
+}
+
+/// Whether the `digits` digits after `head` are the minutes of « 14 h 30 »
+/// or the day of « 2026-12-13 ».
+fn ends_a_time_or_date(head: &[char], digits: usize) -> bool {
+    match head {
+        [.., hour, space, 'h', gap] if space.is_whitespace() && gap.is_whitespace() => {
+            digits == 2 && hour.is_ascii_digit()
+        }
+        [.., hour, 'h', gap] if gap.is_whitespace() => digits == 2 && hour.is_ascii_digit(),
+        [.., a, b, c, d, '-', e, f, '-'] => {
+            digits <= 2 && [a, b, c, d, e, f].iter().all(|c| c.is_ascii_digit())
+        }
+        _ => false,
     }
 }
 

@@ -144,6 +144,25 @@ fn a_space_between_two_numbers_stays() {
 }
 
 #[test]
+fn a_time_a_date_a_phone_number_or_a_model_name_is_not_thousands() {
+    assert_eq!(
+        fr("À 14 h 30 200 personnes."),
+        "À quatorze heures trente deux cents personnes."
+    );
+    assert_eq!(
+        fr("Le 2026-12-13 150 personnes."),
+        "Le treize décembre deux mille vingt-six cent cinquante personnes."
+    );
+    assert_eq!(
+        fr("06 123 456"),
+        "zéro six cent vingt-trois quatre cent cinquante-six"
+    );
+    assert!(!fr("0 800 123 456").contains("milli"));
+    assert!(!fr("+33 612 345 678").contains("milli"));
+    assert!(!fr("Un Ryzen 9 950X.").contains("mille"));
+}
+
+#[test]
 fn a_french_decimal_point_is_read_as_a_comma() {
     assert_eq!(
         fr("Il fait 21.5 °C."),
