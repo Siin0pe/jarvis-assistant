@@ -1,6 +1,6 @@
 //! « today » and « tomorrow » before a reminder's date.
 
-use super::*;
+use super::{Change, RemindersError, Store, at, instant, new};
 
 /// The model said « demain » of a reminder postponed by ten minutes. Before it
 /// rings, ten minutes from now would bring it forward: refused.

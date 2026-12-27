@@ -106,6 +106,7 @@ pub(crate) async fn setup_with_engine<P: Profiles + 'static>(
                 untrusted_output: true,
                 live_data: false,
                 slow: None,
+                suggestion: None,
                 label: None,
             }],
         })

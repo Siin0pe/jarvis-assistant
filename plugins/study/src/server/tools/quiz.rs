@@ -109,7 +109,7 @@ pub(super) fn quiz_score() -> Tool {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::quiz_start;
     use crate::quiz::{Question, QuizStore};
 
     #[test]

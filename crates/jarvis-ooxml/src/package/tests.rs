@@ -5,8 +5,9 @@ use std::fs;
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipWriter};
 
-use super::*;
+use super::{Error, MAX_PART_BYTES, Package};
 use crate::fixture;
+use std::io::Write as _;
 
 const PART: &str = "word/document.xml";
 

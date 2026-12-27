@@ -56,7 +56,7 @@ fn normalize(path: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::same_path;
 
     #[test]
     fn windows_paths_compare_without_case_or_separators() {

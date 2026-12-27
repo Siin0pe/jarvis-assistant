@@ -212,7 +212,7 @@ fn escape(text: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{Callout, CodeExample, Document, Part, Tone, render};
     use crate::document::{Definition, Language};
 
     fn document(parts: Vec<Part>) -> Document {

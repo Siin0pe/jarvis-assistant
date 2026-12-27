@@ -124,7 +124,7 @@ fn split_top(path: &Path) -> Option<(PathBuf, PathBuf)> {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{Path, PathBuf, split_top};
 
     #[test]
     fn the_top_folder_is_split_from_the_rest() {

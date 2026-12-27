@@ -313,7 +313,10 @@ fn line(runs: Vec<Run>, style: (f32, f32), frame: Frame, keep_with_next: bool) -
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{
+        Callout, Document, FOOTER_ROOM, Line, MARGIN, PAGE_HEIGHT, Part, Tone, WARNING, lines,
+        paginate,
+    };
     use crate::document::Language;
     use crate::render::pdf::font::encode;
 

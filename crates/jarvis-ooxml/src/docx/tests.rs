@@ -2,7 +2,7 @@
 
 use std::path::Path;
 
-use super::*;
+use super::{Block, Error, WORD_PART, read, read_pages, write};
 use crate::fixture;
 
 fn text_of_path(path: &Path) -> &str {

@@ -123,7 +123,7 @@ fn apply_one(document: &dyn Document, edit: &Edit) -> Result<String, OfficeError
 mod tests {
     use std::cell::{Cell, RefCell};
 
-    use super::*;
+    use super::{CancellationToken, Document, Edit, Format, OfficeError, apply_edit};
 
     /// A document that records what an edit asks of it.
     #[derive(Debug, Default)]

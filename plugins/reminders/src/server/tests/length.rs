@@ -1,6 +1,6 @@
 //! A length of time said in everyday words, read or refused.
 
-use super::*;
+use super::{afternoon, said};
 
 /// « Une dizaine de minutes » rang twenty minutes later, the date of the
 /// model: a length that nobody read was kept with it (JAR-526).
