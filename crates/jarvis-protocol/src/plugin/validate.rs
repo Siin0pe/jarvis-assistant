@@ -14,6 +14,7 @@ use super::interface::{
 };
 use super::manifest::{
     DuplicateKind, EngineSurface, ManifestError, PLUGIN_API, PluginManifest, PluginPermission,
+    SUGGESTION_MAX_CHARS,
 };
 use super::rules::ToolRules;
 use super::settings::SettingKind;
@@ -347,6 +348,18 @@ fn validate_engine(engine: &EngineSurface) -> Result<(), ManifestError> {
         {
             return Err(ManifestError::EmptyLabel(tool.name.clone()));
         }
+        // A suggestion the HUD shows sends the same text as typed: no blank,
+        // no truncation and no line break.
+        if let Some(suggestion) = &tool.suggestion {
+            let valid = |text: &str| {
+                !text.trim().is_empty()
+                    && text.chars().count() <= SUGGESTION_MAX_CHARS
+                    && !text.chars().any(char::is_control)
+            };
+            if !valid(&suggestion.en) || !valid(&suggestion.fr) {
+                return Err(ManifestError::BadSuggestion(tool.name.clone()));
+            }
+        }
         // What belongs to one kind of tool only (a confirmation, a wait
         // sentence) is checked by parsing the tool as the gate keeps it.
         ToolRules::check(tool)?;
@@ -463,5 +476,37 @@ mod tests {
                 ..
             })
         ));
+    }
+
+    #[test]
+    fn a_suggestion_is_a_short_phrase_in_both_languages() {
+        let valid = |en: &str, fr: &str| {
+            manifest(
+                &format!(
+                    "[engine]\ntools = [{{ name = \"x.do\", suggestion = {{ en = \"{en}\", fr = \"{fr}\" }} }}]\n"
+                ),
+                "",
+                "",
+            )
+        };
+        assert!(valid("What time is it?", "Quelle heure est-il ?").is_ok());
+        let long_en = "a".repeat(SUGGESTION_MAX_CHARS);
+        let long_fr = "é".repeat(SUGGESTION_MAX_CHARS);
+        assert!(valid(&long_en, &long_fr).is_ok());
+        let too_long_en = "a".repeat(SUGGESTION_MAX_CHARS + 1);
+        let too_long_fr = "é".repeat(SUGGESTION_MAX_CHARS + 1);
+        for (en, fr) in [
+            ("", "Quelle heure est-il ?"),
+            ("What time is it?", "   "),
+            (too_long_en.as_str(), "Quelle heure est-il ?"),
+            ("What time is it?", too_long_fr.as_str()),
+            ("What time\nis it?", "Quelle heure est-il ?"),
+            ("What time is it?", "Quelle heure\t est-il ?"),
+        ] {
+            assert!(
+                matches!(valid(en, fr), Err(ManifestError::BadSuggestion(name)) if name == "x.do"),
+                "{en:?} / {fr:?}"
+            );
+        }
     }
 }

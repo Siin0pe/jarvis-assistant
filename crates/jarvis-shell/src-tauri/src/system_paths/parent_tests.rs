@@ -42,6 +42,7 @@ fn policy(name: &str, access: ToolAccess) -> ToolPolicy {
         untrusted_output: false,
         live_data: false,
         slow: None,
+        suggestion: None,
         label: None,
     }
 }

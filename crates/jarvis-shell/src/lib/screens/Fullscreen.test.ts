@@ -12,6 +12,7 @@ import { Navigator } from "../nav/navigator.svelte";
 import { DEFAULT_SECTION } from "../nav/screen";
 import { CLOSED_KEY } from "../notices/update";
 import onboardingFixture from "../protocol/fixtures/outcomes/onboarding.get.json";
+import pluginList from "../protocol/fixtures/outcomes/plugin.list.json";
 import type { Command } from "../protocol/Command";
 import type { CommandOutcome } from "../protocol/CommandOutcome";
 import type { Event } from "../protocol/Event";
@@ -710,5 +711,134 @@ describe("the minimal view", () => {
     await settle();
     expect(sent.filter((command) => command.type === "voice.ptt")).toEqual([{ type: "voice.ptt", pressed: true }]);
     press("keyup");
+  });
+});
+
+describe("the suggestions at rest", () => {
+  const PLUGINS = pluginList as unknown as CommandOutcome;
+  const PERMISSIONS: CommandOutcome = {
+    status: "permission_settings",
+    settings: { revision: 0, rules: [], protectedFolders: [], forbiddenFolders: [] },
+    dataFolder: "C:\\Users\\me\\AppData\\Local\\Jarvis",
+  };
+  const CONNECTIONS: CommandOutcome = { status: "connections", connections: [] };
+
+  function restStore(language: "fr" | "en" = "fr", minimal = false): HudStore {
+    const store = new HudStore({ now: () => 0 });
+    const snapshot = startSnapshot();
+    const settings = {
+      ...snapshot.status.settings,
+      language,
+      display: { ...snapshot.status.settings.display, minimalView: minimal },
+    };
+    store.reload({
+      ...snapshot,
+      status: { ...snapshot.status, listen: "idle", speaking: false, model: { state: "ready" }, settings },
+    });
+    return store;
+  }
+
+  function suggestionsSend(sent: Command[] = []): Send {
+    return async (command) => {
+      sent.push(command);
+      if (command.type === "plugin.list") return PLUGINS;
+      if (command.type === "connection.list") return CONNECTIONS;
+      if (command.type === "permission.settings") return PERMISSIONS;
+      if (command.type === "turn.submit") return { status: "accepted" };
+      return noPlugins();
+    };
+  }
+
+  const buttonNames = (root: HTMLElement) =>
+    [...root.querySelectorAll(".suggestions button")].map((b) => b.textContent?.trim());
+
+  it("shows at rest and paused, and hides during a response, in minimal view and without a ready model", async () => {
+    const store = restStore("fr");
+    const root = render(Fullscreen, { nav: navigator(), store, send: suggestionsSend() });
+    await vi.waitFor(() =>
+      expect(buttonNames(root)).toEqual([
+        "Cherche les dernières nouvelles",
+        "Quels sont mes rappels ?",
+        "Quelles sont mes notes ?",
+      ]),
+    );
+
+    const receive = (seq: number, event: Event, turnId: string | null = null) => {
+      store.receive({ seq, tsMs: seq, turnId, event });
+      flushSync();
+    };
+    receive(1, { type: "listen.state", state: "active" });
+    expect(root.querySelector(".suggestions")).toBeNull();
+    receive(2, { type: "listen.state", state: "paused" });
+    expect(root.querySelector(".suggestions")).not.toBeNull();
+    receive(3, { type: "speech.state", speaking: true });
+    expect(root.querySelector(".suggestions")).toBeNull();
+    receive(4, { type: "speech.state", speaking: false });
+    expect(root.querySelector(".suggestions")).not.toBeNull();
+    receive(5, { type: "model.health", health: { state: "starting" } });
+    expect(root.querySelector(".suggestions")).toBeNull();
+    receive(6, { type: "model.health", health: { state: "ready" } });
+    expect(root.querySelector(".suggestions")).not.toBeNull();
+
+    receive(7, { type: "turn.started", input: { source: "text", text: "Quelle heure est-il ?" } }, "t1");
+    receive(8, { type: "turn.delta", text: "Il est midi." }, "t1");
+    expect(root.querySelector(".suggestions")).toBeNull();
+    receive(9, { type: "turn.ended", status: "done", latency: { firstTokenMs: null, firstWordMs: null, totalMs: 100 }, error: null }, "t1");
+    // The last answer stays shown at rest, under the row.
+    expect(root.querySelector(".suggestions")).not.toBeNull();
+    expect(find(root, ".answer").textContent).toContain("Il est midi.");
+  });
+
+  it("hides the row in the minimal view", async () => {
+    const root = render(Fullscreen, { nav: navigator(), store: restStore("fr", true), send: suggestionsSend() });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    flushSync();
+    expect(root.querySelector(".suggestions")).toBeNull();
+  });
+
+  it("speaks the settings' language", async () => {
+    const root = render(Fullscreen, { nav: navigator(), store: restStore("en"), send: suggestionsSend() });
+    await vi.waitFor(() =>
+      expect(buttonNames(root)).toEqual(["Search the latest news", "What are my reminders?", "List my notes"]),
+    );
+  });
+
+  it("sends the visible phrase on a click and gives the focus back to the title once the row goes", async () => {
+    const store = restStore("fr");
+    const sent: Command[] = [];
+    const root = render(Fullscreen, { nav: navigator(), store, send: suggestionsSend(sent) });
+    await vi.waitFor(() => expect(root.querySelector(".suggestions button")).not.toBeNull());
+    flushSync();
+    const button = find<HTMLButtonElement>(root, ".suggestions button");
+    button.focus();
+    button.click();
+    await vi.waitFor(() => expect(button.getAttribute("aria-disabled")).toBeNull());
+    expect(sent.filter((command) => command.type === "turn.submit")).toEqual([
+      { type: "turn.submit", text: "Cherche les dernières nouvelles" },
+    ]);
+
+    store.receive({
+      seq: 1,
+      tsMs: 1,
+      turnId: "t1",
+      event: { type: "turn.started", input: { source: "text", text: "Cherche les dernières nouvelles" } },
+    });
+    flushSync();
+    expect(root.querySelector(".suggestions")).toBeNull();
+    await vi.waitFor(() => expect(document.activeElement).toBe(find(root, "h1")));
+  });
+
+  it("does not start push to talk with Space on a suggestion button", async () => {
+    const store = restStore("fr");
+    const sent: Command[] = [];
+    const root = render(Fullscreen, { nav: navigator(), store, send: suggestionsSend(sent) });
+    await vi.waitFor(() => expect(root.querySelector(".suggestions button")).not.toBeNull());
+    flushSync();
+    const button = find<HTMLButtonElement>(root, ".suggestions button");
+    button.focus();
+    button.dispatchEvent(new KeyboardEvent("keydown", { key: " ", bubbles: true, cancelable: true }));
+    button.dispatchEvent(new KeyboardEvent("keyup", { key: " ", bubbles: true }));
+    flushSync();
+    expect(sent.filter((command) => command.type === "voice.ptt")).toEqual([]);
   });
 });
