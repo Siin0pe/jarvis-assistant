@@ -437,3 +437,49 @@ fn a_sentence_ending_on_a_quote_or_a_unit_is_cut_off() {
         ),
     ]);
 }
+
+#[test]
+fn a_call_whose_next_word_looks_like_a_sentence_about_him_is_heard() {
+    check(&[
+        (
+            "Jarvis s'il te plaît mets un minuteur.",
+            call("s'il te plaît mets un minuteur"),
+        ),
+        (
+            "Jarvis s'il vous plaît, la météo.",
+            call("s'il vous plaît, la météo"),
+        ),
+        (
+            "Jarvis n'oublie pas d'appeler Paul.",
+            call("n'oublie pas d'appeler Paul"),
+        ),
+        ("Jarvis ne dis rien.", call("ne dis rien")),
+        ("Jarvis m'entends-tu ?", call("m'entends-tu ?")),
+        ("Jarvis m'entends ?", call("m'entends ?")),
+        ("Jarvis m'as-tu compris ?", call("m'as-tu compris ?")),
+        (
+            "Jarvis à midi rappelle-moi le pain.",
+            call("à midi rappelle-moi le pain"),
+        ),
+        // The same « à », its accent written apart.
+        (
+            "Jarvis a\u{300} midi rappelle-moi le pain.",
+            call("a\u{300} midi rappelle-moi le pain"),
+        ),
+    ]);
+}
+
+#[test]
+fn a_sentence_about_him_stays_a_mention_with_the_same_first_word() {
+    check(&[
+        ("Jarvis a dit n'importe quoi.", Addressing::Mention),
+        ("Jarvis A dit oui.", Addressing::Mention),
+        ("Jarvis s'est trompé.", Addressing::Mention),
+        ("Jarvis s'il est allumé répond.", Addressing::Mention),
+        ("Jarvis n'a rien compris.", Addressing::Mention),
+        ("Jarvis ne lance plus rien.", Addressing::Mention),
+        ("Jarvis m'a répondu.", Addressing::Mention),
+        ("Jarvis m'entend mal.", Addressing::Mention),
+        ("Jarvis m'a-t-il entendu ?", Addressing::Mention),
+    ]);
+}

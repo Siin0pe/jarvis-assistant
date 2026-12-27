@@ -18,8 +18,9 @@ mod lexicon;
 
 use jarvis_protocol::spoken_name::{is_spoken_name, sounds_like_name};
 use lexicon::{
-    AFTER_MENTION, AUXILIARIES, BEFORE_MENTION, GLUED, GREETINGS, HEARD_ALONE_ONSETS, HEARD_ONSETS,
-    HYPHENATED_SUBJECTS, INTERJECTIONS, INVERTED_SUBJECTS, REQUEST_OPENERS, YOU,
+    ADDRESSED_SUBJECTS, AFTER_MENTION, AUXILIARIES, BEFORE_MENTION, GLUED, GREETINGS,
+    HEARD_ALONE_ONSETS, HEARD_ONSETS, HEARD_YOU, HYPHENATED_SUBJECTS, INTERJECTIONS,
+    INVERTED_SUBJECTS, NEGATED_ORDERS, REQUEST_OPENERS, YOU,
 };
 use unicode_normalization::char::is_combining_mark;
 
@@ -133,8 +134,11 @@ fn classify(text: &str, words: &[Word], ends: &[usize], at: usize) -> Addressing
     let asks = text[name.end..stop].trim_end().ends_with('?');
     let inverted = at_head && inverted_question(text, &after_words, asks);
     // « Jarvis a dit… », unless the sentence speaks to someone.
-    let about_him =
-        !punctuation_after && !inverted && !you && next.is_some_and(|w| AFTER_MENTION.contains(&w));
+    let about_him = !punctuation_after
+        && !inverted
+        && !you
+        && next.is_some_and(|w| AFTER_MENTION.contains(&w))
+        && !speaks_to_him(text, &after_words);
     // « Est-ce que Jarvis… »: this « que » is not « ce que Jarvis dit ».
     let keys: Vec<&str> = before_words.iter().map(|w| w.key.as_str()).collect();
     let est_ce_que = keys.ends_with(&["est", "ce", "que"]);
@@ -234,6 +238,38 @@ fn inverted_question(text: &str, after_words: &[&Word], asks: bool) -> bool {
         AFTER_MENTION.contains(&verb.key.as_str()) && text[verb.end..subject.start].contains('-')
     } else {
         AUXILIARIES.contains(&verb.key.as_str()) && (asks || INVERTED_SUBJECTS.contains(&key))
+    }
+}
+
+/// Whether the words after the name, though the first is one of
+/// [`AFTER_MENTION`], still speak to Jarvis: « à midi… », « s'il te
+/// plaît… », « n'oublie pas… », « m'entends-tu ? ».
+fn speaks_to_him(text: &str, after_words: &[&Word]) -> bool {
+    let [first, rest @ ..] = after_words else {
+        return false;
+    };
+    // « à » folds to the verb « a »: only its accent tells them apart.
+    if first.key == "a" {
+        return !text[first.start..first.end].eq_ignore_ascii_case("a");
+    }
+    let [verb, rest @ ..] = rest else {
+        return false;
+    };
+    match first.key.as_str() {
+        "s" => {
+            verb.key == "il"
+                && matches!(rest, [you, please, ..]
+                    if matches!(you.key.as_str(), "te" | "vous") && please.key == "plait")
+        }
+        "n" | "ne" => NEGATED_ORDERS.contains(&verb.key.as_str()),
+        "m" => {
+            HEARD_YOU.contains(&verb.key.as_str())
+                || rest.first().is_some_and(|subject| {
+                    ADDRESSED_SUBJECTS.contains(&subject.key.as_str())
+                        && text[verb.end..subject.start].contains('-')
+                })
+        }
+        _ => false,
     }
 }
 
