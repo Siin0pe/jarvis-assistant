@@ -19,7 +19,7 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0012](ADR-0012-local-storage.md) | Local storage: `%LOCALAPPDATA%`, SQLite history, TOML configuration, Credential Manager | Accepted, Linux and macOS folder and secrets in 0014 |
 | [0013](ADR-0013-model-server-supervision.md) | Model server supervision: `jarvis-model`, API key per launch, restart rules, job object | Accepted, `unsafe` job object code superseded by 0017; Linux and macOS kill guarantee in 0020; output logged in part by 0088 |
 | [0014](ADR-0014-windows-linux-macos.md) | Jarvis runs on Windows, Linux and macOS; CI multi-OS and dev bundles | Accepted, llama-server process state of the port superseded by 0020; macOS out of CI by 0069 |
-| [0015](ADR-0015-agent-loop-ports-and-guards.md) | Agent loop: chat contract in `jarvis-protocol`, ports for tools and gate, guard rules | Accepted, unreadable skills rule extended by 0018 |
+| [0015](ADR-0015-agent-loop-ports-and-guards.md) | Agent loop: chat contract in `jarvis-protocol`, ports for tools and gate, guard rules | Accepted, unreadable skills rule extended by 0018, "one at a time" of point 3 superseded by [0168](ADR-0168-parallel-adjacent-reads-in-a-plan.md) |
 | [0016](ADR-0016-orchestrator-and-event-bus.md) | Orchestrator and event bus: one turn at a time, lossless bus, voice without Markdown | Accepted, `std` mutex superseded by 0018, points 2 and 3 superseded by 0165 |
 | [0017](ADR-0017-reuse-libraries-for-sse-and-processes.md) | `sse-stream` for the chat stream, `process-wrap` for llama-server's process and job object | Accepted |
 | [0018](ADR-0018-profile-manager.md) | Profile manager: `ProfileStore` port, switch in the background, fallback with a spoken notice | Accepted |
@@ -163,6 +163,7 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0165](ADR-0165-non-blocking-turn-interruption.md) | The core closes an interrupted turn itself under the session lock, drops its card, keeps its voice silenced by turn id (`stop_turn`), filters late writes/measures/listening ends by turn id, and lets the old task drain in a `TaskTracker` awaited on profile/session changes, updates and shutdown | Proposed, supersedes points 2 and 3 of 0016 |
 | [0166](ADR-0166-answer-written-by-a-plugin.md) | A built-in plugin may write the answer to the user: Jarvis says it as it is once the model calls nothing more, and the model goes on from it; the reminders first | Proposed |
 | [0167](ADR-0167-request-suggestions-at-rest.md) | Request suggestions at rest on the full screen: a tool's `suggestion` in its manifest, two HUD phrases for connected accounts, three at most, only what works now | Proposed |
+| [0168](ADR-0168-parallel-adjacent-reads-in-a-plan.md) | Adjacent allowed reads of a plan (`PlanGate::changes_nothing`) run together in the turn's task while changes, core tools, unknown effects and refused calls stay one at a time as barriers; results and `untrusted_sources` keep call order, and `EngineEvent::ToolSlow` carries `call_id` | Proposed, supersedes the "one at a time" rule of point 3 of 0015 |
 
 ## Template
 

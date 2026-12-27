@@ -29,6 +29,7 @@ impl Browser for SystemBrowser {
 /// Opens `url` with `browser` off the async threads: it starts a process.
 pub(super) async fn open(browser: &Arc<dyn Browser>, url: &str) -> Result<(), ConnectError> {
     let browser = Arc::clone(browser);
+    // A copy: one caller lends a URL its sign-in session keeps.
     let url = url.to_owned();
     let opened = tokio::task::spawn_blocking(move || browser.open(&url)).await;
     let detail = match opened {

@@ -329,6 +329,44 @@ async fn searches_in_a_row_are_spaced_by_the_pace() {
 }
 
 #[tokio::test]
+async fn two_concurrent_searches_keep_the_default_two_second_pace() {
+    let arrivals = Arc::new(parking_lot::Mutex::new(Vec::new()));
+    let recorded = Arc::clone(&arrivals);
+    let server = FakeServer::start(move |_request| {
+        recorded.lock().push(Instant::now());
+        Response::html(RESULTS)
+    })
+    .await;
+    let mut config = Config::duckduckgo().expect("the default configuration");
+    let default_interval = config.search_interval;
+    assert_eq!(default_interval, Duration::from_secs(2));
+    config.search_endpoint = Url::parse(&server.url("/html/")).expect("the fake address");
+    config.fallback_endpoint = Url::parse(&server.url("/w/api.php")).expect("the fake address");
+    config = config.with_private_addresses_for_tests();
+    let engine = WebSearch::new(config).expect("the client builds");
+
+    let started = Instant::now();
+    let (first, second) = tokio::join!(engine.search("rust"), engine.search("tauri"));
+    first.expect("first search succeeds");
+    second.expect("second search succeeds");
+
+    let times = arrivals.lock().clone();
+    assert_eq!(times.len(), 2);
+    // The second slot cannot leave until `default_interval` after the first,
+    // which started at or after `started`.
+    assert!(
+        started.elapsed() >= default_interval,
+        "elapsed {:?} < {default_interval:?}",
+        started.elapsed()
+    );
+    assert!(
+        times[1].duration_since(started) >= default_interval,
+        "second request arrived at {:?} < {default_interval:?}",
+        times[1].duration_since(started)
+    );
+}
+
+#[tokio::test]
 async fn a_search_without_results_is_not_a_failure() {
     let empty = r#"<html><body><div class="no-results">No results.</div></body></html>"#;
     let server = FakeServer::start(move |_request| Response::html(empty)).await;

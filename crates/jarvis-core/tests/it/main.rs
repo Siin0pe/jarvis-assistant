@@ -21,6 +21,7 @@ mod agent_link_account;
 mod agent_loop;
 mod agent_mail_claims;
 mod agent_many_tools;
+mod agent_parallel_reads;
 mod agent_quiet;
 mod agent_read_only_claims;
 mod agent_refused;
