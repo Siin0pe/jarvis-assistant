@@ -8,6 +8,7 @@ use crate::support::time;
 use asked::{Asked, ended, plan, said_around, said_at, said_during, said_earlier};
 use jarvis_protocol::{
     Command, CoreSettings, EngineEvent, Event, EventEnvelope, Lang, Timestamp, TurnId, VoiceEvent,
+    VoiceLink,
 };
 use support::{NOW_MS, said};
 use time::after;
@@ -447,6 +448,26 @@ async fn another_speech_ends_beside_a_question_without_an_end() {
         turn_id: turn_id.clone(),
     })
     .await;
+    s.hears(VoiceEvent::TtsEnded { turn_id }).await;
+    assert!(silent(&s.seen()));
+}
+
+/// A turn interrupted while its question waits: its task may only now hand
+/// the question over, which the voice keeps silent (ADR-0165), and the end of
+/// the turn's words is heard as one.
+#[tokio::test(start_paused = true)]
+async fn an_interrupted_turn_asks_nothing_more() {
+    let mut s = Asked::start(true).await;
+    let (turn_id, question) = (s.turn_id.clone(), s.question());
+    s.hears(VoiceEvent::TtsStarted {
+        turn_id: turn_id.clone(),
+    })
+    .await;
+    s.orchestrator.interrupt(&turn_id).await.unwrap();
+    let late = s.voice.speak("Je le fais ?".into(), question, Lang::Fr);
+    late.await.unwrap();
+    assert_eq!(s.voice.spoken().len(), 1);
+    s.seen();
     s.hears(VoiceEvent::TtsEnded { turn_id }).await;
     assert!(silent(&s.seen()));
 }

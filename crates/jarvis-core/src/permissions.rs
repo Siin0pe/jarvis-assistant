@@ -450,4 +450,8 @@ impl Cards for PermissionGate {
     fn pending(&self) -> Vec<PermissionRequest> {
         self.inner.open.pending()
     }
+
+    fn close_turn(&self, turn_id: &TurnId) {
+        self.inner.open.close_turn(turn_id);
+    }
 }

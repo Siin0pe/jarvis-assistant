@@ -11,8 +11,8 @@ use std::time::Duration;
 use futures::StreamExt;
 use futures::stream::BoxStream;
 use jarvis_protocol::{
-    EngineEvent, Event, EventEnvelope, Lang, Millis, NoticeLevel, ToolCall, ToolCallId, ToolResult,
-    TurnStatus, VoiceLink,
+    EngineEvent, Event, EventEnvelope, Lang, Millis, ToolCall, ToolCallId, ToolResult, TurnStatus,
+    VoiceLink,
 };
 use tokio::sync::broadcast::{self, error::RecvError};
 use tokio::task::JoinHandle;
@@ -55,6 +55,8 @@ pub(super) type Seen = broadcast::Receiver<EventEnvelope>;
 
 /// What woke the relay up.
 enum Wake {
+    /// The turn was cancelled (interruption, replacement, or orchestrator drop).
+    Cancelled,
     /// The engine's next event; `None` when its stream ended.
     Engine(Option<EngineEvent>),
     /// The next announcement of the wait is due.
@@ -70,7 +72,6 @@ struct TurnText {
     names: ShownNames,
     answer: AnswerText,
     sentences: SentenceSplitter,
-    first_token_ms: Option<Millis>,
 }
 
 impl TurnText {
@@ -120,7 +121,6 @@ impl Relay {
                         voice.end_turn(log.turn_id.clone()).await;
                         log.end(
                             TurnStatus::Failed,
-                            None,
                             Some("the turn stopped on an internal error".to_owned()),
                             None,
                         )
@@ -143,7 +143,6 @@ impl Relay {
             names: ShownNames::new(names),
             answer: AnswerText::default(),
             sentences: SentenceSplitter::new(),
-            first_token_ms: None,
         };
         let mut wait = WaitAnnouncer::new(self.started);
         // The spoken wait announcement on screen and in the voice queue,
@@ -159,6 +158,20 @@ impl Relay {
                 .wake(&mut stream, &wait, timer.as_mut(), &mut seen)
                 .await
             {
+                Wake::Cancelled => {
+                    self.dismiss_wait(&mut wait_notice);
+                    drop(seen);
+                    // Closes the turn when cancelled without `Orchestrator::stop`
+                    // (e.g. orchestrator dropped); a no-op if already closed.
+                    self.log.end(TurnStatus::Interrupted, None, None).await;
+                    // Drain the engine without writing or publishing anything more.
+                    while let Some(event) = stream.next().await {
+                        if let EngineEvent::ToolUse(call) | EngineEvent::ToolRefused(call) = event {
+                            self.log.called_late(&call);
+                        }
+                    }
+                    return;
+                }
                 Wake::Engine(Some(event)) => event,
                 Wake::Engine(None) => break,
                 Wake::Due => {
@@ -195,15 +208,18 @@ impl Relay {
             }
         }
         // The engine broke its contract: the stream ended without `Done`.
-        let piece = text.names.flush();
-        self.write(&mut text, piece, &mut speech, &mut wait, &mut wait_notice)
-            .await;
-        self.dismiss_wait(&mut wait_notice);
-        speech.end(&self.log).await;
+        if self.cancel.is_cancelled() {
+            self.dismiss_wait(&mut wait_notice);
+        } else {
+            let piece = text.names.flush();
+            self.write(&mut text, piece, &mut speech, &mut wait, &mut wait_notice)
+                .await;
+            self.dismiss_wait(&mut wait_notice);
+            speech.end(&self.log).await;
+        }
         self.log
             .end(
                 TurnStatus::Failed,
-                text.first_token_ms,
                 Some("the engine stopped without ending the turn".to_owned()),
                 None,
             )
@@ -244,7 +260,7 @@ impl Relay {
         let log = &self.log;
         match event {
             EngineEvent::TextDelta(_) => {}
-            EngineEvent::Speed(speed) => log.shared.lock().timed(speed),
+            EngineEvent::Speed(speed) => log.shared.lock().timed(&log.turn_id, speed),
             EngineEvent::ToolSlow(slow_text) => {
                 if wait_notice.is_none() {
                     *wait_notice = self
@@ -255,7 +271,9 @@ impl Relay {
             EngineEvent::ToolAwaitsUser(awaited) => {
                 wait.hush();
                 self.dismiss_wait(wait_notice);
-                *wait_notice = Some(PendingWait::shown(log, awaited, last_call.take()));
+                if !self.cancel.is_cancelled() {
+                    *wait_notice = PendingWait::shown(log, awaited, last_call.take());
+                }
             }
             EngineEvent::ToolUse(call) => {
                 // Kept to dismiss a ToolSlow notice on ToolResult; `call` moves into `on_tool_use`.
@@ -267,6 +285,9 @@ impl Relay {
                 text.answer.acted();
                 // Kept in the turn so the history and a snapshot show it
                 // refused; it never started, so no `tool.call`.
+                if self.cancel.is_cancelled() {
+                    log.called_late(&call);
+                }
                 log.shared.lock().record_call(&log.turn_id, call);
             }
             EngineEvent::ToolProgress {
@@ -274,12 +295,14 @@ impl Relay {
                 message,
                 progress,
                 total,
-            } => log.publish(Event::ToolProgress {
-                call_id,
-                message,
-                progress,
-                total,
-            }),
+            } => {
+                log.publish_if_open(Event::ToolProgress {
+                    call_id,
+                    message,
+                    progress,
+                    total,
+                });
+            }
             EngineEvent::ToolResult { result, duration } => {
                 if wait_notice
                     .as_ref()
@@ -295,17 +318,22 @@ impl Relay {
                 usage,
             } => {
                 self.dismiss_wait(wait_notice);
-                // An interrupted answer stops where it is: its last words
-                // are not spoken.
-                if status != TurnStatus::Interrupted
-                    && let Some(rest) = text.sentences.flush_lines()
-                {
-                    speech
-                        .speak(&self.log, &self.cancel, &rest, text.answer.length())
-                        .await;
+                if !self.cancel.is_cancelled() {
+                    // An interrupted answer stops where it is: its last words
+                    // are not spoken.
+                    if status != TurnStatus::Interrupted
+                        && let Some(rest) = text.sentences.flush_lines()
+                    {
+                        speech
+                            .speak(&self.log, &self.cancel, &rest, text.answer.length())
+                            .await;
+                    }
                 }
+                // Cancelled or not: a stop may lose the race to close a turn
+                // that ends `done`, and the HUD then needs to be told what
+                // the voice reads of it. Nothing is published once closed.
                 speech.end(&self.log).await;
-                log.end(status, text.first_token_ms, error, usage).await;
+                log.end(status, error, usage).await;
                 return true;
             }
         }
@@ -323,7 +351,12 @@ impl Relay {
         wait: &mut WaitAnnouncer,
         wait_notice: &mut Option<PendingWait>,
     ) {
+        if self.cancel.is_cancelled() {
+            return;
+        }
         if piece.is_empty() {
+            self.log
+                .hold(text.answer.clone().text(text.names.waiting()));
             return;
         }
         let piece = text.answer.text(piece);
@@ -335,7 +368,10 @@ impl Relay {
             .answer
             .length()
             .saturating_sub(utf16_len(text.sentences.pending()));
-        self.log.delta(piece, &mut text.first_token_ms);
+        let held = text.answer.clone().text(text.names.waiting());
+        if !self.log.delta(piece, held) {
+            return;
+        }
         for sentence in ready {
             speech.speak(&self.log, &self.cancel, &sentence, end).await;
         }
@@ -346,15 +382,23 @@ impl Relay {
     /// end with its phrase, and `turn.stop` cuts the voice as « stop » does.
     async fn on_tool_use(&self, wait: &mut WaitAnnouncer, call: ToolCall) {
         let log = &self.log;
+        if self.cancel.is_cancelled() {
+            log.called_late(&call);
+            return;
+        }
         self.show_working(wait);
-        let view = ui_show::is_ui_show(&call).then(|| ui_show::view(&call));
-        let quiet = quiet_tool::quiet(&call);
-        log.shared.lock().record_call(&log.turn_id, call.clone());
-        log.publish(Event::ToolCall { call });
         // A bad view (`Some(Err(_))`) opens nothing: the loop's result
         // already tells the model why.
-        if let Some(Ok(view)) = view {
-            log.publish(Event::UiShow { view });
+        let view = ui_show::is_ui_show(&call)
+            .then(|| ui_show::view(&call))
+            .and_then(Result::ok);
+        let quiet = quiet_tool::quiet(&call);
+        if !log.record_call_and_publish(call.clone(), view) {
+            log.called_late(&call);
+            return;
+        }
+        if self.cancel.is_cancelled() {
+            return;
         }
         match quiet {
             Some(Quiet::Pause) => {
@@ -367,20 +411,15 @@ impl Relay {
 
     /// Records a call's result and publishes it with how long the tool ran.
     fn on_tool_result(&self, result: ToolResult, duration: Option<Duration>) {
-        let log = &self.log;
-        log.shared
-            .lock()
-            .record_result(&log.turn_id, result.clone());
-        log.publish(Event::ToolResult {
-            result,
-            duration_ms: duration.map(jarvis_protocol::Millis::of),
-        });
+        self.log
+            .record_result_and_publish(result, duration.map(Millis::of));
     }
 
-    /// Waits for the engine's next event, a plan on the bus or the next
-    /// announcement of the wait, in that order when several are ready: an
-    /// event that came with a deadline wins, and a plan already published
-    /// turns the spoken announcement off before it is due.
+    /// Waits for cancellation, the engine's next event, a plan on the bus or
+    /// the next announcement of the wait, in that order when several are
+    /// ready: a cancellation stops writing at once, an event that came with a
+    /// deadline wins, and a plan already published turns the spoken
+    /// announcement off before it is due.
     async fn wake(
         &self,
         stream: &mut BoxStream<'static, EngineEvent>,
@@ -396,6 +435,7 @@ impl Relay {
         }
         tokio::select! {
             biased;
+            () = self.cancel.cancelled() => Wake::Cancelled,
             event = stream.next() => Wake::Engine(event),
             envelope = seen.recv() => Wake::Seen(envelope),
             () = timer, if due.is_some() => Wake::Due,
@@ -406,7 +446,7 @@ impl Relay {
     /// already or the turn was cancelled.
     fn show_working(&self, wait: &mut WaitAnnouncer) {
         if wait.working() && !self.cancel.is_cancelled() {
-            self.log.publish(Event::TurnWorking);
+            self.log.publish_if_open(Event::TurnWorking);
         }
     }
 
@@ -427,12 +467,7 @@ impl Relay {
         }
         let delivery = Delivery::as_answers(self.log.shared.lock().config.settings.voice_output);
         tracing::debug!(turn_id = %self.log.turn_id.as_str(), "the wait is announced");
-        let notice = self.log.bus.notify_turn(
-            Some(self.log.turn_id.clone()),
-            NoticeLevel::Info,
-            text.to_owned(),
-            delivery,
-        );
+        let notice = self.log.notify_wait(text.to_owned(), delivery)?;
         let still_relevant = CancellationToken::new();
         // Shared handle: PendingWait cancels it when the step moves on; the speaker polls it.
         speech
@@ -450,7 +485,7 @@ impl Relay {
     fn dismiss_wait(&self, wait_notice: &mut Option<PendingWait>) {
         if let Some(pending) = wait_notice.take() {
             // Its guard, dropped with it, cancels the announcement.
-            self.log.publish(Event::NoticeClosed { id: pending.notice });
+            self.log.close_wait(pending.notice);
         }
     }
 
@@ -469,7 +504,9 @@ impl Relay {
     ) {
         match seen {
             Ok(envelope) => {
-                if let Event::ToolPlan { plan } = &envelope.event
+                if !self.cancel.is_cancelled()
+                    && self.log.is_open()
+                    && let Event::ToolPlan { plan } = &envelope.event
                     && envelope.turn_id.as_ref() == Some(&self.log.turn_id)
                 {
                     if plan.asks_validation() {
@@ -486,6 +523,10 @@ impl Relay {
                         // the end of its speech opens the window.
                         if !speech.ask(&self.log, &self.cancel, plan).await {
                             self.log.listen.on_question().await;
+                            // Interrupted meanwhile: the turn asks nothing.
+                            if self.cancel.is_cancelled() {
+                                self.log.listen.on_question_answered().await;
+                            }
                         }
                     }
                 } else if matches!(envelope.event, Event::PermissionDecision { .. })

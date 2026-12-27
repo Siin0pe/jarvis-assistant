@@ -75,11 +75,16 @@ impl TurnSpeech {
         }
         let text = spoken_question::question(&plan.announcement, self.lang);
         let speech_id = TurnId::new(Uuid::now_v7().to_string());
-        // Ahead of the voice, whose `tts.started` may come at once.
-        log.shared
-            .lock()
-            .said
-            .asks(&log.turn_id, &plan.id, &speech_id);
+        {
+            let mut shared = log.shared.lock();
+            // Cancelled before `Orchestrator::stop` takes the question under
+            // this lock: it is silenced there, or never asked (ADR-0165).
+            if cancel.is_cancelled() || !shared.is_open(&log.turn_id) {
+                return false;
+            }
+            // Ahead of the voice, whose `tts.started` may come at once.
+            shared.said.asks(&log.turn_id, &plan.id, &speech_id);
+        }
         if !self.voice_failed
             && let Err(error) = self.voice.speak(text, speech_id.clone(), self.lang).await
         {
@@ -125,34 +130,40 @@ impl TurnSpeech {
             self.voice.end_turn(log.turn_id.clone()).await;
             return;
         }
-        let voice_on = log.shared.lock().config.settings.voice_output;
-        if voice_on && !self.voice_failed {
+        let shared = log.shared.lock();
+        if shared.is_open(&log.turn_id) && shared.config.settings.voice_output && !self.voice_failed
+        {
             log.publish(Event::SpeechSentence { end: None });
         }
     }
 
-    /// Whether a sentence of this turn may be spoken: the turn goes on, the
-    /// voice is on, and it has not refused a sentence already.
+    /// Whether a sentence of this turn may be spoken: the turn is still open
+    /// and uncancelled, the voice is on, and it has not refused a sentence
+    /// already.
     fn can_speak(&self, log: &TurnLog, cancel: &CancellationToken) -> bool {
-        !cancel.is_cancelled()
-            && !self.voice_failed
-            && log.shared.lock().config.settings.voice_output
+        if cancel.is_cancelled() || self.voice_failed {
+            return false;
+        }
+        let shared = log.shared.lock();
+        shared.is_open(&log.turn_id) && shared.config.settings.voice_output
     }
 
     /// Hands one sentence to the voice, recorded first with where it ends in
     /// the answer, so its `tts.sentence` finds it. A voice failure is logged
     /// once: the rest of the turn goes on in text, the HUD showing it as it
-    /// comes.
+    /// comes. Returns whether the voice took the sentence.
     async fn say(
         &mut self,
         log: &TurnLog,
         text: String,
         end: u32,
         still_relevant: Option<CancellationToken>,
-    ) {
+    ) -> bool {
         let turn_id = &log.turn_id;
         self.reached = self.reached.max(end);
-        log.shared.lock().said.takes(turn_id, self.reached);
+        if !log.shared.lock().said(turn_id, self.reached) {
+            return false;
+        }
         let outcome = match still_relevant {
             Some(token) => {
                 self.voice
@@ -162,8 +173,14 @@ impl TurnSpeech {
             None => self.voice.speak(text, turn_id.clone(), self.lang).await,
         };
         match outcome {
-            Ok(()) => self.spoke = true,
-            Err(error) => self.refused(log, &error),
+            Ok(()) => {
+                self.spoke = true;
+                true
+            }
+            Err(error) => {
+                self.refused(log, &error);
+                false
+            }
         }
     }
 
@@ -175,6 +192,6 @@ impl TurnSpeech {
             %error,
             "cannot speak: the rest of the answer is only shown"
         );
-        log.publish(Event::SpeechSentence { end: None });
+        log.publish_if_open(Event::SpeechSentence { end: None });
     }
 }

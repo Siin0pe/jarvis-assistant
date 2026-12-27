@@ -134,6 +134,7 @@ impl VoiceLink for DeafVoice {
     }
     async fn end_turn(&self, _turn_id: jarvis_protocol::TurnId) {}
     async fn stop(&self) {}
+    async fn stop_turn(&self, _turn_id: jarvis_protocol::TurnId) {}
     async fn set_mode(
         &self,
         _mode: jarvis_protocol::VoiceMode,
@@ -259,7 +260,7 @@ async fn a_question_opens_no_window_while_the_microphone_is_closed() {
         let (listen, _voice, _events) = controller();
         listen.set_hands_free(hands_free).await;
         listen.press_key().await;
-        listen.on_turn_started().await;
+        listen.on_turn_started(TurnId::new("t1")).await;
         let press = listen.release_key().await;
         listen.voice_released(press).await;
         assert_eq!(listen.state(), Active, "the turn runs");
@@ -285,7 +286,9 @@ async fn a_delay_past_instant_range_does_not_panic_and_session_end_still_closes(
         });
         assert_eq!(listen.wake(WakeSource::Shortcut).await, Active);
         assert!(listen.hears_requests());
-        listen.on_turn_ended().await;
+        let turn = TurnId::new("t1");
+        listen.on_turn_started(turn.clone()).await;
+        listen.on_turn_ended(&turn).await;
         assert!(listen.hears_requests());
 
         tokio::time::advance(SESSION_END + std::time::Duration::from_millis(1)).await;

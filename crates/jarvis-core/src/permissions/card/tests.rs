@@ -426,3 +426,50 @@ async fn a_card_that_adds_a_connection_takes_only_a_no_by_voice() {
     );
     assert_eq!(waiting.await.unwrap().unwrap().decision, UserDecision::Deny);
 }
+
+#[tokio::test]
+async fn a_cancelled_turn_opens_no_late_card() {
+    let cards = Arc::new(OpenCards::default());
+    let bus = EventBus::new();
+    let mut events = bus.subscribe();
+    let cancel = CancellationToken::new();
+    cancel.cancel();
+
+    let answer = cards
+        .ask(&bus, &TurnId::new("t1"), &plan(), Vec::new(), &cancel)
+        .await;
+    assert!(answer.is_none());
+    assert_eq!(cards.pending(), [] as [PermissionRequest; 0]);
+    assert!(events.try_recv().is_err(), "no PermissionRequest published");
+}
+
+#[tokio::test]
+async fn closing_a_turn_drops_its_open_card() {
+    let cards = Arc::new(OpenCards::default());
+    let bus = EventBus::new();
+    let mut events = bus.subscribe();
+    let plan = plan();
+    let turn = TurnId::new("t1");
+    let waiting = opened(&cards, &bus, &plan, &turn);
+    while !matches!(
+        events.recv().await.unwrap().event,
+        Event::PermissionRequest { .. }
+    ) {}
+    assert_eq!(cards.pending().len(), 1);
+
+    cards.close_turn(&turn);
+    assert_eq!(cards.pending(), [] as [PermissionRequest; 0]);
+    assert_eq!(
+        cards.decide_spoken(
+            &turn,
+            UserDecision::AllowOnce,
+            std::slice::from_ref(&plan.id)
+        ),
+        SpokenAnswer::NoCard
+    );
+    assert_eq!(
+        cards.decide(&plan.id, UserDecision::AllowOnce, Vec::new()),
+        Err(CommandError::UnknownPlan { plan_id: plan.id })
+    );
+    assert!(waiting.await.unwrap().is_none());
+}

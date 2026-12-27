@@ -12,12 +12,14 @@ use std::time::Duration;
 
 use jarvis_protocol::stop_words::{OverVoice, STOP_PHRASES};
 use jarvis_protocol::{
-    CommandError, Lang, Millis, ModelProfile, Timestamp, Turn, TurnContext, TurnStatus, UserInput,
+    CommandError, Lang, Millis, ModelProfile, Timestamp, ToolCall, Turn, TurnContext, TurnStatus,
+    UserInput,
 };
 
 use super::Orchestrator;
 use super::spoken::SpokenAt;
 use super::state::{OpenRequest, Shared};
+use super::turn_log::TurnLog;
 use crate::direct_command::{Refusal, StepVerb, without_hesitations, without_name, words};
 use crate::sessions::only_loads;
 
@@ -25,6 +27,9 @@ use crate::sessions::only_loads;
 /// request: past it, speech is a request of its own. ENF-01's 90th
 /// percentile for the first word: an answer has begun by then.
 const RESUMES_WITHIN: Duration = Duration::from_secs(3);
+
+/// How long a stopped engine has to end, from the specification (§6.2).
+const ENDS_WITHIN: Duration = Duration::from_millis(200);
 
 /// How many utterances in a row go on with a request. They do not count towards
 /// the requests heard without « Jarvis », so this bounds what a television
@@ -131,6 +136,21 @@ fn may_go_on(turn: &Turn) -> bool {
         }
 }
 
+impl TurnLog {
+    /// The engine called `call`, or was refused it, as the turn was being
+    /// stopped: a longer request must not do it again.
+    pub(super) fn called_late(&self, call: &ToolCall) {
+        if only_loads(&call.tool) {
+            return;
+        }
+        if let Some(open) = &mut self.shared.lock().open_request
+            && open.turn_id == self.turn_id
+        {
+            open.acted = true;
+        }
+    }
+}
+
 impl Shared {
     /// The open request that speech begun at `start_ms` goes on with, and
     /// its turn. None when that start is not known: the speech opened on
@@ -144,6 +164,7 @@ impl Shared {
             .filter(|turn| turn.id == open.turn_id && may_go_on(turn))?;
         let unanswered = open.answered_at_ms.is_none_or(|at| at > start_ms);
         (unanswered
+            && !open.acted
             && open.rests < RESTS_IN_A_ROW
             && start_ms.since(turn.started_at_ms) <= Millis::of(RESUMES_WITHIN))
         .then_some((open, turn))
@@ -151,8 +172,8 @@ impl Shared {
 
     /// Opens a turn ([`begin`](Self::begin)) for `input`, said at `spoken`
     /// when it was: joined to the request it goes on with, unless it takes
-    /// that request back. The previous turn has ended, so all its tool calls
-    /// are known.
+    /// that request back. The previous turn has ended, and its tool calls are
+    /// known ([`settle_calls`](Orchestrator::settle_calls)).
     pub(super) fn begin_request(
         &mut self,
         mut input: UserInput,
@@ -181,6 +202,7 @@ impl Shared {
             turn_id: context.turn.id.clone(),
             answered_at_ms: None,
             rests,
+            acted: false,
         });
         context
     }
@@ -190,6 +212,22 @@ impl Orchestrator {
     /// Whether speech begun at `start_ms` goes on with the last request.
     pub(super) fn goes_on(&self, start_ms: Option<Timestamp>) -> bool {
         self.shared.lock().resumed(start_ms).is_some()
+    }
+
+    /// Waits, before speech begun at `start_ms` is joined to the request it
+    /// goes on with, until the stopped turn has told every tool it called.
+    /// One that does not end in time may have called one. No other request
+    /// waits (ADR-0165).
+    pub(super) async fn settle_calls(&self, start_ms: Option<Timestamp>) {
+        if !self.goes_on(start_ms) {
+            return;
+        }
+        let settled = tokio::time::timeout(ENDS_WITHIN, self.wait_draining()).await;
+        if settled.is_err()
+            && let Some(open) = &mut self.shared.lock().open_request
+        {
+            open.acted = true;
+        }
     }
 
     /// Starts the turn of `input`, heard only because it goes on with the
@@ -211,6 +249,7 @@ impl Orchestrator {
                 return Err(CommandError::UpdateInstalling);
             }
             self.end_turn_in(&mut running).await;
+            self.settle_calls(spoken.start_ms).await;
             let profile = self.profiles.active();
             let context = {
                 let mut shared = self.shared.lock();

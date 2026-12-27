@@ -299,3 +299,29 @@ fn a_turn_already_heard_then_cut_sends_no_tts_silent() {
         [started("a"), played(&ten_seconds), ended("a")]
     );
 }
+
+/// `stop_turn` keeps a turn silent even before its very first sentence
+/// reaches the speaker, while the next turn speaks uncut and no `tts.silent`
+/// fires when the stopped turn finishes draining (ADR-0165).
+#[test]
+fn stop_turn_drops_a_late_first_sentence_without_cutting_the_next_turn() {
+    let (speaker, log, woken) = speaker();
+    speaker.stop_turn(turn("a"));
+    // First sentence of the stopped turn arrives late: dropped before synthesis.
+    speaker
+        .speak(FIRST.to_owned(), turn("a"), Lang::Fr)
+        .unwrap();
+    speaker.speak(NEXT.to_owned(), turn("b"), Lang::Fr).unwrap();
+    speaker.end_turn(turn("b")).unwrap();
+    speaker.end_turn(turn("a")).unwrap();
+    let entries = wait_for(&log, &woken, &ended("b"));
+    speaker.shutdown();
+    assert!(
+        !entries.contains(&synthesized(FIRST)),
+        "a late first sentence of a stopped turn must not be synthesized: {entries:#?}"
+    );
+    assert_eq!(
+        heard(&log.entries()),
+        [started("b"), played(NEXT), ended("b")]
+    );
+}

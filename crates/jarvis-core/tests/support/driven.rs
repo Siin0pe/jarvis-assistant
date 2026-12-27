@@ -1,6 +1,8 @@
 //! An engine the test drives: each turn streams what the test sends, and
 //! ends `Interrupted` as soon as it is cancelled (the `Engine` contract).
 
+use std::sync::atomic::{AtomicBool, Ordering};
+
 use async_trait::async_trait;
 use futures::stream::{self, BoxStream, StreamExt};
 use jarvis_protocol::{
@@ -21,6 +23,8 @@ pub(crate) struct DrivenEngine {
     history: Mutex<Vec<String>>,
     /// What the next turn still sends once it is cancelled.
     last_words: Mutex<Option<EngineEvent>>,
+    /// The turns never end once cancelled, against the contract.
+    pub(crate) deaf: AtomicBool,
 }
 
 impl DrivenEngine {
@@ -63,6 +67,9 @@ impl Engine for DrivenEngine {
             .map(|turn| turn.input.text().to_owned())
             .collect();
         let last_words = self.last_words.lock().take();
+        if self.deaf.load(Ordering::Relaxed) {
+            return stream::pending().boxed();
+        }
         stream::unfold(Some((receiver, cancel, last_words)), |state| async move {
             let (mut receiver, cancel, mut last_words) = state?;
             tokio::select! {

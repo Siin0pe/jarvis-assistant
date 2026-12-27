@@ -41,9 +41,13 @@ impl Orchestrator {
     /// ADR-0039): the close never waits for the disk.
     pub async fn close_session(&self) {
         let closed = {
-            // Held while the session changes: no turn starts in between.
+            // Held while the session changes: no turn starts in between, and
+            // any draining turn task finishes before the session is replaced
+            // or Jarvis shuts down (ADR-0165).
             let _running = self.interrupt_held().await;
+            self.wait_draining().await;
             let profile = self.profiles.active();
+            self.settle_pending_switch();
             let mut shared = self.shared.lock();
             let closed = shared.take(&profile);
             self.bus.publish(
@@ -82,6 +86,7 @@ impl Orchestrator {
         // Held while the session changes, as `close_session` holds it.
         let closed = match self.interrupt_for_change().await {
             Ok(_running) => {
+                self.settle_pending_switch();
                 let mut shared = self.shared.lock();
                 let closed = shared.resume(session);
                 let exchanges = shared.session.recent_exchanges();
@@ -124,6 +129,7 @@ impl Orchestrator {
             Err(error) => return CommandOutcome::Rejected { error },
         };
         let profile = self.profiles.active();
+        self.settle_pending_switch();
         let closed = {
             let mut shared = self.shared.lock();
             let closed = shared.take(&profile);

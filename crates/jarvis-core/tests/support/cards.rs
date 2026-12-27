@@ -104,4 +104,11 @@ impl Cards for FakeCards {
     fn pending(&self) -> Vec<PermissionRequest> {
         self.pending.lock().clone()
     }
+
+    fn close_turn(&self, turn_id: &TurnId) {
+        let mut open = self.open.lock();
+        if open.as_ref() == Some(turn_id) {
+            *open = None;
+        }
+    }
 }

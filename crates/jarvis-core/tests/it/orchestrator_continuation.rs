@@ -10,6 +10,7 @@
 use crate::support::orchestrator as support;
 
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
 
 use jarvis_core::{Clock, EventBus, Orchestrator, SessionManager};
 use jarvis_protocol::mock::{MockSessionStore, MockVoiceLink};
@@ -442,4 +443,15 @@ async fn a_rest_whose_request_calls_a_tool_as_it_is_stopped_is_judged_by_itself(
     let turns = rig.orchestrator.session().turns.len();
     rig.hears(said(REST, Lang::Fr)).await;
     assert_eq!(rig.orchestrator.session().turns.len(), turns);
+}
+
+/// An engine that does not end when it is stopped may have called a tool: the
+/// rest is a request of its own, and does not wait for it.
+#[tokio::test(start_paused = true)]
+async fn a_rest_whose_request_never_ends_is_judged_by_itself() {
+    let (mut rig, _) = Rig::started().await;
+    rig.engine.deaf.store(true, Ordering::Relaxed);
+    let (_, request) = rig.says("de").await;
+    assert_eq!(request, format!("{START} de"));
+    assert_eq!(rig.says(REST).await.1, REST);
 }

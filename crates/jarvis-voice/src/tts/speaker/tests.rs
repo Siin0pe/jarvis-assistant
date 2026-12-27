@@ -83,6 +83,27 @@ fn a_turn_is_forgotten_at_its_end() {
     assert!(speaker.queue.lock().turns.is_empty());
 }
 
+/// A turn silenced by `stop_turn` before any sentence reached the speaker is
+/// kept until `end_turn` and then forgotten cleanly (ADR-0165).
+#[test]
+fn stop_turn_is_forgotten_at_end_turn() {
+    let speaker = Speaker::start(
+        Box::new(Silent),
+        Box::new(Silent),
+        Arc::new(crate::clock::SystemClock::start()),
+        |_| {},
+    )
+    .unwrap();
+    let turn = TurnId::new("early");
+    speaker.stop_turn(turn.clone());
+    assert_eq!(speaker.queue.lock().turns.len(), 1);
+    speaker
+        .speak("En retard.".to_owned(), turn.clone(), Lang::Fr)
+        .unwrap();
+    speaker.end_turn(turn).unwrap();
+    assert_eq!(speaker.queue.lock().turns.len(), 0);
+}
+
 /// A wait announcement whose token is cancelled before playback reaches it is
 /// dropped (neither played nor emitted as `tts.sentence`), while the following
 /// answer plays normally (ADR-0118).
