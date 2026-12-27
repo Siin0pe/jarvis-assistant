@@ -1,10 +1,9 @@
 //! Helpers shared by the installer's contract tests: a model and its files
 //! built from bytes, and the partial files a run leaves.
 
-#![allow(
-    dead_code,
+#![expect(
     clippy::unwrap_used,
-    reason = "test support code, each test file using part of it"
+    reason = "test support code outside #[test] functions"
 )]
 
 use std::fs;
