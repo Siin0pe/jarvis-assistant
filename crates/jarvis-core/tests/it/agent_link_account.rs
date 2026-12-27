@@ -268,11 +268,29 @@ async fn not_now_links_nothing() {
     });
     let (engine, host, tools) = unlinked(&model, &gate);
 
-    run(&engine, context("Lis mes mails.", vec![])).await;
+    let events = run(&engine, context("Lis mes mails.", vec![])).await;
 
     assert_eq!(host.list(), []);
     assert_eq!(tools.called(), Vec::<String>::new());
     // The request may go on without the account: the model is asked again.
+    assert_eq!(model.requests().len(), 2);
+    assert_eq!(said(&events), "D'accord, je ne le fais pas.");
+}
+
+/// A call that needed no card is refused with the link: the card still read
+/// « Pas maintenant », so the request goes on.
+#[tokio::test(start_paused = true)]
+async fn not_now_goes_on_when_the_plan_held_a_call_the_card_did_not_ask() {
+    let plan = calls(&[LINK, ("clock.now", "{}")]);
+    let model = fakes::model(vec![plan, says(&["D'accord."])]);
+    let gate = Arc::new(FakeGate {
+        refuse: vec!["connections.link".to_owned(), "clock.now".to_owned()],
+        ..FakeGate::default()
+    });
+    let (engine, _host, _tools) = unlinked(&model, &gate);
+
+    run(&engine, context("Lis mes mails.", vec![])).await;
+
     assert_eq!(model.requests().len(), 2);
 }
 

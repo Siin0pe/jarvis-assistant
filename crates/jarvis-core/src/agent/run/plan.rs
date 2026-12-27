@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use futures::future::try_join_all;
 use jarvis_protocol::{
-    ChatMessage, EngineEvent, ToolCall, ToolContent, ToolOutcome, ToolResult, Turn,
+    ChatMessage, Decision, EngineEvent, ToolCall, ToolContent, ToolOutcome, ToolResult, Turn,
 };
 use tokio::sync::mpsc;
 use tokio::time::Instant;
@@ -60,6 +60,9 @@ pub(super) enum PlanEnd {
     Refused,
     /// None ran, and the user refused one at least.
     UserRefused,
+    /// None ran: the user said « not now » to linking an account, the only
+    /// call the card asked about.
+    NotNow,
     /// At least one ran, and none succeeded.
     Failed,
     /// At least one succeeded.
@@ -156,6 +159,16 @@ enum PlanStep {
     Change(AllowedCall),
     /// One call refused by a rule, the user, or left out of the gate's answer.
     Refused(RefusedCall),
+}
+
+/// Whether the card of the plan asked for an account alone: its « non » reads
+/// « Pas maintenant » (`linkedAccount` of the HUD). The calls that needed no
+/// validation are refused with it.
+fn asks_an_account_alone(reviewed: &[Reviewed]) -> bool {
+    let mut asked = reviewed
+        .iter()
+        .filter(|one| one.call.decision == Some(Decision::Ask));
+    matches!((asked.next(), asked.next()), (Some(one), None) if account_tool::is_link(&one.call))
 }
 
 /// Groups the reviewed calls of a plan into sequential steps: adjacent
@@ -454,6 +467,7 @@ pub(super) async fn run_plan(
         named: &named,
     };
     let reviewed = race(cancel, parts.gate.review(turn_id, plan, &facts, cancel)).await?;
+    let account_card = asks_an_account_alone(&reviewed);
 
     let ctx = RunCtx {
         parts,
@@ -489,5 +503,9 @@ pub(super) async fn run_plan(
             }
         }
     }
-    Ok(state.finish())
+    let mut outcome = state.finish();
+    if account_card && outcome.end == PlanEnd::UserRefused {
+        outcome.end = PlanEnd::NotNow;
+    }
+    Ok(outcome)
 }

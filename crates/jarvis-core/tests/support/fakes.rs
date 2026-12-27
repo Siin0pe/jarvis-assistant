@@ -294,7 +294,10 @@ impl PlanGate for FakeGate {
             .into_iter()
             .filter(|call| self.forget.as_ref() != Some(&call.tool))
             .map(|mut call| {
-                if self.confirm {
+                // As the real gate: a link is always asked on a card.
+                let link_refused =
+                    call.tool == "connections.link" && self.refuse.contains(&call.tool);
+                if self.confirm || link_refused {
                     call.decision = Some(Decision::Ask);
                 }
                 let verdict = if self.refuse.contains(&call.tool) {

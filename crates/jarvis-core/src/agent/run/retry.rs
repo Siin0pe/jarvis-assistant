@@ -13,7 +13,6 @@ use super::super::claims::{self, Claim, SECOND_TRY_THINKING_TOKENS, Watch};
 use super::super::pending::Pending;
 use super::plan::{Calls, PlanEnd};
 use super::said::StepText;
-use crate::account_tool;
 
 /// Where the turn's single retry stands.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -269,16 +268,8 @@ impl Retry {
         }
         match end {
             PlanEnd::Refused => self.state = State::Refused,
-            // « Pas maintenant » is the card of an account alone: a « non »
-            // that covers another step ends the turn.
-            PlanEnd::UserRefused
-                if proposed
-                    .iter()
-                    .any(|tool| tool != account_tool::CONNECTIONS_LINK) =>
-            {
-                return Some(Next::SayRefused);
-            }
-            PlanEnd::UserRefused => self.state = State::UserRefused,
+            PlanEnd::UserRefused => return Some(Next::SayRefused),
+            PlanEnd::NotNow => self.state = State::UserRefused,
             PlanEnd::Empty => {}
             PlanEnd::Ran | PlanEnd::Failed => {
                 self.state = match self.state {
