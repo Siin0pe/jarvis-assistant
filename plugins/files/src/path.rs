@@ -9,7 +9,8 @@ use unicode_normalization::char::is_combining_mark;
 
 use crate::error::FilesError;
 
-// One module per system (ADR-0014): whether a `:` is refused in a bare name.
+// One module per system (ADR-0014): whether a `:` is refused in a bare name,
+// and whether a rename that changes only the case is let through.
 #[cfg(windows)]
 mod windows;
 #[cfg(windows)]
@@ -137,11 +138,17 @@ fn closeness(wanted: &str, found: &str) -> Option<usize> {
     (distance <= (wanted.chars().count() / 3).max(2)).then_some(distance)
 }
 
-/// [`free`] for the target of a rename or a move of `source`, which a system
-/// that ignores case also finds under its own name in another case.
+/// [`free`] for the target of a rename or a move of `source`, which Windows
+/// also finds under its own name in another case. Elsewhere it stays refused:
+/// on a Linux volume that ignores case, the exclusive rename that follows
+/// refuses it too, after the earlier renames of a batch were done.
 pub(crate) fn free_for(source: &Path, target: &Path) -> Result<(), FilesError> {
     match free(target) {
-        Err(FilesError::Exists(_)) if only_case_differs(source, target)? => Ok(()),
+        Err(FilesError::Exists(_))
+            if system::CASE_ONLY_RENAME && only_case_differs(source, target)? =>
+        {
+            Ok(())
+        }
         other => other,
     }
 }
