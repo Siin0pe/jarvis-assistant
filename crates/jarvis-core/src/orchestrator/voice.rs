@@ -137,7 +137,10 @@ impl Orchestrator {
             VoiceEvent::TtsEnded { turn_id } => {
                 let (speech, to_come) = {
                     let mut shared = self.shared.lock();
-                    (shared.question_ended(&turn_id), shared.said.has_question())
+                    (
+                        shared.question_ended(&turn_id),
+                        shared.said.has_question_of(&turn_id),
+                    )
                 };
                 // The words before a question end just ahead of it: he goes
                 // on, and the question's own end, or its silence, follows.

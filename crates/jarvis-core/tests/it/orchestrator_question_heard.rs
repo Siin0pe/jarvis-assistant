@@ -7,7 +7,7 @@ use crate::support::time;
 
 use asked::{Asked, ended, plan, said_around, said_at, said_during, said_earlier};
 use jarvis_protocol::{
-    Command, CoreSettings, EngineEvent, Event, EventEnvelope, Lang, Timestamp, VoiceEvent,
+    Command, CoreSettings, EngineEvent, Event, EventEnvelope, Lang, Timestamp, TurnId, VoiceEvent,
 };
 use support::{NOW_MS, said};
 use time::after;
@@ -129,6 +129,9 @@ async fn an_echo_whose_transcript_comes_after_the_question_stopped_accepts_nothi
     s.clock.advance(1_000);
     s.hears(VoiceEvent::BargeIn).await;
     s.hears(said_at("Confirme.", 900)).await;
+    // The word that cut him, his own misheard, sounds a little longer.
+    let at = |ms| Timestamp::new(NOW_MS + ms);
+    s.hears(said_during("Ok.", at(800)..at(1_100))).await;
     s.hears(said_at("Ouais.", 900)).await;
     s.hears(said_at("Euh, oui.", 900)).await;
     s.hears(said_at("D'accord.", 900)).await;
@@ -432,6 +435,20 @@ async fn a_cut_question_shows_the_rest_of_the_answer() {
         envelope.turn_id.as_ref() == Some(&turn_id)
             && envelope.event == Event::SpeechSentence { end: None }
     }));
+}
+
+/// A question whose end never comes, its voice gone, does not hide the end
+/// of what is said later under another id (« répète »).
+#[tokio::test(start_paused = true)]
+async fn another_speech_ends_beside_a_question_without_an_end() {
+    let mut s = Asked::start(true).await;
+    let turn_id = TurnId::new("again");
+    s.hears(VoiceEvent::TtsStarted {
+        turn_id: turn_id.clone(),
+    })
+    .await;
+    s.hears(VoiceEvent::TtsEnded { turn_id }).await;
+    assert!(silent(&s.seen()));
 }
 
 /// Whether the HUD was told that Jarvis is silent.

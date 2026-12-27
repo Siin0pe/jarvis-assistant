@@ -41,9 +41,20 @@ struct Question {
 struct Stopped {
     plan_id: PlanId,
     at: Timestamp,
-    /// It made no sound: his last words are any of the turn's, so any
-    /// « oui » may be one of them, misheard.
-    unsaid: bool,
+    how: Stop,
+}
+
+/// How Jarvis stopped asking.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Stop {
+    /// He said the question to its end.
+    Whole,
+    /// Words over his voice, or a command, cut it: words begun before may be
+    /// his own, one of them misheard having cut him.
+    Cut,
+    /// The question made no sound: his last words are any of the turn's, so
+    /// any « oui » may be one of them, misheard.
+    Unsaid,
 }
 
 /// What the voice is done with, or made no sound of.
@@ -147,7 +158,7 @@ impl Said {
             self.stopped = Some(Stopped {
                 plan_id: question.plan_id.clone(),
                 at: now,
-                unsaid: false,
+                how: Stop::Whole,
             });
             self.heard.push((question.plan_id, now));
         }
@@ -163,7 +174,7 @@ impl Said {
             self.stopped = Some(Stopped {
                 plan_id: question.plan_id.clone(),
                 at: now,
-                unsaid: false,
+                how: Stop::Cut,
             });
         }
     }
@@ -178,14 +189,14 @@ impl Said {
         self.stopped = Some(Stopped {
             plan_id: question.plan_id,
             at: now,
-            unsaid: true,
+            how: Stop::Unsaid,
         });
         speech
     }
 
-    /// Whether a question is still to come, or being said.
-    pub(super) fn has_question(&self) -> bool {
-        self.question.is_some()
+    /// Whether a question of `turn_id` is still to come after its words.
+    pub(super) fn has_question_of(&self, turn_id: &TurnId) -> bool {
+        self.question.is_some() && self.turn_id.as_ref() == Some(turn_id)
     }
 
     /// The turn whose sentences the voice took, if it took one.
@@ -219,7 +230,7 @@ impl Said {
 
     /// Whether `spoken` was over before Jarvis had stopped asking `plan_id`
     /// for `rings_for`, though its transcript may come after: it may be his
-    /// echo. For [`RINGS_FOR`] when words of his may have been taken out of
+    /// echo. For [`RINGS_FOR`] when it began before a cut, or when words of his may have been taken out of
     /// it (« … Vassy, je le fais ? » heard « Vas-y, je le fais »).
     pub(super) fn said_over(&self, plan_id: &PlanId, spoken: &Spoken, rings_for: Duration) -> bool {
         let asks = self
@@ -227,11 +238,12 @@ impl Said {
             .as_ref()
             .is_some_and(|question| &question.plan_id == plan_id && !question.cut);
         asks || self.stopped.as_ref().is_some_and(|stopped| {
-            let rings_for = if stopped.unsaid || spoken.may_lack_his(stopped.at) {
-                RINGS_FOR
-            } else {
-                rings_for
+            let may_be_his = match stopped.how {
+                Stop::Whole => spoken.may_lack_his(stopped.at),
+                Stop::Cut => spoken.at.may_begin_before(stopped.at),
+                Stop::Unsaid => true,
             };
+            let rings_for = if may_be_his { RINGS_FOR } else { rings_for };
             &stopped.plan_id == plan_id && spoken.at.end_ms < stopped.at.plus(Millis::of(rings_for))
         })
     }
