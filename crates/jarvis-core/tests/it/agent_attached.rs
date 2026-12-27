@@ -716,7 +716,7 @@ async fn a_request_after_an_attached_file_is_told_to_open_it_again() {
                 .map(|message| user(message).0)
                 .next_back()
                 .unwrap_or_default();
-            let note = text.contains("open it again first");
+            let note = text.contains("files opened earlier");
             assert_eq!(note, told && speaks, "{history:?} {text}");
             assert!(!note || text.contains("share"), "{text}");
         }

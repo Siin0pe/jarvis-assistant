@@ -70,10 +70,19 @@ fn told(model: &MockChatModel) -> String {
     result.expect("a tool result")
 }
 
-/// `count` parts that give nothing, but [`MOVED`] at the middle one.
+/// What the model says of a part that holds nothing for the request.
+const ABOUT: &str = "ABOUT: Des points divers de la réunion.";
+
+/// `count` parts, [`MOVED`] in the middle one.
 fn found_in(count: usize) -> Vec<Answer> {
     (0..count)
-        .map(|n| says(&[if n == count / 2 { MOVED } else { "NOTHING" }]))
+        .map(|n| {
+            if n == count / 2 {
+                says(&[ABOUT, "\n", MOVED])
+            } else {
+                says(&[ABOUT])
+            }
+        })
         .collect()
 }
 
@@ -97,8 +106,14 @@ async fn a_long_attached_file_is_read_to_its_end_before_the_answer() {
     assert_eq!(tools.called(), ["files.read"]);
     let told = told(&model);
     assert!(told.contains(MOVED), "{told}");
-    assert!(told.contains("whole file, 1500 lines"), "{told}");
-    assert!(!told.contains("NOTHING"), "{told}");
+    assert!(told.contains("whole file for you, 1500 lines"), "{told}");
+    // Each part says what it is about, for « résume » beside something else;
+    // told that the file was too long to be shown, the model said it had not
+    // read it.
+    assert_eq!(told.matches(ABOUT).count(), 5, "{told}");
+    assert!(!told.contains("too long to be shown"), "{told}");
+    let asked = fakes::text_of(&model.requests()[0].messages[0]);
+    assert!(asked.contains("whatever the request:\nABOUT:"), "{asked}");
     // Nothing of the parts is said, and the step shows what the model read.
     assert_eq!(said(&events), "Au jeudi 14 janvier, à 15 h 30.");
     let shown = events.iter().find_map(|event| match event {
@@ -165,7 +180,7 @@ async fn a_file_the_model_reads_again_is_read_whole_for_what_was_asked_before() 
 async fn jarvis_says_itself_that_it_did_not_read_the_end() {
     // About 700 KB: the turn reads 256 KiB of it.
     let text = minutes(10_000);
-    let mut answers: Vec<_> = (0..11).map(|_| says(&["NOTHING"])).collect();
+    let mut answers: Vec<_> = (0..11).map(|_| says(&[ABOUT])).collect();
     answers.push(says(&["Je n'ai rien trouvé dans le début."]));
     let (model, tools) = (fakes::model(answers), reader(&text));
     let events = run(
@@ -182,7 +197,7 @@ async fn jarvis_says_itself_that_it_did_not_read_the_end() {
     assert!(said.contains("je n'en lis que le début"), "{said}");
     let told = told(&model);
     assert!(told.contains("read its beginning only"), "{told}");
-    assert!(!told.contains("whole file,"), "{told}");
+    assert!(!told.contains("whole file"), "{told}");
 }
 
 #[tokio::test]
@@ -297,7 +312,7 @@ async fn a_part_is_read_with_the_users_last_requests_and_no_long_one() {
 #[tokio::test]
 async fn a_second_file_past_what_the_turn_reads_is_told_cut() {
     // 200 KB each: the second has 56 KB left, then nothing for a third.
-    let mut answers: Vec<_> = (0..12).map(|_| says(&["NOTHING"])).collect();
+    let mut answers: Vec<_> = (0..12).map(|_| says(&[ABOUT])).collect();
     answers.push(says(&["Voilà."]));
     let tools = FakeTools::new(&[
         ("jarvis.files", "files.read", returns(&minutes(3_000))),
@@ -373,7 +388,7 @@ async fn a_sheet_read_in_parts_is_never_told_as_the_whole_file() {
     let book = r"C:\Users\me\b.xlsx";
     let arguments = json!({ "path": book, "sheet": "Janvier" }).to_string();
     let mut answers = vec![calls(&[("xlsx.read_file", &arguments)])];
-    answers.extend((0..5).map(|_| says(&["NOTHING"])));
+    answers.extend((0..5).map(|_| says(&[ABOUT])));
     answers.push(says(&["Rien dans la feuille de janvier."]));
     let rows = returns(&minutes(1_500));
     let tools = FakeTools::new(&[("jarvis.office", "xlsx.read_file", rows)]);

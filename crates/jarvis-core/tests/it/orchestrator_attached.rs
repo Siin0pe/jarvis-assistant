@@ -146,7 +146,7 @@ async fn a_new_request_cuts_the_reading_of_a_long_file_and_opens_it_again() {
     assert_eq!(session.turns[1].output, "Le 14 janvier.");
     let request = model.requests().pop().unwrap();
     let (text, _) = user(request.messages.last().unwrap());
-    assert!(text.contains("open it again first"), "{text}");
+    assert!(text.contains("files opened earlier"), "{text}");
     assert!(text.contains("notes.txt"), "{text}");
     // Their turn to be opened had not come.
     assert!(text.contains("suite.txt"), "{text}");
@@ -179,7 +179,7 @@ async fn a_request_after_a_reading_that_failed_opens_the_file_again() {
     assert_eq!(session.turns[0].tool_results, []);
     let request = model.requests().pop().unwrap();
     let (text, _) = user(request.messages.last().unwrap());
-    assert!(text.contains("open it again first"), "{text}");
+    assert!(text.contains("files opened earlier"), "{text}");
     assert!(text.contains("notes.txt"), "{text}");
 }
 

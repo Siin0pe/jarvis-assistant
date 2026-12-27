@@ -31,12 +31,15 @@ const OTHERS_UNREAD: &str = "Of these, only the paths are here: read each one wi
 for its type before answering about it. ";
 
 /// What the note on the files opened by an earlier request starts with.
-const OPENED: &str = "\n\n[Jarvis: you no longer see what these files, opened earlier, hold: ";
+const OPENED: &str = "\n\n[Jarvis: files opened earlier: ";
 
 /// Ends that note, after the paths. Beside the request, because such words
 /// beside the past one, or in place of its result, changed little (3 of 24
-/// opened again, against 19 of 20 here, Qwen3.5-9B).
-const AGAIN: &str = ". If this request is about one, open it again first.]";
+/// opened again, against 19 of 20 here, Qwen3.5-9B). It never says that the
+/// model no longer sees them: after « merci », it told the user so instead
+/// of opening the image (opened 5 of 9 times, against 12 of 12 here).
+const AGAIN: &str = ". Their content is not kept. If this request asks anything about one, even a \
+detail, call the tool that reads it, then answer. Never say that you cannot see it: open it.]";
 
 /// In place of the text of a request made of files alone: the user wrote
 /// nothing, so neither the history nor the memory holds these words.

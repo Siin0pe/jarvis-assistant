@@ -48,7 +48,7 @@ const AGAIN = "Not run: you already see this image, right after the request. Ans
 const ANSWER_FROM_IMAGE = "Do not call any tool. Answer the user's request now, from the image attached to it if you see one; if you see none, say so and describe nothing.";
 const HELD_MAX = 2;
 const paths = JSON.stringify([PATH]);
-const OPENED_EARLIER = `\n\n[Jarvis: you no longer see what these files, opened earlier, hold: ${paths}. If this request is about one, open it again first.]`;
+const OPENED_EARLIER = `\n\n[Jarvis: files opened earlier: ${paths}. Their content is not kept. If this request asks anything about one, even a detail, call the tool that reads it, then answer. Never say that you cannot see it: open it.]`;
 const text = (words) => ({ type: "text", text: words });
 const LAYOUTS = {
   left: (question) => [text(question), text(`${ATTACHED}${UNREAD}${paths}]`)],

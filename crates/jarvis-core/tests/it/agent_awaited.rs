@@ -300,7 +300,7 @@ async fn an_answer_to_a_quiz_is_not_told_to_open_the_course_again() {
     for (history, told) in [(course, false), (quiz, true)] {
         let answers = vec![says(&["Juste."]), says(&["Juste."])];
         let (_, requests) = heard(vec![history], "1789.", answers, &study(), opening()).await;
-        let note = format!("{:?}", requests[0]).contains("open it again first");
+        let note = format!("{:?}", requests[0]).contains("files opened earlier");
         assert_eq!(note, told);
     }
 }
