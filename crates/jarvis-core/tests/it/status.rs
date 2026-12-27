@@ -10,7 +10,7 @@ use std::sync::Arc;
 use fakes::{Answer, FakeTools, says, text};
 use jarvis_core::{Delivery, EventBus, StatusBoard};
 use jarvis_protocol::{
-    Appearance, Command, CommandOutcome, Event, ListenState, LookMode, LookRect, ModelHealth,
+    Appearance, Command, CommandOutcome, Event, Lang, ListenState, LookMode, LookRect, ModelHealth,
     ModelProfileId, NoticeLevel, PermissionRequest, PlanId, PluginId, PopupId, PopupSurface,
     PrivacyNote, ScreenLookPopup, ShortcutAction, ShortcutState, ShortcutStatus, Theme, ToolPlan,
     UpdateState, VoiceHealth, VoiceMode,
@@ -191,7 +191,7 @@ async fn status_carries_the_settings_and_the_shortcuts_for_a_fresh_client() {
 async fn status_reads_the_theme_recorded_before_any_event_and_a_voice_that_is_off() {
     let s = setup(Vec::new(), FakeTools::new(&[]), false);
     let board = StatusBoard::new(
-        EventBus::with_theme(mail_theme()),
+        EventBus::with_theme_and_language(mail_theme(), Lang::Fr),
         Arc::clone(&s.orchestrator),
         Arc::new(FakeCards::default()),
         "0.1.0".to_owned(),

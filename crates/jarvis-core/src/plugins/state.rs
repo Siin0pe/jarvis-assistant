@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use jarvis_protocol::{Engine, Lang, PluginId, PluginState, PluginStore, Requirements};
+use jarvis_protocol::{Engine, PluginId, PluginState, PluginStore, Requirements};
 use parking_lot::Mutex;
 use tokio::sync::Notify;
 use tokio::task::JoinHandle;
@@ -52,8 +52,6 @@ pub(super) struct Inner {
     /// What comes next, which a plugin's item enters only while it runs.
     pub(super) upcoming: Upcoming,
     pub(super) store: Arc<dyn PluginStore>,
-    /// Language of the notices: the answers' language (EF-03).
-    pub(super) language: Lang,
     pub(super) voice_output: VoiceOutput,
     /// The plugin whose notice asks whether to restart it.
     pub(super) offer: Offer,

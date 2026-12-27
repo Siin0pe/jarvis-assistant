@@ -153,7 +153,6 @@ fn unlinked_from(
         Arc::new(Servers(Arc::clone(&tools))),
         Arc::new(NoStore),
         EventBus::new(),
-        Lang::Fr,
         Vec::new(),
     );
     let link = ConnectionLink::default();

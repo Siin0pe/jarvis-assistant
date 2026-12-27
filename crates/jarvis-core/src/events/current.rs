@@ -6,7 +6,7 @@
 use std::collections::VecDeque;
 
 use jarvis_protocol::{
-    Event, ModelInstall, Notice, NoticeId, OnboardingState, PopupId, ShortcutStatus, Theme,
+    Event, Lang, ModelInstall, Notice, NoticeId, OnboardingState, PopupId, ShortcutStatus, Theme,
     UpcomingItem, UpdateState, VoiceHealth,
 };
 
@@ -24,12 +24,14 @@ const POPUPS_KEPT: usize = 64;
 
 /// The last value of each state only events carry. The model's health is
 /// not here: the orchestrator keeps it, to refuse a request it cannot run.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Current {
     /// `voice.health`; `None` until the voice reports.
     pub(crate) voice: Option<VoiceHealth>,
     /// `theme.changed`; the default (Jarvis, dark) before any.
     pub(crate) theme: Theme,
+    /// `settings.changed`; the settings' default (French) before any.
+    pub(crate) language: Lang,
     /// `update.state`; `None` until an update service reports.
     pub(crate) update: Option<UpdateState>,
     /// `onboarding.state`; `None` until the core has read where the journey
@@ -50,12 +52,31 @@ pub(crate) struct Current {
     popups: VecDeque<PopupId>,
 }
 
+impl Default for Current {
+    fn default() -> Self {
+        Self {
+            voice: None,
+            theme: Theme::default(),
+            language: Lang::Fr,
+            update: None,
+            onboarding: None,
+            notices: VecDeque::new(),
+            upcoming: None,
+            speaking: false,
+            models: None,
+            shortcuts: Vec::new(),
+            popups: VecDeque::new(),
+        }
+    }
+}
+
 impl Current {
     /// Applies `event`, published now; any other event changes nothing.
     pub(crate) fn apply(&mut self, event: &Event) {
         match event {
             Event::VoiceHealth { health } => self.voice = Some(health.clone()),
             Event::ThemeChanged { theme } => self.theme.clone_from(theme),
+            Event::SettingsChanged { settings } => self.language = settings.language,
             Event::UpdateState { state } => self.update = Some(state.clone()),
             Event::OnboardingState { state } => self.onboarding = Some(state.clone()),
             Event::Notice { notice } => {
@@ -96,7 +117,6 @@ impl Current {
             | Event::ConnectionRemoved { .. }
             | Event::ModelHealth { .. }
             | Event::ProfileChanged { .. }
-            | Event::SettingsChanged { .. }
             | Event::VoiceLevel { .. }
             | Event::UiShow { .. }
             | Event::VoiceOutput { .. }

@@ -18,9 +18,9 @@ use jarvis_core::{BetweenAnswers, EventBus, ModelReady, ModelsMoveGate, ProfileM
 use jarvis_protocol::mock::MockProfileStore;
 use jarvis_protocol::{
     Bytes, CatalogueModel, ContextSize, CoreSettings, Event, EventEnvelope, Gib, GraphicsChoice,
-    Lang, LatencyStats, LaunchSettings, Mib, ModelError, ModelProfile, ModelProfileId,
-    ModelStrength, ModelsFolderInfo, ModelsFolderMove, ModelsFolderState, ProfileOrigin,
-    ScreenReading, TurnId, TurnStatus, UserInput,
+    LatencyStats, LaunchSettings, Mib, ModelError, ModelProfile, ModelProfileId, ModelStrength,
+    ModelsFolderInfo, ModelsFolderMove, ModelsFolderState, ProfileOrigin, ScreenReading, TurnId,
+    TurnStatus, UserInput,
 };
 use parking_lot::Mutex;
 use tokio::sync::broadcast;
@@ -72,14 +72,8 @@ fn setup(how: Launch, choice: ContextSize, card_mib: Option<u32>) -> Setup {
         None,
     ));
     let bus = EventBus::new();
-    let manager = ProfileManager::new(
-        server.clone(),
-        store.clone(),
-        store.saved(),
-        bus.clone(),
-        Lang::Fr,
-    )
-    .unwrap();
+    let manager = ProfileManager::new(server.clone(), store.clone(), store.saved(), bus.clone())
+        .unwrap();
     manager.size_context_of(&[model("first"), model("second")]);
     manager.card_memory(card_mib.map(Mib::new));
     manager.follow_context_size(&bus, choice);

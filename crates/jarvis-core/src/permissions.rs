@@ -97,15 +97,13 @@ struct Inner {
     /// Bumped whenever the gate's rules or tool policies change, so a
     /// background reader drops or refreshes its data at once (ADR-0151).
     changes: watch::Sender<u64>,
-    /// Language of the gate's notices: the answers' language (EF-03).
-    language: Lang,
 }
 
 impl PermissionGate {
     /// A gate applying `settings`, read at start from `permissions.toml`
     /// (or the defaults), recording changes through `store`. A path in one
     /// of Jarvis's `own` folders, its data, its models or its installation,
-    /// is refused whatever the settings say. Its notices are in `language`.
+    /// is refused whatever the settings say.
     ///
     /// # Errors
     ///
@@ -120,7 +118,6 @@ impl PermissionGate {
         store: Arc<dyn PermissionStore>,
         own: OwnFolders<'_>,
         settings: PermissionSettings,
-        language: Lang,
     ) -> std::io::Result<Self> {
         let data_folder = resolver.canonicalize(own.data)?;
         let data_dir = Arc::new(assess::FolderKey::new(Path::new(&data_folder)));
@@ -169,7 +166,6 @@ impl PermissionGate {
                 open: OpenCards::default(),
                 saving: tokio::sync::Mutex::new(()),
                 changes: watch::channel(0).0,
-                language,
             }),
         })
     }
@@ -370,7 +366,7 @@ impl PermissionGate {
         tracing::warn!(%error, "permission settings not saved");
         self.inner.bus.notify(
             NoticeLevel::Warning,
-            not_saved(self.inner.language).to_owned(),
+            not_saved(self.inner.bus.language()).to_owned(),
             Delivery::Shown,
         );
     }

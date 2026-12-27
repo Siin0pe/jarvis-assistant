@@ -15,7 +15,7 @@ use async_trait::async_trait;
 use jarvis_core::{BetweenAnswers, EventBus, ModelsMoveGate, ProfileManager};
 use jarvis_protocol::mock::{MockModelServer, MockProfileStore};
 use jarvis_protocol::{
-    Bytes, ContextSize, CoreSettings, Event, GraphicsChoice, Lang, LatencyStats, LaunchSettings,
+    Bytes, ContextSize, CoreSettings, Event, GraphicsChoice, LatencyStats, LaunchSettings,
     ModelEndpoint, ModelError, ModelHealth, ModelProfile, ModelProfileId, ModelServer,
     ModelsFolderInfo, ModelsFolderMove, ModelsFolderState, ProfileOrigin, ScreenReading, TurnId,
     TurnStatus,
@@ -43,7 +43,6 @@ fn manager() -> (ProfileManager, Arc<MockModelServer>, EventBus) {
         store.clone(),
         store.saved(),
         bus.clone(),
-        Lang::Fr,
     )
     .unwrap();
     (manager, server, bus)
@@ -179,7 +178,7 @@ async fn launched_on(choices: &[GraphicsChoice], starts: usize) -> Vec<GraphicsC
     let store = Arc::new(MockProfileStore::new(vec![profile()], None));
     let bus = EventBus::new();
     let saved = store.saved();
-    let manager = ProfileManager::new(server.clone(), store, saved, bus.clone(), Lang::Fr).unwrap();
+    let manager = ProfileManager::new(server.clone(), store, saved, bus.clone()).unwrap();
     manager.follow_launch_settings(&bus, LaunchSettings::default());
     manager.start().await.unwrap();
     server.loading.send_replace(true);

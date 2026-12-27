@@ -322,7 +322,6 @@ async fn enabling_a_plugin_off_refreshes_the_turns_tools_and_resumes_the_request
         registry,
         jarvis_core::EventBus::new(),
         Arc::new(FakePluginStore::default()),
-        jarvis_protocol::Lang::Fr,
         Arc::new(|| true),
         vec![files_plugin],
     );
