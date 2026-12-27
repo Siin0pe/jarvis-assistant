@@ -84,6 +84,10 @@ pub(super) enum Given {
     /// « Le document a été modifié le 3 mars » is then a fact of the file's,
     /// as is a sentence it quotes, and « j'ai ouvert le document » is true.
     Files,
+    /// The same, in a turn where a call of the model's was not done and none
+    /// that may change something ran: « le rappel est bien programmé » is
+    /// about it, not about a file. Every other fact is still the file's.
+    FilesThenFailure,
 }
 
 /// The thinking to ask an answer again with, when it claimed an action or a
@@ -111,20 +115,22 @@ pub fn claim(text: &str) -> Option<Claim> {
 /// What `text` claims ([`claim`]), as an answer to `given`.
 pub(super) fn claim_given(text: &str, given: Given) -> Option<Claim> {
     let text = normalize(text);
-    let mut splitter = crate::SentenceSplitter::new();
-    let mut sentences = splitter.feed(&text);
-    sentences.extend(splitter.flush());
+    if given == Given::FilesThenFailure
+        && sentences(&files::unquoted(&text))
+            .iter()
+            .any(|sentence| !asks(sentence) && passive::confirms_a_reminder(sentence))
+    {
+        return Some(Claim::Action);
+    }
     let mut refusal = false;
-    for sentence in sentences.iter().map(|sentence| sentence.trim()) {
-        if sentence
-            .trim_end_matches(['»', '"', ')', ' '])
-            .ends_with('?')
-        {
+    for sentence in &sentences(&text) {
+        let sentence = sentence.trim();
+        if asks(sentence) {
             continue;
         }
         let acts = match given {
             Given::Request => action_in(sentence) || passive::claimed(sentence),
-            Given::Files => action_in(&files::own_words(sentence)),
+            Given::Files | Given::FilesThenFailure => action_in(&files::own_words(sentence)),
         };
         if acts {
             return Some(Claim::Action);
@@ -137,6 +143,22 @@ pub(super) fn claim_given(text: &str, given: Given) -> Option<Claim> {
     refusal.then_some(Claim::Refusal)
 }
 
+/// The sentences of `text`.
+fn sentences(text: &str) -> Vec<String> {
+    let mut splitter = crate::SentenceSplitter::new();
+    let mut sentences = splitter.feed(text);
+    sentences.extend(splitter.flush());
+    sentences
+}
+
+/// Whether `sentence` is a question.
+fn asks(sentence: &str) -> bool {
+    sentence
+        .trim_end()
+        .trim_end_matches(['»', '"', ')', ' '])
+        .ends_with('?')
+}
+
 /// Whether `answer`, given after a tool ran, ends by announcing a step and
 /// calls nothing to do it: « Je vais essayer de naviguer vers ta page. » and
 /// nothing follows (JAR-527). Only its last sentence counts: what comes
@@ -144,10 +166,7 @@ pub(super) fn claim_given(text: &str, given: Given) -> Option<Claim> {
 /// does a colon announce a step: what follows it is the answer (« Je vais
 /// faire simple : … »), and what comes after one is reported.
 pub(super) fn announces(answer: &str) -> bool {
-    let answer = normalize(answer);
-    let mut splitter = crate::SentenceSplitter::new();
-    let mut sentences = splitter.feed(&answer);
-    sentences.extend(splitter.flush());
+    let sentences = sentences(&normalize(answer));
     let Some(last) = sentences
         .iter()
         .map(|sentence| sentence.trim())

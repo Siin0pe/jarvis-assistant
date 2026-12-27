@@ -461,24 +461,146 @@ async fn a_summary_that_tells_what_became_of_the_document_is_kept_whole() {
     }
 }
 
-/// The same in the last answer of a turn ended for a repeated call.
-#[tokio::test]
-async fn what_the_file_says_is_kept_after_a_repeated_call() {
-    let answer = "Le document a été modifié le 3 mars.";
-    // An address nobody gave: the call never runs.
+/// With a file attached, what `model_says` in turn after `failures` calls that
+/// did not run, for an address nobody gave.
+async fn after_failed_calls(failures: usize, model_says: &[&str]) -> (String, usize) {
     let write = || calls(&[("create_draft", r#"{"to":["test@example.com"]}"#)]);
-    let model = fakes::model(vec![write(), write(), write(), says(&[answer])]);
+    let mut answers: Vec<_> = (0..failures).map(|_| write()).collect();
+    answers.extend(model_says.iter().map(|text| says(&[text])));
+    let model = fakes::model(answers);
     let tools = FakeTools::new(&[
-        ("jarvis.files", "files.read", returns("Modifié le 3 mars.")),
+        ("jarvis.files", "files.read", returns("Acheter du pain.")),
         ("mcp:gmail", "create_draft", returns("saved")),
     ]);
     let events = run(
         &agent(&model, &tools, &Arc::new(opening())),
-        with_files("Résume", &[NOTES]),
+        with_files("Résume et mets un rappel", &[NOTES]),
     )
     .await;
-    assert_eq!(model.requests().len(), 4);
+    (said(&events), model.requests().len())
+}
+
+/// The third failure ends the turn: its last answer is not asked again.
+#[tokio::test]
+async fn what_the_answer_quotes_from_the_file_is_kept_after_a_repeated_call() {
+    for answer in [
+        "Paul écrit : « J'ai annulé la réunion. »",
+        "J'ai ouvert le document : il parle de pain.",
+        "Le document précise : « la réunion a été annulée ».",
+        "Le document indique que la réunion a été annulée.",
+        "Le dossier a été modifié le 3 mars.",
+        "L'événement est bien programmé le 3 mars.",
+        "Le rappel précise que la réunion est bien annulée.",
+        "Paul écrit : « Merci à tous. Le rappel est bien programmé. »",
+        "Paul écrit : « Luc répond : \"Merci. Le rappel est bien programmé.\" »",
+        "« Luc répond : « Merci. » Bien.\nLe rappel est bien programmé. »",
+        "« Merci à tous.\n« Le rappel est bien programmé. »",
+        "Un écran de 24\". Paul écrit : \"Merci. Le rappel est bien programmé.\"",
+        "Un écran de 24\" et un mot : \"Merci. Le rappel est bien programmé.\"",
+        "> Merci à tous. Le rappel est bien programmé.",
+        "Le rappel est bien noté dans le carnet de vaccination.",
+        "Le rappel est bien programmé ?",
+    ] {
+        let told = after_failed_calls(3, &[answer]).await;
+        assert_eq!(told, (answer.to_owned(), 4));
+    }
+}
+
+/// « Le rappel est bien programmé » is no fact of the file once the call
+/// failed, whether the turn goes on or ends there.
+#[tokio::test]
+async fn an_act_said_done_after_its_call_failed_is_told_as_not_done() {
+    let not_done = "Je ne l'ai pas encore fait.";
+    for claim in [
+        "Le rappel est bien programmé pour demain.",
+        "Le rappel « Pain » est bien programmé.",
+        "Voilà, tes rappels sont bien créés.",
+        "Le minuteur est bien lancé.",
+    ] {
+        let told = after_failed_calls(3, &[claim]).await;
+        assert_eq!(told, (not_done.to_owned(), 4));
+        let told = after_failed_calls(1, &[claim, claim]).await;
+        assert_eq!(told, (not_done.to_owned(), 3));
+    }
+    // Said after a sentence already heard, it is answered on the next line.
+    for answer in [
+        "Il parle de pain. Le rappel est bien programmé.",
+        "J'ai lu « notes.txt ». Le rappel est bien programmé.",
+        "Le rappel « Appeler maman ! » est bien programmé.",
+    ] {
+        let told = after_failed_calls(1, &[answer, answer]).await;
+        assert_eq!(told, (format!("{answer}\n{not_done}"), 3));
+        // The second try is judged too, after another claim.
+        let told = after_failed_calls(1, &["J'ai créé le rappel.", answer]).await;
+        assert_eq!(told, (format!("{answer}\n{not_done}"), 3));
+    }
+}
+
+/// The same once a rule refused the call.
+#[tokio::test]
+async fn an_act_said_done_after_a_rule_refused_it_is_told_as_not_done() {
+    let open_app = calls(&[("system.open_app", "{}")]);
+    let model = fakes::model(vec![open_app, says(&["Le rappel est bien programmé."])]);
+    let gate = FakeGate {
+        forget: Some("system.open_app".to_owned()),
+        ..opening()
+    };
+    let events = run(
+        &agent(&model, &files(), &Arc::new(gate)),
+        with_files("Résume et mets un rappel", &[NOTES]),
+    )
+    .await;
+    assert_eq!(said(&events), "Je ne l'ai pas encore fait.");
+}
+
+/// One act done, the next refused: the answer tells both, and is kept.
+#[tokio::test]
+async fn a_reminder_set_before_another_act_was_refused_is_told_as_set() {
+    let answer = "Le rappel est bien programmé, mais Spotify est bloqué.";
+    let model = fakes::model(vec![
+        calls(&[("create_draft", "{}")]),
+        calls(&[("system.open_app", "{}")]),
+        says(&[answer]),
+    ]);
+    let tools = FakeTools::new(&[
+        ("jarvis.files", "files.read", returns("Acheter du pain.")),
+        ("mcp:gmail", "create_draft", returns("saved")),
+        ("jarvis.system", "system.open_app", returns("opened")),
+    ]);
+    let gate = FakeGate {
+        forget: Some("system.open_app".to_owned()),
+        ..opening()
+    };
+    let events = run(
+        &agent(&model, &tools, &Arc::new(gate)),
+        with_files("Mets un rappel et ouvre Spotify", &[NOTES]),
+    )
+    .await;
     assert_eq!(said(&events), answer);
+}
+
+/// A file nothing opens is no act that failed: « le rappel est bien
+/// programmé » is still the file's. An image the model asks to see again is
+/// one, and only that sentence is no longer the file's.
+#[tokio::test]
+async fn what_the_file_says_is_kept_when_no_act_failed() {
+    let document = "Le document a été modifié le 3 mars.";
+    let reminder = "Le rappel est bien programmé le 3 mars.";
+    let again = calls(&[("files.look", &json!({ "path": PHOTO }).to_string())]);
+    for (paths, answers, fact) in [
+        ([NOTES, PHOTO], vec![again, says(&[document])], document),
+        ([NOTES, "/home/me/a.zip"], vec![says(&[reminder])], reminder),
+    ] {
+        let asked = answers.len();
+        let model = fakes::model(answers);
+        let events = run(
+            &agent(&model, &files(), &Arc::new(opening())),
+            with_files("Résume", &paths),
+        )
+        .await;
+        assert_eq!(said(&events), fact);
+        assert_eq!(model.requests().len(), asked);
+    }
 }
 
 /// The files opened back no other act.

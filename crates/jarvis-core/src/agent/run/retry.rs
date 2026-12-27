@@ -89,8 +89,10 @@ pub(super) struct Retry {
     changed: bool,
     /// What the model was given before it answers.
     given: Given,
-    /// How the turn's calls went so far.
+    /// How the turn's calls went so far, those that opened its files included.
     calls: Calls,
+    /// Whether a call of the model's was not done.
+    missed: bool,
     /// The answer a plugin waited for when the turn began.
     pending: Option<Pending>,
 }
@@ -144,15 +146,26 @@ impl Retry {
         }
     }
 
-    /// Calls of the turn went as `calls`.
+    /// Calls of the model's went as `calls`.
     pub(super) fn note_calls(&mut self, calls: Calls) {
         self.calls = self.calls.max(calls);
+        self.missed |= calls == Calls::NotAllDone;
+    }
+
+    /// What an answer is read against. Once an act was done, « le rappel est
+    /// bien programmé, mais Spotify est bloqué » is true.
+    fn given(&self) -> Given {
+        if self.given == Given::Files && self.missed && !self.changed {
+            Given::FilesThenFailure
+        } else {
+            self.given
+        }
     }
 
     /// The text of the next step, which knows whether every call succeeded.
     pub(super) fn step(&self, acted: bool, second: bool, thinking: Thinking) -> StepText {
         self.watched(acted, second, thinking)
-            .given(self.given)
+            .given(self.given())
             .after_success(self.calls == Calls::AllDone)
     }
 
@@ -222,7 +235,7 @@ impl Retry {
             | State::SecondAfterSaid { .. }
             | State::Done => return None,
         }
-        Some(self.watched(false, true, Thinking::Off).given(self.given))
+        Some(self.watched(false, true, Thinking::Off).given(self.given()))
     }
 
     /// Whether `text`, said after calls that only read, claims a change: the
@@ -286,7 +299,7 @@ impl Retry {
     /// the wait for an answer (ADR-0155); files the user refused to open leave
     /// it, whatever they answered beside.
     pub(super) fn after_opening(&mut self, end: Option<PlanEnd>, calls: Calls) {
-        self.note_calls(calls);
+        self.calls = self.calls.max(calls);
         match end {
             Some(end @ (PlanEnd::Ran | PlanEnd::Failed)) => {
                 self.given = Given::Files;
@@ -357,7 +370,7 @@ impl Retry {
             return self.ask_awaited(thinking);
         }
         if self.state == State::SecondAwaiting {
-            let claimed = claims::claim_given(text, self.given) == Some(Claim::Action);
+            let claimed = claims::claim_given(text, self.given()) == Some(Claim::Action);
             return self.after_second_awaiting(claimed, said);
         }
         if self.state == State::UserRefused {
@@ -374,10 +387,10 @@ impl Retry {
         }
         match self.state {
             State::Idle | State::Counting => {
-                let Some(second) = claims::second_try(text, self.given, thinking, false) else {
+                let Some(second) = claims::second_try(text, self.given(), thinking, false) else {
                     return Next::Finish;
                 };
-                let claimed_action = claims::claim_given(text, self.given) == Some(Claim::Action);
+                let claimed_action = claims::claim_given(text, self.given()) == Some(Claim::Action);
                 self.state = if said {
                     State::SecondAfterSaid { claimed_action }
                 } else {
@@ -392,7 +405,7 @@ impl Retry {
             }
             State::SecondAfterCut | State::Refused => {
                 self.state = State::Done;
-                if claims::claim_given(text, self.given) == Some(Claim::Action) {
+                if claims::claim_given(text, self.given()) == Some(Claim::Action) {
                     Next::SayNotDone { after_text: said }
                 } else {
                     Next::Finish
@@ -400,7 +413,8 @@ impl Retry {
             }
             State::SecondAfterSaid { claimed_action } => {
                 self.state = State::Done;
-                if claimed_action || claims::claim_given(text, self.given) == Some(Claim::Action) {
+                if claimed_action || claims::claim_given(text, self.given()) == Some(Claim::Action)
+                {
                     // The newline was already emitted after the first answer.
                     Next::SayNotDone { after_text: false }
                 } else {

@@ -13,8 +13,8 @@ use std::time::{Duration, Instant};
 use attached::{NOTES, opening, user};
 use fakes::{Answer, FakeTools, agent, returns, says};
 use jarvis_protocol::{
-    AttachedFiles, Command, CommandError, CommandOutcome, Event, EventEnvelope, TurnStatus,
-    UserInput,
+    AttachedFiles, ChatError, Command, CommandError, CommandOutcome, Event, EventEnvelope,
+    TurnStatus, UserInput,
 };
 use sessions::handle;
 use support::{ask, next, setup, setup_engine_with_voice, until, until_ended};
@@ -153,6 +153,34 @@ async fn a_new_request_cuts_the_reading_of_a_long_file_and_opens_it_again() {
     assert!(text.contains("Bureau"), "{text}");
     // Nothing opens this one.
     assert!(!text.contains("photos.zip"), "{text}");
+}
+
+/// The model server fails while it reads a part: « réessaie » opens the file
+/// again.
+#[tokio::test]
+async fn a_request_after_a_reading_that_failed_opens_the_file_again() {
+    let lost = ChatError::Connection("the model server stopped".to_owned());
+    let model = fakes::model(vec![Answer::Fail(lost), says(&["Il parle de pain."])]);
+    let long = "Le groupe a relu le dossier et n'a rien à y ajouter.\n".repeat(2_000);
+    let tools = FakeTools::new(&[("jarvis.files", "files.read", returns(&long))]);
+    let engine = Arc::new(agent(&model, &tools, &Arc::new(opening())));
+    let (orchestrator, mut events, _voice) = setup_engine_with_voice(engine, false);
+    let read = UserInput::Text {
+        text: "Résume ce fichier stp".to_owned(),
+        attachments: Some(AttachedFiles::try_from(vec![NOTES.to_owned()]).unwrap()),
+    };
+    let first = orchestrator.submit(read).await.unwrap();
+    until_ended(&mut events, &first).await;
+    let second = orchestrator.submit(ask("réessaie stp")).await.unwrap();
+    until_ended(&mut events, &second).await;
+
+    let session = orchestrator.session();
+    assert_eq!(session.turns[0].status, TurnStatus::Failed);
+    assert_eq!(session.turns[0].tool_results, []);
+    let request = model.requests().pop().unwrap();
+    let (text, _) = user(request.messages.last().unwrap());
+    assert!(text.contains("open it again first"), "{text}");
+    assert!(text.contains("notes.txt"), "{text}");
 }
 
 /// The recent exchanges name what was asked, as the history does.

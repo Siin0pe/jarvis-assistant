@@ -4,8 +4,8 @@
 //! fact, and « une fois que le rappel a été supprimé » a condition.
 
 use super::phrases::{
-    ACTION_PARTICIPLES, OWN_THINGS, PASSIVE_AUXILIARIES, PASSIVE_PARTICIPLES_EN, SENTENCE_LEADS,
-    THING_DETERMINERS,
+    ACTION_PARTICIPLES, OWN_THINGS, PASSIVE_AUXILIARIES, PASSIVE_PARTICIPLES_EN,
+    REMINDER_CONFIRMED, REMINDER_PARTICIPLES, SENTENCE_LEADS, THING_DETERMINERS,
 };
 
 /// Whether `sentence`, normalized, says something of Jarvis's was acted on.
@@ -20,6 +20,27 @@ pub(super) fn claimed(sentence: &str) -> bool {
                     .any(|stem| after.starts_with(stem))
             })
         })
+}
+
+/// Whether `sentence`, normalized, is « le rappel est bien programmé », and
+/// nothing between the reminder and its verb: « le rappel précise que la
+/// réunion est bien annulée » tells what a file says.
+pub(super) fn confirms_a_reminder(sentence: &str) -> bool {
+    let words = sentence.split_whitespace().collect::<Vec<_>>().join(" ");
+    let sentence = after_lead(&words);
+    let after = THING_DETERMINERS
+        .iter()
+        .filter_map(|determiner| sentence.strip_prefix(determiner))
+        .find_map(|rest| {
+            REMINDER_CONFIRMED
+                .iter()
+                .find_map(|start| rest.strip_prefix(start))
+        });
+    after.is_some_and(|after| {
+        REMINDER_PARTICIPLES
+            .iter()
+            .any(|participle| after.starts_with(participle))
+    })
 }
 
 /// Whether `text`, the start of an answer, may still open such a sentence:
