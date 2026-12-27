@@ -14,14 +14,23 @@
 //!    filled where it is read. The few fields where a missing key can only
 //!    mean « nothing » are listed in [`DEFAULTS_ALLOWED`], each with its
 //!    reason, and an entry that no longer matches a field fails the build.
+//! 4. **No `Option` a command carries may be left out.** serde reads a
+//!    missing `Option` as `None`, so every such field of `Command`, and of
+//!    each type it reads, takes [`REQUIRED_OPTION`]: `null` stays accepted.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::error::Error;
 use std::fs;
 use std::path::Path;
 
 use syn::punctuated::Punctuated;
-use syn::{Attribute, Fields, Item, Meta, Token};
+use syn::{Attribute, Field, Fields, GenericArgument, Item, Meta, PathArguments, Token, Type};
+
+/// The `deserialize_with` that refuses a missing key (`src/required.rs`).
+const REQUIRED_OPTION: &str = "crate::required::option";
+
+/// The type whose reading rule 4 starts from.
+const COMMAND: &str = "Command";
 
 /// The `#[serde(default)]` fields allowed outside the plugin manifest, as
 /// `Type.field` or `Enum::Variant.field`, each with its reason.
@@ -51,6 +60,16 @@ fn is_plugin_manifest(path: &Path) -> bool {
 struct Findings {
     problems: Vec<String>,
     defaults_used: BTreeSet<String>,
+    read_types: BTreeMap<String, ReadType>,
+}
+
+/// What rule 4 needs of a deserialized type.
+#[derive(Default)]
+struct ReadType {
+    /// The types it is read from: its fields', or its `try_from` proxy.
+    reads: BTreeSet<String>,
+    /// The problem of each `Option` field that may be left out.
+    omissible: Vec<String>,
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
@@ -67,6 +86,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             ));
         }
     }
+    check_command_options(&mut findings);
     if findings.problems.is_empty() {
         return Ok(());
     }
@@ -110,6 +130,7 @@ fn check_items(path: &Path, items: &[Item], findings: &mut Findings) -> syn::Res
                     let named = matches!(item.fields, Fields::Named(_));
                     check_deny_unknown(path, &name, &item.attrs, named, findings)?;
                     check_defaults(path, &name, &item.attrs, &item.fields, findings)?;
+                    note_read(path, &name, &name, &item.attrs, &item.fields, findings)?;
                 }
             }
             Item::Enum(item) => {
@@ -141,6 +162,14 @@ fn check_items(path: &Path, items: &[Item], findings: &mut Findings) -> syn::Res
                             path,
                             &variant_name,
                             &variant.attrs,
+                            &variant.fields,
+                            findings,
+                        )?;
+                        note_read(
+                            path,
+                            &name,
+                            &variant_name,
+                            &item.attrs,
                             &variant.fields,
                             findings,
                         )?;
@@ -249,6 +278,90 @@ fn check_defaults(
         }
     }
     Ok(())
+}
+
+/// Records, for rule 4, what `type_name` reads and which of the `Option`
+/// fields of `shown_name` (the type, or one of its variants) may be left out.
+fn note_read(
+    path: &Path,
+    type_name: &str,
+    shown_name: &str,
+    attrs: &[Attribute],
+    fields: &Fields,
+    findings: &mut Findings,
+) -> syn::Result<()> {
+    let read = findings.read_types.entry(type_name.to_owned()).or_default();
+    for key in ["try_from", "from"] {
+        if let Some(proxy) = serde_value(attrs, key)? {
+            type_names(&syn::parse_str(&proxy)?, &mut read.reads);
+        }
+    }
+    for field in fields {
+        type_names(&field.ty, &mut read.reads);
+        if is_option(field)
+            && serde_value(&field.attrs, "deserialize_with")?.as_deref() != Some(REQUIRED_OPTION)
+        {
+            let name = field
+                .ident
+                .as_ref()
+                .map(ToString::to_string)
+                .unwrap_or_default();
+            read.omissible.push(format!(
+                "{}: {shown_name}.{name} is an Option a command reads, so a missing key is None: \
+                 add #[serde(deserialize_with = \"{REQUIRED_OPTION}\")]",
+                path.display()
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// Rule 4: every type `Command` reads, itself included.
+fn check_command_options(findings: &mut Findings) {
+    if !findings.read_types.contains_key(COMMAND) {
+        findings.problems.push(format!(
+            "build.rs: no deserialized type named {COMMAND}: the Option fields of commands are not checked"
+        ));
+    }
+    let mut pending = vec![COMMAND.to_owned()];
+    while let Some(name) = pending.pop() {
+        // Removed once seen, so a type is walked once. A type with no entry is
+        // another crate's, or is read by a hand-written `Deserialize`.
+        if let Some(read) = findings.read_types.remove(&name) {
+            findings.problems.extend(read.omissible);
+            pending.extend(read.reads);
+        }
+    }
+}
+
+/// The names in `ty`, those of its generic arguments included.
+fn type_names(ty: &Type, names: &mut BTreeSet<String>) {
+    match ty {
+        Type::Path(path) => {
+            for segment in &path.path.segments {
+                names.insert(segment.ident.to_string());
+                if let PathArguments::AngleBracketed(arguments) = &segment.arguments {
+                    for argument in &arguments.args {
+                        if let GenericArgument::Type(inner) = argument {
+                            type_names(inner, names);
+                        }
+                    }
+                }
+            }
+        }
+        Type::Array(array) => type_names(&array.elem, names),
+        Type::Tuple(tuple) => {
+            for inner in &tuple.elems {
+                type_names(inner, names);
+            }
+        }
+        _ => {}
+    }
+}
+
+fn is_option(field: &Field) -> bool {
+    matches!(&field.ty, Type::Path(path)
+        if path.path.segments.last().is_some_and(|segment| segment.ident == "Option"))
 }
 
 fn derives(attrs: &[Attribute], name: &str) -> syn::Result<bool> {

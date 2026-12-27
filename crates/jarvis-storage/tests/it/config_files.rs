@@ -140,3 +140,26 @@ fn a_theme_the_file_lacks_appearance_for_keeps_the_dark_one() {
     assert_eq!(theme.appearance, Appearance::Light);
     assert_eq!(theme.plugin_id, None);
 }
+
+#[test]
+fn a_number_json_cannot_hold_is_refused_never_read_as_unset() {
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("config.toml");
+    fs::write(&path, "[settings]\ninputDevice = nan\n").unwrap();
+    assert!(matches!(
+        Config::load(&path),
+        Err(StorageError::TomlRead { .. })
+    ));
+}
+
+#[test]
+fn a_wrong_setting_is_refused_by_the_name_of_its_key() {
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("config.toml");
+    fs::write(&path, "[settings]\nidleTimeoutMs = \"soon\"\n").unwrap();
+    let Err(error) = Config::load(&path) else {
+        panic!("expected a TOML read error");
+    };
+    let details = error.toml_details().expect("the toml error is kept");
+    assert!(details.to_string().contains("idleTimeoutMs"), "{details}");
+}

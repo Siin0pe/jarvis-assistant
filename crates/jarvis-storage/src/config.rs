@@ -17,6 +17,7 @@ use jarvis_protocol::{
 };
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Deserializer, Serialize};
+use serde_json::{Number, Value};
 
 use crate::error::{Result, StorageError};
 use crate::toml_file;
@@ -216,13 +217,62 @@ fn settings<'de, D: Deserializer<'de>>(
 /// Parses a table of the file (`settings`, `theme`) over its defaults: a
 /// key the file lacks takes its default, a present value is kept, and an
 /// unknown key is still refused by the protocol type, which requires every
-/// field on the wire.
+/// field on the wire. Merged as JSON: a default of `None` is a `null` there,
+/// and TOML has no way to write it.
 fn with_defaults<E: serde::de::Error, T: Default + Serialize + DeserializeOwned>(
     saved: toml::Table,
 ) -> std::result::Result<T, E> {
-    let mut table = toml::Table::try_from(T::default()).map_err(E::custom)?;
-    overlay(&mut table, saved);
-    table.try_into().map_err(E::custom)
+    let defaults = serde_json::to_value(T::default()).map_err(E::custom)?;
+    let saved = saved
+        .into_iter()
+        .map(|(key, value)| Ok((key, json::<E>(value)?)))
+        .collect::<std::result::Result<Vec<_>, E>>()?;
+    let read = |entries: &[(String, Value)]| {
+        let mut merged = defaults.clone();
+        for (key, value) in entries {
+            overlay(&mut merged, key, value.clone());
+        }
+        serde_json::from_value::<T>(merged)
+    };
+    read(&saved).map_err(|error| {
+        // serde_json's error does not say which key holds the value.
+        match saved
+            .iter()
+            .find(|entry| read(std::slice::from_ref(*entry)).is_err())
+        {
+            Some((key, _)) => E::custom(format_args!("{error} in `{key}`")),
+            None => E::custom(error),
+        }
+    })
+}
+
+/// A value of the file as JSON. One JSON cannot hold is refused: `nan` would
+/// otherwise read as `null`, a setting left unset.
+fn json<E: serde::de::Error>(value: toml::Value) -> std::result::Result<Value, E> {
+    Ok(match value {
+        toml::Value::String(text) => Value::String(text),
+        toml::Value::Integer(number) => Value::from(number),
+        toml::Value::Float(number) => Value::Number(
+            Number::from_f64(number)
+                .ok_or_else(|| E::custom(format_args!("{number} is not a value")))?,
+        ),
+        toml::Value::Boolean(flag) => Value::Bool(flag),
+        toml::Value::Datetime(date) => {
+            return Err(E::custom(format_args!("{date} is not a value")));
+        }
+        toml::Value::Array(items) => Value::Array(
+            items
+                .into_iter()
+                .map(json)
+                .collect::<std::result::Result<_, E>>()?,
+        ),
+        toml::Value::Table(table) => Value::Object(
+            table
+                .into_iter()
+                .map(|(key, value)| Ok((key, json::<E>(value)?)))
+                .collect::<std::result::Result<_, E>>()?,
+        ),
+    })
 }
 
 /// Parses a table of the file over its defaults (see [`with_defaults`]).
@@ -232,18 +282,21 @@ fn table_with_defaults<'de, D: Deserializer<'de>, T: Default + Serialize + Deser
     with_defaults(toml::Table::deserialize(deserializer)?)
 }
 
-/// Puts each key of `saved` over `defaults`, table by table: a nested
-/// table the file holds in part (`[settings.shortcuts]` with `wake` only)
-/// keeps the defaults of the keys it leaves out.
-fn overlay(defaults: &mut toml::Table, saved: toml::Table) {
-    for (key, value) in saved {
-        match (defaults.get_mut(&key), value) {
-            (Some(toml::Value::Table(defaults)), toml::Value::Table(saved)) => {
-                overlay(defaults, saved);
+/// Puts `saved` over the default at `key`, table by table: a nested table
+/// the file holds in part (`[settings.shortcuts]` with `wake` only) keeps
+/// the defaults of the keys it leaves out.
+fn overlay(defaults: &mut Value, key: &str, saved: Value) {
+    let Value::Object(defaults) = defaults else {
+        return;
+    };
+    match (defaults.get_mut(key), saved) {
+        (Some(nested @ Value::Object(_)), Value::Object(saved)) => {
+            for (key, value) in saved {
+                overlay(nested, &key, value);
             }
-            (_, value) => {
-                defaults.insert(key, value);
-            }
+        }
+        (_, saved) => {
+            defaults.insert(key.to_owned(), saved);
         }
     }
 }
