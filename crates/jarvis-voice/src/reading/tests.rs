@@ -32,6 +32,26 @@ fn a_sovereign_s_numeral_is_read_after_the_name() {
 }
 
 #[test]
+fn a_lone_letter_is_a_numeral_only_after_a_reigning_name() {
+    for text in [
+        "Monsieur X est arrivé.",
+        "La génération X.",
+        "Génération X.",
+        "Les Rayons X.",
+        "Installe Windows X.",
+        "Voici V.",
+    ] {
+        assert_eq!(fr(text), text);
+    }
+    for text in ["I met Malcolm X.", "Generation X."] {
+        assert_eq!(en(text), text);
+    }
+    assert_eq!(fr("Charles X abdiqua."), "Charles dix abdiqua.");
+    assert_eq!(fr("Le pape Pie V."), "Le pape Pie cinq.");
+    assert_eq!(en("Pope Leo X."), "Pope Leo the tenth.");
+}
+
+#[test]
 fn a_roman_ordinal_is_read_with_its_suffix() {
     assert_eq!(fr("Le XXe siècle."), "Le vingtième siècle.");
     assert_eq!(fr("Au XIXe siècle."), "Au dix-neuvième siècle.");

@@ -87,6 +87,71 @@ const FEMININE: &[&str] = &[
     "nuit",
 ];
 
+/// First names a reigning I, V or X follows, French and English: after
+/// another capital word, a lone letter stays a letter (« Monsieur X »).
+const REGNAL: &[&str] = &[
+    "albert",
+    "alexander",
+    "alexandre",
+    "alfonso",
+    "alphonse",
+    "baudouin",
+    "benedict",
+    "benoît",
+    "catherine",
+    "charles",
+    "christian",
+    "clement",
+    "clément",
+    "edward",
+    "elisabeth",
+    "elizabeth",
+    "felipe",
+    "ferdinand",
+    "francis",
+    "françois",
+    "frederick",
+    "frédéric",
+    "george",
+    "georges",
+    "gregory",
+    "grégoire",
+    "guillaume",
+    "henri",
+    "henry",
+    "innocent",
+    "jacques",
+    "james",
+    "jean",
+    "john",
+    "leo",
+    "leopold",
+    "louis",
+    "léon",
+    "léopold",
+    "martin",
+    "mary",
+    "napoleon",
+    "napoléon",
+    "nicholas",
+    "nicolas",
+    "paul",
+    "peter",
+    "philip",
+    "philippe",
+    "pie",
+    "pierre",
+    "pius",
+    "richard",
+    "robert",
+    "sixte",
+    "sixtus",
+    "urbain",
+    "urban",
+    "william",
+    "élisabeth",
+];
+
 /// The fewest digits of a run that starts with 0 or « + » and is read as a
 /// phone number or a reference, not as an amount.
 const PHONE_DIGITS: usize = 9;
@@ -342,7 +407,9 @@ fn roman_with_suffix(w: &str, lang: Lang) -> Option<String> {
 /// A Roman numeral alone, read when its context says it is one: before
 /// « siècle », after a keyword such as « chapitre », or after a name
 /// (« Louis XIV », « Henry VIII »). Only I, V and X make a sovereign's
-/// or a century's numeral, so « Washington DC » stays letters; an English
+/// or a century's numeral, so « Washington DC » stays letters; a single
+/// one of them follows only a reigning first name (« Charles X », not
+/// « Génération X »); an English
 /// « I » is a sovereign's only before a punctuation mark (« Elizabeth I. »),
 /// never in « Then I went ».
 fn roman_in_context(p: &[Piece], i: usize, w: &str, lang: Lang) -> Option<String> {
@@ -364,7 +431,8 @@ fn roman_in_context(p: &[Piece], i: usize, w: &str, lang: Lang) -> Option<String
             p.get(i + 1),
             None | Some(Piece::Mark('.' | ',' | ';' | ':' | '!' | '?' | ')'))
         );
-    if !small || !named || pronoun {
+    let lettered = w.len() == 1 && !listed(REGNAL, before);
+    if !small || !named || lettered || pronoun {
         return None;
     }
     Some(match lang {
