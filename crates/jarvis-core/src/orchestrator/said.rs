@@ -204,6 +204,14 @@ impl Said {
         self.turn_id.as_ref().filter(|_| !self.ends.is_empty())
     }
 
+    /// Forgets the question of `turn_id` still to come or being said, as the
+    /// turn is interrupted; returns the id it is said under.
+    pub(super) fn drop_question_of(&mut self, turn_id: &TurnId) -> Option<TurnId> {
+        self.question
+            .take_if(|_| self.turn_id.as_ref() == Some(turn_id))
+            .map(|question| question.speech_id)
+    }
+
     /// The question said under `speech_id`, which is over.
     fn take_question(&mut self, speech_id: &TurnId) -> Option<Question> {
         self.question

@@ -127,7 +127,7 @@ impl ListenController {
                     timers.utterance = None;
                     let rest = !timers.busy() && timers.window.is_none();
                     tracing::info!(
-                        turn_running = timers.turn_running,
+                        turn_running = timers.turn_running(),
                         speaking = timers.speaking,
                         "utterance under way gave no transcript in time"
                     );

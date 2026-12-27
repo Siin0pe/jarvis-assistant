@@ -7,7 +7,7 @@
 /// tool call starts on a line of its own, so the text before the call and
 /// the text after it never run together, on screen, in the history or in a
 /// snapshot (all read the deltas).
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Clone)]
 pub(super) struct AnswerText {
     /// Text was written in this turn.
     written: bool,

@@ -12,7 +12,7 @@ use std::time::Duration;
 
 use jarvis_core::{Cue, EventBus, FollowUp, ListenController, ListenTimeouts, WakeSource};
 use jarvis_protocol::mock::MockVoiceLink;
-use jarvis_protocol::{Event, EventEnvelope, ListenState};
+use jarvis_protocol::{Event, EventEnvelope, ListenState, TurnId};
 use said::said;
 use time::after;
 use tokio::sync::broadcast;
@@ -95,16 +95,17 @@ async fn a_call_heard_with_its_request_during_a_conversation_is_heard() {
     listen.wake(WakeSource::WakeWord).await;
     // Three requests without « Jarvis »: the last closes the window, and
     // Jarvis speaks its answer.
-    for _ in 0..4 {
+    for i in 0..4 {
         listen.on_speech_start().await;
         assert!(
             listen
                 .hears_final(said(FollowUp::Answers(Cue::Short)))
                 .await
         );
-        listen.on_turn_started().await;
+        let turn = TurnId::new(format!("t{i}"));
+        listen.on_turn_started(turn.clone()).await;
         listen.on_tts_started().await;
-        listen.on_turn_ended().await;
+        listen.on_turn_ended(&turn).await;
     }
     assert!(!listen.hears_requests());
     // « Jarvis, … » over his voice: the voice sends the wake, then the

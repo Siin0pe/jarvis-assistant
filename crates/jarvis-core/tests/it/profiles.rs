@@ -138,6 +138,8 @@ impl Cards for NoCards {
     fn pending(&self) -> Vec<PermissionRequest> {
         Vec::new()
     }
+
+    fn close_turn(&self, _turn_id: &TurnId) {}
 }
 
 /// An orchestrator over `manager` that relays `server`'s health on `bus`:

@@ -229,9 +229,9 @@ async fn interrupts_the_real_loop_within_200_ms() {
             ..
         }
     ));
-    // Stopped at once, and again once the turn ended: a sentence handed
-    // over as the token was cancelled is cut too.
-    assert_eq!(s.voice.stops(), 2);
+    // Stopped once (`stop_turn` keeps the interrupted turn silent until its
+    // task drains, without a second stop that would cut the next turn).
+    assert_eq!(s.voice.stops(), 1);
     // The partial answer stays, for « non, plutôt… ».
     let turn = s.orchestrator.session().turns.pop().unwrap();
     assert_eq!(turn.output, "Le mail parle de");

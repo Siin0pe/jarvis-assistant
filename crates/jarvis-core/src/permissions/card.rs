@@ -75,24 +75,31 @@ impl OpenCards {
         let mut request = PermissionRequest::new(plan.clone());
         request.spoken_yes &= !adds_connection(plan);
         request.spoken_yes &= said_whole(&plan.announcement);
-        self.0.lock().insert(
-            plan.id.clone(),
-            Card {
-                turn_id: turn_id.clone(),
-                calls: to_validate,
-                request: request.clone(),
-                answer: send,
-            },
-        );
+        {
+            let mut open = self.0.lock();
+            if cancel.is_cancelled() {
+                return None;
+            }
+            open.insert(
+                plan.id.clone(),
+                Card {
+                    turn_id: turn_id.clone(),
+                    calls: to_validate,
+                    request: request.clone(),
+                    answer: send,
+                },
+            );
+            bus.publish(Some(turn_id.clone()), Event::PermissionRequest { request });
+        }
         // Closes a card that was not answered (the turn ended, or this wait
         // was dropped): a late answer then gets `unknown_plan`.
         scopeguard::defer! {
             self.0.lock().remove(&plan.id);
         }
-        bus.publish(Some(turn_id.clone()), Event::PermissionRequest { request });
         let answer = tokio::select! {
-            answer = receive => answer.ok(),
+            biased;
             () = cancel.cancelled() => None,
+            answer = receive => answer.ok(),
         }?;
         bus.publish(
             Some(turn_id.clone()),
@@ -103,6 +110,13 @@ impl OpenCards {
             },
         );
         Some(answer)
+    }
+
+    /// Closes every open card belonging to `turn_id` at once (ADR-0165), so
+    /// neither a spoken « oui » nor `permission.decide` can accept a card of
+    /// a turn the core has already closed.
+    pub(super) fn close_turn(&self, turn_id: &TurnId) {
+        self.0.lock().retain(|_, card| &card.turn_id != turn_id);
     }
 
     /// The cards waiting for an answer, as they were announced, by plan id:
