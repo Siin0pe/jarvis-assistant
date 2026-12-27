@@ -87,10 +87,18 @@ describe("ContextSizeRow", () => {
       expect(radio.getAttribute("aria-disabled")).toBe("true");
       expect(radio.hasAttribute("disabled")).toBe(false);
     }
-    root.querySelector<HTMLInputElement>('input[value="128k"]')?.click();
+    const other = root.querySelector<HTMLInputElement>('input[value="128k"]');
+    other?.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+    other?.click();
     flushSync();
+    expect(other?.checked).toBe(false);
     expect(sent.filter((command) => command.type === "settings.update")).toHaveLength(1);
     answer({ status: "accepted" });
     await settle();
+
+    // The arrow refused while pending does not hold back the next click.
+    other?.click();
+    flushSync();
+    expect(sent.filter((command) => command.type === "settings.update")).toHaveLength(2);
   });
 });

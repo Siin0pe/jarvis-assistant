@@ -109,6 +109,7 @@ describe("ScreenReadingRow", () => {
       expect(radio.hasAttribute("disabled")).toBe(false);
     }
     choose(root, "fast");
+    expect(root.querySelector<HTMLInputElement>('input[value="fast"]')?.checked).toBe(false);
     expect(sent.filter((command) => command.type === "settings.update")).toHaveLength(1);
     answer({ status: "accepted" });
     await settle();

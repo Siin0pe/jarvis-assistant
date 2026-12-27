@@ -42,6 +42,10 @@
     aria-disabled={pending || undefined}
     bind:group
     aria-describedby={description ? descriptionId : undefined}
+    onclick={(event) => {
+      // A click or an arrow key would still check it: the choice stays on what was sent.
+      if (pending) event.preventDefault();
+    }}
     {onchange}
   />
   <span>
