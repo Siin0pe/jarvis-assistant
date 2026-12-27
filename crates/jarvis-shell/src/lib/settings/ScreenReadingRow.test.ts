@@ -108,11 +108,17 @@ describe("ScreenReadingRow", () => {
       expect(radio.getAttribute("aria-disabled")).toBe("true");
       expect(radio.hasAttribute("disabled")).toBe(false);
     }
+    const fast = root.querySelector<HTMLInputElement>('input[value="fast"]');
+    fast?.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true }));
     choose(root, "fast");
     expect(root.querySelector<HTMLInputElement>('input[value="fast"]')?.checked).toBe(false);
     expect(sent.filter((command) => command.type === "settings.update")).toHaveLength(1);
     answer({ status: "accepted" });
     await settle();
+
+    // The arrow refused while pending does not hold back the next click.
+    choose(root, "fast");
+    expect(sent.filter((command) => command.type === "settings.update")).toHaveLength(2);
   });
 
   it("stays on the core's reading when the change is refused", async () => {

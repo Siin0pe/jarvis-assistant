@@ -386,6 +386,10 @@ describe("the model step", () => {
     pending["8gb"]?.click();
     flushSync();
     expect(radios(root)["8gb"]?.checked).toBe(false);
+    // The recommended radio, apart from the folded rows, cancels its click too.
+    const click = new MouseEvent("click", { bubbles: true, cancelable: true });
+    pending["16gb"]?.dispatchEvent(click);
+    expect(click.defaultPrevented).toBe(true);
     expect(onchoose).not.toHaveBeenCalled();
 
     bring.click();
