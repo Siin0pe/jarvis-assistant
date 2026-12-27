@@ -5,6 +5,8 @@ use jarvis_protocol::TurnId;
 use tokio::task::JoinHandle;
 use tokio_util::sync::{CancellationToken, DropGuard};
 
+use super::turn_log::TurnLog;
+
 /// The running turn. Dropped without `Orchestrator::stop` (the orchestrator
 /// dropped, a panic), its guard still cancels the turn, which then ends with
 /// `Done { Interrupted }`.
@@ -15,6 +17,9 @@ pub(super) struct Running {
     /// earlier is for an earlier turn.
     pub(super) started_at_ms: jarvis_protocol::Timestamp,
     pub(super) cancel: DropGuard,
+    /// Closes the turn under the session lock when the core interrupts it
+    /// without waiting for `task` (ADR-0165).
+    pub(super) log: TurnLog,
     pub(super) task: JoinHandle<()>,
 }
 

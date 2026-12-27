@@ -1,10 +1,13 @@
 //! Cutting what Jarvis is doing: the turn that runs, and the voice that
 //! may still be sounding after it.
 
-use jarvis_protocol::{CommandError, TurnId};
+use std::sync::Arc;
 
-use super::Orchestrator;
+use jarvis_protocol::{CommandError, TurnId, TurnStatus};
+use tracing::Instrument;
+
 use super::running::{Running, Slot};
+use super::{Orchestrator, TURN_SPAN};
 
 impl Orchestrator {
     /// Interrupts `turn_id` if it is the running turn (`turn.interrupt`),
@@ -91,23 +94,56 @@ impl Orchestrator {
         }
     }
 
-    /// Cancels a turn, stops the voice, and waits for the turn's end.
+    /// Cancels a turn, closes its open card, stops the voice, closes the turn
+    /// itself under the session lock, and lets the old task drain in the
+    /// background (ADR-0165).
     ///
-    /// The voice is stopped at once (speech stops within 100 ms, spec
-    /// §6.1), and once more when the turn has ended: a sentence handed over
-    /// just as the token was cancelled is cut too.
+    /// The voice is stopped once (`VoiceLink::stop_turn`), keeping `turn_id`
+    /// silent until the draining task ends and calls `end_turn`: a late first
+    /// sentence is dropped without a second `voice.stop()` that would cut the
+    /// next turn's answer.
     pub(super) async fn stop(&self, running: Running) {
         let Running {
             turn_id,
             cancel,
+            log,
             task,
             ..
         } = running;
         cancel.disarm().cancel();
-        self.voice.stop().await;
-        if let Err(err) = task.await {
-            tracing::warn!(turn_id = %turn_id.as_str(), error = %err, "turn task failed");
+        self.cards.close_turn(&turn_id);
+        if task.is_finished() {
+            // No task runs any more, so no late sentence can arrive; still cut
+            // an answer whose last sentence may still be playing.
+            self.voice.stop().await;
+            log.end(TurnStatus::Interrupted, None, None).await;
+            if let Err(err) = task.await {
+                tracing::warn!(turn_id = %turn_id.as_str(), error = %err, "turn task failed");
+            }
+        } else {
+            self.voice.stop_turn(turn_id.clone()).await;
+            log.end(TurnStatus::Interrupted, None, None).await;
+            let voice = Arc::clone(&self.voice);
+            let span = tracing::error_span!(TURN_SPAN, turn_id = %turn_id.as_str());
+            self.draining.spawn(
+                async move {
+                    if let Err(err) = task.await {
+                        tracing::warn!(error = %err, "turn task failed");
+                    }
+                    voice.end_turn(turn_id).await;
+                }
+                .instrument(span),
+            );
         }
-        self.voice.stop().await;
+    }
+
+    /// Waits for every interrupted turn task still draining to finish.
+    /// Serialized on `drain_wait` so concurrent callers cannot reopen the
+    /// tracker while another caller awaits it.
+    pub(super) async fn wait_draining(&self) {
+        let _one = self.drain_wait.lock().await;
+        self.draining.close();
+        self.draining.wait().await;
+        self.draining.reopen();
     }
 }

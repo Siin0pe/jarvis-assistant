@@ -1,6 +1,8 @@
 //! The mock voice chain: records what the core asks it, and emits events on
 //! demand.
 
+use std::collections::HashSet;
+
 use async_trait::async_trait;
 use parking_lot::Mutex;
 use tokio::sync::{mpsc, watch};
@@ -23,6 +25,8 @@ pub struct MockVoiceLink {
     pending: Mutex<Vec<(TurnId, String, Lang, CancellationToken)>>,
     refused: Mutex<Option<u32>>,
     stops: Mutex<u32>,
+    /// Turns silenced by [`VoiceLink::stop_turn`] until their [`VoiceLink::end_turn`].
+    stopped_turns: Mutex<HashSet<TurnId>>,
     ended: Mutex<Vec<TurnId>>,
     settings: Mutex<Option<CoreSettings>>,
     levels: Mutex<bool>,
@@ -48,6 +52,7 @@ impl Default for MockVoiceLink {
             pending: Mutex::default(),
             refused: Mutex::default(),
             stops: Mutex::default(),
+            stopped_turns: Mutex::default(),
             ended: Mutex::default(),
             settings: Mutex::default(),
             levels: Mutex::default(),
@@ -167,6 +172,9 @@ impl VoiceLink for MockVoiceLink {
             *refused += 1;
             return Err(VoiceError::Device("the mock refuses to speak".to_owned()));
         }
+        if self.stopped_turns.lock().contains(&turn_id) {
+            return Ok(());
+        }
         self.spoken.lock().push((turn_id, text, lang));
         Ok(())
     }
@@ -182,7 +190,7 @@ impl VoiceLink for MockVoiceLink {
             *refused += 1;
             return Err(VoiceError::Device("the mock refuses to speak".to_owned()));
         }
-        if still_relevant.is_cancelled() {
+        if still_relevant.is_cancelled() || self.stopped_turns.lock().contains(&turn_id) {
             return Ok(());
         }
         if *self.defer_cancellable.lock() {
@@ -196,11 +204,17 @@ impl VoiceLink for MockVoiceLink {
     }
 
     async fn end_turn(&self, turn_id: TurnId) {
+        self.stopped_turns.lock().remove(&turn_id);
         self.ended.lock().push(turn_id);
     }
 
     async fn stop(&self) {
         *self.stops.lock() += 1;
+    }
+
+    async fn stop_turn(&self, turn_id: TurnId) {
+        *self.stops.lock() += 1;
+        self.stopped_turns.lock().insert(turn_id);
     }
 
     async fn set_mode(&self, mode: VoiceMode) -> Result<(), VoiceError> {
