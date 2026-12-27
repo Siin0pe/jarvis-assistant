@@ -64,13 +64,13 @@ pub enum SpeakerError {
 /// The first sentence plays as soon as it is synthesized, while the next one
 /// is synthesized. Events go to `events`: `tts.started` just before the first
 /// sample of each turn goes to the output, `tts.sentence` just before the
-/// first sample of each of its sentences, `tts.ended` once its last sample
-/// was handed to the output and [`end_turn`](Self::end_turn) is called, when
-/// another turn starts speaking, or when [`stop`](Self::stop) cut it, and
-/// `tts.silent` when [`end_turn`](Self::end_turn) arrives for a turn that
-/// never started sounding, or for one that sounded before another turn did.
-/// The voice link calls `end_turn` when the core has sent the turn's last
-/// sentence.
+/// first sample of each of its sentences, and `tts.ended` when the turn is
+/// over: at its [`end_turn`](Self::end_turn) or at that of a turn without a
+/// sound, once the output let its last sample go, when another turn starts
+/// speaking, or when [`stop`](Self::stop) cut it. `tts.silent` comes when
+/// [`end_turn`](Self::end_turn) arrives for a turn that never started
+/// sounding, or for one that sounded before another turn did. The voice link
+/// calls `end_turn` when the core has sent the turn's last sentence.
 ///
 /// Dropping the speaker stops the sound within 10 ms of audio and drops the
 /// sentences not yet synthesized, without waiting: its threads end by

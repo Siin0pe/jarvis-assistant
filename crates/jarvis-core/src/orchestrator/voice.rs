@@ -22,6 +22,7 @@ use jarvis_protocol::{Event, ListenState, TurnId, VoiceEvent, WakeSource};
 use tokio::task::JoinHandle;
 
 use super::Orchestrator;
+use super::said::Speech;
 use super::spoken::SpokenAt;
 use super::voice_replies::is_test_speech;
 use crate::DirectCommand;
@@ -139,21 +140,18 @@ impl Orchestrator {
                 }
             }
             VoiceEvent::TtsEnded { turn_id } => {
-                // An answer is an exchange: the automatic pause counts from
-                // its end, and Jarvis listens without the wake word for a
-                // while.
-                // While a card waits, any speech that ends leaves the window
-                // its answer comes in.
-                let question = self.shared.lock().question_ended(&turn_id);
-                if self.open_card().await.is_some() {
-                    self.await_answer().await;
-                } else if question && self.running_turn().await.is_some() {
-                    self.listen.on_question_outlived().await;
-                } else {
-                    self.listen.on_answer_spoken().await;
+                let (speech, to_come) = {
+                    let mut shared = self.shared.lock();
+                    (
+                        shared.question_ended(&turn_id),
+                        shared.said.has_question_of(&turn_id),
+                    )
+                };
+                // The words before a question end just ahead of it: he goes
+                // on, and the question's own end, or its silence, follows.
+                if !to_come {
+                    self.on_silence(turn_id, speech).await;
                 }
-                self.bus
-                    .publish(Some(turn_id), Event::SpeechState { speaking: false });
             }
             VoiceEvent::TtsSilent { turn_id } if is_test_speech(&turn_id) => {}
             VoiceEvent::TtsSilent { turn_id } => self.on_never_sounded(turn_id).await,
@@ -188,14 +186,39 @@ impl Orchestrator {
 
     /// The voice made no sound of `turn_id`: the answer shows whole. Of a
     /// card's question, no part of the answer, the card alone asks from now
-    /// on, as when the voice is off: its window opens.
+    /// on, as when the voice is off.
     async fn on_never_sounded(&self, turn_id: TurnId) {
-        let question = self.shared.lock().question_never_sounded(&turn_id);
-        if !question {
+        let speech = self.shared.lock().question_never_sounded(&turn_id);
+        if speech == Speech::Answer {
             self.bus
                 .publish(Some(turn_id), Event::SpeechSentence { end: None });
-        } else if self.open_card().await.is_some() {
+        } else {
+            self.on_silence(turn_id, speech).await;
+        }
+    }
+
+    /// Jarvis is silent, done with `speech`, handed to the voice under
+    /// `turn_id`. An answer is an exchange: the automatic pause counts from
+    /// its end, and Jarvis listens without the wake word for a while. While
+    /// a card waits, any speech that ends leaves the window its answer comes
+    /// in.
+    async fn on_silence(&self, turn_id: TurnId, speech: Speech) {
+        if self.open_card().await.is_some() {
             self.await_answer().await;
+        } else if speech != Speech::Answer && self.running_turn().await.is_some() {
+            self.listen.on_question_outlived().await;
+        } else {
+            self.listen.on_answer_spoken().await;
+        }
+        self.bus
+            .publish(Some(turn_id), Event::SpeechState { speaking: false });
+        // The voice says no more of a turn it read once its question is cut:
+        // the rest of the answer shows.
+        if speech == Speech::CutQuestion {
+            let read = self.shared.lock().said.read_turn().cloned();
+            if read.is_some() {
+                self.bus.publish(read, Event::SpeechSentence { end: None });
+            }
         }
     }
 

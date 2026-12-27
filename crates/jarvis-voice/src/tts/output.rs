@@ -90,6 +90,13 @@ impl AudioOutput for SystemOutput {
         let rest = running.resampler.end()?;
         running.feed.play(&rest, stop)
     }
+
+    fn finish(&mut self, stop: &CancellationToken) -> Result<(), OutputError> {
+        if let Some(running) = &self.stream {
+            running.feed.finish(stop);
+        }
+        Ok(())
+    }
 }
 
 impl SystemOutput {

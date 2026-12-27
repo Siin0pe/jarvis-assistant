@@ -13,7 +13,7 @@ use jarvis_protocol::{
 use uuid::Uuid;
 
 use super::config::OrchestratorConfig;
-use super::said::Said;
+use super::said::{Said, Speech};
 use crate::clock::Clock;
 use crate::sessions::{OpenSession, SessionManager};
 
@@ -175,8 +175,8 @@ impl Shared {
         self.answers_request();
     }
 
-    /// The voice ended `speech_id`: whether it was a card's question.
-    pub(super) fn question_ended(&mut self, speech_id: &TurnId) -> bool {
+    /// The voice ended `speech_id`: what it was.
+    pub(super) fn question_ended(&mut self, speech_id: &TurnId) -> Speech {
         self.said.question_ended(speech_id, self.clock.now())
     }
 
@@ -185,9 +185,8 @@ impl Shared {
         self.said.question_cut(self.clock.now());
     }
 
-    /// The voice said nothing of `speech_id`: whether it was a card's
-    /// question.
-    pub(super) fn question_never_sounded(&mut self, speech_id: &TurnId) -> bool {
+    /// The voice said nothing of `speech_id`: what it was.
+    pub(super) fn question_never_sounded(&mut self, speech_id: &TurnId) -> Speech {
         self.said
             .question_never_sounded(speech_id, self.clock.now())
     }

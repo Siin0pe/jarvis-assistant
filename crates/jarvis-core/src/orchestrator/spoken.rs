@@ -37,6 +37,11 @@ impl SpokenAt {
     pub(super) fn went_on_at(self, at_ms: Timestamp) -> bool {
         self.start_ms.is_some_and(|start| start < at_ms) && at_ms <= self.end_ms
     }
+
+    /// Whether the speech had begun before `at_ms`, or on Jarvis's voice.
+    pub(super) fn may_begin_before(self, at_ms: Timestamp) -> bool {
+        self.start_ms.is_none_or(|start| start < at_ms)
+    }
 }
 
 /// How a command that may answer a card was said aloud.
@@ -68,7 +73,7 @@ impl Spoken {
     /// `until_ms`, or on his voice. One word is never left of such a text:
     /// the filter drops it whole, three words of his in four being his echo.
     pub(super) fn may_lack_his(&self, until_ms: Timestamp) -> bool {
-        self.several && self.at.start_ms.is_none_or(|start| start < until_ms)
+        self.several && self.at.may_begin_before(until_ms)
     }
 
     /// Until how long after Jarvis stopped saying `question` these words may

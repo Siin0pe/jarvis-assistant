@@ -116,6 +116,17 @@ pub trait AudioOutput: Send {
     fn end_sentence(&mut self, _stop: &CancellationToken) -> Result<(), OutputError> {
         Ok(())
     }
+
+    /// The speech is over, no sentence follows: waits until the last sample
+    /// handed to the device left the output's own buffer, or until `stop` is
+    /// cancelled, 200 ms at most. The default holds nothing.
+    ///
+    /// # Errors
+    ///
+    /// An [`OutputError`] when the device fails.
+    fn finish(&mut self, _stop: &CancellationToken) -> Result<(), OutputError> {
+        Ok(())
+    }
 }
 
 /// A boxed output plays as the output it holds: the voice service wraps
@@ -131,6 +142,10 @@ impl<O: AudioOutput + ?Sized> AudioOutput for Box<O> {
 
     fn end_sentence(&mut self, stop: &CancellationToken) -> Result<(), OutputError> {
         (**self).end_sentence(stop)
+    }
+
+    fn finish(&mut self, stop: &CancellationToken) -> Result<(), OutputError> {
+        (**self).finish(stop)
     }
 }
 
@@ -205,13 +220,14 @@ mod tests {
         assert_eq!(engine.synthesized, 1, "the sentence was made all the same");
     }
 
-    /// Counts each call of the output's three methods apart, to tell the
+    /// Counts each call of the output's methods apart, to tell the
     /// default `play_part` from a `play` of its own.
     #[derive(Debug, Default)]
     struct Counts {
         played: std::sync::atomic::AtomicUsize,
         parts: std::sync::atomic::AtomicUsize,
         ended: std::sync::atomic::AtomicUsize,
+        finished: std::sync::atomic::AtomicUsize,
     }
 
     #[derive(Debug, Default)]
@@ -239,6 +255,13 @@ mod tests {
         fn end_sentence(&mut self, _stop: &CancellationToken) -> Result<(), OutputError> {
             self.0
                 .ended
+                .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            Ok(())
+        }
+
+        fn finish(&mut self, _stop: &CancellationToken) -> Result<(), OutputError> {
+            self.0
+                .finished
                 .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             Ok(())
         }
@@ -276,13 +299,15 @@ mod tests {
         boxed.play(&speech(), &stop).unwrap();
         boxed.play_part(&speech(), &stop).unwrap();
         boxed.end_sentence(&stop).unwrap();
+        boxed.finish(&stop).unwrap();
         assert_eq!(
             (
                 counts.played.load(Ordering::Relaxed),
                 counts.parts.load(Ordering::Relaxed),
                 counts.ended.load(Ordering::Relaxed),
+                counts.finished.load(Ordering::Relaxed),
             ),
-            (1, 1, 1)
+            (1, 1, 1, 1)
         );
     }
 }
