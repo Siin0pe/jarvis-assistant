@@ -225,6 +225,8 @@ fn a_long_run_from_zero_or_a_plus_is_read_by_pairs() {
 fn an_amount_or_a_short_run_stays_a_number() {
     assert_eq!(fr("1000000000"), "un milliard");
     assert_eq!(fr("+10000000"), "+dix millions");
+    assert_eq!(fr("+1.000.000.000"), "+un milliard");
+    assert!(!fr("500000000+500000000").contains(','));
     assert!(!fr("06123456").contains(','));
 }
 

@@ -255,10 +255,10 @@ fn plain(p: &[Piece], i: usize, n: &Number, lang: Lang) -> String {
     if let Some(frac) = &n.frac {
         return decimal_words(&n.int, frac, lang);
     }
-    // `text`, not `int`: « 1 000 000 000 » is grouped, so it is an amount.
+    // `text`, not `int`: « +1.000.000.000 » is grouped, so it is an amount.
     if n.text.len() >= PHONE_DIGITS
         && n.text.bytes().all(|b| b.is_ascii_digit())
-        && (n.text.starts_with('0') || i.checked_sub(1).and_then(|j| mark(p, j)) == Some('+'))
+        && (n.text.starts_with('0') || after_plus_sign(p, i))
     {
         return pairs(&n.text, lang);
     }
@@ -276,6 +276,17 @@ fn plain(p: &[Piece], i: usize, n: &Number, lang: Lang) -> String {
         Gender::Masculine
     };
     digits(&n.int, lang, gender)
+}
+
+/// Whether a « + » opens the number at `i`: one written against a number
+/// before it is an addition.
+fn after_plus_sign(p: &[Piece], i: usize) -> bool {
+    i.checked_sub(1).is_some_and(|plus| {
+        mark(p, plus) == Some('+')
+            && plus
+                .checked_sub(1)
+                .is_none_or(|before| number(p, before).is_none())
+    })
 }
 
 /// A mark: a minus sign or a currency written before its number.
