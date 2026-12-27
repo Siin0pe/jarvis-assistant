@@ -3,7 +3,9 @@
 //! only (`prompt/past_turn.rs`); asked « et la couleur du fond ? » after, the
 //! model answered from its last answer, and made the colour up.
 
-use jarvis_protocol::{AttachedFiles, ChatMessage, Turn, TurnContext, UserInput};
+use jarvis_protocol::{
+    AttachedFiles, ChatMessage, ToolCall, Turn, TurnContext, TurnStatus, UserInput,
+};
 
 use super::super::attached::{file_name, is_image};
 use super::super::ports::PlanGate;
@@ -44,19 +46,21 @@ pub(super) fn remind(
     Ok(())
 }
 
-/// The files the user attached that a call of the last [`EXCHANGES`] opened,
-/// the newest first. One deleted since stays: opening it again fails and says
-/// so, where an answer from memory would not.
+/// The files the user attached that a call of the last [`EXCHANGES`] opened, or
+/// was opening when a new request cut its turn (« non, dis-moi juste la
+/// date »), the newest first. One deleted since stays: opening it again fails
+/// and says so, where an answer from memory would not.
 fn opened(gate: &dyn PlanGate, context: &TurnContext) -> Vec<String> {
     let history = &context.history;
     // By its name: the gate gives a call the real path of the file, which is
     // another one behind a link or on a network drive.
+    let named = |path: &str, given: &String| file_name(given).eq_ignore_ascii_case(file_name(path));
     let attached = |path: &str| {
         history
             .iter()
             .filter_map(|turn| turn.input.attachments())
             .flat_map(AttachedFiles::paths)
-            .any(|given| file_name(given).eq_ignore_ascii_case(file_name(path)))
+            .any(|given| named(path, given))
     };
     let mut found: Vec<String> = Vec::new();
     let exchanges = history
@@ -65,14 +69,45 @@ fn opened(gate: &dyn PlanGate, context: &TurnContext) -> Vec<String> {
         .filter(|turn| !matches!(turn.input, UserInput::Notice { .. }));
     for turn in exchanges.take(EXCHANGES) {
         let turn: &Turn = turn;
-        for call in turn.tool_calls.iter().filter(|call| ran(call, turn)) {
+        let mut opened = Vec::new();
+        let mut unfinished = false;
+        for call in &turn.tool_calls {
+            let cut = cut(call, turn);
             if let Some(path) = gate.reads_file(call)
+                && (cut || ran(call, turn))
                 && attached(&path)
-                && !found.contains(&path)
             {
+                unfinished |= cut;
+                opened.push(path);
+            }
+        }
+        // The files after the one cut were not even asked for.
+        if let (true, Some(files)) = (unfinished, turn.input.attachments()) {
+            let missing = |given: &&String| {
+                let mut asked = turn
+                    .tool_calls
+                    .iter()
+                    .filter_map(|call| gate.reads_file(call));
+                !asked.any(|path| named(&path, given))
+            };
+            let rest = files.paths().iter().filter(missing);
+            opened.extend(rest.cloned());
+        }
+        for path in opened {
+            if !found.contains(&path) {
                 found.push(path);
             }
         }
     }
     found
+}
+
+/// Whether `call` was under way when its turn was interrupted: the core keeps
+/// no result that comes after (ADR-0165).
+fn cut(call: &ToolCall, turn: &Turn) -> bool {
+    turn.status == TurnStatus::Interrupted
+        && !turn
+            .tool_results
+            .iter()
+            .any(|result| result.call_id == call.id)
 }

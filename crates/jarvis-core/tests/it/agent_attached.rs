@@ -527,6 +527,17 @@ async fn a_request_after_an_attached_file_is_told_to_open_it_again() {
         },
         ..thanks()
     };
+    // Cut by a new request before the file was read, or once it failed.
+    let ended = |status, results: bool| {
+        let mut cut = shown();
+        cut.status = status;
+        if results {
+            cut.tool_results[0].outcome = ToolOutcome::Failed;
+        } else {
+            cut.tool_results.clear();
+        }
+        cut
+    };
     let edited = past(plain("Recadre-la"), &[("files.write", REAL)]);
     for (history, sees, told) in [
         (vec![shown()], true, true),
@@ -534,6 +545,9 @@ async fn a_request_after_an_attached_file_is_told_to_open_it_again() {
         (vec![shown(), thanks(), notice, thanks()], true, true),
         (vec![shown(), thanks(), thanks(), thanks()], true, false),
         (vec![shown(), edited], true, true),
+        (vec![ended(TurnStatus::Interrupted, false)], true, true),
+        (vec![ended(TurnStatus::Interrupted, true)], true, false),
+        (vec![ended(TurnStatus::Failed, false)], true, false),
         // Never attached.
         (vec![past(plain("Regarde"), &[look])], true, false),
         (vec![past(attached(PHOTO), &[])], true, false),
