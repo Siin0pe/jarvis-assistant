@@ -132,6 +132,7 @@ Mockups: the "Jarvis — Maquettes" design document, its boards in [`docs/design
 - History (built, EF-15): `src/lib/history/`. The left column searches with `history.list`'s `query`, which covers the preview of each conversation's first request only, as the field's help says;
   the conversations are grouped by the local calendar day of their last activity (« Aujourd'hui », « Hier », then the date written by `Intl`), with their time (« 9 h 42 »);
   the next page loads with the previous one's `next` when the end of the list comes into view, one page at a time, and a search typed while another is on its way drops the older one's late answer.
+  In the column, the arrows, Home and End move between its buttons (`Frame.svelte`); in the search field they keep their editing role.
   The right column reads the conversation with `history.get`: its first request as the title, when, then each turn's request, the summaries of its tool calls with how they ended (« avec ton accord » when the gate asked), and the answer as text.
   The request has the time it was asked and the answer the time it ended (none when the end was not recorded); a conversation that spans several days names each of them;
   « Reprendre la conversation » sends `history.resume` and shows the full screen;

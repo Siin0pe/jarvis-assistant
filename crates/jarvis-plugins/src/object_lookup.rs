@@ -45,6 +45,7 @@ impl ObjectLookup {
             .get(self.id_arg)
             .and_then(Value::as_str)
             .filter(|value| !value.trim().is_empty())?;
+        // Copies: the call and the turn's id are lent, the request owns its own.
         let mut arguments = Map::with_capacity(2);
         arguments.insert(self.id_arg.to_owned(), Value::String(id.to_owned()));
         if !self.fields.is_empty() {

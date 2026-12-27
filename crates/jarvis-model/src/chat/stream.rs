@@ -76,7 +76,8 @@ impl ChatStream {
     ///
     /// [`ChatError::Connection`] when the connection breaks, and
     /// [`ChatError::Protocol`] when a chunk cannot be read or the stream
-    /// ends before the model finished.
+    /// ends before the model finished. An error the server sends inside the
+    /// stream gives [`ChatError::ContextFull`] or [`ChatError::Status`].
     pub async fn next(&mut self) -> Result<Option<ChatEvent>, ChatError> {
         loop {
             if let Some(event) = self.ready.pop_front() {
@@ -118,6 +119,11 @@ impl ChatStream {
         }
         let chunk: Chunk =
             serde_json::from_str(payload).map_err(|err| ChatError::Protocol(err.to_string()))?;
+        if let Some(error) = chunk.error {
+            // llama-server always gives the code; 500 is its own default.
+            let status = error.code.unwrap_or(500);
+            return Err(error.into_chat_error(status));
+        }
         self.usage = chunk.usage.or(self.usage);
         self.timings = chunk.timings.or(self.timings);
         // The usage chunk carries no choice: its speed goes with `Finished`.

@@ -82,6 +82,7 @@ impl RmcpSession {
         let (exit_sender, exit) = watch::channel(None);
         let peer = service.peer().clone();
         tokio::spawn(watch_server(
+            // Copies: the watcher takes its own, the session keeps these.
             plugin_id.clone(),
             server.clone(),
             child,
@@ -135,12 +136,13 @@ impl RmcpSession {
         call: &ToolCall,
         mut params: CallToolRequestParams,
     ) -> Result<CallToolResult, CallFailure> {
+        // A copy: the same parameters run again once approved.
         let asked = match self.peer.call_tool_once(params.clone()).await? {
             CallToolResponse::Complete(result) => return Ok(result),
             CallToolResponse::InputRequired(asked) => asked,
             _ => return Err(ServiceError::UnexpectedResponse.into()),
         };
-        let Some(answers) = approval::answers(call, &asked) else {
+        let Some(answers) = approval::answers(call, asked.input_requests) else {
             return Err(CallFailure::NotConfirmed);
         };
         params.input_responses = Some(answers);
@@ -315,6 +317,7 @@ impl McpSession for RmcpSession {
         {
             return None;
         }
+        // Copies: the trait lends the call, the request owns its parameters.
         let arguments = match &call.arguments {
             serde_json::Value::Object(map) => Some(map.clone()),
             serde_json::Value::Null => None,

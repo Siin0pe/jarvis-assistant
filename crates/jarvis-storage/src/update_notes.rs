@@ -39,6 +39,7 @@ impl UpdateNotesFile {
 
 impl UpdateNotes for UpdateNotesFile {
     fn keep(&self, version: &str, notes: &str) -> Result<(), String> {
+        // Copies: the port lends both texts.
         let kept = Kept {
             version: version.to_owned(),
             notes: notes.to_owned(),

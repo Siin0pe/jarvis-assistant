@@ -37,8 +37,8 @@ impl ConfigStore {
         decls: &[SettingDecl],
         secrets: SecretValues,
     ) -> Result<RecordedSettings, StoreError> {
-        let file = Config::load(&self.path).map_err(|err| StoreError::Read(err.to_string()))?;
-        let plain = file.plugin_settings.get(plugin_id);
+        let mut file = Config::load(&self.path).map_err(|err| StoreError::Read(err.to_string()))?;
+        let mut plain = file.plugin_settings.remove(plugin_id);
         let mut recorded = RecordedSettings::default();
         for decl in decls {
             if decl.kind == SettingKind::Secret {
@@ -48,6 +48,7 @@ impl ConfigStore {
                     .get(&name)
                     .map_err(|err| StoreError::Read(err.to_string()))?;
                 let Some(value) = value else { continue };
+                // Copies of the key, here and below: the trait lends the declarations.
                 recorded.secrets_set.push(decl.key.clone());
                 if secrets == SecretValues::Read {
                     recorded
@@ -56,7 +57,7 @@ impl ConfigStore {
                 }
                 continue;
             }
-            let Some(value) = plain.and_then(|values| values.get(&decl.key)) else {
+            let Some(value) = plain.as_mut().and_then(|values| values.remove(&decl.key)) else {
                 continue;
             };
             if !value.fits(decl) {
@@ -66,7 +67,7 @@ impl ConfigStore {
                     decl.key
                 )));
             }
-            recorded.values.insert(decl.key.clone(), value.clone());
+            recorded.values.insert(decl.key.clone(), value);
         }
         Ok(recorded)
     }

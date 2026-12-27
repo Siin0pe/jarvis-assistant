@@ -119,6 +119,30 @@ describe("History", () => {
     expect(buttons[1].getAttribute("aria-current")).toBe("true");
   });
 
+  /** Presses `key` on `target`; `false` when the press was cancelled. */
+  const press = (target: HTMLElement, key: string) =>
+    target.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+
+  it("leaves Home, End and the arrows to the search field", async () => {
+    const { root } = await screen("history");
+    const input = find<HTMLInputElement>(root, "input[type=search]");
+    input.focus();
+    for (const key of ["Home", "End", "ArrowUp", "ArrowDown"]) {
+      expect(press(input, key), key).toBe(true);
+      expect(document.activeElement, key).toBe(input);
+    }
+  });
+
+  it("moves between the menu's buttons with the arrows", async () => {
+    const { root } = await screen("history");
+    const [first, second] = root.querySelectorAll<HTMLButtonElement>("nav button");
+    first.focus();
+    expect(press(first, "ArrowDown")).toBe(false);
+    expect(document.activeElement).toBe(second);
+    expect(press(second, "ArrowUp")).toBe(false);
+    expect(document.activeElement).toBe(first);
+  });
+
   it("searches what is typed, and says the search covers the first request only", async () => {
     const { root, sent } = await screen("history");
     const input = find<HTMLInputElement>(root, "input[type=search]");
