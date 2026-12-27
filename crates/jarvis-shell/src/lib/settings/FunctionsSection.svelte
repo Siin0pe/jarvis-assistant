@@ -204,6 +204,7 @@
   }
 
   async function toggle(pluginId: PluginId, on: boolean): Promise<void> {
+    if (sending[pluginId] !== undefined) return;
     sending[pluginId] = on;
     delete refusals[pluginId];
     let outcome: CommandOutcome | null;

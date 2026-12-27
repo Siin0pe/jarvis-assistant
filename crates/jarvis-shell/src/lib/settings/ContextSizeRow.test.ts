@@ -67,4 +67,30 @@ describe("ContextSizeRow", () => {
     expect(sent).toContainEqual({ type: "settings.update", settings: { ...read, contextSize: "256k" } });
     expect(radios(root)["256k"]).toBe(true);
   });
+
+  it("marks the choices pending with aria-disabled, and sends once while a change is on its way", async () => {
+    let answer: (outcome: CommandOutcome) => void = () => {};
+    const read = settings({ revision: 4 });
+    const sent: Command[] = [];
+    const send = vi.fn((command: Command): Promise<CommandOutcome> => {
+      sent.push(command);
+      if (command.type === "settings.get") return Promise.resolve({ status: "settings", settings: read });
+      if (command.type === "settings.update") return new Promise((resolve) => (answer = resolve));
+      return Promise.resolve({ status: "rejected", error: { code: "unavailable", command: command.type } });
+    });
+    const root = render(ContextSizeRow, { settings: null, send, used: 32_768, brought: false });
+    await settle();
+
+    root.querySelector<HTMLInputElement>('input[value="256k"]')?.click();
+    flushSync();
+    for (const radio of root.querySelectorAll<HTMLInputElement>("input[type=radio]")) {
+      expect(radio.getAttribute("aria-disabled")).toBe("true");
+      expect(radio.hasAttribute("disabled")).toBe(false);
+    }
+    root.querySelector<HTMLInputElement>('input[value="128k"]')?.click();
+    flushSync();
+    expect(sent.filter((command) => command.type === "settings.update")).toHaveLength(1);
+    answer({ status: "accepted" });
+    await settle();
+  });
 });

@@ -9,12 +9,22 @@
     checked?: boolean;
     /** The accessible name, when no visible `<label>` names the switch. */
     label?: string;
+    /** A command is on its way: the switch reads as disabled but keeps the focus. */
+    pending?: boolean;
   }
 
-  let { checked = $bindable(false), label, ...rest }: Props = $props();
+  let { checked = $bindable(false), label, pending = false, ...rest }: Props = $props();
 </script>
 
-<input type="checkbox" role="switch" class="switch" aria-label={label} bind:checked {...rest} />
+<input
+  type="checkbox"
+  role="switch"
+  class="switch"
+  aria-label={label}
+  aria-disabled={pending || undefined}
+  bind:checked
+  {...rest}
+/>
 
 <style>
   .switch {
@@ -51,7 +61,7 @@
     box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-text-muted);
   }
 
-  .switch:not(:disabled):hover {
+  .switch:not(:disabled):not([aria-disabled="true"]):hover {
     background: var(--color-line-strong);
     box-shadow: inset 0 0 0 var(--stroke-hairline) var(--color-accent);
   }
@@ -64,11 +74,12 @@
     transform: translateX(calc(var(--switch-width) - var(--control-size) - 2 * var(--switch-inset)));
   }
 
-  .switch:checked:not(:disabled):hover {
+  .switch:checked:not(:disabled):not([aria-disabled="true"]):hover {
     background: var(--color-text);
   }
 
-  .switch:disabled {
+  .switch:disabled,
+  .switch[aria-disabled="true"] {
     opacity: var(--opacity-disabled);
     cursor: not-allowed;
   }

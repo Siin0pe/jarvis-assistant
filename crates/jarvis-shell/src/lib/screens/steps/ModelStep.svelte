@@ -139,7 +139,11 @@
       name="journey-model"
       value={row.profile}
       checked={selected === row.profile}
-      disabled={busy || row.reason !== null}
+      disabled={row.reason !== null}
+      aria-disabled={busy || undefined}
+      onclick={(event) => {
+        if (busy) event.preventDefault();
+      }}
       onchange={() => choose(row)}
     />
     <span class="text">
@@ -188,7 +192,10 @@
           name="journey-model"
           value={recommended.profile}
           checked={selected === recommended.profile}
-          disabled={busy}
+          aria-disabled={busy || undefined}
+          onclick={(event) => {
+            if (busy) event.preventDefault();
+          }}
           onchange={() => choose(recommended)}
         />
         <span class="text">
@@ -351,6 +358,16 @@
     height: 18px;
     margin: 2px 0 0;
     accent-color: var(--color-accent);
+  }
+
+  input[aria-disabled="true"] {
+    cursor: not-allowed;
+    opacity: var(--opacity-disabled);
+  }
+
+  .row:has(input[aria-disabled="true"]),
+  .recommended:has(input[aria-disabled="true"]) {
+    cursor: not-allowed;
   }
 
   .text {

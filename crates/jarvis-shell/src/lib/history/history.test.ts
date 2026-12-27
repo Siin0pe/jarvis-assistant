@@ -275,6 +275,61 @@ describe("History", () => {
     expect(document.activeElement?.textContent?.trim()).toBe("Supprimer");
   });
 
+  it("marks the delete confirmation pending with aria-disabled, and sends once while a delete is on its way", async () => {
+    let answer: (outcome: CommandOutcome) => void = () => {};
+    const { root, sent } = await screen("history", (send) => async (command) =>
+      command.type === "history.delete"
+        ? await new Promise<CommandOutcome>((done) => (answer = done))
+        : await send(command),
+    );
+    button(root, "Supprimer").click();
+    await settle();
+    button(root, "Supprimer définitivement").click();
+    flushSync();
+    const confirm = button(root, "Supprimer définitivement");
+    const cancel = button(root, "Annuler");
+    for (const one of [confirm, cancel]) {
+      expect(one.getAttribute("aria-disabled")).toBe("true");
+      expect(one.hasAttribute("disabled")).toBe(false);
+    }
+    confirm.focus();
+    confirm.click();
+    flushSync();
+    expect(document.activeElement).toBe(confirm);
+    cancel.click();
+    flushSync();
+    expect(sent.filter((c) => c.type === "history.delete")).toHaveLength(1);
+    expect(root.querySelector("footer [role=group]")).not.toBeNull();
+    answer({ status: "accepted" });
+    await settle();
+    expect(sent.filter((c) => c.type === "history.delete")).toHaveLength(1);
+  });
+
+  it("marks resume and delete pending with aria-disabled, and sends once while a resume is on its way", async () => {
+    let answer: (outcome: CommandOutcome) => void = () => {};
+    const { root, sent } = await screen("history", (send) => async (command) =>
+      command.type === "history.resume"
+        ? await new Promise<CommandOutcome>((done) => (answer = done))
+        : await send(command),
+    );
+    const resume = button(root, "Reprendre la conversation");
+    const remove = button(root, "Supprimer");
+    resume.click();
+    flushSync();
+    for (const one of [resume, remove]) {
+      expect(one.getAttribute("aria-disabled")).toBe("true");
+      expect(one.hasAttribute("disabled")).toBe(false);
+    }
+    resume.click();
+    remove.click();
+    flushSync();
+    expect(sent.filter((c) => c.type === "history.resume")).toHaveLength(1);
+    expect(root.querySelector("footer [role=group]")).toBeNull();
+    answer({ status: "accepted" });
+    await settle();
+    expect(sent.filter((c) => c.type === "history.resume")).toHaveLength(1);
+  });
+
   it("deletes once confirmed, and opens the next conversation", async () => {
     const { root, sent } = await screen("history");
     const rows = () => root.querySelectorAll("[data-history-list] li[data-session-id]").length;

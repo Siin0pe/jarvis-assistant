@@ -117,7 +117,7 @@
         bind:group={chosen}
         title={words.choices[value].title}
         description={words.choices[value].help}
-        disabled={busy}
+        pending={busy}
         onchange={() => onchange(value)}
       />
     {/each}

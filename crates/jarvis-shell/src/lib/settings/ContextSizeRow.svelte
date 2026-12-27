@@ -109,7 +109,7 @@
         bind:group={chosen}
         title={texts.contextSize.choices[size].title}
         description={texts.contextSize.choices[size].help}
-        disabled={busy}
+        pending={busy}
         onchange={() => onchange(size)}
       />
     {/each}
