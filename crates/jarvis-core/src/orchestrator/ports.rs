@@ -98,7 +98,8 @@ pub trait Profiles: Send + Sync {
     /// interrupted the running turn. Returns once the switch is accepted:
     /// `profile.changed` or a notice follows on the bus. The active profile
     /// starts its server again when it is `down`, and changes nothing
-    /// otherwise.
+    /// otherwise. `custom` with another file brought since is not the active
+    /// profile: it is a switch.
     ///
     /// # Errors
     ///
