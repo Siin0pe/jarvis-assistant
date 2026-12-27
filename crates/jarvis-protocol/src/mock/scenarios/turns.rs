@@ -144,6 +144,7 @@ pub fn permission_ask() -> Vec<EventEnvelope> {
                     }),
                     receipt: Some("Supprimé : brouillon.docx".into()),
                     awaits: None,
+                    answer: None,
                 },
                 duration_ms: None,
             },

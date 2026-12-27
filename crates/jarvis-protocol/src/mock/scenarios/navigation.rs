@@ -83,6 +83,7 @@ fn request(script: Script, n: usize, said: &str, view: HudView, answer: &str) ->
                     undo: None,
                     receipt: None,
                     awaits: None,
+                    answer: None,
                 },
                 duration_ms: None,
             },

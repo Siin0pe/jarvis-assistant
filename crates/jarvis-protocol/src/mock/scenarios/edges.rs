@@ -141,6 +141,7 @@ pub fn web_search() -> Vec<EventEnvelope> {
                     undo: None,
                     receipt: None,
                     awaits: None,
+                    answer: None,
                 },
                 duration_ms: None,
             },

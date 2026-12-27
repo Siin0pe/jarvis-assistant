@@ -364,6 +364,7 @@ impl ToolExecutor for GatedTool {
             undo: None,
             receipt: None,
             awaits: None,
+            answer: None,
         }
     }
     async fn register(&self, _plugin: &PluginEngineSpec) -> Result<(), EngineError> {

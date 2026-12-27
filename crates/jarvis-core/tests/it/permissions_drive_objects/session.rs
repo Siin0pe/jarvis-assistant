@@ -140,6 +140,7 @@ impl McpSession for DriveSession {
             undo: None,
             receipt: None,
             awaits: None,
+            answer: None,
         }
     }
 

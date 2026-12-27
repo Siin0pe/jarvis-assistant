@@ -156,6 +156,7 @@ impl McpSession for FakeSession {
             undo: None,
             receipt: None,
             awaits: None,
+            answer: None,
         }
     }
 

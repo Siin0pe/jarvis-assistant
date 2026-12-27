@@ -13,7 +13,7 @@ use jarvis_protocol::ToolOutcome;
 pub(crate) use jarvis_protocol::mock::{MockAnswer as Answer, MockChatModel};
 use jarvis_protocol::{
     Awaits, ChatEvent, ChatFinish, ChatMessage, Decision, Engine, EngineError, EngineEvent,
-    FinishReason, Lang, ModelProfile, ModelProfileId, PluginEngineSpec, PluginId,
+    FinishReason, Lang, Localized, ModelProfile, ModelProfileId, PluginEngineSpec, PluginId,
     PluginNoticeMessage, ProfileOrigin, RequestedToolCall, SessionId, TokenUsage, ToolCall,
     ToolContent, ToolResult, ToolSpec, Turn, TurnContext, TurnId, TurnStatus, UserInput,
 };
@@ -79,6 +79,8 @@ pub(crate) enum Behavior {
     Fails(String),
     /// Succeeds, and waits for the user's answer.
     Asks(Awaits),
+    /// Succeeds, with the answer to say to the user.
+    Writes(Localized),
     /// Never answers.
     Hangs,
 }
@@ -172,6 +174,7 @@ impl ToolExecutor for FakeTools {
                 undo: None,
                 receipt: None,
                 awaits: None,
+                answer: None,
             },
             Behavior::Takes(duration, content) => {
                 tokio::time::sleep(duration).await;
@@ -182,6 +185,7 @@ impl ToolExecutor for FakeTools {
                     undo: None,
                     receipt: None,
                     awaits: None,
+                    answer: None,
                 }
             }
             Behavior::Asks(awaits) => ToolResult {
@@ -193,6 +197,18 @@ impl ToolExecutor for FakeTools {
                 undo: None,
                 awaits: Some(awaits),
                 receipt: None,
+                answer: None,
+            },
+            Behavior::Writes(answer) => ToolResult {
+                call_id: call.id.clone(),
+                content: vec![ToolContent::Text {
+                    text: "for the model".to_owned(),
+                }],
+                outcome: ToolOutcome::Done,
+                undo: None,
+                awaits: None,
+                answer: Some(answer),
+                receipt: None,
             },
             Behavior::Fails(message) => ToolResult {
                 call_id: call.id.clone(),
@@ -201,6 +217,7 @@ impl ToolExecutor for FakeTools {
                 undo: None,
                 receipt: None,
                 awaits: None,
+                answer: None,
             },
             Behavior::Hangs => std::future::pending().await,
         }

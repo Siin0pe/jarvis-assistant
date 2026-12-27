@@ -377,6 +377,7 @@ async fn late_text_tool_result_and_measures_from_closed_turn_are_ignored() {
         undo: None,
         awaits: None,
         receipt: None,
+        answer: None,
     };
     engine.send(0, EngineEvent::TextDelta(" En retard.".to_owned()));
     engine.send(0, EngineEvent::ToolUse(late_call));
