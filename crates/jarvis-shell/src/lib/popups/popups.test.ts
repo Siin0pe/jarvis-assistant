@@ -11,6 +11,7 @@ import type { Command } from "../protocol/Command";
 import type { CommandOutcome } from "../protocol/CommandOutcome";
 import type { HudState } from "../stores/hud";
 import { apply, initialState } from "../stores/hud";
+import { liveProps } from "../fullscreen/answer/test/live.svelte";
 import { find, render } from "../ui/test/mount";
 import Popups from "./Popups.svelte";
 
@@ -131,6 +132,19 @@ describe("Popups", () => {
     const area = find(popup(await shown("popup_screen_look"), { reducedMotion: true }).root, ".selection");
     expect(area.getAttribute("style")).toContain("left: 112px");
     expect(frames).not.toHaveBeenCalled();
+  });
+
+  it("stops drawing frames when reduced motion is asked for with a look at the screen open", async () => {
+    vi.useFakeTimers({ toFake: ["requestAnimationFrame", "cancelAnimationFrame"] });
+    const state = await shown("popup_screen_look");
+    const props = liveProps({ popups: state.popups, clock: new FixedClock(), send: fakeSend().send, reducedMotion: false });
+    render(Popups, props);
+    advance(100);
+    expect(vi.getTimerCount()).toBe(1);
+    props.reducedMotion = true;
+    flushSync();
+    advance(100);
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it.each([false, true])("says how long ago a file changed as time passes, reduced motion %s", async (reducedMotion) => {

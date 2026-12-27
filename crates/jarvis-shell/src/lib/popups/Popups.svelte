@@ -45,7 +45,7 @@
   /** The newest popup still on screen: a closed one keeps its place while it leaves. */
   const shown = $derived(views.filter((entry) => entry.motion.present).at(-1) ?? null);
   /** The drawn popup's content still moves: rows or lines coming in, or the screen look's dashes. */
-  const filling = $derived(shown !== null && shown.view.closedAtMs === null && now < contentSettledAtMs(shown.view));
+  const filling = $derived(!still && shown !== null && shown.view.closedAtMs === null && now < contentSettledAtMs(shown.view));
   const moving = $derived(filling || views.some((entry) => entry.motion.moving));
   /** The next popup due, when the clock is behind its `popup.shown`. */
   const nextOpeningMs = $derived(
