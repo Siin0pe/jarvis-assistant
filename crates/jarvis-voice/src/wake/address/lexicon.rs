@@ -29,7 +29,8 @@ pub(super) const HEARD_ALONE_ONSETS: &[&str] = &["tch", "ch", "sh", "p"];
 /// between them: « Travis qu'elle heure… » for « Jarvis, quelle heure… »,
 /// « Travis what time is it ». Question words and orders only, never a
 /// verb of [`AFTER_MENTION`]: « Travis called last night » speaks of
-/// someone.
+/// someone. They also tell an order or a question after « Jarvis à… »,
+/// wherever they stand in the rest of the sentence (`asks_him`).
 pub(super) const REQUEST_OPENERS: &[&str] = &[
     // French.
     "quel", "quelle", "quels", "quelles", "qu", "quoi", "quand", "comment", "combien", "pourquoi",
@@ -227,11 +228,12 @@ pub(super) const AFTER_MENTION: &[&str] = &[
 
 /// Verbs that make « n' » or « ne » after the name an order: « Jarvis
 /// n'oublie pas… ». Only forms no sentence about Jarvis writes (« mets »,
-/// not « met »), and « oublie » before « pas »: another « -er » verb is written the same
-/// in an order and about him (« Jarvis ne lance plus rien »).
+/// not « met »): another « -er » verb is written the same in an order and
+/// about him (« Jarvis ne lance plus rien »). « N'oublie pas » is read
+/// apart (`speaks_to_him`).
 pub(super) const NEGATED_ORDERS: &[&str] = &[
-    "oublie", "oubliez", "mets", "mettez", "fais", "faites", "dis", "dites", "eteins", "eteignez",
-    "lis", "lisez", "reponds", "repondez",
+    "oubliez", "mets", "mettez", "fais", "faites", "dis", "dites", "eteins", "eteignez", "lis",
+    "lisez", "reponds", "repondez",
 ];
 
 /// Verbs that make « m' » after the name a question to him: « Jarvis

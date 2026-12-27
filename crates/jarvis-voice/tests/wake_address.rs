@@ -500,6 +500,7 @@ fn a_sentence_about_him_stays_a_mention_with_the_same_first_word() {
         ("Jarvis m'a-t-il entendu ?", Addressing::Mention),
         ("Jarvis à la maison marche très bien.", Addressing::Mention),
         ("Jarvis à côté d'Alexa c'est mieux.", Addressing::Mention),
+        ("Jarvis à côté de moi c'est un génie.", Addressing::Mention),
         ("Jarvis n'oublie jamais rien.", Addressing::Mention),
         ("Jarvis n'oublie-t-il jamais rien ?", Addressing::Mention),
         (
