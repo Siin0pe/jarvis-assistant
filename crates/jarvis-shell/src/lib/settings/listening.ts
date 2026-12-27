@@ -3,6 +3,7 @@
 // The core decides which keys a shortcut may have: the HUD sends what was
 // pressed and shows the core's answer.
 
+import { keyLabels, SUPER_KEY_NAMES } from "../keys";
 import { currentKeySystem } from "../platform";
 import type { CommandError } from "../protocol/CommandError";
 import type { ShortcutAction } from "../protocol/ShortcutAction";
@@ -29,59 +30,13 @@ export function shortcutOf(
   return { action, keys, state: "active" };
 }
 
+const SYSTEM = currentKeySystem();
+
 /**
  * The Super key's name, as the system's keyboard shows it: Command on macOS,
- * the Windows key there, Super on Linux. One reading for the whole
- * HUD, so the settings and the help never name the same key differently.
+ * the Windows key there, Super on Linux.
  */
-export const SUPER_KEY = texts.keys.superKey[currentKeySystem()];
-
-/** Names of the keys the core writes, as a French keyboard labels them. */
-const KEY_NAMES: Record<string, string> = {
-  control: "Ctrl",
-  ctrl: "Ctrl",
-  shift: "Maj",
-  alt: "Alt",
-  option: "Alt",
-  space: "Espace",
-  enter: "Entrée",
-  escape: "Échap",
-  backspace: "Retour arrière",
-  tab: "Tab",
-  delete: "Suppr",
-  insert: "Inser",
-  home: "Début",
-  end: "Fin",
-  pageup: "Page préc.",
-  pagedown: "Page suiv.",
-  arrowup: "↑",
-  arrowdown: "↓",
-  arrowleft: "←",
-  arrowright: "→",
-};
-
-/**
- * The keys of `keys` (`Control+Shift+KeyP`), one label each: `Ctrl`, `Maj`,
- * `P`. A key the list does not know keeps the core's name.
- */
-export function keyLabels(keys: string, superKey = SUPER_KEY): string[] {
-  return keys
-    .split("+")
-    .map((key) => key.trim())
-    .filter((key) => key !== "")
-    .map((key) => {
-      if (/^(super|win|meta|command|cmd)$/i.test(key)) return superKey;
-      const named = KEY_NAMES[key.toLowerCase()];
-      if (named !== undefined) return named;
-      const letter = /^Key([A-Z])$/.exec(key);
-      if (letter) return letter[1];
-      const digit = /^Digit(\d)$/.exec(key);
-      if (digit) return digit[1];
-      const pad = /^Numpad(\d)$/.exec(key);
-      if (pad) return `Pavé ${pad[1]}`;
-      return key;
-    });
-}
+export const SUPER_KEY = SUPER_KEY_NAMES[SYSTEM];
 
 /** What a key press says, as a `KeyboardEvent` carries it. */
 export interface Press {
@@ -145,11 +100,11 @@ export function stateNote(state: ShortcutState): string | null {
 export function shortcutRefusal(error: CommandError): string {
   switch (error.code) {
     case "shortcut_invalid":
-      return texts.listening.refused.invalid(keyLabels(error.keys).join(" + "), SUPER_KEY);
+      return texts.listening.refused.invalid(keyLabels(error.keys, SYSTEM).join(" + "), SUPER_KEY);
     case "shortcut_in_use":
-      return texts.listening.refused.inUse(keyLabels(error.keys).join(" + "), texts.listening.commands[error.action].say);
+      return texts.listening.refused.inUse(keyLabels(error.keys, SYSTEM).join(" + "), texts.listening.commands[error.action].say);
     case "shortcut_refused":
-      return texts.listening.refused.system(keyLabels(error.keys).join(" + "));
+      return texts.listening.refused.system(keyLabels(error.keys, SYSTEM).join(" + "));
     case "shortcuts_unavailable":
       return texts.listening.refused.unavailable;
     default:

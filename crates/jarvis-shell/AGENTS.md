@@ -18,7 +18,7 @@ Rules for work on the HUD (Svelte 5, TypeScript), Tauri and the shell of the app
 ### Words and screens
 
 - **The HUD's second person is tutoiement, and a test guards it**: `src/lib/texts.test.ts` reads every string and template of `texts/` from its source and refuses `vous`, its possessives and a verb in `-ez`; a new text goes in `texts/`, where it is checked.
-- **One module names a key for every screen**: the Super key has one name per system, read in `src/lib/platform.ts` (`currentKeySystem`, `texts.keys.superKey`), so the settings and the full screen's help never name the same shortcut differently. A vocabulary two screens need is a leaf both import.
+- **One module names a key for every screen**: `src/lib/keys.ts` (`keyLabels`, `SUPER_KEY_NAMES`) names the keys of a shortcut and the Super key on each system, from the system `src/lib/platform.ts` reads (`currentKeySystem`), so the settings, the journey and the full screen's help never name the same shortcut differently. A vocabulary two screens need is a leaf both import.
 - **What a card shows is read by the user**: a setting's name and its value with a unit, never the internal key (« followUpMs : 200000 »).
 - **A frame that offers navigation owes the way out of its last step**: the journey's last step has a primary « Terminer » that sends `onboarding.finish`, which writes `"done"`; a last step with « Suivant » disabled would reopen the journey at every launch.
 - **A screen two places show is one component, never a copy**: the download's rows, bar, pause, resume and failed-row retry live once in `ModelProgress.svelte`, drawn by the journey's download step and by « Réglages, Modèle », so a fix to a row reaches both.
