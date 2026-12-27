@@ -530,8 +530,8 @@ mod tests {
         assert_eq!(typed.turn.lang, CoreSettings::default().language);
     }
 
-    #[test]
-    fn timed_and_first_token_ignore_closed_turns() {
+    #[tokio::test]
+    async fn timed_and_first_token_ignore_closed_turns() {
         let mut shared = shared();
         let profile = profile("standard");
         let first = shared
