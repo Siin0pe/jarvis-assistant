@@ -8,7 +8,8 @@
 //! name (« Louis XIV »), a keyword (« chapitre IV ») or before « siècle »,
 //! an ordinal suffix (`XXe`, « 1er », « 21st »), a time (« 14h30 »,
 //! « 2:30 pm »), a date (« 13/12/2026 », « 2026-12-13 »), a unit
-//! (« 12,5 km », « 30 % », « 12,50 € »). A capital letter that only looks
+//! (« 12,5 km », « 30 % », « 12,50 € »), a phone number written in one run
+//! (« 0612345678 », « +33612345678 »). A capital letter that only looks
 //! like a numeral (« Le », « type C », « Washington DC ») stays a word.
 
 mod calendar;
@@ -21,7 +22,7 @@ use jarvis_protocol::Lang;
 
 use self::calendar::{MONTHS_EN, date, time};
 use self::pieces::{Number, Piece, gap, listed, mark, number, pieces, word, word_before};
-use self::spell::{Gender, cardinal, digits, ordinal, year};
+use self::spell::{Gender, cardinal, digits, ordinal, pairs, year};
 use self::units::Unit;
 use crate::words::decimal_words;
 
@@ -85,6 +86,10 @@ const FEMININE: &[&str] = &[
     "questions",
     "nuit",
 ];
+
+/// The fewest digits of a run that starts with 0 or « + » and is read as a
+/// phone number or a reference, not as an amount.
+const PHONE_DIGITS: usize = 9;
 
 /// `text` as the voice reads it in `lang`.
 pub(crate) fn spoken(text: &str, lang: Lang) -> String {
@@ -243,11 +248,19 @@ fn plural(int: Option<u64>, frac: Option<&str>, lang: Lang) -> bool {
     }
 }
 
-/// A number alone: a year after « in » in English, a feminine count before
-/// « heures » in French, else the cardinal or the decimal.
+/// A number alone: a phone number by pairs, a year after « in » in English,
+/// a feminine count before « heures » in French, else the cardinal or the
+/// decimal.
 fn plain(p: &[Piece], i: usize, n: &Number, lang: Lang) -> String {
     if let Some(frac) = &n.frac {
         return decimal_words(&n.int, frac, lang);
+    }
+    // `text`, not `int`: « 1 000 000 000 » is grouped, so it is an amount.
+    if n.text.len() >= PHONE_DIGITS
+        && n.text.bytes().all(|b| b.is_ascii_digit())
+        && (n.text.starts_with('0') || i.checked_sub(1).and_then(|j| mark(p, j)) == Some('+'))
+    {
+        return pairs(&n.text, lang);
     }
     if matches!(lang, Lang::En)
         && let Some(value) = n.plain(4).filter(|v| (1000..2100).contains(v))

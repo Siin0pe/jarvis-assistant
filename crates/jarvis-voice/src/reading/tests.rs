@@ -206,6 +206,29 @@ fn numbers_against_letters_are_read_apart() {
 }
 
 #[test]
+fn a_long_run_from_zero_or_a_plus_is_read_by_pairs() {
+    assert_eq!(
+        fr("Appelle le 0612345678."),
+        "Appelle le zéro six, douze, trente-quatre, cinquante-six, soixante-dix-huit."
+    );
+    assert_eq!(
+        fr("+33612345678"),
+        "+trente-trois, six, douze, trente-quatre, cinquante-six, soixante-dix-huit"
+    );
+    assert_eq!(
+        en("0612345678"),
+        "zero six, twelve, thirty-four, fifty-six, seventy-eight"
+    );
+}
+
+#[test]
+fn an_amount_or_a_short_run_stays_a_number() {
+    assert_eq!(fr("1000000000"), "un milliard");
+    assert_eq!(fr("+10000000"), "+dix millions");
+    assert!(!fr("06123456").contains(','));
+}
+
+#[test]
 fn only_canonical_roman_numerals_have_a_value() {
     assert_eq!(roman::value("XIV"), Some(14));
     assert_eq!(roman::value("MCMXCIV"), Some(1994));

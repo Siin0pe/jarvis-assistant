@@ -86,3 +86,19 @@ pub(super) fn digits(digits: &str, lang: Lang, gender: Gender) -> String {
     }
     said.join(" ")
 }
+
+/// A phone number or a long reference, read by pairs: « zéro six, douze ».
+/// An odd length leaves one digit alone after the first pair, as in
+/// « +33 6 12 34 56 78 ».
+pub(super) fn pairs(run: &str, lang: Lang) -> String {
+    let odd = run.len() % 2 == 1;
+    let mut said = Vec::with_capacity(run.len().div_ceil(2));
+    let mut rest = run;
+    while !rest.is_empty() {
+        let len = if odd && said.len() == 1 { 1 } else { 2 };
+        let (pair, tail) = rest.split_at(len.min(rest.len()));
+        said.push(digits(pair, lang, Gender::Masculine));
+        rest = tail;
+    }
+    said.join(", ")
+}
