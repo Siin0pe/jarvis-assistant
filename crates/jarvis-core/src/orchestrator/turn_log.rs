@@ -64,6 +64,12 @@ impl TurnLog {
                     total_ms: self.elapsed_ms(),
                 };
                 shared.measured(&self.turn_id, usage);
+                // An answer that ends by itself has let all of it out.
+                let held = std::mem::take(&mut shared.held);
+                if status == TurnStatus::Interrupted && !held.is_empty() {
+                    shared.append(&self.turn_id, &held);
+                    self.publish(Event::TurnDelta { text: held });
+                }
                 let ended = shared.end(&self.turn_id, status, latency);
                 if ended {
                     // Before `turn.ended`: the draining task comes too late.
@@ -89,8 +95,9 @@ impl TurnLog {
 
     /// Adds `text` to the turn's answer and publishes it while the turn is
     /// still open; the first one sets the turn's first token. Returns `false`
-    /// when the turn has already closed.
-    pub(super) fn delta(&self, text: String) -> bool {
+    /// when the turn has already closed. `held` is the text that still
+    /// waits after it.
+    pub(super) fn delta(&self, text: String, held: String) -> bool {
         // Checked, appended and published under one lock: a closed turn writes
         // nothing more, and a reader of the session and the bus's `seq`
         // together (`Orchestrator::session_at`) sees both or neither.
@@ -100,8 +107,18 @@ impl TurnLog {
         }
         shared.first_token(&self.turn_id, self.elapsed_ms());
         shared.append(&self.turn_id, &text);
+        shared.held = held;
         self.publish(Event::TurnDelta { text });
         true
+    }
+
+    /// Keeps the text that waits while this turn is still open, for its
+    /// interruption to write.
+    pub(super) fn hold(&self, held: String) {
+        let mut shared = self.shared.lock();
+        if shared.is_open(&self.turn_id) {
+            shared.held = held;
+        }
     }
 
     /// Whether this turn is still open (not ended yet).

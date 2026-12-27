@@ -31,6 +31,9 @@ pub(super) struct Shared {
     /// The wait notice the running turn shows, kept here so the close of the
     /// turn closes it first (ADR-0118, ADR-0165).
     pub(super) wait_notice: Option<NoticeId>,
+    /// The text of the running answer not yet let out (a word that may be a
+    /// tool's name), written if the turn is interrupted.
+    pub(super) held: String,
     /// When the current turn wrote its first token, kept by turn id so the
     /// orchestrator records it when closing an interrupted turn itself.
     first_token: Option<(TurnId, jarvis_protocol::Millis)>,
@@ -115,6 +118,7 @@ impl Shared {
             muted: false,
             heard: None,
             wait_notice: None,
+            held: String::new(),
             first_token: None,
             said: Said::default(),
             measures: Measures::default(),

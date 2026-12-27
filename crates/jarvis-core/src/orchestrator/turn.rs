@@ -340,7 +340,12 @@ impl Relay {
         wait: &mut WaitAnnouncer,
         wait_notice: &mut Option<PendingWait>,
     ) {
-        if piece.is_empty() || self.cancel.is_cancelled() {
+        if self.cancel.is_cancelled() {
+            return;
+        }
+        if piece.is_empty() {
+            self.log
+                .hold(text.answer.clone().text(text.names.waiting()));
             return;
         }
         let piece = text.answer.text(piece);
@@ -352,7 +357,8 @@ impl Relay {
             .answer
             .length()
             .saturating_sub(utf16_len(text.sentences.pending()));
-        if !self.log.delta(piece) {
+        let held = text.answer.clone().text(text.names.waiting());
+        if !self.log.delta(piece, held) {
             return;
         }
         for sentence in ready {

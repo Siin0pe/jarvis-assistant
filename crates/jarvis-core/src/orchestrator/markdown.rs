@@ -4,7 +4,7 @@
 //! character at a time, so the cuts between deltas change nothing.
 
 /// The fences and addresses of the text read so far.
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Clone)]
 pub(super) struct Markdown {
     /// The last character read.
     before: Option<char>,
