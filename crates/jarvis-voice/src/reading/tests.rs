@@ -124,6 +124,48 @@ fn units_are_read_with_their_number() {
 }
 
 #[test]
+fn thousands_grouped_by_spaces_are_one_number() {
+    assert_eq!(fr("Ça coûte 1 000 €."), "Ça coûte mille euros.");
+    assert_eq!(fr("12 000 habitants."), "douze mille habitants.");
+    assert_eq!(en("About 1 000 000 people."), "About one million people.");
+}
+
+#[test]
+fn a_space_between_two_numbers_stays() {
+    assert_eq!(
+        fr("En 2025 300 personnes."),
+        "En deux mille vingt-cinq trois cents personnes."
+    );
+    assert_eq!(fr("06 123"), "zéro six cent vingt-trois");
+    assert_eq!(
+        fr("À 10:30 100 personnes."),
+        "À dix heures trente cent personnes."
+    );
+}
+
+#[test]
+fn a_french_decimal_point_is_read_as_a_comma() {
+    assert_eq!(
+        fr("Il fait 21.5 °C."),
+        "Il fait vingt et un virgule cinq degrés Celsius."
+    );
+    assert_eq!(fr("Pi vaut 3.14."), "Pi vaut trois virgule quatorze.");
+}
+
+#[test]
+fn numbers_joined_by_several_dots_stay_apart() {
+    assert_eq!(
+        fr("192.168.1.1"),
+        "cent quatre-vingt-douze.cent soixante-huit.un.un"
+    );
+    assert_eq!(
+        en("192.168.1.1"),
+        "one hundred ninety-two.one hundred sixty-eight.one.one"
+    );
+    assert_eq!(fr("1.000.000 €"), "un million euros");
+}
+
+#[test]
 fn numbers_against_letters_are_read_apart() {
     assert_eq!(
         fr("Un fichier MP3 en 4K."),

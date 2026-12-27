@@ -3,7 +3,7 @@
 
 use jarvis_protocol::Lang;
 
-use crate::words::read_number;
+use crate::words::{digits_at, read_number};
 
 /// One piece of a sentence.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -109,15 +109,89 @@ pub(super) fn listed(list: &[&str], word: &str) -> bool {
     list.contains(&lower.as_str())
 }
 
+/// What stands for a dot that separates no part of a number.
+const NO_SEPARATOR: char = '\0';
+
+/// `chars` as [`read_number`] parses a sentence to read out: the separators
+/// an answer writes rewritten one for one, so a number keeps its text. A
+/// transcript is not rewritten: the echo filter counts its words piece by
+/// piece between spaces.
+fn separators(chars: &[char], lang: Lang) -> Vec<char> {
+    let mut parsed = chars.to_vec();
+    group_by_spaces(chars, &mut parsed);
+    read_dots(chars, lang, &mut parsed);
+    parsed
+}
+
+/// « 12 000 »: plain spaces group thousands after one to three digits that
+/// can start a number, not « 06 », « MP3 » or the minutes of « 10:30 ».
+fn group_by_spaces(chars: &[char], parsed: &mut [char]) {
+    let mut i = 0;
+    while i < chars.len() {
+        let first = digits_at(chars, i);
+        if first == 0 {
+            i += 1;
+            continue;
+        }
+        let inside = i.checked_sub(1).is_some_and(|before| {
+            chars[before].is_alphanumeric() || matches!(chars[before], ':' | '/' | '.' | ',')
+        });
+        let starts = first <= 3 && chars[i] != '0' && !inside;
+        i += first;
+        while starts && chars.get(i) == Some(&' ') && digits_at(chars, i + 1) == 3 {
+            parsed[i] = '\u{a0}';
+            i += 4;
+        }
+    }
+}
+
+/// A single dot before one or two digits is a French decimal point. Numbers
+/// joined by several dots (« 192.168.1.1 ») stay apart, unless they are
+/// French thousands (« 1.234.567 »).
+fn read_dots(chars: &[char], lang: Lang, parsed: &mut [char]) {
+    let french = matches!(lang, Lang::Fr);
+    let mut i = 0;
+    while i < chars.len() {
+        let first = digits_at(chars, i);
+        if first == 0 {
+            i += 1;
+            continue;
+        }
+        let mut end = i + first;
+        let mut dots = Vec::new();
+        let mut thousands = first <= 3;
+        while chars.get(end) == Some(&'.') {
+            let group = digits_at(chars, end + 1);
+            if group == 0 {
+                break;
+            }
+            thousands &= group == 3;
+            dots.push(end);
+            end += 1 + group;
+        }
+        match dots.as_slice() {
+            &[dot] if french && end - dot <= 3 => parsed[dot] = ',',
+            [_, _, ..] if !(french && thousands) => {
+                for &dot in &dots {
+                    parsed[dot] = NO_SEPARATOR;
+                }
+            }
+            _ => {}
+        }
+        i = end;
+    }
+}
+
 /// The pieces of `text`; numbers are read with the separators of `lang`.
 pub(super) fn pieces(text: &str, lang: Lang) -> Vec<Piece> {
     let chars: Vec<char> = text.chars().collect();
+    let parsed = separators(&chars, lang);
     let mut pieces = Vec::new();
     let mut i = 0;
     while i < chars.len() {
         let c = chars[i];
         if c.is_ascii_digit() {
-            let (int, frac, next) = read_number(&chars, i, lang);
+            let (int, frac, next) = read_number(&parsed, i, lang);
             pieces.push(Piece::Number(Number {
                 int,
                 frac,
