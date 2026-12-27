@@ -12,6 +12,7 @@ use crate::model::{MAX_TEXT_CHARS, parse_at};
 
 mod near;
 mod past;
+mod wanted;
 
 /// The first occurrence of a reminder in `Europe/Paris`.
 fn at(text: &str) -> DateTime {
@@ -278,10 +279,11 @@ fn a_mark_after_a_change_leaves_the_change_alone() {
         )
         .expect("created");
     let due = store.due(u64::MAX).expect("due");
-    store.snooze("rem-1", 10, 1_000).expect("snoozed");
-    store.mark_rung(&due[0], 1_000).expect("marked");
+    let now = instant("2026-12-10T09:00:30");
+    store.snooze("rem-1", 10, now).expect("snoozed");
+    store.mark_rung(&due[0], now).expect("marked");
     assert_eq!(store.reminders[0].last_rung_ms, None);
-    assert_eq!(store.reminders[0].snoozed_until_ms, Some(601_000));
+    assert_eq!(store.reminders[0].snoozed_until_ms, Some(now + 600_000));
 }
 
 #[test]

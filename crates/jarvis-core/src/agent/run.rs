@@ -20,6 +20,7 @@ mod answer;
 mod declined;
 mod deferred;
 mod ending;
+mod exact;
 mod execute;
 mod mail;
 mod parts;
@@ -29,6 +30,7 @@ mod retry;
 mod said;
 mod stop;
 mod tools;
+mod written;
 
 pub(crate) use execute::TOOL_TIMEOUT;
 
@@ -42,6 +44,7 @@ use retry::{Next, Retry};
 use said::StepText;
 use stop::{Stop, emit};
 use tools::{PreparedTurn, prepare, refresh_tools};
+use written::Written;
 
 /// Tool steps per turn before the model must wrap up (spec §6.2).
 pub(crate) const MAX_STEPS: usize = 12;
@@ -159,12 +162,12 @@ async fn turn(
     // The tools whose results, text from outside, the model has read in
     // this turn (ADR-0030).
     let mut untrusted_sources = Vec::new();
-    let mut repeats = Repeats::default();
+    let (mut repeats, mut written) = (Repeats::default(), Written::default());
     for _ in 0..MAX_STEPS {
         let size = context.profile.ctx_size;
         let kept = make_room(&mut request, &mut history_turns, with_tools, &retry, size)?;
         // Only a second try or a step that checks thinks otherwise.
-        let step = retry.step(acted, request.thinking != thinking, thinking);
+        let step = written.step(|| retry.step(acted, request.thinking != thinking, thinking));
         let answered = answer(parts, &request, step, cancel, events).await?;
         request.messages.truncate(kept);
         let Answer::Given { text, finish, said } = answered else {
@@ -180,11 +183,15 @@ async fn turn(
         // The answer was cut mid-sentence: its text stays, but its tool
         // calls may hold arguments cut with it, so none runs.
         if finish.reason == FinishReason::Length {
-            return ending::say_cut(lang, cancel, events).await;
+            return ending::after_cut(written.into_waiting(), said, lang, cancel, events).await;
         }
         let requested = finish.tool_calls;
         if requested.is_empty() {
             let next = retry.after_answer(&text, thinking, acted, said);
+            let messages = &mut request.messages;
+            if (written.after_answer(next, &text, said, messages, cancel, events)).await? {
+                continue;
+            }
             if next == Next::Finish {
                 return correct_mail(parts, &text, mail, lang, cancel, events, &reader).await;
             }
@@ -196,7 +203,7 @@ async fn turn(
         }
         let read = read_calls(parts, &mut reader, &requested, &request.messages);
         let model_ids: Vec<String> = requested.iter().map(|call| call.id.clone()).collect();
-        request.messages.push(assistant_answer(text, requested));
+        written.push_calls(text, said, requested, &mut request.messages);
 
         if read.iter().all(Result::is_ok) {
             let calls = paired(model_ids, read);
@@ -211,6 +218,7 @@ async fn turn(
             let calls = aside.calls;
             let proposed: Vec<String> = calls.iter().map(|(_, call)| call.tool.clone()).collect();
             let outcome = run_plan(parts, within, calls, cancel, events, messages, sources).await?;
+            written.note(outcome.words, outcome.calls);
             request.messages.extend(aside.answers);
             mail = mail.max(outcome.mail);
             retry.note_calls(outcome.calls);
@@ -235,6 +243,9 @@ async fn turn(
         retry_malformed(&mut retried, &mut retry, &mut request, model_ids, read)?;
     }
 
+    if let Some(words) = written.into_waiting() {
+        return ending::say_words(words, false, cancel, events).await;
+    }
     let did = (mail, acted);
     let last = Last(request, history_turns, budget, repeats, retry, did, reader);
     let usage_end = wrap_up(parts, last, lang, cancel, events).await?;
@@ -341,11 +352,6 @@ fn paired(model_ids: Vec<String>, read: Vec<Result<ToolCall, String>>) -> Vec<(S
         .into_iter()
         .zip(read.into_iter().flatten())
         .collect()
-}
-
-/// The assistant's answer with the calls it asks for.
-fn assistant_answer(text: String, tool_calls: Vec<RequestedToolCall>) -> ChatMessage {
-    ChatMessage::Assistant { text, tool_calls }
 }
 
 /// Applies `next` after a step with no tool call: returns `Some(thinking)`

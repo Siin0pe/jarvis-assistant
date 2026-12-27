@@ -46,14 +46,29 @@ pub enum RemindersError {
          ring again, call reminders.snooze with the minutes they gave."
     )]
     Rung,
-    /// A timer that still runs is postponed: counted from now, it would lose the
-    /// time it has left (JAR-526).
+    /// A timer or a one-time reminder still to come is postponed: counted from
+    /// now, it would ring earlier (JAR-526, JAR-660).
     #[error(
-        "nothing was changed: this timer has not rung yet. To add time, call reminders.update with \
+        "nothing was changed: this has not rung yet. To add time, call reminders.update with \
          the same id and timeSaid \"rajoute 5 minutes\", with the number the user gave. If they \
          gave none, ask them how many minutes."
     )]
     NotRung,
+    /// A change brings a reminder to an earlier day, and no day was said: the
+    /// model wrote today's date for « décale-le à 10 heures » (JAR-660).
+    #[error(
+        "nothing was changed: this reminder is on {0} and daySaid names no other day. Call the \
+         tool again now, without asking: with \"at\" on {0} if the user gave only an hour, or with \
+         the day they said in daySaid."
+    )]
+    EarlierDay(jiff::civil::Date),
+    /// The user's words ask for a repeat, and the call gives none.
+    #[error(
+        "nothing was changed: the user asked for a reminder that comes back, and \"repeat\" is \
+         missing. Call the tool again now, without asking, with repeat, and days for chosen \
+         weekdays."
+    )]
+    NoRepeat,
     /// A change gives the user's words and no date: only a timer is counted
     /// from them.
     #[error(

@@ -101,7 +101,17 @@ pub(crate) struct SnoozeArgs {
     pub(crate) minutes: Option<u32>,
 }
 
-/// What `reminders.list` takes: nothing.
+/// What `reminders.list` takes: nothing, for every reminder.
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub(crate) struct ListArgs {}
+pub(crate) struct ListArgs {
+    /// A word of the reminders asked about.
+    #[serde(default)]
+    pub(crate) text: Option<String>,
+    /// The day asked about, or the first of several (`Period::said`).
+    #[serde(default)]
+    pub(crate) from: Option<String>,
+    /// The last day asked about.
+    #[serde(default)]
+    pub(crate) to: Option<String>,
+}

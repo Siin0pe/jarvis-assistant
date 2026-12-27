@@ -134,6 +134,15 @@ pub(super) fn names_a_day(words: &[&str]) -> bool {
         || words.windows(2).any(|pair| pair == ["un", "an"])
 }
 
+/// Words before a day that make it come back, in French and English.
+const EACH: &[&str] = &["tous", "toutes", "chaque", "every", "each"];
+
+/// Whether a normalized text names days that come back: « tous les lundis ».
+pub(super) fn comes_back(text: &str) -> bool {
+    let words = split(text);
+    names_a_day(&words) && words.iter().any(|word| EACH.contains(word))
+}
+
 /// Whether a normalized text names a day that is not today.
 pub(super) fn names_a_day_but_today(text: &str) -> bool {
     names_a_day(&but_today(text))

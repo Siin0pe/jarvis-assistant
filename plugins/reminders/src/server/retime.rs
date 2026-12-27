@@ -34,7 +34,8 @@ pub(super) enum NewDate {
 /// off without saying how much for sure, [`RemindersError::Repeats`] when they
 /// do so to a reminder that repeats, [`RemindersError::Rung`] when the timer
 /// has rung, [`RemindersError::NothingLeft`] when they take
-/// off more than is left, and the errors of a date the model wrote wrong.
+/// off more than is left, [`RemindersError::EarlierDay`] when the date goes to
+/// an earlier day nobody said, and the errors of a date the model wrote wrong.
 pub(super) fn new_date(
     reminder: &Reminder,
     arguments: &UpdateArgs,
@@ -50,6 +51,11 @@ pub(super) fn new_date(
         && store::next_ms(reminder)?.is_none()
     {
         return Err(RemindersError::Rung);
+    }
+    if let Some(Ok(at)) = &at
+        && said.leaves_the_day()
+    {
+        stays_on_its_day(reminder, *at, now_ms)?;
     }
     if said.is_absent() {
         return Ok(match at.transpose()? {
@@ -87,9 +93,11 @@ pub(super) fn new_date(
         }
     }
     if let Some(at) = at.transpose()? {
-        if once {
-            said.check_date(at, now.datetime())?;
-        }
+        let at = if once {
+            said.date(at, now.datetime())?
+        } else {
+            at
+        };
         return Ok(NewDate::At(at));
     }
     let moved =
@@ -105,6 +113,19 @@ pub(super) fn new_date(
         return Err(RemindersError::NoNewDate);
     }
     Ok(NewDate::Kept)
+}
+
+/// Refuses `at` on a day before the one `reminder` rings on. The window only
+/// moves a reminder later.
+fn stays_on_its_day(reminder: &Reminder, at: DateTime, now_ms: u64) -> Result<(), RemindersError> {
+    let Some(next) = store::next_ms(reminder)?.filter(|next| *next > now_ms) else {
+        return Ok(());
+    };
+    let day = model::local(next, &reminder.time_zone)?.date();
+    if at.date() < day {
+        return Err(RemindersError::EarlierDay(day));
+    }
+    Ok(())
 }
 
 /// When `reminder` rings once moved by `shift`, to the second: the model read
