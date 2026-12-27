@@ -287,7 +287,10 @@ async fn two_adjacent_reads_waiting_on_each_other_both_finish() {
     let events = tokio::time::timeout(
         Duration::from_secs(5),
         engine
-            .run_turn(context("agenda et mails ?", vec![]), CancellationToken::new())
+            .run_turn(
+                context("agenda et mails ?", vec![]),
+                CancellationToken::new(),
+            )
             .collect::<Vec<_>>(),
     )
     .await

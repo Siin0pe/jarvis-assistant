@@ -319,7 +319,12 @@ impl<'a> PlanState<'a> {
                 .cloned(),
         );
         // The result moves into its event: only its images were copied.
-        emit(ctx.events, ctx.cancel, EngineEvent::ToolResult { result, duration }).await?;
+        emit(
+            ctx.events,
+            ctx.cancel,
+            EngineEvent::ToolResult { result, duration },
+        )
+        .await?;
         self.messages.push(ChatMessage::Tool {
             call_id: model_id,
             text,
