@@ -162,6 +162,7 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0163](ADR-0163-hud-visual-signature.md) | The HUD's one visual signature is the chamfer, its panels are opaque, its text has seven sizes and its spacing a 4 px grid | Proposed |
 | [0164](ADR-0164-dependency-checks.md) | Unused dependencies, a feature that does not build alone and a crate locked in two series fail the CI | Accepted |
 | [0165](ADR-0165-non-blocking-turn-interruption.md) | The core closes an interrupted turn itself under the session lock, drops its card, keeps its voice silenced by turn id (`stop_turn`), filters late writes/measures/listening ends by turn id, and lets the old task drain in a `TaskTracker` awaited on profile/session changes, updates and shutdown | Proposed, supersedes points 2 and 3 of 0016 |
+| [0166](ADR-0166-answer-written-by-a-plugin.md) | A built-in plugin may write the answer to the user: Jarvis says it as it is once the model calls nothing more, and the model goes on from it; the reminders first | Proposed |
 
 ## Template
 
