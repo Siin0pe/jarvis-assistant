@@ -729,6 +729,8 @@ describe("the suggestions at rest", () => {
     const settings = {
       ...snapshot.status.settings,
       language,
+      // The answer's words all at once: no frame runs on a stopped clock.
+      reducedMotion: true,
       display: { ...snapshot.status.settings.display, minimalView: minimal },
     };
     store.reload({
@@ -840,5 +842,48 @@ describe("the suggestions at rest", () => {
     button.dispatchEvent(new KeyboardEvent("keyup", { key: " ", bubbles: true }));
     flushSync();
     expect(sent.filter((command) => command.type === "voice.ptt")).toEqual([]);
+  });
+
+  it("leaves a focus the row never held where it is when the row goes", async () => {
+    const store = restStore("fr");
+    const root = render(Fullscreen, { nav: navigator(), store, send: suggestionsSend() });
+    await vi.waitFor(() => expect(root.querySelector(".suggestions button")).not.toBeNull());
+    (document.activeElement as HTMLElement | null)?.blur();
+
+    store.receive({ seq: 1, tsMs: 1, turnId: null, event: { type: "listen.state", state: "active" } });
+    flushSync();
+    expect(root.querySelector(".suggestions")).toBeNull();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it("offers an account linked since the screen opened", async () => {
+    const store = restStore("fr");
+    let connections: CommandOutcome = CONNECTIONS;
+    const base = suggestionsSend();
+    const send: Send = async (command) => (command.type === "connection.list" ? connections : base(command));
+    const root = render(Fullscreen, { nav: navigator(), store, send });
+    await vi.waitFor(() => expect(buttonNames(root)).toContain("Quels sont mes rappels ?"));
+
+    const state = {
+      status: "connected" as const,
+      tools: [{ name: "search_threads", description: "", confirm: "online_service" as const }],
+    };
+    connections = {
+      status: "connections",
+      connections: [
+        {
+          connection: { id: "gmail", name: "Gmail", url: "https://example.test/mcp/v1", publisher: "Google" },
+          state,
+        },
+      ],
+    };
+    store.receive({
+      seq: 1,
+      tsMs: 1,
+      turnId: null,
+      event: { type: "connection.state", connectionId: "gmail", state },
+    });
+    await vi.waitFor(() => expect(buttonNames(root)[0]).toBe("Cherche dans mes e-mails"));
   });
 });

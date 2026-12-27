@@ -6,6 +6,7 @@
 
 import type { ConnectionInfo } from "../protocol/ConnectionInfo";
 import type { Lang } from "../protocol/Lang";
+import type { Localized } from "../protocol/Localized";
 import type { PermissionSettings } from "../protocol/PermissionSettings";
 import type { PluginId } from "../protocol/PluginId";
 import type { PluginInfo } from "../protocol/PluginInfo";
@@ -30,15 +31,14 @@ export interface Suggestion {
 /** The tool an account suggestion asks for, and the phrase in each language. */
 const ACCOUNT_TOOLS = ["list_events", "search_threads"] as const;
 type AccountTool = (typeof ACCOUNT_TOOLS)[number];
-type Phrase = Readonly<{ en: string; fr: string }>;
 
-const ACCOUNT_PHRASES: Record<AccountTool, Phrase> = {
+const ACCOUNT_PHRASES: Record<AccountTool, Localized> = {
   list_events: texts.suggestions.accounts.list_events,
   search_threads: texts.suggestions.accounts.search_threads,
 };
 
 /** The phrase in the settings' language, English by default as a tool label. */
-function inLanguage(phrase: Phrase, language: Lang | null | undefined): string {
+function inLanguage(phrase: Localized, language: Lang | null | undefined): string {
   return language === "fr" ? phrase.fr : phrase.en;
 }
 

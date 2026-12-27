@@ -3,7 +3,7 @@
   // sending its visible phrase through `turn.submit` as if typed (JAR-544).
   // A click or Enter sends; while the core answers every button is marked
   // `aria-disabled` and the focus stays where it is, so a refusal is said
-  // above the row without losing the keyboard place.
+  // under the row without losing the keyboard place.
   import type { Send } from "../bridge/send";
   import { texts } from "../texts";
   import Button from "../ui/Button.svelte";
@@ -71,10 +71,10 @@
 
   .error {
     position: absolute;
-    bottom: 100%;
+    top: 100%;
     left: 50%;
     transform: translateX(-50%);
-    margin: 0 0 var(--space-4);
+    margin: var(--space-4) 0 0;
     white-space: nowrap;
     font-size: var(--text-small);
     color: var(--color-danger);

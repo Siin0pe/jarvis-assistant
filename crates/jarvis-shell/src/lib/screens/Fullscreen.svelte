@@ -16,7 +16,7 @@
   // messages, the model's state, a microphone that is cut, missing or failed.
   // The functions' windows and the recent exchanges are hidden, never
   // unmounted, and the answer and the draft stay as they are: nothing is lost.
-  import { onDestroy, type Snippet, untrack } from "svelte";
+  import { onDestroy, tick, type Snippet, untrack } from "svelte";
   import Approval from "../approval/Approval.svelte";
   import { send as coreSend, type Send } from "../bridge/send";
   import type { Clock } from "../clock";
@@ -167,8 +167,8 @@
   let loading = $state(true);
   /** The core's plugins; `null` while unknown (loading, refused, out of reach). */
   let listed: PluginInfo[] | null = $state(null);
-  /** The connections recorded at opening; their state follows the store. */
-  let listedConnections: ConnectionInfo[] = $state([]);
+  /** The connections recorded, `null` until read; their state follows the store. */
+  let listedConnections: ConnectionInfo[] | null = $state(null);
   /** The permissions read at opening; `null` when unreadable, so nothing is suggested. */
   let permissions: PermissionSettings | null = $state(null);
   let closed = false;
@@ -215,7 +215,7 @@
   const lang = $derived(hud?.settings?.language ?? "fr");
   const plugins = $derived(listed ?? []);
   const states = $derived(hud?.plugins ?? {});
-  const connections = $derived(current(listedConnections, hud?.connections ?? {}));
+  const connections = $derived(current(listedConnections ?? [], hud?.connections ?? {}));
   const suggestions = $derived(
     permissions === null ? [] : suggestionsFor(plugins, states, connections, permissions, lang),
   );
@@ -227,15 +227,11 @@
       (mode === "rest" || mode === "paused") &&
       suggestions.length > 0,
   );
-  let suggestionsShown = untrack(() => showSuggestions);
   // What the view hides or drops may hold the focus.
   $effect(() => {
-    const shown = showSuggestions;
-    const gone = suggestionsShown && !shown;
-    suggestionsShown = shown;
     void voiceMode;
     void micShown;
-    if (!minimal && !gone) return;
+    if (!minimal) return;
     const held = document.activeElement;
     if (held === null || held === document.body || !held.isConnected || held.closest("[hidden]")) focusHeading();
   });
@@ -246,10 +242,26 @@
   $effect(() => {
     if (missing) untrack(list);
   });
+  // The same for an account linked since: without it, no suggestion of it.
+  const unread = $derived(
+    listedConnections !== null &&
+      Object.entries(hud?.connections ?? {}).some(
+        ([id, state]) => state !== null && !listedConnections?.some((info) => info.connection.id === id),
+      ),
+  );
+  $effect(() => {
+    if (unread) untrack(() => void readConnections());
+  });
   const active = $derived(activeFunction(hud?.turn ?? null));
   let height = $state(900);
   let width = $state(1440);
   let root: HTMLDivElement | undefined = $state();
+  // A row holding the focus gives it back to the title as it goes: read
+  // before it leaves the page, so a focus elsewhere or nowhere stays there.
+  $effect.pre(() => {
+    if (showSuggestions) return;
+    if (root?.querySelector(".suggestions")?.contains(document.activeElement)) void tick().then(focusHeading);
+  });
 
   /** The open windows, in the order they opened, each at its top left corner. */
   let windows: { id: PluginId; at: Point }[] = $state([]);

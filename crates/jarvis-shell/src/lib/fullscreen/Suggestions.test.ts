@@ -3,6 +3,7 @@
 // most, in the settings' language; the row sends its visible phrase with a
 // click or Enter, marks its buttons while the core answers, and shows a
 // refusal.
+import { flushSync } from "svelte";
 import { describe, expect, it, vi } from "vitest";
 import type { Send } from "../bridge/send";
 import type { Command } from "../protocol/Command";
@@ -143,6 +144,12 @@ describe("the suggestions' choice", () => {
   });
 });
 
+/** Lets the command's answer land and the page follow it. */
+async function answered(): Promise<void> {
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  flushSync();
+}
+
 const SUGGESTIONS = [{ id: "plugin:jarvis.x", text: "Quelle heure est-il ?" }];
 
 function mounted(answer: CommandOutcome = { status: "accepted" }) {
@@ -162,13 +169,13 @@ describe("the suggestions' row", () => {
     expect(button.textContent?.trim()).toBe("Quelle heure est-il ?");
 
     button.click();
-    await vi.waitFor(() => expect(button.getAttribute("aria-disabled")).toBeNull());
+    await answered();
     expect(sent).toEqual([{ type: "turn.submit", text: "Quelle heure est-il ?" }]);
 
     const enter = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true });
     button.dispatchEvent(enter);
     expect(enter.defaultPrevented).toBe(true);
-    await vi.waitFor(() => expect(button.getAttribute("aria-disabled")).toBeNull());
+    await answered();
     expect(sent).toEqual([
       { type: "turn.submit", text: "Quelle heure est-il ?" },
       { type: "turn.submit", text: "Quelle heure est-il ?" },
@@ -182,6 +189,7 @@ describe("the suggestions' row", () => {
     const button = find<HTMLButtonElement>(root, "button");
 
     button.click();
+    flushSync();
     expect(button.getAttribute("aria-disabled")).toBe("true");
     button.click();
     expect(send).toHaveBeenCalledOnce();
