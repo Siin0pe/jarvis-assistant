@@ -35,3 +35,18 @@ impl Pace {
         Some(slot)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn two_immediate_slots_are_spaced_by_the_interval() {
+        let interval = Duration::from_secs(2);
+        let pace = Pace::new(interval);
+        let deadline = Instant::now() + Duration::from_secs(10);
+        let first = pace.take_before(deadline).expect("first slot fits");
+        let second = pace.take_before(deadline).expect("second slot fits");
+        assert_eq!(second.duration_since(first), interval);
+    }
+}
