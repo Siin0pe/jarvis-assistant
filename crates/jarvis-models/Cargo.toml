@@ -55,6 +55,7 @@ download = [
     "dep:http-content-range",
     "dep:lexopt",
     "dep:reqwest",
+    "dep:same-file",
     "dep:fs4",
     "dep:sha2",
     "dep:tar",
@@ -89,6 +90,8 @@ lexopt = { version = "0.3", optional = true }
 # Tauri already needs): `rustls` brings `aws-lc-rs` or `ring`, whose ISC
 # license `deny.toml` does not allow.
 reqwest = { workspace = true, features = ["native-tls", "stream"], optional = true }
+# The models folder reached by another path, never deleted (JAR-684).
+same-file = { workspace = true, optional = true }
 serde.workspace = true
 # 0.10: already in the lockfile (Linux secret store), and its hasher is an
 # `io::Write`, so a file is hashed with `io::copy`.
