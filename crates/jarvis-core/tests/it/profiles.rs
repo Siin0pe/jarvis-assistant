@@ -61,13 +61,8 @@ fn setup(active: Option<&str>) -> Setup {
     ));
     let bus = EventBus::new();
     let events = bus.subscribe();
-    let manager = ProfileManager::new(
-        server.clone(),
-        store.clone(),
-        store.saved(),
-        bus.clone(),
-    )
-    .unwrap();
+    let manager =
+        ProfileManager::new(server.clone(), store.clone(), store.saved(), bus.clone()).unwrap();
     Setup {
         manager,
         server,
@@ -411,18 +406,21 @@ async fn the_choice_survives_a_restart_of_jarvis() {
 }
 
 /// A server whose `start` waits until the test opens it: a switch in
-/// progress.
+/// progress. With `only`, the starts of the other profiles do not wait.
 #[derive(Default)]
 struct HeldServer {
     inner: MockModelServer,
     open: watch::Sender<bool>,
+    only: Option<ModelProfileId>,
 }
 
 #[async_trait]
 impl ModelServer for HeldServer {
     async fn start(&self, profile: &ModelProfile) -> Result<(), ModelError> {
-        let mut open = self.open.subscribe();
-        open.wait_for(|open| *open).await.expect("server dropped");
+        if self.only.as_ref().is_none_or(|only| *only == profile.name) {
+            let mut open = self.open.subscribe();
+            open.wait_for(|open| *open).await.expect("server dropped");
+        }
         self.inner.start(profile).await
     }
     async fn stop(&self) -> Result<(), ModelError> {
@@ -443,6 +441,51 @@ impl ModelServer for HeldServer {
     fn launched_with_other_settings(&self) -> bool {
         self.inner.launched_with_other_settings()
     }
+}
+
+#[tokio::test]
+async fn a_failed_switch_is_told_in_the_language_chosen_while_the_previous_model_loads() {
+    let server = Arc::new(HeldServer {
+        only: Some(id("standard")),
+        ..HeldServer::default()
+    });
+    server.inner.fail_profile(id("light"));
+    let store = Arc::new(MockProfileStore::new(
+        vec![profile("standard"), profile("light")],
+        None,
+    ));
+    let bus = EventBus::new();
+    let mut events = bus.subscribe();
+    let saved = store.saved();
+    let manager = ProfileManager::new(server.clone(), store, saved, bus.clone()).unwrap();
+
+    manager.select(&id("light")).await.unwrap();
+    // The new model has failed, so the previous one is loading: held.
+    tokio::time::timeout(Duration::from_secs(5), async {
+        while server.inner.starts().is_empty() {
+            tokio::task::yield_now().await;
+        }
+    })
+    .await
+    .expect("the new model was not tried");
+    bus.publish(
+        None,
+        Event::SettingsChanged {
+            settings: CoreSettings {
+                language: Lang::En,
+                ..CoreSettings::default()
+            },
+        },
+    );
+    server.open.send_replace(true);
+
+    let Event::Notice { notice } = next_event(&mut events, is_notice).await else {
+        panic!("a notice was expected");
+    };
+    assert_eq!(
+        notice.text,
+        "The model “light” could not start, I am staying on “standard”."
+    );
 }
 
 #[tokio::test]

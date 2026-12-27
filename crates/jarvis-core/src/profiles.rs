@@ -424,20 +424,29 @@ impl Inner {
             Err(ModelError::Cancelled) => return,
             Err(err) => {
                 tracing::warn!(profile = %next.name, error = %err, "cannot start the profile");
-                let language = self.bus.language();
+                // The language is read once the previous model is back: its
+                // load is long enough for the user to change it.
                 let text = if self.held(&previous) {
                     // The previous profile is not installed yet (or Jarvis sleeps):
                     // do not try to launch it; report only the failed model.
-                    texts::start_failed(language, &self.named(&next))
+                    texts::start_failed(self.bus.language(), &self.named(&next))
                 } else {
                     match self.launch(&previous).await {
                         Ok(launched) => {
                             self.ran(launched);
-                            texts::stayed(language, &self.named(&next), &self.named(&previous))
+                            texts::stayed(
+                                self.bus.language(),
+                                &self.named(&next),
+                                &self.named(&previous),
+                            )
                         }
                         Err(err) => {
                             tracing::error!(profile = %previous.name, error = %err, "cannot restart the previous profile");
-                            texts::neither(language, &self.named(&next), &self.named(&previous))
+                            texts::neither(
+                                self.bus.language(),
+                                &self.named(&next),
+                                &self.named(&previous),
+                            )
                         }
                     }
                 };
