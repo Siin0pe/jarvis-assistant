@@ -4,7 +4,7 @@ use std::path::Path;
 
 use tokio_util::sync::CancellationToken;
 
-use super::*;
+use super::{Format, OfficeError, WORD_PART, edit_at, read};
 use crate::edit::Edit;
 use jarvis_ooxml::fixture;
 

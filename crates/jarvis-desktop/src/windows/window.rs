@@ -342,7 +342,11 @@ impl Drop for Attached {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{
+        AppName, AtomicBool, Duration, FRONT_POLL, Instant, Ordering, Place, RaiseOutcome,
+        STORE_FRAME, SystemWindows, Window, WindowManager, description, name_in, named, outcome,
+        sync_channel, within,
+    };
 
     #[test]
     fn a_title_names_its_application_last() {

@@ -79,7 +79,7 @@ pub(crate) fn file_to_download(file: &ModelFile, dir: &Path, partial: &Path) -> 
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{ARCHIVE_MARKER, PARTIAL_DIR, bytes_to_download, fs, installed};
     use crate::Manifest;
 
     const DIGEST: &str = "0000000000000000000000000000000000000000000000000000000000000001";

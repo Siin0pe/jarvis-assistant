@@ -40,7 +40,7 @@ pub(super) fn portable_name(name: &str, letters: Letters) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{Letters, portable_name};
 
     #[test]
     fn a_portable_name_is_ascii_letters_digits_and_a_few_signs() {

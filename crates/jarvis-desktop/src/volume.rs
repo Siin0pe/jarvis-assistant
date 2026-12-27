@@ -49,7 +49,7 @@ impl fmt::Display for Volume {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{Level, Volume};
 
     #[test]
     fn a_volume_says_its_level_and_its_mute() {

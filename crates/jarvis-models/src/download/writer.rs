@@ -103,7 +103,8 @@ fn write(
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{BLOCK, File, QUEUE, Sha256, start};
+    use sha2::Digest as _;
 
     fn content(len: usize) -> Vec<u8> {
         (0..len)

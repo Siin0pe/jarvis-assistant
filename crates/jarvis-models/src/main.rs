@@ -196,7 +196,7 @@ fn megabytes(bytes: u64) -> f64 {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{Manifest, fetch, read_pointer};
 
     /// No lock is held across a download: the future of `fetch` can move
     /// between threads.

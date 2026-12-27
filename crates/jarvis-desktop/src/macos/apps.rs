@@ -69,7 +69,7 @@ fn gather(folder: &Path, depth: usize, apps: &mut Vec<App>) {
 mod tests {
     use std::fs;
 
-    use super::*;
+    use super::gather;
 
     #[test]
     fn a_bundle_is_listed_and_what_it_holds_is_not() {

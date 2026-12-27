@@ -237,7 +237,7 @@ fn is_same(a: &Path, b: &Path) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{Path, fs, inside, same_path};
 
     #[test]
     fn a_sibling_with_a_common_prefix_is_not_inside_it() {

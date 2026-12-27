@@ -302,7 +302,7 @@ fn is_keyword(family: Family, word: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{Token, highlight};
 
     fn line(language: &str, code: &str) -> Vec<(Token, String)> {
         highlight(Some(language), code).remove(0)
