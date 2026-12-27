@@ -53,6 +53,50 @@ fn a_document_is_read_page_by_page() {
 }
 
 #[test]
+fn a_text_box_is_read_once() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let body = concat!(
+        r#"<w:p><w:r><mc:AlternateContent xmlns:mc="mc">"#,
+        r#"<mc:Choice Requires="wps"><w:drawing><w:txbxContent>"#,
+        r"<w:p><w:r><w:t>Encadré</w:t></w:r></w:p>",
+        r"</w:txbxContent></w:drawing></mc:Choice>",
+        r"<mc:Fallback><w:pict><w:txbxContent>",
+        r"<w:p><w:r><w:t>Encadré</w:t></w:r></w:p>",
+        r"</w:txbxContent></w:pict></mc:Fallback>",
+        r"</mc:AlternateContent></w:r></w:p>"
+    );
+    let path =
+        fixture::write(dir.path(), &fixture::document(body)).expect("the fixture is written");
+    assert_eq!(
+        read(text_of_path(&path)).expect("the document reads"),
+        "Encadré"
+    );
+    let pages = read_pages(&path).expect("the document reads");
+    assert_eq!(pages.len(), 1);
+    assert_eq!(pages[0].text, "Encadré");
+}
+
+#[test]
+fn tab_stops_add_no_tab() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let body = concat!(
+        r#"<w:p><w:pPr><w:tabs><w:tab w:val="left" w:pos="720"/>"#,
+        r#"<w:tab w:val="right" w:pos="9000"/></w:tabs></w:pPr>"#,
+        r"<w:r><w:t>Nom</w:t><w:tab/><w:t>Note</w:t></w:r></w:p>",
+        r"<w:p><w:pPr><w:pageBreakBefore/></w:pPr><w:r><w:t>Suite</w:t></w:r></w:p>"
+    );
+    let path =
+        fixture::write(dir.path(), &fixture::document(body)).expect("the fixture is written");
+    assert_eq!(
+        read(text_of_path(&path)).expect("the document reads"),
+        "Nom\tNote\nSuite"
+    );
+    let pages = read_pages(&path).expect("the document reads");
+    let texts: Vec<&str> = pages.iter().map(|page| page.text.as_str()).collect();
+    assert_eq!(texts, ["Nom\tNote", "Suite"]);
+}
+
+#[test]
 fn a_sheet_is_written_and_read_back() {
     let dir = tempfile::tempdir().expect("a folder");
     let path = dir.path().join("sheet.docx");

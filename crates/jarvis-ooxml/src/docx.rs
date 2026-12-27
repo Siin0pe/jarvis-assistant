@@ -60,8 +60,8 @@ pub enum Block {
 
 /// The whole visible text of a closed Word document named by `path`.
 ///
-/// Deleted text and field codes are left out, and each paragraph ends with a
-/// line break.
+/// Deleted text and field codes are left out, a text box is read once, and
+/// each paragraph ends with a line break.
 ///
 /// # Errors
 ///
@@ -208,42 +208,77 @@ fn new_document_path(path: &str) -> Result<PathBuf, Error> {
     }
 }
 
-/// The whole visible text: deleted text and field codes left out, a line break
-/// after each paragraph.
-fn text_of(document: &XmlDocument) -> String {
-    let mut text = String::new();
-    if let Some(root) = document.root() {
-        collect_text(root, &mut text);
-    }
-    trim_end(text)
+/// One thing a walk of the body meets, in reading order.
+enum Piece {
+    Text(String),
+    Char(char),
+    /// `w:br w:type="page"`: a line break in the whole text, a new page by
+    /// pages.
+    PageBreak,
+    /// A page start Word recorded or a paragraph asks for, which breaks no
+    /// line.
+    PageStart,
 }
 
-fn collect_text(element: &Element, text: &mut String) {
-    for child in &element.children {
-        let Node::Element(child) = child else {
-            continue;
-        };
+/// The one walk of the visible body, shared by both readings. Left out:
+/// deleted text, field codes, tab stop definitions (their `w:tab` is no tab),
+/// and `mc:Fallback`, the same content as `mc:Choice` for an older program.
+fn walk(element: &Element, visit: &mut impl FnMut(Piece)) {
+    for child in element.elements() {
         match child.name.as_str() {
-            "w:del" | "w:instrText" => {}
-            "w:t" => text.push_str(&child.text()),
-            "w:tab" => text.push('\t'),
-            "w:br" | "w:cr" => text.push('\n'),
-            "w:noBreakHyphen" => text.push('-'),
-            "w:p" => {
-                collect_text(child, text);
-                text.push('\n');
+            "w:del" | "w:instrText" | "w:tabs" | "mc:Fallback" => {}
+            "w:t" => visit(Piece::Text(child.text())),
+            "w:tab" => visit(Piece::Char('\t')),
+            "w:br"
+                if child
+                    .attr("w:type")
+                    .is_some_and(|kind| kind.eq_ignore_ascii_case("page")) =>
+            {
+                visit(Piece::PageBreak);
             }
-            _ => collect_text(child, text),
+            "w:br" | "w:cr" => visit(Piece::Char('\n')),
+            "w:noBreakHyphen" => visit(Piece::Char('-')),
+            "w:lastRenderedPageBreak" | "w:pageBreakBefore" => visit(Piece::PageStart),
+            "w:p" => {
+                walk(child, visit);
+                visit(Piece::Char('\n'));
+            }
+            _ => walk(child, visit),
         }
     }
 }
 
+/// The whole visible text, a line break after each paragraph.
+fn text_of(document: &XmlDocument) -> String {
+    let mut text = String::new();
+    if let Some(root) = document.root() {
+        walk(root, &mut |piece| match piece {
+            Piece::Text(part) => text.push_str(&part),
+            Piece::Char(character) => text.push(character),
+            Piece::PageBreak => text.push('\n'),
+            Piece::PageStart => {}
+        });
+    }
+    trim_end(text)
+}
+
 /// The visible text page by page, a page starting at each page break.
 fn pages_of(document: &XmlDocument) -> Vec<Page> {
-    let mut pages = vec![String::new()];
+    let mut pages = Vec::new();
+    let mut page = String::new();
     if let Some(root) = document.root() {
-        collect_pages(root, &mut pages);
+        walk(root, &mut |piece| match piece {
+            Piece::Text(part) => page.push_str(&part),
+            Piece::Char(character) => page.push(character),
+            // A break on a page that holds nothing makes no blank page.
+            Piece::PageBreak | Piece::PageStart => {
+                if !page.trim().is_empty() {
+                    pages.push(std::mem::take(&mut page));
+                }
+            }
+        });
     }
+    pages.push(page);
     pages
         .into_iter()
         .map(trim_end)
@@ -253,57 +288,6 @@ fn pages_of(document: &XmlDocument) -> Vec<Page> {
             text,
         })
         .collect()
-}
-
-fn collect_pages(element: &Element, pages: &mut Vec<String>) {
-    for child in &element.children {
-        let Node::Element(child) = child else {
-            continue;
-        };
-        match child.name.as_str() {
-            "w:del" | "w:instrText" => {}
-            "w:t" => push_page_text(pages, &child.text()),
-            "w:tab" => push_page_char(pages, '\t'),
-            "w:br" => {
-                if child
-                    .attr("w:type")
-                    .is_some_and(|kind| kind.eq_ignore_ascii_case("page"))
-                {
-                    new_page(pages);
-                } else {
-                    push_page_char(pages, '\n');
-                }
-            }
-            "w:cr" => push_page_char(pages, '\n'),
-            "w:noBreakHyphen" => push_page_char(pages, '-'),
-            "w:lastRenderedPageBreak" | "w:pageBreakBefore" => new_page(pages),
-            "w:p" => {
-                collect_pages(child, pages);
-                push_page_char(pages, '\n');
-            }
-            _ => collect_pages(child, pages),
-        }
-    }
-}
-
-/// Starts a new page when the current one holds something: a page break at the
-/// very start of a document does not make a blank first page.
-fn new_page(pages: &mut Vec<String>) {
-    if pages.last().is_some_and(|page| !page.trim().is_empty()) {
-        pages.push(String::new());
-    }
-}
-
-fn push_page_text(pages: &mut [String], text: &str) {
-    if let Some(page) = pages.last_mut() {
-        page.push_str(text);
-    }
-}
-
-fn push_page_char(pages: &mut [String], character: char) {
-    if let Some(page) = pages.last_mut() {
-        page.push(character);
-    }
 }
 
 /// The document this crate writes, from its blocks.
