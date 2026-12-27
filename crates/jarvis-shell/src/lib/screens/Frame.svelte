@@ -38,10 +38,13 @@
   } = $props();
 
   // The arrows move between the menu's entries, « Revenir à Jarvis » included.
+  // Another target, such as the history's search field, keeps its keys.
   function onkeydown(event: KeyboardEvent): void {
     if (!isMenuKey(event.key)) return;
     const entries = [...(event.currentTarget as HTMLElement).querySelectorAll("button")];
-    const target = menuTarget(event.key, entries.indexOf(event.target as HTMLButtonElement), entries.length);
+    const index = entries.indexOf(event.target as HTMLButtonElement);
+    if (index === -1) return;
+    const target = menuTarget(event.key, index, entries.length);
     if (target === null) return;
     event.preventDefault();
     entries[target].focus();
