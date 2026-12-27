@@ -3,7 +3,13 @@ use super::{CUT, kept};
 const PART: &str = "Le trésorier a présenté les comptes : 1 240 euros de cotisations.
 Petit point pratique : la réunion de l'équipe, prévue mardi, est déplacée au
 jeudi 14 janvier à 15 h 30, en salle B 204.
-Les bénévoles ont réparé la serre.";
+Les bénévoles ont réparé la serre.
+A2 = Dupont
+B2 = 1200
+C2 = 2026-01-14
+A3 = Martin
+B3 = 1350
+C3 = 2026-02-15";
 const MOVED: &str = "La réunion de l'équipe, prévue mardi, est déplacée au jeudi 14 janvier à \
                      15 h 30, en salle B 204.";
 const ABOUT: &str = "ABOUT: Le compte rendu d'un club de jardinage.";
@@ -23,6 +29,13 @@ fn a_sentence_the_part_does_not_hold_is_left_out() {
         "La réunion de l'équipe, prévue mardi, est déplacée au jeudi 21 janvier à 15 h 30.",
         "La réunion de l'équipe, prévue mardi, est déplacée au jeudi 14 janvier à 16 h.",
         "Aucune mention d'un garage.",
+        // Its words, one after the other elsewhere; another row's figure; a
+        // figure that is not a list's number.
+        "La réunion est prévue mardi 14 janvier.",
+        "| Martin | 1200 | 2026-02-15 |",
+        "| Dupont | 1350 | 2026-02-15 |",
+        "| Dupont | 1200 | 2026-02-15 |",
+        "12.15 h 30, en salle B 204.",
         "NOTHING",
         "…",
     ] {
@@ -44,6 +57,10 @@ fn a_copied_sentence_stays_however_it_is_laid_out() {
         "- « la réunion de l’équipe, prévue mardi, est déplacée au jeudi 14 janvier à 15h30 »",
         "1 240 euros",
         "la serre",
+        // As a list, and a sheet's row on one line.
+        "2. Les bénévoles ont réparé la serre.",
+        "| Dupont | 1200 | 2026-01-14 |",
+        "Martin | 1350",
     ] {
         let written = [ABOUT, "\n", copied].concat();
         assert_eq!(kept_whole(&written).as_deref(), Some(&*written), "{copied}");
@@ -55,6 +72,10 @@ fn the_first_line_says_what_the_part_is_about_even_without_its_name() {
     let unnamed = "Le compte rendu d'un club de jardinage.";
     let written = [unnamed, "\n", MOVED].concat();
     assert_eq!(kept_whole(&written), Some([ABOUT, "\n", MOVED].concat()));
+    for label in ["**ABOUT:** ", "**ABOUT** : ", "About:\n"] {
+        let written = [label, unnamed].concat();
+        assert_eq!(kept_whole(&written).as_deref(), Some(ABOUT), "{label}");
+    }
     // Unless it is copied from the part.
     assert_eq!(kept_whole(MOVED).as_deref(), Some(MOVED));
     assert_eq!(kept_whole(" \n"), None);
@@ -76,5 +97,9 @@ fn what_does_not_fit_leaves_the_copied_sentences_first() {
     assert!(about.len() <= 30 && about.ends_with(CUT), "{about}");
     // Stopped while writing: the last line may lack « à 15 h 30 ».
     let stopped = [&written, "\nLes bénévoles ont"].concat();
-    assert_eq!(kept(&stopped, false, 2_000), Some([MOVED, CUT].concat()));
+    assert_eq!(kept(&stopped, false, 2_000), Some([&written, CUT].concat()));
+    assert_eq!(
+        kept(&stopped, false, written.len()),
+        Some([MOVED, CUT].concat())
+    );
 }
