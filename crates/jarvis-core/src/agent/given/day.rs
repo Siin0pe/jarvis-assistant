@@ -41,7 +41,7 @@ pub(super) fn made_up(call: &ToolCall, messages: &[ChatMessage]) -> bool {
 /// « après, demain » is tomorrow.
 fn names(text: &str, day: Day) -> bool {
     text.to_lowercase()
-        .split([',', '.', ';', ':', '!', '?'])
+        .split([',', '.', ';', ':', '!', '?', '…', '\n'])
         .any(|clause| {
             let mut before = ["", ""];
             clause
@@ -64,7 +64,7 @@ fn day_of(before: [&str; 2], word: &str) -> Option<Day> {
         return None;
     }
     match before {
-        [_, "après" | "apres"] | ["day", "after"] => Some(Day::AfterTomorrow),
+        [_, "après" | "apres" | "aprés"] | ["day", "after"] => Some(Day::AfterTomorrow),
         _ => Some(Day::Tomorrow),
     }
 }
@@ -161,6 +161,7 @@ mod tests {
             ("Rappelle-moi après-demain à 9 h", "demain"),
             ("Rappelle-moi Après demain à 9 h", "demain"),
             ("Rappelle-moi apres-demain à 9 h", "demain"),
+            ("Rappelle-moi aprés-demain à 9 h", "demain"),
             ("Le surlendemain à 9 h", "demain"),
             ("Remind me the day after tomorrow at 9", "tomorrow"),
             ("Rappelle-moi demain à 9 h", "après-demain"),
@@ -172,9 +173,12 @@ mod tests {
         for (request, day) in [
             ("Rappelle-moi après-demain à 9 h", "après-demain"),
             ("Le surlendemain à 9 h", "après-demain"),
+            ("Rappelle-moi aprés-demain à 9 h", "après-demain"),
             ("Remind me the day after tomorrow at 9", "après-demain"),
             ("Rappelle-moi demain et après-demain à 9 h", "demain"),
             ("Appelle Alex après, demain à 9 h", "demain"),
+            ("Appelle Alex après… demain à 9 h", "demain"),
+            ("Appelle Alex après\ndemain à 9 h", "demain"),
         ] {
             let call = create(json!({ "daySaid": day }));
             assert!(!made_up(&call, &[user(request)]), "{request}: {day}");
