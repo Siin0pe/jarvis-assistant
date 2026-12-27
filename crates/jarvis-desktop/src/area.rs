@@ -135,7 +135,7 @@ fn move_axis(
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{Area, next_screen};
 
     const fn area(left: i32, top: i32, right: i32, bottom: i32) -> Area {
         Area {

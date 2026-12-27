@@ -6,7 +6,7 @@ use serde_json::json;
 
 use jarvis_plugins::test_support::{complete, request, text_of};
 
-use super::*;
+use super::{CANCELLED, CancellationToken, OfficeServer};
 use fakes::{Failure, FakeExcel, FakePowerPoint, FakeWord};
 
 /// A server over the three fakes, with one document each.

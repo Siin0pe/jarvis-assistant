@@ -337,7 +337,10 @@ impl Budget {
 mod tests {
     use serde_json::json;
 
-    use super::*;
+    use super::{
+        Callout, CodeExample, Definition, Format, MAX_SHEET_BYTES, Part, SheetArgs, StudyError,
+        Tone,
+    };
 
     fn args(value: serde_json::Value) -> SheetArgs {
         serde_json::from_value(value).expect("the arguments parse")

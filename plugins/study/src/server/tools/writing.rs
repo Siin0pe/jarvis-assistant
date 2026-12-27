@@ -204,7 +204,7 @@ fn example() -> serde_json::Value {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{EXERCISES, Format, SHEET};
     use crate::exercises::ExercisesArgs;
     use crate::sheet::SheetArgs;
 

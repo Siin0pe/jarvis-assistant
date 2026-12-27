@@ -132,7 +132,7 @@ impl Window {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::JARVIS;
 
     /// The name compared is the one the shell is built under.
     #[test]

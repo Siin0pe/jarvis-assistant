@@ -28,7 +28,7 @@ impl fmt::Display for Battery {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::Battery;
 
     #[test]
     fn a_battery_says_its_charge_and_its_power() {

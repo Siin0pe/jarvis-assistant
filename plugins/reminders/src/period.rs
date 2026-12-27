@@ -96,7 +96,7 @@ fn day(said: &str, today: Date, start: Date) -> Option<Date> {
 mod tests {
     use jiff::civil::date;
 
-    use super::*;
+    use super::{Period, day, weekday};
 
     /// The period said on Sunday 27 December 2026.
     fn said(from: Option<&str>, to: Option<&str>) -> Option<Period> {

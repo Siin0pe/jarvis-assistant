@@ -164,7 +164,7 @@ pub(crate) enum ZoneError {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{Rect, Zone, ZoneError};
 
     fn zone(value: &serde_json::Value) -> Result<Zone, String> {
         let arguments = value.as_object().expect("an object");
