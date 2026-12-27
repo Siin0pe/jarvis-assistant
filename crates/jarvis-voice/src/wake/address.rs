@@ -133,15 +133,16 @@ fn classify(text: &str, words: &[Word], ends: &[usize], at: usize) -> Addressing
     // « Jarvis is it raining », « Jarvis est-ce que… »: a question.
     let asks = text[name.end..stop].trim_end().ends_with('?');
     let inverted = at_head && inverted_question(text, &after_words, asks);
-    // « Jarvis a dit… », unless the sentence speaks to someone.
+    // « Est-ce que Jarvis… »: this « que » is not « ce que Jarvis dit ».
+    let keys: Vec<&str> = before_words.iter().map(|w| w.key.as_str()).collect();
+    let est_ce_que = keys.ends_with(&["est", "ce", "que"]);
+    // « Jarvis a dit… », unless the sentence speaks to someone. No order
+    // follows « est-ce que Jarvis ».
     let about_him = !punctuation_after
         && !inverted
         && !you
         && next.is_some_and(|w| AFTER_MENTION.contains(&w))
-        && !speaks_to_him(text, &after_words);
-    // « Est-ce que Jarvis… »: this « que » is not « ce que Jarvis dit ».
-    let keys: Vec<&str> = before_words.iter().map(|w| w.key.as_str()).collect();
-    let est_ce_que = keys.ends_with(&["est", "ce", "que"]);
+        && (est_ce_que || !speaks_to_him(text, &after_words));
     let call_at_head = at_head || keys == ["est", "ce", "que"];
     let mention_before =
         !comma_before && !est_ce_que && previous.is_some_and(|w| BEFORE_MENTION.contains(&w));
@@ -248,9 +249,11 @@ fn speaks_to_him(text: &str, after_words: &[&Word]) -> bool {
     let [first, rest @ ..] = after_words else {
         return false;
     };
-    // « à » folds to the verb « a »: only its accent tells them apart.
+    // « à » folds to the verb « a »: only its accent tells them apart. It
+    // opens an order or a question (« à midi rappelle-moi… ») as well as a
+    // sentence about him (« à la maison marche bien »).
     if first.key == "a" {
-        return !text[first.start..first.end].eq_ignore_ascii_case("a");
+        return !text[first.start..first.end].eq_ignore_ascii_case("a") && asks_him(text, rest);
     }
     let [verb, rest @ ..] = rest else {
         return false;
@@ -261,6 +264,9 @@ fn speaks_to_him(text: &str, after_words: &[&Word]) -> bool {
                 && matches!(rest, [you, please, ..]
                     if matches!(you.key.as_str(), "te" | "vous") && please.key == "plait")
         }
+        // « oublie » is written the same about him: only « n'oublie pas »
+        // is an order, not « n'oublie jamais rien » or « n'oublie-t-il ».
+        "n" | "ne" if verb.key == "oublie" => rest.first().is_some_and(|w| w.key == "pas"),
         "n" | "ne" => NEGATED_ORDERS.contains(&verb.key.as_str()),
         "m" => {
             HEARD_YOU.contains(&verb.key.as_str())
@@ -271,6 +277,17 @@ fn speaks_to_him(text: &str, after_words: &[&Word]) -> bool {
         }
         _ => false,
     }
+}
+
+/// Whether `words` hold an order or a question to him: a word of
+/// [`REQUEST_OPENERS`], the second person, or « -moi » after a verb.
+fn asks_him(text: &str, words: &[&Word]) -> bool {
+    words.iter().any(|w| {
+        let key = w.key.as_str();
+        REQUEST_OPENERS.contains(&key)
+            || YOU.contains(&key)
+            || (key == "moi" && text[..w.start].ends_with('-'))
+    })
 }
 
 /// The words of `text`: runs of letters and digits, combining marks

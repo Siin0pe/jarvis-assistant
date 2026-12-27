@@ -227,7 +227,7 @@ pub(super) const AFTER_MENTION: &[&str] = &[
 
 /// Verbs that make « n' » or « ne » after the name an order: « Jarvis
 /// n'oublie pas… ». Only forms no sentence about Jarvis writes (« mets »,
-/// not « met »), and « oublie »: another « -er » verb is written the same
+/// not « met »), and « oublie » before « pas »: another « -er » verb is written the same
 /// in an order and about him (« Jarvis ne lance plus rien »).
 pub(super) const NEGATED_ORDERS: &[&str] = &[
     "oublie", "oubliez", "mets", "mettez", "fais", "faites", "dis", "dites", "eteins", "eteignez",

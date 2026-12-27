@@ -466,6 +466,23 @@ fn a_call_whose_next_word_looks_like_a_sentence_about_him_is_heard() {
             "Jarvis a\u{300} midi rappelle-moi le pain.",
             call("a\u{300} midi rappelle-moi le pain"),
         ),
+        // An order, a question, « -moi » or the second person after « à ».
+        (
+            "Jarvis à huit heures allume le chauffage.",
+            call("à huit heures allume le chauffage"),
+        ),
+        (
+            "Jarvis à quelle heure part le train ?",
+            call("à quelle heure part le train ?"),
+        ),
+        (
+            "Jarvis à sept heures réveille-moi.",
+            call("à sept heures réveille-moi"),
+        ),
+        (
+            "Jarvis à ce soir je te laisse.",
+            call("à ce soir je te laisse"),
+        ),
     ]);
 }
 
@@ -481,5 +498,13 @@ fn a_sentence_about_him_stays_a_mention_with_the_same_first_word() {
         ("Jarvis m'a répondu.", Addressing::Mention),
         ("Jarvis m'entend mal.", Addressing::Mention),
         ("Jarvis m'a-t-il entendu ?", Addressing::Mention),
+        ("Jarvis à la maison marche très bien.", Addressing::Mention),
+        ("Jarvis à côté d'Alexa c'est mieux.", Addressing::Mention),
+        ("Jarvis n'oublie jamais rien.", Addressing::Mention),
+        ("Jarvis n'oublie-t-il jamais rien ?", Addressing::Mention),
+        (
+            "Est-ce que Jarvis n'oublie pas les anniversaires ?",
+            Addressing::Mention,
+        ),
     ]);
 }
