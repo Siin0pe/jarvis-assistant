@@ -103,7 +103,7 @@ fn tokenize(text: &str, lang: Lang) -> Vec<Token> {
 }
 
 /// Number of ASCII digits from `chars[from]`.
-fn digits_at(chars: &[char], from: usize) -> usize {
+pub(crate) fn digits_at(chars: &[char], from: usize) -> usize {
     chars[from.min(chars.len())..]
         .iter()
         .take_while(|c| c.is_ascii_digit())

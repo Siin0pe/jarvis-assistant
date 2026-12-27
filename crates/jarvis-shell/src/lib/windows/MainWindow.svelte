@@ -20,7 +20,7 @@
   import Settings from "../screens/Settings.svelte";
   import Waiting from "../screens/Waiting.svelte";
   import AutostartQuestion from "../settings/AutostartQuestion.svelte";
-  import { ThemeChoice } from "../settings/theme.svelte";
+  import { drawTheme, ThemeChoice } from "../settings/theme.svelte";
   import { texts } from "../texts";
   import type { WindowSwitch } from "./switch";
 
@@ -64,10 +64,7 @@
 
   $effect(() => theme.follow(state.theme));
 
-  // The tokens' `[data-theme]` sets, on the whole document.
-  $effect(() => {
-    document.documentElement.dataset.theme = theme.appearance;
-  });
+  drawTheme(() => theme.current);
 
   // Runs again on a new `ui.show` only: `follow` reads the screen too.
   $effect(() => {

@@ -1,6 +1,6 @@
 //! Adjacent read-only calls of a plan run together in the turn's task, while
 //! changes, core tools, unknown effects and refused calls stay sequential as
-//! barriers (ADR-0167, JAR-656).
+//! barriers (ADR-0168, JAR-656).
 
 use crate::support::fakes;
 use crate::support::permissions as perm;
@@ -239,6 +239,7 @@ fn policy(name: &str, access: ToolAccess) -> ToolPolicy {
         untrusted_output: false,
         live_data: false,
         slow: None,
+        suggestion: None,
         label: None,
     }
 }

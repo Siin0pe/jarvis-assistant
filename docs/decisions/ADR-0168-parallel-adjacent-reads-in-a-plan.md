@@ -1,4 +1,4 @@
-# ADR-0167: Parallel adjacent reads in a plan
+# ADR-0168: Parallel adjacent reads in a plan
 
 - Status: Proposed; supersedes the "one at a time" rule of point 3 of [ADR-0015](ADR-0015-agent-loop-ports-and-guards.md)
 - Date: 2026-12-27

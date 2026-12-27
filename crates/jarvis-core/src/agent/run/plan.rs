@@ -1,6 +1,6 @@
 //! One answer's plan: its calls reviewed together by the gate, then the
 //! allowed ones run—adjacent reads together in the turn's task, every other
-//! call one at a time as a barrier (ADR-0167)—with results published and
+//! call one at a time as a barrier (ADR-0168)—with results published and
 //! given to the model in call order. The loop and a plugin surface's action
 //! (`action.rs`) both run a plan through here.
 
@@ -145,7 +145,7 @@ struct RefusedCall {
     reason: Refusal,
 }
 
-/// One sequential unit of a plan (ADR-0167): adjacent allowed reads run
+/// One sequential unit of a plan (ADR-0168): adjacent allowed reads run
 /// together; any change, core tool, unknown effect or refused call stands
 /// alone as a barrier.
 enum PlanStep {
@@ -421,7 +421,7 @@ fn images_message(images: Vec<ToolContent>) -> Option<ChatMessage> {
 
 /// Has the calls of one answer reviewed together, then runs the allowed
 /// ones—adjacent reads together in the turn's task, changes and core or
-/// unknown tools one at a time as barriers (ADR-0167)—and gives every result
+/// unknown tools one at a time as barriers (ADR-0168)—and gives every result
 /// to the model in call order. A call whose result is text from outside
 /// joins `untrusted_sources` in that same order, which the next steps' plans
 /// carry. Returns how an allowed `listen.pause` or `turn.stop` ends the
