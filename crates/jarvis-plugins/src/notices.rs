@@ -57,6 +57,7 @@ impl Notices {
                 return;
             }
         };
+        // A copy: each message owns its id.
         match self.sender.try_send((self.plugin_id.clone(), message)) {
             Ok(()) => {}
             Err(TrySendError::Full(_dropped)) => {

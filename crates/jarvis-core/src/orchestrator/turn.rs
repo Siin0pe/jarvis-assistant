@@ -84,7 +84,7 @@ impl TurnText {
                 self.names.flush()
             }
             EngineEvent::Speed(_)
-            | EngineEvent::ToolSlow(_)
+            | EngineEvent::ToolSlow { .. }
             | EngineEvent::ToolAwaitsUser(_)
             | EngineEvent::ToolProgress { .. }
             | EngineEvent::ToolResult { .. } => String::new(),
@@ -257,11 +257,9 @@ impl Relay {
         match event {
             EngineEvent::TextDelta(_) => {}
             EngineEvent::Speed(speed) => log.shared.lock().timed(&log.turn_id, speed),
-            EngineEvent::ToolSlow(slow_text) => {
+            EngineEvent::ToolSlow { call_id, text } => {
                 if wait_notice.is_none() {
-                    *wait_notice = self
-                        .announce(wait, speech, &slow_text, last_call.take())
-                        .await;
+                    *wait_notice = self.announce(wait, speech, &text, Some(call_id)).await;
                 }
             }
             EngineEvent::ToolAwaitsUser(awaited) => {
@@ -272,7 +270,7 @@ impl Relay {
                 }
             }
             EngineEvent::ToolUse(call) => {
-                // Kept to dismiss a ToolSlow notice on ToolResult; `call` moves into `on_tool_use`.
+                // Kept to dismiss a ToolAwaitsUser notice on ToolResult; `call` moves into `on_tool_use`.
                 *last_call = Some(call.id.clone());
                 text.answer.acted();
                 self.on_tool_use(wait, call).await;

@@ -104,8 +104,8 @@ impl DataDir {
     /// [`StorageError::Io`] when a folder or the pointer file cannot be
     /// created or written.
     pub fn create(&self) -> Result<()> {
-        for dir in [self.root.clone(), self.plugin_data_dir()] {
-            fs::create_dir_all(&dir).map_err(|source| StorageError::Io { path: dir, source })?;
+        for dir in [&self.root, &self.plugin_data_dir()] {
+            fs::create_dir_all(dir).map_err(|source| StorageError::io(dir, source))?;
         }
         if let Some(folder) = &self.models_folder {
             if !folder.path().is_dir() {

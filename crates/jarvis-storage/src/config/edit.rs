@@ -21,6 +21,7 @@ pub(crate) fn write_keys<'a>(
                 .get_mut(key)
                 .and_then(toml_edit::Item::as_table_like_mut)
         {
+            // Copies: `existing` is edited below while its keys are walked.
             let mut inner_keys: Vec<String> = existing
                 .iter()
                 .map(|(inner_key, _)| inner_key.to_owned())
@@ -55,7 +56,8 @@ pub(crate) fn set_value(table: &mut dyn TableLike, key: &str, value: Value) {
 /// Replaces `old` with `next`, keeping `old`'s decor: the comment written
 /// above the value and the whitespace around it.
 pub(crate) fn replace_value(old: &mut Value, next: &Value) {
-    let decor = old.decor().clone();
+    let decor = std::mem::take(old.decor_mut());
+    // A copy: the permissions' merge lends the new value.
     *old = next.clone();
     *old.decor_mut() = decor;
 }

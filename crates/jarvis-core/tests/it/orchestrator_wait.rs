@@ -19,7 +19,7 @@ use jarvis_core::{EVENTS_KEPT, EventBus, Orchestrator};
 use jarvis_protocol::mock::MockVoiceLink;
 use jarvis_protocol::{
     AlwaysOffer, Command, EngineEvent, Event, EventEnvelope, Lang, PlanId, PlannedCall, PluginId,
-    ToolCall, ToolCallId, ToolPlan, TurnId, TurnStatus, VoiceEvent,
+    ToolCall, ToolCallId, ToolOutcome, ToolPlan, ToolResult, TurnId, TurnStatus, VoiceEvent,
 };
 use serde_json::json;
 use support::{DrivenEngine, ask, done, setup_engine_on};
@@ -127,14 +127,32 @@ fn millis(t0: Instant) -> u64 {
 }
 
 fn tool_call() -> ToolCall {
+    tool_call_with_id("c1")
+}
+
+fn tool_call_with_id(id: &str) -> ToolCall {
     ToolCall {
-        id: ToolCallId::new("c1"),
+        id: ToolCallId::new(id),
         plugin_id: PluginId::new("jarvis.websearch"),
         tool: "search".into(),
         arguments: json!({ "query": "météo" }),
         decision: None,
         summary: None,
         label: None,
+    }
+}
+
+fn tool_result(id: &str) -> EngineEvent {
+    EngineEvent::ToolResult {
+        result: ToolResult {
+            call_id: ToolCallId::new(id),
+            content: Vec::new(),
+            outcome: ToolOutcome::Done,
+            undo: None,
+            awaits: None,
+            answer: None,
+        },
+        duration: None,
     }
 }
 
@@ -263,13 +281,17 @@ async fn a_slow_tool_says_its_sentence_at_once_in_the_waits_place() {
     s.ask("regarde mon écran").await;
     s.at(200).await;
     s.engine.send(EngineEvent::ToolUse(tool_call()));
-    s.engine
-        .send(EngineEvent::ToolSlow("Je regarde ton écran.".into()));
+    s.engine.send(EngineEvent::ToolSlow {
+        call_id: ToolCallId::new("c1"),
+        text: "Je regarde ton écran.".into(),
+    });
     // The look lasts a minute: neither the 6 s announcement nor a second
     // slow call of the turn says more.
     s.at(30_000).await;
-    s.engine
-        .send(EngineEvent::ToolSlow("Je regarde ton écran.".into()));
+    s.engine.send(EngineEvent::ToolSlow {
+        call_id: ToolCallId::new("c2"),
+        text: "Je regarde ton écran.".into(),
+    });
     s.at(60_000).await;
     s.engine
         .send(EngineEvent::TextDelta("Je vois un mail.".into()));
@@ -293,8 +315,10 @@ async fn a_slow_tool_never_speaks_over_an_answer_under_way() {
     s.engine.send(EngineEvent::TextDelta("D'accord. ".into()));
     s.at(200).await;
     s.engine.send(EngineEvent::ToolUse(tool_call()));
-    s.engine
-        .send(EngineEvent::ToolSlow("Je regarde ton écran.".into()));
+    s.engine.send(EngineEvent::ToolSlow {
+        call_id: ToolCallId::new("c1"),
+        text: "Je regarde ton écran.".into(),
+    });
     s.at(30_000).await;
     s.engine.send(done(TurnStatus::Done));
     assert_eq!(
@@ -312,8 +336,10 @@ async fn a_slow_tool_is_only_shown_when_the_answers_are_not_spoken() {
     s.ask("regarde mon écran").await;
     s.at(200).await;
     s.engine.send(EngineEvent::ToolUse(tool_call()));
-    s.engine
-        .send(EngineEvent::ToolSlow("Je regarde ton écran.".into()));
+    s.engine.send(EngineEvent::ToolSlow {
+        call_id: ToolCallId::new("c1"),
+        text: "Je regarde ton écran.".into(),
+    });
     s.at(1_000).await;
     s.engine.send(done(TurnStatus::Done));
     let shown = Seen::Notice {
@@ -489,6 +515,68 @@ async fn an_interrupted_turn_closes_its_notice() {
         [
             (7_000, Seen::Closed),
             (7_000, Seen::Ended(TurnStatus::Interrupted))
+        ]
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn two_slow_reads_keep_the_wait_notice_open_until_its_own_call_returns() {
+    let s = setup(true);
+    s.ask("regarde l'écran et cherche").await;
+    s.at(200).await;
+    // Both reads start before the slow notices arrive: the notice belongs to
+    // `c1` by its own call id, not to the last `ToolUse` (`c2`).
+    s.engine.send(EngineEvent::ToolUse(tool_call_with_id("c1")));
+    s.engine.send(EngineEvent::ToolUse(tool_call_with_id("c2")));
+    s.engine.send(EngineEvent::ToolSlow {
+        call_id: ToolCallId::new("c1"),
+        text: "Je regarde ton écran.".into(),
+    });
+    s.engine.send(EngineEvent::ToolSlow {
+        call_id: ToolCallId::new("c2"),
+        text: "Je cherche sur le web.".into(),
+    });
+    s.at(1_000).await;
+    // `c2` finishes first: `c1`'s notice stays open.
+    s.engine.send(tool_result("c2"));
+    assert_eq!(s.seen().await, [(200, Seen::Working), (200, slow_notice())]);
+    s.at(2_000).await;
+    // `c1` finishes: its own notice closes now.
+    s.engine.send(tool_result("c1"));
+    s.engine.send(done(TurnStatus::Done));
+    assert_eq!(
+        s.seen().await,
+        [
+            (2_000, Seen::Closed),
+            (2_000, Seen::Ended(TurnStatus::Done))
+        ]
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_second_calls_slow_notice_ignores_the_first_calls_result() {
+    let s = setup(true);
+    s.ask("regarde l'écran et cherche").await;
+    s.at(200).await;
+    s.engine.send(EngineEvent::ToolUse(tool_call_with_id("c1")));
+    s.engine.send(EngineEvent::ToolUse(tool_call_with_id("c2")));
+    s.engine.send(EngineEvent::ToolSlow {
+        call_id: ToolCallId::new("c2"),
+        text: "Je regarde ton écran.".into(),
+    });
+    s.at(1_000).await;
+    // `c1` finishes first: `c2`'s notice stays open.
+    s.engine.send(tool_result("c1"));
+    assert_eq!(s.seen().await, [(200, Seen::Working), (200, slow_notice())]);
+    s.at(2_000).await;
+    // `c2` finishes: its own notice closes now.
+    s.engine.send(tool_result("c2"));
+    s.engine.send(done(TurnStatus::Done));
+    assert_eq!(
+        s.seen().await,
+        [
+            (2_000, Seen::Closed),
+            (2_000, Seen::Ended(TurnStatus::Done))
         ]
     );
 }

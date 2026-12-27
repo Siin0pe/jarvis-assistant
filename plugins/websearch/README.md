@@ -89,6 +89,7 @@ A page from outside must not make the model reach a router or a local service (i
 - an address written as a literal IP is refused when it is loopback, private, link-local (the cloud metadata address included), carrier-grade NAT (`100.64.0.0/10`, which overlay VPNs use), « this network » (`0.0.0.0/8`), broadcast, documentation or multicast, and in IPv6 loopback, unspecified, unique-local, link-local, multicast or an IPv4-mapped private address; other notations of the same address (`127.1`, `0x7f.1`, `2130706433`) are read as the address they stand for and refused the same way;
 - a name whose last label is `localhost` or `local` (`localhost.`, `nas.local`) is refused;
 - any other name is resolved by the plugin's own resolver, which refuses it when one of its addresses is not public, so no connection is opened;
+- system and environment proxies (`HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY`) are not supported and are ignored (`no_proxy`): a proxy resolves host names itself and would bypass the resolver above, so the plugin connects directly to the host it checked;
 - each redirect is checked the same way, and followed only when it passes.
 
 The refusal reads « the address is on this machine or a private network ».

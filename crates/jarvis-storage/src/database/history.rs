@@ -142,6 +142,7 @@ impl Database {
             .map(|data| Ok(serde_json::from_str::<Turn>(&data.db()?)?))
             .collect::<Result<Vec<_>>>()?;
         Ok(Some(Session {
+            // A copy: the store's port lends the id.
             id: id.clone(),
             turns,
             profile: ModelProfileId::new(profile),
