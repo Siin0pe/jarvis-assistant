@@ -3508,6 +3508,7 @@ dependencies = [
  "lexopt",
  "parking_lot 0.13.0",
  "reqwest",
+ "same-file",
  "serde",
  "sha2 0.10.9",
  "soft-canonicalize",
