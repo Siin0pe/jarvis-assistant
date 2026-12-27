@@ -225,7 +225,13 @@ fn with_defaults<E: serde::de::Error, T: Default + Serialize + DeserializeOwned>
     let defaults = serde_json::to_value(T::default()).map_err(E::custom)?;
     let saved = saved
         .into_iter()
-        .map(|(key, value)| Ok((key, json::<E>(value)?)))
+        .map(|(key, value)| match json(value) {
+            Ok(value) => Ok((key, value)),
+            // The prefix is how `TomlErrorKind` tells it from a syntax error.
+            Err(refused) => Err(E::custom(format_args!(
+                "invalid value: {refused} in `{key}`"
+            ))),
+        })
         .collect::<std::result::Result<Vec<_>, E>>()?;
     let read = |entries: &[(String, Value)]| {
         let mut merged = defaults.clone();
@@ -248,29 +254,28 @@ fn with_defaults<E: serde::de::Error, T: Default + Serialize + DeserializeOwned>
 
 /// A value of the file as JSON. One JSON cannot hold is refused: `nan` would
 /// otherwise read as `null`, a setting left unset.
-fn json<E: serde::de::Error>(value: toml::Value) -> std::result::Result<Value, E> {
+fn json(value: toml::Value) -> std::result::Result<Value, String> {
     Ok(match value {
         toml::Value::String(text) => Value::String(text),
         toml::Value::Integer(number) => Value::from(number),
         toml::Value::Float(number) => Value::Number(
-            Number::from_f64(number)
-                .ok_or_else(|| E::custom(format_args!("{number} is not a value")))?,
+            Number::from_f64(number).ok_or_else(|| format!("{number} is not a value"))?,
         ),
         toml::Value::Boolean(flag) => Value::Bool(flag),
         toml::Value::Datetime(date) => {
-            return Err(E::custom(format_args!("{date} is not a value")));
+            return Err(format!("{date} is not a value"));
         }
         toml::Value::Array(items) => Value::Array(
             items
                 .into_iter()
                 .map(json)
-                .collect::<std::result::Result<_, E>>()?,
+                .collect::<std::result::Result<_, _>>()?,
         ),
         toml::Value::Table(table) => Value::Object(
             table
                 .into_iter()
-                .map(|(key, value)| Ok((key, json::<E>(value)?)))
-                .collect::<std::result::Result<_, E>>()?,
+                .map(|(key, value)| Ok::<_, String>((key, json(value)?)))
+                .collect::<std::result::Result<_, _>>()?,
         ),
     })
 }

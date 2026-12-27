@@ -4,7 +4,7 @@
 use std::fs;
 
 use jarvis_protocol::{Appearance, Theme};
-use jarvis_storage::{Config, StorageError, load_permissions};
+use jarvis_storage::{Config, StorageError, TomlErrorKind, load_permissions};
 
 #[test]
 fn invalid_toml_names_the_file_it_could_not_read() {
@@ -145,11 +145,24 @@ fn a_theme_the_file_lacks_appearance_for_keeps_the_dark_one() {
 fn a_number_json_cannot_hold_is_refused_never_read_as_unset() {
     let temp = tempfile::tempdir().unwrap();
     let path = temp.path().join("config.toml");
-    fs::write(&path, "[settings]\ninputDevice = nan\n").unwrap();
-    assert!(matches!(
-        Config::load(&path),
-        Err(StorageError::TomlRead { .. })
-    ));
+    for value in ["nan", "inf", "1979-05-27"] {
+        fs::write(&path, format!("[settings]\ninputDevice = {value}\n")).unwrap();
+        let Err(error) = Config::load(&path) else {
+            panic!("{value} is refused");
+        };
+        assert!(
+            matches!(
+                error,
+                StorageError::TomlRead {
+                    kind: TomlErrorKind::InvalidValue,
+                    ..
+                }
+            ),
+            "{value}: {error}"
+        );
+        let details = error.toml_details().expect("the toml error is kept");
+        assert!(details.to_string().contains("inputDevice"), "{details}");
+    }
 }
 
 #[test]
