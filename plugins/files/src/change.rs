@@ -10,7 +10,7 @@ use serde::Deserialize;
 use similar::TextDiff;
 
 use crate::error::FilesError;
-use crate::path::{READ_MAX_BYTES, absolute, found, free, name, text};
+use crate::path::{READ_MAX_BYTES, absolute, found, free_for, name, text};
 
 // One module per system (ADR-0014): the rights a new file gets.
 #[cfg(unix)]
@@ -109,7 +109,7 @@ pub fn rename(folder: &str, renames: &[Rename]) -> Result<String, FilesError> {
         }
         // A link is renamed as itself: its target is not touched.
         fs::symlink_metadata(&source).map_err(FilesError::io(&source))?;
-        free(&target)?;
+        free_for(&source, &target)?;
         pairs.push((source, target));
     }
     for (done, (source, target)) in pairs.iter().enumerate() {
@@ -132,7 +132,7 @@ pub fn move_to(from: &str, to: &str) -> Result<String, FilesError> {
     let source = absolute(from)?;
     let target = absolute(to)?;
     found(source)?;
-    free(target)?;
+    free_for(source, target)?;
     rename_exclusive(source, target).map_err(FilesError::io(source))?;
     Ok(format!("Moved to {to}."))
 }
