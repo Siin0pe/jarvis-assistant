@@ -175,7 +175,7 @@ fn ends_a_time_or_date(head: &[char], digits: usize) -> bool {
 
 /// A single dot before one or two digits is a French decimal point. Numbers
 /// joined by several dots (« 192.168.1.1 ») stay apart, unless they are
-/// French thousands (« 1.234.567 »).
+/// French thousands (« 1.234.567 ») not written as an address.
 fn read_dots(chars: &[char], lang: Lang, parsed: &mut [char]) {
     let french = matches!(lang, Lang::Fr);
     let mut i = 0;
@@ -199,7 +199,7 @@ fn read_dots(chars: &[char], lang: Lang, parsed: &mut [char]) {
         }
         match dots.as_slice() {
             &[dot] if french && end - dot <= 3 => parsed[dot] = ',',
-            [_, _, ..] if !(french && thousands) => {
+            [_, _, ..] if !(french && thousands) || address(&chars[i..end]) => {
                 for &dot in &dots {
                     parsed[dot] = NO_SEPARATOR;
                 }
@@ -208,6 +208,16 @@ fn read_dots(chars: &[char], lang: Lang, parsed: &mut [char]) {
         }
         i = end;
     }
+}
+
+/// Whether `dotted` is written as an IPv4 address: four numbers of 255 at
+/// most, none with a leading zero, unlike « 1.000.000.000 ».
+fn address(dotted: &[char]) -> bool {
+    let text: String = dotted.iter().collect();
+    text.split('.').count() == 4
+        && text
+            .split('.')
+            .all(|part| part.parse::<u8>().is_ok() && (part.len() == 1 || !part.starts_with('0')))
 }
 
 /// The pieces of `text`; numbers are read with the separators of `lang`.

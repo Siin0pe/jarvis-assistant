@@ -182,6 +182,11 @@ fn numbers_joined_by_several_dots_stay_apart() {
         "one hundred ninety-two.one hundred sixty-eight.one.one"
     );
     assert_eq!(fr("1.000.000 €"), "un million euros");
+    assert_eq!(
+        fr("192.168.100.200"),
+        "cent quatre-vingt-douze.cent soixante-huit.cent.deux cents"
+    );
+    assert_eq!(fr("1.000.000.000 €"), "un milliard euros");
 }
 
 #[test]
