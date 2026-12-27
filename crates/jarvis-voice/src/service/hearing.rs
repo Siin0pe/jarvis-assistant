@@ -39,6 +39,7 @@ use crate::speech::{SpeechDetector, SpeechEvent};
 use crate::stt::{Block, EndpointSettings, Endpointer, ShortWord, SttEngine, SttError};
 use crate::vad::{SAMPLE_RATE, Vad, samples_in};
 use crate::wake::Addressing;
+use one_speech::OneSpeech;
 use over_voice::{AfterEcho, after_echo};
 use whole::Whole;
 
@@ -74,6 +75,8 @@ pub(super) struct Hearing {
     /// it: once a « stop » cuts it, the next answer may start while the
     /// stop's text is still to come, and the stop is not for that answer.
     over: Option<TurnId>,
+    /// The turn's words and its questions, one speech for `over` and `filter`.
+    speech: OneSpeech,
     /// The language of what Jarvis said last: a partial text has none yet.
     said_lang: Lang,
     /// The recognizer is fed: an utterance is under way.
@@ -143,6 +146,7 @@ impl Hearing {
             filter,
             sounding: None,
             over: None,
+            speech: OneSpeech::default(),
             said_lang: lang,
             feeding: false,
             quiet: 0,
@@ -179,14 +183,15 @@ impl Hearing {
     /// Jarvis is given `text` to say for `turn_id` (`VoiceLink::speak`).
     pub(super) fn said(&mut self, turn_id: &TurnId, text: &str, lang: Lang, now: Instant) {
         self.said_lang = lang;
-        self.filter.said(turn_id, text, lang, now);
+        self.speech.said(turn_id);
+        (self.filter).said(&self.speech.turn_of(turn_id), text, lang, now);
     }
 
     /// The voice of `turn_id` started sounding (`tts.started`).
     pub(super) fn sounds(&mut self, turn_id: TurnId, now: Instant) {
         // The turn may have ended on the core's side before its first
         // sentence sounded: its echo is possible again.
-        self.filter.said(&turn_id, "", self.said_lang, now);
+        (self.filter).said(&self.speech.turn_of(&turn_id), "", self.said_lang, now);
         self.sounding = Some(turn_id);
     }
 
@@ -195,7 +200,12 @@ impl Hearing {
         if self.sounding.as_ref() == Some(turn_id) {
             self.sounding = None;
         }
-        self.filter.stopped(turn_id, now);
+        self.speech.silent(turn_id);
+        let turn = self.speech.turn_of(turn_id);
+        // Another part of the same speech may sound still.
+        if self.sounding_turn().as_ref() != Some(&turn) {
+            self.filter.stopped(&turn, now);
+        }
     }
 
     /// The core ended `turn_id` (`VoiceLink::end_turn`): a turn whose voice
@@ -205,8 +215,9 @@ impl Hearing {
     /// turn's words) at its own `tts.ended` or `tts.silent`: he speaks until
     /// then.
     pub(super) fn turn_ended(&mut self, turn_id: &TurnId, now: Instant) {
+        self.speech.ended(turn_id);
         if self.sounding.is_none() {
-            self.filter.stopped(turn_id, now);
+            (self.filter).stopped(&self.speech.turn_of(turn_id), now);
         }
     }
 
@@ -274,7 +285,7 @@ impl Hearing {
             }
         };
         if self.over.is_none() {
-            self.over.clone_from(&self.sounding);
+            self.over = self.sounding_turn();
         }
         match self.endpointer.accept(&block) {
             Ok(Some(event)) => {
@@ -283,7 +294,7 @@ impl Hearing {
                 self.judged_at = None;
                 self.barged = false;
                 self.echo_words = 0;
-                self.over.clone_from(&self.sounding);
+                self.over = self.sounding_turn();
             }
             Ok(None) => self.judge_partial(read.now, out),
             Err(error) => tracing::warn!(%error, "speech recognition failed"),
@@ -432,6 +443,9 @@ impl Hearing {
                     read.now,
                 );
                 let said = kept.as_str();
+                // His words taken out, that opened the utterance or not: a
+                // second pass on the whole audio would write them back.
+                let echo = (words(text, *lang).len()).saturating_sub(words(said, *lang).len());
                 let start = speech_start_ms.filter(|_| !opens_on_echo(text, said, *lang));
                 if read.requests {
                     // Called again during a conversation: the window opens
@@ -439,8 +453,7 @@ impl Hearing {
                     if read.names && matches!(Addressing::read(said), Addressing::Call { .. }) {
                         out.push(VoiceEvent::Wake);
                     }
-                    let again =
-                        (self.whole).again(&mut self.endpointer, said, *lang, self.echo_words);
+                    let again = (self.whole).again(&mut self.endpointer, said, *lang, echo);
                     out.push(VoiceEvent::Final {
                         text: again.unwrap_or_else(|| said.to_owned()),
                         lang: *lang,
@@ -448,7 +461,7 @@ impl Hearing {
                         speech_end_ms: *speech_end_ms,
                     });
                 } else if read.names {
-                    self.addressed(said, *lang, start, *speech_end_ms, out);
+                    self.addressed(said, echo, *lang, start, *speech_end_ms, out);
                 }
             }
         }
@@ -456,10 +469,12 @@ impl Hearing {
 
     /// A text heard at rest: a call sends `voice.wake`, then its request
     /// when it says one (« Jarvis, quelle heure est-il ? »); a
-    /// mention or a doubt opens nothing.
+    /// mention or a doubt opens nothing. `echo` words of Jarvis's were taken
+    /// out of `text`.
     fn addressed(
         &mut self,
         text: &str,
+        echo: usize,
         lang: Lang,
         start: Option<Timestamp>,
         end: Timestamp,
@@ -473,7 +488,7 @@ impl Hearing {
                 out.push(VoiceEvent::Wake);
                 if !request.is_empty() {
                     out.push(VoiceEvent::Final {
-                        text: (self.whole).request(&mut self.endpointer, text, lang, request),
+                        text: (self.whole).request(&mut self.endpointer, text, lang, echo, request),
                         lang,
                         speech_start_ms: start,
                         speech_end_ms: end,
@@ -489,7 +504,12 @@ impl Hearing {
     /// Whether the utterance under way may still cut Jarvis: the turn it is
     /// heard over sounds, and it has not cut it already.
     fn may_cut(&self) -> bool {
-        !self.barged && self.sounding.is_some() && self.sounding == self.over
+        !self.barged && self.sounding.is_some() && self.sounding_turn() == self.over
+    }
+
+    /// The turn whose speech sounds, the one that asks for a question.
+    fn sounding_turn(&self) -> Option<TurnId> {
+        self.sounding.as_ref().map(|id| self.speech.turn_of(id))
     }
 }
 
@@ -500,6 +520,7 @@ fn opens_on_echo(text: &str, said: &str, lang: Lang) -> bool {
 }
 
 mod cut;
+mod one_speech;
 mod over_voice;
 mod replay;
 #[cfg(test)]
