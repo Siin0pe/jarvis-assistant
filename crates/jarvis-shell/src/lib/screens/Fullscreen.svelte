@@ -596,7 +596,9 @@
     bottom: 140px;
   }
 
+  /* Over the card, which is over the windows: a notice's buttons stay reachable. */
   .notices {
+    z-index: 100;
     position: absolute;
     right: var(--space-48);
     top: 120px;

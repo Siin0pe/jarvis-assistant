@@ -275,6 +275,8 @@ describe("the approval card", () => {
       Number(source.split(`\n  ${selector} {`)[1]?.split("}")[0].match(/z-index: (\d+);/)?.[1]);
     const popup = layer(frameSource, ".center");
     expect(layer(fullscreenSource, ".approval")).toBeGreaterThan(popup);
+    // Same layer, later in the page: the notices are drawn over the card.
+    expect(layer(fullscreenSource, ".notices")).toBe(layer(fullscreenSource, ".approval"));
     expect(layer(waitingSource, ".bottom:has(.approval:not(:empty))")).toBeGreaterThan(popup);
   });
 
