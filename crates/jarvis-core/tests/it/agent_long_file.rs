@@ -241,6 +241,44 @@ async fn long_files_attached_together_share_the_room_of_the_request() {
 }
 
 #[tokio::test]
+async fn a_sentence_that_helps_wins_over_what_its_part_is_about() {
+    // The room of the first of ten files, over the parts of 256 KiB, holds one
+    // of the two only.
+    let paths: Vec<_> = (0..10)
+        .map(|n| format!(r"C:\Users\me\notes{n}.txt"))
+        .collect();
+    let paths: Vec<_> = paths.iter().map(String::as_str).collect();
+    let about = format!("{ABOUT} {}", "Le groupe relit le dossier. ".repeat(8));
+    let part = |n| match n {
+        5 => says(&[&about, "\n", MOVED]),
+        _ => says(&[&about]),
+    };
+    let mut answers: Vec<_> = (0..11).map(part).collect();
+    answers.push(says(&["Au 14 janvier."]));
+    let (model, tools) = (fakes::model(answers), reader(&minutes(3_700)));
+    run(
+        &agent(&model, &tools, &Arc::new(opening())),
+        with_files("la reunion est deplacer a quand ?", &paths),
+    )
+    .await;
+    let last = model.requests().pop().expect("a request");
+    let first = last.messages.iter().find_map(|message| match message {
+        ChatMessage::Tool { text, .. } => Some(text.as_str()),
+        _ => None,
+    });
+    let first = first.expect("a tool result");
+    assert!(
+        first.contains(&format!("[Part 6 of 11]\n{MOVED}\n")),
+        "{first}"
+    );
+    // A part with nothing that helps still says what it is about.
+    assert!(
+        first.contains(&format!("[Part 2 of 11]\n{ABOUT}")),
+        "{first}"
+    );
+}
+
+#[tokio::test]
 async fn a_part_the_model_did_not_finish_fails_the_turn_rather_than_give_nothing() {
     let mut answers = vec![Answer::Events(fakes::text(&["NOTH"]))];
     answers.extend(found_in(4));

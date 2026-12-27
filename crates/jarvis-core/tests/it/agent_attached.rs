@@ -719,6 +719,13 @@ async fn a_request_after_an_attached_file_is_told_to_open_it_again() {
             let note = text.contains("files opened earlier");
             assert_eq!(note, told && speaks, "{history:?} {text}");
             assert!(!note || text.contains("share"), "{text}");
+            // Told that it no longer saw the file, the model said so to the
+            // user instead of opening it.
+            assert!(
+                !note || text.contains("call the tool that reads it"),
+                "{text}"
+            );
+            assert!(!text.contains("no longer see"), "{text}");
         }
     }
 }

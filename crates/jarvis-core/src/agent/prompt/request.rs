@@ -35,9 +35,10 @@ const OPENED: &str = "\n\n[Jarvis: files opened earlier: ";
 
 /// Ends that note, after the paths. Beside the request, because such words
 /// beside the past one, or in place of its result, changed little (3 of 24
-/// opened again, against 19 of 20 here, Qwen3.5-9B). It never says that the
-/// model no longer sees them: after « merci », it told the user so instead
-/// of opening the image (opened 5 of 9 times, against 12 of 12 here).
+/// opened again, against 19 of 20 here with the first words, Qwen3.5-9B). It
+/// never says that the model no longer sees them: after « merci », it told the
+/// user so instead of opening the image (opened 5 of 9 times, against 8 of 8
+/// with these words).
 const AGAIN: &str = ". Their content is not kept. If this request asks anything about one, even a \
 detail, call the tool that reads it, then answer. Never say that you cannot see it: open it.]";
 
