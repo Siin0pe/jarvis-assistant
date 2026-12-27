@@ -296,7 +296,7 @@ describe("the approval card", () => {
     const popup = layer(frameSource, ".center");
     expect(layer(fullscreenSource, ".approval")).toBeGreaterThan(popup);
     // Same layer, later in the page: the notices are drawn over the card.
-    expect(layer(fullscreenSource, ".approval:not(:empty) ~ .notices")).toBe(layer(fullscreenSource, ".approval"));
+    expect(layer(fullscreenSource, ":global(body:not(:has(dialog.center))) .approval:not(:empty) ~ .notices")).toBe(layer(fullscreenSource, ".approval"));
     expect(layer(waitingSource, ".bottom:has(.approval:not(:empty))")).toBeGreaterThan(popup);
   });
 

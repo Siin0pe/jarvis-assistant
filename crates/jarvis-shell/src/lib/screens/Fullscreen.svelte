@@ -602,8 +602,11 @@
     top: 120px;
   }
 
-  /* While a card waits, over it: a notice's buttons stay reachable. */
-  .approval:not(:empty) ~ .notices {
+  /*
+   * While a card waits, over it: a notice's buttons stay reachable. Not with a
+   * centred popup open, whose close button they would cover.
+   */
+  :global(body:not(:has(dialog.center))) .approval:not(:empty) ~ .notices {
     z-index: 100;
   }
 
