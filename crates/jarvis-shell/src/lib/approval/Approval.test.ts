@@ -269,6 +269,26 @@ describe("the approval card", () => {
     expect(document.activeElement).toBe(elsewhere);
   });
 
+  it("keeps a popup's way back when the user moved the focus while it waited", async () => {
+    const { store, advance } = await replayed("permission_command", 1_000);
+    const opener = button();
+    const target = document.createElement("div");
+    document.body.append(target);
+    const popup = mount(PopupFrame, {
+      target,
+      props: { placement: "center", title: "Web", motion: AT_REST, onclose: () => {}, children: text("x") },
+    });
+    flushSync();
+    render(Approval, { store, send: sender().send });
+    advance(3_000);
+    const passing = button();
+    advance(6_000);
+    passing.remove();
+    void unmount(popup);
+    flushSync();
+    expect(document.activeElement).toBe(opener);
+  });
+
   it("is drawn over a popup that stood aside, on every screen", () => {
     // happy-dom paints nothing: the layers are read in the styles.
     const layer = (source: string, selector: string) =>
@@ -276,7 +296,7 @@ describe("the approval card", () => {
     const popup = layer(frameSource, ".center");
     expect(layer(fullscreenSource, ".approval")).toBeGreaterThan(popup);
     // Same layer, later in the page: the notices are drawn over the card.
-    expect(layer(fullscreenSource, ".notices")).toBe(layer(fullscreenSource, ".approval"));
+    expect(layer(fullscreenSource, ".approval:not(:empty) ~ .notices")).toBe(layer(fullscreenSource, ".approval"));
     expect(layer(waitingSource, ".bottom:has(.approval:not(:empty))")).toBeGreaterThan(popup);
   });
 

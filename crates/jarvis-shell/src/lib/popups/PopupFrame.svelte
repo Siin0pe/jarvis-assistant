@@ -139,7 +139,7 @@
             const elsewhere = held instanceof HTMLElement && held !== document.body ? held : null;
             const inside = elsewhere !== null && dialog.contains(elsewhere) ? elsewhere : null;
             // `before` may be the card that is leaving: where it sent the focus replaces it.
-            if (inside === null && elsewhere !== null) before = elsewhere;
+            if (inside === null && elsewhere !== null && before?.closest("[data-approval-card]")) before = elsewhere;
             dialog.close();
             openModal();
             // The user keeps their place inside the popup.
