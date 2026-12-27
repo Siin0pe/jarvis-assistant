@@ -441,6 +441,10 @@ fn a_question_without_sound_ends_the_words_before_it() {
     wait_for(&log, &woken, &silent("q"));
     speak(SECOND, "t").unwrap();
     speaker.end_turn(turn("t")).unwrap();
+    // The turn says no more after another one: its end is told all the same.
+    speak(FIRST, "u").unwrap();
+    speaker.end_turn(turn("q2")).unwrap();
+    speaker.end_turn(turn("u")).unwrap();
     // Nothing is said of this one: all before it is over.
     speaker.end_turn(turn("last")).unwrap();
     assert_eq!(
@@ -453,6 +457,11 @@ fn a_question_without_sound_ends_the_words_before_it() {
             started("t"),
             played(SECOND),
             ended("t"),
+            started("u"),
+            played(FIRST),
+            ended("u"),
+            silent("q2"),
+            silent("u"),
             silent("last"),
         ]
     );

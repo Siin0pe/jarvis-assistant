@@ -70,7 +70,7 @@ impl TurnSpeech {
         cancel: &CancellationToken,
         plan: &ToolPlan,
     ) -> bool {
-        if !self.can_speak(log, cancel) {
+        if cancel.is_cancelled() || !log.shared.lock().config.settings.voice_output {
             return false;
         }
         let text = spoken_question::question(&plan.announcement, self.lang);
@@ -80,16 +80,19 @@ impl TurnSpeech {
             .lock()
             .said
             .asks(&log.turn_id, &plan.id, &speech_id);
-        if let Err(error) = self.voice.speak(text, speech_id.clone(), self.lang).await {
-            // The turn's earlier words may still sound: the voice tells when
-            // they are over, by the end of a question it says nothing of.
-            log.shared.lock().question_cut();
-            self.voice.end_turn(speech_id).await;
+        if !self.voice_failed
+            && let Err(error) = self.voice.speak(text, speech_id.clone(), self.lang).await
+        {
             self.refused(log, &error);
-            return false;
+        }
+        // Refused, now or before: the turn's earlier words may still sound,
+        // and the voice tells when they are over, by the end of a question it
+        // says nothing of. Cut, as a voice that is gone tells nothing.
+        if self.voice_failed {
+            log.shared.lock().question_cut();
         }
         self.voice.end_turn(speech_id).await;
-        true
+        !self.voice_failed
     }
 
     /// Speaks a sentence of Jarvis's own (a wait announcement) through a

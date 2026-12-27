@@ -21,7 +21,7 @@ const RING: Duration = Duration::from_millis(100);
 /// again, and checks the stop: within the 10 ms of audio that
 /// [`AudioOutput::play`](super::super::ports::AudioOutput::play) promises.
 /// rtrb has no notification of free room: the thread polls, only while a
-/// sentence plays.
+/// sentence plays or its end is awaited.
 const WAIT: Duration = Duration::from_millis(5);
 
 /// The longest wait for the ring to empty: the audio it holds, twice, as the

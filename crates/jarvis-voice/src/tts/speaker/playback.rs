@@ -132,6 +132,8 @@ pub(super) fn play(
                 // that sounds does: its card may wait for an answer now.
                 end(&mut speaking, &mut events);
                 if !spoke && last_heard.as_ref() != Some(&turn_id) {
+                    // The turn it ended may go on: its own end is told too.
+                    last_heard = None;
                     events(VoiceEvent::TtsSilent { turn_id });
                 }
             }

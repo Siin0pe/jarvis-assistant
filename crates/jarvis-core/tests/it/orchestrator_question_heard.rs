@@ -6,7 +6,9 @@ use crate::support::orchestrator as support;
 use crate::support::time;
 
 use asked::{Asked, ended, plan, said_around, said_at, said_during, said_earlier};
-use jarvis_protocol::{Command, CoreSettings, Event, EventEnvelope, Lang, Timestamp, VoiceEvent};
+use jarvis_protocol::{
+    Command, CoreSettings, EngineEvent, Event, EventEnvelope, Lang, Timestamp, VoiceEvent,
+};
 use support::{NOW_MS, said};
 use time::after;
 
@@ -342,19 +344,41 @@ async fn a_question_the_voice_refuses_waits_for_the_words_before_it() {
     s.is_silent().await;
     s.closes().await;
     s.voice.refuse_speech();
+    // The card after the refused one is no better known to the voice.
+    for now in [1_000, 2_000] {
+        s.asks_again().await;
+        let turn_id = s.voice.ended().pop().unwrap();
+        assert_ne!(turn_id, s.question(), "the refused question has its end");
+        // His words, heard as a yes, count as the user's: they cut him.
+        s.clock.advance(1_000);
+        s.hears(VoiceEvent::BargeIn).await;
+        s.hears(said_at("Vas-y.", now - 100)).await;
+        assert_eq!(s.cards.decided(), []);
+        s.hears(VoiceEvent::TtsSilent { turn_id }).await;
+        s.hears(said_at("Oui.", now + 499)).await;
+        assert_eq!(s.cards.decided(), []);
+    }
+    s.hears(said_at("Oui, d'accord.", 2_500)).await;
+    s.accepted();
+}
+
+/// No voice is left to tell the end of a refused question: the card still
+/// takes its answer.
+#[tokio::test(start_paused = true)]
+async fn a_question_refused_by_a_voice_that_is_gone_is_answered() {
+    let s = Asked::start(true).await;
+    s.sounds(500).await;
+    s.is_silent().await;
+    s.closes().await;
+    s.voice.refuse_speech();
     s.asks_again().await;
-    let turn_id = s.voice.ended().pop().unwrap();
-    assert_ne!(turn_id, s.question(), "the refused question has its end");
-    s.clock.advance(1_000);
-    s.hears(VoiceEvent::TtsSilent { turn_id }).await;
-    s.hears(said_at("Oui.", 1_499)).await;
-    assert_eq!(s.cards.decided(), []);
-    s.hears(said_at("Oui.", 1_500)).await;
+    s.hears(said_at("Oui.", 600)).await;
     s.accepted();
 }
 
 /// The card is clicked while the words before its question sound: their end
-/// opens no window, as the turn goes on.
+/// opens no window, as the turn goes on, and the HUD is told that he is
+/// silent once the question is over.
 #[tokio::test(start_paused = true)]
 async fn words_ending_before_a_question_answered_open_no_window() {
     let mut s = Asked::start(true).await;
@@ -362,14 +386,57 @@ async fn words_ending_before_a_question_answered_open_no_window() {
     after(10_000).await;
     s.closes().await;
     let turn_id = s.turn_id.clone();
-    s.hears(VoiceEvent::TtsStarted {
-        turn_id: turn_id.clone(),
-    })
-    .await;
-    s.hears(VoiceEvent::TtsEnded {
-        turn_id: turn_id.clone(),
-    })
-    .await;
+    let id = || turn_id.clone();
+    s.hears(VoiceEvent::TtsStarted { turn_id: id() }).await;
+    s.hears(VoiceEvent::TtsEnded { turn_id: id() }).await;
+    assert!(!silent(&s.seen()), "he goes on with the question");
+    let question = s.question();
+    s.hears(VoiceEvent::TtsSilent { turn_id: question }).await;
+    assert!(silent(&s.seen()));
     s.hears(said_at("Quelle heure est-il ?", 20_000)).await;
     assert!(!ended(&s.seen(), &turn_id));
+}
+
+/// The wake cuts the words before the question, which then makes no sound:
+/// its window stays, for the card or for anything else.
+#[tokio::test(start_paused = true)]
+async fn a_wake_over_the_words_before_the_question_keeps_its_window() {
+    let mut s = Asked::start(true).await;
+    let turn_id = s.turn_id.clone();
+    let id = || turn_id.clone();
+    s.hears(VoiceEvent::TtsStarted { turn_id: id() }).await;
+    s.takes(Command::ListenWake).await;
+    s.hears(VoiceEvent::TtsEnded { turn_id: id() }).await;
+    let question = s.question();
+    s.hears(VoiceEvent::TtsSilent { turn_id: question }).await;
+    let request = "le lait et le pain, ".repeat(15);
+    s.hears(said(&request, Lang::Fr)).await;
+    assert!(ended(&s.seen(), &turn_id), "the request is heard");
+}
+
+/// A cut question silences the turn it is of: its answer no longer waits for
+/// the voice to show.
+#[tokio::test(start_paused = true)]
+async fn a_cut_question_shows_the_rest_of_the_answer() {
+    let mut s = Asked::start(true).await;
+    let question = s.question();
+    s.engine
+        .send(EngineEvent::TextDelta("Je regarde le dossier. Voi".into()));
+    after(0).await;
+    assert_eq!(s.voice.spoken().len(), 2, "the voice reads the answer");
+    s.seen();
+    s.hears(VoiceEvent::BargeIn).await;
+    s.hears(VoiceEvent::TtsSilent { turn_id: question }).await;
+    let turn_id = s.turn_id.clone();
+    assert!(s.seen().iter().any(|envelope| {
+        envelope.turn_id.as_ref() == Some(&turn_id)
+            && envelope.event == Event::SpeechSentence { end: None }
+    }));
+}
+
+/// Whether the HUD was told that Jarvis is silent.
+fn silent(events: &[EventEnvelope]) -> bool {
+    events
+        .iter()
+        .any(|envelope| envelope.event == Event::SpeechState { speaking: false })
 }

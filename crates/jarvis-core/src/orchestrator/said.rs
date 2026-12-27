@@ -17,9 +17,8 @@ pub(super) struct Said {
     /// The plans of that turn whose question was said to its end, and when
     /// it ended: a spoken « oui » answers a card the user heard (ADR-0106).
     heard: Vec<(PlanId, Timestamp)>,
-    /// The last question of that turn, and when Jarvis stopped asking it:
-    /// said whole, cut, or without a sound.
-    asked_until: Option<(PlanId, Timestamp)>,
+    /// The last question of that turn Jarvis stopped asking.
+    stopped: Option<Stopped>,
     /// The question of that turn the voice says now, if any.
     question: Option<Question>,
     /// The last card of that turn, and when it asked: a « oui » begun
@@ -35,6 +34,37 @@ struct Question {
     plan_id: PlanId,
     /// Its voice was stopped: the user did not hear its step whole.
     cut: bool,
+}
+
+/// A question Jarvis no longer asks: said whole, cut, or without a sound.
+#[derive(Debug)]
+struct Stopped {
+    plan_id: PlanId,
+    at: Timestamp,
+    /// It made no sound: his last words are any of the turn's, so any
+    /// « oui » may be one of them, misheard.
+    unsaid: bool,
+}
+
+/// What the voice is done with, or made no sound of.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Speech {
+    /// Words of an answer.
+    Answer,
+    /// A card's question.
+    Question,
+    /// A card's question, stopped or refused before its end.
+    CutQuestion,
+}
+
+impl Question {
+    fn speech(&self) -> Speech {
+        if self.cut {
+            Speech::CutQuestion
+        } else {
+            Speech::Question
+        }
+    }
 }
 
 impl Said {
@@ -106,45 +136,61 @@ impl Said {
             .clone()
     }
 
-    /// The voice ended `speech_id` at `now`: whether it was a question of
-    /// the turn. Said to its end, it was heard from then on.
-    pub(super) fn question_ended(&mut self, speech_id: &TurnId, now: Timestamp) -> bool {
+    /// The voice ended `speech_id` at `now`: what it was. A question said to
+    /// its end was heard from then on.
+    pub(super) fn question_ended(&mut self, speech_id: &TurnId, now: Timestamp) -> Speech {
         let Some(question) = self.take_question(speech_id) else {
-            return false;
+            return Speech::Answer;
         };
+        let speech = question.speech();
         if !question.cut {
-            self.asked_until = Some((question.plan_id.clone(), now));
+            self.stopped = Some(Stopped {
+                plan_id: question.plan_id.clone(),
+                at: now,
+                unsaid: false,
+            });
             self.heard.push((question.plan_id, now));
         }
-        true
+        speech
     }
 
     /// The voice is stopped at `now`: the user does not hear the question
-    /// still being said, or still to come, whole (ADR-0106).
+    /// still being said, or still to come, whole (ADR-0106). Each stop counts:
+    /// after one, his words may still sound, and be cut again.
     pub(super) fn question_cut(&mut self, now: Timestamp) {
-        if let Some(question) = &mut self.question
-            && !question.cut
-        {
+        if let Some(question) = &mut self.question {
             question.cut = true;
-            self.asked_until = Some((question.plan_id.clone(), now));
+            self.stopped = Some(Stopped {
+                plan_id: question.plan_id.clone(),
+                at: now,
+                unsaid: false,
+            });
         }
     }
 
-    /// `speech_id` made no sound, or the voice refused it, at `now`: whether
-    /// it was a question of the turn, which the user then did not hear.
-    pub(super) fn question_never_sounded(&mut self, speech_id: &TurnId, now: Timestamp) -> bool {
+    /// `speech_id` made no sound, or the voice refused it, at `now`: what it
+    /// was. The user did not hear a question of the turn.
+    pub(super) fn question_never_sounded(&mut self, speech_id: &TurnId, now: Timestamp) -> Speech {
         let Some(question) = self.take_question(speech_id) else {
-            return false;
+            return Speech::Answer;
         };
-        // The turn's words before it were his last: any of them, misheard,
-        // may still ring as « oui ».
-        self.asked_until = Some((question.plan_id, now.plus(Millis::of(RINGS_FOR))));
-        true
+        let speech = question.speech();
+        self.stopped = Some(Stopped {
+            plan_id: question.plan_id,
+            at: now,
+            unsaid: true,
+        });
+        speech
     }
 
     /// Whether a question is still to come, or being said.
     pub(super) fn has_question(&self) -> bool {
         self.question.is_some()
+    }
+
+    /// The turn whose sentences the voice took, if it took one.
+    pub(super) fn read_turn(&self) -> Option<&TurnId> {
+        self.turn_id.as_ref().filter(|_| !self.ends.is_empty())
     }
 
     /// The question said under `speech_id`, which is over.
@@ -180,13 +226,13 @@ impl Said {
             .question
             .as_ref()
             .is_some_and(|question| &question.plan_id == plan_id && !question.cut);
-        asks || self.asked_until.as_ref().is_some_and(|(asked, until)| {
-            let rings_for = if spoken.may_lack_his(*until) {
+        asks || self.stopped.as_ref().is_some_and(|stopped| {
+            let rings_for = if stopped.unsaid || spoken.may_lack_his(stopped.at) {
                 RINGS_FOR
             } else {
                 rings_for
             };
-            asked == plan_id && spoken.at.end_ms < until.plus(Millis::of(rings_for))
+            &stopped.plan_id == plan_id && spoken.at.end_ms < stopped.at.plus(Millis::of(rings_for))
         })
     }
 

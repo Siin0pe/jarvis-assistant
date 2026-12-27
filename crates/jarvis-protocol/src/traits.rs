@@ -307,7 +307,9 @@ pub trait VoiceLink: Send + Sync {
     /// No more sentences for `turn_id`: the core calls it once after a
     /// turn's last [`speak`](Self::speak). The voice sends `tts.ended` after
     /// the turn's last sound, or `tts.silent` when the turn ended without
-    /// making any sound, or had sounded before another turn did.
+    /// making any sound, or had sounded before another turn did. A turn
+    /// without a sound ends the one that sounds first, whose `tts.ended`
+    /// comes ahead of the `tts.silent`; that turn may go on, and end again.
     async fn end_turn(&self, turn_id: TurnId);
     /// Stops speech within 100 ms and empties the queue (`tts.stop`).
     async fn stop(&self);
