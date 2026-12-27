@@ -3,7 +3,7 @@
 // `permission.decision` only, offers the answers the core takes, and sends
 // `permission.decide`.
 import { flushSync } from "svelte";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Send } from "../bridge/send";
 import { loadFixture } from "../demo/fixtures";
 import type { Command } from "../protocol/Command";
@@ -12,8 +12,11 @@ import { HudStore } from "../stores/hud.svelte";
 import { settings } from "../stores/test/settings";
 import { texts } from "../texts";
 import { find, render, text } from "../ui/test/mount";
-import PopupFrame from "../popups/PopupFrame.svelte";
 import { AT_REST } from "../popups/motion";
+import PopupFrame from "../popups/PopupFrame.svelte";
+import frameSource from "../popups/PopupFrame.svelte?raw";
+import fullscreenSource from "../screens/Fullscreen.svelte?raw";
+import waitingSource from "../screens/Waiting.svelte?raw";
 import Approval from "./Approval.svelte";
 import { ENTER_MS, LEAVE_MS, progress } from "./card";
 
@@ -37,6 +40,8 @@ function sender(): { send: Send; sent: Command[] } {
   const sent: Command[] = [];
   return { sent, send: vi.fn(async (command: Command) => (sent.push(command), { status: "accepted" as const })) };
 }
+
+afterEach(() => vi.restoreAllMocks());
 
 const buttons = (root: HTMLElement) => [...root.querySelectorAll("button")].map((b) => b.textContent?.trim());
 
@@ -207,7 +212,6 @@ describe("the approval card", () => {
     advance(6_000);
     expect(log).toEqual(["modal", "beside", "card", "modal"]);
     expect(document.activeElement).toBe(find(popup, "h2"));
-    vi.restoreAllMocks();
   });
 
   it("keeps the focus when a popup opens while it waits, which is not modal", async () => {
@@ -216,9 +220,18 @@ describe("the approval card", () => {
     const root = render(Approval, { store, send: sender().send });
     advance(3_000);
     web();
-    expect(log).toEqual(["card", "beside"]);
+    // `show` moves the focus in a browser: the card asks for it again.
+    expect(log).toEqual(["card", "beside", "card"]);
     expect(document.activeElement).toBe(find(root, "[role=dialog]"));
-    vi.restoreAllMocks();
+  });
+
+  it("is drawn over a popup that stood aside, on every screen", () => {
+    // happy-dom paints nothing: the layers are read in the styles.
+    const layer = (source: string, selector: string) =>
+      Number(source.split(`\n  ${selector} {`)[1]?.split("}")[0].match(/z-index: (\d+);/)?.[1]);
+    const popup = layer(frameSource, ".center");
+    expect(layer(fullscreenSource, ".approval")).toBeGreaterThan(popup);
+    expect(layer(waitingSource, ".bottom:has(.approval:not(:empty))")).toBeGreaterThan(popup);
   });
 
   it("gives the focus back where it was once the card leaves", async () => {
