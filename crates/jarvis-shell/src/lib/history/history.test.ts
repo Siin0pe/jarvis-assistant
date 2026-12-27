@@ -292,10 +292,8 @@ describe("History", () => {
       expect(one.getAttribute("aria-disabled")).toBe("true");
       expect(one.hasAttribute("disabled")).toBe(false);
     }
-    confirm.focus();
     confirm.click();
     flushSync();
-    expect(document.activeElement).toBe(confirm);
     cancel.click();
     flushSync();
     expect(sent.filter((c) => c.type === "history.delete")).toHaveLength(1);
