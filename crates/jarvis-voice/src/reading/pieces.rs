@@ -3,6 +3,7 @@
 
 use jarvis_protocol::Lang;
 
+use super::units;
 use crate::words::{digits_at, read_number};
 
 /// One piece of a sentence.
@@ -126,7 +127,9 @@ fn separators(chars: &[char], lang: Lang) -> Vec<char> {
 /// « 12 000 »: plain spaces group thousands after one to three digits that
 /// can start a number, not « MP3 » or the minutes of « 10:30 ». The groups of
 /// a phone number (« 0 800 123 456 », « +33 612 345 678 ») stay apart, and so
-/// does a group against a capital (« 9 950X »).
+/// does a group against a capital that is no unit (« 9 950X », not
+/// « 1 500W »). « 000 » is never a number of its own: it is grouped even
+/// after a time.
 fn group_by_spaces(chars: &[char], parsed: &mut [char]) {
     let mut i = 0;
     while i < chars.len() {
@@ -138,9 +141,11 @@ fn group_by_spaces(chars: &[char], parsed: &mut [char]) {
         let before = i.checked_sub(1).map(|before| chars[before]);
         let inside = before
             .is_some_and(|c| c.is_alphanumeric() || matches!(c, ':' | '/' | '.' | ','))
-            || ends_a_time_or_date(&chars[..i], first);
-        let phone = !inside && (chars[i] == '0' || before == Some('+'));
-        let starts = first <= 3 && !inside && !phone;
+            || (ends_a_time_or_date(&chars[..i], first)
+                && !chars[i + first..].starts_with(&[' ', '0', '0', '0']));
+        // Not the « 0 » of a score (« 3-0 »).
+        let phone = !inside && (before == Some('+') || (chars[i] == '0' && before != Some('-')));
+        let starts = first <= 3 && chars[i] != '0' && !inside && !phone;
         i += first;
         if phone {
             while chars.get(i) == Some(&' ') && digits_at(chars, i + 1) > 0 {
@@ -150,12 +155,19 @@ fn group_by_spaces(chars: &[char], parsed: &mut [char]) {
         while starts
             && chars.get(i) == Some(&' ')
             && digits_at(chars, i + 1) == 3
-            && !chars.get(i + 4).is_some_and(|c| c.is_uppercase())
+            && !names_a_model(&chars[i + 4..])
         {
             parsed[i] = '\u{a0}';
             i += 4;
         }
     }
+}
+
+/// Whether `tail`, written against a number, makes it a model's name
+/// (« 950X ») rather than an amount (« 500W »).
+fn names_a_model(tail: &[char]) -> bool {
+    let letters: String = tail.iter().take_while(|c| c.is_alphabetic()).collect();
+    letters.starts_with(char::is_uppercase) && units::by_symbol(&letters).is_none()
 }
 
 /// Whether the `digits` digits after `head` are the minutes of « 14 h 30 »

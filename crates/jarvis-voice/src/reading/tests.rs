@@ -163,6 +163,13 @@ fn a_time_a_date_a_phone_number_or_a_model_name_is_not_thousands() {
 }
 
 #[test]
+fn thousands_stay_grouped_after_a_time_a_score_or_against_a_unit() {
+    assert!(fr("En 48 h 50 000 ventes.").contains("cinquante mille"));
+    assert!(fr("Après le 3-0 10 000 supporters.").contains("dix mille"));
+    assert!(fr("Une alimentation de 1 500W.").contains("mille cinq cents"));
+}
+
+#[test]
 fn a_french_decimal_point_is_read_as_a_comma() {
     assert_eq!(
         fr("Il fait 21.5 °C."),
