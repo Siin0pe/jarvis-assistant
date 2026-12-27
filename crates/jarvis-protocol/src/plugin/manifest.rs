@@ -230,8 +230,8 @@ pub struct ToolPolicy {
     pub slow: Option<Localized>,
     /// The request the full screen offers for this tool at rest, in each
     /// language, for example `{ en = "What time is it?", fr = "Quelle heure est-il ?" }`.
-    /// From 1 to 32 characters, no control character; the HUD sends the
-    /// visible phrase as typed text.
+    /// From 1 to 32 characters, no control, invisible or line-separator
+    /// character; the HUD sends the visible phrase as typed text.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub suggestion: Option<Localized>,
@@ -426,8 +426,11 @@ pub enum ManifestError {
     #[error("tool {0} is slow but not read-only: its plan says the step")]
     SlowAnnounced(String),
     /// A suggestion phrase that is empty, longer than
-    /// [`SUGGESTION_MAX_CHARS`], or holds a control character.
-    #[error("tool {0} suggestion must be 1 to 32 characters with no control character")]
+    /// [`SUGGESTION_MAX_CHARS`], or holds a control, invisible or
+    /// line-separator character.
+    #[error(
+        "tool {0} suggestion must be 1 to 32 characters with no control, invisible or line-separator character"
+    )]
     BadSuggestion(String),
     /// A setting whose options or default do not match its kind.
     #[error("setting {0}: options or default do not match its kind")]

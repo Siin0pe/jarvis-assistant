@@ -94,7 +94,7 @@ slow?: Localized,
 /**
  * The request the full screen offers for this tool at rest, in each
  * language, for example `{ en = "What time is it?", fr = "Quelle heure est-il ?" }`.
- * From 1 to 32 characters, no control character; the HUD sends the
- * visible phrase as typed text.
+ * From 1 to 32 characters, no control, invisible or line-separator
+ * character; the HUD sends the visible phrase as typed text.
  */
 suggestion?: Localized, };

@@ -18,6 +18,7 @@ use super::manifest::{
 };
 use super::rules::ToolRules;
 use super::settings::SettingKind;
+use crate::connection::is_invisible;
 use crate::event::EVENT_TYPES;
 use crate::ids::PluginId;
 
@@ -348,13 +349,15 @@ fn validate_engine(engine: &EngineSurface) -> Result<(), ManifestError> {
         {
             return Err(ManifestError::EmptyLabel(tool.name.clone()));
         }
-        // A suggestion the HUD shows sends the same text as typed: no blank,
-        // no truncation and no line break.
+        // The HUD sends the text its button shows: nothing blank, truncated,
+        // broken over lines, drawn as nothing or reordering what is read.
         if let Some(suggestion) = &tool.suggestion {
             let valid = |text: &str| {
                 !text.trim().is_empty()
                     && text.chars().count() <= SUGGESTION_MAX_CHARS
-                    && !text.chars().any(char::is_control)
+                    && !text.chars().any(|c| {
+                        c.is_control() || is_invisible(c) || matches!(c, '\u{2028}' | '\u{2029}')
+                    })
             };
             if !valid(&suggestion.en) || !valid(&suggestion.fr) {
                 return Err(ManifestError::BadSuggestion(tool.name.clone()));
@@ -483,7 +486,7 @@ mod tests {
         let valid = |en: &str, fr: &str| {
             manifest(
                 &format!(
-                    "[engine]\ntools = [{{ name = \"x.do\", suggestion = {{ en = \"{en}\", fr = \"{fr}\" }} }}]\n"
+                    "[engine]\nskills = \"skills/\"\ntools = [{{ name = \"x.do\", suggestion = {{ en = \"{en}\", fr = \"{fr}\" }} }}]\n"
                 ),
                 "",
                 "",
@@ -500,8 +503,12 @@ mod tests {
             ("What time is it?", "   "),
             (too_long_en.as_str(), "Quelle heure est-il ?"),
             ("What time is it?", too_long_fr.as_str()),
-            ("What time\nis it?", "Quelle heure est-il ?"),
-            ("What time is it?", "Quelle heure\t est-il ?"),
+            // TOML escapes, read by the parser as the characters themselves.
+            ("What time\\nis it?", "Quelle heure est-il ?"),
+            ("What time is it?", "Quelle heure\\t est-il ?"),
+            ("\\u200B", "Quelle heure est-il ?"),
+            ("What time is it?", "Quelle heure \\u202E est-il ?"),
+            ("What time\\u2028is it?", "Quelle heure est-il ?"),
         ] {
             assert!(
                 matches!(valid(en, fr), Err(ManifestError::BadSuggestion(name)) if name == "x.do"),
