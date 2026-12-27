@@ -37,7 +37,7 @@ pub struct Voice {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{Lang, Voice, VoiceEngine};
 
     #[test]
     fn a_voice_is_read_with_its_language() {

@@ -210,19 +210,34 @@ fn names(path: &Path) -> Vec<String> {
         .collect()
 }
 
+/// Whether both paths, resolved, lead to the same folder: by their names, or
+/// by what the system says they are, since a network share or a bind mount
+/// gives a folder a second path.
 pub(super) fn same_path(a: &Path, b: &Path) -> bool {
-    let (a, b) = (names(a), names(b));
-    a == b
+    names(a) == names(b) || is_same(a, b)
 }
 
+/// Whether `child`, resolved, is below `parent`: by their names, or because
+/// one of the folders above it is `parent` by another path.
 pub(super) fn inside(child: &Path, parent: &Path) -> bool {
-    let (child, parent) = (names(child), names(parent));
-    child.len() > parent.len() && child.starts_with(&parent)
+    let (names_child, names_parent) = (names(child), names(parent));
+    (names_child.len() > names_parent.len() && names_child.starts_with(&names_parent))
+        || child
+            .ancestors()
+            .skip(1)
+            .any(|above| is_same(above, parent))
+}
+
+/// A folder that is absent, or that Jarvis cannot open, is not the other
+/// one: Jarvis opens the models folder. A deletion does not rely on this,
+/// but on [`same_file::is_same_file`] and its error.
+fn is_same(a: &Path, b: &Path) -> bool {
+    same_file::is_same_file(a, b).unwrap_or(false)
 }
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{Path, fs, inside, same_path};
 
     #[test]
     fn a_sibling_with_a_common_prefix_is_not_inside_it() {
@@ -238,5 +253,17 @@ mod tests {
             Path::new("/Models/Jarvis/models"),
             Path::new("/models/jarvis/MODELS")
         ));
+    }
+
+    #[test]
+    fn two_paths_of_one_item_are_the_same_whatever_their_names() {
+        let temp = tempfile::tempdir().expect("a folder");
+        let (one, two) = (temp.path().join("one"), temp.path().join("two"));
+        fs::write(&one, b"weights").expect("written");
+        fs::hard_link(&one, &two).expect("linked");
+        assert!(same_path(&one, &two));
+        fs::write(temp.path().join("copy"), b"weights").expect("written");
+        assert!(!same_path(&one, &temp.path().join("copy")));
+        assert!(!same_path(&one, &temp.path().join("absent")));
     }
 }

@@ -121,7 +121,7 @@ pub(crate) trait Excel: fmt::Debug + Send + Sync {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::CellValue;
 
     #[test]
     fn a_value_that_reads_as_a_number_is_a_number() {

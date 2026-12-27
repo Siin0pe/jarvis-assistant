@@ -29,7 +29,8 @@ pub(super) const HEARD_ALONE_ONSETS: &[&str] = &["tch", "ch", "sh", "p"];
 /// between them: « Travis qu'elle heure… » for « Jarvis, quelle heure… »,
 /// « Travis what time is it ». Question words and orders only, never a
 /// verb of [`AFTER_MENTION`]: « Travis called last night » speaks of
-/// someone.
+/// someone. They also tell an order or a question after « Jarvis à… »,
+/// wherever they stand in the rest of the sentence (`asks_him`).
 pub(super) const REQUEST_OPENERS: &[&str] = &[
     // French.
     "quel", "quelle", "quels", "quelles", "qu", "quoi", "quand", "comment", "combien", "pourquoi",
@@ -149,7 +150,8 @@ pub(super) const BEFORE_MENTION: &[&str] = &[
 /// those that can be an order (« Jarvis note ça », « Jarvis tell me »): at
 /// the head of a sentence, that is a call. Nor those that start a request
 /// (« Jarvis y a-t-il… », « Jarvis en quelle année… », « Jarvis never
-/// mind »).
+/// mind »). A few of them can still open a call, read with the words
+/// that follow (`speaks_to_him`).
 pub(super) const AFTER_MENTION: &[&str] = &[
     // French.
     "dit",
@@ -223,6 +225,25 @@ pub(super) const AFTER_MENTION: &[&str] = &[
     "heard",
     "told",
 ];
+
+/// Verbs that make « n' » or « ne » after the name an order: « Jarvis
+/// n'oublie pas… ». Only forms no sentence about Jarvis writes (« mets »,
+/// not « met »): another « -er » verb is written the same in an order and
+/// about him (« Jarvis ne lance plus rien »). « N'oublie pas » is read
+/// apart (`speaks_to_him`).
+pub(super) const NEGATED_ORDERS: &[&str] = &[
+    "oubliez", "mets", "mettez", "fais", "faites", "dis", "dites", "eteins", "eteignez", "lis",
+    "lisez", "reponds", "repondez",
+];
+
+/// Verbs that make « m' » after the name a question to him: « Jarvis
+/// m'entends ? ». The second person only: « Jarvis m'entend mal » is about
+/// him.
+pub(super) const HEARD_YOU: &[&str] = &["entends", "entendez", "ecoutes", "ecoutez"];
+
+/// Subjects that, joined by a hyphen to the verb after « m' », ask Jarvis:
+/// « Jarvis m'as-tu compris ? ».
+pub(super) const ADDRESSED_SUBJECTS: &[&str] = &["tu", "vous"];
 
 /// English auxiliaries that open a question when a subject follows them
 /// at the head of the sentence: « Jarvis is it raining », « Jarvis will it

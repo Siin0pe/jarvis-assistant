@@ -186,7 +186,7 @@ pub(crate) enum ScreenError {
 
 #[cfg(test)]
 pub(crate) mod tests {
-    use super::*;
+    use super::{Choice, Display, NAME_CHARS, NonZeroU32, ScreenError, Screens, Value, shown_name};
 
     /// Three screens as a desk holds them: the primary in the middle, a
     /// portrait one on its left, a smaller one on its right with the active
