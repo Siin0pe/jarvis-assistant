@@ -439,6 +439,52 @@ async fn late_text_tool_result_and_measures_from_closed_turn_are_ignored() {
     assert_eq!(measures.context_used_tokens, 150);
 }
 
+/// A result of the call `id`, with its receipt (ADR-0132).
+fn with_receipt(id: &str, receipt: &str) -> EngineEvent {
+    EngineEvent::ToolResult {
+        result: ToolResult {
+            call_id: ToolCallId::new(id),
+            content: Vec::new(),
+            outcome: ToolOutcome::Done,
+            undo: None,
+            receipt: Some(receipt.to_owned()),
+            awaits: None,
+            answer: None,
+        },
+        duration: None,
+    }
+}
+
+#[tokio::test]
+async fn an_interrupted_turn_keeps_the_receipt_of_what_was_done_and_gives_none_to_the_next() {
+    let engine = Arc::new(LeakyEngine::default());
+    let (orchestrator, mut events, _voice) = setup_engine_with_voice(engine.clone(), false);
+
+    orchestrator.submit(ask("un")).await.unwrap();
+    engine.send(0, with_receipt("c1", "Rappel créé : « pain »"));
+    until(&mut events, |envelope| {
+        matches!(envelope.event, Event::ToolResult { .. })
+    })
+    .await;
+
+    let second = orchestrator.submit(ask("deux")).await.unwrap();
+    engine.send(0, with_receipt("c2", "Rappel créé : « lait »"));
+    engine.release(0);
+    engine.send(1, done(TurnStatus::Done));
+    engine.release(1);
+    until_ended(&mut events, &second).await;
+
+    // What was done stays said; what ends after the interruption is ignored,
+    // as every late result, and never shows under the next request.
+    let session = orchestrator.session();
+    let receipts = |turn: usize| -> Vec<Option<&str>> {
+        let results = session.turns[turn].tool_results.iter();
+        results.map(|result| result.receipt.as_deref()).collect()
+    };
+    assert_eq!(receipts(0), [Some("Rappel créé : « pain »")]);
+    assert_eq!(receipts(1), []);
+}
+
 #[tokio::test]
 async fn a_spoken_yes_after_interruption_never_accepts_the_old_turns_card() {
     let bus = EventBus::new();

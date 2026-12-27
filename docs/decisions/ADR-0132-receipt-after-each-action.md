@@ -35,6 +35,7 @@ The core already knows what ran: the call the gate reviewed, its arguments, and 
 - Those tools now have a label, but an announcement past 200 characters never shortens an online step to it, nor a mail the mail plugin sends (ADR-0106, point 3): it still says who gets the mail, so a spoken « oui » does not send it to someone the user did not hear.
 - A plugin turned off while its card is open still has its receipt: the gate keeps the words of a plugin turned off, for receipts alone.
 - A mail whose server did not confirm it may have left (ADR-0162, point 5): its receipt says « échec », and the plugin tells the model that it may have been sent.
+- A turn a new request interrupts keeps the receipts it already had. An action still running then has none, as its late result is ignored (ADR-0165), though it may finish: the history says « interrompu », never that it was done.
 - A call that ran over its time, then succeeded when called again, shows only the success under the answer, though the first one may have acted. The history shows the two.
 - An application is « Ouverture demandée » by the name the user gave: the system plugin may match another name.
 - `files.write` with the content the file already has succeeds, so it says « Fichier écrit ».
