@@ -237,6 +237,56 @@ async fn bringing_another_file_replaces_the_custom_profile() {
     );
 }
 
+/// Waits for the switch under way to be over: `profile.changed` comes first.
+async fn switch_over(manager: &ProfileManager) {
+    tokio::time::timeout(Duration::from_secs(5), async {
+        while manager.switching() {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    })
+    .await
+    .expect("the switch never ended");
+}
+
+#[tokio::test]
+async fn another_file_chosen_before_jarvis_wakes_is_the_one_started() {
+    let s = manager();
+    let first = file(s.dir.path(), "premier.gguf", b"GGUF\x03\x00\x00\x00");
+    let second = file(s.dir.path(), "second.gguf", b"GGUF\x03\x00\x00\x00");
+    let custom = ModelProfileId::new(CUSTOM_PROFILE);
+    s.manager.sleep();
+
+    for path in [&first, &second] {
+        s.manager.add(&text(path)).await.unwrap();
+        s.manager.select(&custom).await.unwrap();
+    }
+    s.manager.start().await.unwrap();
+
+    assert_eq!(s.server.starts(), [custom]);
+    assert_eq!(s.manager.active().model, "second.gguf");
+}
+
+#[tokio::test]
+async fn another_file_chosen_while_the_server_runs_restarts_it() {
+    let mut s = manager();
+    let first = file(s.dir.path(), "premier.gguf", b"GGUF\x03\x00\x00\x00");
+    let second = file(s.dir.path(), "second.gguf", b"GGUF\x03\x00\x00\x00");
+    let custom = ModelProfileId::new(CUSTOM_PROFILE);
+    let changed = Event::ProfileChanged {
+        profile: custom.clone(),
+    };
+
+    for path in [&first, &second] {
+        s.manager.add(&text(path)).await.unwrap();
+        s.manager.select(&custom).await.unwrap();
+        assert_eq!(next_outcome(&mut s.events).await, changed);
+        switch_over(&s.manager).await;
+    }
+
+    assert_eq!(s.server.starts(), [custom.clone(), custom]);
+    assert_eq!(s.manager.active().model, "second.gguf");
+}
+
 #[tokio::test]
 async fn the_header_decides_not_the_name_or_the_first_letters() {
     let s = manager();

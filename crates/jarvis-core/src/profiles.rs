@@ -47,7 +47,8 @@ pub enum ProfileError {
 /// then `profile.changed` follows when the new model is ready, or a notice
 /// when it fails and the previous model runs again. One switch at a time;
 /// choosing the active profile starts its server again when it is `down`,
-/// and does nothing otherwise.
+/// and does nothing otherwise. `custom` with another file brought since is a
+/// switch like any other.
 #[derive(Debug, Clone)]
 pub struct ProfileManager {
     inner: Arc<Inner>,
@@ -337,7 +338,7 @@ impl Profiles for ProfileManager {
                 .clone();
             (state.active.clone(), next)
         };
-        if next.name == previous.name {
+        if same_model(&next, &previous) {
             // The default profile, chosen without a change, is still written
             // once: the first-launch journey needs the choice recorded.
             if !self.chosen() {
@@ -393,7 +394,7 @@ impl Inner {
         {
             let mut state = self.state.lock();
             // The one already active keeps the context it was launched with.
-            if state.active.name != name {
+            if !same_model(&state.active, &profile) {
                 state.active = profile;
             }
         }
@@ -490,6 +491,12 @@ impl Inner {
     fn notify(&self, level: NoticeLevel, text: String) {
         self.bus.notify(level, text, Delivery::Spoken);
     }
+}
+
+/// Whether `a` and `b` run the same model files: `custom` keeps its name
+/// when the user brings another file.
+fn same_model(a: &ModelProfile, b: &ModelProfile) -> bool {
+    a.name == b.name && a.origin == b.origin
 }
 
 #[cfg(test)]
