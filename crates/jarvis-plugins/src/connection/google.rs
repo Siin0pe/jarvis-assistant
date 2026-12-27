@@ -460,6 +460,7 @@ fn servers(client: Option<&RegisteredClient>) -> Vec<RegisteredServer> {
         .filter_map(|known| {
             Some(RegisteredServer {
                 origin: Url::parse(known.origin).ok()?,
+                // A copy: each server owns its client.
                 client: client.cloned(),
                 scopes: known.scopes.iter().map(|&scope| scope.to_owned()).collect(),
                 parameters: PARAMETERS.to_vec(),

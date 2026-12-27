@@ -80,6 +80,7 @@ impl McpLauncher for StdioLauncher {
         server: &McpServerSpec,
         notices: NoticeSender,
     ) -> Result<Box<dyn McpSession>, EngineError> {
+        // Copies, here and below: the trait lends the id and the spec.
         let failed = |reason: String| EngineError::Mcp {
             plugin_id: plugin_id.clone(),
             name: server.name.clone(),
