@@ -15,10 +15,17 @@
 //!
 //! An hour given with no day is for the next time it comes (`next_time`).
 //!
+//! A day they name is counted here, whatever date the model wrote (`calendar`).
+//!
 //! The weekday they name is checked against the date of a one-time reminder.
 
+mod beside;
+mod calendar;
+mod calendar_names;
 pub(crate) mod day;
 mod delay;
+pub(crate) mod in_one_go;
+pub(crate) mod named_day;
 mod next_time;
 mod refusal;
 pub(crate) mod weekday;
@@ -31,6 +38,7 @@ use jiff::civil::DateTime;
 use serde::Deserialize;
 
 use self::day::{names_a_day, names_a_day_but_today, names_another_time};
+use self::named_day::NamedDay;
 pub use self::refusal::{MissingWhen, WrongDay};
 use self::words::{normalize, split};
 
@@ -324,11 +332,16 @@ impl<'a> SaidWhen<'a> {
     /// The date of a one-time reminder, from the date `at` the model worked
     /// out and the user's words, at the local time `now`. A weekday said alone
     /// (« jeudi ») is counted here when `at` falls on another one or has
-    /// passed: the model counted it wrong twice in a row (JAR-660).
+    /// passed: the model counted it wrong twice in a row (JAR-660). Any other
+    /// day said (« demain », « le 3 janvier ») is counted here when its
+    /// words and the hour's are all understood: the model gave the 1st of
+    /// January for « demain ».
     ///
     /// # Errors
     ///
+    /// [`WrongDay::Over`] when the day they said has passed,
     /// [`WrongDay::Weekday`] when the user named another weekday with more,
+    /// [`WrongDay::LeftOut`] when `at` is on a past day and `daySaid` is empty,
     /// [`WrongDay::NotNext`] when they gave an hour with no day and `at`
     /// is not the next time it comes.
     pub(crate) fn date(self, at: DateTime, now: DateTime) -> Result<DateTime, WrongDay> {
@@ -336,7 +349,15 @@ impl<'a> SaidWhen<'a> {
         let time = self.time.map(|time| time.0.as_str());
         let alone = day.and_then(weekday::alone);
         // The present minute is not past: the model writes no seconds.
-        let past = at.checked_add(1.minute()).is_ok_and(|end| end <= now);
+        let is_past = |at: DateTime| at.checked_add(1.minute()).is_ok_and(|end| end <= now);
+        let past = is_past(at);
+        if let Some(at) = calendar::counted(day, time, at, now) {
+            return if is_past(at) {
+                Err(WrongDay::Over)
+            } else {
+                Ok(at)
+            };
+        }
         if let Some(said) = alone.filter(|_| past) {
             return Ok(weekday::next(said, at.time(), now).to_datetime(at.time()));
         }
@@ -352,6 +373,13 @@ impl<'a> SaidWhen<'a> {
                 next,
             });
         }
+        // « Le 3 janvier », written with this year and left out of the words.
+        if at.date() < now.date() && self.time.is_some() && self.day.is_none_or(SaidDay::is_empty) {
+            return Err(WrongDay::LeftOut {
+                at: at.date(),
+                next: next_time::next(at, now),
+            });
+        }
         if self.day.is_some_and(SaidDay::is_empty)
             && self.time.is_some_and(SaidTime::is_hour_alone)
             && let Some(next) = next_time::contradicted(at, now)
@@ -360,6 +388,20 @@ impl<'a> SaidWhen<'a> {
         }
         Ok(at)
     }
+}
+
+/// Whether `day`, or `time` with no `day`, holds a day counted by `calendar`:
+/// not a weekday, which the model's date only corrects.
+pub(crate) fn holds_a_day(day: &str, time: &str) -> bool {
+    let named = if day.trim().is_empty() {
+        match beside::read(time) {
+            beside::Beside::Day(named) => Some(named),
+            _ => None,
+        }
+    } else {
+        named_day::read(day)
+    };
+    named.is_some_and(|named| named != NamedDay::Weekday)
 }
 
 /// Words that by themselves name a time of day or a sub-day delay unit, in
