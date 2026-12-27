@@ -139,7 +139,11 @@ impl Orchestrator {
                 // while.
                 // While a card waits, any speech that ends leaves the window
                 // its answer comes in.
-                let question = self.shared.lock().question_ended(&turn_id);
+                let question = {
+                    let mut shared = self.shared.lock();
+                    // The words before a question end ahead of it.
+                    shared.question_ended(&turn_id) || shared.said.has_question()
+                };
                 if self.open_card().await.is_some() {
                     self.await_answer().await;
                 } else if question && self.running_turn().await.is_some() {

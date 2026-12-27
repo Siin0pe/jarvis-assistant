@@ -81,7 +81,10 @@ impl TurnSpeech {
             .said
             .asks(&log.turn_id, &plan.id, &speech_id);
         if let Err(error) = self.voice.speak(text, speech_id.clone(), self.lang).await {
-            log.shared.lock().question_never_sounded(&speech_id);
+            // The turn's earlier words may still sound: the voice tells when
+            // they are over, by the end of a question it says nothing of.
+            log.shared.lock().question_cut();
+            self.voice.end_turn(speech_id).await;
             self.refused(log, &error);
             return false;
         }

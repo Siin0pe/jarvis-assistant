@@ -136,8 +136,15 @@ impl Said {
         let Some(question) = self.take_question(speech_id) else {
             return false;
         };
-        self.asked_until = Some((question.plan_id, now));
+        // The turn's words before it were his last: any of them, misheard,
+        // may still ring as « oui ».
+        self.asked_until = Some((question.plan_id, now.plus(Millis::of(RINGS_FOR))));
         true
+    }
+
+    /// Whether a question is still to come, or being said.
+    pub(super) fn has_question(&self) -> bool {
+        self.question.is_some()
     }
 
     /// The question said under `speech_id`, which is over.

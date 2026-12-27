@@ -60,4 +60,6 @@ async fn a_question_that_never_sounds_leaves_a_lone_yes_heard() {
             .any(|event| matches!(event, VoiceEvent::Final { text, .. } if text == "oui")),
         "{heard:?}"
     );
+    // He had finished: there is nothing of the turn to cut.
+    assert!(!heard.contains(&VoiceEvent::BargeIn), "{heard:?}");
 }

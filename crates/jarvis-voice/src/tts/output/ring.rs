@@ -24,6 +24,10 @@ const RING: Duration = Duration::from_millis(100);
 /// sentence plays.
 const WAIT: Duration = Duration::from_millis(5);
 
+/// The longest wait for the ring to empty: the audio it holds, twice, as the
+/// callback takes it a buffer at a time.
+const DRAIN: Duration = Duration::from_millis(200);
+
 /// What the playback thread and the callback share.
 #[derive(Debug, Default)]
 struct Shared {
@@ -113,6 +117,23 @@ impl Feed {
                 return Ok(());
             }
             self.clock.sleep(WAIT);
+        }
+    }
+
+    /// Waits until the callback took all that is in the ring; `stop` drops
+    /// it. No longer than [`DRAIN`], if the device stopped asking for audio.
+    pub(super) fn finish(&self, stop: &CancellationToken) {
+        let mut waited = Duration::ZERO;
+        while self.producer.slots() < self.producer.buffer().capacity()
+            && !self.failed()
+            && waited < DRAIN
+        {
+            if stop.is_cancelled() {
+                self.shared.flush.store(true, Ordering::Release);
+                return;
+            }
+            self.clock.sleep(WAIT);
+            waited += WAIT;
         }
     }
 }
@@ -208,6 +229,46 @@ mod tests {
         clock.wake();
         player.join().expect("the playback thread ends");
         assert!(shared.flush.load(Ordering::Acquire));
+    }
+
+    #[test]
+    fn a_speech_is_finished_once_the_callback_took_its_last_sample() {
+        let clock = Arc::new(SteppedClock::new());
+        let (mut feed, mut tap, _) = channel(16_000, Arc::clone(&clock) as Arc<dyn Clock>);
+        let stop = CancellationToken::new();
+        feed.play(&[0.5; 100], &stop).unwrap();
+        let (ready, registered) = mpsc::channel();
+        let (done, finished) = mpsc::channel();
+        let worker_clock = Arc::clone(&clock);
+        let player = std::thread::spawn(move || {
+            let _worker = worker_clock.worker();
+            ready.send(()).expect("the test drives the clock");
+            feed.finish(&stop);
+            done.send(()).expect("the test waits for it");
+            // Nobody reads any more: it does not wait for ever.
+            feed.play(&[0.5; 100], &stop).unwrap();
+            feed.finish(&stop);
+        });
+        registered.recv().expect("the playback thread started");
+        clock.advance(Duration::from_millis(20));
+        assert!(finished.try_recv().is_err(), "the ring still holds audio");
+        tap.fill(&mut [0.0_f32; 100], 1, |s| s);
+        clock.advance(WAIT);
+        finished.recv().expect("the ring is empty");
+        clock.advance(DRAIN + WAIT);
+        player.join().expect("the playback thread ends");
+    }
+
+    #[test]
+    fn a_stop_while_a_speech_finishes_drops_its_end() {
+        let (mut feed, mut tap, _) = system_ring();
+        let stop = CancellationToken::new();
+        feed.play(&[0.5; 100], &stop).unwrap();
+        stop.cancel();
+        feed.finish(&stop);
+        let mut data = vec![9.0; 8];
+        tap.fill(&mut data, 1, |s| s);
+        assert_eq!(data, vec![0.0; 8]);
     }
 
     #[test]

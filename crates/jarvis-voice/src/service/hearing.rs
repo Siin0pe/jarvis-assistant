@@ -202,9 +202,8 @@ impl Hearing {
         }
         self.speech.silent(turn_id);
         let turn = self.speech.turn_of(turn_id);
-        // The turn may end while its question still sounds; a question ends,
-        // or proves to have no sound, once the turn's words are over.
-        if turn != *turn_id || self.sounding_turn().as_ref() != Some(&turn) {
+        // The turn may end while its question still sounds.
+        if self.sounding_turn().as_ref() != Some(&turn) {
             self.filter.stopped(&turn, now);
         }
     }

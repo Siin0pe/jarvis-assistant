@@ -120,9 +120,18 @@ pub(super) fn play(
                 }
             }
             ToPlayback::EndTurn(turn_id) => {
-                if is_speaking(&speaking, &turn_id) {
-                    end(&mut speaking, &mut events);
-                } else if last_heard.as_ref() != Some(&turn_id) {
+                // Its last sound is over, not only handed to the output: a
+                // short answer counts from `tts.ended`.
+                if let Some((_, stop)) = &speaking
+                    && let Err(error) = output.finish(stop)
+                {
+                    tracing::warn!(turn_id = %turn_id, %error, "cannot finish the speech");
+                }
+                let spoke = is_speaking(&speaking, &turn_id);
+                // A turn without a sound ends the one before it as a turn
+                // that sounds does: its card may wait for an answer now.
+                end(&mut speaking, &mut events);
+                if !spoke && last_heard.as_ref() != Some(&turn_id) {
                     events(VoiceEvent::TtsSilent { turn_id });
                 }
             }

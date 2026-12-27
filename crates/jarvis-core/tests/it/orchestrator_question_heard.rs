@@ -111,7 +111,12 @@ async fn an_echo_whose_transcript_comes_after_the_question_stopped_accepts_nothi
         }
         s.hears(said_at("Oui.", 900)).await;
         assert_eq!(s.cards.decided(), [], "{silence:?}");
-        s.hears(said_at("Oui.", 1_100)).await;
+        // With no question said, his last words are any of the turn's: one
+        // misheard may ring as « oui » after them.
+        let rings_until = if sound { 1_000 } else { 1_500 };
+        s.hears(said_at("Oui.", rings_until - 1)).await;
+        assert_eq!(s.cards.decided(), [], "{silence:?}");
+        s.hears(said_at("Oui.", rings_until)).await;
         s.accepted();
     }
 
@@ -326,4 +331,45 @@ async fn a_yes_with_no_card_seen_open_answers_none_that_opens_meanwhile() {
     s.cards.pending.lock().clear();
     s.hears(said("Oui, vas-y.", Lang::Fr)).await;
     assert_eq!(s.cards.decided(), []);
+}
+
+/// The voice refuses the question while the turn's words sound: it still
+/// tells when they are over, and « oui » is no echo of them only then.
+#[tokio::test(start_paused = true)]
+async fn a_question_the_voice_refuses_waits_for_the_words_before_it() {
+    let s = Asked::start(true).await;
+    s.sounds(500).await;
+    s.is_silent().await;
+    s.closes().await;
+    s.voice.refuse_speech();
+    s.asks_again().await;
+    let turn_id = s.voice.ended().pop().unwrap();
+    assert_ne!(turn_id, s.question(), "the refused question has its end");
+    s.clock.advance(1_000);
+    s.hears(VoiceEvent::TtsSilent { turn_id }).await;
+    s.hears(said_at("Oui.", 1_499)).await;
+    assert_eq!(s.cards.decided(), []);
+    s.hears(said_at("Oui.", 1_500)).await;
+    s.accepted();
+}
+
+/// The card is clicked while the words before its question sound: their end
+/// opens no window, as the turn goes on.
+#[tokio::test(start_paused = true)]
+async fn words_ending_before_a_question_answered_open_no_window() {
+    let mut s = Asked::start(true).await;
+    // The window the wake opened (8 s) is closed.
+    after(10_000).await;
+    s.closes().await;
+    let turn_id = s.turn_id.clone();
+    s.hears(VoiceEvent::TtsStarted {
+        turn_id: turn_id.clone(),
+    })
+    .await;
+    s.hears(VoiceEvent::TtsEnded {
+        turn_id: turn_id.clone(),
+    })
+    .await;
+    s.hears(said_at("Quelle heure est-il ?", 20_000)).await;
+    assert!(!ended(&s.seen(), &turn_id));
 }
