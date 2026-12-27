@@ -253,7 +253,23 @@ impl Speaker {
             }
             return Ok(());
         }
-        queue.send(ToSynthesis::EndTurn(turn_id))
+        let stopped = removed.is_some_and(|turn| turn.stop.is_cancelled());
+        queue.send(ToSynthesis::EndTurn { turn_id, stopped })
+    }
+
+    /// Forgets `turn_id`, silenced by [`stop_turn`](Self::stop_turn), if its
+    /// [`end_turn`](Self::end_turn) did not come: the turn that speaks now
+    /// goes on.
+    ///
+    /// # Errors
+    ///
+    /// [`SpeakerError::Stopped`] when the queue's threads have ended.
+    pub fn release_turn(&self, turn_id: TurnId) -> Result<(), SpeakerError> {
+        if self.queue.lock().turns.contains_key(&turn_id) {
+            self.end_turn(turn_id)
+        } else {
+            Ok(())
+        }
     }
 
     /// Stops speech within 100 ms and empties the queue (`tts.stop`, §6.1,
@@ -369,7 +385,7 @@ struct Sentence {
 
 enum ToSynthesis {
     Sentence(Sentence),
-    EndTurn(TurnId),
+    EndTurn { turn_id: TurnId, stopped: bool },
 }
 
 fn synthesize(
@@ -427,7 +443,9 @@ fn synthesize(
     for command in commands {
         let open = match command {
             ToSynthesis::Sentence(sentence) => speak(sentence),
-            ToSynthesis::EndTurn(turn_id) => playback.send(ToPlayback::EndTurn(turn_id)).is_ok(),
+            ToSynthesis::EndTurn { turn_id, stopped } => playback
+                .send(ToPlayback::EndTurn { turn_id, stopped })
+                .is_ok(),
         };
         if !open {
             // Nobody plays any more: the playback thread ended.

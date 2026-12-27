@@ -325,3 +325,29 @@ fn stop_turn_drops_a_late_first_sentence_without_cutting_the_next_turn() {
         [started("b"), played(NEXT), ended("b")]
     );
 }
+
+/// The task of a stopped turn that spoke may end while the next one speaks:
+/// whichever way its end is told, the next turn's speech goes on.
+#[test]
+fn the_late_end_of_a_stopped_turn_leaves_the_next_one_speaking() {
+    let (speaker, log, woken) = speaker();
+    speaker
+        .speak(FIRST.to_owned(), turn("a"), Lang::Fr)
+        .unwrap();
+    wait_for(&log, &woken, &played(FIRST));
+    speaker.stop_turn(turn("a"));
+    speaker.speak(NEXT.to_owned(), turn("b"), Lang::Fr).unwrap();
+    wait_for(&log, &woken, &played(NEXT));
+    // The task tells it, then the core.
+    speaker.end_turn(turn("a")).unwrap();
+    speaker.release_turn(turn("a")).unwrap();
+    speaker.speak(NEXT.to_owned(), turn("b"), Lang::Fr).unwrap();
+    speaker.end_turn(turn("b")).unwrap();
+    wait_for(&log, &woken, &ended("b"));
+    speaker.shutdown();
+    let seen: Vec<_> = heard(&log.entries())
+        .into_iter()
+        .filter(|entry| [started("b"), ended("b")].contains(entry))
+        .collect();
+    assert_eq!(seen, [started("b"), ended("b")]);
+}
