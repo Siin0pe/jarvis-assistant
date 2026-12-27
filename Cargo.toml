@@ -132,6 +132,11 @@ known-folders = "1"
 # dangling ones included, a path to create resolved through its existing
 # folders; its `dunce` feature gives `C:\…` rather than `\\?\C:\…` on Windows.
 soft-canonicalize = { version = "0.5", default-features = false }
+# Whether two paths lead to the same file or folder, by the system's own
+# identity (volume and file index on Windows, device and inode on Unix): a
+# network share or a bind mount gives one folder a second path that no
+# canonical form joins (JAR-684). MIT, already compiled for `walkdir`.
+same-file = "1"
 # Unicode canonical caseless matching (case folding and NFD), to compare
 # a path with a protected folder as Windows and macOS may see it: case
 # ignored (JAR-8), an accent composed or not (macOS, JAR-122).

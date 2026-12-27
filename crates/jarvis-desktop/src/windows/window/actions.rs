@@ -209,7 +209,7 @@ fn post_close(handle: &HWND) -> SysResult<()> {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{Arrangement, CloseOutcome, Window, close, place, request_close};
     use crate::window::{AppName, Place};
 
     #[test]

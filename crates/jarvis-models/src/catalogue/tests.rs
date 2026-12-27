@@ -3,7 +3,11 @@
 
 use jarvis_protocol::ModelPart;
 
-use super::*;
+use super::{
+    CUSTOM_PROFILE, DEFAULT_PROFILE, Manifest, ModelProfile, ModelProfileId, ModelStrength, Path,
+    ProfileOrigin, RecognitionModel, SavedProfiles, TIERS, custom_profile, download_bytes, missing,
+    models, or_catalogue, size_profiles, tiers,
+};
 use jarvis_protocol::WantedModels;
 
 /// The retired profiles of the catalogue: a user who recorded one keeps it.

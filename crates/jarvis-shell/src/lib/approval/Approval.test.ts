@@ -290,6 +290,40 @@ describe("the approval card", () => {
     return { store, open, close };
   }
 
+  const key = (key: string, init: KeyboardEventInit = {}) =>
+    new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...init });
+
+  it("answers nothing to a key held since before the card, or that ends a composition", async () => {
+    const { store, open } = openSafeCard();
+    const { send, sent } = sender();
+    const root = render(Approval, { store, send });
+    open();
+    const dialog = find(root, "[role=dialog]");
+    for (const name of ["Enter", "Escape"]) {
+      dialog.dispatchEvent(key(name, { repeat: true }));
+      dialog.dispatchEvent(key(name, { isComposing: true }));
+    }
+    expect(sent).toEqual([]);
+
+    // A new press still runs it.
+    dialog.dispatchEvent(key("Enter"));
+    await vi.waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]).toMatchObject({ decision: "allow_once" });
+  });
+
+  it("presses no button with a held Enter, and leaves a new press to the button", () => {
+    const { store, open } = openSafeCard();
+    const root = render(Approval, { store, send: sender().send });
+    open();
+    const button = find<HTMLButtonElement>(root, "button");
+    const held = key("Enter", { repeat: true });
+    button.dispatchEvent(held);
+    expect(held.defaultPrevented).toBe(true);
+    const pressed = key("Enter");
+    button.dispatchEvent(pressed);
+    expect(pressed.defaultPrevented).toBe(false);
+  });
+
   it("leaves the focus on a filled text field when keepTypingFocus is set, so Enter sends nothing", () => {
     const { store, open, close } = openSafeCard();
     const { send, sent } = sender();

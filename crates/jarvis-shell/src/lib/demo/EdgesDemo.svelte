@@ -9,12 +9,16 @@
   // - `?demo=edges_down`: the model server given up;
   // - `?demo=edges_indicators`: a minute of telemetry, then a written answer
   //   during which the indicators move.
+  // `&accounts=1` adds a connected Google Agenda and Gmail, for the account
+  // suggestions at rest (`?demo=edges&fixture=long_answer&accounts=1`).
   // The header's clock reads the mockup's Tuesday, 1 December 2026, 09:42,
   // moved by the demo clock. Dev only.
   import { onDestroy } from "svelte";
   import type { Send } from "../bridge/send";
   import type { Clock } from "../clock";
   import { Navigator } from "../nav/navigator.svelte";
+  import type { Command } from "../protocol/Command";
+  import type { CommandOutcome } from "../protocol/CommandOutcome";
   import type { FunctionBar } from "../protocol/FunctionBar";
   import Fullscreen from "../screens/Fullscreen.svelte";
   import { HudStore } from "../stores/hud.svelte";
@@ -46,7 +50,40 @@
   if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme;
   const barParam = search.get("bar");
   const bar: FunctionBar | null = barParam === "left" || barParam === "top" || barParam === "right" ? barParam : null;
-  const send: Send = shown.plugins ? demoSend : refuseAll;
+  const base: Send = shown.plugins ? demoSend : refuseAll;
+  const CONNECTIONS: CommandOutcome = {
+    status: "connections",
+    connections: [
+      {
+        connection: {
+          id: "demo-calendar",
+          name: "Google Agenda",
+          url: "https://calendarmcp.googleapis.com/mcp/v1",
+          publisher: "Google",
+        },
+        state: {
+          status: "connected",
+          tools: [{ name: "list_events", description: "", confirm: "online_service" }],
+        },
+      },
+      {
+        connection: {
+          id: "demo-gmail",
+          name: "Gmail",
+          url: "https://gmailmcp.googleapis.com/mcp/v1",
+          publisher: "Google",
+        },
+        state: {
+          status: "connected",
+          tools: [{ name: "search_threads", description: "", confirm: "online_service" }],
+        },
+      },
+    ],
+  };
+  const accounts = search.get("accounts") === "1";
+  const send: Send = accounts
+    ? (command: Command) => (command.type === "connection.list" ? Promise.resolve(CONNECTIONS) : base(command))
+    : base;
   const nav = new Navigator({ reduce: async () => {}, restore: async () => {}, reduced: async () => false });
 
   void (async () => {

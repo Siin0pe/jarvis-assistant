@@ -40,7 +40,7 @@ pub fn screen_before_jarvis(windows: &[Window], focused: usize) -> Option<usize>
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{Window, hidden_by_jarvis, screen_before_jarvis};
     use crate::window::{AppName, Place};
 
     const JARVIS: &str = "jarvis-shell";

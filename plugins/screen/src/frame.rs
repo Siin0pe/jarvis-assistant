@@ -149,7 +149,7 @@ pub(crate) struct Rect {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{Frame, Rect};
 
     /// A 3x2 screen, each pixel's red channel telling its position.
     fn screen() -> Frame {

@@ -118,7 +118,7 @@ impl Book {
 mod tests {
     use jiff::civil::date;
 
-    use super::*;
+    use super::{Book, MAX_NOTES, Note};
 
     fn ids(notes: &[&Note]) -> Vec<String> {
         notes.iter().map(|note| note.id()).collect()

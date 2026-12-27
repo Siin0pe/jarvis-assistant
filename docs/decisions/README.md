@@ -164,6 +164,7 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0164](ADR-0164-dependency-checks.md) | Unused dependencies, a feature that does not build alone and a crate locked in two series fail the CI | Accepted |
 | [0165](ADR-0165-non-blocking-turn-interruption.md) | The core closes an interrupted turn itself under the session lock, drops its card, keeps its voice silenced by turn id (`stop_turn`), filters late writes/measures/listening ends by turn id, and lets the old task drain in a `TaskTracker` awaited on profile/session changes, updates and shutdown | Proposed, supersedes points 2 and 3 of 0016 |
 | [0166](ADR-0166-answer-written-by-a-plugin.md) | A built-in plugin may write the answer to the user: Jarvis says it as it is once the model calls nothing more, and the model goes on from it; the reminders first | Proposed |
+| [0167](ADR-0167-request-suggestions-at-rest.md) | Request suggestions at rest on the full screen: a tool's `suggestion` in its manifest, two HUD phrases for connected accounts, three at most, only what works now | Proposed |
 
 ## Template
 

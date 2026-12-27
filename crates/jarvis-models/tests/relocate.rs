@@ -257,6 +257,55 @@ async fn the_previous_folder_loses_only_the_files_identical_in_the_new_one() {
     assert!(!empty.exists(), "the emptied previous folder stays");
 }
 
+/// A file of the previous folder that is the one in use, by another path.
+#[tokio::test]
+async fn a_file_that_is_the_one_in_use_is_never_deleted() {
+    let temp = tempfile::tempdir().unwrap();
+    let current = temp.path().join("new").join("Jarvis").join("models");
+    let previous = temp.path().join("old").join("models");
+    write(&current.join("model.gguf"), b"weights");
+    write(&previous.join("copied.gguf"), b"copied");
+    write(&current.join("copied.gguf"), b"copied");
+    fs::hard_link(current.join("model.gguf"), previous.join("model.gguf")).unwrap();
+
+    disk_location(&current, &current, &[])
+        .cleanup(&previous_folder(&previous))
+        .await
+        .unwrap();
+    assert!(previous.join("model.gguf").exists());
+    assert!(!previous.join("copied.gguf").exists());
+}
+
+/// `\\localhost\C$\…` is the same disk, and its canonical form does not say it.
+#[cfg(windows)]
+#[tokio::test]
+async fn the_folder_in_use_by_its_network_path_is_refused_and_never_emptied() {
+    let temp = tempfile::tempdir().unwrap();
+    let chosen = temp.path().join("chosen");
+    let current = chosen.join("Jarvis").join("models");
+    write(&current.join("model.gguf"), b"weights");
+    let local = chosen.to_str().unwrap();
+    let (drive, rest) = local.split_once(':').unwrap();
+    let share = PathBuf::from(format!(r"\\localhost\{drive}${rest}"));
+    if !share.exists() {
+        eprintln!("not tried: this account cannot open {drive}$");
+        return;
+    }
+    let location = disk_location(&current, &temp.path().join("default"), &[]);
+
+    let checked = location.check(Some(share.to_str().unwrap())).await;
+    assert_eq!(checked.failure, Some(ModelsFolderFailure::Current));
+    let below = current.join("below");
+    fs::create_dir(&below).unwrap();
+    let below = share.join("Jarvis").join("models").join("below");
+    let checked = location.check(Some(below.to_str().unwrap())).await;
+    assert_eq!(checked.failure, Some(ModelsFolderFailure::Protected));
+
+    let previous = share.join("Jarvis").join("models");
+    location.cleanup(&previous_folder(&previous)).await.unwrap();
+    assert!(current.join("model.gguf").exists());
+}
+
 #[tokio::test]
 async fn a_previous_folder_overlapping_the_current_one_is_refused() {
     let temp = tempfile::tempdir().unwrap();

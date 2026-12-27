@@ -382,7 +382,7 @@ async fn remove(path: &Path) -> Result<()> {
 mod tests {
     use reqwest::header::HeaderValue;
 
-    use super::*;
+    use super::{CONTENT_RANGE, HeaderMap, resumes_at};
 
     fn headers(range: Option<&'static str>) -> HeaderMap {
         let mut headers = HeaderMap::new();

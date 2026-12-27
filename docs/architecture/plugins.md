@@ -6,6 +6,8 @@ The built-in plugins, which are MCP servers, and the host that runs them.
 
 Status: **partly built**: the host, the MCP client and the plugins listed at the end of this page. Built into the build; the team's plugins may also be installed afterwards, from a signed list ([ADR-0138](../decisions/ADR-0138-team-plugins-installed-afterwards.md); **planned**).
 
+A tool of `[engine].tools` may declare `suggestion = { en, fr }`, the request the full screen offers at rest for that tool, in each language: 1 to 32 characters (`SUGGESTION_MAX_CHARS`), no control, invisible or line-separator character, else the manifest is refused (`ManifestError::BadSuggestion`, [ADR-0167](../decisions/ADR-0167-request-suggestions-at-rest.md)). `reminders.list`, `system.time`, `websearch.search` and `notes.list`, all read-only, declare one; changing a published plugin's manifest raises its `version`.
+
 The application's side is **built** ([ADR-0060](../decisions/ADR-0060-where-the-builds-plugins-are-read.md)).
 `jarvis-storage` reads each folder of `plugins/` in the application's resources (a development build may name another with `JARVIS_PLUGINS_DIR`): its `jarvis-plugin.toml` and its skills, every file resolved inside that folder, two folders of one id both refused. A folder that holds no manifest is no plugin: a line in the log, no notice.
 The shell finds each server's program beside Jarvis's executable (a sidecar), applies the user's choice (`[plugins]` of `config.toml`, else `defaultEnabled`) and gives the list to the core's `PluginHost`, which `Jarvis::handle` asks for `plugin.list`, `plugin.enable` and `plugin.disable`.

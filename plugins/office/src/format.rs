@@ -59,7 +59,7 @@ impl Format {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::Format;
 
     #[test]
     fn an_empty_format_is_refused() {
