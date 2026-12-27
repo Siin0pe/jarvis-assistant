@@ -223,9 +223,8 @@ async fn turn(
             mail = mail.max(outcome.mail);
             retry.note_calls(outcome.calls);
             if let Some(next) = retry.after_plan(&proposed, outcome.end, outcome.changed) {
-                return finish_no_calls(next, &retry, lang, cancel, events)
-                    .await
-                    .map(|_| ());
+                let ended = finish_no_calls(next, &retry, lang, cancel, events).await;
+                return ended.map(drop);
             }
             if outcome.tools_joined || aside.already_linked {
                 let refreshed =
@@ -247,18 +246,8 @@ async fn turn(
         retry_malformed(&mut retried, &mut retry, &mut request, model_ids, read)?;
     }
 
-    if let Some(words) = written.into_waiting() {
-        return ending::say_words(words, false, cancel, events).await;
-    }
-    let last = Last(
-        request,
-        history_turns,
-        budget,
-        repeats,
-        retry,
-        (mail, acted),
-        reader,
-    );
+    let did = (mail, acted, written.into_waiting());
+    let last = Last(request, history_turns, budget, repeats, retry, did, reader);
     let usage_end = wrap_up(parts, last, lang, cancel, events).await?;
     *usage = usage_end.or(*usage);
     Ok(())
@@ -434,21 +423,22 @@ async fn correct_mail(
 }
 
 /// What the turn's last request is made of: the conversation, what it was
-/// bounded by, then what the turn's steps did, `(mail, acted)` included.
+/// bounded by, then what the turn's steps did, `(mail, acted, waiting)`
+/// included: `waiting` is what the plugins wrote and is still to be said.
 struct Last<'a>(
     ChatRequest,
     Vec<usize>,
     prompt::PromptBudget,
     Repeats,
     Retry,
-    (MailWork, bool),
+    (MailWork, bool, Option<String>),
     CallReader<'a>,
 );
 
 /// After twelve steps, or a call repeated for nothing, the model says what it
 /// did and what is left, without tools; returns the tokens it used. After a
 /// repetition, what it says stays held to what the turn's answers are held to
-/// (`Retry::last_step`).
+/// (`Retry::last_step`). Plugins' words still waiting end the turn instead.
 async fn wrap_up(
     parts: &Parts,
     last: Last<'_>,
@@ -457,7 +447,11 @@ async fn wrap_up(
     events: &mpsc::Sender<EngineEvent>,
 ) -> Result<Option<TokenUsage>, Stop> {
     let Last(mut request, mut history_turns, budget, repeats, mut retry, did, reader) = last;
-    let (mail, acted) = did;
+    let (mail, acted, waiting) = did;
+    if let Some(words) = waiting {
+        ending::say_words(words, false, cancel, events).await?;
+        return Ok(None);
+    }
     request.messages.push(repeats.last_ask());
     request.tools.clear();
     // No tool is sent with this one.
