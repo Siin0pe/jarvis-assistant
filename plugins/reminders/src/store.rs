@@ -64,7 +64,7 @@ pub(crate) struct Due {
 const MINUTE_MS: u64 = 60_000;
 
 /// What the model reads after a reminder that was there already.
-pub(crate) const TWIN: &str =
+const TWIN: &str =
     " Another reminder with the same text rings at the same time: tell the user there are two.";
 
 /// Every reminder of the user.
@@ -143,14 +143,8 @@ impl Store {
     /// Whether a reminder with the text of `new` already rings within a minute
     /// of it: a timer asked for again, after a wrong answer, leaves two.
     fn has_twin(&self, new: &Reminder) -> Result<bool, RemindersError> {
-        let Some(at) = next_ms(new)? else {
-            return Ok(false);
-        };
-        let text = new.text.to_lowercase();
         for reminder in &self.reminders {
-            if reminder.text.to_lowercase() == text
-                && next_ms(reminder)?.is_some_and(|next| next.abs_diff(at) < MINUTE_MS)
-            {
+            if are_twins(reminder, new)? {
                 return Ok(true);
             }
         }
@@ -430,6 +424,15 @@ pub(crate) fn next_ms(reminder: &Reminder) -> Result<Option<u64>, RemindersError
         Some(snoozed) => Ok(Some(snoozed)),
         None => reminder.next_after(reminder.last_rung_ms),
     }
+}
+
+/// Whether both have the same text and ring within a minute of each other.
+pub(crate) fn are_twins(one: &Reminder, other: &Reminder) -> Result<bool, RemindersError> {
+    if one.text.to_lowercase() != other.text.to_lowercase() {
+        return Ok(false);
+    }
+    let both = next_ms(one)?.zip(next_ms(other)?);
+    Ok(both.is_some_and(|(one, other)| one.abs_diff(other) < MINUTE_MS))
 }
 
 /// What a reminder is and when it next rings, as said at `now_ms`, for the

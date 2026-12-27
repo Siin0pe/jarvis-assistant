@@ -5,7 +5,7 @@ use std::fmt::Write as _;
 use crate::error::RemindersError;
 use crate::model::Reminder;
 use crate::period::Bounds;
-use crate::store::{Store, describe, next_ms};
+use crate::store::{Store, are_twins, describe, next_ms};
 
 /// A reminder, and when it rings in the days asked about.
 #[derive(Debug, Clone, Copy)]
@@ -52,6 +52,47 @@ impl Store {
             }
         }
         rings(&named, next_ms)
+    }
+
+    /// How many reminders still ring, but not within `days`: said with the
+    /// list, so that days understood wrong never hide one.
+    ///
+    /// # Errors
+    ///
+    /// When a stored reminder's date or time zone cannot be used.
+    pub(crate) fn outside(&self, days: Bounds) -> Result<usize, RemindersError> {
+        let mut outside = 0;
+        for reminder in &self.reminders {
+            let rings = next_ms(reminder)?.is_some();
+            if rings && first_within(reminder, days)?.is_none() {
+                outside += 1;
+            }
+        }
+        Ok(outside)
+    }
+
+    /// The reminders to tell with the `new` one: its twin and, when it is a
+    /// timer (`timer`), those that still run at `now_ms`.
+    ///
+    /// # Errors
+    ///
+    /// When a stored reminder's date or time zone cannot be used.
+    pub(crate) fn beside(
+        &self,
+        new: &Reminder,
+        timer: bool,
+        now_ms: u64,
+    ) -> Result<Vec<Ring<'_>>, RemindersError> {
+        let mut beside = Vec::new();
+        for reminder in self.reminders.iter().filter(|one| one.id != new.id) {
+            let runs = timer
+                && reminder.is_a_timer()
+                && next_ms(reminder)?.is_some_and(|next| next > now_ms);
+            if runs || are_twins(reminder, new)? {
+                beside.push(reminder);
+            }
+        }
+        rings(&beside, next_ms)
     }
 }
 

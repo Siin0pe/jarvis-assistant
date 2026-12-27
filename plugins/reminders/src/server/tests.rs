@@ -336,6 +336,24 @@ async fn a_timer_starts_now_whatever_date_the_model_wrote() {
     assert!(told.contains("there are two"), "{told}");
 }
 
+/// The model wrote these confirmations, and could copy a time wrong.
+#[tokio::test]
+async fn a_new_timer_is_told_with_the_one_that_runs() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let server = afternoon(&dir);
+    said(&server, ["", "10 minutes", "Minuteur", ""]).await;
+    said(&server, ["demain", "à 18 h", "le garage", TOMORROW]).await;
+    said(&server, ["", "20 minutes", "Minuteur", ""]).await;
+    let state = server.reminders.state.lock().await;
+    let last = state.reminders.last().expect("a timer").id.clone();
+    let now = server.reminders.clock.now_ms();
+    let told = created_answer(&state, &last, true, now).expect("an answer");
+    assert_eq!(
+        told.fr,
+        "C'est noté : Minuteur, 13:27.\nIl y a aussi : Minuteur, 13:17."
+    );
+}
+
 /// The user says when it starts, or an hour: the date is the model's.
 #[tokio::test]
 async fn a_start_or_an_hour_the_user_gave_is_kept() {

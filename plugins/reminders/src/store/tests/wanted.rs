@@ -1,5 +1,6 @@
 //! Which reminders a listing is about.
 
+use jiff::ToSpan as _;
 use jiff::civil::date;
 
 use super::*;
@@ -84,4 +85,21 @@ fn a_reminder_already_rung_is_of_no_day() {
     let bounds = today.bounds("Europe/Paris").expect("a day");
     assert!(store.wanted(None, Some(bounds)).expect("listed").is_empty());
     assert_eq!(store.wanted(None, None).expect("listed").len(), 3);
+}
+
+/// Whatever the days, right or wrong, every reminder is listed or counted.
+#[test]
+fn no_reminder_is_hidden_by_the_days_asked_about() {
+    let store = store();
+    let today = date(2026, 12, 27);
+    for from in 0..12_i64 {
+        for length in 0..5_i64 {
+            let first = today.checked_add(from.days()).expect("a day");
+            let last = first.checked_add(length.days()).expect("a day");
+            let days = Period { first, last }.bounds("Europe/Paris").expect("days");
+            let listed = store.wanted(None, Some(days)).expect("listed").len();
+            let outside = store.outside(days).expect("counted");
+            assert_eq!(listed + outside, store.reminders.len(), "{first} {last}");
+        }
+    }
 }

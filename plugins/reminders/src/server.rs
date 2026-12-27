@@ -25,7 +25,7 @@ use crate::names::RemindersTool;
 use crate::period::Period;
 use crate::ring::{self, Reminders, SNOOZE_MINUTES};
 use crate::spoken;
-use crate::store::{Change, NewReminder, Store, TWIN};
+use crate::store::{Change, NewReminder, Store};
 use crate::wanted::lines;
 
 mod args;
@@ -146,7 +146,6 @@ impl RemindersServer {
         let id = Uuid::now_v7().to_string();
         let (done, said) = {
             let mut state = self.reminders.state.lock().await;
-            let mut noted = true;
             let done = match &delayed {
                 Some(at) => {
                     let others = if timer {
@@ -156,17 +155,12 @@ impl RemindersServer {
                     };
                     others.and_then(|others| {
                         let text = state.create_at(new, at.timestamp(), now, id.clone())?;
-                        noted = others.is_empty() && !text.ends_with(TWIN);
                         Ok(format!("{text}{COUNTED_FROM_NOW}{others}"))
                     })
                 }
-                None => state
-                    .create(new, now, id.clone())
-                    .inspect(|text| noted = !text.ends_with(TWIN)),
+                None => state.create(new, now, id.clone()),
             };
-            // Another one like it, or a timer that still runs, is for the
-            // model to tell.
-            let said = noted.then(|| noted_answer(&state, &id, now)).flatten();
+            let said = created_answer(&state, &id, timer, now);
             (done, said)
         };
         self.after(done, said, None).await
@@ -384,14 +378,23 @@ fn listed(
     let days = Period::said(arguments.from.as_deref(), arguments.to.as_deref(), today);
     let bounds = days.map(|days| days.bounds(&zone)).transpose()?;
     let rings = state.wanted(arguments.text.as_deref(), bounds)?;
-    let said = spoken::list(&rings, days, now);
+    let outside = bounds.map_or(Ok(0), |days| state.outside(days))?;
+    let said = spoken::list(&rings, days, outside, now);
     Ok(said_answer(lines(&rings, now)?, said))
 }
 
-/// What Jarvis says of the reminder `id`, just created or changed.
+/// What Jarvis says of the reminder `id`, just changed.
 fn noted_answer(state: &Store, id: &str, now: u64) -> Option<Localized> {
     let reminder = state.reminders.iter().find(|one| one.id == id)?;
-    spoken::noted(reminder, now)
+    spoken::noted(reminder, &[], now)
+}
+
+/// What Jarvis says of the reminder `id`, just created, with another one like
+/// it or, for a `timer`, those that still run.
+fn created_answer(state: &Store, id: &str, timer: bool, now: u64) -> Option<Localized> {
+    let reminder = state.reminders.iter().find(|one| one.id == id)?;
+    let beside = state.beside(reminder, timer, now).ok()?;
+    spoken::noted(reminder, &beside, now)
 }
 
 /// The tool result of a success, with what Jarvis `said` to the user in the

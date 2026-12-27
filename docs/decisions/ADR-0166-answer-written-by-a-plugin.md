@@ -18,10 +18,10 @@
 5. What a call that only read wrote is left out once the same plugin is called again: « décale le rappel » says the change, not the list. After a plan that did not wholly succeed, the model answers by itself.
 6. The answer of a connection, or of a tool whose output is untrusted, is ignored: an outside server never speaks for Jarvis.
 7. Dates are written by ICU4X from CLDR, and a list of days by its list formatter. The hour alone means today and any other day has its full date, so no word for a day is written by hand (ICU's relative dates are in `icu_experimental`, which its authors call unstable). The plugin writes only what CLDR does not give: no reminder, noted, already rung, and how often it rings. Each reminder is a sentence, not an item of a list: the model goes on from a list by adding invented items.
-8. `reminders.list` takes a word and days (`text`, `from`, `to`). The model gives a day as a word or a date, and the plugin counts it. A word that no reminder holds, or a day that cannot be read, is ignored, and « no reminder » says the days looked at, so a wrong argument never hides a reminder silently.
+8. `reminders.list` takes a word and days (`text`, `from`, `to`). The model gives a day as a word or a date, and the plugin counts it. A word that no reminder holds, or a day that cannot be read, is ignored, and « no reminder » says the days looked at, and the reminders that ring on other days are counted (« Autres jours : 3. »): every reminder is listed or counted, so days understood wrong never hide one.
 9. The date of a new or moved reminder is counted by the plugin too when the user gives a weekday alone (« jeudi »): the model wrote a wrong one twice in a row, then told it. It refuses what the words do not say: an earlier day for « décale à 10 heures », one single time for « tous les lundis », and ten minutes from now for a reminder still to come.
 
-`reminders.list`, `create`, `update` and `snooze` write their answer. `create` leaves it to the model when a reminder like it exists or another timer runs, which the user must be told.
+`reminders.list`, `create`, `update` and `snooze` write their answer. `create` also tells the reminder like it that exists already and the timers that still run.
 
 ## Consequences
 
@@ -29,6 +29,8 @@
 - What the model adds after the words is its own, and is not checked.
 - Each such turn asks the model once more. The dropped text took 0.4 to 1.3 s on the reference model.
 - The answer leaves the result before the result is emitted: the history and the HUD do not hold it twice.
+- Rejected: a second reading of the user's days by a library (`duckling` 0.4, `whichtime`, `dateoxide`). They depend on `chrono`, which the workspace keeps out, and `duckling` read « après-demain » as « demain ».
+- Rejected: dropping what the model adds when it holds a date no tool gave. It would drop right answers too (« et c'est quand Noël ? »).
 - Rejected: an argument by which the model says that it lists only to tell. On 36 such requests it said so 21 times.
 - Rejected: marks in place of the dates, filled by the loop. The model kept them in 14 answers out of 100.
 - Rejected: the days counted by the model (`firstDay: 1`). « Demain » was right, and « jeudi » wrong three times out of three; given as words, 88 requests out of 100 had exactly the right filter.

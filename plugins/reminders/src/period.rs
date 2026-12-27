@@ -18,12 +18,22 @@ pub(crate) struct Period {
 
 impl Period {
     /// The days from `from` to `to` said on `today`: `from` alone is one day,
-    /// `to` alone starts today. `None`, for every day, when neither is given,
+    /// `to` alone starts today. Weekdays that go round today, « ce week-end »
+    /// on a Sunday, start today. `None`, for every day, when neither is given,
     /// one cannot be read, or the last comes before the first: every reminder
     /// is then listed with its date, and none looks gone.
     pub(crate) fn said(from: Option<&str>, to: Option<&str>, today: Date) -> Option<Self> {
         from.or(to)?;
         let first = from.map_or(Some(today), |from| day(from, today, today))?;
+        let weekdays = from
+            .and_then(weekday::alone)
+            .and(to.and_then(weekday::alone));
+        if let (Some(_), Some(to)) = (weekdays, to) {
+            let last = day(to, today, today)?;
+            if last < first {
+                return Some(Self { first: today, last });
+            }
+        }
         let last = to.map_or(Some(first), |to| day(to, today, first))?;
         (first <= last).then_some(Self { first, last })
     }
@@ -123,12 +133,24 @@ mod tests {
                 date(2027, 1, 2),
             ),
             (None, Some("friday"), date(2026, 12, 27), date(2027, 1, 1)),
-            // The Sunday after that Saturday, not today.
+            // This weekend, on its Sunday.
             (
                 Some("saturday"),
                 Some("sunday"),
-                date(2027, 1, 2),
-                date(2027, 1, 3),
+                date(2026, 12, 27),
+                date(2026, 12, 27),
+            ),
+            (
+                Some("friday"),
+                Some("monday"),
+                date(2026, 12, 27),
+                date(2026, 12, 28),
+            ),
+            (
+                Some("monday"),
+                Some("wednesday"),
+                date(2026, 12, 28),
+                date(2026, 12, 30),
             ),
         ] {
             assert_eq!(said(from, to), Some(Period { first, last }));

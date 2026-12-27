@@ -3,6 +3,8 @@
 //! The model wrote « demain » of a reminder of today (JAR-649): this text is
 //! said as it is (ADR-0166). The dates come from CLDR, through ICU.
 
+use std::fmt::Write as _;
+
 use icu_calendar::types::Weekday;
 use icu_calendar::{Gregorian, Iso};
 use icu_datetime::fieldsets::{self, enums::CompositeDateTimeFieldSet};
@@ -22,18 +24,37 @@ use crate::wanted::Ring;
 
 /// `rings`, in the order given, as said at `now_ms`, or that nothing rings in
 /// the `days` asked about, which are said: the model may have given the wrong
-/// ones. `None` when a date cannot be written: the model then answers.
-pub(crate) fn list(rings: &[Ring<'_>], days: Option<Period>, now_ms: u64) -> Option<Localized> {
-    in_each(|words| words.list(rings, days, now_ms))
+/// ones. The `outside` that ring on other days are counted, so that none is
+/// hidden. `None` when a date cannot be written: the model then answers.
+pub(crate) fn list(
+    rings: &[Ring<'_>],
+    days: Option<Period>,
+    outside: usize,
+    now_ms: u64,
+) -> Option<Localized> {
+    in_each(|words| {
+        let mut said = words.list(rings, days, now_ms)?;
+        if outside > 0 {
+            let other = words.pick("Other days: ", "Autres jours : ");
+            write!(said, "\n{other}{outside}.").ok()?;
+        }
+        Some(said)
+    })
 }
 
-/// `reminder`, just created or changed, as said at `now_ms`.
-pub(crate) fn noted(reminder: &Reminder, now_ms: u64) -> Option<Localized> {
+/// `reminder`, just created or changed, and those `beside` it, as said at
+/// `now_ms`.
+pub(crate) fn noted(reminder: &Reminder, beside: &[Ring<'_>], now_ms: u64) -> Option<Localized> {
     let at_ms = next_ms(reminder).ok()?;
     let ring = Ring { reminder, at_ms };
     in_each(|words| {
         let noted = words.pick("Noted: ", "C'est noté : ");
-        Some(format!("{noted}{}", words.ring(ring, now_ms)?))
+        let mut said = format!("{noted}{}", words.ring(ring, now_ms)?);
+        let also = words.pick("There is also: ", "Il y a aussi : ");
+        for other in beside {
+            write!(said, "\n{also}{}", words.ring(*other, now_ms)?).ok()?;
+        }
+        Some(said)
     })
 }
 
