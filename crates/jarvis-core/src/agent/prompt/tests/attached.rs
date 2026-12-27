@@ -50,6 +50,7 @@ fn after(earlier: UserInput, request: UserInput) -> Vec<ChatMessage> {
             outcome: ToolOutcome::Done,
             undo: None,
             awaits: None,
+            answer: None,
         }],
         ..context.turn.clone()
     })];
@@ -105,6 +106,7 @@ fn a_past_request_has_its_files_and_the_call_that_read_them() {
             outcome: ToolOutcome::Done,
             undo: None,
             awaits: None,
+            answer: None,
         }],
         ..context().turn
     };

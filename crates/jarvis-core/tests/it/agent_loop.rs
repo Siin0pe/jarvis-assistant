@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use fakes::{
     Answer, Behavior, FakeGate, FakeTools, agent, calls, context, returns, run, says, status,
-    text_of, told, tool_names, turn,
+    text_of, told, tool_names, turn, twelve_searches,
 };
 use jarvis_protocol::ToolOutcome;
 use jarvis_protocol::{ChatError, ChatEvent, ChatMessage, FinishReason};
@@ -273,7 +273,7 @@ async fn a_second_malformed_call_fails_the_turn() {
 
 #[tokio::test]
 async fn after_12_steps_the_model_wraps_up_without_tools() {
-    let mut answers: Vec<Answer> = (0..12).map(|_| calls(&[("files.search", "{}")])).collect();
+    let mut answers = twelve_searches();
     answers.push(says(&["J'ai cherché douze fois, il reste à trier."]));
     let model = fakes::model(answers);
     let tools = FakeTools::new(&[("jarvis.files", "files.search", returns("ok"))]);

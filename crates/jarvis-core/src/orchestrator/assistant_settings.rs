@@ -17,6 +17,7 @@ use tracing::Instrument;
 
 use super::Orchestrator;
 use super::profile_switch::Asked;
+use super::running::Slot;
 use crate::events::Delivery;
 use crate::settings_tool::{
     Change, DISPLAY_MODE, MINIMAL_VIEW, NewValue, SETTINGS, Setting, SettingsControl, SettingsLink,
@@ -114,8 +115,14 @@ impl Orchestrator {
         // missed.
         let mut events = self.bus.subscribe();
         let task = async move {
+            let recorded = |turn: &TurnId| self.shared.lock().status_of(turn);
             let mut waited = turn_id;
-            let mut status = ended(&mut events, &waited).await;
+            let mut status = ended(&mut events, &waited, recorded).await;
+            // The last turn waited for whose end was seen `done`.
+            let mut answered = None;
+            if status == Some(TurnStatus::Done) {
+                answered = Some(waited.clone());
+            }
             loop {
                 match status {
                     Some(TurnStatus::Done) => {}
@@ -151,39 +158,26 @@ impl Orchestrator {
                 if let Some(next) = next {
                     drop(running);
                     waited = next;
-                    status = ended(&mut events, &waited).await;
+                    status = ended(&mut events, &waited, recorded).await;
+                    if status == Some(TurnStatus::Done) {
+                        answered = Some(waited.clone());
+                    }
                     continue;
                 }
                 // Judged once: an earlier turn's end says nothing more.
                 status = Some(TurnStatus::Done);
-                let (target, revision) = self.pending_profile.lock().target();
-                // None when cancelled, or already switched from the HUD: no
-                // `profile.changed` would follow.
-                let before = self.profiles.active().name;
-                if let Some(profile) = target.filter(|target| *target != before) {
-                    let accepted = self.profiles.select(&profile).await;
-                    // Not held while the new model loads: the user can still
-                    // ask and interrupt.
+                // An interrupted turn still drains: waited for without the
+                // lock, so requests go on, then judged again (ADR-0165).
+                if !self.draining.is_empty() {
                     drop(running);
-                    match accepted {
-                        // Said once the new model runs; a switch that fails is
-                        // told by the profiles themselves.
-                        Ok(()) => {
-                            if switched(&mut events, &profile).await {
-                                self.tell_changed(setting, &json!(before), &json!(profile));
-                            }
-                        }
-                        Err(error) => {
-                            tracing::warn!(%error, "the profile did not change");
-                            let lang = self.settings().language;
-                            self.bus.notify(
-                                NoticeLevel::Warning,
-                                profile_refused(lang),
-                                Delivery::Shown,
-                            );
-                        }
-                    }
+                    self.wait_draining().await;
+                    continue;
                 }
+                if self.drop_unanswered(answered.as_ref()) {
+                    return;
+                }
+                let (target, revision) = self.pending_profile.lock().target();
+                self.switch_to(target, running, &mut events, setting).await;
                 // A later request replaced this one: apply it too.
                 if self.pending_profile.lock().finish(revision) {
                     return;
@@ -192,14 +186,99 @@ impl Orchestrator {
         };
         tokio::spawn(task.in_current_span());
     }
+
+    /// Notes, before the session is replaced, that the turn of the last
+    /// profile request did not end `done`: its status goes with the session.
+    pub(super) fn settle_pending_switch(&self) {
+        let mut pending = self.pending_profile.lock();
+        if pending
+            .asked_in()
+            .is_some_and(|asked| self.ended_without_answer(asked))
+        {
+            pending.mark_unanswered();
+        }
+    }
+
+    fn ended_without_answer(&self, turn_id: &TurnId) -> bool {
+        self.shared
+            .lock()
+            .status_of(turn_id)
+            .is_some_and(|end| end.is_final() && end != TurnStatus::Done)
+    }
+
+    /// Gives the change up when the last request for it, made while an
+    /// earlier turn drained, was cut or failed; `answered` is the turn
+    /// already seen `done`.
+    fn drop_unanswered(&self, answered: Option<&TurnId>) -> bool {
+        let mut pending = self.pending_profile.lock();
+        let Some(asked) = pending.asked_in().cloned() else {
+            return false;
+        };
+        if answered == Some(&asked) {
+            return false;
+        }
+        let dropped = (pending.is_unanswered() || self.ended_without_answer(&asked))
+            && pending.abandon(&asked);
+        if dropped {
+            tracing::info!("the answer did not end: the profile stays");
+        }
+        dropped
+    }
+
+    /// Switches to `target`, holding `running` until the switch is accepted,
+    /// then says the change once the new model runs.
+    async fn switch_to(
+        &self,
+        target: Option<ModelProfileId>,
+        running: tokio::sync::MutexGuard<'_, Slot>,
+        events: &mut broadcast::Receiver<EventEnvelope>,
+        setting: &'static Setting,
+    ) {
+        // None when cancelled, or already switched from the HUD: no
+        // `profile.changed` would follow.
+        let before = self.profiles.active().name;
+        let Some(profile) = target.filter(|target| *target != before) else {
+            return;
+        };
+        let accepted = self.profiles.select(&profile).await;
+        // Not held while the new model loads: the user can still ask and
+        // interrupt.
+        drop(running);
+        match accepted {
+            // Said once the new model runs; a switch that fails is told by
+            // the profiles themselves.
+            Ok(()) => {
+                if switched(events, &profile).await {
+                    self.tell_changed(setting, &json!(before), &json!(profile));
+                }
+            }
+            Err(error) => {
+                tracing::warn!(%error, "the profile did not change");
+                let lang = self.settings().language;
+                self.bus
+                    .notify(NoticeLevel::Warning, profile_refused(lang), Delivery::Shown);
+            }
+        }
+    }
 }
 
-/// How `turn_id` ended; `None` when its end was not seen.
+/// How `turn_id` ended; `None` when its end cannot be known. `recorded`
+/// reads its status in the session: its end may have been published before
+/// `events` was subscribed to, or be among the events it lagged past.
 async fn ended(
     events: &mut broadcast::Receiver<EventEnvelope>,
     turn_id: &TurnId,
+    recorded: impl Fn(&TurnId) -> Option<TurnStatus>,
 ) -> Option<TurnStatus> {
+    let mut look = true;
     loop {
+        if look {
+            let status = recorded(turn_id)?;
+            if status.is_final() {
+                return Some(status);
+            }
+            look = false;
+        }
         match events.recv().await {
             Ok(envelope) if envelope.turn_id.as_ref() == Some(turn_id) => {
                 if let Event::TurnEnded { status, .. } = envelope.event {
@@ -207,7 +286,8 @@ async fn ended(
                 }
             }
             Ok(_) => {}
-            Err(RecvError::Lagged(_) | RecvError::Closed) => return None,
+            Err(RecvError::Lagged(_)) => look = true,
+            Err(RecvError::Closed) => return None,
         }
     }
 }
@@ -385,6 +465,21 @@ fn profile_refused(lang: Lang) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A turn can end before the task that waits for it subscribes, since
+    /// the core closes an interrupted turn without its tools (ADR-0165).
+    #[tokio::test]
+    async fn an_end_published_before_the_subscription_is_read_in_the_session() {
+        let bus = crate::events::EventBus::new();
+        let mut events = bus.subscribe();
+        let turn = TurnId::new("t1");
+        let seen = tokio::time::timeout(
+            std::time::Duration::from_secs(5),
+            ended(&mut events, &turn, |_| Some(TurnStatus::Interrupted)),
+        )
+        .await;
+        assert_eq!(seen, Ok(Some(TurnStatus::Interrupted)));
+    }
 
     /// The English notice of `key` changing from `before` to `after`.
     fn notice(key: &str, before: &Value, after: &Value) -> String {

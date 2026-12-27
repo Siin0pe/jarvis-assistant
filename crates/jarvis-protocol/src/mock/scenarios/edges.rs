@@ -140,6 +140,7 @@ pub fn web_search() -> Vec<EventEnvelope> {
                     outcome: ToolOutcome::Done,
                     undo: None,
                     awaits: None,
+                    answer: None,
                 },
                 duration_ms: None,
             },

@@ -287,6 +287,13 @@ impl VoiceLink for GatedVoice {
         }
         self.inner.stop().await;
     }
+    async fn stop_turn(&self, turn_id: TurnId) {
+        if self.hold_stop.swap(false, Ordering::AcqRel) {
+            self.stop_hit.notify_one();
+            self.stop_go.notified().await;
+        }
+        self.inner.stop_turn(turn_id).await;
+    }
     async fn set_mode(&self, mode: VoiceMode) -> Result<(), VoiceError> {
         let result = self.inner.set_mode(mode).await;
         if mode == VoiceMode::Ptt {
@@ -356,6 +363,7 @@ impl ToolExecutor for GatedTool {
             outcome: ToolOutcome::Done,
             undo: None,
             awaits: None,
+            answer: None,
         }
     }
     async fn register(&self, _plugin: &PluginEngineSpec) -> Result<(), EngineError> {

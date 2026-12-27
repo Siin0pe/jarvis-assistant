@@ -35,6 +35,15 @@ impl Sight {
         }
     }
 
+    /// For an answer that goes on from words already said: the line break it
+    /// starts with stays.
+    pub(super) fn going_on(told: Option<Told>) -> Self {
+        Self {
+            said: true,
+            ..Self::new(told)
+        }
+    }
+
     /// Takes the next piece of the answer, and returns what may go out now.
     pub(super) fn feed(&mut self, delta: String) -> String {
         let Some(told) = self.told else {
@@ -168,6 +177,23 @@ mod tests {
                 Some(Told::Files)
             ),
             "Voici. \n- un\n- deux"
+        );
+    }
+
+    #[test]
+    fn an_answer_that_goes_on_from_words_already_said_keeps_its_own_line() {
+        let mut sight = Sight::going_on(Some(Told::Files));
+        let mut out = sight.feed(
+            "
+Je ne peux pas voir l'image. "
+                .to_owned(),
+        );
+        out.push_str(&sight.feed("Voici une blague.".to_owned()));
+        out.push_str(&sight.finish());
+        assert_eq!(
+            out,
+            "
+Voici une blague."
         );
     }
 

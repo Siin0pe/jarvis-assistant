@@ -45,12 +45,17 @@ pub(super) struct Opening {
 
 impl Opening {
     /// What the next answer leaves out. Once a tool ran (`acted`), a file the
-    /// answer speaks of may be one it found.
-    pub(super) fn sight(&self, acted: bool) -> Sight {
-        Sight::new(
-            self.told
-                .map(|told| if acted { Told::Images } else { told }),
-        )
+    /// answer speaks of may be one it found. `goes_on`: the answer goes on from
+    /// words already said (`written.rs`).
+    pub(super) fn sight(&self, acted: bool, goes_on: bool) -> Sight {
+        let told = self
+            .told
+            .map(|told| if acted { Told::Images } else { told });
+        if goes_on {
+            Sight::going_on(told)
+        } else {
+            Sight::new(told)
+        }
     }
 }
 

@@ -123,8 +123,14 @@ async fn an_attached_image_is_given_again_once_after_two_looks() {
 /// attached image or the newest capture.
 #[tokio::test]
 async fn an_attached_image_still_comes_last_after_many_looks() {
-    let look = || calls(&[("screen.look", "{}")]);
-    let model = fakes::model(vec![look(), look(), look(), look(), says(&["Un chat."])]);
+    let look = |n: u8| calls(&[("screen.look", &format!(r#"{{"screen":{n}}}"#))]);
+    let model = fakes::model(vec![
+        look(1),
+        look(2),
+        look(3),
+        look(4),
+        says(&["Un chat."]),
+    ]);
     let mut context = with_files("Tu vois quoi stp", &[PHOTO]);
     context.profile.ctx_size = 16_384;
     run(&agent(&model, &files(), &Arc::new(opening())), context).await;
@@ -132,6 +138,24 @@ async fn an_attached_image_still_comes_last_after_many_looks() {
     let (_, images) = user(last.last().expect("the images"));
     assert_eq!(images, [image("SCREEN"), image("PIXELS")]);
     assert_eq!(user(&last[2]).1, [image("PIXELS")]);
+}
+
+/// The same look four times ends the turn: its last request, which asks for
+/// words, still comes after the attached image.
+#[tokio::test]
+async fn a_turn_ended_for_repeated_looks_still_ends_on_the_attached_image() {
+    let look = || calls(&[("screen.look", "{}")]);
+    let model = fakes::model(vec![look(), look(), look(), look(), says(&["Un chat."])]);
+    let mut context = with_files("Tu vois quoi stp", &[PHOTO]);
+    context.profile.ctx_size = 16_384;
+    run(&agent(&model, &files(), &Arc::new(opening())), context).await;
+    let last = model.requests().pop().expect("a request");
+    assert_eq!(last.tools, []);
+    let [.., given, asked] = last.messages.as_slice() else {
+        panic!("{last:?}");
+    };
+    assert!(user(asked).0.contains("same tool call"));
+    assert_eq!(user(given).1, [image("SCREEN"), image("PIXELS")]);
 }
 
 /// Four images fit in this context: the two attached, given twice, would push the screen out.

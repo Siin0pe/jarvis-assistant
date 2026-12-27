@@ -2,8 +2,8 @@
 //! it asks for, give it the results, until it answers.
 
 use jarvis_protocol::{
-    ChatFinish, ChatMessage, ChatRequest, EngineEvent, FinishReason, Lang, RequestedToolCall,
-    Thinking, TokenUsage, ToolCall, ToolContent, TurnContext, TurnStatus,
+    ChatMessage, ChatRequest, EngineEvent, FinishReason, Lang, RequestedToolCall, Thinking,
+    TokenUsage, ToolCall, ToolContent, TurnContext, TurnStatus,
 };
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
@@ -21,6 +21,7 @@ mod attached;
 mod declined;
 mod deferred;
 mod ending;
+mod exact;
 mod execute;
 mod long_file;
 mod mail;
@@ -28,11 +29,13 @@ mod on_image;
 mod opened_earlier;
 mod parts;
 mod plan;
+mod repeat;
 mod retry;
 mod said;
 mod sight;
 mod stop;
 mod tools;
+mod written;
 
 pub(crate) use execute::TOOL_TIMEOUT;
 
@@ -42,11 +45,13 @@ use deferred::Deferred;
 use mail::MailWork;
 pub(crate) use parts::Parts;
 use plan::{Calls, Within, run_plan};
+use repeat::Repeats;
 use retry::{Next, Retry};
 use said::StepText;
 use sight::Sight;
 use stop::{Stop, emit};
 use tools::{PreparedTurn, prepare, refresh_tools};
+use written::Written;
 
 /// Tool steps per turn before the model must wrap up (spec §6.2).
 pub(crate) const MAX_STEPS: usize = 12;
@@ -110,6 +115,23 @@ fn failed(error: String, usage: Option<TokenUsage>) -> EngineEvent {
     }
 }
 
+/// One new try per turn for an answer with a malformed call (spec §6.2), then
+/// the turn fails.
+fn retry_malformed(
+    retried: &mut bool,
+    retry: &mut Retry,
+    request: &mut ChatRequest,
+    model_ids: Vec<String>,
+    read: Vec<Result<ToolCall, String>>,
+) -> Result<(), Stop> {
+    if std::mem::replace(retried, true) {
+        return Err(malformed_twice(&read));
+    }
+    retry.note_calls(Calls::NotAllDone);
+    request.messages.extend(not_run(model_ids, read));
+    Ok(())
+}
+
 /// The turn's failure when the model's tool calls are malformed again.
 fn malformed_twice(read: &[Result<ToolCall, String>]) -> Stop {
     let problems: Vec<&str> = read
@@ -129,7 +151,7 @@ async fn turn(
     events: &mpsc::Sender<EngineEvent>,
     usage: &mut Option<TokenUsage>,
 ) -> Result<(), Stop> {
-    let lang = context.turn.lang;
+    let (lang, thinking) = (context.turn.lang, Thinking::from_setting(context.thinking));
     let PreparedTurn {
         mut reader,
         mut deferred,
@@ -143,16 +165,16 @@ async fn turn(
     // Whether a step's tools ran, an answer was asked again, and what they
     // did for a mail.
     let (mut retried, mut acted, mut mail) = (false, false, MailWork::default());
-    let thinking = Thinking::from_setting(context.thinking);
     let (messages, files) = (&mut request.messages, reading.within(with_tools));
     let mut opening = open(parts, context, &mut reader, messages, files, cancel, events).await?;
     retry.after_opening(opening.end, opening.calls);
+    let (mut repeats, mut written) = (Repeats::default(), Written::default());
     for _ in 0..MAX_STEPS {
         let size = context.profile.ctx_size;
         let kept = make_room(&mut request, &mut history_turns, with_tools, &retry, size)?;
         // Only a second try or a step that checks thinks otherwise.
-        let step = retry.step(acted, request.thinking != thinking, thinking);
-        let shown = (step, opening.sight(acted));
+        let step = written.step(|| retry.step(acted, request.thinking != thinking, thinking));
+        let shown = (step, opening.sight(acted, written.are_said()));
         let answered = answer(parts, &request, shown, cancel, events).await?;
         request.messages.truncate(kept);
         let Answer::Given { text, finish, said } = answered else {
@@ -168,11 +190,15 @@ async fn turn(
         // The answer was cut mid-sentence: its text stays, but its tool
         // calls may hold arguments cut with it, so none runs.
         if finish.reason == FinishReason::Length {
-            return ending::say_cut(lang, cancel, events).await;
+            return ending::after_cut(written.into_waiting(), said, lang, cancel, events).await;
         }
         let requested = finish.tool_calls;
         if requested.is_empty() {
             let next = retry.after_answer(&text, thinking, acted, said);
+            let messages = &mut request.messages;
+            if (written.after_answer(next, &text, said, messages, cancel, events)).await? {
+                continue;
+            }
             if next == Next::Finish {
                 return correct_mail(parts, &text, mail, lang, cancel, events, &reader).await;
             }
@@ -184,7 +210,7 @@ async fn turn(
         }
         let read = read_calls(parts, &mut reader, &requested, &request.messages);
         let model_ids: Vec<String> = requested.iter().map(|call| call.id.clone()).collect();
-        request.messages.push(assistant_answer(text, requested));
+        written.push_calls(text, said, requested, &mut request.messages);
 
         if read.iter().all(Result::is_ok) {
             deferred.set_room(budget.tools_share(), &request.tools);
@@ -203,6 +229,7 @@ async fn turn(
             let outcome = run_plan(parts, within, calls, cancel, events, messages, sources).await?;
             mail = mail.max(outcome.mail);
             retry.after_plan(&aside.proposed, &outcome);
+            written.note(outcome.words, outcome.calls);
             if outcome.tools_joined || aside.already_linked {
                 let refreshed =
                     refresh_tools(parts, context, budget, &mut deferred, &mut request, cancel)
@@ -216,18 +243,20 @@ async fn turn(
                 return ending::end_quietly(quiet, context, said, cancel, events).await;
             }
             opening.on_image.settle(&mut request, with_tools);
+            if repeats.note(aside.counted, &outcome.done, &aside.loading) {
+                break;
+            }
             continue;
         }
-        // One new try per turn (spec §6.2), then the turn fails.
-        if std::mem::replace(&mut retried, true) {
-            return Err(malformed_twice(&read));
-        }
-        retry.note_calls(Calls::NotAllDone);
-        request.messages.extend(not_run(model_ids, read));
+        retry_malformed(&mut retried, &mut retry, &mut request, model_ids, read)?;
     }
 
-    let last = finish_turn(parts, request, history_turns, budget, lang, cancel, events).await?;
-    *usage = last.or(*usage);
+    if let Some(words) = written.into_waiting() {
+        return ending::say_words(words, false, cancel, events).await;
+    }
+    let did = (mail, acted);
+    let last = Last(request, history_turns, budget, repeats, retry, did, reader);
+    *usage = (wrap_up(parts, last, lang, cancel, events).await?).or(*usage);
     Ok(())
 }
 
@@ -242,15 +271,18 @@ fn make_room(
     retry: &Retry,
     ctx_size: u32,
 ) -> Result<usize, Stop> {
-    let line = retry
-        .second_try_line()
-        .map(|text| ChatMessage::User(vec![ToolContent::Text { text }]));
+    let line = retry.second_try_line().map(user_line);
     let added = usize::from(line.is_some());
     request.messages.extend(line);
     // The turn grows with its tool results.
     prompt::bound(&mut request.messages, history_turns, with_tools);
     prompt::fits(&request.messages, &request.tools, ctx_size).map_err(Stop::ContextFull)?;
     Ok(request.messages.len() - added)
+}
+
+/// A line of the core's, given to the model as a message of the user's.
+fn user_line(text: String) -> ChatMessage {
+    ChatMessage::User(vec![ToolContent::Text { text }])
 }
 
 /// Each call the model `requested`, read, or what is wrong with it. An id it
@@ -269,6 +301,9 @@ fn read_calls(
 
 /// The calls of one answer, those that must not run answered instead.
 struct SetAside {
+    /// The answer's calls as `repeat.rs` counts them, those set aside too;
+    /// `on_image.rs` counts those it holds back.
+    counted: Vec<repeat::Tried>,
     calls: Vec<(String, ToolCall)>,
     /// The tools of `calls`.
     proposed: Vec<String>,
@@ -276,6 +311,8 @@ struct SetAside {
     /// Whether a call is left to run or to load: one that never ran backs no
     /// claim.
     acted: bool,
+    /// The calls held until their tool is loaded, to be asked again.
+    loading: Vec<String>,
     /// Whether one asked to link an account linked since the turn began, or
     /// in it: that account's tools join the turn.
     already_linked: bool,
@@ -294,6 +331,7 @@ fn set_aside(
     messages: &[ChatMessage],
     reader: &CallReader<'_>,
 ) -> SetAside {
+    let counted = repeat::tries(&calls);
     let (calls, not_given) = given::split(calls, messages);
     let linkable = parts.connections_tool.linkable();
     let (calls, linked) = account_tool::split_linked(calls, &linkable, reader.serves_mail());
@@ -303,16 +341,19 @@ fn set_aside(
     let acted = !calls.is_empty();
     let set_aside_one = !answers.is_empty();
     // A deferred tool called without loading it is loaded, not run.
-    let (calls, mut held, cannot_load) = deferred.hold(calls);
+    let (calls, mut held, loading) = deferred.hold(calls);
+    let cannot_load = held.len() > loading.len();
     held.append(&mut answers);
     if set_aside_one || cannot_load {
         retry.note_calls(Calls::NotAllDone);
     }
     SetAside {
+        counted,
         proposed: calls.iter().map(|(_, call)| call.tool.clone()).collect(),
         calls,
         answers: held,
         acted,
+        loading,
         already_linked,
     }
 }
@@ -323,29 +364,6 @@ fn paired(model_ids: Vec<String>, read: Vec<Result<ToolCall, String>>) -> Vec<(S
         .into_iter()
         .zip(read.into_iter().flatten())
         .collect()
-}
-
-/// The assistant's answer with the calls it asks for.
-fn assistant_answer(text: String, tool_calls: Vec<RequestedToolCall>) -> ChatMessage {
-    ChatMessage::Assistant { text, tool_calls }
-}
-
-/// The end of a turn after its steps: the wrap-up, and the notice when the
-/// answer was cut at the length limit; returns the wrap-up's token usage.
-async fn finish_turn(
-    parts: &Parts,
-    request: ChatRequest,
-    history_turns: Vec<usize>,
-    budget: prompt::PromptBudget,
-    lang: Lang,
-    cancel: &CancellationToken,
-    events: &mpsc::Sender<EngineEvent>,
-) -> Result<Option<TokenUsage>, Stop> {
-    let finish = wrap_up(parts, request, history_turns, budget, cancel, events).await?;
-    if finish.reason == FinishReason::Length {
-        ending::say_cut(lang, cancel, events).await?;
-    }
-    Ok(finish.usage)
 }
 
 /// Applies `next` after a step with no tool call: returns `Some(thinking)`
@@ -412,31 +430,66 @@ async fn correct_mail(
     }
 }
 
-/// After twelve steps, the model says what it did and what is left,
-/// without tools; returns how its answer finished.
+/// What the turn's last request is made of: the conversation, what it was
+/// bounded by, then what the turn's steps did, `(mail, acted)` included.
+struct Last<'a>(
+    ChatRequest,
+    Vec<usize>,
+    prompt::PromptBudget,
+    Repeats,
+    Retry,
+    (MailWork, bool),
+    CallReader<'a>,
+);
+
+/// After twelve steps, or a call repeated for nothing, the model says what it
+/// did and what is left, without tools; returns the tokens it used. After a
+/// repetition, what it says stays held to what the turn's answers are held to
+/// (`Retry::last_step`).
 async fn wrap_up(
     parts: &Parts,
-    mut request: ChatRequest,
-    mut history_turns: Vec<usize>,
-    budget: prompt::PromptBudget,
+    last: Last<'_>,
+    lang: Lang,
     cancel: &CancellationToken,
     events: &mpsc::Sender<EngineEvent>,
-) -> Result<ChatFinish, Stop> {
+) -> Result<Option<TokenUsage>, Stop> {
+    let Last(mut request, mut history_turns, budget, repeats, mut retry, did, reader) = last;
+    let (mail, acted) = did;
+    request.messages.push(repeats.last_ask());
     request.tools.clear();
-    request
-        .messages
-        .push(ChatMessage::User(vec![ToolContent::Text {
-            text: prompt::WRAP_UP.to_owned(),
-        }]));
     // No tool is sent with this one.
     prompt::bound(&mut request.messages, &mut history_turns, budget);
+    let guard = repeats.stuck().then(|| retry.last_step(acted)).flatten();
+    let held = guard.is_some();
     // An open step is never cut.
-    let shown = (StepText::open(), Sight::default());
+    let step = guard.unwrap_or_else(StepText::open);
+    let shown = (step, Sight::default());
     let answered = answer(parts, &request, shown, cancel, events).await?;
-    match answered {
-        Answer::Given { finish, .. } => Ok(finish),
-        Answer::Cut => Err(Stop::Failed("the wrap-up was cut".to_owned())),
+    let Answer::Given { text, finish, said } = answered else {
+        if !held {
+            return Err(Stop::Failed("the wrap-up was cut".to_owned()));
+        }
+        let next = retry.after_cut();
+        finish_no_calls(next, &retry, lang, cancel, events).await?;
+        return Ok(None);
+    };
+    if finish.reason == FinishReason::Length {
+        ending::say_cut(lang, cancel, events).await?;
+    } else {
+        let next = if held {
+            retry.after_answer(&text, request.thinking, false, said)
+        } else if repeats.stuck() && retry.claims_unbacked(&text) {
+            Next::SayNotDone { after_text: said }
+        } else {
+            Next::Finish
+        };
+        if next == Next::Finish {
+            correct_mail(parts, &text, mail, lang, cancel, events, &reader).await?;
+        } else {
+            finish_no_calls(next, &retry, lang, cancel, events).await?;
+        }
     }
+    Ok(finish.usage)
 }
 
 /// The results of an answer with a malformed call: none of its calls runs,

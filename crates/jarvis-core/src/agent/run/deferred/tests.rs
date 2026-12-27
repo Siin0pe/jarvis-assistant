@@ -200,8 +200,8 @@ fn a_deferred_tool_called_unloaded_is_loaded_not_run() {
             },
         )
     };
-    let (run, held, cannot_load) = deferred.hold(vec![call("files.read"), call("linear_5")]);
-    assert!(!cannot_load);
+    let (run, held, loading) = deferred.hold(vec![call("files.read"), call("linear_5")]);
+    assert_eq!(loading, ["m-linear_5"]);
     assert_eq!(run.len(), 1);
     assert_eq!(run[0].1.tool, "files.read");
     assert!(matches!(&held[..], [ChatMessage::Tool { call_id, text }]

@@ -3,7 +3,7 @@
 
 use crate::support::fakes;
 
-use fakes::{Answer, FakeGate, FakeTools, agent, calls, context, returns, run, status};
+use fakes::{Answer, FakeGate, FakeTools, agent, context, returns, run, status, twelve_searches};
 use jarvis_protocol::{EngineEvent, FinishReason, Lang, RequestedToolCall, TurnStatus};
 
 /// The text of the answer, as it is shown and spoken.
@@ -83,7 +83,7 @@ async fn an_answer_cut_by_the_length_limit_runs_no_tool_call() {
 
 #[tokio::test]
 async fn a_wrap_up_answer_cut_by_the_length_limit_is_said_incomplete() {
-    let mut answers: Vec<Answer> = (0..12).map(|_| calls(&[("files.search", "{}")])).collect();
+    let mut answers = twelve_searches();
     let mut last = fakes::text(&["J'ai cherché"]);
     last.push(fakes::finished(FinishReason::Length, Vec::new()));
     answers.push(Answer::Events(last));

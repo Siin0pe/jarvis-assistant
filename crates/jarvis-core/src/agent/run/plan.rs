@@ -13,10 +13,12 @@ use super::super::calls::{USER_REFUSED, refused_result, result_text};
 use super::super::ports::{PlanFacts, Reviewed, Verdict};
 use super::super::seen;
 use super::deferred::Deferred;
+use super::exact::PlanWords;
 use super::execute::execute;
 use super::long_file::Reading;
 use super::mail::MailWork;
 use super::parts::Parts;
+use super::repeat;
 use super::stop::{Stop, emit, race};
 use crate::account_tool;
 use crate::plugins_tool;
@@ -97,18 +99,27 @@ pub(super) struct PlanOutcome {
     pub(super) changed: bool,
     /// The most its successful calls did for a mail.
     pub(super) mail: MailWork,
+    /// The calls that succeeded, by the model's id, each with the digest of
+    /// its result (`repeat.rs`).
+    pub(super) done: Vec<(String, u64)>,
+    /// What the plugins wrote for the user (ADR-0166).
+    pub(super) words: PlanWords,
 }
 
 impl PlanOutcome {
-    /// A plan with no call to run.
-    const EMPTY: Self = Self {
-        end: PlanEnd::Empty,
-        calls: Calls::NoneRan,
-        quiet: None,
-        tools_joined: false,
-        changed: false,
-        mail: MailWork::Nothing,
-    };
+    /// The outcome of a plan that holds no call.
+    fn empty() -> Self {
+        Self {
+            end: PlanEnd::Empty,
+            calls: Calls::NoneRan,
+            quiet: None,
+            tools_joined: false,
+            changed: false,
+            mail: MailWork::Nothing,
+            done: Vec::new(),
+            words: PlanWords::default(),
+        }
+    }
 }
 
 /// Records that `call` never ran, for `reason`: kept in the turn, so the
@@ -273,7 +284,7 @@ pub(super) async fn run_calls(
 ) -> Result<(PlanOutcome, Vec<CallAnswer>), Stop> {
     // Every call of the answer waits for its tool to load: no plan to review.
     if calls.is_empty() {
-        return Ok((PlanOutcome::EMPTY, Vec::new()));
+        return Ok((PlanOutcome::empty(), Vec::new()));
     }
     let mut end = PlanEnd::Refused;
     let mut ran = Calls::NoneRan;
@@ -301,9 +312,10 @@ pub(super) async fn run_calls(
         });
         reading.expect(files.count());
     }
+    let (mut done, mut words) = (Vec::new(), PlanWords::default());
     let mut answers = Vec::with_capacity(calls.len());
     for (model_id, call) in calls {
-        let (result, duration) = match reviewed.iter().find(|review| review.call.id == call.id) {
+        let (mut result, duration) = match reviewed.iter().find(|one| one.call.id == call.id) {
             Some(Reviewed {
                 call: allowed,
                 verdict: Verdict::Allow,
@@ -349,7 +361,10 @@ pub(super) async fn run_calls(
             None => (refuse(&call, NOT_REVIEWED, cancel, events).await?, None),
         };
         ran = ran.max(Calls::of(result.outcome));
-        answers.push(CallAnswer::of(model_id, &result));
+        words.take(&*parts.gate, &call, &mut result, turn.lang);
+        let answer = CallAnswer::of(model_id, &result);
+        done.extend(repeat::succeeded(&answer.call_id, &result, &answer.text));
+        answers.push(answer);
         emit(events, cancel, EngineEvent::ToolResult { result, duration }).await?;
     }
     let outcome = PlanOutcome {
@@ -359,6 +374,8 @@ pub(super) async fn run_calls(
         tools_joined,
         changed,
         mail,
+        done,
+        words,
     };
     Ok((outcome, answers))
 }

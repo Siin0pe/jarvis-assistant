@@ -37,6 +37,12 @@ left to do.";
 pub(crate) const ANSWER_FROM_IMAGE: &str = "Do not call any tool. Answer the user's request now, \
 from the image attached to it if you see one; if you see none, say so and describe nothing.";
 
+/// Sent in place of [`WRAP_UP`] when the same call kept giving nothing new
+/// (`run/repeat.rs`).
+pub(crate) const REPEATED: &str = "You made the same tool call again and again with nothing new. \
+Do not call any tool. In one or two short spoken sentences, say what you found and what is \
+left to do.";
+
 /// Calls a small model copies better than it follows a rule, of tools it
 /// may not have: each says it applies when the tool is offered.
 pub(crate) const EXAMPLES: &str = "Examples, when the tool is offered: \

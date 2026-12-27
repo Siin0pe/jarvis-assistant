@@ -67,10 +67,12 @@ pub use state::TurnMeasures;
 /// Conducts the turns of one session.
 ///
 /// One turn runs at a time. A new request first interrupts the running turn:
-/// its `turn.ended { interrupted }` is published before the new
-/// `turn.started`, and its partial answer stays in the session for the next
-/// turn. Interrupting cancels the engine (model request and tools) and stops
-/// the voice; the engine ends within 200 ms (spec §6.2).
+/// the core closes the interrupted turn itself (`turn.ended { interrupted }`,
+/// partial answer kept) before publishing the new `turn.started`, and lets the
+/// old task drain in the background without holding the running lock
+/// (ADR-0165). Interrupting cancels the engine (model request and tools),
+/// closes open cards, and silences the voice for that turn within 200 ms
+/// (spec §6.2).
 ///
 /// Inputs: its methods, the HUD and CLI commands
 /// ([`try_handle`](Self::try_handle)) and the voice's events
@@ -91,6 +93,13 @@ pub struct Orchestrator {
     bus: EventBus,
     shared: Arc<Mutex<Shared>>,
     running: tokio::sync::Mutex<Slot>,
+    /// Interrupted turn tasks draining after the core closed their turn:
+    /// profile switches, session changes, updates and shutdown wait for them
+    /// (ADR-0165).
+    draining: TaskTracker,
+    /// Serializes callers waiting for `draining` to empty so one cannot reopen
+    /// the tracker while another awaits it.
+    drain_wait: tokio::sync::Mutex<()>,
     /// The last turn's hush token, cancelled by `speech.stop`: its wait is
     /// no longer said aloud. Read without waiting for `running`, which a
     /// turn being replaced holds.
@@ -161,6 +170,8 @@ impl Orchestrator {
             bus,
             shared: Arc::new(Mutex::new(shared)),
             running: tokio::sync::Mutex::default(),
+            draining: TaskTracker::new(),
+            drain_wait: tokio::sync::Mutex::default(),
             hush: Mutex::new(CancellationToken::new()),
             settings_write: Arc::default(),
             microphone: tokio::sync::Mutex::new(VoiceMode::Listen),
@@ -319,8 +330,8 @@ impl Orchestrator {
         instruction: Option<&'static str>,
         action: Option<RequestedAction>,
     ) -> Result<TurnId, CommandError> {
-        // Held while one turn replaces another: the wait inside is the end
-        // of an interrupted turn, which the engine bounds (200 ms, ADR-0016).
+        // Serializes turn starts without waiting for the previous turn's task
+        // to drain (ADR-0165).
         let mut running = self.running.lock().await;
         if running.installing() {
             return Err(CommandError::UpdateInstalling);
@@ -348,7 +359,7 @@ impl Orchestrator {
         let lang = context.turn.lang;
         // A request is an exchange: the automatic pause waits for the
         // turn's end.
-        self.listen.on_turn_started().await;
+        self.listen.on_turn_started(turn_id.clone()).await;
         self.bus.publish(
             Some(turn_id.clone()),
             Event::TurnStarted {
@@ -369,14 +380,15 @@ impl Orchestrator {
         // the application's logger keeps it under any filter.
         let span = tracing::error_span!(TURN_SPAN, turn_id = %turn_id.as_str());
         let stream = span.in_scope(|| self.engine.run_turn(context, cancel.clone()));
+        let log = turn_log::TurnLog {
+            bus: self.bus.clone(),
+            shared: Arc::clone(&self.shared),
+            turn_id: turn_id.clone(),
+            started: Instant::now(),
+            listen: Arc::clone(&self.listen),
+        };
         let relay = turn::Relay {
-            log: turn_log::TurnLog {
-                bus: self.bus.clone(),
-                shared: Arc::clone(&self.shared),
-                turn_id: turn_id.clone(),
-                started: Instant::now(),
-                listen: Arc::clone(&self.listen),
-            },
+            log: log.clone(),
             voice: Arc::clone(&self.voice),
             lang,
             cancel: cancel.clone(),
@@ -389,6 +401,7 @@ impl Orchestrator {
             turn_id: turn_id.clone(),
             started_at_ms,
             cancel: cancel.drop_guard(),
+            log,
             task,
         });
         Ok(turn_id)

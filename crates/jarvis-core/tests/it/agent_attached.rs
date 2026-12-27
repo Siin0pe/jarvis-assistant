@@ -501,6 +501,7 @@ fn past(input: UserInput, called: &[(&str, &str)]) -> Turn {
             outcome: ToolOutcome::Done,
             undo: None,
             awaits: None,
+            answer: None,
         });
     }
     past

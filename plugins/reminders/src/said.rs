@@ -21,10 +21,11 @@ mod day;
 mod delay;
 mod next_time;
 mod refusal;
-mod weekday;
+pub(crate) mod weekday;
 mod words;
 
 use jarvis_protocol::said_length::{self, Change, SaidLength, Shift, Unit};
+use jiff::ToSpan as _;
 use jiff::ZonedDateTime;
 use jiff::civil::DateTime;
 use serde::Deserialize;
@@ -212,6 +213,20 @@ impl<'a> SaidWhen<'a> {
         self.time.is_some()
     }
 
+    /// Whether the words name no day, nor a delay that may end on any day.
+    pub(crate) fn leaves_the_day(self) -> bool {
+        self.day.is_none_or(|day| day.0.trim().is_empty())
+            && self
+                .time
+                .is_none_or(|time| time.0.trim().is_empty() || time.is_hour_alone())
+    }
+
+    /// Whether the user asked for a day that comes back.
+    pub(crate) fn comes_back(self) -> bool {
+        self.day
+            .is_some_and(|day| day::comes_back(&normalize(&day.0)))
+    }
+
     /// Whether neither field is given.
     pub(crate) const fn is_absent(self) -> bool {
         self.day.is_none() && self.time.is_none()
@@ -301,22 +316,35 @@ impl<'a> SaidWhen<'a> {
         Ok(delay::after(now, length))
     }
 
-    /// Checks the date `at` the model worked out for a one-time reminder
-    /// against the user's words, at the local time `now`.
+    /// The date of a one-time reminder, from the date `at` the model worked
+    /// out and the user's words, at the local time `now`. A weekday said alone
+    /// (« jeudi ») is counted here when `at` falls on another one or has
+    /// passed: the model counted it wrong twice in a row (JAR-660).
     ///
     /// # Errors
     ///
-    /// [`WrongDay::Weekday`] when the user named another weekday,
+    /// [`WrongDay::Weekday`] when the user named another weekday with more,
     /// [`WrongDay::NotNext`] when they gave an hour with no day and `at`
     /// is not the next time it comes.
-    pub(crate) fn check_date(self, at: DateTime, now: DateTime) -> Result<(), WrongDay> {
+    pub(crate) fn date(self, at: DateTime, now: DateTime) -> Result<DateTime, WrongDay> {
         let day = self.day.map(|day| day.0.as_str());
         let time = self.time.map(|time| time.0.as_str());
+        let alone = day.and_then(weekday::alone);
+        // The present minute is not past: the model writes no seconds.
+        let past = at.checked_add(1.minute()).is_ok_and(|end| end <= now);
+        if let Some(said) = alone.filter(|_| past) {
+            return Ok(weekday::next(said, at.time(), now).to_datetime(at.time()));
+        }
         if let Some(said) = weekday::contradicted(day.into_iter().chain(time), at) {
+            let next = weekday::next(said, at.time(), now);
+            if alone.is_some() {
+                return Ok(next.to_datetime(at.time()));
+            }
             return Err(WrongDay::Weekday {
                 at: at.date(),
                 found: at.weekday(),
                 said,
+                next,
             });
         }
         if self.day.is_some_and(SaidDay::is_empty)
@@ -325,7 +353,7 @@ impl<'a> SaidWhen<'a> {
         {
             return Err(WrongDay::NotNext { next });
         }
-        Ok(())
+        Ok(at)
     }
 }
 

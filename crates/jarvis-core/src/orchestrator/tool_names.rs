@@ -234,6 +234,17 @@ impl ShownNames {
         shown
     }
 
+    /// What [`flush`](Self::flush) would let out now, the text still held:
+    /// what an interruption, which comes from outside the turn, writes.
+    pub(super) fn waiting(&self) -> String {
+        let mut shown = String::with_capacity(self.held.len());
+        if !self.held.is_empty() {
+            self.names
+                .label_into(&mut shown, &self.held, &mut self.read.clone(), true);
+        }
+        shown
+    }
+
     /// What still waits, when no text follows it: ahead of a tool call, or at
     /// the end of the turn. The text after it starts a new line.
     pub(super) fn flush(&mut self) -> String {

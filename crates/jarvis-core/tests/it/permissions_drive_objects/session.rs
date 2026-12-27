@@ -139,6 +139,7 @@ impl McpSession for DriveSession {
             outcome: ToolOutcome::Done,
             undo: None,
             awaits: None,
+            answer: None,
         }
     }
 

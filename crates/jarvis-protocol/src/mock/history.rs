@@ -103,6 +103,7 @@ pub fn demo_store() -> Result<MockSessionStore, StoreError> {
                 outcome: ToolOutcome::Done,
                 undo: None,
                 awaits: None,
+                answer: None,
             })
             .collect();
         let turn = Turn {

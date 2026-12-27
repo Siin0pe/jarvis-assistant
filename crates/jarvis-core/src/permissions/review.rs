@@ -107,6 +107,15 @@ impl PlanGate for PermissionGate {
                     .collect()
             },
         };
+        if cancel.is_cancelled() {
+            reviewed.extend(plan.calls.into_iter().map(|call| Reviewed {
+                call: call.call,
+                verdict: Verdict::Refuse {
+                    reason: "the turn ended before the user answered".to_owned(),
+                },
+            }));
+            return reviewed;
+        }
         let bus = &self.inner.bus;
         bus.publish(
             Some(turn_id.clone()),

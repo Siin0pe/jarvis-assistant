@@ -3,8 +3,8 @@
 
 use jarvis_protocol::ToolOutcome;
 use jarvis_protocol::{
-    Awaits, MCP_META_AWAITS, MCP_META_TURN_ID, ToolCall, ToolCallId, ToolContent, ToolResult,
-    ToolSpec, TurnId,
+    Awaits, Localized, MCP_META_ANSWER, MCP_META_AWAITS, MCP_META_TURN_ID, ToolCall, ToolCallId,
+    ToolContent, ToolResult, ToolSpec, TurnId,
 };
 use rmcp::model::{
     CallToolRequestParams, CallToolResult, ContentBlock, MetaObject, RequestMetaObject, Tool,
@@ -107,22 +107,23 @@ pub(crate) fn tool_result(call_id: &ToolCallId, result: CallToolResult) -> ToolR
     } else {
         ToolOutcome::Done
     };
-    // A failed call waits for nothing.
-    let awaits = (outcome == ToolOutcome::Done)
-        .then(|| result.meta.and_then(awaited))
-        .flatten();
+    // A failed call waits for nothing and answers nothing.
+    let mut meta = result.meta.filter(|_| outcome == ToolOutcome::Done);
+    let awaits = meta.as_mut().and_then(awaited);
+    let answer = meta.as_mut().and_then(answer);
     ToolResult {
         call_id: call_id.clone(),
         content,
         outcome,
         undo: None,
         awaits,
+        answer,
     }
 }
 
 /// What the result's `_meta` says the plugin waits for, within its bounds;
 /// `None` for none, or one the protocol cannot read.
-fn awaited(mut meta: MetaObject) -> Option<Awaits> {
+fn awaited(meta: &mut MetaObject) -> Option<Awaits> {
     let value = meta.0.remove(MCP_META_AWAITS)?;
     let awaits = serde_json::from_value::<Awaits>(value)
         .ok()
@@ -134,6 +135,18 @@ fn awaited(mut meta: MetaObject) -> Option<Awaits> {
     awaits
 }
 
+/// The answer to the user the result's `_meta` holds, `None` for none or one
+/// the protocol cannot read: the model then answers.
+fn answer(meta: &mut MetaObject) -> Option<Localized> {
+    let value = meta.0.remove(MCP_META_ANSWER)?;
+    let answer = serde_json::from_value(value).ok();
+    if answer.is_none() {
+        // Never the value: it holds the user's content.
+        tracing::warn!("a result's jarvis/answer is not one Jarvis takes");
+    }
+    answer
+}
+
 /// An error result with `text`, for the model.
 pub(crate) fn error_result(call_id: &ToolCallId, text: impl Into<String>) -> ToolResult {
     ToolResult {
@@ -142,6 +155,7 @@ pub(crate) fn error_result(call_id: &ToolCallId, text: impl Into<String>) -> Too
         outcome: ToolOutcome::Failed,
         undo: None,
         awaits: None,
+        answer: None,
     }
 }
 
@@ -219,6 +233,30 @@ mod tests {
         assert!(
             matches!(&converted.content[2], ToolContent::Text { text } if text.contains("audio"))
         );
+    }
+
+    #[test]
+    fn the_answer_written_for_the_user_is_read_from_a_successful_result() {
+        let read = |answer: Value, is_error: bool| {
+            let result: CallToolResult = serde_json::from_value(json!({
+                "content": [{ "type": "text", "text": "ok" }],
+                "isError": is_error,
+                "_meta": { "jarvis/answer": answer },
+            }))
+            .unwrap();
+            tool_result(&ToolCallId::new("c1"), result).answer
+        };
+        let written = json!({ "en": "Today.", "fr": "Aujourd'hui." });
+        let answer = read(written.clone(), false).expect("written");
+        assert_eq!(answer.both(), ["Today.", "Aujourd'hui."]);
+        assert_eq!(read(written, true), None);
+        for bad in [
+            json!("Today."),
+            json!({ "en": "Today." }),
+            json!({ "en": "a", "fr": "b", "de": "c" }),
+        ] {
+            assert_eq!(read(bad, false), None);
+        }
     }
 
     #[test]

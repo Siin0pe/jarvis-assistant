@@ -140,7 +140,7 @@ async fn the_request_after_the_last_step_is_bounded_too() {
     // Twelve steps, each reading a result larger than the budget, then the
     // wrap-up request with the tools removed (§6.2).
     let mut answers: Vec<_> = (0..12)
-        .map(|_| calls(&[("files.read", r#"{"path":"gros.txt"}"#)]))
+        .map(|n| calls(&[("files.read", &format!(r#"{{"path":"gros{n}.txt"}}"#))]))
         .collect();
     answers.push(says(&["Voilà ce que j'ai fait."]));
     let model = fakes::model(answers);
@@ -217,8 +217,10 @@ async fn images_count_so_the_history_and_then_the_older_ones_go() {
         mime_type: "image/png".to_owned(),
         data: "iVBORw0KGgo=".to_owned(),
     }]);
-    let look = || calls(&[("screen.look", "{}")]);
-    let mut answers: Vec<_> = (0..11).map(|_| look()).collect();
+    // A different call each step: the same one would end the turn sooner.
+    let mut answers: Vec<_> = (0..11)
+        .map(|n| calls(&[("screen.look", &format!(r#"{{"screen":{n}}}"#))]))
+        .collect();
     answers.push(says(&["Vu."]));
     let model = fakes::model(answers);
     let tools = FakeTools::new(&[("jarvis.screen", "screen.look", capture)]);

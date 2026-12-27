@@ -20,7 +20,7 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0013](ADR-0013-model-server-supervision.md) | Model server supervision: `jarvis-model`, API key per launch, restart rules, job object | Accepted, `unsafe` job object code superseded by 0017; Linux and macOS kill guarantee in 0020; output logged in part by 0088 |
 | [0014](ADR-0014-windows-linux-macos.md) | Jarvis runs on Windows, Linux and macOS; CI multi-OS and dev bundles | Accepted, llama-server process state of the port superseded by 0020; macOS out of CI by 0069 |
 | [0015](ADR-0015-agent-loop-ports-and-guards.md) | Agent loop: chat contract in `jarvis-protocol`, ports for tools and gate, guard rules | Accepted, unreadable skills rule extended by 0018 |
-| [0016](ADR-0016-orchestrator-and-event-bus.md) | Orchestrator and event bus: one turn at a time, lossless bus, voice without Markdown | Accepted, `std` mutex superseded by 0018 |
+| [0016](ADR-0016-orchestrator-and-event-bus.md) | Orchestrator and event bus: one turn at a time, lossless bus, voice without Markdown | Accepted, `std` mutex superseded by 0018, points 2 and 3 superseded by 0165 |
 | [0017](ADR-0017-reuse-libraries-for-sse-and-processes.md) | `sse-stream` for the chat stream, `process-wrap` for llama-server's process and job object | Accepted |
 | [0018](ADR-0018-profile-manager.md) | Profile manager: `ProfileStore` port, switch in the background, fallback with a spoken notice | Accepted |
 | [0019](ADR-0019-renovate-dependency-updates.md) | Automatic dependency updates with Renovate: Cargo, npm and GitHub Actions, Tauri grouped | Accepted, MSRV check superseded by [0152](ADR-0152-three-ci-checks-removed.md) |
@@ -161,6 +161,8 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0162](ADR-0162-mail-plugin-for-other-providers.md) | `jarvis.mail` comes back reduced (list, thread, send over IMAP and SMTP) for providers that take a password; every mail sent is asked each time and held to the guards of a connection; a Gmail never linked gives way to it | Proposed, supersedes parts of 0085 and 0084 |
 | [0163](ADR-0163-hud-visual-signature.md) | The HUD's one visual signature is the chamfer, its panels are opaque, its text has seven sizes and its spacing a 4 px grid | Proposed |
 | [0164](ADR-0164-dependency-checks.md) | Unused dependencies, a feature that does not build alone and a crate locked in two series fail the CI | Accepted |
+| [0165](ADR-0165-non-blocking-turn-interruption.md) | The core closes an interrupted turn itself under the session lock, drops its card, keeps its voice silenced by turn id (`stop_turn`), filters late writes/measures/listening ends by turn id, and lets the old task drain in a `TaskTracker` awaited on profile/session changes, updates and shutdown | Proposed, supersedes points 2 and 3 of 0016 |
+| [0166](ADR-0166-answer-written-by-a-plugin.md) | A built-in plugin may write the answer to the user: Jarvis says it as it is once the model calls nothing more, and the model goes on from it; the reminders first | Proposed |
 
 ## Template
 

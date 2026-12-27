@@ -19,7 +19,7 @@ use std::time::Duration;
 
 use jarvis_core::{Cue, EventBus, FollowUp, ListenController, ListenTimeouts, WakeSource};
 use jarvis_protocol::mock::MockVoiceLink;
-use jarvis_protocol::{Event, EventEnvelope, ListenState};
+use jarvis_protocol::{Event, EventEnvelope, ListenState, TurnId};
 use said::said;
 use time::after;
 use tokio::sync::broadcast;
@@ -134,8 +134,9 @@ async fn the_end_of_a_follow_up_window_takes_jarvis_back_to_rest() {
             .hears_final(said(FollowUp::Answers(Cue::Short)))
             .await
     );
-    s.listen.on_turn_started().await;
-    s.listen.on_turn_ended().await;
+    let turn = TurnId::new("t1");
+    s.listen.on_turn_started(turn.clone()).await;
+    s.listen.on_turn_ended(&turn).await;
     after(19_999).await;
     assert_eq!(s.listen.state(), ListenState::Active);
     after(2).await;
@@ -154,8 +155,9 @@ async fn after_three_requests_without_the_name_the_answer_takes_jarvis_back_to_r
                 .await,
             "request {heard}"
         );
-        s.listen.on_turn_started().await;
-        s.listen.on_turn_ended().await;
+        let turn = TurnId::new(format!("t{heard}"));
+        s.listen.on_turn_started(turn.clone()).await;
+        s.listen.on_turn_ended(&turn).await;
         if heard < 4 {
             assert!(s.listen.hears_requests(), "request {heard}");
             assert!(s.events.try_recv().is_err(), "request {heard}");
@@ -168,15 +170,16 @@ async fn after_three_requests_without_the_name_the_answer_takes_jarvis_back_to_r
 async fn the_third_request_without_the_name_rests_once_its_answer_is_spoken() {
     let mut s = setup();
     woken_by_the_shortcut(&mut s).await;
-    for _ in 1..=4 {
+    for i in 1..=4 {
         assert!(
             s.listen
                 .hears_final(said(FollowUp::Answers(Cue::Short)))
                 .await
         );
-        s.listen.on_turn_started().await;
+        let turn = TurnId::new(format!("t{i}"));
+        s.listen.on_turn_started(turn.clone()).await;
         s.listen.on_tts_started().await;
-        s.listen.on_turn_ended().await;
+        s.listen.on_turn_ended(&turn).await;
         s.listen.on_answer_spoken().await;
     }
     rested(&mut s);
@@ -250,10 +253,11 @@ async fn a_pause_keeps_the_conversation_however_long_it_lasts() {
 async fn a_turn_holds_the_end_of_the_conversation_until_it_ends() {
     let mut s = setup();
     woken_by_the_shortcut(&mut s).await;
-    s.listen.on_turn_started().await;
+    let turn = TurnId::new("t1");
+    s.listen.on_turn_started(turn.clone()).await;
     after(600_000).await;
     assert!(!s.listen.take_session_due());
-    s.listen.on_turn_ended().await;
+    s.listen.on_turn_ended(&turn).await;
     after(299_999).await;
     assert!(!s.listen.take_session_due());
     after(2).await;

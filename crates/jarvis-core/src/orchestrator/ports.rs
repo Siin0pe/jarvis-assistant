@@ -128,6 +128,9 @@ pub trait Cards: Send + Sync {
     ) -> SpokenAnswer;
     /// The cards waiting for an answer, as announced (`status`).
     fn pending(&self) -> Vec<PermissionRequest>;
+    /// Drops any open card belonging to `turn_id` when the core closes that
+    /// turn, so a late « oui » or click can never accept it (ADR-0165).
+    fn close_turn(&self, turn_id: &TurnId);
 }
 
 /// What a spoken answer did to a card ([`Cards::decide_open`]).
