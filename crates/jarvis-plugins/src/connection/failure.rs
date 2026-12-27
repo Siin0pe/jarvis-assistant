@@ -16,6 +16,7 @@ use crate::describe;
 fn failed(failure: ConnectionFailure, detail: &str) -> ConnectError {
     ConnectError::Failed {
         failure,
+        // A copy: most callers pass a literal, and `auth` lends its reason.
         detail: detail.to_owned(),
     }
 }

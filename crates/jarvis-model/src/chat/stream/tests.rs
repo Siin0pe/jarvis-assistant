@@ -231,6 +231,51 @@ fn a_body_error_is_a_connection_error() {
     assert!(matches!(error, ChatError::Connection(_)), "{error}");
 }
 
+/// The answer llama-server cuts with `error` after some text.
+fn cut_by(error: &Value) -> Result<Vec<ChatEvent>, ChatError> {
+    let payloads = [
+        chunk(&json!({ "content": "Bonj" }), None),
+        json!({ "error": error }).to_string(),
+    ];
+    read_all(stream_of(&sse_body(&payloads, &["\n"], false), &[]))
+}
+
+#[test]
+fn a_full_context_inside_the_stream_is_said_full() {
+    for (code, kind, message) in [
+        (
+            400,
+            "exceed_context_size_error",
+            "request (9 tokens) exceeds the available context size (8 tokens), try increasing it",
+        ),
+        (500, "server_error", "Context size has been exceeded."),
+    ] {
+        assert_eq!(
+            cut_by(&json!({ "code": code, "message": message, "type": kind })),
+            Err(ChatError::ContextFull(message.to_owned()))
+        );
+    }
+}
+
+#[test]
+fn another_error_inside_the_stream_keeps_the_servers_message() {
+    let error = json!({ "code": 503, "message": "Compute error.", "type": "unavailable_error" });
+    assert_eq!(
+        cut_by(&error),
+        Err(ChatError::Status {
+            status: 503,
+            message: "Compute error.".into(),
+        })
+    );
+    assert_eq!(
+        cut_by(&json!({ "message": "Compute error." })),
+        Err(ChatError::Status {
+            status: 500,
+            message: "Compute error.".into(),
+        })
+    );
+}
+
 #[test]
 fn a_finished_stream_answers_none_again() {
     let payloads = [chunk(&json!({ "content": "Bonjour" }), Some("stop"))];

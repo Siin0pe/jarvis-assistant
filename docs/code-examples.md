@@ -215,19 +215,17 @@ fn from_sql(ms: i64) -> rusqlite::Result<u64> {
 From `crates/jarvis-storage/src/database.rs` ([ADR-0012](decisions/ADR-0012-local-storage.md)):
 
 ```rust
-// The plain migrations are a constant list; `Migrations::from_slice(&[M::up(...)])`
-// written inline does not compile as a `const` (E0493).
-const MIGRATION_LIST: &[M<'static>] = &[
-    M::up("CREATE TABLE sessions (...) STRICT;"),
-    // A released migration is never edited: a change appends a new `M::up`.
-];
-
-// A migration that runs code (a hook) cannot be in the `const`: the whole
-// list is built once, in a `LazyLock`.
+// One ordered list, built once in a `LazyLock` because `M::up_with_hook` is
+// not `const`. Never split plain migrations from hooked ones, or appending to
+// the plain list inserts ahead of a released hook and breaks existing
+// databases.
 static MIGRATIONS: LazyLock<Migrations<'static>> = LazyLock::new(|| {
-    let mut migrations = MIGRATION_LIST.to_vec();
-    migrations.push(M::up_with_hook("ALTER TABLE sessions ADD COLUMN ...;", fill_column));
-    Migrations::new(migrations)
+    Migrations::new(vec![
+        M::up("CREATE TABLE sessions (...) STRICT;"),
+        M::up_with_hook("ALTER TABLE sessions ADD COLUMN ...;", fill_column),
+        // A released migration is never edited or reordered: a change appends
+        // a new entry at the end of this vector.
+    ])
 });
 
 #[test]

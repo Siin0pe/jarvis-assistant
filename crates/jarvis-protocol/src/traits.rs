@@ -103,7 +103,13 @@ pub enum EngineEvent {
     /// An allowed call starts whose tool is slow (its manifest's `slow`):
     /// the sentence that says the wait, in the turn's language, said by
     /// the core in place of the spoken wait announcement (ADR-0108).
-    ToolSlow(String),
+    ToolSlow {
+        /// The slow call, so its [`EngineEvent::ToolResult`] closes its own
+        /// wait notice even when adjacent reads run together.
+        call_id: ToolCallId,
+        /// The sentence that says the wait, in the turn's language.
+        text: String,
+    },
     /// An allowed call waits for the user outside Jarvis, a sign-in in the
     /// browser: the sentence that says so, in the turn's language, shown
     /// until the call's result (ADR-0134).

@@ -6,7 +6,7 @@
 
 use jarvis_protocol::{Decision, ToolCall};
 use rmcp::model::{
-    ElicitRequestParams, ElicitResult, ElicitationAction, InputRequest, InputRequiredResult,
+    ElicitRequestParams, ElicitResult, ElicitationAction, InputRequest, InputRequests,
     InputResponses,
 };
 use serde_json::{Value, json};
@@ -23,18 +23,16 @@ pub(crate) const NOT_CONFIRMED: &str = "Nothing was done: the service wants the 
 /// The answers to what `asked` requests, when the user said yes to `call` on
 /// a card. `None` when no card asked it, or when the server asks anything
 /// but that yes: Jarvis then answers nothing, and the server runs nothing.
-pub(crate) fn answers(call: &ToolCall, asked: &InputRequiredResult) -> Option<InputResponses> {
+pub(crate) fn answers(call: &ToolCall, asked: Option<InputRequests>) -> Option<InputResponses> {
     // The gate sets `Ask` on a call it showed, and a call the user refused
     // never gets here.
     if call.decision != Some(Decision::Ask) {
         return None;
     }
     asked
-        .input_requests
-        .as_ref()
         .filter(|requests| !requests.is_empty())?
-        .iter()
-        .map(|(key, request)| Some((key.clone(), allow_once(request)?)))
+        .into_iter()
+        .map(|(key, request)| Some((key, allow_once(&request)?)))
         .collect()
 }
 
@@ -70,6 +68,7 @@ fn allow_once(request: &InputRequest) -> Option<Value> {
 #[cfg(test)]
 mod tests {
     use jarvis_protocol::{PluginId, ToolCallId};
+    use rmcp::model::InputRequiredResult;
 
     use super::*;
 
@@ -108,7 +107,7 @@ mod tests {
     #[test]
     fn a_yes_on_the_card_allows_this_call_once() {
         let asked = asked(&choices(&["ALLOW_ONCE", "ALLOW_TOOL_ALWAYS", "DENY_ONCE"]));
-        let answers = answers(&call(Some(Decision::Ask)), &asked).expect("an answer");
+        let answers = answers(&call(Some(Decision::Ask)), asked.input_requests).expect("an answer");
         assert_eq!(
             answers.get("approval_choice"),
             Some(&json!({
@@ -122,7 +121,11 @@ mod tests {
     fn a_call_no_card_asked_is_never_approved() {
         let asked = asked(&choices(&["ALLOW_ONCE", "DENY_ONCE"]));
         for decision in [None, Some(Decision::Allow), Some(Decision::Deny)] {
-            assert_eq!(answers(&call(decision), &asked), None, "{decision:?}");
+            assert_eq!(
+                answers(&call(decision), asked.input_requests.clone()),
+                None,
+                "{decision:?}"
+            );
         }
     }
 
@@ -137,7 +140,10 @@ mod tests {
             }),
         ] {
             let asked = asked(&properties);
-            assert_eq!(answers(&call(Some(Decision::Ask)), &asked), None);
+            assert_eq!(
+                answers(&call(Some(Decision::Ask)), asked.input_requests),
+                None
+            );
         }
     }
 }
