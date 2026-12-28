@@ -389,7 +389,7 @@ mod tests {
         assert_eq!(code, ["int    x = 1;", "int *p;"]);
         let band_lines = lines
             .iter()
-            .filter(|line| line.fill.is_some() && line.height == CODE.1)
+            .filter(|line| line.fill.is_some() && (line.height - CODE.1).abs() < 0.01)
             .count();
         assert_eq!(band_lines, 3, "the blank line stays");
     }
