@@ -1,14 +1,19 @@
 //! « Je ne vois pas d'écran »: an answer that says it does not see the
 //! screen, when a tool looks at it.
 
+use std::sync::LazyLock;
+
 use super::words::{starts_a_word, subordinate};
+use super::{en, fr};
 
 /// How an answer says it does not see something.
-const NOT_SEEN: &[&str] = &["je ne vois ", "i don't see ", "i do not see "];
+static NOT_SEEN: LazyLock<Vec<&'static str>> =
+    LazyLock::new(|| fr::NOT_SEEN.iter().chain(en::NOT_SEEN).copied().collect());
 
 /// The words that make it the screen: « je ne vois pas de problème » refuses
 /// nothing.
-const ON_SCREEN: &[&str] = &["écran", "affiché", "screen"];
+static ON_SCREEN: LazyLock<Vec<&'static str>> =
+    LazyLock::new(|| fr::ON_SCREEN.iter().chain(en::ON_SCREEN).copied().collect());
 
 /// Whether `sentence`, normalized, says the screen is not seen: « Je ne vois
 /// rien à l'écran », « Je ne vois pas ce qui est affiché ».

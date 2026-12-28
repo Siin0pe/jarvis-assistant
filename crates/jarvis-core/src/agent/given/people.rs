@@ -13,11 +13,8 @@ use unicode_normalization::UnicodeNormalization as _;
 use super::named::names_whole;
 use crate::mail_plugin;
 
-/// How « @ » is said, in French and in English.
-const SAID_AT: [&str; 3] = ["arobase", "arrobase", "at"];
-
-/// How the other signs of an address are said.
-const SAID_SIGNS: [&str; 5] = ["point", "dot", "tiret", "dash", "underscore"];
+mod en;
+mod fr;
 
 /// The arguments of the mail plugin's sending that name who gets the mail,
 /// each a list in one text.
@@ -106,14 +103,24 @@ fn says(text: &str, address: &str) -> bool {
         text.split(|c: char| !c.is_alphanumeric())
             .filter(|word| !word.is_empty())
     };
-    if !words().any(|word| SAID_AT.contains(&word)) {
+    if !words().any(is_at_word) {
         return false;
     }
     let said: String = words()
-        .filter(|word| !SAID_AT.contains(word) && !SAID_SIGNS.contains(word))
+        .filter(|word| !is_at_word(word) && !is_sign_word(word))
         .flat_map(letters)
         .collect();
     said.contains(&letters(address).collect::<String>())
+}
+
+/// Whether `word` says « @ » in either language.
+fn is_at_word(word: &str) -> bool {
+    fr::SAID_AT.contains(&word) || en::SAID_AT.contains(&word)
+}
+
+/// Whether `word` says another sign of an address in either language.
+fn is_sign_word(word: &str) -> bool {
+    fr::SAID_SIGNS.contains(&word) || en::SAID_SIGNS.contains(&word)
 }
 
 /// The letters and digits of `text`, without their accents.

@@ -7,18 +7,24 @@ const TERMINATORS: [char; 4] = ['.', '!', '?', '…'];
 /// Closing quotes and brackets that belong to the sentence they follow.
 const CLOSERS: [char; 7] = ['»', '"', '”', '’', '\'', ')', ']'];
 
+mod en;
+mod fr;
+
+use std::sync::LazyLock;
+
 /// Words that a single `.` follows without ending the sentence, lowercase.
-/// French and English (EF-03).
+/// French and English (EF-03), each in its own module (`fr.rs`, `en.rs`).
 ///
 /// Kept over a library (ADR-0017): `sentencex` cuts after `e.g.` and fails
 /// on streaming input, `segtok` cuts after `Mlle.` and `env.`, and Unicode
 /// UAX 29 cuts after `M.` and `Dr.`.
-const ABBREVIATIONS: &[&str] = &[
-    // French
-    "m", "mme", "mlle", "mm", "dr", "pr", "st", "ste", "cf", "ex", "env", "av", "apr", "p",
-    "j.-c", // English
-    "mr", "mrs", "ms", "prof", "sr", "jr", "vs", "e.g", "i.e", "approx",
-];
+static ABBREVIATIONS: LazyLock<Vec<&'static str>> = LazyLock::new(|| {
+    fr::ABBREVIATIONS
+        .iter()
+        .chain(en::ABBREVIATIONS)
+        .copied()
+        .collect()
+});
 
 /// A sentence, and where it stands in the answer's lines.
 #[derive(Debug, Clone, PartialEq, Eq)]

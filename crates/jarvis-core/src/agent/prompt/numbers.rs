@@ -5,6 +5,9 @@ use std::borrow::Cow;
 
 use jarvis_protocol::Lang;
 
+mod en;
+mod fr;
+
 /// `request` with each number that reads two ways written the way that reads
 /// one, in `lang`: 2,500 as 2,5 and 3.500 as 3500, the same values. The model
 /// takes either reading, and told which one beside the request, or by the
@@ -52,8 +55,8 @@ fn one_way(number: &str, lang: Lang) -> Option<String> {
         && digits(before)
         && digits(after);
     let thousands = match lang {
-        Lang::Fr => '.',
-        Lang::En => ',',
+        Lang::Fr => fr::THOUSANDS,
+        Lang::En => en::THOUSANDS,
     };
     two_ways.then(|| {
         if number.contains(thousands) {

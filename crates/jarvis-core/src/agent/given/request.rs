@@ -2,6 +2,9 @@
 
 use jarvis_protocol::{ChatMessage, ToolContent};
 
+mod en;
+mod fr;
+
 /// The texts of the request, the newest first: the last message of the user,
 /// and a question of Jarvis just before it with what it answers: « Demain à 9
 /// heures ? », « Oui ». The question may stand anywhere in what Jarvis said
@@ -44,8 +47,9 @@ pub(super) fn parts(messages: &[ChatMessage]) -> Vec<Part<'_>> {
 /// Whether `question` asks which timer the user means.
 pub(super) fn asks_which(question: &str) -> bool {
     let question = question.to_lowercase();
-    ["lequel", "quel minuteur", "quel timer", "which"]
+    fr::ASKS_WHICH
         .iter()
+        .chain(en::ASKS_WHICH)
         .any(|asked| question.contains(asked))
 }
 

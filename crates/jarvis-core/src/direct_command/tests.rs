@@ -395,3 +395,14 @@ fn a_pause_asked_with_a_few_more_words_is_a_pause() {
         );
     }
 }
+
+#[test]
+fn a_step_said_back_may_mix_the_two_languages() {
+    for text in ["delete ça", "supprime it", "delete le"] {
+        assert_eq!(
+            DirectCommand::over_a_card(text),
+            Some(DirectCommand::ConfirmStep(StepVerb::Delete)),
+            "{text}"
+        );
+    }
+}

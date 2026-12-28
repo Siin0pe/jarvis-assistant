@@ -17,7 +17,7 @@
 mod lexicon;
 
 use jarvis_protocol::spoken_name::is_spoken_name;
-use lexicon::{GREETINGS, INTERJECTIONS};
+use lexicon::{is_greeting, is_interjection as listed_interjection};
 use unicode_normalization::char::is_combining_mark;
 
 use crate::answer::ShortAnswer;
@@ -151,7 +151,7 @@ fn request_at_head(text: &str, before_words: &[&Word], after: &str) -> String {
     }
     let alone: Vec<&str> = before_words
         .iter()
-        .filter(|w| GREETINGS.contains(&w.key.as_str()) || is_yes_or_no(&w.key))
+        .filter(|w| is_greeting(&w.key) || is_yes_or_no(&w.key))
         .map(|w| &text[w.start..w.end])
         .collect();
     alone.join(" ")
@@ -241,7 +241,7 @@ fn names(words: &[Word]) -> Vec<usize> {
 /// Whether a folded word may stand before a call: an interjection, or a
 /// spelling of « oui » or « non ».
 fn is_interjection(key: &str) -> bool {
-    INTERJECTIONS.contains(&key) || is_yes_or_no(key)
+    listed_interjection(key) || is_yes_or_no(key)
 }
 
 /// Whether a folded word is a spelling of « oui » or « non »

@@ -30,19 +30,19 @@ pub(in crate::agent) fn claimed(text: &str) -> Option<MailClaim> {
 /// What `sentence`, normalized, says was done with a mail.
 fn in_sentence(sentence: &str) -> Option<MailClaim> {
     let has = |phrases: &[&str]| phrases.iter().any(|phrase| whole(sentence, phrase));
-    if sentence.contains('?') || has(MAIL_NOT_CLAIMED) {
+    if sentence.contains('?') || has(MAIL_NOT_CLAIMED.as_slice()) {
         return None;
     }
-    if has(SENT_ALONE) {
+    if has(SENT_ALONE.as_slice()) {
         return Some(MailClaim::Sent);
     }
-    if !has(MAIL_WORDS) {
+    if !has(MAIL_WORDS.as_slice()) {
         return None;
     }
-    if has(MAIL_SENT) {
+    if has(MAIL_SENT.as_slice()) {
         Some(MailClaim::Sent)
     } else {
-        has(MAIL_WRITTEN).then_some(MailClaim::Written)
+        has(MAIL_WRITTEN.as_slice()).then_some(MailClaim::Written)
     }
 }
 

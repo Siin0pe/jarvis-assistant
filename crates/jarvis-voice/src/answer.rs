@@ -10,40 +10,19 @@
 //! (Jarvis's own « Non, non. ») stays under its short phrase rule, while the
 //! recovery, which hears only the user's speech the stream gave no text
 //! for, reads « stop, stop » as « stop ».
+//!
+//! Each language's spellings sit in its own module (`fr.rs`, `en.rs`).
+
+mod en;
+mod fr;
+mod short;
 
 use jarvis_protocol::Lang;
-use jarvis_protocol::stop_words::{ARRETE, OverVoice, STOP, over_voice};
+use jarvis_protocol::stop_words::{ARRETE, OverVoice, over_voice};
 
 use crate::words::normalize_words;
 
-/// Spellings of « oui », as [`normalize_words`] writes them, French and English. A
-/// recognizer writes the casual forms too.
-const YES: [&str; 10] = [
-    "oui", "ouais", "ouai", "ouaip", "ouii", "yes", "yeah", "yep", "yup", "yea",
-];
-
-/// Spellings of « non », French and English.
-const NO: [&str; 6] = ["non", "nan", "no", "nope", "nah", "nono"];
-
-/// A short answer said alone.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum ShortAnswer {
-    /// « oui », « yes ».
-    Yes,
-    /// « non », « no ».
-    No,
-    /// « stop »: cuts Jarvis.
-    Stop,
-}
-
-/// Whether Jarvis's voice is playing, for [`ShortAnswer::counts`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum JarvisVoice {
-    /// The voice is playing a sentence.
-    Speaking,
-    /// The voice has finished, was cut or never started.
-    Finished,
-}
+pub use self::short::{JarvisVoice, ShortAnswer};
 
 impl ShortAnswer {
     /// The answer `text`, written in `lang`, says alone: every word of it is
@@ -74,9 +53,9 @@ impl ShortAnswer {
 
     /// The answer one word, cut as [`normalize_words`] cuts, says.
     pub(crate) fn of_word(word: &str) -> Option<Self> {
-        if YES.contains(&word) {
+        if fr::YES.contains(&word) || en::YES.contains(&word) {
             Some(Self::Yes)
-        } else if NO.contains(&word) {
+        } else if fr::NO.contains(&word) || en::NO.contains(&word) {
             Some(Self::No)
         } else if over_voice(word) == Some(OverVoice::Cuts) {
             Some(Self::Stop)
@@ -89,12 +68,9 @@ impl ShortAnswer {
     /// it.
     #[must_use]
     pub const fn word(self, lang: Lang) -> &'static str {
-        match (self, lang) {
-            (Self::Yes, Lang::Fr) => "oui",
-            (Self::Yes, Lang::En) => "yes",
-            (Self::No, Lang::Fr) => "non",
-            (Self::No, Lang::En) => "no",
-            (Self::Stop, _) => STOP,
+        match lang {
+            Lang::Fr => fr::word(self),
+            Lang::En => en::word(self),
         }
     }
 

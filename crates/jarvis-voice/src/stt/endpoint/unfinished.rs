@@ -5,125 +5,40 @@
 //! punctuation mark, finished or not, so a missing full stop says nothing,
 //! and it often leaves « euh » out, so the word before it decides
 //! (`docs/research/stt-bench.md`). A word cut in its middle (« com ») looks
-//! like any other: the core joins what follows it to the request.
+//! like any other: the core joins what follows it to the request. Each
+//! language's words sit in its own module (`fr.rs`, `en.rs`).
+
+mod en;
+mod fr;
+mod word;
 
 use jarvis_protocol::Lang;
-use jarvis_protocol::spoken_name::is_spoken_name;
 
-/// French words that end no request, or hardly ever. A word that often ends
-/// one stays out: « baisse le son », « c'est quand », « tu viens avec ».
-/// « le », « la » and « les » stay in although « ouvre-le » is a request:
-/// [`is_whole_order`] tells it. An elision (« l' », « qu' ») is not listed: any word it cuts is open.
-const FRENCH: &[&str] = &[
-    // Hesitations; Nemotron also writes « euh » as « E ».
-    "euh", "heu", "e", "hum", "hm", "hmm", "ben", "bah", "donc", // Conjunctions.
-    "et", "ou", "mais", "que", "parce", "si", // Articles and determiners.
-    "le", "la", "les", "un", "une", "d'un", "d'une", "qu'un", "qu'une", "des", "du", "au", "aux",
-    "ce", "cet", "cette", "ces", "mon", "ma", "mes", "ta", "tes", "sa", "ses", "notre",
-    "votre", // Prepositions.
-    "de", "à", "jusqu'à", "pour", "dans", "sur", "par", "en", "chez", "vers",
-];
-
-/// English words that end no request, or hardly ever: « turn it on »,
-/// « what is it for », « where is it from » and « what is it made of » are
-/// finished.
-const ENGLISH: &[&str] = &[
-    // Hesitations.
-    "uh", "um", "er", "hm", "hmm", // Conjunctions.
-    "and", "or", "but", "because", "if", // Articles and determiners.
-    "the", "a", "an", "my", "your", "our", "their", // Prepositions.
-    "to",
-];
+#[cfg(test)]
+use self::en::ENGLISH;
+#[cfg(test)]
+use self::fr::{FRENCH, NO_ORDER as FRENCH_NO_ORDER};
 
 /// Whether `text`, in `lang`, stops in the middle of a sentence.
 pub(super) fn is_unfinished(text: &str, lang: Lang) -> bool {
-    // An apostrophe stays in its word: « parle-m'en » ends on « m'en », not
-    // on « en ».
-    let Some(last) = text
-        .split(|c: char| !c.is_alphanumeric() && !is_apostrophe(c))
-        .rfind(|word| word.contains(char::is_alphanumeric))
-    else {
+    let Some(last) = word::last_word(text) else {
         return false;
     };
-    let open = match lang {
-        Lang::Fr if last.ends_with(is_apostrophe) => return true,
-        Lang::Fr => FRENCH,
-        Lang::En => ENGLISH,
-    };
-    let last = last
-        .chars()
-        .map(|c| if is_apostrophe(c) { '\'' } else { c })
-        .flat_map(char::to_lowercase);
-    open.iter().any(|word| last.clone().eq(word.chars()))
+    match lang {
+        Lang::Fr => fr::is_unfinished(last),
+        Lang::En => en::is_unfinished(last),
+    }
 }
-
-/// The words that end as an order's verb does (« ouvre », « éteins »,
-/// « fermez ») and are none, beside those of [`FRENCH`]: « je le… », « tous
-/// les… ».
-const FRENCH_NO_ORDER: &[&str] = &[
-    "je",
-    "elle",
-    "nous",
-    "vous",
-    "ils",
-    "elles",
-    "tous",
-    "toute",
-    "toutes",
-    "entre",
-    "sous",
-    "sans",
-    "après",
-    "pas",
-    "plus",
-    "comme",
-    "alors",
-    "puis",
-    "depuis",
-    "ensuite",
-    "même",
-    "encore",
-    "derrière",
-    "contre",
-];
 
 /// Whether `text`, in `lang`, is an order of one verb and its pronoun
 /// (« ouvre-le », « éteins les »), alone or after an answer to a card
 /// (« oui, supprime le »): it is whole though it ends on a word of the lists.
 /// « Ouvre la… porte », cut here, is joined again by the core.
 pub(super) fn is_whole_order(text: &str, lang: Lang) -> bool {
-    if lang != Lang::Fr {
-        return false;
+    match lang {
+        Lang::Fr => fr::is_whole_order(text),
+        Lang::En => false,
     }
-    let text = text.to_lowercase();
-    let words: Vec<&str> = text
-        .split(|c: char| !c.is_alphanumeric() && !is_apostrophe(c))
-        .filter(|word| !matches!(*word, "" | "euh" | "heu" | "ben" | "bah"))
-        .filter(|word| !is_spoken_name(word))
-        .collect();
-    let mut order = words.as_slice();
-    while let ["je", "confirme", rest @ ..]
-    | [
-        "oui" | "ouais" | "ok" | "okay" | "d'accord" | "d’accord" | "non" | "confirme" | "bon"
-        | "vas" | "allez" | "y" | "bien" | "sûr",
-        rest @ ..,
-    ] = order
-    {
-        order = rest;
-    }
-    let [verb, "le" | "la" | "les"] = order else {
-        return false;
-    };
-    // « J'aime les… » opens on an elision, no order does.
-    verb.ends_with(['e', 's', 'z'])
-        && !verb.contains(is_apostrophe)
-        && !FRENCH.contains(verb)
-        && !FRENCH_NO_ORDER.contains(verb)
-}
-
-/// The typewriter's apostrophe and the typographic one.
-fn is_apostrophe(c: char) -> bool {
-    matches!(c, '\'' | '’')
 }
 
 #[cfg(test)]

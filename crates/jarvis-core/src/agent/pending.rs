@@ -11,12 +11,11 @@ use jarvis_protocol::{
 
 use super::prompt::input_text;
 use crate::direct_command::words;
+mod en;
+mod fr;
+
 use crate::messages;
 use crate::sessions::{cut_unheard, only_loads};
-
-/// The words of a request that leave the wait, as [`words`] folds them: the
-/// user is never held in it.
-const LEAVES: &[&str] = &["stop", "arrete", "arreter", "arretons", "arretez"];
 
 /// The answer a plugin waits for at the start of a turn.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -72,7 +71,7 @@ fn reminder(lang: Lang, question: Option<&str>) -> String {
 fn leaves(request: &str) -> bool {
     words(request)
         .iter()
-        .any(|word| LEAVES.contains(&word.as_str()))
+        .any(|word| fr::LEAVES.contains(&word.as_str()) || en::LEAVES.contains(&word.as_str()))
 }
 
 /// What is awaited when `request` comes after `history`, `owners` naming the
