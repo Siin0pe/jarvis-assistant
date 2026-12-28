@@ -29,3 +29,9 @@ Rules for work on the voice chain: capture, echo cancellation, wake word, recogn
 ## Synthetic speech
 
 - **Check a synthetic clip with a recognizer before generating thousands**: written « Jarvis », the French voices (Coqui CSS10, Supertonic in French) say « J'arrive » or « Jarvi », and Pocket TTS says a lone « Jarvis » too fast to be heard right; spell « Jarvisse » for French, give Pocket two words at least, and check each clip with a recognizer's transcript.
+
+## Voice service and libraries
+
+- **Say a part is ready only when it does its job**: the listening thread loads the recognizer, then opens the microphone, and the voice's start waits for it, so no request said after `ready` is lost. A part that waits like this keeps what comes for it meanwhile (the commands wait on the thread's channel) and reports a load failure as the start's health, never a `failed` sent before it.
+- **Read a library's release notes before porting code written for an older major**: sherpa-onnx 2.0 removed espeak-ng and ignores `data_dir`, so a Piper voice written for 1.13 cannot speak, and its replacement, the `piper-phonemize` crate, is GPL-3.0-or-later, refused by `deny.toml`.
+- **Zip the shorter side first when it decides how many items are used**: `Iterator::zip` pulls its left side before its right, so `frames.zip(samples)` takes one more output frame than there are samples and skips it; the loudspeaker ring zips its samples first.

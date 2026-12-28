@@ -1,16 +1,6 @@
 # Numbers and the reference machine
 
-The values set by the specification and the project, and how a measure is judged. Part of the rules of [AGENTS.md](../../AGENTS.md).
-
-## Rules about numbers
-
-- **Jarvis must run on the i5-3470, and is judged on larger machines**: a latency of the spec (ENF-01, §6.1, §6.2) measured on the i5 is reported as an estimate, never as a pass or a failure; what the i5 must show is that the voice stays usable under load. The recognizer's own delay there is in [stt-bench.md](../research/stt-bench.md).
-- **Use the spec's numbers, never your own.** If you write a timeout, a budget or a latency in code or docs, it must match the table below. If a value is missing there, ask, with a published default as the proposal and its source.
-- **Measure a voice's intelligibility before trusting its speed**: a faster synthesis setting can lose words (fewer denoising steps keep the first sound early and raise the word error rate, [s2-voice-chain.md](../research/s2-voice-chain.md)); transcribe the bench's WAV files with the recognizer bench. Measure under load with the voice's priority too, and with the setting the product applies, each system's real setting against a load at nice 0: `--load-nice 10` runs the load below the bench, a CFS weight ratio of about 9 to 1, which is not Windows' `THREAD_PRIORITY_ABOVE_NORMAL`; a Linux thread at nice -1 gets about 1.25 to 1, an ordinary user cannot go below nice 0 without `CAP_SYS_NICE`, `RLIMIT_NICE` or rtkit, and autogroup confines nice to one session.
-- **Measure a speed-up at rest, under the bench lock, before keeping it**: a gain measured while other builds run, or a test comparing two wall times, passes or fails with the load. Run heavy model tests one at a time (a nextest `test-group`).
-- **A compile-time feature is not the machine's**: `cfg!(target_feature = "avx2")` is false in every default `x86-64` build, whatever the processor. The choice of Pocket TTS's int8 weights reads the processor at run time too, and requires FMA as xn's kernels do; a test injects the features rather than reading the machine. Never build for the native CPU of a machine with AVX but no AVX2: the i5-3470 dies of `Illegal instruction` in int8.
-- **Size a buffer that is read back from everything that can sit in it**: the speech detector's history holds the audio before speech, the longest speech, the silence that ends it and the microphone ring read after it (the « Voice buffers » row), or a long request is lost.
-- **Size a ring a busy thread fills from that thread's longest stall measured under load with the whole chain**, not from one step's cost: the listening thread falls seconds behind while the voice speaks, and a ring of one recognizer chunk drops requests ([voice-chain-synthetic.md](../research/voice-chain-synthetic.md)).
+The values set by the specification and the project. Part of the rules of [AGENTS.md](../../AGENTS.md).
 
 ## Numbers from the specification
 
@@ -18,7 +8,7 @@ A value is **confirmed** when the specification or the project sets it, **propos
 
 | What | Value | Source | Status |
 |---|---|---|---|
-| First word heard | < 1.5 s median, < 3 s 90th percentile; not judged on the i5-3470 reference machine, where a measure is an estimate for larger machines | ENF-01; the reference machine's rule above | confirmed |
+| First word heard | < 1.5 s median, < 3 s 90th percentile; not judged on the i5-3470 reference machine, where a measure is an estimate for larger machines | ENF-01; the reference machine's rule in [docs/AGENTS.md](../AGENTS.md) | confirmed |
 | Idle resources | GPU < 2 %, CPU < 3 % | ENF-02 | confirmed |
 | Turn interruption (barge-in, "stop") | < 200 ms | §6.2 | confirmed |
 | Speech stops after `tts.stop()` or barge-in | < 100 ms | §6.1 | confirmed |

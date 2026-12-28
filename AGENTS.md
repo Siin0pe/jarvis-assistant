@@ -54,23 +54,28 @@ Every rule is written once, in the file of its zone or theme. Open the file for 
 
 | You touch… | Read |
 |---|---|
-| Any code | [Code rules and module layout](docs/rules/code.md) |
-| Any task: a ticket, a pull request, a proposal, a review of your own diff | [How an agent works](docs/rules/agent-work.md) |
-| A lock, a queue, a task, a timeout, a cancellation | [Concurrency and cancellation](docs/rules/concurrency.md) |
-| A test, a fake, a measure | [Tests](docs/rules/tests.md) |
-| Input from the model, the webview, a file or a plugin; a permission; a path | [Security and untrusted input](docs/rules/security.md) |
-| A stored value, a default, a file the user edits | [Stored data, defaults and files](docs/rules/data-and-config.md) |
-| CI, a lint, a dependency, a doc, a commit | [Checks, CI, dependencies, documentation](docs/rules/build-and-docs.md) |
-| A duration, a threshold, a size, a speed | [Numbers and the reference machine](docs/rules/numbers.md) |
-| The HUD (Svelte, TypeScript), Tauri, the window, the tray | [crates/jarvis-shell/AGENTS.md](crates/jarvis-shell/AGENTS.md) |
-| The voice chain (capture, AEC, wake word, recognition, synthesis) | [crates/jarvis-voice/AGENTS.md](crates/jarvis-voice/AGENTS.md) |
-| The core (orchestrator, listening, events, permissions, agent loop) | [crates/jarvis-core/AGENTS.md](crates/jarvis-core/AGENTS.md) |
-| The model server | [crates/jarvis-model/AGENTS.md](crates/jarvis-model/AGENTS.md) |
-| Installed models, `models.lock` | [crates/jarvis-models/AGENTS.md](crates/jarvis-models/AGENTS.md) |
-| Storage (SQLite, FTS5, files of the configuration) | [crates/jarvis-storage/AGENTS.md](crates/jarvis-storage/AGENTS.md) |
-| Child processes | [crates/jarvis-process/AGENTS.md](crates/jarvis-process/AGENTS.md) |
-| The bench | [crates/jarvis-bench/AGENTS.md](crates/jarvis-bench/AGENTS.md) |
+| Code | [code.md](docs/rules/code.md) |
+| Any task, PR, review | [agent-work.md](docs/rules/agent-work.md) |
+| Lock, queue, timeout, cancel | [concurrency.md](docs/rules/concurrency.md) |
+| Test, fake, measure | [tests.md](docs/rules/tests.md) |
+| Untrusted input, permission, path | [security.md](docs/rules/security.md) |
+| CI, lint, native, release, exceptions | [.github/AGENTS.md](.github/AGENTS.md) |
+| Dependency | [dependencies.md](docs/rules/dependencies.md) |
+| ADR, doc, number | [docs/AGENTS.md](docs/AGENTS.md) |
+| Duration, threshold, size, speed | [numbers.md](docs/rules/numbers.md) |
+| Protocol types, bindings | [protocol/AGENTS.md](crates/jarvis-protocol/AGENTS.md) |
+| Shell common | [shell/AGENTS.md](crates/jarvis-shell/AGENTS.md) |
+| HUD (Svelte, TypeScript) | [shell/src/AGENTS.md](crates/jarvis-shell/src/AGENTS.md) |
+| Tauri shell (windows, tray, shortcuts, updates) | [shell/src-tauri/AGENTS.md](crates/jarvis-shell/src-tauri/AGENTS.md) |
+| Voice chain | [jarvis-voice/AGENTS.md](crates/jarvis-voice/AGENTS.md) |
+| Core | [jarvis-core/AGENTS.md](crates/jarvis-core/AGENTS.md) |
+| Model server | [jarvis-model/AGENTS.md](crates/jarvis-model/AGENTS.md) |
+| Installed models | [jarvis-models/AGENTS.md](crates/jarvis-models/AGENTS.md) |
+| Storage, SQLite, config | [jarvis-storage/AGENTS.md](crates/jarvis-storage/AGENTS.md) |
+| Child processes | [jarvis-process/AGENTS.md](crates/jarvis-process/AGENTS.md) |
+| Bench | [jarvis-bench/AGENTS.md](crates/jarvis-bench/AGENTS.md) |
 | Plugins and MCP servers | [plugins/AGENTS.md](plugins/AGENTS.md) |
+| Plugin host | [jarvis-plugins/AGENTS.md](crates/jarvis-plugins/AGENTS.md) |
 
 The design of each part is in [docs/architecture.md](docs/architecture.md), an index of one file per part.
 
@@ -81,7 +86,7 @@ A rule says what to do and why it holds, in the present tense, and names the cod
 When a change teaches something (a bug fixed, a review correction, an approach that does not work, a crate default or a lint that behaves unexpectedly), keep the lesson in the same change, in this order:
 
 1. a type that cannot hold the wrong value, a lint or a check, so a tool refuses the mistake;
-2. otherwise a rule in the zone's `AGENTS.md` when it concerns one zone, or in the theme file of what it protects when several zones share it: a lock → [concurrency.md](docs/rules/concurrency.md); a test → [tests.md](docs/rules/tests.md); untrusted input → [security.md](docs/rules/security.md); a stored value → [data-and-config.md](docs/rules/data-and-config.md); CI, a lint, a dependency, a doc → [build-and-docs.md](docs/rules/build-and-docs.md); code layout → [code.md](docs/rules/code.md); a value → [numbers.md](docs/rules/numbers.md). Search the files for the rule before writing it, and merge into the rule of its family when one exists instead of adding a case that produced it;
+2. otherwise a rule in the zone's `AGENTS.md` when it concerns one zone, or in the theme file of what it protects when several zones share it: a lock → [concurrency.md](docs/rules/concurrency.md); a test → [tests.md](docs/rules/tests.md); untrusted input → [security.md](docs/rules/security.md); a stored value → [jarvis-storage/AGENTS.md](crates/jarvis-storage/AGENTS.md); CI, a lint, a native library, a release → [.github/AGENTS.md](.github/AGENTS.md); a dependency → [dependencies.md](docs/rules/dependencies.md); an ADR or a doc → [docs/AGENTS.md](docs/AGENTS.md); code layout → [code.md](docs/rules/code.md); a value → [numbers.md](docs/rules/numbers.md). Search the files for the rule before writing it, and merge into the rule of its family when one exists instead of adding a case that produced it;
 3. a longer pattern goes in [docs/code-examples.md](docs/code-examples.md), as right code, or as wrong code labelled as wrong with the hazard it carries.
 
 `node .github/scripts/check-agent-docs.mjs` fails on a rule title written twice, a rule file past its byte ceiling, a missing or non-importing `CLAUDE.md` pair, or a broken link or reference to a heading or a rule title.

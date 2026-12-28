@@ -1,15 +1,6 @@
 # Security and untrusted input
 
-Checks that fail closed, paths, permissions, parsers and what a model or a webview may send. Part of the rules of [AGENTS.md](../../AGENTS.md).
-
-## Permissions
-
-- **A permission is a tool's, never one value's** (`PermissionRule` holds a tool and an effect, [ADR-0161](../decisions/ADR-0161-permissions-on-whole-tools-only.md)). A path in a protected folder is asked every time, in every mode, for that access only (no « always »); Jarvis's data folder and the folders the user forbids are refused with no question; for a tool that is not read-only, a folder that holds one of these is judged as that folder is, so deleting the home folder asks for `.ssh` ([ADR-0054](../decisions/ADR-0054-parents-of-guarded-folders.md)); a system command is never allowed for good ([ADR-0028](../decisions/ADR-0028-protected-folders-asked.md)).
-- **Check what « always » adds for a new tool that has no reason to confirm**: `always_allow` keeps a rule for the whole tool then, whatever `alwaysAllowBy` says, so one « toujours » on a theme change would allow every `settings.set`.
-- **A tool that writes several files takes one path argument and derives the others in the same folder, without replacing a file the card does not name**: the gate canonicalizes only the declared paths and applies the protected folders to them, so a file derived elsewhere, or a path argument left out of `paths`, would be written unchecked. `study.write_exercises` writes the exercises and builds the correction's path from theirs (`<name>-corrige.<extension>`), written first with a create that never replaces (`output::write_new`), so an existing correction refuses the call.
-- **An argument the gate must check is a path and nothing else**: an argument that takes « a window name or a full path » cannot be declared in a manifest's `paths`, and the gate would turn a name into a path. A tool that opens a file by path has its own `path` argument, declared in `paths` (ADR-0065).
-- **A setting that keeps the microphone open or takes away a way to stop is asked on a card when the model changes it** ([ADR-0055](../decisions/ADR-0055-listening-settings-asked.md), [ADR-0159](../decisions/ADR-0159-no-ceiling-on-listening-delays.md)): the listening delays and the stop shortcut are never changed by a notice alone, and five minutes without an exchange still close the conversation and stop listening ([ADR-0083](../decisions/ADR-0083-rest-and-pause-on-request.md)).
-- **Never make the model judge whether a step is safe, as a defense**: the text that steers it toward an action steers the judgment too (indirect prompt injection). The core flags what it knows for sure: the card names the tools whose results, text from outside, the model read earlier in the turn (`ToolPlan::untrusted_sources`, `ToolPolicy::untrusted_output`, a tool with no manifest counted as untrusted, [ADR-0030](../decisions/ADR-0030-untrusted-sources-on-the-card.md)).
+Checks that fail closed, parsers and what a model or a webview may send. Part of the rules of [AGENTS.md](../../AGENTS.md).
 
 ## Checks that fail closed
 
@@ -17,10 +8,6 @@ Checks that fail closed, paths, permissions, parsers and what a model or a webvi
 - **Never make up a permissive default for something a security check knows nothing about**: missing information refuses. A tool its manifest leaves out gets no policy and never runs, and so does a name under the core's plugin that is no `CoreToolName` (`core_policy`, [ADR-0053](../decisions/ADR-0053-undescribed-tools-refused.md)).
 - **Refuse a declaration nothing acts on**: a manifest that names a hook nothing calls is refused (`ManifestError::HooksNotCalled`, ADR-0062), since such a plugin would load and never be told of a turn. A protocol command no service handles is the same dead weight: the core's router answers `unknown_command`; check the route, not only the declaration.
 - **Check a request before any side effect it causes**: validate, then act, so a mistyped profile name in `profile.select` never ends the running turn. Call a command's own method only after reading what else it does: `profile.select` stops the voice and the running turn, which would cut Jarvis's own answer when the model asks for the switch.
-
-## Paths
-
-- **Compare a path with a protected folder by the Unicode canonical caseless match** (`caseless`): Windows and macOS ignore case, and `soft-canonicalize` keeps the given case for a path to create, existing folders included, so `.SSH\authorized_keys` must match a protected `.ssh`; macOS also takes an accent composed or not (NFC, NFD) for one name, which `unicase` tells apart. A containment crate built for a jail (`strict-path`) compares case-sensitively, safe for « stay inside », unsafe for « keep out »: read its check before reusing it for a deny list.
 
 ## Parsing untrusted input
 
