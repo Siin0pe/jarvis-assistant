@@ -80,8 +80,9 @@ fn attachments(message: &Message<'_>, cut: bool) -> Vec<Attachment> {
 
 /// The decoded length of `part` from the bytes read. When a multipart mail is
 /// cut before a closing boundary, `mail-parser` falls back to keeping the raw
-/// encoded bytes of that part and sets `is_encoding_problem`: count the
-/// decoded bytes of that prefix so the lower bound never exceeds the real size.
+/// encoded bytes of that part, decoded as a lossy string, and sets
+/// `is_encoding_problem`: count the decoded bytes of that prefix so the lower
+/// bound never exceeds the real size.
 fn decoded_len(part: &MessagePart<'_>) -> usize {
     if !part.is_encoding_problem {
         return part.len();
@@ -97,31 +98,56 @@ fn decoded_len(part: &MessagePart<'_>) -> usize {
     } else if encoding.is_some_and(|name| name.eq_ignore_ascii_case("quoted-printable")) {
         quoted_printable_len(part.contents())
     } else {
-        part.len()
+        // The part's body is a lossy string after the cut (one invalid byte
+        // can grow to three), so its byte count overstates the size; the raw
+        // offset range is the lower bound.
+        usize::try_from(part.offset_end.saturating_sub(part.offset_body)).unwrap_or(usize::MAX)
     }
 }
 
-/// The decoded byte count of a quoted-printable prefix.
+/// The decoded byte count of a quoted-printable prefix, never more than the
+/// decoder emits: trailing whitespace before a line break is dropped, and a
+/// malformed or cut escape ends the count.
 fn quoted_printable_len(raw: &[u8]) -> usize {
     let mut count = 0;
+    let mut pending_spaces = 0;
     let mut index = 0;
-    while index < raw.len() {
-        if raw[index] == b'=' {
-            if raw.get(index + 1) == Some(&b'\r') && raw.get(index + 2) == Some(&b'\n') {
-                index += 3;
-            } else if raw.get(index + 1) == Some(&b'\n') {
-                index += 2;
-            } else if raw.get(index + 1).is_some_and(u8::is_ascii_hexdigit)
-                && raw.get(index + 2).is_some_and(u8::is_ascii_hexdigit)
-            {
-                count += 1;
-                index += 3;
-            } else {
+    while let Some(&byte) = raw.get(index) {
+        match byte {
+            b'=' => {
+                if raw.get(index + 1) == Some(&b'\r') && raw.get(index + 2) == Some(&b'\n') {
+                    index += 3;
+                } else if raw.get(index + 1) == Some(&b'\n') {
+                    index += 2;
+                } else if raw.get(index + 1).is_some_and(u8::is_ascii_hexdigit)
+                    && raw.get(index + 2).is_some_and(u8::is_ascii_hexdigit)
+                {
+                    count += 1 + pending_spaces;
+                    pending_spaces = 0;
+                    index += 3;
+                } else {
+                    break;
+                }
+            }
+            b' ' | b'\t' => {
+                pending_spaces += 1;
                 index += 1;
             }
-        } else {
-            count += 1;
-            index += 1;
+            b'\r' => index += 1,
+            b'\n' => {
+                count += if index > 0 && raw[index - 1] == b'\r' {
+                    2
+                } else {
+                    1
+                };
+                pending_spaces = 0;
+                index += 1;
+            }
+            _ => {
+                count += 1 + pending_spaces;
+                pending_spaces = 0;
+                index += 1;
+            }
         }
     }
     count
@@ -337,5 +363,45 @@ D'accord pour jeudi =C3=A0 10 h.\r\n";
             "decoded prefix size expected around 196 KiB, got {}",
             mail.attachments[1].bytes
         );
+    }
+
+    #[test]
+    fn a_mail_cut_inside_a_binary_attachment_reports_a_lower_bound() {
+        let mut raw = b"From: a@example.org\r\n\
+                        Subject: Binaire\r\n\
+                        MIME-Version: 1.0\r\n\
+                        Content-Type: multipart/mixed; boundary=\"mix\"\r\n\
+                        \r\n\
+                        --mix\r\n\
+                        Content-Type: text/plain; charset=utf-8\r\n\
+                        \r\n\
+                        Bonjour.\r\n\
+                        --mix\r\n\
+                        Content-Type: application/octet-stream; name=\"photo.bin\"\r\n\
+                        Content-Disposition: attachment; filename=\"photo.bin\"\r\n\
+                        Content-Transfer-Encoding: 8bit\r\n\
+                        \r\n"
+            .to_vec();
+        raw.extend(vec![0xFF_u8; 300_000]);
+        raw.extend_from_slice(b"\r\n--mix--\r\n");
+        let mail = read("INBOX", 4, false, &raw[..MAIL_BYTES], true);
+        assert!(mail.cut);
+        assert_eq!(mail.attachments.len(), 1, "{:?}", mail.attachments);
+        let attachment = &mail.attachments[0];
+        assert_eq!(attachment.name.as_deref(), Some("photo.bin"));
+        assert!(attachment.cut);
+        assert!(
+            attachment.bytes <= MAIL_BYTES,
+            "decoded lower bound overstated: {}",
+            attachment.bytes
+        );
+        assert!(attachment.bytes > 250_000, "got {}", attachment.bytes);
+    }
+
+    #[test]
+    fn quoted_printable_size_never_counts_dropped_whitespace_or_cut_escapes() {
+        assert_eq!(quoted_printable_len(b"abc   \n=41"), 5);
+        assert_eq!(quoted_printable_len(b"soft=\r\nbreak"), 9);
+        assert_eq!(quoted_printable_len(b"cut=A"), 3);
     }
 }
