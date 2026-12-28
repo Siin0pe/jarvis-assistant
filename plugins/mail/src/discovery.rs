@@ -179,7 +179,8 @@ fn parse(xml: &str) -> Option<Proposal> {
                             .attributes()
                             .filter_map(Result::ok)
                             .find(|attribute| attribute.key.as_ref() == "type")
-                            .map_or_else(String::new, |attribute| attribute.value.to_string());
+                            .map(|attribute| attribute.value.as_ref().to_owned())
+                            .unwrap_or_default();
                         current = Some(Candidate::new(outgoing, kind));
                     }
                     field @ ("hostname" | "port" | "socketType" | "authentication") => {
@@ -321,7 +322,7 @@ mod tests {
         let proposal = parse(&oauth_only).unwrap();
         assert_eq!(proposal.imap, None);
         assert_eq!(proposal.smtp, None);
-        assert_eq!(proposal.to_string(), "");
+        assert!(proposal.to_string().is_empty());
 
         let plain_smtp = CONFIG.replace(
             "<socketType>STARTTLS</socketType>",
@@ -361,8 +362,8 @@ mod tests {
                     .unwrap_or_default()
                     .to_owned();
                 seen.lock().push(path);
-                let _ = stream.write_all(&answer);
-                let _ = stream.flush();
+                drop(stream.write_all(&answer));
+                drop(stream.flush());
             }
         });
         (format!("http://{address}"), paths)
@@ -390,6 +391,16 @@ mod tests {
     async fn a_oversized_or_redirected_response_or_one_out_of_reach_proposes_nothing() {
         let too_large = format!("<x>{}</x>", "a".repeat(AUTOCONFIG_BYTES));
         let (base, _) = local_http(response("200 OK", "text/xml", &too_large));
+        assert_eq!(Thunderbird::at(base).servers("example.org").await, None);
+
+        let padding = "a".repeat(AUTOCONFIG_BYTES);
+        let chunked_body = format!("{CONFIG}<!--{padding}-->");
+        let chunked = format!(
+            "HTTP/1.1 200 OK\r\nContent-Type: text/xml\r\nTransfer-Encoding: chunked\r\n\
+             Connection: close\r\n\r\n{:x}\r\n{chunked_body}\r\n0\r\n\r\n",
+            chunked_body.len()
+        );
+        let (base, _) = local_http(chunked.into_bytes());
         assert_eq!(Thunderbird::at(base).servers("example.org").await, None);
 
         let redirect = b"HTTP/1.1 302 Found\r\nLocation: http://127.0.0.1:1/elsewhere\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".to_vec();
