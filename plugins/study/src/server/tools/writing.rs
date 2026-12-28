@@ -184,7 +184,7 @@ fn open() -> serde_json::Value {
 fn language() -> serde_json::Value {
     serde_json::json!({
         "type": "string",
-        "enum": Lang::ALL.map(Lang::code),
+        "enum": Lang::ALL.map(|lang| lang.code()),
         "description": "The language of the titles the plugin adds: the user's."
     })
 }
