@@ -92,6 +92,9 @@ known-folders.workspace = true
 # dates need.
 wmi = { version = "0.18", default-features = false }
 rfd = { version = "0.18", default-features = false }
+# The user's interface language, for a start failure before `config.toml`
+# can be read (JAR-754).
+sys-locale = "0.3"
 
 [target.'cfg(any(windows, target_os = "linux"))'.dependencies]
 # The graphics card's memory and load (JAR-166): NVML is loaded from the

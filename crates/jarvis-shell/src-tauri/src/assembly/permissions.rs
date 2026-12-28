@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use anyhow::Context as _;
 use jarvis_core::{Delivery, EventBus, ObjectReader, OwnFolders, PermissionGate, ToolRegistry};
-use jarvis_protocol::{Lang, NoticeLevel, PermissionSettings};
+use jarvis_protocol::{Catalogues, Lang, NoticeLevel, PermissionSettings};
 use jarvis_storage::{ConfigPermissions, DataDir, ValueRules, load_permissions};
 
 use crate::builtin_plugins::PluginSources;
@@ -25,6 +25,7 @@ pub(super) fn permission_gate(
     plugins: &PluginSources,
     bus: &EventBus,
     registry: &Arc<ToolRegistry>,
+    catalogues: &Catalogues,
     language: Lang,
 ) -> anyhow::Result<PermissionGate> {
     let file = data.permissions_file();
@@ -69,8 +70,12 @@ pub(super) fn permission_gate(
             file.display()
         )
     })?;
-    if let Some(notice) = texts::value_rules(language, &value_rules) {
-        bus.notify(NoticeLevel::Warning, notice, Delivery::Shown);
+    match texts::value_rules(catalogues, language, &value_rules) {
+        Ok(Some(notice)) => bus.notify(NoticeLevel::Warning, notice, Delivery::Shown),
+        Ok(None) => {}
+        Err(err) => {
+            tracing::error!(error = %err, "the value rules notice cannot be written");
+        }
     }
     Ok(gate)
 }
@@ -78,46 +83,44 @@ pub(super) fn permission_gate(
 mod texts {
     use std::collections::BTreeSet;
 
-    use jarvis_protocol::Lang;
+    use jarvis_protocol::{CatalogueError, Catalogues, Lang, MessageArgs};
     use jarvis_storage::ValueRules;
 
     /// The notice on the rules on one value the file still holds, naming the
     /// tools alone; `None` when it holds none.
-    pub(super) fn value_rules(lang: Lang, rules: &ValueRules) -> Option<String> {
+    ///
+    /// # Errors
+    ///
+    /// [`CatalogueError`] when a message is missing or cannot be formatted.
+    pub(super) fn value_rules(
+        catalogues: &Catalogues,
+        lang: Lang,
+        rules: &ValueRules,
+    ) -> Result<Option<String>, CatalogueError> {
         let ValueRules { blocked, ignored } = rules;
         if blocked.is_empty() && ignored.is_empty() {
-            return None;
+            return Ok(None);
         }
-        let (intro, blocked_title, ignored_title, fix) = match lang {
-            Lang::Fr => (
-                "Je ne lis plus les règles sur une valeur.",
-                "Outils bloqués : ",
-                "Autorisations oubliées : ",
-                "Règle-les dans Fonctions ; un outil absent de cette page se corrige dans \
-                 permissions.toml, Jarvis fermé.",
-            ),
-            Lang::En => (
-                "I no longer read rules on a value.",
-                "Blocked tools: ",
-                "Forgotten permissions: ",
-                "Set them in Fonctions; a tool missing from that page is corrected in \
-                 permissions.toml, with Jarvis closed.",
-            ),
-        };
-        let sentence = |title: &str, tools: &BTreeSet<String>| {
-            (!tools.is_empty()).then(|| {
+        let mut said =
+            vec![catalogues.format(lang, "permission-value-rules-intro", &MessageArgs::new())?];
+        let sentence =
+            |id: &str, tools: &BTreeSet<String>| -> Result<Option<String>, CatalogueError> {
+                if tools.is_empty() {
+                    return Ok(None);
+                }
                 let names: Vec<&str> = tools.iter().map(String::as_str).collect();
-                format!("{title}{}.", names.join(", "))
-            })
-        };
-        let sentences = [
-            Some(intro.to_owned()),
-            sentence(blocked_title, blocked),
-            sentence(ignored_title, ignored),
-            Some(fix.to_owned()),
-        ];
-        let said: Vec<String> = sentences.into_iter().flatten().collect();
-        Some(said.join(" "))
+                let names = names.join(", ");
+                let args = MessageArgs::new().text("tools", &names);
+                catalogues.format(lang, id, &args).map(Some)
+            };
+        if let Some(sentence) = sentence("permission-value-rules-blocked", blocked)? {
+            said.push(sentence);
+        }
+        if let Some(sentence) = sentence("permission-value-rules-ignored", ignored)? {
+            said.push(sentence);
+        }
+        said.push(catalogues.format(lang, "permission-value-rules-fix", &MessageArgs::new())?);
+        Ok(Some(said.join(" ")))
     }
 }
 
@@ -147,25 +150,43 @@ mod tests {
 
     #[test]
     fn the_notice_names_the_tools_and_leaves_out_an_empty_list() {
+        let catalogues = crate::i18n::catalogues().unwrap();
         let tools = |names: &[&str]| names.iter().map(|&name| name.to_owned()).collect();
-        assert_eq!(texts::value_rules(Lang::Fr, &ValueRules::default()), None);
+        assert_eq!(
+            texts::value_rules(&catalogues, Lang::Fr, &ValueRules::default()).unwrap(),
+            None
+        );
         let both = ValueRules {
             blocked: tools(&["files.delete", "mail.send"]),
             ignored: tools(&["files.write"]),
         };
         assert_eq!(
-            texts::value_rules(Lang::Fr, &both).as_deref(),
+            texts::value_rules(&catalogues, Lang::Fr, &both)
+                .unwrap()
+                .as_deref(),
             Some(
                 "Je ne lis plus les règles sur une valeur. Outils bloqués : files.delete, \
                  mail.send. Autorisations oubliées : files.write. Règle-les dans Fonctions ; un \
                  outil absent de cette page se corrige dans permissions.toml, Jarvis fermé."
             )
         );
+        assert_eq!(
+            texts::value_rules(&catalogues, Lang::En, &both)
+                .unwrap()
+                .as_deref(),
+            Some(
+                "I no longer read rules on a value. Blocked tools: files.delete, mail.send. \
+                 Forgotten permissions: files.write. Set them in Fonctions; a tool missing from \
+                 that page is corrected in permissions.toml, with Jarvis closed."
+            )
+        );
         let blocked_only = ValueRules {
             ignored: tools(&[]),
             ..both
         };
-        let said = texts::value_rules(Lang::En, &blocked_only).unwrap();
+        let said = texts::value_rules(&catalogues, Lang::En, &blocked_only)
+            .unwrap()
+            .unwrap();
         assert!(
             said.contains("Blocked tools: files.delete, mail.send."),
             "{said}"

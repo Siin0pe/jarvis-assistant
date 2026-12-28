@@ -201,7 +201,7 @@ mod tests {
     use super::*;
     use jarvis_core::EventBus;
     use jarvis_protocol::mock::MockSettingsStore;
-    use jarvis_protocol::{Lang, ShortcutAction, ShortcutState, Shortcuts};
+    use jarvis_protocol::{ShortcutAction, ShortcutState, Shortcuts};
     use jarvis_storage::logs::{LOG_FILES_KEPT, LogFiles};
     use parking_lot::Mutex;
 
@@ -242,7 +242,7 @@ mod tests {
                 anyhow::bail!("a Wayland session")
             },
             &Shortcuts::default(),
-            Lang::Fr,
+            Arc::new(crate::i18n::catalogues().unwrap()),
             Arc::new(|_| {}),
             Arc::new(MockSettingsStore::new(true)),
             Arc::new(|_, _| {}),

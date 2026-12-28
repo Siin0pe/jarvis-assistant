@@ -69,8 +69,9 @@ commands (ADR-0005), and the shell holds no business logic.
   the main window hide it instead of quitting.
 - The menu's views reach the HUD as a spoken `ui.show` does, so a view opened from the tray and one
   asked aloud cannot drift apart; a `ui.show` is a last value the HUD follows once per event.
-- The menu's language is the answers' language at start (`CoreSettings::language`), as the
-  shortcuts' notices; a change in the settings shows at the next start.
+- The menu's and the tooltip's language is the answers' language in use
+  (`CoreSettings::language`): they follow `settings.changed` without a restart, and a
+  shortcut's notice is written in the language in use when it is shown (JAR-754).
 - On Linux without an AppIndicator host (a bare X server), the icon exists but nothing displays
   it: the captures of JAR-186 run under Xvfb with a tray host.
 

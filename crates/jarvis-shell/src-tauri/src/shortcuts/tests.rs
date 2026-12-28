@@ -4,7 +4,9 @@ use std::io;
 use std::sync::{Arc, LazyLock};
 
 use anyhow::bail;
-use jarvis_protocol::{EventEnvelope, Notice, ShortcutState, mock::MockSettingsStore};
+use jarvis_protocol::{
+    CoreSettings, EventEnvelope, Lang, Notice, ShortcutState, mock::MockSettingsStore,
+};
 use tokio::sync::broadcast;
 use tracing::Dispatch;
 use tracing::dispatcher::DefaultGuard;
@@ -13,6 +15,10 @@ use tracing_subscriber::fmt::MakeWriter;
 
 use super::fake::{FakeKeys, recording};
 use super::*;
+
+fn catalogues() -> Arc<Catalogues> {
+    Arc::new(crate::i18n::catalogues().unwrap())
+}
 
 struct Started {
     keys: Arc<FakeKeys>,
@@ -47,7 +53,7 @@ fn start_with(keys: Arc<FakeKeys>, shortcuts: &Shortcuts) -> Started {
     let service = ShortcutService::start(
         move || Ok(opened),
         shortcuts,
-        Lang::Fr,
+        catalogues(),
         sink,
         Arc::clone(&store) as Arc<dyn SettingsStore>,
         changed,
@@ -179,7 +185,7 @@ fn shortcuts_that_cannot_open_do_not_stop_the_start() {
     let service = ShortcutService::start(
         || -> anyhow::Result<Arc<FakeKeys>> { bail!("a Wayland session") },
         &Shortcuts::default(),
-        Lang::Fr,
+        catalogues(),
         sink,
         Arc::new(MockSettingsStore::new(true)),
         telling().0,
@@ -276,6 +282,34 @@ async fn a_failed_record_keeps_the_change_and_says_so() {
     let notices = notices(&drain(&mut started.events));
     assert_eq!(notices.len(), 1);
     assert!(notices[0].text.contains("Alt + S"), "{}", notices[0].text);
+}
+
+#[tokio::test]
+async fn a_notice_follows_the_language_in_use() {
+    let mut started = start_with(FakeKeys::new(), &Shortcuts::default());
+    started.service.bus.publish(
+        None,
+        Event::SettingsChanged {
+            settings: CoreSettings {
+                language: Lang::En,
+                ..CoreSettings::default()
+            },
+        },
+    );
+    drain(&mut started.events);
+    started.store.fail_save(true);
+    let outcome = started
+        .service
+        .set(ShortcutAction::Stop, "Alt+KeyS".into())
+        .await;
+    assert_eq!(outcome, CommandOutcome::Accepted);
+    let notices = notices(&drain(&mut started.events));
+    assert_eq!(notices.len(), 1);
+    assert!(
+        notices[0].text.contains("The shortcut Alt + S works"),
+        "{}",
+        notices[0].text
+    );
 }
 
 #[test]
