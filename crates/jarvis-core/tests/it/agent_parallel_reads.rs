@@ -710,7 +710,7 @@ async fn manifest_access_decides_parallelism_not_tool_name_and_core_tools_stay_a
             ("files.search", "{}"),
             ("mail.read", "{}"),
             ("agenda.list", "{}"),
-            ("ui.show", r#"{"view":"fullscreen"}"#),
+            ("ui.show", r#"{"view":"large"}"#),
             ("files.apply", "{}"),
         ]),
         says(&["Tout est fait."]),

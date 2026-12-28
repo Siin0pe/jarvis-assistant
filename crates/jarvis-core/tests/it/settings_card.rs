@@ -79,34 +79,26 @@ async fn a_setting_the_user_asks_about_is_named_in_its_sentence_and_offers_no_al
 }
 
 #[tokio::test]
-async fn a_view_asked_for_as_a_display_mode_is_worded_as_what_it_does() {
-    for (lang, value, summary, announcement) in [
+async fn a_display_mode_card_words_the_mode_in_both_languages() {
+    for (lang, summary, announcement) in [
         (
             Lang::Fr,
-            "\"orb\"",
-            "Afficher l'orbe",
-            "Je vais afficher l'orbe, je le fais ?",
-        ),
-        (
-            Lang::Fr,
-            "\"maximized\"",
-            "Afficher la grande fenêtre",
-            "Je vais afficher la grande fenêtre, je le fais ?",
+            "Changer un réglage, mode d'affichage : plein écran fenêtré (avant : plein écran)",
+            "Je vais passer le réglage mode d'affichage à plein écran fenêtré, je le fais ?",
         ),
         (
             Lang::En,
-            "\"orb\"",
-            "Show the orb",
-            "I will show the orb, shall I?",
-        ),
-        (
-            Lang::En,
-            "\"maximized\"",
-            "Show the large window",
-            "I will show the large window, shall I?",
+            "Change a setting, display mode: borderless window (before: full screen)",
+            "I will set the display mode to borderless window, shall I?",
         ),
     ] {
-        let plan = card(lang, asking(&["settings.set"]), "displayMode", value).await;
+        let plan = card(
+            lang,
+            asking(&["settings.set"]),
+            "displayMode",
+            "\"borderless\"",
+        )
+        .await;
         assert_eq!(plan.calls[0].summary, summary);
         assert_eq!(plan.calls[0].call.summary.as_deref(), Some(summary));
         assert_eq!(plan.announcement, announcement);

@@ -13,7 +13,7 @@ use std::sync::{Arc, OnceLock, Weak};
 
 use async_trait::async_trait;
 use jarvis_protocol::{
-    Appearance, CORE_PLUGIN, CommandError, CoreSettings, CoreToolName, DisplayMode, HudView, Lang,
+    Appearance, CORE_PLUGIN, CommandError, CoreSettings, CoreToolName, DisplayMode, Lang,
     ModelProfileId, SettingsError, ShortcutAction, ToolCall, ToolCallId, ToolSpec, TurnId,
 };
 use serde::Deserialize;
@@ -23,7 +23,7 @@ use tracing::Instrument;
 mod table;
 pub(crate) mod wording;
 
-pub(crate) use table::{DISPLAY_MODE, MINIMAL_VIEW, SETTINGS, Setting, Target};
+pub(crate) use table::{DISPLAY_MODE, SETTINGS, Setting, Target};
 
 /// Name of the core tool that reads the settings.
 pub(crate) const SETTINGS_GET: &str = CoreToolName::SettingsGet.as_str();
@@ -37,8 +37,7 @@ pub(crate) struct Change {
     pub(crate) setting: &'static Setting,
     /// What it becomes.
     pub(crate) value: NewValue,
-    /// The same, as the tools write it; for a [`NewValue::View`], the word
-    /// the model wrote, which the setting never becomes.
+    /// The same, as the tools write it.
     pub(crate) after: Value,
 }
 
@@ -55,9 +54,6 @@ pub(crate) enum NewValue {
     Profile(ModelProfileId),
     /// `shortcut.set`.
     Shortcut(ShortcutAction, String),
-    /// Not a value of the setting: a view of Jarvis's own window that the
-    /// model asks for as a `displayMode`, opened as `ui.show` does.
-    View(HudView),
 }
 
 /// The arguments of `settings.set`, parsed strictly: the model's output is
@@ -92,22 +88,22 @@ pub(crate) fn change(arguments: &Value) -> Result<Change, String> {
             "{key:?} is not a setting you can change. {NOT_YOURS}"
         ));
     };
-    let (value, after) = match new_value(setting, &value) {
-        Ok(new) => (new, value),
+    let new = match new_value(setting, &value) {
+        Ok(new) => new,
         Err(ValueError::Rule(err)) => return Err(err.to_string()),
-        Err(ValueError::Type(err)) => switch(&value)
-            .and_then(|on| Some((new_value(setting, &on).ok()?, on)))
-            .ok_or_else(|| format!("{key} takes {}: {err}", setting.takes))?,
+        Err(ValueError::Type(err)) => {
+            return Err(format!("{key} takes {}: {err}", setting.takes()));
+        }
     };
     Ok(Change {
         setting,
-        value,
-        after,
+        value: new,
+        after: value,
     })
 }
 
-/// Why [`new_value`] refused a value: wrong JSON type (so `"on"` and `"off"`
-/// can still be tried for a switch), or a rule of [`CoreSettings::check`].
+/// Why [`new_value`] refused a value: wrong JSON type, or a rule of
+/// [`CoreSettings::check`].
 enum ValueError {
     Type(serde_json::Error),
     Rule(SettingsError),
@@ -116,11 +112,6 @@ enum ValueError {
 /// `value` by the path that applies `setting`, when it has its type and
 /// passes [`CoreSettings::check`].
 fn new_value(setting: &Setting, value: &Value) -> Result<NewValue, ValueError> {
-    if setting.target == DISPLAY_MODE
-        && let Some(view) = view_as_mode(value)
-    {
-        return Ok(NewValue::View(view));
-    }
     match setting.target {
         Target::Core(pointer) => {
             let settings =
@@ -140,28 +131,6 @@ fn new_value(setting: &Setting, value: &Value) -> Result<NewValue, ValueError> {
         Target::Shortcut(action) => String::deserialize(value)
             .map(|keys| NewValue::Shortcut(action, keys))
             .map_err(ValueError::Type),
-    }
-}
-
-/// The view the model means by a `displayMode` that is none: a small
-/// model writes these by itself when asked for the small bubble or for a
-/// larger window (ADR-0136).
-fn view_as_mode(value: &Value) -> Option<HudView> {
-    match value.as_str()? {
-        "orb" => Some(HudView::Orb),
-        "maximized" => Some(HudView::Fullscreen),
-        _ => None,
-    }
-}
-
-/// The `true` or `false` meant by the model's "on" or "off" (it writes them
-/// for a setting turned on or off). Asked only once the setting refused the
-/// text itself, so a setting that takes a text keeps it.
-fn switch(value: &Value) -> Option<Value> {
-    match value.as_str()? {
-        "on" => Some(Value::Bool(true)),
-        "off" => Some(Value::Bool(false)),
-        _ => None,
     }
 }
 

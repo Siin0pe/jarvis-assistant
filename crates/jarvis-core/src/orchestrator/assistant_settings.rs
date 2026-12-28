@@ -22,10 +22,9 @@ use super::running::Slot;
 use crate::events::Delivery;
 use crate::messages;
 use crate::settings_tool::{
-    Change, DISPLAY_MODE, MINIMAL_VIEW, NewValue, SETTINGS, Setting, SettingsControl, SettingsLink,
-    ShortcutKeys, Target, with_core, wording,
+    Change, NewValue, SETTINGS, Setting, SettingsControl, SettingsLink, ShortcutKeys, Target,
+    with_core, wording,
 };
-use crate::ui_show;
 
 impl Orchestrator {
     /// Answers the settings' tools of the loop that holds `link`.
@@ -76,9 +75,9 @@ impl Orchestrator {
         );
     }
 
-    /// Shows Jarvis's own window, whose mode or view was just asked for: from the orb,
-    /// the change would not be seen. `done` is what the model reads, with
-    /// what is shown now.
+    /// Shows Jarvis's own window, whose mode or minimal view was just asked
+    /// for: from the orb, the change would not be seen. `done` is what the
+    /// model reads, with what is shown now.
     fn show_window(&self, done: String) -> String {
         self.bus.publish(
             None,
@@ -88,18 +87,6 @@ impl Orchestrator {
         );
         done + ". Jarvis's own window is shown, not the orb: only if the user asked for the small \
                 round orb, open it with ui.show."
-    }
-
-    /// Opens `view`, asked for as a display mode; the mode in use, `before`,
-    /// stays. Returns what the model reads.
-    fn show_view(&self, view: HudView, before: &Value) -> String {
-        let shown = if view == HudView::Orb {
-            "The orb is shown, the large window closed.".to_owned()
-        } else {
-            ui_show::result(&view, Some(self.settings().display.mode))
-        };
-        self.bus.publish(None, Event::UiShow { view });
-        format!("{shown} displayMode stays {before}.")
     }
 
     /// Switches the profile once `turn_id` has answered: a switch restarts
@@ -351,7 +338,7 @@ impl SettingsControl for Orchestrator {
         let mut settings = Map::new();
         for setting in SETTINGS {
             let value = self.value_in(&in_use, setting);
-            let mut entry = json!({ "value": value, "takes": setting.takes });
+            let mut entry = json!({ "value": value, "takes": setting.takes() });
             if setting.needs_card {
                 entry["needsUserApproval"] = json!(true);
             }
@@ -397,7 +384,7 @@ impl SettingsControl for Orchestrator {
         } = change;
         let before = self.current(setting);
         // Asked from the orb, neither would be seen.
-        let displays = [DISPLAY_MODE, MINIMAL_VIEW].contains(&setting.target);
+        let displays = setting.shows_window;
         // Not for the profile, which changes after the answer: asking for the
         // one in use cancels a pending change.
         if before == after && !matches!(&value, NewValue::Profile(_)) {
@@ -409,10 +396,9 @@ impl SettingsControl for Orchestrator {
             });
         }
         match value {
-            NewValue::View(view) => return Ok(self.show_view(view, &before)),
             NewValue::Core(pointer, value) => {
                 let settings = with_core(&self.settings(), pointer, &value)
-                    .map_err(|err| format!("{} takes {}: {err}", setting.key, setting.takes))?;
+                    .map_err(|err| format!("{} takes {}: {err}", setting.key, setting.takes()))?;
                 if let CommandOutcome::Rejected { error } = self.update_settings(settings).await {
                     return Err(format!("{} is refused: {error}", setting.key));
                 }

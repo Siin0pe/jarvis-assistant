@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 
+use jarvis_protocol_derive::WireName;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -27,8 +28,11 @@ pub struct QuietHours {
 /// Where the full screen's bar of functions sits, one icon per function
 /// with a window: down the left side, across the top, or down the right
 /// side.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[derive(
+    Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize, TS, WireName,
+)]
 #[serde(rename_all = "camelCase")]
+#[wire_name(all = "ALL")]
 #[ts(export)]
 pub enum FunctionBar {
     /// Down the left side, the default.

@@ -71,9 +71,22 @@ pub enum Lang {
 /// with the listening models and transcribes alone while another one
 /// downloads; the others are downloaded when chosen.
 #[derive(
-    Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, TS,
+    Debug,
+    Clone,
+    Copy,
+    Default,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Hash,
+    Serialize,
+    Deserialize,
+    TS,
+    WireName,
 )]
 #[serde(rename_all = "snake_case")]
+#[wire_name(all = "ALL")]
 #[ts(export)]
 pub enum RecognitionModel {
     /// Nemotron alone: no download of its own, the least memory.
@@ -87,9 +100,6 @@ pub enum RecognitionModel {
 }
 
 impl RecognitionModel {
-    /// The three, from the lightest.
-    pub const ALL: [Self; 3] = [Self::Light, Self::Medium, Self::Heavy];
-
     /// The `models.lock` id of the model it adds: Nemotron for the light
     /// one, the second pass's model for the others.
     #[must_use]

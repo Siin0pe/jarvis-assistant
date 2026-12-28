@@ -163,7 +163,7 @@ impl Reply {
             .find(|message| message["role"] == "user")
             .map_or_default(|message| message["content"].to_string());
         if last_user.contains("Montre") {
-            Self::Call("ui.show", r#"{"view":"fullscreen"}"#)
+            Self::Call("ui.show", r#"{"view":"large"}"#)
         } else if last_user.contains("Perroquet") {
             Self::Call("echo.say", r#"{"text":"coco"}"#)
         } else if last_user.contains("Raconte") {

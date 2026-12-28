@@ -180,7 +180,7 @@ async fn the_text_after_a_tool_call_starts_on_a_new_line() {
 async fn ui_show_opens_the_view() {
     let mut s = setup(
         vec![
-            calls(&[("ui.show", r#"{"view":"fullscreen"}"#)]),
+            calls(&[("ui.show", r#"{"view":"large"}"#)]),
             says(&["Voilà."]),
         ],
         FakeTools::new(&[]),

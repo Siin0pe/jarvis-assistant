@@ -4,12 +4,16 @@
 
 use std::num::NonZeroU32;
 
+use jarvis_protocol_derive::WireName;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 /// How the main window takes its screen.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[derive(
+    Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize, TS, WireName,
+)]
 #[serde(rename_all = "camelCase")]
+#[wire_name(all = "ALL")]
 #[ts(export)]
 pub enum DisplayMode {
     /// The whole screen, over the task bar; the default.

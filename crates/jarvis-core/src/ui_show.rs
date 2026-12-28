@@ -88,9 +88,6 @@ const VIEWS: [(&str, HudScreen); 5] = [
 
 const LARGE: &str = "large";
 
-/// The HUD's own name of [`LARGE`], still read.
-const LARGE_IN_HUD: &str = "fullscreen";
-
 /// The tool as the model sees it.
 pub(crate) fn spec() -> ToolSpec {
     ToolSpec {
@@ -161,10 +158,9 @@ pub(crate) fn is_ui_show(call: &ToolCall) -> bool {
 /// settings.
 pub(crate) fn view(call: &ToolCall) -> Result<HudView, serde_json::Error> {
     let Args { view, page } = Args::deserialize(&call.arguments)?;
-    let name = if view == LARGE_IN_HUD { LARGE } else { &view };
     let screen = VIEWS
         .iter()
-        .find(|(offered, _)| *offered == name)
+        .find(|(offered, _)| *offered == view.as_str())
         .map(|(_, screen)| *screen)
         .ok_or_else(|| {
             let offered = VIEWS.map(|(name, _)| name).join(", ");
@@ -198,12 +194,10 @@ mod tests {
 
     #[test]
     fn reads_the_views() {
-        for large in ["large", "fullscreen"] {
-            assert_eq!(
-                view(&call(json!({ "view": large }))).unwrap(),
-                HudView::Fullscreen
-            );
-        }
+        assert_eq!(
+            view(&call(json!({ "view": "large" }))).unwrap(),
+            HudView::Fullscreen
+        );
         assert_eq!(
             view(&call(json!({ "view": "settings", "page": "model" }))).unwrap(),
             HudView::Settings {
@@ -333,6 +327,11 @@ mod tests {
             refused.to_string(),
             "\"kitchen\" is none of orb, large, settings, history, back"
         );
+        let refused = view(&call(json!({ "view": "fullscreen" }))).unwrap_err();
+        assert_eq!(
+            refused.to_string(),
+            "\"fullscreen\" is none of orb, large, settings, history, back"
+        );
         for name in views.as_array().unwrap() {
             assert!(view(&call(json!({ "view": name }))).is_ok(), "{name}");
         }
@@ -360,7 +359,7 @@ mod tests {
         );
         let err = view(&call(json!({ "view": "orb", "size": 2 }))).unwrap_err();
         assert!(err.to_string().contains("unknown field `size`"), "{err}");
-        let err = view(&call(json!({ "view": "fullscreen", "page": "x" }))).unwrap_err();
+        let err = view(&call(json!({ "view": "large", "page": "x" }))).unwrap_err();
         assert!(err.to_string().contains("only the settings"), "{err}");
     }
 
@@ -426,7 +425,7 @@ mod tests {
         match (fields.get("view")?.as_str()?, page) {
             ("settings", page) => Some(HudView::Settings { page }),
             ("orb", None) => Some(HudView::Orb),
-            ("large" | "fullscreen", None) => Some(HudView::Fullscreen),
+            ("large", None) => Some(HudView::Fullscreen),
             ("history", None) => Some(HudView::History),
             ("back", None) => Some(HudView::Back),
             _ => None,
