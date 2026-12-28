@@ -21,7 +21,7 @@ describe("formatClock", () => {
 
   it("writes them in English when Jarvis speaks English", () => {
     const at = new Date(2026, 11, 1, 21, 5).getTime();
-    expect(formatClock(at, "en")).toMatchObject({ time: "21:05", date: "Tuesday, December 1" });
+    expect(formatClock(at, "en")).toMatchObject({ time: "21:05", date: "Tuesday 1 December" });
   });
 
   it("wakes at the next minute", () => {
