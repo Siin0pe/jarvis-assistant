@@ -16,7 +16,7 @@
 3. **A plugin's `description` is in English**, the repository's language, in every settings language; it is also the line the model reads for a plugin that is off (`agent/prompt.rs`).
 4. **The Rust words a plugin shows the user live in a `words` module per plugin** (`plugins/reminders/src/words.rs`, `plugins/websearch/src/words.rs`), chosen by an exhaustive `match` on `Lang`; adding a language adds a variant, a field in `Localized` and `ToolLabel`, and translations, without touching the logic.
 5. **A plugin window looks its language up in its `fr`/`en` table** with the plugin's existing fallback, instead of a ternary between two constants.
-6. **`PROTOCOL_VERSION` is 76**; each plugin whose manifest changes raises its `version`, and `PLUGIN_API` stays `"1"`.
+6. **`PROTOCOL_VERSION` is 77**; each plugin whose manifest changes raises its `version`, and `PLUGIN_API` stays `"1"`.
 
 ## Consequences
 
