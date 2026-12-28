@@ -3,3 +3,5 @@
 
 #[path = "../support/config.rs"]
 pub(crate) mod config;
+#[path = "../support/history.rs"]
+pub(crate) mod history;

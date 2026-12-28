@@ -5,7 +5,7 @@ use jarvis_protocol::{HistoryQuery, LatencyStats, MemoryId, MemoryItem, MemoryKi
 #[test]
 fn session_round_trips() {
     let mut db = Database::open_in_memory().unwrap();
-    let saved = session("s1", &["météo à Lyon", "et demain ?"], 1_000);
+    let saved = session("s1", &["météo à Lyon", "et demain ?", "merci"], 1_000);
     save(&mut db, &saved).unwrap();
     assert_eq!(db.load_session(&saved.id).unwrap(), Some(saved));
     assert_eq!(db.load_session(&SessionId::new("missing")).unwrap(), None);
