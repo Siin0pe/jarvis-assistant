@@ -4,10 +4,11 @@
 //! card waits for the answer, a full stop when the step runs. Past
 //! `ANNOUNCEMENT_CHARS`, Jarvis says only the names of the steps.
 
-use jarvis_protocol::{CONNECTION_OWNER_PREFIX, Lang, PermissionReason, PlannedCall};
+use jarvis_protocol::{CONNECTION_OWNER_PREFIX, PermissionReason, PlannedCall};
 
 use crate::agent::PlanFacts;
 use crate::listen::FLOW_CHARS;
+use crate::messages;
 use crate::settings_tool::{self, wording};
 
 /// Longest announcement, in characters, Jarvis says whole: the bound past
@@ -41,17 +42,14 @@ pub(super) fn announcement(
             )
         })
         .collect();
-    let (start, and) = match lang {
-        Lang::En => ("I will", "and"),
-        Lang::Fr => ("Je vais", "et"),
-    };
     let asks = calls.iter().any(|planned| planned.needs_validation);
-    let end = match (lang, asks) {
-        (Lang::Fr, true) => ", je le fais ?",
-        (Lang::En, true) => ", shall I?",
-        (_, false) => ".",
+    let end = if asks {
+        messages::plan_ask(lang)
+    } else {
+        ".".to_owned()
     };
-    let whole = format!("{start} {}{end}", joined(&steps, and));
+    let mut whole = messages::plan_start(lang, &messages::joined(lang, &steps));
+    whole.push_str(&end);
     if whole.chars().count() <= ANNOUNCEMENT_CHARS {
         return whole;
     }
@@ -82,16 +80,7 @@ pub(super) fn announcement(
             }
         })
         .collect();
-    format!("{}{end}", joined(&names, and))
-}
-
-/// `items` in one list: « a, b et c ».
-fn joined(items: &[String], and: &str) -> String {
-    match items.split_last() {
-        Some((last, [])) => last.clone(),
-        Some((last, rest)) => format!("{} {and} {last}", rest.join(", ")),
-        None => String::new(),
-    }
+    format!("{}{end}", messages::joined(lang, &names))
 }
 
 fn lowercase_first(text: &str) -> String {
@@ -105,7 +94,9 @@ fn lowercase_first(text: &str) -> String {
 mod tests {
     use std::collections::HashMap;
 
-    use jarvis_protocol::{AlwaysOffer, CORE_PLUGIN, PluginId, ToolCall, ToolCallId, ToolLabel};
+    use jarvis_protocol::{
+        AlwaysOffer, CORE_PLUGIN, Lang, PluginId, ToolCall, ToolCallId, ToolLabel,
+    };
     use serde_json::json;
 
     use super::*;

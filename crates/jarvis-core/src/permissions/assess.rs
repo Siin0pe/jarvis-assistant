@@ -25,6 +25,7 @@ mod policy;
 mod shown;
 mod summary;
 
+use crate::messages;
 use folders::Place;
 pub(super) use folders::{FolderKey, Folders};
 pub(super) use policy::{core_policy, is_core};
@@ -223,28 +224,17 @@ fn said(lang: Lang, policy: &ToolRules, arguments: &Value, held: &[String]) -> S
     let said = policy.summary.as_ref().map_or_else(
         || {
             policy.label.as_ref().map_or_else(
-                || match lang {
-                    Lang::Fr => "Utiliser un outil".to_owned(),
-                    Lang::En => "Use a tool".to_owned(),
-                },
+                || messages::use_a_tool(lang),
                 |label| label.get(lang).to_owned(),
             )
         },
         |template| spoken(template.get(lang), arguments, &policy.paths),
     );
     let names: Vec<&str> = held.iter().map(|folder| last_name(folder)).collect();
-    match (names.as_slice(), lang) {
-        ([], _) => said,
-        ([one], Lang::Fr) => format!("{said}, qui contient le dossier protégé {one}"),
-        ([one], Lang::En) => format!("{said}, which holds the protected folder {one}"),
-        (several, Lang::Fr) => format!(
-            "{said}, qui contient les dossiers protégés {}",
-            several.join(", ")
-        ),
-        (several, Lang::En) => format!(
-            "{said}, which holds the protected folders {}",
-            several.join(", ")
-        ),
+    match names.as_slice() {
+        [] => said,
+        [one] => messages::said_holds_one(lang, &said, one),
+        several => messages::said_holds_several(lang, &said, &several.join(", ")),
     }
 }
 
@@ -252,18 +242,10 @@ fn said(lang: Lang, policy: &ToolRules, arguments: &Value, held: &[String]) -> S
 /// return, in `lang`, so the user sees what goes with a parent folder
 /// (ADR-0054).
 fn with_held(lang: Lang, summary: String, held: &[String]) -> String {
-    match (held, lang) {
-        ([], _) => summary,
-        ([one], Lang::Fr) => format!("{summary} (contient le dossier protégé {one})"),
-        ([one], Lang::En) => format!("{summary} (holds the protected folder {one})"),
-        (several, Lang::Fr) => format!(
-            "{summary} (contient les dossiers protégés {})",
-            several.join(", ")
-        ),
-        (several, Lang::En) => format!(
-            "{summary} (holds the protected folders {})",
-            several.join(", ")
-        ),
+    match held {
+        [] => summary,
+        [one] => messages::summary_holds_one(lang, &summary, one),
+        several => messages::summary_holds_several(lang, &summary, &several.join(", ")),
     }
 }
 

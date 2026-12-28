@@ -11,6 +11,7 @@ use jarvis_protocol::{AlwaysOffer, CatalogueId, Decision, Lang, PermissionReason
 
 use crate::account_tool;
 use crate::connections_tool::{self, Proposed};
+use crate::messages;
 
 /// Makes each `connections.add` of `calls` wait for the user's « oui » on
 /// a card worded in `lang`.
@@ -42,7 +43,7 @@ pub(super) fn ask_to_link(calls: &mut [PlannedCall], said: &mut [String], lang: 
         };
         let (text, gives) = account_card(account, lang);
         text.clone_into(said);
-        ask(planned, text.to_owned(), gives.to_owned());
+        ask(planned, text, gives);
     }
 }
 
@@ -58,83 +59,23 @@ fn ask(planned: &mut PlannedCall, text: String, value: String) {
     planned.summary = text;
 }
 
+/// A message of the account card, in the language asked.
+type Words = fn(Lang) -> String;
+
 /// What the card of `account` asks, then what linking it gives and what
 /// happens next.
-const fn account_card(account: CatalogueId, lang: Lang) -> (&'static str, &'static str) {
-    match (account, lang) {
-        (CatalogueId::Gmail, Lang::Fr) => (
-            "Lier ta boîte Gmail",
-            "Je pourrai lire et ranger tes mails, écrire des brouillons, et envoyer un mail avec \
-             ton accord à chaque fois. Si Google le demande, sa page s'ouvre dans ton navigateur, \
-             puis je reprends ta demande.",
-        ),
-        (CatalogueId::Gmail, Lang::En) => (
-            "Link your Gmail mailbox",
-            "I will be able to read and sort your e-mails, write drafts, and send an e-mail with \
-             your approval each time. If Google asks, its page opens in your browser, then I go \
-             on with your request.",
-        ),
-        (CatalogueId::GoogleCalendar, Lang::Fr) => (
-            "Lier ton agenda Google",
-            "Je pourrai lire tes événements, en créer, les modifier et répondre aux invitations. \
-             Si Google le demande, sa page s'ouvre dans ton navigateur, puis je reprends ta \
-             demande.",
-        ),
-        (CatalogueId::GoogleCalendar, Lang::En) => (
-            "Link your Google Calendar",
-            "I will be able to read your events, create and change them, and answer invitations. \
-             If Google asks, its page opens in your browser, then I go on with your request.",
-        ),
-        (CatalogueId::GoogleDrive, Lang::Fr) => (
-            "Lier ton Google Drive",
-            "Je pourrai chercher et lire tes fichiers, en créer, et modifier ceux que j'ai créés. \
-             Partager un fichier ou le mettre à la corbeille demandera ton accord à chaque fois. \
-             Si Google le demande, sa page s'ouvre dans ton navigateur, puis je reprends ta \
-             demande.",
-        ),
-        (CatalogueId::GoogleDrive, Lang::En) => (
-            "Link your Google Drive",
-            "I will be able to search and read your files, create some, and change those I \
-             created. Sharing a file or moving it to the bin will ask for your approval each \
-             time. If Google asks, its page opens in your browser, then I go on with your request.",
-        ),
-        (CatalogueId::GoogleSheets, Lang::Fr) => (
-            "Lier ton Google Sheets",
-            "Je pourrai lire tes tableaux et y écrire. Écrire une formule ou vider des cases \
-             demandera ton accord à chaque fois. Si Google le demande, sa page s'ouvre dans ton \
-             navigateur, puis je reprends ta demande.",
-        ),
-        (CatalogueId::GoogleSheets, Lang::En) => (
-            "Link your Google Sheets",
-            "I will be able to read your spreadsheets and write in them. Writing a formula or \
-             clearing cells will ask for your approval each time. If Google asks, its page opens \
-             in your browser, then I go on with your request.",
-        ),
-        (CatalogueId::GoogleDocs, Lang::Fr) => (
-            "Lier ton Google Docs",
-            "Je pourrai lire tes documents et y ajouter du texte. Remplacer du texte demandera \
-             ton accord à chaque fois. Si Google le demande, sa page s'ouvre dans ton navigateur, \
-             puis je reprends ta demande.",
-        ),
-        (CatalogueId::GoogleDocs, Lang::En) => (
-            "Link your Google Docs",
-            "I will be able to read your documents and add text to them. Replacing text will ask \
-             for your approval each time. If Google asks, its page opens in your browser, then I \
-             go on with your request.",
-        ),
-        (CatalogueId::GoogleSlides, Lang::Fr) => (
-            "Lier ton Google Slides",
-            "Je pourrai lire tes présentations et y ajouter des diapos. Remplacer du texte \
-             demandera ton accord à chaque fois. Si Google le demande, sa page s'ouvre dans ton \
-             navigateur, puis je reprends ta demande.",
-        ),
-        (CatalogueId::GoogleSlides, Lang::En) => (
-            "Link your Google Slides",
-            "I will be able to read your presentations and add slides to them. Replacing text \
-             will ask for your approval each time. If Google asks, its page opens in your \
-             browser, then I go on with your request.",
-        ),
-    }
+fn account_card(account: CatalogueId, lang: Lang) -> (String, String) {
+    let (title, gives): (Words, Words) = match account {
+        CatalogueId::Gmail => (messages::link_gmail_title, messages::link_gmail_gives),
+        CatalogueId::GoogleCalendar => {
+            (messages::link_calendar_title, messages::link_calendar_gives)
+        }
+        CatalogueId::GoogleDrive => (messages::link_drive_title, messages::link_drive_gives),
+        CatalogueId::GoogleSheets => (messages::link_sheets_title, messages::link_sheets_gives),
+        CatalogueId::GoogleDocs => (messages::link_docs_title, messages::link_docs_gives),
+        CatalogueId::GoogleSlides => (messages::link_slides_title, messages::link_slides_gives),
+    };
+    (title(lang), gives(lang))
 }
 
 #[cfg(test)]

@@ -43,7 +43,7 @@ impl Orchestrator {
                 let lang = self.shared.lock().config.settings.language;
                 return CommandOutcome::Rejected {
                     error: CommandError::InvalidArgument {
-                        reason: refusal.text(lang).to_owned(),
+                        reason: refusal.text(lang),
                     },
                 };
             }

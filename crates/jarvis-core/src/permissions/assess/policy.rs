@@ -1,8 +1,11 @@
 //! The policy of the core's own tools, which no manifest describes.
 
-use jarvis_protocol::{CORE_PLUGIN, CoreToolName, Localized, ToolCall, ToolEffect, ToolRules};
+use jarvis_protocol::{
+    CORE_PLUGIN, CoreToolName, Lang, Localized, ToolCall, ToolEffect, ToolRules,
+};
 
 use crate::core_label::core_label;
+use crate::messages;
 
 /// A tool that only reads or shows, with nothing to confirm.
 fn reads(tool: CoreToolName) -> ToolRules {
@@ -20,8 +23,8 @@ fn reads(tool: CoreToolName) -> ToolRules {
 }
 
 /// A summary or a receipt template, in English and in French.
-fn localized(en: &str, fr: &str) -> Localized {
-    Localized::en_fr(en, fr)
+fn template(words: fn(Lang, &str) -> String, pointer: &str) -> Localized {
+    messages::localized(|lang| words(lang, pointer))
 }
 
 /// The policy of the core's own tools: they only read or show, except
@@ -38,9 +41,9 @@ pub(in crate::permissions) fn core_policy(tool: &str) -> Option<ToolRules> {
         CoreToolName::MemoryRemember => ToolRules {
             effect: ToolEffect::Changes {
                 confirm: None,
-                receipt: Some(localized("Remembered: \"{/text}\"", "Retenu : « {/text} »")),
+                receipt: Some(template(messages::remembered_receipt, "{/text}")),
             },
-            summary: Some(localized("Remember \"{/text}\"", "Retenir « {/text} »")),
+            summary: Some(template(messages::remember_step, "{/text}")),
             ids: Vec::new(),
             always_allow_by: Some("/text".to_owned()),
             ..reads(name)
@@ -50,12 +53,9 @@ pub(in crate::permissions) fn core_policy(tool: &str) -> Option<ToolRules> {
         CoreToolName::PluginsEnable => ToolRules {
             effect: ToolEffect::Changes {
                 confirm: None,
-                receipt: Some(localized("Plugin turned on", "Fonction activée")),
+                receipt: Some(messages::localized(messages::plugin_turned_on)),
             },
-            summary: Some(localized(
-                "Turn on the plugin {/plugin}",
-                "Activer la fonction {/plugin}",
-            )),
+            summary: Some(template(messages::turn_on_plugin, "{/plugin}")),
             ..reads(name)
         },
         CoreToolName::ConnectionsAdd => ToolRules {
@@ -65,7 +65,7 @@ pub(in crate::permissions) fn core_policy(tool: &str) -> Option<ToolRules> {
             },
             // `connections_card` words the card, and `connections_tool`
             // the receipt, from the address.
-            summary: Some(localized("Add a connection", "Ajouter une connexion")),
+            summary: Some(messages::localized(messages::tool_connections_add)),
             ..reads(name)
         },
         CoreToolName::ConnectionsLink => ToolRules {
@@ -75,7 +75,7 @@ pub(in crate::permissions) fn core_policy(tool: &str) -> Option<ToolRules> {
             },
             // `connections_card` words the card, and `account_tool` the
             // receipt, from the account.
-            summary: Some(localized("Link an account", "Lier un compte")),
+            summary: Some(messages::localized(messages::tool_connections_link)),
             ..reads(name)
         },
         CoreToolName::SettingsSet => ToolRules {

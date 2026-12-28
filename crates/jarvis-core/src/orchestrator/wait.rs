@@ -13,6 +13,7 @@
 
 use std::time::Duration;
 
+use crate::messages;
 use jarvis_protocol::Lang;
 use tokio::time::Instant;
 
@@ -99,11 +100,8 @@ impl WaitAnnouncer {
 }
 
 /// The spoken announcement of a long task, in the turn's language (ADR-0118).
-pub(super) fn spoken_text(lang: Lang) -> &'static str {
-    match lang {
-        Lang::Fr => "Je m'en occupe.",
-        Lang::En => "I'm on it.",
-    }
+pub(super) fn spoken_text(lang: Lang) -> String {
+    messages::working_on_it(lang)
 }
 
 #[cfg(test)]

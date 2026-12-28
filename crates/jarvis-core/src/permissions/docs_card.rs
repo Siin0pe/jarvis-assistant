@@ -9,6 +9,7 @@ use jarvis_protocol::connection::docs::{self, AppendArguments, ReplaceArguments}
 use jarvis_protocol::{Lang, PlannedCall, ToolCall, ToolCallId};
 
 use super::change_card::{check_shown, replacement, word_each};
+use crate::messages;
 
 /// The tool that reads a document's title, which tells these calls apart from
 /// another server's tools of the same names.
@@ -65,17 +66,11 @@ fn wording(change: Change, name: &str, lang: Lang) -> (String, String) {
     match change {
         Change::Append { text } => {
             // `insertText` with no tab writes in the first one (Google Docs API).
-            let title = match lang {
-                Lang::Fr => format!("Ajouter du texte à la fin de « {name} » (premier onglet)"),
-                Lang::En => format!("Add text to the end of “{name}” (first tab)"),
-            };
+            let title = messages::doc_append(lang, name);
             (title, text)
         }
         Change::Replace { find, replace } => {
-            let title = match lang {
-                Lang::Fr => format!("Remplacer toutes les occurrences dans « {name} »"),
-                Lang::En => format!("Replace every occurrence in “{name}”"),
-            };
+            let title = messages::doc_replace(lang, name);
             let detail = replacement(&find, &replace, lang);
             (title, detail)
         }

@@ -236,7 +236,7 @@ impl Relay {
             Some((_, Due::Silent)) => self.show_working(wait),
             Some((_, Due::Spoken)) => {
                 if let Some(pending) = self
-                    .announce(wait, speech, wait::spoken_text(self.lang), None)
+                    .announce(wait, speech, &wait::spoken_text(self.lang), None)
                     .await
                 {
                     *wait_notice = Some(pending);

@@ -12,6 +12,7 @@ use serde::{Deserialize, Deserializer};
 use serde_json::Value;
 
 use super::sending_card;
+use crate::messages;
 
 /// Keys recognised on a Drive `create_file` call; any other key marks another
 /// server's tool, which this card leaves untouched.
@@ -38,14 +39,11 @@ impl ShareRole {
         }
     }
 
-    fn words(self, lang: Lang) -> &'static str {
-        match (self, lang) {
-            (Self::Reader, Lang::Fr) => "lire",
-            (Self::Reader, Lang::En) => "view",
-            (Self::Commenter, Lang::Fr) => "commenter",
-            (Self::Commenter, Lang::En) => "comment",
-            (Self::Writer, Lang::Fr) => "modifier",
-            (Self::Writer, Lang::En) => "edit",
+    fn words(self, lang: Lang) -> String {
+        match self {
+            Self::Reader => messages::role_view(lang),
+            Self::Commenter => messages::role_comment(lang),
+            Self::Writer => messages::role_edit(lang),
         }
     }
 }
@@ -336,28 +334,20 @@ fn create_file(arguments: &Value, lang: Lang) -> Option<(String, Option<String>)
         return None;
     }
     let Ok(read) = CreateFile::deserialize(arguments) else {
-        let title = match lang {
-            Lang::Fr => "Créer un fichier".to_owned(),
-            Lang::En => "Create a file".to_owned(),
-        };
+        let title = messages::file_create(lang);
         return Some((title, Some(sending_card::whole(map, lang))));
     };
-    let title = match lang {
-        Lang::Fr => format!("Créer le fichier « {} »", read.title),
-        Lang::En => format!("Create the file “{}”", read.title),
-    };
+    let title = messages::file_create_named(lang, read.title);
     let mime = read
         .content_mime_type
         .map(str::trim)
         .filter(|value| !value.is_empty());
     let text = read.text_content.filter(|value| !value.is_empty());
-    let detail = match (mime, text, lang) {
-        (Some(mime), Some(text), Lang::Fr) => Some(format!("Type : {mime}\n\n{text}")),
-        (Some(mime), Some(text), Lang::En) => Some(format!("Type: {mime}\n\n{text}")),
-        (None, Some(text), _) => Some(text.to_owned()),
-        (Some(mime), None, Lang::Fr) => Some(format!("Type : {mime}")),
-        (Some(mime), None, Lang::En) => Some(format!("Type: {mime}")),
-        (None, None, _) => None,
+    let typed = mime.map(|mime| messages::file_type(lang, mime));
+    let detail = match (typed, text) {
+        (Some(typed), Some(text)) => Some(format!("{typed}\n\n{text}")),
+        (None, Some(text)) => Some(text.to_owned()),
+        (typed, None) => typed,
     };
     Some((title, detail))
 }
@@ -376,11 +366,9 @@ fn lookup_wording(change: &LookupChange<'_>, file: &str, lang: Lang) -> (String,
 }
 
 fn copy_file(file: &str, new_title: Option<&str>, lang: Lang) -> (String, Option<String>) {
-    let title = match (new_title, lang) {
-        (Some(new_title), Lang::Fr) => format!("Copier « {file} » en « {new_title} »"),
-        (Some(new_title), Lang::En) => format!("Copy “{file}” as “{new_title}”"),
-        (None, Lang::Fr) => format!("Copier « {file} »"),
-        (None, Lang::En) => format!("Copy “{file}”"),
+    let title = match new_title {
+        Some(new_title) => messages::file_copy_as(lang, file, new_title),
+        None => messages::file_copy(lang, file),
     };
     (title, None)
 }
@@ -393,37 +381,26 @@ fn update_file(
     lang: Lang,
 ) -> (String, Option<String>) {
     if let (Some(new_title), None, None) = (new_title, description, starred) {
-        let sentence = match lang {
-            Lang::Fr => format!("Renommer « {file} » en « {new_title} »"),
-            Lang::En => format!("Rename “{file}” to “{new_title}”"),
-        };
+        let sentence = messages::file_rename(lang, file, new_title);
         return (sentence, None);
     }
-    let sentence = match lang {
-        Lang::Fr => format!("Modifier « {file} »"),
-        Lang::En => format!("Update “{file}”"),
-    };
+    let sentence = messages::file_update(lang, file);
     let mut lines = Vec::new();
     if let Some(new_title) = new_title {
-        lines.push(match lang {
-            Lang::Fr => format!("Nouveau nom : {new_title}"),
-            Lang::En => format!("New name: {new_title}"),
-        });
+        lines.push(messages::file_new_name(lang, new_title));
     }
     if let Some(description) = description {
-        lines.push(match (description.is_empty(), lang) {
-            (true, Lang::Fr) => "Description : (effacée)".to_owned(),
-            (true, Lang::En) => "Description: (cleared)".to_owned(),
-            (false, Lang::Fr) => format!("Description : {description}"),
-            (false, Lang::En) => format!("Description: {description}"),
+        lines.push(if description.is_empty() {
+            messages::file_description_cleared(lang)
+        } else {
+            messages::file_description(lang, description)
         });
     }
     if let Some(starred) = starred {
-        lines.push(match (starred, lang) {
-            (true, Lang::Fr) => "Favori : oui".to_owned(),
-            (false, Lang::Fr) => "Favori : non".to_owned(),
-            (true, Lang::En) => "Starred: yes".to_owned(),
-            (false, Lang::En) => "Starred: no".to_owned(),
+        lines.push(if starred {
+            messages::file_starred(lang)
+        } else {
+            messages::file_unstarred(lang)
         });
     }
     (sentence, Some(lines.join("\n")))
@@ -431,24 +408,13 @@ fn update_file(
 
 fn share_file(file: &str, email: &str, role: ShareRole, lang: Lang) -> (String, Option<String>) {
     let role = role.words(lang);
-    let (title, detail) = match lang {
-        Lang::Fr => (
-            format!("Partager « {file} » avec {email} ({role})"),
-            format!("Fichier : {file}\nAvec : {email}\nDroit : {role}"),
-        ),
-        Lang::En => (
-            format!("Share “{file}” with {email} ({role})"),
-            format!("File: {file}\nWith: {email}\nAccess: {role}"),
-        ),
-    };
+    let title = messages::file_share(lang, file, email, &role);
+    let detail = messages::file_share_detail(lang, file, email, &role);
     (title, Some(detail))
 }
 
 fn trash_file(file: &str, lang: Lang) -> String {
-    match lang {
-        Lang::Fr => format!("Mettre « {file} » à la corbeille"),
-        Lang::En => format!("Move “{file}” to the trash"),
-    }
+    messages::file_trash(lang, file)
 }
 
 #[cfg(test)]

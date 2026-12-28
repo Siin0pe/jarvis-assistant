@@ -108,9 +108,10 @@ language table, its loaders, the plugin port and their checks.
 - The HUD's tutoiement guard still reads `texts/` TypeScript modules until
   JAR-752 moves the texts to catalogues. The shell's catalogues hold the tray
   menu and its tooltip, the shell's notices and the start failure window; the
-  tray and the shortcuts' notices follow a language change (JAR-754). The HUD
-  and core catalogues are empty placeholders until JAR-752 and JAR-755 fill
-  them, and the plugins' until JAR-756.
+  tray and the shortcuts' notices follow a language change (JAR-754). The core's
+  catalogues hold what it shows and says (JAR-755, `messages.rs`). The HUD's
+  catalogue is an empty placeholder until JAR-752 fills it, and the plugins'
+  until JAR-756.
 
 ## Sources
 

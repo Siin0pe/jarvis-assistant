@@ -3,6 +3,7 @@
 
 use std::collections::HashMap;
 
+use crate::messages;
 use jarvis_protocol::connection::{is_invisible, reorders_text};
 use jarvis_protocol::{CONNECTION_OWNER_PREFIX, Lang, PlannedCall, ToolCall, ToolCallId};
 
@@ -37,11 +38,10 @@ pub(super) fn check_shown(text: &str) -> Result<(), String> {
 
 /// Both texts of a replacement, the new one said empty when it is.
 pub(super) fn replacement(find: &str, replace: &str, lang: Lang) -> String {
-    match (replace.is_empty(), lang) {
-        (true, Lang::Fr) => format!("Remplacer : {find}\nPar : (vide)"),
-        (false, Lang::Fr) => format!("Remplacer : {find}\nPar : {replace}"),
-        (true, Lang::En) => format!("Replace: {find}\nWith: (empty)"),
-        (false, Lang::En) => format!("Replace: {find}\nWith: {replace}"),
+    if replace.is_empty() {
+        messages::replacement_empty(lang, find)
+    } else {
+        messages::replacement(lang, find, replace)
     }
 }
 

@@ -3,10 +3,12 @@
 //! model cannot change. The categories of ADR-0052 are a proposal for the
 //! user to confirm; the listening ones are decided (ADR-0055, ADR-0159).
 
-use jarvis_protocol::ShortcutAction;
+use jarvis_protocol::{Lang, ShortcutAction};
+
+use crate::messages;
 
 /// A setting the model can change.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug)]
 pub(crate) struct Setting {
     /// Its name in the tools.
     pub(crate) key: &'static str,
@@ -20,11 +22,19 @@ pub(crate) struct Setting {
     pub(crate) delay: bool,
     /// What a value is, for the model.
     pub(crate) takes: &'static str,
-    /// Its name for a French reader, on the card and in a notice.
-    pub(crate) fr: &'static str,
-    /// Its name for an English reader.
-    pub(crate) en: &'static str,
+    /// Its name on the card and in a notice, in the reader's language.
+    pub(crate) name: fn(Lang) -> String,
 }
+
+/// A key names one setting (a test holds it), so it says which this is; the
+/// name's function is not compared.
+impl PartialEq for Setting {
+    fn eq(&self, other: &Self) -> bool {
+        self.key == other.key
+    }
+}
+
+impl Eq for Setting {}
 
 /// The path of a change: the HUD's own.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -54,8 +64,7 @@ const fn direct(
     key: &'static str,
     target: Target,
     takes: &'static str,
-    fr: &'static str,
-    en: &'static str,
+    name: fn(Lang) -> String,
 ) -> Setting {
     Setting {
         key,
@@ -63,8 +72,7 @@ const fn direct(
         needs_card: false,
         delay: false,
         takes,
-        fr,
-        en,
+        name,
     }
 }
 
@@ -72,21 +80,20 @@ const fn asked(
     key: &'static str,
     target: Target,
     takes: &'static str,
-    fr: &'static str,
-    en: &'static str,
+    name: fn(Lang) -> String,
 ) -> Setting {
     Setting {
         needs_card: true,
-        ..direct(key, target, takes, fr, en)
+        ..direct(key, target, takes, name)
     }
 }
 
 /// A delay during which Jarvis listens: asked on a card each time
 /// (ADR-0055, ADR-0159).
-const fn delay(key: &'static str, target: Target, fr: &'static str, en: &'static str) -> Setting {
+const fn delay(key: &'static str, target: Target, name: fn(Lang) -> String) -> Setting {
     Setting {
         delay: true,
-        ..asked(key, target, DELAY, fr, en)
+        ..asked(key, target, DELAY, name)
     }
 }
 
@@ -96,208 +103,178 @@ pub(crate) const SETTINGS: &[Setting] = &[
         "language",
         Target::Core("/language"),
         "\"fr\" or \"en\"",
-        "langue des réponses",
-        "answer language",
+        messages::setting_language,
     ),
     direct(
         "voiceOutput",
         Target::VoiceOutput,
         BOOL,
-        "réponses à voix haute",
-        "spoken answers",
+        messages::setting_voice_output,
     ),
     direct(
         "voiceFr",
         Target::Core("/voices/fr"),
         "a voice id, or null for the default",
-        "voix française",
-        "French voice",
+        messages::setting_voice_fr,
     ),
     direct(
         "voiceEn",
         Target::Core("/voices/en"),
         "a voice id, or null for the default",
-        "voix anglaise",
-        "English voice",
+        messages::setting_voice_en,
     ),
     direct(
         "theme",
         Target::Appearance,
         "\"dark\" or \"light\"",
-        "thème",
-        "theme",
+        messages::setting_theme,
     ),
     direct(
         "profile",
         Target::Profile,
         "a model profile name",
-        "modèle",
-        "model",
+        messages::setting_profile,
     ),
     direct(
         "thinking",
         Target::Core("/thinking"),
         BOOL,
-        "mode réflexion",
-        "thinking mode",
+        messages::setting_thinking,
     ),
     direct(
         "inputDevice",
         Target::Core("/inputDevice"),
         "a microphone id, or null for the system's",
-        "micro",
-        "microphone",
+        messages::setting_input_device,
     ),
     asked(
         "echoCancellation",
         Target::Core("/echoCancellation"),
         BOOL,
-        "annulation d'écho",
-        "echo cancellation",
+        messages::setting_echo_cancellation,
     ),
     direct(
         "recognitionModel",
         Target::Core("/recognitionModel"),
         "\"light\", \"medium\" or \"heavy\"",
-        "modèle de reconnaissance",
-        "recognition model",
+        messages::setting_recognition_model,
     ),
     direct(
         "screenReading",
         Target::Core("/screenReading"),
         "\"fast\" (about 8 s per screen) or \"precise\" (about 27 s, reads small figures)",
-        "lecture de l'écran",
-        "screen reading",
+        messages::setting_screen_reading,
     ),
     direct(
         "contextSize",
         Target::Core("/contextSize"),
         "\"automatic\", \"32k\", \"128k\" or \"256k\" (larger keeps more of the conversation, slower when the graphics card lacks room)",
-        "taille du contexte",
-        "context size",
+        messages::setting_context_size,
     ),
     direct(
         "graphics",
         Target::Core("/graphics"),
         "\"automatic\", \"cuda\", \"vulkan\" or \"processor\"",
-        "carte graphique du modèle",
-        "model's graphics card",
+        messages::setting_graphics,
     ),
     direct(
         "wakeWord",
         Target::Core("/wakeWord"),
         BOOL,
-        "mot-clé « Jarvis »",
-        "\"Jarvis\" wake word",
+        messages::setting_wake_word,
     ),
     direct(
         "pushToTalk",
         Target::Core("/pushToTalk"),
         "true (heard only while Space or the button is held) or false",
-        "appuyer pour parler",
-        "push to talk",
+        messages::setting_push_to_talk,
     ),
     delay(
         "idleTimeoutMs",
         Target::Core("/idleTimeoutMs"),
-        "attente après « Jarvis »",
-        "wait after \"Jarvis\"",
+        messages::setting_idle_timeout_ms,
     ),
     delay(
         "followUpMs",
         Target::Core("/followUpMs"),
-        "écoute après une réponse",
-        "listening after an answer",
+        messages::setting_follow_up_ms,
     ),
     delay(
         "autoPauseMs",
         Target::Core("/autoPauseMs"),
-        "retour au repos",
-        "return to rest",
+        messages::setting_auto_pause_ms,
     ),
     direct(
         "quietHours",
         Target::Core("/quietHours"),
         "{\"startMin\":0-1439,\"endMin\":0-1439} or null",
-        "heures silencieuses",
-        "quiet hours",
+        messages::setting_quiet_hours,
     ),
     direct(
         "reducedMotion",
         Target::Core("/reducedMotion"),
         BOOL,
-        "animations réduites",
-        "reduced motion",
+        messages::setting_reduced_motion,
     ),
     direct(
         "showTelemetry",
         Target::Core("/showTelemetry"),
         BOOL,
-        "mesures CPU et GPU affichées",
-        "CPU and GPU readings shown",
+        messages::setting_show_telemetry,
     ),
     direct(
         "functionBar",
         Target::Core("/functionBar"),
         "\"left\", \"top\" or \"right\"",
-        "position de la barre des fonctions",
-        "position of the functions bar",
+        messages::setting_function_bar,
     ),
     direct(
         "displayMode",
         DISPLAY_MODE,
         "\"fullscreen\", \"borderless\" (the task bar stays visible) or \"windowed\"",
-        "mode d'affichage",
-        "display mode",
+        messages::setting_display_mode,
     ),
     direct(
         "minimalView",
         MINIMAL_VIEW,
         BOOL,
-        "vue épurée",
-        "minimal view",
+        messages::setting_minimal_view,
     ),
     direct(
         "shortcutWake",
         Target::Shortcut(ShortcutAction::Wake),
         KEYS,
-        "raccourci de réveil",
-        "wake shortcut",
+        messages::setting_shortcut_wake,
     ),
     direct(
         "shortcutPause",
         Target::Shortcut(ShortcutAction::Pause),
         KEYS,
-        "raccourci de pause",
-        "pause shortcut",
+        messages::setting_shortcut_pause,
     ),
     asked(
         "shortcutStop",
         Target::Shortcut(ShortcutAction::Stop),
         KEYS,
-        "raccourci d'arrêt",
-        "stop shortcut",
+        messages::setting_shortcut_stop,
     ),
     asked(
         "memory",
         Target::Core("/memory"),
         BOOL,
-        "mémoire de mes demandes",
-        "memory of my requests",
+        messages::setting_memory,
     ),
     asked(
         "autoUpdateCheck",
         Target::Core("/autoUpdateCheck"),
         BOOL,
-        "recherche des mises à jour",
-        "update checks",
+        messages::setting_auto_update_check,
     ),
     asked(
         "updateChannel",
         Target::Core("/updateChannel"),
         "\"live\" or \"beta\"",
-        "canal de mise à jour",
-        "update channel",
+        messages::setting_update_channel,
     ),
 ];
 
@@ -325,12 +302,10 @@ mod tests {
     fn every_setting_says_what_it_takes_in_both_languages() {
         for setting in SETTINGS {
             assert!(!setting.takes.is_empty(), "{} takes nothing", setting.key);
-            assert!(!setting.fr.is_empty(), "{} has no French name", setting.key);
-            assert!(
-                !setting.en.is_empty(),
-                "{} has no English name",
-                setting.key
-            );
+            for lang in Lang::ALL {
+                let name = (setting.name)(lang);
+                assert!(!name.is_empty(), "{} has no name in {lang:?}", setting.key);
+            }
         }
     }
 
