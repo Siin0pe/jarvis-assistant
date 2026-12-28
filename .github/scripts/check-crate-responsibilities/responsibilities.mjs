@@ -249,6 +249,12 @@ export const RESPONSIBILITIES = [
   // the system's TLS.
   {
     pkg: "jarvis-mail",
+    crate: "reqwest",
+    module: "jarvis_mail::discovery",
+    reason: "ADR-0162: Thunderbird's autoconfig database asked over HTTPS when no server is typed",
+  },
+  {
+    pkg: "jarvis-mail",
     crate: "tokio_native_tls",
     module: "jarvis_mail::imap::tls",
     reason: "the IMAP server reached over implicit TLS (RFC 8314), its certificate checked by the system",

@@ -136,7 +136,7 @@ mod tests {
     }
 
     fn tap(cut: bool) -> (EchoTap<Recorder>, ReferenceReader) {
-        let (writer, reader) = EchoReference::new(Duration::from_secs(2)).unwrap();
+        let (writer, reader) = EchoReference::new(Duration::from_secs(2));
         let output = Recorder {
             cut,
             ..Recorder::default()

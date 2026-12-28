@@ -13,7 +13,7 @@ impl MailServer {
         deadline: &Deadline,
         arguments: SendArgs,
     ) -> Result<String, MailError> {
-        let outbox = self.outbox()?;
+        let outbox = self.outbox(deadline).await?;
         let mut mail = Outgoing {
             to: arguments.to,
             cc: arguments.cc,

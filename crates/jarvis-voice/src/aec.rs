@@ -20,5 +20,5 @@ mod reference;
 mod tap;
 
 pub use canceller::{CancellerSettings, EchoCanceller};
-pub use reference::{EchoReference, ReferenceError, ReferenceReader};
+pub use reference::{EchoReference, ReferenceReader};
 pub use tap::EchoTap;

@@ -12,7 +12,7 @@ use super::names::{WRITE_EXERCISES, WRITE_SHEET};
 /// What the sheet's description says.
 const SHEET: &str = concat!(
     "Write a revision sheet of the course you read. The plugin lays it out itself: a title, ",
-    "a box of key points, the sections with their points, definitions and coloured code, a box ",
+    "a box of key points, the sections with their points, definitions and code, a box ",
     "of pitfalls and a summary. You only fill the fields: never write Markdown, HTML or layout. ",
     "Write it beside the course: the course's folder, the course's name followed by ' - fiche', ",
     "and the format's extension. 'format' is \"pdf\" unless the user asks for Word (\"docx\"), ",

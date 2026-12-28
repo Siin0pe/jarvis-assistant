@@ -29,7 +29,7 @@ fn path_from(variable: &str) -> PathBuf {
 fn detector() -> SpeechDetector<SileroVad> {
     let vad = SileroVad::open(&path_from("JARVIS_TEST_SILERO_VAD"), &vad_settings())
         .expect("Silero VAD v5 loads");
-    SpeechDetector::new(vad, &detector_settings()).expect("valid settings")
+    SpeechDetector::new(vad, &detector_settings())
 }
 
 /// Replays `samples` in blocks of 100 ms, as the microphone gives them,
