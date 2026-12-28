@@ -57,6 +57,7 @@ function approvalRequest(planId: string): PermissionRequest {
           value: null,
           folder: null,
           always: "tool",
+          connection: null,
         },
       ],
       announcement: "",

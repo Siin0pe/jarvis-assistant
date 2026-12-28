@@ -367,17 +367,16 @@ fn the_descriptions_name_the_voice_and_the_window_so_the_model_changes_them() {
     // setting the description does not name is one the model says it
     // cannot change.
     assert!(set.description.contains("voiceFr") && set.description.contains("voiceEn"));
-    assert!(set.description.contains("the voice you speak with"));
-    assert!(get.description.contains("installed voices"));
+    assert!(set.description.contains("your voice on/off"));
+    assert!(get.description.contains("voices and microphones"));
     // Each mode by the value it takes, so the model needs no settings.get.
     for mode in ["fullscreen", "borderless", "windowed"] {
         change(&json!({ "key": "displayMode", "value": mode })).unwrap();
         assert!(set.description.contains(mode), "{mode}");
     }
-    assert!(set.description.contains("your window (displayMode"));
     assert!(
         set.description
-            .contains("fullscreen takes the whole screen")
+            .contains("displayMode (fullscreen, borderless, windowed")
     );
     assert!(set.description.contains("not the orb"));
     change(&json!({ "key": "minimalView", "value": true })).unwrap();

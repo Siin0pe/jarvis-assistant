@@ -267,6 +267,8 @@ pub(crate) struct FakeGate {
     pub(crate) live: Vec<String>,
     /// The tools that change nothing.
     pub(crate) reads: Vec<String>,
+    /// The tools whose results are text from outside.
+    pub(crate) untrusted: Vec<String>,
 }
 
 impl FakeGate {
@@ -359,6 +361,10 @@ impl PlanGate for FakeGate {
         } else {
             Vec::new()
         }
+    }
+
+    fn untrusted_output(&self, call: &ToolCall) -> bool {
+        self.untrusted.contains(&call.tool)
     }
 }
 

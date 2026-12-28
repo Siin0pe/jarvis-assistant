@@ -496,6 +496,7 @@ describe("Waiting layer on settings and history", () => {
             value: null,
             folder: null,
             always: "tool",
+            connection: null,
           },
         ],
         announcement: "",

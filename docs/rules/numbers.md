@@ -50,7 +50,7 @@ A value is **confirmed** when the specification or the project sets it, **propos
 | Plugin notices waiting for the core | 64, then a new notice is dropped and logged | protocol mock capacity, ADR-0029 (`PLUGIN_NOTICES_KEPT`) | proposed |
 | Connection start | 30 s at most to go online and list tools, else `failed { timed_out }`; sign-in not counted (`CONNECT_TIMEOUT`) | plugin start above, ADR-0102 | proposed |
 | Connection sign-in | browser answer waited 10 min at most, else `failed { authorization_timed_out }` (`AUTHORIZATION_WAIT`) | RFC 6749 §4.1.2 authorization code lifetime | proposed |
-| Account linked in a turn (`connections.link`) | turn waits 11 min at most (`LINK_WAIT`), not 30 s | sign-in + connection attempts (30 s each), ADR-0134 | proposed |
+| Linked account or connection added (`connections.link`, `connections.add`) | 11 min (`LINK_WAIT`), not 30 s | sign-in, 2×30 s attempts, ADR-0134/0178 | proposed |
 | Connection address and texts | address of 2,048 bytes at most; name or publisher 1–80 characters on one line | RFC 9110 §4.1 8,000-octet request line, round bound; label bound | proposed |
 | Search for a service's server (`connection.search`) | registry asked once, 8 s at most, 2 MiB read, 100 entries (one page); 10 servers asked at once (`CHECKED_MAX`), 3 given; 20 s each to answer (`VERIFY_TIMEOUT`), 1 s to close (`STOP_TIMEOUT`) | web search bounds below; registry page size; user decision 2026-12-24; ten: past a few dead entries, not measured; under a 30 s tool (§6.2), ADR-0140 | proposed |
 | Sign-in redirect | request head 8 KiB at most, 10 s to send, 8 connections read at once | nginx `large_client_header_buffers`; round bounds | proposed |

@@ -223,6 +223,7 @@ fn planned(call: ToolCall, summary: &str) -> PlannedCall {
         value: None,
         folder: None,
         always: AlwaysOffer::Never,
+        connection: None,
     }
 }
 

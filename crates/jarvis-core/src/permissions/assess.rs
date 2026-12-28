@@ -200,6 +200,7 @@ pub(super) fn assess(
             value: shown.value,
             folder: shown.folder,
             always: shown.always,
+            connection: None,
         },
         said,
     )
@@ -282,8 +283,8 @@ fn confirm_reason(call: &ToolCall, policy: &ToolRules) -> Option<PermissionReaso
 }
 
 /// Whether the arguments of a core step can be read: `memory.remember`,
-/// `plugins.enable`, `listen.pause`, `turn.stop` and `connections.add` check
-/// their own; any other call passes.
+/// `plugins.enable`, `listen.pause`, `turn.stop`, `connections.find` and
+/// `connections.add` check their own; any other call passes.
 fn check_core_arguments(call: &ToolCall) -> Result<(), String> {
     memory_tool::check(call)
         .and_then(|()| plugins_tool::check(call))

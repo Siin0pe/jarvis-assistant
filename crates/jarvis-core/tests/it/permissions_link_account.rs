@@ -37,6 +37,7 @@ async fn card(sources: &[&str]) -> (support::Setup, ToolPlan, JoinHandle<Vec<Rev
             settings_now: &HashMap::new(),
             plugins_off: &HashMap::new(),
             named: &HashMap::new(),
+            found: &[],
         };
         let cancel = CancellationToken::new();
         gate.review(&TurnId::new("t1"), vec![call], &facts, &cancel)

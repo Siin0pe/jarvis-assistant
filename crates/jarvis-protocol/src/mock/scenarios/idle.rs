@@ -103,6 +103,7 @@ pub fn reminder_notice() -> Vec<EventEnvelope> {
             value: None,
             folder: None,
             always: AlwaysOffer::Never,
+            connection: None,
         }],
         announcement: "Je reporte le rappel de dix minutes.".into(),
         untrusted_sources: Vec::new(),

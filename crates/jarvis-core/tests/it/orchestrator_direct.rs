@@ -256,6 +256,7 @@ async fn oui_answers_the_card_with_the_plans_jarvis_said_aloud() {
             value: None,
             folder: None,
             always: AlwaysOffer::Never,
+            connection: None,
         }],
         announcement: announcement.to_owned(),
         untrusted_sources: vec!["writing.get_selection".to_owned()],

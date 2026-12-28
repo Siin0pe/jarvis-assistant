@@ -58,6 +58,7 @@ mod tests {
             value: None,
             folder: None,
             always: AlwaysOffer::Tool,
+            connection: None,
         }
     }
 
@@ -73,6 +74,7 @@ mod tests {
             settings_now,
             plugins_off: off,
             named: off,
+            found: &[],
         }
     }
 

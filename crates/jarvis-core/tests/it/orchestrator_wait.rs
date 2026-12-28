@@ -181,6 +181,7 @@ fn plan(id: &str, announcement: &str, needs_validation: bool) -> Event {
                 value: None,
                 folder: None,
                 always: AlwaysOffer::Never,
+                connection: None,
             }],
             untrusted_sources: Vec::new(),
         },

@@ -75,7 +75,7 @@ impl ConnectionHost {
     /// connected one is left as it is; any other attempt gives way: the
     /// silent one of the start opens no sign-in page, and the page of a
     /// sign-in left without an answer may be closed.
-    async fn sign_in(
+    pub(super) async fn sign_in(
         &self,
         id: &ConnectionId,
     ) -> Result<watch::Receiver<ConnectionState>, CommandError> {

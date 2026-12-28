@@ -65,6 +65,7 @@ mod tests {
             value: Some("sois bref".to_owned()),
             folder: None,
             always: AlwaysOffer::Tool,
+            connection: None,
         }
     }
 

@@ -67,6 +67,7 @@ fn deletion() -> ToolPlan {
             value: None,
             folder: None,
             always: AlwaysOffer::Never,
+            connection: None,
         }],
         announcement: "Je vais supprimer a.txt, je le fais ?".to_owned(),
         untrusted_sources: Vec::new(),

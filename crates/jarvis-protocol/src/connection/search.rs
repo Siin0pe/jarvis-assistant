@@ -6,7 +6,7 @@ use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use super::address::ConnectionUrl;
+use super::address::{ConnectionText, ConnectionUrl};
 
 /// Reads a public registry of MCP servers. Implemented by `jarvis-plugins`.
 #[async_trait]
@@ -84,6 +84,19 @@ pub struct FoundServer {
     /// Whether Jarvis's own list says this domain is the service's. Any
     /// other server may be anyone's.
     pub official: bool,
+}
+
+/// What the card of a `connections.add` shows when a search of this turn
+/// found its server: the service asked for and the server found, never
+/// what the model wrote.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[ts(export)]
+pub struct ConnectionCard {
+    /// The service the search was asked for.
+    pub service: ConnectionText,
+    /// The server found.
+    pub server: FoundServer,
 }
 
 /// What a search for a service ends with (`connection.search`).

@@ -3,6 +3,7 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use crate::connection::ConnectionCard;
 use crate::ids::PlanId;
 use crate::tool::ToolCall;
 /// Defined in the leaf `verdict`, which `plugin` and `tool` import too:
@@ -40,6 +41,10 @@ pub struct PlannedCall {
     /// What « always allow » would keep for this call, so the card offers
     /// it only when the core would (ADR-0010, ADR-0028).
     pub always: AlwaysOffer,
+    /// The connection found by a search of this turn, when the call adds
+    /// it: its service, address, origin and whether it is official, from
+    /// the search and never from the model's arguments (ADR-0178).
+    pub connection: Option<ConnectionCard>,
 }
 
 /// What « always allow » keeps for a call, as the card offers it.

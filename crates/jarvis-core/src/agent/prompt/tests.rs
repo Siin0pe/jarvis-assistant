@@ -101,11 +101,19 @@ fn the_longest_system_prompt_stays_within_the_token_budget() {
         let plugins = crate::plugins_tool::spec();
         let listing = crate::plugins_tool::list_spec();
         let connections = crate::connections_tool::spec();
+        let finding = crate::connections_tool::find_spec();
         let accounts = crate::account_tool::spec();
         let quiet = crate::quiet_tool::specs();
         let tools: usize = crate::settings_tool::specs()
             .iter()
-            .chain([&memory, &plugins, &listing, &connections, &accounts])
+            .chain([
+                &memory,
+                &plugins,
+                &listing,
+                &connections,
+                &finding,
+                &accounts,
+            ])
             .chain(&quiet)
             .map(|spec| estimated_tokens(&serde_json::to_string(spec).unwrap()))
             .sum();

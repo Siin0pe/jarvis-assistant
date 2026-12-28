@@ -288,6 +288,7 @@ mod tests {
                             settings_now: &std::collections::HashMap::new(),
                             plugins_off: &std::collections::HashMap::new(),
                             named: &std::collections::HashMap::new(),
+                            found: &[],
                         },
                         &tokio_util::sync::CancellationToken::new(),
                     )

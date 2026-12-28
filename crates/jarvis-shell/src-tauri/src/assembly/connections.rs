@@ -27,7 +27,7 @@ pub(super) fn connection_host(
     bus: &EventBus,
     permissions: PermissionGate,
     recorded: Vec<Connection>,
-) -> (ConnectionHost, ServerSearch) {
+) -> (ConnectionHost, Arc<ServerSearch>) {
     let connector: Arc<dyn McpConnector> = Arc::new(
         HttpConnector::new(
             Arc::clone(store) as Arc<dyn ConnectionVault>,
@@ -35,7 +35,10 @@ pub(super) fn connection_host(
         )
         .with_registered(google_servers()),
     );
-    let search = ServerSearch::new(Arc::clone(&connector), Arc::new(McpRegistry::default()));
+    let search = Arc::new(ServerSearch::new(
+        Arc::clone(&connector),
+        Arc::new(McpRegistry::default()),
+    ));
     let host = ConnectionHost::new(
         connector,
         servers,
