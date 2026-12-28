@@ -3,7 +3,6 @@
 //! within the next 7 days, titled, neither cancelled nor declined by the user
 //! are kept; titles are cleaned for display and never logged.
 
-use jarvis_protocol::connection::{is_invisible, reorders_text};
 use jarvis_protocol::{NextEventRequest, Timestamp, UpcomingItem};
 use rmcp::model::CallToolResult;
 use serde::Deserialize;
@@ -122,7 +121,7 @@ fn parse_event(raw: Value, now_ms: u64, latest_ms: u64) -> Option<UpcomingItem> 
     }) {
         return None;
     }
-    let title = clean_title(event.summary.as_deref()?)?;
+    let title = crate::name::cleaned(event.summary.as_deref()?)?;
     let at_ms = parse_start(event.start?)?;
     if at_ms <= now_ms || at_ms > latest_ms {
         return None;
@@ -142,24 +141,6 @@ fn parse_start(start: RawStart) -> Option<u64> {
     };
     let instant: jiff::Timestamp = text.parse().ok()?;
     u64::try_from(instant.as_millisecond()).ok()
-}
-
-/// Strips control and bidirectional reordering characters from an event title
-/// and rejects titles with no visible character.
-fn clean_title(raw: &str) -> Option<String> {
-    let cleaned: String = raw
-        .chars()
-        .map(|ch| {
-            if ch.is_control() || matches!(ch, '\u{2028}' | '\u{2029}') || reorders_text(ch) {
-                ' '
-            } else {
-                ch
-            }
-        })
-        .collect();
-    let trimmed = cleaned.trim();
-    let visible = |ch: char| !ch.is_whitespace() && !is_invisible(ch) && ch != '\u{2800}';
-    trimmed.chars().any(visible).then(|| trimmed.to_owned())
 }
 
 #[cfg(test)]

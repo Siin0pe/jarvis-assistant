@@ -165,8 +165,9 @@ pub use settings::{AudioDevice, CoreSettings, FunctionBar, QuietHours, SettingsE
 pub use shortcut::{ShortcutAction, ShortcutState, ShortcutStatus, Shortcuts};
 pub use theme::{Appearance, Theme};
 pub use tool::{
-    Awaits, Localized, MCP_META_ANSWER, MCP_META_AWAITS, MCP_META_LANG, MCP_META_TURN_ID, ToolCall,
-    ToolContent, ToolLabel, ToolOutcome, ToolResult, ToolSpec, Undo, link_line, link_line_len,
+    Awaits, Localized, MCP_META_ANSWER, MCP_META_AWAITS, MCP_META_LANG, MCP_META_NAMES,
+    MCP_META_TURN_ID, ToolCall, ToolContent, ToolLabel, ToolOutcome, ToolResult, ToolSpec, Undo,
+    link_line, link_line_len,
 };
 pub use traits::{
     AnswerStream, ChatModel, Engine, EngineError, EngineEvent, LaunchSettings, McpServerSpec,
@@ -190,4 +191,4 @@ pub use voice_models::{VoiceEngine, VoiceModelSpec, VoiceModels, VoiceModelsErro
 /// Version of the protocol exchanged between components.
 ///
 /// Bump it on any breaking change to a serialized type.
-pub const PROTOCOL_VERSION: u32 = 82;
+pub const PROTOCOL_VERSION: u32 = 83;

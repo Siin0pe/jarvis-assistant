@@ -6,8 +6,8 @@ use serde_json::{Value, json};
 
 use super::{
     Arc, COUNTED_FROM_ITS_END, COUNTED_FROM_NOW, CallToolResponse, CancellationToken, ContentBlock,
-    CreateArgs, MCP_META_ANSWER, Map, NOTICES_KEPT, Reminders, RemindersServer, SnoozeArgs,
-    created_answer, mpsc, parse_json_object, ring, tools,
+    CreateArgs, MCP_META_ANSWER, MCP_META_NAMES, Map, NOTICES_KEPT, Reminders, RemindersServer,
+    SnoozeArgs, created_answer, mpsc, parse_json_object, ring, tools,
 };
 
 mod length;
@@ -433,6 +433,10 @@ async fn the_next_to_ring_is_listed_first() {
         said.and_then(|said| said.lines().next()),
         Some("Minuteur, 13:17.")
     );
+    let names = meta.0[MCP_META_NAMES].as_object().expect("the names");
+    assert_eq!(names.len(), 2);
+    assert!(names.values().any(|name| name == "le garage"), "{names:?}");
+    assert!(names.values().any(|name| name == "Minuteur"), "{names:?}");
     let (_, listed) = response_text(&listed);
     let first = listed.lines().next().unwrap_or_default();
     assert!(first.contains("13:17"), "{listed}");

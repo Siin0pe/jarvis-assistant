@@ -265,6 +265,12 @@ pub struct ToolResult {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub answer: Option<Localized>,
+    /// Names of the objects a successful result lists, by identifier
+    /// (`_meta["jarvis/names"]`, ADR-0112). The core keeps them for the turn
+    /// and empties them before publishing the result.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub names: Option<BTreeMap<String, String>>,
 }
 
 /// A question a plugin asked through the model, whose answer goes back
@@ -460,6 +466,10 @@ pub const MCP_META_AWAITS: &str = "jarvis/awaits";
 /// answer to say to the user, a [`Localized`].
 pub const MCP_META_ANSWER: &str = "jarvis/answer";
 
+/// Key of the MCP `_meta` field of a `tools/call` result that holds the
+/// names of the objects it lists, an object from identifier to name.
+pub const MCP_META_NAMES: &str = "jarvis/names";
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -565,6 +575,37 @@ mod tests {
     }
 
     #[test]
+    fn a_result_names_its_objects_and_omits_them_when_empty() {
+        let named = ToolResult {
+            call_id: ToolCallId::new("c1"),
+            content: Vec::new(),
+            outcome: ToolOutcome::Done,
+            undo: None,
+            receipt: None,
+            awaits: None,
+            answer: None,
+            names: Some(BTreeMap::from([(
+                "r1".to_owned(),
+                "Rendez-vous".to_owned(),
+            )])),
+        };
+        let wire = serde_json::to_value(&named).unwrap();
+        assert_eq!(wire["names"], serde_json::json!({ "r1": "Rendez-vous" }));
+        assert_eq!(serde_json::from_value::<ToolResult>(wire).unwrap(), named);
+        let empty = ToolResult {
+            names: None,
+            ..named
+        };
+        assert!(
+            !serde_json::to_value(&empty)
+                .unwrap()
+                .as_object()
+                .unwrap()
+                .contains_key("names")
+        );
+    }
+
+    #[test]
     fn what_a_plugin_waits_for_is_bounded() {
         let awaits = |tool: String, arguments: Value, question: &str| {
             Awaits {
@@ -594,6 +635,7 @@ mod tests {
     fn the_mcp_turn_id_meta_is_jarvis_turn_id() {
         assert_eq!(MCP_META_TURN_ID, "jarvis/turnId");
         assert_eq!(MCP_META_LANG, "jarvis/lang");
+        assert_eq!(MCP_META_NAMES, "jarvis/names");
     }
 
     #[test]

@@ -93,6 +93,7 @@ fn events_use_spec_names() {
                     receipt: Some("Supprimé : a.txt".into()),
                     awaits: None,
                     answer: None,
+                    names: None,
                 },
                 duration_ms: Some(jarvis_protocol::Millis::new(1_200)),
             },

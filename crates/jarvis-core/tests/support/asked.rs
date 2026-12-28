@@ -94,6 +94,7 @@ fn quiz_question() -> Vec<EngineEvent> {
                     question: Some("Qui ?".into()),
                 }),
                 receipt: None,
+                names: None,
             },
             duration: None,
         },

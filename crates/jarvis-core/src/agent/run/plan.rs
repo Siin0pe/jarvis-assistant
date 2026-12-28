@@ -26,6 +26,7 @@ use super::execute::execute;
 use super::mail::MailWork;
 use super::parts::Parts;
 use super::repeat;
+use super::seen::Seen;
 use super::stop::{Stop, emit, race};
 use crate::account_tool;
 use crate::connections_tool;
@@ -255,11 +256,11 @@ struct PlanState<'a> {
     done: Vec<(String, u64)>,
     words: PlanWords,
     messages: &'a mut Vec<ChatMessage>,
-    untrusted_sources: &'a mut Vec<String>,
+    seen: &'a mut Seen,
 }
 
 impl<'a> PlanState<'a> {
-    fn new(messages: &'a mut Vec<ChatMessage>, untrusted_sources: &'a mut Vec<String>) -> Self {
+    fn new(messages: &'a mut Vec<ChatMessage>, seen: &'a mut Seen) -> Self {
         Self {
             end: PlanEnd::Refused,
             ran: Calls::NoneRan,
@@ -271,7 +272,7 @@ impl<'a> PlanState<'a> {
             done: Vec::new(),
             words: PlanWords::default(),
             messages,
-            untrusted_sources,
+            seen,
         }
     }
 
@@ -294,8 +295,10 @@ impl<'a> PlanState<'a> {
             self.mail = self.mail.max(MailWork::of(&call));
         }
         // Read by the model from here on, whatever it says.
-        if ctx.parts.gate.untrusted_output(&call) && !self.untrusted_sources.contains(&call.tool) {
-            self.untrusted_sources.push(call.tool.clone());
+        if ctx.parts.gate.untrusted_output(&call)
+            && !self.seen.untrusted_sources.contains(&call.tool)
+        {
+            self.seen.untrusted_sources.push(call.tool.clone());
         }
         self.record_result(ctx, model_id, &call, result, Some(duration))
             .await
@@ -329,6 +332,13 @@ impl<'a> PlanState<'a> {
         mut result: ToolResult,
         duration: Option<Duration>,
     ) -> Result<(), Stop> {
+        // The result leaves the core without its names: the cards and receipts
+        // read them, the HUD and the history do not (ADR-0112).
+        if let Some(names) = result.names.take() {
+            for (id, name) in names {
+                self.seen.names.record(&call.plugin_id, id, name);
+            }
+        }
         let name = ctx.named.get(&call.id);
         let name = name.or_else(|| ctx.plugins_off.get(&call.id));
         // The model never reads it: it is the user's, whatever the answer says.
@@ -456,10 +466,10 @@ fn images_message(images: Vec<ToolContent>) -> Option<ChatMessage> {
 /// ones—adjacent reads together in the turn's task, changes and core or
 /// unknown tools one at a time as barriers (ADR-0168)—and gives every result
 /// to the model in call order. A call whose result is text from outside
-/// joins `untrusted_sources` in that same order, which the next steps' plans
-/// carry. Returns how an allowed `listen.pause` or `turn.stop` ends the
-/// turn, and whether new tools joined (`plugins.enable`, `connections.link`,
-/// a connection added).
+/// joins the turn's `untrusted_sources` in that same order, and a result's
+/// names join its names, which the next steps' plans carry. Returns how an
+/// allowed `listen.pause` or `turn.stop` ends the turn, and whether new
+/// tools joined (`plugins.enable`, `connections.link`, a connection added).
 pub(super) async fn run_plan(
     parts: &Parts,
     within: Within<'_>,
@@ -467,7 +477,7 @@ pub(super) async fn run_plan(
     cancel: &CancellationToken,
     events: &mpsc::Sender<EngineEvent>,
     messages: &mut Vec<ChatMessage>,
-    untrusted_sources: &mut Vec<String>,
+    seen: &mut Seen,
 ) -> Result<PlanOutcome, Stop> {
     // Every call of the answer waits for its tool to load: no plan to review.
     if calls.is_empty() {
@@ -479,12 +489,12 @@ pub(super) async fn run_plan(
     let plan: Vec<ToolCall> = calls.iter().map(|(_, call)| call.clone()).collect();
     let settings_now = settings_tool::current_values(&parts.settings, &plan);
     let plugins_off = parts.plugins_tool.left_off(&plan, within.turn.lang);
-    let mut named = tool_ids::names(&*parts.gate, &plan, messages);
+    let mut named = tool_ids::names(&*parts.gate, &plan, &seen.names);
     let still_on = parts.plugins_tool.still_on(&plan, within.turn.lang);
     let found = parts.connections_tool.found(turn_id);
     let facts = PlanFacts {
         lang: within.turn.lang,
-        untrusted_sources,
+        untrusted_sources: &seen.untrusted_sources,
         settings_now: &settings_now,
         plugins_off: &plugins_off,
         named: &named,
@@ -503,7 +513,7 @@ pub(super) async fn run_plan(
         named: &named,
         plugins_off: &plugins_off,
     };
-    let mut state = PlanState::new(messages, untrusted_sources);
+    let mut state = PlanState::new(messages, seen);
     for step in partition(&*parts.gate, calls, reviewed) {
         match step {
             PlanStep::Reads(reads) => {
@@ -522,7 +532,9 @@ pub(super) async fn run_plan(
             }
             PlanStep::Change(change) => {
                 state.changed = true;
-                if connections_tool::is_find(&change.call) && !state.untrusted_sources.is_empty() {
+                if connections_tool::is_find(&change.call)
+                    && !state.seen.untrusted_sources.is_empty()
+                {
                     state
                         .record_refused(
                             ctx,

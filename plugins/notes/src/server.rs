@@ -1,17 +1,19 @@
 //! The MCP side: the tools, their arguments from the model, and the plugin's
 //! record of notes.
 
+use std::collections::BTreeMap;
 use std::future::Future;
 use std::io;
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use jarvis_protocol::MCP_META_NAMES;
 use jiff::ZonedDateTime;
 use rmcp::ServerHandler;
 use rmcp::handler::server::tool::parse_json_object;
 use rmcp::model::{
     CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, ErrorData,
-    ListToolsResult, PaginatedRequestParams, ServerCapabilities, ServerConfig,
+    ListToolsResult, MetaObject, PaginatedRequestParams, ServerCapabilities, ServerConfig,
 };
 use rmcp::service::{RequestContext, RoleServer};
 use serde::Deserialize;
@@ -88,29 +90,36 @@ impl NotesServer {
         })
     }
 
-    async fn add(&self, arguments: AddArgs) -> Result<String, NotesError> {
+    async fn add(
+        &self,
+        arguments: AddArgs,
+    ) -> Result<(String, BTreeMap<String, String>), NotesError> {
         let today = ZonedDateTime::now().date();
         self.change(move |book| {
             let added = book.add(arguments.text, today)?;
-            // The listing's line, so a removal in the same turn names the note.
-            Ok(format!(
-                "Note kept, with the id {}:\n{}",
-                added.id(),
-                added.line()
+            Ok((
+                format!("Note kept, with the id {}:\n{}", added.id(), added.line()),
+                BTreeMap::from([(added.id(), added.name())]),
             ))
         })
         .await
     }
 
-    async fn list(&self, arguments: ListArgs) -> Result<String, NotesError> {
+    async fn list(
+        &self,
+        arguments: ListArgs,
+    ) -> Result<(String, BTreeMap<String, String>), NotesError> {
         let book = self.inner.book.lock().await;
         if book.is_empty() {
-            return Ok("The user has no note.".to_owned());
+            return Ok(("The user has no note.".to_owned(), BTreeMap::new()));
         }
         let found = book.search(arguments.query.as_deref().unwrap_or_default());
         if found.is_empty() {
-            return Ok("No note holds every word of the query: call notes.list without `query` to see them all."
-                .to_owned());
+            return Ok((
+                "No note holds every word of the query: call notes.list without `query` to see them all."
+                    .to_owned(),
+                BTreeMap::new(),
+            ));
         }
         let (count, total) = (found.len(), book.len());
         let plural = if total == 1 { "" } else { "s" };
@@ -125,10 +134,15 @@ impl NotesServer {
         } else {
             format!("{counted}, the newest first:")
         };
+        let names = found
+            .iter()
+            .take(MAX_LISTED)
+            .map(|note| (note.id(), note.name()))
+            .collect();
         for note in found.into_iter().take(MAX_LISTED) {
             text.extend(["\n", note.line().as_str()]);
         }
-        Ok(text)
+        Ok((text, names))
     }
 
     async fn read(&self, arguments: IdArgs) -> Result<String, NotesError> {
@@ -136,14 +150,16 @@ impl NotesServer {
         Ok(book.note(&arguments.id)?.full())
     }
 
-    async fn update(&self, arguments: UpdateArgs) -> Result<String, NotesError> {
+    async fn update(
+        &self,
+        arguments: UpdateArgs,
+    ) -> Result<(String, BTreeMap<String, String>), NotesError> {
         self.change(move |book| {
             let changed = book.replace(&arguments.id, arguments.text)?;
             // The new line: a removal's card never shows the old name alone.
-            Ok(format!(
-                "Note {} changed:\n{}",
-                changed.id(),
-                changed.line()
+            Ok((
+                format!("Note {} changed:\n{}", changed.id(), changed.line()),
+                BTreeMap::from([(changed.id(), changed.name())]),
             ))
         })
         .await
@@ -215,16 +231,37 @@ impl ServerHandler for NotesServer {
         let done = match tool {
             NotesTool::Add => self.add(parse(arguments)?).await,
             NotesTool::List => self.list(parse(arguments)?).await,
-            NotesTool::Read => self.read(parse(arguments)?).await,
+            NotesTool::Read => self
+                .read(parse(arguments)?)
+                .await
+                .map(|text| (text, BTreeMap::new())),
             NotesTool::Update => self.update(parse(arguments)?).await,
-            NotesTool::Remove => self.remove(parse(arguments)?).await,
+            NotesTool::Remove => self
+                .remove(parse(arguments)?)
+                .await
+                .map(|text| (text, BTreeMap::new())),
         };
         Ok(match done {
-            Ok(text) => CallToolResult::success(vec![ContentBlock::text(text)]),
-            Err(error) => CallToolResult::error(vec![ContentBlock::text(error.to_string())]),
-        }
-        .into())
+            Ok((text, names)) => answered(text, names),
+            Err(error) => CallToolResult::error(vec![ContentBlock::text(error.to_string())]).into(),
+        })
     }
+}
+
+/// A successful result, with the names of the notes it lists in `_meta`
+/// (ADR-0112).
+fn answered(text: String, names: BTreeMap<String, String>) -> CallToolResponse {
+    let mut result = CallToolResult::success(vec![ContentBlock::text(text)]);
+    if !names.is_empty() {
+        let names = names
+            .into_iter()
+            .map(|(id, name)| (id, Value::String(name)))
+            .collect();
+        let mut meta = Map::with_capacity(1);
+        meta.insert(MCP_META_NAMES.to_owned(), Value::Object(names));
+        result.meta = Some(MetaObject(meta));
+    }
+    result.into()
 }
 
 fn parse<T: DeserializeOwned>(arguments: Map<String, Value>) -> Result<T, ErrorData> {
@@ -235,7 +272,10 @@ fn parse<T: DeserializeOwned>(arguments: Map<String, Value>) -> Result<T, ErrorD
 mod tests {
     use std::fs;
 
-    use super::{AddArgs, IdArgs, ListArgs, MAX_LISTED, NotesError, NotesServer};
+    use super::{
+        AddArgs, CallToolResponse, IdArgs, ListArgs, MAX_LISTED, MCP_META_NAMES, NotesError,
+        NotesServer, UpdateArgs, answered,
+    };
 
     fn add(text: &str) -> AddArgs {
         AddArgs {
@@ -244,7 +284,31 @@ mod tests {
     }
 
     async fn listed(server: &NotesServer) -> String {
-        server.list(ListArgs { query: None }).await.unwrap()
+        server.list(ListArgs { query: None }).await.unwrap().0
+    }
+
+    #[tokio::test]
+    async fn adding_changing_and_listing_name_the_note_for_the_card() {
+        let data = tempfile::tempdir().unwrap();
+        let server = NotesServer::open(data.path()).unwrap();
+        let (_, names) = server.add(add("le code du local")).await.unwrap();
+        assert_eq!(
+            names.get("n1").map(String::as_str),
+            Some("le code du local")
+        );
+        let changed = UpdateArgs {
+            id: "n1".to_owned(),
+            text: "le garage".to_owned(),
+        };
+        let (_, names) = server.update(changed).await.unwrap();
+        assert_eq!(names.get("n1").map(String::as_str), Some("le garage"));
+        let (_, names) = server.list(ListArgs { query: None }).await.unwrap();
+        assert_eq!(names.get("n1").map(String::as_str), Some("le garage"));
+        let CallToolResponse::Complete(result) = answered("ok".to_owned(), names) else {
+            panic!("a completed result");
+        };
+        let meta = result.meta.expect("names in _meta");
+        assert_eq!(meta.0[MCP_META_NAMES]["n1"], "le garage");
     }
 
     #[tokio::test]
@@ -296,7 +360,7 @@ mod tests {
         assert!(text.starts_with("1 note, the newest first:"), "{text}");
         server.add(add("le garage")).await.unwrap();
         let query = Some("local".to_owned());
-        let text = server.list(ListArgs { query }).await.unwrap();
+        let text = server.list(ListArgs { query }).await.unwrap().0;
         assert!(text.starts_with("1 of 2 notes match the query,"), "{text}");
     }
 

@@ -1,9 +1,11 @@
 //! From `rmcp`'s types to the protocol's, and back: the tools a server lists,
 //! the calls to them and their results.
 
+use std::collections::BTreeMap;
+
 use jarvis_protocol::{
-    Awaits, Lang, Localized, MCP_META_ANSWER, MCP_META_AWAITS, MCP_META_LANG, MCP_META_TURN_ID,
-    ToolCall, ToolCallId, ToolContent, ToolOutcome, ToolResult, ToolSpec, TurnId,
+    Awaits, Lang, Localized, MCP_META_ANSWER, MCP_META_AWAITS, MCP_META_LANG, MCP_META_NAMES,
+    MCP_META_TURN_ID, ToolCall, ToolCallId, ToolContent, ToolOutcome, ToolResult, ToolSpec, TurnId,
 };
 use rmcp::model::{
     CallToolRequestParams, CallToolResult, ContentBlock, MetaObject, RequestMetaObject, Tool,
@@ -114,10 +116,11 @@ pub(crate) fn tool_result(call_id: &ToolCallId, result: CallToolResult) -> ToolR
     } else {
         ToolOutcome::Done
     };
-    // A failed call waits for nothing and answers nothing.
+    // A failed call waits for nothing, answers nothing and names nothing.
     let mut meta = result.meta.filter(|_| outcome == ToolOutcome::Done);
     let awaits = meta.as_mut().and_then(awaited);
     let answer = meta.as_mut().and_then(answer);
+    let names = meta.as_mut().and_then(names);
     ToolResult {
         call_id: call_id.clone(),
         content,
@@ -126,6 +129,7 @@ pub(crate) fn tool_result(call_id: &ToolCallId, result: CallToolResult) -> ToolR
         receipt: None,
         awaits,
         answer,
+        names,
     }
 }
 
@@ -155,6 +159,22 @@ fn answer(meta: &mut MetaObject) -> Option<Localized> {
     answer
 }
 
+/// The names of the objects the result lists, from its `_meta`, cleaned and
+/// without those that are invisible.
+fn names(meta: &mut MetaObject) -> Option<BTreeMap<String, String>> {
+    let value = meta.0.remove(MCP_META_NAMES)?;
+    let Ok(raw) = serde_json::from_value::<BTreeMap<String, String>>(value) else {
+        // Never the value: a plugin's names may hold the user's content.
+        tracing::warn!("a result's jarvis/names is not one Jarvis takes");
+        return None;
+    };
+    let names: BTreeMap<String, String> = raw
+        .into_iter()
+        .filter_map(|(id, name)| crate::name::cleaned(&name).map(|name| (id, name)))
+        .collect();
+    (!names.is_empty()).then_some(names)
+}
+
 /// An error result with `text`, for the model.
 pub(crate) fn error_result(call_id: &ToolCallId, text: impl Into<String>) -> ToolResult {
     ToolResult {
@@ -165,6 +185,7 @@ pub(crate) fn error_result(call_id: &ToolCallId, text: impl Into<String>) -> Too
         receipt: None,
         awaits: None,
         answer: None,
+        names: None,
     }
 }
 
@@ -315,6 +336,43 @@ mod tests {
             json!({ "jarvis/awaits": { "tool": "t", "arguments": { "a": "x".repeat(1_000) } } }),
         ] {
             assert_eq!(read(bad.clone(), false), None, "{bad}");
+        }
+    }
+
+    #[test]
+    fn the_names_in_a_successful_result_are_read_cleaned_and_invisible_ones_ignored() {
+        let read = |names: Value, is_error: bool| {
+            let result: CallToolResult = serde_json::from_value(json!({
+                "content": [{ "type": "text", "text": "ok" }],
+                "isError": is_error,
+                "_meta": { "jarvis/names": names },
+            }))
+            .unwrap();
+            tool_result(&ToolCallId::new("c1"), result).names
+        };
+        let names = read(
+            json!({
+                "r1": "Frais\u{202e}2026",
+                "r2": "\u{200b}",
+                "r3": "  Rendez-vous  ",
+            }),
+            false,
+        );
+        assert_eq!(
+            names,
+            Some(BTreeMap::from([
+                ("r1".to_owned(), "Frais 2026".to_owned()),
+                ("r3".to_owned(), "Rendez-vous".to_owned()),
+            ]))
+        );
+        assert!(read(json!({ "r2": "\u{200b}" }), false).is_none());
+        assert!(read(json!({ "r1": "Rendez-vous" }), true).is_none());
+        for bad in [
+            json!(["r1", "Rendez-vous"]),
+            json!("Rendez-vous"),
+            json!({ "r1": 42 }),
+        ] {
+            assert!(read(bad, false).is_none());
         }
     }
 

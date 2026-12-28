@@ -2,11 +2,14 @@
 
 mod specs;
 
+use std::collections::BTreeMap;
+
+use jarvis_protocol::MCP_META_NAMES;
 use rmcp::ServerHandler;
 use rmcp::handler::server::tool::parse_json_object;
 use rmcp::model::{
     CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, ErrorData,
-    ListToolsResult, PaginatedRequestParams, ServerCapabilities, ServerConfig,
+    ListToolsResult, MetaObject, PaginatedRequestParams, ServerCapabilities, ServerConfig,
 };
 use rmcp::service::{RequestContext, RoleServer};
 use serde::Deserialize;
@@ -95,12 +98,33 @@ struct WindowIdArgs {
     id: String,
 }
 
+/// What a successful tool call returns: the text for the model, and the
+/// names of the objects it lists for the permission card (ADR-0112).
+struct Reply {
+    text: String,
+    names: BTreeMap<String, String>,
+}
+
+impl Reply {
+    fn text(text: String) -> Self {
+        Self {
+            text,
+            names: BTreeMap::new(),
+        }
+    }
+}
+
+/// A result with no names.
+fn plain(result: Result<String, SystemError>) -> Result<Reply, SystemError> {
+    result.map(Reply::text)
+}
+
 /// Parses the arguments of `name` and does it. Blocking.
 fn run(
     name: &str,
     arguments: Map<String, Value>,
     cancel: &CancellationToken,
-) -> Result<Result<String, SystemError>, ErrorData> {
+) -> Result<Result<Reply, SystemError>, ErrorData> {
     // Nothing is started for a call nobody waits for any more.
     if cancel.is_cancelled() {
         return Err(ErrorData::internal_error("cancelled", None));
@@ -112,43 +136,58 @@ fn run(
         ));
     };
     Ok(match tool {
-        SystemTool::Time => time(
+        SystemTool::Time => plain(time(
             parse_json_object::<TimeArgs>(arguments)?
                 .time_zone
                 .as_deref(),
-        ),
-        SystemTool::Calculate => {
-            calculate(&parse_json_object::<ExpressionArgs>(arguments)?.expression)
-        }
+        )),
+        SystemTool::Calculate => plain(calculate(
+            &parse_json_object::<ExpressionArgs>(arguments)?.expression,
+        )),
         SystemTool::Duration => {
             let args = parse_json_object::<DurationArgs>(arguments)?;
-            duration(
+            plain(duration(
                 &args.start,
                 &args.end,
                 args.pause_minutes,
                 args.times,
                 args.per_hour.as_ref(),
-            )
+            ))
         }
         SystemTool::When => {
             let args = parse_json_object::<WhenArgs>(arguments)?;
-            when(args.asked, &args.known, &args.lasts)
+            plain(when(args.asked, &args.known, &args.lasts))
         }
-        SystemTool::Disks => parse_json_object::<NoArgs>(arguments).map(|_none| disks())?,
-        SystemTool::Machine => parse_json_object::<NoArgs>(arguments).map(|_none| machine())?,
-        SystemTool::Programs => parse_json_object::<NoArgs>(arguments).map(|_none| programs())?,
-        SystemTool::Volume => parse_json_object::<NoArgs>(arguments).map(|_none| read_volume())?,
-        SystemTool::SetVolume => set_volume(parse_json_object::<LevelArgs>(arguments)?.level),
-        SystemTool::OpenApp => open_app(&parse_json_object::<NameArgs>(arguments)?.name),
-        SystemTool::OpenFolder => open_folder(&parse_json_object::<PathArgs>(arguments)?.path),
+        SystemTool::Disks => parse_json_object::<NoArgs>(arguments).map(|_none| plain(disks()))?,
+        SystemTool::Machine => {
+            parse_json_object::<NoArgs>(arguments).map(|_none| plain(machine()))?
+        }
+        SystemTool::Programs => parse_json_object::<NoArgs>(arguments).map(|_none| {
+            programs().map(|programs| Reply {
+                text: programs.text,
+                names: programs.names,
+            })
+        })?,
+        SystemTool::Volume => {
+            parse_json_object::<NoArgs>(arguments).map(|_none| plain(read_volume()))?
+        }
+        SystemTool::SetVolume => {
+            plain(set_volume(parse_json_object::<LevelArgs>(arguments)?.level))
+        }
+        SystemTool::OpenApp => plain(open_app(&parse_json_object::<NameArgs>(arguments)?.name)),
+        SystemTool::OpenFolder => {
+            plain(open_folder(&parse_json_object::<PathArgs>(arguments)?.path))
+        }
         SystemTool::PlaceWindow => {
             let args = parse_json_object::<PlaceWindowArgs>(arguments)?;
-            place_window(&args.id, args.place)
+            plain(place_window(&args.id, args.place))
         }
         SystemTool::MinimizeAll => {
-            parse_json_object::<NoArgs>(arguments).map(|_none| minimize_all())?
+            parse_json_object::<NoArgs>(arguments).map(|_none| plain(minimize_all()))?
         }
-        SystemTool::CloseWindow => close_window(&parse_json_object::<WindowIdArgs>(arguments)?.id),
+        SystemTool::CloseWindow => plain(close_window(
+            &parse_json_object::<WindowIdArgs>(arguments)?.id,
+        )),
     })
 }
 
@@ -177,10 +216,27 @@ impl ServerHandler for SystemServer {
             .await
             .map_err(|error| ErrorData::internal_error(error.to_string(), None))??;
         Ok(match done {
-            Ok(text) => CallToolResult::success(vec![ContentBlock::text(text)]).into(),
+            Ok(reply) => completed(reply),
             Err(error) => CallToolResult::error(vec![ContentBlock::text(error.to_string())]).into(),
         })
     }
+}
+
+/// A successful result, with the names of the objects it lists in `_meta`
+/// (ADR-0112).
+fn completed(reply: Reply) -> CallToolResponse {
+    let mut result = CallToolResult::success(vec![ContentBlock::text(reply.text)]);
+    if !reply.names.is_empty() {
+        let names = reply
+            .names
+            .into_iter()
+            .map(|(id, name)| (id, Value::String(name)))
+            .collect();
+        let mut meta = Map::with_capacity(1);
+        meta.insert(MCP_META_NAMES.to_owned(), Value::Object(names));
+        result.meta = Some(MetaObject(meta));
+    }
+    result.into()
 }
 
 #[cfg(test)]
@@ -231,6 +287,19 @@ mod tests {
             .collect();
         let served: Vec<&str> = SystemTool::ALL.iter().map(SystemTool::name).collect();
         assert_eq!(declared, served);
+    }
+
+    #[test]
+    fn a_reply_with_names_puts_them_in_meta() {
+        let response = completed(Reply {
+            text: "ok".to_owned(),
+            names: BTreeMap::from([("w1".to_owned(), "Notes".to_owned())]),
+        });
+        let CallToolResponse::Complete(result) = response else {
+            panic!("a completed result");
+        };
+        let meta = result.meta.expect("names in _meta");
+        assert_eq!(meta.0[MCP_META_NAMES]["w1"], "Notes");
     }
 
     #[test]

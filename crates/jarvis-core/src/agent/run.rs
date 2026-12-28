@@ -28,6 +28,7 @@ mod plan;
 mod repeat;
 mod retry;
 mod said;
+mod seen;
 mod stop;
 mod tools;
 mod written;
@@ -42,6 +43,7 @@ use plan::{Within, run_plan};
 use repeat::Repeats;
 use retry::{Next, Retry};
 use said::StepText;
+use seen::Seen;
 use stop::{Stop, emit};
 use tools::{PreparedTurn, prepare, refresh_tools};
 use written::Written;
@@ -159,8 +161,8 @@ async fn turn(
     let thinking = Thinking::from_setting(context.thinking);
     let mut reader = CallReader::new(owners, &context.turn.id);
     // The tools whose results, text from outside, the model has read in
-    // this turn (ADR-0030).
-    let mut untrusted_sources = Vec::new();
+    // this turn (ADR-0030), and the names its plugins gave their objects.
+    let mut seen = Seen::default();
     let (mut repeats, mut written) = (Repeats::default(), Written::default());
     for _ in 0..MAX_STEPS {
         let size = context.profile.ctx_size;
@@ -208,14 +210,14 @@ async fn turn(
             let calls = paired(model_ids, read);
             deferred.set_room(budget.tools_share(), &request.tools);
             let messages = &request.messages;
-            let tainted = !untrusted_sources.is_empty();
+            let tainted = !seen.untrusted_sources.is_empty();
             let aside = set_aside(parts, context, &deferred, calls, messages, &reader, tainted);
             acted |= aside.acted;
             let within = Within::new(&context.turn, &deferred);
-            let (messages, sources) = (&mut request.messages, &mut untrusted_sources);
+            let (messages, seen) = (&mut request.messages, &mut seen);
             let calls = aside.calls;
             let proposed: Vec<String> = calls.iter().map(|(_, call)| call.tool.clone()).collect();
-            let outcome = run_plan(parts, within, calls, cancel, events, messages, sources).await?;
+            let outcome = run_plan(parts, within, calls, cancel, events, messages, seen).await?;
             written.note(outcome.words, outcome.calls);
             request.messages.extend(aside.answers);
             mail = mail.max(outcome.mail);

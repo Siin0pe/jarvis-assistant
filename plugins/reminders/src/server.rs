@@ -1,12 +1,13 @@
 //! The MCP side: the tools, their arguments from the model, and the task
 //! that rings the reminders with no call at all.
 
+use std::collections::BTreeMap;
 use std::future::Future;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use jarvis_protocol::{Localized, MCP_META_ANSWER};
+use jarvis_protocol::{Localized, MCP_META_ANSWER, MCP_META_NAMES};
 use rmcp::ServerHandler;
 use rmcp::handler::server::tool::parse_json_object;
 use rmcp::model::{
@@ -26,7 +27,7 @@ use crate::period::Period;
 use crate::ring::{self, Reminders, SNOOZE_MINUTES};
 use crate::spoken;
 use crate::store::{Change, NewReminder, Store};
-use crate::wanted::lines;
+use crate::wanted::{lines, names};
 
 mod args;
 mod retime;
@@ -311,7 +312,7 @@ impl RemindersServer {
             self.reminders.clear(ring::tag(&id)).await;
         }
         match saved {
-            Ok(()) => Ok(said_answer(text, said)),
+            Ok(()) => Ok(said_answer(text, said, BTreeMap::new())),
             Err(error) => Ok(failure(&error)),
         }
     }
@@ -380,7 +381,7 @@ fn listed(
     let rings = state.wanted(arguments.text.as_deref(), bounds)?;
     let outside = bounds.map_or(Ok(0), |days| state.outside(days))?;
     let said = spoken::list(&rings, days, outside, now);
-    Ok(said_answer(lines(&rings, now)?, said))
+    Ok(said_answer(lines(&rings, now)?, said, names(&rings)))
 }
 
 /// What Jarvis says of the reminder `id`, just changed.
@@ -398,12 +399,25 @@ fn created_answer(state: &Store, id: &str, timer: bool, now: u64) -> Option<Loca
 }
 
 /// The tool result of a success, with what Jarvis `said` to the user in the
-/// model's place.
-fn said_answer(text: String, said: Option<Localized>) -> CallToolResponse {
+/// model's place, and the names of the reminders it lists for the card.
+fn said_answer(
+    text: String,
+    said: Option<Localized>,
+    names: BTreeMap<String, String>,
+) -> CallToolResponse {
     let mut result = CallToolResult::success(vec![ContentBlock::text(text)]);
+    let mut meta = Map::with_capacity(2);
     if let Some(Ok(said)) = said.map(serde_json::to_value) {
-        let mut meta = Map::with_capacity(1);
         meta.insert(MCP_META_ANSWER.to_owned(), said);
+    }
+    if !names.is_empty() {
+        let names = names
+            .into_iter()
+            .map(|(id, name)| (id, Value::String(name)))
+            .collect();
+        meta.insert(MCP_META_NAMES.to_owned(), Value::Object(names));
+    }
+    if !meta.is_empty() {
         result.meta = Some(MetaObject(meta));
     }
     result.into()

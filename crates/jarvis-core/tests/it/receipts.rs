@@ -12,7 +12,7 @@ use crate::support::fakes;
 use crate::support::permissions as gates;
 
 use ToolOutcome::{Done, Failed, Refused};
-use fakes::{Answer, Behavior, FakeTools, calls, context, fails, returns, says};
+use fakes::{Answer, Behavior, FakeTools, calls, context, fails, returns, returns_named, says};
 use gates::{DATA, MODELS, Paths, Saved, decide, next_card, settings};
 use jarvis_core::{
     AgentLoop, EventBus, OwnFolders, PermissionGate, PlanFacts, PlanGate as _, Verdict,
@@ -127,7 +127,10 @@ async fn a_reminder_created_has_its_receipt() {
 async fn a_reminder_cancelled_is_named_and_the_listing_before_it_has_no_receipt() {
     let made = receipts(
         &[
-            ("reminders.list", returns(LISTED)),
+            (
+                "reminders.list",
+                returns_named(LISTED, &[("r1", "appeler le garage")]),
+            ),
             ("reminders.cancel", returns("cancelled")),
         ],
         cancels(),
@@ -152,7 +155,10 @@ async fn an_action_the_user_refuses_says_the_step_that_was_not_done() {
     answers.push(says(&["C'est fait."]));
     let made = receipts(
         &[
-            ("reminders.list", returns(LISTED)),
+            (
+                "reminders.list",
+                returns_named(LISTED, &[("r1", "appeler le garage")]),
+            ),
             ("reminders.cancel", returns("cancelled")),
             ("reminders.create", returns("created")),
         ],
@@ -173,7 +179,10 @@ async fn an_action_the_user_refuses_says_the_step_that_was_not_done() {
 async fn of_two_actions_each_has_its_own_receipt_and_the_failed_one_says_so() {
     let made = receipts(
         &[
-            ("reminders.list", returns(LISTED)),
+            (
+                "reminders.list",
+                returns_named(LISTED, &[("r1", "appeler le garage")]),
+            ),
             ("reminders.create", returns("created")),
             ("reminders.update", fails("the file cannot be written")),
         ],
@@ -201,7 +210,10 @@ async fn of_two_actions_each_has_its_own_receipt_and_the_failed_one_says_so() {
 async fn reads_beside_actions_give_no_receipt_and_leave_them_theirs_in_order() {
     let made = receipts(
         &[
-            ("reminders.list", returns(LISTED)),
+            (
+                "reminders.list",
+                returns_named(LISTED, &[("r1", "appeler le garage")]),
+            ),
             ("reminders.create", returns("created")),
             ("reminders.update", fails("the file cannot be written")),
         ],

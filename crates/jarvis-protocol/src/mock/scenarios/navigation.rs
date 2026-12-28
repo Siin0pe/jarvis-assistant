@@ -84,6 +84,7 @@ fn request(script: Script, n: usize, said: &str, view: HudView, answer: &str) ->
                     receipt: None,
                     awaits: None,
                     answer: None,
+                    names: None,
                 },
                 duration_ms: None,
             },
