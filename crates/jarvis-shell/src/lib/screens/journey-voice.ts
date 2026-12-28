@@ -9,7 +9,7 @@ import type { VoiceInfo } from "../protocol/VoiceInfo";
 import { voiceInUse } from "../settings/voice";
 
 /** The languages the journey offers: French and English (EF-03). */
-export const LANGUAGES: readonly Lang[] = ["fr", "en"];
+export { LANGUAGES } from "../i18n";
 
 /** One row of the voice list: a voice of `voice.list`, by its manifest name. */
 export type VoiceChoice = Pick<VoiceInfo, "id" | "name" | "installed">;

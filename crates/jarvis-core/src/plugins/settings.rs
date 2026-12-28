@@ -189,10 +189,7 @@ mod tests {
     fn decl(key: &str, kind: SettingKind, default: Option<SettingValue>) -> SettingDecl {
         SettingDecl {
             key: key.to_owned(),
-            label: Localized {
-                en: key.to_owned(),
-                fr: key.to_owned(),
-            },
+            label: Localized::en_fr(key, key),
             kind,
             options: Vec::new(),
             default,

@@ -16,10 +16,7 @@ const MOVED: &str = "C'est noté : le garage, 11:00.";
 const WRONG: &str = "Tu as un rappel demain à 23 h 14.";
 
 fn writes(fr: &str) -> Behavior {
-    Behavior::Writes(Localized {
-        en: "In English".to_owned(),
-        fr: fr.to_owned(),
-    })
+    Behavior::Writes(Localized::en_fr("In English", fr))
 }
 
 /// The reminders, and a plugin that writes nothing for the user.

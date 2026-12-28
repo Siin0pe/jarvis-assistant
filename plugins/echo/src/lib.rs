@@ -125,10 +125,7 @@ async fn notify(context: &RequestContext<RoleServer>, text: &str) -> Result<(), 
     // Written from the protocol's type: the wire format is the host's.
     let notice = PluginNotice {
         level: NoticeLevel::Info,
-        text: Localized {
-            en: text.to_owned(),
-            fr: text.to_owned(),
-        },
+        text: Localized::en_fr(text, text),
         spoken: false,
         actions: Vec::new(),
         tag: None,

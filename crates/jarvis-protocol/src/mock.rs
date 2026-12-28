@@ -30,3 +30,13 @@ pub use registry::MockServerRegistry;
 pub use server::MockModelServer;
 pub use stores::{MockProfileStore, MockSessionStore, MockSettingsStore};
 pub use voice::MockVoiceLink;
+
+#[cfg(test)]
+mod tests {
+    /// Writes the languages of `Lang::ALL` as a JSON fixture for the HUD,
+    /// its single declaration, next to the TypeScript bindings.
+    #[test]
+    fn export_languages() {
+        super::fixtures::write("fixtures", &[("languages", crate::Lang::ALL)]);
+    }
+}

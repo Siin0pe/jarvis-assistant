@@ -1,6 +1,6 @@
 # ADR-0173: Plugin messages in each language
 
-- Status: Proposed
+- Status: Proposed, amended by [ADR-0175](ADR-0175-i18n-catalogues-and-language-tables.md)
 - Date: 2026-12-28
 - Ticket: JAR-714
 - Amends: [ADR-0082](ADR-0082-summaries-and-plugin-notices-in-each-language.md)

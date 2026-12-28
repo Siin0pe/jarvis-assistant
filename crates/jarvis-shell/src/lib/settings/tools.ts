@@ -22,9 +22,9 @@ export function risk(policy: ToolPolicy): ToolRisk {
   return policy.confirm === "delete_file" || policy.confirm === "delete_data" ? "delete" : "change";
 }
 
-/** The tool's name for the user: its French label, else its summary, else its name. */
+/** The tool's name for the user: its French label, else English, else its summary, else its name. */
 export function toolTitle(policy: ToolPolicy): string {
-  return policy.label?.fr ?? policy.summary?.fr ?? policy.name;
+  return policy.label?.fr ?? policy.label?.en ?? policy.summary?.fr ?? policy.summary?.en ?? policy.name;
 }
 
 /** What the tool does with no rule of its own: it asks when it has a reason to confirm. */

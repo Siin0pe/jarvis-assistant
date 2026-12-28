@@ -85,10 +85,7 @@ mod tests {
     fn decl(kind: SettingKind, options: &[&str]) -> SettingDecl {
         SettingDecl {
             key: "k".into(),
-            label: Localized {
-                en: "Label".into(),
-                fr: "Libellé".into(),
-            },
+            label: Localized::en_fr("Label", "Libellé"),
             kind,
             options: options.iter().copied().map(str::to_owned).collect(),
             default: None,

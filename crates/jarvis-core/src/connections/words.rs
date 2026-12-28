@@ -403,30 +403,27 @@ pub(super) fn of(server: Option<CatalogueId>, tool: &str) -> Words {
     let Some(change) = changes.iter().find(|change| change.tool == tool) else {
         return Words {
             label: None,
-            receipt: Some(Localized {
-                en: "Done: An action online".to_owned(),
-                fr: "Fait : Une action en ligne".to_owned(),
-            }),
+            receipt: Some(Localized::en_fr(
+                "Done: An action online",
+                "Fait : Une action en ligne",
+            )),
         };
     };
     Words {
-        label: Some(ToolLabel {
-            en: change.step.0.to_owned(),
-            fr: change.step.1.to_owned(),
-        }),
-        receipt: Some(Localized {
-            en: change.done.0.to_owned(),
-            fr: change.done.1.to_owned(),
-        }),
+        label: Some(ToolLabel::en_fr(change.step.0, change.step.1)),
+        receipt: Some(Localized::en_fr(change.done.0, change.done.1)),
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use jarvis_protocol::Lang;
 
     fn receipt(server: Option<CatalogueId>, tool: &str) -> Option<String> {
-        of(server, tool).receipt.map(|receipt| receipt.fr)
+        of(server, tool)
+            .receipt
+            .map(|receipt| receipt.get(Lang::Fr).to_owned())
     }
 
     #[test]
@@ -458,7 +455,7 @@ mod tests {
             Some("Diapo ajoutée à la présentation")
         );
         let label = of(agenda, "create_event").label.expect("a label");
-        assert_eq!(label.fr, "Créer un événement");
+        assert_eq!(label.get(Lang::Fr), "Créer un événement");
     }
 
     #[test]

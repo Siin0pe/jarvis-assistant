@@ -382,9 +382,11 @@ mod tests {
     fn tool(name: &str, labelled: bool) -> SpokenTool {
         SpokenTool {
             name: name.to_owned(),
-            label: labelled.then(|| ToolLabel {
-                en: "Replace the selected text".to_owned(),
-                fr: "Remplacer le texte sélectionné".to_owned(),
+            label: labelled.then(|| {
+                ToolLabel::en_fr(
+                    "Replace the selected text",
+                    "Remplacer le texte sélectionné",
+                )
             }),
         }
     }

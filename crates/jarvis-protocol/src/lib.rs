@@ -41,6 +41,7 @@ pub mod feed;
 pub mod folder;
 pub mod gpu;
 pub mod history;
+pub mod i18n;
 pub mod ids;
 pub mod mcp;
 pub mod memory;
@@ -100,6 +101,10 @@ pub use gpu::{GpuBackend, GpuProbe, GpuSample, GraphicsCard, GraphicsChoice};
 pub use history::{
     Exchange, HISTORY_PAGE_MAX, HISTORY_PREVIEW_CHARS, HistoryCursor, HistoryPage, HistoryQuery,
     PageSize, RECENT_EXCHANGES_MAX, SessionHead, SessionSummary,
+};
+pub use i18n::{
+    CATALOGUE_MAX_BYTES, Catalogue, CatalogueError, CatalogueSource, Catalogues, FALLBACK_LANGUAGE,
+    MessageArgs, PluginCatalogues,
 };
 pub use ids::{
     ConnectionId, MemoryId, ModelProfileId, NoticeId, PlanId, PluginId, PopupId, SessionId,
@@ -185,4 +190,4 @@ pub use voice_models::{VoiceEngine, VoiceModelSpec, VoiceModels, VoiceModelsErro
 /// Version of the protocol exchanged between components.
 ///
 /// Bump it on any breaking change to a serialized type.
-pub const PROTOCOL_VERSION: u32 = 79;
+pub const PROTOCOL_VERSION: u32 = 80;

@@ -291,6 +291,10 @@ jobs:
         if: steps.changes.outputs.code == 'true'
         run: node --test ".github/scripts/**/*.test.mjs"
 
+      - name: Check the Fluent catalogues
+        if: steps.changes.outputs.code == 'true'
+        run: node .github/scripts/check-i18n.mjs
+
       - name: Check the files agents read
         # ADR-0075: runs unconditionally (documentation-only pull requests
         # included) so AGENTS.md, CLAUDE.md and docs/rules/ are always checked.

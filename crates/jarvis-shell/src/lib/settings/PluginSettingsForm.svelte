@@ -81,7 +81,7 @@
   <form onsubmit={(event) => void save(event)}>
     {#each decls as decl (decl.key)}
       <div class="field">
-        <label for="{id}-{decl.key}">{decl.label[language]}</label>
+        <label for="{id}-{decl.key}">{decl.label[language] ?? decl.label.en}</label>
         {#if decl.kind === "bool"}
           <Switch
             id="{id}-{decl.key}"

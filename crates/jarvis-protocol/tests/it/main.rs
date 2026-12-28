@@ -8,6 +8,7 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;
 
+mod catalogues;
 mod contract;
 mod contract_command_names;
 mod contract_commands;
