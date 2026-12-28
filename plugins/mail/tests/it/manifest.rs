@@ -3,7 +3,7 @@
 //! card each time; the account is its settings, the password a secret.
 
 use jarvis_protocol::{
-    PermissionReason, PluginManifest, PluginPermission, SettingKind, ToolAccess,
+    PermissionReason, PluginManifest, PluginPermission, SettingKind, SettingValue, ToolAccess,
 };
 
 const MANIFEST: &str = include_str!("../../jarvis-plugin.toml");
@@ -56,7 +56,22 @@ fn the_readers_read_the_mails_are_untrusted_and_a_send_asks_each_time() {
             ("port", SettingKind::Number, false),
             ("smtp_host", SettingKind::Text, false),
             ("smtp_port", SettingKind::Number, false),
+            ("smtp_security", SettingKind::Choice, false),
         ]
+    );
+    // An empty port is the chosen encryption's own (587 or 465): a default
+    // here would fill it in and hide that.
+    let default_of = |key: &str| {
+        manifest
+            .settings
+            .iter()
+            .find(|setting| setting.key == key)
+            .and_then(|setting| setting.default.clone())
+    };
+    assert_eq!(default_of("smtp_port"), None);
+    assert_eq!(
+        default_of("smtp_security"),
+        Some(SettingValue::Text("auto".into()))
     );
     assert!(PermissionReason::SendMail.this_time_only());
 }

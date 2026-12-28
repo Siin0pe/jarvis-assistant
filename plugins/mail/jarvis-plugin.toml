@@ -10,7 +10,7 @@
 id = "jarvis.mail"
 name = "Mail"
 description = "Lit la boîte mail de ton fournisseur (Free, Orange, OVH…) avec ton adresse et ton mot de passe, et envoie un mail après ton accord sur chaque envoi."
-version = "0.1.1"
+version = "0.1.2"
 api = "1"
 icon = "pen"
 # The user turns it on once the account is set: it reaches a mail server.
@@ -61,6 +61,12 @@ kind = "text"
 
 [[settings]]
 key = "smtp_port"
-label = "Port SMTP"
+label = "Port SMTP (vide : 587 en starttls, 465 sinon)"
 kind = "number"
-default = 465
+
+[[settings]]
+key = "smtp_security"
+label = "Chiffrement de l'envoi (auto : STARTTLS sur le port 587, TLS sinon)"
+kind = "choice"
+options = ["auto", "tls", "starttls"]
+default = "auto"
