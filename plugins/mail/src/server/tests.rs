@@ -10,16 +10,25 @@ use parking_lot::Mutex;
 use tokio_util::sync::CancellationToken;
 
 use super::args::{ListArgs, ReplyArg, SendArgs, ThreadArgs};
-use super::read::{THREAD_TEXT_BYTES, cut_text, write_thread};
+use super::read::{THREAD_TEXT_BYTES, Thread, cut_text, write_thread};
 use super::{Deadline, MailServer, tools};
 use crate::error::MailError;
-use crate::mailbox::{Folder, Mail, Mailbox, Session};
+use crate::mailbox::{Attachment, Folder, Mail, Mailbox, Session};
 use crate::names::MailTool;
 use crate::outbox::{Outbox, Outgoing, Sent};
 
-/// Folders by name: whether each holds the sent mails, and its mails.
+/// One folder of [`FakeMailbox`].
 #[derive(Clone)]
-struct FakeMailbox(Arc<BTreeMap<String, (bool, Vec<Mail>)>>);
+struct FakeFolder {
+    sent: bool,
+    selectable: bool,
+    mails: Vec<Mail>,
+}
+
+/// Folders by name: whether each holds the sent mails, whether it can be
+/// opened, and its mails.
+#[derive(Clone)]
+struct FakeMailbox(Arc<BTreeMap<String, FakeFolder>>);
 
 #[async_trait]
 impl Mailbox for FakeMailbox {
@@ -34,10 +43,10 @@ impl Session for FakeMailbox {
         Ok(self
             .0
             .iter()
-            .map(|(name, (sent, _))| Folder {
+            .map(|(name, folder)| Folder {
                 name: name.clone(),
-                sent: *sent,
-                selectable: true,
+                sent: folder.sent,
+                selectable: folder.selectable,
             })
             .collect())
     }
@@ -49,7 +58,7 @@ impl Session for FakeMailbox {
         unread_only: bool,
     ) -> Result<Vec<Mail>, MailError> {
         let mut mails: Vec<Mail> = self.0[folder]
-            .1
+            .mails
             .iter()
             .filter(|m| !unread_only || !m.seen)
             .cloned()
@@ -66,11 +75,17 @@ impl Session for FakeMailbox {
         with_text: bool,
     ) -> Result<Vec<Mail>, MailError> {
         Ok(self.0[folder]
-            .1
+            .mails
             .iter()
             .filter(|m| uids.contains(&m.uid))
             .map(|m| Mail {
                 text: if with_text { m.text.clone() } else { None },
+                attachments: if with_text {
+                    m.attachments.clone()
+                } else {
+                    Vec::new()
+                },
+                cut: with_text && m.cut,
                 ..m.clone()
             })
             .collect())
@@ -78,7 +93,7 @@ impl Session for FakeMailbox {
 
     async fn thread(&mut self, folder: &str, root: &str) -> Result<Vec<u32>, MailError> {
         Ok(self.0[folder]
-            .1
+            .mails
             .iter()
             .filter(|m| m.root.as_deref() == Some(root))
             .map(|m| m.uid)
@@ -109,21 +124,23 @@ fn mailbox() -> FakeMailbox {
     FakeMailbox(Arc::new(BTreeMap::from([
         (
             "INBOX".to_owned(),
-            (
-                false,
-                vec![
+            FakeFolder {
+                sent: false,
+                selectable: true,
+                mails: vec![
                     mail("INBOX", 1, "root@x", "root@x", "Réunion", 10),
                     mail("INBOX", 2, "bill@x", "bill@x", "Facture EDF", 20),
                     mail("INBOX", 4, "re2@x", "root@x", "Re: Réunion", 50),
                 ],
-            ),
+            },
         ),
         (
             "Envoyés".to_owned(),
-            (
-                true,
-                vec![mail("Envoyés", 9, "re1@x", "root@x", "Re: Réunion", 40)],
-            ),
+            FakeFolder {
+                sent: true,
+                selectable: true,
+                mails: vec![mail("Envoyés", 9, "re1@x", "root@x", "Re: Réunion", 40)],
+            },
         ),
     ])))
 }
@@ -210,10 +227,141 @@ async fn a_thread_gathers_the_replies_and_the_sent_ones_oldest_first() {
         .await
         .unwrap();
     assert!(text.starts_with("Thread « Réunion »: 3 mails"), "{text}");
+    assert!(!text.contains("Sent mails were not read"), "{text}");
     let first = text.find("text of Réunion").unwrap();
     let sent = text.find("Envoyés uid 9").unwrap();
     let last = text.find("INBOX uid 4").unwrap();
     assert!(first < sent && sent < last, "{text}");
+}
+
+#[tokio::test]
+async fn a_thread_says_when_no_readable_sent_folder_exists_unless_reading_sent() {
+    let without_sent = FakeMailbox(Arc::new(BTreeMap::from([(
+        "INBOX".to_owned(),
+        FakeFolder {
+            sent: false,
+            selectable: true,
+            mails: vec![mail("INBOX", 1, "root@x", "root@x", "Réunion", 10)],
+        },
+    )])));
+    let text = MailServer::with_mailbox(Arc::new(without_sent), None)
+        .thread(
+            &deadline(),
+            ThreadArgs {
+                folder: "INBOX".into(),
+                uid: 1,
+            },
+        )
+        .await
+        .unwrap();
+    assert!(
+        text.contains("Sent mails were not read: this server does not mark a sent folder."),
+        "{text}"
+    );
+
+    let unselectable_sent = FakeMailbox(Arc::new(BTreeMap::from([
+        (
+            "INBOX".to_owned(),
+            FakeFolder {
+                sent: false,
+                selectable: true,
+                mails: vec![mail("INBOX", 1, "root@x", "root@x", "Réunion", 10)],
+            },
+        ),
+        (
+            "Envoyés".to_owned(),
+            FakeFolder {
+                sent: true,
+                selectable: false,
+                mails: Vec::new(),
+            },
+        ),
+    ])));
+    let text = MailServer::with_mailbox(Arc::new(unselectable_sent), None)
+        .thread(
+            &deadline(),
+            ThreadArgs {
+                folder: "INBOX".into(),
+                uid: 1,
+            },
+        )
+        .await
+        .unwrap();
+    assert!(text.contains("Sent mails were not read"), "{text}");
+
+    // Reading the sent folder itself does not claim sent mails were skipped.
+    let from_sent = server(None)
+        .thread(
+            &deadline(),
+            ThreadArgs {
+                folder: "Envoyés".into(),
+                uid: 9,
+            },
+        )
+        .await
+        .unwrap();
+    assert!(!from_sent.contains("Sent mails were not read"), "{from_sent}");
+}
+
+#[test]
+fn attachments_and_cut_mails_are_written_in_a_thread() {
+    let mails = vec![
+        Mail {
+            attachments: vec![
+                Attachment {
+                    name: Some("facture.pdf".to_owned()),
+                    bytes: 1_536,
+                    cut: false,
+                },
+                Attachment {
+                    name: None,
+                    bytes: 512,
+                    cut: false,
+                },
+            ],
+            ..mail("INBOX", 1, "a@x", "a@x", "Devis", 1)
+        },
+        Mail {
+            attachments: vec![
+                Attachment {
+                    name: Some("plan.png".to_owned()),
+                    bytes: 2_048,
+                    cut: false,
+                },
+                Attachment {
+                    name: Some("annexe.pdf".to_owned()),
+                    bytes: 196_608,
+                    cut: true,
+                },
+            ],
+            cut: true,
+            ..mail("INBOX", 2, "b@x", "a@x", "Re: Devis", 2)
+        },
+        Mail {
+            cut: true,
+            ..mail("INBOX", 3, "c@x", "a@x", "Re: Devis", 3)
+        },
+        mail("INBOX", 4, "d@x", "a@x", "Re: Devis", 4),
+    ];
+    let text = write_thread(&Thread {
+        mails,
+        sent_missing: false,
+    });
+    assert!(
+        text.contains("Attachments: facture.pdf (1.5 KiB), unnamed (512 B)"),
+        "{text}"
+    );
+    assert!(
+        text.contains(
+            "Attachments: plan.png (2.0 KiB), annexe.pdf (at least 192.0 KiB); mail cut, more attachments may follow"
+        ),
+        "{text}"
+    );
+    assert!(
+        text.contains("Attachments: mail cut, attachments may follow"),
+        "{text}"
+    );
+    assert_eq!(text.matches("Attachments:").count(), 3, "{text}");
 }
 
 #[test]
@@ -225,7 +373,10 @@ fn a_long_thread_keeps_every_mail_and_cuts_the_long_texts() {
             ..mail("INBOX", uid, "a@x", "a@x", "Devis", i64::from(uid))
         })
         .collect();
-    let text = write_thread(&mails);
+    let text = write_thread(&Thread {
+        mails,
+        sent_missing: false,
+    });
     assert!(text.len() <= THREAD_TEXT_BYTES, "{}", text.len());
     for uid in 1..=4 {
         assert!(text.contains(&format!("INBOX uid {uid} ")), "uid {uid}");
@@ -236,6 +387,13 @@ fn a_long_thread_keeps_every_mail_and_cuts_the_long_texts() {
 
 #[test]
 fn huge_recipient_lines_leave_the_texts_and_every_mail() {
+    let attachments: Vec<Attachment> = (0..100)
+        .map(|_| Attachment {
+            name: Some("piece.pdf".to_owned()),
+            bytes: 1_024,
+            cut: false,
+        })
+        .collect();
     let mails: Vec<Mail> = (1..=20)
         .map(|uid| Mail {
             from: "paul@example.org, ".repeat(1_000),
@@ -243,19 +401,26 @@ fn huge_recipient_lines_leave_the_texts_and_every_mail() {
             to: "paul@example.org, ".repeat(1_000),
             cc: "lea@example.org, ".repeat(1_000),
             reply_to: "équipe@example.org, ".repeat(1_000),
+            attachments: attachments.clone(),
             ..mail("INBOX", uid, "a@x", "a@x", "Devis", i64::from(uid))
         })
         .collect();
-    let text = write_thread(&mails);
+    let text = write_thread(&Thread {
+        mails,
+        sent_missing: true,
+    });
     assert!(text.len() <= THREAD_TEXT_BYTES, "{}", text.len());
+    assert!(text.contains("Sent mails were not read"), "{text}");
     assert_eq!(text.matches("text of Devis").count(), 20);
-    // Every line is bounded, and cut between two addresses, never inside one.
+    // Every line is bounded, and cut between two items, never inside one.
     assert!(text.lines().all(|line| line.len() < 1_500), "{text}");
     for whole in [
         "Cc: lea@example.org, ",
         "lea@example.org [cut]",
         "équipe@example.org [cut]",
         "paul@example.org [cut]",
+        "Attachments: piece.pdf (1.0 KiB), ",
+        "piece.pdf (1.0 KiB) [cut]",
     ] {
         assert!(text.contains(whole), "{whole}");
     }
