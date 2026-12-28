@@ -108,6 +108,9 @@ messages! {
     settings_not_recorded() => "settings-not-recorded";
     model_switch_refused() => "model-switch-refused";
     permissions_not_saved() => "permissions-not-saved";
+    memory_refusal_empty() => "memory-refusal-empty";
+    memory_refusal_preference_too_long(max: i64) => "memory-refusal-preference-too-long";
+    memory_refusal_too_long() => "memory-refusal-too-long";
     preference_noted(text: &str) => "preference-noted";
     tool_quoted(label: &str) => "tool-quoted";
     setting_changed_notice(name: &str, from: &str, before: &str, after: &str) => "setting-changed-notice";
@@ -231,8 +234,7 @@ messages! {
     value_default() => "value-default";
     value_dark() => "value-dark";
     value_light_theme() => "value-light-theme";
-    value_french() => "value-french";
-    value_english() => "value-english";
+    value_language(code: &str) => "value-language";
     value_beta() => "value-beta";
     value_stable() => "value-stable";
     value_left() => "value-left";

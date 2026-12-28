@@ -216,14 +216,16 @@ fn color_operation(operator: &str, color: Rgb) -> Operation {
 #[cfg(test)]
 mod tests {
     use super::{CONTENT_WIDTH, Document, FOOTER_SIZE, Font, footer, render};
-    use crate::document::{Callout, CodeExample, Language, Part, Tone};
+    use jarvis_protocol::Lang;
+
+    use crate::document::{Callout, CodeExample, Part, Tone};
 
     fn document() -> Document {
         Document {
             kind: "Fiche de révision".to_owned(),
             title: "Les pointeurs en C".to_owned(),
             course: Some("TP 2".to_owned()),
-            language: Language::Fr,
+            language: Lang::Fr,
             parts: vec![
                 Part::Callout(Callout {
                     tone: Tone::Key,

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { checkCatalogues, parseCatalogue, scanPattern } from "./check-i18n.mjs";
+import { checkCatalogues, checkGuide, parseCatalogue, scanPattern } from "./check-i18n.mjs";
 
 const LANGUAGES = ["fr", "en"];
 
@@ -107,4 +107,19 @@ test("an indented # is text, so its variables are compared", () => {
   );
   assert.equal(problems.length, 1);
   assert.match(problems[0], /fr\.ftl: list takes/);
+});
+
+test("a file with a per-language entry that the guide leaves out fails", () => {
+  const sources = new Map([
+    ["crates/a/src/rules.rs", "mod en;\nmod fr;\n"],
+    ["crates/a/src/word.rs", "match lang {\n    Lang::Fr => 1,\n}\n"],
+    ["crates/a/src/listed.rs", "pub(crate) mod fr;\n"],
+    ["crates/a/src/none.rs", "let lang = Lang::Fr;\n"],
+    ["crates/a/src/rules/tests.rs", "mod fr;\n"],
+  ]);
+  const problems = checkGuide(sources, "- `crates/a/src/listed.rs`\n");
+  assert.deepEqual(
+    problems.map((problem) => problem.split(" ")[1]),
+    ["crates/a/src/rules.rs", "crates/a/src/word.rs"],
+  );
 });

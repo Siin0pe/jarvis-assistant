@@ -1,5 +1,6 @@
 //! One call, from its arguments from the model to the work it does.
 
+use jarvis_protocol::Lang;
 use parking_lot::Mutex;
 use rmcp::handler::server::tool::parse_json_object;
 use rmcp::model::{
@@ -82,6 +83,7 @@ pub(super) async fn dispatch(
     quizzes: &Mutex<QuizStore>,
     cards: &Record,
     cancel: CancellationToken,
+    turn_language: Option<Lang>,
 ) -> Result<CallToolResponse, ErrorData> {
     let Some(tool) = StudyTool::from_name(request.name.as_ref()) else {
         return Err(ErrorData::invalid_params(
@@ -94,10 +96,14 @@ pub(super) async fn dispatch(
             Job::Read(parse_json_object(request.arguments.unwrap_or_default())?)
         }
         StudyTool::WriteSheet => {
-            Job::Write(parse_json_object(request.arguments.unwrap_or_default())?)
+            let mut args: SheetArgs = parse_json_object(request.arguments.unwrap_or_default())?;
+            args.language = args.language.or(turn_language);
+            Job::Write(args)
         }
         StudyTool::WriteExercises => {
-            Job::WriteExercises(parse_json_object(request.arguments.unwrap_or_default())?)
+            let mut args: ExercisesArgs = parse_json_object(request.arguments.unwrap_or_default())?;
+            args.language = args.language.or(turn_language);
+            Job::WriteExercises(args)
         }
         StudyTool::QuizStart => {
             Job::QuizStart(parse_json_object(request.arguments.unwrap_or_default())?)

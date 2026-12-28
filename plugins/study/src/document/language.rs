@@ -1,81 +1,102 @@
 //! The language a document's own words are written in: the labels the plugin
-//! adds around what the model wrote.
+//! adds around what the model wrote, from its catalogues (`texts/<lang>.ftl`,
+//! ADR-0175).
 
-use serde::Deserialize;
+use std::sync::LazyLock;
 
-/// The language of a document's labels, French unless the model asks for
-/// English.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub(crate) enum Language {
-    /// French.
-    #[default]
-    Fr,
-    /// English.
-    En,
+use jarvis_protocol::{Catalogues, Lang, MessageArgs};
+
+/// The language of a document no one named one for.
+pub(crate) const DEFAULT_LANGUAGE: Lang = Lang::Fr;
+
+/// The plugin's catalogues, built into its program.
+static CATALOGUES: LazyLock<Option<Catalogues>> =
+    LazyLock::new(|| Catalogues::parse(Lang::ALL.map(|lang| (lang, source(lang)))).ok());
+
+const fn source(lang: Lang) -> &'static str {
+    match lang {
+        Lang::Fr => include_str!("../../texts/fr.ftl"),
+        Lang::En => include_str!("../../texts/en.ftl"),
+    }
 }
 
 /// The words the plugin writes around the model's content.
 #[derive(Debug)]
 pub(crate) struct Labels {
     /// Above a revision sheet's title.
-    pub(crate) sheet: &'static str,
+    pub(crate) sheet: String,
     /// The key points' box.
-    pub(crate) key_points: &'static str,
+    pub(crate) key_points: String,
     /// The pitfalls' box.
-    pub(crate) pitfalls: &'static str,
+    pub(crate) pitfalls: String,
     /// The summary's box.
-    pub(crate) summary: &'static str,
+    pub(crate) summary: String,
     /// Above the exercises' title.
-    pub(crate) exercises: &'static str,
+    pub(crate) exercises: String,
     /// Above the correction's title.
-    pub(crate) correction: &'static str,
+    pub(crate) correction: String,
     /// Before an exercise's number.
-    pub(crate) exercise: &'static str,
+    pub(crate) exercise: String,
     /// The three levels, the easiest first.
-    pub(crate) levels: [&'static str; 3],
+    pub(crate) levels: [String; 3],
     /// Before the pages a part comes from.
-    pub(crate) source: &'static str,
+    pub(crate) source: String,
 }
 
-const FRENCH: Labels = Labels {
-    sheet: "Fiche de révision",
-    key_points: "À retenir",
-    pitfalls: "Pièges à éviter",
-    summary: "En résumé",
-    exercises: "Exercices",
-    correction: "Corrigé",
-    exercise: "Exercice",
-    levels: ["Facile", "Intermédiaire", "Difficile"],
-    source: "Source : ",
-};
-
-const ENGLISH: Labels = Labels {
-    sheet: "Revision sheet",
-    key_points: "Key points",
-    pitfalls: "Pitfalls",
-    summary: "Summary",
-    exercises: "Exercises",
-    correction: "Answers",
-    exercise: "Exercise",
-    levels: ["Easy", "Intermediate", "Hard"],
-    source: "Source: ",
-};
-
-impl Language {
-    /// The language's labels.
-    pub(crate) const fn labels(self) -> &'static Labels {
-        match self {
-            Self::Fr => &FRENCH,
-            Self::En => &ENGLISH,
+impl Labels {
+    /// The labels of `lang`; a message id stands for one the catalogues lack,
+    /// which the tests refuse.
+    pub(crate) fn new(lang: Lang) -> Self {
+        let word = |id: &str| {
+            CATALOGUES
+                .as_ref()
+                .and_then(|catalogues| catalogues.format(lang, id, &MessageArgs::new()).ok())
+                .unwrap_or_else(|| id.to_owned())
+        };
+        Self {
+            sheet: word("document-sheet"),
+            key_points: word("document-key-points"),
+            pitfalls: word("document-pitfalls"),
+            summary: word("document-summary"),
+            exercises: word("document-exercises"),
+            correction: word("document-correction"),
+            exercise: word("document-exercise"),
+            levels: [
+                word("document-level-easy"),
+                word("document-level-medium"),
+                word("document-level-hard"),
+            ],
+            source: word("document-source"),
         }
     }
+}
 
-    /// The language's code, for the HTML `lang` attribute.
-    pub(crate) const fn code(self) -> &'static str {
-        match self {
-            Self::Fr => "fr",
-            Self::En => "en",
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_language_names_every_label() {
+        for lang in Lang::ALL {
+            let labels = Labels::new(lang);
+            let words = [
+                &labels.sheet,
+                &labels.key_points,
+                &labels.pitfalls,
+                &labels.summary,
+                &labels.exercises,
+                &labels.correction,
+                &labels.exercise,
+                &labels.levels[0],
+                &labels.levels[1],
+                &labels.levels[2],
+                &labels.source,
+            ];
+            for word in words {
+                assert!(!word.starts_with("document-"), "{lang:?} {word}");
+            }
         }
+        assert_eq!(Labels::new(Lang::En).source, "Source: ");
+        assert_eq!(Labels::new(Lang::Fr).source, "Source : ");
     }
 }

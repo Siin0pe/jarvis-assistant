@@ -4,10 +4,11 @@
 
 use std::path::Path;
 
+use jarvis_protocol::Lang;
 use serde::Deserialize;
 use tokio_util::sync::CancellationToken;
 
-use crate::document::{CodeExample, Document, Format, Language, Part};
+use crate::document::{CodeExample, DEFAULT_LANGUAGE, Document, Format, Labels, Part};
 use crate::error::StudyError;
 use crate::output;
 use crate::sheet::{self, Budget, ExampleArgs, check_count, checked_title, paragraphs};
@@ -37,7 +38,7 @@ pub(crate) struct ExercisesArgs {
     pub(crate) open: bool,
     /// The language of the labels the plugin adds.
     #[serde(default)]
-    pub(crate) language: Language,
+    pub(crate) language: Option<Lang>,
     /// The exercises' title.
     pub(crate) title: String,
     /// The course they come from.
@@ -107,7 +108,8 @@ impl ExercisesArgs {
     /// or an answer is empty, or when a document is past
     /// [`MAX_EXERCISES_BYTES`].
     pub(crate) fn documents(&self) -> Result<(Document, Document), StudyError> {
-        let labels = self.language.labels();
+        let language = self.language.unwrap_or(DEFAULT_LANGUAGE);
+        let labels = Labels::new(language);
         let title = checked_title(&self.title, "exercises")?;
         if self.exercises.is_empty() {
             return Err(StudyError::Invalid(
@@ -133,31 +135,31 @@ impl ExercisesArgs {
             {
                 number += 1;
                 if first {
-                    exercise_parts.push(Part::Heading(labels.levels[level.index()].to_owned()));
+                    exercise_parts.push(Part::Heading(labels.levels[level.index()].clone()));
                     first = false;
                 }
                 let name = format!("{} {number}", labels.exercise);
                 exercise.statement_parts(
                     &name,
                     &mut questions,
-                    labels.source,
+                    &labels.source,
                     &mut exercise_parts,
                 )?;
                 exercise.answer_parts(name, &mut answers, &mut answer_parts)?;
             }
         }
         let exercises = Document {
-            kind: labels.exercises.to_owned(),
+            kind: labels.exercises,
             title: title.clone(),
             course: course.clone(),
-            language: self.language,
+            language,
             parts: exercise_parts,
         };
         let correction = Document {
-            kind: labels.correction.to_owned(),
+            kind: labels.correction,
             title,
             course,
-            language: self.language,
+            language,
             parts: answer_parts,
         };
         Ok((exercises, correction))

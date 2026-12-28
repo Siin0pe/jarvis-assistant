@@ -20,7 +20,8 @@ language table, its loaders, the plugin port and their checks.
 1. **One Fluent catalogue per language and per component**, at
    `texts/<lang>.ftl` in the component's folder: the HUD
    (`crates/jarvis-shell/src/lib/texts/`), the core (`crates/jarvis-core/texts/`),
-   the shell (`crates/jarvis-shell/src-tauri/texts/`) and each plugin
+   the shell (`crates/jarvis-shell/src-tauri/texts/`), the sign-in page
+   (`crates/jarvis-plugins/texts/`) and each plugin
    (`plugins/<name>/texts/`). The language codes are `Lang::code` values
    (`fr`, `en`), the message ids are Fluent identifiers, and English is
    required. A missing message, a missing language or a translation whose
@@ -96,7 +97,8 @@ language table, its loaders, the plugin port and their checks.
 8. **Language rules stay code**, one module per language: understanding and
    reading aloud are not catalogue entries. Adding a language adds a `Lang`
    variant, one catalogue per component and language, its rule modules and
-   its voices; no logic changes.
+   its voices; no logic changes. [The guide](../add-a-language.md) lists each
+   entry.
 
 ## Consequences
 

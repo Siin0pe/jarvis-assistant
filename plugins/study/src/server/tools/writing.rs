@@ -2,6 +2,7 @@
 //! model fills a structure it has seen far more reliably than one it has only
 //! read about.
 
+use jarvis_protocol::Lang;
 use rmcp::model::Tool;
 
 use crate::document::Format;
@@ -183,8 +184,7 @@ fn open() -> serde_json::Value {
 fn language() -> serde_json::Value {
     serde_json::json!({
         "type": "string",
-        "enum": ["fr", "en"],
-        "default": "fr",
+        "enum": Lang::ALL.map(Lang::code),
         "description": "The language of the titles the plugin adds: the user's."
     })
 }

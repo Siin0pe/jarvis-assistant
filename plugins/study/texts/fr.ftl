@@ -29,3 +29,15 @@ window-cards = { $cards ->
    *[other] { $cards } fiches
 }
 window-cards-due = { $total } · { $due } à revoir
+# The labels of a written sheet and of its exercises.
+document-sheet = Fiche de révision
+document-key-points = À retenir
+document-pitfalls = Pièges à éviter
+document-summary = En résumé
+document-exercises = Exercices
+document-correction = Corrigé
+document-exercise = Exercice
+document-level-easy = Facile
+document-level-medium = Intermédiaire
+document-level-hard = Difficile
+document-source = Source :{" "}

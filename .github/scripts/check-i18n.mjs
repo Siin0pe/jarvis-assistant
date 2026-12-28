@@ -4,6 +4,8 @@
 // malformed. The catalogue layout is one `texts/<lang>.ftl` folder per
 // component, and the languages come from the protocol's generated
 // `Lang` fixture (`protocol/fixtures/languages.json`, ADR-0175).
+// It also fails when a Rust file that holds a per-language entry (a `fr` rule
+// module or a `Lang::Fr` arm) is missing from the guide to add a language.
 
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -16,6 +18,11 @@ export const FALLBACK = "en";
 /** The languages of `Lang`, written next to the HUD's protocol bindings. */
 export const LANGUAGES_FILE = "crates/jarvis-shell/src/lib/protocol/fixtures/languages.json";
 
+/** The guide that lists what a new language adds. */
+export const GUIDE_FILE = "docs/add-a-language.md";
+
+const LANGUAGE_ENTRY = /^\s*(?:pub(?:\([a-z]+\))? )?mod fr;|Lang::Fr\s*=>/m;
+const TEST_PATH = /(?:^|\/)tests?(?:\/|\.rs$)|_tests?\.rs$/;
 const CATALOGUE_PATH = /(?:^|\/)texts\/([a-z]{2})\.ftl$/;
 const MESSAGE_ID = /^(-?[A-Za-z][A-Za-z0-9_-]*)\s*=/;
 const ATTRIBUTE = /^\s+\.([A-Za-z][A-Za-z0-9_-]*)\s*=/;
@@ -221,6 +228,17 @@ export function checkCatalogues(files, languages) {
   return found;
 }
 
+/**
+ * The files of `sources` (repository path to Rust source) that hold a
+ * per-language entry and that `guide` does not name between backticks.
+ */
+export function checkGuide(sources, guide) {
+  return [...sources]
+    .filter(([path, source]) => !TEST_PATH.test(path) && LANGUAGE_ENTRY.test(source))
+    .filter(([path]) => !guide.includes(`\`${path}\``))
+    .map(([path]) => `${GUIDE_FILE}: ${path} holds a per-language entry and is not listed`);
+}
+
 /** Reads the language codes from the generated `Lang` fixture. */
 function readLanguages() {
   const parsed = JSON.parse(readFileSync(LANGUAGES_FILE, "utf8"));
@@ -230,16 +248,21 @@ function readLanguages() {
   return parsed;
 }
 
-function trackedCatalogues() {
-  return execFileSync("git", ["ls-files", "-z", "--", "*.ftl"], { encoding: "utf8" })
+function tracked(...patterns) {
+  return execFileSync("git", ["ls-files", "-z", "--", ...patterns], { encoding: "utf8" })
     .split("\0")
     .filter((path) => path.length > 0);
 }
 
 function main() {
   const files = new Map();
-  for (const path of trackedCatalogues()) files.set(path, readFileSync(path, "utf8"));
-  const found = checkCatalogues(files, readLanguages());
+  for (const path of tracked("*.ftl")) files.set(path, readFileSync(path, "utf8"));
+  const sources = new Map();
+  for (const path of tracked("crates/*.rs", "plugins/*.rs")) sources.set(path, readFileSync(path, "utf8"));
+  const found = [
+    ...checkCatalogues(files, readLanguages()),
+    ...checkGuide(sources, readFileSync(GUIDE_FILE, "utf8")),
+  ];
   if (found.length > 0) {
     for (const problem of found) console.error(problem);
     process.exit(1);
