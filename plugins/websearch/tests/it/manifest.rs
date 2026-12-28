@@ -10,7 +10,7 @@ fn the_manifest_declares_the_web_search_plugin() {
     let manifest = PluginManifest::from_toml(MANIFEST).expect("a valid manifest");
     assert_eq!(manifest.plugin.id.as_str(), "jarvis.websearch");
     assert_eq!(manifest.plugin.name, "Recherche web");
-    assert_eq!(manifest.plugin.version, "0.1.1");
+    assert_eq!(manifest.plugin.version, "0.1.2");
     assert_eq!(manifest.plugin.api, "1");
     assert!(manifest.plugin.default_enabled);
     assert_eq!(manifest.plugin.permissions, [PluginPermission::Network]);
