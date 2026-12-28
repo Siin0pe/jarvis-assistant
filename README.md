@@ -104,6 +104,7 @@ crates/
   jarvis-plugins/     starts a plugin's MCP server and talks to it (rmcp)
   jarvis-ooxml/       OOXML packages and Word documents: the ZIP container, an XML tree, page-aware .docx reading and a new sheet
   jarvis-desktop/     the computer, the same on every system: battery, sound volume, applications, windows
+  jarvis-spoken/      names as they are heard: case, accents, ligatures and separators, shared by the files and system plugins
   jarvis-cli/         `jarvis` command-line client (status, ask, pause, stop)
   jarvis-bench/       voice benches: replays audio into an engine, speaks answers, and measures them
   jarvis-shell/       Tauri 2 app and HUD (Svelte 5 + Vite)

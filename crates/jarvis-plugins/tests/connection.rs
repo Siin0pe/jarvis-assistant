@@ -111,6 +111,7 @@ async fn calls_the_tool(session: &dyn jarvis_protocol::McpSession, connection: &
     let result = session
         .call(
             &TurnId::new("turn-1"),
+            Lang::Fr,
             &call(connection),
             CancellationToken::new(),
         )
@@ -370,6 +371,7 @@ async fn a_registered_client_signs_in_without_a_401_and_refreshes_with_its_secre
     let failed = session
         .call(
             &TurnId::new("turn-1"),
+            Lang::Fr,
             &call(&connection),
             CancellationToken::new(),
         )

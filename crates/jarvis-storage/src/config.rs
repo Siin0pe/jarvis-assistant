@@ -63,12 +63,18 @@ pub struct Config {
     /// keeps `<data>/models/`.
     #[serde(default)]
     pub models_folder: Option<ModelsFolder>,
-    /// The models folder a move left (`previousModelsFolder`, ADR-0128):
-    /// an absolute path ending in `models`, without `..`; its files
-    /// identical in the current folder are deleted at the next start,
-    /// removed once that cleanup ran.
-    #[serde(default)]
-    pub previous_models_folder: Option<PreviousModelsFolder>,
+    /// The models folders previous moves left (`previousModelsFolder`,
+    /// ADR-0128): one path or a list of absolute paths ending in `models`,
+    /// without `..`; files identical in the current folder are deleted at
+    /// the next start, and each cleaned folder is removed from the list. A
+    /// single entry is written as text so older versions still read it.
+    #[serde(
+        default,
+        skip_serializing_if = "Vec::is_empty",
+        deserialize_with = "previous_models_folders",
+        serialize_with = "serialize_previous_models_folders"
+    )]
+    pub previous_models_folder: Vec<PreviousModelsFolder>,
     /// The plugins the user turned on or off (`plugin.enable`,
     /// `plugin.disable`, EF-10), by id; one left out takes its manifest's
     /// `defaultEnabled`.
@@ -141,6 +147,57 @@ impl Config {
     /// [`StorageError::TomlWrite`] or [`StorageError::Io`].
     pub fn save(&self, path: &Path) -> Result<()> {
         write_toml(path, self)
+    }
+}
+
+/// Parses `previousModelsFolder`, accepting either a single string (written
+/// when one folder waits, for compatibility with older versions) or a list
+/// of strings (when several moves ran before a cleanup succeeded).
+fn previous_models_folders<'de, D: Deserializer<'de>>(
+    deserializer: D,
+) -> std::result::Result<Vec<PreviousModelsFolder>, D::Error> {
+    struct Folders;
+
+    impl<'de> serde::de::Visitor<'de> for Folders {
+        type Value = Vec<PreviousModelsFolder>;
+
+        fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            f.write_str("a previous models folder path or a list of paths")
+        }
+
+        fn visit_str<E: serde::de::Error>(
+            self,
+            value: &str,
+        ) -> std::result::Result<Self::Value, E> {
+            PreviousModelsFolder::parse(value)
+                .map(|folder| vec![folder])
+                .map_err(E::custom)
+        }
+
+        fn visit_seq<A: serde::de::SeqAccess<'de>>(
+            self,
+            mut seq: A,
+        ) -> std::result::Result<Self::Value, A::Error> {
+            let mut folders = Vec::new();
+            while let Some(folder) = seq.next_element::<PreviousModelsFolder>()? {
+                folders.push(folder);
+            }
+            Ok(folders)
+        }
+    }
+
+    deserializer.deserialize_any(Folders)
+}
+
+/// Writes a single pending folder as text so older versions still start;
+/// writes two or more as a list.
+fn serialize_previous_models_folders<S: serde::Serializer>(
+    folders: &[PreviousModelsFolder],
+    serializer: S,
+) -> std::result::Result<S::Ok, S::Error> {
+    match folders {
+        [only] => only.serialize(serializer),
+        many => many.serialize(serializer),
     }
 }
 

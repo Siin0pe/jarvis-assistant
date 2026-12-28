@@ -8,6 +8,7 @@ import test from "node:test";
 import { HELD, PLUGINS, SHIPPED, filesUnder, packageArguments, shippedPlugins, stage } from "./plugins-bundle.mjs";
 import { OFFERED } from "./plugins-bundle/shipped.mjs";
 import { manifestIdentity, manifestNeeds, missingFrom, stagingPlan, unshippedRequirements, withPlugins } from "./plugins-bundle/plan.mjs";
+import { WINDOW_SCRIPT } from "./plugins-bundle/window-script.mjs";
 
 const WINDOWS = "x86_64-pc-windows-msvc";
 const LINUX = "x86_64-unknown-linux-gnu";
@@ -179,6 +180,29 @@ test("staging copies the built programs and the folders, never the sources", asy
       "resources/plugins/notes/skills/SKILL.md",
     ]);
     assert.deepEqual(bundle.externalBin, ["binaries/jarvis-notes"]);
+  });
+});
+
+test("a window's folder receives the one script from the source, and staging carries it", async () => {
+  await temp(async (folder) => {
+    const root = join(folder, "plugins");
+    await mkdir(join(root, "notes", "window"), { recursive: true });
+    await mkdir(join(root, "echo"), { recursive: true });
+    await writeFile(join(root, "notes", "jarvis-plugin.toml"), '[front.window]\npage = "window/index.html"\n[engine]\nmcp = [{ name = "n", bin = "jarvis-notes" }]\n');
+    await writeFile(join(root, "notes", "window", "index.html"), "<p>notes</p>");
+    await writeFile(join(root, "echo", "jarvis-plugin.toml"), 'mcp = [{ name = "e", bin = "jarvis-echo" }]\n');
+    const copy = join(root, "notes", "window", "jarvis-window.js");
+    assert.ok(!existsSync(copy), "no copy before staging");
+    const release = join(folder, "release");
+    await mkdir(release);
+    await writeFile(join(release, "jarvis-notes.exe"), "program");
+    const tauriFolder = join(folder, "src-tauri");
+    const plugins = await shippedPlugins(root, ["notes"]);
+    await stage(plugins, { root, release, tauriFolder, triple: WINDOWS });
+    const source = await readFile(WINDOW_SCRIPT);
+    assert.deepEqual(await readFile(copy), source);
+    assert.deepEqual(await readFile(join(tauriFolder, "resources/plugins/notes/window/jarvis-window.js")), source);
+    assert.ok(!existsSync(join(root, "echo", "jarvis-window.js")));
   });
 });
 

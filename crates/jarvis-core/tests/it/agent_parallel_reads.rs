@@ -18,9 +18,9 @@ use jarvis_core::{
     ToolExecutor, Verdict,
 };
 use jarvis_protocol::{
-    ChatMessage, Engine, EngineError, EngineEvent, PluginEngineSpec, PluginId, PluginNoticeMessage,
-    ToolAccess, ToolCall, ToolCallId, ToolContent, ToolOutcome, ToolPolicy, ToolResult, ToolSpec,
-    TurnId, TurnStatus,
+    ChatMessage, Engine, EngineError, EngineEvent, Lang, PluginEngineSpec, PluginId,
+    PluginNoticeMessage, ToolAccess, ToolCall, ToolCallId, ToolContent, ToolOutcome, ToolPolicy,
+    ToolResult, ToolSpec, TurnId, TurnStatus,
 };
 use parking_lot::Mutex;
 use serde_json::json;
@@ -132,6 +132,7 @@ impl ToolExecutor for ScriptedTools {
     async fn call(
         &self,
         _turn_id: &TurnId,
+        _lang: Lang,
         call: &ToolCall,
         cancel: CancellationToken,
     ) -> ToolResult {

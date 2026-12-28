@@ -40,7 +40,12 @@ async fn call_that_asks_an_approval(
     call.decision = decision;
     call.arguments = arguments;
     let result = session
-        .call(&TurnId::new("turn-1"), &call, CancellationToken::new())
+        .call(
+            &TurnId::new("turn-1"),
+            Lang::Fr,
+            &call,
+            CancellationToken::new(),
+        )
         .await;
     session.stop().await;
     let ran = fake.behaviour.lock().ran.clone();

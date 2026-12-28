@@ -12,9 +12,10 @@ use jarvis_desktop::{
     App, DesktopError, RaiseOutcome, Window, applications, open_application, open_windows,
     raise_window,
 };
+use jarvis_spoken::spoken;
 
 use crate::error::SystemError;
-use crate::names::{NEAR_MAX, near, spoken};
+use crate::names::{NEAR_MAX, near};
 use crate::taskbar::window_of;
 
 /// Entries of a folder read at most for the names heard the same as a

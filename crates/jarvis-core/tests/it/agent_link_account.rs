@@ -40,7 +40,7 @@ impl McpSession for Gmail {
         &self.0
     }
 
-    async fn call(&self, _: &TurnId, _: &ToolCall, _: CancellationToken) -> ToolResult {
+    async fn call(&self, _: &TurnId, _: Lang, _: &ToolCall, _: CancellationToken) -> ToolResult {
         unreachable!("the fake tools answer the calls")
     }
 

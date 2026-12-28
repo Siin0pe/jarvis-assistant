@@ -90,6 +90,7 @@ pub(crate) enum Behavior {
 pub(crate) struct FakeTools {
     pub(crate) tools: Mutex<Vec<(RegisteredTool, Behavior)>>,
     pub(crate) calls: Mutex<Vec<ToolCall>>,
+    pub(crate) langs: Mutex<Vec<Lang>>,
     pub(crate) cancelled: Mutex<Vec<CancellationToken>>,
     pub(crate) registered: Mutex<Vec<PluginId>>,
 }
@@ -152,12 +153,14 @@ impl ToolExecutor for FakeTools {
     async fn call(
         &self,
         _turn_id: &TurnId,
+        lang: Lang,
         call: &ToolCall,
         cancel: CancellationToken,
     ) -> ToolResult {
         // A tool logs as a plugin's host will: its lines must carry the turn.
         tracing::info!(tool = %call.tool, "the fake tool ran");
         self.calls.lock().push(call.clone());
+        self.langs.lock().push(lang);
         self.cancelled.lock().push(cancel);
         let behavior = self
             .tools

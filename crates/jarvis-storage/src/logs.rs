@@ -16,6 +16,7 @@
 
 mod files;
 mod filter;
+mod redact;
 
 pub(crate) mod error;
 pub use self::error::LoggerError;
@@ -47,6 +48,7 @@ impl<T> Subscriber<T> for std::result::Result<T, tracing_subscriber::util::TryIn
 }
 use files::open;
 use filter::{filter_from_env, quiet_mcp, turn_span};
+use redact::Redacted;
 
 pub use files::{LOG_FILE, LOG_FILES_KEPT, LogFiles, ROTATE_AT_BYTES};
 
@@ -78,15 +80,21 @@ pub fn init(files: &LogFiles) -> Result<LogGuard> {
     Ok(guard)
 }
 
-/// Sends every panic to the logs, with its message, where it happened and
-/// the thread, then runs the hook installed before it (Rust's default one
+/// Sends every panic to the logs, with where it happened and the thread, its
+/// message only when it is a constant of the code (a built one may quote the
+/// user), then runs the hook installed before it (Rust's default one
 /// prints to stderr). Call it once, right after [`init`]: a panic before the
 /// logger exists is not logged.
 pub fn log_panics() {
     let previous = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
+        let message = match info.payload().downcast_ref::<&'static str>() {
+            Some(&message) => message,
+            None if info.payload().is::<String>() => "a built message, not logged",
+            None => "a panic without a message",
+        };
         tracing::error!(
-            panic = info.payload_as_str().unwrap_or("a panic without a message"),
+            panic = message,
             location = info.location().map(tracing::field::display),
             thread = std::thread::current().name(),
             "a thread panicked"
@@ -107,7 +115,7 @@ fn subscriber(
     let (writer, worker) = NonBlockingBuilder::default()
         .lossy(false)
         .thread_name("jarvis-logs")
-        .finish(file);
+        .finish(Redacted(file));
     let layer = tracing_subscriber::fmt::layer()
         .json()
         .with_ansi(false)

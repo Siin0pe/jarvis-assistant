@@ -79,6 +79,8 @@ export const conversation = {
     talk: "Parler",
     /** Held to speak, in push to talk. */
     hold: "Maintenir pour parler",
+    /** Shown when a click arrives without a held press, as from an accessibility tool. */
+    holdHint: "Pour parler, maintiens Espace, Entrée ou le bouton de la souris enfoncé.",
     /** Why the talk button is disabled. */
     muted: "Micro coupé",
     noDevice: "Aucun micro",

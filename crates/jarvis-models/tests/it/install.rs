@@ -460,3 +460,55 @@ async fn a_file_already_installed_for_another_model_is_reused_without_downloadin
         shared
     );
 }
+
+#[tokio::test]
+async fn a_temporary_file_left_by_a_killed_move_is_deleted_at_open() {
+    let dest = tempfile::tempdir().unwrap();
+    let dir = dest.path().join("vad");
+    fs::create_dir_all(&dir).unwrap();
+    fs::write(dir.join(".jarvis-models-abc.part"), b"cut").unwrap();
+    fs::write(dir.join("vad.onnx"), b"kept").unwrap();
+
+    let _installer = Installer::open(dest.path()).unwrap();
+
+    assert!(!dir.join(".jarvis-models-abc.part").exists());
+    assert!(dir.join("vad.onnx").exists());
+}
+
+#[tokio::test]
+async fn a_file_a_sibling_model_holds_needs_no_room() {
+    let server = FileServer::start().await;
+    let bytes = content(8_000);
+    let shared = || {
+        file(
+            "shared.bin",
+            server.put("shared.bin", bytes.clone()),
+            &bytes,
+        )
+    };
+    let (first, second) = (
+        model("voice-a", vec![shared()]),
+        model("voice-b", vec![shared()]),
+    );
+    let dest = tempfile::tempdir().unwrap();
+    Installer::open(dest.path())
+        .unwrap()
+        .install(&first)
+        .await
+        .unwrap();
+    // No room at all, not even the reserve.
+    let installer = Installer::open(dest.path())
+        .unwrap()
+        .with_free_space(Arc::new(|_| Some(0)));
+
+    installer.install(&second).await.unwrap();
+
+    assert!(
+        same_file::is_same_file(
+            dest.path().join("voice-a/shared.bin"),
+            dest.path().join("voice-b/shared.bin")
+        )
+        .unwrap()
+    );
+    assert_eq!(server.ranges().len(), 1, "downloaded again");
+}

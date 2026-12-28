@@ -1,6 +1,6 @@
 # ADR-0082: Tool summaries and plugin notices in each language
 
-- Status: Proposed
+- Status: Proposed, amended by [ADR-0169](ADR-0169-turn-language-in-tool-call-meta.md)
 - Date: 2026-12-12
 - Ticket: JAR-338
 - Amends: [ADR-0059](ADR-0059-stop-keys-and-readable-setting-card.md) point 3 and [ADR-0079](ADR-0079-announcement-written-to-be-heard.md) point 1 (a tool with no template said by its French label)

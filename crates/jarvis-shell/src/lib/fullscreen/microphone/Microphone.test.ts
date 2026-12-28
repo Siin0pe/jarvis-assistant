@@ -224,12 +224,13 @@ describe("the « Parler » button", () => {
 describe("push to talk held on the screen", () => {
   const PRESSED: Command = { type: "voice.ptt", pressed: true };
   const RELEASED: Command = { type: "voice.ptt", pressed: false };
+  const HINT = "Pour parler, maintiens Espace, Entrée ou le bouton de la souris enfoncé.";
 
   function held() {
     const { root, sent } = shown("ptt");
     const button = find<HTMLButtonElement>(root, ".hold .button");
     button.setPointerCapture = vi.fn();
-    return { button, sent };
+    return { root, button, sent };
   }
 
   it("shows its button only in push to talk when the voice is ready", () => {
@@ -273,13 +274,53 @@ describe("push to talk held on the screen", () => {
     expect(sent).toEqual([]);
   });
 
+  it("explains how to hold when a click comes without a held press", () => {
+    const { root, button } = held();
+    const status = find(root, '[role="status"]');
+    expect(status.textContent).toBe("");
+
+    button.click();
+    flushSync();
+
+    expect(status.textContent).toBe(HINT);
+  });
+
+  it("explains how to hold on the click a tool sends with its pointer events at once", () => {
+    const { root, button, sent } = held();
+    button.dispatchEvent(new PointerEvent("pointerdown", { button: 0, pointerId: 1, bubbles: true }));
+    button.dispatchEvent(new Event("pointerup", { bubbles: true }));
+    button.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    flushSync();
+
+    expect(find(root, '[role="status"]').textContent).toBe(HINT);
+    expect(sent).toEqual([PRESSED, RELEASED]);
+  });
+
+  it("shows no hint after a held press, and clears it at the next press", async () => {
+    const { root, button } = held();
+    const status = find(root, '[role="status"]');
+    button.click();
+    flushSync();
+    expect(status.textContent).toBe(HINT);
+
+    button.dispatchEvent(new PointerEvent("pointerdown", { button: 0, pointerId: 1, bubbles: true }));
+    flushSync();
+    expect(status.textContent).toBe("");
+    await settle();
+    button.dispatchEvent(new Event("pointerup", { bubbles: true }));
+    button.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    flushSync();
+    expect(status.textContent).toBe("");
+  });
+
   it("is held from the keyboard too", () => {
     for (const key of [" ", "Enter"]) {
-      const { button, sent } = held();
+      const { root, button, sent } = held();
       button.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
       button.dispatchEvent(new KeyboardEvent("keydown", { key, repeat: true, bubbles: true, cancelable: true }));
       button.dispatchEvent(new KeyboardEvent("keyup", { key, bubbles: true }));
       expect(sent).toEqual([PRESSED, RELEASED]);
+      expect(find(root, '[role="status"]').textContent).toBe("");
     }
   });
 });

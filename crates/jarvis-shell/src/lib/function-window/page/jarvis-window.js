@@ -3,6 +3,9 @@
 // Jarvis's language and take its look, hear when the plugin's data may
 // have changed, and open a place of the HUD on the user's click. The HUD is
 // the parent window, the only one the page speaks to.
+//
+// This is the one source; `.github/scripts/plugins-bundle/window-script.mjs`
+// copies it into each plugin's window folder, where git ignores the copy.
 
 /**
  * @typedef {"done" | "failed" | "refused" | "cancelled"} CallOutcome

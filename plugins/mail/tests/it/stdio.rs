@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use jarvis_plugins::StdioLauncher;
 use jarvis_protocol::{
-    McpLauncher, McpServerSpec, McpSession, PluginId, ToolCall, ToolCallId, ToolContent,
+    Lang, McpLauncher, McpServerSpec, McpSession, PluginId, ToolCall, ToolCallId, ToolContent,
     ToolOutcome, TurnId,
 };
 use serde_json::{Value, json};
@@ -54,7 +54,12 @@ async fn call(session: &dyn McpSession, tool: &str, arguments: Value) -> (ToolOu
     };
     let result = timeout(
         WAIT,
-        session.call(&TurnId::new("t-29"), &request, CancellationToken::new()),
+        session.call(
+            &TurnId::new("t-29"),
+            Lang::Fr,
+            &request,
+            CancellationToken::new(),
+        ),
     )
     .await
     .expect("the call took too long");

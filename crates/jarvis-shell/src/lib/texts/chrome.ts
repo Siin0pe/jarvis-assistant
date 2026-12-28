@@ -142,7 +142,7 @@ export const chrome = {
     menu: {
       /** The menu's name, read by a screen reader. */
       label: "Menu de Jarvis",
-      open: "Ouvrir en plein écran",
+      open: "Ouvrir Jarvis",
       /** The listening item, as the tray icon's: pause, resume, or start. */
       pause: PAUSE_LISTENING,
       resume: "Reprendre l'écoute",

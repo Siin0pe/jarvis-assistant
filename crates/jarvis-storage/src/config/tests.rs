@@ -41,7 +41,7 @@ fn splits_into_the_settings_and_the_saved_profiles() {
         onboarding: None,
         custom_model: None,
         models_folder: None,
-        previous_models_folder: None,
+        previous_models_folder: Vec::new(),
         plugins: std::collections::BTreeMap::new(),
         plugin_settings: std::collections::BTreeMap::new(),
         connections: std::collections::BTreeMap::new(),
@@ -82,7 +82,7 @@ fn config_round_trips() {
         onboarding: None,
         custom_model: None,
         models_folder: None,
-        previous_models_folder: None,
+        previous_models_folder: Vec::new(),
         plugins: std::collections::BTreeMap::new(),
         plugin_settings: std::collections::BTreeMap::new(),
         connections: std::collections::BTreeMap::new(),
@@ -284,6 +284,67 @@ fn a_models_folder_is_absolute_ends_in_jarvis_models_and_has_no_parent_step() {
         assert!(
             ModelsFolder::parse(bad.to_str().unwrap()).is_err(),
             "{bad:?} was accepted"
+        );
+    }
+}
+
+#[test]
+fn previous_models_folder_reads_text_or_list_and_writes_one_as_text() {
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("config.toml");
+    let first_path = temp.path().join("a").join("models");
+    let second_path = temp.path().join("b").join("Jarvis").join("models");
+    let first = PreviousModelsFolder::parse(first_path.to_str().unwrap()).unwrap();
+    let second = PreviousModelsFolder::parse(second_path.to_str().unwrap()).unwrap();
+
+    let saved_key = |text: &str| {
+        text.parse::<toml::Table>()
+            .unwrap()
+            .remove("previousModelsFolder")
+    };
+
+    // Single string reads into a one-element list and saves back as a string.
+    let single = Config {
+        previous_models_folder: vec![first.clone()],
+        ..Config::default()
+    };
+    single.save(&path).unwrap();
+    let text = fs::read_to_string(&path).unwrap();
+    assert!(
+        matches!(saved_key(&text), Some(toml::Value::String(_))),
+        "{text}"
+    );
+    assert_eq!(
+        Config::load(&path).unwrap().previous_models_folder,
+        vec![first.clone()]
+    );
+
+    // Two entries save as a list and read back in order.
+    let many = Config {
+        previous_models_folder: vec![first.clone(), second.clone()],
+        ..Config::default()
+    };
+    many.save(&path).unwrap();
+    let text = fs::read_to_string(&path).unwrap();
+    assert!(
+        matches!(saved_key(&text), Some(toml::Value::Array(_))),
+        "{text}"
+    );
+    assert_eq!(
+        Config::load(&path).unwrap().previous_models_folder,
+        vec![first, second]
+    );
+
+    // An invalid entry in either form is refused.
+    for bad in [
+        "previousModelsFolder = \"relative/models\"\n",
+        "previousModelsFolder = [\"relative/models\"]\n",
+        "previousModelsFolder = 42\n",
+    ] {
+        fs::write(&path, bad).unwrap();
+        assert!(
+            matches!(Config::load(&path), Err(StorageError::TomlRead { .. })),
+            "accepted: {bad}"
         );
     }
 }
