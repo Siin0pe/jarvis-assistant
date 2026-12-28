@@ -25,11 +25,7 @@
   const choice = new SettingChoice<"contextSize", ContextSize>(send,
     () => settings,
     (shown, size) => ({ ...shown, contextSize: size }),
-    {
-      conflict: texts.contextSize.conflict,
-      other: texts.contextSize.other,
-      unreachable: texts.contextSize.unreachable,
-    },
+    texts.contextSize,
   );
 
   const current = $derived(choice.shown?.contextSize ?? null);

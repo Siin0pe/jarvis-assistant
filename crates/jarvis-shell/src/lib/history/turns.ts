@@ -3,6 +3,8 @@
 // the summary the core filled from the tool's template (never the raw
 // arguments), and how it ended. Read from the recorded turn only.
 
+import { language } from "../language.svelte";
+import { toolLabel } from "../tool-label";
 import type { Turn } from "../protocol/Turn";
 import { outcomeOf } from "../receipts";
 import type { ActionOutcome, TurnEnd } from "../texts";
@@ -30,7 +32,7 @@ export function actionsOf(turn: Turn): Action[] {
     else outcome = outcomeOf(result);
     return {
       id: call.id,
-      text: result?.receipt ?? call.summary ?? call.label?.fr ?? call.label?.en ?? texts.history.tool,
+      text: result?.receipt ?? call.summary ?? toolLabel(call.label, language()) ?? texts.history.tool,
       receipt: result?.receipt !== undefined,
       outcome,
     };

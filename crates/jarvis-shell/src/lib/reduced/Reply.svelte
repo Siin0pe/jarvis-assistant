@@ -201,7 +201,7 @@
         aria-label={texts.answer.request}
         tabindex={requestScrollable ? 0 : -1}
       >
-        <p bind:this={requestText}>« {request} »</p>
+        <p bind:this={requestText}>{texts.quoted(request)}</p>
       </div>
     {/if}
     {#if hasAnswer}
