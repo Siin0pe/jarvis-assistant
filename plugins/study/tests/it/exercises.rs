@@ -118,6 +118,35 @@ async fn an_exercise_without_an_answer_writes_neither_document() {
 }
 
 #[tokio::test]
+async fn an_existing_correction_is_never_replaced() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let path = dir.path().join("maths.docx").to_string_lossy().into_owned();
+    let correction = dir.path().join("maths-corrige.docx");
+    std::fs::write(&correction, b"written by hand").expect("a correction");
+    let session = start().await;
+    let result = run(
+        session.as_ref(),
+        "study.write_exercises",
+        json!({
+            "path": path,
+            "format": "docx",
+            "open": false,
+            "title": "Chapitre 3",
+            "exercises": exercises()
+        }),
+    )
+    .await;
+    assert_eq!(result.outcome, ToolOutcome::Failed, "{result:?}");
+    assert!(text(&result).contains("already exists"), "{result:?}");
+    assert_eq!(
+        std::fs::read(&correction).expect("the correction reads"),
+        b"written by hand"
+    );
+    assert!(!std::path::Path::new(&path).exists());
+    session.stop().await;
+}
+
+#[tokio::test]
 async fn a_path_that_does_not_suit_the_format_is_refused() {
     let dir = tempfile::tempdir().expect("a folder");
     let path = dir
