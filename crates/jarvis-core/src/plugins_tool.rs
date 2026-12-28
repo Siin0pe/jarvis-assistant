@@ -215,6 +215,23 @@ impl PluginLink {
     /// For each `plugins.enable` of `plan` that names a plugin the user left
     /// off, that plugin's name: the gate asks a card for it.
     pub(crate) fn left_off(&self, plan: &[ToolCall], lang: Lang) -> HashMap<ToolCallId, String> {
+        self.enabled_names(plan, lang, |state| *state == PluginState::Disabled)
+    }
+
+    /// For each `plugins.enable` of `plan` that names any other plugin, that
+    /// plugin's name, for its receipt: no card is asked for it.
+    pub(crate) fn still_on(&self, plan: &[ToolCall], lang: Lang) -> HashMap<ToolCallId, String> {
+        self.enabled_names(plan, lang, |state| *state != PluginState::Disabled)
+    }
+
+    /// The name, in `lang`, of the plugin each `plugins.enable` of `plan`
+    /// names, among those whose state `keep` accepts.
+    fn enabled_names(
+        &self,
+        plan: &[ToolCall],
+        lang: Lang,
+        keep: fn(&PluginState) -> bool,
+    ) -> HashMap<ToolCallId, String> {
         let enables: Vec<(&ToolCall, String)> = plan
             .iter()
             .filter(|call| is_enable(call))
@@ -233,7 +250,7 @@ impl PluginLink {
                 plugins
                     .iter()
                     .find(|info| is_named(&info.manifest, &said))
-                    .filter(|info| info.state == PluginState::Disabled)
+                    .filter(|info| keep(&info.state))
                     .map(|info| {
                         let name = info.manifest.plugin.name.get(lang).to_owned();
                         (call.id.clone(), name)

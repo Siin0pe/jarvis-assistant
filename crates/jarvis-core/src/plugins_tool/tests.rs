@@ -219,6 +219,14 @@ fn only_turning_on_a_plugin_left_off_is_marked_for_a_card() {
         PluginLink::default().left_off(&plan, Lang::En),
         HashMap::new()
     );
+    assert_eq!(
+        link.still_on(&plan, Lang::En),
+        HashMap::from([
+            (ToolCallId::new("c2"), "Notes".to_owned()),
+            (ToolCallId::new("c3"), "Mail".to_owned()),
+        ]),
+        "a restart is named on its receipt, without a card"
+    );
 }
 
 #[test]
