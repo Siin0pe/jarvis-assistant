@@ -8,6 +8,7 @@ use jarvis_protocol::{CoreToolName, Lang, ToolLabel};
 
 use super::markdown::Markdown;
 use crate::core_label::core_label;
+use crate::messages;
 use crate::plugins_tool::SpokenTool;
 
 /// The names of the tools the model may write, each with what the user
@@ -38,10 +39,7 @@ impl ToolNames {
     pub(super) fn new(tools: &[SpokenTool], lang: Lang) -> Self {
         // « “ » opens only: a `"` after « Done. » would close that sentence
         // for the splitter, and hold it back.
-        let quoted = |label: &ToolLabel| match lang {
-            Lang::Fr => format!("« {} »", label.get(Lang::Fr)),
-            Lang::En => format!("“{}”", label.get(Lang::En)),
-        };
+        let quoted = |label: &ToolLabel| messages::tool_quoted(lang, label.get(lang));
         let core = CoreToolName::ALL.into_iter().map(|tool| ToolName {
             name: tool.as_str().to_owned(),
             label: Some(quoted(&core_label(tool))),

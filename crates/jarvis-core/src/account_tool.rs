@@ -23,6 +23,7 @@ use tracing::Instrument;
 
 use crate::connections_tool::{ConnectionLink, LinkableAccount, Linking};
 use crate::mail_plugin;
+use crate::messages;
 
 /// Name of the core tool that links an account.
 pub(crate) const CONNECTIONS_LINK: &str = CoreToolName::ConnectionsLink.as_str();
@@ -99,26 +100,25 @@ pub(crate) fn receipt(call: &ToolCall, done: bool, lang: Lang) -> Option<String>
         return None;
     }
     let name = account_name(account(call).ok()?, lang);
-    Some(match (done, lang) {
-        (true, Lang::Fr) => format!("Compte lié : {name}"),
-        (true, Lang::En) => format!("Account linked: {name}"),
-        (false, Lang::Fr) => format!("Lier {name}"),
-        (false, Lang::En) => format!("Link {name}"),
+    Some(if done {
+        messages::account_linked(lang, &name)
+    } else {
+        messages::account_link(lang, &name)
     })
 }
 
 /// The name of `account` for the user: in French, the one its entry of the
 /// catalogue has, which a test of `connections/catalogue.rs` holds.
-pub(crate) const fn account_name(account: CatalogueId, lang: Lang) -> &'static str {
-    match (account, lang) {
-        (CatalogueId::Gmail, _) => "Gmail",
-        (CatalogueId::GoogleCalendar, Lang::Fr) => "Google Agenda",
-        (CatalogueId::GoogleCalendar, Lang::En) => "Google Calendar",
-        (CatalogueId::GoogleDrive, _) => "Google Drive",
-        (CatalogueId::GoogleSheets, _) => "Google Sheets",
-        (CatalogueId::GoogleDocs, _) => "Google Docs",
-        (CatalogueId::GoogleSlides, _) => "Google Slides",
-    }
+pub(crate) fn account_name(account: CatalogueId, lang: Lang) -> String {
+    let name = match account {
+        CatalogueId::GoogleCalendar => return messages::account_google_calendar(lang),
+        CatalogueId::Gmail => "Gmail",
+        CatalogueId::GoogleDrive => "Google Drive",
+        CatalogueId::GoogleSheets => "Google Sheets",
+        CatalogueId::GoogleDocs => "Google Docs",
+        CatalogueId::GoogleSlides => "Google Slides",
+    };
+    name.to_owned()
 }
 
 /// Whether the arguments of `call` can be read.
@@ -233,16 +233,7 @@ impl Started {
     /// aloud: his own « stop », heard by the microphone, would end the turn.
     pub(crate) fn awaited(&self, lang: Lang) -> String {
         let name = &self.linking.name;
-        match lang {
-            Lang::Fr => format!(
-                "J'attends que tu te connectes à {name} dans ton navigateur. Pour ne plus \
-                 attendre, dis « Jarvis, stop »."
-            ),
-            Lang::En => format!(
-                "Waiting for you to sign in to {name} in your browser. To stop waiting, say \
-                 « Jarvis, stop »."
-            ),
-        }
+        messages::account_awaited(lang, name.as_str())
     }
 
     /// Waits until the account is linked or cannot be, and says which.

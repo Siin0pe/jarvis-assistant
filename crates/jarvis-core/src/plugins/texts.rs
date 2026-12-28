@@ -1,57 +1,27 @@
 //! What the plugin host tells the user, in the answers' language (EF-03).
 
-use std::borrow::Cow;
-
+use crate::messages;
 use jarvis_protocol::Lang;
 
 /// A plugin given up after its restarts, offered a relaunch.
 pub(super) fn given_up(lang: Lang, name: &str) -> String {
-    match lang {
-        Lang::Fr => format!(
-            "La fonction {name} ne répond plus, je l'ai coupée. Tu veux que je la relance ?"
-        ),
-        Lang::En => format!(
-            "The {name} plugin stopped answering, I turned it off. Do you want me to restart it?"
-        ),
-    }
+    messages::plugin_given_up(lang, name)
 }
 
 /// A plugin given up again right after the user turned it on: no question,
 /// so nothing loops.
 pub(super) fn given_up_again(lang: Lang, name: &str) -> String {
-    match lang {
-        Lang::Fr => {
-            format!("La fonction {name} a replanté aussitôt relancée : je la laisse coupée.")
-        }
-        Lang::En => format!("The {name} plugin crashed again right away: I'm leaving it off."),
-    }
+    messages::plugin_given_up_again(lang, name)
 }
 
 pub(super) fn not_recorded(lang: Lang, name: &str) -> String {
-    match lang {
-        Lang::Fr => {
-            format!("La fonction {name} reprendra son ancien réglage au prochain démarrage.")
-        }
-        Lang::En => format!("The {name} plugin will go back to its old setting at the next start."),
-    }
+    messages::plugin_not_recorded(lang, name)
 }
 
 /// Dependent plugins turned off together with the one the user disabled
 /// (ADR-0160).
 pub(super) fn also_disabled(lang: Lang, names: &[String]) -> String {
-    match lang {
-        Lang::Fr => format!("J'ai aussi désactivé {}.", joined(names, "et")),
-        Lang::En => format!("I also turned off {}.", joined(names, "and")),
-    }
-}
-
-/// `items` in one list: « a, b et c ».
-fn joined<'a>(items: &'a [String], and: &str) -> Cow<'a, str> {
-    match items.split_last() {
-        Some((last, [])) => Cow::Borrowed(last.as_str()),
-        Some((last, rest)) => Cow::Owned(format!("{} {and} {last}", rest.join(", "))),
-        None => Cow::Borrowed(""),
-    }
+    messages::plugins_also_disabled(lang, &messages::joined(lang, names))
 }
 
 #[cfg(test)]

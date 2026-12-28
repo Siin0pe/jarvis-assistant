@@ -34,6 +34,7 @@ mod listen;
 mod mail_plugin;
 mod memory;
 mod memory_tool;
+mod messages;
 mod model_install;
 mod models_folder;
 mod models_move;

@@ -6,6 +6,7 @@
 
 use std::collections::HashMap;
 
+use crate::messages;
 use jarvis_protocol::connection::{is_invisible, reorders_text, sheets};
 use jarvis_protocol::{CONNECTION_OWNER_PREFIX, Lang, PlannedCall, ToolCall, ToolCallId};
 use serde::Deserialize;
@@ -230,42 +231,26 @@ fn wording(change: &Change, name: &str, lang: Lang) -> (String, Option<String>) 
                 .map(|range| one_line(range))
                 .collect::<Vec<_>>()
                 .join(", ");
-            let title = match (lang, ranges.len() > 1) {
-                (Lang::Fr, false) => format!("Vider des cellules de « {name} » (plage {listed})"),
-                (Lang::Fr, true) => format!("Vider des cellules de « {name} » (plages {listed})"),
-                (Lang::En, false) => format!("Clear cells of “{name}” (range {listed})"),
-                (Lang::En, true) => format!("Clear cells of “{name}” (ranges {listed})"),
-            };
+            let count = i64::try_from(ranges.len()).unwrap_or(i64::MAX);
+            let title = messages::cells_clear(lang, name, &listed, count);
             return (title, None);
         }
         Change::Append { range, rows } => {
             let range = one_line(range);
-            let title = match (lang, rows.len()) {
-                (Lang::Fr, 1) => format!("Ajouter une ligne à « {name} » (plage {range})"),
-                (Lang::Fr, n) => format!("Ajouter {n} lignes à « {name} » (plage {range})"),
-                (Lang::En, 1) => format!("Add a row to “{name}” (range {range})"),
-                (Lang::En, n) => format!("Add {n} rows to “{name}” (range {range})"),
-            };
+            let count = i64::try_from(rows.len()).unwrap_or(i64::MAX);
+            let title = messages::rows_append(lang, name, &range, count);
             (title, rows)
         }
         Change::Write { range, rows } => {
             let range = one_line(range);
-            let title = match lang {
-                Lang::Fr => format!("Écrire des cellules de « {name} » (plage {range})"),
-                Lang::En => format!("Write cells of “{name}” (range {range})"),
-            };
+            let title = messages::cells_write(lang, name, &range);
             (title, rows)
         }
         Change::Formulas { range, rows } => {
             let range = one_line(range);
-            let title = match (lang, matches!(rows.as_slice(), [row] if row.len() == 1)) {
-                (Lang::Fr, true) => format!("Écrire une formule dans « {name} » (plage {range})"),
-                (Lang::Fr, false) => {
-                    format!("Écrire des formules dans « {name} » (plage {range})")
-                }
-                (Lang::En, true) => format!("Write a formula in “{name}” (range {range})"),
-                (Lang::En, false) => format!("Write formulas in “{name}” (range {range})"),
-            };
+            let one = matches!(rows.as_slice(), [row] if row.len() == 1);
+            let count = if one { 1 } else { 2 };
+            let title = messages::formulas_write(lang, name, &range, count);
             (title, rows)
         }
     };
@@ -282,14 +267,12 @@ fn wording(change: &Change, name: &str, lang: Lang) -> (String, Option<String>) 
 /// A cell as the card shows it: a formula list may skip one (`null`) or empty
 /// it (`""`). A `|` of its own is escaped, so it does not pass for two cells.
 fn shown(cell: &Cell, lang: Lang) -> String {
-    match (cell, lang) {
-        (Cell::Skipped(()), Lang::Fr) => "(inchangée)".to_owned(),
-        (Cell::Skipped(()), Lang::En) => "(unchanged)".to_owned(),
-        (Cell::Text(text), Lang::Fr) if text.is_empty() => "(vide)".to_owned(),
-        (Cell::Text(text), Lang::En) if text.is_empty() => "(empty)".to_owned(),
-        (Cell::Text(text), _) => one_line(text).replace('|', "\\|"),
-        (Cell::Bool(value), _) => value.to_string(),
-        (Cell::Number(value), _) => value.to_string(),
+    match cell {
+        Cell::Skipped(()) => messages::cell_unchanged(lang),
+        Cell::Text(text) if text.is_empty() => messages::cell_empty(lang),
+        Cell::Text(text) => one_line(text).replace('|', "\\|"),
+        Cell::Bool(value) => value.to_string(),
+        Cell::Number(value) => value.to_string(),
     }
 }
 

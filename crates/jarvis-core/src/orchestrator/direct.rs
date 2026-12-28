@@ -265,7 +265,7 @@ impl Orchestrator {
         let lang = self.shared.lock().config.settings.language;
         Some(CommandOutcome::Rejected {
             error: CommandError::InvalidArgument {
-                reason: refused.text(lang).to_owned(),
+                reason: refused.text(lang),
             },
         })
     }
@@ -324,7 +324,7 @@ impl Orchestrator {
     pub(super) fn confirm(&self, confirmation: Confirmation, lang: Lang) {
         self.bus.notify(
             NoticeLevel::Info,
-            confirmation.text(lang).to_owned(),
+            confirmation.text(lang),
             Delivery::as_answers(self.voice_output()),
         );
     }

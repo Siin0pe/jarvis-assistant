@@ -10,6 +10,7 @@ use jarvis_protocol::{
 
 use super::Orchestrator;
 use crate::events::Delivery;
+use crate::messages;
 
 impl Orchestrator {
     /// The microphone's mode: cut, or as `pushToTalk` says.
@@ -164,8 +165,7 @@ impl Orchestrator {
         } = &outcome
         {
             let text = microphone_closed(self.settings().language, *mode);
-            self.bus
-                .notify(NoticeLevel::Info, text.to_owned(), Delivery::Shown);
+            self.bus.notify(NoticeLevel::Info, text, Delivery::Shown);
         }
         Ok(outcome)
     }
@@ -208,13 +208,10 @@ fn mode_of(muted: bool, push_to_talk: bool) -> VoiceMode {
 }
 
 /// Why Jarvis does not listen, and how to speak to him.
-fn microphone_closed(lang: Lang, mode: VoiceMode) -> &'static str {
-    match (lang, mode) {
-        (Lang::Fr, VoiceMode::Ptt) => {
-            "« Appuyer pour parler » est activé : maintiens Espace dans ma fenêtre pour me parler."
-        }
-        (Lang::Fr, _) => "Mon micro est coupé : rétablis-le sur l'écran principal.",
-        (Lang::En, VoiceMode::Ptt) => "Push to talk is on: hold Space in my window to speak to me.",
-        (Lang::En, _) => "My microphone is off: turn it back on from the main screen.",
+fn microphone_closed(lang: Lang, mode: VoiceMode) -> String {
+    if mode == VoiceMode::Ptt {
+        messages::push_to_talk_on(lang)
+    } else {
+        messages::microphone_off(lang)
     }
 }

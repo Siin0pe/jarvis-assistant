@@ -9,6 +9,7 @@ use jarvis_protocol::{Event, Lang, NoticeLevel};
 use super::Orchestrator;
 use super::settings::save;
 use crate::events::Delivery;
+use crate::messages;
 
 impl Orchestrator {
     /// Whether the answers are spoken (EF-14).
@@ -93,14 +94,9 @@ impl Orchestrator {
 /// The notice of a voice choice that will not survive a restart, in the
 /// answers' language.
 fn voice_not_recorded(lang: Lang, enabled: bool) -> String {
-    match (lang, enabled) {
-        (Lang::Fr, true) => {
-            "Ma voix est rallumée, mais elle sera coupée au prochain démarrage.".to_owned()
-        }
-        (Lang::Fr, false) => {
-            "Ma voix est coupée, mais elle reviendra au prochain démarrage.".to_owned()
-        }
-        (Lang::En, true) => "My voice is back on, but it will be off at the next start.".to_owned(),
-        (Lang::En, false) => "My voice is off, but it will be back at the next start.".to_owned(),
+    if enabled {
+        messages::voice_on_not_recorded(lang)
+    } else {
+        messages::voice_off_not_recorded(lang)
     }
 }

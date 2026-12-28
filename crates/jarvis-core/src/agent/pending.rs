@@ -11,6 +11,7 @@ use jarvis_protocol::{
 
 use super::prompt::input_text;
 use crate::direct_command::words;
+use crate::messages;
 use crate::sessions::{cut_unheard, only_loads};
 
 /// The words of a request that leave the wait, as [`words`] folds them: the
@@ -60,13 +61,10 @@ impl Pending {
 }
 
 fn reminder(lang: Lang, question: Option<&str>) -> String {
-    let (not_taken, still) = match lang {
-        Lang::Fr => ("Ce n'est pas pris en compte.", "La question reste :"),
-        Lang::En => ("That hasn't been counted.", "The question is still:"),
-    };
+    let not_taken = messages::answer_not_counted(lang);
     match question {
-        Some(question) => format!("{not_taken} {still} {question}"),
-        None => not_taken.to_owned(),
+        Some(question) => format!("{not_taken} {}", messages::question_still(lang, question)),
+        None => not_taken,
     }
 }
 

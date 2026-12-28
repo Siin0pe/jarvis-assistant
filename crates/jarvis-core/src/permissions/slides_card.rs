@@ -10,6 +10,7 @@ use jarvis_protocol::connection::slides::{self, AddSlideArguments, ReplaceArgume
 use jarvis_protocol::{Lang, PlannedCall, ToolCall, ToolCallId};
 
 use super::change_card::{check_shown, replacement, word_each};
+use crate::messages;
 
 /// The tool that reads a presentation's title, which tells these calls apart
 /// from another server's tools of the same names.
@@ -69,26 +70,15 @@ pub(super) fn word(
 fn wording(change: &Change, name: &str, lang: Lang) -> (String, String) {
     match change {
         Change::Replace { find, replace } => {
-            let sentence = match lang {
-                Lang::Fr => format!(
-                    "Remplacer toutes les occurrences dans « {name} », en respectant la casse"
-                ),
-                Lang::En => format!("Replace every occurrence in “{name}”, matching case"),
-            };
+            let sentence = messages::slide_replace(lang, name);
             (sentence, replacement(find, replace, lang))
         }
         Change::Add { title, text } => {
             // `createSlide` with no index adds after the last (Google Slides API).
-            match lang {
-                Lang::Fr => (
-                    format!("Ajouter une diapo à la fin de « {name} »"),
-                    format!("Titre : {title}\nTexte : {text}"),
-                ),
-                Lang::En => (
-                    format!("Add a slide at the end of “{name}”"),
-                    format!("Title: {title}\nText: {text}"),
-                ),
-            }
+            (
+                messages::slide_add(lang, name),
+                messages::slide_added_text(lang, title, text),
+            )
         }
     }
 }

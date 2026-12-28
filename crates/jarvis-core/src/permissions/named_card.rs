@@ -6,6 +6,7 @@
 use jarvis_protocol::{Lang, PlannedCall};
 
 use crate::agent::PlanFacts;
+use crate::messages;
 
 /// Adds to each of `calls`, and to its sentence in `said` (same order), the
 /// name of the object it acts on, when `facts` holds it.
@@ -23,10 +24,7 @@ pub(super) fn word(calls: &mut [PlannedCall], said: &mut [String], facts: &PlanF
 
 /// `name` as it follows the sentence that acts on it, quoted as `lang` does.
 pub(super) fn quoted(name: &str, lang: Lang) -> String {
-    match lang {
-        Lang::Fr => format!(" : « {name} »"),
-        Lang::En => format!(": “{name}”"),
-    }
+    messages::name_after(lang, name)
 }
 
 #[cfg(test)]

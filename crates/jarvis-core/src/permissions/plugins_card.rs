@@ -3,9 +3,10 @@
 //! tool's permission, as a sensitive setting is, and the user's « oui »
 //! counts for this time only. The card names the plugin as the settings show it.
 
-use jarvis_protocol::{AlwaysOffer, Decision, Lang, PermissionReason, PlannedCall};
+use jarvis_protocol::{AlwaysOffer, Decision, PermissionReason, PlannedCall};
 
 use crate::agent::PlanFacts;
+use crate::messages;
 use crate::plugins_tool;
 
 /// Makes each `plugins.enable` of `calls` that turns on a plugin the user
@@ -18,10 +19,7 @@ pub(super) fn ask_to_turn_on(calls: &mut [PlannedCall], facts: &PlanFacts<'_>) {
         let Some(name) = facts.plugins_off.get(&planned.call.id) else {
             continue;
         };
-        let text = match facts.lang {
-            Lang::Fr => format!("Activer la fonction {name}"),
-            Lang::En => format!("Turn on the {name} plugin"),
-        };
+        let text = messages::turn_on_named_plugin(facts.lang, name);
         planned.needs_validation = true;
         planned.reason = Some(PermissionReason::SensitiveSetting);
         planned.always = AlwaysOffer::Never;
@@ -36,7 +34,7 @@ pub(super) fn ask_to_turn_on(calls: &mut [PlannedCall], facts: &PlanFacts<'_>) {
 mod tests {
     use std::collections::HashMap;
 
-    use jarvis_protocol::{CORE_PLUGIN, PluginId, ToolCall, ToolCallId};
+    use jarvis_protocol::{CORE_PLUGIN, Lang, PluginId, ToolCall, ToolCallId};
     use serde_json::json;
 
     use super::*;

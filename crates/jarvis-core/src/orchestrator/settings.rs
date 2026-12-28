@@ -15,6 +15,7 @@ use jarvis_protocol::{
 use super::Orchestrator;
 use crate::events::Delivery;
 use crate::listen::ListenTimeouts;
+use crate::messages;
 
 impl Orchestrator {
     /// The settings in use (`settings.get`).
@@ -236,22 +237,12 @@ pub(super) async fn save(
 /// The notice of voice settings the voice did not take (a voice it cannot
 /// load): the other settings apply.
 fn voice_refused(lang: Lang) -> String {
-    match lang {
-        Lang::Fr => "Les réglages sont appliqués, sauf ceux de la voix.".to_owned(),
-        Lang::En => "The settings apply, except the voice's.".to_owned(),
-    }
+    messages::voice_settings_refused(lang)
 }
 
 /// The notice of settings that apply now but will not survive a restart.
 fn settings_not_recorded(lang: Lang) -> String {
-    match lang {
-        Lang::Fr => "Les réglages sont appliqués, mais je n'ai pas pu les enregistrer : ils \
-                     seront perdus au prochain démarrage."
-            .to_owned(),
-        Lang::En => "The settings apply, but I could not save them: they will be lost at the \
-                     next start."
-            .to_owned(),
-    }
+    messages::settings_not_recorded(lang)
 }
 
 #[cfg(test)]

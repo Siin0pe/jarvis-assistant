@@ -60,6 +60,7 @@ mod voice_replies;
 mod voices;
 mod wait;
 
+use crate::messages;
 pub use config::OrchestratorConfig;
 pub use ports::{AddedProfile, BetweenAnswers, Cards, OrchestratorPorts, Profiles, SpokenAnswer};
 use running::{Running, Slot};
@@ -299,11 +300,7 @@ impl Orchestrator {
                 );
                 if !was_down && matches!(health, ModelHealth::Down { .. }) && !profiles.switching()
                 {
-                    bus.notify(
-                        NoticeLevel::Error,
-                        model_down_text(lang).to_owned(),
-                        Delivery::Spoken,
-                    );
+                    bus.notify(NoticeLevel::Error, model_down_text(lang), Delivery::Spoken);
                 }
                 if updates.changed().await.is_err() {
                     return;
@@ -430,10 +427,7 @@ impl Orchestrator {
 }
 
 /// The notice that says the model server is down, in the answers' language.
-fn model_down_text(lang: Lang) -> &'static str {
-    match lang {
-        // Also a first start that fails: nothing about earlier attempts.
-        Lang::Fr => "Le modèle est arrêté. Relance-le dans les réglages.",
-        Lang::En => "The model is down. Restart it in the settings.",
-    }
+// Also a first start that fails: nothing about earlier attempts.
+fn model_down_text(lang: Lang) -> String {
+    messages::model_down(lang)
 }
