@@ -63,11 +63,13 @@ fn language_tables<'a>(value: &'a toml::Value, found: &mut Vec<&'a toml::Table>)
 /// this repository ships do not.
 #[test]
 fn every_text_of_a_manifest_is_written_in_each_language() {
+    let mut read = 0;
     for path in manifests() {
         let text = fs::read_to_string(&path).expect("a readable manifest");
         let manifest: toml::Value = toml::from_str(&text).expect("a TOML manifest");
         let mut tables = Vec::new();
         language_tables(&manifest, &mut tables);
+        read += tables.len();
         for table in tables {
             for lang in Lang::ALL {
                 assert!(
@@ -79,6 +81,7 @@ fn every_text_of_a_manifest_is_written_in_each_language() {
             }
         }
     }
+    assert!(read > 0, "no text found in the manifests");
 }
 
 #[test]

@@ -44,7 +44,9 @@ language table, its loaders, the plugin port and their checks.
    (32 KiB, the revision sheet's bound), refuses parse errors and repeated
    ids, builds a concurrent `FluentBundle` with `use_isolating(false)` and
    reports `CatalogueError`. A message holding more than 128 `{` and `(` is
-   refused before parsing: Fluent's parser recurses on each with no limit.
+   refused before parsing: Fluent's parser recurses on each with no limit. A
+   plugin catalogue holding more than 512 in all is refused too: formatting
+   adds up the levels of the messages it follows.
    `Catalogues::parse` requires English;
    `Catalogues::format(lang, id, args)` formats in `lang`, falls back to
    English when the message is missing or cannot be formatted, and returns

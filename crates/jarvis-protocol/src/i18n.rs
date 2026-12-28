@@ -26,6 +26,13 @@ pub const CATALOGUE_MAX_BYTES: usize = 32 * 1024;
 /// the stack and abort the process.
 const MESSAGE_MAX_OPENERS: usize = 128;
 
+/// The most `{` and `(` a whole plugin catalogue may hold. Formatting follows
+/// references from message to message and recurses on each level, so the
+/// bound of one message does not hold there. Reference cycles are refused by
+/// `fluent-bundle`, so the recursion never goes past this total: 4 KiB per
+/// level of a 2 MiB thread stack.
+const PLUGIN_MAX_OPENERS: usize = 512;
+
 /// The language every catalogue set has, and the fallback of a missing
 /// message or a failed translation.
 pub const FALLBACK_LANGUAGE: Lang = Lang::En;
@@ -36,8 +43,9 @@ pub enum CatalogueError {
     /// The catalogue is longer than [`CATALOGUE_MAX_BYTES`] bytes.
     #[error("the catalogue is longer than {CATALOGUE_MAX_BYTES} bytes")]
     TooLarge,
-    /// A message holds too many placeables or calls to be parsed safely.
-    #[error("a message of the catalogue is nested too deeply")]
+    /// A message, or a whole plugin catalogue, holds too many placeables or
+    /// calls to be read safely.
+    #[error("the catalogue is nested too deeply")]
     TooNested,
     /// Fluent refused the catalogue: a syntax error or a repeated id.
     #[error("the catalogue is not valid Fluent")]
@@ -113,14 +121,32 @@ impl fmt::Debug for Catalogue {
 /// openers. The count starts again at each line that begins a message: inside
 /// a placeable such a line is a syntax error, so no nesting crosses it.
 fn nests_too_deeply(source: &str) -> bool {
-    let mut openers = 0;
-    source.lines().any(|line| {
+    let mut in_message = 0;
+    pattern_lines(source).any(|line| {
         if begins_message(line) {
-            openers = 0;
+            in_message = 0;
         }
-        openers += line.matches(['{', '(']).count();
-        openers > MESSAGE_MAX_OPENERS
+        in_message += openers(line);
+        in_message > MESSAGE_MAX_OPENERS
     })
+}
+
+/// The lines of `source` that are not comments: a first-column `#` is never
+/// part of a placeable.
+fn pattern_lines(source: &str) -> impl Iterator<Item = &str> {
+    source.lines().filter(|line| !line.starts_with('#'))
+}
+
+fn openers(line: &str) -> usize {
+    line.matches(['{', '(']).count()
+}
+
+/// A plugin's catalogue, parsed once its total of openers is bounded.
+fn plugin_catalogue(lang: Lang, source: CatalogueSource) -> Result<Catalogue, CatalogueError> {
+    if pattern_lines(&source.0).map(openers).sum::<usize>() > PLUGIN_MAX_OPENERS {
+        return Err(CatalogueError::TooNested);
+    }
+    Catalogue::from_source(lang, source)
 }
 
 /// Whether `line` is `id =` or `-term =` from its first column.
@@ -255,7 +281,8 @@ impl Catalogues {
     ///
     /// [`CatalogueError::MissingEnglish`] when the plugin ships no English
     /// catalogue, [`CatalogueError::Unreadable`] when a catalogue cannot be
-    /// read, or the parse error of a catalogue the plugin ships.
+    /// read, [`CatalogueError::TooNested`] past `PLUGIN_MAX_OPENERS`, or the
+    /// parse error of a catalogue the plugin ships.
     pub fn plugin(
         port: &dyn PluginCatalogues,
         plugin: &PluginId,
@@ -265,7 +292,7 @@ impl Catalogues {
             return Err(CatalogueError::MissingEnglish);
         };
         let mut bundles = BTreeMap::new();
-        let english = Catalogue::from_source(FALLBACK_LANGUAGE, english)?;
+        let english = plugin_catalogue(FALLBACK_LANGUAGE, english)?;
         bundles.insert(FALLBACK_LANGUAGE, english);
         for &lang in languages {
             if lang == FALLBACK_LANGUAGE || bundles.contains_key(&lang) {
@@ -274,7 +301,7 @@ impl Catalogues {
             let Some(source) = port.catalogue(plugin, lang)? else {
                 continue;
             };
-            let catalogue = Catalogue::from_source(lang, source)?;
+            let catalogue = plugin_catalogue(lang, source)?;
             bundles.insert(lang, catalogue);
         }
         Ok(Self { bundles })
@@ -590,6 +617,25 @@ mod tests {
             writeln!(many, "m{index} = {{ $name }}").unwrap();
         }
         assert!(Catalogue::parse(Lang::En, many).is_ok());
+        let commented = format!("a = x\n# {}\n", "(".repeat(MESSAGE_MAX_OPENERS + 1));
+        assert!(Catalogue::parse(Lang::En, commented).is_ok());
+    }
+
+    #[test]
+    fn a_plugin_catalogue_is_bounded_in_total_because_references_add_up() {
+        use std::fmt::Write as _;
+
+        let mut chain = String::from("m5 = x\n");
+        for index in 0..5 {
+            let (open, close) = ("{".repeat(120), "}".repeat(120));
+            writeln!(chain, "m{index} = {open} m{} {close}", index + 1).unwrap();
+        }
+        assert!(Catalogue::parse(Lang::En, chain.as_str()).is_ok());
+        let bounded = CatalogueSource::new(chain).unwrap();
+        assert!(matches!(
+            plugin_catalogue(Lang::En, bounded),
+            Err(CatalogueError::TooNested)
+        ));
     }
 
     #[test]
