@@ -103,7 +103,7 @@ Normal and build dependencies; development ones are in the script's second list.
 | `jarvis-plugin-kit` | none |
 | `jarvis-desktop` | none |
 | `jarvis-spoken` | none |
-| the plugins (`echo`, `reminders`, `study`, `websearch`) | `jarvis-protocol`; `office` and `study` also `jarvis-ooxml`, `files`, `mail-templates`, `notes`, `reminders` and `study` also `jarvis-plugin-kit`, `system` and `screen` also `jarvis-desktop`, `files` and `system` also `jarvis-spoken`; every plugin also `jarvis-protocol-derive`, its tools' names |
+| the plugins (`echo`, `reminders`, `study`, `websearch`, `notes`, `system`) | `jarvis-protocol`; `office` and `study` also `jarvis-ooxml`, `files`, `mail-templates`, `notes`, `reminders` and `study` also `jarvis-plugin-kit`, `system` and `screen` also `jarvis-desktop`, `files` and `system` also `jarvis-spoken`; every plugin also `jarvis-protocol-derive`, its tools' names |
 | `jarvis-shell` | `jarvis-core`, `jarvis-model`, `jarvis-models`, `jarvis-plugins`, `jarvis-protocol`, `jarvis-storage`, `jarvis-voice`: the composition root, the only crate that sees them all |
 
 The plugins speak MCP through `rmcp`; the shared crates they use are in the table above, and their tests use `jarvis-plugins` and `jarvis-protocol` as development dependencies.

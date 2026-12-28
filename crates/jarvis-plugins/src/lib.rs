@@ -49,6 +49,7 @@ mod connection;
 mod convert;
 mod describe;
 mod known_failure;
+mod name;
 mod notices;
 mod object_lookup;
 mod offered;

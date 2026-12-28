@@ -1,13 +1,47 @@
 //! An identifier the model passes must come from a tool: a call that names
 //! a reminder to cancel by an id no tool result of the turn holds is not
 //! run, so an id the model made up never reaches the plugin (ADR-0112).
+//! The names of the objects those ids stand for come from the plugins'
+//! typed `_meta["jarvis/names"]`, never from the text of a result.
 
 use std::collections::HashMap;
+use std::collections::hash_map::Entry;
 
-use jarvis_protocol::{ChatMessage, ToolCall, ToolCallId};
+use jarvis_protocol::{ChatMessage, PluginId, ToolCall, ToolCallId};
 use serde_json::Value;
 
 use super::ports::PlanGate;
+
+/// The names plugins gave their objects in this turn, by plugin and id
+/// (`_meta["jarvis/names"]`, ADR-0112). Two names that differ leave the
+/// object unnamed.
+#[derive(Debug, Default)]
+pub(super) struct Names {
+    entries: HashMap<PluginId, HashMap<String, Option<String>>>,
+}
+
+impl Names {
+    /// Keeps `name` for `id` of `plugin`; two names that differ leave no
+    /// name.
+    pub(super) fn record(&mut self, plugin: &PluginId, id: String, name: String) {
+        let by_id = self.entries.entry(plugin.clone()).or_default();
+        match by_id.entry(id) {
+            Entry::Vacant(entry) => {
+                entry.insert(Some(name));
+            }
+            Entry::Occupied(mut entry) => {
+                if entry.get().as_deref() != Some(name.as_str()) {
+                    entry.insert(None);
+                }
+            }
+        }
+    }
+
+    /// The one name kept for `id` of `plugin`, if any.
+    pub(super) fn get(&self, plugin: &PluginId, id: &str) -> Option<&str> {
+        self.entries.get(plugin)?.get(id)?.as_deref()
+    }
+}
 
 /// `call` when every argument `gate` says is an id (`PlanGate::ids`)
 /// appeared in a tool result of `messages`, else why not, for the model to
@@ -45,55 +79,29 @@ fn by_pointers(
     Ok(call)
 }
 
-/// For each of `calls` that names an object by an id, the object's name in
-/// the tool results of `messages`, for the card to say.
+/// For each of `calls` that names an object by an id, the object's name
+/// its plugin gave in this turn, for the card to say.
 pub(super) fn names(
     gate: &dyn PlanGate,
     calls: &[ToolCall],
-    messages: &[ChatMessage],
+    names: &Names,
 ) -> HashMap<ToolCallId, String> {
     calls
         .iter()
         .filter_map(|call| {
-            let name = name_by_pointers(call, &gate.ids(call), messages)?;
+            let name = name_by_pointers(call, &gate.ids(call), names)?;
             Some((call.id.clone(), name.to_owned()))
         })
         .collect()
 }
 
-/// The name of the one object `call` names by an id: what a listing's line
-/// writes between « » right after the id (« - r1: « Rendez-vous » (once) »).
-/// `None` when no line names it, or two lines name it differently: a card
-/// never shows a name it is not sure of.
-fn name_by_pointers<'m>(
-    call: &ToolCall,
-    pointers: &[String],
-    messages: &'m [ChatMessage],
-) -> Option<&'m str> {
+/// The name of the one object `call` names by an id: the one its plugin
+/// gave in this turn. `None` when no name was given, or two names differ: a
+/// card never shows a name it is not sure of.
+fn name_by_pointers<'n>(call: &ToolCall, pointers: &[String], names: &'n Names) -> Option<&'n str> {
     let [pointer] = pointers else { return None };
     let id = call.arguments.pointer(pointer)?.as_str()?;
-    let mut names = messages
-        .iter()
-        .filter_map(|message| match message {
-            ChatMessage::Tool { text, .. } => Some(text.lines()),
-            _ => None,
-        })
-        .flatten()
-        .filter_map(|line| name_in(line, id));
-    let name = names.next()?;
-    names.all(|other| other == name).then_some(name)
-}
-
-/// The name `line` of a listing gives to `id`.
-fn name_in<'l>(line: &'l str, id: &str) -> Option<&'l str> {
-    let quoted = line
-        .strip_prefix("- ")?
-        .strip_prefix(id)?
-        .strip_prefix(": « ")?;
-    // The last « » » ends the name, which may quote a word itself.
-    let (name, _) = quoted.rsplit_once(" »")?;
-    let name = name.trim();
-    (!name.is_empty()).then_some(name)
+    names.get(&call.plugin_id, id)
 }
 
 /// Whether `message` is a tool result that holds `id` as a whole word.

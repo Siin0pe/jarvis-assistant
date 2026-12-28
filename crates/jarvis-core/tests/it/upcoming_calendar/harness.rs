@@ -242,6 +242,7 @@ impl McpSession for CalendarSession {
             awaits: None,
             receipt: None,
             answer: None,
+            names: None,
         }
     }
 
@@ -318,6 +319,7 @@ impl McpSession for IdleSession {
             awaits: None,
             receipt: None,
             answer: None,
+            names: None,
         }
     }
 
@@ -570,6 +572,7 @@ impl Setup {
                     receipt: None,
                     awaits: None,
                     answer: None,
+                    names: None,
                 },
                 duration_ms: None,
             },

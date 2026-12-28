@@ -13,7 +13,7 @@ Two applications can be open in several windows at once (two browser windows, tw
 
 ## Decision
 
-1. **Each open window gets an identifier in `system.programs`**: `- w<id>: « <app>: <title> »`, followed by ` (minimized)` when minimized, with `one_line` keeping each window on a single line. That format matches `agent::tool_ids::names`, so the confirmation card names the window without trusting the model's words ([ADR-0112](ADR-0112-ids-come-from-a-tool.md)).
+1. **Each open window gets an identifier in `system.programs`**: `- w<id>: « <app>: <title> »`, followed by ` (minimized)` when minimized, with `one_line` keeping each window on a single line. The result also names each listed window in `_meta["jarvis/names"]`, so the confirmation card names the window without trusting the model's words ([ADR-0112](ADR-0112-ids-come-from-a-tool.md)).
 2. **Three tools join `jarvis.system`**:
    - `system.place_window { id, place }` (`minimized`, `maximized`, `restored`, `left`, `right`, `other_screen`), `ids = ["/id"]`, no `confirm` (reversible, like `system.set_volume`);
    - `system.minimize_all {}`, separate from `system.place_window` so an omitted id never minimizes everything, minimizing every open window from `open_windows()` — including past the 30 `system.programs` lists — except Jarvis's own;

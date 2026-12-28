@@ -117,6 +117,7 @@ pub(crate) fn text_result(call_id: &ToolCallId, text: String) -> ToolResult {
         receipt: None,
         awaits: None,
         answer: None,
+        names: None,
     }
 }
 

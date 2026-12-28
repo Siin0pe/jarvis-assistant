@@ -52,6 +52,7 @@ fn after(earlier: UserInput, request: UserInput) -> Vec<ChatMessage> {
             awaits: None,
             answer: None,
             receipt: None,
+            names: None,
         }],
         ..context.turn.clone()
     })];
@@ -109,6 +110,7 @@ fn a_past_request_has_its_files_and_the_call_that_read_them() {
             awaits: None,
             answer: None,
             receipt: None,
+            names: None,
         }],
         ..context().turn
     };

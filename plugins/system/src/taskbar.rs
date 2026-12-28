@@ -1,6 +1,8 @@
 //! The windows of the taskbar: as the model reads them, and the one an
 //! application's name means.
 
+use std::collections::BTreeMap;
+
 use jarvis_desktop::{App, AppName, Place, Window};
 use jarvis_spoken::spoken;
 
@@ -12,10 +14,18 @@ const LISTED_MAX: usize = 30;
 /// is known by then, and a small model's context is short.
 const TITLE_MAX: usize = 100;
 
+/// The windows as the model reads them, and each listed window's name by
+/// its `w<id>` for the permission card (ADR-0112, ADR-0149).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Listed {
+    pub(crate) text: String,
+    pub(crate) names: BTreeMap<String, String>,
+}
+
 /// `windows` as the model reads them, a line each, the front one first: the
-/// identifier, then the application and its title in « » so the permission
-/// gate's card names the window (ADR-0112, ADR-0149).
-pub(crate) fn listed(windows: &[Window]) -> String {
+/// identifier, then the application and its title in « ».
+pub(crate) fn listed(windows: &[Window]) -> Listed {
+    let mut names = BTreeMap::new();
     let mut lines: Vec<String> = windows
         .iter()
         .take(LISTED_MAX)
@@ -30,13 +40,18 @@ pub(crate) fn listed(windows: &[Window]) -> String {
                 Place::Minimized => " (minimized)",
                 Place::OnScreen { .. } => "",
             };
-            format!("- w{}: « {name} »{minimized}", window.id)
+            let id = format!("w{}", window.id);
+            names.insert(id.clone(), name.clone());
+            format!("- {id}: « {name} »{minimized}")
         })
         .collect();
     if windows.len() > LISTED_MAX {
         lines.push(format!("[{LISTED_MAX} of {} windows]", windows.len()));
     }
-    lines.join("\n")
+    Listed {
+        text: lines.join("\n"),
+        names,
+    }
 }
 
 /// Parses a window identifier written by [`listed`] (`w<number>`).
@@ -210,11 +225,14 @@ mod tests {
     /// « mspaint.exe », the notepad « Notepad.exe » (JAR-648).
     #[test]
     fn an_application_of_the_store_is_found_whatever_its_program_says() {
-        let windows = [
+        let mut windows = [
             stored("Paint", "mspaint.exe"),
             stored("Bloc-notes", "Notepad.exe"),
             stored("Terminal", "Windows Terminal Host"),
         ];
+        for (index, window) in windows.iter_mut().enumerate() {
+            window.id = index + 1;
+        }
         let apps = [app("Paint"), app("Bloc-notes"), app("Terminal")];
         for (menu, name) in [
             ("Paint", "paint"),
@@ -226,8 +244,9 @@ mod tests {
         // Not a name of the menu: known by what the program says.
         let said = meant(&windows, &apps, None, "windows terminal");
         assert_eq!(said, Some("Terminal"));
-        let listed = listed(&windows);
-        assert!(listed.starts_with("- w1: « Paint »"), "{listed}");
+        let told = listed(&windows);
+        assert!(told.text.starts_with("- w1: « Paint »"), "{}", told.text);
+        assert_eq!(told.names.get("w1").map(String::as_str), Some("Paint"));
         // Both names hold the word: one application, not two.
         let preview = [stored("Terminal Preview", "Windows Terminal Host")];
         let said = meant(&preview, &[], None, "terminal");
@@ -286,8 +305,9 @@ mod tests {
             reader,
         ];
         let long = format!("- w4: « Reader: {}[…] »", "a".repeat(TITLE_MAX));
+        let told = listed(&windows);
         assert_eq!(
-            listed(&windows).lines().collect::<Vec<_>>(),
+            told.text.lines().collect::<Vec<_>>(),
             [
                 "- w1: « Browser: Inbox Music: fake »",
                 "- w2: « Music: A song » (minimized)",
@@ -295,8 +315,22 @@ mod tests {
                 long.as_str(),
             ]
         );
-        let many = vec![window("Notes", "Notes"); LISTED_MAX + 1];
-        assert!(listed(&many).ends_with("[30 of 31 windows]"));
+        assert_eq!(told.names.get("w3").map(String::as_str), Some("Notes"));
+        assert!(
+            told.names
+                .get("w4")
+                .is_some_and(|name| name.starts_with("Reader: ") && name.ends_with("[…]"))
+        );
+        let many: Vec<Window> = (1..=LISTED_MAX + 1)
+            .map(|id| {
+                let mut window = window("Notes", "Notes");
+                window.id = id;
+                window
+            })
+            .collect();
+        let told = listed(&many);
+        assert!(told.text.ends_with("[30 of 31 windows]"));
+        assert_eq!(told.names.len(), LISTED_MAX);
     }
 
     #[test]

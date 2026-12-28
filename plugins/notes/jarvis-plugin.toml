@@ -2,14 +2,14 @@
 # and lists, searches, reads, changes and removes it. It reaches nothing
 # outside its own file and needs no right. A note is changed or removed by an
 # id a tool gave (ADR-0112), and a removal asks first, on a card that names
-# the note by the line a tool wrote for it (ADR-0139). Its window (`window/`)
+# the note by the typed name its tool gave (ADR-0139). Its window (`window/`)
 # lists and searches the notes, adds one, changes one and removes one, through
 # its own tools only.
 [plugin]
 id = "jarvis.notes"
 name = { en = "My notes", fr = "Mes notes" }
 description = { en = "Keeps your notes on this computer, and finds, changes and deletes them when you ask.", fr = "Garde tes notes sur cet ordinateur, et les retrouve, les modifie et les efface à ta demande." }
-version = "0.1.5"
+version = "0.1.6"
 api = "1"
 icon = "document"
 defaultEnabled = false

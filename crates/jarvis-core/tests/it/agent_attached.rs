@@ -426,6 +426,7 @@ fn past(input: UserInput, called: &[(&str, &str)]) -> Turn {
             awaits: None,
             answer: None,
             receipt: None,
+            names: None,
         });
     }
     past

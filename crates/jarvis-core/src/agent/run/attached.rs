@@ -22,6 +22,7 @@ use super::ending::{Unseen, say_unseen};
 use super::on_image::OnImage;
 use super::parts::Parts;
 use super::plan::{PlanEnd, Within, push_answers, run_calls};
+use super::seen::Seen;
 use super::stop::Stop;
 
 /// What opening the files changes for the rest of the turn.
@@ -29,9 +30,9 @@ use super::stop::Stop;
 pub(super) struct Opening {
     /// How the plan of these reads ended; `None` when nothing was to open.
     pub(super) end: Option<PlanEnd>,
-    /// The tools whose results, text from outside, the model has read in the
-    /// turn: the steps after add theirs (ADR-0030).
-    pub(super) untrusted_sources: Vec<String>,
+    /// What the model has read in the turn: the steps after add theirs
+    /// (ADR-0030, ADR-0112).
+    pub(super) seen: Seen,
     /// What keeps the turn on the images attached.
     pub(super) on_image: OnImage,
 }
@@ -92,17 +93,8 @@ pub(super) async fn open(
     // The core names the tool: nothing waits to be loaded.
     let deferred = Deferred::default();
     let within = Within::new(&context.turn, &deferred);
-    let mut untrusted_sources = Vec::new();
-    let (outcome, answers) = run_calls(
-        parts,
-        within,
-        calls,
-        cancel,
-        events,
-        messages,
-        &mut untrusted_sources,
-    )
-    .await?;
+    let mut read = Seen::default();
+    let (outcome, answers) = run_calls(parts, within, calls, cancel, events, &mut read).await?;
 
     let mut images: Vec<ToolContent> = Vec::new();
     let (mut tool_calls, mut told) = (Vec::new(), Vec::new());
@@ -130,7 +122,7 @@ pub(super) async fn open(
     }
     Ok(Opening {
         end: Some(outcome.end),
-        untrusted_sources,
+        seen: read,
         on_image,
     })
 }

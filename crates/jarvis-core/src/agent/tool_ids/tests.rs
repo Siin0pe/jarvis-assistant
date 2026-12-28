@@ -93,21 +93,35 @@ fn an_id_counts_only_as_a_whole_word() {
     assert!(!contains_word("a  b", " "));
 }
 
-#[test]
-fn the_name_of_an_id_is_the_one_its_listing_gives() {
-    let call = cancel(&json!(ID));
-    let name = |texts: &[&str]| {
-        let messages: Vec<ChatMessage> = texts.iter().map(|text| listed(text)).collect();
-        name_by_pointers(&call, &ids(), &messages).map(str::to_owned)
-    };
-    assert_eq!(name(&[LIST]).as_deref(), Some("Rendez-vous"));
-    let several = format!("- r2: « Pain » (once)\n- {ID}: « Lire « Dune » ce soir » (once)\n");
-    assert_eq!(name(&[&several]).as_deref(), Some("Lire « Dune » ce soir"));
-    assert_eq!(name(&[LIST, LIST]).as_deref(), Some("Rendez-vous"));
+fn names_with(plugin: &str, pairs: &[(&str, &str)]) -> Names {
+    let mut names = Names::default();
+    let plugin = PluginId::new(plugin);
+    for (id, name) in pairs {
+        names.record(&plugin, (*id).to_owned(), (*name).to_owned());
+    }
+    names
 }
 
 #[test]
-fn a_window_listing_names_the_window_even_with_quotes_in_its_title() {
+fn the_name_of_an_id_is_the_one_its_plugin_gave() {
+    let call = cancel(&json!(ID));
+    let names = names_with("jarvis.reminders", &[(ID, "Rendez-vous")]);
+    assert_eq!(name_by_pointers(&call, &ids(), &names), Some("Rendez-vous"));
+    assert_eq!(
+        names_with("jarvis.reminders", &[]).get(&call.plugin_id, ID),
+        None
+    );
+}
+
+#[test]
+fn a_name_of_another_plugin_does_not_name_this_call() {
+    let call = cancel(&json!(ID));
+    let other = names_with("jarvis.notes", &[(ID, "Rendez-vous")]);
+    assert_eq!(name_by_pointers(&call, &ids(), &other), None);
+}
+
+#[test]
+fn a_window_name_may_hold_quotes() {
     let close = |id: &str| ToolCall {
         id: ToolCallId::new("t1.3"),
         plugin_id: PluginId::new("jarvis.system"),
@@ -126,16 +140,24 @@ fn a_window_listing_names_the_window_even_with_quotes_in_its_title() {
     let messages = [windows];
     assert!(by_pointers(close("w42"), &ids(), &messages).is_ok());
     assert!(by_pointers(close("w4"), &ids(), &messages).is_err());
+    let names = names_with(
+        "jarvis.system",
+        &[
+            ("w10", "Word: Rapport annuel"),
+            ("w42", "Music: A song"),
+            ("w9", "Browser: Lire « Dune » — Notes"),
+        ],
+    );
     assert_eq!(
-        name_by_pointers(&close("w10"), &ids(), &messages),
+        name_by_pointers(&close("w10"), &ids(), &names),
         Some("Word: Rapport annuel")
     );
     assert_eq!(
-        name_by_pointers(&close("w42"), &ids(), &messages),
+        name_by_pointers(&close("w42"), &ids(), &names),
         Some("Music: A song")
     );
     assert_eq!(
-        name_by_pointers(&close("w9"), &ids(), &messages),
+        name_by_pointers(&close("w9"), &ids(), &names),
         Some("Browser: Lire « Dune » — Notes")
     );
 }
@@ -143,19 +165,12 @@ fn a_window_listing_names_the_window_even_with_quotes_in_its_title() {
 #[test]
 fn an_object_not_surely_named_has_no_name() {
     let call = cancel(&json!(ID));
-    let other = format!("- {ID}: « Autre chose » (once)");
-    for texts in [
-        vec![LIST, other.as_str()],
-        vec!["- r2: « Pain » (once)"],
-        vec!["Reminder 01a274e3-32bc-7260-923e-694e162af318 is set."],
-        vec![],
-    ] {
-        let messages: Vec<ChatMessage> = texts.iter().map(|text| listed(text)).collect();
-        assert_eq!(
-            name_by_pointers(&call, &ids(), &messages),
-            None,
-            "{texts:?}"
-        );
-    }
-    assert_eq!(name_by_pointers(&call, &[], &[listed(LIST)]), None);
+    assert_eq!(name_by_pointers(&call, &ids(), &Names::default()), None);
+    let mut names = Names::default();
+    let plugin = call.plugin_id.clone();
+    names.record(&plugin, ID.to_owned(), "Rendez-vous".to_owned());
+    names.record(&plugin, ID.to_owned(), "Autre chose".to_owned());
+    assert_eq!(name_by_pointers(&call, &ids(), &names), None);
+    let names = names_with("jarvis.reminders", &[(ID, "Rendez-vous")]);
+    assert_eq!(name_by_pointers(&call, &[], &names), None);
 }

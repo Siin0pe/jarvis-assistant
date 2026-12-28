@@ -46,4 +46,10 @@ awaits?: Awaits,
  * is, and the model, which could copy a date wrong, says nothing. Taken
  * from a built-in plugin only (ADR-0166).
  */
-answer?: Localized, };
+answer?: Localized, 
+/**
+ * Names of the objects a successful result lists, by identifier
+ * (`_meta["jarvis/names"]`, ADR-0112). The core keeps them for the turn
+ * and empties them before publishing the result.
+ */
+names?: { [key in string]: string }, };

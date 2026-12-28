@@ -152,6 +152,7 @@ fn tool_result(id: &str) -> EngineEvent {
             awaits: None,
             answer: None,
             receipt: None,
+            names: None,
         },
         duration: None,
     }

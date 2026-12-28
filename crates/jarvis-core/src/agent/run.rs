@@ -31,6 +31,7 @@ mod plan;
 mod repeat;
 mod retry;
 mod said;
+mod seen;
 mod stop;
 mod tools;
 mod written;
@@ -215,13 +216,13 @@ async fn turn(
             let aside = set_aside(parts, context, &deferred, calls, messages, &reader, opening);
             acted |= aside.acted;
             let within = Within::new(&context.turn, &deferred);
-            let (messages, sources) = (&mut request.messages, &mut opening.untrusted_sources);
+            let (messages, seen) = (&mut request.messages, &mut opening.seen);
             // Before the images of the calls that run, which a message of the
             // user's holds: every call is answered first.
             messages.extend(aside.answers);
             let calls = aside.calls;
             let proposed: Vec<String> = calls.iter().map(|(_, call)| call.tool.clone()).collect();
-            let outcome = run_plan(parts, within, calls, cancel, events, messages, sources).await?;
+            let outcome = run_plan(parts, within, calls, cancel, events, messages, seen).await?;
             written.note(outcome.words, outcome.calls);
             mail = mail.max(outcome.mail);
             if let Some(next) = retry.after_plan(&proposed, outcome.end, outcome.changed) {
@@ -331,7 +332,7 @@ fn set_aside(
         calls,
         messages,
         &found,
-        !opening.untrusted_sources.is_empty(),
+        !opening.seen.untrusted_sources.is_empty(),
     );
     let linkable = parts.connections_tool.linkable();
     let (calls, linked) = account_tool::split_linked(calls, &linkable, reader.serves_mail());

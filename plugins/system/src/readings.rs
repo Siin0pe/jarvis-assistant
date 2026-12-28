@@ -8,7 +8,7 @@ use jarvis_desktop::{DesktopError, Window, open_windows};
 use sysinfo::{CpuRefreshKind, Disks, ProcessRefreshKind, ProcessesToUpdate, System};
 
 use crate::error::SystemError;
-use crate::taskbar::listed;
+use crate::taskbar::{Listed, listed};
 
 /// Programs listed at most, proposed: the largest by memory, enough to name
 /// what is open, short enough for a small model's context.
@@ -94,6 +94,16 @@ pub fn machine() -> Result<String, SystemError> {
     Ok(lines.join("\n"))
 }
 
+/// The open windows and programs, as the model reads them, and the names of
+/// the listed windows by `w<id>` (ADR-0112).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Programs {
+    /// What the model reads.
+    pub text: String,
+    /// The name of each listed window, by its `w<id>` identifier.
+    pub names: BTreeMap<String, String>,
+}
+
 /// The windows open, the front one first, then the programs running. The
 /// windows tell what the user calls an open application; most programs have
 /// none, and only the largest are named.
@@ -101,30 +111,44 @@ pub fn machine() -> Result<String, SystemError> {
 /// # Errors
 ///
 /// [`SystemError::Reading`] when the system does not list its programs.
-pub fn programs() -> Result<String, SystemError> {
+pub fn programs() -> Result<Programs, SystemError> {
     let windows = told_windows(open_windows());
-    Ok(format!(
-        "{windows}\n\nPrograms running, the largest in memory first:\n{}",
-        running()?
-    ))
+    Ok(Programs {
+        text: format!(
+            "{}\n\nPrograms running, the largest in memory first:\n{}",
+            windows.text,
+            running()?
+        ),
+        names: windows.names,
+    })
 }
 
 /// The open windows as the model reads them, without Jarvis's own, which it is
 /// told: the user talks to Jarvis, and the model must not take another
 /// window for its own.
-fn told_windows(open: Result<Vec<Window>, DesktopError>) -> String {
+fn told_windows(open: Result<Vec<Window>, DesktopError>) -> Listed {
     let mut windows = match open {
         Ok(windows) => windows,
-        Err(error) => return format!("Open windows: unknown ({error})."),
+        Err(error) => {
+            return Listed {
+                text: format!("Open windows: unknown ({error})."),
+                names: BTreeMap::new(),
+            };
+        }
     };
     windows.retain(|window| !window.is_jarvis());
     if windows.is_empty() {
-        return "Open windows, Jarvis's own left out: none.".to_owned();
+        return Listed {
+            text: "Open windows, Jarvis's own left out: none.".to_owned(),
+            names: BTreeMap::new(),
+        };
     }
-    format!(
+    let mut listed = listed(&windows);
+    listed.text = format!(
         "Open windows, Jarvis's own left out, the front one first:\n{}",
-        listed(&windows)
-    )
+        listed.text
+    );
+    listed
 }
 
 /// The programs running, each name once with the memory of all its
@@ -192,20 +216,27 @@ mod tests {
         };
         let jarvis = || window(1, "jarvis-shell");
         assert_eq!(
-            told_windows(Ok(vec![jarvis()])),
+            told_windows(Ok(vec![jarvis()])).text,
             "Open windows, Jarvis's own left out: none."
         );
         let told = told_windows(Ok(vec![jarvis(), window(2, "notepad")]));
         assert!(
-            told.starts_with("Open windows, Jarvis's own left out, the front one first:\n- w2: "),
-            "{told}"
+            told.text
+                .starts_with("Open windows, Jarvis's own left out, the front one first:\n- w2: "),
+            "{}",
+            told.text
         );
-        assert!(!told.contains("w1:"), "{told}");
+        assert!(!told.text.contains("w1:"), "{}", told.text);
+        assert_eq!(
+            told.names.get("w2").map(String::as_str),
+            Some("notepad: Notes")
+        );
+        assert!(!told.names.contains_key("w1"));
     }
 
     #[test]
     fn the_open_windows_come_before_the_programs() {
-        let told = programs().expect("the programs are read");
+        let told = programs().expect("the programs are read").text;
         let (windows, running) = told
             .split_once("\n\nPrograms running, ")
             .expect("both parts");

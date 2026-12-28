@@ -1,6 +1,7 @@
 //! Doubles of the agent loop's ports: a scripted model, recorded tools and
 //! a configurable gate. Shared by the loop's test files.
 
+use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -15,7 +16,8 @@ use jarvis_protocol::{
     Awaits, ChatEvent, ChatFinish, ChatMessage, Decision, Engine, EngineError, EngineEvent,
     FinishReason, Lang, Localized, ModelProfile, ModelProfileId, PluginEngineSpec, PluginId,
     PluginNoticeMessage, ProfileOrigin, RequestedToolCall, SessionId, TokenUsage, ToolCall,
-    ToolContent, ToolResult, ToolSpec, Turn, TurnContext, TurnId, TurnStatus, UserInput,
+    ToolCallId, ToolContent, ToolResult, ToolSpec, Turn, TurnContext, TurnId, TurnStatus,
+    UserInput,
 };
 use parking_lot::Mutex;
 use serde_json::json;
@@ -73,6 +75,8 @@ pub(crate) fn finished(reason: FinishReason, tool_calls: Vec<RequestedToolCall>)
 pub(crate) enum Behavior {
     /// Returns this content.
     Returns(Vec<ToolContent>),
+    /// Returns this content, with the names of the objects it lists.
+    Named(Vec<ToolContent>, BTreeMap<String, String>),
     /// Returns this content after running this long.
     Takes(Duration, Vec<ToolContent>),
     /// Fails with this message.
@@ -135,6 +139,19 @@ pub(crate) fn returns(text: &str) -> Behavior {
     }])
 }
 
+/// A tool returning `text`, with `names` of the objects it lists.
+pub(crate) fn returns_named(text: &str, names: &[(&str, &str)]) -> Behavior {
+    Behavior::Named(
+        vec![ToolContent::Text {
+            text: text.to_owned(),
+        }],
+        names
+            .iter()
+            .map(|(id, name)| ((*id).to_owned(), (*name).to_owned()))
+            .collect(),
+    )
+}
+
 /// A tool failing with `error`.
 pub(crate) fn fails(error: &str) -> Behavior {
     Behavior::Fails(error.to_owned())
@@ -178,6 +195,17 @@ impl ToolExecutor for FakeTools {
                 receipt: None,
                 awaits: None,
                 answer: None,
+                names: None,
+            },
+            Behavior::Named(content, names) => ToolResult {
+                call_id: call.id.clone(),
+                content,
+                outcome: ToolOutcome::Done,
+                undo: None,
+                receipt: None,
+                awaits: None,
+                answer: None,
+                names: Some(names),
             },
             Behavior::Takes(duration, content) => {
                 tokio::time::sleep(duration).await;
@@ -189,6 +217,7 @@ impl ToolExecutor for FakeTools {
                     receipt: None,
                     awaits: None,
                     answer: None,
+                    names: None,
                 }
             }
             Behavior::Asks(awaits) => ToolResult {
@@ -201,6 +230,7 @@ impl ToolExecutor for FakeTools {
                 awaits: Some(awaits),
                 receipt: None,
                 answer: None,
+                names: None,
             },
             Behavior::Writes(answer) => ToolResult {
                 call_id: call.id.clone(),
@@ -212,6 +242,7 @@ impl ToolExecutor for FakeTools {
                 awaits: None,
                 answer: Some(answer),
                 receipt: None,
+                names: None,
             },
             Behavior::Fails(message) => ToolResult {
                 call_id: call.id.clone(),
@@ -221,6 +252,7 @@ impl ToolExecutor for FakeTools {
                 receipt: None,
                 awaits: None,
                 answer: None,
+                names: None,
             },
             Behavior::Hangs => std::future::pending().await,
         }
@@ -257,6 +289,8 @@ pub(crate) struct FakeGate {
     /// The tools the user set to « Jamais ».
     pub(crate) never: Vec<String>,
     pub(crate) plans: Mutex<Vec<Vec<ToolCall>>>,
+    /// The names each plan's calls carry, as the gate received them.
+    pub(crate) named: Mutex<Vec<HashMap<ToolCallId, String>>>,
     /// The plugins each plan turns on that the user left off, by name.
     pub(crate) plugins_off: Mutex<Vec<String>>,
     /// The slow tools, each saying « {lang:?}: {tool} » as it starts.
@@ -305,6 +339,7 @@ impl PlanGate for FakeGate {
     ) -> Vec<Reviewed> {
         self.plans.lock().push(calls.clone());
         self.sources.lock().push(facts.untrusted_sources.to_vec());
+        self.named.lock().push(facts.named.clone());
         self.plugins_off
             .lock()
             .extend(facts.plugins_off.values().cloned());

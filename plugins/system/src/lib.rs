@@ -26,7 +26,7 @@ pub use clock::time;
 pub use duration::{Asked, duration, when};
 pub use error::SystemError;
 pub use launch::{open_app, open_folder};
-pub use readings::{PROGRAMS_MAX, disks, machine, programs};
+pub use readings::{PROGRAMS_MAX, Programs, disks, machine, programs};
 pub use server::SystemServer;
 pub use volume::{read_volume, set_volume};
 pub use window_actions::{WindowPlace, close_window, minimize_all, place_window};
