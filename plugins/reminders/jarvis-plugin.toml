@@ -8,9 +8,9 @@
 # or moves it later, through its own tools only.
 [plugin]
 id = "jarvis.reminders"
-name = "Rappels"
-description = "Creates, lists, changes and postpones your reminders, and rings them on time."
-version = "0.1.8"
+name = { en = "Reminders", fr = "Rappels" }
+description = { en = "Creates, lists, changes and postpones your reminders, and rings them on time.", fr = "Crée, liste, modifie et reporte tes rappels, et les fait sonner à l'heure." }
+version = "0.1.9"
 api = "1"
 icon = "bell"
 defaultEnabled = true

@@ -50,10 +50,12 @@ pub(crate) fn noted(reminder: &Reminder, beside: &[Ring<'_>], now_ms: u64) -> Op
 }
 
 fn in_each(say: impl Fn(&Words) -> Option<String>) -> Option<Localized> {
-    Some(Localized::en_fr(
-        say(&Words::new(Lang::En)?)?,
-        say(&Words::new(Lang::Fr)?)?,
-    ))
+    let in_language = |lang| -> Option<String> { say(&Words::new(lang)?) };
+    Lang::ALL
+        .into_iter()
+        .try_fold(Localized::new(in_language(Lang::En)?), |texts, lang| {
+            Some(texts.with(lang, in_language(lang)?))
+        })
 }
 
 #[cfg(test)]

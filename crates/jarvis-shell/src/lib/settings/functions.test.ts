@@ -6,8 +6,8 @@ import { accesses, alsoOn, isOn, pluginRefusal, stateLine } from "./functions";
 
 const meta = (permissions: PluginMeta["permissions"], hosts: string[] = []): PluginMeta => ({
   id: "jarvis.x",
-  name: "X",
-  description: "Fait une chose.",
+  name: { en: "X" },
+  description: { en: "Fait une chose." },
   version: "0.1.0",
   api: "1",
   defaultEnabled: true,
@@ -83,7 +83,7 @@ describe("plugin state", () => {
 describe("what a plugin needs", () => {
   const info = (id: string, name: string, requires: string[]): PluginInfo => ({
     manifest: {
-      plugin: { ...meta([]), id, name, requires },
+      plugin: { ...meta([]), id, name: { en: name }, requires },
       engine: null,
       front: null,
       interface: null,

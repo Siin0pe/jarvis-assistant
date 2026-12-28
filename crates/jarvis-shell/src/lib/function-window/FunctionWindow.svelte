@@ -5,6 +5,7 @@
   // title bar moves it with the mouse, its handle with the arrows; the
   // parent keeps it inside the full screen and keeps where it was left.
   // Escape or the cross closes it. A click in it brings it to the front.
+  import { localized } from "../localized";
   import type { Send } from "../bridge/send";
   import type { EventEnvelope } from "../protocol/EventEnvelope";
   import type { PluginInfo } from "../protocol/PluginInfo";
@@ -55,7 +56,7 @@
   } = $props();
 
   const titleId = $props.id();
-  const name = $derived(plugin.manifest.plugin.name);
+  const name = $derived(localized(plugin.manifest.plugin.name, lang));
   /** Where the pointer grabbed the window, from its corner; `null` when it is not moving. */
   let grab: Point | null = $state(null);
 

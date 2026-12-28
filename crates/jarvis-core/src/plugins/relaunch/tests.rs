@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use jarvis_protocol::{PLUGIN_API, PluginId, PluginManifest, PluginMeta, PluginState};
+use jarvis_protocol::{Localized, PLUGIN_API, PluginId, PluginManifest, PluginMeta, PluginState};
 use parking_lot::Mutex;
 use tokio::sync::Notify;
 
@@ -17,8 +17,8 @@ fn entry(id: &str, name: &str, state: PluginState) -> (PluginId, Entry) {
         manifest: PluginManifest {
             plugin: PluginMeta {
                 id: plugin_id.clone(),
-                name: name.to_owned(),
-                description: String::new(),
+                name: Localized::new(name),
+                description: Localized::new(""),
                 version: "0.1.0".to_owned(),
                 api: PLUGIN_API.to_owned(),
                 default_enabled: false,

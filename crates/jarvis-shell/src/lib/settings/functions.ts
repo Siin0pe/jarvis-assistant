@@ -3,6 +3,8 @@
 // about a given plugin: every line comes from `plugin.list`.
 
 import type { CommandError } from "../protocol/CommandError";
+import { localized } from "../localized";
+import type { Lang } from "../protocol/Lang";
 import type { PluginInfo } from "../protocol/PluginInfo";
 import type { PluginMeta } from "../protocol/PluginMeta";
 import type { PluginPermission } from "../protocol/PluginPermission";
@@ -97,6 +99,7 @@ export function alsoOn(
   info: PluginInfo,
   plugins: readonly PluginInfo[],
   isOnNow: (info: PluginInfo) => boolean,
+  language?: Lang | null,
 ): string[] {
   const seen = new Set<PluginInfo>([info]);
   const queue = [info];
@@ -110,5 +113,5 @@ export function alsoOn(
   }
   return plugins
     .filter((other) => other !== info && seen.has(other) && !isOnNow(other))
-    .map((other) => other.manifest.plugin.name);
+    .map((other) => localized(other.manifest.plugin.name, language));
 }

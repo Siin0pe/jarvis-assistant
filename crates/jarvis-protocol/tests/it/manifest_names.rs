@@ -78,6 +78,32 @@ fn a_blank_plugin_name_is_refused() {
 }
 
 #[test]
+fn a_plugin_name_and_description_are_one_english_string_or_a_text_per_language() {
+    let plain = with("name = \"X\"", "name = \"X\"").expect("a plain name");
+    assert_eq!(plain.plugin.name.get(Lang::Fr), "X");
+    let table = with(
+        "description = \"D\"",
+        "description = { en = \"D\", fr = \"Une description\" }",
+    )
+    .expect("a description per language");
+    assert_eq!(table.plugin.description.get(Lang::Fr), "Une description");
+    assert_eq!(table.plugin.description.get(Lang::En), "D");
+    for bad in ["{ fr = \"X\" }", "{ en = \"X\", de = \"X\" }", "1"] {
+        assert!(
+            matches!(
+                with("name = \"X\"", &format!("name = {bad}")),
+                Err(ManifestError::Parse(_))
+            ),
+            "{bad}"
+        );
+    }
+    assert!(matches!(
+        with("name = \"X\"", "name = { en = \"X\", fr = \" \" }"),
+        Err(ManifestError::EmptyLabel(_))
+    ));
+}
+
+#[test]
 fn a_server_or_widget_name_is_one_slug() {
     for (field, from) in [("mcp", "name = \"server\""), ("widget", "id = \"panel\"")] {
         let key = from.split(' ').next().unwrap_or_default();

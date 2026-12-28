@@ -206,6 +206,27 @@ test("a window's folder receives the one script from the source, and staging car
   });
 });
 
+test("a window with catalogues receives what reads them, and staging carries the catalogues", async () => {
+  await temp(async (folder) => {
+    const root = join(folder, "plugins");
+    await mkdir(join(root, "notes", "window"), { recursive: true });
+    await mkdir(join(root, "notes", "texts"), { recursive: true });
+    await writeFile(join(root, "notes", "jarvis-plugin.toml"), '[front.window]\npage = "window/index.html"\n[engine]\nmcp = [{ name = "n", bin = "jarvis-notes" }]\n');
+    await writeFile(join(root, "notes", "texts", "en.ftl"), "hi = Hello");
+    const release = join(folder, "release");
+    await mkdir(release);
+    await writeFile(join(release, "jarvis-notes.exe"), "program");
+    const tauriFolder = join(folder, "src-tauri");
+    const plugins = await shippedPlugins(root, ["notes"]);
+    await stage(plugins, { root, release, tauriFolder, triple: WINDOWS });
+    const window = join(tauriFolder, "resources/plugins/notes/window");
+    assert.equal(await readFile(join(window, "texts.js"), "utf8"), 'export default {"en":"hi = Hello"};\n');
+    assert.match(await readFile(join(window, "jarvis-texts.js"), "utf8"), /from "\.\/fluent\/index\.js"/);
+    assert.ok(existsSync(join(window, "fluent", "bundle.js")));
+    assert.ok(existsSync(join(tauriFolder, "resources/plugins/notes/texts/en.ftl")));
+  });
+});
+
 test("staging fails when a program was not built", async () => {
   await temp(async (folder) => {
     const root = join(folder, "plugins");

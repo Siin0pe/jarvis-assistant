@@ -14,7 +14,7 @@ Plugin manifests (`jarvis-plugin.toml`) are parsed and validated by `PluginManif
 A manifest accepts only the shortcut keys the shell can register, an `alwaysAllowBy` that is a JSON pointer, plugin, server and widget names that are not blank, and hosts that are not IP addresses.
 A tool may declare `ids`, the JSON pointers of the arguments that name an object by an identifier a tool gave (`/id` for a reminder): the agent loop runs the model's call only when each value appeared as a whole word in a tool result of the turn, and tells the model to list first otherwise ([ADR-0112](../decisions/ADR-0112-ids-come-from-a-tool.md)). The card then names the object as the listing's line `- <id>: « <name> »` does.
 A tool may declare `label = { en, fr }`, its short name for the activity: the gate copies it into the call and the HUD shows it in the settings' language, English by default ([ADR-0064](../decisions/ADR-0064-tool-labels.md)).
-`[plugin]` carries a `description` (required, not blank, in English, [ADR-0173](../decisions/ADR-0173-plugin-messages-in-each-language.md)) and `hosts`, the DNS names its network access reaches (lowercase, RFC 1123, only with the `network` permission), both shown in the settings.
+`[plugin]` carries a `name` and a `description` (required, not blank, each a text per language with English required, [ADR-0175](../decisions/ADR-0175-i18n-catalogues-and-language-tables.md)) and `hosts`, the DNS names its network access reaches (lowercase, RFC 1123, only with the `network` permission), both shown in the settings.
 Design and gaps with the spec: the protocol's design document in Linear.
 The named pipe carries one `PipeFrame` per line (`hello`, `request {id, command}`, `reply {id, outcome}`, `event`); each side opens with `hello` and the core refuses another version.
 The endpoint is `\\.\pipe\jarvis` on Windows and `<data folder>/jarvis.sock` on Linux and macOS, each moved by `JARVIS_PIPE`; the CLI's client is built, the shell's server is planned.
@@ -287,7 +287,7 @@ Two rules: a path in a protected folder, or a change to a folder that holds one,
 
 Before a step that changes something, Jarvis says what it will do (« Je vais… »);
 validation then follows each tool's permission ([ADR-0084](../decisions/ADR-0084-tool-permission-set-by-the-user.md)). « Always allow » on a card sets the whole tool to « Toujours », never for a call in a protected folder, a sensitive setting, `memory.remember`, `plugins.enable`, `connections.add` or `connections.link`, nor after text from outside (ADR-0030).
-Only the user changes a permission: no tool of the model writes a rule, and `settings.set` refuses every permission key.
+Only the user changes a permission: no tool of the model writes a rule, and `settings.set` refuses every permission key. Removing a connection forgets the rules of its tools, then records the settings and advances their revision; other rules, built-in tools' included, stay ([ADR-0177](../decisions/ADR-0177-forget-rules-of-a-removed-connection.md)).
 A tool its plugin's manifest does not describe never runs: the gate refuses it with no question, whatever a rule says ([ADR-0053](../decisions/ADR-0053-undescribed-tools-refused.md)).
 
 ## Notices

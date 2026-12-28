@@ -17,6 +17,7 @@ export const SYSTEMS = ["windows-x86_64", "linux-x86_64"];
 export const RELEASE = "plugins";
 
 const STRING = /^("(?:[^"\\]|\\.)*")\s*(?:#.*)?$/;
+const ENGLISH = /^\{\s*en\s*=\s*("(?:[^"\\]|\\.)*")\s*(?:,\s*[a-z]+\s*=\s*"(?:[^"\\]|\\.)*"\s*)*\}\s*(?:#.*)?$/;
 const ARRAY = /^\[\s*((?:"[A-Za-z0-9_.:-]+"\s*(?:,\s*)?)*)\]\s*(?:#.*)?$/;
 
 export function sha256(bytes) {
@@ -47,6 +48,12 @@ export function manifestEntry(text) {
     if (!found) throw new Error(`the manifest's ${key} is not a string on one line`);
     return JSON.parse(found[1]);
   };
+  // The list says the English text of a table per language: the installed
+  // applications read it as a string.
+  const english = (key) => {
+    const found = ENGLISH.exec(values.get(key) ?? "");
+    return found ? JSON.parse(found[1]) : string(key);
+  };
   const array = (key) => {
     if (!values.has(key)) return [];
     const found = ARRAY.exec(values.get(key));
@@ -55,8 +62,8 @@ export function manifestEntry(text) {
   };
   return {
     id: string("id"),
-    name: string("name"),
-    description: string("description"),
+    name: english("name"),
+    description: english("description"),
     version: string("version"),
     api: string("api"),
     ...(values.has("icon") ? { icon: string("icon") } : {}),
@@ -94,12 +101,12 @@ export function compareVersions(left, right) {
 
 /**
  * The files a plugin's package holds, no more, no less: its manifest, its
- * programs, and every file of its skills and window folders. A declared folder
+ * programs, and every file of its skills, window and catalogues folders. A declared folder
  * with no file fails: the package would be published without it.
  */
 export function packageFiles(plugin, system, sources) {
   const suffix = exeSuffix(system.startsWith("windows") ? "windows" : "linux");
-  const folders = [plugin.skills, plugin.window].filter((folder) => typeof folder === "string");
+  const folders = [plugin.skills, plugin.window, plugin.texts].filter((folder) => typeof folder === "string");
   for (const folder of folders) {
     if (!sources.some((path) => path.startsWith(`${folder}/`))) {
       throw new Error(`plugins/${plugin.folder} declares ${folder}/, which holds no file`);
