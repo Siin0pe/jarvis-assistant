@@ -2,7 +2,6 @@
 //! acts on, before the permission gate shows its card (for example a Google
 //! Drive file's title from `get_file_metadata`, ADR-0145).
 
-use jarvis_protocol::connection::{is_invisible, reorders_text};
 use jarvis_protocol::{MCP_META_TURN_ID, ToolCall, TurnId};
 use rmcp::model::{CallToolRequestParams, CallToolResult, MetaObject, RequestMetaObject};
 use serde_json::{Map, Value};
@@ -76,22 +75,7 @@ impl ObjectLookup {
             .as_ref()?
             .pointer(self.name_pointer)
             .and_then(Value::as_str)?;
-        let cleaned: String = raw
-            .chars()
-            // A shared file's title must not rearrange the card around it.
-            .map(|ch| {
-                if ch.is_control() || matches!(ch, '\u{2028}' | '\u{2029}') || reorders_text(ch) {
-                    ' '
-                } else {
-                    ch
-                }
-            })
-            .collect();
-        let trimmed = cleaned.trim();
-        // Braille Pattern Blank (U+2800) is drawn empty even though Unicode
-        // does not classify it as Default_Ignorable.
-        let visible = |ch: char| !ch.is_whitespace() && !is_invisible(ch) && ch != '\u{2800}';
-        trimmed.chars().any(visible).then(|| trimmed.to_owned())
+        crate::name::cleaned(raw)
     }
 }
 

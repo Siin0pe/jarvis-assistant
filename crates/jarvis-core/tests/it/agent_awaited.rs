@@ -59,6 +59,7 @@ fn asked() -> Turn {
         awaits: Some(awaits()),
         receipt: None,
         answer: None,
+        names: std::collections::BTreeMap::new(),
     });
     asked
 }

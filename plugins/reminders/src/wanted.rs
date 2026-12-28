@@ -1,5 +1,6 @@
 //! The reminders a listing is about: those of a word, those of some days.
 
+use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
 use crate::error::RemindersError;
@@ -122,8 +123,7 @@ fn first_within(reminder: &Reminder, days: Bounds) -> Result<Option<u64>, Remind
 }
 
 /// `rings` as the model reads them at `now_ms`: each reminder's id and next
-/// occurrence. The card of a step on a reminder reads its name from its line
-/// (ADR-0112).
+/// occurrence.
 ///
 /// # Errors
 ///
@@ -139,6 +139,15 @@ pub(crate) fn lines(rings: &[Ring<'_>], now_ms: u64) -> Result<String, Reminders
         writeln!(text, "- {}: {line}", reminder.id).ok();
     }
     Ok(text)
+}
+
+/// The names of the reminders `rings` lists, by id, for the permission card
+/// (ADR-0112).
+pub(crate) fn names(rings: &[Ring<'_>]) -> BTreeMap<String, String> {
+    rings
+        .iter()
+        .map(|Ring { reminder, .. }| (reminder.id.clone(), reminder.text.clone()))
+        .collect()
 }
 
 #[cfg(test)]

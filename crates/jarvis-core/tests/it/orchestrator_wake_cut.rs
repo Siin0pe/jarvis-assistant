@@ -366,6 +366,7 @@ impl ToolExecutor for GatedTool {
             receipt: None,
             awaits: None,
             answer: None,
+            names: std::collections::BTreeMap::new(),
         }
     }
     async fn register(&self, _plugin: &PluginEngineSpec) -> Result<(), EngineError> {

@@ -76,6 +76,7 @@ fn make_result(call_id: ToolCallId, outcome: ToolOutcome, text: String) -> ToolR
         awaits: None,
         answer: None,
         receipt: None,
+        names: std::collections::BTreeMap::new(),
     }
 }
 

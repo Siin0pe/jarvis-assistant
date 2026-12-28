@@ -3,7 +3,7 @@
 
 use crate::support::fakes;
 
-use fakes::{FakeGate, FakeTools, agent, context, returns, run, status};
+use fakes::{FakeGate, FakeTools, agent, context, returns, returns_named, run, status};
 use jarvis_protocol::{
     Engine, EngineEvent, Lang, PluginId, RequestedAction, ToolContent, ToolOutcome, TurnStatus,
     UserInput,
@@ -136,7 +136,7 @@ async fn a_read_the_gate_lets_run_unseen_runs_outside_any_turn() {
     let tools = FakeTools::new(&[(
         "jarvis.reminders",
         "reminders.list",
-        returns("- r1: « Appeler Paul »"),
+        returns_named("- r1: « Appeler Paul »", &[("r1", "Appeler Paul")]),
     )]);
     let gate = std::sync::Arc::new(FakeGate {
         unseen: vec!["reminders.list".to_owned()],
@@ -154,6 +154,7 @@ async fn a_read_the_gate_lets_run_unseen_runs_outside_any_turn() {
             text: "- r1: « Appeler Paul »".to_owned()
         }]
     );
+    assert!(result.names.is_empty());
     assert_eq!(tools.called(), ["reminders.list"]);
     assert_eq!(gate.plans(), Vec::<Vec<String>>::new());
     assert!(model.requests().is_empty(), "the model was asked");

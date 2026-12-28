@@ -35,6 +35,7 @@ fn after(tool: &str, arguments: Value, outcome: ToolOutcome) -> Vec<ChatMessage>
             receipt: None,
             awaits: None,
             answer: None,
+            names: std::collections::BTreeMap::new(),
         }],
         ..context().turn
     };

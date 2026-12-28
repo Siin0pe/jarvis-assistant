@@ -242,6 +242,7 @@ impl McpSession for CalendarSession {
             awaits: None,
             receipt: None,
             answer: None,
+            names: std::collections::BTreeMap::new(),
         }
     }
 
@@ -318,6 +319,7 @@ impl McpSession for IdleSession {
             awaits: None,
             receipt: None,
             answer: None,
+            names: std::collections::BTreeMap::new(),
         }
     }
 
@@ -570,6 +572,7 @@ impl Setup {
                     receipt: None,
                     awaits: None,
                     answer: None,
+                    names: std::collections::BTreeMap::new(),
                 },
                 duration_ms: None,
             },
