@@ -15,10 +15,9 @@
   let { hud, send }: { hud: HudState; send: Send } = $props();
 
   const SIDES: readonly FunctionBar[] = ["left", "top", "right"];
-  const options: SelectOption<FunctionBar>[] = SIDES.map((side) => ({
-    value: side,
-    label: texts.functionBar.sides[side],
-  }));
+  const options: SelectOption<FunctionBar>[] = $derived(
+    SIDES.map((side) => ({ value: side, label: texts.functionBar.sides[side] })),
+  );
 
   // The row stays mounted on one core: `send` never changes.
   // svelte-ignore state_referenced_locally
