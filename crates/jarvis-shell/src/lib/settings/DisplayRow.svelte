@@ -30,7 +30,11 @@
     // Drawn before the answer, or a refusal within the same update would
     // change nothing and leave the list on the choice.
     value = chosen;
-    if (chosen !== selected) await onchoose(chosen);
+    if (choice.busy || chosen === selected) {
+      value = selected;
+      return;
+    }
+    await onchoose(chosen);
     // Refused, or another change on its way: back to what the core holds.
     value = selected;
   }

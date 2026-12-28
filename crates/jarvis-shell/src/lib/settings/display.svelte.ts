@@ -5,14 +5,13 @@
 // before the next change can go. A refusal leaves what the core holds.
 
 import type { Send } from "../bridge/send";
-import type { CommandOutcome } from "../protocol/CommandOutcome";
 import type { CoreSettings } from "../protocol/CoreSettings";
 import type { DisplaySettings } from "../protocol/DisplaySettings";
 import type { PixelSize } from "../protocol/PixelSize";
 import type { ScreenInfo } from "../protocol/ScreenInfo";
 import { texts } from "../texts";
 import type { SelectOption } from "../ui/Select.svelte";
-import { newest } from "./revision";
+import { SettingChoice } from "./choice.svelte";
 
 /** A setting of the section: one row each. */
 export type DisplayField = keyof DisplaySettings;
@@ -28,66 +27,49 @@ export interface Screens {
 
 /** The settings shown and their changes; `followed` reads the core's last `settings.changed`. */
 export class DisplayChoice {
-  #read: CoreSettings | null = $state(null);
-  /** The settings sent and accepted, shown until the core reports a newer revision. */
-  #asked: { display: DisplaySettings; revision: number } | null = $state(null);
-  readonly #core: CoreSettings | null = $derived.by(() => newest(this.#read, this.followed()));
+  readonly #choice: SettingChoice<DisplayField, Partial<DisplaySettings>>;
+
+  constructor(send: Send, followed: () => CoreSettings | null) {
+    this.#choice = new SettingChoice<DisplayField, Partial<DisplaySettings>>(
+      send,
+      followed,
+      (shown, change) => ({ ...shown, display: { ...shown.display, ...change } }),
+      texts.display.refused,
+    );
+  }
 
   /** Whether a change is on its way. */
-  busy = $state(false);
+  get busy(): boolean {
+    return this.#choice.busy;
+  }
+
   /** Whether the settings could not be read. */
-  failed = $state(false);
-  /** Why the last change was not taken, and the row it was made on. */
-  problem: { field: DisplayField; text: string } | null = $state(null);
+  get failed(): boolean {
+    return this.#choice.failed;
+  }
 
   /** The settings to show; `null` until they are known. */
-  readonly shown: DisplaySettings | null = $derived.by(() => {
-    if (this.#core === null) return null;
-    const asked = this.#asked;
-    return asked !== null && this.#core.revision <= asked.revision ? asked.display : this.#core.display;
-  });
+  get shown(): DisplaySettings | null {
+    return this.#choice.shown?.display ?? null;
+  }
 
-  constructor(
-    private readonly send: Send,
-    private readonly followed: () => CoreSettings | null,
-  ) {}
+  /** Why the last change was not taken, and the row it was made on. */
+  get problem(): { field: DisplayField; text: string } | null {
+    return this.#choice.problem;
+  }
+
+  set problem(problem: { field: DisplayField; text: string } | null) {
+    this.#choice.problem = problem;
+  }
 
   /** Reads the settings; a failure is told only while none are known. */
-  async load(): Promise<void> {
-    try {
-      const outcome = await this.send({ type: "settings.get" });
-      if (outcome.status === "settings") this.#read = outcome.settings;
-    } catch (e: unknown) {
-      console.warn("the settings could not be read", e);
-    }
-    this.failed = this.#core === null;
+  load(): Promise<void> {
+    return this.#choice.load();
   }
 
   /** Sends `change`, made on the row of `field`; ignored while another is on its way. */
-  async choose(field: DisplayField, change: Partial<DisplaySettings>): Promise<void> {
-    const [core, shown] = [this.#core, this.shown];
-    if (core === null || shown === null || this.busy) return;
-    this.busy = true;
-    this.problem = null;
-    const display = { ...shown, ...change };
-    let outcome: CommandOutcome | null = null;
-    try {
-      outcome = await this.send({ type: "settings.update", settings: { ...core, display } });
-    } catch (e: unknown) {
-      console.warn("the display settings did not reach the core", e);
-    }
-    if (outcome?.status === "accepted") {
-      this.#asked = { display, revision: core.revision };
-      await this.load();
-    } else if (outcome === null) {
-      this.problem = { field, text: texts.display.refused.unreachable };
-    } else if (outcome.status === "rejected" && outcome.error.code === "conflict") {
-      this.problem = { field, text: texts.display.refused.conflict };
-      await this.load();
-    } else {
-      this.problem = { field, text: texts.display.refused.other };
-    }
-    this.busy = false;
+  choose(field: DisplayField, change: Partial<DisplaySettings>): Promise<void> {
+    return this.#choice.choose(field, change);
   }
 }
 
