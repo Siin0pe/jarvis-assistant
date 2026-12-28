@@ -54,7 +54,7 @@ export const MAX_BYTES = new Map([
   ["docs/rules/concurrency.md", 9671],
   ["docs/rules/data-and-config.md", 4649],
   ["docs/rules/numbers.md", 41647],
-  ["docs/rules/security.md", 8570],
+  ["docs/rules/security.md", 8515],
   ["docs/rules/tests.md", 10804],
 ]);
 
