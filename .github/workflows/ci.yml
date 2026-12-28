@@ -287,6 +287,11 @@ jobs:
         with:
           tool: cargo-machete@0.10.1
 
+      # The packaging scripts copy Fluent from npm into a plugin window.
+      - name: Install npm dependencies
+        if: steps.changes.outputs.code == 'true'
+        run: npm ci
+
       - name: Test the CI scripts
         if: steps.changes.outputs.code == 'true'
         run: node --test ".github/scripts/**/*.test.mjs"

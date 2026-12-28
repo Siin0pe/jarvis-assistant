@@ -1,6 +1,6 @@
 //! What the host answers to the model's `connections.add` and
 //! `connections.link` (`linked`), once the user confirmed them on their card.
-//! For the first (ADR-0105, ADR-0177), the connection is recorded, then
+//! For the first (ADR-0105, ADR-0178), the connection is recorded, then
 //! connected, its sign-in page opening in the browser when its server asks
 //! one; the caller follows its state.
 

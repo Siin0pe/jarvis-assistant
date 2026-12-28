@@ -42,8 +42,8 @@ const plugin = (
   manifest: {
     plugin: {
       id,
-      name,
-      description: `${name} fait une chose.`,
+      name: { en: name },
+      description: { en: `${name} fait une chose.` },
       version: "0.1.0",
       api: "1",
       defaultEnabled: true,

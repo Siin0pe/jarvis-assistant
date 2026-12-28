@@ -149,6 +149,34 @@ fn plugin_catalogue(lang: Lang, source: CatalogueSource) -> Result<Catalogue, Ca
     Catalogue::from_source(lang, source)
 }
 
+/// A plugin's checked catalogues and the sources they were parsed from, each
+/// read once.
+fn read_plugin(
+    port: &dyn PluginCatalogues,
+    plugin: &PluginId,
+    languages: &[Lang],
+) -> Result<(BTreeMap<Lang, CatalogueSource>, Catalogues), CatalogueError> {
+    let Some(english) = port.catalogue(plugin, FALLBACK_LANGUAGE)? else {
+        return Err(CatalogueError::MissingEnglish);
+    };
+    let mut sources = BTreeMap::new();
+    let mut bundles = BTreeMap::new();
+    let parsed = plugin_catalogue(FALLBACK_LANGUAGE, english.clone())?;
+    bundles.insert(FALLBACK_LANGUAGE, parsed);
+    sources.insert(FALLBACK_LANGUAGE, english);
+    for &lang in languages {
+        if bundles.contains_key(&lang) {
+            continue;
+        }
+        let Some(source) = port.catalogue(plugin, lang)? else {
+            continue;
+        };
+        bundles.insert(lang, plugin_catalogue(lang, source.clone())?);
+        sources.insert(lang, source);
+    }
+    Ok((sources, Catalogues { bundles }))
+}
+
 /// Whether `line` is `id =` or `-term =` from its first column.
 fn begins_message(line: &str) -> bool {
     line.split_once('=').is_some_and(|(id, _)| {
@@ -288,23 +316,22 @@ impl Catalogues {
         plugin: &PluginId,
         languages: &[Lang],
     ) -> Result<Self, CatalogueError> {
-        let Some(english) = port.catalogue(plugin, FALLBACK_LANGUAGE)? else {
-            return Err(CatalogueError::MissingEnglish);
-        };
-        let mut bundles = BTreeMap::new();
-        let english = plugin_catalogue(FALLBACK_LANGUAGE, english)?;
-        bundles.insert(FALLBACK_LANGUAGE, english);
-        for &lang in languages {
-            if lang == FALLBACK_LANGUAGE || bundles.contains_key(&lang) {
-                continue;
-            }
-            let Some(source) = port.catalogue(plugin, lang)? else {
-                continue;
-            };
-            let catalogue = plugin_catalogue(lang, source)?;
-            bundles.insert(lang, catalogue);
-        }
-        Ok(Self { bundles })
+        Ok(read_plugin(port, plugin, languages)?.1)
+    }
+
+    /// The sources of a plugin's catalogues, checked as
+    /// [`Catalogues::plugin`] checks them: what a plugin's window, which
+    /// parses them itself, is given.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Catalogues::plugin`].
+    pub fn plugin_sources(
+        port: &dyn PluginCatalogues,
+        plugin: &PluginId,
+        languages: &[Lang],
+    ) -> Result<BTreeMap<Lang, CatalogueSource>, CatalogueError> {
+        Ok(read_plugin(port, plugin, languages)?.0)
     }
 
     /// Adds or replaces the catalogue of its language.
@@ -583,6 +610,13 @@ mod tests {
                 .unwrap(),
             "Au revoir"
         );
+
+        let sources = Catalogues::plugin_sources(&port, &plugin, &[Lang::Fr]).unwrap();
+        assert_eq!(
+            sources.get(&Lang::Fr).map(CatalogueSource::as_str),
+            Some("bye = Au revoir")
+        );
+        assert_eq!(sources.len(), 2);
 
         let missing_english = Fake {
             sources: BTreeMap::new(),

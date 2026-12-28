@@ -2,19 +2,27 @@
 //! in memory: add, connect with and without a sign-in, a failure, a lost
 //! server, disconnect, remove, the silent start.
 
+use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
 
-use jarvis_protocol::{CatalogueId, ConnectionFailure, CoreSettings, EventEnvelope, Lang};
+use jarvis_protocol::{
+    CatalogueId, ConnectionFailure, CoreSettings, Decision, EventEnvelope, Lang, PermissionReason,
+    PermissionRule, PermissionSettings, PermissionStore, ToolAccess, ToolCall, ToolCallId,
+    ToolPolicy, TurnId, UserDecision,
+};
 use parking_lot::Mutex;
 use tokio::sync::broadcast;
+use tokio_util::sync::CancellationToken;
 
 use super::*;
+use crate::permissions::{OwnFolders, PermissionGate};
+use crate::{PlanFacts, PlanGate};
 
 mod fakes;
 mod linked;
 
-use fakes::{FakeConnector, FakeServers, MemoryStore, Script};
+use fakes::{FakeConnector, FakeServers, MemoryStore, Paths, PermissionSaves, Script};
 
 #[expect(
     dead_code,
@@ -28,28 +36,59 @@ struct Setup {
     connector: Arc<FakeConnector>,
     servers: Arc<FakeServers>,
     store: Arc<MemoryStore>,
+    gate: PermissionGate,
+    permission_saves: Arc<PermissionSaves>,
     bus: EventBus,
     events: broadcast::Receiver<EventEnvelope>,
 }
 
 fn setup(script: Script, recorded: Vec<Connection>) -> Setup {
+    setup_with_rules(Vec::new(), script, recorded)
+}
+
+fn setup_with_rules(
+    rules: Vec<PermissionRule>,
+    script: Script,
+    recorded: Vec<Connection>,
+) -> Setup {
     let connector = Arc::new(FakeConnector(Mutex::new(script)));
     let servers = Arc::new(FakeServers::default());
     let store = Arc::new(MemoryStore::default());
     let bus = EventBus::new();
     let events = bus.subscribe();
+    let permission_saves = Arc::new(PermissionSaves::default());
+    let gate = PermissionGate::new(
+        bus.clone(),
+        Arc::new(Paths),
+        Arc::clone(&permission_saves) as Arc<dyn PermissionStore>,
+        OwnFolders {
+            data: "/data/jarvis",
+            models: "/data/jarvis/models",
+            installation: &[],
+        },
+        PermissionSettings {
+            revision: 0,
+            rules,
+            protected_folders: Vec::new(),
+            forbidden_folders: Vec::new(),
+        },
+    )
+    .expect("a valid permission gate");
     let host = ConnectionHost::new(
         Arc::clone(&connector) as Arc<dyn McpConnector>,
         Arc::clone(&servers) as Arc<dyn ServerHost>,
         Arc::clone(&store) as Arc<dyn ConnectionStore>,
         bus.clone(),
         recorded,
-    );
+    )
+    .with_permissions(gate.clone());
     Setup {
         host,
         connector,
         servers,
         store,
+        gate,
+        permission_saves,
         bus,
         events,
     }
@@ -488,4 +527,188 @@ async fn a_known_server_this_build_cannot_sign_in_to_is_not_offered() {
             CatalogueId::GoogleSlides,
         ]
     );
+}
+
+fn connection_tool(name: &str) -> ToolPolicy {
+    ToolPolicy {
+        name: name.to_owned(),
+        confirm: Some(PermissionReason::OnlineService),
+        confirm_when: None,
+        access: ToolAccess::Changes,
+        summary: None,
+        paths: Vec::new(),
+        ids: Vec::new(),
+        always_allow_by: None,
+        untrusted_output: true,
+        live_data: false,
+        slow: None,
+        receipt: None,
+        suggestion: None,
+        label: None,
+    }
+}
+
+async fn permission_settings(gate: &PermissionGate) -> PermissionSettings {
+    let CommandOutcome::PermissionSettings { settings, .. } =
+        gate.try_handle(Command::PermissionSettings).await.unwrap()
+    else {
+        panic!("not permission settings");
+    };
+    settings
+}
+
+/// Reviews `second` and answers the card it opens with « once ».
+async fn review_asks_a_card(setup: &mut Setup, second: ToolCall, id_b: &ConnectionId) {
+    assert!(
+        setup.gate.unasked(second.clone()).await.is_none(),
+        "the removed connection's rule is gone"
+    );
+    let review = tokio::spawn({
+        let gate = setup.gate.clone();
+        async move {
+            let settings_now = HashMap::new();
+            let plugins_off = HashMap::new();
+            let named = HashMap::new();
+            let facts = PlanFacts {
+                lang: Lang::Fr,
+                untrusted_sources: &[],
+                settings_now: &settings_now,
+                plugins_off: &plugins_off,
+                named: &named,
+            };
+            gate.review(
+                &TurnId::new("t1"),
+                vec![second],
+                &facts,
+                &CancellationToken::new(),
+            )
+            .await
+        }
+    });
+    let request = tokio::time::timeout(Duration::from_secs(5), async {
+        loop {
+            if let Event::PermissionRequest { request } = setup.events.recv().await.unwrap().event {
+                return request;
+            }
+        }
+    })
+    .await
+    .expect("the tool asks a card after the removal");
+    assert_eq!(request.plan.calls[0].call.tool, "agenda.today");
+    assert_eq!(request.plan.calls[0].call.plugin_id, id_b.owner());
+    assert_eq!(
+        request.plan.calls[0].reason,
+        Some(PermissionReason::OnlineService)
+    );
+    assert_eq!(
+        setup
+            .gate
+            .try_handle(Command::PermissionDecide {
+                plan_id: request.plan.id.clone(),
+                decision: UserDecision::AllowOnce,
+                rejected: Vec::new(),
+            })
+            .await
+            .unwrap(),
+        CommandOutcome::Accepted
+    );
+    let reviewed = review.await.unwrap();
+    assert_eq!(reviewed.len(), 1);
+    assert_eq!(reviewed[0].verdict, crate::Verdict::Allow);
+}
+
+#[tokio::test]
+async fn removing_a_connection_forgets_its_tools_rules_and_keeps_the_builtin_ones() {
+    let rules = vec![
+        PermissionRule {
+            tool: "agenda.today".to_owned(),
+            effect: Decision::Allow,
+        },
+        PermissionRule {
+            tool: "files.delete".to_owned(),
+            effect: Decision::Allow,
+        },
+    ];
+    let mut setup = setup_with_rules(rules, Script::default(), Vec::new());
+    let id = added(&setup.host).await;
+    setup.host.connect(&id).await.unwrap();
+    states_until(&mut setup.events, &id, |state| {
+        matches!(state, ConnectionState::Connected { .. })
+    })
+    .await;
+    setup
+        .gate
+        .register(&id.owner(), vec![connection_tool("agenda.today")]);
+    let first = ToolCall {
+        id: ToolCallId::new("c1"),
+        plugin_id: id.owner(),
+        tool: "agenda.today".to_owned(),
+        arguments: serde_json::json!({}),
+        decision: None,
+        summary: None,
+        label: None,
+    };
+    assert!(
+        setup.gate.unasked(first.clone()).await.is_some(),
+        "« Toujours » covers the connected tool"
+    );
+
+    setup.host.remove(&id).await.unwrap();
+    let settings = permission_settings(&setup.gate).await;
+    let kept = vec![PermissionRule {
+        tool: "files.delete".to_owned(),
+        effect: Decision::Allow,
+    }];
+    assert_eq!(settings.rules, kept);
+    assert_eq!(settings.revision, 1);
+    assert_eq!(setup.permission_saves.0.lock().last(), Some(&settings));
+
+    let url_b = ConnectionUrl::parse("https://mcp.example.com/mail").unwrap();
+    let CommandOutcome::Connection { connection } = setup
+        .host
+        .add(ConnectionText::new("Mail").unwrap(), url_b, None)
+        .await
+        .unwrap()
+    else {
+        panic!("not a connection");
+    };
+    let id_b = connection.connection.id;
+    setup.host.connect(&id_b).await.unwrap();
+    states_until(&mut setup.events, &id_b, |state| {
+        matches!(state, ConnectionState::Connected { .. })
+    })
+    .await;
+    setup
+        .gate
+        .register(&id_b.owner(), vec![connection_tool("agenda.today")]);
+    let second = ToolCall {
+        plugin_id: id_b.owner(),
+        ..first
+    };
+    review_asks_a_card(&mut setup, second, &id_b).await;
+
+    // Removing a connection with no rule of its own records nothing more.
+    setup.host.remove(&id_b).await.unwrap();
+    assert_eq!(setup.permission_saves.0.lock().len(), 1);
+}
+
+#[tokio::test]
+async fn removing_a_disconnected_connection_still_forgets_its_rules() {
+    let rules = vec![PermissionRule {
+        tool: "agenda.today".to_owned(),
+        effect: Decision::Allow,
+    }];
+    let mut setup = setup_with_rules(rules.clone(), Script::default(), Vec::new());
+    let id = added(&setup.host).await;
+    setup.host.connect(&id).await.unwrap();
+    states_until(&mut setup.events, &id, |state| {
+        matches!(state, ConnectionState::Connected { .. })
+    })
+    .await;
+    setup.host.disconnect(&id).await.unwrap();
+    assert_eq!(permission_settings(&setup.gate).await.rules, rules);
+    setup.host.remove(&id).await.unwrap();
+    let settings = permission_settings(&setup.gate).await;
+    assert_eq!(settings.rules, Vec::new());
+    assert_eq!(settings.revision, 1);
 }

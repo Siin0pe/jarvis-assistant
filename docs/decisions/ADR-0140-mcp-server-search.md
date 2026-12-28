@@ -18,7 +18,7 @@
 6. **Each server of the registry is asked in MCP before it is given**, at once: it opens a session, closed right after, or asks for a sign-in and publishes one Jarvis can register for (`connection.inspect`). Metadata alone proves nothing, since rmcp falls back to the page published at the host's root for any path. The check records no connection, keeps no token and opens no browser.
 7. **« Nothing found » and « the registry cannot be read » are two answers** (`ConnectionSearch`), with no fallback address and no web search: a trapped page cannot be told from a good one ([ADR-0030](ADR-0030-untrusted-sources-on-the-card.md)).
 8. **A server found carries nothing its publisher wrote** but its address and the domain read from its namespace: no title, no description.
-9. **ADR-0105's point 7 is replaced in part**, applied by [ADR-0177](ADR-0177-found-server-card-and-resume.md): `connections.add` also takes an address this search gave in the request under way, compared whole; the tool that searches, the guard, the card and the resumed request are described there.
+9. **ADR-0105's point 7 is replaced in part**, applied by [ADR-0178](ADR-0178-found-server-card-and-resume.md): `connections.add` also takes an address this search gave in the request under way, compared whole; the tool that searches, the guard, the card and the resumed request are described there.
 
 ## Consequences
 

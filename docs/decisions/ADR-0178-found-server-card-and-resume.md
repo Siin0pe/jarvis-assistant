@@ -1,4 +1,4 @@
-# ADR-0177: The model finds a service's server, offers it on a card, and resumes the request
+# ADR-0178: The model finds a service's server, offers it on a card, and resumes the request
 
 - Status: Proposed
 - Date: 2026-12-28
@@ -21,7 +21,7 @@
 
 - « Connecte-toi à Notion » takes a search, one click on a card, a sign-in if Notion asks one, then the model goes on with the request. The model reads no server description.
 - The prompt holds one more tool definition; the longest prompt stays within 2,500 estimated tokens.
-- `PROTOCOL_VERSION` is 81: `PlannedCall.connection` is a new serialized field.
+- `PROTOCOL_VERSION` is 82: `PlannedCall.connection` is a new serialized field.
 - Not tried with a real Notion account in the application; the tests use a fake registry and connector.
 
 ## Alternatives considered

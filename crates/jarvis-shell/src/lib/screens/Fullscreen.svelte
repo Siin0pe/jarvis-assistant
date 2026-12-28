@@ -236,7 +236,7 @@
     const held = document.activeElement;
     if (held === null || held === document.body || !held.isConnected || held.closest("[hidden]")) focusHeading();
   });
-  const entries = $derived(functionEntries(plugins, states));
+  const entries = $derived(functionEntries(plugins, states, hud?.settings?.language));
   const side = $derived(hud?.settings?.functionBar ?? "left");
   // A plugin started since the list was read: read it again, once per change.
   const missing = $derived(listed !== null && unlisted(listed, states).length > 0);

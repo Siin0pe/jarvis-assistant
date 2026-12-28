@@ -1,5 +1,5 @@
 //! The core tools that find and add a connection (ADR-0105, ADR-0140,
-//! ADR-0177). `connections.find` searches the catalogue and the MCP registry
+//! ADR-0178). `connections.find` searches the catalogue and the MCP registry
 //! for a service's server and gives the model only its service, address,
 //! publisher and whether it is official. `connections.add` takes the
 //! address of an MCP server online the user gave or a search of the turn

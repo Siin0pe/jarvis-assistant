@@ -43,7 +43,7 @@ pub struct PlannedCall {
     pub always: AlwaysOffer,
     /// The connection found by a search of this turn, when the call adds
     /// it: its service, address, origin and whether it is official, from
-    /// the search and never from the model's arguments (ADR-0177).
+    /// the search and never from the model's arguments (ADR-0178).
     pub connection: Option<ConnectionCard>,
 }
 

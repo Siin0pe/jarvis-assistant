@@ -3,7 +3,7 @@
 - Status: Proposed
 - Date: 2026-12-24
 - Ticket: JAR-479
-- Extends [ADR-0105](ADR-0105-connection-proposed-by-the-model.md) to the accounts of the catalogue ([ADR-0104](ADR-0104-connection-catalogue.md)); its wait is extended to `connections.add` by [ADR-0177](ADR-0177-found-server-card-and-resume.md)
+- Extends [ADR-0105](ADR-0105-connection-proposed-by-the-model.md) to the accounts of the catalogue ([ADR-0104](ADR-0104-connection-catalogue.md)); its wait is extended to `connections.add` by [ADR-0178](ADR-0178-found-server-card-and-resume.md)
 
 ## Context
 

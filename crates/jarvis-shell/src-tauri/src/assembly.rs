@@ -305,7 +305,8 @@ impl Jarvis {
                 Arc::new(move || orchestrator.settings().display.hide_upcoming)
             },
         );
-        let (connections, search) = connection_host(servers, &store, &bus, recorded);
+        let (connections, search) =
+            connection_host(servers, &store, &bus, permissions.clone(), recorded);
         connections.answer_tool(&links.connections);
         ServerSearch::answer_tool(&search, &links.connections);
         let version = updater.current_version();

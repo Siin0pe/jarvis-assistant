@@ -5,6 +5,9 @@
 # under the HUD (.github/scripts/plugins-bundle/window-script.mjs); never
 # committed.
 plugins/**/jarvis-window.js
+plugins/**/jarvis-texts.js
+plugins/*/window/texts.js
+plugins/*/window/fluent/
 
 # Tauri
 crates/jarvis-shell/src-tauri/gen/schemas

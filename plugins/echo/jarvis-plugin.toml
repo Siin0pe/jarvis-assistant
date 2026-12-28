@@ -2,9 +2,9 @@
 # (JAR-7). Not listed in the build's plugins: never shipped.
 [plugin]
 id = "jarvis.echo"
-name = "Écho (test)"
-description = "Jarvis's test plugin: repeats what it is given. Never shipped."
-version = "0.1.1"
+name = { en = "Echo (test)", fr = "Écho (test)" }
+description = { en = "Jarvis's test plugin: repeats what it is given. Never shipped.", fr = "Le plugin de test de Jarvis : il répète ce qu'on lui donne. Jamais livré." }
+version = "0.1.2"
 api = "1"
 defaultEnabled = false
 permissions = ["notify"]

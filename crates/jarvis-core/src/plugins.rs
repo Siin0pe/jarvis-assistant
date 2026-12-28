@@ -255,7 +255,13 @@ impl PluginHost {
                     if &id != plugin_id {
                         entry.run.as_ref()?;
                         // Kept out of the lock to publish after the stop loop.
-                        also_off.push(entry.plugin.manifest.plugin.name.clone());
+                        let name = entry
+                            .plugin
+                            .manifest
+                            .plugin
+                            .name
+                            .get(self.inner.bus.language());
+                        also_off.push(name.to_owned());
                     }
                     self.inner.offer.withdraw(&self.inner.bus, &id);
                     let run = take_run(entry);
@@ -429,6 +435,9 @@ fn unknown(plugin_id: &PluginId) -> CommandError {
 fn name(inner: &Inner, plugin_id: &PluginId) -> String {
     inner.plugins.lock().get(plugin_id).map_or_else(
         || plugin_id.to_string(),
-        |entry| entry.plugin.manifest.plugin.name.clone(),
+        |entry| {
+            let name = entry.plugin.manifest.plugin.name.get(inner.bus.language());
+            name.to_owned()
+        },
     )
 }

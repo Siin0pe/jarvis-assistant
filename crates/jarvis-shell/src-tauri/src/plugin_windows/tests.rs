@@ -85,3 +85,47 @@ fn every_answer_carries_the_page_csp() {
     assert_eq!(page.headers()[header::ACCESS_CONTROL_ALLOW_ORIGIN], "*");
     assert!(PAGE_CSP.contains("connect-src 'none'"));
 }
+
+fn texts(windows: &PluginWindows) -> (StatusCode, String) {
+    let response = respond(windows, "/jarvis.notes/texts.js");
+    let body = String::from_utf8(response.body().clone()).unwrap();
+    (response.status(), body)
+}
+
+#[test]
+fn a_page_is_given_its_plugins_catalogues_as_a_module() {
+    let (temp, manifest) = folder();
+    let catalogues = temp.path().join("notes/texts");
+    fs::create_dir(&catalogues).unwrap();
+    fs::write(catalogues.join("en.ftl"), "hi = Hello").unwrap();
+    let windows = PluginWindows::of(temp.path(), [("notes", &manifest)]);
+    // A language the plugin does not ship is left to the English fallback.
+    assert_eq!(
+        texts(&windows),
+        (
+            StatusCode::OK,
+            "export default {\"en\":\"hi = Hello\"};\n".to_owned()
+        )
+    );
+    fs::write(catalogues.join("fr.ftl"), "hi = Salut").unwrap();
+    assert!(texts(&windows).1.contains("\"fr\":\"hi = Salut\""));
+}
+
+#[test]
+fn a_refused_catalogue_is_not_served() {
+    let (temp, manifest) = folder();
+    let catalogues = temp.path().join("notes/texts");
+    fs::create_dir(&catalogues).unwrap();
+    fs::write(
+        temp.path().join("notes/window/texts.js"),
+        "export default {};",
+    )
+    .unwrap();
+    let windows = PluginWindows::of(temp.path(), [("notes", &manifest)]);
+    // No English, then past the bound, then not Fluent.
+    assert_eq!(texts(&windows).0, StatusCode::NOT_FOUND);
+    for bad in ["a".repeat(CATALOGUE_MAX_BYTES + 1), "broken = {".to_owned()] {
+        fs::write(catalogues.join("en.ftl"), bad).unwrap();
+        assert_eq!(texts(&windows).0, StatusCode::NOT_FOUND);
+    }
+}

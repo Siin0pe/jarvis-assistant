@@ -26,7 +26,7 @@ export function question(call: PlannedCall): string {
 
 /**
  * The connection a search found, when a card asks about adding it alone
- * (ADR-0177), else `null`.
+ * (ADR-0178), else `null`.
  */
 export function connectionCard(request: PermissionRequest): ConnectionCard | null {
   const asked = askedCalls(request);

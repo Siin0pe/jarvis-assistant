@@ -152,7 +152,7 @@ async fn link_account(
 
 /// Adds the connection of `call`, and says that Jarvis waits for the user
 /// once its sign-in page is open: the page may be closed without a sign, and
-/// the wait lasts minutes (ADR-0134, ADR-0177).
+/// the wait lasts minutes (ADR-0134, ADR-0178).
 async fn add_connection(
     parts: &Parts,
     lang: Lang,

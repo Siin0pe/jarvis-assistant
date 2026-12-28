@@ -8,7 +8,8 @@ use crate::support::plugin_host;
 use std::collections::BTreeSet;
 
 use jarvis_protocol::{
-    Command, CommandError, CommandOutcome, Event, Lang, NoticeLevel, PluginId, PluginState,
+    Command, CommandError, CommandOutcome, Event, Lang, Localized, NoticeLevel, PluginId,
+    PluginState,
 };
 
 use mcp::{FakeLauncher, FakePluginStore};
@@ -264,14 +265,14 @@ async fn turning_one_off_notifies_the_dependents_turned_off_in_french() {
         plugin("jarvis.study", "study", true, Vec::new()),
         &["jarvis.office"],
     );
-    study.manifest.plugin.name = "Révisions".to_owned();
+    study.manifest.plugin.name = Localized::new("Révisions");
     let mut office = plugin("jarvis.office", "office", true, Vec::new());
-    office.manifest.plugin.name = "Bureautique".to_owned();
+    office.manifest.plugin.name = Localized::new("Bureautique");
     let mut extra = requiring(
         plugin("jarvis.extra", "extra", false, Vec::new()),
         &["jarvis.office"],
     );
-    extra.manifest.plugin.name = "Notes".to_owned();
+    extra.manifest.plugin.name = Localized::new("Notes");
     let mut s = setup(
         launcher,
         vec![study, office, extra],
@@ -334,9 +335,9 @@ async fn turning_one_off_notifies_the_dependents_turned_off_in_english() {
         plugin("jarvis.study", "study", true, Vec::new()),
         &["jarvis.office"],
     );
-    study.manifest.plugin.name = "Revisions".to_owned();
+    study.manifest.plugin.name = Localized::new("Revisions");
     let mut office = plugin("jarvis.office", "office", true, Vec::new());
-    office.manifest.plugin.name = "Office".to_owned();
+    office.manifest.plugin.name = Localized::new("Office");
     let mut s = setup_in(
         Lang::En,
         launcher,
@@ -382,11 +383,11 @@ async fn turning_one_off_with_no_running_dependent_publishes_no_notice() {
         plugin("jarvis.study", "study", false, Vec::new()),
         &["jarvis.office"],
     );
-    study.manifest.plugin.name = "Révisions".to_owned();
+    study.manifest.plugin.name = Localized::new("Révisions");
     let mut office = plugin("jarvis.office", "office", true, Vec::new());
-    office.manifest.plugin.name = "Bureautique".to_owned();
+    office.manifest.plugin.name = Localized::new("Bureautique");
     let mut mail = plugin("jarvis.mail", "mail", true, Vec::new());
-    mail.manifest.plugin.name = "Mail".to_owned();
+    mail.manifest.plugin.name = Localized::new("Mail");
     let mut s = setup(
         launcher,
         vec![study, office, mail],

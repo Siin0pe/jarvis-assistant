@@ -5,6 +5,8 @@
 
 import type { Send } from "../../bridge/send";
 import type { PluginIcon } from "../../protocol/PluginIcon";
+import { localized } from "../../localized";
+import type { Lang } from "../../protocol/Lang";
 import type { PluginId } from "../../protocol/PluginId";
 import type { PluginInfo } from "../../protocol/PluginInfo";
 import type { PluginState } from "../../protocol/PluginState";
@@ -38,10 +40,14 @@ export function windowed(plugins: PluginInfo[], states: Record<PluginId, PluginS
  * The bar's icons, in the core's order: one per `windowed` plugin, so the
  * bar changes as soon as `plugin.state` does.
  */
-export function functionEntries(plugins: PluginInfo[], states: Record<PluginId, PluginState>): FunctionEntry[] {
+export function functionEntries(
+  plugins: PluginInfo[],
+  states: Record<PluginId, PluginState>,
+  language?: Lang | null,
+): FunctionEntry[] {
   return windowed(plugins, states).map((p) => ({
     id: p.manifest.plugin.id,
-    name: p.manifest.plugin.name,
+    name: localized(p.manifest.plugin.name, language),
     icon: p.manifest.plugin.icon ?? null,
   }));
 }

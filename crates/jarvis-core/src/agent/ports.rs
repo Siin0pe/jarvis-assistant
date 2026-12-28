@@ -128,7 +128,7 @@ pub struct PlanFacts<'a> {
     pub named: &'a HashMap<ToolCallId, String>,
     /// The servers a search of this turn found, with the service searched:
     /// the card of a `connections.add` takes its fields from these, never
-    /// from the model's arguments (ADR-0177).
+    /// from the model's arguments (ADR-0178).
     pub found: &'a [ConnectionCard],
 }
 

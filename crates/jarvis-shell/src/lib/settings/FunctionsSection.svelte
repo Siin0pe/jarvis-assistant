@@ -301,6 +301,7 @@
       {plugins}
       selected={selectedConnection?.connection.id ?? selected?.manifest.plugin.id ?? null}
       {connections}
+      language={hud.settings?.language ?? "fr"}
       {stateOf}
       {onOf}
       switching={(id) => sending[id] !== undefined}
@@ -338,7 +339,7 @@
         on={onOf(selected)}
         switching={sending[id] !== undefined}
         refusal={refusals[id] ?? null}
-        alsoOn={alsoOn(selected, plugins, onOf)}
+        alsoOn={alsoOn(selected, plugins, onOf, hud.settings?.language ?? "fr")}
         settings={permissions.kind === "ready" ? permissions.settings : null}
         permissionsFailed={permissions.kind === "failed"}
         {busy}
