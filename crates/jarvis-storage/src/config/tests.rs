@@ -297,6 +297,12 @@ fn previous_models_folder_reads_text_or_list_and_writes_one_as_text() {
     let first = PreviousModelsFolder::parse(first_path.to_str().unwrap()).unwrap();
     let second = PreviousModelsFolder::parse(second_path.to_str().unwrap()).unwrap();
 
+    let saved_key = |text: &str| {
+        text.parse::<toml::Table>()
+            .unwrap()
+            .remove("previousModelsFolder")
+    };
+
     // Single string reads into a one-element list and saves back as a string.
     let single = Config {
         previous_models_folder: vec![first.clone()],
@@ -304,7 +310,7 @@ fn previous_models_folder_reads_text_or_list_and_writes_one_as_text() {
     };
     single.save(&path).unwrap();
     let text = fs::read_to_string(&path).unwrap();
-    assert!(text.contains("previousModelsFolder = \""), "{text}");
+    assert!(matches!(saved_key(&text), Some(toml::Value::String(_))), "{text}");
     assert_eq!(
         Config::load(&path).unwrap().previous_models_folder,
         vec![first.clone()]
@@ -317,7 +323,7 @@ fn previous_models_folder_reads_text_or_list_and_writes_one_as_text() {
     };
     many.save(&path).unwrap();
     let text = fs::read_to_string(&path).unwrap();
-    assert!(text.contains("previousModelsFolder = ["), "{text}");
+    assert!(matches!(saved_key(&text), Some(toml::Value::Array(_))), "{text}");
     assert_eq!(
         Config::load(&path).unwrap().previous_models_folder,
         vec![first, second]
