@@ -68,6 +68,7 @@ export class ThemeChoice {
    * theme changes once the core accepted it.
    */
   async select(appearance: Appearance): Promise<void> {
+    if (this.busy) return;
     const theme: Theme = { pluginId: this.current?.pluginId ?? null, appearance };
     this.busy = true;
     this.problem = null;

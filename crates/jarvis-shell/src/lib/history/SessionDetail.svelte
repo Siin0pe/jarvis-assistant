@@ -52,6 +52,7 @@
    * core refused, else to the column, which shows the next conversation.
    */
   async function confirmDelete(): Promise<void> {
+    if (actions.busy) return;
     const deleted = await actions.confirmDelete();
     await tick();
     (deleted ? detail : deleteButton)?.focus();
@@ -140,23 +141,23 @@
         <div class="confirm" role="group" aria-labelledby="{detailId}-confirm">
           <p id="{detailId}-confirm">{texts.history.deleteConfirm(session.turns.length)}</p>
           <div class="buttons">
-            <Button variant="danger" disabled={actions.busy} onclick={() => void confirmDelete()}>
+            <Button variant="danger" aria-disabled={actions.busy} onclick={() => void confirmDelete()}>
               {texts.history.deleteConfirmed}
             </Button>
-            <Button bind:ref={cancelButton} disabled={actions.busy} onclick={() => void cancelDelete()}>
+            <Button bind:ref={cancelButton} aria-disabled={actions.busy} onclick={() => void cancelDelete()}>
               {texts.history.cancel}
             </Button>
           </div>
         </div>
       {:else}
         <div class="buttons">
-          <Button variant="primary" disabled={actions.busy} onclick={() => void actions.resume(session.id)}>
+          <Button variant="primary" aria-disabled={actions.busy} onclick={() => void actions.resume(session.id)}>
             {texts.history.resume}
           </Button>
           <Button
             variant="danger"
             bind:ref={deleteButton}
-            disabled={actions.busy}
+            aria-disabled={actions.busy}
             onclick={() => void askDelete(session)}>{texts.history.delete}</Button
           >
         </div>
