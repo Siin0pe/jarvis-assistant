@@ -234,7 +234,7 @@ mod tests {
         let other = temp.path().join("other");
         fs::create_dir_all(current.path()).unwrap();
         fs::create_dir_all(&other).unwrap();
-        let forbidden = vec![data.clone()];
+        let forbidden = vec![data];
 
         let disk_path = disk.to_str().unwrap();
         let root_path = temp.path().to_str().unwrap();
