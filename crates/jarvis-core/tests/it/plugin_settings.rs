@@ -11,8 +11,8 @@ use std::sync::atomic::Ordering;
 
 use jarvis_core::BuiltinPlugin;
 use jarvis_protocol::{
-    Command, CommandError, CommandOutcome, PluginId, PluginState, SettingDecl, SettingKind,
-    SettingValue,
+    Command, CommandError, CommandOutcome, Localized, PluginId, PluginState, SettingDecl,
+    SettingKind, SettingValue,
 };
 
 use mcp::{FakeLauncher, FakePluginStore};
@@ -23,7 +23,10 @@ const AGENDA: &str = "jarvis.agenda";
 fn decl(key: &str, kind: SettingKind, default: Option<SettingValue>) -> SettingDecl {
     SettingDecl {
         key: key.to_owned(),
-        label: key.to_owned(),
+        label: Localized {
+            en: key.to_owned(),
+            fr: key.to_owned(),
+        },
         kind,
         options: Vec::new(),
         default,

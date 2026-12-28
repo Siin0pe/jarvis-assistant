@@ -286,7 +286,12 @@ impl PluginManifest {
         )?;
         for setting in &self.settings {
             name_check("setting", &setting.key, Dots::Refused)?;
-            if setting.label.trim().is_empty() {
+            if setting
+                .label
+                .both()
+                .into_iter()
+                .any(|label| label.trim().is_empty())
+            {
                 return Err(ManifestError::EmptyLabel(setting.key.clone()));
             }
             let is_choice = setting.kind == SettingKind::Choice;
@@ -476,7 +481,7 @@ mod tests {
     #[test]
     fn a_setting_key_is_one_slug() {
         let result = PluginManifest::from_toml(&format!(
-            "{BASE}[engine]\nskills = \"skills/\"\n[[settings]]\nkey = \"a.b\"\nlabel = \"L\"\nkind = \"text\"\n"
+            "{BASE}[engine]\nskills = \"skills/\"\n[[settings]]\nkey = \"a.b\"\nlabel = {{ en = \"L\", fr = \"L\" }}\nkind = \"text\"\n"
         ));
         assert!(matches!(
             result,
@@ -484,6 +489,33 @@ mod tests {
                 field: "setting",
                 ..
             })
+        ));
+    }
+
+    #[test]
+    fn a_setting_label_names_both_languages_or_nothing() {
+        let labelled = |label: &str| {
+            PluginManifest::from_toml(&format!(
+                "{BASE}[engine]\nskills = \"skills/\"\n[[settings]]\nkey = \"k\"\nlabel = {label}\nkind = \"text\"\n"
+            ))
+        };
+        assert!(labelled("{ en = \"Label\", fr = \"Libellé\" }").is_ok());
+        for blank in [
+            "{ en = \" \", fr = \"Libellé\" }",
+            "{ en = \"Label\", fr = \"\" }",
+        ] {
+            assert!(
+                matches!(labelled(blank), Err(ManifestError::EmptyLabel(key)) if key == "k"),
+                "{blank}"
+            );
+        }
+        assert!(matches!(
+            labelled("\"Label\""),
+            Err(ManifestError::Parse(_))
+        ));
+        assert!(matches!(
+            labelled("{ en = \"Label\" }"),
+            Err(ManifestError::Parse(_))
         ));
     }
 

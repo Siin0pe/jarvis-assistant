@@ -240,7 +240,7 @@ mod tests {
             en: "Send an email".to_owned(),
             fr: "Envoyer un mail".to_owned(),
         });
-        assert_eq!(spoken(Lang::Fr, &[mail]), format!("{said}, d'accord ?"));
+        assert_eq!(spoken(Lang::Fr, &[mail]), format!("{said}, je le fais ?"));
         // The mail plugin's, too (ADR-0162).
         let mut plugins = asked(planned("jarvis.mail", "mail.send", &said));
         plugins.call.label = Some(ToolLabel {
@@ -248,7 +248,10 @@ mod tests {
             fr: "Envoyer un mail".to_owned(),
         });
         plugins.reason = Some(PermissionReason::SendMail);
-        assert_eq!(spoken(Lang::Fr, &[plugins]), format!("{said}, d'accord ?"));
+        assert_eq!(
+            spoken(Lang::Fr, &[plugins]),
+            format!("{said}, je le fais ?")
+        );
     }
 
     #[test]

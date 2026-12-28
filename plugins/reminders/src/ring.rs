@@ -28,6 +28,7 @@ use crate::error::RemindersError;
 use crate::names::{DONE, SNOOZE};
 use crate::store::file::FILE_NAME;
 use crate::store::{Due, Store};
+use crate::words;
 
 /// The minutes « Plus tard » waits, from the design's example (« dans dix
 /// minutes »); proposed.
@@ -406,25 +407,19 @@ fn notification(message: &PluginNoticeMessage) -> Option<CustomNotification> {
 /// The notice that rings `due`, in each language, with a button to mark it
 /// done and one to postpone it.
 fn notice(due: &Due) -> PluginNotice {
-    let end = if due.text.ends_with('.') { "" } else { "." };
-    let both = |en: String, fr: String| Localized { en, fr };
-    let action = |en: &str, fr: &str, tool: &str, arguments| PluginNoticeAction {
-        label: both(en.to_owned(), fr.to_owned()),
+    let action = |label: Localized, tool: &str, arguments| PluginNoticeAction {
+        label,
         tool: tool.to_owned(),
         arguments,
     };
     PluginNotice {
         level: NoticeLevel::Info,
-        text: both(
-            format!("Reminder: {}{end}", due.text),
-            format!("Rappel : {}{end}", due.text),
-        ),
+        text: words::rings(&due.text),
         spoken: true,
         actions: vec![
-            action("Done", "C'est fait", DONE, json!({ "id": &due.id })),
+            action(words::done(), DONE, json!({ "id": &due.id })),
             action(
-                "Later",
-                "Plus tard",
+                words::later(),
                 SNOOZE,
                 json!({ "id": &due.id, "minutes": SNOOZE_MINUTES }),
             ),
@@ -438,11 +433,7 @@ fn notice(due: &Due) -> PluginNotice {
 fn schedule_error_notice() -> PluginNotice {
     PluginNotice {
         level: NoticeLevel::Error,
-        text: Localized {
-            en: "A reminder could not be read: some reminders may not ring.".to_owned(),
-            fr: "Un rappel n'a pas pu être lu : certains rappels risquent de ne pas sonner."
-                .to_owned(),
-        },
+        text: words::schedule_error(),
         spoken: true,
         actions: Vec::new(),
         tag: Some(SCHEDULE_ERROR_TAG.to_owned()),
@@ -454,12 +445,7 @@ fn schedule_error_notice() -> PluginNotice {
 fn save_error_notice() -> PluginNotice {
     PluginNotice {
         level: NoticeLevel::Error,
-        text: Localized {
-            en: "The reminders could not be saved: a reminder may ring again at the next start."
-                .to_owned(),
-            fr: "Les rappels n'ont pas pu être enregistrés : un rappel risque de sonner à nouveau au prochain démarrage."
-                .to_owned(),
-        },
+        text: words::save_error(),
         spoken: true,
         actions: Vec::new(),
         tag: Some(SAVE_ERROR_TAG.to_owned()),

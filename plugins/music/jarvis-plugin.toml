@@ -9,7 +9,7 @@
 [plugin]
 id = "jarvis.music"
 name = "Musique"
-description = "Met en lecture ou en pause, change de morceau et dit ce qui joue, dans le lecteur déjà ouvert (Spotify, navigateur…)."
+description = "Plays, pauses, changes the song and tells what is playing, in the player already open (Spotify, a browser...)."
 version = "0.1.0"
 api = "1"
 defaultEnabled = true

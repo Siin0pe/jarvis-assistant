@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use jarvis_protocol::{
-    PluginId, PluginStore, SecretValues, SettingDecl, SettingKind, SettingValue,
+    Localized, PluginId, PluginStore, SecretValues, SettingDecl, SettingKind, SettingValue,
 };
 
 use crate::config::Config;
@@ -13,7 +13,10 @@ use crate::secrets::Secrets;
 fn decl(key: &str, kind: SettingKind) -> SettingDecl {
     SettingDecl {
         key: key.to_owned(),
-        label: key.to_owned(),
+        label: Localized {
+            en: key.to_owned(),
+            fr: key.to_owned(),
+        },
         kind,
         options: Vec::new(),
         default: None,

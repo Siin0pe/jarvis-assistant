@@ -55,20 +55,20 @@ shortcuts = [{ id = "search-selection", label = "Chercher la sélection", keys =
 
 [[settings]]
 key = "region"
-label = "Région"
+label = { en = "Region", fr = "Région" }
 kind = "choice"
 options = ["fr", "be", "ch"]
 default = "fr"
 
 [[settings]]
 key = "api_key"
-label = "Clé d'API"
+label = { en = "API key", fr = "Clé d'API" }
 kind = "secret"
 required = true
 
 [[settings]]
 key = "max_results"
-label = "Résultats maximum"
+label = { en = "Maximum results", fr = "Résultats maximum" }
 kind = "number"
 default = 5
 "##;

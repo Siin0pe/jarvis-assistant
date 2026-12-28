@@ -3,6 +3,7 @@
   // `[[settings]]` of its manifest, read with `plugin.settings`, sent with
   // `plugin.configure`. A secret's field starts empty.
   import type { Send } from "../bridge/send";
+  import type { Lang } from "../protocol/Lang";
   import type { PluginId } from "../protocol/PluginId";
   import type { SettingDecl } from "../protocol/SettingDecl";
   import { texts } from "../texts";
@@ -11,7 +12,12 @@
   import Switch from "../ui/Switch.svelte";
   import { type Draft, draftOf, settingsRefusal, valuesOf } from "./plugin-settings";
 
-  let { pluginId, decls, send }: { pluginId: PluginId; decls: SettingDecl[]; send: Send } = $props();
+  let {
+    pluginId,
+    decls,
+    language,
+    send,
+  }: { pluginId: PluginId; decls: SettingDecl[]; language: Lang; send: Send } = $props();
 
   type Loaded = { kind: "loading" } | { kind: "failed"; text: string } | { kind: "ready"; secretsSet: string[] };
 
@@ -41,7 +47,7 @@
   async function save(event: SubmitEvent): Promise<void> {
     event.preventDefault();
     if (busy || loaded.kind !== "ready") return;
-    const checked = valuesOf(decls, draft, loaded.secretsSet);
+    const checked = valuesOf(decls, draft, loaded.secretsSet, language);
     if ("problem" in checked) {
       notice = { text: checked.problem, problem: true };
       return;
@@ -75,7 +81,7 @@
   <form onsubmit={(event) => void save(event)}>
     {#each decls as decl (decl.key)}
       <div class="field">
-        <label for="{id}-{decl.key}">{decl.label}</label>
+        <label for="{id}-{decl.key}">{decl.label[language]}</label>
         {#if decl.kind === "bool"}
           <Switch
             id="{id}-{decl.key}"
