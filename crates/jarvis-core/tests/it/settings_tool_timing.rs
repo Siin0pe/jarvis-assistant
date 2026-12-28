@@ -99,7 +99,7 @@ struct SwitchingProfiles {
     selected: Mutex<Vec<ModelProfileId>>,
     attempts: AtomicUsize,
     switching: AtomicBool,
-    switch_ended: watch::Sender<()>,
+    switch_running: watch::Sender<bool>,
 }
 
 impl SwitchingProfiles {
@@ -110,7 +110,7 @@ impl SwitchingProfiles {
             selected: Mutex::new(Vec::new()),
             attempts: AtomicUsize::new(0),
             switching: AtomicBool::new(false),
-            switch_ended: watch::Sender::new(()),
+            switch_running: watch::Sender::new(true),
         }
     }
 
@@ -142,8 +142,8 @@ impl Profiles for SwitchingProfiles {
         })
     }
 
-    fn switch_ends(&self) -> watch::Receiver<()> {
-        self.switch_ended.subscribe()
+    fn switch_running(&self) -> watch::Receiver<bool> {
+        self.switch_running.subscribe()
     }
 
     async fn select(&self, profile: &ModelProfileId) -> Result<(), CommandError> {

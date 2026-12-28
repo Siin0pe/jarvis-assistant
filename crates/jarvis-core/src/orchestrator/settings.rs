@@ -310,8 +310,8 @@ mod tests {
             })
         }
 
-        fn switch_ends(&self) -> tokio::sync::watch::Receiver<()> {
-            tokio::sync::watch::channel(()).1
+        fn switch_running(&self) -> tokio::sync::watch::Receiver<bool> {
+            tokio::sync::watch::channel(false).1
         }
 
         async fn select(&self, _profile: &ModelProfileId) -> Result<(), CommandError> {

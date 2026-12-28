@@ -241,7 +241,8 @@ impl Orchestrator {
         let Some(profile) = target.filter(|target| *target != before) else {
             return;
         };
-        let mut ends = self.profiles.switch_ends();
+        // Only what follows this request tells how its switch ends.
+        *events = events.resubscribe();
         let accepted = self.profiles.select(&profile).await;
         // Not held while the new model loads: the user can still ask and
         // interrupt.
@@ -251,7 +252,8 @@ impl Orchestrator {
             // the profiles themselves.
             Ok(()) => {
                 let active = || self.profiles.active().name;
-                if switch_result(events, &mut ends, &profile, active).await
+                let mut switching = self.profiles.switch_running();
+                if switch_result(events, &mut switching, &profile, active).await
                     == SwitchResult::Switched
                 {
                     self.tell_changed(setting, &json!(before), &json!(profile));
@@ -311,7 +313,7 @@ enum SwitchResult {
 /// read: many say nothing of the switch.
 async fn switch_result(
     events: &mut broadcast::Receiver<EventEnvelope>,
-    ends: &mut watch::Receiver<()>,
+    running: &mut watch::Receiver<bool>,
     profile: &ModelProfileId,
     active: impl Fn() -> ModelProfileId,
 ) -> SwitchResult {
@@ -324,15 +326,19 @@ async fn switch_result(
     };
     loop {
         tokio::select! {
+            // A switch publishes before it ends: its event is read first.
+            biased;
             envelope = events.recv() => match envelope.map(|envelope| envelope.event) {
                 Ok(Event::ProfileChanged { profile: now }) => return of(&now),
                 Ok(_) | Err(RecvError::Lagged(_)) => {}
                 Err(RecvError::Closed) => return SwitchResult::Refused,
             },
-            ended = ends.changed() => return match ended {
-                Ok(()) => of(&active()),
-                Err(_) => SwitchResult::Refused,
-            },
+            ended = async { running.wait_for(|running| !running).await.map(|_| ()) } => {
+                return match ended {
+                    Ok(()) => of(&active()),
+                    Err(_) => SwitchResult::Refused,
+                };
+            }
         }
     }
 }
@@ -516,7 +522,7 @@ mod tests {
     async fn an_error_notice_does_not_make_the_switch_fail() {
         let bus = crate::events::EventBus::new();
         let mut events = bus.subscribe();
-        let (_end, mut ends) = watch::channel(());
+        let (_running, mut switching) = watch::channel(true);
         let profile = ModelProfileId::new("light");
         bus.notify(
             NoticeLevel::Error,
@@ -531,7 +537,7 @@ mod tests {
         );
         let result = tokio::time::timeout(
             std::time::Duration::from_secs(5),
-            switch_result(&mut events, &mut ends, &profile, || {
+            switch_result(&mut events, &mut switching, &profile, || {
                 ModelProfileId::new("standard")
             }),
         )
@@ -543,12 +549,12 @@ mod tests {
     async fn a_switch_that_ends_on_another_profile_is_refused() {
         let bus = crate::events::EventBus::new();
         let mut events = bus.subscribe();
-        let (end, mut ends) = watch::channel(());
-        end.send_replace(());
+        let (running, mut switching) = watch::channel(true);
+        running.send_replace(false);
         let profile = ModelProfileId::new("light");
         let result = tokio::time::timeout(
             std::time::Duration::from_secs(5),
-            switch_result(&mut events, &mut ends, &profile, || {
+            switch_result(&mut events, &mut switching, &profile, || {
                 ModelProfileId::new("standard")
             }),
         )

@@ -109,10 +109,9 @@ pub trait Profiles: Send + Sync {
     /// [`CommandError::InvalidArgument`] while another switch runs.
     async fn select(&self, profile: &ModelProfileId) -> Result<(), CommandError>;
 
-    /// Changes each time a switch that ran on after `select` ends, failed or
-    /// not, once [`active`](Self::active) tells which profile runs. To
-    /// subscribe before `select`.
-    fn switch_ends(&self) -> watch::Receiver<()>;
+    /// Whether a switch runs on after `select`: `false` once it ended,
+    /// failed or not, and [`active`](Self::active) tells which profile runs.
+    fn switch_running(&self) -> watch::Receiver<bool>;
 
     /// Whether a switch is under way: it says itself how it ends, so a
     /// `down` it goes through is not announced.
