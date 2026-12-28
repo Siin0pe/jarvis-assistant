@@ -59,7 +59,7 @@ Mockups: the "Jarvis — Maquettes" design document, its boards in [`docs/design
 - Not a browser (built): `src/lib/browser.ts` cancels the webview's context menu on the page both windows load (a menu of its own, the orb's, still opens), `tauri.conf.json` turns off WebView2's browser keys (`browserAcceleratorKeys`: F5, Ctrl+R, Ctrl+P), and `base.css` makes the text unselectable except in a field the user types in.
 - Language of the document (built): that page declares `lang="fr"`, the language of the HUD's own texts (`src/lib/texts/`), so a screen reader reads them with a French voice (WCAG 3.1.1, ENF-07; `document-language.test.ts`).
   The language chosen in the settings does not change those texts.
-  Tool labels and suggestions follow that setting, and a reply is in its turn's language: none of these passages declares a language of its own yet (WCAG 3.1.2).
+  Tool labels and suggestions follow that setting, and a reply and its receipts are in their turn's language: none of these passages declares a language of its own yet (WCAG 3.1.2).
 - Icon in the notification area (built, [ADR-0048](../decisions/ADR-0048-tray-icon-per-system.md)): the shell builds it from Rust (`src-tauri/src/tray.rs`, Tauri's `tray-icon` feature), with the bundle's icon and a tooltip that says whether Jarvis listens.
   A left click opens the main window;
   the right click's menu has « Ouvrir Jarvis », « Mode orbe », « Mettre l'écoute en pause » / « Reprendre l'écoute » / « Écouter » (by `listen.state`, read again from `status` after a lag), « Réglages » and « Quitter Jarvis », and first, while a downloaded update waits (`update.state` `ready`, read again from `status` after a lag), « Redémarrer et installer ».
