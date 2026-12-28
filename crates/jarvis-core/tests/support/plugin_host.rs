@@ -7,8 +7,8 @@ use std::time::Duration;
 
 use jarvis_core::{AgentLoop, BuiltinPlugin, EventBus, PluginHost, ToolExecutor, ToolRegistry};
 use jarvis_protocol::{
-    Engine, Event, EventEnvelope, Lang, McpServerSpec, Notice, PLUGIN_API, PluginEngineSpec,
-    PluginId, PluginManifest, PluginMeta, PluginPermission, PluginState, Theme,
+    Engine, Event, EventEnvelope, Lang, Localized, McpServerSpec, Notice, PLUGIN_API,
+    PluginEngineSpec, PluginId, PluginManifest, PluginMeta, PluginPermission, PluginState, Theme,
 };
 use tokio::sync::broadcast;
 
@@ -28,8 +28,8 @@ pub(crate) fn plugin(
         manifest: PluginManifest {
             plugin: PluginMeta {
                 id: plugin_id.clone(),
-                name: id.trim_start_matches("jarvis.").to_owned(),
-                description: String::new(),
+                name: Localized::new(id.trim_start_matches("jarvis.")),
+                description: Localized::new(""),
                 version: "0.1.0".to_owned(),
                 api: PLUGIN_API.to_owned(),
                 default_enabled: enabled,

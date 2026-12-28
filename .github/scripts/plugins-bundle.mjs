@@ -55,7 +55,8 @@ export async function shippedPlugins(root = PLUGINS, shipped = SHIPPED) {
       if (needs.programs.length === 0) {
         throw new Error(`plugins/${folder} names no program to ship`);
       }
-      return { folder, ...needs, ...manifestIdentity(text) };
+      const texts = existsSync(join(root, folder, "texts")) ? "texts" : null;
+      return { folder, ...needs, texts, ...manifestIdentity(text) };
     }),
   );
   const unshipped = unshippedRequirements(plugins);

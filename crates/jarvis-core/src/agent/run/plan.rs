@@ -542,8 +542,9 @@ pub(super) async fn run_calls(
     // call the gate leaves out of its answer.
     let plan: Vec<ToolCall> = calls.iter().map(|(_, call)| call.clone()).collect();
     let settings_now = settings_tool::current_values(&parts.settings, &plan);
-    let plugins_off = parts.plugins_tool.left_off(&plan);
-    let named = tool_ids::names(&*parts.gate, &plan, messages);
+    let plugins_off = parts.plugins_tool.left_off(&plan, within.turn.lang);
+    let mut named = tool_ids::names(&*parts.gate, &plan, messages);
+    let still_on = parts.plugins_tool.still_on(&plan, within.turn.lang);
     let facts = PlanFacts {
         lang: within.turn.lang,
         untrusted_sources,
@@ -553,6 +554,8 @@ pub(super) async fn run_calls(
     };
     let reviewed = race(cancel, parts.gate.review(turn_id, plan, &facts, cancel)).await?;
     let account_card = asks_an_account_alone(&reviewed);
+    // Only for the receipts: the gate has already reviewed the plan.
+    named.extend(still_on);
 
     let ctx = RunCtx {
         parts,

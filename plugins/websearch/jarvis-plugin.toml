@@ -3,9 +3,9 @@
 # tool's caller asked for; the settings show it as reaching any host.
 [plugin]
 id = "jarvis.websearch"
-name = "Recherche web"
-description = "Searches the web and reads a page to cite its sources."
-version = "0.1.4"
+name = { en = "Web search", fr = "Recherche web" }
+description = { en = "Searches the web and reads a page to cite its sources.", fr = "Cherche sur le web et lit une page pour citer ses sources." }
+version = "0.1.5"
 api = "1"
 icon = "search"
 defaultEnabled = true

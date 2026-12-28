@@ -23,6 +23,7 @@ use parking_lot::Mutex;
 use uuid::Uuid;
 
 use crate::events::EventBus;
+use crate::permissions::PermissionGate;
 
 mod catalogue;
 mod linked;
@@ -75,10 +76,21 @@ impl ConnectionHost {
                 servers,
                 store,
                 bus,
+                permissions: std::sync::OnceLock::new(),
                 entries: Mutex::new(entries),
                 changes: tokio::sync::Mutex::new(()),
             }),
         }
+    }
+
+    /// Gives the host the permission gate whose rules a removed connection
+    /// forgets (ADR-0177).
+    #[must_use]
+    pub fn with_permissions(self, permissions: PermissionGate) -> Self {
+        if self.inner.permissions.set(permissions).is_err() {
+            tracing::warn!("the connection host already has a permission gate");
+        }
+        self
     }
 
     /// Connects every recorded connection, each on its own and without a
@@ -238,7 +250,11 @@ impl ConnectionHost {
         let store = Arc::clone(&self.inner.store);
         let removed = id.clone();
         blocking(move || store.remove_connection(&removed)).await?;
-        self.inner.entries.lock().remove(id);
+        let removed = self.inner.entries.lock().remove(id);
+        let tools = removed.map_or_else(Vec::new, |entry| entry.tools);
+        if let Some(permissions) = self.inner.permissions.get() {
+            permissions.forget_tools(&tools).await;
+        }
         self.inner.bus.publish(
             None,
             Event::ConnectionRemoved {

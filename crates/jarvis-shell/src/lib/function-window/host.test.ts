@@ -15,7 +15,7 @@ import { isReady, lookOf, pageUrl, placeOf, readMessage, runCommand, THEME_TOKEN
 function plugin(id: string, tools: string[], page: string | null = "window/index.html", reads: string[] = []): PluginInfo {
   return {
     manifest: {
-      plugin: { id, name: "Rappels", description: "", version: "0.1.0", api: "1", defaultEnabled: true, permissions: [], hosts: [], requires: [] },
+      plugin: { id, name: { en: "Rappels" }, description: { en: "" }, version: "0.1.0", api: "1", defaultEnabled: true, permissions: [], hosts: [], requires: [] },
       engine: {
         mcp: [],
         skills: null,

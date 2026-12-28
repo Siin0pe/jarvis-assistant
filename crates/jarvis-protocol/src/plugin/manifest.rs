@@ -9,7 +9,11 @@
 //! spec's example used `snake_case`, see ADR-0012). Unknown fields are
 //! refused so a typo never silently drops a setting.
 
-use serde::{Deserialize, Serialize};
+use std::fmt;
+
+use serde::de::value::MapAccessDeserializer;
+use serde::de::{MapAccess, Visitor};
+use serde::{Deserialize, Deserializer, Serialize};
 use ts_rs::TS;
 
 use super::access::ToolAccess;
@@ -25,6 +29,33 @@ pub const PLUGIN_API: &str = "1";
 
 /// The longest suggestion phrase of a tool, in characters (JAR-544).
 pub const SUGGESTION_MAX_CHARS: usize = 32;
+
+/// A text written as one English string, as a plugin without translations
+/// does, or as a table per language.
+fn english_or_table<'de, D>(deserializer: D) -> Result<Localized, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    struct Text;
+
+    impl<'de> Visitor<'de> for Text {
+        type Value = Localized;
+
+        fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+            formatter.write_str("a string or a table of texts per language")
+        }
+
+        fn visit_str<E: serde::de::Error>(self, text: &str) -> Result<Localized, E> {
+            Ok(Localized::new(text))
+        }
+
+        fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<Localized, A::Error> {
+            Localized::deserialize(MapAccessDeserializer::new(map))
+        }
+    }
+
+    deserializer.deserialize_any(Text)
+}
 
 /// A plugin manifest.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -51,11 +82,14 @@ pub struct PluginManifest {
 pub struct PluginMeta {
     /// Identifier, `jarvis.<name>`.
     pub id: PluginId,
-    /// Name shown in the HUD.
-    pub name: String,
+    /// Name shown in the HUD, in each language (ADR-0175); the model reads
+    /// the English one. A manifest may write one English string.
+    #[serde(deserialize_with = "english_or_table")]
+    pub name: Localized,
     /// What the plugin does for the user, one or two sentences shown under
-    /// its name in the settings (EF-11).
-    pub description: String,
+    /// its name in the settings (EF-11), in each language like `name`.
+    #[serde(deserialize_with = "english_or_table")]
+    pub description: Localized,
     /// Plugin version (semver).
     pub version: String,
     /// API line, must equal [`PLUGIN_API`].

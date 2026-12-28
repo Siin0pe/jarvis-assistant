@@ -15,6 +15,7 @@
   import type { ToolLevel } from "../texts/plugins";
   import Switch from "../ui/Switch.svelte";
   import { accesses, stateLine } from "./functions";
+  import { localized } from "../localized";
   import PluginSettingsForm from "./PluginSettingsForm.svelte";
   import ToolList from "./ToolList.svelte";
 
@@ -52,7 +53,7 @@
     /** A permission change is on its way. */
     busy: boolean;
     notice: { text: string; problem: boolean } | null;
-    /** The settings' language, for the setting labels. */
+    /** The settings' language, for the plugin's own texts. */
     language: Lang;
     send: Send;
     ontoggle: (on: boolean) => void;
@@ -62,6 +63,7 @@
   } = $props();
 
   const meta = $derived(info.manifest.plugin);
+  const name = $derived(localized(meta.name, language));
   const tools = $derived(info.manifest.engine?.tools ?? []);
   const line = $derived(stateLine(pluginState));
   const hasSettings = $derived(info.manifest.settings.length > 0);
@@ -82,8 +84,8 @@
 <section class="card" class:off={!on} aria-labelledby="{id}-name">
   <div class="head">
     <div class="text">
-      <h3 id="{id}-name">{meta.name}</h3>
-      <p class="description">{meta.description}</p>
+      <h3 id="{id}-name">{name}</h3>
+      <p class="description">{localized(meta.description, language)}</p>
       <p class="meta">{texts.functions.version(meta.version)} · <span class:problem={line.problem}>{line.text}</span></p>
       {#if !on && alsoOn.length > 0}
         <p class="also">{texts.functions.alsoOn(alsoOn)}</p>
@@ -91,7 +93,7 @@
     </div>
     <Switch
       bind:checked={shown}
-      label={texts.functions.enable(meta.name)}
+      label={texts.functions.enable(name)}
       pending={switching}
       onchange={() => {
         const wanted = shown;

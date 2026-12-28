@@ -86,11 +86,11 @@ impl PluginManifest {
             return Err(bad_id());
         }
         // The only label of the plugin's switch and chip (ENF-07).
-        if meta.name.trim().is_empty() {
+        if meta.name.values().any(|text| text.trim().is_empty()) {
             return Err(ManifestError::EmptyLabel(meta.id.to_string()));
         }
         // Shown under the name in the settings (EF-11): never a blank line.
-        if meta.description.trim().is_empty() {
+        if meta.description.values().any(|text| text.trim().is_empty()) {
             return Err(ManifestError::NoDescription(meta.id.to_string()));
         }
         self.validate_requires()?;

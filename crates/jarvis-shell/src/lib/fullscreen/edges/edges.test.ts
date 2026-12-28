@@ -122,8 +122,8 @@ function plugin(id: string, name: string, permissions: PluginPermission[], windo
     manifest: {
       plugin: {
         id,
-        name,
-        description: "",
+        name: { en: name },
+        description: { en: "" },
         version: "0.1.0",
         api: "1",
         defaultEnabled: true,

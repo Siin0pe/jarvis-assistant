@@ -277,6 +277,8 @@ test("a folder written with ./ or a trailing slash is packaged, an empty one fai
 test("a manifest the list cannot read fails", () => {
   const manifest = ['[plugin]', 'id = "a"', 'name = "A « b »" # c', 'description = "d"', 'version = "1.0.0"', 'api = "1"'];
   assert.equal(manifestEntry(manifest.join("\n")).name, "A « b »");
+  const tables = manifest.join("\n").replace('description = "d"', 'description = { en = "D, \\"d\\"", fr = "é" }');
+  assert.equal(manifestEntry(tables).description, 'D, "d"');
   assert.throws(() => manifestEntry(manifest.slice(0, 5).join("\n")), /api/);
   assert.throws(() => manifestEntry([...manifest, "permissions = [", '"files"]'].join("\n")), /not a key on one line/);
   assert.throws(() => manifestEntry([...manifest, '"permissions" = ["files"]'].join("\n")), /not a key on one line/);

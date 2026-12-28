@@ -2,7 +2,7 @@
 //! description under the name, the hosts its network access reaches, the
 //! plugins it needs.
 
-use jarvis_protocol::{DuplicateKind, ManifestError, PluginId, PluginManifest};
+use jarvis_protocol::{DuplicateKind, Lang, ManifestError, PluginId, PluginManifest};
 
 /// A manifest with `meta` as the end of its `[plugin]` section.
 fn manifest(meta: &str) -> Result<PluginManifest, ManifestError> {
@@ -19,7 +19,10 @@ fn the_description_is_required_and_not_blank() {
         Err(ManifestError::NoDescription(id)) if id == "jarvis.websearch"
     ));
     let parsed = manifest("description = \"Cherche sur le web.\"").unwrap();
-    assert_eq!(parsed.plugin.description, "Cherche sur le web.");
+    assert_eq!(
+        parsed.plugin.description.get(Lang::En),
+        "Cherche sur le web."
+    );
 }
 
 #[test]

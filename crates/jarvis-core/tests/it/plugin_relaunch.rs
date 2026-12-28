@@ -20,7 +20,7 @@ use std::sync::Arc;
 
 use fakes::{FakeGate, FakeTools, MockChatModel, calls, model, returns, says, text_of, tool_names};
 use jarvis_core::{AgentLoop, PluginLink};
-use jarvis_protocol::{ChatMessage, Command, CommandOutcome, Event, Lang, PluginState};
+use jarvis_protocol::{ChatMessage, Command, CommandOutcome, Event, Lang, Localized, PluginState};
 use mcp::{FakeLauncher, FakePluginStore};
 use plugin_host::{notice_of, plugin, state_of};
 use support::{ask, said, setup, setup_engine, spoken_turn, until, until_ended, wake};
@@ -206,7 +206,7 @@ async fn the_models_tool_leaves_off_a_plugin_the_user_did_not_allow_on_a_card() 
 /// Jarvis with `plugin_on` or not, a plugin that writes files.
 fn files(plugin_on: bool) -> plugin_host::Setup {
     let mut files = plugin("jarvis.files", "files", plugin_on, Vec::new());
-    "Écrit des fichiers.".clone_into(&mut files.manifest.plugin.description);
+    files.manifest.plugin.description = Localized::new("Écrit des fichiers.");
     plugin_host::setup(
         FakeLauncher::with(&[("files", &["files.write"])]),
         vec![files],
@@ -293,7 +293,7 @@ async fn a_plugin_left_off_is_offered_in_the_prompt_and_turned_on_after_the_user
 #[tokio::test]
 async fn enabling_a_plugin_off_refreshes_the_turns_tools_and_resumes_the_request() {
     let mut files_plugin = plugin("jarvis.files", "files", false, Vec::new());
-    "Écrit des fichiers.".clone_into(&mut files_plugin.manifest.plugin.description);
+    files_plugin.manifest.plugin.description = Localized::new("Écrit des fichiers.");
     let launcher = FakeLauncher::with(&[("files", &["files.write"])]);
     let registry = Arc::new(jarvis_core::ToolRegistry::new(launcher));
     let link = PluginLink::default();
@@ -359,7 +359,7 @@ async fn enabling_a_plugin_off_refreshes_the_turns_tools_and_resumes_the_request
 #[tokio::test]
 async fn a_plugin_enable_that_fails_to_start_reports_the_error_and_adds_no_tools() {
     let mut files_plugin = plugin("jarvis.files", "files", false, Vec::new());
-    "Écrit des fichiers.".clone_into(&mut files_plugin.manifest.plugin.description);
+    files_plugin.manifest.plugin.description = Localized::new("Écrit des fichiers.");
     let launcher = FakeLauncher::with(&[("files", &["files.write"])]);
     launcher.refuse.lock().insert("files".to_owned(), 4);
     let plugins = plugin_host::setup(launcher, vec![files_plugin], FakePluginStore::default());

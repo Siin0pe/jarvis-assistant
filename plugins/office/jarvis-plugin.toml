@@ -6,9 +6,9 @@
 # HUD surface is a follow-up.
 [plugin]
 id = "jarvis.office"
-name = "Bureautique"
-description = "Reads and edits your Word, PowerPoint and Excel documents. In Word, its changes remain to be accepted."
-version = "0.1.4"
+name = { en = "Office documents", fr = "Bureautique" }
+description = { en = "Reads and edits your Word, PowerPoint and Excel documents. In Word, its changes remain to be accepted.", fr = "Lit et modifie tes documents Word, PowerPoint et Excel. Dans Word, ses changements restent à accepter." }
+version = "0.1.6"
 api = "1"
 icon = "document"
 # The user turns it on: it drives Office, and a document is changed in place.

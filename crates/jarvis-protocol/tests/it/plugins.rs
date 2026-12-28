@@ -91,6 +91,26 @@ fn every_text_of_a_manifest_is_written_in_each_language() {
     assert!(read > 0, "no text found in the manifests");
 }
 
+/// A plain string is accepted for a third-party plugin: the repository's
+/// names and descriptions are written in each language.
+#[test]
+fn every_plugin_name_and_description_is_written_in_each_language() {
+    for path in manifests() {
+        let text = fs::read_to_string(&path).expect("a readable manifest");
+        let plugin = PluginManifest::from_toml(&text)
+            .expect("a valid manifest")
+            .plugin;
+        for text in [plugin.name, plugin.description] {
+            assert_eq!(
+                text.entries().count(),
+                Lang::ALL.len(),
+                "{}: {text:?}",
+                path.display()
+            );
+        }
+    }
+}
+
 #[test]
 fn every_setting_label_is_worded_in_each_language() {
     for path in manifests() {

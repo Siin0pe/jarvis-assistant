@@ -52,8 +52,8 @@ fn plugin(
         manifest: PluginManifest {
             plugin: PluginMeta {
                 id: PluginId::new(format!("jarvis.{name}")),
-                name: title.to_owned(),
-                description: description.to_owned(),
+                name: Localized::new(title),
+                description: Localized::new(description),
                 version: "0.1.0".to_owned(),
                 api: PLUGIN_API.to_owned(),
                 default_enabled: true,

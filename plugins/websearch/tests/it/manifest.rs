@@ -1,7 +1,7 @@
 //! The plugin's manifest: the rights the settings show, and the tool
 //! policies the permission gate reads (ADR-0007, ADR-0030).
 
-use jarvis_protocol::{PluginManifest, PluginPermission};
+use jarvis_protocol::{Lang, PluginManifest, PluginPermission};
 
 const MANIFEST: &str = include_str!("../../jarvis-plugin.toml");
 
@@ -9,8 +9,8 @@ const MANIFEST: &str = include_str!("../../jarvis-plugin.toml");
 fn the_manifest_declares_the_web_search_plugin() {
     let manifest = PluginManifest::from_toml(MANIFEST).expect("a valid manifest");
     assert_eq!(manifest.plugin.id.as_str(), "jarvis.websearch");
-    assert_eq!(manifest.plugin.name, "Recherche web");
-    assert_eq!(manifest.plugin.version, "0.1.4");
+    assert_eq!(manifest.plugin.name.get(Lang::Fr), "Recherche web");
+    assert_eq!(manifest.plugin.version, "0.1.5");
     assert_eq!(manifest.plugin.api, "1");
     assert!(manifest.plugin.default_enabled);
     assert_eq!(manifest.plugin.permissions, [PluginPermission::Network]);
