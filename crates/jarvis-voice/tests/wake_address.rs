@@ -289,8 +289,6 @@ fn spellings_of_the_name_count() {
             call("quelle heure est-il ?"),
         ),
         ("JARVIS, stop.", call("stop")),
-        ("Heyjarvis, what time is it?", call("what time is it?")),
-        ("Okjarvis, la météo.", call("la météo")),
         // The spellings Nemotron writes.
         (
             "Javis, quelle heure est-il ?",
@@ -314,32 +312,25 @@ fn spellings_of_the_name_count() {
         ("J'arvice, éteins la lumière.", call("éteins la lumière")),
         ("J'arviste, éteins la lumière.", call("éteins la lumière")),
         ("Non, J'arvis.", call("Non")),
-        // A half-heard spelling, where a call stands.
-        ("Hey Charvis, play some music.", call("play some music")),
-        (
-            "Travis, quelle heure est-il ?",
-            call("quelle heure est-il ?"),
-        ),
-        ("Tavis, éteins la lumière.", call("éteins la lumière")),
-        ("Travis, are you there?", call("are you there?")),
-        (
-            "Parvis, quelle heure est-il ?",
-            call("quelle heure est-il ?"),
-        ),
-        ("Chavez, éteins la lumière.", call("éteins la lumière")),
-        // A half-heard spelling with a first sound that counts said alone,
-        // the whole text.
-        ("Charvis.", call("")),
-        ("Shavis", call("")),
-        ("Tchavis ?", call("")),
-        ("Parvis !", call("")),
-        ("Chavez…", call("")),
     ]);
 }
 
 #[test]
-fn half_heard_spellings_count_only_where_a_call_stands() {
+fn half_heard_spellings_are_not_the_name() {
     check(&[
+        ("Hey Charvis, play some music.", Addressing::NotACall),
+        ("Travis, quelle heure est-il ?", Addressing::NotACall),
+        ("Tavis, éteins la lumière.", Addressing::NotACall),
+        ("Travis, are you there?", Addressing::NotACall),
+        ("Parvis, quelle heure est-il ?", Addressing::NotACall),
+        ("Chavez, éteins la lumière.", Addressing::NotACall),
+        ("Charvis.", Addressing::NotACall),
+        ("Shavis", Addressing::NotACall),
+        ("Tchavis ?", Addressing::NotACall),
+        ("Parvis !", Addressing::NotACall),
+        ("Chavez…", Addressing::NotACall),
+        ("Heyjarvis, what time is it?", Addressing::NotACall),
+        ("Okjarvis, la météo.", Addressing::NotACall),
         // Real names elsewhere: no comma after them, or not first.
         ("Charvis est parti.", Addressing::NotACall),
         ("I met Tavis yesterday.", Addressing::NotACall),
