@@ -79,6 +79,54 @@ jobs:
         if: always()
         run: grep -E "eval time|total time|n_tokens|erased|checkpoint" "$RUNNER_TEMP/server.log" | tail -150
 
+  bench:
+    needs: [stage, tools]
+    if: needs.stage.outputs.stage == 'bench'
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: .node-version
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: tools
+          path: scripts/s1-bench
+      - run: bash scripts/measures/serve.sh
+      - name: Measure
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: |
+          out="$RUNNER_TEMP/results"
+          mkdir -p "$out"
+          # One report a pass, moved at once: a job cut short keeps the passes done.
+          pass() {
+            local name="$1"
+            shift
+            env "$@" node scripts/s1-bench/tools-bench.mjs http://127.0.0.1:8089 1 scripts/s1-bench/prompt.txt
+            mv scripts/s1-bench/tools-bench-*.md "$out/$name.md"
+          }
+          pass "holdout-$SHARD" HOLDOUT=scripts/s1-bench/holdout.jsonl DUMP="$out/answers-$SHARD.jsonl"
+          for run in 1 2; do
+            pass "relaunch-with-$SHARD-$run" RELAUNCH=1
+            pass "relaunch-without-$SHARD-$run" RELAUNCH=1 NO_AGAIN=1
+          done
+          for run in 1 2 3; do
+            pass "refused-$SHARD-$run" REFUSED=1
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: bench-${{ matrix.shard }}
+          path: ${{ runner.temp }}/results/
+
   marks:
     needs: stage
     if: needs.stage.outputs.stage == 'probe'
