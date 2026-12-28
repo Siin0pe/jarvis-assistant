@@ -287,7 +287,7 @@ Two rules: a path in a protected folder, or a change to a folder that holds one,
 
 Before a step that changes something, Jarvis says what it will do (« Je vais… »);
 validation then follows each tool's permission ([ADR-0084](../decisions/ADR-0084-tool-permission-set-by-the-user.md)). « Always allow » on a card sets the whole tool to « Toujours », never for a call in a protected folder, a sensitive setting, `memory.remember`, `plugins.enable`, `connections.add` or `connections.link`, nor after text from outside (ADR-0030).
-Only the user changes a permission: no tool of the model writes a rule, and `settings.set` refuses every permission key.
+Only the user changes a permission: no tool of the model writes a rule, and `settings.set` refuses every permission key. Removing a connection forgets the rules of its tools, then records the settings and advances their revision; other rules, built-in tools' included, stay ([ADR-0177](../decisions/ADR-0177-forget-rules-of-a-removed-connection.md)).
 A tool its plugin's manifest does not describe never runs: the gate refuses it with no question, whatever a rule says ([ADR-0053](../decisions/ADR-0053-undescribed-tools-refused.md)).
 
 ## Notices

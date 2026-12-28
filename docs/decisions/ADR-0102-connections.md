@@ -1,6 +1,6 @@
 # ADR-0102: A connection is an MCP server online, signed in to in the browser, its tools beside the plugins'
 
-- Status: Proposed
+- Status: Proposed, `connection.remove` amended by [ADR-0177](ADR-0177-forget-rules-of-a-removed-connection.md)
 - Date: 2026-12-13
 - Ticket: JAR-392
 
