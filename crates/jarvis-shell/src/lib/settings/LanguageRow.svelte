@@ -5,6 +5,7 @@
   // a newer one, and the settings are read again after it; a refusal leaves
   // the list on what the core holds. The list comes from `LANGUAGES`, the
   // protocol's single declaration (ADR-0175).
+  import { tick } from "svelte";
   import type { Send } from "../bridge/send";
   import { LANGUAGES } from "../i18n";
   import type { Lang } from "../protocol/Lang";
@@ -38,6 +39,9 @@
   async function choose(language: Lang): Promise<void> {
     if (choice.busy || current === null || language === current) return;
     await choice.choose("language", language);
+    // A refusal may answer before the pick is flushed, and the list would
+    // then keep it: flush first, so restoring the value is a change.
+    await tick();
     value = current ?? LANGUAGES[0];
   }
 
