@@ -175,6 +175,7 @@ fn a_value_is_read_by_the_settings_own_type() {
         ("autoPauseMs", json!(-1)),
         ("language", json!("de")),
         ("theme", json!("blue")),
+        ("updateChannel", json!({ "beta": null })),
         ("updateChannel", json!("nightly")),
         ("functionBar", json!("bottom")),
         ("displayMode", json!("tiled")),
@@ -325,35 +326,51 @@ async fn run_applies_a_change_through_the_answerer() {
 }
 
 #[test]
-fn a_view_asked_for_as_a_display_mode_is_opened() {
-    let asked = |key: &str, value: &str| change(&json!({ "key": key, "value": value }));
-    for (value, view) in [("orb", HudView::Orb), ("maximized", HudView::Fullscreen)] {
-        let change = asked("displayMode", value).unwrap();
-        assert_eq!(change.value, NewValue::View(view), "{value}");
-        assert!(!change.setting.needs_card);
-        assert!(asked("theme", value).is_err(), "{value}");
+fn a_display_mode_that_is_not_a_mode_is_refused_with_the_allowed_values() {
+    let allowed = "displayMode takes \"fullscreen\", \"borderless\" or \"windowed\" \
+                   (borderless keeps the task bar visible): ";
+    for value in ["orb", "maximized", "on"] {
+        let reason = change(&json!({ "key": "displayMode", "value": value })).unwrap_err();
+        assert!(reason.starts_with(allowed), "{value}: {reason}");
     }
+    let theme = change(&json!({ "key": "theme", "value": "blue" })).unwrap_err();
+    assert!(theme.contains("\"dark\" or \"light\""), "{theme}");
 }
 
 #[test]
-fn a_setting_turned_on_or_off_reads_the_words_too() {
-    let after = |key: &str, value: &str| change(&json!({ "key": key, "value": value }));
-    for (word, on) in [("on", true), ("off", false)] {
-        let voice = after("voiceOutput", word).unwrap();
-        assert_eq!(voice.value, NewValue::VoiceOutput(on), "{word}");
-        assert_eq!(voice.after, json!(on), "{word}");
+fn a_switch_takes_only_true_or_false_and_a_text_keeps_its_words() {
+    for value in [true, false] {
+        let voice = change(&json!({ "key": "voiceOutput", "value": value })).unwrap();
+        assert_eq!(voice.value, NewValue::VoiceOutput(value));
+        assert_eq!(voice.after, json!(value));
+    }
+    for word in ["on", "off"] {
+        let err = change(&json!({ "key": "voiceOutput", "value": word })).unwrap_err();
+        assert!(
+            err.starts_with("voiceOutput takes true or false: "),
+            "{word}: {err}"
+        );
         // A setting asked on a card shows the value it takes.
-        let memory = after("memory", word).unwrap();
-        assert_eq!(memory.value, NewValue::Core("/memory", json!(on)));
-        assert_eq!(memory.after, json!(on));
-        assert!(memory.setting.needs_card);
-        // A setting that takes a text keeps it, and the others refuse it.
-        assert_eq!(after("voiceFr", word).unwrap().after, json!(word));
+        let err = change(&json!({ "key": "memory", "value": word })).unwrap_err();
+        assert!(
+            err.starts_with("memory takes true or false: "),
+            "{word}: {err}"
+        );
+        // A setting that takes a text keeps it, and the closed ones refuse it.
+        assert_eq!(
+            change(&json!({ "key": "voiceFr", "value": word }))
+                .unwrap()
+                .after,
+            json!(word)
+        );
         for key in ["theme", "idleTimeoutMs", "displayMode"] {
-            assert!(after(key, word).is_err(), "{key} {word}");
+            assert!(
+                change(&json!({ "key": key, "value": word })).is_err(),
+                "{key} {word}"
+            );
         }
     }
-    let err = after("voiceOutput", "maybe").unwrap_err();
+    let err = change(&json!({ "key": "voiceOutput", "value": "maybe" })).unwrap_err();
     assert!(
         err.starts_with("voiceOutput takes true or false: "),
         "{err}"

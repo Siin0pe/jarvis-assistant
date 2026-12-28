@@ -9,6 +9,7 @@
 //! (ADR-0125).
 
 use async_trait::async_trait;
+use jarvis_protocol_derive::WireName;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -30,8 +31,11 @@ pub enum GpuBackend {
 /// machine that has no such card is served as by
 /// [`Automatic`](Self::Automatic), so a card removed never leaves Jarvis
 /// without its model.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[derive(
+    Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize, TS, WireName,
+)]
 #[serde(rename_all = "camelCase")]
+#[wire_name(all = "ALL")]
 #[ts(export)]
 pub enum GraphicsChoice {
     /// The dedicated card with the most memory, CUDA first for equal ones;

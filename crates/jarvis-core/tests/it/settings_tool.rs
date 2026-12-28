@@ -163,50 +163,36 @@ async fn the_minimal_view_asked_for_changes_at_once_and_shows_the_window() {
 }
 
 #[tokio::test]
-async fn a_view_asked_for_as_a_display_mode_opens_and_keeps_the_mode() {
+async fn a_display_mode_that_is_not_a_mode_is_refused_with_the_allowed_values() {
     let mut s = setup(
         vec![
-            set("displayMode", "\"windowed\""),
             set("displayMode", "\"orb\""),
             set("displayMode", "\"maximized\""),
-            set("displayMode", "\"fullscreen\""),
-            set("displayMode", "\"maximized\""),
-            says(&["Voilà."]),
+            says(&["Impossible."]),
         ],
         settings(),
         "",
     )
     .await;
-    let seen = run(&mut s, "redeviens tout petit").await;
+    let before = s.orchestrator.settings();
+    let seen = run(&mut s, "passe en mode orbe").await;
 
-    // Two changes of the mode, none by a view.
-    assert_eq!(
-        displayed(&seen),
-        [
-            Ok(DisplayMode::Windowed),
-            Err(HudView::Fullscreen),
-            Err(HudView::Orb),
-            Err(HudView::Fullscreen),
-            Ok(DisplayMode::Fullscreen),
-            Err(HudView::Fullscreen),
-            Err(HudView::Fullscreen),
-        ]
-    );
-    assert_eq!(
-        s.orchestrator.settings().display.mode,
-        DisplayMode::Fullscreen
-    );
-    assert_eq!(notices(&seen).len(), 2, "{seen:?}");
+    assert!(!asked(&seen), "{seen:?}");
+    assert!(notices(&seen).is_empty(), "{seen:?}");
+    assert_eq!(s.orchestrator.settings(), before);
     let results = results(&s.model);
-    assert_eq!(
-        results[1],
-        "The orb is shown, the large window closed. displayMode stays \"windowed\"."
-    );
-    assert!(
-        results[2].contains("in windowed mode, not full screen"),
-        "{results:?}"
-    );
-    assert!(results[4].contains("in full screen."), "{results:?}");
+    assert_eq!(results.len(), 2, "{results:?}");
+    for result in &results {
+        assert!(
+            result.contains(
+                "displayMode takes \"fullscreen\", \"borderless\" or \"windowed\" \
+                 (borderless keeps the task bar visible)"
+            ),
+            "{result}"
+        );
+    }
+    assert!(results[0].contains("orb"), "{results:?}");
+    assert!(results[1].contains("maximized"), "{results:?}");
 }
 
 #[tokio::test]
@@ -252,27 +238,32 @@ async fn cutting_the_voice_goes_the_way_voice_output_does() {
 }
 
 #[tokio::test]
-async fn a_switch_written_on_or_off_is_applied_as_true_or_false() {
+async fn words_for_a_switch_are_refused_with_its_two_values() {
     let mut s = setup(
         vec![
             set("voiceOutput", "\"off\""),
             set("thinking", "\"on\""),
-            says(&["Voilà."]),
+            says(&["Impossible."]),
         ],
         settings(),
         "",
     )
     .await;
-    run(&mut s, "Coupe ta voix et réfléchis").await;
+    let before = s.orchestrator.settings();
+    let seen = run(&mut s, "Coupe ta voix et réfléchis").await;
 
-    assert!(!s.orchestrator.voice_output());
-    assert!(s.orchestrator.settings().thinking);
-    assert_eq!(
-        results(&s.model)[..2],
-        [
-            "voiceOutput was true, now false",
-            "thinking was false, now true",
-        ]
+    assert!(!asked(&seen), "{seen:?}");
+    assert!(notices(&seen).is_empty(), "{seen:?}");
+    assert_eq!(s.orchestrator.settings(), before);
+    let results = results(&s.model);
+    assert_eq!(results.len(), 2, "{results:?}");
+    assert!(
+        results[0].contains("voiceOutput takes true or false"),
+        "{results:?}"
+    );
+    assert!(
+        results[1].contains("thinking takes true or false"),
+        "{results:?}"
     );
 }
 
@@ -423,6 +414,11 @@ async fn the_model_reads_the_settings_without_the_permissions() {
     assert!(!asked(&seen), "{seen:?}");
     let read: serde_json::Value = serde_json::from_str(&results(&s.model)[0]).unwrap();
     assert_eq!(read["settings"]["theme"]["value"], "dark");
+    assert_eq!(read["settings"]["theme"]["takes"], "\"dark\" or \"light\"");
+    assert_eq!(
+        read["settings"]["displayMode"]["takes"],
+        "\"fullscreen\", \"borderless\" or \"windowed\" (borderless keeps the task bar visible)"
+    );
     assert_eq!(read["settings"]["autoPauseMs"]["value"], 60_000);
     assert_eq!(read["settings"]["memory"]["needsUserApproval"], true);
     assert_eq!(read["settings"]["followUpMs"]["needsUserApproval"], true);

@@ -1,6 +1,7 @@
 //! The context size the user chooses (« Contexte »): how many tokens of
 //! conversation and documents the model holds at once.
 
+use jarvis_protocol_derive::WireName;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -8,7 +9,10 @@ use crate::model::{CATALOGUE_CONTEXT, LARGE_CONTEXT};
 
 /// The context the model is launched with (« Contexte »). It applies to the
 /// models of the catalogue; another profile keeps its own `ctxSize`.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[derive(
+    Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize, TS, WireName,
+)]
+#[wire_name(all = "ALL")]
 #[ts(export)]
 pub enum ContextSize {
     /// 128k when the model and its context fit the graphics card, else 32k.

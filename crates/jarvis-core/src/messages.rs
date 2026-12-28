@@ -225,12 +225,6 @@ messages! {
     cell_unchanged() => "cell-unchanged";
     cell_empty() => "cell-empty";
     step_set_setting(name: &str, value: &str) => "step-set-setting";
-    show_orb() => "show-orb";
-    show_large_window() => "show-large-window";
-    show_orb_step() => "show-orb-step";
-    show_large_window_step() => "show-large-window-step";
-    shown_orb() => "shown-orb";
-    shown_large_window() => "shown-large-window";
     value_on() => "value-on";
     value_off() => "value-off";
     value_none() => "value-none";
@@ -257,7 +251,6 @@ messages! {
     value_standard() => "value-standard";
     question_with_before(name: &str, after: &str, before: &str) => "question-with-before";
     question_setting(name: &str, after: &str) => "question-setting";
-    display_asked(shown: &str) => "display-asked";
     setting_in_place(name: &str, after: &str) => "setting-in-place";
     setting_asked(name: &str, after: &str) => "setting-asked";
     decimal_number(whole: &str, fraction: &str) => "decimal-number";

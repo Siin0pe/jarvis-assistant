@@ -138,16 +138,10 @@ fn each_core_tool_that_changes_something_words_its_receipt() {
             json!({ "key": "language", "value": "en" }),
             "Réglage en place, langue des réponses : anglais",
         ),
-        // A view opened, not a mode set (ADR-0136).
         (
             "settings.set",
-            json!({ "key": "displayMode", "value": "orb" }),
-            "Affichage demandé : l'orbe",
-        ),
-        (
-            "settings.set",
-            json!({ "key": "displayMode", "value": "maximized" }),
-            "Affichage demandé : la grande fenêtre",
+            json!({ "key": "displayMode", "value": "borderless" }),
+            "Réglage en place, mode d'affichage : plein écran fenêtré",
         ),
     ] {
         let mut asked = call(CORE_PLUGIN, tool);

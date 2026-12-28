@@ -2,6 +2,7 @@
 //! ([`UpdateState`]) and the port the core drives it through ([`Updater`]).
 
 use async_trait::async_trait;
+use jarvis_protocol_derive::WireName;
 use serde::{Deserialize, Serialize};
 use tokio_util::sync::CancellationToken;
 use ts_rs::TS;
@@ -9,8 +10,9 @@ use ts_rs::TS;
 /// Which releases a build follows. The build's channel is compiled
 /// in from the release tag (`JARVIS_UPDATE_CHANNEL`), and the user may change
 /// it in the settings. A beta build also receives the stable releases.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS, WireName)]
 #[serde(rename_all = "snake_case")]
+#[wire_name(all = "ALL")]
 #[ts(export)]
 pub enum UpdateChannel {
     /// Stable releases only: the `latest.json` of the release GitHub marks

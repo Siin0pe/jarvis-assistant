@@ -1,6 +1,7 @@
 //! The HUD's theme (`theme.select`, `theme.changed`): a plugin's colors
 //! over the Jarvis ones, and dark or light.
 
+use jarvis_protocol_derive::WireName;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -8,9 +9,22 @@ use crate::ids::PluginId;
 
 /// Dark or light: which of the HUD's two sets of colors applies.
 #[derive(
-    Debug, Clone, Copy, Default, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize, TS,
+    Debug,
+    Clone,
+    Copy,
+    Default,
+    PartialEq,
+    Eq,
+    Hash,
+    PartialOrd,
+    Ord,
+    Serialize,
+    Deserialize,
+    TS,
+    WireName,
 )]
 #[serde(rename_all = "snake_case")]
+#[wire_name(all = "ALL")]
 #[ts(export)]
 pub enum Appearance {
     /// The mockups' colors, the default.

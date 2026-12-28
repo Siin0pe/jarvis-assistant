@@ -101,7 +101,7 @@ class Handler(BaseHTTPRequestHandler):
                         "index": 0,
                         "id": "call_0",
                         "type": "function",
-                        "function": {"name": "ui.show", "arguments": '{"view":"fullscreen"}'},
+                        "function": {"name": "ui.show", "arguments": '{"view":"large"}'},
                     }
                 ]
             }
