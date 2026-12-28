@@ -3621,7 +3621,7 @@ dependencies = [
  "serde",
  "serde_json",
  "strsim",
- "syn 2.0.119",
+ "syn 3.0.10",
  "text2num",
  "thiserror 2.0.21",
  "tokio",
@@ -3639,7 +3639,7 @@ dependencies = [
  "quote",
  "serde",
  "serde_json",
- "syn 2.0.119",
+ "syn 3.0.10",
 ]
 
 [[package]]
