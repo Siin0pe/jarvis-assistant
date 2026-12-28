@@ -116,7 +116,8 @@ impl Child {
 
     /// Runs `program` to its end and returns the first `limit` bytes of each
     /// of its outputs; what comes past them is read and dropped. Its standard
-    /// input is closed at once.
+    /// input is closed at once. What it started is killed when it exits, as
+    /// [`Child::wait`] does, so an output it left open does not block.
     ///
     /// Cancel safe: a run the caller stops waiting for is killed.
     ///
@@ -129,7 +130,10 @@ impl Child {
         drop(child.take_stdin());
         let stdout = child.take_stdout();
         let stderr = child.process.stderr().take();
-        let read = tokio::try_join!(
+        // The exit is awaited while the outputs are read: a process the program
+        // started holds them open until the exit kills it.
+        let (status, stdout, stderr) = tokio::try_join!(
+            child.reap(),
             async {
                 match stdout {
                     Some(stdout) => read_start(stdout, limit).await,
@@ -142,10 +146,9 @@ impl Child {
                     None => Ok(String::new()),
                 }
             },
-        );
-        let (stdout, stderr) = read?;
+        )?;
         Ok(Output {
-            status: child.reap().await?,
+            status,
             stdout,
             stderr,
         })
@@ -237,13 +240,14 @@ impl Child {
         self.reap().await.map(drop)
     }
 
-    /// Waits until the process exits. On Unix, then kills what is left of
-    /// its group, once, before anything else can await.
+    /// Waits until the process exits and what it started is killed: by the
+    /// system's wait on Windows, and on Unix by killing what is left of its
+    /// group, once, before anything else can await.
     ///
-    /// Cancel safe, as the child's wait: tokio's `Child::wait` is, and
-    /// `process-wrap`'s job wait lets go of the job when dropped.
+    /// Cancel safe: tokio's `Child::wait` is, and `process-wrap`'s job wait
+    /// lets go of the job when dropped.
     async fn reap(&mut self) -> io::Result<ExitStatus> {
-        let status = self.process.wait().await;
+        let status = Current::wait(self.process.as_mut()).await;
         self.group.after_exit(self.process.as_mut());
         status
     }
