@@ -3,8 +3,9 @@
 //! (`upcoming`) to the core.
 
 use jarvis_protocol::{
-    NoticeSender, PLUGIN_NOTICE_CLEAR_METHOD, PLUGIN_NOTICE_METHOD, PLUGIN_UPCOMING_METHOD,
-    PluginId, PluginNotice, PluginNoticeClear, PluginNoticeMessage, PluginUpcoming,
+    NoticeLevel, NoticeSender, PLUGIN_NOTICE_CLEAR_METHOD, PLUGIN_NOTICE_METHOD,
+    PLUGIN_UPCOMING_METHOD, PluginId, PluginNotice, PluginNoticeClear, PluginNoticeMessage,
+    PluginUpcoming,
 };
 use rmcp::ClientHandler;
 use rmcp::model::CustomNotification;
@@ -57,6 +58,14 @@ impl Notices {
                 return;
             }
         };
+        if matches!(
+            &message,
+            PluginNoticeMessage::Show(notice) if notice.level == NoticeLevel::Error
+        ) {
+            // Neither the notice's text nor its tag is logged: either may hold
+            // user content (AGENTS.md, « Safe »).
+            tracing::warn!(plugin_id = %self.plugin_id, "plugin reported an error notice");
+        }
         // A copy: each message owns its id.
         match self.sender.try_send((self.plugin_id.clone(), message)) {
             Ok(()) => {}
@@ -82,12 +91,58 @@ impl ClientHandler for Notices {
 
 #[cfg(test)]
 mod tests {
-    use jarvis_protocol::NoticeLevel;
+    use std::fmt::Write as _;
+    use std::sync::{Arc, LazyLock};
+
+    use parking_lot::Mutex;
     use serde_json::json;
     use tokio::sync::mpsc;
     use tokio::sync::mpsc::error::TryRecvError;
+    use tracing::field::{Field, Visit};
+    use tracing::subscriber::NoSubscriber;
+    use tracing::{Dispatch, Event, Level, Metadata, Subscriber, span};
 
     use super::*;
+
+    /// Keeps a second subscriber alive so another test's thread cannot cache
+    /// a callsite as unwanted (tracing-core 0.1.36).
+    static SECOND_DISPATCH: LazyLock<Dispatch> =
+        LazyLock::new(|| Dispatch::new(NoSubscriber::new()));
+
+    #[derive(Clone, Default)]
+    struct RecordedLogs(Arc<Mutex<Vec<(Level, String)>>>);
+
+    struct Fields(String);
+
+    impl Visit for Fields {
+        fn record_debug(&mut self, field: &Field, value: &dyn std::fmt::Debug) {
+            write!(self.0, "{}={value:?} ", field.name()).unwrap();
+        }
+    }
+
+    impl Subscriber for RecordedLogs {
+        fn enabled(&self, _metadata: &Metadata<'_>) -> bool {
+            true
+        }
+
+        fn new_span(&self, _span: &span::Attributes<'_>) -> span::Id {
+            span::Id::from_u64(1)
+        }
+
+        fn record(&self, _span: &span::Id, _values: &span::Record<'_>) {}
+
+        fn record_follows_from(&self, _span: &span::Id, _follows: &span::Id) {}
+
+        fn event(&self, event: &Event<'_>) {
+            let mut fields = Fields(String::new());
+            event.record(&mut fields);
+            self.0.lock().push((*event.metadata().level(), fields.0));
+        }
+
+        fn enter(&self, _span: &span::Id) {}
+
+        fn exit(&self, _span: &span::Id) {}
+    }
 
     fn notice(text: &str) -> CustomNotification {
         CustomNotification::new(
@@ -157,5 +212,44 @@ mod tests {
         let (_, kept) = received.try_recv().unwrap();
         assert!(matches!(&kept, PluginNoticeMessage::Show(shown) if shown.text.fr == "un"));
         assert_eq!(received.try_recv().unwrap_err(), TryRecvError::Empty);
+    }
+
+    #[test]
+    fn an_error_notice_is_logged_without_its_text_or_tag() {
+        let logs = RecordedLogs::default();
+        let _guard = tracing::subscriber::set_default(logs.clone());
+        LazyLock::force(&SECOND_DISPATCH);
+
+        let (sender, mut received) = mpsc::channel(4);
+        let notices = Notices::new(PluginId::new("jarvis.reminders"), sender);
+        notices.forward(&notice("secret info"));
+        notices.forward(&CustomNotification::new(
+            PLUGIN_NOTICE_METHOD,
+            Some(json!({
+                "level": "error",
+                "text": { "en": "secret reminder text", "fr": "texte secret du rappel" },
+                "spoken": true,
+                "tag": "secret-tag"
+            })),
+        ));
+
+        let _info = received.try_recv().unwrap();
+        let (_, error) = received.try_recv().unwrap();
+        assert!(
+            matches!(&error, PluginNoticeMessage::Show(shown) if shown.level == NoticeLevel::Error),
+            "{error:?}"
+        );
+
+        let warnings: Vec<String> = logs
+            .0
+            .lock()
+            .iter()
+            .filter(|(level, _)| *level == Level::WARN)
+            .map(|(_, line)| line.clone())
+            .collect();
+        assert_eq!(warnings.len(), 1, "{warnings:?}");
+        assert!(warnings[0].contains("jarvis.reminders"), "{}", warnings[0]);
+        assert!(!warnings[0].contains("secret"), "{}", warnings[0]);
+        assert!(!warnings[0].contains("texte"), "{}", warnings[0]);
     }
 }
