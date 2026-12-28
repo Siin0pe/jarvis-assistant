@@ -6,7 +6,7 @@ import { draftOf, settingsRefusal, valuesOf } from "./plugin-settings";
 
 const decl = (key: string, kind: SettingDecl["kind"], required = false, value: SettingDecl["default"] = null): SettingDecl => ({
   key,
-  label: key.toUpperCase(),
+  label: { en: `English ${key}`, fr: key.toUpperCase() },
   kind,
   options: kind === "choice" ? ["a", "b"] : [],
   default: value,
@@ -23,23 +23,29 @@ describe("draftOf", () => {
 
 describe("valuesOf", () => {
   it("sends every value, an empty optional field as null", () => {
-    expect(valuesOf(DECLS, { region: "b", token: "k", count: "", safe: false }, [])).toEqual({
+    expect(valuesOf(DECLS, { region: "b", token: "k", count: "", safe: false }, [], "fr")).toEqual({
       values: { region: "b", token: "k", count: null, safe: false },
     });
   });
 
   it("leaves a kept secret as it is when its field is empty", () => {
-    expect(valuesOf(DECLS, { region: "a", token: "", count: "2,5", safe: true }, ["token"])).toEqual({
+    expect(valuesOf(DECLS, { region: "a", token: "", count: "2,5", safe: true }, ["token"], "fr")).toEqual({
       values: { region: "a", count: 2.5, safe: true },
     });
   });
 
   it("says which field is missing or not a number", () => {
-    expect(valuesOf(DECLS, { region: "a", token: "", count: "", safe: true }, [])).toEqual({
+    expect(valuesOf(DECLS, { region: "a", token: "", count: "", safe: true }, [], "fr")).toEqual({
       problem: "TOKEN : obligatoire.",
     });
-    expect(valuesOf(DECLS, { region: "a", token: "k", count: "dix", safe: true }, [])).toEqual({
+    expect(valuesOf(DECLS, { region: "a", token: "k", count: "dix", safe: true }, [], "fr")).toEqual({
       problem: "COUNT : écris un nombre.",
+    });
+  });
+
+  it("names a field in the settings' language", () => {
+    expect(valuesOf(DECLS, { region: "a", token: "", count: "", safe: true }, [], "en")).toEqual({
+      problem: "English token : obligatoire.",
     });
   });
 });

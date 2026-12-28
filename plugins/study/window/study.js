@@ -54,7 +54,7 @@ export function parseDue(text) {
   return cards;
 }
 
-/** @type {{ fr: Words, en: Words }} */
+/** @type {Record<string, Words>} */
 const WORDS = {
   fr: {
     decks: "Lister les paquets de révision",
@@ -126,5 +126,5 @@ const WORDS = {
  * @returns {Words}
  */
 export function words(lang) {
-  return lang === "en" ? WORDS.en : WORDS.fr;
+  return WORDS[lang] ?? WORDS.fr;
 }
