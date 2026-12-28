@@ -12,7 +12,7 @@ Gmail is reached through its connection, whose sending is asked each time ([ADR-
 ## Decision
 
 1. **The plugin comes back reduced**: `mail.list`, `mail.thread` and `mail.send`. No tool changes the mailbox: the port only reads (`LIST`, `EXAMINE`, `SEARCH`, `FETCH` with `BODY.PEEK`). It keeps no file. Points 1, 2 and 9 of ADR-0085 hold (IMAP over implicit TLS, SASL, the account as the plugin's settings), with `imap-proto` and `lettre`.
-2. **An address and a password are enough for a closed table of providers** (Gmail, Free, Orange and Wanadoo), each with the servers its own documentation gives, ports 993 and 465, the SMTP server only with its IMAP one. For any other domain the user types the servers: none is guessed from the domain, so a password never goes to a server nobody named.
+2. **Without a typed server, a tool call asks Thunderbird's autoconfig database over HTTPS by the address's domain alone**: at most 2 MiB are read, no redirect is followed, and only ASCII host names are accepted. The servers shown are only those the plugin can use with a password: password login, IMAP over implicit TLS, and SMTP over TLS or STARTTLS. The user enters them in « Fonctions »; nothing found is used or saved, so a password never goes to a server the user did not enter. When the database answers nothing usable, or the database cannot be reached, no server is proposed and the message still asks the user to type them. The SMTP server is never taken from the database when the user typed the IMAP server.
 3. **A mail sent is asked each time**, on a card that shows it whole: `send_mail` is `this_time_only`, for a plugin as for a connection, and « Toujours » no longer covers it.
 4. **The guards of a connection that sends hold for the plugin**: a recipient or a copy whose address nothing of the conversation gives is refused before the card, and « mail envoyé » is backed only by a send that was done, or by a reading that may report one.
 5. **A mail that may have left is not said unsent.** The login is tried on a connection of its own, so a failure there sends nothing; once the mail is given to the server, anything but its refusal says it may have been sent, and nothing is sent again.
@@ -27,12 +27,13 @@ Gmail is reached through its connection, whose sending is asked each time ([ADR-
 - Each send logs in twice.
 - A server whose response nests parentheses without end can stop the plugin's process (`imap-proto` recurses); the host restarts it.
 - « Fonctions » still offers « Toujours » on `mail.send`, as it does on a setting asked each time: it changes nothing.
-- The plugin is off by default and shipped by the installers. It reaches no real mailbox in CI: the providers are tried at recette.
+- The plugin is off by default and shipped by the installers. It reaches no real mailbox in CI: the mail servers are tried at recette.
+- The address's domain, sometimes a personal one, is sent to Mozilla's autoconfig service when a tool needs a server the settings lack.
+- A user who had set only their address and password (Gmail, Free, Orange) must type the IMAP and SMTP servers after the update.
+- The database gives a local-part identifier for some domains (Free, for example), where the plugin used to send the whole address; the `username` setting keeps its default of the whole address.
 
 ## Sources
 
-- Gmail: <https://developers.google.com/workspace/gmail/imap/imap-smtp>, <https://support.google.com/accounts/answer/185833>.
-- Free: <https://assistance.free.fr/articles/609>.
-- Orange: <https://assistance.orange.fr/ordinateurs-peripheriques/installer-et-utiliser/l-utilisation-du-mail-et-services-associes/mail-orange/parametrer-la-boite-mail/mail-orange-comment-acceder-a-sa-boite-mail-orange-depuis-une-application-ou-un-logiciel-de-messagerie-non-fourni-par-orange_434630-964290>.
+- Thunderbird's autoconfig base: <https://autoconfig.thunderbird.net/v1.1/>, served from <https://github.com/thunderbird/autoconfig> (MPL-2.0).
 - RFC 8314 (implicit TLS, ports 993 and 465), RFC 5321 section 4.5.4.2 (a mail given and not acknowledged may be delivered).
 - `lettre` 0.11: the asynchronous transport's `timeout` bounds the connection only.

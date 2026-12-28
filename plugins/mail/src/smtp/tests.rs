@@ -272,6 +272,7 @@ async fn a_wrong_password_is_a_login_error_and_sends_nothing() {
     for password in ["wrong", "account-password"] {
         let error = outbox(port, password).send(&reply()).await.unwrap_err();
         assert!(matches!(error, MailError::Login), "{password}: {error:?}");
+        assert!(error.to_string().contains("app password"), "{error}");
     }
     assert!(
         !log.lock()

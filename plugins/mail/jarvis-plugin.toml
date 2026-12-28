@@ -1,5 +1,5 @@
 # Jarvis's mail plugin (spec §6.4.2, EF-20): reads an IMAP mailbox over
-# implicit TLS and sends a mail over SMTP, for the providers that take an
+# implicit TLS and sends a mail over SMTP, for the accounts that take an
 # address and a password (ADR-0162). It has no tool that changes the mailbox,
 # and reading marks no mail as read. Each mail sent is asked on a card that
 # shows it whole (`send_mail`), whatever the tool's permission. The mails it
@@ -9,8 +9,8 @@
 [plugin]
 id = "jarvis.mail"
 name = "Mail"
-description = "Lit la boîte mail de ton fournisseur (Free, Orange, OVH…) avec ton adresse et ton mot de passe, et envoie un mail après ton accord sur chaque envoi."
-version = "0.1.2"
+description = "Lit ta boîte mail avec ton adresse et ton mot de passe, et envoie un mail après ton accord sur chaque envoi."
+version = "0.1.3"
 api = "1"
 icon = "pen"
 # The user turns it on once the account is set: it reaches a mail server.
@@ -34,7 +34,7 @@ required = true
 
 [[settings]]
 key = "password"
-label = "Mot de passe (Gmail et Orange : un mot de passe d'application)"
+label = "Mot de passe (parfois un mot de passe d'application)"
 kind = "secret"
 required = true
 
@@ -45,7 +45,7 @@ kind = "text"
 
 [[settings]]
 key = "host"
-label = "Serveur IMAP (inutile pour Free, Orange et Gmail)"
+label = "Serveur IMAP"
 kind = "text"
 
 [[settings]]
