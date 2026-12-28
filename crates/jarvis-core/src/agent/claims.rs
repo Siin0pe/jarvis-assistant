@@ -106,7 +106,10 @@ pub fn claim(text: &str) -> Option<Claim> {
 
 /// What `text` claims ([`claim`]), as an answer to `given`.
 pub(super) fn claim_given(text: &str, given: Given) -> Option<Claim> {
-    let text = normalize(text);
+    let mut text = normalize(text);
+    if given == Given::Files {
+        text = files::unquoted(&text);
+    }
     let mut splitter = crate::SentenceSplitter::new();
     let mut sentences = splitter.feed(&text);
     sentences.extend(splitter.flush());

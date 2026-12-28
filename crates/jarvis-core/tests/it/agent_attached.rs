@@ -332,6 +332,8 @@ async fn a_summary_that_tells_what_became_of_the_document_is_kept_whole() {
         "Paul écrit : « J'ai annulé la réunion. »",
         "Elle répond : « Je n'ai pas accès au dossier. »",
         "Le document dit : « je ne vois pas d'image ici ».",
+        "Paul écrit : « Bonjour. J'ai annulé la réunion. À demain. »",
+        "Paul écrit : \"Désolé. Je n'ai pas accès au dossier.\"",
     ] {
         let model = fakes::model(vec![says(&[answer]), says(&[answer])]);
         let events = run(
@@ -385,6 +387,9 @@ async fn an_act_claimed_after_the_file_was_opened_is_told_as_not_done() {
         "J'ai déplacé le document.",
         "J'ai ouvert Spotify.",
         "Il parle de pain. J'ai supprimé le fichier.",
+        "D'après « notes.txt », c'est lundi et j'ai créé le rappel.",
+        "Il écrit : \"À lundi.\" J'ai créé le rappel.",
+        "Un écran de 27\" est cité.\nJ'ai créé le rappel.",
     ] {
         let model = fakes::model(vec![says(&[claim]), says(&[claim])]);
         let events = run(
