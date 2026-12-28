@@ -63,7 +63,7 @@ impl Notices {
             PluginNoticeMessage::Show(notice) if notice.level == NoticeLevel::Error
         ) {
             // Neither the notice's text nor its tag is logged: either may hold
-            // user content (AGENTS.md, « Safe »).
+            // user content (docs/rules/security.md, « Never log secrets, tokens, or file and mail contents »).
             tracing::warn!(plugin_id = %self.plugin_id, "plugin reported an error notice");
         }
         // A copy: each message owns its id.

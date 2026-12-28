@@ -1,6 +1,6 @@
 # AGENTS.md: crates/jarvis-bench/
 
-Rules for work on the bench: measures of the voice chain and its engines. The root [AGENTS.md](../../AGENTS.md) and the theme files of [docs/rules/](../../docs/rules/README.md) apply as well.
+Rules for work on the bench: measures of the voice chain and its engines. The root [AGENTS.md](../../AGENTS.md) and the theme files of [docs/rules/](../../docs/rules/) apply as well.
 
 - **A bench measure is an emission's time after the engine's call returns**, on an injected clock: stamped ahead of the call, a delay leaves out the engine's own time. `ManualClock` and the fake engine's simulated cost make the delays and the real-time factor of a test exact.
 - **Pad a scene's end before a streaming recognizer finishes it**: `StreamingTransducer::finish` feeds no padding after the audio, so the recognizer never decodes the last chunk of a scene and the word error rate reads high; 2 s of silence after each scene covers it ([docs/research/echo-bench.md](../../docs/research/echo-bench.md)).

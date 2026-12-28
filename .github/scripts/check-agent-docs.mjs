@@ -1,8 +1,11 @@
 // Keeps the files that agents read short, paired and free of duplicates
-// (AGENTS.md, « Where the rules are »; ADR-0075):
+// (AGENTS.md, « Where the rules are »; ADR-0170):
 //
-// - the root `AGENTS.md` stays under `ROOT_MAX_LINES` lines: it is loaded in
-//   every session, so each line there costs on every task;
+// - every rule file stays within its byte ceiling in `MAX_BYTES`, which is
+//   set at the file's size and only goes down, and the root `AGENTS.md` stays
+//   under `ROOT_MAX_LINES` lines: it is loaded in every session;
+// - the root and its parent folders' `AGENTS.md` files plus a folder's own
+//   file stay within `CHAIN_MAX_BYTES`, Codex's document limit;
 // - every `AGENTS.md` below the root has, beside it, a `CLAUDE.md` that holds
 //   `@AGENTS.md` and nothing else, so Claude Code reads the same rules;
 // - no rule is written twice: a rule is a bullet that opens with a bold title,
@@ -26,6 +29,34 @@ import { readNpmManifests } from "./support/npm-workspaces.mjs";
 
 /** The most lines the root `AGENTS.md` may have. */
 export const ROOT_MAX_LINES = 200;
+
+/** The most bytes an `AGENTS.md` chain (root, parent folders, the file) may weigh. */
+export const CHAIN_MAX_BYTES = 32 * 1024;
+
+/**
+ * The most bytes each rule file may weigh (ADR-0170): each ceiling is set to
+ * the file's size and lowered as the file shrinks, never raised.
+ */
+export const MAX_BYTES = new Map([
+  ["AGENTS.md", 10196],
+  ["crates/jarvis-bench/AGENTS.md", 2401],
+  ["crates/jarvis-core/AGENTS.md", 10713],
+  ["crates/jarvis-model/AGENTS.md", 573],
+  ["crates/jarvis-models/AGENTS.md", 1111],
+  ["crates/jarvis-process/AGENTS.md", 3828],
+  ["crates/jarvis-shell/AGENTS.md", 22560],
+  ["crates/jarvis-storage/AGENTS.md", 2074],
+  ["crates/jarvis-voice/AGENTS.md", 9903],
+  ["plugins/AGENTS.md", 6310],
+  ["docs/rules/agent-work.md", 3955],
+  ["docs/rules/build-and-docs.md", 17057],
+  ["docs/rules/code.md", 21867],
+  ["docs/rules/concurrency.md", 9671],
+  ["docs/rules/data-and-config.md", 4649],
+  ["docs/rules/numbers.md", 41647],
+  ["docs/rules/security.md", 8515],
+  ["docs/rules/tests.md", 10804],
+]);
 
 /** A bullet without a bold title this long, found twice, is a copied rule. */
 export const MIN_COPY = 40;
@@ -57,6 +88,50 @@ export function rootProblems(text, max = ROOT_MAX_LINES) {
   return lines < max ? [] : [`AGENTS.md: ${lines} lines, it must stay under ${max}: move rules into a zone or theme file`];
 }
 
+/** What is wrong with the rule files `files` against their byte ceilings `maxBytes`. */
+export function budgetProblems(files, maxBytes = MAX_BYTES) {
+  const found = [];
+  for (const [path, text] of files) {
+    if (!isRuleFile(path)) continue;
+    const limit = maxBytes.get(path);
+    if (limit === undefined) {
+      found.push(`${path}: no byte ceiling in MAX_BYTES: add one no larger than its size`);
+      continue;
+    }
+    const size = Buffer.byteLength(text, "utf8");
+    if (size > limit) found.push(`${path}: ${size} bytes, past its ceiling of ${limit}: shorten it`);
+  }
+  for (const path of maxBytes.keys()) {
+    if (!files.has(path) || !isRuleFile(path)) {
+      found.push(`${path}: listed in MAX_BYTES but no rule file: remove the entry`);
+    }
+  }
+  return found;
+}
+
+/**
+ * What is wrong with the byte size of each `AGENTS.md` chain: the root, the
+ * `AGENTS.md` of each parent folder and the file itself. `files` maps a path
+ * to its text.
+ */
+export function chainProblems(files, max = CHAIN_MAX_BYTES) {
+  const found = [];
+  for (const [path, text] of files) {
+    if (path !== "AGENTS.md" && !path.endsWith("/AGENTS.md")) continue;
+    const chain = [];
+    const parts = path.split("/");
+    for (let count = 1; count <= parts.length; count += 1) {
+      const candidate = count === 1 ? "AGENTS.md" : [...parts.slice(0, count - 1), "AGENTS.md"].join("/");
+      if (files.has(candidate)) chain.push(candidate);
+    }
+    const bytes = chain.reduce((sum, file) => sum + Buffer.byteLength(files.get(file), "utf8"), 0);
+    if (bytes > max) {
+      found.push(`${path}: its chain (${chain.join(", ")}) weighs ${bytes} bytes, past ${max}: split or shorten it`);
+    }
+  }
+  return found;
+}
+
 /** What is wrong with the pairing of `AGENTS.md` and `CLAUDE.md` files. `files` maps a path to its text. */
 export function pairingProblems(files) {
   const found = [];
@@ -82,7 +157,7 @@ export function duplicateProblems(files) {
   const places = new Map();
   const add = (key, place) => places.set(key, [...(places.get(key) ?? []), place]);
   for (const [path, text] of files) {
-    if (!isRuleFile(path) || path === "docs/rules/README.md") continue;
+    if (!isRuleFile(path)) continue;
     let fenced = false;
     text.split("\n").forEach((line, index) => {
       if (line.startsWith("```")) fenced = !fenced;
@@ -399,6 +474,8 @@ function main() {
   const npmPackages = loadNpmPackages();
   const found = [
     ...rootProblems(files.get("AGENTS.md")),
+    ...budgetProblems(files),
+    ...chainProblems(files),
     ...pairingProblems(files),
     ...duplicateProblems(files),
     ...commandProblems(files.get("AGENTS.md"), { exists, npmPackages, allFiles: all }),
@@ -418,7 +495,10 @@ function main() {
     process.exit(1);
   }
   const rules = [...files].filter(([path]) => isRuleFile(path)).length;
-  console.log(`${rules} rule files, the root under ${ROOT_MAX_LINES} lines, every AGENTS.md paired, no rule twice`);
+  console.log(
+    `${rules} rule files, the root under ${ROOT_MAX_LINES} lines, every rule file under its byte ceiling, ` +
+      `every AGENTS.md chain under ${CHAIN_MAX_BYTES} bytes, paired, no rule twice`,
+  );
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

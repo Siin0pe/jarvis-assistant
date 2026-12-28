@@ -1,6 +1,6 @@
 # AGENTS.md: crates/jarvis-storage/
 
-Rules for work on storage: SQLite, FTS5, listing and the files of the configuration. The root [AGENTS.md](../../AGENTS.md) and the theme files of [docs/rules/](../../docs/rules/README.md) apply as well.
+Rules for work on storage: SQLite, FTS5, listing and the files of the configuration. The root [AGENTS.md](../../AGENTS.md) and the theme files of [docs/rules/](../../docs/rules/) apply as well.
 
 - **Point an FTS5 index at a key `VACUUM` keeps, or copy the content, and delete from it by a key it indexes**: an external-content FTS5 table follows its table's rowid, and `VACUUM` may renumber the rowids of a table whose key is not an `INTEGER PRIMARY KEY`, such as `memory_items`' text id, so `memory_search` holds its own copy. An `UNINDEXED` FTS5 column is not a key: a delete by it scans the whole index, once per row in a trigger, which makes a clear quadratic; `forget` and `clear` delete from both tables in one transaction. Never write `INSERT OR REPLACE` into such a table: the row it deletes fires no delete trigger unless `recursive_triggers` is on (sqlite.org/lang_conflict.html).
 - **Page with a cursor on a unique key, in the listing order**: a cursor on a timestamp alone skips the rows that share the last one's millisecond. `history.list` pages after an (`updatedAtMs`, `sessionId`) pair, compared as `ORDER BY updated_at_ms DESC, id` sorts. Its doc says what storage searches: the first request's preview, not every request and answer.
