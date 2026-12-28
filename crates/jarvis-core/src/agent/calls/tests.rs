@@ -93,6 +93,7 @@ fn writes_results_for_the_model() {
         ],
         outcome: ToolOutcome::Done,
         undo: None,
+        receipt: None,
         awaits: None,
         answer: None,
     };

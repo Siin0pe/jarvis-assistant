@@ -81,6 +81,7 @@ fn request(script: Script, n: usize, said: &str, view: HudView, answer: &str) ->
                     content: text("Shown."),
                     outcome: ToolOutcome::Done,
                     undo: None,
+                    receipt: None,
                     awaits: None,
                     answer: None,
                 },

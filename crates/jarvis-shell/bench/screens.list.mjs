@@ -363,6 +363,14 @@ export default [
     tickets: ["JAR-143"],
   },
   {
+    name: "fullscreen-receipt",
+    title: "Plein écran : le reçu d'une action, sous la réponse (?demo=fullscreen&fixture=permission_ask)",
+    demo: "fullscreen",
+    query: { fixture: "permission_ask" },
+    t: 20000,
+    tickets: ["JAR-518"],
+  },
+  {
     // The request being spoken, before its turn starts.
     name: "fullscreen-live-transcript",
     title: "Plein écran : la demande en cours pendant la phrase (?demo=fullscreen&fixture=live_transcript)",

@@ -23,8 +23,8 @@ page = "window/index.html"
 mcp = [{ name = "mail_templates", bin = "jarvis-mail-templates" }]
 tools = [
   { name = "mail_templates.list", label = { en = "List the mail templates", fr = "Lister les modèles de mails" }, access = "reads", summary = { en = "List the mail templates", fr = "Lister les modèles de mails" } },
-  { name = "mail_templates.add", label = { en = "Add a mail template", fr = "Ajouter un modèle de mail" }, summary = { en = 'Add the mail template "{/name}"', fr = "Ajouter le modèle de mail « {/name} »" } },
-  { name = "mail_templates.update", label = { en = "Change a mail template", fr = "Modifier un modèle de mail" }, summary = { en = 'Change the mail template "{/name}"', fr = "Modifier le modèle de mail « {/name} »" } },
-  { name = "mail_templates.remove", confirm = "delete_data", label = { en = "Remove a mail template", fr = "Retirer un modèle de mail" }, summary = { en = 'Remove the mail template "{/name}"', fr = "Retirer le modèle de mail « {/name} »" } },
+  { name = "mail_templates.add", label = { en = "Add a mail template", fr = "Ajouter un modèle de mail" }, summary = { en = 'Add the mail template "{/name}"', fr = "Ajouter le modèle de mail « {/name} »" }, receipt = { en = "Mail template added: “{/name}”", fr = "Modèle de mail ajouté : « {/name} »" } },
+  { name = "mail_templates.update", label = { en = "Change a mail template", fr = "Modifier un modèle de mail" }, summary = { en = 'Change the mail template "{/name}"', fr = "Modifier le modèle de mail « {/name} »" }, receipt = { en = "Mail template changed: “{/name}”", fr = "Modèle de mail modifié : « {/name} »" } },
+  { name = "mail_templates.remove", confirm = "delete_data", label = { en = "Remove a mail template", fr = "Retirer un modèle de mail" }, summary = { en = 'Remove the mail template "{/name}"', fr = "Retirer le modèle de mail « {/name} »" }, receipt = { en = "Mail template removed: “{/name}”", fr = "Modèle de mail retiré : « {/name} »" } },
   { name = "mail_templates.fill", label = { en = "Fill a mail template", fr = "Remplir un modèle de mail" }, access = "reads", summary = { en = 'Fill the mail template "{/name}"', fr = "Remplir le modèle de mail « {/name} »" } },
 ]

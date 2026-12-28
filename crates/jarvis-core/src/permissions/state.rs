@@ -5,10 +5,13 @@ use std::borrow::Cow;
 use std::collections::HashMap;
 use std::path::Path;
 
-use jarvis_protocol::{Lang, PermissionSettings, PluginId, ToolCall, ToolEffect, ToolRules};
+use jarvis_protocol::{
+    Lang, PermissionSettings, PluginId, ToolCall, ToolEffect, ToolOutcome, ToolRules,
+};
 
 use super::assess::{self, FolderKey};
 use super::ports::PathResolver;
+use super::receipt::receipt;
 use super::rules::Rules;
 
 /// What a review reads, as one immutable snapshot: it never sees settings
@@ -22,6 +25,10 @@ pub(super) struct State {
     pub(super) folders: FolderKeys,
     /// The tools of the enabled plugins.
     pub(super) policies: HashMap<(PluginId, String), ToolRules>,
+    /// The tools of the plugins turned off since the start, for their
+    /// receipts alone: a plugin turned off while its card was open still
+    /// tells what was not done.
+    pub(super) left: HashMap<(PluginId, String), ToolRules>,
 }
 
 impl State {
@@ -78,6 +85,23 @@ impl State {
     pub(super) fn slow(&self, call: &ToolCall, lang: Lang) -> Option<String> {
         let policy = self.policy(call)?;
         policy.effect.slow().map(|slow| slow.get(lang).to_owned())
+    }
+
+    /// What the user is told of `call`, ended as `outcome` (ADR-0132): `None`
+    /// for a tool that changes nothing, or that no manifest describes.
+    pub(super) fn receipt(
+        &self,
+        call: &ToolCall,
+        outcome: ToolOutcome,
+        name: Option<&str>,
+        lang: Lang,
+    ) -> Option<String> {
+        let policy = self.policy(call).or_else(|| {
+            self.left
+                .get(&(call.plugin_id.clone(), call.tool.clone()))
+                .map(Cow::Borrowed)
+        })?;
+        receipt(call, &policy, outcome, name, lang)
     }
 
     /// The tool `name` as the card names it in `lang`: its label, as the
@@ -156,6 +180,7 @@ mod tests {
                 forbidden: Vec::new(),
             },
             policies: HashMap::new(),
+            left: HashMap::new(),
         }
     }
 
@@ -234,7 +259,13 @@ mod tests {
             ("reminders.list", ToolEffect::Reads { slow: None }),
             ("files.list", ToolEffect::ReadsShallow { slow: None }),
             ("mail.fill", ToolEffect::ChangesNothing),
-            ("reminders.cancel", ToolEffect::Changes { confirm: None }),
+            (
+                "reminders.cancel",
+                ToolEffect::Changes {
+                    confirm: None,
+                    receipt: None,
+                },
+            ),
         ] {
             state.policies.insert(
                 (PluginId::new("jarvis.some"), tool.to_owned()),

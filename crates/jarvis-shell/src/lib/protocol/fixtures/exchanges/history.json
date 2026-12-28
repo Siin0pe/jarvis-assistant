@@ -721,7 +721,8 @@
                     }
                   ],
                   "outcome": "done",
-                  "undo": null
+                  "undo": null,
+                  "receipt": "Fait : Lancer « npm test »"
                 }
               ],
               "latency": null,

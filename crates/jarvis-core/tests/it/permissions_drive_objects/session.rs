@@ -139,6 +139,7 @@ impl McpSession for DriveSession {
             content: vec![ToolContent::Text { text }],
             outcome: ToolOutcome::Done,
             undo: None,
+            receipt: None,
             awaits: None,
             answer: None,
         }
@@ -175,6 +176,7 @@ pub(crate) fn policy(tool: &str) -> ToolPolicy {
         untrusted_output: true,
         live_data: false,
         slow: None,
+        receipt: None,
         suggestion: None,
     }
 }
