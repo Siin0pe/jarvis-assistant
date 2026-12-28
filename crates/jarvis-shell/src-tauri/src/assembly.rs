@@ -28,8 +28,9 @@ use jarvis_core::{
 };
 use jarvis_model::{Launcher, LlamaServerConfig, LlamaServerManager};
 use jarvis_protocol::{
-    CoreSettings, CoreStatus, CpuProbe, Engine, GpuProbe, LaunchSettings, ModelServer, ModelStore,
-    ModelsLocation, PluginStore, ProfileStore, ServerHost, SettingsStore, Updater, VoiceLink,
+    Catalogues, CoreSettings, CoreStatus, CpuProbe, Engine, GpuProbe, LaunchSettings, ModelServer,
+    ModelStore, ModelsLocation, PluginStore, ProfileStore, ServerHost, SettingsStore, Updater,
+    VoiceLink,
 };
 use jarvis_storage::{Config, ConfigStore, DataDir};
 use jarvis_voice::{VoiceParts, VoiceServiceClient};
@@ -38,6 +39,7 @@ use crate::builtin_plugins::PluginSources;
 use crate::clock::SystemClock;
 use crate::cpu::SystemCpu;
 use crate::gpu;
+use crate::i18n;
 use crate::plugin_windows::PluginWindows;
 use config::{config_store, shown_theme, system_time_zone};
 use connections::connection_host;
@@ -77,6 +79,8 @@ pub struct Jarvis {
     autostart_asked: bool,
     /// Every record in `config.toml`.
     store: Arc<ConfigStore>,
+    /// The shell's Fluent catalogues (ADR-0175).
+    catalogues: Arc<Catalogues>,
     bus: EventBus,
     profiles: Arc<ProfileManager>,
     server: Arc<LlamaServerManager>,
@@ -205,6 +209,8 @@ impl Jarvis {
         // `status` reads the recorded theme before any `theme.select`, and
         // notices written before any `settings.changed` use the recorded language.
         let bus = EventBus::with_theme_and_language(theme, settings.language);
+        let catalogues =
+            Arc::new(i18n::catalogues().context("texts: the shell's catalogues cannot be read")?);
         // One store for every record in `config.toml`: they are made one at
         // a time.
         let store = Arc::new(config_store(&config_file));
@@ -213,8 +219,15 @@ impl Jarvis {
         let mut forbidden = vec![data.root().to_path_buf()];
         forbidden.extend(installation);
         let registry = Arc::new(ToolRegistry::new(Arc::clone(&plugins.launcher)));
-        let permissions =
-            permission_gate(data, &exe_dir, plugins, &bus, &registry, settings.language)?;
+        let permissions = permission_gate(
+            data,
+            &exe_dir,
+            plugins,
+            &bus,
+            &registry,
+            catalogues.as_ref(),
+            settings.language,
+        )?;
         let profiles = ProfileManager::new(
             Arc::clone(&server) as Arc<dyn ModelServer>,
             Arc::clone(&store) as Arc<dyn ProfileStore>,
@@ -277,6 +290,7 @@ impl Jarvis {
             bus: &bus,
             store: Arc::clone(&store) as Arc<dyn PluginStore>,
             orchestrator: &orchestrator,
+            catalogues: catalogues.as_ref(),
             language: settings.language,
         });
         orchestrator.answer_plugins(&plugins, &links.plugins);
@@ -350,6 +364,7 @@ impl Jarvis {
             settings,
             autostart_asked,
             store,
+            catalogues,
             bus,
             profiles,
             server,
@@ -396,6 +411,11 @@ impl Jarvis {
     /// the computer.
     pub(crate) fn autostart_asked(&self) -> bool {
         self.autostart_asked
+    }
+
+    /// The shell's Fluent catalogues.
+    pub(crate) fn catalogues(&self) -> Arc<Catalogues> {
+        Arc::clone(&self.catalogues)
     }
 
     /// Where a change of the settings is recorded: `config.toml`, one key

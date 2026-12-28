@@ -6,7 +6,7 @@
 
 use std::sync::Arc;
 
-use jarvis_protocol::{Event, EventEnvelope, Lang, ListenState};
+use jarvis_protocol::{Catalogues, Event, EventEnvelope, Lang, ListenState};
 use parking_lot::Mutex;
 use tokio::sync::broadcast::{self, error::RecvError};
 
@@ -26,6 +26,10 @@ pub(crate) trait Shown: Send + Sync {
     /// Puts « Redémarrer et installer » in the menu while `waits`, and takes
     /// it out otherwise. Never waits, as [`show`](Self::show).
     fn show_update(&self, waits: bool);
+
+    /// Writes the menu and the tooltip in `lang`, the language the next
+    /// `show` uses. Never waits, as [`show`](Self::show).
+    fn show_language(&self, actions: &Arc<Actions>, lang: Lang);
 }
 
 /// What the tray reads of the core after a lag.
@@ -35,11 +39,15 @@ pub(crate) struct Seen {
     pub(crate) listen: ListenState,
     /// Whether a downloaded update waits for a restart.
     pub(crate) update_waits: bool,
+    /// The settings' language.
+    pub(crate) language: Lang,
 }
 
-/// Runs the items chosen, and keeps the listening state the menu shows.
+/// Runs the items chosen, and keeps the listening state and the language
+/// the menu shows.
 pub(crate) struct Actions {
-    lang: Lang,
+    catalogues: Arc<Catalogues>,
+    lang: Mutex<Lang>,
     /// The state the listening item's words say: its choice does what the
     /// user read.
     listen: Mutex<ListenState>,
@@ -48,25 +56,42 @@ pub(crate) struct Actions {
 }
 
 impl Actions {
-    /// Actions in `lang`, the menu showing `listen` first, the commands
-    /// given to `sink` and « Quitter » running `quit`.
+    /// Actions in `lang`, reading `catalogues`, the menu showing `listen`
+    /// first, the commands given to `sink` and « Quitter » running `quit`.
     pub(crate) fn new(
         lang: Lang,
+        catalogues: Arc<Catalogues>,
         listen: ListenState,
         sink: CommandSink,
         quit: Box<dyn Fn() + Send + Sync>,
     ) -> Self {
         Self {
-            lang,
+            catalogues,
+            lang: Mutex::new(lang),
             listen: Mutex::new(listen),
             sink,
             quit,
         }
     }
 
+    /// The shell's catalogues.
+    pub(crate) fn catalogues(&self) -> &Catalogues {
+        &self.catalogues
+    }
+
     /// The menu's language.
-    pub(crate) const fn lang(&self) -> Lang {
-        self.lang
+    pub(crate) fn lang(&self) -> Lang {
+        *self.lang.lock()
+    }
+
+    /// Sets the menu's language.
+    pub(crate) fn set_lang(&self, lang: Lang) {
+        *self.lang.lock() = lang;
+    }
+
+    /// The listening state the menu shows.
+    pub(crate) fn listen(&self) -> ListenState {
+        *self.listen.lock()
     }
 
     /// Sets the listening state the item chooses by, as its words change.
@@ -89,16 +114,18 @@ impl Actions {
 
 /// Follows the core on `events` until the bus closes: each `listen.state`
 /// sets what `actions` choose and what `shown` shows, each `update.state`
-/// whether `shown` holds « Redémarrer et installer ». After a lag, both are
-/// read again from `status`, since the lost events may have changed them.
-/// `events` is subscribed before the first state is read, so no change
-/// falls between.
+/// whether `shown` holds « Redémarrer et installer », and each
+/// `settings.changed` the language of the menu and the tooltip. After a lag,
+/// all three are read again from `status`, since the lost events may have
+/// changed them. `events` is subscribed before the first state is read, so
+/// no change falls between.
 pub(crate) async fn follow(
     mut events: broadcast::Receiver<EventEnvelope>,
     status: impl Fn() -> Seen + Send,
     actions: Arc<Actions>,
     shown: Arc<dyn Shown>,
 ) {
+    let mut language = actions.lang();
     loop {
         match events.recv().await {
             Ok(EventEnvelope {
@@ -109,10 +136,23 @@ pub(crate) async fn follow(
                 event: Event::UpdateState { state },
                 ..
             }) => shown.show_update(update_waits(Some(&state))),
+            Ok(EventEnvelope {
+                event: Event::SettingsChanged { settings },
+                ..
+            }) => {
+                if settings.language != language {
+                    language = settings.language;
+                    shown.show_language(&actions, language);
+                }
+            }
             Ok(_) => {}
             Err(RecvError::Lagged(missed)) => {
                 tracing::debug!(missed, "the tray fell behind the bus, reading the state");
                 let seen = status();
+                if seen.language != language {
+                    language = seen.language;
+                    shown.show_language(&actions, language);
+                }
                 shown.show(&actions, seen.listen);
                 shown.show_update(seen.update_waits);
             }
@@ -124,7 +164,7 @@ pub(crate) async fn follow(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use jarvis_protocol::{Command, HudScreen, UpdateState};
+    use jarvis_protocol::{Command, CoreSettings, HudScreen, UpdateState};
 
     /// The commands sent and the times « Quitter » ran.
     #[derive(Default)]
@@ -133,11 +173,16 @@ mod tests {
         quits: Mutex<u32>,
     }
 
+    fn catalogues() -> Arc<Catalogues> {
+        Arc::new(crate::i18n::catalogues().unwrap())
+    }
+
     fn actions(core: &Arc<FakeCore>, listen: ListenState) -> Arc<Actions> {
         let sent = Arc::clone(core);
         let quit = Arc::clone(core);
         Arc::new(Actions::new(
             Lang::Fr,
+            catalogues(),
             listen,
             Arc::new(move |command| sent.commands.lock().push(command)),
             Box::new(move || *quit.quits.lock() += 1),
@@ -148,6 +193,7 @@ mod tests {
     struct FakeShown {
         listen: Mutex<Vec<(Lang, ListenState)>>,
         update: Mutex<Vec<bool>>,
+        language: Mutex<Vec<Lang>>,
     }
 
     impl Shown for FakeShown {
@@ -158,6 +204,11 @@ mod tests {
 
         fn show_update(&self, waits: bool) {
             self.update.lock().push(waits);
+        }
+
+        fn show_language(&self, actions: &Arc<Actions>, lang: Lang) {
+            actions.set_lang(lang);
+            self.language.lock().push(lang);
         }
     }
 
@@ -265,16 +316,55 @@ mod tests {
             || Seen {
                 listen: ListenState::Active,
                 update_waits: true,
+                language: Lang::En,
             },
             Arc::clone(&actions),
             Arc::clone(&shown) as _,
         )
         .await;
 
-        assert_eq!(*shown.listen.lock(), [(Lang::Fr, ListenState::Active)]);
+        assert_eq!(*shown.listen.lock(), [(Lang::En, ListenState::Active)]);
         assert_eq!(*shown.update.lock(), [true]);
+        assert_eq!(*shown.language.lock(), [Lang::En]);
         actions.run(Item::Listen);
         assert_eq!(*core.commands.lock(), [Command::ListenPause]);
+    }
+
+    #[tokio::test]
+    async fn the_menu_and_tooltip_follow_a_language_change_without_a_restart() {
+        let core = Arc::new(FakeCore::default());
+        let actions = actions(&core, ListenState::Idle);
+        let shown = Arc::new(FakeShown::default());
+        let (bus, events) = broadcast::channel(8);
+        let follower = tokio::spawn(follow(
+            events,
+            || panic!("no lag"),
+            Arc::clone(&actions),
+            Arc::clone(&shown) as _,
+        ));
+        bus.send(envelope(
+            1,
+            Event::SettingsChanged {
+                settings: CoreSettings {
+                    language: Lang::En,
+                    ..CoreSettings::default()
+                },
+            },
+        ))
+        .unwrap();
+        bus.send(envelope(
+            2,
+            Event::ListenState {
+                state: ListenState::Paused,
+            },
+        ))
+        .unwrap();
+        drop(bus);
+        follower.await.unwrap();
+
+        assert_eq!(*shown.language.lock(), [Lang::En]);
+        assert_eq!(*shown.listen.lock(), [(Lang::En, ListenState::Paused)]);
+        assert_eq!(actions.lang(), Lang::En);
     }
 
     #[tokio::test]

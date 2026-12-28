@@ -5,7 +5,9 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use jarvis_core::{Delivery, EventBus, Orchestrator, PluginHost, ToolRegistry};
-use jarvis_protocol::{Engine, Lang, NoticeLevel, PluginId, PluginStore};
+use jarvis_protocol::{
+    CatalogueError, Catalogues, Engine, Lang, NoticeLevel, PluginId, PluginStore,
+};
 
 use crate::builtin_plugins::{self, PluginSources};
 use crate::plugin_windows::PluginWindows;
@@ -20,6 +22,7 @@ pub(super) struct HostPorts<'a> {
     pub(super) bus: &'a EventBus,
     pub(super) store: Arc<dyn PluginStore>,
     pub(super) orchestrator: &'a Arc<Orchestrator>,
+    pub(super) catalogues: &'a Catalogues,
     pub(super) language: Lang,
 }
 
@@ -36,16 +39,21 @@ pub(super) fn plugin_host(ports: HostPorts<'_>) -> (PluginHost, PluginWindows) {
         bus,
         store,
         orchestrator,
+        catalogues,
         language,
     } = ports;
     let notice = |text| bus.notify(NoticeLevel::Error, text, Delivery::Shown);
+    let show = |text: Result<String, CatalogueError>| match text {
+        Ok(text) => notice(text),
+        Err(err) => tracing::error!(error = %err, "a plugin notice cannot be written"),
+    };
     let loaded = builtin_plugins::load(sources, choices).unwrap_or_else(|err| {
         tracing::error!(error = %err, "no plugin: their folder cannot be read");
-        notice(texts::no_plugins(language));
+        show(texts::no_plugins(catalogues, language));
         builtin_plugins::Loaded::default()
     });
     for folder in &loaded.refused {
-        notice(texts::refused(language, folder));
+        show(texts::refused(catalogues, language, folder));
     }
     let orchestrator = Arc::clone(orchestrator);
     let host = PluginHost::new(
@@ -60,19 +68,58 @@ pub(super) fn plugin_host(ports: HostPorts<'_>) -> (PluginHost, PluginWindows) {
 }
 
 mod texts {
-    use jarvis_protocol::Lang;
+    use jarvis_protocol::{CatalogueError, Catalogues, Lang, MessageArgs};
 
-    pub(super) fn refused(lang: Lang, folder: &str) -> String {
-        match lang {
-            Lang::Fr => format!("Je n'ai pas pu charger la fonction du dossier {folder}."),
-            Lang::En => format!("I could not load the plugin in the folder {folder}."),
-        }
+    /// The notice for the plugin folder `folder` that could not be loaded.
+    ///
+    /// # Errors
+    ///
+    /// [`CatalogueError`] when the message is missing or cannot be formatted.
+    pub(super) fn refused(
+        catalogues: &Catalogues,
+        lang: Lang,
+        folder: &str,
+    ) -> Result<String, CatalogueError> {
+        let args = MessageArgs::new().text("folder", folder);
+        catalogues.format(lang, "plugin-refused", &args)
     }
 
-    pub(super) fn no_plugins(lang: Lang) -> String {
-        match lang {
-            Lang::Fr => "Je n'ai pas pu lire le dossier des fonctions.".to_owned(),
-            Lang::En => "I could not read the plugins' folder.".to_owned(),
-        }
+    /// The notice when the plugins' folder could not be read.
+    ///
+    /// # Errors
+    ///
+    /// [`CatalogueError`] when the message is missing or cannot be formatted.
+    pub(super) fn no_plugins(
+        catalogues: &Catalogues,
+        lang: Lang,
+    ) -> Result<String, CatalogueError> {
+        catalogues.format(lang, "plugin-none", &MessageArgs::new())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::texts;
+    use jarvis_protocol::Lang;
+
+    #[test]
+    fn the_plugin_notices_are_in_both_languages() {
+        let catalogues = crate::i18n::catalogues().unwrap();
+        assert_eq!(
+            texts::refused(&catalogues, Lang::Fr, "broken").unwrap(),
+            "Je n'ai pas pu charger la fonction du dossier broken."
+        );
+        assert_eq!(
+            texts::refused(&catalogues, Lang::En, "broken").unwrap(),
+            "I could not load the plugin in the folder broken."
+        );
+        assert_eq!(
+            texts::no_plugins(&catalogues, Lang::Fr).unwrap(),
+            "Je n'ai pas pu lire le dossier des fonctions."
+        );
+        assert_eq!(
+            texts::no_plugins(&catalogues, Lang::En).unwrap(),
+            "I could not read the plugins' folder."
+        );
     }
 }

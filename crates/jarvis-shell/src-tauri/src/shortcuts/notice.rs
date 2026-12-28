@@ -1,67 +1,71 @@
 //! The notices about the shortcuts, in the answers' language. They are only
 //! shown, never said aloud.
 
-use jarvis_protocol::{Lang, ShortcutAction, ShortcutState, ShortcutStatus};
+use jarvis_protocol::{
+    CatalogueError, Catalogues, Lang, MessageArgs, ShortcutAction, ShortcutState, ShortcutStatus,
+};
 
 /// A shortcut of the settings that does not work since the start, or
 /// `None` when nothing needs telling: it works, or the session has no
 /// global shortcut at all (logged; the settings show it).
-pub(super) fn not_working(lang: Lang, status: &ShortcutStatus) -> Option<String> {
-    let what = label(lang, status.action);
-    let keys = shown(lang, &status.keys);
-    Some(match (lang, status.state) {
-        (_, ShortcutState::Active | ShortcutState::Unavailable) => return None,
-        (Lang::Fr, ShortcutState::Refused) => format!(
-            "Le raccourci {keys} ({what}) est pris par une autre application ou par le système : \
-             choisis-en un autre dans les réglages."
-        ),
-        (Lang::Fr, ShortcutState::Invalid) => format!(
-            "Le raccourci {keys} ({what}) n'est pas valable : choisis-en un autre dans les \
-             réglages."
-        ),
-        (Lang::En, ShortcutState::Refused) => format!(
-            "The shortcut {keys} ({what}) is held by another application or by the system: \
-             choose another one in the settings."
-        ),
-        (Lang::En, ShortcutState::Invalid) => format!(
-            "The shortcut {keys} ({what}) is not valid: choose another one in the settings."
-        ),
-    })
+///
+/// # Errors
+///
+/// [`CatalogueError`] when a message is missing or cannot be formatted.
+pub(super) fn not_working(
+    catalogues: &Catalogues,
+    lang: Lang,
+    status: &ShortcutStatus,
+) -> Result<Option<String>, CatalogueError> {
+    let id = match status.state {
+        ShortcutState::Active | ShortcutState::Unavailable => return Ok(None),
+        ShortcutState::Refused => "shortcut-refused",
+        ShortcutState::Invalid => "shortcut-invalid",
+    };
+    let what = label(catalogues, lang, status.action)?;
+    let keys = shown(catalogues, lang, &status.keys)?;
+    let args = MessageArgs::new().text("keys", &keys).text("what", &what);
+    catalogues.format(lang, id, &args).map(Some)
 }
 
 /// New keys that work, but will not survive a restart.
-pub(super) fn not_recorded(lang: Lang, keys: &str) -> String {
-    let keys = shown(lang, keys);
-    match lang {
-        Lang::Fr => {
-            format!("Le raccourci {keys} marche, mais il sera perdu au prochain démarrage.")
-        }
-        Lang::En => format!("The shortcut {keys} works, but it will be lost at the next start."),
-    }
+///
+/// # Errors
+///
+/// [`CatalogueError`] when a message is missing or cannot be formatted.
+pub(super) fn not_recorded(
+    catalogues: &Catalogues,
+    lang: Lang,
+    keys: &str,
+) -> Result<String, CatalogueError> {
+    let keys = shown(catalogues, lang, keys)?;
+    let args = MessageArgs::new().text("keys", &keys);
+    catalogues.format(lang, "shortcut-not-recorded", &args)
 }
 
 /// Keys as the settings hold them (`Control+Shift+KeyS`), each as the
 /// keyboard shows it (`Ctrl + Maj + S`). The HUD has its own, longer list
 /// (`keyLabels`, `src/lib/keys.ts`).
-fn shown(lang: Lang, keys: &str) -> String {
-    keys.split('+')
-        .map(|key| key_name(lang, key.trim()))
-        .collect::<Vec<_>>()
-        .join(" + ")
+fn shown(catalogues: &Catalogues, lang: Lang, keys: &str) -> Result<String, CatalogueError> {
+    let names = keys
+        .split('+')
+        .map(|key| key_name(catalogues, lang, key.trim()))
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(names.join(" + "))
 }
 
-fn key_name(lang: Lang, key: &str) -> String {
-    match (lang, key) {
-        (_, "Control" | "Ctrl") => "Ctrl".to_owned(),
-        (Lang::Fr, "Shift") => "Maj".to_owned(),
-        (Lang::Fr, "Space") => "Espace".to_owned(),
-        (_, "Super" | "Meta" | "Command" | "Cmd" | "Win") => super_key().to_owned(),
-        _ => key
+fn key_name(catalogues: &Catalogues, lang: Lang, key: &str) -> Result<String, CatalogueError> {
+    match key {
+        "Control" | "Ctrl" => Ok("Ctrl".to_owned()),
+        "Shift" => catalogues.format(lang, "shortcut-key-shift", &MessageArgs::new()),
+        "Space" => catalogues.format(lang, "shortcut-key-space", &MessageArgs::new()),
+        "Super" | "Meta" | "Command" | "Cmd" | "Win" => Ok(super_key().to_owned()),
+        _ => Ok(key
             .strip_prefix("Key")
             .or_else(|| key.strip_prefix("Digit"))
             .filter(|rest| !rest.is_empty())
             .unwrap_or(key)
-            .to_owned(),
+            .to_owned()),
     }
 }
 
@@ -74,50 +78,79 @@ fn super_key() -> &'static str {
     }
 }
 
-fn label(lang: Lang, action: ShortcutAction) -> &'static str {
-    match (lang, action) {
-        (Lang::Fr, ShortcutAction::Wake) => "réveiller Jarvis",
-        (Lang::Fr, ShortcutAction::Pause) => "mettre en pause",
-        (Lang::Fr, ShortcutAction::Stop) => "arrêter la conversation",
-        (Lang::En, ShortcutAction::Wake) => "wake Jarvis",
-        (Lang::En, ShortcutAction::Pause) => "pause",
-        (Lang::En, ShortcutAction::Stop) => "end the conversation",
-    }
+fn label(
+    catalogues: &Catalogues,
+    lang: Lang,
+    action: ShortcutAction,
+) -> Result<String, CatalogueError> {
+    let id = match action {
+        ShortcutAction::Wake => "shortcut-action-wake",
+        ShortcutAction::Pause => "shortcut-action-pause",
+        ShortcutAction::Stop => "shortcut-action-stop",
+    };
+    catalogues.format(lang, id, &MessageArgs::new())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    fn texts() -> Catalogues {
+        crate::i18n::catalogues().unwrap()
+    }
+
     #[test]
     fn keys_are_written_as_the_keyboard_shows_them() {
-        assert_eq!(shown(Lang::Fr, "Control+Shift+KeyS"), "Ctrl + Maj + S");
-        assert_eq!(shown(Lang::Fr, "Control+Space"), "Ctrl + Espace");
-        assert_eq!(shown(Lang::Fr, "Alt+Digit5"), "Alt + 5");
-        assert_eq!(shown(Lang::En, "Control+Shift+KeyS"), "Ctrl + Shift + S");
-        assert_eq!(shown(Lang::Fr, "Alt+F5"), "Alt + F5");
+        let texts = texts();
+        assert_eq!(
+            shown(&texts, Lang::Fr, "Control+Shift+KeyS").unwrap(),
+            "Ctrl + Maj + S"
+        );
+        assert_eq!(
+            shown(&texts, Lang::Fr, "Control+Space").unwrap(),
+            "Ctrl + Espace"
+        );
+        assert_eq!(shown(&texts, Lang::Fr, "Alt+Digit5").unwrap(), "Alt + 5");
+        assert_eq!(
+            shown(&texts, Lang::En, "Control+Shift+KeyS").unwrap(),
+            "Ctrl + Shift + S"
+        );
+        assert_eq!(shown(&texts, Lang::Fr, "Alt+F5").unwrap(), "Alt + F5");
     }
 
     #[test]
     fn a_shortcut_not_recorded_says_what_happens_at_the_next_start() {
+        let texts = texts();
         assert_eq!(
-            not_recorded(Lang::Fr, "Control+Shift+KeyS"),
+            not_recorded(&texts, Lang::Fr, "Control+Shift+KeyS").unwrap(),
             "Le raccourci Ctrl + Maj + S marche, mais il sera perdu au prochain démarrage."
+        );
+        assert_eq!(
+            not_recorded(&texts, Lang::En, "Control+Shift+KeyS").unwrap(),
+            "The shortcut Ctrl + Shift + S works, but it will be lost at the next start."
         );
     }
 
     #[test]
     fn a_refused_shortcut_asks_for_another_one_in_tutoiement() {
+        let texts = texts();
         let status = ShortcutStatus {
             action: ShortcutAction::Stop,
             keys: "Control+Shift+KeyS".to_owned(),
             state: ShortcutState::Refused,
         };
         assert_eq!(
-            not_working(Lang::Fr, &status).as_deref(),
+            not_working(&texts, Lang::Fr, &status).unwrap().as_deref(),
             Some(
                 "Le raccourci Ctrl + Maj + S (arrêter la conversation) est pris par une autre \
                  application ou par le système : choisis-en un autre dans les réglages."
+            )
+        );
+        assert_eq!(
+            not_working(&texts, Lang::En, &status).unwrap().as_deref(),
+            Some(
+                "The shortcut Ctrl + Shift + S (end the conversation) is held by another \
+                 application or by the system: choose another one in the settings."
             )
         );
     }
