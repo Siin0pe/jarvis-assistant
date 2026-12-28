@@ -16,8 +16,8 @@
 
 mod lexicon;
 
-use jarvis_protocol::spoken_name::{is_spoken_name, sounds_like_name};
-use lexicon::{GLUED, GREETINGS, HEARD_ALONE_ONSETS, HEARD_ONSETS, INTERJECTIONS};
+use jarvis_protocol::spoken_name::is_spoken_name;
+use lexicon::{GREETINGS, INTERJECTIONS};
 use unicode_normalization::char::is_combining_mark;
 
 use crate::answer::ShortAnswer;
@@ -69,7 +69,7 @@ impl Addressing {
     pub fn read(text: &str) -> Self {
         let words = words(text);
         let ends = sentence_ends(text);
-        for at in names(text, &words, &ends) {
+        for at in names(&words) {
             let found = classify(text, &words, &ends, at);
             if matches!(found, Self::Call { .. }) {
                 return found;
@@ -81,7 +81,7 @@ impl Addressing {
     /// Whether `text` holds a spelling of the name, a call or not.
     #[must_use]
     pub(crate) fn names(text: &str) -> bool {
-        !names(text, &words(text), &sentence_ends(text)).is_empty()
+        !names(&words(text)).is_empty()
     }
 
     /// The folded words of `text`, as the call rule cuts them.
@@ -229,42 +229,13 @@ fn split(text: &str) -> Vec<Word> {
     words
 }
 
-/// The indices in `words` of the name, in order: each sure spelling, and
-/// the first word of a sentence after interjections only when it is a
-/// spelling glued to an interjection (« Heyjarvis ») or a half-heard one
-/// followed by a comma or said alone, the whole text (« Travis, … »,
-/// « Charvis. »).
-fn names(text: &str, words: &[Word], ends: &[usize]) -> Vec<usize> {
-    let mut found = Vec::new();
-    let mut ends = ends.iter().peekable();
-    let mut opens = true;
-    for (i, word) in words.iter().enumerate() {
-        while ends.next_if(|&&end| end <= word.start).is_some() {
-            opens = true;
-        }
-        let key = word.key.as_str();
-        if is_spoken_name(key) || (opens && half_heard(text, word)) {
-            found.push(i);
-        }
-        opens &= is_interjection(key);
-    }
-    found
-}
-
-/// Whether `word` is a spelling of the name that counts only where a call
-/// stands: glued to an interjection, or one that sounds like it followed by
-/// a comma, or said alone, the whole text (« Charvis. »).
-fn half_heard(text: &str, word: &Word) -> bool {
-    let glued = GLUED
+/// The indices in `words` of the name's spellings, in order.
+fn names(words: &[Word]) -> Vec<usize> {
+    words
         .iter()
-        .any(|prefix| word.key.strip_prefix(prefix).is_some_and(is_spoken_name));
-    let alone = text[..word.start].trim().is_empty()
-        && text[word.end..]
-            .chars()
-            .all(|c| c.is_whitespace() || matches!(c, '.' | '!' | '?' | '…'));
-    let counts_where_a_call_stands = (alone && sounds_like_name(&word.key, HEARD_ALONE_ONSETS))
-        || text[word.end..].trim_start().starts_with(',');
-    glued || (sounds_like_name(&word.key, HEARD_ONSETS) && counts_where_a_call_stands)
+        .enumerate()
+        .filter_map(|(i, word)| is_spoken_name(&word.key).then_some(i))
+        .collect()
 }
 
 /// Whether a folded word may stand before a call: an interjection, or a
@@ -331,33 +302,7 @@ fn has_letters(text: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{Addressing, HEARD_ALONE_ONSETS, HEARD_ONSETS, sounds_like_name};
-
-    #[test]
-    fn words_that_sound_like_the_name_with_another_first_sound_are_heard() {
-        for word in [
-            "travis", "tavis", "charvis", "chavis", "garvis", "tchavis", "zarvis", "travi",
-            "travisse", "shavis", "chavez", "charvice", "parvis", "pavice", "parvez",
-        ] {
-            assert!(sounds_like_name(word, HEARD_ONSETS), "{word}");
-        }
-        for word in [
-            "davis", "avis", "gervais", "jervis", "travail", "travers", "gravis", "marvin",
-            "service", "trav", "jarive", "chaise", "paris", "pave", "pavillon", "privez",
-        ] {
-            assert!(!sounds_like_name(word, HEARD_ONSETS), "{word}");
-        }
-    }
-
-    #[test]
-    fn only_some_first_sounds_count_for_a_word_said_alone() {
-        for word in ["charvis", "shavis", "tchavis", "chavez", "parvis", "pavice"] {
-            assert!(sounds_like_name(word, HEARD_ALONE_ONSETS), "{word}");
-        }
-        for word in ["travis", "tavis", "drarvis", "garvis", "zarvis"] {
-            assert!(!sounds_like_name(word, HEARD_ALONE_ONSETS), "{word}");
-        }
-    }
+    use super::Addressing;
 
     #[test]
     fn a_decomposed_accent_does_not_cut_a_word() {
