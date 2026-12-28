@@ -14,7 +14,6 @@ use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncWrite, AsyncWriteExt, BufReader
 use tokio::net::{TcpListener, TcpStream};
 use tokio_rustls::TlsAcceptor;
 use tokio_rustls::rustls::ServerConfig;
-use tokio_rustls::rustls::crypto::ring;
 use tokio_rustls::rustls::pki_types::PrivateKeyDer;
 
 use super::*;
@@ -192,9 +191,8 @@ fn server_tls() -> (TlsAcceptor, Vec<u8>) {
     server.extended_key_usages = vec![ExtendedKeyUsagePurpose::ServerAuth];
     let certificate = server.signed_by(&key, &issuer).unwrap();
 
-    let config = ServerConfig::builder_with_provider(Arc::new(ring::default_provider()))
-        .with_safe_default_protocol_versions()
-        .unwrap()
+    // The one provider `rustls` is built with here (`ring`) is the default.
+    let config = ServerConfig::builder()
         .with_no_client_auth()
         .with_single_cert(
             vec![certificate.der().clone()],
