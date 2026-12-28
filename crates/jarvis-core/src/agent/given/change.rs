@@ -107,8 +107,8 @@ const LENGTH_ADDED: &str = "Not run: the user seems to add time or take some off
      off, as \"enlève 5 minutes\", with their own number. If they gave a new hour or another \
      length, write the new date in \"at\" and leave timeSaid empty.";
 
-/// Whether `text`, lower case with straight apostrophes, holds one of the
-/// words of any language list.
+/// Whether `text`, in any case and with any apostrophe, holds one of the words
+/// of any language list.
 fn holds(text: &str, lists: &[&[&str]]) -> bool {
     let text = text.to_lowercase().replace('\u{2019}', "'");
     lists
@@ -132,9 +132,7 @@ fn ends_with_any(text: &str, lists: &[&[&str]]) -> bool {
 
 /// Whether `text` is exactly one of the words of any list.
 fn matches_any(text: &str, lists: &[&[&str]]) -> bool {
-    lists
-        .iter()
-        .any(|words| words.iter().any(|word| text == *word))
+    lists.iter().any(|words| words.contains(&text))
 }
 
 /// How Jarvis says that nothing is left to change.

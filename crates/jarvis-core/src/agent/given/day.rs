@@ -43,11 +43,27 @@ fn names(text: &str, day: Day) -> bool {
                 .split(|c: char| !c.is_alphanumeric())
                 .filter(|word| !word.is_empty())
                 .any(|word| {
-                    let found = fr::day_of(before, word).or_else(|| en::day_of(before, word));
+                    let found = day_of(before, word);
                     before = [before[1], word];
                     found == Some(day)
                 })
         })
+}
+
+/// The day `word` names after the two words `before` it. The words of both
+/// languages combine: « après tomorrow » is the day after.
+fn day_of(before: [&str; 2], word: &str) -> Option<Day> {
+    if fr::DAY_AFTER_TOMORROW.contains(&word) || en::DAY_AFTER_TOMORROW.contains(&word) {
+        return Some(Day::AfterTomorrow);
+    }
+    if !fr::NEXT_DAY.contains(&word) && !en::NEXT_DAY.contains(&word) {
+        return None;
+    }
+    if fr::puts_off_a_day(before) || en::puts_off_a_day(before) {
+        Some(Day::AfterTomorrow)
+    } else {
+        Some(Day::Tomorrow)
+    }
 }
 
 #[cfg(test)]
@@ -156,6 +172,7 @@ mod tests {
             ("Le surlendemain à 9 h", "après-demain"),
             ("Rappelle-moi aprés-demain à 9 h", "après-demain"),
             ("Remind me the day after tomorrow at 9", "après-demain"),
+            ("Rappelle-moi après tomorrow à 9 h", "après-demain"),
             ("Rappelle-moi demain et après-demain à 9 h", "demain"),
             ("Appelle Alex après, demain à 9 h", "demain"),
             ("Appelle Alex après… demain à 9 h", "demain"),

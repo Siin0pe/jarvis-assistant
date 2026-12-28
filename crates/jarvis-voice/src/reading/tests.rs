@@ -302,3 +302,9 @@ fn only_canonical_roman_numerals_have_a_value() {
     assert_eq!(roman::value("IC"), None);
     assert_eq!(roman::value("Le"), None);
 }
+
+#[test]
+fn a_keyword_of_the_other_language_still_makes_a_number() {
+    assert_eq!(en("Section IV"), "Section four");
+    assert_eq!(fr("Le chapter IV."), "Le chapter quatre.");
+}

@@ -28,7 +28,11 @@ pub use command::DirectCommand;
 pub(crate) use refusal::Refusal;
 pub use step_verb::StepVerb;
 
-/// Each command's phrases in every language, French then English.
+/// Each command's phrases in every language, French then English, but those of
+/// [`DirectCommand::Interrupt`], the protocol's [`STOP_PHRASES`]. Every
+/// language is checked whatever the transcript's: speech recognition may tag a
+/// short word with the wrong one. A phrase belongs to one command only. Keep
+/// the lists short: anything else goes to the model.
 static PHRASES: LazyLock<Vec<(DirectCommand, &'static [&'static str])>> =
     LazyLock::new(|| fr::PHRASES.iter().chain(en::PHRASES).copied().collect());
 

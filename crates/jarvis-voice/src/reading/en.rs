@@ -13,13 +13,13 @@ use super::units::Unit;
 use crate::words::{decimal_words, digits_at};
 
 /// Words after which a Roman numeral is a plain number: « World War II ».
-const NUMBERED: &[&str] = &[
+pub(super) const NUMBERED: &[&str] = &[
     "chapter", "part", "book", "act", "scene", "appendix", "season", "episode", "level", "class",
     "war", "title", "stage", "step", "type",
 ];
 
 /// Words before which a Roman numeral is an ordinal: « XXI century ».
-const CENTURY: &[&str] = &["century", "centuries", "millennium"];
+pub(super) const CENTURY: &[&str] = &["century", "centuries", "millennium"];
 
 /// English words after which four digits are a year: « in 1990 ».
 const BEFORE_YEAR: &[&str] = &[
@@ -50,8 +50,8 @@ pub(super) static RULES: Reading = Reading {
     decade: Some(decade),
     quantity,
     plain,
-    minus,
-    number_word,
+    minus: "minus ",
+    number_word: "number",
     roman_in_context,
 };
 
@@ -263,16 +263,19 @@ fn after_plus_sign(p: &[Piece], i: usize) -> bool {
     })
 }
 
-/// A Roman numeral in its English context.
+/// A Roman numeral in its English context. Only I, V and X make a sovereign's
+/// or a century's numeral, a single one of them after a reigning first name
+/// only; an « I » is a sovereign's only before a punctuation mark
+/// (« Elizabeth I. »), never in « Then I went ».
 fn roman_in_context(p: &[Piece], i: usize, w: &str) -> Option<String> {
     use super::roman;
     let value = roman::value(w)?;
     let small = w.bytes().all(|b| matches!(b, b'I' | b'V' | b'X'));
-    if small && word(p, gap(p, i + 1)).is_some_and(|next| listed(CENTURY, next)) {
+    if small && word(p, gap(p, i + 1)).is_some_and(|next| super::century(next)) {
         return Some(ordinal(value));
     }
     let before = word_before(p, i)?;
-    if listed(NUMBERED, before) && (small || w.len() > 1) {
+    if super::numbered(before) && (small || w.len() > 1) {
         return Some(cardinal(value, Gender::Masculine));
     }
     let named = before.chars().count() > 1
@@ -391,14 +394,4 @@ fn pairs(run: &str) -> String {
         rest = tail;
     }
     said.join(", ")
-}
-
-/// The English word of a minus sign.
-fn minus() -> &'static str {
-    "minus "
-}
-
-/// The English word of « n° ».
-fn number_word() -> &'static str {
-    "number"
 }

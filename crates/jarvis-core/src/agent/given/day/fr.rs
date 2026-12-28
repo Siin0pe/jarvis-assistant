@@ -1,21 +1,12 @@
 //! French words that name tomorrow or the day after, typed in haste too.
 
-use super::kind::Day;
+/// The next day in French, typed in haste too.
+pub(super) const NEXT_DAY: &[&str] = &["demain", "lendemain", "demin"];
 
-/// The next day in French, typed in haste too; with « après » before it, the
-/// word names the day after.
-const NEXT_DAY: &[&str] = &["demain", "lendemain", "demin"];
+/// Words that name the day after by themselves.
+pub(super) const DAY_AFTER_TOMORROW: &[&str] = &["surlendemain"];
 
-/// The day `word` names after the two words `before` it, in French.
-pub(super) fn day_of(before: [&str; 2], word: &str) -> Option<Day> {
-    if word == "surlendemain" {
-        return Some(Day::AfterTomorrow);
-    }
-    if !NEXT_DAY.contains(&word) {
-        return None;
-    }
-    match before {
-        [_, "après" | "apres" | "aprés"] => Some(Day::AfterTomorrow),
-        _ => Some(Day::Tomorrow),
-    }
+/// Whether the two words `before` a next day make it the day after.
+pub(super) fn puts_off_a_day(before: [&str; 2]) -> bool {
+    matches!(before, [_, "après" | "apres" | "aprés"])
 }

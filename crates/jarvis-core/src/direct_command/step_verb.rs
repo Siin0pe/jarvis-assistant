@@ -23,18 +23,54 @@ impl StepVerb {
 pub(super) static PHRASES: LazyLock<Vec<Phrases>> =
     LazyLock::new(|| StepVerb::ALL.map(phrases).into());
 
+/// `words` of every language's list, French then English.
+fn all<'a>(fr: &'a [&'a str], en: &'a [&'a str]) -> impl Iterator<Item = &'a str> {
+    fr.iter().chain(en).copied()
+}
+
+/// The words of `pattern` with `verb` in its place.
+fn filled(pattern: &str, verb: &str) -> Vec<String> {
+    pattern
+        .replace("{}", verb)
+        .split(' ')
+        .map(str::to_owned)
+        .collect()
+}
+
+/// The verbs, objects and patterns of the languages combine: a transcript may
+/// mix them (« delete ça », « supprime it »).
 fn phrases(verb: StepVerb) -> Phrases {
-    let mut phrases = fr::phrases(verb);
-    let en = en::phrases(verb);
-    phrases.alone.extend(en.alone);
-    phrases.beside.extend(en.beside);
-    phrases
+    let (french, english) = (fr::forms(verb), en::forms(verb));
+    let mut alone = Vec::new();
+    let mut beside = Vec::new();
+    for imperative in all(french.imperatives, english.imperatives) {
+        beside.push(filled("{}", imperative));
+        for object in all(fr::OBJECTS, en::OBJECTS) {
+            beside.push(filled(&format!("{{}} {object}"), imperative));
+        }
+    }
+    for infinitive in all(french.infinitives, english.infinitives) {
+        for pattern in all(fr::ALONE, en::ALONE) {
+            alone.push(filled(pattern, infinitive));
+        }
+    }
+    if verb == StepVerb::Cancel {
+        beside.append(&mut alone);
+    }
+    Phrases {
+        verb,
+        alone,
+        beside,
+    }
 }
 
 /// What refuses a step by its verb: « ne le supprime pas », « supprime
 /// pas », "don't delete it".
 pub(super) fn negated() -> impl Iterator<Item = Vec<String>> {
-    fr::negated().chain(en::negated())
+    StepVerb::ALL
+        .into_iter()
+        .flat_map(|verb| all(fr::forms(verb).imperatives, en::forms(verb).imperatives))
+        .flat_map(|verb| all(fr::NEGATED, en::NEGATED).map(move |pattern| filled(pattern, verb)))
 }
 
 /// Every way to say `verb` and nothing else: « annule », « annule-le ».

@@ -21,7 +21,7 @@ mod units;
 use jarvis_protocol::Lang;
 
 use self::language::Reading;
-use self::pieces::{Number, Piece, mark, number, pieces as scan, word};
+use self::pieces::{Number, Piece, gap, listed, mark, number, pieces as scan, word};
 use self::units::Unit;
 
 /// The reading rules of `lang`.
@@ -30,6 +30,21 @@ fn rules(lang: Lang) -> &'static Reading {
         Lang::Fr => &fr::RULES,
         Lang::En => &en::RULES,
     }
+}
+
+/// Whether a Roman numeral after `word` is a plain number, in any language: a
+/// sentence may quote a title of the other one (« Section IV »).
+fn numbered(word: &str) -> bool {
+    [fr::NUMBERED, en::NUMBERED]
+        .iter()
+        .any(|list| listed(list, word))
+}
+
+/// Whether a Roman numeral before `word` is an ordinal, in any language.
+fn century(word: &str) -> bool {
+    [fr::CENTURY, en::CENTURY]
+        .iter()
+        .any(|list| listed(list, word))
 }
 
 /// `text` as the voice reads it in `lang`.
@@ -119,15 +134,6 @@ fn unit_after(p: &[Piece], j: usize) -> Option<(Unit, usize)> {
     })
 }
 
-/// The index past one space at `j`, or `j` when there is none.
-fn gap(p: &[Piece], j: usize) -> usize {
-    if matches!(p.get(j), Some(Piece::Space(_))) {
-        j + 1
-    } else {
-        j
-    }
-}
-
 /// A mark: a minus sign or a currency written before its number.
 fn mark_at(p: &[Piece], i: usize, c: char, lang: Lang) -> Option<(String, usize)> {
     match c {
@@ -137,7 +143,7 @@ fn mark_at(p: &[Piece], i: usize, c: char, lang: Lang) -> Option<(String, usize)
             if number(p, i + 1).is_some()
                 && (i == 0 || matches!(p[i - 1], Piece::Space(_) | Piece::Mark('('))) =>
         {
-            Some(((rules(lang).minus)(), i + 1))
+            Some((rules(lang).minus.to_owned(), i + 1))
         }
         // A currency written first: « $12 », « €5 ».
         '$' | '€' | '£' => {
@@ -152,7 +158,7 @@ fn mark_at(p: &[Piece], i: usize, c: char, lang: Lang) -> Option<(String, usize)
 /// A word: « n° », a Roman numeral with its suffix or in its context.
 fn word_at(p: &[Piece], i: usize, w: &str, lang: Lang) -> Option<(String, usize)> {
     if matches!(w, "n" | "N") && mark(p, i + 1) == Some('°') {
-        return Some(((rules(lang).number_word)().to_owned(), i + 2));
+        return Some((rules(lang).number_word.to_owned(), i + 2));
     }
     roman_with_suffix(w, lang)
         .or_else(|| (rules(lang).roman_in_context)(p, i, w))

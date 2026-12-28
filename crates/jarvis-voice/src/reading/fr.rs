@@ -14,14 +14,14 @@ use super::units::Unit;
 use crate::words::{decimal_words, digits_at};
 
 /// Words after which a Roman numeral is a plain number: « chapitre IV ».
-const NUMBERED: &[&str] = &[
+pub(super) const NUMBERED: &[&str] = &[
     "chapitre", "tome", "acte", "livre", "partie", "titre", "scène", "annexe", "leçon", "saison",
     "épisode", "niveau", "classe", "chant", "étape", "volume", "section", "article", "phase",
     "type",
 ];
 
 /// Words before which a Roman numeral is an ordinal: « XX siècle ».
-const CENTURY: &[&str] = &["siècle", "siècles", "millénaire", "millénaires"];
+pub(super) const CENTURY: &[&str] = &["siècle", "siècles", "millénaire", "millénaires"];
 
 /// French feminine nouns a number often counts: « une heure », « vingt et
 /// une pages ».
@@ -107,8 +107,8 @@ pub(super) static RULES: Reading = Reading {
     decade: None,
     quantity,
     plain,
-    minus,
-    number_word,
+    minus: "moins ",
+    number_word: "numéro",
     roman_in_context,
 };
 
@@ -242,8 +242,9 @@ fn ordinal_word(value: u64, suffix: &str) -> Option<String> {
         "nd" if value == 2 => Some("second".to_owned()),
         "nde" if value == 2 => Some("seconde".to_owned()),
         "es" | "èmes" | "emes" | "ᵉˢ" => Some(ordinal(value) + "s"),
-        "e" | "ème" | "eme" | "ième" | "ieme" | "è" | "ᵉ" => Some(ordinal(value)),
-        "st" | "nd" | "rd" | "th" => Some(ordinal(value)),
+        "e" | "ème" | "eme" | "ième" | "ieme" | "è" | "ᵉ" | "st" | "nd" | "rd" | "th" => {
+            Some(ordinal(value))
+        }
         _ => None,
     }
 }
@@ -319,16 +320,19 @@ fn after_plus_sign(p: &[Piece], i: usize) -> bool {
     })
 }
 
-/// A Roman numeral in its French context.
+/// A Roman numeral in its French context. Only I, V and X make a sovereign's
+/// or a century's numeral, so « Washington DC » stays letters; a single one of
+/// them follows only a reigning first name (« Charles X », not « Génération
+/// X »).
 fn roman_in_context(p: &[Piece], i: usize, w: &str) -> Option<String> {
     use super::roman;
     let value = roman::value(w)?;
     let small = w.bytes().all(|b| matches!(b, b'I' | b'V' | b'X'));
-    if small && word(p, gap(p, i + 1)).is_some_and(|next| listed(CENTURY, next)) {
+    if small && word(p, gap(p, i + 1)).is_some_and(|next| super::century(next)) {
         return Some(ordinal(value));
     }
     let before = word_before(p, i)?;
-    if listed(NUMBERED, before) && (small || w.len() > 1) {
+    if super::numbered(before) && (small || w.len() > 1) {
         return Some(cardinal(value, Gender::Masculine));
     }
     let named = before.chars().count() > 1
@@ -453,14 +457,4 @@ fn pairs(run: &str) -> String {
         rest = tail;
     }
     said.join(", ")
-}
-
-/// The French word of a minus sign.
-fn minus() -> &'static str {
-    "moins "
-}
-
-/// The French word of « n° ».
-fn number_word() -> &'static str {
-    "numéro"
 }

@@ -2,7 +2,7 @@
 //! commands.
 
 use super::command::DirectCommand;
-use super::step::{Forms, Phrases, StepVerb};
+use super::step::{Forms, StepVerb};
 
 /// Each command's French phrases.
 pub(super) const PHRASES: &[(DirectCommand, &[&str])] = &[
@@ -109,7 +109,7 @@ pub(super) const YES_COMPANIONS: &[&str] = &[
 pub(super) const NO_COMPANIONS: &[&str] = &["merci", "annule"];
 
 /// What agrees to a card said by itself, in French.
-pub(super) const AGREES: &[&str] = &["d'accord", "ok", "okay", "all right", "alright"];
+pub(super) const AGREES: &[&str] = &["d'accord", "ok", "okay"];
 
 /// What refuses a card whatever it asks, beside « non », in French.
 pub(super) const REFUSES: &[&str] = &[
@@ -167,57 +167,27 @@ pub(super) const fn forms(verb: StepVerb) -> Forms {
     }
 }
 
-fn split(phrase: String) -> Vec<String> {
-    phrase.split(' ').map(str::to_owned).collect()
-}
+/// What may follow an imperative in French: « supprime-le ».
+pub(super) const OBJECTS: &[&str] = &["ca", "le", "la", "les"];
 
-/// The French phrases that say back `verb`.
-pub(super) fn phrases(verb: StepVerb) -> Phrases {
-    let Forms {
-        imperatives,
-        infinitives,
-    } = forms(verb);
-    let mut alone = Vec::new();
-    let mut beside = Vec::new();
-    for imperative in imperatives {
-        beside.push(split((*imperative).to_owned()));
-        beside.push(split(format!("{imperative} ca")));
-        for object in ["le", "la", "les"] {
-            beside.push(split(format!("{imperative} {object}")));
-        }
-    }
-    for infinitive in infinitives {
-        for object in ["", "l'", "le ", "la ", "les "] {
-            alone.push(split(format!("tu peux {object}{infinitive}")));
-        }
-    }
-    if verb == StepVerb::Cancel {
-        beside.append(&mut alone);
-    }
-    Phrases {
-        verb,
-        alone,
-        beside,
-    }
-}
+/// How French says an infinitive back, enough to confirm; `{}` is the verb.
+pub(super) const ALONE: &[&str] = &[
+    "tu peux {}",
+    "tu peux l'{}",
+    "tu peux le {}",
+    "tu peux la {}",
+    "tu peux les {}",
+];
 
-/// What refuses a step by its verb in French: « ne le supprime pas ».
-pub(super) fn negated() -> impl Iterator<Item = Vec<String>> {
-    StepVerb::ALL
-        .into_iter()
-        .flat_map(|verb| forms(verb).imperatives)
-        .flat_map(|verb| {
-            [
-                format!("{verb} pas"),
-                format!("{verb} pas ca"),
-                format!("ne {verb} pas"),
-                format!("ne {verb} pas ca"),
-                format!("n'{verb} pas"),
-                format!("ne le {verb} pas"),
-                format!("ne la {verb} pas"),
-                format!("ne les {verb} pas"),
-                format!("ne l'{verb} pas"),
-            ]
-            .map(split)
-        })
-}
+/// How French refuses an imperative; `{}` is the verb.
+pub(super) const NEGATED: &[&str] = &[
+    "{} pas",
+    "{} pas ca",
+    "ne {} pas",
+    "ne {} pas ca",
+    "n'{} pas",
+    "ne le {} pas",
+    "ne la {} pas",
+    "ne les {} pas",
+    "ne l'{} pas",
+];

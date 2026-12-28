@@ -2,7 +2,7 @@
 //! commands.
 
 use super::command::DirectCommand;
-use super::step::{Forms, Phrases, StepVerb};
+use super::step::{Forms, StepVerb};
 
 /// Each command's English phrases.
 pub(super) const PHRASES: &[(DirectCommand, &[&str])] = &[
@@ -109,38 +109,11 @@ pub(super) const fn forms(verb: StepVerb) -> Forms {
     }
 }
 
-fn split(phrase: String) -> Vec<String> {
-    phrase.split(' ').map(str::to_owned).collect()
-}
+/// What may follow an imperative in English: « delete it ».
+pub(super) const OBJECTS: &[&str] = &["it", "them"];
 
-/// The English phrases that say back `verb`.
-pub(super) fn phrases(verb: StepVerb) -> Phrases {
-    let Forms { imperatives, .. } = forms(verb);
-    let mut beside = Vec::new();
-    for imperative in imperatives {
-        beside.push(split((*imperative).to_owned()));
-        for object in ["it", "them"] {
-            beside.push(split(format!("{imperative} {object}")));
-        }
-    }
-    Phrases {
-        verb,
-        alone: Vec::new(),
-        beside,
-    }
-}
+/// English has no infinitive said back.
+pub(super) const ALONE: &[&str] = &[];
 
-/// What refuses a step by its verb in English: "don't delete it".
-pub(super) fn negated() -> impl Iterator<Item = Vec<String>> {
-    StepVerb::ALL
-        .into_iter()
-        .flat_map(|verb| forms(verb).imperatives)
-        .flat_map(|verb| {
-            [
-                format!("don't {verb}"),
-                format!("don't {verb} it"),
-                format!("don't {verb} them"),
-            ]
-            .map(split)
-        })
-}
+/// How English refuses an imperative; `{}` is the verb.
+pub(super) const NEGATED: &[&str] = &["don't {}", "don't {} it", "don't {} them"];
