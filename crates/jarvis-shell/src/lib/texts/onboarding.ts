@@ -5,7 +5,6 @@
 // sends the list and the current step; these are the words it is shown with.
 
 import { msg } from "../language.svelte";
-import type { Lang } from "../protocol/Lang";
 import type { ModelsFolderProblem } from "../protocol/ModelsFolderProblem";
 import type { ModelStrength } from "../protocol/ModelStrength";
 import type { OnboardingStep } from "../protocol/OnboardingStep";
@@ -199,8 +198,6 @@ export const onboardingTexts = {
     /** The two groups' names. */
     get language() { return msg("journey-voiceStep-language"); },
     get voice() { return msg("journey-voiceStep-voice"); },
-    /** A language of the journey, by its name in the current one. */
-    languageName: (language: Lang) => msg(`journey-voiceStep-languages-${language}`),
     /** The voice in use while its model downloads, on its row. */
     get downloading() { return msg("journey-voiceStep-downloading"); },
     /** The test listen's button. */

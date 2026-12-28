@@ -7,14 +7,11 @@ pub fn show_start_failure(_error: &anyhow::Error) {}
 
 /// The language the system's locale names: the first non-empty of
 /// `LC_ALL`, `LC_MESSAGES` and `LANG`, French for a French locale and
-/// English otherwise, the fallback.
-pub(super) fn system_language() -> Lang {
-    for name in ["LC_ALL", "LC_MESSAGES", "LANG"] {
-        if let Ok(locale) = std::env::var(name)
-            && !locale.is_empty()
-        {
-            return super::locale_language(&locale);
-        }
-    }
-    Lang::En
+/// English otherwise; `None` when none is set.
+pub(super) fn system_locale() -> Option<Lang> {
+    ["LC_ALL", "LC_MESSAGES", "LANG"]
+        .iter()
+        .filter_map(|name| std::env::var(name).ok())
+        .find(|locale| !locale.is_empty())
+        .map(|locale| super::locale_language(&locale))
 }

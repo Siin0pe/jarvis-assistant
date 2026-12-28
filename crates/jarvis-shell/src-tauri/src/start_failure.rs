@@ -24,7 +24,13 @@ pub use system::show_start_failure;
 /// when it can be read, else the system's.
 #[must_use]
 pub fn language() -> Lang {
-    language_from(DataDir::resolve(), system::system_language())
+    language_from(DataDir::resolve(), system_locale().unwrap_or(Lang::En))
+}
+
+/// The language the system's locale names; `None` when it names none, as
+/// for a macOS app started from the Finder.
+pub(crate) fn system_locale() -> Option<Lang> {
+    system::system_locale()
 }
 
 /// The language of a start whose data folder is `data`: the one

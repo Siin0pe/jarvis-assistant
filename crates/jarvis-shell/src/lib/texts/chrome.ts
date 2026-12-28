@@ -4,6 +4,7 @@
 
 import { msg } from "../language.svelte";
 import type { OrbState } from "../orb/state";
+import type { Lang } from "../protocol/Lang";
 import type { NoticeLevel } from "../protocol/NoticeLevel";
 import type { ShortcutAction } from "../protocol/ShortcutAction";
 import type { VoiceMode } from "../protocol/VoiceMode";
@@ -23,6 +24,10 @@ export const chrome = {
   },
   /** Words someone said or a name, in the language's quotation marks. */
   quoted: (text: string) => msg("chrome-quoted", { text }),
+  /** The languages Jarvis offers, by their name in the current one. */
+  languages: {
+    name: (language: Lang) => msg(`chrome-languages-${language}`),
+  },
   brand: {
     get name() { return msg("chrome-brand-name"); },
   },

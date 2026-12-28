@@ -20,9 +20,9 @@
   import { newest } from "../../settings/revision";
   import { texts } from "../../texts";
   import Button from "../../ui/Button.svelte";
+  import LanguageButtons from "../LanguageButtons.svelte";
   import {
     chosenVoice,
-    LANGUAGES,
     mayChoose,
     settingsForLanguage,
     settingsForVoice,
@@ -198,22 +198,13 @@
 
 {#if current !== null}
   <div class="step">
-    <fieldset class="group">
-      <legend>{texts.journey.voiceStep.language}</legend>
-      <div class="languages">
-        {#each LANGUAGES as language (language)}
-          <button
-            type="button"
-            class="language"
-            aria-pressed={current.language === language}
-            aria-disabled={putting}
-            onclick={() => void chooseLanguage(language)}
-          >
-            {texts.journey.voiceStep.languageName(language)}
-          </button>
-        {/each}
-      </div>
-    </fieldset>
+    <div class="group">
+      <LanguageButtons
+        current={current.language}
+        disabled={putting}
+        onchoose={(language) => void chooseLanguage(language)}
+      />
+    </div>
 
     <fieldset class="group">
       <legend>{texts.journey.voiceStep.voice}</legend>
@@ -301,34 +292,6 @@
     color: var(--color-text);
   }
 
-  .languages {
-    display: flex;
-    gap: var(--space-8);
-  }
-
-  .language {
-    min-height: var(--target-min);
-    padding: 0 var(--space-16);
-    border: var(--stroke-hairline) solid var(--color-line-faint);
-    border-radius: var(--radius);
-    background: transparent;
-    color: var(--color-text-soft);
-    font: inherit;
-    font-size: var(--text-body);
-    cursor: pointer;
-  }
-
-  .language:hover:not(:disabled) {
-    border-color: var(--color-line-strong);
-    color: var(--color-text);
-  }
-
-  .language[aria-pressed="true"] {
-    border-color: var(--color-accent);
-    color: var(--color-text);
-  }
-
-  .language[aria-disabled="true"],
   .voice[aria-disabled="true"] {
     cursor: not-allowed;
   }
