@@ -5,7 +5,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use jarvis_protocol::{CatalogueId, ConnectionFailure, EventEnvelope};
+use jarvis_protocol::{CatalogueId, ConnectionFailure, CoreSettings, EventEnvelope, Lang};
 use parking_lot::Mutex;
 use tokio::sync::broadcast;
 
@@ -21,6 +21,7 @@ struct Setup {
     connector: Arc<FakeConnector>,
     servers: Arc<FakeServers>,
     store: Arc<MemoryStore>,
+    bus: EventBus,
     events: broadcast::Receiver<EventEnvelope>,
 }
 
@@ -34,8 +35,7 @@ fn setup(script: Script, recorded: Vec<Connection>) -> Setup {
         Arc::clone(&connector) as Arc<dyn McpConnector>,
         Arc::clone(&servers) as Arc<dyn ServerHost>,
         Arc::clone(&store) as Arc<dyn ConnectionStore>,
-        bus,
-        Lang::Fr,
+        bus.clone(),
         recorded,
     );
     Setup {
@@ -43,6 +43,7 @@ fn setup(script: Script, recorded: Vec<Connection>) -> Setup {
         connector,
         servers,
         store,
+        bus,
         events,
     }
 }
@@ -127,7 +128,6 @@ async fn a_connection_that_cannot_be_recorded_is_not_kept() {
             ..MemoryStore::default()
         }),
         EventBus::new(),
-        Lang::Fr,
         Vec::new(),
     );
     assert_eq!(
@@ -180,6 +180,33 @@ async fn connects_after_a_sign_in_and_gives_untrusted_tools_to_the_gate() {
         policies[0].confirm.is_some(),
         "a connection's tool asks by default"
     );
+}
+
+#[tokio::test]
+async fn a_sign_in_uses_the_language_in_force_when_it_runs() {
+    let mut setup = setup(
+        Script {
+            asks_sign_in: true,
+            ..Script::default()
+        },
+        Vec::new(),
+    );
+    setup.bus.publish(
+        None,
+        Event::SettingsChanged {
+            settings: CoreSettings {
+                language: Lang::En,
+                ..CoreSettings::default()
+            },
+        },
+    );
+    let id = added(&setup.host).await;
+    setup.host.connect(&id).await.unwrap();
+    states_until(&mut setup.events, &id, |state| {
+        matches!(state, ConnectionState::Connected { .. })
+    })
+    .await;
+    assert_eq!(setup.connector.0.lock().languages, [Lang::En]);
 }
 
 #[tokio::test]

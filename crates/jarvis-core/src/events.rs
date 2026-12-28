@@ -4,7 +4,7 @@
 use std::sync::Arc;
 use std::time::Instant;
 
-use jarvis_protocol::{Event, EventEnvelope, Notice, NoticeId, NoticeLevel, Theme, TurnId};
+use jarvis_protocol::{Event, EventEnvelope, Lang, Notice, NoticeId, NoticeLevel, Theme, TurnId};
 use parking_lot::Mutex;
 use tokio::sync::broadcast;
 use uuid::Uuid;
@@ -94,12 +94,18 @@ impl EventBus {
         }
     }
 
-    /// A bus with no subscriber, on the theme `theme`, the one recorded:
-    /// `status` reads it before any `theme.changed`.
+    /// A bus with no subscriber, on the theme `theme` and in the language
+    /// `language`, the ones recorded: `status` reads the theme before any
+    /// `theme.changed`, and messages written before the first
+    /// `settings.changed` use `language`.
     #[must_use]
-    pub fn with_theme(theme: Theme) -> Self {
+    pub fn with_theme_and_language(theme: Theme, language: Lang) -> Self {
         let bus = Self::new();
-        bus.inner.state.lock().current.theme = theme;
+        {
+            let mut state = bus.inner.state.lock();
+            state.current.theme = theme;
+            state.current.language = language;
+        }
         bus
     }
 
@@ -107,6 +113,12 @@ impl EventBus {
     #[must_use]
     pub fn theme(&self) -> Theme {
         self.inner.state.lock().current.theme.clone()
+    }
+
+    /// The language in use, from the last `settings.changed`.
+    #[must_use]
+    pub fn language(&self) -> Lang {
+        self.inner.state.lock().current.language
     }
 
     /// A new subscriber: it gets every event published from now on.

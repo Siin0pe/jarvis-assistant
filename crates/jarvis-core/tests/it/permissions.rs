@@ -14,8 +14,9 @@ use fakes::{calls, context, refused_by_user, run, says, text_of};
 use futures::StreamExt;
 use jarvis_core::{EventBus, OwnFolders, PermissionGate};
 use jarvis_protocol::{
-    Command, CommandError, CommandOutcome, Decision, Engine, Event, Lang, PermissionReason,
-    PermissionRule, PermissionSettings, PluginEngineSpec, PluginId, UserDecision,
+    Command, CommandError, CommandOutcome, CoreSettings, Decision, Engine, Event, Lang,
+    NoticeLevel, PermissionReason, PermissionRule, PermissionSettings, PermissionStore,
+    PluginEngineSpec, PluginId, StoreError, UserDecision,
 };
 use support::{
     Paths, Saved, allowing, decide, next_card, policies, ran, settings, setup, setup_with, whole,
@@ -402,7 +403,6 @@ async fn the_settings_name_the_data_folder_apart_canonical() {
             installation: &[],
         },
         settings(),
-        Lang::Fr,
     )
     .unwrap();
     let CommandOutcome::PermissionSettings {
@@ -420,6 +420,62 @@ async fn the_settings_name_the_data_folder_apart_canonical() {
 async fn other_commands_are_given_back() {
     let s = setup(Vec::new(), settings()).await;
     assert!(s.gate.try_handle(Command::SpeechStop).await.is_err());
+}
+
+/// A store whose save always fails, for the notice that says so.
+struct FailingStore;
+
+impl PermissionStore for FailingStore {
+    fn save(&self, _settings: &PermissionSettings) -> Result<(), StoreError> {
+        Err(StoreError::Write("disk full".to_owned()))
+    }
+}
+
+#[tokio::test]
+async fn a_not_saved_notice_follows_a_language_change_on_the_bus() {
+    let bus = EventBus::new();
+    let mut events = bus.subscribe();
+    let gate = PermissionGate::new(
+        bus.clone(),
+        Arc::new(Paths),
+        Arc::new(FailingStore),
+        OwnFolders {
+            data: support::DATA,
+            models: support::MODELS,
+            installation: &[],
+        },
+        settings(),
+    )
+    .unwrap();
+    bus.publish(
+        None,
+        Event::SettingsChanged {
+            settings: CoreSettings {
+                language: Lang::En,
+                ..CoreSettings::default()
+            },
+        },
+    );
+    assert_eq!(
+        gate.try_handle(Command::PermissionUpdate {
+            settings: allowing(&["files.read"]),
+        })
+        .await
+        .unwrap(),
+        CommandOutcome::Accepted
+    );
+    let mut notice = None;
+    while let Ok(envelope) = events.try_recv() {
+        if let Event::Notice { notice: found } = envelope.event {
+            notice = Some(found);
+        }
+    }
+    let notice = notice.expect("a notice");
+    assert_eq!(notice.level, NoticeLevel::Warning);
+    assert_eq!(
+        notice.text,
+        "I could not save the permissions: they apply until Jarvis closes."
+    );
 }
 
 #[tokio::test]

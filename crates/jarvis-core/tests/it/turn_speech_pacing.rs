@@ -22,7 +22,7 @@ use fakes::{Answer, Behavior, FakeTools, calls, finished, model, returns, says, 
 use jarvis_core::{AgentLoop, EventBus, Orchestrator, OwnFolders, PermissionGate};
 use jarvis_protocol::mock::MockVoiceLink;
 use jarvis_protocol::{
-    ChatEvent, Engine, FinishReason, Lang, Localized, PermissionReason, PluginEngineSpec, PluginId,
+    ChatEvent, Engine, FinishReason, Localized, PermissionReason, PluginEngineSpec, PluginId,
     RequestedToolCall, ToolAccess, ToolPolicy, UserDecision,
 };
 use support::{ask, setup_engine_on, until_ended};
@@ -104,7 +104,6 @@ async fn wire(
             installation: &[perm::INSTALLATION],
         },
         perm::settings(),
-        Lang::Fr,
     )
     .unwrap();
     let voice = Arc::new(MockVoiceLink::default());

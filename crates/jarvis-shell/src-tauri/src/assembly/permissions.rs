@@ -60,7 +60,6 @@ pub(super) fn permission_gate(
             installation: &installation,
         },
         settings,
-        language,
     )
     .map(|gate| gate.with_objects(Arc::clone(registry) as Arc<dyn ObjectReader>))
     .with_context(|| {

@@ -15,7 +15,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use jarvis_core::{EventBus, ModelReady, ProfileManager, Profiles};
 use jarvis_protocol::mock::{MockModelServer, MockProfileStore};
-use jarvis_protocol::{Lang, ModelHealth, ModelPart, ModelProfile, ModelProfileId, ProfileOrigin};
+use jarvis_protocol::{ModelHealth, ModelPart, ModelProfile, ModelProfileId, ProfileOrigin};
 
 fn profile(name: &str) -> ModelProfile {
     ModelProfile {
@@ -51,7 +51,6 @@ fn setup(active: Option<&str>, installed: Arc<AtomicBool>) -> Setup {
         store.clone(),
         store.saved(),
         EventBus::new(),
-        Lang::En,
     )
     .unwrap();
     manager.awaiting_install(Arc::new(move |_| !installed.load(Ordering::SeqCst)));

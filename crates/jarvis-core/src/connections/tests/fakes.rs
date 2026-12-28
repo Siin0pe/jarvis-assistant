@@ -9,7 +9,7 @@ use tokio_util::sync::CancellationToken;
 use async_trait::async_trait;
 use jarvis_protocol::{
     AttachedServer, ClientRegistration, ConnectError, ConnectionAuthorization, ConnectionFailure,
-    ConnectionMetadata, EngineError, McpSession, PluginId, ProcessExit, StoreError, ToolCall,
+    ConnectionMetadata, EngineError, Lang, McpSession, PluginId, ProcessExit, StoreError, ToolCall,
     ToolResult, ToolSpec, TurnId,
 };
 use parking_lot::Mutex;
@@ -64,6 +64,8 @@ pub(super) struct Script {
     /// The one server this build has no client for.
     pub(super) no_client_for: Option<ConnectionUrl>,
     pub(super) authorizations: usize,
+    /// The language each authorization was given.
+    pub(super) languages: Vec<Lang>,
     pub(super) forgotten: Vec<ConnectionId>,
     /// The last server given, to make it stop.
     pub(super) last: Option<CancellationToken>,
@@ -112,10 +114,11 @@ impl McpConnector for FakeConnector {
         }))
     }
 
-    async fn authorize(&self, connection: &Connection, _lang: Lang) -> Result<(), ConnectError> {
+    async fn authorize(&self, connection: &Connection, lang: Lang) -> Result<(), ConnectError> {
         let hold = {
             let mut script = self.0.lock();
             script.authorizations += 1;
+            script.languages.push(lang);
             script.hold_sign_in.clone()
         };
         if let Some(hold) = hold {
