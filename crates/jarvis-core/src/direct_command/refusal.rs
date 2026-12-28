@@ -1,8 +1,10 @@
 //! The refusals of a card that are none without one: « annule » or
 //! « laisse tomber » is a request, or the end of the exchange, when no card
-//! is open. Over an open card, they answer it (ADR-0157).
+//! is open. Over an open card, they answer it (ADR-0157). Each language's
+//! words live in its module (`fr.rs`, `en.rs`).
 
-use super::StepVerb;
+use super::step::StepVerb;
+use super::{en, fr};
 
 /// How a short utterance that accepts nothing answers the open card.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -18,46 +20,17 @@ pub(crate) enum Refusal {
     Unsure,
 }
 
-/// What agrees to a card said by itself, and to nothing with no card open
-/// ([`DirectCommand::over_a_card`](super::DirectCommand::over_a_card)).
-pub(super) const AGREES: &[&str] = &["d'accord", "ok", "okay", "all right", "alright"];
+/// What agrees to a card said by itself, in each language.
+pub(super) fn agrees() -> impl Iterator<Item = &'static str> {
+    fr::AGREES.iter().chain(en::AGREES).copied()
+}
 
 /// What refuses a card whatever it asks, beside « non ».
-pub(super) const REFUSES: &[&str] = &[
-    "laisse",
-    "laisse ça",
-    "laisse-le",
-    "laisse-la",
-    "laisse-les",
-    "laisse tomber",
-    "oublie",
-    "oublie ça",
-    "surtout pas",
-    "pas maintenant",
-    "pas ça",
-    "ne fais pas ça",
-    "fais pas ça",
-    "ne le fais pas",
-    "never mind",
-    "forget it",
-    "leave it",
-    "not now",
-    "don't",
-    "don't do it",
-];
+pub(super) fn refuses() -> impl Iterator<Item = &'static str> {
+    fr::REFUSES.iter().chain(en::REFUSES).copied()
+}
 
 /// What changes no refusal beside it, with what a « non » may be said with.
-pub(super) const NEUTRAL: &[&str] = &[
-    "mais",
-    "en fait",
-    "finalement",
-    "attends",
-    "bon",
-    "ah",
-    "oh",
-    "s'il te plaît",
-    "but",
-    "actually",
-    "wait",
-    "please",
-];
+pub(super) fn neutral() -> impl Iterator<Item = &'static str> {
+    fr::NEUTRAL.iter().chain(en::NEUTRAL).copied()
+}

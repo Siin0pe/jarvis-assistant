@@ -8,22 +8,39 @@ use jarvis_protocol::{ChatMessage, ToolCall};
 
 use super::request;
 
+mod en;
+mod fr;
+
+use std::sync::LazyLock;
+
 /// The argument that holds the user's own words for the time or the delay.
 pub(super) const TIME_SAID: &str = "timeSaid";
 
-/// What follows « à » when it announces no hour: « à partir de maintenant ».
-const NO_HOUR: &[&str] = &["la", "le", "les", "l", "the", "partir", "compter"];
+/// What follows a clock lead when it announces no hour.
+static NO_HOUR: LazyLock<Vec<&'static str>> =
+    LazyLock::new(|| fr::NO_HOUR.iter().chain(en::NO_HOUR).copied().collect());
 
 /// Hours of the clock with a name of their own.
-const NAMED_HOURS: &[&str] = &["midi", "minuit", "noon", "midnight"];
+static NAMED_HOURS: LazyLock<Vec<&'static str>> = LazyLock::new(|| {
+    fr::NAMED_HOURS
+        .iter()
+        .chain(en::NAMED_HOURS)
+        .copied()
+        .collect()
+});
 
 /// Words before an hour of the clock.
-const CLOCK_LEADS: &[&str] = &["à", "vers", "at", "around", "until"];
+static CLOCK_LEADS: LazyLock<Vec<&'static str>> = LazyLock::new(|| {
+    fr::CLOCK_LEADS
+        .iter()
+        .chain(en::CLOCK_LEADS)
+        .copied()
+        .collect()
+});
 
 /// Parts of an hour, which the model may write in minutes.
-const PARTS: &[&str] = &[
-    "quart", "quarts", "demi", "demie", "quarter", "quarters", "half",
-];
+static PARTS: LazyLock<Vec<&'static str>> =
+    LazyLock::new(|| fr::PARTS.iter().chain(en::PARTS).copied().collect());
 
 /// The words `call` gives for a delay, when they are one: they name a unit,
 /// and are no hour of the clock.
@@ -49,7 +66,9 @@ pub(super) fn made_up(call: &ToolCall, messages: &[ChatMessage]) -> bool {
     };
     !request::says(
         messages,
-        |text| names(text, PARTS) || lasts_as_long(text, said) || gives(&self::units(text)),
+        |text| {
+            names(text, PARTS.as_slice()) || lasts_as_long(text, said) || gives(&self::units(text))
+        },
         // « En minutes ou en heures ? » gives neither.
         |text| {
             let mut asked = self::units(text);
@@ -71,7 +90,7 @@ fn is_clock(said: &str, messages: &[ChatMessage]) -> bool {
 
 /// Whether `text` announces an hour of the clock: « à neuf », « midi ».
 fn gives_an_hour(text: &str) -> bool {
-    follows(text, CLOCK_LEADS, NO_HOUR) || names(text, NAMED_HOURS)
+    follows(text, CLOCK_LEADS.as_slice(), NO_HOUR.as_slice()) || names(text, NAMED_HOURS.as_slice())
 }
 
 /// Whether a word of `text` other than one of `but` comes just after one of

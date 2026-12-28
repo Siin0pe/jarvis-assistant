@@ -16,6 +16,9 @@ use super::number::{
 use super::request;
 use super::unit::TIME_SAID;
 
+mod en;
+mod fr;
+
 /// What a change of a reminder's time comes to, against the request.
 #[derive(Debug, PartialEq, Eq)]
 pub(super) enum Moved {
@@ -80,7 +83,7 @@ pub(super) fn moved(call: &ToolCall, messages: &[ChatMessage]) -> Moved {
             )))
         }
         // « Rajoute cinq minutes, non dix »: the model reads which one holds.
-        None if written.is_some_and(|shift| holds(messages, shift.length)) => Moved::Right,
+        None if written.is_some_and(|shift| holds_length(messages, shift.length)) => Moved::Right,
         _ if added(call, messages) => Moved::Wrong(Cow::Borrowed(LENGTH_ADDED)),
         Some(Asked::Whole(_)) | None => Moved::Untold,
     }
@@ -104,39 +107,38 @@ const LENGTH_ADDED: &str = "Not run: the user seems to add time or take some off
      off, as \"enlève 5 minutes\", with their own number. If they gave a new hour or another \
      length, write the new date in \"at\" and leave timeSaid empty.";
 
-/// Whether `text` holds one of `words`, in any case.
-fn holds_one(text: &str, words: &[&str]) -> bool {
+/// Whether `text`, lower case with straight apostrophes, holds one of the
+/// words of any language list.
+fn holds(text: &str, lists: &[&[&str]]) -> bool {
     let text = text.to_lowercase().replace('\u{2019}', "'");
-    words.iter().any(|word| text.contains(word))
+    lists
+        .iter()
+        .any(|words| words.iter().any(|word| text.contains(word)))
+}
+
+/// Whether `text`, lower case, starts with one of the words of any list.
+fn starts_with_any(text: &str, lists: &[&[&str]]) -> bool {
+    lists
+        .iter()
+        .any(|words| words.iter().any(|word| text.starts_with(word)))
+}
+
+/// Whether `text`, lower case, ends with one of the words of any list.
+fn ends_with_any(text: &str, lists: &[&[&str]]) -> bool {
+    lists
+        .iter()
+        .any(|words| words.iter().any(|word| text.ends_with(word)))
+}
+
+/// Whether `text` is exactly one of the words of any list.
+fn matches_any(text: &str, lists: &[&[&str]]) -> bool {
+    lists
+        .iter()
+        .any(|words| words.iter().any(|word| text == *word))
 }
 
 /// How Jarvis says that nothing is left to change.
-const NONE_RUNS: &[&str] = &[
-    "aucun minut",
-    "aucune minut",
-    "pas de timer",
-    "plus actif",
-    "rien en cours",
-    "ne trouve",
-    "nouveau ?",
-    "aucun rappel",
-    "aucun timer",
-    "aucun ne",
-    "aucun en",
-    "pas de minut",
-    "plus de minut",
-    "rien à",
-    "n'y en a",
-    "est terminé",
-    "déjà terminé",
-    "est fini",
-    "déjà fini",
-    "a sonné",
-    "déjà sonné",
-    "relanc",
-    "no timer",
-    "no running",
-];
+const NONE_RUNS: &[&[&str]] = &[fr::NONE_RUNS, en::NONE_RUNS];
 
 /// Whether the newest of `turns` wants a new timer after all: « minuteur cinq
 /// minutes », or any length once Jarvis said that none runs.
@@ -148,13 +150,12 @@ fn wants_another(turns: &[Turn<'_>]) -> bool {
     if said_length::shift(text).is_some() || said_length::mentions_none(text) {
         return false;
     }
-    names_a_timer(text) && !request::asks_which(newest.before)
-        || holds_one(newest.before, NONE_RUNS)
+    names_a_timer(text) && !request::asks_which(newest.before) || holds(newest.before, NONE_RUNS)
 }
 
 /// Whether `text` names a timer.
 fn names_a_timer(text: &str) -> bool {
-    holds_one(text, said_length::TIMERS)
+    holds(text, &[said_length::TIMERS])
 }
 
 /// Whether `request` takes time off (`true`) or adds some (`false`), read from
@@ -162,15 +163,9 @@ fn names_a_timer(text: &str) -> bool {
 /// Paul ». `None` when it says no: « ne prolonge pas ».
 fn direction(request: &str) -> Option<bool> {
     said_length::takes_time_off(request).or_else(|| {
-        let refused = holds_one(request, &[" pas", "not ", "n't "]);
-        let less = holds_one(
-            request,
-            &["raccourc", "enlèv", "enlev", "rédui", "retir", "shorten"],
-        );
-        let more = holds_one(
-            request,
-            &["prolong", "rallong", "rajout", "ajout", "extend", "add "],
-        );
+        let refused = holds(request, &[fr::REFUSED, en::REFUSED]);
+        let less = holds(request, &[fr::LESS, en::LESS]);
+        let more = holds(request, &[fr::MORE, en::MORE]);
         (!refused && less != more).then_some(less)
     })
 }
@@ -178,13 +173,10 @@ fn direction(request: &str) -> Option<bool> {
 /// Whether `text` asks for more time or less on a timer, in words not all
 /// known, and gives no length and no hour.
 fn lacks_how_much(text: &str) -> bool {
-    let until = [
-        "à ", "jusqu", "demain", "ce soir", " to ", "until", "tomorrow",
-    ];
     names_a_timer(text)
         && said_length::lacks_a_length(text)
         && direction(text).is_some()
-        && !holds_one(text, &until)
+        && !holds(text, &[fr::UNTIL, en::UNTIL])
 }
 
 /// The length of the delay `text`.
@@ -203,7 +195,7 @@ fn answer_to(request: &str, before: &str, text: &str) -> Option<Duration> {
     if found.is_some() || moves_to_an_hour(request) {
         return found;
     }
-    let minutes = holds_one(before, &["minute"]) && !holds_one(before, &["heure", "hour"]);
+    let minutes = holds(before, &[fr::MINUTE, en::MINUTE]) && !holds(before, &[fr::HOUR, en::HOUR]);
     if said_length::is_bare_number(text) && minutes {
         return length_in(&format!("{text} minutes"));
     }
@@ -222,13 +214,8 @@ fn is_about_a_timer(turns: &[Turn<'_>]) -> bool {
 /// Whether `request` may be about a reminder that is no timer: « neuf heures »
 /// is then an hour of the clock.
 fn moves_to_an_hour(request: &str) -> bool {
-    holds_one(request, &["rappel", "reminder", "réveil", "alarm"])
-        || holds_one(
-            request,
-            &[
-                "décal", "decal", "repouss", "déplac", "avanc", "report", "recul",
-            ],
-        ) && !names_a_timer(request)
+    holds(request, &[fr::REMINDERS, en::REMINDERS])
+        || holds(request, &[fr::MOVE, en::MOVE]) && !names_a_timer(request)
 }
 
 /// The text of the argument `name`, unless it is blank.
@@ -321,7 +308,7 @@ fn corrected(turns: &[Turn<'_>]) -> Option<Asked> {
 }
 
 /// Whether the request holds `length` beside another one.
-fn holds(messages: &[ChatMessage], length: Duration) -> bool {
+fn holds_length(messages: &[ChatMessage], length: Duration) -> bool {
     let said = |text: &str| said_length::mentions(text, length);
     request::says(messages, said, |_| false)
 }
@@ -379,10 +366,14 @@ fn asked(turns: &[Turn<'_>]) -> Option<Asked> {
         let number = number.filter(|said| said_length::is_bare_number(said))?;
         let unit = text.to_lowercase();
         let unit = unit.trim_matches(|c: char| !c.is_alphanumeric());
-        let unit = unit.trim_start_matches("en ").trim_start_matches("des ");
-        ["minute", "heure", "hour", "second"]
+        let unit = fr::UNIT_PREFIXES
             .iter()
-            .any(|known| unit.starts_with(known) && !unit.contains(' '))
+            .chain(en::UNIT_PREFIXES)
+            .fold(unit, |unit, prefix| unit.trim_start_matches(prefix));
+        if unit.contains(' ') {
+            return None;
+        }
+        starts_with_any(unit, &[fr::UNITS, en::UNITS])
             .then(|| length_in(&format!("dans {number} {unit}")))
             .flatten()
     });
@@ -402,7 +393,7 @@ fn asked(turns: &[Turn<'_>]) -> Option<Asked> {
         return None;
     }
     if !said_length::says_only_a_length(text) {
-        return holds_one(text, &["minute", "second"]).then_some(Asked::Unclear);
+        return holds(text, &[fr::UNIT_SHORT, en::UNIT_SHORT]).then_some(Asked::Unclear);
     }
     let less = direction(request)?;
     // « Raccourcis le minuteur », « À combien de minutes ? »
@@ -418,17 +409,14 @@ fn asked(turns: &[Turn<'_>]) -> Option<Asked> {
 /// the end, and not how much is taken off it: « De combien réduire la durée
 /// totale ? ».
 fn asks_where_it_ends(text: &str) -> bool {
-    let takes_off = [
-        "rédui", "retir", "enlev", "enlèv", "raccourc", "en moins", "shorten",
-    ];
     text.split_inclusive(['.', '!', '?'])
         .rfind(|sentence| sentence.contains('?') || asks_how_much(sentence))
         .is_some_and(|asked| {
-            let by = holds_one(asked, &["de combien"]);
+            let by = holds(asked, &[fr::BY, en::BY]);
             asks_for_a_whole(asked)
                 && !by
-                && (holds_one(asked, &["à combien", "doit-il durer"])
-                    || !holds_one(asked, &takes_off))
+                && (holds(asked, &[fr::WHOLE_ASKS, en::WHOLE_ASKS])
+                    || !holds(asked, &[fr::TAKES_OFF, en::TAKES_OFF]))
         })
 }
 
@@ -439,56 +427,8 @@ const LONGEST_ADDED: Duration = Duration::from_hours(5);
 /// Whether a length said in hours is an hour of the clock: « Jusqu'à quelle
 /// heure ? », « 14h30 ».
 fn is_an_hour(before: &str, length: Duration) -> bool {
-    length > LONGEST_ADDED || holds_one(before, &["quelle heure", "quand", "what time", "when"])
+    length > LONGEST_ADDED || holds(before, &[fr::TIME_WORDS, en::TIME_WORDS])
 }
-
-/// Words that give up on a request, or make it one for a moment of the day.
-const NO_LENGTH: &[&str] = &[
-    "laisse",
-    "oublie",
-    "annul",
-    "tant pis",
-    "rien",
-    "stop",
-    "cancel",
-    "never mind",
-    "midi",
-    "minuit",
-    "demain",
-    "soir",
-    "matin",
-    "noon",
-    "midnight",
-    "tomorrow",
-    "rappel",
-    "remind",
-    "préviens",
-];
-
-/// Words that ask for a new timer.
-const NEW_ONE: &[&str] = &[
-    "un minuteur",
-    "une minuterie",
-    "un timer",
-    "a timer",
-    "un nouveau",
-    "un autre",
-];
-
-/// How Jarvis offers a new timer when none runs: « Tu veux en lancer un ? ».
-const OFFERS: &[&str] = &[
-    " un ?",
-    " une ?",
-    "nouveau",
-    "nouvelle",
-    "un autre",
-    "relanc",
-    " one?",
-    "a new",
-    "lancer un",
-    "créer un",
-    "mettre un",
-];
 
 /// The most words of an answer that is no request of its own, proposed: « je
 /// ne sais pas », « celui des pâtes ».
@@ -497,7 +437,7 @@ const ANSWER_WORDS: usize = 4;
 /// Whether `text` answers Jarvis about a request that lacks its length, and
 /// asks for nothing else.
 fn is_short(text: &str) -> bool {
-    text.split_whitespace().count() <= ANSWER_WORDS && !holds_one(text, NO_LENGTH)
+    text.split_whitespace().count() <= ANSWER_WORDS && !holds(text, &[fr::NO_LENGTH, en::NO_LENGTH])
 }
 
 /// Whether `text` answers `before`, about `request` for a timer, and still
@@ -505,7 +445,8 @@ fn is_short(text: &str) -> bool {
 /// « Oui » to « Je rajoute cinq minutes ? » gives one.
 fn is_an_answer(request: &str, before: &str, text: &str) -> bool {
     names_a_timer(request)
-        && (is_short(text) || said_length::names_one(text) && !holds_one(text, NO_LENGTH))
+        && (is_short(text)
+            || said_length::names_one(text) && !holds(text, &[fr::NO_LENGTH, en::NO_LENGTH]))
         && said_length::mentions_none(before)
 }
 
@@ -524,13 +465,14 @@ fn open_request<'a>(turns: &[Turn<'a>]) -> Option<&'a str> {
     }
     // « Aucun minuteur ne s'appelle pâtes, il y a riz. » offers no new one.
     let last = text.trim_end_matches(['.', '!', ' ']).to_lowercase();
-    let offered = holds_one(newest.before, NONE_RUNS)
-        && holds_one(newest.before, OFFERS)
-        && !last.starts_with("non");
-    let over = ["merci", "non merci", "thanks", "no thanks"].contains(&last.as_str());
-    let new = offered || over || holds_one(text, NEW_ONE);
+    let offered = holds(newest.before, NONE_RUNS)
+        && holds(newest.before, &[fr::OFFERS, en::OFFERS])
+        && !starts_with_any(&last, &[fr::NO_OFFER, en::NO_OFFER]);
+    let over = matches_any(&last, &[fr::OVER, en::OVER]);
+    let new = offered || over || holds(text, &[fr::NEW_ONE, en::NEW_ONE]);
     let which = request::asks_which(newest.before);
-    let named = said_length::names_one(text) && (which || !holds_one(text, NO_LENGTH));
+    let named =
+        said_length::names_one(text) && (which || !holds(text, &[fr::NO_LENGTH, en::NO_LENGTH]));
     let answers = !new && (is_short(text) || named);
     open_request(older).filter(|_| answers)
 }
@@ -549,9 +491,8 @@ fn gave_a_shift(turns: &[Turn<'_>]) -> bool {
 fn length_meant(text: &str, older: &[Turn<'_>]) -> Option<Duration> {
     let text = text.to_lowercase();
     let text = text.trim_end_matches(|c: char| !c.is_alphanumeric());
-    let meant = text.ends_with("-les")
-        || text.ends_with(" les")
-        || ["de plus", "en plus", "de moins", "en moins"].contains(&text);
+    let meant = ends_with_any(text, &[fr::MEANT_SUFFIXES, en::MEANT_SUFFIXES])
+        || matches_any(text, &[fr::MEANT_EXACT, en::MEANT_EXACT]);
     let [given, before @ ..] = older else {
         return None;
     };

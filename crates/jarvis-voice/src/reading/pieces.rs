@@ -111,18 +111,7 @@ pub(super) fn listed(list: &[&str], word: &str) -> bool {
 }
 
 /// What stands for a dot that separates no part of a number.
-const NO_SEPARATOR: char = '\0';
-
-/// `chars` as [`read_number`] parses a sentence to read out: the separators
-/// an answer writes rewritten one for one, so a number keeps its text. A
-/// transcript is not rewritten: the echo filter counts its words piece by
-/// piece between spaces.
-fn separators(chars: &[char], lang: Lang) -> Vec<char> {
-    let mut parsed = chars.to_vec();
-    group_by_spaces(chars, &mut parsed);
-    read_dots(chars, lang, &mut parsed);
-    parsed
-}
+pub(super) const NO_SEPARATOR: char = '\0';
 
 /// « 12 000 »: plain spaces group thousands after one to three digits that
 /// can start a number, not « MP3 » or the minutes of « 10:30 ». The groups of
@@ -130,7 +119,7 @@ fn separators(chars: &[char], lang: Lang) -> Vec<char> {
 /// does a group against a capital that is no unit (« 9 950X », not
 /// « 1 500W »). « 000 » is never a number of its own: it is grouped even
 /// after a time.
-fn group_by_spaces(chars: &[char], parsed: &mut [char]) {
+pub(super) fn group_by_spaces(chars: &[char], parsed: &mut [char]) {
     let mut i = 0;
     while i < chars.len() {
         let first = digits_at(chars, i);
@@ -189,46 +178,9 @@ fn ends_a_time_or_date(head: &[char], digits: usize) -> bool {
     }
 }
 
-/// A single dot before one or two digits is a French decimal point. Numbers
-/// joined by several dots (« 192.168.1.1 ») stay apart, unless they are
-/// French thousands (« 1.234.567 ») not written as an address.
-fn read_dots(chars: &[char], lang: Lang, parsed: &mut [char]) {
-    let french = matches!(lang, Lang::Fr);
-    let mut i = 0;
-    while i < chars.len() {
-        let first = digits_at(chars, i);
-        if first == 0 {
-            i += 1;
-            continue;
-        }
-        let mut end = i + first;
-        let mut dots = Vec::new();
-        let mut thousands = first <= 3;
-        while chars.get(end) == Some(&'.') {
-            let group = digits_at(chars, end + 1);
-            if group == 0 {
-                break;
-            }
-            thousands &= group == 3;
-            dots.push(end);
-            end += 1 + group;
-        }
-        match dots.as_slice() {
-            &[dot] if french && end - dot <= 3 => parsed[dot] = ',',
-            [_, _, ..] if !(french && thousands) || address(&chars[i..end]) => {
-                for &dot in &dots {
-                    parsed[dot] = NO_SEPARATOR;
-                }
-            }
-            _ => {}
-        }
-        i = end;
-    }
-}
-
 /// Whether `dotted` is written as an IPv4 address: four numbers of 255 at
 /// most, none with a leading zero, unlike « 1.000.000.000 ».
-fn address(dotted: &[char]) -> bool {
+pub(super) fn address(dotted: &[char]) -> bool {
     let text: String = dotted.iter().collect();
     text.split('.').count() == 4
         && text
@@ -236,16 +188,15 @@ fn address(dotted: &[char]) -> bool {
             .all(|part| part.parse::<u8>().is_ok() && (part.len() == 1 || !part.starts_with('0')))
 }
 
-/// The pieces of `text`; numbers are read with the separators of `lang`.
-pub(super) fn pieces(text: &str, lang: Lang) -> Vec<Piece> {
-    let chars: Vec<char> = text.chars().collect();
-    let parsed = separators(&chars, lang);
+/// The pieces of `chars`, numbers read in `lang`; `parsed` holds the
+/// separators the language's rules rewrote.
+pub(super) fn pieces(chars: &[char], parsed: &[char], lang: Lang) -> Vec<Piece> {
     let mut pieces = Vec::new();
     let mut i = 0;
     while i < chars.len() {
         let c = chars[i];
         if c.is_ascii_digit() {
-            let (int, frac, next) = read_number(&parsed, i, lang);
+            let (int, frac, next) = read_number(parsed, i, lang);
             pieces.push(Piece::Number(Number {
                 int,
                 frac,

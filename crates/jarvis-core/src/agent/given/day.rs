@@ -2,26 +2,21 @@
 //! words for it (`daySaid`) is not run with a « demain » or an « après-demain »
 //! they never said. Asked « rappelle-moi à quinze heures » in the morning, the
 //! model wrote « demain » there and gave the next day's date (JAR-526).
+//!
+//! Each language's words for tomorrow and the day after sit in its module
+//! (`fr.rs`, `en.rs`).
+
+mod en;
+mod fr;
+mod kind;
 
 use jarvis_protocol::{ChatMessage, ToolCall};
 
+use self::kind::Day;
 use super::request;
 
 /// The argument that holds the user's own words for the day.
 const DAY_SAID: &str = "daySaid";
-
-/// The next day, in French and in English, typed in haste too: the day the
-/// model makes up. With « après » or « day after » before it, the word names
-/// the day after. Any other word passes: the user may have said it another way
-/// (« le quinze », « le 15 »).
-const NEXT_DAY: &[&str] = &["demain", "lendemain", "demin", "tomorrow", "tmrw"];
-
-/// A day the request must name too.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Day {
-    Tomorrow,
-    AfterTomorrow,
-}
 
 /// Whether `call` says « tomorrow » or « the day after » for a request that
 /// does not say the same day.
@@ -48,25 +43,11 @@ fn names(text: &str, day: Day) -> bool {
                 .split(|c: char| !c.is_alphanumeric())
                 .filter(|word| !word.is_empty())
                 .any(|word| {
-                    let found = day_of(before, word);
+                    let found = fr::day_of(before, word).or_else(|| en::day_of(before, word));
                     before = [before[1], word];
                     found == Some(day)
                 })
         })
-}
-
-/// The day `word` names after the two words `before` it.
-fn day_of(before: [&str; 2], word: &str) -> Option<Day> {
-    if word == "surlendemain" {
-        return Some(Day::AfterTomorrow);
-    }
-    if !NEXT_DAY.contains(&word) {
-        return None;
-    }
-    match before {
-        [_, "après" | "apres" | "aprés"] | ["day", "after"] => Some(Day::AfterTomorrow),
-        _ => Some(Day::Tomorrow),
-    }
 }
 
 #[cfg(test)]

@@ -8,6 +8,9 @@ use jarvis_protocol::{ChatMessage, ToolCall};
 use super::request::{self, Part};
 use super::unit;
 
+mod en;
+mod fr;
+
 /// The tool that creates a reminder, a timer included.
 pub(super) const REMINDER_CREATE: &str = "reminders.create";
 
@@ -87,43 +90,19 @@ pub(super) fn added(call: &ToolCall, messages: &[ChatMessage]) -> bool {
     false
 }
 
-/// Questions whose answer is a whole length from now.
-const WHOLE_QUESTIONS: &[&str] = &[
-    "à combien",
-    "jusqu",
-    "nouvelle durée",
-    "durée totale",
-    "au total",
-    "en tout",
-    "dans combien",
-    "to how long",
-    "new length",
-    "in total",
-    "doit-il durer",
-    "qu'il dure",
-    "should it last",
-    "should it be",
-    "in how",
-];
-
 /// Whether `question` asks for the whole new length, whatever the user first
 /// asked: « Raccourcis le minuteur », « À combien de minutes ? ». An answer
 /// may say it too: « vingt minutes en tout ».
 pub(super) fn asks_for_a_whole(question: &str) -> bool {
     let question = question.to_lowercase().replace('\u{2019}', "'");
-    WHOLE_QUESTIONS.iter().any(|asked| question.contains(asked))
+    fr::asks_for_a_whole(&question) || en::asks_for_a_whole(&question)
 }
 
 /// Whether `question` asks how much to add or take off, or proposes it: « De
 /// combien ? », « De cinq minutes ? ».
 pub(super) fn asks_how_much(question: &str) -> bool {
     let question = question.to_lowercase();
-    ["combien", "how much", "how many", "how long"]
-        .iter()
-        .any(|asked| question.contains(asked))
-        || ["de ", "d'", "d\u{2019}", "by "]
-            .iter()
-            .any(|start| question.starts_with(start))
+    fr::asks_how_much(&question) || en::asks_how_much(&question)
 }
 
 /// Whether `answer` gives where the length ends up: « mets-le à dix minutes ».
@@ -131,7 +110,7 @@ pub(super) fn reaches(answer: &str) -> bool {
     answer
         .to_lowercase()
         .split(|c: char| !c.is_alphanumeric())
-        .any(|word| ["à", "a", "to", "dans", "in"].contains(&word))
+        .any(|word| fr::reaches(word) || en::reaches(word))
 }
 
 #[cfg(test)]

@@ -9,6 +9,8 @@ use crate::plugins_tool::OffPlugin;
 
 mod asked_again;
 mod budget;
+mod en;
+mod fr;
 mod messages;
 mod numbers;
 mod past_turn;
@@ -127,8 +129,8 @@ pub(crate) fn system_prompt(
     // setting. The voice reads the answer in it, so the model is not told
     // to follow the language of a typed request.
     let language = match context.turn.lang {
-        Lang::Fr => "French. Tutoie l'utilisateur : « tu », jamais « vous »",
-        Lang::En => "English",
+        Lang::Fr => fr::LANGUAGE,
+        Lang::En => en::LANGUAGE,
     };
     // One short rule on the answers' form, no more: Qwen3.5-9B
     // without thinking read « one or two short sentences… no Markdown, no

@@ -56,11 +56,5 @@ impl AskedAgain {
 /// the answer up from it (JAR-497). Not thanks, « et merci ».
 fn goes_on(request: &str) -> bool {
     let words = words(request);
-    words.len() <= REPLY_WORDS
-        && words
-            .first()
-            .is_some_and(|first| ["et", "and"].contains(&first.as_str()))
-        && !words
-            .iter()
-            .any(|word| ["merci", "thanks", "thank"].contains(&word.as_str()))
+    words.len() <= REPLY_WORDS && (super::fr::goes_on(&words) || super::en::goes_on(&words))
 }

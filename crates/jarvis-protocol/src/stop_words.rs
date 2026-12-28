@@ -1,64 +1,25 @@
-//! The words that ask Jarvis to stop, French and English: the one list of
-//! them, read by the direct commands in `jarvis-core`, and by the short
-//! answers and the second pass of the recognition in `jarvis-voice`.
+//! The words that ask Jarvis to stop, each language in its own module
+//! (`fr.rs`, `en.rs`): the one list of them, read by the direct commands in
+//! `jarvis-core`, and by the short answers and the second pass of the
+//! recognition in `jarvis-voice`.
 //!
 //! Phrases are written as said; each caller folds them as it folds its
 //! transcript.
 
+mod en;
+mod fr;
+mod phrase;
+
+use std::sync::LazyLock;
+
 use crate::spoken_name::is_spoken_name;
 
-/// « stop », the word `voice.final` carries for a stop.
-pub const STOP: &str = "stop";
-
-/// « arrête », kept as it is in `voice.final` when a stop is said only so.
-pub const ARRETE: &str = "arrête";
-
-/// What one word of a stop does, heard over Jarvis's voice.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum OverVoice {
-    /// Cuts him, said alone.
-    Cuts,
-    /// Counts as « stop » in a short answer read whole, never in the one
-    /// word the echo filter reads: Jarvis may say it himself.
-    CutsReadWhole,
-    /// Does not cut him on its own: it can be his echo, or it is a phrase of
-    /// several words.
-    NoCut,
-}
+pub use self::phrase::{ARRETE, OverVoice, STOP};
 
 /// The phrases that ask Jarvis to stop, French then English, and what each
 /// does over his voice. Keep the list short: anything else goes to the model.
-pub const STOP_PHRASES: &[(&str, OverVoice)] = &[
-    (STOP, OverVoice::Cuts),
-    // The imperative of « stopper » too.
-    ("stoppe", OverVoice::Cuts),
-    ("stopp", OverVoice::Cuts),
-    ("stop toi", OverVoice::NoCut),
-    ("stoppe-toi", OverVoice::NoCut),
-    ("tais-toi", OverVoice::NoCut),
-    ("taisez-vous", OverVoice::NoCut),
-    ("chut", OverVoice::NoCut),
-    ("attends", OverVoice::NoCut),
-    // The imperative only: Jarvis says « arrêt » too.
-    (ARRETE, OverVoice::CutsReadWhole),
-    ("arrête-toi", OverVoice::NoCut),
-    ("arrêtes", OverVoice::NoCut),
-    ("arrêtes-toi", OverVoice::NoCut),
-    ("arrêtez", OverVoice::NoCut),
-    ("arrêtez-vous", OverVoice::NoCut),
-    ("silence", OverVoice::NoCut),
-    ("ça suffit", OverVoice::NoCut),
-    ("wait", OverVoice::NoCut),
-    ("stop it", OverVoice::NoCut),
-    ("stop talking", OverVoice::NoCut),
-    ("shut up", OverVoice::NoCut),
-    ("be quiet", OverVoice::NoCut),
-    ("quiet", OverVoice::NoCut),
-    ("hush", OverVoice::NoCut),
-    ("shush", OverVoice::NoCut),
-    ("enough", OverVoice::NoCut),
-    ("that's enough", OverVoice::NoCut),
-];
+pub static STOP_PHRASES: LazyLock<Vec<(&'static str, OverVoice)>> =
+    LazyLock::new(|| fr::PHRASES.iter().chain(en::PHRASES).copied().collect());
 
 /// What `word`, lower case with its accents, does over Jarvis's voice when
 /// it is a stop of one word, `None` when it is none.
@@ -103,7 +64,6 @@ pub fn nothing_but<'a>(
     ends.last().copied().unwrap_or(false)
 }
 
-#[cfg(test)]
 mod tests {
     use super::{OverVoice, STOP_PHRASES, nothing_but, over_voice};
 

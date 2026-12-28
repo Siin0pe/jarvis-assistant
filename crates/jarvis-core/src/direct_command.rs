@@ -16,175 +16,21 @@ use jarvis_protocol::{PermissionReason, PlannedCall, ToolPlan};
 use unicode_normalization::UnicodeNormalization;
 use unicode_normalization::char::is_combining_mark;
 
+mod command;
 mod companions;
+mod en;
+mod fr;
 mod refusal;
+mod step;
 mod step_verb;
 
+pub use command::DirectCommand;
 pub(crate) use refusal::Refusal;
 pub use step_verb::StepVerb;
 
-/// A command recognized in an utterance by [`DirectCommand::recognize`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum DirectCommand {
-    /// « stop », « arrête-toi », « tais-toi », « chut », « shut up »: stop
-    /// the voice and the running turn (EF-05), with no word said after.
-    /// The follow-up window and the session stay open.
-    Interrupt,
-    /// « merci », « c'est bon », « thanks »: close the follow-up window; the
-    /// conversation stays open.
-    CloseFollowUp,
-    /// « pause », « arrête de m'écouter », « laisse-moi tranquille »: pause
-    /// listening and keep the session (EF-26). The HUD's `listen.pause` and
-    /// `conversation.suspend` pause listening too.
-    Pause,
-    /// « arrête d'écouter », « au revoir », « goodbye »: stop listening and
-    /// close the session (EF-27).
-    EndSession,
-    /// « répète »: say the last answer again.
-    Repeat,
-    /// « plus court »: ask for a shorter answer.
-    Shorter,
-    /// « oui », « ouais », « vas-y », « je confirme »: accept the pending card.
-    Yes,
-    /// « oui, supprime-le », « oui, annule »: accept the pending card when all it
-    /// asks is that step (ADR-0157); any other card is not answered.
-    ConfirmStep(StepVerb),
-    /// « non »: refuse the pending card.
-    No,
-    /// « nouvelle conversation », « on recommence »: close the session, which
-    /// stays in the history, and go on listening.
-    NewConversation,
-    /// « coupe ta voix », « réponds par écrit »: answer in text only, as
-    /// `voice.output` off (EF-14).
-    MuteVoice,
-    /// « reparle », « remets ta voix »: speak the answers again, as
-    /// `voice.output` on.
-    UnmuteVoice,
-    /// « oui, relance-le »: turn on again the plugin whose notice asks for
-    /// it.
-    Relaunch,
-    /// « es-tu là ? », « tu es là ? »: say that Jarvis is there.
-    Presence,
-}
-
-/// Each command's phrases, French then English, but those of
-/// [`DirectCommand::Interrupt`], the protocol's [`STOP_PHRASES`]. Both
-/// languages are checked whatever the transcript's language: speech
-/// recognition may tag a short word with the wrong one. A phrase belongs to
-/// one command only. Keep the list short: anything else goes to the model.
-const PHRASES: &[(DirectCommand, &[&str])] = &[
-    (
-        DirectCommand::CloseFollowUp,
-        &[
-            "merci",
-            "c'est bon",
-            "c'est tout",
-            "laisse tomber",
-            "thanks",
-            "thank you",
-            "that's all",
-            "never mind",
-        ],
-    ),
-    // The requests to stop listening or answering, said alone.
-    (
-        DirectCommand::Pause,
-        &[
-            "pause",
-            // Sounds the same as « pause » in French. Added for that:
-            // no transcript kept here shows the recognizer writing it.
-            "pose",
-            "arrête de m'écouter",
-            "stop listening to me",
-            "arrête de me répondre",
-            "arrête de répondre",
-            "ne me réponds plus",
-            "ne réponds plus",
-            "stop answering",
-            "stop answering me",
-            "stop responding",
-            "laisse-moi tranquille",
-            "laisse-moi tranquille un moment",
-            "laisse-moi tranquille s'il te plaît",
-            "mets-toi en pause",
-            "tais-toi un moment",
-            "leave me alone",
-            "leave me alone for a while",
-        ],
-    ),
-    (
-        DirectCommand::EndSession,
-        &["arrête d'écouter", "au revoir", "stop listening", "goodbye"],
-    ),
-    (DirectCommand::Repeat, &["répète", "repeat"]),
-    (DirectCommand::Shorter, &["plus court", "shorter"]),
-    // Not « d'accord » nor « ok »: with no card open they are for the model
-    // or for someone else in the room (`over_a_card`).
-    (
-        DirectCommand::Yes,
-        &[
-            "oui",
-            "ouais",
-            "ouai",
-            "ouaip",
-            "ouii",
-            "mais oui",
-            "que oui",
-            "vas-y",
-            "vasy",
-            "allez-y",
-            "fais-le",
-            "je confirme",
-            "confirme",
-            "yes",
-            "yeah",
-            "yep",
-            "yup",
-            "yea",
-            "go ahead",
-            "do it",
-            "i confirm",
-            "confirm",
-        ],
-    ),
-    (DirectCommand::No, &["non", "nan", "no", "nope", "nah"]),
-    (
-        DirectCommand::NewConversation,
-        &[
-            "nouvelle conversation",
-            "on recommence",
-            "new conversation",
-            "start over",
-        ],
-    ),
-    (
-        DirectCommand::MuteVoice,
-        &[
-            "réponds par écrit",
-            "coupe ta voix",
-            "tais-toi pour de bon",
-            "text only",
-            "mute your voice",
-        ],
-    ),
-    (
-        DirectCommand::UnmuteVoice,
-        &["reparle", "remets ta voix", "speak again", "voice on"],
-    ),
-    (
-        DirectCommand::Relaunch,
-        &[
-            "oui relance-le",
-            "relance-le",
-            "yes restart it",
-            "restart it",
-        ],
-    ),
-    (
-        DirectCommand::Presence,
-        &["es-tu là", "tu es là", "are you there"],
-    ),
-];
+/// Each command's phrases in every language, French then English.
+static PHRASES: LazyLock<Vec<(DirectCommand, &'static [&'static str])>> =
+    LazyLock::new(|| fr::PHRASES.iter().chain(en::PHRASES).copied().collect());
 
 /// The words of each phrase of [`STOP_PHRASES`] and [`PHRASES`] and its
 /// command, split once.
@@ -198,23 +44,27 @@ static SPLIT_PHRASES: LazyLock<Vec<(Vec<String>, DirectCommand)>> = LazyLock::ne
     stops.chain(others).collect()
 });
 
-/// [`companions::YES`], split once.
+/// What a « oui » may be said with, split once.
 static YES_COMPANIONS: LazyLock<Vec<Vec<String>>> =
-    LazyLock::new(|| companions::YES.iter().map(|phrase| words(phrase)).collect());
+    LazyLock::new(|| companions::yes().map(words).collect());
 
-/// [`refusal::AGREES`], split once.
+/// What agrees to a card, split once.
 static AGREES: LazyLock<Vec<Vec<String>>> =
-    LazyLock::new(|| refusal::AGREES.iter().map(|phrase| words(phrase)).collect());
+    LazyLock::new(|| refusal::agrees().map(words).collect());
 
-/// [`companions::NO`], split once.
+/// What a « non » may be said with, split once.
 static NO_COMPANIONS: LazyLock<Vec<Vec<String>>> =
-    LazyLock::new(|| companions::NO.iter().map(|phrase| words(phrase)).collect());
+    LazyLock::new(|| companions::no().map(words).collect());
 
 /// The sounds of someone who hesitates, which change no command: « euh,
 /// oui ». « ah » and « oh » are not here: « ah oui ? » is no « oui ».
-const HESITATIONS: &[&str] = &[
-    "euh", "heu", "hum", "hmm", "hm", "mmh", "mh", "mm", "uh", "um", "bah", "ben",
-];
+static HESITATIONS: LazyLock<Vec<&'static str>> = LazyLock::new(|| {
+    fr::HESITATIONS
+        .iter()
+        .chain(en::HESITATIONS)
+        .copied()
+        .collect()
+});
 
 impl DirectCommand {
     /// The command `text` asks for, or `None` when it is anything else, to
@@ -405,15 +255,16 @@ static REFUSAL_PARTS: LazyLock<RefusalParts> = LazyLock::new(|| {
             .filter(move |(_, command)| *command == wanted)
             .map(|(phrase, _)| phrase.clone())
     };
-    let split = |phrases: &'static [&'static str]| phrases.iter().map(|phrase| words(phrase));
     RefusalParts {
-        plain: split(refusal::REFUSES)
+        plain: refusal::refuses()
+            .map(words)
             .chain(of(DirectCommand::No))
             .chain(step_verb::negated())
             .collect(),
         cancel: step_verb::said_alone(StepVerb::Cancel),
         unsure: AGREES.clone(),
-        neutral: split(refusal::NEUTRAL)
+        neutral: refusal::neutral()
+            .map(words)
             .chain(NO_COMPANIONS.iter().cloned())
             .collect(),
         yes: of(DirectCommand::Yes).collect(),
