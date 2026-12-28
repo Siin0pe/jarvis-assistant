@@ -1,7 +1,8 @@
-//! A mail a plugin sends (ADR-0162), or a call of a connection that sends or
-//! deletes (ADR-0122), as its card and Jarvis's sentence say it: who gets it on one line, then everything the
-//! call holds, taken from its arguments and never from what the model said
-//! of them. The user reads a mail whole before it leaves.
+//! What a card shows of a mail a plugin sends (ADR-0162) and of every call of
+//! a connection (ADR-0122): everything the call holds, taken from its
+//! arguments and never from what the model said of them. What sends or cannot
+//! be taken back is also said in the card's title and Jarvis's sentence, who
+//! gets it on one line. The user reads a mail whole before it leaves.
 
 use jarvis_protocol::{CONNECTION_OWNER_PREFIX, Lang, PermissionReason, PlannedCall, ToolCall};
 use serde_json::{Map, Value};
@@ -12,25 +13,29 @@ const FIRST: [&str; 4] = ["to", "cc", "bcc", "subject"];
 /// The arguments shown last: the text of a mail.
 const TEXTS: [&str; 2] = ["body", "forwardText"];
 
-/// Rewrites each such call of `calls`, and what Jarvis says of it in `said`
-/// (one sentence per call, in the same order).
+/// Shows each such call of `calls` whole, and rewrites what Jarvis says of one
+/// that sends or cannot be taken back in `said` (one sentence per call, in the
+/// same order).
 pub(super) fn word(calls: &mut [PlannedCall], said: &mut [String], lang: Lang) {
     for (planned, said) in calls.iter_mut().zip(said) {
         let owner = planned.call.plugin_id.as_str();
-        let shown_whole = match planned.reason {
+        let connected = owner.starts_with(CONNECTION_OWNER_PREFIX);
+        let sends = match planned.reason {
             Some(PermissionReason::SendMail) => true,
-            Some(PermissionReason::OnlineIrreversible) => {
-                owner.starts_with(CONNECTION_OWNER_PREFIX)
-            }
+            Some(PermissionReason::OnlineIrreversible) => connected,
             _ => false,
         };
-        if !shown_whole {
+        if !connected && !sends {
             continue;
         }
         let nothing = Map::new();
         let arguments = planned.call.arguments.as_object().unwrap_or(&nothing);
+        // An empty block would show on the card of a call with no argument.
+        planned.value = (!arguments.is_empty()).then(|| whole(arguments, lang));
+        if !sends {
+            continue;
+        }
         let title = title(&planned.call.tool, arguments, lang);
-        planned.value = Some(whole(arguments, lang));
         planned.call.summary = Some(title.clone());
         said.clone_from(&title);
         planned.summary = title;
@@ -141,10 +146,20 @@ mod tests {
     use super::*;
 
     fn worded(tool: &str, reason: PermissionReason, arguments: Value) -> (PlannedCall, String) {
+        let connection = format!("{CONNECTION_OWNER_PREFIX}mail-1");
+        worded_for(&connection, tool, Some(reason), arguments)
+    }
+
+    fn worded_for(
+        owner: &str,
+        tool: &str,
+        reason: Option<PermissionReason>,
+        arguments: Value,
+    ) -> (PlannedCall, String) {
         let mut calls = [PlannedCall {
             call: ToolCall {
                 id: ToolCallId::new("c1"),
-                plugin_id: PluginId::new(format!("{CONNECTION_OWNER_PREFIX}mail-1")),
+                plugin_id: PluginId::new(owner),
                 tool: tool.to_owned(),
                 arguments,
                 decision: Some(Decision::Ask),
@@ -153,7 +168,7 @@ mod tests {
             },
             summary: tool.to_owned(),
             read_only: false,
-            reason: Some(reason),
+            reason,
             needs_validation: true,
             value: None,
             folder: None,
@@ -248,11 +263,51 @@ mod tests {
     }
 
     #[test]
-    fn a_tool_that_can_be_taken_back_keeps_its_words() {
+    fn a_tool_that_can_be_taken_back_is_shown_whole_and_keeps_its_words() {
         let (call, said) = worded(
             "create_draft",
             PermissionReason::OnlineService,
-            json!({ "to": ["paul@example.com"] }),
+            json!({ "to": ["paul@example.com"], "body": "Bonjour." }),
+        );
+        assert_eq!(
+            call.value.as_deref(),
+            Some("À : paul@example.com\n\nBonjour.")
+        );
+        assert_eq!(call.summary, "create_draft");
+        assert_eq!(call.call.summary, None);
+        assert_eq!(said, "Utiliser un outil");
+    }
+
+    #[test]
+    fn a_connection_call_is_shown_whatever_its_reason() {
+        let connection = format!("{CONNECTION_OWNER_PREFIX}mail-1");
+        let (call, _) = worded_for(
+            &connection,
+            "create_label",
+            None,
+            json!({ "name": "Devis" }),
+        );
+        assert_eq!(call.value.as_deref(), Some("name : Devis"));
+    }
+
+    #[test]
+    fn a_call_without_arguments_has_no_block() {
+        for reason in [
+            PermissionReason::OnlineService,
+            PermissionReason::OnlineIrreversible,
+        ] {
+            let (call, _) = worded("empty_trash", reason, json!({}));
+            assert_eq!(call.value, None);
+        }
+    }
+
+    #[test]
+    fn a_plugin_that_sends_no_mail_is_left_as_it_is() {
+        let (call, said) = worded_for(
+            "jarvis.files",
+            "files.delete",
+            Some(PermissionReason::OnlineIrreversible),
+            json!({ "path": "notes.txt" }),
         );
         assert_eq!((call.value, said.as_str()), (None, "Utiliser un outil"));
     }
