@@ -286,7 +286,7 @@ D'accord pour jeudi =C3=A0 10 h.\r\n";
             ]
         );
         let headers = read("INBOX", 3, false, raw.as_bytes(), false);
-        assert!(headers.attachments.is_empty());
+        assert_eq!(headers.attachments, Vec::<Attachment>::new());
         assert!(!headers.cut);
     }
 

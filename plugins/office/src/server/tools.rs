@@ -453,7 +453,10 @@ mod tests {
     #[test]
     fn word_tools_state_that_only_the_main_body_is_covered() {
         let mut count = 0;
-        for tool in tools().into_iter().filter(|tool| tool.name.starts_with("docx.")) {
+        for tool in tools()
+            .into_iter()
+            .filter(|tool| tool.name.starts_with("docx."))
+        {
             count += 1;
             let description = tool.description.as_deref().unwrap_or_default();
             assert!(

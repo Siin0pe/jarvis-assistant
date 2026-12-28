@@ -300,7 +300,10 @@ async fn a_thread_says_when_no_readable_sent_folder_exists_unless_reading_sent()
         )
         .await
         .unwrap();
-    assert!(!from_sent.contains("Sent mails were not read"), "{from_sent}");
+    assert!(
+        !from_sent.contains("Sent mails were not read"),
+        "{from_sent}"
+    );
 }
 
 #[test]
