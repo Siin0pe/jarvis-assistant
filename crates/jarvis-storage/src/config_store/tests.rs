@@ -505,7 +505,10 @@ fn a_second_move_keeps_earlier_previous_folders_until_each_is_cleaned() {
         .save_models_folder(Some(&second_folder), &second_dest, Some(&first))
         .unwrap();
     let text = std::fs::read_to_string(&path).unwrap();
-    assert!(matches!(saved_key(&text), Some(toml::Value::String(_))), "{text}");
+    assert!(
+        matches!(saved_key(&text), Some(toml::Value::String(_))),
+        "{text}"
+    );
     assert_eq!(
         Config::load(&path).unwrap().previous_models_folder,
         vec![first.clone()]
@@ -516,7 +519,10 @@ fn a_second_move_keeps_earlier_previous_folders_until_each_is_cleaned() {
         .save_models_folder(Some(&third_folder), &third_dest, Some(&second))
         .unwrap();
     let text = std::fs::read_to_string(&path).unwrap();
-    assert!(matches!(saved_key(&text), Some(toml::Value::Array(_))), "{text}");
+    assert!(
+        matches!(saved_key(&text), Some(toml::Value::Array(_))),
+        "{text}"
+    );
     assert_eq!(
         Config::load(&path).unwrap().previous_models_folder,
         vec![first.clone(), second.clone()]
@@ -539,7 +545,10 @@ fn a_second_move_keeps_earlier_previous_folders_until_each_is_cleaned() {
         .save_models_folder(Some(&second_folder), &second_dest, None)
         .unwrap();
     let text = std::fs::read_to_string(&path).unwrap();
-    assert!(matches!(saved_key(&text), Some(toml::Value::String(_))), "{text}");
+    assert!(
+        matches!(saved_key(&text), Some(toml::Value::String(_))),
+        "{text}"
+    );
     assert_eq!(
         Config::load(&path).unwrap().previous_models_folder,
         vec![first.clone()]
@@ -551,7 +560,10 @@ fn a_second_move_keeps_earlier_previous_folders_until_each_is_cleaned() {
         .unwrap();
     store.clear_previous_models_folder(&first).unwrap();
     let text = std::fs::read_to_string(&path).unwrap();
-    assert!(matches!(saved_key(&text), Some(toml::Value::String(_))), "{text}");
+    assert!(
+        matches!(saved_key(&text), Some(toml::Value::String(_))),
+        "{text}"
+    );
     assert_eq!(
         Config::load(&path).unwrap().previous_models_folder,
         vec![second.clone()]

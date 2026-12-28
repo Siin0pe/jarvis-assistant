@@ -310,7 +310,10 @@ fn previous_models_folder_reads_text_or_list_and_writes_one_as_text() {
     };
     single.save(&path).unwrap();
     let text = fs::read_to_string(&path).unwrap();
-    assert!(matches!(saved_key(&text), Some(toml::Value::String(_))), "{text}");
+    assert!(
+        matches!(saved_key(&text), Some(toml::Value::String(_))),
+        "{text}"
+    );
     assert_eq!(
         Config::load(&path).unwrap().previous_models_folder,
         vec![first.clone()]
@@ -323,7 +326,10 @@ fn previous_models_folder_reads_text_or_list_and_writes_one_as_text() {
     };
     many.save(&path).unwrap();
     let text = fs::read_to_string(&path).unwrap();
-    assert!(matches!(saved_key(&text), Some(toml::Value::Array(_))), "{text}");
+    assert!(
+        matches!(saved_key(&text), Some(toml::Value::Array(_))),
+        "{text}"
+    );
     assert_eq!(
         Config::load(&path).unwrap().previous_models_folder,
         vec![first, second]
