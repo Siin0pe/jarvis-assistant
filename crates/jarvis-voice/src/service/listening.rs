@@ -424,9 +424,20 @@ impl Thread {
     /// the settings: Jarvis hears requests and his name with it from then
     /// on. It replaces another model's, and the utterance under way, heard
     /// by that one, is dropped with it. A model that fails to load leaves
-    /// the recognizer in place, if there is one. The thread reads no
-    /// microphone while the model loads: the capture ring holds 4 s, and
-    /// the audio past them is dropped and counted.
+    /// the recognizer in place, if there is one.
+    ///
+    /// Mid-session, this runs on the listening thread (17.5 s measured for
+    /// Nemotron on the reference machine), which reads neither commands
+    /// nor the microphone meanwhile: muting (the microphone stays open,
+    /// unread), push-to-talk, spoken « stop » and barge-in all wait, while
+    /// the Stop button (`VoiceLink::stop`, `VoiceLink::stop_turn`) calls
+    /// `Speaker` directly and acts straight away. Only the first 4 s of
+    /// audio stay in the capture ring (later audio is dropped and
+    /// counted); once loading returns, that same loop iteration reads and
+    /// processes them before any queued command, a mute included, judged
+    /// with the push-to-talk key and mode from before the load. (At start,
+    /// `Listening::start` drains commands before opening the microphone,
+    /// so a mute prevents it from opening.)
     fn load_recognizer(&mut self, load: LoadRecognizer, model: RecognitionModel) {
         match self.hearing(load) {
             Ok(hearing) => {
