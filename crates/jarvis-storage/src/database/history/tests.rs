@@ -1,43 +1,14 @@
 use super::*;
-use crate::database::fixtures::session;
+use crate::database::fixtures::{head, save, session};
 use jarvis_protocol::{HistoryQuery, LatencyStats, MemoryId, MemoryItem, MemoryKind, PageSize};
 
 #[test]
 fn session_round_trips() {
     let mut db = Database::open_in_memory().unwrap();
     let saved = session("s1", &["météo à Lyon", "et demain ?"], 1_000);
-    db.save_session(&saved).unwrap();
+    save(&mut db, &saved).unwrap();
     assert_eq!(db.load_session(&saved.id).unwrap(), Some(saved));
     assert_eq!(db.load_session(&SessionId::new("missing")).unwrap(), None);
-}
-
-fn head(session: &Session) -> SessionHead {
-    SessionHead {
-        id: session.id.clone(),
-        profile: session.profile.clone(),
-        created_at_ms: session.created_at_ms,
-        updated_at_ms: session.updated_at_ms,
-    }
-}
-
-#[test]
-fn turns_saved_one_by_one_give_the_session_saved_whole() {
-    let whole = session("s1", &["météo à Lyon", "et demain ?", "merci"], 1_000);
-    let mut by_turn = Database::open_in_memory().unwrap();
-    for turn in &whole.turns {
-        by_turn.save_turn(&head(&whole), turn).unwrap();
-    }
-    let mut at_once = Database::open_in_memory().unwrap();
-    at_once.save_session(&whole).unwrap();
-
-    let loaded = by_turn.load_session(&whole.id).unwrap();
-    assert_eq!(loaded, Some(whole.clone()));
-    assert_eq!(loaded, at_once.load_session(&whole.id).unwrap());
-    assert_eq!(
-        by_turn.list_sessions(&HistoryQuery::default()).unwrap(),
-        at_once.list_sessions(&HistoryQuery::default()).unwrap(),
-        "same preview and turn count"
-    );
 }
 
 #[test]
@@ -98,19 +69,13 @@ fn the_history_survives_a_restart() {
 }
 
 #[test]
-fn saving_again_replaces_turns() {
+fn the_creation_time_of_a_session_never_changes_once_stored() {
     let mut db = Database::open_in_memory().unwrap();
-    db.save_session(&session("s1", &["a", "b", "c"], 1_000))
-        .unwrap();
-    let mut shorter = session("s1", &["a"], 1_000);
-    shorter.updated_at_ms = jarvis_protocol::Timestamp::new(2_000);
-    db.save_session(&shorter).unwrap();
-    assert_eq!(db.load_session(&shorter.id).unwrap(), Some(shorter));
-
-    // The creation time of a session never changes once stored.
+    save(&mut db, &session("s1", &["a"], 1_000)).unwrap();
     let mut later = session("s1", &["a"], 5_000);
     later.updated_at_ms = jarvis_protocol::Timestamp::new(6_000);
-    db.save_session(&later).unwrap();
+    save(&mut db, &later).unwrap();
+
     let loaded = db.load_session(&later.id).unwrap().unwrap();
     assert_eq!(
         (loaded.created_at_ms.get(), loaded.updated_at_ms.get()),
@@ -123,8 +88,8 @@ fn deleting_a_session_removes_its_turns_and_keeps_its_memory_unsourced() {
     let mut db = Database::open_in_memory().unwrap();
     let gone = session("s1", &["a", "b"], 1_000);
     let kept = session("s2", &["c"], 2_000);
-    db.save_session(&gone).unwrap();
-    db.save_session(&kept).unwrap();
+    save(&mut db, &gone).unwrap();
+    save(&mut db, &kept).unwrap();
     let taught = MemoryItem {
         id: MemoryId::new("m1"),
         kind: MemoryKind::Preference,
@@ -169,7 +134,7 @@ fn a_turn_whose_json_cannot_be_read_is_an_error() {
     // silently dropped from the conversation.
     let mut db = Database::open_in_memory().unwrap();
     let saved = session("s1", &["a"], 1_000);
-    db.save_session(&saved).unwrap();
+    save(&mut db, &saved).unwrap();
     db.conn
         .execute("UPDATE turns SET data = 'not json'", [])
         .unwrap();
@@ -184,7 +149,7 @@ fn a_turn_whose_json_cannot_be_read_is_an_error() {
 fn a_negative_creation_time_in_the_database_is_an_error() {
     let mut db = Database::open_in_memory().unwrap();
     let saved = session("s1", &["a"], 1_000);
-    db.save_session(&saved).unwrap();
+    save(&mut db, &saved).unwrap();
     db.conn
         .execute("UPDATE sessions SET created_at_ms = -1", [])
         .unwrap();

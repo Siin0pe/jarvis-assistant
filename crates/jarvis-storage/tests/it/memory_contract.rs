@@ -2,19 +2,38 @@
 //! bound, the atomic batch, the re-remembered item, and the port's errors.
 
 use jarvis_protocol::{
-    MemoryCursor, MemoryId, MemoryItem, MemoryKind, MemoryRewrite, MemoryStore, ModelProfileId,
-    PageSize, Session, SessionId, StoreError,
+    Lang, MemoryCursor, MemoryId, MemoryItem, MemoryKind, MemoryRewrite, MemoryStore,
+    ModelProfileId, PageSize, SessionHead, SessionId, StoreError, Turn, TurnId, TurnStatus,
+    UserInput,
 };
 use jarvis_storage::{Database, MemoryBank, StorageError};
 
-fn session(id: &str) -> Session {
-    Session {
+/// Records the session `id` with one turn, as the product does: what a
+/// memory item can name as its source.
+fn record(db: &mut Database, id: &str) -> Result<(), StorageError> {
+    let at = jarvis_protocol::Timestamp::new(1_000);
+    let head = SessionHead {
         id: SessionId::new(id),
-        turns: Vec::new(),
         profile: ModelProfileId::new("local"),
-        created_at_ms: jarvis_protocol::Timestamp::new(1_000),
-        updated_at_ms: jarvis_protocol::Timestamp::new(1_000),
-    }
+        created_at_ms: at,
+        updated_at_ms: at,
+    };
+    let turn = Turn {
+        id: TurnId::new(format!("{id}-t0")),
+        session_id: SessionId::new(id),
+        input: UserInput::Text {
+            text: "mets du jazz".into(),
+        },
+        lang: Lang::Fr,
+        output: "ok".into(),
+        status: TurnStatus::Done,
+        tool_calls: Vec::new(),
+        tool_results: Vec::new(),
+        latency: None,
+        started_at_ms: at,
+        ended_at_ms: Some(at),
+    };
+    db.save_turn(&head, &turn)
 }
 
 fn item(id: &str, kind: MemoryKind, content: &str, source: Option<&str>, at: u64) -> MemoryItem {
@@ -101,8 +120,8 @@ fn a_batch_with_an_impossible_date_is_not_kept_at_all() {
 #[test]
 fn a_renewed_item_takes_the_new_session_and_date() {
     let mut db = Database::open_in_memory().unwrap();
-    db.save_session(&session("s1")).unwrap();
-    db.save_session(&session("s2")).unwrap();
+    record(&mut db, "s1").unwrap();
+    record(&mut db, "s2").unwrap();
     db.remember(&[item(
         "m1",
         MemoryKind::Request,
@@ -139,7 +158,7 @@ fn a_renewed_item_of_a_session_no_longer_kept_loses_its_source() {
     // The documented branch of `remember`: a session that is not in the
     // history is left out of the item, the renewal's path included.
     let mut db = Database::open_in_memory().unwrap();
-    db.save_session(&session("s1")).unwrap();
+    record(&mut db, "s1").unwrap();
     db.remember(&[item(
         "m1",
         MemoryKind::Request,
@@ -234,7 +253,7 @@ fn recall_of_equally_relevant_items_lists_the_newest_first() {
 #[test]
 fn a_corrected_item_keeps_its_place_and_is_found_by_its_new_words_only() {
     let mut db = Database::open_in_memory().unwrap();
-    db.save_session(&session("s1")).unwrap();
+    record(&mut db, "s1").unwrap();
     db.remember(&[item(
         "m1",
         MemoryKind::Request,
