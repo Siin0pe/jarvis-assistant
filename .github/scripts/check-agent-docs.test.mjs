@@ -5,6 +5,7 @@ import {
   ROOT_MAX_LINES,
   brokenLinks,
   brokenReferences,
+  commandProblems,
   duplicateProblems,
   isRuleFile,
   knownTitles,
@@ -125,4 +126,69 @@ test("a reference by file and title must name a heading or a rule", () => {
   ].join("\n");
   const found = brokenReferences("x.rs", text, known);
   assert.deepEqual(found, ["x.rs:5: « Gone » names no heading or rule of the rule files"]);
+});
+
+test("Commands block verifies cited node files, globs and npm scripts", () => {
+  const allFiles = [
+    ".github/scripts/check-a.mjs",
+    ".github/scripts/check-a.test.mjs",
+    ".github/scripts/sub/check-b.test.mjs",
+  ];
+  const exists = (file) => allFiles.includes(file);
+  const npmPackages = new Map([
+    ["", { path: "package.json", scripts: { check: "x", build: "y", tauri: "z" } }],
+    ["jarvis-shell", { path: "crates/jarvis-shell/package.json", scripts: { test: "t", "test:bench": "b" } }],
+  ]);
+
+  const valid = [
+    "# AGENTS",
+    "## Commands",
+    "```sh",
+    "cargo fmt --all",
+    "npm run check   # typecheck",
+    "npm run build",
+    "npm run tauri dev",
+    "npm test -w jarvis-shell",
+    "npm run test:bench -w jarvis-shell",
+    "node .github/scripts/check-a.mjs   # check",
+    "node --test .github/scripts/check-a.test.mjs",
+    'node --test ".github/scripts/**/*.test.mjs"',
+    "```",
+  ].join("\n");
+  assert.deepEqual(commandProblems(valid, { exists, npmPackages, allFiles }), []);
+});
+
+test("Commands block fails on missing section, missing code block, or absent script", () => {
+  const allFiles = [".github/scripts/check-a.test.mjs"];
+  const exists = (file) => allFiles.includes(file);
+  const npmPackages = new Map([
+    ["", { path: "package.json", scripts: { check: "x" } }],
+    ["jarvis-shell", { path: "crates/jarvis-shell/package.json", scripts: { test: "t" } }],
+  ]);
+
+  assert.match(commandProblems("# AGENTS\n", { exists, npmPackages, allFiles })[0], /missing.*Commands/);
+  assert.match(
+    commandProblems("## Commands\nno code block\n## Other\n", { exists, npmPackages, allFiles })[0],
+    /missing or unclosed code block/,
+  );
+
+  const broken = [
+    "## Commands",
+    "```sh",
+    "node .github/scripts/gone.mjs",
+    "node --test .github/scripts/gone.test.mjs",
+    'node --test ".github/scripts/missing/**/*.test.mjs"',
+    "npm run ghost",
+    "npm run ghost -w jarvis-shell",
+    "npm test -w no-such-workspace",
+    "```",
+  ].join("\n");
+  const found = commandProblems(broken, { exists, npmPackages, allFiles });
+  assert.equal(found.length, 6);
+  assert.match(found[0], /AGENTS\.md:3: node script \.github\/scripts\/gone\.mjs does not exist/);
+  assert.match(found[1], /AGENTS\.md:4: node --test target \.github\/scripts\/gone\.test\.mjs does not exist/);
+  assert.match(found[2], /AGENTS\.md:5: node --test glob \.github\/scripts\/missing\/\*\*\/\*\.test\.mjs matches no file/);
+  assert.match(found[3], /AGENTS\.md:6: npm script "ghost" does not exist in package\.json/);
+  assert.match(found[4], /AGENTS\.md:7: npm script "ghost" does not exist in crates\/jarvis-shell\/package\.json/);
+  assert.match(found[5], /AGENTS\.md:8: npm workspace no-such-workspace does not exist/);
 });

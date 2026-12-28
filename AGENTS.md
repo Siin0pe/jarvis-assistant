@@ -30,11 +30,13 @@ Run from the repository root. All must pass with **zero warnings** before you pu
 cargo fmt --all
 cargo clippy --workspace --all-targets --all-features
 cargo nextest run --workspace --all-features   # tests, as CI runs them; also regenerates the TypeScript bindings
+cargo nextest run --workspace --all-features --run-ignored only -E 'package(jarvis-voice) and not binary(stt_model) and not binary(short_words_model) and not binary(pocket_model) and not binary(wake_transcript_model)'   # voice model tests (needs sherpa-onnx.mjs)
 cargo test --doc --workspace --all-features     # doctests (nextest does not run them)
 cargo doc --workspace --no-deps --all-features
 npm run check                           # svelte-check on the HUD
 npm test -w jarvis-shell                # the HUD: vitest (components in happy-dom), then the contrast of its two themes
 npm run test:bench -w jarvis-shell      # rules of the HUD capture bench's list and of the keyboard walk
+npm run build                           # build the HUD
 npm run screens -w jarvis-shell        # HUD captures, side by side with the mockups, and GIFs (not in CI)
 node .github/scripts/check-module-cycles.mjs   # no module cycle in any library or binary (needs cargo-modules, see docs/setup.md)
 node .github/scripts/check-crate-responsibilities.mjs   # each outside crate stays in the module that owns it

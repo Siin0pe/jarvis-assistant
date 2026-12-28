@@ -10,14 +10,16 @@
 //   a bullet without a title is caught only when copied whole;
 // - every relative link of these files points at a file that exists, and
 //   every reference to a heading or rule by its title (the file's name, then
-//   the title between guillemets) names one that exists.
+//   the title between guillemets) names one that exists;
+// - every `node` file/glob and every `npm` script cited in the `## Commands`
+//   code block of `AGENTS.md` exists (and the block itself must be present).
 //
 // There is no list of exceptions: a duplicate is merged, or one of the two
 // rules is made specific, never listed.
 
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
-import { posix } from "node:path";
+import { join, posix } from "node:path";
 import { fileURLToPath } from "node:url";
 
 /** The most lines the root `AGENTS.md` may have. */
@@ -143,6 +145,231 @@ export function knownTitles(files) {
   return known;
 }
 
+/** Splits a shell command line into tokens, stopping at an unquoted `#` comment. */
+export function tokenizeCommand(line) {
+  const tokens = [];
+  let current = "";
+  let inToken = false;
+  let quote = null;
+
+  for (let i = 0; i < line.length; i += 1) {
+    const ch = line[i];
+    if (quote !== null) {
+      if (quote === '"' && ch === "\\" && i + 1 < line.length) {
+        current += line[i + 1];
+        i += 1;
+      } else if (ch === quote) {
+        quote = null;
+      } else {
+        current += ch;
+      }
+      continue;
+    }
+    if (ch === "#" && !inToken) break;
+    if (/\s/.test(ch)) {
+      if (inToken) {
+        tokens.push(current);
+        current = "";
+        inToken = false;
+      }
+      continue;
+    }
+    if (ch === "'" || ch === '"') {
+      quote = ch;
+      inToken = true;
+      continue;
+    }
+    current += ch;
+    inToken = true;
+  }
+  if (inToken) tokens.push(current);
+  return tokens;
+}
+
+/** Converts a POSIX glob (`**`, `*`, `?`) to a RegExp matching repo-relative paths. */
+export function globToRegExp(pattern) {
+  const clean = pattern.replace(/^\.\//, "");
+  let body = "";
+  for (let i = 0; i < clean.length; i += 1) {
+    if (clean.startsWith("**/", i)) {
+      body += "(?:.+/)?";
+      i += 2;
+    } else if (clean.startsWith("**", i)) {
+      body += ".*";
+      i += 1;
+    } else if (clean[i] === "*") {
+      body += "[^/]*";
+    } else if (clean[i] === "?") {
+      body += "[^/]";
+    } else {
+      body += clean[i].replace(/[.+^${}()|[\]\\]/g, "\\$&");
+    }
+  }
+  return new RegExp(`^${body}$`);
+}
+
+function checkNodeCommand(tokens, place, exists, allFiles, found) {
+  if (tokens.length < 2) {
+    found.push(`${place}: node command is missing a script`);
+    return;
+  }
+  if (tokens[1] === "--test") {
+    const targets = [];
+    let endOfFlags = false;
+    for (const token of tokens.slice(2)) {
+      if (!endOfFlags && token === "--") {
+        endOfFlags = true;
+        continue;
+      }
+      if (!endOfFlags && token.startsWith("-")) continue;
+      targets.push(token);
+    }
+    if (targets.length === 0) {
+      found.push(`${place}: node --test has no file or glob`);
+      return;
+    }
+    for (const target of targets) {
+      const clean = target.replace(/^\.\//, "");
+      if (/[*?]/.test(clean)) {
+        const regex = globToRegExp(clean);
+        if (!allFiles.some((file) => regex.test(file))) {
+          found.push(`${place}: node --test glob ${target} matches no file`);
+        }
+      } else if (!exists(posix.normalize(clean))) {
+        found.push(`${place}: node --test target ${target} does not exist`);
+      }
+    }
+    return;
+  }
+  const script = tokens.slice(1).find((token) => !token.startsWith("-"));
+  if (script === undefined) {
+    found.push(`${place}: node command is missing a script`);
+    return;
+  }
+  const clean = posix.normalize(script.replace(/^\.\//, ""));
+  if (!exists(clean)) {
+    found.push(`${place}: node script ${script} does not exist`);
+  }
+}
+
+function checkNpmCommand(tokens, place, npmPackages, found) {
+  let workspace = null;
+  const positional = [];
+  for (let i = 1; i < tokens.length; i += 1) {
+    const token = tokens[i];
+    if (token === "--") break;
+    if (token === "-w" || token === "--workspace") {
+      if (i + 1 >= tokens.length) {
+        found.push(`${place}: npm ${token} is missing a workspace name`);
+        return;
+      }
+      workspace = tokens[i + 1];
+      i += 1;
+    } else if (token.startsWith("--workspace=")) {
+      workspace = token.slice("--workspace=".length);
+    } else if (token.startsWith("-w=")) {
+      workspace = token.slice("-w=".length);
+    } else if (!token.startsWith("-")) {
+      positional.push(token);
+    }
+  }
+
+  let script = null;
+  if (positional[0] === "run" || positional[0] === "run-script") {
+    if (positional[1] === undefined) {
+      found.push(`${place}: npm run is missing a script name`);
+      return;
+    }
+    script = positional[1];
+  } else if (positional[0] === "test" || positional[0] === "t") {
+    script = "test";
+  } else if (positional[0] === "start" || positional[0] === "stop" || positional[0] === "restart") {
+    script = positional[0];
+  } else {
+    return;
+  }
+
+  const pkg = npmPackages.get(workspace ?? "");
+  if (pkg === undefined) {
+    found.push(`${place}: npm workspace ${workspace ?? "(root)"} does not exist`);
+    return;
+  }
+  if (!Object.hasOwn(pkg.scripts ?? {}, script)) {
+    found.push(`${place}: npm script ${JSON.stringify(script)} does not exist in ${pkg.path}`);
+  }
+}
+
+/**
+ * Checks every `node` file/glob and `npm` script in the `## Commands` code
+ * block of `AGENTS.md`. Fails if the section or its code block is missing.
+ */
+export function commandProblems(agentsText, { exists, npmPackages, allFiles = [] }) {
+  const lines = agentsText.split(/\r?\n/);
+  const headingIndex = lines.findIndex((line) => /^##\s+Commands\s*$/.test(line));
+  if (headingIndex === -1) {
+    return ["AGENTS.md: missing « ## Commands » section"];
+  }
+
+  let inFence = false;
+  let foundFence = false;
+  const entries = [];
+  for (let i = headingIndex + 1; i < lines.length; i += 1) {
+    const line = lines[i];
+    if (!inFence && /^##\s/.test(line)) break;
+    if (line.startsWith("```")) {
+      if (!inFence) {
+        inFence = true;
+        foundFence = true;
+      } else {
+        inFence = false;
+      }
+      continue;
+    }
+    if (!inFence) continue;
+    const tokens = tokenizeCommand(line);
+    if (tokens.length > 0) entries.push({ lineNumber: i + 1, tokens });
+  }
+
+  if (!foundFence || inFence) {
+    return ["AGENTS.md: missing or unclosed code block under « ## Commands »"];
+  }
+  if (entries.length === 0) {
+    return ["AGENTS.md: empty code block under « ## Commands »"];
+  }
+
+  const found = [];
+  for (const { lineNumber, tokens } of entries) {
+    const place = `AGENTS.md:${lineNumber}`;
+    if (tokens[0] === "node") {
+      checkNodeCommand(tokens, place, exists, allFiles, found);
+    } else if (tokens[0] === "npm") {
+      checkNpmCommand(tokens, place, npmPackages, found);
+    }
+  }
+  return found;
+}
+
+/** Loads the root and workspace `package.json` scripts into a lookup map. */
+export function loadNpmPackages(repoRoot = ".") {
+  const packages = new Map();
+  const root = JSON.parse(readFileSync(join(repoRoot, "package.json"), "utf8"));
+  packages.set("", { path: "package.json", scripts: root.scripts ?? {} });
+  if (Array.isArray(root.workspaces)) {
+    for (const raw of root.workspaces) {
+      if (typeof raw !== "string") continue;
+      const dir = raw.replaceAll("\\", "/").replace(/^\/+|\/+$/g, "");
+      const manifestPath = `${dir}/package.json`;
+      const manifest = JSON.parse(readFileSync(join(repoRoot, manifestPath), "utf8"));
+      const entry = { path: manifestPath, scripts: manifest.scripts ?? {} };
+      packages.set(dir, entry);
+      if (typeof manifest.name === "string" && manifest.name.length > 0) {
+        packages.set(manifest.name, entry);
+      }
+    }
+  }
+  return packages;
+}
+
 function tracked() {
   const paths = execFileSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard"], { encoding: "utf8" })
     .split("\0")
@@ -162,7 +389,13 @@ function main() {
   }
   const exists = (file) => existsSync(file);
   const known = knownTitles(files);
-  const found = [...rootProblems(files.get("AGENTS.md")), ...pairingProblems(files), ...duplicateProblems(files)];
+  const npmPackages = loadNpmPackages();
+  const found = [
+    ...rootProblems(files.get("AGENTS.md")),
+    ...pairingProblems(files),
+    ...duplicateProblems(files),
+    ...commandProblems(files.get("AGENTS.md"), { exists, npmPackages, allFiles: all }),
+  ];
   for (const [path, text] of files) {
     if (!isRuleFile(path)) continue;
     found.push(...brokenLinks(path, text, exists), ...brokenReferences(path, text, known));
