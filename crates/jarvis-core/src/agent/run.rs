@@ -38,7 +38,7 @@ use answer::{Answer, answer};
 use deferred::Deferred;
 use mail::MailWork;
 pub(crate) use parts::Parts;
-use plan::{Calls, Within, run_plan};
+use plan::{Within, run_plan};
 use repeat::Repeats;
 use retry::{Next, Retry};
 use said::StepText;
@@ -112,7 +112,6 @@ fn failed(error: String, usage: Option<TokenUsage>) -> EngineEvent {
 /// the turn fails.
 fn retry_malformed(
     retried: &mut bool,
-    retry: &mut Retry,
     request: &mut ChatRequest,
     model_ids: Vec<String>,
     read: Vec<Result<ToolCall, String>>,
@@ -120,7 +119,6 @@ fn retry_malformed(
     if std::mem::replace(retried, true) {
         return Err(malformed_twice(&read));
     }
-    retry.note_calls(Calls::NotAllDone);
     request.messages.extend(not_run(model_ids, read));
     Ok(())
 }
@@ -166,7 +164,7 @@ async fn turn(
     for _ in 0..MAX_STEPS {
         let size = context.profile.ctx_size;
         let kept = make_room(&mut request, &mut history_turns, with_tools, &retry, size)?;
-        // Only a second try or a step that checks thinks otherwise.
+        // Only a second try thinks otherwise.
         let step = written.step(|| retry.step(acted, request.thinking != thinking, thinking));
         let answered = answer(parts, &request, step, cancel, events).await?;
         request.messages.truncate(kept);
@@ -209,9 +207,7 @@ async fn turn(
             let calls = paired(model_ids, read);
             deferred.set_room(budget.tools_share(), &request.tools);
             let messages = &request.messages;
-            let aside = set_aside(
-                parts, context, &deferred, &mut retry, calls, messages, &reader,
-            );
+            let aside = set_aside(parts, context, &deferred, calls, messages, &reader);
             acted |= aside.acted;
             let within = Within::new(&context.turn, &deferred);
             let (messages, sources) = (&mut request.messages, &mut untrusted_sources);
@@ -221,7 +217,6 @@ async fn turn(
             written.note(outcome.words, outcome.calls);
             request.messages.extend(aside.answers);
             mail = mail.max(outcome.mail);
-            retry.note_calls(outcome.calls);
             if let Some(next) = retry.after_plan(&proposed, outcome.end, outcome.changed) {
                 let ended = finish_no_calls(next, &retry, lang, cancel, events).await;
                 return ended.map(drop);
@@ -243,7 +238,7 @@ async fn turn(
             }
             continue;
         }
-        retry_malformed(&mut retried, &mut retry, &mut request, model_ids, read)?;
+        retry_malformed(&mut retried, &mut request, model_ids, read)?;
     }
 
     let did = (mail, acted, written.into_waiting());
@@ -315,7 +310,6 @@ fn set_aside(
     parts: &Parts,
     context: &TurnContext,
     deferred: &Deferred,
-    retry: &mut Retry,
     calls: Vec<(String, ToolCall)>,
     messages: &[ChatMessage],
     reader: &CallReader<'_>,
@@ -328,14 +322,9 @@ fn set_aside(
     let (calls, refused) = declined::split(calls, context, messages);
     answers.extend(linked.into_iter().chain(refused));
     let acted = !calls.is_empty();
-    let set_aside_one = !answers.is_empty();
     // A deferred tool called without loading it is loaded, not run.
     let (calls, mut held, loading) = deferred.hold(calls);
-    let cannot_load = held.len() > loading.len();
     held.append(&mut answers);
-    if set_aside_one || cannot_load {
-        retry.note_calls(Calls::NotAllDone);
-    }
     SetAside {
         counted,
         calls,
@@ -375,10 +364,6 @@ async fn finish_no_calls(
         }
         Next::SayNotDone { after_text } => {
             ending::say_not_done(lang, after_text, cancel, events).await?;
-            Ok(None)
-        }
-        Next::SayNotChecked => {
-            ending::say_not_checked(lang, cancel, events).await?;
             Ok(None)
         }
         Next::SayRefused => {
