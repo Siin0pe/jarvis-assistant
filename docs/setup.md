@@ -44,7 +44,7 @@ Run from the repository root.
 | Check that each outside crate stays in the module that owns it | `node .github/scripts/check-crate-responsibilities.mjs` (the same cargo-modules graph; the map is in `check-crate-responsibilities/responsibilities.mjs`) |
 | Check that a workspace crate depends only on the crates its entry allows | `node .github/scripts/check-crate-graph.mjs` (the allowed edges and their reasons are in `check-crate-graph/graph.mjs`) |
 | Check that no Rust file passes 800 lines | `node .github/scripts/check-file-length.mjs` |
-| Check the files agents read: the root `AGENTS.md` under 200 lines, a `CLAUDE.md` beside each `AGENTS.md`, no rule written twice, no broken link or reference, and every `node` file/glob and `npm` script in `Commands` present | `node .github/scripts/check-agent-docs.mjs` (ADR-0075) |
+| Check the files agents read: the root `AGENTS.md` under 200 lines, each rule file under its byte ceiling, each `AGENTS.md` chain within 32 KiB, a `CLAUDE.md` beside each `AGENTS.md`, no rule written twice, no broken link or reference, and every `node` file/glob and `npm` script in `Commands` present | `node .github/scripts/check-agent-docs.mjs` (ADR-0170) |
 | Test the CI scripts | `node --test ".github/scripts/**/*.test.mjs"` |
 | Check that no dependency is unused | `node .github/scripts/check-unused-dependencies.mjs` ([cargo-machete](https://github.com/bnjbvr/cargo-machete); `cargo install cargo-machete@0.10.1 --locked`) |
 | Check that each feature of a crate builds alone | `node .github/scripts/check-features.mjs` ([cargo-hack](https://github.com/taiki-e/cargo-hack); `cargo install cargo-hack@0.6.48 --locked`) |
