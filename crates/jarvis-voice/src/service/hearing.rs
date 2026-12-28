@@ -170,13 +170,10 @@ impl Hearing {
 
     /// The listening thread's hearing on `engine`, with its echo filter and
     /// its end of utterance, transcribing in `lang`.
-    pub(super) fn on(
-        engine: Box<dyn SttEngine>,
-        lang: Lang,
-    ) -> Result<Self, Box<dyn std::error::Error + Send + Sync>> {
-        let filter = EchoFilter::new(EchoSettings::default())?;
+    pub(super) fn on(engine: Box<dyn SttEngine>, lang: Lang) -> Result<Self, SttError> {
+        let filter = EchoFilter::new(EchoSettings::default());
         let settings = EndpointSettings::with_detector(&vad_settings());
-        Ok(Self::new(engine, &settings, filter, lang)?)
+        Self::new(engine, &settings, filter, lang)
     }
 
     /// The user's language setting changed: the recognizer transcribes in

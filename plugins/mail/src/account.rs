@@ -1,13 +1,13 @@
 //! The mail account, from the plugin's settings: the core passes each one as
 //! `JARVIS_SETTING_<KEY>`, the password from the system credential store.
 //! IMAP reads the mailbox; SMTP, with the same user name and password,
-//! sends from it. The address and the password are enough for a provider of
-//! the table (`providers`).
+//! sends from it. No server is guessed: the user types them in « Fonctions »,
+//! and without an IMAP server the address's domain is kept so the server can
+//! ask Thunderbird's autoconfig when a tool is called.
 
 use std::fmt;
 
 use crate::error::MailError;
-use crate::providers;
 
 /// Implicit TLS IMAP's port (RFC 8314, section 7).
 pub const DEFAULT_PORT: u16 = 993;
@@ -15,7 +15,7 @@ pub const DEFAULT_PORT: u16 = 993;
 pub const DEFAULT_SMTP_PORT: u16 = 465;
 /// The submission port that starts in clear and asks for STARTTLS
 /// (RFC 6409).
-const STARTTLS_PORT: u16 = 587;
+pub(crate) const STARTTLS_PORT: u16 = 587;
 
 /// The password, kept out of every `Debug` and log line.
 #[derive(Clone, PartialEq, Eq)]
@@ -37,18 +37,19 @@ impl fmt::Debug for Password {
 /// An IMAP account reached over implicit TLS.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Account {
-    /// The server's host name.
-    pub host: String,
+    /// The server's host name, when the user typed it.
+    pub host: Option<String>,
+    /// The address's domain, kept when no IMAP server is typed so a tool
+    /// call can ask Thunderbird's autoconfig.
+    pub(crate) domain: Option<String>,
     /// Its port.
     pub port: u16,
     /// The user name.
     pub username: String,
     /// The password.
     pub password: Password,
-    /// Where mails are sent from, when the SMTP server is known.
+    /// Where mails are sent from, when the SMTP server is typed.
     pub sender: Option<Sender>,
-    /// What to add when the server refuses the password, empty for most.
-    pub login_help: &'static str,
 }
 
 /// How the SMTP connection is protected. No mail ever leaves in clear.
@@ -80,13 +81,11 @@ pub struct Sender {
 impl Account {
     /// The account the settings name, read through `setting` (the process's
     /// environment in the server, a map in tests): `None` when the address
-    /// or the password is missing. A server the user typed wins over the
-    /// provider's.
+    /// or the password is missing.
     ///
     /// # Errors
     ///
-    /// [`MailError::Setting`] when a value is set but not usable, or when no
-    /// IMAP server is typed for an address of an unknown provider.
+    /// [`MailError::Setting`] when a value is set but not usable.
     pub fn from_settings(
         setting: impl Fn(&str) -> Option<String>,
     ) -> Result<Option<Self>, MailError> {
@@ -108,34 +107,25 @@ impl Account {
                 reason: "an address is name@domain, without spaces",
             });
         }
-        let provider = providers::of_address(&address);
-        let host = match (read("JARVIS_SETTING_HOST"), provider) {
-            (Some(host), _) => host_name("host", &host)?,
-            (None, Some(provider)) => provider.imap.to_owned(),
-            (None, None) => {
-                return Err(MailError::Setting {
-                    key: "host",
-                    reason: "the server of this address's provider is not known: the user enters \
-                             the IMAP server, and the SMTP server to send",
-                });
-            }
+        let host = read("JARVIS_SETTING_HOST")
+            .map(|host| host_name("host", &host))
+            .transpose()?;
+        let domain = if host.is_none() {
+            Some(domain_of(&address).to_owned())
+        } else {
+            None
         };
         let port = port_number("port", read("JARVIS_SETTING_PORT"), DEFAULT_PORT)?;
-        // The provider's SMTP server only with its IMAP one: a password typed
-        // for another server never goes to it.
-        let smtp_host = match read("JARVIS_SETTING_SMTP_HOST") {
-            Some(typed) => Some(host_name("smtp_host", &typed)?),
-            None => provider
-                .filter(|provider| host.eq_ignore_ascii_case(provider.imap))
-                .map(|provider| provider.smtp.to_owned()),
-        };
+        let smtp_host = read("JARVIS_SETTING_SMTP_HOST")
+            .map(|typed| host_name("smtp_host", &typed))
+            .transpose()?;
         let (smtp_port, security) = submission(
             read("JARVIS_SETTING_SMTP_PORT"),
             read("JARVIS_SETTING_SMTP_SECURITY").as_deref(),
         )?;
-        let login_help = providers::of_server(&host).map_or("", |provider| provider.login_help);
         Ok(Some(Self {
             host,
+            domain,
             port,
             username: read("JARVIS_SETTING_USERNAME").unwrap_or_else(|| address.clone()),
             password: Password(password),
@@ -145,28 +135,39 @@ impl Account {
                 security,
                 address,
             }),
-            login_help,
         }))
     }
 }
 
-/// The host name of setting `key`, trimmed.
-fn host_name(key: &'static str, host: &str) -> Result<String, MailError> {
+/// The domain of an address `is_address` accepted.
+fn domain_of(address: &str) -> &str {
+    address.rsplit_once('@').map_or("", |(_, domain)| domain)
+}
+
+/// The host name of setting `key`, trimmed: ASCII letters, digits, dots and
+/// hyphens only.
+pub(crate) fn host_name(key: &'static str, host: &str) -> Result<String, MailError> {
     let host = host.trim();
-    if host
-        .chars()
-        .any(|c| c.is_whitespace() || c == '/' || c == ':')
-    {
+    let valid = !host.is_empty()
+        && host.is_ascii()
+        && host
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'.' || byte == b'-');
+    if !valid {
         return Err(MailError::Setting {
             key,
-            reason: "a host name holds no space, slash or colon",
+            reason: "a host name is ASCII letters, digits, dots and hyphens",
         });
     }
     Ok(host.to_owned())
 }
 
 /// The port of setting `key`, `default` when it is not set.
-fn port_number(key: &'static str, value: Option<String>, default: u16) -> Result<u16, MailError> {
+pub(crate) fn port_number(
+    key: &'static str,
+    value: Option<String>,
+    default: u16,
+) -> Result<u16, MailError> {
     match value {
         None => Ok(default),
         Some(port) => port
@@ -238,7 +239,7 @@ mod tests {
     }
 
     #[test]
-    fn an_address_and_a_password_are_enough_for_a_known_provider() {
+    fn without_a_host_the_account_carries_the_domain_and_names_no_sender() {
         let none = Account::from_settings(settings(&[("JARVIS_SETTING_ADDRESS", "ana@free.fr")]));
         assert!(matches!(none, Ok(None)));
         let account = Account::from_settings(settings(&[
@@ -249,40 +250,30 @@ mod tests {
         .unwrap();
         assert_eq!(
             (
-                account.host.as_str(),
+                account.host.as_deref(),
+                account.domain.as_deref(),
                 account.port,
-                account.username.as_str()
+                account.username.as_str(),
             ),
-            ("imap.free.fr", DEFAULT_PORT, "ana@free.fr")
+            (None, Some("free.fr"), DEFAULT_PORT, "ana@free.fr")
         );
         assert_eq!(account.password.expose(), "s3cret pass");
-        assert_eq!(account.login_help, "");
-        assert_eq!(
-            account.sender,
-            Some(Sender {
-                host: "smtp.free.fr".into(),
-                port: DEFAULT_SMTP_PORT,
-                security: Security::Implicit,
-                address: "ana@free.fr".into(),
-            })
-        );
+        assert_eq!(account.sender, None);
     }
 
     #[test]
-    fn an_unknown_provider_needs_its_servers_typed_and_none_is_guessed() {
+    fn a_typed_host_names_no_other_server_and_a_typed_smtp_keeps_its_settings() {
         let mut pairs = vec![
             ("JARVIS_SETTING_ADDRESS", "ana@example.org"),
             ("JARVIS_SETTING_PASSWORD", "x"),
         ];
-        assert!(matches!(
-            Account::from_settings(settings(&pairs)),
-            Err(MailError::Setting { key: "host", .. })
-        ));
+        let none = Account::from_settings(settings(&pairs)).unwrap().unwrap();
+        assert_eq!((none.host, none.sender), (None, None));
         pairs.push(("JARVIS_SETTING_HOST", " imap.example.org "));
         let reader = Account::from_settings(settings(&pairs)).unwrap().unwrap();
         assert_eq!(
-            (reader.host.as_str(), reader.sender),
-            ("imap.example.org", None)
+            (reader.host.as_deref(), reader.domain, reader.sender),
+            (Some("imap.example.org"), None, None)
         );
         pairs.push(("JARVIS_SETTING_SMTP_HOST", "smtp.example.org"));
         pairs.push(("JARVIS_SETTING_SMTP_PORT", "587"));
@@ -297,7 +288,7 @@ mod tests {
     }
 
     #[test]
-    fn a_password_typed_for_another_server_never_goes_to_the_providers_smtp() {
+    fn a_known_domain_names_no_server_on_its_own() {
         let account = Account::from_settings(settings(&[
             ("JARVIS_SETTING_ADDRESS", "ana@gmail.com"),
             ("JARVIS_SETTING_PASSWORD", "x"),
@@ -306,18 +297,22 @@ mod tests {
         .unwrap()
         .unwrap();
         assert_eq!(account.sender, None);
-    }
-
-    #[test]
-    fn a_gmail_server_typed_for_another_domain_gives_gmails_help() {
         let account = Account::from_settings(settings(&[
-            ("JARVIS_SETTING_ADDRESS", "ana@example.org"),
+            ("JARVIS_SETTING_ADDRESS", "ana@free.fr"),
             ("JARVIS_SETTING_PASSWORD", "x"),
-            ("JARVIS_SETTING_HOST", "imap.gmail.com"),
+            ("JARVIS_SETTING_SMTP_HOST", "smtp.free.fr"),
         ]))
         .unwrap()
         .unwrap();
-        assert!(account.login_help.contains("/apppasswords"));
+        assert_eq!(
+            account.sender,
+            Some(Sender {
+                host: "smtp.free.fr".into(),
+                port: DEFAULT_SMTP_PORT,
+                security: Security::Implicit,
+                address: "ana@free.fr".into(),
+            })
+        );
     }
 
     #[test]
@@ -332,6 +327,8 @@ mod tests {
             ("JARVIS_SETTING_PORT", "99999", "port"),
             ("JARVIS_SETTING_SMTP_PORT", "abc", "smtp_port"),
             ("JARVIS_SETTING_HOST", "imaps://imap.example", "host"),
+            ("JARVIS_SETTING_HOST", "imap.exämple.org", "host"),
+            ("JARVIS_SETTING_HOST", "imap example.org", "host"),
             ("JARVIS_SETTING_SMTP_HOST", "smtp.example:465", "smtp_host"),
         ] {
             let mut pairs = base.to_vec();

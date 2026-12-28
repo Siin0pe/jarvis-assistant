@@ -15,18 +15,6 @@ use std::time::Duration;
 
 use crate::vad::{SAMPLE_RATE, samples_in};
 
-/// Why the echo canceller's reference could not be set up.
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
-#[non_exhaustive]
-pub enum ReferenceError {
-    /// The reference's buffer holds no sample, or is too large.
-    #[error("invalid echo cancellation settings: {reason}")]
-    InvalidSettings {
-        /// What is wrong.
-        reason: String,
-    },
-}
-
 /// State shared by the writer and the reader.
 #[derive(Debug, Default)]
 struct Shared {
@@ -63,25 +51,15 @@ impl EchoReference {
     /// Jarvis speaks (barge-in needs it), so the buffer has to hold the
     /// longest sentence handed to the output at once: the end of a longer
     /// one is dropped and logged, and the canceller goes to rest a tail
-    /// later while that end still sounds.
-    ///
-    /// # Errors
-    ///
-    /// [`ReferenceError::InvalidSettings`] when `buffer` holds no sample at
-    /// 16 kHz, or more samples than a `usize` counts. A buffer the memory
-    /// cannot hold aborts, as any allocation that fails.
-    pub fn new(buffer: Duration) -> Result<(Self, ReferenceReader), ReferenceError> {
-        let capacity = match samples_in(buffer, SAMPLE_RATE) {
-            Some(0) | None => {
-                return Err(ReferenceError::InvalidSettings {
-                    reason: format!("a reference buffer of {buffer:?} is unusable"),
-                });
-            }
-            Some(capacity) => capacity,
-        };
+    /// later while that end still sounds. It holds one sample at least, and
+    /// a duration too large to count in samples gives that one; a buffer the
+    /// memory cannot hold panics or aborts, as any allocation that fails.
+    #[must_use]
+    pub fn new(buffer: Duration) -> (Self, ReferenceReader) {
+        let capacity = samples_in(buffer, SAMPLE_RATE).unwrap_or_default().max(1);
         let (producer, consumer) = rtrb::RingBuffer::new(capacity);
         let shared = Arc::new(Shared::default());
-        Ok((
+        (
             Self {
                 producer,
                 shared: Arc::clone(&shared),
@@ -92,7 +70,7 @@ impl EchoReference {
                 shared,
                 read: 0,
             },
-        ))
+        )
     }
 
     /// Appends samples handed to the loudspeaker, 16 kHz mono. Never blocks
@@ -194,7 +172,7 @@ mod tests {
 
     fn pair(capacity: usize) -> (EchoReference, ReferenceReader) {
         let buffer = Duration::from_micros(capacity as u64 * 1_000_000 / u64::from(SAMPLE_RATE));
-        EchoReference::new(buffer).unwrap()
+        EchoReference::new(buffer)
     }
 
     #[test]
@@ -249,11 +227,10 @@ mod tests {
     }
 
     #[test]
-    fn a_buffer_without_a_sample_is_refused() {
-        assert!(matches!(
-            EchoReference::new(Duration::from_micros(10)),
-            Err(ReferenceError::InvalidSettings { .. })
-        ));
+    fn a_buffer_without_a_sample_holds_one() {
+        let (mut writer, mut reader) = EchoReference::new(Duration::from_micros(10));
+        writer.push(&[1.0, 2.0]);
+        assert_eq!(reader.pending(), 1);
     }
 
     #[test]

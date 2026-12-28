@@ -21,6 +21,9 @@ jarvis-protocol-derive.workspace = true
 lettre.workspace = true
 mail-parser.workspace = true
 nom.workspace = true
+# Thunderbird's autoconfig read when no IMAP server is typed (ADR-0162).
+quick-xml = "0.42"
+reqwest = { workspace = true, features = ["native-tls"] }
 rmcp = { workspace = true, features = ["server", "transport-io"] }
 serde.workspace = true
 serde_json.workspace = true
