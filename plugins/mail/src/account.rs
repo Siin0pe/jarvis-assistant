@@ -225,7 +225,9 @@ fn is_address(text: &str) -> bool {
 mod tests {
     use std::collections::HashMap;
 
-    use super::*;
+    use super::{
+        Account, DEFAULT_PORT, DEFAULT_SMTP_PORT, MailError, Security, Sender, submission,
+    };
 
     fn settings(pairs: &[(&str, &str)]) -> impl Fn(&str) -> Option<String> {
         let map: HashMap<String, String> = pairs

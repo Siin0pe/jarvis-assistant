@@ -3,11 +3,10 @@
 
 use std::collections::HashSet;
 use std::fs;
-use std::io::{self, Write as _};
+use std::io;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
-use tempfile::NamedTempFile;
 
 use super::Store;
 use crate::error::RemindersError;
@@ -88,42 +87,16 @@ impl Store {
     /// written.
     pub(crate) fn save(&self, folder: &Path) -> Result<(), RemindersError> {
         let path = folder.join(FILE_NAME);
-        fs::create_dir_all(folder).map_err(saving(folder))?;
         let file = File {
             version: VERSION,
             reminders: self.reminders.clone(),
         };
-        let mut temporary = NamedTempFile::new_in(folder).map_err(saving(folder))?;
-        serde_json::to_writer_pretty(&mut temporary, &file).map_err(|error| {
-            RemindersError::Save {
-                path: path.clone(),
-                source: io::Error::other(error),
-            }
+        let mut bytes = serde_json::to_vec_pretty(&file).map_err(|error| RemindersError::Save {
+            path: path.clone(),
+            source: io::Error::other(error),
         })?;
-        temporary.write_all(b"\n").map_err(saving(&path))?;
-        temporary.as_file().sync_all().map_err(saving(&path))?;
-        // `std::fs::rename`, not `NamedTempFile::persist`: on Windows,
-        // `persist` calls `MoveFileExW`, refused (access denied) while anyone
-        // reads `reminders.json`, and std renames with POSIX semantics since
-        // Rust 1.85 (rust-lang/rust#131072), which replace a file open with
-        // `FILE_SHARE_DELETE`, as std opens every file.
-        // `keep` comes first: on Windows it clears the temporary attribute
-        // `tempfile` set, which a rename would carry over to the file.
-        let kept = temporary
-            .into_temp_path()
-            .keep()
-            .map_err(|error| RemindersError::Save {
-                path: path.clone(),
-                source: error.error,
-            })?;
-        if let Err(source) = fs::rename(&kept, &path) {
-            if fs::remove_file(&kept).is_err() {
-                // A leftover temporary file is harmless: the next load
-                // reads `reminders.json` only. The rename's error is the
-                // one to report.
-            }
-            return Err(RemindersError::Save { path, source });
-        }
+        bytes.push(b'\n');
+        jarvis_plugin_kit::write_atomic(&path, &bytes).map_err(saving(path))?;
         Ok(())
     }
 }

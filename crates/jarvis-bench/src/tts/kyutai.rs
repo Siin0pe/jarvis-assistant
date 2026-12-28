@@ -340,7 +340,10 @@ impl TtsEngine for KyutaiTts {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{
+        KyutaiError, KyutaiSettings, KyutaiTts, Lang, MODEL_FILE, Path, PathBuf, Precision,
+        TOKENIZER_FILE, entries, unreadable, voice_states,
+    };
 
     fn settings(voices: Vec<(Lang, PathBuf)>) -> KyutaiSettings {
         KyutaiSettings {

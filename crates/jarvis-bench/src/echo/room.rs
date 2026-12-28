@@ -82,7 +82,7 @@ pub fn convolve(signal: &[f32], response: &[f32]) -> Vec<f32> {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{Duration, Room, convolve};
 
     fn room() -> Room {
         Room {

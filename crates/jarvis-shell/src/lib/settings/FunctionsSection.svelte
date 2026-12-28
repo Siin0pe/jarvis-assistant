@@ -34,7 +34,7 @@
   import Button from "../ui/Button.svelte";
   import ConnectionCard from "./ConnectionCard.svelte";
   import ConnectionDialog from "./ConnectionDialog.svelte";
-  import { connectionRefusal, current, isConnected } from "./connections";
+  import { connectionRefusal, current, isConnected, unlisted } from "./connections";
   import FunctionCard from "./FunctionCard.svelte";
   import FunctionList from "./FunctionList.svelte";
   import { alsoOn, drawnState, isOn, pluginRefusal } from "./functions";
@@ -73,6 +73,8 @@
   let chosen = $state<PluginId | ConnectionId | null>(untrack(() => opened ?? null));
   /** The connections `connection.list` gave, and those added since. */
   let listedConnections = $state<ConnectionInfo[]>([]);
+  /** Whether the first read of `connection.list` ended. */
+  let connectionsRead = $state(false);
   /** Connection commands not yet answered, and the last refusal of each. */
   let connectionSending = $state<Record<ConnectionId, boolean>>({});
   let connectionRefusals = $state<Record<ConnectionId, string>>({});
@@ -137,8 +139,19 @@
       if (outcome.status === "connections") listedConnections = outcome.connections;
     } catch {
       listedConnections = [];
+    } finally {
+      connectionsRead = true;
     }
   }
+
+  // A connection id published with no entry in the list was added while
+  // the page is open: read the list again for it.
+  $effect(() => {
+    if (!connectionsRead) return;
+    const published = Object.fromEntries(Object.entries(hud.connections));
+    const unknown = untrack(() => unlisted(listedConnections, published));
+    if (unknown.length > 0) void loadConnections();
+  });
 
   /** Sends a command about one connection, and keeps why it was refused. */
   async function onConnection(

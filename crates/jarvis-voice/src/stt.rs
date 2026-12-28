@@ -17,7 +17,6 @@
 //! transcribes a request's whole audio again once it has ended (ADR-0100).
 
 mod endpoint;
-mod misheard;
 mod model;
 mod ports;
 #[cfg(any(test, feature = "mock"))]

@@ -4,13 +4,12 @@
   // telemetry) and, for a model the user brought, that it keeps 32k. The
   // choice is sent and followed as « Lecture de l'écran » is.
   import type { Send } from "../bridge/send";
-  import type { CommandOutcome } from "../protocol/CommandOutcome";
   import type { CoreSettings } from "../protocol/CoreSettings";
   import type { ContextSize } from "../protocol/ContextSize";
   import { texts } from "../texts";
   import Button from "../ui/Button.svelte";
   import RadioCard from "../ui/RadioCard.svelte";
-  import { newest } from "./revision";
+  import { SettingChoice } from "./choice.svelte";
 
   let {
     settings,
@@ -21,60 +20,33 @@
 
   const SIZES: readonly ContextSize[] = ["automatic", "32k", "128k", "256k"];
 
-  let read: CoreSettings | null = $state(null);
-  /** The size sent and accepted, shown until the core reports a newer revision. */
-  let asked: { size: ContextSize; revision: number } | null = $state(null);
-  let busy = $state(false);
-  let problem: string | null = $state(null);
+  // The row stays mounted on one core: `send` never changes.
+  // svelte-ignore state_referenced_locally
+  const choice = new SettingChoice<"contextSize", ContextSize>(send,
+    () => settings,
+    (shown, size) => ({ ...shown, contextSize: size }),
+    {
+      conflict: texts.contextSize.conflict,
+      other: texts.contextSize.other,
+      unreachable: texts.contextSize.unreachable,
+    },
+  );
 
-  const core = $derived(newest(read, settings));
-  const current = $derived.by(() => {
-    if (core === null) return null;
-    return asked !== null && core.revision <= asked.revision ? asked.size : core.contextSize;
-  });
+  const current = $derived(choice.shown?.contextSize ?? null);
   let chosen = $derived(current ?? undefined);
   /** The last change of the cards came from an arrow key: it only moves the choice. */
   let arrowed = false;
-
-  async function load(): Promise<void> {
-    try {
-      const outcome = await send({ type: "settings.get" });
-      if (outcome.status === "settings") read = outcome.settings;
-    } catch {
-      // The choice stays hidden until a reading comes.
-    }
-  }
+  const problem = $derived(choice.problem?.text ?? null);
 
   async function choose(size: ContextSize): Promise<void> {
-    const base = core;
-    if (base === null || busy || size === current) return;
-    busy = true;
-    problem = null;
-    let outcome: CommandOutcome;
-    try {
-      outcome = await send({ type: "settings.update", settings: { ...base, contextSize: size } });
-    } catch {
-      outcome = { status: "rejected", error: { code: "unavailable", command: "settings.update" } };
-      problem = texts.contextSize.unreachable;
-    }
-    busy = false;
-    if (outcome.status === "accepted") {
-      asked = { size, revision: base.revision };
-      void load();
-      return;
-    }
-    if (outcome.status === "rejected" && outcome.error.code === "conflict") {
-      problem = texts.contextSize.conflict;
-      void load();
-    } else {
-      problem ??= texts.contextSize.other;
-    }
+    if (choice.busy || current === null || size === current) return;
+    await choice.choose("contextSize", size);
     chosen = current ?? undefined;
   }
 
   function onkeydown(event: KeyboardEvent): void {
     // While a change is sent the card refuses the arrow, so no `change` follows.
-    if (event.key.startsWith("Arrow")) arrowed = !busy;
+    if (event.key.startsWith("Arrow")) arrowed = !choice.busy;
     else if (event.key === "Enter" && chosen !== undefined && chosen !== current) {
       event.preventDefault();
       void choose(chosen as ContextSize);
@@ -89,10 +61,10 @@
     void choose(size);
   }
 
-  void load();
+  void choice.load();
 </script>
 
-{#if core !== null}
+{#if choice.shown !== null}
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
   <fieldset class="context-size" {onkeydown}>
     <legend class="text-label">{texts.contextSize.title}</legend>
@@ -110,7 +82,7 @@
         bind:group={chosen}
         title={texts.contextSize.choices[size].title}
         description={texts.contextSize.choices[size].help}
-        pending={busy}
+        pending={choice.busy}
         onchange={() => onchange(size)}
       />
     {/each}

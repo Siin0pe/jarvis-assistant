@@ -16,7 +16,9 @@ use tokio_rustls::TlsAcceptor;
 use tokio_rustls::rustls::ServerConfig;
 use tokio_rustls::rustls::pki_types::PrivateKeyDer;
 
-use super::*;
+use super::{
+    Account, Duration, MailError, Outbox, Outgoing, RECIPIENTS_MAX, SmtpOutbox, recipients,
+};
 
 /// The log's mark for the end of the TLS handshake.
 const SECURED: &str = "<TLS>";

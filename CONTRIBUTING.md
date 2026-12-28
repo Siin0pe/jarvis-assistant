@@ -19,7 +19,7 @@ Everything published on GitHub is in English. The interface is in French; what J
 
 ## Rules
 
-[AGENTS.md](AGENTS.md) holds the rules for people as well as coding agents, and points to [docs/rules/](docs/rules/README.md) and to the `AGENTS.md` of each crate. In short:
+[AGENTS.md](AGENTS.md) holds the rules for people as well as coding agents, and points to [docs/rules/](docs/rules/) and to the `AGENTS.md` of each crate. In short:
 
 - No check is skipped or weakened to make a change pass.
 - Every fix comes with a test that fails without it.
