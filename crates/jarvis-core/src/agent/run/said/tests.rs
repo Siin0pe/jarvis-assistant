@@ -187,13 +187,16 @@ fn a_second_try_cuts_an_action_claim_and_streams_a_true_refusal() {
 
     let mut refusal = StepText::of_step(false, false, Some(Watch::ActionOnly));
     assert_eq!(refusal.feed("Je"), None);
-    // It waits for another sentence or the step's end: a call would drop it.
-    assert_eq!(refusal.feed(" ne peux pas."), None);
+    // A true refusal passes through once its sentence closes.
+    assert_eq!(
+        refusal.feed(" ne peux pas.").as_deref(),
+        Some("Je ne peux pas.")
+    );
     assert_eq!(
         refusal.finish(StepEnd::Answer),
         Ended::Kept {
             text: "Je ne peux pas.".to_owned(),
-            rest: Some("Je ne peux pas.".to_owned()),
+            rest: None,
         }
     );
 }
