@@ -200,7 +200,7 @@ export function bulletProblems(files, max = MAX_BULLET_CHARS) {
 }
 
 /** The paths cited between backticks in the rule file `path` that do not exist. */
-export function pathProblems(path, text, { allFiles, exists }) {
+export function pathProblems(path, text, { allFiles }) {
   const found = [];
   const dirs = directoriesOf(allFiles);
   const dir = posix.dirname(path);
@@ -208,7 +208,11 @@ export function pathProblems(path, text, { allFiles, exists }) {
     const relative = clean.replace(/^\.\//, "");
     const bare = relative.replace(/\/+$/, "");
     if (bare.length === 0) return true;
-    if (exists(bare) || (dir !== "." && exists(posix.normalize(posix.join(dir, bare))))) return true;
+    // Against the tracked files only: a build output on disk is absent from a fresh checkout.
+    if (dir !== ".") {
+      const local = posix.normalize(posix.join(dir, bare));
+      if (allFiles.includes(local) || dirs.has(`${local}/`)) return true;
+    }
     const suffix = `/${bare}`;
     if (allFiles.some((file) => file === bare || file.endsWith(suffix))) return true;
     if (dirs.has(`${bare}/`) || [...dirs].some((candidate) => candidate.endsWith(`${suffix}/`))) return true;
@@ -601,7 +605,7 @@ function main() {
     found.push(
       ...brokenLinks(path, text, exists),
       ...brokenReferences(path, text, known),
-      ...pathProblems(path, text, { allFiles: all, exists }),
+      ...pathProblems(path, text, { allFiles: all }),
     );
   }
   // References from the other files of the repository (scripts, workflows, Rust, Svelte).

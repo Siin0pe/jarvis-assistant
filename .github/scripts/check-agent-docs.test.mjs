@@ -83,7 +83,6 @@ test("a cited path exists from the root, the file's folder or a tracked suffix",
     "crates/jarvis-shell/src/lib/keys.ts",
     "tests/it/main.rs",
   ];
-  const exists = (file) => allFiles.includes(file) || file === "crates/jarvis-core/src";
   const ok = [
     "`crates/jarvis-core/src`",
     "`agent/claims.rs`",
@@ -97,15 +96,17 @@ test("a cited path exists from the root, the file's folder or a tracked suffix",
     "`/health`",
     "`Europe/Paris`",
   ].join(" ");
-  assert.deepEqual(pathProblems("docs/rules/code.md", ok, { allFiles, exists }), []);
+  assert.deepEqual(pathProblems("docs/rules/code.md", ok, { allFiles }), []);
   const found = pathProblems("docs/rules/code.md", "ok\n`agent/gone.rs` `config.toml` `crates/jarvis-core/src/gone.rs`", {
     allFiles,
-    exists,
   });
   assert.equal(found.length, 3);
   assert.match(found[0], /docs\/rules\/code\.md:2: cited path agent\/gone\.rs does not exist/);
   assert.match(found[1], /cited path config\.toml does not exist/);
   assert.match(found[2], /cited path crates\/jarvis-core\/src\/gone\.rs does not exist/);
+  // A directory that only a build leaves on disk is not a cited path that exists.
+  const built = pathProblems("docs/rules/code.md", "`.github/scripts/`", { allFiles, exists: () => true });
+  assert.equal(built.length, 1);
 });
 
 test("an AGENTS.md chain stays within its byte budget", () => {
