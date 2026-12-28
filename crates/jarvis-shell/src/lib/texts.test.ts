@@ -9,10 +9,10 @@ import { hudCatalogues, LANGUAGES } from "./i18n";
 import { keyLabels } from "./keys";
 import { texts } from "./texts";
 
-const raw = { query: "?raw", import: "default", eager: true } as const;
-const french = import.meta.glob<string>("./texts/*/texts/fr.ftl", raw);
-const english = import.meta.glob<string>("./texts/*/texts/en.ftl", raw);
-const modules = import.meta.glob<string>("./texts/*.ts", raw);
+// Vite reads the options of `import.meta.glob` from the source: each call writes them as a literal.
+const french = import.meta.glob<string>("./texts/*/texts/fr.ftl", { query: "?raw", import: "default", eager: true });
+const english = import.meta.glob<string>("./texts/*/texts/en.ftl", { query: "?raw", import: "default", eager: true });
+const modules = import.meta.glob<string>("./texts/*.ts", { query: "?raw", import: "default", eager: true });
 /** The HUD's other sources: the demo and the specimen pages are data, not texts. */
 const sources = import.meta.glob<string>(
   [
@@ -24,7 +24,7 @@ const sources = import.meta.glob<string>(
     "!./protocol/**",
     "!./texts/**",
   ],
-  raw,
+  { query: "?raw", import: "default", eager: true },
 );
 
 function sourceFile(file: string, source: string): ts.SourceFile {
