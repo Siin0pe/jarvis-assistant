@@ -64,6 +64,7 @@ pub fn nothing_but<'a>(
     ends.last().copied().unwrap_or(false)
 }
 
+#[cfg(test)]
 mod tests {
     use super::{OverVoice, STOP_PHRASES, nothing_but, over_voice};
 
