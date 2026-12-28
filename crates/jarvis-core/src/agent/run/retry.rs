@@ -161,10 +161,9 @@ impl Retry {
             {
                 self.state = State::SecondAfterCut;
             }
-            State::Idle
-            | State::SecondAfterCut
-            | State::SecondAfterSaid { .. }
-            | State::Done => return None,
+            State::Idle | State::SecondAfterCut | State::SecondAfterSaid { .. } | State::Done => {
+                return None;
+            }
         }
         Some(self.watched(false, true, Thinking::Off))
     }
