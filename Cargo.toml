@@ -231,7 +231,7 @@ imap-proto = "0.17"
 # malformed one (`nom::Err::Incomplete`).
 nom = "8"
 tokio-native-tls = "0.3"
-mail-parser = { version = "0.11", default-features = false, features = ["full_encoding"] }
+mail-parser = { version = "1.0", default-features = false, features = ["full_encoding"] }
 # The mail plugin's sending: SMTP over implicit TLS or STARTTLS through the
 # system's TLS, and the message builder that encodes headers and text. MIT,
 # no `chrono`.
