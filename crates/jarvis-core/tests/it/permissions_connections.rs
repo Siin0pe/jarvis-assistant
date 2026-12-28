@@ -110,7 +110,7 @@ async fn a_found_server_fills_the_card_and_only_a_click_adds_it() {
 #[tokio::test]
 async fn an_unofficial_server_keeps_its_warning_information_on_the_card() {
     let found = notion(false);
-    let (s, request, review) = card(std::slice::from_ref(&found)).await;
+    let (_, request, review) = card(std::slice::from_ref(&found)).await;
     let planned = &request.plan.calls[0];
     let connection = planned.connection.as_ref().expect("the found server");
     assert!(!connection.server.official, "the card warns of it");

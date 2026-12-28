@@ -298,7 +298,7 @@ async fn a_search_after_text_from_outside_does_not_start() {
 
     assert_eq!(setup.tools.called(), ["files.read"]);
     assert_eq!(gate.plans(), [["files.read"]]);
-    assert!(setup.registry.asked().is_empty());
+    assert_eq!(setup.registry.asked().len(), 0);
     assert!(
         model
             .requests()
@@ -347,8 +347,9 @@ async fn a_search_in_the_same_plan_after_text_from_outside_does_not_start() {
     .await;
 
     assert_eq!(setup.tools.called(), ["files.read"]);
-    assert!(
-        setup.registry.asked().is_empty(),
+    assert_eq!(
+        setup.registry.asked().len(),
+        0,
         "the registry is not asked after text from outside"
     );
     assert!(

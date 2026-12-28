@@ -252,7 +252,7 @@ async fn a_search_gives_the_server_and_keeps_it_for_the_turn() {
     assert_eq!(cards[0].service.as_str(), "Notion");
     assert_eq!(cards[0].server, server);
     link.forget_found(&turn);
-    assert!(link.found(&turn).is_empty());
+    assert_eq!(link.found(&turn).len(), 0);
 }
 
 #[tokio::test]
@@ -280,6 +280,6 @@ async fn nothing_found_or_an_unreachable_registry_asks_for_the_address() {
         .expect("an answer");
         assert!(said.contains(expected), "{said}");
         assert!(said.contains("ask them for the server's address"), "{said}");
-        assert!(link.found(&turn).is_empty());
+        assert_eq!(link.found(&turn).len(), 0);
     }
 }
