@@ -18,6 +18,7 @@
   import OrbMenu from "../reduced/OrbMenu.svelte";
   import Reply from "../reduced/Reply.svelte";
   import { choose, type OrbMenuItem, type OrbMenuState } from "../reduced/orb_menu";
+  import { drawTheme } from "../settings/theme.svelte";
   import type { HudStore } from "../stores/hud.svelte";
   import { texts } from "../texts";
   import { quit as endJarvis, type Quit } from "./quit";
@@ -30,6 +31,7 @@
     fit,
     visible = true,
     quit = endJarvis,
+    feedFailed = false,
   }: {
     /** Brings the main window back. */
     onopen: () => void;
@@ -43,7 +45,12 @@
     visible?: boolean;
     /** Ends Jarvis, as the tray icon's « Quitter » does; a fake in tests. */
     quit?: Quit;
+    /** Whether the core's event feed is broken: the orb says so too. */
+    feedFailed?: boolean;
   } = $props();
+
+  // From the store alone: this window may not send `status` (`may_send`).
+  drawTheme(() => store?.state.theme ?? null);
 
   // The orb inside the button's hairline border.
   const ORB_SIZE = 78;
@@ -177,6 +184,9 @@
     {#if menuError !== null}
       <p class="menu-error" role="alert">{menuError}</p>
     {/if}
+    {#if feedFailed}
+      <p class="feed-error" role="alert">{texts.bridge.feedFailed}</p>
+    {/if}
     <button
       type="button"
       class="orb"
@@ -233,6 +243,16 @@
 
   /* An item the core refused: above the orb, where the menu was. */
   .menu-error {
+    margin: 0;
+    padding: var(--space-8) var(--space-16);
+    font-size: var(--text-small);
+    color: var(--color-danger);
+    background: var(--color-scrim);
+    border: var(--stroke-hairline) solid var(--color-danger-line);
+  }
+
+  .feed-error {
+    max-width: 340px;
     margin: 0;
     padding: var(--space-8) var(--space-16);
     font-size: var(--text-small);

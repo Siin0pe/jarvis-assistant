@@ -57,6 +57,8 @@ fn asked() -> Turn {
         outcome: ToolOutcome::Done,
         undo: None,
         awaits: Some(awaits()),
+        receipt: None,
+        answer: None,
     });
     asked
 }
@@ -214,11 +216,29 @@ async fn a_refused_call_to_the_awaited_tool_ends_the_wait() {
     let answers = vec![
         says(&["Juste."]),
         calls(&[(ANSWER, r#"{"quizId":"histoire-1","correct":true}"#)]),
-        says(&["Juste."]),
     ];
     let (said, requests) = heard(vec![asked()], "1789.", answers, &study(), gate).await;
     assert_eq!(said, "D'accord, je ne le fais pas.");
-    assert_eq!(requests.len(), 3, "no second card");
+    assert_eq!(requests.len(), 2);
+}
+
+#[tokio::test]
+async fn a_non_to_another_tool_keeps_the_awaited_question() {
+    let gate = FakeGate {
+        refuse: vec!["clock.now".to_owned()],
+        ..FakeGate::default()
+    };
+    let answers = vec![calls(&[("clock.now", "{}")])];
+    let (said, requests) = heard(
+        vec![asked()],
+        "Quelle heure est-il ?",
+        answers,
+        &study(),
+        gate,
+    )
+    .await;
+    assert_eq!(said, format!("D'accord, je ne le fais pas.\n{REMINDER}"));
+    assert_eq!(requests.len(), 1);
 }
 
 #[tokio::test]
@@ -300,4 +320,28 @@ async fn an_awaited_tool_not_loaded_yet_is_loaded_then_called() {
         })
         .collect();
     assert_eq!(said, ["Juste."]);
+}
+
+/// A repetition ends the turn with the awaited tool not called.
+#[tokio::test]
+async fn a_repetition_while_a_tool_is_awaited_says_the_question_again() {
+    let tools = FakeTools::new(&[
+        (STUDY, START, returns("started")),
+        (STUDY, ANSWER, returns("Wrong. Say it.")),
+        ("mcp:gmail", "create_draft", returns("saved")),
+    ]);
+    // An address nobody gave: set aside each time, so nothing ends the wait.
+    let draft = || calls(&[("create_draft", r#"{"to":["test@example.com"]}"#)]);
+    let answers = vec![draft(), draft(), draft(), says(&["Il est midi."])];
+    let (said, requests) = heard(
+        vec![asked()],
+        "Quelle heure est-il ?",
+        answers,
+        &tools,
+        FakeGate::default(),
+    )
+    .await;
+
+    assert_eq!(said, format!("Il est midi.\n{REMINDER}"));
+    assert_eq!(requests.len(), 4);
 }

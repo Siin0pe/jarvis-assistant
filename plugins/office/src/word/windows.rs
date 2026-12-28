@@ -35,6 +35,28 @@ const WD_COLLAPSE_END: i32 = 0;
 /// keeps returning the same match would otherwise loop forever.
 const FORMAT_LIMIT: usize = 1_000;
 
+/// The longest text Word's `FindText` and `ReplaceWith` take, in UTF-16
+/// units.
+const FIND_TEXT_LIMIT: usize = 255;
+
+/// Word's `FindText` and `ReplaceWith` read `^` as the start of a code such as
+/// `^p` or `^t`; a doubled `^` stands for a literal caret.
+fn escape_caret(text: &str) -> String {
+    text.replace('^', "^^")
+}
+
+/// Escapes `text` for Word's `Find` and refuses it when Word would not take
+/// it, escaped carets counted.
+fn word_text(text: &str, what: &str) -> Result<String, OfficeError> {
+    let escaped = escape_caret(text);
+    if escaped.encode_utf16().count() > FIND_TEXT_LIMIT {
+        return Err(OfficeError::Invalid(format!(
+            "the {what} is longer than Word's {FIND_TEXT_LIMIT}-character Find limit"
+        )));
+    }
+    Ok(escaped)
+}
+
 /// The implementation of [`Word`] over `COM`.
 #[derive(Debug)]
 pub(crate) struct SystemWord;
@@ -134,14 +156,16 @@ impl Document for WordDocument {
     }
 
     fn replace(&self, find: &str, replace: &str) -> Result<(), OfficeError> {
+        let pattern = word_text(find, "text to find")?;
+        let replacement = word_text(replace, "replacement")?;
         let content = self.document.get("Content")?.object()?;
         let search = content.get("Find")?.object()?;
         let found = search
             .call_named(
                 "Execute",
                 vec![
-                    ("FindText", Value::string(find)),
-                    ("ReplaceWith", Value::string(replace)),
+                    ("FindText", Value::string(&pattern)),
+                    ("ReplaceWith", Value::string(&replacement)),
                     ("Replace", Value::integer(WD_REPLACE_ALL)),
                     ("Wrap", Value::integer(WD_FIND_STOP)),
                 ],
@@ -161,6 +185,7 @@ impl Document for WordDocument {
     }
 
     fn format(&self, find: &str, format: &Format) -> Result<usize, OfficeError> {
+        let pattern = word_text(find, "text to find")?;
         let content = self.document.get("Content")?.object()?;
         let search = content.get("Find")?.object()?;
         let mut count = 0_usize;
@@ -168,7 +193,7 @@ impl Document for WordDocument {
             .call_named(
                 "Execute",
                 vec![
-                    ("FindText", Value::string(find)),
+                    ("FindText", Value::string(&pattern)),
                     ("Forward", Value::boolean(true)),
                     ("Wrap", Value::integer(WD_FIND_STOP)),
                 ],
@@ -212,4 +237,36 @@ fn apply_format(font: &Dispatch, format: &Format) -> Result<(), OfficeError> {
         font.put("Size", Value::number(size))?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{FIND_TEXT_LIMIT, escape_caret, word_text};
+
+    #[test]
+    fn a_caret_is_doubled_so_word_finds_and_replaces_it_literally() {
+        assert_eq!(escape_caret("x^2"), "x^^2");
+        assert_eq!(escape_caret("^^"), "^^^^");
+        assert_eq!(escape_caret("plain"), "plain");
+    }
+
+    #[test]
+    fn a_text_longer_than_word_takes_is_refused_with_its_reason() {
+        let longest = "a".repeat(FIND_TEXT_LIMIT);
+        assert_eq!(
+            word_text(&longest, "text to find").expect("255 characters fit"),
+            longest
+        );
+        let error = word_text(&"a".repeat(FIND_TEXT_LIMIT + 1), "text to find")
+            .expect_err("Word's Find takes at most 255 characters");
+        assert!(
+            error
+                .to_string()
+                .contains("longer than Word's 255-character Find limit"),
+            "{error}"
+        );
+        // Doubled carets count toward the limit: 128 of them make 256.
+        let carets = "^".repeat(FIND_TEXT_LIMIT / 2 + 1);
+        assert!(word_text(&carets, "replacement").is_err());
+    }
 }

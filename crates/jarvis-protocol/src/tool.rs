@@ -108,10 +108,24 @@ pub struct ToolResult {
     /// up, ADR-0007): the HUD shows an "Annuler" button that sends
     /// `tool.run`, and "annule" said aloud makes the model call it.
     pub undo: Option<Undo>,
+    /// What the user is told of a call that changes something, in the turn's
+    /// language, whatever the model says of it: what was done when `outcome`
+    /// is `done` (« Rappel annulé »), the step that was not when it is
+    /// another. The core alone writes it, from the tool's declaration; absent
+    /// for a call that changes nothing (ADR-0132).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub receipt: Option<String>,
     /// The answer the plugin now waits for from the user, if any.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub awaits: Option<Awaits>,
+    /// The answer to the user, written by the plugin: Jarvis says it as it
+    /// is, and the model, which could copy a date wrong, says nothing. Taken
+    /// from a built-in plugin only (ADR-0166).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub answer: Option<Localized>,
 }
 
 /// A question a plugin asked through the model, whose answer goes back
@@ -295,9 +309,17 @@ fn one_line_len(text: &str) -> usize {
 /// so a plugin's logs join the core's (ENF-10).
 pub const MCP_META_TURN_ID: &str = "jarvis/turnId";
 
+/// Key of the MCP `_meta` field carrying the turn's language on every
+/// `tools/call` (`"fr"` or `"en"`, [`Lang::code`], ADR-0169).
+pub const MCP_META_LANG: &str = "jarvis/lang";
+
 /// Key of the MCP `_meta` field of a `tools/call` result that holds an
 /// [`Awaits`].
 pub const MCP_META_AWAITS: &str = "jarvis/awaits";
+
+/// Key of the MCP `_meta` field of a `tools/call` result that holds the
+/// answer to say to the user, a [`Localized`].
+pub const MCP_META_ANSWER: &str = "jarvis/answer";
 
 #[cfg(test)]
 mod tests {
@@ -321,6 +343,16 @@ mod tests {
                 "data": "AAA",
             })
         );
+    }
+
+    #[test]
+    fn a_result_stored_before_the_receipts_still_reads() {
+        let stored = serde_json::json!({
+            "callId": "c1", "content": [], "outcome": "done", "undo": null,
+        });
+        let result: ToolResult = serde_json::from_value(stored.clone()).unwrap();
+        assert_eq!(result.receipt, None);
+        assert_eq!(serde_json::to_value(&result).unwrap(), stored);
     }
 
     #[test]
@@ -422,5 +454,6 @@ mod tests {
     #[test]
     fn the_mcp_turn_id_meta_is_jarvis_turn_id() {
         assert_eq!(MCP_META_TURN_ID, "jarvis/turnId");
+        assert_eq!(MCP_META_LANG, "jarvis/lang");
     }
 }

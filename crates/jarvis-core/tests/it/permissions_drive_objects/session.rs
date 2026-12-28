@@ -125,6 +125,7 @@ impl McpSession for DriveSession {
     async fn call(
         &self,
         _turn_id: &TurnId,
+        _lang: Lang,
         call: &ToolCall,
         _cancel: CancellationToken,
     ) -> ToolResult {
@@ -138,7 +139,9 @@ impl McpSession for DriveSession {
             content: vec![ToolContent::Text { text }],
             outcome: ToolOutcome::Done,
             undo: None,
+            receipt: None,
             awaits: None,
+            answer: None,
         }
     }
 
@@ -173,6 +176,8 @@ pub(crate) fn policy(tool: &str) -> ToolPolicy {
         untrusted_output: true,
         live_data: false,
         slow: None,
+        receipt: None,
+        suggestion: None,
     }
 }
 
@@ -242,7 +247,6 @@ pub(crate) async fn wired_gate(
             installation: &[INSTALLATION],
         },
         settings,
-        Lang::Fr,
     )
     .unwrap()
     .with_objects(Arc::clone(&registry) as Arc<dyn ObjectReader>);

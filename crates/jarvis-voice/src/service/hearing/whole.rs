@@ -2,14 +2,18 @@
 //! medium and heavy recognition models (ADR-0100): once the stream ends a
 //! request, the second pass transcribes that audio again, and its text is
 //! the request. A short answer keeps the stream's text, which is told the
-//! user's language and which the short answers' rules read; so does an
-//! utterance past [`SECOND_PASS_LONGEST`], whose second pass would hold
-//! the listening thread too long, and one that began on Jarvis's echo,
-//! whose words after the echo only the stream's text tells apart.
+//! user's language and which the short answers' rules read; so does a stop,
+//! obeyed without waiting; so does an utterance past
+//! [`SECOND_PASS_LONGEST`], whose second pass would hold the listening
+//! thread too long, and one that began on Jarvis's echo, whose words after
+//! the echo only the stream's text tells apart.
 
+use std::sync::LazyLock;
 use std::time::Duration;
 
 use jarvis_protocol::Lang;
+use jarvis_protocol::spoken_name::is_spoken_name;
+use jarvis_protocol::stop_words::{STOP_PHRASES, nothing_but};
 
 use crate::echo::words;
 use crate::stt::{Endpointer, SttEngine};
@@ -27,6 +31,21 @@ pub(super) const SECOND_PASS_LONGEST: Duration = Duration::from_secs(8);
 /// The fewest words of the stream's text the second pass transcribes
 /// again: « stop », « oui » or « non merci » keep the stream's.
 pub(super) const SECOND_PASS_FEWEST_WORDS: usize = 3;
+
+/// The words of each phrase of [`STOP_PHRASES`], split once.
+static STOPS: LazyLock<Vec<Vec<String>>> = LazyLock::new(|| {
+    STOP_PHRASES
+        .iter()
+        .map(|(phrase, _)| Addressing::keys(phrase))
+        .collect()
+});
+
+/// Whether `text` is nothing but phrases that stop Jarvis and his name, one
+/// stop at least: « Jarvis, stop, tais-toi ».
+fn only_stops(text: &str) -> bool {
+    let said = Addressing::keys(text);
+    !said.iter().all(|word| is_spoken_name(word)) && nothing_but(&said, &*STOPS)
+}
 
 /// The audio fed to the recognizer since the utterance began.
 #[derive(Debug)]
@@ -72,7 +91,7 @@ impl Whole {
 
     /// The second pass's text for the utterance whose stream text is
     /// `text`, in `lang`; `None` when the stream's text stands. `echo_words`
-    /// opened the utterance as Jarvis's echo.
+    /// of Jarvis's echo were taken out of it.
     pub(super) fn again(
         &self,
         endpointer: &mut Endpointer<Box<dyn SttEngine>>,
@@ -83,7 +102,7 @@ impl Whole {
         if self.over || self.audio.is_empty() || echo_words > 0 {
             return None;
         }
-        if words(text, lang).len() < SECOND_PASS_FEWEST_WORDS {
+        if words(text, lang).len() < SECOND_PASS_FEWEST_WORDS || only_stops(text) {
             return None;
         }
         endpointer.retranscribe(&self.audio)
@@ -91,16 +110,21 @@ impl Whole {
 
     /// The request of a call whose stream text is `text` and whose request
     /// the stream read as `request`: the second pass's, when it reads a
-    /// call with a request too, otherwise `request`.
+    /// call with a request too, otherwise `request`. A request that is
+    /// only a stop is not read again, whatever greets Jarvis before it.
     pub(super) fn request(
         &self,
         endpointer: &mut Endpointer<Box<dyn SttEngine>>,
         text: &str,
         lang: Lang,
+        echo_words: usize,
         request: String,
     ) -> String {
+        if only_stops(&request) {
+            return request;
+        }
         match self
-            .again(endpointer, text, lang, 0)
+            .again(endpointer, text, lang, echo_words)
             .map(|again| Addressing::read(&again))
         {
             Some(Addressing::Call { request: again }) if !again.is_empty() => again,

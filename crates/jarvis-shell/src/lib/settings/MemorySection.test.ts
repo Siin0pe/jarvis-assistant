@@ -170,6 +170,61 @@ describe("MemorySection", () => {
     expect(find(root, ".live").textContent).toContain("Souvenir oublié.");
   });
 
+  it("moves the focus to the next row after forgetting one", async () => {
+    const { send } = core({ lists: [page([item("m1", "un", 28), item("m2", "deux", 26)], 2, null)] });
+    const root = await mounted(send);
+
+    const forget = button(row(root, "un"), "Oublier");
+    forget.focus();
+    forget.click();
+    await settle();
+
+    expect(document.activeElement).toBe(button(row(root, "deux"), "Modifier"));
+  });
+
+  it("moves the focus to the row before after forgetting the last one", async () => {
+    const { send } = core({ lists: [page([item("m1", "un", 28), item("m2", "deux", 26)], 2, null)] });
+    const root = await mounted(send);
+
+    const forget = button(row(root, "deux"), "Oublier");
+    forget.focus();
+    forget.click();
+    await settle();
+
+    expect(document.activeElement).toBe(button(row(root, "un"), "Modifier"));
+  });
+
+  it("moves the focus to the settings switch once the list is empty", async () => {
+    const { send } = core({ lists: [page([item("m1", "un", 28)], 1, null)] });
+    const root = await mounted(send);
+
+    const forget = button(row(root, "un"), "Oublier");
+    forget.focus();
+    forget.click();
+    await settle();
+
+    expect(contents(root)).toEqual([]);
+    expect(document.activeElement).toBe(setting(root));
+  });
+
+  it("waits for the next page before giving the focus back in the list", async () => {
+    const { send } = core({
+      lists: [
+        page([item("m1", "un", 28)], 2, CURSOR),
+        page([item("m2", "deux", 26)], 1, null),
+      ],
+    });
+    const root = await mounted(send);
+
+    const forget = button(row(root, "un"), "Oublier");
+    forget.focus();
+    forget.click();
+    await settle();
+
+    expect(contents(root)).toEqual(["deux"]);
+    expect(document.activeElement).toBe(button(row(root, "deux"), "Modifier"));
+  });
+
   it("keeps a memory the core cannot forget, and says why", async () => {
     const { send } = core({
       lists: [page([item("m1", "un", 28)], 1, null)],
@@ -191,12 +246,15 @@ describe("MemorySection", () => {
     });
     const root = await mounted(send);
 
-    button(row(root, "un"), "Oublier").click();
+    const forget = button(row(root, "un"), "Oublier");
+    forget.focus();
+    forget.click();
     await settle();
 
     expect(contents(root)).toEqual(["deux"]);
     expect(find(root, ".count").textContent).toBe("1 souvenir affiché sur 1");
     expect(find(root, ".live").textContent).toContain("Ce souvenir n'existe plus.");
+    expect(document.activeElement).toBe(button(row(root, "deux"), "Modifier"));
   });
 
   it("never says the memory is empty while older items could not be loaded", async () => {

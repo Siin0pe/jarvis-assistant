@@ -14,7 +14,7 @@ use std::time::Duration;
 use async_trait::async_trait;
 use jarvis_core::{
     Cards, Clock, EventBus, Memory, Orchestrator, OrchestratorConfig, OrchestratorPorts,
-    ProfileError, ProfileManager, Profiles, SessionManager, SpokenAnswer,
+    ProfileError, ProfileManager, Profiles, SessionManager, SpokenAnswer, StepVerb,
 };
 use jarvis_protocol::mock::{
     MockEngine, MockMemoryStore, MockModelServer, MockProfileStore, MockSessionStore,
@@ -23,7 +23,7 @@ use jarvis_protocol::mock::{
 use jarvis_protocol::{
     CommandError, CoreSettings, Event, EventEnvelope, Lang, LaunchSettings, ModelEndpoint,
     ModelError, ModelHealth, ModelProfile, ModelProfileId, ModelServer, NoticeLevel,
-    PermissionRequest, PlanId, ProfileOrigin, TurnId, UserDecision,
+    PermissionRequest, PlanId, ProfileOrigin, Theme, TurnId, UserDecision,
 };
 use tokio::sync::broadcast;
 use tokio::sync::watch;
@@ -61,14 +61,8 @@ fn setup(active: Option<&str>) -> Setup {
     ));
     let bus = EventBus::new();
     let events = bus.subscribe();
-    let manager = ProfileManager::new(
-        server.clone(),
-        store.clone(),
-        store.saved(),
-        bus.clone(),
-        Lang::Fr,
-    )
-    .unwrap();
+    let manager =
+        ProfileManager::new(server.clone(), store.clone(), store.saved(), bus.clone()).unwrap();
     Setup {
         manager,
         server,
@@ -131,9 +125,15 @@ impl Cards for NoCards {
         SpokenAnswer::NoCard
     }
 
+    fn confirm_step(&self, _: &TurnId, _: StepVerb, _: &[PlanId]) -> SpokenAnswer {
+        SpokenAnswer::NoCard
+    }
+
     fn pending(&self) -> Vec<PermissionRequest> {
         Vec::new()
     }
+
+    fn close_turn(&self, _turn_id: &TurnId) {}
 }
 
 /// An orchestrator over `manager` that relays `server`'s health on `bus`:
@@ -188,7 +188,6 @@ async fn refuses_to_start_without_a_usable_profile() {
             store.clone(),
             store.saved(),
             EventBus::new(),
-            Lang::Fr,
         )
     };
     assert!(matches!(
@@ -370,6 +369,30 @@ async fn a_failed_record_keeps_the_switch_and_says_so() {
 }
 
 #[tokio::test]
+async fn a_profile_notice_follows_a_language_change_on_the_bus() {
+    let mut s = setup(None);
+    s.bus.publish(
+        None,
+        Event::SettingsChanged {
+            settings: CoreSettings {
+                language: Lang::En,
+                ..CoreSettings::default()
+            },
+        },
+    );
+    s.store.fail_save(true);
+    s.manager.select(&id("light")).await.unwrap();
+
+    let Event::Notice { notice } = next_event(&mut s.events, is_notice).await else {
+        panic!("a notice was expected");
+    };
+    assert_eq!(
+        notice.text,
+        "I switched to the model “light”, but I will be back on the old one at the next start."
+    );
+}
+
+#[tokio::test]
 async fn the_choice_survives_a_restart_of_jarvis() {
     let mut s = setup(None);
     s.manager.select(&id("light")).await.unwrap();
@@ -381,25 +404,27 @@ async fn the_choice_survives_a_restart_of_jarvis() {
         s.store.clone(),
         s.store.saved(),
         EventBus::new(),
-        Lang::Fr,
     )
     .unwrap();
     assert_eq!(restarted.active().name, id("light"));
 }
 
 /// A server whose `start` waits until the test opens it: a switch in
-/// progress.
+/// progress. With `only`, the starts of the other profiles do not wait.
 #[derive(Default)]
 struct HeldServer {
     inner: MockModelServer,
     open: watch::Sender<bool>,
+    only: Option<ModelProfileId>,
 }
 
 #[async_trait]
 impl ModelServer for HeldServer {
     async fn start(&self, profile: &ModelProfile) -> Result<(), ModelError> {
-        let mut open = self.open.subscribe();
-        open.wait_for(|open| *open).await.expect("server dropped");
+        if self.only.as_ref().is_none_or(|only| *only == profile.name) {
+            let mut open = self.open.subscribe();
+            open.wait_for(|open| *open).await.expect("server dropped");
+        }
         self.inner.start(profile).await
     }
     async fn stop(&self) -> Result<(), ModelError> {
@@ -423,16 +448,61 @@ impl ModelServer for HeldServer {
 }
 
 #[tokio::test]
+async fn a_failed_switch_is_told_in_the_language_chosen_while_the_previous_model_loads() {
+    let server = Arc::new(HeldServer {
+        only: Some(id("standard")),
+        ..HeldServer::default()
+    });
+    server.inner.fail_profile(id("light"));
+    let store = Arc::new(MockProfileStore::new(
+        vec![profile("standard"), profile("light")],
+        None,
+    ));
+    let bus = EventBus::new();
+    let mut events = bus.subscribe();
+    let saved = store.saved();
+    let manager = ProfileManager::new(server.clone(), store, saved, bus.clone()).unwrap();
+
+    manager.select(&id("light")).await.unwrap();
+    // The new model has failed, so the previous one is loading: held.
+    tokio::time::timeout(Duration::from_secs(5), async {
+        while server.inner.starts().is_empty() {
+            tokio::task::yield_now().await;
+        }
+    })
+    .await
+    .expect("the new model was not tried");
+    bus.publish(
+        None,
+        Event::SettingsChanged {
+            settings: CoreSettings {
+                language: Lang::En,
+                ..CoreSettings::default()
+            },
+        },
+    );
+    server.open.send_replace(true);
+
+    let Event::Notice { notice } = next_event(&mut events, is_notice).await else {
+        panic!("a notice was expected");
+    };
+    assert_eq!(
+        notice.text,
+        "The model “light” could not start, I am staying on “standard”."
+    );
+}
+
+#[tokio::test]
 async fn one_switch_at_a_time() {
     let server = Arc::new(HeldServer::default());
     let store = Arc::new(MockProfileStore::new(
         vec![profile("standard"), profile("light"), profile("tiny")],
         None,
     ));
-    let bus = EventBus::new();
+    let bus = EventBus::with_theme_and_language(Theme::default(), Lang::En);
     let mut events = bus.subscribe();
     let saved = store.saved();
-    let manager = ProfileManager::new(server.clone(), store, saved, bus, Lang::En).unwrap();
+    let manager = ProfileManager::new(server.clone(), store, saved, bus).unwrap();
 
     manager.select(&id("light")).await.unwrap();
     assert!(matches!(
@@ -472,10 +542,10 @@ async fn a_down_during_a_switch_is_left_to_the_switch_to_tell() {
         vec![profile("standard"), profile("light")],
         None,
     ));
-    let bus = EventBus::new();
+    let bus = EventBus::with_theme_and_language(Theme::default(), Lang::En);
     let mut events = bus.subscribe();
     let saved = store.saved();
-    let manager = ProfileManager::new(server.clone(), store, saved, bus.clone(), Lang::En).unwrap();
+    let manager = ProfileManager::new(server.clone(), store, saved, bus.clone()).unwrap();
     let _orchestrator = relay_over(&manager, server.as_ref(), &bus);
     next_health(&mut events).await;
 

@@ -3,12 +3,14 @@
   // does, its keys, and « Modifier », which records the next keys pressed.
   // The card holds no rule: it hands the keys to `onkeys` and shows what
   // the core answered.
+  import { keyLabels } from "../keys";
+  import { currentKeySystem } from "../platform";
   import type { ShortcutAction } from "../protocol/ShortcutAction";
   import type { ShortcutStatus } from "../protocol/ShortcutStatus";
   import { texts } from "../texts";
   import Button from "../ui/Button.svelte";
   import Kbd from "../ui/Kbd.svelte";
-  import { keyLabels, recorded, stateNote } from "./listening";
+  import { recorded, stateNote } from "./listening";
 
   interface Props {
     action: ShortcutAction;
@@ -20,8 +22,9 @@
 
   let { action, shortcut, onkeys }: Props = $props();
 
+  const system = currentKeySystem();
   const command = $derived(texts.listening.commands[action]);
-  const labels = $derived(shortcut === null ? [] : keyLabels(shortcut.keys));
+  const labels = $derived(shortcut === null ? [] : keyLabels(shortcut.keys, system));
   const note = $derived(shortcut === null ? null : stateNote(shortcut.state));
 
   let recording = $state(false);
@@ -95,7 +98,7 @@
     <span class="keys">
       {#if recording}
         <span class="waiting" aria-hidden="true">
-          {#each keyLabels(holding) as key, i (i)}<Kbd>{key}</Kbd>{/each}
+          {#each keyLabels(holding, system) as key, i (i)}<Kbd>{key}</Kbd>{/each}
           <span class="dots">…</span>
         </span>
       {:else if labels.length > 0}

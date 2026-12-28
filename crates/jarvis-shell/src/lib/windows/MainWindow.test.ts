@@ -786,6 +786,87 @@ describe("Waiting layer on settings and history", () => {
   });
 });
 
+describe("Escape in the settings' fields", () => {
+  async function mountedSettings() {
+    const store = new HudStore({ now: () => 0 });
+    const reduce = vi.fn(async () => {});
+    const send = async (command: Command): Promise<CommandOutcome> => {
+      if (command.type === "permission.settings") {
+        return {
+          status: "permission_settings",
+          settings: { revision: 1, rules: [], protectedFolders: [], forbiddenFolders: [] },
+          dataFolder: "/home/me/.local/share/jarvis",
+        };
+      }
+      return { status: "accepted" };
+    };
+    const root = render(MainWindow, {
+      store,
+      send,
+      windows: { reduce, restore: async () => {}, reduced: async () => false },
+      screen: { name: "settings", section: "privacy" },
+    });
+    await settled();
+    return { root, field: find<HTMLInputElement>(root, "form input"), reduce };
+  }
+
+  function press(target: EventTarget, key: string): KeyboardEvent {
+    const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
+    target.dispatchEvent(event);
+    return event;
+  }
+
+  it("leaves a filled field on the first Escape, keeps its text, and closes the settings on the second", async () => {
+    const { root, field, reduce } = await mountedSettings();
+    field.value = "/tmp/notes";
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    field.focus();
+    flushSync();
+
+    const first = press(field, "Escape");
+    await settled();
+
+    expect(first.defaultPrevented).toBe(true);
+    expect(document.activeElement).not.toBe(field);
+    expect(root.querySelector("form input")).toBe(field);
+    expect(field.value).toBe("/tmp/notes");
+    expect(reduce).not.toHaveBeenCalled();
+
+    press(window, "Escape");
+    await settled();
+
+    expect(root.querySelector("form input")).toBeNull();
+    expect(find(root, `section[aria-label="${coreTexts.label}"]`)).not.toBeNull();
+    expect(reduce).not.toHaveBeenCalled();
+  });
+
+  it("closes the settings on Escape in an empty field", async () => {
+    const { root, field } = await mountedSettings();
+    field.focus();
+    flushSync();
+
+    press(field, "Escape");
+    await settled();
+
+    expect(root.querySelector("form input")).toBeNull();
+    expect(find(root, `section[aria-label="${coreTexts.label}"]`)).not.toBeNull();
+  });
+
+  it("closes the settings on Escape in a checked box", async () => {
+    const { root, field } = await mountedSettings();
+    field.type = "checkbox";
+    field.checked = true;
+    field.focus();
+    flushSync();
+
+    press(field, "Escape");
+    await settled();
+
+    expect(root.querySelector("form input")).toBeNull();
+    expect(find(root, `section[aria-label="${coreTexts.label}"]`)).not.toBeNull();
+  });
+});
+
 describe("App outside the demo", () => {
   it("mounts the main window with the core outside the demo", async () => {
     // Outside Tauri, `TauriSource` and `loadPlugins` fail to reach the core and

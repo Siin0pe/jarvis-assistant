@@ -49,6 +49,8 @@ pub mod error;
 #[cfg(feature = "download")]
 pub mod install;
 mod installed;
+#[cfg(feature = "download")]
+mod leftovers;
 pub mod manifest;
 mod record;
 #[cfg(feature = "download")]
@@ -72,7 +74,10 @@ pub use install::{Installer, Outcome, Timeouts};
 pub use installed::installed;
 pub use manifest::{BUNDLED_MANIFEST, MANIFEST_VERSION, Manifest, Model, ModelFile, Unpack};
 #[cfg(feature = "download")]
-pub use relocate::{CurrentFolder, DefaultFolder, Destination, DiskModelsLocation};
+pub use relocate::{
+    CheckedDestination, CurrentFolder, DefaultFolder, Destination, DiskModelsLocation,
+    check_destination,
+};
 #[cfg(feature = "download")]
 pub use space::{FreeSpace, RESERVE, system_free_space};
 #[cfg(feature = "download")]

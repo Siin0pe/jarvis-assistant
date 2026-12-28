@@ -23,7 +23,7 @@ pub(super) fn models_folder(
     bus: &EventBus,
     store: &Arc<ConfigStore>,
     installer: &Arc<ModelInstaller>,
-    previous: Option<PreviousModelsFolder>,
+    previous: Vec<PreviousModelsFolder>,
     profiles: &Arc<ProfileManager>,
     orchestrator: &Arc<Orchestrator>,
 ) -> Arc<ModelsFolderService> {

@@ -18,7 +18,7 @@ use std::sync::Arc;
 
 use jarvis_core::{Cue, EventBus, FollowUp, ListenController, ListenTimeouts, WakeSource};
 use jarvis_protocol::mock::MockVoiceLink;
-use jarvis_protocol::{Event, EventEnvelope, ListenState};
+use jarvis_protocol::{Event, EventEnvelope, ListenState, TurnId};
 use said::said;
 use time::after;
 use tokio::sync::broadcast;
@@ -193,9 +193,10 @@ async fn speaking_over_the_answer(s: &mut Setup) {
             .hears_final(said(FollowUp::Answers(Cue::Short)))
             .await
     );
-    s.listen.on_turn_started().await;
+    let turn = TurnId::new("t1");
+    s.listen.on_turn_started(turn.clone()).await;
     s.listen.on_tts_started().await;
-    s.listen.on_turn_ended().await;
+    s.listen.on_turn_ended(&turn).await;
     after(21_000).await;
     s.listen.on_speech_start().await;
     s.listen.on_answer_spoken().await;
@@ -227,12 +228,13 @@ async fn a_shortcut_counts_no_utterance_that_started_too_long_ago() {
             .await
     );
     // A long turn: speech starts past the window and gives no transcript.
-    s.listen.on_turn_started().await;
+    let turn = TurnId::new("t1");
+    s.listen.on_turn_started(turn.clone()).await;
     after(9_000).await;
     s.listen.on_speech_start().await;
     // Longer ago than any utterance lasts when the shortcut comes.
     after(22_000).await;
-    s.listen.on_turn_ended().await;
+    s.listen.on_turn_ended(&turn).await;
     s.listen.wake(WakeSource::Shortcut).await;
     while s.events.try_recv().is_ok() {}
     after(8_001).await;
@@ -245,15 +247,16 @@ async fn a_wake_over_jarvis_voice_keeps_him_listening() {
     woken(&mut s).await;
     // The request said with the name, then three without it: the last
     // closes the window, and its answer is being spoken.
-    for _ in 0..4 {
+    for i in 0..4 {
         assert!(
             s.listen
                 .hears_final(said(FollowUp::Answers(Cue::Short)))
                 .await
         );
-        s.listen.on_turn_started().await;
+        let turn = TurnId::new(format!("t{i}"));
+        s.listen.on_turn_started(turn.clone()).await;
         s.listen.on_tts_started().await;
-        s.listen.on_turn_ended().await;
+        s.listen.on_turn_ended(&turn).await;
     }
     // « Jarvis, … » over his voice: the barge-in cuts it, the wake comes,
     // then the voice's end of speech.

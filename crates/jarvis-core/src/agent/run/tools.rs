@@ -9,8 +9,6 @@ use jarvis_protocol::{
 };
 use tokio_util::sync::CancellationToken;
 
-use super::super::calculation::asks_calculation;
-use super::super::live::asks_live_figure;
 use super::super::pending;
 use super::super::ports::RegisteredTool;
 use super::super::prompt::{self, PromptBudget};
@@ -125,8 +123,6 @@ pub(super) struct PreparedTurn {
     pub(super) history_turns: Vec<usize>,
     pub(super) request: ChatRequest,
     pub(super) retry: Retry,
-    /// What the request recalled, kept for the prompt written again mid-turn.
-    pub(super) memories: Vec<MemoryItem>,
 }
 
 /// Builds the turn's offered tool definitions, owner map and deferred
@@ -174,24 +170,18 @@ pub(super) async fn prepare(
         history_turns,
     } = prompt::conversation(context, &skills, &off, &memories, &connections, &linkable)
         .map_err(Stop::Failed)?;
-    let mut request = ChatRequest {
+    let request = ChatRequest {
         model: context.profile.name.as_str().to_owned(),
         messages,
         tools: specs,
         thinking: Thinking::from_setting(context.thinking),
     };
     let input = prompt::input_text(&context.turn.input);
-    // A figure to check comes first, then an answer awaited.
-    let retry = if owes_live_figure(parts, input, &owners, &request.tools) {
-        Retry::checking()
-    } else if let Some(pending) = pending::read(&context.history, input, &owners) {
+    let retry = if let Some(pending) = pending::read(&context.history, input, &owners) {
         Retry::awaiting(pending)
-    } else if asks_calculation(input) && !request.tools.is_empty() {
-        Retry::counting()
     } else {
         Retry::default()
     };
-    request.thinking = retry.first_thinking(request.thinking);
     let with_tools = budget.less_tools(&request.tools);
     Ok(PreparedTurn {
         owners,
@@ -201,24 +191,7 @@ pub(super) async fn prepare(
         history_turns,
         request,
         retry,
-        memories,
     })
-}
-
-/// Whether `request` asks for a figure that changes while one of the tools
-/// offered gives some. Without one, the model says it has no such tool.
-fn owes_live_figure(
-    parts: &Parts,
-    request: &str,
-    owners: &HashMap<String, PluginId>,
-    offered: &[ToolSpec],
-) -> bool {
-    let gives_live_data = |tool: &ToolSpec| {
-        owners
-            .get(&tool.name)
-            .is_some_and(|plugin| parts.gate.live_data(plugin, &tool.name))
-    };
-    asks_live_figure(request) && offered.iter().any(gives_live_data)
 }
 
 /// The refreshed tool owners and budget after `plugins.enable` turned a
@@ -238,7 +211,6 @@ pub(super) async fn refresh_tools(
     context: &TurnContext,
     budget: PromptBudget,
     deferred: &mut Deferred,
-    memories: &[MemoryItem],
     request: &mut ChatRequest,
     cancel: &CancellationToken,
 ) -> Result<RefreshedTools, Stop> {
@@ -264,14 +236,12 @@ pub(super) async fn refresh_tools(
         context,
         &skills,
         &parts.plugins_tool.off(),
-        memories,
         &parts.connections_tool.known(),
         &mail_plugin::proposable(
             parts.connections_tool.linkable(),
             mail_plugin::serves(&owners),
         ),
-    )
-    .map_err(Stop::Failed)?;
+    );
     if let Some(first) = request.messages.first_mut() {
         *first = ChatMessage::System(system);
     }

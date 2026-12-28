@@ -11,6 +11,7 @@
   import { shownText } from "../stores/answer";
   import { texts } from "../texts";
   import Button from "../ui/Button.svelte";
+  import ReceiptLine from "../ui/ReceiptLine.svelte";
   import type { SessionActions } from "./actions.svelte";
   import { groupByDay, timeLabel, whenLabel } from "./days";
   import type { SessionFailure, SessionReader } from "./session.svelte";
@@ -52,6 +53,7 @@
    * core refused, else to the column, which shows the next conversation.
    */
   async function confirmDelete(): Promise<void> {
+    if (actions.busy) return;
     const deleted = await actions.confirmDelete();
     await tick();
     (deleted ? detail : deleteButton)?.focus();
@@ -110,7 +112,12 @@
             {#if actions.length > 0}
               <ul class="actions" aria-label={texts.history.actionsLabel}>
                 {#each actions as action (action.id)}
-                  <li>{action.text}{texts.history.action[action.outcome]}</li>
+                  <li class:receipt={action.receipt}>
+                    {#if action.receipt}<ReceiptLine
+                        text={action.text}
+                        outcome={action.outcome}
+                      />{:else}{action.text}{texts.history.action[action.outcome]}{/if}
+                  </li>
                 {/each}
               </ul>
             {/if}
@@ -140,23 +147,23 @@
         <div class="confirm" role="group" aria-labelledby="{detailId}-confirm">
           <p id="{detailId}-confirm">{texts.history.deleteConfirm(session.turns.length)}</p>
           <div class="buttons">
-            <Button variant="danger" disabled={actions.busy} onclick={() => void confirmDelete()}>
+            <Button variant="danger" aria-disabled={actions.busy} onclick={() => void confirmDelete()}>
               {texts.history.deleteConfirmed}
             </Button>
-            <Button bind:ref={cancelButton} disabled={actions.busy} onclick={() => void cancelDelete()}>
+            <Button bind:ref={cancelButton} aria-disabled={actions.busy} onclick={() => void cancelDelete()}>
               {texts.history.cancel}
             </Button>
           </div>
         </div>
       {:else}
         <div class="buttons">
-          <Button variant="primary" disabled={actions.busy} onclick={() => void actions.resume(session.id)}>
+          <Button variant="primary" aria-disabled={actions.busy} onclick={() => void actions.resume(session.id)}>
             {texts.history.resume}
           </Button>
           <Button
             variant="danger"
             bind:ref={deleteButton}
-            disabled={actions.busy}
+            aria-disabled={actions.busy}
             onclick={() => void askDelete(session)}>{texts.history.delete}</Button
           >
         </div>
@@ -259,6 +266,11 @@
     list-style: none;
     font-size: var(--text-small);
     color: var(--color-text-muted);
+  }
+
+  /* What was changed reads before what was only looked at. */
+  .actions .receipt {
+    color: var(--color-text-soft);
   }
 
   .answer {

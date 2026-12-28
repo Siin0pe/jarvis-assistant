@@ -75,7 +75,7 @@ fn a_bus_starts_on_the_recorded_theme_and_follows_every_change() {
         plugin_id: None,
         appearance: jarvis_protocol::Appearance::Light,
     };
-    let bus = EventBus::with_theme(light.clone());
+    let bus = EventBus::with_theme_and_language(light.clone(), Lang::En);
     assert_eq!(bus.theme(), light);
     assert_eq!(EventBus::new().theme(), Theme::default());
 
@@ -87,6 +87,23 @@ fn a_bus_starts_on_the_recorded_theme_and_follows_every_change() {
         },
     );
     assert_eq!(bus.theme(), dark);
+}
+
+#[test]
+fn a_bus_starts_on_the_recorded_language_and_follows_settings_changes() {
+    let bus = EventBus::with_theme_and_language(Theme::default(), Lang::En);
+    assert_eq!(bus.language(), Lang::En);
+    assert_eq!(EventBus::new().language(), Lang::Fr);
+    bus.publish(
+        None,
+        Event::SettingsChanged {
+            settings: jarvis_protocol::CoreSettings {
+                language: Lang::Fr,
+                ..jarvis_protocol::CoreSettings::default()
+            },
+        },
+    );
+    assert_eq!(bus.language(), Lang::Fr);
 }
 
 #[test]

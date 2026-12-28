@@ -143,7 +143,7 @@ async fn waking_while_a_card_waits_silences_the_voice_and_keeps_the_turn() {
     let card = PermissionRequest::new(ToolPlan {
         id: PlanId::new("plan-1"),
         calls: Vec::new(),
-        announcement: "Je vais supprimer a.txt, d'accord ?".into(),
+        announcement: "Je vais supprimer a.txt, je le fais ?".into(),
         untrusted_sources: Vec::new(),
     });
     cards.pending.lock().push(card);
@@ -287,6 +287,13 @@ impl VoiceLink for GatedVoice {
         }
         self.inner.stop().await;
     }
+    async fn stop_turn(&self, turn_id: TurnId) {
+        if self.hold_stop.swap(false, Ordering::AcqRel) {
+            self.stop_hit.notify_one();
+            self.stop_go.notified().await;
+        }
+        self.inner.stop_turn(turn_id).await;
+    }
     async fn set_mode(&self, mode: VoiceMode) -> Result<(), VoiceError> {
         let result = self.inner.set_mode(mode).await;
         if mode == VoiceMode::Ptt {
@@ -343,6 +350,7 @@ impl ToolExecutor for GatedTool {
     async fn call(
         &self,
         _turn_id: &TurnId,
+        _lang: Lang,
         call: &ToolCall,
         _cancel: CancellationToken,
     ) -> ToolResult {
@@ -355,7 +363,9 @@ impl ToolExecutor for GatedTool {
             }],
             outcome: ToolOutcome::Done,
             undo: None,
+            receipt: None,
             awaits: None,
+            answer: None,
         }
     }
     async fn register(&self, _plugin: &PluginEngineSpec) -> Result<(), EngineError> {

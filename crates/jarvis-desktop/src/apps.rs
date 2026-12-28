@@ -25,7 +25,7 @@ pub(crate) fn sorted(mut apps: Vec<App>) -> Vec<App> {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{App, sorted};
 
     #[test]
     fn of_two_of_one_name_the_first_is_kept() {

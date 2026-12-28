@@ -224,6 +224,37 @@ describe("connections in « Fonctions »", () => {
     expect(find(root, ".card .refusal").textContent).toBe(texts.connections.refused.unknown);
   });
 
+  it("reads the connection list again when the core publishes an unknown connection id", async () => {
+    const NOTES: ConnectionInfo = {
+      connection: { id: "c2", name: "Notes", url: "https://notes.example/mcp", publisher: null },
+      state: { status: "disconnected" },
+    };
+    let reads = 0;
+    const send = vi.fn(async (command: Command): Promise<CommandOutcome> => {
+      if (command.type === "plugin.list") return { status: "plugins", plugins: [WEB] };
+      if (command.type === "permission.settings") return PERMISSIONS;
+      if (command.type === "connection.list") {
+        reads += 1;
+        return { status: "connections", connections: reads === 1 ? [AGENDA] : [AGENDA, NOTES] };
+      }
+      return { status: "rejected", error: { code: "unavailable", command: command.type } };
+    });
+    const store = new HudStore({ now: () => 0 });
+    const root = render(FunctionsSection, { hud: store.state, send, nav: { open: () => {} } });
+    await settle();
+    expect(reads).toBe(1);
+    expect(root.textContent).not.toContain("Notes");
+
+    publish(store, { status: "disconnected" });
+    await settle();
+    expect(reads).toBe(1);
+
+    publish(store, { status: "disconnected" }, "c2");
+    await settle();
+    expect(reads).toBe(2);
+    expect(root.textContent).toContain("Notes");
+  });
+
   it("drops a connection the core removed", async () => {
     const { root, store } = mount();
     await settle();

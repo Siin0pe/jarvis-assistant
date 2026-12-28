@@ -12,8 +12,9 @@
 // the modules and their « uses » edges, leaves out the crate root (it only
 // declares and re-exports), and looks for cycles itself.
 
-import { execFileSync } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 
 import { cargoMetadata } from "./cargo-metadata.mjs";
 import {
@@ -21,8 +22,11 @@ import {
   graphGap,
   moduleTargets,
   parseUses,
+  readGraphs,
   versionGap,
 } from "./module-graph.mjs";
+
+const run = promisify(execFile);
 
 export { MODULES_VERSION, graphGap, moduleTargets, parseUses, versionGap };
 
@@ -116,7 +120,7 @@ function workspaceTargets() {
 }
 
 function moduleGraph({ pkg, select }) {
-  return execFileSync(
+  return run(
     "cargo",
     [
       "modules",
@@ -132,56 +136,72 @@ function moduleGraph({ pkg, select }) {
       "--no-externs",
       "--no-sysroot",
     ],
-    { encoding: "utf8", maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "inherit"] },
+    { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
   );
 }
 
-function main() {
+/**
+ * Whether the check fails on `targets`, their graphs read from `graphOf`;
+ * what it found is written to `report`.
+ */
+export async function checkCycles(targets, graphOf, report = console) {
   let failed = false;
-  const version = execFileSync("cargo", ["modules", "--version"], { encoding: "utf8" });
-  const wrongVersion = versionGap(version);
-  if (wrongVersion !== null) {
-    console.error(wrongVersion);
-    process.exit(1);
+  let graphs;
+  try {
+    graphs = await readGraphs(targets, graphOf, report);
+  } catch (error) {
+    report.error(error.message);
+    return true;
   }
   const found = [];
-  for (const target of workspaceTargets()) {
-    const dot = moduleGraph(target);
+  for (const [index, target] of targets.entries()) {
+    const dot = graphs[index];
     const gap = graphGap(dot, target.root);
     if (gap !== null) {
       failed = true;
-      console.error(`${target.name}: ${gap}`);
+      report.error(`${target.name}: ${gap}`);
       continue;
     }
     const cycles = findCycles(parseUses(dot), target.root);
     found.push(...cycles);
     const refused = cycles.filter((cycle) => !isAllowed(cycle));
     for (const cycle of cycles.filter((cycle) => isAllowed(cycle))) {
-      console.log(`${target.name}: allowed: ${cycle.join(" <-> ")}`);
+      report.log(`${target.name}: allowed: ${cycle.join(" <-> ")}`);
     }
     if (refused.length === 0) {
-      console.log(`${target.name}: no module cycle`);
+      report.log(`${target.name}: no module cycle`);
       continue;
     }
     failed = true;
     for (const cycle of refused) {
-      console.error(`${target.name}: modules that import each other: ${cycle.join(" <-> ")}`);
+      report.error(`${target.name}: modules that import each other: ${cycle.join(" <-> ")}`);
     }
   }
   if (failed) {
-    console.error(
+    report.error(
       "Put the vocabulary they share in a leaf module both import (docs/rules/code.md, « Split by dependency too »).",
     );
   }
   for (const { modules } of unusedAllowed(found)) {
     failed = true;
-    console.error(`allowed cycle no longer found, remove it from ALLOWED: ${modules.join(" <-> ")}`);
+    report.error(`allowed cycle no longer found, remove it from ALLOWED: ${modules.join(" <-> ")}`);
   }
-  if (failed) {
+  return failed;
+}
+
+async function main() {
+  const version = execFileSync("cargo", ["modules", "--version"], { encoding: "utf8" });
+  const wrongVersion = versionGap(version);
+  if (wrongVersion !== null) {
+    console.error(wrongVersion);
     process.exit(1);
+  }
+  // Not process.exit: it can cut what is still being written to a pipe.
+  if (await checkCycles(workspaceTargets(), moduleGraph)) {
+    process.exitCode = 1;
   }
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  main();
+  await main();
 }

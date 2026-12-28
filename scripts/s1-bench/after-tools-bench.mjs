@@ -9,6 +9,7 @@
 // something, as the core would, to compare wordings.
 
 import { readFileSync, writeFileSync } from "node:fs";
+import { thisRequest } from "./this-request.mjs";
 
 const base = process.argv[2] ?? "http://127.0.0.1:8089";
 const runs = Number(process.argv[3] ?? 3);
@@ -94,7 +95,7 @@ async function answer(scenario) {
     headers: { "content-type": "application/json" },
     body: JSON.stringify({
       model: "jarvis",
-      messages: [{ role: "system", content: SYSTEM }, ...scenario.history, { role: "user", content: scenario.request }, ...scenario.steps],
+      messages: [{ role: "system", content: SYSTEM }, ...scenario.history, ...thisRequest(scenario.request), ...scenario.steps],
       chat_template_kwargs: { enable_thinking: false },
       tools: TOOLS,
       stream: false,

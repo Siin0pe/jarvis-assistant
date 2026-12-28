@@ -64,13 +64,13 @@ pub enum SpeakerError {
 /// The first sentence plays as soon as it is synthesized, while the next one
 /// is synthesized. Events go to `events`: `tts.started` just before the first
 /// sample of each turn goes to the output, `tts.sentence` just before the
-/// first sample of each of its sentences, `tts.ended` once its last sample
-/// was handed to the output and [`end_turn`](Self::end_turn) is called, when
-/// another turn starts speaking, or when [`stop`](Self::stop) cut it, and
-/// `tts.silent` when [`end_turn`](Self::end_turn) arrives for a turn that
-/// never started sounding, or for one that sounded before another turn did.
-/// The voice link calls `end_turn` when the core has sent the turn's last
-/// sentence.
+/// first sample of each of its sentences, and `tts.ended` when the turn is
+/// over: at its [`end_turn`](Self::end_turn) or at that of a turn without a
+/// sound, once the output let its last sample go, when another turn starts
+/// speaking, or when [`stop`](Self::stop) cut it. `tts.silent` comes when
+/// [`end_turn`](Self::end_turn) arrives for a turn that never started
+/// sounding, or for one that sounded before another turn did. The voice link
+/// calls `end_turn` when the core has sent the turn's last sentence.
 ///
 /// Dropping the speaker stops the sound within 10 ms of audio and drops the
 /// sentences not yet synthesized, without waiting: its threads end by
@@ -167,13 +167,14 @@ impl Speaker {
 
     /// Queues one sentence of `turn_id`'s answer (`tts.speak`), spoken with
     /// the voice of `lang`. A sentence of a new turn ends the previous one.
-    /// A sentence of a turn that a [`stop`](Self::stop) silenced is dropped.
+    /// A sentence of a turn that [`stop`](Self::stop) or
+    /// [`stop_turn`](Self::stop_turn) silenced is dropped.
     ///
     /// # Errors
     ///
     /// [`SpeakerError::Stopped`] when the queue's threads have ended.
     pub fn speak(&self, text: String, turn_id: TurnId, lang: Lang) -> Result<(), SpeakerError> {
-        self.enqueue(text, turn_id, lang, None)
+        self.enqueue(text, turn_id, lang, None).map(drop)
     }
 
     /// Queues one sentence spoken only while `still_relevant` is not cancelled
@@ -191,21 +192,32 @@ impl Speaker {
         still_relevant: CancellationToken,
     ) -> Result<(), SpeakerError> {
         self.enqueue(text, turn_id, lang, Some(still_relevant))
+            .map(drop)
     }
 
-    fn enqueue(
+    /// Queues one sentence if `turn_id` is not already silenced; returns
+    /// whether the sentence was handed to synthesis (`false` when dropped for
+    /// a stopped turn, so the echo filter is not told of a sentence that will
+    /// never sound).
+    pub(crate) fn enqueue(
         &self,
         text: String,
         turn_id: TurnId,
         lang: Lang,
         still_relevant: Option<CancellationToken>,
-    ) -> Result<(), SpeakerError> {
+    ) -> Result<bool, SpeakerError> {
         let mut queue = self.queue.lock();
+        if queue.commands.is_none() {
+            return Err(SpeakerError::Stopped);
+        }
         let generation = queue.generation.clone();
         let turn = queue.turns.entry(turn_id.clone()).or_insert_with(|| Turn {
             stop: generation.child_token(),
             sentences: 0,
         });
+        if turn.stop.is_cancelled() {
+            return Ok(false);
+        }
         let stop = turn.stop.clone();
         let index = turn.sentences;
         turn.sentences = turn.sentences.saturating_add(1);
@@ -216,20 +228,48 @@ impl Speaker {
             stop,
             still_relevant,
             index,
-        }))
+        }))?;
+        Ok(true)
     }
 
     /// No more sentences for `turn_id`: `tts.ended` follows the turn's last
     /// sample, or `tts.silent` when the turn ended without making any sound.
     /// A turn that sounded before another turn did gets `tts.silent` too.
+    /// A turn silenced by [`stop_turn`](Self::stop_turn) before any sentence
+    /// reached the queue is forgotten without emitting `tts.silent`.
     ///
     /// # Errors
     ///
     /// [`SpeakerError::Stopped`] when the queue's threads have ended.
     pub fn end_turn(&self, turn_id: TurnId) -> Result<(), SpeakerError> {
         let mut queue = self.queue.lock();
-        queue.turns.remove(&turn_id);
-        queue.send(ToSynthesis::EndTurn(turn_id))
+        let removed = queue.turns.remove(&turn_id);
+        if removed
+            .as_ref()
+            .is_some_and(|turn| turn.sentences == 0 && turn.stop.is_cancelled())
+        {
+            if queue.commands.is_none() {
+                return Err(SpeakerError::Stopped);
+            }
+            return Ok(());
+        }
+        let stopped = removed.is_some_and(|turn| turn.stop.is_cancelled());
+        queue.send(ToSynthesis::EndTurn { turn_id, stopped })
+    }
+
+    /// Forgets `turn_id`, silenced by [`stop_turn`](Self::stop_turn), if its
+    /// [`end_turn`](Self::end_turn) did not come: the turn that speaks now
+    /// goes on.
+    ///
+    /// # Errors
+    ///
+    /// [`SpeakerError::Stopped`] when the queue's threads have ended.
+    pub fn release_turn(&self, turn_id: TurnId) -> Result<(), SpeakerError> {
+        if self.queue.lock().turns.contains_key(&turn_id) {
+            self.end_turn(turn_id)
+        } else {
+            Ok(())
+        }
     }
 
     /// Stops speech within 100 ms and empties the queue (`tts.stop`, §6.1,
@@ -240,10 +280,32 @@ impl Speaker {
     /// Every turn under way stays silent until its end: a sentence of one of
     /// them that comes after the stop (the core may have been sending it as
     /// it stopped) is dropped. A sentence of any other turn is spoken: that
-    /// turn started after the stop. A turn whose very first sentence comes
-    /// after the stop cannot be told from a new one, and is spoken.
+    /// turn started after the stop. Use [`stop_turn`](Self::stop_turn) when
+    /// interrupting a specific turn whose first sentence may still be in
+    /// flight.
     pub fn stop(&self) {
         let mut queue = self.queue.lock();
+        self.stop_locked(&mut queue);
+    }
+
+    /// Stops speech as [`stop`](Self::stop) does, and marks `turn_id`
+    /// silenced until its [`end_turn`](Self::end_turn), even when its very
+    /// first sentence has not reached the queue yet (ADR-0165).
+    pub fn stop_turn(&self, turn_id: TurnId) {
+        let mut queue = self.queue.lock();
+        self.stop_locked(&mut queue);
+        queue
+            .turns
+            .entry(turn_id)
+            .and_modify(|turn| turn.stop.cancel())
+            .or_insert_with(|| {
+                let stop = CancellationToken::new();
+                stop.cancel();
+                Turn { stop, sentences: 0 }
+            });
+    }
+
+    fn stop_locked(&self, queue: &mut Queue) {
         // Every turn started so far, ended ones still playing included.
         queue.generation.cancel();
         queue.generation = self.root.child_token();
@@ -323,7 +385,7 @@ struct Sentence {
 
 enum ToSynthesis {
     Sentence(Sentence),
-    EndTurn(TurnId),
+    EndTurn { turn_id: TurnId, stopped: bool },
 }
 
 fn synthesize(
@@ -381,7 +443,9 @@ fn synthesize(
     for command in commands {
         let open = match command {
             ToSynthesis::Sentence(sentence) => speak(sentence),
-            ToSynthesis::EndTurn(turn_id) => playback.send(ToPlayback::EndTurn(turn_id)).is_ok(),
+            ToSynthesis::EndTurn { turn_id, stopped } => playback
+                .send(ToPlayback::EndTurn { turn_id, stopped })
+                .is_ok(),
         };
         if !open {
             // Nobody plays any more: the playback thread ended.

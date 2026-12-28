@@ -224,14 +224,13 @@ mod tests {
         let ssh = dir.join(".ssh");
         let bus = EventBus::new();
         let mut events = bus.subscribe();
-        let models = dir.join("models");
         let gate = PermissionGate::new(
             bus,
             std::sync::Arc::new(SystemPaths),
             std::sync::Arc::new(NoStore),
             jarvis_core::OwnFolders {
                 data: dir.join("data").to_str().unwrap(),
-                models: models.to_str().unwrap(),
+                models: dir.join("models").to_str().unwrap(),
                 installation: &[],
             },
             PermissionSettings {
@@ -240,7 +239,6 @@ mod tests {
                 protected_folders: vec![ssh.to_string_lossy().into_owned()],
                 forbidden_folders: Vec::new(),
             },
-            Lang::Fr,
         )
         .unwrap();
         let plugin = PluginId::new("jarvis.files");
@@ -258,6 +256,8 @@ mod tests {
                 untrusted_output: false,
                 live_data: false,
                 slow: None,
+                receipt: None,
+                suggestion: None,
                 label: None,
             }],
         );

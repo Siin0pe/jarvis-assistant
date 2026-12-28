@@ -14,16 +14,16 @@ use crate::support::orchestrator as support;
 
 use std::sync::Arc;
 
-use fakes::{FakeTools, says, text_of};
+use fakes::{FakeTools, says, text_of, told};
 use jarvis_core::{EventBus, Orchestrator, SessionManager};
 use jarvis_protocol::mock::{MockSessionStore, MockVoiceLink};
 use jarvis_protocol::{
-    AlwaysOffer, ChatMessage, Command, CommandError, CommandOutcome, Event, EventEnvelope, Lang,
-    ListenState, Notice, PlanId, PlannedCall, PluginId, ToolCall, ToolCallId, ToolPlan, TurnId,
-    TurnStatus, UserDecision, UserInput,
+    AlwaysOffer, Command, CommandError, CommandOutcome, Event, EventEnvelope, Lang, ListenState,
+    Notice, PermissionReason, PermissionRequest, PlanId, PlannedCall, PluginId, ToolCall,
+    ToolCallId, ToolPlan, TurnId, TurnStatus, UserDecision, UserInput, VoiceEvent,
 };
 use support::{
-    DrivenEngine, FakeCards, Setup, done, eventually, next, said, setup, setup_engine_with_cards,
+    DrivenEngine, FakeCards, done, eventually, next, said, setup, setup_engine_with_cards,
     spoken_turn, until, until_ended, wake,
 };
 use tokio::sync::broadcast;
@@ -37,14 +37,6 @@ async fn notice(events: &mut broadcast::Receiver<EventEnvelope>) -> Notice {
     match seen.into_iter().last().unwrap().event {
         Event::Notice { notice } => notice,
         _ => unreachable!(),
-    }
-}
-
-/// The system prompt of the model's request `index`.
-fn system_prompt(s: &Setup, index: usize) -> String {
-    match &s.model.requests()[index].messages[0] {
-        message @ ChatMessage::System(_) => text_of(message),
-        other => panic!("not a system prompt: {other:?}"),
     }
 }
 
@@ -143,11 +135,11 @@ async fn shorter_asks_the_model_again_for_a_shorter_answer() {
     let _listener = s.orchestrator.listen().unwrap();
     wake(&s.orchestrator, &mut s.events).await;
     spoken_turn(&mut s, "Explique-moi le budget.", Lang::Fr).await;
-    // The user's words stay the request; the instruction is the system's.
+    // The user's words stay the request; the instruction is Jarvis's.
     spoken_turn(&mut s, "Jarvis, plus court.", Lang::Fr).await;
     let instruction = "shorter version of your last answer";
-    assert!(!system_prompt(&s, 0).contains(instruction));
-    assert!(system_prompt(&s, 1).contains(instruction));
+    assert!(!told(&s.model.requests()[0]).contains(instruction));
+    assert!(told(&s.model.requests()[1]).contains(instruction));
     // The model reads the answer to shorten.
     let request = s.model.requests().pop().unwrap();
     assert!(
@@ -168,6 +160,7 @@ type Driven = (
     Arc<MockVoiceLink>,
     Arc<DrivenEngine>,
     Arc<FakeCards>,
+    EventBus,
 );
 
 /// [`Driven`], built.
@@ -181,17 +174,17 @@ fn driven() -> Driven {
     let orchestrator = setup_engine_with_cards(
         engine.clone(),
         voice.clone(),
-        bus,
+        bus.clone(),
         false,
         sessions,
         cards.clone(),
     );
-    (orchestrator, events, voice, engine, cards)
+    (orchestrator, events, voice, engine, cards, bus)
 }
 
 #[tokio::test]
 async fn oui_and_non_answer_the_card_of_the_running_turn() {
-    let (orchestrator, mut events, voice, engine, cards) = driven();
+    let (orchestrator, mut events, voice, engine, cards, bus) = driven();
     let _listener = orchestrator.listen().unwrap();
     wake(&orchestrator, &mut events).await;
 
@@ -201,7 +194,7 @@ async fn oui_and_non_answer_the_card_of_the_running_turn() {
     ] {
         voice.emit(said("Supprime a.txt.", Lang::Fr));
         let turn_id = next(&mut events).await.turn_id.unwrap();
-        cards.open(turn_id.clone());
+        cards.ask(&bus, &turn_id).await;
         voice.emit(said(word, Lang::Fr));
         eventually(|| cards.decided().last() == Some(&(turn_id.clone(), decision))).await;
         // The answer started no turn: the same one goes on.
@@ -243,34 +236,33 @@ async fn oui_answers_the_card_with_the_plans_jarvis_said_aloud() {
     })
     .await;
     let turn_id = started.last().unwrap().turn_id.clone().unwrap();
-    let announcement = "Je vais remplacer « hello » par « Bonjour », d'accord ?";
+    let announcement = "Je vais remplacer « hello » par « Bonjour », je le fais ?";
+    let plan = ToolPlan {
+        id: PlanId::new("p1"),
+        calls: vec![PlannedCall {
+            call: ToolCall {
+                id: ToolCallId::new("c1"),
+                plugin_id: PluginId::new("jarvis.writing"),
+                tool: "writing.replace_selection".to_owned(),
+                arguments: serde_json::json!({}),
+                decision: None,
+                summary: None,
+                label: None,
+            },
+            summary: "remplacer « hello » par « Bonjour »".to_owned(),
+            read_only: false,
+            reason: Some(PermissionReason::EditDocument),
+            needs_validation: true,
+            value: None,
+            folder: None,
+            always: AlwaysOffer::Never,
+        }],
+        announcement: announcement.to_owned(),
+        untrusted_sources: vec!["writing.get_selection".to_owned()],
+    };
     bus.publish(
         Some(turn_id.clone()),
-        Event::ToolPlan {
-            plan: ToolPlan {
-                id: PlanId::new("p1"),
-                calls: vec![PlannedCall {
-                    call: ToolCall {
-                        id: ToolCallId::new("c1"),
-                        plugin_id: PluginId::new("jarvis.writing"),
-                        tool: "writing.replace_selection".to_owned(),
-                        arguments: serde_json::json!({}),
-                        decision: None,
-                        summary: None,
-                        label: None,
-                    },
-                    summary: "remplacer « hello » par « Bonjour »".to_owned(),
-                    read_only: false,
-                    reason: None,
-                    needs_validation: true,
-                    value: None,
-                    folder: None,
-                    always: AlwaysOffer::Never,
-                }],
-                announcement: announcement.to_owned(),
-                untrusted_sources: vec!["writing.get_selection".to_owned()],
-            },
-        },
+        Event::ToolPlan { plan: plan.clone() },
     );
     eventually(|| {
         voice
@@ -280,6 +272,12 @@ async fn oui_answers_the_card_with_the_plans_jarvis_said_aloud() {
     })
     .await;
     cards.open(turn_id.clone());
+    *cards.pending.lock() = vec![PermissionRequest::new(plan)];
+    let question = voice.spoken().last().unwrap().0.clone();
+    voice.emit(VoiceEvent::TtsStarted {
+        turn_id: question.clone(),
+    });
+    voice.emit(VoiceEvent::TtsEnded { turn_id: question });
     voice.emit(said("Oui.", Lang::Fr));
     eventually(|| cards.decided().last() == Some(&(turn_id.clone(), UserDecision::AllowOnce)))
         .await;
@@ -290,7 +288,7 @@ async fn oui_answers_the_card_with_the_plans_jarvis_said_aloud() {
 
 #[tokio::test]
 async fn oui_with_no_card_open_goes_to_the_model() {
-    let (orchestrator, mut events, voice, _engine, cards) = driven();
+    let (orchestrator, mut events, voice, _engine, cards, _bus) = driven();
     let _listener = orchestrator.listen().unwrap();
     wake(&orchestrator, &mut events).await;
     voice.emit(said("Oui.", Lang::Fr));
@@ -354,7 +352,7 @@ async fn pause_and_goodbye_are_confirmed_in_the_users_language() {
 
 #[tokio::test]
 async fn repeat_while_a_turn_runs_leaves_it_running() {
-    let (orchestrator, mut events, voice, engine, _cards) = driven();
+    let (orchestrator, mut events, voice, engine, _cards, _bus) = driven();
     let _listener = orchestrator.listen().unwrap();
     wake(&orchestrator, &mut events).await;
     voice.emit(said("Supprime a.txt.", Lang::Fr));
@@ -379,8 +377,40 @@ async fn repeat_while_a_turn_runs_leaves_it_running() {
 }
 
 #[tokio::test]
+async fn a_request_taken_back_with_no_card_open_is_cut() {
+    // « Mets un minuteur de dix minutes. » « Non, annule. »
+    for words in ["Non, annule.", "Non merci.", "Annule."] {
+        let (orchestrator, mut events, voice, _engine, _cards, _bus) = driven();
+        let _listener = orchestrator.listen().unwrap();
+        wake(&orchestrator, &mut events).await;
+        voice.emit(said("Mets un minuteur de dix minutes.", Lang::Fr));
+        let turn_id = next(&mut events).await.turn_id.unwrap();
+        voice.emit(said(words, Lang::Fr));
+        let seen = until_ended(&mut events, &turn_id).await;
+        assert!(
+            matches!(
+                seen.last().unwrap().event,
+                Event::TurnEnded {
+                    status: TurnStatus::Interrupted,
+                    ..
+                }
+            ),
+            "{words}: {seen:?}"
+        );
+        let next = next(&mut events).await;
+        assert!(
+            matches!(
+                &next.event,
+                Event::TurnStarted { input: UserInput::Voice { text, .. } } if text == words
+            ),
+            "{words}: {next:?}"
+        );
+    }
+}
+
+#[tokio::test]
 async fn oui_while_a_turn_runs_with_no_card_is_ignored() {
-    let (orchestrator, mut events, voice, engine, cards) = driven();
+    let (orchestrator, mut events, voice, engine, cards, _bus) = driven();
     let _listener = orchestrator.listen().unwrap();
     wake(&orchestrator, &mut events).await;
     voice.emit(said("Supprime a.txt.", Lang::Fr));
@@ -414,7 +444,7 @@ async fn typed(orchestrator: &Orchestrator, text: &str) -> CommandOutcome {
 async fn a_typed_oui_or_non_answers_the_open_card_instead_of_starting_a_turn() {
     // The protocol's `turn.submit` answers an open card with « oui »
     // or « non » (reply `accepted`), as when said aloud.
-    let (orchestrator, mut events, _voice, engine, cards) = driven();
+    let (orchestrator, mut events, _voice, engine, cards, _bus) = driven();
     for (word, decision) in [
         ("oui", UserDecision::AllowOnce),
         ("Non.", UserDecision::Deny),
@@ -444,7 +474,7 @@ async fn a_typed_oui_or_non_answers_the_open_card_instead_of_starting_a_turn() {
 async fn a_typed_oui_while_a_turn_runs_with_no_card_is_refused_and_the_turn_goes_on() {
     // The card answered by its button already: a « oui » typed after it
     // must not start a turn that would cut the approved calls.
-    let (orchestrator, mut events, _voice, engine, cards) = driven();
+    let (orchestrator, mut events, _voice, engine, cards, _bus) = driven();
     let CommandOutcome::TurnStarted { turn_id } = typed(&orchestrator, "Supprime a.txt").await
     else {
         panic!("no turn started");
@@ -480,7 +510,7 @@ async fn a_typed_oui_while_a_turn_runs_with_no_card_is_refused_and_the_turn_goes
 
 #[tokio::test]
 async fn a_typed_oui_with_no_turn_running_is_a_request() {
-    let (orchestrator, mut events, _voice, _engine, cards) = driven();
+    let (orchestrator, mut events, _voice, _engine, cards, _bus) = driven();
     assert!(matches!(
         typed(&orchestrator, "Oui").await,
         CommandOutcome::TurnStarted { .. }

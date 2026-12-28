@@ -8,6 +8,7 @@
   import { type Snippet, untrack } from "svelte";
   import { send as coreSend, type Send } from "../bridge/send";
   import { systemClock, type Clock } from "../clock";
+  import { leaveFilledField } from "../nav/focus";
   import { Navigator } from "../nav/navigator.svelte";
   import { FULLSCREEN, type Screen } from "../nav/screen";
   import NoticeStack from "../notices/NoticeStack.svelte";
@@ -20,7 +21,7 @@
   import Settings from "../screens/Settings.svelte";
   import Waiting from "../screens/Waiting.svelte";
   import AutostartQuestion from "../settings/AutostartQuestion.svelte";
-  import { ThemeChoice } from "../settings/theme.svelte";
+  import { drawTheme, ThemeChoice } from "../settings/theme.svelte";
   import { texts } from "../texts";
   import type { WindowSwitch } from "./switch";
 
@@ -64,10 +65,7 @@
 
   $effect(() => theme.follow(state.theme));
 
-  // The tokens' `[data-theme]` sets, on the whole document.
-  $effect(() => {
-    document.documentElement.dataset.theme = theme.appearance;
-  });
+  drawTheme(() => theme.current);
 
   // Runs again on a new `ui.show` only: `follow` reads the screen too.
   $effect(() => {
@@ -89,6 +87,10 @@
   function onkeydown(event: KeyboardEvent): void {
     // A key of an input method's composition is the field's, not the window's.
     if (event.defaultPrevented || event.repeat || event.isComposing) return;
+    if (nav.screen.name === "settings" && leaveFilledField(event)) {
+      event.preventDefault();
+      return;
+    }
     void nav.key(event.key);
   }
 </script>

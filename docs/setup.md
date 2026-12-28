@@ -22,7 +22,7 @@ Run from the repository root.
 | Goal | Command |
 |---|---|
 | Install frontend dependencies (also points git at `.githooks/`, so `git push` runs the local CI first) | `npm install` |
-| Run the whole local CI, as the `pre-push` hook does | `npm run ci` (`.github/scripts/local-ci.mjs`) |
+| Run the whole local CI, as the `pre-push` hook does | `npm run ci` (`.github/scripts/local-ci.mjs`; needs `JARVIS_TEST_SILERO_VAD` and `JARVIS_TEST_SPEECH_WAV` from `node .github/scripts/sherpa-onnx.mjs <folder>`) |
 | Build the Rust workspace | `cargo build` |
 | Run the HUD in dev mode | `npm run tauri dev` |
 | Build the frontend only | `npm run build` |
@@ -44,9 +44,11 @@ Run from the repository root.
 | Check that each outside crate stays in the module that owns it | `node .github/scripts/check-crate-responsibilities.mjs` (the same cargo-modules graph; the map is in `check-crate-responsibilities/responsibilities.mjs`) |
 | Check that a workspace crate depends only on the crates its entry allows | `node .github/scripts/check-crate-graph.mjs` (the allowed edges and their reasons are in `check-crate-graph/graph.mjs`) |
 | Check that no Rust file passes 800 lines | `node .github/scripts/check-file-length.mjs` |
-| Check the files agents read: the root `AGENTS.md` under 200 lines, a `CLAUDE.md` beside each `AGENTS.md`, no rule written twice, no broken link or reference | `node .github/scripts/check-agent-docs.mjs` (ADR-0075) |
+| Check the files agents read: the root `AGENTS.md` under 200 lines, each rule file under its byte ceiling, each `AGENTS.md` chain within 32 KiB, a `CLAUDE.md` beside each `AGENTS.md`, no rule written twice, no broken link or reference, and every `node` file/glob and `npm` script in `Commands` present | `node .github/scripts/check-agent-docs.mjs` (ADR-0170) |
 | Test the CI scripts | `node --test ".github/scripts/**/*.test.mjs"` |
-| Check dependencies (advisories, licenses, bans, sources) | `cargo deny --all-features check -D advisory-not-detected -D license-exception-not-encountered` ([cargo-deny](https://github.com/EmbarkStudios/cargo-deny); `cargo install cargo-deny --locked`) |
+| Check that no dependency is unused | `node .github/scripts/check-unused-dependencies.mjs` ([cargo-machete](https://github.com/bnjbvr/cargo-machete); `cargo install cargo-machete@0.10.1 --locked`) |
+| Check that each feature of a crate builds alone | `node .github/scripts/check-features.mjs` ([cargo-hack](https://github.com/taiki-e/cargo-hack); `cargo install cargo-hack@0.6.48 --locked`) |
+| Check dependencies (advisories, licenses, bans, sources) | `cargo deny --all-features check -D advisory-not-detected -D license-exception-not-encountered -D unmatched-skip -D unnecessary-skip` ([cargo-deny](https://github.com/EmbarkStudios/cargo-deny); `cargo install cargo-deny --locked`) |
 | Audit npm dependencies | `npm audit` |
 | Download and check the models of `models.lock` | `cargo run -p jarvis-models -- fetch` (see [Models](#models)) |
 | Measure code coverage and open the HTML report (optional) | `cargo llvm-cov nextest --workspace --all-features --open` |
@@ -63,7 +65,7 @@ nextest runs each test in its own process. `.config/nextest.toml` kills a test a
 
 Prefer creating git worktrees outside the main checkout (for instance in a sibling folder) so Cargo and other tools never walk up into the main checkout's manifests. When a worktree is placed inside the repository under `.claude/worktrees/`, the root `Cargo.toml` excludes `.claude` in `[workspace] exclude`: without it, `cargo fmt --all` walks up from a vendored path dependency inside the worktree past the worktree's own `exclude = ["vendor", …]` to the main checkout's manifest and fails (`current package believes it's in a workspace when it's not`). The main checkout must be up to date with `main` so its `Cargo.toml` carries that exclusion.
 
-Each git worktree builds into its own `target` folder (`CARGO_TARGET_DIR` set per worktree, never to another worktree's folder): cargo names a workspace member's artifacts by its path relative to the workspace root, so two worktrees sharing one folder overwrite each other's builds, and a test binary keeps the `CARGO_MANIFEST_DIR` of the worktree that built it. When a folder was shared, `cargo clean -p <crate>` the crates whose tests read files ([build-and-docs.md](rules/build-and-docs.md)).
+Each git worktree builds into its own `target` folder (`CARGO_TARGET_DIR` set per worktree, never to another worktree's folder): cargo names a workspace member's artifacts by its path relative to the workspace root, so two worktrees sharing one folder overwrite each other's builds, and a test binary keeps the `CARGO_MANIFEST_DIR` of the worktree that built it. When a folder was shared, `cargo clean -p <crate>` the crates whose tests read files ([agent-work.md](rules/agent-work.md)).
 
 One test is the exception: `crates/jarvis-model/tests/real_server.rs`, ignored by default, starts a real llama-server with a real model. A start may take up to 120 s ([ADR-0013](decisions/ADR-0013-model-server-supervision.md); the spec's 60 s cold start is a target), so `.config/nextest.toml` gives this test binary 150 s: the 120 s start plus 30 s for the rest of the test. Run it with:
 
@@ -93,10 +95,10 @@ It prints the measured cold start.
 
 The build script does not rerun when the files under `SHERPA_ONNX_LIB_DIR` change, only when the variable does: after changing the libraries, run `cargo clean -p sherpa-onnx-sys`. The test `linked_library_is_the_locked_release` fails when the linked library is not the release `Cargo.lock` holds.
 
-Two tests load Silero VAD v5 and find the speech of a 60 s recording; they are ignored by default. With the variables printed by the script set:
+The voice model tests load Silero VAD v5 and find the speech of a 60 s recording; they are ignored by default and run as part of `npm run ci` and CI. With the variables printed by `node .github/scripts/sherpa-onnx.mjs <folder>` set:
 
 ```sh
-cargo nextest run -p jarvis-voice --run-ignored only -E 'not binary(stt_model)'
+cargo nextest run --workspace --all-features --run-ignored only -E 'package(jarvis-voice) and not binary(stt_model) and not binary(short_words_model) and not binary(pocket_model) and not binary(wake_transcript_model)'
 ```
 
 The speech recognition model tests (`crates/jarvis-voice/tests/stt_model.rs`) replay French and English sentences of `jarvis-bench`'s CI corpus into Nemotron 3.5 ASR Streaming. They run locally only, never in CI: the model is 653 MB unpacked per system, too large for the CI cache. Install the model with `jarvis-models` (see [Models](#models)), then name its folder:
@@ -233,12 +235,12 @@ The `CI` workflow in `.github/workflows/ci.yml` runs on every pull request to `m
 | Rust | Formatting, unused workspace dependencies, Clippy with warnings denied, file length (`check-file-length.mjs`), the files agents read (`check-agent-docs.mjs`), tests (cargo-nextest), the voice model tests, doctests, documentation and generated protocol files |
 | Module cycles | Module cycles in every library and binary target (cargo-modules and `check-module-cycles.mjs`), then outside crates in the module that owns them (`check-crate-responsibilities.mjs`) |
 | Frontend | `npm ci`, `npm run check`, `npm test -w jarvis-shell` (vitest, then the design tokens' contrast), the tests of the capture bench's list and of the keyboard walk's rules (`npm run test:bench`) and `npm run build` |
-| Supply chain | The files agents read (`check-agent-docs.mjs`, always run including on documentation-only pull requests), tests of the CI scripts, Tauri version alignment, pre-releases (ADR-0008, ADR-0042), and cargo-deny advisories, licenses, bans and sources, an ignored advisory or a license exception that no longer matches included |
+| Supply chain | The files agents read (`check-agent-docs.mjs`, always run including on documentation-only pull requests), tests of the CI scripts, Tauri version alignment, pre-releases in Cargo and direct npm dependencies (ADR-0008, ADR-0042), unused dependencies (ADR-0164), and cargo-deny advisories, licenses, bans and sources, a crate locked in two series and an exception that no longer matches included |
 | Tauri build | `npm run tauri build`, including the NSIS bundle |
 
 The workflow pins Node through `.node-version` and third-party actions through full commit SHAs. Rust caches serve the Rust, Module cycles and Tauri build jobs on every system and are saved only on `main`; a superseded entry stays until GitHub [evicts it](https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching#usage-limits-and-eviction-policy), past 10 GB, by last access date; the Supply chain job has no Cargo cache, and the npm cache stays enabled on the Frontend and Tauri build jobs only. The tests run with cargo-nextest (installed by `taiki-e/install-action` at a pinned version), which does not run doctests, so a separate `cargo test --doc` step runs them. The generated-file check fails on both modified and untracked files; run `cargo nextest run --workspace --all-features` and commit the result if it fails. The unused workspace dependency check appends `[workspace.lints.cargo] unused_workspace_dependencies = "deny"` to `Cargo.toml` for one `cargo fetch --locked --target x86_64-pc-windows-msvc`, then restores the file, so the table is never committed.
 
-The Linux jobs (`Rust (Linux)`, `Tauri build (Linux)`) run Clippy, the tests and the documentation on `ubuntu-latest` (formatting is checked once, by the Windows job) and build a development package (deb), published as a workflow artifact; a missing package fails the job. These packages are unsigned and for development only. Both jobs are required checks.
+The Linux jobs (`Rust (Linux)`, `Tauri build (Linux)`) run Clippy, the tests and the documentation on `ubuntu-latest` (formatting is checked once, by the Windows job) and build a development package (deb), published as a workflow artifact; a missing package fails the job. `Rust (Linux)` ends by building each crate that declares a feature with each of them alone (`check-features.mjs`, ADR-0164). These packages are unsigned and for development only. Both jobs are required checks.
 
 The `Coverage` job runs on pushes to `main` and manual `workflow_dispatch` runs (not on pull requests, [ADR-0150](decisions/ADR-0150-lighter-ci.md)), without the change detector. It runs the tests under [cargo-llvm-cov](https://github.com/taiki-e/cargo-llvm-cov) on `ubuntu-latest`, where the tool is best supported and the runner is the fastest; the few Windows-only modules are therefore not measured, nor are the doctests (cargo-llvm-cov needs nightly for them). It writes the total line coverage and the per-file table in the run's summary (the « Summary » page of the run) and uploads the HTML report and `lcov.info` as the `coverage` artifact. It is **informative only**: no threshold, `continue-on-error`, never a required check. It has no Rust cache: its instrumented build shares nothing with the other jobs. It runs the tests with nextest (`cargo llvm-cov nextest`), as the Rust jobs do.
 
@@ -264,11 +266,11 @@ For Google Agenda and Gmail, once too: create Jarvis's Google client ([steps](re
 For each release:
 
 1. Set `version` in `[workspace.package]` of `Cargo.toml` (the app's only version; `tauri.conf.json` has none): `0.1.0` for the live channel, `0.1.0-beta.1` for a beta. Add its section to [`RELEASE_NOTES.md`](../RELEASE_NOTES.md), headed by the version (`## 0.1.0-beta.1`): what changes for the people who use Jarvis, in English, without ticket or pull request numbers. The section is the Release's body and the notes the app shows after the update; a tag without one stops the release before the build. Merge it, and wait for the CI.
-2. Tag that commit and push the tag: `git tag v0.1.0` (live) or `git tag v0.1.0-beta.1` (beta), then `git push origin <tag>`. The tag must be the version exactly; `node .github/scripts/check-release-version.mjs <tag>` checks it locally. The workflow speaks the voices' samples once ([ADR-0091](decisions/ADR-0091-voice-samples.md), `.github/workflows/voice-samples.yml`), then builds and verifies Windows and Linux in parallel before waiting for approval.
+2. Tag that commit and push the tag: `git tag v0.1.0` (live) or `git tag v0.1.0-beta.1` (beta), then `git push origin <tag>`. The tag must be on `main`, its commit must have a passing `ci.yml` push run on `main` (checked by `.github/scripts/release-ci.mjs`; if CI is still running, failed or was cancelled, wait for or re-run CI, then re-run the release workflow), and the tag must be the version exactly (`node .github/scripts/check-release-version.mjs <tag>` checks it locally). The workflow speaks the voices' samples once ([ADR-0091](decisions/ADR-0091-voice-samples.md), `.github/workflows/voice-samples.yml`), then builds and verifies Windows and Linux in parallel before waiting for approval.
 3. Approve the single `publish` job in the `release` environment. It signs both verified installers (`tauri signer sign --app-version`), publishes the Release with both platforms in `latest.json` (`.github/scripts/release-updater-json.mjs`), and updates `latest-beta.json` on the `beta` Release for beta tags.
 4. Live: open the draft Release, read the notes and the list of files (`*-setup.exe`, `.AppImage`, their `.sig` and `latest.json`), then publish it. Until then installed copies see no update. Beta: the Release is already published as a prerelease and the beta channel already points at it. A mistake cannot be rolled back: publish a following version that fixes it.
 
-The Windows installer is not Authenticode-signed yet, so SmartScreen warns on each version. Tests of the version, channel, notes and updater manifest checks: `node --test .github/scripts/check-release-version.test.mjs`, `node --test .github/scripts/release-channel.test.mjs`, `node --test .github/scripts/release-notes.test.mjs` and `node --test .github/scripts/release-updater-json.test.mjs`; `node .github/scripts/release-notes.mjs <tag>` prints a version's notes locally.
+The Windows installer is not Authenticode-signed yet, so SmartScreen warns on each version. Tests of the CI guard, version, channel, notes and updater manifest checks: `node --test .github/scripts/release-ci.test.mjs`, `node --test .github/scripts/check-release-version.test.mjs`, `node --test .github/scripts/release-channel.test.mjs`, `node --test .github/scripts/release-notes.test.mjs` and `node --test .github/scripts/release-updater-json.test.mjs`; `node .github/scripts/release-notes.mjs <tag>` prints a version's notes locally.
 
 ## Publishing the plugins
 
@@ -279,14 +281,14 @@ Once, by the repository owner: in the `release` environment (Settings, Environme
 For each publication:
 
 1. Raise `version` in the manifest of each plugin whose folder changed, and merge. To stop offering a dangerous version, add `{ id, version }` to `WITHDRAWN` and raise the plugin's version or hold it back.
-2. Tag the commit of `main` and push the tag: `git tag plugins-v1`, then `git push origin plugins-v1`. The tag's number is only a name; the list's own number follows the published one.
+2. Tag the commit of `main` (after its `ci.yml` push run on `main` succeeds, checked by `.github/scripts/release-ci.mjs`) and push the tag: `git tag plugins-v1`, then `git push origin plugins-v1`. The tag's number is only a name; the list's own number follows the published one.
 3. Approve the `publish` job in the `release` environment. It stops when a plugin changed under the same version, when a folder or an identifier changed alone, when the tag does not contain the commit of the published list, or when the private key does not match `TAURI_UPDATER_PUBKEY`.
 
 `plugins.json` is the current list; each one is also kept as `plugins-<number>.json`. Keep them: without the latest ones the numbers go back, which installed copies will refuse, and with none left the publication stops until they are put back. The CI of every pull request that builds the application packages the plugins and checks their list with a throwaway key.
 
 ## Code conventions
 
-The rules for agents (and for people) are not in this page: the root [AGENTS.md](../AGENTS.md) holds the checks, commands and git workflow, and indexes the rules by zone and theme ([docs/rules/](rules/README.md), a crate's own `AGENTS.md`; [ADR-0075](decisions/ADR-0075-agent-files-by-zone.md)). The short list below is the part every crate shares.
+The rules for agents (and for people) are not in this page: the root [AGENTS.md](../AGENTS.md) holds the checks, commands and git workflow, and indexes the rules by zone and theme ([docs/rules/](rules/), a crate's own `AGENTS.md`; [ADR-0170](decisions/ADR-0170-agent-file-byte-budgets.md)). The short list below is the part every crate shares.
 
 - Dependencies and lints are declared once in the root `Cargo.toml`. Each crate inherits them with `workspace = true`.
 - Clippy `all` and `pedantic` are on. `unwrap()`, `expect()`, `dbg!` and `print*!` are warned outside tests.

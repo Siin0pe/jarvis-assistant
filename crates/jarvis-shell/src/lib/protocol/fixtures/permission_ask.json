@@ -41,7 +41,7 @@
             "always": "tool"
           }
         ],
-        "announcement": "Je vais supprimer brouillon.docx, d'accord ?",
+        "announcement": "Je vais supprimer brouillon.docx, je le fais ?",
         "untrustedSources": []
       }
     }
@@ -76,7 +76,7 @@
               "always": "tool"
             }
           ],
-          "announcement": "Je vais supprimer brouillon.docx, d'accord ?",
+          "announcement": "Je vais supprimer brouillon.docx, je le fais ?",
           "untrustedSources": []
         },
         "always": "tool",
@@ -152,7 +152,8 @@
             "path": "C:\\Users\\me\\Documents\\brouillon.docx"
           },
           "label": "Restaurer brouillon.docx"
-        }
+        },
+        "receipt": "Supprimé : brouillon.docx"
       },
       "durationMs": 40
     }

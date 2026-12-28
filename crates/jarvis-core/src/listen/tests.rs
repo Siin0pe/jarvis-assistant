@@ -134,6 +134,7 @@ impl VoiceLink for DeafVoice {
     }
     async fn end_turn(&self, _turn_id: jarvis_protocol::TurnId) {}
     async fn stop(&self) {}
+    async fn stop_turn(&self, _turn_id: jarvis_protocol::TurnId) {}
     async fn set_mode(
         &self,
         _mode: jarvis_protocol::VoiceMode,
@@ -252,6 +253,22 @@ async fn a_late_tts_ended_after_a_cut_awaits_an_utterance_started_in_the_window(
     assert_eq!(voice.listen_state(), Idle);
 }
 
+#[tokio::test]
+async fn a_question_opens_no_window_while_the_microphone_is_closed() {
+    // A request said with the push-to-talk key, let go since: its turn asks.
+    for hands_free in [true, false] {
+        let (listen, _voice, _events) = controller();
+        listen.set_hands_free(hands_free).await;
+        listen.press_key().await;
+        listen.on_turn_started(TurnId::new("t1")).await;
+        let press = listen.release_key().await;
+        listen.voice_released(press).await;
+        assert_eq!(listen.state(), Active, "the turn runs");
+        listen.on_question().await;
+        assert_eq!(listen.hears_requests(), hands_free);
+    }
+}
+
 #[tokio::test(start_paused = true)]
 async fn a_delay_past_instant_range_does_not_panic_and_session_end_still_closes() {
     let (listen, voice, _events) = controller();
@@ -269,7 +286,9 @@ async fn a_delay_past_instant_range_does_not_panic_and_session_end_still_closes(
         });
         assert_eq!(listen.wake(WakeSource::Shortcut).await, Active);
         assert!(listen.hears_requests());
-        listen.on_turn_ended().await;
+        let turn = TurnId::new("t1");
+        listen.on_turn_started(turn.clone()).await;
+        listen.on_turn_ended(&turn).await;
         assert!(listen.hears_requests());
 
         tokio::time::advance(SESSION_END + std::time::Duration::from_millis(1)).await;

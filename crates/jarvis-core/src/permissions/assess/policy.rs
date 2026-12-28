@@ -18,8 +18,8 @@ fn reads(tool: CoreToolName) -> ToolRules {
     }
 }
 
-/// A summary template, in English and in French.
-fn summary(en: &str, fr: &str) -> Localized {
+/// A summary or a receipt template, in English and in French.
+fn localized(en: &str, fr: &str) -> Localized {
     Localized {
         en: en.to_owned(),
         fr: fr.to_owned(),
@@ -38,38 +38,55 @@ pub(in crate::permissions) fn core_policy(tool: &str) -> Option<ToolRules> {
     let name = CoreToolName::from_name(tool)?;
     Some(match name {
         CoreToolName::MemoryRemember => ToolRules {
-            effect: ToolEffect::Changes { confirm: None },
-            summary: Some(summary("Remember \"{/text}\"", "Retenir « {/text} »")),
+            effect: ToolEffect::Changes {
+                confirm: None,
+                receipt: Some(localized("Remembered: \"{/text}\"", "Retenu : « {/text} »")),
+            },
+            summary: Some(localized("Remember \"{/text}\"", "Retenir « {/text} »")),
             ids: Vec::new(),
             always_allow_by: Some("/text".to_owned()),
             ..reads(name)
         },
+        // The receipt names the plugin by its manifest's name, as the loop
+        // found it: the model may give its identifier.
         CoreToolName::PluginsEnable => ToolRules {
-            effect: ToolEffect::Changes { confirm: None },
-            summary: Some(summary(
+            effect: ToolEffect::Changes {
+                confirm: None,
+                receipt: Some(localized("Plugin turned on", "Fonction activée")),
+            },
+            summary: Some(localized(
                 "Turn on the plugin {/plugin}",
                 "Activer la fonction {/plugin}",
             )),
             ..reads(name)
         },
         CoreToolName::ConnectionsAdd => ToolRules {
-            effect: ToolEffect::Changes { confirm: None },
-            // `connections_card` words the card.
-            summary: Some(summary(
-                "Add the connection {/name}",
-                "Ajouter la connexion {/name}",
-            )),
+            effect: ToolEffect::Changes {
+                confirm: None,
+                receipt: None,
+            },
+            // `connections_card` words the card, and `connections_tool`
+            // the receipt, from the address.
+            summary: Some(localized("Add a connection", "Ajouter une connexion")),
             ..reads(name)
         },
         CoreToolName::ConnectionsLink => ToolRules {
-            effect: ToolEffect::Changes { confirm: None },
-            // `connections_card` words the card.
-            summary: Some(summary("Link an account", "Lier un compte")),
+            effect: ToolEffect::Changes {
+                confirm: None,
+                receipt: None,
+            },
+            // `connections_card` words the card, and `account_tool` the
+            // receipt, from the account.
+            summary: Some(localized("Link an account", "Lier un compte")),
             ..reads(name)
         },
         CoreToolName::SettingsSet => ToolRules {
-            effect: ToolEffect::Changes { confirm: None },
-            // No template: `settings_card` words each change.
+            effect: ToolEffect::Changes {
+                confirm: None,
+                receipt: None,
+            },
+            // No template: `settings_card` words each change, and
+            // `settings_tool::changed` its receipt.
             ids: Vec::new(),
             always_allow_by: Some("/key".to_owned()),
             ..reads(name)

@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use fakes::{
     Answer, Behavior, FakeGate, FakeTools, agent, calls, context, returns, run, says, status,
-    text_of, tool_names, turn,
+    text_of, told, tool_names, turn,
 };
 use jarvis_protocol::ToolOutcome;
 use jarvis_protocol::{ChatError, ChatEvent, ChatMessage, FinishReason};
@@ -47,10 +47,15 @@ async fn answers_with_text_and_ends_done() {
         system.contains("You speak: keep answers brief."),
         "{system}"
     );
-    // 08:30 UTC is given as Paris time: the model does no conversion.
     assert!(
-        system.contains("2026-12-04 09:30 (UTC+01:00) in the user's time zone, Europe/Paris"),
+        system.contains("The user's time zone is Europe/Paris."),
         "{system}"
+    );
+    // 08:30 UTC is given as Paris time: the model does no conversion.
+    let told = told(request);
+    assert!(
+        told.contains("It is now 2026-12-04 09:30 (UTC+01:00)."),
+        "{told}"
     );
     assert_eq!(text_of(request.messages.last().unwrap()), "salut");
 }
@@ -111,7 +116,7 @@ async fn reviews_a_plan_once_then_runs_it_in_order() {
             EngineEvent::Done { .. } => "done",
             EngineEvent::ToolProgress { .. } => "progress",
             EngineEvent::Speed(_) => "speed",
-            EngineEvent::ToolSlow(_) => "slow",
+            EngineEvent::ToolSlow { .. } => "slow",
             EngineEvent::ToolAwaitsUser(_) => "awaits",
         })
         .collect();
@@ -266,9 +271,17 @@ async fn a_second_malformed_call_fails_the_turn() {
     assert_eq!(tools.called(), Vec::<String>::new());
 }
 
+/// Twelve steps with a different call each: the same one would end the turn
+/// sooner.
+fn twelve_searches() -> Vec<Answer> {
+    (0..12)
+        .map(|n| calls(&[("files.search", &format!(r#"{{"page":{n}}}"#))]))
+        .collect()
+}
+
 #[tokio::test]
 async fn after_12_steps_the_model_wraps_up_without_tools() {
-    let mut answers: Vec<Answer> = (0..12).map(|_| calls(&[("files.search", "{}")])).collect();
+    let mut answers = twelve_searches();
     answers.push(says(&["J'ai cherché douze fois, il reste à trier."]));
     let model = fakes::model(answers);
     let tools = FakeTools::new(&[("jarvis.files", "files.search", returns("ok"))]);
@@ -361,7 +374,7 @@ async fn an_answer_cut_by_the_length_limit_runs_no_tool_call() {
 
 #[tokio::test]
 async fn a_wrap_up_answer_cut_by_the_length_limit_is_said_incomplete() {
-    let mut answers: Vec<Answer> = (0..12).map(|_| calls(&[("files.search", "{}")])).collect();
+    let mut answers = twelve_searches();
     let mut last = fakes::text(&["J'ai cherché"]);
     last.push(fakes::finished(FinishReason::Length, Vec::new()));
     answers.push(Answer::Events(last));
@@ -434,6 +447,7 @@ async fn the_history_comes_before_the_request() {
 
     let messages: Vec<String> = model.requests()[0].messages[1..]
         .iter()
+        .filter(|message| !matches!(message, ChatMessage::Context(_)))
         .map(text_of)
         .collect();
     assert_eq!(
@@ -491,4 +505,18 @@ async fn a_plugin_tool_cannot_take_a_core_tool_name() {
     )
     .await;
     assert_eq!(tool_names(&model.requests()[0]), ALWAYS_OFFERED);
+}
+
+#[tokio::test]
+async fn tool_calls_receive_the_turn_language() {
+    let model = fakes::model(vec![
+        calls(&[("websearch.search", r#"{"query":"rust"}"#)]),
+        says(&["Found it."]),
+    ]);
+    let tools = FakeTools::new(&[("jarvis.websearch", "websearch.search", returns("ok"))]);
+    let mut turn = context("search rust", vec![]);
+    turn.turn.lang = Lang::En;
+    run(&agent(&model, &tools, &FakeGate::allowing()), turn).await;
+
+    assert_eq!(*tools.langs.lock(), [Lang::En]);
 }

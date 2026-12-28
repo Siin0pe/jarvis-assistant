@@ -17,7 +17,7 @@ use std::time::{Duration, Instant};
 use fakes::{FakeTools, calls, context, returns, run, says};
 use jarvis_core::{AgentLoop, EventBus, OwnFolders, PathResolver, PermissionGate};
 use jarvis_protocol::{
-    Command, CommandError, CommandOutcome, Engine, Lang, PermissionSettings, PermissionStore,
+    Command, CommandError, CommandOutcome, Engine, PermissionSettings, PermissionStore,
     PluginEngineSpec, PluginId, StoreError,
 };
 use support::{DATA, MODELS, Paths, Saved, asking, policies, ran, settings};
@@ -51,7 +51,6 @@ async fn a_slow_save_holds_no_lock_and_no_async_thread() {
             installation: &[],
         },
         settings(),
-        Lang::Fr,
     )
     .unwrap();
     let update = tokio::spawn({
@@ -105,7 +104,6 @@ async fn two_updates_on_one_revision_leave_one_accepted_and_one_conflict() {
             installation: &[],
         },
         settings(),
-        Lang::Fr,
     )
     .unwrap();
     let update = || {
@@ -167,7 +165,6 @@ async fn a_step_resolves_its_paths_on_a_snapshot_without_a_lock() {
             installation: &[],
         },
         settings(),
-        Lang::Fr,
     )
     .unwrap();
     let model = fakes::model(vec![

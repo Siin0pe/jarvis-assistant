@@ -7,11 +7,12 @@ use jiff::civil::DateTime;
 use serde_json::json;
 
 use super::file::FILE_NAME;
-use super::*;
+use super::{Change, DayName, NewReminder, RemindersError, Repeat, Store, model};
 use crate::model::{MAX_TEXT_CHARS, parse_at};
 
 mod near;
 mod past;
+mod wanted;
 
 /// The first occurrence of a reminder in `Europe/Paris`.
 fn at(text: &str) -> DateTime {
@@ -278,10 +279,11 @@ fn a_mark_after_a_change_leaves_the_change_alone() {
         )
         .expect("created");
     let due = store.due(u64::MAX).expect("due");
-    store.snooze("rem-1", 10, 1_000).expect("snoozed");
-    store.mark_rung(&due[0], 1_000).expect("marked");
+    let now = instant("2026-12-10T09:00:30");
+    store.snooze("rem-1", 10, now).expect("snoozed");
+    store.mark_rung(&due[0], now).expect("marked");
     assert_eq!(store.reminders[0].last_rung_ms, None);
-    assert_eq!(store.reminders[0].snoozed_until_ms, Some(601_000));
+    assert_eq!(store.reminders[0].snoozed_until_ms, Some(now + 600_000));
 }
 
 #[test]
@@ -302,7 +304,7 @@ fn an_update_says_the_old_and_the_new_reminder() {
         .expect("changed");
     assert_eq!(
         said,
-        "Reminder updated: was « sortir le linge » (every day), next 2026-12-10 09:00 (UTC+01:00), Thursday; now « sortir le linge » (every day), next 2026-12-10 10:30 (UTC+01:00), Thursday."
+        "Reminder updated: was « sortir le linge » (every day), rings 2026-12-10 09:00 (UTC+01:00), Thursday; now « sortir le linge » (every day), rings 2026-12-10 10:30 (UTC+01:00), Thursday."
     );
 }
 
@@ -409,7 +411,7 @@ fn a_new_date_repairs_a_reminder_whose_occurrence_cannot_be_told() {
     };
     assert_eq!(
         store.update("rem-1", change, 0).expect("repaired"),
-        "Reminder updated: was « appeler Paul » (the date cannot be used: after the clock's range); now « appeler Paul » (once), next 2026-12-10 10:30 (UTC+01:00), Thursday."
+        "Reminder updated: was « appeler Paul » (the date cannot be used: after the clock's range); now « appeler Paul » (once), rings 2026-12-10 10:30 (UTC+01:00), Thursday."
     );
     store.list(0).expect("listed again");
 }

@@ -26,14 +26,18 @@ pub struct ApiAnswer {
     /// The fields asked for, one by line, or the whole answer as compact
     /// JSON when none was asked or one is missing.
     pub text: String,
+    /// The fields asked for that the answer does not have, in their order.
+    pub missing: Vec<String>,
     /// Whether `text` was cut at [`MAX_ANSWER_BYTES`].
     pub truncated: bool,
 }
 
 impl WebSearch {
-    /// Asks `address` and keeps `fields`, each a JSON Pointer (RFC 6901);
-    /// the whole answer when there is none or when one is missing: the model
-    /// then reads the right name instead of guessing again.
+    /// Asks `address` and keeps `fields`, each a JSON Pointer (RFC 6901)
+    /// into the answer as the model reads it (parallel lists as rows, dates
+    /// with their weekday); the whole answer when there is none or when one
+    /// is missing: the model then reads the right name instead of guessing
+    /// again.
     ///
     /// # Errors
     ///
@@ -48,28 +52,34 @@ impl WebSearch {
             return Err(Error::AnswerTooLong);
         }
         let answer: Value = serde_json::from_slice(&body).map_err(Error::NotJson)?;
-        let today = ZonedDateTime::now().date();
-        let kept =
-            kept(&answer, fields).unwrap_or_else(|| rows::readable(answer, today).to_string());
+        let answer = rows::readable(answer, ZonedDateTime::now().date());
+        let (kept, missing) = kept(&answer, fields);
         let (text, truncated) = truncate(kept, MAX_ANSWER_BYTES);
         Ok(ApiAnswer {
             site: site_of(&url),
             url: url.into(),
             text,
+            missing,
             truncated,
         })
     }
 }
 
-/// `fields` of `answer`, one by line; `None` when there is none, or when one
-/// is missing.
-fn kept(answer: &Value, fields: &[String]) -> Option<String> {
-    if fields.is_empty() {
-        return None;
+/// `fields` of `answer`, one by line, and those it does not have; `answer`
+/// whole when there is none, or when one is missing.
+fn kept(answer: &Value, fields: &[String]) -> (String, Vec<String>) {
+    let mut lines = Vec::new();
+    let mut missing = Vec::new();
+    for field in fields {
+        match answer.pointer(field) {
+            Some(value) => lines.push(format!("{field} = {value}")),
+            None => missing.push(field.clone()),
+        }
     }
-    let lines: Option<Vec<String>> = fields
-        .iter()
-        .map(|field| Some(format!("{field} = {}", answer.pointer(field)?)))
-        .collect();
-    lines.map(|lines| lines.join("\n"))
+    let text = if lines.is_empty() || !missing.is_empty() {
+        answer.to_string()
+    } else {
+        lines.join("\n")
+    };
+    (text, missing)
 }

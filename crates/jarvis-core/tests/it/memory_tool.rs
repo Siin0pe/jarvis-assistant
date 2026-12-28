@@ -13,11 +13,11 @@ use crate::support::orchestrator as support;
 use crate::support::permissions as gates;
 use crate::support::settings_tool as rig;
 
-use fakes::{MockChatModel, calls, says, text_of};
+use fakes::{MockChatModel, calls, says, text_of, told};
 use gates::{decide, next_card, settings};
 use jarvis_protocol::{
-    AlwaysOffer, ChatMessage, Command, CommandOutcome, Event, EventEnvelope, MemoryKind, Notice,
-    PageSize, UserDecision,
+    AlwaysOffer, ChatMessage, Command, CommandOutcome, CoreSettings, Event, EventEnvelope,
+    MemoryKind, Notice, PageSize, ToolOutcome, UserDecision,
 };
 use rig::{Setup, setup};
 use support::{NOW_MS, ask, until_ended};
@@ -61,11 +61,9 @@ async fn run(s: &mut Setup, request: &str) -> Vec<EventEnvelope> {
     until_ended(&mut s.events, &turn).await
 }
 
-fn last_system_prompt(s: &Setup) -> String {
-    match s.model.requests().last().unwrap().messages.first() {
-        Some(ChatMessage::System(text)) => text.clone(),
-        other => panic!("no system prompt: {other:?}"),
-    }
+/// What the model's last request was told beside its words.
+fn last_told(s: &Setup) -> String {
+    told(s.model.requests().last().unwrap())
 }
 
 #[tokio::test]
@@ -100,6 +98,51 @@ async fn a_preference_is_kept_with_its_kind_and_told_in_a_notice() {
     assert_eq!(told.len(), 1, "{told:?}");
     assert!(told[0].contains(PREFERENCE), "{told:?}");
     assert!(told[0].contains("Écoute et mémoire"), "{told:?}");
+}
+
+#[tokio::test]
+async fn a_preference_with_the_memory_off_has_no_receipt_that_says_it_was_kept() {
+    let mut s = setup(
+        vec![remember(PREFERENCE), says(&["C'est noté."])],
+        settings(),
+        "",
+    )
+    .await;
+    let CommandOutcome::Settings { settings: before } = s
+        .orchestrator
+        .try_handle(Command::SettingsGet)
+        .await
+        .unwrap()
+    else {
+        panic!("no settings");
+    };
+    let turned_off = Command::SettingsUpdate {
+        settings: Box::new(CoreSettings {
+            memory: false,
+            ..before
+        }),
+    };
+    assert_eq!(
+        s.orchestrator.try_handle(turned_off).await,
+        Ok(CommandOutcome::Accepted)
+    );
+    let seen = run(&mut s, "Je préfère les réponses courtes, s'il te plaît.").await;
+
+    assert_eq!(s.memory.items(), []);
+    let results: Vec<_> = seen
+        .iter()
+        .filter_map(|envelope| match &envelope.event {
+            Event::ToolResult { result, .. } => Some((result.outcome, result.receipt.as_deref())),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        results,
+        [(
+            ToolOutcome::Failed,
+            Some("Retenir « je préfère les réponses courtes »")
+        )]
+    );
 }
 
 #[tokio::test]
@@ -187,6 +230,6 @@ async fn a_preference_is_listed_with_its_kind_and_recalled_by_the_next_turn() {
     // The next request shares a word with it: the prompt carries the
     // preference as it carries a past request.
     run(&mut s, "Des réponses courtes, s'il te plaît.").await;
-    let prompt = last_system_prompt(&s);
-    assert!(prompt.contains(&format!("- {PREFERENCE}\n")), "{prompt}");
+    let prompt = last_told(&s);
+    assert!(prompt.contains(&format!("\n- {PREFERENCE}]")), "{prompt}");
 }

@@ -13,7 +13,7 @@ use jarvis_protocol::ToolOutcome;
 pub(crate) use jarvis_protocol::mock::{MockAnswer as Answer, MockChatModel};
 use jarvis_protocol::{
     Awaits, ChatEvent, ChatFinish, ChatMessage, Decision, Engine, EngineError, EngineEvent,
-    FinishReason, Lang, ModelProfile, ModelProfileId, PluginEngineSpec, PluginId,
+    FinishReason, Lang, Localized, ModelProfile, ModelProfileId, PluginEngineSpec, PluginId,
     PluginNoticeMessage, ProfileOrigin, RequestedToolCall, SessionId, TokenUsage, ToolCall,
     ToolContent, ToolResult, ToolSpec, Turn, TurnContext, TurnId, TurnStatus, UserInput,
 };
@@ -79,6 +79,8 @@ pub(crate) enum Behavior {
     Fails(String),
     /// Succeeds, and waits for the user's answer.
     Asks(Awaits),
+    /// Succeeds, with the answer to say to the user.
+    Writes(Localized),
     /// Never answers.
     Hangs,
 }
@@ -88,6 +90,7 @@ pub(crate) enum Behavior {
 pub(crate) struct FakeTools {
     pub(crate) tools: Mutex<Vec<(RegisteredTool, Behavior)>>,
     pub(crate) calls: Mutex<Vec<ToolCall>>,
+    pub(crate) langs: Mutex<Vec<Lang>>,
     pub(crate) cancelled: Mutex<Vec<CancellationToken>>,
     pub(crate) registered: Mutex<Vec<PluginId>>,
 }
@@ -132,6 +135,11 @@ pub(crate) fn returns(text: &str) -> Behavior {
     }])
 }
 
+/// A tool failing with `error`.
+pub(crate) fn fails(error: &str) -> Behavior {
+    Behavior::Fails(error.to_owned())
+}
+
 #[async_trait]
 impl ToolExecutor for FakeTools {
     async fn tools(&self) -> Vec<RegisteredTool> {
@@ -145,12 +153,14 @@ impl ToolExecutor for FakeTools {
     async fn call(
         &self,
         _turn_id: &TurnId,
+        lang: Lang,
         call: &ToolCall,
         cancel: CancellationToken,
     ) -> ToolResult {
         // A tool logs as a plugin's host will: its lines must carry the turn.
         tracing::info!(tool = %call.tool, "the fake tool ran");
         self.calls.lock().push(call.clone());
+        self.langs.lock().push(lang);
         self.cancelled.lock().push(cancel);
         let behavior = self
             .tools
@@ -165,7 +175,9 @@ impl ToolExecutor for FakeTools {
                 content,
                 outcome: ToolOutcome::Done,
                 undo: None,
+                receipt: None,
                 awaits: None,
+                answer: None,
             },
             Behavior::Takes(duration, content) => {
                 tokio::time::sleep(duration).await;
@@ -174,7 +186,9 @@ impl ToolExecutor for FakeTools {
                     content,
                     outcome: ToolOutcome::Done,
                     undo: None,
+                    receipt: None,
                     awaits: None,
+                    answer: None,
                 }
             }
             Behavior::Asks(awaits) => ToolResult {
@@ -185,13 +199,28 @@ impl ToolExecutor for FakeTools {
                 outcome: ToolOutcome::Done,
                 undo: None,
                 awaits: Some(awaits),
+                receipt: None,
+                answer: None,
+            },
+            Behavior::Writes(answer) => ToolResult {
+                call_id: call.id.clone(),
+                content: vec![ToolContent::Text {
+                    text: "for the model".to_owned(),
+                }],
+                outcome: ToolOutcome::Done,
+                undo: None,
+                awaits: None,
+                answer: Some(answer),
+                receipt: None,
             },
             Behavior::Fails(message) => ToolResult {
                 call_id: call.id.clone(),
                 content: vec![ToolContent::Text { text: message }],
                 outcome: ToolOutcome::Failed,
                 undo: None,
+                receipt: None,
                 awaits: None,
+                answer: None,
             },
             Behavior::Hangs => std::future::pending().await,
         }
@@ -278,7 +307,10 @@ impl PlanGate for FakeGate {
             .into_iter()
             .filter(|call| self.forget.as_ref() != Some(&call.tool))
             .map(|mut call| {
-                if self.confirm {
+                // As the real gate: a link is always asked on a card.
+                let link_refused =
+                    call.tool == "connections.link" && self.refuse.contains(&call.tool);
+                if self.confirm || link_refused {
                     call.decision = Some(Decision::Ask);
                 }
                 let verdict = if self.refuse.contains(&call.tool) {
@@ -289,6 +321,18 @@ impl PlanGate for FakeGate {
                 Reviewed { call, verdict }
             })
             .collect()
+    }
+
+    /// Only for a refused change, as the real gate gives one.
+    fn receipt(
+        &self,
+        call: &ToolCall,
+        outcome: ToolOutcome,
+        _name: Option<&str>,
+        _lang: Lang,
+    ) -> Option<String> {
+        (outcome == ToolOutcome::Refused && !self.changes_nothing(call))
+            .then(|| "Une action".to_owned())
     }
 
     async fn unseen(&self, call: ToolCall, _lang: Lang) -> Option<ToolCall> {
@@ -381,6 +425,17 @@ pub(crate) async fn run(engine: &AgentLoop, context: TurnContext) -> Vec<EngineE
     .expect("the turn never ended")
 }
 
+/// Whether a call of `events` ended refused by the user.
+pub(crate) fn refused_by_user(events: &[EngineEvent]) -> bool {
+    events.iter().any(|event| {
+        matches!(event, EngineEvent::ToolResult { result, .. }
+        if result.outcome == ToolOutcome::Refused
+            && result.content.iter().any(|part| {
+                matches!(part, ToolContent::Text { text } if text.contains("the user refused"))
+            }))
+    })
+}
+
 pub(crate) fn status(events: &[EngineEvent]) -> (TurnStatus, Option<String>) {
     match events.last() {
         Some(EngineEvent::Done { status, error, .. }) => (*status, error.clone()),
@@ -410,6 +465,7 @@ pub(crate) fn tool_names(request: &jarvis_protocol::ChatRequest) -> Vec<&str> {
 pub(crate) fn text_of(message: &ChatMessage) -> String {
     match message {
         ChatMessage::System(text)
+        | ChatMessage::Context(text)
         | ChatMessage::Assistant { text, .. }
         | ChatMessage::Tool { text, .. } => text.clone(),
         ChatMessage::User(parts) => parts
@@ -420,4 +476,14 @@ pub(crate) fn text_of(message: &ChatMessage) -> String {
             })
             .collect(),
     }
+}
+
+/// What Jarvis told the model beside the words of the current request: the
+/// time, the memories, its own context.
+pub(crate) fn told(request: &jarvis_protocol::ChatRequest) -> String {
+    let context = request
+        .messages
+        .iter()
+        .find(|message| matches!(message, ChatMessage::Context(_)));
+    text_of(context.expect("a context"))
 }

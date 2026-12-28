@@ -27,6 +27,7 @@ impl VaultCredentials {
         work: impl FnOnce(&dyn ConnectionVault, &ConnectionId) -> Result<T, StoreError> + Send + 'static,
     ) -> Result<T, AuthError> {
         let vault = Arc::clone(&self.vault);
+        // A copy: the blocking task takes its own.
         let id = self.id.clone();
         match tokio::task::spawn_blocking(move || work(vault.as_ref(), &id)).await {
             Ok(Ok(value)) => Ok(value),

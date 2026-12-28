@@ -26,7 +26,7 @@ export function settings(overrides: Partial<CoreSettings> = {}): CoreSettings {
     reducedMotion: false,
     showTelemetry: true,
     functionBar: "left",
-    display: { mode: "fullscreen", screen: null, resolution: null, windowSize: null, hideUpcoming: false },
+    display: { mode: "fullscreen", screen: null, resolution: null, windowSize: null, hideUpcoming: false, minimalView: false },
     screenReading: "fast",
     contextSize: "automatic",
     graphics: "automatic",

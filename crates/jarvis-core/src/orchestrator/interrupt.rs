@@ -1,10 +1,13 @@
 //! Cutting what Jarvis is doing: the turn that runs, and the voice that
 //! may still be sounding after it.
 
-use jarvis_protocol::{CommandError, TurnId};
+use std::sync::Arc;
 
-use super::Orchestrator;
+use jarvis_protocol::{CommandError, TurnId, TurnStatus};
+use tracing::Instrument;
+
 use super::running::{Running, Slot};
+use super::{Orchestrator, TURN_SPAN};
 
 impl Orchestrator {
     /// Interrupts `turn_id` if it is the running turn (`turn.interrupt`),
@@ -15,6 +18,8 @@ impl Orchestrator {
     ///
     /// [`CommandError::UnknownTurn`] when this session never had that turn.
     pub async fn interrupt(&self, turn_id: &TurnId) -> Result<(), CommandError> {
+        // Cut by hand: what the user says next is a request of its own.
+        self.close_request();
         let mut running = self.running.lock().await;
         if matches!(&*running, Slot::Turn(current) if &current.turn_id == turn_id)
             && let Some(current) = running.take_turn()
@@ -43,10 +48,11 @@ impl Orchestrator {
 
     /// Silences the current answer without stopping the turn
     /// (`speech.stop`): the voice (§6.1, 100 ms), and the spoken wait
-    /// announcement of the turn that was speaking, which stays unsaid.
+    /// announcement of the turn that was speaking, which stays unsaid. A
+    /// card's question cut so was not heard whole (ADR-0106).
     pub async fn stop_speech(&self) {
         let hush = self.hush.lock().clone();
-        self.voice.stop().await;
+        self.cut_voice().await;
         hush.cancel();
     }
 
@@ -91,23 +97,65 @@ impl Orchestrator {
         }
     }
 
-    /// Cancels a turn, stops the voice, and waits for the turn's end.
+    /// Cancels a turn, closes its open card, stops the voice, closes the turn
+    /// itself under the session lock, and lets the old task drain in the
+    /// background (ADR-0165).
     ///
-    /// The voice is stopped at once (speech stops within 100 ms, spec
-    /// §6.1), and once more when the turn has ended: a sentence handed over
-    /// just as the token was cancelled is cut too.
+    /// The voice is stopped once (`VoiceLink::stop_turn`), keeping `turn_id`
+    /// silent until the draining task ends and calls `release_turn`: a late first
+    /// sentence is dropped without a second `voice.stop()` that would cut the
+    /// next turn's answer.
     pub(super) async fn stop(&self, running: Running) {
         let Running {
             turn_id,
             cancel,
+            log,
             task,
             ..
         } = running;
         cancel.disarm().cancel();
-        self.voice.stop().await;
-        if let Err(err) = task.await {
-            tracing::warn!(turn_id = %turn_id.as_str(), error = %err, "turn task failed");
+        self.cards.close_turn(&turn_id);
+        // Said under an id of its own, which the voice keeps silent too: the
+        // draining task may only now be handing it over.
+        let question = self.shared.lock().said.drop_question_of(&turn_id);
+        if task.is_finished() {
+            // No task runs any more, so no late sentence can arrive; still cut
+            // an answer whose last sentence may still be playing.
+            self.voice.stop().await;
+            log.end(TurnStatus::Interrupted, None, None).await;
+            if let Err(err) = task.await {
+                tracing::warn!(turn_id = %turn_id.as_str(), error = %err, "turn task failed");
+            }
+        } else {
+            self.voice.stop_turn(turn_id.clone()).await;
+            if let Some(question) = &question {
+                self.voice.stop_turn(question.clone()).await;
+            }
+            log.end(TurnStatus::Interrupted, None, None).await;
+            let voice = Arc::clone(&self.voice);
+            let span = tracing::error_span!(TURN_SPAN, turn_id = %turn_id.as_str());
+            self.draining.spawn(
+                async move {
+                    if let Err(err) = task.await {
+                        tracing::warn!(error = %err, "turn task failed");
+                    }
+                    if let Some(question) = question {
+                        voice.release_turn(question).await;
+                    }
+                    voice.release_turn(turn_id).await;
+                }
+                .instrument(span),
+            );
         }
-        self.voice.stop().await;
+    }
+
+    /// Waits for every interrupted turn task still draining to finish.
+    /// Serialized on `drain_wait` so concurrent callers cannot reopen the
+    /// tracker while another caller awaits it.
+    pub(super) async fn wait_draining(&self) {
+        let _one = self.drain_wait.lock().await;
+        self.draining.close();
+        self.draining.wait().await;
+        self.draining.reopen();
     }
 }

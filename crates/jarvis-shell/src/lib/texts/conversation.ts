@@ -46,6 +46,13 @@ export const conversation = {
     open: "Entrée pour l'ouvrir en grand",
     /** The request's scrolling region, read by a screen reader. */
     request: "Ta demande",
+    /** The receipts under the answer, read by a screen reader. */
+    receipts: "Actions de Jarvis",
+    /** The receipts the answer's box has no room for (two at least), `alone` when it shows none. */
+    otherReceipts: (others: number, notDone: number, alone: boolean) => {
+      const actions = alone ? `${others} actions` : `et ${others} autres actions`;
+      return notDone === 0 ? actions : `${actions}, dont ${notDone} en échec ou ${notDone === 1 ? "refusée" : "refusées"}`;
+    },
     /** A turn stopped before its end (`turn.ended` interrupted). */
     interrupted: "Réponse arrêtée.",
     /** A turn that failed without saying why. */
@@ -72,6 +79,8 @@ export const conversation = {
     talk: "Parler",
     /** Held to speak, in push to talk. */
     hold: "Maintenir pour parler",
+    /** Shown when a click arrives without a held press, as from an accessibility tool. */
+    holdHint: "Pour parler, maintiens Espace, Entrée ou le bouton de la souris enfoncé.",
     /** Why the talk button is disabled. */
     muted: "Micro coupé",
     noDevice: "Aucun micro",
@@ -100,6 +109,16 @@ export const conversation = {
     updateInstalling: "Jarvis se met à jour : réessaie dans un instant.",
     /** Another refusal of `turn.submit` or `turn.interrupt`. */
     refused: "Jarvis n'a pas pu prendre la demande.",
+  },
+  /** Requests offered on the full screen at rest (JAR-544). */
+  suggestions: {
+    /** Names the row of suggestions for a screen reader. */
+    label: "Suggestions de demandes",
+    /** Connected accounts, named by the tool their server lists. */
+    accounts: {
+      list_events: { en: "What's on my calendar?", fr: "Qu'est-ce que j'ai de prévu ?" },
+      search_threads: { en: "Search my e-mails", fr: "Cherche dans mes e-mails" },
+    },
   },
   /**
    * Jarvis's own voice, by the keyboard entry and in the orb's menu: « le

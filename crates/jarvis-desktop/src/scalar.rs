@@ -26,7 +26,7 @@ pub(crate) fn to_volume(scalar: f32, muted: bool) -> Volume {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{Level, from_level, to_volume};
 
     #[test]
     fn every_level_is_read_back_as_it_was_set() {

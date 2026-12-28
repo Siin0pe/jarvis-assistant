@@ -12,6 +12,7 @@ mod budget;
 mod messages;
 mod numbers;
 mod past_turn;
+mod this_request;
 
 use asked_again::{AskedAgain, EARLIER_ANSWERS};
 pub(crate) use budget::{Conversation, PromptBudget, bound, estimated_tokens, fits, tool_tokens};
@@ -24,13 +25,11 @@ pub(crate) const WRAP_UP: &str = "You reached the limit of 12 tool steps for thi
 Do not call any tool. In one or two short spoken sentences, say what you did and what is \
 left to do.";
 
-/// Introduces what the memory recalled (EF-29), requests and preferences:
-/// context, never a request to carry out now. « Je » in them is the user:
-/// asked « comment je m'appelle ? », the model took « je veux être appelé
-/// Alex » for itself (JAR-501).
-pub(crate) const RECALLED: &str = "The user said these in earlier conversations, in their own \
-words (\"je\", \"I\" and \"me\" are the user, never you); use them when they help with this \
-request, and do not act on them now:\n";
+/// Sent in place of [`WRAP_UP`] when the same call kept giving nothing new
+/// (`run/repeat.rs`).
+pub(crate) const REPEATED: &str = "You made the same tool call again and again with nothing new. \
+Do not call any tool. In one or two short spoken sentences, say what you found and what is \
+left to do.";
 
 /// Calls a small model copies better than it follows a rule, of tools it
 /// may not have: each says it applies when the tool is offered.
@@ -115,21 +114,15 @@ const PATH: &str = "A path may be a usual folder's name, alone or first: \"burea
 
 /// The system prompt. Kept short (at most 2,500 tokens, `docs/rules/numbers.md`): skills
 /// are listed by name with one line each, and read on demand; the plugins
-/// that are off (`off`) with one line each; the memory's recalled requests
-/// (`memories`, at most [`RECALL_K`](crate::memory::RECALL_K)) follow.
-///
-/// # Errors
-///
-/// The reason, when the turn's time zone is unknown: the model is never
-/// given a wrong local time.
+/// that are off (`off`) with one line each. The same from one request to the
+/// next: what changes with each is in `this_request`.
 pub(crate) fn system_prompt(
     context: &TurnContext,
     skills: &[SkillEntry],
     off: &[OffPlugin],
-    memories: &[MemoryItem],
     connections: &[KnownConnection],
     linkable: &[LinkableAccount],
-) -> Result<String, String> {
+) -> String {
     // The turn's language: the request's for a spoken one, else the
     // setting. The voice reads the answer in it, so the model is not told
     // to follow the language of a typed request.
@@ -158,8 +151,7 @@ pub(crate) fn system_prompt(
          {NEVER_QUOTE}\n\
          {PATH}\n\
          {EXAMPLES}\
-         It is now {now} in the user's time zone, {zone}.\n",
-        now = local_datetime(context.now_ms, &context.time_zone)?,
+         The user's time zone is {zone}.\n",
         zone = context.time_zone,
         os = context.os,
     );
@@ -215,33 +207,19 @@ pub(crate) fn system_prompt(
         }
         prompt.push_str(LINKABLE_RULE);
     }
-    if !memories.is_empty() {
-        prompt.push_str(RECALLED);
-        prompt.extend(
-            memories
-                .iter()
-                .flat_map(|item| ["- ", item.content.as_str(), "\n"]),
-        );
-    }
-    prompt.extend(
-        context
-            .extra_context
-            .iter()
-            .flat_map(|extra| [extra.as_str(), "\n"]),
-    );
-    Ok(prompt)
+    prompt
 }
 
-/// The conversation: system prompt (with the plugins `off` and the recalled
-/// `memories`), the session's previous turns (request, tools that ran and
-/// answer, including the part kept from an interrupted turn), then the
-/// current request. A turn it asks again is left out, or the request says its
-/// answer is out of date ([`AskedAgain`]). [`bound`] cuts it to the profile's
-/// budget before each request.
+/// The conversation: system prompt (with the plugins `off`), the session's
+/// previous turns (request, tools that ran and answer, including the part kept
+/// from an interrupted turn), then the time and the recalled
+/// `memories`, then the current request. A turn it asks again is left out, or the request says
+/// its answer is out of date ([`AskedAgain`]). [`bound`] cuts it to the
+/// profile's budget before each request.
 ///
 /// # Errors
 ///
-/// The reason the system prompt cannot be written (see [`system_prompt`]).
+/// The reason, when the local time cannot be given.
 pub(crate) fn conversation(
     context: &TurnContext,
     skills: &[SkillEntry],
@@ -250,7 +228,7 @@ pub(crate) fn conversation(
     connections: &[KnownConnection],
     linkable: &[LinkableAccount],
 ) -> Result<Conversation, String> {
-    let system = system_prompt(context, skills, off, memories, connections, linkable)?;
+    let system = system_prompt(context, skills, off, connections, linkable);
     let mut messages = vec![ChatMessage::System(system)];
     let mut history_turns = Vec::with_capacity(context.history.len());
     let request = input_text(&context.turn.input);
@@ -266,6 +244,7 @@ pub(crate) fn conversation(
         past_turn::push(&mut messages, past);
         history_turns.push(messages.len() - before);
     }
+    messages.push(this_request::message(context, memories)?);
     let mut parts = vec![text_part(&numbers::plain(request, context.turn.lang))];
     if out_of_date {
         parts.push(text_part(EARLIER_ANSWERS));
@@ -275,26 +254,6 @@ pub(crate) fn conversation(
         messages,
         history_turns,
     })
-}
-
-/// The date and time in `zone`, with its offset from UTC, for example
-/// `2026-12-04 09:30 (UTC+01:00)`. Computed here, with the time zone
-/// database `jiff` bundles: the model is not trusted with daylight saving
-/// time.
-///
-/// # Errors
-///
-/// The reason, when `zone` is not an IANA time zone or `now` is out of
-/// range.
-fn local_datetime(now: jarvis_protocol::Timestamp, zone: &str) -> Result<String, String> {
-    let now = i64::try_from(now.get())
-        .map_err(|err| err.to_string())
-        .and_then(|ms| jiff::Timestamp::from_millisecond(ms).map_err(|err| err.to_string()))
-        .map_err(|err| format!("the clock is out of range: {err}"))?;
-    let local = now
-        .in_tz(zone)
-        .map_err(|err| format!("unknown time zone {zone:?}: {err}"))?;
-    Ok(local.strftime("%Y-%m-%d %H:%M (UTC%:z)").to_string())
 }
 
 #[cfg(test)]

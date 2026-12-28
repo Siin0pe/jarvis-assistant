@@ -8,7 +8,7 @@
 id = "jarvis.system"
 name = "Système"
 description = "Dit l'heure, fait un calcul, donne l'espace disque, l'état de la machine et des programmes ; ouvre une application ou un dossier ; règle le volume ; place, réduit et ferme les fenêtres."
-version = "0.1.0"
+version = "0.1.2"
 api = "1"
 defaultEnabled = true
 permissions = ["system_commands"]
@@ -16,7 +16,7 @@ permissions = ["system_commands"]
 [engine]
 mcp = [{ name = "system", bin = "jarvis-system" }]
 tools = [
-  { name = "system.time", label = { en = "Read the date and time", fr = "Lire la date et l'heure" }, access = "reads", summary = { en = "Read the date and time", fr = "Lire la date et l'heure" } },
+  { name = "system.time", label = { en = "Read the date and time", fr = "Lire la date et l'heure" }, access = "reads", suggestion = { en = "What time is it?", fr = "Quelle heure est-il ?" }, summary = { en = "Read the date and time", fr = "Lire la date et l'heure" } },
   { name = "system.calculate", label = { en = "Work out a calculation", fr = "Faire un calcul" }, access = "reads", summary = { en = "Work out {/expression}", fr = "Calculer {/expression}" } },
   { name = "system.duration", label = { en = "Work out a duration", fr = "Calculer une durée" }, access = "reads", summary = { en = "Time from {/start} to {/end}", fr = "Durée de {/start} à {/end}" } },
   { name = "system.when", label = { en = "Work out a time of day", fr = "Calculer une heure" }, access = "reads", summary = { en = "Work out a time from {/known}", fr = "Calculer une heure à partir de {/known}" } },
@@ -24,10 +24,10 @@ tools = [
   { name = "system.machine", label = { en = "Read the computer's state", fr = "Lire l'état de l'ordinateur" }, access = "reads", summary = { en = "Read the processor, memory and battery", fr = "Lire le processeur, la mémoire et la batterie" } },
   { name = "system.programs", label = { en = "List the open programs", fr = "Lister les programmes ouverts" }, access = "reads", untrustedOutput = true, summary = { en = "List the open programs", fr = "Lister les programmes ouverts" } },
   { name = "system.volume", label = { en = "Read the volume", fr = "Lire le volume" }, access = "reads", summary = { en = "Read the volume", fr = "Lire le volume" } },
-  { name = "system.set_volume", label = { en = "Set the volume", fr = "Régler le volume" }, summary = { en = "Set the volume to {/level} %", fr = "Régler le volume à {/level} %" } },
-  { name = "system.open_app", label = { en = "Open an application", fr = "Ouvrir une application" }, summary = { en = "Open {/name}", fr = "Ouvrir {/name}" } },
-  { name = "system.open_folder", label = { en = "Open a folder", fr = "Ouvrir un dossier" }, paths = ["/path"], summary = { en = "Open {/path}", fr = "Ouvrir {/path}" } },
-  { name = "system.place_window", ids = ["/id"], label = { en = "Place a window", fr = "Placer une fenêtre" }, summary = { en = "Place a window", fr = "Placer une fenêtre" } },
-  { name = "system.minimize_all", label = { en = "Minimize all windows", fr = "Réduire toutes les fenêtres" }, summary = { en = "Minimize all windows", fr = "Réduire toutes les fenêtres" } },
-  { name = "system.close_window", ids = ["/id"], confirm = "close_window", label = { en = "Close a window", fr = "Fermer une fenêtre" }, summary = { en = "Close a window", fr = "Fermer une fenêtre" } },
+  { name = "system.set_volume", label = { en = "Set the volume", fr = "Régler le volume" }, summary = { en = "Set the volume to {/level} %", fr = "Régler le volume à {/level} %" }, receipt = { en = "Volume set to {/level} %", fr = "Volume réglé à {/level} %" } },
+  { name = "system.open_app", label = { en = "Open an application", fr = "Ouvrir une application" }, summary = { en = "Open {/name}", fr = "Ouvrir {/name}" }, receipt = { en = "Opening asked for: {/name}", fr = "Ouverture demandée : {/name}" } },
+  { name = "system.open_folder", label = { en = "Open a folder", fr = "Ouvrir un dossier" }, paths = ["/path"], summary = { en = "Open {/path}", fr = "Ouvrir {/path}" }, receipt = { en = "Folder opened: {/path}", fr = "Dossier ouvert : {/path}" } },
+  { name = "system.place_window", ids = ["/id"], label = { en = "Place a window", fr = "Placer une fenêtre" }, summary = { en = "Place a window", fr = "Placer une fenêtre" }, receipt = { en = "Window placement asked for", fr = "Placement demandé" } },
+  { name = "system.minimize_all", label = { en = "Minimize all windows", fr = "Réduire toutes les fenêtres" }, summary = { en = "Minimize all windows", fr = "Réduire toutes les fenêtres" }, receipt = { en = "Minimizing the windows asked for", fr = "Réduction des fenêtres demandée" } },
+  { name = "system.close_window", ids = ["/id"], confirm = "close_window", label = { en = "Close a window", fr = "Fermer une fenêtre" }, summary = { en = "Close a window", fr = "Fermer une fenêtre" }, receipt = { en = "Closing asked for", fr = "Fermeture demandée" } },
 ]

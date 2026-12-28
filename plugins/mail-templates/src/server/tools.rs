@@ -90,7 +90,7 @@ pub(crate) fn list() -> Vec<Tool> {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{TemplatesTool, list};
 
     #[test]
     fn the_list_serves_every_tool_once_in_the_enum_s_order() {

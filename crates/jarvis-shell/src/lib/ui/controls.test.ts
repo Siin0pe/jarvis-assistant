@@ -27,6 +27,12 @@ describe("Switch", () => {
     input.click();
     expect(input.checked).toBe(false);
   });
+
+  it("marks a pending switch with aria-disabled and keeps it enabled", () => {
+    const input = find<HTMLInputElement>(render(Switch, { label: "Thème clair", pending: true }), "input");
+    expect(input.getAttribute("aria-disabled")).toBe("true");
+    expect(input.disabled).toBe(false);
+  });
 });
 
 describe("Checkbox", () => {
@@ -64,6 +70,14 @@ describe("RadioCard", () => {
     const chosen = find<HTMLInputElement>(render(RadioCard, { name: "m", value: "standard", group: "standard", title: "Standard" }), "input");
     const other = find<HTMLInputElement>(render(RadioCard, { name: "n", value: "light", group: "standard", title: "Léger" }), "input");
     expect([chosen.checked, other.checked]).toEqual([true, false]);
+  });
+
+  it("marks a pending card with aria-disabled and keeps it enabled", () => {
+    const root = render(RadioCard, { name: "model", value: "light", title: "Léger", pending: true });
+    const input = find<HTMLInputElement>(root, "input");
+    expect(input.getAttribute("aria-disabled")).toBe("true");
+    expect(input.disabled).toBe(false);
+    expect(root.querySelector("label")?.classList.contains("disabled")).toBe(true);
   });
 });
 

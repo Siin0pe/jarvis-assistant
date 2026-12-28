@@ -2,12 +2,11 @@
 //! server calls these on a blocking thread.
 
 use std::fs;
-use std::io::{self, Write as _};
+use std::io;
 use std::path::Path;
 
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
-use tempfile::NamedTempFile;
 
 use super::Cards;
 use super::card::Card;
@@ -107,7 +106,7 @@ impl Cards {
     }
 
     /// Writes the record, crash safe: a temporary file in the same folder,
-    /// synced, then renamed into place, as `jarvis.reminders` writes its file.
+    /// synced, then renamed into place.
     ///
     /// # Errors
     ///
@@ -119,31 +118,14 @@ impl Cards {
             path: shown.clone(),
             source,
         };
-        fs::create_dir_all(folder).map_err(failed)?;
         let file = File {
             version: VERSION,
             cards: self.cards.iter().map(StoredCard::from).collect(),
         };
-        let mut temporary = NamedTempFile::new_in(folder).map_err(failed)?;
-        serde_json::to_writer_pretty(&mut temporary, &file)
-            .map_err(|error| failed(io::Error::other(error)))?;
-        temporary.write_all(b"\n").map_err(failed)?;
-        temporary.as_file().sync_all().map_err(failed)?;
-        // `keep` then `std::fs::rename`, for the reasons `jarvis.reminders`'
-        // store gives: `persist` is refused on Windows while the file is read,
-        // and `keep` clears the temporary attribute first.
-        let kept = temporary
-            .into_temp_path()
-            .keep()
-            .map_err(|error| failed(error.error))?;
-        if let Err(source) = fs::rename(&kept, &path) {
-            if let Err(cleanup) = fs::remove_file(&kept) {
-                // A leftover temporary file is harmless: the next load reads
-                // `cards.json` only. The rename's error is the one to report.
-                drop(cleanup);
-            }
-            return Err(failed(source));
-        }
+        let mut bytes =
+            serde_json::to_vec_pretty(&file).map_err(|error| failed(io::Error::other(error)))?;
+        bytes.push(b'\n');
+        jarvis_plugin_kit::write_atomic(&path, &bytes).map_err(failed)?;
         Ok(())
     }
 }

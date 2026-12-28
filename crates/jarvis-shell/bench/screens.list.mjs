@@ -363,6 +363,14 @@ export default [
     tickets: ["JAR-143"],
   },
   {
+    name: "fullscreen-receipt",
+    title: "Plein écran : le reçu d'une action, sous la réponse (?demo=fullscreen&fixture=permission_ask)",
+    demo: "fullscreen",
+    query: { fixture: "permission_ask" },
+    t: 20000,
+    tickets: ["JAR-518"],
+  },
+  {
     name: "fullscreen-long-answer",
     title: "Plein écran : une longue réponse défile, Markdown en texte simple (?demo=fullscreen&fixture=long_answer)",
     demo: "fullscreen",
@@ -403,6 +411,14 @@ export default [
     tickets: ["JAR-143"],
   },
   {
+    name: "fullscreen-minimal",
+    title: "Plein écran : la vue épurée, l'orbe, la demande et la réponse (?demo=fullscreen&fixture=answer_stream&minimal=1)",
+    demo: "fullscreen",
+    query: { fixture: "answer_stream", minimal: "1" },
+    t: 3030,
+    tickets: ["JAR-545"],
+  },
+  {
     name: "fullscreen-failed",
     title: "Plein écran : un tour en échec (?demo=fullscreen&fixture=failed_turn)",
     demo: "fullscreen",
@@ -410,6 +426,23 @@ export default [
     t: 1500,
     mockup: { board: "01-plein-ecran.png", x: 0, y: 560, width: 1223, height: 204 },
     tickets: ["JAR-143"],
+  },
+  {
+    name: "fullscreen-suggestions",
+    title: "Plein écran : suggestions de demandes sous la réponse au repos (?demo=edges&fixture=long_answer&accounts=1)",
+    demo: "edges",
+    query: { fixture: "long_answer", accounts: "1" },
+    t: 6000,
+    tickets: ["JAR-544"],
+  },
+  {
+    name: "fullscreen-suggestions-960",
+    title: "Plein écran 960 × 600 : suggestions sous la plus longue réponse, sans recouvrir le pied (?demo=edges&fixture=long_answer&accounts=1)",
+    demo: "edges",
+    query: { fixture: "long_answer", accounts: "1" },
+    t: 6000,
+    viewport: { width: 960, height: 600 },
+    tickets: ["JAR-544"],
   },
   {
     // The web search runs; the bar holds the three plugins with a window, so

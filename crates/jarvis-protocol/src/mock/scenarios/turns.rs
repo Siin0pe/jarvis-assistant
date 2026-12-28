@@ -98,7 +98,7 @@ pub fn permission_ask() -> Vec<EventEnvelope> {
             folder: None,
             always: AlwaysOffer::Tool,
         }],
-        announcement: "Je vais supprimer brouillon.docx, d'accord ?".into(),
+        announcement: "Je vais supprimer brouillon.docx, je le fais ?".into(),
         untrusted_sources: Vec::new(),
     };
     let request = PermissionRequest::new(plan.clone());
@@ -142,7 +142,9 @@ pub fn permission_ask() -> Vec<EventEnvelope> {
                         arguments: json!({ "path": "C:\\Users\\me\\Documents\\brouillon.docx" }),
                         label: "Restaurer brouillon.docx".into(),
                     }),
+                    receipt: Some("Supprimé : brouillon.docx".into()),
                     awaits: None,
+                    answer: None,
                 },
                 duration_ms: None,
             },

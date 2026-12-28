@@ -46,7 +46,7 @@ pub struct TurnContext {
     pub turn: Turn,
     /// The active model profile (`baseUrl`, model, context size), EF-12.
     pub profile: ModelProfile,
-    /// Context added to the system prompt by the core for this turn only
+    /// Context the core gives the model with this request only
     /// (« plus court » asks to shorten the last answer), read-only.
     /// Plugins' `turn.before` context is planned (ADR-0062).
     pub extra_context: Vec<String>,
@@ -103,7 +103,13 @@ pub enum EngineEvent {
     /// An allowed call starts whose tool is slow (its manifest's `slow`):
     /// the sentence that says the wait, in the turn's language, said by
     /// the core in place of the spoken wait announcement (ADR-0108).
-    ToolSlow(String),
+    ToolSlow {
+        /// The slow call, so its [`EngineEvent::ToolResult`] closes its own
+        /// wait notice even when adjacent reads run together.
+        call_id: ToolCallId,
+        /// The sentence that says the wait, in the turn's language.
+        text: String,
+    },
     /// An allowed call waits for the user outside Jarvis, a sign-in in the
     /// browser: the sentence that says so, in the turn's language, shown
     /// until the call's result (ADR-0134).
@@ -307,10 +313,22 @@ pub trait VoiceLink: Send + Sync {
     /// No more sentences for `turn_id`: the core calls it once after a
     /// turn's last [`speak`](Self::speak). The voice sends `tts.ended` after
     /// the turn's last sound, or `tts.silent` when the turn ended without
-    /// making any sound, or had sounded before another turn did.
+    /// making any sound, or had sounded before another turn did. A turn
+    /// without a sound ends the one that sounds first, whose `tts.ended`
+    /// comes ahead of the `tts.silent`; that turn may go on, and end again.
     async fn end_turn(&self, turn_id: TurnId);
     /// Stops speech within 100 ms and empties the queue (`tts.stop`).
     async fn stop(&self);
+    /// Stops speech within 100 ms, empties the queue, and keeps `turn_id`
+    /// silent until its [`end_turn`](Self::end_turn), even when its very
+    /// first sentence has not reached the voice yet.
+    async fn stop_turn(&self, turn_id: TurnId);
+    /// The task of `turn_id`, silenced by [`stop_turn`](Self::stop_turn),
+    /// sends nothing more. Another turn may be speaking, and its speech goes
+    /// on: an [`end_turn`](Self::end_turn) would end it.
+    async fn release_turn(&self, turn_id: TurnId) {
+        self.end_turn(turn_id).await;
+    }
     /// Changes how the microphone is used.
     async fn set_mode(&self, mode: VoiceMode) -> Result<(), VoiceError>;
     /// Moves the chain between wake-word only (`Idle`, `Paused`) and

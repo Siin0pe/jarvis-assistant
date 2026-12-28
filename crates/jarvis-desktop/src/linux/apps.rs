@@ -91,7 +91,7 @@ mod tests {
     use std::fs;
     use std::path::Path;
 
-    use super::*;
+    use super::Menu;
 
     fn write(folder: &Path, file: &str, lines: &str) {
         fs::create_dir_all(folder).expect("created");

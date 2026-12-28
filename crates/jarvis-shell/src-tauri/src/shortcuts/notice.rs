@@ -41,8 +41,8 @@ pub(super) fn not_recorded(lang: Lang, keys: &str) -> String {
 }
 
 /// Keys as the settings hold them (`Control+Shift+KeyS`), each as the
-/// keyboard shows it (`Ctrl + Maj + S`), as the HUD writes them
-/// (`texts.keys` of the HUD).
+/// keyboard shows it (`Ctrl + Maj + S`). The HUD has its own, longer list
+/// (`keyLabels`, `src/lib/keys.ts`).
 fn shown(lang: Lang, keys: &str) -> String {
     keys.split('+')
         .map(|key| key_name(lang, key.trim()))
@@ -65,7 +65,7 @@ fn key_name(lang: Lang, key: &str) -> String {
     }
 }
 
-/// The Super key as each system names it, as the HUD's `superKey` does.
+/// The Super key as each system names it, as the HUD's `SUPER_KEY_NAMES` does.
 fn super_key() -> &'static str {
     match std::env::consts::OS {
         "windows" => "Win",

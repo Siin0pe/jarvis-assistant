@@ -60,20 +60,6 @@ pub(super) async fn say_not_done(
     emit(events, cancel, EngineEvent::TextDelta(delta)).await
 }
 
-/// Says a figure that changes could not be checked, in the turn's language:
-/// the model gave one from memory (JAR-507).
-pub(super) async fn say_not_checked(
-    lang: Lang,
-    cancel: &CancellationToken,
-    events: &mpsc::Sender<EngineEvent>,
-) -> Result<(), Stop> {
-    let text = match lang {
-        Lang::Fr => "Je n'ai pas pu vérifier, alors je préfère ne pas te donner de chiffre.",
-        Lang::En => "I couldn't check, so I'd rather not give you a figure.",
-    };
-    emit(events, cancel, EngineEvent::TextDelta(text.to_owned())).await
-}
-
 /// Says the user's answer was not taken (`pending.rs`): `reminder`, on its
 /// own line when the answer said something.
 pub(super) async fn say_reminder(
@@ -101,6 +87,35 @@ pub(super) async fn say_refused(
         Lang::En => "Okay, I won't do it.",
     };
     emit(events, cancel, EngineEvent::TextDelta(text.to_owned())).await
+}
+
+/// Ends the turn after an answer cut by its length limit: on the plugins'
+/// `words` when some wait, as the cut text was not said.
+pub(super) async fn after_cut(
+    words: Option<String>,
+    said: bool,
+    lang: Lang,
+    cancel: &CancellationToken,
+    events: &mpsc::Sender<EngineEvent>,
+) -> Result<(), Stop> {
+    match words {
+        Some(words) => say_words(words, said, cancel, events).await,
+        None => say_cut(lang, cancel, events).await,
+    }
+}
+
+/// Ends the turn on the plugins' `words`, unless they were already `said`
+/// (ADR-0166).
+pub(super) async fn say_words(
+    words: String,
+    said: bool,
+    cancel: &CancellationToken,
+    events: &mpsc::Sender<EngineEvent>,
+) -> Result<(), Stop> {
+    if said {
+        return Ok(());
+    }
+    emit(events, cancel, EngineEvent::TextDelta(words)).await
 }
 
 /// Ends a turn after `listen.pause` or `turn.stop`, without asking the

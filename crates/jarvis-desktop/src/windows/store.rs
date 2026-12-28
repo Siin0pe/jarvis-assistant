@@ -157,7 +157,10 @@ pub(super) fn start(id: &str) -> Result<(), DesktopError> {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{
+        Apartment, COINIT_APARTMENTTHREADED, PACKAGE_MARK, Path, apps, id_of, id_of_process,
+        menu_name, name_of_id,
+    };
 
     #[test]
     fn only_an_application_with_no_file_has_an_id() {

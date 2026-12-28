@@ -1,0 +1,85 @@
+//! The files server as the core starts it: a real child process over stdio.
+
+use std::time::Duration;
+
+use jarvis_plugins::StdioLauncher;
+use jarvis_protocol::{
+    Lang, McpLauncher, McpServerSpec, PluginId, ToolCall, ToolCallId, ToolContent, TurnId,
+};
+use serde_json::{Value, json};
+use tokio::sync::mpsc;
+use tokio::time::timeout;
+use tokio_util::sync::CancellationToken;
+
+/// Long enough for a loaded runner, far below the test's 30 s limit.
+const WAIT: Duration = Duration::from_secs(10);
+
+#[tokio::test]
+async fn a_file_written_through_the_server_is_read_back_and_journaled() {
+    let (sender, _notices) = mpsc::channel(8);
+    // The plugin's journal goes to a data folder of the test's own.
+    let data = tempfile::tempdir().expect("a data folder");
+    let server = McpServerSpec {
+        name: "files".to_owned(),
+        command: env!("CARGO_BIN_EXE_jarvis-files").to_owned(),
+        args: Vec::new(),
+        env: vec![(
+            "JARVIS_DATA_DIR".to_owned(),
+            data.path().to_string_lossy().into_owned(),
+        )],
+    };
+    let plugin = PluginId::new("jarvis.files");
+    let session = timeout(WAIT, StdioLauncher.start(&plugin, &server, sender))
+        .await
+        .expect("the start took too long")
+        .expect("the files server starts");
+    let dir = tempfile::tempdir().expect("a folder");
+    let path = dir.path().join("note.txt").to_string_lossy().into_owned();
+    let call = |tool: &str, arguments: Value| ToolCall {
+        id: ToolCallId::new(format!("call-{tool}")),
+        plugin_id: plugin.clone(),
+        tool: tool.to_owned(),
+        arguments,
+        decision: None,
+        summary: None,
+        label: None,
+    };
+    let turn = TurnId::new("t-23");
+    let write = call("files.write", json!({ "path": path, "content": "hello" }));
+    let read = call("files.read", json!({ "path": path }));
+    for one in [&write, &read] {
+        let result = timeout(
+            WAIT,
+            session.call(&turn, Lang::Fr, one, CancellationToken::new()),
+        )
+        .await
+        .expect("the call took too long");
+        let Some(ToolContent::Text { text }) = result.content.first() else {
+            panic!("no text in {result:?}");
+        };
+        assert!(text.contains("hello"), "{text}");
+    }
+    // The write is in the journal, its path and its kind, never its text.
+    let recent = call("files.recent", json!({}));
+    let result = timeout(
+        WAIT,
+        session.call(&turn, Lang::Fr, &recent, CancellationToken::new()),
+    )
+    .await
+    .expect("the call took too long");
+    let Some(ToolContent::Text { text }) = result.content.first() else {
+        panic!("no text in {result:?}");
+    };
+    let journal: Value = serde_json::from_str(text).expect("the journal as JSON");
+    assert_eq!(journal["changes"][0]["action"], "write", "{text}");
+    assert_eq!(journal["changes"][0]["path"], path.as_str(), "{text}");
+    assert!(!text.contains("hello"), "{text}");
+    let stored = data
+        .path()
+        .join("plugin-data/jarvis.files/files-journal.json");
+    let stored = std::fs::read_to_string(&stored).expect("the journal's file");
+    assert!(
+        stored.contains("note.txt") && !stored.contains("hello"),
+        "{stored}"
+    );
+}

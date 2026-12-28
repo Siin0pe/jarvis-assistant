@@ -83,7 +83,7 @@ impl Orchestrator {
         // A later change may have turned the voice back on since this one:
         // the value in force decides, never the one this change carried.
         if current.voice_output && !self.voice_output() {
-            self.voice.stop().await;
+            self.cut_voice().await;
         }
         let configure = async {
             // The settings in use now, not `applied`: a later change may
@@ -328,9 +328,15 @@ mod tests {
             SpokenAnswer::NoCard
         }
 
+        fn confirm_step(&self, _: &TurnId, _: crate::StepVerb, _: &[PlanId]) -> SpokenAnswer {
+            SpokenAnswer::NoCard
+        }
+
         fn pending(&self) -> Vec<PermissionRequest> {
             Vec::new()
         }
+
+        fn close_turn(&self, _turn_id: &TurnId) {}
     }
 
     /// A clock stopped at one instant.
@@ -400,6 +406,20 @@ mod tests {
             !orchestrator.listen.hears_requests(),
             "the window kept the 8 s default: the change's delays were not installed"
         );
+    }
+
+    #[tokio::test]
+    async fn a_settings_update_publishes_the_new_language_on_the_bus() {
+        let orchestrator = orchestrator();
+        let settings = CoreSettings {
+            language: Lang::En,
+            ..orchestrator.settings()
+        };
+        assert_eq!(
+            orchestrator.update_settings(settings).await,
+            CommandOutcome::Accepted
+        );
+        assert_eq!(orchestrator.bus.language(), Lang::En);
     }
 
     #[test]

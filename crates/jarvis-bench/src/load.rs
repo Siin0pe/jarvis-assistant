@@ -284,7 +284,9 @@ fn stress_ng_command(workers: u32, nice: u32) -> (&'static str, Vec<String>) {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    #[cfg(unix)]
+    use super::Duration;
+    use super::{BackgroundLoad, Load, LoadError, OsStr, stress_ng_command};
 
     #[test]
     fn labels_and_descriptions() {

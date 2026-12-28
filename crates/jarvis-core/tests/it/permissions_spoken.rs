@@ -14,14 +14,14 @@ use crate::support::permissions as support;
 
 use std::sync::Arc;
 
-use fakes::{calls, context, run, says, text_of};
+use fakes::{calls, context, refused_by_user, run, says};
 use jarvis_core::{Cards, SpokenAnswer};
-use jarvis_protocol::{TurnId, UserDecision};
+use jarvis_protocol::{EngineEvent, TurnId, UserDecision};
 use support::{next_card, ran, settings, setup};
 
 /// Runs « supprime a.txt » until its card opens, answers it by voice with
 /// `decision`, and returns what ran.
-async fn answered(decision: UserDecision) -> (Vec<String>, support::Setup) {
+async fn answered(decision: UserDecision) -> (Vec<String>, Vec<EngineEvent>) {
     let mut s = setup(
         vec![
             calls(&[("files.delete", r#"{"path":"/link/a.txt"}"#)]),
@@ -47,28 +47,27 @@ async fn answered(decision: UserDecision) -> (Vec<String>, support::Setup) {
         s.gate.decide_open(&turn_id, decision, &[]),
         SpokenAnswer::Decided
     );
-    turn.await.unwrap();
+    let events = turn.await.unwrap();
     // The card is closed: a second answer finds none.
     assert_eq!(
         s.gate.decide_open(&turn_id, decision, &[]),
         SpokenAnswer::NoCard
     );
-    (ran(&s.tools), s)
+    (ran(&s.tools), events)
 }
 
 #[tokio::test]
 async fn oui_runs_the_calls_the_card_showed() {
-    let (ran, _s) = answered(UserDecision::AllowOnce).await;
+    let (ran, _events) = answered(UserDecision::AllowOnce).await;
     // What was validated is what ran: the canonical path.
     assert_eq!(ran, ["/real/a.txt"]);
 }
 
 #[tokio::test]
 async fn non_runs_nothing() {
-    let (ran, s) = answered(UserDecision::Deny).await;
+    let (ran, events) = answered(UserDecision::Deny).await;
     assert_eq!(ran, Vec::<String>::new());
-    let result = text_of(s.model.requests()[1].messages.last().unwrap());
-    assert!(result.contains("the user refused"), "{result}");
+    assert!(refused_by_user(&events), "{events:?}");
 }
 
 #[tokio::test]

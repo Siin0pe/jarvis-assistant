@@ -1,6 +1,6 @@
 # ADR-0080: Jarvis wakes on his name in Nemotron's transcript
 
-- Status: Accepted; the greedy search of point 5 and the half-heard spellings of point 2 superseded by [ADR-0094](ADR-0094-name-boosted-and-heard.md): a beam search with « Jarvis » as hotwords, and the name heard with another first sound where a call stands
+- Status: Accepted; the greedy search of point 5 and the half-heard spellings of point 2 superseded by [ADR-0094](ADR-0094-name-boosted-and-heard.md): a beam search with « Jarvis » as hotwords, and the name heard with another first sound where a call stands; the call rule's words and punctuation of point 2 amended by [ADR-0172](ADR-0172-call-rule-by-punctuation.md); the half-heard spellings removed by [ADR-0174](ADR-0174-remove-half-heard-name-lists.md)
 - Date: 2026-12-12
 - Tickets: JAR-91
 - Supersedes: [ADR-0037](ADR-0037-wake-word-feature-models-rebuilt.md) and [ADR-0040](ADR-0040-ort-release-candidate-for-the-wake-word.md); changes point 1 of [ADR-0034](ADR-0034-voice-models.md) (Nemotron's threads)

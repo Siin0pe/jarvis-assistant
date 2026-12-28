@@ -51,6 +51,8 @@ fn turn(plugin: &str, tool: &str, outcome: ToolOutcome, awaits: Option<Awaits>) 
             outcome,
             undo: None,
             awaits,
+            receipt: None,
+            answer: None,
         }],
         latency: None,
         started_at_ms: Timestamp::new(0),

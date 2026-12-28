@@ -302,7 +302,7 @@ pub(crate) fn word_ends(utterance: &Utterance, lengths: &[usize]) -> Vec<f64> {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{CorpusError, Lang, REFERENCE_FILE, Utterance, load, reference_words, wav};
     use crate::wav::SAMPLE_RATE;
 
     fn utterance(audio: &str, start: f64, end: f64, text: &str) -> Utterance {

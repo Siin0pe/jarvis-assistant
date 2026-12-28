@@ -3,7 +3,7 @@
 //! call holds, taken from its arguments and never from what the model said
 //! of them. The user reads a mail whole before it leaves.
 
-use jarvis_protocol::{CONNECTION_OWNER_PREFIX, Lang, PermissionReason, PlannedCall};
+use jarvis_protocol::{CONNECTION_OWNER_PREFIX, Lang, PermissionReason, PlannedCall, ToolCall};
 use serde_json::{Map, Value};
 
 /// The arguments shown first: the recipients, then the subject.
@@ -37,8 +37,29 @@ pub(super) fn word(calls: &mut [PlannedCall], said: &mut [String], lang: Lang) {
     }
 }
 
+/// The mail `call` sends and to whom, as its card's title, for its receipt
+/// (ADR-0132); `None` without a recipient.
+pub(super) fn mail_of(call: &ToolCall, lang: Lang) -> Option<String> {
+    mail(&call.tool, call.arguments.as_object()?, lang)
+}
+
+/// Who gets the mail `call` sends, copies included; `None` without a
+/// recipient.
+pub(super) fn recipients_of(call: &ToolCall) -> Option<String> {
+    recipients(call.arguments.as_object()?)
+}
+
 /// What the call does, on one line.
 fn title(tool: &str, arguments: &Map<String, Value>, lang: Lang) -> String {
+    // Another service's tool, whose recipient has another name.
+    mail(tool, arguments, lang).unwrap_or_else(|| match lang {
+        Lang::Fr => format!("Utiliser « {tool} » en ligne"),
+        Lang::En => format!("Use “{tool}” online"),
+    })
+}
+
+/// The recipients, the copies and the hidden copies; `None` without any.
+fn recipients(arguments: &Map<String, Value>) -> Option<String> {
     let to = ["to", "cc", "bcc"]
         .iter()
         .filter_map(|&name| arguments.get(name))
@@ -46,16 +67,19 @@ fn title(tool: &str, arguments: &Map<String, Value>, lang: Lang) -> String {
         .filter(|people| !people.is_empty())
         .collect::<Vec<_>>()
         .join(", ");
+    (!to.is_empty()).then_some(to)
+}
+
+/// The mail the call sends, and to whom; `None` without a recipient.
+fn mail(tool: &str, arguments: &Map<String, Value>, lang: Lang) -> Option<String> {
+    let to = recipients(arguments)?;
     let forwards = tool.to_lowercase().contains("forward");
-    match (to.is_empty(), forwards, lang) {
-        (false, false, Lang::Fr) => format!("Envoyer un mail à {to}"),
-        (false, false, Lang::En) => format!("Send an email to {to}"),
-        (false, true, Lang::Fr) => format!("Transférer un mail à {to}"),
-        (false, true, Lang::En) => format!("Forward an email to {to}"),
-        // Another service's tool, whose recipient has another name.
-        (true, _, Lang::Fr) => format!("Utiliser « {tool} » en ligne"),
-        (true, _, Lang::En) => format!("Use “{tool}” online"),
-    }
+    Some(match (forwards, lang) {
+        (false, Lang::Fr) => format!("Envoyer un mail à {to}"),
+        (false, Lang::En) => format!("Send an email to {to}"),
+        (true, Lang::Fr) => format!("Transférer un mail à {to}"),
+        (true, Lang::En) => format!("Forward an email to {to}"),
+    })
 }
 
 /// Every argument, each on its line; the text of a mail last, after an
@@ -111,7 +135,7 @@ fn shown(value: &Value) -> String {
 
 #[cfg(test)]
 mod tests {
-    use jarvis_protocol::{AlwaysOffer, Decision, PluginId, ToolCall, ToolCallId};
+    use jarvis_protocol::{AlwaysOffer, Decision, PluginId, ToolCallId};
     use serde_json::json;
 
     use super::*;

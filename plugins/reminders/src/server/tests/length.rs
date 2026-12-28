@@ -1,6 +1,6 @@
 //! A length of time said in everyday words, read or refused.
 
-use super::*;
+use super::{afternoon, said};
 
 /// « Une dizaine de minutes » rang twenty minutes later, the date of the
 /// model: a length that nobody read was kept with it (JAR-526).
@@ -46,7 +46,7 @@ async fn a_length_said_in_everyday_words_is_the_one_kept() {
         for text in ["Minuteur", "les pâtes"] {
             let (refused, told) = said(&server, [day, time, text, MODELS_OWN]).await;
             assert!(!refused, "{time}: {told}");
-            let first = format!("next 2026-12-24 {rings}");
+            let first = format!("rings today, 2026-12-24 {rings}");
             assert!(told.contains(&first), "{time}, {text}: {told}");
         }
     }

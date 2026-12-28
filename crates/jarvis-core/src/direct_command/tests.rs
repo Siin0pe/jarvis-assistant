@@ -10,6 +10,9 @@ use DirectCommand::{
     Shorter, UnmuteVoice, Yes,
 };
 
+mod card;
+mod refusal;
+
 #[test]
 fn recognizes_each_family_as_a_transcript_writes_it() {
     for (text, command) in [
@@ -180,7 +183,6 @@ fn a_phrase_close_to_a_command_goes_to_the_model() {
         "Non, l'autre fichier.",
         "Yes please send it to Paul.",
         "No idea.",
-        "Oui oui.",
         "Stop, stop, et cherche-moi la météo.",
         "Stop merci.",
         "Stop, au revoir.",
@@ -264,10 +266,13 @@ fn interrupt_phrase() -> impl Strategy<Value = String> {
 fn phrase_of(
     wanted: impl Fn(DirectCommand) -> bool,
 ) -> impl Strategy<Value = (String, DirectCommand)> {
-    let phrases: Vec<_> = PHRASES
+    let stops = STOP_PHRASES.iter().map(|(phrase, _)| (*phrase, Interrupt));
+    let others = PHRASES
         .iter()
-        .filter(|(command, _)| wanted(*command))
-        .flat_map(|(command, phrases)| phrases.iter().map(|phrase| (*phrase, *command)))
+        .flat_map(|(command, phrases)| phrases.iter().map(|phrase| (*phrase, *command)));
+    let phrases: Vec<_> = stops
+        .chain(others)
+        .filter(|(_, command)| wanted(*command))
         .collect();
     (
         select(phrases),
@@ -311,10 +316,13 @@ fn name() -> impl Strategy<Value = String> {
 fn other_word() -> impl Strategy<Value = String> {
     "[a-zA-Zéàç]{1,8}".prop_filter("not part of a command", |word| {
         let word = words(word).concat();
+        let said_with = (YES_COMPANIONS.iter().chain(&*NO_COMPANIONS))
+            .chain(step_verb::PHRASES.iter().flat_map(|verb| &verb.beside));
         !is_spoken_name(&word)
-            && !SPLIT_PHRASES
-                .iter()
-                .any(|(phrase, _)| phrase.contains(&word))
+            && !HESITATIONS.contains(&word.as_str())
+            && !(SPLIT_PHRASES.iter().map(|(phrase, _)| phrase))
+                .chain(said_with)
+                .any(|phrase| phrase.contains(&word))
     })
 }
 

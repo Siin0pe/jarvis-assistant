@@ -6,8 +6,8 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use jarvis_protocol::{
-    CommandError, Connection, ConnectionId, ConnectionState, ConnectionStore, Event, Lang,
-    McpConnector, ServerHost,
+    CommandError, Connection, ConnectionId, ConnectionState, ConnectionStore, Event, McpConnector,
+    ServerHost,
 };
 use parking_lot::Mutex;
 use tokio::sync::watch;
@@ -52,7 +52,6 @@ pub(crate) struct Inner {
     pub(super) servers: Arc<dyn ServerHost>,
     pub(super) store: Arc<dyn ConnectionStore>,
     pub(super) bus: EventBus,
-    pub(super) language: Lang,
     pub(super) entries: Mutex<BTreeMap<ConnectionId, Entry>>,
     /// One change at a time: a connect racing a remove of the same
     /// connection would leave a server without its record.

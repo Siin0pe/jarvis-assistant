@@ -81,6 +81,10 @@ llama-server.
   again; a follow-up on a template just made must change it, not add one.
   `NOTE=<text>` appends a line to each result of a tool that changes
   something, to compare wordings.
+- `joined-bench.mjs <base-url> [runs] [prompt-file]`: a request that goes on
+  after a pause (JAR-423): cut in its middle, taken back (« non, plutôt… »)
+  or followed by another sentence, its rest joined to it or replacing it.
+  The figures are in `docs/research/stt-bench.md`.
 - `why.mjs <base-url>`: replays failing requests with thinking on and prints
   the model's reasoning.
 - Diagnosis, the tools that found the line of the prompt that kept the
@@ -94,6 +98,16 @@ llama-server.
   run, whose figures are in ADR-0087.
 - `prompt.txt`: the system prompt measured. The core's prompt is in
   `crates/jarvis-core/src/agent/prompt.rs`: keep the two in step.
+- `this-request.mjs`: the current request, after what the core tells of it, the
+  time first (`agent/prompt/this_request.rs`), kept in step the same way.
+  Where the time goes, on the 214 requests (JAR-637, 2026-12-26):
+
+  | The time | Right |
+  |---|---|
+  | in the system prompt | 400 of 428 (93 %) |
+  | in the user's message, after their words | 382 of 428 (89 %) |
+  | in a tool result before the request | 191 of 214 (89 %) |
+  | in a message of the assistant before the request (kept) | 391 of 428 (91 %) |
 
 Start llama-server with the app's arguments, for example:
 

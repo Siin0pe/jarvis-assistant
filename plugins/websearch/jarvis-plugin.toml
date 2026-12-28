@@ -5,7 +5,7 @@
 id = "jarvis.websearch"
 name = "Recherche web"
 description = "Cherche sur le web et lit une page pour en citer les sources."
-version = "0.1.0"
+version = "0.1.3"
 api = "1"
 icon = "search"
 defaultEnabled = true
@@ -14,7 +14,7 @@ permissions = ["network"]
 [engine]
 mcp = [{ name = "websearch", bin = "jarvis-websearch" }]
 tools = [
-  { name = "websearch.search", label = { en = "Search the web", fr = "Chercher sur le web" }, access = "reads", untrustedOutput = true, summary = { en = 'Search the web for "{/query}"', fr = "Chercher « {/query} » sur le web" } },
+  { name = "websearch.search", label = { en = "Search the web", fr = "Chercher sur le web" }, access = "reads", suggestion = { en = "Search the latest news", fr = "Cherche les dernières nouvelles" }, untrustedOutput = true, summary = { en = 'Search the web for "{/query}"', fr = "Chercher « {/query} » sur le web" } },
   { name = "websearch.read", label = { en = "Read a web page", fr = "Lire une page web" }, access = "reads", untrustedOutput = true, summary = { en = "Read {/url}", fr = "Lire {/url}" } },
   { name = "websearch.query_api", label = { en = "Get live figures", fr = "Lire des données en direct" }, access = "reads", untrustedOutput = true, liveData = true, summary = { en = "Ask {/url}", fr = "Demander à {/url}" } },
 ]

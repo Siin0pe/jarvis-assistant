@@ -11,7 +11,12 @@
   // pile up at the top right, with their buttons, and a downloaded update's
   // with them; while it waits, the gear leads to « Mises à jour ». Beside the
   // keyboard entry, a button cuts Jarvis's voice and restores it.
-  import { onDestroy, type Snippet, untrack } from "svelte";
+  // The minimal view (`display.minimalView`, Ctrl+E) keeps the orb, the
+  // request and the answer, with what asks for the user: the card, the
+  // messages, the model's state, a microphone that is cut, missing or failed.
+  // The functions' windows and the recent exchanges are hidden, never
+  // unmounted, and the answer and the draft stay as they are: nothing is lost.
+  import { onDestroy, tick, type Snippet, untrack } from "svelte";
   import Approval from "../approval/Approval.svelte";
   import { send as coreSend, type Send } from "../bridge/send";
   import type { Clock } from "../clock";
@@ -40,19 +45,25 @@
   import VoiceOutput from "../fullscreen/edges/VoiceOutput.svelte";
   import { machineClock } from "../fullscreen/edges/clock";
   import { activeFunction, functionEntries, loadPlugins, unlisted, windowed } from "../fullscreen/edges/functions";
+  import Suggestions from "../fullscreen/Suggestions.svelte";
+  import { suggestionsFor } from "../fullscreen/suggestions";
   import FunctionWindow from "../function-window/FunctionWindow.svelte";
   import { besideIcon, fit, inside, type Point, WindowPlaces } from "../function-window/place";
   import NoticeStack from "../notices/NoticeStack.svelte";
   import { noticeVersion, readyVersion, storedClosedVersion } from "../notices/update";
   import { currentKeySystem } from "../platform";
-  import { keyHints, startsPushToTalk } from "../fullscreen/keys";
+  import { keyHints, startsPushToTalk, togglesMinimalView } from "../fullscreen/keys";
   import { pushToTalk } from "../fullscreen/microphone/hold";
   import Microphone from "../fullscreen/microphone/Microphone.svelte";
   import type { Navigator } from "../nav/navigator.svelte";
   import { DEFAULT_SECTION } from "../nav/screen";
+  import type { ConnectionInfo } from "../protocol/ConnectionInfo";
   import type { EventEnvelope } from "../protocol/EventEnvelope";
+  import type { PermissionSettings } from "../protocol/PermissionSettings";
   import type { PluginId } from "../protocol/PluginId";
   import type { PluginInfo } from "../protocol/PluginInfo";
+  import { current } from "../settings/connections";
+  import { DisplayChoice } from "../settings/display.svelte";
   import { isRunning } from "../stores/hud";
   import type { HudStore } from "../stores/hud.svelte";
   import { processorName } from "./journey/machine";
@@ -117,6 +128,37 @@
     if (event.key === " ") hold.release();
   }
 
+  const display = new DisplayChoice(
+    (command) => (send ?? coreSend)(command),
+    () => store?.state.settings ?? null,
+  );
+  const minimal = $derived(display.shown?.minimalView === true);
+  /** The minimal view shows the microphone only when nobody would hear. */
+  const micShown = $derived(
+    !minimal || voiceMode === "muted" || store?.state.voice?.state === "no_device" || store?.state.voice?.state === "failed",
+  );
+
+  // A refusal is about the view it was asked on.
+  $effect(() => {
+    void minimal;
+    display.problem = null;
+  });
+
+  function toggleMinimal(): void {
+    void display.choose("minimalView", { minimalView: !minimal });
+  }
+
+  function onkeydown(event: KeyboardEvent): void {
+    if (event.defaultPrevented || !togglesMinimalView(event, system)) return onpttkeydown(event);
+    event.preventDefault();
+    if (!event.repeat) toggleMinimal();
+  }
+
+  /** The hidden heading, where a screen reader landed. */
+  function focusHeading(): void {
+    root?.querySelector<HTMLElement>("h1")?.focus();
+  }
+
   // Another screen may come while the key is held (`ui.show`, Escape): its
   // release would never be seen, the microphone left in push to talk.
   onDestroy(hold.release);
@@ -125,6 +167,10 @@
   let loading = $state(true);
   /** The core's plugins; `null` while unknown (loading, refused, out of reach). */
   let listed: PluginInfo[] | null = $state(null);
+  /** The connections recorded, `null` until read; their state follows the store. */
+  let listedConnections: ConnectionInfo[] | null = $state(null);
+  /** The permissions read at opening; `null` when unreadable, so nothing is suggested. */
+  let permissions: PermissionSettings | null = $state(null);
   let closed = false;
 
   function list(): void {
@@ -135,8 +181,30 @@
     });
   }
 
+  async function readConnections(): Promise<void> {
+    try {
+      const outcome = await (send ?? coreSend)({ type: "connection.list" });
+      if (closed) return;
+      listedConnections = outcome.status === "connections" ? outcome.connections : [];
+    } catch {
+      if (!closed) listedConnections = [];
+    }
+  }
+
+  async function readPermissions(): Promise<void> {
+    try {
+      const outcome = await (send ?? coreSend)({ type: "permission.settings" });
+      if (closed) return;
+      permissions = outcome.status === "permission_settings" ? outcome.settings : null;
+    } catch {
+      if (!closed) permissions = null;
+    }
+  }
+
   $effect(() => {
     list();
+    void readConnections();
+    void readPermissions();
     return () => void (closed = true);
   });
 
@@ -147,6 +215,26 @@
   const lang = $derived(hud?.settings?.language ?? "fr");
   const plugins = $derived(listed ?? []);
   const states = $derived(hud?.plugins ?? {});
+  const connections = $derived(current(listedConnections ?? [], hud?.connections ?? {}));
+  const suggestions = $derived(
+    permissions === null ? [] : suggestionsFor(plugins, states, connections, permissions, lang),
+  );
+  const showSuggestions = $derived(
+    store !== null &&
+      hud !== null &&
+      !minimal &&
+      canAnswer(hud.model) &&
+      (mode === "rest" || mode === "paused") &&
+      suggestions.length > 0,
+  );
+  // What the view hides or drops may hold the focus.
+  $effect(() => {
+    void voiceMode;
+    void micShown;
+    if (!minimal) return;
+    const held = document.activeElement;
+    if (held === null || held === document.body || !held.isConnected || held.closest("[hidden]")) focusHeading();
+  });
   const entries = $derived(functionEntries(plugins, states));
   const side = $derived(hud?.settings?.functionBar ?? "left");
   // A plugin started since the list was read: read it again, once per change.
@@ -154,10 +242,26 @@
   $effect(() => {
     if (missing) untrack(list);
   });
+  // The same for an account linked since: without it, no suggestion of it.
+  const unread = $derived(
+    listedConnections !== null &&
+      Object.entries(hud?.connections ?? {}).some(
+        ([id, state]) => state !== null && !listedConnections?.some((info) => info.connection.id === id),
+      ),
+  );
+  $effect(() => {
+    if (unread) untrack(() => void readConnections());
+  });
   const active = $derived(activeFunction(hud?.turn ?? null));
   let height = $state(900);
   let width = $state(1440);
   let root: HTMLDivElement | undefined = $state();
+  // A row holding the focus gives it back to the title as it goes: read
+  // before it leaves the page, so a focus elsewhere or nowhere stays there.
+  $effect.pre(() => {
+    if (showSuggestions) return;
+    if (root?.querySelector(".suggestions")?.contains(document.activeElement)) void tick().then(focusHeading);
+  });
 
   /** The open windows, in the order they opened, each at its top left corner. */
   let windows: { id: PluginId; at: Point }[] = $state([]);
@@ -249,7 +353,7 @@
   let exchangesOverActivity = $state(false);
 </script>
 
-<svelte:window onkeydown={onpttkeydown} onkeyup={onpttkeyup} onblur={hold.release} />
+<svelte:window {onkeydown} onkeyup={onpttkeyup} onblur={hold.release} />
 
 <div
   class="fullscreen"
@@ -267,6 +371,7 @@
         panelTop={panelsTop}
         panelMaxHeight={panelsMaxHeight}
         hideActivity={exchangesOverActivity}
+        hidePanels={minimal}
         narrowCore={smallCore}
       />
     </div>
@@ -280,6 +385,9 @@
     onhistory={() => nav.open({ name: "history" })}
     onreduce={() => void nav.reduce()}
     {hints}
+    onminimal={store === null ? undefined : toggleMinimal}
+    {minimal}
+    problem={display.problem?.text ?? null}
     {updateReady}
     {upcoming}
   />
@@ -300,6 +408,7 @@
       activityShown={hasActivity}
       {narrow}
       column={smallCore === null ? undefined : NARROW_PANELS}
+      hidden={minimal}
       topPx={exchangesTop}
       maxHeightPx={exchangesMaxHeight}
       onhistory={() => nav.open({ name: "history" })}
@@ -307,18 +416,21 @@
     />
   {/if}
 
-  <div class="side {side}" aria-busy={loading}>
+  <div class="side {side}" aria-busy={loading} hidden={minimal}>
     <FunctionBar {side} {entries} {active} open={windows.map((w) => w.id)} ontoggle={toggle} />
   </div>
 
   <div class="bottom">
     {#if store !== null}
       <Answer {turn} clock={store.clock} {reducedMotion} lines={answerLines(height)} />
+      {#if showSuggestions}
+        <Suggestions {suggestions} send={send ?? coreSend} />
+      {/if}
     {/if}
   </div>
 
   {#each shown as open (open.id)}
-    <div class="window" style:z-index={stack.indexOf(open.id) + 1}>
+    <div class="window" style:z-index={stack.indexOf(open.id) + 1} hidden={minimal}>
       <FunctionWindow
         plugin={open.plugin}
         at={open.at}
@@ -357,7 +469,7 @@
   {/if}
 
   <footer class="text-caption">
-    {#if showTelemetry}
+    {#if showTelemetry && !minimal}
       <Telemetry tick={hud?.telemetry ?? null} history={hud?.history ?? []} {processor} {lang} />
     {:else}
       <span></span>
@@ -365,7 +477,10 @@
     {#if store !== null}
       <div class="entry">
         {#if voiceMode !== null && hud?.settings}
-          <Microphone mode={voiceMode} coreMode={mode} voice={hud.voice} send={send ?? coreSend} {hold} />
+          <!-- Hidden, not unmounted: its held button releases Space's hold when it goes. -->
+          <div hidden={!micShown}>
+            <Microphone mode={voiceMode} coreMode={mode} voice={hud.voice} send={send ?? coreSend} {hold} />
+          </div>
         {/if}
         <!-- Typing waits for the bridge to show what it starts. -->
         <Composer
@@ -375,13 +490,15 @@
           send={send ?? coreSend}
           ready={canAnswer(hud?.model ?? null)}
           {draft}
+          {minimal}
+          onfocuslost={focusHeading}
         />
       </div>
     {:else}
       <span></span>
     {/if}
     <!-- Nothing until the core said whether it answers aloud. -->
-    {#if hud !== null && hud.voiceOutput !== null}
+    {#if !minimal && hud !== null && hud.voiceOutput !== null}
       <VoiceOutput on={hud.voiceOutput} send={send ?? coreSend} />
     {:else}
       <span></span>
@@ -471,7 +588,9 @@
     pointer-events: auto;
   }
 
+  /* Over the function windows and the popups (`PopupFrame`). */
   .approval {
+    z-index: 100;
     position: absolute;
     right: var(--space-32);
     bottom: 140px;
@@ -481,6 +600,14 @@
     position: absolute;
     right: var(--space-48);
     top: 120px;
+  }
+
+  /*
+   * While a card waits, over it: a notice's buttons stay reachable. Not with a
+   * centred popup open, whose close button they would cover.
+   */
+  :global(body:not(:has(dialog.center))) .approval:not(:empty) ~ .notices {
+    z-index: 100;
   }
 
   footer {

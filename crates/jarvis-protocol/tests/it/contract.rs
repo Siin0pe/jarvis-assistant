@@ -89,7 +89,9 @@ fn events_use_spec_names() {
                         arguments: json!({ "path": "a.txt" }),
                         label: "Restaurer a.txt".into(),
                     }),
+                    receipt: Some("Supprimé : a.txt".into()),
                     awaits: None,
+                    answer: None,
                 },
                 duration_ms: Some(jarvis_protocol::Millis::new(1_200)),
             },
@@ -369,6 +371,7 @@ fn voice_events_use_spec_names() {
             VoiceEvent::Final {
                 text: "bonjour".into(),
                 lang: Lang::Fr,
+                speech_start_ms: Some(jarvis_protocol::Timestamp::new(1_796_302_799_000)),
                 speech_end_ms: jarvis_protocol::Timestamp::new(1_796_302_800_000),
             },
             "voice.final",

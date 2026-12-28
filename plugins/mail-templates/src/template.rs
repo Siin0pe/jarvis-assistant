@@ -215,7 +215,7 @@ impl<'a> Iterator for Spans<'a> {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{BTreeMap, Filled, NAME_MAX_CHARS, TEXT_MAX_CHARS, Template};
 
     fn template(subject: &str, body: &str) -> Template {
         Template::new("Relance devis", subject, body.to_owned()).unwrap()

@@ -111,7 +111,7 @@ fn read_one(root: &Path, dir: &Path) -> Result<Option<(PluginManifest, Vec<Skill
     let file = inside(&dir, &file)?;
     let text = fs::read_to_string(&file).map_err(|source| StorageError::io(&file, source))?;
     let manifest = PluginManifest::from_toml(&text).map_err(|source| StorageError::Manifest {
-        path: file.clone(),
+        path: file,
         source: Box::new(source),
     })?;
     let skills = match manifest.engine.as_ref().and_then(|e| e.skills.as_ref()) {
@@ -124,6 +124,7 @@ fn read_one(root: &Path, dir: &Path) -> Result<Option<(PluginManifest, Vec<Skill
 fn refuse_shared_ids(found: &mut Plugins) {
     let mut count: HashMap<PluginId, usize> = HashMap::new();
     for plugin in &found.plugins {
+        // A copy: the plugins move out while the count is read.
         *count.entry(plugin.manifest.plugin.id.clone()).or_default() += 1;
     }
     let (shared, kept): (Vec<_>, Vec<_>) = std::mem::take(&mut found.plugins)

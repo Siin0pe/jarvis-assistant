@@ -67,7 +67,7 @@ async fn a_move_waits_for_the_cleanup_the_start_does_not() {
             bus,
             Arc::new(MockModelStore::installed()),
         )),
-        Some(PreviousModelsFolder::parse(previous.to_str().unwrap()).unwrap()),
+        vec![PreviousModelsFolder::parse(previous.to_str().unwrap()).unwrap()],
     );
     let refused = |failure| {
         Ok(CommandOutcome::Rejected {

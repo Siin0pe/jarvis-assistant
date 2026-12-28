@@ -3,7 +3,10 @@
 
 use jarvis_protocol::PluginNoticeMessage;
 
-use super::*;
+use super::{
+    COUNTED_FROM_ITS_END, COUNTED_FROM_NOW, CancellationToken, Map, NOTICES_KEPT, RemindersServer,
+    TOMORROW, Value, afternoon, arguments, json, mpsc, response_text, ring, said,
+};
 
 /// The server at 13:07 with one reminder, made from the words the user said,
 /// and the reminder's id.
@@ -58,7 +61,7 @@ async fn a_new_duration_is_counted_from_now_and_leaves_one_timer() {
     .await;
     assert!(!is_error, "{told}");
     assert!(
-        told.contains("now « Minuteur » (once), next 2026-12-24 13:12"),
+        told.contains("now « Minuteur » (once), rings today, 2026-12-24 13:12"),
         "{told}"
     );
     assert!(told.ends_with(COUNTED_FROM_NOW), "{told}");
@@ -125,7 +128,10 @@ async fn a_new_duration_in_everyday_words_is_read_or_refused_as_at_creation() {
         let fields = json!({ "timeSaid": words, "at": TOMORROW });
         let (is_error, told) = update(&server, &id, fields).await;
         assert!(!is_error, "{words}: {told}");
-        assert!(told.contains(&format!("next 2026-12-24 {rings}")), "{told}");
+        assert!(
+            told.contains(&format!("rings today, 2026-12-24 {rings}")),
+            "{told}"
+        );
     }
 }
 
@@ -183,7 +189,7 @@ async fn time_added_to_a_timer_that_ended_is_counted_from_now() {
     server.reminders.state.lock().await.reminders[0].snoozed_until_ms = Some(now - 60_000);
     let (is_error, told) = update(&server, &id, json!({ "timeSaid": "rajoute 5 minutes" })).await;
     assert!(
-        !is_error && told.contains("next 2026-12-24 13:12"),
+        !is_error && told.contains("rings today, 2026-12-24 13:12"),
         "{told}"
     );
 }
@@ -296,8 +302,7 @@ async fn a_past_date_leaves_the_timer_running() {
 async fn a_date_on_another_weekday_than_said_leaves_the_reminder_as_it_was() {
     let dir = tempfile::tempdir().expect("tempdir");
     let (server, id) = with_garage(&dir).await;
-    let fields =
-        json!({ "daySaid": "vendredi", "timeSaid": "à 9 heures", "at": "2026-12-26T09:00" });
+    let fields = json!({ "daySaid": "vendredi prochain", "timeSaid": "à 9 heures", "at": "2026-12-26T09:00" });
     let told = refused(&server, &id, fields).await;
     assert!(told.starts_with("nothing was changed"), "{told}");
 }
@@ -338,7 +343,7 @@ async fn a_reminder_that_is_no_timer_takes_the_date_written() {
     )
     .await;
     assert!(!is_error, "{told}");
-    assert!(told.contains("next 2026-12-24 19:00"), "{told}");
+    assert!(told.contains("rings today, 2026-12-24 19:00"), "{told}");
     assert!(!told.contains("list nothing"), "{told}");
 }
 
@@ -350,4 +355,38 @@ async fn an_hour_with_an_empty_day_may_move_to_a_later_day() {
     let fields = json!({ "daySaid": "", "timeSaid": "à 15 heures", "at": "2026-12-26T15:00" });
     let (is_error, told) = update(&server, &id, fields).await;
     assert!(!is_error, "{told}");
+}
+
+#[tokio::test]
+async fn a_reminder_moved_to_a_weekday_takes_the_day_the_plugin_counts() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let (server, id) = with_garage(&dir).await;
+    let fields = json!({ "daySaid": "samedi", "timeSaid": "à 9 h", "at": "2026-12-28T09:00" });
+    let (is_error, told) = update(&server, &id, fields).await;
+    assert!(!is_error, "{told}");
+    assert!(told.contains("2026-12-26 09:00"), "{told}");
+}
+
+/// « Décale le loyer à 10 heures » moved Friday's reminder to today.
+#[tokio::test]
+async fn an_hour_alone_never_brings_a_reminder_to_an_earlier_day() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let (server, id) = with_garage(&dir).await;
+    let friday = json!({ "daySaid": "vendredi", "timeSaid": "à 9 h", "at": "2026-12-25T09:00" });
+    assert!(!update(&server, &id, friday).await.0);
+    for words in [
+        json!({ "at": "2026-12-24T20:00" }),
+        json!({ "daySaid": "", "timeSaid": "à 20 heures", "at": "2026-12-24T20:00" }),
+    ] {
+        let told = refused(&server, &id, words).await;
+        assert!(told.contains("is on 2026-12-25"), "{told}");
+    }
+    for words in [
+        json!({ "at": "2026-12-25T10:00" }),
+        json!({ "daySaid": "", "timeSaid": "à 11 heures", "at": "2026-12-25T11:00" }),
+        json!({ "daySaid": "aujourd'hui", "timeSaid": "à 20 heures", "at": "2026-12-24T20:00" }),
+    ] {
+        let (is_error, told) = update(&server, &id, words).await;
+        assert!(!is_error, "{told}");
+    }
 }

@@ -8,7 +8,7 @@ use std::time::Duration;
 use jarvis_core::{AgentLoop, BuiltinPlugin, EventBus, PluginHost, ToolExecutor, ToolRegistry};
 use jarvis_protocol::{
     Engine, Event, EventEnvelope, Lang, McpServerSpec, Notice, PLUGIN_API, PluginEngineSpec,
-    PluginId, PluginManifest, PluginMeta, PluginPermission, PluginState,
+    PluginId, PluginManifest, PluginMeta, PluginPermission, PluginState, Theme,
 };
 use tokio::sync::broadcast;
 
@@ -96,7 +96,7 @@ pub(crate) fn setup_in(
         registry.clone(),
         FakeGate::allowing(),
     ));
-    let bus = EventBus::new();
+    let bus = EventBus::with_theme_and_language(Theme::default(), language);
     let events = bus.subscribe();
     let store = Arc::new(store);
     let voice = Arc::new(AtomicBool::new(true));
@@ -109,7 +109,6 @@ pub(crate) fn setup_in(
         registry.clone(),
         bus.clone(),
         store.clone(),
-        language,
         voice_output,
         plugins,
     );

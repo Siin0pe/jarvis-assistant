@@ -2,7 +2,8 @@
   /**
    * Where a popup sits (mockups `Popup*.dc.html`, 1440 × 900):
    * - `center`: a large modal over the HUD (web search:
-   *   1200 × 732 at 120, 84); the rest of the page is inert meanwhile.
+   *   1200 × 732 at 120, 84); the rest of the page is inert meanwhile. While an
+   *   approval card waits it is not modal, and the card is drawn over it.
    * - `orb`: a card above the orb, at the bottom right (look at the screen,
    *   file changed: 48 px from the right, 128 px from the bottom), that
    *   leaves the rest of the screen usable.
@@ -25,6 +26,7 @@
   import type { Snippet } from "svelte";
   import { focusOnMount } from "../nav/focus";
   import { texts } from "../texts";
+  import { cardWaits, joinFrames } from "./card-waits";
   import type { FrameMotion } from "./motion";
 
   interface Props {
@@ -86,18 +88,69 @@
   /**
    * Opens the dialog. A modal one takes the focus on its heading, so a
    * screen reader says what opened and Tab starts inside it; a card beside
-   * the user's work leaves the focus where it is, so typing goes on. On
-   * unmount, a focus still inside the dialog (or lost to the page) goes
-   * back where it was before; a focus the user moved elsewhere stays.
+   * the user's work leaves the focus where it is, so typing goes on. A
+   * centred one is modal only while no approval card waits; opened while one
+   * does, it takes the focus on its heading unless the card holds it. On
+   * unmount, a focus still inside the dialog (or lost to the page) goes back
+   * where it was before; a focus the user moved elsewhere stays.
    */
-  function present(dialog: HTMLDialogElement, modal: boolean) {
-    const before = document.activeElement;
-    if (modal) dialog.showModal();
-    else dialog.show();
-    const heading = dialog.querySelector("h2");
-    if (modal && heading !== null) focusOnMount(heading);
+  function present(dialog: HTMLDialogElement, centred: boolean) {
+    let before = document.activeElement;
+
+    function focusHeading() {
+      const heading = dialog.querySelector("h2");
+      if (heading !== null) focusOnMount(heading);
+    }
+
+    function openModal() {
+      dialog.showModal();
+      focusHeading();
+    }
+
+    /** `show` moves the focus into the dialog: it goes back to `held`. */
+    function openBeside(held: Element | null) {
+      dialog.show();
+      if (held instanceof HTMLElement && held !== document.body && held.isConnected) {
+        held.focus({ preventScroll: true });
+      } else if (document.activeElement instanceof HTMLElement && dialog.contains(document.activeElement)) {
+        document.activeElement.blur();
+      }
+    }
+
+    if (centred && !cardWaits()) {
+      openModal();
+    } else {
+      openBeside(before);
+      // Opened by the user from the page: Escape must reach it, not the screen.
+      if (centred && !before?.closest("[data-approval-card]")) focusHeading();
+    }
+
+    const leave = centred
+      ? joinFrames({
+          standAside() {
+            const held = document.activeElement;
+            dialog.close();
+            openBeside(held);
+          },
+          comeBack() {
+            // `showModal` throws on a dialog out of the page.
+            if (!dialog.isConnected) return;
+            const held = document.activeElement;
+            const elsewhere = held instanceof HTMLElement && held !== document.body ? held : null;
+            const inside = elsewhere !== null && dialog.contains(elsewhere) ? elsewhere : null;
+            // `before` may be the card that is leaving: where it sent the focus replaces it.
+            if (inside === null && elsewhere !== null && before?.closest("[data-approval-card]")) before = elsewhere;
+            dialog.close();
+            openModal();
+            // The user keeps their place inside the popup.
+            inside?.focus({ preventScroll: true });
+          },
+        })
+      : null;
+
     return {
       destroy() {
+        leave?.();
         const active = document.activeElement;
         const ours = active === null || active === document.body || dialog.contains(active);
         if (dialog.open) dialog.close();
@@ -226,7 +279,9 @@
     opacity: var(--popup-opacity, 1);
   }
 
+  /* Over the HUD's own layers when not modal, under the approval card. */
   .center {
+    z-index: 90;
     inset: 0;
     width: min(1200px, calc(100vw - 2 * var(--space-32)));
     height: min(732px, calc(100vh - 2 * var(--space-32)));

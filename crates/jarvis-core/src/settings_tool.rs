@@ -13,7 +13,7 @@ use std::sync::{Arc, OnceLock, Weak};
 
 use async_trait::async_trait;
 use jarvis_protocol::{
-    Appearance, CORE_PLUGIN, CommandError, CoreSettings, CoreToolName, DisplayMode, HudView,
+    Appearance, CORE_PLUGIN, CommandError, CoreSettings, CoreToolName, DisplayMode, HudView, Lang,
     ModelProfileId, SettingsError, ShortcutAction, ToolCall, ToolCallId, ToolSpec, TurnId,
 };
 use serde::Deserialize;
@@ -23,7 +23,7 @@ use tracing::Instrument;
 mod table;
 pub(crate) mod wording;
 
-pub(crate) use table::{DISPLAY_MODE, SETTINGS, Setting, Target};
+pub(crate) use table::{DISPLAY_MODE, MINIMAL_VIEW, SETTINGS, Setting, Target};
 
 /// Name of the core tool that reads the settings.
 pub(crate) const SETTINGS_GET: &str = CoreToolName::SettingsGet.as_str();
@@ -200,6 +200,16 @@ pub(crate) fn is_set(call: &ToolCall) -> bool {
     call.plugin_id.as_str() == CORE_PLUGIN && call.tool == SETTINGS_SET
 }
 
+/// What the user is told once `call`, a `settings.set`, has run; `None` for
+/// any other call.
+pub(crate) fn changed(call: &ToolCall, lang: Lang) -> Option<String> {
+    if !is_set(call) {
+        return None;
+    }
+    let change = change(&call.arguments).ok()?;
+    Some(wording::changed(lang, &change))
+}
+
 /// Whether the user must approve `call` on a card, this time: a
 /// `settings.set` of a setting about privacy, data sent online, or listening
 /// and stopping (ADR-0055). `false` for any other call.
@@ -222,26 +232,26 @@ pub(crate) fn specs() -> [ToolSpec; 2] {
     [
         ToolSpec {
             name: SETTINGS_GET.to_owned(),
-            description: "Read Jarvis's own settings, the values each one allows and the \
-                          installed voices and microphones. Call it before settings.set, and \
-                          when the user asks what you can change, such as your voice."
+            description: "Read your settings, the values each one allows and the installed \
+                          voices and microphones. Call it before settings.set, and when asked \
+                          what you can change, such as your voice."
                 .to_owned(),
             input_schema: json!({ "type": "object", "properties": {} }),
         },
         ToolSpec {
             name: SETTINGS_SET.to_owned(),
             description: "Change one of your settings, never permissions or plugins (user \
-                          only). Call it when the user asks to change how you work: your voice \
-                          on or off, the voice you speak with (voiceFr, voiceEn: one of \
+                          only). Call it when asked to change how you work: your voice on or \
+                          off, the voice you speak with (voiceFr, voiceEn: one of \
                           settings.get), your window (displayMode: fullscreen takes the whole \
-                          screen, borderless, windowed; not the orb), the theme, the thinking \
-                          mode, the wake word, the language."
+                          screen, borderless, windowed; not the orb), minimalView (orb and \
+                          subtitles only), theme, thinking mode, wake word, language."
                 .to_owned(),
             input_schema: json!({
                 "type": "object",
                 "properties": {
                     "key": { "type": "string", "enum": keys },
-                    "value": { "description": "The new value, of the type settings.get gives." },
+                    "value": { "description": "Of the type settings.get gives." },
                 },
                 "required": ["key", "value"],
             }),

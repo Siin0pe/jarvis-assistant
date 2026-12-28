@@ -89,7 +89,7 @@
             "always": "never"
           }
         ],
-        "announcement": "Je vais envoyer « Re: Devis » à paul@example.org, d'accord ?",
+        "announcement": "Je vais envoyer « Re: Devis » à paul@example.org, je le fais ?",
         "untrustedSources": [
           "Lire un mail"
         ]
@@ -127,7 +127,7 @@
               "always": "never"
             }
           ],
-          "announcement": "Je vais envoyer « Re: Devis » à paul@example.org, d'accord ?",
+          "announcement": "Je vais envoyer « Re: Devis » à paul@example.org, je le fais ?",
           "untrustedSources": [
             "Lire un mail"
           ]
@@ -163,7 +163,8 @@
           }
         ],
         "outcome": "refused",
-        "undo": null
+        "undo": null,
+        "receipt": "envoyer « Re: Devis » à paul@example.org"
       },
       "durationMs": null
     }

@@ -37,10 +37,11 @@ export const history = {
       done: "",
       agreed: ", avec ton accord",
       refused: ", refusé",
-      notDone: ", non effectué",
+      // A tool that did not answer in time may have acted: never « non effectué ».
+      failed: ", échec",
       pending: ", interrompu",
     } satisfies Record<ActionOutcome, string>,
-    actionsLabel: "Actions faites",
+    actionsLabel: "Actions de Jarvis",
     end: {
       interrupted: "Réponse interrompue.",
       failed: "La réponse n'a pas abouti.",

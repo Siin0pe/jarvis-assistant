@@ -33,7 +33,7 @@ impl ProfileManager {
         {
             self.inner.notify(
                 NoticeLevel::Error,
-                texts::start_failed(self.inner.language, &self.inner.named(profile)),
+                texts::start_failed(self.inner.bus.language(), &self.inner.named(profile)),
             );
         }
         let loaded = launched.map(|launched| self.inner.ran(launched));
@@ -239,7 +239,7 @@ impl Inner {
                 if retried.is_ok() {
                     self.notify(
                         NoticeLevel::Warning,
-                        texts::smaller_context(self.language, &self.named(profile), size),
+                        texts::smaller_context(self.bus.language(), &self.named(profile), size),
                     );
                 }
                 retried

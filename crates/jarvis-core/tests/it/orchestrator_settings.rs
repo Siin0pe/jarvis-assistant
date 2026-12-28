@@ -84,6 +84,7 @@ async fn an_update_applies_publishes_and_records_the_new_settings() {
         }
     );
     assert_eq!(s.orchestrator.settings(), applied);
+    assert_eq!(s.bus.language(), Lang::En);
     // The voice takes its settings (wake on the name, microphone, voices).
     assert_eq!(s.voice.settings(), Some(applied.clone()));
     // Recorded for the next start.
@@ -337,6 +338,9 @@ impl VoiceLink for HeldDevices {
     }
     async fn stop(&self) {
         self.voice.stop().await;
+    }
+    async fn stop_turn(&self, turn_id: TurnId) {
+        self.voice.stop_turn(turn_id).await;
     }
     async fn set_mode(&self, mode: VoiceMode) -> Result<(), VoiceError> {
         self.voice.set_mode(mode).await

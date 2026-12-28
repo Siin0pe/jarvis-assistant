@@ -60,6 +60,9 @@ export const chrome = {
     history: "Historique",
     /** The corner's way to the orb, as Escape does. */
     reduce: "Réduire en orbe",
+    /** The full screen's corner button: only the orb and the words, and back. */
+    minimalView: "Vue épurée",
+    showAll: "Tout afficher",
     /** The full screen's help: the keys, behind a small corner button. */
     help: "Aide",
     /** The reduced window's button, read by a screen reader. */
@@ -76,20 +79,14 @@ export const chrome = {
     type: { keys: ["A…Z"], action: "Écrire une demande" },
     /** Escape reduces the window to the orb (the tray's « Passer en mode orbe »). */
     reduce: { keys: ["Échap"], action: "Passer en mode orbe" },
+    /** Ctrl+E (Cmd+E on macOS), in the window. */
+    minimalView: "Passer à la vue épurée",
     /** What each global shortcut does, beside its keys. */
     actions: {
       wake: "M'appeler",
       pause: "Me mettre en pause",
       stop: "M'arrêter",
     } satisfies Record<ShortcutAction, string>,
-    /** The Super key (Tauri's `Super`, `Meta`, `Command`), as each system names it. */
-    superKey: { windows: "Win", macos: "Cmd", linux: "Super" },
-    /** Key names as the user's keyboard shows them. */
-    names: {
-      Control: "Ctrl",
-      Shift: "Maj",
-      Space: "Espace",
-    } as Record<string, string>,
   },
   /** The core's notices, by the orb and on the full screen. */
   notices: {
@@ -145,7 +142,7 @@ export const chrome = {
     menu: {
       /** The menu's name, read by a screen reader. */
       label: "Menu de Jarvis",
-      open: "Ouvrir en plein écran",
+      open: "Ouvrir Jarvis",
       /** The listening item, as the tray icon's: pause, resume, or start. */
       pause: PAUSE_LISTENING,
       resume: "Reprendre l'écoute",

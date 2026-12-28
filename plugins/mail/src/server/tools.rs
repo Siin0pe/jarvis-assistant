@@ -47,7 +47,7 @@ pub(crate) fn list() -> Vec<Tool> {
         ),
         Tool::new(
             MailTool::Thread.name(),
-            "Read a mail and the other mails of its conversation, sent ones included, oldest first, with their text. Call it when the user asks what a mail or a conversation says or asks for its summary, then answer from it.",
+            "Read a mail and the other mails of its conversation, sent ones included when the server marks a sent folder, oldest first, with their text and attachment names and sizes. Call it when the user asks what a mail or a conversation says or asks for its summary, then answer from it.",
             rmcp::object!({
                 "type": "object",
                 "properties": {

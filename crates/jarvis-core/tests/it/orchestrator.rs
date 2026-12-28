@@ -7,14 +7,14 @@ use crate::support::orchestrator as support;
 
 use std::time::{Duration, Instant};
 
-use fakes::{Answer, FakeTools, calls, profile, returns, says, text, text_of};
+use fakes::{Answer, FakeTools, calls, profile, returns, says, text, text_of, told};
 use futures::stream::{self, BoxStream, StreamExt};
 use jarvis_protocol::mock::MockModelServer;
 use jarvis_protocol::{
     ChatMessage, CommandError, Engine, EngineError, EngineEvent, Event, HudView, Lang, ModelHealth,
     ModelServer, PluginEngineSpec, PluginId, PluginNoticeMessage, TurnContext, TurnId, TurnStatus,
 };
-use support::{NOW_MS, ask, kind, next, setup, setup_engine, until_ended};
+use support::{NOW_MS, ask, kind, next, setup, setup_engine_with_voice, until_ended};
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
@@ -102,7 +102,8 @@ async fn the_time_and_the_system_come_from_the_application() {
         Some(jarvis_protocol::Timestamp::new(NOW_MS))
     );
     let system = text_of(&s.model.requests()[0].messages[0]);
-    assert!(system.contains("2026-12-04 09:30 (UTC+01:00)"), "{system}");
+    let told = told(&s.model.requests()[0]);
+    assert!(told.contains("2026-12-04 09:30 (UTC+01:00)"), "{told}");
     assert!(system.contains("(freebsd)"), "{system}");
 }
 
@@ -228,9 +229,9 @@ async fn interrupts_the_real_loop_within_200_ms() {
             ..
         }
     ));
-    // Stopped at once, and again once the turn ended: a sentence handed
-    // over as the token was cancelled is cut too.
-    assert_eq!(s.voice.stops(), 2);
+    // Stopped once (`stop_turn` keeps the interrupted turn silent until its
+    // task drains, without a second stop that would cut the next turn).
+    assert_eq!(s.voice.stops(), 1);
     // The partial answer stays, for « non, plutôt… ».
     let turn = s.orchestrator.session().turns.pop().unwrap();
     assert_eq!(turn.output, "Le mail parle de");
@@ -373,7 +374,7 @@ impl Engine for Panicking {
 #[tokio::test]
 async fn a_panic_in_the_turn_still_ends_it() {
     let engine = std::sync::Arc::new(Panicking::default());
-    let (orchestrator, mut events) = setup_engine(engine.clone());
+    let (orchestrator, mut events, voice) = setup_engine_with_voice(engine.clone(), true);
     let turn_id = orchestrator.submit(ask("x")).await.unwrap();
     let ended = until_ended(&mut events, &turn_id).await;
     let Event::TurnEnded { status, error, .. } = &ended.last().unwrap().event else {
@@ -388,6 +389,8 @@ async fn a_panic_in_the_turn_still_ends_it() {
     // The engine's work (model request, tools) is cancelled too.
     let cancel = engine.cancel.lock().clone().unwrap();
     assert!(cancel.is_cancelled());
+    // The voice too: what comes next is another speech.
+    assert_eq!(voice.ended(), [turn_id]);
     // The orchestrator goes on: the next turn starts after it.
     let next_turn = orchestrator.submit(ask("y")).await.unwrap();
     until_ended(&mut events, &next_turn).await;

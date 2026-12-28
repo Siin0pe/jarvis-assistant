@@ -9,6 +9,7 @@
     reason = "test support code outside #[test] functions"
 )]
 
+use crate::support::asked::{Asked, ended};
 use crate::support::fakes;
 use crate::support::orchestrator as support;
 
@@ -157,6 +158,7 @@ async fn a_stop_heard_once_the_next_turn_runs_keeps_the_wait() {
     s.voice.emit(VoiceEvent::Final {
         text: "Stop.".into(),
         lang: Lang::Fr,
+        speech_start_ms: Some(Timestamp::new(NOW_MS - 1)),
         speech_end_ms: Timestamp::new(NOW_MS - 1),
     });
     // The voice's events are handled in order: this one comes after it.
@@ -168,4 +170,59 @@ async fn a_stop_heard_once_the_next_turn_runs_keeps_the_wait() {
     })
     .await;
     assert!(waits(&s, &first).await);
+}
+
+#[tokio::test(start_paused = true)]
+async fn thanks_over_a_card_leaves_the_wait_and_keeps_the_card() {
+    let s = Asked::during_a_quiz().await;
+    s.sounds(500).await;
+    s.is_silent().await;
+    assert!(s.quiz_waits().await);
+    s.hears(said("Merci.", Lang::Fr)).await;
+    assert!(!s.quiz_waits().await);
+    assert_eq!(s.cards.decided(), []);
+    // The window is still open for the card's answer.
+    s.hears(said("Oui.", Lang::Fr)).await;
+    s.accepted();
+}
+
+#[tokio::test(start_paused = true)]
+async fn leaving_over_a_card_reaches_a_question_asked_two_turns_ago() {
+    for words in ["Merci.", "Pause.", "Stop."] {
+        let s = Asked::later_in_a_quiz().await;
+        s.sounds(500).await;
+        s.hears(VoiceEvent::BargeIn).await;
+        assert!(s.quiz_waits().await);
+        s.hears(said(words, Lang::Fr)).await;
+        assert!(!s.quiz_waits().await, "{words}");
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_answer_to_a_card_is_not_taken_as_leaving() {
+    for (words, accepts) in [("Oui, supprime-le.", true), ("Annule.", false)] {
+        let s = Asked::during_a_quiz().await;
+        s.sounds(500).await;
+        // Over the question: the turn goes on.
+        s.hears(VoiceEvent::BargeIn).await;
+        s.hears(said(words, Lang::Fr)).await;
+        if accepts {
+            s.accepted();
+        } else {
+            s.refused(words);
+        }
+        assert!(s.quiz_waits().await, "{words}");
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_stop_over_a_card_leaves_the_wait_and_ends_the_turn() {
+    let mut s = Asked::during_a_quiz().await;
+    s.sounds(500).await;
+    s.hears(VoiceEvent::BargeIn).await;
+    s.hears(said("Stop.", Lang::Fr)).await;
+    let turn_id = s.turn_id.clone();
+    assert!(ended(&s.seen(), &turn_id));
+    assert!(!s.quiz_waits().await);
+    assert_eq!(s.cards.decided(), []);
 }

@@ -6,11 +6,10 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use async_trait::async_trait;
-use jarvis_protocol::ToolOutcome;
 use jarvis_protocol::{
-    EngineError, McpLauncher, McpServerSpec, McpSession, NoticeSender, PluginId, PluginStore,
+    EngineError, Lang, McpLauncher, McpServerSpec, McpSession, NoticeSender, PluginId, PluginStore,
     ProcessExit, RecordedSettings, SecretValues, SettingDecl, SettingKind, SettingValue,
-    StoreError, ToolCall, ToolContent, ToolResult, ToolSpec, TurnId,
+    StoreError, ToolCall, ToolContent, ToolOutcome, ToolResult, ToolSpec, TurnId,
 };
 use parking_lot::Mutex;
 use serde_json::json;
@@ -34,6 +33,8 @@ pub(crate) struct FakeLauncher {
     pub(crate) notices: Mutex<Option<NoticeSender>>,
     /// The environment of the latest start.
     pub(crate) env: Mutex<Vec<(String, String)>>,
+    /// The language passed to each tool call on sessions started here.
+    pub(crate) call_langs: Arc<Mutex<Vec<Lang>>>,
     pub(crate) starts: AtomicUsize,
     pub(crate) stops: Arc<AtomicUsize>,
 }
@@ -124,6 +125,7 @@ impl McpLauncher for FakeLauncher {
             exit,
             stopped: CancellationToken::new(),
             stops: Arc::clone(&self.stops),
+            call_langs: Arc::clone(&self.call_langs),
         }))
     }
 }
@@ -133,6 +135,7 @@ struct FakeSession {
     exit: watch::Receiver<Option<ProcessExit>>,
     stopped: CancellationToken,
     stops: Arc<AtomicUsize>,
+    call_langs: Arc<Mutex<Vec<Lang>>>,
 }
 
 #[async_trait]
@@ -144,9 +147,11 @@ impl McpSession for FakeSession {
     async fn call(
         &self,
         _turn_id: &TurnId,
+        lang: Lang,
         call: &ToolCall,
         _cancel: CancellationToken,
     ) -> ToolResult {
+        self.call_langs.lock().push(lang);
         ToolResult {
             call_id: call.id.clone(),
             content: vec![ToolContent::Text {
@@ -154,7 +159,9 @@ impl McpSession for FakeSession {
             }],
             outcome: ToolOutcome::Done,
             undo: None,
+            receipt: None,
             awaits: None,
+            answer: None,
         }
     }
 

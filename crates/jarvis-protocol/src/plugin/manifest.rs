@@ -22,6 +22,9 @@ use crate::verdict::PermissionReason;
 /// compatible across the whole 1.x line.
 pub const PLUGIN_API: &str = "1";
 
+/// The longest suggestion phrase of a tool, in characters (JAR-544).
+pub const SUGGESTION_MAX_CHARS: usize = 32;
+
 /// A plugin manifest.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -180,6 +183,16 @@ pub struct ToolPolicy {
     /// `{ en = "Delete {/path}", fr = "Supprimer {/path}" }`. It names what
     /// the step acts on, never an identifier the user did not choose.
     pub summary: Option<Localized>,
+    /// Template of the receipt the user reads once the tool has succeeded,
+    /// in each language, with arguments in braces as in `summary`: what was
+    /// done, in the past, for example
+    /// `{ en = "Reminder cancelled", fr = "Rappel annulé" }`. The core adds
+    /// the name of an object the call names by its id (ADR-0132). Only for a
+    /// tool that changes something (`changes`); without it, the receipt
+    /// says the summary is done.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub receipt: Option<Localized>,
     /// The tool's short name in each language, for the activity, for
     /// example `{ en = "Search the web", fr = "Chercher sur le web" }`.
     /// Without it the activity shows the summary, else the tool's name.
@@ -225,6 +238,13 @@ pub struct ToolPolicy {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub slow: Option<Localized>,
+    /// The request the full screen offers for this tool at rest, in each
+    /// language, for example `{ en = "What time is it?", fr = "Quelle heure est-il ?" }`.
+    /// From 1 to 32 characters, no control, invisible or line-separator
+    /// character; the HUD sends the visible phrase as typed text.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub suggestion: Option<Localized>,
 }
 
 /// One MCP server of a plugin.
@@ -351,6 +371,13 @@ pub enum ManifestError {
     /// A summary template whose braces do not hold a JSON pointer.
     #[error("summary {0:?}: write arguments as {{/pointer}}")]
     BadSummary(String),
+    /// A receipt template left blank, or whose braces do not hold a JSON
+    /// pointer.
+    #[error("receipt {0:?}: write arguments as {{/pointer}}")]
+    BadReceipt(String),
+    /// A receipt on a tool that changes nothing: it has nothing to tell.
+    #[error("tool {0} changes nothing and cannot have a receipt")]
+    ReceiptWithoutChange(String),
     /// A tool that only reads (`access = "reads"` or `"readsShallow"`) and
     /// needs confirmation.
     #[error("tool {0} only reads and cannot need confirmation")]
@@ -415,6 +442,13 @@ pub enum ManifestError {
     /// says the step.
     #[error("tool {0} is slow but not read-only: its plan says the step")]
     SlowAnnounced(String),
+    /// A suggestion phrase that is empty, longer than
+    /// [`SUGGESTION_MAX_CHARS`], or holds a control, invisible or
+    /// line-separator character.
+    #[error(
+        "tool {0} suggestion must be 1 to 32 characters with no control, invisible or line-separator character"
+    )]
+    BadSuggestion(String),
     /// A setting whose options or default do not match its kind.
     #[error("setting {0}: options or default do not match its kind")]
     BadSetting(String),
@@ -459,6 +493,7 @@ mod tests {
         assert_eq!(policy.paths, Vec::<String>::new());
         assert_eq!(policy.always_allow_by, None);
         assert!(!policy.untrusted_output);
+        assert_eq!(policy.suggestion, None);
     }
 
     #[test]

@@ -42,6 +42,7 @@ struct FakeLocation {
     destination: ModelsFolderDestination,
     copy: Mutex<Option<Copy>>,
     cleanups: Mutex<Vec<PreviousModelsFolder>>,
+    fail_cleanup_for: Vec<PreviousModelsFolder>,
     cleanup_fails: bool,
 }
 
@@ -52,6 +53,7 @@ impl FakeLocation {
             destination,
             copy: Mutex::new(Some(copy)),
             cleanups: Mutex::new(Vec::new()),
+            fail_cleanup_for: Vec::new(),
             cleanup_fails: false,
         }
     }
@@ -113,7 +115,7 @@ impl ModelsRelocation for FakeLocation {
 
     async fn cleanup(&self, previous: &PreviousModelsFolder) -> Result<(), ModelsFolderError> {
         self.cleanups.lock().push(previous.clone());
-        if self.cleanup_fails {
+        if self.cleanup_fails || self.fail_cleanup_for.contains(previous) {
             Err(ModelsFolderError::new(
                 ModelsFolderFailure::Folder,
                 "the old folder is missing",
@@ -172,7 +174,7 @@ fn service(
     location: Arc<dyn ModelsRelocation>,
     store: &Arc<MockSettingsStore>,
     installer: &Arc<ModelInstaller>,
-    previous: Option<PreviousModelsFolder>,
+    previous: Vec<PreviousModelsFolder>,
 ) -> ModelsFolderService {
     ModelsFolderService::new(
         bus.clone(),
@@ -224,7 +226,7 @@ async fn check_answers_the_current_folder_and_the_destination() {
             copied: true,
         },
     ));
-    let service = service(&bus, location, &store, &installer, None);
+    let service = service(&bus, location, &store, &installer, Vec::new());
 
     let outcome = service
         .try_handle(Command::ModelsFolderCheck { folder: None })
@@ -263,7 +265,7 @@ async fn a_move_publishes_restarting_and_records_both_folders() {
             copied: true,
         },
     ));
-    let service = service(&bus, location, &store, &installer, None);
+    let service = service(&bus, location, &store, &installer, Vec::new());
     installer.guard_moves(service.gate());
 
     let outcome = service
@@ -286,10 +288,7 @@ async fn a_move_publishes_restarting_and_records_both_folders() {
         ModelsPath::parse(&target_path()).unwrap().text()
     );
     let expected_previous = PreviousModelsFolder::parse(&current_path()).unwrap();
-    assert_eq!(
-        store.previous_models_folder().unwrap().text(),
-        expected_previous.text()
-    );
+    assert_eq!(store.previous_models_folders(), vec![expected_previous]);
     assert!(service.gate().moving(), "the gate stays until the restart");
     let again = service
         .try_handle(Command::ModelsFolderMove {
@@ -324,7 +323,7 @@ async fn a_running_move_refuses_downloads_and_cancel_keeps_the_old_folder() {
             release,
         },
     ));
-    let service = service(&bus, location, &store, &installer, None);
+    let service = service(&bus, location, &store, &installer, Vec::new());
     installer.guard_moves(service.gate());
 
     let outcome = service
@@ -361,7 +360,7 @@ async fn a_running_move_refuses_downloads_and_cancel_keeps_the_old_folder() {
     assert_eq!(state.moving, ModelsFolderMove::Cancelled);
     assert!(!service.gate().moving(), "cancel releases the gate");
     assert_eq!(store.saves(), 0, "nothing was recorded");
-    assert_eq!(store.previous_models_folder(), None);
+    assert_eq!(store.previous_models_folders(), []);
 }
 
 #[tokio::test]
@@ -375,7 +374,7 @@ async fn a_failed_move_keeps_the_current_folder_and_releases_the_gate() {
         destination(None),
         Copy::Failed(ModelsFolderFailure::DiskFull),
     ));
-    let service = service(&bus, location, &store, &installer, None);
+    let service = service(&bus, location, &store, &installer, Vec::new());
     installer.guard_moves(service.gate());
 
     assert_eq!(
@@ -417,7 +416,7 @@ async fn a_refused_destination_is_rejected_before_any_copy() {
             copied: true,
         },
     ));
-    let service = service(&bus, location, &store, &installer, None);
+    let service = service(&bus, location, &store, &installer, Vec::new());
     assert_eq!(
         service
             .try_handle(Command::ModelsFolderMove {
@@ -450,10 +449,10 @@ async fn start_cleans_the_previous_folder_and_clears_its_key() {
         },
     ));
     let calls = Arc::clone(&location);
-    let service = service(&bus, location, &store, &installer, Some(previous.clone()));
+    let service = service(&bus, location, &store, &installer, vec![previous.clone()]);
     service.start().await.unwrap();
     assert_eq!(*calls.cleanups.lock(), vec![previous]);
-    assert_eq!(store.previous_models_folder(), None);
+    assert_eq!(store.previous_models_folders(), []);
 }
 
 #[tokio::test]
@@ -482,9 +481,50 @@ async fn a_failed_cleanup_keeps_the_previous_folder_key() {
         Arc::new(location),
         &store,
         &installer,
-        Some(previous.clone()),
+        vec![previous.clone()],
     );
     service.start().await.unwrap();
-    assert_eq!(store.previous_models_folder(), Some(previous));
+    assert_eq!(store.previous_models_folders(), vec![previous]);
     assert_eq!(store.saves(), saves, "the key was not cleared");
+}
+
+#[tokio::test]
+async fn start_cleans_each_previous_folder_and_keeps_only_the_failed_ones() {
+    let bus = EventBus::new();
+    let store = Arc::new(MockSettingsStore::new(true));
+    let installer = installer(&bus);
+    let first_path = path(&["jarvis-515-test", "first", "Jarvis", "models"]);
+    let second_path = path(&["jarvis-515-test", "second", "Jarvis", "models"]);
+    let first = PreviousModelsFolder::parse(&first_path).unwrap();
+    let second = PreviousModelsFolder::parse(&second_path).unwrap();
+    let destination_path = ModelsPath::parse(&target_path()).unwrap();
+    store
+        .save_models_folder(None, &destination_path, Some(&first))
+        .unwrap();
+    store
+        .save_models_folder(None, &destination_path, Some(&second))
+        .unwrap();
+    let mut location = FakeLocation::new(
+        info(true),
+        destination(None),
+        Copy::Moved {
+            folder: target_path(),
+            copied: true,
+        },
+    );
+    location.fail_cleanup_for.push(first.clone());
+    let location = Arc::new(location);
+    let calls = Arc::clone(&location);
+    let service = service(
+        &bus,
+        location,
+        &store,
+        &installer,
+        vec![first.clone(), second.clone()],
+    );
+
+    service.start().await.unwrap();
+
+    assert_eq!(*calls.cleanups.lock(), vec![first.clone(), second]);
+    assert_eq!(store.previous_models_folders(), vec![first]);
 }

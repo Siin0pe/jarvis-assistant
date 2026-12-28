@@ -42,6 +42,8 @@ fn policy(name: &str, access: ToolAccess) -> ToolPolicy {
         untrusted_output: false,
         live_data: false,
         slow: None,
+        receipt: None,
+        suggestion: None,
         label: None,
     }
 }
@@ -76,7 +78,6 @@ fn machine() -> Machine {
             protected_folders: vec![text(&dir.join("home").join(".ssh"))],
             forbidden_folders: vec![text(&dir.join("work").join("vault"))],
         },
-        Lang::Fr,
     )
     .unwrap();
     gate.register(

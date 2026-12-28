@@ -22,7 +22,7 @@ use fakes::{Answer, Behavior, FakeTools, calls, finished, model, returns, says, 
 use jarvis_core::{AgentLoop, EventBus, Orchestrator, OwnFolders, PermissionGate};
 use jarvis_protocol::mock::MockVoiceLink;
 use jarvis_protocol::{
-    ChatEvent, Engine, FinishReason, Lang, Localized, PermissionReason, PluginEngineSpec, PluginId,
+    ChatEvent, Engine, FinishReason, Localized, PermissionReason, PluginEngineSpec, PluginId,
     RequestedToolCall, ToolAccess, ToolPolicy, UserDecision,
 };
 use support::{ask, setup_engine_on, until_ended};
@@ -43,6 +43,8 @@ fn policy_changes(name: &str, fr_summary: &str, confirm: Option<PermissionReason
         untrusted_output: false,
         live_data: false,
         slow: None,
+        receipt: None,
+        suggestion: None,
         label: None,
     }
 }
@@ -64,6 +66,8 @@ fn policy_slow_read(name: &str, fr_slow: &str) -> ToolPolicy {
             fr: fr_slow.to_owned(),
         }),
         label: None,
+        receipt: None,
+        suggestion: None,
     }
 }
 
@@ -102,7 +106,6 @@ async fn wire(
             installation: &[perm::INSTALLATION],
         },
         perm::settings(),
-        Lang::Fr,
     )
     .unwrap();
     let voice = Arc::new(MockVoiceLink::default());
@@ -303,7 +306,7 @@ async fn a_tool_needing_confirmation_is_still_spoken_aloud_before_the_card() {
     support::eventually(|| !voice.spoken().is_empty()).await;
     assert_eq!(
         spoken_texts(&voice),
-        ["Je vais supprimer a.txt, d'accord ?"]
+        ["Je vais supprimer a.txt, je le fais ?"]
     );
 
     perm::decide(&gate, &plan, UserDecision::AllowOnce, Vec::new()).await;
@@ -312,7 +315,7 @@ async fn a_tool_needing_confirmation_is_still_spoken_aloud_before_the_card() {
     assert_eq!(
         spoken_texts(&voice),
         [
-            "Je vais supprimer a.txt, d'accord ?",
+            "Je vais supprimer a.txt, je le fais ?",
             "Le fichier est supprimé."
         ]
     );

@@ -11,7 +11,8 @@ const CLOSERS: [char; 7] = ['»', '"', '”', '’', '\'', ')', ']'];
 /// French and English (EF-03).
 const ABBREVIATIONS: &[&str] = &[
     // French
-    "m", "mme", "mlle", "mm", "dr", "pr", "st", "ste", "cf", "ex", "env", // English
+    "m", "mme", "mlle", "mm", "dr", "pr", "st", "ste", "cf", "ex", "env", "av", "apr", "p",
+    "j.-c", // English
     "mr", "mrs", "ms", "prof", "sr", "jr", "vs", "e.g", "i.e", "approx",
 ];
 

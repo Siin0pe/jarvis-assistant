@@ -59,4 +59,7 @@ async fn a_call_refused_by_the_user_stays_in_the_turn_marked_refused() {
         .find(|result| result.call_id == call_id)
         .expect("its result is recorded");
     assert_eq!(result.outcome, ToolOutcome::Refused);
+    // Its receipt is kept with it (ADR-0132); the tool declares no words, and
+    // its name is never shown.
+    assert_eq!(result.receipt.as_deref(), Some("Une action"));
 }

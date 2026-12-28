@@ -41,6 +41,16 @@ access: ToolAccess,
  */
 summary: Localized | null, 
 /**
+ * Template of the receipt the user reads once the tool has succeeded,
+ * in each language, with arguments in braces as in `summary`: what was
+ * done, in the past, for example
+ * `{ en = "Reminder cancelled", fr = "Rappel annulé" }`. The core adds
+ * the name of an object the call names by its id (ADR-0132). Only for a
+ * tool that changes something (`changes`); without it, the receipt
+ * says the summary is done.
+ */
+receipt?: Localized, 
+/**
  * The tool's short name in each language, for the activity, for
  * example `{ en = "Search the web", fr = "Chercher sur le web" }`.
  * Without it the activity shows the summary, else the tool's name.
@@ -90,4 +100,11 @@ liveData: boolean,
  * (ADR-0108). Only for a tool that only reads (`reads`,
  * `readsShallow`): any other has its plan announced already.
  */
-slow?: Localized, };
+slow?: Localized, 
+/**
+ * The request the full screen offers for this tool at rest, in each
+ * language, for example `{ en = "What time is it?", fr = "Quelle heure est-il ?" }`.
+ * From 1 to 32 characters, no control, invisible or line-separator
+ * character; the HUD sends the visible phrase as typed text.
+ */
+suggestion?: Localized, };

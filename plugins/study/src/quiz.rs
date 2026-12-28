@@ -227,7 +227,7 @@ fn plural(count: usize) -> &'static str {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{MAX_QUESTIONS, MAX_QUIZZES, Question, QuizStore, StudyError};
 
     fn question(number: usize) -> Question {
         Question {

@@ -2,6 +2,8 @@
 //! came from a plugin, so it is bounded, and the few places where it becomes
 //! an address or a number are checked here, not trusted to the HUD.
 
+use std::fmt::{self, Write as _};
+
 use thiserror::Error;
 
 use super::surface::{PopupSurface, PopupSurfaceKind};
@@ -64,10 +66,25 @@ fn invalid(reason: impl Into<String>) -> PopupError {
 }
 
 fn text(field: &str, value: &str) -> Result<(), PopupError> {
-    if value.chars().count() > MAX_TEXT {
+    bounded(field, value.chars().count())
+}
+
+fn bounded(field: &str, characters: usize) -> Result<(), PopupError> {
+    if characters > MAX_TEXT {
         return Err(invalid(format!("{field} is over {MAX_TEXT} characters")));
     }
     Ok(())
+}
+
+/// Counts the characters written to it, to measure a JSON value without
+/// building its text.
+struct Characters(usize);
+
+impl fmt::Write for Characters {
+    fn write_str(&mut self, part: &str) -> fmt::Result {
+        self.0 += part.chars().count();
+        Ok(())
+    }
 }
 
 fn count(field: &str, length: usize, most: usize) -> Result<(), PopupError> {
@@ -194,6 +211,10 @@ fn check_actions(actions: &[PopupAction]) -> Result<(), PopupError> {
         if action.tool.is_empty() || action.tool.len() > 64 {
             return Err(invalid("an action needs a tool name of 1 to 64 characters"));
         }
+        let mut arguments = Characters(0);
+        write!(arguments, "{}", action.arguments)
+            .map_err(|error| invalid(format!("action arguments: {error}")))?;
+        bounded("action arguments", arguments.0)?;
     }
     Ok(())
 }

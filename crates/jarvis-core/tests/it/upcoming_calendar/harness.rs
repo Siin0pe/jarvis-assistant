@@ -230,6 +230,7 @@ impl McpSession for CalendarSession {
     async fn call(
         &self,
         _turn_id: &TurnId,
+        _lang: Lang,
         call: &ToolCall,
         _cancel: CancellationToken,
     ) -> ToolResult {
@@ -239,6 +240,8 @@ impl McpSession for CalendarSession {
             outcome: ToolOutcome::Done,
             undo: None,
             awaits: None,
+            receipt: None,
+            answer: None,
         }
     }
 
@@ -303,6 +306,7 @@ impl McpSession for IdleSession {
     async fn call(
         &self,
         _turn_id: &TurnId,
+        _lang: Lang,
         call: &ToolCall,
         _cancel: CancellationToken,
     ) -> ToolResult {
@@ -312,6 +316,8 @@ impl McpSession for IdleSession {
             outcome: ToolOutcome::Done,
             undo: None,
             awaits: None,
+            receipt: None,
+            answer: None,
         }
     }
 
@@ -456,7 +462,6 @@ impl Setup {
                 protected_folders: Vec::new(),
                 forbidden_folders: Vec::new(),
             },
-            Lang::Fr,
         )
         .expect("valid permission gate");
         let launcher = Arc::new(RemindersLauncher::default());
@@ -475,7 +480,6 @@ impl Setup {
             Arc::clone(&registry),
             bus.clone(),
             Arc::new(MemoryPluginStore),
-            Lang::Fr,
             Arc::new(|| false),
             vec![reminders_plugin()],
         );
@@ -492,7 +496,6 @@ impl Setup {
             servers,
             Arc::new(MemoryConnectionStore),
             bus.clone(),
-            Lang::Fr,
             recorded,
         );
         let clock = Arc::new(ManualClock::new(NOW_MS));
@@ -564,7 +567,9 @@ impl Setup {
                     content: Vec::new(),
                     outcome: ToolOutcome::Done,
                     undo: None,
+                    receipt: None,
                     awaits: None,
+                    answer: None,
                 },
                 duration_ms: None,
             },

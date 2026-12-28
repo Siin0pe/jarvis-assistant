@@ -42,11 +42,31 @@ describe("actionsOf", () => {
       ["Faire a", "done"],
       ["Faire b", "agreed"],
       ["Faire c", "refused"],
-      ["Faire d", "notDone"],
+      ["Faire d", "failed"],
       ["Faire e", "pending"],
       // The result says it, whatever the call's decision: the core keeps a
       // refused call in its turn.
       ["Faire f", "refused"],
+    ]);
+  });
+
+  it("names an action that changed something by its receipt, whatever its summary", () => {
+    const actions = actionsOf(
+      turn({
+        toolCalls: [call("a", "allow"), call("b", "ask"), call("c", "allow"), call("d", "allow")],
+        toolResults: [
+          { ...result("a"), receipt: "Rappel annulé" },
+          { ...result("b"), receipt: "Fichier écrit" },
+          { ...result("c", "failed"), receipt: "Créer un rappel" },
+          result("d"),
+        ],
+      }),
+    );
+    expect(actions.map((a) => [a.text, a.receipt, a.outcome])).toEqual([
+      ["Rappel annulé", true, "done"],
+      ["Fichier écrit", true, "agreed"],
+      ["Créer un rappel", true, "failed"],
+      ["Faire d", false, "done"],
     ]);
   });
 

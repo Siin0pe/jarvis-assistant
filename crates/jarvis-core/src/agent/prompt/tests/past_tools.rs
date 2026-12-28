@@ -32,7 +32,9 @@ fn after(tool: &str, arguments: Value, outcome: ToolOutcome) -> Vec<ChatMessage>
             content: vec![text_part("- r1: « appeler le garage », paul@example.com")],
             outcome,
             undo: None,
+            receipt: None,
             awaits: None,
+            answer: None,
         }],
         ..context().turn
     };

@@ -14,11 +14,14 @@ use super::interface::{
 };
 use super::manifest::{
     DuplicateKind, EngineSurface, ManifestError, PLUGIN_API, PluginManifest, PluginPermission,
+    SUGGESTION_MAX_CHARS,
 };
 use super::rules::ToolRules;
 use super::settings::SettingKind;
+use crate::connection::is_invisible;
 use crate::event::EVENT_TYPES;
 use crate::ids::PluginId;
+use crate::tool::Localized;
 
 mod syntax;
 
@@ -347,23 +350,42 @@ fn validate_engine(engine: &EngineSurface) -> Result<(), ManifestError> {
         {
             return Err(ManifestError::EmptyLabel(tool.name.clone()));
         }
+        // The HUD sends the text its button shows: nothing blank, truncated,
+        // broken over lines, drawn as nothing or reordering what is read.
+        if let Some(suggestion) = &tool.suggestion {
+            let valid = |text: &str| {
+                !text.trim().is_empty()
+                    && text.chars().count() <= SUGGESTION_MAX_CHARS
+                    && !text.chars().any(|c| {
+                        c.is_control() || is_invisible(c) || matches!(c, '\u{2028}' | '\u{2029}')
+                    })
+            };
+            if !valid(&suggestion.en) || !valid(&suggestion.fr) {
+                return Err(ManifestError::BadSuggestion(tool.name.clone()));
+            }
+        }
         // What belongs to one kind of tool only (a confirmation, a wait
         // sentence) is checked by parsing the tool as the gate keeps it.
         ToolRules::check(tool)?;
-        // Each language is a template of its own, and none is left blank.
-        if let Some(summary) = &tool.summary
-            && let Some(bad) = summary
-                .both()
-                .into_iter()
-                .find(|text| text.trim().is_empty() || !is_template(text))
-        {
+        if let Some(bad) = tool.summary.as_ref().and_then(bad_template) {
             return Err(ManifestError::BadSummary(bad.to_owned()));
+        }
+        if let Some(bad) = tool.receipt.as_ref().and_then(bad_template) {
+            return Err(ManifestError::BadReceipt(bad.to_owned()));
         }
     }
     if let Some(skills) = &engine.skills {
         relative(skills)?;
     }
     Ok(())
+}
+
+/// The first language of `text` that is blank or no template: each one is a
+/// template of its own.
+fn bad_template(text: &Localized) -> Option<&str> {
+    text.both()
+        .into_iter()
+        .find(|text| text.trim().is_empty() || !is_template(text))
 }
 
 fn unique<'a>(
@@ -463,5 +485,41 @@ mod tests {
                 ..
             })
         ));
+    }
+
+    #[test]
+    fn a_suggestion_is_a_short_phrase_in_both_languages() {
+        let valid = |en: &str, fr: &str| {
+            manifest(
+                &format!(
+                    "[engine]\nskills = \"skills/\"\ntools = [{{ name = \"x.do\", suggestion = {{ en = \"{en}\", fr = \"{fr}\" }} }}]\n"
+                ),
+                "",
+                "",
+            )
+        };
+        assert!(valid("What time is it?", "Quelle heure est-il ?").is_ok());
+        let long_en = "a".repeat(SUGGESTION_MAX_CHARS);
+        let long_fr = "é".repeat(SUGGESTION_MAX_CHARS);
+        assert!(valid(&long_en, &long_fr).is_ok());
+        let too_long_en = "a".repeat(SUGGESTION_MAX_CHARS + 1);
+        let too_long_fr = "é".repeat(SUGGESTION_MAX_CHARS + 1);
+        for (en, fr) in [
+            ("", "Quelle heure est-il ?"),
+            ("What time is it?", "   "),
+            (too_long_en.as_str(), "Quelle heure est-il ?"),
+            ("What time is it?", too_long_fr.as_str()),
+            // TOML escapes, read by the parser as the characters themselves.
+            ("What time\\nis it?", "Quelle heure est-il ?"),
+            ("What time is it?", "Quelle heure\\t est-il ?"),
+            ("\\u200B", "Quelle heure est-il ?"),
+            ("What time is it?", "Quelle heure \\u202E est-il ?"),
+            ("What time\\u2028is it?", "Quelle heure est-il ?"),
+        ] {
+            assert!(
+                matches!(valid(en, fr), Err(ManifestError::BadSuggestion(name)) if name == "x.do"),
+                "{en:?} / {fr:?}"
+            );
+        }
     }
 }

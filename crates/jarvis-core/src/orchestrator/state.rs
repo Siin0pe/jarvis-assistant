@@ -6,13 +6,14 @@
 use std::sync::Arc;
 
 use jarvis_protocol::{
-    LatencyStats, ModelHealth, ModelProfile, ModelProfileId, PlanId, Session, TokenUsage, ToolCall,
-    ToolResult, Turn, TurnContext, TurnId, TurnStatus, UserInput,
+    LatencyStats, ModelHealth, ModelProfile, ModelProfileId, NoticeId, PlanId, Session, TokenUsage,
+    ToolCall, ToolResult, Turn, TurnContext, TurnId, TurnStatus, UserInput,
 };
 
 use uuid::Uuid;
 
 use super::config::OrchestratorConfig;
+use super::said::{Said, Speech};
 use crate::clock::Clock;
 use crate::sessions::{OpenSession, SessionManager};
 
@@ -28,8 +29,19 @@ pub(super) struct Shared {
     pub(super) muted: bool,
     /// When the user stopped asking, for the first word of the turn.
     heard: Option<FirstWord>,
+    /// The last turn's request, when more speech may still go on with it.
+    pub(super) open_request: Option<OpenRequest>,
+    /// The wait notice the running turn shows, kept here so the close of the
+    /// turn closes it first (ADR-0118, ADR-0165).
+    pub(super) wait_notice: Option<NoticeId>,
+    /// The text of the running answer not yet let out (a word that may be a
+    /// tool's name), written if the turn is interrupted.
+    pub(super) held: String,
+    /// When the current turn wrote its first token, kept by turn id so the
+    /// orchestrator records it when closing an interrupted turn itself.
+    first_token: Option<(TurnId, jarvis_protocol::Millis)>,
     /// The sentences the voice took of the last turn it was given.
-    said: Said,
+    pub(super) said: Said,
     /// The last measures of the turns, for the telemetry (`telemetry.tick`).
     measures: Measures,
     clock: Arc<dyn Clock>,
@@ -72,18 +84,6 @@ struct Measures {
     context: Option<(ModelProfileId, u32)>,
 }
 
-/// Where each sentence the voice took of a turn ends in its answer, in
-/// the order the voice took them: `tts.sentence` gives the index, the HUD
-/// gets the end (`speech.sentence`).
-#[derive(Debug, Default)]
-struct Said {
-    turn_id: Option<TurnId>,
-    ends: Vec<u32>,
-    /// The plans of that turn whose announcement the voice took: a spoken
-    /// « oui » answers a card the user heard (ADR-0106).
-    announced: Vec<PlanId>,
-}
-
 /// The first word heard of the current turn (ENF-01).
 #[derive(Debug)]
 struct FirstWord {
@@ -92,6 +92,19 @@ struct FirstWord {
     /// (epoch milliseconds).
     since_ms: jarvis_protocol::Timestamp,
     after_ms: Option<jarvis_protocol::Millis>,
+}
+
+/// A spoken request its user may still be saying (ADR-0133).
+#[derive(Debug)]
+pub(super) struct OpenRequest {
+    pub(super) turn_id: TurnId,
+    /// When its answer's first text or its card came, `None` before.
+    pub(super) answered_at_ms: Option<jarvis_protocol::Timestamp>,
+    /// How many utterances went on with its first one.
+    pub(super) rests: u8,
+    /// Its turn called a tool as it was being stopped, or may have: the
+    /// closed turn records no call (ADR-0165).
+    pub(super) acted: bool,
 }
 
 impl Shared {
@@ -108,6 +121,10 @@ impl Shared {
             model: None,
             muted: false,
             heard: None,
+            open_request: None,
+            wait_notice: None,
+            held: String::new(),
+            first_token: None,
             said: Said::default(),
             measures: Measures::default(),
             clock,
@@ -145,7 +162,7 @@ impl Shared {
             ended_at_ms: None,
         };
         // The history the engine reads: the turns before this one.
-        let history = self.session.history();
+        let history = self.session.context();
         self.session.push(turn.clone(), profile.name.clone(), now);
         self.heard = Some(FirstWord {
             turn_id: turn.id.clone(),
@@ -165,20 +182,62 @@ impl Shared {
         }
     }
 
-    /// Appends answer text to the turn: kept even when it is interrupted.
+    /// `plan_id`, a plan of `turn_id`, asks the user on a card from now on.
+    /// Ignored once the turn is closed: what is kept is the next one's.
+    pub(super) fn opens_card(&mut self, turn_id: &TurnId, plan_id: &PlanId) {
+        if self.is_open(turn_id) {
+            self.said.opens_card(turn_id, plan_id, self.clock.now());
+            // What the user says from now on answers it; what they were
+            // already saying may still go on with their request.
+            self.answers_request();
+        }
+    }
+
+    /// The voice ended `speech_id`: what it was.
+    pub(super) fn question_ended(&mut self, speech_id: &TurnId) -> Speech {
+        self.said.question_ended(speech_id, self.clock.now())
+    }
+
+    /// The voice is stopped: a question it says is not heard whole.
+    pub(super) fn question_cut(&mut self) {
+        self.said.question_cut(self.clock.now());
+    }
+
+    /// The voice said nothing of `speech_id`: what it was.
+    pub(super) fn question_never_sounded(&mut self, speech_id: &TurnId) -> Speech {
+        self.said
+            .question_never_sounded(speech_id, self.clock.now())
+    }
+
+    /// Whether `turn_id` is the open, running turn of the current session.
+    pub(super) fn is_open(&self, turn_id: &TurnId) -> bool {
+        self.session.running() == Some(turn_id)
+    }
+
+    /// Appends answer text to the turn while it is still open: kept even when
+    /// it is interrupted, and ignored once closed.
     pub(super) fn append(&mut self, turn_id: &TurnId, text: &str) {
+        if !self.is_open(turn_id) {
+            return;
+        }
         if let Some(turn) = self.session.turn_mut(turn_id) {
             turn.output.push_str(text);
         }
     }
 
     pub(super) fn record_call(&mut self, turn_id: &TurnId, call: ToolCall) {
+        if !self.is_open(turn_id) {
+            return;
+        }
         if let Some(turn) = self.session.turn_mut(turn_id) {
             turn.tool_calls.push(call);
         }
     }
 
     pub(super) fn record_result(&mut self, turn_id: &TurnId, result: ToolResult) {
+        if !self.is_open(turn_id) {
+            return;
+        }
         if let Some(turn) = self.session.turn_mut(turn_id) {
             turn.tool_results.push(result);
         }
@@ -210,41 +269,13 @@ impl Shared {
     }
 
     /// The voice takes the next sentence of `turn_id`, which ends at `end`
-    /// in its answer. The first sentence of another turn starts the list
-    /// again: the voice ends a turn when it takes another one's sentence.
-    pub(super) fn said(&mut self, turn_id: &TurnId, end: u32) {
-        if self.said.turn_id.as_ref() != Some(turn_id) {
-            self.said.turn_id = Some(turn_id.clone());
-            self.said.ends.clear();
-            self.said.announced.clear();
+    /// in its answer. Ignored once `turn_id` is closed, returning `false`.
+    pub(super) fn said(&mut self, turn_id: &TurnId, end: u32) -> bool {
+        let open = self.is_open(turn_id);
+        if open {
+            self.said.takes(turn_id, end);
         }
-        self.said.ends.push(end);
-    }
-
-    /// The voice took the announcement of `plan_id`, a plan of `turn_id`,
-    /// right after its sentence ([`Shared::said`]).
-    pub(super) fn announced(&mut self, turn_id: &TurnId, plan_id: &PlanId) {
-        if self.said.turn_id.as_ref() == Some(turn_id) {
-            self.said.announced.push(plan_id.clone());
-        }
-    }
-
-    /// The plans of `turn_id` whose announcement the voice took.
-    pub(super) fn heard_plans(&self, turn_id: &TurnId) -> Vec<PlanId> {
-        if self.said.turn_id.as_ref() == Some(turn_id) {
-            self.said.announced.clone()
-        } else {
-            Vec::new()
-        }
-    }
-
-    /// Where the sentence `index` the voice took of `turn_id` ends in its
-    /// answer; `None` for a turn the voice is not reading.
-    pub(super) fn said_end(&self, turn_id: &TurnId, index: u32) -> Option<u32> {
-        if self.said.turn_id.as_ref() != Some(turn_id) {
-            return None;
-        }
-        self.said.ends.get(usize::try_from(index).ok()?).copied()
+        open
     }
 
     /// The first word heard of `turn_id`, when the voice spoke it already.
@@ -255,33 +286,63 @@ impl Shared {
             .and_then(|heard| heard.after_ms)
     }
 
-    /// The speed of the answer being written.
-    pub(super) fn timed(&mut self, tokens_per_second: f32) {
-        self.measures.tokens_per_second = Some(tokens_per_second);
+    /// The speed of the answer being written for `turn_id`; ignored once the
+    /// turn has closed.
+    pub(super) fn timed(&mut self, turn_id: &TurnId, tokens_per_second: f32) {
+        if self.is_open(turn_id) {
+            self.measures.tokens_per_second = Some(tokens_per_second);
+        }
     }
 
-    /// The first token of the answer being written, `after_ms` into its
-    /// turn.
-    pub(super) fn first_token(&mut self, after_ms: jarvis_protocol::Millis) {
+    /// The first token of `turn_id`'s answer, `after_ms` into its turn;
+    /// recorded once per turn and ignored once the turn has closed.
+    pub(super) fn first_token(&mut self, turn_id: &TurnId, after_ms: jarvis_protocol::Millis) {
+        if !self.is_open(turn_id) {
+            return;
+        }
+        if self
+            .first_token
+            .as_ref()
+            .is_some_and(|(id, _)| id == turn_id)
+        {
+            return;
+        }
+        self.first_token = Some((turn_id.clone(), after_ms));
         self.measures.first_token_ms = Some(after_ms);
+        self.answers_request();
+    }
+
+    /// The open request has its answer from now on, a text or a card.
+    fn answers_request(&mut self) {
+        let now = self.clock.now();
+        if let Some(open) = &mut self.open_request {
+            open.answered_at_ms.get_or_insert(now);
+        }
+    }
+
+    /// The first token latency recorded for `turn_id`, if any.
+    pub(super) fn first_token_ms(&self, turn_id: &TurnId) -> Option<jarvis_protocol::Millis> {
+        self.first_token
+            .as_ref()
+            .filter(|(id, _)| id == turn_id)
+            .map(|(_, after_ms)| *after_ms)
     }
 
     /// The engine's token counts at the end of `turn_id`: the speed of its
     /// answer when the model timed it, and the context the session holds in
-    /// the model of the profile the turn ran on.
+    /// the model of the profile the turn ran on. Ignored once closed.
     pub(super) fn measured(&mut self, turn_id: &TurnId, usage: Option<TokenUsage>) {
+        if !self.is_open(turn_id) {
+            return;
+        }
         let Some(usage) = usage else {
             return;
         };
         if let Some(speed) = usage.tokens_per_second {
             self.measures.tokens_per_second = Some(speed);
         }
-        // The turn still runs here, and the session's profile is the one it
-        // was pushed on.
-        if self.session.running() == Some(turn_id) {
-            let tokens = usage.prompt_tokens.saturating_add(usage.completion_tokens);
-            self.measures.context = Some((self.session.head().profile.clone(), tokens));
-        }
+        let tokens = usage.prompt_tokens.saturating_add(usage.completion_tokens);
+        self.measures.context = Some((self.session.head().profile.clone(), tokens));
     }
 
     /// The last measures, for the telemetry, the context as held in
@@ -301,6 +362,11 @@ impl Shared {
         }
     }
 
+    /// The status of `turn_id`; `None` when this session holds no such turn.
+    pub(super) fn status_of(&self, turn_id: &TurnId) -> Option<TurnStatus> {
+        self.session.turn(turn_id).map(|turn| turn.status)
+    }
+
     /// Whether `turn_id` belongs to this session (`turn.interrupt`).
     pub(super) fn knows(&self, turn_id: &TurnId) -> bool {
         self.session.turn(turn_id).is_some()
@@ -311,21 +377,30 @@ impl Shared {
         self.clock.now()
     }
 
-    /// Ends the turn with its status and latency, and records it. A turn
-    /// that is not this session's or has ended already is a bug (a session
-    /// closes only once its turn ended): logged, and not recorded.
-    pub(super) fn end(&mut self, turn_id: &TurnId, status: TurnStatus, latency: LatencyStats) {
+    /// Ends `turn_id` with its status and latency, and records it. Returns
+    /// `true` if this call closed the turn, or `false` when it has already
+    /// ended (or belongs to a closed session), so only one caller closes a
+    /// turn (ADR-0165).
+    pub(super) fn end(
+        &mut self,
+        turn_id: &TurnId,
+        status: TurnStatus,
+        latency: LatencyStats,
+    ) -> bool {
+        if !self.is_open(turn_id) {
+            return false;
+        }
         let now = self.clock.now();
         let Some(turn) = self.session.turn_mut(turn_id) else {
-            tracing::error!("the turn that ends is not in the open session: not recorded");
-            return;
+            return false;
         };
         if let Err(err) = turn.end(status, latency, now) {
             tracing::error!(error = %err, "the turn cannot end");
-            return;
+            return false;
         }
         self.session.touch(now);
         self.record(turn_id);
+        true
     }
 
     /// Closes the session and opens a new one on `profile` (`listen.stop`,
@@ -341,6 +416,7 @@ impl Shared {
     /// was when [`take`](Self::take) closed it.
     pub(super) fn reopen(&mut self, session: OpenSession) -> OpenSession {
         self.heard = None;
+        self.first_token = None;
         // A new conversation holds nothing in the model's context yet.
         self.measures.context = None;
         std::mem::replace(&mut self.session, session)
@@ -468,5 +544,61 @@ mod tests {
             None,
         );
         assert_eq!(typed.turn.lang, CoreSettings::default().language);
+    }
+
+    #[tokio::test]
+    async fn timed_and_first_token_ignore_closed_turns() {
+        let mut shared = shared();
+        let profile = profile("standard");
+        let first = shared
+            .begin(
+                UserInput::Text {
+                    text: "un".to_owned(),
+                },
+                profile.clone(),
+                None,
+            )
+            .turn
+            .id;
+        shared.first_token(&first, jarvis_protocol::Millis::new(40));
+        shared.timed(&first, 12.0);
+        assert!(shared.end(&first, TurnStatus::Interrupted, LatencyStats::default()));
+        // A second end for the same turn is ignored.
+        assert!(!shared.end(&first, TurnStatus::Done, LatencyStats::default()));
+
+        let second = shared
+            .begin(
+                UserInput::Text {
+                    text: "deux".to_owned(),
+                },
+                profile.clone(),
+                None,
+            )
+            .turn
+            .id;
+        shared.first_token(&second, jarvis_protocol::Millis::new(80));
+        shared.timed(&second, 30.0);
+
+        // Late writes and measures from the closed first turn change nothing.
+        shared.first_token(&first, jarvis_protocol::Millis::new(999));
+        shared.timed(&first, 1.0);
+        shared.measured(
+            &first,
+            Some(TokenUsage {
+                prompt_tokens: 9_999,
+                completion_tokens: 9_999,
+                tokens_per_second: Some(1.0),
+            }),
+        );
+        shared.append(&first, "trop tard");
+
+        let measures = shared.measures(&profile);
+        assert_eq!(
+            measures.first_token_ms,
+            Some(jarvis_protocol::Millis::new(80))
+        );
+        assert_eq!(measures.tokens_per_second, Some(30.0));
+        assert_eq!(measures.context_used_tokens, 0);
+        assert_eq!(shared.session.turn(&first).unwrap().output, "");
     }
 }

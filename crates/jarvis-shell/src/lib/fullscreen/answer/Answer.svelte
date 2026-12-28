@@ -9,16 +9,20 @@
   // shows its first lines and scrolls; a long answer is written smaller and
   // scrolls in place, following the last word unless the user scrolled up
   // (`follow.ts`). The model's text is shown as plain text, its Markdown
-  // marks hidden (`shownWord`): never `{@html}`. Once it has text, the
+  // marks hidden (`shownWord`): never `{@html}`. Once it has text or a receipt, the
   // answer lights up under the pointer; a click, or Enter while it has the
   // focus, opens it whole in a large panel (`AnswerPanel`), which follows
   // the text as it goes on: all of it received, ahead of the voice too.
+  // Under the words, a receipt per action done, failed or refused, as soon as
+  // the core sends it (ADR-0132): last in the box, so they stay in view.
   import { untrack } from "svelte";
   import type { Clock } from "../../clock";
   import { shownWord } from "../../stores/answer";
   import { isRunning, type TurnView } from "../../stores/hud";
+  import { briefReceipts, receiptLines, receiptsOf } from "../../receipts";
   import { stillMotion } from "../../still";
   import { texts } from "../../texts";
+  import ReceiptLine from "../../ui/ReceiptLine.svelte";
   import AnswerPanel from "./AnswerPanel.svelte";
   import { Follow, atBottom } from "./follow";
   import { FrameTime } from "./frames.svelte";
@@ -58,7 +62,12 @@
   // Words before this one have faded in: they are drawn once and left alone.
   const settled = $derived(still ? count : shownCount(schedule.times, frame.now - WORD_FADE_MS));
   const lastAt = $derived(still ? null : (schedule.times.at(-1) ?? null));
-  const size = $derived(answerSize(words, lines));
+  const receipts = $derived(receiptsOf(turn));
+  const room = $derived(receiptLines(lines));
+  const brief = $derived(briefReceipts(receipts, room));
+  // Together they keep to the room: a receipt alone has all of it.
+  const receiptClamp = $derived(receipts.length > 1 ? 1 : room);
+  const size = $derived(answerSize(words, lines, Math.min(receipts.length, room)));
   const running = $derived(isRunning(turn));
   // Frames only while a word is due or fading: the caret blinks in CSS, so
   // a turn waiting on a card asks for no frame (ENF-02).
@@ -82,11 +91,11 @@
     following = true;
   });
 
-  // The last word, a new line, the caret or the ending can each push the
+  // The last word, a new line, the caret, the ending or a receipt can each push the
   // text down: the last line comes to the bottom, smoothly unless the user
   // asks for less motion.
   $effect(() => {
-    void [count, running, ending];
+    void [count, running, ending, receipts.length];
     repin();
   });
 
@@ -131,8 +140,18 @@
 
   // The whole answer, large.
   let whole = $state(false);
+  // Closed with its turn: left open, it would come back over the next one's
+  // answer and take the focus. By id: a reload makes a new object for the
+  // same turn (`stores/snapshot.ts`), still being read.
+  const turnId = $derived(turn?.id ?? null);
+  $effect(() => {
+    void turnId;
+    whole = false;
+  });
   const hintId = $props.id();
-  const openable = $derived(turn !== null && turn.text.trim() !== "");
+  const written = $derived(turn !== null && turn.text.trim() !== "");
+  // A receipt cut or only counted is read whole there, before any word too.
+  const openable = $derived(written || receipts.length > 0);
 
   function openWhole(): void {
     // A click that ends a selection of words leaves them selected.
@@ -203,12 +222,21 @@
             {#each { length: settled }, i}{@render word(i)}{/each}{#each { length: count - settled }, j}{@render word(
                 settled + j,
                 opacityAt(schedule.times[settled + j] ?? 0, frame.now),
-              )}{/each}{#if running || (openable && count === 0 && ending === null)}<span class="caret" aria-hidden="true">▍</span>{/if}<span
+              )}{/each}{#if running || (written && count === 0 && ending === null)}<span class="caret" aria-hidden="true">▍</span>{/if}<span
                 class="ending"
                 class:failed={ending?.failed ?? false}
                 role="status">{ending?.text ?? ""}</span
               >
           </p>
+          <!-- Mounted before its first line, so a screen reader hears it. -->
+          <ul class="receipts" style:--receipt-lines={receiptClamp} aria-label={texts.answer.receipts} aria-live="polite">
+            {#each brief.shown as receipt (receipt.id)}
+              <li><ReceiptLine text={receipt.text} outcome={receipt.outcome} /></li>
+            {/each}
+            {#if brief.others > 0}
+              <li class="others">{texts.answer.otherReceipts(brief.others, brief.othersNotDone, brief.shown.length === 0)}</li>
+            {/if}
+          </ul>
         </div>
       </div>
     {/if}
@@ -217,7 +245,7 @@
     <span class="visually-hidden" id={hintId}>{texts.answer.open}</span>
   {/if}
   {#if whole && openable}
-    <AnswerPanel {request} text={turn.text} onclose={() => (whole = false)} />
+    <AnswerPanel {request} text={turn.text} {receipts} onclose={() => (whole = false)} />
   {/if}
 {/if}
 
@@ -358,6 +386,25 @@
     transition: font-size var(--duration-word) var(--ease-fade);
     text-wrap: pretty;
     overflow-wrap: anywhere;
+  }
+
+  .receipts {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--text-body);
+    line-height: var(--leading-body);
+    color: var(--color-text-soft);
+  }
+
+  /* A long one (a mail to many people) never pushes the answer out: whole in
+     the large panel and in the history. */
+  .receipts li {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: var(--receipt-lines);
+    line-clamp: var(--receipt-lines);
+    overflow: hidden;
   }
 
   /* The mockup's caret: shown, then hidden, each half of 1 s. Stopped with

@@ -319,13 +319,15 @@ impl VoiceServiceClient {
         // keeps the sentence as written.
         let text = spoken(text, lang);
         // Never waits: the speaker's queue takes the sentence at once.
-        let queued = match still_relevant {
-            Some(token) => speaker.speak_while(text.clone(), turn_id.clone(), lang, token),
-            None => speaker.speak(text.clone(), turn_id.clone(), lang),
-        };
-        queued.map_err(|error| VoiceError::Synthesis(error.to_string()))?;
+        let queued = speaker
+            .enqueue(text.clone(), turn_id.clone(), lang, still_relevant)
+            .map_err(|error| VoiceError::Synthesis(error.to_string()))?;
+        if !queued {
+            return Ok(());
+        }
         // Its echo may come back: the listening thread's filter knows the
-        // words it hears.
+        // words it hears. A sentence of a silenced turn is never heard, and
+        // the user's words like it are no echo.
         self.to_listening(Command::Said {
             turn_id,
             text,
@@ -369,6 +371,26 @@ impl VoiceLink for VoiceServiceClient {
         if let Ok(speaker) = self.speaker() {
             speaker.stop();
         }
+    }
+
+    async fn stop_turn(&self, turn_id: TurnId) {
+        if let Ok(speaker) = self.speaker() {
+            speaker.stop_turn(turn_id.clone());
+        }
+        // What the next turn says is another speech, however long this one's
+        // task takes to end.
+        self.to_listening(Command::TurnEnded(turn_id));
+    }
+
+    async fn release_turn(&self, turn_id: TurnId) {
+        if let Ok(speaker) = self.speaker()
+            && let Err(error) = speaker.release_turn(turn_id.clone())
+        {
+            tracing::warn!(%error, "cannot release the stopped turn");
+        }
+        // A sentence the task handed over as the stop came may be told to the
+        // listening thread after it: only now does no more of it come.
+        self.to_listening(Command::TurnEnded(turn_id));
     }
 
     async fn set_mode(&self, mode: VoiceMode) -> Result<(), VoiceError> {
@@ -494,5 +516,42 @@ impl VoiceLink for VoiceServiceClient {
 
     fn take_events(&self) -> Option<mpsc::UnboundedReceiver<VoiceEvent>> {
         self.receiver.lock().take()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use jarvis_models::ManifestVoiceModels;
+
+    use super::*;
+    use crate::clock::SystemClock;
+
+    /// The listening thread is told the end of a stopped turn twice: at the
+    /// stop, and once its task sends nothing more.
+    #[tokio::test]
+    async fn the_end_of_a_stopped_turn_is_told_again_once_its_task_ends() {
+        // Nothing is opened: no model is read.
+        let dir = std::path::Path::new("");
+        let models = Arc::new(ManifestVoiceModels::bundled(dir));
+        let voice = VoiceServiceClient::new(Arc::new(SystemVoice::new(dir, models)));
+        let (commands, told) = control::commands(Arc::new(SystemClock::start()));
+        voice.state.lock().commands = Some(commands);
+        let turn = TurnId::new("t1");
+        let said = Command::Said {
+            turn_id: turn.clone(),
+            text: "Bonjour.".to_owned(),
+            lang: Lang::Fr,
+        };
+
+        voice.stop_turn(turn.clone()).await;
+        // Handed over as the stop came, told just after it.
+        voice.to_listening(said.clone());
+        voice.release_turn(turn.clone()).await;
+
+        let ended = Command::TurnEnded(turn);
+        assert_eq!(
+            told.try_iter().collect::<Vec<_>>(),
+            [ended.clone(), said, ended]
+        );
     }
 }

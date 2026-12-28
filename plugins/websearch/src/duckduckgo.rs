@@ -5,6 +5,7 @@ use std::collections::HashSet;
 use std::time::Duration;
 
 use dom_smoothie::dom_query::Document;
+use jarvis_protocol::Lang;
 use reqwest::StatusCode;
 use reqwest::header::{ACCEPT, ACCEPT_LANGUAGE, ORIGIN, REFERER};
 use url::Url;
@@ -25,6 +26,7 @@ pub(crate) async fn search(
     client: &reqwest::Client,
     endpoint: &Url,
     query: &str,
+    lang: Lang,
     timeout: Duration,
     max_bytes: usize,
 ) -> Result<Vec<SearchHit>, Error> {
@@ -35,7 +37,7 @@ pub(crate) async fn search(
         .post(endpoint.clone())
         .timeout(timeout)
         .header(ACCEPT, "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8")
-        .header(ACCEPT_LANGUAGE, config::ACCEPT_LANGUAGE)
+        .header(ACCEPT_LANGUAGE, config::accept_language(lang))
         .header(ORIGIN, origin.as_str())
         .header(REFERER, format!("{origin}/"))
         .form(&[("q", query), ("b", "")])

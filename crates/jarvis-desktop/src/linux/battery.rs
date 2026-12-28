@@ -103,7 +103,7 @@ impl Supply {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{Battery, fs, read_from};
 
     /// What is read of `supplies`, each a name and its files.
     fn read(supplies: &[(&str, &[(&str, &str)])]) -> Option<Battery> {

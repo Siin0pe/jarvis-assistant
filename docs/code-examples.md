@@ -215,19 +215,17 @@ fn from_sql(ms: i64) -> rusqlite::Result<u64> {
 From `crates/jarvis-storage/src/database.rs` ([ADR-0012](decisions/ADR-0012-local-storage.md)):
 
 ```rust
-// The plain migrations are a constant list; `Migrations::from_slice(&[M::up(...)])`
-// written inline does not compile as a `const` (E0493).
-const MIGRATION_LIST: &[M<'static>] = &[
-    M::up("CREATE TABLE sessions (...) STRICT;"),
-    // A released migration is never edited: a change appends a new `M::up`.
-];
-
-// A migration that runs code (a hook) cannot be in the `const`: the whole
-// list is built once, in a `LazyLock`.
+// One ordered list, built once in a `LazyLock` because `M::up_with_hook` is
+// not `const`. Never split plain migrations from hooked ones, or appending to
+// the plain list inserts ahead of a released hook and breaks existing
+// databases.
 static MIGRATIONS: LazyLock<Migrations<'static>> = LazyLock::new(|| {
-    let mut migrations = MIGRATION_LIST.to_vec();
-    migrations.push(M::up_with_hook("ALTER TABLE sessions ADD COLUMN ...;", fill_column));
-    Migrations::new(migrations)
+    Migrations::new(vec![
+        M::up("CREATE TABLE sessions (...) STRICT;"),
+        M::up_with_hook("ALTER TABLE sessions ADD COLUMN ...;", fill_column),
+        // A released migration is never edited or reordered: a change appends
+        // a new entry at the end of this vector.
+    ])
 });
 
 #[test]
@@ -380,11 +378,13 @@ for sentence in ready {
     self.voice.speak(sentence, turn_id.clone(), lang).await?;
 }
 
-// Right (crates/jarvis-core/src/orchestrator/turn.rs): checked before each sentence.
-fn can_speak(&self, speech: &TurnSpeech) -> bool {
-    !self.cancel.is_cancelled()
-        && !speech.voice_failed
-        && self.log.shared.lock().config.settings.voice_output
+// Right (crates/jarvis-core/src/orchestrator/turn_speech.rs): checked before each sentence.
+fn can_speak(&self, log: &TurnLog, cancel: &CancellationToken) -> bool {
+    if cancel.is_cancelled() || self.voice_failed {
+        return false;
+    }
+    let shared = log.shared.lock();
+    shared.is_open(&log.turn_id) && shared.config.settings.voice_output
 }
 ```
 
@@ -460,9 +460,9 @@ mod tests {
 - Helpers shared by several test files go in `tests/support/<name>.rs`, included with `#[path]`: a file in a subfolder is not compiled as a test of its own. The Rust Book uses `tests/common/mod.rs` (ch. 11.3); this repository has no `mod.rs`. Items there are `pub(crate)` (`unreachable_pub` refuses `pub`):
 
 ```rust
-// crates/jarvis-models/tests/download.rs
-#[path = "support/file_server.rs"]
-mod file_server;
+// crates/jarvis-voice/tests/capture.rs
+#[path = "support/audio.rs"]
+mod audio;
 ```
 
 - A crate with many test files links them as one binary, as `jarvis-core` and `jarvis-protocol` do: `tests/it/main.rs` declares a module per file, and `tests/it/support.rs` each helper once, so no file is compiled twice (clippy `duplicate_mod`):

@@ -4,6 +4,7 @@
 
 use std::time::Duration;
 
+use jarvis_protocol::TurnId;
 use tokio::time::Instant;
 use tokio_util::sync::DropGuard;
 
@@ -35,9 +36,10 @@ pub(super) struct Timers {
     /// opened, only a transcript that answers the conversation is heard
     /// ([`FollowUp`](super::FollowUp)).
     pub(super) opened_by: Opener,
-    /// A turn runs: the return to rest and the conversation's end wait for
-    /// its end.
-    pub(super) turn_running: bool,
+    /// The turn running now, if any: the return to rest and the conversation's
+    /// end wait for its end. Held by its id so a late end of an earlier turn
+    /// never makes the controller think the new one ended.
+    pub(super) running_turn: Option<TurnId>,
     /// Jarvis speaks (`tts.started` without its `tts.ended` yet): the
     /// return to rest and the conversation's end wait for the end of the
     /// speech.
@@ -95,6 +97,9 @@ pub(super) enum Opener {
     Wake,
     /// Jarvis's answer: only a reply to the conversation is heard.
     Answer,
+    /// A card's question: heard as after an answer, then only a direct
+    /// command is (« oui », « non », « supprime-le »).
+    Question,
 }
 
 /// The push-to-talk key, as the listening window sees it.
@@ -121,7 +126,8 @@ pub(super) const FOLLOW_UPS_WITHOUT_WAKE: u8 = 3;
 /// started inside it: 22 s, the longest utterance the recognizer takes
 /// (20 s, Nemotron's `max_utterance`), its end silence and the short
 /// answer's second reading (800 ms + 250 ms), rounded up
-/// (`docs/rules/numbers.md`). An utterance the voice drops (a cough, a
+/// (`docs/rules/numbers.md`). The longer silence after an unfinished text
+/// (ADR-0133) adds nothing: the 20 s count it. An utterance the voice drops (a cough, a
 /// breath, Jarvis's echo) sends no event: without this end, Jarvis would
 /// stay awake with no window.
 pub(super) const TRANSCRIPT_WAIT: Duration = Duration::from_secs(22);
@@ -143,10 +149,15 @@ impl Timers {
         self.heard_since_wake <= FOLLOW_UPS_WITHOUT_WAKE
     }
 
+    /// Whether a turn is currently running.
+    pub(super) fn turn_running(&self) -> bool {
+        self.running_turn.is_some()
+    }
+
     /// Whether a turn or Jarvis's speech holds the return to rest and the
     /// conversation's end off.
     pub(super) fn busy(&self) -> bool {
-        self.turn_running || self.speaking
+        self.turn_running() || self.speaking
     }
 
     /// Nothing more is awaited of a key let go: the voice said so, or the
@@ -214,12 +225,12 @@ mod tests {
     fn a_turn_or_a_speech_holds_the_automatic_pause_off() {
         let mut timers = Timers::default();
         assert!(!timers.busy());
-        timers.turn_running = true;
+        timers.running_turn = Some(TurnId::new("t1"));
         assert!(timers.busy());
-        timers.turn_running = false;
+        timers.running_turn = None;
         timers.speaking = true;
         assert!(timers.busy());
-        timers.turn_running = true;
+        timers.running_turn = Some(TurnId::new("t2"));
         assert!(timers.busy());
     }
 
@@ -260,7 +271,7 @@ mod tests {
                 cut_jarvis: true,
             }),
             opened_by: Opener::Answer,
-            turn_running: true,
+            running_turn: Some(TurnId::new("t1")),
             speaking: true,
             speech_cut: true,
             key: Key::Held,
@@ -275,7 +286,7 @@ mod tests {
         assert_eq!(timers.opened_by, Opener::Wake);
         assert_eq!(timers.heard_since_wake, 0);
         assert!(
-            timers.turn_running && timers.speaking && timers.speech_cut,
+            timers.turn_running() && timers.speaking && timers.speech_cut,
             "still known"
         );
         assert_eq!(timers.key, Key::Held, "only its release lets it go");

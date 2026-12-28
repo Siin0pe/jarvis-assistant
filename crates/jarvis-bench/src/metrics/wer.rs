@@ -159,7 +159,7 @@ pub fn word_errors<R: AsRef<str>, H: AsRef<str>>(reference: &[R], hypothesis: &[
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{Step, align, word_errors};
     use crate::metrics::normalize::{Lang, normalize};
 
     fn words(text: &str) -> Vec<&str> {

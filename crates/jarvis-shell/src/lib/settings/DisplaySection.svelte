@@ -1,7 +1,8 @@
 <script lang="ts">
   // « Affichage »: how the main window takes the screen, the screen it is
   // on, and its resolution or its size as the mode asks. A change applies at
-  // once. A last switch keeps what comes next off the full screen. The screens come from the shell (`display.screens`), read again
+  // once. Two switches follow: the minimal view, and what comes next on the
+  // full screen. The screens come from the shell (`display.screens`), read again
   // when the window gets the focus back, as one may have been plugged in; a
   // system that places the windows itself (Wayland) offers no screen.
   import type { Send } from "../bridge/send";
@@ -113,6 +114,14 @@
     {/if}
   {/if}
   {#if shown !== null}
+    <SwitchRow
+      title={words.minimalView.title}
+      description={words.minimalView.help}
+      status={choice.problem?.field === "minimalView" ? choice.problem.text : null}
+      problem
+      checked={shown.minimalView}
+      onchange={(on) => void choice.choose("minimalView", { minimalView: on })}
+    />
     <SwitchRow
       title={words.upcoming.title}
       description={words.upcoming.help}

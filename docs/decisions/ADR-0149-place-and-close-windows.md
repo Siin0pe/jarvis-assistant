@@ -13,7 +13,7 @@ Two applications can be open in several windows at once (two browser windows, tw
 
 ## Decision
 
-1. **Each open window gets an identifier in `system.programs`**: `- w<id>: « <app>: <title> »`, followed by ` (minimized)` when minimized, with `one_line` keeping each window on a single line. That format matches `agent::seen::names`, so the confirmation card names the window without trusting the model's words ([ADR-0112](ADR-0112-ids-come-from-a-tool.md)).
+1. **Each open window gets an identifier in `system.programs`**: `- w<id>: « <app>: <title> »`, followed by ` (minimized)` when minimized, with `one_line` keeping each window on a single line. That format matches `agent::tool_ids::names`, so the confirmation card names the window without trusting the model's words ([ADR-0112](ADR-0112-ids-come-from-a-tool.md)).
 2. **Three tools join `jarvis.system`**:
    - `system.place_window { id, place }` (`minimized`, `maximized`, `restored`, `left`, `right`, `other_screen`), `ids = ["/id"]`, no `confirm` (reversible, like `system.set_volume`);
    - `system.minimize_all {}`, separate from `system.place_window` so an omitted id never minimizes everything, minimizing every open window from `open_windows()` — including past the 30 `system.programs` lists — except Jarvis's own;
@@ -24,7 +24,7 @@ Two applications can be open in several windows at once (two browser windows, tw
    - `minimized`, `maximized`, `restored` call `ShowWindowAsync`, which never waits on a hung program;
    - `left`, `right`, `other_screen` first restore a minimized or maximized window and poll until it is neither (up to `FRONT_WAIT`, 500 ms; a window minimized from maximized restores as maximized and is restored once more), then call `SetWindowPos` with `SWP_ASYNCWINDOWPOS | SWP_NOZORDER | SWP_NOACTIVATE` using pure geometry in `area.rs` on `rcWork` (the same desktop coordinate space as `windows/window.rs`, never mixed with `DWMWA_EXTENDED_FRAME_BOUNDS`);
    - `other_screen` checks `EnumDisplayMonitors` first, refuses with a clear error when only one screen is connected, cycles to the next monitor keeping relative position and bounding size to the target working area, and re-maximizes a window that was maximized;
-   - `close_window` posts `WM_CLOSE` via `HWND::PostMessage` (the single `unsafe` block in `windows/window/actions.rs`, documented with `// SAFETY:`), never terminates the process so unsaved-work dialogs stay intact, and polls the taskbar list for up to 2 s (`CLOSE_WAIT`, proposed) before reporting `Closed` or `StillOpen` (not an error); a disabled window, one with a dialog of its own open, is sent nothing and reported `Blocked`, so the answer says to deal with the dialog first;
+   - `close_window` posts `WM_CLOSE` via `HWND::PostMessage` (the single `unsafe` block in `windows/window/actions.rs`, documented with `// SAFETY:`), never terminates the process so unsaved-work dialogs stay intact, and polls the taskbar list for up to 2 s (`CLOSE_WAIT`, proposed) before reporting `Closed` or `StillOpen` (not an error); a disabled window, one with a dialog of its own open, is sent nothing and reported `Blocked`, an error, so the action has no receipt that says it was asked (ADR-0132) and the answer says to deal with the dialog first;
    - an elevated (administrator) window returns the system's error without retrying.
 5. **Linux and macOS** report that moving or closing windows is not available on this system, matching `open_windows` and `raise_window`.
 

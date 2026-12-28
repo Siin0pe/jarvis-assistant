@@ -10,6 +10,8 @@ use crate::stt::ports::Transcript;
 pub(super) struct Limits {
     /// `end_silence`, then `detector_start` for a start not yet reported.
     pub(super) end_wait: u64,
+    /// `unfinished_silence`, then `detector_start`, as `end_wait`.
+    pub(super) unfinished_wait: u64,
     pub(super) silence_without_text: u64,
     pub(super) max_utterance: u64,
     pub(super) detector_silence: u64,
@@ -63,6 +65,15 @@ impl Utterance {
             text.push_str(&self.partial);
         }
         text
+    }
+
+    /// Its last piece: what the text ends with.
+    pub(super) fn last_text(&self) -> &str {
+        if self.partial.is_empty() {
+            self.finals.last().map_or("", String::as_str)
+        } else {
+            &self.partial
+        }
     }
 
     pub(super) fn has_text(&self) -> bool {

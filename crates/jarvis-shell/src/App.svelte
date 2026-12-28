@@ -117,6 +117,7 @@
     store={live}
     visible={visibility.visible}
     {send}
+    feedFailed={feedError !== null}
     onopen={() =>
       windows.restore().catch((e: unknown) => console.error("the main window could not be shown", e))}
   />

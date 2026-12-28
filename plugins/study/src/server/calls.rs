@@ -200,8 +200,8 @@ async fn write(args: SheetArgs, cancel: CancellationToken) -> Result<CallToolRes
 
 /// Writes the exercises and their correction on the blocking pool, then
 /// opens the exercises. Both documents are checked before the first file; a
-/// cancel before it writes nothing, and a failure on the second file is
-/// reported as a partial pair.
+/// cancel before it writes nothing, and an existing correction refuses the
+/// call.
 async fn write_exercises(
     args: ExercisesArgs,
     cancel: CancellationToken,

@@ -17,7 +17,7 @@ use std::sync::Arc;
 
 use jarvis_core::{Cue, EventBus, FollowUp, ListenController, ListenTimeouts, WakeSource};
 use jarvis_protocol::mock::MockVoiceLink;
-use jarvis_protocol::{Event, EventEnvelope, ListenState};
+use jarvis_protocol::{Event, EventEnvelope, ListenState, TurnId};
 use said::said;
 use time::after;
 use tokio::sync::broadcast;
@@ -42,8 +42,9 @@ async fn answered() -> Setup {
             .hears_final(said(FollowUp::Answers(Cue::Short)))
             .await
     );
-    listen.on_turn_started().await;
-    listen.on_turn_ended().await;
+    let turn = TurnId::new("t0");
+    listen.on_turn_started(turn.clone()).await;
+    listen.on_turn_ended(&turn).await;
     Setup {
         listen,
         voice,
@@ -85,8 +86,9 @@ async fn a_television_with_no_cue_starts_three_turns_at_most() {
                 .await,
             "sentence {sentence}"
         );
-        s.listen.on_turn_started().await;
-        s.listen.on_turn_ended().await;
+        let turn = TurnId::new(format!("t{sentence}"));
+        s.listen.on_turn_started(turn.clone()).await;
+        s.listen.on_turn_ended(&turn).await;
     }
     rested(&mut s);
     assert!(
@@ -113,8 +115,9 @@ async fn a_flow_of_speech_is_neither_heard_nor_counted() {
                 .await,
             "reply {reply}"
         );
-        s.listen.on_turn_started().await;
-        s.listen.on_turn_ended().await;
+        let turn = TurnId::new(format!("t{reply}"));
+        s.listen.on_turn_started(turn.clone()).await;
+        s.listen.on_turn_ended(&turn).await;
     }
     rested(&mut s);
 }
@@ -202,4 +205,45 @@ async fn an_interruption_past_200_characters_is_heard() {
     // The next utterance did not cut him: a flow again.
     s.listen.on_speech_start().await;
     assert!(!s.listen.hears_final(said(FollowUp::Flow)).await);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_question_past_the_bound_hears_its_answer_and_nothing_else() {
+    let mut s = answered().await;
+    // Three requests without « Jarvis »: the third asks on a card.
+    for _ in 0..3 {
+        assert!(
+            s.listen
+                .hears_final(said(FollowUp::Answers(Cue::None)))
+                .await
+        );
+        s.listen.on_turn_started(TurnId::new("asks")).await;
+        s.listen.on_question().await;
+    }
+    // A television starts no fourth turn, and the window keeps its end.
+    assert!(
+        !s.listen
+            .hears_final(said(FollowUp::Answers(Cue::None)))
+            .await
+    );
+    assert!(!s.listen.hears_final(said(FollowUp::Flow)).await);
+    assert!(
+        s.listen
+            .hears_final(said(FollowUp::Answers(Cue::Command)))
+            .await
+    );
+    // The answer that follows opens no window, as before.
+    s.listen.on_turn_ended(&TurnId::new("asks")).await;
+    rested(&mut s);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_question_opens_no_window_at_rest() {
+    let mut s = answered().await;
+    after(20_001).await;
+    rested(&mut s);
+    // Asked by a typed request.
+    s.listen.on_turn_started(TurnId::new("asks")).await;
+    s.listen.on_question().await;
+    assert!(!s.listen.hears_requests());
 }
