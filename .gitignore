@@ -1,6 +1,11 @@
 # Rust
 /target/
 
+# A plugin window's page-side contract script, copied from its one source
+# under the HUD (.github/scripts/plugins-bundle/window-script.mjs); never
+# committed.
+plugins/*/window/jarvis-window.js
+
 # Tauri
 crates/jarvis-shell/src-tauri/gen/schemas
 # The llama-server sidecar's libraries the release stages as resources,
