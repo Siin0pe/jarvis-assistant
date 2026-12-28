@@ -7,7 +7,7 @@ use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use parking_lot::Mutex;
 use rcgen::{
-    BasicConstraints, CertificateParams, ExtendedKeyUsagePurpose, IsCa, Issuer, KeyPair,
+    BasicConstraints, CertificateParams, DnType, ExtendedKeyUsagePurpose, IsCa, Issuer, KeyPair,
     KeyUsagePurpose,
 };
 use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncWrite, AsyncWriteExt, BufReader};
@@ -183,6 +183,10 @@ fn server_tls() -> (TlsAcceptor, Vec<u8>) {
     let mut root = CertificateParams::new(Vec::new()).unwrap();
     root.is_ca = IsCa::Ca(BasicConstraints::Unconstrained);
     root.key_usages = vec![KeyUsagePurpose::KeyCertSign];
+    // A name of its own: under `rcgen`'s default, shared with the server's,
+    // OpenSSL takes the server's certificate for a self-signed one.
+    root.distinguished_name
+        .push(DnType::CommonName, "test root");
     let root_der = root.self_signed(&root_key).unwrap().der().to_vec();
     let issuer = Issuer::new(root, root_key);
 
