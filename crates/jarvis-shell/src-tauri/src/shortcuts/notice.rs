@@ -154,4 +154,26 @@ mod tests {
             )
         );
     }
+
+    #[test]
+    fn every_shortcut_notice_exists_in_both_languages() {
+        let texts = texts();
+        for lang in Lang::ALL {
+            for action in [
+                ShortcutAction::Wake,
+                ShortcutAction::Pause,
+                ShortcutAction::Stop,
+            ] {
+                for state in [ShortcutState::Refused, ShortcutState::Invalid] {
+                    let status = ShortcutStatus {
+                        action,
+                        keys: "Control+Space".to_owned(),
+                        state,
+                    };
+                    let said = not_working(&texts, lang, &status).unwrap();
+                    assert!(said.is_some(), "{lang:?} {action:?} {state:?}");
+                }
+            }
+        }
+    }
 }
