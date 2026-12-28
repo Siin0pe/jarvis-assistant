@@ -19,7 +19,7 @@ French accuracy stays far from §6.1's 12 % on this corpus (17.4 % WER), but mos
 - One measure at a time, under the bench lock shared with the speech synthesis bench (JAR-86), never while a compilation ran (the script waited for it). Before 20:55 on 2026-12-05, a process of another project used one core of four: the measures taken then were discarded and redone.
 - Replay **paced** at real time in 20 ms frames, as a microphone delivers them (`Pace::Paced`). RTF is the engine's compute time over the audio's length; the delays are measured from the end of each reference utterance. A model with RTF > 1 falls behind and its delays grow without bound (the 20 to 40 s delays below).
 - Under load: `stress-ng --cpu 4` started by the bench (`--load-cpu 4`), at the same priority; or at `nice 10` with the bench at `nice 0`, which lowers the load rather than raising the voice: not a measure of any system's setting ([s2-voice-chain.md](s2-voice-chain.md#the-voice-threads-priority)).
-- WER after the bench's normalization (case, punctuation, numbers spelled out). Language: the model's when it gives one, otherwise found in the text by function words (`metrics/language.rs`); Nemotron in sherpa-onnx 2.0.3 writes no language tag.
+- WER after the bench's normalization (case, punctuation, numbers spelled out). Language: only the label the model gives when it writes one (`metrics/language.rs`); Nemotron in sherpa-onnx 2.0.3 writes no language tag, so the bench counts no language for it.
 - « Early finals »: final texts given while the speaker was still inside a reference utterance, that is, an utterance cut by a pause. An upper bound: a final given late, once the next utterance has started, also counts.
 
 ### Corpus
@@ -65,7 +65,7 @@ WER on the French corpus split by speech kind:
 - **Parakeet v3** detects the language itself and cannot be told it: on real French speech it switched to English and wrote translated sentences (89.7 % WER on one meeting). Disqualified for a bilingual assistant.
 - **Canary** must be told the language beforehand (`src_lang`), which a bilingual assistant does not know, and is too slow.
 - Parakeet and Canary transcribe only whole audio: the bench passes them over the stream in a sliding window (re-transcribed every second, partials of the words two passes agree on), cut by the `SpeechDetector`. That costs a pass per second of speech.
-- **Language**: Nemotron gives no language tag in sherpa-onnx 2.0.3; found in its text, the language of its final texts was right 47 of 49 times in French, 20 of 22 in English. No measured model gives a usable language: JAR-96 detects it from the text, or JAR-15's wake word fixes it.
+- **Language**: Nemotron gives no language tag in sherpa-onnx 2.0.3, so the bench counts no language for it; the earlier figures (47 of 49 in French, 20 of 22 in English) came from function words, since removed. No measured model gives a usable language: JAR-96 detects it from the text, or JAR-15's wake word fixes it.
 
 ### Nemotron, threads and load
 

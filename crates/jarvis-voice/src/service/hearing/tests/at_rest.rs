@@ -34,13 +34,10 @@ fn a_call_with_the_name_at_the_end_wakes_jarvis_too() {
 }
 
 #[test]
-fn the_name_heard_with_another_first_sound_before_a_comma_wakes_jarvis() {
+fn a_name_heard_with_another_first_sound_opens_nothing() {
     // « Jarvis, quelle heure est-il » as a recognizer may write it.
     let mut rig = at_rest("Travis, qu'elle aurait-il");
-    assert_eq!(
-        texts(&rig.utterance(false)),
-        ["Wake", "final: qu'elle aurait-il"]
-    );
+    assert_eq!(rig.utterance(false), []);
 }
 
 #[test]
