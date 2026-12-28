@@ -18,7 +18,7 @@ thiserror.workspace = true
 # windows without unsafe code of this crate's own (exact: 0.0.x breaks at will).
 [target.'cfg(windows)'.dependencies]
 known-folders.workspace = true
-windows = { version = "0.62", features = [
+windows = { version = "0.101", features = [
     "System_Power",
     "Win32_Media_Audio",
     "Win32_Media_Audio_Endpoints",

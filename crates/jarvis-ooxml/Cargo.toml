@@ -14,7 +14,7 @@ publish.workspace = true
 test-fixtures = []
 
 [dependencies]
-quick-xml = "0.42"
+quick-xml = "0.43"
 tempfile.workspace = true
 thiserror.workspace = true
 # The OOXML container: a ZIP of XML parts. Only the compression Office writes
