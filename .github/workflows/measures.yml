@@ -31,7 +31,7 @@ jobs:
 
   tools:
     needs: stage
-    if: needs.stage.outputs.stage != 'judge'
+    if: needs.stage.outputs.stage == 'probe' || needs.stage.outputs.stage == 'bench'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -144,7 +144,7 @@ jobs:
 
   wake:
     needs: stage
-    if: needs.stage.outputs.stage == 'probe'
+    if: needs.stage.outputs.stage == 'probe' || needs.stage.outputs.stage == 'wer'
     runs-on: ubuntu-latest
     timeout-minutes: 350
     env:
@@ -197,9 +197,17 @@ jobs:
                           shutil.copy(clips / file, out / file)
                           with wave.open(str(out / file)) as audio:
                               seconds = audio.getnframes() / audio.getframerate()
+                          params, frames = audio.getparams(), audio.readframes(audio.getnframes())
+                      # Silence after the speech, as the microphone goes on: without
+                      # it the recognizer never writes the last words.
+                      with wave.open(str(out / file), "wb") as padded:
+                          padded.setparams(params)
+                          padded.writeframes(frames + bytes(2 * params.framerate * params.sampwidth * params.nchannels))
                           reference.write(json.dumps({"audio": file, "start": 0.0, "end": seconds, "lang": lang, "text": text}, ensure_ascii=False) + "\n")
           PY
       - name: Measure with the name boosted, then without
+        env:
+          STAGE: ${{ needs.stage.outputs.stage }}
         run: |
           model="$(dirname "$(find "$RUNNER_TEMP/models/nemotron-3.5-asr-streaming-1120ms-int8" -name tokens.txt | head -1)")"
           out="$RUNNER_TEMP/results"
@@ -212,13 +220,14 @@ jobs:
               target/release/jarvis-bench stt --engine transducer --model "$model" --unpaced $flag \
                 --corpus "$RUNNER_TEMP/calls-$lang" --out "$out/stt-$variant-$lang"
             done
+            if [ "$STAGE" = wer ]; then continue; fi
             # Its floors (ADR-0080) are asserted after the report is written.
             JARVIS_TEST_MODELS="$RUNNER_TEMP/models" JARVIS_TEST_WAKE_CLIPS="$RUNNER_TEMP/clips" \
               JARVIS_TEST_WAKE_OUT="$out/wake-$variant.tsv" \
               cargo test --release --locked -p jarvis-voice --test wake_transcript_model -- --ignored --nocapture \
               2>&1 | tee "$out/wake-$variant.log" || echo "::warning::$variant: the test failed, see the log"
           done
-          grep -h "^wakes:" "$out"/wake-*.log
+          if [ "$STAGE" != wer ]; then grep -h "^wakes:" "$out"/wake-*.log; fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
