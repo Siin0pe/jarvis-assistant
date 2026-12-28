@@ -232,9 +232,20 @@ fn speech_ms(events: &[VoiceEvent]) -> Vec<Option<u64>> {
 fn texts(events: &[VoiceEvent]) -> Vec<String> {
     events
         .iter()
-        .map(|event| match event {
-            VoiceEvent::Final { text, .. } => format!("final: {text}"),
-            other => format!("{other:?}"),
+        .filter_map(|event| match event {
+            VoiceEvent::Final { text, .. } => Some(format!("final: {text}")),
+            VoiceEvent::Partial { .. } => None,
+            other => Some(format!("{other:?}")),
+        })
+        .collect()
+}
+
+fn partials(events: &[VoiceEvent]) -> Vec<String> {
+    events
+        .iter()
+        .filter_map(|event| match event {
+            VoiceEvent::Partial { text } => Some(text.clone()),
+            _ => None,
         })
         .collect()
 }
@@ -345,7 +356,9 @@ fn once_jarvis_is_silent_his_words_said_again_are_a_request() {
 fn a_released_key_ends_the_utterance_at_once() {
     let mut rig = rig("allume la lampe", Lang::Fr);
     assert_eq!(rig.read(2_000, false, true), []);
-    assert_eq!(rig.read(1_000, true, true), []);
+    let during = rig.read(1_000, true, true);
+    assert!(texts(&during).is_empty(), "{during:?}");
+    assert!(!partials(&during).is_empty(), "{during:?}");
     let mut out = Vec::new();
     rig.hearing.finish(&rig.detector, T0, rig.now, &mut out);
     assert_eq!(texts(&out), ["final: allume la lampe"]);
@@ -391,9 +404,88 @@ fn a_changed_language_reaches_the_final_whatever_the_model_tags() {
     let mut rig = rig_in("stop", Some(Lang::Fr));
     rig.hearing.set_language(Lang::En);
     let events = rig.utterance(true);
+    let mut finals = events.iter().filter_map(|event| match event {
+        VoiceEvent::Final { lang, .. } => Some(*lang),
+        _ => None,
+    });
+    assert_eq!(finals.next(), Some(Lang::En), "{events:?}");
+    assert_eq!(finals.next(), None, "{events:?}");
+}
+
+#[test]
+fn the_partial_text_grows_while_the_request_is_spoken() {
+    let mut rig = rig("attends une seconde", Lang::Fr);
+    let events = rig.utterance(true);
+    let shown = partials(&events);
+    assert!(shown.len() >= 2, "{shown:?}");
+    assert_eq!(shown.first().map(String::as_str), Some("attends"));
+    assert_eq!(
+        shown.last().map(String::as_str),
+        Some("attends une seconde")
+    );
+    assert!(shown.windows(2).all(|pair| pair[0] != pair[1]), "{shown:?}");
+    assert_eq!(texts(&events), ["final: attends une seconde"]);
+}
+
+#[test]
+fn no_partial_at_rest_even_for_a_call() {
+    let mut rig = rig("Jarvis, quelle heure est-il ?", Lang::Fr);
+    rig.names = true;
+    let events = rig.utterance(false);
+    assert_eq!(partials(&events), Vec::<String>::new(), "{events:?}");
+    assert_eq!(texts(&events), ["Wake", "final: quelle heure est-il ?"]);
+}
+
+#[test]
+fn jarvis_s_echo_shows_no_partial() {
+    let mut rig = rig("il fait beau", Lang::Fr);
+    let turn = TurnId::new("t1");
+    rig.hearing.said(
+        &turn,
+        "Il fait beau aujourd'hui à Paris.",
+        Lang::Fr,
+        rig.now,
+    );
+    rig.hearing.sounds(turn, rig.now);
+    let events = rig.utterance(true);
+    assert_eq!(partials(&events), Vec::<String>::new(), "{events:?}");
+    assert_eq!(events, []);
+}
+
+#[test]
+fn a_partial_comes_once_the_user_cuts_jarvis() {
+    let mut rig = rig("attends une seconde", Lang::Fr);
+    let turn = TurnId::new("t1");
+    rig.hearing
+        .said(&turn, "Il fera beau demain matin.", Lang::Fr, rig.now);
+    rig.hearing.sounds(turn, rig.now);
+    let events = rig.read(2_000, false, true);
+    assert_eq!(events, []);
+    let mut during = rig.read(1_000, true, true);
+    during.extend(rig.read(3_000, false, true));
+    let shown = partials(&during);
     assert!(
-        matches!(&events[..], [VoiceEvent::Final { lang: Lang::En, .. }]),
-        "{events:?}"
+        shown
+            .first()
+            .is_some_and(|text| text.starts_with("attends")),
+        "{during:?}"
+    );
+    assert_eq!(texts(&during)[0], "BargeIn");
+}
+
+#[test]
+fn a_partial_is_empty_when_the_utterance_is_abandoned() {
+    let mut rig = rig("attends une seconde", Lang::Fr);
+    assert_eq!(rig.read(2_000, false, true), []);
+    let during = rig.read(1_000, true, true);
+    assert!(!partials(&during).is_empty(), "{during:?}");
+    let mut out = Vec::new();
+    rig.hearing.drop_utterance(&mut out);
+    assert_eq!(
+        out,
+        [VoiceEvent::Partial {
+            text: String::new()
+        }]
     );
 }
 

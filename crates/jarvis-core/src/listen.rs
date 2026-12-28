@@ -19,6 +19,7 @@ use crate::events::EventBus;
 mod follow_up;
 mod journal;
 mod key;
+mod partial;
 mod question;
 mod rest;
 mod schedule;

@@ -131,6 +131,12 @@ fn events_use_spec_names() {
             "listen.woke",
         ),
         (
+            Event::ListenPartial {
+                text: "bonjour".into(),
+            },
+            "listen.partial",
+        ),
+        (
             Event::TelemetryTick {
                 vram_used_mib: Some(jarvis_protocol::Mib::new(14_000)),
                 vram_total_mib: Some(jarvis_protocol::Mib::new(24_576)),
@@ -366,6 +372,12 @@ fn voice_events_use_spec_names() {
     let id = || TurnId::new("t1");
     let cases = [
         (VoiceEvent::Wake, "voice.wake"),
+        (
+            VoiceEvent::Partial {
+                text: "bonjour".into(),
+            },
+            "voice.partial",
+        ),
         (
             VoiceEvent::Final {
                 text: "bonjour".into(),

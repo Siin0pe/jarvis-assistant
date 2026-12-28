@@ -478,8 +478,12 @@ impl Thread {
     /// utterance under way is dropped with the audio.
     fn end_audio(&mut self) {
         self.restart_canceller();
+        let mut out = Vec::new();
         if let Some(hearing) = self.hearing.as_mut() {
-            hearing.drop_utterance();
+            hearing.drop_utterance(&mut out);
+        }
+        for event in out {
+            events::send(&self.events, event);
         }
         if self.detector.reset().is_some() {
             tracing::debug!("utterance dropped: the microphone stopped");

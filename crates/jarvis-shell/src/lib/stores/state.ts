@@ -188,6 +188,8 @@ export interface HudState {
   reloaded: { missed: number; atMs: number } | null;
   /** Listening state. */
   listen: Since<ListenState> | null;
+  /** The partial text of the request being spoken (`listen.partial`); `null` when none. */
+  partial: string | null;
   /**
    * The last wake (`listen.woke`): the wake word or the shortcut. Sent at
    * every wake, also in a conversation already listening, so the orb and
@@ -290,6 +292,7 @@ export function initialState(): HudState {
     lostEvents: 0,
     reloaded: null,
     listen: null,
+    partial: null,
     woke: null,
     speaking: { value: false, sinceMs: 0 },
     speechTurn: null,

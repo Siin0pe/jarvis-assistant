@@ -38,6 +38,7 @@ mod hud_journey;
 mod language_model;
 mod launch_settings;
 mod listen_follow_up;
+mod listen_partial;
 mod listen_rest;
 mod listen_rest_race;
 mod listen_timers;

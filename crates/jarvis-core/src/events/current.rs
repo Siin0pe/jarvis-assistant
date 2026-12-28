@@ -111,6 +111,7 @@ impl Current {
             | Event::SpeechSentence { .. }
             | Event::ListenState { .. }
             | Event::ListenWoke { .. }
+            | Event::ListenPartial { .. }
             | Event::TelemetryTick { .. }
             | Event::PluginState { .. }
             | Event::ConnectionState { .. }

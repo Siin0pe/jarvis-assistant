@@ -33,14 +33,23 @@
   {
     "seq": 4,
     "tsMs": 2400,
+    "turnId": null,
+    "event": {
+      "type": "listen.partial",
+      "text": ""
+    }
+  },
+  {
+    "seq": 5,
+    "tsMs": 3000,
     "turnId": "turn-1",
     "event": {
       "type": "turn.working"
     }
   },
   {
-    "seq": 5,
-    "tsMs": 3000,
+    "seq": 6,
+    "tsMs": 3600,
     "turnId": "turn-1",
     "event": {
       "type": "tool.call",
@@ -55,8 +64,8 @@
     }
   },
   {
-    "seq": 6,
-    "tsMs": 3600,
+    "seq": 7,
+    "tsMs": 4200,
     "turnId": "turn-1",
     "event": {
       "type": "tool.result",
@@ -75,8 +84,8 @@
     }
   },
   {
-    "seq": 7,
-    "tsMs": 4200,
+    "seq": 8,
+    "tsMs": 4800,
     "turnId": "turn-1",
     "event": {
       "type": "turn.delta",
@@ -84,8 +93,8 @@
     }
   },
   {
-    "seq": 8,
-    "tsMs": 4800,
+    "seq": 9,
+    "tsMs": 5400,
     "turnId": "turn-1",
     "event": {
       "type": "turn.ended",
@@ -99,21 +108,12 @@
     }
   },
   {
-    "seq": 9,
-    "tsMs": 5400,
-    "turnId": "turn-1",
-    "event": {
-      "type": "turn.first_word",
-      "afterMs": 0
-    }
-  },
-  {
     "seq": 10,
     "tsMs": 6000,
     "turnId": "turn-1",
     "event": {
-      "type": "speech.state",
-      "speaking": true
+      "type": "turn.first_word",
+      "afterMs": 0
     }
   },
   {
@@ -122,12 +122,21 @@
     "turnId": "turn-1",
     "event": {
       "type": "speech.state",
-      "speaking": false
+      "speaking": true
     }
   },
   {
     "seq": 12,
     "tsMs": 7200,
+    "turnId": "turn-1",
+    "event": {
+      "type": "speech.state",
+      "speaking": false
+    }
+  },
+  {
+    "seq": 13,
+    "tsMs": 7800,
     "turnId": null,
     "event": {
       "type": "listen.state",

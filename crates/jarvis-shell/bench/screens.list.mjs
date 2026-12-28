@@ -363,6 +363,16 @@ export default [
     tickets: ["JAR-143"],
   },
   {
+    // The request being spoken, before its turn starts.
+    name: "fullscreen-live-transcript",
+    title: "Plein écran : la demande en cours pendant la phrase (?demo=fullscreen&fixture=live_transcript)",
+    demo: "fullscreen",
+    query: { fixture: "live_transcript" },
+    t: 1500,
+    mockup: { board: "01-plein-ecran.png", x: 0, y: 560, width: 1223, height: 204 },
+    tickets: ["JAR-539"],
+  },
+  {
     name: "fullscreen-long-answer",
     title: "Plein écran : une longue réponse défile, Markdown en texte simple (?demo=fullscreen&fixture=long_answer)",
     demo: "fullscreen",
