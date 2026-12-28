@@ -40,6 +40,7 @@ fn policy_changes(name: &str, fr_summary: &str, confirm: Option<PermissionReason
         untrusted_output: false,
         live_data: false,
         slow: None,
+        receipt: None,
         suggestion: None,
         label: None,
     }
@@ -59,6 +60,7 @@ fn policy_slow_read(name: &str, fr_slow: &str) -> ToolPolicy {
         live_data: false,
         slow: Some(Localized::en_fr(fr_slow, fr_slow)),
         label: None,
+        receipt: None,
         suggestion: None,
     }
 }

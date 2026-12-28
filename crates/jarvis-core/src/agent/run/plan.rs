@@ -4,11 +4,13 @@
 //! given to the model in call order. The loop and a plugin surface's action
 //! (`action.rs`) both run a plan through here.
 
+use std::collections::HashMap;
 use std::time::Duration;
 
 use futures::future::try_join_all;
 use jarvis_protocol::{
-    ChatMessage, Decision, EngineEvent, ToolCall, ToolContent, ToolOutcome, ToolResult, Turn,
+    ChatMessage, Decision, EngineEvent, ToolCall, ToolCallId, ToolContent, ToolOutcome, ToolResult,
+    Turn,
 };
 use tokio::sync::mpsc;
 use tokio::time::Instant;
@@ -49,6 +51,10 @@ struct RunCtx<'a> {
     within: Within<'a>,
     cancel: &'a CancellationToken,
     events: &'a mpsc::Sender<EngineEvent>,
+    /// What the turn last called the object a call names by its id alone.
+    named: &'a HashMap<ToolCallId, String>,
+    /// The plugin that « plugins.enable » turns on, by call.
+    plugins_off: &'a HashMap<ToolCallId, String>,
 }
 
 /// What became of a plan's calls: the most that one of them reached.
@@ -309,7 +315,8 @@ impl<'a> PlanState<'a> {
         self.record_result(ctx, model_id, &call, result, None).await
     }
 
-    /// Emits `ToolResult` and appends the tool message for the model.
+    /// Writes the call's receipt (ADR-0132), emits `ToolResult` and appends
+    /// the tool message for the model.
     async fn record_result(
         &mut self,
         ctx: RunCtx<'_>,
@@ -318,6 +325,15 @@ impl<'a> PlanState<'a> {
         mut result: ToolResult,
         duration: Option<Duration>,
     ) -> Result<(), Stop> {
+        let name = ctx.named.get(&call.id);
+        let name = name.or_else(|| ctx.plugins_off.get(&call.id));
+        // The model never reads it: it is the user's, whatever the answer says.
+        result.receipt = ctx.parts.gate.receipt(
+            call,
+            result.outcome,
+            name.map(String::as_str),
+            ctx.within.turn.lang,
+        );
         self.ran = self.ran.max(Calls::of(result.outcome));
         self.words
             .take(&*ctx.parts.gate, call, &mut result, ctx.within.turn.lang);
@@ -474,6 +490,8 @@ pub(super) async fn run_plan(
         within,
         cancel,
         events,
+        named: &named,
+        plugins_off: &plugins_off,
     };
     let mut state = PlanState::new(messages, untrusted_sources);
     for step in partition(&*parts.gate, calls, reviewed) {

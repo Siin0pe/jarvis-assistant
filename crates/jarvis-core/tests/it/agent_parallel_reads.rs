@@ -75,6 +75,7 @@ fn make_result(call_id: ToolCallId, outcome: ToolOutcome, text: String) -> ToolR
         undo: None,
         awaits: None,
         answer: None,
+        receipt: None,
     }
 }
 
@@ -242,6 +243,7 @@ fn policy(name: &str, access: ToolAccess) -> ToolPolicy {
         slow: None,
         suggestion: None,
         label: None,
+        receipt: None,
     }
 }
 

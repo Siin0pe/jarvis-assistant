@@ -29,6 +29,7 @@ use folders::Place;
 pub(super) use folders::{FolderKey, Folders};
 pub(super) use policy::{core_policy, is_core};
 use shown::shown;
+pub(super) use summary::brief;
 use summary::{fill, last_name, spoken};
 
 /// A call assessed: what the plan shows of it, or why it is refused.

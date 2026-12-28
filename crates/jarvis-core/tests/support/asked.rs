@@ -92,6 +92,7 @@ fn quiz_question() -> Vec<EngineEvent> {
                     arguments: json!({ "quizId": "q1" }),
                     question: Some("Qui ?".into()),
                 }),
+                receipt: None,
             },
             duration: None,
         },

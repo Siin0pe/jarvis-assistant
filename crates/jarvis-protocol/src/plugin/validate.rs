@@ -21,6 +21,7 @@ use super::settings::SettingKind;
 use crate::connection::is_invisible;
 use crate::event::EVENT_TYPES;
 use crate::ids::PluginId;
+use crate::tool::Localized;
 
 mod syntax;
 
@@ -366,19 +367,24 @@ fn validate_engine(engine: &EngineSurface) -> Result<(), ManifestError> {
         // What belongs to one kind of tool only (a confirmation, a wait
         // sentence) is checked by parsing the tool as the gate keeps it.
         ToolRules::check(tool)?;
-        // Each language is a template of its own, and none is left blank.
-        if let Some(summary) = &tool.summary
-            && let Some(bad) = summary
-                .values()
-                .find(|&text| text.trim().is_empty() || !is_template(text))
-        {
+        if let Some(bad) = tool.summary.as_ref().and_then(bad_template) {
             return Err(ManifestError::BadSummary(bad.to_owned()));
+        }
+        if let Some(bad) = tool.receipt.as_ref().and_then(bad_template) {
+            return Err(ManifestError::BadReceipt(bad.to_owned()));
         }
     }
     if let Some(skills) = &engine.skills {
         relative(skills)?;
     }
     Ok(())
+}
+
+/// The first language of `text` that is blank or no template: each one is a
+/// template of its own.
+fn bad_template(text: &Localized) -> Option<&str> {
+    text.values()
+        .find(|text| text.trim().is_empty() || !is_template(text))
 }
 
 fn unique<'a>(

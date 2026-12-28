@@ -159,6 +159,28 @@ pub(crate) fn question(lang: Lang, change: &Change, now: Option<&Value>) -> Stri
     }
 }
 
+/// What the user is told once `change` ran: the value the setting has, which
+/// holds too when it already had it, or the view asked for.
+pub(crate) fn changed(lang: Lang, change: &Change) -> String {
+    if let NewValue::View(view) = &change.value {
+        let (_, shown) = opening(lang, view);
+        return match lang {
+            Lang::Fr => format!("Affichage demandé : {shown}"),
+            Lang::En => format!("Display asked for: {shown}"),
+        };
+    }
+    let setting = change.setting;
+    let (name, after) = (name(lang, setting), value(lang, setting, &change.after));
+    // The model's profile changes once the answer ends.
+    let later = matches!(change.value, NewValue::Profile(_));
+    match (lang, later) {
+        (Lang::Fr, false) => format!("Réglage en place, {name} : {after}"),
+        (Lang::Fr, true) => format!("Réglage demandé, {name} : {after}"),
+        (Lang::En, false) => format!("Setting in place, {name}: {after}"),
+        (Lang::En, true) => format!("Setting asked for, {name}: {after}"),
+    }
+}
+
 /// `ms` in seconds, with no more decimals than it needs.
 fn seconds(lang: Lang, ms: u64) -> String {
     let (whole, rest) = (ms / 1_000, ms % 1_000);

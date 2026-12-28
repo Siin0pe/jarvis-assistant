@@ -29,9 +29,17 @@ export const FULL_SIZE_CHARS = ANSWER_LINES * LINE_CHARS;
 /** The answer's size: full, or smaller for a long answer. */
 export type AnswerSize = "full" | "compact";
 
-/** The size for an answer of `words` in a box of `lines`, a word with `line` opening a new line. */
-export function answerSize(words: readonly { text: string; line?: boolean }[], lines = ANSWER_LINES): AnswerSize {
-  let chars = 0;
+/**
+ * The size for an answer of `words` in a box of `lines`, a word with `line`
+ * opening a new line, with `receipts` lines under it, which take their room
+ * in the same box.
+ */
+export function answerSize(
+  words: readonly { text: string; line?: boolean }[],
+  lines = ANSWER_LINES,
+  receipts = 0,
+): AnswerSize {
+  let chars = receipts * LINE_CHARS;
   for (const [i, word] of words.entries()) {
     // A space between two words, or a whole line before a line break.
     if (i > 0) chars += word.line ? LINE_CHARS : 1;

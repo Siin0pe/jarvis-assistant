@@ -23,7 +23,7 @@ tools = [
   { name = "mail.list", label = { en = "List mails", fr = "Lister des mails" }, access = "reads", untrustedOutput = true, summary = { en = "List mails", fr = "Lister des mails" } },
   { name = "mail.thread", label = { en = "Read a mail thread", fr = "Lire un fil de mails" }, access = "reads", untrustedOutput = true, summary = { en = "Read a mail thread", fr = "Lire un fil de mails" } },
   # The card shows the whole mail: recipients, copies, subject and text.
-  { name = "mail.send", label = { en = "Send a mail", fr = "Envoyer un mail" }, confirm = "send_mail", summary = { en = 'Send to {/to} the mail "{/subject}"', fr = "Envoyer à {/to} le mail « {/subject} »" } },
+  { name = "mail.send", label = { en = "Send a mail", fr = "Envoyer un mail" }, confirm = "send_mail", summary = { en = 'Send to {/to} the mail "{/subject}"', fr = "Envoyer à {/to} le mail « {/subject} »" }, receipt = { en = "Email sent", fr = "Mail envoyé" } },
 ]
 
 [[settings]]

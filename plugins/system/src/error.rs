@@ -28,6 +28,12 @@ pub enum SystemError {
     /// The computer refused, or has no way to do it.
     #[error(transparent)]
     Desktop(#[from] DesktopError),
+    /// The window to close has a dialog of its own open: it was sent nothing.
+    #[error(
+        "Nothing was sent: the window has a dialog of its own open. Answer it, then ask to close \
+         the window again."
+    )]
+    DialogOpen,
     /// A volume outside 0 to 100.
     #[error("the volume is a whole number from 0 to 100, not {0}")]
     BadLevel(u32),

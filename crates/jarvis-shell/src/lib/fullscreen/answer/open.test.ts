@@ -47,6 +47,12 @@ const ended = (status: "done" | "failed"): Event => ({
   error: null,
 });
 
+const receipt = (text: string): Event => ({
+  type: "tool.result",
+  result: { callId: "c1", content: [], outcome: "done", undo: null, receipt: text },
+  durationMs: 1,
+});
+
 function showModalOpens(): void {
   vi.spyOn(HTMLDialogElement.prototype, "showModal").mockImplementation(function (this: HTMLDialogElement) {
     this.setAttribute("open", "");
@@ -59,7 +65,7 @@ afterEach(() => {
 });
 
 describe("the answer opened large", () => {
-  it("opens nothing before the answer has text", async () => {
+  it("opens nothing before the answer has text or a receipt", async () => {
     const { turn, clock } = await turnAt("answer_stream", 1_200);
     const root = render(Answer, { turn, clock, reducedMotion: true });
     const answer = root.querySelector<HTMLElement>(".answer");
@@ -169,6 +175,52 @@ describe("the answer opened large", () => {
     expect(root.querySelectorAll(".word")).toHaveLength(1);
     expect(answer.querySelector(".caret")).toBeNull();
     expect(document.activeElement).toBe(answer);
+  });
+
+  it("opens on a receipt alone, with no caret once the turn is done", () => {
+    showModalOpens();
+    const { turn, send } = voicedTurn();
+    const root = render(Answer, { turn, clock: { now: () => 10 }, reducedMotion: true });
+    send(receipt("Rappel créé : « garage »"));
+    send(ended("done"));
+    const answer = find(root, ".answer");
+    expect(answer.querySelector(".caret")).toBeNull();
+    answer.click();
+    flushSync();
+    expect(find(document.body, "dialog .receipts li").textContent).toContain("Rappel créé : « garage »");
+  });
+
+  it("stays closed on the next turn, once open on the one before", () => {
+    showModalOpens();
+    const state = liveState();
+    let seq = 0;
+    const send = (turnId: string, event: Event): void => {
+      seq += 1;
+      apply(state, { seq, tsMs: seq, turnId, event });
+      flushSync();
+    };
+    const start: Event = { type: "turn.started", input: { source: "text", text: "salut" } };
+    send("turn-1", start);
+    const root = render(Answer, {
+      get turn() {
+        return state.turn;
+      },
+      clock: { now: () => 10 },
+      reducedMotion: true,
+    });
+    send("turn-1", { type: "turn.delta", text: "Bonjour." });
+    find(root, ".answer").click();
+    flushSync();
+    expect(document.body.querySelector("dialog")).not.toBeNull();
+    // The same turn read again after a gap in the events: still open.
+    if (state.turn !== null) state.turn = { ...state.turn };
+    flushSync();
+    expect(document.body.querySelector("dialog")).not.toBeNull();
+    send("turn-1", ended("done"));
+    send("turn-2", start);
+    send("turn-2", receipt("Rappel créé"));
+    expect(find(root, ".receipts li").textContent).toContain("Rappel créé");
+    expect(document.body.querySelector("dialog")).toBeNull();
   });
 
   it("is passed over by the keyboard when a turn fails with no text", () => {

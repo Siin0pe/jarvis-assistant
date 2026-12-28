@@ -14,13 +14,18 @@ pub(super) fn word(calls: &mut [PlannedCall], said: &mut [String], facts: &PlanF
         let Some(name) = facts.named.get(&planned.call.id) else {
             continue;
         };
-        let name = match facts.lang {
-            Lang::Fr => format!(" : « {name} »"),
-            Lang::En => format!(": “{name}”"),
-        };
+        let name = quoted(name, facts.lang);
         planned.summary.push_str(&name);
         planned.call.summary = Some(planned.summary.clone());
         said.push_str(&name);
+    }
+}
+
+/// `name` as it follows the sentence that acts on it, quoted as `lang` does.
+pub(super) fn quoted(name: &str, lang: Lang) -> String {
+    match lang {
+        Lang::Fr => format!(" : « {name} »"),
+        Lang::En => format!(": “{name}”"),
     }
 }
 
