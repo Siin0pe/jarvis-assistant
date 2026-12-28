@@ -12,7 +12,7 @@
 [plugin]
 id = "jarvis.files"
 name = "Fichiers"
-description = "Liste, cherche, lit, écrit, renomme, déplace et supprime des fichiers."
+description = "Lists, searches, reads, writes, renames, moves and deletes files."
 version = "0.1.2"
 api = "1"
 icon = "folder"

@@ -30,6 +30,7 @@ mod server;
 mod spoken;
 mod store;
 mod wanted;
+mod words;
 
 pub use error::RemindersError;
 pub use model::MAX_TEXT_CHARS;

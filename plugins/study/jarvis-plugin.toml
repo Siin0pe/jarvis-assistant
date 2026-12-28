@@ -15,7 +15,7 @@
 [plugin]
 id = "jarvis.study"
 name = "Révisions"
-description = "Lit tes cours, écrit une fiche et des exercices corrigés, te fait réviser par un quiz oral et garde tes fiches question-réponse à revoir."
+description = "Reads your courses, writes a revision sheet and corrected exercises, quizzes you orally and keeps your question-and-answer cards to review."
 version = "0.1.5"
 api = "1"
 icon = "book"
