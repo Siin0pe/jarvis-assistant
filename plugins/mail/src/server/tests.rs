@@ -187,7 +187,7 @@ impl ServerDirectory for FakeDirectory {
     }
 }
 
-fn account(pairs: &[(&str, &str)]) -> Result<Option<Account>, MailError> {
+fn account_of(pairs: &[(&str, &str)]) -> Result<Option<Account>, MailError> {
     let map: BTreeMap<String, String> = pairs
         .iter()
         .map(|(key, value)| ((*key).to_owned(), (*value).to_owned()))
@@ -548,7 +548,7 @@ async fn a_missing_server_proposes_what_autoconfig_found_without_opening_a_sessi
         calls: Mutex::new(0),
         answer: Some(proposal()),
     });
-    let account = account(&[
+    let account = account_of(&[
         ("JARVIS_SETTING_ADDRESS", "ana@example.org"),
         ("JARVIS_SETTING_PASSWORD", "x"),
     ])
@@ -572,7 +572,7 @@ async fn a_missing_server_proposes_what_autoconfig_found_without_opening_a_sessi
     assert_eq!(directory.domain.lock().as_deref(), Some("example.org"));
     assert_eq!(*directory.calls.lock(), 1);
 
-    let no_smtp = account(&[
+    let no_smtp = account_of(&[
         ("JARVIS_SETTING_ADDRESS", "ana@example.org"),
         ("JARVIS_SETTING_PASSWORD", "x"),
         ("JARVIS_SETTING_HOST", "imap.example.org"),
@@ -581,7 +581,7 @@ async fn a_missing_server_proposes_what_autoconfig_found_without_opening_a_sessi
     let server = MailServer::with_directory(Ok(no_smtp), directory.clone());
     let error = server.send(&deadline(), send("Devis")).await.unwrap_err();
     assert!(
-        matches!(error, MailError::NoSender { proposed } if proposed.is_empty()),
+        matches!(&error, MailError::NoSender { proposed } if proposed.is_empty()),
         "{error:?}"
     );
     assert_eq!(*directory.calls.lock(), 1);
@@ -594,7 +594,7 @@ async fn nothing_usable_keeps_the_message_asking_for_the_servers() {
         calls: Mutex::new(0),
         answer: None,
     });
-    let account = account(&[
+    let account = account_of(&[
         ("JARVIS_SETTING_ADDRESS", "ana@example.org"),
         ("JARVIS_SETTING_PASSWORD", "x"),
     ])
