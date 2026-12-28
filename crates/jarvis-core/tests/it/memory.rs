@@ -14,7 +14,7 @@ use crate::support::sessions;
 
 use fakes::{FakeTools, says, told};
 use jarvis_protocol::{
-    Command, CommandError, CommandOutcome, CoreSettings, MemoryId, MemoryItem, MemoryKind,
+    Command, CommandError, CommandOutcome, CoreSettings, Lang, MemoryId, MemoryItem, MemoryKind,
     MemoryStore, PageSize,
 };
 use sessions::{handle, turn};
@@ -336,6 +336,36 @@ async fn a_corrected_memory_replaces_the_old_text_from_the_next_request() {
     assert!(!last_told(&s).contains("mets du jazz"));
     turn(&mut s, "Bach ?").await;
     assert!(last_told(&s).contains("\n- écoute Bach]"));
+}
+
+#[tokio::test]
+async fn a_refused_correction_is_said_in_the_language_of_the_settings() {
+    let s = setup(Vec::new(), FakeTools::new(&[]), false);
+    s.memory.remember(&[item("m1", "mets du jazz", 1)]).unwrap();
+    let CommandOutcome::Settings { settings } = handle(&s.orchestrator, Command::SettingsGet).await
+    else {
+        panic!("no settings");
+    };
+    let english = CoreSettings {
+        language: Lang::En,
+        ..settings
+    };
+    let update = Command::SettingsUpdate {
+        settings: Box::new(english),
+    };
+    assert_eq!(
+        handle(&s.orchestrator, update).await,
+        CommandOutcome::Accepted
+    );
+
+    assert_eq!(
+        handle(&s.orchestrator, correct("m1", "   ")).await,
+        CommandOutcome::Rejected {
+            error: CommandError::InvalidArgument {
+                reason: "Write the text of the memory.".into()
+            }
+        }
+    );
 }
 
 #[tokio::test]
