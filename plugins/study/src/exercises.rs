@@ -260,13 +260,20 @@ pub(crate) fn write(
     let Err(error) = output::write(&args.path, args.format, &exercises) else {
         return Ok(correction_path);
     };
-    match std::fs::remove_file(&correction_path) {
-        Ok(()) => Err(error),
-        Err(removal) => Err(StudyError::Partial {
-            correction: correction_path,
+    Err(discard(correction_path, error))
+}
+
+/// Removes the correction whose exercises failed with `error`, and gives the
+/// error to report: `error` once no correction stays, else
+/// [`StudyError::Partial`].
+fn discard(correction: String, error: StudyError) -> StudyError {
+    match std::fs::remove_file(&correction) {
+        Err(removal) if removal.kind() != std::io::ErrorKind::NotFound => StudyError::Partial {
+            correction,
             removal,
             source: Box::new(error),
-        }),
+        },
+        Ok(()) | Err(_) => error,
     }
 }
 
@@ -305,7 +312,7 @@ mod tests {
 
     use super::{
         CancellationToken, CodeExample, ExercisesArgs, MAX_EXERCISES_BYTES, Part, StudyError,
-        correction_path, write,
+        correction_path, discard, write,
     };
 
     fn path_in(dir: &std::path::Path, name: &str) -> String {
@@ -458,6 +465,20 @@ mod tests {
             "écrit à la main"
         );
         assert!(!std::path::Path::new(&path).exists());
+    }
+
+    #[test]
+    fn a_correction_that_cannot_be_removed_is_reported() {
+        let dir = tempfile::tempdir().expect("a folder");
+        let failed = || StudyError::Invalid("not written".to_owned());
+        let gone = path_in(dir.path(), "absent-corrige.md");
+        let error = discard(gone, failed());
+        assert!(matches!(error, StudyError::Invalid(_)), "{error:?}");
+        // `remove_file` refuses a folder.
+        let folder = path_in(dir.path(), "exercices-corrige.md");
+        std::fs::create_dir(&folder).expect("a folder");
+        let error = discard(folder, failed());
+        assert!(matches!(error, StudyError::Partial { .. }), "{error:?}");
     }
 
     #[test]
