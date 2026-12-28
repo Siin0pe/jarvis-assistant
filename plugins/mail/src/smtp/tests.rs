@@ -73,7 +73,10 @@ async fn session(
             .await
             .unwrap();
     }
-    let stream = acceptor.accept(clear.into_inner()).await.unwrap();
+    // A client that refuses the certificate ends the handshake.
+    let Ok(stream) = acceptor.accept(clear.into_inner()).await else {
+        return;
+    };
     written.lock().commands.push(SECURED.to_owned());
     dialog(stream, script, written).await;
 }
@@ -313,6 +316,29 @@ async fn a_starttls_account_on_any_port_sends_once_secured() {
         .unwrap();
     assert!(secured < login, "{:?}", log.commands);
     assert!(log.data.contains("From: ana@example.org"), "{}", log.data);
+}
+
+#[tokio::test]
+async fn an_untrusted_certificate_gets_no_password_and_no_mail() {
+    let (acceptor, _root) = server_tls();
+    let (port, log) = serve(QUEUED, Some(acceptor)).await;
+    let account = account("localhost", port, "s3cret", Some("starttls"));
+    let error = SmtpOutbox::new(&account)
+        .unwrap()
+        .send(&reply())
+        .await
+        .unwrap_err();
+    assert!(matches!(error, MailError::NotSent { .. }), "{error:?}");
+    let log = log.lock();
+    assert!(
+        log.commands.iter().any(|c| c == "STARTTLS")
+            && !log
+                .commands
+                .iter()
+                .any(|c| c.starts_with("AUTH") || c.starts_with("MAIL FROM")),
+        "{:?}",
+        log.commands
+    );
 }
 
 #[tokio::test]
