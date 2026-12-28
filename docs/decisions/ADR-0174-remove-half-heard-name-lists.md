@@ -3,7 +3,7 @@
 - Status: Proposed
 - Date: 2026-12-28
 - Ticket: JAR-734
-- Supersedes: point 3 of [ADR-0094](ADR-0094-name-boosted-and-heard.md)
+- Supersedes: the sound lists of point 3 of [ADR-0094](ADR-0094-name-boosted-and-heard.md)
 - Amends: point 2 of [ADR-0172](ADR-0172-call-rule-by-punctuation.md)
 
 ## Context
@@ -41,7 +41,10 @@ request.
    first that holds is kept, word error rate and real time compared; without
    one, the counts stay in `wake-by-transcript.md`. The measure remains to
    make and does not hold the merge.
-4. **No stored data changes.**
+4. **The rest of point 3 of ADR-0094 stands**: the ending `ez`, the spelling
+   « Janvis », and a copy of the name's short take (`ShortWord::Name`) read
+   as a call by the call rule.
+5. **No stored data changes.**
 
 ## Consequences
 
@@ -52,8 +55,8 @@ request.
   interjection glued to the name (« Travis, quelle heure est-il ? »,
   « Heyjarvis, what time is it? ») no longer wakes Jarvis: the name boost
   must make the recognizer write « Jarvis ».
-- The call rule keeps no sound list; a new misreading of the name is
-  answered by the name boost, never by a word added to the rule.
+- The call rule keeps no list of first sounds or glued words: a name
+  misread that way is answered by the name boost, never by a new list.
 - `sounds_like_name` leaves the public API of `jarvis-protocol`.
 
 ## Sources

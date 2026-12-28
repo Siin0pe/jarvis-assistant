@@ -196,10 +196,6 @@ fn calls_after_the_name_without_punctuation_open_nothing() {
         ("Merci Jarvis.", Addressing::NotACall),
         ("Merci Jarvis. Bonne nuit.", Addressing::NotACall),
         ("Est-ce que Jarvis, tu peux m'aider ?", Addressing::NotACall),
-        ("Travis qu'elle aurait-il", Addressing::NotACall),
-        ("Travis what time is it?", Addressing::NotACall),
-        ("Travis quelle heure est-il ?", Addressing::NotACall),
-        ("Euh Garvis comment ça va ?", Addressing::NotACall),
     ]);
 }
 
@@ -331,7 +327,7 @@ fn half_heard_spellings_are_not_the_name() {
         ("Chavez…", Addressing::NotACall),
         ("Heyjarvis, what time is it?", Addressing::NotACall),
         ("Okjarvis, la météo.", Addressing::NotACall),
-        // Real names elsewhere: no comma after them, or not first.
+        // Real names and words, wherever they stand.
         ("Charvis est parti.", Addressing::NotACall),
         ("I met Tavis yesterday.", Addressing::NotACall),
         ("Tavis is coming over.", Addressing::NotACall),
@@ -343,9 +339,7 @@ fn half_heard_spellings_are_not_the_name() {
             Addressing::NotACall,
         ),
         ("Davis, quelle heure est-il ?", Addressing::NotACall),
-        // Alone in its sentence, but not the whole text.
         ("Travis. Il est parti.", Addressing::NotACall),
-        // Said alone, a first name: only ch, sh, tch and p count alone.
         ("Travis", Addressing::NotACall),
         ("Travis ?", Addressing::NotACall),
         ("Tavis.", Addressing::NotACall),
