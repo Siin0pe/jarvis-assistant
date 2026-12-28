@@ -88,6 +88,12 @@ pub(crate) fn change(arguments: &Value) -> Result<Change, String> {
             "{key:?} is not a setting you can change. {NOT_YOURS}"
         ));
     };
+    if !setting.allows(&value) {
+        return Err(format!(
+            "{key} takes {}: {value} is not one of them",
+            setting.takes()
+        ));
+    }
     let new = match new_value(setting, &value) {
         Ok(new) => new,
         Err(ValueError::Rule(err)) => return Err(err.to_string()),

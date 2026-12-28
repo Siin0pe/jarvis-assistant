@@ -2,10 +2,7 @@
 //! model's error, `settings.get`, the card and the notice all read from the
 //! settings table.
 
-use jarvis_protocol::{
-    Appearance, ContextSize, DisplayMode, FunctionBar, GraphicsChoice, Lang, RecognitionModel,
-    ScreenReading, UpdateChannel,
-};
+use jarvis_protocol::Lang;
 
 use crate::messages;
 
@@ -34,24 +31,9 @@ pub(super) struct Choice {
     pub(super) label: Label,
 }
 
-/// The protocol type whose variants a closed list names.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum ClosedType {
-    Appearance,
-    ContextSize,
-    DisplayMode,
-    FunctionBar,
-    GraphicsChoice,
-    Lang,
-    RecognitionModel,
-    ScreenReading,
-    UpdateChannel,
-}
-
 /// One of a closed list of values, with every value and its label.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Closed {
-    pub(super) ty: ClosedType,
     pub(super) choices: &'static [Choice],
 }
 
@@ -64,10 +46,18 @@ impl Closed {
             .map(|choice| format!("\"{}\"", choice.wire))
             .collect();
         match names.split_last() {
-            Some((last, rest)) if rest.is_empty() => last.clone(),
+            Some((last, [])) => last.clone(),
             Some((last, rest)) => format!("{} or {last}", rest.join(", ")),
             None => String::new(),
         }
+    }
+
+    /// Whether `value` is the wire name of one of the list. Deserializing
+    /// alone also reads `{"beta": null}` as a variant.
+    pub(super) fn lists(self, value: &serde_json::Value) -> bool {
+        value
+            .as_str()
+            .is_some_and(|wire| self.choices.iter().any(|choice| choice.wire == wire))
     }
 
     /// The label of `value`, or the value as written when it is not one of
@@ -121,7 +111,6 @@ impl ValueKind {
 }
 
 pub(super) const LANGUAGE: Closed = Closed {
-    ty: ClosedType::Lang,
     choices: &[
         Choice {
             wire: "fr",
@@ -135,7 +124,6 @@ pub(super) const LANGUAGE: Closed = Closed {
 };
 
 pub(super) const APPEARANCE: Closed = Closed {
-    ty: ClosedType::Appearance,
     choices: &[
         Choice {
             wire: "dark",
@@ -149,7 +137,6 @@ pub(super) const APPEARANCE: Closed = Closed {
 };
 
 pub(super) const RECOGNITION_MODEL: Closed = Closed {
-    ty: ClosedType::RecognitionModel,
     choices: &[
         Choice {
             wire: "light",
@@ -167,7 +154,6 @@ pub(super) const RECOGNITION_MODEL: Closed = Closed {
 };
 
 pub(super) const SCREEN_READING: Closed = Closed {
-    ty: ClosedType::ScreenReading,
     choices: &[
         Choice {
             wire: "fast",
@@ -181,7 +167,6 @@ pub(super) const SCREEN_READING: Closed = Closed {
 };
 
 pub(super) const CONTEXT_SIZE: Closed = Closed {
-    ty: ClosedType::ContextSize,
     choices: &[
         Choice {
             wire: "automatic",
@@ -203,7 +188,6 @@ pub(super) const CONTEXT_SIZE: Closed = Closed {
 };
 
 pub(super) const GRAPHICS: Closed = Closed {
-    ty: ClosedType::GraphicsChoice,
     choices: &[
         Choice {
             wire: "automatic",
@@ -225,7 +209,6 @@ pub(super) const GRAPHICS: Closed = Closed {
 };
 
 pub(super) const FUNCTION_BAR: Closed = Closed {
-    ty: ClosedType::FunctionBar,
     choices: &[
         Choice {
             wire: "left",
@@ -243,7 +226,6 @@ pub(super) const FUNCTION_BAR: Closed = Closed {
 };
 
 pub(super) const DISPLAY_MODES: Closed = Closed {
-    ty: ClosedType::DisplayMode,
     choices: &[
         Choice {
             wire: "fullscreen",
@@ -261,7 +243,6 @@ pub(super) const DISPLAY_MODES: Closed = Closed {
 };
 
 pub(super) const UPDATE_CHANNEL: Closed = Closed {
-    ty: ClosedType::UpdateChannel,
     choices: &[
         Choice {
             wire: "live",
@@ -287,73 +268,81 @@ pub(super) const PROFILE_NAMES: &[Choice] = &[
 
 #[cfg(test)]
 mod tests {
+    use jarvis_protocol::{
+        Appearance, ContextSize, DisplayMode, FunctionBar, GraphicsChoice, RecognitionModel,
+        ScreenReading, UpdateChannel,
+    };
+
+    use super::super::SETTINGS;
     use super::*;
+
+    fn wires<T: serde::Serialize>(all: &[T]) -> Vec<String> {
+        all.iter()
+            .map(|value| {
+                serde_json::to_value(value)
+                    .ok()
+                    .and_then(|value| value.as_str().map(str::to_owned))
+                    .expect("a variant is written as a string")
+            })
+            .collect()
+    }
+
+    /// Every closed list, with what its protocol type writes.
+    fn closed_lists() -> [(Closed, Vec<String>); 9] {
+        [
+            (LANGUAGE, wires(&Lang::ALL)),
+            (APPEARANCE, wires(&Appearance::ALL)),
+            (RECOGNITION_MODEL, wires(&RecognitionModel::ALL)),
+            (SCREEN_READING, wires(&ScreenReading::ALL)),
+            (CONTEXT_SIZE, wires(&ContextSize::ALL)),
+            (GRAPHICS, wires(&GraphicsChoice::ALL)),
+            (FUNCTION_BAR, wires(&FunctionBar::ALL)),
+            (DISPLAY_MODES, wires(&DisplayMode::ALL)),
+            (UPDATE_CHANNEL, wires(&UpdateChannel::ALL)),
+        ]
+    }
+
+    fn listed(closed: Closed) -> Vec<String> {
+        closed
+            .choices
+            .iter()
+            .map(|choice| choice.wire.to_owned())
+            .collect()
+    }
 
     /// A variant added to a protocol type must reach the setting's list, and
     /// the list cannot name a value the type does not write.
     #[test]
     fn every_closed_list_is_the_variants_of_its_type() {
-        fn wires<T: serde::Serialize>(all: &[T]) -> Vec<String> {
-            all.iter()
-                .map(|value| {
-                    serde_json::to_value(value)
-                        .ok()
-                        .and_then(|value| value.as_str().map(str::to_owned))
-                        .expect("a variant is written as a string")
-                })
-                .collect()
+        for (closed, variants) in closed_lists() {
+            assert_eq!(listed(closed), variants);
         }
-        for closed in [
-            LANGUAGE,
-            APPEARANCE,
-            RECOGNITION_MODEL,
-            SCREEN_READING,
-            CONTEXT_SIZE,
-            GRAPHICS,
-            FUNCTION_BAR,
-            DISPLAY_MODES,
-            UPDATE_CHANNEL,
-        ] {
-            let variants = match closed.ty {
-                ClosedType::Appearance => wires(&Appearance::ALL),
-                ClosedType::ContextSize => wires(&ContextSize::ALL),
-                ClosedType::DisplayMode => wires(&DisplayMode::ALL),
-                ClosedType::FunctionBar => wires(&FunctionBar::ALL),
-                ClosedType::GraphicsChoice => wires(&GraphicsChoice::ALL),
-                ClosedType::Lang => wires(&Lang::ALL),
-                ClosedType::RecognitionModel => wires(&RecognitionModel::ALL),
-                ClosedType::ScreenReading => wires(&ScreenReading::ALL),
-                ClosedType::UpdateChannel => wires(&UpdateChannel::ALL),
-            };
-            let listed: Vec<String> = closed
-                .choices
-                .iter()
-                .map(|choice| choice.wire.to_owned())
-                .collect();
-            assert_eq!(listed, variants, "{:?}", closed.ty);
+    }
+
+    #[test]
+    fn every_closed_setting_has_its_list_checked() {
+        for setting in SETTINGS {
+            if let ValueKind::Closed(closed) = setting.value {
+                assert!(
+                    closed_lists()
+                        .iter()
+                        .any(|(_, variants)| *variants == listed(closed)),
+                    "{} has a list no type is compared with",
+                    setting.key
+                );
+            }
         }
     }
 
     #[test]
     fn every_closed_value_has_a_label_in_both_languages() {
-        for closed in [
-            LANGUAGE,
-            APPEARANCE,
-            RECOGNITION_MODEL,
-            SCREEN_READING,
-            CONTEXT_SIZE,
-            GRAPHICS,
-            FUNCTION_BAR,
-            DISPLAY_MODES,
-            UPDATE_CHANNEL,
-        ] {
-            assert!(!closed.choices.is_empty(), "{:?}", closed.ty);
+        for (closed, _) in closed_lists() {
+            assert!(!closed.choices.is_empty());
             for choice in closed.choices {
                 for lang in Lang::ALL {
                     assert!(
                         !choice.label.in_lang(lang).is_empty(),
-                        "{:?} has no label for {} in {lang:?}",
-                        closed.ty,
+                        "no label for {} in {lang:?}",
                         choice.wire
                     );
                 }

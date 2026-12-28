@@ -175,6 +175,7 @@ fn a_value_is_read_by_the_settings_own_type() {
         ("autoPauseMs", json!(-1)),
         ("language", json!("de")),
         ("theme", json!("blue")),
+        ("updateChannel", json!({ "beta": null })),
         ("updateChannel", json!("nightly")),
         ("functionBar", json!("bottom")),
         ("displayMode", json!("tiled")),

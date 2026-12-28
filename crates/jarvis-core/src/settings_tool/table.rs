@@ -62,6 +62,15 @@ impl Setting {
         }
     }
 
+    /// Whether `value` may be one of the setting's: a setting with a closed
+    /// list takes only a listed name, the others are judged by their type.
+    pub(crate) fn allows(&self, value: &Json) -> bool {
+        match self.value {
+            ValueKind::Closed(closed) => closed.lists(value),
+            _ => true,
+        }
+    }
+
     /// Whether the value is a delay in milliseconds.
     pub(crate) fn is_delay(&self) -> bool {
         matches!(self.value, ValueKind::Delay)
@@ -232,7 +241,7 @@ pub(crate) const SETTINGS: &[Setting] = &[
             ValueKind::Switch,
             messages::setting_push_to_talk,
         ),
-        "true is heard only while Space or the button is held",
+        "when true, Jarvis hears only while Space or the button is held",
     ),
     delay(
         "idleTimeoutMs",
