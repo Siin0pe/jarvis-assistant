@@ -33,7 +33,7 @@ tokio = { workspace = true, features = ["macros", "rt", "sync"] }
 tokio-util.workspace = true
 # A name's accents taken off, to compare it as it is heard.
 unicode-normalization.workspace = true
-walkdir = "2"
+walkdir = "3"
 
 [dev-dependencies]
 jarvis-plugins.workspace = true
