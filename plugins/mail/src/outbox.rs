@@ -76,7 +76,7 @@ pub(crate) trait Outbox: Send + Sync {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{BODY_MAX_BYTES, Outgoing, SUBJECT_MAX_CHARS};
 
     #[test]
     fn a_mail_needs_a_recipient_one_subject_line_and_a_bounded_text() {

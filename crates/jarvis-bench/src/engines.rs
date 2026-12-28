@@ -95,7 +95,9 @@ impl Recognizer for Streaming {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{
+        Hypothesis, Lang, Path, Streaming, Transcript, TransducerSettings, hypotheses, model_name,
+    };
 
     #[test]
     fn languages_map_both_ways() {

@@ -128,7 +128,7 @@ pub fn write_at(path: &Path, samples: &[f32], sample_rate: u32) -> Result<(), Wa
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{SAMPLE_RATE, WavError, read, write, write_at};
 
     #[test]
     fn round_trip() {

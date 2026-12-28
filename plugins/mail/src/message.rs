@@ -210,7 +210,7 @@ mod tests {
     use base64::Engine as _;
     use base64::engine::general_purpose::STANDARD;
 
-    use super::*;
+    use super::{Attachment, MAIL_BYTES, quoted_printable_len, read};
 
     const REPLY: &[u8] = b"From: =?UTF-8?Q?Ana=C3=AFs?= <anais@example.org>\r\n\
 To: Paul <paul@example.org>, team@example.org\r\n\

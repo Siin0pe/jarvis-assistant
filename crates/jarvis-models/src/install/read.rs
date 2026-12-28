@@ -195,7 +195,7 @@ fn copy_atomic(
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{CancellationToken, Match, ModelFile, Sha256Digest, fs, matches};
 
     #[test]
     fn a_stopped_check_is_neither_same_nor_different() {

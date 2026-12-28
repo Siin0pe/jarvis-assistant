@@ -291,7 +291,7 @@ fn ms(seconds: f64) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{AnswerResult, Lang, LangSummary, Line, SentenceTiming, dash, ms};
 
     fn timing(chars: usize, synthesis_seconds: f64, audio_seconds: f64) -> SentenceTiming {
         SentenceTiming {

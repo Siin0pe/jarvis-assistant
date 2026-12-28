@@ -196,7 +196,7 @@ fn white_noise(len: usize, rms: f64) -> Vec<f32> {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{Duration, Mixing, Room, Scene, erle_db, power};
 
     #[expect(clippy::cast_precision_loss, reason = "a test signal of a few seconds")]
     fn tone(len: usize) -> Vec<f32> {

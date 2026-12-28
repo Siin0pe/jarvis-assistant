@@ -237,7 +237,7 @@ pub(crate) fn cell(text: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{DelayStats, cell, delay, percent};
 
     #[test]
     fn cells_escape_the_table() {

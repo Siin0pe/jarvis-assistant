@@ -146,7 +146,7 @@ pub fn delays(recording: &Recording, words: &[ReferenceWord], emissions: &[Emiss
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{DelayStats, Delays, Emission, Recording, delays};
     use crate::corpus::{Utterance, reference_words};
     use crate::metrics::normalize::Lang;
     use crate::replay::Hypothesis;
