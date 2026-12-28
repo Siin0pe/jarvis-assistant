@@ -238,7 +238,7 @@ enum Linked {
 }
 
 /// Gives `to` as another name of the copy at `first`, once `from` holds the
-/// same bytes: some file systems (ReFS) may give two files one identity
+/// same bytes: some file systems (`ReFS`) may give two files one identity
 /// (`same-file`, `src/win.rs`). Refused when the bytes differ or the disk
 /// takes no link.
 fn link_file(
