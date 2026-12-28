@@ -153,11 +153,13 @@ impl Outbox for SmtpOutbox {
                 return Err(self.no_session("the SMTP server did not answer"));
             }
             Ok(Err(error)) if error.status().is_some() => return Err(self.refused(&error)),
-            Ok(Err(error)) if error.is_tls() => {
-                return Err(self.no_session("the SMTP server's TLS connection failed"));
-            }
+            // `lettre` reports a refused certificate as a connection error,
+            // like a server that cannot be reached.
             Ok(Err(_)) => {
-                return Err(self.no_session("no session could be opened with the SMTP server"));
+                return Err(self.no_session(
+                    "no session could be opened with the SMTP server, or its certificate \
+                     was refused",
+                ));
             }
         }
         match timeout_at(until, transport.send(message)).await {
