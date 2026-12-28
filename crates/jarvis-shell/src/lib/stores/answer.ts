@@ -91,22 +91,25 @@ export function addDelta(answer: Answer, text: string, atMs: number): void {
 
 // CommonMark with GFM tables and strikethrough, as the voice's parser reads
 // it. Raw HTML is tokenized and shown as written; the renderer is never called.
-const markdown = new MarkdownIt({ html: true });
+// A word arrives alone, often from a path or from code, so three rules are
+// off: a backslash is a Windows path's (`\.ssh`), `&amp;` is shown as written,
+// and `[a]:b` is a word, not a link's definition.
+const markdown = new MarkdownIt({ html: true }).disable(["escape", "entity", "reference"]);
+// Only an address makes a link: `handlers[name](event)` is code.
+markdown.validateLink = (url) => /^(https?|mailto):/i.test(url);
+
+/** A word of letters and its punctuation, which no Markdown rule reads: not worth a parse. */
+const PLAIN_WORD = /^[\p{L}'’]+[.,;:!?]?$/u;
+const LETTER_OR_DIGIT = /[\p{L}\p{N}]/u;
 
 /** The marks a word leaves at its edge when the word that closes them is still to come. */
 const OPEN_MARKS = new Set(["*", "`"]);
 const TRAILING_PUNCTUATION = new Set([".", ",", ":", ";", "!", "?", ")", "»", '"', "'"]);
 
-/** Where an ordered list's numbering starts. */
-function orderedStart(token: Token): number {
-  const start = token.attrs?.find(([name]) => name === "start")?.[1];
-  return start === undefined ? 1 : Number(start);
-}
-
 /** Plain text of the tokens markdown-it read; no HTML tag is ever written. */
 function plainText(tokens: Token[]): string {
   let out = "";
-  for (const token of tokens) {
+  for (const [at, token] of tokens.entries()) {
     switch (token.type) {
       case "inline":
         out += plainText(token.children ?? []);
@@ -124,17 +127,33 @@ function plainText(tokens: Token[]): string {
       case "hardbreak":
         out += "\n";
         break;
-      case "bullet_list_open":
+      // `info` is an ordered item's number as written (`08.`), empty for a bullet.
+      case "list_item_open":
+        out += token.info + token.markup;
+        break;
+      // Alone, `>` is as likely « greater than » as a quote: it stays.
+      case "blockquote_open":
         out += token.markup;
         break;
-      case "ordered_list_open":
-        out += `${orderedStart(token)}${token.markup}`;
+      // Underscores are a file's name (`__init__.py`), and marks between two
+      // letters or digits are a product (`2*3*4`): they stay.
+      case "em_open":
+      case "em_close":
+      case "strong_open":
+      case "strong_close":
+        if (token.markup.startsWith("_") || insideWord(out, tokens.slice(at + 1))) out += token.markup;
         break;
       default:
         break;
     }
   }
   return out;
+}
+
+/** Whether a mark stands between two letters or digits, `before` it and in the tokens `after` it. */
+function insideWord(before: string, after: Token[]): boolean {
+  const next = after.find((token) => token.content !== "")?.content;
+  return LETTER_OR_DIGIT.test(before.slice(-1)) && LETTER_OR_DIGIT.test(next?.charAt(0) ?? "");
 }
 
 /** Drops the emphasis or code marks a word leaves unclosed at its edges, before trailing punctuation too. */
@@ -151,12 +170,15 @@ function trimOpenMarks(text: string): string {
 /**
  * A word as the full screen shows it: the model's Markdown read by
  * markdown-it and turned into plain text. Emphasis, links, code, headings
- * and rules lose their marks; a list's `-` or `1.` stays, as written. HTML
+ * and rules lose their marks; a list's `-` or `1.`, a `>`, underscores and
+ * the marks inside a word stay, as written. A link, a strikethrough or a code
+ * span of several words stays as written too: each word is read alone. HTML
  * stays text, never markup. A word arrives alone, so marks the next word
  * closes are trimmed at its edges (`**un`, `essai**.` show `un`, `essai.`).
  * The voice drops the same marks in the core (`SpeechFilter`).
  */
 export function shownWord(text: string): string {
+  if (PLAIN_WORD.test(text)) return text;
   return trimOpenMarks(plainText(markdown.parse(text, {})));
 }
 
