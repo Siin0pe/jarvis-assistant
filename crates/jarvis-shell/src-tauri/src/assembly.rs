@@ -202,8 +202,9 @@ impl Jarvis {
             )
             .context("model server")?,
         );
-        // `status` reads the recorded theme before any `theme.select`.
-        let bus = EventBus::with_theme(theme);
+        // `status` reads the recorded theme before any `theme.select`, and
+        // notices written before any `settings.changed` use the recorded language.
+        let bus = EventBus::with_theme_and_language(theme, settings.language);
         // One store for every record in `config.toml`: they are made one at
         // a time.
         let store = Arc::new(config_store(&config_file));
@@ -219,7 +220,6 @@ impl Jarvis {
             Arc::clone(&store) as Arc<dyn ProfileStore>,
             saved_profiles,
             bus.clone(),
-            settings.language,
         )
         .with_context(|| format!("model profile: {}", config_file.display()))?;
         // « Contexte » sizes the built-in catalogue only: the `ctxSize` of
@@ -291,8 +291,7 @@ impl Jarvis {
                 Arc::new(move || orchestrator.settings().display.hide_upcoming)
             },
         );
-        let (connections, search) =
-            connection_host(servers, &store, &bus, settings.language, recorded);
+        let (connections, search) = connection_host(servers, &store, &bus, recorded);
         connections.answer_tool(&links.connections);
         let version = updater.current_version();
         let status = StatusBoard::new(

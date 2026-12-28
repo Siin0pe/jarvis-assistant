@@ -32,6 +32,30 @@ fn a_sovereign_s_numeral_is_read_after_the_name() {
 }
 
 #[test]
+fn a_lone_letter_is_a_numeral_only_after_a_reigning_name() {
+    for text in [
+        "Monsieur X est arrivé.",
+        "La génération X.",
+        "Génération X.",
+        "Les Rayons X.",
+        "Installe Windows X.",
+        "Voici V.",
+    ] {
+        assert_eq!(fr(text), text);
+    }
+    for text in ["I met Malcolm X.", "Generation X."] {
+        assert_eq!(en(text), text);
+    }
+    assert_eq!(fr("Charles X abdiqua."), "Charles dix abdiqua.");
+    assert_eq!(fr("Le pape Pie V."), "Le pape Pie cinq.");
+    assert_eq!(en("Pope Leo X."), "Pope Leo the tenth.");
+    assert_eq!(fr("Le roi Harald V."), "Le roi Harald cinq.");
+    assert_eq!(fr("Édouard V disparut."), "Édouard cinq disparut.");
+    assert_eq!(fr("Juan Carlos I abdiqua."), "Juan Carlos premier abdiqua.");
+    assert_eq!(en("King Frederik X."), "King Frederik the tenth.");
+}
+
+#[test]
 fn a_roman_ordinal_is_read_with_its_suffix() {
     assert_eq!(fr("Le XXe siècle."), "Le vingtième siècle.");
     assert_eq!(fr("Au XIXe siècle."), "Au dix-neuvième siècle.");
@@ -203,6 +227,31 @@ fn numbers_against_letters_are_read_apart() {
         "Un fichier MP trois en quatre K."
     );
     assert_eq!(fr("Le code est 007."), "Le code est zéro zéro sept.");
+}
+
+#[test]
+fn a_long_run_from_zero_or_a_plus_is_read_by_pairs() {
+    assert_eq!(
+        fr("Appelle le 0612345678."),
+        "Appelle le zéro six, douze, trente-quatre, cinquante-six, soixante-dix-huit."
+    );
+    assert_eq!(
+        fr("+33612345678"),
+        "+trente-trois, six, douze, trente-quatre, cinquante-six, soixante-dix-huit"
+    );
+    assert_eq!(
+        en("0612345678"),
+        "zero six, twelve, thirty-four, fifty-six, seventy-eight"
+    );
+}
+
+#[test]
+fn an_amount_or_a_short_run_stays_a_number() {
+    assert_eq!(fr("1000000000"), "un milliard");
+    assert_eq!(fr("+10000000"), "+dix millions");
+    assert_eq!(fr("+1.000.000.000"), "+un milliard");
+    assert!(!fr("500000000+500000000").contains(','));
+    assert!(!fr("06123456").contains(','));
 }
 
 #[test]

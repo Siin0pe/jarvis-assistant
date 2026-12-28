@@ -18,7 +18,7 @@ use async_trait::async_trait;
 use jarvis_core::{EventBus, ModelInstaller, ModelReady, ProfileManager, SelectedModels};
 use jarvis_protocol::mock::{MockModelServer, MockProfileStore};
 use jarvis_protocol::{
-    InstallOutcome, InstallPhase, InstallProgress, Lang, ModelPart, ModelProfile, ModelProfileId,
+    InstallOutcome, InstallPhase, InstallProgress, ModelPart, ModelProfile, ModelProfileId,
     ModelStore, ModelStoreError, NeededModel, ProfileOrigin,
 };
 use tokio_util::sync::CancellationToken;
@@ -85,14 +85,7 @@ fn setup(profiles: Vec<ModelProfile>, models: Vec<NeededModel>) -> Setup {
     let store = Arc::new(MockProfileStore::new(profiles, None));
     let bus = EventBus::new();
     let manager = Arc::new(
-        ProfileManager::new(
-            server.clone(),
-            store.clone(),
-            store.saved(),
-            bus.clone(),
-            Lang::Fr,
-        )
-        .unwrap(),
+        ProfileManager::new(server.clone(), store.clone(), store.saved(), bus.clone()).unwrap(),
     );
     let installer = ModelInstaller::new(bus, Arc::new(InstantStore(models)));
     installer.on_ready(manager as Arc<dyn ModelReady>);
@@ -328,7 +321,6 @@ async fn the_language_model_waits_for_the_selection_then_installs_and_starts_the
             store.clone(),
             store.saved(),
             EventBus::new(),
-            Lang::Fr,
         )
         .unwrap(),
     );

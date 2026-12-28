@@ -231,5 +231,5 @@ fn give_up(inner: &Inner, plugin_id: &PluginId, cancel: &CancellationToken, reas
     let asked = (plugin_id, entry.plugin.manifest.plugin.name.as_str());
     inner
         .offer
-        .announce(&inner.bus, inner.language, delivery, asked, again);
+        .announce(&inner.bus, inner.bus.language(), delivery, asked, again);
 }

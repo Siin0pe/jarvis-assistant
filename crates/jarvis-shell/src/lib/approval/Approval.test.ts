@@ -2,8 +2,8 @@
 // The approval card in place: it opens on `permission.request`, closes on
 // `permission.decision` only, offers the answers the core takes, and sends
 // `permission.decide`.
-import { flushSync } from "svelte";
-import { describe, expect, it, vi } from "vitest";
+import { flushSync, mount, unmount } from "svelte";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Send } from "../bridge/send";
 import { loadFixture } from "../demo/fixtures";
 import type { Command } from "../protocol/Command";
@@ -11,7 +11,12 @@ import type { EventEnvelope } from "../protocol/EventEnvelope";
 import { HudStore } from "../stores/hud.svelte";
 import { settings } from "../stores/test/settings";
 import { texts } from "../texts";
-import { find, render } from "../ui/test/mount";
+import { find, render, text } from "../ui/test/mount";
+import { AT_REST } from "../popups/motion";
+import PopupFrame from "../popups/PopupFrame.svelte";
+import frameSource from "../popups/PopupFrame.svelte?raw";
+import fullscreenSource from "../screens/Fullscreen.svelte?raw";
+import waitingSource from "../screens/Waiting.svelte?raw";
 import Approval from "./Approval.svelte";
 import { ENTER_MS, LEAVE_MS, progress } from "./card";
 
@@ -35,6 +40,8 @@ function sender(): { send: Send; sent: Command[] } {
   const sent: Command[] = [];
   return { sent, send: vi.fn(async (command: Command) => (sent.push(command), { status: "accepted" as const })) };
 }
+
+afterEach(() => vi.restoreAllMocks());
 
 const buttons = (root: HTMLElement) => [...root.querySelectorAll("button")].map((b) => b.textContent?.trim());
 
@@ -167,6 +174,130 @@ describe("the approval card", () => {
     dialog.dispatchEvent(again);
     expect(again.defaultPrevented).toBe(true);
     expect(sent).toHaveLength(1);
+  });
+
+  const web = () =>
+    render(PopupFrame, { placement: "center", title: "Web", motion: AT_REST, onclose: () => {}, children: text("x") });
+
+  /** Records how each dialog is opened, and where the focus was asked for, in order. */
+  function openings(): string[] {
+    const log: string[] = [];
+    const { show, showModal } = HTMLDialogElement.prototype;
+    const { focus } = HTMLElement.prototype;
+    vi.spyOn(HTMLDialogElement.prototype, "showModal").mockImplementation(function (this: HTMLDialogElement) {
+      log.push("modal");
+      showModal.call(this);
+    });
+    vi.spyOn(HTMLDialogElement.prototype, "show").mockImplementation(function (this: HTMLDialogElement) {
+      log.push("beside");
+      show.call(this);
+    });
+    vi.spyOn(HTMLElement.prototype, "focus").mockImplementation(function (this: HTMLElement, options) {
+      if (this.classList.contains("card")) log.push("card");
+      focus.call(this, options);
+    });
+    return log;
+  }
+
+  it("makes an open centred popup non-modal before it takes the focus, then modal again", async () => {
+    const log = openings();
+    const { store, advance } = await replayed("permission_command", 1_000);
+    const popup = web();
+    const root = render(Approval, { store, send: sender().send });
+    advance(3_000);
+    // A modal dialog leaves the card inert: it must be gone first.
+    expect(log).toEqual(["modal", "beside", "card"]);
+    expect(document.activeElement).toBe(find(root, "[role=dialog]"));
+    expect(find<HTMLDialogElement>(popup, "dialog").open).toBe(true);
+    advance(6_000);
+    expect(log).toEqual(["modal", "beside", "card", "modal"]);
+    expect(document.activeElement).toBe(find(popup, "h2"));
+  });
+
+  it("keeps the focus when a popup opens while it waits, which is not modal", async () => {
+    const log = openings();
+    const { store, advance } = await replayed("permission_command", 1_000);
+    const root = render(Approval, { store, send: sender().send });
+    advance(3_000);
+    web();
+    // `show` moves the focus in a browser: the card asks for it again.
+    expect(log).toEqual(["card", "beside", "card"]);
+    expect(document.activeElement).toBe(find(root, "[role=dialog]"));
+  });
+
+  function button(parent: Element = document.body): HTMLButtonElement {
+    const element = document.createElement("button");
+    parent.append(element);
+    element.focus();
+    return element;
+  }
+
+  it("gives a popup opened from the page the focus while it waits", async () => {
+    const { store, advance } = await replayed("permission_command", 1_000);
+    render(Approval, { store, send: sender().send });
+    advance(3_000);
+    button();
+    const popup = web();
+    expect(document.activeElement).toBe(find(popup, "h2"));
+  });
+
+  it("keeps the user's place inside the popup once it leaves", async () => {
+    const { store, advance } = await replayed("permission_command", 1_000);
+    const popup = web();
+    const source = button(find(popup, "dialog"));
+    render(Approval, { store, send: sender().send });
+    advance(3_000);
+    advance(6_000);
+    expect(document.activeElement).toBe(source);
+  });
+
+  it("closes a popup opened while it waited back to where the card sent the focus", async () => {
+    const { store, advance } = await replayed("permission_command", 1_000);
+    const elsewhere = button();
+    render(Approval, { store, send: sender().send });
+    advance(3_000);
+    const target = document.createElement("div");
+    document.body.append(target);
+    const popup = mount(PopupFrame, {
+      target,
+      props: { placement: "center", title: "Web", motion: AT_REST, onclose: () => {}, children: text("x") },
+    });
+    flushSync();
+    advance(6_000);
+    void unmount(popup);
+    flushSync();
+    expect(document.activeElement).toBe(elsewhere);
+  });
+
+  it("keeps a popup's way back when the user moved the focus while it waited", async () => {
+    const { store, advance } = await replayed("permission_command", 1_000);
+    const opener = button();
+    const target = document.createElement("div");
+    document.body.append(target);
+    const popup = mount(PopupFrame, {
+      target,
+      props: { placement: "center", title: "Web", motion: AT_REST, onclose: () => {}, children: text("x") },
+    });
+    flushSync();
+    render(Approval, { store, send: sender().send });
+    advance(3_000);
+    const passing = button();
+    advance(6_000);
+    passing.remove();
+    void unmount(popup);
+    flushSync();
+    expect(document.activeElement).toBe(opener);
+  });
+
+  it("is drawn over a popup that stood aside, on every screen", () => {
+    // happy-dom paints nothing: the layers are read in the styles.
+    const layer = (source: string, selector: string) =>
+      Number(source.split(`\n  ${selector} {`)[1]?.split("}")[0].match(/z-index: (\d+);/)?.[1]);
+    const popup = layer(frameSource, ".center");
+    expect(layer(fullscreenSource, ".approval")).toBeGreaterThan(popup);
+    // Same layer, later in the page: the notices are drawn over the card.
+    expect(layer(fullscreenSource, ":global(body:not(:has(dialog.center))) .approval:not(:empty) ~ .notices")).toBe(layer(fullscreenSource, ".approval"));
+    expect(layer(waitingSource, ".bottom:has(.approval:not(:empty))")).toBeGreaterThan(popup);
   });
 
   it("gives the focus back where it was once the card leaves", async () => {

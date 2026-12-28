@@ -33,12 +33,14 @@ export class SessionActions {
 
   /** Asks the user to confirm the delete of `id`. */
   askDelete(id: SessionId): void {
+    if (this.busy) return;
     this.failure = null;
     this.confirming = id;
   }
 
   /** Keeps the conversation. */
   cancelDelete(): void {
+    if (this.busy) return;
     this.confirming = null;
   }
 
@@ -48,6 +50,7 @@ export class SessionActions {
    * Returns whether it left.
    */
   async confirmDelete(): Promise<boolean> {
+    if (this.busy) return false;
     const id = this.confirming;
     if (id === null) return false;
     const deleted = await this.#run({ type: "history.delete", sessionId: id });

@@ -5,12 +5,10 @@
 // screen itself, each as its
 // keys and its action, so the help draws the keys.
 
-import type { KeySystem } from "../platform";
+import { keyLabels, type KeySystem } from "../keys";
 import type { ShortcutStatus } from "../protocol/ShortcutStatus";
 import type { VoiceMode } from "../protocol/VoiceMode";
 import { texts } from "../texts";
-
-const SUPER_KEYS = new Set(["Super", "Meta", "Command", "Cmd", "Win"]);
 
 /** One line of the help: the keys pressed together, and what they do. */
 export interface KeyHint {
@@ -18,17 +16,6 @@ export interface KeyHint {
   readonly keys: readonly string[];
   /** What the keys do, as the help writes it. */
   readonly action: string;
-}
-
-/** Keys as the settings hold them (`Control+Shift+KeyP`), each as a keyboard shows it (`Ctrl`, `Maj`, `P`). */
-export function keyLabels(keys: string, system: KeySystem): string[] {
-  return keys
-    .split("+")
-    .map((key) =>
-      SUPER_KEYS.has(key)
-        ? texts.keys.superKey[system]
-        : (texts.keys.names[key] ?? key.replace(/^(Key|Digit)(?=.)/, "")),
-    );
 }
 
 /**
@@ -78,7 +65,7 @@ export function keyHints(
   const global = (shortcuts ?? [])
     .filter((s) => s.state === "active" && (wakes || s.action !== "wake"))
     .map((s) => ({ keys: keyLabels(s.keys, system), action: texts.keys.actions[s.action] }));
-  const command = system === "macos" ? texts.keys.superKey.macos : texts.keys.names.Control;
+  const command = keyLabels(system === "macos" ? "Super" : "Control", system)[0];
   const minimal = { keys: [command, "E"], action: texts.keys.minimalView };
   return [...global, ...(mode === "muted" ? [] : [texts.keys.ptt]), texts.keys.type, minimal, texts.keys.reduce];
 }

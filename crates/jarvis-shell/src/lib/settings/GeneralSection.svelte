@@ -22,7 +22,8 @@ import ModelsFolderRow from "./ModelsFolderRow.svelte";
     status={theme.problem}
     problem={theme.problem !== null}
     checked={theme.appearance === "light"}
-    disabled={theme.current === null || theme.busy}
+    disabled={theme.current === null}
+    pending={theme.busy}
     onchange={(on) => void theme.select(on ? "light" : "dark")}
   />
   <ModelsFolderRow {hud} {send} />

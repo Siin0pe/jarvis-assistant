@@ -11,7 +11,7 @@ use std::sync::{Arc, OnceLock};
 
 use async_trait::async_trait;
 use jarvis_protocol::{
-    CUSTOM_PROFILE, CatalogueModel, CommandError, Event, Lang, ModelError, ModelFiles, ModelHealth,
+    CUSTOM_PROFILE, CatalogueModel, CommandError, Event, ModelError, ModelFiles, ModelHealth,
     ModelProfile, ModelProfileId, ModelServer, NoticeLevel, ProfileStore, SavedProfiles,
 };
 use parking_lot::Mutex;
@@ -58,8 +58,6 @@ struct Inner {
     server: Arc<dyn ModelServer>,
     store: Arc<dyn ProfileStore>,
     bus: EventBus,
-    /// Language of the notices: the answers' language (EF-03).
-    language: Lang,
     state: Mutex<State>,
     switching: AtomicBool,
     /// The active profile was chosen by the user, or read from
@@ -95,7 +93,6 @@ pub type AwaitingInstall = Arc<dyn Fn(&ModelProfile) -> bool + Send + Sync>;
 impl std::fmt::Debug for Inner {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("Inner")
-            .field("language", &self.language)
             .field("switching", &self.switching)
             .finish_non_exhaustive()
     }
@@ -121,7 +118,6 @@ impl ProfileManager {
         store: Arc<dyn ProfileStore>,
         saved: SavedProfiles,
         bus: EventBus,
-        language: Lang,
     ) -> Result<Self, ProfileError> {
         let chosen = saved.active.is_some();
         let active = match &saved.active {
@@ -138,7 +134,6 @@ impl ProfileManager {
                 server,
                 store,
                 bus,
-                language,
                 state: Mutex::new(State {
                     profiles: saved.profiles,
                     active,
@@ -250,7 +245,7 @@ impl ProfileManager {
             inner.switching.swap(false, Ordering::AcqRel);
             if let Err(err) = ended {
                 tracing::error!(error = %err, "the model switch task failed");
-                inner.notify(NoticeLevel::Error, texts::broken(inner.language));
+                inner.notify(NoticeLevel::Error, texts::broken(inner.bus.language()));
             }
             // A choice made while the switch ran was refused a restart.
             manager.relaunch_if_changed().await;
@@ -415,7 +410,7 @@ impl Inner {
                 tracing::warn!(profile = %profile.name, error = %err, "cannot restart the model server");
                 self.notify(
                     NoticeLevel::Error,
-                    texts::restart_failed(self.language, &self.named(&profile)),
+                    texts::restart_failed(self.bus.language(), &self.named(&profile)),
                 );
             }
         }
@@ -429,20 +424,26 @@ impl Inner {
             Err(ModelError::Cancelled) => return,
             Err(err) => {
                 tracing::warn!(profile = %next.name, error = %err, "cannot start the profile");
+                // The language is read once the previous model is back: its
+                // load is long enough for the user to change it.
                 let text = if self.held(&previous) {
                     // The previous profile is not installed yet (or Jarvis sleeps):
                     // do not try to launch it; report only the failed model.
-                    texts::start_failed(self.language, &self.named(&next))
+                    texts::start_failed(self.bus.language(), &self.named(&next))
                 } else {
                     match self.launch(&previous).await {
                         Ok(launched) => {
                             self.ran(launched);
-                            texts::stayed(self.language, &self.named(&next), &self.named(&previous))
+                            texts::stayed(
+                                self.bus.language(),
+                                &self.named(&next),
+                                &self.named(&previous),
+                            )
                         }
                         Err(err) => {
                             tracing::error!(profile = %previous.name, error = %err, "cannot restart the previous profile");
                             texts::neither(
-                                self.language,
+                                self.bus.language(),
                                 &self.named(&next),
                                 &self.named(&previous),
                             )
@@ -470,7 +471,7 @@ impl Inner {
             tracing::error!(profile = %next.name, error = %err, "cannot record the active profile");
             self.notify(
                 NoticeLevel::Warning,
-                texts::not_recorded(self.language, &self.named(&next)),
+                texts::not_recorded(self.bus.language(), &self.named(&next)),
             );
         }
         self.bus

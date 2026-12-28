@@ -138,22 +138,21 @@ fn unlinked(
     model: &Arc<MockChatModel>,
     gate: &Arc<FakeGate>,
 ) -> (AgentLoop, ConnectionHost, Arc<FakeTools>) {
-    unlinked_from(Google::default(), model, gate)
+    unlinked_from(FakeTools::new(&[]), Google::default(), model, gate)
 }
 
-/// [`unlinked`], the accounts being `google`'s.
+/// [`unlinked`] with `tools` already offered, the accounts being `google`'s.
 fn unlinked_from(
+    tools: Arc<FakeTools>,
     google: Google,
     model: &Arc<MockChatModel>,
     gate: &Arc<FakeGate>,
 ) -> (AgentLoop, ConnectionHost, Arc<FakeTools>) {
-    let tools = FakeTools::new(&[]);
     let host = ConnectionHost::new(
         Arc::new(google),
         Arc::new(Servers(Arc::clone(&tools))),
         Arc::new(NoStore),
         EventBus::new(),
-        Lang::Fr,
         Vec::new(),
     );
     let link = ConnectionLink::default();
@@ -268,10 +267,51 @@ async fn not_now_links_nothing() {
     });
     let (engine, host, tools) = unlinked(&model, &gate);
 
-    run(&engine, context("Lis mes mails.", vec![])).await;
+    let events = run(&engine, context("Lis mes mails.", vec![])).await;
 
     assert_eq!(host.list(), []);
     assert_eq!(tools.called(), Vec::<String>::new());
+    // The request may go on without the account: the model is asked again.
+    assert_eq!(model.requests().len(), 2);
+    assert_eq!(said(&events), "D'accord, je ne le fais pas.");
+}
+
+/// A call that needed no card is refused with the link: the card still read
+/// « Pas maintenant », so the request goes on.
+#[tokio::test(start_paused = true)]
+async fn not_now_goes_on_when_the_plan_held_a_call_the_card_did_not_ask() {
+    let plan = calls(&[LINK, ("clock.now", "{}")]);
+    let model = fakes::model(vec![plan, says(&["D'accord."])]);
+    let gate = Arc::new(FakeGate {
+        refuse: vec!["connections.link".to_owned(), "clock.now".to_owned()],
+        ..FakeGate::default()
+    });
+    let clock = FakeTools::new(&[("jarvis.clock", "clock.now", returns("12:00"))]);
+    let (engine, _host, tools) = unlinked_from(clock, Google::default(), &model, &gate);
+
+    let events = run(&engine, context("Lis mes mails.", vec![])).await;
+
+    assert_eq!(gate.plans(), [["connections.link", "clock.now"]]);
+    assert_eq!(tools.called(), Vec::<String>::new());
+    assert_eq!(model.requests().len(), 2);
+    assert_eq!(said(&events), "D'accord, je ne le fais pas.");
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_success_claimed_after_not_now_and_repeated_asks_is_never_said() {
+    let answers = vec![
+        calls(&[LINK]),
+        calls(&[LINK]),
+        calls(&[LINK]),
+        says(&["C'est fait."]),
+    ];
+    let model = fakes::model(answers);
+    let (engine, _host, _tools) = unlinked(&model, &refusing());
+
+    let events = run(&engine, context("Lis mes mails.", vec![])).await;
+
+    assert_eq!(said(&events), "D'accord, je ne le fais pas.");
+    assert_eq!(model.requests()[3].tools, []);
 }
 
 /// A turn that asked `request`, whose card to link Gmail the user refused,
@@ -415,7 +455,7 @@ async fn the_only_account_linked_in_the_turn_can_be_asked_again_with_no_card_nor
         only_mail: true,
         ..Google::default()
     };
-    let (engine, _host, _tools) = unlinked_from(google, &model, &gate);
+    let (engine, _host, _tools) = unlinked_from(FakeTools::new(&[]), google, &model, &gate);
 
     let events = run(&engine, context("Connecte mon mail.", vec![])).await;
 

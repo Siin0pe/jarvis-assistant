@@ -15,7 +15,7 @@ use std::sync::Arc;
 
 use futures::future;
 use jarvis_protocol::{
-    Command, CommandError, CommandOutcome, Engine, Lang, NoticeLevel, PluginId, PluginInfo,
+    Command, CommandError, CommandOutcome, Engine, NoticeLevel, PluginId, PluginInfo,
     PluginPermission, PluginState, PluginStore, Requirements, SettingDecl, SettingValue,
 };
 use parking_lot::Mutex;
@@ -68,7 +68,6 @@ impl PluginHost {
         registry: Arc<ToolRegistry>,
         bus: EventBus,
         store: Arc<dyn PluginStore>,
-        language: Lang,
         voice_output: VoiceOutput,
         plugins: Vec<BuiltinPlugin>,
     ) -> Self {
@@ -96,7 +95,6 @@ impl PluginHost {
                 upcoming: Upcoming::new(bus.clone()),
                 bus,
                 store,
-                language,
                 voice_output,
                 offer: Offer::default(),
                 plugins: Mutex::new(plugins),
@@ -133,7 +131,6 @@ impl PluginHost {
                 self.inner.bus.clone(),
                 allowed,
                 Arc::clone(&self.inner.voice_output),
-                self.inner.language,
                 self.inner.upcoming.clone(),
             );
             *self.inner.relay.lock() = Some(tokio::spawn(relay.run(received)));
@@ -274,7 +271,7 @@ impl PluginHost {
         if !also_off.is_empty() {
             self.inner.bus.notify(
                 NoticeLevel::Info,
-                texts::also_disabled(self.inner.language, &also_off),
+                texts::also_disabled(self.inner.bus.language(), &also_off),
                 Delivery::Shown,
             );
         }
@@ -416,7 +413,7 @@ impl PluginHost {
         tracing::warn!(plugin_id = %plugin_id, error = %failed, "plugin choice not recorded");
         self.inner.bus.notify(
             NoticeLevel::Warning,
-            texts::not_recorded(self.inner.language, &name(&self.inner, plugin_id)),
+            texts::not_recorded(self.inner.bus.language(), &name(&self.inner, plugin_id)),
             Delivery::Shown,
         );
     }

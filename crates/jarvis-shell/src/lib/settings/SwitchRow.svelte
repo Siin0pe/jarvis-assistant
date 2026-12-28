@@ -14,6 +14,7 @@
     problem = false,
     checked,
     disabled = false,
+    pending = false,
     showSwitch = true,
     onchange,
   }: {
@@ -31,6 +32,8 @@
     /** The switch's position, as the core says it. */
     checked: boolean;
     disabled?: boolean;
+    /** A command is on its way: the switch reads as disabled but keeps the focus. */
+    pending?: boolean;
     /**
      * Whether the switch is drawn: a row whose state cannot be read shows
      * none, so no screen reader announces a position nobody knows.
@@ -68,6 +71,7 @@
       {id}
       bind:checked={shown}
       {disabled}
+      {pending}
       aria-describedby={description === null ? undefined : `${id}-description`}
       onchange={() => {
         const on = shown;

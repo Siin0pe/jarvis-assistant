@@ -278,3 +278,49 @@ fn a_page_is_for_the_settings_only() {
     assert_eq!(HudScreen::Orb.view(None), Some(HudView::Orb));
     assert_eq!(HudScreen::History.view(Some("model".into())), None);
 }
+
+#[test]
+fn a_command_says_null_and_leaves_no_optional_field_out() {
+    let settings = serde_json::to_value(Command::SettingsUpdate {
+        settings: Box::default(),
+    })
+    .unwrap();
+    let theme = json!({
+        "type": "theme.select",
+        "theme": { "pluginId": null, "appearance": "dark" }
+    });
+    let memory = json!({ "type": "memory.list", "after": null, "limit": 10 });
+    let history = json!({ "type": "history.list", "query": null, "after": null, "limit": 10 });
+    let show = json!({ "type": "hud.show", "screen": "orb", "page": null });
+    let check = json!({ "type": "modelsFolder.check", "folder": null });
+    let folder_move = json!({ "type": "modelsFolder.move", "folder": null });
+    let connection = json!({
+        "type": "connection.add",
+        "name": "Notion",
+        "url": "https://mcp.example.com/mcp",
+        "publisher": null
+    });
+    for (command, parent, key) in [
+        (&settings, "/settings", "inputDevice"),
+        (&settings, "/settings", "quietHours"),
+        (&settings, "/settings/display", "screen"),
+        (&settings, "/settings/display", "resolution"),
+        (&settings, "/settings/display", "windowSize"),
+        (&theme, "/theme", "pluginId"),
+        (&memory, "", "after"),
+        (&history, "", "query"),
+        (&history, "", "after"),
+        (&show, "", "page"),
+        (&check, "", "folder"),
+        (&folder_move, "", "folder"),
+        (&connection, "", "publisher"),
+    ] {
+        let mut wire = command.clone();
+        let parsed = serde_json::from_value::<Command>(wire.clone());
+        assert!(parsed.is_ok(), "{wire}: {parsed:?}");
+        let fields = wire.pointer_mut(parent).unwrap().as_object_mut().unwrap();
+        assert_eq!(fields.remove(key), Some(serde_json::Value::Null), "{key}");
+        let refused = serde_json::from_value::<Command>(wire).unwrap_err();
+        assert!(refused.to_string().contains(key), "{key}: {refused}");
+    }
+}

@@ -1,5 +1,10 @@
-//! Windows' rule on a bare name: a `:` is refused, since it separates a drive
-//! or names an alternate data stream, so a name holding one is a path.
+//! Windows' rules: a `:` is refused in a bare name, since it separates a drive
+//! or names an alternate data stream, so a name holding one is a path; and a
+//! rename may change only the case.
+
+/// Whether a rename to the same name in another case goes through: it does,
+/// the exclusive rename (`MoveFileExW`) takes the source for no other file.
+pub(super) const CASE_ONLY_RENAME: bool = true;
 
 /// Whether `text` is refused as a bare name here: it holds a `:`.
 pub(super) fn refuses(text: &str) -> bool {

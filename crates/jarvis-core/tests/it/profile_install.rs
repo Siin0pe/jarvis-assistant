@@ -19,8 +19,8 @@ use jarvis_core::{
 };
 use jarvis_protocol::mock::{MockModelServer, MockProfileStore};
 use jarvis_protocol::{
-    Event, InstallOutcome, InstallPhase, InstallProgress, Lang, ModelItemStatus, ModelPart,
-    ModelProfile, ModelProfileId, ModelStore, ModelStoreError, NeededModel, ProfileOrigin,
+    Event, InstallOutcome, InstallPhase, InstallProgress, ModelItemStatus, ModelPart, ModelProfile,
+    ModelProfileId, ModelStore, ModelStoreError, NeededModel, ProfileOrigin,
 };
 use parking_lot::Mutex;
 use tokio_util::sync::CancellationToken;
@@ -113,14 +113,7 @@ fn setup_holding(held: Option<&'static str>) -> Setup {
         None,
     ));
     let profiles = Arc::new(
-        ProfileManager::new(
-            server.clone(),
-            store.clone(),
-            store.saved(),
-            bus.clone(),
-            Lang::Fr,
-        )
-        .unwrap(),
+        ProfileManager::new(server.clone(), store.clone(), store.saved(), bus.clone()).unwrap(),
     );
     let models = Arc::new(Store(
         Mutex::new(vec![

@@ -53,7 +53,6 @@ pub(super) fn plugin_host(ports: HostPorts<'_>) -> (PluginHost, PluginWindows) {
         registry,
         bus.clone(),
         store,
-        language,
         Arc::new(move || orchestrator.voice_output()),
         loaded.plugins,
     );

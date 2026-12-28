@@ -1,4 +1,4 @@
-use jarvis_protocol::ProfileOrigin;
+use jarvis_protocol::{Lang, ProfileOrigin};
 
 use super::*;
 

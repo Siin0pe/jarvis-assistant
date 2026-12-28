@@ -7,9 +7,7 @@ use std::sync::Arc;
 
 use jarvis_core::{ConnectionHost, EventBus, ServerSearch};
 use jarvis_plugins::{HttpConnector, McpRegistry, SystemBrowser, google_servers};
-use jarvis_protocol::{
-    Connection, ConnectionStore, ConnectionVault, Lang, McpConnector, ServerHost,
-};
+use jarvis_protocol::{Connection, ConnectionStore, ConnectionVault, McpConnector, ServerHost};
 use jarvis_storage::{Config, ConfigStore};
 
 /// The connections `config` records.
@@ -27,7 +25,6 @@ pub(super) fn connection_host(
     servers: Arc<dyn ServerHost>,
     store: &Arc<ConfigStore>,
     bus: &EventBus,
-    language: Lang,
     recorded: Vec<Connection>,
 ) -> (ConnectionHost, ServerSearch) {
     let connector: Arc<dyn McpConnector> = Arc::new(
@@ -43,7 +40,6 @@ pub(super) fn connection_host(
         servers,
         Arc::clone(store) as Arc<dyn ConnectionStore>,
         bus.clone(),
-        language,
         recorded,
     );
     (host, search)

@@ -1,15 +1,15 @@
 //! After a step that was refused, an answer that says it was done is never
 //! shown nor said: seen in the running app, « Le rappel a été annulé avec
-//! succès. » right after a « non » (JAR-484). After the user's « non », what
-//! the model says is not shown at all: it also told of a breakdown, « une
-//! erreur système », for the user's own choice (JAR-500).
+//! succès. » right after a « non » (JAR-484). After the user's « non » to the
+//! whole card, the model is not asked again: it also told of a breakdown,
+//! « une erreur système », for the user's own choice (JAR-500).
 
 use crate::support::fakes;
 
 use std::sync::Arc;
 
 use fakes::{FakeGate, FakeTools, agent, calls, context, returns, run, says};
-use jarvis_protocol::EngineEvent;
+use jarvis_protocol::{EngineEvent, Lang};
 
 const NOT_DONE: &str = "Je ne l'ai pas encore fait.";
 const LEFT: &str = "D'accord, je ne le fais pas.";
@@ -42,28 +42,56 @@ async fn after_a_refusal(gate: FakeGate, answers: Vec<fakes::Answer>) -> (String
         context("Annule mon rappel.", vec![]),
     )
     .await;
-    let said = events
+    (said(&events), model.requests().len())
+}
+
+/// What the turn said.
+fn said(events: &[EngineEvent]) -> String {
+    events
         .iter()
         .filter_map(|event| match event {
             EngineEvent::TextDelta(text) => Some(text.as_str()),
             _ => None,
         })
-        .collect();
-    (said, model.requests().len())
+        .collect()
 }
 
 #[tokio::test]
-async fn whatever_the_model_says_after_a_non_the_step_is_left_undone() {
-    for answer in [
-        "Le rappel « Pain » a été annulé avec succès.",
-        "Le rappel est annulé.",
-        "Je n'ai pas pu annuler le rappel, sans doute une erreur système.",
-        "Veux-tu que je l'annule quand même ?",
-    ] {
-        let (said, asked) = after_a_refusal(user_says_no(), vec![says(&[answer])]).await;
-        assert_eq!(said, LEFT, "{answer}");
-        assert_eq!(asked, 3, "no second card for « {answer} »");
-    }
+async fn after_a_non_to_the_whole_card_the_model_is_not_asked_again() {
+    let unread = vec![says(&["Le rappel est annulé."])];
+    let (said, asked) = after_a_refusal(user_says_no(), unread).await;
+    assert_eq!((said.as_str(), asked), (LEFT, 2));
+}
+
+#[tokio::test]
+async fn the_non_is_acknowledged_in_the_turn_s_language() {
+    let model = fakes::model(vec![calls(&[("reminders.cancel", "{}")])]);
+    let tools = FakeTools::new(&[("jarvis.reminders", "reminders.cancel", returns("cancelled"))]);
+    let mut turn = context("Cancel my reminder.", vec![]);
+    turn.turn.lang = Lang::En;
+
+    let events = run(&agent(&model, &tools, &Arc::new(user_says_no())), turn).await;
+
+    assert_eq!(said(&events), "Okay, I won't do it.");
+    assert_eq!(model.requests().len(), 1);
+}
+
+#[tokio::test]
+async fn a_plan_partly_run_goes_on_after_a_non() {
+    let model = fakes::model(vec![
+        calls(&[("reminders.list", "{}"), ("reminders.cancel", "{}")]),
+        says(&["Voici ton rappel : Pain."]),
+    ]);
+    let tools = FakeTools::new(&[
+        ("jarvis.reminders", "reminders.list", returns("- r1")),
+        ("jarvis.reminders", "reminders.cancel", returns("cancelled")),
+    ]);
+    let context = context("Liste et annule mon rappel.", vec![]);
+
+    let events = run(&agent(&model, &tools, &Arc::new(user_says_no())), context).await;
+
+    assert_eq!(said(&events), "Voici ton rappel : Pain.");
+    assert_eq!(model.requests().len(), 2);
 }
 
 #[tokio::test]
@@ -84,8 +112,20 @@ async fn a_success_claimed_after_a_rule_refused_is_replaced_and_an_honest_answer
 }
 
 #[tokio::test]
-async fn a_tool_that_runs_after_the_refusal_backs_its_claim() {
-    let answers = vec![calls(&[("reminders.list", "{}")]), says(&["C'est fait."])];
-    let (said, _) = after_a_refusal(user_says_no(), answers).await;
-    assert_eq!(said, "C'est fait.");
+async fn no_tool_is_run_after_a_non() {
+    let model = fakes::model(vec![
+        calls(&[("reminders.cancel", "{}")]),
+        calls(&[("reminders.list", "{}")]),
+        says(&["C'est fait."]),
+    ]);
+    let tools = FakeTools::new(&[
+        ("jarvis.reminders", "reminders.list", returns("- r1")),
+        ("jarvis.reminders", "reminders.cancel", returns("cancelled")),
+    ]);
+    let context = context("Annule mon rappel.", vec![]);
+
+    let events = run(&agent(&model, &tools, &Arc::new(user_says_no())), context).await;
+
+    assert_eq!(said(&events), LEFT);
+    assert_eq!(tools.called(), Vec::<String>::new());
 }
