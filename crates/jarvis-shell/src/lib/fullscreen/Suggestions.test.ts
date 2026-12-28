@@ -48,8 +48,8 @@ function plugin(id: string, tools: ToolPolicy[], state: PluginState = { status: 
     manifest: {
       plugin: {
         id: id as PluginId,
-        name: id,
-        description: "",
+        name: { en: id },
+        description: { en: "" },
         version: "0.1.0",
         api: "1",
         defaultEnabled: true,

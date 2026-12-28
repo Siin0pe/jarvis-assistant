@@ -1,7 +1,7 @@
 //! The manifest is what the permission gate reads: every tool listed, the
 //! readers read-only, a removal asked on a card, the ids named, no right.
 
-use jarvis_protocol::{PermissionReason, PluginManifest};
+use jarvis_protocol::{Lang, PermissionReason, PluginManifest};
 
 const MANIFEST: &str = include_str!("../../jarvis-plugin.toml");
 
@@ -13,7 +13,7 @@ type Declared<'a> = (&'a str, bool, bool, Option<PermissionReason>, Vec<&'a str>
 fn the_plugin_is_off_asks_no_right_and_names_its_ids() {
     let manifest = PluginManifest::from_toml(MANIFEST).expect("a valid manifest");
     assert_eq!(manifest.plugin.id.as_str(), "jarvis.notes");
-    assert_eq!(manifest.plugin.name, "Mes notes");
+    assert_eq!(manifest.plugin.name.get(Lang::Fr), "Mes notes");
     assert!(!manifest.plugin.default_enabled);
     assert_eq!(manifest.plugin.permissions, []);
     let engine = manifest.engine.expect("an engine surface");
