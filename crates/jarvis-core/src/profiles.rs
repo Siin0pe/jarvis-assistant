@@ -15,6 +15,7 @@ use jarvis_protocol::{
     ModelProfile, ModelProfileId, ModelServer, NoticeLevel, ProfileStore, SavedProfiles,
 };
 use parking_lot::Mutex;
+use tokio::sync::watch;
 
 use crate::events::{Delivery, EventBus};
 use crate::models_move::{ModelsMoveGate, moving_error};
@@ -60,6 +61,8 @@ struct Inner {
     bus: EventBus,
     state: Mutex<State>,
     switching: AtomicBool,
+    /// Told when a switch ends ([`Profiles::switch_ends`]).
+    switch_ended: watch::Sender<()>,
     /// The active profile was chosen by the user, or read from
     /// `config.toml`: its name is written there.
     chosen: AtomicBool,
@@ -139,6 +142,7 @@ impl ProfileManager {
                     active,
                 }),
                 switching: AtomicBool::new(false),
+                switch_ended: watch::Sender::new(()),
                 relaunch_owed: AtomicBool::new(false),
                 chosen: AtomicBool::new(chosen),
                 asleep: AtomicBool::new(false),
@@ -242,6 +246,9 @@ impl ProfileManager {
             let inner = &manager.inner;
             // A swap, not a store: it sees what a refused caller wrote
             // before it was refused, `relaunch_owed` among it.
+            // Before the flag drops: a listener of the next switch subscribes
+            // after this and never takes this end for its own.
+            inner.switch_ended.send_replace(());
             inner.switching.swap(false, Ordering::AcqRel);
             if let Err(err) = ended {
                 tracing::error!(error = %err, "the model switch task failed");
@@ -256,6 +263,10 @@ impl ProfileManager {
 
 #[async_trait]
 impl Profiles for ProfileManager {
+    fn switch_ends(&self) -> watch::Receiver<()> {
+        self.inner.switch_ended.subscribe()
+    }
+
     fn switching(&self) -> bool {
         self.inner.switching.load(Ordering::Acquire)
             || self.inner.says_failure.load(Ordering::Acquire)

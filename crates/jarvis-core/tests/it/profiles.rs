@@ -224,12 +224,15 @@ async fn a_failed_switch_goes_back_to_the_previous_model() {
     let mut s = setup(None);
     s.manager.start().await.unwrap();
     s.server.fail_profile(id("light"));
+    let mut ends = s.manager.switch_ends();
     s.manager.select(&id("light")).await.unwrap();
 
     let Event::Notice { notice } = next_event(&mut s.events, changed_or_notice).await else {
         panic!("a notice was expected");
     };
     assert_eq!(notice.level, NoticeLevel::Error);
+    let ended = tokio::time::timeout(Duration::from_secs(5), ends.changed()).await;
+    assert!(matches!(ended, Ok(Ok(()))), "the switch never ended");
     assert_eq!(
         notice.text,
         "Le modèle « light » n'a pas pu démarrer, je reste sur le modèle « standard »."

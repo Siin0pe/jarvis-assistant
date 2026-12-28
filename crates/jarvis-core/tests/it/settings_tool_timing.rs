@@ -24,7 +24,7 @@ use jarvis_protocol::{
 use parking_lot::Mutex;
 use rig::{set, setup, setup_with_engine, setup_with_profiles};
 use support::{FakeProfiles, ask, eventually, until, until_ended};
-use tokio::sync::{Notify, mpsc, oneshot};
+use tokio::sync::{Notify, mpsc, oneshot, watch};
 use tokio_util::sync::CancellationToken;
 
 /// The profile's answer, left open after the call: the turn still runs.
@@ -99,6 +99,7 @@ struct SwitchingProfiles {
     selected: Mutex<Vec<ModelProfileId>>,
     attempts: AtomicUsize,
     switching: AtomicBool,
+    switch_ended: watch::Sender<()>,
 }
 
 impl SwitchingProfiles {
@@ -109,6 +110,7 @@ impl SwitchingProfiles {
             selected: Mutex::new(Vec::new()),
             attempts: AtomicUsize::new(0),
             switching: AtomicBool::new(false),
+            switch_ended: watch::Sender::new(()),
         }
     }
 
@@ -138,6 +140,10 @@ impl Profiles for SwitchingProfiles {
             profile: ModelProfile::custom(path),
             exceeds_card: false,
         })
+    }
+
+    fn switch_ends(&self) -> watch::Receiver<()> {
+        self.switch_ended.subscribe()
     }
 
     async fn select(&self, profile: &ModelProfileId) -> Result<(), CommandError> {

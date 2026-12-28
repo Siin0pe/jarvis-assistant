@@ -7,6 +7,7 @@ use async_trait::async_trait;
 use jarvis_core::{AddedProfile, Profiles};
 use jarvis_protocol::{CommandError, ModelProfile, ModelProfileId};
 use parking_lot::Mutex;
+use tokio::sync::watch;
 
 use crate::support::fakes;
 
@@ -16,6 +17,7 @@ pub(crate) struct FakeProfiles {
     active: Mutex<ModelProfile>,
     selected: Mutex<Vec<ModelProfileId>>,
     exceeds_card: AtomicBool,
+    switch_ended: watch::Sender<()>,
 }
 
 impl FakeProfiles {
@@ -24,6 +26,7 @@ impl FakeProfiles {
             active: Mutex::new(fakes::profile()),
             selected: Mutex::default(),
             exceeds_card: AtomicBool::new(false),
+            switch_ended: watch::Sender::new(()),
         }
     }
 
@@ -61,6 +64,10 @@ impl Profiles for FakeProfiles {
             profile: ModelProfile::custom(path),
             exceeds_card: self.exceeds_card.load(Ordering::Acquire),
         })
+    }
+
+    fn switch_ends(&self) -> watch::Receiver<()> {
+        self.switch_ended.subscribe()
     }
 
     async fn select(&self, profile: &ModelProfileId) -> Result<(), CommandError> {
