@@ -11,7 +11,7 @@ mod language;
 use jarvis_protocol::Lang;
 
 pub(crate) use self::format::Format;
-pub(crate) use self::language::{DEFAULT_LANGUAGE, Labels};
+pub(crate) use self::language::{DEFAULT_LANGUAGE, Labels, say};
 
 /// A document ready to render.
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -41,18 +41,24 @@ pub(crate) struct Labels {
     pub(crate) levels: [String; 3],
     /// Before the pages a part comes from.
     pub(crate) source: String,
+    /// What the correction's file name adds to the exercises' one.
+    pub(crate) correction_suffix: String,
+}
+
+/// The message `id` in `lang`; its id if the catalogues lack it, which the
+/// tests of what is said refuse.
+pub(crate) fn say(lang: Lang, id: &str, args: &MessageArgs<'_>) -> String {
+    CATALOGUES
+        .as_ref()
+        .and_then(|catalogues| catalogues.format(lang, id, args).ok())
+        .unwrap_or_else(|| id.to_owned())
 }
 
 impl Labels {
     /// The labels of `lang`; a message id stands for one the catalogues lack,
     /// which the tests refuse.
     pub(crate) fn new(lang: Lang) -> Self {
-        let word = |id: &str| {
-            CATALOGUES
-                .as_ref()
-                .and_then(|catalogues| catalogues.format(lang, id, &MessageArgs::new()).ok())
-                .unwrap_or_else(|| id.to_owned())
-        };
+        let word = |id: &str| say(lang, id, &MessageArgs::new());
         Self {
             sheet: word("document-sheet"),
             key_points: word("document-key-points"),
@@ -67,6 +73,7 @@ impl Labels {
                 word("document-level-hard"),
             ],
             source: word("document-source"),
+            correction_suffix: word("document-correction-suffix"),
         }
     }
 }
@@ -91,10 +98,12 @@ mod tests {
                 &labels.levels[1],
                 &labels.levels[2],
                 &labels.source,
+                &labels.correction_suffix,
             ];
             for word in words {
                 assert!(!word.starts_with("document-"), "{lang:?} {word}");
             }
+            assert!(labels.correction_suffix.starts_with('-'), "{lang:?}");
         }
         assert_eq!(Labels::new(Lang::En).source, "Source: ");
         assert_eq!(Labels::new(Lang::Fr).source, "Source : ");

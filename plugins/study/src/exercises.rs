@@ -20,10 +20,6 @@ pub const MAX_EXERCISES_BYTES: usize = 32 * 1024;
 /// The most exercises one call writes: 20, proposed, a session's worth.
 pub const MAX_EXERCISES: usize = 20;
 
-/// The suffix the correction's file name takes: `exercices.pdf` becomes
-/// `exercices-corrige.pdf`, in the same folder and format.
-pub const CORRECTION_SUFFIX: &str = "-corrige";
-
 /// The arguments of `study.write_exercises`, from the model.
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -232,7 +228,7 @@ impl ExerciseArgs {
 }
 
 /// Writes the exercises at `path` and their correction beside it, named
-/// `<stem>-corrige.<extension>`, both in `format`.
+/// `<stem><suffix>.<extension>`, both in `format`.
 ///
 /// Both documents are checked before either file is written. The correction
 /// is written first and replaces no file, since the card names the exercises
@@ -255,7 +251,8 @@ pub(crate) fn write(
 ) -> Result<String, StudyError> {
     let (exercises, correction) = args.documents()?;
     args.format.check_path(&args.path)?;
-    let correction_path = correction_path(&args.path)?;
+    let suffix = Labels::new(correction.language).correction_suffix;
+    let correction_path = correction_path(&args.path, &suffix)?;
     if cancel.is_cancelled() {
         return Err(StudyError::Cancelled);
     }
@@ -281,8 +278,8 @@ fn discard(correction: String, error: StudyError) -> StudyError {
 }
 
 /// The correction's path: the exercises file's folder and stem, then
-/// [`CORRECTION_SUFFIX`], then the same extension.
-fn correction_path(path: &str) -> Result<String, StudyError> {
+/// `suffix`, then the same extension.
+fn correction_path(path: &str, suffix: &str) -> Result<String, StudyError> {
     let candidate = Path::new(path);
     if !candidate.is_absolute() {
         return Err(StudyError::Invalid(format!(
@@ -300,10 +297,7 @@ fn correction_path(path: &str) -> Result<String, StudyError> {
     let folder = candidate
         .parent()
         .ok_or_else(|| StudyError::Invalid(format!("{path:?} has no folder")))?;
-    let correction = folder.join(format!(
-        "{stem}{CORRECTION_SUFFIX}.{}",
-        extension.to_ascii_lowercase()
-    ));
+    let correction = folder.join(format!("{stem}{suffix}.{}", extension.to_ascii_lowercase()));
     correction.into_string().map_err(|not_utf8| {
         StudyError::Invalid(format!("{} is not a UTF-8 path", not_utf8.display()))
     })
@@ -504,15 +498,17 @@ mod tests {
     fn the_correction_keeps_the_stem_the_folder_and_the_extension() {
         let dir = tempfile::tempdir().expect("a folder");
         assert_eq!(
-            correction_path(&path_in(dir.path(), "Cours.PDF")).expect("a correction path"),
+            correction_path(&path_in(dir.path(), "Cours.PDF"), "-corrige")
+                .expect("a correction path"),
             path_in(dir.path(), "Cours-corrige.pdf")
         );
         assert_eq!(
-            correction_path(&path_in(dir.path(), "a.b.docx")).expect("a correction path"),
+            correction_path(&path_in(dir.path(), "a.b.docx"), "-corrige")
+                .expect("a correction path"),
             path_in(dir.path(), "a.b-corrige.docx")
         );
         for path in ["exercices.pdf", "/tmp/exercices"] {
-            let error = correction_path(path).expect_err("the path is refused");
+            let error = correction_path(path, "-corrige").expect_err("the path is refused");
             assert!(matches!(error, StudyError::Invalid(_)), "{error:?}");
         }
     }

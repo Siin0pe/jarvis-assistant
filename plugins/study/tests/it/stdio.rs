@@ -100,6 +100,32 @@ async fn a_sheet_without_a_language_takes_the_requests() {
 }
 
 #[tokio::test]
+async fn exercises_without_a_language_take_the_requests() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let path = dir.path().join("set.docx").to_string_lossy().into_owned();
+    let session = start().await;
+    let write = run_in(
+        session.as_ref(),
+        Lang::En,
+        "study.write_exercises",
+        json!({
+            "path": path,
+            "format": "docx",
+            "open": false,
+            "title": "Pointers",
+            "exercises": [{ "level": "easy", "statement": "What is a star?", "answer": "A pointer." }]
+        }),
+    )
+    .await;
+    assert_eq!(write.outcome, ToolOutcome::Done, "{write:?}");
+    let written = jarvis_ooxml::docx::read(&path).expect("the exercises read");
+    assert!(written.contains("Exercise 1"), "{written}");
+    let correction = dir.path().join("set-answers.docx");
+    assert!(correction.is_file(), "{write:?}");
+    session.stop().await;
+}
+
+#[tokio::test]
 async fn a_pdf_and_a_presentation_are_read_with_their_pages() {
     let dir = tempfile::tempdir().expect("a folder");
     let pdf = fixtures::write_pdf(dir.path())

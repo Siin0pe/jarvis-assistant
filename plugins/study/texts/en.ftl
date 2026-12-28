@@ -41,3 +41,8 @@ document-level-easy = Easy
 document-level-medium = Intermediate
 document-level-hard = Hard
 document-source = Source:{" "}
+document-correction-suffix = -answers
+# What the quiz asks the model to say, as an example in the user's language.
+quiz-say-right = Correct.
+quiz-say-wrong = Not quite: { $correction }
+quiz-say-score = { $score } out of { $total }.

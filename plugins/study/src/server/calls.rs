@@ -11,6 +11,7 @@ use tokio_util::sync::CancellationToken;
 
 use crate::StudyError;
 use crate::course::{self, Course};
+use crate::document::DEFAULT_LANGUAGE;
 use crate::exercises::{self, ExercisesArgs};
 use crate::opening;
 use crate::output;
@@ -136,7 +137,8 @@ pub(super) async fn dispatch(
             quizzes.start(&args.quiz_id, args.questions)
         })),
         Job::QuizAnswer(args) => Ok(quiz_call(quizzes, &args.quiz_id, |quizzes| {
-            quizzes.answer(&args.quiz_id, args.correct)
+            let lang = turn_language.unwrap_or(DEFAULT_LANGUAGE);
+            quizzes.answer(&args.quiz_id, args.correct, lang)
         })),
         Job::QuizScore(args) => Ok(quiz_call(quizzes, &args.quiz_id, |quizzes| {
             quizzes.score(&args.quiz_id)
