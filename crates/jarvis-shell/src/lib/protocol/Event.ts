@@ -135,7 +135,11 @@ state: ListenState, } | { "type": "listen.woke",
 /**
  * What woke it.
  */
-source: WakeSource, } | { "type": "telemetry.tick", 
+source: WakeSource, } | { "type": "listen.partial", 
+/**
+ * The text heard so far; empty when the utterance was abandoned.
+ */
+text: string, } | { "type": "telemetry.tick", 
 /**
  * VRAM used, in MiB.
  */
