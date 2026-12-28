@@ -170,10 +170,13 @@ fn copy_atomic(
         if cancel.is_cancelled() {
             return Ok(false);
         }
-        let read = reader.read(&mut buffer).map_err(io_error(source))?;
-        if read == 0 {
-            break;
-        }
+        let read = match reader.read(&mut buffer) {
+            Ok(0) => break,
+            Ok(read) => read,
+            // Read again, as `io::copy` does.
+            Err(err) if err.kind() == io::ErrorKind::Interrupted => continue,
+            Err(err) => return Err(io_error(source)(err)),
+        };
         tmp.write_all(&buffer[..read]).map_err(io_error(target))?;
     }
     tmp.as_file().sync_all().map_err(io_error(target))?;
