@@ -17,7 +17,8 @@ use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
 
 use crate::account::Account;
-use crate::error::MailError;
+use crate::discovery::{ServerDirectory, Thunderbird};
+use crate::error::{MailError, Proposal};
 use crate::imap::ImapMailbox;
 use crate::mailbox::{Mailbox, Session};
 use crate::names::MailTool;
@@ -39,6 +40,9 @@ const _: () = assert!(CALL_LIMIT.as_secs() < 30);
 enum Access {
     Ready(Arc<dyn Mailbox>),
     NoAccount,
+    /// The settings name no IMAP server; the domain asks autoconfig when a
+    /// tool is called.
+    MissingServer,
     /// A setting that is set but not usable, as its error says.
     Unusable(String),
 }
@@ -55,8 +59,9 @@ enum Sending {
 struct Inner {
     access: Access,
     sending: Sending,
-    /// What to add when the server refuses the password.
-    login_help: &'static str,
+    discovery: Arc<dyn ServerDirectory>,
+    /// The address's domain, kept when no IMAP server is typed.
+    domain: Option<String>,
 }
 
 /// The mail plugin's MCP server.
@@ -76,20 +81,34 @@ impl MailServer {
     /// unusable account makes the tools say what to set.
     #[must_use]
     pub fn new(account: Result<Option<Account>, MailError>) -> Self {
+        Self::with_discovery(account, Arc::new(Thunderbird::new()))
+    }
+
+    fn with_discovery(
+        account: Result<Option<Account>, MailError>,
+        discovery: Arc<dyn ServerDirectory>,
+    ) -> Self {
         match account {
-            Ok(Some(account)) => {
+            Ok(Some(mut account)) => {
                 let sending = match SmtpOutbox::new(&account) {
                     Some(outbox) => Sending::Ready(Arc::new(outbox)),
                     None => Sending::NotSet,
                 };
-                let login_help = account.login_help;
-                let access = Access::Ready(Arc::new(ImapMailbox::new(account)));
-                Self::with_access(access, sending, login_help)
+                let domain = account.domain.take();
+                let access = if account.host.is_some() {
+                    Access::Ready(Arc::new(ImapMailbox::new(account)))
+                } else {
+                    Access::MissingServer
+                };
+                Self::with_access(access, sending, discovery, domain)
             }
-            Ok(None) => Self::with_access(Access::NoAccount, Sending::NoAccount, ""),
-            Err(error) => {
-                Self::with_access(Access::Unusable(error.to_string()), Sending::NoAccount, "")
-            }
+            Ok(None) => Self::with_access(Access::NoAccount, Sending::NoAccount, discovery, None),
+            Err(error) => Self::with_access(
+                Access::Unusable(error.to_string()),
+                Sending::NoAccount,
+                discovery,
+                None,
+            ),
         }
     }
 
@@ -97,16 +116,54 @@ impl MailServer {
     #[cfg(test)]
     pub(crate) fn with_mailbox(mailbox: Arc<dyn Mailbox>, outbox: Option<Arc<dyn Outbox>>) -> Self {
         let sending = outbox.map_or(Sending::NotSet, Sending::Ready);
-        Self::with_access(Access::Ready(mailbox), sending, "")
+        Self::with_access(
+            Access::Ready(mailbox),
+            sending,
+            Arc::new(Thunderbird::new()),
+            None,
+        )
     }
 
-    fn with_access(access: Access, sending: Sending, login_help: &'static str) -> Self {
+    /// The server with its account from the settings and a directory of its
+    /// own, for the tests.
+    #[cfg(test)]
+    pub(crate) fn with_directory(
+        account: Result<Option<Account>, MailError>,
+        directory: Arc<dyn ServerDirectory>,
+    ) -> Self {
+        Self::with_discovery(account, directory)
+    }
+
+    fn with_access(
+        access: Access,
+        sending: Sending,
+        discovery: Arc<dyn ServerDirectory>,
+        domain: Option<String>,
+    ) -> Self {
         Self {
             inner: Arc::new(Inner {
                 access,
                 sending,
-                login_help,
+                discovery,
+                domain,
             }),
+        }
+    }
+
+    /// The servers Thunderbird's autoconfig proposes for the account's
+    /// domain, none when the database answers nothing usable or the call ends
+    /// first.
+    async fn proposal(&self, deadline: &Deadline) -> Result<Proposal, MailError> {
+        let Some(domain) = self.inner.domain.as_deref() else {
+            return Ok(Proposal::default());
+        };
+        let found = deadline
+            .run(async { Ok::<_, MailError>(self.inner.discovery.servers(domain).await) })
+            .await;
+        match found {
+            Ok(proposal) => Ok(proposal.unwrap_or_default()),
+            Err(MailError::Cancelled) => Err(MailError::Cancelled),
+            Err(_) => Ok(Proposal::default()),
         }
     }
 
@@ -115,15 +172,23 @@ impl MailServer {
         match &self.inner.access {
             Access::Ready(mailbox) => deadline.run(mailbox.open()).await,
             Access::NoAccount => Err(MailError::NoAccount),
+            Access::MissingServer => Err(MailError::NoServer {
+                proposed: self.proposal(deadline).await?.to_string(),
+            }),
             Access::Unusable(reason) => Err(MailError::Invalid(reason.clone())),
         }
     }
 
     /// What sends the account's mails.
-    fn outbox(&self) -> Result<Arc<dyn Outbox>, MailError> {
+    async fn outbox(&self, deadline: &Deadline) -> Result<Arc<dyn Outbox>, MailError> {
         match (&self.inner.sending, &self.inner.access) {
             (Sending::Ready(outbox), _) => Ok(Arc::clone(outbox)),
-            (Sending::NotSet, _) => Err(MailError::NoSender),
+            (Sending::NotSet, Access::MissingServer) => Err(MailError::NoSender {
+                proposed: self.proposal(deadline).await?.to_string(),
+            }),
+            (Sending::NotSet, _) => Err(MailError::NoSender {
+                proposed: String::new(),
+            }),
             (Sending::NoAccount, Access::Unusable(reason)) => {
                 Err(MailError::Invalid(reason.clone()))
             }
@@ -167,11 +232,7 @@ impl ServerHandler for MailServer {
             Ok(text) => Ok(CallToolResult::success(vec![ContentBlock::text(text)]).into()),
             Err(MailError::Cancelled) => Err(ErrorData::internal_error("cancelled", None)),
             Err(error) => {
-                let mut text = error.to_string();
-                if matches!(error, MailError::Login) {
-                    text.push_str(self.inner.login_help);
-                }
-                Ok(CallToolResult::error(vec![ContentBlock::text(text)]).into())
+                Ok(CallToolResult::error(vec![ContentBlock::text(error.to_string())]).into())
             }
         }
     }
