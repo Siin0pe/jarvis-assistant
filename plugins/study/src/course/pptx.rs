@@ -29,8 +29,7 @@ pub(crate) fn read(
         let slide = package.load(part)?;
         let text = slide
             .root()
-            .map(|root| jarvis_ooxml::pptx::paragraphs(root).join("\n"))
-            .unwrap_or_default();
+            .map_or_default(|root| jarvis_ooxml::pptx::paragraphs(root).join("\n"));
         let Taken { text, cut } = take(text, max_text.saturating_sub(used));
         used = used.saturating_add(text.len());
         pages.push(Page {
