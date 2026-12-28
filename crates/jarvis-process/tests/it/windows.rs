@@ -36,8 +36,8 @@ async fn a_wait_returns_with_the_program_and_kills_what_it_left() {
         .expect("the wait does not wait for the whole job");
     assert!(exit.status.ends_with(": 0"), "{}", exit.status);
 
-    // The pipe closes only once the `ping` is dead. A process killed with its
-    // job exits with code 0: the time is the proof.
+    // The pipe closes only once the `ping` is dead. Its exit code is not seen
+    // from here: the time is the proof.
     let mut written = Vec::new();
     tokio::time::timeout(LIMIT, stdout.read_to_end(&mut written))
         .await
