@@ -59,7 +59,7 @@ const NOT_PROSE = new Set(["Saira Condensed"]);
 /** The attributes a user reads or hears. */
 const READ = new Set([
   ...["alt", "aria-description", "aria-label", "aria-valuetext", "label", "placeholder", "title"],
-  ...["description", "heading", "help", "hint", "subtitle"],
+  ...["description", "heading", "help", "hint", "note", "status", "subtitle"],
 ]);
 /** One word opened by a capital: in the markup's braces, a text. */
 const ONE_WORD = /^\p{Lu}\p{Ll}+…?$/u;
@@ -168,6 +168,10 @@ describe("the HUD's texts", () => {
     expect(hardCoded("a.ts", 'const a = "Fermé";')).toEqual(["Fermé"]);
     expect(hardCoded("a.svelte", '<p>{busy ? "Saving" : "Cancel"}</p>')).toEqual(["Saving", "Cancel"]);
     expect(hardCoded("a.svelte", '<SettingRow help="Try again" />')).toEqual(["Try again"]);
+    expect(hardCoded("a.svelte", '<SwitchRow note="Try again" status={busy ? "Saving" : null} />')).toEqual([
+      "Try again",
+      "Saving",
+    ]);
     expect(hardCoded("a.svelte", '<p class="one two" style:width="{w}px">{texts.title} ×</p>')).toEqual([]);
   });
 

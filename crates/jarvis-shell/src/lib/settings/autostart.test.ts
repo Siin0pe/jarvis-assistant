@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 // « Lancer au démarrage » against a fake core: the switch follows
 // what the system says, and the first launch's question goes once answered.
+import { setLanguage } from "../language.svelte";
 import { flushSync } from "svelte";
 import { describe, expect, it, vi } from "vitest";
 import type { Send } from "../bridge/send";
@@ -122,6 +123,10 @@ describe("AutostartRow", () => {
     expect(root.querySelector('input[role="switch"]')).toBeNull();
     expect(root.textContent).toContain(texts.autostart.unavailable);
     expect(button(root, texts.autostart.retry)).toBeUndefined();
+    setLanguage("en");
+    flushSync();
+    expect(root.textContent).toContain("This version of Jarvis cannot launch at start-up.");
+    setLanguage("fr");
   });
 });
 
