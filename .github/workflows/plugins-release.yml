@@ -26,6 +26,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      actions: read
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -33,12 +34,24 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
 
+      - name: Install Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: .node-version
+
       - name: Check that the tag is on main
         run: |
           if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
             echo "::error::The tag ${GITHUB_REF_NAME} is not on main: merge the commit, then tag it."
             exit 1
           fi
+
+      # A plugin release signs packages for users: the tagged commit must have
+      # a green CI run on `main`, not only sit on `main`.
+      - name: Check that CI succeeded on this commit
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node .github/scripts/release-ci.mjs "$GITHUB_REPOSITORY" "$GITHUB_SHA"
 
       - name: Check the updater public key
         env:
