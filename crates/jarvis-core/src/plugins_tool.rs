@@ -325,8 +325,8 @@ fn describe(plugins: &[PluginInfo]) -> String {
             PluginState::Failed { .. } => "stopped after failing; it can be restarted",
             PluginState::Disabled => "off; plugins.enable asks the user to turn it on",
         };
-        text.extend(["- ", meta.name.as_str(), " (", state, ")"]);
-        let description = meta.description.trim().trim_end_matches('.');
+        text.extend(["- ", meta.name.get(Lang::En), " (", state, ")"]);
+        let description = meta.description.get(Lang::En).trim().trim_end_matches('.');
         if !description.is_empty() {
             text.extend([": ", description]);
         }
