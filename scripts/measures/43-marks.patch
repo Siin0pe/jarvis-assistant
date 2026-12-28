@@ -1,0 +1,41 @@
+diff --git a/crates/jarvis-core/src/agent/prompt/asked_again.rs b/crates/jarvis-core/src/agent/prompt/asked_again.rs
+index 30d1c816..685fb757 100644
+--- a/crates/jarvis-core/src/agent/prompt/asked_again.rs
++++ b/crates/jarvis-core/src/agent/prompt/asked_again.rs
+@@ -64,3 +64,36 @@ fn goes_on(request: &str) -> bool {
+             .iter()
+             .any(|word| ["merci", "thanks", "thank"].contains(&word.as_str()))
+ }
++
++/// JAR-618, temporary: the bench's relaunches are what the core takes them for.
++#[cfg(test)]
++mod measure {
++    use super::*;
++
++    #[test]
++    fn measure_the_marks() {
++        let rows = include_str!("../../../../../scripts/s1-bench/relaunch.jsonl");
++        let mut wrong = Vec::new();
++        for line in rows.lines() {
++            let row: serde_json::Value = serde_json::from_str(line).unwrap();
++            let field = |name: &str| row[name].as_str().unwrap().to_owned();
++            let (asked, answer, request) = (field("asked"), field("answer"), field("request"));
++            let exchange = Exchange {
++                request: &asked,
++                answer: &answer,
++            };
++            let kind = if !(exchange.taken_up_by(&request) || goes_on(&request)) {
++                "no"
++            } else if words(&asked) == words(&request) {
++                "sameWords"
++            } else {
++                "takenUp"
++            };
++            println!("MARK\t{kind}\t{}\t{request}", field("kind"));
++            if kind != field("kind") {
++                wrong.push(request);
++            }
++        }
++        assert_eq!(wrong, [] as [String; 0]);
++    }
++}

@@ -1,0 +1,178 @@
+name: Measures (temporary, JAR-618)
+
+# Removed before the pull request is merged. `scripts/measures/stage` says
+# which jobs a push runs. Free runners, invented data, public models.
+
+on:
+  push:
+    branches: [chore/jar-618-measure-safety-nets]
+    paths:
+      - .github/workflows/measures.yml
+      - scripts/measures/**
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  stage:
+    runs-on: ubuntu-latest
+    outputs:
+      stage: ${{ steps.read.outputs.stage }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - id: read
+        run: echo "stage=$(cat scripts/measures/stage)" >> "$GITHUB_OUTPUT"
+
+  tools:
+    needs: stage
+    if: needs.stage.outputs.stage != 'judge'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: .node-version
+      - run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+      - run: cargo build --locked $(printf -- '-p jarvis-%s ' files music notes office reminders screen study system websearch writing)
+      - run: node scripts/s1-bench/dump-tools.mjs .
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tools
+          path: scripts/s1-bench/tools.json
+          if-no-files-found: error
+
+  probe:
+    needs: [stage, tools]
+    if: needs.stage.outputs.stage == 'probe'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: .node-version
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: tools
+          path: scripts/s1-bench
+      - run: bash scripts/measures/serve.sh
+      - name: Time a small batch
+        run: |
+          head -12 scripts/s1-bench/holdout.jsonl > "$RUNNER_TEMP/probe.jsonl"
+          time HOLDOUT="$RUNNER_TEMP/probe.jsonl" node scripts/s1-bench/tools-bench.mjs http://127.0.0.1:8089 1 scripts/s1-bench/prompt.txt
+          head -4 scripts/s1-bench/relaunch.jsonl > "$RUNNER_TEMP/relaunch.jsonl"
+          time RELAUNCH=1 node scripts/s1-bench/tools-bench.mjs http://127.0.0.1:8089 1 scripts/s1-bench/prompt.txt
+          time REFUSED=1 node scripts/s1-bench/tools-bench.mjs http://127.0.0.1:8089 1 scripts/s1-bench/prompt.txt
+      - name: Server timings
+        if: always()
+        run: grep -E "eval time|total time|n_tokens|erased|checkpoint" "$RUNNER_TEMP/server.log" | tail -150
+
+  marks:
+    needs: stage
+    if: needs.stage.outputs.stage == 'probe'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+      - run: |
+          git apply scripts/measures/43-marks.patch
+          cargo test --locked -p jarvis-core --lib measure_the_marks -- --nocapture
+
+  wake:
+    needs: stage
+    if: needs.stage.outputs.stage == 'probe'
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env:
+      CARGO_PROFILE_RELEASE_LTO: "false"
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: .node-version
+      - uses: ./.github/actions/tauri-linux-deps
+      - run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+      - uses: ./.github/actions/sherpa-onnx
+      - run: pip install numpy scipy soundfile
+      - run: cargo build --release --locked -p jarvis-models -p jarvis-bench
+      - name: Download the models
+        run: |
+          mapfile -t voices < <(target/release/jarvis-bench samples --list)
+          echo "${voices[@]}"
+          target/release/jarvis-models fetch --dest "$RUNNER_TEMP/models" silero-vad-v6 nemotron-3.5-asr-streaming-1120ms-int8 "${voices[@]}"
+      - name: Speak the synthetic corpus
+        run: |
+          clips="$RUNNER_TEMP/clips"
+          corpus=scripts/wake-transcript/corpus.tsv
+          for voice in $(target/release/jarvis-bench samples --list); do
+            lang="$(echo "$voice" | cut -d- -f3)"
+            spelling=Jarvis
+            [ "$lang" = fr ] && spelling=Jarvisse
+            python scripts/wake-transcript/clips.py answers "$corpus" "$lang" "$spelling" "$RUNNER_TEMP/$voice.jsonl"
+            target/release/jarvis-bench tts --engine kyutai-pocket --voice "$lang=$RUNNER_TEMP/models/$voice" \
+              --answers "$RUNNER_TEMP/$voice.jsonl" --out "$RUNNER_TEMP/tts/$voice" --wav-out "$RUNNER_TEMP/wav/$voice" --threads 4
+            python scripts/wake-transcript/clips.py clips "$corpus" "$lang" "${voice#pocket-tts-??-}" "$RUNNER_TEMP/wav/$voice" "$clips"
+          done
+          wc -l "$clips/clips.tsv"
+          python - "$clips" <<'PY'
+          import json, sys, wave, shutil
+          from pathlib import Path
+          clips = Path(sys.argv[1])
+          rows = [line.split("\t", 4) for line in (clips / "clips.tsv").read_text(encoding="utf-8").splitlines()]
+          for lang in ("fr", "en"):
+              out = clips.parent / f"calls-{lang}"
+              out.mkdir()
+              with open(out / "reference.jsonl", "w", encoding="utf-8") as reference:
+                  for file, row_lang, _, expect, text in rows:
+                      if row_lang == lang and expect == "call":
+                          shutil.copy(clips / file, out / file)
+                          with wave.open(str(out / file)) as audio:
+                              seconds = audio.getnframes() / audio.getframerate()
+                          reference.write(json.dumps({"audio": file, "start": 0.0, "end": seconds, "lang": lang, "text": text}, ensure_ascii=False) + "\n")
+          PY
+      - name: Measure with the name boosted, then without
+        run: |
+          model="$(dirname "$(find "$RUNNER_TEMP/models/nemotron-3.5-asr-streaming-1120ms-int8" -name tokens.txt | head -1)")"
+          out="$RUNNER_TEMP/results"
+          mkdir -p "$out"
+          for variant in with without; do
+            if [ "$variant" = without ]; then git apply scripts/measures/44-without-name-boost.patch; fi
+            flag=""
+            [ "$variant" = without ] && flag=--no-name-boost
+            for lang in fr en; do
+              target/release/jarvis-bench stt --engine transducer --model "$model" --unpaced $flag \
+                --corpus "$RUNNER_TEMP/calls-$lang" --out "$out/stt-$variant-$lang"
+            done
+            # Its floors (ADR-0080) are asserted after the report is written.
+            JARVIS_TEST_MODELS="$RUNNER_TEMP/models" JARVIS_TEST_WAKE_CLIPS="$RUNNER_TEMP/clips" \
+              JARVIS_TEST_WAKE_OUT="$out/wake-$variant.tsv" \
+              cargo test --release --locked -p jarvis-voice --test wake_transcript_model -- --ignored --nocapture \
+              2>&1 | tee "$out/wake-$variant.log" || echo "::warning::$variant: the test failed, see the log"
+          done
+          grep -h "^wakes:" "$out"/wake-*.log
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: wake
+          path: ${{ runner.temp }}/results/

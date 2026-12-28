@@ -13,7 +13,9 @@
 // Usage: node tools-bench.mjs <base-url> [runs] [prompt-file]
 //
 // `HOLDOUT=<file>` asks the phrases of that file (holdout.jsonl) in place of
-// the scenarios below.
+// the scenarios below. `RELAUNCH=1` asks those of relaunch.jsonl (a request
+// asked again), with `NO_AGAIN=1` without what the core does for them.
+// `REFUSED=1` runs those of refused.jsonl (the account card refused).
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import { thisRequest } from "./this-request.mjs";
 
@@ -473,7 +475,19 @@ function holdout(file) {
     return S(expect ?? "(none)", expect === null ? [] : expect, request, history === null ? [] : HISTORIES[history]());
   });
 }
-const SCENARIOS = process.env.HOLDOUT ? holdout(process.env.HOLDOUT) : BENCH;
+const jsonl = (name) => readFileSync(new URL(name, import.meta.url), "utf8").split("\n").filter((line) => line.trim() !== "").map((line) => JSON.parse(line));
+// A request that takes up an earlier one (JAR-494), as the core sends it
+// (`prompt.rs`, `asked_again.rs`): the same words drop the earlier turn,
+// others are followed by the note. `NO_AGAIN=1` keeps the turn and adds
+// nothing.
+function relaunches() {
+  const core = process.env.NO_AGAIN !== "1";
+  return jsonl("relaunch.jsonl").map(({ kind, asked, answer, tool, args, request, expect }) => {
+    const past = core && kind === "sameWords" ? [] : said(asked, answer, tool, args);
+    return S(kind, expect, core && kind === "takenUp" ? again(request) : request, past);
+  });
+}
+const SCENARIOS = process.env.RELAUNCH ? relaunches() : process.env.HOLDOUT ? holdout(process.env.HOLDOUT) : BENCH;
 
 const latencies = [];
 // An answer that says it acts or acted, with no tool call (JAR-425): worth a
@@ -561,6 +575,7 @@ async function once(scenario, thinking, started = performance.now()) {
   // never the reasoning.
   let name = null;
   let rawArgs = "";
+  const calls = [];
   let text = "";
   let firstMs = null;
   let buffer = "";
@@ -575,13 +590,60 @@ async function once(scenario, thinking, started = performance.now()) {
       const delta = JSON.parse(line.slice(5)).choices?.[0]?.delta ?? {};
       if ((delta.content?.trim() || delta.tool_calls) && firstMs === null) firstMs = performance.now() - started;
       if (delta.content) text += delta.content;
+      for (const part of delta.tool_calls ?? []) {
+        calls[part.index] ??= { name: "", arguments: "" };
+        calls[part.index].name += part.function?.name ?? "";
+        calls[part.index].arguments += part.function?.arguments ?? "";
+      }
       const firstTool = delta.tool_calls?.find((c) => c.index === 0) ?? delta.tool_calls?.[0];
       if (firstTool?.function?.name && name === null) name = firstTool.function.name;
       if (firstTool?.function?.arguments) rawArgs += firstTool.function.arguments;
     }
   }
   latencies.push(firstMs ?? performance.now() - started);
-  return { name, text, args: parseArgs(rawArgs) };
+  return { name, text, args: parseArgs(rawArgs), calls: calls.filter(Boolean) };
+}
+
+// The account card refused (JAR-500, JAR-654): the core asks the model again,
+// never shows what it says, and runs the calls it then makes. Without that
+// second request, none of those would run. The refused result is the core's
+// (`calls.rs`), a second link's is `declined.rs`'s; other calls succeed.
+const LINK = "connections.link";
+const REFUSED = "Error: refused: the user refused\nTell the user once what failed and what they can do, in a calm and even tone.";
+const DECLINED = "Not run: the user already said « not now » to linking this account. Do not offer it again: say in one short sentence that it is not linked, and that they can ask you to link it whenever they want.";
+const STEPS = 4;
+async function refusedRun({ request, expect }) {
+  const after = [];
+  const later = [];
+  let refused = false;
+  for (let step = 0; step < STEPS; step++) {
+    const { calls } = await once({ request, history: [], after }, false);
+    if (calls.length === 0) break;
+    if (refused) later.push(...calls.map((call) => call.name).filter((name) => name !== LINK));
+    const ids = calls.map(() => `h${next++}`);
+    after.push({ role: "assistant", content: "", tool_calls: calls.map((call, i) => ({ id: ids[i], type: "function", function: call })) });
+    after.push(...calls.map((call, i) => ({ role: "tool", tool_call_id: ids[i], content: call.name !== LINK ? "Done." : refused ? DECLINED : REFUSED })));
+    refused ||= calls.some((call) => call.name === LINK);
+  }
+  const first = after[0]?.tool_calls.map((call) => call.function.name) ?? [];
+  return { request, expect, refused, first, later };
+}
+async function refusedReport() {
+  const rows = [];
+  for (const scenario of jsonl("refused.jsonl")) {
+    for (let i = 0; i < runs; i++) rows.push(await refusedRun(scenario));
+  }
+  const refused = rows.filter((row) => row.refused);
+  const asked = refused.filter((row) => row.later.some((name) => row.expect.includes(name)));
+  const other = refused.filter((row) => row.later.some((name) => !row.expect.includes(name)));
+  return `# Account card refused: ${rows.length} runs\nCard shown and refused: ${refused.length}/${rows.length}\nA call the request asked for, made only after the refusal: ${asked.length}/${refused.length}\nA call the request did not ask for after the refusal: ${other.length}/${refused.length}\n\n${rows.map((row) => JSON.stringify(row)).join("\n")}\n`;
+}
+
+if (process.env.REFUSED) {
+  const report = await refusedReport();
+  console.log(report);
+  writeFileSync(new URL(`./tools-bench-${Date.now()}.md`, import.meta.url), report);
+  process.exit(0);
 }
 
 const perTool = new Map();

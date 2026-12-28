@@ -1,0 +1,38 @@
+diff --git a/crates/jarvis-core/src/agent/claims/tests.rs b/crates/jarvis-core/src/agent/claims/tests.rs
+index 1ddd5d30..db762a80 100644
+--- a/crates/jarvis-core/src/agent/claims/tests.rs
++++ b/crates/jarvis-core/src/agent/claims/tests.rs
+@@ -324,3 +324,33 @@ fn an_answer_that_leaves_nothing_to_do_announces_nothing() {
+         assert!(!announces(text), "{text}");
+     }
+ }
++
++/// JAR-618, temporary: where the stream of each answer of `MEASURE_ANSWERS`
++/// is let out, judged as `run/said.rs` judges it, and what `claim` says.
++#[test]
++fn measure_the_hold() {
++    let path = std::env::var("MEASURE_ANSWERS").unwrap();
++    for (index, line) in std::fs::read_to_string(path).unwrap().lines().enumerate() {
++        let row: serde_json::Value = serde_json::from_str(line).unwrap();
++        let text = row["text"].as_str().unwrap();
++        let mut splitter = crate::SentenceSplitter::new();
++        let mut heard = String::new();
++        let mut released = "end".to_owned();
++        for c in text.chars() {
++            heard.push(c);
++            if let Some(first) = splitter.feed(&c.to_string()).first() {
++                released = if super::matches(first, Watch::Any) {
++                    "cut".to_owned()
++                } else {
++                    heard.chars().count().to_string()
++                };
++                break;
++            }
++            if !could_begin(&heard, Watch::Any) {
++                released = heard.chars().count().to_string();
++                break;
++            }
++        }
++        println!("HOLD\t{index}\t{released}\t{:?}", claim(text));
++    }
++}

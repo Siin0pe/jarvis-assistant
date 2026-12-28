@@ -1,0 +1,13 @@
+diff --git a/crates/jarvis-voice/src/stt/model.rs b/crates/jarvis-voice/src/stt/model.rs
+index 7bad5bd7..f59e94d8 100644
+--- a/crates/jarvis-voice/src/stt/model.rs
++++ b/crates/jarvis-voice/src/stt/model.rs
+@@ -199,7 +199,7 @@ impl TransducerSettings {
+         lang: None,
+         replay_after_text: Duration::from_secs(1),
+         replay_without_text: Duration::from_secs(1),
+-        name_boost: true,
++        name_boost: false,
+     };
+ 
+     pub(super) fn check(&self) -> Result<(), SttError> {
