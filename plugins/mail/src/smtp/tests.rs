@@ -329,6 +329,7 @@ async fn an_untrusted_certificate_gets_no_password_and_no_mail() {
         .await
         .unwrap_err();
     assert!(matches!(error, MailError::NotSent { .. }), "{error:?}");
+    assert!(error.to_string().contains("certificate"), "{error}");
     let log = log.lock();
     assert!(
         log.commands.iter().any(|c| c == "STARTTLS")
