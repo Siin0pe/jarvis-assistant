@@ -37,8 +37,11 @@ export class SettingChoice<Field extends string, Change> {
   #read: CoreSettings | null = $state(null);
   /** The settings sent and accepted, shown until the core reports a newer revision. */
   #asked: { settings: CoreSettings; revision: number } | null = $state(null);
-  readonly #core: CoreSettings | null = $derived(newest(this.#read, this.followed()));
   #pending: { field: Field; change: Change; finish: () => void }[] = [];
+
+  get #core(): CoreSettings | null {
+    return newest(this.#read, this.followed());
+  }
 
   /** The settings to show; `null` until they are known. */
   readonly shown: CoreSettings | null = $derived.by(() => {
