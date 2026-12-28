@@ -269,6 +269,85 @@ async fn a_question_opens_no_window_while_the_microphone_is_closed() {
     }
 }
 
+fn published(events: &mut Events) -> Vec<Event> {
+    std::iter::from_fn(|| events.try_recv().ok())
+        .map(|envelope| envelope.event)
+        .collect()
+}
+
+#[tokio::test]
+async fn a_partial_at_rest_is_not_published_but_an_empty_one_is() {
+    let (listen, _voice, mut events) = controller();
+    listen.partial("Jarvis a dit bonjour".into());
+    listen.partial("bonjour".into());
+    assert_eq!(published(&mut events), []);
+    listen.partial(String::new());
+    assert_eq!(
+        published(&mut events),
+        [Event::ListenPartial {
+            text: String::new()
+        }]
+    );
+}
+
+#[tokio::test]
+async fn a_partial_in_a_wake_window_is_published_except_sounds() {
+    let (listen, _voice, mut events) = controller();
+    listen.wake(WakeSource::Shortcut).await;
+    published(&mut events);
+    listen.partial("bonjour".into());
+    assert_eq!(
+        published(&mut events),
+        [Event::ListenPartial {
+            text: "bonjour".into()
+        }]
+    );
+    listen.partial("euh".into());
+    assert_eq!(published(&mut events), []);
+    listen.partial(String::new());
+    assert_eq!(
+        published(&mut events),
+        [Event::ListenPartial {
+            text: String::new()
+        }]
+    );
+}
+
+#[tokio::test]
+async fn a_partial_outside_a_window_is_not_published() {
+    let (listen, _voice, mut events) = controller();
+    listen.wake(WakeSource::Shortcut).await;
+    let turn = TurnId::new("t1");
+    listen.on_turn_started(turn.clone()).await;
+    listen.close_window().await;
+    listen.on_speech_start().await;
+    published(&mut events);
+    assert_eq!(listen.state(), Active);
+    listen.partial("bonjour".into());
+    assert_eq!(published(&mut events), []);
+}
+
+#[tokio::test]
+async fn a_partial_in_a_follow_up_window_needs_a_cut_or_the_held_key() {
+    let (listen, _voice, mut events) = controller();
+    listen.wake(WakeSource::Shortcut).await;
+    let turn = TurnId::new("t1");
+    listen.on_turn_started(turn.clone()).await;
+    listen.on_turn_ended(&turn).await;
+    listen.on_speech_start().await;
+    published(&mut events);
+    listen.partial("bonjour".into());
+    assert_eq!(published(&mut events), []);
+    listen.on_barge_in().await;
+    listen.partial("bonjour".into());
+    assert_eq!(
+        published(&mut events),
+        [Event::ListenPartial {
+            text: "bonjour".into()
+        }]
+    );
+}
+
 #[tokio::test(start_paused = true)]
 async fn a_delay_past_instant_range_does_not_panic_and_session_end_still_closes() {
     let (listen, voice, _events) = controller();

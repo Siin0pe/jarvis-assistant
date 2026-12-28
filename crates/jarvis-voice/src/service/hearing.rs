@@ -109,6 +109,9 @@ pub(super) struct Hearing {
     audio: Vec<f32>,
     /// The utterance's audio, for the second pass.
     whole: Whole,
+    /// The partial text shown to the user, to emit only changes; never
+    /// logged.
+    partial: Option<String>,
 }
 
 impl std::fmt::Debug for Hearing {
@@ -161,6 +164,7 @@ impl Hearing {
             released_at: 0,
             audio: Vec::new(),
             whole: Whole::new(),
+            partial: None,
         })
     }
 
@@ -239,7 +243,7 @@ impl Hearing {
         }
         if !read.requests && self.sounding.is_none() && !read.names {
             // Neither a request nor a barge-in can come of it.
-            self.drop_utterance();
+            self.drop_utterance(out);
             return;
         }
         self.short_words(read);
@@ -258,7 +262,7 @@ impl Hearing {
             // Fed from a speech start, with the audio kept before it.
             let Some((from, events)) = self.replay(read.speech, detector.is_speaking()) else {
                 // No speech under way: nothing to read.
-                self.drop_utterance();
+                self.drop_utterance(out);
                 return;
             };
             replay = events;
@@ -266,7 +270,7 @@ impl Hearing {
             let from = from.max(history.oldest()).max(self.released_at);
             if let Err(error) = history.read(from..end, &mut self.audio) {
                 tracing::warn!(%error, "utterance no longer in the history");
-                self.drop_utterance();
+                self.drop_utterance(out);
                 return;
             }
             self.endpointer.reset();
@@ -297,8 +301,14 @@ impl Hearing {
                 self.echo_words = 0;
                 self.over = self.sounding_turn();
             }
-            Ok(None) => self.judge_partial(read.now, out),
-            Err(error) => tracing::warn!(%error, "speech recognition failed"),
+            Ok(None) => {
+                self.judge_partial(read.now, out);
+                self.emit_partial(read.requests, read.now, out);
+            }
+            Err(error) => {
+                tracing::warn!(%error, "speech recognition failed");
+                self.clear_partial(out);
+            }
         }
         if detector.is_speaking() {
             self.quiet = 0;
@@ -312,7 +322,7 @@ impl Hearing {
             // A short take decodes a chunk per block: it may end
             // long after the silence that would end any utterance.
             if self.quiet > self.quiet_limit && !self.endpointer.recovering() {
-                self.drop_utterance();
+                self.drop_utterance(out);
             }
         }
     }
@@ -343,14 +353,21 @@ impl Hearing {
                 };
                 self.judge_final(&event, &read, out);
             }
-            Ok(None) => tracing::debug!("utterance without text dropped"),
-            Err(error) => tracing::warn!(%error, "speech recognition failed"),
+            Ok(None) => {
+                tracing::debug!("utterance without text dropped");
+                self.clear_partial(out);
+            }
+            Err(error) => {
+                tracing::warn!(%error, "speech recognition failed");
+                self.clear_partial(out);
+            }
         }
     }
 
     /// Stops feeding the recognizer and forgets the utterance under way:
     /// the audio stopped, or nothing can come of it.
-    pub(super) fn drop_utterance(&mut self) {
+    pub(super) fn drop_utterance(&mut self, out: &mut Vec<VoiceEvent>) {
+        self.clear_partial(out);
         if std::mem::take(&mut self.feeding) {
             self.endpointer.reset();
         }
@@ -408,6 +425,7 @@ impl Hearing {
     /// sends `voice.wake` (EF-25). His echo is dropped either way: Jarvis
     /// saying his own name never wakes him.
     fn judge_final(&mut self, event: &VoiceEvent, read: &Read<'_>, out: &mut Vec<VoiceEvent>) {
+        let before = out.len();
         let VoiceEvent::Final {
             text,
             lang,
@@ -415,6 +433,7 @@ impl Hearing {
             speech_end_ms,
         } = event
         else {
+            self.clear_partial_after(out, before);
             return;
         };
         // An utterance that began on Jarvis's echo is the user's when his
@@ -466,6 +485,7 @@ impl Hearing {
                 }
             }
         }
+        self.clear_partial_after(out, before);
     }
 
     /// A text heard at rest: a call sends `voice.wake`, then its request
@@ -522,6 +542,7 @@ fn opens_on_echo(text: &str, said: &str, lang: Lang) -> bool {
 mod cut;
 mod one_speech;
 mod over_voice;
+mod partial;
 mod replay;
 #[cfg(test)]
 mod tests;
