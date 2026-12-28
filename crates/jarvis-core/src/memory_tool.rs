@@ -38,10 +38,9 @@ struct RememberArgs {
 pub(crate) fn spec() -> ToolSpec {
     ToolSpec {
         name: MEMORY_REMEMBER.to_owned(),
-        description: "Remember a lasting preference the user states (how to be called, how long \
-                      the answers should be, what to avoid), so that later conversations know \
-                      it. Call it once per preference, whenever the user tells you to \
-                      remember something about them; never for a one-off request."
+        description: "Remember a lasting preference the user states (how to be called, answer \
+                      length, what to avoid) for later conversations. Call it when they ask \
+                      you to remember something about them, never for a one-off request."
             .to_owned(),
         input_schema: json!({
             "type": "object",

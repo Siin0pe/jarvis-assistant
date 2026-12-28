@@ -66,6 +66,7 @@ tool-settings-set = Changer un réglage
 tool-memory-remember = Retenir une préférence
 tool-plugins-list = Lister les fonctions
 tool-plugins-enable = Activer une fonction
+tool-connections-find = Chercher un serveur
 tool-connections-add = Ajouter une connexion
 tool-connections-link = Lier un compte
 tool-tools-load = Charger des outils

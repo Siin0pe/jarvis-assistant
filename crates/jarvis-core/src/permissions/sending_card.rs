@@ -169,6 +169,7 @@ mod tests {
             value: None,
             folder: None,
             always: AlwaysOffer::Never,
+            connection: None,
         }];
         let mut said = ["Utiliser un outil".to_owned()];
         word(&mut calls, &mut said, Lang::Fr);
@@ -228,6 +229,7 @@ mod tests {
             value: None,
             folder: None,
             always: AlwaysOffer::Never,
+            connection: None,
         }];
         let mut said = ["Envoyer".to_owned()];
         word(&mut calls, &mut said, Lang::Fr);

@@ -417,7 +417,7 @@ async fn the_hosts_commands_are_answered_and_others_given_back() {
 async fn a_connection_the_user_confirmed_is_recorded_then_signed_in_once() {
     use jarvis_protocol::{CORE_PLUGIN, Decision, PluginId, ToolCall, ToolCallId};
 
-    use crate::connections_tool::{CONNECTIONS_ADD, ConnectionLink, run};
+    use crate::connections_tool::{CONNECTIONS_ADD, ConnectionLink, start};
 
     let mut setup = setup(
         Script {
@@ -437,7 +437,7 @@ async fn a_connection_the_user_confirmed_is_recorded_then_signed_in_once() {
         summary: None,
         label: None,
     };
-    let said = run(&link, &call).await.unwrap();
+    let said = start(&link, &call).await.unwrap().ended().await.unwrap();
     assert!(said.contains("mcp.example.com"), "{said}");
     let listed = setup.host.list();
     let [info] = listed.as_slice() else {
@@ -455,7 +455,7 @@ async fn a_connection_the_user_confirmed_is_recorded_then_signed_in_once() {
     .await;
     assert_eq!(setup.connector.0.lock().authorizations, 1);
 
-    assert!(run(&link, &call).await.is_err(), "the same address twice");
+    assert!(start(&link, &call).await.is_err(), "the same address twice");
     assert_eq!(setup.host.list().len(), 1);
 }
 

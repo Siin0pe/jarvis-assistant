@@ -7,6 +7,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+use async_trait::async_trait;
 use futures::stream::{self, StreamExt};
 use jarvis_protocol::{
     ClientRegistration, Command, CommandOutcome, ConnectError, Connection, ConnectionId,
@@ -18,6 +19,7 @@ use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
 use super::{catalogue, official};
+use crate::connections_tool::{ConnectionFinder, ConnectionLink};
 
 /// How long one server of the registry has to answer in MCP, the sign-in
 /// page's reading included: with the registry's 8 s, under a tool's 30 s
@@ -61,6 +63,12 @@ impl ServerSearch {
             registry,
             commands: Mutex::default(),
         }
+    }
+
+    /// Answers `connections.find` of those who hold `link`.
+    pub fn answer_tool(search: &Arc<Self>, link: &ConnectionLink) {
+        let finder: Arc<dyn ConnectionFinder> = Arc::clone(search) as _;
+        link.bind_finder(Arc::downgrade(&finder));
     }
 
     /// The servers of `service`, until `cancel` fires.
@@ -233,6 +241,17 @@ impl ServerSearch {
             tracing::debug!("a checked server's session did not close in time");
         }
         answers
+    }
+}
+
+#[async_trait]
+impl ConnectionFinder for ServerSearch {
+    async fn search_service(
+        &self,
+        service: &ConnectionText,
+        cancel: &CancellationToken,
+    ) -> ConnectionSearch {
+        self.search(service, cancel).await
     }
 }
 

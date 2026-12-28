@@ -120,7 +120,7 @@ pub struct Jarvis {
     /// Reads permitted connected upcoming sources (Google Agenda) in the background.
     upcoming: UpcomingWatch,
     /// The search for a service's server (`connection.search`).
-    search: ServerSearch,
+    search: Arc<ServerSearch>,
 }
 
 impl std::fmt::Debug for Jarvis {
@@ -307,6 +307,7 @@ impl Jarvis {
         );
         let (connections, search) = connection_host(servers, &store, &bus, recorded);
         connections.answer_tool(&links.connections);
+        ServerSearch::answer_tool(&search, &links.connections);
         let version = updater.current_version();
         let status = StatusBoard::new(
             bus.clone(),

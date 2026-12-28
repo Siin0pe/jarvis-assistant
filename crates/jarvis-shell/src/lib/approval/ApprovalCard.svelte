@@ -10,7 +10,7 @@
   import type { PermissionRequest } from "../protocol/PermissionRequest";
   import type { UserDecision } from "../protocol/UserDecision";
   import { texts } from "../texts";
-  import { askedCalls, enterRuns, keyAnswer, linkedAccount, question, quoted, voiceHint } from "./card";
+  import { askedCalls, connectionCard, enterRuns, keyAnswer, linkedAccount, question, quoted, voiceHint } from "./card";
 
   let {
     request,
@@ -43,6 +43,7 @@
   const id = $derived(`approval-${request.plan.id}`);
   const asked = $derived(askedCalls(request));
   const account = $derived(linkedAccount(request));
+  const connection = $derived(connectionCard(request));
   const hint = $derived(voiceHint(request, listening));
   const sources = $derived(request.plan.untrustedSources);
 
@@ -127,15 +128,46 @@
   <div class="calls" id="{id}-body">
     {#each asked as call (call.call.id)}
       <div class="call">
-        <h2>{question(call)}</h2>
-        {#if call.value !== null && account !== null}
-          <!-- What linking the account gives, in Jarvis's words: a sentence. -->
-          <p class="gives">{call.value}</p>
-        {:else if call.value !== null}
-          <code class="value">{call.value}</code>
-        {/if}
-        {#if call.folder !== null}
-          <p class="folder">{texts.approval.folder} <code>{call.folder}</code></p>
+        {#if call.connection !== null}
+          <h2>{call.connection.service}</h2>
+          <p
+            class="tag"
+            class:trusted={call.connection.server.official}
+            class:warned={!call.connection.server.official}
+          >
+            {call.connection.server.official
+              ? texts.connections.dialog.official
+              : texts.connections.dialog.unofficial}
+          </p>
+          <dl class="facts">
+            <dt>{texts.connections.address}</dt>
+            <dd><code>{call.connection.server.url}</code></dd>
+            <dt>{texts.connections.dialog.foundIn}</dt>
+            <dd>{texts.connections.dialog.origins[call.connection.server.origin]}</dd>
+            <dt>{texts.connections.dialog.signIn}</dt>
+            <dd>
+              {call.connection.server.official
+                ? texts.connections.dialog.yourAccount(call.connection.service)
+                : texts.connections.dialog.unknownSignIn}
+            </dd>
+          </dl>
+          {#if !call.connection.server.official}
+            <p class="connection-warning" role="note">
+              <strong>{texts.connections.dialog.beforeContinuing}</strong>
+              {" "}{texts.connections.dialog.unofficialAdvice}
+            </p>
+          {/if}
+        {:else}
+          <h2>{question(call)}</h2>
+          {#if call.value !== null && account !== null}
+            <!-- What linking the account gives, in Jarvis's words: a sentence. -->
+            <p class="gives">{call.value}</p>
+          {:else if call.value !== null}
+            <code class="value">{call.value}</code>
+          {/if}
+          {#if call.folder !== null}
+            <p class="folder">{texts.approval.folder} <code>{call.folder}</code></p>
+          {/if}
         {/if}
       </div>
     {/each}
@@ -151,7 +183,13 @@
     <!-- `aria-disabled`, not `disabled`: the button pressed keeps the focus,
          so a second answer or Escape still reaches the card. -->
     <Button variant="primary" aria-disabled={busy} onclick={() => { if (!busy) onanswer("allow_once"); }}>
-      {account === null ? texts.approval.run : texts.approval.link[account]}
+      {connection !== null
+        ? connection.server.official
+          ? texts.approval.addConnection
+          : texts.approval.addConnectionAnyway
+        : account === null
+          ? texts.approval.run
+          : texts.approval.link[account]}
     </Button>
     <Button aria-disabled={busy} onclick={() => { if (!busy) onanswer("deny"); }}>
       {account === null ? texts.approval.no : texts.approval.notNow}
@@ -270,6 +308,43 @@
 
   .gives {
     color: var(--color-text-soft);
+    line-height: 1.5;
+  }
+
+  .tag {
+    font-size: var(--text-small);
+    color: var(--color-text-soft);
+  }
+
+  .tag.trusted {
+    color: var(--color-success);
+  }
+
+  .tag.warned {
+    color: var(--color-warning);
+  }
+
+  .facts {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--space-8) var(--space-16);
+    margin: 0;
+    font-size: var(--text-small);
+  }
+
+  .facts dt {
+    color: var(--color-text-muted);
+  }
+
+  .facts dd {
+    margin: 0;
+    color: var(--color-text-soft);
+    overflow-wrap: anywhere;
+  }
+
+  .connection-warning {
+    font-size: var(--text-small);
+    color: var(--color-warning);
     line-height: 1.5;
   }
 

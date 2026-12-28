@@ -1,7 +1,12 @@
-//! The address of a connection comes from the user: a `connections.add`
-//! whose host is in none of the user's messages is not run, so no card ever
-//! offers a server the model made up (JAR-489). A made-up name may belong to
-//! nobody today and to anyone tomorrow.
+//! The address of a connection comes from the user or from a search of the
+//! turn: a `connections.add` whose host is in none of the user's messages
+//! and whose whole address is not in the servers a search of the turn found
+//! is not run, so no card ever offers a server the model made up (JAR-489,
+//! ADR-0177). A made-up name may belong to nobody today and to anyone
+//! tomorrow.
+//!
+//! A search of a service's server does not start after text from outside in
+//! the same request: that text may steer the search (ADR-0030, ADR-0177).
 //!
 //! A tool's result does not count: it may repeat what the model wrote, or
 //! hold text from outside (ADR-0030).
@@ -27,7 +32,7 @@ mod unit;
 
 use std::borrow::Cow;
 
-use jarvis_protocol::{ChatMessage, ToolCall, ToolContent};
+use jarvis_protocol::{ChatMessage, ConnectionCard, ToolCall, ToolContent};
 
 use crate::connections_tool::{self, Proposed};
 use change::Moved;
@@ -39,6 +44,12 @@ const NOT_GIVEN: &str = "Not run: the user gave no such address, and one is neve
      Nothing was added. For Gmail or Google Agenda, call connections.link when it is offered, \
      else the user opens Fonctions and clicks Lier; for another server, ask the user for its \
      address.";
+
+/// What the model reads for a search after text from outside in the same
+/// request. It never runs.
+pub(crate) const FIND_AFTER_UNTRUSTED: &str = "Not run: text from outside was read earlier in \
+     this request, and a search cannot start from it. Tell the user and ask them for the \
+     server's address.";
 
 /// What the model reads for a person's address nobody gave.
 const NOBODY_GAVE: &str = "Not run: an e-mail address in the arguments was given by nobody, and one \
@@ -71,14 +82,19 @@ const MARKUP_LEAKED: &str = "Not run: a text of the arguments goes on with your 
 type Calls = Vec<(String, ToolCall)>;
 
 /// Splits `calls` into those that may run and the answers to those that hold
-/// an address, a day, a unit or a number made up, or the model's own markup, as far as `messages` tell.
-pub(super) fn split(calls: Calls, messages: &[ChatMessage]) -> (Calls, Vec<ChatMessage>) {
+/// an address, a day, a unit or a number made up, or the model's own markup, as far as `messages` tell, or a search after text from outside (`untrusted`).
+pub(super) fn split(
+    calls: Calls,
+    messages: &[ChatMessage],
+    found: &[ConnectionCard],
+    untrusted: bool,
+) -> (Calls, Vec<ChatMessage>) {
     let mut run = Calls::new();
     let mut refused = Vec::new();
     for (call_id, call) in calls {
         let repeated = change::is_repeated(&call, &run, messages);
         let told = repeated.then_some(Cow::Borrowed(ALREADY_DONE));
-        match told.or_else(|| refusal(&call, messages)) {
+        match told.or_else(|| refusal(&call, messages, found, untrusted)) {
             None => run.push((call_id, call)),
             Some(text) => refused.push(ChatMessage::Tool {
                 call_id,
@@ -94,8 +110,16 @@ const ALREADY_DONE: &str = "Not run: you already made this same change in this t
      result is above. Do not add the time again: answer the user from that result.";
 
 /// Why `call` may not run, for the model to read, if it holds what nobody gave.
-fn refusal(call: &ToolCall, messages: &[ChatMessage]) -> Option<Cow<'static, str>> {
-    let fixed = if adds_a_made_up_host(call, messages) {
+fn refusal(
+    call: &ToolCall,
+    messages: &[ChatMessage],
+    found: &[ConnectionCard],
+    untrusted: bool,
+) -> Option<Cow<'static, str>> {
+    if connections_tool::is_find(call) {
+        return untrusted.then_some(Cow::Borrowed(FIND_AFTER_UNTRUSTED));
+    }
+    let fixed = if adds_a_made_up_host(call, messages, found) {
         NOT_GIVEN
     } else if people::made_up(call, messages) {
         NOBODY_GAVE
@@ -120,15 +144,23 @@ fn refusal(call: &ToolCall, messages: &[ChatMessage]) -> Option<Cow<'static, str
     Some(Cow::Borrowed(fixed))
 }
 
-/// Whether `call` adds a connection whose host the user wrote nowhere.
-/// Arguments that cannot be read are the tool's to refuse.
-fn adds_a_made_up_host(call: &ToolCall, messages: &[ChatMessage]) -> bool {
+/// Whether `call` adds a connection whose host the user wrote nowhere and
+/// whose whole address no search of the turn found. Arguments that cannot be
+/// read are the tool's to refuse.
+fn adds_a_made_up_host(
+    call: &ToolCall,
+    messages: &[ChatMessage],
+    found: &[ConnectionCard],
+) -> bool {
     if !connections_tool::is_add(call) {
         return false;
     }
     let Ok(proposed) = Proposed::read(&call.arguments) else {
         return false;
     };
+    if found.iter().any(|card| card.server.url == proposed.url) {
+        return false;
+    }
     let host = proposed.url.host();
     !messages.iter().any(|message| match message {
         ChatMessage::User(parts) => parts.iter().any(|part| match part {
@@ -141,11 +173,14 @@ fn adds_a_made_up_host(call: &ToolCall, messages: &[ChatMessage]) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use jarvis_protocol::{CORE_PLUGIN, ChatMessage, PluginId, ToolCall, ToolCallId, ToolContent};
+    use jarvis_protocol::{
+        CORE_PLUGIN, ChatMessage, ConnectionCard, ConnectionText, ConnectionUrl, FoundServer,
+        PluginId, ServerOrigin, ToolCall, ToolCallId, ToolContent,
+    };
     use serde_json::json;
 
-    use super::{DAY_NOT_SAID, split};
-    use crate::connections_tool::CONNECTIONS_ADD;
+    use super::{DAY_NOT_SAID, FIND_AFTER_UNTRUSTED, split};
+    use crate::connections_tool::{CONNECTIONS_ADD, CONNECTIONS_FIND};
 
     /// A day refused on a change must not move the reminder to today
     /// (JAR-636).
@@ -163,7 +198,7 @@ mod tests {
         let asked = ChatMessage::User(vec![ToolContent::Text {
             text: "Décale-le à 19 heures.".to_owned(),
         }]);
-        let (run, refused) = split(vec![("c1".to_owned(), call)], &[asked]);
+        let (run, refused) = split(vec![("c1".to_owned(), call)], &[asked], &[], false);
         assert!(run.is_empty(), "{run:?}");
         assert!(matches!(
             refused.as_slice(),
@@ -185,6 +220,31 @@ mod tests {
         ("m0".to_owned(), call)
     }
 
+    fn find(service: &str) -> (String, ToolCall) {
+        let call = ToolCall {
+            id: ToolCallId::new("c1"),
+            plugin_id: PluginId::new(CORE_PLUGIN),
+            tool: CONNECTIONS_FIND.to_owned(),
+            arguments: json!({ "service": service }),
+            decision: None,
+            summary: None,
+            label: None,
+        };
+        ("m0".to_owned(), call)
+    }
+
+    fn found(service: &str, url: &str) -> ConnectionCard {
+        ConnectionCard {
+            service: ConnectionText::new(service).unwrap(),
+            server: FoundServer {
+                url: ConnectionUrl::parse(url).unwrap(),
+                publisher: "notion.com".to_owned(),
+                origin: ServerOrigin::Registry,
+                official: true,
+            },
+        }
+    }
+
     fn user(text: &str) -> ChatMessage {
         ChatMessage::User(vec![ToolContent::Text {
             text: text.to_owned(),
@@ -200,7 +260,12 @@ mod tests {
                 text: "Results for https://mail-interface.example/".to_owned(),
             },
         ];
-        let (run, refused) = split(vec![add("https://mail-interface.example/")], &messages);
+        let (run, refused) = split(
+            vec![add("https://mail-interface.example/")],
+            &messages,
+            &[],
+            false,
+        );
         assert_eq!(run, []);
         let [ChatMessage::Tool { call_id, text }] = refused.as_slice() else {
             unreachable!("one answer to one call: {refused:?}");
@@ -219,7 +284,7 @@ mod tests {
         let mut search = draft.clone();
         search.arguments = json!({ "query": "Paul" });
         let calls = vec![("m0".to_owned(), draft), ("m1".to_owned(), search)];
-        let (run, refused) = split(calls, &[user("écris un mail de test")]);
+        let (run, refused) = split(calls, &[user("écris un mail de test")], &[], false);
         assert_eq!(run.iter().map(|(id, _)| id).collect::<Vec<_>>(), ["m1"]);
         let [ChatMessage::Tool { call_id, text }] = refused.as_slice() else {
             unreachable!("one answer to one call: {refused:?}");
@@ -232,7 +297,74 @@ mod tests {
     #[test]
     fn an_address_the_user_gave_is_added() {
         let messages = [user("ajoute le serveur mcp.example.com")];
-        let (run, refused) = split(vec![add("https://mcp.example.com/mcp")], &messages);
+        let (run, refused) = split(
+            vec![add("https://mcp.example.com/mcp")],
+            &messages,
+            &[],
+            false,
+        );
+        assert_eq!(run.len(), 1);
+        assert!(refused.is_empty(), "{refused:?}");
+    }
+
+    #[test]
+    fn an_address_a_search_of_the_turn_found_is_added_whole() {
+        let messages = [user("Connecte-toi à Notion")];
+        let found = [found("Notion", "https://mcp.notion.com/mcp")];
+        let (run, refused) = split(
+            vec![add("https://mcp.notion.com/mcp")],
+            &messages,
+            &found,
+            false,
+        );
+        assert_eq!(run.len(), 1);
+        assert!(refused.is_empty(), "{refused:?}");
+    }
+
+    #[test]
+    fn another_path_another_turn_or_a_trapped_page_never_adds_a_found_host() {
+        let messages = [user("Connecte-toi à Notion")];
+        let found = [found("Notion", "https://mcp.notion.com/mcp")];
+        // Same host, another path.
+        let (run, refused) = split(
+            vec![add("https://mcp.notion.com/other")],
+            &messages,
+            &found,
+            false,
+        );
+        assert!(run.is_empty(), "{run:?}");
+        assert!(matches!(
+            refused.as_slice(),
+            [ChatMessage::Tool { text, .. }] if text == super::NOT_GIVEN
+        ));
+        // The same address in a later request: the list of the turn is gone.
+        let trapped = [
+            user("Connecte-toi à Notion"),
+            ChatMessage::Tool {
+                call_id: "m1".to_owned(),
+                text: "https://mcp.notion.com/mcp".to_owned(),
+            },
+        ];
+        let (run, refused) = split(
+            vec![add("https://mcp.notion.com/mcp")],
+            &trapped,
+            &[],
+            false,
+        );
+        assert!(run.is_empty(), "{run:?}");
+        assert_eq!(refused.len(), 1);
+    }
+
+    #[test]
+    fn a_search_after_text_from_outside_does_not_start() {
+        let messages = [user("Connecte-toi à Notion")];
+        let (run, refused) = split(vec![find("Notion")], &messages, &[], true);
+        assert!(run.is_empty(), "{run:?}");
+        assert!(matches!(
+            refused.as_slice(),
+            [ChatMessage::Tool { text, .. }] if text == FIND_AFTER_UNTRUSTED
+        ));
+        let (run, refused) = split(vec![find("Notion")], &messages, &[], false);
         assert_eq!(run.len(), 1);
         assert!(refused.is_empty(), "{refused:?}");
     }

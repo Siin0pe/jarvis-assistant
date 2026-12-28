@@ -167,6 +167,7 @@ fn asked(reason: PermissionReason) -> PlannedCall {
         value: None,
         folder: None,
         always: AlwaysOffer::Never,
+        connection: None,
     }
 }
 
@@ -403,6 +404,7 @@ async fn a_card_that_adds_a_connection_takes_only_a_no_by_voice() {
         value: None,
         folder: None,
         always: AlwaysOffer::Never,
+        connection: None,
     });
     let turn = TurnId::new("t1");
     let waiting = opened(&cards, &bus, &plan, &turn);

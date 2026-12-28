@@ -87,6 +87,16 @@ fn the_connections_tool_is_offered_only_when_the_host_answers_it() {
 }
 
 #[test]
+fn the_connections_find_tool_is_offered_only_when_the_search_answers_it() {
+    let tool = crate::connections_tool::CONNECTIONS_FIND;
+    let (owners, specs) = tool_specs(Vec::new(), &[CoreTool::ConnectionsFind]);
+    assert!(names(&specs).contains(&tool));
+    assert_eq!(owners.get(tool), Some(&PluginId::new(CORE_PLUGIN)));
+    let (_, without) = tool_specs(Vec::new(), &[]);
+    assert!(!names(&without).contains(&tool), "{without:?}");
+}
+
+#[test]
 fn linking_an_account_is_offered_only_when_one_can_be() {
     let tool = crate::account_tool::CONNECTIONS_LINK;
     let (owners, specs) = tool_specs(Vec::new(), &[CoreTool::Accounts]);

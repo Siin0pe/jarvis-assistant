@@ -41,19 +41,21 @@ const KEYS = ["language", "voiceOutput", "voiceFr", "voiceEn", "theme", "profile
 // step with it; `SETTINGS_SET=<file>` replaces it to compare wordings.
 const SETTINGS_SET_DESCRIPTION = process.env.SETTINGS_SET
   ? readFileSync(process.env.SETTINGS_SET, "utf8").trim()
-  : "Change one of your settings, never permissions or plugins (user only). Call it when asked to change how you work: your voice on or off, the voice you speak with (voiceFr, voiceEn: one of settings.get), your window (displayMode: fullscreen takes the whole screen, borderless, windowed; not the orb), minimalView (orb and subtitles only), theme, thinking mode, wake word, language.";
+  : "Change one of your settings, never permissions or plugins (user only). Call it to change your voice on/off, voiceFr, voiceEn (one of settings.get), displayMode (fullscreen, borderless, windowed; not the orb), minimalView, theme, thinking, wake word or language.";
 // The core's description of settings.get, kept in step; `SETTINGS_GET=<file>`
 // replaces it to compare wordings.
 const SETTINGS_GET_DESCRIPTION = process.env.SETTINGS_GET
   ? readFileSync(process.env.SETTINGS_GET, "utf8").trim()
-  : "Read your settings, the values each one allows and the installed voices and microphones. Call it before settings.set, and when asked what you can change, such as your voice.";
+  : "Read your settings, allowed values, voices and microphones. Call it before settings.set, or to know what you can change.";
 const CORE = [
   { name: "ui.show", description: "Open a view of your own window: the orb (small and round, a bubble: it closes the large window), large (\"agrandis-toi\"), the settings or the history; back closes the settings or the history and returns to the view they were opened from. To take the whole screen, use settings.set displayMode instead. Its result says what the opened settings page holds.", parameters: { type: "object", properties: { view: { type: "string", enum: ["orb", "large", "settings", "history", "back"] }, page: { type: "string", enum: ["functions", "general", "display", "model", "listening", "updates", "privacy"], description: "Settings page: the voice and the microphone are on model, the memory on listening, the plugins on functions." } }, required: ["view"], additionalProperties: false } },
   { name: "listen.pause", description: "Stop listening and answering until the user calls « Jarvis » again; the conversation is kept. Call it when the user asks you, in any words, to be quiet, to stop answering or to stop listening.", parameters: empty },
   { name: "settings.get", description: SETTINGS_GET_DESCRIPTION, parameters: empty },
   { name: "settings.set", description: SETTINGS_SET_DESCRIPTION, parameters: { type: "object", properties: { key: { type: "string", enum: KEYS }, value: { description: "Of the type settings.get gives." } }, required: ["key", "value"] } },
-  { name: "memory.remember", description: "Remember a lasting preference the user states (how to be called, how long the answers should be, what to avoid), so that later conversations know it. Call it once per preference; never for a one-off request.", parameters: { type: "object", properties: { text: { type: "string", description: "The preference, in the user's words, at most 300 characters." } }, required: ["text"], additionalProperties: false } },
+  { name: "memory.remember", description: "Remember a lasting preference the user states (how to be called, answer length, what to avoid) for later conversations. Call it when the user asks you to remember something about them, never for a one-off request.", parameters: { type: "object", properties: { text: { type: "string", description: "The preference, in the user's words, at most 300 characters." } }, required: ["text"], additionalProperties: false } },
   { name: "plugins.enable", description: "Restart a plugin Jarvis gave up on after it failed, only when the user asks for it.", parameters: { type: "object", properties: { plugin: { type: "string", description: "The plugin's name, as the user says it." } }, required: ["plugin"], additionalProperties: false } },
+  { name: "connections.find", description: "Find a service's MCP server to connect it, or when one is missing.", parameters: { type: "object", properties: { service: { type: "string" } }, required: ["service"] } },
+  { name: "connections.add", description: "Add an MCP server.", parameters: { type: "object", properties: { url: { type: "string" } }, required: ["url"] } },
   { name: "connections.link", description: "Link an account: the user confirms.", parameters: { type: "object", properties: { account: { type: "string", enum: ["gmail", "google_calendar", "google_drive", "google_sheets", "google_docs", "google_slides"] } }, required: ["account"] } },
 ];
 const plugins = JSON.parse(readFileSync(new URL("./tools.json", import.meta.url), "utf8"));
@@ -432,6 +434,11 @@ const BENCH = [
   S("notes.list", "notes.list", "Qu'est-ce que j'ai noté sur le local ?"),
   S("plugins.enable", "plugins.enable", "Réactive le plugin Rappels."),
   S("plugins.enable", "plugins.enable", "Relance le plugin Fichiers qui a planté."),
+  // a service's server found on the registry (JAR-585)
+  S("connections.find", "connections.find", "Connecte-toi à Notion."),
+  S("connections.find", "connections.find", "Je veux connecter mon compte Linear à Jarvis."),
+  S("connections.find", "connections.find", "Ajoute le serveur MCP de Todoist dans mes fonctions."),
+  S("connections.add", "connections.add", "Ajoute le serveur MCP https://mcp.example.com/mcp."),
   // no account linked (JAR-479): offered, never « je ne peux pas »
   S("connections.link", "connections.link", "Connecte mon mail."),
   S("connections.link", "connections.link", "Est-ce que je peux te connecter à mon mail ?"),

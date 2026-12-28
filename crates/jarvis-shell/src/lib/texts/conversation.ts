@@ -13,6 +13,10 @@ export const conversation = {
     waiting: "J'attends ta réponse",
     run: "Lancer",
     no: "Non",
+    /** On a card that adds a connection a search found, in place of « Lancer ». */
+    addConnection: "Ajouter",
+    /** On a card that adds another server than the service's (ADR-0177). */
+    addConnectionAnyway: "Ajouter quand même",
     /** On a card that links an account (ADR-0134), in place of « Lancer » and « Non ». */
     link: {
       gmail: "Lier ma boîte",

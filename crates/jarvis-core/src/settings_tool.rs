@@ -232,20 +232,17 @@ pub(crate) fn specs() -> [ToolSpec; 2] {
     [
         ToolSpec {
             name: SETTINGS_GET.to_owned(),
-            description: "Read your settings, the values each one allows and the installed \
-                          voices and microphones. Call it before settings.set, and when asked \
-                          what you can change, such as your voice."
+            description: "Read your settings, allowed values, voices and microphones. Call it \
+                          before settings.set, or to know what you can change."
                 .to_owned(),
             input_schema: json!({ "type": "object", "properties": {} }),
         },
         ToolSpec {
             name: SETTINGS_SET.to_owned(),
             description: "Change one of your settings, never permissions or plugins (user \
-                          only). Call it when asked to change how you work: your voice on or \
-                          off, the voice you speak with (voiceFr, voiceEn: one of \
-                          settings.get), your window (displayMode: fullscreen takes the whole \
-                          screen, borderless, windowed; not the orb), minimalView (orb and \
-                          subtitles only), theme, thinking mode, wake word, language."
+                          only). Call it to change your voice on/off, voiceFr, voiceEn (one \
+                          of settings.get), displayMode (fullscreen, borderless, windowed; not \
+                          the orb), minimalView, theme, thinking, wake word or language."
                 .to_owned(),
             input_schema: json!({
                 "type": "object",

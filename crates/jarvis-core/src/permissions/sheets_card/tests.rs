@@ -24,6 +24,7 @@ fn worded(tool: &str, arguments: Value, lang: Lang) -> (String, Option<String>) 
         value: Some("raw".to_owned()),
         folder: None,
         always: AlwaysOffer::Tool,
+        connection: None,
     }];
     let mut said = ["Utiliser un outil".to_owned()];
     let objects = HashMap::from([(ToolCallId::new("c1"), "Dépenses".to_owned())]);
@@ -239,6 +240,7 @@ fn a_tool_whose_spreadsheet_was_not_named_is_left_as_it_was() {
         value: None,
         folder: None,
         always: AlwaysOffer::Tool,
+        connection: None,
     }];
     let mut said = ["Utiliser un outil".to_owned()];
     word(&mut calls, &mut said, &HashMap::new(), Lang::Fr);

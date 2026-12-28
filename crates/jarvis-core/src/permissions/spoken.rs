@@ -119,6 +119,7 @@ mod tests {
             value: None,
             folder: None,
             always: AlwaysOffer::Never,
+            connection: None,
         }
     }
 
@@ -130,6 +131,7 @@ mod tests {
             settings_now: &HashMap::new(),
             plugins_off: &HashMap::new(),
             named: &HashMap::new(),
+            found: &[],
         };
         let said: Vec<String> = calls.iter().map(|call| call.summary.clone()).collect();
         announcement(&facts, calls, &said)
