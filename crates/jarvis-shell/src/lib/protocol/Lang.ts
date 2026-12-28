@@ -2,5 +2,8 @@
 
 /**
  * Language of a request or an answer (EF-03).
+ *
+ * `ALL` is the single list of languages the HUD reads, in the order it offers
+ * them (ADR-0175).
  */
 export type Lang = "fr" | "en";
