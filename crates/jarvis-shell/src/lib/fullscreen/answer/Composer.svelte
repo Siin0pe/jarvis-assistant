@@ -219,8 +219,8 @@
     if (empty || busy || !ready) return;
     // Empty with files alone: the core words it for the model.
     const text = draft.trim();
-    const attachments = files.length > 0 ? { attachments: [...files] } : {};
-    const outcome = await run({ type: "turn.submit", text, ...attachments });
+    const attachments = files.length > 0 ? [...files] : null;
+    const outcome = await run({ type: "turn.submit", text, attachments });
     if (outcome !== null) await close();
   }
 
@@ -281,7 +281,13 @@
       {:else}
         <input {id} bind:this={field} bind:value={draft} {...entry} />
       {/if}
-      <Button type="submit" size="compact" variant="primary" disabled={busy || !ready || empty}>
+      <Button
+        type="submit"
+        size="compact"
+        variant="primary"
+        disabled={!ready || empty}
+        aria-disabled={busy || undefined}
+      >
         {texts.entry.send}
       </Button>
     </form>

@@ -1,10 +1,9 @@
 //! From `rmcp`'s types to the protocol's, and back: the tools a server lists,
 //! the calls to them and their results.
 
-use jarvis_protocol::ToolOutcome;
 use jarvis_protocol::{
-    Awaits, Localized, MCP_META_ANSWER, MCP_META_AWAITS, MCP_META_TURN_ID, ToolCall, ToolCallId,
-    ToolContent, ToolResult, ToolSpec, TurnId,
+    Awaits, Lang, Localized, MCP_META_ANSWER, MCP_META_AWAITS, MCP_META_LANG, MCP_META_TURN_ID,
+    ToolCall, ToolCallId, ToolContent, ToolOutcome, ToolResult, ToolSpec, TurnId,
 };
 use rmcp::model::{
     CallToolRequestParams, CallToolResult, ContentBlock, MetaObject, RequestMetaObject, Tool,
@@ -23,13 +22,15 @@ pub(crate) fn tool_spec(tool: Tool) -> ToolSpec {
     }
 }
 
-/// The `tools/call` request of `call`, the turn's id in `_meta` (ENF-10).
+/// The `tools/call` request of `call`, with the turn's id (ENF-10) and
+/// language (ADR-0169) in `_meta`.
 ///
 /// # Errors
 ///
 /// The text of the error result when the arguments are not a JSON object.
 pub(crate) fn call_params(
     turn_id: &TurnId,
+    lang: Lang,
     call: &ToolCall,
 ) -> Result<CallToolRequestParams, String> {
     let arguments = match &call.arguments {
@@ -39,28 +40,34 @@ pub(crate) fn call_params(
     };
     let mut params = CallToolRequestParams::new(call.tool.clone());
     params.arguments = arguments;
-    params.meta = Some(turn_meta(turn_id));
+    params.meta = Some(turn_meta(turn_id, lang));
     Ok(params)
 }
 
 /// The `tools/call` request for a translated action (ADR-0148), carrying the
-/// target server tool's name, its translated arguments, and the turn's id.
+/// target server tool's name, its translated arguments, and the turn's id and
+/// language.
 pub(crate) fn translated_params(
     turn_id: &TurnId,
+    lang: Lang,
     tool: &'static str,
     arguments: serde_json::Map<String, Value>,
 ) -> CallToolRequestParams {
     let mut params = CallToolRequestParams::new(tool);
     params.arguments = Some(arguments);
-    params.meta = Some(turn_meta(turn_id));
+    params.meta = Some(turn_meta(turn_id, lang));
     params
 }
 
-fn turn_meta(turn_id: &TurnId) -> RequestMetaObject {
-    let mut meta = serde_json::Map::with_capacity(1);
+fn turn_meta(turn_id: &TurnId, lang: Lang) -> RequestMetaObject {
+    let mut meta = serde_json::Map::with_capacity(2);
     meta.insert(
         MCP_META_TURN_ID.to_owned(),
         Value::String(turn_id.as_str().to_owned()),
+    );
+    meta.insert(
+        MCP_META_LANG.to_owned(),
+        Value::String(lang.code().to_owned()),
     );
     RequestMetaObject(MetaObject(meta))
 }
@@ -185,21 +192,37 @@ mod tests {
     }
 
     #[test]
-    fn a_call_carries_its_arguments_and_the_turn_id() {
-        let params = call_params(&TurnId::new("t-7"), &call(json!({ "text": "salut" }))).unwrap();
+    fn a_call_carries_its_arguments_the_turn_id_and_the_language() {
+        let params = call_params(
+            &TurnId::new("t-7"),
+            Lang::En,
+            &call(json!({ "text": "hello" })),
+        )
+        .unwrap();
         let wire = serde_json::to_value(&params).unwrap();
         assert_eq!(wire["name"], "echo.say");
-        assert_eq!(wire["arguments"], json!({ "text": "salut" }));
+        assert_eq!(wire["arguments"], json!({ "text": "hello" }));
         assert_eq!(wire["_meta"][MCP_META_TURN_ID], "t-7");
+        assert_eq!(wire["_meta"][MCP_META_LANG], "en");
+
+        let translated = translated_params(
+            &TurnId::new("t-8"),
+            Lang::Fr,
+            "update_doc",
+            serde_json::Map::new(),
+        );
+        let wire = serde_json::to_value(&translated).unwrap();
+        assert_eq!(wire["_meta"][MCP_META_TURN_ID], "t-8");
+        assert_eq!(wire["_meta"][MCP_META_LANG], "fr");
     }
 
     #[test]
     fn arguments_that_are_not_an_object_are_refused() {
         assert_eq!(
-            call_params(&TurnId::new("t"), &call(json!(["a"]))).unwrap_err(),
+            call_params(&TurnId::new("t"), Lang::Fr, &call(json!(["a"]))).unwrap_err(),
             "the arguments must be a JSON object"
         );
-        let none = call_params(&TurnId::new("t"), &call(Value::Null)).unwrap();
+        let none = call_params(&TurnId::new("t"), Lang::Fr, &call(Value::Null)).unwrap();
         assert!(none.arguments.is_none());
     }
 

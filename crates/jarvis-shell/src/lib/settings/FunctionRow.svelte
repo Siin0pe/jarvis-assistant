@@ -47,7 +47,7 @@
     <Switch
       bind:checked={shown}
       label={name}
-      disabled={switching}
+      pending={switching}
       onchange={() => {
         const wanted = shown;
         shown = on ?? false;

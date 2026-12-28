@@ -98,6 +98,7 @@ fn reminders() -> plugin_host::Setup {
             live_data: false,
             opens: Vec::new(),
             slow: None,
+            suggestion: None,
         }],
     });
     plugin_host::setup(
@@ -218,7 +219,7 @@ async fn what_waits_is_written_before_a_plan_is_said() {
         Event::ToolPlan {
             plan: ToolPlan {
                 id: PlanId::new("plan-1"),
-                announcement: "Je vais ranger, d'accord ?".to_owned(),
+                announcement: "Je vais ranger, je le fais ?".to_owned(),
                 calls: Vec::new(),
                 untrusted_sources: Vec::new(),
             },

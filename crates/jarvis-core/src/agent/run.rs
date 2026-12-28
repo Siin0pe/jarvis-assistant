@@ -12,7 +12,7 @@ use super::calls::CallReader;
 use super::claims;
 use super::given;
 use super::prompt;
-use super::seen;
+use super::tool_ids;
 use crate::account_tool;
 
 mod action;
@@ -23,7 +23,6 @@ mod deferred;
 mod ending;
 mod exact;
 mod execute;
-mod long_file;
 mod mail;
 mod on_image;
 mod opened_earlier;
@@ -32,7 +31,6 @@ mod plan;
 mod repeat;
 mod retry;
 mod said;
-mod sight;
 mod stop;
 mod tools;
 mod written;
@@ -44,11 +42,10 @@ use attached::open;
 use deferred::Deferred;
 use mail::MailWork;
 pub(crate) use parts::Parts;
-use plan::{Calls, Within, run_plan};
+use plan::{Within, run_plan};
 use repeat::Repeats;
 use retry::{Next, Retry};
 use said::StepText;
-use sight::Sight;
 use stop::{Stop, emit};
 use tools::{PreparedTurn, prepare, refresh_tools};
 use written::Written;
@@ -119,7 +116,6 @@ fn failed(error: String, usage: Option<TokenUsage>) -> EngineEvent {
 /// the turn fails.
 fn retry_malformed(
     retried: &mut bool,
-    retry: &mut Retry,
     request: &mut ChatRequest,
     model_ids: Vec<String>,
     read: Vec<Result<ToolCall, String>>,
@@ -127,7 +123,6 @@ fn retry_malformed(
     if std::mem::replace(retried, true) {
         return Err(malformed_twice(&read));
     }
-    retry.note_calls(Calls::NotAllDone);
     request.messages.extend(not_run(model_ids, read));
     Ok(())
 }
@@ -151,31 +146,31 @@ async fn turn(
     events: &mpsc::Sender<EngineEvent>,
     usage: &mut Option<TokenUsage>,
 ) -> Result<(), Stop> {
-    let (lang, thinking) = (context.turn.lang, Thinking::from_setting(context.thinking));
+    let lang = context.turn.lang;
     let PreparedTurn {
-        mut reader,
+        owners,
         mut deferred,
         budget,
         mut with_tools,
         mut history_turns,
         mut request,
         mut retry,
-        mut reading,
     } = prepare(parts, context, cancel).await?;
     // Whether a step's tools ran, an answer was asked again, and what they
     // did for a mail.
     let (mut retried, mut acted, mut mail) = (false, false, MailWork::default());
-    let (messages, files) = (&mut request.messages, reading.within(with_tools));
-    let mut opening = open(parts, context, &mut reader, messages, files, cancel, events).await?;
-    retry.after_opening(opening.end, opening.calls);
+    let thinking = Thinking::from_setting(context.thinking);
+    let mut reader = CallReader::new(owners, &context.turn.id);
+    let messages = &mut request.messages;
+    let mut opening = open(parts, context, &mut reader, messages, cancel, events).await?;
+    retry.after_opening(opening.end);
     let (mut repeats, mut written) = (Repeats::default(), Written::default());
     for _ in 0..MAX_STEPS {
         let size = context.profile.ctx_size;
         let kept = make_room(&mut request, &mut history_turns, with_tools, &retry, size)?;
-        // Only a second try or a step that checks thinks otherwise.
+        // Only a second try thinks otherwise.
         let step = written.step(|| retry.step(acted, request.thinking != thinking, thinking));
-        let shown = (step, opening.sight(acted, written.are_said()));
-        let answered = answer(parts, &request, shown, cancel, events).await?;
+        let answered = answer(parts, &request, step, cancel, events).await?;
         request.messages.truncate(kept);
         let Answer::Given { text, finish, said } = answered else {
             let next = retry.after_cut();
@@ -213,23 +208,26 @@ async fn turn(
         written.push_calls(text, said, requested, &mut request.messages);
 
         if read.iter().all(Result::is_ok) {
+            let calls = paired(model_ids, read);
             deferred.set_room(budget.tools_share(), &request.tools);
-            let (calls, messages) = (paired(model_ids, read), &request.messages);
+            let messages = &request.messages;
             let split = opening.on_image.split(&*parts.gate, calls, messages);
-            let aside = set_aside(
-                parts, context, &deferred, &mut retry, split, messages, &reader,
-            );
+            let aside = set_aside(parts, context, &deferred, split, messages, &reader);
             acted |= aside.acted;
-            let within = Within::new(&context.turn, &deferred, reading.within(with_tools));
+            let within = Within::new(&context.turn, &deferred);
             let (messages, sources) = (&mut request.messages, &mut opening.untrusted_sources);
-            // Before the images of the calls that run, which a message of
-            // the user's holds: every call is answered first.
+            // Before the images of the calls that run, which a message of the
+            // user's holds: every call is answered first.
             messages.extend(aside.answers);
             let calls = aside.calls;
+            let proposed: Vec<String> = calls.iter().map(|(_, call)| call.tool.clone()).collect();
             let outcome = run_plan(parts, within, calls, cancel, events, messages, sources).await?;
-            mail = mail.max(outcome.mail);
-            retry.after_plan(&aside.proposed, &outcome);
             written.note(outcome.words, outcome.calls);
+            mail = mail.max(outcome.mail);
+            if let Some(next) = retry.after_plan(&proposed, outcome.end, outcome.changed) {
+                let ended = finish_no_calls(next, &retry, lang, cancel, events).await;
+                return ended.map(drop);
+            }
             if outcome.tools_joined || aside.already_linked {
                 let refreshed =
                     refresh_tools(parts, context, budget, &mut deferred, &mut request, cancel)
@@ -248,13 +246,10 @@ async fn turn(
             }
             continue;
         }
-        retry_malformed(&mut retried, &mut retry, &mut request, model_ids, read)?;
+        retry_malformed(&mut retried, &mut request, model_ids, read)?;
     }
 
-    if let Some(words) = written.into_waiting() {
-        return ending::say_words(words, false, cancel, events).await;
-    }
-    let did = (mail, acted);
+    let did = (mail, acted, written.into_waiting());
     let last = Last(request, history_turns, budget, repeats, retry, did, reader);
     *usage = (wrap_up(parts, last, lang, cancel, events).await?).or(*usage);
     Ok(())
@@ -295,7 +290,7 @@ fn read_calls(
 ) -> Vec<Result<ToolCall, String>> {
     requested
         .iter()
-        .map(|call| seen::checked(&*parts.gate, reader.read(call)?, messages))
+        .map(|call| tool_ids::checked(&*parts.gate, reader.read(call)?, messages))
         .collect()
 }
 
@@ -305,8 +300,6 @@ struct SetAside {
     /// `on_image.rs` counts those it holds back.
     counted: Vec<repeat::Tried>,
     calls: Vec<(String, ToolCall)>,
-    /// The tools of `calls`.
-    proposed: Vec<String>,
     answers: Vec<ChatMessage>,
     /// Whether a call is left to run or to load: one that never ran backs no
     /// claim.
@@ -326,7 +319,6 @@ fn set_aside(
     parts: &Parts,
     context: &TurnContext,
     deferred: &Deferred,
-    retry: &mut Retry,
     (calls, mut answers): (Vec<(String, ToolCall)>, Vec<ChatMessage>),
     messages: &[ChatMessage],
     reader: &CallReader<'_>,
@@ -339,17 +331,11 @@ fn set_aside(
     let (calls, refused) = declined::split(calls, context, messages);
     answers.extend(not_given.into_iter().chain(linked).chain(refused));
     let acted = !calls.is_empty();
-    let set_aside_one = !answers.is_empty();
     // A deferred tool called without loading it is loaded, not run.
     let (calls, mut held, loading) = deferred.hold(calls);
-    let cannot_load = held.len() > loading.len();
     held.append(&mut answers);
-    if set_aside_one || cannot_load {
-        retry.note_calls(Calls::NotAllDone);
-    }
     SetAside {
         counted,
-        proposed: calls.iter().map(|(_, call)| call.tool.clone()).collect(),
         calls,
         answers: held,
         acted,
@@ -389,12 +375,12 @@ async fn finish_no_calls(
             ending::say_not_done(lang, after_text, cancel, events).await?;
             Ok(None)
         }
-        Next::SayNotChecked => {
-            ending::say_not_checked(lang, cancel, events).await?;
-            Ok(None)
-        }
         Next::SayRefused => {
             ending::say_refused(lang, cancel, events).await?;
+            // A wait the « non » did not end keeps its question.
+            if let Some(pending) = retry.unanswered() {
+                ending::say_reminder(pending.reminder(lang), true, cancel, events).await?;
+            }
             Ok(None)
         }
         Next::SayReminder { after_text } => {
@@ -431,21 +417,22 @@ async fn correct_mail(
 }
 
 /// What the turn's last request is made of: the conversation, what it was
-/// bounded by, then what the turn's steps did, `(mail, acted)` included.
+/// bounded by, then what the turn's steps did, `(mail, acted, waiting)`
+/// included: `waiting` is what the plugins wrote and is still to be said.
 struct Last<'a>(
     ChatRequest,
     Vec<usize>,
     prompt::PromptBudget,
     Repeats,
     Retry,
-    (MailWork, bool),
+    (MailWork, bool, Option<String>),
     CallReader<'a>,
 );
 
 /// After twelve steps, or a call repeated for nothing, the model says what it
 /// did and what is left, without tools; returns the tokens it used. After a
 /// repetition, what it says stays held to what the turn's answers are held to
-/// (`Retry::last_step`).
+/// (`Retry::last_step`). Plugins' words still waiting end the turn instead.
 async fn wrap_up(
     parts: &Parts,
     last: Last<'_>,
@@ -454,7 +441,11 @@ async fn wrap_up(
     events: &mpsc::Sender<EngineEvent>,
 ) -> Result<Option<TokenUsage>, Stop> {
     let Last(mut request, mut history_turns, budget, repeats, mut retry, did, reader) = last;
-    let (mail, acted) = did;
+    let (mail, acted, waiting) = did;
+    if let Some(words) = waiting {
+        ending::say_words(words, false, cancel, events).await?;
+        return Ok(None);
+    }
     request.messages.push(repeats.last_ask());
     request.tools.clear();
     // No tool is sent with this one.
@@ -463,8 +454,7 @@ async fn wrap_up(
     let held = guard.is_some();
     // An open step is never cut.
     let step = guard.unwrap_or_else(StepText::open);
-    let shown = (step, Sight::default());
-    let answered = answer(parts, &request, shown, cancel, events).await?;
+    let answered = answer(parts, &request, step, cancel, events).await?;
     let Answer::Given { text, finish, said } = answered else {
         if !held {
             return Err(Stop::Failed("the wrap-up was cut".to_owned()));

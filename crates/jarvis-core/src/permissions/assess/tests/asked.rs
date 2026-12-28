@@ -169,6 +169,7 @@ fn confirm_when_asks_only_when_its_argument_is_given() {
         live_data: false,
         opens: Vec::new(),
         slow: None,
+        suggestion: None,
         label: None,
     };
     let event = |attendees: Value| ToolCall {

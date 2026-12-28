@@ -56,6 +56,7 @@ pub mod pipe;
 pub mod plugin;
 pub mod popup;
 pub mod process;
+mod required;
 pub mod said_length;
 pub mod screen_reading;
 pub mod settings;
@@ -145,9 +146,9 @@ pub use plugin::{
     CORE_PLUGIN, CORE_TOOLS, CoreToolName, DuplicateKind, EngineSurface, EventScope, FileOpener,
     FrontSurface, HookTopic, InterfaceSurface, ManifestError, McpServerDecl, PLUGIN_API,
     PluginIcon, PluginInfo, PluginManifest, PluginMeta, PluginPermission, PluginState,
-    PluginWindow, RadialAction, RadialEntry, RequirementError, Requirements, SettingDecl,
-    SettingKind, SettingValue, Shortcut, THEME_TOKENS, ToolAccess, ToolConfirmation, ToolEffect,
-    ToolPolicy, ToolRules, WIDGET_COMMANDS, Widget, WidgetSlot, event_scope,
+    PluginWindow, RadialAction, RadialEntry, RequirementError, Requirements, SUGGESTION_MAX_CHARS,
+    SettingDecl, SettingKind, SettingValue, Shortcut, THEME_TOKENS, ToolAccess, ToolConfirmation,
+    ToolEffect, ToolPolicy, ToolRules, WIDGET_COMMANDS, Widget, WidgetSlot, event_scope,
 };
 pub use popup::{
     AnswerPart, ChangeStatus, DiffLine, FileChangePopup, LookMode, LookRect, OfficeApp,
@@ -161,8 +162,8 @@ pub use settings::{AudioDevice, CoreSettings, FunctionBar, QuietHours, SettingsE
 pub use shortcut::{ShortcutAction, ShortcutState, ShortcutStatus, Shortcuts};
 pub use theme::{Appearance, Theme};
 pub use tool::{
-    Awaits, Localized, MCP_META_ANSWER, MCP_META_AWAITS, MCP_META_TURN_ID, ToolCall, ToolContent,
-    ToolLabel, ToolOutcome, ToolResult, ToolSpec, Undo, link_line, link_line_len,
+    Awaits, Localized, MCP_META_ANSWER, MCP_META_AWAITS, MCP_META_LANG, MCP_META_TURN_ID, ToolCall,
+    ToolContent, ToolLabel, ToolOutcome, ToolResult, ToolSpec, Undo, link_line, link_line_len,
 };
 pub use traits::{
     AnswerStream, ChatModel, Engine, EngineError, EngineEvent, LaunchSettings, McpServerSpec,

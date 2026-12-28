@@ -5,6 +5,9 @@ import {
   ROOT_MAX_LINES,
   brokenLinks,
   brokenReferences,
+  budgetProblems,
+  chainProblems,
+  commandProblems,
   duplicateProblems,
   isRuleFile,
   knownTitles,
@@ -28,6 +31,45 @@ test("counts lines as wc -l does, a last line without a newline included", () =>
   assert.equal(lineCount(""), 0);
   assert.equal(lineCount("a\nb"), 2);
   assert.equal(lineCount("a\nb\n"), 2);
+});
+
+test("a rule file stays within its byte ceiling and every ceiling names a file", () => {
+  const files = new Map([
+    ["docs/rules/tests.md", "é\n"],
+    ["crates/a/AGENTS.md", "abc"],
+    ["crates/a/CLAUDE.md", "@AGENTS.md\n"],
+  ]);
+  const maxBytes = new Map([
+    ["docs/rules/tests.md", 3],
+    ["crates/a/AGENTS.md", 3],
+  ]);
+  assert.deepEqual(budgetProblems(files, maxBytes), []);
+
+  const past = new Map([["docs/rules/tests.md", 2], ["crates/a/AGENTS.md", 3]]);
+  const found = budgetProblems(files, past);
+  assert.equal(found.length, 1);
+  assert.match(found[0], /docs\/rules\/tests\.md: 3 bytes, past its ceiling of 2/);
+
+  const noCeiling = budgetProblems(files, new Map([["crates/a/AGENTS.md", 3]]));
+  assert.equal(noCeiling.length, 1);
+  assert.match(noCeiling[0], /docs\/rules\/tests\.md: no byte ceiling/);
+
+  const stale = budgetProblems(files, new Map([...maxBytes, ["docs/rules/gone.md", 1]]));
+  assert.equal(stale.length, 1);
+  assert.match(stale[0], /docs\/rules\/gone\.md: listed in MAX_BYTES but no rule file/);
+});
+
+test("an AGENTS.md chain stays within its byte budget", () => {
+  const files = new Map([
+    ["AGENTS.md", "a"],
+    ["crates/AGENTS.md", "bc"],
+    ["crates/a/AGENTS.md", "def"],
+  ]);
+  assert.deepEqual(chainProblems(files, 6), []);
+  const found = chainProblems(files, 5);
+  assert.equal(found.length, 1);
+  assert.match(found[0], /crates\/a\/AGENTS\.md: its chain \(AGENTS\.md, crates\/AGENTS\.md, crates\/a\/AGENTS\.md\) weighs 6 bytes, past 5/);
+  assert.deepEqual(chainProblems(new Map([["AGENTS.md", "a"], ["crates/b/AGENTS.md", "def"]]), 4), []);
 });
 
 test("a rule is a bullet or a numbered item that opens with a bold title", () => {
@@ -108,13 +150,12 @@ test("a relative link must point at a file that exists", () => {
 
 test("a reference by file and title must name a heading or a rule", () => {
   const files = new Map([
-    ["AGENTS.md", "## Checks are never bypassed\n"],
+    ["AGENTS.md", "## Checks are never bypassed\n## How rules are kept\n"],
     ["docs/rules/code.md", "## Module layout\n- **Split by dependency too, not only by domain**, as the course does\n"],
-    ["docs/rules/README.md", "## Adding a rule\n"],
   ]);
   const known = knownTitles(files);
   assert.equal(known.has("checks are never bypassed"), true);
-  assert.equal(known.has("adding a rule"), true, "the index of the rules is read too");
+  assert.equal(known.has("how rules are kept"), true, "headings of the root are read too");
   assert.equal(known.has("gone"), false);
   const text = [
     "AGENTS.md, « Checks are never bypassed »",
@@ -125,4 +166,75 @@ test("a reference by file and title must name a heading or a rule", () => {
   ].join("\n");
   const found = brokenReferences("x.rs", text, known);
   assert.deepEqual(found, ["x.rs:5: « Gone » names no heading or rule of the rule files"]);
+});
+
+test("Commands block verifies cited node files, globs and npm scripts", () => {
+  const allFiles = [
+    ".github/scripts/check-a.mjs",
+    ".github/scripts/check-a.test.mjs",
+    ".github/scripts/sub/check-b.test.mjs",
+  ];
+  const exists = (file) => allFiles.includes(file);
+  const npmPackages = new Map([
+    ["", { path: "package.json", scripts: { check: "x", build: "y", tauri: "z" } }],
+    ["jarvis-shell", { path: "crates/jarvis-shell/package.json", scripts: { test: "t", "test:bench": "b" } }],
+  ]);
+
+  const valid = [
+    "# AGENTS",
+    "## Commands",
+    "```sh",
+    "cargo fmt --all",
+    "npm run check   # typecheck",
+    "npm run build",
+    "npm run tauri dev",
+    "npm test -w jarvis-shell",
+    "npm run test:bench -w jarvis-shell",
+    "node .github/scripts/check-a.mjs   # check",
+    "node --test .github/scripts/check-a.test.mjs",
+    'node --test ".github/scripts/**/*.test.mjs"',
+    "```",
+  ].join("\n");
+  assert.deepEqual(commandProblems(valid, { exists, npmPackages, allFiles }), []);
+});
+
+test("Commands block fails on missing section, missing code block, or absent script", () => {
+  const allFiles = [".github/scripts/check-a.test.mjs"];
+  const exists = (file) => allFiles.includes(file);
+  const npmPackages = new Map([
+    ["", { path: "package.json", scripts: { check: "x" } }],
+    ["jarvis-shell", { path: "crates/jarvis-shell/package.json", scripts: { test: "t" } }],
+  ]);
+
+  assert.match(commandProblems("# AGENTS\n", { exists, npmPackages, allFiles })[0], /missing.*Commands/);
+  assert.match(
+    commandProblems("## Commands\nno code block\n## Other\n", { exists, npmPackages, allFiles })[0],
+    /missing or unclosed code block/,
+  );
+
+  const broken = [
+    "## Commands",
+    "```sh",
+    "node .github/scripts/gone.mjs",
+    "node --test .github/scripts/gone.test.mjs",
+    'node --test ".github/scripts/missing/**/*.test.mjs"',
+    "npm run ghost",
+    "npm run ghost -w jarvis-shell",
+    "npm test -w no-such-workspace",
+    "npm run check --workspace=",
+    "npm run check -w=",
+    'npm run check -w ""',
+    "```",
+  ].join("\n");
+  const found = commandProblems(broken, { exists, npmPackages, allFiles });
+  assert.equal(found.length, 9);
+  assert.match(found[0], /AGENTS\.md:3: node script \.github\/scripts\/gone\.mjs does not exist/);
+  assert.match(found[1], /AGENTS\.md:4: node --test target \.github\/scripts\/gone\.test\.mjs does not exist/);
+  assert.match(found[2], /AGENTS\.md:5: node --test glob \.github\/scripts\/missing\/\*\*\/\*\.test\.mjs matches no file/);
+  assert.match(found[3], /AGENTS\.md:6: npm script "ghost" does not exist in package\.json/);
+  assert.match(found[4], /AGENTS\.md:7: npm script "ghost" does not exist in crates\/jarvis-shell\/package\.json/);
+  assert.match(found[5], /AGENTS\.md:8: npm workspace no-such-workspace does not exist/);
+  assert.match(found[6], /AGENTS\.md:9: npm --workspace is missing a workspace name/);
+  assert.match(found[7], /AGENTS\.md:10: npm -w is missing a workspace name/);
+  assert.match(found[8], /AGENTS\.md:11: npm -w is missing a workspace name/);
 });

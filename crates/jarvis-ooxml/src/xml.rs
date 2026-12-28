@@ -17,7 +17,7 @@ pub use tree::{Document, Element, MAX_DEPTH, Node, XmlError};
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{MAX_DEPTH, XmlError, parse};
 
     #[test]
     fn a_part_round_trips_with_its_entities_resolved() {

@@ -6,7 +6,7 @@ use tokio_util::sync::CancellationToken;
 use walkdir::WalkDir;
 
 use crate::error::FilesError;
-use crate::path::{LIST_MAX, Opened, READ_MAX_BYTES, absolute, found};
+use crate::path::{LIST_MAX, Opened, READ_MAX_BYTES, TEXT_MAX_BYTES, absolute, found};
 use crate::picture::{Picture, picture};
 
 /// Search results at most, proposed (ADR-0063).
@@ -100,18 +100,20 @@ pub enum Content {
     Image(Picture),
 }
 
-/// The UTF-8 text file at `path`, whole, or the image there: the core knows
-/// what the model can take, and reads a long text in parts (ADR-0126). What is
-/// valid text is text, whatever its first letters: « BMW » starts as a BMP
-/// image does.
+/// The UTF-8 text file at `path`, or the image there. What is valid text is
+/// text, whatever its first letters: « BMW » starts as a BMP image does.
 ///
 /// # Errors
 ///
 /// The path is refused, or the file is neither, or is over
-/// [`READ_MAX_BYTES`].
+/// [`TEXT_MAX_BYTES`] for a text and [`READ_MAX_BYTES`] for an image.
 pub fn read(path: &str) -> Result<Content, FilesError> {
     let path = absolute(path)?;
     match String::from_utf8(Opened::at(path)?.whole(READ_MAX_BYTES)?) {
+        Ok(text) if text.len() as u64 > TEXT_MAX_BYTES => Err(FilesError::TooLarge {
+            path: path.to_owned(),
+            max: TEXT_MAX_BYTES,
+        }),
         Ok(text) => Ok(Content::Text(text)),
         Err(not_text) => picture(path, not_text.into_bytes()).map(Content::Image),
     }
@@ -245,18 +247,23 @@ mod tests {
     }
 
     #[test]
-    fn a_text_is_read_whole_up_to_the_limit() {
+    fn a_text_is_read_up_to_its_limit_and_an_image_up_to_a_larger_one() {
         let dir = tempfile::tempdir().expect("a folder");
-        let file = dir.path().join("long.txt");
-        let path = file.to_string_lossy();
-        let largest = usize::try_from(READ_MAX_BYTES).expect("small");
-        fs::write(&file, "a".repeat(largest)).expect("written");
-        let Content::Text(text) = read(&path).expect("read") else {
-            panic!("a text");
+        let refused = |name: &str, content: &[u8]| {
+            let file = dir.path().join(name);
+            fs::write(&file, content).expect("written");
+            read(&file.to_string_lossy()).err().map(|e| e.to_string())
         };
-        assert_eq!(text.len(), largest);
-        fs::write(&file, "a".repeat(largest + 1)).expect("written");
-        let refused = read(&path).expect_err("over the limit").to_string();
-        assert!(refused.ends_with("too large: 8.0 MiB at most"), "{refused}");
+        let text = vec![b'a'; usize::try_from(TEXT_MAX_BYTES).expect("small") + 1];
+        assert_eq!(refused("long.txt", &text[1..]), None);
+        let over = refused("long.txt", &text).expect("over the limit");
+        assert!(over.ends_with("too large: 256.0 KiB at most"), "{over}");
+        // An image of the same size is no text over its limit.
+        let mut image = PIXEL.to_vec();
+        image.resize(text.len(), 0);
+        assert_eq!(refused("photo.bmp", &image), None);
+        image.resize(usize::try_from(READ_MAX_BYTES).expect("small") + 1, 0);
+        let over = refused("photo.bmp", &image).expect("over the limit");
+        assert!(over.ends_with("too large: 8.0 MiB at most"), "{over}");
     }
 }

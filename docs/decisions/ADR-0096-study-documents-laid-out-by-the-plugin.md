@@ -38,7 +38,8 @@ a format that fails on a Linux machine without one.
    `jarvis_study::opening` only), unless the model passes `open: false`.
 5. **The exercises' correction is a second file of the same format**, `<name>-corrige.<extension>`,
    its path derived from the exercises', so the tool declares one path and the gate checks the
-   folder of both files.
+   folder of both files. The card names the exercises only, so the correction replaces no file:
+   when its path is taken, the call is refused and writes nothing.
 
 ## Consequences
 

@@ -13,7 +13,8 @@ name = "jarvis-reminders"
 path = "src/main.rs"
 
 [dependencies]
-dirs.workspace = true
+# Atomic write of its reminders, data folder and stdio start.
+jarvis-plugin-kit.workspace = true
 icu_calendar.workspace = true
 icu_datetime.workspace = true
 icu_list.workspace = true
@@ -27,7 +28,6 @@ rmcp = { workspace = true, features = ["server", "transport-io"] }
 jarvis-protocol-derive.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-tempfile.workspace = true
 thiserror.workspace = true
 tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }
 tokio-util.workspace = true
@@ -35,6 +35,7 @@ uuid.workspace = true
 
 [dev-dependencies]
 jarvis-plugins.workspace = true
+tempfile.workspace = true
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "test-util", "time"] }
 
 [lints]

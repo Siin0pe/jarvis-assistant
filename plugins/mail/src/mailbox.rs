@@ -6,6 +6,9 @@ use async_trait::async_trait;
 
 use crate::error::MailError;
 
+/// The most of one mail read for a thread: `jarvis.files`' read limit.
+pub(crate) const MAIL_BYTES: usize = 256 * 1024;
+
 /// A folder of the mailbox.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Folder {
@@ -15,6 +18,18 @@ pub(crate) struct Folder {
     pub(crate) sent: bool,
     /// Whether it can hold mails (`\Noselect` folders cannot).
     pub(crate) selectable: bool,
+}
+
+/// An attachment of a mail, as the bytes fetched so far hold it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Attachment {
+    /// Its file name, or `None` when the part names none.
+    pub(crate) name: Option<String>,
+    /// Its decoded size in bytes from the bytes read.
+    pub(crate) bytes: usize,
+    /// Whether this attachment was cut short (a mail cut at [`MAIL_BYTES`] or
+    /// an encoding broken at the end), so its real size is at least `bytes`.
+    pub(crate) cut: bool,
 }
 
 /// A mail, as a listing or a thread reads it.
@@ -49,6 +64,11 @@ pub(crate) struct Mail {
     pub(crate) references: Vec<String>,
     /// The body as plain text, when it was read.
     pub(crate) text: Option<String>,
+    /// The mail's attachments, when the body was read.
+    pub(crate) attachments: Vec<Attachment>,
+    /// Whether the raw mail reached [`MAIL_BYTES`] and was cut short, so the
+    /// last attachment may be larger and further ones may follow.
+    pub(crate) cut: bool,
 }
 
 /// Opens a session on the mailbox, one per tool call.

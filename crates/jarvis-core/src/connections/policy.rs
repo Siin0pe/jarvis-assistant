@@ -43,6 +43,7 @@ pub(super) fn for_tool(spec: &ToolSpec) -> ToolPolicy {
         live_data: false,
         opens: Vec::new(),
         slow: None,
+        suggestion: None,
     }
 }
 

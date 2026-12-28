@@ -173,6 +173,13 @@ pub enum ManifestError {
     /// An extension that is not lowercase letters and digits.
     #[error("extension {0:?} is not lowercase letters and digits, without a dot")]
     BadExtension(String),
+    /// A suggestion phrase that is empty, longer than
+    /// [`SUGGESTION_MAX_CHARS`](crate::SUGGESTION_MAX_CHARS), or holds a control, invisible or
+    /// line-separator character.
+    #[error(
+        "tool {0} suggestion must be 1 to 32 characters with no control, invisible or line-separator character"
+    )]
+    BadSuggestion(String),
     /// A setting whose options or default do not match its kind.
     #[error("setting {0}: options or default do not match its kind")]
     BadSetting(String),

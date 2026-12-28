@@ -191,6 +191,35 @@ describe("FunctionsSection", () => {
     expect(find<HTMLInputElement>(root, ".card input[role=switch]").checked).toBe(true);
   });
 
+  it("marks both switches of a function pending with aria-disabled, and sends once while its move is on its way", async () => {
+    let answer: (outcome: CommandOutcome) => void = () => {};
+    const sent: Command[] = [];
+    const send = vi.fn((command: Command): Promise<CommandOutcome> => {
+      sent.push(command);
+      if (command.type === "plugin.list") return Promise.resolve(LIST);
+      if (command.type === "permission.settings") return Promise.resolve(PERMISSIONS);
+      if (command.type === "plugin.enable") return new Promise((resolve) => (answer = resolve));
+      return Promise.resolve({ status: "rejected", error: { code: "unavailable", command: command.type } });
+    });
+    const root = render(FunctionsSection, { hud: new HudStore({ now: () => 0 }).state, send, nav: { open: () => {} } });
+    await settle();
+    const files = root.querySelectorAll(".item")[1];
+    const rowSwitch = find<HTMLInputElement>(files, "input[role=switch]");
+    rowSwitch.click();
+    flushSync();
+    const cardSwitch = find<HTMLInputElement>(root, ".card input[role=switch]");
+    for (const sw of [rowSwitch, cardSwitch]) {
+      expect(sw.getAttribute("aria-disabled")).toBe("true");
+      expect(sw.hasAttribute("disabled")).toBe(false);
+    }
+    rowSwitch.click();
+    cardSwitch.click();
+    flushSync();
+    expect(sent.filter((command) => command.type === "plugin.enable")).toHaveLength(1);
+    answer({ status: "accepted" });
+    await settle();
+  });
+
   it("disables a plugin, keeps the core's answer, then follows plugin.state", async () => {
     const { root, sent, store } = mount({ "plugin.list": LIST, "plugin.disable": { status: "accepted" } });
     await settle();

@@ -4,12 +4,12 @@ use std::fs::{self, Metadata};
 use std::io::Read as _;
 use std::path::{Component, Path};
 
-use unicode_normalization::UnicodeNormalization as _;
-use unicode_normalization::char::is_combining_mark;
+use jarvis_spoken::spoken;
 
 use crate::error::FilesError;
 
-// One module per system (ADR-0014): whether a `:` is refused in a bare name.
+// One module per system (ADR-0014): whether a `:` is refused in a bare name,
+// and whether a rename that changes only the case is let through.
 #[cfg(windows)]
 mod windows;
 #[cfg(windows)]
@@ -20,11 +20,11 @@ mod other;
 #[cfg(not(windows))]
 use self::other as system;
 
-/// The largest text file written, or compared with what replaces it: 256 KiB,
-/// proposed (ADR-0063).
-pub const WRITE_MAX_BYTES: u64 = 256 * 1024;
+/// The largest text file read, written, or compared with what replaces it:
+/// 256 KiB, proposed (ADR-0063).
+pub const TEXT_MAX_BYTES: u64 = 256 * 1024;
 
-/// The largest file read, text or image: 8 MiB, proposed (ADR-0126).
+/// The largest file opened, an image: 8 MiB, proposed (ADR-0126).
 pub const READ_MAX_BYTES: u64 = 8 * 1024 * 1024;
 
 /// `text` as a path, refused unless absolute and free of `..`.
@@ -108,26 +108,7 @@ fn near(path: &Path) -> Vec<String> {
         .collect()
 }
 
-/// `name` as it is heard: lower case, no accent however it is written
-/// (macOS and some archives keep it apart from its letter), « œ » as « oe »,
-/// and one space for any run of spaces, hyphens and underscores, which
-/// speech does not tell apart (`Jarvis assistant` for `jarvis-assistant`).
-/// The system plugin's `names.rs` holds the same rule: change both.
-fn spoken(name: &str) -> String {
-    let bare = name
-        .nfd()
-        .filter(|letter| !is_combining_mark(*letter))
-        .collect::<String>()
-        .to_lowercase()
-        .replace('œ', "oe")
-        .replace('æ', "ae");
-    bare.split(|letter: char| letter.is_whitespace() || matches!(letter, '-' | '_'))
-        .filter(|word| !word.is_empty())
-        .collect::<Vec<_>>()
-        .join(" ")
-}
-
-/// How far `found` is from `wanted`, both [`spoken`], when it is close
+/// How far `found` is from `wanted`, both [`jarvis_spoken::spoken`], when it is close
 /// enough to offer: one holds the other, or at most a third of the letters
 /// differ (two at least, for a short name).
 fn closeness(wanted: &str, found: &str) -> Option<usize> {
@@ -141,8 +122,47 @@ fn closeness(wanted: &str, found: &str) -> Option<usize> {
     (distance <= (wanted.chars().count() / 3).max(2)).then_some(distance)
 }
 
+/// [`free`] for the target of a rename or a move of `source`, which Windows
+/// also finds under its own name in another case. Elsewhere it stays refused:
+/// on a Linux volume that ignores case, the exclusive rename that follows
+/// refuses it too, after the earlier renames of a batch were done.
+pub(crate) fn free_for(source: &Path, target: &Path) -> Result<(), FilesError> {
+    match free(target) {
+        Err(FilesError::Exists(_))
+            if system::CASE_ONLY_RENAME && only_case_differs(source, target)? =>
+        {
+            Ok(())
+        }
+        other => other,
+    }
+}
+
+/// Whether what was found at `target` is `source` itself: the same folder, the
+/// same name but for its case, and no entry spelled as `target`'s. The folder
+/// is read rather than the file identities compared, which a hard link shares
+/// and which follows a link.
+fn only_case_differs(source: &Path, target: &Path) -> Result<bool, FilesError> {
+    let (Some(from), Some(to)) = (source.parent(), target.parent()) else {
+        return Ok(false);
+    };
+    let (Some(old), Some(new)) = (source.file_name(), target.file_name()) else {
+        return Ok(false);
+    };
+    if old.to_string_lossy().to_lowercase() != new.to_string_lossy().to_lowercase()
+        || !same_file::is_same_file(from, to).map_err(FilesError::io(to))?
+    {
+        return Ok(false);
+    }
+    for entry in fs::read_dir(to).map_err(FilesError::io(to))? {
+        if entry.map_err(FilesError::io(to))?.file_name() == new {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
 /// Refuses a `path` where anything is, a dangling link included.
-pub(crate) fn free(path: &Path) -> Result<(), FilesError> {
+fn free(path: &Path) -> Result<(), FilesError> {
     match fs::symlink_metadata(path) {
         Ok(_) => Err(FilesError::Exists(path.to_owned())),
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(()),
@@ -222,9 +242,9 @@ impl<'a> Opened<'a> {
     }
 }
 
-/// The text of the regular file at `path`, of at most [`WRITE_MAX_BYTES`].
+/// The text of the regular file at `path`, of at most [`TEXT_MAX_BYTES`].
 pub(crate) fn text(path: &Path) -> Result<String, FilesError> {
-    String::from_utf8(Opened::at(path)?.whole(WRITE_MAX_BYTES)?)
+    String::from_utf8(Opened::at(path)?.whole(TEXT_MAX_BYTES)?)
         .map_err(|_not_utf8| FilesError::NotText(path.to_owned()))
 }
 
@@ -262,7 +282,7 @@ mod tests {
     fn a_file_over_the_limit_or_not_text_is_not_read() {
         let dir = tempfile::tempdir().expect("a folder");
         let big = dir.path().join("big");
-        let length = usize::try_from(WRITE_MAX_BYTES).expect("small") + 1;
+        let length = usize::try_from(TEXT_MAX_BYTES).expect("small") + 1;
         fs::write(&big, "a".repeat(length)).expect("written");
         assert!(matches!(text(&big), Err(FilesError::TooLarge { .. })));
         let binary = dir.path().join("binary");

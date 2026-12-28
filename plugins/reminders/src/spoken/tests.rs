@@ -5,7 +5,7 @@ use jiff::ToSpan;
 use jiff::civil::date;
 use jiff::tz::TimeZone;
 
-use super::*;
+use super::{Lang, Period, Reminder, Repeat, Ring, Words, list, next_ms, noted};
 use crate::model::DayName;
 
 const ZONE: &str = "Europe/Paris";

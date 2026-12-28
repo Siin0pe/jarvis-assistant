@@ -16,6 +16,7 @@ fn policy(access: ToolAccess) -> ToolPolicy {
         live_data: false,
         opens: Vec::new(),
         slow: None,
+        suggestion: None,
     }
 }
 

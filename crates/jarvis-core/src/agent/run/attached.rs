@@ -16,15 +16,12 @@ use tokio_util::sync::CancellationToken;
 
 use super::super::attached::is_image;
 use super::super::calls::CallReader;
-use super::super::claims::Told;
 use super::super::prompt::OpenedFiles;
 use super::deferred::Deferred;
 use super::ending::{Unseen, say_unseen};
-use super::long_file::Reading;
 use super::on_image::OnImage;
 use super::parts::Parts;
-use super::plan::{Calls, PlanEnd, Within, push_answers, run_calls};
-use super::sight::Sight;
+use super::plan::{PlanEnd, Within, push_answers, run_calls};
 use super::stop::Stop;
 
 /// What opening the files changes for the rest of the turn.
@@ -32,31 +29,11 @@ use super::stop::Stop;
 pub(super) struct Opening {
     /// How the plan of these reads ended; `None` when nothing was to open.
     pub(super) end: Option<PlanEnd>,
-    /// How these reads went: an image nobody opened is one that did not.
-    pub(super) calls: Calls,
     /// The tools whose results, text from outside, the model has read in the
     /// turn: the steps after add theirs (ADR-0030).
     pub(super) untrusted_sources: Vec<String>,
     /// What keeps the turn on the images attached.
     pub(super) on_image: OnImage,
-    /// What Jarvis told the user it could not see, if anything.
-    told: Option<Told>,
-}
-
-impl Opening {
-    /// What the next answer leaves out. Once a tool ran (`acted`), a file the
-    /// answer speaks of may be one it found. `goes_on`: the answer goes on from
-    /// words already said (`written.rs`).
-    pub(super) fn sight(&self, acted: bool, goes_on: bool) -> Sight {
-        let told = self
-            .told
-            .map(|told| if acted { Told::Images } else { told });
-        if goes_on {
-            Sight::going_on(told)
-        } else {
-            Sight::new(told)
-        }
-    }
 }
 
 /// Opens the files attached to the request of `context`, the last of
@@ -70,7 +47,6 @@ pub(super) async fn open(
     context: &TurnContext,
     reader: &mut CallReader<'_>,
     messages: &mut Vec<ChatMessage>,
-    reading: &mut Reading,
     cancel: &CancellationToken,
     events: &mpsc::Sender<EngineEvent>,
 ) -> Result<Opening, Stop> {
@@ -110,23 +86,12 @@ pub(super) async fn open(
     }
     if calls.is_empty() {
         put_in(&opened, messages, Vec::new())?;
-        // Jarvis said nothing of a text it did not open: the model does.
-        let told = if opened.unread.is_empty() {
-            Told::Files
-        } else {
-            Told::Images
-        };
-        return Ok(Opening {
-            on_image: OnImage::default(),
-            told: (!opened.unseen.is_empty()).then_some(told),
-            calls: missing(&opened),
-            ..Opening::default()
-        });
+        return Ok(Opening::default());
     }
     let asked: Vec<RequestedToolCall> = calls.iter().map(|(_, call)| requested(call)).collect();
     // The core names the tool: nothing waits to be loaded.
     let deferred = Deferred::default();
-    let within = Within::new(&context.turn, &deferred, reading);
+    let within = Within::new(&context.turn, &deferred);
     let mut untrusted_sources = Vec::new();
     let (outcome, answers) = run_calls(
         parts,
@@ -155,8 +120,6 @@ pub(super) async fn open(
         }
     }
     let on_image = OnImage::new(&opened.shown, images.len());
-    let unseen = (!opened.unseen.is_empty()).then_some(Told::Images);
-    let calls = outcome.calls.max(missing(&opened));
     put_in(&opened, messages, images)?;
     if !tool_calls.is_empty() {
         messages.push(ChatMessage::Assistant {
@@ -167,20 +130,9 @@ pub(super) async fn open(
     }
     Ok(Opening {
         end: Some(outcome.end),
-        calls,
         untrusted_sources,
         on_image,
-        told: unseen,
     })
-}
-
-/// What a file of `opened` that no tool opens counts for among the calls.
-fn missing(opened: &OpenedFiles<'_>) -> Calls {
-    if opened.unseen.is_empty() && opened.unread.is_empty() {
-        Calls::NoneRan
-    } else {
-        Calls::NotAllDone
-    }
 }
 
 /// Puts `images` and the note of `opened` in the request, the last of

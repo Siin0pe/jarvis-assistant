@@ -199,7 +199,7 @@ async function say(texts, accept) {
   for (const text of texts) {
     const before = lastTurn()?.id;
     console.log(`\n« ${text} »`);
-    await send({ type: "turn.submit", text });
+    await send({ type: "turn.submit", text, attachments: null });
     const turn = await until(120, async () => {
       const shown = await card();
       if (shown) {

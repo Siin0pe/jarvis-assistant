@@ -13,7 +13,7 @@ use super::request::request_parts;
 
 /// What a past call answered, as the model reads it: never what the tool
 /// gave, which is out of date, may be long, and would let an id or an
-/// address of an earlier turn pass for one read now (`seen.rs`, `given.rs`).
+/// address of an earlier turn pass for one read now (`tool_ids.rs`, `given.rs`).
 pub(super) const RAN: &str = "Done.";
 
 /// The longest arguments of a past call given again, in bytes of JSON

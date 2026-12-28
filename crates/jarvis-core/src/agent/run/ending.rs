@@ -61,20 +61,6 @@ pub(super) async fn say_not_done(
     emit(events, cancel, EngineEvent::TextDelta(delta)).await
 }
 
-/// Says a figure that changes could not be checked, in the turn's language:
-/// the model gave one from memory (JAR-507).
-pub(super) async fn say_not_checked(
-    lang: Lang,
-    cancel: &CancellationToken,
-    events: &mpsc::Sender<EngineEvent>,
-) -> Result<(), Stop> {
-    let text = match lang {
-        Lang::Fr => "Je n'ai pas pu vérifier, alors je préfère ne pas te donner de chiffre.",
-        Lang::En => "I couldn't check, so I'd rather not give you a figure.",
-    };
-    emit(events, cancel, EngineEvent::TextDelta(text.to_owned())).await
-}
-
 /// Says the user's answer was not taken (`pending.rs`): `reminder`, on its
 /// own line when the answer said something.
 pub(super) async fn say_reminder(
@@ -144,43 +130,6 @@ pub(super) async fn say_unseen(
         (Lang::En, Unseen::NoTool) => format!(
             "I couldn't open {names}: check in Functions that reading files is turned on.\n"
         ),
-    };
-    emit(events, cancel, EngineEvent::TextDelta(text)).await
-}
-
-/// Says that a long file is being read whole, in the turn's language: it takes
-/// a minute, and the user would wait without knowing.
-pub(super) async fn say_reading_whole(
-    lang: Lang,
-    cancel: &CancellationToken,
-    events: &mpsc::Sender<EngineEvent>,
-) -> Result<(), Stop> {
-    let text = match lang {
-        Lang::Fr => "C'est un long fichier, je le lis en entier.",
-        Lang::En => "It's a long file, I'm reading all of it.",
-    };
-    emit(events, cancel, EngineEvent::ToolSlow(text.to_owned())).await
-}
-
-/// Says that only the beginning of the file `name` is read, in the
-/// turn's language. Jarvis says it: told by a note alone, the model answers as
-/// if it had read the whole file.
-pub(super) async fn say_partly_read(
-    lang: Lang,
-    name: &str,
-    cancel: &CancellationToken,
-    events: &mpsc::Sender<EngineEvent>,
-) -> Result<(), Stop> {
-    // A name came with its file: on one line, whatever it holds. The line
-    // before ends what the model may have said in this turn.
-    let name = name.replace(char::is_control, " ");
-    let text = match lang {
-        Lang::Fr => format!(
-            "\n{name} est trop long pour que je le lise en entier : je n'en lis que le début.\n"
-        ),
-        Lang::En => {
-            format!("\n{name} is too long for me to read whole: I'm only reading its beginning.\n")
-        }
     };
     emit(events, cancel, EngineEvent::TextDelta(text)).await
 }

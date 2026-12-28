@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 
 use jarvis_voice::clock::{Clock, SystemClock};
 
-use super::*;
+use super::{Answer, Lang, MeasureError, TtsError, speak_all, warm_up, warm_up_text};
 use crate::tts::fake::FakeVoice;
 
 /// A system clock for the measure, as the bench gives it.

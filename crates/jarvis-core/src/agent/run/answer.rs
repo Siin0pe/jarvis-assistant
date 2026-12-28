@@ -8,7 +8,6 @@ use tokio_util::sync::CancellationToken;
 
 use super::parts::Parts;
 use super::said::{Ended, StepEnd, StepText};
-use super::sight::Sight;
 use super::stop::{Stop, emit, race};
 
 /// What the model answered in one step.
@@ -24,12 +23,11 @@ pub(super) enum Answer {
     Cut,
 }
 
-/// Asks the model and streams the text of the step that `step` lets out,
-/// without what `sight` takes out of it.
+/// Asks the model and streams the text of the step that `step` lets out.
 pub(super) async fn answer(
     parts: &Parts,
     request: &ChatRequest,
-    (mut step, mut sight): (StepText, Sight),
+    mut step: StepText,
     cancel: &CancellationToken,
     events: &mpsc::Sender<EngineEvent>,
 ) -> Result<Answer, Stop> {
@@ -41,11 +39,8 @@ pub(super) async fn answer(
         match race(cancel, stream.next()).await? {
             Ok(Some(ChatEvent::Text(delta))) => {
                 if let Some(out) = step.feed(&delta) {
-                    let out = sight.feed(out);
-                    if !out.is_empty() {
-                        said |= !out.trim().is_empty();
-                        emit(events, cancel, EngineEvent::TextDelta(out)).await?;
-                    }
+                    said |= !out.trim().is_empty();
+                    emit(events, cancel, EngineEvent::TextDelta(out)).await?;
                 }
             }
             Ok(Some(ChatEvent::Speed(speed))) => {
@@ -65,11 +60,9 @@ pub(super) async fn answer(
                 let Ended::Kept { text, rest } = step.finish(end) else {
                     return Ok(Answer::Cut);
                 };
-                let mut tail = rest.map_or_else(String::new, |rest| sight.feed(rest));
-                tail.push_str(&sight.finish());
-                if !tail.is_empty() {
-                    said |= !tail.trim().is_empty();
-                    emit(events, cancel, EngineEvent::TextDelta(tail)).await?;
+                if let Some(rest) = rest {
+                    said |= !rest.trim().is_empty();
+                    emit(events, cancel, EngineEvent::TextDelta(rest)).await?;
                 }
                 return Ok(Answer::Given { text, finish, said });
             }
@@ -85,7 +78,7 @@ pub(super) async fn answer(
 
 /// How the turn stops on a model's error: a request past the context is told
 /// to the user.
-pub(super) fn model_failed(err: &ChatError) -> Stop {
+fn model_failed(err: &ChatError) -> Stop {
     match err {
         ChatError::ContextFull(_) => Stop::ContextFull(err.to_string()),
         ChatError::Connection(_)

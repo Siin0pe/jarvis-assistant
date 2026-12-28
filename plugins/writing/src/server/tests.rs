@@ -8,7 +8,9 @@ use serde_json::json;
 
 use jarvis_plugins::test_support::{complete, request, text_of};
 
-use super::*;
+use super::{
+    CANCELLED, CallToolResult, CancellationToken, Selection, Window, WritingError, WritingServer,
+};
 use crate::selection::text::{normalize, selected};
 
 /// The window of the application the user selected text in.

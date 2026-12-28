@@ -74,7 +74,7 @@ fn resolve(folder: &str, target: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{relationships_part, resolve};
 
     #[test]
     fn a_target_is_read_from_the_folder_of_its_part_or_from_the_root() {

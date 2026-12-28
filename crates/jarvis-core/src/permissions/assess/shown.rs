@@ -101,6 +101,7 @@ mod tests {
             live_data: false,
             opens: Vec::new(),
             slow: None,
+            suggestion: None,
             label: None,
         }
     }

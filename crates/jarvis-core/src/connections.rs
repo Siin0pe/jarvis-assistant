@@ -16,7 +16,7 @@ use std::sync::Arc;
 
 use jarvis_protocol::{
     Command, CommandError, CommandOutcome, Connection, ConnectionId, ConnectionInfo,
-    ConnectionState, ConnectionStore, ConnectionText, ConnectionUrl, Event, Lang, McpConnector,
+    ConnectionState, ConnectionStore, ConnectionText, ConnectionUrl, Event, McpConnector,
     ServerHost,
 };
 use parking_lot::Mutex;
@@ -61,7 +61,6 @@ impl ConnectionHost {
         servers: Arc<dyn ServerHost>,
         store: Arc<dyn ConnectionStore>,
         bus: EventBus,
-        language: Lang,
         recorded: Vec<Connection>,
     ) -> Self {
         let entries = recorded
@@ -75,7 +74,6 @@ impl ConnectionHost {
                 servers,
                 store,
                 bus,
-                language,
                 entries: Mutex::new(entries),
                 changes: tokio::sync::Mutex::new(()),
             }),

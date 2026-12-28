@@ -372,27 +372,6 @@ pub(super) const PASSIVE_AUXILIARIES: &[&str] = &[
     " have been ",
 ];
 
-/// What Jarvis sets, with the words that confirm it was just asked. The files
-/// have documents, applications and events of their own.
-pub(super) const REMINDER_CONFIRMED: &[&str] = &[
-    "rappel est bien ",
-    "rappels sont bien ",
-    "minuteur est bien ",
-    "minuteurs sont bien ",
-];
-
-/// What was done to it. « Le rappel est bien fait » or « bien noté » may tell
-/// of a lesson or of a vaccine.
-pub(super) const REMINDER_PARTICIPLES: &[&str] = &[
-    "programmé",
-    "planifié",
-    "créé",
-    "ajouté",
-    "enregistré",
-    "réglé",
-    "lancé",
-];
-
 /// The English participles of a passive claim; the French ones are
 /// [`ACTION_PARTICIPLES`].
 pub(super) const PASSIVE_PARTICIPLES_EN: &[&str] = &[

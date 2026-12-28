@@ -11,10 +11,10 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use attached::{NOTES, opening, user};
-use fakes::{Answer, FakeTools, agent, returns, says};
+use fakes::{Behavior, FakeTools, agent, says};
 use jarvis_protocol::{
-    AttachedFiles, ChatError, Command, CommandError, CommandOutcome, Event, EventEnvelope,
-    TurnStatus, UserInput,
+    AttachedFiles, Command, CommandError, CommandOutcome, Event, EventEnvelope, TurnStatus,
+    UserInput,
 };
 use sessions::handle;
 use support::{ask, next, setup, setup_engine_with_voice, until, until_ended};
@@ -94,17 +94,13 @@ async fn more_images_than_the_model_sees_together_are_refused() {
     );
 }
 
-/// « Non, dis-moi juste la date » while a long file is read in parts: the new
-/// request starts at once, nothing of the reading comes after, and the model is
-/// told to open the file, which it never saw.
+/// « Non, dis-moi juste la date » while the files are read: the new request
+/// starts at once, nothing of the reading comes after, and the model is told to
+/// open the files, which it never saw.
 #[tokio::test]
-async fn a_new_request_cuts_the_reading_of_a_long_file_and_opens_it_again() {
-    let model = fakes::model(vec![
-        Answer::Hang(fakes::text(&["Au"])),
-        says(&["Le 14 janvier."]),
-    ]);
-    let long = "Le groupe a relu le dossier et n'a rien à y ajouter.\n".repeat(2_000);
-    let tools = FakeTools::new(&[("jarvis.files", "files.read", returns(&long))]);
+async fn a_new_request_cuts_the_reading_of_the_files_and_opens_them_again() {
+    let model = fakes::model(vec![says(&["Le 14 janvier."])]);
+    let tools = FakeTools::new(&[("jarvis.files", "files.read", Behavior::Hangs)]);
     let engine = Arc::new(agent(&model, &tools, &Arc::new(opening())));
     let (orchestrator, mut events, _voice) = setup_engine_with_voice(engine, false);
     let paths = [
@@ -118,8 +114,10 @@ async fn a_new_request_cuts_the_reading_of_a_long_file_and_opens_it_again() {
         attachments: Some(AttachedFiles::try_from(paths.to_vec()).unwrap()),
     };
     let first = orchestrator.submit(read.clone()).await.unwrap();
-    let in_parts = |envelope: &EventEnvelope| matches!(envelope.event, Event::ToolProgress { .. });
-    until(&mut events, in_parts).await;
+    for _ in 0..3 {
+        let opens = |envelope: &EventEnvelope| matches!(envelope.event, Event::ToolCall { .. });
+        until(&mut events, opens).await;
+    }
 
     let asked = Instant::now();
     let second = orchestrator
@@ -141,46 +139,17 @@ async fn a_new_request_cuts_the_reading_of_a_long_file_and_opens_it_again() {
     assert!(ends, "something came after its end: {seen:?}");
     let session = orchestrator.session();
     assert_eq!(session.turns[0].input, read);
-    assert_eq!(session.turns[0].tool_calls.len(), 1);
+    assert_eq!(session.turns[0].tool_calls.len(), 3);
     assert_eq!(session.turns[0].tool_results, []);
     assert_eq!(session.turns[1].output, "Le 14 janvier.");
     let request = model.requests().pop().unwrap();
     let (text, _) = user(request.messages.last().unwrap());
     assert!(text.contains("files opened earlier"), "{text}");
     assert!(text.contains("notes.txt"), "{text}");
-    // Their turn to be opened had not come.
     assert!(text.contains("suite.txt"), "{text}");
     assert!(text.contains("Bureau"), "{text}");
     // Nothing opens this one.
     assert!(!text.contains("photos.zip"), "{text}");
-}
-
-/// The model server fails while it reads a part: « réessaie » opens the file
-/// again.
-#[tokio::test]
-async fn a_request_after_a_reading_that_failed_opens_the_file_again() {
-    let lost = ChatError::Connection("the model server stopped".to_owned());
-    let model = fakes::model(vec![Answer::Fail(lost), says(&["Il parle de pain."])]);
-    let long = "Le groupe a relu le dossier et n'a rien à y ajouter.\n".repeat(2_000);
-    let tools = FakeTools::new(&[("jarvis.files", "files.read", returns(&long))]);
-    let engine = Arc::new(agent(&model, &tools, &Arc::new(opening())));
-    let (orchestrator, mut events, _voice) = setup_engine_with_voice(engine, false);
-    let read = UserInput::Text {
-        text: "Résume ce fichier stp".to_owned(),
-        attachments: Some(AttachedFiles::try_from(vec![NOTES.to_owned()]).unwrap()),
-    };
-    let first = orchestrator.submit(read).await.unwrap();
-    until_ended(&mut events, &first).await;
-    let second = orchestrator.submit(ask("réessaie stp")).await.unwrap();
-    until_ended(&mut events, &second).await;
-
-    let session = orchestrator.session();
-    assert_eq!(session.turns[0].status, TurnStatus::Failed);
-    assert_eq!(session.turns[0].tool_results, []);
-    let request = model.requests().pop().unwrap();
-    let (text, _) = user(request.messages.last().unwrap());
-    assert!(text.contains("files opened earlier"), "{text}");
-    assert!(text.contains("notes.txt"), "{text}");
 }
 
 /// The recent exchanges name what was asked, as the history does.

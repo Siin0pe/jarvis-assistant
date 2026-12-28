@@ -44,7 +44,11 @@
               "alwaysAllowBy": null,
               "untrustedOutput": false,
               "liveData": false,
-              "opens": []
+              "opens": [],
+              "suggestion": {
+                "en": "Search the latest news",
+                "fr": "Cherche les dernières nouvelles"
+              }
             },
             {
               "name": "websearch.read",
@@ -330,7 +334,11 @@
               "alwaysAllowBy": null,
               "untrustedOutput": false,
               "liveData": false,
-              "opens": []
+              "opens": [],
+              "suggestion": {
+                "en": "What are my reminders?",
+                "fr": "Quels sont mes rappels ?"
+              }
             },
             {
               "name": "reminders.create",
@@ -563,7 +571,11 @@
               "alwaysAllowBy": null,
               "untrustedOutput": false,
               "liveData": false,
-              "opens": []
+              "opens": [],
+              "suggestion": {
+                "en": "List my notes",
+                "fr": "Quelles sont mes notes ?"
+              }
             },
             {
               "name": "notes.read",

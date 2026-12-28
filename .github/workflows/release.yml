@@ -33,6 +33,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      actions: read
     outputs:
       version: ${{ steps.channel.outputs.version }}
       channel: ${{ steps.channel.outputs.channel }}
@@ -57,6 +58,13 @@ jobs:
             echo "::error::The tag ${GITHUB_REF_NAME} is not on main: merge the commit, then tag it."
             exit 1
           fi
+
+      # A release signs binaries for users: the tagged commit must have a green
+      # CI run on `main`, not only sit on `main`.
+      - name: Check that CI succeeded on this commit
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node .github/scripts/release-ci.mjs "$GITHUB_REPOSITORY" "$GITHUB_SHA"
 
       # The version has one source, `[workspace.package]` in Cargo.toml.
       - name: Check that the tag is the app version

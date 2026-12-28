@@ -80,7 +80,7 @@ impl Looks {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{Looks, co};
 
     #[test]
     fn the_taskbar_shows_no_hidden_window_nor_another_s_dialog() {

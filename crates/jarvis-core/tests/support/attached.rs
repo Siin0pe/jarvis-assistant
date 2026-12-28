@@ -53,6 +53,8 @@ pub(crate) fn files() -> Arc<FakeTools> {
 pub(crate) fn opening() -> FakeGate {
     FakeGate {
         opens: vec![("png", "files.look"), ("txt", "files.read")],
+        // As the manifests say: a tool that opens a file only reads.
+        reads: vec!["files.look".to_owned(), "files.read".to_owned()],
         ..FakeGate::default()
     }
 }

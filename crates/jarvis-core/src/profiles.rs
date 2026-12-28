@@ -11,7 +11,7 @@ use std::sync::{Arc, OnceLock};
 
 use async_trait::async_trait;
 use jarvis_protocol::{
-    CUSTOM_PROFILE, CatalogueModel, CommandError, Event, Lang, ModelError, ModelFiles, ModelHealth,
+    CUSTOM_PROFILE, CatalogueModel, CommandError, Event, ModelError, ModelFiles, ModelHealth,
     ModelProfile, ModelProfileId, ModelServer, NoticeLevel, ProfileStore, SavedProfiles,
 };
 use parking_lot::Mutex;
@@ -47,7 +47,8 @@ pub enum ProfileError {
 /// then `profile.changed` follows when the new model is ready, or a notice
 /// when it fails and the previous model runs again. One switch at a time;
 /// choosing the active profile starts its server again when it is `down`,
-/// and does nothing otherwise.
+/// and does nothing otherwise. `custom` with another file brought since is a
+/// switch like any other.
 #[derive(Debug, Clone)]
 pub struct ProfileManager {
     inner: Arc<Inner>,
@@ -57,8 +58,6 @@ struct Inner {
     server: Arc<dyn ModelServer>,
     store: Arc<dyn ProfileStore>,
     bus: EventBus,
-    /// Language of the notices: the answers' language (EF-03).
-    language: Lang,
     state: Mutex<State>,
     switching: AtomicBool,
     /// The active profile was chosen by the user, or read from
@@ -94,7 +93,6 @@ pub type AwaitingInstall = Arc<dyn Fn(&ModelProfile) -> bool + Send + Sync>;
 impl std::fmt::Debug for Inner {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("Inner")
-            .field("language", &self.language)
             .field("switching", &self.switching)
             .finish_non_exhaustive()
     }
@@ -120,7 +118,6 @@ impl ProfileManager {
         store: Arc<dyn ProfileStore>,
         saved: SavedProfiles,
         bus: EventBus,
-        language: Lang,
     ) -> Result<Self, ProfileError> {
         let chosen = saved.active.is_some();
         let active = match &saved.active {
@@ -137,7 +134,6 @@ impl ProfileManager {
                 server,
                 store,
                 bus,
-                language,
                 state: Mutex::new(State {
                     profiles: saved.profiles,
                     active,
@@ -249,7 +245,7 @@ impl ProfileManager {
             inner.switching.swap(false, Ordering::AcqRel);
             if let Err(err) = ended {
                 tracing::error!(error = %err, "the model switch task failed");
-                inner.notify(NoticeLevel::Error, texts::broken(inner.language));
+                inner.notify(NoticeLevel::Error, texts::broken(inner.bus.language()));
             }
             // A choice made while the switch ran was refused a restart.
             manager.relaunch_if_changed().await;
@@ -337,7 +333,7 @@ impl Profiles for ProfileManager {
                 .clone();
             (state.active.clone(), next)
         };
-        if next.name == previous.name {
+        if same_model(&next, &previous) {
             // The default profile, chosen without a change, is still written
             // once: the first-launch journey needs the choice recorded.
             if !self.chosen() {
@@ -393,7 +389,7 @@ impl Inner {
         {
             let mut state = self.state.lock();
             // The one already active keeps the context it was launched with.
-            if state.active.name != name {
+            if !same_model(&state.active, &profile) {
                 state.active = profile;
             }
         }
@@ -414,7 +410,7 @@ impl Inner {
                 tracing::warn!(profile = %profile.name, error = %err, "cannot restart the model server");
                 self.notify(
                     NoticeLevel::Error,
-                    texts::restart_failed(self.language, &self.named(&profile)),
+                    texts::restart_failed(self.bus.language(), &self.named(&profile)),
                 );
             }
         }
@@ -428,20 +424,26 @@ impl Inner {
             Err(ModelError::Cancelled) => return,
             Err(err) => {
                 tracing::warn!(profile = %next.name, error = %err, "cannot start the profile");
+                // The language is read once the previous model is back: its
+                // load is long enough for the user to change it.
                 let text = if self.held(&previous) {
                     // The previous profile is not installed yet (or Jarvis sleeps):
                     // do not try to launch it; report only the failed model.
-                    texts::start_failed(self.language, &self.named(&next))
+                    texts::start_failed(self.bus.language(), &self.named(&next))
                 } else {
                     match self.launch(&previous).await {
                         Ok(launched) => {
                             self.ran(launched);
-                            texts::stayed(self.language, &self.named(&next), &self.named(&previous))
+                            texts::stayed(
+                                self.bus.language(),
+                                &self.named(&next),
+                                &self.named(&previous),
+                            )
                         }
                         Err(err) => {
                             tracing::error!(profile = %previous.name, error = %err, "cannot restart the previous profile");
                             texts::neither(
-                                self.language,
+                                self.bus.language(),
                                 &self.named(&next),
                                 &self.named(&previous),
                             )
@@ -469,7 +471,7 @@ impl Inner {
             tracing::error!(profile = %next.name, error = %err, "cannot record the active profile");
             self.notify(
                 NoticeLevel::Warning,
-                texts::not_recorded(self.language, &self.named(&next)),
+                texts::not_recorded(self.bus.language(), &self.named(&next)),
             );
         }
         self.bus
@@ -490,6 +492,12 @@ impl Inner {
     fn notify(&self, level: NoticeLevel, text: String) {
         self.bus.notify(level, text, Delivery::Spoken);
     }
+}
+
+/// Whether `a` and `b` run the same model files: `custom` keeps its name
+/// when the user brings another file.
+fn same_model(a: &ModelProfile, b: &ModelProfile) -> bool {
+    a.name == b.name && a.origin == b.origin
 }
 
 #[cfg(test)]

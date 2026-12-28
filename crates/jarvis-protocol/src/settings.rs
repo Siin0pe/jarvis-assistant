@@ -79,6 +79,7 @@ pub struct CoreSettings {
     /// follow-up.
     pub push_to_talk: bool,
     /// Microphone, by `AudioDevice::id`; `None` follows the system default.
+    #[serde(deserialize_with = "crate::required::option")]
     pub input_device: Option<String>,
     /// Voice by language: the id of a voice model of `models.lock`
     /// (ADR-0035). A missing one uses the language's first voice there; a
@@ -105,6 +106,7 @@ pub struct CoreSettings {
     /// is recalled; what was kept stays listed until it is erased.
     pub memory: bool,
     /// When nothing is said aloud.
+    #[serde(deserialize_with = "crate::required::option")]
     pub quiet_hours: Option<QuietHours>,
     /// Check for updates every 6 hours (§6.8).
     pub auto_update_check: bool,

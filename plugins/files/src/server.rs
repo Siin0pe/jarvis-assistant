@@ -9,6 +9,7 @@ use rmcp::model::{
     CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, ErrorData,
     ListToolsResult, PaginatedRequestParams, ServerCapabilities, ServerConfig, Tool,
 };
+use std::borrow::Cow;
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -34,6 +35,9 @@ type Kept = Result<Journal, String>;
 pub struct FilesServer {
     folder: PathBuf,
     journal: Arc<Mutex<Kept>>,
+    /// Held while a file is read: the core asks for several at once
+    /// (ADR-0168), and one image decoded takes up to 575 MB (ADR-0126).
+    reading: Arc<Mutex<()>>,
 }
 
 impl FilesServer {
@@ -47,6 +51,7 @@ impl FilesServer {
         Self {
             folder,
             journal: Arc::new(Mutex::new(journal)),
+            reading: Arc::default(),
         }
     }
 
@@ -59,6 +64,28 @@ impl FilesServer {
                 reason: reason.clone(),
             }),
         }
+    }
+
+    /// Runs the tool `name` on a blocking thread. The thread holds the turn to
+    /// read, so a call cancelled meanwhile never lets a second image in.
+    async fn blocking(
+        &self,
+        name: Cow<'static, str>,
+        arguments: Map<String, Value>,
+        cancel: CancellationToken,
+    ) -> Result<Done, ErrorData> {
+        let turn = if FilesTool::from_name(&name) == Some(FilesTool::Read) {
+            Some(Arc::clone(&self.reading).lock_owned().await)
+        } else {
+            None
+        };
+        tokio::task::spawn_blocking(move || {
+            let done = run(&name, arguments, &cancel);
+            drop(turn);
+            done
+        })
+        .await
+        .map_err(|error| ErrorData::internal_error(error.to_string(), None))?
     }
 
     /// Adds `changes` to the journal and saves it; the journal in memory
@@ -365,9 +392,7 @@ impl ServerHandler for FilesServer {
             return Ok(answer(self.recent().await.map(Content::Text)));
         }
         let cancel = context.ct.clone();
-        let (done, changes) = tokio::task::spawn_blocking(move || run(&name, arguments, &cancel))
-            .await
-            .map_err(|error| ErrorData::internal_error(error.to_string(), None))??;
+        let (done, changes) = self.blocking(name, arguments, cancel).await?;
         // The change is done: a journal not written says so after it, and
         // never turns the change into a failure.
         let done = match (done, changes.is_empty()) {
@@ -431,6 +456,32 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(std::fs::read_to_string(&file).unwrap(), "not a journal");
+    }
+
+    /// The core asks for four photos at once: decoded together, they would
+    /// take four times the memory of one.
+    #[tokio::test]
+    async fn one_file_is_read_at_a_time_and_nothing_else_waits_for_it() {
+        let folder = tempfile::tempdir().unwrap();
+        std::fs::write(folder.path().join("a.txt"), "Pain").unwrap();
+        let server = FilesServer::open(folder.path());
+        let ask = |name: &'static str, path: PathBuf| {
+            let mut arguments = Map::new();
+            arguments.insert("path".to_owned(), json!(path));
+            server.blocking(name.into(), arguments, CancellationToken::new())
+        };
+        let another = Arc::clone(&server.reading).lock_owned().await;
+        let read = ask("files.read", folder.path().join("a.txt"));
+        tokio::pin!(read);
+        let listed = tokio::select! {
+            biased;
+            _ = &mut read => panic!("read beside another file"),
+            listed = ask("files.list", folder.path().to_owned()) => listed.unwrap().0.unwrap(),
+        };
+        assert_eq!(listed, Content::Text("a.txt".to_owned()));
+        drop(another);
+        let read = read.await.unwrap().0.unwrap();
+        assert_eq!(read, Content::Text("Pain".to_owned()));
     }
 
     /// A small model copies an example better than it follows a rule: every

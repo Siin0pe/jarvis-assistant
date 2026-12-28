@@ -9,15 +9,11 @@ use jarvis_protocol::{
 };
 use tokio_util::sync::CancellationToken;
 
-use super::super::calculation::asks_calculation;
-use super::super::calls::CallReader;
-use super::super::live::asks_live_figure;
 use super::super::pending;
 use super::super::ports::RegisteredTool;
 use super::super::prompt::{self, PromptBudget};
 use super::super::skills::{LOAD_SKILL, load_skill_schema};
 use super::deferred::Deferred;
-use super::long_file::Reading;
 use super::opened_earlier::remind;
 use super::parts::Parts;
 use super::retry::Retry;
@@ -118,17 +114,16 @@ pub(super) fn tool_specs(
     (owners, specs)
 }
 
-/// The request, the reader of its calls and the context budget, built once at
-/// the start of a turn.
-pub(super) struct PreparedTurn<'a> {
-    pub(super) reader: CallReader<'a>,
+/// The request, tool owners and context budget built once at the start of a
+/// turn.
+pub(super) struct PreparedTurn {
+    pub(super) owners: HashMap<String, PluginId>,
     pub(super) deferred: Deferred,
     pub(super) budget: PromptBudget,
     pub(super) with_tools: PromptBudget,
     pub(super) history_turns: Vec<usize>,
     pub(super) request: ChatRequest,
     pub(super) retry: Retry,
-    pub(super) reading: Reading,
 }
 
 /// Builds the turn's offered tool definitions, owner map and deferred
@@ -148,11 +143,11 @@ fn build_tools(
 }
 
 /// Builds the turn's initial request, tools and budget.
-pub(super) async fn prepare<'a>(
+pub(super) async fn prepare(
     parts: &Parts,
-    context: &'a TurnContext,
+    context: &TurnContext,
     cancel: &CancellationToken,
-) -> Result<PreparedTurn<'a>, Stop> {
+) -> Result<PreparedTurn, Stop> {
     let skills = parts.skills.read().list();
     let (registered, memories) = listed_and_recalled(parts, context, cancel).await?;
     // Each is named in the prompt, for `plugins.enable` to turn it on.
@@ -180,52 +175,25 @@ pub(super) async fn prepare<'a>(
     let pending = pending::read(&context.history, input, &owners);
     // Reading a course again would end the wait for the answer to its quiz.
     if pending.is_none() {
-        remind(&*parts.gate, &owners, context, &mut messages).map_err(Stop::Failed)?;
+        remind(&*parts.gate, context, &mut messages).map_err(Stop::Failed)?;
     }
-    let mut request = ChatRequest {
+    let request = ChatRequest {
         model: context.profile.name.as_str().to_owned(),
         messages,
         tools: specs,
         thinking: Thinking::from_setting(context.thinking),
     };
-    // A figure to check comes first, then an answer awaited.
-    let retry = if owes_live_figure(parts, input, &owners, &request.tools) {
-        Retry::checking()
-    } else if let Some(pending) = pending {
-        Retry::awaiting(pending)
-    } else if asks_calculation(input) && !request.tools.is_empty() {
-        Retry::counting()
-    } else {
-        Retry::default()
-    };
-    request.thinking = retry.first_thinking(request.thinking);
+    let retry = pending.map_or_else(Retry::default, Retry::awaiting);
     let with_tools = budget.less_tools(&request.tools);
     Ok(PreparedTurn {
-        reader: CallReader::new(owners, &context.turn.id),
+        owners,
         deferred,
         budget,
         with_tools,
         history_turns,
         request,
         retry,
-        reading: Reading::new(context),
     })
-}
-
-/// Whether `request` asks for a figure that changes while one of the tools
-/// offered gives some. Without one, the model says it has no such tool.
-fn owes_live_figure(
-    parts: &Parts,
-    request: &str,
-    owners: &HashMap<String, PluginId>,
-    offered: &[ToolSpec],
-) -> bool {
-    let gives_live_data = |tool: &ToolSpec| {
-        owners
-            .get(&tool.name)
-            .is_some_and(|plugin| parts.gate.live_data(plugin, &tool.name))
-    };
-    asks_live_figure(request) && offered.iter().any(gives_live_data)
 }
 
 /// The refreshed tool owners and budget after `plugins.enable` turned a

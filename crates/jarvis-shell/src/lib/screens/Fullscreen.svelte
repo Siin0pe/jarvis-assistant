@@ -16,7 +16,7 @@
   // messages, the model's state, a microphone that is cut, missing or failed.
   // The functions' windows and the recent exchanges are hidden, never
   // unmounted, and the answer and the draft stay as they are: nothing is lost.
-  import { onDestroy, type Snippet, untrack } from "svelte";
+  import { onDestroy, tick, type Snippet, untrack } from "svelte";
   import Approval from "../approval/Approval.svelte";
   import { send as coreSend, type Send } from "../bridge/send";
   import type { Clock } from "../clock";
@@ -45,6 +45,8 @@
   import VoiceOutput from "../fullscreen/edges/VoiceOutput.svelte";
   import { machineClock } from "../fullscreen/edges/clock";
   import { activeFunction, functionEntries, loadPlugins, unlisted, windowed } from "../fullscreen/edges/functions";
+  import Suggestions from "../fullscreen/Suggestions.svelte";
+  import { suggestionsFor } from "../fullscreen/suggestions";
   import FunctionWindow from "../function-window/FunctionWindow.svelte";
   import { besideIcon, fit, inside, type Point, WindowPlaces } from "../function-window/place";
   import NoticeStack from "../notices/NoticeStack.svelte";
@@ -55,9 +57,12 @@
   import Microphone from "../fullscreen/microphone/Microphone.svelte";
   import type { Navigator } from "../nav/navigator.svelte";
   import { DEFAULT_SECTION } from "../nav/screen";
+  import type { ConnectionInfo } from "../protocol/ConnectionInfo";
   import type { EventEnvelope } from "../protocol/EventEnvelope";
+  import type { PermissionSettings } from "../protocol/PermissionSettings";
   import type { PluginId } from "../protocol/PluginId";
   import type { PluginInfo } from "../protocol/PluginInfo";
+  import { current } from "../settings/connections";
   import { DisplayChoice } from "../settings/display.svelte";
   import { isRunning } from "../stores/hud";
   import type { HudStore } from "../stores/hud.svelte";
@@ -157,15 +162,6 @@
     root?.querySelector<HTMLElement>("h1")?.focus();
   }
 
-  // What the view hides or drops may hold the focus.
-  $effect(() => {
-    void voiceMode;
-    void micShown;
-    if (!minimal) return;
-    const held = document.activeElement;
-    if (held === null || held === document.body || !held.isConnected || held.closest("[hidden]")) focusHeading();
-  });
-
   // Another screen may come while the key is held (`ui.show`, Escape): its
   // release would never be seen, the microphone left in push to talk.
   onDestroy(hold.release);
@@ -174,6 +170,10 @@
   let loading = $state(true);
   /** The core's plugins; `null` while unknown (loading, refused, out of reach). */
   let listed: PluginInfo[] | null = $state(null);
+  /** The connections recorded, `null` until read; their state follows the store. */
+  let listedConnections: ConnectionInfo[] | null = $state(null);
+  /** The permissions read at opening; `null` when unreadable, so nothing is suggested. */
+  let permissions: PermissionSettings | null = $state(null);
   let closed = false;
 
   function list(): void {
@@ -184,8 +184,30 @@
     });
   }
 
+  async function readConnections(): Promise<void> {
+    try {
+      const outcome = await (send ?? coreSend)({ type: "connection.list" });
+      if (closed) return;
+      listedConnections = outcome.status === "connections" ? outcome.connections : [];
+    } catch {
+      if (!closed) listedConnections = [];
+    }
+  }
+
+  async function readPermissions(): Promise<void> {
+    try {
+      const outcome = await (send ?? coreSend)({ type: "permission.settings" });
+      if (closed) return;
+      permissions = outcome.status === "permission_settings" ? outcome.settings : null;
+    } catch {
+      if (!closed) permissions = null;
+    }
+  }
+
   $effect(() => {
     list();
+    void readConnections();
+    void readPermissions();
     return () => void (closed = true);
   });
 
@@ -196,6 +218,26 @@
   const lang = $derived(hud?.settings?.language ?? "fr");
   const plugins = $derived(listed ?? []);
   const states = $derived(hud?.plugins ?? {});
+  const connections = $derived(current(listedConnections ?? [], hud?.connections ?? {}));
+  const suggestions = $derived(
+    permissions === null ? [] : suggestionsFor(plugins, states, connections, permissions, lang),
+  );
+  const showSuggestions = $derived(
+    store !== null &&
+      hud !== null &&
+      !minimal &&
+      canAnswer(hud.model) &&
+      (mode === "rest" || mode === "paused") &&
+      suggestions.length > 0,
+  );
+  // What the view hides or drops may hold the focus.
+  $effect(() => {
+    void voiceMode;
+    void micShown;
+    if (!minimal) return;
+    const held = document.activeElement;
+    if (held === null || held === document.body || !held.isConnected || held.closest("[hidden]")) focusHeading();
+  });
   const entries = $derived(functionEntries(plugins, states));
   const side = $derived(hud?.settings?.functionBar ?? "left");
   // A plugin started since the list was read: read it again, once per change.
@@ -203,10 +245,26 @@
   $effect(() => {
     if (missing) untrack(list);
   });
+  // The same for an account linked since: without it, no suggestion of it.
+  const unread = $derived(
+    listedConnections !== null &&
+      Object.entries(hud?.connections ?? {}).some(
+        ([id, state]) => state !== null && !listedConnections?.some((info) => info.connection.id === id),
+      ),
+  );
+  $effect(() => {
+    if (unread) untrack(() => void readConnections());
+  });
   const active = $derived(activeFunction(hud?.turn ?? null));
   let height = $state(900);
   let width = $state(1440);
   let root: HTMLDivElement | undefined = $state();
+  // A row holding the focus gives it back to the title as it goes: read
+  // before it leaves the page, so a focus elsewhere or nowhere stays there.
+  $effect.pre(() => {
+    if (showSuggestions) return;
+    if (root?.querySelector(".suggestions")?.contains(document.activeElement)) void tick().then(focusHeading);
+  });
 
   /** The open windows, in the order they opened, each at its top left corner. */
   let windows: { id: PluginId; at: Point }[] = $state([]);
@@ -368,6 +426,9 @@
   <div class="bottom">
     {#if store !== null}
       <Answer {turn} clock={store.clock} {reducedMotion} lines={answerLines(height)} />
+      {#if showSuggestions}
+        <Suggestions {suggestions} send={send ?? coreSend} />
+      {/if}
     {/if}
   </div>
 
@@ -531,7 +592,9 @@
     pointer-events: auto;
   }
 
+  /* Over the function windows and the popups (`PopupFrame`). */
   .approval {
+    z-index: 100;
     position: absolute;
     right: var(--space-32);
     bottom: 140px;
@@ -541,6 +604,14 @@
     position: absolute;
     right: var(--space-48);
     top: 120px;
+  }
+
+  /*
+   * While a card waits, over it: a notice's buttons stay reachable. Not with a
+   * centred popup open, whose close button they would cover.
+   */
+  :global(body:not(:has(dialog.center))) .approval:not(:empty) ~ .notices {
+    z-index: 100;
   }
 
   footer {

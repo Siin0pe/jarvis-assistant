@@ -43,9 +43,11 @@ import {
 import { verifySignature } from "./plugins-bundle/minisign.mjs";
 import { exeSuffix } from "./plugins-bundle/plan.mjs";
 import { OFFERED, SHIPPED, WITHDRAWN } from "./plugins-bundle/shipped.mjs";
+import { copyWindowScripts } from "./plugins-bundle/window-script.mjs";
 
 /** Every packaged plugin, with what its folder says. */
 export async function listedPlugins() {
+  await copyWindowScripts();
   const plugins = await shippedPlugins(PLUGINS, [...SHIPPED, ...OFFERED]);
   return Promise.all(
     plugins.map(async (plugin) => {

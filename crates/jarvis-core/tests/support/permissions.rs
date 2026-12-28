@@ -11,9 +11,9 @@ use std::time::Duration;
 use jarvis_core::{AgentLoop, EventBus, OwnFolders, PathResolver, PermissionGate};
 use jarvis_protocol::mock::MockChatModel;
 use jarvis_protocol::{
-    Command, CommandOutcome, Decision, Engine, Event, EventEnvelope, Lang, Localized,
-    PermissionReason, PermissionRule, PermissionSettings, PermissionStore, PluginEngineSpec,
-    PluginId, StoreError, ToolAccess, ToolLabel, ToolPlan, ToolPolicy, UserDecision,
+    Command, CommandOutcome, Decision, Engine, Event, EventEnvelope, Localized, PermissionReason,
+    PermissionRule, PermissionSettings, PermissionStore, PluginEngineSpec, PluginId, StoreError,
+    ToolAccess, ToolLabel, ToolPlan, ToolPolicy, UserDecision,
 };
 use tokio::sync::broadcast::Receiver;
 
@@ -117,6 +117,7 @@ pub(crate) fn policies() -> Vec<ToolPolicy> {
             live_data: false,
             opens: Vec::new(),
             slow: None,
+            suggestion: None,
             label: None,
         },
         ToolPolicy {
@@ -136,6 +137,7 @@ pub(crate) fn policies() -> Vec<ToolPolicy> {
             live_data: false,
             opens: Vec::new(),
             slow: None,
+            suggestion: None,
             label: Some(ToolLabel {
                 en: "Read a file".to_owned(),
                 fr: "Lire un fichier".to_owned(),
@@ -185,7 +187,6 @@ pub(crate) async fn setup_resolving(
             installation: &[INSTALLATION],
         },
         settings,
-        Lang::Fr,
     )
     .unwrap();
     let model = fakes::model(answers);

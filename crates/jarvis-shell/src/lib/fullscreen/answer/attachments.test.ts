@@ -102,7 +102,7 @@ describe("the files of a request", () => {
     button(root, "Retirer cours.pdf").click();
     flushSync();
     submit(root);
-    await vi.waitFor(() => expect(sent).toEqual([{ type: "turn.submit", text: "Bonjour" }]));
+    await vi.waitFor(() => expect(sent).toEqual([{ type: "turn.submit", text: "Bonjour", attachments: null }]));
   });
 
   it("stay with the text when the core refuses, with its reason", async () => {
@@ -191,7 +191,7 @@ describe("a paste", () => {
     enter(true);
     expect(sent).toEqual([]);
     enter(false);
-    await vi.waitFor(() => expect(sent).toEqual([{ type: "turn.submit", text: "A\n  B" }]));
+    await vi.waitFor(() => expect(sent).toEqual([{ type: "turn.submit", text: "A\n  B", attachments: null }]));
   });
 
   it("takes the text of a copy that also holds its picture, as Word's", async () => {

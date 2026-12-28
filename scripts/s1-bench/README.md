@@ -92,6 +92,10 @@ llama-server.
   (`compare`), and writes them all to
   `attached-bench-<time>.jsonl`. `EXPECT=<regex>` names what a right answer
   says. The server needs `--mmproj <file> --image-max-tokens 1280`. Not run yet.
+- `joined-bench.mjs <base-url> [runs] [prompt-file]`: a request that goes on
+  after a pause (JAR-423): cut in its middle, taken back (« non, plutôt… »)
+  or followed by another sentence, its rest joined to it or replacing it.
+  The figures are in `docs/research/stt-bench.md`.
 - `why.mjs <base-url>`: replays failing requests with thinking on and prints
   the model's reasoning.
 - Diagnosis, the tools that found the line of the prompt that kept the

@@ -712,7 +712,7 @@ describe("the window that adds a connection", () => {
 
     button(window.dialog(), "Essayer").click();
     await settle();
-    expect(window.sent.at(-1)).toEqual({ type: "turn.submit", text: example });
+    expect(window.sent.at(-1)).toEqual({ type: "turn.submit", text: example, attachments: null });
     expect(window.nav.open).toHaveBeenCalledExactlyOnceWith(FULLSCREEN);
     expect(window.root.querySelector("dialog")).toBeNull();
   });

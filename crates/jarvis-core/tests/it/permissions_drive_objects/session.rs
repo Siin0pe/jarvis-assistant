@@ -125,6 +125,7 @@ impl McpSession for DriveSession {
     async fn call(
         &self,
         _turn_id: &TurnId,
+        _lang: Lang,
         call: &ToolCall,
         _cancel: CancellationToken,
     ) -> ToolResult {
@@ -175,6 +176,7 @@ pub(crate) fn policy(tool: &str) -> ToolPolicy {
         live_data: false,
         opens: Vec::new(),
         slow: None,
+        suggestion: None,
     }
 }
 
@@ -244,7 +246,6 @@ pub(crate) async fn wired_gate(
             installation: &[INSTALLATION],
         },
         settings,
-        Lang::Fr,
     )
     .unwrap()
     .with_objects(Arc::clone(&registry) as Arc<dyn ObjectReader>);

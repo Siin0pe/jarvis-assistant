@@ -53,7 +53,6 @@ pub(super) async fn run(
         Within {
             turn,
             deferred: &deferred,
-            reading: None,
         },
         vec![(String::new(), call)],
         cancel,

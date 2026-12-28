@@ -57,11 +57,6 @@ impl Written {
         }
     }
 
-    /// Whether the next step goes on from words already said.
-    pub(super) const fn are_said(&self) -> bool {
-        matches!(self, Self::Said { .. })
-    }
-
     /// The step wrote `text`, then asked for `tool_calls`: its message joins
     /// `messages`. Words already heard (`said` for those of this step) are
     /// part of it, and are not said again.

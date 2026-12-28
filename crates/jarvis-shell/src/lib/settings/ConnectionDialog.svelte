@@ -302,7 +302,7 @@
   async function tryIt(example: string): Promise<string | null> {
     const text = example.trim();
     if (text === "") return null;
-    const outcome = await ask({ type: "turn.submit", text });
+    const outcome = await ask({ type: "turn.submit", text, attachments: null });
     // Closed while waiting: the user stays where they are.
     if (gone) return null;
     const why = outcome === null ? texts.entry.unreachable : submitRefusal(outcome);

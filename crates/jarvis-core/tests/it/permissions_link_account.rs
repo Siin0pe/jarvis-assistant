@@ -51,7 +51,10 @@ async fn an_account_always_gets_its_card_and_takes_a_spoken_yes() {
     let (s, plan, review) = card(&[]).await;
     assert_eq!(plan.calls[0].summary, "Lier ta boîte Gmail");
     assert_eq!(plan.calls[0].always, AlwaysOffer::Never);
-    assert_eq!(plan.announcement, "Je vais lier ta boîte Gmail, d'accord ?");
+    assert_eq!(
+        plan.announcement,
+        "Je vais lier ta boîte Gmail, je le fais ?"
+    );
     assert_eq!(
         s.gate
             .decide_open(&TurnId::new("t1"), UserDecision::AllowOnce, &[]),

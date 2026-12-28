@@ -3,7 +3,7 @@
 // cargo-hack 0.6.48). Two passes: the libraries and binaries alone, where no
 // development dependency can turn a missing feature on, then every target,
 // for the tests that need a feature and do not say so
-// (docs/rules/build-and-docs.md, « Dependencies »; docs/rules/tests.md).
+// (docs/rules/dependencies.md, « Dependencies »; docs/rules/tests.md).
 // A warning fails: `build.warnings` does it without rebuilding the
 // dependencies, as `RUSTFLAGS` would.
 import { spawnSync } from "node:child_process";

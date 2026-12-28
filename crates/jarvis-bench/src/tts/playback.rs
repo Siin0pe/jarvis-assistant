@@ -142,7 +142,10 @@ pub(crate) fn seconds_of(speech: &Speech) -> f64 {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{
+        Arc, AudioOutput, CancellationToken, Clock, Duration, Mutex, RealTime, SharedLog, Speech,
+        mpsc,
+    };
     use jarvis_voice::clock::SteppedClock;
 
     /// `seconds` of a constant level at 16 kHz.

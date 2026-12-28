@@ -14,31 +14,7 @@ path = "src/main.rs"
 required-features = ["download"]
 
 [[test]]
-name = "archive"
-required-features = ["download"]
-
-[[test]]
-name = "download"
-required-features = ["download"]
-
-[[test]]
-name = "install"
-required-features = ["download"]
-
-[[test]]
-name = "space"
-required-features = ["download"]
-
-[[test]]
-name = "relocate"
-required-features = ["download"]
-
-[[test]]
-name = "relocate_refusals"
-required-features = ["download"]
-
-[[test]]
-name = "store"
+name = "it"
 required-features = ["download"]
 
 [features]
@@ -50,11 +26,13 @@ download = [
     "dep:anyhow",
     "dep:async-trait",
     "dep:bzip2",
+    "dep:caseless",
     "dep:dirs",
     "dep:futures",
     "dep:http-content-range",
     "dep:lexopt",
     "dep:reqwest",
+    "dep:same-file",
     "dep:fs4",
     "dep:sha2",
     "dep:tar",
@@ -79,6 +57,8 @@ async-trait = { workspace = true, optional = true }
 # backend, `libbz2-rs-sys`, is under the bzip2-1.0.6 license, which
 # `deny.toml` does not allow.
 bzip2 = { version = "0.6", default-features = false, features = ["bzip2-sys", "static"], optional = true }
+# Unicode canonical caseless matching for models folder destination checks (ADR-0028, ADR-0128).
+caseless = { workspace = true, optional = true }
 futures = { workspace = true, optional = true }
 hex = "0.4"
 # The `Content-Range` of a resumed download, by RFC 7233's grammar: one
@@ -89,6 +69,8 @@ lexopt = { version = "0.3", optional = true }
 # Tauri already needs): `rustls` brings `aws-lc-rs` or `ring`, whose ISC
 # license `deny.toml` does not allow.
 reqwest = { workspace = true, features = ["native-tls", "stream"], optional = true }
+# The models folder reached by another path, never deleted (JAR-684).
+same-file = { workspace = true, optional = true }
 serde.workspace = true
 # 0.10: already in the lockfile (Linux secret store), and its hasher is an
 # `io::Write`, so a file is hashed with `io::copy`.

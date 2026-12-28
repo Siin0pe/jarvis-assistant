@@ -22,17 +22,15 @@ use crate::plugins_tool::PluginLink;
 use crate::settings_tool::SettingsLink;
 
 mod attached;
-mod calculation;
 mod calls;
 mod claims;
 mod given;
-mod live;
+mod outside_turn;
 mod pending;
 mod ports;
 mod prompt;
 mod run;
-mod seen;
-mod unseen;
+mod tool_ids;
 
 pub(crate) use attached::is_image;
 pub(crate) use calls::error_result;
@@ -179,7 +177,7 @@ impl Engine for AgentLoop {
     }
 
     async fn run_unseen(&self, action: &RequestedAction, lang: Lang) -> Option<ToolResult> {
-        unseen::run(&self.parts, action, lang).await
+        outside_turn::run(&self.parts, action, lang).await
     }
 
     fn take_notices(&self) -> Option<mpsc::Receiver<(PluginId, PluginNoticeMessage)>> {

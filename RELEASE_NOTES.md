@@ -2,9 +2,35 @@
 
 The notes of each release, newest first: the updater shows them in the app, and the Release on GitHub carries them, so they are written in plain English, for the people who use Jarvis. A section says what changes for them, without ticket or pull request numbers. Its heading is the version exactly, without the `v` of the tag (`## 0.2.0`, `## 0.2.0-beta.1`). A tag whose version has no section here, or an empty one, stops the release (`.github/scripts/release-notes.mjs`).
 
-## 0.1.0-beta.13
+## 1.0.0-beta.2
+
+- Mail: a new "Chiffrement de l'envoi" setting chooses TLS or STARTTLS, so a server that asks for STARTTLS on another port than 587, such as 25 or 2525, can now send. Mail is never sent unencrypted. A port you had already entered is kept: if the SMTP port field shows 465 and you choose STARTTLS, empty it.
+
+## 1.0.0-beta.1
 
 - Mail: a new function reads and sends the mail of Free, Orange, Wanadoo and other providers that take a password. Turn it on in "Fonctions" and enter your address and password (Gmail and Orange want an app password). Every mail is shown whole and waits for your approval.
+- AMD graphics cards can now run the model, instead of the processor. A new setting, "Carte graphique", chooses between automatic, CUDA, Vulkan and processor.
+- A minimal view of the full screen keeps only the orb and the subtitles: use the corner button, Ctrl+E, "Affichage", or ask for it.
+- At rest, the full screen suggests up to three requests under the last answer.
+- A new, calmer look: fewer text sizes, one frame shape and solid panels.
+- Ask in words to go full screen, windowed, borderless, larger or back to the orb, and Jarvis changes its own window.
+- Saying "stop" while Jarvis speaks silences it at once, and a new request no longer waits for the previous one to finish.
+- Calls such as "Jarvis s'il te plaît" or "Jarvis à midi" are now heard.
+- The voice reads "1 000 €", "21.5 °C", dotted numbers, phone numbers and names like "Monsieur X" correctly, and no longer glues a tool's name to the next word.
+- Reminders: lengths such as "une dizaine de minutes" or "1,5 heure" are understood or nothing is created, you can extend a running timer, and Jarvis reads back exactly what was saved, with the day before the date.
+- "Après-demain" is no longer taken for "demain".
+- Jarvis answers faster in a long conversation, runs several look-ups at once, and stops when it keeps repeating the same step.
+- Saying "non" to a card ends the request there, with no other attempt.
+- A card is no longer approved by a key held down, nor by a spoken "oui" when part of it was not read aloud. It stays usable over an open popup.
+- Asking to open an application that is already open behind another window no longer starts a second one.
+- Permissions now apply to a whole tool. Turning a function off no longer asks for confirmation, and Jarvis says which other functions stopped with it.
+- A model file of your own that is larger than your graphics card is accepted with a warning instead of refused. Bringing a new file while yours is in use now loads it.
+- Moving the models folder can no longer delete it when the same folder is reached through another path, such as a network share.
+- Web search ignores the system proxy, so that it cannot reach addresses on your own network, and reads figures from public sources more reliably.
+- Files and Office: a rename that only changes capitals works, Word text boxes are read once, and replacing text in Word handles "^" as written.
+- The light theme applies to the small orb window too, the keyboard keeps its place after you change a setting, and arrows work in the history search field.
+- When the model server fails or the conversation is too long, Jarvis says why.
+- Asked about its own instructions, Jarvis is no longer stopped beforehand: it is still told not to quote them, but may sum them up.
 
 ## 0.1.0-beta.12
 

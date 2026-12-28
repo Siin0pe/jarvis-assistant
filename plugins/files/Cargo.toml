@@ -14,17 +14,20 @@ path = "src/main.rs"
 
 [dependencies]
 base64.workspace = true
-dirs.workspace = true
 # Tells an image by its first bytes (ADR-0126).
 infer = "0.22.0"
 # Brings an image to a size and a kind the model server reads (ADR-0126). No
 # "gif": its decoder locks a second weezl beside lopdf's.
 image = { version = "0.25.10", default-features = false, features = ["bmp", "jpeg", "png", "webp"] }
+# Atomic write of its journal, data folder and stdio start.
+jarvis-plugin-kit.workspace = true
 renamore = "0.3"
 rmcp = { workspace = true, features = ["server", "transport-io"] }
 # Each tool's name written once (JAR-312).
 jarvis-protocol-derive.workspace = true
-same-file = "1"
+# A name as it is heard, shared with the system plugin.
+jarvis-spoken.workspace = true
+same-file.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 similar = "3"
@@ -37,8 +40,6 @@ tempfile.workspace = true
 thiserror.workspace = true
 tokio = { workspace = true, features = ["macros", "rt", "sync"] }
 tokio-util.workspace = true
-# A name's accents taken off, to compare it as it is heard.
-unicode-normalization.workspace = true
 walkdir = "2"
 
 [dev-dependencies]

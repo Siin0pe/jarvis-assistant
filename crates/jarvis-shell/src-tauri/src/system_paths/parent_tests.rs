@@ -43,6 +43,7 @@ fn policy(name: &str, access: ToolAccess) -> ToolPolicy {
         live_data: false,
         opens: Vec::new(),
         slow: None,
+        suggestion: None,
         label: None,
     }
 }
@@ -77,7 +78,6 @@ fn machine() -> Machine {
             protected_folders: vec![text(&dir.join("home").join(".ssh"))],
             forbidden_folders: vec![text(&dir.join("work").join("vault"))],
         },
-        Lang::Fr,
     )
     .unwrap();
     gate.register(

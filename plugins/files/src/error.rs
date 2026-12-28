@@ -65,13 +65,6 @@ pub enum FilesError {
     /// Bytes that are not UTF-8 text, nor an image `files.read` shows.
     #[error("{0:?} is not UTF-8 text")]
     NotText(PathBuf),
-    /// A long file would lose more than half of its text.
-    #[error(
-        "nothing was written: {0:?} is long, and would lose more than half of its text. You may \
-         have read only a part of it. Do not delete it: tell the user, and offer to write the new \
-         text in another file"
-    )]
-    LosesText(PathBuf),
     /// The file is marked read-only.
     #[error("{0:?} is read-only")]
     ReadOnly(PathBuf),

@@ -116,17 +116,6 @@ async fn said_after_repeating(
 }
 
 #[tokio::test]
-async fn a_step_the_user_refused_is_left_undone_after_a_repetition() {
-    let gate = FakeGate {
-        refuse: vec!["reminders.cancel".to_owned()],
-        ..FakeGate::default()
-    };
-    let call = ("reminders.cancel", "{}");
-    let said = said_after_repeating(gate, 3, call, "Le rappel est annulé.").await;
-    assert_eq!(said, "D'accord, je ne le fais pas.");
-}
-
-#[tokio::test]
 async fn a_success_claimed_after_a_repeated_refusal_of_a_rule_is_replaced() {
     let gate = FakeGate {
         forget: Some("reminders.cancel".to_owned()),

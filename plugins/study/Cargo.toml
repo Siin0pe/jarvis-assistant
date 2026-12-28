@@ -13,8 +13,8 @@ name = "jarvis-study"
 path = "src/main.rs"
 
 [dependencies]
-# The plugin's own folder under the system's local data folder.
-dirs.workspace = true
+# Atomic write of its cards, data folder and stdio start.
+jarvis-plugin-kit.workspace = true
 jarvis-ooxml.workspace = true
 # A revision card's dates, and today's in the system's time zone.
 jiff.workspace = true

@@ -2,51 +2,12 @@
 //! bounds of a timestamp, and the errors the port reports.
 
 use jarvis_protocol::{
-    HistoryCursor, HistoryQuery, Lang, ModelProfileId, PageSize, Session, SessionHead, SessionId,
-    SessionStore, StoreError, Turn, TurnId, TurnStatus, UserInput,
+    HistoryCursor, HistoryQuery, ModelProfileId, PageSize, Session, SessionId, SessionStore,
+    StoreError,
 };
 use jarvis_storage::{Database, HistoryStore, StorageError};
 
-fn turn(session: &str, id: &str, text: &str, at: u64) -> Turn {
-    Turn {
-        id: TurnId::new(id),
-        session_id: SessionId::new(session),
-        input: UserInput::Text {
-            attachments: None,
-            text: text.into(),
-        },
-        lang: Lang::Fr,
-        output: "ok".into(),
-        status: TurnStatus::Done,
-        tool_calls: Vec::new(),
-        tool_results: Vec::new(),
-        latency: None,
-        started_at_ms: jarvis_protocol::Timestamp::new(at),
-        ended_at_ms: Some(jarvis_protocol::Timestamp::new(at + 10)),
-    }
-}
-
-fn session(id: &str, texts: &[&str], at: u64) -> Session {
-    Session {
-        id: SessionId::new(id),
-        turns: (0_u64..)
-            .zip(texts)
-            .map(|(i, text)| turn(id, &format!("{id}-t{i}"), text, at + i))
-            .collect(),
-        profile: ModelProfileId::new("local"),
-        created_at_ms: jarvis_protocol::Timestamp::new(at),
-        updated_at_ms: jarvis_protocol::Timestamp::new(at),
-    }
-}
-
-fn head(session: &Session) -> SessionHead {
-    SessionHead {
-        id: session.id.clone(),
-        profile: session.profile.clone(),
-        created_at_ms: session.created_at_ms,
-        updated_at_ms: session.updated_at_ms,
-    }
-}
+use crate::support::history::{head, save, session, turn};
 
 #[expect(
     clippy::unwrap_used,
@@ -59,8 +20,8 @@ fn page(size: u32) -> PageSize {
 #[test]
 fn a_page_that_holds_every_session_has_no_next() {
     let mut db = Database::open_in_memory().unwrap();
-    db.save_session(&session("s1", &["a"], 1_000)).unwrap();
-    db.save_session(&session("s2", &["b"], 2_000)).unwrap();
+    save(&mut db, &session("s1", &["a"], 1_000)).unwrap();
+    save(&mut db, &session("s2", &["b"], 2_000)).unwrap();
 
     let listed = db
         .list_sessions(&HistoryQuery {
@@ -113,39 +74,6 @@ fn saving_a_turn_updates_the_profile_and_activity_but_not_the_preview() {
 }
 
 #[test]
-fn saving_a_session_again_updates_the_preview_it_is_listed_with() {
-    // `save_session` replaces what was stored, its first turn included: the
-    // preview `history.list` shows is the new first request.
-    let mut db = Database::open_in_memory().unwrap();
-    db.save_session(&session("s1", &["bonjour"], 1_000))
-        .unwrap();
-    let mut replaced = session("s1", &["bonsoir"], 1_000);
-    replaced.updated_at_ms = jarvis_protocol::Timestamp::new(2_000);
-    db.save_session(&replaced).unwrap();
-
-    let store = HistoryStore::new(db);
-    let listed = store.list_sessions(&HistoryQuery::default()).unwrap();
-    assert_eq!(listed.sessions.len(), 1);
-    assert_eq!(listed.sessions[0].preview, "bonsoir");
-    assert_eq!(
-        listed.sessions[0].updated_at_ms,
-        jarvis_protocol::Timestamp::new(2_000)
-    );
-    assert_eq!(listed.sessions[0].turn_count, 1);
-}
-
-#[test]
-fn a_session_saved_without_turns_has_an_empty_preview() {
-    let mut db = Database::open_in_memory().unwrap();
-    let empty = session("s1", &[], 1_000);
-    db.save_session(&empty).unwrap();
-
-    let listed = db.list_sessions(&HistoryQuery::default()).unwrap();
-    assert_eq!(listed.sessions[0].preview, "");
-    assert_eq!(listed.sessions[0].turn_count, 0);
-}
-
-#[test]
 fn a_creation_time_above_i64_is_refused_and_saves_nothing() {
     let mut db = Database::open_in_memory().unwrap();
     let too_late = Session {
@@ -154,13 +82,12 @@ fn a_creation_time_above_i64_is_refused_and_saves_nothing() {
     };
 
     assert!(matches!(
-        db.save_session(&too_late),
+        db.save_turn(&head(&too_late), &too_late.turns[0]),
         Err(StorageError::Timestamp(u64::MAX))
     ));
     assert_eq!(
         db.list_sessions(&HistoryQuery::default()).unwrap().sessions,
-        [],
-        "the whole session was rolled back"
+        []
     );
     assert_eq!(db.load_session(&too_late.id).unwrap(), None);
 }
@@ -186,7 +113,7 @@ fn a_turn_started_above_i64_is_refused_and_leaves_no_session() {
 #[test]
 fn a_cursor_above_i64_is_refused_when_listing() {
     let mut db = Database::open_in_memory().unwrap();
-    db.save_session(&session("s1", &["a"], 1_000)).unwrap();
+    save(&mut db, &session("s1", &["a"], 1_000)).unwrap();
     let cursor = HistoryCursor {
         updated_at_ms: jarvis_protocol::Timestamp::new(u64::MAX),
         session_id: SessionId::new("s1"),

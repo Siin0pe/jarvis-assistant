@@ -23,6 +23,9 @@ use crate::verdict::PermissionReason;
 /// compatible across the whole 1.x line.
 pub const PLUGIN_API: &str = "1";
 
+/// The longest suggestion phrase of a tool, in characters (JAR-544).
+pub const SUGGESTION_MAX_CHARS: usize = 32;
+
 /// A plugin manifest.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -233,6 +236,13 @@ pub struct ToolPolicy {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub slow: Option<Localized>,
+    /// The request the full screen offers for this tool at rest, in each
+    /// language, for example `{ en = "What time is it?", fr = "Quelle heure est-il ?" }`.
+    /// From 1 to 32 characters, no control, invisible or line-separator
+    /// character; the HUD sends the visible phrase as typed text.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub suggestion: Option<Localized>,
 }
 
 /// One MCP server of a plugin.
@@ -275,5 +285,6 @@ mod tests {
         assert_eq!(policy.paths, Vec::<String>::new());
         assert_eq!(policy.always_allow_by, None);
         assert!(!policy.untrusted_output);
+        assert_eq!(policy.suggestion, None);
     }
 }

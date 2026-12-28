@@ -122,7 +122,7 @@ pub(crate) fn plain(text: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{inline, plain};
 
     #[test]
     fn text_between_backticks_is_code() {

@@ -308,15 +308,15 @@ async fn privacy_and_online_settings_are_asked_every_time_whatever_the_tool_s_pe
     let mut s = setup(
         vec![
             set("memory", "false"),
-            set("autoUpdateCheck", "false"),
             set("memory", "true"),
-            says(&["Voilà."]),
+            set("autoUpdateCheck", "false"),
         ],
         permissions.clone(),
         "",
     )
     .await;
-    s.orchestrator
+    let turn = s
+        .orchestrator
         .submit(ask("Oublie la mémoire"))
         .await
         .unwrap();
@@ -338,12 +338,14 @@ async fn privacy_and_online_settings_are_asked_every_time_whatever_the_tool_s_pe
 
     let card = next_card(&mut s.events).await;
     assert!(!s.orchestrator.settings().memory);
-    decide(&s.gate, &card, UserDecision::Deny, Vec::new()).await;
-
-    let card = next_card(&mut s.events).await;
-    assert!(s.orchestrator.settings().auto_update_check);
     decide(&s.gate, &card, UserDecision::AllowOnce, Vec::new()).await;
     eventually(|| s.orchestrator.settings().memory).await;
+
+    // A « non » ends the turn: asked last.
+    let card = next_card(&mut s.events).await;
+    decide(&s.gate, &card, UserDecision::Deny, Vec::new()).await;
+    until_ended(&mut s.events, &turn).await;
+    assert!(s.orchestrator.settings().auto_update_check);
     // No rule was added by « toujours ».
     assert_eq!(permissions_of(&s.gate).await.rules, permissions.rules);
     assert!(s.saved.0.lock().is_empty());

@@ -49,6 +49,7 @@ impl McpRegistry {
     #[must_use]
     pub fn at(address: &str) -> Self {
         Self {
+            // A copy: `default` lends a constant.
             address: address.to_owned(),
         }
     }
@@ -59,24 +60,24 @@ impl McpRegistry {
             &self.address,
             [("search", name), ("version", "latest"), ("limit", LIMIT)],
         )
-        .map_err(|err| failed(&format!("the registry's address is unreadable: {err}")))?;
+        .map_err(|err| failed(format!("the registry's address is unreadable: {err}")))?;
         // No redirect: the service's name goes to the registry alone.
         let client = Client::builder()
             .timeout(TIMEOUT)
             .redirect(Policy::none())
             .https_only(url.scheme() == "https")
             .build()
-            .map_err(|err| failed(&format!("the HTTP client cannot be built: {err}")))?;
+            .map_err(|err| failed(format!("the HTTP client cannot be built: {err}")))?;
         // The URL of an error holds the name searched: it is left out.
-        let unreachable = |err: reqwest::Error| failed(&causes(&err.without_url()));
+        let unreachable = |err: reqwest::Error| failed(causes(&err.without_url()));
         let mut response = client.get(url).send().await.map_err(unreachable)?;
         if response.status() != reqwest::StatusCode::OK {
-            return Err(failed(&format!("it answered {}", response.status())));
+            return Err(failed(format!("it answered {}", response.status())));
         }
         let mut body = Vec::new();
         while let Some(chunk) = response.chunk().await.map_err(unreachable)? {
             if body.len() + chunk.len() > ANSWER_MAX_BYTES {
-                return Err(failed("its answer is too large"));
+                return Err(failed("its answer is too large".to_owned()));
             }
             body.extend_from_slice(&chunk);
         }
@@ -103,10 +104,8 @@ fn causes(err: &dyn Error) -> String {
     told
 }
 
-fn failed(detail: &str) -> RegistryError {
-    RegistryError {
-        detail: detail.to_owned(),
-    }
+fn failed(detail: String) -> RegistryError {
+    RegistryError { detail }
 }
 
 #[derive(Deserialize)]
@@ -155,7 +154,7 @@ struct Header {
 /// gives its place only.
 fn read(body: &[u8]) -> Result<Vec<RegistryEntry>, RegistryError> {
     let list: List = serde_json::from_slice(body).map_err(|err| {
-        failed(&format!(
+        failed(format!(
             "its answer is not a list ({:?} at line {}, column {})",
             err.classify(),
             err.line(),

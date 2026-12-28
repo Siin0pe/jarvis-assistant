@@ -199,6 +199,7 @@ impl TryFrom<ToolPolicy> for ToolRules {
             live_data,
             opens,
             slow,
+            suggestion: _,
         } = policy;
         let opens = path_argument(&paths)
             .filter(|_| !opens.is_empty())

@@ -11,7 +11,7 @@ use fakes::{
 };
 use jarvis_protocol::ToolOutcome;
 use jarvis_protocol::{ChatError, ChatEvent, ChatMessage, FinishReason};
-use jarvis_protocol::{EngineEvent, ToolContent, TurnStatus, UserInput};
+use jarvis_protocol::{EngineEvent, Lang, ToolContent, TurnStatus, UserInput};
 
 /// The core tools offered in every request.
 const ALWAYS_OFFERED: [&str; 3] = ["ui.show", "listen.pause", "turn.stop"];
@@ -116,7 +116,7 @@ async fn reviews_a_plan_once_then_runs_it_in_order() {
             EngineEvent::Done { .. } => "done",
             EngineEvent::ToolProgress { .. } => "progress",
             EngineEvent::Speed(_) => "speed",
-            EngineEvent::ToolSlow(_) => "slow",
+            EngineEvent::ToolSlow { .. } => "slow",
             EngineEvent::ToolAwaitsUser(_) => "awaits",
         })
         .collect();
@@ -400,4 +400,18 @@ async fn a_plugin_tool_cannot_take_a_core_tool_name() {
     )
     .await;
     assert_eq!(tool_names(&model.requests()[0]), ALWAYS_OFFERED);
+}
+
+#[tokio::test]
+async fn tool_calls_receive_the_turn_language() {
+    let model = fakes::model(vec![
+        calls(&[("websearch.search", r#"{"query":"rust"}"#)]),
+        says(&["Found it."]),
+    ]);
+    let tools = FakeTools::new(&[("jarvis.websearch", "websearch.search", returns("ok"))]);
+    let mut turn = context("search rust", vec![]);
+    turn.turn.lang = Lang::En;
+    run(&agent(&model, &tools, &FakeGate::allowing()), turn).await;
+
+    assert_eq!(*tools.langs.lock(), [Lang::En]);
 }

@@ -67,7 +67,7 @@ impl Note {
     }
 
     /// Its line in a listing, `- n1: « … » (2026-12-24)`: the core reads the
-    /// name of a note about to be removed between « » (`agent/seen.rs`), so a
+    /// name of a note about to be removed between « » (`agent/tool_ids.rs`), so a
     /// note is one line whatever its text holds.
     pub(crate) fn line(&self) -> String {
         format!("- {}: « {} » ({})", self.id(), self.extract(), self.date)
@@ -146,7 +146,7 @@ pub(crate) fn folded(text: &str) -> String {
 mod tests {
     use jiff::civil::date;
 
-    use super::*;
+    use super::{EXTRACT_CHARS, Note, TEXT_MAX_CHARS, checked, folded, words};
 
     fn note(text: &str) -> Note {
         Note::new(1, text.to_owned(), date(2026, 12, 24)).unwrap()

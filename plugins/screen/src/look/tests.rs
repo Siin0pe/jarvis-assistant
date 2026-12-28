@@ -2,8 +2,12 @@
 
 use std::sync::atomic::Ordering;
 
-use super::*;
+use super::{
+    CANCELLED, CallToolResult, CancellationToken, CaptureError, ContentBlock, MIME_PNG, look,
+    shrink,
+};
 use crate::fake::FakeScreens;
+use base64::Engine as _;
 
 fn look_at(value: &serde_json::Value, capturer: &FakeScreens) -> CallToolResult {
     let arguments = value.as_object().expect("an object");

@@ -98,4 +98,11 @@ opens: Array<string>,
  * (ADR-0108). Only for a tool that only reads (`reads`,
  * `readsShallow`): any other has its plan announced already.
  */
-slow?: Localized, };
+slow?: Localized, 
+/**
+ * The request the full screen offers for this tool at rest, in each
+ * language, for example `{ en = "What time is it?", fr = "Quelle heure est-il ?" }`.
+ * From 1 to 32 characters, no control, invisible or line-separator
+ * character; the HUD sends the visible phrase as typed text.
+ */
+suggestion?: Localized, };

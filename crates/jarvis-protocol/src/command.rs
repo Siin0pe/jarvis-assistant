@@ -64,10 +64,9 @@ pub enum Command {
     TurnSubmit {
         /// The request, as typed; empty when files are sent alone.
         text: String,
-        /// The files the user attached, their paths alone: left out when there is none. A
-        /// request with files always starts a turn, its text never answers a card.
-        #[serde(skip_serializing_if = "Option::is_none")]
-        #[ts(optional)]
+        /// The files the user attached, their paths alone; `null` for none. A request with files
+        /// always starts a turn, its text never answers a card.
+        #[serde(deserialize_with = "crate::required::option")]
         attachments: Option<AttachedFiles>,
     },
     /// Stop a turn (EF-05): the model request, the running tools (MCP
@@ -143,6 +142,7 @@ pub enum Command {
     #[serde(rename = "memory.list")]
     MemoryList {
         /// `None` for the first page; then the `next` of the previous answer.
+        #[serde(deserialize_with = "crate::required::option")]
         after: Option<MemoryCursor>,
         /// Page size, 1 to [`HISTORY_PAGE_MAX`](crate::HISTORY_PAGE_MAX):
         /// another number is refused when the command is read.
@@ -282,6 +282,7 @@ pub enum Command {
         /// The screen.
         screen: HudScreen,
         /// The settings' page; refused with another screen.
+        #[serde(deserialize_with = "crate::required::option")]
         page: Option<String>,
     },
     /// Stop the sentence being spoken, and the rest of this answer's speech,
@@ -305,8 +306,10 @@ pub enum Command {
         /// Text searched in each session's preview only: the first 120
         /// characters of its first request, case-insensitive for ASCII.
         /// Later requests and the answers are not searched (ADR-0012).
+        #[serde(deserialize_with = "crate::required::option")]
         query: Option<String>,
         /// `None` for the first page; then the `next` of the previous answer.
+        #[serde(deserialize_with = "crate::required::option")]
         after: Option<HistoryCursor>,
         /// Page size, 1 to [`HISTORY_PAGE_MAX`](crate::HISTORY_PAGE_MAX):
         /// another number is refused when the command is read.
@@ -375,6 +378,7 @@ pub enum Command {
     ModelsFolderCheck {
         /// A folder the user chose to check, or `None` for the current
         /// folder alone.
+        #[serde(deserialize_with = "crate::required::option")]
         folder: Option<String>,
     },
     /// Move the models into `folder` (`None`: the default `<data>/models/`),
@@ -384,6 +388,7 @@ pub enum Command {
     #[serde(rename = "modelsFolder.move")]
     ModelsFolderMove {
         /// The folder the user chose, `None` to return to the default.
+        #[serde(deserialize_with = "crate::required::option")]
         folder: Option<String>,
     },
     /// Stop the move under way; the current folder stays in use and intact.
@@ -474,6 +479,7 @@ pub enum Command {
         /// The address of its MCP endpoint.
         url: ConnectionUrl,
         /// Who publishes the server, when known.
+        #[serde(deserialize_with = "crate::required::option")]
         publisher: Option<ConnectionText>,
     },
     /// Connect: with the tokens kept, else after a sign-in in the browser.

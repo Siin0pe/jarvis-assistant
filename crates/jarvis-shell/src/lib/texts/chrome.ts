@@ -87,14 +87,6 @@ export const chrome = {
       pause: "Me mettre en pause",
       stop: "M'arrêter",
     } satisfies Record<ShortcutAction, string>,
-    /** The Super key (Tauri's `Super`, `Meta`, `Command`), as each system names it. */
-    superKey: { windows: "Win", macos: "Cmd", linux: "Super" },
-    /** Key names as the user's keyboard shows them. */
-    names: {
-      Control: "Ctrl",
-      Shift: "Maj",
-      Space: "Espace",
-    } as Record<string, string>,
   },
   /** The core's notices, by the orb and on the full screen. */
   notices: {
@@ -150,7 +142,7 @@ export const chrome = {
     menu: {
       /** The menu's name, read by a screen reader. */
       label: "Menu de Jarvis",
-      open: "Ouvrir en plein écran",
+      open: "Ouvrir Jarvis",
       /** The listening item, as the tray icon's: pause, resume, or start. */
       pause: PAUSE_LISTENING,
       resume: "Reprendre l'écoute",

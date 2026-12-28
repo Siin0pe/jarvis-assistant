@@ -161,6 +161,23 @@ fn a_text_and_a_list_are_bounded() {
 }
 
 #[test]
+fn an_actions_arguments_are_bounded_as_a_text_is() {
+    // `{"a":""}` takes 8 of the 4,096 characters.
+    for (length, fits) in [(4_088, true), (4_089, false)] {
+        let PopupSurface::FileChange(mut change) = shown(scenarios::popup_file_change()) else {
+            unreachable!()
+        };
+        change.actions[0].arguments = json!({ "a": "é".repeat(length) });
+        let surface = PopupSurface::FileChange(change);
+        if fits {
+            surface.check().unwrap();
+        } else {
+            assert!(invalid(&surface).contains("arguments"));
+        }
+    }
+}
+
+#[test]
 fn a_look_has_an_area_and_a_diff_numbers_from_one() {
     let PopupSurface::ScreenLook(mut look) = shown(scenarios::popup_screen_look()) else {
         unreachable!()

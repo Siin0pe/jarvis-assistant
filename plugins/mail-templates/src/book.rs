@@ -120,7 +120,7 @@ impl Book {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{Book, MAX_TEMPLATES, Template};
 
     fn template(name: &str) -> Template {
         Template::new(name, "s", "b".to_owned()).unwrap()

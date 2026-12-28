@@ -235,7 +235,7 @@ fn parse<T: DeserializeOwned>(arguments: Map<String, Value>) -> Result<T, ErrorD
 mod tests {
     use std::fs;
 
-    use super::*;
+    use super::{AddArgs, IdArgs, ListArgs, MAX_LISTED, NotesError, NotesServer};
 
     fn add(text: &str) -> AddArgs {
         AddArgs {

@@ -76,7 +76,19 @@ const METRE_PER_SECOND: Unit = unit(
     ["metre per second", "metres per second"],
 );
 const KILOMETRE: Unit = unit(["kilomètre", "kilomètres"], ["kilometre", "kilometres"]);
+const SQUARE_KILOMETRE: Unit = unit(
+    ["kilomètre carré", "kilomètres carrés"],
+    ["square kilometre", "square kilometres"],
+);
 const METRE: Unit = unit(["mètre", "mètres"], ["metre", "metres"]);
+const SQUARE_METRE: Unit = unit(
+    ["mètre carré", "mètres carrés"],
+    ["square metre", "square metres"],
+);
+const CUBIC_METRE: Unit = unit(
+    ["mètre cube", "mètres cubes"],
+    ["cubic metre", "cubic metres"],
+);
 const CENTIMETRE: Unit = unit(["centimètre", "centimètres"], ["centimetre", "centimetres"]);
 const MILLIMETRE: Unit = unit(["millimètre", "millimètres"], ["millimetre", "millimetres"]);
 const KILOGRAM: Unit = unit(["kilogramme", "kilogrammes"], ["kilogram", "kilograms"]);
@@ -121,6 +133,9 @@ static SYMBOLS: &[(&str, &Unit)] = &[
     ("km/h", &SPEED),
     ("m/s", &METRE_PER_SECOND),
     ("km", &KILOMETRE),
+    ("km²", &SQUARE_KILOMETRE),
+    ("m²", &SQUARE_METRE),
+    ("m³", &CUBIC_METRE),
     ("m", &METRE),
     ("cm", &CENTIMETRE),
     ("mm", &MILLIMETRE),

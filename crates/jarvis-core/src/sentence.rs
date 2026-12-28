@@ -11,7 +11,8 @@ const CLOSERS: [char; 7] = ['»', '"', '”', '’', '\'', ')', ']'];
 /// French and English (EF-03).
 const ABBREVIATIONS: &[&str] = &[
     // French
-    "m", "mme", "mlle", "mm", "dr", "pr", "st", "ste", "cf", "ex", "env", // English
+    "m", "mme", "mlle", "mm", "dr", "pr", "st", "ste", "cf", "ex", "env", "av", "apr", "p",
+    "j.-c", // English
     "mr", "mrs", "ms", "prof", "sr", "jr", "vs", "e.g", "i.e", "approx",
 ];
 
@@ -171,7 +172,7 @@ fn boundary(text: &str) -> Option<usize> {
 
 /// Whether the `.` at byte `dot` follows an abbreviation, an initial or a
 /// list number at the start of a line, and so does not end the sentence.
-pub(crate) fn keeps_going(text: &str, dot: usize) -> bool {
+fn keeps_going(text: &str, dot: usize) -> bool {
     let before = text.get(..dot).unwrap_or_default();
     let word = before
         .rsplit(|c: char| c.is_whitespace() || matches!(c, '(' | '«' | '"' | '“'))

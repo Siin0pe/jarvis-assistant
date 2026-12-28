@@ -112,6 +112,7 @@ fn delete_policy() -> ToolPolicy {
         live_data: false,
         opens: Vec::new(),
         slow: None,
+        suggestion: None,
         label: None,
     }
 }
@@ -429,6 +430,7 @@ fn plain(name: &str) -> ToolPolicy {
         live_data: false,
         opens: Vec::new(),
         slow: None,
+        suggestion: None,
         label: None,
     }
 }

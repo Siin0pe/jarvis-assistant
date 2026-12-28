@@ -46,7 +46,7 @@ async fn a_french_card_names_the_setting_and_both_values_in_seconds() {
     assert_eq!(plan.calls[0].call.summary.as_deref(), Some(asked));
     assert_eq!(
         plan.announcement,
-        "Je vais passer le réglage écoute après une réponse à 200 secondes, d'accord ?"
+        "Je vais passer le réglage écoute après une réponse à 200 secondes, je le fais ?"
     );
     // Not the internal key, which the card showed under the sentence.
     assert_eq!(plan.calls[0].value, None);
@@ -61,7 +61,7 @@ async fn an_english_turn_gets_an_english_card() {
     );
     assert_eq!(
         plan.announcement,
-        "I will set the echo cancellation to off, all right?"
+        "I will set the echo cancellation to off, shall I?"
     );
 }
 
@@ -85,25 +85,25 @@ async fn a_view_asked_for_as_a_display_mode_is_worded_as_what_it_does() {
             Lang::Fr,
             "\"orb\"",
             "Afficher l'orbe",
-            "Je vais afficher l'orbe, d'accord ?",
+            "Je vais afficher l'orbe, je le fais ?",
         ),
         (
             Lang::Fr,
             "\"maximized\"",
             "Afficher la grande fenêtre",
-            "Je vais afficher la grande fenêtre, d'accord ?",
+            "Je vais afficher la grande fenêtre, je le fais ?",
         ),
         (
             Lang::En,
             "\"orb\"",
             "Show the orb",
-            "I will show the orb, all right?",
+            "I will show the orb, shall I?",
         ),
         (
             Lang::En,
             "\"maximized\"",
             "Show the large window",
-            "I will show the large window, all right?",
+            "I will show the large window, shall I?",
         ),
     ] {
         let plan = card(lang, asking(&["settings.set"]), "displayMode", value).await;

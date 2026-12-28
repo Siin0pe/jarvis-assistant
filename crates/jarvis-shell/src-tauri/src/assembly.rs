@@ -202,15 +202,16 @@ impl Jarvis {
             )
             .context("model server")?,
         );
-        // `status` reads the recorded theme before any `theme.select`.
-        let bus = EventBus::with_theme(theme);
+        // `status` reads the recorded theme before any `theme.select`, and
+        // notices written before any `settings.changed` use the recorded language.
+        let bus = EventBus::with_theme_and_language(theme, settings.language);
         // One store for every record in `config.toml`: they are made one at
         // a time.
         let store = Arc::new(config_store(&config_file));
         let exe_dir = exe_dir()?;
         let installation = permissions::installation_folders(&exe_dir, plugins);
         let mut forbidden = vec![data.root().to_path_buf()];
-        forbidden.extend(installation.iter().cloned());
+        forbidden.extend(installation);
         let registry = Arc::new(ToolRegistry::new(Arc::clone(&plugins.launcher)));
         let permissions =
             permission_gate(data, &exe_dir, plugins, &bus, &registry, settings.language)?;
@@ -219,7 +220,6 @@ impl Jarvis {
             Arc::clone(&store) as Arc<dyn ProfileStore>,
             saved_profiles,
             bus.clone(),
-            settings.language,
         )
         .with_context(|| format!("model profile: {}", config_file.display()))?;
         // « Contexte » sizes the built-in catalogue only: the `ctxSize` of
@@ -291,8 +291,7 @@ impl Jarvis {
                 Arc::new(move || orchestrator.settings().display.hide_upcoming)
             },
         );
-        let (connections, search) =
-            connection_host(servers, &store, &bus, settings.language, recorded);
+        let (connections, search) = connection_host(servers, &store, &bus, recorded);
         connections.answer_tool(&links.connections);
         let version = updater.current_version();
         let status = StatusBoard::new(
@@ -324,9 +323,9 @@ impl Jarvis {
             .set_models_location(Arc::new(models_location::ShellModelsLocation::new(
                 Arc::clone(&store),
                 manifest,
-                data.root().to_path_buf(),
-                models_dir.clone(),
-                installation,
+                jarvis_models::DefaultFolder::new(data.default_models_dir()),
+                jarvis_models::CurrentFolder::new(models_dir.clone()),
+                forbidden.clone(),
             )) as Arc<dyn ModelsLocation>);
         // During the first-launch journey Jarvis is not awake: no
         // conversation, no model; `start` wakes him once it is over.

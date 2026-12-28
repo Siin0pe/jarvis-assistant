@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { keyLabels } from "../keys";
 import { currentKeySystem } from "../platform";
-import { keyHints, keyLabels, togglesMinimalView } from "./keys";
+import { keyHints, togglesMinimalView } from "./keys";
 
 describe("the help names only keys that work", () => {
   it("writes keys as a French keyboard shows them, one by one", () => {
@@ -17,6 +18,11 @@ describe("the help names only keys that work", () => {
     expect(currentKeySystem("Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0)")).toBe("macos");
     expect(currentKeySystem("Mozilla/5.0 (Windows NT 10.0; Win64; x64)")).toBe("windows");
     expect(currentKeySystem("Mozilla/5.0 (X11; Linux x86_64)")).toBe("linux");
+  });
+
+  it("names Échap, Entrée, an arrow and the keypad as the settings do", () => {
+    const hint = keyHints([{ action: "wake", keys: "Escape+Enter+ArrowUp+Numpad1", state: "active" }], "windows")[0];
+    expect(hint).toEqual({ keys: ["Échap", "Entrée", "↑", "Pavé 1"], action: "M'appeler" });
   });
 
   it("names the active global shortcuts, then the window's keys", () => {

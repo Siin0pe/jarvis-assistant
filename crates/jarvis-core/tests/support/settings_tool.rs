@@ -8,9 +8,7 @@ use jarvis_core::{
     PermissionGate, Profiles, SessionManager, SettingsLink,
 };
 use jarvis_protocol::mock::{MockMemoryStore, MockSessionStore, MockSettingsStore, MockVoiceLink};
-use jarvis_protocol::{
-    Engine, EventEnvelope, Lang, PermissionSettings, PluginEngineSpec, PluginId,
-};
+use jarvis_protocol::{Engine, EventEnvelope, PermissionSettings, PluginEngineSpec, PluginId};
 use jarvis_protocol::{ToolAccess, ToolPolicy};
 use tokio::sync::broadcast;
 
@@ -76,7 +74,6 @@ pub(crate) async fn setup_with_engine<P: Profiles + 'static>(
             installation: &[],
         },
         permissions,
-        Lang::Fr,
     )
     .unwrap();
     let model = fakes::model(answers);
@@ -107,6 +104,7 @@ pub(crate) async fn setup_with_engine<P: Profiles + 'static>(
                 live_data: false,
                 opens: Vec::new(),
                 slow: None,
+                suggestion: None,
                 label: None,
             }],
         })

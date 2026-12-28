@@ -19,6 +19,7 @@ use crate::support::fakes::{self, Answer, FakeGate, FakeTools, MockChatModel};
 /// An orchestrator and what a test looks at.
 pub(crate) struct Setup<V = MockVoiceLink> {
     pub(crate) orchestrator: Arc<Orchestrator>,
+    pub(crate) bus: EventBus,
     pub(crate) events: broadcast::Receiver<EventEnvelope>,
     pub(crate) voice: Arc<V>,
     pub(crate) model: Arc<MockChatModel>,
@@ -97,11 +98,12 @@ pub(crate) fn setup_config<V: VoiceLink + 'static>(
             memory: Arc::clone(&memory),
             clock: Arc::new(FixedClock),
         },
-        bus,
+        bus.clone(),
         config,
     ));
     Setup {
         orchestrator,
+        bus,
         events,
         voice,
         model,

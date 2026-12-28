@@ -17,6 +17,7 @@ use jarvis_protocol::{
 };
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Deserializer, Serialize};
+use serde_json::{Number, Value};
 
 use crate::error::{Result, StorageError};
 use crate::toml_file;
@@ -62,12 +63,18 @@ pub struct Config {
     /// keeps `<data>/models/`.
     #[serde(default)]
     pub models_folder: Option<ModelsFolder>,
-    /// The models folder a move left (`previousModelsFolder`, ADR-0128):
-    /// an absolute path ending in `models`, without `..`; its files
-    /// identical in the current folder are deleted at the next start,
-    /// removed once that cleanup ran.
-    #[serde(default)]
-    pub previous_models_folder: Option<PreviousModelsFolder>,
+    /// The models folders previous moves left (`previousModelsFolder`,
+    /// ADR-0128): one path or a list of absolute paths ending in `models`,
+    /// without `..`; files identical in the current folder are deleted at
+    /// the next start, and each cleaned folder is removed from the list. A
+    /// single entry is written as text so older versions still read it.
+    #[serde(
+        default,
+        skip_serializing_if = "Vec::is_empty",
+        deserialize_with = "previous_models_folders",
+        serialize_with = "serialize_previous_models_folders"
+    )]
+    pub previous_models_folder: Vec<PreviousModelsFolder>,
     /// The plugins the user turned on or off (`plugin.enable`,
     /// `plugin.disable`, EF-10), by id; one left out takes its manifest's
     /// `defaultEnabled`.
@@ -140,6 +147,57 @@ impl Config {
     /// [`StorageError::TomlWrite`] or [`StorageError::Io`].
     pub fn save(&self, path: &Path) -> Result<()> {
         write_toml(path, self)
+    }
+}
+
+/// Parses `previousModelsFolder`, accepting either a single string (written
+/// when one folder waits, for compatibility with older versions) or a list
+/// of strings (when several moves ran before a cleanup succeeded).
+fn previous_models_folders<'de, D: Deserializer<'de>>(
+    deserializer: D,
+) -> std::result::Result<Vec<PreviousModelsFolder>, D::Error> {
+    struct Folders;
+
+    impl<'de> serde::de::Visitor<'de> for Folders {
+        type Value = Vec<PreviousModelsFolder>;
+
+        fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            f.write_str("a previous models folder path or a list of paths")
+        }
+
+        fn visit_str<E: serde::de::Error>(
+            self,
+            value: &str,
+        ) -> std::result::Result<Self::Value, E> {
+            PreviousModelsFolder::parse(value)
+                .map(|folder| vec![folder])
+                .map_err(E::custom)
+        }
+
+        fn visit_seq<A: serde::de::SeqAccess<'de>>(
+            self,
+            mut seq: A,
+        ) -> std::result::Result<Self::Value, A::Error> {
+            let mut folders = Vec::new();
+            while let Some(folder) = seq.next_element::<PreviousModelsFolder>()? {
+                folders.push(folder);
+            }
+            Ok(folders)
+        }
+    }
+
+    deserializer.deserialize_any(Folders)
+}
+
+/// Writes a single pending folder as text so older versions still start;
+/// writes two or more as a list.
+fn serialize_previous_models_folders<S: serde::Serializer>(
+    folders: &[PreviousModelsFolder],
+    serializer: S,
+) -> std::result::Result<S::Ok, S::Error> {
+    match folders {
+        [only] => only.serialize(serializer),
+        many => many.serialize(serializer),
     }
 }
 
@@ -216,13 +274,67 @@ fn settings<'de, D: Deserializer<'de>>(
 /// Parses a table of the file (`settings`, `theme`) over its defaults: a
 /// key the file lacks takes its default, a present value is kept, and an
 /// unknown key is still refused by the protocol type, which requires every
-/// field on the wire.
+/// field on the wire. Merged as JSON: a default of `None` is a `null` there,
+/// and TOML has no way to write it.
 fn with_defaults<E: serde::de::Error, T: Default + Serialize + DeserializeOwned>(
     saved: toml::Table,
 ) -> std::result::Result<T, E> {
-    let mut table = toml::Table::try_from(T::default()).map_err(E::custom)?;
-    overlay(&mut table, saved);
-    table.try_into().map_err(E::custom)
+    let defaults = serde_json::to_value(T::default()).map_err(E::custom)?;
+    let saved = saved
+        .into_iter()
+        .map(|(key, value)| match json(value) {
+            Ok(value) => Ok((key, value)),
+            // The prefix is how `TomlErrorKind` tells it from a syntax error.
+            Err(refused) => Err(E::custom(format_args!(
+                "invalid value: {refused} in `{key}`"
+            ))),
+        })
+        .collect::<std::result::Result<Vec<_>, E>>()?;
+    let read = |entries: &[(String, Value)]| {
+        let mut merged = defaults.clone();
+        for (key, value) in entries {
+            overlay(&mut merged, key, value.clone());
+        }
+        serde_json::from_value::<T>(merged)
+    };
+    read(&saved).map_err(|error| {
+        // serde_json's error does not say which key holds the value.
+        match saved
+            .iter()
+            .find(|entry| read(std::slice::from_ref(*entry)).is_err())
+        {
+            Some((key, _)) => E::custom(format_args!("{error} in `{key}`")),
+            None => E::custom(error),
+        }
+    })
+}
+
+/// A value of the file as JSON. One JSON cannot hold is refused: `nan` would
+/// otherwise read as `null`, a setting left unset.
+fn json(value: toml::Value) -> std::result::Result<Value, String> {
+    Ok(match value {
+        toml::Value::String(text) => Value::String(text),
+        toml::Value::Integer(number) => Value::from(number),
+        toml::Value::Float(number) => Value::Number(
+            Number::from_f64(number).ok_or_else(|| format!("{number} is not a value"))?,
+        ),
+        toml::Value::Boolean(flag) => Value::Bool(flag),
+        toml::Value::Datetime(date) => {
+            return Err(format!("{date} is not a value"));
+        }
+        toml::Value::Array(items) => Value::Array(
+            items
+                .into_iter()
+                .map(json)
+                .collect::<std::result::Result<_, _>>()?,
+        ),
+        toml::Value::Table(table) => Value::Object(
+            table
+                .into_iter()
+                .map(|(key, value)| Ok::<_, String>((key, json(value)?)))
+                .collect::<std::result::Result<_, _>>()?,
+        ),
+    })
 }
 
 /// Parses a table of the file over its defaults (see [`with_defaults`]).
@@ -232,18 +344,21 @@ fn table_with_defaults<'de, D: Deserializer<'de>, T: Default + Serialize + Deser
     with_defaults(toml::Table::deserialize(deserializer)?)
 }
 
-/// Puts each key of `saved` over `defaults`, table by table: a nested
-/// table the file holds in part (`[settings.shortcuts]` with `wake` only)
-/// keeps the defaults of the keys it leaves out.
-fn overlay(defaults: &mut toml::Table, saved: toml::Table) {
-    for (key, value) in saved {
-        match (defaults.get_mut(&key), value) {
-            (Some(toml::Value::Table(defaults)), toml::Value::Table(saved)) => {
-                overlay(defaults, saved);
+/// Puts `saved` over the default at `key`, table by table: a nested table
+/// the file holds in part (`[settings.shortcuts]` with `wake` only) keeps
+/// the defaults of the keys it leaves out.
+fn overlay(defaults: &mut Value, key: &str, saved: Value) {
+    let Value::Object(defaults) = defaults else {
+        return;
+    };
+    match (defaults.get_mut(key), saved) {
+        (Some(nested @ Value::Object(_)), Value::Object(saved)) => {
+            for (key, value) in saved {
+                overlay(nested, &key, value);
             }
-            (_, value) => {
-                defaults.insert(key, value);
-            }
+        }
+        (_, saved) => {
+            defaults.insert(key.to_owned(), saved);
         }
     }
 }

@@ -8,7 +8,7 @@
 id = "jarvis.system"
 name = "Système"
 description = "Dit l'heure, fait un calcul, donne l'espace disque, l'état de la machine et des programmes ; ouvre une application ou un dossier ; règle le volume ; place, réduit et ferme les fenêtres."
-version = "0.1.0"
+version = "0.1.2"
 api = "1"
 defaultEnabled = true
 permissions = ["system_commands"]
@@ -16,7 +16,7 @@ permissions = ["system_commands"]
 [engine]
 mcp = [{ name = "system", bin = "jarvis-system" }]
 tools = [
-  { name = "system.time", label = { en = "Read the date and time", fr = "Lire la date et l'heure" }, access = "reads", summary = { en = "Read the date and time", fr = "Lire la date et l'heure" } },
+  { name = "system.time", label = { en = "Read the date and time", fr = "Lire la date et l'heure" }, access = "reads", suggestion = { en = "What time is it?", fr = "Quelle heure est-il ?" }, summary = { en = "Read the date and time", fr = "Lire la date et l'heure" } },
   { name = "system.calculate", label = { en = "Work out a calculation", fr = "Faire un calcul" }, access = "reads", summary = { en = "Work out {/expression}", fr = "Calculer {/expression}" } },
   { name = "system.duration", label = { en = "Work out a duration", fr = "Calculer une durée" }, access = "reads", summary = { en = "Time from {/start} to {/end}", fr = "Durée de {/start} à {/end}" } },
   { name = "system.when", label = { en = "Work out a time of day", fr = "Calculer une heure" }, access = "reads", summary = { en = "Work out a time from {/known}", fr = "Calculer une heure à partir de {/known}" } },

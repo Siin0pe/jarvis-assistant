@@ -9,8 +9,10 @@ members = [
     "crates/jarvis-model",
     "crates/jarvis-process",
     "crates/jarvis-plugins",
+    "crates/jarvis-plugin-kit",
     "crates/jarvis-ooxml",
     "crates/jarvis-desktop",
+    "crates/jarvis-spoken",
     "plugins/echo",
     "plugins/screen",
     "plugins/files",
@@ -35,7 +37,7 @@ members = [
 exclude = ["vendor", ".claude"]
 
 [workspace.package]
-version = "0.1.0-beta.12"
+version = "1.0.0-beta.1"
 edition = "2024"
 rust-version = "1.101"
 license = "MIT"
@@ -51,8 +53,10 @@ jarvis-core = { path = "crates/jarvis-core" }
 jarvis-model = { path = "crates/jarvis-model" }
 jarvis-process = { path = "crates/jarvis-process" }
 jarvis-plugins = { path = "crates/jarvis-plugins" }
+jarvis-plugin-kit = { path = "crates/jarvis-plugin-kit" }
 jarvis-ooxml = { path = "crates/jarvis-ooxml" }
 jarvis-desktop = { path = "crates/jarvis-desktop" }
+jarvis-spoken = { path = "crates/jarvis-spoken" }
 jarvis-echo = { path = "plugins/echo" }
 # Without its downloads: a member that needs them adds `features = ["download"]`.
 jarvis-models = { path = "crates/jarvis-models", default-features = false }
@@ -132,6 +136,11 @@ known-folders = "1"
 # dangling ones included, a path to create resolved through its existing
 # folders; its `dunce` feature gives `C:\…` rather than `\\?\C:\…` on Windows.
 soft-canonicalize = { version = "0.5", default-features = false }
+# Whether two paths lead to the same file or folder, by the system's own
+# identity (volume and file index on Windows, device and inode on Unix): a
+# network share or a bind mount gives one folder a second path that no
+# canonical form joins (JAR-684). MIT, already compiled for `walkdir`.
+same-file = "1"
 # Unicode canonical caseless matching (case folding and NFD), to compare
 # a path with a protected folder as Windows and macOS may see it: case
 # ignored (JAR-8), an accent composed or not (macOS, JAR-122).
@@ -236,6 +245,11 @@ lettre = { version = "0.11", default-features = false, features = ["builder", "s
 # Property tests of untrusted inputs (JAR-55). Without the default `fork`
 # and `timeout`: no test runs in a child process.
 proptest = { version = "1.12", default-features = false, features = ["std"] }
+# The mail plugin's test server speaks a real STARTTLS, with a certificate made
+# at each run so that no key is committed. `rustls` on the server's side: a
+# `native-tls` identity on Windows takes RSA keys only.
+rcgen = { version = "0.14", default-features = false, features = ["crypto", "ring"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }
 
 # Errors and logging
 anyhow = "1"

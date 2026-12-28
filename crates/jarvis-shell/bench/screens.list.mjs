@@ -438,6 +438,23 @@ export default [
     tickets: ["JAR-143"],
   },
   {
+    name: "fullscreen-suggestions",
+    title: "Plein écran : suggestions de demandes sous la réponse au repos (?demo=edges&fixture=long_answer&accounts=1)",
+    demo: "edges",
+    query: { fixture: "long_answer", accounts: "1" },
+    t: 6000,
+    tickets: ["JAR-544"],
+  },
+  {
+    name: "fullscreen-suggestions-960",
+    title: "Plein écran 960 × 600 : suggestions sous la plus longue réponse, sans recouvrir le pied (?demo=edges&fixture=long_answer&accounts=1)",
+    demo: "edges",
+    query: { fixture: "long_answer", accounts: "1" },
+    t: 6000,
+    viewport: { width: 960, height: 600 },
+    tickets: ["JAR-544"],
+  },
+  {
     // The web search runs; the bar holds the three plugins with a window, so
     // the web search has no icon there.
     name: "edges-full",

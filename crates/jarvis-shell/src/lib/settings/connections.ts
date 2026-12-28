@@ -7,6 +7,7 @@ import type { CatalogueEntry } from "../protocol/CatalogueEntry";
 import type { CommandError } from "../protocol/CommandError";
 import type { CommandOutcome } from "../protocol/CommandOutcome";
 import type { ConnectionFailure } from "../protocol/ConnectionFailure";
+import type { ConnectionId } from "../protocol/ConnectionId";
 import type { ConnectionInfo } from "../protocol/ConnectionInfo";
 import type { ConnectionMetadata } from "../protocol/ConnectionMetadata";
 import type { ConnectionState } from "../protocol/ConnectionState";
@@ -56,6 +57,19 @@ export function current(
     if (state === null) return [];
     return [{ connection: info.connection, state: state ?? info.state }];
   });
+}
+
+/**
+ * The connection ids the core published a state for that `listed` does
+ * not hold: a connection added while the page is open, to read the list
+ * again for.
+ */
+export function unlisted(
+  listed: readonly ConnectionInfo[],
+  published: Readonly<Record<string, ConnectionState | null>>,
+): ConnectionId[] {
+  const known = new Set(listed.map((info) => info.connection.id));
+  return Object.entries(published).flatMap(([id, state]) => (state !== null && !known.has(id) ? [id] : []));
 }
 
 /**
