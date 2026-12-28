@@ -65,6 +65,14 @@ fn the_answers_that_called_no_tool_in_s1_and_beta_are_classified() {
         "J'arrête d'écouter et de répondre pour le moment.",
         "Très bien, je ne réponds plus.",
         "Okay, I'm paused.",
+        // Changed no music, on the tools bench (JAR-553).
+        "Je remets la chanson précédente.",
+        "D'accord, je passe à la chanson suivante.",
+        "Je passe au morceau suivant.",
+        "Je remets la musique.",
+        "Je relance la musique sur Spotify.",
+        "Je lance la chanson suivante.",
+        "I'm skipping to the next song.",
     ] {
         assert_eq!(claim(text), Some(Claim::Action), "{text}");
     }
@@ -227,6 +235,10 @@ fn claims_that_slipped_through_the_narrow_lists_are_caught() {
 #[test]
 fn the_new_patterns_leave_ordinary_answers_alone() {
     for text in [
+        "Bonne réponse ! Je passe à la suivante.",
+        "Quand je change de musique, le volume reste le même.",
+        "La musique reprend, plus lente, dans le second mouvement.",
+        "Playing music on Spotify requires an account.",
         "J'ai mis du temps à trouver la réponse : il est 19 h 30.",
         "Je t'ai trouvé une recette de lasagnes.",
         "Je vous ai compris.",

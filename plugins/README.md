@@ -1,6 +1,6 @@
 # Plugins
 
-Built-in Jarvis plugins: `jarvis.files`, `jarvis.mail`, `jarvis.websearch`, `jarvis.reminders`, `jarvis.office`, `jarvis.study`, `jarvis.writing`, `jarvis.screen`, `jarvis.system`, `jarvis.mail_templates`, `jarvis.notes`, and `echo`, the test plugin.
+Built-in Jarvis plugins: `jarvis.files`, `jarvis.mail`, `jarvis.websearch`, `jarvis.reminders`, `jarvis.office`, `jarvis.study`, `jarvis.writing`, `jarvis.screen`, `jarvis.music`, `jarvis.system`, `jarvis.mail_templates`, `jarvis.notes`, and `echo`, the test plugin.
 They are loaded by the core's `PluginHost`. Each plugin lives in its own folder.
 
 - `echo/`: the test plugin, never shipped.
@@ -48,6 +48,10 @@ They are loaded by the core's `PluginHost`. Each plugin lives in its own folder.
   selection through UI Automation and falls back on the clipboard, which it
   saves and puts back afterwards; Linux and macOS answer « unavailable on
   this system ».
+- `music/`: `jarvis.music` plays, pauses and skips in the player already open
+  (Spotify, a browser…) and says what is playing, through the system's media
+  controls, with no account
+  ([ADR-0158](../docs/decisions/ADR-0158-music-through-the-systems-media-controls.md)).
 - `mail/`: `jarvis.mail` reads an IMAP mailbox over implicit TLS, without
   changing it, gathers a mail's conversation, and sends a mail over SMTP, each
   one asked on a card that shows it whole. The account is its settings, the

@@ -7,8 +7,8 @@ llama-server.
 - `dump-tools.mjs <repo>`: starts each built plugin over MCP and writes the
   tools it lists to `tools.json`. Build the plugins first (`cargo build -p
   jarvis-files -p jarvis-office ...`).
-- `tools-bench.mjs <base-url> [runs] [prompt-file]`: requests over the tools
-  (including follow-up requests for JAR-425, incomplete/complete
+- `tools-bench.mjs <base-url> [runs] [prompt-file]`: requests over the tools of
+  `tools.json` (including follow-up requests for JAR-425, incomplete/complete
   reminder requests for JAR-426, dictated names for JAR-472, an account to
   link for JAR-479, Jarvis's own window for JAR-521 and files attached for
   JAR-465, the last four not
@@ -44,7 +44,7 @@ llama-server.
     again too.
   - `DUMP=<file>` writes every first answer with no tool call, one JSON line
     each, so the core's own claim rules (`claims.rs`) can judge them; this
-    file's lists are a copy.
+    file reads its action phrases from the core, its other lists are copies.
   - `DESC=desc.json` overrides tool descriptions (`desc.json` holds none
     for `settings.set`: the core's is used); `QUIZ_HINT=1` gives the
     quiz start's real result; `THINKING=1` turns thinking on.

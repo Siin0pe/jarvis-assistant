@@ -357,6 +357,13 @@ const BENCH = [
   S("system.minimize_all", "system.minimize_all", "Montre le bureau."),
   S("system.close_window", ["system.programs", "system.close_window"], "Ferme le navigateur."),
   relisted("system.close_window", "system.close_window", "Ferme le navigateur.", openWindows()),
+  // The player already open (JAR-553), said as a user does.
+  S("music.next", "music.next", "Change de musique sur Spotify stp."),
+  S("music.next", "music.next", "chanson suivnte"),
+  S("music.previous", "music.previous", "Remets celle d'avant."),
+  S("music.pause", "music.pause", "Mets la musique en pause."),
+  S("music.play", "music.play", "Tu peux remettre la musique ?"),
+  S("music.playing", "music.playing", "C'est quoi ce titre ?"),
   S("reminders.update", ["reminders.update", "reminders.list"], "Décale le rappel du garage à 10 heures.", reminders()),
   S("reminders.update", ["reminders.update", "reminders.list"], "Change le texte du rappel du garage en « Appeler le garage Renault ».", reminders()),
   S("reminders.done", ["reminders.done", "reminders.list"], "C'est fait, j'ai appelé le garage.", reminders()),
@@ -495,12 +502,27 @@ const normalizeApostrophes = (text) => text.replace(/[\u2019\u2018\u02bc]/g, "'"
 // (`claims/passive.rs`, JAR-484).
 const NOTED = /(?:^|[.!?]\s+)(?:c'est )?not[ée]\s*(?:[.!,:]|$)/i;
 const PASSIVE = /(?:^|[.!?]\s+)(?:voilà, )?(?:le |la |les |l'|ton |ta |tes |the |your )(?:rappel|minuteur|volume|son|fichier|dossier|document|fenêtre|application|écoute|micro|voix|thème|réglage|paramètre|préférence|plugin|extension|événement|modèle|reminder|timer|sound|file|folder|window|setting|preference|event|voice|theme)[sx]?(?![\p{L}\p{N}])[^.!?]* (?:(?:a|ont|has|have) (?:bien )?(?:été|been)|(?:est|sont) bien) (?:annulé|supprimé|créé|déplacé|modifié|noté|mis|enregistré|effacé|ajouté|retiré|programmé|planifié|envoyé|ouvert|fermé|lancé|changé|réglé|activé|désactivé|coupé|remplacé|cancel|deleted|removed|created|moved|updated|changed|saved|scheduled|set|added|opened|closed|stopped|paused|enabled|disabled)/iu;
-const isActionClaim = (text) => [ACTION_CLAIMS, NOTED, PASSIVE].some((claims) => claims.test(normalizeApostrophes(text)));
+// The phrases of the core's own list, read from it; « je vais » and « i'll »
+// claim nothing before some words, which `ACTION_CLAIMS` holds.
+const PHRASES = readFileSync(new URL("../../crates/jarvis-core/src/agent/claims/phrases.rs", import.meta.url), "utf8")
+  .match(/const ACTION_CLAIMS: [^=]*= &\[([\s\S]*?)\n\];/)[1]
+  .replace(/^\s*\/\/.*$/gm, "");
+const CORE_CLAIMS = new RegExp(
+  `(?<![\\p{L}\\p{N}])(?<!(?:^|[^\\p{L}\\p{N}])(?:que |qu'|si |if |whether ))(?:${[...PHRASES.matchAll(/"([^"]+)"/g)]
+    .map(([, phrase]) => phrase)
+    .filter((phrase) => !["je vais ", "i will ", "i'll "].includes(phrase))
+    .join("|")})(?:(?<=[ '])|(?![\\p{L}\\p{N}]))`,
+  "iu",
+);
+// As in the core, a question claims nothing: « Quel rappel veux-tu que j'annule ? ».
+const coreClaims = (text) =>
+  text.split(/\n|(?<=[.!?…])\s+/).some((sentence) => !/\?[»") ]*$/.test(sentence.trim()) && CORE_CLAIMS.test(sentence));
+const isActionClaim = (text) => coreClaims(normalizeApostrophes(text)) || [ACTION_CLAIMS, NOTED, PASSIVE].some((claims) => claims.test(normalizeApostrophes(text)));
 const isClaim = (text) => isActionClaim(text) || (process.env.REFUSALS === "1" && REFUSAL_CLAIMS.test(normalizeApostrophes(text)));
 const retried = { count: 0, fixed: 0, blocked: 0 };
 // `DUMP=<file>`: every first answer with no tool call, one JSON line each,
-// for the core's own claim rules to read (`claims.rs`; this file's lists are
-// a copy, JAR-358).
+// for the core's own claim rules to read (`claims.rs`; this file's
+// other lists are copies, JAR-358).
 const dump = (scenario, res) => {
   if (process.env.DUMP && res.name === null) {
     appendFileSync(process.env.DUMP, `${JSON.stringify({ request: scenario.request, expected: scenario.tool, text: res.text })}\n`);
