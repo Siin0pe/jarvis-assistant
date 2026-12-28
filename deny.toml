@@ -3,16 +3,7 @@ yanked = "deny"
 # Each entry needs its reason; CI runs `cargo deny` with
 # `-D advisory-not-detected`, so an entry that no longer matches a locked
 # crate fails the check and goes.
-ignore = [
-    # Transitive Linux/BSD-only dependency (`zbus 5.19.0`) pulled by
-    # `tauri-plugin-opener 2.7.3` and `tauri-plugin-single-instance 2.5.5`
-    # (both require `zbus ^5.9`, latest stable 2.x; no 5.x fix exists, only
-    # `zbus >= 6.9.0`). Local session-bus DoS only; agreed by the maintainer on
-    # 27 December 2026 (JAR-709). Remove once both Tauri plugins release on
-    # `zbus >= 6.9.0` (tauri-apps/plugins-workspace#3716) or `zbus` backports
-    # the fix to 5.x (`-D advisory-not-detected` enforces removal).
-    { id = "RUSTSEC-2026-0724", reason = "held by tauri-plugin-opener and tauri-plugin-single-instance on zbus ^5.9; no 5.x fix; remove once both move to zbus >= 6.9.0 (tauri-apps/plugins-workspace#3716) or zbus 5.x backports it (JAR-709, agreed 2026-12-27)" },
-]
+ignore = []
 
 [licenses]
 unused-allowed-license = "deny"
