@@ -1,4 +1,4 @@
-# ADR-0171: Plugin messages in each language
+# ADR-0173: Plugin messages in each language
 
 - Status: Proposed
 - Date: 2026-12-28
