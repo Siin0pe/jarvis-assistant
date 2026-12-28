@@ -121,6 +121,40 @@ fn failed(error: &tauri_plugin_updater::Error) -> UpdaterError {
     UpdaterError::Failed(error.to_string())
 }
 
+/// The update one endpoint offers, `None` when what it publishes is not
+/// newer than this build.
+async fn ask(
+    app: &AppHandle,
+    endpoint: &str,
+) -> Result<Option<Update>, tauri_plugin_updater::Error> {
+    app.updater_builder()
+        .endpoints(vec![endpoint.parse()?])?
+        .build()?
+        .check()
+        .await
+}
+
+/// The answer of a check, from what each endpoint said in the order it was
+/// asked: the update one found, else the first failure, else up to date. A
+/// fallback with nothing published is no failure: the plugin says
+/// `ReleaseNotFound` of an address that answers with no release.
+fn answer<T>(
+    asked: Vec<Result<Option<T>, tauri_plugin_updater::Error>>,
+) -> Result<Option<T>, tauri_plugin_updater::Error> {
+    let mut failure = None;
+    for (place, answered) in asked.into_iter().enumerate() {
+        match answered {
+            Ok(Some(update)) => return Ok(Some(update)),
+            Ok(None) => {}
+            Err(tauri_plugin_updater::Error::ReleaseNotFound) if place > 0 => {}
+            Err(error) => {
+                failure.get_or_insert(error);
+            }
+        }
+    }
+    failure.map_or(Ok(None), Err)
+}
+
 #[async_trait]
 impl Updater for TauriUpdater {
     fn current_version(&self) -> String {
@@ -136,43 +170,29 @@ impl Updater for TauriUpdater {
         // manifest it parses, even when that version is not newer than the
         // running one, so one list would hide a stable release behind an
         // older beta.
-        let mut found: Option<Update> = None;
-        let mut answered = false;
-        let mut last_error = None;
+        let mut asked = Vec::new();
         for endpoint in endpoints(channel) {
-            let endpoint = endpoint
-                .parse()
-                .map_err(|error| UpdaterError::Failed(format!("{error}")))?;
-            let updater = app
-                .updater_builder()
-                .endpoints(vec![endpoint])
-                .and_then(tauri_plugin_updater::UpdaterBuilder::build)
-                .map_err(|error| failed(&error))?;
-            match updater.check().await {
-                Ok(Some(update)) => {
-                    found = Some(update);
-                    break;
-                }
-                Ok(None) => answered = true,
-                Err(error) => last_error = Some(error),
+            let answered = ask(app, endpoint).await;
+            if let Err(error) = &answered {
+                tracing::warn!(endpoint, %error, "an update address failed");
+            }
+            let found = matches!(answered, Ok(Some(_)));
+            asked.push(answered);
+            if found {
+                break;
             }
         }
-        let mut state = self.found.lock();
+        let outcome = answer(asked);
         // A newer check replaces what an older one downloaded.
-        *state = Found {
-            update: found.clone(),
+        *self.found.lock() = Found {
+            update: outcome.as_ref().ok().and_then(Option::clone),
             bytes: None,
         };
-        if let Some(update) = found {
-            return Ok(Some(AvailableUpdate {
-                version: update.version,
-                notes: update.body.unwrap_or_default(),
-            }));
-        }
-        if answered {
-            return Ok(None);
-        }
-        last_error.map_or(Ok(None), |error| Err(failed(&error)))
+        let found = outcome.map_err(|error| failed(&error))?;
+        Ok(found.map(|update| AvailableUpdate {
+            version: update.version,
+            notes: update.body.unwrap_or_default(),
+        }))
     }
 
     async fn download(
