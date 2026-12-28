@@ -1,6 +1,6 @@
 # ADR-0170: Agent rule files are cleaned and bounded in bytes, one per folder
 
-- Status: Accepted
+- Status: Superseded by [ADR-0176](ADR-0176-agent-rule-budgets-and-paths.md) (JAR-720)
 - Date: 2026-12-28
 - Tickets: JAR-718
 - Supersedes [ADR-0075](ADR-0075-agent-files-by-zone.md)

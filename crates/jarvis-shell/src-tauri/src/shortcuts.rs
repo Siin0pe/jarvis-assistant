@@ -19,8 +19,8 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use jarvis_core::{Delivery, EventBus, ShortcutKeys};
 use jarvis_protocol::{
-    Command, CommandError, CommandOutcome, Event, Lang, NoticeLevel, SettingsStore, ShortcutAction,
-    ShortcutStatus, Shortcuts,
+    Catalogues, Command, CommandError, CommandOutcome, Event, NoticeLevel, SettingsStore,
+    ShortcutAction, ShortcutStatus, Shortcuts,
 };
 use parking_lot::Mutex;
 
@@ -62,8 +62,8 @@ pub struct ShortcutService {
     /// Told the keys accepted, for the core's settings.
     changed: KeysChanged,
     bus: EventBus,
-    /// Language of the notices: the answers' language at start.
-    lang: Lang,
+    /// The shell's catalogues for its notices.
+    catalogues: Arc<Catalogues>,
     /// Held through a whole `shortcut.set`: one change at a time, so each
     /// one plans on the keys the last one left, and their states and records
     /// come out in order. Only a change waits for it, on a blocking thread:
@@ -90,7 +90,7 @@ impl ShortcutService {
     pub(crate) fn start<K: GlobalKeys + 'static>(
         open: impl FnOnce() -> anyhow::Result<K>,
         shortcuts: &Shortcuts,
-        lang: Lang,
+        catalogues: Arc<Catalogues>,
         sink: CommandSink,
         store: Arc<dyn SettingsStore>,
         changed: KeysChanged,
@@ -113,14 +113,21 @@ impl ShortcutService {
             store,
             changed,
             bus,
-            lang,
+            catalogues,
             changing: Mutex::new(()),
         });
+        let lang = service.bus.language();
         for status in &statuses {
-            if let Some(text) = notice::not_working(lang, status) {
-                service
-                    .bus
-                    .notify(NoticeLevel::Warning, text, Delivery::Shown);
+            match notice::not_working(&service.catalogues, lang, status) {
+                Ok(Some(text)) => {
+                    service
+                        .bus
+                        .notify(NoticeLevel::Warning, text, Delivery::Shown);
+                }
+                Ok(None) => {}
+                Err(err) => {
+                    tracing::error!(error = %err, "a shortcut notice cannot be written");
+                }
             }
         }
         tracing::info!(shortcuts = ?statuses, "global shortcuts");
@@ -230,11 +237,15 @@ impl ShortcutService {
     fn record(&self, action: ShortcutAction, keys: &str) {
         if let Err(err) = self.store.save_shortcut(action, keys) {
             tracing::error!(action = action.as_str(), error = %err, "cannot record the shortcut keys");
-            self.bus.notify(
-                NoticeLevel::Warning,
-                notice::not_recorded(self.lang, keys),
-                Delivery::Shown,
-            );
+            let lang = self.bus.language();
+            match notice::not_recorded(&self.catalogues, lang, keys) {
+                Ok(text) => {
+                    self.bus.notify(NoticeLevel::Warning, text, Delivery::Shown);
+                }
+                Err(err) => {
+                    tracing::error!(error = %err, "a shortcut notice cannot be written");
+                }
+            }
         }
     }
 }

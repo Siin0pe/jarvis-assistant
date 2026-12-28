@@ -1,12 +1,20 @@
 // Keeps the files that agents read short, paired and free of duplicates
-// (AGENTS.md, « Where the rules are »; ADR-0170):
+// (AGENTS.md, « Where the rules are »; ADR-0176):
 //
 // - every rule file stays within its byte ceiling in `MAX_BYTES`, set at the
 //   file's size, lowered as the file shrinks and moved to the new size when
 //   rules move between files, and the root `AGENTS.md` stays under
-//   `ROOT_MAX_LINES` lines: it is loaded in every session;
+//   `ROOT_MAX_BYTES` bytes: it is loaded in every session;
+// - the root index cites every `AGENTS.md` below the root;
+// - a bullet stays within `MAX_BULLET_CHARS` characters;
 // - the root and its parent folders' `AGENTS.md` files plus a folder's own
 //   file stay within `CHAIN_MAX_BYTES`, Codex's document limit;
+// - every repository path cited between backticks exists: a path with a code
+//   or document extension, a path starting with a repository folder, or a
+//   directory; it resolves from the repository root, from the rule file's
+//   folder, or as the end of a tracked path. An example name starts with
+//   `foo` or `x` (`foo.rs`, `foo/bar.rs`, `x/windows.rs`) and a file written
+//   at run time is not put between backticks;
 // - every `AGENTS.md` below the root has, beside it, a `CLAUDE.md` that holds
 //   `@AGENTS.md` and nothing else, so Claude Code reads the same rules;
 // - no rule is written twice: a rule is a bullet that opens with a bold title,
@@ -28,45 +36,78 @@ import { fileURLToPath } from "node:url";
 
 import { readNpmManifests } from "./support/npm-workspaces.mjs";
 
-/** The most lines the root `AGENTS.md` may have. */
-export const ROOT_MAX_LINES = 200;
+/** The most bytes the root `AGENTS.md` may weigh. */
+export const ROOT_MAX_BYTES = 6 * 1024;
+
+/** The most characters a bullet of a rule file may have. */
+export const MAX_BULLET_CHARS = 500;
 
 /** The most bytes an `AGENTS.md` chain (root, parent folders, the file) may weigh. */
 export const CHAIN_MAX_BYTES = 32 * 1024;
 
 /**
- * The most bytes each rule file may weigh (ADR-0170): each ceiling is set to
+ * The most bytes each rule file may weigh (ADR-0176): each ceiling is set to
  * the file's size and lowered as the file shrinks; moving rules between files
  * sets the receiving file's ceiling to its new size.
  */
 export const MAX_BYTES = new Map([
-  [".github/AGENTS.md", 8628],
-  ["AGENTS.md", 10169],
-  ["crates/jarvis-bench/AGENTS.md", 3465],
-  ["crates/jarvis-core/AGENTS.md", 17944],
+  [".github/AGENTS.md", 9495],
+  ["AGENTS.md", ROOT_MAX_BYTES],
+  ["crates/jarvis-bench/AGENTS.md", 3352],
+  ["crates/jarvis-core/AGENTS.md", 16072],
   ["crates/jarvis-model/AGENTS.md", 573],
   ["crates/jarvis-models/AGENTS.md", 1111],
-  ["crates/jarvis-plugins/AGENTS.md", 1992],
-  ["crates/jarvis-process/AGENTS.md", 3206],
-  ["crates/jarvis-protocol/AGENTS.md", 1805],
-  ["crates/jarvis-shell/AGENTS.md", 1886],
-  ["crates/jarvis-shell/src-tauri/AGENTS.md", 7404],
-  ["crates/jarvis-shell/src/AGENTS.md", 14171],
-  ["crates/jarvis-storage/AGENTS.md", 5809],
-  ["crates/jarvis-voice/AGENTS.md", 10875],
-  ["docs/AGENTS.md", 3817],
-  ["docs/rules/agent-work.md", 6747],
-  ["docs/rules/code.md", 16026],
-  ["docs/rules/concurrency.md", 9671],
-  ["docs/rules/dependencies.md", 4214],
-  ["docs/rules/numbers.md", 39000],
-  ["docs/rules/security.md", 5148],
-  ["docs/rules/tests.md", 10804],
-  ["plugins/AGENTS.md", 5430],
+  ["crates/jarvis-plugins/AGENTS.md", 1684],
+  ["crates/jarvis-process/AGENTS.md", 3184],
+  ["crates/jarvis-protocol/AGENTS.md", 1614],
+  ["crates/jarvis-shell/AGENTS.md", 1515],
+  ["crates/jarvis-shell/src-tauri/AGENTS.md", 7020],
+  ["crates/jarvis-shell/src/AGENTS.md", 14072],
+  ["crates/jarvis-storage/AGENTS.md", 5436],
+  ["crates/jarvis-voice/AGENTS.md", 9923],
+  ["docs/AGENTS.md", 3694],
+  ["docs/rules/agent-work.md", 6513],
+  ["docs/rules/code.md", 14644],
+  ["docs/rules/concurrency.md", 9058],
+  ["docs/rules/dependencies.md", 3865],
+  ["docs/rules/numbers.md", 29248],
+  ["docs/rules/security.md", 5124],
+  ["docs/rules/tests.md", 10772],
+  ["plugins/AGENTS.md", 4885],
 ]);
 
 /** A bullet without a bold title this long, found twice, is a copied rule. */
 export const MIN_COPY = 40;
+
+/** The extensions a cited file path may end with. */
+const PATH_EXTENSION = /\.(rs|ts|svelte|mjs|js|json|toml|md|css|lock|txt|py|sh|ps1|nsh|yaml|yml|snap|html|svg|png|wav)$/i;
+
+/** A path cited from the repository root rather than as a module name. */
+const PATH_ROOT = /^(?:\.github|\.claude|crates|docs|plugins|tests|vendor)\//;
+
+/** Whether a backticked token is a repository path the check verifies. */
+export function citedPath(token) {
+  if (/^[-/]/.test(token) || /[*<>{}[\]"'`=$@…\\]/.test(token)) return null;
+  const clean = token.split("#")[0].replace(/[.,;:)]+$/, "");
+  if (clean.length === 0 || /^(?:foo|x)(?:\/|\.)/.test(clean)) return null;
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(clean)) return null;
+  const directory = clean.endsWith("/");
+  if (!PATH_EXTENSION.test(clean) && !PATH_ROOT.test(clean) && !(directory && clean.includes("/"))) return null;
+  return clean;
+}
+
+/** The directories that hold the files `allFiles`, each with a trailing slash. */
+function directoriesOf(allFiles) {
+  const dirs = new Set();
+  for (const file of allFiles) {
+    let dir = posix.dirname(file);
+    while (dir !== "." && dir !== "/") {
+      dirs.add(`${dir}/`);
+      dir = posix.dirname(dir);
+    }
+  }
+  return dirs;
+}
 
 /** The text of a `CLAUDE.md` that imports the `AGENTS.md` beside it. */
 export const IMPORT_LINE = "@AGENTS.md";
@@ -90,9 +131,9 @@ export function lineCount(text) {
 }
 
 /** What is wrong with the root file `text`. */
-export function rootProblems(text, max = ROOT_MAX_LINES) {
-  const lines = lineCount(text);
-  return lines < max ? [] : [`AGENTS.md: ${lines} lines, it must stay under ${max}: move rules into a zone or theme file`];
+export function rootProblems(text, max = ROOT_MAX_BYTES) {
+  const bytes = Buffer.byteLength(text, "utf8");
+  return bytes <= max ? [] : [`AGENTS.md: ${bytes} bytes, it must stay at or below ${max}: move rules into a zone or theme file`];
 }
 
 /** What is wrong with the rule files `files` against their byte ceilings `maxBytes`. */
@@ -135,6 +176,76 @@ export function chainProblems(files, max = CHAIN_MAX_BYTES) {
     if (bytes > max) {
       found.push(`${path}: its chain (${chain.join(", ")}) weighs ${bytes} bytes, past ${max}: split or shorten it`);
     }
+  }
+  return found;
+}
+
+/** The bullets of the rule files `files` that run past `max` characters. */
+export function bulletProblems(files, max = MAX_BULLET_CHARS) {
+  const found = [];
+  for (const [path, text] of files) {
+    if (!isRuleFile(path)) continue;
+    let fenced = false;
+    text.split("\n").forEach((line, index) => {
+      if (line.startsWith("```")) {
+        fenced = !fenced;
+        return;
+      }
+      if (fenced || !/^\s*(?:-|\d+\.)\s/.test(line)) return;
+      const length = [...line].length;
+      if (length > max) found.push(`${path}:${index + 1}: bullet of ${length} characters, past ${max}: shorten it`);
+    });
+  }
+  return found;
+}
+
+/** The paths cited between backticks in the rule file `path` that do not exist. */
+export function pathProblems(path, text, { allFiles }) {
+  const found = [];
+  const dirs = directoriesOf(allFiles);
+  const dir = posix.dirname(path);
+  const resolved = (clean) => {
+    const relative = clean.replace(/^\.\//, "");
+    const bare = relative.replace(/\/+$/, "");
+    if (bare.length === 0) return true;
+    // Against the tracked files only: a build output on disk is absent from a fresh checkout.
+    if (dir !== ".") {
+      const local = posix.normalize(posix.join(dir, bare));
+      if (allFiles.includes(local) || dirs.has(`${local}/`)) return true;
+    }
+    const suffix = `/${bare}`;
+    if (allFiles.some((file) => file === bare || file.endsWith(suffix))) return true;
+    if (dirs.has(`${bare}/`) || [...dirs].some((candidate) => candidate.endsWith(`${suffix}/`))) return true;
+    return false;
+  };
+  let fenced = false;
+  text.split("\n").forEach((line, index) => {
+    if (line.startsWith("```")) {
+      fenced = !fenced;
+      return;
+    }
+    if (fenced) return;
+    for (const match of line.matchAll(/`([^`\n]+)`/g)) {
+      for (const raw of match[1].split(/\s+/)) {
+        const clean = citedPath(raw);
+        if (clean !== null && !resolved(clean)) {
+          found.push(`${path}:${index + 1}: cited path ${raw} does not exist`);
+        }
+      }
+    }
+  });
+  return found;
+}
+
+/** The `AGENTS.md` files below the root that the root index does not cite. */
+export function indexProblems(rootText, files) {
+  const found = [];
+  const linked = new Set();
+  for (const match of rootText.matchAll(/\]\(([^)\s#]+\.md)/g)) {
+    linked.add(posix.normalize(match[1]));
+  }
+  for (const path of files.keys()) {
+    if (path.endsWith("/AGENTS.md") && !linked.has(path)) found.push(`AGENTS.md: index does not cite ${path}`);
   }
   return found;
 }
@@ -481,7 +592,9 @@ function main() {
   const npmPackages = loadNpmPackages();
   const found = [
     ...rootProblems(files.get("AGENTS.md")),
+    ...indexProblems(files.get("AGENTS.md"), files),
     ...budgetProblems(files),
+    ...bulletProblems(files),
     ...chainProblems(files),
     ...pairingProblems(files),
     ...duplicateProblems(files),
@@ -489,7 +602,11 @@ function main() {
   ];
   for (const [path, text] of files) {
     if (!isRuleFile(path)) continue;
-    found.push(...brokenLinks(path, text, exists), ...brokenReferences(path, text, known));
+    found.push(
+      ...brokenLinks(path, text, exists),
+      ...brokenReferences(path, text, known),
+      ...pathProblems(path, text, { allFiles: all }),
+    );
   }
   // References from the other files of the repository (scripts, workflows, Rust, Svelte).
   for (const path of all) {
@@ -503,8 +620,9 @@ function main() {
   }
   const rules = [...files].filter(([path]) => isRuleFile(path)).length;
   console.log(
-    `${rules} rule files, the root under ${ROOT_MAX_LINES} lines, every rule file under its byte ceiling, ` +
-      `every AGENTS.md chain under ${CHAIN_MAX_BYTES} bytes, paired, no rule twice`,
+    `${rules} rule files, the root at or below ${ROOT_MAX_BYTES} bytes, every rule file under its byte ceiling, ` +
+      `every bullet under ${MAX_BULLET_CHARS} characters, every AGENTS.md chain under ${CHAIN_MAX_BYTES} bytes, ` +
+      `paired, every cited path exists, no rule twice`,
   );
 }
 
