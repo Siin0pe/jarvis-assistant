@@ -193,11 +193,14 @@ fn copy_entries(
         }
         if link && let Some(first) = &entry.link_of {
             // The first name sorts earlier: it is there, verified.
-            if link_file(&target.file(first), &to)? {
-                placed.push(to);
-                continue;
+            match link_file(&from, &target.file(first), &to, cancel)? {
+                Linked::Done => {
+                    placed.push(to);
+                    continue;
+                }
+                Linked::Refused => total = total.saturating_add(entry.size),
+                Linked::Cancelled => return Ok(false),
             }
-            total = total.saturating_add(entry.size);
         }
         let Some(next) = copy_one(
             entry,
@@ -225,15 +228,40 @@ fn create_parent(to: &DestinationFile) -> Result<(), ModelsFolderError> {
     }
 }
 
-/// Gives `to` as another name of the copy at `first`; `false` when the disk
-/// refuses the link, and the file is copied instead.
-fn link_file(first: &DestinationFile, to: &DestinationFile) -> Result<bool, ModelsFolderError> {
+/// What became of another name of a file.
+#[derive(Debug, PartialEq, Eq)]
+enum Linked {
+    Done,
+    /// The file is copied instead.
+    Refused,
+    Cancelled,
+}
+
+/// Gives `to` as another name of the copy at `first`, once `from` holds the
+/// same bytes: some file systems (ReFS) may give two files one identity
+/// (`same-file`, `src/win.rs`). Refused when the bytes differ or the disk
+/// takes no link.
+fn link_file(
+    from: &SourceFile,
+    first: &DestinationFile,
+    to: &DestinationFile,
+    cancel: &CancellationToken,
+) -> Result<Linked, ModelsFolderError> {
+    let (Some(expected), Some(found)) = (
+        hash_file(from.path(), cancel)?,
+        hash_file(first.path(), cancel)?,
+    ) else {
+        return Ok(Linked::Cancelled);
+    };
+    if expected != found {
+        return Ok(Linked::Refused);
+    }
     create_parent(to)?;
     match fs::hard_link(first.path(), to.path()) {
-        Ok(()) => Ok(true),
+        Ok(()) => Ok(Linked::Done),
         Err(error) => {
             tracing::debug!(%error, file = %to.path().display(), "copied, the link was refused");
-            Ok(false)
+            Ok(Linked::Refused)
         }
     }
 }
@@ -511,5 +539,33 @@ fn remove_empty_parent(previous: &PreviousModelsFolder) {
         && let Err(error) = fs::remove_dir(jarvis)
     {
         tracing::debug!(%error, folder = %jarvis.display(), "the folder above the old models stays");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_name_whose_bytes_differ_is_not_linked_to_the_first_copy() {
+        let temp = tempfile::tempdir().unwrap();
+        let current = CurrentFolder::new(temp.path().join("from"));
+        let target = Destination::new(temp.path().join("to"));
+        fs::create_dir_all(current.path()).unwrap();
+        fs::create_dir_all(target.path()).unwrap();
+        fs::write(current.path().join("b"), b"other").unwrap();
+        fs::write(target.path().join("a"), b"first").unwrap();
+        let (a, b) = (Path::new("a"), Path::new("b"));
+
+        let linked = link_file(
+            &current.file(b),
+            &target.file(a),
+            &target.file(b),
+            &CancellationToken::new(),
+        )
+        .unwrap();
+
+        assert_eq!(linked, Linked::Refused);
+        assert!(!target.path().join("b").exists());
     }
 }
