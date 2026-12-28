@@ -97,6 +97,7 @@ fn outside_turn(event: &Event) -> bool {
             | Event::VoiceHealth { .. }
             | Event::ListenState { .. }
             | Event::ListenWoke { .. }
+            | Event::ListenPartial { .. }
             | Event::ProfileChanged { .. }
             | Event::VoiceOutput { .. }
             | Event::VoiceMode { .. }

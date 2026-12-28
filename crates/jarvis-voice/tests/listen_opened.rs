@@ -40,6 +40,12 @@ async fn a_conversation_opened_during_an_utterance_starts_it_for_the_core() {
     say(&sink, &utterance(400, 1_500)).await;
 
     assert_eq!(next(&mut events).await, VoiceEvent::SpeechStart);
+    assert_eq!(
+        next(&mut events).await,
+        VoiceEvent::Partial {
+            text: "bonjour".into()
+        }
+    );
     let VoiceEvent::Final { text, .. } = next(&mut events).await else {
         panic!("no voice.final");
     };
@@ -60,6 +66,12 @@ async fn a_key_released_is_answered_after_the_transcript_it_ended() {
     say(&sink, &utterance(1_000, 0)).await;
     voice.push_to_talk(false, 1).await;
     assert_eq!(next(&mut events).await, VoiceEvent::SpeechStart);
+    assert_eq!(
+        next(&mut events).await,
+        VoiceEvent::Partial {
+            text: "bonjour".into()
+        }
+    );
     assert!(matches!(next(&mut events).await, VoiceEvent::Final { .. }));
     assert_eq!(next(&mut events).await, VoiceEvent::Released { press: 1 });
 
@@ -87,5 +99,11 @@ async fn a_key_pressed_before_the_voice_started_is_heard_once_it_has() {
     say(&sink, &utterance(1_000, 0)).await;
     voice.push_to_talk(false, 2).await;
     assert_eq!(next(&mut events).await, VoiceEvent::SpeechStart);
+    assert_eq!(
+        next(&mut events).await,
+        VoiceEvent::Partial {
+            text: "bonjour".into()
+        }
+    );
     assert!(matches!(next(&mut events).await, VoiceEvent::Final { .. }));
 }

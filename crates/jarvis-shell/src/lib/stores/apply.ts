@@ -34,14 +34,19 @@ export function apply(state: HudState, envelope: EventEnvelope): void {
   const event = envelope.event;
   switch (event.type) {
     case "turn.started":
+      state.partial = null;
       state.turn = newTurn(envelope.turnId, event.input, at, state.voiceOutput === true);
       state.lastActivityAtMs = at;
       return;
     case "listen.state":
+      state.partial = null;
       state.listen = { value: event.state, sinceMs: at };
       return;
     case "listen.woke":
       state.woke = { value: event.source, sinceMs: at };
+      return;
+    case "listen.partial":
+      state.partial = event.text === "" ? null : event.text;
       return;
     case "speech.state":
       state.speechTurn = envelope.turnId;

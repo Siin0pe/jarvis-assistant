@@ -38,7 +38,7 @@ language table, its loaders, the plugin port and their checks.
    English when `lang` is absent. A manifest validation refuses any blank
    text; a plugin that translates only English is accepted and falls back to
    English. The core and plugins read `get(lang)` instead of fields named
-   `en`/`fr`. `PROTOCOL_VERSION` is 78.
+   `en`/`fr`. `PROTOCOL_VERSION` is 79.
 4. **`jarvis_protocol::i18n` fixes the Rust loader.** `Catalogue::parse`
    takes one language's Fluent source, bounded by `CATALOGUE_MAX_BYTES`
    (32 KiB, the revision sheet's bound), refuses parse errors and repeated

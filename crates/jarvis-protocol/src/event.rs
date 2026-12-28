@@ -41,6 +41,7 @@ pub const EVENT_TYPES: &[&str] = &[
     "speech.sentence",
     "listen.state",
     "listen.woke",
+    "listen.partial",
     "telemetry.tick",
     "plugin.state",
     "model.health",
@@ -218,6 +219,13 @@ pub enum Event {
     ListenWoke {
         /// What woke it.
         source: WakeSource,
+    },
+    /// The request being spoken, as the voice recognizes it so far. The
+    /// final request replaces it; an empty text clears it.
+    #[serde(rename = "listen.partial")]
+    ListenPartial {
+        /// The text heard so far; empty when the utterance was abandoned.
+        text: String,
     },
     /// Telemetry for the HUD (EF-13), every second while the HUD is visible
     /// (`hud.visibility`).

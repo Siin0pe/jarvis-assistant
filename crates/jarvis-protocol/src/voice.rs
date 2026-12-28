@@ -182,6 +182,13 @@ pub enum VoiceEvent {
     /// The wake word was heard.
     #[serde(rename = "voice.wake")]
     Wake,
+    /// Partial transcript of the utterance under way, sent while its text
+    /// changes and before its `voice.final`. Never logged.
+    #[serde(rename = "voice.partial")]
+    Partial {
+        /// The text heard so far.
+        text: String,
+    },
     /// Final transcript of an utterance.
     #[serde(rename = "voice.final")]
     Final {

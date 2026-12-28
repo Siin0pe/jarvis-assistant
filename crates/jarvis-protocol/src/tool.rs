@@ -65,6 +65,18 @@ impl<'de> Deserialize<'de> for LanguageTable {
     }
 }
 
+/// A tool as the model sees it (from the plugin's MCP `tools/list`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ToolSpec {
+    /// Unique name, for example `docx.edit`.
+    pub name: String,
+    /// What the tool does, for the model.
+    pub description: String,
+    /// JSON Schema of the arguments.
+    pub input_schema: Value,
+}
+
 /// A tool's short name for the user, in each of Jarvis's languages
 /// ("Search the web", "Chercher sur le web"): what the activity shows.
 /// English is required; the HUD picks the settings' language, falling back

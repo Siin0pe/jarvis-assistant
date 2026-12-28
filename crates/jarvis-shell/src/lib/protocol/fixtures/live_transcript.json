@@ -1,0 +1,136 @@
+[
+  {
+    "seq": 1,
+    "tsMs": 10000,
+    "turnId": null,
+    "event": {
+      "type": "shortcuts.state",
+      "shortcuts": [
+        {
+          "action": "wake",
+          "keys": "Control+Space",
+          "state": "active"
+        },
+        {
+          "action": "pause",
+          "keys": "Control+Shift+KeyP",
+          "state": "refused"
+        },
+        {
+          "action": "stop",
+          "keys": "Control+Shift+KeyS",
+          "state": "active"
+        }
+      ]
+    }
+  },
+  {
+    "seq": 2,
+    "tsMs": 10000,
+    "turnId": null,
+    "event": {
+      "type": "listen.state",
+      "state": "active"
+    }
+  },
+  {
+    "seq": 3,
+    "tsMs": 10400,
+    "turnId": null,
+    "event": {
+      "type": "listen.partial",
+      "text": "Cherche les derniers"
+    }
+  },
+  {
+    "seq": 4,
+    "tsMs": 10800,
+    "turnId": null,
+    "event": {
+      "type": "listen.partial",
+      "text": "Cherche les derniers résultats du build"
+    }
+  },
+  {
+    "seq": 5,
+    "tsMs": 11300,
+    "turnId": null,
+    "event": {
+      "type": "listen.partial",
+      "text": "Cherche les derniers résultats du build et résume"
+    }
+  },
+  {
+    "seq": 6,
+    "tsMs": 11900,
+    "turnId": "turn-8",
+    "event": {
+      "type": "turn.started",
+      "input": {
+        "source": "voice",
+        "text": "Cherche les derniers résultats du build et résume-moi les erreurs.",
+        "lang": "fr"
+      }
+    }
+  },
+  {
+    "seq": 7,
+    "tsMs": 11900,
+    "turnId": null,
+    "event": {
+      "type": "listen.partial",
+      "text": ""
+    }
+  },
+  {
+    "seq": 8,
+    "tsMs": 12800,
+    "turnId": "turn-8",
+    "event": {
+      "type": "turn.delta",
+      "text": "Deux"
+    }
+  },
+  {
+    "seq": 9,
+    "tsMs": 12845,
+    "turnId": "turn-8",
+    "event": {
+      "type": "turn.delta",
+      "text": " tests"
+    }
+  },
+  {
+    "seq": 10,
+    "tsMs": 12890,
+    "turnId": "turn-8",
+    "event": {
+      "type": "turn.delta",
+      "text": " écho"
+    }
+  },
+  {
+    "seq": 11,
+    "tsMs": 12935,
+    "turnId": "turn-8",
+    "event": {
+      "type": "turn.delta",
+      "text": "uent."
+    }
+  },
+  {
+    "seq": 12,
+    "tsMs": 13335,
+    "turnId": "turn-8",
+    "event": {
+      "type": "turn.ended",
+      "status": "done",
+      "latency": {
+        "firstTokenMs": 900,
+        "firstWordMs": 1300,
+        "totalMs": 2000
+      },
+      "error": null
+    }
+  }
+]
