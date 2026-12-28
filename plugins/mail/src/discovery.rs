@@ -321,7 +321,7 @@ mod tests {
         let proposal = parse(&oauth_only).unwrap();
         assert_eq!(proposal.imap, None);
         assert_eq!(proposal.smtp, None);
-        assert!(proposal.to_string().is_empty());
+        assert_eq!(proposal.to_string(), "");
 
         let plain_smtp = CONFIG.replace(
             "<socketType>STARTTLS</socketType>",
