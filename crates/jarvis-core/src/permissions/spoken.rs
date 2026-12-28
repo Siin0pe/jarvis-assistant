@@ -4,7 +4,7 @@
 //! card waits for the answer, a full stop when the step runs. Past
 //! `ANNOUNCEMENT_CHARS`, Jarvis says only the names of the steps.
 
-use jarvis_protocol::{CONNECTION_OWNER_PREFIX, Lang, PermissionReason, PlannedCall};
+use jarvis_protocol::{CONNECTION_OWNER_PREFIX, PermissionReason, PlannedCall};
 
 use crate::agent::PlanFacts;
 use crate::listen::FLOW_CHARS;
@@ -94,7 +94,9 @@ fn lowercase_first(text: &str) -> String {
 mod tests {
     use std::collections::HashMap;
 
-    use jarvis_protocol::{AlwaysOffer, CORE_PLUGIN, PluginId, ToolCall, ToolCallId, ToolLabel};
+    use jarvis_protocol::{
+        AlwaysOffer, CORE_PLUGIN, Lang, PluginId, ToolCall, ToolCallId, ToolLabel,
+    };
     use serde_json::json;
 
     use super::*;

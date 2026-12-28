@@ -59,10 +59,13 @@ fn ask(planned: &mut PlannedCall, text: String, value: String) {
     planned.summary = text;
 }
 
+/// A message of the account card, in the language asked.
+type Words = fn(Lang) -> String;
+
 /// What the card of `account` asks, then what linking it gives and what
 /// happens next.
 fn account_card(account: CatalogueId, lang: Lang) -> (String, String) {
-    let (title, gives): (fn(Lang) -> String, fn(Lang) -> String) = match account {
+    let (title, gives): (Words, Words) = match account {
         CatalogueId::Gmail => (messages::link_gmail_title, messages::link_gmail_gives),
         CatalogueId::GoogleCalendar => {
             (messages::link_calendar_title, messages::link_calendar_gives)

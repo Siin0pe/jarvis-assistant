@@ -34,7 +34,7 @@ pub(super) fn ask_to_turn_on(calls: &mut [PlannedCall], facts: &PlanFacts<'_>) {
 mod tests {
     use std::collections::HashMap;
 
-    use jarvis_protocol::{CORE_PLUGIN, PluginId, ToolCall, ToolCallId};
+    use jarvis_protocol::{CORE_PLUGIN, Lang, PluginId, ToolCall, ToolCallId};
     use serde_json::json;
 
     use super::*;
