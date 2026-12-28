@@ -51,7 +51,7 @@ export const CHAIN_MAX_BYTES = 32 * 1024;
  * sets the receiving file's ceiling to its new size.
  */
 export const MAX_BYTES = new Map([
-  [".github/AGENTS.md", 9487],
+  [".github/AGENTS.md", 9495],
   ["AGENTS.md", ROOT_MAX_BYTES],
   ["crates/jarvis-bench/AGENTS.md", 3352],
   ["crates/jarvis-core/AGENTS.md", 16072],
@@ -67,8 +67,8 @@ export const MAX_BYTES = new Map([
   ["crates/jarvis-voice/AGENTS.md", 9923],
   ["docs/AGENTS.md", 3694],
   ["docs/rules/agent-work.md", 6513],
-  ["docs/rules/code.md", 14639],
-  ["docs/rules/concurrency.md", 9074],
+  ["docs/rules/code.md", 14644],
+  ["docs/rules/concurrency.md", 9058],
   ["docs/rules/dependencies.md", 3865],
   ["docs/rules/numbers.md", 29019],
   ["docs/rules/security.md", 5124],

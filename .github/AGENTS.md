@@ -24,7 +24,7 @@ Rules for the CI, its checks and scripts, lints, native libraries and shipped fi
 
 ## CI and its checks
 
-- **Set a build setting meant for CI in the job's `env`, never in `.cargo/config.toml`**: other builds read it. One Cargo reads from no env var goes in the runner's `CARGO_HOME/config.toml`. Either goes before `rust-cache`; its key ignores that file, so change its `key` input too.
+- **Set a build setting meant for CI in the job's `env`, never in `.cargo/config.toml`**: other builds read it. One Cargo reads from no env var goes in the Cargo config of the runner's `CARGO_HOME`. Either goes before `rust-cache`; its key ignores that file, so change its `key` input too.
 - **Keep a CI build setting on a measure, and the PR build in `main`'s cache**: keep a build-shortening setting only when both warm GitHub builds beat both without it, a cache-shrinking one on measured size. The PR `Tauri build` job keeps `[profile.release]`: it is in cargo's fingerprint and pull requests save no cache.
 - **A check the CI runs, the local CI runs too**: every step of the workflows that checks the source is in `local-ci.mjs` (`check-release-version.mjs` included), and a test names the step, so the `pre-push` hook catches what GitHub would.
 - **A check that reads `git diff` never sees a new file**: the generated-bindings step runs `check-generated-bindings.mjs`, which reads `git status --porcelain --untracked-files=all`, as GitHub's `git status --porcelain` does.
