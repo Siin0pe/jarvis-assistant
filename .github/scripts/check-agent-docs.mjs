@@ -1,9 +1,10 @@
 // Keeps the files that agents read short, paired and free of duplicates
 // (AGENTS.md, « Where the rules are »; ADR-0170):
 //
-// - every rule file stays within its byte ceiling in `MAX_BYTES`, which is
-//   set at the file's size and only goes down, and the root `AGENTS.md` stays
-//   under `ROOT_MAX_LINES` lines: it is loaded in every session;
+// - every rule file stays within its byte ceiling in `MAX_BYTES`, set at the
+//   file's size, lowered as the file shrinks and moved to the new size when
+//   rules move between files, and the root `AGENTS.md` stays under
+//   `ROOT_MAX_LINES` lines: it is loaded in every session;
 // - the root and its parent folders' `AGENTS.md` files plus a folder's own
 //   file stay within `CHAIN_MAX_BYTES`, Codex's document limit;
 // - every `AGENTS.md` below the root has, beside it, a `CLAUDE.md` that holds
@@ -35,27 +36,33 @@ export const CHAIN_MAX_BYTES = 32 * 1024;
 
 /**
  * The most bytes each rule file may weigh (ADR-0170): each ceiling is set to
- * the file's size and lowered as the file shrinks, never raised.
+ * the file's size and lowered as the file shrinks; moving rules between files
+ * sets the receiving file's ceiling to its new size.
  */
 export const MAX_BYTES = new Map([
-  ["AGENTS.md", 10196],
-  ["crates/jarvis-bench/AGENTS.md", 2401],
-  ["crates/jarvis-core/AGENTS.md", 10713],
+  [".github/AGENTS.md", 8628],
+  ["AGENTS.md", 10169],
+  ["crates/jarvis-bench/AGENTS.md", 3465],
+  ["crates/jarvis-core/AGENTS.md", 17944],
   ["crates/jarvis-model/AGENTS.md", 573],
   ["crates/jarvis-models/AGENTS.md", 1111],
-  ["crates/jarvis-process/AGENTS.md", 3828],
-  ["crates/jarvis-shell/AGENTS.md", 22560],
-  ["crates/jarvis-storage/AGENTS.md", 2074],
-  ["crates/jarvis-voice/AGENTS.md", 9903],
-  ["plugins/AGENTS.md", 6310],
-  ["docs/rules/agent-work.md", 3955],
-  ["docs/rules/build-and-docs.md", 17057],
-  ["docs/rules/code.md", 21867],
+  ["crates/jarvis-plugins/AGENTS.md", 1992],
+  ["crates/jarvis-process/AGENTS.md", 3206],
+  ["crates/jarvis-protocol/AGENTS.md", 1805],
+  ["crates/jarvis-shell/AGENTS.md", 1886],
+  ["crates/jarvis-shell/src-tauri/AGENTS.md", 7404],
+  ["crates/jarvis-shell/src/AGENTS.md", 14171],
+  ["crates/jarvis-storage/AGENTS.md", 5809],
+  ["crates/jarvis-voice/AGENTS.md", 10875],
+  ["docs/AGENTS.md", 3817],
+  ["docs/rules/agent-work.md", 6747],
+  ["docs/rules/code.md", 16026],
   ["docs/rules/concurrency.md", 9671],
-  ["docs/rules/data-and-config.md", 4649],
-  ["docs/rules/numbers.md", 41647],
-  ["docs/rules/security.md", 8515],
+  ["docs/rules/dependencies.md", 4214],
+  ["docs/rules/numbers.md", 39000],
+  ["docs/rules/security.md", 5148],
   ["docs/rules/tests.md", 10804],
+  ["plugins/AGENTS.md", 5430],
 ]);
 
 /** A bullet without a bold title this long, found twice, is a copied rule. */
