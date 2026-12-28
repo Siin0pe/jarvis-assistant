@@ -41,8 +41,10 @@ asks for:
 - `plugins/websearch/src/words.rs`;
 - `plugins/study/src/document/language.rs`.
 
-A plugin manifest may add `es = "…"` to its `{ en, fr }` tables; a text
-without it is shown in English. Add the installer's language to
+Add `es = "…"` to every `{ en, fr }` table of each
+`plugins/*/jarvis-plugin.toml`, names and descriptions included: the tests
+refuse a shipped plugin that lacks one (only a third-party plugin falls back to
+English). Add the installer's language to
 `bundle.windows.nsis.languages` in `crates/jarvis-shell/src-tauri/tauri.conf.json`.
 
 ## 3. Write the rule modules
@@ -87,14 +89,21 @@ there.
 - `crates/jarvis-voice/src/wake/address/lexicon.rs`
 
 Some word lists still hold both languages in one file, and take the new words
-there: `crates/jarvis-protocol/src/said_length/`, `plugins/reminders/src/said/`
-and `plugins/system/src/calculate/words.rs`.
+there: `crates/jarvis-protocol/src/said_length/`,
+`plugins/reminders/src/said.rs` and `plugins/reminders/src/said/`,
+`plugins/system/src/calculate/words.rs` and
+`crates/jarvis-shell/src-tauri/src/system_paths/spelling.rs` (the usual
+folders' names and articles).
 
 ## 4. Add a voice
 
 - List a voice with `lang = "es"` in `models.lock`.
 - Add the `voiceEs` setting to `crates/jarvis-core/src/settings_tool/table.rs`,
-  with its `setting-voice-es` message in the core's catalogues.
+  with its `setting-voice-es` message in the core's catalogues, declared as
+  `setting_voice_es` in `crates/jarvis-core/src/messages.rs`.
+- Tell the model about it: the values of `language` in the same table
+  (`"fr" or "en"`), and the voice keys named by the description of
+  `settings.set` in `crates/jarvis-core/src/settings_tool.rs`.
 - Check that a recognition model of `models.lock` hears the language; the
   medium one hears only the languages its description names.
 
