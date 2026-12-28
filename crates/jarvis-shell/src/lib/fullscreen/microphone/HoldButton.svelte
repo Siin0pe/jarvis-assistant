@@ -10,13 +10,35 @@
 
   let { hold, label = texts.microphone.hold }: { hold: Hold; label?: string } = $props();
 
-  onDestroy(() => hold.release());
+  let lasted = false;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  let hint = $state("");
+
+  onDestroy(() => {
+    if (timer !== null) clearTimeout(timer);
+    hold.release();
+  });
 
   function onpointerdown(event: PointerEvent & { currentTarget: HTMLElement }): void {
     if (event.button !== 0) return;
+    hint = "";
+    lasted = false;
+    timer = setTimeout(() => {
+      lasted = true;
+      timer = null;
+    }, 0);
     // The release comes here wherever the pointer went meanwhile.
     event.currentTarget.setPointerCapture(event.pointerId);
     hold.press();
+  }
+
+  function onclick(): void {
+    if (timer !== null) {
+      clearTimeout(timer);
+      timer = null;
+    }
+    if (!lasted) hint = texts.microphone.holdHint;
+    lasted = false;
   }
 
   const holds = (event: KeyboardEvent) => event.key === " " || event.key === "Enter";
@@ -42,9 +64,11 @@
     {onkeydown}
     {onkeyup}
     onblur={hold.release}
+    {onclick}
   >
     {label}
   </Button>
+  <span class="visually-hidden" role="status">{hint}</span>
 </span>
 
 <style>

@@ -154,6 +154,7 @@
 
   async function forget(id: MemoryId): Promise<void> {
     announced = "";
+    const index = items.findIndex((item) => item.id === id);
     let outcome: CommandOutcome;
     try {
       outcome = await send({ type: "memory.forget", id });
@@ -164,11 +165,17 @@
     if (outcome.status !== "accepted") {
       announced = outcome.status === "rejected" ? memoryRefusal(outcome.error) : texts.memory.refused.other;
       // The core no longer has it: neither does the list.
-      if (outcome.status === "rejected" && outcome.error.code === "unknown_memory_item") drop(id);
+      if (outcome.status === "rejected" && outcome.error.code === "unknown_memory_item") {
+        await drop(id);
+        await tick();
+        focusAfterRemoval(section, "[data-edit]", index, "input[type=checkbox]");
+      }
       return;
     }
-    drop(id);
+    await drop(id);
     announced = texts.memory.forgotten;
+    await tick();
+    focusAfterRemoval(section, "[data-edit]", index, "input[type=checkbox]");
   }
 
   /** Focuses the control `selector` of the item `id` once it is drawn. */
@@ -219,7 +226,7 @@
       const index = items.findIndex((item) => item.id === id);
       editing = null;
       announced = memoryRefusal(error);
-      drop(id);
+      await drop(id);
       await tick();
       focusAfterRemoval(section, "[data-edit]", index, "input[type=checkbox]");
       return;
@@ -245,12 +252,12 @@
     } else onEscape(event, id);
   }
 
-  function drop(id: MemoryId): void {
+  async function drop(id: MemoryId): Promise<void> {
     if (!items.some((item) => item.id === id)) return;
     items = items.filter((item) => item.id !== id);
     total = Math.max(0, total - 1);
     // An emptied page with more after it shows the next one.
-    if (items.length === 0 && next !== null) void more();
+    if (items.length === 0 && next !== null) await more();
   }
 
   async function clearAll(): Promise<void> {
