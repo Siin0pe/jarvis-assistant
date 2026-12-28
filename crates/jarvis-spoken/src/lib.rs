@@ -9,6 +9,7 @@ use unicode_normalization::char::is_combining_mark;
 /// (macOS and some archives keep it apart from its letter), « œ » as « oe »,
 /// and one space for any run of spaces, hyphens and underscores, which
 /// speech does not tell apart (`Jarvis assistant` for `jarvis-assistant`).
+#[must_use]
 pub fn spoken(name: &str) -> String {
     let bare = name
         .nfd()
