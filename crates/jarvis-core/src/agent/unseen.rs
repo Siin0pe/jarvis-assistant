@@ -40,7 +40,7 @@ pub(super) async fn run(parts: &Parts, action: &RequestedAction, lang: Lang) -> 
     let cancel = CancellationToken::new();
     let _cancel_on_drop = cancel.clone().drop_guard();
     let result = tokio::select! {
-        result = parts.tools.call(&turn_id, &call, cancel) => result,
+        result = parts.tools.call(&turn_id, lang, &call, cancel) => result,
         () = tokio::time::sleep(TOOL_TIMEOUT) => error_result(
             &call.id,
             &format!("the tool did not answer within {} s", TOOL_TIMEOUT.as_secs()),

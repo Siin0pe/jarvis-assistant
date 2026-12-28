@@ -31,6 +31,7 @@ impl McpSession for FakeSession {
     async fn call(
         &self,
         _turn: &TurnId,
+        _lang: Lang,
         call: &ToolCall,
         _cancel: CancellationToken,
     ) -> ToolResult {

@@ -4,7 +4,7 @@
 use async_trait::async_trait;
 use jarvis_process::Child;
 use jarvis_protocol::{
-    CallObject, McpSession, NextEventRequest, PluginId, ProcessExit, Timestamp, ToolCall,
+    CallObject, Lang, McpSession, NextEventRequest, PluginId, ProcessExit, Timestamp, ToolCall,
     ToolResult, ToolSpec, TurnId, UpcomingItem,
 };
 use rmcp::model::{CallToolRequestParams, CallToolResponse, CallToolResult};
@@ -353,6 +353,7 @@ impl McpSession for RmcpSession {
     async fn call(
         &self,
         turn_id: &TurnId,
+        lang: Lang,
         call: &ToolCall,
         cancel: CancellationToken,
     ) -> ToolResult {
@@ -362,11 +363,11 @@ impl McpSession for RmcpSession {
         }
         let params = match self.offered.translate(&call.tool, &call.arguments) {
             Some(Ok(translated)) => {
-                convert::translated_params(turn_id, translated.tool, translated.arguments)
+                convert::translated_params(turn_id, lang, translated.tool, translated.arguments)
             }
             Some(Err(reason)) => return convert::error_result(&call.id, reason),
             None => {
-                let params = match convert::call_params(turn_id, call) {
+                let params = match convert::call_params(turn_id, lang, call) {
                     Ok(params) => params,
                     Err(reason) => return convert::error_result(&call.id, reason),
                 };

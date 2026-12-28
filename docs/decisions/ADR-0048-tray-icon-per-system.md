@@ -28,8 +28,9 @@ commands (ADR-0005), and the shell holds no business logic.
      Flat fields, not a `HudView`: the unit variants of an internally tagged enum take any field
      (AGENTS.md), and a plugin's widget is not a screen to open from here. The core publishes it
      as `ui.show`, which the
-     HUD already follows for « Jarvis, plein écran » (JAR-136): the main window comes back full
-     screen, or the HUD reduces itself to the orb. During the first launch, which a `ui.show`
+     HUD already follows for « Jarvis, plein écran » (JAR-136): the main window comes back
+     according to the display settings ([ADR-0136](ADR-0136-display-settings.md)), or the HUD
+     reduces itself to the orb. During the first launch, which a `ui.show`
      never leaves (JAR-158), the full screen asked still brings the main window back on it.
      `PROTOCOL_VERSION` goes to 19.
    - The listening item sends `listen.pause` while a conversation listens (« Mettre l'écoute en

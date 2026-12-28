@@ -92,3 +92,12 @@ async fn a_change_or_an_undescribed_tool_never_runs_unseen() {
     );
     assert_eq!(unseen(settings(), "files.wipe", "/home/a.txt").await, none);
 }
+
+#[tokio::test]
+async fn an_unseen_read_forwards_the_requested_language() {
+    let s = setup_with(Vec::new(), settings()).await;
+    let call = asked("files.read", "/home/notes.txt");
+    let result = s.engine.run_unseen(&call, Lang::En).await;
+    assert!(result.is_some());
+    assert_eq!(*s.tools.langs.lock(), [Lang::En]);
+}

@@ -506,3 +506,17 @@ async fn a_plugin_tool_cannot_take_a_core_tool_name() {
     .await;
     assert_eq!(tool_names(&model.requests()[0]), ALWAYS_OFFERED);
 }
+
+#[tokio::test]
+async fn tool_calls_receive_the_turn_language() {
+    let model = fakes::model(vec![
+        calls(&[("websearch.search", r#"{"query":"rust"}"#)]),
+        says(&["Found it."]),
+    ]);
+    let tools = FakeTools::new(&[("jarvis.websearch", "websearch.search", returns("ok"))]);
+    let mut turn = context("search rust", vec![]);
+    turn.turn.lang = Lang::En;
+    run(&agent(&model, &tools, &FakeGate::allowing()), turn).await;
+
+    assert_eq!(*tools.langs.lock(), [Lang::En]);
+}

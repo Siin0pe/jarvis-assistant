@@ -7,7 +7,7 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use futures::future::{self, Either};
 use jarvis_protocol::{
-    CORE_TOOLS, CallObject, EngineError, McpLauncher, McpSession, NextEventRequest,
+    CORE_TOOLS, CallObject, EngineError, Lang, McpLauncher, McpSession, NextEventRequest,
     PluginEngineSpec, PluginId, PluginNoticeMessage, ProcessExit, Timestamp, ToolCall, ToolResult,
     TurnId, UpcomingItem,
 };
@@ -221,6 +221,7 @@ impl ToolExecutor for ToolRegistry {
     async fn call(
         &self,
         turn_id: &TurnId,
+        lang: Lang,
         call: &ToolCall,
         cancel: CancellationToken,
     ) -> ToolResult {
@@ -237,7 +238,9 @@ impl ToolExecutor for ToolRegistry {
                 &format!("the plugin {} has no tool {}", call.plugin_id, call.tool),
             );
         };
-        hosted.sessions[index].call(turn_id, call, cancel).await
+        hosted.sessions[index]
+            .call(turn_id, lang, call, cancel)
+            .await
     }
 
     async fn register(&self, plugin: &PluginEngineSpec) -> Result<(), EngineError> {
