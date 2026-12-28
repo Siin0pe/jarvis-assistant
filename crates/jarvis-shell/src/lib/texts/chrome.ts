@@ -21,6 +21,8 @@ export const chrome = {
     /** Read by a screen reader when the progress has no known end. */
     get indeterminate() { return msg("chrome-progress-indeterminate"); },
   },
+  /** Words someone said or a name, in the language's quotation marks. */
+  quoted: (text: string) => msg("chrome-quoted", { text }),
   brand: {
     get name() { return msg("chrome-brand-name"); },
   },
@@ -111,7 +113,7 @@ export const chrome = {
       get error() { return msg("chrome-notices-level-error"); },
     } satisfies Partial<Record<NoticeLevel, string>>,
     /** The close button, read with the notice's text. */
-    get dismiss() { return msg("chrome-notices-dismiss"); },
+    dismiss: (title: string) => msg("chrome-notices-dismiss", { title }),
     /** Shown on a notice whose command the core refused. */
     get refused() { return msg("chrome-notices-refused"); },
     /** Shown on a notice whose command never reached the core. */

@@ -155,7 +155,7 @@
         type="button"
         class="dismiss"
         aria-disabled={installing}
-        aria-label="{texts.notices.dismiss} : {title}"
+        aria-label={texts.notices.dismiss(title)}
         onclick={() => {
           if (!installing) closeUpdate(version);
         }}
@@ -200,7 +200,7 @@
         type="button"
         class="dismiss"
         aria-disabled={pending.has(notice.id)}
-        aria-label="{texts.notices.dismiss} : {notice.text}"
+        aria-label={texts.notices.dismiss(notice.text)}
         onclick={() => dismiss(notice)}
       >
         <span aria-hidden="true">×</span>

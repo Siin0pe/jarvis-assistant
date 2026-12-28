@@ -29,7 +29,7 @@
 <PopupFrame
   placement="center"
   title={texts.answer.region}
-  subtitle={request === null ? undefined : `« ${request} »`}
+  subtitle={request === null ? undefined : texts.quoted(request)}
   motion={AT_REST}
   {onclose}
 >
