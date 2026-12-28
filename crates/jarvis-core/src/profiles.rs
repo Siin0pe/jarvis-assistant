@@ -244,11 +244,11 @@ impl ProfileManager {
         tokio::spawn(async move {
             let ended = task.await;
             let inner = &manager.inner;
-            // A swap, not a store: it sees what a refused caller wrote
-            // before it was refused, `relaunch_owed` among it.
             // Before the flag drops: a listener of the next switch subscribes
             // after this and never takes this end for its own.
             inner.switch_ended.send_replace(());
+            // A swap, not a store: it sees what a refused caller wrote
+            // before it was refused, `relaunch_owed` among it.
             inner.switching.swap(false, Ordering::AcqRel);
             if let Err(err) = ended {
                 tracing::error!(error = %err, "the model switch task failed");
