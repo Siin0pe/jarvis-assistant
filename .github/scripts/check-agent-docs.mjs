@@ -1,5 +1,5 @@
 // Keeps the files that agents read short, paired and free of duplicates
-// (AGENTS.md, « Where the rules are »; ADR-0173):
+// (AGENTS.md, « Where the rules are »; ADR-0176):
 //
 // - every rule file stays within its byte ceiling in `MAX_BYTES`, set at the
 //   file's size, lowered as the file shrinks and moved to the new size when
@@ -46,7 +46,7 @@ export const MAX_BULLET_CHARS = 500;
 export const CHAIN_MAX_BYTES = 32 * 1024;
 
 /**
- * The most bytes each rule file may weigh (ADR-0173): each ceiling is set to
+ * The most bytes each rule file may weigh (ADR-0176): each ceiling is set to
  * the file's size and lowered as the file shrinks; moving rules between files
  * sets the receiving file's ceiling to its new size.
  */

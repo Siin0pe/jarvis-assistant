@@ -1,4 +1,4 @@
-# ADR-0173: Agent rules are short, bounded and their cited paths exist
+# ADR-0176: Agent rules are short, bounded and their cited paths exist
 
 - Status: Accepted
 - Date: 2026-12-28

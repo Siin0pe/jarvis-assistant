@@ -124,7 +124,7 @@ docs/                 setup, architecture, decisions, research and the HUD mocku
 | [docs/decisions/](docs/decisions/) | Architecture decision records (ADRs) |
 | [docs/research/](docs/research/) | Open leads and prototypes, not commitments |
 | [TODO.md](TODO.md) | What the repository carries for now, and when to remove it |
-| [docs/rules/](docs/rules/) | The rules by theme (concurrency, tests, security, …) and the numbers of the specification; a crate's rules are in its own `AGENTS.md` ([ADR-0173](docs/decisions/ADR-0173-agent-rule-budgets-and-paths.md)) |
+| [docs/rules/](docs/rules/) | The rules by theme (concurrency, tests, security, …) and the numbers of the specification; a crate's rules are in its own `AGENTS.md` ([ADR-0176](docs/decisions/ADR-0176-agent-rule-budgets-and-paths.md)) |
 
 ## License and credits
 
