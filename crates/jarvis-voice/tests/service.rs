@@ -241,6 +241,13 @@ async fn an_utterance_in_an_active_conversation_reaches_the_core() {
     say(&sink, &utterance(400, 1_500)).await;
 
     assert_eq!(next(&mut events).await, VoiceEvent::SpeechStart);
+    // The text shows while the sentence is spoken.
+    assert_eq!(
+        next(&mut events).await,
+        VoiceEvent::Partial {
+            text: "bonjour".into()
+        }
+    );
     // « bonjour » does not name Jarvis: no wake (ADR-0080).
     let VoiceEvent::Final { text, lang, .. } = next(&mut events).await else {
         panic!("no voice.final");
@@ -324,6 +331,12 @@ async fn a_call_in_a_conversation_opens_the_window_again() {
     next(&mut events).await; // voice.health
     say(&sink, &utterance(400, 1_500)).await;
     assert_eq!(next(&mut events).await, VoiceEvent::SpeechStart);
+    assert_eq!(
+        next(&mut events).await,
+        VoiceEvent::Partial {
+            text: "Jarvis, et demain ?".into()
+        }
+    );
     assert_eq!(next(&mut events).await, VoiceEvent::Wake);
     let VoiceEvent::Final { text, .. } = next(&mut events).await else {
         panic!("no voice.final");

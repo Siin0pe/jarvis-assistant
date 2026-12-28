@@ -28,6 +28,7 @@ export function reload(state: HudState, snapshot: Snapshot): void {
   state.lostEvents += snapshot.missed;
   if (snapshot.missed > 0) state.reloaded = { missed: snapshot.missed, atMs: tsMs };
   if (state.listen?.value !== status.listen) state.listen = { value: status.listen, sinceMs: tsMs };
+  state.partial = null;
   state.voiceOutput = status.voiceOutput;
   state.voiceMode = status.voiceMode;
   state.profile = status.profile;

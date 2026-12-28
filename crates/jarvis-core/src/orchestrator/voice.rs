@@ -92,10 +92,18 @@ impl Orchestrator {
                     // Never the transcript: it is what the user said (ENF-10).
                     tracing::info!(state = ?self.listen.state(), "not a request, voice ignored");
                 }
+                // The final request replaces the partial text shown.
+                self.bus.publish(
+                    None,
+                    Event::ListenPartial {
+                        text: String::new(),
+                    },
+                );
                 // A request that closed the window and started nothing
                 // leaves nothing to end the listening.
                 self.listen.settle().await;
             }
+            VoiceEvent::Partial { text } => self.listen.partial(text),
             VoiceEvent::BargeIn => {
                 // First: the listening may wait for a transition under way,
                 // and he would speak meanwhile.

@@ -334,6 +334,30 @@ describe("« Parler » beside the microphone", () => {
   });
 });
 
+describe("the request spoken live", () => {
+  it("shows the partial text only while Jarvis listens", () => {
+    const store = new HudStore({ now: () => 0 });
+    const snapshot = startSnapshot();
+    store.reload({ ...snapshot, status: { ...snapshot.status, listen: "idle", speaking: false } });
+    const root = render(Fullscreen, { nav: navigator(), store, send: async () => noPlugins() });
+    const receive = (seq: number, event: Event, turnId: string | null = null) => {
+      store.receive({ seq, tsMs: seq, turnId, event });
+      flushSync();
+    };
+
+    receive(1, { type: "listen.state", state: "active" });
+    receive(2, { type: "listen.partial", text: "bonjour" });
+    expect(find(root, ".request").textContent).toBe("« bonjour… »");
+
+    receive(3, { type: "turn.started", input: { source: "voice", text: "bonjour toi", lang: "fr" } }, "t1");
+    expect(find(root, ".request").textContent).toBe("« bonjour toi »");
+
+    receive(4, { type: "listen.state", state: "paused" });
+    receive(5, { type: "listen.partial", text: "encore" });
+    expect(root.querySelector(".partial")).toBeNull();
+  });
+});
+
 describe("what comes next, under the clock", () => {
   const NOW = new Date(2026, 11, 1, 9, 42).getTime();
   const at = (day: number, hour: number, minute: number) => new Date(2026, 11, day, hour, minute).getTime();

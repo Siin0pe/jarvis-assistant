@@ -422,6 +422,46 @@ describe("listen.woke", () => {
   });
 });
 
+describe("listen.partial", () => {
+  it("shows the text being spoken and is cleared by an empty one, a turn or a listening change", () => {
+    const state = initialState();
+    apply(state, envelope(1, { type: "listen.state", state: "active" }, null));
+    apply(state, envelope(2, { type: "listen.partial", text: "bonjour" }, null));
+    expect(state.partial).toBe("bonjour");
+    apply(state, envelope(3, { type: "listen.partial", text: "bonjour toi" }, null));
+    expect(state.partial).toBe("bonjour toi");
+    apply(state, envelope(4, { type: "listen.partial", text: "" }, null));
+    expect(state.partial).toBeNull();
+    apply(state, envelope(5, { type: "listen.partial", text: "encore" }, null));
+    apply(
+      state,
+      envelope(
+        6,
+        { type: "turn.started", input: { source: "voice", text: "encore", lang: "fr" } },
+        "t1",
+      ),
+    );
+    expect(state.partial).toBeNull();
+    apply(state, envelope(7, { type: "listen.partial", text: "autre" }, null));
+    apply(state, envelope(8, { type: "listen.state", state: "paused" }, null));
+    expect(state.partial).toBeNull();
+  });
+
+  it("is dropped by a snapshot, which does not carry it", () => {
+    const state = initialState();
+    apply(state, envelope(1, { type: "listen.partial", text: "bonjour" }, null));
+    expect(state.partial).toBe("bonjour");
+    const feeds = import.meta.glob<Feed>("../protocol/fixtures/feed/*.json", {
+      import: "default",
+      eager: true,
+    });
+    const feed = feeds["../protocol/fixtures/feed/snapshot_mid_turn.json"];
+    if (feed?.kind !== "snapshot") throw new Error("no snapshot fixture");
+    reload(state, feed);
+    expect(state.partial).toBeNull();
+  });
+});
+
 describe("the popups a plugin shows", () => {
   const surface: PopupSurface = {
     kind: "sources",

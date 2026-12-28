@@ -105,9 +105,8 @@ pub enum EventScope {
 #[must_use]
 pub fn event_scope(event_type: &str) -> Option<EventScope> {
     Some(match event_type {
-        "turn.started" | "turn.delta" | "notice" | "notice.closed" | "upcoming.changed" => {
-            EventScope::Conversation
-        }
+        "turn.started" | "turn.delta" | "notice" | "notice.closed" | "upcoming.changed"
+        | "listen.partial" => EventScope::Conversation,
         "tool.plan"
         | "popup.shown"
         | "popup.closed"
@@ -252,5 +251,9 @@ mod tests {
             Some(EventScope::Conversation)
         );
         assert_eq!(event_scope("listen.state"), Some(EventScope::Public));
+        assert_eq!(
+            event_scope("listen.partial"),
+            Some(EventScope::Conversation)
+        );
     }
 }

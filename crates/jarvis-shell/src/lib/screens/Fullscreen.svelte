@@ -209,6 +209,7 @@
   });
 
   const hud = $derived(store?.state ?? null);
+  const partial = $derived(hud !== null && hud.listen?.value === "active" ? (hud.partial ?? "") : "");
   const mode = $derived(hud === null ? "rest" : coreMode(hud));
   // A fresh store reads the recorded settings in its first snapshot:
   // before it comes, nothing is shown from a setting we do not know.
@@ -422,7 +423,7 @@
 
   <div class="bottom">
     {#if store !== null}
-      <Answer {turn} clock={store.clock} {reducedMotion} lines={answerLines(height)} />
+      <Answer {turn} {partial} clock={store.clock} {reducedMotion} lines={answerLines(height)} />
       {#if showSuggestions}
         <Suggestions {suggestions} send={send ?? coreSend} />
       {/if}

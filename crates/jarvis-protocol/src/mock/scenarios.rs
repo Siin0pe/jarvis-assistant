@@ -26,7 +26,7 @@ mod updates;
 mod voice_settings;
 
 pub use activity::activity_turn;
-pub use answers::{answer_stream, long_answer, long_request, typed_stop};
+pub use answers::{answer_stream, live_transcript, long_answer, long_request, typed_stop};
 pub use cards::{permission_command, permission_untrusted};
 pub use edges::{indicators, model_down, model_starting, web_search};
 pub use exchanges::recent_exchanges;
@@ -70,6 +70,7 @@ pub fn all() -> Vec<(&'static str, Vec<EventEnvelope>)> {
         ("core_states", core_states()),
         ("orb_cycle", orb_cycle()),
         ("answer_stream", answer_stream()),
+        ("live_transcript", live_transcript()),
         ("long_answer", long_answer()),
         ("long_request", long_request()),
         ("typed_stop", typed_stop()),
@@ -132,6 +133,7 @@ mod tests {
                         | Event::VoiceHealth { .. }
                         | Event::ListenState { .. }
                         | Event::ListenWoke { .. }
+                        | Event::ListenPartial { .. }
                         | Event::ProfileChanged { .. }
                         | Event::VoiceOutput { .. }
                         | Event::VoiceMode { .. }
