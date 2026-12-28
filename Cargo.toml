@@ -243,6 +243,11 @@ lettre = { version = "0.11", default-features = false, features = ["builder", "s
 # Property tests of untrusted inputs (JAR-55). Without the default `fork`
 # and `timeout`: no test runs in a child process.
 proptest = { version = "1.12", default-features = false, features = ["std"] }
+# The mail plugin's test server speaks a real STARTTLS, with a certificate made
+# at each run so that no key is committed. `rustls` on the server's side: a
+# `native-tls` identity on Windows takes RSA keys only.
+rcgen = { version = "0.14", default-features = false, features = ["crypto", "ring"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }
 
 # Errors and logging
 anyhow = "1"

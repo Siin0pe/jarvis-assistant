@@ -34,7 +34,9 @@ uuid.workspace = true
 jarvis-plugins.workspace = true
 jarvis-protocol.workspace = true
 parking_lot.workspace = true
+rcgen.workspace = true
 tokio = { workspace = true, features = ["io-util", "macros", "rt-multi-thread", "time"] }
+tokio-rustls.workspace = true
 
 [lints]
 workspace = true

@@ -13,6 +13,9 @@ use crate::providers;
 pub const DEFAULT_PORT: u16 = 993;
 /// Implicit TLS submission's port (RFC 8314, section 7.3).
 pub const DEFAULT_SMTP_PORT: u16 = 465;
+/// The submission port that starts in clear and asks for STARTTLS
+/// (RFC 6409).
+const STARTTLS_PORT: u16 = 587;
 
 /// The password, kept out of every `Debug` and log line.
 #[derive(Clone, PartialEq, Eq)]
@@ -48,14 +51,28 @@ pub struct Account {
     pub login_help: &'static str,
 }
 
+/// How the SMTP connection is protected. No mail ever leaves in clear.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Security {
+    /// TLS from the first byte.
+    Implicit,
+    /// STARTTLS, required before the login.
+    StartTls,
+    /// No TLS: the tests' local server only.
+    #[cfg(test)]
+    Plain,
+}
+
 /// The SMTP server that sends the account's mails, and the address they
 /// come from.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Sender {
     /// The server's host name.
     pub host: String,
-    /// Its port: 587 asks for STARTTLS, any other port speaks TLS at once.
+    /// Its port.
     pub port: u16,
+    /// How the connection to it is protected.
+    pub security: Security,
     /// The address mails come from.
     pub address: String,
 }
@@ -112,10 +129,9 @@ impl Account {
                 .filter(|provider| host.eq_ignore_ascii_case(provider.imap))
                 .map(|provider| provider.smtp.to_owned()),
         };
-        let smtp_port = port_number(
-            "smtp_port",
+        let (smtp_port, security) = submission(
             read("JARVIS_SETTING_SMTP_PORT"),
-            DEFAULT_SMTP_PORT,
+            read("JARVIS_SETTING_SMTP_SECURITY").as_deref(),
         )?;
         let login_help = providers::of_server(&host).map_or("", |provider| provider.login_help);
         Ok(Some(Self {
@@ -126,6 +142,7 @@ impl Account {
             sender: smtp_host.map(|host| Sender {
                 host,
                 port: smtp_port,
+                security,
                 address,
             }),
             login_help,
@@ -162,6 +179,35 @@ fn port_number(key: &'static str, value: Option<String>, default: u16) -> Result
                 reason: "a port is a whole number from 1 to 65535",
             }),
     }
+}
+
+/// The SMTP port and its protection, from the settings `smtp_port` and
+/// `smtp_security`. `auto`, the default, takes STARTTLS on port 587 and TLS
+/// at once on any other; an empty port is the chosen protection's own.
+fn submission(port: Option<String>, security: Option<&str>) -> Result<(u16, Security), MailError> {
+    let chosen = match security {
+        None | Some("auto") => None,
+        Some("tls") => Some(Security::Implicit),
+        Some("starttls") => Some(Security::StartTls),
+        Some(_) => {
+            return Err(MailError::Setting {
+                key: "smtp_security",
+                reason: "the encryption is auto, tls or starttls",
+            });
+        }
+    };
+    let default = if chosen == Some(Security::StartTls) {
+        STARTTLS_PORT
+    } else {
+        DEFAULT_SMTP_PORT
+    };
+    let port = port_number("smtp_port", port, default)?;
+    let security = chosen.unwrap_or(if port == STARTTLS_PORT {
+        Security::StartTls
+    } else {
+        Security::Implicit
+    });
+    Ok((port, security))
 }
 
 /// Whether `text` reads as one address, `name@domain`: the SMTP side
@@ -214,6 +260,7 @@ mod tests {
             Some(Sender {
                 host: "smtp.free.fr".into(),
                 port: DEFAULT_SMTP_PORT,
+                security: Security::Implicit,
                 address: "ana@free.fr".into(),
             })
         );
@@ -292,6 +339,47 @@ mod tests {
                 matches!(
                     Account::from_settings(settings(&pairs)),
                     Err(MailError::Setting { key, .. }) if key == named
+                ),
+                "{value}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_encryption_setting_and_the_port_name_the_protection() {
+        use Security::{Implicit, StartTls};
+
+        for (security, port, expected) in [
+            (None, None, (465, Implicit)),
+            (None, Some("587"), (587, StartTls)),
+            (None, Some("2525"), (2525, Implicit)),
+            (Some("auto"), Some("587"), (587, StartTls)),
+            (Some("auto"), Some("25"), (25, Implicit)),
+            (Some("tls"), None, (465, Implicit)),
+            (Some("tls"), Some("587"), (587, Implicit)),
+            (Some("starttls"), None, (587, StartTls)),
+            (Some("starttls"), Some("2525"), (2525, StartTls)),
+        ] {
+            let got = submission(port.map(str::to_owned), security);
+            assert_eq!(got.ok(), Some(expected), "{security:?} {port:?}");
+        }
+    }
+
+    #[test]
+    fn an_unknown_encryption_is_refused() {
+        for value in ["none", "STARTTLS", "ssl"] {
+            let account = Account::from_settings(settings(&[
+                ("JARVIS_SETTING_ADDRESS", "ana@free.fr"),
+                ("JARVIS_SETTING_PASSWORD", "x"),
+                ("JARVIS_SETTING_SMTP_SECURITY", value),
+            ]));
+            assert!(
+                matches!(
+                    account,
+                    Err(MailError::Setting {
+                        key: "smtp_security",
+                        ..
+                    })
                 ),
                 "{value}"
             );

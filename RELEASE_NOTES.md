@@ -2,6 +2,10 @@
 
 The notes of each release, newest first: the updater shows them in the app, and the Release on GitHub carries them, so they are written in plain English, for the people who use Jarvis. A section says what changes for them, without ticket or pull request numbers. Its heading is the version exactly, without the `v` of the tag (`## 0.2.0`, `## 0.2.0-beta.1`). A tag whose version has no section here, or an empty one, stops the release (`.github/scripts/release-notes.mjs`).
 
+## 1.0.0-beta.2
+
+- Mail: a new "Chiffrement de l'envoi" setting chooses TLS or STARTTLS, so a server that asks for STARTTLS on another port than 587, such as 25 or 2525, can now send. Mail is never sent unencrypted. A port you had already entered is kept.
+
 ## 1.0.0-beta.1
 
 - Mail: a new function reads and sends the mail of Free, Orange, Wanadoo and other providers that take a password. Turn it on in "Fonctions" and enter your address and password (Gmail and Orange want an app password). Every mail is shown whole and waits for your approval.

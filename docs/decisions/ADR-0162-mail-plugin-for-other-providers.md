@@ -16,7 +16,8 @@ Gmail is reached through its connection, whose sending is asked each time ([ADR-
 3. **A mail sent is asked each time**, on a card that shows it whole: `send_mail` is `this_time_only`, for a plugin as for a connection, and « Toujours » no longer covers it.
 4. **The guards of a connection that sends hold for the plugin**: a recipient or a copy whose address nothing of the conversation gives is refused before the card, and « mail envoyé » is backed only by a send that was done, or by a reading that may report one.
 5. **A mail that may have left is not said unsent.** The login is tried on a connection of its own, so a failure there sends nothing; once the mail is given to the server, anything but its refusal says it may have been sent, and nothing is sent again.
-6. **While the plugin serves, a Gmail account never linked is not proposed**: « lis mes mails » reads the mailbox the user set up. An account linked before can still be reconnected. A call to link it anyway is refused, saying to turn the plugin off first.
+6. **The SMTP encryption is a setting**, `smtp_security`: `auto` (the default: STARTTLS on port 587, TLS at once on any other), `tls` or `starttls`. An empty SMTP port is 587 with `starttls`, 465 otherwise. STARTTLS is required, never opportunistic, and no value sends in clear; an unknown value is refused.
+7. **While the plugin serves, a Gmail account never linked is not proposed**: « lis mes mails » reads the mailbox the user set up. An account linked before can still be reconnected. A call to link it anyway is refused, saying to turn the plugin off first.
 
 ## Consequences
 

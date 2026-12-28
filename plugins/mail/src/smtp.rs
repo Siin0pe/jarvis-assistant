@@ -1,6 +1,6 @@
-//! Sending over SMTP with `lettre`: implicit TLS (port 465, RFC 8314), or
-//! STARTTLS required on port 587, the server's certificate checked by the
-//! system's TLS; the account's user name and password log in.
+//! Sending over SMTP with `lettre`: implicit TLS (RFC 8314) or STARTTLS
+//! required, as the account's [`Security`] says, the server's certificate
+//! checked by the system's TLS; the account's user name and password log in.
 //!
 //! `lettre`'s asynchronous transport bounds the TCP connection only, not the
 //! commands and their replies, so each step is bounded here. The login is
@@ -18,80 +18,74 @@ use lettre::transport::smtp::client::{Tls, TlsParameters};
 use lettre::{AsyncSmtpTransport, AsyncTransport, Message, Tokio1Executor};
 use tokio::time::{Instant, timeout_at};
 
-use crate::account::{Account, Password, Sender};
+use crate::account::{Account, Password, Security, Sender};
 use crate::error::MailError;
 use crate::outbox::{Outbox, Outgoing, RECIPIENTS_MAX, Sent};
 
-/// The submission port that starts in clear and asks for STARTTLS
-/// (RFC 6409); every other port speaks TLS from the first byte.
-const STARTTLS_PORT: u16 = 587;
 /// How long the login and the sending may take together: within a call's
 /// time.
 const EXCHANGE_LIMIT: Duration = Duration::from_secs(20);
-
-/// How the connection is protected.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Security {
-    /// TLS from the first byte.
-    Implicit,
-    /// STARTTLS, required before the login.
-    StartTls,
-    /// No TLS: the tests' local server only.
-    #[cfg(test)]
-    Plain,
-}
 
 /// The account's SMTP server.
 pub(crate) struct SmtpOutbox {
     sender: Sender,
     username: String,
     password: Password,
-    security: Security,
     /// [`EXCHANGE_LIMIT`], shorter in the tests.
     limit: Duration,
+    /// The test server's root certificate (DER), trusted beside the
+    /// system's.
+    #[cfg(test)]
+    root: Option<Vec<u8>>,
 }
 
 impl SmtpOutbox {
     /// The outbox of `account`, when its SMTP server is set.
     pub(crate) fn new(account: &Account) -> Option<Self> {
-        let sender = account.sender.clone()?;
-        let security = if sender.port == STARTTLS_PORT {
-            Security::StartTls
-        } else {
-            Security::Implicit
-        };
         Some(Self {
-            sender,
+            sender: account.sender.clone()?,
             username: account.username.clone(),
             password: account.password.clone(),
-            security,
             limit: EXCHANGE_LIMIT,
+            #[cfg(test)]
+            root: None,
         })
     }
 
     /// An outbox to the tests' server, without TLS.
     #[cfg(test)]
     pub(crate) fn plain(account: &Account) -> Option<Self> {
-        Self::new(account).map(|outbox| Self {
-            security: Security::Plain,
-            ..outbox
+        Self::new(account).map(|mut outbox| {
+            outbox.sender.security = Security::Plain;
+            outbox
         })
     }
 
-    fn transport(&self) -> Result<AsyncSmtpTransport<Tokio1Executor>, MailError> {
-        let host = self.sender.host.clone();
-        let tls = || {
-            TlsParameters::new(host.clone())
-                .map_err(|error| MailError::Tls(std::io::Error::other(error)))
+    /// The server's certificate checked against the system's trust store.
+    fn tls(&self) -> Result<TlsParameters, MailError> {
+        let failed =
+            |error: lettre::transport::smtp::Error| MailError::Tls(std::io::Error::other(error));
+        let builder = TlsParameters::builder(self.sender.host.clone());
+        #[cfg(test)]
+        let builder = match &self.root {
+            Some(der) => builder.add_root_certificate(
+                lettre::transport::smtp::client::Certificate::from_der(der.clone())
+                    .map_err(failed)?,
+            ),
+            None => builder,
         };
-        let tls = match self.security {
-            Security::Implicit => Tls::Wrapper(tls()?),
-            Security::StartTls => Tls::Required(tls()?),
+        builder.build().map_err(failed)
+    }
+
+    fn transport(&self) -> Result<AsyncSmtpTransport<Tokio1Executor>, MailError> {
+        let tls = match self.sender.security {
+            Security::Implicit => Tls::Wrapper(self.tls()?),
+            Security::StartTls => Tls::Required(self.tls()?),
             #[cfg(test)]
             Security::Plain => Tls::None,
         };
         Ok(
-            AsyncSmtpTransport::<Tokio1Executor>::builder_dangerous(host)
+            AsyncSmtpTransport::<Tokio1Executor>::builder_dangerous(self.sender.host.clone())
                 .port(self.sender.port)
                 .tls(tls)
                 .credentials(Credentials::new(
@@ -153,13 +147,18 @@ impl Outbox for SmtpOutbox {
         let (message, recipients) = self.message(mail)?;
         let transport = self.transport()?;
         let until = Instant::now() + self.limit;
-        let silent = || MailError::NotSent {
-            reason: "the SMTP server did not answer".to_owned(),
-        };
         match timeout_at(until, transport.test_connection()).await {
             Ok(Ok(true)) => {}
-            Ok(Ok(false)) | Err(_) => return Err(silent()),
-            Ok(Err(error)) => return Err(self.refused(&error)),
+            Ok(Ok(false)) | Err(_) => {
+                return Err(self.no_session("the SMTP server did not answer"));
+            }
+            Ok(Err(error)) if error.status().is_some() => return Err(self.refused(&error)),
+            Ok(Err(error)) if error.is_tls() => {
+                return Err(self.no_session("the SMTP server's TLS connection failed"));
+            }
+            Ok(Err(_)) => {
+                return Err(self.no_session("no session could be opened with the SMTP server"));
+            }
         }
         match timeout_at(until, transport.send(message)).await {
             Ok(Ok(_)) => Ok(Sent { recipients }),
@@ -174,6 +173,19 @@ impl Outbox for SmtpOutbox {
 }
 
 impl SmtpOutbox {
+    /// The login's try failed without a reply code: `what` happened, and the
+    /// encryption or the port set may be the wrong one. Never the server's
+    /// text.
+    fn no_session(&self, what: &str) -> MailError {
+        MailError::NotSent {
+            reason: format!(
+                "{what} ({}:{}); the user checks the SMTP encryption and port in the Mail \
+                 plugin's settings",
+                self.sender.host, self.sender.port
+            ),
+        }
+    }
+
     /// Why the server did not take a mail, from the error's kind and status
     /// code: never the server's text, which could quote the mail.
     fn refused(&self, error: &lettre::transport::smtp::Error) -> MailError {
