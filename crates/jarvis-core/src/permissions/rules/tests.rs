@@ -71,6 +71,21 @@ fn only_a_deny_refuses_the_tool_and_only_an_allow_allows_it() {
 }
 
 #[test]
+fn forgetting_tools_keeps_the_other_rules() {
+    let delete = call("files.delete", json!({}));
+    let agenda = call("agenda.today", json!({}));
+    let mut rules = Rules::new(&[
+        rule("agenda.today", Decision::Allow),
+        rule("files.delete", Decision::Deny),
+    ])
+    .unwrap();
+    assert!(rules.forget(&["agenda.today".to_owned()]));
+    assert_eq!(rules.effect(&agenda), None);
+    assert_eq!(rules.effect(&delete), Some(Decision::Deny));
+    assert!(!rules.forget(&["agenda.today".to_owned()]));
+}
+
+#[test]
 fn a_rule_naming_no_tool_is_never_added() {
     let padded = rule(" files.delete", Decision::Deny);
     let said = RuleError::NoTool(" files.delete".to_owned());

@@ -9,12 +9,13 @@ use tokio_util::sync::CancellationToken;
 use async_trait::async_trait;
 use jarvis_protocol::{
     AttachedServer, ClientRegistration, ConnectError, ConnectionAuthorization, ConnectionFailure,
-    ConnectionMetadata, EngineError, Lang, McpSession, PluginId, ProcessExit, StoreError, ToolCall,
-    ToolResult, ToolSpec, TurnId,
+    ConnectionMetadata, EngineError, Lang, McpSession, PermissionSettings, PermissionStore,
+    PluginId, ProcessExit, StoreError, ToolCall, ToolResult, ToolSpec, TurnId,
 };
 use parking_lot::Mutex;
 
 use super::super::*;
+use crate::permissions::PathResolver;
 
 /// A server with one tool, stopped on demand.
 pub(super) struct FakeSession {
@@ -186,6 +187,27 @@ impl ServerHost for FakeServers {
             .find(|(id, _, _)| id == owner)
             .map(|(_, session, _)| Arc::clone(session))?;
         Some(session.stopped().await)
+    }
+}
+
+/// Resolves every absolute path to itself.
+#[derive(Debug)]
+pub(super) struct Paths;
+
+impl PathResolver for Paths {
+    fn canonicalize(&self, path: &str) -> std::io::Result<String> {
+        Ok(path.to_owned())
+    }
+}
+
+/// Records what the permission gate saves.
+#[derive(Default)]
+pub(super) struct PermissionSaves(pub(super) Mutex<Vec<PermissionSettings>>);
+
+impl PermissionStore for PermissionSaves {
+    fn save(&self, settings: &PermissionSettings) -> Result<(), StoreError> {
+        self.0.lock().push(settings.clone());
+        Ok(())
     }
 }
 
