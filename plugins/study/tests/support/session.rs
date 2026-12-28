@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use jarvis_plugins::StdioLauncher;
 use jarvis_protocol::{
-    McpLauncher, McpServerSpec, McpSession, PluginId, ToolCall, ToolCallId, ToolContent,
+    Lang, McpLauncher, McpServerSpec, McpSession, PluginId, ToolCall, ToolCallId, ToolContent,
     ToolResult, TurnId,
 };
 use serde_json::Value;
@@ -64,6 +64,7 @@ pub(crate) async fn run(session: &dyn McpSession, tool: &str, arguments: Value) 
         WAIT,
         session.call(
             &TurnId::new("t-34"),
+            Lang::Fr,
             &call(tool, arguments),
             CancellationToken::new(),
         ),

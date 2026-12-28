@@ -100,6 +100,7 @@ async fn enable_and_disable_without_restart_and_record_the_choice() {
         .registry
         .call(
             &TurnId::new("t1"),
+            Lang::Fr,
             &call,
             tokio_util::sync::CancellationToken::new(),
         )
@@ -125,6 +126,7 @@ async fn enable_and_disable_without_restart_and_record_the_choice() {
         .registry
         .call(
             &TurnId::new("t2"),
+            Lang::Fr,
             &call,
             tokio_util::sync::CancellationToken::new(),
         )

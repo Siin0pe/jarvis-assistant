@@ -11,6 +11,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
+use jarvis_protocol::Lang;
 use jarvis_websearch::{Config, Error, SearchEngine, SearchFailure, WebSearch, browser_search_url};
 use tokio::time::Instant;
 use url::Url;
@@ -65,7 +66,8 @@ fn engine(server: &FakeServer) -> WebSearch {
 fn engine_with(server: &FakeServer, adjust: impl FnOnce(&mut Config)) -> WebSearch {
     let mut config = Config::duckduckgo().expect("the default configuration");
     config.search_endpoint = Url::parse(&server.url("/html/")).expect("the fake address");
-    config.fallback_endpoint = Url::parse(&server.url("/w/api.php")).expect("the fake address");
+    let fallback = Url::parse(&server.url("/w/api.php")).expect("the fake address");
+    config.set_fallback_endpoint(fallback);
     config.search_interval = INTERVAL;
     adjust(&mut config);
     WebSearch::new(config).expect("the client builds")
@@ -93,7 +95,7 @@ fn with_wikipedia(
 async fn a_search_posts_the_query_and_reads_its_results() {
     let server = FakeServer::start(|_request| Response::html(RESULTS)).await;
     let report = engine(&server)
-        .search("rust book & tests")
+        .search("rust book & tests", Lang::Fr)
         .await
         .expect("the search succeeds");
 
@@ -143,7 +145,7 @@ async fn a_blocked_search_is_tried_again_then_asked_of_wikipedia() {
     let server =
         FakeServer::start(with_wikipedia(|| Response::status(202).typed("text/html"))).await;
     let report = engine(&server)
-        .search("clavier ergonomique")
+        .search("clavier ergonomique", Lang::Fr)
         .await
         .expect("the fallback answers");
 
@@ -192,7 +194,7 @@ async fn a_blocked_search_is_tried_again_then_asked_of_wikipedia() {
 async fn a_challenge_page_with_status_200_is_also_a_block() {
     let server = FakeServer::start(with_wikipedia(|| Response::html(CHALLENGE))).await;
     let report = engine(&server)
-        .search("rust")
+        .search("rust", Lang::Fr)
         .await
         .expect("the fallback answers");
     assert_eq!(report.engine, SearchEngine::Wikipedia);
@@ -203,7 +205,7 @@ async fn a_challenge_page_with_status_200_is_also_a_block() {
 async fn a_rate_limit_is_also_a_block() {
     let server = FakeServer::start(with_wikipedia(|| Response::status(429))).await;
     let report = engine(&server)
-        .search("rust")
+        .search("rust", Lang::Fr)
         .await
         .expect("the fallback answers");
     assert_eq!(report.refused, Some(SearchFailure::Blocked));
@@ -225,7 +227,7 @@ async fn a_search_refused_once_succeeds_on_its_second_try() {
     })
     .await;
     let report = engine(&server)
-        .search("rust book")
+        .search("rust book", Lang::Fr)
         .await
         .expect("the second try succeeds");
     assert_eq!(report.engine, SearchEngine::DuckDuckGo);
@@ -251,7 +253,10 @@ async fn a_slow_engine_is_given_up_for_wikipedia_within_the_budget() {
         config.search_budget = Duration::from_secs(2);
     });
     let started = Instant::now();
-    let report = engine.search("rust").await.expect("the fallback answers");
+    let report = engine
+        .search("rust", Lang::Fr)
+        .await
+        .expect("the fallback answers");
     assert_eq!(report.engine, SearchEngine::Wikipedia);
     assert_eq!(report.refused, Some(SearchFailure::Slow));
     assert!(
@@ -272,7 +277,7 @@ async fn neither_engine_answering_says_why_for_each() {
     })
     .await;
     let error = engine(&server)
-        .search("rust")
+        .search("rust", Lang::Fr)
         .await
         .expect_err("no engine answers");
     assert!(
@@ -299,7 +304,7 @@ async fn a_wikipedia_error_answer_is_an_unreadable_fallback() {
     })
     .await;
     let error = engine(&server)
-        .search("rust")
+        .search("rust", Lang::Fr)
         .await
         .expect_err("no engine answers");
     assert!(
@@ -321,7 +326,10 @@ async fn searches_in_a_row_are_spaced_by_the_pace() {
     let engine = engine_with(&server, |config| config.search_interval = interval);
     let started = Instant::now();
     for _ in 0..3 {
-        engine.search("rust").await.expect("the search succeeds");
+        engine
+            .search("rust", Lang::Fr)
+            .await
+            .expect("the search succeeds");
     }
     // Three requests: the second and the third each wait for their slot.
     assert!(started.elapsed() >= interval * 2, "{:?}", started.elapsed());
@@ -341,12 +349,16 @@ async fn two_concurrent_searches_keep_the_default_two_second_pace() {
     let default_interval = config.search_interval;
     assert_eq!(default_interval, Duration::from_secs(2));
     config.search_endpoint = Url::parse(&server.url("/html/")).expect("the fake address");
-    config.fallback_endpoint = Url::parse(&server.url("/w/api.php")).expect("the fake address");
+    let fallback = Url::parse(&server.url("/w/api.php")).expect("the fake address");
+    config.set_fallback_endpoint(fallback);
     config = config.with_private_addresses_for_tests();
     let engine = WebSearch::new(config).expect("the client builds");
 
     let started = Instant::now();
-    let (first, second) = tokio::join!(engine.search("rust"), engine.search("tauri"));
+    let (first, second) = tokio::join!(
+        engine.search("rust", Lang::Fr),
+        engine.search("tauri", Lang::Fr),
+    );
     first.expect("first search succeeds");
     second.expect("second search succeeds");
 
@@ -371,7 +383,7 @@ async fn a_search_without_results_is_not_a_failure() {
     let empty = r#"<html><body><div class="no-results">No results.</div></body></html>"#;
     let server = FakeServer::start(move |_request| Response::html(empty)).await;
     let report = engine(&server)
-        .search("nothing at all")
+        .search("nothing at all", Lang::Fr)
         .await
         .expect("an empty page is a result");
     assert_eq!(report.hits, Vec::new());
@@ -393,7 +405,7 @@ async fn the_browser_fallback_carries_the_query() {
 async fn an_empty_query_is_refused_before_any_request() {
     let server = FakeServer::start(|_request| Response::html(RESULTS)).await;
     let error = engine(&server)
-        .search("  ")
+        .search("  ", Lang::Fr)
         .await
         .expect_err("an empty query is refused");
     assert!(matches!(error, Error::EmptyQuery), "{error}");
@@ -404,9 +416,52 @@ async fn an_empty_query_is_refused_before_any_request() {
 async fn a_query_past_the_call_rule_is_refused() {
     let server = FakeServer::start(|_request| Response::html(RESULTS)).await;
     let error = engine(&server)
-        .search(&"a".repeat(401))
+        .search(&"a".repeat(401), Lang::Fr)
         .await
         .expect_err("a 401-character query is refused");
     assert!(matches!(error, Error::QueryTooLong), "{error}");
     assert_eq!(server.requests(), Vec::new());
+}
+
+#[tokio::test]
+async fn search_uses_the_accept_language_and_wikipedia_of_the_requested_language() {
+    let server = FakeServer::start(|request| {
+        if request.path.starts_with("/w/") {
+            Response::html(WIKIPEDIA).typed("application/json; charset=utf-8")
+        } else {
+            Response::status(202).typed("text/html")
+        }
+    })
+    .await;
+    let engine = engine_with(&server, |config| {
+        config.fallback_endpoint_fr = Url::parse(&server.url("/w/fr/api.php")).expect("fr");
+        config.fallback_endpoint_en = Url::parse(&server.url("/w/en/api.php")).expect("en");
+    });
+
+    engine
+        .search("keyboard", Lang::En)
+        .await
+        .expect("english fallback answers");
+    engine
+        .search("clavier", Lang::Fr)
+        .await
+        .expect("french fallback answers");
+
+    let requests = server.requests();
+    assert_eq!(
+        requests[0]
+            .headers
+            .get("accept-language")
+            .map(String::as_str),
+        Some("en-US,en;q=0.9")
+    );
+    assert!(requests[2].path.starts_with("/w/en/api.php?"));
+    assert_eq!(
+        requests[3]
+            .headers
+            .get("accept-language")
+            .map(String::as_str),
+        Some("fr-FR,fr;q=0.9,en;q=0.8")
+    );
+    assert!(requests[5].path.starts_with("/w/fr/api.php?"));
 }

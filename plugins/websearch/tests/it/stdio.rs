@@ -12,7 +12,7 @@ use std::time::Duration;
 
 use jarvis_plugins::StdioLauncher;
 use jarvis_protocol::{
-    McpLauncher, McpServerSpec, McpSession, PluginId, ToolCall, ToolCallId, ToolContent,
+    Lang, McpLauncher, McpServerSpec, McpSession, PluginId, ToolCall, ToolCallId, ToolContent,
     ToolOutcome, ToolResult, TurnId,
 };
 use serde_json::{Value, json};
@@ -72,10 +72,15 @@ fn call(tool: &str, arguments: Value) -> ToolCall {
 }
 
 async fn run(session: &dyn McpSession, tool: &str, arguments: Value) -> ToolResult {
+    run_in(session, Lang::Fr, tool, arguments).await
+}
+
+async fn run_in(session: &dyn McpSession, lang: Lang, tool: &str, arguments: Value) -> ToolResult {
     timeout(
         WAIT,
         session.call(
             &TurnId::new("t-24"),
+            lang,
             &call(tool, arguments),
             CancellationToken::new(),
         ),
@@ -149,7 +154,7 @@ async fn a_blocked_search_gives_text_and_a_link_to_open_in_the_browser() {
             .contains("DuckDuckGo takes the searches of this connection for automated traffic"),
         "{blocked:?}"
     );
-    assert_browser_link(&blocked, "fromage qui pue");
+    assert_browser_link(&blocked, "fromage qui pue", Lang::Fr);
     session.stop().await;
 }
 
@@ -178,19 +183,75 @@ async fn a_blocked_search_gives_wikipedia_s_results_with_the_cause_and_the_link(
             server.url("/wiki/Fromage")
         )
     );
-    assert_browser_link(&found, "fromage");
+    assert_browser_link(&found, "fromage", Lang::Fr);
     session.stop().await;
 }
 
-/// The second block of `result` opens `query` on `DuckDuckGo` in the browser.
-fn assert_browser_link(result: &ToolResult, query: &str) {
+#[tokio::test]
+async fn an_english_search_sends_english_accept_language_and_browser_link() {
+    let server = FakeServer::start(|request| {
+        if request.path.starts_with("/w/api.php") {
+            Response::html(WIKIPEDIA).typed("application/json")
+        } else {
+            Response::status(202)
+                .typed("text/html")
+                .with_body(CHALLENGE)
+        }
+    })
+    .await;
+    let session = start(&server).await;
+    let found = run_in(
+        session.as_ref(),
+        Lang::En,
+        "websearch.search",
+        json!({ "query": "rust book" }),
+    )
+    .await;
+    assert_eq!(found.outcome, ToolOutcome::Done);
+    assert!(
+        text(&found).contains("Search results from Wikipedia for \"rust book\""),
+        "{found:?}"
+    );
+    assert_browser_link(&found, "rust book", Lang::En);
+
+    let requests = server.requests();
+    assert_eq!(
+        requests[0]
+            .headers
+            .get("accept-language")
+            .map(String::as_str),
+        Some("en-US,en;q=0.9")
+    );
+    session.stop().await;
+}
+
+/// The second block of `result` opens `query` on `DuckDuckGo` in the browser,
+/// with its title and description in `lang`.
+fn assert_browser_link(result: &ToolResult, query: &str, lang: Lang) {
     assert_eq!(result.content.len(), 2, "{result:?}");
-    let Some(ToolContent::ResourceLink { uri, title, .. }) = result.content.get(1) else {
+    let Some(ToolContent::ResourceLink {
+        uri,
+        title,
+        description,
+        ..
+    }) = result.content.get(1)
+    else {
         panic!("no link in {result:?}");
     };
     let url = url::Url::parse(uri).expect("a valid address");
     assert_eq!(url.host_str(), Some("duckduckgo.com"));
     let pairs: std::collections::HashMap<String, String> = url.query_pairs().into_owned().collect();
     assert_eq!(pairs.get("q").map(String::as_str), Some(query));
-    assert!(title.as_deref().is_some_and(|title| title.contains(query)));
+    let (expected_title, expected_description) = match lang {
+        Lang::Fr => (
+            format!("Rechercher « {query} » sur le web"),
+            "Ouvrir cette recherche dans le navigateur",
+        ),
+        Lang::En => (
+            format!("Search the web for \"{query}\""),
+            "Open this search in the browser",
+        ),
+    };
+    assert_eq!(title.as_deref(), Some(expected_title.as_str()));
+    assert_eq!(description.as_deref(), Some(expected_description));
 }

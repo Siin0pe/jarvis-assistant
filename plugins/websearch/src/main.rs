@@ -1,6 +1,6 @@
 //! `jarvis-websearch`, the web search plugin's MCP server.
 //!
-//! It speaks MCP over stdio, as the plugin host starts it. The two tools are
+//! It speaks MCP over stdio, as the plugin host starts it. The three tools are
 //! described in [`jarvis_websearch`]. `--search-url` points the search at
 //! another HTML endpoint and `--fallback-url` its fallback at another
 //! `MediaWiki` API; the tests use them for their local fake server, and the
@@ -64,7 +64,7 @@ async fn main() -> ExitCode {
         config.search_endpoint = endpoint;
     }
     if let Some(endpoint) = endpoints.fallback {
-        config.fallback_endpoint = endpoint;
+        config.set_fallback_endpoint(endpoint);
     }
     let engine = match WebSearch::new(config) {
         Ok(engine) => engine,

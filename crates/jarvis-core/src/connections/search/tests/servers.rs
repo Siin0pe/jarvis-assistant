@@ -52,6 +52,7 @@ impl McpSession for Session {
     async fn call(
         &self,
         _turn: &TurnId,
+        _lang: Lang,
         call: &ToolCall,
         _cancel: CancellationToken,
     ) -> ToolResult {

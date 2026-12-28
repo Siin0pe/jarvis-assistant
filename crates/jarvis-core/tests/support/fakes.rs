@@ -147,6 +147,7 @@ impl ToolExecutor for FakeTools {
     async fn call(
         &self,
         _turn_id: &TurnId,
+        _lang: Lang,
         call: &ToolCall,
         cancel: CancellationToken,
     ) -> ToolResult {
