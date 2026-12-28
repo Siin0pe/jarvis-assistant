@@ -538,6 +538,7 @@ fn connection_tool(name: &str) -> ToolPolicy {
         summary: None,
         paths: Vec::new(),
         ids: Vec::new(),
+        opens: Vec::new(),
         always_allow_by: None,
         untrusted_output: true,
         live_data: false,
