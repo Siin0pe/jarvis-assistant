@@ -9,7 +9,7 @@
 
 Google publishes a managed MCP server for Google Drive (`https://drivemcp.googleapis.com/mcp/v1`) beside Calendar and Gmail ([ADR-0104](ADR-0104-connection-catalogue.md), [ADR-0121](ADR-0121-google-client-of-jarvis.md), [ADR-0122](ADR-0122-mail-sent-after-a-card.md)). Unlike Gmail's `send_message`, whose arguments carry the recipients, subject and body, Drive's `copy_file`, `update_file`, `share_file` and `trash_file` name the target file only by its opaque `fileId`.
 
-A confirmation card showing a raw `fileId` does not tell the user which file is about to be shared, renamed or trashed. Reading the title from earlier tool results in the turn (`agent/seen.rs`, [ADR-0112](ADR-0112-ids-come-from-a-tool.md)) is unsafe here: a file read earlier in the turn is untrusted text that could contain a forged listing line naming a decoy file, and a `fileId` pasted directly by the user in a link has no prior tool result at all.
+A confirmation card showing a raw `fileId` does not tell the user which file is about to be shared, renamed or trashed. Reading the title from earlier tool results in the turn (`agent/tool_ids.rs`, [ADR-0112](ADR-0112-ids-come-from-a-tool.md)) is unsafe here: a file read earlier in the turn is untrusted text that could contain a forged listing line naming a decoy file, and a `fileId` pasted directly by the user in a link has no prior tool result at all.
 
 ## Decision
 

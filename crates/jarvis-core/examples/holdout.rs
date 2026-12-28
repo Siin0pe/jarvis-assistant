@@ -165,7 +165,6 @@ mod tests {
     const SEEN: &[&str] = &[
         include_str!("../../../scripts/s1-bench/tools-bench.mjs"),
         include_str!("../src/agent/claims/tests.rs"),
-        include_str!("../src/agent/claims/filler/tests.rs"),
         include_str!("../src/agent/claims/mail.rs"),
         include_str!("../src/agent/claims/passive.rs"),
         include_str!("../tests/it/agent_between_tools.rs"),

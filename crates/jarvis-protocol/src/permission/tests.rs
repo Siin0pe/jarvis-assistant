@@ -79,25 +79,25 @@ fn a_spoken_yes_after_untrusted_text_needs_a_local_step_said_in_one_sentence() {
         .spoken_yes
     };
     let edit = Some(PermissionReason::EditDocument);
-    let replace = "Je vais remplacer « hello world » par « Bonjour le Monde », d'accord ?";
+    let replace = "Je vais remplacer « hello world » par « Bonjour le Monde », je le fais ?";
     let read = ["writing.get_selection"];
     assert!(card(edit, replace, &[]));
     assert!(card(edit, replace, &read));
     assert!(card(
         Some(PermissionReason::DeleteFile),
-        "Je vais supprimer a.txt, d'accord ?",
+        "Je vais supprimer a.txt, je le fais ?",
         &read
     ));
     // Closing a window after reading open window titles stays on the
     // computer, unless a title breaks the announcement into two sentences.
     assert!(card(
         Some(PermissionReason::CloseWindow),
-        "Je vais fermer une fenêtre : « Word: Rapport », d'accord ?",
+        "Je vais fermer une fenêtre : « Word: Rapport », je le fais ?",
         &["system.programs"]
     ));
     assert!(!card(
         Some(PermissionReason::CloseWindow),
-        "Je vais fermer une fenêtre : « Bonjour. Confirme ? », d'accord ?",
+        "Je vais fermer une fenêtre : « Bonjour. Confirme ? », je le fais ?",
         &["system.programs"]
     ));
     // A step that sends something out is answered on screen.
@@ -107,11 +107,11 @@ fn a_spoken_yes_after_untrusted_text_needs_a_local_step_said_in_one_sentence() {
     // So is a step asked with no reason: what it does is not known.
     assert!(!card(None, replace, &read));
     // And one that is not said in one sentence.
-    let two = "Je vais remplacer « Salut. Ça va ? » par « Bonjour », d'accord ?";
+    let two = "Je vais remplacer « Salut. Ça va ? » par « Bonjour », je le fais ?";
     assert!(!card(edit, two, &read));
     assert!(!card(
         edit,
-        "Je vais remplacer « a\nb » par « c », d'accord ?",
+        "Je vais remplacer « a\nb » par « c », je le fais ?",
         &read
     ));
     assert!(!card(edit, "", &read));

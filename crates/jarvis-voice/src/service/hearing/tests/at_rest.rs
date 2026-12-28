@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use jarvis_protocol::{Lang, TurnId};
 
-use super::{Rig, rig, rig_of, texts};
+use super::{Rig, SPOKEN_MS, rig, rig_of, speech_ms, texts};
 use crate::stt::{ScriptedStt, ScriptedUtterance};
 
 /// A rig at rest whose name is listened for (ADR-0080).
@@ -19,10 +19,9 @@ fn at_rest(text: &str) -> Rig {
 #[test]
 fn a_call_at_rest_sends_the_wake_then_its_request() {
     let mut rig = at_rest("Jarvis, quelle heure est-il ?");
-    assert_eq!(
-        texts(&rig.utterance(false)),
-        ["Wake", "final: quelle heure est-il ?"]
-    );
+    let events = rig.utterance(false);
+    assert_eq!(texts(&events), ["Wake", "final: quelle heure est-il ?"]);
+    assert_eq!(speech_ms(&events), [Some(SPOKEN_MS)]);
 }
 
 #[test]
@@ -35,9 +34,9 @@ fn a_call_with_the_name_at_the_end_wakes_jarvis_too() {
 }
 
 #[test]
-fn the_name_heard_with_another_first_sound_before_a_request_wakes_jarvis() {
+fn the_name_heard_with_another_first_sound_before_a_comma_wakes_jarvis() {
     // « Jarvis, quelle heure est-il » as a recognizer may write it.
-    let mut rig = at_rest("Travis qu'elle aurait-il");
+    let mut rig = at_rest("Travis, qu'elle aurait-il");
     assert_eq!(
         texts(&rig.utterance(false)),
         ["Wake", "final: qu'elle aurait-il"]

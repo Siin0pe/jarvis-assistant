@@ -96,7 +96,7 @@ impl AddAssign for LanguageCounts {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{Hypothesis, Lang, LanguageCounts, detect};
 
     fn final_text(text: &str, lang: Option<Lang>) -> Hypothesis {
         Hypothesis {

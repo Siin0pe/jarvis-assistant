@@ -99,7 +99,7 @@ impl TtsEngine for FakeVoice {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{Arc, Clock, Duration, FAKE_SAMPLE_RATE, FakeVoice, Lang, TtsEngine};
     use crate::replay::ManualClock;
 
     #[test]

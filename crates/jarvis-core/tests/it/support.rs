@@ -2,6 +2,12 @@
 //! needs. Their files stay in `tests/support/`.
 
 #[expect(
+    clippy::unwrap_used,
+    reason = "test support code outside #[test] functions"
+)]
+#[path = "../support/asked.rs"]
+pub(crate) mod asked;
+#[expect(
     clippy::expect_used,
     reason = "test support code outside #[test] functions"
 )]

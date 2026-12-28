@@ -5,12 +5,11 @@
 
 use std::collections::VecDeque;
 use std::fs;
-use std::io::{self, Write as _};
-use std::path::{Path, PathBuf};
+use std::io;
+use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
-use tempfile::NamedTempFile;
 
 use crate::error::FilesError;
 
@@ -140,7 +139,7 @@ impl Journal {
     }
 
     /// Writes the journal, crash safe: a temporary file in the same folder,
-    /// synced, then renamed into place, as the other plugins write theirs.
+    /// synced, then renamed into place.
     ///
     /// # Errors
     ///
@@ -148,35 +147,14 @@ impl Journal {
     /// Blocking.
     pub(crate) fn save(&self, folder: &Path) -> Result<(), FilesError> {
         let path = folder.join(FILE_NAME);
-        fs::create_dir_all(folder).map_err(FilesError::io(folder))?;
         let file = File {
             version: VERSION,
             changes: self.changes.iter().cloned().collect(),
         };
-        let mut temporary = NamedTempFile::new_in(folder).map_err(FilesError::io(folder))?;
-        serde_json::to_writer_pretty(&mut temporary, &file)
+        let mut bytes = serde_json::to_vec_pretty(&file)
             .map_err(|error| FilesError::io(&path)(io::Error::other(error)))?;
-        temporary.write_all(b"\n").map_err(FilesError::io(&path))?;
-        temporary
-            .as_file()
-            .sync_all()
-            .map_err(FilesError::io(&path))?;
-        // `keep` then `std::fs::rename`: `persist` is refused on Windows
-        // while the file is read, and `keep` clears the temporary attribute
-        // first (`jarvis.reminders`' store).
-        let kept = temporary
-            .into_temp_path()
-            .keep()
-            .map_err(|error| FilesError::io(&path)(error.error))?;
-        if let Err(source) = fs::rename(&kept, &path) {
-            if let Err(cleanup) = fs::remove_file(&kept) {
-                drop(cleanup);
-            }
-            return Err(FilesError::Io {
-                path: PathBuf::from(&path),
-                source,
-            });
-        }
+        bytes.push(b'\n');
+        jarvis_plugin_kit::write_atomic(&path, &bytes).map_err(FilesError::io(&path))?;
         Ok(())
     }
 }

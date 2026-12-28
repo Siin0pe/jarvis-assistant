@@ -41,7 +41,7 @@
             "always": "tool"
           }
         ],
-        "announcement": "Je vais supprimer brouillon.docx, d'accord ?",
+        "announcement": "Je vais supprimer brouillon.docx, je le fais ?",
         "untrustedSources": []
       }
     }
@@ -76,7 +76,7 @@
               "always": "tool"
             }
           ],
-          "announcement": "Je vais supprimer brouillon.docx, d'accord ?",
+          "announcement": "Je vais supprimer brouillon.docx, je le fais ?",
           "untrustedSources": []
         },
         "always": "tool",

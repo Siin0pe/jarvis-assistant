@@ -203,7 +203,10 @@ fn existing_ancestor(target: &Destination) -> Result<PathBuf, ModelsFolderError>
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{
+        CheckedDestination, CurrentFolder, DefaultFolder, Destination, ModelsFolderFailure,
+        check_destination, fs,
+    };
 
     #[test]
     fn a_folder_inside_the_current_models_folder_is_refused() {

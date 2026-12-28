@@ -99,7 +99,7 @@ fn cpu_features() -> Vec<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::Machine;
 
     #[test]
     fn reads_the_machine() {

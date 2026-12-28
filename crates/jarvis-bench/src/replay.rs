@@ -274,7 +274,10 @@ fn frame_samples(frame: Duration) -> usize {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{
+        Clock, Duration, EngineError, EngineInfo, Hypothesis, ManualClock, Pace, Recognizer,
+        ReplayError, Replayer, SystemClock,
+    };
 
     /// Counts what it gets, costs 5 ms per call on the manual clock.
     struct Counting<'a> {

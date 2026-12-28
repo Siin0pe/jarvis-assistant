@@ -141,10 +141,10 @@ impl Summary {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::normalize::Lang;
+    use super::{Recording, Replay, Summary, evaluate};
     use crate::corpus::Utterance;
     use crate::replay::{Emission, Hypothesis};
-    use normalize::Lang;
 
     fn final_at(text: &str, position: f64) -> Emission {
         Emission {

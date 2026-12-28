@@ -107,6 +107,7 @@ impl Relay {
     ) -> JoinHandle<()> {
         let log = self.log.clone();
         let cancel = self.cancel.clone();
+        let voice = Arc::clone(&self.voice);
         let relay = tokio::spawn(self.run(stream, seen).instrument(span.clone()));
         tokio::spawn(
             async move {
@@ -115,6 +116,9 @@ impl Relay {
                     Err(err) if err.is_panic() => {
                         tracing::error!(error = %err, "the turn's task panicked");
                         cancel.cancel();
+                        // Whatever it said: the voice takes what comes next
+                        // for the same speech until it is told.
+                        voice.end_turn(log.turn_id.clone()).await;
                         log.end(
                             TurnStatus::Failed,
                             Some("the turn stopped on an internal error".to_owned()),
@@ -161,7 +165,11 @@ impl Relay {
                     // (e.g. orchestrator dropped); a no-op if already closed.
                     self.log.end(TurnStatus::Interrupted, None, None).await;
                     // Drain the engine without writing or publishing anything more.
-                    while stream.next().await.is_some() {}
+                    while let Some(event) = stream.next().await {
+                        if let EngineEvent::ToolUse(call) | EngineEvent::ToolRefused(call) = event {
+                            self.log.called_late(&call);
+                        }
+                    }
                     return;
                 }
                 Wake::Engine(Some(event)) => event,
@@ -275,6 +283,9 @@ impl Relay {
                 text.answer.acted();
                 // Kept in the turn so the history and a snapshot show it
                 // refused; it never started, so no `tool.call`.
+                if self.cancel.is_cancelled() {
+                    log.called_late(&call);
+                }
                 log.shared.lock().record_call(&log.turn_id, call);
             }
             EngineEvent::ToolProgress {
@@ -370,6 +381,7 @@ impl Relay {
     async fn on_tool_use(&self, wait: &mut WaitAnnouncer, call: ToolCall) {
         let log = &self.log;
         if self.cancel.is_cancelled() {
+            log.called_late(&call);
             return;
         }
         self.show_working(wait);
@@ -379,7 +391,11 @@ impl Relay {
             .then(|| ui_show::view(&call))
             .and_then(Result::ok);
         let quiet = quiet_tool::quiet(&call);
-        if !log.record_call_and_publish(call, view) || self.cancel.is_cancelled() {
+        if !log.record_call_and_publish(call.clone(), view) {
+            log.called_late(&call);
+            return;
+        }
+        if self.cancel.is_cancelled() {
             return;
         }
         match quiet {
@@ -472,9 +488,10 @@ impl Relay {
     }
 
     /// Follows the bus for a plan of this turn: only a plan asking for the
-    /// user's confirmation on a card is spoken aloud (under the turn's id,
-    /// kept as heard for ADR-0106) and silences the wait announcement; plans
-    /// that run without a card show on the HUD silently (ADR-0118).
+    /// user's confirmation on a card is spoken aloud (kept as heard for
+    /// ADR-0106) and silences the wait announcement; plans
+    /// that run without a card show on the HUD silently (ADR-0118). The
+    /// card's answer, said or clicked, closes the window it was awaited in.
     async fn on_seen(
         &self,
         text: &mut TurnText,
@@ -490,20 +507,32 @@ impl Relay {
                     && let Event::ToolPlan { plan } = &envelope.event
                     && envelope.turn_id.as_ref() == Some(&self.log.turn_id)
                 {
+                    if plan.asks_validation() {
+                        let mut shared = self.log.shared.lock();
+                        shared.opens_card(&self.log.turn_id, &plan.id);
+                    }
                     let piece = text.names.flush();
                     self.write(text, piece, speech, wait, wait_notice).await;
                     self.show_working(wait);
                     if plan.asks_validation() {
                         wait.hush();
                         self.dismiss_wait(wait_notice);
-                        if speech
-                            .speak_question(&self.log, &self.cancel, &plan.announcement)
-                            .await
+                        // Not said: the card alone asks, from now on. Said,
+                        // the end of its speech opens the window.
+                        if !speech.ask(&self.log, &self.cancel, plan).await
+                            && !self.cancel.is_cancelled()
                         {
-                            let turn_id = &self.log.turn_id;
-                            self.log.shared.lock().announced(turn_id, &plan.id);
+                            self.log.listen.on_question().await;
+                            // Interrupted meanwhile: the turn asks nothing.
+                            if self.cancel.is_cancelled() {
+                                self.log.listen.on_question_answered().await;
+                            }
                         }
                     }
+                } else if matches!(envelope.event, Event::PermissionDecision { .. })
+                    && envelope.turn_id.as_ref() == Some(&self.log.turn_id)
+                {
+                    self.log.listen.on_question_answered().await;
                 }
             }
             Err(RecvError::Lagged(_) | RecvError::Closed) => wait.hush(),

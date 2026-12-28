@@ -127,7 +127,7 @@ mod tests {
     use std::net::TcpListener;
     use std::sync::mpsc;
 
-    use super::*;
+    use super::{Error, PublicOnly, Url, is_private, redirects, refusal};
 
     #[test]
     fn private_ranges_and_local_names_are_refused() {
