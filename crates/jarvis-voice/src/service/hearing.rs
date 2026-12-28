@@ -14,7 +14,7 @@
 //! Jarvis speaks, so a voice over his answer cuts it whatever the listening
 //! state (EF-05, §6.1), and at rest while his name is listened for: the
 //! name is looked for in the transcript, and [`Addressing`] tells a call
-//! from a mention before `voice.wake` is sent ([ADR-0080]).
+//! before `voice.wake` is sent ([ADR-0080]).
 //!
 //! [ADR-0080]: https://github.com/Siin0pe/jarvis-assistant/blob/main/docs/decisions/ADR-0080-wake-by-transcript.md
 //!
@@ -449,8 +449,8 @@ impl Hearing {
     }
 
     /// A text heard at rest: a call sends `voice.wake`, then its request
-    /// when it says one (« Jarvis, quelle heure est-il ? »); a
-    /// mention or a doubt opens nothing.
+    /// when it says one (« Jarvis, quelle heure est-il ? »); any other
+    /// text opens nothing.
     fn addressed(&mut self, text: &str, lang: Lang, end: Timestamp, out: &mut Vec<VoiceEvent>) {
         match Addressing::read(text) {
             Addressing::Call { request } => {
@@ -467,8 +467,7 @@ impl Hearing {
                 }
             }
             // Never the transcript: it is what was said (ENF-10).
-            Addressing::Mention => tracing::debug!("Jarvis spoken of, not called"),
-            Addressing::Doubt => tracing::debug!("no call heard"),
+            Addressing::NotACall => tracing::debug!("no call heard"),
         }
     }
 
