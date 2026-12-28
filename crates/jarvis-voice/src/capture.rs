@@ -7,7 +7,6 @@
 
 mod backend;
 mod error;
-mod processed;
 mod system;
 
 use std::sync::Arc;
@@ -19,8 +18,6 @@ use jarvis_protocol::AudioDevice;
 use backend::SinkState;
 pub use backend::{AudioBackend, InputDevice, SampleSink, StopReporter, StreamFormat};
 pub use error::CaptureError;
-use processed::GateSignature;
-pub(crate) use processed::GatedMicrophones;
 
 use crate::resample::{ResampleError, Resampler};
 use crate::vad::samples_in;
@@ -47,10 +44,6 @@ pub struct ReadReport {
     /// Microphone frames dropped since the last read because the ring was
     /// full: the listening thread fell behind.
     pub dropped: u64,
-    /// The microphone's signal showed a noise gate's signature, for the
-    /// first time in this capture: a suppressor reshapes the voice
-    /// (`AudioDevice::processed`).
-    pub gated: bool,
 }
 
 /// A running microphone capture. Dropping it stops the microphone.
@@ -63,8 +56,6 @@ pub struct AudioCapture {
     consumer: rtrb::Consumer<f32>,
     state: Arc<SinkState>,
     resampler: Resampler,
-    /// Reads the native samples for a noise gate's signature.
-    signature: GateSignature,
 }
 
 impl std::fmt::Debug for AudioCapture {
@@ -81,9 +72,9 @@ impl AudioCapture {
     ///
     /// # Errors
     ///
-    /// [`CaptureError::InvalidSettings`] for a buffer shorter than one
-    /// sample, and the errors of [`AudioBackend::open_input`] and
-    /// [`InputDevice::start`].
+    /// The errors of [`AudioBackend::open_input`] and [`InputDevice::start`],
+    /// and [`CaptureError::Backend`] for a format or a resampler that cannot
+    /// be used.
     pub fn start(
         backend: &dyn AudioBackend,
         settings: &CaptureSettings,
@@ -96,7 +87,7 @@ impl AudioCapture {
                 reason: format!("unusable microphone format {format:?}"),
             });
         }
-        let capacity = ring_capacity(settings.buffer, format.sample_rate)?;
+        let capacity = ring_capacity(settings.buffer, format.sample_rate);
         let resampler = Resampler::new(format.sample_rate).map_err(resample_failed)?;
         let (producer, consumer) = rtrb::RingBuffer::new(capacity);
         let state = Arc::new(SinkState::default());
@@ -116,7 +107,6 @@ impl AudioCapture {
             consumer,
             state,
             resampler,
-            signature: GateSignature::new(format.sample_rate),
         })
     }
 
@@ -154,7 +144,6 @@ impl AudioCapture {
                 })
         });
         let before = out.len();
-        let mut gated = false;
         let available = self.consumer.slots();
         if available > 0 {
             let chunk =
@@ -164,8 +153,6 @@ impl AudioCapture {
                         reason: format!("ring read: {error}"),
                     })?;
             let (first, second) = chunk.as_slices();
-            let in_first = self.signature.feed(first);
-            gated = self.signature.feed(second) || in_first;
             self.resampler
                 .process(first, out)
                 .map_err(resample_failed)?;
@@ -188,7 +175,6 @@ impl AudioCapture {
         Ok(ReadReport {
             samples: out.len() - before,
             dropped,
-            gated,
         })
     }
 }
@@ -204,17 +190,10 @@ fn resample_failed(error: ResampleError) -> CaptureError {
     }
 }
 
-/// Frames the ring holds for `buffer` of audio at `sample_rate`.
-fn ring_capacity(buffer: Duration, sample_rate: u32) -> Result<usize, CaptureError> {
-    match samples_in(buffer, sample_rate) {
-        Some(0) => Err(CaptureError::InvalidSettings {
-            reason: format!("buffer of {buffer:?} holds no sample at {sample_rate} Hz"),
-        }),
-        Some(frames) => Ok(frames),
-        None => Err(CaptureError::InvalidSettings {
-            reason: format!("buffer of {buffer:?} is too large"),
-        }),
-    }
+/// Frames the ring holds for `buffer` of audio at `sample_rate`: one at
+/// least.
+fn ring_capacity(buffer: Duration, sample_rate: u32) -> usize {
+    samples_in(buffer, sample_rate).unwrap_or_default().max(1)
 }
 
 #[cfg(test)]
@@ -223,18 +202,12 @@ mod tests {
 
     #[test]
     fn the_ring_holds_the_buffer_at_the_native_rate() {
-        assert_eq!(
-            ring_capacity(Duration::from_millis(500), 48_000),
-            Ok(24_000)
-        );
-        assert_eq!(ring_capacity(Duration::from_secs(2), 44_100), Ok(88_200));
+        assert_eq!(ring_capacity(Duration::from_millis(500), 48_000), 24_000);
+        assert_eq!(ring_capacity(Duration::from_secs(2), 44_100), 88_200);
     }
 
     #[test]
-    fn a_buffer_without_a_sample_is_refused() {
-        assert!(matches!(
-            ring_capacity(Duration::from_micros(10), 16_000),
-            Err(CaptureError::InvalidSettings { .. })
-        ));
+    fn a_buffer_without_a_sample_holds_one() {
+        assert_eq!(ring_capacity(Duration::from_micros(10), 16_000), 1);
     }
 }

@@ -10,12 +10,6 @@ use std::ops::Range;
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[non_exhaustive]
 pub enum HistoryError {
-    /// A setting outside its range.
-    #[error("invalid audio history settings: {reason}")]
-    InvalidSettings {
-        /// Which setting, and the range it must be in.
-        reason: &'static str,
-    },
     /// The range is reversed.
     #[error("reversed audio range {start}..{end}")]
     Reversed {
@@ -81,22 +75,14 @@ impl PartialEq for AudioHistory {
 }
 
 impl AudioHistory {
-    /// An empty history that keeps the last `capacity` samples.
-    ///
-    /// # Errors
-    ///
-    /// [`HistoryError::InvalidSettings`] when `capacity` is zero.
-    pub(crate) fn new(capacity: usize) -> Result<Self, HistoryError> {
-        if capacity == 0 {
-            return Err(HistoryError::InvalidSettings {
-                reason: "the history must keep at least one sample",
-            });
-        }
-        Ok(Self {
-            ring: vec![0.0; capacity],
+    /// An empty history that keeps the last `capacity` samples, one at
+    /// least.
+    pub(crate) fn new(capacity: usize) -> Self {
+        Self {
+            ring: vec![0.0; capacity.max(1)],
             received: 0,
             cleared: 0,
-        })
+        }
     }
 
     /// Samples kept at most.
@@ -206,16 +192,16 @@ mod tests {
     }
 
     #[test]
-    fn a_history_without_capacity_is_refused() {
-        assert!(matches!(
-            AudioHistory::new(0),
-            Err(HistoryError::InvalidSettings { .. })
-        ));
+    fn a_history_without_capacity_keeps_one_sample() {
+        let mut history = AudioHistory::new(0);
+        history.push(&ramp(0..3));
+        assert_eq!(history.capacity(), 1);
+        assert_eq!(read(&history, 2..3), Ok(ramp(2..3)));
     }
 
     #[test]
     fn it_keeps_the_last_samples_across_the_wrap() {
-        let mut history = AudioHistory::new(10).expect("a capacity");
+        let mut history = AudioHistory::new(10);
         // Pushes of every size, so writes start anywhere in the ring.
         for range in [0..3, 3..10, 10..17, 17..18, 18..24] {
             history.push(&ramp(range));
@@ -229,7 +215,7 @@ mod tests {
 
     #[test]
     fn a_push_longer_than_the_ring_keeps_its_end() {
-        let mut history = AudioHistory::new(4).expect("a capacity");
+        let mut history = AudioHistory::new(4);
         history.push(&ramp(0..3));
         history.push(&ramp(3..13));
         assert_eq!(history.oldest(), 9);
@@ -238,7 +224,7 @@ mod tests {
 
     #[test]
     fn a_range_outside_the_history_is_an_error() {
-        let mut history = AudioHistory::new(4).expect("a capacity");
+        let mut history = AudioHistory::new(4);
         history.push(&ramp(0..6));
         assert_eq!(
             read(&history, 1..5),
@@ -266,7 +252,7 @@ mod tests {
     /// A position read before the clear names no other sample after it.
     #[test]
     fn clear_forgets_the_samples_and_keeps_the_positions() {
-        let mut history = AudioHistory::new(4).expect("a capacity");
+        let mut history = AudioHistory::new(4);
         history.push(&ramp(0..6));
         history.clear();
         assert_eq!((history.received(), history.oldest()), (6, 6));
@@ -285,9 +271,9 @@ mod tests {
     fn samples_no_longer_kept_do_not_count_in_equality() {
         // Two histories at position 6 that keep the same two samples, one
         // with different samples overwritten in its ring.
-        let mut a = AudioHistory::new(4).expect("a capacity");
+        let mut a = AudioHistory::new(4);
         a.push(&ramp(0..6));
-        let mut b = AudioHistory::new(4).expect("a capacity");
+        let mut b = AudioHistory::new(4);
         b.push(&[9.0; 4]);
         b.push(&ramp(4..6));
         a.clear();
@@ -301,7 +287,7 @@ mod tests {
 
     #[test]
     fn a_failed_read_appends_nothing() {
-        let mut history = AudioHistory::new(4).expect("a capacity");
+        let mut history = AudioHistory::new(4);
         history.push(&ramp(0..6));
         let mut out = vec![9.0];
         for range in [1..5, 3..7] {
@@ -315,8 +301,8 @@ mod tests {
 
     #[test]
     fn histories_that_keep_different_counts_differ() {
-        let mut small = AudioHistory::new(4).expect("a capacity");
-        let mut large = AudioHistory::new(6).expect("a capacity");
+        let mut small = AudioHistory::new(4);
+        let mut large = AudioHistory::new(6);
         small.push(&ramp(0..4));
         large.push(&ramp(0..4));
         assert_ne!(small, large, "the same samples, not the same ring");
@@ -324,7 +310,7 @@ mod tests {
 
     #[test]
     fn a_range_that_starts_at_the_oldest_sample_is_read() {
-        let mut history = AudioHistory::new(4).expect("a capacity");
+        let mut history = AudioHistory::new(4);
         history.push(&ramp(0..6));
         assert_eq!(history.oldest(), 2);
         assert_eq!(read(&history, 2..6), Ok(ramp(2..6)));
@@ -332,7 +318,7 @@ mod tests {
 
     #[test]
     fn the_accessors_are_the_ring_s_own() {
-        let mut history = AudioHistory::new(4).expect("a capacity");
+        let mut history = AudioHistory::new(4);
         assert_eq!(
             (history.capacity(), history.received(), history.oldest()),
             (4, 0, 0)

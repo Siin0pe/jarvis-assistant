@@ -98,9 +98,4 @@ mod tests {
             Duration::from_millis(1_200 + 20_000 + 500 + 4_000)
         );
     }
-
-    #[test]
-    fn the_detector_settings_are_valid() {
-        vad_settings().check().unwrap();
-    }
 }
