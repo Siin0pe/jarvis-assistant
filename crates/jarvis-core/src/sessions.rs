@@ -183,14 +183,13 @@ impl OpenSession {
             .map(Arc::make_mut)
     }
 
-    /// Forgets what the last two exchanges' results await, the two
-    /// `agent/pending.rs` reads: the user left. Gives the turns changed.
+    /// Forgets all that the results await: the user left. Not only what
+    /// `agent/pending.rs` would read now, as a turn that waits on a card may
+    /// be cut before it did anything, and is then no exchange. Gives the
+    /// turns changed.
     pub(crate) fn forget_awaited(&mut self) -> Vec<TurnId> {
         self.turns
             .iter_mut()
-            .rev()
-            .filter(|turn| !matches!(turn.input, UserInput::Notice { .. }) && !cut_unheard(turn))
-            .take(2)
             .filter(|turn| {
                 turn.tool_results
                     .iter()

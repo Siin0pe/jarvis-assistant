@@ -103,7 +103,7 @@ export interface TurnView {
    * What it did last: answer text (`turn.delta`), or a step of work
    * (`turn.working`, a plan, a tool's call, progress or result). The voice
    * stays on from a turn's first sound to its last (`speech.state`), tools
-   * included, so this tells a turn that speaks from one that works.
+   * included but for a card's question, so this tells a turn that speaks from one that works.
    */
   activity: "none" | "text" | "work";
   /** `tsMs` of `turn.started`. */

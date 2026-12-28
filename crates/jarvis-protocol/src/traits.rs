@@ -313,7 +313,9 @@ pub trait VoiceLink: Send + Sync {
     /// No more sentences for `turn_id`: the core calls it once after a
     /// turn's last [`speak`](Self::speak). The voice sends `tts.ended` after
     /// the turn's last sound, or `tts.silent` when the turn ended without
-    /// making any sound, or had sounded before another turn did.
+    /// making any sound, or had sounded before another turn did. A turn
+    /// without a sound ends the one that sounds first, whose `tts.ended`
+    /// comes ahead of the `tts.silent`; that turn may go on, and end again.
     async fn end_turn(&self, turn_id: TurnId);
     /// Stops speech within 100 ms and empties the queue (`tts.stop`).
     async fn stop(&self);
@@ -321,6 +323,12 @@ pub trait VoiceLink: Send + Sync {
     /// silent until its [`end_turn`](Self::end_turn), even when its very
     /// first sentence has not reached the voice yet.
     async fn stop_turn(&self, turn_id: TurnId);
+    /// The task of `turn_id`, silenced by [`stop_turn`](Self::stop_turn),
+    /// sends nothing more. Another turn may be speaking, and its speech goes
+    /// on: an [`end_turn`](Self::end_turn) would end it.
+    async fn release_turn(&self, turn_id: TurnId) {
+        self.end_turn(turn_id).await;
+    }
     /// Changes how the microphone is used.
     async fn set_mode(&self, mode: VoiceMode) -> Result<(), VoiceError>;
     /// Moves the chain between wake-word only (`Idle`, `Paused`) and

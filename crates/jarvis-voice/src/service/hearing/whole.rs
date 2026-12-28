@@ -91,7 +91,7 @@ impl Whole {
 
     /// The second pass's text for the utterance whose stream text is
     /// `text`, in `lang`; `None` when the stream's text stands. `echo_words`
-    /// opened the utterance as Jarvis's echo.
+    /// of Jarvis's echo were taken out of it.
     pub(super) fn again(
         &self,
         endpointer: &mut Endpointer<Box<dyn SttEngine>>,
@@ -117,13 +117,14 @@ impl Whole {
         endpointer: &mut Endpointer<Box<dyn SttEngine>>,
         text: &str,
         lang: Lang,
+        echo_words: usize,
         request: String,
     ) -> String {
         if only_stops(&request) {
             return request;
         }
         match self
-            .again(endpointer, text, lang, 0)
+            .again(endpointer, text, lang, echo_words)
             .map(|again| Addressing::read(&again))
         {
             Some(Addressing::Call { request: again }) if !again.is_empty() => again,

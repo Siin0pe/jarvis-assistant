@@ -148,6 +148,7 @@ async fn ask_aloud(s: &mut Setup) -> TurnId {
     s.voice.emit(VoiceEvent::Final {
         text: "quel temps fait-il".into(),
         lang: Lang::Fr,
+        speech_start_ms: Some(speech_end_ms),
         speech_end_ms,
     });
     let started = next(&mut s.events).await;

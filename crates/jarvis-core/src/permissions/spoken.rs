@@ -1,5 +1,5 @@
 //! The sentence Jarvis says before a step (ADR-0010, ADR-0079): « Je vais
-//! supprimer a.txt, d'accord ? ». A file or a folder by its name; a setting
+//! supprimer a.txt, je le fais ? ». A file or a folder by its name; a setting
 //! by its name and its new value in words; and a question at the end when a
 //! card waits for the answer, a full stop when the step runs. Past
 //! `ANNOUNCEMENT_CHARS`, Jarvis says only the names of the steps.
@@ -13,7 +13,7 @@ use crate::settings_tool::{self, wording};
 /// Longest announcement, in characters, Jarvis says whole: the bound past
 /// which a transcript is a flow of speech (`FLOW_CHARS`,
 /// `docs/rules/numbers.md`). Past it, Jarvis says the name of each step
-/// (« Remplacer le texte sélectionné, d'accord ? »), and the detail stays
+/// (« Remplacer le texte sélectionné, je le fais ? »), and the detail stays
 /// on the card (ADR-0106).
 pub(super) const ANNOUNCEMENT_CHARS: usize = FLOW_CHARS;
 
@@ -46,8 +46,8 @@ pub(super) fn announcement(
     };
     let asks = calls.iter().any(|planned| planned.needs_validation);
     let end = match (lang, asks) {
-        (Lang::Fr, true) => ", d'accord ?",
-        (Lang::En, true) => ", all right?",
+        (Lang::Fr, true) => ", je le fais ?",
+        (Lang::En, true) => ", shall I?",
         (_, false) => ".",
     };
     let whole = format!("{start} {}{end}", joined(&steps, and));
@@ -173,17 +173,17 @@ mod tests {
     fn a_step_that_waits_for_an_answer_ends_on_a_question() {
         assert_eq!(
             spoken(Lang::Fr, &[asked(delete("Supprimer a.txt"))]),
-            "Je vais supprimer a.txt, d'accord ?"
+            "Je vais supprimer a.txt, je le fais ?"
         );
         // One step asked is enough: the card waits for the whole plan.
         let mixed = [delete("Écrire b.txt"), asked(delete("Supprimer a.txt"))];
         assert_eq!(
             spoken(Lang::Fr, &mixed),
-            "Je vais écrire b.txt et supprimer a.txt, d'accord ?"
+            "Je vais écrire b.txt et supprimer a.txt, je le fais ?"
         );
         assert_eq!(
             spoken(Lang::En, &[asked(set("memory", &json!(false)))]),
-            "I will set the memory of my requests to off, all right?"
+            "I will set the memory of my requests to off, shall I?"
         );
     }
 
@@ -200,7 +200,7 @@ mod tests {
         };
         // At the bound, the sentence is said whole.
         let start = "Je vais remplacer « ";
-        let end = " », d'accord ?";
+        let end = " », je le fais ?";
         let fits = "a".repeat(ANNOUNCEMENT_CHARS - start.chars().count() - end.chars().count());
         let whole = spoken(Lang::Fr, &[replace(&format!("Remplacer « {fits} »"))]);
         assert_eq!(whole.chars().count(), ANNOUNCEMENT_CHARS);
@@ -210,17 +210,17 @@ mod tests {
         let long = replace(&format!("Remplacer « {fits}bbbbbbbbbb »"));
         assert_eq!(
             spoken(Lang::Fr, std::slice::from_ref(&long)),
-            "Remplacer le texte sélectionné, d'accord ?"
+            "Remplacer le texte sélectionné, je le fais ?"
         );
         assert_eq!(
             spoken(Lang::En, std::slice::from_ref(&long)),
-            "Replace the selected text, all right?"
+            "Replace the selected text, shall I?"
         );
         // Each name once, and a step with no label as it is said.
         let other = asked(delete("Supprimer a.txt"));
         assert_eq!(
             spoken(Lang::Fr, &[long.clone(), long, other]),
-            "Remplacer le texte sélectionné et supprimer a.txt, d'accord ?"
+            "Remplacer le texte sélectionné et supprimer a.txt, je le fais ?"
         );
     }
 

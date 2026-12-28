@@ -4,7 +4,7 @@
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
-use jarvis_protocol::Lang;
+use jarvis_protocol::{Lang, TurnId};
 
 use super::{Rig, rig_again, texts};
 use crate::stt::{ScriptedStt, ScriptedUtterance};
@@ -103,4 +103,32 @@ fn a_request_that_starts_like_a_stop_is_read_again() {
         ["final: Arrête le minuteur de dix minutes."]
     );
     assert_eq!(rig.asked.load(Ordering::SeqCst), 1);
+}
+
+/// The second pass reads the whole audio, Jarvis's words with the user's:
+/// « oui, supprime-le » would no longer answer the card.
+#[test]
+fn a_request_with_jarvis_s_echo_taken_out_is_not_read_again() {
+    for (heard, requests, sent) in [
+        (
+            "oui supprime le fichier il fera beau demain matin",
+            true,
+            vec!["final: oui supprime le fichier"],
+        ),
+        (
+            "Jarvis, quelle heure est-il ? il fera beau demain matin",
+            false,
+            vec!["Wake", "final: quelle heure est-il ?"],
+        ),
+    ] {
+        let mut rig = two_pass(heard, "Jarvis, il fera beau demain matin.");
+        rig.names = !requests;
+        let turn = TurnId::new("t1");
+        let said = "Il fera beau demain matin.";
+        rig.hearing.said(&turn, said, Lang::Fr, rig.now);
+        rig.hearing.sounds(turn.clone(), rig.now);
+        rig.hearing.silent(&turn, rig.now);
+        assert_eq!(texts(&rig.utterance(requests)), sent);
+        assert_eq!(rig.asked.load(Ordering::SeqCst), 0, "{heard}");
+    }
 }

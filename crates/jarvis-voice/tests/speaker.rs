@@ -428,6 +428,45 @@ fn a_sentence_without_sound_sends_tts_silent() {
     );
 }
 
+/// A card's question whose synthesis fails, behind the words of its turn: the
+/// answer comes in a window, so the turn's words are over for the listening
+/// too, and the turn starts again when it goes on.
+#[test]
+fn a_question_without_sound_ends_the_words_before_it() {
+    let (speaker, log, woken) = speaker();
+    let speak = |text: &str, id: &str| speaker.speak(text.to_owned(), turn(id), Lang::Fr);
+    speak(FIRST, "t").unwrap();
+    speak("…silent…", "q").unwrap();
+    speaker.end_turn(turn("q")).unwrap();
+    wait_for(&log, &woken, &silent("q"));
+    speak(SECOND, "t").unwrap();
+    speaker.end_turn(turn("t")).unwrap();
+    // The turn says no more after another one: its end is told all the same.
+    speak(FIRST, "u").unwrap();
+    speaker.end_turn(turn("q2")).unwrap();
+    speaker.end_turn(turn("u")).unwrap();
+    // Nothing is said of this one: all before it is over.
+    speaker.end_turn(turn("last")).unwrap();
+    assert_eq!(
+        heard(&wait_for(&log, &woken, &silent("last"))),
+        [
+            started("t"),
+            played(FIRST),
+            ended("t"),
+            silent("q"),
+            started("t"),
+            played(SECOND),
+            ended("t"),
+            started("u"),
+            played(FIRST),
+            ended("u"),
+            silent("q2"),
+            silent("u"),
+            silent("last"),
+        ]
+    );
+}
+
 /// A speaker dropped by an async task gives the thread back at once, even
 /// while a synthesis takes long: the turn, a « stop » and the barge-in run
 /// on that thread too.

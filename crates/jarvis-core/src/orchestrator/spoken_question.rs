@@ -50,13 +50,13 @@ mod tests {
     #[test]
     fn a_question_said_whole_is_asked_as_written() {
         for (lang, asked) in [
-            (Lang::Fr, "Je vais supprimer a.txt, d'accord ?"),
+            (Lang::Fr, "Je vais supprimer a.txt, je le fais ?"),
             (
                 Lang::En,
-                "I will write “1 250 €” to mon_fichier.txt, all right?",
+                "I will write “1 250 €” to mon_fichier.txt, shall I?",
             ),
             // The mark `jarvis.system` puts where it cuts a window's title.
-            (Lang::Fr, "Je vais fermer « Reader: abc[…] », d'accord ?"),
+            (Lang::Fr, "Je vais fermer « Reader: abc[…] », je le fais ?"),
         ] {
             assert!(said_whole(asked), "{asked}");
             assert_eq!(question(asked, lang), asked);
@@ -66,23 +66,20 @@ mod tests {
     #[test]
     fn a_question_cut_of_a_part_says_so() {
         assert_eq!(
-            question("Je vais écrire « <b>x</b> », d'accord ?", Lang::Fr),
-            "Je vais écrire « x », d'accord ? Une partie n'est pas lue : réponds à l'écran."
+            question("Je vais écrire « <b>x</b> », je le fais ?", Lang::Fr),
+            "Je vais écrire « x », je le fais ? Une partie n'est pas lue : réponds à l'écran."
         );
         assert_eq!(
-            question(
-                "I will open [x](https://example.com/a), all right?",
-                Lang::En
-            ),
-            "I will open x, all right? Part of it isn't read out: answer on screen."
+            question("I will open [x](https://example.com/a), shall I?", Lang::En),
+            "I will open x, shall I? Part of it isn't read out: answer on screen."
         );
     }
 
     #[test]
     fn a_question_the_voice_would_not_say_is_only_the_added_sentence() {
-        assert!(!said_whole("Je vais appeler ui.show, d'accord ?"));
+        assert!(!said_whole("Je vais appeler ui.show, je le fais ?"));
         assert_eq!(
-            question("Je vais appeler ui.show, d'accord ?", Lang::Fr),
+            question("Je vais appeler ui.show, je le fais ?", Lang::Fr),
             "Une partie n'est pas lue : réponds à l'écran."
         );
     }
@@ -99,11 +96,11 @@ mod tests {
     #[test]
     fn a_lost_or_changed_character_is_not_said_whole() {
         for announcement in [
-            "Je vais supprimer *.txt, d'accord ?",
-            r"Je vais écrire « a\.b », d'accord ?",
-            "Je vais écrire « 🎉 », d'accord ?",
-            "Je vais écrire « &amp; », d'accord ?",
-            "Je vais supprimer __init__.py, d'accord ?",
+            "Je vais supprimer *.txt, je le fais ?",
+            r"Je vais écrire « a\.b », je le fais ?",
+            "Je vais écrire « 🎉 », je le fais ?",
+            "Je vais écrire « &amp; », je le fais ?",
+            "Je vais supprimer __init__.py, je le fais ?",
             "",
         ] {
             assert!(!said_whole(announcement), "{announcement}");

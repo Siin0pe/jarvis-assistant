@@ -346,10 +346,11 @@ mod tests {
 
     #[test]
     fn a_line_break_in_a_whole_line_opens_no_block() {
-        let announcement = "Je vais écrire « Voici :\n```\nls », d'accord ?";
+        let announcement = "Je vais écrire « Voici :\n```\nls », je le fais ?";
         let said = SpeechFilter::default().speakable(announcement);
         assert!(
-            said.as_ref().is_some_and(|said| said.contains("d'accord")),
+            said.as_ref()
+                .is_some_and(|said| said.contains("je le fais")),
             "{said:?}"
         );
     }

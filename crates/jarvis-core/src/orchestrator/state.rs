@@ -13,6 +13,7 @@ use jarvis_protocol::{
 use uuid::Uuid;
 
 use super::config::OrchestratorConfig;
+use super::said::{Said, Speech};
 use crate::clock::Clock;
 use crate::sessions::{OpenSession, SessionManager};
 
@@ -38,7 +39,7 @@ pub(super) struct Shared {
     /// orchestrator records it when closing an interrupted turn itself.
     first_token: Option<(TurnId, jarvis_protocol::Millis)>,
     /// The sentences the voice took of the last turn it was given.
-    said: Said,
+    pub(super) said: Said,
     /// The last measures of the turns, for the telemetry (`telemetry.tick`).
     measures: Measures,
     clock: Arc<dyn Clock>,
@@ -79,18 +80,6 @@ struct Measures {
     /// The open session's, with the profile whose model counted them;
     /// reset with the session.
     context: Option<(ModelProfileId, u32)>,
-}
-
-/// Where each sentence the voice took of a turn ends in its answer, in
-/// the order the voice took them: `tts.sentence` gives the index, the HUD
-/// gets the end (`speech.sentence`).
-#[derive(Debug, Default)]
-struct Said {
-    turn_id: Option<TurnId>,
-    ends: Vec<u32>,
-    /// The plans of that turn whose announcement the voice took: a spoken
-    /// « oui » answers a card the user heard (ADR-0106).
-    announced: Vec<PlanId>,
 }
 
 /// The first word heard of the current turn (ENF-01).
@@ -177,6 +166,30 @@ impl Shared {
         }
     }
 
+    /// `plan_id`, a plan of `turn_id`, asks the user on a card from now on.
+    /// Ignored once the turn is closed: what is kept is the next one's.
+    pub(super) fn opens_card(&mut self, turn_id: &TurnId, plan_id: &PlanId) {
+        if self.is_open(turn_id) {
+            self.said.opens_card(turn_id, plan_id, self.clock.now());
+        }
+    }
+
+    /// The voice ended `speech_id`: what it was.
+    pub(super) fn question_ended(&mut self, speech_id: &TurnId) -> Speech {
+        self.said.question_ended(speech_id, self.clock.now())
+    }
+
+    /// The voice is stopped: a question it says is not heard whole.
+    pub(super) fn question_cut(&mut self) {
+        self.said.question_cut(self.clock.now());
+    }
+
+    /// The voice said nothing of `speech_id`: what it was.
+    pub(super) fn question_never_sounded(&mut self, speech_id: &TurnId) -> Speech {
+        self.said
+            .question_never_sounded(speech_id, self.clock.now())
+    }
+
     /// Whether `turn_id` is the open, running turn of the current session.
     pub(super) fn is_open(&self, turn_id: &TurnId) -> bool {
         self.session.running() == Some(turn_id)
@@ -238,45 +251,12 @@ impl Shared {
 
     /// The voice takes the next sentence of `turn_id`, which ends at `end`
     /// in its answer. Ignored once `turn_id` is closed, returning `false`.
-    /// The first sentence of another turn starts the list again: the voice
-    /// ends a turn when it takes another one's sentence.
     pub(super) fn said(&mut self, turn_id: &TurnId, end: u32) -> bool {
-        if !self.is_open(turn_id) {
-            return false;
+        let open = self.is_open(turn_id);
+        if open {
+            self.said.takes(turn_id, end);
         }
-        if self.said.turn_id.as_ref() != Some(turn_id) {
-            self.said.turn_id = Some(turn_id.clone());
-            self.said.ends.clear();
-            self.said.announced.clear();
-        }
-        self.said.ends.push(end);
-        true
-    }
-
-    /// The voice took the announcement of `plan_id`, a plan of `turn_id`,
-    /// right after its sentence ([`Shared::said`]).
-    pub(super) fn announced(&mut self, turn_id: &TurnId, plan_id: &PlanId) {
-        if self.is_open(turn_id) && self.said.turn_id.as_ref() == Some(turn_id) {
-            self.said.announced.push(plan_id.clone());
-        }
-    }
-
-    /// The plans of `turn_id` whose announcement the voice took.
-    pub(super) fn heard_plans(&self, turn_id: &TurnId) -> Vec<PlanId> {
-        if self.said.turn_id.as_ref() == Some(turn_id) {
-            self.said.announced.clone()
-        } else {
-            Vec::new()
-        }
-    }
-
-    /// Where the sentence `index` the voice took of `turn_id` ends in its
-    /// answer; `None` for a turn the voice is not reading.
-    pub(super) fn said_end(&self, turn_id: &TurnId, index: u32) -> Option<u32> {
-        if self.said.turn_id.as_ref() != Some(turn_id) {
-            return None;
-        }
-        self.said.ends.get(usize::try_from(index).ok()?).copied()
+        open
     }
 
     /// The first word heard of `turn_id`, when the voice spoke it already.

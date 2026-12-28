@@ -51,7 +51,7 @@
             "always": "tool"
           }
         ],
-        "announcement": "Je vais lancer npm test dans api, d'accord ?",
+        "announcement": "Je vais lancer npm test dans api, je le fais ?",
         "untrustedSources": []
       }
     }
@@ -87,7 +87,7 @@
               "always": "tool"
             }
           ],
-          "announcement": "Je vais lancer npm test dans api, d'accord ?",
+          "announcement": "Je vais lancer npm test dans api, je le fais ?",
           "untrustedSources": []
         },
         "always": "tool",
