@@ -365,7 +365,7 @@ mod tests {
                 drop(stream.flush());
             }
         });
-        (format!("http://{address}"), paths)
+        (format!("http://{address}/v1.1"), paths)
     }
 
     fn response(status: &str, content_type: &str, body: &str) -> Vec<u8> {
