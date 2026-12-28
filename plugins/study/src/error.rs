@@ -52,15 +52,25 @@ pub enum StudyError {
     /// The arguments do not name a usable sheet, exercises or quiz.
     #[error("{0}")]
     Invalid(String),
-    /// The exercises were written but their correction was not, so the two
-    /// documents do not match.
+    /// A file already stands where the correction goes.
     #[error(
-        "the exercises were written to {exercises:?}, but their correction could not be written: {source}"
+        "{path:?} already exists and a correction replaces no file: nothing was written, write the exercises under another name"
+    )]
+    CorrectionExists {
+        /// The correction's path.
+        path: String,
+    },
+    /// The exercises could not be written and their new correction could not
+    /// be removed.
+    #[error(
+        "the exercises could not be written: {source}; their correction stayed at {correction:?}, which could not be removed: {removal}"
     )]
     Partial {
-        /// The exercises file that was written.
-        exercises: String,
-        /// Why the correction could not be written.
+        /// The correction that stayed.
+        correction: String,
+        /// Why it could not be removed.
+        removal: std::io::Error,
+        /// Why the exercises could not be written.
         #[source]
         source: Box<StudyError>,
     },
