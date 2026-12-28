@@ -128,6 +128,9 @@ impl State {
     /// user reads it in « Fonctions »; its name for a tool no manifest
     /// labels.
     pub(super) fn named(&self, name: &str, lang: Lang) -> String {
+        if let Some(label) = assess::core_policy(name).and_then(|rules| rules.label) {
+            return label.get(lang).to_owned();
+        }
         self.policies
             .iter()
             .find(|((_, tool), _)| tool == name)
@@ -262,8 +265,10 @@ mod tests {
     fn a_result_with_no_policy_is_taken_for_text_from_outside() {
         let state = state();
         assert!(state.untrusted_output(&call("jarvis.web", "web.fetch")));
-        // A core tool is trusted; a name that is none has no policy either.
+        // A core tool is trusted unless it says otherwise; a name that is
+        // none has no policy either.
         assert!(!state.untrusted_output(&call(CORE_PLUGIN, "ui.show")));
+        assert!(state.untrusted_output(&call(CORE_PLUGIN, "connections.find")));
         assert!(state.untrusted_output(&call(CORE_PLUGIN, "web.fetch")));
     }
 
@@ -331,6 +336,17 @@ mod tests {
         );
         read.tool = "files.list".to_owned();
         assert_eq!(state.reads_file(&read), None);
+    }
+
+    #[test]
+    fn a_core_tool_is_named_by_its_label_in_the_turns_language() {
+        let state = state();
+        assert_eq!(
+            state.named("connections.find", Lang::Fr),
+            "Chercher un serveur"
+        );
+        assert_eq!(state.named("connections.find", Lang::En), "Find a server");
+        assert_eq!(state.named("other.tool", Lang::Fr), "other.tool");
     }
 
     #[test]

@@ -70,6 +70,7 @@ tool-settings-set = Change a setting
 tool-memory-remember = Remember a preference
 tool-plugins-list = List the plugins
 tool-plugins-enable = Turn on a plugin
+tool-connections-find = Find a server
 tool-connections-add = Add a connection
 tool-connections-link = Link an account
 tool-tools-load = Load tools

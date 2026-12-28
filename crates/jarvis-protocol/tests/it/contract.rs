@@ -44,6 +44,7 @@ fn planned() -> PlannedCall {
         value: Some("C:\\Users\\me\\a.txt".into()),
         folder: None,
         always: AlwaysOffer::Tool,
+        connection: None,
     }
 }
 

@@ -104,6 +104,7 @@ mod tests {
             value: Some("raw".to_owned()),
             folder: None,
             always: AlwaysOffer::Tool,
+            connection: None,
         }];
         let mut said = ["Utiliser un outil".to_owned()];
         let objects = HashMap::from([(ToolCallId::new("c1"), "Compte rendu".to_owned())]);

@@ -29,7 +29,8 @@ fn template(words: fn(Lang, &str) -> String, pointer: &str) -> Localized {
 
 /// The policy of the core's own tools: they only read or show, except
 /// `settings.set`, `memory.remember`, `plugins.enable`, `connections.add`
-/// and `connections.link`, steps like any other. « Always » covers one
+/// and `connections.link`, steps like any other; `connections.find` reads
+/// the registry and gives text from outside. « Always » covers one
 /// setting only (ADR-0010), and nothing for a preference: each one is the
 /// user's words.
 /// A name that is no core tool has no policy, so its call never runs, as
@@ -56,6 +57,10 @@ pub(in crate::permissions) fn core_policy(tool: &str) -> Option<ToolRules> {
                 receipt: Some(messages::localized(messages::plugin_turned_on)),
             },
             summary: Some(template(messages::turn_on_plugin, "{/plugin}")),
+            ..reads(name)
+        },
+        CoreToolName::ConnectionsFind => ToolRules {
+            untrusted_output: true,
             ..reads(name)
         },
         CoreToolName::ConnectionsAdd => ToolRules {
@@ -192,6 +197,14 @@ mod tests {
         let summary = enable.summary.expect("a summary");
         assert_eq!(summary.get(Lang::En), "Turn on the plugin {/plugin}");
         assert_eq!(summary.get(Lang::Fr), "Activer la fonction {/plugin}");
+    }
+
+    #[test]
+    fn finding_a_server_reads_with_untrusted_output() {
+        let find = core_policy(CoreToolName::ConnectionsFind.as_str()).expect("a core tool");
+        assert!(find.effect.reads_only(), "it records no connection");
+        assert_eq!(find.always_allow_by, None);
+        assert!(find.untrusted_output, "the registry picks the address");
     }
 
     #[test]

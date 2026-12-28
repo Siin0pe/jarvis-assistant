@@ -57,6 +57,7 @@ mod tests {
             value: None,
             folder: None,
             always: AlwaysOffer::Tool,
+            connection: None,
         }
     }
 
@@ -69,6 +70,7 @@ mod tests {
             settings_now: &HashMap::new(),
             plugins_off: &HashMap::new(),
             named: &named,
+            found: &[],
         };
         let mut calls = [cancel("c1"), cancel("c2")];
         let mut said = ["Annuler un rappel", "Annuler un rappel"].map(str::to_owned);

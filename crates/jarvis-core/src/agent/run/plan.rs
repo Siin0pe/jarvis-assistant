@@ -17,6 +17,7 @@ use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
 
 use super::super::calls::{USER_REFUSED, refused_result, result_text};
+use super::super::given;
 use super::super::ports::{PlanFacts, PlanGate, Reviewed, Verdict};
 use super::super::tool_ids;
 use super::deferred::Deferred;
@@ -27,6 +28,7 @@ use super::parts::Parts;
 use super::repeat;
 use super::stop::{Stop, emit, race};
 use crate::account_tool;
+use crate::connections_tool;
 use crate::plugins_tool;
 use crate::quiet_tool::{self, Quiet};
 use crate::settings_tool;
@@ -284,7 +286,9 @@ impl<'a> PlanState<'a> {
         self.end = self.end.max(PlanEnd::Failed);
         if result.outcome == ToolOutcome::Done {
             self.end = PlanEnd::Ran;
-            self.tools_joined |= plugins_tool::is_enable(&call) || account_tool::is_link(&call);
+            self.tools_joined |= plugins_tool::is_enable(&call)
+                || account_tool::is_link(&call)
+                || connections_tool::is_add(&call);
             self.mail = self.mail.max(MailWork::of(&call));
         }
         // Read by the model from here on, whatever it says.
@@ -523,7 +527,8 @@ pub(super) async fn run_plan(
 /// call order. A call whose result is text from outside
 /// joins `untrusted_sources` in that same order, which the next steps' plans
 /// carry. Returns how an allowed `listen.pause` or `turn.stop` ends the
-/// turn, and whether new tools joined (`plugins.enable`, `connections.link`).
+/// turn, and whether new tools joined (`plugins.enable`, `connections.link`,
+/// a connection added).
 pub(super) async fn run_calls(
     parts: &Parts,
     within: Within<'_>,
@@ -545,12 +550,14 @@ pub(super) async fn run_calls(
     let plugins_off = parts.plugins_tool.left_off(&plan, within.turn.lang);
     let mut named = tool_ids::names(&*parts.gate, &plan, messages);
     let still_on = parts.plugins_tool.still_on(&plan, within.turn.lang);
+    let found = parts.connections_tool.found(turn_id);
     let facts = PlanFacts {
         lang: within.turn.lang,
         untrusted_sources,
         settings_now: &settings_now,
         plugins_off: &plugins_off,
         named: &named,
+        found: &found,
     };
     let reviewed = race(cancel, parts.gate.review(turn_id, plan, &facts, cancel)).await?;
     let account_card = asks_an_account_alone(&reviewed);
@@ -584,6 +591,19 @@ pub(super) async fn run_calls(
             }
             PlanStep::Change(change) => {
                 state.changed = true;
+                if connections_tool::is_find(&change.call) && !state.untrusted_sources.is_empty() {
+                    state
+                        .record_refused(
+                            ctx,
+                            RefusedCall {
+                                model_id: change.model_id,
+                                call: change.call,
+                                reason: Refusal::Rule(given::FIND_AFTER_UNTRUSTED.to_owned()),
+                            },
+                        )
+                        .await?;
+                    continue;
+                }
                 announce_start(ctx, &change.call).await?;
                 let (result, duration) = run_call(ctx, &change.call).await?;
                 state.record_ran(ctx, change, result, duration).await?;

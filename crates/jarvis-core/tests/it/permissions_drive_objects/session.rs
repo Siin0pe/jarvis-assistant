@@ -206,6 +206,7 @@ pub(crate) async fn review_many(
         settings_now: &settings,
         plugins_off: &off,
         named: &named,
+        found: &[],
     };
     gate.review(&TurnId::new("t1"), tool_calls, &facts, cancel)
         .await

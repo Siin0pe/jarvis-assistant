@@ -147,6 +147,7 @@ messages! {
     tool_memory_remember() => "tool-memory-remember";
     tool_plugins_list() => "tool-plugins-list";
     tool_plugins_enable() => "tool-plugins-enable";
+    tool_connections_find() => "tool-connections-find";
     tool_connections_add() => "tool-connections-add";
     tool_connections_link() => "tool-connections-link";
     tool_tools_load() => "tool-tools-load";

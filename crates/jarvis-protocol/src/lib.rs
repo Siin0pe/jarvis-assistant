@@ -88,7 +88,7 @@ pub use command::{Command, CommandError, CommandOutcome, CoreStatus, HudScreen};
 pub use connection::{
     CONNECTION_OWNER_PREFIX, CONNECTION_TEXT_MAX_CHARS, CONNECTION_URL_MAX_BYTES, CatalogueEntry,
     CatalogueId, CatalogueSignIn, ClientRegistration, ConnectError, Connection,
-    ConnectionAuthorization, ConnectionChange, ConnectionFailure, ConnectionInfo,
+    ConnectionAuthorization, ConnectionCard, ConnectionChange, ConnectionFailure, ConnectionInfo,
     ConnectionInputError, ConnectionMetadata, ConnectionReading, ConnectionSearch, ConnectionState,
     ConnectionStore, ConnectionText, ConnectionTool, ConnectionUrl, ConnectionVault, FoundServer,
     McpConnector, RegistryEntry, RegistryError, RegistryRemote, ServerOrigin, ServerRegistry,
@@ -192,4 +192,4 @@ pub use voice_models::{VoiceEngine, VoiceModelSpec, VoiceModels, VoiceModelsErro
 /// Version of the protocol exchanged between components.
 ///
 /// Bump it on any breaking change to a serialized type.
-pub const PROTOCOL_VERSION: u32 = 82;
+pub const PROTOCOL_VERSION: u32 = 83;

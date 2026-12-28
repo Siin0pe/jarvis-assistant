@@ -34,6 +34,7 @@ pub(super) enum CoreTool {
     Memory,
     Plugins,
     Connections,
+    ConnectionsFind,
     Accounts,
     Skills,
 }
@@ -51,6 +52,10 @@ pub(super) fn offered_tools(
         (CoreTool::Settings, parts.settings.is_bound()),
         (CoreTool::Memory, parts.memory_tool.is_bound()),
         (CoreTool::Plugins, parts.plugins_tool.offers_tool()),
+        (
+            CoreTool::ConnectionsFind,
+            parts.connections_tool.offers_find(),
+        ),
         (CoreTool::Connections, parts.connections_tool.offers_tool()),
         (
             CoreTool::Accounts,
@@ -75,7 +80,7 @@ pub(super) fn offered_tools(
 /// is refused and logged), then `ui.show`, `listen.pause` and `turn.stop`,
 /// then those of `offered`: the
 /// settings' tools, `memory.remember`, `plugins.list` and `plugins.enable`,
-/// `connections.add`, `connections.link`, `load_skill`.
+/// `connections.find`, `connections.add`, `connections.link`, `load_skill`.
 pub(super) fn tool_specs(
     registered: Vec<RegisteredTool>,
     offered: &[CoreTool],
@@ -98,6 +103,7 @@ pub(super) fn tool_specs(
             CoreTool::Settings => core.extend(settings_tool::specs()),
             CoreTool::Memory => core.push(memory_tool::spec()),
             CoreTool::Plugins => core.extend([plugins_tool::list_spec(), plugins_tool::spec()]),
+            CoreTool::ConnectionsFind => core.push(connections_tool::find_spec()),
             CoreTool::Connections => core.push(connections_tool::spec()),
             CoreTool::Accounts => core.push(account_tool::spec()),
             CoreTool::Skills => core.push(ToolSpec {

@@ -21,6 +21,7 @@ fn planned(needs_validation: bool, always: AlwaysOffer) -> PlannedCall {
         value: None,
         folder: None,
         always,
+        connection: None,
     }
 }
 

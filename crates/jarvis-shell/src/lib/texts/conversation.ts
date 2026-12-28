@@ -13,6 +13,10 @@ export const conversation = {
     get waiting() { return msg("conversation-approval-waiting"); },
     get run() { return msg("conversation-approval-run"); },
     get no() { return msg("conversation-approval-no"); },
+    /** On a card that adds a connection a search found, in place of « Lancer ». */
+    get addConnection() { return msg("conversation-approval-addConnection"); },
+    /** On a card that adds another server than the service's (ADR-0178). */
+    get addConnectionAnyway() { return msg("conversation-approval-addConnectionAnyway"); },
     /** On a card that links an account (ADR-0134), in place of « Lancer » and « Non ». */
     link: {
       get gmail() { return msg("conversation-approval-link-gmail"); },

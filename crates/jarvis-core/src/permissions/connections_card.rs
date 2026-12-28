@@ -1,21 +1,27 @@
-//! A `connections.add` (ADR-0105): it gives Jarvis a server online that
-//! reaches the user's account, so it is asked on a card whatever the
-//! tool's permission, as a sensitive setting is, and the user's « oui »
-//! counts for this time only. The card names the connection and its host,
-//! says what it can reach, and shows the address as its value.
+//! A `connections.add` (ADR-0105, ADR-0178): it gives Jarvis a server
+//! online that reaches the user's account, so it is asked on a card
+//! whatever the tool's permission, as a sensitive setting is, and the
+//! user's « oui » counts for this time only. The card names the connection
+//! and its host, says what it can reach, and shows the address as its
+//! value; when a search of the turn found the server, it carries the
+//! service and the found server from the search, never from the model's
+//! arguments.
 //!
 //! A `connections.link` (ADR-0134) is asked the same way. Its card names an
 //! account Jarvis knows and says what linking it gives.
 
-use jarvis_protocol::{AlwaysOffer, CatalogueId, Decision, Lang, PermissionReason, PlannedCall};
+use jarvis_protocol::{
+    AlwaysOffer, CatalogueId, ConnectionCard, Decision, Lang, PermissionReason, PlannedCall,
+};
 
 use crate::account_tool;
 use crate::connections_tool::{self, Proposed};
 use crate::messages;
 
 /// Makes each `connections.add` of `calls` wait for the user's « oui » on
-/// a card worded in `lang`.
-pub(super) fn ask_to_add(calls: &mut [PlannedCall], lang: Lang) {
+/// a card worded in `lang`; `found` names the servers a search of the turn
+/// found.
+pub(super) fn ask_to_add(calls: &mut [PlannedCall], found: &[ConnectionCard], lang: Lang) {
     for planned in calls {
         if !connections_tool::is_add(&planned.call) {
             continue;
@@ -24,8 +30,14 @@ pub(super) fn ask_to_add(calls: &mut [PlannedCall], lang: Lang) {
         let Ok(proposed) = Proposed::read(&planned.call.arguments) else {
             continue;
         };
+        let card = found
+            .iter()
+            .find(|card| card.server.url == proposed.url)
+            .cloned();
         let value = proposed.url.as_str().to_owned();
-        ask(planned, proposed.card(lang), value);
+        let text = proposed.card_for(card.as_ref(), lang);
+        ask(planned, text, value);
+        planned.connection = card;
     }
 }
 
@@ -104,13 +116,14 @@ mod tests {
             value: None,
             folder: None,
             always: AlwaysOffer::Tool,
+            connection: None,
         }
     }
 
     #[test]
     fn a_connection_is_asked_on_a_card_with_its_address_and_no_always() {
         let mut calls = [planned(CORE_PLUGIN, "connections.add")];
-        ask_to_add(&mut calls, Lang::Fr);
+        ask_to_add(&mut calls, &[], Lang::Fr);
         let [call] = calls;
         assert!(call.needs_validation);
         assert_eq!(call.call.decision, Some(Decision::Ask));
@@ -128,6 +141,31 @@ mod tests {
             call.summary
         );
         assert_eq!(call.call.summary.as_deref(), Some(call.summary.as_str()));
+        assert_eq!(call.connection, None);
+    }
+
+    #[test]
+    fn a_found_server_comes_on_the_card_from_the_search_never_the_arguments() {
+        use jarvis_protocol::{ConnectionText, ConnectionUrl, FoundServer, ServerOrigin};
+
+        let card = ConnectionCard {
+            service: ConnectionText::new("Notion").unwrap(),
+            server: FoundServer {
+                url: ConnectionUrl::parse("https://mcp.notion.com/mcp").unwrap(),
+                publisher: "notion.com".to_owned(),
+                origin: ServerOrigin::Registry,
+                official: false,
+            },
+        };
+        let mut calls = [planned(CORE_PLUGIN, "connections.add")];
+        calls[0].call.arguments = serde_json::json!({ "url": "https://mcp.notion.com/mcp" });
+        ask_to_add(&mut calls, std::slice::from_ref(&card), Lang::Fr);
+        let [call] = calls;
+        assert_eq!(call.connection.as_ref(), Some(&card));
+        assert_eq!(call.summary, "Ajouter la connexion Notion");
+        assert_eq!(call.value.as_deref(), Some("https://mcp.notion.com/mcp"));
+        assert_eq!(call.always, AlwaysOffer::Never);
+        assert_eq!(call.call.decision, Some(Decision::Ask));
     }
 
     #[test]
@@ -172,7 +210,7 @@ mod tests {
     #[test]
     fn another_plugins_tool_of_the_same_name_is_left_alone() {
         let mut calls = [planned("jarvis.other", "connections.add")];
-        ask_to_add(&mut calls, Lang::Fr);
+        ask_to_add(&mut calls, &[], Lang::Fr);
         assert!(!calls[0].needs_validation);
         assert_eq!(calls[0].call.decision, Some(Decision::Allow));
     }

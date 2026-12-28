@@ -10,29 +10,21 @@
 //! A leaf beside `connections_tool`, whose [`ConnectionLink`] reaches the
 //! connection host: the agent loop and the permission gate name it.
 
-use std::time::Duration;
-
 use jarvis_protocol::{
-    CORE_PLUGIN, CatalogueId, ChatMessage, ConnectionFailure, ConnectionState, CoreToolName,
-    Decision, Lang, ToolCall, ToolSpec,
+    CORE_PLUGIN, CatalogueId, ChatMessage, ConnectionState, CoreToolName, Decision, Lang, ToolCall,
+    ToolSpec,
 };
 use serde::Deserialize;
 use serde_json::json;
 use tokio::time::Instant;
 use tracing::Instrument;
 
-use crate::connections_tool::{ConnectionLink, LinkableAccount, Linking};
+use crate::connections_tool::{ConnectionLink, LINK_WAIT, LinkableAccount, Linking, why};
 use crate::mail_plugin;
 use crate::messages;
 
 /// Name of the core tool that links an account.
 pub(crate) const CONNECTIONS_LINK: &str = CoreToolName::ConnectionsLink.as_str();
-
-/// How long the turn waits for an account to be linked: the 10 min a sign-in
-/// may take in the browser and the two connection attempts around it, 30 s
-/// each (`docs/rules/numbers.md`). The connection ends before; this bounds
-/// the turn if its task does not.
-const LINK_WAIT: Duration = Duration::from_mins(11);
 
 /// What the model reads when it asks to link an account that is not among
 /// those the user can link.
@@ -278,32 +270,6 @@ fn linked(account: CatalogueId, name: &str) -> String {
         "{name} is linked and its tools are available. Go on with the user's request now, with \
          them; when they are not offered yet, load them first with tools.load.{drafts}"
     )
-}
-
-/// Why an account is not linked, for the model to tell the user.
-const fn why(failure: Option<ConnectionFailure>) -> &'static str {
-    match failure {
-        None => "the user stopped it in Fonctions",
-        Some(ConnectionFailure::AuthorizationRefused) => {
-            "the sign-in was refused or not finished in the browser"
-        }
-        Some(ConnectionFailure::AuthorizationTimedOut) => {
-            "the sign-in page was left without an answer"
-        }
-        Some(ConnectionFailure::BrowserUnavailable) => "the browser could not be opened",
-        Some(ConnectionFailure::VaultUnavailable) => {
-            "the system's credential store could not keep the sign-in"
-        }
-        Some(
-            ConnectionFailure::Unreachable | ConnectionFailure::TimedOut | ConnectionFailure::Lost,
-        ) => "its server did not answer; the user can check the network and ask again",
-        Some(
-            ConnectionFailure::NotMcp
-            | ConnectionFailure::AuthorizationUnsupported
-            | ConnectionFailure::ClientMissing
-            | ConnectionFailure::ToolTaken,
-        ) => "Jarvis could not connect to it",
-    }
 }
 
 #[cfg(test)]

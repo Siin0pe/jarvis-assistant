@@ -4,6 +4,7 @@
 // ADR-0106); these functions only read it.
 
 import type { CatalogueId } from "../protocol/CatalogueId";
+import type { ConnectionCard } from "../protocol/ConnectionCard";
 import type { PermissionRequest } from "../protocol/PermissionRequest";
 import { texts } from "../texts";
 import type { PlannedCall } from "../protocol/PlannedCall";
@@ -22,6 +23,16 @@ export function quoted(sources: string[]): string {
 /** The question for one call: its summary as the tool writes it. */
 export function question(call: PlannedCall): string {
   return `${call.call.summary ?? call.summary} ?`;
+}
+
+/**
+ * The connection a search found, when a card asks about adding it alone
+ * (ADR-0178), else `null`.
+ */
+export function connectionCard(request: PermissionRequest): ConnectionCard | null {
+  const asked = askedCalls(request);
+  if (asked.length !== 1) return null;
+  return asked[0].connection ?? null;
 }
 
 /**
@@ -56,7 +67,10 @@ export function linkedAccount(request: PermissionRequest): CatalogueId | null {
  * « Demander » is not risky.
  */
 export function enterRuns(request: PermissionRequest): boolean {
-  return request.plan.untrustedSources.length === 0 && askedCalls(request).every((call) => call.reason === null);
+  return (
+    request.plan.untrustedSources.length === 0 &&
+    askedCalls(request).every((call) => call.reason === null && call.connection === null)
+  );
 }
 
 /** What the voice hint says: both answers, « non » only, or nothing. */

@@ -373,9 +373,9 @@ describe("a card's answer", () => {
     announcement: "Je vais…",
     untrustedSources: [],
     calls: [
-      { call: call("read"), summary: "lire", readOnly: true, reason: null, needsValidation: false, value: null, folder: null, always: "never" as const },
-      { call: call("run"), summary: "lancer", readOnly: false, reason: null, needsValidation: true, value: null, folder: null, always: "never" as const },
-      { call: call("send"), summary: "envoyer", readOnly: false, reason: null, needsValidation: true, value: null, folder: null, always: "never" as const },
+      { call: call("read"), summary: "lire", readOnly: true, reason: null, needsValidation: false, value: null, folder: null, always: "never" as const, connection: null },
+      { call: call("run"), summary: "lancer", readOnly: false, reason: null, needsValidation: true, value: null, folder: null, always: "never" as const, connection: null },
+      { call: call("send"), summary: "envoyer", readOnly: false, reason: null, needsValidation: true, value: null, folder: null, always: "never" as const, connection: null },
     ],
   };
   const asked = () => {

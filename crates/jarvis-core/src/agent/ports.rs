@@ -8,8 +8,8 @@ use std::collections::HashMap;
 
 use async_trait::async_trait;
 use jarvis_protocol::{
-    EngineError, Lang, McpSession, PluginEngineSpec, PluginId, PluginNoticeMessage, ProcessExit,
-    ToolCall, ToolCallId, ToolOutcome, ToolPolicy, ToolResult, ToolSpec, TurnId,
+    ConnectionCard, EngineError, Lang, McpSession, PluginEngineSpec, PluginId, PluginNoticeMessage,
+    ProcessExit, ToolCall, ToolCallId, ToolOutcome, ToolPolicy, ToolResult, ToolSpec, TurnId,
 };
 use serde_json::Value;
 use tokio::sync::{mpsc, watch};
@@ -126,6 +126,10 @@ pub struct PlanFacts<'a> {
     /// For each call that names an object by its id alone, the object's name
     /// in the listing that gave the id: the card says which one it acts on.
     pub named: &'a HashMap<ToolCallId, String>,
+    /// The servers a search of this turn found, with the service searched:
+    /// the card of a `connections.add` takes its fields from these, never
+    /// from the model's arguments (ADR-0178).
+    pub found: &'a [ConnectionCard],
 }
 
 /// The permission gate (ADR-0007, ADR-0010).

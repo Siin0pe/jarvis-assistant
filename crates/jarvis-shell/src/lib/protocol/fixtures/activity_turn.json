@@ -233,7 +233,8 @@
             "needsValidation": true,
             "value": null,
             "folder": null,
-            "always": "never"
+            "always": "never",
+            "connection": null
           }
         ],
         "announcement": "Je vais lancer npm test, je le fais ?",
@@ -271,7 +272,8 @@
               "needsValidation": true,
               "value": null,
               "folder": null,
-              "always": "never"
+              "always": "never",
+              "connection": null
             }
           ],
           "announcement": "Je vais lancer npm test, je le fais ?",

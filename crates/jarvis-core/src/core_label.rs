@@ -20,6 +20,7 @@ pub(crate) fn core_label(tool: CoreToolName) -> ToolLabel {
         CoreToolName::MemoryRemember => messages::tool_memory_remember,
         CoreToolName::PluginsList => messages::tool_plugins_list,
         CoreToolName::PluginsEnable => messages::tool_plugins_enable,
+        CoreToolName::ConnectionsFind => messages::tool_connections_find,
         CoreToolName::ConnectionsAdd => messages::tool_connections_add,
         CoreToolName::ConnectionsLink => messages::tool_connections_link,
         CoreToolName::ToolsLoad => messages::tool_tools_load,

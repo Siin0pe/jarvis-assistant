@@ -38,7 +38,7 @@ mod written;
 pub(crate) use execute::TOOL_TIMEOUT;
 
 use answer::{Answer, answer};
-use attached::open;
+use attached::{Opening, open};
 use deferred::Deferred;
 use mail::MailWork;
 pub(crate) use parts::Parts;
@@ -94,6 +94,7 @@ pub(crate) async fn run(
             }
         }
     };
+    parts.connections_tool.forget_found(&context.turn.id);
     // Waited for, not raced with the cancel: the orchestrator reads a turn
     // until its `Done`, or drops the stream, which ends this send.
     if events.send(done).await.is_err() {
@@ -162,7 +163,7 @@ async fn turn(
     let thinking = Thinking::from_setting(context.thinking);
     let mut reader = CallReader::new(owners, &context.turn.id);
     let messages = &mut request.messages;
-    let mut opening = open(parts, context, &mut reader, messages, cancel, events).await?;
+    let opening = &mut open(parts, context, &mut reader, messages, cancel, events).await?;
     retry.after_opening(opening.end);
     let (mut repeats, mut written) = (Repeats::default(), Written::default());
     for _ in 0..MAX_STEPS {
@@ -211,8 +212,7 @@ async fn turn(
             let calls = paired(model_ids, read);
             deferred.set_room(budget.tools_share(), &request.tools);
             let messages = &request.messages;
-            let split = opening.on_image.split(&*parts.gate, calls, messages);
-            let aside = set_aside(parts, context, &deferred, split, messages, &reader);
+            let aside = set_aside(parts, context, &deferred, calls, messages, &reader, opening);
             acted |= aside.acted;
             let within = Within::new(&context.turn, &deferred);
             let (messages, sources) = (&mut request.messages, &mut opening.untrusted_sources);
@@ -319,12 +319,20 @@ fn set_aside(
     parts: &Parts,
     context: &TurnContext,
     deferred: &Deferred,
-    (calls, mut answers): (Vec<(String, ToolCall)>, Vec<ChatMessage>),
+    calls: Vec<(String, ToolCall)>,
     messages: &[ChatMessage],
     reader: &CallReader<'_>,
+    opening: &mut Opening,
 ) -> SetAside {
+    let (calls, mut answers) = opening.on_image.split(&*parts.gate, calls, messages);
     let counted = repeat::tries(&calls);
-    let (calls, not_given) = given::split(calls, messages);
+    let found = parts.connections_tool.found(&context.turn.id);
+    let (calls, not_given) = given::split(
+        calls,
+        messages,
+        &found,
+        !opening.untrusted_sources.is_empty(),
+    );
     let linkable = parts.connections_tool.linkable();
     let (calls, linked) = account_tool::split_linked(calls, &linkable, reader.serves_mail());
     let already_linked = !linked.is_empty();

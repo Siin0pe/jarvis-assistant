@@ -35,8 +35,8 @@ pub use record::{
     ConnectionMetadata, ConnectionState, ConnectionTool,
 };
 pub use search::{
-    ConnectionSearch, FoundServer, RegistryEntry, RegistryError, RegistryRemote, ServerOrigin,
-    ServerRegistry,
+    ConnectionCard, ConnectionSearch, FoundServer, RegistryEntry, RegistryError, RegistryRemote,
+    ServerOrigin, ServerRegistry,
 };
 
 /// What starts the plugin id that owns a connection's tools in the engine

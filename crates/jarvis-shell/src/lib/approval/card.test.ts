@@ -3,7 +3,17 @@
 import { describe, expect, it } from "vitest";
 import { loadFixture } from "../demo/fixtures";
 import type { PermissionRequest } from "../protocol/PermissionRequest";
-import { askedCalls, enterRuns, keyAnswer, linkedAccount, progress, question, quoted, voiceHint } from "./card";
+import {
+  askedCalls,
+  connectionCard,
+  enterRuns,
+  keyAnswer,
+  linkedAccount,
+  progress,
+  question,
+  quoted,
+  voiceHint,
+} from "./card";
 
 async function cardOf(fixture: string): Promise<PermissionRequest> {
   const events = (await loadFixture(fixture)) ?? [];
@@ -64,6 +74,21 @@ describe("the card's rules", () => {
     call.arguments = { account: "gmail" };
     call.pluginId = "jarvis.other";
     expect(linkedAccount(card)).toBeNull();
+  });
+
+  it("names the server a search found on its own card, and Enter never adds it", async () => {
+    const card = structuredClone(await cardOf("permission_command"));
+    expect(connectionCard(card)).toBeNull();
+    const connection = {
+      service: "Notion",
+      server: { url: "https://mcp.notion.com/mcp", publisher: "notion.com", origin: "registry" as const, official: true },
+    };
+    card.plan.calls[0].connection = connection;
+    card.plan.calls[0].reason = "sensitive_setting";
+    card.always = "never";
+    expect(connectionCard(card)).toEqual(connection);
+    expect(enterRuns(card)).toBe(false);
+    expect(keyAnswer("Enter", card)).toBeNull();
   });
 
   it("names each source of text from outside by its label, in quotes", () => {

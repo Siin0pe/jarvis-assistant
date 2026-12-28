@@ -135,7 +135,8 @@
             "needsValidation": false,
             "value": null,
             "folder": null,
-            "always": "never"
+            "always": "never",
+            "connection": null
           }
         ],
         "announcement": "Je reporte le rappel de dix minutes.",

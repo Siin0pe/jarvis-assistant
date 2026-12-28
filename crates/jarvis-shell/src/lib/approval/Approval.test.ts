@@ -132,6 +132,126 @@ describe("the approval card", () => {
     expect(sent[0]).toMatchObject({ planId: "plan-link", decision: "allow_once" });
   });
 
+  /** A card asking to add a server a search of the turn found. */
+  function connectionProposal(official: boolean) {
+    return {
+      service: "Notion",
+      server: {
+        url: "https://mcp.notion.com/mcp",
+        publisher: official ? "notion.com" : "carnet.example",
+        origin: "registry" as const,
+        official,
+      },
+    };
+  }
+
+  it("shows the server a search found and adds it only on a click", async () => {
+    const connection = connectionProposal(true);
+    const { store } = await replayed("permission_command", 3_000);
+    const request = store.state.turn!.permission!;
+    const [planned] = request.plan.calls;
+    const call = {
+      ...planned.call,
+      pluginId: "jarvis.core",
+      tool: "connections.add",
+      arguments: { url: connection.server.url },
+    };
+    call.summary = "Ajouter la connexion Notion";
+    const plan = {
+      ...request.plan,
+      id: "plan-find",
+      calls: [
+        {
+          ...planned,
+          call,
+          summary: "Ajouter la connexion Notion",
+          reason: "sensitive_setting" as const,
+          value: connection.server.url,
+          folder: null,
+          always: "never" as const,
+          connection,
+        },
+      ],
+    };
+    const card = { plan, always: "never" as const, spokenYes: false };
+    store.receive({
+      seq: 9_000,
+      tsMs: 9_000,
+      turnId: "turn-find",
+      event: { type: "turn.started", input: { source: "text", text: "Connecte-toi à Notion" } },
+    });
+    store.receive({
+      seq: 9_001,
+      tsMs: 9_001,
+      turnId: "turn-find",
+      event: { type: "permission.request", request: card },
+    });
+    const { send, sent } = sender();
+    const root = render(Approval, { store, send });
+    expect(find(root, "h2").textContent).toBe("Notion");
+    expect(root.textContent).toContain("https://mcp.notion.com/mcp");
+    expect(root.textContent).toContain(texts.connections.dialog.official);
+    expect(root.textContent).toContain(texts.connections.dialog.origins.registry);
+    expect(root.textContent).toContain(texts.connections.dialog.yourAccount("Notion"));
+    expect(find(root, ".gives").textContent).toBe(texts.connections.dialog.opensText);
+    expect(buttons(root)).toEqual([texts.approval.addConnection, texts.approval.no]);
+    const dialog = find(root, "[role=dialog]");
+    dialog.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    expect(sent).toEqual([]);
+    find(root, "button").click();
+    await vi.waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]).toMatchObject({ planId: "plan-find", decision: "allow_once" });
+  });
+
+  it("warns of an unofficial server and offers « Ajouter quand même »", async () => {
+    const connection = connectionProposal(false);
+    const { store } = await replayed("permission_command", 3_000);
+    const request = store.state.turn!.permission!;
+    const [planned] = request.plan.calls;
+    const call = {
+      ...planned.call,
+      pluginId: "jarvis.core",
+      tool: "connections.add",
+      arguments: { url: connection.server.url },
+    };
+    call.summary = "Ajouter la connexion Notion";
+    const plan = {
+      ...request.plan,
+      id: "plan-unofficial",
+      calls: [
+        {
+          ...planned,
+          call,
+          summary: "Ajouter la connexion Notion",
+          reason: "sensitive_setting" as const,
+          value: connection.server.url,
+          folder: null,
+          always: "never" as const,
+          connection,
+        },
+      ],
+    };
+    const card = { plan, always: "never" as const, spokenYes: false };
+    store.receive({
+      seq: 9_100,
+      tsMs: 9_100,
+      turnId: "turn-unofficial",
+      event: { type: "turn.started", input: { source: "text", text: "Connecte-toi à Notion" } },
+    });
+    store.receive({
+      seq: 9_101,
+      tsMs: 9_101,
+      turnId: "turn-unofficial",
+      event: { type: "permission.request", request: card },
+    });
+    const root = render(Approval, { store, send: sender().send });
+    expect(root.textContent).toContain(texts.connections.dialog.unofficial);
+    expect(find(root, ".connection-warning").textContent).toContain(texts.connections.dialog.beforeContinuing);
+    expect(find(root, ".connection-warning").textContent).toContain(texts.connections.dialog.unofficialAdvice);
+    expect(root.textContent).toContain(texts.connections.dialog.unknownSignIn);
+    expect(buttons(root)).toEqual([texts.approval.addConnectionAnyway, texts.approval.no]);
+  });
+
   it("offers « always » for the whole tool, never after text from outside", async () => {
     const always = ["Lancer", "Non", "Toujours pour cet outil"];
     const command = await replayed("permission_command", 3_000);
@@ -394,6 +514,7 @@ describe("the approval card", () => {
           value: null,
           folder: null,
           always: "tool" as const,
+          connection: null,
         },
       ],
       announcement: "",

@@ -24,8 +24,9 @@ use crate::ui_show::{self, UI_SHOW};
 pub(crate) const TOOL_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// Runs one allowed call: the core's own tools here, the others through the
-/// executor, within [`TOOL_TIMEOUT`], except `connections.link`, which waits
-/// for the user to sign in; `None` when the turn is cancelled first.
+/// executor, within [`TOOL_TIMEOUT`], except `connections.link` and
+/// `connections.add`, which wait for the user to sign in; `None` when the
+/// turn is cancelled first.
 pub(super) async fn execute(
     parts: &Parts,
     deferred: &Deferred,
@@ -70,6 +71,15 @@ pub(super) async fn execute(
             Err(reason) => error_result(&call.id, &reason),
         });
     }
+    if connections_tool::is_add(call) {
+        let added = cancel
+            .run_until_cancelled(add_connection(parts, turn.lang, call, cancel, events))
+            .await?;
+        return Some(match added {
+            Ok(text) => text_result(&call.id, text),
+            Err(reason) => error_result(&call.id, &reason),
+        });
+    }
     let turn_id = &turn.id;
     let run = async {
         if settings_tool::is_settings_tool(call) {
@@ -96,8 +106,10 @@ pub(super) async fn execute(
                 Err(reason) => error_result(&call.id, &reason),
             };
         }
-        if connections_tool::is_add(call) {
-            return match connections_tool::run(&parts.connections_tool, call).await {
+        if connections_tool::is_find(call) {
+            return match connections_tool::run_find(&parts.connections_tool, turn_id, call, cancel)
+                .await
+            {
                 Ok(text) => text_result(&call.id, text),
                 Err(reason) => error_result(&call.id, &reason),
             };
@@ -129,6 +141,26 @@ async fn link_account(
     events: &mpsc::Sender<EngineEvent>,
 ) -> Result<String, String> {
     let mut started = account_tool::start(&parts.connections_tool, call).await?;
+    if started.signs_in().await {
+        let waits = EngineEvent::ToolAwaitsUser(started.awaited(lang));
+        emit(events, cancel, waits)
+            .await
+            .map_err(|_stop| "the turn ended".to_owned())?;
+    }
+    started.ended().await
+}
+
+/// Adds the connection of `call`, and says that Jarvis waits for the user
+/// once its sign-in page is open: the page may be closed without a sign, and
+/// the wait lasts minutes (ADR-0134, ADR-0178).
+async fn add_connection(
+    parts: &Parts,
+    lang: Lang,
+    call: &ToolCall,
+    cancel: &CancellationToken,
+    events: &mpsc::Sender<EngineEvent>,
+) -> Result<String, String> {
+    let mut started = connections_tool::start(&parts.connections_tool, call).await?;
     if started.signs_in().await {
         let waits = EngineEvent::ToolAwaitsUser(started.awaited(lang));
         emit(events, cancel, waits)

@@ -25,6 +25,7 @@ fn worded(tool: &str, file: Option<&str>, arguments: Value, lang: Lang) -> (Plan
         value: Some("raw".to_owned()),
         folder: None,
         always: AlwaysOffer::Tool,
+        connection: None,
     }];
     let mut said = ["Utiliser un outil".to_owned()];
     let objects = file.map_or_else(HashMap::new, |name| {

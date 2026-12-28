@@ -2,6 +2,8 @@
 conversation-approval-waiting = J'attends ta réponse
 conversation-approval-run = Lancer
 conversation-approval-no = Non
+conversation-approval-addConnection = Ajouter
+conversation-approval-addConnectionAnyway = Ajouter quand même
 conversation-approval-link-gmail = Lier ma boîte
 conversation-approval-link-google_calendar = Lier mon agenda
 conversation-approval-link-google_drive = Lier mon Drive
