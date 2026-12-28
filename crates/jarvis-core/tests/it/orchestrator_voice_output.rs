@@ -180,18 +180,19 @@ impl PlanTurn {
 }
 
 #[tokio::test]
-async fn a_plan_asking_confirmation_is_said_with_the_turns_id() {
+async fn a_plan_asking_confirmation_is_said_and_ended_at_once() {
     let mut turn = PlanTurn::start(true).await;
-    let turn_id = turn.turn_id.clone();
-    turn.announce(plan("Je vais supprimer a.txt, d'accord ?", false, true))
+    turn.announce(plan("Je vais supprimer a.txt, je le fais ?", false, true))
         .await;
-    let spoken = turn.end().await;
-    // Under the turn's id, so a « stop » cuts it like the rest.
+    support::eventually(|| turn.voice.ended().len() == 1).await;
+    // Under an id of its own, so its end is told while the turn waits.
+    let ended = turn.voice.ended().remove(0);
+    assert_ne!(ended, turn.turn_id);
     assert_eq!(
-        spoken,
+        turn.end().await,
         [(
-            turn_id,
-            "Je vais supprimer a.txt, d'accord ?".to_owned(),
+            ended,
+            "Je vais supprimer a.txt, je le fais ?".to_owned(),
             Lang::Fr
         )]
     );
@@ -222,20 +223,22 @@ async fn a_confirmation_plan_is_said_after_an_answer_left_a_code_block_open() {
     // sentence, so the answer's open block must not mute it.
     // The marks a quoted value carries are still not read, and the question
     // says that a part is not.
-    turn.announce(plan("Je vais supprimer **a.txt**, d'accord ?", false, true))
-        .await;
+    turn.announce(plan(
+        "Je vais supprimer **a.txt**, je le fais ?",
+        false,
+        true,
+    ))
+    .await;
     // What came before the block was said too; the code never is.
+    let spoken = turn.end().await;
+    assert_eq!(spoken[0], (turn_id, "Voici le code :".to_owned(), Lang::Fr));
+    let texts: Vec<&str> = spoken.iter().map(|said| said.1.as_str()).collect();
     assert_eq!(
-        turn.end().await,
+        texts,
         [
-            (turn_id.clone(), "Voici le code :".to_owned(), Lang::Fr),
-            (
-                turn_id,
-                "Je vais supprimer a.txt, d'accord ? \
-                 Une partie n'est pas lue : réponds à l'écran."
-                    .to_owned(),
-                Lang::Fr
-            ),
+            "Voici le code :",
+            "Je vais supprimer a.txt, je le fais ? \
+             Une partie n'est pas lue : réponds à l'écran."
         ]
     );
 }
@@ -245,7 +248,7 @@ async fn with_the_voice_off_a_plan_says_nothing() {
     let mut turn = PlanTurn::start(false).await;
     // The relay handled the plan (`announce` waits for `turn.working`): a
     // voice that was on would have said it.
-    turn.announce(plan("Je vais supprimer a.txt, d'accord ?", false, true))
+    turn.announce(plan("Je vais supprimer a.txt, je le fais ?", false, true))
         .await;
     assert_eq!(turn.end().await, Vec::new());
 }
@@ -261,7 +264,7 @@ async fn a_read_only_plan_with_no_announcement_says_nothing() {
 async fn each_confirmation_plan_of_the_turn_is_said_once() {
     let mut turn = PlanTurn::start(true).await;
     let turn_id = turn.turn_id.clone();
-    turn.announce(plan("Je vais supprimer a.txt, d'accord ?", false, true))
+    turn.announce(plan("Je vais supprimer a.txt, je le fais ?", false, true))
         .await;
     support::eventually(|| turn.voice.spoken().len() == 1).await;
 
@@ -275,7 +278,7 @@ async fn each_confirmation_plan_of_the_turn_is_said_once() {
     .await;
     turn.bus.publish(
         Some(turn_id.clone()),
-        plan("Je vais écrire b.txt, d'accord ?", false, true),
+        plan("Je vais écrire b.txt, je le fais ?", false, true),
     );
     support::eventually(|| turn.voice.spoken().len() == 2).await;
 
@@ -288,8 +291,8 @@ async fn each_confirmation_plan_of_the_turn_is_said_once() {
     assert_eq!(
         texts,
         [
-            "Je vais supprimer a.txt, d'accord ?",
-            "Je vais écrire b.txt, d'accord ?"
+            "Je vais supprimer a.txt, je le fais ?",
+            "Je vais écrire b.txt, je le fais ?"
         ]
     );
 }

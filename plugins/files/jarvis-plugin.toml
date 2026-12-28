@@ -12,8 +12,8 @@
 [plugin]
 id = "jarvis.files"
 name = "Fichiers"
-description = "Liste, cherche, lit, écrit, renomme, déplace et supprime des fichiers."
-version = "0.1.1"
+description = "Lists, searches, reads, writes, renames, moves and deletes files."
+version = "0.1.3"
 api = "1"
 icon = "folder"
 # Off by default: the user turns it on in « Fonctions ». The core guards the

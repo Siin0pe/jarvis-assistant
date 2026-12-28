@@ -1,0 +1,17 @@
+[package]
+name = "jarvis-plugin-kit"
+description = "Shared helpers of Jarvis's plugin servers: crash-safe file writes, the plugin's data folder and the MCP server on stdio."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+dirs.workspace = true
+rmcp = { workspace = true, features = ["server", "transport-io"] }
+tempfile.workspace = true
+
+[lints]
+workspace = true

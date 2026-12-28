@@ -18,6 +18,8 @@ impl Orchestrator {
     ///
     /// [`CommandError::UnknownTurn`] when this session never had that turn.
     pub async fn interrupt(&self, turn_id: &TurnId) -> Result<(), CommandError> {
+        // Cut by hand: what the user says next is a request of its own.
+        self.close_request();
         let mut running = self.running.lock().await;
         if matches!(&*running, Slot::Turn(current) if &current.turn_id == turn_id)
             && let Some(current) = running.take_turn()
@@ -46,10 +48,11 @@ impl Orchestrator {
 
     /// Silences the current answer without stopping the turn
     /// (`speech.stop`): the voice (§6.1, 100 ms), and the spoken wait
-    /// announcement of the turn that was speaking, which stays unsaid.
+    /// announcement of the turn that was speaking, which stays unsaid. A
+    /// card's question cut so was not heard whole (ADR-0106).
     pub async fn stop_speech(&self) {
         let hush = self.hush.lock().clone();
-        self.voice.stop().await;
+        self.cut_voice().await;
         hush.cancel();
     }
 
@@ -99,7 +102,7 @@ impl Orchestrator {
     /// background (ADR-0165).
     ///
     /// The voice is stopped once (`VoiceLink::stop_turn`), keeping `turn_id`
-    /// silent until the draining task ends and calls `end_turn`: a late first
+    /// silent until the draining task ends and calls `release_turn`: a late first
     /// sentence is dropped without a second `voice.stop()` that would cut the
     /// next turn's answer.
     pub(super) async fn stop(&self, running: Running) {
@@ -112,6 +115,9 @@ impl Orchestrator {
         } = running;
         cancel.disarm().cancel();
         self.cards.close_turn(&turn_id);
+        // Said under an id of its own, which the voice keeps silent too: the
+        // draining task may only now be handing it over.
+        let question = self.shared.lock().said.drop_question_of(&turn_id);
         if task.is_finished() {
             // No task runs any more, so no late sentence can arrive; still cut
             // an answer whose last sentence may still be playing.
@@ -122,6 +128,9 @@ impl Orchestrator {
             }
         } else {
             self.voice.stop_turn(turn_id.clone()).await;
+            if let Some(question) = &question {
+                self.voice.stop_turn(question.clone()).await;
+            }
             log.end(TurnStatus::Interrupted, None, None).await;
             let voice = Arc::clone(&self.voice);
             let span = tracing::error_span!(TURN_SPAN, turn_id = %turn_id.as_str());
@@ -130,7 +139,10 @@ impl Orchestrator {
                     if let Err(err) = task.await {
                         tracing::warn!(error = %err, "turn task failed");
                     }
-                    voice.end_turn(turn_id).await;
+                    if let Some(question) = question {
+                        voice.release_turn(question).await;
+                    }
+                    voice.release_turn(turn_id).await;
                 }
                 .instrument(span),
             );

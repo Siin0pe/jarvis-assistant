@@ -8,7 +8,9 @@ use jarvis_protocol::{
     CommandError, Engine, ModelProfile, ModelProfileId, PermissionRequest, PlanId, SettingsStore,
     TurnId, UserDecision, VoiceLink,
 };
+use tokio::sync::watch;
 
+use crate::StepVerb;
 use crate::clock::Clock;
 use crate::memory::Memory;
 use crate::sessions::SessionManager;
@@ -107,6 +109,10 @@ pub trait Profiles: Send + Sync {
     /// [`CommandError::InvalidArgument`] while another switch runs.
     async fn select(&self, profile: &ModelProfileId) -> Result<(), CommandError>;
 
+    /// Whether a switch runs on after `select`: `false` once it ended,
+    /// failed or not, and [`active`](Self::active) tells which profile runs.
+    fn switch_running(&self) -> watch::Receiver<bool>;
+
     /// Whether a switch is under way: it says itself how it ends, so a
     /// `down` it goes through is not announced.
     fn switching(&self) -> bool {
@@ -127,6 +133,11 @@ pub trait Cards: Send + Sync {
         decision: UserDecision,
         heard: &[PlanId],
     ) -> SpokenAnswer;
+    /// Answers « oui » to the open card of `turn_id`, as
+    /// [`decide_open`](Self::decide_open), for words that name a step
+    /// (« oui, supprime-le », « oui, annule »): only when all the card asks
+    /// is what `verb` says (ADR-0157).
+    fn confirm_step(&self, turn_id: &TurnId, verb: StepVerb, heard: &[PlanId]) -> SpokenAnswer;
     /// The cards waiting for an answer, as announced (`status`).
     fn pending(&self) -> Vec<PermissionRequest>;
     /// Drops any open card belonging to `turn_id` when the core closes that
@@ -134,13 +145,18 @@ pub trait Cards: Send + Sync {
     fn close_turn(&self, turn_id: &TurnId);
 }
 
-/// What a spoken answer did to a card ([`Cards::decide_open`]).
+/// What a spoken answer did to a card ([`Cards::decide_open`],
+/// [`Cards::confirm_step`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum SpokenAnswer {
     /// The card is answered and closed.
     Decided,
     /// The turn waits on no card.
     NoCard,
+    /// The words name a step, and the turn waits on no card, or on one
+    /// that asks something else ([`Cards::confirm_step`]): they answer
+    /// nothing, a card stays open, and they are a request for the model.
+    AnotherStep,
     /// A « oui » the card does not take by voice: the voice cannot say its
     /// announcement whole (ADR-0156), it adds a connection (ADR-0105), or it
     /// names untrusted sources (ADR-0030) and its step sends something out of

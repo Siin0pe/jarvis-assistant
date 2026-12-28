@@ -93,6 +93,10 @@ impl<O: AudioOutput> AudioOutput for EchoTap<O> {
     fn end_sentence(&mut self, stop: &CancellationToken) -> Result<(), OutputError> {
         self.output.end_sentence(stop)
     }
+
+    fn finish(&mut self, stop: &CancellationToken) -> Result<(), OutputError> {
+        self.output.finish(stop)
+    }
 }
 
 #[cfg(test)]
@@ -112,6 +116,7 @@ mod tests {
     #[derive(Debug, Default)]
     struct Recorder {
         played: usize,
+        finished: usize,
         cut: bool,
     }
 
@@ -123,11 +128,19 @@ mod tests {
             }
             Ok(())
         }
+
+        fn finish(&mut self, _stop: &CancellationToken) -> Result<(), OutputError> {
+            self.finished += 1;
+            Ok(())
+        }
     }
 
     fn tap(cut: bool) -> (EchoTap<Recorder>, ReferenceReader) {
         let (writer, reader) = EchoReference::new(Duration::from_secs(2)).unwrap();
-        let output = Recorder { played: 0, cut };
+        let output = Recorder {
+            cut,
+            ..Recorder::default()
+        };
         (EchoTap::new(output, writer), reader)
     }
 
@@ -172,6 +185,13 @@ mod tests {
         tap.play(&speech(16_000, 0.1), &stop).unwrap();
         assert_eq!(reader.pending(), 0);
         assert_eq!(tap.output.played, 1, "the output still decides");
+    }
+
+    #[test]
+    fn the_end_of_a_speech_reaches_the_output() {
+        let (mut tap, _reader) = tap(false);
+        tap.finish(&CancellationToken::new()).unwrap();
+        assert_eq!(tap.output.finished, 1);
     }
 
     #[test]

@@ -15,6 +15,7 @@ use jarvis_protocol::{
     ModelProfile, ModelProfileId, ModelServer, NoticeLevel, ProfileStore, SavedProfiles,
 };
 use parking_lot::Mutex;
+use tokio::sync::watch;
 
 use crate::events::{Delivery, EventBus};
 use crate::models_move::{ModelsMoveGate, moving_error};
@@ -60,6 +61,8 @@ struct Inner {
     bus: EventBus,
     state: Mutex<State>,
     switching: AtomicBool,
+    /// `switching` for those who wait on it ([`Profiles::switch_running`]).
+    running: watch::Sender<bool>,
     /// The active profile was chosen by the user, or read from
     /// `config.toml`: its name is written there.
     chosen: AtomicBool,
@@ -139,6 +142,7 @@ impl ProfileManager {
                     active,
                 }),
                 switching: AtomicBool::new(false),
+                running: watch::Sender::new(false),
                 relaunch_owed: AtomicBool::new(false),
                 chosen: AtomicBool::new(chosen),
                 asleep: AtomicBool::new(false),
@@ -235,11 +239,14 @@ impl ProfileManager {
                 reason: "a model switch is already running".to_owned(),
             });
         }
+        self.inner.running.send_replace(true);
         let task = tokio::spawn(work);
         let manager = self.clone();
         tokio::spawn(async move {
             let ended = task.await;
             let inner = &manager.inner;
+            // Before the flag drops, so it never overwrites the next switch's.
+            inner.running.send_replace(false);
             // A swap, not a store: it sees what a refused caller wrote
             // before it was refused, `relaunch_owed` among it.
             inner.switching.swap(false, Ordering::AcqRel);
@@ -256,6 +263,10 @@ impl ProfileManager {
 
 #[async_trait]
 impl Profiles for ProfileManager {
+    fn switch_running(&self) -> watch::Receiver<bool> {
+        self.inner.running.subscribe()
+    }
+
     fn switching(&self) -> bool {
         self.inner.switching.load(Ordering::Acquire)
             || self.inner.says_failure.load(Ordering::Acquire)

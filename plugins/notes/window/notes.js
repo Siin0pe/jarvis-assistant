@@ -69,7 +69,7 @@ export function dayText(date, locale) {
   return new Intl.DateTimeFormat(locale, { dateStyle: "long", timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`));
 }
 
-/** @type {{ fr: Words, en: Words }} */
+/** @type {Record<string, Words>} */
 const WORDS = {
   fr: {
     lang: "fr",
@@ -157,5 +157,5 @@ const WORDS = {
  * @returns {Words}
  */
 export function words(lang) {
-  return lang === "en" ? WORDS.en : WORDS.fr;
+  return WORDS[lang] ?? WORDS.fr;
 }

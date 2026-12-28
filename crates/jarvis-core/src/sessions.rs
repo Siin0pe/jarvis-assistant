@@ -41,6 +41,10 @@ pub(crate) struct OpenSession {
     turns: Vec<Arc<Turn>>,
     /// How many of `turns` were read back by `history.resume`.
     resumed: usize,
+    /// The turns whose request a later one holds whole (ADR-0133): shown in
+    /// the history, and never read by the model, which would do both. Not
+    /// recorded: a conversation opened again shows them to the model.
+    replaced: Vec<TurnId>,
 }
 
 impl OpenSession {
@@ -57,6 +61,7 @@ impl OpenSession {
             },
             resumed: session.turns.len(),
             turns: session.turns.into_iter().map(Arc::new).collect(),
+            replaced: Vec::new(),
         }
     }
 
@@ -71,6 +76,7 @@ impl OpenSession {
             },
             turns: Vec::new(),
             resumed: 0,
+            replaced: Vec::new(),
         }
     }
 
@@ -83,16 +89,31 @@ impl OpenSession {
         &self.head
     }
 
-    /// The turns so far, for the next turn's history: one pointer each.
-    pub(crate) fn history(&self) -> Vec<Arc<Turn>> {
-        self.turns.clone()
+    /// The turns the next one reads as history: those not replaced, one
+    /// pointer each.
+    pub(crate) fn context(&self) -> Vec<Arc<Turn>> {
+        self.not_replaced(&self.turns)
     }
 
-    /// The turns since the conversation was opened: what the memory takes at
-    /// its close. A resumed one gave its earlier requests when it closed
-    /// then, and they may have been corrected or forgotten since.
-    pub(crate) fn turns_since_opened(&self) -> &[Arc<Turn>] {
-        self.turns.get(self.resumed..).unwrap_or_default()
+    /// The `turns` no later one replaced.
+    fn not_replaced(&self, turns: &[Arc<Turn>]) -> Vec<Arc<Turn>> {
+        turns
+            .iter()
+            .filter(|turn| !self.replaced.contains(&turn.id))
+            .cloned()
+            .collect()
+    }
+
+    /// The turn `id` is replaced: the next one holds its request.
+    pub(crate) fn replace(&mut self, id: TurnId) {
+        self.replaced.push(id);
+    }
+
+    /// The turns since the conversation was opened, those not replaced: what
+    /// the memory takes at its close. A resumed one gave its earlier requests
+    /// when it closed then, and they may have been corrected or forgotten since.
+    pub(crate) fn context_since_opened(&self) -> Vec<Arc<Turn>> {
+        self.not_replaced(self.turns.get(self.resumed..).unwrap_or_default())
     }
 
     /// Adds `turn` on `profile` at `now`.
@@ -110,6 +131,11 @@ impl OpenSession {
     /// The turn `id`, shared: a record of it copies a pointer.
     pub(crate) fn turn(&self, id: &TurnId) -> Option<&Arc<Turn>> {
         self.turns.iter().rev().find(|turn| &turn.id == id)
+    }
+
+    /// The last turn, whatever became of it.
+    pub(crate) fn last(&self) -> Option<&Turn> {
+        self.turns.last().map(Arc::as_ref)
     }
 
     /// The last turn that answered something, shared: « répète » reads it
@@ -183,14 +209,13 @@ impl OpenSession {
             .map(Arc::make_mut)
     }
 
-    /// Forgets what the last two exchanges' results await, the two
-    /// `agent/pending.rs` reads: the user left. Gives the turns changed.
+    /// Forgets all that the results await: the user left. Not only what
+    /// `agent/pending.rs` would read now, as a turn that waits on a card may
+    /// be cut before it did anything, and is then no exchange. Gives the
+    /// turns changed.
     pub(crate) fn forget_awaited(&mut self) -> Vec<TurnId> {
         self.turns
             .iter_mut()
-            .rev()
-            .filter(|turn| !matches!(turn.input, UserInput::Notice { .. }) && !cut_unheard(turn))
-            .take(2)
             .filter(|turn| {
                 turn.tool_results
                     .iter()
@@ -211,7 +236,7 @@ impl OpenSession {
     pub(crate) fn snapshot(&self) -> Snapshot {
         Snapshot {
             head: self.head.clone(),
-            turns: self.history(),
+            turns: self.turns.clone(),
         }
     }
 }

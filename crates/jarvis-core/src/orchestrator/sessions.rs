@@ -164,7 +164,7 @@ impl Orchestrator {
         self.memory.keep_after(
             async move { sessions.flush().await },
             closed.id(),
-            closed.turns_since_opened(),
+            &closed.context_since_opened(),
         );
     }
 

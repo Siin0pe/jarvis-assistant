@@ -86,6 +86,27 @@ describe("a word is shown without the model's Markdown marks (JAR-317)", () => {
       expect(shownWord(word)).toBe(word);
     }
   });
+
+  it("keeps the characters of a comparison, a number, a path, a product and code", () => {
+    for (const word of [">", ">5", ">=", "007.", "08)", "__init__.py", "C:\\Users\\a\\.ssh", "[a]:b", "2*3*4", "x**2+y**2", "f(x)*y*z", "handlers[name](event)", "&amp;"]) {
+      expect(shownWord(word)).toBe(word);
+    }
+  });
+
+  it("hides the marks of links and strikethrough, and keeps HTML as text", () => {
+    expect(shownText("[doc](https://example.invalid)")).toBe("doc");
+    expect(shownWord("~~faux~~")).toBe("faux");
+    expect(shownWord("<b>x</b>")).toBe("<b>x</b>");
+    expect(shownWord("<script>alert(1)</script>")).toBe("<script>alert(1)</script>");
+  });
+
+  it("stays readable while a mark that the next word closes is still open", () => {
+    expect(shownText("Un **mot en gras** et `du code`.")).toBe("Un mot en gras et du code.");
+    expect(shownText("**un")).toBe("un");
+    expect(shownText("essai**.")).toBe("essai.");
+    expect(shownText("de l'**eau** (**froide**)")).toBe("de l'eau (froide)");
+    expect(shownText("les **API**s du **1**er")).toBe("les APIs du 1er");
+  });
 });
 
 describe("a whole answer is shown without its marks, its layout kept", () => {

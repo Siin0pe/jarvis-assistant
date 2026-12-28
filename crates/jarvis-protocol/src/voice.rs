@@ -183,6 +183,13 @@ pub enum VoiceEvent {
         text: String,
         /// The language it was said in.
         lang: Lang,
+        /// Start of its first speech, in milliseconds since the Unix epoch:
+        /// a « oui » begun before a card asked is not for it (ADR-0157), and
+        /// speech begun before any answer may go on with the last request
+        /// (ADR-0133).
+        /// `None` when it opened on Jarvis's own voice: when the user began
+        /// is not known.
+        speech_start_ms: Option<crate::Timestamp>,
         /// End of speech, in milliseconds since the Unix epoch: the start of
         /// the latency measures (ENF-01).
         speech_end_ms: crate::Timestamp,
@@ -257,10 +264,11 @@ mod tests {
     }
 
     #[test]
-    fn a_final_transcript_carries_its_language_and_end() {
+    fn a_final_transcript_carries_its_language_and_times() {
         let event = VoiceEvent::Final {
             text: "bonjour".into(),
             lang: Lang::En,
+            speech_start_ms: Some(crate::Timestamp::new(1_796_302_799_000)),
             speech_end_ms: crate::Timestamp::new(1_796_302_800_000),
         };
         assert_eq!(
@@ -269,6 +277,7 @@ mod tests {
                 "type": "voice.final",
                 "text": "bonjour",
                 "lang": "en",
+                "speechStartMs": 1_796_302_799_000u64,
                 "speechEndMs": 1_796_302_800_000u64,
             })
         );

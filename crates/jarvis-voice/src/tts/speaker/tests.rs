@@ -215,3 +215,51 @@ fn an_announcement_already_playing_is_not_cut_by_its_relevance_token() {
 
     assert_eq!(*played.lock(), 1);
 }
+
+/// Writes each end of a speech, beside the events.
+struct Finishing(Arc<Mutex<Vec<String>>>);
+
+impl AudioOutput for Finishing {
+    fn play(&mut self, _speech: &Speech, _stop: &CancellationToken) -> Result<(), OutputError> {
+        Ok(())
+    }
+
+    fn finish(&mut self, _stop: &CancellationToken) -> Result<(), OutputError> {
+        self.0.lock().push("finished".to_owned());
+        Ok(())
+    }
+}
+
+/// The output holds up to 100 ms of his voice after a sentence: the end is
+/// told after it, as a lone « oui » accepts a card from then on.
+#[test]
+fn the_end_of_a_speech_comes_after_its_last_sound() {
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let events = Arc::clone(&seen);
+    let (ended_tx, ended_rx) = mpsc::channel();
+    let speaker = Speaker::start(
+        Box::new(RecordingTts(Arc::default())),
+        Box::new(Finishing(Arc::clone(&seen))),
+        Arc::new(crate::clock::SystemClock::start()),
+        move |event| {
+            let name = match event {
+                VoiceEvent::TtsEnded { .. } => "ended",
+                VoiceEvent::TtsSilent { .. } => "silent",
+                _ => return,
+            };
+            events.lock().push(name.to_owned());
+            if name == "silent" {
+                let _sent = ended_tx.send(());
+            }
+        },
+    )
+    .unwrap();
+    speaker
+        .speak("Une phrase.".to_owned(), TurnId::new("t"), Lang::Fr)
+        .unwrap();
+    // Its question makes no sound.
+    speaker.end_turn(TurnId::new("q")).unwrap();
+    ended_rx.recv().unwrap();
+    speaker.shutdown();
+    assert_eq!(*seen.lock(), ["finished", "ended", "silent"]);
+}

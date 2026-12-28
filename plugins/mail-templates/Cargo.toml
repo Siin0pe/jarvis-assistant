@@ -13,19 +13,20 @@ name = "jarvis-mail-templates"
 path = "src/main.rs"
 
 [dependencies]
-dirs.workspace = true
+# Atomic write of its templates, data folder and stdio start.
+jarvis-plugin-kit.workspace = true
 # Each tool's name written once.
 jarvis-protocol-derive.workspace = true
 rmcp = { workspace = true, features = ["server", "transport-io"] }
 serde.workspace = true
 serde_json.workspace = true
-tempfile.workspace = true
 thiserror.workspace = true
 tokio = { workspace = true, features = ["macros", "rt", "sync"] }
 
 [dev-dependencies]
 jarvis-plugins.workspace = true
 jarvis-protocol.workspace = true
+tempfile.workspace = true
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time"] }
 tokio-util.workspace = true
 

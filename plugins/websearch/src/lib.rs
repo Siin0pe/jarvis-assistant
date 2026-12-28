@@ -45,6 +45,7 @@ mod report;
 mod search;
 mod tools;
 mod wikipedia;
+mod words;
 
 pub use api::{ApiAnswer, MAX_ANSWER_BYTES};
 pub use client::WebSearch;

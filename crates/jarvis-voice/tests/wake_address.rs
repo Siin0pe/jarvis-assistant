@@ -1,7 +1,7 @@
-//! The call rule on sentences: calls, mentions and doubts, in
-//! French and English, written as a recognizer writes them (punctuated,
-//! capitalized, the name in its spellings). Someone who speaks of Jarvis in
-//! the room opens no turn (EF-25).
+//! The call rule on sentences: a call is set apart by punctuation on both
+//! sides, in French and English, written as a recognizer writes them
+//! (punctuated, capitalized, the name in its spellings). Someone who speaks
+//! of Jarvis in the room opens no turn (EF-25).
 
 use jarvis_voice::{Addressing, REQUEST_CHARS, REQUEST_CHARS_AT_HEAD};
 
@@ -31,17 +31,13 @@ fn french_calls_give_their_request() {
             call("quelle heure est-il ?"),
         ),
         (
-            "Jarvis quelle heure est-il ?",
-            call("quelle heure est-il ?"),
-        ),
-        (
             "Euh, dis Jarvis, mets un minuteur de cinq minutes.",
             call("mets un minuteur de cinq minutes"),
         ),
         ("Hé Jarvis, éteins la lumière.", call("éteins la lumière")),
         ("OK Jarvis, la météo de demain.", call("la météo de demain")),
         (
-            "Jarvis note ça : acheter du pain.",
+            "Jarvis, note ça : acheter du pain.",
             call("note ça : acheter du pain"),
         ),
         (
@@ -52,24 +48,24 @@ fn french_calls_give_their_request() {
             "Et toi, Jarvis, tu en dis quoi ?",
             call("Et toi tu en dis quoi ?"),
         ),
-        (
-            "Est-ce que Jarvis, tu peux m'aider ?",
-            call("Est-ce que tu peux m'aider ?"),
-        ),
         ("Jarvis, tu peux m'aider ?", call("tu peux m'aider ?")),
         (
-            "Jarvis est-ce qu'il va pleuvoir ?",
+            "Jarvis, est-ce qu'il va pleuvoir ?",
             call("est-ce qu'il va pleuvoir ?"),
         ),
         (
-            "Jarvis tu sais quelle heure il est ?",
+            "Jarvis, tu sais quelle heure il est ?",
             call("tu sais quelle heure il est ?"),
         ),
         (
-            "Jarvis peut-on décaler la réunion ?",
+            "Jarvis, peut-on décaler la réunion ?",
             call("peut-on décaler la réunion ?"),
         ),
-        ("Merci Jarvis.", call("Merci")),
+        (
+            "Jarvis : quelle heure est-il ?",
+            call("quelle heure est-il ?"),
+        ),
+        ("Jarvis ; stop.", call("stop")),
     ]);
 }
 
@@ -89,12 +85,10 @@ fn english_calls_give_their_request() {
             "OK Jarvis, what's the weather tomorrow?",
             call("what's the weather tomorrow?"),
         ),
-        ("Jarvis tell me a joke.", call("tell me a joke")),
+        ("Jarvis, tell me a joke.", call("tell me a joke")),
         ("What do you think, Jarvis?", call("What do you think?")),
         ("So, Jarvis, can you help me?", call("can you help me?")),
         ("Jarvis, can you help me?", call("can you help me?")),
-        ("Jarvis can you help me?", call("can you help me?")),
-        ("Jarvis is it going to rain?", call("is it going to rain?")),
         (
             "Excuse me Jarvis, where is my phone?",
             call("where is my phone?"),
@@ -110,6 +104,7 @@ fn a_request_said_before_the_name_joins_the_call() {
             "Quelle heure est-il ? Jarvis.",
             call("Quelle heure est-il ?"),
         ),
+        ("Il est tard ? Jarvis.", call("Il est tard ?")),
         (
             "Quelle heure est-il, Jarvis ?",
             call("Quelle heure est-il ?"),
@@ -172,78 +167,109 @@ fn the_sentence_of_the_name_is_cut_from_the_one_before() {
             call("play some music"),
         ),
         // An initial does not end a sentence: « M. » is not cut off.
-        ("J'ai vu M. Jarvis hier.", Addressing::Doubt),
+        ("J'ai vu M. Jarvis hier.", Addressing::NotACall),
+    ]);
+}
+
+#[test]
+fn calls_after_the_name_without_punctuation_open_nothing() {
+    check(&[
+        ("Jarvis quelle heure est-il ?", Addressing::NotACall),
+        ("Jarvis tu peux m'aider ?", Addressing::NotACall),
+        ("Jarvis est-ce qu'il va pleuvoir ?", Addressing::NotACall),
+        ("Jarvis tu sais quelle heure il est ?", Addressing::NotACall),
+        ("Jarvis peut-on décaler la réunion ?", Addressing::NotACall),
+        ("Jarvis tell me a joke.", Addressing::NotACall),
+        ("Jarvis can you help me?", Addressing::NotACall),
+        ("Jarvis is it going to rain?", Addressing::NotACall),
+        ("Jarvis never mind.", Addressing::NotACall),
+        (
+            "Jarvis en quelle année est né Napoléon ?",
+            Addressing::NotACall,
+        ),
+        ("Jarvis y a-t-il du lait ?", Addressing::NotACall),
+        (
+            "Jarvis s'il te plaît mets un minuteur.",
+            Addressing::NotACall,
+        ),
+        ("Hey Jarvis is the door locked?", Addressing::NotACall),
+        ("Merci Jarvis.", Addressing::NotACall),
+        ("Merci Jarvis. Bonne nuit.", Addressing::NotACall),
+        ("Est-ce que Jarvis, tu peux m'aider ?", Addressing::NotACall),
     ]);
 }
 
 #[test]
 fn french_mentions_open_nothing() {
     check(&[
-        ("Jarvis a dit qu'il allait pleuvoir.", Addressing::Mention),
-        ("Jarvis est vraiment pratique.", Addressing::Mention),
-        ("J'en ai parlé à Jarvis.", Addressing::Mention),
-        ("Je l'ai fait avec Jarvis.", Addressing::Mention),
-        ("C'est ce que Jarvis m'a répondu.", Addressing::Mention),
+        ("Jarvis a dit qu'il allait pleuvoir.", Addressing::NotACall),
+        ("Jarvis est vraiment pratique.", Addressing::NotACall),
+        ("J'en ai parlé à Jarvis.", Addressing::NotACall),
+        ("Je l'ai fait avec Jarvis.", Addressing::NotACall),
+        ("C'est ce que Jarvis m'a répondu.", Addressing::NotACall),
         (
             "Tu crois que Jarvis comprend le français ?",
-            Addressing::Mention,
+            Addressing::NotACall,
         ),
-        ("Demande à Jarvis.", Addressing::Mention),
-        ("Le micro de Jarvis ne marche plus.", Addressing::Mention),
-        ("Alors Jarvis ne répond plus.", Addressing::Mention),
-        ("Jarvis s'est planté hier soir.", Addressing::Mention),
+        ("Demande à Jarvis.", Addressing::NotACall),
+        ("Le micro de Jarvis ne marche plus.", Addressing::NotACall),
+        ("Alors Jarvis ne répond plus.", Addressing::NotACall),
+        ("Jarvis s'est planté hier soir.", Addressing::NotACall),
         (
             "Paul pense que Jarvis va remplacer Siri.",
-            Addressing::Mention,
+            Addressing::NotACall,
         ),
-        ("J'ai dit Jarvis, pas Gervais.", Addressing::Mention),
+        ("J'ai dit Jarvis, pas Gervais.", Addressing::NotACall),
     ]);
 }
 
 #[test]
 fn english_mentions_open_nothing() {
     check(&[
-        ("Jarvis said it would rain.", Addressing::Mention),
-        ("Jarvis is really handy.", Addressing::Mention),
-        ("I talked to Jarvis about it.", Addressing::Mention),
-        ("Just ask Jarvis.", Addressing::Mention),
-        ("Jarvis's voice is too loud.", Addressing::Mention),
-        ("I think Jarvis could help with that.", Addressing::Mention),
-        ("Have you tried the Jarvis app?", Addressing::Mention),
-        ("That's what Jarvis told me.", Addressing::Mention),
-        ("We were talking about Jarvis.", Addressing::Mention),
-        ("Jarvis doesn't understand me.", Addressing::Mention),
-        ("Jarvis can do that too.", Addressing::Mention),
+        ("Jarvis said it would rain.", Addressing::NotACall),
+        ("Jarvis is really handy.", Addressing::NotACall),
+        ("I talked to Jarvis about it.", Addressing::NotACall),
+        ("Just ask Jarvis.", Addressing::NotACall),
+        ("Jarvis's voice is too loud.", Addressing::NotACall),
+        ("I think Jarvis could help with that.", Addressing::NotACall),
+        ("Have you tried the Jarvis app?", Addressing::NotACall),
+        ("That's what Jarvis told me.", Addressing::NotACall),
+        ("We were talking about Jarvis.", Addressing::NotACall),
+        ("Jarvis doesn't understand me.", Addressing::NotACall),
+        ("Jarvis can do that too.", Addressing::NotACall),
     ]);
 }
 
 #[test]
-fn a_name_inside_a_sentence_without_commas_is_a_doubt() {
+fn a_name_inside_a_sentence_without_punctuation_is_not_a_call() {
     check(&[
-        ("Je pense Jarvis tu devrais essayer.", Addressing::Doubt),
+        ("Je pense Jarvis tu devrais essayer.", Addressing::NotACall),
         (
             "Franchement Jarvis c'est mieux que rien.",
-            Addressing::Doubt,
+            Addressing::NotACall,
         ),
-        ("What do you think Jarvis about this?", Addressing::Doubt),
-        ("I mean Jarvis kind of works.", Addressing::Doubt),
-        ("Did you set up Jarvis on your laptop?", Addressing::Doubt),
-        ("Tony built Jarvis in his lab.", Addressing::Doubt),
+        ("What do you think Jarvis about this?", Addressing::NotACall),
+        ("I mean Jarvis kind of works.", Addressing::NotACall),
+        (
+            "Did you set up Jarvis on your laptop?",
+            Addressing::NotACall,
+        ),
+        ("Tony built Jarvis in his lab.", Addressing::NotACall),
     ]);
 }
 
 #[test]
-fn a_text_without_the_name_is_a_doubt() {
+fn a_text_without_the_name_is_not_a_call() {
     check(&[
         // Words close to the name that are not it.
-        ("J'arrive !", Addressing::Doubt),
-        ("J'arrive, attends.", Addressing::Doubt),
-        ("We sailed to Jervis Bay.", Addressing::Doubt),
-        ("Jervis, what time is it?", Addressing::Doubt),
-        ("Gervais, tu viens ?", Addressing::Doubt),
-        ("Hey Travis.", Addressing::Doubt),
-        ("Il fait beau.", Addressing::Doubt),
-        ("", Addressing::Doubt),
+        ("J'arrive !", Addressing::NotACall),
+        ("J'arrive, attends.", Addressing::NotACall),
+        ("We sailed to Jervis Bay.", Addressing::NotACall),
+        ("Jervis, what time is it?", Addressing::NotACall),
+        ("Gervais, tu viens ?", Addressing::NotACall),
+        ("Hey Travis.", Addressing::NotACall),
+        ("Il fait beau.", Addressing::NotACall),
+        ("", Addressing::NotACall),
     ]);
 }
 
@@ -259,8 +285,6 @@ fn spellings_of_the_name_count() {
             call("quelle heure est-il ?"),
         ),
         ("JARVIS, stop.", call("stop")),
-        ("Heyjarvis, what time is it?", call("what time is it?")),
-        ("Okjarvis, la météo.", call("la météo")),
         // The spellings Nemotron writes.
         (
             "Javis, quelle heure est-il ?",
@@ -284,88 +308,69 @@ fn spellings_of_the_name_count() {
         ("J'arvice, éteins la lumière.", call("éteins la lumière")),
         ("J'arviste, éteins la lumière.", call("éteins la lumière")),
         ("Non, J'arvis.", call("Non")),
-        // A half-heard spelling, where a call stands.
-        ("Hey Charvis, play some music.", call("play some music")),
-        (
-            "Travis, quelle heure est-il ?",
-            call("quelle heure est-il ?"),
-        ),
-        ("Travis qu'elle aurait-il", call("qu'elle aurait-il")),
-        ("Travis what time is it?", call("what time is it?")),
-        ("Tavis, éteins la lumière.", call("éteins la lumière")),
-        ("Euh Garvis comment ça va ?", call("comment ça va ?")),
-        ("Travis, are you there?", call("are you there?")),
-        (
-            "Parvis, quelle heure est-il ?",
-            call("quelle heure est-il ?"),
-        ),
-        ("Chavez, éteins la lumière.", call("éteins la lumière")),
-        // A half-heard spelling with a first sound that counts said alone,
-        // the whole text.
-        ("Charvis.", call("")),
-        ("Shavis", call("")),
-        ("Tchavis ?", call("")),
-        ("Parvis !", call("")),
-        ("Chavez…", call("")),
     ]);
 }
 
 #[test]
-fn half_heard_spellings_count_only_where_a_call_stands() {
+fn half_heard_spellings_are_not_the_name() {
     check(&[
-        // Real names elsewhere: no comma after them, or not first.
-        ("Charvis est parti.", Addressing::Doubt),
-        ("I met Tavis yesterday.", Addressing::Doubt),
-        ("Tavis is coming over.", Addressing::Doubt),
-        ("Travis called last night.", Addressing::Doubt),
-        ("Travis Scott sort un album.", Addressing::Doubt),
-        ("J'ai vu Travis, il va bien.", Addressing::Doubt),
-        ("Demande à Travis quelle heure il est.", Addressing::Doubt),
-        ("Davis, quelle heure est-il ?", Addressing::Doubt),
-        // Alone in its sentence, but not the whole text.
-        ("Travis. Il est parti.", Addressing::Doubt),
-        // Said alone, a first name: only ch, sh, tch and p count alone.
-        ("Travis", Addressing::Doubt),
-        ("Travis ?", Addressing::Doubt),
-        ("Tavis.", Addressing::Doubt),
-        ("Drarvis.", Addressing::Doubt),
-        ("Garvis.", Addressing::Doubt),
-        ("Zarvis !", Addressing::Doubt),
-        ("Il est parti. Parvis.", Addressing::Doubt),
-        ("Parvis est loin.", Addressing::Doubt),
+        ("Hey Charvis, play some music.", Addressing::NotACall),
+        ("Travis, quelle heure est-il ?", Addressing::NotACall),
+        ("Tavis, éteins la lumière.", Addressing::NotACall),
+        ("Travis, are you there?", Addressing::NotACall),
+        ("Parvis, quelle heure est-il ?", Addressing::NotACall),
+        ("Chavez, éteins la lumière.", Addressing::NotACall),
+        ("Charvis.", Addressing::NotACall),
+        ("Shavis", Addressing::NotACall),
+        ("Tchavis ?", Addressing::NotACall),
+        ("Parvis !", Addressing::NotACall),
+        ("Chavez…", Addressing::NotACall),
+        ("Heyjarvis, what time is it?", Addressing::NotACall),
+        ("Okjarvis, la météo.", Addressing::NotACall),
+        // Real names and words, wherever they stand.
+        ("Charvis est parti.", Addressing::NotACall),
+        ("I met Tavis yesterday.", Addressing::NotACall),
+        ("Tavis is coming over.", Addressing::NotACall),
+        ("Travis called last night.", Addressing::NotACall),
+        ("Travis Scott sort un album.", Addressing::NotACall),
+        ("J'ai vu Travis, il va bien.", Addressing::NotACall),
+        (
+            "Demande à Travis quelle heure il est.",
+            Addressing::NotACall,
+        ),
+        ("Davis, quelle heure est-il ?", Addressing::NotACall),
+        ("Travis. Il est parti.", Addressing::NotACall),
+        ("Travis", Addressing::NotACall),
+        ("Travis ?", Addressing::NotACall),
+        ("Tavis.", Addressing::NotACall),
+        ("Drarvis.", Addressing::NotACall),
+        ("Garvis.", Addressing::NotACall),
+        ("Zarvis !", Addressing::NotACall),
+        ("Il est parti. Parvis.", Addressing::NotACall),
+        ("Parvis est loin.", Addressing::NotACall),
     ]);
 }
 
 #[test]
-fn a_long_flow_of_speech_is_a_doubt() {
+fn a_long_flow_of_speech_is_not_a_call() {
     let long = "et puis ".repeat(REQUEST_CHARS / 8 + 1);
     check(&[
         (
             &format!("{long}tu vois, Jarvis, ce que je veux dire ?"),
-            Addressing::Doubt,
+            Addressing::NotACall,
         ),
         // At the head of the sentence, a longer request passes.
         (&format!("Jarvis, {long}"), call(long.trim())),
     ]);
     let longer = "et puis ".repeat(REQUEST_CHARS_AT_HEAD / 8 + 1);
-    check(&[(&format!("Jarvis, {longer}"), Addressing::Doubt)]);
+    check(&[(&format!("Jarvis, {longer}"), Addressing::NotACall)]);
 }
 
 #[test]
-fn second_person_counts_only_as_the_subject_after_the_verb() {
+fn a_question_about_jarvis_counts_only_with_a_comma_after_the_name() {
     check(&[
-        ("Jarvis doesn't understand you.", Addressing::Mention),
-        ("Jarvis a dit que tu devais partir.", Addressing::Mention),
-        ("Jarvis can you hear me?", call("can you hear me?")),
-    ]);
-}
-
-#[test]
-fn a_question_about_jarvis_with_il_is_a_mention() {
-    // « il » repeats Jarvis: the question is about him.
-    check(&[
-        ("Jarvis a-t-il encore planté ?", Addressing::Mention),
-        ("Jarvis est-il allumé ?", Addressing::Mention),
+        ("Jarvis a-t-il encore planté ?", Addressing::NotACall),
+        ("Jarvis est-il allumé ?", Addressing::NotACall),
         (
             "Jarvis, a-t-il plu cette nuit ?",
             call("a-t-il plu cette nuit ?"),
@@ -380,14 +385,13 @@ fn a_name_that_ends_its_sentence_ends_the_call_even_with_more_after() {
             "What do you think, Jarvis? Tell me.",
             call("What do you think? Tell me"),
         ),
-        ("Merci Jarvis. Bonne nuit.", call("Merci. Bonne nuit")),
         ("Jarvis? What time is it?", call("What time is it?")),
         ("Jarvis… éteins la lumière.", call("éteins la lumière")),
     ]);
 }
 
 #[test]
-fn a_call_after_a_mention_in_the_same_transcript_counts() {
+fn a_call_after_a_text_that_is_not_one_in_the_same_transcript_counts() {
     check(&[
         (
             "Demande à Jarvis. Jarvis, éteins la lumière.",
@@ -399,24 +403,8 @@ fn a_call_after_a_mention_in_the_same_transcript_counts() {
         ),
         (
             "Jarvis a dit oui. Et Jarvis va le faire.",
-            Addressing::Mention,
+            Addressing::NotACall,
         ),
-    ]);
-}
-
-#[test]
-fn a_request_after_the_name_needs_no_comma() {
-    check(&[
-        (
-            "Hey Jarvis is the door locked?",
-            call("is the door locked?"),
-        ),
-        ("Jarvis never mind.", call("never mind")),
-        (
-            "Jarvis en quelle année est né Napoléon ?",
-            call("en quelle année est né Napoléon ?"),
-        ),
-        ("Jarvis y a-t-il du lait ?", call("y a-t-il du lait ?")),
     ]);
 }
 
@@ -434,78 +422,6 @@ fn a_sentence_ending_on_a_quote_or_a_unit_is_cut_off() {
         (
             "On en reparlera. Javis, éteins la lumière.",
             call("éteins la lumière"),
-        ),
-    ]);
-}
-
-#[test]
-fn a_call_whose_next_word_looks_like_a_sentence_about_him_is_heard() {
-    check(&[
-        (
-            "Jarvis s'il te plaît mets un minuteur.",
-            call("s'il te plaît mets un minuteur"),
-        ),
-        (
-            "Jarvis s'il vous plaît, la météo.",
-            call("s'il vous plaît, la météo"),
-        ),
-        (
-            "Jarvis n'oublie pas d'appeler Paul.",
-            call("n'oublie pas d'appeler Paul"),
-        ),
-        ("Jarvis ne dis rien.", call("ne dis rien")),
-        ("Jarvis m'entends-tu ?", call("m'entends-tu ?")),
-        ("Jarvis m'entends ?", call("m'entends ?")),
-        ("Jarvis m'as-tu compris ?", call("m'as-tu compris ?")),
-        (
-            "Jarvis à midi rappelle-moi le pain.",
-            call("à midi rappelle-moi le pain"),
-        ),
-        // The same « à », its accent written apart.
-        (
-            "Jarvis a\u{300} midi rappelle-moi le pain.",
-            call("a\u{300} midi rappelle-moi le pain"),
-        ),
-        // An order, a question, « -moi » or the second person after « à ».
-        (
-            "Jarvis à huit heures allume le chauffage.",
-            call("à huit heures allume le chauffage"),
-        ),
-        (
-            "Jarvis à quelle heure part le train ?",
-            call("à quelle heure part le train ?"),
-        ),
-        (
-            "Jarvis à sept heures réveille-moi.",
-            call("à sept heures réveille-moi"),
-        ),
-        (
-            "Jarvis à ce soir je te laisse.",
-            call("à ce soir je te laisse"),
-        ),
-    ]);
-}
-
-#[test]
-fn a_sentence_about_him_stays_a_mention_with_the_same_first_word() {
-    check(&[
-        ("Jarvis a dit n'importe quoi.", Addressing::Mention),
-        ("Jarvis A dit oui.", Addressing::Mention),
-        ("Jarvis s'est trompé.", Addressing::Mention),
-        ("Jarvis s'il est allumé répond.", Addressing::Mention),
-        ("Jarvis n'a rien compris.", Addressing::Mention),
-        ("Jarvis ne lance plus rien.", Addressing::Mention),
-        ("Jarvis m'a répondu.", Addressing::Mention),
-        ("Jarvis m'entend mal.", Addressing::Mention),
-        ("Jarvis m'a-t-il entendu ?", Addressing::Mention),
-        ("Jarvis à la maison marche très bien.", Addressing::Mention),
-        ("Jarvis à côté d'Alexa c'est mieux.", Addressing::Mention),
-        ("Jarvis à côté de moi c'est un génie.", Addressing::Mention),
-        ("Jarvis n'oublie jamais rien.", Addressing::Mention),
-        ("Jarvis n'oublie-t-il jamais rien ?", Addressing::Mention),
-        (
-            "Est-ce que Jarvis n'oublie pas les anniversaires ?",
-            Addressing::Mention,
         ),
     ]);
 }

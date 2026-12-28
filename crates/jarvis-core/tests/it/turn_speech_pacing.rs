@@ -304,7 +304,7 @@ async fn a_tool_needing_confirmation_is_still_spoken_aloud_before_the_card() {
     support::eventually(|| !voice.spoken().is_empty()).await;
     assert_eq!(
         spoken_texts(&voice),
-        ["Je vais supprimer a.txt, d'accord ?"]
+        ["Je vais supprimer a.txt, je le fais ?"]
     );
 
     perm::decide(&gate, &plan, UserDecision::AllowOnce, Vec::new()).await;
@@ -313,7 +313,7 @@ async fn a_tool_needing_confirmation_is_still_spoken_aloud_before_the_card() {
     assert_eq!(
         spoken_texts(&voice),
         [
-            "Je vais supprimer a.txt, d'accord ?",
+            "Je vais supprimer a.txt, je le fais ?",
             "Le fichier est supprimé."
         ]
     );

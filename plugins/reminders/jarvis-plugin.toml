@@ -9,8 +9,8 @@
 [plugin]
 id = "jarvis.reminders"
 name = "Rappels"
-description = "Crée, liste, modifie et reporte tes rappels, et les fait sonner à l'heure."
-version = "0.1.6"
+description = "Creates, lists, changes and postpones your reminders, and rings them on time."
+version = "0.1.8"
 api = "1"
 icon = "bell"
 defaultEnabled = true

@@ -56,7 +56,7 @@ export function parseList(text) {
   return templates;
 }
 
-/** @type {{ fr: Words, en: Words }} */
+/** @type {Record<string, Words>} */
 const WORDS = {
   fr: {
     list: "Lister les modèles de mails",
@@ -130,5 +130,5 @@ const WORDS = {
  * @returns {Words}
  */
 export function words(lang) {
-  return lang === "en" ? WORDS.en : WORDS.fr;
+  return WORDS[lang] ?? WORDS.fr;
 }
