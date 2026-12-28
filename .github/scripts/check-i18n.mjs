@@ -94,7 +94,8 @@ export function parseCatalogue(source, path = "<catalogue>") {
 
   source.split(/\r?\n/).forEach((line, index) => {
     const lineNumber = index + 1;
-    if (line.trim() === "" || /^\s*#/.test(line)) return;
+    // Only a first-column `#` is a comment: an indented one is text to Fluent.
+    if (line.trim() === "" || line.startsWith("#")) return;
     if (!/^\s/.test(line)) {
       // A multiline placeable may close its brace at the start of a line.
       if (current !== null && line.startsWith("}")) {

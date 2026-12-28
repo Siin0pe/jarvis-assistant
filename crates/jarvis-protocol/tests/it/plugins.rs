@@ -39,6 +39,48 @@ fn every_plugin_manifest_in_the_repository_parses() {
     }
 }
 
+/// Every table of `value` that holds an English text.
+fn language_tables<'a>(value: &'a toml::Value, found: &mut Vec<&'a toml::Table>) {
+    match value {
+        toml::Value::Table(table) => {
+            if table.contains_key(Lang::En.code()) {
+                found.push(table);
+            }
+            for inner in table.values() {
+                language_tables(inner, found);
+            }
+        }
+        toml::Value::Array(items) => {
+            for inner in items {
+                language_tables(inner, found);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// A manifest may leave a language out and fall back to English; the ones
+/// this repository ships do not.
+#[test]
+fn every_text_of_a_manifest_is_written_in_each_language() {
+    for path in manifests() {
+        let text = fs::read_to_string(&path).expect("a readable manifest");
+        let manifest: toml::Value = toml::from_str(&text).expect("a TOML manifest");
+        let mut tables = Vec::new();
+        language_tables(&manifest, &mut tables);
+        for table in tables {
+            for lang in Lang::ALL {
+                assert!(
+                    table.contains_key(lang.code()),
+                    "{}: {table:?} has no {} text",
+                    path.display(),
+                    lang.code()
+                );
+            }
+        }
+    }
+}
+
 #[test]
 fn every_setting_label_is_worded_in_each_language() {
     for path in manifests() {

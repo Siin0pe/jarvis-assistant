@@ -46,23 +46,20 @@ pub enum VoiceMode {
 }
 
 /// Language of a request or an answer (EF-03).
+///
+/// `ALL` is the single list of languages the HUD reads, in the order it offers
+/// them (ADR-0175).
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, TS, WireName,
 )]
 #[serde(rename_all = "snake_case")]
-#[wire_name(get = "code", from = "from_code")]
+#[wire_name(get = "code", from = "from_code", all = "ALL")]
 #[ts(export)]
 pub enum Lang {
     /// French.
     Fr,
     /// English.
     En,
-}
-
-impl Lang {
-    /// Every language of Jarvis, in the order the HUD offers them: the
-    /// single list the HUD reads (ADR-0175).
-    pub const ALL: [Self; 2] = [Self::Fr, Self::En];
 }
 
 /// The speech recognition model the user chooses (« Modèle de

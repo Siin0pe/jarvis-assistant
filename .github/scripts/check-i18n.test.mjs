@@ -99,3 +99,12 @@ test("no catalogue found fails", () => {
   assert.equal(problems.length, 1);
   assert.match(problems[0], /no Fluent catalogue found/);
 });
+
+test("an indented # is text, so its variables are compared", () => {
+  const problems = checkCatalogues(
+    catalogues("list = Items:\n    # { $count }", "list = Articles :\n    # aucun"),
+    LANGUAGES,
+  );
+  assert.equal(problems.length, 1);
+  assert.match(problems[0], /fr\.ftl: list takes/);
+});
