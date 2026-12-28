@@ -40,6 +40,20 @@ async fn what_passes_the_bound_is_dropped_and_blocks_nothing() {
 }
 
 #[tokio::test]
+async fn a_process_left_behind_does_not_block_the_run() {
+    // The `sleep` holds both outputs for 30 s unless the exit kills it.
+    let output = tokio::time::timeout(
+        Duration::from_secs(10),
+        Child::output(shell("sleep 30 & echo out; exit 0"), 1_024),
+    )
+    .await
+    .expect("the run ends with its program")
+    .unwrap();
+    assert_eq!(output.stdout, "out\n");
+    assert!(output.status.success());
+}
+
+#[tokio::test]
 async fn a_run_dropped_midway_is_killed() {
     let dir = tempfile::tempdir().unwrap();
     let file = dir.path().join("pid");

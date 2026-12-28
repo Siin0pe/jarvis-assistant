@@ -3,6 +3,7 @@
 
 use std::future::Future;
 use std::io;
+use std::process::ExitStatus;
 
 use process_wrap::tokio::{ChildWrapper, CommandWrap};
 
@@ -25,6 +26,11 @@ impl System for Linux {
         command: CommandWrap,
     ) -> impl Future<Output = io::Result<Box<dyn ChildWrapper>>> + Send {
         crate::linux::spawn(command)
+    }
+
+    /// The group child's wait returns once the leader exits.
+    fn wait(child: &mut dyn ChildWrapper) -> impl Future<Output = io::Result<ExitStatus>> + Send {
+        child.wait()
     }
 
     /// Kills the child's whole group.
