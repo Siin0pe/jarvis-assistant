@@ -170,6 +170,10 @@ pub enum ManifestError {
     /// is not one argument.
     #[error("tool {0} opens files: it must only read, with one argument for the path")]
     OpensMoreThanAFile(String),
+    /// A tool that opens attached files without `untrustedOutput`: what a file
+    /// holds comes from outside (ADR-0030).
+    #[error("tool {0} opens files: it must declare untrustedOutput")]
+    OpensAsTrusted(String),
     /// An extension that is not lowercase letters and digits.
     #[error("extension {0:?} is not lowercase letters and digits, without a dot")]
     BadExtension(String),

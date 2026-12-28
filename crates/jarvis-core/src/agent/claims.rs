@@ -118,11 +118,15 @@ pub(super) fn claim_given(text: &str, given: Given) -> Option<Claim> {
         {
             continue;
         }
-        let acts = match given {
-            Given::Request => action_in(sentence) || passive::claimed(sentence),
-            Given::Files => action_in(&files::own_words(sentence)),
+        let own;
+        let (sentence, passive) = match given {
+            Given::Request => (sentence, passive::claimed(sentence)),
+            Given::Files => {
+                own = files::own_words(sentence);
+                (own.as_str(), false)
+            }
         };
-        if acts {
+        if passive || action_in(sentence) {
             return Some(Claim::Action);
         }
         refusal |= REFUSAL_CLAIMS

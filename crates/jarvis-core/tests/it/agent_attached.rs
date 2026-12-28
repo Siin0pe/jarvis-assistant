@@ -330,6 +330,8 @@ async fn a_summary_that_tells_what_became_of_the_document_is_kept_whole() {
         "Le rendez-vous a été annulé par le client.",
         "J'ai ouvert le document : il parle de pain.",
         "Paul écrit : « J'ai annulé la réunion. »",
+        "Elle répond : « Je n'ai pas accès au dossier. »",
+        "Le document dit : « je ne vois pas d'image ici ».",
     ] {
         let model = fakes::model(vec![says(&[answer]), says(&[answer])]);
         let events = run(

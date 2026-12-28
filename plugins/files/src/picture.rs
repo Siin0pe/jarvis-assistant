@@ -13,6 +13,7 @@ use image::{
     DynamicImage, ImageBuffer, ImageDecoder as _, ImageError, ImageFormat, ImageReader,
     ImageResult, Limits, LumaA, Pixel, Rgba,
 };
+use parking_lot::Mutex;
 
 use crate::error::FilesError;
 
@@ -30,6 +31,11 @@ const DECODED_MAX_BYTES: u64 = 256 * 1024 * 1024;
 /// the height down first, at 16 bytes a pixel: a line of 200 million pixels, a
 /// PNG of 200 KB, would take 3 GB there.
 const WIDTH_MAX: u32 = 65_535;
+
+/// Held while an image is decoded: the core asks for several files at once
+/// (ADR-0168), and one image takes up to 575 MB. Opening and reading the file
+/// stay outside, so a network drive that hangs holds back no other file.
+static DECODING: Mutex<()> = Mutex::new(());
 
 /// An image for the model.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -75,6 +81,7 @@ pub(crate) fn picture(path: &Path, bytes: Vec<u8>) -> Result<Picture, FilesError
             });
         }
     };
+    let _one = DECODING.lock();
     decoded(bytes, format)
         .and_then(|image| encoded(&image))
         .map_err(|source| match (source, format) {
@@ -169,6 +176,9 @@ fn encoded(image: &DynamicImage) -> ImageResult<Picture> {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::mpsc::RecvTimeoutError;
+    use std::time::Duration;
+
     use image::{GrayAlphaImage, Rgb, RgbImage, RgbaImage};
 
     use super::*;
@@ -210,6 +220,22 @@ mod tests {
 
     /// The history keeps what is sent: neither the pixels nor the bytes of a
     /// photo go as they are. Noise is the heaviest picture there is.
+    #[test]
+    fn one_image_is_decoded_at_a_time() {
+        let another = DECODING.lock();
+        let (done, shown) = std::sync::mpsc::channel();
+        let photo = file(&plain(8, 8, [10, 20, 30]), ImageFormat::Bmp);
+        let waits = std::thread::spawn(move || {
+            let shown = picture(Path::new("photo.bmp"), photo).is_ok();
+            done.send(shown).expect("the test listens");
+        });
+        let early = shown.recv_timeout(Duration::from_millis(200));
+        assert_eq!(early, Err(RecvTimeoutError::Timeout));
+        drop(another);
+        assert_eq!(shown.recv_timeout(Duration::from_secs(10)), Ok(true));
+        waits.join().expect("it ended");
+    }
+
     #[test]
     fn a_heavy_photo_is_sent_light() {
         let mut seed = 1_u32;

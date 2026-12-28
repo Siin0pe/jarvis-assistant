@@ -120,6 +120,7 @@ fn only_a_read_of_one_path_opens_attached_files() {
         ToolRules::try_from(ToolPolicy {
             opens: vec![extension.to_owned()],
             paths: paths.iter().map(|&path| path.to_owned()).collect(),
+            untrusted_output: true,
             ..policy(access)
         })
     };
@@ -157,6 +158,15 @@ fn only_a_read_of_one_path_opens_attached_files() {
             "{bad:?}"
         );
     }
+    let trusted = ToolPolicy {
+        opens: vec!["docx".to_owned()],
+        paths: vec!["/path".to_owned()],
+        ..policy(ToolAccess::Reads)
+    };
+    assert!(matches!(
+        ToolRules::try_from(trusted),
+        Err(ManifestError::OpensAsTrusted(_))
+    ));
     let none = ToolPolicy {
         paths: vec!["/path".to_owned()],
         ..policy(ToolAccess::Reads)

@@ -109,11 +109,19 @@ pub enum Content {
 /// [`TEXT_MAX_BYTES`] for a text and [`READ_MAX_BYTES`] for an image.
 pub fn read(path: &str) -> Result<Content, FilesError> {
     let path = absolute(path)?;
-    match String::from_utf8(Opened::at(path)?.whole(READ_MAX_BYTES)?) {
-        Ok(text) if text.len() as u64 > TEXT_MAX_BYTES => Err(FilesError::TooLarge {
-            path: path.to_owned(),
-            max: TEXT_MAX_BYTES,
-        }),
+    let too_large = |path| FilesError::TooLargeToRead {
+        path,
+        text: TEXT_MAX_BYTES,
+        image: READ_MAX_BYTES,
+    };
+    let bytes = Opened::at(path)?
+        .whole(READ_MAX_BYTES)
+        .map_err(|error| match error {
+            FilesError::TooLarge { path, .. } => too_large(path),
+            other => other,
+        })?;
+    match String::from_utf8(bytes) {
+        Ok(text) if text.len() as u64 > TEXT_MAX_BYTES => Err(too_large(path.to_owned())),
         Ok(text) => Ok(Content::Text(text)),
         Err(not_text) => picture(path, not_text.into_bytes()).map(Content::Image),
     }
@@ -257,13 +265,14 @@ mod tests {
         let text = vec![b'a'; usize::try_from(TEXT_MAX_BYTES).expect("small") + 1];
         assert_eq!(refused("long.txt", &text[1..]), None);
         let over = refused("long.txt", &text).expect("over the limit");
-        assert!(over.ends_with("too large: 256.0 KiB at most"), "{over}");
+        let both = "too large: 256.0 KiB at most for a text, 8.0 MiB for an image";
+        assert!(over.ends_with(both), "{over}");
         // An image of the same size is no text over its limit.
         let mut image = PIXEL.to_vec();
         image.resize(text.len(), 0);
         assert_eq!(refused("photo.bmp", &image), None);
         image.resize(usize::try_from(READ_MAX_BYTES).expect("small") + 1, 0);
         let over = refused("photo.bmp", &image).expect("over the limit");
-        assert!(over.ends_with("too large: 8.0 MiB at most"), "{over}");
+        assert!(over.ends_with(both), "{over}");
     }
 }

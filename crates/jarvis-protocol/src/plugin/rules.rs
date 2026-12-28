@@ -134,6 +134,9 @@ impl ToolRules {
             if !policy.access.reads_only() || path_argument(&policy.paths).is_none() {
                 return Err(ManifestError::OpensMoreThanAFile(name()));
             }
+            if !policy.untrusted_output {
+                return Err(ManifestError::OpensAsTrusted(name()));
+            }
             if let Some(bad) = policy.opens.iter().find(|name| !is_extension(name)) {
                 return Err(ManifestError::BadExtension(bad.clone()));
             }

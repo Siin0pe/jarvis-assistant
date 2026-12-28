@@ -37,6 +37,20 @@ pub enum FilesError {
         /// The limit, in bytes.
         max: u64,
     },
+    /// Over the limit of what is opened, which depends on what it is.
+    #[error(
+        "{path:?} is too large: {} at most for a text, {} for an image",
+        ByteSize(*text),
+        ByteSize(*image)
+    )]
+    TooLargeToRead {
+        /// The file.
+        path: PathBuf,
+        /// The limit of a text, in bytes.
+        text: u64,
+        /// The limit of an image, in bytes.
+        image: u64,
+    },
     /// An image of a kind the model is not given.
     #[error(
         "you do not see {path:?}: it is an image of the kind {kind}, and only PNG, JPEG, WebP and \

@@ -71,7 +71,7 @@ function step(name, args, result) {
   ];
 }
 // A request sent with files, as the app gives it (`ATTACHED` of the core's
-// prompt.rs, kept in step).
+// prompt/request.rs, kept in step).
 const attached = (request, ...paths) => `${request}\n\n[Jarvis: the user attached these files. Only their paths are here: read each one with the tool made for its type before answering about it. ${JSON.stringify(paths)}]`;
 // A request after an attached file was opened (`AGAIN` of the core's
 // prompt/request.rs, kept in step).

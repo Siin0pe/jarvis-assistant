@@ -3513,6 +3513,7 @@ dependencies = [
  "jarvis-protocol",
  "jarvis-protocol-derive",
  "jarvis-spoken",
+ "parking_lot 0.13.0",
  "renamore",
  "rmcp",
  "same-file",
