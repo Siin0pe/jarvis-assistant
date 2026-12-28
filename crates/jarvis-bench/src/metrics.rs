@@ -188,7 +188,8 @@ mod tests {
         assert_eq!(result.utterances, 1);
         assert_eq!(result.wer.errors(), 0);
         assert_eq!(result.language.finals, 2);
-        assert_eq!(result.language.correct, 2);
+        assert_eq!(result.language.by_engine, 0);
+        assert_eq!(result.language.correct, 0);
         let summary = Summary::of(&[result.clone(), result]);
         assert_eq!((summary.early_finals, summary.utterances), (2, 2));
         assert_eq!(summary.language.finals, 4);
