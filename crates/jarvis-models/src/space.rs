@@ -40,8 +40,9 @@ pub fn system_free_space(path: &Path) -> Option<u64> {
 }
 
 /// Whether the file system of `folder` makes hard links, tried with two
-/// temporary files that a move's cleanup would remove if Jarvis were killed
-/// here. `false` when it cannot tell, so the room for a copy is asked for.
+/// empty temporary files, deleted at once; they stay if Jarvis is killed
+/// meanwhile and `folder` is above the models folder. `false` when it cannot
+/// tell, so the room for a copy is asked for.
 ///
 /// Blocking: it writes in `folder`.
 #[must_use]

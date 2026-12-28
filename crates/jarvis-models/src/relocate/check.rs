@@ -102,9 +102,15 @@ pub(super) fn keeps_links(
     chosen: Option<&str>,
     source: &Tree,
 ) -> bool {
-    source.entries.iter().any(|entry| entry.link_of.is_some())
-        && check_with_probe(current, default, forbidden, chosen)
-            .is_ok_and(|(_checked, probe)| can_hard_link(&probe))
+    if !source.entries.iter().any(|entry| entry.link_of.is_some()) {
+        return false;
+    }
+    match check_with_probe(current, default, forbidden, chosen) {
+        Ok((CheckedDestination::Chosen(_), probe)) => can_hard_link(&probe),
+        // Chosen as a folder, the default one is refused: it is guarded.
+        Ok((CheckedDestination::Default(_), probe)) => chosen.is_none() && can_hard_link(&probe),
+        Ok((CheckedDestination::Current { .. }, _)) | Err(_) => false,
+    }
 }
 
 fn refused(
