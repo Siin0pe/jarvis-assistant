@@ -26,12 +26,12 @@ mod calls;
 mod claims;
 mod given;
 mod live;
+mod outside_turn;
 mod pending;
 mod ports;
 mod prompt;
 mod run;
-mod seen;
-mod unseen;
+mod tool_ids;
 
 pub(crate) use calls::error_result;
 pub(crate) use run::TOOL_TIMEOUT;
@@ -176,7 +176,7 @@ impl Engine for AgentLoop {
     }
 
     async fn run_unseen(&self, action: &RequestedAction, lang: Lang) -> Option<ToolResult> {
-        unseen::run(&self.parts, action, lang).await
+        outside_turn::run(&self.parts, action, lang).await
     }
 
     fn take_notices(&self) -> Option<mpsc::Receiver<(PluginId, PluginNoticeMessage)>> {
