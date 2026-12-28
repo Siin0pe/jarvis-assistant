@@ -453,6 +453,31 @@ impl ModelServer for HeldServer {
 }
 
 #[tokio::test]
+async fn a_switch_is_running_until_its_model_has_started() {
+    let server = Arc::new(HeldServer::default());
+    let store = Arc::new(MockProfileStore::new(
+        vec![profile("standard"), profile("light")],
+        None,
+    ));
+    let saved = store.saved();
+    let manager = ProfileManager::new(server.clone(), store, saved, EventBus::new()).unwrap();
+
+    manager.select(&id("light")).await.unwrap();
+    let mut running = manager.switch_running();
+    assert!(
+        *running.borrow(),
+        "the start is held: the switch still runs"
+    );
+
+    server.open.send_replace(true);
+    let ended = tokio::time::timeout(Duration::from_secs(5), running.wait_for(|running| !running))
+        .await
+        .map(|ended| ended.is_ok());
+    assert_eq!(ended, Ok(true), "the switch never ended");
+    assert_eq!(manager.active().name, id("light"));
+}
+
+#[tokio::test]
 async fn a_failed_switch_is_told_in_the_language_chosen_while_the_previous_model_loads() {
     let server = Arc::new(HeldServer {
         only: Some(id("standard")),

@@ -401,9 +401,27 @@ async fn the_switch_waits_for_a_draining_turn_and_blocks_no_request() {
     .await
     .expect("the waiting switch holds the requests");
 
+    // A change published before the switch is asked for, as from the HUD,
+    // says nothing of its outcome.
+    s.bus.publish(
+        None,
+        Event::ProfileChanged {
+            profile: ModelProfileId::new("standard"),
+        },
+    );
     release.send(()).unwrap();
     let profiles = s.profiles.clone();
     eventually(|| profiles.selected() == [ModelProfileId::new("light")]).await;
+    s.bus.publish(
+        None,
+        Event::ProfileChanged {
+            profile: ModelProfileId::new("light"),
+        },
+    );
+    until(&mut s.events, |envelope| {
+        matches!(&envelope.event, Event::Notice { notice } if notice.text.contains("léger"))
+    })
+    .await;
 }
 
 /// A later request that asks for a profile and is cut while the switch waits
