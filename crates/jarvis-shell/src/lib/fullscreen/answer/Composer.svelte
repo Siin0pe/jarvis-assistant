@@ -152,7 +152,13 @@
         aria-invalid={error !== null ? true : undefined}
         aria-describedby={error !== null ? `${id}-error` : undefined}
       />
-      <Button type="submit" size="compact" variant="primary" disabled={sending || !ready || draft.trim() === ""}>
+      <Button
+        type="submit"
+        size="compact"
+        variant="primary"
+        disabled={!ready || draft.trim() === ""}
+        aria-disabled={sending || undefined}
+      >
         {texts.entry.send}
       </Button>
     </form>

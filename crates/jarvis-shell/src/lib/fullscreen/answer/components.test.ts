@@ -7,6 +7,7 @@ import type { Send } from "../../bridge/send";
 import type { Clock } from "../../clock";
 import { loadFixture } from "../../demo/fixtures";
 import type { Command } from "../../protocol/Command";
+import type { CommandOutcome } from "../../protocol/CommandOutcome";
 import { apply, initialState, type HudState, type TurnView } from "../../stores/hud";
 import { find, render } from "../../ui/test/mount";
 import Answer from "./Answer.svelte";
@@ -395,6 +396,31 @@ describe("the keyboard entry", () => {
     props.listening = false;
     flushSync();
     await vi.waitFor(() => expect(document.activeElement).toBe(find(root, "button.open")));
+  });
+
+  it("marks « Envoyer » pending with aria-disabled while a request is on its way, and sends once", async () => {
+    let answer: (outcome: CommandOutcome) => void = () => {};
+    const sent: Command[] = [];
+    const send = vi.fn<Send>(
+      (command) =>
+        new Promise<CommandOutcome>((resolve) => {
+          sent.push(command);
+          answer = resolve;
+        }),
+    );
+    const root = render(Composer, { turn: null, send, ready: true, speaking: false, listening: false });
+    key(document.body, { key: "a" });
+    const form = find<HTMLFormElement>(root, "form");
+    form.requestSubmit();
+    flushSync();
+    const submit = find<HTMLButtonElement>(root, "button[type=submit]");
+    expect(submit.getAttribute("aria-disabled")).toBe("true");
+    expect(submit.disabled).toBe(false);
+    form.requestSubmit();
+    await tick();
+    expect(sent).toHaveLength(1);
+    answer({ status: "turn_started", turnId: "t2" });
+    await vi.waitFor(() => expect(root.querySelector("input")).toBeNull());
   });
 
   it("says why when Jarvis could not be reached", async () => {
