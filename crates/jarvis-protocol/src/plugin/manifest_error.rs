@@ -102,6 +102,13 @@ pub enum ManifestError {
     /// A summary template whose braces do not hold a JSON pointer.
     #[error("summary {0:?}: write arguments as {{/pointer}}")]
     BadSummary(String),
+    /// A receipt template left blank, or whose braces do not hold a JSON
+    /// pointer.
+    #[error("receipt {0:?}: write arguments as {{/pointer}}")]
+    BadReceipt(String),
+    /// A receipt on a tool that changes nothing: it has nothing to tell.
+    #[error("tool {0} changes nothing and cannot have a receipt")]
+    ReceiptWithoutChange(String),
     /// A tool that only reads (`access = "reads"` or `"readsShallow"`) and
     /// needs confirmation.
     #[error("tool {0} only reads and cannot need confirmation")]

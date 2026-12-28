@@ -59,6 +59,7 @@ fn asked() -> Turn {
         outcome: ToolOutcome::Done,
         undo: None,
         awaits: Some(awaits()),
+        receipt: None,
         answer: None,
     });
     asked

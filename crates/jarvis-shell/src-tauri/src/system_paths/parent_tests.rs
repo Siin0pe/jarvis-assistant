@@ -43,6 +43,7 @@ fn policy(name: &str, access: ToolAccess) -> ToolPolicy {
         live_data: false,
         opens: Vec::new(),
         slow: None,
+        receipt: None,
         suggestion: None,
         label: None,
     }

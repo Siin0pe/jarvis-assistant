@@ -117,6 +117,7 @@ pub(crate) fn policies() -> Vec<ToolPolicy> {
             live_data: false,
             opens: Vec::new(),
             slow: None,
+            receipt: None,
             suggestion: None,
             label: None,
         },
@@ -137,6 +138,7 @@ pub(crate) fn policies() -> Vec<ToolPolicy> {
             live_data: false,
             opens: Vec::new(),
             slow: None,
+            receipt: None,
             suggestion: None,
             label: Some(ToolLabel {
                 en: "Read a file".to_owned(),

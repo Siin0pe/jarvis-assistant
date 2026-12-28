@@ -31,6 +31,7 @@ fn tool(name: &str, fr: &str, access: ToolAccess, confirm: Option<PermissionReas
         live_data: false,
         opens: Vec::new(),
         slow: None,
+        receipt: None,
         suggestion: None,
     }
 }

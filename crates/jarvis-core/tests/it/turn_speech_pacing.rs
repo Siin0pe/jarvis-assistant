@@ -44,6 +44,7 @@ fn policy_changes(name: &str, fr_summary: &str, confirm: Option<PermissionReason
         live_data: false,
         opens: Vec::new(),
         slow: None,
+        receipt: None,
         suggestion: None,
         label: None,
     }
@@ -67,6 +68,7 @@ fn policy_slow_read(name: &str, fr_slow: &str) -> ToolPolicy {
             fr: fr_slow.to_owned(),
         }),
         label: None,
+        receipt: None,
         suggestion: None,
     }
 }

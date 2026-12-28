@@ -83,6 +83,22 @@ impl Proposed {
     }
 }
 
+/// What the user is told of `call`, a `connections.add`: the connection
+/// added when it is `done`, else the step that was not. `None` for any other
+/// call, and for an address no connection has.
+pub(crate) fn receipt(call: &ToolCall, done: bool, lang: Lang) -> Option<String> {
+    if call.plugin_id.as_str() != CORE_PLUGIN || call.tool != CONNECTIONS_ADD {
+        return None;
+    }
+    let host = Proposed::read(&call.arguments).ok()?.name;
+    Some(match (done, lang) {
+        (true, Lang::Fr) => format!("Connexion ajoutée : {host}"),
+        (true, Lang::En) => format!("Connection added: {host}"),
+        (false, Lang::Fr) => format!("Ajouter la connexion {host}"),
+        (false, Lang::En) => format!("Add the {host} connection"),
+    })
+}
+
 /// The tool as the model sees it.
 pub(crate) fn spec() -> ToolSpec {
     ToolSpec {

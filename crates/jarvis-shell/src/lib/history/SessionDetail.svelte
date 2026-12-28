@@ -14,6 +14,7 @@
   import { filesOf } from "../fullscreen/answer/request";
   import Button from "../ui/Button.svelte";
   import FileChips from "../ui/FileChips.svelte";
+  import ReceiptLine from "../ui/ReceiptLine.svelte";
   import type { SessionActions } from "./actions.svelte";
   import { groupByDay, timeLabel, whenLabel } from "./days";
   import type { SessionFailure, SessionReader } from "./session.svelte";
@@ -122,7 +123,12 @@
             {#if actions.length > 0}
               <ul class="actions" aria-label={texts.history.actionsLabel}>
                 {#each actions as action (action.id)}
-                  <li>{action.text}{texts.history.action[action.outcome]}</li>
+                  <li class:receipt={action.receipt}>
+                    {#if action.receipt}<ReceiptLine
+                        text={action.text}
+                        outcome={action.outcome}
+                      />{:else}{action.text}{texts.history.action[action.outcome]}{/if}
+                  </li>
                 {/each}
               </ul>
             {/if}
@@ -276,6 +282,11 @@
     list-style: none;
     font-size: var(--text-small);
     color: var(--color-text-muted);
+  }
+
+  /* What was changed reads before what was only looked at. */
+  .actions .receipt {
+    color: var(--color-text-soft);
   }
 
   .answer {

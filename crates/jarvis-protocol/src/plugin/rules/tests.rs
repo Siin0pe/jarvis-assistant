@@ -16,6 +16,7 @@ fn policy(access: ToolAccess) -> ToolPolicy {
         live_data: false,
         opens: Vec::new(),
         slow: None,
+        receipt: None,
         suggestion: None,
     }
 }
@@ -109,7 +110,10 @@ fn each_access_becomes_its_effect() {
     );
     assert_eq!(
         effect(ToolAccess::Changes),
-        ToolEffect::Changes { confirm: None }
+        ToolEffect::Changes {
+            confirm: None,
+            receipt: None
+        }
     );
     assert!(effect(ToolAccess::ReadsShallow).shallow());
 }
@@ -172,4 +176,31 @@ fn only_a_read_of_one_path_opens_attached_files() {
         ..policy(ToolAccess::Reads)
     };
     assert_eq!(ToolRules::try_from(none).unwrap().opens, None);
+}
+
+#[test]
+fn a_receipt_belongs_to_a_tool_that_changes_something() {
+    let told = |access| ToolPolicy {
+        receipt: Some(said()),
+        ..policy(access)
+    };
+    assert_eq!(
+        ToolRules::try_from(told(ToolAccess::Changes))
+            .unwrap()
+            .effect,
+        ToolEffect::Changes {
+            confirm: None,
+            receipt: Some(said()),
+        }
+    );
+    for access in [
+        ToolAccess::Reads,
+        ToolAccess::ReadsShallow,
+        ToolAccess::ChangesNothing,
+    ] {
+        assert!(matches!(
+            ToolRules::check(&told(access)),
+            Err(ManifestError::ReceiptWithoutChange(_))
+        ));
+    }
 }

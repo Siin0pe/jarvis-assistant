@@ -68,7 +68,7 @@ describe("History", () => {
     expect([...root.querySelectorAll(".actions li")].map((li) => li.textContent)).toEqual([
       "Lire l'état du dernier build",
       "Ouvrir logs/test.log",
-      "Lancer « npm test », avec ton accord",
+      "✓ Fait : Lancer « npm test », avec ton accord",
     ]);
     expect(find(root, ".meta").textContent).toMatch(/^Aujourd'hui à \d{1,2} h \d{2}$/);
   });

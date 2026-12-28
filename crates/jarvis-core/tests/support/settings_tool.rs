@@ -104,6 +104,7 @@ pub(crate) async fn setup_with_engine<P: Profiles + 'static>(
                 live_data: false,
                 opens: Vec::new(),
                 slow: None,
+                receipt: None,
                 suggestion: None,
                 label: None,
             }],
