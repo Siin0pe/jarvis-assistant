@@ -141,7 +141,12 @@ async fn translated_append_and_replace_answer_googles_approval_and_send_exact_up
         json!({ "documentId": "doc-1", "text": "Nouveau paragraphe." }),
     );
     let outcome = session
-        .call(&TurnId::new("t1"), &append, CancellationToken::new())
+        .call(
+            &TurnId::new("t1"),
+            Lang::Fr,
+            &append,
+            CancellationToken::new(),
+        )
         .await
         .outcome;
     assert_eq!(outcome, ToolOutcome::Done);
@@ -153,7 +158,12 @@ async fn translated_append_and_replace_answer_googles_approval_and_send_exact_up
         json!({ "documentId": "doc-1", "find": "Projet", "replace": "Produit" }),
     );
     let outcome = session
-        .call(&TurnId::new("t1"), &replace, CancellationToken::new())
+        .call(
+            &TurnId::new("t1"),
+            Lang::Fr,
+            &replace,
+            CancellationToken::new(),
+        )
         .await
         .outcome;
     assert_eq!(outcome, ToolOutcome::Done);
@@ -198,7 +208,12 @@ async fn translated_action_without_a_card_runs_nothing_and_direct_update_doc_is_
             json!({ "documentId": "doc-1", "text": "Sans carte" }),
         );
         let result = session
-            .call(&TurnId::new("t1"), &append, CancellationToken::new())
+            .call(
+                &TurnId::new("t1"),
+                Lang::Fr,
+                &append,
+                CancellationToken::new(),
+            )
             .await;
         assert_ne!(result.outcome, ToolOutcome::Done, "{decision:?}");
     }
@@ -210,7 +225,12 @@ async fn translated_action_without_a_card_runs_nothing_and_direct_update_doc_is_
         json!({ "documentId": "doc-1", "requests": [] }),
     );
     let result = session
-        .call(&TurnId::new("t1"), &direct, CancellationToken::new())
+        .call(
+            &TurnId::new("t1"),
+            Lang::Fr,
+            &direct,
+            CancellationToken::new(),
+        )
         .await;
     assert_ne!(result.outcome, ToolOutcome::Done);
 
@@ -272,7 +292,7 @@ async fn slides_session_names_the_presentation_and_sends_one_update_per_change()
     );
     for call in [&replace, &add] {
         let outcome = session
-            .call(&TurnId::new("t1"), call, CancellationToken::new())
+            .call(&TurnId::new("t1"), Lang::Fr, call, CancellationToken::new())
             .await
             .outcome;
         assert_eq!(outcome, ToolOutcome::Done, "{}", call.tool);
@@ -284,7 +304,12 @@ async fn slides_session_names_the_presentation_and_sends_one_update_per_change()
         json!({ "presentationId": "p-1", "requests": [] }),
     );
     let result = session
-        .call(&TurnId::new("t1"), &direct, CancellationToken::new())
+        .call(
+            &TurnId::new("t1"),
+            Lang::Fr,
+            &direct,
+            CancellationToken::new(),
+        )
         .await;
     assert_ne!(result.outcome, ToolOutcome::Done);
 

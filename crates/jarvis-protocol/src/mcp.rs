@@ -20,6 +20,7 @@ use crate::tool::{ToolCall, ToolResult, ToolSpec};
 use crate::traits::{EngineError, McpServerSpec, PluginNoticeMessage};
 use crate::units::Timestamp;
 use crate::upcoming::UpcomingItem;
+use crate::voice::Lang;
 
 /// Where a plugin's notices go: the core reads them one at a time. Bounded,
 /// as a plugin is another process and may send without end (ADR-0029).
@@ -127,7 +128,8 @@ pub trait McpSession: Send + Sync {
     }
 
     /// Calls `call.tool` with `call.arguments`, the turn's id in
-    /// `_meta["jarvis/turnId"]` ([`crate::MCP_META_TURN_ID`], ENF-10).
+    /// `_meta["jarvis/turnId"]` ([`crate::MCP_META_TURN_ID`], ENF-10) and its
+    /// language in `_meta["jarvis/lang"]` ([`crate::MCP_META_LANG`], ADR-0169).
     ///
     /// When `cancel` fires, the server is told (`notifications/cancelled`)
     /// and the call returns at once, with an error result. A server that
@@ -136,6 +138,7 @@ pub trait McpSession: Send + Sync {
     async fn call(
         &self,
         turn_id: &TurnId,
+        lang: Lang,
         call: &ToolCall,
         cancel: CancellationToken,
     ) -> ToolResult;

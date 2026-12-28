@@ -16,6 +16,8 @@ parking_lot.workspace = true
 rolling-file.workspace = true
 rusqlite.workspace = true
 rusqlite_migration.workspace = true
+# System identity of folders when rewriting `customModel` across a move (ADR-0128).
+same-file.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tempfile.workspace = true
@@ -29,6 +31,10 @@ tracing.workspace = true
 tracing-appender.workspace = true
 # `json`: one JSON object per line; `env-filter`: the level from `RUST_LOG`.
 tracing-subscriber = { workspace = true, features = ["env-filter", "json"] }
+
+[dev-dependencies]
+# A task that panics, for what its error would write to the logs.
+tokio = { workspace = true, features = ["rt"] }
 
 [target.'cfg(windows)'.dependencies]
 windows-native-keyring-store.workspace = true

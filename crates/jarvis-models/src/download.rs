@@ -125,7 +125,9 @@ async fn attempt(
     part: &Path,
     watch: Watch<'_>,
 ) -> Result<Attempt> {
-    let mut partial = PartialFile::open(part, file.size).await?;
+    let Some(mut partial) = PartialFile::open(part, file.size, watch.cancel).await? else {
+        return Ok(Attempt::Stopped);
+    };
     (watch.progress)(partial.len);
     if partial.len < file.size {
         let mut request = client.get(&file.url);
@@ -193,11 +195,12 @@ struct PartialFile<'a> {
 
 impl<'a> PartialFile<'a> {
     /// Opens `path`, created when missing, emptied when longer than `size`,
-    /// and hashes the bytes it holds (on a blocking thread).
-    async fn open(path: &'a Path, size: u64) -> Result<Self> {
-        // A copy: the blocking task may outlive the borrow.
-        let owned = path.to_owned();
-        let (out, hasher, len) = blocking(path, move || {
+    /// and hashes the bytes it holds (on a blocking thread). `None` when
+    /// `cancel` fires meanwhile: the bytes are kept.
+    async fn open(path: &'a Path, size: u64, cancel: &CancellationToken) -> Result<Option<Self>> {
+        // Copies: the blocking task may outlive the borrows.
+        let (owned, cancel) = (path.to_owned(), cancel.clone());
+        let opened = blocking(path, move || {
             let out = std::fs::OpenOptions::new()
                 .read(true)
                 .write(true)
@@ -209,16 +212,15 @@ impl<'a> PartialFile<'a> {
                 len = 0;
                 out.set_len(0)?;
             }
-            let hasher = hash_prefix(&owned, len)?;
-            Ok((out, hasher, len))
+            Ok(hash_prefix(&owned, len, &cancel)?.map(|hasher| (out, hasher, len)))
         })
         .await?;
-        Ok(Self {
+        Ok(opened.map(|(out, hasher, len)| Self {
             path,
             out,
             hasher,
             len,
-        })
+        }))
     }
 
     /// Empties the file: the server sends it whole.
@@ -382,7 +384,21 @@ async fn remove(path: &Path) -> Result<()> {
 mod tests {
     use reqwest::header::HeaderValue;
 
-    use super::{CONTENT_RANGE, HeaderMap, resumes_at};
+    use super::{CONTENT_RANGE, CancellationToken, HeaderMap, PartialFile, resumes_at};
+
+    #[tokio::test]
+    async fn a_cancel_while_the_partial_file_is_hashed_keeps_its_bytes() {
+        let temp = tempfile::tempdir().unwrap();
+        let part = temp.path().join("m.part");
+        std::fs::write(&part, b"abc").unwrap();
+        let cancel = CancellationToken::new();
+        cancel.cancel();
+
+        let opened = PartialFile::open(&part, 10, &cancel).await.unwrap();
+
+        assert!(opened.is_none());
+        assert_eq!(std::fs::read(&part).unwrap(), b"abc");
+    }
 
     fn headers(range: Option<&'static str>) -> HeaderMap {
         let mut headers = HeaderMap::new();

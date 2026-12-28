@@ -13,6 +13,7 @@ use tokio::io::{AsyncRead, AsyncWrite};
 
 use crate::account::Account;
 use crate::error::MailError;
+pub(crate) use crate::mailbox::MAIL_BYTES;
 use crate::mailbox::{Folder, Mail, Mailbox, Session};
 use crate::message;
 
@@ -22,9 +23,6 @@ mod wire;
 
 use text::{decode_folder, encode_folder, quoted};
 use wire::Wire;
-
-/// The most of one mail read for a thread: `jarvis.files`' read limit.
-pub(crate) const MAIL_BYTES: u32 = 256 * 1024;
 
 /// The headers a listing reads.
 const LISTED_HEADERS: &str =

@@ -301,6 +301,10 @@ fn one_line_len(text: &str) -> usize {
 /// so a plugin's logs join the core's (ENF-10).
 pub const MCP_META_TURN_ID: &str = "jarvis/turnId";
 
+/// Key of the MCP `_meta` field carrying the turn's language on every
+/// `tools/call` (`"fr"` or `"en"`, [`Lang::code`], ADR-0169).
+pub const MCP_META_LANG: &str = "jarvis/lang";
+
 /// Key of the MCP `_meta` field of a `tools/call` result that holds an
 /// [`Awaits`].
 pub const MCP_META_AWAITS: &str = "jarvis/awaits";
@@ -432,5 +436,6 @@ mod tests {
     #[test]
     fn the_mcp_turn_id_meta_is_jarvis_turn_id() {
         assert_eq!(MCP_META_TURN_ID, "jarvis/turnId");
+        assert_eq!(MCP_META_LANG, "jarvis/lang");
     }
 }

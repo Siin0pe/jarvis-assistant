@@ -35,14 +35,12 @@ impl KnownFolders {
         }
     }
 
-    /// The folder `name` means, case and accents ignored, with or without
-    /// « mon », « mes », « le » or « my » in front.
+    /// The folder `name` means, case and accents ignored, with or without a
+    /// leading French or English article (« mon », « ma », « mes », « le »,
+    /// « la », « les », « my », « the »).
     fn named(&self, name: &str) -> Option<&Path> {
         let lowered = fold(name);
-        let bare = ["mon ", "ma ", "mes ", "le ", "les ", "my ", "the "]
-            .iter()
-            .find_map(|article| lowered.strip_prefix(*article))
-            .unwrap_or(lowered.as_str());
+        let bare = strip_article(&lowered);
         let folder = match bare {
             "~" | "home" | "home folder" | "dossier personnel" | "personnel" => &self.home,
             "bureau" | "desktop" => &self.desktop,
@@ -55,6 +53,19 @@ impl KnownFolders {
         };
         folder.as_deref()
     }
+}
+
+/// Leading French and English articles stripped before matching a usual
+/// folder or USB key name.
+const LEADING_ARTICLES: [&str; 8] = ["mon ", "ma ", "mes ", "le ", "la ", "les ", "my ", "the "];
+
+/// `name` with one leading article from [`LEADING_ARTICLES`] stripped if
+/// present.
+fn strip_article(name: &str) -> &str {
+    LEADING_ARTICLES
+        .iter()
+        .find_map(|article| name.strip_prefix(*article))
+        .unwrap_or(name)
 }
 
 /// `name` in lower case, the accents of French taken off, spaces trimmed.
@@ -112,10 +123,7 @@ pub(crate) fn usb_key(
     let text = text.trim().trim_matches(is_quote).trim();
     let (head, rest) = text.split_once(['/', '\\']).unwrap_or((text, ""));
     let lowered = fold(head);
-    let bare = ["ma ", "mon ", "la ", "le ", "my ", "the "]
-        .iter()
-        .find_map(|article| lowered.strip_prefix(*article))
-        .unwrap_or(lowered.as_str());
+    let bare = strip_article(&lowered);
     if !matches!(
         bare,
         "cle usb" | "cle" | "usb" | "cles usb" | "usb key" | "usb drive" | "usb stick"
@@ -211,7 +219,9 @@ mod tests {
             ("mes documents", &folders.documents),
             ("images", &folders.pictures),
             ("musique", &folders.music),
+            ("la musique", &folders.music),
             ("vidéos", &folders.videos),
+            ("la vidéo", &folders.videos),
             ("dossier personnel", &folders.home),
             ("~", &folders.home),
             ("« bureau »", &folders.desktop),
@@ -232,6 +242,10 @@ mod tests {
         assert_eq!(
             spelled("documents/notes/a.txt", || folders.clone()),
             root.join("Documents").join("notes").join("a.txt")
+        );
+        assert_eq!(
+            spelled("la musique/liste.txt", || folders.clone()),
+            root.join("Music").join("liste.txt")
         );
         assert_eq!(
             spelled("~\\Music\\", || folders.clone()),

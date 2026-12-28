@@ -41,9 +41,10 @@ is drawn by the orb's page, which already has the one command that reaches the c
      corner stays.
 2. **The items are the tray icon's** (JAR-186) and Jarvis's voice, cut or restored
    (JAR-460), and each is a protocol command:
-   - « Ouvrir en plein écran » and « Réglages » send `hud.show` (`fullscreen`,
+   - « Ouvrir Jarvis » and « Réglages » send `hud.show` (`fullscreen`,
      `settings`), which the core publishes as `ui.show`; the main window follows it
-     and comes back, as it does from the tray.
+     and comes back according to the display settings
+     ([ADR-0136](ADR-0136-display-settings.md)), as it does from the tray.
    - The listening item follows `listen.state`: `listen.pause` in a conversation,
      `listen.wake` while paused or at rest (« Reprendre l'écoute », « Écouter »), as
      the tray's item does.

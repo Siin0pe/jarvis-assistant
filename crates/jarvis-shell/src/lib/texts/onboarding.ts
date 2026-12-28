@@ -187,7 +187,7 @@ export const onboardingTexts = {
     notGguf: (file: string) => `${file} n'est pas un fichier de modèle : choisis-en un autre.`,
     /** The file cannot be read, or its path is not one Jarvis accepts. */
     unreadable: "Jarvis n'a pas pu lire ce fichier : choisis-en un autre.",
-    /** `profile.list` could not be read (its reason is in the log). */
+    /** `profile.list` could not be read (the log has the refusal's code). */
     failed: "Jarvis n'a pas pu lire les modèles.",
     retry: "Réessayer",
     /** `profile.add` while the core checks the file. */
@@ -220,7 +220,7 @@ export const onboardingTexts = {
     noVoice: "Aucune voix pour cette langue.",
     /** `voice.list` while it is read. */
     loading: "Lecture des voix…",
-    /** `voice.list` could not be read (its reason is in the log). */
+    /** `voice.list` could not be read (the log has the refusal's code). */
     failed: "Jarvis n'a pas pu lire les voix.",
     retry: "Réessayer",
   },

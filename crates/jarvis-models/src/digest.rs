@@ -14,6 +14,13 @@ use std::str::FromStr;
 use serde::{Deserialize, Serialize};
 #[cfg(feature = "download")]
 use sha2::{Digest as _, Sha256};
+#[cfg(feature = "download")]
+use tokio_util::sync::CancellationToken;
+
+/// The block hashed, read and written at a time, as the download's disk side
+/// uses (1 MiB): a cancel is seen at the next one.
+#[cfg(feature = "download")]
+pub(crate) const BLOCK_BYTES: usize = 1024 * 1024;
 
 /// A SHA-256 digest, written as 64 lowercase hexadecimal digits.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -42,12 +49,34 @@ impl Sha256Digest {
 }
 
 /// Hashes the first `len` bytes of the file at `path` (fewer if it is
-/// shorter). Blocking: call it off the async runtime.
+/// shorter), or gives `None` once `cancel` fires. Blocking: call it off the
+/// async runtime.
 #[cfg(feature = "download")]
-pub(crate) fn hash_prefix(path: &Path, len: u64) -> io::Result<Sha256> {
+pub(crate) fn hash_prefix(
+    path: &Path,
+    len: u64,
+    cancel: &CancellationToken,
+) -> io::Result<Option<Sha256>> {
+    hash(&mut File::open(path)?.take(len), cancel)
+}
+
+/// Hashes what `reader` gives, a block at a time, or gives `None` once
+/// `cancel` fires.
+#[cfg(feature = "download")]
+fn hash(reader: &mut impl io::Read, cancel: &CancellationToken) -> io::Result<Option<Sha256>> {
     let mut hasher = Sha256::new();
-    io::copy(&mut File::open(path)?.take(len), &mut hasher)?;
-    Ok(hasher)
+    let mut buffer = vec![0_u8; BLOCK_BYTES];
+    loop {
+        if cancel.is_cancelled() {
+            return Ok(None);
+        }
+        match reader.read(&mut buffer) {
+            Ok(0) => return Ok(Some(hasher)),
+            Ok(read) => hasher.update(&buffer[..read]),
+            Err(err) if err.kind() == io::ErrorKind::Interrupted => {}
+            Err(err) => return Err(err),
+        }
+    }
 }
 
 impl From<[u8; 32]> for Sha256Digest {
@@ -100,6 +129,8 @@ impl fmt::Debug for Sha256Digest {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(feature = "download")]
+    use super::{BLOCK_BYTES, CancellationToken, hash, io};
     use super::{BadDigest, Sha256Digest};
 
     const DIGEST: &str = "9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6";
@@ -126,5 +157,29 @@ mod tests {
                 "{text:?} accepted"
             );
         }
+    }
+
+    #[cfg(feature = "download")]
+    #[test]
+    fn a_cancelled_hash_stops_at_the_block_being_read() {
+        /// Cancels as it is read, and counts the reads.
+        struct Cancelling(CancellationToken, usize);
+        impl io::Read for Cancelling {
+            fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
+                self.0.cancel();
+                self.1 += 1;
+                // Ends at the third read, so a hash that ignores the cancel fails.
+                Ok(if self.1 < 3 {
+                    buffer.len().min(BLOCK_BYTES)
+                } else {
+                    0
+                })
+            }
+        }
+
+        let cancel = CancellationToken::new();
+        let mut reader = Cancelling(cancel.clone(), 0);
+        assert!(hash(&mut reader, &cancel).unwrap().is_none());
+        assert_eq!(reader.1, 1, "one block read");
     }
 }

@@ -30,12 +30,13 @@ pub trait ToolExecutor: Send + Sync {
     /// The tools of the enabled plugins.
     async fn tools(&self) -> Vec<RegisteredTool>;
 
-    /// Runs one call, allowed by the gate, and returns its result. When
-    /// `cancel` fires the executor stops the call (MCP
-    /// `notifications/cancelled`). The loop also stops waiting after 30 s.
+    /// Runs one call, allowed by the gate, with the turn's language, and
+    /// returns its result. When `cancel` fires the executor stops the call
+    /// (MCP `notifications/cancelled`). The loop also stops waiting after 30 s.
     async fn call(
         &self,
         turn_id: &TurnId,
+        lang: Lang,
         call: &ToolCall,
         cancel: CancellationToken,
     ) -> ToolResult;

@@ -111,14 +111,14 @@ describe("the orb's menu", () => {
     const menu = find(root, '[role="menu"]');
     expect(menu.getAttribute("aria-label")).toBe("Menu de Jarvis");
     expect(items(root).map((each) => each.textContent?.trim())).toEqual([
-      "Ouvrir en plein écran",
+      "Ouvrir Jarvis",
       "Écouter",
       "Arrêter la voix",
       "Réglages",
       "Quitter Jarvis",
     ]);
     // A context menu opens on its first item.
-    expect(document.activeElement).toBe(item(root, "Ouvrir en plein écran"));
+    expect(document.activeElement).toBe(item(root, "Ouvrir Jarvis"));
   });
 
   it("opens from the Menu key and Shift+F10", () => {
@@ -137,14 +137,14 @@ describe("the orb's menu", () => {
     press("ArrowDown");
     expect(document.activeElement).toBe(item(root, "Écouter"));
     press("ArrowUp");
-    expect(document.activeElement).toBe(item(root, "Ouvrir en plein écran"));
+    expect(document.activeElement).toBe(item(root, "Ouvrir Jarvis"));
     press("End");
     expect(document.activeElement).toBe(item(root, "Quitter Jarvis"));
     press("ArrowDown");
-    expect(document.activeElement).toBe(item(root, "Ouvrir en plein écran"));
+    expect(document.activeElement).toBe(item(root, "Ouvrir Jarvis"));
     press("End");
     press("Home");
-    expect(document.activeElement).toBe(item(root, "Ouvrir en plein écran"));
+    expect(document.activeElement).toBe(item(root, "Ouvrir Jarvis"));
     press("ArrowUp");
     expect(document.activeElement).toBe(item(root, "Quitter Jarvis"));
 
@@ -164,7 +164,7 @@ describe("the orb's menu", () => {
     const { send, sent } = fakeSend();
     const root = render(OrbWindow, { store: storeWith("idle"), send, onopen: () => {} });
     rightClick(root);
-    item(root, "Ouvrir en plein écran").click();
+    item(root, "Ouvrir Jarvis").click();
     await vi.waitFor(() => expect(sent).toEqual([{ type: "hud.show", screen: "fullscreen", page: null }]));
     await closed(root);
   });
