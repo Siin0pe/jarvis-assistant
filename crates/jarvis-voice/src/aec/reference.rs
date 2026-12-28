@@ -51,8 +51,9 @@ impl EchoReference {
     /// Jarvis speaks (barge-in needs it), so the buffer has to hold the
     /// longest sentence handed to the output at once: the end of a longer
     /// one is dropped and logged, and the canceller goes to rest a tail
-    /// later while that end still sounds. It holds one sample at least; a
-    /// buffer the memory cannot hold aborts, as any allocation that fails.
+    /// later while that end still sounds. It holds one sample at least, and
+    /// a duration too large to count in samples gives that one; a buffer the
+    /// memory cannot hold panics or aborts, as any allocation that fails.
     #[must_use]
     pub fn new(buffer: Duration) -> (Self, ReferenceReader) {
         let capacity = samples_in(buffer, SAMPLE_RATE).unwrap_or_default().max(1);

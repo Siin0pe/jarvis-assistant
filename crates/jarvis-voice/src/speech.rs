@@ -21,8 +21,8 @@ pub struct SpeechDetectorSettings {
     pub history: Duration,
     /// Audio before the frame where the [`Vad`] noticed speech that belongs
     /// to the utterance: the model notices speech only after its shortest
-    /// speech, and a sentence's first sound is quiet. At most
-    /// [`history`](Self::history).
+    /// speech, and a sentence's first sound is quiet. Cut to what
+    /// [`history`](Self::history) holds.
     pub pre_speech: Duration,
 }
 
