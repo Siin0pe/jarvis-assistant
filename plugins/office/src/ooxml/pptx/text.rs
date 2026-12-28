@@ -6,42 +6,8 @@ use jarvis_ooxml::xml::{Element, Node};
 /// The text of a shape, a group or a table, a line per paragraph; `None` when
 /// it cannot hold any.
 pub(super) fn text_of(shape: &Element) -> Option<String> {
-    let mut paragraphs = Vec::new();
-    collect(shape, &mut paragraphs);
+    let paragraphs = jarvis_ooxml::pptx::paragraphs(shape);
     (!paragraphs.is_empty()).then(|| paragraphs.join("\n"))
-}
-
-fn collect(element: &Element, paragraphs: &mut Vec<String>) {
-    match element.local_name() {
-        // The same shape again, for a program that cannot draw the first.
-        "Fallback" => {}
-        "p" => paragraphs.push(paragraph_text(element)),
-        _ => {
-            for child in element.elements() {
-                collect(child, paragraphs);
-            }
-        }
-    }
-}
-
-fn paragraph_text(paragraph: &Element) -> String {
-    let mut text = String::new();
-    for part in paragraph.elements() {
-        match part.local_name() {
-            // A field is a text the program keeps, such as the slide's number.
-            "r" | "fld" => text.push_str(&run_text(part)),
-            "br" => text.push('\n'),
-            _ => {}
-        }
-    }
-    text
-}
-
-fn run_text(run: &Element) -> String {
-    run.elements()
-        .filter(|element| element.local_name() == "t")
-        .map(Element::text)
-        .collect()
 }
 
 /// Replaces every occurrence of `find` in every paragraph under `element`, a
@@ -76,6 +42,13 @@ fn replace_in_paragraph(paragraph: &mut Element, find: &str, replace: &str) -> u
     changed += replace_in_runs(&mut group, find, replace, &mut kept);
     paragraph.children = kept;
     changed
+}
+
+fn run_text(run: &Element) -> String {
+    run.elements()
+        .filter(|element| element.local_name() == "t")
+        .map(Element::text)
+        .collect()
 }
 
 /// Replaces in runs that follow each other, and moves them to `out`.
