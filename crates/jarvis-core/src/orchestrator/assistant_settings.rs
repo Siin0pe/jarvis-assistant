@@ -20,6 +20,7 @@ use super::Orchestrator;
 use super::profile_switch::Asked;
 use super::running::Slot;
 use crate::events::Delivery;
+use crate::messages;
 use crate::settings_tool::{
     Change, DISPLAY_MODE, MINIMAL_VIEW, NewValue, SETTINGS, Setting, SettingsControl, SettingsLink,
     ShortcutKeys, Target, with_core, wording,
@@ -475,26 +476,12 @@ fn changed(lang: Lang, setting: &Setting, before: &Value, after: &Value) -> Stri
         wording::said(lang, setting, after),
     );
     let name = wording::name(lang, setting);
-    match lang {
-        Lang::Fr => {
-            let from = wording::from(&before);
-            format!(
-                "J'ai passé le réglage {name} {from} à {after}. Pour revenir en arrière, \
-                 demande-moi de remettre « {before} », ou passe par les Réglages."
-            )
-        }
-        Lang::En => format!(
-            "I changed the {name} from {before} to {after}. To undo it, \
-             ask me to put \"{before}\" back, or use the settings screen."
-        ),
-    }
+    let from = wording::from(lang, &before);
+    messages::setting_changed_notice(lang, &name, &from, &before, &after)
 }
 
 fn profile_refused(lang: Lang) -> String {
-    match lang {
-        Lang::Fr => "Je n'ai pas pu changer de modèle.".to_owned(),
-        Lang::En => "I could not switch the model.".to_owned(),
-    }
+    messages::model_switch_refused(lang)
 }
 
 #[cfg(test)]

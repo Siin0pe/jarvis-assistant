@@ -10,6 +10,7 @@ use jarvis_protocol::{
 
 use super::assess::brief;
 use super::{named_card, sending_card};
+use crate::messages;
 use crate::{account_tool, connections_tool, settings_tool};
 
 /// The receipt of `call`, which ended as `outcome`, in `lang`: what was done,
@@ -74,18 +75,12 @@ pub(super) fn receipt(
 
 /// `done`, what was done with a mail, and who got it.
 fn sent(done: &str, to: &str, lang: Lang) -> String {
-    match lang {
-        Lang::Fr => format!("{done} à {to}"),
-        Lang::En => format!("{done} to {to}"),
-    }
+    messages::receipt_sent(lang, done, to)
 }
 
 /// `step`, once done, for a call with no receipt of its own.
 fn finished(step: &str, lang: Lang) -> String {
-    match lang {
-        Lang::Fr => format!("Fait : {step}"),
-        Lang::En => format!("Done: {step}"),
-    }
+    messages::receipt_done(lang, step)
 }
 
 /// The step as its card names it, a file by its name, else the tool's label,
@@ -116,12 +111,10 @@ fn step(call: &ToolCall, rules: &ToolRules, name: Option<&str>, lang: Lang) -> S
     {
         return summary.clone();
     }
-    match (&rules.label, lang) {
-        (Some(label), _) => labelled(label, lang).to_owned(),
-        (None, Lang::Fr) if online => "Une action en ligne".to_owned(),
-        (None, Lang::En) if online => "An action online".to_owned(),
-        (None, Lang::Fr) => "Une action".to_owned(),
-        (None, Lang::En) => "An action".to_owned(),
+    match &rules.label {
+        Some(label) => labelled(label, lang).to_owned(),
+        None if online => messages::action_online(lang),
+        None => messages::action_unknown(lang),
     }
 }
 

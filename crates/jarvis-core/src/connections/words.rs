@@ -7,15 +7,17 @@
 //! None of it reaches a permission (`policy.rs`).
 
 use jarvis_protocol::connection::{docs, sheets, slides};
-use jarvis_protocol::{CatalogueId, Localized, ToolLabel, ToolSpec};
+use jarvis_protocol::{CatalogueId, Lang, Localized, ToolLabel, ToolSpec};
 
-/// A tool that changes something, its words in English then in French.
+use crate::messages;
+
+/// A tool that changes something, and its words in the reader's language.
 struct Change {
     tool: &'static str,
     /// The step, before it runs and when it did not succeed.
-    step: (&'static str, &'static str),
+    step: fn(Lang) -> String,
     /// What was done.
-    done: (&'static str, &'static str),
+    done: fn(Lang) -> String,
 }
 
 /// Google Agenda's lookups.
@@ -31,23 +33,23 @@ const AGENDA_LOOKUPS: [&str; 5] = [
 const AGENDA: [Change; 4] = [
     Change {
         tool: "create_event",
-        step: ("Create an event", "Créer un événement"),
-        done: ("Event created", "Événement créé"),
+        step: messages::calendar_create_event_step,
+        done: messages::calendar_create_event_done,
     },
     Change {
         tool: "update_event",
-        step: ("Change an event", "Modifier un événement"),
-        done: ("Event changed", "Événement modifié"),
+        step: messages::calendar_update_event_step,
+        done: messages::calendar_update_event_done,
     },
     Change {
         tool: "delete_event",
-        step: ("Delete an event", "Supprimer un événement"),
-        done: ("Event deleted", "Événement supprimé"),
+        step: messages::calendar_delete_event_step,
+        done: messages::calendar_delete_event_done,
     },
     Change {
         tool: "respond_to_event",
-        step: ("Answer an invitation", "Répondre à une invitation"),
-        done: ("Invitation answered", "Réponse à l'invitation envoyée"),
+        step: messages::calendar_respond_to_event_step,
+        done: messages::calendar_respond_to_event_done,
     },
 ];
 
@@ -66,150 +68,108 @@ const GMAIL_LOOKUPS: [&str; 7] = [
 const GMAIL: [Change; 21] = [
     Change {
         tool: "create_draft",
-        step: ("Create a draft", "Créer un brouillon"),
-        done: ("Draft created", "Brouillon créé"),
+        step: messages::gmail_create_draft_step,
+        done: messages::gmail_create_draft_done,
     },
     Change {
         tool: "update_draft",
-        step: ("Change a draft", "Modifier un brouillon"),
-        done: ("Draft changed", "Brouillon modifié"),
+        step: messages::gmail_update_draft_step,
+        done: messages::gmail_update_draft_done,
     },
     Change {
         tool: "send_message",
-        step: ("Send an email", "Envoyer un mail"),
-        done: ("Email sent", "Mail envoyé"),
+        step: messages::gmail_send_message_step,
+        done: messages::gmail_send_message_done,
     },
     Change {
         tool: "reply",
-        step: ("Answer an email", "Répondre à un mail"),
-        done: ("Answer sent", "Réponse envoyée"),
+        step: messages::gmail_reply_step,
+        done: messages::gmail_reply_done,
     },
     Change {
         tool: "forward",
-        step: ("Forward an email", "Transférer un mail"),
-        done: ("Email forwarded", "Mail transféré"),
+        step: messages::gmail_forward_step,
+        done: messages::gmail_forward_done,
     },
     Change {
         tool: "create_label",
-        step: ("Create a label", "Créer un libellé"),
-        done: ("Label created", "Libellé créé"),
+        step: messages::gmail_create_label_step,
+        done: messages::gmail_create_label_done,
     },
     Change {
         tool: "update_label",
-        step: ("Change a label", "Modifier un libellé"),
-        done: ("Label changed", "Libellé modifié"),
+        step: messages::gmail_update_label_step,
+        done: messages::gmail_update_label_done,
     },
     Change {
         tool: "create_filter",
-        step: ("Create an email filter", "Créer un filtre de mails"),
-        done: ("Email filter created", "Filtre de mails créé"),
+        step: messages::gmail_create_filter_step,
+        done: messages::gmail_create_filter_done,
     },
     Change {
         tool: "update_message_labels",
-        step: ("Change an email's labels", "Changer les libellés d'un mail"),
-        done: ("Email labels changed", "Libellés du mail changés"),
+        step: messages::gmail_update_message_labels_step,
+        done: messages::gmail_update_message_labels_done,
     },
     Change {
         tool: "label_message",
-        step: ("Label an email", "Ajouter un libellé à un mail"),
-        done: ("Email labelled", "Libellé ajouté au mail"),
+        step: messages::gmail_label_message_step,
+        done: messages::gmail_label_message_done,
     },
     Change {
         tool: "label_thread",
-        step: (
-            "Label a conversation",
-            "Ajouter un libellé à une conversation",
-        ),
-        done: ("Conversation labelled", "Libellé ajouté à la conversation"),
+        step: messages::gmail_label_thread_step,
+        done: messages::gmail_label_thread_done,
     },
     Change {
         tool: "unlabel_message",
-        step: (
-            "Remove a label from an email",
-            "Retirer un libellé d'un mail",
-        ),
-        done: ("Label removed from the email", "Libellé retiré du mail"),
+        step: messages::gmail_unlabel_message_step,
+        done: messages::gmail_unlabel_message_done,
     },
     Change {
         tool: "unlabel_thread",
-        step: (
-            "Remove a label from a conversation",
-            "Retirer un libellé d'une conversation",
-        ),
-        done: (
-            "Label removed from the conversation",
-            "Libellé retiré de la conversation",
-        ),
+        step: messages::gmail_unlabel_thread_step,
+        done: messages::gmail_unlabel_thread_done,
     },
     Change {
         tool: "mark_message_spam",
-        step: ("Mark an email as spam", "Signaler un mail comme spam"),
-        done: ("Email marked as spam", "Mail signalé comme spam"),
+        step: messages::gmail_mark_message_spam_step,
+        done: messages::gmail_mark_message_spam_done,
     },
     Change {
         tool: "mark_thread_spam",
-        step: (
-            "Mark a conversation as spam",
-            "Signaler une conversation comme spam",
-        ),
-        done: (
-            "Conversation marked as spam",
-            "Conversation signalée comme spam",
-        ),
+        step: messages::gmail_mark_thread_spam_step,
+        done: messages::gmail_mark_thread_spam_done,
     },
     Change {
         tool: "unmark_message_spam",
-        step: ("Take an email out of spam", "Sortir un mail des spams"),
-        done: ("Email taken out of spam", "Mail sorti des spams"),
+        step: messages::gmail_unmark_message_spam_step,
+        done: messages::gmail_unmark_message_spam_done,
     },
     Change {
         tool: "unmark_thread_spam",
-        step: (
-            "Take a conversation out of spam",
-            "Sortir une conversation des spams",
-        ),
-        done: (
-            "Conversation taken out of spam",
-            "Conversation sortie des spams",
-        ),
+        step: messages::gmail_unmark_thread_spam_step,
+        done: messages::gmail_unmark_thread_spam_done,
     },
     Change {
         tool: "trash_message",
-        step: (
-            "Move an email to the trash",
-            "Mettre un mail à la corbeille",
-        ),
-        done: ("Email moved to the trash", "Mail mis à la corbeille"),
+        step: messages::gmail_trash_message_step,
+        done: messages::gmail_trash_message_done,
     },
     Change {
         tool: "trash_thread",
-        step: (
-            "Move a conversation to the trash",
-            "Mettre une conversation à la corbeille",
-        ),
-        done: (
-            "Conversation moved to the trash",
-            "Conversation mise à la corbeille",
-        ),
+        step: messages::gmail_trash_thread_step,
+        done: messages::gmail_trash_thread_done,
     },
     Change {
         tool: "untrash_message",
-        step: (
-            "Take an email out of the trash",
-            "Sortir un mail de la corbeille",
-        ),
-        done: ("Email taken out of the trash", "Mail sorti de la corbeille"),
+        step: messages::gmail_untrash_message_step,
+        done: messages::gmail_untrash_message_done,
     },
     Change {
         tool: "untrash_thread",
-        step: (
-            "Take a conversation out of the trash",
-            "Sortir une conversation de la corbeille",
-        ),
-        done: (
-            "Conversation taken out of the trash",
-            "Conversation sortie de la corbeille",
-        ),
+        step: messages::gmail_untrash_thread_step,
+        done: messages::gmail_untrash_thread_done,
     },
 ];
 
@@ -225,31 +185,28 @@ const DRIVE_LOOKUPS: [&str; 4] = [
 const DRIVE: [Change; 5] = [
     Change {
         tool: "create_file",
-        step: ("Create a file", "Créer un fichier"),
-        done: ("File created", "Fichier créé"),
+        step: messages::drive_create_file_step,
+        done: messages::drive_create_file_done,
     },
     Change {
         tool: "copy_file",
-        step: ("Copy a file", "Copier un fichier"),
-        done: ("File copied", "Fichier copié"),
+        step: messages::drive_copy_file_step,
+        done: messages::drive_copy_file_done,
     },
     Change {
         tool: "update_file",
-        step: ("Change a file", "Modifier un fichier"),
-        done: ("File changed", "Fichier modifié"),
+        step: messages::drive_update_file_step,
+        done: messages::drive_update_file_done,
     },
     Change {
         tool: "share_file",
-        step: ("Share a file", "Partager un fichier"),
-        done: ("File shared", "Fichier partagé"),
+        step: messages::drive_share_file_step,
+        done: messages::drive_share_file_done,
     },
     Change {
         tool: "trash_file",
-        step: (
-            "Move a file to the trash",
-            "Mettre un fichier à la corbeille",
-        ),
-        done: ("File moved to the trash", "Fichier mis à la corbeille"),
+        step: messages::drive_trash_file_step,
+        done: messages::drive_trash_file_done,
     },
 ];
 
@@ -260,44 +217,23 @@ const SHEETS_LOOKUPS: [&str; 2] = [sheets::GET_SPREADSHEET, "get_values"];
 const SHEETS: [Change; 4] = [
     Change {
         tool: sheets::APPEND_VALUES,
-        step: (
-            "Add rows to a spreadsheet",
-            "Ajouter des lignes à un tableau",
-        ),
-        done: (
-            "Rows added to the spreadsheet",
-            "Lignes ajoutées au tableau",
-        ),
+        step: messages::sheets_append_values_step,
+        done: messages::sheets_append_values_done,
     },
     Change {
         tool: sheets::UPDATE_VALUES,
-        step: ("Write in a spreadsheet", "Écrire dans un tableau"),
-        done: (
-            "Cells written in the spreadsheet",
-            "Cases écrites dans le tableau",
-        ),
+        step: messages::sheets_update_values_step,
+        done: messages::sheets_update_values_done,
     },
     Change {
         tool: sheets::UPDATE_FORMULAS,
-        step: (
-            "Write formulas in a spreadsheet",
-            "Écrire des formules dans un tableau",
-        ),
-        done: (
-            "Formulas written in the spreadsheet",
-            "Formules écrites dans le tableau",
-        ),
+        step: messages::sheets_update_formulas_step,
+        done: messages::sheets_update_formulas_done,
     },
     Change {
         tool: sheets::BATCH_CLEAR_VALUES,
-        step: (
-            "Empty cells of a spreadsheet",
-            "Vider des cases d'un tableau",
-        ),
-        done: (
-            "Cells of the spreadsheet emptied",
-            "Cases du tableau vidées",
-        ),
+        step: messages::sheets_batch_clear_values_step,
+        done: messages::sheets_batch_clear_values_done,
     },
 ];
 
@@ -308,20 +244,14 @@ const DOCS_LOOKUPS: [&str; 1] = [docs::READ_DOC];
 const DOCS: [Change; 2] = [
     Change {
         tool: docs::APPEND_TO_DOC,
-        step: ("Add text to a document", "Ajouter du texte à un document"),
-        done: ("Text added to the document", "Texte ajouté au document"),
+        step: messages::docs_append_to_doc_step,
+        done: messages::docs_append_to_doc_done,
     },
     // The server succeeds even when it finds nothing to replace.
     Change {
         tool: docs::REPLACE_IN_DOC,
-        step: (
-            "Replace text in a document",
-            "Remplacer du texte dans un document",
-        ),
-        done: (
-            "Replacement run in the document",
-            "Remplacement effectué dans le document",
-        ),
+        step: messages::docs_replace_in_doc_step,
+        done: messages::docs_replace_in_doc_done,
     },
 ];
 
@@ -332,26 +262,14 @@ const SLIDES_LOOKUPS: [&str; 2] = [slides::READ_PRESENTATION, slides::READ_SLIDE
 const SLIDES: [Change; 2] = [
     Change {
         tool: slides::ADD_SLIDE,
-        step: (
-            "Add a slide to a presentation",
-            "Ajouter une diapo à une présentation",
-        ),
-        done: (
-            "Slide added to the presentation",
-            "Diapo ajoutée à la présentation",
-        ),
+        step: messages::slides_add_slide_step,
+        done: messages::slides_add_slide_done,
     },
     // As for Google Docs, a success may have replaced nothing.
     Change {
         tool: slides::REPLACE_IN_SLIDES,
-        step: (
-            "Replace text in a presentation",
-            "Remplacer du texte dans une présentation",
-        ),
-        done: (
-            "Replacement run in the presentation",
-            "Remplacement effectué dans la présentation",
-        ),
+        step: messages::slides_replace_in_slides_step,
+        done: messages::slides_replace_in_slides_done,
     },
 ];
 
@@ -403,22 +321,18 @@ pub(super) fn of(server: Option<CatalogueId>, tool: &str) -> Words {
     let Some(change) = changes.iter().find(|change| change.tool == tool) else {
         return Words {
             label: None,
-            receipt: Some(Localized::en_fr(
-                "Done: An action online",
-                "Fait : Une action en ligne",
-            )),
+            receipt: Some(messages::localized(messages::online_action_done)),
         };
     };
     Words {
-        label: Some(ToolLabel::en_fr(change.step.0, change.step.1)),
-        receipt: Some(Localized::en_fr(change.done.0, change.done.1)),
+        label: Some(messages::label(change.step)),
+        receipt: Some(messages::localized(change.done)),
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use jarvis_protocol::Lang;
 
     fn receipt(server: Option<CatalogueId>, tool: &str) -> Option<String> {
         of(server, tool)
@@ -511,8 +425,10 @@ mod tests {
             .chain(&DOCS)
             .chain(&SLIDES)
         {
-            for said in [change.step.0, change.step.1, change.done.0, change.done.1] {
-                assert!(!said.is_empty() && !said.contains('_'), "{}", change.tool);
+            for said in Lang::ALL.map(|lang| [(change.step)(lang), (change.done)(lang)]) {
+                for said in said {
+                    assert!(!said.is_empty() && !said.contains('_'), "{}", change.tool);
+                }
             }
         }
     }

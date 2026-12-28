@@ -6,6 +6,7 @@ use jarvis_protocol::{CommandError, Lang, TurnId};
 use uuid::Uuid;
 
 use super::confirmation::Confirmation;
+use crate::messages;
 
 /// The start of the id a voice test's speech is spoken under. No turn's id
 /// has it, so a test's `tts.started` and `tts.ended` are told from an
@@ -37,7 +38,7 @@ pub(super) enum Refusal {
 impl Refusal {
     /// The error, its reason in `lang`.
     pub(super) fn error(self, lang: Lang) -> CommandError {
-        let reason = self.text(lang).to_owned();
+        let reason = self.text(lang);
         match self {
             Self::StillAnswering => CommandError::InvalidArgument { reason },
             Self::CannotSpeak | Self::Unreadable => CommandError::VoiceUnavailable { reason },
@@ -45,13 +46,11 @@ impl Refusal {
     }
 
     /// The reason, for the user.
-    fn text(self, lang: Lang) -> &'static str {
-        match (self, lang) {
-            (Self::StillAnswering, lang) => Confirmation::StillAnswering.text(lang),
-            (Self::CannotSpeak, Lang::Fr) => "Cette voix ne peut pas parler pour l'instant.",
-            (Self::CannotSpeak, Lang::En) => "This voice cannot speak right now.",
-            (Self::Unreadable, Lang::Fr) => "Les voix installées ne peuvent pas être lues.",
-            (Self::Unreadable, Lang::En) => "The installed voices cannot be read.",
+    fn text(self, lang: Lang) -> String {
+        match self {
+            Self::StillAnswering => Confirmation::StillAnswering.text(lang),
+            Self::CannotSpeak => messages::voice_cannot_speak(lang),
+            Self::Unreadable => messages::voices_unreadable(lang),
         }
     }
 }

@@ -16,6 +16,7 @@
 
 use std::sync::{Arc, OnceLock, Weak};
 
+use crate::messages;
 use async_trait::async_trait;
 use jarvis_protocol::{
     CORE_PLUGIN, CatalogueId, ConnectionState, ConnectionText, ConnectionUrl, CoreToolName,
@@ -70,16 +71,7 @@ impl Proposed {
     /// value.
     pub(crate) fn card(&self, lang: Lang) -> String {
         let host = &self.name;
-        match lang {
-            Lang::Fr => format!(
-                "Ajouter la connexion {host}. Elle pourra lire et modifier ce à quoi ton compte \
-                 lui donne accès."
-            ),
-            Lang::En => format!(
-                "Add the {host} connection. It can read and change what your account gives it \
-                 access to."
-            ),
-        }
+        messages::connection_card(lang, host.as_str())
     }
 }
 
@@ -91,11 +83,10 @@ pub(crate) fn receipt(call: &ToolCall, done: bool, lang: Lang) -> Option<String>
         return None;
     }
     let host = Proposed::read(&call.arguments).ok()?.name;
-    Some(match (done, lang) {
-        (true, Lang::Fr) => format!("Connexion ajoutée : {host}"),
-        (true, Lang::En) => format!("Connection added: {host}"),
-        (false, Lang::Fr) => format!("Ajouter la connexion {host}"),
-        (false, Lang::En) => format!("Add the {host} connection"),
+    Some(if done {
+        messages::connection_added(lang, host.as_str())
+    } else {
+        messages::connection_add(lang, host.as_str())
     })
 }
 

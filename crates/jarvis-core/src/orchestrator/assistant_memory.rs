@@ -12,6 +12,7 @@ use jarvis_protocol::{Lang, NoticeLevel};
 use super::Orchestrator;
 use crate::events::Delivery;
 use crate::memory_tool::{MemoryControl, MemoryLink};
+use crate::messages;
 
 impl Orchestrator {
     /// Answers the `memory.remember` of the loop that holds `link`.
@@ -47,10 +48,7 @@ impl MemoryControl for Orchestrator {
 
 /// What the HUD says of a preference just remembered, and where to erase it.
 fn remembered(lang: Lang, text: &str) -> String {
-    match lang {
-        Lang::Fr => format!("C'est noté : {text}. Pour l'oublier, ouvre « Écoute et mémoire »."),
-        Lang::En => format!("Noted: {text}. To forget it, open the memory settings."),
-    }
+    messages::preference_noted(lang, text)
 }
 
 #[cfg(test)]

@@ -7,6 +7,7 @@ use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
 use super::stop::{Stop, emit};
+use crate::messages;
 use crate::quiet_tool::{self, Quiet};
 
 /// Says the model's answer was cut by its length limit, in the
@@ -19,11 +20,8 @@ pub(super) async fn say_cut(
 ) -> Result<(), Stop> {
     // The line break ends the cut sentence before the notice in the
     // splitter, so the two are spoken apart.
-    let text = match lang {
-        Lang::Fr => "\nJe m'arrête là, c'était trop long. Demande-moi la suite si tu veux.",
-        Lang::En => "\nI'll stop there, it was too long. Ask me for the rest if you want.",
-    };
-    emit(events, cancel, EngineEvent::TextDelta(text.to_owned())).await
+    let text = format!("\n{}", messages::answer_cut_too_long(lang));
+    emit(events, cancel, EngineEvent::TextDelta(text)).await
 }
 
 /// Says the request does not fit the model's context, in the turn's
@@ -33,11 +31,8 @@ pub(super) async fn say_too_long(
     cancel: &CancellationToken,
     events: &mpsc::Sender<EngineEvent>,
 ) -> Result<(), Stop> {
-    let text = match lang {
-        Lang::Fr => "\nC'est trop long pour moi. Raccourcis ta demande.",
-        Lang::En => "\nThat is too long for me. Make your request shorter.",
-    };
-    emit(events, cancel, EngineEvent::TextDelta(text.to_owned())).await
+    let text = format!("\n{}", messages::request_too_long(lang));
+    emit(events, cancel, EngineEvent::TextDelta(text)).await
 }
 
 /// Says no action was carried out, in the turn's language: the model
@@ -48,14 +43,11 @@ pub(super) async fn say_not_done(
     cancel: &CancellationToken,
     events: &mpsc::Sender<EngineEvent>,
 ) -> Result<(), Stop> {
-    let text = match lang {
-        Lang::Fr => "Je ne l'ai pas encore fait.",
-        Lang::En => "I haven't done it yet.",
-    };
+    let text = messages::not_done_yet(lang);
     let delta = if after_text {
         format!("\n{text}")
     } else {
-        text.to_owned()
+        text
     };
     emit(events, cancel, EngineEvent::TextDelta(delta)).await
 }
@@ -82,11 +74,8 @@ pub(super) async fn say_refused(
     cancel: &CancellationToken,
     events: &mpsc::Sender<EngineEvent>,
 ) -> Result<(), Stop> {
-    let text = match lang {
-        Lang::Fr => "D'accord, je ne le fais pas.",
-        Lang::En => "Okay, I won't do it.",
-    };
-    emit(events, cancel, EngineEvent::TextDelta(text.to_owned())).await
+    let text = messages::declined(lang);
+    emit(events, cancel, EngineEvent::TextDelta(text)).await
 }
 
 /// Ends the turn after an answer cut by its length limit: on the plugins'
@@ -134,7 +123,7 @@ pub(super) async fn end_quietly(
         Quiet::Stop => Err(Stop::Interrupted),
         Quiet::Pause if said => Ok(()),
         Quiet::Pause => {
-            let text = quiet_tool::paused_text(context.turn.lang).to_owned();
+            let text = quiet_tool::paused_text(context.turn.lang);
             emit(events, cancel, EngineEvent::TextDelta(text)).await
         }
     }

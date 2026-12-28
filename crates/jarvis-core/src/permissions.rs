@@ -47,6 +47,7 @@ use tokio::sync::watch;
 use crate::agent::{Reviewed, Verdict};
 use crate::direct_command::StepVerb;
 use crate::events::{Delivery, EventBus};
+use crate::messages;
 use crate::orchestrator::{Cards, SpokenAnswer};
 use assess::Assessed;
 use card::{Answer, OpenCards};
@@ -369,20 +370,15 @@ impl PermissionGate {
         tracing::warn!(%error, "permission settings not saved");
         self.inner.bus.notify(
             NoticeLevel::Warning,
-            not_saved(self.inner.bus.language()).to_owned(),
+            not_saved(self.inner.bus.language()),
             Delivery::Shown,
         );
     }
 }
 
 /// What the user reads when the permission settings could not be saved.
-fn not_saved(lang: Lang) -> &'static str {
-    match lang {
-        Lang::Fr => {
-            "Je n'ai pas pu enregistrer les autorisations : elles valent jusqu'à la fermeture de Jarvis."
-        }
-        Lang::En => "I could not save the permissions: they apply until Jarvis closes.",
-    }
+fn not_saved(lang: Lang) -> String {
+    messages::permissions_not_saved(lang)
 }
 
 impl PermissionGate {

@@ -4,6 +4,9 @@
 //! be taken back is also said in the card's title and Jarvis's sentence, who
 //! gets it on one line. The user reads a mail whole before it leaves.
 
+use std::borrow::Cow;
+
+use crate::messages;
 use jarvis_protocol::{CONNECTION_OWNER_PREFIX, Lang, PermissionReason, PlannedCall, ToolCall};
 use serde_json::{Map, Value};
 
@@ -57,10 +60,7 @@ pub(super) fn recipients_of(call: &ToolCall) -> Option<String> {
 /// What the call does, on one line.
 fn title(tool: &str, arguments: &Map<String, Value>, lang: Lang) -> String {
     // Another service's tool, whose recipient has another name.
-    mail(tool, arguments, lang).unwrap_or_else(|| match lang {
-        Lang::Fr => format!("Utiliser « {tool} » en ligne"),
-        Lang::En => format!("Use “{tool}” online"),
-    })
+    mail(tool, arguments, lang).unwrap_or_else(|| messages::use_tool_online(lang, tool))
 }
 
 /// The recipients, the copies and the hidden copies; `None` without any.
@@ -79,11 +79,10 @@ fn recipients(arguments: &Map<String, Value>) -> Option<String> {
 fn mail(tool: &str, arguments: &Map<String, Value>, lang: Lang) -> Option<String> {
     let to = recipients(arguments)?;
     let forwards = tool.to_lowercase().contains("forward");
-    Some(match (forwards, lang) {
-        (false, Lang::Fr) => format!("Envoyer un mail à {to}"),
-        (false, Lang::En) => format!("Send an email to {to}"),
-        (true, Lang::Fr) => format!("Transférer un mail à {to}"),
-        (true, Lang::En) => format!("Forward an email to {to}"),
+    Some(if forwards {
+        messages::mail_forward(lang, &to)
+    } else {
+        messages::mail_send(lang, &to)
     })
 }
 
@@ -97,7 +96,8 @@ pub(super) fn whole(arguments: &Map<String, Value>, lang: Lang) -> String {
         .filter(|name| !FIRST.contains(name) && !TEXTS.contains(name));
     for name in FIRST.into_iter().chain(rest) {
         if let Some(value) = arguments.get(name) {
-            lines.push(format!("{} : {}", label(name, lang), shown(value)));
+            let (label, value) = (label(name, lang), shown(value));
+            lines.push(messages::field_line(lang, &label, &value));
         }
     }
     for text in TEXTS.iter().filter_map(|&name| arguments.get(name)) {
@@ -108,20 +108,16 @@ pub(super) fn whole(arguments: &Map<String, Value>, lang: Lang) -> String {
 }
 
 /// The name of an argument as the user reads it; a service's own otherwise.
-fn label(name: &str, lang: Lang) -> &str {
-    match (name, lang) {
-        ("to", Lang::Fr) => "À",
-        ("to", Lang::En) => "To",
-        ("cc", Lang::Fr) => "Copie",
-        ("cc", Lang::En) => "Cc",
-        ("bcc", Lang::Fr) => "Copie cachée",
-        ("bcc", Lang::En) => "Bcc",
-        ("subject", Lang::Fr) => "Objet",
-        ("subject", Lang::En) => "Subject",
-        ("reply", Lang::Fr) => "En réponse au mail",
-        ("reply", Lang::En) => "In reply to the mail",
-        _ => name,
-    }
+fn label(name: &str, lang: Lang) -> Cow<'_, str> {
+    let words = match name {
+        "to" => messages::field_to,
+        "cc" => messages::field_cc,
+        "bcc" => messages::field_bcc,
+        "subject" => messages::field_subject,
+        "reply" => messages::field_reply,
+        _ => return Cow::Borrowed(name),
+    };
+    Cow::Owned(words(lang))
 }
 
 /// A value without its JSON quotes; the items of a list after one another.
