@@ -14,6 +14,7 @@ use super::super::ports::RegisteredTool;
 use super::super::prompt::{self, PromptBudget};
 use super::super::skills::{LOAD_SKILL, load_skill_schema};
 use super::deferred::Deferred;
+use super::long_file::Reading;
 use super::opened_earlier::remind;
 use super::parts::Parts;
 use super::retry::Retry;
@@ -130,6 +131,7 @@ pub(super) struct PreparedTurn {
     pub(super) history_turns: Vec<usize>,
     pub(super) request: ChatRequest,
     pub(super) retry: Retry,
+    pub(super) reading: Reading,
 }
 
 /// Builds the turn's offered tool definitions, owner map and deferred
@@ -199,6 +201,7 @@ pub(super) async fn prepare(
         history_turns,
         request,
         retry,
+        reading: Reading::new(context),
     })
 }
 

@@ -100,7 +100,8 @@ pub enum EngineEvent {
     Speed(f32),
     /// A tool call starts, allowed by the gate (`tool_use`).
     ToolUse(ToolCall),
-    /// An allowed call starts whose tool is slow (its manifest's `slow`):
+    /// An allowed call starts whose tool is slow (its manifest's `slow`),
+    /// or gave a long file that the core reads in parts (ADR-0179):
     /// the sentence that says the wait, in the turn's language, said by
     /// the core in place of the spoken wait announcement (ADR-0108).
     ToolSlow {
@@ -118,7 +119,8 @@ pub enum EngineEvent {
     /// `tool.call` goes out, but the turn keeps it, and the history and a
     /// snapshot show it as refused by its result.
     ToolRefused(ToolCall),
-    /// A running tool reports progress (MCP progress notification).
+    /// A running tool reports progress (MCP progress notification), or the
+    /// core the part under way of the long file it gave (ADR-0179).
     ToolProgress {
         /// The running call.
         call_id: ToolCallId,

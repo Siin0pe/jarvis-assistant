@@ -36,6 +36,18 @@ impl PromptBudget {
         }
     }
 
+    /// The most bytes one tool result keeps in the request ([`bound`]).
+    pub(crate) fn result_bytes(self) -> usize {
+        (self.tokens / 2).saturating_mul(BYTES_PER_TOKEN)
+    }
+
+    /// The bytes of a long file read in one request (proposed): a third of the
+    /// budget, 24,000 bytes at 32,768 tokens. Figures alone take up to a token
+    /// for each byte, three times the estimate: such a part still fits.
+    pub(crate) fn part_bytes(self) -> usize {
+        self.tokens.min(PROMPT_TOKENS) / 3 * BYTES_PER_TOKEN
+    }
+
     /// The most images of a turn a request keeps ([`drop_old_images`]).
     pub(crate) fn images_max(self) -> usize {
         (self.tokens / 2 / IMAGE_TOKENS).max(1)

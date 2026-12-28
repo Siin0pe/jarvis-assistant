@@ -48,7 +48,7 @@ pub(super) const FILES_ALONE: &str = "[Jarvis: the user sent these files without
 what the files hold.]";
 
 /// What the user wrote, or [`FILES_ALONE`] for files sent without a word.
-fn attached_request(input: &UserInput) -> &str {
+pub(crate) fn attached_request(input: &UserInput) -> &str {
     let text = input_text(input);
     if text.trim().is_empty() && input.attachments().is_some() {
         FILES_ALONE

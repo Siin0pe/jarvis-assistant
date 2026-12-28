@@ -6,7 +6,7 @@ use async_trait::async_trait;
 
 use crate::error::MailError;
 
-/// The most of one mail read for a thread: `jarvis.files`' read limit.
+/// The most of one mail read for a thread: `jarvis.files`' write limit.
 pub(crate) const MAIL_BYTES: usize = 256 * 1024;
 
 /// A folder of the mailbox.

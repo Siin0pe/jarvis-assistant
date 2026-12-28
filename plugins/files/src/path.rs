@@ -20,11 +20,11 @@ mod other;
 #[cfg(not(windows))]
 use self::other as system;
 
-/// The largest text file read, written, or compared with what replaces it:
-/// 256 KiB, proposed (ADR-0063).
+/// The largest text written, or compared with what replaces it: 256 KiB,
+/// proposed (ADR-0063).
 pub const TEXT_MAX_BYTES: u64 = 256 * 1024;
 
-/// The largest file opened, an image: 8 MiB, proposed (ADR-0126).
+/// The largest file opened, a text or an image: 8 MiB, proposed (ADR-0126).
 pub const READ_MAX_BYTES: u64 = 8 * 1024 * 1024;
 
 /// `text` as a path, refused unless absolute and free of `..`.

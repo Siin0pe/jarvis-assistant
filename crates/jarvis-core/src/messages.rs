@@ -97,6 +97,8 @@ messages! {
     too_many_images() => "too-many-images";
     images_unseen(names: &str) => "images-unseen";
     images_not_opened(names: &str) => "images-not-opened";
+    long_file_reading() => "long-file-reading";
+    long_file_partly_read(name: &str) => "long-file-partly-read";
     update_installing() => "update-installing";
     voice_cannot_speak() => "voice-cannot-speak";
     voices_unreadable() => "voices-unreadable";

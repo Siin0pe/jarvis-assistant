@@ -37,20 +37,6 @@ pub enum FilesError {
         /// The limit, in bytes.
         max: u64,
     },
-    /// Over the limit of what is opened, which depends on what it is.
-    #[error(
-        "{path:?} is too large: {} at most for a text, {} for an image",
-        ByteSize(*text),
-        ByteSize(*image)
-    )]
-    TooLargeToRead {
-        /// The file.
-        path: PathBuf,
-        /// The limit of a text, in bytes.
-        text: u64,
-        /// The limit of an image, in bytes.
-        image: u64,
-    },
     /// An image of a kind the model is not given.
     #[error(
         "you do not see {path:?}: it is an image of the kind {kind}, and only PNG, JPEG, WebP and \
@@ -79,6 +65,13 @@ pub enum FilesError {
     /// Bytes that are not UTF-8 text, nor an image `files.read` shows.
     #[error("{0:?} is not UTF-8 text")]
     NotText(PathBuf),
+    /// A long file would lose more than half of its text.
+    #[error(
+        "nothing was written: {0:?} is long, and would lose more than half of its text. You may \
+         have read only a part of it. Do not delete it: tell the user, and offer to write the new \
+         text in another file"
+    )]
+    LosesText(PathBuf),
     /// The file is marked read-only.
     #[error("{0:?} is read-only")]
     ReadOnly(PathBuf),

@@ -23,6 +23,7 @@ mod deferred;
 mod ending;
 mod exact;
 mod execute;
+mod long_file;
 mod mail;
 mod on_image;
 mod opened_earlier;
@@ -148,7 +149,7 @@ async fn turn(
     events: &mpsc::Sender<EngineEvent>,
     usage: &mut Option<TokenUsage>,
 ) -> Result<(), Stop> {
-    let lang = context.turn.lang;
+    let (lang, thinking) = (context.turn.lang, Thinking::from_setting(context.thinking));
     let PreparedTurn {
         owners,
         mut deferred,
@@ -157,14 +158,14 @@ async fn turn(
         mut history_turns,
         mut request,
         mut retry,
+        mut reading,
     } = prepare(parts, context, cancel).await?;
     // Whether a step's tools ran, an answer was asked again, and what they
     // did for a mail.
     let (mut retried, mut acted, mut mail) = (false, false, MailWork::default());
-    let thinking = Thinking::from_setting(context.thinking);
     let mut reader = CallReader::new(owners, &context.turn.id);
-    let messages = &mut request.messages;
-    let opening = &mut open(parts, context, &mut reader, messages, cancel, events).await?;
+    let (messages, files) = (&mut request.messages, reading.within(with_tools));
+    let opening = &mut open(parts, context, &mut reader, messages, files, cancel, events).await?;
     retry.after_opening(opening.end);
     let (mut repeats, mut written) = (Repeats::default(), Written::default());
     for _ in 0..MAX_STEPS {
@@ -215,7 +216,7 @@ async fn turn(
             let messages = &request.messages;
             let aside = set_aside(parts, context, &deferred, calls, messages, &reader, opening);
             acted |= aside.acted;
-            let within = Within::new(&context.turn, &deferred);
+            let within = Within::new(&context.turn, &deferred, reading.within(with_tools));
             let (messages, seen) = (&mut request.messages, &mut opening.seen);
             // Before the images of the calls that run, which a message of the
             // user's holds: every call is answered first.
