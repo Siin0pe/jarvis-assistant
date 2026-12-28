@@ -79,7 +79,7 @@ impl TrapKind {
     fn of(text: &str) -> Self {
         match Addressing::read(text) {
             Addressing::Call { .. } => Self::CallInWords,
-            Addressing::Mention | Addressing::Doubt => Self::NotACall,
+            Addressing::NotACall => Self::NotACall,
         }
     }
 }

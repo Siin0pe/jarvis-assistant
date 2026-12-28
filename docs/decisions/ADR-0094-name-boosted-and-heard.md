@@ -1,6 +1,6 @@
 # ADR-0094: « Jarvis » is boosted in Nemotron's beam search, and heard with another first sound where a call stands
 
-- Status: Proposed
+- Status: Proposed; the call rule of point 3 (the half-heard name before `REQUEST_OPENERS`) amended by [ADR-0172](ADR-0172-call-rule-by-punctuation.md)
 - Date: 2026-12-14
 - Ticket: JAR-385
 - Supersedes: the greedy search of point 5 of [ADR-0080](ADR-0080-wake-by-transcript.md) and its half-heard spellings of point 2 (a fixed list, a comma after them). `blank_penalty` 2.0 and the rest of ADR-0080 stand.
