@@ -100,12 +100,13 @@ async fn enable_and_disable_without_restart_and_record_the_choice() {
         .registry
         .call(
             &TurnId::new("t1"),
-            Lang::Fr,
+            Lang::En,
             &call,
             tokio_util::sync::CancellationToken::new(),
         )
         .await;
     assert_eq!(result.outcome, ToolOutcome::Done);
+    assert_eq!(*s.launcher.call_langs.lock(), [Lang::En]);
 
     let disabled = s
         .host
