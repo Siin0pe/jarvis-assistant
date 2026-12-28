@@ -241,13 +241,9 @@ mod tests {
         // Not a name of the menu: known by what the program says.
         let said = meant(&windows, &apps, None, "windows terminal");
         assert_eq!(said, Some("Terminal"));
-        let listed = listed(&windows);
-        assert!(
-            listed.text.starts_with("- w1: « Paint »"),
-            "{}",
-            listed.text
-        );
-        assert_eq!(listed.names.get("w1").map(String::as_str), Some("Paint"));
+        let told = listed(&windows);
+        assert!(told.text.starts_with("- w1: « Paint »"), "{}", told.text);
+        assert_eq!(told.names.get("w1").map(String::as_str), Some("Paint"));
         // Both names hold the word: one application, not two.
         let preview = [stored("Terminal Preview", "Windows Terminal Host")];
         let said = meant(&preview, &[], None, "terminal");
@@ -306,9 +302,9 @@ mod tests {
             reader,
         ];
         let long = format!("- w4: « Reader: {}[…] »", "a".repeat(TITLE_MAX));
-        let listed = listed(&windows);
+        let told = listed(&windows);
         assert_eq!(
-            listed.text.lines().collect::<Vec<_>>(),
+            told.text.lines().collect::<Vec<_>>(),
             [
                 "- w1: « Browser: Inbox Music: fake »",
                 "- w2: « Music: A song » (minimized)",
@@ -316,17 +312,16 @@ mod tests {
                 long.as_str(),
             ]
         );
-        assert_eq!(listed.names.get("w3").map(String::as_str), Some("Notes"));
+        assert_eq!(told.names.get("w3").map(String::as_str), Some("Notes"));
         assert!(
-            listed
-                .names
+            told.names
                 .get("w4")
                 .is_some_and(|name| name.starts_with("Reader: ") && name.ends_with("[…]"))
         );
         let many = vec![window("Notes", "Notes"); LISTED_MAX + 1];
-        let listed = listed(&many);
-        assert!(listed.text.ends_with("[30 of 31 windows]"));
-        assert_eq!(listed.names.len(), LISTED_MAX);
+        let told = listed(&many);
+        assert!(told.text.ends_with("[30 of 31 windows]"));
+        assert_eq!(told.names.len(), LISTED_MAX);
     }
 
     #[test]
