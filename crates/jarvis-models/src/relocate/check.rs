@@ -8,7 +8,8 @@ use jarvis_protocol::{
     Bytes, ModelsFolderDestination, ModelsFolderError, ModelsFolderFailure, ModelsFolderInfo,
 };
 
-use crate::space::{FreeSpace, RESERVE};
+use crate::leftovers;
+use crate::space::{FreeSpace, RESERVE, can_hard_link};
 
 use super::destination::{CheckedDestination, check_with_probe};
 use super::folders::{CurrentFolder, DefaultFolder, Destination};
@@ -62,7 +63,10 @@ pub(super) fn check(
         };
     };
     let folder = label(target.path());
-    let missing = source.as_ref().map_or(0, |tree| tree.missing_from(&target));
+    let missing = source.as_ref().map_or(0, |tree| {
+        let link = keeps_links(current, default, forbidden, chosen, tree);
+        tree.missing_from(&target, link)
+    });
     let needed = Bytes::new(missing);
     match validate(
         current,
@@ -86,6 +90,21 @@ pub(super) fn check(
             failure: Some(error.failure),
         },
     }
+}
+
+/// Whether the files of `source` with several names stay linked at the
+/// destination. Tried only once its path rules pass, so nothing is written
+/// in a guarded folder.
+pub(super) fn keeps_links(
+    current: &CurrentFolder,
+    default: &DefaultFolder,
+    forbidden: &[PathBuf],
+    chosen: Option<&str>,
+    source: &Tree,
+) -> bool {
+    source.entries.iter().any(|entry| entry.link_of.is_some())
+        && check_with_probe(current, default, forbidden, chosen)
+            .is_ok_and(|(_checked, probe)| can_hard_link(&probe))
 }
 
 fn refused(
@@ -156,15 +175,18 @@ pub(super) fn validate(
         .map_err(|err| failure_io(&probe, &err))?;
     drop(probe_file);
     let free = free_space(&probe);
+    let needed = missing.saturating_add(RESERVE);
+    // The temporary files a killed move left there are deleted before the
+    // copy: their room counts as free.
     if let Some(free) = free
-        && free < missing.saturating_add(RESERVE)
+        && free < needed
+        && free.saturating_add(leftovers::size(target.path())) < needed
     {
         return Err(ModelsFolderError::new(
             ModelsFolderFailure::DiskFull,
             format!(
-                "{} has {free} bytes free, {} needed with the reserve",
-                probe.display(),
-                missing.saturating_add(RESERVE)
+                "{} has {free} bytes free, {needed} needed with the reserve",
+                probe.display()
             ),
         ));
     }

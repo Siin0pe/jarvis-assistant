@@ -12,16 +12,18 @@ use jarvis_protocol::{
 use sha2::{Digest as _, Sha256};
 use tokio_util::sync::CancellationToken;
 
+use crate::digest::{BLOCK_BYTES, Sha256Digest};
+use crate::leftovers::{self, PART_PREFIX, PART_SUFFIX};
 use crate::space::FreeSpace;
 
-use super::check::validate;
+use super::check::{keeps_links, validate};
 use super::folders::{
     CurrentFolder, DefaultFolder, Destination, DestinationFile, PreviousFile, SourceFile,
 };
 use super::io::{
-    CHUNK_BYTES, Entry, LOCK_FILE, Tree, create_target, failure_io, folder, hash_file, inside,
-    label, lock_source, remove_destination_file, remove_previous_file, resolve_path, same_path,
-    target, tree,
+    Entry, LOCK_FILE, Tree, create_target, failure_io, folder, hash_file, inside, label,
+    lock_source, remove_destination_file, remove_previous_file, resolve_path, same_path, target,
+    tree,
 };
 
 pub(super) fn copy(
@@ -68,15 +70,17 @@ pub(super) fn copy(
         });
     }
     let _lock = lock_source(current.path())?;
+    leftovers::remove(current.path());
     let source = tree(current.path())?
         .ok_or_else(|| folder(current.path(), "the models folder went away"))?;
+    let link = keeps_links(current, default, forbidden, chosen, &source);
     validate(
         current,
         default,
         chosen,
         forbidden,
         free_space,
-        source.missing_from(&target),
+        source.missing_from(&target, link),
         Some(&source),
     )?;
     if cancel.is_cancelled() {
@@ -84,10 +88,20 @@ pub(super) fn copy(
     }
     let kept = target.path().ancestors().find(|folder| folder.is_dir());
     create_target(&target)?;
+    // Only now that the destination is checked.
+    leftovers::remove(target.path());
     let mut placed = Vec::new();
     // Cancelled after the last file: nothing is moved either.
-    let whole = copy_entries(current, &target, &source, &mut placed, progress, cancel)
-        .map(|whole| whole && !cancel.is_cancelled());
+    let whole = copy_entries(
+        current,
+        &target,
+        &source,
+        link,
+        &mut placed,
+        progress,
+        cancel,
+    )
+    .map(|whole| whole && !cancel.is_cancelled());
     if !matches!(whole, Ok(true)) {
         undo(&target, kept, &source, &placed);
     }
@@ -141,12 +155,19 @@ fn copy_entries(
     current: &CurrentFolder,
     target: &Destination,
     source: &Tree,
+    link: bool,
     placed: &mut Vec<DestinationFile>,
     progress: &(dyn Fn(ModelsFolderProgress) + Send + Sync),
     cancel: &CancellationToken,
 ) -> Result<bool, ModelsFolderError> {
     let mut done = 0_u64;
-    let mut buffer = vec![0_u8; CHUNK_BYTES];
+    let mut buffer = vec![0_u8; BLOCK_BYTES];
+    // Without links, the other names of a file are copied too.
+    let mut total = if link {
+        source.total
+    } else {
+        source.total.saturating_add(source.linked)
+    };
     for entry in &source.entries {
         if cancel.is_cancelled() {
             return Ok(false);
@@ -155,10 +176,12 @@ fn copy_entries(
         let to = target.file(&entry.relative);
         match existing_identical(&from, &to, entry.size, cancel)? {
             Existing::Same => {
-                done = done.saturating_add(entry.size);
+                if !(link && entry.link_of.is_some()) {
+                    done = done.saturating_add(entry.size);
+                }
                 progress(ModelsFolderProgress {
                     done_bytes: Bytes::new(done),
-                    total_bytes: Bytes::new(source.total),
+                    total_bytes: Bytes::new(total),
                 });
                 continue;
             }
@@ -168,12 +191,20 @@ fn copy_entries(
         if cancel.is_cancelled() {
             return Ok(false);
         }
+        if link && let Some(first) = &entry.link_of {
+            // The first name sorts earlier: it is there, verified.
+            if link_file(&target.file(first), &to)? {
+                placed.push(to);
+                continue;
+            }
+            total = total.saturating_add(entry.size);
+        }
         let Some(next) = copy_one(
             entry,
             &from,
             &to,
             done,
-            source.total,
+            total,
             &mut buffer,
             progress,
             cancel,
@@ -185,6 +216,26 @@ fn copy_entries(
         done = next;
     }
     Ok(true)
+}
+
+fn create_parent(to: &DestinationFile) -> Result<(), ModelsFolderError> {
+    match to.path().parent() {
+        Some(parent) => fs::create_dir_all(parent).map_err(|err| failure_io(parent, &err)),
+        None => Ok(()),
+    }
+}
+
+/// Gives `to` as another name of the copy at `first`; `false` when the disk
+/// refuses the link, and the file is copied instead.
+fn link_file(first: &DestinationFile, to: &DestinationFile) -> Result<bool, ModelsFolderError> {
+    create_parent(to)?;
+    match fs::hard_link(first.path(), to.path()) {
+        Ok(()) => Ok(true),
+        Err(error) => {
+            tracing::debug!(%error, file = %to.path().display(), "copied, the link was refused");
+            Ok(false)
+        }
+    }
 }
 
 #[expect(
@@ -201,13 +252,11 @@ fn copy_one(
     progress: &(dyn Fn(ModelsFolderProgress) + Send + Sync),
     cancel: &CancellationToken,
 ) -> Result<Option<u64>, ModelsFolderError> {
-    if let Some(parent) = to.path().parent() {
-        fs::create_dir_all(parent).map_err(|err| failure_io(parent, &err))?;
-    }
+    create_parent(to)?;
     let mut input = File::open(from.path()).map_err(|err| failure_io(from.path(), &err))?;
     let mut part = tempfile::Builder::new()
-        .prefix(".jarvis-models-")
-        .suffix(".part")
+        .prefix(PART_PREFIX)
+        .suffix(PART_SUFFIX)
         .tempfile_in(to.path().parent().unwrap_or_else(|| Path::new(".")))
         .map_err(|err| failure_io(to.path(), &err))?;
     let mut hasher = Sha256::new();
@@ -244,9 +293,10 @@ fn copy_one(
     part.as_file()
         .sync_all()
         .map_err(|err| failure_io(to.path(), &err))?;
-    let copied = hash_file(part.path())?;
-    let source_digest: [u8; 32] = hasher.finalize().into();
-    if copied != source_digest {
+    let Some(copied) = hash_file(part.path(), cancel)? else {
+        return Ok(None);
+    };
+    if copied != Sha256Digest::of(hasher) {
         return Err(ModelsFolderError::new(
             ModelsFolderFailure::Verify,
             format!("{} did not copy identically", from.path().display()),
@@ -308,11 +358,14 @@ fn existing_identical(
             format!("{} differs in size", to.path().display()),
         ));
     }
-    let same = hash_file(from.path())? == hash_file(to.path())?;
-    if cancel.is_cancelled() {
+    // Two stopped hashes are both `None`, never « identical ».
+    let (Some(source), Some(found)) = (
+        hash_file(from.path(), cancel)?,
+        hash_file(to.path(), cancel)?,
+    ) else {
         return Ok(Existing::Cancelled);
-    }
-    if same {
+    };
+    if source == found {
         Ok(Existing::Same)
     } else {
         Err(ModelsFolderError::new(
@@ -360,6 +413,38 @@ pub(super) fn cleanup(
         ));
     }
     let lock = lock_source(previous.path())?;
+    leftovers::remove(previous.path());
+    let mut directories = delete_copied(current, previous)?;
+    drop(lock);
+    remove_previous_file(&PreviousFile::in_folder(previous, Path::new(LOCK_FILE)))?;
+    directories.sort_by_key(|dir| std::cmp::Reverse(dir.components().count()));
+    for dir in directories {
+        let empty = match fs::read_dir(&dir) {
+            Ok(mut entries) => entries.next().is_none(),
+            Err(err) => return Err(failure_io(&dir, &err)),
+        };
+        if empty {
+            match fs::remove_dir(&dir) {
+                Ok(()) => {}
+                Err(err) if err.kind() == io::ErrorKind::NotFound => {}
+                Err(err) => return Err(failure_io(&dir, &err)),
+            }
+        }
+    }
+    if !same_path(&canonical_previous, &resolve_path(default.path())) {
+        remove_empty_parent(previous);
+    }
+    Ok(())
+}
+
+/// Deletes from `previous` the files identical in `current`, and returns its
+/// folders.
+fn delete_copied(
+    current: &CurrentFolder,
+    previous: &PreviousModelsFolder,
+) -> Result<Vec<PathBuf>, ModelsFolderError> {
+    // A start has no « Annuler »: this token never fires.
+    let never = CancellationToken::new();
     let mut directories = vec![previous.path().to_path_buf()];
     let mut stack = vec![previous.path().to_path_buf()];
     while let Some(dir) = stack.pop() {
@@ -399,31 +484,16 @@ pub(super) fn cleanup(
             {
                 continue;
             }
-            if hash_file(previous_file.path())? == hash_file(current_file.path())? {
+            if let (Some(old), Some(new)) = (
+                hash_file(previous_file.path(), &never)?,
+                hash_file(current_file.path(), &never)?,
+            ) && old == new
+            {
                 remove_previous_file(&previous_file)?;
             }
         }
     }
-    drop(lock);
-    remove_previous_file(&PreviousFile::in_folder(previous, Path::new(LOCK_FILE)))?;
-    directories.sort_by_key(|dir| std::cmp::Reverse(dir.components().count()));
-    for dir in directories {
-        let empty = match fs::read_dir(&dir) {
-            Ok(mut entries) => entries.next().is_none(),
-            Err(err) => return Err(failure_io(&dir, &err)),
-        };
-        if empty {
-            match fs::remove_dir(&dir) {
-                Ok(()) => {}
-                Err(err) if err.kind() == io::ErrorKind::NotFound => {}
-                Err(err) => return Err(failure_io(&dir, &err)),
-            }
-        }
-    }
-    if !same_path(&canonical_previous, &resolve_path(default.path())) {
-        remove_empty_parent(previous);
-    }
-    Ok(())
+    Ok(directories)
 }
 
 /// Removes the `Jarvis` folder a move made above `previous`, once `previous`

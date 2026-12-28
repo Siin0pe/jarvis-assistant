@@ -1,55 +1,65 @@
 //! Disk helpers of `ModelsRelocation`: folder trees, hashing, path
 //! comparison and the destination's lock and folders.
 
+use std::collections::BTreeMap;
 use std::fs::{self, File, OpenOptions, TryLockError};
-use std::io::{self, Read as _};
+use std::io;
 use std::path::{Component, Path, PathBuf};
 
 use jarvis_protocol::{ModelsFolder, ModelsFolderError, ModelsFolderFailure};
-use sha2::{Digest as _, Sha256};
+use tokio_util::sync::CancellationToken;
+
+use crate::digest::{Sha256Digest, hash_prefix};
+use crate::leftovers;
 
 use super::folders::{DefaultFolder, Destination, DestinationFile, PreviousFile};
-
-/// The block read and written at a time, as the download's disk side uses
-/// (1 MiB).
-pub(super) const CHUNK_BYTES: usize = 1024 * 1024;
 
 /// The lock file an `Installer` or a move holds, never copied.
 pub(super) const LOCK_FILE: &str = ".lock";
 
-/// A file of a folder tree to copy: its path relative to the models folder
-/// and its size.
+/// A file of a folder tree to copy: its path relative to the models folder,
+/// its size and, when it is a hard link of an earlier entry, that entry's
+/// path.
 #[derive(Debug, Clone)]
 pub(super) struct Entry {
     pub(super) relative: PathBuf,
     pub(super) size: u64,
+    pub(super) link_of: Option<PathBuf>,
 }
 
-/// The files of a folder tree, its lock file and symbolic links left out
-/// (a symbolic link is refused before this is built).
+/// The files of a folder tree, its lock file, the temporary files of a move
+/// and symbolic links left out (a symbolic link is refused before this is
+/// built).
 pub(super) struct Tree {
     pub(super) entries: Vec<Entry>,
+    /// The bytes of the files, each counted once however many names it has.
     pub(super) total: u64,
+    /// The bytes of the other names: what a disk without hard links takes
+    /// beyond `total`.
+    pub(super) linked: u64,
 }
 
 impl Tree {
     /// The bytes still to copy into `target`: the files it holds with the
-    /// same size are compared there, and take no more room.
-    pub(super) fn missing_from(&self, target: &Destination) -> u64 {
+    /// same size are compared there, and take no more room, nor does another
+    /// name of a file when `target` can `link` it.
+    pub(super) fn missing_from(&self, target: &Destination, link: bool) -> u64 {
         self.entries
             .iter()
+            .filter(|entry| !(link && entry.link_of.is_some()))
             .filter(|entry| {
                 !fs::symlink_metadata(target.file(&entry.relative).path())
                     .is_ok_and(|meta| meta.is_file() && meta.len() == entry.size)
             })
             .map(|entry| entry.size)
-            .sum()
+            .fold(0, u64::saturating_add)
     }
 }
 
 pub(super) fn failure_io(path: &Path, source: &io::Error) -> ModelsFolderError {
     let failure = match source.kind() {
         io::ErrorKind::PermissionDenied => ModelsFolderFailure::ReadOnly,
+        io::ErrorKind::StorageFull | io::ErrorKind::QuotaExceeded => ModelsFolderFailure::DiskFull,
         _ => ModelsFolderFailure::Folder,
     };
     ModelsFolderError::new(failure, format!("{}: {source}", path.display()))
@@ -95,7 +105,6 @@ pub(super) fn tree(root: &Path) -> Result<Option<Tree>, ModelsFolderError> {
     }
     let mut entries = Vec::new();
     let mut stack = vec![root.to_path_buf()];
-    let mut total = 0_u64;
     while let Some(dir) = stack.pop() {
         let listing = fs::read_dir(&dir).map_err(|err| failure_io(&dir, &err))?;
         for entry in listing {
@@ -115,21 +124,62 @@ pub(super) fn tree(root: &Path) -> Result<Option<Tree>, ModelsFolderError> {
             if meta.is_dir() {
                 stack.push(path);
             } else if meta.is_file() {
-                if relative == Path::new(LOCK_FILE) {
+                if relative == Path::new(LOCK_FILE)
+                    || leftovers::is_part(entry.file_name().as_os_str())
+                {
                     continue;
                 }
-                total = total
-                    .checked_add(meta.len())
-                    .ok_or_else(|| folder(&path, "the folder is too large to measure"))?;
                 entries.push(Entry {
                     relative,
                     size: meta.len(),
+                    link_of: None,
                 });
             }
         }
     }
     entries.sort_by(|a, b| a.relative.cmp(&b.relative));
-    Ok(Some(Tree { entries, total }))
+    find_links(root, &mut entries)?;
+    let (mut total, mut linked) = (0_u64, 0_u64);
+    for entry in &entries {
+        let sum = if entry.link_of.is_some() {
+            &mut linked
+        } else {
+            &mut total
+        };
+        *sum = sum
+            .checked_add(entry.size)
+            .ok_or_else(|| folder(root, "the folder is too large to measure"))?;
+    }
+    Ok(Some(Tree {
+        entries,
+        total,
+        linked,
+    }))
+}
+
+/// Notes on each entry the first one that is the same file by the system's
+/// identity. Only files of one size are compared, two open at a time: an
+/// archive holds hundreds of files.
+fn find_links(root: &Path, entries: &mut [Entry]) -> Result<(), ModelsFolderError> {
+    let mut firsts: BTreeMap<u64, Vec<PathBuf>> = BTreeMap::new();
+    for entry in entries {
+        let path = root.join(&entry.relative);
+        let same_size = firsts.entry(entry.size).or_default();
+        for first in same_size.iter() {
+            if same_file::is_same_file(root.join(first), &path)
+                .map_err(|err| failure_io(&path, &err))?
+            {
+                // A copy: the first name stays in the list for the next ones.
+                entry.link_of = Some(first.clone());
+                break;
+            }
+        }
+        if entry.link_of.is_none() {
+            // A copy: the entry keeps its path.
+            same_size.push(entry.relative.clone());
+        }
+    }
+    Ok(())
 }
 
 pub(super) fn lock_source(current: &Path) -> Result<File, ModelsFolderError> {
@@ -165,20 +215,14 @@ pub(super) fn create_target(target: &Destination) -> Result<(), ModelsFolderErro
     fs::create_dir_all(target.path()).map_err(|err| failure_io(target.path(), &err))
 }
 
-pub(super) fn hash_file(path: &Path) -> Result<[u8; 32], ModelsFolderError> {
-    let mut file = File::open(path).map_err(|err| failure_io(path, &err))?;
-    let mut hasher = Sha256::new();
-    let mut buffer = vec![0_u8; CHUNK_BYTES];
-    loop {
-        let read = file
-            .read(&mut buffer)
-            .map_err(|err| failure_io(path, &err))?;
-        if read == 0 {
-            break;
-        }
-        hasher.update(&buffer[..read]);
-    }
-    Ok(hasher.finalize().into())
+/// The SHA-256 of the file at `path`, or `None` once `cancel` fires.
+pub(super) fn hash_file(
+    path: &Path,
+    cancel: &CancellationToken,
+) -> Result<Option<Sha256Digest>, ModelsFolderError> {
+    hash_prefix(path, u64::MAX, cancel)
+        .map(|hashed| hashed.map(Sha256Digest::of))
+        .map_err(|err| failure_io(path, &err))
 }
 
 pub(super) fn target(
@@ -269,7 +313,15 @@ fn is_same(a: &Path, b: &Path) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{Path, fs, inside, same_path};
+    use super::{ModelsFolderFailure, Path, failure_io, fs, inside, io, same_path};
+
+    #[test]
+    fn a_full_disk_or_quota_is_said_as_such() {
+        for kind in [io::ErrorKind::StorageFull, io::ErrorKind::QuotaExceeded] {
+            let error = failure_io(Path::new("m"), &io::Error::from(kind));
+            assert_eq!(error.failure, ModelsFolderFailure::DiskFull, "{kind}");
+        }
+    }
 
     #[test]
     fn a_sibling_with_a_common_prefix_is_not_inside_it() {

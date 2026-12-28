@@ -125,7 +125,9 @@ async fn attempt(
     part: &Path,
     watch: Watch<'_>,
 ) -> Result<Attempt> {
-    let mut partial = PartialFile::open(part, file.size).await?;
+    let Some(mut partial) = PartialFile::open(part, file.size, watch.cancel).await? else {
+        return Ok(Attempt::Stopped);
+    };
     (watch.progress)(partial.len);
     if partial.len < file.size {
         let mut request = client.get(&file.url);
@@ -193,11 +195,12 @@ struct PartialFile<'a> {
 
 impl<'a> PartialFile<'a> {
     /// Opens `path`, created when missing, emptied when longer than `size`,
-    /// and hashes the bytes it holds (on a blocking thread).
-    async fn open(path: &'a Path, size: u64) -> Result<Self> {
-        // A copy: the blocking task may outlive the borrow.
-        let owned = path.to_owned();
-        let (out, hasher, len) = blocking(path, move || {
+    /// and hashes the bytes it holds (on a blocking thread). `None` when
+    /// `cancel` fires meanwhile: the bytes are kept.
+    async fn open(path: &'a Path, size: u64, cancel: &CancellationToken) -> Result<Option<Self>> {
+        // Copies: the blocking task may outlive the borrows.
+        let (owned, cancel) = (path.to_owned(), cancel.clone());
+        let opened = blocking(path, move || {
             let out = std::fs::OpenOptions::new()
                 .read(true)
                 .write(true)
@@ -209,16 +212,15 @@ impl<'a> PartialFile<'a> {
                 len = 0;
                 out.set_len(0)?;
             }
-            let hasher = hash_prefix(&owned, len)?;
-            Ok((out, hasher, len))
+            Ok(hash_prefix(&owned, len, &cancel)?.map(|hasher| (out, hasher, len)))
         })
         .await?;
-        Ok(Self {
+        Ok(opened.map(|(out, hasher, len)| Self {
             path,
             out,
             hasher,
             len,
-        })
+        }))
     }
 
     /// Empties the file: the server sends it whole.

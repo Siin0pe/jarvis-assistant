@@ -49,6 +49,8 @@ pub mod error;
 #[cfg(feature = "download")]
 pub mod install;
 mod installed;
+#[cfg(feature = "download")]
+mod leftovers;
 pub mod manifest;
 mod record;
 #[cfg(feature = "download")]

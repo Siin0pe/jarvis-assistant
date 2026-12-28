@@ -11,6 +11,7 @@ use tokio_util::sync::CancellationToken;
 use crate::download::Watch;
 use crate::error::{ModelsError, Result, io_error};
 use crate::installed::PARTIAL_DIR;
+use crate::leftovers;
 use crate::manifest::Model;
 use crate::space::{FreeSpace, system_free_space};
 
@@ -89,6 +90,7 @@ impl Installer {
             },
         })?;
         remove_leftovers(&dest)?;
+        leftovers::remove(&dest);
         let client = reqwest::Client::builder()
             .user_agent(concat!("jarvis-models/", env!("CARGO_PKG_VERSION")))
             .redirect(redirect_policy())
@@ -153,8 +155,9 @@ impl Installer {
     /// As [`Installer::install`], telling `progress` the bytes of the model
     /// on disk (its files one after the other: once at the start of each,
     /// then as they arrive) and the bytes received from the network by this
-    /// call, and stopping when `cancel` fires: the download stops at once
-    /// and the call returns [`Outcome::Stopped`], the bytes received kept.
+    /// call, and stopping when `cancel` fires: the hash of a file or its
+    /// download stops at once and the call returns [`Outcome::Stopped`], the
+    /// bytes received kept.
     /// A token already cancelled stops the call before it hashes, records or
     /// creates anything; one that fires between two files stops before the
     /// next one. An archive already downloaded is unpacked first.
@@ -234,4 +237,55 @@ fn redirect_policy() -> reqwest::redirect::Policy {
             attempt.error("redirect to an address that is not https")
         }
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+    use std::sync::atomic::AtomicU64;
+
+    use tokio_util::sync::CancellationToken;
+
+    use super::{Installer, Outcome, record};
+    use crate::download::Watch;
+    use crate::manifest::{Model, ModelFile};
+
+    #[tokio::test]
+    async fn a_stop_during_the_check_keeps_the_installed_file_and_its_record() {
+        let file = ModelFile {
+            name: "m.bin".to_owned(),
+            url: "https://example.invalid/m.bin".to_owned(),
+            size: 3,
+            sha256: crate::Sha256Digest::from([0; 32]),
+            unpack: None,
+        };
+        let model = Model {
+            id: "m".to_owned(),
+            description: "test model".to_owned(),
+            license: "MIT".to_owned(),
+            homepage: "https://example.com".to_owned(),
+            files: vec![file.clone()],
+            voice: None,
+            app: None,
+        };
+        let dest = tempfile::tempdir().unwrap();
+        let installer = Installer::open(dest.path()).unwrap();
+        let dir = installer.model_dir(&model);
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("m.bin"), b"abc").unwrap();
+        record::write(&dir, &file).unwrap();
+        let cancel = CancellationToken::new();
+        cancel.cancel();
+        let received = AtomicU64::new(0);
+        let watch = Watch {
+            progress: &|_| {},
+            received: &received,
+            cancel: &cancel,
+        };
+
+        let outcome = installer.install_file(&model, &file, watch).await.unwrap();
+
+        assert_eq!(outcome, Outcome::Stopped);
+        assert!(record::holds(&dir, &file).unwrap());
+    }
 }
