@@ -5,8 +5,8 @@ use std::time::Duration;
 
 use jarvis_plugins::StdioLauncher;
 use jarvis_protocol::{
-    McpLauncher, McpServerSpec, PluginId, PluginNoticeMessage, ToolCall, ToolCallId, ToolContent,
-    TurnId,
+    Lang, McpLauncher, McpServerSpec, PluginId, PluginNoticeMessage, ToolCall, ToolCallId,
+    ToolContent, TurnId,
 };
 use serde_json::{Value, json};
 use tokio::sync::mpsc;
@@ -61,9 +61,12 @@ async fn a_reminder_is_created_listed_answered_and_saved_locally() {
         let session = &session;
         let turn = &turn;
         async move {
-            let result = timeout(WAIT, session.call(turn, &request, CancellationToken::new()))
-                .await
-                .expect("the call took too long");
+            let result = timeout(
+                WAIT,
+                session.call(turn, Lang::Fr, &request, CancellationToken::new()),
+            )
+            .await
+            .expect("the call took too long");
             let Some(ToolContent::Text { text }) = result.content.first() else {
                 panic!("no text in {result:?}");
             };

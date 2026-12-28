@@ -45,9 +45,9 @@ struct Inner {
     location: Arc<dyn ModelsRelocation>,
     installer: Arc<ModelInstaller>,
     gate: Arc<ModelsMoveGate>,
-    /// The previous models folder `config.toml` still names, until the
-    /// start's cleanup removes it.
-    previous: Mutex<Option<PreviousModelsFolder>>,
+    /// The previous models folders `config.toml` still names, until the
+    /// start's cleanup removes each one.
+    previous: Mutex<Vec<PreviousModelsFolder>>,
     state: Mutex<State>,
     /// Held while the previous folder is cleaned: a move back into it would
     /// have its files deleted.
@@ -71,15 +71,15 @@ impl std::fmt::Debug for ModelsFolderService {
 
 impl ModelsFolderService {
     /// The service over `location`, recording through `store` and pausing
-    /// `installer`, with `previous` to clean at the next start when a move
-    /// left one.
+    /// `installer`, with `previous` folders to clean at the next start when
+    /// earlier moves left any.
     #[must_use]
     pub fn new(
         bus: EventBus,
         store: Arc<dyn SettingsStore>,
         location: Arc<dyn ModelsRelocation>,
         installer: Arc<ModelInstaller>,
-        previous: Option<PreviousModelsFolder>,
+        previous: Vec<PreviousModelsFolder>,
     ) -> Self {
         Self {
             inner: Arc::new(Inner {
@@ -107,11 +107,12 @@ impl ModelsFolderService {
         Arc::clone(&self.inner.gate)
     }
 
-    /// Cleans the previous models folder a move left, then removes
-    /// `previousModelsFolder` from `config.toml`; a missing or unreadable
-    /// previous folder keeps the key for the next start. Every file is read
-    /// again first, which takes minutes: on a task of its own, so that the
-    /// model starts meanwhile. A move is refused as busy until it ends.
+    /// Cleans every previous models folder earlier moves left, removing each
+    /// cleaned one from `previousModelsFolder` in `config.toml`; a missing or
+    /// unreadable previous folder stays in the list for the next start. Every
+    /// file is read again first, which takes minutes: on a task of its own,
+    /// so that the model starts meanwhile. A move is refused as busy until
+    /// every cleanup ends.
     #[must_use]
     pub fn start(&self) -> JoinHandle<()> {
         // Taken before the task runs: no move starts in between.
@@ -124,33 +125,32 @@ impl ModelsFolderService {
     }
 
     async fn clean_previous(&self) {
-        let previous = self.inner.previous.lock().take();
-        let Some(previous) = previous else {
-            return;
-        };
-        match self.inner.location.cleanup(&previous).await {
-            Ok(()) => {
-                let store = Arc::clone(&self.inner.store);
-                let written = tokio::task::spawn_blocking(move || {
-                    store.clear_previous_models_folder(&previous)
-                })
-                .await;
-                match written {
-                    Ok(Ok(())) => {}
-                    Ok(Err(err)) => {
-                        tracing::warn!(error = %err, "cannot clear previousModelsFolder");
-                    }
-                    Err(err) => {
-                        tracing::warn!(error = %err, "the previous models folder record task failed");
+        let pending = std::mem::take(&mut *self.inner.previous.lock());
+        for previous in pending {
+            match self.inner.location.cleanup(&previous).await {
+                Ok(()) => {
+                    let store = Arc::clone(&self.inner.store);
+                    let written = tokio::task::spawn_blocking(move || {
+                        store.clear_previous_models_folder(&previous)
+                    })
+                    .await;
+                    match written {
+                        Ok(Ok(())) => {}
+                        Ok(Err(err)) => {
+                            tracing::warn!(error = %err, "cannot clear previousModelsFolder");
+                        }
+                        Err(err) => {
+                            tracing::warn!(error = %err, "the previous models folder record task failed");
+                        }
                     }
                 }
-            }
-            Err(error) => {
-                tracing::warn!(
-                    failure = ?error.failure,
-                    reason = %error.reason,
-                    "the previous models folder was not cleaned; the next start tries again"
-                );
+                Err(error) => {
+                    tracing::warn!(
+                        failure = ?error.failure,
+                        reason = %error.reason,
+                        "the previous models folder was not cleaned; the next start tries again"
+                    );
+                }
             }
         }
     }

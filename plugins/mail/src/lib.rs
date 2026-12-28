@@ -5,8 +5,9 @@
 //! `JARVIS_SETTING_<KEY>`, the password from the system credential store: an
 //! address and a password are enough for the providers of a closed table,
 //! the servers are typed for any other. IMAP is reached over implicit TLS
-//! (port 993 by default), SMTP over implicit TLS or STARTTLS, the
-//! certificate checked against the system's trust store. Mails are read with
+//! (port 993 by default), SMTP over implicit TLS or STARTTLS as the
+//! `smtp_security` setting says, the certificate checked against the
+//! system's trust store. Mails are read with
 //! `EXAMINE` and `BODY.PEEK`: nothing changes in the mailbox. The plugin
 //! keeps no file.
 //!
@@ -26,6 +27,6 @@ mod providers;
 mod server;
 mod smtp;
 
-pub use account::{Account, DEFAULT_PORT, DEFAULT_SMTP_PORT, Password, Sender};
+pub use account::{Account, DEFAULT_PORT, DEFAULT_SMTP_PORT, Password, Security, Sender};
 pub use error::MailError;
 pub use server::MailServer;

@@ -1,6 +1,6 @@
 # `jarvis.websearch`
 
-The web search plugin of Jarvis: it searches the web with `DuckDuckGo`, with French Wikipedia as its fallback, and reads one page, with no server to host and no API key, so a fresh install searches at once.
+The web search plugin of Jarvis: it searches the web with `DuckDuckGo`, with Wikipedia (in the turn's language) as its fallback, and reads one page, with no server to host and no API key, so a fresh install searches at once.
 Its MCP server, `jarvis-websearch`, is a built-in plugin started by the plugin host as a child process ([ADR-0004](../../docs/decisions/ADR-0004-built-in-plugins-as-mcp-servers.md)).
 The design of the plugins is in [docs/architecture/plugins.md](../../docs/architecture/plugins.md); the comparison of engines and the measurements behind this one are in [docs/research/websearch.md](../../docs/research/websearch.md).
 
@@ -17,7 +17,7 @@ The tools take only these arguments: an unknown field, an empty query or address
 
 ### `websearch.search`
 
-The query is posted to `DuckDuckGo`'s HTML page, `https://html.duckduckgo.com/html/`, as the form `ddgs` sends (`q`, and an empty `b`), with the headers of a browser posting that page's own form: a browser `User-Agent`, `Accept-Language` (French first), and the page as `Origin` and `Referer`. That page needs no key and answers a client it does not take for a browser with its anomaly challenge.
+The query is posted to `DuckDuckGo`'s HTML page, `https://html.duckduckgo.com/html/`, as the form `ddgs` sends (`q`, and an empty `b`), with the headers of a browser posting that page's own form: a browser `User-Agent`, `Accept-Language` following `_meta["jarvis/lang"]` (`fr-FR,fr;q=0.9,en;q=0.8` in French, `en-US,en;q=0.9` in English, defaulting to French when absent), and the page as `Origin` and `Referer`. That page needs no key and answers a client it does not take for a browser with its anomaly challenge.
 Two requests to `DuckDuckGo` leave at least 2 s apart, whichever searches they belong to: the endpoint answers a few searches in a burst, then takes the connection for automated traffic and refuses it for minutes (see [When the engine blocks a search](#when-the-engine-blocks-a-search)).
 The plugin reads each `div.result` block of the answer, skips the advertisements (`result--ad`), decodes the address behind `DuckDuckGo`'s `/l/?uddg=` redirect, keeps each address once and stops at 10 results, the first page the endpoint returns.
 The model reads them as a numbered list under « Search results from DuckDuckGo for "…" »; a search with no result says so.
@@ -54,8 +54,8 @@ Stock prices have no source here: no free API without a key whose terms allow it
 A search goes on in three steps, all within 27 s so the reply reaches the core inside a tool's 30 s:
 
 1. **A second try.** A refused or failed request to `DuckDuckGo` (a block, an error status, a request past its 8 s, a network failure) is sent once more, at the next 2 s slot of the pace.
-2. **Wikipedia.** When both tries fail, the query goes to French Wikipedia's search, the `MediaWiki` Action API (`https://fr.wikipedia.org/w/api.php`, `action=query&list=search`), with a `User-Agent` naming Jarvis, its version and its repository, as the Wikimedia User-Agent policy asks. Each result is an article: its title, its address on `fr.wikipedia.org/wiki/` and its snippet as text. The model reads first why `DuckDuckGo` gave nothing, in one sentence, then the results under « Search results from Wikipedia for "…" ». The `DuckDuckGo` steps keep one request's time (8 s) for this one.
-3. **The browser.** Whenever `DuckDuckGo` gave nothing, the tool also returns a `resource_link` to the same search on `https://duckduckgo.com/`, so the answer offers to open it in the browser, where the block does not apply. When Wikipedia fails too, or has no article, the text says why in one sentence and points to that link.
+2. **Wikipedia.** When both tries fail, the query goes to Wikipedia's search in the turn's language, the `MediaWiki` Action API (`https://fr.wikipedia.org/w/api.php` or `https://en.wikipedia.org/w/api.php`, `action=query&list=search`), with a `User-Agent` naming Jarvis, its version and its repository, as the Wikimedia User-Agent policy asks. Each result is an article: its title, its address on that wiki and its snippet as text. The model reads first why `DuckDuckGo` gave nothing, in one sentence, then the results under « Search results from Wikipedia for "…" ». The `DuckDuckGo` steps keep one request's time (8 s) for this one.
+3. **The browser.** Whenever `DuckDuckGo` gave nothing, the tool also returns a `resource_link` (titled in the turn's language) to the same search on `https://duckduckgo.com/`, so the answer offers to open it in the browser, where the block does not apply. When Wikipedia fails too, or has no article, the text says why in one sentence and points to that link.
 
 The tool never fails for a search the engines refuse: the sentence the model reads names the real cause (refused as automated traffic after several searches in a row, no answer in time, no network, an error answer, an answer it could not read) and never a step the user cannot take.
 

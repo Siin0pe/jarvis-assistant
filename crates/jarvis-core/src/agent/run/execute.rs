@@ -102,7 +102,10 @@ pub(super) async fn execute(
                 Err(reason) => error_result(&call.id, &reason),
             };
         }
-        parts.tools.call(turn_id, call, cancel.clone()).await
+        parts
+            .tools
+            .call(turn_id, turn.lang, call, cancel.clone())
+            .await
     };
     tokio::select! {
         biased;

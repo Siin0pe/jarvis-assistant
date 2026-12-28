@@ -2,8 +2,7 @@
 //! application's name means.
 
 use jarvis_desktop::{App, AppName, Place, Window};
-
-use crate::names::spoken;
+use jarvis_spoken::spoken;
 
 /// Windows listed at most, proposed: as many as the programs, more than a
 /// taskbar shows at once.

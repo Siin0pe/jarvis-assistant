@@ -4,8 +4,7 @@ use std::fs::{self, Metadata};
 use std::io::Read as _;
 use std::path::{Component, Path};
 
-use unicode_normalization::UnicodeNormalization as _;
-use unicode_normalization::char::is_combining_mark;
+use jarvis_spoken::spoken;
 
 use crate::error::FilesError;
 
@@ -105,26 +104,7 @@ fn near(path: &Path) -> Vec<String> {
         .collect()
 }
 
-/// `name` as it is heard: lower case, no accent however it is written
-/// (macOS and some archives keep it apart from its letter), « œ » as « oe »,
-/// and one space for any run of spaces, hyphens and underscores, which
-/// speech does not tell apart (`Jarvis assistant` for `jarvis-assistant`).
-/// The system plugin's `names.rs` holds the same rule: change both.
-fn spoken(name: &str) -> String {
-    let bare = name
-        .nfd()
-        .filter(|letter| !is_combining_mark(*letter))
-        .collect::<String>()
-        .to_lowercase()
-        .replace('œ', "oe")
-        .replace('æ', "ae");
-    bare.split(|letter: char| letter.is_whitespace() || matches!(letter, '-' | '_'))
-        .filter(|word| !word.is_empty())
-        .collect::<Vec<_>>()
-        .join(" ")
-}
-
-/// How far `found` is from `wanted`, both [`spoken`], when it is close
+/// How far `found` is from `wanted`, both [`jarvis_spoken::spoken`], when it is close
 /// enough to offer: one holds the other, or at most a third of the letters
 /// differ (two at least, for a short name).
 fn closeness(wanted: &str, found: &str) -> Option<usize> {

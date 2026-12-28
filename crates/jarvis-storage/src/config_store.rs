@@ -93,7 +93,12 @@ impl ConfigStore {
 }
 
 /// `custom` rewritten under `destination` when it sits inside `previous`:
-/// the path of the same file relative to the old models folder.
+/// the path of the same file relative to the old models folder. Resolves
+/// symlinks on `custom` and walks its ancestors by system identity
+/// (`same-file`) first so a path through a link, share or mount still
+/// matches without falsely rewriting a link that points outside `previous`,
+/// falling back to canonical caseless names when the file or folder is
+/// absent.
 fn rewritten_custom_model(
     previous: &PreviousModelsFolder,
     custom: &str,
@@ -103,20 +108,77 @@ fn rewritten_custom_model(
     if !custom.is_absolute() {
         return None;
     }
-    let folder = names(previous.path());
-    let path = names(custom);
-    if path.len() <= folder.len() || !path.starts_with(&folder) {
-        return None;
-    }
-    let suffix: PathBuf = custom.components().skip(folder.len()).collect();
-    if suffix
-        .components()
-        .any(|part| matches!(part, Component::ParentDir))
+    let suffix = if let Ok(resolved) = std::fs::canonicalize(custom) {
+        relative_inside_by_identity(previous.path(), &resolved)
+    } else {
+        relative_inside_by_identity(previous.path(), custom)
+            .or_else(|| relative_inside_by_names(previous.path(), custom))
+    }?;
+    if suffix.as_os_str().is_empty()
+        || suffix
+            .components()
+            .any(|part| matches!(part, Component::ParentDir))
     {
         return None;
     }
     let rewritten = destination.path().join(suffix);
     Some(rewritten.to_string_lossy().into_owned())
+}
+
+fn relative_inside_by_identity(previous: &Path, custom: &Path) -> Option<PathBuf> {
+    let ancestor = custom
+        .ancestors()
+        .skip(1)
+        .find(|above| same_file::is_same_file(above, previous).unwrap_or(false))?;
+    custom.strip_prefix(ancestor).ok().map(Path::to_path_buf)
+}
+
+fn relative_inside_by_names(previous: &Path, custom: &Path) -> Option<PathBuf> {
+    let folder = names(previous);
+    let path = names(custom);
+    if path.len() <= folder.len() || !path.starts_with(&folder) {
+        return None;
+    }
+    Some(custom.components().skip(folder.len()).collect())
+}
+
+/// Whether two folder paths lead to the same directory: by system identity
+/// (`same-file`), or by their canonical-caseless names when a folder is
+/// absent.
+fn same_folder(a: &Path, b: &Path) -> bool {
+    same_file::is_same_file(a, b).unwrap_or(false) || names(a) == names(b)
+}
+
+/// Writes `pending` to `previousModelsFolder`: absent when empty, a single
+/// string when one folder waits (so older versions still read the file), or
+/// an array when several wait.
+fn write_previous_models_folders(
+    table: &mut dyn toml_edit::TableLike,
+    pending: &[PreviousModelsFolder],
+) {
+    match pending {
+        [] => {
+            table.remove("previousModelsFolder");
+        }
+        [only] => {
+            edit::set_value(
+                table,
+                "previousModelsFolder",
+                toml_edit::Value::from(only.text()),
+            );
+        }
+        many => {
+            let array: toml_edit::Array = many
+                .iter()
+                .map(|item| toml_edit::Value::from(item.text()))
+                .collect();
+            edit::set_value(
+                table,
+                "previousModelsFolder",
+                toml_edit::Value::Array(array),
+            );
+        }
+    }
 }
 
 /// Each component of `path`, folded by the Unicode canonical caseless
@@ -275,15 +337,18 @@ impl SettingsStore for ConfigStore {
                     document.as_table_mut().remove("modelsFolder");
                 }
             }
-            match previous {
-                Some(previous) => edit::set_value(
-                    document.as_table_mut(),
-                    "previousModelsFolder",
-                    toml_edit::Value::from(previous.text()),
-                ),
-                None => {
-                    document.as_table_mut().remove("previousModelsFolder");
-                }
+            let mut pending = file.previous_models_folder.clone();
+            pending.retain(|entry| !same_folder(entry.path(), destination.path()));
+            if let Some(previous) = previous
+                && !same_folder(previous.path(), destination.path())
+                && !pending
+                    .iter()
+                    .any(|entry| same_folder(entry.path(), previous.path()))
+            {
+                pending.push(previous.clone());
+            }
+            if pending != file.previous_models_folder {
+                write_previous_models_folders(document.as_table_mut(), &pending);
             }
             if let Some(previous) = previous
                 && let Some(custom) = &file.custom_model
@@ -303,8 +368,11 @@ impl SettingsStore for ConfigStore {
         previous: &PreviousModelsFolder,
     ) -> Result<(), StoreError> {
         self.record(|document, file| {
-            if file.previous_models_folder.as_ref() == Some(previous) {
-                document.as_table_mut().remove("previousModelsFolder");
+            let mut remaining = file.previous_models_folder.clone();
+            let before = remaining.len();
+            remaining.retain(|entry| entry != previous);
+            if remaining.len() != before {
+                write_previous_models_folders(document.as_table_mut(), &remaining);
             }
         })
     }

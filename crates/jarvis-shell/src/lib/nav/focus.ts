@@ -5,3 +5,22 @@
 export function focusOnMount(node: HTMLElement): void {
   node.focus({ preventScroll: true });
 }
+
+const TEXT_FIELD_TYPES = new Set(["text", "password", "search", "number"]);
+
+/**
+ * Leaves a non-empty text field on Escape, so the first press only takes the
+ * focus away and the next closes the screen. Returns whether it did.
+ */
+export function leaveFilledField(event: KeyboardEvent): boolean {
+  if (event.key !== "Escape") return false;
+  const target = event.target;
+  if (target instanceof HTMLTextAreaElement) {
+    if (target.value === "") return false;
+    target.blur();
+    return true;
+  }
+  if (!(target instanceof HTMLInputElement) || !TEXT_FIELD_TYPES.has(target.type) || target.value === "") return false;
+  target.blur();
+  return true;
+}

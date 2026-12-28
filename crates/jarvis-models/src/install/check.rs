@@ -23,10 +23,9 @@ impl Installer {
             model.clone(),
             Arc::clone(&self.free_space),
         );
-        let dir = self.model_dir(&model);
         let partial = self.partial_dir(&model);
         blocking(&self.dest, move || {
-            let missing = missing_bytes(&model, &dir, &partial);
+            let missing = missing_bytes(&dest, &model, &partial)?;
             if missing == 0 {
                 return Ok(());
             }

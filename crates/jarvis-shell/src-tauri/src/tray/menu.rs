@@ -95,7 +95,7 @@ pub(crate) fn choose(item: Item, listen: ListenState) -> Choice {
 pub(crate) const fn label(lang: Lang, item: Item, listen: ListenState) -> &'static str {
     match (lang, item) {
         (Lang::Fr, Item::Install) => "Redémarrer et installer",
-        (Lang::Fr, Item::Open) => "Ouvrir en plein écran",
+        (Lang::Fr, Item::Open) => "Ouvrir Jarvis",
         (Lang::Fr, Item::Orb) => "Passer en mode orbe",
         (Lang::Fr, Item::Settings) => "Réglages",
         (Lang::Fr, Item::Quit) => "Quitter Jarvis",
@@ -249,6 +249,14 @@ mod tests {
         assert_eq!(
             label(Lang::En, Item::Listen, ListenState::Paused),
             "Resume listening"
+        );
+        assert_eq!(
+            label(Lang::Fr, Item::Open, ListenState::Idle),
+            "Ouvrir Jarvis"
+        );
+        assert_eq!(
+            label(Lang::En, Item::Open, ListenState::Idle),
+            "Open Jarvis"
         );
         assert_eq!(
             label(Lang::Fr, Item::Quit, ListenState::Idle),

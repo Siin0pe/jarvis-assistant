@@ -117,7 +117,7 @@ pub struct MockSettingsStore {
     autostart_asked: Mutex<bool>,
     onboarding: Mutex<Option<crate::OnboardingProgress>>,
     models_folder: Mutex<Option<crate::ModelsFolder>>,
-    previous_models_folder: Mutex<Option<crate::PreviousModelsFolder>>,
+    previous_models_folders: Mutex<Vec<crate::PreviousModelsFolder>>,
     last_destination: Mutex<Option<crate::ModelsPath>>,
     shortcuts: Mutex<BTreeMap<ShortcutAction, String>>,
     saves: Mutex<u32>,
@@ -136,7 +136,7 @@ impl MockSettingsStore {
             autostart_asked: Mutex::default(),
             onboarding: Mutex::default(),
             models_folder: Mutex::default(),
-            previous_models_folder: Mutex::default(),
+            previous_models_folders: Mutex::default(),
             last_destination: Mutex::default(),
             shortcuts: Mutex::default(),
             saves: Mutex::default(),
@@ -196,10 +196,10 @@ impl MockSettingsStore {
         self.models_folder.lock().clone()
     }
 
-    /// The previous models folder recorded, `None` when none was.
+    /// The previous models folders recorded, empty when none are pending.
     #[must_use]
-    pub fn previous_models_folder(&self) -> Option<crate::PreviousModelsFolder> {
-        self.previous_models_folder.lock().clone()
+    pub fn previous_models_folders(&self) -> Vec<crate::PreviousModelsFolder> {
+        self.previous_models_folders.lock().clone()
     }
 
     /// The destination of the last models folder record.
@@ -272,7 +272,14 @@ impl SettingsStore for MockSettingsStore {
     ) -> Result<(), StoreError> {
         self.record(|| {
             *self.models_folder.lock() = folder.cloned();
-            *self.previous_models_folder.lock() = previous.cloned();
+            let mut pending = self.previous_models_folders.lock();
+            pending.retain(|entry| entry.path() != destination.path());
+            if let Some(previous) = previous
+                && previous.path() != destination.path()
+                && !pending.iter().any(|entry| entry.path() == previous.path())
+            {
+                pending.push(previous.clone());
+            }
             *self.last_destination.lock() = Some(destination.clone());
         })
     }
@@ -282,10 +289,9 @@ impl SettingsStore for MockSettingsStore {
         previous: &crate::PreviousModelsFolder,
     ) -> Result<(), StoreError> {
         self.record(|| {
-            let mut slot = self.previous_models_folder.lock();
-            if slot.as_ref() == Some(previous) {
-                *slot = None;
-            }
+            self.previous_models_folders
+                .lock()
+                .retain(|entry| entry != previous);
         })
     }
 }

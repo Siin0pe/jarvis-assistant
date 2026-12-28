@@ -7,6 +7,8 @@ use std::sync::Arc;
 
 use fs4::available_space;
 
+use crate::leftovers::{PART_PREFIX, PART_SUFFIX};
+
 /// Bytes kept free beyond what a model still needs: the records, the
 /// partial folder's bookkeeping, and what the system and the other programs
 /// write meanwhile. Proposed; a download that leaves the disk
@@ -35,6 +37,27 @@ pub fn system_free_space(path: &Path) -> Option<u64> {
             None
         }
     }
+}
+
+/// Whether the file system of `folder` makes hard links, tried with two
+/// empty temporary files, deleted at once; they stay if Jarvis is killed
+/// meanwhile and `folder` is above the models folder. `false` when it cannot
+/// tell, so the room for a copy is asked for.
+///
+/// Blocking: it writes in `folder`.
+#[must_use]
+pub(crate) fn can_hard_link(folder: &Path) -> bool {
+    let mut named = tempfile::Builder::new();
+    named.prefix(PART_PREFIX).suffix(PART_SUFFIX);
+    let linked = named.tempfile_in(folder).and_then(|file| {
+        named
+            .make_in(folder, |link| std::fs::hard_link(file.path(), link))
+            .map(drop)
+    });
+    if let Err(error) = &linked {
+        tracing::debug!(%error, "the models' disk takes no hard link");
+    }
+    linked.is_ok()
 }
 
 #[cfg(test)]

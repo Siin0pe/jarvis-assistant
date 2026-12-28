@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use jarvis_plugins::StdioLauncher;
 use jarvis_protocol::{
-    McpLauncher, McpServerSpec, PluginId, ToolCall, ToolCallId, ToolContent, TurnId,
+    Lang, McpLauncher, McpServerSpec, PluginId, ToolCall, ToolCallId, ToolContent, TurnId,
 };
 use serde_json::{Value, json};
 use tokio::sync::mpsc;
@@ -48,9 +48,12 @@ async fn a_file_written_through_the_server_is_read_back_and_journaled() {
     let write = call("files.write", json!({ "path": path, "content": "hello" }));
     let read = call("files.read", json!({ "path": path }));
     for one in [&write, &read] {
-        let result = timeout(WAIT, session.call(&turn, one, CancellationToken::new()))
-            .await
-            .expect("the call took too long");
+        let result = timeout(
+            WAIT,
+            session.call(&turn, Lang::Fr, one, CancellationToken::new()),
+        )
+        .await
+        .expect("the call took too long");
         let Some(ToolContent::Text { text }) = result.content.first() else {
             panic!("no text in {result:?}");
         };
@@ -58,9 +61,12 @@ async fn a_file_written_through_the_server_is_read_back_and_journaled() {
     }
     // The write is in the journal, its path and its kind, never its text.
     let recent = call("files.recent", json!({}));
-    let result = timeout(WAIT, session.call(&turn, &recent, CancellationToken::new()))
-        .await
-        .expect("the call took too long");
+    let result = timeout(
+        WAIT,
+        session.call(&turn, Lang::Fr, &recent, CancellationToken::new()),
+    )
+    .await
+    .expect("the call took too long");
     let Some(ToolContent::Text { text }) = result.content.first() else {
         panic!("no text in {result:?}");
     };

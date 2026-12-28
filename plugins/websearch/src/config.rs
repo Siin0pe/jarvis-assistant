@@ -2,6 +2,7 @@
 
 use std::time::Duration;
 
+use jarvis_protocol::Lang;
 use url::Url;
 
 use crate::Error;
@@ -10,11 +11,15 @@ use crate::Error;
 /// `ddgs` posts to, with no API key.
 pub(crate) const SEARCH_ENDPOINT: &str = "https://html.duckduckgo.com/html/";
 
-/// The search API asked when `DuckDuckGo` refuses: French Wikipedia's
+/// The French search API asked when `DuckDuckGo` refuses: French Wikipedia's
 /// `MediaWiki` API, open to programs with no key under the Wikimedia API
 /// access policy, which asks for a `User-Agent` naming the client and a
 /// contact URL ([`FALLBACK_USER_AGENT`]).
-pub(crate) const FALLBACK_ENDPOINT: &str = "https://fr.wikipedia.org/w/api.php";
+pub(crate) const FALLBACK_ENDPOINT_FR: &str = "https://fr.wikipedia.org/w/api.php";
+
+/// The English search API asked when `DuckDuckGo` refuses: English Wikipedia's
+/// `MediaWiki` API.
+pub(crate) const FALLBACK_ENDPOINT_EN: &str = "https://en.wikipedia.org/w/api.php";
 
 /// The `User-Agent` of a request to the fallback: the client, its version
 /// and its repository, as the Wikimedia User-Agent policy asks.
@@ -26,9 +31,14 @@ pub(crate) const FALLBACK_USER_AGENT: &str = concat!(
     ") jarvis-websearch"
 );
 
-/// The language the HTML endpoint is asked to answer in, sent as a browser
-/// sends it.
-pub(crate) const ACCEPT_LANGUAGE: &str = "fr-FR,fr;q=0.9,en;q=0.8";
+/// The `Accept-Language` header sent to `DuckDuckGo`'s HTML endpoint for
+/// `lang`, as a browser sends it.
+pub(crate) const fn accept_language(lang: Lang) -> &'static str {
+    match lang {
+        Lang::Fr => "fr-FR,fr;q=0.9,en;q=0.8",
+        Lang::En => "en-US,en;q=0.9",
+    }
+}
 
 /// The page a refused search offers to open in the browser.
 pub(crate) const BROWSER_SEARCH_ENDPOINT: &str = "https://duckduckgo.com/";
@@ -84,8 +94,10 @@ pub(crate) const MAX_REDIRECTS: usize = 10;
 pub struct Config {
     /// Where the search is posted.
     pub search_endpoint: Url,
-    /// The search API asked when the first engine refuses or fails.
-    pub fallback_endpoint: Url,
+    /// The French search API asked when the first engine refuses or fails.
+    pub fallback_endpoint_fr: Url,
+    /// The English search API asked when the first engine refuses or fails.
+    pub fallback_endpoint_en: Url,
     /// The `User-Agent` of every request.
     pub user_agent: String,
     /// The timeout of one page read, body included.
@@ -109,8 +121,9 @@ pub struct Config {
 }
 
 impl Config {
-    /// The application's configuration: `DuckDuckGo`'s HTML page, French
-    /// Wikipedia as its fallback, a browser user agent and the limits above.
+    /// The application's configuration: `DuckDuckGo`'s HTML page, French and
+    /// English Wikipedia as its fallback, a browser user agent and the limits
+    /// above.
     ///
     /// # Errors
     ///
@@ -119,7 +132,8 @@ impl Config {
     pub fn duckduckgo() -> Result<Self, Error> {
         Ok(Self {
             search_endpoint: Url::parse(SEARCH_ENDPOINT).map_err(Error::BadEndpoint)?,
-            fallback_endpoint: Url::parse(FALLBACK_ENDPOINT).map_err(Error::BadEndpoint)?,
+            fallback_endpoint_fr: Url::parse(FALLBACK_ENDPOINT_FR).map_err(Error::BadEndpoint)?,
+            fallback_endpoint_en: Url::parse(FALLBACK_ENDPOINT_EN).map_err(Error::BadEndpoint)?,
             user_agent: USER_AGENT.to_owned(),
             timeout: TOOL_TIMEOUT,
             search_timeout: SEARCH_REQUEST_TIMEOUT,
@@ -129,6 +143,21 @@ impl Config {
             max_text_bytes: MAX_TEXT_BYTES,
             allow_private_addresses: false,
         })
+    }
+
+    /// The fallback search API for `lang`.
+    #[must_use]
+    pub const fn fallback_endpoint(&self, lang: Lang) -> &Url {
+        match lang {
+            Lang::Fr => &self.fallback_endpoint_fr,
+            Lang::En => &self.fallback_endpoint_en,
+        }
+    }
+
+    /// Replaces the fallback search API for every language with `endpoint`.
+    pub fn set_fallback_endpoint(&mut self, endpoint: Url) {
+        self.fallback_endpoint_fr = endpoint.clone();
+        self.fallback_endpoint_en = endpoint;
     }
 
     /// The same configuration, allowed to read the fake server a test runs
@@ -148,4 +177,32 @@ pub fn browser_search_url(query: &str) -> String {
         .append_pair("q", query)
         .finish();
     format!("{BROWSER_SEARCH_ENDPOINT}?{query}")
+}
+
+#[cfg(test)]
+mod tests {
+    use jarvis_protocol::Lang;
+    use url::Url;
+
+    use super::{Config, accept_language};
+
+    #[test]
+    fn wikipedia_fallback_and_accept_language_follow_the_language() {
+        let mut config = Config::duckduckgo().unwrap();
+        assert_eq!(
+            config.fallback_endpoint(Lang::Fr).as_str(),
+            "https://fr.wikipedia.org/w/api.php"
+        );
+        assert_eq!(
+            config.fallback_endpoint(Lang::En).as_str(),
+            "https://en.wikipedia.org/w/api.php"
+        );
+        assert_eq!(accept_language(Lang::Fr), "fr-FR,fr;q=0.9,en;q=0.8");
+        assert_eq!(accept_language(Lang::En), "en-US,en;q=0.9");
+
+        let custom = Url::parse("http://127.0.0.1:9/w/api.php").unwrap();
+        config.set_fallback_endpoint(custom.clone());
+        assert_eq!(config.fallback_endpoint(Lang::Fr), &custom);
+        assert_eq!(config.fallback_endpoint(Lang::En), &custom);
+    }
 }
