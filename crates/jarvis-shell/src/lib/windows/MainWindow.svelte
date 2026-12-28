@@ -8,6 +8,7 @@
   import { type Snippet, untrack } from "svelte";
   import { send as coreSend, type Send } from "../bridge/send";
   import { systemClock, type Clock } from "../clock";
+  import { leaveFilledField } from "../nav/focus";
   import { Navigator } from "../nav/navigator.svelte";
   import { FULLSCREEN, type Screen } from "../nav/screen";
   import NoticeStack from "../notices/NoticeStack.svelte";
@@ -86,6 +87,10 @@
   function onkeydown(event: KeyboardEvent): void {
     // A key of an input method's composition is the field's, not the window's.
     if (event.defaultPrevented || event.repeat || event.isComposing) return;
+    if (nav.screen.name === "settings" && leaveFilledField(event)) {
+      event.preventDefault();
+      return;
+    }
     void nav.key(event.key);
   }
 </script>
