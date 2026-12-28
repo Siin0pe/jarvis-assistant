@@ -211,7 +211,7 @@ impl Jarvis {
         let exe_dir = exe_dir()?;
         let installation = permissions::installation_folders(&exe_dir, plugins);
         let mut forbidden = vec![data.root().to_path_buf()];
-        forbidden.extend(installation.iter().cloned());
+        forbidden.extend(installation);
         let registry = Arc::new(ToolRegistry::new(Arc::clone(&plugins.launcher)));
         let permissions =
             permission_gate(data, &exe_dir, plugins, &bus, &registry, settings.language)?;
@@ -323,9 +323,9 @@ impl Jarvis {
             .set_models_location(Arc::new(models_location::ShellModelsLocation::new(
                 Arc::clone(&store),
                 manifest,
-                data.root().to_path_buf(),
-                models_dir.clone(),
-                installation,
+                jarvis_models::DefaultFolder::new(data.default_models_dir()),
+                jarvis_models::CurrentFolder::new(models_dir.clone()),
+                forbidden.clone(),
             )) as Arc<dyn ModelsLocation>);
         // During the first-launch journey Jarvis is not awake: no
         // conversation, no model; `start` wakes him once it is over.

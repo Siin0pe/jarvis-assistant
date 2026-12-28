@@ -57,15 +57,7 @@ pub(super) fn copy(
         Err(err) => return Err(failure_io(current.path(), &err)),
     };
     if !exists {
-        validate(
-            current,
-            &target,
-            chosen.is_some(),
-            forbidden,
-            free_space,
-            0,
-            None,
-        )?;
+        validate(current, default, chosen, forbidden, free_space, 0, None)?;
         if cancel.is_cancelled() {
             return Ok(ModelsFolderCopy::Cancelled);
         }
@@ -80,8 +72,8 @@ pub(super) fn copy(
         .ok_or_else(|| folder(current.path(), "the models folder went away"))?;
     validate(
         current,
-        &target,
-        chosen.is_some(),
+        default,
+        chosen,
         forbidden,
         free_space,
         source.missing_from(&target),

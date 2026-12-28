@@ -16,6 +16,8 @@ parking_lot.workspace = true
 rolling-file.workspace = true
 rusqlite.workspace = true
 rusqlite_migration.workspace = true
+# System identity of folders when rewriting `customModel` across a move (ADR-0128).
+same-file.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tempfile.workspace = true
