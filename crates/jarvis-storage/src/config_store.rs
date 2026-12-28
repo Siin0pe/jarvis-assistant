@@ -93,10 +93,12 @@ impl ConfigStore {
 }
 
 /// `custom` rewritten under `destination` when it sits inside `previous`:
-/// the path of the same file relative to the old models folder. Walks the
-/// ancestors of `custom` by system identity (`same-file`) first so a path
-/// through a link, share or mount still matches, falling back to canonical
-/// caseless names when the folder is absent.
+/// the path of the same file relative to the old models folder. Resolves
+/// symlinks on `custom` and walks its ancestors by system identity
+/// (`same-file`) first so a path through a link, share or mount still
+/// matches without falsely rewriting a link that points outside `previous`,
+/// falling back to canonical caseless names when the file or folder is
+/// absent.
 fn rewritten_custom_model(
     previous: &PreviousModelsFolder,
     custom: &str,
@@ -106,8 +108,12 @@ fn rewritten_custom_model(
     if !custom.is_absolute() {
         return None;
     }
-    let suffix = relative_inside_by_identity(previous.path(), custom)
-        .or_else(|| relative_inside_by_names(previous.path(), custom))?;
+    let suffix = if let Ok(resolved) = std::fs::canonicalize(custom) {
+        relative_inside_by_identity(previous.path(), &resolved)
+    } else {
+        relative_inside_by_identity(previous.path(), custom)
+            .or_else(|| relative_inside_by_names(previous.path(), custom))
+    }?;
     if suffix.as_os_str().is_empty()
         || suffix
             .components()

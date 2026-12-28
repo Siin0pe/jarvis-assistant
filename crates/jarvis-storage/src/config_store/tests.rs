@@ -612,6 +612,58 @@ fn a_brought_model_through_a_symlink_is_rewritten_on_move() {
         Config::load(&path).unwrap().custom_model.as_deref(),
         Some(expected.as_str())
     );
+
+    // A symlink to a subfolder or directly to the GGUF inside `previous`
+    // follows the move too, so cleanup does not break it.
+    let sub_link = temp.path().join("linked-sub");
+    symlink(real_old.join("mine"), &sub_link).unwrap();
+    let sub_custom = sub_link.join("model.gguf");
+    std::fs::write(
+        &path,
+        format!("customModel = {:?}\n", sub_custom.to_string_lossy()),
+    )
+    .unwrap();
+    store
+        .save_models_folder(Some(&folder), &destination, Some(&previous))
+        .unwrap();
+    assert_eq!(
+        Config::load(&path).unwrap().custom_model.as_deref(),
+        Some(expected.as_str())
+    );
+
+    let file_link = temp.path().join("linked-model.gguf");
+    symlink(&real_custom, &file_link).unwrap();
+    std::fs::write(
+        &path,
+        format!("customModel = {:?}\n", file_link.to_string_lossy()),
+    )
+    .unwrap();
+    store
+        .save_models_folder(Some(&folder), &destination, Some(&previous))
+        .unwrap();
+    assert_eq!(
+        Config::load(&path).unwrap().custom_model.as_deref(),
+        Some(expected.as_str())
+    );
+
+    // A symlink inside `previous` pointing to a GGUF outside it stays put.
+    let outside = temp.path().join("outside.gguf");
+    std::fs::write(&outside, b"outside").unwrap();
+    let link_inside = real_old.join("escape.gguf");
+    symlink(&outside, &link_inside).unwrap();
+    let escape = link_inside.to_string_lossy().into_owned();
+    std::fs::write(
+        &path,
+        format!("customModel = {:?}\n", link_inside.to_string_lossy()),
+    )
+    .unwrap();
+    store
+        .save_models_folder(Some(&folder), &destination, Some(&previous))
+        .unwrap();
+    assert_eq!(
+        Config::load(&path).unwrap().custom_model.as_deref(),
+        Some(escape.as_str())
+    );
 }
 
 #[test]
