@@ -140,7 +140,7 @@ impl PluginCatalogues for PluginWindows {
             return Ok(None);
         }
         // A link out of the plugin, or a pipe that would block, is not read.
-        let file = soft_canonicalize(file).map_err(|_| CatalogueError::Unreadable)?;
+        let file = soft_canonicalize(file).map_err(unreadable)?;
         if !file.starts_with(&folders.plugin) || !file.is_file() {
             return Err(CatalogueError::Unreadable);
         }
@@ -151,13 +151,19 @@ impl PluginCatalogues for PluginWindows {
         let mut bytes = Vec::new();
         File::open(file)
             .and_then(|file| file.take(limit).read_to_end(&mut bytes))
-            .map_err(|_| CatalogueError::Unreadable)?;
+            .map_err(unreadable)?;
         if bytes.len() > CATALOGUE_MAX_BYTES {
             return Err(CatalogueError::TooLarge);
         }
-        let text = String::from_utf8(bytes).map_err(|_| CatalogueError::Unreadable)?;
+        let text = String::from_utf8(bytes).map_err(unreadable)?;
         CatalogueSource::new(text).map(Some)
     }
+}
+
+/// Logs why a catalogue file could not be read, which the error does not say.
+fn unreadable(err: impl std::fmt::Display) -> CatalogueError {
+    tracing::warn!(error = %err, "a catalogue file cannot be read");
+    CatalogueError::Unreadable
 }
 
 /// The resolved folder of `plugin`, and its `page` folder if it is a folder
