@@ -65,6 +65,12 @@ pub(super) const ACTION_CLAIMS: &[&str] = &[
     "j'enregistre",
     "j'envoie",
     "je programme",
+    // The music (JAR-553). Not « je passe à la suivante »: a quiz's question.
+    "je remets la chanson",
+    "je remets la musique",
+    "je relance la musique",
+    "je passe à la chanson",
+    "je passe au morceau",
     // Past, French (JAR-425).
     "j'ai noté",
     "j'ai retenu",
@@ -114,6 +120,7 @@ pub(super) const ACTION_CLAIMS: &[&str] = &[
     "i'm paused",
     "i'm pausing",
     "i'm leaving you alone",
+    "i'm skipping to the next song",
     // Past, English (JAR-425).
     "i've done",
     "i've cancelled",
