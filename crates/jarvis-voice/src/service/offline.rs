@@ -62,15 +62,14 @@ impl OfflineListening {
     ///
     /// # Errors
     ///
-    /// [`VoiceStartError::Thread`] when the detector or the hearing
-    /// refuses the listening thread's settings.
+    /// [`VoiceStartError::Thread`] when the hearing refuses the listening
+    /// thread's settings.
     pub fn new(
         vad: Box<dyn Vad>,
         engine: Box<dyn SttEngine>,
         lang: Lang,
     ) -> Result<Self, VoiceStartError> {
-        let detector = SpeechDetector::new(vad, &detector_settings())
-            .map_err(|error| VoiceStartError::Thread(error.to_string()))?;
+        let detector = SpeechDetector::new(vad, &detector_settings());
         let hearing = Hearing::on(engine, lang)
             .map_err(|error| VoiceStartError::Thread(error.to_string()))?;
         Ok(Self {

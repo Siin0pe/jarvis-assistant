@@ -220,7 +220,7 @@ mod tests {
     use crate::EchoReference;
 
     fn canceller(tail: Duration) -> (crate::EchoReference, EchoCanceller) {
-        let (writer, reader) = EchoReference::new(Duration::from_secs(1)).unwrap();
+        let (writer, reader) = EchoReference::new(Duration::from_secs(1));
         (
             writer,
             EchoCanceller::new(reader, &CancellerSettings { tail }),

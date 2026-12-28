@@ -11,8 +11,10 @@ use tokio_util::sync::CancellationToken;
 
 use super::args::{ListArgs, ReplyArg, SendArgs, ThreadArgs};
 use super::read::{THREAD_TEXT_BYTES, Thread, cut_text, write_thread};
-use super::{Deadline, MailServer, tools};
-use crate::error::MailError;
+use super::{Access, Deadline, MailServer, Sending, tools};
+use crate::account::Account;
+use crate::discovery::ServerDirectory;
+use crate::error::{MailError, Proposal, ProposedSecurity, ProposedServer};
 use crate::mailbox::{Attachment, Folder, Mail, Mailbox, Session};
 use crate::names::MailTool;
 use crate::outbox::{Outbox, Outgoing, Sent};
@@ -166,6 +168,45 @@ struct HeldOutbox;
 impl Outbox for HeldOutbox {
     async fn send(&self, _: &Outgoing) -> Result<Sent, MailError> {
         std::future::pending().await
+    }
+}
+
+/// Records the domain each discovery asked for and answers what it was given.
+struct FakeDirectory {
+    domain: Mutex<Option<String>>,
+    calls: Mutex<usize>,
+    answer: Option<Proposal>,
+}
+
+#[async_trait]
+impl ServerDirectory for FakeDirectory {
+    async fn servers(&self, domain: &str) -> Option<Proposal> {
+        *self.domain.lock() = Some(domain.to_owned());
+        *self.calls.lock() += 1;
+        self.answer.clone()
+    }
+}
+
+fn account_of(pairs: &[(&str, &str)]) -> Result<Option<Account>, MailError> {
+    let map: BTreeMap<String, String> = pairs
+        .iter()
+        .map(|(key, value)| ((*key).to_owned(), (*value).to_owned()))
+        .collect();
+    Account::from_settings(move |key| map.get(key).cloned())
+}
+
+fn proposal() -> Proposal {
+    Proposal {
+        imap: Some(ProposedServer {
+            host: "imap.example.org".into(),
+            port: 993,
+            security: ProposedSecurity::Tls,
+        }),
+        smtp: Some(ProposedServer {
+            host: "smtp.example.org".into(),
+            port: 587,
+            security: ProposedSecurity::StartTls,
+        }),
     }
 }
 
@@ -461,7 +502,7 @@ async fn without_an_smtp_server_or_with_a_bad_mail_nothing_is_sent() {
         .send(&deadline(), send("Devis"))
         .await
         .unwrap_err();
-    assert!(matches!(error, MailError::NoSender), "{error:?}");
+    assert!(matches!(error, MailError::NoSender { .. }), "{error:?}");
 
     let outbox = FakeOutbox::default();
     let server = server(Some(Arc::new(outbox.clone())));
@@ -498,4 +539,123 @@ fn the_tools_served_are_the_enum_s() {
     let served: Vec<String> = tools::list().iter().map(|t| t.name.to_string()).collect();
     let named: Vec<&str> = MailTool::ALL.iter().map(MailTool::name).collect();
     assert_eq!(served, named);
+}
+
+#[tokio::test]
+async fn a_missing_server_proposes_what_autoconfig_found_without_opening_a_session() {
+    let directory = Arc::new(FakeDirectory {
+        domain: Mutex::new(None),
+        calls: Mutex::new(0),
+        answer: Some(proposal()),
+    });
+    let account = account_of(&[
+        ("JARVIS_SETTING_ADDRESS", "ana@example.org"),
+        ("JARVIS_SETTING_PASSWORD", "x"),
+    ])
+    .unwrap();
+    let server = MailServer::with_directory(Ok(account), directory.clone());
+    let error = server
+        .list(
+            &deadline(),
+            ListArgs {
+                folder: "INBOX".into(),
+                limit: None,
+                unread: false,
+            },
+        )
+        .await
+        .unwrap_err();
+    assert!(matches!(error, MailError::NoServer { .. }), "{error:?}");
+    let text = error.to_string();
+    assert!(text.contains("imap.example.org:993 (TLS)"), "{text}");
+    assert!(text.contains("smtp.example.org:587 (STARTTLS)"), "{text}");
+    assert_eq!(directory.domain.lock().as_deref(), Some("example.org"));
+    assert_eq!(*directory.calls.lock(), 1);
+
+    let no_smtp = account_of(&[
+        ("JARVIS_SETTING_ADDRESS", "ana@example.org"),
+        ("JARVIS_SETTING_PASSWORD", "x"),
+        ("JARVIS_SETTING_HOST", "imap.example.org"),
+    ])
+    .unwrap();
+    let server = MailServer::with_directory(Ok(no_smtp), directory.clone());
+    let error = server.send(&deadline(), send("Devis")).await.unwrap_err();
+    assert!(
+        matches!(&error, MailError::NoSender { proposed } if proposed.is_empty()),
+        "{error:?}"
+    );
+    assert_eq!(*directory.calls.lock(), 1);
+}
+
+#[tokio::test]
+async fn nothing_usable_keeps_the_message_asking_for_the_servers() {
+    let directory = Arc::new(FakeDirectory {
+        domain: Mutex::new(None),
+        calls: Mutex::new(0),
+        answer: None,
+    });
+    let account = account_of(&[
+        ("JARVIS_SETTING_ADDRESS", "ana@example.org"),
+        ("JARVIS_SETTING_PASSWORD", "x"),
+    ])
+    .unwrap();
+    let server = MailServer::with_directory(Ok(account), directory.clone());
+    let error = server
+        .list(
+            &deadline(),
+            ListArgs {
+                folder: "INBOX".into(),
+                limit: None,
+                unread: false,
+            },
+        )
+        .await
+        .unwrap_err();
+    let text = error.to_string();
+    assert!(
+        text.contains(
+            "the server of this address's provider is not known: the user enters the IMAP server, and the SMTP server to send"
+        ),
+        "{text}"
+    );
+    assert!(!text.contains("autoconfig"), "{text}");
+    assert_eq!(directory.domain.lock().as_deref(), Some("example.org"));
+
+    let error = server.send(&deadline(), send("Devis")).await.unwrap_err();
+    let text = error.to_string();
+    assert!(matches!(error, MailError::NoSender { .. }), "{error:?}");
+    assert!(text.contains("no SMTP server is set"), "{text}");
+    assert!(!text.contains("autoconfig"), "{text}");
+    assert_eq!(*directory.calls.lock(), 2);
+}
+
+#[tokio::test]
+async fn a_typed_host_never_asks_the_database() {
+    let directory = Arc::new(FakeDirectory {
+        domain: Mutex::new(None),
+        calls: Mutex::new(0),
+        answer: Some(proposal()),
+    });
+    let server = MailServer::with_access(
+        Access::Ready(Arc::new(mailbox())),
+        Sending::NotSet,
+        directory.clone(),
+        None,
+    );
+    let text = server
+        .list(
+            &deadline(),
+            ListArgs {
+                folder: "INBOX".into(),
+                limit: None,
+                unread: false,
+            },
+        )
+        .await
+        .unwrap();
+    assert!(text.contains("3 mails in INBOX"), "{text}");
+    let error = server.send(&deadline(), send("Devis")).await.unwrap_err();
+    assert!(matches!(error, MailError::NoSender { .. }), "{error:?}");
+    assert_eq!(*directory.calls.lock(), 0);
+    assert_eq!(*directory.domain.lock(), None);
 }
