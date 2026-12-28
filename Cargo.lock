@@ -3473,7 +3473,7 @@ name = "jarvis-files"
 version = "1.0.0-beta.1"
 dependencies = [
  "bytesize",
- "dirs 7.0.0",
+ "jarvis-plugin-kit",
  "jarvis-plugins",
  "jarvis-protocol",
  "jarvis-protocol-derive",
@@ -3523,7 +3523,7 @@ dependencies = [
 name = "jarvis-mail-templates"
 version = "1.0.0-beta.1"
 dependencies = [
- "dirs 7.0.0",
+ "jarvis-plugin-kit",
  "jarvis-plugins",
  "jarvis-protocol",
  "jarvis-protocol-derive",
@@ -3597,7 +3597,7 @@ dependencies = [
 name = "jarvis-notes"
 version = "1.0.0-beta.1"
 dependencies = [
- "dirs 7.0.0",
+ "jarvis-plugin-kit",
  "jarvis-plugins",
  "jarvis-protocol",
  "jarvis-protocol-derive",
@@ -3643,6 +3643,15 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.21",
  "zip",
+]
+
+[[package]]
+name = "jarvis-plugin-kit"
+version = "1.0.0-beta.1"
+dependencies = [
+ "dirs 7.0.0",
+ "rmcp",
+ "tempfile",
 ]
 
 [[package]]
@@ -3717,11 +3726,11 @@ dependencies = [
 name = "jarvis-reminders"
 version = "1.0.0-beta.1"
 dependencies = [
- "dirs 7.0.0",
  "icu_calendar",
  "icu_datetime",
  "icu_list",
  "icu_locale_core",
+ "jarvis-plugin-kit",
  "jarvis-plugins",
  "jarvis-protocol",
  "jarvis-protocol-derive",
@@ -3839,8 +3848,8 @@ dependencies = [
 name = "jarvis-study"
 version = "1.0.0-beta.1"
 dependencies = [
- "dirs 7.0.0",
  "jarvis-ooxml",
+ "jarvis-plugin-kit",
  "jarvis-plugins",
  "jarvis-protocol",
  "jarvis-protocol-derive",
