@@ -67,7 +67,7 @@ export class DisplayChoice {
     return this.#choice.load();
   }
 
-  /** Sends `change`, made on the row of `field`; ignored while another is on its way. */
+  /** Sends `change`, made on the row of `field`; a change asked meanwhile follows it at the revision it made. */
   choose(field: DisplayField, change: Partial<DisplaySettings>): Promise<void> {
     return this.#choice.choose(field, change);
   }

@@ -38,6 +38,7 @@ export class SettingChoice<Field extends string, Change> {
   /** The settings sent and accepted, shown until the core reports a newer revision. */
   #asked: { settings: CoreSettings; revision: number } | null = $state(null);
   #pending: { field: Field; change: Change; finish: () => void }[] = [];
+  #draining = false;
 
   get #core(): CoreSettings | null {
     return newest(this.#read, this.followed());
@@ -81,21 +82,26 @@ export class SettingChoice<Field extends string, Change> {
     this.busy = true;
     return new Promise<void>((finish) => {
       this.#pending.push({ field, change, finish });
-      if (this.#pending.length === 1) void this.#drain();
+      if (!this.#draining) void this.#drain();
     });
   }
 
   async #drain(): Promise<void> {
-    while (this.#pending.length > 0) {
-      const next = this.#pending.shift();
-      if (next === undefined) break;
-      this.problem = null;
-      try {
-        await this.#sendOne(next.field, next.change);
-      } finally {
-        if (this.#pending.length === 0) this.busy = false;
-        next.finish();
+    this.#draining = true;
+    try {
+      while (this.#pending.length > 0) {
+        const next = this.#pending.shift();
+        if (next === undefined) break;
+        this.problem = null;
+        try {
+          await this.#sendOne(next.field, next.change);
+        } finally {
+          next.finish();
+        }
       }
+    } finally {
+      this.#draining = false;
+      this.busy = false;
     }
   }
 

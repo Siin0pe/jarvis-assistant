@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
-// A choice of the core's settings: two changes asked one right after the
-// other are both applied, at the revision each one made.
+// A choice of the core's settings: close changes applied in turn at the
+// revision each one made, and busy held until the settings are read again.
 import { flushSync } from "svelte";
 import { expect, it } from "vitest";
 import type { Send } from "../bridge/send";
@@ -53,4 +53,35 @@ it("applies two close changes in turn, at the revision each one made", async () 
   expect(choice.shown?.functionBar).toBe("top");
   expect(choice.problem).toBeNull();
   expect(choice.busy).toBe(false);
+});
+
+it("releases busy only once the settings are read again after an accepted change", async () => {
+  const first = settings({ revision: 4 });
+  let reads = 0;
+  let release: (outcome: CommandOutcome) => void = () => {};
+  const readAgain = new Promise<CommandOutcome>((resolve) => (release = resolve));
+  const send: Send = async (command: Command): Promise<CommandOutcome> => {
+    if (command.type === "settings.get") {
+      reads += 1;
+      return reads === 1 ? { status: "settings", settings: first } : readAgain;
+    }
+    if (command.type === "settings.update") return { status: "accepted" };
+    return { status: "rejected", error: { code: "unavailable", command: command.type } };
+  };
+  const choice = new SettingChoice<"functionBar", FunctionBar>(
+    send,
+    () => null,
+    (shown, side) => ({ ...shown, functionBar: side }),
+    { conflict: "changed", other: "refused", unreachable: "unreachable" },
+  );
+  await choice.load();
+
+  const change = choice.choose("functionBar", "right");
+  await settle();
+  expect(choice.busy).toBe(true);
+
+  release({ status: "settings", settings: { ...first, revision: 5, functionBar: "right" } });
+  await change;
+  expect(choice.busy).toBe(false);
+  expect(choice.shown?.functionBar).toBe("right");
 });
