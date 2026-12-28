@@ -22,9 +22,10 @@ interface Core {
 
 async function open(
   answers: Partial<Record<Command["type"], (command: Command) => Promise<CommandOutcome>>> = {},
+  start: Partial<CoreSettings> = {},
 ): Promise<Core> {
   const store = new HudStore({ now: () => 0 });
-  const core: Core = { root: document.body, held: settings({ revision: 7 }), sent: [], store };
+  const core: Core = { root: document.body, held: settings({ revision: 7, ...start }), sent: [], store };
   const send = vi.fn<Send>(async (command) => {
     core.sent.push(command);
     const answer = answers[command.type];
@@ -82,16 +83,25 @@ describe("the language setting", () => {
   });
 
   it("keeps the core's language and says why when the change is refused", async () => {
-    const core = await open({
-      "settings.update": async () => ({
-        status: "rejected",
-        error: { code: "invalid_argument", reason: "x" },
-      }),
+    // happy-dom matches `:checked` on inputs alone, so Svelte's binding reads
+    // the first option whatever is picked: the pick has to be that one.
+    const [first, held] = LANGUAGES;
+    if (first === undefined || held === undefined) throw new Error("only one language");
+    const core = await open(
+      {
+        "settings.update": async () => ({
+          status: "rejected",
+          error: { code: "invalid_argument", reason: "x" },
+        }),
+      },
+      { language: held },
+    );
+    await pick(core.root, first);
+    expect(core.sent).toContainEqual({
+      type: "settings.update",
+      settings: { ...core.held, language: first },
     });
-    const chosen = LANGUAGES.find((language) => language !== core.held.language);
-    if (chosen === undefined) throw new Error("only one language");
-    await pick(core.root, chosen);
-    expect(select(core.root).value).toBe(core.held.language);
+    expect(select(core.root).value).toBe(held);
     expect(core.root.textContent).toContain(texts.voice.refused.other);
   });
 
