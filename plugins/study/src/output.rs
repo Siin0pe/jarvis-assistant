@@ -1,7 +1,8 @@
 //! A rendered document written to its file: a temporary file in the same
 //! folder, synced, then renamed over the target, so a failure never leaves a
 //! half-written document. A file that must replace nothing is staged in a
-//! temporary folder beside its target first.
+//! temporary folder beside its target first, then moved, or copied where the
+//! file system cannot move without replacing.
 
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
@@ -34,16 +35,18 @@ pub(crate) fn write(path: &str, format: Format, document: &Document) -> Result<(
 /// Renders `document` in `format` and writes it at `path`, where nothing may
 /// stand yet: the file is staged in a temporary folder of the same folder,
 /// then moved there without replacing, so a file that appears meanwhile is
-/// kept too.
+/// kept too. Where the move is refused, the staged file is copied into a new
+/// file instead.
 ///
 /// # Errors
 ///
-/// [`StudyError::CorrectionExists`] when `path` is taken, and the errors of
-/// [`write`].
+/// [`StudyError::CorrectionExists`] when `path` is taken,
+/// [`StudyError::Save`] when the file cannot be written, and the other errors
+/// of [`write`].
 pub(crate) fn write_new(path: &str, format: Format, document: &Document) -> Result<(), StudyError> {
     format.check_path(path)?;
     let target = resolved_path(path)?;
-    let io = |source| StudyError::Io {
+    let save = |source| StudyError::Save {
         path: path.to_owned(),
         source,
     };
@@ -53,24 +56,46 @@ pub(crate) fn write_new(path: &str, format: Format, document: &Document) -> Resu
     let staging = tempfile::Builder::new()
         .prefix(".jarvis-study-")
         .tempdir_in(folder)
-        .map_err(io)?;
+        .map_err(save)?;
     let staged = staging.path().join(name);
     let staged_text = staged
         .to_str()
         .ok_or_else(|| StudyError::Invalid(format!("{path:?} is not in a UTF-8 folder")))?;
-    write(staged_text, format, document)?;
-    tempfile::TempPath::try_from_path(staged)
-        .map_err(io)?
-        .persist_noclobber(&target)
-        .map_err(|error| {
-            if error.error.kind() == std::io::ErrorKind::AlreadyExists {
-                StudyError::CorrectionExists {
-                    path: path.to_owned(),
-                }
-            } else {
-                io(error.error)
+    // The staging folder is gone once this returns: the error names `path`.
+    write(staged_text, format, document).map_err(|error| match error {
+        StudyError::Io { source, .. } => save(source),
+        other => other,
+    })?;
+    let staged = tempfile::TempPath::try_from_path(staged).map_err(save)?;
+    let Err(refused) = staged.persist_noclobber(&target) else {
+        return Ok(());
+    };
+    copy_unmoved(refused.error, &refused.path, &target).map_err(|source| {
+        if source.kind() == std::io::ErrorKind::AlreadyExists {
+            StudyError::CorrectionExists {
+                path: path.to_owned(),
             }
-        })
+        } else {
+            save(source)
+        }
+    })
+}
+
+/// What follows a refused move of `staged` to `target`: unless the target is
+/// taken, `staged` is copied into a new file, for a file system that can
+/// neither rename without replacing nor hard link (some network and FUSE
+/// mounts). A copy that fails removes the file it created.
+fn copy_unmoved(refusal: std::io::Error, staged: &Path, target: &Path) -> std::io::Result<()> {
+    if refusal.kind() == std::io::ErrorKind::AlreadyExists {
+        return Err(refusal);
+    }
+    let mut from = std::fs::File::open(staged)?;
+    let mut to = std::fs::File::create_new(target)?;
+    let Err(error) = std::io::copy(&mut from, &mut to).and_then(|_| to.sync_all()) else {
+        return Ok(());
+    };
+    drop(to);
+    std::fs::remove_file(target).and(Err(error))
 }
 
 /// Writes `bytes` at `path` through a temporary file in the same folder.
@@ -141,7 +166,7 @@ fn new_file_path(path: &str) -> Result<PathBuf, StudyError> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Document, Format, StudyError, write, write_new};
+    use super::{Document, Format, StudyError, copy_unmoved, write, write_new};
     use crate::document::{Language, Part};
 
     fn document() -> Document {
@@ -190,6 +215,36 @@ mod tests {
                 .collect();
             assert_eq!(names, [std::ffi::OsString::from(name)]);
         }
+    }
+
+    #[test]
+    fn a_refused_move_copies_into_a_new_file_only() {
+        use std::io::{Error, ErrorKind};
+        let dir = tempfile::tempdir().expect("a folder");
+        let staged = dir.path().join("staged");
+        std::fs::write(&staged, "nouveau").expect("the staged file");
+        let target = dir.path().join("fiche.md");
+        let refusal = |kind| Error::from(kind);
+
+        let error = copy_unmoved(refusal(ErrorKind::AlreadyExists), &staged, &target)
+            .expect_err("the target was taken");
+        assert_eq!(error.kind(), ErrorKind::AlreadyExists);
+        assert!(!target.exists());
+
+        copy_unmoved(refusal(ErrorKind::Unsupported), &staged, &target).expect("copied");
+        assert_eq!(std::fs::read(&target).expect("the file reads"), b"nouveau");
+
+        std::fs::write(&target, "ancien").expect("an existing file");
+        let error = copy_unmoved(refusal(ErrorKind::Unsupported), &staged, &target)
+            .expect_err("the target is taken");
+        assert_eq!(error.kind(), ErrorKind::AlreadyExists);
+        assert_eq!(std::fs::read(&target).expect("the file reads"), b"ancien");
+
+        // A folder cannot be copied: nothing is left at the new target.
+        let other = dir.path().join("autre.md");
+        copy_unmoved(refusal(ErrorKind::Unsupported), dir.path(), &other)
+            .expect_err("a folder is not copied");
+        assert!(!other.exists());
     }
 
     #[test]
