@@ -37,7 +37,8 @@ pub(super) const MONTHS_EN: [&str; 12] = [
 ];
 
 /// « 13/12/2026 », « 13/12 » and « 13/12/26 » in French, « 2026-12-13 »
-/// in both languages.
+/// in both languages. A date without a year needs a two-digit day and
+/// month: « 3/4 » is a fraction, not « trois avril ».
 pub(super) fn date(p: &[Piece], i: usize, lang: Lang) -> Option<(String, usize)> {
     let (first, sep, second) = (number(p, i)?, mark(p, i + 1)?, number(p, i + 2)?);
     let (day, month, year_value, next) = match sep {
@@ -63,6 +64,9 @@ pub(super) fn date(p: &[Piece], i: usize, lang: Lang) -> Option<(String, usize)>
                 };
                 (Some(value), i + 5)
             } else {
+                if first.text.len() != 2 || second.text.len() != 2 {
+                    return None;
+                }
                 (None, i + 3)
             };
             (first.plain(2)?, second.plain(2)?, year_value, next)

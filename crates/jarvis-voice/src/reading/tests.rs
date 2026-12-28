@@ -131,6 +131,10 @@ fn dates_are_read_in_words() {
         "Le treize décembre deux mille vingt-six, tout est prêt."
     );
     assert_eq!(
+        fr("Le rapport 3/4 est prêt."),
+        "Le rapport trois/quatre est prêt."
+    );
+    assert_eq!(
         en("On 2026-12-13, we ship."),
         "On December thirteenth twenty twenty-six, we ship."
     );
