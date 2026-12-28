@@ -57,18 +57,33 @@ const PROSE = /[éèêëàâîïôùûçÉÈÀÊÎÔÇ]|^\p{Lu}\p{Ll}+[ '’]\p{
 /** Written text that is not prose: a font's family. */
 const NOT_PROSE = new Set(["Saira Condensed"]);
 /** The attributes a user reads or hears. */
-const READ = new Set(["alt", "aria-description", "aria-label", "aria-valuetext", "label", "placeholder", "title"]);
+const READ = new Set([
+  ...["alt", "aria-description", "aria-label", "aria-valuetext", "label", "placeholder", "title"],
+  ...["description", "heading", "help", "hint", "subtitle"],
+]);
+/** One word opened by a capital: in the markup's braces, a text. */
+const ONE_WORD = /^\p{Lu}\p{Ll}+…?$/u;
 const WORD = /\p{L}{2}/u;
 
-/** The texts written in a component's markup, outside its braces. */
+/** The texts written in a component's markup, in and outside its braces. */
 function markupTexts(source: string): string[] {
   const found: string[] = [];
   const visit = (node: unknown): void => {
     if (Array.isArray(node)) return node.forEach(visit);
     if (typeof node !== "object" || node === null) return;
-    const part = node as { type?: string; name?: string; data?: string; value?: unknown };
+    const part = node as { type?: string; name?: string; data?: string; value?: unknown; quasis?: unknown[] };
     if (part.type === "StyleSheet" || part.type === "StyleDirective") return;
     if (part.type === "Text" && WORD.test(part.data ?? "")) found.push((part.data ?? "").trim());
+    // A string of an expression, or a template's parts around its holes.
+    const string =
+      part.type === "Literal" && typeof part.value === "string"
+        ? part.value
+        : part.type === "TemplateElement"
+          ? (part.value as { cooked?: string }).cooked
+          : undefined;
+    if (string !== undefined && (PROSE.test(string) || ONE_WORD.test(string)) && !NOT_PROSE.has(string)) {
+      found.push(string);
+    }
     if (part.type === "Attribute") {
       // Another attribute's text is a class or a state, not a text.
       if (READ.has(part.name ?? "")) visit(part.value);
@@ -151,6 +166,8 @@ describe("the HUD's texts", () => {
     expect(hardCoded("a.svelte", "<p>Bonjour</p>")).toEqual(["Bonjour"]);
     expect(hardCoded("a.svelte", '<button aria-label="Close">×</button>')).toEqual(["Close"]);
     expect(hardCoded("a.ts", 'const a = "Fermé";')).toEqual(["Fermé"]);
+    expect(hardCoded("a.svelte", '<p>{busy ? "Saving" : "Cancel"}</p>')).toEqual(["Saving", "Cancel"]);
+    expect(hardCoded("a.svelte", '<SettingRow help="Try again" />')).toEqual(["Try again"]);
     expect(hardCoded("a.svelte", '<p class="one two" style:width="{w}px">{texts.title} ×</p>')).toEqual([]);
   });
 
