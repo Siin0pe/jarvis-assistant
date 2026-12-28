@@ -7,7 +7,7 @@
 
 ## Context
 
-The rule files have grown to 212 KiB of rules in 20 files, about 53,000 tokens, with 373 bullets and 66 of them longer than 600 characters. The root `AGENTS.md` stays under 200 lines, but the limit counts lines and very long lines pass it. `crates/jarvis-shell/AGENTS.md` alone is 28 KiB, so root plus shell is 41.6 KiB, past Codex's 32 KiB `project_doc_max_bytes` limit.
+The rule files have grown to about 207 KiB of rules in 20 files, about 53,000 tokens, with 373 bullets and 66 of them longer than 600 characters. The root `AGENTS.md` stays under 200 lines, but the limit counts lines and very long lines pass it. `crates/jarvis-shell/AGENTS.md` alone is 27.5 KiB, so root plus shell is 40.6 KiB, past Codex's 32 KiB `project_doc_max_bytes` limit.
 
 The audit behind this change also found:
 
