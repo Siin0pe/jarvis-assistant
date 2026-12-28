@@ -45,7 +45,7 @@ fn said(reminders: &[&Reminder]) -> [String; 2] {
         })
         .collect();
     let said = list(&rings, None, 0, now).expect("written");
-    [said.fr, said.en]
+    [said.get(Lang::Fr).to_owned(), said.get(Lang::En).to_owned()]
 }
 
 #[test]
@@ -148,7 +148,7 @@ fn a_change_is_noted_and_the_days_with_no_reminder_are_said() {
     let now = ms(date(2026, 12, 28).at(12, 0, 0, 0));
     let noted = noted(&once("2026-12-30T09:00:00"), &[], now).expect("written");
     assert_eq!(
-        noted.fr,
+        noted.get(Lang::Fr),
         "C'est noté : le garage, mercredi 30 décembre à 09:00."
     );
     let first = date(2027, 1, 1);
@@ -160,7 +160,7 @@ fn a_change_is_noted_and_the_days_with_no_reminder_are_said() {
         ),
     ] {
         let none = list(&[], Some(Period { first, last }), 0, now).expect("written");
-        assert_eq!(none.fr, fr);
+        assert_eq!(none.get(Lang::Fr), fr);
     }
 }
 
@@ -174,7 +174,7 @@ fn the_reminders_of_other_days_and_those_beside_a_new_one_are_told() {
     };
     let none = list(&[], Some(days), 3, now).expect("written");
     assert_eq!(
-        none.fr,
+        none.get(Lang::Fr),
         "Aucun rappel, mardi 29 décembre 2026.\nAutres jours : 3."
     );
     let running = reminder("Minuteur", "2026-12-28T12:20:00", Repeat::Once, Vec::new());
@@ -185,7 +185,7 @@ fn the_reminders_of_other_days_and_those_beside_a_new_one_are_told() {
     };
     let noted = noted(&new, &[other], now).expect("written");
     assert_eq!(
-        noted.fr,
+        noted.get(Lang::Fr),
         "C'est noté : Minuteur, 12:10.\nIl y a aussi : Minuteur, 12:20."
     );
 }

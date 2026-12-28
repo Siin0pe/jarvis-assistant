@@ -215,7 +215,7 @@ fn the_summary_of_every_step_asked_starts_with_a_known_verb() {
         for tool in tools.filter(|tool| tool.confirm.is_some()) {
             asked += 1;
             let summary = tool.summary.as_ref().unwrap();
-            for said in [&summary.fr, &summary.en] {
+            for said in summary.values() {
                 let first = words(said).swap_remove(0);
                 let known = StepVerb::ALL.into_iter().any(|verb| verb.starts(&first));
                 assert!(known, "{}: {said}", tool.name);

@@ -22,8 +22,5 @@ pub(crate) fn core_label(tool: CoreToolName) -> ToolLabel {
         CoreToolName::ConnectionsLink => ("Link an account", "Lier un compte"),
         CoreToolName::ToolsLoad => ("Load tools", "Charger des outils"),
     };
-    ToolLabel {
-        en: en.to_owned(),
-        fr: fr.to_owned(),
-    }
+    ToolLabel::en_fr(en, fr)
 }

@@ -285,12 +285,7 @@ impl PluginManifest {
         )?;
         for setting in &self.settings {
             name_check("setting", &setting.key, Dots::Refused)?;
-            if setting
-                .label
-                .both()
-                .into_iter()
-                .any(|label| label.trim().is_empty())
-            {
+            if setting.label.values().any(|label| label.trim().is_empty()) {
                 return Err(ManifestError::EmptyLabel(setting.key.clone()));
             }
             let is_choice = setting.kind == SettingKind::Choice;
@@ -344,13 +339,13 @@ fn validate_engine(engine: &EngineSurface) -> Result<(), ManifestError> {
         }
         // A label shown blank would be an activity row with no words.
         if let Some(label) = &tool.label
-            && (label.en.trim().is_empty() || label.fr.trim().is_empty())
+            && label.values().any(|text| text.trim().is_empty())
         {
             return Err(ManifestError::EmptyLabel(tool.name.clone()));
         }
         // A blank sentence would make the wait silent.
         if let Some(slow) = &tool.slow
-            && (slow.en.trim().is_empty() || slow.fr.trim().is_empty())
+            && slow.values().any(|text| text.trim().is_empty())
         {
             return Err(ManifestError::EmptyLabel(tool.name.clone()));
         }
@@ -364,7 +359,7 @@ fn validate_engine(engine: &EngineSurface) -> Result<(), ManifestError> {
                         c.is_control() || is_invisible(c) || matches!(c, '\u{2028}' | '\u{2029}')
                     })
             };
-            if !valid(&suggestion.en) || !valid(&suggestion.fr) {
+            if !suggestion.values().all(valid) {
                 return Err(ManifestError::BadSuggestion(tool.name.clone()));
             }
         }
@@ -374,9 +369,8 @@ fn validate_engine(engine: &EngineSurface) -> Result<(), ManifestError> {
         // Each language is a template of its own, and none is left blank.
         if let Some(summary) = &tool.summary
             && let Some(bad) = summary
-                .both()
-                .into_iter()
-                .find(|text| text.trim().is_empty() || !is_template(text))
+                .values()
+                .find(|&text| text.trim().is_empty() || !is_template(text))
         {
             return Err(ManifestError::BadSummary(bad.to_owned()));
         }
@@ -487,13 +481,14 @@ mod tests {
     }
 
     #[test]
-    fn a_setting_label_names_both_languages_or_nothing() {
+    fn a_setting_label_requires_english_and_refuses_blank_texts() {
         let labelled = |label: &str| {
             PluginManifest::from_toml(&format!(
                 "{BASE}[engine]\nskills = \"skills/\"\n[[settings]]\nkey = \"k\"\nlabel = {label}\nkind = \"text\"\n"
             ))
         };
         assert!(labelled("{ en = \"Label\", fr = \"Libellé\" }").is_ok());
+        assert!(labelled("{ en = \"Label\" }").is_ok());
         for blank in [
             "{ en = \" \", fr = \"Libellé\" }",
             "{ en = \"Label\", fr = \"\" }",
@@ -508,7 +503,7 @@ mod tests {
             Err(ManifestError::Parse(_))
         ));
         assert!(matches!(
-            labelled("{ en = \"Label\" }"),
+            labelled("{ fr = \"Libellé\" }"),
             Err(ManifestError::Parse(_))
         ));
     }

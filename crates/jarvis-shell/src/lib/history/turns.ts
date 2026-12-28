@@ -24,7 +24,7 @@ export function actionsOf(turn: Turn): Action[] {
     else if (result === undefined) outcome = "pending";
     else if (result.outcome === "failed") outcome = "notDone";
     else outcome = call.decision === "ask" ? "agreed" : "done";
-    return { id: call.id, text: call.summary ?? call.label?.fr ?? texts.history.tool, outcome };
+    return { id: call.id, text: call.summary ?? call.label?.fr ?? call.label?.en ?? texts.history.tool, outcome };
   });
 }
 

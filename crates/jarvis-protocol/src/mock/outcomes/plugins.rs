@@ -21,10 +21,7 @@ fn tool(name: &str, fr: &str, access: ToolAccess, confirm: Option<PermissionReas
         confirm_when: None,
         access,
         summary: None,
-        label: Some(ToolLabel {
-            en: name.to_owned(),
-            fr: fr.to_owned(),
-        }),
+        label: Some(ToolLabel::en_fr(name, fr)),
         paths: Vec::new(),
         always_allow_by: None,
         untrusted_output: false,
@@ -36,10 +33,7 @@ fn tool(name: &str, fr: &str, access: ToolAccess, confirm: Option<PermissionReas
 
 /// A tool that offers a request on the full screen at rest.
 fn suggested(mut tool: ToolPolicy, en: &str, fr: &str) -> ToolPolicy {
-    tool.suggestion = Some(Localized {
-        en: en.to_owned(),
-        fr: fr.to_owned(),
-    });
+    tool.suggestion = Some(Localized::en_fr(en, fr));
     tool
 }
 

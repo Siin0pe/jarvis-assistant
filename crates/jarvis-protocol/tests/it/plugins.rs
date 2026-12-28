@@ -6,7 +6,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use jarvis_protocol::{PluginManifest, Requirements};
+use jarvis_protocol::{Lang, PluginManifest, Requirements};
 
 /// Every plugin manifest of the repository, sorted by path.
 fn manifests() -> Vec<PathBuf> {
@@ -46,7 +46,8 @@ fn every_setting_label_is_worded_in_each_language() {
         let manifest = PluginManifest::from_toml(&text).expect("a valid manifest");
         for setting in &manifest.settings {
             assert_ne!(
-                setting.label.en, setting.label.fr,
+                setting.label.get(Lang::En),
+                setting.label.get(Lang::Fr),
                 "{} is worded once",
                 setting.key
             );
@@ -83,8 +84,13 @@ fn every_summary_is_worded_in_each_language_and_shows_no_identifier() {
         let manifest = PluginManifest::from_toml(&text).expect("a valid manifest");
         let tools = manifest.engine.iter().flat_map(|engine| &engine.tools);
         for (tool, summary) in tools.filter_map(|tool| Some((tool, tool.summary.as_ref()?))) {
-            assert_ne!(summary.en, summary.fr, "{} is worded once", tool.name);
-            for template in summary.both() {
+            assert_ne!(
+                summary.get(Lang::En),
+                summary.get(Lang::Fr),
+                "{} is worded once",
+                tool.name
+            );
+            for template in summary.values() {
                 for argument in arguments(template) {
                     assert!(
                         argument != "id" && !argument.ends_with("Id"),
@@ -105,8 +111,13 @@ fn a_look_at_the_screen_says_its_wait_in_each_language() {
         let manifest = PluginManifest::from_toml(&text).expect("a valid manifest");
         for tool in manifest.engine.iter().flat_map(|engine| &engine.tools) {
             if let Some(said) = &tool.slow {
-                assert_ne!(said.en, said.fr, "{} is worded once", tool.name);
-                slow.push((tool.name.clone(), said.fr.clone()));
+                assert_ne!(
+                    said.get(Lang::En),
+                    said.get(Lang::Fr),
+                    "{} is worded once",
+                    tool.name
+                );
+                slow.push((tool.name.clone(), said.get(Lang::Fr).to_owned()));
             }
         }
     }

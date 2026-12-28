@@ -227,8 +227,5 @@ pub(crate) fn save_error() -> Localized {
 }
 
 fn each(say: impl Fn(Lang) -> String) -> Localized {
-    Localized {
-        en: say(Lang::En),
-        fr: say(Lang::Fr),
-    }
+    Localized::en_fr(say(Lang::En), say(Lang::Fr))
 }

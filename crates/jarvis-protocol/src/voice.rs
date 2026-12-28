@@ -59,6 +59,12 @@ pub enum Lang {
     En,
 }
 
+impl Lang {
+    /// Every language of Jarvis, in the order the HUD offers them: the
+    /// single list the HUD reads (ADR-0175).
+    pub const ALL: [Self; 2] = [Self::Fr, Self::En];
+}
+
 /// The speech recognition model the user chooses (« Modèle de
 /// reconnaissance », ADR-0100). Nemotron 3.5 ASR Streaming always follows
 /// the microphone: it ends each utterance, hears « Jarvis » and lets the
@@ -252,7 +258,7 @@ mod tests {
 
     #[test]
     fn a_language_code_and_a_listen_state_name_are_what_serde_writes() {
-        for lang in [Lang::Fr, Lang::En] {
+        for lang in Lang::ALL {
             assert_eq!(serde_json::to_value(lang).unwrap(), lang.code());
             assert_eq!(Lang::from_code(lang.code()), Some(lang));
         }

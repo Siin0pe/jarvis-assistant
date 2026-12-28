@@ -226,10 +226,7 @@ fn said(lang: Lang, policy: &ToolRules, arguments: &Value, held: &[String]) -> S
                     Lang::Fr => "Utiliser un outil".to_owned(),
                     Lang::En => "Use a tool".to_owned(),
                 },
-                |label| match lang {
-                    Lang::Fr => label.fr.clone(),
-                    Lang::En => label.en.clone(),
-                },
+                |label| label.get(lang).to_owned(),
             )
         },
         |template| spoken(template.get(lang), arguments, &policy.paths),

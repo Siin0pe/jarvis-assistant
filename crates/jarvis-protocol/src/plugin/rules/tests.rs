@@ -20,10 +20,7 @@ fn policy(access: ToolAccess) -> ToolPolicy {
 }
 
 fn said() -> Localized {
-    Localized {
-        en: "Looking.".to_owned(),
-        fr: "Je regarde.".to_owned(),
-    }
+    Localized::en_fr("Looking.", "Je regarde.")
 }
 
 #[test]

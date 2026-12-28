@@ -60,10 +60,7 @@ pub(super) fn announcement(
             .call
             .label
             .as_ref()
-            .map_or(said.as_str(), |label| match lang {
-                Lang::Fr => label.fr.as_str(),
-                Lang::En => label.en.as_str(),
-            });
+            .map_or(said.as_str(), |label| label.get(lang));
         if !names.contains(&name) {
             names.push(name);
         }
@@ -189,10 +186,7 @@ mod tests {
 
     #[test]
     fn past_its_bound_the_announcement_says_the_name_of_each_step() {
-        let label = |fr: &str| ToolLabel {
-            en: "Replace the selected text".to_owned(),
-            fr: fr.to_owned(),
-        };
+        let label = |fr: &str| ToolLabel::en_fr("Replace the selected text", fr);
         let replace = |said: &str| {
             let mut call = asked(planned("jarvis.writing", "writing.replace_selection", said));
             call.call.label = Some(label("Remplacer le texte sélectionné"));

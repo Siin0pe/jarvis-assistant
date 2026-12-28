@@ -271,11 +271,14 @@ mod tests {
         };
         let written = json!({ "en": "Today.", "fr": "Aujourd'hui." });
         let answer = read(written.clone(), false).expect("written");
-        assert_eq!(answer.both(), ["Today.", "Aujourd'hui."]);
+        assert_eq!(answer.get(Lang::En), "Today.");
+        assert_eq!(answer.get(Lang::Fr), "Aujourd'hui.");
         assert_eq!(read(written, true), None);
+        let english_only = read(json!({ "en": "Today." }), false).expect("English only");
+        assert_eq!(english_only.get(Lang::Fr), "Today.");
         for bad in [
             json!("Today."),
-            json!({ "en": "Today." }),
+            json!({ "fr": "Aujourd'hui" }),
             json!({ "en": "a", "fr": "b", "de": "c" }),
         ] {
             assert_eq!(read(bad, false), None);

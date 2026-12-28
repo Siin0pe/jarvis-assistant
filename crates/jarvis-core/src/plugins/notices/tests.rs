@@ -11,10 +11,7 @@ use super::*;
 
 /// `en` and `fr`, as a plugin sends a text.
 fn both(en: &str, fr: &str) -> Localized {
-    Localized {
-        en: en.to_owned(),
-        fr: fr.to_owned(),
-    }
+    Localized::en_fr(en, fr)
 }
 
 fn notice(text: &str, tag: Option<&str>) -> PluginNoticeMessage {
