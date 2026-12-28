@@ -62,11 +62,7 @@ pub(crate) fn write_new(path: &str, format: Format, document: &Document) -> Resu
         .to_str()
         .ok_or_else(|| StudyError::Invalid(format!("{path:?} is not in a UTF-8 folder")))?;
     // The staging folder is gone once this returns: the error names `path`.
-    write(staged_text, format, document).map_err(|error| match error {
-        StudyError::Io { source, .. } => save(source),
-        StudyError::Source { reason, .. } => save(std::io::Error::other(reason)),
-        other => other,
-    })?;
+    write(staged_text, format, document).map_err(|error| unstaged(error, path))?;
     let staged = tempfile::TempPath::try_from_path(staged).map_err(save)?;
     let Err(refused) = staged.persist_noclobber(&target) else {
         return Ok(());
@@ -80,6 +76,19 @@ pub(crate) fn write_new(path: &str, format: Format, document: &Document) -> Resu
             save(source)
         }
     })
+}
+
+/// The error of a staged write, told of `path`, the file that was not written.
+fn unstaged(error: StudyError, path: &str) -> StudyError {
+    let source = match error {
+        StudyError::Io { source, .. } => source,
+        StudyError::Source { reason, .. } => std::io::Error::other(reason),
+        other => return other,
+    };
+    StudyError::Save {
+        path: path.to_owned(),
+        source,
+    }
 }
 
 /// What follows a refused move of `staged` to `target`: unless the target is
@@ -104,7 +113,8 @@ fn copy_into_new(from: &mut impl std::io::Read, target: &Path) -> std::io::Resul
     Err(match std::fs::remove_file(target) {
         Err(removal) if removal.kind() != std::io::ErrorKind::NotFound => {
             std::io::Error::other(format!(
-                "{error}; an incomplete file stayed at {target:?}, which could not be removed: {removal}"
+                "{error}; an incomplete file stayed at '{}', which could not be removed: {removal}",
+                target.display()
             ))
         }
         Ok(()) | Err(_) => error,
@@ -179,7 +189,9 @@ fn new_file_path(path: &str) -> Result<PathBuf, StudyError> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Document, Format, StudyError, copy_into_new, copy_unmoved, write, write_new};
+    use super::{
+        Document, Format, StudyError, copy_into_new, copy_unmoved, unstaged, write, write_new,
+    };
     use crate::document::{Language, Part};
 
     fn document() -> Document {
@@ -252,6 +264,24 @@ mod tests {
             .expect_err("the target is taken");
         assert_eq!(error.kind(), ErrorKind::AlreadyExists);
         assert_eq!(std::fs::read(&target).expect("the file reads"), b"ancien");
+    }
+
+    #[test]
+    fn a_failed_staged_write_names_the_file_that_was_not_written() {
+        let staged = || "staged/fiche.docx".to_owned();
+        for error in [
+            StudyError::Io {
+                path: staged(),
+                source: std::io::Error::other("full"),
+            },
+            StudyError::Source {
+                path: staged(),
+                reason: "full".to_owned(),
+            },
+        ] {
+            let told = unstaged(error, "fiche.docx").to_string();
+            assert_eq!(told, "\"fiche.docx\" could not be written: full");
+        }
     }
 
     #[test]
