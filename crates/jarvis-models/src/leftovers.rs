@@ -5,7 +5,7 @@
 use std::ffi::OsStr;
 use std::fs::{self, DirEntry};
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use tracing::warn;
 
@@ -45,10 +45,13 @@ pub(crate) fn size(root: &Path) -> u64 {
 /// Calls `found` on each temporary file under `root`, a plain file only. No
 /// link or junction is followed, `root` included.
 fn each_part(root: &Path, found: &mut dyn FnMut(&DirEntry)) {
-    if !fs::symlink_metadata(root).is_ok_and(|meta| meta.is_dir()) {
+    // From its components: a trailing separator makes `symlink_metadata`
+    // follow a link.
+    let root: PathBuf = root.components().collect();
+    if !fs::symlink_metadata(&root).is_ok_and(|meta| meta.is_dir()) {
         return;
     }
-    let mut stack = vec![root.to_path_buf()];
+    let mut stack = vec![root];
     while let Some(dir) = stack.pop() {
         let listed = fs::read_dir(&dir).and_then(|entries| {
             for entry in entries {
@@ -66,5 +69,33 @@ fn each_part(root: &Path, found: &mut dyn FnMut(&DirEntry)) {
         if let Err(error) = listed {
             warn!(path = %dir.display(), %error, "temporary files could not be looked for");
         }
+    }
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use std::os::unix::fs::symlink;
+
+    use super::{Path, fs, remove};
+
+    #[test]
+    fn no_link_is_followed_nor_deleted_the_root_included() {
+        let temp = tempfile::tempdir().unwrap();
+        let outside = temp.path().join("outside");
+        let root = temp.path().join("root");
+        fs::create_dir_all(&outside).unwrap();
+        fs::create_dir_all(&root).unwrap();
+        let kept = outside.join(".jarvis-models-kept.part");
+        fs::write(&kept, b"x").unwrap();
+        symlink(&outside, root.join("folder")).unwrap();
+        symlink(&kept, root.join(".jarvis-models-link.part")).unwrap();
+        let linked_root = temp.path().join("linked");
+        symlink(&outside, &linked_root).unwrap();
+
+        remove(&root);
+        remove(Path::new(&format!("{}/", linked_root.display())));
+
+        assert!(kept.exists(), "a followed link");
+        assert!(root.join(".jarvis-models-link.part").is_symlink());
     }
 }
