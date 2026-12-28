@@ -43,11 +43,7 @@
   const choice = new SettingChoice<"recognitionModel", RecognitionModel>(send,
     () => settings,
     (shown, model) => ({ ...shown, recognitionModel: model }),
-    {
-      conflict: texts.recognition.conflict,
-      other: texts.recognition.other,
-      unreachable: texts.recognition.unreachable,
-    },
+    texts.recognition,
     () => changed?.(),
   );
 

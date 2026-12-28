@@ -10,17 +10,26 @@ use std::path::{Path, PathBuf};
 use jarvis_protocol::Lang;
 use jarvis_protocol::i18n::Catalogue;
 
-/// The `texts` folders of the repository's components (ADR-0175).
+/// The `texts` folders of the repository's components (ADR-0175), the HUD's
+/// one per domain under `src/lib/texts/`.
 fn folders() -> Vec<PathBuf> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let domains = entries(&root.join("crates/jarvis-shell/src/lib/texts"))
+        .into_iter()
+        .map(|domain| domain.join("texts"));
     ["crates", "plugins"]
         .iter()
-        .flat_map(|parent| fs::read_dir(root.join(parent)).expect("a readable folder"))
-        .map(|entry| entry.expect("a readable component").path())
-        .flat_map(|component| {
-            ["texts", "src/lib/texts", "src-tauri/texts"].map(|texts| component.join(texts))
-        })
+        .flat_map(|parent| entries(&root.join(parent)))
+        .flat_map(|component| ["texts", "src-tauri/texts"].map(|texts| component.join(texts)))
+        .chain(domains)
         .filter(|folder| folder.is_dir())
+        .collect()
+}
+
+fn entries(folder: &Path) -> Vec<PathBuf> {
+    fs::read_dir(folder)
+        .expect("a readable folder")
+        .map(|entry| entry.expect("a readable entry").path())
         .collect()
 }
 

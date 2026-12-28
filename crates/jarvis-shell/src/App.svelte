@@ -15,6 +15,7 @@
   import { tauriWindowFit } from "./lib/windows/fit";
   import { ORB_WINDOW, currentWindowLabel, tauriWindowSwitch } from "./lib/windows/switch";
   import { Visibility } from "./lib/windows/visibility.svelte";
+  import { setLanguage } from "./lib/language.svelte";
   import { texts } from "./lib/texts";
 
   type View =
@@ -42,6 +43,12 @@
   $effect(() => {
     void live?.state.seq;
     feedError = null;
+  });
+
+  // Every text follows the language of the settings, without a restart.
+  $effect(() => {
+    const shown = view?.kind === "replay" ? view.store : live;
+    setLanguage(shown?.state.settings?.language);
   });
 
   // Each window tells the core whether it is seen (§ 6.7); outside Tauri

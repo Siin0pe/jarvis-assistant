@@ -2,7 +2,7 @@
 // states of the orb and the text at its centre, both read from
 // what the core said (ADR-0005).
 import type { HudState, TurnView } from "../../stores/hud";
-import { closedTexts, coreTexts } from "../../texts";
+import { closedTexts, coreTexts, locale } from "../../texts";
 import type { Lang } from "../../protocol/Lang";
 import type { VoiceMode } from "../../protocol/VoiceMode";
 import { stepState } from "../panels/activity";
@@ -73,7 +73,7 @@ function runningStep(turn: TurnView, language: Lang | null | undefined): string 
     if (label === null && step.summary === step.call?.tool) continue;
     // A sentence of its own at the centre: its first letter up, by code point.
     const [first = "", ...rest] = label ?? step.summary;
-    return first.toLocaleUpperCase("fr") + rest.join("");
+    return first.toLocaleUpperCase(locale()) + rest.join("");
   }
   return null;
 }

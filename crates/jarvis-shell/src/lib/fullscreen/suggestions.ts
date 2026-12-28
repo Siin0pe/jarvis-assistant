@@ -28,14 +28,8 @@ export interface Suggestion {
   text: string;
 }
 
-/** The tool an account suggestion asks for, and the phrase in each language. */
+/** The tools an account suggestion asks for. */
 const ACCOUNT_TOOLS = ["list_events", "search_threads"] as const;
-type AccountTool = (typeof ACCOUNT_TOOLS)[number];
-
-const ACCOUNT_PHRASES: Record<AccountTool, Localized> = {
-  list_events: texts.suggestions.accounts.list_events,
-  search_threads: texts.suggestions.accounts.search_threads,
-};
 
 /** The phrase in the settings' language, English by default as a tool label. */
 function inLanguage(phrase: Localized, language: Lang | null | undefined): string {
@@ -68,7 +62,7 @@ export function suggestionsFor(
       return policy !== undefined && allowed(permissions, policy);
     });
     if (present) {
-      found.push({ id: `account:${tool}`, text: inLanguage(ACCOUNT_PHRASES[tool], language) });
+      found.push({ id: `account:${tool}`, text: texts.suggestions.accounts[tool] });
     }
   }
   for (const info of plugins) {

@@ -209,7 +209,7 @@
             aria-disabled={putting}
             onclick={() => void chooseLanguage(language)}
           >
-            {texts.journey.voiceStep.languages[language]}
+            {texts.journey.voiceStep.languageName(language)}
           </button>
         {/each}
       </div>

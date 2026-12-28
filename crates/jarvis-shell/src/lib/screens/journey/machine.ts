@@ -5,6 +5,7 @@
 // none of it, and a value the system did not give is not shown.
 
 import type { MachineState } from "../../protocol/MachineState";
+import { numberFormat } from "../../language.svelte";
 import { texts } from "../../texts";
 
 /** The three parts of the machine the step shows, in its order. */
@@ -35,7 +36,7 @@ export interface MachineView {
   advice: string[];
 }
 
-const whole = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 });
+const whole = numberFormat({ maximumFractionDigits: 0 });
 
 /**
  * A memory in whole gigabytes, rounded as the core counts it
@@ -43,7 +44,7 @@ const whole = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 });
  * 16 GiB reports 16 303 MiB.
  */
 export function gigabytes(mib: number): string {
-  return whole.format(Math.round(mib / 1024));
+  return whole().format(Math.round(mib / 1024));
 }
 
 /**
