@@ -95,6 +95,8 @@ fn capitals_that_only_look_like_numerals_stay_words() {
 #[test]
 fn ordinals_are_read_in_words() {
     assert_eq!(fr("Le 1er janvier."), "Le premier janvier.");
+    assert_eq!(fr("La 1ere place."), "La première place.");
+    assert_eq!(fr("La 3ième place."), "La troisième place.");
     assert_eq!(en("The 21st century."), "The twenty-first century.");
 }
 
@@ -121,6 +123,18 @@ fn dates_are_read_in_words() {
         "Le treize décembre deux mille vingt-six, tout est prêt."
     );
     assert_eq!(
+        fr("Le 13/12, tout est prêt."),
+        "Le treize décembre, tout est prêt."
+    );
+    assert_eq!(
+        fr("Le 13/12/26, tout est prêt."),
+        "Le treize décembre deux mille vingt-six, tout est prêt."
+    );
+    assert_eq!(
+        fr("Le rapport 3/4 est prêt."),
+        "Le rapport trois/quatre est prêt."
+    );
+    assert_eq!(
         en("On 2026-12-13, we ship."),
         "On December thirteenth twenty twenty-six, we ship."
     );
@@ -145,6 +159,32 @@ fn units_are_read_with_their_number() {
     assert_eq!(en("Speed: 90 km/h."), "Speed: ninety kilometres per hour.");
     assert_eq!(en("It weighs 1 kg."), "It weighs one kilogram.");
     assert_eq!(en("Wait 1.5 s."), "Wait one point five seconds.");
+    assert_eq!(
+        fr("Le salon fait 50 m²."),
+        "Le salon fait cinquante mètres carrés."
+    );
+    assert_eq!(fr("Le vase fait 5 m³."), "Le vase fait cinq mètres cubes.");
+    assert_eq!(
+        fr("Le parc fait 12 km²."),
+        "Le parc fait douze kilomètres carrés."
+    );
+}
+
+#[test]
+fn a_french_count_agrees_with_its_feminine_noun() {
+    for (text, said) in [
+        ("1 alarme", "une alarme"),
+        ("1 journée", "une journée"),
+        ("1 réunion", "une réunion"),
+        ("1 réponse", "une réponse"),
+        ("1 photo", "une photo"),
+        ("1 chanson", "une chanson"),
+        ("1 recette", "une recette"),
+        ("1 tasse", "une tasse"),
+        ("1 cuillère", "une cuillère"),
+    ] {
+        assert_eq!(fr(text), said);
+    }
 }
 
 #[test]

@@ -44,7 +44,7 @@ Run from the repository root.
 | Check that each outside crate stays in the module that owns it | `node .github/scripts/check-crate-responsibilities.mjs` (the same cargo-modules graph; the map is in `check-crate-responsibilities/responsibilities.mjs`) |
 | Check that a workspace crate depends only on the crates its entry allows | `node .github/scripts/check-crate-graph.mjs` (the allowed edges and their reasons are in `check-crate-graph/graph.mjs`) |
 | Check that no Rust file passes 800 lines | `node .github/scripts/check-file-length.mjs` |
-| Check the files agents read: the root `AGENTS.md` under 200 lines, a `CLAUDE.md` beside each `AGENTS.md`, no rule written twice, no broken link or reference, and every `node` file/glob and `npm` script in `Commands` present | `node .github/scripts/check-agent-docs.mjs` (ADR-0075) |
+| Check the files agents read: the root `AGENTS.md` under 200 lines, each rule file under its byte ceiling, each `AGENTS.md` chain within 32 KiB, a `CLAUDE.md` beside each `AGENTS.md`, no rule written twice, no broken link or reference, and every `node` file/glob and `npm` script in `Commands` present | `node .github/scripts/check-agent-docs.mjs` (ADR-0170) |
 | Test the CI scripts | `node --test ".github/scripts/**/*.test.mjs"` |
 | Check that no dependency is unused | `node .github/scripts/check-unused-dependencies.mjs` ([cargo-machete](https://github.com/bnjbvr/cargo-machete); `cargo install cargo-machete@0.10.1 --locked`) |
 | Check that each feature of a crate builds alone | `node .github/scripts/check-features.mjs` ([cargo-hack](https://github.com/taiki-e/cargo-hack); `cargo install cargo-hack@0.6.48 --locked`) |
@@ -65,7 +65,7 @@ nextest runs each test in its own process. `.config/nextest.toml` kills a test a
 
 Prefer creating git worktrees outside the main checkout (for instance in a sibling folder) so Cargo and other tools never walk up into the main checkout's manifests. When a worktree is placed inside the repository under `.claude/worktrees/`, the root `Cargo.toml` excludes `.claude` in `[workspace] exclude`: without it, `cargo fmt --all` walks up from a vendored path dependency inside the worktree past the worktree's own `exclude = ["vendor", …]` to the main checkout's manifest and fails (`current package believes it's in a workspace when it's not`). The main checkout must be up to date with `main` so its `Cargo.toml` carries that exclusion.
 
-Each git worktree builds into its own `target` folder (`CARGO_TARGET_DIR` set per worktree, never to another worktree's folder): cargo names a workspace member's artifacts by its path relative to the workspace root, so two worktrees sharing one folder overwrite each other's builds, and a test binary keeps the `CARGO_MANIFEST_DIR` of the worktree that built it. When a folder was shared, `cargo clean -p <crate>` the crates whose tests read files ([build-and-docs.md](rules/build-and-docs.md)).
+Each git worktree builds into its own `target` folder (`CARGO_TARGET_DIR` set per worktree, never to another worktree's folder): cargo names a workspace member's artifacts by its path relative to the workspace root, so two worktrees sharing one folder overwrite each other's builds, and a test binary keeps the `CARGO_MANIFEST_DIR` of the worktree that built it. When a folder was shared, `cargo clean -p <crate>` the crates whose tests read files ([agent-work.md](rules/agent-work.md)).
 
 One test is the exception: `crates/jarvis-model/tests/real_server.rs`, ignored by default, starts a real llama-server with a real model. A start may take up to 120 s ([ADR-0013](decisions/ADR-0013-model-server-supervision.md); the spec's 60 s cold start is a target), so `.config/nextest.toml` gives this test binary 150 s: the 120 s start plus 30 s for the rest of the test. Run it with:
 
@@ -288,7 +288,7 @@ For each publication:
 
 ## Code conventions
 
-The rules for agents (and for people) are not in this page: the root [AGENTS.md](../AGENTS.md) holds the checks, commands and git workflow, and indexes the rules by zone and theme ([docs/rules/](rules/README.md), a crate's own `AGENTS.md`; [ADR-0075](decisions/ADR-0075-agent-files-by-zone.md)). The short list below is the part every crate shares.
+The rules for agents (and for people) are not in this page: the root [AGENTS.md](../AGENTS.md) holds the checks, commands and git workflow, and indexes the rules by zone and theme ([docs/rules/](rules/), a crate's own `AGENTS.md`; [ADR-0170](decisions/ADR-0170-agent-file-byte-budgets.md)). The short list below is the part every crate shares.
 
 - Dependencies and lints are declared once in the root `Cargo.toml`. Each crate inherits them with `workspace = true`.
 - Clippy `all` and `pedantic` are on. `unwrap()`, `expect()`, `dbg!` and `print*!` are warned outside tests.

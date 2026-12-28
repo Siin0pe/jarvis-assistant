@@ -544,7 +544,7 @@ fn remove_empty_parent(previous: &PreviousModelsFolder) {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{CancellationToken, CurrentFolder, Destination, Linked, Path, fs, link_file};
 
     #[test]
     fn a_name_whose_bytes_differ_is_not_linked_to_the_first_copy() {

@@ -20,6 +20,7 @@ import {
   proposal,
   proposedName,
   typedAddress,
+  unlisted,
 } from "./connections";
 import { level } from "./tools";
 
@@ -45,6 +46,12 @@ describe("connections", () => {
     const other: ConnectionInfo = { ...AGENDA, connection: { ...AGENDA.connection, id: "c2" } };
     const shown = current([AGENDA, other], { c1: { status: "connecting" }, c2: null });
     expect(shown).toEqual([{ connection: AGENDA.connection, state: { status: "connecting" } }]);
+  });
+
+  it("names the published connection ids the list does not hold", () => {
+    const published = { c1: { status: "disconnected" as const }, c2: { status: "connecting" as const }, c3: null };
+    expect(unlisted([AGENDA], published)).toEqual(["c2"]);
+    expect(unlisted([AGENDA], { c1: null })).toEqual([]);
   });
 
   it("gives a connected server's tools the default the core published: « Demander » when it asks", () => {

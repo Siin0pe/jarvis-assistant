@@ -2,11 +2,10 @@
 //! Blocking: the server calls these on a blocking thread.
 
 use std::fs;
-use std::io::{self, Write as _};
+use std::io;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
-use tempfile::NamedTempFile;
 
 use super::Book;
 use crate::error::TemplatesError;
@@ -77,43 +76,23 @@ impl Book {
     }
 
     /// Writes the record, crash safe: a temporary file in the same folder,
-    /// synced, then renamed into place, as `jarvis.reminders` writes its file.
+    /// synced, then renamed into place.
     ///
     /// # Errors
     ///
     /// [`TemplatesError::Io`] when the folder or the file cannot be written.
     pub(crate) fn save(&self, folder: &Path) -> Result<(), TemplatesError> {
         let path = folder.join(FILE_NAME);
-        fs::create_dir_all(folder).map_err(io_at(folder))?;
         let file = File {
             version: VERSION,
             templates: self.templates.clone(),
         };
-        let mut temporary = NamedTempFile::new_in(folder).map_err(io_at(folder))?;
-        serde_json::to_writer_pretty(&mut temporary, &file).map_err(|error| {
-            TemplatesError::Io {
-                path: path.clone(),
-                source: io::Error::other(error),
-            }
+        let mut bytes = serde_json::to_vec_pretty(&file).map_err(|error| TemplatesError::Io {
+            path: path.clone(),
+            source: io::Error::other(error),
         })?;
-        temporary.write_all(b"\n").map_err(io_at(&path))?;
-        temporary.as_file().sync_all().map_err(io_at(&path))?;
-        // `keep` then `std::fs::rename`, for the reasons `jarvis.reminders`'
-        // store gives: `persist` is refused on Windows while the file is read,
-        // and `keep` clears the temporary attribute first.
-        let kept = temporary
-            .into_temp_path()
-            .keep()
-            .map_err(|error| TemplatesError::Io {
-                path: path.clone(),
-                source: error.error,
-            })?;
-        if let Err(source) = fs::rename(&kept, &path) {
-            if let Err(cleanup) = fs::remove_file(&kept) {
-                drop(cleanup);
-            }
-            return Err(TemplatesError::Io { path, source });
-        }
+        bytes.push(b'\n');
+        jarvis_plugin_kit::write_atomic(&path, &bytes).map_err(io_at(&path))?;
         Ok(())
     }
 }
@@ -127,7 +106,7 @@ fn io_at(path: &Path) -> impl Fn(io::Error) -> TemplatesError + '_ {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{Book, FILE_NAME, Template, TemplatesError, fs};
 
     #[test]
     fn a_book_round_trips_and_a_foreign_version_is_refused() {

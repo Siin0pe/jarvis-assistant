@@ -85,6 +85,24 @@ const FEMININE: &[&str] = &[
     "question",
     "questions",
     "nuit",
+    "alarme",
+    "alarmes",
+    "journée",
+    "journées",
+    "réunion",
+    "réunions",
+    "réponse",
+    "réponses",
+    "photo",
+    "photos",
+    "chanson",
+    "chansons",
+    "recette",
+    "recettes",
+    "tasse",
+    "tasses",
+    "cuillère",
+    "cuillères",
 ];
 
 /// First names a reigning I, V or X follows, French and English: after
@@ -277,11 +295,13 @@ fn ordinal_word(value: u64, suffix: &str, lang: Lang) -> Option<String> {
     let french = matches!(lang, Lang::Fr);
     match suffix {
         "er" | "ᵉʳ" if french && value == 1 => Some("premier".to_owned()),
-        "re" | "ère" | "ʳᵉ" if french && value == 1 => Some("première".to_owned()),
+        "re" | "ère" | "ere" | "ʳᵉ" if french && value == 1 => Some("première".to_owned()),
         "nd" if french && value == 2 => Some("second".to_owned()),
         "nde" if french && value == 2 => Some("seconde".to_owned()),
         "es" | "èmes" | "emes" | "ᵉˢ" if french => Some(ordinal(value, lang) + "s"),
-        "e" | "ème" | "eme" | "è" | "ᵉ" if french => Some(ordinal(value, lang)),
+        "e" | "ème" | "eme" | "ième" | "ieme" | "è" | "ᵉ" if french => {
+            Some(ordinal(value, lang))
+        }
         "st" | "nd" | "rd" | "th" => Some(ordinal(value, lang)),
         _ => None,
     }

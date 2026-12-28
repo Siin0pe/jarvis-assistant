@@ -67,7 +67,7 @@ impl Note {
     }
 
     /// Its line in a listing, `- n1: « … » (2026-12-24)`: the core reads the
-    /// name of a note about to be removed between « » (`agent/seen.rs`), so a
+    /// name of a note about to be removed between « » (`agent/tool_ids.rs`), so a
     /// note is one line whatever its text holds.
     pub(crate) fn line(&self) -> String {
         format!("- {}: « {} » ({})", self.id(), self.extract(), self.date)

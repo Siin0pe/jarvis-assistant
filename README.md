@@ -103,6 +103,7 @@ crates/
   jarvis-process/     child processes that die with Jarvis, with their whole tree
   jarvis-plugins/     starts a plugin's MCP server and talks to it (rmcp)
   jarvis-ooxml/       OOXML packages and Word documents: the ZIP container, an XML tree, page-aware .docx reading and a new sheet
+  jarvis-plugin-kit/  shared helpers of the plugin servers: atomic file write, data folder and stdio start
   jarvis-desktop/     the computer, the same on every system: battery, sound volume, applications, windows
   jarvis-spoken/      names as they are heard: case, accents, ligatures and separators, shared by the files and system plugins
   jarvis-cli/         `jarvis` command-line client (status, ask, pause, stop)
@@ -123,7 +124,7 @@ docs/                 setup, architecture, decisions, research and the HUD mocku
 | [docs/decisions/](docs/decisions/) | Architecture decision records (ADRs) |
 | [docs/research/](docs/research/) | Open leads and prototypes, not commitments |
 | [TODO.md](TODO.md) | What the repository carries for now, and when to remove it |
-| [docs/rules/](docs/rules/README.md) | The rules by theme (concurrency, tests, security, …) and the numbers of the specification; a crate's rules are in its own `AGENTS.md` ([ADR-0075](docs/decisions/ADR-0075-agent-files-by-zone.md)) |
+| [docs/rules/](docs/rules/) | The rules by theme (concurrency, tests, security, …) and the numbers of the specification; a crate's rules are in its own `AGENTS.md` ([ADR-0170](docs/decisions/ADR-0170-agent-file-byte-budgets.md)) |
 
 ## License and credits
 

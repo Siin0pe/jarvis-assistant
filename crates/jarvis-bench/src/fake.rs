@@ -220,7 +220,7 @@ impl Recognizer for ScriptedRecognizer {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{Hypothesis, Recognizer, ScriptedRecognizer, ScriptedUtterance, ScriptedWord};
 
     fn word(text: &str, end: f64) -> ScriptedWord {
         ScriptedWord {

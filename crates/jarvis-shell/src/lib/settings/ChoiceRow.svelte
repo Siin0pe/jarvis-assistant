@@ -8,12 +8,10 @@
   // Arrow keys only move the choice, as the model cards do: Enter or the
   // button applies it, a click applies it at once.
   import type { Send } from "../bridge/send";
-  import type { CommandOutcome } from "../protocol/CommandOutcome";
   import type { CoreSettings } from "../protocol/CoreSettings";
   import Button from "../ui/Button.svelte";
   import RadioCard from "../ui/RadioCard.svelte";
-  import type { ChoiceField, ChoiceWords } from "./choice";
-  import { newest } from "./revision";
+  import { SettingChoice, type ChoiceField, type ChoiceWords } from "./choice.svelte";
 
   type Value = CoreSettings[Field];
 
@@ -36,63 +34,39 @@
     send: Send;
   } = $props();
 
-  let read: CoreSettings | null = $state(null);
-  /** The value sent and accepted, shown until the core reports a newer revision. */
-  let asked: { value: Value; revision: number } | null = $state(null);
-  let busy = $state(false);
-  let problem: string | null = $state(null);
+  // The row stays mounted on one core: `send` never changes.
+  // svelte-ignore state_referenced_locally
+  const choice = new SettingChoice<Field, Value>(send,
+    () => settings,
+    (shown, value) => {
+      const changed: CoreSettings = { ...shown };
+      Object.assign(changed, { [field]: value });
+      return changed;
+    },
+    words,
+  );
 
-  const core = $derived(newest(read, settings));
   const current = $derived.by(() => {
-    if (core === null) return null;
-    return asked !== null && core.revision <= asked.revision ? asked.value : core[field];
+    const shown = choice.shown;
+    return shown === null ? null : (shown[field] as Value);
   });
   let chosen = $derived(current ?? undefined);
   /** The last change of the cards came from an arrow key: it only moves the choice. */
   let arrowed = false;
-
-  async function load(): Promise<void> {
-    try {
-      const outcome = await send({ type: "settings.get" });
-      if (outcome.status === "settings") read = outcome.settings;
-    } catch {
-      // The choice stays hidden until a reading comes.
-    }
-  }
+  const problem = $derived(choice.problem?.field === field ? choice.problem.text : null);
 
   async function choose(value: Value): Promise<void> {
-    const base = core;
-    if (base === null || busy || value === current) return;
-    busy = true;
-    problem = null;
-    let outcome: CommandOutcome;
-    try {
-      outcome = await send({ type: "settings.update", settings: { ...base, [field]: value } });
-    } catch {
-      outcome = { status: "rejected", error: { code: "unavailable", command: "settings.update" } };
-      problem = words.unreachable;
-    }
-    busy = false;
-    if (outcome.status === "accepted") {
-      asked = { value, revision: base.revision };
-      void load();
-      return;
-    }
-    if (outcome.status === "rejected" && outcome.error.code === "conflict") {
-      problem = words.conflict;
-      void load();
-    } else {
-      problem ??= words.other;
-    }
+    if (choice.busy || current === null || value === current) return;
+    await choice.choose(field, value);
     chosen = current ?? undefined;
   }
 
   function onkeydown(event: KeyboardEvent): void {
     // While a change is sent the card refuses the arrow, so no `change` follows.
-    if (event.key.startsWith("Arrow")) arrowed = !busy;
+    if (event.key.startsWith("Arrow")) arrowed = !choice.busy;
     else if (event.key === "Enter" && chosen !== undefined && chosen !== current) {
       event.preventDefault();
-      void choose(chosen);
+      void choose(chosen as Value);
     }
   }
 
@@ -104,10 +78,10 @@
     void choose(value);
   }
 
-  void load();
+  void choice.load();
 </script>
 
-{#if core !== null}
+{#if choice.shown !== null}
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
   <fieldset {onkeydown}>
     <legend class="text-label">{words.title}</legend>
@@ -118,7 +92,7 @@
         bind:group={chosen}
         title={words.choices[value].title}
         description={words.choices[value].help}
-        pending={busy}
+        pending={choice.busy}
         onchange={() => onchange(value)}
       />
     {/each}

@@ -39,7 +39,7 @@ Design principles (spec §5):
 
 ## Crates
 
-15 crates in `crates/`, and the plugins under `plugins/` (`echo` is the test plugin, `files` is `jarvis.files`, `office` drives Word, PowerPoint and Excel, `reminders` keeps and rings reminders, `screen` looks at the screen, `study` lays out revision sheets and exercises, `websearch` searches the Web, `writing` rewrites the selected text):
+16 crates in `crates/`, and the plugins under `plugins/` (`echo` is the test plugin, `files` is `jarvis.files`, `office` drives Word, PowerPoint and Excel, `reminders` keeps and rings reminders, `screen` looks at the screen, `study` lays out revision sheets and exercises, `websearch` searches the Web, `writing` rewrites the selected text):
 
 | Crate | Kind | Role | Status |
 |---|---|---|---|
@@ -50,7 +50,8 @@ Design principles (spec §5):
 | `jarvis-model` | lib | `LlamaServerManager`: starts (with `jarvis-process`), watches and restarts the local llama-server ([ADR-0013](../decisions/ADR-0013-model-server-supervision.md)). `LlamaClient`: streamed chat requests to it; `LocalModel`: both behind the `ChatModel` trait | Built |
 | `jarvis-process` | lib | Child processes that die with Jarvis, with their whole tree: job object on Windows, process group on Unix, `PR_SET_PDEATHSIG` on Linux; the error output's last line kept apart from the status, never logged | Built ([ADR-0046](../decisions/ADR-0046-plugin-servers-client.md)) |
 | `jarvis-plugins` | lib | `StdioLauncher`: starts a plugin's MCP server with `jarvis-process` and speaks MCP over its stdio with `rmcp` (the `McpLauncher` port of the protocol): tools, calls with the turn id in `_meta`, cancel, notices, crash and stop. `HttpConnector`: reaches a connection's MCP server online over Streamable HTTP and signs in in the browser (the `McpConnector` port). `McpRegistry`: reads the official MCP registry (the `ServerRegistry` port) | Built ([ADR-0046](../decisions/ADR-0046-plugin-servers-client.md), [ADR-0102](../decisions/ADR-0102-connections.md)) |
-| `jarvis-ooxml` | lib | `OOXML` for the plugins: a `ZIP` package of XML parts (a part read up to 64 MiB, a write to a temporary file, a sync and a rename), a small XML tree over `quick-xml` (a part nested past 128 levels is refused when it is parsed, proposed), the links between parts, a presentation's slides in order, a `.docx` read whole or page by page by one walk, a text box once, and a new Word sheet written from blocks. Shared by the office plugin's closed files and the study plugin | Built |
+| `jarvis-ooxml` | lib | `OOXML` for the plugins: a `ZIP` package of XML parts (a part read up to 64 MiB, a write to a temporary file, a sync and a rename), a small XML tree over `quick-xml` (a part nested past 128 levels is refused when it is parsed, proposed), the links between parts, a presentation's slides in order and their paragraph text, a `.docx` read whole or page by page by one walk, a text box once, and a new Word sheet written from blocks. Shared by the office plugin's closed files and the study plugin | Built |
+| `jarvis-plugin-kit` | lib | Shared helpers of the plugin servers: the crash-safe `write_atomic` (a temporary file in the same folder, synced, kept then renamed), the plugin's `data_folder` and `serve_stdio`, the MCP server on stdin and stdout. Shared by the files, mail templates, notes, reminders and study plugins | Built |
 | `jarvis-desktop` | lib | The computer, the same on every system: battery, sound volume read and set, applications listed and opened, windows listed, brought to the front, placed, minimized and asked to close ([ADR-0147](../decisions/ADR-0147-open-windows.md), [ADR-0149](../decisions/ADR-0149-place-and-close-windows.md)), folders opened. The system is chosen once, in `lib.rs`; `windows/`, `linux/` and `macos/` each implement the traits of `contract.rs` ([ADR-0137](../decisions/ADR-0137-one-crate-for-the-computer.md)) | Built; macOS never run on a Mac |
 | `jarvis-spoken` | lib | `spoken`: a name as it is heard (lower case, no accent, « œ » and « æ » spelled out, runs of spaces, hyphens and underscores as one space), shared by the files and system plugins | Built |
 | `jarvis-echo` (`plugins/echo`) | lib + bin `jarvis-echo` | Test plugin, never shipped: a minimal MCP server whose tools answer, report the turn id, wait for a cancel, send a notice or crash | Built |
@@ -98,12 +99,13 @@ Normal and build dependencies; development ones are in the script's second list.
 | `jarvis-cli` | `jarvis-protocol` |
 | `jarvis-bench` | `jarvis-models`, `jarvis-protocol`, `jarvis-voice` |
 | `jarvis-ooxml` | none |
+| `jarvis-plugin-kit` | none |
 | `jarvis-desktop` | none |
 | `jarvis-spoken` | none |
-| the plugins (`echo`, `reminders`, `study`, `websearch`) | `jarvis-protocol`; `office` and `study` also `jarvis-ooxml`, `system` and `screen` also `jarvis-desktop`, `files` and `system` also `jarvis-spoken`; every plugin also `jarvis-protocol-derive`, its tools' names |
+| the plugins (`echo`, `reminders`, `study`, `websearch`) | `jarvis-protocol`; `office` and `study` also `jarvis-ooxml`, `files`, `mail-templates`, `notes`, `reminders` and `study` also `jarvis-plugin-kit`, `system` and `screen` also `jarvis-desktop`, `files` and `system` also `jarvis-spoken`; every plugin also `jarvis-protocol-derive`, its tools' names |
 | `jarvis-shell` | `jarvis-core`, `jarvis-model`, `jarvis-models`, `jarvis-plugins`, `jarvis-protocol`, `jarvis-storage`, `jarvis-voice`: the composition root, the only crate that sees them all |
 
-The plugins speak MCP through `rmcp` and need no crate of the workspace to run: their tests use `jarvis-plugins` and `jarvis-protocol` as development dependencies.
+The plugins speak MCP through `rmcp`; the shared crates they use are in the table above, and their tests use `jarvis-plugins` and `jarvis-protocol` as development dependencies.
 
 ### Ports and adapters
 
