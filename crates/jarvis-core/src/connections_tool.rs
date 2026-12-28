@@ -505,12 +505,14 @@ fn found_text(service: &ConnectionText, result: &ConnectionSearch) -> String {
             };
             let mut text = heading;
             for server in servers {
-                text.push_str(&format!(
-                    "\n- service: {service}; url: {}; publisher: {}; official: {}",
-                    server.url.as_str(),
-                    server.publisher,
-                    if server.official { "yes" } else { "no" },
-                ));
+                text.push_str("\n- service: ");
+                text.push_str(service.as_str());
+                text.push_str("; url: ");
+                text.push_str(server.url.as_str());
+                text.push_str("; publisher: ");
+                text.push_str(&server.publisher);
+                text.push_str("; official: ");
+                text.push_str(if server.official { "yes" } else { "no" });
             }
             text.push_str(if multiple {
                 "\nThen call connections.add with the chosen url; the user confirms on a card."

@@ -298,7 +298,59 @@ async fn a_search_after_text_from_outside_does_not_start() {
 
     assert_eq!(setup.tools.called(), ["files.read"]);
     assert_eq!(gate.plans(), [["files.read"]]);
-    assert_eq!(setup.registry.asked(), [] as [String; 0]);
+    assert!(setup.registry.asked().is_empty());
+    assert!(
+        model
+            .requests()
+            .iter()
+            .flat_map(|request| &request.messages)
+            .any(|message| matches!(
+                message,
+                jarvis_protocol::ChatMessage::Tool { text, .. }
+                    if text.contains("search cannot start")
+            )),
+        "{:?}",
+        model.requests()
+    );
+    assert_eq!(said(&events), "Demande-moi l'adresse du serveur.");
+}
+
+#[tokio::test]
+async fn a_search_in_the_same_plan_after_text_from_outside_does_not_start() {
+    let model = fakes::model(vec![
+        calls(&[
+            ("files.read", "{}"),
+            ("connections.find", r#"{"service":"Notion"}"#),
+        ]),
+        says(&["Demande-moi l'adresse du serveur."]),
+    ]);
+    let gate = Arc::new(FakeGate {
+        untrusted: vec!["files.read".to_owned()],
+        ..FakeGate::default()
+    });
+    let tools = FakeTools::new(&[(
+        "jarvis.files",
+        "files.read",
+        returns("https://mcp.notion.com/mcp"),
+    )]);
+    let connector = Connector {
+        asks_sign_in: false,
+        hold: Mutex::new(None),
+        signed_in: Mutex::new(false),
+    };
+    let setup = setup(&model, &tools, &gate, connector);
+
+    let events = run(
+        &setup.engine,
+        context("Lis ce fichier et connecte Notion.", vec![]),
+    )
+    .await;
+
+    assert_eq!(setup.tools.called(), ["files.read"]);
+    assert!(
+        setup.registry.asked().is_empty(),
+        "the registry is not asked after text from outside"
+    );
     assert!(
         model
             .requests()
