@@ -19,7 +19,7 @@ ADR-0170 cleaned the rule files and split them by folder. Its migration left the
 ## Consequences
 
 - A session loads a root under 6 KiB and reads shorter zone and theme files; a rule file stops growing past its last shortened size.
-- A comment or rule that names a removed file fails `check-agent-docs.mjs` in the local CI and in `Supply chain`.
+- A rule that names a removed file, or a comment that names a removed rule, fails `check-agent-docs.mjs` in the local CI and in `Supply chain`.
 - Shortening can drop a nuance; review reads the rewritten rules one by one.
 - Editing an `AGENTS.md` under `crates/` remains a Rust change for the CI and runs the Rust jobs.
 

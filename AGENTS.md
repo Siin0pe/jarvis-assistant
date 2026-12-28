@@ -9,15 +9,15 @@ Jarvis is a local, voice-driven desktop assistant: Windows (reference) and Linux
 1. Read the Linear ticket (team JAR) and the spec sections it cites (§x, EF-xx, ENF-xx); never guess a number.
 2. Read [docs/decisions/](docs/decisions/) (binding) and the part of [docs/architecture.md](docs/architecture.md) you touch.
 3. Open leads in [docs/research/](docs/research/) are not decisions: prototype first.
-4. Read [docs/rules/agent-work.md](docs/rules/agent-work.md), then review your diff ([review-before-showing](.claude/skills/review-before-showing/SKILL.md), [Rust Book checklist](.claude/skills/rust-book-review/SKILL.md)).
+4. **Read [docs/rules/agent-work.md](docs/rules/agent-work.md)**, then review your diff ([review-before-showing](.claude/skills/review-before-showing/SKILL.md), [Rust Book checklist](.claude/skills/rust-book-review/SKILL.md)).
 
 ## Checks are never bypassed
 
 The compiler, clippy, CI scripts and `pre-push` hook keep this repository safe: weakening one to pass breaks the change, it does not fix it.
 
 - **Never skip a check**: no `--no-verify` push or commit, no step removed from `.github/workflows/`, `.githooks/` or `.github/scripts/local-ci.mjs`, no test hidden with `#[ignore]` ([tests.md](docs/rules/tests.md)). Fix a failing check; install a missing tool.
-- **Never weaken a check without the maintainers' explicit agreement**: no lowered lint, removed protocol rule, new exception entry or downgraded `cargo deny` diagnostic ([.github/AGENTS.md](.github/AGENTS.md)).
-- **An exception says why and goes when it stops applying**: `#[expect(lint, reason = "…")]`, never `#[allow]`; lists fail on an unused entry, and safety or concurrency lints keep their agreement ([.github/AGENTS.md](.github/AGENTS.md)).
+- **Never weaken a check without the maintainers' explicit agreement in the pull request or the conversation**: no lowered lint, removed protocol rule, new exception entry or downgraded `cargo deny` diagnostic ([.github/AGENTS.md](.github/AGENTS.md)).
+- **An exception says why, and goes when it stops applying**: `#[expect(lint, reason = "…")]`, never `#[allow]`; lists fail on an unused entry, and safety or concurrency lints keep their agreement ([.github/AGENTS.md](.github/AGENTS.md)).
 - **Report a check you could not run** as not run, never as passed.
 
 ## Commands

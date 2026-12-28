@@ -101,7 +101,7 @@ jobs:
 
       - name: Check the files agents read
         if: steps.changes.outputs.code == 'true'
-        # ADR-0176: a rule or path named in a comment still exists. The Supply
+        # ADR-0176: a rule named in a comment and a path named in a rule exist. The Supply
         # chain job runs the same check on every pull request.
         run: node .github/scripts/check-agent-docs.mjs
 
