@@ -19,8 +19,10 @@
 
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
-import { join, posix } from "node:path";
+import { posix } from "node:path";
 import { fileURLToPath } from "node:url";
+
+import { readNpmManifests } from "./support/npm-workspaces.mjs";
 
 /** The most lines the root `AGENTS.md` may have. */
 export const ROOT_MAX_LINES = 200;
@@ -264,11 +266,23 @@ function checkNpmCommand(tokens, place, npmPackages, found) {
         return;
       }
       workspace = tokens[i + 1];
+      if (workspace.length === 0) {
+        found.push(`${place}: npm ${token} is missing a workspace name`);
+        return;
+      }
       i += 1;
     } else if (token.startsWith("--workspace=")) {
       workspace = token.slice("--workspace=".length);
+      if (workspace.length === 0) {
+        found.push(`${place}: npm --workspace is missing a workspace name`);
+        return;
+      }
     } else if (token.startsWith("-w=")) {
       workspace = token.slice("-w=".length);
+      if (workspace.length === 0) {
+        found.push(`${place}: npm -w is missing a workspace name`);
+        return;
+      }
     } else if (!token.startsWith("-")) {
       positional.push(token);
     }
@@ -352,19 +366,12 @@ export function commandProblems(agentsText, { exists, npmPackages, allFiles = []
 /** Loads the root and workspace `package.json` scripts into a lookup map. */
 export function loadNpmPackages(repoRoot = ".") {
   const packages = new Map();
-  const root = JSON.parse(readFileSync(join(repoRoot, "package.json"), "utf8"));
-  packages.set("", { path: "package.json", scripts: root.scripts ?? {} });
-  if (Array.isArray(root.workspaces)) {
-    for (const raw of root.workspaces) {
-      if (typeof raw !== "string") continue;
-      const dir = raw.replaceAll("\\", "/").replace(/^\/+|\/+$/g, "");
-      const manifestPath = `${dir}/package.json`;
-      const manifest = JSON.parse(readFileSync(join(repoRoot, manifestPath), "utf8"));
-      const entry = { path: manifestPath, scripts: manifest.scripts ?? {} };
-      packages.set(dir, entry);
-      if (typeof manifest.name === "string" && manifest.name.length > 0) {
-        packages.set(manifest.name, entry);
-      }
+  for (const { dir, manifest } of readNpmManifests(repoRoot)) {
+    const path = dir ? `${dir}/package.json` : "package.json";
+    const entry = { path, scripts: manifest.scripts ?? {} };
+    packages.set(dir, entry);
+    if (dir && typeof manifest.name === "string" && manifest.name.length > 0) {
+      packages.set(manifest.name, entry);
     }
   }
   return packages;

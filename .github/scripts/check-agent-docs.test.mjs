@@ -181,14 +181,20 @@ test("Commands block fails on missing section, missing code block, or absent scr
     "npm run ghost",
     "npm run ghost -w jarvis-shell",
     "npm test -w no-such-workspace",
+    "npm run check --workspace=",
+    "npm run check -w=",
+    'npm run check -w ""',
     "```",
   ].join("\n");
   const found = commandProblems(broken, { exists, npmPackages, allFiles });
-  assert.equal(found.length, 6);
+  assert.equal(found.length, 9);
   assert.match(found[0], /AGENTS\.md:3: node script \.github\/scripts\/gone\.mjs does not exist/);
   assert.match(found[1], /AGENTS\.md:4: node --test target \.github\/scripts\/gone\.test\.mjs does not exist/);
   assert.match(found[2], /AGENTS\.md:5: node --test glob \.github\/scripts\/missing\/\*\*\/\*\.test\.mjs matches no file/);
   assert.match(found[3], /AGENTS\.md:6: npm script "ghost" does not exist in package\.json/);
   assert.match(found[4], /AGENTS\.md:7: npm script "ghost" does not exist in crates\/jarvis-shell\/package\.json/);
   assert.match(found[5], /AGENTS\.md:8: npm workspace no-such-workspace does not exist/);
+  assert.match(found[6], /AGENTS\.md:9: npm --workspace is missing a workspace name/);
+  assert.match(found[7], /AGENTS\.md:10: npm -w is missing a workspace name/);
+  assert.match(found[8], /AGENTS\.md:11: npm -w is missing a workspace name/);
 });
