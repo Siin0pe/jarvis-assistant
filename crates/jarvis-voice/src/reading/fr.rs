@@ -328,7 +328,7 @@ fn roman_in_context(p: &[Piece], i: usize, w: &str) -> Option<String> {
     use super::roman;
     let value = roman::value(w)?;
     let small = w.bytes().all(|b| matches!(b, b'I' | b'V' | b'X'));
-    if small && word(p, gap(p, i + 1)).is_some_and(|next| super::century(next)) {
+    if small && word(p, gap(p, i + 1)).is_some_and(super::century) {
         return Some(ordinal(value));
     }
     let before = word_before(p, i)?;
