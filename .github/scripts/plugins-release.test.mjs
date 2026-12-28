@@ -288,6 +288,9 @@ test("every packaged plugin's manifest is read", async () => {
   const study = plugins.find((plugin) => plugin.folder === "study");
   assert.deepEqual(study.manifest.requires, ["jarvis.office"]);
   assert.ok(plugins.every((plugin) => /^\d+\.\d+\.\d+$/.test(plugin.manifest.version)));
+  for (const plugin of plugins.filter(({ window }) => window !== null)) {
+    assert.ok(plugin.sources.includes(`${plugin.window}/jarvis-window.js`), plugin.folder);
+  }
 });
 
 test("publishing the plugins never moves the application's update files", async () => {

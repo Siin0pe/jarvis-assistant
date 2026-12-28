@@ -21,7 +21,7 @@ A function's window shows what its plugin holds ([ADR-0089](ADR-0089-plugin-wind
 - The window shows the plugin's own changes only: a file the user changed by hand, or another plugin's change, is not in it, nor is a call that failed.
 - The journal holds the user's file names and folders: it is the plugin's data, under the data folder like the history, and nothing of it leaves the computer.
 - A page can ask for no other screen than those of `PLACES`; a new place is a change of `host.ts` and of this ADR.
-- The page's side of the contract (`jarvis-window.js`) has `open(place)`; each plugin's copy takes it when it needs it.
+- The page's side of the contract (`jarvis-window.js`) has `open(place)`; its one source lives under the HUD and is copied into each plugin's window folder, so every plugin's copy carries it.
 
 ## Not decided here
 
