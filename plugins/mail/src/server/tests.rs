@@ -255,7 +255,7 @@ async fn a_thread_says_when_no_readable_sent_folder_exists_unless_reading_sent()
         .await
         .unwrap();
     assert!(
-        text.contains("Sent mails were not read: this server does not mark a sent folder."),
+        text.contains("Sent mails were not read: this server marks no readable sent folder."),
         "{text}"
     );
 

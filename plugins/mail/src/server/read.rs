@@ -144,7 +144,7 @@ pub(super) fn write_thread(thread: &Thread) -> String {
     if thread.sent_missing {
         line(
             &mut text,
-            format_args!("Sent mails were not read: this server does not mark a sent folder."),
+            format_args!("Sent mails were not read: this server marks no readable sent folder."),
         );
     }
     let heads: Vec<String> = mails.iter().enumerate().map(head).collect();
