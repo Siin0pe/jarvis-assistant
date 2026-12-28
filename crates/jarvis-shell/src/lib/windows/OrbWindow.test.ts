@@ -10,6 +10,7 @@ import type { Event } from "../protocol/Event";
 import type { ListenState } from "../protocol/ListenState";
 import type { Command } from "../protocol/Command";
 import { HudStore } from "../stores/hud.svelte";
+import { texts } from "../texts";
 import { find, render } from "../ui/test/mount";
 import OrbWindow from "./OrbWindow.svelte";
 
@@ -299,6 +300,18 @@ describe("the orb's menu", () => {
     item(root, "Mettre l'écoute en pause").click();
     setListen(store, "paused");
     await vi.waitFor(() => expect(sent).toEqual([{ type: "listen.pause" }]));
+  });
+
+  it("shows a broken event feed as the main window does", () => {
+    const ok = render(OrbWindow, { store: storeWith("idle"), send: fakeSend().send, onopen: () => {} });
+    expect(ok.querySelector('[role="alert"]')).toBeNull();
+    const failing = render(OrbWindow, {
+      store: storeWith("idle"),
+      send: fakeSend().send,
+      onopen: () => {},
+      feedFailed: true,
+    });
+    expect(find(failing, '[role="alert"]').textContent).toBe(texts.bridge.feedFailed);
   });
 
   it("says why an item did nothing, until the next press", async () => {
