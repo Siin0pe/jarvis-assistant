@@ -360,7 +360,7 @@ async fn a_running_move_refuses_downloads_and_cancel_keeps_the_old_folder() {
     assert_eq!(state.moving, ModelsFolderMove::Cancelled);
     assert!(!service.gate().moving(), "cancel releases the gate");
     assert_eq!(store.saves(), 0, "nothing was recorded");
-    assert!(store.previous_models_folders().is_empty());
+    assert_eq!(store.previous_models_folders(), []);
 }
 
 #[tokio::test]
@@ -452,7 +452,7 @@ async fn start_cleans_the_previous_folder_and_clears_its_key() {
     let service = service(&bus, location, &store, &installer, vec![previous.clone()]);
     service.start().await.unwrap();
     assert_eq!(*calls.cleanups.lock(), vec![previous]);
-    assert!(store.previous_models_folders().is_empty());
+    assert_eq!(store.previous_models_folders(), []);
 }
 
 #[tokio::test]

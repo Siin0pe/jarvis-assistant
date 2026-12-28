@@ -161,14 +161,22 @@ fn write_previous_models_folders(
             table.remove("previousModelsFolder");
         }
         [only] => {
-            edit::set_value(table, "previousModelsFolder", toml_edit::Value::from(only.text()));
+            edit::set_value(
+                table,
+                "previousModelsFolder",
+                toml_edit::Value::from(only.text()),
+            );
         }
         many => {
             let array: toml_edit::Array = many
                 .iter()
                 .map(|item| toml_edit::Value::from(item.text()))
                 .collect();
-            edit::set_value(table, "previousModelsFolder", toml_edit::Value::Array(array));
+            edit::set_value(
+                table,
+                "previousModelsFolder",
+                toml_edit::Value::Array(array),
+            );
         }
     }
 }

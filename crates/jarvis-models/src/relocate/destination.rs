@@ -110,7 +110,10 @@ pub(super) fn check_with_probe(
     {
         return Err(ModelsFolderError::new(
             ModelsFolderFailure::Protected,
-            format!("{} overlaps the models folder in use", dest.path().display()),
+            format!(
+                "{} overlaps the models folder in use",
+                dest.path().display()
+            ),
         ));
     }
     if same_path(&canonical_target, &canonical_default) {

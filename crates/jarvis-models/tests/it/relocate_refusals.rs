@@ -73,6 +73,8 @@ async fn a_link_or_a_file_in_place_of_the_chosen_folder_is_refused() {
     let with_linked_jarvis = temp.path().join("linked-jarvis");
     fs::create_dir_all(&with_linked_jarvis).unwrap();
     symlink(real.join("Jarvis"), with_linked_jarvis.join("Jarvis")).unwrap();
-    let checked = location.check(Some(with_linked_jarvis.to_str().unwrap())).await;
+    let checked = location
+        .check(Some(with_linked_jarvis.to_str().unwrap()))
+        .await;
     assert_eq!(checked.failure, Some(ModelsFolderFailure::Symlink));
 }

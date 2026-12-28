@@ -64,7 +64,15 @@ pub(super) fn check(
     let folder = label(target.path());
     let missing = source.as_ref().map_or(0, |tree| tree.missing_from(&target));
     let needed = Bytes::new(missing);
-    match validate(current, default, chosen, forbidden, free_space, missing, source.as_ref()) {
+    match validate(
+        current,
+        default,
+        chosen,
+        forbidden,
+        free_space,
+        missing,
+        source.as_ref(),
+    ) {
         Ok(free) => ModelsFolderDestination {
             folder,
             needed_bytes: needed,
@@ -114,13 +122,19 @@ pub(super) fn validate(
         CheckedDestination::Current { destination, .. } => {
             return Err(ModelsFolderError::new(
                 ModelsFolderFailure::Current,
-                format!("{} is the models folder in use", destination.path().display()),
+                format!(
+                    "{} is the models folder in use",
+                    destination.path().display()
+                ),
             ));
         }
         CheckedDestination::Default(destination) if chosen.is_some() => {
             return Err(ModelsFolderError::new(
                 ModelsFolderFailure::Protected,
-                format!("{} is inside a folder Jarvis guards", destination.path().display()),
+                format!(
+                    "{} is inside a folder Jarvis guards",
+                    destination.path().display()
+                ),
             ));
         }
         CheckedDestination::Default(destination) | CheckedDestination::Chosen(destination) => {

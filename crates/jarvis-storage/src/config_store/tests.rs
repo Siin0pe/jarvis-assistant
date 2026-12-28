@@ -387,7 +387,7 @@ fn records_the_models_folder_and_the_previous_one_together() {
     let text = std::fs::read_to_string(&path).unwrap();
     assert!(!text.contains("previousModelsFolder"), "{text}");
     assert!(text.contains("modelsFolder = "), "{text}");
-    assert!(Config::load(&path).unwrap().previous_models_folder.is_empty());
+    assert_eq!(Config::load(&path).unwrap().previous_models_folder, []);
 
     store.save_models_folder(None, &destination, None).unwrap();
     let text = std::fs::read_to_string(&path).unwrap();
@@ -398,7 +398,7 @@ fn records_the_models_folder_and_the_previous_one_together() {
     );
     let read = Config::load(&path).unwrap();
     assert_eq!(read.models_folder, None);
-    assert!(read.previous_models_folder.is_empty());
+    assert_eq!(read.previous_models_folder, []);
 }
 
 #[test]
@@ -476,7 +476,7 @@ fn a_stale_cleanup_keeps_the_previous_folder_a_newer_move_recorded() {
     );
 
     store.clear_previous_models_folder(&newer).unwrap();
-    assert!(Config::load(&path).unwrap().previous_models_folder.is_empty());
+    assert_eq!(Config::load(&path).unwrap().previous_models_folder, []);
 }
 
 #[test]
@@ -553,7 +553,7 @@ fn a_second_move_keeps_earlier_previous_folders_until_each_is_cleaned() {
     );
 
     store.clear_previous_models_folder(&second).unwrap();
-    assert!(Config::load(&path).unwrap().previous_models_folder.is_empty());
+    assert_eq!(Config::load(&path).unwrap().previous_models_folder, []);
 }
 
 #[cfg(unix)]

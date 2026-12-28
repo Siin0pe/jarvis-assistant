@@ -189,7 +189,9 @@ async fn a_full_disk_and_a_protected_folder_are_refused_before_copying() {
     assert_eq!(checked.failure, Some(ModelsFolderFailure::Protected));
     let nested_in_current = current.join("x");
     fs::create_dir_all(&nested_in_current).unwrap();
-    let checked = location.check(Some(nested_in_current.to_str().unwrap())).await;
+    let checked = location
+        .check(Some(nested_in_current.to_str().unwrap()))
+        .await;
     assert_eq!(checked.failure, Some(ModelsFolderFailure::Protected));
     let checked = location.check(Some(current.to_str().unwrap())).await;
     assert_eq!(checked.failure, Some(ModelsFolderFailure::Current));

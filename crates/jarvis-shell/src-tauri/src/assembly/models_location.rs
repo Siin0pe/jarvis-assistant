@@ -102,9 +102,8 @@ impl ModelsLocation for ShellModelsLocation {
             | CheckedDestination::Current {
                 is_default: true, ..
             } => {
-                let destination =
-                    ModelsPath::parse(&self.default_models.path().to_string_lossy())
-                        .map_err(|_invalid| ModelsFolderProblem::Invalid)?;
+                let destination = ModelsPath::parse(&self.default_models.path().to_string_lossy())
+                    .map_err(|_invalid| ModelsFolderProblem::Invalid)?;
                 self.store
                     .save_models_folder(None, &destination, None)
                     .map_err(|_error| ModelsFolderProblem::Unavailable)?;
@@ -127,7 +126,8 @@ impl ModelsLocation for ShellModelsLocation {
         let folder = ModelsFolder::parse(text).map_err(|_invalid| ModelsFolderProblem::Invalid)?;
         let destination =
             ModelsPath::parse(text).map_err(|_invalid| ModelsFolderProblem::Invalid)?;
-        std::fs::create_dir_all(target.path()).map_err(|_error| ModelsFolderProblem::NotWritable)?;
+        std::fs::create_dir_all(target.path())
+            .map_err(|_error| ModelsFolderProblem::NotWritable)?;
         let probe = target.path().join(format!(
             ".jarvis-write-test-{}-{}",
             std::process::id(),
