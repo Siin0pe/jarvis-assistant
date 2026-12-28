@@ -1,6 +1,6 @@
 # The wake by the name in the transcript (JAR-91)
 
-How Jarvis wakes on « Jarvis » read in Nemotron's transcript, and how it is measured. The decisions are [ADR-0080](../decisions/ADR-0080-wake-by-transcript.md) and [ADR-0094](../decisions/ADR-0094-name-boosted-and-heard.md); the numbers they set are in [numbers.md](../rules/numbers.md).
+How Jarvis wakes on « Jarvis » read in Nemotron's transcript, and how it is measured. The decisions are [ADR-0080](../decisions/ADR-0080-wake-by-transcript.md), [ADR-0094](../decisions/ADR-0094-name-boosted-and-heard.md) and [ADR-0172](../decisions/ADR-0172-call-rule-by-punctuation.md); the numbers they set are in [numbers.md](../rules/numbers.md).
 
 ## `blank_penalty`
 
@@ -12,7 +12,7 @@ sherpa-onnx 2.0.3's NeMo transducer reads hotwords in its beam search only (`mod
 
 ## The chain
 
-At rest, in the `Listen` mode with `wakeWord` on, the listening thread feeds Nemotron from each speech start Silero finds, with the audio kept before it, to the end of the utterance (the `Endpointer`'s 800 ms). The final text goes through the `EchoFilter` (Jarvis's own voice is dropped), then `Addressing::read`, the call rule of JAR-95: a call sends `voice.wake` and its request, a mention or a text without the name opens nothing. The spellings of the name are `Addressing`'s: `j`/`dj` + `arv` + an ending of `NAME_ENDINGS` (Jarvis, Jarvisse, Jarvi, Jarviz, Jarvy, Jarvist, Jarves…), the other spellings Nemotron writes in French (`SPELLINGS`: Javis, J'avvis, Jardis), a `j'` read with the rest of the name (J'arvis, J'arvice, J'arviste), and the name heard with another first sound (`HEARD_ONSETS`: Travis, Tavis, Charvis, Garvis) only where a call stands, first in its sentence and followed by a comma or by a question word or an order (`REQUEST_OPENERS`: « Travis qu'elle aurait-il »). « J'arrive », « Jervis », « Gervais » and « Davis » are not the name.
+At rest, in the `Listen` mode with `wakeWord` on, the listening thread feeds Nemotron from each speech start Silero finds, with the audio kept before it, to the end of the utterance (the `Endpointer`'s 800 ms). The final text goes through the `EchoFilter` (Jarvis's own voice is dropped), then `Addressing::read`, the call rule of JAR-95: the name is a call when punctuation sets it apart, after interjections or a comma on the left and before punctuation or the end on the right ([ADR-0172](../decisions/ADR-0172-call-rule-by-punctuation.md)); a call sends `voice.wake` and its request, anything else opens nothing. The spellings of the name are `Addressing`'s: `j`/`dj` + `arv` + an ending of `NAME_ENDINGS` (Jarvis, Jarvisse, Jarvi, Jarviz, Jarvy, Jarvist, Jarves…), the other spellings Nemotron writes in French (`SPELLINGS`: Javis, J'avvis, Jardis), a `j'` read with the rest of the name (J'arvis, J'arvice, J'arviste), and the name heard with another first sound (`HEARD_ONSETS`: Travis, Tavis, Charvis, Garvis) only where a call stands, first in its sentence after interjections and followed by a comma, or said alone with a first sound of `HEARD_ALONE_ONSETS` (« Charvis. »). « J'arrive », « Jervis », « Gervais » and « Davis » are not the name.
 
 ## How it is measured
 
@@ -38,6 +38,7 @@ The delay to the wake is the endpointer's 800 ms after the last word plus Nemotr
 
 ## Open
 
+- The call rule by punctuation ([ADR-0172](../decisions/ADR-0172-call-rule-by-punctuation.md)): the same transcripts read by the previous and the new rule — `jarvis-bench recordings` on the user's recordings (counts only) and `tests/wake_transcript_model.rs` on `scripts/wake-transcript/corpus.tsv`, with `JARVIS_TEST_WAKE_HEARD=1` — must give no fewer wakes on calls and no more false wakes; the bench's traps are compared clip by clip with `main`'s classification. Expected losses: calls after the name without punctuation (« Jarvis quelle heure… », « Travis quelle heure… »), « Merci Jarvis », « Est-ce que Jarvis, … ».
 - The miss rate and false wakes per hour on real speech, at the microphone (§6.1's < 5 % and < 1 per hour).
 - The name boosted (ADR-0094), on the synthetic corpus with `tests/wake_transcript_model.rs` and `jarvis-bench stt`, with and without `name_boost` (`--no-name-boost`): the wake rate on calls, French and English, clean and in noise; the false wakes on the sentences without the name, near words included (« J'arrive », Travis, Gervais); the word error rate of the requests; the real-time factor with 2 threads under load, on the reference machine. Then `NAME_BOOST_SCORE` at 1, 1.5, 2 and 3 if the false wakes allow it.
 - The processor at rest with a television or a conversation in the room (ENF-02, an accepted risk).
