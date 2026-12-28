@@ -47,9 +47,11 @@ fn an_answer_comes_under_the_date_and_ends_with_how_to_read_it() {
     };
     let now = "2026-12-22T22:05[Europe/Paris]".parse().unwrap();
     let text = api_text(&answer, &now);
-    assert!(text.starts_with(
-        "Today is Tuesday 2026-12-22, 22:05. From api.example.com:\n{\"chance\":12}"
-    ));
+    assert!(
+        text.starts_with(
+            "Today is Tuesday 2026-12-22, 22:05. From api.example.com:\n{\"chance\":12}"
+        )
+    );
     assert!(text.ends_with(READ_FIGURES));
     assert!(!text.contains("was cut"));
     assert!(!text.contains("No field"));
