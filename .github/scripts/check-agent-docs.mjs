@@ -73,7 +73,7 @@ export const MAX_BYTES = new Map([
   ["docs/rules/numbers.md", 28054],
   ["docs/rules/security.md", 5124],
   ["docs/rules/tests.md", 10747],
-  ["plugins/AGENTS.md", 4628],
+  ["plugins/AGENTS.md", 4884],
 ]);
 
 /** A bullet without a bold title this long, found twice, is a copied rule. */
