@@ -15,6 +15,7 @@ import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { cargoMetadata } from "./cargo-metadata.mjs";
+import { readNpmManifests } from "./support/npm-workspaces.mjs";
 
 const NPM_DEPENDENCY_SECTIONS = [
   "dependencies",
@@ -62,10 +63,11 @@ export function unusedExceptions(packages) {
  */
 function lockedNpmEntry(packages, dir, name) {
   if (dir) {
-    const local = packages[`${dir}/node_modules/${name}`];
-    if (local !== undefined) return local;
+    const localKey = `${dir}/node_modules/${name}`;
+    if (Object.hasOwn(packages, localKey)) return packages[localKey];
   }
-  return packages[`node_modules/${name}`];
+  const rootKey = `node_modules/${name}`;
+  return Object.hasOwn(packages, rootKey) ? packages[rootKey] : undefined;
 }
 
 /**
@@ -75,7 +77,7 @@ function lockedNpmEntry(packages, dir, name) {
  * the lockfile.
  */
 export function refusedNpmPrereleases(manifests, packageLock) {
-  if (!packageLock?.packages || typeof packageLock.packages !== "object") {
+  if (!packageLock?.packages || typeof packageLock.packages !== "object" || Array.isArray(packageLock.packages)) {
     throw new Error("package-lock.json: expected a packages object");
   }
   const { packages } = packageLock;
@@ -121,18 +123,7 @@ export function refusedNpmPrereleases(manifests, packageLock) {
 
 /** Reads the root `package.json`, every declared workspace `package.json`, and `package-lock.json`. */
 export function readNpmState(repoRoot) {
-  const rootManifest = JSON.parse(readFileSync(join(repoRoot, "package.json"), "utf8"));
-  const manifests = [{ dir: "", manifest: rootManifest }];
-  if (Array.isArray(rootManifest.workspaces)) {
-    for (const raw of rootManifest.workspaces) {
-      if (typeof raw !== "string" || /[*?[\]]/.test(raw)) {
-        throw new Error(`unsupported workspace entry in package.json: ${JSON.stringify(raw)}`);
-      }
-      const dir = raw.replaceAll("\\", "/").replace(/^\/+|\/+$/g, "");
-      const manifest = JSON.parse(readFileSync(join(repoRoot, dir, "package.json"), "utf8"));
-      manifests.push({ dir, manifest });
-    }
-  }
+  const manifests = readNpmManifests(repoRoot);
   const packageLock = JSON.parse(readFileSync(join(repoRoot, "package-lock.json"), "utf8"));
   return { manifests, packageLock };
 }
