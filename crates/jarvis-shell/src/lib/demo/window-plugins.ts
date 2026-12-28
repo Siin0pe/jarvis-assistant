@@ -103,7 +103,7 @@ export function study(): WindowPlugin {
             ...model.manifest.plugin,
             id: "jarvis.study" as PluginId,
             name: "Révisions",
-            description: "Lit tes cours, écrit une fiche et des exercices corrigés, te fait réviser par un quiz oral et garde tes fiches question-réponse à revoir.",
+            description: "Reads your courses, writes a revision sheet and corrected exercises, quizzes you orally and keeps your question-and-answer cards to review.",
             defaultEnabled: false,
             permissions: ["files"],
             icon: "book",

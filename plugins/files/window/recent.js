@@ -77,12 +77,15 @@ const EN = {
   actions: { write: "Written", rename: "Renamed", move: "Moved", delete: "Deleted" },
 };
 
+/** @type {Record<string, typeof FR>} */
+const WORDS = { fr: FR, en: EN };
+
 /**
  * The window's words in `lang`: French, or English for any other language.
  * @param {string} lang
  */
 export function words(lang) {
-  return lang.toLowerCase().startsWith("fr") ? FR : EN;
+  return WORDS[lang.toLowerCase().slice(0, 2)] ?? EN;
 }
 
 /**

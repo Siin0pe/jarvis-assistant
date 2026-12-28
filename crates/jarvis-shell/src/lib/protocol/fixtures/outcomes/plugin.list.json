@@ -6,7 +6,7 @@
         "plugin": {
           "id": "jarvis.websearch",
           "name": "Recherche web",
-          "description": "Cherche sur le web et lit les pages utiles quand tu poses une question d'actualité.",
+          "description": "Searches the web and reads useful pages when you ask a question about current events.",
           "version": "0.1.0",
           "api": "1",
           "defaultEnabled": true,
@@ -82,7 +82,7 @@
         "plugin": {
           "id": "jarvis.files",
           "name": "Fichiers et écran",
-          "description": "Lit et modifie tes fichiers, lance des commandes, regarde une zone de l'écran. Seules les suppressions et les commandes te demandent ton accord.",
+          "description": "Reads and edits your files, runs commands, looks at a region of the screen. Only deletions and commands ask for your agreement.",
           "version": "0.1.0",
           "api": "1",
           "defaultEnabled": true,
@@ -228,7 +228,7 @@
         "plugin": {
           "id": "jarvis.office",
           "name": "Documents Office",
-          "description": "Rédige et retouche tes documents Word, PowerPoint et Excel en gardant leur mise en forme. Dans Word, tout passe en suivi des modifications.",
+          "description": "Writes and edits your Word, PowerPoint and Excel documents while keeping their formatting. In Word, everything goes into tracked changes.",
           "version": "0.1.0",
           "api": "1",
           "defaultEnabled": true,
@@ -298,7 +298,7 @@
         "plugin": {
           "id": "jarvis.reminders",
           "name": "Rappels",
-          "description": "Crée, liste, modifie et reporte tes rappels, et les fait sonner à l'heure.",
+          "description": "Creates, lists, changes and postpones your reminders, and rings them on time.",
           "version": "0.1.0",
           "api": "1",
           "defaultEnabled": true,
@@ -412,7 +412,7 @@
         "plugin": {
           "id": "jarvis.mail_templates",
           "name": "Modèles de mails",
-          "description": "Garde tes modèles de mails avec des champs à remplir, comme {prénom}, et les remplit pour un envoi par ta connexion Gmail ou Outlook.",
+          "description": "Keeps your mail templates with fields to fill in, such as {first name}, and fills them for sending with your Gmail or Outlook connection.",
           "version": "0.1.0",
           "api": "1",
           "defaultEnabled": true,
@@ -520,7 +520,7 @@
         "plugin": {
           "id": "jarvis.notes",
           "name": "Mes notes",
-          "description": "Garde tes notes sur cet ordinateur, et les retrouve, les modifie et les efface à ta demande.",
+          "description": "Keeps your notes on this computer, and finds, changes and deletes them when you ask.",
           "version": "0.1.0",
           "api": "1",
           "defaultEnabled": true,

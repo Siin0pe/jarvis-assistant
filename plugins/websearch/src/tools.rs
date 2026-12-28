@@ -20,7 +20,7 @@ use serde_json::{Map, Value};
 use crate::config::MAX_QUERY_CHARS;
 use crate::{
     ApiAnswer, Error, Page, SearchEngine, SearchFailure, SearchReport, WebSearch,
-    browser_search_url,
+    browser_search_url, words,
 };
 
 /// The tools of this plugin, in the order the model sees them: each name
@@ -347,16 +347,7 @@ fn unavailable_cause(first: SearchFailure, fallback: SearchFailure) -> String {
 
 /// The same search on `DuckDuckGo`'s page, to open in the browser.
 fn browser_link(query: &str, lang: Lang) -> ContentBlock {
-    let (title, description) = match lang {
-        Lang::Fr => (
-            format!("Rechercher « {query} » sur le web"),
-            "Ouvrir cette recherche dans le navigateur",
-        ),
-        Lang::En => (
-            format!("Search the web for \"{query}\""),
-            "Open this search in the browser",
-        ),
-    };
+    let (title, description) = words::browser_link(lang, query);
     let link = Resource::new(browser_search_url(query), title.clone())
         .with_title(title)
         .with_description(description);

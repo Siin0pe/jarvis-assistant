@@ -230,6 +230,11 @@ async fn a_failed_switch_goes_back_to_the_previous_model() {
         panic!("a notice was expected");
     };
     assert_eq!(notice.level, NoticeLevel::Error);
+    let mut running = s.manager.switch_running();
+    let ended = tokio::time::timeout(Duration::from_secs(5), running.wait_for(|running| !running))
+        .await
+        .map(|ended| ended.is_ok());
+    assert_eq!(ended, Ok(true), "the switch never ended");
     assert_eq!(
         notice.text,
         "Le modèle « light » n'a pas pu démarrer, je reste sur le modèle « standard »."
@@ -445,6 +450,31 @@ impl ModelServer for HeldServer {
     fn launched_with_other_settings(&self) -> bool {
         self.inner.launched_with_other_settings()
     }
+}
+
+#[tokio::test]
+async fn a_switch_is_running_until_its_model_has_started() {
+    let server = Arc::new(HeldServer::default());
+    let store = Arc::new(MockProfileStore::new(
+        vec![profile("standard"), profile("light")],
+        None,
+    ));
+    let saved = store.saved();
+    let manager = ProfileManager::new(server.clone(), store, saved, EventBus::new()).unwrap();
+
+    manager.select(&id("light")).await.unwrap();
+    let mut running = manager.switch_running();
+    assert!(
+        *running.borrow(),
+        "the start is held: the switch still runs"
+    );
+
+    server.open.send_replace(true);
+    let ended = tokio::time::timeout(Duration::from_secs(5), running.wait_for(|running| !running))
+        .await
+        .map(|ended| ended.is_ok());
+    assert_eq!(ended, Ok(true), "the switch never ended");
+    assert_eq!(manager.active().name, id("light"));
 }
 
 #[tokio::test]

@@ -97,7 +97,7 @@ fn files() -> PluginInfo {
     let mut files = plugin(
         "files",
         "Fichiers et écran",
-        "Lit et modifie tes fichiers, lance des commandes, regarde une zone de l'écran. Seules les suppressions et les commandes te demandent ton accord.",
+        "Reads and edits your files, runs commands, looks at a region of the screen. Only deletions and commands ask for your agreement.",
         vec![Files, Screen, SystemCommands],
         &[],
         vec![
@@ -154,7 +154,7 @@ fn mail_templates() -> PluginInfo {
     let mut templates = plugin(
         "mail_templates",
         "Modèles de mails",
-        "Garde tes modèles de mails avec des champs à remplir, comme {prénom}, et les remplit pour un envoi par ta connexion Gmail ou Outlook.",
+        "Keeps your mail templates with fields to fill in, such as {first name}, and fills them for sending with your Gmail or Outlook connection.",
         Vec::new(),
         &[],
         vec![
@@ -193,7 +193,7 @@ fn notes() -> PluginInfo {
     let mut notes = plugin(
         "notes",
         "Mes notes",
-        "Garde tes notes sur cet ordinateur, et les retrouve, les modifie et les efface à ta demande.",
+        "Keeps your notes on this computer, and finds, changes and deletes them when you ask.",
         Vec::new(),
         &[],
         vec![
@@ -232,7 +232,7 @@ fn reminders() -> PluginInfo {
     let mut reminders = plugin(
         "reminders",
         "Rappels",
-        "Crée, liste, modifie et reporte tes rappels, et les fait sonner à l'heure.",
+        "Creates, lists, changes and postpones your reminders, and rings them on time.",
         vec![PluginPermission::Notify],
         &[],
         vec![
@@ -280,7 +280,7 @@ pub(super) fn plugin_list() -> CommandOutcome {
             plugin(
                 "websearch",
                 "Recherche web",
-                "Cherche sur le web et lit les pages utiles quand tu poses une question d'actualité.",
+                "Searches the web and reads useful pages when you ask a question about current events.",
                 vec![Network],
                 &["api.search.brave.com"],
                 vec![
@@ -306,7 +306,7 @@ pub(super) fn plugin_list() -> CommandOutcome {
             plugin(
                 "office",
                 "Documents Office",
-                "Rédige et retouche tes documents Word, PowerPoint et Excel en gardant leur mise en forme. Dans Word, tout passe en suivi des modifications.",
+                "Writes and edits your Word, PowerPoint and Excel documents while keeping their formatting. In Word, everything goes into tracked changes.",
                 vec![Office],
                 &[],
                 vec![
