@@ -62,7 +62,9 @@ mod tests {
             // The engine says English: wrong for a French recording, though
             // the text is French.
             final_text("Éteins la lumière.", Some(Lang::En)),
-            final_text("Rappelle-moi demain.", None),
+            // The engine says French: right for a French recording.
+            final_text("Rappelle-moi demain.", Some(Lang::Fr)),
+            final_text("Allume la lampe.", None),
             final_text("Jarvis.", None),
             final_text("  ", Some(Lang::Fr)),
         ];
@@ -70,9 +72,9 @@ mod tests {
         assert_eq!(
             counts,
             LanguageCounts {
-                finals: 3,
-                by_engine: 1,
-                correct: 0
+                finals: 4,
+                by_engine: 2,
+                correct: 1
             }
         );
     }
