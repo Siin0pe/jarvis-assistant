@@ -92,6 +92,28 @@ fn drive_offers_only_the_nine_tools() {
 }
 
 #[test]
+fn no_google_server_offers_a_tool_it_does_not_know() {
+    for server in &SERVERS {
+        let offered = server
+            .offered
+            .apply(vec![drive_tool("a_tool_google_adds_later", &json!({}))]);
+        assert!(offered.is_empty(), "{}: {offered:?}", server.origin);
+    }
+}
+
+#[test]
+fn agenda_and_gmail_leave_out_what_no_card_could_show() {
+    let offers = |offered: Offered, name: &str| {
+        !offered.apply(vec![drive_tool(name, &json!({}))]).is_empty()
+    };
+    assert!(offers(AGENDA, "create_event"));
+    assert!(!offers(AGENDA, "delete_event"));
+    assert!(offers(GMAIL, "send_message"));
+    assert!(!offers(GMAIL, "reply"));
+    assert!(!offers(GMAIL, "apply_sensitive_thread_label"));
+}
+
+#[test]
 fn drive_keeps_only_the_allowed_arguments_on_its_tools() {
     let tools = vec![
         drive_tool(

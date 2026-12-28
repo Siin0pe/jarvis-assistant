@@ -27,6 +27,9 @@ pub struct Offered {
 pub enum Kept {
     /// All of them but these: their arguments alone do not say what they do.
     AllBut(&'static [&'static str]),
+    /// These only, in the server's words: a tool the server adds later is
+    /// not offered.
+    Only(&'static [&'static str]),
     /// Those described in `reworded` only: a tool the server adds later
     /// would have a card that shows nothing of what it writes.
     Reworded,
@@ -99,6 +102,7 @@ impl Offered {
                 !self.is_target(&tool.name)
                     && match self.kept {
                         Kept::AllBut(left_out) => !left_out.contains(&tool.name.as_ref()),
+                        Kept::Only(named) => named.contains(&tool.name.as_ref()),
                         Kept::Reworded => self.reworded(&tool.name).is_some(),
                     }
             })
@@ -262,6 +266,18 @@ mod tests {
             Some(&json!({ "to": {}, "draftId": { "$ref": "#/$defs/Id" } }))
         );
         assert!(read.input_schema.contains_key("$defs"));
+    }
+
+    #[test]
+    fn a_closed_list_offers_no_tool_it_does_not_name() {
+        let offered = Offered {
+            kept: Kept::Only(&["read"]),
+            ..Offered::default()
+        };
+        let tools = offered.apply(vec![tool("read"), tool("a_tool_added_later")]);
+        let names: Vec<&str> = tools.iter().map(|t| t.name.as_ref()).collect();
+        assert_eq!(names, ["read"]);
+        assert_eq!(tools[0].description.as_deref(), Some("Theirs."));
     }
 
     #[test]

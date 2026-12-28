@@ -59,9 +59,9 @@ pub enum PermissionReason {
     /// A tool of a connection (ADR-0102): it acts on an account online, and
     /// what its server says it does is not trusted.
     OnlineService,
-    /// A tool of a connection that sends or deletes (ADR-0122): it cannot be
-    /// taken back, and a text read online may have asked for it, so it is
-    /// asked each time, whatever the tool's permission.
+    /// A tool of a connection that may not be taken back, judged by its server
+    /// and its name (ADR-0122): a text read online may have asked for it, so
+    /// it is asked each time, whatever the tool's permission.
     OnlineIrreversible,
     /// Asking an open window to close (ADR-0149): it stays on the computer,
     /// asks by default, and the user may set it to « Toujours » in
