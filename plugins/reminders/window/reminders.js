@@ -48,7 +48,7 @@ export function parseList(text) {
   return reminders;
 }
 
-/** @type {{ fr: Words, en: Words }} */
+/** @type {Record<string, Words>} */
 const WORDS = {
   fr: {
     list: "Lister les rappels",
@@ -132,7 +132,7 @@ const WORDS = {
  * @returns {Words}
  */
 export function words(lang) {
-  return lang === "en" ? WORDS.en : WORDS.fr;
+  return WORDS[lang] ?? WORDS.fr;
 }
 
 /**

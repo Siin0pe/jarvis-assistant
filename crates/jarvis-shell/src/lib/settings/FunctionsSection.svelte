@@ -343,6 +343,7 @@
         permissionsFailed={permissions.kind === "failed"}
         {busy}
         {notice}
+        language={hud.settings?.language ?? "fr"}
         {send}
         ontoggle={(on) => void toggle(id, on)}
         onlevel={(policy: ToolPolicy, wanted: ToolLevel) => void update((s) => withLevel(s, policy, wanted))}

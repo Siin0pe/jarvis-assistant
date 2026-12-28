@@ -47,6 +47,21 @@ fn every_plugin_manifest_in_the_repository_parses() {
 }
 
 #[test]
+fn every_setting_label_is_worded_in_each_language() {
+    for path in manifests() {
+        let text = fs::read_to_string(&path).expect("a readable manifest");
+        let manifest = PluginManifest::from_toml(&text).expect("a valid manifest");
+        for setting in &manifest.settings {
+            assert_ne!(
+                setting.label.en, setting.label.fr,
+                "{} is worded once",
+                setting.key
+            );
+        }
+    }
+}
+
+#[test]
 fn every_plugin_a_plugin_needs_is_in_the_repository_and_none_needs_itself() {
     let manifests: Vec<PluginManifest> = manifests()
         .iter()

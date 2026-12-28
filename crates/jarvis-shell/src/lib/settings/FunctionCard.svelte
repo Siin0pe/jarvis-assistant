@@ -6,6 +6,7 @@
   // manifest declares some. Off, its tools are dimmed and it names the
   // functions its switch turns on too.
   import type { Send } from "../bridge/send";
+  import type { Lang } from "../protocol/Lang";
   import type { PermissionSettings } from "../protocol/PermissionSettings";
   import type { PluginInfo } from "../protocol/PluginInfo";
   import type { PluginState } from "../protocol/PluginState";
@@ -28,6 +29,7 @@
     permissionsFailed,
     busy,
     notice,
+    language,
     send,
     ontoggle,
     onlevel,
@@ -50,6 +52,8 @@
     /** A permission change is on its way. */
     busy: boolean;
     notice: { text: string; problem: boolean } | null;
+    /** The settings' language, for the setting labels. */
+    language: Lang;
     send: Send;
     ontoggle: (on: boolean) => void;
     onlevel: (policy: ToolPolicy, wanted: ToolLevel) => void;
@@ -135,7 +139,7 @@
   >
     {#if tab === "settings" && hasSettings}
       {#key meta.id}
-        <PluginSettingsForm pluginId={meta.id} decls={info.manifest.settings} {send} />
+        <PluginSettingsForm pluginId={meta.id} decls={info.manifest.settings} {language} {send} />
       {/key}
     {:else}
       <ToolList {tools} {settings} {permissionsFailed} {busy} {notice} {onlevel} {onallask} {onretry} />

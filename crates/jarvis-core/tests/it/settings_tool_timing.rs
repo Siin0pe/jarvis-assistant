@@ -24,7 +24,7 @@ use jarvis_protocol::{
 use parking_lot::Mutex;
 use rig::{set, setup, setup_with_engine, setup_with_profiles};
 use support::{FakeProfiles, ask, eventually, until, until_ended};
-use tokio::sync::{Notify, mpsc, oneshot};
+use tokio::sync::{Notify, mpsc, oneshot, watch};
 use tokio_util::sync::CancellationToken;
 
 /// The profile's answer, left open after the call: the turn still runs.
@@ -99,6 +99,7 @@ struct SwitchingProfiles {
     selected: Mutex<Vec<ModelProfileId>>,
     attempts: AtomicUsize,
     switching: AtomicBool,
+    switch_running: watch::Sender<bool>,
 }
 
 impl SwitchingProfiles {
@@ -109,6 +110,7 @@ impl SwitchingProfiles {
             selected: Mutex::new(Vec::new()),
             attempts: AtomicUsize::new(0),
             switching: AtomicBool::new(false),
+            switch_running: watch::Sender::new(true),
         }
     }
 
@@ -138,6 +140,10 @@ impl Profiles for SwitchingProfiles {
             profile: ModelProfile::custom(path),
             exceeds_card: false,
         })
+    }
+
+    fn switch_running(&self) -> watch::Receiver<bool> {
+        self.switch_running.subscribe()
     }
 
     async fn select(&self, profile: &ModelProfileId) -> Result<(), CommandError> {
@@ -395,9 +401,27 @@ async fn the_switch_waits_for_a_draining_turn_and_blocks_no_request() {
     .await
     .expect("the waiting switch holds the requests");
 
+    // A change published before the switch is asked for, as from the HUD,
+    // says nothing of its outcome.
+    s.bus.publish(
+        None,
+        Event::ProfileChanged {
+            profile: ModelProfileId::new("standard"),
+        },
+    );
     release.send(()).unwrap();
     let profiles = s.profiles.clone();
     eventually(|| profiles.selected() == [ModelProfileId::new("light")]).await;
+    s.bus.publish(
+        None,
+        Event::ProfileChanged {
+            profile: ModelProfileId::new("light"),
+        },
+    );
+    until(&mut s.events, |envelope| {
+        matches!(&envelope.event, Event::Notice { notice } if notice.text.contains("léger"))
+    })
+    .await;
 }
 
 /// A later request that asks for a profile and is cut while the switch waits
