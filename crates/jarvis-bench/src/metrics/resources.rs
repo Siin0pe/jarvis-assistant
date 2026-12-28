@@ -162,7 +162,7 @@ fn sample(
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{Duration, Instant, ResourceMonitor};
 
     #[test]
     fn an_immediate_stop_still_gives_one_sample() {

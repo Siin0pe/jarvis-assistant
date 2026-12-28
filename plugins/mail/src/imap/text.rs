@@ -106,7 +106,7 @@ fn decode(name: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{decode_folder, encode_folder, quoted};
 
     #[test]
     fn rfc_3501_examples_round_trip() {

@@ -127,7 +127,7 @@ fn io_at(path: &Path) -> impl Fn(io::Error) -> TemplatesError + '_ {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{Book, FILE_NAME, Template, TemplatesError, fs};
 
     #[test]
     fn a_book_round_trips_and_a_foreign_version_is_refused() {

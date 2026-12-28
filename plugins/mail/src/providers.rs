@@ -65,7 +65,7 @@ pub(crate) fn of_server(host: &str) -> Option<&'static Provider> {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::of_address;
 
     #[test]
     fn a_known_domain_names_its_servers_and_no_other_is_guessed() {
