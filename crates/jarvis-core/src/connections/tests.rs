@@ -575,6 +575,7 @@ async fn review_asks_a_card(setup: &mut Setup, second: ToolCall, id_b: &Connecti
                 settings_now: &settings_now,
                 plugins_off: &plugins_off,
                 named: &named,
+                found: &[],
             };
             gate.review(
                 &TurnId::new("t1"),
