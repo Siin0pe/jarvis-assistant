@@ -138,7 +138,7 @@ pub(super) fn tree(root: &Path) -> Result<Option<Tree>, ModelsFolderError> {
         }
     }
     entries.sort_by(|a, b| a.relative.cmp(&b.relative));
-    find_links(root, &mut entries)?;
+    find_links(root, &mut entries);
     let (mut total, mut linked) = (0_u64, 0_u64);
     for entry in &entries {
         let sum = if entry.link_of.is_some() {
@@ -159,19 +159,25 @@ pub(super) fn tree(root: &Path) -> Result<Option<Tree>, ModelsFolderError> {
 
 /// Notes on each entry the first one that is the same file by the system's
 /// identity. Only files of one size are compared, two open at a time: an
-/// archive holds hundreds of files.
-fn find_links(root: &Path, entries: &mut [Entry]) -> Result<(), ModelsFolderError> {
+/// archive holds hundreds of files. A file whose identity cannot be read (gone
+/// meanwhile, or not openable) is taken as its own: it is counted and copied
+/// apart, and the copy says when it cannot be read.
+fn find_links(root: &Path, entries: &mut [Entry]) {
     let mut firsts: BTreeMap<u64, Vec<PathBuf>> = BTreeMap::new();
     for entry in entries {
         let path = root.join(&entry.relative);
         let same_size = firsts.entry(entry.size).or_default();
         for first in same_size.iter() {
-            if same_file::is_same_file(root.join(first), &path)
-                .map_err(|err| failure_io(&path, &err))?
-            {
-                // A copy: the first name stays in the list for the next ones.
-                entry.link_of = Some(first.clone());
-                break;
+            match same_file::is_same_file(root.join(first), &path) {
+                Ok(true) => {
+                    // A copy: the first name stays in the list for the next ones.
+                    entry.link_of = Some(first.clone());
+                    break;
+                }
+                Ok(false) => {}
+                Err(error) => {
+                    tracing::debug!(%error, file = %path.display(), "the file's identity is unread");
+                }
             }
         }
         if entry.link_of.is_none() {
@@ -179,7 +185,6 @@ fn find_links(root: &Path, entries: &mut [Entry]) -> Result<(), ModelsFolderErro
             same_size.push(entry.relative.clone());
         }
     }
-    Ok(())
 }
 
 pub(super) fn lock_source(current: &Path) -> Result<File, ModelsFolderError> {
@@ -313,7 +318,24 @@ fn is_same(a: &Path, b: &Path) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{ModelsFolderFailure, Path, failure_io, fs, inside, io, same_path};
+    use super::{
+        Entry, ModelsFolderFailure, Path, failure_io, find_links, fs, inside, io, same_path,
+    };
+
+    #[test]
+    fn a_file_gone_before_its_identity_is_read_is_its_own() {
+        let temp = tempfile::tempdir().unwrap();
+        fs::write(temp.path().join("a"), b"abc").unwrap();
+        let mut entries = ["a", "gone"].map(|name| Entry {
+            relative: name.into(),
+            size: 3,
+            link_of: None,
+        });
+
+        find_links(temp.path(), &mut entries);
+
+        assert!(entries.iter().all(|entry| entry.link_of.is_none()));
+    }
 
     #[test]
     fn a_full_disk_or_quota_is_said_as_such() {
