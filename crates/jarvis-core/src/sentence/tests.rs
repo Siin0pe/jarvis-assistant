@@ -63,6 +63,22 @@ fn keeps_abbreviations_and_initials() {
 }
 
 #[test]
+fn keeps_abbreviations_of_eras_and_pages_in_their_sentence() {
+    assert_eq!(
+        split("Il est né en 100 av. J.-C. et mort en 44 av. J.-C. selon les textes."),
+        ["Il est né en 100 av. J.-C. et mort en 44 av. J.-C. selon les textes."]
+    );
+    assert_eq!(
+        split("Il a vécu apr. J.-C. selon les textes."),
+        ["Il a vécu apr. J.-C. selon les textes."]
+    );
+    assert_eq!(
+        split("Voir p. 12 pour le détail. Puis tourner la page."),
+        ["Voir p. 12 pour le détail.", "Puis tourner la page."]
+    );
+}
+
+#[test]
 fn keeps_runs_of_marks_together() {
     assert_eq!(
         split("Attends... Bon ! Quoi ?! Oui… Non."),
