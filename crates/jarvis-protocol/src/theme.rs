@@ -28,6 +28,7 @@ pub enum Appearance {
 pub struct Theme {
     /// The plugin whose `[interface] tokens` apply over the Jarvis colors,
     /// `None` for the Jarvis colors alone.
+    #[serde(deserialize_with = "crate::required::option")]
     pub plugin_id: Option<PluginId>,
     /// Dark or light.
     pub appearance: Appearance,

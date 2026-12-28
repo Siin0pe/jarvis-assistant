@@ -9,7 +9,8 @@ use unicode_normalization::char::is_combining_mark;
 
 use crate::error::FilesError;
 
-// One module per system (ADR-0014): whether a `:` is refused in a bare name.
+// One module per system (ADR-0014): whether a `:` is refused in a bare name,
+// and whether a rename that changes only the case is let through.
 #[cfg(windows)]
 mod windows;
 #[cfg(windows)]
@@ -137,8 +138,47 @@ fn closeness(wanted: &str, found: &str) -> Option<usize> {
     (distance <= (wanted.chars().count() / 3).max(2)).then_some(distance)
 }
 
+/// [`free`] for the target of a rename or a move of `source`, which Windows
+/// also finds under its own name in another case. Elsewhere it stays refused:
+/// on a Linux volume that ignores case, the exclusive rename that follows
+/// refuses it too, after the earlier renames of a batch were done.
+pub(crate) fn free_for(source: &Path, target: &Path) -> Result<(), FilesError> {
+    match free(target) {
+        Err(FilesError::Exists(_))
+            if system::CASE_ONLY_RENAME && only_case_differs(source, target)? =>
+        {
+            Ok(())
+        }
+        other => other,
+    }
+}
+
+/// Whether what was found at `target` is `source` itself: the same folder, the
+/// same name but for its case, and no entry spelled as `target`'s. The folder
+/// is read rather than the file identities compared, which a hard link shares
+/// and which follows a link.
+fn only_case_differs(source: &Path, target: &Path) -> Result<bool, FilesError> {
+    let (Some(from), Some(to)) = (source.parent(), target.parent()) else {
+        return Ok(false);
+    };
+    let (Some(old), Some(new)) = (source.file_name(), target.file_name()) else {
+        return Ok(false);
+    };
+    if old.to_string_lossy().to_lowercase() != new.to_string_lossy().to_lowercase()
+        || !same_file::is_same_file(from, to).map_err(FilesError::io(to))?
+    {
+        return Ok(false);
+    }
+    for entry in fs::read_dir(to).map_err(FilesError::io(to))? {
+        if entry.map_err(FilesError::io(to))?.file_name() == new {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
 /// Refuses a `path` where anything is, a dangling link included.
-pub(crate) fn free(path: &Path) -> Result<(), FilesError> {
+fn free(path: &Path) -> Result<(), FilesError> {
     match fs::symlink_metadata(path) {
         Ok(_) => Err(FilesError::Exists(path.to_owned())),
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(()),

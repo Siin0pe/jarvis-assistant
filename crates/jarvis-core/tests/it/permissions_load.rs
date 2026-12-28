@@ -8,7 +8,7 @@ use std::io;
 use std::sync::Arc;
 
 use jarvis_core::{EventBus, OwnFolders, PathResolver, PermissionGate};
-use jarvis_protocol::{Decision, Lang, PermissionRule, PermissionSettings};
+use jarvis_protocol::{Decision, PermissionRule, PermissionSettings};
 use support::{DATA, MODELS, Paths, Saved, settings, whole};
 
 fn load_rule(rule: PermissionRule) -> std::io::Result<PermissionGate> {
@@ -25,7 +25,6 @@ fn load_rule(rule: PermissionRule) -> std::io::Result<PermissionGate> {
             rules: vec![rule],
             ..settings()
         },
-        Lang::Fr,
     )
 }
 
@@ -67,7 +66,6 @@ fn a_gate_refuses_to_start_when_a_folder_cannot_be_resolved() {
                 installation: &[],
             },
             settings,
-            Lang::Fr,
         )
     };
 
@@ -96,7 +94,6 @@ fn a_gate_refuses_to_start_when_a_folder_cannot_be_resolved() {
             installation: &["/nope"],
         },
         settings(),
-        Lang::Fr,
     )
     .unwrap_err();
     assert_eq!(installation.kind(), io::ErrorKind::NotFound);
@@ -114,7 +111,6 @@ fn a_missing_models_folder_does_not_stop_the_gate() {
             installation: &[],
         },
         settings(),
-        Lang::Fr,
     );
     assert!(gate.is_ok());
 }

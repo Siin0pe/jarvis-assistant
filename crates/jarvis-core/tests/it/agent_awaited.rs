@@ -216,11 +216,29 @@ async fn a_refused_call_to_the_awaited_tool_ends_the_wait() {
     let answers = vec![
         says(&["Juste."]),
         calls(&[(ANSWER, r#"{"quizId":"histoire-1","correct":true}"#)]),
-        says(&["Juste."]),
     ];
     let (said, requests) = heard(vec![asked()], "1789.", answers, &study(), gate).await;
     assert_eq!(said, "D'accord, je ne le fais pas.");
-    assert_eq!(requests.len(), 3, "no second card");
+    assert_eq!(requests.len(), 2);
+}
+
+#[tokio::test]
+async fn a_non_to_another_tool_keeps_the_awaited_question() {
+    let gate = FakeGate {
+        refuse: vec!["clock.now".to_owned()],
+        ..FakeGate::default()
+    };
+    let answers = vec![calls(&[("clock.now", "{}")])];
+    let (said, requests) = heard(
+        vec![asked()],
+        "Quelle heure est-il ?",
+        answers,
+        &study(),
+        gate,
+    )
+    .await;
+    assert_eq!(said, format!("D'accord, je ne le fais pas.\n{REMINDER}"));
+    assert_eq!(requests.len(), 1);
 }
 
 #[tokio::test]

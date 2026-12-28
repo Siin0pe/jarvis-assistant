@@ -45,7 +45,7 @@ It knows no API: the tool's description gives the model the addresses that work,
 | TV series | TVmaze | No key |
 | Earthquakes | USGS | Public data |
 
-An answer up to 4,000 bytes is given whole, and so is one where a field asked for does not exist: the model reads the right name instead of guessing again. A longer one is cut, and the model is told to ask for the fields it needs.
+An answer up to 4,000 bytes is given whole; a longer one is cut, and the model is told to ask for the fields it needs. When a field asked for does not exist, it is named and the whole answer comes under the same limit: the model reads the right name instead of guessing again. The pointers are read in the answer as the model sees it: parallel lists as rows (`/daily/0/time`), dates with their weekday.
 Stock prices have no source here: no free API without a key whose terms allow it was found.
 
 ## When the engine blocks a search

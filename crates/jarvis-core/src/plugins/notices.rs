@@ -8,7 +8,7 @@ use std::collections::HashSet;
 use std::sync::Arc;
 
 use jarvis_protocol::{
-    Event, Lang, Notice, NoticeAction, NoticeId, PluginId, PluginNotice, PluginNoticeMessage,
+    Event, Notice, NoticeAction, NoticeId, PluginId, PluginNotice, PluginNoticeMessage,
 };
 use tokio::sync::mpsc;
 use uuid::Uuid;
@@ -33,26 +33,22 @@ pub(crate) struct NoticeRelay {
     /// The plugins with the `notify` right.
     allowed: HashSet<PluginId>,
     voice_output: VoiceOutput,
-    /// The language a notice is shown in: the answers' language (EF-03).
-    language: Lang,
     upcoming: Upcoming,
 }
 
 impl NoticeRelay {
     /// A relay to `bus` for the plugins in `allowed`, showing each notice
-    /// in `language`.
+    /// in the bus's language.
     pub(crate) fn new(
         bus: EventBus,
         allowed: HashSet<PluginId>,
         voice_output: VoiceOutput,
-        language: Lang,
         upcoming: Upcoming,
     ) -> Self {
         Self {
             bus,
             allowed,
             voice_output,
-            language,
             upcoming,
         }
     }
@@ -99,7 +95,7 @@ impl NoticeRelay {
             }
             None => NoticeId::new(Uuid::now_v7().to_string()),
         };
-        let lang = self.language;
+        let lang = self.bus.language();
         let notice = Notice {
             id,
             plugin_id: Some(plugin_id),

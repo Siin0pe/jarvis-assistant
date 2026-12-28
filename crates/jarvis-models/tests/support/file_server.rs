@@ -2,11 +2,9 @@
 //! tests: it serves fixed bytes, honours `Range` unless told not to, and
 //! can cut a body short.
 
-#![allow(
-    dead_code,
+#![expect(
     clippy::unwrap_used,
-    clippy::expect_used,
-    reason = "test support code outside #[test] functions, each test file using part of it"
+    reason = "test support code outside #[test] functions"
 )]
 
 use std::collections::HashMap;

@@ -381,6 +381,11 @@ fn api_text(answer: &ApiAnswer, now: &ZonedDateTime) -> String {
         answer.site,
         answer.text
     );
+    if !answer.missing.is_empty() {
+        text.push_str("\n[No field at ");
+        text.push_str(&answer.missing.join(", "));
+        text.push_str(": no field was picked out of the answer.]");
+    }
     if answer.truncated {
         text.push_str("\n[The answer was cut: call again with the fields you need.]");
     }
@@ -430,6 +435,7 @@ mod order_tests {
             url: "https://api.example.com/".into(),
             site: "api.example.com".into(),
             text: r#"{"chance":12}"#.into(),
+            missing: Vec::new(),
             truncated: false,
         };
         let now = "2026-12-22T22:05[Europe/Paris]".parse().unwrap();
@@ -439,6 +445,9 @@ mod order_tests {
         ));
         assert!(text.ends_with(READ_FIGURES));
         assert!(!text.contains("was cut"));
+        assert!(!text.contains("No field"));
+        answer.missing = vec!["/rain".into(), "/wind".into()];
+        assert!(api_text(&answer, &now).contains("[No field at /rain, /wind:"));
         answer.truncated = true;
         assert!(api_text(&answer, &now).contains("was cut"));
     }

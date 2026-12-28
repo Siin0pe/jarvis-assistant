@@ -14,7 +14,7 @@
 - A tool's `summary` is a pair, `summary = { en = "Delete {/path}", fr = "Supprimer {/path}" }`, of the same type as a notice's texts (`Localized`). Each language is a template checked on its own, and none may be blank: the manifest is refused otherwise.
 - The permission gate fills the summary of the card and the step as Jarvis says it in the turn's language (`PlanFacts::lang`), the protected folders they name included; a tool with no template is said by its label in that language. The plan's announcement is in that language, whatever its steps.
 - A summary names what the step acts on, never an identifier the user did not choose (`{/quizId}`). A test reads every manifest of the repository for that and for a summary written in one language only.
-- A plugin's notice carries its text and its buttons' labels in each language (`PluginNotice`, `PluginNoticeAction`). The core shows the settings' language, read at start, as for the plugin host's own notices. Each language is held to the 300 characters.
+- A plugin's notice carries its text and its buttons' labels in each language (`PluginNotice`, `PluginNoticeAction`). The core shows the language in force (`EventBus::language()`, from the recorded start and each `settings.changed`, JAR-669), as for the plugin host's own notices. Each language is held to the 300 characters.
 - `PROTOCOL_VERSION` is 38.
 
 ## Consequences

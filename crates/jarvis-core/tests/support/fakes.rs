@@ -304,7 +304,10 @@ impl PlanGate for FakeGate {
             .into_iter()
             .filter(|call| self.forget.as_ref() != Some(&call.tool))
             .map(|mut call| {
-                if self.confirm {
+                // As the real gate: a link is always asked on a card.
+                let link_refused =
+                    call.tool == "connections.link" && self.refuse.contains(&call.tool);
+                if self.confirm || link_refused {
                     call.decision = Some(Decision::Ask);
                 }
                 let verdict = if self.refuse.contains(&call.tool) {
@@ -417,6 +420,17 @@ pub(crate) async fn run(engine: &AgentLoop, context: TurnContext) -> Vec<EngineE
     )
     .await
     .expect("the turn never ended")
+}
+
+/// Whether a call of `events` ended refused by the user.
+pub(crate) fn refused_by_user(events: &[EngineEvent]) -> bool {
+    events.iter().any(|event| {
+        matches!(event, EngineEvent::ToolResult { result, .. }
+        if result.outcome == ToolOutcome::Refused
+            && result.content.iter().any(|part| {
+                matches!(part, ToolContent::Text { text } if text.contains("the user refused"))
+            }))
+    })
 }
 
 pub(crate) fn status(events: &[EngineEvent]) -> (TurnStatus, Option<String>) {

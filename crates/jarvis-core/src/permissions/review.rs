@@ -166,7 +166,7 @@ impl PlanGate for PermissionGate {
             return None;
         }
         match self
-            .assess_with(state, vec![call], self.inner.language)
+            .assess_with(state, vec![call], self.inner.bus.language())
             .await
             .pop()?
         {

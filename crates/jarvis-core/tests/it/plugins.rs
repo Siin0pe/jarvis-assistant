@@ -8,9 +8,9 @@ use crate::support::plugin_host;
 use jarvis_core::ToolExecutor;
 use jarvis_protocol::ToolOutcome;
 use jarvis_protocol::{
-    Command, CommandError, CommandOutcome, Event, EventEnvelope, Localized, NoticeLevel, PluginId,
-    PluginNotice, PluginNoticeMessage, PluginPermission, PluginState, PluginUpcoming, Timestamp,
-    ToolCall, ToolCallId, TurnId, UpcomingItem,
+    Command, CommandError, CommandOutcome, CoreSettings, Event, EventEnvelope, Lang, Localized,
+    NoticeLevel, PluginId, PluginNotice, PluginNoticeMessage, PluginPermission, PluginState,
+    PluginUpcoming, Timestamp, ToolCall, ToolCallId, TurnId, UpcomingItem,
 };
 use serde_json::json;
 use tokio::sync::broadcast::Receiver;
@@ -348,5 +348,34 @@ async fn a_choice_not_recorded_is_kept_and_told() {
     assert_eq!(
         notice.text,
         "La fonction files reprendra son ancien réglage au prochain démarrage."
+    );
+}
+
+#[tokio::test]
+async fn a_plugin_notice_follows_a_language_change_on_the_bus() {
+    let launcher = FakeLauncher::with(&[("files", &["files.list"])]);
+    let mut s = setup(
+        launcher,
+        vec![plugin("jarvis.files", "files", false, Vec::new())],
+        FakePluginStore {
+            fail: true,
+            ..FakePluginStore::default()
+        },
+    );
+    s.bus.publish(
+        None,
+        Event::SettingsChanged {
+            settings: CoreSettings {
+                language: Lang::En,
+                ..CoreSettings::default()
+            },
+        },
+    );
+    s.host.enable(&PluginId::new("jarvis.files")).await.unwrap();
+    let notice = notice_of(&mut s.events).await;
+    assert_eq!(notice.level, NoticeLevel::Warning);
+    assert_eq!(
+        notice.text,
+        "The files plugin will go back to its old setting at the next start."
     );
 }

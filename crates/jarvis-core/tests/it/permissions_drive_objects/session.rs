@@ -246,7 +246,6 @@ pub(crate) async fn wired_gate(
             installation: &[INSTALLATION],
         },
         settings,
-        Lang::Fr,
     )
     .unwrap()
     .with_objects(Arc::clone(&registry) as Arc<dyn ObjectReader>);

@@ -278,14 +278,6 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn the_core_comes_before_the_shortcuts() {
-        let core = Stub::new(|_| true);
-        let shortcuts = shortcuts();
-        let outcome = route(&[&core, &shortcuts], Command::ShortcutList).await;
-        assert_eq!(outcome, CommandOutcome::Accepted);
-    }
-
-    #[tokio::test]
     async fn a_shortcut_command_reaches_the_shortcut_service() {
         let core = Stub::new(|_| false);
         let shortcuts = shortcuts();

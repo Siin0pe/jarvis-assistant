@@ -8,7 +8,8 @@
 //! name (« Louis XIV »), a keyword (« chapitre IV ») or before « siècle »,
 //! an ordinal suffix (`XXe`, « 1er », « 21st »), a time (« 14h30 »,
 //! « 2:30 pm »), a date (« 13/12/2026 », « 2026-12-13 »), a unit
-//! (« 12,5 km », « 30 % », « 12,50 € »). A capital letter that only looks
+//! (« 12,5 km », « 30 % », « 12,50 € »), a phone number written in one run
+//! (« 0612345678 », « +33612345678 »). A capital letter that only looks
 //! like a numeral (« Le », « type C », « Washington DC ») stays a word.
 
 mod calendar;
@@ -21,7 +22,7 @@ use jarvis_protocol::Lang;
 
 use self::calendar::{MONTHS_EN, date, time};
 use self::pieces::{Number, Piece, gap, listed, mark, number, pieces, word, word_before};
-use self::spell::{Gender, cardinal, digits, ordinal, year};
+use self::spell::{Gender, cardinal, digits, ordinal, pairs, year};
 use self::units::Unit;
 use crate::words::decimal_words;
 
@@ -85,6 +86,132 @@ const FEMININE: &[&str] = &[
     "questions",
     "nuit",
 ];
+
+/// First names a reigning I, V or X follows, French and English: after
+/// another capital word, a lone letter stays a letter (« Monsieur X »).
+const REGNAL: &[&str] = &[
+    "abdallah",
+    "abdullah",
+    "adrian",
+    "adrien",
+    "albert",
+    "alexander",
+    "alexandre",
+    "alfonso",
+    "alphonse",
+    "amenhotep",
+    "aménophis",
+    "anne",
+    "baudouin",
+    "benedict",
+    "benoît",
+    "boniface",
+    "calixte",
+    "callixtus",
+    "carl",
+    "carlos",
+    "carol",
+    "catherine",
+    "celestine",
+    "charles",
+    "christian",
+    "christine",
+    "clement",
+    "clément",
+    "constantin",
+    "constantine",
+    "célestin",
+    "edouard",
+    "edward",
+    "elisabeth",
+    "elizabeth",
+    "emmanuel",
+    "felipe",
+    "ferdinand",
+    "francis",
+    "françois",
+    "frederick",
+    "frederik",
+    "friedrich",
+    "frédéric",
+    "george",
+    "georges",
+    "gregory",
+    "grégoire",
+    "guillaume",
+    "gustaf",
+    "gustav",
+    "gustave",
+    "haakon",
+    "hadrien",
+    "harald",
+    "hassan",
+    "henri",
+    "henry",
+    "honorius",
+    "innocent",
+    "isabella",
+    "isabelle",
+    "ivan",
+    "jacques",
+    "james",
+    "jean",
+    "jeanne",
+    "john",
+    "joseph",
+    "jules",
+    "julius",
+    "karl",
+    "leo",
+    "leopold",
+    "louis",
+    "léon",
+    "léopold",
+    "marie",
+    "martin",
+    "mary",
+    "mohamed",
+    "mohammed",
+    "muhammad",
+    "napoleon",
+    "napoléon",
+    "nicholas",
+    "nicolas",
+    "olaf",
+    "olav",
+    "otto",
+    "paul",
+    "pedro",
+    "peter",
+    "philip",
+    "philippe",
+    "pie",
+    "pierre",
+    "pius",
+    "ptolemy",
+    "ptolémée",
+    "rama",
+    "ramses",
+    "ramsès",
+    "richard",
+    "robert",
+    "selim",
+    "sixte",
+    "sixtus",
+    "stephen",
+    "urbain",
+    "urban",
+    "victor",
+    "wilhelm",
+    "william",
+    "édouard",
+    "élisabeth",
+    "étienne",
+];
+
+/// The fewest digits of a run that starts with 0 or « + » and is read as a
+/// phone number or a reference, not as an amount.
+const PHONE_DIGITS: usize = 9;
 
 /// `text` as the voice reads it in `lang`.
 pub(crate) fn spoken(text: &str, lang: Lang) -> String {
@@ -243,11 +370,19 @@ fn plural(int: Option<u64>, frac: Option<&str>, lang: Lang) -> bool {
     }
 }
 
-/// A number alone: a year after « in » in English, a feminine count before
-/// « heures » in French, else the cardinal or the decimal.
+/// A number alone: a phone number by pairs, a year after « in » in English,
+/// a feminine count before « heures » in French, else the cardinal or the
+/// decimal.
 fn plain(p: &[Piece], i: usize, n: &Number, lang: Lang) -> String {
     if let Some(frac) = &n.frac {
         return decimal_words(&n.int, frac, lang);
+    }
+    // `text`, not `int`: « +1.000.000.000 » is grouped, so it is an amount.
+    if n.text.len() >= PHONE_DIGITS
+        && n.text.bytes().all(|b| b.is_ascii_digit())
+        && (n.text.starts_with('0') || after_plus_sign(p, i))
+    {
+        return pairs(&n.text, lang);
     }
     if matches!(lang, Lang::En)
         && let Some(value) = n.plain(4).filter(|v| (1000..2100).contains(v))
@@ -263,6 +398,17 @@ fn plain(p: &[Piece], i: usize, n: &Number, lang: Lang) -> String {
         Gender::Masculine
     };
     digits(&n.int, lang, gender)
+}
+
+/// Whether a « + » opens the number at `i`: one written against a number
+/// before it is an addition.
+fn after_plus_sign(p: &[Piece], i: usize) -> bool {
+    i.checked_sub(1).is_some_and(|plus| {
+        mark(p, plus) == Some('+')
+            && plus
+                .checked_sub(1)
+                .is_none_or(|before| number(p, before).is_none())
+    })
 }
 
 /// A mark: a minus sign or a currency written before its number.
@@ -318,7 +464,9 @@ fn roman_with_suffix(w: &str, lang: Lang) -> Option<String> {
 /// A Roman numeral alone, read when its context says it is one: before
 /// « siècle », after a keyword such as « chapitre », or after a name
 /// (« Louis XIV », « Henry VIII »). Only I, V and X make a sovereign's
-/// or a century's numeral, so « Washington DC » stays letters; an English
+/// or a century's numeral, so « Washington DC » stays letters; a single
+/// one of them follows only a reigning first name (« Charles X », not
+/// « Génération X »); an English
 /// « I » is a sovereign's only before a punctuation mark (« Elizabeth I. »),
 /// never in « Then I went ».
 fn roman_in_context(p: &[Piece], i: usize, w: &str, lang: Lang) -> Option<String> {
@@ -340,7 +488,8 @@ fn roman_in_context(p: &[Piece], i: usize, w: &str, lang: Lang) -> Option<String
             p.get(i + 1),
             None | Some(Piece::Mark('.' | ',' | ';' | ':' | '!' | '?' | ')'))
         );
-    if !small || !named || pronoun {
+    let lettered = w.len() == 1 && !listed(REGNAL, before);
+    if !small || !named || lettered || pronoun {
         return None;
     }
     Some(match lang {

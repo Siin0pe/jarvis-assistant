@@ -18,9 +18,9 @@ use jarvis_core::{
     ToolExecutor, Verdict,
 };
 use jarvis_protocol::{
-    ChatMessage, Engine, EngineError, EngineEvent, Lang, PluginEngineSpec, PluginId,
-    PluginNoticeMessage, ToolAccess, ToolCall, ToolCallId, ToolContent, ToolOutcome, ToolPolicy,
-    ToolResult, ToolSpec, TurnId, TurnStatus,
+    ChatMessage, Engine, EngineError, EngineEvent, PluginEngineSpec, PluginId, PluginNoticeMessage,
+    ToolAccess, ToolCall, ToolCallId, ToolContent, ToolOutcome, ToolPolicy, ToolResult, ToolSpec,
+    TurnId, TurnStatus,
 };
 use parking_lot::Mutex;
 use serde_json::json;
@@ -724,7 +724,6 @@ async fn manifest_access_decides_parallelism_not_tool_name_and_core_tools_stay_a
             installation: &[perm::INSTALLATION],
         },
         perm::settings(),
-        Lang::Fr,
     )
     .unwrap();
     let engine = AgentLoop::new(model, tools.clone(), Arc::new(gate));

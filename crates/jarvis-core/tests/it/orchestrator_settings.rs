@@ -84,6 +84,7 @@ async fn an_update_applies_publishes_and_records_the_new_settings() {
         }
     );
     assert_eq!(s.orchestrator.settings(), applied);
+    assert_eq!(s.bus.language(), Lang::En);
     // The voice takes its settings (wake on the name, microphone, voices).
     assert_eq!(s.voice.settings(), Some(applied.clone()));
     // Recorded for the next start.

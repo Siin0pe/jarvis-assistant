@@ -17,7 +17,7 @@ use jarvis_core::{EventBus, ProfileManager, Profiles};
 use jarvis_protocol::mock::{MockModelServer, MockProfileStore};
 use jarvis_protocol::{
     CUSTOM_PROFILE, CommandError, Event, EventEnvelope, Lang, Mib, ModelFileError, ModelFileHead,
-    ModelFiles, ModelProfile, ModelProfileId, NoticeLevel, ProfileOrigin,
+    ModelFiles, ModelProfile, ModelProfileId, NoticeLevel, ProfileOrigin, Theme,
 };
 use tokio::sync::broadcast;
 
@@ -81,10 +81,9 @@ fn without_reader() -> Setup {
         }],
         None,
     ));
-    let bus = EventBus::new();
+    let bus = EventBus::with_theme_and_language(Theme::default(), Lang::En);
     let events = bus.subscribe();
-    let manager =
-        ProfileManager::new(server.clone(), store.clone(), store.saved(), bus, Lang::En).unwrap();
+    let manager = ProfileManager::new(server.clone(), store.clone(), store.saved(), bus).unwrap();
     Setup {
         manager,
         server,
