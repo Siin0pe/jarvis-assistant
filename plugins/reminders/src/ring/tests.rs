@@ -467,7 +467,7 @@ async fn a_failed_save_sends_one_error_notice_and_retries_until_it_succeeds() {
         .expect("upcoming still sent")
         .expect("open");
     assert!(
-        matches!(upcoming, PluginNoticeMessage::Upcoming(u) if u.next.is_none()),
+        matches!(&upcoming, PluginNoticeMessage::Upcoming(u) if u.next.is_none()),
         "{upcoming:?}"
     );
 
