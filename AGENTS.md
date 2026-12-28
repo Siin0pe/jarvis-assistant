@@ -15,7 +15,7 @@ Jarvis is a local, voice-driven desktop assistant: Windows (reference) and Linux
 
 The compiler, clippy, CI scripts and `pre-push` hook keep this repository safe: weakening one to pass breaks the change, it does not fix it.
 
-- **Never skip a check**: no `--no-verify` push or commit, no step removed from `.github/workflows/`, `.githooks/` or `.github/scripts/local-ci.mjs`, no test hidden with `#[ignore]` ([tests.md](docs/rules/tests.md)). Fix a failing check; install a missing tool.
+- **Never skip a check**: no `--no-verify` push or commit, no step removed or made optional in `.github/workflows/`, `.githooks/` or `.github/scripts/local-ci.mjs`, no test hidden with `#[ignore]` ([tests.md](docs/rules/tests.md)). Fix a failing check; install a missing tool.
 - **Never weaken a check without the maintainers' explicit agreement in the pull request or the conversation**: no lowered lint, removed protocol rule, new exception entry or downgraded `cargo deny` diagnostic ([.github/AGENTS.md](.github/AGENTS.md)).
 - **An exception says why, and goes when it stops applying**: `#[expect(lint, reason = "…")]`, never `#[allow]`; lists fail on an unused entry, and safety or concurrency lints keep their agreement ([.github/AGENTS.md](.github/AGENTS.md)).
 - **Report a check you could not run** as not run, never as passed.
@@ -72,4 +72,4 @@ A rule says what to do, why and which code, type, check or test holds it, in the
 
 ## Git workflow
 
-Trunk-based ([ADR-0009](docs/decisions/ADR-0009-trunk-based-development.md)): branch from `main` as `feat/jar-N`, `fix/jar-N`, `docs/…` or `chore/…`; one ticket, one pull request to `main`, squash merge. Commits are short [Conventional Commits](https://www.conventionalcommits.org/) with footer `Refs: JAR-N` or `Fixes: JAR-N`, no AI co-author line. Update what you built in `docs/architecture/` ("planned" → "built"). Never commit secrets (`.env`, keys, tokens).
+Trunk-based ([ADR-0009](docs/decisions/ADR-0009-trunk-based-development.md)): branch from up-to-date `main` as `feat/jar-N`, `fix/jar-N`, `docs/…` or `chore/…`; one ticket, one pull request to `main`, squash merge. Commits are short [Conventional Commits](https://www.conventionalcommits.org/) with footer `Refs: JAR-N` or `Fixes: JAR-N`, no AI co-author or "generated with" line. Update what you built in `docs/architecture/` ("planned" → "built"). Never commit secrets (`.env`, keys, tokens).
