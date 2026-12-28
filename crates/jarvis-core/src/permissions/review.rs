@@ -63,7 +63,8 @@ impl PlanGate for PermissionGate {
         let objects = self
             .resolve_objects(turn_id, &mut planned, &mut said, &mut reviewed, cancel)
             .await;
-        // What a connection sends or deletes is shown whole (ADR-0122).
+        // Every call of a connection, and every mail a plugin sends, is shown
+        // whole (ADR-0122).
         sending_card::word(&mut planned, &mut said, facts.lang);
         // Google Drive change cards name the file and hide its raw id (ADR-0145).
         drive_card::word(&mut planned, &mut said, &objects, facts.lang);
