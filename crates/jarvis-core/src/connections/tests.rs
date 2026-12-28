@@ -244,10 +244,20 @@ async fn a_known_servers_tool_with_no_words_is_logged_and_another_servers_is_not
         };
         let id = connection.connection.id;
         setup.host.connect(&id).await.unwrap();
-        states_until(&mut setup.events, &id, |state| {
+        let states = states_until(&mut setup.events, &id, |state| {
             matches!(state, ConnectionState::Connected { .. })
         })
         .await;
+        let Some(ConnectionState::Connected { tools }) = states.last() else {
+            panic!("{states:?}");
+        };
+        // « Fonctions » says why a tool asks as the gate does, by its server.
+        let asks = if logged {
+            PermissionReason::OnlineService
+        } else {
+            PermissionReason::OnlineIrreversible
+        };
+        assert_eq!(tools[0].confirm, Some(asks));
         let warned = captured.lines().iter().any(|line| {
             line["level"] == "WARN" && line["fields"]["tools"] == r#"["agenda.today"]"#
         });

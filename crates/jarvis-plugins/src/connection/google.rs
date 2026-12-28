@@ -1,7 +1,7 @@
 //! Google's MCP servers, signed in to with Jarvis's own Google client
 //! (ADR-0121): Google registers no client on its own.
 
-use jarvis_protocol::connection::sheets;
+use jarvis_protocol::connection::{agenda as agenda_tools, gmail, sheets};
 use reqwest::Url;
 
 use super::registered::{RegisteredClient, RegisteredServer};
@@ -30,21 +30,16 @@ const NO_MAILBOX: KnownFailure = KnownFailure {
 /// page of HTML, a file as base64.
 const UNSHOWN: &[&str] = &["draftId", "htmlBody", "attachments"];
 
-/// Gmail's tools as the model gets them. `reply` names a message and no
-/// recipient, so the card could not say who gets the mail: `send_message`
-/// answers a mail too, its recipients written. The two `apply_sensitive_…`
-/// do what `trash_…` and `mark_…_spam` do, which Google says to prefer. The
-/// reading tools say where an id comes from: asked for the last mails, the
-/// model loaded `get_thread` alone and asked the user for an id (JAR-488).
+/// Gmail's tools as the model gets them ([`gmail::OFFERED`]). `reply` names
+/// a message and no recipient, so the card could not say who gets the mail:
+/// `send_message` answers a mail too, its recipients written. The reading
+/// tools say where an id comes from: asked for the last mails, the model
+/// loaded `get_thread` alone and asked the user for an id (JAR-488).
 const GMAIL: Offered = Offered {
-    kept: Kept::AllBut(&[
-        "reply",
-        "apply_sensitive_thread_label",
-        "apply_sensitive_message_label",
-    ]),
+    kept: Kept::Only(gmail::OFFERED),
     reworded: &[
         Reworded {
-            tool: "search_threads",
+            tool: gmail::SEARCH_THREADS,
             description: "Finds and lists the user's e-mails, the latest first. For « my last three \
                 e-mails »: `query` \"in:inbox\", `pageSize` 3. `query` takes Gmail's search words \
                 (from:, to:, subject:, is:unread, newer_than:7d). It gives each e-mail's sender, \
@@ -58,21 +53,21 @@ const GMAIL: Offered = Offered {
             )],
         },
         Reworded {
-            tool: "get_thread",
+            tool: gmail::GET_THREAD,
             description: "Reads the whole text of a conversation, by its id. The id comes from \
                 search_threads: load and call it first. Never ask the user for an id.",
             without: &["messageFormat"],
             described: &[],
         },
         Reworded {
-            tool: "get_message",
+            tool: gmail::GET_MESSAGE,
             description: "Reads the whole text of one e-mail, by its id. The id comes from \
                 search_threads: load and call it first. Never ask the user for an id.",
             without: &["messageFormat"],
             described: &[],
         },
         Reworded {
-            tool: "send_message",
+            tool: gmail::SEND_MESSAGE,
             description: "Sends an e-mail now. Write the recipients in `to`, `cc` or `bcc`, the \
                 `subject`, and the whole text in `body` (plain text, no Markdown): the user reads \
                 them on a card and says yes before it leaves. To answer an e-mail, find it \
@@ -87,7 +82,7 @@ const GMAIL: Offered = Offered {
             )],
         },
         Reworded {
-            tool: "forward",
+            tool: gmail::FORWARD,
             description: "Forwards an e-mail now, with its attachments, to the recipients in `to`, \
                 `cc` or `bcc`. `forwardText` adds a text above it (plain text, no Markdown). The \
                 user reads the recipients and the text on a card and says yes before it leaves.",
@@ -98,31 +93,20 @@ const GMAIL: Offered = Offered {
     translated: &[],
 };
 
-/// Agenda's tools as the model gets them. `delete_event` names an event by
-/// its id alone: the card could not say which one goes.
+/// Agenda's tools as the model gets them ([`agenda_tools::OFFERED`]).
 const AGENDA: Offered = Offered {
-    kept: Kept::AllBut(&["delete_event"]),
+    kept: Kept::Only(agenda_tools::OFFERED),
     reworded: &[],
     translated: &[],
 };
 
 /// Google Drive's tools as the model gets them (ADR-0145): nine tools out of
-/// eighteen, narrowed to what the card can show. `parentId` is kept out of
-/// creation, copy and update because the card could not name the destination
-/// folder; `permissionId` and `chatSpaceId` are kept out of `share_file` so
+/// eighteen, and no tool Google adds later, narrowed to what the card can
+/// show. `parentId` is kept out of creation, copy and update because the card
+/// could not name the destination folder; `permissionId` and `chatSpaceId` are kept out of `share_file` so
 /// sharing targets an e-mail address, never a public link.
 const DRIVE: Offered = Offered {
-    kept: Kept::AllBut(&[
-        "download_file_content",
-        "upload_file_revision",
-        "request_access",
-        "add_comment_reply",
-        "resolve_comment_thread",
-        "get_file_permissions",
-        "list_file_revisions",
-        "list_shared_drives",
-        "get_shared_drive_metadata",
-    ]),
+    kept: Kept::Reworded,
     reworded: &[
         Reworded {
             tool: "search_files",
