@@ -2,12 +2,6 @@
 //! process id a child writes to a file, and whether that process still runs.
 
 #![cfg(unix)]
-#![allow(
-    dead_code,
-    clippy::unwrap_used,
-    clippy::expect_used,
-    reason = "test support code, each test binary uses part of it"
-)]
 
 use std::path::Path;
 use std::process::Stdio;

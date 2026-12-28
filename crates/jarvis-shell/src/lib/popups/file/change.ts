@@ -87,6 +87,12 @@ export function undoProgress(status: FileChangeStatus, nowMs: number, reducedMot
   return undoEase(Math.min(1, Math.max(0, (nowMs - status.atMs) / UNDO_MS)));
 }
 
+/** How long until `sinceText` may say something else: the next whole minute since the change. */
+export function sinceChangesInMs(changedAtMs: number, nowMs: number): number {
+  // A change dated ahead of the calendar still waits a minute at most.
+  return 60_000 - (Math.max(0, nowMs - changedAtMs) % 60_000);
+}
+
 /**
  * When the change was written, as the subtitle says it: « il y a quelques
  * secondes » under a minute, then in minutes, then in hours.

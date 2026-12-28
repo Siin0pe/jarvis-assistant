@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FLASH, UNDO_MS, lineFlash, lineNumber, linesSettledAfterMs, sinceText, undoProgress } from "./change";
+import { FLASH, UNDO_MS, lineFlash, lineNumber, linesSettledAfterMs, sinceChangesInMs, sinceText, undoProgress } from "./change";
 
 describe("lineFlash", () => {
   it("keeps each line transparent and bright until its turn, 0.25 s after the one before", () => {
@@ -43,6 +43,18 @@ describe("undoProgress", () => {
 
   it("is 1 at once with reduced motion", () => {
     expect(undoProgress({ kind: "undone", atMs: 1_000 }, 1_000, true)).toBe(1);
+  });
+});
+
+describe("sinceChangesInMs", () => {
+  it("waits for the next whole minute since the change", () => {
+    expect(sinceChangesInMs(1_000, 1_000)).toBe(60_000);
+    expect(sinceChangesInMs(0, 59_999)).toBe(1);
+    expect(sinceChangesInMs(0, 90_000)).toBe(30_000);
+  });
+
+  it("never waits more than a minute for a change dated ahead of the calendar", () => {
+    expect(sinceChangesInMs(10_000_000_000, 0)).toBe(60_000);
   });
 });
 

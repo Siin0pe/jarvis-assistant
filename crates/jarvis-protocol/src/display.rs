@@ -53,13 +53,16 @@ pub struct DisplaySettings {
     pub mode: DisplayMode,
     /// The screen, by [`ScreenInfo::id`]; `None` follows the system's
     /// primary one, which also stands in for a screen that is unplugged.
+    #[serde(deserialize_with = "crate::required::option")]
     pub screen: Option<String>,
     /// The resolution Jarvis is drawn for when it takes the whole screen:
     /// a smaller one than the screen's enlarges everything he shows. The
     /// system's own resolution never changes. `None` is the screen's.
+    #[serde(deserialize_with = "crate::required::option")]
     pub resolution: Option<PixelSize>,
     /// The inner size [`DisplayMode::Windowed`] opens at; `None` is the
     /// size Jarvis is designed for.
+    #[serde(deserialize_with = "crate::required::option")]
     pub window_size: Option<PixelSize>,
     /// Keeps what comes next off the full screen, for a shared screen
     /// (JAR-543). It grants no right.

@@ -408,6 +408,20 @@ mod tests {
         );
     }
 
+    #[tokio::test]
+    async fn a_settings_update_publishes_the_new_language_on_the_bus() {
+        let orchestrator = orchestrator();
+        let settings = CoreSettings {
+            language: Lang::En,
+            ..orchestrator.settings()
+        };
+        assert_eq!(
+            orchestrator.update_settings(settings).await,
+            CommandOutcome::Accepted
+        );
+        assert_eq!(orchestrator.bus.language(), Lang::En);
+    }
+
     #[test]
     fn the_voice_settings_refused_are_said_in_one_short_sentence() {
         let fr = voice_refused(Lang::Fr);

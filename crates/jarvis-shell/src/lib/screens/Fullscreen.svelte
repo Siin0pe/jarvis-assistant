@@ -588,7 +588,9 @@
     pointer-events: auto;
   }
 
+  /* Over the function windows and the popups (`PopupFrame`). */
   .approval {
+    z-index: 100;
     position: absolute;
     right: var(--space-32);
     bottom: 140px;
@@ -598,6 +600,14 @@
     position: absolute;
     right: var(--space-48);
     top: 120px;
+  }
+
+  /*
+   * While a card waits, over it: a notice's buttons stay reachable. Not with a
+   * centred popup open, whose close button they would cover.
+   */
+  :global(body:not(:has(dialog.center))) .approval:not(:empty) ~ .notices {
+    z-index: 100;
   }
 
   footer {

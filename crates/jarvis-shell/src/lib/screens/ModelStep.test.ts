@@ -346,6 +346,68 @@ describe("the model step", () => {
     expect(root.querySelector(".warning")).toBeNull();
   });
 
+  it("marks the model radios pending with aria-disabled, cancels a click, and sends no second bring", async () => {
+    let answer: (outcome: CommandOutcome) => void = () => {};
+    const sent: Command[] = [];
+    const send: Send = (command) => {
+      sent.push(command);
+      if (command.type === "profile.list") {
+        return Promise.resolve({
+          status: "profiles",
+          profiles: MODELS.map((one) => catalogueProfile(one.profile)),
+          active: "8gb",
+        });
+      }
+      if (command.type === "profile.add") return new Promise<CommandOutcome>((done) => (answer = done));
+      return Promise.resolve({ status: "accepted" });
+    };
+    const onchoose = vi.fn();
+    const broughtPath = CUSTOM.origin.kind === "brought" ? CUSTOM.origin.modelPath : "";
+    const pick = vi.fn(async () => broughtPath);
+    const root = render(ModelStep, { journey: journey(), choice: null, onchoose, send, pick });
+    await settled();
+
+    const bring = [...root.querySelectorAll("button")].find(
+      (one) => one.textContent?.trim() === texts.journey.modelStep.bring,
+    );
+    if (bring === undefined) throw new Error("no bring button");
+    bring.click();
+    await settled();
+
+    const pending = radios(root);
+    for (const value of ["16gb", "8gb"]) {
+      expect(pending[value]?.getAttribute("aria-disabled")).toBe("true");
+      expect(pending[value]?.hasAttribute("disabled")).toBe(false);
+    }
+    expect(pending["32gb"]?.disabled).toBe(true);
+
+    // happy-dom does not give the check back to the other radio of the group
+    // when the click is cancelled, as a browser does: only this one is asserted.
+    pending["8gb"]?.click();
+    flushSync();
+    expect(radios(root)["8gb"]?.checked).toBe(false);
+    // The recommended radio, apart from the folded rows, cancels its click too.
+    const click = new MouseEvent("click", { bubbles: true, cancelable: true });
+    pending["16gb"]?.dispatchEvent(click);
+    expect(click.defaultPrevented).toBe(true);
+    expect(onchoose).not.toHaveBeenCalled();
+
+    bring.click();
+    flushSync();
+    expect(pick).toHaveBeenCalledTimes(1);
+    expect(sent.filter((command) => command.type === "profile.add")).toHaveLength(1);
+
+    answer({
+      status: "profile_added",
+      profiles: [...MODELS.map((one) => catalogueProfile(one.profile)), CUSTOM],
+      active: "8gb",
+      exceedsCard: false,
+    });
+    await settled();
+    expect(radios(root)["16gb"]?.hasAttribute("aria-disabled")).toBe(false);
+    expect(onchoose).toHaveBeenCalledWith("custom");
+  });
+
   it("shows under the button what file it takes, tied to the button", async () => {
     const { send } = core();
     const root = render(ModelStep, { journey: journey(), choice: null, onchoose: () => {}, send });

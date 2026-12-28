@@ -26,7 +26,7 @@
   style:width="{rect.width}px"
   style:height="{rect.height}px"
   style:--dash="{ANTS.dashPx}px"
-  style:background-position="{ants}px 0, {-ants}px 100%, 0 {-ants}px, 100% {ants}px"
+  style:--ants="{ants}px"
 ></div>
 
 <style>
@@ -36,11 +36,20 @@
     overflow: hidden;
     /* Everything outside the area, dimmed: a shadow wider than any screen. */
     box-shadow: 0 0 0 100vmax var(--color-dim);
+  }
+
+  /* The dashes on their own layer: moved on the element that carries the
+     shadow, each step repainted the whole screen. */
+  .selection::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    will-change: transform;
     /* Four dashed edges, each a gradient repeated along its side. */
     background:
-      linear-gradient(90deg, var(--color-accent) 50%, transparent 0) repeat-x top / var(--dash) 1px,
-      linear-gradient(90deg, var(--color-accent) 50%, transparent 0) repeat-x bottom / var(--dash) 1px,
-      linear-gradient(0deg, var(--color-accent) 50%, transparent 0) repeat-y left / 1px var(--dash),
-      linear-gradient(0deg, var(--color-accent) 50%, transparent 0) repeat-y right / 1px var(--dash);
+      linear-gradient(90deg, var(--color-accent) 50%, transparent 0) repeat-x var(--ants) top / var(--dash) 1px,
+      linear-gradient(90deg, var(--color-accent) 50%, transparent 0) repeat-x calc(-1 * var(--ants)) bottom / var(--dash) 1px,
+      linear-gradient(0deg, var(--color-accent) 50%, transparent 0) repeat-y left calc(-1 * var(--ants)) / 1px var(--dash),
+      linear-gradient(0deg, var(--color-accent) 50%, transparent 0) repeat-y right var(--ants) / 1px var(--dash);
   }
 </style>

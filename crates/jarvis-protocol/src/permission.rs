@@ -204,7 +204,7 @@ pub enum UserDecision {
     /// « Toujours » (ADR-0084). Never for a call in a protected folder nor a
     /// sensitive setting: these run this time only.
     AlwaysAllow,
-    /// Run none of them; the model is told the user refused.
+    /// Run none of them; each is recorded as refused by the user.
     Deny,
 }
 

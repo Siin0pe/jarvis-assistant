@@ -73,7 +73,8 @@
   }
 
   function onkeydown(event: KeyboardEvent): void {
-    if (event.key.startsWith("Arrow")) arrowed = true;
+    // While a change is sent the card refuses the arrow, so no `change` follows.
+    if (event.key.startsWith("Arrow")) arrowed = !busy;
     else if (event.key === "Enter" && chosen !== undefined && chosen !== current) {
       event.preventDefault();
       void choose(chosen as ContextSize);
@@ -109,7 +110,7 @@
         bind:group={chosen}
         title={texts.contextSize.choices[size].title}
         description={texts.contextSize.choices[size].help}
-        disabled={busy}
+        pending={busy}
         onchange={() => onchange(size)}
       />
     {/each}

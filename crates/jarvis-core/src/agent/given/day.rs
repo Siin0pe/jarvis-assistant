@@ -1,7 +1,7 @@
 //! The day of a reminder comes from the user: a tool that takes their own
-//! words for it (`daySaid`) is not run with a « demain » they never said. Asked
-//! « rappelle-moi à quinze heures » in the morning, the model wrote
-//! « demain » there and gave the next day's date (JAR-526).
+//! words for it (`daySaid`) is not run with a « demain » or an « après-demain »
+//! they never said. Asked « rappelle-moi à quinze heures » in the morning, the
+//! model wrote « demain » there and gave the next day's date (JAR-526).
 
 use jarvis_protocol::{ChatMessage, ToolCall};
 
@@ -11,24 +11,62 @@ use super::request;
 const DAY_SAID: &str = "daySaid";
 
 /// The next day, in French and in English, typed in haste too: the day the
-/// model makes up. Any other word passes: the user may have said it another
-/// way (« le quinze », « le 15 »).
+/// model makes up. With « après » or « day after » before it, the word names
+/// the day after. Any other word passes: the user may have said it another way
+/// (« le quinze », « le 15 »).
 const NEXT_DAY: &[&str] = &["demain", "lendemain", "demin", "tomorrow", "tmrw"];
 
-/// Whether `call` says « tomorrow » for a request that does not.
+/// A day the request must name too.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Day {
+    Tomorrow,
+    AfterTomorrow,
+}
+
+/// Whether `call` says « tomorrow » or « the day after » for a request that
+/// does not say the same day.
 pub(super) fn made_up(call: &ToolCall, messages: &[ChatMessage]) -> bool {
     call.arguments
         .get(DAY_SAID)
         .and_then(|day| day.as_str())
-        .is_some_and(names_next_day)
-        && !request::says(messages, names_next_day, names_next_day)
+        .is_some_and(|written| {
+            [Day::Tomorrow, Day::AfterTomorrow].into_iter().any(|day| {
+                let named = |text: &str| names(text, day);
+                named(written) && !request::says(messages, named, named)
+            })
+        })
 }
 
-/// Whether `text` names the next day.
-fn names_next_day(text: &str) -> bool {
+/// Whether `text` names `day`. A punctuation mark ends an expression:
+/// « après, demain » is tomorrow.
+fn names(text: &str, day: Day) -> bool {
     text.to_lowercase()
-        .split(|c: char| !c.is_alphanumeric())
-        .any(|word| NEXT_DAY.contains(&word))
+        .split([',', '.', ';', ':', '!', '?', '…', '\n'])
+        .any(|clause| {
+            let mut before = ["", ""];
+            clause
+                .split(|c: char| !c.is_alphanumeric())
+                .filter(|word| !word.is_empty())
+                .any(|word| {
+                    let found = day_of(before, word);
+                    before = [before[1], word];
+                    found == Some(day)
+                })
+        })
+}
+
+/// The day `word` names after the two words `before` it.
+fn day_of(before: [&str; 2], word: &str) -> Option<Day> {
+    if word == "surlendemain" {
+        return Some(Day::AfterTomorrow);
+    }
+    if !NEXT_DAY.contains(&word) {
+        return None;
+    }
+    match before {
+        [_, "après" | "apres" | "aprés"] | ["day", "after"] => Some(Day::AfterTomorrow),
+        _ => Some(Day::Tomorrow),
+    }
 }
 
 #[cfg(test)]
@@ -115,6 +153,36 @@ mod tests {
             answer("Le téléchargement est fini."),
             user("À 9 h"),
         ]));
+    }
+
+    #[test]
+    fn the_day_after_tomorrow_is_not_tomorrow() {
+        for (request, day) in [
+            ("Rappelle-moi après-demain à 9 h", "demain"),
+            ("Rappelle-moi Après demain à 9 h", "demain"),
+            ("Rappelle-moi apres-demain à 9 h", "demain"),
+            ("Rappelle-moi aprés-demain à 9 h", "demain"),
+            ("Le surlendemain à 9 h", "demain"),
+            ("Remind me the day after tomorrow at 9", "tomorrow"),
+            ("Rappelle-moi demain à 9 h", "après-demain"),
+            ("Rappelle-moi à 9 h", "surlendemain"),
+        ] {
+            let call = create(json!({ "daySaid": day }));
+            assert!(made_up(&call, &[user(request)]), "{request}: {day}");
+        }
+        for (request, day) in [
+            ("Rappelle-moi après-demain à 9 h", "après-demain"),
+            ("Le surlendemain à 9 h", "après-demain"),
+            ("Rappelle-moi aprés-demain à 9 h", "après-demain"),
+            ("Remind me the day after tomorrow at 9", "après-demain"),
+            ("Rappelle-moi demain et après-demain à 9 h", "demain"),
+            ("Appelle Alex après, demain à 9 h", "demain"),
+            ("Appelle Alex après… demain à 9 h", "demain"),
+            ("Appelle Alex après\ndemain à 9 h", "demain"),
+        ] {
+            let call = create(json!({ "daySaid": day }));
+            assert!(!made_up(&call, &[user(request)]), "{request}: {day}");
+        }
     }
 
     #[test]

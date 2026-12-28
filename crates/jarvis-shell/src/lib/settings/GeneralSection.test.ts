@@ -79,6 +79,34 @@ describe("GeneralSection", () => {
     expect(switches(root)["Thème clair"]).toBe(true);
   });
 
+  it("marks the theme switch pending with aria-disabled, and sends once while a change is on its way", async () => {
+    let answer: (outcome: CommandOutcome) => void = () => {};
+    const sent: Command[] = [];
+    const send = vi.fn((command: Command): Promise<CommandOutcome> => {
+      sent.push(command);
+      if (command.type === "status") return Promise.resolve(STATUS);
+      if (command.type === "theme.select") return new Promise((resolve) => (answer = resolve));
+      return Promise.resolve({ status: "rejected", error: { code: "unavailable", command: command.type } });
+    });
+    const theme = new ThemeChoice(send);
+    void theme.load();
+    const root = render(GeneralSection, { hud: initialState(), send, theme });
+    await settle();
+    const input = [...root.querySelectorAll<HTMLInputElement>("input[role=switch]")].find(
+      (one) => root.querySelector(`label[for="${one.id}"]`)?.textContent === "Thème clair",
+    );
+    if (input === undefined) throw new Error("no theme switch");
+    input.click();
+    flushSync();
+    expect(input.getAttribute("aria-disabled")).toBe("true");
+    expect(input.hasAttribute("disabled")).toBe(false);
+    input.click();
+    flushSync();
+    expect(sent.filter((command) => command.type === "theme.select")).toHaveLength(1);
+    answer({ status: "accepted" });
+    await settle();
+  });
+
   it("keeps the theme when the core refuses it", async () => {
     const { root, theme } = mount({
       "theme.select": { status: "rejected", error: { code: "invalid_argument", reason: "x" } },

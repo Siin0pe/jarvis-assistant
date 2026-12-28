@@ -88,7 +88,7 @@
     <Switch
       bind:checked={shown}
       label={texts.functions.enable(meta.name)}
-      disabled={switching}
+      pending={switching}
       onchange={() => {
         const wanted = shown;
         shown = on;

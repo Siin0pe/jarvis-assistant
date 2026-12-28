@@ -84,6 +84,54 @@ fn a_move_never_overwrites() {
     assert!(!dir.path().join("a").exists());
 }
 
+/// The names in `dir` as they are spelled, which `exists` does not tell on a
+/// system that ignores case.
+fn names(dir: &tempfile::TempDir) -> Vec<String> {
+    let mut names: Vec<String> = fs::read_dir(dir.path())
+        .expect("listed")
+        .map(|entry| entry.expect("an entry").file_name())
+        .map(|name| name.to_string_lossy().into_owned())
+        .collect();
+    names.sort();
+    names
+}
+
+// On Windows the target of each of these is found: it is the source.
+#[test]
+fn a_change_of_case_alone_renames_and_moves_a_file_and_a_folder() {
+    let dir = folder_with(&[("photo.jpg", "P")]);
+    fs::create_dir(at(&dir, "album")).expect("created");
+    let root = dir.path().to_string_lossy();
+    let batch = [pair("photo.jpg", "Photo.jpg"), pair("album", "Album")];
+    rename(&root, &batch).expect("renamed");
+    assert_eq!(names(&dir), ["Album", "Photo.jpg"]);
+    move_to(&at(&dir, "Photo.jpg"), &at(&dir, "PHOTO.jpg")).expect("moved");
+    move_to(&at(&dir, "Album"), &at(&dir, "ALBUM")).expect("moved");
+    assert_eq!(names(&dir), ["ALBUM", "PHOTO.jpg"]);
+    assert_eq!(
+        fs::read_to_string(at(&dir, "PHOTO.jpg")).expect("read"),
+        "P"
+    );
+}
+
+// Only a system that tells case apart holds the two names at once.
+#[cfg(target_os = "linux")]
+#[test]
+fn another_file_whose_name_differs_by_case_is_not_replaced() {
+    let dir = folder_with(&[("photo.jpg", "P"), ("Photo.jpg", "Q")]);
+    let renamed = rename(
+        &dir.path().to_string_lossy(),
+        &[pair("photo.jpg", "Photo.jpg")],
+    );
+    assert!(matches!(renamed, Err(FilesError::Exists(_))), "{renamed:?}");
+    let moved = move_to(&at(&dir, "photo.jpg"), &at(&dir, "Photo.jpg"));
+    assert!(matches!(moved, Err(FilesError::Exists(_))), "{moved:?}");
+    assert_eq!(
+        fs::read_to_string(at(&dir, "Photo.jpg")).expect("read"),
+        "Q"
+    );
+}
+
 #[test]
 fn a_delete_never_takes_a_tree() {
     let dir = folder_with(&[("a", "A")]);
