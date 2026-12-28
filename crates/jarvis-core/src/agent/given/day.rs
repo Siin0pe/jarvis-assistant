@@ -2,26 +2,21 @@
 //! words for it (`daySaid`) is not run with a « demain » or an « après-demain »
 //! they never said. Asked « rappelle-moi à quinze heures » in the morning, the
 //! model wrote « demain » there and gave the next day's date (JAR-526).
+//!
+//! Each language's words for tomorrow and the day after sit in its module
+//! (`fr.rs`, `en.rs`).
+
+mod en;
+mod fr;
+mod kind;
 
 use jarvis_protocol::{ChatMessage, ToolCall};
 
+use self::kind::Day;
 use super::request;
 
 /// The argument that holds the user's own words for the day.
 const DAY_SAID: &str = "daySaid";
-
-/// The next day, in French and in English, typed in haste too: the day the
-/// model makes up. With « après » or « day after » before it, the word names
-/// the day after. Any other word passes: the user may have said it another way
-/// (« le quinze », « le 15 »).
-const NEXT_DAY: &[&str] = &["demain", "lendemain", "demin", "tomorrow", "tmrw"];
-
-/// A day the request must name too.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Day {
-    Tomorrow,
-    AfterTomorrow,
-}
 
 /// Whether `call` says « tomorrow » or « the day after » for a request that
 /// does not say the same day.
@@ -55,17 +50,19 @@ fn names(text: &str, day: Day) -> bool {
         })
 }
 
-/// The day `word` names after the two words `before` it.
+/// The day `word` names after the two words `before` it. The words of both
+/// languages combine: « après tomorrow » is the day after.
 fn day_of(before: [&str; 2], word: &str) -> Option<Day> {
-    if word == "surlendemain" {
+    if fr::DAY_AFTER_TOMORROW.contains(&word) || en::DAY_AFTER_TOMORROW.contains(&word) {
         return Some(Day::AfterTomorrow);
     }
-    if !NEXT_DAY.contains(&word) {
+    if !fr::NEXT_DAY.contains(&word) && !en::NEXT_DAY.contains(&word) {
         return None;
     }
-    match before {
-        [_, "après" | "apres" | "aprés"] | ["day", "after"] => Some(Day::AfterTomorrow),
-        _ => Some(Day::Tomorrow),
+    if fr::puts_off_a_day(before) || en::puts_off_a_day(before) {
+        Some(Day::AfterTomorrow)
+    } else {
+        Some(Day::Tomorrow)
     }
 }
 
@@ -175,6 +172,7 @@ mod tests {
             ("Le surlendemain à 9 h", "après-demain"),
             ("Rappelle-moi aprés-demain à 9 h", "après-demain"),
             ("Remind me the day after tomorrow at 9", "après-demain"),
+            ("Rappelle-moi après tomorrow à 9 h", "après-demain"),
             ("Rappelle-moi demain et après-demain à 9 h", "demain"),
             ("Appelle Alex après, demain à 9 h", "demain"),
             ("Appelle Alex après… demain à 9 h", "demain"),

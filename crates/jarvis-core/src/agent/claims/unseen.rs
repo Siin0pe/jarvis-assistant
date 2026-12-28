@@ -3,35 +3,19 @@
 //! that says no image or file came, when the request holds it or a tool opens
 //! it (ADR-0126).
 
+use std::sync::LazyLock;
+
 use super::words::{starts_a_word, subordinate};
+use super::{en, fr};
 
 /// How an answer says it does not see something.
-const NOT_SEEN: &[&str] = &["je ne vois ", "i don't see ", "i do not see "];
+static NOT_SEEN: LazyLock<Vec<&'static str>> =
+    LazyLock::new(|| fr::NOT_SEEN.iter().chain(en::NOT_SEEN).copied().collect());
 
 /// The words that make it the screen: « je ne vois pas de problème » refuses
 /// nothing.
-const ON_SCREEN: &[&str] = &["écran", "affiché", "screen"];
-
-/// What follows at once when it is the file sent: « je ne vois pas de chat sur
-/// l'image » describes the image.
-const NOT_ATTACHED: &[&str] = &[
-    "pas d'image",
-    "aucune image",
-    "pas de photo",
-    "aucune photo",
-    "pas de pièce jointe",
-    "aucune pièce jointe",
-    "pas de fichier",
-    "aucun fichier",
-    "pas l'image",
-    "pas la pièce jointe",
-    "any image",
-    "an image",
-    "the image",
-    "any attachment",
-    "an attachment",
-    "the attachment",
-];
+static ON_SCREEN: LazyLock<Vec<&'static str>> =
+    LazyLock::new(|| fr::ON_SCREEN.iter().chain(en::ON_SCREEN).copied().collect());
 
 /// Whether `sentence`, normalized, says the screen is not seen: « Je ne vois
 /// rien à l'écran », « Je ne vois pas ce qui est affiché »; or that no file came: « Je ne vois pas
@@ -42,7 +26,10 @@ pub(super) fn claimed(sentence: &str) -> bool {
             starts_a_word(sentence, at) && !subordinate(&sentence[..at]) && {
                 let unseen = &sentence[at + lead.len()..];
                 ON_SCREEN.iter().any(|word| unseen.contains(word))
-                    || NOT_ATTACHED.iter().any(|words| unseen.starts_with(words))
+                    || fr::NOT_ATTACHED
+                        .iter()
+                        .chain(en::NOT_ATTACHED)
+                        .any(|words| unseen.starts_with(words))
             }
         })
     })

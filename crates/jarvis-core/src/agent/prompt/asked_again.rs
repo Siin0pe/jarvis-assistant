@@ -56,11 +56,15 @@ impl AskedAgain {
 /// the answer up from it (JAR-497). Not thanks, « et merci ».
 fn goes_on(request: &str) -> bool {
     let words = words(request);
+    // Either language's opener, and no thanks of either: « et thanks ».
     words.len() <= REPLY_WORDS
         && words
             .first()
-            .is_some_and(|first| ["et", "and"].contains(&first.as_str()))
-        && !words
-            .iter()
-            .any(|word| ["merci", "thanks", "thank"].contains(&word.as_str()))
+            .is_some_and(|first| [super::fr::AND, super::en::AND].contains(&first.as_str()))
+        && !words.iter().any(|word| {
+            super::fr::THANKS
+                .iter()
+                .chain(super::en::THANKS)
+                .any(|thanks| word == thanks)
+        })
 }

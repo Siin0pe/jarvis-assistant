@@ -2,35 +2,7 @@
 //! (`Given::Files`): neither what it quotes from them, nor that it opened
 //! them, which is true.
 
-/// How an answer says it opened something, French then English.
-const OPENED: [&str; 4] = [
-    "j'ai ouvert ",
-    "i've opened ",
-    "i have opened ",
-    "i opened ",
-];
-
-/// The words before the file it opened.
-const DETERMINERS: [&str; 10] = [
-    "le ", "la ", "l'", "les ", "ton ", "ta ", "tes ", "ce ", "the ", "your ",
-];
-
-/// The file, as an answer names it: the start of the word, plural or not.
-const FILES: [&str; 13] = [
-    "document",
-    "fichier",
-    "image",
-    "photo",
-    "pièce",
-    "pdf",
-    "texte",
-    "tableau",
-    "cours",
-    "file",
-    "picture",
-    "attachment",
-    "text",
-];
+use super::{en, fr};
 
 /// `text`, normalized, without what it quotes, which may hold several
 /// sentences. A « or “ never closed quotes the rest of the text, a " the rest
@@ -68,8 +40,8 @@ fn opening(text: &str) -> Option<(&str, char, &str)> {
 /// « j'ai ouvert Spotify » stays.
 pub(super) fn own_words(sentence: &str) -> String {
     let mut own = sentence.to_owned();
-    for opened in OPENED {
-        if let Some((before, after)) = sentence.split_once(opened)
+    for opened in fr::OPENED.iter().chain(en::OPENED) {
+        if let Some((before, after)) = sentence.split_once(*opened)
             && opens_with_a_file(after)
         {
             own = format!("{before}{after}");
@@ -80,8 +52,14 @@ pub(super) fn own_words(sentence: &str) -> String {
 
 /// Whether `text` opens with a determiner, then a file.
 fn opens_with_a_file(text: &str) -> bool {
-    DETERMINERS
+    fr::FILE_DETERMINERS
         .iter()
-        .filter_map(|determiner| text.strip_prefix(determiner))
-        .any(|noun| FILES.iter().any(|file| noun.starts_with(file)))
+        .chain(en::FILE_DETERMINERS)
+        .filter_map(|&determiner| text.strip_prefix(determiner))
+        .any(|noun| {
+            fr::FILE_NAMES
+                .iter()
+                .chain(en::FILE_NAMES)
+                .any(|&file| noun.starts_with(file))
+        })
 }

@@ -1,18 +1,27 @@
 //! Words of a text as speech recognition writes them: lower case, no
 //! punctuation, apostrophes and hyphens as separators, numbers spelled out
-//! in French or English.
+//! in the language of the text.
 //!
 //! The speech recognition bench (`jarvis-bench`) scores transcripts
 //! on these words, and the echo filter compares Jarvis's text with what the
 //! recognizer heard of it (with accents left out too). The numbers
-//! are spelled by [`num2words`]; only the tokenization of digit groups is
-//! ours.
+//! are spelled by [`num2words`]; each language's separators and spelling sit
+//! in its own module (`fr.rs`, `en.rs`), the tokenization is shared.
+
+mod digit;
+mod en;
+mod fr;
+mod number;
+mod token;
 
 use caseless::Caseless;
 use jarvis_protocol::Lang;
-use num2words::Num2Words;
 use unicode_normalization::UnicodeNormalization;
 use unicode_normalization::char::is_combining_mark;
+
+use self::digit::digits_at as count_digits;
+use self::number::{decimal_words as number_decimal_words, integer_words, percent_word};
+use self::token::{Token, split_words, tokenize};
 
 /// `text` case folded and without accents: the Unicode canonical caseless
 /// match (`caseless` for the case folding, `unicode-normalization` for
@@ -40,182 +49,32 @@ pub fn normalize_words(text: &str, lang: Lang) -> Vec<String> {
             Token::Number { int, frac } => {
                 let spelled = match frac {
                     None => integer_words(&int, lang),
-                    Some(frac) => decimal_words(&int, &frac, lang),
+                    Some(frac) => number_decimal_words(&int, &frac, lang),
                 };
                 words.extend(split_words(&spelled));
             }
-            Token::Percent => words.extend(split_words(match lang {
-                Lang::Fr => "pour cent",
-                Lang::En => "percent",
-            })),
+            Token::Percent => words.extend(split_words(percent_word(lang))),
         }
     }
     words
 }
 
-fn split_words(text: &str) -> impl Iterator<Item = String> + '_ {
-    text.split([' ', '-'])
-        .filter(|word| !word.is_empty())
-        .map(str::to_owned)
-}
-
-#[derive(Debug, PartialEq)]
-enum Token {
-    Word(String),
-    /// Digits of the integer part, and of the decimal part if any.
-    Number {
-        int: String,
-        frac: Option<String>,
-    },
-    Percent,
-}
-
-/// Thin and narrow no-break spaces that group thousands (« 10 000 »).
-fn is_group_space(c: char) -> bool {
-    matches!(c, '\u{a0}' | '\u{202f}' | '\u{2009}')
-}
-
-fn tokenize(text: &str, lang: Lang) -> Vec<Token> {
-    let chars: Vec<char> = text.chars().collect();
-    let mut tokens = Vec::new();
-    let mut i = 0;
-    while i < chars.len() {
-        let c = chars[i];
-        if c.is_ascii_digit() {
-            let (int, frac, next) = read_number(&chars, i, lang);
-            tokens.push(Token::Number { int, frac });
-            i = next;
-        } else if c.is_alphanumeric() {
-            let start = i;
-            while i < chars.len() && chars[i].is_alphanumeric() && !chars[i].is_ascii_digit() {
-                i += 1;
-            }
-            let word: String = chars[start..i].iter().collect();
-            tokens.push(Token::Word(word.to_lowercase()));
-        } else {
-            if c == '%' {
-                tokens.push(Token::Percent);
-            }
-            i += 1;
-        }
-    }
-    tokens
-}
-
 /// Number of ASCII digits from `chars[from]`.
 pub(crate) fn digits_at(chars: &[char], from: usize) -> usize {
-    chars[from.min(chars.len())..]
-        .iter()
-        .take_while(|c| c.is_ascii_digit())
-        .count()
+    count_digits(chars, from)
 }
 
-/// Reads a number from `chars[i]`: groups of thousands separated by a
-/// no-break space, or by a dot in French and a comma in English, then a
-/// decimal part after a comma in French and a dot in English. Returns the
-/// digits of the integer part, those of the decimal part if any, and the
-/// index past the number.
-pub(crate) fn read_number(
-    chars: &[char],
-    mut i: usize,
-    lang: Lang,
-) -> (String, Option<String>, usize) {
-    let (group, decimal) = match lang {
-        Lang::Fr => ('.', ','),
-        Lang::En => (',', '.'),
-    };
-    let n = digits_at(chars, i);
-    let mut int: String = chars[i..i + n].iter().collect();
-    i += n;
-    let mut frac = None;
-    while i + 1 < chars.len() {
-        let sep = chars[i];
-        let n = digits_at(chars, i + 1);
-        if n == 0 {
-            break;
-        }
-        if is_group_space(sep) && n == 3 {
-            int.extend(&chars[i + 1..i + 4]);
-            i += 4;
-        } else if sep == group && n == 3 && int.len() <= 3 {
-            // « 1.000 » in French, « 1,000 » in English: a group of three
-            // digits that ends the number, or is followed by more groups, is
-            // thousands.
-            let mut k = i;
-            let mut groups = String::new();
-            while k + 1 < chars.len() && chars[k] == sep && digits_at(chars, k + 1) == 3 {
-                groups.extend(&chars[k + 1..k + 4]);
-                k += 4;
-            }
-            if k < chars.len() && chars[k].is_ascii_digit() {
-                break;
-            }
-            int.push_str(&groups);
-            i = k;
-        } else if sep == decimal {
-            frac = Some(chars[i + 1..i + 1 + n].iter().collect());
-            i += 1 + n;
-            break;
-        } else {
-            break;
-        }
-    }
-    (int, frac, i)
+/// Reads a number from `chars[i]` in `lang`'s separators. Returns the digits
+/// of the integer part, those of the decimal part if any, and the index past
+/// the number.
+pub(crate) fn read_number(chars: &[char], i: usize, lang: Lang) -> (String, Option<String>, usize) {
+    self::number::read_number(chars, i, lang)
 }
 
-/// An integer spelled out; the digits themselves past `u64`. A `u64` is
-/// exact in [`num2words`]' numbers (about 40 significant digits), which
-/// spell a longer number rounded, with no error.
-fn integer_words(digits: &str, lang: Lang) -> String {
-    let spelled = digits.parse::<u64>().ok().map(|n| {
-        Num2Words::new(n)
-            .lang(match lang {
-                Lang::Fr => num2words::Lang::French,
-                Lang::En => num2words::Lang::English,
-            })
-            .cardinal()
-            .to_words()
-    });
-    match spelled {
-        Some(Ok(words)) => match lang {
-            // num2words writes the British « two thousand and six »; the
-            // recognizers write the American form, without « and ».
-            Lang::En => words
-                .split(' ')
-                .filter(|word| *word != "and")
-                .collect::<Vec<_>>()
-                .join(" "),
-            Lang::Fr => words,
-        },
-        _ => digits.to_owned(),
-    }
-}
-
-/// A decimal spelled out: « 3,05 » is « trois virgule zéro cinq » in French,
-/// « 3.05 » is « three point zero five » in English.
+/// A decimal spelled out in `lang`: « 3,05 » is « trois virgule zéro cinq »
+/// in French, « 3.05 » is « three point zero five » in English.
 pub(crate) fn decimal_words(int: &str, frac: &str, lang: Lang) -> String {
-    let mut spelled = integer_words(int, lang);
-    match lang {
-        Lang::Fr => {
-            spelled.push_str(" virgule");
-            let zeros = frac.chars().take_while(|&c| c == '0').count();
-            for _ in 0..zeros {
-                spelled.push_str(" zéro");
-            }
-            if zeros < frac.len() {
-                spelled.push(' ');
-                spelled.push_str(&integer_words(&frac[zeros..], lang));
-            }
-        }
-        Lang::En => {
-            spelled.push_str(" point");
-            for digit in frac.chars() {
-                spelled.push(' ');
-                spelled.push_str(&integer_words(&digit.to_string(), lang));
-            }
-        }
-    }
-    spelled
+    number_decimal_words(int, frac, lang)
 }
 
 #[cfg(test)]

@@ -12,40 +12,13 @@ use super::super::prompt::input_text;
 use crate::account_tool;
 use crate::direct_command::words;
 
+mod en;
+mod fr;
+
 /// What the model reads in the card's place.
 pub(super) const DECLINED: &str = "Not run: the user already said « not now » to linking this \
      account. Do not offer it again: say in one short sentence that it is not linked, and that \
      they can ask you to link it whenever they want.";
-
-/// The words that ask to link an account, or take up the offer, as
-/// [`words`] folds them. Not « ajoute »: « ajoute un rendez-vous » asks for the
-/// agenda, not to link it.
-const ASKS_TO_LINK: &[&str] = &[
-    "lie",
-    "lier",
-    "lies",
-    "liez",
-    "relie",
-    "relier",
-    "connecte",
-    "connecter",
-    "connectes",
-    "reconnecte",
-    "reconnecter",
-    "connexion",
-    "branche",
-    "brancher",
-    "associe",
-    "associer",
-    "oui",
-    "vas",
-    "finalement",
-    "link",
-    "connect",
-    "reconnect",
-    "yes",
-    "ok",
-];
 
 /// Splits `calls` into those that may run and the answers to each
 /// `connections.link` the user declined: in this turn (`messages`), whatever
@@ -129,9 +102,9 @@ fn declined_before(history: &[Arc<Turn>], account: CatalogueId) -> bool {
 /// Whether `request` asks to link an account: it may name none (« lie ma
 /// boîte mail »), and a word too many here only shows a card.
 fn asks_to_link(request: &str) -> bool {
-    words(request)
-        .iter()
-        .any(|word| ASKS_TO_LINK.contains(&word.as_str()))
+    words(request).iter().any(|word| {
+        fr::ASKS_TO_LINK.contains(&word.as_str()) || en::ASKS_TO_LINK.contains(&word.as_str())
+    })
 }
 
 #[cfg(test)]

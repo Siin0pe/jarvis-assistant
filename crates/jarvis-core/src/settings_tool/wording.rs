@@ -12,6 +12,9 @@ use super::table::{Setting, Target};
 use super::{Change, NewValue};
 use crate::messages;
 
+mod en;
+mod fr;
+
 /// The name of `setting`.
 pub(crate) fn name(lang: Lang, setting: &Setting) -> String {
     (setting.name)(lang)
@@ -79,10 +82,14 @@ fn opening(lang: Lang, view: &HudView) -> Opening {
 /// « de » before `value`, « d' » before a vowel: « d'activé », « de 20
 /// secondes ».
 pub(crate) fn from(lang: Lang, value: &str) -> String {
+    let vowels = match lang {
+        Lang::Fr => fr::VOWELS,
+        Lang::En => en::VOWELS,
+    };
     let vowel = value
         .chars()
         .next()
-        .is_some_and(|first| "aàâeéèêiîoôuûyAÀÂEÉÈÊIÎOÔUÛY".contains(first));
+        .is_some_and(|first| vowels.contains(first));
     messages::setting_from(lang, value, if vowel { "yes" } else { "no" })
 }
 

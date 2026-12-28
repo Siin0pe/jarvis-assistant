@@ -16,7 +16,7 @@ pub(super) fn claimed(sentence: &str) -> bool {
             sentence.split_once(auxiliary).is_some_and(|(_, after)| {
                 ACTION_PARTICIPLES
                     .iter()
-                    .chain(PASSIVE_PARTICIPLES_EN)
+                    .chain(PASSIVE_PARTICIPLES_EN.iter())
                     .any(|stem| after.starts_with(stem))
             })
         })

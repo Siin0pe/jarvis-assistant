@@ -8,6 +8,9 @@
 //! `voice.final`), not when its transcript comes: meanwhile the turn may
 //! have answered, been cut by a barge-in, or ended.
 
+mod en;
+mod fr;
+
 use std::time::Duration;
 
 use jarvis_protocol::stop_words::{OverVoice, STOP_PHRASES};
@@ -36,37 +39,6 @@ const ENDS_WITHIN: Duration = Duration::from_millis(200);
 /// adds to one; the same number.
 const RESTS_IN_A_ROW: u8 = 3;
 
-/// The words that open a sentence that takes the last request back, without
-/// accents, beside the ones that cut Jarvis ([`cuts`]): « non, plutôt dans vingt minutes ». Joined to it, the model did
-/// both requests, or asked which one (`docs/research/stt-bench.md`).
-const FRENCH_TAKES_BACK: &[&str] = &[
-    "arretez",
-    "non",
-    "nan",
-    "laisse",
-    "attends",
-    "plutot",
-    "pardon",
-    "enfin",
-    "finalement",
-    "annule",
-    "oublie",
-];
-const ENGLISH_TAKES_BACK: &[&str] = &[
-    "no",
-    "nope",
-    "wait",
-    "sorry",
-    "actually",
-    "rather",
-    "cancel",
-    "forget",
-    "nevermind",
-];
-
-/// What may come before them, beside the sounds of someone who hesitates.
-const SOUNDS: &[&str] = &["e", "ah", "oh", "mais", "but"];
-
 /// Whether `word`, without accents, cuts Jarvis said alone: « stop »,
 /// « arrête ». The other stops open a request too (« silence radio… »).
 fn cuts(word: &str) -> bool {
@@ -86,17 +58,26 @@ fn takes_back(rest: &str, lang: Lang) -> bool {
         return true;
     }
     let heard = without_hesitations(rest);
-    let mut said = heard
+    let words: Vec<&str> = heard
         .iter()
         .map(String::as_str)
-        .skip_while(|word| SOUNDS.contains(word));
-    let first = said.next();
-    let openers = match lang {
-        Lang::Fr => FRENCH_TAKES_BACK,
-        Lang::En => ENGLISH_TAKES_BACK,
+        .skip_while(|word| is_sound(word))
+        .collect();
+    let Some(&first) = words.first() else {
+        return false;
     };
-    first.is_some_and(|first| openers.contains(&first) || cuts(first))
-        || (lang == Lang::Fr && first == Some("en") && said.next() == Some("fait"))
+    if cuts(first) {
+        return true;
+    }
+    match lang {
+        Lang::Fr => fr::takes_back(&words),
+        Lang::En => en::takes_back(&words),
+    }
+}
+
+/// Whether `word` is a sound of hesitation before a request taken back.
+fn is_sound(word: &str) -> bool {
+    fr::SOUNDS.contains(&word) || en::SOUNDS.contains(&word)
 }
 
 /// The whole request: `start` then `rest`, or `rest` alone when it says all

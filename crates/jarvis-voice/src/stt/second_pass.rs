@@ -57,10 +57,7 @@ fn file(dir: &Path, name: &str) -> Result<String, SttError> {
 
 /// The language as Canary names it.
 const fn code(lang: Lang) -> &'static str {
-    match lang {
-        Lang::Fr => "fr",
-        Lang::En => "en",
-    }
+    lang.code()
 }
 
 /// sherpa-onnx's settings for the second pass of `model` in `dir`; `None`

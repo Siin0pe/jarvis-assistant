@@ -22,7 +22,9 @@
 use jarvis_protocol::Thinking;
 
 mod announcements;
+mod en;
 mod files;
+mod fr;
 mod mail;
 mod own;
 mod passive;
@@ -224,11 +226,13 @@ fn whole_sentence(bare: &str) -> bool {
 
 /// Whether « j'ai mis » in `sentence` puts something (`PUT_DETERMINERS`).
 fn put_claim(sentence: &str) -> bool {
-    sentence.match_indices(PUT_PAST).any(|(at, _)| {
-        let after = &sentence[at + PUT_PAST.len()..];
-        starts_a_word(sentence, at)
-            && !subordinate(&sentence[..at])
-            && PUT_DETERMINERS.iter().any(|word| after.starts_with(word))
+    PUT_PAST.iter().any(|past| {
+        sentence.match_indices(past).any(|(at, _)| {
+            let after = &sentence[at + past.len()..];
+            starts_a_word(sentence, at)
+                && !subordinate(&sentence[..at])
+                && PUT_DETERMINERS.iter().any(|word| after.starts_with(word))
+        })
     })
 }
 
@@ -268,15 +272,7 @@ fn found(sentence: &str, pattern: &str, future: Future) -> bool {
 /// does: an infinitive (« bien noter », « mieux faire ») or « sûr » (« bien
 /// sûr, j'annule »).
 fn acts_after(rest: &str) -> bool {
-    let next: String = rest
-        .trim_start()
-        .chars()
-        .take_while(|c| c.is_alphabetic())
-        .collect();
-    next == "sûr"
-        || ["er", "ir", "re", "oir"]
-            .iter()
-            .any(|end| next.chars().count() > 3 && next.ends_with(end))
+    fr::acts_after(rest) || en::acts_after(rest)
 }
 
 /// Whether `text` makes a claim that `watch` watches for.
@@ -299,7 +295,7 @@ pub(super) fn could_begin(text: &str, watch: Watch) -> bool {
     if ACTION_CLAIMS.iter().any(starts_or_begins)
         || WHOLE_SENTENCE_CLAIMS.iter().any(starts_or_begins)
         || PRONOUN_PAST.iter().any(starts_or_begins)
-        || starts_or_begins(&PUT_PAST)
+        || PUT_PAST.iter().any(starts_or_begins)
         || SENTENCE_LEADS.iter().any(starts_or_begins)
         || AUXILIARY_ADVERBS
             .iter()

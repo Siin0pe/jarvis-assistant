@@ -3,41 +3,20 @@
 //! reading also tells what was read: only its first sentence counts, where
 //! Jarvis says what it did, in the first person and outside a quotation.
 
+use std::sync::LazyLock;
+
 use super::phrases::{PRONOUN_ADVERBS, PRONOUN_PAST};
 use super::words::{normalize, starts_a_word, subordinate};
+use super::{en, fr};
 
 /// The start of a past of Jarvis's own, besides [`PRONOUN_PAST`].
-const OWN_PAST: &[&str] = &["j'ai ", "i've ", "i have ", "i "];
+static OWN_PAST: LazyLock<Vec<&'static str>> =
+    LazyLock::new(|| fr::OWN_PAST.iter().chain(en::OWN_PAST).copied().collect());
 
 /// What only a tool that changes something can have done, by the stem of its
-/// participle, French then English.
-const CHANGED: &[&str] = &[
-    "annulé",
-    "supprimé",
-    "effacé",
-    "retiré",
-    "créé",
-    "ajouté",
-    "déplacé",
-    "renommé",
-    "modifié",
-    "remplacé",
-    "reporté",
-    "programmé",
-    "planifié",
-    "cancelled",
-    "canceled",
-    "deleted",
-    "removed",
-    "created",
-    "added",
-    "moved",
-    "renamed",
-    "modified",
-    "replaced",
-    "postponed",
-    "scheduled",
-];
+/// participle.
+static CHANGED: LazyLock<Vec<&'static str>> =
+    LazyLock::new(|| fr::CHANGED.iter().chain(en::CHANGED).copied().collect());
 
 /// Whether `answer` opens by saying Jarvis changed something.
 pub(in crate::agent) fn says_it_changed(answer: &str) -> bool {
@@ -50,7 +29,7 @@ pub(in crate::agent) fn says_it_changed(answer: &str) -> bool {
     };
     let first = first.trim();
     !first.ends_with('?')
-        && OWN_PAST.iter().chain(PRONOUN_PAST).any(|past| {
+        && OWN_PAST.iter().chain(PRONOUN_PAST.iter()).any(|past| {
             first
                 .match_indices(past)
                 .any(|(at, _)| changed(first, at, past))

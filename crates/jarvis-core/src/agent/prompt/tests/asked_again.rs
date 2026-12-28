@@ -69,6 +69,7 @@ fn a_request_on_something_else_or_with_nothing_read_is_sent_alone() {
     for (request, outcome) in [
         ("Merci !", ToolOutcome::Done),
         ("Et merci !", ToolOutcome::Done),
+        ("Et thanks !", ToolOutcome::Done),
         ("Et raconte-moi une blague sur les chats", ToolOutcome::Done),
         ("Quelle est la capitale de l'Australie ?", ToolOutcome::Done),
         // No tool read anything then: nothing is out of date.

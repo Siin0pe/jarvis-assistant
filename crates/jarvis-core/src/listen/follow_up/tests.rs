@@ -191,7 +191,7 @@ proptest! {
     #[test]
     fn any_sounds_are_empty(
         said in proptest::collection::vec(
-            proptest::sample::select(lexicon::SOUNDS),
+            proptest::sample::select(lexicon::SOUNDS.as_slice()),
             0..=8,
         ),
     ) {

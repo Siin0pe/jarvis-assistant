@@ -1,229 +1,24 @@
 //! The words [`FollowUp::read`](super::FollowUp::read) reads, folded as
 //! `words` folds them: lower case, without accents, apostrophes written `'`.
+//! Each language's words live in its own module (`fr.rs`, `en.rs`); the rule
+//! reads the words of both, as a transcript may be in either language.
 
-/// The second person singular, French: someone speaks to Jarvis
-/// (« tu peux », « dis-moi ce que tu en penses », « et toi ? »). A word that
-/// starts with « t' » counts too (« t'as », « t'en »).
-pub(super) const YOU: &[&str] = &["tu", "te", "toi", "ton", "ta", "tes"];
+mod en;
+mod fr;
 
-/// The verbs before « you » that ask Jarvis something: « can you »,
-/// « could you », « do you ».
-pub(super) const ASKS_YOU: &[&str] = &[
-    "can", "could", "would", "will", "do", "did", "are", "have", "should",
-];
+use std::sync::LazyLock;
 
-/// The words of a request said politely.
-pub(super) const PLEASE: &[&str] = &["please", "plait", "stp"];
+macro_rules! both {
+    ($name:ident) => {
+        pub(super) static $name: LazyLock<Vec<&'static str>> =
+            LazyLock::new(|| fr::$name.iter().chain(en::$name).copied().collect());
+    };
+}
 
-/// The words that may come before a request's verb at the head of a reply:
-/// « et mets un minuteur », « ok, ouvre-le », « and then send it ».
-pub(super) const FILLERS: &[&str] = &[
-    "et",
-    "alors",
-    "ok",
-    "okay",
-    "oui",
-    "non",
-    "bon",
-    "puis",
-    "maintenant",
-    "aussi",
-    "ensuite",
-    "d'accord",
-    "parfait",
-    "super",
-    "merci",
-    "and",
-    "then",
-    "now",
-    "yes",
-    "no",
-    "so",
-    "also",
-    "well",
-    "great",
-    "thanks",
-    "right",
-];
-
-/// Sounds a recognizer writes for a hesitation, a breath or a noise of the
-/// room: never a request on their own. « ok », « bon » are words
-/// ([`FILLERS`]): alone, they may answer a question of Jarvis.
-pub(super) const SOUNDS: &[&str] = &[
-    "euh", "heu", "hum", "hmm", "mmh", "mh", "hm", "ah", "oh", "eh", "hein", "bah", "ben", "pff",
-    "uh", "um", "huh", "mm",
-];
-
-/// The verbs a request to Jarvis starts with, in the imperative said to one
-/// person (« mets un minuteur », « ouvre Firefox », « send it to Paul »).
-/// The forms said to an audience (« regardez », « abonnez-vous ») are not
-/// here: a video speaks that way.
-pub(super) const IMPERATIVES: &[&str] = &[
-    // French.
-    "ajoute",
-    "allume",
-    "annule",
-    "appelle",
-    "affiche",
-    "augmente",
-    "baisse",
-    "calcule",
-    "change",
-    "cherche",
-    "continue",
-    "coupe",
-    "cree",
-    "decris",
-    "dis",
-    "donne",
-    "ecris",
-    "efface",
-    "enleve",
-    "envoie",
-    "eteins",
-    "explique",
-    "fais",
-    "ferme",
-    "garde",
-    "joue",
-    "lance",
-    "lis",
-    "liste",
-    "mets",
-    "monte",
-    "montre",
-    "note",
-    "ouvre",
-    "programme",
-    "propose",
-    "rappelle",
-    "recommence",
-    "redis",
-    "regle",
-    "remets",
-    "reponds",
-    "reprends",
-    "resume",
-    "retiens",
-    "supprime",
-    "traduis",
-    "trouve",
-    "verifie",
-    // English.
-    "add",
-    "call",
-    "cancel",
-    "check",
-    "close",
-    "create",
-    "delete",
-    "describe",
-    "explain",
-    "find",
-    "give",
-    "list",
-    "make",
-    "open",
-    "play",
-    "put",
-    "read",
-    "remind",
-    "remove",
-    "repeat",
-    "search",
-    "send",
-    "set",
-    "show",
-    "start",
-    "summarize",
-    "tell",
-    "translate",
-    "turn",
-    "write",
-];
-
-/// Words of five letters or more that any talk holds, whatever its
-/// subject: two sentences that share only these share no subject.
-pub(super) const COMMON: &[&str] = &[
-    // French.
-    "alors",
-    "apres",
-    "aussi",
-    "autre",
-    "autres",
-    "avant",
-    "avoir",
-    "beaucoup",
-    "bonjour",
-    "chose",
-    "choses",
-    "celle",
-    "celui",
-    "cette",
-    "comme",
-    "comment",
-    "contre",
-    "depuis",
-    "encore",
-    "ensuite",
-    "ensemble",
-    "entre",
-    "etait",
-    "etaient",
-    "faire",
-    "jamais",
-    "juste",
-    "leurs",
-    "maintenant",
-    "merci",
-    "notre",
-    "parce",
-    "pendant",
-    "personne",
-    "pourquoi",
-    "pourtant",
-    "quand",
-    "quelle",
-    "quelles",
-    "quelque",
-    "quelques",
-    "selon",
-    "seulement",
-    "toujours",
-    "toute",
-    "toutes",
-    "vraiment",
-    "votre",
-    "voila",
-    "voici",
-    // English.
-    "about",
-    "after",
-    "again",
-    "because",
-    "before",
-    "being",
-    "could",
-    "every",
-    "going",
-    "hello",
-    "never",
-    "other",
-    "people",
-    "really",
-    "right",
-    "should",
-    "still",
-    "thanks",
-    "their",
-    "there",
-    "these",
-    "thing",
-    "things",
-    "think",
-    "those",
-    "today",
-    "where",
-    "which",
-    "would",
-];
+both!(YOU);
+both!(ASKS_YOU);
+both!(PLEASE);
+both!(FILLERS);
+both!(SOUNDS);
+both!(IMPERATIVES);
+both!(COMMON);
