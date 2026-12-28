@@ -21,7 +21,7 @@ Mockups: the "Jarvis — Maquettes" design document, its boards in [`docs/design
 - Base components, in `crates/jarvis-shell/src/lib/ui/`: panel, button, switch, checkbox, radio card, select, text field, key, setting row, function icon, progress bar and status badge.
   They hold no business state: they take values as props (or `bind:`) and report a change by a callback; the screens own the state and send the commands.
   Each is a native element where one exists (`<button>`, `<input type="checkbox" role="switch">`, `<select>`), so the keyboard and screen readers work as everywhere else.
-  A chamfered corner is drawn by `::before`, never by a `clip-path` on the control, which would cut its focus outline. Their texts come from `src/lib/texts.ts`, the HUD's one text module.
+  A chamfered corner is drawn by `::before`, never by a `clip-path` on the control, which would cut its focus outline. Their texts come from `src/lib/texts.ts`, the HUD's one text module. The HUD's language list comes from the protocol's `Lang` fixture and `src/lib/i18n.ts` loads its Fluent catalogues (`src/lib/texts/<lang>.ftl`, English fallback) ([ADR-0175](../decisions/ADR-0175-i18n-catalogues-and-language-tables.md)).
   `?demo=components` shows each in each state (hover and focus forced by the demo-only `pseudoStates.ts`), and `npm test` mounts them in happy-dom.
 
 - Svelte 5 + Vite + TypeScript in the Tauri webview, display only ([ADR-0005](../decisions/ADR-0005-hud-svelte-vite.md)).

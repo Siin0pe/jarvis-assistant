@@ -16,7 +16,7 @@ use std::sync::{Arc, OnceLock, Weak};
 
 use async_trait::async_trait;
 use jarvis_protocol::{
-    CORE_PLUGIN, CoreToolName, Decision, PluginInfo, PluginManifest, PluginState, ToolCall,
+    CORE_PLUGIN, CoreToolName, Decision, Lang, PluginInfo, PluginManifest, PluginState, ToolCall,
     ToolCallId, ToolLabel, ToolSpec,
 };
 use serde::Deserialize;
@@ -331,7 +331,7 @@ fn describe(plugins: &[PluginInfo]) -> String {
             .map(|tool| {
                 tool.label
                     .as_ref()
-                    .map_or(tool.name.as_str(), |label| label.en.as_str())
+                    .map_or(tool.name.as_str(), |label| label.get(Lang::En))
             })
             .collect();
         if !tools.is_empty() {

@@ -11,16 +11,10 @@ fn cancel() -> ToolRules {
     ToolRules {
         effect: ToolEffect::Changes {
             confirm: None,
-            receipt: Some(Localized {
-                en: "Reminder cancelled".to_owned(),
-                fr: "Rappel annulé".to_owned(),
-            }),
+            receipt: Some(Localized::en_fr("Reminder cancelled", "Rappel annulé")),
         },
         summary: None,
-        label: Some(ToolLabel {
-            en: "Cancel a reminder".to_owned(),
-            fr: "Annuler un rappel".to_owned(),
-        }),
+        label: Some(ToolLabel::en_fr("Cancel a reminder", "Annuler un rappel")),
         paths: Vec::new(),
         ids: vec!["/id".to_owned()],
         always_allow_by: None,
@@ -107,10 +101,7 @@ fn a_file_is_said_by_its_name() {
     rules.paths = vec!["/path".to_owned()];
     rules.effect = ToolEffect::Changes {
         confirm: None,
-        receipt: Some(Localized {
-            en: "Deleted: {/path}".to_owned(),
-            fr: "Supprimé : {/path}".to_owned(),
-        }),
+        receipt: Some(Localized::en_fr("Deleted: {/path}", "Supprimé : {/path}")),
     };
     let mut deleted = call("jarvis.files", "files.delete");
     deleted.arguments = json!({ "path": r"C:\Users\me\Documents\a.txt" });
@@ -226,10 +217,7 @@ fn a_step_that_failed_shows_a_file_by_its_name() {
     let mut rules = cancel();
     rules.ids = Vec::new();
     rules.paths = vec!["/path".to_owned()];
-    rules.summary = Some(Localized {
-        en: "Write {/path}".to_owned(),
-        fr: "Écrire {/path}".to_owned(),
-    });
+    rules.summary = Some(Localized::en_fr("Write {/path}", "Écrire {/path}"));
     let mut written = call("jarvis.files", "files.write");
     written.arguments = json!({ "path": "/home/me/Documents/notes.txt" });
     written.summary = Some("Écrire /home/me/Documents/notes.txt".to_owned());
@@ -248,10 +236,7 @@ fn a_connection_never_shows_its_tools_name() {
                     reason: confirm,
                     when: None,
                 }),
-                receipt: words.map(|fr| Localized {
-                    en: "Done".to_owned(),
-                    fr: fr.to_owned(),
-                }),
+                receipt: words.map(|fr| Localized::en_fr("Done", fr)),
             },
             label: None,
             ..cancel()
@@ -356,10 +341,7 @@ fn a_mail_of_a_known_server_says_to_whom_in_its_own_words() {
                 reason: PermissionReason::OnlineIrreversible,
                 when: None,
             }),
-            receipt: Some(Localized {
-                en: "Email forwarded".to_owned(),
-                fr: "Mail transféré".to_owned(),
-            }),
+            receipt: Some(Localized::en_fr("Email forwarded", "Mail transféré")),
         },
         ..cancel()
     };

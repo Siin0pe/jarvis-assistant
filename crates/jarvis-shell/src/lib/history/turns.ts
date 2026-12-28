@@ -30,7 +30,7 @@ export function actionsOf(turn: Turn): Action[] {
     else outcome = outcomeOf(result);
     return {
       id: call.id,
-      text: result?.receipt ?? call.summary ?? call.label?.fr ?? texts.history.tool,
+      text: result?.receipt ?? call.summary ?? call.label?.fr ?? call.label?.en ?? texts.history.tool,
       receipt: result?.receipt !== undefined,
       outcome,
     };

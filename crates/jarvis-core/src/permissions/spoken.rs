@@ -66,10 +66,7 @@ pub(super) fn announcement(
                 let sends = planned.reason == Some(PermissionReason::SendMail);
                 !sends && !owner.starts_with(CONNECTION_OWNER_PREFIX)
             })
-            .map_or(said.as_str(), |label| match lang {
-                Lang::Fr => label.fr.as_str(),
-                Lang::En => label.en.as_str(),
-            });
+            .map_or(said.as_str(), |label| label.get(lang));
         if !names.contains(&name) {
             names.push(name);
         }
@@ -195,10 +192,7 @@ mod tests {
 
     #[test]
     fn past_its_bound_the_announcement_says_the_name_of_each_step() {
-        let label = |fr: &str| ToolLabel {
-            en: "Replace the selected text".to_owned(),
-            fr: fr.to_owned(),
-        };
+        let label = |fr: &str| ToolLabel::en_fr("Replace the selected text", fr);
         let replace = |said: &str| {
             let mut call = asked(planned("jarvis.writing", "writing.replace_selection", said));
             call.call.label = Some(label("Remplacer le texte sélectionné"));
@@ -236,17 +230,11 @@ mod tests {
         let said = format!("Envoyer un mail à {to}");
         let owner = format!("{CONNECTION_OWNER_PREFIX}mail-1");
         let mut mail = asked(planned(&owner, "send_message", &said));
-        mail.call.label = Some(ToolLabel {
-            en: "Send an email".to_owned(),
-            fr: "Envoyer un mail".to_owned(),
-        });
+        mail.call.label = Some(ToolLabel::en_fr("Send an email", "Envoyer un mail"));
         assert_eq!(spoken(Lang::Fr, &[mail]), format!("{said}, je le fais ?"));
         // The mail plugin's, too (ADR-0162).
         let mut plugins = asked(planned("jarvis.mail", "mail.send", &said));
-        plugins.call.label = Some(ToolLabel {
-            en: "Send a mail".to_owned(),
-            fr: "Envoyer un mail".to_owned(),
-        });
+        plugins.call.label = Some(ToolLabel::en_fr("Send a mail", "Envoyer un mail"));
         plugins.reason = Some(PermissionReason::SendMail);
         assert_eq!(
             spoken(Lang::Fr, &[plugins]),

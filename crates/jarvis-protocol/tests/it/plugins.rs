@@ -6,7 +6,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use jarvis_protocol::{PluginManifest, Requirements, ToolAccess};
+use jarvis_protocol::{Lang, PluginManifest, Requirements, ToolAccess};
 
 /// Every plugin manifest of the repository, sorted by path.
 fn manifests() -> Vec<PathBuf> {
@@ -46,6 +46,51 @@ fn every_plugin_manifest_in_the_repository_parses() {
     }
 }
 
+/// Every table of `value` that holds an English text.
+fn language_tables<'a>(value: &'a toml::Value, found: &mut Vec<&'a toml::Table>) {
+    match value {
+        toml::Value::Table(table) => {
+            if table.contains_key(Lang::En.code()) {
+                found.push(table);
+            }
+            for inner in table.values() {
+                language_tables(inner, found);
+            }
+        }
+        toml::Value::Array(items) => {
+            for inner in items {
+                language_tables(inner, found);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// A manifest may leave a language out and fall back to English; the ones
+/// this repository ships do not.
+#[test]
+fn every_text_of_a_manifest_is_written_in_each_language() {
+    let mut read = 0;
+    for path in manifests() {
+        let text = fs::read_to_string(&path).expect("a readable manifest");
+        let manifest: toml::Value = toml::from_str(&text).expect("a TOML manifest");
+        let mut tables = Vec::new();
+        language_tables(&manifest, &mut tables);
+        read += tables.len();
+        for table in tables {
+            for lang in Lang::ALL {
+                assert!(
+                    table.contains_key(lang.code()),
+                    "{}: {table:?} has no {} text",
+                    path.display(),
+                    lang.code()
+                );
+            }
+        }
+    }
+    assert!(read > 0, "no text found in the manifests");
+}
+
 #[test]
 fn every_setting_label_is_worded_in_each_language() {
     for path in manifests() {
@@ -53,7 +98,8 @@ fn every_setting_label_is_worded_in_each_language() {
         let manifest = PluginManifest::from_toml(&text).expect("a valid manifest");
         for setting in &manifest.settings {
             assert_ne!(
-                setting.label.en, setting.label.fr,
+                setting.label.get(Lang::En),
+                setting.label.get(Lang::Fr),
                 "{} is worded once",
                 setting.key
             );
@@ -94,8 +140,13 @@ fn every_summary_and_receipt_is_worded_in_each_language_and_shows_no_identifier(
             texts.map(move |text| (tool, text))
         });
         for (tool, text) in worded {
-            assert_ne!(text.en, text.fr, "{} is worded once", tool.name);
-            for template in text.both() {
+            assert_ne!(
+                text.get(Lang::En),
+                text.get(Lang::Fr),
+                "{} is worded once",
+                tool.name
+            );
+            for template in text.values() {
                 for argument in arguments(template) {
                     assert!(
                         argument != "id" && !argument.ends_with("Id"),
@@ -116,8 +167,13 @@ fn a_look_at_the_screen_says_its_wait_in_each_language() {
         let manifest = PluginManifest::from_toml(&text).expect("a valid manifest");
         for tool in manifest.engine.iter().flat_map(|engine| &engine.tools) {
             if let Some(said) = &tool.slow {
-                assert_ne!(said.en, said.fr, "{} is worded once", tool.name);
-                slow.push((tool.name.clone(), said.fr.clone()));
+                assert_ne!(
+                    said.get(Lang::En),
+                    said.get(Lang::Fr),
+                    "{} is worded once",
+                    tool.name
+                );
+                slow.push((tool.name.clone(), said.get(Lang::Fr).to_owned()));
             }
         }
     }

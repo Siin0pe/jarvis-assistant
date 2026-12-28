@@ -8,5 +8,5 @@ import type { ToolLabel } from "./protocol/ToolLabel";
 /** `label` in `language`; `null` for a tool that declares none. */
 export function toolLabel(label: ToolLabel | null | undefined, language: Lang | null | undefined): string | null {
   if (label == null) return null;
-  return language === "fr" ? label.fr : label.en;
+  return label[language ?? "en"] ?? label.en;
 }

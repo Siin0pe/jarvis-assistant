@@ -80,10 +80,7 @@ fn assess_in_lang(
 
 /// A summary template, in English and in French.
 fn summary(en: &str, fr: &str) -> Localized {
-    Localized {
-        en: en.to_owned(),
-        fr: fr.to_owned(),
-    }
+    Localized::en_fr(en, fr)
 }
 
 fn delete(path: &str) -> ToolCall {
@@ -135,10 +132,7 @@ fn assert_asked(assessed: Assessed) {
 
 #[test]
 fn the_call_s_label_is_the_declaration_s_even_when_refused() {
-    let label = ToolLabel {
-        en: "Delete a file".to_owned(),
-        fr: "Supprimer un fichier".to_owned(),
-    };
+    let label = ToolLabel::en_fr("Delete a file", "Supprimer un fichier");
     let policy = ToolPolicy {
         label: Some(label.clone()),
         ..delete_policy()

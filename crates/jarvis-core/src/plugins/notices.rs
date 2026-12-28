@@ -77,8 +77,7 @@ impl NoticeRelay {
     fn show(&self, plugin_id: PluginId, notice: PluginNotice) {
         let too_long = notice
             .text
-            .both()
-            .iter()
+            .values()
             .any(|text| text.chars().count() > TEXT_CHARS);
         if too_long || notice.actions.len() > ACTIONS {
             tracing::warn!(plugin_id = %plugin_id, actions = notice.actions.len(), "plugin notice too long, dropped");

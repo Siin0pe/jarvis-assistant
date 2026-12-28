@@ -103,6 +103,7 @@ mod tests {
     use tracing::{Dispatch, Event, Level, Metadata, Subscriber, span};
 
     use super::*;
+    use jarvis_protocol::Lang;
 
     /// Keeps a second subscriber alive so another test's thread cannot cache
     /// a callsite as unwanted (tracing-core 0.1.36).
@@ -163,7 +164,7 @@ mod tests {
         let (plugin, first) = received.try_recv().unwrap();
         assert_eq!(plugin.as_str(), "jarvis.echo");
         assert!(
-            matches!(&first, PluginNoticeMessage::Show(shown) if shown.text.fr == "Nouveau mail" && shown.level == NoticeLevel::Info),
+            matches!(&first, PluginNoticeMessage::Show(shown) if shown.text.get(Lang::Fr) == "Nouveau mail" && shown.level == NoticeLevel::Info),
             "{first:?}"
         );
         let (_, second) = received.try_recv().unwrap();
@@ -210,7 +211,9 @@ mod tests {
         notices.forward(&notice("un"));
         notices.forward(&notice("deux"));
         let (_, kept) = received.try_recv().unwrap();
-        assert!(matches!(&kept, PluginNoticeMessage::Show(shown) if shown.text.fr == "un"));
+        assert!(
+            matches!(&kept, PluginNoticeMessage::Show(shown) if shown.text.get(Lang::Fr) == "un")
+        );
         assert_eq!(received.try_recv().unwrap_err(), TryRecvError::Empty);
     }
 

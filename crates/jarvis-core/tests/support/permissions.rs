@@ -106,10 +106,7 @@ pub(crate) fn policies() -> Vec<ToolPolicy> {
             confirm: Some(PermissionReason::DeleteFile),
             confirm_when: None,
             access: ToolAccess::Changes,
-            summary: Some(Localized {
-                en: "Delete {/path}".to_owned(),
-                fr: "Supprimer {/path}".to_owned(),
-            }),
+            summary: Some(Localized::en_fr("Delete {/path}", "Supprimer {/path}")),
             paths: vec!["/path".to_owned()],
             ids: Vec::new(),
             always_allow_by: None,
@@ -126,10 +123,7 @@ pub(crate) fn policies() -> Vec<ToolPolicy> {
             confirm: None,
             confirm_when: None,
             access: ToolAccess::Reads,
-            summary: Some(Localized {
-                en: "Read {/path}".to_owned(),
-                fr: "Lire {/path}".to_owned(),
-            }),
+            summary: Some(Localized::en_fr("Read {/path}", "Lire {/path}")),
             paths: vec!["/path".to_owned()],
             ids: Vec::new(),
             always_allow_by: None,
@@ -140,10 +134,7 @@ pub(crate) fn policies() -> Vec<ToolPolicy> {
             slow: None,
             receipt: None,
             suggestion: None,
-            label: Some(ToolLabel {
-                en: "Read a file".to_owned(),
-                fr: "Lire un fichier".to_owned(),
-            }),
+            label: Some(ToolLabel::en_fr("Read a file", "Lire un fichier")),
         },
     ]
 }

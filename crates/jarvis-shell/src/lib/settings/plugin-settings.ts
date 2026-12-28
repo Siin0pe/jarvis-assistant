@@ -44,13 +44,13 @@ export function valuesOf(
     const text = typeof field === "string" ? field.trim() : "";
     if (text === "") {
       if (decl.kind === "secret" && secretsSet.includes(decl.key)) continue;
-      if (decl.required) return { problem: texts.functions.settings.required(decl.label[language]) };
+      if (decl.required) return { problem: texts.functions.settings.required(decl.label[language] ?? decl.label.en) };
       if (decl.kind !== "secret") values[decl.key] = null;
       continue;
     }
     if (decl.kind === "number") {
       const number = Number(text.replace(",", "."));
-      if (!Number.isFinite(number)) return { problem: texts.functions.settings.notNumber(decl.label[language]) };
+      if (!Number.isFinite(number)) return { problem: texts.functions.settings.notNumber(decl.label[language] ?? decl.label.en) };
       values[decl.key] = number;
     } else {
       values[decl.key] = text;

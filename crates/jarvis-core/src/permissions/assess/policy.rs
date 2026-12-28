@@ -21,10 +21,7 @@ fn reads(tool: CoreToolName) -> ToolRules {
 
 /// A summary or a receipt template, in English and in French.
 fn localized(en: &str, fr: &str) -> Localized {
-    Localized {
-        en: en.to_owned(),
-        fr: fr.to_owned(),
-    }
+    Localized::en_fr(en, fr)
 }
 
 /// The policy of the core's own tools: they only read or show, except
@@ -117,14 +114,18 @@ mod tests {
     use crate::memory_tool::MEMORY_REMEMBER;
     use crate::permissions::test_support::call;
     use crate::settings_tool::SETTINGS_SET;
+    use jarvis_protocol::Lang;
 
     #[test]
     fn every_core_tool_has_a_label_in_both_languages() {
         for tool in CoreToolName::ALL {
             let tool = tool.as_str();
             let label = core_policy(tool).expect(tool).label.expect(tool);
-            assert!(!label.en.is_empty() && !label.fr.is_empty(), "{tool}");
-            assert_ne!(label.en, label.fr, "{tool}");
+            assert!(
+                !label.get(Lang::En).is_empty() && !label.get(Lang::Fr).is_empty(),
+                "{tool}"
+            );
+            assert_ne!(label.get(Lang::En), label.get(Lang::Fr), "{tool}");
         }
     }
 
@@ -189,8 +190,8 @@ mod tests {
         assert!(!enable.effect.reads_only(), "it starts a plugin");
         assert_eq!(enable.always_allow_by, None);
         let summary = enable.summary.expect("a summary");
-        assert_eq!(summary.en, "Turn on the plugin {/plugin}");
-        assert_eq!(summary.fr, "Activer la fonction {/plugin}");
+        assert_eq!(summary.get(Lang::En), "Turn on the plugin {/plugin}");
+        assert_eq!(summary.get(Lang::Fr), "Activer la fonction {/plugin}");
     }
 
     #[test]
@@ -232,7 +233,7 @@ mod tests {
             remember
                 .summary
                 .as_ref()
-                .is_some_and(|summary| summary.both().iter().all(|text| text.contains("{/text}"))),
+                .is_some_and(|summary| summary.values().all(|text| text.contains("{/text}"))),
             "{remember:?}"
         );
         assert!(!remember.untrusted_output, "the core's own tool");

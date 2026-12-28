@@ -93,6 +93,11 @@ ts-rs = { version = "12", features = ["serde-json-impl", "no-serde-warnings"] }
 # Build-time check of the protocol's serde attributes (crates/jarvis-protocol/build.rs).
 syn = { version = "2", features = ["full"] }
 
+# Localization catalogues in the Fluent format (ADR-0175).
+fluent-bundle = "0.16"
+# Locale identifiers for Fluent bundles; parsing a language code needs no macro.
+unic-langid = "0.9"
+
 # Storage
 # `bundled` compiles SQLite from source: no system SQLite needed on Windows.
 rusqlite = { version = "0.43", features = ["bundled"] }

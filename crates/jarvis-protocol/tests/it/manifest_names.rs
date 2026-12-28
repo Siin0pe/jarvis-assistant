@@ -1,7 +1,7 @@
 //! The names and pointers of `jarvis-plugin.toml` that must not be taken as
 //! written.
 
-use jarvis_protocol::{ManifestError, PluginManifest};
+use jarvis_protocol::{Lang, ManifestError, PluginManifest};
 
 /// A valid manifest with one server, one tool and one widget, `from` replaced
 /// by `to`.
@@ -38,7 +38,7 @@ fn always_allow_by_is_a_json_pointer() {
 }
 
 #[test]
-fn a_tool_label_names_both_languages_or_nothing() {
+fn a_tool_label_requires_english_and_refuses_blank_texts() {
     let labelled = |label: &str| {
         with(
             "name = \"x.send\",",
@@ -47,6 +47,7 @@ fn a_tool_label_names_both_languages_or_nothing() {
     };
     let manifest = labelled("label = { en = \"Send\", fr = \"Envoyer\" }");
     assert!(manifest.is_ok(), "{manifest:?}");
+    assert!(labelled("label = { en = \"Send\" }").is_ok());
     for blank in ["en = \" \", fr = \"Envoyer\"", "en = \"Send\", fr = \"\""] {
         let result = labelled(&format!("label = {{ {blank} }}"));
         assert!(
@@ -54,9 +55,13 @@ fn a_tool_label_names_both_languages_or_nothing() {
             "{blank:?} gave {result:?}"
         );
     }
-    // One language alone is not a label.
+    // English is required, and a language Jarvis does not know is refused.
     assert!(matches!(
-        labelled("label = { en = \"Send\" }"),
+        labelled("label = { fr = \"Envoyer\" }"),
+        Err(ManifestError::Parse(_))
+    ));
+    assert!(matches!(
+        labelled("label = { en = \"Send\", de = \"Senden\" }"),
         Err(ManifestError::Parse(_))
     ));
 }
@@ -123,7 +128,7 @@ fn a_slow_tool_reads_only_and_says_its_wait_in_both_languages() {
         .expect("an engine")
         .tools[0];
     assert_eq!(
-        policy.slow.as_ref().map(|slow| slow.fr.as_str()),
+        policy.slow.as_ref().map(|slow| slow.get(Lang::Fr)),
         Some("Je regarde.")
     );
     for blank in [

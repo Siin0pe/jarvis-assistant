@@ -170,10 +170,7 @@ async fn plugin_notices_reach_the_core_once() {
     assert!(engine.take_notices().is_none(), "single consumer");
     let notice = PluginNotice {
         level: NoticeLevel::Info,
-        text: Localized {
-            en: "New mail from Paul".into(),
-            fr: "Nouveau mail de Paul".into(),
-        },
+        text: Localized::en_fr("New mail from Paul", "Nouveau mail de Paul"),
         spoken: true,
         actions: vec![],
         tag: Some("mail-42".into()),
@@ -194,10 +191,7 @@ fn plugin_notices_past_the_queue_are_dropped() {
     let _notices = engine.take_notices().unwrap();
     let message = PluginNoticeMessage::Show(PluginNotice {
         level: NoticeLevel::Info,
-        text: Localized {
-            en: "New mail".into(),
-            fr: "Nouveau mail".into(),
-        },
+        text: Localized::en_fr("New mail", "Nouveau mail"),
         spoken: false,
         actions: vec![],
         tag: None,

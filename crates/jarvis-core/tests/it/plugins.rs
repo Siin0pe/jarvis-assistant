@@ -194,10 +194,7 @@ async fn shows_the_notices_of_a_plugin_with_the_notify_right_only() {
     let say = |text: &str| {
         PluginNoticeMessage::Show(PluginNotice {
             level: NoticeLevel::Info,
-            text: Localized {
-                en: text.to_owned(),
-                fr: text.to_owned(),
-            },
+            text: Localized::en_fr(text, text),
             spoken: false,
             actions: Vec::new(),
             tag: None,

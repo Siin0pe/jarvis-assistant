@@ -132,13 +132,7 @@ impl State {
             .iter()
             .find(|((_, tool), _)| tool == name)
             .and_then(|(_, rules)| rules.label.as_ref())
-            .map_or_else(
-                || name.to_owned(),
-                |label| match lang {
-                    Lang::Fr => label.fr.clone(),
-                    Lang::En => label.en.clone(),
-                },
-            )
+            .map_or_else(|| name.to_owned(), |label| label.get(lang).to_owned())
     }
 }
 
@@ -344,10 +338,10 @@ mod tests {
         let mut state = state();
         let look = ToolRules {
             effect: ToolEffect::Reads {
-                slow: Some(Localized {
-                    en: "I'm looking at your screen.".to_owned(),
-                    fr: "Je regarde ton écran.".to_owned(),
-                }),
+                slow: Some(Localized::en_fr(
+                    "I'm looking at your screen.",
+                    "Je regarde ton écran.",
+                )),
             },
             ..assess::core_policy("ui.show").expect("a core tool")
         };

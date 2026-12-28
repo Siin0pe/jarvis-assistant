@@ -39,8 +39,8 @@ impl ToolNames {
         // « “ » opens only: a `"` after « Done. » would close that sentence
         // for the splitter, and hold it back.
         let quoted = |label: &ToolLabel| match lang {
-            Lang::Fr => format!("« {} »", label.fr),
-            Lang::En => format!("“{}”", label.en),
+            Lang::Fr => format!("« {} »", label.get(Lang::Fr)),
+            Lang::En => format!("“{}”", label.get(Lang::En)),
         };
         let core = CoreToolName::ALL.into_iter().map(|tool| ToolName {
             name: tool.as_str().to_owned(),
@@ -267,10 +267,7 @@ mod tests {
     fn names(lang: Lang) -> Arc<ToolNames> {
         let tool = |name: &str, label: Option<(&str, &str)>| SpokenTool {
             name: name.to_owned(),
-            label: label.map(|(en, fr)| ToolLabel {
-                en: en.to_owned(),
-                fr: fr.to_owned(),
-            }),
+            label: label.map(|(en, fr)| ToolLabel::en_fr(en, fr)),
         };
         Arc::new(ToolNames::new(
             &[

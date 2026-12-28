@@ -126,10 +126,7 @@ fn step(call: &ToolCall, rules: &ToolRules, name: Option<&str>, lang: Lang) -> S
 }
 
 fn labelled(label: &ToolLabel, lang: Lang) -> &str {
-    match lang {
-        Lang::Fr => &label.fr,
-        Lang::En => &label.en,
-    }
+    label.get(lang)
 }
 
 #[cfg(test)]

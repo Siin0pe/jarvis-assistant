@@ -41,7 +41,7 @@ fn the_manifest_asks_for_a_replacement_and_keeps_the_selection_untrusted() {
     // The card shows the old text and the new text, so the user approves the
     // replacement itself.
     let summary = replace.summary.as_ref().expect("a summary");
-    for summary in summary.both() {
+    for summary in summary.values() {
         assert!(summary.contains("{/original}"), "{summary}");
         assert!(summary.contains("{/text}"), "{summary}");
     }
