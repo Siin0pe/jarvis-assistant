@@ -142,7 +142,7 @@ impl Summary {
 #[cfg(test)]
 mod tests {
     use super::normalize::Lang;
-    use super::{Recording, Summary, evaluate};
+    use super::{Recording, Replay, Summary, evaluate};
     use crate::corpus::Utterance;
     use crate::replay::{Emission, Hypothesis};
 
