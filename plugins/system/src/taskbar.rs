@@ -225,11 +225,14 @@ mod tests {
     /// « mspaint.exe », the notepad « Notepad.exe » (JAR-648).
     #[test]
     fn an_application_of_the_store_is_found_whatever_its_program_says() {
-        let windows = [
+        let mut windows = [
             stored("Paint", "mspaint.exe"),
             stored("Bloc-notes", "Notepad.exe"),
             stored("Terminal", "Windows Terminal Host"),
         ];
+        for (index, window) in windows.iter_mut().enumerate() {
+            window.id = index + 1;
+        }
         let apps = [app("Paint"), app("Bloc-notes"), app("Terminal")];
         for (menu, name) in [
             ("Paint", "paint"),
@@ -318,7 +321,13 @@ mod tests {
                 .get("w4")
                 .is_some_and(|name| name.starts_with("Reader: ") && name.ends_with("[…]"))
         );
-        let many = vec![window("Notes", "Notes"); LISTED_MAX + 1];
+        let many: Vec<Window> = (1..=LISTED_MAX + 1)
+            .map(|id| {
+                let mut window = window("Notes", "Notes");
+                window.id = id;
+                window
+            })
+            .collect();
         let told = listed(&many);
         assert!(told.text.ends_with("[30 of 31 windows]"));
         assert_eq!(told.names.len(), LISTED_MAX);
