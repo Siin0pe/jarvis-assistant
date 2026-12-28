@@ -44,6 +44,13 @@ fn replace_in_paragraph(paragraph: &mut Element, find: &str, replace: &str) -> u
     changed
 }
 
+fn run_text(run: &Element) -> String {
+    run.elements()
+        .filter(|element| element.local_name() == "t")
+        .map(Element::text)
+        .collect()
+}
+
 /// Replaces in runs that follow each other, and moves them to `out`.
 fn replace_in_runs(
     group: &mut Vec<Element>,
