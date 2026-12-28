@@ -163,9 +163,6 @@ impl Jarvis {
     ) -> anyhow::Result<Self> {
         data.create().context("data folder: cannot create it")?;
         let config_file = data.config_file();
-        // A missing file is a first launch, which starts in the system's
-        // language (JAR-757).
-        let first_launch = !config_file.exists();
         // Read once: the settings and the theme here, the profiles for the
         // ProfileManager.
         let config = Config::load(&config_file)
@@ -178,11 +175,6 @@ impl Jarvis {
         let previous_models_folder = config.previous_models_folder.clone();
         let recorded = connections::recorded(&config);
         let (mut settings, saved_profiles) = config.into_parts();
-        let language_preselected = config::preselect_language(
-            &mut settings,
-            first_launch,
-            crate::start_failure::system_language(),
-        );
         // A choice written in the file; a first start seeds the catalogue
         // without writing one, so the journey still records the user's
         // (ADR-0072).
@@ -214,17 +206,20 @@ impl Jarvis {
             )
             .context("model server")?,
         );
+        // One store for every record in `config.toml`: they are made one at
+        // a time.
+        let store = Arc::new(config_store(&config_file));
+        config::preselect_language(
+            &mut settings,
+            &config_file,
+            crate::start_failure::system_locale(),
+            &*store,
+        );
         // `status` reads the recorded theme before any `theme.select`, and
         // notices written before any `settings.changed` use the recorded language.
         let bus = EventBus::with_theme_and_language(theme, settings.language);
         let catalogues =
             Arc::new(i18n::catalogues().context("texts: the shell's catalogues cannot be read")?);
-        // One store for every record in `config.toml`: they are made one at
-        // a time.
-        let store = Arc::new(config_store(&config_file));
-        if language_preselected && let Err(error) = store.save_settings(&settings) {
-            tracing::warn!(error = %error, "the language could not be recorded");
-        }
         let exe_dir = exe_dir()?;
         let installation = permissions::installation_folders(&exe_dir, plugins);
         let mut forbidden = vec![data.root().to_path_buf()];
