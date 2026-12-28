@@ -6,6 +6,7 @@
 //! once the clipboard holds another text it serves that text, and putting it
 //! back would restore nothing of the user's.
 
+use std::num::NonZeroUsize;
 use std::time::{Duration, Instant};
 
 use clipboard_win::{Clipboard, EnumFormats, ErrorCode, raw};
@@ -75,8 +76,8 @@ pub(super) fn replace(text: &str, cancel: &CancellationToken) -> Result<(), Writ
 }
 
 /// The most bytes of the user's clipboard that are copied, in all formats. A
-/// larger content is put back without its last formats. No number in the
-/// spec covers it.
+/// format that does not fit is left out and noted. No number in the spec
+/// covers it.
 const MAX_SAVED: usize = 64 * 1024 * 1024;
 
 /// One format of the user's clipboard, copied.
@@ -117,25 +118,64 @@ const fn is_copyable(format: u32) -> bool {
     )
 }
 
-/// Copies every format of the open clipboard, up to [`MAX_SAVED`]; a format
-/// that cannot be read is left out.
+/// Why a format of the user's clipboard was not copied.
+#[derive(Debug, PartialEq, Eq)]
+enum Skip {
+    Unreadable,
+    TooLarge(usize),
+}
+
+/// Copies every format of the open clipboard within [`MAX_SAVED`]; a format
+/// that cannot be read or does not fit is left out and noted.
 fn save_open() -> Vec<Saved> {
+    keep_formats(
+        EnumFormats::new().filter(|format| is_copyable(*format)),
+        |format| raw::size(format).map(NonZeroUsize::get),
+        |format, size| {
+            let mut bytes = Vec::with_capacity(size);
+            raw::get_vec(format, &mut bytes).ok().map(|_read| bytes)
+        },
+        |format, skipped| note_skipped(format, skipped),
+    )
+}
+
+/// Keeps the formats that can be read while their total stays within
+/// [`MAX_SAVED`], reporting each one left out.
+fn keep_formats(
+    formats: impl IntoIterator<Item = u32>,
+    mut size_of: impl FnMut(u32) -> Option<usize>,
+    mut read: impl FnMut(u32, usize) -> Option<Vec<u8>>,
+    mut skipped: impl FnMut(u32, Skip),
+) -> Vec<Saved> {
     let mut saved = Vec::new();
     let mut total = 0_usize;
-    for format in EnumFormats::new().filter(|format| is_copyable(*format)) {
-        let Some(size) = raw::size(format) else {
+    for format in formats {
+        let Some(size) = size_of(format) else {
+            skipped(format, Skip::Unreadable);
             continue;
         };
-        total = total.saturating_add(size.get());
-        if total > MAX_SAVED {
+        if total.saturating_add(size) > MAX_SAVED {
+            skipped(format, Skip::TooLarge(size));
             continue;
         }
-        let mut bytes = Vec::with_capacity(size.get());
-        if raw::get_vec(format, &mut bytes).is_ok() {
-            saved.push(Saved { format, bytes });
-        }
+        let Some(bytes) = read(format, size) else {
+            skipped(format, Skip::Unreadable);
+            continue;
+        };
+        total += size;
+        saved.push(Saved { format, bytes });
     }
     saved
+}
+
+/// Says on stderr why a format of the user's clipboard was left out.
+fn note_skipped(format: u32, skipped: Skip) {
+    match skipped {
+        Skip::Unreadable => note(&format!("clipboard format {format} could not be read")),
+        Skip::TooLarge(size) => note(&format!(
+            "clipboard format {format} was not saved: {size} bytes is over the {MAX_SAVED} byte limit"
+        )),
+    }
 }
 
 /// Replaces the clipboard with the copy: empty when the user's was empty.
@@ -232,7 +272,7 @@ fn note(message: &str) {
 
 #[cfg(test)]
 mod tests {
-    use super::is_copyable;
+    use super::{MAX_SAVED, Skip, is_copyable, keep_formats};
 
     #[test]
     fn a_format_in_memory_is_copied_and_a_gdi_handle_is_not() {
@@ -247,5 +287,37 @@ mod tests {
         ] {
             assert!(!is_copyable(format), "{format}");
         }
+    }
+
+    #[test]
+    fn a_format_too_large_leaves_room_for_the_next_one() {
+        let sizes = [(1, Some(8)), (2, Some(MAX_SAVED + 1)), (3, Some(4))];
+        let mut skipped = Vec::new();
+        let saved = keep_formats(
+            [1, 2, 3],
+            |format| sizes[format as usize - 1].1,
+            |_format, size| Some(vec![7; size]),
+            |format, skipped_reason| skipped.push((format, skipped_reason)),
+        );
+        assert_eq!(saved.len(), 2);
+        assert_eq!(saved[0].format, 1);
+        assert_eq!(saved[1].format, 3);
+        assert_eq!(saved[1].bytes, vec![7; 4]);
+        assert_eq!(skipped, vec![(2, Skip::TooLarge(MAX_SAVED + 1))]);
+    }
+
+    #[test]
+    fn an_unreadable_format_is_reported_without_using_the_budget() {
+        let sizes = [Some(MAX_SAVED), Some(MAX_SAVED), None];
+        let mut skipped = Vec::new();
+        let saved = keep_formats(
+            [1, 2, 3],
+            |format| sizes[format as usize - 1],
+            |format, _size| (format == 2).then(|| vec![2_u8]),
+            |format, skipped_reason| skipped.push((format, skipped_reason)),
+        );
+        assert_eq!(saved.len(), 1);
+        assert_eq!(saved[0].format, 2);
+        assert_eq!(skipped, vec![(1, Skip::Unreadable), (3, Skip::Unreadable)]);
     }
 }
