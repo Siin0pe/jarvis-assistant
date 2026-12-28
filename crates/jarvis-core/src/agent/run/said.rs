@@ -22,25 +22,11 @@
 //! first sentence, says nothing: the second only counts for the tool it
 //! calls. Without a call it would say the same answer twice.
 //!
-//! A step's first sentences that only announce or refuse wait for another one
-//! (`filler.rs`): dropped before a tool, and in an answer they are dropped
-//! only when every call succeeded and what follows proves them wrong
-//! (JAR-499).
-//!
 //! The model still reads its whole text in the conversation: only what the
-//! user sees and hears is cut. One exception: on a request for a figure that
-//! changes (`agent/live.rs`), what it writes before its call comes from
-//! memory, « le bitcoin est à 101 950 dollars » just before the call that
-//! says 47 558. It is dropped for the model too, which would otherwise
-//! repeat it later.
+//! user sees and hears is cut.
 
 use super::super::claims::{self, Watch};
-use super::super::live;
 use crate::SentenceSplitter;
-
-mod filler;
-
-use filler::Lead;
 
 /// What a step lets out of its text, one state at a time.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -58,15 +44,11 @@ enum Release {
     Claimed,
     /// Nothing goes out: the second try of an answer already said.
     Held,
-    /// The request asks for a figure that changes, or for a calculation, and
-    /// no tool gave it yet: the step waits for its end. What comes before a
-    /// call is dropped, and an answer that gives a figure is cut.
-    UntilChecked,
     /// The plugins' words are said in place of the step's
     /// (`StepText::replaced_by`).
     Replaced,
-    /// As [`UntilChecked`](Self::UntilChecked), but a figure stands: the
-    /// model was already asked again.
+    /// Nothing goes out until the step ends: the second try of an awaited
+    /// tool, whose action claims are cut.
     UntilEnded,
 }
 
@@ -99,8 +81,6 @@ pub(super) struct StepText {
     sent: usize,
     release: Release,
     splitter: SentenceSplitter,
-    /// What of the text on its way out still waits.
-    lead: Lead,
     /// The plugins' words, until they go out (`written.rs`).
     instead: Option<String>,
     /// Whether the step goes on from words already said: what it adds starts
@@ -115,16 +95,9 @@ impl StepText {
             sent: 0,
             release,
             splitter: SentenceSplitter::new(),
-            lead: Lead::holding(),
             instead: None,
             adds: false,
         }
-    }
-
-    /// The same step, in a turn whose calls all succeeded (`succeeded`).
-    pub(super) fn after_success(mut self, succeeded: bool) -> Self {
-        self.lead.set_succeeded(succeeded);
-        self
     }
 
     /// A step of a turn where a tool ran (`acted`) waits until it proves to
@@ -139,10 +112,7 @@ impl StepText {
 
     /// A step that cannot call a tool: everything streams.
     pub(super) fn open() -> Self {
-        Self {
-            lead: Lead::flowing(),
-            ..Self::with(Release::Open)
-        }
+        Self::with(Release::Open)
     }
 
     /// A step whose text gives way to `words`. They go out as soon as it
@@ -168,12 +138,7 @@ impl StepText {
         Self::with(Release::Held)
     }
 
-    /// A step that owes a figure no tool gave yet (`Release::UntilChecked`).
-    pub(super) fn until_checked() -> Self {
-        Self::with(Release::UntilChecked)
-    }
-
-    /// The second try of a figure the model counted (`Release::UntilEnded`).
+    /// The second try of an awaited tool (`Release::UntilEnded`).
     pub(super) fn until_ended() -> Self {
         Self::with(Release::UntilEnded)
     }
@@ -208,15 +173,11 @@ impl StepText {
             unchanged => unchanged,
         };
         match self.release {
-            Release::Open => {
-                let out = self.take()?;
-                self.lead.feed(out)
-            }
+            Release::Open => self.take(),
             Release::UntilSentence
             | Release::Judging(_)
             | Release::Claimed
             | Release::Held
-            | Release::UntilChecked
             | Release::UntilEnded => None,
             Release::Replaced => {
                 let lists = self.text.trim().contains('\n');
@@ -241,12 +202,10 @@ impl StepText {
                 rest: None,
             };
         }
-        if matches!(self.release, Release::UntilChecked | Release::UntilEnded) {
+        if self.release == Release::UntilEnded {
             if end == StepEnd::Calls {
                 self.text.clear();
-            } else if (self.release == Release::UntilChecked && live::gives_figure(&self.text))
-                || claims::matches(&self.text, Watch::ActionOnly)
-            {
+            } else if claims::matches(&self.text, Watch::ActionOnly) {
                 return Ended::Cut;
             }
         }
@@ -256,7 +215,6 @@ impl StepText {
             Release::Open
             | Release::UntilSentence
             | Release::Held
-            | Release::UntilChecked
             | Release::UntilEnded
             | Release::Replaced => false,
         };
@@ -267,7 +225,6 @@ impl StepText {
             Release::Held
             | Release::Claimed
             | Release::UntilSentence
-            | Release::UntilChecked
             | Release::UntilEnded
             | Release::Replaced => true,
             Release::Judging(_) => claims,
@@ -282,11 +239,6 @@ impl StepText {
             None
         } else {
             self.take()
-        };
-        let rest = match end {
-            StepEnd::Calls => self.lead.before_calls(rest),
-            StepEnd::Answer => self.lead.at_answer(rest),
-            StepEnd::Length => self.lead.whole(rest),
         };
         Ended::Kept {
             text: self.text,

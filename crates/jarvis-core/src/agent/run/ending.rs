@@ -60,20 +60,6 @@ pub(super) async fn say_not_done(
     emit(events, cancel, EngineEvent::TextDelta(delta)).await
 }
 
-/// Says a figure that changes could not be checked, in the turn's language:
-/// the model gave one from memory (JAR-507).
-pub(super) async fn say_not_checked(
-    lang: Lang,
-    cancel: &CancellationToken,
-    events: &mpsc::Sender<EngineEvent>,
-) -> Result<(), Stop> {
-    let text = match lang {
-        Lang::Fr => "Je n'ai pas pu vérifier, alors je préfère ne pas te donner de chiffre.",
-        Lang::En => "I couldn't check, so I'd rather not give you a figure.",
-    };
-    emit(events, cancel, EngineEvent::TextDelta(text.to_owned())).await
-}
-
 /// Says the user's answer was not taken (`pending.rs`): `reminder`, on its
 /// own line when the answer said something.
 pub(super) async fn say_reminder(

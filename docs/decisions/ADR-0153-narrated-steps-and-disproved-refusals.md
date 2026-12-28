@@ -1,6 +1,6 @@
 # ADR-0153: Narrated steps and disproved refusals are neither said nor shown
 
-- Status: Proposed
+- Status: Superseded by [ADR-0170](ADR-0170-remove-keyword-guesses.md)
 - Date: 2026-12-25
 - Ticket: JAR-499
 - Amends: [ADR-0118](ADR-0118-turn-speech-pacing-and-stale-announcements.md), decision 2

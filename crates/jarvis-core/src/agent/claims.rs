@@ -22,7 +22,6 @@
 use jarvis_protocol::Thinking;
 
 mod announcements;
-mod filler;
 mod mail;
 mod own;
 mod passive;
@@ -30,7 +29,6 @@ mod phrases;
 mod unseen;
 pub(super) mod words;
 
-pub(super) use filler::{Opening, may_open, may_present, opening};
 pub(super) use mail::{MailClaim, claimed as mail_claimed};
 pub(super) use own::says_it_changed;
 
