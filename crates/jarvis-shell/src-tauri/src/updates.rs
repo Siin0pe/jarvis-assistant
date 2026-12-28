@@ -136,8 +136,9 @@ async fn ask(
 
 /// The answer of a check, from what each endpoint said in the order it was
 /// asked: the update one found, else the first failure, else up to date. A
-/// fallback with nothing published is no failure: the plugin says
-/// `ReleaseNotFound` of an address that answers with no release.
+/// fallback's `ReleaseNotFound` is no failure, as no stable release may be
+/// published. The plugin says it of any HTTP error status, so a fallback
+/// that answers 503 reads the same as one that answers 404.
 fn answer<T>(
     asked: Vec<Result<Option<T>, tauri_plugin_updater::Error>>,
 ) -> Result<Option<T>, tauri_plugin_updater::Error> {
