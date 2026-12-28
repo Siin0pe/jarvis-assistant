@@ -5,6 +5,8 @@ import {
   ROOT_MAX_LINES,
   brokenLinks,
   brokenReferences,
+  budgetProblems,
+  chainProblems,
   commandProblems,
   duplicateProblems,
   isRuleFile,
@@ -29,6 +31,45 @@ test("counts lines as wc -l does, a last line without a newline included", () =>
   assert.equal(lineCount(""), 0);
   assert.equal(lineCount("a\nb"), 2);
   assert.equal(lineCount("a\nb\n"), 2);
+});
+
+test("a rule file stays within its byte ceiling and every ceiling names a file", () => {
+  const files = new Map([
+    ["docs/rules/tests.md", "é\n"],
+    ["crates/a/AGENTS.md", "abc"],
+    ["crates/a/CLAUDE.md", "@AGENTS.md\n"],
+  ]);
+  const maxBytes = new Map([
+    ["docs/rules/tests.md", 3],
+    ["crates/a/AGENTS.md", 3],
+  ]);
+  assert.deepEqual(budgetProblems(files, maxBytes), []);
+
+  const past = new Map([["docs/rules/tests.md", 2], ["crates/a/AGENTS.md", 3]]);
+  const found = budgetProblems(files, past);
+  assert.equal(found.length, 1);
+  assert.match(found[0], /docs\/rules\/tests\.md: 3 bytes, past its ceiling of 2/);
+
+  const noCeiling = budgetProblems(files, new Map([["crates/a/AGENTS.md", 3]]));
+  assert.equal(noCeiling.length, 1);
+  assert.match(noCeiling[0], /docs\/rules\/tests\.md: no byte ceiling/);
+
+  const stale = budgetProblems(files, new Map([...maxBytes, ["docs/rules/gone.md", 1]]));
+  assert.equal(stale.length, 1);
+  assert.match(stale[0], /docs\/rules\/gone\.md: listed in MAX_BYTES but no rule file/);
+});
+
+test("an AGENTS.md chain stays within its byte budget", () => {
+  const files = new Map([
+    ["AGENTS.md", "a"],
+    ["crates/AGENTS.md", "bc"],
+    ["crates/a/AGENTS.md", "def"],
+  ]);
+  assert.deepEqual(chainProblems(files, 6), []);
+  const found = chainProblems(files, 5);
+  assert.equal(found.length, 1);
+  assert.match(found[0], /crates\/a\/AGENTS\.md: its chain \(AGENTS\.md, crates\/AGENTS\.md, crates\/a\/AGENTS\.md\) weighs 6 bytes, past 5/);
+  assert.deepEqual(chainProblems(new Map([["AGENTS.md", "a"], ["crates/b/AGENTS.md", "def"]]), 4), []);
 });
 
 test("a rule is a bullet or a numbered item that opens with a bold title", () => {
@@ -109,13 +150,12 @@ test("a relative link must point at a file that exists", () => {
 
 test("a reference by file and title must name a heading or a rule", () => {
   const files = new Map([
-    ["AGENTS.md", "## Checks are never bypassed\n"],
+    ["AGENTS.md", "## Checks are never bypassed\n## How rules are kept\n"],
     ["docs/rules/code.md", "## Module layout\n- **Split by dependency too, not only by domain**, as the course does\n"],
-    ["docs/rules/README.md", "## Adding a rule\n"],
   ]);
   const known = knownTitles(files);
   assert.equal(known.has("checks are never bypassed"), true);
-  assert.equal(known.has("adding a rule"), true, "the index of the rules is read too");
+  assert.equal(known.has("how rules are kept"), true, "headings of the root are read too");
   assert.equal(known.has("gone"), false);
   const text = [
     "AGENTS.md, « Checks are never bypassed »",

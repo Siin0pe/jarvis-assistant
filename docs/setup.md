@@ -288,7 +288,7 @@ For each publication:
 
 ## Code conventions
 
-The rules for agents (and for people) are not in this page: the root [AGENTS.md](../AGENTS.md) holds the checks, commands and git workflow, and indexes the rules by zone and theme ([docs/rules/](rules/README.md), a crate's own `AGENTS.md`; [ADR-0075](decisions/ADR-0075-agent-files-by-zone.md)). The short list below is the part every crate shares.
+The rules for agents (and for people) are not in this page: the root [AGENTS.md](../AGENTS.md) holds the checks, commands and git workflow, and indexes the rules by zone and theme ([docs/rules/](rules/), a crate's own `AGENTS.md`; [ADR-0170](decisions/ADR-0170-agent-file-byte-budgets.md)). The short list below is the part every crate shares.
 
 - Dependencies and lints are declared once in the root `Cargo.toml`. Each crate inherits them with `workspace = true`.
 - Clippy `all` and `pedantic` are on. `unwrap()`, `expect()`, `dbg!` and `print*!` are warned outside tests.

@@ -1,6 +1,6 @@
 # AGENTS.md: crates/jarvis-core/
 
-Rules for work on the core: orchestrator, listening, events, permissions and the agent loop. The root [AGENTS.md](../../AGENTS.md) and the theme files of [docs/rules/](../../docs/rules/README.md) apply as well.
+Rules for work on the core: orchestrator, listening, events, permissions and the agent loop. The root [AGENTS.md](../../AGENTS.md) and the theme files of [docs/rules/](../../docs/rules/) apply as well.
 
 ## Ports and start
 
