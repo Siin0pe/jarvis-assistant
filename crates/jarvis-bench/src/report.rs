@@ -119,12 +119,12 @@ impl Report {
             ),
             String::new(),
             format!(
-                "Language of the final texts: {} correct of {} ({} given by the engine, the \
-                 others found in the text). Final texts given before the end of an utterance: \
-                 {} for {} utterances.",
-                percent(summary.language.accuracy()),
+                "Language of the final texts: {} final texts, {} given by the engine, {} \
+                 correct among those. Final texts given before the end of an utterance: {} \
+                 for {} utterances.",
                 summary.language.finals,
                 summary.language.by_engine,
+                summary.language.correct,
                 summary.early_finals,
                 summary.utterances,
             ),
