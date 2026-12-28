@@ -558,3 +558,111 @@ async fn a_linked_previous_folder_written_with_a_trailing_slash_is_refused() {
 
     assert!(real.join("same.gguf").exists(), "the linked file");
 }
+
+/// Two names of one file, `voice-a/shared.bin` and `voice-b/shared.bin`.
+fn linked_voices(models: &Path) {
+    write(&models.join("voice-a/shared.bin"), b"0123456789");
+    fs::create_dir_all(models.join("voice-b")).unwrap();
+    fs::hard_link(
+        models.join("voice-a/shared.bin"),
+        models.join("voice-b/shared.bin"),
+    )
+    .unwrap();
+}
+
+#[tokio::test]
+async fn a_linked_file_counts_once_and_stays_one_file_after_a_move() {
+    let temp = tempfile::tempdir().unwrap();
+    let current = temp.path().join("data").join("models");
+    let chosen = temp.path().join("disk");
+    linked_voices(&current);
+    let location = DiskModelsLocation::new(
+        CurrentFolder::new(current.as_path()),
+        DefaultFolder::new(current.as_path()),
+        Vec::new(),
+    )
+    .with_free_space(Arc::new(|_: &Path| Some(jarvis_models::RESERVE + 10)));
+
+    let size = jarvis_protocol::Bytes::new(10);
+    assert_eq!(location.info().await.unwrap().size_bytes, size);
+    let checked = location.check(Some(chosen.to_str().unwrap())).await;
+    assert_eq!((checked.failure, checked.needed_bytes), (None, size));
+    let seen = Arc::new(parking_lot::Mutex::new(Vec::new()));
+    let told = Arc::clone(&seen);
+    location
+        .copy(
+            Some(chosen.to_str().unwrap()),
+            Arc::new(move |now: jarvis_protocol::ModelsFolderProgress| {
+                told.lock().push((now.done_bytes, now.total_bytes));
+            }),
+            CancellationToken::new(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(seen.lock().last(), Some(&(size, size)));
+    let target = chosen.join("Jarvis").join("models");
+    assert!(
+        same_file::is_same_file(
+            target.join("voice-a/shared.bin"),
+            target.join("voice-b/shared.bin")
+        )
+        .unwrap()
+    );
+    assert_eq!(
+        tree(&target).len(),
+        2,
+        "no temporary file of the link's trial"
+    );
+}
+
+#[tokio::test]
+async fn a_killed_moves_temporary_files_are_deleted_not_copied_and_their_room_reused() {
+    let temp = tempfile::tempdir().unwrap();
+    let current = temp.path().join("data").join("models");
+    let chosen = temp.path().join("disk");
+    let target = chosen.join("Jarvis").join("models");
+    write(&current.join("a/model.gguf"), b"0123456789");
+    write(&current.join("a/.jarvis-models-src.part"), b"cut");
+    write(&current.join("a/kept.part"), b"mine");
+    write(&target.join("a/.jarvis-models-dst.part"), b"cut short");
+    // Room for the file and the reserve only once the temporary file is gone.
+    let location = DiskModelsLocation::new(
+        CurrentFolder::new(current.as_path()),
+        DefaultFolder::new(current.as_path()),
+        Vec::new(),
+    )
+    .with_free_space(Arc::new(|_: &Path| Some(jarvis_models::RESERVE + 5)));
+
+    let checked = location.check(Some(chosen.to_str().unwrap())).await;
+    assert_eq!(checked.failure, None);
+    location
+        .copy(
+            Some(chosen.to_str().unwrap()),
+            Arc::new(|_: jarvis_protocol::ModelsFolderProgress| {}),
+            CancellationToken::new(),
+        )
+        .await
+        .unwrap();
+
+    let names: Vec<_> = tree(&target).into_iter().map(|(name, _)| name).collect();
+    assert_eq!(names, ["a/kept.part", "a/model.gguf"]);
+    assert!(!current.join("a/.jarvis-models-src.part").exists());
+}
+
+#[tokio::test]
+async fn the_previous_folder_loses_a_killed_moves_temporary_files() {
+    let temp = tempfile::tempdir().unwrap();
+    let current = temp.path().join("new").join("models");
+    let previous = temp.path().join("old").join("models");
+    write(&current.join("same.gguf"), b"same");
+    write(&previous.join("same.gguf"), b"same");
+    write(&previous.join("a/.jarvis-models-old.part"), b"cut");
+
+    disk_location(&current, &current, &[])
+        .cleanup(&previous_folder(&previous))
+        .await
+        .unwrap();
+
+    assert!(!previous.exists(), "the emptied previous folder stays");
+}

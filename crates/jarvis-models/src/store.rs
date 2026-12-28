@@ -2,6 +2,7 @@
 //! [`ModelStore`] port: those of the manifest with an `app` part, in the
 //! models folder (`<data>/models/` or the chosen one, ADR-0128).
 
+use std::io::ErrorKind;
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -79,7 +80,10 @@ fn failure(error: &ModelsError) -> ModelFailure {
         | ModelsError::Archive { .. } => ModelFailure::Damaged,
         ModelsError::NotEnoughSpace { .. } => ModelFailure::DiskFull,
         ModelsError::Busy(_) => ModelFailure::Busy,
-        ModelsError::Io { .. } => ModelFailure::Folder,
+        ModelsError::Io { source, .. } => match source.kind() {
+            ErrorKind::StorageFull | ErrorKind::QuotaExceeded => ModelFailure::DiskFull,
+            _ => ModelFailure::Folder,
+        },
         ModelsError::Parse(_) | ModelsError::UnknownModel(_) => ModelFailure::Other,
     }
 }
@@ -223,6 +227,20 @@ mod tests {
                     source: std::io::Error::from(std::io::ErrorKind::PermissionDenied),
                 },
                 ModelFailure::Folder,
+            ),
+            (
+                ModelsError::Io {
+                    path: PathBuf::from("models"),
+                    source: std::io::Error::from(std::io::ErrorKind::StorageFull),
+                },
+                ModelFailure::DiskFull,
+            ),
+            (
+                ModelsError::Io {
+                    path: PathBuf::from("models"),
+                    source: std::io::Error::from(std::io::ErrorKind::QuotaExceeded),
+                },
+                ModelFailure::DiskFull,
             ),
             (ModelsError::UnknownModel("m".into()), ModelFailure::Other),
         ];
