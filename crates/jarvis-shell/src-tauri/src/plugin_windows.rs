@@ -6,12 +6,21 @@
 //! page's own CSP: its scripts and styles from that folder, no connection,
 //! no frame. The HUD loads the page in a sandboxed `iframe` of an opaque
 //! origin, which reaches the HUD only through `postMessage`.
+//!
+//! A page has no network, so a plugin's catalogues (`texts/<lang>.ftl`,
+//! ADR-0175) are served to it as the module `texts.js` of its page folder.
+//! They are untrusted: read bounded and checked before they are served.
 
 use std::collections::BTreeMap;
+use std::fs::File;
+use std::io::Read as _;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use jarvis_protocol::{PluginId, PluginManifest};
+use jarvis_protocol::{
+    CATALOGUE_MAX_BYTES, CatalogueError, CatalogueSource, Catalogues, Lang, PluginCatalogues,
+    PluginId, PluginManifest,
+};
 use soft_canonicalize::soft_canonicalize;
 use tauri::http::{Response, StatusCode, header};
 
@@ -25,9 +34,22 @@ pub(crate) const PAGE_CSP: &str = "default-src 'none'; script-src 'self'; \
      style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; \
      connect-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'";
 
-/// Each plugin's served folder: the resolved folder of its window's page.
+/// The folder of a plugin's catalogues, in the plugin's folder.
+const TEXTS_FOLDER: &str = "texts";
+
+/// The module a page imports its plugin's catalogues from.
+const TEXTS_MODULE: &str = "texts.js";
+
+/// The resolved folders of a plugin with a window.
+#[derive(Debug)]
+struct Folders {
+    plugin: PathBuf,
+    page: PathBuf,
+}
+
+/// Each plugin's served folders.
 #[derive(Debug, Clone, Default)]
-pub(crate) struct PluginWindows(Arc<BTreeMap<PluginId, PathBuf>>);
+pub(crate) struct PluginWindows(Arc<BTreeMap<PluginId, Folders>>);
 
 impl PluginWindows {
     /// The served folders of `plugins`, each `(folder name, manifest)` under
@@ -47,9 +69,9 @@ impl PluginWindows {
                 continue;
             };
             let id = manifest.plugin.id.clone();
-            match served_folder(&root.join(folder), page_folder) {
-                Some(path) => {
-                    folders.insert(id, path);
+            match served_folders(&root.join(folder), page_folder) {
+                Some(served) => {
+                    folders.insert(id, served);
                 }
                 None => {
                     tracing::warn!(plugin = %id.as_str(), "window folder missing or outside its plugin");
@@ -64,7 +86,7 @@ impl PluginWindows {
     /// missing file, or a path that leaves the folder.
     pub(crate) fn file(&self, path: &str) -> Option<PathBuf> {
         let (id, file) = path.strip_prefix('/')?.split_once('/')?;
-        let folder = self.0.get(&PluginId::new(id))?;
+        let folder = &self.0.get(&PluginId::new(id))?.page;
         let inside = !file.is_empty()
             && !file.contains(['\\', ':'])
             && file.split('/').all(|part| !part.is_empty() && part != "..");
@@ -74,21 +96,90 @@ impl PluginWindows {
         let path = soft_canonicalize(folder.join(file)).ok()?;
         (path.starts_with(folder) && path.is_file()).then_some(path)
     }
+
+    /// The plugin whose catalogues `path` asks for: `/<plugin id>/texts.js`
+    /// of a plugin that ships a `texts` folder.
+    fn texts_asked(&self, path: &str) -> Option<PluginId> {
+        let (id, file) = path.strip_prefix('/')?.split_once('/')?;
+        let id = PluginId::new(id);
+        let folders = self.0.get(&id)?;
+        (file == TEXTS_MODULE && folders.plugin.join(TEXTS_FOLDER).is_dir()).then_some(id)
+    }
+
+    /// The module of `plugin`'s catalogues, one source per language it
+    /// ships; `None`, logged, when they are refused.
+    fn texts_module(&self, plugin: &PluginId) -> Option<Vec<u8>> {
+        let sources = Catalogues::plugin_sources(self, plugin, &Lang::ALL)
+            .inspect_err(|err| {
+                tracing::warn!(plugin = %plugin.as_str(), error = %err, "catalogues refused");
+            })
+            .ok()?;
+        let sources: BTreeMap<&str, &str> = sources
+            .iter()
+            .map(|(lang, source)| (lang.code(), source.as_str()))
+            .collect();
+        let json = serde_json::to_string(&sources).ok()?;
+        Some(format!("export default {json};\n").into_bytes())
+    }
 }
 
-/// The resolved `folder` of `plugin`, if it is a folder inside it.
-fn served_folder(plugin: &Path, folder: &str) -> Option<PathBuf> {
+impl PluginCatalogues for PluginWindows {
+    fn catalogue(
+        &self,
+        plugin: &PluginId,
+        lang: Lang,
+    ) -> Result<Option<CatalogueSource>, CatalogueError> {
+        let Some(folders) = self.0.get(plugin) else {
+            return Ok(None);
+        };
+        let file = folders
+            .plugin
+            .join(TEXTS_FOLDER)
+            .join(format!("{}.ftl", lang.code()));
+        if !file.exists() {
+            return Ok(None);
+        }
+        // A link out of the plugin, or a pipe that would block, is not read.
+        let file = soft_canonicalize(file).map_err(|_| CatalogueError::Unreadable)?;
+        if !file.starts_with(&folders.plugin) || !file.is_file() {
+            return Err(CatalogueError::Unreadable);
+        }
+        // One byte past the bound, so a longer file is refused, not cut.
+        let limit = u64::try_from(CATALOGUE_MAX_BYTES)
+            .unwrap_or(u64::MAX)
+            .saturating_add(1);
+        let mut bytes = Vec::new();
+        File::open(file)
+            .and_then(|file| file.take(limit).read_to_end(&mut bytes))
+            .map_err(|_| CatalogueError::Unreadable)?;
+        if bytes.len() > CATALOGUE_MAX_BYTES {
+            return Err(CatalogueError::TooLarge);
+        }
+        let text = String::from_utf8(bytes).map_err(|_| CatalogueError::Unreadable)?;
+        CatalogueSource::new(text).map(Some)
+    }
+}
+
+/// The resolved folder of `plugin`, and its `page` folder if it is a folder
+/// inside it.
+fn served_folders(plugin: &Path, page: &str) -> Option<Folders> {
     let plugin = soft_canonicalize(plugin).ok()?;
-    let path = soft_canonicalize(plugin.join(folder)).ok()?;
-    (path.starts_with(&plugin) && path != plugin && path.is_dir()).then_some(path)
+    let page = soft_canonicalize(plugin.join(page)).ok()?;
+    (page.starts_with(&plugin) && page != plugin && page.is_dir())
+        .then_some(Folders { plugin, page })
 }
 
 /// The answer to a request for `path`: the file with its type and the
 /// page's CSP, or 404. Blocking file I/O.
 pub(crate) fn respond(windows: &PluginWindows, path: &str) -> Response<Vec<u8>> {
-    let found = windows
-        .file(path)
-        .and_then(|file| std::fs::read(&file).ok().map(|bytes| (file, bytes)));
+    let found = match windows.texts_asked(path) {
+        Some(plugin) => windows
+            .texts_module(&plugin)
+            .map(|bytes| (PathBuf::from(TEXTS_MODULE), bytes)),
+        None => windows
+            .file(path)
+            .and_then(|file| std::fs::read(&file).ok().map(|bytes| (file, bytes))),
+    };
     // The page's frame has an opaque origin, so its module scripts are
     // fetched in CORS mode with `Origin: null`: its own files must say any
     // origin may read them. They are a plugin's static files, which only

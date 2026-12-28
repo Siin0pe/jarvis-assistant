@@ -209,13 +209,16 @@ fn only_turning_on_a_plugin_left_off_is_marked_for_a_card() {
     plan.push(other);
 
     assert_eq!(
-        link.left_off(&plan),
+        link.left_off(&plan, Lang::En),
         HashMap::from([
             (ToolCallId::new("c1"), "Files".to_owned()),
             (ToolCallId::new("c4"), "Files".to_owned()),
         ])
     );
-    assert_eq!(PluginLink::default().left_off(&plan), HashMap::new());
+    assert_eq!(
+        PluginLink::default().left_off(&plan, Lang::En),
+        HashMap::new()
+    );
 }
 
 #[test]

@@ -205,8 +205,8 @@ impl PluginLink {
                     )
                 })
                 .map(|info| OffPlugin {
-                    name: info.manifest.plugin.name.clone(),
-                    description: info.manifest.plugin.description.clone(),
+                    name: info.manifest.plugin.name.get(Lang::En).to_owned(),
+                    description: info.manifest.plugin.description.get(Lang::En).to_owned(),
                 })
                 .collect()
         })
@@ -214,7 +214,7 @@ impl PluginLink {
 
     /// For each `plugins.enable` of `plan` that names a plugin the user left
     /// off, that plugin's name: the gate asks a card for it.
-    pub(crate) fn left_off(&self, plan: &[ToolCall]) -> HashMap<ToolCallId, String> {
+    pub(crate) fn left_off(&self, plan: &[ToolCall], lang: Lang) -> HashMap<ToolCallId, String> {
         let enables: Vec<(&ToolCall, String)> = plan
             .iter()
             .filter(|call| is_enable(call))
@@ -234,7 +234,10 @@ impl PluginLink {
                     .iter()
                     .find(|info| is_named(&info.manifest, &said))
                     .filter(|info| info.state == PluginState::Disabled)
-                    .map(|info| (call.id.clone(), info.manifest.plugin.name.clone()))
+                    .map(|info| {
+                        let name = info.manifest.plugin.name.get(lang).to_owned();
+                        (call.id.clone(), name)
+                    })
             })
             .collect()
     }
@@ -262,14 +265,18 @@ pub(crate) struct OffPlugin {
     pub(crate) description: String,
 }
 
-/// Whether the plugin of `manifest` is the one `said` names: its name or its
-/// id, with or without `jarvis.`, whatever the case.
+/// Whether the plugin of `manifest` is the one `said` names: its name in any
+/// language or its id, with or without `jarvis.`, whatever the case.
 pub(crate) fn is_named(manifest: &PluginManifest, said: &str) -> bool {
     let wanted = said.trim().to_lowercase();
     let id = manifest.plugin.id.as_str().to_lowercase();
     id == wanted
         || id.strip_prefix("jarvis.") == Some(wanted.as_str())
-        || manifest.plugin.name.to_lowercase() == wanted
+        || manifest
+            .plugin
+            .name
+            .values()
+            .any(|name| name.to_lowercase() == wanted)
 }
 
 /// Runs an allowed `plugins.enable` through `link`, in a task of its own: a

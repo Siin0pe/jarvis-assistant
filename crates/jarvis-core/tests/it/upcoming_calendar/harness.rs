@@ -24,12 +24,12 @@ use jarvis_protocol::mock::MockChatModel;
 use jarvis_protocol::{
     Command, CommandOutcome, ConnectError, Connection, ConnectionId, ConnectionMetadata,
     ConnectionState, ConnectionStore, ConnectionText, ConnectionUrl, Decision, Engine, Event,
-    EventEnvelope, Lang, McpConnector, McpLauncher, McpServerSpec, McpSession, NextEventRequest,
-    NoticeSender, PLUGIN_API, PermissionRule, PermissionSettings, PermissionStore,
-    PluginEngineSpec, PluginId, PluginManifest, PluginMeta, PluginNoticeMessage, PluginPermission,
-    PluginStore, PluginUpcoming, ProcessExit, RecordedSettings, SecretValues, ServerHost,
-    SettingDecl, SettingValue, StoreError, Timestamp, ToolCall, ToolCallId, ToolOutcome,
-    ToolResult, ToolSpec, TurnId, UpcomingItem,
+    EventEnvelope, Lang, Localized, McpConnector, McpLauncher, McpServerSpec, McpSession,
+    NextEventRequest, NoticeSender, PLUGIN_API, PermissionRule, PermissionSettings,
+    PermissionStore, PluginEngineSpec, PluginId, PluginManifest, PluginMeta, PluginNoticeMessage,
+    PluginPermission, PluginStore, PluginUpcoming, ProcessExit, RecordedSettings, SecretValues,
+    ServerHost, SettingDecl, SettingValue, StoreError, Timestamp, ToolCall, ToolCallId,
+    ToolOutcome, ToolResult, ToolSpec, TurnId, UpcomingItem,
 };
 use parking_lot::Mutex;
 use serde_json::json;
@@ -353,8 +353,8 @@ fn reminders_plugin() -> BuiltinPlugin {
         manifest: PluginManifest {
             plugin: PluginMeta {
                 id: id.clone(),
-                name: "Rappels".to_owned(),
-                description: String::new(),
+                name: Localized::new("Rappels"),
+                description: Localized::new(""),
                 version: "0.1.0".to_owned(),
                 api: PLUGIN_API.to_owned(),
                 default_enabled: true,

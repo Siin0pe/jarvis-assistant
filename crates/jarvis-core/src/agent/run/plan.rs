@@ -473,7 +473,7 @@ pub(super) async fn run_plan(
     // call the gate leaves out of its answer.
     let plan: Vec<ToolCall> = calls.iter().map(|(_, call)| call.clone()).collect();
     let settings_now = settings_tool::current_values(&parts.settings, &plan);
-    let plugins_off = parts.plugins_tool.left_off(&plan);
+    let plugins_off = parts.plugins_tool.left_off(&plan, within.turn.lang);
     let named = tool_ids::names(&*parts.gate, &plan, messages);
     let facts = PlanFacts {
         lang: within.turn.lang,

@@ -5,8 +5,12 @@
       "manifest": {
         "plugin": {
           "id": "jarvis.websearch",
-          "name": "Recherche web",
-          "description": "Searches the web and reads useful pages when you ask a question about current events.",
+          "name": {
+            "en": "Recherche web"
+          },
+          "description": {
+            "en": "Searches the web and reads useful pages when you ask a question about current events."
+          },
           "version": "0.1.0",
           "api": "1",
           "defaultEnabled": true,
@@ -79,8 +83,12 @@
       "manifest": {
         "plugin": {
           "id": "jarvis.files",
-          "name": "Fichiers et écran",
-          "description": "Reads and edits your files, runs commands, looks at a region of the screen. Only deletions and commands ask for your agreement.",
+          "name": {
+            "en": "Fichiers et écran"
+          },
+          "description": {
+            "en": "Reads and edits your files, runs commands, looks at a region of the screen. Only deletions and commands ask for your agreement."
+          },
           "version": "0.1.0",
           "api": "1",
           "defaultEnabled": true,
@@ -219,8 +227,12 @@
       "manifest": {
         "plugin": {
           "id": "jarvis.office",
-          "name": "Documents Office",
-          "description": "Writes and edits your Word, PowerPoint and Excel documents while keeping their formatting. In Word, everything goes into tracked changes.",
+          "name": {
+            "en": "Documents Office"
+          },
+          "description": {
+            "en": "Writes and edits your Word, PowerPoint and Excel documents while keeping their formatting. In Word, everything goes into tracked changes."
+          },
           "version": "0.1.0",
           "api": "1",
           "defaultEnabled": true,
@@ -287,8 +299,12 @@
       "manifest": {
         "plugin": {
           "id": "jarvis.reminders",
-          "name": "Rappels",
-          "description": "Creates, lists, changes and postpones your reminders, and rings them on time.",
+          "name": {
+            "en": "Rappels"
+          },
+          "description": {
+            "en": "Creates, lists, changes and postpones your reminders, and rings them on time."
+          },
           "version": "0.1.0",
           "api": "1",
           "defaultEnabled": true,
@@ -397,8 +413,12 @@
       "manifest": {
         "plugin": {
           "id": "jarvis.mail_templates",
-          "name": "Modèles de mails",
-          "description": "Keeps your mail templates with fields to fill in, such as {first name}, and fills them for sending with your Gmail or Outlook connection.",
+          "name": {
+            "en": "Modèles de mails"
+          },
+          "description": {
+            "en": "Keeps your mail templates with fields to fill in, such as {first name}, and fills them for sending with your Gmail or Outlook connection."
+          },
           "version": "0.1.0",
           "api": "1",
           "defaultEnabled": true,
@@ -501,8 +521,12 @@
       "manifest": {
         "plugin": {
           "id": "jarvis.notes",
-          "name": "Mes notes",
-          "description": "Keeps your notes on this computer, and finds, changes and deletes them when you ask.",
+          "name": {
+            "en": "Mes notes"
+          },
+          "description": {
+            "en": "Keeps your notes on this computer, and finds, changes and deletes them when you ask."
+          },
           "version": "0.1.0",
           "api": "1",
           "defaultEnabled": true,
