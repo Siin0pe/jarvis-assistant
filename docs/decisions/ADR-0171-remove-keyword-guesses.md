@@ -1,4 +1,4 @@
-# ADR-0170: Remove keyword guesses for figures and hidden opening sentences
+# ADR-0171: Remove keyword guesses for figures and hidden opening sentences
 
 - Status: Proposed
 - Date: 2026-12-28
