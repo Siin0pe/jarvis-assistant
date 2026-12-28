@@ -4,7 +4,6 @@ use std::time::Duration;
 use jarvis_protocol::VoiceEvent;
 
 use super::{SpeechDetector, SpeechDetectorSettings, SpeechEvent};
-use crate::history::HistoryError;
 use crate::vad::{FRAME_SAMPLES, Frame, Vad};
 
 /// A model that answers from a script, one answer per frame, and records
@@ -58,19 +57,20 @@ fn run(detector: &mut SpeechDetector<Scripted>, samples: &[f32]) -> Vec<SpeechEv
 }
 
 #[test]
-fn pre_speech_longer_than_the_history_is_refused() {
-    let error = SpeechDetector::new(Scripted::default(), &settings(100, 200))
-        .expect_err("pre_speech > history");
-    assert!(matches!(error, HistoryError::InvalidSettings { .. }));
-    let error =
-        SpeechDetector::new(Scripted::default(), &settings(0, 0)).expect_err("an empty history");
-    assert!(matches!(error, HistoryError::InvalidSettings { .. }));
+fn pre_speech_is_cut_to_what_the_history_holds() {
+    let mut detector = SpeechDetector::new(Scripted::new(&[false, true]), &settings(32, 200));
+    assert_eq!(
+        run(&mut detector, &ramp(0..2 * FRAME)),
+        [SpeechEvent::Start {
+            from: FRAME,
+            detected_at: 2 * FRAME
+        }]
+    );
 }
 
 #[test]
 fn blocks_of_any_size_become_whole_frames_in_order() {
-    let mut detector =
-        SpeechDetector::new(Scripted::default(), &settings(1_000, 0)).expect("settings");
+    let mut detector = SpeechDetector::new(Scripted::default(), &settings(1_000, 0));
     let mut start = 0;
     // 100 ms blocks of a 44.1 kHz capture resampled, a one-sample block,
     // and a block of several frames.
@@ -90,8 +90,7 @@ fn blocks_of_any_size_become_whole_frames_in_order() {
 fn start_and_end_are_reported_once_at_their_frame() {
     // 3 frames of silence, 4 of speech, 2 of silence.
     let script = [false, false, false, true, true, true, true, false, false];
-    let mut detector =
-        SpeechDetector::new(Scripted::new(&script), &settings(1_000, 64)).expect("settings");
+    let mut detector = SpeechDetector::new(Scripted::new(&script), &settings(1_000, 64));
     let events = run(&mut detector, &ramp(0..9 * FRAME));
     assert_eq!(
         events,
@@ -112,8 +111,7 @@ fn start_and_end_are_reported_once_at_their_frame() {
 #[test]
 fn the_beginning_of_the_sentence_is_read_back() {
     let script = [false, false, false, false, true];
-    let mut detector =
-        SpeechDetector::new(Scripted::new(&script), &settings(500, 96)).expect("settings");
+    let mut detector = SpeechDetector::new(Scripted::new(&script), &settings(500, 96));
     let events = run(&mut detector, &ramp(0..5 * FRAME + 100));
     let [SpeechEvent::Start { from, .. }] = events[..] else {
         panic!("{events:?}");
@@ -135,8 +133,7 @@ fn pre_speech_is_kept_whatever_the_block_size() {
     // Speech noticed at the 4th frame (ends at 2,048), in the second
     // block of 1,600 samples, and still going at the 6th.
     let script = [false, false, false, true, true, true];
-    let mut detector =
-        SpeechDetector::new(Scripted::new(&script), &settings(64, 64)).expect("settings");
+    let mut detector = SpeechDetector::new(Scripted::new(&script), &settings(64, 64));
     let mut events = Vec::new();
     for block in ramp(0..3_200).chunks(1_600) {
         detector.push(block, &mut events);
@@ -152,8 +149,7 @@ fn pre_speech_is_kept_whatever_the_block_size() {
 
 #[test]
 fn a_start_never_reaches_before_the_stream() {
-    let mut detector =
-        SpeechDetector::new(Scripted::new(&[true]), &settings(1_000, 500)).expect("settings");
+    let mut detector = SpeechDetector::new(Scripted::new(&[true]), &settings(1_000, 500));
     assert_eq!(
         run(&mut detector, &ramp(0..FRAME)),
         [SpeechEvent::Start {
@@ -165,8 +161,7 @@ fn a_start_never_reaches_before_the_stream() {
 
 #[test]
 fn finish_ends_speech_in_progress_once() {
-    let mut detector =
-        SpeechDetector::new(Scripted::new(&[true]), &settings(1_000, 0)).expect("settings");
+    let mut detector = SpeechDetector::new(Scripted::new(&[true]), &settings(1_000, 0));
     run(&mut detector, &ramp(0..FRAME + 10));
     assert!(detector.is_speaking());
     assert_eq!(detector.finish(), Some(SpeechEvent::End { at: FRAME + 10 }));
@@ -178,8 +173,7 @@ fn finish_ends_speech_in_progress_once() {
 #[test]
 fn audio_after_finish_starts_from_silence_at_its_position() {
     let mut detector =
-        SpeechDetector::new(Scripted::new(&[true, false, true]), &settings(1_000, 0))
-            .expect("settings");
+        SpeechDetector::new(Scripted::new(&[true, false, true]), &settings(1_000, 0));
     run(&mut detector, &ramp(0..FRAME + 10));
     detector.finish();
     assert_eq!(detector.vad.resets, 1);
@@ -196,8 +190,7 @@ fn audio_after_finish_starts_from_silence_at_its_position() {
 
 #[test]
 fn reset_forgets_the_stream_and_the_model() {
-    let mut detector =
-        SpeechDetector::new(Scripted::new(&[true]), &settings(1_000, 0)).expect("settings");
+    let mut detector = SpeechDetector::new(Scripted::new(&[true]), &settings(1_000, 0));
     run(&mut detector, &ramp(0..FRAME + 10));
     assert_eq!(detector.reset(), Some(SpeechEvent::End { at: FRAME + 10 }));
     assert_eq!(detector.vad.resets, 1, "reset");
@@ -224,8 +217,7 @@ fn a_start_is_voice_speech_start() {
 
 #[test]
 fn resetting_a_silent_detector_forgets_the_audio_and_returns_nothing() {
-    let mut detector =
-        SpeechDetector::new(Scripted::default(), &settings(1_000, 0)).expect("settings");
+    let mut detector = SpeechDetector::new(Scripted::default(), &settings(1_000, 0));
     run(&mut detector, &ramp(0..FRAME));
     assert!(!detector.is_speaking());
     assert_eq!(detector.reset(), None);
@@ -235,6 +227,6 @@ fn resetting_a_silent_detector_forgets_the_audio_and_returns_nothing() {
 
 #[test]
 fn a_history_of_one_millisecond_is_sixteen_samples() {
-    let detector = SpeechDetector::new(Scripted::default(), &settings(1, 0)).expect("settings");
+    let detector = SpeechDetector::new(Scripted::default(), &settings(1, 0));
     assert_eq!(detector.history().capacity(), 16);
 }

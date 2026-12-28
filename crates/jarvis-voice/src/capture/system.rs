@@ -10,7 +10,20 @@ use jarvis_protocol::AudioDevice;
 
 use super::backend::{AudioBackend, InputDevice, SampleSink, StreamFormat};
 use super::error::CaptureError;
-use super::processed::processed_by_name;
+
+/// Words of the names under which the known noise suppressors offer their
+/// virtual microphone, lower case: « Microphone (NVIDIA Broadcast) »,
+/// « Microphone (NVIDIA RTX Voice) », « Microphone (Krisp Microphone) »,
+/// « Microphone (Voicemod Virtual Audio Device (WDM)) ».
+const SUPPRESSORS: [&str; 4] = ["nvidia broadcast", "rtx voice", "krisp", "voicemod"];
+
+/// Whether `name` is the virtual microphone of a known noise suppressor,
+/// which reshapes the voice before Jarvis reads it: the HUD then offers the
+/// direct microphone (`AudioDevice::processed`).
+fn processed_by_name(name: &str) -> bool {
+    let name = name.to_lowercase();
+    SUPPRESSORS.iter().any(|word| name.contains(word))
+}
 
 /// The system's microphones, through its default audio host.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
@@ -90,8 +103,7 @@ fn default_id(host: &cpal::Host) -> Option<DeviceId> {
 }
 
 /// The protocol's description of a microphone. Its name is the id when the
-/// system gives none; a known suppressor's name marks it processed, and the
-/// listening thread adds the ones whose signal shows a gate.
+/// system gives none; a known suppressor's name marks it processed.
 fn describe(device: &cpal::Device, id: &DeviceId, default_id: Option<&DeviceId>) -> AudioDevice {
     let name = device.description().map_or_else(
         |error| {
@@ -209,6 +221,21 @@ impl CpalInput {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_known_suppressors_are_found_by_their_name() {
+        for name in [
+            "Microphone (NVIDIA Broadcast)",
+            "Microphone (NVIDIA RTX Voice)",
+            "Microphone (Krisp Microphone)",
+            "Microphone (Voicemod Virtual Audio Device (WDM))",
+        ] {
+            assert!(processed_by_name(name), "{name}");
+        }
+        for name in ["Microphone (Realtek(R) Audio)", "Yeti Stereo Microphone"] {
+            assert!(!processed_by_name(name), "{name}");
+        }
+    }
 
     #[test]
     fn glitches_leave_the_stream_running() {

@@ -48,7 +48,6 @@ use tokio::sync::{mpsc, watch};
 use tokio_util::sync::CancellationToken;
 
 use crate::aec::ReferenceReader;
-use crate::capture::GatedMicrophones;
 use crate::levels::Levels;
 use crate::reading::spoken;
 use crate::tts::{Speaker, VoiceSwitch};
@@ -467,23 +466,13 @@ impl VoiceLink for VoiceServiceClient {
     /// parts reach without a listening model.
     async fn input_devices(&self) -> Vec<AudioDevice> {
         let listening = self.state.lock().listening.as_ref().map(Listening::audio);
-        // Before the listening thread opens no microphone has shown a gate.
-        let Some((audio, gated)) = listening.or_else(|| {
-            self.parts
-                .microphones()
-                .map(|audio| (audio, GatedMicrophones::default()))
-        }) else {
+        let Some(audio) = listening.or_else(|| self.parts.microphones()) else {
             return Vec::new();
         };
         // Listing asks the audio system: off the async threads.
         let listed = tokio::task::spawn_blocking(move || audio.input_devices()).await;
         match listed {
-            Ok(Ok(mut devices)) => {
-                for device in &mut devices {
-                    device.processed |= gated.contains(&device.id);
-                }
-                devices
-            }
+            Ok(Ok(devices)) => devices,
             Ok(Err(error)) => {
                 tracing::warn!(%error, "cannot list the microphones");
                 Vec::new()
