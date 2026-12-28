@@ -10,7 +10,7 @@
 id = "jarvis.reminders"
 name = "Rappels"
 description = "Creates, lists, changes and postpones your reminders, and rings them on time."
-version = "0.1.7"
+version = "0.1.8"
 api = "1"
 icon = "bell"
 defaultEnabled = true
