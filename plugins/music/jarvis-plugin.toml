@@ -8,8 +8,8 @@
 # permission (ADR-0084).
 [plugin]
 id = "jarvis.music"
-name = "Musique"
-description = "Plays, pauses, changes the song and tells what is playing, in the player already open (Spotify, a browser...)."
+name = { en = "Music", fr = "Musique" }
+description = { en = "Plays, pauses, changes the song and tells what is playing, in the player already open (Spotify, a browser...).", fr = "Lance, met en pause, change de morceau et dit ce qui joue, dans le lecteur déjà ouvert (Spotify, un navigateur...)." }
 version = "0.1.0"
 api = "1"
 defaultEnabled = true
