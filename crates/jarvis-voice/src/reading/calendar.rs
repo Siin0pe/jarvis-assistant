@@ -36,23 +36,36 @@ pub(super) const MONTHS_EN: [&str; 12] = [
     "December",
 ];
 
-/// « 13/12/2026 » in French, « 2026-12-13 » in both languages.
+/// « 13/12/2026 », « 13/12 » and « 13/12/26 » in French, « 2026-12-13 »
+/// in both languages.
 pub(super) fn date(p: &[Piece], i: usize, lang: Lang) -> Option<(String, usize)> {
-    let (first, sep, second, last) = (
-        number(p, i)?,
-        mark(p, i + 1)?,
-        number(p, i + 2)?,
-        number(p, i + 4)?,
-    );
-    if mark(p, i + 3)? != sep {
-        return None;
-    }
-    let (day, month, year_value) = match sep {
-        '-' if first.text.len() == 4 && second.text.len() == 2 && last.text.len() == 2 => {
-            (last.plain(2)?, second.plain(2)?, first.plain(4)?)
+    let (first, sep, second) = (number(p, i)?, mark(p, i + 1)?, number(p, i + 2)?);
+    let (day, month, year_value, next) = match sep {
+        '-' if first.text.len() == 4 && second.text.len() == 2 => {
+            if mark(p, i + 3) != Some(sep) {
+                return None;
+            }
+            let last = number(p, i + 4).filter(|last| last.text.len() == 2)?;
+            (
+                last.plain(2)?,
+                second.plain(2)?,
+                Some(first.plain(4)?),
+                i + 5,
+            )
         }
-        '/' if matches!(lang, Lang::Fr) && last.text.len() == 4 => {
-            (first.plain(2)?, second.plain(2)?, last.plain(4)?)
+        '/' if matches!(lang, Lang::Fr) => {
+            let (year_value, next) = if mark(p, i + 3) == Some(sep) {
+                let last = number(p, i + 4)?;
+                let value = match last.text.len() {
+                    4 => last.plain(4)?,
+                    2 => 2000 + last.plain(2)?,
+                    _ => return None,
+                };
+                (Some(value), i + 5)
+            } else {
+                (None, i + 3)
+            };
+            (first.plain(2)?, second.plain(2)?, year_value, next)
         }
         _ => return None,
     };
@@ -61,20 +74,22 @@ pub(super) fn date(p: &[Piece], i: usize, lang: Lang) -> Option<(String, usize)>
     }
     let month = usize::try_from(month).ok()?.checked_sub(1)?;
     let said = match lang {
-        Lang::Fr => format!(
-            "{} {} {}",
-            ordinal_or_cardinal_day(day),
-            MONTHS_FR.get(month)?,
-            year(year_value, lang)
-        ),
+        Lang::Fr => {
+            let mut said = format!("{} {}", ordinal_or_cardinal_day(day), MONTHS_FR.get(month)?);
+            if let Some(value) = year_value {
+                said.push(' ');
+                said.push_str(&year(value, lang));
+            }
+            said
+        }
         Lang::En => format!(
             "{} {} {}",
             MONTHS_EN.get(month)?,
             ordinal(day, lang),
-            year(year_value, lang)
+            year(year_value?, lang)
         ),
     };
-    Some((said, i + 5))
+    Some((said, next))
 }
 
 /// A French day of the month: « premier », then the cardinal.
