@@ -100,7 +100,9 @@ markdown.validateLink = (url) => /^(https?|mailto):/i.test(url);
 
 /** A word of letters and its punctuation, which no Markdown rule reads: not worth a parse. */
 const PLAIN_WORD = /^[\p{L}'’]+[.,;:!?]?$/u;
-const LETTER_OR_DIGIT = /[\p{L}\p{N}]/u;
+/** What a product's mark follows and precedes: `2*3`, `f(x)*y`. */
+const BEFORE_INSIDE_WORD = /[\p{L}\p{N})\]]$/u;
+const AFTER_INSIDE_WORD = /^[\p{L}\p{N}]/u;
 
 /** The marks a word leaves at its edge when the word that closes them is still to come. */
 const OPEN_MARKS = new Set(["*", "`"]);
@@ -109,6 +111,7 @@ const TRAILING_PUNCTUATION = new Set([".", ",", ":", ";", "!", "?", ")", "»", '
 /** Plain text of the tokens markdown-it read; no HTML tag is ever written. */
 function plainText(tokens: Token[]): string {
   let out = "";
+  const kept = new Set<Token>();
   for (const [at, token] of tokens.entries()) {
     switch (token.type) {
       case "inline":
@@ -135,13 +138,22 @@ function plainText(tokens: Token[]): string {
       case "blockquote_open":
         out += token.markup;
         break;
-      // Underscores are a file's name (`__init__.py`), and marks between two
-      // letters or digits are a product (`2*3*4`): they stay.
+      // Underscores are a file's name (`__init__.py`), and a pair of marks that
+      // both stand inside a word is a product (`2*3*4`): they stay. A pair with
+      // one mark at an edge is emphasis (`**API**s`).
       case "em_open":
+      case "strong_open": {
+        const end = tokens.findIndex((t, i) => i > at && t.level === token.level && t.nesting === -1);
+        const close = tokens[end];
+        if (close && (token.markup.startsWith("_") || (insideWord(tokens, at) && insideWord(tokens, end)))) {
+          kept.add(close);
+          out += token.markup;
+        }
+        break;
+      }
       case "em_close":
-      case "strong_open":
       case "strong_close":
-        if (token.markup.startsWith("_") || insideWord(out, tokens.slice(at + 1))) out += token.markup;
+        if (kept.has(token)) out += token.markup;
         break;
       default:
         break;
@@ -150,10 +162,11 @@ function plainText(tokens: Token[]): string {
   return out;
 }
 
-/** Whether a mark stands between two letters or digits, `before` it and in the tokens `after` it. */
-function insideWord(before: string, after: Token[]): boolean {
-  const next = after.find((token) => token.content !== "")?.content;
-  return LETTER_OR_DIGIT.test(before.slice(-1)) && LETTER_OR_DIGIT.test(next?.charAt(0) ?? "");
+/** Whether the mark at `at` stands inside a word, read from the text around it. */
+function insideWord(tokens: Token[], at: number): boolean {
+  const before = tokens.slice(0, at).reverse().find((token) => token.content !== "")?.content;
+  const after = tokens.slice(at + 1).find((token) => token.content !== "")?.content;
+  return BEFORE_INSIDE_WORD.test(before ?? "") && AFTER_INSIDE_WORD.test(after ?? "");
 }
 
 /** Drops the emphasis or code marks a word leaves unclosed at its edges, before trailing punctuation too. */
@@ -175,7 +188,7 @@ function trimOpenMarks(text: string): string {
  * span of several words stays as written too: each word is read alone. HTML
  * stays text, never markup. A word arrives alone, so marks the next word
  * closes are trimmed at its edges (`**un`, `essai**.` show `un`, `essai.`).
- * The voice drops the same marks in the core (`SpeechFilter`).
+ * The voice strips marks in its own way, in the core (`SpeechFilter`).
  */
 export function shownWord(text: string): string {
   if (PLAIN_WORD.test(text)) return text;

@@ -88,7 +88,7 @@ describe("a word is shown without the model's Markdown marks (JAR-317)", () => {
   });
 
   it("keeps the characters of a comparison, a number, a path, a product and code", () => {
-    for (const word of [">", ">5", ">=", "007.", "08)", "__init__.py", "C:\\Users\\a\\.ssh", "[a]:b", "2*3*4", "x**2+y**2", "handlers[name](event)", "&amp;"]) {
+    for (const word of [">", ">5", ">=", "007.", "08)", "__init__.py", "C:\\Users\\a\\.ssh", "[a]:b", "2*3*4", "x**2+y**2", "f(x)*y*z", "handlers[name](event)", "&amp;"]) {
       expect(shownWord(word)).toBe(word);
     }
   });
@@ -105,6 +105,7 @@ describe("a word is shown without the model's Markdown marks (JAR-317)", () => {
     expect(shownText("**un")).toBe("un");
     expect(shownText("essai**.")).toBe("essai.");
     expect(shownText("de l'**eau** (**froide**)")).toBe("de l'eau (froide)");
+    expect(shownText("les **API**s du **1**er")).toBe("les APIs du 1er");
   });
 });
 
