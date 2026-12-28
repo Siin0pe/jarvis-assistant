@@ -35,6 +35,6 @@ pub fn show_start_failure(error: &anyhow::Error) {
 pub fn show_start_failure(_error: &anyhow::Error) {}
 
 /// The language Windows shows its own interface in.
-pub(super) fn system_language() -> Lang {
-    sys_locale::get_locale().map_or(Lang::En, |locale| super::locale_language(&locale))
+pub(super) fn system_locale() -> Option<Lang> {
+    sys_locale::get_locale().map(|locale| super::locale_language(&locale))
 }

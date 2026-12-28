@@ -174,7 +174,7 @@ impl Jarvis {
         let custom_model = config.custom_model.clone();
         let previous_models_folder = config.previous_models_folder.clone();
         let recorded = connections::recorded(&config);
-        let (settings, saved_profiles) = config.into_parts();
+        let (mut settings, saved_profiles) = config.into_parts();
         // A choice written in the file; a first start seeds the catalogue
         // without writing one, so the journey still records the user's
         // (ADR-0072).
@@ -206,14 +206,20 @@ impl Jarvis {
             )
             .context("model server")?,
         );
+        // One store for every record in `config.toml`: they are made one at
+        // a time.
+        let store = Arc::new(config_store(&config_file));
+        config::preselect_language(
+            &mut settings,
+            &config_file,
+            crate::start_failure::system_locale(),
+            &*store,
+        );
         // `status` reads the recorded theme before any `theme.select`, and
         // notices written before any `settings.changed` use the recorded language.
         let bus = EventBus::with_theme_and_language(theme, settings.language);
         let catalogues =
             Arc::new(i18n::catalogues().context("texts: the shell's catalogues cannot be read")?);
-        // One store for every record in `config.toml`: they are made one at
-        // a time.
-        let store = Arc::new(config_store(&config_file));
         let exe_dir = exe_dir()?;
         let installation = permissions::installation_folders(&exe_dir, plugins);
         let mut forbidden = vec![data.root().to_path_buf()];

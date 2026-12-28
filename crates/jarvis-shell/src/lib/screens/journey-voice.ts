@@ -4,12 +4,12 @@
 // Pure: the step only renders these (ADR-0005).
 
 import type { CoreSettings } from "../protocol/CoreSettings";
-import type { Lang } from "../protocol/Lang";
 import type { VoiceInfo } from "../protocol/VoiceInfo";
 import { voiceInUse } from "../settings/voice";
 
-/** The languages the journey offers: French and English (EF-03). */
+/** The languages the journey offers, from the protocol's single declaration (ADR-0175). */
 export { LANGUAGES } from "../i18n";
+export { settingsForLanguage } from "../settings/language";
 
 /** One row of the voice list: a voice of `voice.list`, by its manifest name. */
 export type VoiceChoice = Pick<VoiceInfo, "id" | "name" | "installed">;
@@ -47,11 +47,6 @@ export function voiceChoices(
 /** Whether `voice` may be chosen: its model is downloaded. */
 export function mayChoose(voice: VoiceChoice): boolean {
   return voice.installed;
-}
-
-/** The settings with `lang` chosen; the voices of the other languages stay. */
-export function settingsForLanguage(settings: CoreSettings, lang: Lang): CoreSettings {
-  return { ...settings, language: lang };
 }
 
 /** The settings with `id` as the voice of the settings' language. */

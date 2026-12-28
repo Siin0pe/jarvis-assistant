@@ -5,9 +5,11 @@
 import { flushSync, mount, unmount } from "svelte";
 import { describe, expect, it } from "vitest";
 import type { Send } from "../bridge/send";
+import { LANGUAGES } from "../i18n";
 import type { Command } from "../protocol/Command";
 import type { CommandError } from "../protocol/CommandError";
 import type { CommandOutcome } from "../protocol/CommandOutcome";
+import type { CoreSettings } from "../protocol/CoreSettings";
 import type { InstallPhase } from "../protocol/InstallPhase";
 import type { MachineState } from "../protocol/MachineState";
 import type { ModelInstall } from "../protocol/ModelInstall";
@@ -204,6 +206,80 @@ describe("the journey's frame", () => {
 
     expect(root.textContent).toContain("Jarvis répond à ta voix et agit pour toi.");
     expect(root.querySelector(".lead")).toBeNull();
+  });
+
+  /** A core that keeps the settings it accepts, for the language choice. */
+  function settingsCore(
+    start: CoreSettings = settings({ revision: 4 }),
+    refusal?: CommandOutcome,
+  ): { send: Send; sent: Command[]; held: () => CoreSettings } {
+    const sent: Command[] = [];
+    let held = start;
+    const send: Send = async (command) => {
+      sent.push(command);
+      if (command.type === "settings.get") return { status: "settings", settings: held };
+      if (command.type === "settings.update") {
+        if (refusal !== undefined) return refusal;
+        held = { ...command.settings, revision: held.revision + 1 };
+        return { status: "accepted" };
+      }
+      return { status: "accepted" };
+    };
+    return { send, sent, held: () => held };
+  }
+
+  it("offers the language on the first screen and the welcome step, from Lang's list", async () => {
+    const current = settings({ revision: 4 });
+    for (const step of ["folder", "welcome"] as const) {
+      const { send } = settingsCore(current);
+      const root = render(Journey, { journey: journey(step), settings: current, send });
+      const buttons = [...root.querySelectorAll<HTMLButtonElement>(".language")];
+      expect(buttons.map((one) => one.textContent?.trim())).toEqual(
+        LANGUAGES.map((language) => texts.languages.name(language)),
+      );
+      expect(buttons.filter((one) => one.getAttribute("aria-pressed") === "true").map((one) => one.textContent?.trim())).toEqual([
+        texts.languages.name(current.language),
+      ]);
+    }
+  });
+
+  it("sends the language chosen on the first screen, applied at once", async () => {
+    const current = settings({ revision: 4 });
+    const { send, sent, held } = settingsCore(current);
+    const chosen = LANGUAGES.find((language) => language !== current.language);
+    if (chosen === undefined) throw new Error("only one language");
+    const root = render(Journey, { journey: journey("folder"), settings: current, send });
+
+    button(root, texts.languages.name(chosen)).click();
+    await settled();
+
+    expect(sent).toContainEqual({
+      type: "settings.update",
+      settings: { ...current, language: chosen },
+    });
+    expect(held().language).toBe(chosen);
+    expect(
+      [...root.querySelectorAll<HTMLButtonElement>('.language[aria-pressed="true"]')].map((one) => one.textContent?.trim()),
+    ).toEqual([texts.languages.name(chosen)]);
+  });
+
+  it("keeps the language and says why when the first screen's choice is refused", async () => {
+    const current = settings({ revision: 4 });
+    const { send } = settingsCore(current, {
+      status: "rejected",
+      error: { code: "invalid_argument", reason: "x" },
+    });
+    const chosen = LANGUAGES.find((language) => language !== current.language);
+    if (chosen === undefined) throw new Error("only one language");
+    const root = render(Journey, { journey: journey("folder"), settings: current, send });
+
+    button(root, texts.languages.name(chosen)).click();
+    await settled();
+
+    expect(find(root, '[role="alert"]').textContent).toBe(texts.voice.refused.other);
+    expect(
+      [...root.querySelectorAll<HTMLButtonElement>('.language[aria-pressed="true"]')].map((one) => one.textContent?.trim()),
+    ).toEqual([texts.languages.name(current.language)]);
   });
 
   it("mounts the folder step inside the frame, on the core's folder", () => {

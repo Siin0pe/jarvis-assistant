@@ -27,6 +27,11 @@ export const settings = {
     get updates() { return msg("settings-settings-updates"); },
     get privacy() { return msg("settings-settings-privacy"); },
   } satisfies Record<SettingsSection, string>,
+  /** « Langue »: the language of the HUD and of the answers. */
+  language: {
+    get title() { return msg("settings-language-title"); },
+    get unknown() { return msg("settings-language-unknown"); },
+  },
   /** « Mises à jour »: the version that runs, what the core reports of the update, and the one option. */
   updates: {
     get title() { return msg("settings-updates-title"); },
