@@ -160,7 +160,8 @@ impl Installer {
     /// bytes received kept.
     /// A token already cancelled stops the call before it hashes, records or
     /// creates anything; one that fires between two files stops before the
-    /// next one. An archive already downloaded is unpacked first.
+    /// next one. An archive already downloaded is hashed, then unpacked: a
+    /// cancel during the hash stops before the unpacking.
     ///
     /// Each file checked is recorded (`.<name>.sha256`), for [`installed`](crate::installed()).
     ///

@@ -384,7 +384,21 @@ async fn remove(path: &Path) -> Result<()> {
 mod tests {
     use reqwest::header::HeaderValue;
 
-    use super::{CONTENT_RANGE, HeaderMap, resumes_at};
+    use super::{CONTENT_RANGE, CancellationToken, HeaderMap, PartialFile, resumes_at};
+
+    #[tokio::test]
+    async fn a_cancel_while_the_partial_file_is_hashed_keeps_its_bytes() {
+        let temp = tempfile::tempdir().unwrap();
+        let part = temp.path().join("m.part");
+        std::fs::write(&part, b"abc").unwrap();
+        let cancel = CancellationToken::new();
+        cancel.cancel();
+
+        let opened = PartialFile::open(&part, 10, &cancel).await.unwrap();
+
+        assert!(opened.is_none());
+        assert_eq!(std::fs::read(&part).unwrap(), b"abc");
+    }
 
     fn headers(range: Option<&'static str>) -> HeaderMap {
         let mut headers = HeaderMap::new();
