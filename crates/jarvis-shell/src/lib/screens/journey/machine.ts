@@ -94,10 +94,10 @@ export function machineView(machine: MachineState | null): MachineView | null {
   if (processor !== null) {
     const figures: MachineFigure[] = [];
     if (processor.cores !== null) {
-      figures.push({ value: whole.format(processor.cores), unit: words.units.cores(processor.cores) });
+      figures.push({ value: whole().format(processor.cores), unit: words.units.cores(processor.cores) });
     }
     if (processor.threads !== null) {
-      figures.push({ value: whole.format(processor.threads), unit: words.units.threads(processor.threads) });
+      figures.push({ value: whole().format(processor.threads), unit: words.units.threads(processor.threads) });
     }
     const name = processor.name === null ? null : processorName(processor.name);
     if (name !== null || figures.length > 0) {
