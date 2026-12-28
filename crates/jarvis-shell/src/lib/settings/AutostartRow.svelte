@@ -18,23 +18,23 @@
   let enabled: boolean | null = $state(null);
   /** What the last reading gave: a switch, or why there is none. */
   let read = $state<"loading" | "ready" | "failed" | "unavailable">("loading");
-  let problem: string | null = $state(null);
-  let note: string | null = $state(null);
+  /** Which message says what went wrong: its words follow the language. */
+  let failure = $state<"loadFailed" | "kept" | "unreachable" | "changeFailed" | null>(null);
+  const problem = $derived(failure === null ? null : texts.autostart[failure]);
+  const note = $derived(read === "unavailable" ? texts.autostart.unavailable : null);
   let busy = $state(false);
 
   async function load(): Promise<void> {
     read = "loading";
-    problem = null;
-    note = null;
+    failure = null;
     const answer = await askAutostart(send, { type: "autostart.get" });
     if (answer.kind === "ready") {
       enabled = answer.autostart.enabled;
       read = "ready";
     } else if (answer.kind === "unavailable") {
-      note = texts.autostart.unavailable;
       read = "unavailable";
     } else {
-      problem = texts.autostart.loadFailed;
+      failure = "loadFailed";
       read = "failed";
     }
   }
@@ -42,14 +42,14 @@
   async function set(on: boolean): Promise<void> {
     if (busy) return;
     busy = true;
-    problem = null;
+    failure = null;
     const answer = await askAutostart(send, { type: "autostart.set", enabled: on });
     if (answer.kind === "ready") {
       enabled = answer.autostart.enabled;
       read = "ready";
-      if (enabled !== on) problem = texts.autostart.kept;
+      if (enabled !== on) failure = "kept";
     } else {
-      problem = answer.kind === "unreachable" ? texts.autostart.unreachable : texts.autostart.changeFailed;
+      failure = answer.kind === "unreachable" ? "unreachable" : "changeFailed";
       // A change may have partly applied: the switch follows the system.
       const now = await askAutostart(send, { type: "autostart.get" });
       if (now.kind === "ready") {

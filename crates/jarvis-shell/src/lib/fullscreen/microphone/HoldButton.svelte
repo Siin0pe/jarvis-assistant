@@ -8,7 +8,7 @@
   import Button from "../../ui/Button.svelte";
   import type { Hold } from "./hold";
 
-  let { hold, label = texts.microphone.hold }: { hold: Hold; label?: string } = $props();
+  let { hold, label }: { hold: Hold; label?: string } = $props();
 
   let lasted = false;
   let timer: ReturnType<typeof setTimeout> | null = null;
@@ -66,7 +66,7 @@
     onblur={hold.release}
     {onclick}
   >
-    {label}
+    {label ?? texts.microphone.hold}
   </Button>
   <span class="visually-hidden" role="status">{hint}</span>
 </span>

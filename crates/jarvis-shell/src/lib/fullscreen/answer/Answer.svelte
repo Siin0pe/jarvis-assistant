@@ -201,9 +201,9 @@
           tabindex={requestBelow || requestScrolled ? 0 : -1}
         >
           {#if partial !== ""}
-            <p class="partial">« {partial}… »</p>
+            <p class="partial">{texts.quoted(`${partial}…`)}</p>
           {:else if request !== null}
-            <p>« {request} »</p>
+            <p>{texts.quoted(request)}</p>
           {/if}
         </div>
       </div>

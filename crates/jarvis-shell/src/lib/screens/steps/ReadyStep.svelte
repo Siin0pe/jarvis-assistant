@@ -72,7 +72,7 @@
 
   <div class="example">
     <p class="note">{texts.journey.ready.exampleLabel}</p>
-    <p class="sentence">« {texts.journey.ready.example} »</p>
+    <p class="sentence">{texts.quoted(texts.journey.ready.example)}</p>
   </div>
 
   {#if wakeSkipped}

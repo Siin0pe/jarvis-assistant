@@ -1,6 +1,7 @@
 // The note a plugin picks for each popup (ADR-0067), and the settings'
 // « Confidentialité » page.
 
+import { msg } from "../language.svelte";
 import type { PrivacyNote } from "../protocol/PrivacyNote";
 
 /**
@@ -18,12 +19,12 @@ export const PRIVACY: Record<PrivacyNote, string | null> = {
 
 /** The settings' « Confidentialité » page: where to erase, and the folders to open. */
 export const privacyTexts = {
-  eraseTitle: "Effacer",
-  memories: "Souvenirs",
-  conversations: "Historique",
-  foldersTitle: "Dossiers",
-  dataFolder: "Données",
-  logs: "Journaux",
-  open: "Ouvrir",
-  openFailed: "Jarvis n'a pas pu ouvrir le dossier.",
+  get eraseTitle() { return msg("privacy-eraseTitle"); },
+  get memories() { return msg("privacy-memories"); },
+  get conversations() { return msg("privacy-conversations"); },
+  get foldersTitle() { return msg("privacy-foldersTitle"); },
+  get dataFolder() { return msg("privacy-dataFolder"); },
+  get logs() { return msg("privacy-logs"); },
+  get open() { return msg("privacy-open"); },
+  get openFailed() { return msg("privacy-openFailed"); },
 } as const;

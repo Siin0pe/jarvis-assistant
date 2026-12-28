@@ -6,6 +6,7 @@
 import type { CatalogueId } from "../protocol/CatalogueId";
 import type { ConnectionCard } from "../protocol/ConnectionCard";
 import type { PermissionRequest } from "../protocol/PermissionRequest";
+import { texts } from "../texts";
 import type { PlannedCall } from "../protocol/PlannedCall";
 import type { UserDecision } from "../protocol/UserDecision";
 
@@ -16,7 +17,7 @@ export function askedCalls(request: PermissionRequest): PlannedCall[] {
 
 /** The sources of text from outside, each by its label in quotes: « Lire un mail », « Lire un fichier ». */
 export function quoted(sources: string[]): string {
-  return sources.map((source) => `« ${source} »`).join(", ");
+  return sources.map(texts.quoted).join(", ");
 }
 
 /** The question for one call: its summary as the tool writes it. */

@@ -4,7 +4,8 @@
 
 import type { CommandError } from "../protocol/CommandError";
 import type { UpdateState } from "../protocol/UpdateState";
-import { LOCALE, texts } from "../texts";
+import { dateFormat, numberFormat } from "../language.svelte";
+import { texts } from "../texts";
 
 /** The project's releases, where « Voir toutes les versions » goes. */
 export const RELEASES_URL = "https://github.com/Siin0pe/jarvis-assistant/releases";
@@ -12,15 +13,15 @@ export const RELEASES_URL = "https://github.com/Siin0pe/jarvis-assistant/release
 /** The downloading phase of an update. */
 type Downloading = Extract<UpdateState, { phase: "downloading" }>;
 
-const sizes = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
-const checkedAt = new Intl.DateTimeFormat(LOCALE, { dateStyle: "long", timeStyle: "short" });
+const sizes = numberFormat({ maximumFractionDigits: 1 });
+const checkedAt = dateFormat({ dateStyle: "long", timeStyle: "short" });
 
 /** « 84 Mo »: a number of bytes as the mockup writes a package's size. */
 export function sizeText(bytes: number): string {
-  if (bytes >= 1_000_000_000) return `${sizes.format(bytes / 1_000_000_000)} Go`;
-  if (bytes >= 1_000_000) return `${sizes.format(bytes / 1_000_000)} Mo`;
-  if (bytes >= 1_000) return `${sizes.format(bytes / 1_000)} ko`;
-  return `${sizes.format(bytes)} o`;
+  if (bytes >= 1_000_000_000) return texts.updates.size.gigabytes(sizes().format(bytes / 1_000_000_000));
+  if (bytes >= 1_000_000) return texts.updates.size.megabytes(sizes().format(bytes / 1_000_000));
+  if (bytes >= 1_000) return texts.updates.size.kilobytes(sizes().format(bytes / 1_000));
+  return texts.updates.size.bytes(sizes().format(bytes));
 }
 
 /** The bar and the words of a download, `value` unknown when its size is. */
@@ -77,7 +78,7 @@ export function noteBlocks(markdown: string): NoteBlock[] {
 
 /** The time of the last check, as the language writes a date. */
 export function checkedAtText(ms: number): string {
-  return checkedAt.format(new Date(ms));
+  return checkedAt().format(new Date(ms));
 }
 
 /** Why `update.check` or `update.install` was refused, for the user. */
