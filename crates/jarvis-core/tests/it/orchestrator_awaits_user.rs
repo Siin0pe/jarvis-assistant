@@ -113,7 +113,7 @@ async fn the_wait_is_shown_never_said_and_closed_by_the_calls_result() {
             receipt: None,
             awaits: None,
             answer: None,
-            names: std::collections::BTreeMap::new(),
+            names: None,
         },
         duration: None,
     });

@@ -124,7 +124,7 @@ async fn the_typed_names_of_a_result_name_the_next_card_and_leave_the_event() {
         .collect();
     assert_eq!(results.len(), 2);
     for result in results {
-        assert!(result.names.is_empty());
+        assert!(result.names.is_none());
         let wire = serde_json::to_value(result).unwrap();
         assert!(!wire.as_object().unwrap().contains_key("names"), "{wire}");
         assert!(!wire.to_string().contains("Nom typé"), "{wire}");

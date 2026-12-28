@@ -162,7 +162,7 @@ impl McpSession for FakeSession {
             receipt: None,
             awaits: None,
             answer: None,
-            names: std::collections::BTreeMap::new(),
+            names: None,
         }
     }
 

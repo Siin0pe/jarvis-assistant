@@ -334,8 +334,10 @@ impl<'a> PlanState<'a> {
     ) -> Result<(), Stop> {
         // The result leaves the core without its names: the cards and receipts
         // read them, the HUD and the history do not (ADR-0112).
-        for (id, name) in std::mem::take(&mut result.names) {
-            self.seen.names.record(&call.plugin_id, id, name);
+        if let Some(names) = result.names.take() {
+            for (id, name) in names {
+                self.seen.names.record(&call.plugin_id, id, name);
+            }
         }
         let name = ctx.named.get(&call.id);
         let name = name.or_else(|| ctx.plugins_off.get(&call.id));

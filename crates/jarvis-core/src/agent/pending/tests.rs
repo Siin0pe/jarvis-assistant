@@ -53,7 +53,7 @@ fn turn(plugin: &str, tool: &str, outcome: ToolOutcome, awaits: Option<Awaits>) 
             awaits,
             receipt: None,
             answer: None,
-            names: std::collections::BTreeMap::new(),
+            names: None,
         }],
         latency: None,
         started_at_ms: Timestamp::new(0),

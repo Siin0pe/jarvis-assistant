@@ -268,8 +268,9 @@ pub struct ToolResult {
     /// Names of the objects a successful result lists, by identifier
     /// (`_meta["jarvis/names"]`, ADR-0112). The core keeps them for the turn
     /// and empties them before publishing the result.
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub names: BTreeMap<String, String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub names: Option<BTreeMap<String, String>>,
 }
 
 /// A question a plugin asked through the model, whose answer goes back
@@ -583,13 +584,16 @@ mod tests {
             receipt: None,
             awaits: None,
             answer: None,
-            names: BTreeMap::from([("r1".to_owned(), "Rendez-vous".to_owned())]),
+            names: Some(BTreeMap::from([(
+                "r1".to_owned(),
+                "Rendez-vous".to_owned(),
+            )])),
         };
         let wire = serde_json::to_value(&named).unwrap();
         assert_eq!(wire["names"], serde_json::json!({ "r1": "Rendez-vous" }));
         assert_eq!(serde_json::from_value::<ToolResult>(wire).unwrap(), named);
         let empty = ToolResult {
-            names: BTreeMap::new(),
+            names: None,
             ..named
         };
         assert!(

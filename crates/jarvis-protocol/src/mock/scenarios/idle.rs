@@ -191,7 +191,7 @@ pub fn reminder_notice() -> Vec<EventEnvelope> {
                     receipt: None,
                     awaits: None,
                     answer: None,
-                    names: std::collections::BTreeMap::new(),
+                    names: None,
                 },
                 duration_ms: None,
             },

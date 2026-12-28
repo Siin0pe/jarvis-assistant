@@ -120,7 +120,7 @@ pub(crate) fn tool_result(call_id: &ToolCallId, result: CallToolResult) -> ToolR
     let mut meta = result.meta.filter(|_| outcome == ToolOutcome::Done);
     let awaits = meta.as_mut().and_then(awaited);
     let answer = meta.as_mut().and_then(answer);
-    let names = meta.as_mut().map_or_else(BTreeMap::new, names);
+    let names = meta.as_mut().and_then(names);
     ToolResult {
         call_id: call_id.clone(),
         content,
@@ -161,18 +161,18 @@ fn answer(meta: &mut MetaObject) -> Option<Localized> {
 
 /// The names of the objects the result lists, from its `_meta`, cleaned and
 /// without those that are invisible.
-fn names(meta: &mut MetaObject) -> BTreeMap<String, String> {
-    let Some(value) = meta.0.remove(MCP_META_NAMES) else {
-        return BTreeMap::new();
-    };
+fn names(meta: &mut MetaObject) -> Option<BTreeMap<String, String>> {
+    let value = meta.0.remove(MCP_META_NAMES)?;
     let Ok(raw) = serde_json::from_value::<BTreeMap<String, String>>(value) else {
         // Never the value: a plugin's names may hold the user's content.
         tracing::warn!("a result's jarvis/names is not one Jarvis takes");
-        return BTreeMap::new();
+        return None;
     };
-    raw.into_iter()
+    let names: BTreeMap<String, String> = raw
+        .into_iter()
         .filter_map(|(id, name)| crate::name::cleaned(&name).map(|name| (id, name)))
-        .collect()
+        .collect();
+    (!names.is_empty()).then_some(names)
 }
 
 /// An error result with `text`, for the model.
@@ -185,7 +185,7 @@ pub(crate) fn error_result(call_id: &ToolCallId, text: impl Into<String>) -> Too
         receipt: None,
         awaits: None,
         answer: None,
-        names: BTreeMap::new(),
+        names: None,
     }
 }
 
@@ -360,18 +360,19 @@ mod tests {
         );
         assert_eq!(
             names,
-            BTreeMap::from([
+            Some(BTreeMap::from([
                 ("r1".to_owned(), "Frais 2026".to_owned()),
                 ("r3".to_owned(), "Rendez-vous".to_owned()),
-            ])
+            ]))
         );
-        assert!(read(json!({ "r1": "Rendez-vous" }), true).is_empty());
+        assert!(read(json!({ "r2": "\u{200b}" }), false).is_none());
+        assert!(read(json!({ "r1": "Rendez-vous" }), true).is_none());
         for bad in [
             json!(["r1", "Rendez-vous"]),
             json!("Rendez-vous"),
             json!({ "r1": 42 }),
         ] {
-            assert!(read(bad, false).is_empty());
+            assert!(read(bad, false).is_none());
         }
     }
 

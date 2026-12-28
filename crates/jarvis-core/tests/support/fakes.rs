@@ -195,7 +195,7 @@ impl ToolExecutor for FakeTools {
                 receipt: None,
                 awaits: None,
                 answer: None,
-                names: BTreeMap::new(),
+                names: None,
             },
             Behavior::Named(content, names) => ToolResult {
                 call_id: call.id.clone(),
@@ -205,7 +205,7 @@ impl ToolExecutor for FakeTools {
                 receipt: None,
                 awaits: None,
                 answer: None,
-                names,
+                names: Some(names),
             },
             Behavior::Takes(duration, content) => {
                 tokio::time::sleep(duration).await;
@@ -217,7 +217,7 @@ impl ToolExecutor for FakeTools {
                     receipt: None,
                     awaits: None,
                     answer: None,
-                    names: BTreeMap::new(),
+                    names: None,
                 }
             }
             Behavior::Asks(awaits) => ToolResult {
@@ -230,7 +230,7 @@ impl ToolExecutor for FakeTools {
                 awaits: Some(awaits),
                 receipt: None,
                 answer: None,
-                names: BTreeMap::new(),
+                names: None,
             },
             Behavior::Writes(answer) => ToolResult {
                 call_id: call.id.clone(),
@@ -242,7 +242,7 @@ impl ToolExecutor for FakeTools {
                 awaits: None,
                 answer: Some(answer),
                 receipt: None,
-                names: BTreeMap::new(),
+                names: None,
             },
             Behavior::Fails(message) => ToolResult {
                 call_id: call.id.clone(),
@@ -252,7 +252,7 @@ impl ToolExecutor for FakeTools {
                 receipt: None,
                 awaits: None,
                 answer: None,
-                names: BTreeMap::new(),
+                names: None,
             },
             Behavior::Hangs => std::future::pending().await,
         }

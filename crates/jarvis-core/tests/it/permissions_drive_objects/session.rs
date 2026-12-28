@@ -142,7 +142,7 @@ impl McpSession for DriveSession {
             receipt: None,
             awaits: None,
             answer: None,
-            names: std::collections::BTreeMap::new(),
+            names: None,
         }
     }
 

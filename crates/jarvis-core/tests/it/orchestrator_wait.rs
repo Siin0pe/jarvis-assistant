@@ -152,7 +152,7 @@ fn tool_result(id: &str) -> EngineEvent {
             awaits: None,
             answer: None,
             receipt: None,
-            names: std::collections::BTreeMap::new(),
+            names: None,
         },
         duration: None,
     }

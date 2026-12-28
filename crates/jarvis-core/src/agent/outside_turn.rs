@@ -47,6 +47,6 @@ pub(super) async fn run(parts: &Parts, action: &RequestedAction, lang: Lang) -> 
         ),
     };
     // No turn or permission card reads them, and the HUD holds none.
-    result.names.clear();
+    result.names = None;
     Some(result)
 }

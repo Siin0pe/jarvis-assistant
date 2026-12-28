@@ -154,7 +154,7 @@ async fn a_read_the_gate_lets_run_unseen_runs_outside_any_turn() {
             text: "- r1: « Appeler Paul »".to_owned()
         }]
     );
-    assert!(result.names.is_empty());
+    assert!(result.names.is_none());
     assert_eq!(tools.called(), ["reminders.list"]);
     assert_eq!(gate.plans(), Vec::<Vec<String>>::new());
     assert!(model.requests().is_empty(), "the model was asked");

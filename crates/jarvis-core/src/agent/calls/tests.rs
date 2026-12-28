@@ -96,7 +96,7 @@ fn writes_results_for_the_model() {
         receipt: None,
         awaits: None,
         answer: None,
-        names: std::collections::BTreeMap::new(),
+        names: None,
     };
     assert_eq!(result_text(&with_image), "capture\n(image attached below)");
 }

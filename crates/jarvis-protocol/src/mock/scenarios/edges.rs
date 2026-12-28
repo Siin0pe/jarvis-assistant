@@ -142,7 +142,7 @@ pub fn web_search() -> Vec<EventEnvelope> {
                     receipt: None,
                     awaits: None,
                     answer: None,
-                    names: std::collections::BTreeMap::new(),
+                    names: None,
                 },
                 duration_ms: None,
             },

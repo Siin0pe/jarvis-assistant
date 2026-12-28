@@ -107,7 +107,7 @@ pub fn demo_store() -> Result<MockSessionStore, StoreError> {
                     .then(|| format!("Fait : {}", call.summary.as_deref().unwrap_or_default())),
                 awaits: None,
                 answer: None,
-                names: std::collections::BTreeMap::new(),
+                names: None,
             })
             .collect();
         let turn = Turn {
