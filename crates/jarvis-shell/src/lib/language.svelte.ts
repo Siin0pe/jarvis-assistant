@@ -15,6 +15,11 @@ export function setLanguage(language: Lang | null | undefined): void {
   document.documentElement.lang = current;
 }
 
+/** The language the HUD shows. */
+export function language(): Lang {
+  return current;
+}
+
 /** The message `id` of the catalogues, in the current language. */
 export function msg(id: string, args?: MessageArgs): string {
   return hudCatalogues.format(current, id, args);
