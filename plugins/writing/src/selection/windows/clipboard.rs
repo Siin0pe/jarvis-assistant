@@ -119,7 +119,7 @@ const fn is_copyable(format: u32) -> bool {
 }
 
 /// Why a format of the user's clipboard was not copied.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Skip {
     Unreadable,
     TooLarge(usize),
@@ -135,7 +135,7 @@ fn save_open() -> Vec<Saved> {
             let mut bytes = Vec::with_capacity(size);
             raw::get_vec(format, &mut bytes).ok().map(|_read| bytes)
         },
-        |format, skipped| note_skipped(format, skipped),
+        note_skipped,
     )
 }
 
@@ -173,7 +173,7 @@ fn note_skipped(format: u32, skipped: Skip) {
     match skipped {
         Skip::Unreadable => note(&format!("clipboard format {format} could not be read")),
         Skip::TooLarge(size) => note(&format!(
-            "clipboard format {format} was not saved: {size} bytes is over the {MAX_SAVED} byte limit"
+            "clipboard format {format} was not saved: {size} bytes would take the copy past the {MAX_SAVED} byte limit"
         )),
     }
 }
@@ -261,10 +261,11 @@ fn clipboard(error: ErrorCode) -> WritingError {
     WritingError::Clipboard(error.to_string())
 }
 
-/// Says on stderr why the clipboard could not be put back, without any text.
+/// Says on stderr why a format was left out or the clipboard could not be put
+/// back, without any text.
 #[expect(
     clippy::print_stderr,
-    reason = "a server on stdio has only its error output to say why it could not put the clipboard back"
+    reason = "a server on stdio has only its error output to say why a format was left out or the clipboard could not be put back"
 )]
 fn note(message: &str) {
     eprintln!("jarvis-writing: {message}");
@@ -313,7 +314,7 @@ mod tests {
         let saved = keep_formats(
             [1, 2, 3],
             |format| sizes[format as usize - 1],
-            |format, _size| (format == 2).then(|| vec![2_u8]),
+            |format, _size| (format == 2).then_some(vec![2_u8]),
             |format, skipped_reason| skipped.push((format, skipped_reason)),
         );
         assert_eq!(saved.len(), 1);
