@@ -19,10 +19,11 @@ pub enum StudyError {
         /// The system's reason.
         source: std::io::Error,
     },
-    /// The plugin's own file could not be written.
+    /// The plugin's own file, or an exercises' correction, could not be
+    /// written.
     #[error("{path:?} could not be written: {source}")]
     Save {
-        /// The plugin's file or folder.
+        /// The file or folder that was not written.
         path: String,
         /// The system's reason.
         source: std::io::Error,

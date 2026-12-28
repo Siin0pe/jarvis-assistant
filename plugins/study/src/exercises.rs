@@ -244,6 +244,7 @@ impl ExerciseArgs {
 /// the path does not suit the format, [`StudyError::Cancelled`] when the call
 /// is cancelled before the first file is written,
 /// [`StudyError::CorrectionExists`] when the correction's path is taken,
+/// [`StudyError::Save`] when the correction cannot be written,
 /// [`StudyError::Partial`] when the exercises cannot be written and the new
 /// correction cannot be removed, and the errors of [`output::write`].
 pub(crate) fn write(

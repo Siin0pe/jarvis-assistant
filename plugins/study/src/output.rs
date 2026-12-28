@@ -64,6 +64,7 @@ pub(crate) fn write_new(path: &str, format: Format, document: &Document) -> Resu
     // The staging folder is gone once this returns: the error names `path`.
     write(staged_text, format, document).map_err(|error| match error {
         StudyError::Io { source, .. } => save(source),
+        StudyError::Source { reason, .. } => save(std::io::Error::other(reason)),
         other => other,
     })?;
     let staged = tempfile::TempPath::try_from_path(staged).map_err(save)?;
@@ -84,18 +85,30 @@ pub(crate) fn write_new(path: &str, format: Format, document: &Document) -> Resu
 /// What follows a refused move of `staged` to `target`: unless the target is
 /// taken, `staged` is copied into a new file, for a file system that can
 /// neither rename without replacing nor hard link (some network and FUSE
-/// mounts). A copy that fails removes the file it created.
+/// mounts).
 fn copy_unmoved(refusal: std::io::Error, staged: &Path, target: &Path) -> std::io::Result<()> {
     if refusal.kind() == std::io::ErrorKind::AlreadyExists {
         return Err(refusal);
     }
-    let mut from = std::fs::File::open(staged)?;
+    copy_into_new(&mut std::fs::File::open(staged)?, target)
+}
+
+/// Copies `from` into a new file at `target`. A copy that fails removes that
+/// file, or says that it stayed.
+fn copy_into_new(from: &mut impl std::io::Read, target: &Path) -> std::io::Result<()> {
     let mut to = std::fs::File::create_new(target)?;
-    let Err(error) = std::io::copy(&mut from, &mut to).and_then(|_| to.sync_all()) else {
+    let Err(error) = std::io::copy(from, &mut to).and_then(|_| to.sync_all()) else {
         return Ok(());
     };
     drop(to);
-    std::fs::remove_file(target).and(Err(error))
+    Err(match std::fs::remove_file(target) {
+        Err(removal) if removal.kind() != std::io::ErrorKind::NotFound => {
+            std::io::Error::other(format!(
+                "{error}; an incomplete file stayed at {target:?}, which could not be removed: {removal}"
+            ))
+        }
+        Ok(()) | Err(_) => error,
+    })
 }
 
 /// Writes `bytes` at `path` through a temporary file in the same folder.
@@ -166,7 +179,7 @@ fn new_file_path(path: &str) -> Result<PathBuf, StudyError> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Document, Format, StudyError, copy_unmoved, write, write_new};
+    use super::{Document, Format, StudyError, copy_into_new, copy_unmoved, write, write_new};
     use crate::document::{Language, Part};
 
     fn document() -> Document {
@@ -239,12 +252,21 @@ mod tests {
             .expect_err("the target is taken");
         assert_eq!(error.kind(), ErrorKind::AlreadyExists);
         assert_eq!(std::fs::read(&target).expect("the file reads"), b"ancien");
+    }
 
-        // A folder cannot be copied: nothing is left at the new target.
-        let other = dir.path().join("autre.md");
-        copy_unmoved(refusal(ErrorKind::Unsupported), dir.path(), &other)
-            .expect_err("a folder is not copied");
-        assert!(!other.exists());
+    #[test]
+    fn a_failed_copy_leaves_no_file() {
+        struct Broken;
+        impl std::io::Read for Broken {
+            fn read(&mut self, _: &mut [u8]) -> std::io::Result<usize> {
+                Err(std::io::Error::other("broken"))
+            }
+        }
+        let dir = tempfile::tempdir().expect("a folder");
+        let target = dir.path().join("fiche.md");
+        let error = copy_into_new(&mut Broken, &target).expect_err("the copy fails");
+        assert_eq!(error.to_string(), "broken");
+        assert!(!target.exists());
     }
 
     #[test]
