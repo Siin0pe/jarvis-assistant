@@ -208,8 +208,9 @@ async fn turn(
             let calls = paired(model_ids, read);
             deferred.set_room(budget.tools_share(), &request.tools);
             let messages = &request.messages;
-            let untrusted = !untrusted_sources.is_empty();
-            let aside = set_aside(parts, context, &deferred, calls, messages, &reader, untrusted);
+            let aside = set_aside(
+                parts, context, &deferred, calls, messages, &reader, &untrusted_sources,
+            );
             acted |= aside.acted;
             let within = Within::new(&context.turn, &deferred);
             let (messages, sources) = (&mut request.messages, &mut untrusted_sources);
@@ -315,11 +316,11 @@ fn set_aside(
     calls: Vec<(String, ToolCall)>,
     messages: &[ChatMessage],
     reader: &CallReader<'_>,
-    untrusted: bool,
+    untrusted_sources: &[String],
 ) -> SetAside {
     let counted = repeat::tries(&calls);
     let found = parts.connections_tool.found(&context.turn.id);
-    let (calls, mut answers) = given::split(calls, messages, &found, untrusted);
+    let (calls, mut answers) = given::split(calls, messages, &found, !untrusted_sources.is_empty());
     let linkable = parts.connections_tool.linkable();
     let (calls, linked) = account_tool::split_linked(calls, &linkable, reader.serves_mail());
     let already_linked = !linked.is_empty();

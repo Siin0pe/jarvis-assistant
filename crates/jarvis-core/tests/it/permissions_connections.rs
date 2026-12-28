@@ -13,7 +13,7 @@ use crate::support::permissions as support;
 use std::collections::HashMap;
 use std::time::Duration;
 
-use jarvis_core::{PlanFacts, PlanGate, Reviewed, SpokenAnswer};
+use jarvis_core::{Cards, PlanFacts, PlanGate, Reviewed, SpokenAnswer};
 use jarvis_protocol::{
     AlwaysOffer, CORE_PLUGIN, ConnectionCard, ConnectionText, ConnectionUrl, Decision, Event,
     EventEnvelope, FoundServer, Lang, PermissionRequest, PluginId, ServerOrigin, ToolCall,
@@ -115,7 +115,7 @@ async fn an_unofficial_server_keeps_its_warning_information_on_the_card() {
     let connection = planned.connection.as_ref().expect("the found server");
     assert!(!connection.server.official, "the card warns of it");
     assert_eq!(connection.server.publisher, "notion.com");
-    assert_eq!(connection.server.url, MCP);
+    assert_eq!(connection.server.url.as_str(), MCP);
     assert_eq!(connection.server.origin, ServerOrigin::Registry);
     assert_eq!(request.always, AlwaysOffer::Never);
     assert!(!request.spoken_yes);
