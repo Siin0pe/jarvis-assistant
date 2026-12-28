@@ -179,8 +179,7 @@ fn parse(xml: &str) -> Option<Proposal> {
                             .attributes()
                             .filter_map(Result::ok)
                             .find(|attribute| attribute.key.as_ref() == "type")
-                            .map(|attribute| attribute.value.as_ref().to_owned())
-                            .unwrap_or_default();
+                            .map_or_default(|attribute| attribute.value.as_ref().to_owned());
                         current = Some(Candidate::new(outgoing, kind));
                     }
                     field @ ("hostname" | "port" | "socketType" | "authentication") => {
