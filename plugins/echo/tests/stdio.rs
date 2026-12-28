@@ -145,7 +145,7 @@ async fn a_cancelled_call_returns_at_once_and_tells_the_server() {
     // The server saw `notifications/cancelled`: its handler's token fired.
     let told = next_notice(&mut notices).await;
     assert!(
-        matches!(&told, PluginNoticeMessage::Show(notice) if notice.text.en == "cancelled"),
+        matches!(&told, PluginNoticeMessage::Show(notice) if notice.text.get(Lang::En) == "cancelled"),
         "{told:?}"
     );
     session.stop().await;
@@ -163,7 +163,7 @@ async fn a_notice_reaches_the_core() {
     assert_eq!(text(&sent), "sent");
     let notice = next_notice(&mut notices).await;
     assert!(
-        matches!(&notice, PluginNoticeMessage::Show(notice) if notice.text.fr == "bonjour"),
+        matches!(&notice, PluginNoticeMessage::Show(notice) if notice.text.get(Lang::Fr) == "bonjour"),
         "{notice:?}"
     );
     session.stop().await;

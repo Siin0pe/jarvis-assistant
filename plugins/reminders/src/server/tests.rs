@@ -1,6 +1,7 @@
 //! The MCP face: the notice a reminder rings, the arguments it takes, and the
 //! notification it sends.
 
+use jarvis_protocol::Lang;
 use serde_json::{Value, json};
 
 use super::{
@@ -353,7 +354,7 @@ async fn a_new_timer_is_told_with_the_one_that_runs() {
     let now = server.reminders.clock.now_ms();
     let told = created_answer(&state, &last, true, now).expect("an answer");
     assert_eq!(
-        told.fr,
+        told.get(Lang::Fr),
         "C'est noté : Minuteur, 13:27.\nIl y a aussi : Minuteur, 13:17."
     );
 }

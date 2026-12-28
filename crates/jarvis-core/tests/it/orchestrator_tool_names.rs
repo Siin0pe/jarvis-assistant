@@ -87,10 +87,7 @@ fn reminders() -> plugin_host::Setup {
             confirm_when: None,
             access: ToolAccess::Changes,
             summary: None,
-            label: Some(ToolLabel {
-                en: "Create a reminder".to_owned(),
-                fr: "Créer un rappel".to_owned(),
-            }),
+            label: Some(ToolLabel::en_fr("Create a reminder", "Créer un rappel")),
             paths: Vec::new(),
             ids: Vec::new(),
             always_allow_by: None,

@@ -46,6 +46,7 @@ export const STEPS = [
   { name: "HUD capture bench list", cmd: ["npm", "run", "test:bench", "-w", "jarvis-shell"] },
   { name: "HUD build", cmd: ["npm", "run", "build"] },
   { name: "script tests", cmd: ["node", "--test", ".github/scripts/**/*.test.mjs"] },
+  { name: "i18n catalogues", cmd: ["node", ".github/scripts/check-i18n.mjs"] },
   {
     name: "module cycles",
     cmd: ["node", ".github/scripts/check-module-cycles.mjs"],

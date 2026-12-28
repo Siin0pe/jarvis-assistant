@@ -2,7 +2,7 @@
 //! it to the core.
 
 use jarvis_protocol::{
-    PLUGIN_NOTICE_CLEAR_METHOD, PLUGIN_NOTICE_METHOD, PluginNoticeClear, PluginNoticeMessage,
+    Lang, PLUGIN_NOTICE_CLEAR_METHOD, PLUGIN_NOTICE_METHOD, PluginNoticeClear, PluginNoticeMessage,
     UpcomingItem,
 };
 use serde_json::json;
@@ -25,18 +25,18 @@ fn due(text: &str) -> Due {
 #[test]
 fn a_reminder_rings_with_its_two_buttons_and_its_tag() {
     let notice = notice(&due("appeler Paul"));
-    assert_eq!(notice.text.fr, "Rappel : appeler Paul.");
-    assert_eq!(notice.text.en, "Reminder: appeler Paul.");
+    assert_eq!(notice.text.get(Lang::Fr), "Rappel : appeler Paul.");
+    assert_eq!(notice.text.get(Lang::En), "Reminder: appeler Paul.");
     assert_eq!(notice.level, NoticeLevel::Info);
     assert!(notice.spoken);
     assert_eq!(notice.tag.as_deref(), Some("reminder-rem-1"));
     assert_eq!(notice.actions.len(), 2);
-    assert_eq!(notice.actions[0].label.fr, "C'est fait");
-    assert_eq!(notice.actions[0].label.en, "Done");
+    assert_eq!(notice.actions[0].label.get(Lang::Fr), "C'est fait");
+    assert_eq!(notice.actions[0].label.get(Lang::En), "Done");
     assert_eq!(notice.actions[0].tool, "reminders.done");
     assert_eq!(notice.actions[0].arguments, json!({ "id": "rem-1" }));
-    assert_eq!(notice.actions[1].label.fr, "Plus tard");
-    assert_eq!(notice.actions[1].label.en, "Later");
+    assert_eq!(notice.actions[1].label.get(Lang::Fr), "Plus tard");
+    assert_eq!(notice.actions[1].label.get(Lang::En), "Later");
     assert_eq!(notice.actions[1].tool, "reminders.snooze");
     assert_eq!(
         notice.actions[1].arguments,
@@ -47,8 +47,8 @@ fn a_reminder_rings_with_its_two_buttons_and_its_tag() {
 #[test]
 fn a_text_that_ends_with_a_period_keeps_one() {
     let text = notice(&due("appeler Paul.")).text;
-    assert_eq!(text.fr, "Rappel : appeler Paul.");
-    assert_eq!(text.en, "Reminder: appeler Paul.");
+    assert_eq!(text.get(Lang::Fr), "Rappel : appeler Paul.");
+    assert_eq!(text.get(Lang::En), "Reminder: appeler Paul.");
 }
 
 #[test]
@@ -365,8 +365,8 @@ async fn an_unreadable_reminder_sends_one_error_notice_per_episode_and_keeps_run
     assert_eq!(error.level, NoticeLevel::Error);
     assert!(error.spoken);
     assert_eq!(error.tag.as_deref(), Some(SCHEDULE_ERROR_TAG));
-    assert!(!error.text.en.contains("secret"), "{error:?}");
-    assert!(!error.text.fr.contains("secret"), "{error:?}");
+    assert!(!error.text.get(Lang::En).contains("secret"), "{error:?}");
+    assert!(!error.text.get(Lang::Fr).contains("secret"), "{error:?}");
 
     // Past one retry interval, the same failure episode emits no second notice.
     let second = tokio::time::timeout(MAX_SLEEP + Duration::from_secs(10), notices.recv()).await;
@@ -459,8 +459,8 @@ async fn a_failed_save_sends_one_error_notice_and_retries_until_it_succeeds() {
     assert_eq!(error.level, NoticeLevel::Error);
     assert!(error.spoken);
     assert_eq!(error.tag.as_deref(), Some(SAVE_ERROR_TAG));
-    assert!(!error.text.en.contains("secret"), "{error:?}");
-    assert!(!error.text.fr.contains("secret"), "{error:?}");
+    assert!(!error.text.get(Lang::En).contains("secret"), "{error:?}");
+    assert!(!error.text.get(Lang::Fr).contains("secret"), "{error:?}");
 
     let upcoming = tokio::time::timeout(Duration::from_secs(5), notices.recv())
         .await

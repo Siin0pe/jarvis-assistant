@@ -43,7 +43,7 @@ Design principles (spec §5):
 
 | Crate | Kind | Role | Status |
 |---|---|---|---|
-| `jarvis-protocol` | lib | Shared types, events and traits (`Engine`, `VoiceLink`, `ModelServer`, `ChatModel`, `McpLauncher`) and mocks. Source of the TypeScript bindings | Built. Mocks behind the `mock` feature |
+| `jarvis-protocol` | lib | Shared types, events and traits (`Engine`, `VoiceLink`, `ModelServer`, `ChatModel`, `McpLauncher`), the Fluent catalogue loaders (`i18n`) and mocks. Source of the TypeScript bindings | Built. Mocks behind the `mock` feature |
 | `jarvis-protocol-derive` | proc-macro | `#[derive(WireName)]`: an enum's variant names as serde writes them, read from its `#[serde]` attributes, so a name lives in one place (`Command::name`, `ModelHealth::kind`, `MemoryKind::as_str`…) | Built |
 | `jarvis-core` | lib | Orchestrator, session manager, event bus, agent loop, sentence splitter, tool registry, permission gate, plugin host, model profiles, memory | Built: orchestrator and event bus, agent loop, sentence splitter, `ProfileManager`, permission gate, `SessionManager`, `ListenController` with its timers, plugin host and the long-term `Memory` |
 | `jarvis-storage` | lib | Data folder, `config.toml` and `permissions.toml`, SQLite database of sessions, turns and memory, secrets in the system credential store, the application's logs | Built: the Windows, Linux and macOS credential stores; the logs; `HistoryStore`, the sessions' port adapter; `MemoryBank`, the memory's, with its word search |
@@ -129,7 +129,7 @@ The other implementations found in the core are test doubles.
 
 The top-level modules of each library (or binary) root, from its `mod` declarations, without the `#[cfg(test)]` ones (the count is the number of names listed). A module's role is in the `//!` header of its file.
 
-**`jarvis-protocol`** (42 modules; `src/lib.rs`): `autostart`, `chat`, `command`, `connection`, `context_size`, `cpu`, `display`, `event`, `feed`, `folder`, `gpu`, `history`, `ids`, `mcp`, `memory`, `model`, `model_file`, `model_install`, `models_folder`, `notice`, `onboarding`, `permission`, `pipe`, `plugin`, `popup`, `process`, `said_length`, `screen_reading`, `settings`, `shortcut`, `spoken_name`, `stop_words`, `theme`, `tool`, `traits`, `turn`, `units`, `update`, `verdict`, `voice`, `voice_models`, `mock`.
+**`jarvis-protocol`** (43 modules; `src/lib.rs`): `autostart`, `chat`, `command`, `connection`, `context_size`, `cpu`, `display`, `event`, `feed`, `folder`, `gpu`, `history`, `i18n`, `ids`, `mcp`, `memory`, `model`, `model_file`, `model_install`, `models_folder`, `notice`, `onboarding`, `permission`, `pipe`, `plugin`, `popup`, `process`, `said_length`, `screen_reading`, `settings`, `shortcut`, `spoken_name`, `stop_words`, `theme`, `tool`, `traits`, `turn`, `units`, `update`, `verdict`, `voice`, `voice_models`, `mock`.
 
 **`jarvis-core`** (25 modules; `src/lib.rs`): `agent`, `clock`, `connections`, `direct_command`, `events`, `listen`, `memory`, `memory_tool`, `model_install`, `models_folder`, `models_move`, `onboarding`, `orchestrator`, `permissions`, `plugins`, `plugins_tool`, `profiles`, `selected_models`, `sentence`, `sessions`, `settings_tool`, `status`, `telemetry`, `ui_show`, `update`.
 

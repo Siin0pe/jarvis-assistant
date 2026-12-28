@@ -39,7 +39,7 @@ const ACCOUNT_PHRASES: Record<AccountTool, Localized> = {
 
 /** The phrase in the settings' language, English by default as a tool label. */
 function inLanguage(phrase: Localized, language: Lang | null | undefined): string {
-  return language === "fr" ? phrase.fr : phrase.en;
+  return phrase[language ?? "en"] ?? phrase.en;
 }
 
 /** Whether the tool's permission is not « Jamais » (`deny` wins). */
