@@ -32,7 +32,7 @@
 
   const current = $derived(choice.shown?.language ?? null);
   const problem = $derived(choice.problem?.text ?? null);
-  const unknown = $derived(choice.failed && choice.shown === null ? texts.language.unknown : null);
+  const unknown = $derived(choice.failed && choice.shown === null ? texts.language.unknown : undefined);
   let value = $derived(current ?? LANGUAGES[0]);
 
   async function choose(language: Lang): Promise<void> {
