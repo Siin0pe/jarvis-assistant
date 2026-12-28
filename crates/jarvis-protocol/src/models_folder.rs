@@ -51,7 +51,9 @@ impl ModelsFolder {
         if !ends {
             return Err("invalid value: modelsFolder must end in Jarvis/models");
         }
-        Ok(Self(path))
+        // Rebuilt from its components so a trailing separator or `.` never
+        // makes a symlink check follow a link it must refuse.
+        Ok(Self(path.components().collect()))
     }
 
     /// The folder the models go to when the user chooses `chosen`: the

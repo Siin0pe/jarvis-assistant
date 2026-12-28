@@ -15,9 +15,11 @@ use crate::space::{FreeSpace, system_free_space};
 
 mod check;
 mod copy;
+mod destination;
 mod folders;
 mod io;
 
+pub use destination::{CheckedDestination, check_destination};
 pub use folders::{CurrentFolder, DefaultFolder, Destination};
 
 /// The models folder on the disk: `current` in use, `default` for

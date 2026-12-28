@@ -61,4 +61,18 @@ async fn a_link_or_a_file_in_place_of_the_chosen_folder_is_refused() {
         assert_eq!(checked.failure, Some(failure), "{}", chosen.display());
     }
     assert!(!real.join("Jarvis").exists());
+
+    // Even when `Jarvis/models` already exists behind the link, a link at the
+    // chosen folder or at `Jarvis` is still refused.
+    fs::create_dir_all(real.join("Jarvis").join("models")).unwrap();
+    let linked_chosen = temp.path().join("linked-existing");
+    symlink(&real, &linked_chosen).unwrap();
+    let checked = location.check(Some(linked_chosen.to_str().unwrap())).await;
+    assert_eq!(checked.failure, Some(ModelsFolderFailure::Symlink));
+
+    let with_linked_jarvis = temp.path().join("linked-jarvis");
+    fs::create_dir_all(&with_linked_jarvis).unwrap();
+    symlink(real.join("Jarvis"), with_linked_jarvis.join("Jarvis")).unwrap();
+    let checked = location.check(Some(with_linked_jarvis.to_str().unwrap())).await;
+    assert_eq!(checked.failure, Some(ModelsFolderFailure::Symlink));
 }

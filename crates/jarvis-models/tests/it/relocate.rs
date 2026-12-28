@@ -187,12 +187,40 @@ async fn a_full_disk_and_a_protected_folder_are_refused_before_copying() {
     let inside = data.join("other");
     let checked = location.check(Some(inside.to_str().unwrap())).await;
     assert_eq!(checked.failure, Some(ModelsFolderFailure::Protected));
+    let nested_in_current = current.join("x");
+    fs::create_dir_all(&nested_in_current).unwrap();
+    let checked = location.check(Some(nested_in_current.to_str().unwrap())).await;
+    assert_eq!(checked.failure, Some(ModelsFolderFailure::Protected));
     let checked = location.check(Some(current.to_str().unwrap())).await;
     assert_eq!(checked.failure, Some(ModelsFolderFailure::Current));
     let checked = location.check(Some("relative")).await;
     assert_eq!(checked.failure, Some(ModelsFolderFailure::Invalid));
     let checked = location.check(None).await;
     assert_eq!(checked.failure, Some(ModelsFolderFailure::Current));
+
+    // When another folder is in use, picking the default folder by path is
+    // still refused (returning to the default uses `None`), and a subfolder
+    // of the current folder is refused too.
+    let other_current = temp.path().join("other").join("Jarvis").join("models");
+    write(&other_current.join("model.gguf"), b"0123456789");
+    let other_nested = other_current.join("x");
+    fs::create_dir_all(&other_nested).unwrap();
+    let other_location = disk_location(&other_current, &default, std::slice::from_ref(&data));
+    assert_eq!(
+        other_location
+            .check(Some(other_nested.to_str().unwrap()))
+            .await
+            .failure,
+        Some(ModelsFolderFailure::Protected)
+    );
+    assert_eq!(
+        other_location
+            .check(Some(data.to_str().unwrap()))
+            .await
+            .failure,
+        Some(ModelsFolderFailure::Protected)
+    );
+    assert_eq!(other_location.check(None).await.failure, None);
 }
 
 #[tokio::test]

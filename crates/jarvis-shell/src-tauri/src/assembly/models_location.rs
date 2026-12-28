@@ -1,49 +1,50 @@
 //! The models folder for the first-launch journey: the folder in use, and a
 //! choice of another one checked and recorded before any download (ADR-0128,
-//! ADR-0129).
+//! ADR-0129). Path derivation, symbolic link checks, overlap with the folder
+//! in use and guarded folders go through [`jarvis_models::check_destination`];
+//! the shell adds the first-launch requirements (existing folder, free space
+//! for the catalogue and writability).
 
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use caseless::Caseless;
+use jarvis_models::{CheckedDestination, CurrentFolder, DefaultFolder};
 use jarvis_protocol::{
-    ModelsFolderPlace, ModelsFolderProblem, ModelsLocation, ModelsPath, SettingsStore, WantedModels,
+    ModelsFolderFailure, ModelsFolderPlace, ModelsFolderProblem, ModelsLocation, ModelsPath,
+    SettingsStore, WantedModels,
 };
 use jarvis_storage::{ConfigStore, ModelsFolder};
 use parking_lot::Mutex;
-use soft_canonicalize::soft_canonicalize;
-use unicode_normalization::UnicodeNormalization;
 
 /// Where the models live over `config.toml` and the file system.
 pub(super) struct ShellModelsLocation {
     store: Arc<ConfigStore>,
     /// The models a first launch downloads, and how each is recognized.
     manifest: jarvis_models::Manifest,
-    data_root: PathBuf,
-    default_models: PathBuf,
-    installation: Vec<PathBuf>,
+    default_models: DefaultFolder,
+    forbidden: Vec<PathBuf>,
     /// The folder in use, kept here because a choice applies at the next start.
-    current: Mutex<PathBuf>,
+    current: Mutex<CurrentFolder>,
 }
 
 impl ShellModelsLocation {
     /// The models folder over `store`, for the models of `manifest`:
-    /// `data_root` and `current` are the data folder and the models folder
-    /// this start resolved, and a models folder may not sit in one of the
-    /// `installation` folders.
+    /// `default_models` and `current` are the default and active models
+    /// folders this start resolved, and `forbidden` holds the folders a
+    /// chosen destination may not sit in (Jarvis's data and installation
+    /// folders).
     pub(super) fn new(
         store: Arc<ConfigStore>,
         manifest: jarvis_models::Manifest,
-        data_root: PathBuf,
-        current: PathBuf,
-        installation: Vec<PathBuf>,
+        default_models: DefaultFolder,
+        current: CurrentFolder,
+        forbidden: Vec<PathBuf>,
     ) -> Self {
         Self {
             store,
             manifest,
-            default_models: data_root.join("models"),
-            data_root,
-            installation,
+            default_models,
+            forbidden,
             current: Mutex::new(current),
         }
     }
@@ -68,7 +69,7 @@ impl ModelsLocation for ShellModelsLocation {
     fn status(&self) -> ModelsFolderPlace {
         // Not under the lock: reading the folder takes time.
         let current = self.current.lock().clone();
-        self.place(&current)
+        self.place(current.path())
     }
 
     fn choose(
@@ -76,82 +77,58 @@ impl ModelsLocation for ShellModelsLocation {
         choice: &str,
         acceptable: &[WantedModels],
     ) -> Result<ModelsFolderPlace, ModelsFolderProblem> {
-        let choice_path = PathBuf::from(choice);
-        if choice.is_empty()
-            || !choice_path.is_absolute()
-            || choice_path
-                .components()
-                .any(|part| matches!(part, Component::ParentDir))
-        {
-            return Err(ModelsFolderProblem::Invalid);
-        }
+        let current = self.current.lock().clone();
+        let checked = jarvis_models::check_destination(
+            &current,
+            &self.default_models,
+            &self.forbidden,
+            Some(choice),
+        )
+        .map_err(|error| match error.failure {
+            ModelsFolderFailure::Protected => ModelsFolderProblem::OwnFolder,
+            ModelsFolderFailure::ReadOnly => ModelsFolderProblem::NotWritable,
+            _ => ModelsFolderProblem::Invalid,
+        })?;
+        // Normalised from components so a trailing separator never makes
+        // `symlink_metadata` follow a link.
+        let choice_path: PathBuf = Path::new(choice).components().collect();
         let metadata = std::fs::symlink_metadata(&choice_path)
             .map_err(|_not_found| ModelsFolderProblem::Invalid)?;
         if metadata.file_type().is_symlink() || !metadata.is_dir() {
             return Err(ModelsFolderProblem::Invalid);
         }
-        let choice_path =
-            soft_canonicalize(&choice_path).map_err(|_error| ModelsFolderProblem::Invalid)?;
-        let named = |path: &Path, name: &str| {
-            path.file_name()
-                .is_some_and(|last| last.eq_ignore_ascii_case(name))
+        let target = match checked {
+            CheckedDestination::Default(_)
+            | CheckedDestination::Current {
+                is_default: true, ..
+            } => {
+                let destination =
+                    ModelsPath::parse(&self.default_models.path().to_string_lossy())
+                        .map_err(|_invalid| ModelsFolderProblem::Invalid)?;
+                self.store
+                    .save_models_folder(None, &destination, None)
+                    .map_err(|_error| ModelsFolderProblem::Unavailable)?;
+                *self.current.lock() = CurrentFolder::new(self.default_models.path());
+                return Ok(self.place(self.default_models.path()));
+            }
+            CheckedDestination::Current { destination, .. }
+            | CheckedDestination::Chosen(destination) => destination,
         };
-        // A models folder of an earlier installation is taken as it is: its
-        // models are found again.
-        let of_jarvis = choice_path
-            .parent()
-            .filter(|parent| named(&choice_path, "models") && named(parent, "Jarvis"))
-            .map(Path::to_path_buf);
-        let parent = if let Some(jarvis) = of_jarvis {
-            jarvis
-        } else if named(&choice_path, "Jarvis") {
-            choice_path.clone()
-        } else {
-            choice_path.join("Jarvis")
-        };
-        if let Ok(metadata) = std::fs::symlink_metadata(&parent)
-            && (metadata.file_type().is_symlink() || !metadata.is_dir())
-        {
-            return Err(ModelsFolderProblem::Invalid);
-        }
-        let target = parent.join("models");
-        if let Ok(metadata) = std::fs::symlink_metadata(&target)
-            && (metadata.file_type().is_symlink() || !metadata.is_dir())
-        {
-            return Err(ModelsFolderProblem::Invalid);
-        }
-        if same_path(&target, &self.default_models) {
-            let destination = ModelsPath::parse(&self.default_models.to_string_lossy())
-                .map_err(|_invalid| ModelsFolderProblem::Invalid)?;
-            self.store
-                .save_models_folder(None, &destination, None)
-                .map_err(|_error| ModelsFolderProblem::Unavailable)?;
-            (*self.current.lock()).clone_from(&self.default_models);
-            return Ok(self.place(&self.default_models));
-        }
-        if within(&target, &self.data_root)
-            || self
-                .installation
-                .iter()
-                .any(|folder| within(&target, folder))
-        {
-            return Err(ModelsFolderProblem::OwnFolder);
-        }
         // Before anything is created: a refused disk is left as it was.
         let place = ModelsFolderPlace {
             // The chosen folder's disk: the target may not exist yet.
             free_bytes: jarvis_models::system_free_space(&choice_path),
-            ..self.place(&target)
+            ..self.place(target.path())
         };
         if !acceptable.iter().any(|wanted| place.has_room(wanted)) {
             return Err(ModelsFolderProblem::DiskFull);
         }
-        let text = target.to_str().ok_or(ModelsFolderProblem::Invalid)?;
+        let text = target.path().to_str().ok_or(ModelsFolderProblem::Invalid)?;
         let folder = ModelsFolder::parse(text).map_err(|_invalid| ModelsFolderProblem::Invalid)?;
         let destination =
             ModelsPath::parse(text).map_err(|_invalid| ModelsFolderProblem::Invalid)?;
-        std::fs::create_dir_all(&target).map_err(|_error| ModelsFolderProblem::NotWritable)?;
-        let probe = target.join(format!(
+        std::fs::create_dir_all(target.path()).map_err(|_error| ModelsFolderProblem::NotWritable)?;
+        let probe = target.path().join(format!(
             ".jarvis-write-test-{}-{}",
             std::process::id(),
             std::time::SystemTime::now()
@@ -175,38 +152,9 @@ impl ModelsLocation for ShellModelsLocation {
         self.store
             .save_models_folder(Some(&folder), &destination, None)
             .map_err(|_error| ModelsFolderProblem::Unavailable)?;
-        *self.current.lock() = folder.path().to_path_buf();
+        *self.current.lock() = CurrentFolder::new(folder.path());
         Ok(self.place(folder.path()))
     }
-}
-
-/// `path` resolved where it exists, as the folder comparisons read it.
-fn canonical(path: &Path) -> PathBuf {
-    soft_canonicalize(path).unwrap_or_else(|_missing| path.to_path_buf())
-}
-
-/// The components of `path`, each in the canonical caseless form the
-/// permission gate compares folder names with: `NFD(casefold(NFD(name)))`
-/// (Unicode D145).
-fn names(path: &Path) -> Vec<String> {
-    path.components()
-        .map(|part| fold(&part.as_os_str().to_string_lossy()))
-        .collect()
-}
-
-/// `name` folded as the canonical caseless match compares it.
-fn fold(name: &str) -> String {
-    name.nfd().default_case_fold().nfd().collect()
-}
-
-/// Whether `path` and `other` name the same folder.
-fn same_path(path: &Path, other: &Path) -> bool {
-    names(&canonical(path)) == names(&canonical(other))
-}
-
-/// Whether `path` is `parent` or inside it.
-fn within(path: &Path, parent: &Path) -> bool {
-    names(&canonical(path)).starts_with(&names(&canonical(parent)))
 }
 
 #[cfg(test)]
@@ -228,9 +176,16 @@ mod tests {
         std::fs::write(&config, "").unwrap();
         let store = Arc::new(ConfigStore::new(&config));
         let data_root = config.parent().expect("data folder").to_path_buf();
-        let current = data_root.join("models");
+        let default = DefaultFolder::new(data_root.join("models"));
+        let current = CurrentFolder::new(default.path());
         (
-            ShellModelsLocation::new(Arc::clone(&store), manifest, data_root, current, Vec::new()),
+            ShellModelsLocation::new(
+                Arc::clone(&store),
+                manifest,
+                default,
+                current,
+                vec![data_root],
+            ),
             store,
             config,
         )
@@ -263,7 +218,7 @@ mod tests {
             let place = location
                 .choose(picked.to_str().unwrap(), &[WantedModels::default()])
                 .unwrap();
-            assert!(same_path(Path::new(&place.folder), &models), "{picked:?}");
+            assert_eq!(Path::new(&place.folder), models, "{picked:?}");
         }
         assert!(!models.join("Jarvis").exists());
     }
@@ -335,7 +290,7 @@ mod tests {
     }
 
     #[test]
-    fn a_folder_inside_jarvis_is_refused() {
+    fn a_folder_inside_jarvis_or_current_models_folder_is_refused() {
         let temp = tempfile::tempdir().unwrap();
         let (location, _store, _config) = location(&temp);
         let inside = temp.path().join("Jarvis").join("other");
@@ -345,23 +300,18 @@ mod tests {
             location.choose(inside.to_str().unwrap(), &[WantedModels::default()]),
             Err(ModelsFolderProblem::OwnFolder)
         );
-    }
 
-    #[test]
-    fn folder_comparisons_fold_case_and_accents() {
-        let temp = tempfile::tempdir().unwrap();
-        let root = temp.path();
-        assert!(within(
-            &root.join("Data").join("JARVIS").join("models"),
-            &root.join("data").join("Jarvis")
-        ));
-        assert!(same_path(
-            &root.join("Jarvis").join("models"),
-            &root.join("JARVIS").join("MODELS")
-        ));
-        assert!(within(
-            &root.join("Caf\u{e9}").join("Jarvis").join("models"),
-            &root.join("CAFE\u{301}").join("Jarvis")
-        ));
+        let disk = temp.path().join("disk");
+        std::fs::create_dir_all(&disk).unwrap();
+        location
+            .choose(disk.to_str().unwrap(), &[WantedModels::default()])
+            .unwrap();
+        let nested = disk.join("Jarvis").join("models").join("x");
+        std::fs::create_dir_all(&nested).unwrap();
+
+        assert_eq!(
+            location.choose(nested.to_str().unwrap(), &[WantedModels::default()]),
+            Err(ModelsFolderProblem::OwnFolder)
+        );
     }
 }

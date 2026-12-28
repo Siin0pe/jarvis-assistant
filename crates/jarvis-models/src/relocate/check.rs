@@ -2,7 +2,6 @@
 //! writability, free space and what a destination already holds.
 
 use std::fs;
-use std::io;
 use std::path::PathBuf;
 
 use jarvis_protocol::{
@@ -11,8 +10,9 @@ use jarvis_protocol::{
 
 use crate::space::{FreeSpace, RESERVE};
 
+use super::destination::{CheckedDestination, check_with_probe};
 use super::folders::{CurrentFolder, DefaultFolder, Destination};
-use super::io::{Tree, failure_io, folder, inside, label, resolve_path, same_path, target, tree};
+use super::io::{Tree, failure_io, folder, label, resolve_path, same_path, target, tree};
 
 pub(super) fn info(
     current: &CurrentFolder,
@@ -64,15 +64,7 @@ pub(super) fn check(
     let folder = label(target.path());
     let missing = source.as_ref().map_or(0, |tree| tree.missing_from(&target));
     let needed = Bytes::new(missing);
-    match validate(
-        current,
-        &target,
-        chosen.is_some(),
-        forbidden,
-        free_space,
-        missing,
-        source.as_ref(),
-    ) {
+    match validate(current, default, chosen, forbidden, free_space, missing, source.as_ref()) {
         Ok(free) => ModelsFolderDestination {
             folder,
             needed_bytes: needed,
@@ -110,47 +102,31 @@ fn refused(
 /// returns its free space when known.
 pub(super) fn validate(
     current: &CurrentFolder,
-    target: &Destination,
-    chosen: bool,
+    default: &DefaultFolder,
+    chosen: Option<&str>,
     forbidden: &[PathBuf],
     free_space: &FreeSpace,
     missing: u64,
     source: Option<&Tree>,
 ) -> Result<Option<u64>, ModelsFolderError> {
-    let canonical_target = resolve_path(target.path());
-    let canonical_current = resolve_path(current.path());
-    if same_path(&canonical_target, &canonical_current) {
-        return Err(ModelsFolderError::new(
-            ModelsFolderFailure::Current,
-            format!("{} is the models folder in use", target.path().display()),
-        ));
-    }
-    if inside(&canonical_target, &canonical_current)
-        || inside(&canonical_current, &canonical_target)
-    {
-        return Err(ModelsFolderError::new(
-            ModelsFolderFailure::Protected,
-            format!(
-                "{} overlaps the models folder in use",
-                target.path().display()
-            ),
-        ));
-    }
-    if chosen
-        && forbidden.iter().any(|folder| {
-            let canonical = resolve_path(folder);
-            same_path(&canonical_target, &canonical) || inside(&canonical_target, &canonical)
-        })
-    {
-        return Err(ModelsFolderError::new(
-            ModelsFolderFailure::Protected,
-            format!(
-                "{} is inside a folder Jarvis guards",
-                target.path().display()
-            ),
-        ));
-    }
-    let probe = existing_ancestor(target)?;
+    let (checked, probe) = check_with_probe(current, default, forbidden, chosen)?;
+    let target = match checked {
+        CheckedDestination::Current { destination, .. } => {
+            return Err(ModelsFolderError::new(
+                ModelsFolderFailure::Current,
+                format!("{} is the models folder in use", destination.path().display()),
+            ));
+        }
+        CheckedDestination::Default(destination) if chosen.is_some() => {
+            return Err(ModelsFolderError::new(
+                ModelsFolderFailure::Protected,
+                format!("{} is inside a folder Jarvis guards", destination.path().display()),
+            ));
+        }
+        CheckedDestination::Default(destination) | CheckedDestination::Chosen(destination) => {
+            destination
+        }
+    };
     let meta = fs::metadata(&probe).map_err(|err| failure_io(&probe, &err))?;
     if !meta.is_dir() {
         return Err(ModelsFolderError::new(
@@ -181,7 +157,7 @@ pub(super) fn validate(
     if let Some(source) = source
         && fs::symlink_metadata(target.path()).is_ok()
     {
-        check_existing(target, source)?;
+        check_existing(&target, source)?;
     }
     Ok(free)
 }
@@ -232,30 +208,4 @@ fn check_existing(target: &Destination, source: &Tree) -> Result<(), ModelsFolde
         }
     }
     Ok(())
-}
-
-fn existing_ancestor(target: &Destination) -> Result<PathBuf, ModelsFolderError> {
-    for ancestor in target.path().ancestors() {
-        match fs::symlink_metadata(ancestor) {
-            Ok(meta) if meta.is_dir() => return Ok(ancestor.to_path_buf()),
-            Ok(meta) if meta.file_type().is_symlink() => {
-                return Err(ModelsFolderError::new(
-                    ModelsFolderFailure::Symlink,
-                    format!("{} is a symbolic link", ancestor.display()),
-                ));
-            }
-            Ok(_) => {
-                return Err(ModelsFolderError::new(
-                    ModelsFolderFailure::Conflict,
-                    format!("{} is not a folder", ancestor.display()),
-                ));
-            }
-            Err(err) if err.kind() == io::ErrorKind::NotFound => {}
-            Err(err) => return Err(failure_io(ancestor, &err)),
-        }
-    }
-    Err(folder(
-        target.path(),
-        "no existing folder above the destination",
-    ))
 }

@@ -3,7 +3,7 @@
 
 use std::fs::{self, File, OpenOptions, TryLockError};
 use std::io::{self, Read as _};
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 use jarvis_protocol::{ModelsFolder, ModelsFolderError, ModelsFolderFailure};
 use sha2::{Digest as _, Sha256};
@@ -204,24 +204,56 @@ pub(super) fn resolve_path(path: &Path) -> PathBuf {
     })
 }
 
-fn names(path: &Path) -> Vec<String> {
-    path.components()
-        .map(|part| part.as_os_str().to_string_lossy().to_lowercase())
-        .collect()
+fn same_component(a: Component<'_>, b: Component<'_>) -> bool {
+    std::mem::discriminant(&a) == std::mem::discriminant(&b)
+        && caseless::canonical_caseless_match_str(
+            &a.as_os_str().to_string_lossy(),
+            &b.as_os_str().to_string_lossy(),
+        )
 }
 
-/// Whether both paths, resolved, lead to the same folder: by their names, or
-/// by what the system says they are, since a network share or a bind mount
-/// gives a folder a second path.
+fn same_names(a: &Path, b: &Path) -> bool {
+    let mut left = a.components();
+    let mut right = b.components();
+    loop {
+        match (left.next(), right.next()) {
+            (Some(a), Some(b)) => {
+                if !same_component(a, b) {
+                    return false;
+                }
+            }
+            (None, None) => return true,
+            _ => return false,
+        }
+    }
+}
+
+fn inside_names(child: &Path, parent: &Path) -> bool {
+    let mut child_parts = child.components();
+    for parent_part in parent.components() {
+        let Some(child_part) = child_parts.next() else {
+            return false;
+        };
+        if !same_component(child_part, parent_part) {
+            return false;
+        }
+    }
+    child_parts.next().is_some()
+}
+
+/// Whether both paths, resolved, lead to the same folder: by their names
+/// (Unicode canonical caseless match, ADR-0028), or by what the system
+/// says they are, since a network share or a bind mount gives a folder a
+/// second path.
 pub(super) fn same_path(a: &Path, b: &Path) -> bool {
-    names(a) == names(b) || is_same(a, b)
+    same_names(a, b) || is_same(a, b)
 }
 
-/// Whether `child`, resolved, is below `parent`: by their names, or because
-/// one of the folders above it is `parent` by another path.
+/// Whether `child`, resolved, is below `parent`: by their names (Unicode
+/// canonical caseless match, ADR-0028), or because one of the folders
+/// above it is `parent` by another path.
 pub(super) fn inside(child: &Path, parent: &Path) -> bool {
-    let (names_child, names_parent) = (names(child), names(parent));
-    (names_child.len() > names_parent.len() && names_child.starts_with(&names_parent))
+    inside_names(child, parent)
         || child
             .ancestors()
             .skip(1)
@@ -252,6 +284,14 @@ mod tests {
         assert!(same_path(
             Path::new("/Models/Jarvis/models"),
             Path::new("/models/jarvis/MODELS")
+        ));
+        assert!(inside(
+            Path::new("/Caf\u{e9}/Jarvis/models/x"),
+            Path::new("/CAFE\u{301}/Jarvis/models")
+        ));
+        assert!(same_path(
+            Path::new("/Stra\u{df}e/Jarvis/models"),
+            Path::new("/STRASSE/jarvis/MODELS")
         ));
     }
 

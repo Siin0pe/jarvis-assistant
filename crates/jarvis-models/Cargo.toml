@@ -26,6 +26,7 @@ download = [
     "dep:anyhow",
     "dep:async-trait",
     "dep:bzip2",
+    "dep:caseless",
     "dep:dirs",
     "dep:futures",
     "dep:http-content-range",
@@ -56,6 +57,8 @@ async-trait = { workspace = true, optional = true }
 # backend, `libbz2-rs-sys`, is under the bzip2-1.0.6 license, which
 # `deny.toml` does not allow.
 bzip2 = { version = "0.6", default-features = false, features = ["bzip2-sys", "static"], optional = true }
+# Unicode canonical caseless matching for models folder destination checks (ADR-0028, ADR-0128).
+caseless = { workspace = true, optional = true }
 futures = { workspace = true, optional = true }
 hex = "0.4"
 # The `Content-Range` of a resumed download, by RFC 7233's grammar: one
