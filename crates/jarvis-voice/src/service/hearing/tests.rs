@@ -153,10 +153,9 @@ fn rig_again(inner: ScriptedStt, again: Option<&'static str>) -> Rig {
             history: Duration::from_secs(23),
             pre_speech: Duration::from_millis(1_200),
         },
-    )
-    .unwrap();
+    );
     let settings = EndpointSettings::with_detector(&vad_settings());
-    let filter = EchoFilter::new(EchoSettings::default()).unwrap();
+    let filter = EchoFilter::new(EchoSettings::default());
     let hearing = Hearing::new(Box::new(engine), &settings, filter, Lang::Fr).unwrap();
     Rig {
         detector,

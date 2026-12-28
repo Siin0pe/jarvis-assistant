@@ -97,16 +97,14 @@ mod vad;
 mod wake;
 mod words;
 
-pub use aec::{
-    CancellerSettings, EchoCanceller, EchoReference, EchoTap, ReferenceError, ReferenceReader,
-};
+pub use aec::{CancellerSettings, EchoCanceller, EchoReference, EchoTap, ReferenceReader};
 pub use answer::{JarvisVoice, ShortAnswer};
 pub use capture::{
     AudioBackend, AudioCapture, CaptureError, CaptureSettings, InputDevice, ReadReport, SampleSink,
     StopReporter, StreamFormat, SystemAudio,
 };
 pub use clock::{Clock, SteppedClock, SystemClock, Worker, WorkerGuard};
-pub use echo::{ECHO_RUN_WORDS, EchoError, EchoFilter, EchoSettings, Heard, SHORT_PHRASE_WORDS};
+pub use echo::{ECHO_RUN_WORDS, EchoFilter, EchoSettings, Heard, SHORT_PHRASE_WORDS};
 pub use history::{AudioHistory, HistoryError};
 pub use kernels::{CpuFeatures, int8_kernels_usable};
 pub use levels::{InputMeter, LEVELS_INTERVAL, Levels};

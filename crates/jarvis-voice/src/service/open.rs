@@ -91,8 +91,7 @@ pub(super) fn open(
     let clock: Arc<dyn Clock> = Arc::new(SystemClock::start());
     let commands = control::commands(Arc::clone(&clock));
     let speech = parts.speech(&voices).and_then(|speech| {
-        let (reference, reader) = EchoReference::new(REFERENCE_BUFFER)
-            .map_err(|error| VoiceStartError::Thread(error.to_string()))?;
+        let (reference, reader) = EchoReference::new(REFERENCE_BUFFER);
         let to_core = events.clone();
         // The listening thread of the moment: the one opened later, once
         // its models are installed, hears the voice too.

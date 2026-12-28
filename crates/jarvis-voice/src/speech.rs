@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use jarvis_protocol::VoiceEvent;
 
-use crate::history::{AudioHistory, HistoryError};
+use crate::history::AudioHistory;
 use crate::vad::{FRAME_SAMPLES, Frame, SAMPLE_RATE, Vad, samples_in};
 
 /// Settings of a [`SpeechDetector`].
@@ -80,27 +80,19 @@ pub struct SpeechDetector<V> {
 }
 
 impl<V: Vad> SpeechDetector<V> {
-    /// A detector reading `vad`'s answers.
-    ///
-    /// # Errors
-    ///
-    /// [`HistoryError::InvalidSettings`] when the history holds no sample or
-    /// `pre_speech` is longer than the history.
-    pub fn new(vad: V, settings: &SpeechDetectorSettings) -> Result<Self, HistoryError> {
-        if settings.pre_speech > settings.history {
-            return Err(HistoryError::InvalidSettings {
-                reason: "pre_speech must not be longer than history",
-            });
-        }
-        let capacity = samples(settings.history)?;
-        Ok(Self {
+    /// A detector reading `vad`'s answers. The history holds one sample at
+    /// least, and `pre_speech` is cut to what it holds.
+    #[must_use]
+    pub fn new(vad: V, settings: &SpeechDetectorSettings) -> Self {
+        let history = AudioHistory::new(samples(settings.history));
+        let pre_speech = samples(settings.pre_speech).min(history.capacity()) as u64;
+        Self {
             vad,
-            history: AudioHistory::new(capacity)?,
+            history,
             pending: Vec::with_capacity(FRAME_SAMPLES),
-            // Not longer than the history, so it fits.
-            pre_speech: samples(settings.pre_speech)? as u64,
+            pre_speech,
             speaking: false,
-        })
+        }
     }
 
     /// Reads audio at [`SAMPLE_RATE`], mono, in `[-1, 1]`, and appends the
@@ -185,10 +177,8 @@ impl<V: Vad> SpeechDetector<V> {
 }
 
 /// Samples in `duration` at [`SAMPLE_RATE`], for a setting.
-fn samples(duration: Duration) -> Result<usize, HistoryError> {
-    samples_in(duration, SAMPLE_RATE).ok_or(HistoryError::InvalidSettings {
-        reason: "history is too long",
-    })
+fn samples(duration: Duration) -> usize {
+    samples_in(duration, SAMPLE_RATE).unwrap_or_default()
 }
 
 #[cfg(test)]

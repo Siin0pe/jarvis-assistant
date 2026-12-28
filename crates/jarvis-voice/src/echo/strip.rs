@@ -103,7 +103,7 @@ mod tests {
     use crate::echo::EchoSettings;
 
     fn speaking(sentence: &str) -> (EchoFilter, Instant) {
-        let mut filter = EchoFilter::new(EchoSettings::default()).unwrap();
+        let mut filter = EchoFilter::new(EchoSettings::default());
         let now = Instant::now();
         filter.said(&TurnId::new("t1"), sentence, Lang::Fr, now);
         (filter, now)

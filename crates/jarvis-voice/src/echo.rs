@@ -70,15 +70,6 @@ impl Default for EchoSettings {
     }
 }
 
-/// Settings an [`EchoFilter`] refuses.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, thiserror::Error)]
-#[non_exhaustive]
-pub enum EchoError {
-    /// [`EchoSettings::echo_share`] is not in `(0, 1]`.
-    #[error("the echo share must be above 0 and at most 1")]
-    ShareOutOfRange,
-}
-
 /// What a transcript is, for the listening chain.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Heard {
@@ -133,21 +124,15 @@ pub struct EchoFilter {
 
 impl EchoFilter {
     /// A filter that has heard Jarvis say nothing.
-    ///
-    /// # Errors
-    ///
-    /// [`EchoError::ShareOutOfRange`] when the share is not in `(0, 1]`.
-    pub fn new(settings: EchoSettings) -> Result<Self, EchoError> {
-        if !(settings.echo_share > 0.0 && settings.echo_share <= 1.0) {
-            return Err(EchoError::ShareOutOfRange);
-        }
-        Ok(Self {
+    #[must_use]
+    pub fn new(settings: EchoSettings) -> Self {
+        Self {
             settings,
             voice: Voice::Quiet,
             current: Vec::new(),
             earlier: VecDeque::new(),
             earlier_chars: 0,
-        })
+        }
     }
 
     /// Jarvis is saying `text`, in `lang`, for the turn `turn_id` (a
