@@ -164,7 +164,7 @@ async fn turn(
     for _ in 0..MAX_STEPS {
         let size = context.profile.ctx_size;
         let kept = make_room(&mut request, &mut history_turns, with_tools, &retry, size)?;
-        // Only a second try or a step that checks thinks otherwise.
+        // Only a second try thinks otherwise.
         let step = written.step(|| retry.step(acted, request.thinking != thinking, thinking));
         let answered = answer(parts, &request, step, cancel, events).await?;
         request.messages.truncate(kept);
