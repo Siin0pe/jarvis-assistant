@@ -57,7 +57,7 @@ pub(crate) struct Definition {
     pub(crate) meaning: String,
 }
 
-/// A code example, coloured by its language.
+/// A code example.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct CodeExample {
     /// The language's name, as the model gave it: `c`, `python`, `sql`.

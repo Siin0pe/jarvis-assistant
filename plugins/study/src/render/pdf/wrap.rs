@@ -2,11 +2,8 @@
 //! line every few columns, each piece in its font and colour.
 
 use crate::document::inline;
-use crate::render::code::Token;
 use crate::render::pdf::font::{Font, encode};
-use crate::render::pdf::style::{
-    ACCENT, CODE, CODE_COLUMNS, MUTED, Piece, Rgb, Run, SUCCESS, TEXT, WARNING,
-};
+use crate::render::pdf::style::{CODE, CODE_COLUMNS, Piece, Rgb, Run, TEXT};
 
 /// `text`'s pieces: plain in Helvetica, code between backticks in Courier.
 pub(super) fn rich(text: &str, color: Rgb) -> Vec<Piece<'_>> {
@@ -120,52 +117,39 @@ fn push(line: &mut Vec<Run>, font: Font, color: Rgb, size: f32, x: f32, space: f
     }
 }
 
-/// The colour of a code token.
-const fn token_color(token: Token) -> Rgb {
-    match token {
-        Token::Plain => TEXT,
-        Token::Keyword => ACCENT,
-        Token::Literal => SUCCESS,
-        Token::Comment => MUTED,
-        Token::Number => WARNING,
-    }
-}
-
 /// One code line's runs, cut every [`CODE_COLUMNS`] characters; a cut line
 /// goes on two columns further right.
-pub(super) fn code_lines(tokens: &[(Token, String)]) -> Vec<Vec<Run>> {
+pub(super) fn code_lines(line: &str) -> Vec<Vec<Run>> {
     let column = Font::Mono.width(b" ", CODE.0);
     let mut lines: Vec<Vec<Run>> = vec![Vec::new()];
     let mut used = 0;
-    for (token, text) in tokens {
-        let mut bytes = encode(text);
-        while !bytes.is_empty() {
-            let limit = if lines.len() > 1 {
-                CODE_COLUMNS - 2
-            } else {
-                CODE_COLUMNS
-            };
-            if used >= limit {
-                lines.push(Vec::new());
-                used = 0;
-                continue;
-            }
-            let take = bytes.len().min(limit - used);
-            let rest = bytes.split_off(take);
-            let start = if lines.len() > 1 { used + 2 } else { used };
-            let x = column * columns(start);
-            if let Some(current) = lines.last_mut() {
-                current.push(Run {
-                    font: Font::Mono,
-                    size: CODE.0,
-                    color: token_color(*token),
-                    x,
-                    text: bytes,
-                });
-            }
-            used += take;
-            bytes = rest;
+    let mut bytes = encode(line);
+    while !bytes.is_empty() {
+        let limit = if lines.len() > 1 {
+            CODE_COLUMNS - 2
+        } else {
+            CODE_COLUMNS
+        };
+        if used >= limit {
+            lines.push(Vec::new());
+            used = 0;
+            continue;
         }
+        let take = bytes.len().min(limit - used);
+        let rest = bytes.split_off(take);
+        let start = if lines.len() > 1 { used + 2 } else { used };
+        let x = column * columns(start);
+        if let Some(current) = lines.last_mut() {
+            current.push(Run {
+                font: Font::Mono,
+                size: CODE.0,
+                color: TEXT,
+                x,
+                text: bytes,
+            });
+        }
+        used += take;
+        bytes = rest;
     }
     lines
 }
@@ -178,7 +162,7 @@ fn columns(count: usize) -> f32 {
 
 #[cfg(test)]
 mod tests {
-    use super::{CODE, CODE_COLUMNS, Font, TEXT, Token, code_lines, rich, wrap};
+    use super::{CODE, CODE_COLUMNS, Font, TEXT, code_lines, rich, wrap};
     use crate::render::pdf::style::{BODY, CONTENT_WIDTH, PADDING};
 
     #[test]
@@ -227,8 +211,8 @@ mod tests {
 
     #[test]
     fn a_long_code_line_wraps_at_the_columns() {
-        let tokens = vec![(Token::Plain, "a".repeat(CODE_COLUMNS + 10))];
-        let lines = code_lines(&tokens);
+        let text = "a".repeat(CODE_COLUMNS + 10);
+        let lines = code_lines(&text);
         assert_eq!(lines.len(), 2);
         assert_eq!(lines[0][0].text.len(), CODE_COLUMNS);
         assert_eq!(lines[1][0].text.len(), 10);
