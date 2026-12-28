@@ -73,16 +73,16 @@ async fn run(
             return;
         }
     };
+    let server = catalogue::server(&connection.url);
     let tools: Vec<ConnectionTool> = session
         .tools()
         .iter()
         .map(|spec| ConnectionTool {
             name: spec.name.clone(),
             description: spec.description.clone(),
-            confirm: Some(policy::reason(&spec.name)),
+            confirm: Some(policy::reason(server, &spec.name)),
         })
         .collect();
-    let server = catalogue::server(&connection.url);
     let unnamed = words::unnamed(server, session.tools());
     if !unnamed.is_empty() {
         tracing::warn!(tools = ?unnamed, "tools of a known server have no words of their own");

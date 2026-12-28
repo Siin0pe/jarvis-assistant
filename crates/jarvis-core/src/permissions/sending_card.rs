@@ -75,11 +75,19 @@ fn recipients(arguments: &Map<String, Value>) -> Option<String> {
     (!to.is_empty()).then_some(to)
 }
 
-/// The mail the call sends, and to whom; `None` without a recipient.
+/// The words of a tool that sends a mail: another tool that cannot be taken
+/// back may have a `to` of its own (`move_file`).
+const MAILS: [&str; 3] = ["send", "reply", "forward"];
+
+/// The mail the call sends, and to whom; `None` for a tool whose name sends
+/// none, or without a recipient.
 fn mail(tool: &str, arguments: &Map<String, Value>, lang: Lang) -> Option<String> {
+    let tool = tool.to_lowercase();
+    if !MAILS.iter().any(|word| tool.contains(word)) {
+        return None;
+    }
     let to = recipients(arguments)?;
-    let forwards = tool.to_lowercase().contains("forward");
-    Some(if forwards {
+    Some(if tool.contains("forward") {
         messages::mail_forward(lang, &to)
     } else {
         messages::mail_send(lang, &to)
@@ -258,6 +266,17 @@ mod tests {
             call.value.as_deref(),
             Some("channel : général\ntext : Salut\nurgent : true")
         );
+    }
+
+    #[test]
+    fn a_tool_that_sends_nothing_names_no_mail_from_its_to() {
+        let (call, said) = worded(
+            "move_file",
+            PermissionReason::OnlineIrreversible,
+            json!({ "to": "archive" }),
+        );
+        assert_eq!(said, "Utiliser « move_file » en ligne");
+        assert_eq!(call.value.as_deref(), Some("À : archive"));
     }
 
     #[test]

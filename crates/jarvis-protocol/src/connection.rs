@@ -13,9 +13,11 @@ use icu_properties::props::DefaultIgnorableCodePoint;
 use crate::ids::{ConnectionId, PluginId};
 
 mod address;
+pub mod agenda;
 mod arguments;
 mod catalogue;
 pub mod docs;
+pub mod gmail;
 mod ports;
 mod record;
 mod search;

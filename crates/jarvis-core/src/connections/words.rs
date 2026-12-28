@@ -6,7 +6,7 @@
 //! says, since one too many is better than a change that shows nothing.
 //! None of it reaches a permission (`policy.rs`).
 
-use jarvis_protocol::connection::{docs, sheets, slides};
+use jarvis_protocol::connection::{agenda, docs, gmail, sheets, slides};
 use jarvis_protocol::{CatalogueId, Lang, Localized, ToolLabel, ToolSpec};
 
 use crate::messages;
@@ -22,22 +22,22 @@ struct Change {
 
 /// Google Agenda's lookups.
 const AGENDA_LOOKUPS: [&str; 5] = [
-    "get_event",
-    "list_calendars",
-    "list_events",
-    "search_events",
-    "suggest_time",
+    agenda::GET_EVENT,
+    agenda::LIST_CALENDARS,
+    agenda::LIST_EVENTS,
+    agenda::SEARCH_EVENTS,
+    agenda::SUGGEST_TIME,
 ];
 
 /// Google Agenda's changes.
 const AGENDA: [Change; 4] = [
     Change {
-        tool: "create_event",
+        tool: agenda::CREATE_EVENT,
         step: messages::calendar_create_event_step,
         done: messages::calendar_create_event_done,
     },
     Change {
-        tool: "update_event",
+        tool: agenda::UPDATE_EVENT,
         step: messages::calendar_update_event_step,
         done: messages::calendar_update_event_done,
     },
@@ -47,7 +47,7 @@ const AGENDA: [Change; 4] = [
         done: messages::calendar_delete_event_done,
     },
     Change {
-        tool: "respond_to_event",
+        tool: agenda::RESPOND_TO_EVENT,
         step: messages::calendar_respond_to_event_step,
         done: messages::calendar_respond_to_event_done,
     },
@@ -55,29 +55,29 @@ const AGENDA: [Change; 4] = [
 
 /// Gmail's lookups.
 const GMAIL_LOOKUPS: [&str; 7] = [
-    "get_draft",
-    "get_message",
-    "get_thread",
-    "list_drafts",
-    "list_filters",
-    "list_labels",
-    "search_threads",
+    gmail::GET_DRAFT,
+    gmail::GET_MESSAGE,
+    gmail::GET_THREAD,
+    gmail::LIST_DRAFTS,
+    gmail::LIST_FILTERS,
+    gmail::LIST_LABELS,
+    gmail::SEARCH_THREADS,
 ];
 
 /// Gmail's changes.
 const GMAIL: [Change; 21] = [
     Change {
-        tool: "create_draft",
+        tool: gmail::CREATE_DRAFT,
         step: messages::gmail_create_draft_step,
         done: messages::gmail_create_draft_done,
     },
     Change {
-        tool: "update_draft",
+        tool: gmail::UPDATE_DRAFT,
         step: messages::gmail_update_draft_step,
         done: messages::gmail_update_draft_done,
     },
     Change {
-        tool: "send_message",
+        tool: gmail::SEND_MESSAGE,
         step: messages::gmail_send_message_step,
         done: messages::gmail_send_message_done,
     },
@@ -87,87 +87,87 @@ const GMAIL: [Change; 21] = [
         done: messages::gmail_reply_done,
     },
     Change {
-        tool: "forward",
+        tool: gmail::FORWARD,
         step: messages::gmail_forward_step,
         done: messages::gmail_forward_done,
     },
     Change {
-        tool: "create_label",
+        tool: gmail::CREATE_LABEL,
         step: messages::gmail_create_label_step,
         done: messages::gmail_create_label_done,
     },
     Change {
-        tool: "update_label",
+        tool: gmail::UPDATE_LABEL,
         step: messages::gmail_update_label_step,
         done: messages::gmail_update_label_done,
     },
     Change {
-        tool: "create_filter",
+        tool: gmail::CREATE_FILTER,
         step: messages::gmail_create_filter_step,
         done: messages::gmail_create_filter_done,
     },
     Change {
-        tool: "update_message_labels",
+        tool: gmail::UPDATE_MESSAGE_LABELS,
         step: messages::gmail_update_message_labels_step,
         done: messages::gmail_update_message_labels_done,
     },
     Change {
-        tool: "label_message",
+        tool: gmail::LABEL_MESSAGE,
         step: messages::gmail_label_message_step,
         done: messages::gmail_label_message_done,
     },
     Change {
-        tool: "label_thread",
+        tool: gmail::LABEL_THREAD,
         step: messages::gmail_label_thread_step,
         done: messages::gmail_label_thread_done,
     },
     Change {
-        tool: "unlabel_message",
+        tool: gmail::UNLABEL_MESSAGE,
         step: messages::gmail_unlabel_message_step,
         done: messages::gmail_unlabel_message_done,
     },
     Change {
-        tool: "unlabel_thread",
+        tool: gmail::UNLABEL_THREAD,
         step: messages::gmail_unlabel_thread_step,
         done: messages::gmail_unlabel_thread_done,
     },
     Change {
-        tool: "mark_message_spam",
+        tool: gmail::MARK_MESSAGE_SPAM,
         step: messages::gmail_mark_message_spam_step,
         done: messages::gmail_mark_message_spam_done,
     },
     Change {
-        tool: "mark_thread_spam",
+        tool: gmail::MARK_THREAD_SPAM,
         step: messages::gmail_mark_thread_spam_step,
         done: messages::gmail_mark_thread_spam_done,
     },
     Change {
-        tool: "unmark_message_spam",
+        tool: gmail::UNMARK_MESSAGE_SPAM,
         step: messages::gmail_unmark_message_spam_step,
         done: messages::gmail_unmark_message_spam_done,
     },
     Change {
-        tool: "unmark_thread_spam",
+        tool: gmail::UNMARK_THREAD_SPAM,
         step: messages::gmail_unmark_thread_spam_step,
         done: messages::gmail_unmark_thread_spam_done,
     },
     Change {
-        tool: "trash_message",
+        tool: gmail::TRASH_MESSAGE,
         step: messages::gmail_trash_message_step,
         done: messages::gmail_trash_message_done,
     },
     Change {
-        tool: "trash_thread",
+        tool: gmail::TRASH_THREAD,
         step: messages::gmail_trash_thread_step,
         done: messages::gmail_trash_thread_done,
     },
     Change {
-        tool: "untrash_message",
+        tool: gmail::UNTRASH_MESSAGE,
         step: messages::gmail_untrash_message_step,
         done: messages::gmail_untrash_message_done,
     },
     Change {
-        tool: "untrash_thread",
+        tool: gmail::UNTRASH_THREAD,
         step: messages::gmail_untrash_thread_step,
         done: messages::gmail_untrash_thread_done,
     },
@@ -370,6 +370,22 @@ mod tests {
         );
         let label = of(agenda, "create_event").label.expect("a label");
         assert_eq!(label.get(Lang::Fr), "Créer un événement");
+    }
+
+    #[test]
+    fn every_tool_google_is_offered_with_has_words_or_is_a_lookup() {
+        for (server, offered) in [
+            (CatalogueId::GoogleCalendar, agenda::OFFERED),
+            (CatalogueId::Gmail, gmail::OFFERED),
+        ] {
+            let (lookups, changes) = known(Some(server));
+            for tool in offered {
+                assert!(
+                    lookups.contains(tool) || changes.iter().any(|change| change.tool == *tool),
+                    "{tool}"
+                );
+            }
+        }
     }
 
     #[test]
