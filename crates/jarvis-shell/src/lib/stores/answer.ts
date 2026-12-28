@@ -6,6 +6,9 @@
 // far as the voice reads it (`speech.sentence`). Built once, added to at
 // each delta: never split again from the whole text.
 
+import MarkdownIt from "markdown-it";
+import type { Token } from "markdown-it";
+
 /** One word of the answer. */
 export interface AnswerWord {
   /** The word, as the model wrote it: Markdown marks included (`shownWord` hides them). */
@@ -86,17 +89,75 @@ export function addDelta(answer: Answer, text: string, atMs: number): void {
   }
 }
 
+// CommonMark with GFM tables and strikethrough, as the voice's parser reads
+// it. Raw HTML is tokenized and shown as written; the renderer is never called.
+const markdown = new MarkdownIt({ html: true });
+
+/** The marks a word leaves at its edge when the word that closes them is still to come. */
+const OPEN_MARKS = new Set(["*", "`"]);
+const TRAILING_PUNCTUATION = new Set([".", ",", ":", ";", "!", "?", ")", "»", '"', "'"]);
+
+/** Where an ordered list's numbering starts. */
+function orderedStart(token: Token): number {
+  const start = token.attrs?.find(([name]) => name === "start")?.[1];
+  return start === undefined ? 1 : Number(start);
+}
+
+/** Plain text of the tokens markdown-it read; no HTML tag is ever written. */
+function plainText(tokens: Token[]): string {
+  let out = "";
+  for (const token of tokens) {
+    switch (token.type) {
+      case "inline":
+        out += plainText(token.children ?? []);
+        break;
+      case "text":
+      case "code_inline":
+      case "html_inline":
+      case "image":
+      case "fence":
+      case "code_block":
+      case "html_block":
+        out += token.content;
+        break;
+      case "softbreak":
+      case "hardbreak":
+        out += "\n";
+        break;
+      case "bullet_list_open":
+        out += token.markup;
+        break;
+      case "ordered_list_open":
+        out += `${orderedStart(token)}${token.markup}`;
+        break;
+      default:
+        break;
+    }
+  }
+  return out;
+}
+
+/** Drops the emphasis or code marks a word leaves unclosed at its edges, before trailing punctuation too. */
+function trimOpenMarks(text: string): string {
+  let start = 0;
+  while (start < text.length && OPEN_MARKS.has(text.charAt(start))) start++;
+  let suffix = text.length;
+  while (suffix > start && TRAILING_PUNCTUATION.has(text.charAt(suffix - 1))) suffix--;
+  let end = suffix;
+  while (end > start && OPEN_MARKS.has(text.charAt(end - 1))) end--;
+  return text.slice(start, end) + text.slice(suffix);
+}
+
 /**
- * A word as the full screen shows it: the model's Markdown marks hidden
- * (JAR-317). Emphasis and inline code marks at the word's edges go, before a
- * trailing punctuation too (`**Risotto**:` shows `Risotto:`); a heading's `#`
- * and a rule (`---`) show nothing. A list's `-` or `1.` stays: it reads as
- * written. Still plain text, never HTML. The voice drops the same marks in
- * the core (`SpeechFilter`).
+ * A word as the full screen shows it: the model's Markdown read by
+ * markdown-it and turned into plain text. Emphasis, links, code, headings
+ * and rules lose their marks; a list's `-` or `1.` stays, as written. HTML
+ * stays text, never markup. A word arrives alone, so marks the next word
+ * closes are trimmed at its edges (`**un`, `essai**.` show `un`, `essai.`).
+ * The voice drops the same marks in the core (`SpeechFilter`).
  */
 export function shownWord(text: string): string {
-  if (/^#{1,6}$/.test(text) || /^([-*_])\1{2,}$/.test(text)) return "";
-  return text.replace(/^[*`]+/, "").replace(/[*`]+(?=[.,:;!?)»"']*$)/, "");
+  return trimOpenMarks(plainText(markdown.parse(text, {})));
 }
 
 /** A whole answer as the HUD shows it: each word through `shownWord`, its spaces and line breaks kept. */
