@@ -4,7 +4,7 @@ The notes of each release, newest first: the updater shows them in the app, and 
 
 ## 1.0.0-beta.2
 
-- Mail: a new "Chiffrement de l'envoi" setting chooses TLS or STARTTLS, so a server that asks for STARTTLS on another port than 587, such as 25 or 2525, can now send. Mail is never sent unencrypted. A port you had already entered is kept.
+- Mail: a new "Chiffrement de l'envoi" setting chooses TLS or STARTTLS, so a server that asks for STARTTLS on another port than 587, such as 25 or 2525, can now send. Mail is never sent unencrypted. A port you had already entered is kept: if the SMTP port field shows 465 and you choose STARTTLS, empty it.
 
 ## 1.0.0-beta.1
 
