@@ -16,7 +16,7 @@ use tokio_util::sync::CancellationToken;
 
 use super::super::calls::{USER_REFUSED, refused_result, result_text};
 use super::super::ports::{PlanFacts, PlanGate, Reviewed, Verdict};
-use super::super::seen;
+use super::super::tool_ids;
 use super::deferred::Deferred;
 use super::exact::PlanWords;
 use super::execute::execute;
@@ -458,7 +458,7 @@ pub(super) async fn run_plan(
     let plan: Vec<ToolCall> = calls.iter().map(|(_, call)| call.clone()).collect();
     let settings_now = settings_tool::current_values(&parts.settings, &plan);
     let plugins_off = parts.plugins_tool.left_off(&plan);
-    let named = seen::names(&*parts.gate, &plan, messages);
+    let named = tool_ids::names(&*parts.gate, &plan, messages);
     let facts = PlanFacts {
         lang: within.turn.lang,
         untrusted_sources,

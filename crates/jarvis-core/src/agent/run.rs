@@ -12,7 +12,7 @@ use super::calls::CallReader;
 use super::claims;
 use super::given;
 use super::prompt;
-use super::seen;
+use super::tool_ids;
 use crate::account_tool;
 
 mod action;
@@ -288,7 +288,7 @@ fn read_calls(
 ) -> Vec<Result<ToolCall, String>> {
     requested
         .iter()
-        .map(|call| seen::checked(&*parts.gate, reader.read(call)?, messages))
+        .map(|call| tool_ids::checked(&*parts.gate, reader.read(call)?, messages))
         .collect()
 }
 
