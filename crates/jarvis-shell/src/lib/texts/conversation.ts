@@ -1,123 +1,122 @@
 // What a conversation shows: the approval card, the answer, the keyboard
 // entry, and the popups a plugin shows. Part of `texts`.
 
+import { msg } from "../language.svelte";
 import type { CatalogueId } from "../protocol/CatalogueId";
 import type { DiffLine } from "../protocol/DiffLine";
 import type { LookMode } from "../protocol/LookMode";
 import { PRIVACY } from "./privacy";
-import { PAUSE_LISTENING, UNREACHABLE } from "./shared";
 
 export const conversation = {
   approval: {
     /** The card's kicker (mockup 02). */
-    waiting: "J'attends ta réponse",
-    run: "Lancer",
-    no: "Non",
+    get waiting() { return msg("conversation-approval-waiting"); },
+    get run() { return msg("conversation-approval-run"); },
+    get no() { return msg("conversation-approval-no"); },
     /** On a card that links an account (ADR-0134), in place of « Lancer » and « Non ». */
     link: {
-      gmail: "Lier ma boîte",
-      google_calendar: "Lier mon agenda",
-      google_drive: "Lier mon Drive",
-      google_sheets: "Lier mes tableaux",
-      google_docs: "Lier mes documents",
-      google_slides: "Lier mes présentations",
+      get gmail() { return msg("conversation-approval-link-gmail"); },
+      get google_calendar() { return msg("conversation-approval-link-google_calendar"); },
+      get google_drive() { return msg("conversation-approval-link-google_drive"); },
+      get google_sheets() { return msg("conversation-approval-link-google_sheets"); },
+      get google_docs() { return msg("conversation-approval-link-google_docs"); },
+      get google_slides() { return msg("conversation-approval-link-google_slides"); },
     } satisfies Record<CatalogueId, string>,
-    notNow: "Pas maintenant",
+    get notNow() { return msg("conversation-approval-notNow"); },
     /** « Toujours », for the whole tool, as in « Fonctions » (ADR-0084). */
-    alwaysTool: "Toujours pour cet outil",
+    get alwaysTool() { return msg("conversation-approval-alwaysTool"); },
     /** Before the folder a call acts in. */
-    folder: "Dans",
+    get folder() { return msg("conversation-approval-folder"); },
     /** ADR-0030's warning; the sources follow. */
-    untrusted: (sources: string) =>
-      `Cette étape suit ${sources} : vérifie que c'est bien ta demande.`,
-    voiceBoth: "Tu peux aussi dire « oui » ou « non ».",
-    voiceNo: "Tu peux aussi dire « non » ; « oui » se donne ici.",
-    keysRun: "Entrée pour lancer, Échap pour refuser",
-    keysNo: "Échap pour refuser",
+    untrusted: (sources: string) => msg("conversation-approval-untrusted", { sources }),
+    get voiceBoth() { return msg("conversation-approval-voiceBoth"); },
+    get voiceNo() { return msg("conversation-approval-voiceNo"); },
+    get keysRun() { return msg("conversation-approval-keysRun"); },
+    get keysNo() { return msg("conversation-approval-keysNo"); },
     /** Shown when the core did not take the answer. */
-    refused: "La réponse n'a pas été prise. Réessaie dans un instant.",
+    get refused() { return msg("conversation-approval-refused"); },
     /** Shown when the answer could not reach the core. */
-    unsent: "Jarvis n'a pas reçu ta réponse.",
+    get unsent() { return msg("conversation-approval-unsent"); },
   },
   answer: {
     /** The answer's scrolling region, read by a screen reader. */
-    region: "Réponse de Jarvis",
+    get region() { return msg("conversation-answer-region"); },
     /** How the answer opens whole in a large panel, read by a screen reader. */
-    open: "Entrée pour l'ouvrir en grand",
+    get open() { return msg("conversation-answer-open"); },
     /** The request's scrolling region, read by a screen reader. */
-    request: "Ta demande",
+    get request() { return msg("conversation-answer-request"); },
     /** The receipts under the answer, read by a screen reader. */
-    receipts: "Actions de Jarvis",
+    get receipts() { return msg("conversation-answer-receipts"); },
     /** The receipts the answer's box has no room for (two at least), `alone` when it shows none. */
     otherReceipts: (others: number, notDone: number, alone: boolean) => {
-      const actions = alone ? `${others} actions` : `et ${others} autres actions`;
-      return notDone === 0 ? actions : `${actions}, dont ${notDone} en échec ou ${notDone === 1 ? "refusée" : "refusées"}`;
+      const actions = msg(alone ? "conversation-answer-receiptsAlone" : "conversation-answer-receiptsMore", { count: others });
+      return notDone === 0 ? actions : msg("conversation-answer-receiptsNotDone", { actions, count: notDone });
     },
     /** A turn stopped before its end (`turn.ended` interrupted). */
-    interrupted: "Réponse arrêtée.",
+    get interrupted() { return msg("conversation-answer-interrupted"); },
     /** A turn that failed without saying why. */
-    failed: "La réponse a échoué.",
+    get failed() { return msg("conversation-answer-failed"); },
     /** Shown on the settings or history while Jarvis answers. */
-    answering: "Jarvis répond",
+    get answering() { return msg("conversation-answer-answering"); },
     /** Shown on the settings or history once Jarvis finished answering. */
-    answered: "Jarvis a répondu",
+    get answered() { return msg("conversation-answer-answered"); },
     /** Opens the full screen to read the answer. */
-    show: "Voir la réponse",
+    get show() { return msg("conversation-answer-show"); },
   },
   /** The recent exchanges shown on the right of the full screen (JAR-571). */
   exchanges: {
     /** The region's name and the focusable handle that recalls the list. */
-    title: "Derniers échanges",
+    get title() { return msg("conversation-exchanges-title"); },
     /** Opens the full history screen from the recent exchanges zone. */
-    allHistory: "Tout l'historique",
+    get allHistory() { return msg("conversation-exchanges-allHistory"); },
   },
   /** The microphone's buttons, by the keyboard entry. */
   microphone: {
-    cut: "Couper le micro",
-    open: "Rétablir le micro",
+    get cut() { return msg("conversation-microphone-cut"); },
+    get open() { return msg("conversation-microphone-open"); },
     /** Click to speak, in hands-free mode. */
-    talk: "Parler",
+    get talk() { return msg("conversation-microphone-talk"); },
     /** Held to speak, in push to talk. */
-    hold: "Maintenir pour parler",
+    get hold() { return msg("conversation-microphone-hold"); },
     /** Shown when a click arrives without a held press, as from an accessibility tool. */
-    holdHint: "Pour parler, maintiens Espace, Entrée ou le bouton de la souris enfoncé.",
+    get holdHint() { return msg("conversation-microphone-holdHint"); },
     /** Why the talk button is disabled. */
-    muted: "Micro coupé",
-    noDevice: "Aucun micro",
-    unavailable: "Voix indisponible",
-    starting: "La voix démarre",
-    refused: "Le micro n'a pas changé. Réessaie dans un instant.",
-    unreachable: "Jarvis ne répond pas : le micro n'a pas changé.",
+    get muted() { return msg("conversation-microphone-muted"); },
+    get noDevice() { return msg("conversation-microphone-noDevice"); },
+    get unavailable() { return msg("conversation-microphone-unavailable"); },
+    get starting() { return msg("conversation-microphone-starting"); },
+    get refused() { return msg("conversation-microphone-refused"); },
+    get unreachable() { return msg("conversation-microphone-unreachable"); },
     /** Shown when `listen.wake` is refused or never reached the core. */
-    wakeRefused: "L'écoute n'a pas démarré. Réessaie dans un instant.",
-    wakeUnreachable: "Jarvis ne répond pas : l'écoute n'a pas démarré.",
+    get wakeRefused() { return msg("conversation-microphone-wakeRefused"); },
+    get wakeUnreachable() { return msg("conversation-microphone-wakeUnreachable"); },
   },
   entry: {
     /** The button that opens the field. */
-    open: "Écrire",
+    get open() { return msg("conversation-entry-open"); },
     /** The field's name, read by a screen reader. */
-    label: "Écrire à Jarvis",
-    placeholder: "Écris ta demande, Entrée pour l'envoyer",
-    send: "Envoyer",
+    get label() { return msg("conversation-entry-label"); },
+    get placeholder() { return msg("conversation-entry-placeholder"); },
+    get send() { return msg("conversation-entry-send"); },
     /** Sends `conversation.suspend` while an answer runs or is spoken. */
-    stop: "Arrêter",
+    get stop() { return msg("conversation-entry-stop"); },
     /** The same command while Jarvis only listens. */
-    pause: PAUSE_LISTENING,
+    get pause() { return msg("shared-pauseListening"); },
     /** The core could not be reached. */
-    unreachable: "Jarvis ne répond pas : la demande n'est pas partie.",
-    modelUnavailable: "Le modèle n'est pas prêt : réessaie dans un instant.",
-    updateInstalling: "Jarvis se met à jour : réessaie dans un instant.",
+    get unreachable() { return msg("conversation-entry-unreachable"); },
+    get modelUnavailable() { return msg("conversation-entry-modelUnavailable"); },
+    get updateInstalling() { return msg("conversation-entry-updateInstalling"); },
     /** Another refusal of `turn.submit` or `turn.interrupt`. */
-    refused: "Jarvis n'a pas pu prendre la demande.",
+    get refused() { return msg("conversation-entry-refused"); },
   },
   /** Requests offered on the full screen at rest (JAR-544). */
   suggestions: {
     /** Names the row of suggestions for a screen reader. */
-    label: "Suggestions de demandes",
+    get label() { return msg("conversation-suggestions-label"); },
     /** Connected accounts, named by the tool their server lists. */
     accounts: {
-      list_events: { en: "What's on my calendar?", fr: "Qu'est-ce que j'ai de prévu ?" },
-      search_threads: { en: "Search my e-mails", fr: "Cherche dans mes e-mails" },
+      get list_events() { return msg("conversation-suggestions-accounts-list_events"); },
+      get search_threads() { return msg("conversation-suggestions-accounts-search_threads"); },
     },
   },
   /**
@@ -125,82 +124,81 @@ export const conversation = {
    * son », told apart from « Arrêter la voix », which stops one answer.
    */
   voiceOutput: {
-    cut: "Couper le son",
-    restore: "Rétablir le son",
-    refused: "La voix n'a pas changé. Réessaie dans un instant.",
-    unreachable: "Jarvis ne répond pas : la voix n'a pas changé.",
+    get cut() { return msg("conversation-voiceOutput-cut"); },
+    get restore() { return msg("conversation-voiceOutput-restore"); },
+    get refused() { return msg("conversation-voiceOutput-refused"); },
+    get unreachable() { return msg("conversation-voiceOutput-unreachable"); },
   },
   popups: {
     /** The frame's close button, read by a screen reader (the glyph is ×). */
-    close: "Fermer",
+    get close() { return msg("conversation-popups-close"); },
     /** The privacy line, by the note the plugin picked. */
     privacy: PRIVACY,
     /** Shown on a popup whose command the core refused. */
-    refused: "Jarvis n'a pas pu le faire. Réessaie dans un instant.",
+    get refused() { return msg("conversation-popups-refused"); },
     /** Shown on a popup whose command never reached the core. */
-    unreachable: UNREACHABLE,
+    get unreachable() { return msg("shared-unreachable"); },
     web: {
-      sources: "Sources",
+      get sources() { return msg("conversation-popups-web-sources"); },
       /** Under « Sources »: what was sent to the search service. */
-      query: (query: string) => `Recherche : ${query}`,
+      query: (query: string) => msg("conversation-popups-web-query", { query }),
       /** A citation's name for a screen reader: « Source 1 : Brave Search API… ». */
-      cite: (number: number, title: string) => `Source ${number} : ${title}`,
+      cite: (number: number, title: string) => msg("conversation-popups-web-cite", { number: String(number), title }),
       /** A source whose address is not a web page: shown, not linked. */
-      noLink: "adresse non ouvrable",
+      get noLink() { return msg("conversation-popups-web-noLink"); },
       /** The answer cites a source the list does not have. */
-      unknownCite: (number: number) => `Source ${number} introuvable`,
+      unknownCite: (number: number) => msg("conversation-popups-web-unknownCite", { number: String(number) }),
       /** What leaves the computer for a web search: the query only. */
       privacy: PRIVACY.only_query_sent,
     },
     /** « Regarder l'écran » (`PopupEcran`). */
     screen: {
       /** The card's heading before the plugin sends the question. */
-      title: "Regard sur l'écran",
+      get title() { return msg("conversation-popups-screen-title"); },
       modes: {
-        zone: "Zone",
-        window: "Fenêtre",
-        screen: "Écran entier",
+        get zone() { return msg("conversation-popups-screen-modes-zone"); },
+        get window() { return msg("conversation-popups-screen-modes-window"); },
+        get screen() { return msg("conversation-popups-screen-modes-screen"); },
       } satisfies Record<LookMode, string>,
       /** The card while the plugin has not sent its answer. */
-      lookingArea: "Jarvis regarde la zone choisie.",
+      get lookingArea() { return msg("conversation-popups-screen-lookingArea"); },
     },
     /** « Fichier modifié » (`PopupFichier`). */
     file: {
-      title: (file: string) => `Jarvis a modifié ${file}`,
+      title: (file: string) => msg("conversation-popups-file-title", { file }),
       /** Where and when: « Dans ~/projets/api, il y a quelques secondes ». */
-      subtitle: (folder: string, since: string) => `Dans ${folder}, ${since}`,
+      subtitle: (folder: string, since: string) => msg("conversation-popups-file-subtitle", { folder, since }),
       since: {
-        seconds: "il y a quelques secondes",
-        minute: "il y a une minute",
-        minutes: (n: number) => `il y a ${n} minutes`,
-        hour: "il y a une heure",
-        hours: (n: number) => `il y a ${n} heures`,
+        get seconds() { return msg("conversation-popups-file-since-seconds"); },
+        get minute() { return msg("conversation-popups-file-since-minute"); },
+        minutes: (n: number) => msg("conversation-popups-file-since-minutes", { count: n }),
+        get hour() { return msg("conversation-popups-file-since-hour"); },
+        hours: (n: number) => msg("conversation-popups-file-since-hours", { count: n }),
       },
       /** The diff, read by a screen reader. */
-      diff: "Lignes modifiées",
+      get diff() { return msg("conversation-popups-file-diff"); },
       /** Each line's kind, read by a screen reader (the colors and the sign show it). */
       kinds: {
-        kept: "inchangée",
-        removed: "retirée",
-        added: "ajoutée",
+        get kept() { return msg("conversation-popups-file-kinds-kept"); },
+        get removed() { return msg("conversation-popups-file-kinds-removed"); },
+        get added() { return msg("conversation-popups-file-kinds-added"); },
       } satisfies Record<DiffLine["kind"], string>,
-      line: (n: number) => `ligne ${n}`,
-      undo: "Annuler la modification",
-      undone: "Modification annulée.",
-      open: "Ouvrir le fichier",
+      line: (n: number) => msg("conversation-popups-file-line", { line: String(n) }),
+      get undo() { return msg("conversation-popups-file-undo"); },
+      get undone() { return msg("conversation-popups-file-undone"); },
+      get open() { return msg("conversation-popups-file-open"); },
     },
     /** The Office surfaces. */
     office: {
-      changes: (count: number, document: string) =>
-        `${count} modification${count > 1 ? "s" : ""} dans ${document}`,
-      tracked: "En suivi des modifications.",
-      list: "Modifications",
-      acceptAll: "Accepter tout",
-      showIn: (app: string) => `Voir dans ${app}`,
+      changes: (count: number, document: string) => msg("conversation-popups-office-changes", { count, document }),
+      get tracked() { return msg("conversation-popups-office-tracked"); },
+      get list() { return msg("conversation-popups-office-list"); },
+      get acceptAll() { return msg("conversation-popups-office-acceptAll"); },
+      showIn: (app: string) => msg("conversation-popups-office-showIn", { app }),
       /** A button whose surface does not name its application. */
-      open: "Ouvrir dans Office",
-      cancel: "Annuler",
-      slideAdded: (slide: number, document: string) => `Diapositive ${slide} ajoutée à ${document}`,
+      get open() { return msg("conversation-popups-office-open"); },
+      get cancel() { return msg("conversation-popups-office-cancel"); },
+      slideAdded: (slide: number, document: string) => msg("conversation-popups-office-slideAdded", { slide: String(slide), document }),
     },
   },
 } as const;

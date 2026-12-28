@@ -2,160 +2,175 @@
 // telemetry, the bridge's words, the navigation, the keys, and the core's
 // notices and orb. Part of `texts`.
 
+import { msg } from "../language.svelte";
 import type { OrbState } from "../orb/state";
 import type { NoticeLevel } from "../protocol/NoticeLevel";
 import type { ShortcutAction } from "../protocol/ShortcutAction";
 import type { VoiceMode } from "../protocol/VoiceMode";
-import { PAUSE_LISTENING, UNREACHABLE } from "./shared";
 import type { BadgeState } from "./vocabulary";
 
 export const chrome = {
   badge: {
-    active: "Actif",
-    ready: "Prêt",
-    waiting: "En attente",
-    working: "En cours",
-    error: "Erreur",
+    get active() { return msg("chrome-badge-active"); },
+    get ready() { return msg("chrome-badge-ready"); },
+    get waiting() { return msg("chrome-badge-waiting"); },
+    get working() { return msg("chrome-badge-working"); },
+    get error() { return msg("chrome-badge-error"); },
   } satisfies Record<BadgeState, string>,
   progress: {
     /** Read by a screen reader when the progress has no known end. */
-    indeterminate: "En cours",
+    get indeterminate() { return msg("chrome-progress-indeterminate"); },
   },
+  /** Words someone said or a name, in the language's quotation marks. */
+  quoted: (text: string) => msg("chrome-quoted", { text }),
   brand: {
-    name: "Jarvis",
+    get name() { return msg("chrome-brand-name"); },
   },
   /** The line under the full screen's date. */
   upcoming: {
     /** Read before the time and the title by a screen reader. */
-    label: "À venir :",
+    get label() { return msg("chrome-upcoming-label"); },
   },
   /** The model's state in the full screen's header. */
   modelState: {
-    starting: "Le modèle démarre",
-    downloading: "Téléchargement du modèle",
-    stopped: "Modèle arrêté",
-    degraded: "Le modèle répond mal",
-    down: "Le modèle est en panne",
+    get starting() { return msg("chrome-modelState-starting"); },
+    get downloading() { return msg("chrome-modelState-downloading"); },
+    get stopped() { return msg("chrome-modelState-stopped"); },
+    get degraded() { return msg("chrome-modelState-degraded"); },
+    get down() { return msg("chrome-modelState-down"); },
     /** Under « en panne »: what brings the model back. */
-    downHint: "Choisis un autre modèle dans les réglages, ou relance Jarvis.",
+    get downHint() { return msg("chrome-modelState-downHint"); },
   },
   telemetry: {
     /** The footer's telemetry, read by a screen reader as one group. */
-    label: "Mesures",
-    cpu: "CPU",
-    gpu: "GPU",
-    speed: "Débit",
-    units: { gigabytes: "Go", tokensPerSecond: "jetons/s", percent: "%" },
+    get label() { return msg("chrome-telemetry-label"); },
+    get cpu() { return msg("chrome-telemetry-cpu"); },
+    get gpu() { return msg("chrome-telemetry-gpu"); },
+    get speed() { return msg("chrome-telemetry-speed"); },
+    units: {
+      get gigabytes() { return msg("chrome-telemetry-units-gigabytes"); },
+      get tokensPerSecond() { return msg("chrome-telemetry-units-tokensPerSecond"); },
+      get percent() { return msg("chrome-telemetry-units-percent"); }
+    },
   },
   bridge: {
     /** Shown when the core's event feed does not open; its reason goes to the log. */
-    feedFailed: "Jarvis ne répond pas. Ferme-le, puis relance-le.",
+    get feedFailed() { return msg("chrome-bridge-feedFailed"); },
   },
   nav: {
     /** The way back to the full screen, from every other screen. */
-    back: "Revenir à Jarvis",
-    settings: "Réglages",
+    get back() { return msg("chrome-nav-back"); },
+    get settings() { return msg("chrome-nav-settings"); },
     /** The gear while a downloaded update waits: it opens « Mises à jour ». */
-    settingsUpdate: "Réglages · mise à jour prête",
-    history: "Historique",
+    get settingsUpdate() { return msg("chrome-nav-settingsUpdate"); },
+    get history() { return msg("chrome-nav-history"); },
     /** The corner's way to the orb, as Escape does. */
-    reduce: "Réduire en orbe",
+    get reduce() { return msg("chrome-nav-reduce"); },
     /** The full screen's corner button: only the orb and the words, and back. */
-    minimalView: "Vue épurée",
-    showAll: "Tout afficher",
+    get minimalView() { return msg("chrome-nav-minimalView"); },
+    get showAll() { return msg("chrome-nav-showAll"); },
     /** The full screen's help: the keys, behind a small corner button. */
-    help: "Aide",
+    get help() { return msg("chrome-nav-help"); },
     /** The reduced window's button, read by a screen reader. */
-    openFullscreen: "Ouvrir le plein écran",
+    get openFullscreen() { return msg("chrome-nav-openFullscreen"); },
     /** Shown when the window could not be switched. */
-    switchFailed: "La fenêtre n'a pas pu changer.",
+    get switchFailed() { return msg("chrome-nav-switchFailed"); },
   },
   keys: {
     /** The full screen's help panel, above its keys. */
-    title: "Raccourcis",
+    get title() { return msg("chrome-keys-title"); },
     /** Held in the window to speak. */
-    ptt: { keys: ["Espace"], action: "Parler, touche maintenue" },
+    ptt: {
+      get keys() { return [msg("chrome-keys-ptt-keys-0")]; },
+      get action() { return msg("chrome-keys-ptt-action"); }
+    },
     /** Typing a letter opens the field (window key, always there). */
-    type: { keys: ["A…Z"], action: "Écrire une demande" },
+    type: {
+      get keys() { return [msg("chrome-keys-type-keys-0")]; },
+      get action() { return msg("chrome-keys-type-action"); }
+    },
     /** Escape reduces the window to the orb (the tray's « Passer en mode orbe »). */
-    reduce: { keys: ["Échap"], action: "Passer en mode orbe" },
+    reduce: {
+      get keys() { return [msg("chrome-keys-reduce-keys-0")]; },
+      get action() { return msg("chrome-keys-reduce-action"); }
+    },
     /** Ctrl+E (Cmd+E on macOS), in the window. */
-    minimalView: "Passer à la vue épurée",
+    get minimalView() { return msg("chrome-keys-minimalView"); },
     /** What each global shortcut does, beside its keys. */
     actions: {
-      wake: "M'appeler",
-      pause: "Me mettre en pause",
-      stop: "M'arrêter",
+      get wake() { return msg("chrome-keys-actions-wake"); },
+      get pause() { return msg("chrome-keys-actions-pause"); },
+      get stop() { return msg("chrome-keys-actions-stop"); },
     } satisfies Record<ShortcutAction, string>,
   },
   /** The core's notices, by the orb and on the full screen. */
   notices: {
     /** The live region's name, read by a screen reader. */
-    region: "Messages de Jarvis",
+    get region() { return msg("chrome-notices-region"); },
     /** The word of a level that asks for attention, so it is not told by its color alone. */
     level: {
-      warning: "Attention",
-      error: "Erreur",
+      get warning() { return msg("chrome-notices-level-warning"); },
+      get error() { return msg("chrome-notices-level-error"); },
     } satisfies Partial<Record<NoticeLevel, string>>,
     /** The close button, read with the notice's text. */
-    dismiss: "Fermer",
+    dismiss: (title: string) => msg("chrome-notices-dismiss", { title }),
     /** Shown on a notice whose command the core refused. */
-    refused: "Jarvis n'a pas pu le faire. Réessaie dans un instant.",
+    get refused() { return msg("chrome-notices-refused"); },
     /** Shown on a notice whose command never reached the core. */
-    unreachable: UNREACHABLE,
+    get unreachable() { return msg("shared-unreachable"); },
     /** The folded oldest notice's button, to read it whole. */
-    unfold: "Déplier",
+    get unfold() { return msg("chrome-notices-unfold"); },
     /** Notices past the ones shown: « 2 autres messages ». */
-    more: (count: number) => (count === 1 ? "1 autre message" : `${count} autres messages`),
+    more: (count: number) => msg("chrome-notices-more", { count }),
   },
   orb: {
     /** What the orb shows, read aloud by a screen reader (the mockup's captions). */
     states: {
-      rest: "Au repos, attend « Jarvis »",
-      paused: "En pause, garde la conversation",
-      listening: "T'écoute",
-      thinking: "Réfléchit",
-      speaking: "Parle",
-      waiting: "Attend ta réponse",
-      waking: "S'éveille",
+      get rest() { return msg("chrome-orb-states-rest"); },
+      get paused() { return msg("chrome-orb-states-paused"); },
+      get listening() { return msg("chrome-orb-states-listening"); },
+      get thinking() { return msg("chrome-orb-states-thinking"); },
+      get speaking() { return msg("chrome-orb-states-speaking"); },
+      get waiting() { return msg("chrome-orb-states-waiting"); },
+      get waking() { return msg("chrome-orb-states-waking"); },
     } satisfies Record<OrbState, string>,
     /** At rest, while the microphone does not listen by itself. */
     closed: {
-      muted: "Au repos, micro coupé",
-      ptt: "Au repos, appuyer pour parler",
+      get muted() { return msg("chrome-orb-closed-muted"); },
+      get ptt() { return msg("chrome-orb-closed-ptt"); },
     } satisfies Record<Exclude<VoiceMode, "listen">, string>,
     /** What each state looks like, under the six orbs of the mockup's frame. */
     captions: {
-      rest: "Au repos, attend « Jarvis »",
-      paused: "En pause, garde la conversation",
-      listening: "T'écoute, le spectre suit ta voix",
-      thinking: "Réfléchit, l'anneau accélère",
-      speaking: "Parle, le cœur bat",
-      waiting: "Attend ta réponse, passe à l'ambre",
-      waking: "S'éveille, une lumière fait le tour",
+      get rest() { return msg("chrome-orb-captions-rest"); },
+      get paused() { return msg("chrome-orb-captions-paused"); },
+      get listening() { return msg("chrome-orb-captions-listening"); },
+      get thinking() { return msg("chrome-orb-captions-thinking"); },
+      get speaking() { return msg("chrome-orb-captions-speaking"); },
+      get waiting() { return msg("chrome-orb-captions-waiting"); },
+      get waking() { return msg("chrome-orb-captions-waking"); },
     } satisfies Record<OrbState, string>,
     /** The mockup frame's title. */
-    statesTitle: "Le noyau réduit, selon ce que fait Jarvis",
+    get statesTitle() { return msg("chrome-orb-statesTitle"); },
     /** Said by a screen reader at each wake (`listen.woke`). */
-    woke: "Jarvis t'a entendu",
+    get woke() { return msg("chrome-orb-woke"); },
     /** The orb's right-click menu, the tray icon's actions too. */
     menu: {
       /** The menu's name, read by a screen reader. */
-      label: "Menu de Jarvis",
-      open: "Ouvrir Jarvis",
+      get label() { return msg("chrome-orb-menu-label"); },
+      get open() { return msg("chrome-orb-menu-open"); },
       /** The listening item, as the tray icon's: pause, resume, or start. */
-      pause: PAUSE_LISTENING,
-      resume: "Reprendre l'écoute",
-      listen: "Écouter",
-      stop: "Arrêter la voix",
-      settings: "Réglages",
-      quit: "Quitter Jarvis",
+      get pause() { return msg("shared-pauseListening"); },
+      get resume() { return msg("chrome-orb-menu-resume"); },
+      get listen() { return msg("chrome-orb-menu-listen"); },
+      get stop() { return msg("chrome-orb-menu-stop"); },
+      get settings() { return msg("chrome-orb-menu-settings"); },
+      get quit() { return msg("chrome-orb-menu-quit"); },
       /** The core refused an item. */
-      refused: "Jarvis n'a pas pu le faire. Réessaie dans un instant.",
+      get refused() { return msg("chrome-orb-menu-refused"); },
       /** « Écouter » while the microphone is cut, or in push to talk. */
-      closed: "Mon micro n'écoute pas : change-le en plein écran.",
+      get closed() { return msg("chrome-orb-menu-closed"); },
       /** The item never reached the core. */
-      unsent: "Jarvis ne répond pas : rien n'a changé.",
+      get unsent() { return msg("chrome-orb-menu-unsent"); },
     },
   },
 } as const;

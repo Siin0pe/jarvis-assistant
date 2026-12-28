@@ -7,14 +7,14 @@ Rules for the HUD (Svelte 5, TypeScript): its screens and words, the store that 
 - The HUD only displays: state comes from core events, actions go back as commands. No business logic in Svelte ([ADR-0005](../../../docs/decisions/ADR-0005-hud-svelte-vite.md)).
 - Svelte 5 runes (`$state`, `$derived`, `$effect`); TypeScript strict; import protocol types from `src/lib/protocol/`, never redeclare them.
 - Accessibility (ENF-07): real `<button>` / `<a href>` / labelled `<input>`, everything reachable with the keyboard, text contrast ≥ 4.5:1, `prefers-reduced-motion` respected.
-- **A sentence says what to do or what the user needs to know.** Plain short French, no exclamation mark, no code, id or English reason in front of the user. A privacy line says only what left the computer; when nothing did, the text is `null` and the screen draws no line. `description` of `SwitchRow` is optional.
+- **A sentence says what to do or what the user needs to know.** Plain and short, no exclamation mark, code, id or core reason. Texts are Fluent messages (`lib/texts/`), French in « tu » (`texts.test.ts`). A privacy line says only what left the computer; else `null`, with no line. `description` of `SwitchRow` is optional.
 - **One voice and one vocabulary, in the HUD and in the core's notices.** The core speaks of itself as « je »; a HUD screen names it « Jarvis ». An error has a subject and a verb (« Jarvis n'a pas pu lire les voix »), and an unsaved choice says what happens at next start. Words: « modèle » (not profil), « fonction » (not plugin), « message » (not notice), « e-mail », « mémoire vidéo », « jetons/s ». Keys match the keyboard (« Ctrl + Maj + S »); apostrophes are straight.
 
 ## HUD behaviour rules
 
 ### Words and screens
 
-- **One module names a key for every screen**: `src/lib/keys.ts` (`keyLabels`, `SUPER_KEY_NAMES`) names a shortcut's keys and the Super key on each system, from the system `src/lib/platform.ts` reads (`currentKeySystem`). Shared vocabulary is a leaf both import.
+- **One module names a key for every screen**: `src/lib/keys.ts` (`keyLabels`, `SUPER_KEY_NAMES`) names a shortcut's keys and each system's Super key, from what `src/lib/platform.ts` reads (`currentKeySystem`). Shared vocabulary is a leaf both import.
 - **What a card shows is read by the user**: a setting's name and its value with a unit, never the internal key (« followUpMs : 200000 »).
 - **A frame that offers navigation owes the way out of its last step**: the journey's last step has a primary « Terminer » that sends `onboarding.finish`, writing `"done"`.
 - **A screen two places show is one component, never a copy**: the download's rows, bar, pause, resume and failed-row retry live once in `ModelProgress.svelte`, drawn by the journey and « Réglages, Modèle ».

@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 // « Affichage » against a fake core that keeps the settings it accepts.
+import { setLanguage } from "../language.svelte";
 import { flushSync } from "svelte";
 import { describe, expect, it, vi } from "vitest";
 import type { Send } from "../bridge/send";
@@ -269,5 +270,15 @@ describe("« Affichage »", () => {
     expect(titles(root)).toEqual([MODE.title]);
     expect(list(root, MODE.title).disabled).toBe(true);
     expect(root.textContent).toContain(texts.display.unknown);
+  });
+});
+
+describe("the language of the lists", () => {
+  it("follows a change while the section is open", async () => {
+    const { root } = await open();
+    setLanguage("en");
+    flushSync();
+    expect([...root.querySelectorAll("option")].map((option) => option.textContent)).toContain("Windowed");
+    setLanguage("fr");
   });
 });

@@ -28,7 +28,7 @@
 
   const words = texts.display;
   const MODES: readonly DisplayMode[] = ["fullscreen", "borderless", "windowed"];
-  const modes: SelectOption<DisplayMode>[] = MODES.map((mode) => ({ value: mode, label: words.mode.names[mode] }));
+  const modes: SelectOption<DisplayMode>[] = $derived(MODES.map((mode) => ({ value: mode, label: words.mode.names[mode] })));
 
   // The section stays mounted on one core: `send` never changes.
   // svelte-ignore state_referenced_locally
