@@ -187,8 +187,10 @@ describe("the HUD's texts", () => {
 
   it("have a message in every language for each name built at run time", () => {
     for (const language of LANGUAGES) {
-      expect(hudCatalogues.has("en", `journey-voiceStep-languages-${language}`), language).toBe(true);
-      expect(texts.journey.voiceStep.languageName(language)).not.toBe("");
+      expect(hudCatalogues.has("en", `chrome-languages-${language}`), language).toBe(true);
+      expect(texts.languages.name(language)).not.toBe("");
+      expect(hudCatalogues.has("en", `first-launch-onboarding-parts-voice-${language}`), language).toBe(true);
+      expect(texts.onboarding.parts.voiceOf(language)).not.toBe("");
     }
     const keys = "Control+Shift+Alt+Option+Space+Enter+Escape+Backspace+Tab+Delete+Insert+Home+End+PageUp+PageDown+Numpad1";
     expect(keyLabels(keys, "windows")).toHaveLength(keys.split("+").length);

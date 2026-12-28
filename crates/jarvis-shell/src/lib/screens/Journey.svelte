@@ -31,6 +31,7 @@
   import logo from "../../../src-tauri/icons/icon.svg";
   import { mayFinish, mayGoNext, nextStep, previousStep, stepPosition } from "./journey";
   import DownloadBar from "./journey/DownloadBar.svelte";
+  import LanguageChoice from "./journey/LanguageChoice.svelte";
   import Machine from "./journey/Machine.svelte";
   import { hearsName } from "./microphone";
   import Welcome from "./journey/Welcome.svelte";
@@ -102,6 +103,8 @@
   const still = $derived(stillMotion(reducedMotion));
   const title = $derived(texts.journey.steps[journey.step]);
   const announcement = $derived(texts.journey.announce(at + 1, journey.steps.length, title));
+  /** The first screen and the welcome step offer the language, before the voice step. */
+  const asksLanguage = $derived(journey.step === journey.steps[0] || journey.step === "welcome");
 
   /** The title of the current step, focused at each arrival. */
   let heading = $state<HTMLHeadingElement | null>(null);
@@ -257,6 +260,9 @@
       <h1 id="journey-title" class="text-title" tabindex="-1" bind:this={heading}>{title}</h1>
       {#if texts.journey.leads[journey.step] !== null}
         <p class="lead">{texts.journey.leads[journey.step]}</p>
+      {/if}
+      {#if asksLanguage}
+        <LanguageChoice {settings} {send} />
       {/if}
       {#if journey.step === "folder"}
         <FolderStep {journey} {send} pick={pickFolder} />

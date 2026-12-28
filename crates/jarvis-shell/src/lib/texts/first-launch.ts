@@ -2,6 +2,7 @@
 // and the steps' words. Part of `texts`.
 
 import { msg } from "../language.svelte";
+import type { Lang } from "../protocol/Lang";
 import type { ModelFailure } from "../protocol/ModelFailure";
 import { onboardingTexts } from "./onboarding";
 
@@ -83,8 +84,7 @@ export const firstLaunch = {
       get vision() { return msg("first-launch-onboarding-parts-vision"); },
       get listening() { return msg("first-launch-onboarding-parts-listening"); },
       get voice() { return msg("first-launch-onboarding-parts-voice"); },
-      get voiceFr() { return msg("first-launch-onboarding-parts-voiceFr"); },
-      get voiceEn() { return msg("first-launch-onboarding-parts-voiceEn"); },
+      voiceOf: (language: Lang) => msg(`first-launch-onboarding-parts-voice-${language}`),
     },
   },
   /** The first-launch journey's frame and its steps. */

@@ -4,8 +4,19 @@
 use std::path::Path;
 
 use anyhow::Context as _;
-use jarvis_protocol::Theme;
+use jarvis_protocol::{CoreSettings, Lang, Theme};
 use jarvis_storage::{Config, ConfigStore, Secrets};
+
+/// A first launch, with no `config.toml` yet, takes the system's language
+/// for the journey's first screen; returns whether it changed and must be
+/// recorded.
+pub(super) fn preselect_language(settings: &mut CoreSettings, fresh: bool, system: Lang) -> bool {
+    if !fresh || settings.language == system {
+        return false;
+    }
+    settings.language = system;
+    true
+}
 
 /// The system's IANA time zone, for the date and time of the system prompt.
 ///
@@ -70,5 +81,23 @@ mod tests {
     #[test]
     fn a_theme_without_a_plugin_is_kept() {
         assert_eq!(shown_theme(&Config::default()), Theme::default());
+    }
+
+    #[test]
+    fn a_first_launch_takes_the_systems_language_only_when_it_differs() {
+        let mut settings = CoreSettings::default();
+        assert!(preselect_language(&mut settings, true, Lang::En));
+        assert_eq!(settings.language, Lang::En);
+
+        let mut same = CoreSettings::default();
+        assert!(!preselect_language(&mut same, true, Lang::Fr));
+        assert_eq!(same.language, Lang::Fr);
+
+        let mut recorded = CoreSettings {
+            language: Lang::En,
+            ..CoreSettings::default()
+        };
+        assert!(!preselect_language(&mut recorded, false, Lang::Fr));
+        assert_eq!(recorded.language, Lang::En);
     }
 }

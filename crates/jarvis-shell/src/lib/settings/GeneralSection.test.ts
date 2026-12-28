@@ -5,6 +5,7 @@ import { setLanguage } from "../language.svelte";
 import { flushSync } from "svelte";
 import { describe, expect, it, vi } from "vitest";
 import type { Send } from "../bridge/send";
+import { LANGUAGES } from "../i18n";
 import type { Command } from "../protocol/Command";
 import type { CommandOutcome } from "../protocol/CommandOutcome";
 import type { CoreStatus } from "../protocol/CoreStatus";
@@ -200,8 +201,9 @@ describe("GeneralSection", () => {
 
     expect(sent).toContainEqual({ type: "settings.update", settings: { ...read, functionBar: "right" } });
     expect(barList(root).value).toBe("right");
-    // Read again after the change, so the next one is sent at the new revision.
-    expect(sent.filter((c) => c.type === "settings.get")).toHaveLength(2);
+    // Both rows read the settings on mount, and the bar reads them again after
+    // the change, so the next one is sent at the new revision.
+    expect(sent.filter((c) => c.type === "settings.get")).toHaveLength(3);
   });
 
   it("leaves the bar where the core keeps it when the change is refused", async () => {
@@ -227,5 +229,18 @@ describe("the language of the bar's sides", () => {
     flushSync();
     expect([...root.querySelectorAll("option")].map((option) => option.textContent)).toContain("Left");
     setLanguage("fr");
+  });
+});
+
+describe("the language row", () => {
+  it("is shown in « Général » with the languages of the core's settings", async () => {
+    const read = settings({ revision: 7 });
+    const { root } = mount({ "settings.get": { status: "settings", settings: read } });
+    await settle();
+    const label = [...root.querySelectorAll("label")].find((one) => one.textContent === texts.language.title);
+    expect(label).toBeDefined();
+    const list = find<HTMLSelectElement>(root, `#${CSS.escape(label?.htmlFor ?? "")}`);
+    expect([...list.options].map((option) => option.value)).toEqual([...LANGUAGES]);
+    expect(list.value).toBe(read.language);
   });
 });

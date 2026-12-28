@@ -27,6 +27,12 @@ pub fn language() -> Lang {
     language_from(DataDir::resolve(), system::system_language())
 }
 
+/// The language the system's locale names.
+#[must_use]
+pub(crate) fn system_language() -> Lang {
+    system::system_language()
+}
+
 /// The language of a start whose data folder is `data`: the one
 /// `config.toml` records when it can be read, else `system`.
 fn language_from(data: Result<DataDir, StorageError>, system: Lang) -> Lang {
