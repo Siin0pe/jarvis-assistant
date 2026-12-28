@@ -43,7 +43,12 @@ impl ImapMailbox {
 #[async_trait]
 impl Mailbox for ImapMailbox {
     async fn open(&self) -> Result<Box<dyn Session>, MailError> {
-        let stream = tls::connect(&self.account.host, self.account.port).await?;
+        let Some(host) = self.account.host.as_deref() else {
+            return Err(MailError::NoServer {
+                proposed: String::new(),
+            });
+        };
+        let stream = tls::connect(host, self.account.port).await?;
         let session = ImapSession::login(stream, &self.account).await?;
         Ok(Box::new(session))
     }

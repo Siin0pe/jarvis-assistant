@@ -1,10 +1,9 @@
 //! The plugin's HTML template: one page in Jarvis's light colours, with
-//! framed boxes, coloured code and a print style for A4 paper.
+//! framed boxes, code blocks and a print style for A4 paper.
 
 use std::fmt::Write as _;
 
 use crate::document::{Callout, CodeExample, Document, Part, Tone, inline};
-use crate::render::code::{Token, highlight};
 
 /// The page's style: the light theme of the HUD (`tokens.css`), Saira when
 /// installed, and a print style that keeps a box or a code example on one
@@ -36,10 +35,6 @@ pre { margin: 0; background: var(--raised); padding: 14px 16px; border-radius: 8
   overflow-x: auto; font-size: 13.5px; line-height: 1.5; }
 pre code { background: none; padding: 0; font-size: 1em; }
 figcaption { color: var(--muted); font-size: 13px; margin-top: 6px; }
-.kw { color: var(--accent); font-weight: 600; }
-.str { color: var(--ok); }
-.com { color: var(--muted); font-style: italic; }
-.num { color: var(--warn); }
 aside { border-left: 4px solid var(--accent); background: var(--key);
   border-radius: 0 8px 8px 0; padding: 12px 18px; margin: 20px 0; }
 aside.warning { border-color: var(--warn); background: var(--warn-bg); }
@@ -126,33 +121,14 @@ fn list(html: &mut String, items: &[String]) {
     html.push_str("</ul>\n");
 }
 
-/// Appends a code example, its tokens in their colours.
+/// Appends a code example.
 fn code_html(html: &mut String, example: &CodeExample) {
-    html.push_str("<figure>\n<pre><code>");
-    for (index, line) in highlight(example.language.as_deref(), &example.code)
-        .iter()
-        .enumerate()
-    {
-        if index > 0 {
-            html.push('\n');
-        }
-        for (token, text) in line {
-            let class = match token {
-                Token::Plain => None,
-                Token::Keyword => Some("kw"),
-                Token::Literal => Some("str"),
-                Token::Comment => Some("com"),
-                Token::Number => Some("num"),
-            };
-            match class {
-                Some(class) => {
-                    write!(html, "<span class=\"{class}\">{}</span>", escape(text)).ok();
-                }
-                None => html.push_str(&escape(text)),
-            }
-        }
-    }
-    html.push_str("</code></pre>\n");
+    writeln!(
+        html,
+        "<figure>\n<pre><code>{}</code></pre>",
+        escape(&example.code)
+    )
+    .ok();
     if let Some(caption) = &example.caption {
         writeln!(html, "<figcaption>{}</figcaption>", rich(caption)).ok();
     }
@@ -276,13 +252,24 @@ mod tests {
             html.contains("<dt>Pointeur</dt><dd>Une adresse.</dd>"),
             "{html}"
         );
-        assert!(
-            html.contains("<pre><code><span class=\"kw\">int</span> *p;</code></pre>"),
-            "{html}"
-        );
+        assert!(html.contains("<pre><code>int *p;</code></pre>"), "{html}");
         assert!(
             html.contains("<figcaption>Déclaration</figcaption>"),
             "{html}"
         );
+    }
+
+    #[test]
+    fn a_code_example_is_escaped_without_colour() {
+        let html = render(&document(vec![Part::Code(CodeExample {
+            language: Some("c".to_owned()),
+            code: "int *p = &x; // <a>".to_owned(),
+            caption: None,
+        })]));
+        assert!(
+            html.contains("<pre><code>int *p = &amp;x; // &lt;a&gt;</code></pre>"),
+            "{html}"
+        );
+        assert!(!html.contains("<span"), "{html}");
     }
 }
