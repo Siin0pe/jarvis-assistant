@@ -49,6 +49,10 @@ fn a_lone_letter_is_a_numeral_only_after_a_reigning_name() {
     assert_eq!(fr("Charles X abdiqua."), "Charles dix abdiqua.");
     assert_eq!(fr("Le pape Pie V."), "Le pape Pie cinq.");
     assert_eq!(en("Pope Leo X."), "Pope Leo the tenth.");
+    assert_eq!(fr("Le roi Harald V."), "Le roi Harald cinq.");
+    assert_eq!(fr("Édouard V disparut."), "Édouard cinq disparut.");
+    assert_eq!(fr("Juan Carlos I abdiqua."), "Juan Carlos premier abdiqua.");
+    assert_eq!(en("King Frederik X."), "King Frederik the tenth.");
 }
 
 #[test]
