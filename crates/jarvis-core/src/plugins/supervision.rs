@@ -228,8 +228,9 @@ fn give_up(inner: &Inner, plugin_id: &PluginId, cancel: &CancellationToken, reas
         .is_some_and(|at| at.elapsed() < CALM);
     publish_state(inner, plugin_id, entry, PluginState::Failed { reason });
     // Still under the lock: an `enable` that follows finds the question.
-    let asked = (plugin_id, entry.plugin.manifest.plugin.name.as_str());
+    let language = inner.bus.language();
+    let asked = (plugin_id, entry.plugin.manifest.plugin.name.get(language));
     inner
         .offer
-        .announce(&inner.bus, inner.bus.language(), delivery, asked, again);
+        .announce(&inner.bus, language, delivery, asked, again);
 }

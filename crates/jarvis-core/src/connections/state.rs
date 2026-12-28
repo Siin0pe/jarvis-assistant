@@ -3,7 +3,7 @@
 //! proposed connections import.
 
 use std::collections::BTreeMap;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use jarvis_protocol::{
     CommandError, Connection, ConnectionId, ConnectionState, ConnectionStore, Event, McpConnector,
@@ -15,6 +15,7 @@ use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
 
 use crate::events::EventBus;
+use crate::permissions::PermissionGate;
 
 /// One connection and what runs for it.
 pub(super) struct Entry {
@@ -22,6 +23,9 @@ pub(super) struct Entry {
     /// Watched by who waits for it to connect (`linked`).
     pub(super) state: watch::Sender<ConnectionState>,
     pub(super) run: Option<Run>,
+    /// The tools seen on this connection, kept after a disconnect or a
+    /// failure so removing it forgets their rules (ADR-0177).
+    pub(super) tools: Vec<String>,
 }
 
 impl Entry {
@@ -31,6 +35,7 @@ impl Entry {
             connection,
             state: watch::Sender::new(ConnectionState::Disconnected),
             run: None,
+            tools: Vec::new(),
         }
     }
 
@@ -52,6 +57,7 @@ pub(crate) struct Inner {
     pub(super) servers: Arc<dyn ServerHost>,
     pub(super) store: Arc<dyn ConnectionStore>,
     pub(super) bus: EventBus,
+    pub(super) permissions: OnceLock<PermissionGate>,
     pub(super) entries: Mutex<BTreeMap<ConnectionId, Entry>>,
     /// One change at a time: a connect racing a remove of the same
     /// connection would leave a server without its record.
@@ -62,10 +68,17 @@ impl Inner {
     /// Sets `id`'s state and publishes it, unless the connection is gone.
     pub(crate) fn set_state(&self, id: &ConnectionId, state: ConnectionState) {
         {
-            let entries = self.entries.lock();
-            let Some(entry) = entries.get(id) else {
+            let mut entries = self.entries.lock();
+            let Some(entry) = entries.get_mut(id) else {
                 return;
             };
+            if let ConnectionState::Connected { tools } = &state {
+                for tool in tools {
+                    if !entry.tools.contains(&tool.name) {
+                        entry.tools.push(tool.name.clone());
+                    }
+                }
+            }
             let changed = entry.state.send_if_modified(|current| {
                 let changes = *current != state;
                 if changes {

@@ -20,8 +20,8 @@ const WEB: PluginInfo = {
   manifest: {
     plugin: {
       id: "jarvis.websearch",
-      name: "Recherche web",
-      description: "Cherche sur le web.",
+      name: { en: "Recherche web" },
+      description: { en: "Cherche sur le web." },
       version: "0.1.0",
       api: "1",
       defaultEnabled: true,

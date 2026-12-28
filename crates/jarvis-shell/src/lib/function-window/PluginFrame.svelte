@@ -7,6 +7,7 @@
   // The frame takes the HUD's colour scheme, and the page its look with it
   // (`hello`); the frame stays hidden, and says it loads (`aria-busy`),
   // until the page says it took it (`ready`).
+  import { localized } from "../localized";
   import { onDestroy, untrack } from "svelte";
   import type { Send } from "../bridge/send";
   import { currentKeySystem } from "../platform";
@@ -86,7 +87,7 @@
   <iframe
     bind:this={frame}
     {src}
-    title={texts.functionWindow.frame(plugin.manifest.plugin.name)}
+    title={texts.functionWindow.frame(localized(plugin.manifest.plugin.name, lang))}
     sandbox="allow-scripts"
     referrerpolicy="no-referrer"
     class:ready

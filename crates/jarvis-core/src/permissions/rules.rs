@@ -30,6 +30,14 @@ impl Rules {
         Ok(())
     }
 
+    /// Removes the rules of `tools`, a removed connection's (ADR-0177):
+    /// `true` when one of them named one of `tools`.
+    pub(super) fn forget(&mut self, tools: &[String]) -> bool {
+        let before = self.0.len();
+        self.0.retain(|rule| !tools.contains(&rule.tool));
+        self.0.len() != before
+    }
+
     /// The effect of the rules of the tool `call` names, `None` when it has
     /// none. A `deny` rule wins over an `ask` one, which wins over an `allow`
     /// one: « Demander » asks every time (ADR-0084).

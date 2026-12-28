@@ -12,11 +12,14 @@
   import { connectionLine, connectionTools, isConnected } from "./connections";
   import FunctionRow from "./FunctionRow.svelte";
   import { stateLine } from "./functions";
+  import { localized } from "../localized";
+  import type { Lang } from "../protocol/Lang";
 
   let {
     plugins,
     selected,
     connections,
+    language,
     stateOf,
     onOf,
     switching,
@@ -31,6 +34,8 @@
     selected: PluginId | ConnectionId | null;
     /** Every connection recorded, with its last state. */
     connections: readonly ConnectionInfo[];
+    /** The settings' language, for the plugins' names. */
+    language: Lang;
     stateOf: (info: PluginInfo) => PluginState;
     onOf: (info: PluginInfo) => boolean;
     /** A move of the plugin's switch is on its way to the core. */
@@ -48,7 +53,7 @@
       {@const meta = info.manifest.plugin}
       {@const line = stateLine(stateOf(info))}
       <FunctionRow
-        name={meta.name}
+        name={localized(meta.name, language)}
         line="{texts.functions.tools(info.manifest.engine?.tools.length ?? 0)} · {line.text}"
         problem={line.problem}
         on={onOf(info)}

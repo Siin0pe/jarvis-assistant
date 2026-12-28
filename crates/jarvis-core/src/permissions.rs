@@ -184,6 +184,34 @@ impl PermissionGate {
         self
     }
 
+    /// Forgets the rules of `tools`, the tools of a removed connection
+    /// (ADR-0177): another server's tool of the same name keeps its default
+    /// permission, and every other rule stays. Nothing is recorded when no
+    /// rule named one of them.
+    pub async fn forget_tools(&self, tools: &[String]) {
+        if tools.is_empty() {
+            return;
+        }
+        let forgotten = self
+            .change(|state| {
+                if !state.rules.forget(tools) {
+                    return Ok::<_, Infallible>(false);
+                }
+                state
+                    .settings
+                    .rules
+                    .retain(|rule| !tools.contains(&rule.tool));
+                state.settings.revision = state.settings.revision.wrapping_add(1);
+                Ok(true)
+            })
+            .unwrap_or_else(|never| match never {});
+        if !forgotten {
+            return;
+        }
+        self.notify_changed();
+        self.record().await;
+    }
+
     /// Handles `permission.decide`, `permission.settings` and
     /// `permission.update`; gives any other command back.
     ///

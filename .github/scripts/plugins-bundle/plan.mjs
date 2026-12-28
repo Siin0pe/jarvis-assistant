@@ -132,10 +132,10 @@ export function exeSuffix(triple) {
  * repository's `plugins/` (sources) and to `src-tauri` (destinations), and the
  * `bundle` part of the configuration naming them. A program is a sidecar
  * (`binaries/<name>-<triple>`, which Tauri writes beside the executable as
- * `<name>`); a manifest, its skills and its window's folder are resources under `plugins/<folder>/`,
+ * `<name>`); a manifest, its skills, window and catalogues folders are resources under `plugins/<folder>/`,
  * the folder the application reads (ADR-0060).
  *
- * @param {Array<{ folder: string, programs: string[], skills: string | null, window?: string | null }>} plugins
+ * @param {Array<{ folder: string, programs: string[], skills: string | null, window?: string | null, texts?: string | null }>} plugins
  * @param {string} triple The Rust target the installer is built for.
  * @returns {{ programs: Array<{ program: string, destination: string }>,
  *   folders: Array<{ source: string, destination: string }>,
@@ -148,7 +148,7 @@ export function stagingPlan(plugins, triple) {
   );
   const folders = plugins.flatMap((plugin) => [
     { source: `${plugin.folder}/jarvis-plugin.toml`, destination: `resources/plugins/${plugin.folder}/jarvis-plugin.toml` },
-    ...[plugin.skills, plugin.window]
+    ...[plugin.skills, plugin.window, plugin.texts]
       .filter((sub) => typeof sub === "string")
       .map((sub) => ({ source: `${plugin.folder}/${sub}`, destination: `resources/plugins/${plugin.folder}/${sub}` })),
   ]);
@@ -220,7 +220,7 @@ export function missingFrom(entries, plugins, format) {
     }
     const manifest = `${layout.resources}plugins/${plugin.folder}/jarvis-plugin.toml`;
     if (!has(manifest)) missing.push(manifest);
-    for (const sub of [plugin.skills, plugin.window]) {
+    for (const sub of [plugin.skills, plugin.window, plugin.texts]) {
       if (typeof sub !== "string") continue;
       const folder = `${layout.resources}plugins/${plugin.folder}/${sub}`;
       if (!hasFolder(folder)) missing.push(`${folder}/`);

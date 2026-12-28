@@ -1,5 +1,8 @@
 //! The reminders' words in each of Jarvis's languages: what Jarvis says of
-//! them, and the texts of the notices it rings.
+//! them, and the texts of the notices it rings, from the plugin's catalogues
+//! (`texts/<lang>.ftl`, ADR-0175).
+
+use std::sync::LazyLock;
 
 use icu_calendar::types::Weekday;
 use icu_calendar::{Gregorian, Iso};
@@ -8,8 +11,8 @@ use icu_datetime::input::DateTime;
 use icu_datetime::{FixedCalendarDateTimeFormatter, NoCalendarFormatter};
 use icu_list::ListFormatter;
 use icu_list::options::ListFormatterOptions;
-use icu_locale_core::{Locale, locale};
-use jarvis_protocol::{Lang, Localized};
+use icu_locale_core::Locale;
+use jarvis_protocol::{Catalogues, Lang, Localized, MessageArgs};
 use jiff::ZonedDateTime;
 use jiff_icu::ConvertFrom as _;
 
@@ -18,6 +21,24 @@ use crate::period::Period;
 use crate::wanted::Ring;
 
 type Dates<F> = FixedCalendarDateTimeFormatter<Gregorian, F>;
+
+/// The plugin's catalogues, built into its program.
+static CATALOGUES: LazyLock<Option<Catalogues>> = LazyLock::new(|| {
+    Catalogues::parse([
+        (Lang::En, include_str!("../texts/en.ftl")),
+        (Lang::Fr, include_str!("../texts/fr.ftl")),
+    ])
+    .ok()
+});
+
+/// The message `id` in `lang`; its id if the catalogues lack it, which the
+/// tests of what is said refuse.
+fn message(lang: Lang, id: &str, args: &MessageArgs<'_>) -> String {
+    CATALOGUES
+        .as_ref()
+        .and_then(|catalogues| catalogues.format(lang, id, args).ok())
+        .unwrap_or_else(|| id.to_owned())
+}
 
 /// What writes a reminder in one language.
 pub(crate) struct Words {
@@ -39,10 +60,7 @@ pub(crate) struct Words {
 impl Words {
     /// The words of `lang`, with its date, list and time formatters.
     pub(crate) fn new(lang: Lang) -> Option<Self> {
-        let locale: Locale = match lang {
-            Lang::En => locale!("en"),
-            Lang::Fr => locale!("fr"),
-        };
+        let locale: Locale = lang.code().parse().ok()?;
         let day = fieldsets::MDE::long().with_time_hm();
         let day_and_year = fieldsets::YMDE::long().with_time_hm();
         Some(Self {
@@ -59,27 +77,24 @@ impl Words {
         })
     }
 
-    /// The words no standard gives.
-    fn pick<'a>(&self, en: &'a str, fr: &'a str) -> &'a str {
-        match self.lang {
-            Lang::En => en,
-            Lang::Fr => fr,
-        }
+    /// The message `id`, which takes no value.
+    fn word(&self, id: &str) -> String {
+        message(self.lang, id, &MessageArgs::new())
     }
 
     /// « Other days: » before the reminders that ring on other days.
-    pub(crate) fn other_days(&self) -> &'static str {
-        self.pick("Other days: ", "Autres jours : ")
+    pub(crate) fn other_days(&self) -> String {
+        format!("{} ", self.word("other-days"))
     }
 
     /// « Noted: » before a new or changed reminder.
-    pub(crate) fn noted(&self) -> &'static str {
-        self.pick("Noted: ", "C'est noté : ")
+    pub(crate) fn noted(&self) -> String {
+        format!("{} ", self.word("noted"))
     }
 
     /// « There is also: » before a reminder already there.
-    pub(crate) fn also(&self) -> &'static str {
-        self.pick("There is also: ", "Il y a aussi : ")
+    pub(crate) fn also(&self) -> String {
+        format!("{} ", self.word("also"))
     }
 
     /// `rings`, in the order given, as said at `now_ms`, or that nothing rings
@@ -91,14 +106,20 @@ impl Words {
         now_ms: u64,
     ) -> Option<String> {
         if rings.is_empty() {
-            let none = self.pick("No reminder", "Aucun rappel");
             return Some(match days {
-                None => format!("{none}."),
+                None => self.word("none"),
                 Some(Period { first, last }) if first == last => {
-                    format!("{none}, {}.", self.date(first))
+                    let date = self.date(first);
+                    message(
+                        self.lang,
+                        "none-on",
+                        &MessageArgs::new().text("date", &date),
+                    )
                 }
                 Some(Period { first, last }) => {
-                    format!("{none}, {} – {}.", self.date(first), self.date(last))
+                    let (first, last) = (self.date(first), self.date(last));
+                    let args = MessageArgs::new().text("first", &first).text("last", &last);
+                    message(self.lang, "none-between", &args)
                 }
             });
         }
@@ -116,7 +137,7 @@ impl Words {
     /// with no dash: the model goes on from it, and would add to a list.
     pub(crate) fn ring(&self, Ring { reminder, at_ms }: Ring<'_>, now_ms: u64) -> Option<String> {
         let when = match at_ms {
-            None => self.pick("already rung", "déjà sonné").to_owned(),
+            None => self.word("already-rung"),
             Some(at_ms) => {
                 let zone = &reminder.time_zone;
                 let at = model::local(at_ms, zone).ok()?;
@@ -125,15 +146,13 @@ impl Words {
         };
         let repeat = match reminder.repeat {
             Repeat::Once => String::new(),
-            Repeat::Daily => self.pick(" (every day)", " (chaque jour)").to_owned(),
-            Repeat::Monthly => self.pick(" (every month)", " (chaque mois)").to_owned(),
-            Repeat::Yearly => self.pick(" (every year)", " (chaque année)").to_owned(),
+            Repeat::Daily => format!(" {}", self.word("every-day")),
+            Repeat::Monthly => format!(" {}", self.word("every-month")),
+            Repeat::Yearly => format!(" {}", self.word("every-year")),
             Repeat::Weekdays | Repeat::Weekly => {
-                format!(
-                    " ({} {})",
-                    self.pick("every", "chaque"),
-                    self.weekdays(reminder)?
-                )
+                let days = self.weekdays(reminder)?;
+                let args = MessageArgs::new().text("days", &days);
+                format!(" {}", message(self.lang, "every-weekdays", &args))
             }
         };
         Some(format!("{}, {when}{repeat}.", reminder.text))
@@ -177,55 +196,39 @@ impl Words {
 /// The text of the notice that rings `text`, ended by a period.
 pub(crate) fn rings(text: &str) -> Localized {
     let end = if text.ends_with('.') { "" } else { "." };
-    each(|lang| match lang {
-        Lang::En => format!("Reminder: {text}{end}"),
-        Lang::Fr => format!("Rappel : {text}{end}"),
+    each(|lang| {
+        let args = MessageArgs::new().text("text", text);
+        format!("{}{end}", message(lang, "rings", &args))
     })
 }
 
 /// The label of the button that marks a reminder done.
 pub(crate) fn done() -> Localized {
-    each(|lang| match lang {
-        Lang::En => "Done".to_owned(),
-        Lang::Fr => "C'est fait".to_owned(),
-    })
+    each(|lang| message(lang, "done", &MessageArgs::new()))
 }
 
 /// The label of the button that postpones a reminder.
 pub(crate) fn later() -> Localized {
-    each(|lang| match lang {
-        Lang::En => "Later".to_owned(),
-        Lang::Fr => "Plus tard".to_owned(),
-    })
+    each(|lang| message(lang, "later", &MessageArgs::new()))
 }
 
 /// The notice sent once per episode when the scheduler cannot work out when a
 /// reminder rings; carries no reminder text.
 pub(crate) fn schedule_error() -> Localized {
-    each(|lang| match lang {
-        Lang::En => "A reminder could not be read: some reminders may not ring.".to_owned(),
-        Lang::Fr => {
-            "Un rappel n'a pas pu être lu : certains rappels risquent de ne pas sonner.".to_owned()
-        }
-    })
+    each(|lang| message(lang, "schedule-error", &MessageArgs::new()))
 }
 
 /// The notice sent once per episode when the reminders file cannot be saved;
 /// carries no reminder text.
 pub(crate) fn save_error() -> Localized {
-    each(|lang| {
-        let text = match lang {
-            Lang::En => {
-                "The reminders could not be saved: a reminder may ring again at the next start."
-            }
-            Lang::Fr => {
-                "Les rappels n'ont pas pu être enregistrés : un rappel risque de sonner à nouveau au prochain démarrage."
-            }
-        };
-        text.to_owned()
-    })
+    each(|lang| message(lang, "save-error", &MessageArgs::new()))
 }
 
+/// What `say` gives in every language of Jarvis.
 fn each(say: impl Fn(Lang) -> String) -> Localized {
-    Localized::en_fr(say(Lang::En), say(Lang::Fr))
+    Lang::ALL
+        .into_iter()
+        .fold(Localized::new(say(Lang::En)), |texts, lang| {
+            texts.with(lang, say(lang))
+        })
 }

@@ -85,9 +85,14 @@ language table, its loaders, the plugin port and their checks.
    `Catalogue::parse`, and another requires every language in every text of
    the repository's manifests.
 7. **A plugin's `name` and `description` are localized for display** like its
-   other messages; the model still reads the English text. This amends
-   point 3 of [ADR-0173](ADR-0173-plugin-messages-in-each-language.md); the
-   plugin manifests move in JAR-756.
+   other messages; the model still reads the English text, and the signed list
+   of plugins says it. A manifest may still write one string, read as English.
+   This amends point 3 of
+   [ADR-0173](ADR-0173-plugin-messages-in-each-language.md), and its points 4
+   and 5: a plugin's Rust words and its window's words are its catalogues. The
+   program builds them in; its window imports `texts.js`, which the shell
+   writes from the installed plugin's bounded, checked catalogues, and reads it
+   with the copy of Fluent the package carries. `PROTOCOL_VERSION` is 81.
 8. **Language rules stay code**, one module per language: understanding and
    reading aloud are not catalogue entries. Adding a language adds a `Lang`
    variant, one catalogue per component and language, its rule modules and
@@ -110,13 +115,14 @@ language table, its loaders, the plugin port and their checks.
   and no locked series is duplicated; `@fluent/bundle` carries no
   dependencies and matches the project's Node engines.
 - A plugin window has no network: the shell serves it its plugin's catalogues
-  and Fluent library from the installed folder (JAR-756).
+  and Fluent library from the installed folder. An application older than
+  protocol 81 refuses a package whose manifest names a plugin with a table.
 - The HUD's tutoiement guard reads its French catalogues, and
   `texts.test.ts` refuses a text written in a component or a module. The
   shell's catalogues hold the tray menu and its tooltip, the shell's notices
   and the start failure window; the tray and the shortcuts' notices follow a
   language change (JAR-754). The core's catalogues hold what it shows and says
-  (JAR-755, `messages.rs`), and the plugins' are empty until JAR-756.
+  (JAR-755, `messages.rs`), and each plugin ships its own catalogues (JAR-756).
 
 ## Sources
 
