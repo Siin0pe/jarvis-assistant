@@ -87,6 +87,128 @@ const FEMININE: &[&str] = &[
     "nuit",
 ];
 
+/// First names a reigning I, V or X follows, French and English: after
+/// another capital word, a lone letter stays a letter (« Monsieur X »).
+const REGNAL: &[&str] = &[
+    "abdallah",
+    "abdullah",
+    "adrian",
+    "adrien",
+    "albert",
+    "alexander",
+    "alexandre",
+    "alfonso",
+    "alphonse",
+    "amenhotep",
+    "aménophis",
+    "anne",
+    "baudouin",
+    "benedict",
+    "benoît",
+    "boniface",
+    "calixte",
+    "callixtus",
+    "carl",
+    "carlos",
+    "carol",
+    "catherine",
+    "celestine",
+    "charles",
+    "christian",
+    "christine",
+    "clement",
+    "clément",
+    "constantin",
+    "constantine",
+    "célestin",
+    "edouard",
+    "edward",
+    "elisabeth",
+    "elizabeth",
+    "emmanuel",
+    "felipe",
+    "ferdinand",
+    "francis",
+    "françois",
+    "frederick",
+    "frederik",
+    "friedrich",
+    "frédéric",
+    "george",
+    "georges",
+    "gregory",
+    "grégoire",
+    "guillaume",
+    "gustaf",
+    "gustav",
+    "gustave",
+    "haakon",
+    "hadrien",
+    "harald",
+    "hassan",
+    "henri",
+    "henry",
+    "honorius",
+    "innocent",
+    "isabella",
+    "isabelle",
+    "ivan",
+    "jacques",
+    "james",
+    "jean",
+    "jeanne",
+    "john",
+    "joseph",
+    "jules",
+    "julius",
+    "karl",
+    "leo",
+    "leopold",
+    "louis",
+    "léon",
+    "léopold",
+    "marie",
+    "martin",
+    "mary",
+    "mohamed",
+    "mohammed",
+    "muhammad",
+    "napoleon",
+    "napoléon",
+    "nicholas",
+    "nicolas",
+    "olaf",
+    "olav",
+    "otto",
+    "paul",
+    "pedro",
+    "peter",
+    "philip",
+    "philippe",
+    "pie",
+    "pierre",
+    "pius",
+    "ptolemy",
+    "ptolémée",
+    "rama",
+    "ramses",
+    "ramsès",
+    "richard",
+    "robert",
+    "selim",
+    "sixte",
+    "sixtus",
+    "stephen",
+    "urbain",
+    "urban",
+    "victor",
+    "wilhelm",
+    "william",
+    "édouard",
+    "élisabeth",
+    "étienne",
+];
+
 /// The fewest digits of a run that starts with 0 or « + » and is read as a
 /// phone number or a reference, not as an amount.
 const PHONE_DIGITS: usize = 9;
@@ -342,7 +464,9 @@ fn roman_with_suffix(w: &str, lang: Lang) -> Option<String> {
 /// A Roman numeral alone, read when its context says it is one: before
 /// « siècle », after a keyword such as « chapitre », or after a name
 /// (« Louis XIV », « Henry VIII »). Only I, V and X make a sovereign's
-/// or a century's numeral, so « Washington DC » stays letters; an English
+/// or a century's numeral, so « Washington DC » stays letters; a single
+/// one of them follows only a reigning first name (« Charles X », not
+/// « Génération X »); an English
 /// « I » is a sovereign's only before a punctuation mark (« Elizabeth I. »),
 /// never in « Then I went ».
 fn roman_in_context(p: &[Piece], i: usize, w: &str, lang: Lang) -> Option<String> {
@@ -364,7 +488,8 @@ fn roman_in_context(p: &[Piece], i: usize, w: &str, lang: Lang) -> Option<String
             p.get(i + 1),
             None | Some(Piece::Mark('.' | ',' | ';' | ':' | '!' | '?' | ')'))
         );
-    if !small || !named || pronoun {
+    let lettered = w.len() == 1 && !listed(REGNAL, before);
+    if !small || !named || lettered || pronoun {
         return None;
     }
     Some(match lang {
