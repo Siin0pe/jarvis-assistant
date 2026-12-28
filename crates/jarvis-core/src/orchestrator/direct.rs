@@ -74,17 +74,26 @@ impl Orchestrator {
                 return;
             }
             let started = self
-                .start_with(
-                    UserInput::Voice { text, lang },
-                    Some(at.end_ms),
-                    instruction,
-                    None,
-                )
+                .start_with(UserInput::Voice { text, lang }, Some(at), instruction, None)
                 .await;
             // Its one refusal: an update is being installed.
             if started.is_err() {
                 self.confirm(Confirmation::UpdateInstalling, lang);
             }
+        }
+    }
+
+    /// The rest of the last request, said in `lang` outside the
+    /// listening window.
+    pub(super) async fn on_rest(&self, text: String, lang: Lang, at: SpokenAt) {
+        if self.model_ready().is_err() {
+            self.confirm(Confirmation::ModelNotReady, lang);
+            return;
+        }
+        let started = self.start_rest(UserInput::Voice { text, lang }, at).await;
+        // Its one refusal: an update is being installed.
+        if started.is_err() {
+            self.confirm(Confirmation::UpdateInstalling, lang);
         }
     }
 

@@ -7,6 +7,7 @@
     reason = "test support code outside #[test] functions"
 )]
 
+use crate::support::asked::{APART_MS, said_at};
 use crate::support::orchestrator as support;
 
 use std::sync::Arc;
@@ -50,7 +51,8 @@ async fn answered(words: &str, on: Waits) -> (Arc<FakeCards>, TurnId, Receiver<E
         cards.ask(&bus, &turn_id).await;
     }
     *cards.another_step.lock() = on == Waits::AnotherStep;
-    voice.emit(said(words, Lang::Fr));
+    // Too late to go on with the request (ADR-0133).
+    voice.emit(said_at(words, APART_MS));
     if on == Waits::Deletion {
         eventually(|| !cards.decided().is_empty()).await;
     } else {

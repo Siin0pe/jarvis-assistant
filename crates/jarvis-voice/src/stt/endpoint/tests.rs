@@ -6,12 +6,12 @@ use jarvis_protocol::{Lang, VoiceEvent};
 use super::{Block, EndpointSettings, Endpointer};
 use crate::silero::SileroVadSettings;
 use crate::speech::SpeechEvent;
-use crate::stt::{ScriptedStt, ScriptedUtterance, ShortStep, SttEngine, SttError, Transcript};
+use crate::stt::{ScriptedStt, ScriptedUtterance, SttError};
 use crate::vad::SAMPLE_RATE;
 
 /// The injected clock's time at position 0: a fixed instant, never the
 /// machine's.
-const T0: u64 = 1_700_000_000_000;
+pub(super) const T0: u64 = 1_700_000_000_000;
 /// Samples in a millisecond.
 pub(super) const MS: u64 = 16;
 const _: () = assert!(SAMPLE_RATE == 16_000, "MS counts samples at 16 kHz");
@@ -42,7 +42,7 @@ pub(super) fn engine(script: Vec<ScriptedUtterance>, word_ms: u64, end_ms: u64) 
 }
 
 /// ADR-0033's detector settings.
-fn settings() -> EndpointSettings {
+pub(super) fn settings() -> EndpointSettings {
     EndpointSettings::with_detector(&SileroVadSettings {
         threshold: 0.5,
         min_silence: Duration::from_millis(500),
@@ -274,6 +274,97 @@ fn a_noise_without_text_is_dropped_and_the_recognizer_keeps_its_audio() {
 }
 
 #[test]
+fn a_text_that_stops_on_a_hesitation_waits_2_s_and_what_follows_joins_it() {
+    // « mets un minuteur de euh », its speech over at 1.8 s; the recognizer
+    // ends a segment there, and the user goes on 1.6 s later, past the
+    // 800 ms.
+    let stt = engine(
+        vec![
+            utterance("mets un minuteur de euh", Some(Lang::Fr), 500),
+            utterance("dix minutes", Some(Lang::Fr), 1_000),
+        ],
+        300,
+        800,
+    );
+    let mut endpointer = endpointer(stt, Lang::Fr);
+    let events = [start(400), end(2_300), start(3_400), end(4_900)];
+    let finals = run(&mut endpointer, 0, 8_000, &events);
+    assert_eq!(
+        finals,
+        [(
+            5_450,
+            fin("mets un minuteur de euh dix minutes", Lang::Fr, 400..4_400)
+        )]
+    );
+}
+
+#[test]
+fn an_unfinished_text_with_nothing_after_it_ends_after_2_s() {
+    let stt = engine(
+        vec![utterance("ouvre le dossier de", Some(Lang::Fr), 500)],
+        300,
+        10_000,
+    );
+    let mut endpointer = endpointer(stt, Lang::Fr);
+    let finals = run(&mut endpointer, 0, 5_000, &[start(400), end(1_300)]);
+    // 800 ms + 2 s, and the detector's 250 ms.
+    assert_eq!(
+        finals,
+        [(3_050, fin("ouvre le dossier de", Lang::Fr, 400..800))]
+    );
+}
+
+#[test]
+fn an_order_with_its_pronoun_ends_as_soon_as_any_finished_text() {
+    // « oui » and « supprime le » in one piece, or in two.
+    let whole = vec![utterance("oui supprime le", Some(Lang::Fr), 500)];
+    let pieces = vec![
+        utterance("oui", Some(Lang::Fr), 500),
+        utterance("supprime le", Some(Lang::Fr), 50),
+    ];
+    let alone = vec![utterance("ouvre le", Some(Lang::Fr), 500)];
+    for (script, end_ms, text) in [
+        (whole, 10_000, "oui supprime le"),
+        (pieces, 50, "oui supprime le"),
+        (alone, 10_000, "ouvre le"),
+    ] {
+        let mut endpointer = endpointer(engine(script, 100, end_ms), Lang::Fr);
+        let finals = run(&mut endpointer, 0, 5_000, &[start(400), end(1_600)]);
+        assert_eq!(finals, [(2_150, fin(text, Lang::Fr, 400..1_100))]);
+    }
+}
+
+#[test]
+fn a_word_that_comes_late_and_finishes_the_text_ends_it_at_once() {
+    // At 1.85 s the text stops on « mon », and « salon » comes at 2 s from
+    // audio already heard (the recognizer's chunk).
+    let stt = engine(
+        vec![utterance("éteins mon salon", Some(Lang::Fr), 500)],
+        750,
+        10_000,
+    );
+    let mut endpointer = endpointer(stt, Lang::Fr);
+    let finals = run(&mut endpointer, 0, 5_000, &[start(400), end(1_300)]);
+    assert_eq!(
+        finals,
+        [(2_000, fin("éteins mon salon", Lang::Fr, 400..800))]
+    );
+}
+
+#[test]
+fn a_released_key_ends_an_unfinished_text_at_once() {
+    let stt = engine(
+        vec![utterance("ouvre le dossier de", Some(Lang::Fr), 500)],
+        300,
+        10_000,
+    );
+    let mut endpointer = endpointer(stt, Lang::Fr);
+    assert_eq!(run(&mut endpointer, 0, 1_500, &[start(400)]), []);
+    let last = endpointer.finish(1_500 * MS, T0 + 1_500).unwrap();
+    assert_eq!(last, Some(fin("ouvre le dossier de", Lang::Fr, 400..1_500)));
+}
+
+#[test]
 fn a_reset_drops_the_utterance_under_way() {
     let stt = engine(
         vec![
@@ -331,12 +422,17 @@ fn settings_out_of_range_are_refused() {
             ..settings()
         },
         EndpointSettings {
-            max_utterance: Duration::from_millis(800),
+            max_utterance: Duration::from_secs(2),
+            ..settings()
+        },
+        EndpointSettings {
+            unfinished_silence: Duration::from_millis(799),
             ..settings()
         },
         // A sum of durations that overflows: an error, never a panic.
         EndpointSettings {
             end_silence: Duration::from_secs(u64::MAX / 2),
+            unfinished_silence: Duration::from_secs(u64::MAX / 2),
             max_utterance: Duration::MAX,
             detector_start: Duration::from_secs(u64::MAX / 2 + 1),
             ..settings()
@@ -386,78 +482,4 @@ fn a_released_key_closes_the_utterance_where_the_audio_stopped() {
     assert_eq!(endpointer.heard(), "");
     assert_eq!(run(&mut endpointer, 1_200, 300, &[]), []);
     assert_eq!(endpointer.finish(1_500 * MS, T0 + 1_500).unwrap(), None);
-}
-
-/// Nemotron's chunk, 1.12 s, in samples.
-const CHUNK: usize = 17_920;
-
-/// Reads whole chunks only, as sherpa-onnx does, even at the end of the
-/// audio: a word per chunk, final when the audio ends.
-#[derive(Default)]
-struct WholeChunks {
-    samples: usize,
-}
-
-impl WholeChunks {
-    fn transcripts(&self, is_final: bool) -> Vec<Transcript> {
-        let words = ["trois", "minutes"];
-        let read = (self.samples / CHUNK).min(words.len());
-        vec![Transcript {
-            text: words[..read].join(" "),
-            is_final,
-            lang: Some(Lang::Fr),
-        }]
-    }
-}
-
-impl SttEngine for WholeChunks {
-    fn accept(&mut self, samples: &[f32]) -> Result<Vec<Transcript>, SttError> {
-        self.samples += samples.len();
-        Ok(self.transcripts(false))
-    }
-
-    fn finish(&mut self) -> Result<Vec<Transcript>, SttError> {
-        let last = self.transcripts(true);
-        self.reset();
-        Ok(last)
-    }
-
-    fn reset(&mut self) {
-        self.samples = 0;
-    }
-
-    fn set_language(&mut self, _lang: Lang) {}
-
-    fn start_short(&mut self, _take: &[f32], _lang: Lang) {}
-
-    fn step_short(&mut self) -> Result<ShortStep, SttError> {
-        Ok(ShortStep::Done(None))
-    }
-
-    fn cancel_short(&mut self) {}
-}
-
-#[test]
-fn a_released_key_keeps_the_words_of_the_chunk_it_cuts() {
-    // Cut just after a chunk's start, and just before its end.
-    for samples in [CHUNK + 160, 2 * CHUNK - 160] {
-        let mut endpointer =
-            Endpointer::new(WholeChunks::default(), &settings(), Lang::Fr).unwrap();
-        let block = Block {
-            samples: &vec![0.1; samples],
-            speech: &[start(0).1],
-            end: samples as u64,
-            read_at_ms: T0 + samples as u64 / 16,
-        };
-        assert_eq!(endpointer.accept(&block).unwrap(), None);
-        assert_eq!(endpointer.heard(), "trois");
-        let closed = endpointer
-            .finish(samples as u64, T0 + samples as u64 / 16)
-            .unwrap();
-        // The speech ends where the audio stopped, not after the silence.
-        assert_eq!(
-            closed,
-            Some(fin("trois minutes", Lang::Fr, 0..samples as u64 / 16))
-        );
-    }
 }

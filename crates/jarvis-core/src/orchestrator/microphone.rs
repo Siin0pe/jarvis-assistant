@@ -97,6 +97,7 @@ impl Orchestrator {
             if let Err(error) = self.tell_voice(VoiceMode::Ptt).await {
                 return CommandOutcome::Rejected { error };
             }
+            self.close_request();
             // The window is what lets the transcript through, for as long
             // as the key is held.
             let press = self.listen.press_key().await;

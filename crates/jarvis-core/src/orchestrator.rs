@@ -7,8 +7,8 @@ use std::time::Instant;
 
 use jarvis_protocol::{
     CommandError, Engine, Event, Lang, ListenState, ModelHealth, ModelProfileId, ModelServer,
-    NoticeLevel, RequestedAction, Session, SessionId, SettingsStore, TURN_SPAN, TurnId, UserInput,
-    VoiceLink, VoiceMode,
+    NoticeLevel, RequestedAction, Session, SessionId, SettingsStore, TURN_SPAN, TurnContext,
+    TurnId, UserInput, VoiceLink, VoiceMode,
 };
 use parking_lot::Mutex;
 use tokio::task::JoinHandle;
@@ -32,6 +32,7 @@ mod card_answer;
 mod commands;
 mod config;
 mod confirmation;
+mod continuation;
 mod direct;
 mod first_launch;
 mod interrupt;
@@ -311,14 +312,15 @@ impl Orchestrator {
         })
     }
 
-    /// Starts a turn, after interrupting the running one. `speech_end_ms`
-    /// is when a spoken request ended, for its first word (ENF-01).
+    /// Starts a turn, after interrupting the running one. `spoken` is
+    /// when a spoken request was said, for its first word (ENF-01) and the
+    /// request it may go on with (ADR-0133).
     async fn start(
         &self,
         input: UserInput,
-        speech_end_ms: Option<jarvis_protocol::Timestamp>,
+        spoken: Option<spoken::SpokenAt>,
     ) -> Result<TurnId, CommandError> {
-        self.start_with(input, speech_end_ms, None, None).await
+        self.start_with(input, spoken, None, None).await
     }
 
     /// [`start`](Self::start), with `instruction` added to the system
@@ -328,7 +330,7 @@ impl Orchestrator {
     async fn start_with(
         &self,
         input: UserInput,
-        speech_end_ms: Option<jarvis_protocol::Timestamp>,
+        spoken: Option<spoken::SpokenAt>,
         instruction: Option<&'static str>,
         action: Option<RequestedAction>,
     ) -> Result<TurnId, CommandError> {
@@ -344,8 +346,10 @@ impl Orchestrator {
             // The turn before a failed install may still be sounding.
             self.voice.stop().await;
         }
+        self.settle_calls(spoken.and_then(|spoken| spoken.start_ms))
+            .await;
         let profile = self.profiles.active();
-        let mut context = self.shared.lock().begin(input, profile, speech_end_ms);
+        let mut context = self.shared.lock().begin_request(input, profile, spoken);
         // Read in the history this turn gets: a session closed meanwhile
         // leaves no answer to shorten.
         let answered = context
@@ -356,6 +360,11 @@ impl Orchestrator {
             .extra_context
             .extend(instruction.filter(|_| answered).map(str::to_owned));
         context.action = action;
+        Ok(self.launch(&mut running, context).await)
+    }
+
+    /// Runs the turn of `context`, the previous one ended, in `running`.
+    async fn launch(&self, running: &mut Slot, context: TurnContext) -> TurnId {
         let turn_id = context.turn.id.clone();
         let started_at_ms = context.turn.started_at_ms;
         let lang = context.turn.lang;
@@ -406,7 +415,7 @@ impl Orchestrator {
             log,
             task,
         });
-        Ok(turn_id)
+        turn_id
     }
 
     /// The id of the turn that runs, `None` once it ended: an ended turn

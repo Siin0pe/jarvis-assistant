@@ -136,7 +136,8 @@ impl Hearing {
         lang: Lang,
     ) -> Result<Self, SttError> {
         let endpointer = Endpointer::new(engine, settings, lang)?;
-        // The endpointer ends an utterance with text `end_silence` and the
+        // The endpointer ends an utterance with text `end_silence`
+        // (`unfinished_silence` in the middle of a sentence) and the
         // detector's start delay after its speech, and drops one without
         // text `silence_without_text` after it; the detector itself reports
         // the end `detector_silence` late. One more frame, and it is over.

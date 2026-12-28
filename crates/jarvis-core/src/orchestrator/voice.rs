@@ -26,7 +26,7 @@ use super::said::Speech;
 use super::spoken::SpokenAt;
 use super::voice_replies::is_test_speech;
 use crate::DirectCommand;
-use crate::listen::{Cue, Exchange, FollowUp, Said};
+use crate::listen::{Cue, Exchange, FollowUp, Heard, Said};
 
 impl Orchestrator {
     /// Starts listening to the voice's events, and to the end of a
@@ -66,6 +66,8 @@ impl Orchestrator {
     async fn on_voice(&self, event: VoiceEvent) {
         match event {
             VoiceEvent::Wake => {
+                // Called by his name: a request of its own follows.
+                self.close_request();
                 self.listen.wake(WakeSource::WakeWord).await;
             }
             VoiceEvent::Final {
@@ -74,12 +76,15 @@ impl Orchestrator {
                 speech_start_ms,
                 speech_end_ms,
             } => {
-                if self.listen.hears_final(self.said(&text).await).await {
-                    let at = SpokenAt {
-                        start_ms: speech_start_ms,
-                        end_ms: speech_end_ms,
-                    };
-                    self.on_said(text, lang, at).await;
+                let spoken = SpokenAt {
+                    start_ms: speech_start_ms,
+                    end_ms: speech_end_ms,
+                };
+                let heard = self.hears(&text, spoken).await;
+                if heard == Heard::AsRest {
+                    self.on_rest(text, lang, spoken).await;
+                } else if heard == Heard::Request {
+                    self.on_said(text, lang, spoken).await;
                 } else if self.stops_outside_window(&text).await {
                     tracing::debug!("stop outside a listening window");
                     self.interrupt_said(speech_end_ms).await;
@@ -155,6 +160,27 @@ impl Orchestrator {
             }
             VoiceEvent::SpeechStart => self.listen.on_speech_start().await,
             VoiceEvent::Released { press } => self.listen.voice_released(press).await,
+        }
+    }
+
+    /// What `text`, said at `spoken`, is to Jarvis: the rest of the last
+    /// request, or one the listening window hears.
+    async fn hears(&self, text: &str, spoken: SpokenAt) -> Heard {
+        match DirectCommand::recognize(text) {
+            // « Le fichier notes.txt… tu peux le supprimer »: with no card
+            // to answer, these words are for the model, joined or not. What is
+            // begun once a card asked is never joined (`opens_card`).
+            None | Some(DirectCommand::ConfirmStep(_)) => {}
+            Some(_) => self.close_request(),
+        }
+        let said = self.said(text).await;
+        // A flow of speech or a sound is left to the window's own rules.
+        if matches!(said.follow_up, FollowUp::Answers(_)) && self.goes_on(spoken.start_ms) {
+            self.listen.hears_rest(said).await
+        } else if self.listen.hears_final(said).await {
+            Heard::Request
+        } else {
+            Heard::No
         }
     }
 
@@ -263,6 +289,7 @@ impl Orchestrator {
     /// The voice first: a listening transition under way would delay it.
     /// The turn last: what is said while it ends is no longer a request.
     pub(super) async fn suspend(&self) {
+        self.close_request();
         self.cut_voice().await;
         self.listen.pause().await;
         self.interrupt_current().await;
