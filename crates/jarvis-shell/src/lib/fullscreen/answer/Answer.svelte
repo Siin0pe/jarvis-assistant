@@ -34,11 +34,14 @@
   let {
     turn,
     clock,
+    partial = "",
     reducedMotion = false,
     lines = ANSWER_LINES,
   }: {
     turn: TurnView | null;
     clock: Clock;
+    /** The request being spoken, as `listen.partial` gives it; empty when none. */
+    partial?: string;
     /** The core's `reducedMotion` setting; the system's preference also counts (ENF-07). */
     reducedMotion?: boolean;
     /** The answer's lines at 28 px before it scrolls (`size.ts`). */
@@ -75,6 +78,9 @@
   const moving = $derived(lastAt !== null && frame.now < lastAt + WORD_FADE_MS);
   const request = $derived(turn === null ? null : requestOf(turn.input));
   const files = $derived(turn === null ? [] : filesOf(turn.input));
+  const requesting = $derived(request !== null || files.length > 0 || partial !== "");
+  // A finished answer gives way to the request being spoken; a running one stays.
+  const answerShown = $derived(turn !== null && (running || partial === ""));
   const ending = $derived(endingOf(turn));
 
   $effect(() => {
@@ -131,6 +137,7 @@
 
   $effect(() => {
     void request;
+    void partial;
     onrequestscroll();
   });
 
@@ -179,9 +186,9 @@
     style:opacity>{shownWord(words[i].text)}</span
   >{" "}{/snippet}
 
-{#if turn !== null}
+{#if turn !== null || partial !== ""}
   <div class="conversation" style:--request-lines={REQUEST_LINES} style:--answer-lines={lines}>
-    {#if request !== null || files.length > 0}
+    {#if requesting}
       <div class="frame request-frame">
         <!-- Focusable once it scrolls, so a long request scrolls with the keyboard too. -->
         <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
@@ -195,11 +202,15 @@
           aria-label={texts.answer.request}
           tabindex={requestBelow || requestScrolled ? 0 : -1}
         >
-          {#if request !== null}<p>« {request} »</p>{/if}{#if files.length > 0}<FileChips paths={files} />{/if}
+          {#if partial !== ""}
+            <p class="partial">« {partial}… »</p>
+          {:else if request !== null}
+            <p>« {request} »</p>
+          {/if}{#if partial === "" && files.length > 0}<FileChips paths={files} />{/if}
         </div>
       </div>
     {/if}
-    {#if openable || running || ending !== null}
+    {#if answerShown && (openable || running || ending !== null)}
       <div class="frame answer-frame">
         <!-- Focusable so a long answer scrolls with the keyboard too, and opens
              large with Enter: a region keeps its words read, which a button's
@@ -243,11 +254,11 @@
       </div>
     {/if}
   </div>
-  {#if openable}
+  {#if openable && answerShown}
     <span class="visually-hidden" id={hintId}>{texts.answer.open}</span>
   {/if}
-  {#if whole && openable}
-    <AnswerPanel {request} text={turn.text} {receipts} onclose={() => (whole = false)} />
+  {#if whole && openable && answerShown}
+    <AnswerPanel {request} text={turn?.text ?? ""} {receipts} onclose={() => (whole = false)} />
   {/if}
 {/if}
 
@@ -347,6 +358,10 @@
     line-height: var(--leading-body);
     color: var(--color-text-muted);
     overflow-wrap: anywhere;
+  }
+
+  .partial {
+    font-style: italic;
   }
 
   .answer {

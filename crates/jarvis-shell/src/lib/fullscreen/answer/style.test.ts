@@ -45,5 +45,6 @@ describe("the answer's style", () => {
     expect(declarations(".answer").color).toBeUndefined();
     expect(declarations(".text-answer").color).toBeUndefined();
     expect(declarations(".request").color).toBe("var(--color-text-muted)");
+    expect(declarations(".partial")["font-style"]).toBe("italic");
   });
 });

@@ -248,6 +248,80 @@ describe("the answer", () => {
     expect(request.contains(find(root, ".answer"))).toBe(false);
   });
 
+  it("shows the partial text in the request box before any turn exists", () => {
+    const root = render(Answer, { turn: null, clock: { now: () => 0 }, partial: "bonjour" });
+    expect(find(root, ".request").textContent).toBe("« bonjour… »");
+    expect(find(root, ".partial")).not.toBeNull();
+    expect(root.querySelector(".answer")).toBeNull();
+    expect(root.querySelector("[aria-live]")).toBeNull();
+  });
+
+  it("hides a finished answer while the partial lasts and brings it back when cleared", () => {
+    const state = stateWith("Une réponse.");
+    apply(state, {
+      seq: 3,
+      tsMs: 2,
+      turnId: "t",
+      event: {
+        type: "turn.ended",
+        status: "done",
+        latency: { firstTokenMs: null, firstWordMs: null, totalMs: 0 },
+        error: null,
+      },
+    });
+    const props = liveProps<{ turn: TurnView | null; clock: Clock; partial: string }>({
+      turn: state.turn,
+      clock: { now: () => 0 },
+      partial: "bonjour",
+    });
+    const root = render(Answer, props);
+    expect(find(root, ".request").textContent).toBe("« bonjour… »");
+    expect(root.querySelector(".answer")).toBeNull();
+    props.partial = "";
+    flushSync();
+    expect(find(root, ".request").textContent).toBe("« ? »");
+    expect(find(root, ".answer")).not.toBeNull();
+  });
+
+  it("shows the names of the files with their own request, never with the one being spoken", () => {
+    const { turn } = stateWith("Une réponse.");
+    if (turn === null) throw new Error("no turn");
+    const props = liveProps<{ turn: TurnView | null; clock: Clock; partial: string }>({
+      turn: { ...turn, input: { source: "text", text: "", attachments: ["/notes/cours.pdf"] } },
+      clock: { now: () => 0 },
+      partial: "",
+    });
+    const root = render(Answer, props);
+    expect(find(root, ".request").textContent).toContain("cours.pdf");
+    props.partial = "bonjour";
+    flushSync();
+    expect(find(root, ".request").textContent).toBe("« bonjour… »");
+  });
+
+  it("keeps a running answer while the request line changes, then replaces it in place", () => {
+    const state = stateWith("Une réponse.");
+    const props = liveProps<{
+      turn: TurnView | null;
+      clock: Clock;
+      partial: string;
+      reducedMotion: boolean;
+    }>({
+      turn: state.turn,
+      clock: { now: () => 0 },
+      partial: "bonjour",
+      reducedMotion: true,
+    });
+    const root = render(Answer, props);
+    expect(find(root, ".request").textContent).toBe("« bonjour… »");
+    expect(find(root, ".answer")).not.toBeNull();
+    const request = find(root, ".request");
+    props.partial = "";
+    props.turn = { ...turnOf(state), input: { source: "voice", text: "bonjour toi", lang: "fr" } };
+    flushSync();
+    expect(find(root, ".request")).toBe(request);
+    expect(request.textContent).toBe("« bonjour toi »");
+  });
+
   it("shows Markdown as plain text without its marks, and HTML never as markup", () => {
     const turn = turnOf(stateWith("**gras** <b>x</b>"));
     const root = render(Answer, { turn, clock: { now: () => 1e9 } });

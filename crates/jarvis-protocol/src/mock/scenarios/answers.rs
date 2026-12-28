@@ -188,6 +188,57 @@ pub fn long_request() -> Vec<EventEnvelope> {
         .done()
 }
 
+/// The user speaks while Jarvis listens: the request grows as
+/// `listen.partial`, then its final replaces it.
+#[must_use]
+pub fn live_transcript() -> Vec<EventEnvelope> {
+    let request = "Cherche les derniers résultats du build et résume-moi les erreurs.";
+    let script = Script::new(Some("turn-8"))
+        .after(0, shortcuts())
+        .after(
+            0,
+            Event::ListenState {
+                state: ListenState::Active,
+            },
+        )
+        .after(
+            400,
+            Event::ListenPartial {
+                text: "Cherche les derniers".into(),
+            },
+        )
+        .after(
+            400,
+            Event::ListenPartial {
+                text: "Cherche les derniers résultats du build".into(),
+            },
+        )
+        .after(
+            500,
+            Event::ListenPartial {
+                text: "Cherche les derniers résultats du build et résume".into(),
+            },
+        )
+        .after(
+            600,
+            Event::TurnStarted {
+                input: UserInput::Voice {
+                    text: request.into(),
+                    lang: Lang::Fr,
+                },
+            },
+        )
+        .after(
+            0,
+            Event::ListenPartial {
+                text: String::new(),
+            },
+        );
+    stream(script, 900, "Deux tests échouent.")
+        .after(400, ended(TurnStatus::Done, 900, Some(1_300), 2_000))
+        .done()
+}
+
 /// A typed request whose answer the user stops with « Arrêter ».
 #[must_use]
 pub fn typed_stop() -> Vec<EventEnvelope> {
