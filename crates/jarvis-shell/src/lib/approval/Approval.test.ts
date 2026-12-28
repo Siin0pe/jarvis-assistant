@@ -193,6 +193,7 @@ describe("the approval card", () => {
     expect(root.textContent).toContain(texts.connections.dialog.official);
     expect(root.textContent).toContain(texts.connections.dialog.origins.registry);
     expect(root.textContent).toContain(texts.connections.dialog.yourAccount("Notion"));
+    expect(find(root, ".gives").textContent).toBe(texts.connections.dialog.opensText);
     expect(buttons(root)).toEqual([texts.approval.addConnection, texts.approval.no]);
     const dialog = find(root, "[role=dialog]");
     dialog.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));

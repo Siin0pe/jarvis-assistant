@@ -139,6 +139,7 @@
               ? texts.connections.dialog.official
               : texts.connections.dialog.unofficial}
           </p>
+          <p class="gives">{texts.connections.dialog.opensText}</p>
           <dl class="facts">
             <dt>{texts.connections.address}</dt>
             <dd><code>{call.connection.server.url}</code></dd>
