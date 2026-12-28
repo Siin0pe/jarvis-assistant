@@ -40,6 +40,17 @@ fn language_from(data: Result<DataDir, StorageError>, system: Lang) -> Lang {
     })
 }
 
+/// The language of a locale, in POSIX form (`fr_FR.UTF-8`) or as a language
+/// tag (`fr-FR`): French for a French one, English otherwise, the fallback.
+fn locale_language(locale: &str) -> Lang {
+    let language = locale.split(['.', '@', '_', '-']).next().unwrap_or("");
+    if language.eq_ignore_ascii_case("fr") {
+        Lang::Fr
+    } else {
+        Lang::En
+    }
+}
+
 /// The message box's title.
 ///
 /// # Errors

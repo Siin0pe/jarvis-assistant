@@ -5,7 +5,7 @@ use std::fs;
 use jarvis_protocol::Lang;
 use jarvis_storage::{Config, DataDir};
 
-use super::{language_from, message, title};
+use super::{language_from, locale_language, message, title};
 
 fn texts() -> jarvis_protocol::Catalogues {
     crate::i18n::catalogues().unwrap()
@@ -89,4 +89,14 @@ fn a_readable_configuration_keeps_its_language() {
     assert_eq!(language_from(DataDir::open(root), Lang::Fr), Lang::En);
     fs::write(root.join("config.toml"), "[settings]\nlanguage = \"fr\"\n").unwrap();
     assert_eq!(language_from(DataDir::open(root), Lang::En), Lang::Fr);
+}
+
+#[test]
+fn a_french_locale_asks_for_french_and_any_other_for_english() {
+    for locale in ["fr_FR.UTF-8", "fr_CA", "fr-FR", "fr"] {
+        assert_eq!(locale_language(locale), Lang::Fr, "{locale}");
+    }
+    for locale in ["en_US.UTF-8", "en-US", "de_DE@euro", "C", ""] {
+        assert_eq!(locale_language(locale), Lang::En, "{locale}");
+    }
 }
