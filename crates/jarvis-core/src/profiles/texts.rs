@@ -7,6 +7,7 @@
 use std::collections::HashMap;
 use std::fmt;
 
+use crate::messages;
 use jarvis_protocol::{Lang, ModelProfile, ModelProfileId, ProfileOrigin};
 
 /// The name of a profile as the user knows it, the only name a notice says
@@ -55,69 +56,29 @@ fn name_of(profile: &ModelProfile, catalogue: &HashMap<ModelProfileId, String>) 
 }
 
 pub(super) fn stayed(lang: Lang, next: &ShownName, previous: &ShownName) -> String {
-    match lang {
-        Lang::Fr => format!(
-            "Le modèle « {next} » n'a pas pu démarrer, je reste sur le modèle « {previous} »."
-        ),
-        Lang::En => {
-            format!("The model “{next}” could not start, I am staying on “{previous}”.")
-        }
-    }
+    messages::profile_stayed(lang, &next.0, &previous.0)
 }
 
 pub(super) fn neither(lang: Lang, next: &ShownName, previous: &ShownName) -> String {
-    match lang {
-        Lang::Fr => format!(
-            "Le modèle « {next} » n'a pas pu démarrer, et le modèle « {previous} » non plus."
-        ),
-        Lang::En => format!("Neither the model “{next}” nor “{previous}” could start."),
-    }
+    messages::profile_neither(lang, &next.0, &previous.0)
 }
 
 pub(super) fn not_recorded(lang: Lang, next: &ShownName) -> String {
-    match lang {
-        Lang::Fr => {
-            format!(
-                "Je suis passé au modèle « {next} », mais je reprendrai l'ancien au prochain démarrage."
-            )
-        }
-        Lang::En => {
-            format!(
-                "I switched to the model “{next}”, but I will be back on the old one at the next start."
-            )
-        }
-    }
+    messages::profile_not_recorded(lang, &next.0)
 }
 
 pub(super) fn broken(lang: Lang) -> String {
-    match lang {
-        Lang::Fr => "Le changement de modèle a échoué.".to_owned(),
-        Lang::En => "The model switch failed.".to_owned(),
-    }
+    messages::profile_switch_failed(lang)
 }
 
 pub(super) fn restart_failed(lang: Lang, profile: &ShownName) -> String {
-    match lang {
-        Lang::Fr => format!("Le modèle « {profile} » n'a pas pu redémarrer."),
-        Lang::En => format!("The model “{profile}” could not start again."),
-    }
+    messages::profile_restart_failed(lang, &profile.0)
 }
 
 pub(super) fn smaller_context(lang: Lang, profile: &ShownName, asked: u32) -> String {
-    let asked = asked / 1_024;
-    match lang {
-        Lang::Fr => format!(
-            "Le modèle « {profile} » n'a pas démarré avec un contexte de {asked}k, je repars à 32k."
-        ),
-        Lang::En => format!(
-            "The model “{profile}” did not start with a {asked}k context, I am back to 32k."
-        ),
-    }
+    messages::profile_smaller_context(lang, &profile.0, &(asked / 1_024).to_string())
 }
 
 pub(super) fn start_failed(lang: Lang, profile: &ShownName) -> String {
-    match lang {
-        Lang::Fr => format!("Le modèle « {profile} » n'a pas pu démarrer."),
-        Lang::En => format!("The model “{profile}” could not start."),
-    }
+    messages::profile_start_failed(lang, &profile.0)
 }

@@ -5,6 +5,7 @@ use jarvis_protocol::{CommandError, Event, Lang, NoticeLevel, Theme};
 
 use super::Orchestrator;
 use crate::events::Delivery;
+use crate::messages;
 
 impl Orchestrator {
     /// Uses `theme` (`theme.select`): `theme.changed` goes out at once,
@@ -43,10 +44,7 @@ impl Orchestrator {
 
 /// The notice of a theme that applies now but will not survive a restart.
 fn theme_not_recorded(lang: Lang) -> String {
-    match lang {
-        Lang::Fr => "Le thème est appliqué, mais il sera perdu au prochain démarrage.".to_owned(),
-        Lang::En => "The theme applies, but it will be lost at the next start.".to_owned(),
-    }
+    messages::theme_not_recorded(lang)
 }
 
 #[cfg(test)]

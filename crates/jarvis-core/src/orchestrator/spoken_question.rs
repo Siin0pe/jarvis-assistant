@@ -4,6 +4,7 @@
 use jarvis_protocol::Lang;
 
 use super::speech::SpeechFilter;
+use crate::messages;
 
 /// Whether the voice says every character of `announcement`, spaces aside:
 /// false when the filter removes or changes any of it (HTML, an image, an
@@ -16,14 +17,11 @@ pub(crate) fn said_whole(announcement: &str) -> bool {
 /// the filter leaves it, then, unless that is all of it, that the answer is
 /// given on screen; that sentence alone when nothing of it is left.
 pub(super) fn question(announcement: &str, lang: Lang) -> String {
-    let on_screen = match lang {
-        Lang::Fr => "Une partie n'est pas lue : réponds à l'écran.",
-        Lang::En => "Part of it isn't read out: answer on screen.",
-    };
+    let on_screen = messages::part_not_read(lang);
     match filtered(announcement) {
         Some(said) if same_but_spaces(announcement, &said) => said,
         Some(said) => format!("{said} {on_screen}"),
-        None => on_screen.to_owned(),
+        None => on_screen,
     }
 }
 

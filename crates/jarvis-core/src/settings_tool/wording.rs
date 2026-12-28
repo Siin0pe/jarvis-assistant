@@ -2,19 +2,19 @@
 //! notice of a change: its name, never its key, and a value with its unit,
 //! in French or English.
 
+use std::time::Duration;
+
 use jarvis_protocol::{HudView, Lang, QuietHours};
 use serde::Deserialize;
 use serde_json::Value;
 
 use super::table::{Setting, Target};
 use super::{Change, NewValue};
+use crate::messages;
 
 /// The name of `setting`.
-pub(crate) fn name(lang: Lang, setting: &Setting) -> &'static str {
-    match lang {
-        Lang::Fr => setting.fr,
-        Lang::En => setting.en,
-    }
+pub(crate) fn name(lang: Lang, setting: &Setting) -> String {
+    (setting.name)(lang)
 }
 
 /// A value of `setting`, as the tools write it, shown to the user. Keys as
@@ -45,88 +45,82 @@ pub(crate) fn said(lang: Lang, setting: &Setting, value: &Value) -> String {
 /// view opened changes no setting, and is said as what it does.
 pub(crate) fn step(lang: Lang, change: &Change) -> String {
     if let NewValue::View(view) = &change.value {
-        let (verb, shown) = opening(lang, view);
-        return format!("{} {shown}", verb.to_lowercase());
+        return opening(lang, view).step;
     }
     let name = name(lang, change.setting);
     let after = said(lang, change.setting, &change.after);
-    match lang {
-        Lang::Fr => format!("passer le réglage {name} à {after}"),
-        Lang::En => format!("set the {name} to {after}"),
-    }
+    messages::step_set_setting(lang, &name, &after)
 }
 
-/// « Afficher » and `view`, which `settings.set` opens instead of changing a
-/// setting.
-fn opening(lang: Lang, view: &HudView) -> (&'static str, &'static str) {
-    match (lang, view) {
-        (Lang::Fr, HudView::Orb) => ("Afficher", "l'orbe"),
-        (Lang::Fr, _) => ("Afficher", "la grande fenêtre"),
-        (Lang::En, HudView::Orb) => ("Show", "the orb"),
-        (Lang::En, _) => ("Show", "the large window"),
+/// The words of a change of view: the card's, the step's in a plan, and the
+/// view's name.
+struct Opening {
+    card: String,
+    step: String,
+    shown: String,
+}
+
+fn opening(lang: Lang, view: &HudView) -> Opening {
+    if matches!(view, HudView::Orb) {
+        Opening {
+            card: messages::show_orb(lang),
+            step: messages::show_orb_step(lang),
+            shown: messages::shown_orb(lang),
+        }
+    } else {
+        Opening {
+            card: messages::show_large_window(lang),
+            step: messages::show_large_window_step(lang),
+            shown: messages::shown_large_window(lang),
+        }
     }
 }
 
 /// « de » before `value`, « d' » before a vowel: « d'activé », « de 20
 /// secondes ».
-pub(crate) fn from(value: &str) -> String {
+pub(crate) fn from(lang: Lang, value: &str) -> String {
     let vowel = value
         .chars()
         .next()
         .is_some_and(|first| "aàâeéèêiîoôuûyAÀÂEÉÈÊIÎOÔUÛY".contains(first));
-    if vowel {
-        format!("d'{value}")
-    } else {
-        format!("de {value}")
-    }
+    messages::setting_from(lang, value, if vowel { "yes" } else { "no" })
 }
 
 /// A value that is not a delay, in words.
 fn worded(lang: Lang, setting: &Setting, value: &Value) -> String {
-    let words = |fr: &str, en: &str| {
-        match lang {
-            Lang::Fr => fr,
-            Lang::En => en,
-        }
-        .to_owned()
-    };
     match (value, value.as_str(), setting.target) {
-        (Value::Bool(true), ..) => words("activé", "on"),
-        (Value::Bool(false), ..) => words("désactivé", "off"),
-        (Value::Null, _, Target::Core("/quietHours")) => words("aucune", "none"),
-        (Value::Null, ..) => words("par défaut", "default"),
-        (_, Some("dark"), Target::Appearance) => words("sombre", "dark"),
-        (_, Some("light"), Target::Appearance) => words("clair", "light"),
-        (_, Some("fr"), Target::Core("/language")) => words("français", "French"),
-        (_, Some("en"), Target::Core("/language")) => words("anglais", "English"),
-        (_, Some("beta"), Target::Core("/updateChannel")) => words("bêta", "beta"),
-        (_, Some("live"), Target::Core("/updateChannel")) => words("stable", "stable"),
-        (_, Some("left"), Target::Core("/functionBar")) => words("gauche", "left"),
-        (_, Some("top"), Target::Core("/functionBar")) => words("haut", "top"),
-        (_, Some("right"), Target::Core("/functionBar")) => words("droite", "right"),
-        (_, Some("fullscreen"), Target::Core("/display/mode")) => {
-            words("plein écran", "full screen")
-        }
-        (_, Some("borderless"), Target::Core("/display/mode")) => {
-            words("plein écran fenêtré", "borderless window")
-        }
-        (_, Some("windowed"), Target::Core("/display/mode")) => words("fenêtré", "windowed"),
-        (_, Some("medium"), Target::Core("/recognitionModel")) => words("moyen", "medium"),
-        (_, Some("heavy"), Target::Core("/recognitionModel")) => words("lourd", "heavy"),
-        (_, Some("fast"), Target::Core("/screenReading")) => words("rapide", "fast"),
-        (_, Some("precise"), Target::Core("/screenReading")) => words("précise", "precise"),
+        (Value::Bool(true), ..) => messages::value_on(lang),
+        (Value::Bool(false), ..) => messages::value_off(lang),
+        (Value::Null, _, Target::Core("/quietHours")) => messages::value_none(lang),
+        (Value::Null, ..) => messages::value_default(lang),
+        (_, Some("dark"), Target::Appearance) => messages::value_dark(lang),
+        (_, Some("light"), Target::Appearance) => messages::value_light_theme(lang),
+        (_, Some("fr"), Target::Core("/language")) => messages::value_french(lang),
+        (_, Some("en"), Target::Core("/language")) => messages::value_english(lang),
+        (_, Some("beta"), Target::Core("/updateChannel")) => messages::value_beta(lang),
+        (_, Some("live"), Target::Core("/updateChannel")) => messages::value_stable(lang),
+        (_, Some("left"), Target::Core("/functionBar")) => messages::value_left(lang),
+        (_, Some("top"), Target::Core("/functionBar")) => messages::value_top(lang),
+        (_, Some("right"), Target::Core("/functionBar")) => messages::value_right(lang),
+        (_, Some("fullscreen"), Target::Core("/display/mode")) => messages::value_full_screen(lang),
+        (_, Some("borderless"), Target::Core("/display/mode")) => messages::value_borderless(lang),
+        (_, Some("windowed"), Target::Core("/display/mode")) => messages::value_windowed(lang),
+        (_, Some("medium"), Target::Core("/recognitionModel")) => messages::value_medium(lang),
+        (_, Some("heavy"), Target::Core("/recognitionModel")) => messages::value_heavy(lang),
+        (_, Some("fast"), Target::Core("/screenReading")) => messages::value_fast(lang),
+        (_, Some("precise"), Target::Core("/screenReading")) => messages::value_precise(lang),
         (_, Some("automatic"), Target::Core("/contextSize" | "/graphics")) => {
-            words("automatique", "automatic")
+            messages::value_automatic(lang)
         }
-        (_, Some("cuda"), Target::Core("/graphics")) => words("CUDA", "CUDA"),
-        (_, Some("vulkan"), Target::Core("/graphics")) => words("Vulkan", "Vulkan"),
-        (_, Some("processor"), Target::Core("/graphics")) => words("processeur", "processor"),
+        (_, Some("cuda"), Target::Core("/graphics")) => "CUDA".to_owned(),
+        (_, Some("vulkan"), Target::Core("/graphics")) => "Vulkan".to_owned(),
+        (_, Some("processor"), Target::Core("/graphics")) => messages::value_processor(lang),
         // A profile by its name on the settings screen, and the light
         // recognition model.
         (_, Some("light"), Target::Profile | Target::Core("/recognitionModel")) => {
-            words("léger", "light")
+            messages::value_light_model(lang)
         }
-        (_, Some("standard"), Target::Profile) => words("standard", "standard"),
+        (_, Some("standard"), Target::Profile) => messages::value_standard(lang),
         (_, _, Target::Core("/quietHours")) => {
             quiet_hours(lang, value).unwrap_or_else(|| value.to_string())
         }
@@ -142,20 +136,15 @@ fn worded(lang: Lang, setting: &Setting, value: &Value) -> String {
 /// vais » or « I will » before it.
 pub(crate) fn question(lang: Lang, change: &Change, now: Option<&Value>) -> String {
     if let NewValue::View(view) = &change.value {
-        let (verb, shown) = opening(lang, view);
-        return format!("{verb} {shown}");
+        return opening(lang, view).card;
     }
     let setting = change.setting;
     let name = name(lang, setting);
     let after = value(lang, setting, &change.after);
     let now = now.map(|now| value(lang, setting, now));
-    match (lang, now) {
-        (Lang::Fr, Some(now)) => {
-            format!("Changer un réglage, {name} : {after} (avant : {now})")
-        }
-        (Lang::Fr, None) => format!("Changer un réglage, {name} : {after}"),
-        (Lang::En, Some(now)) => format!("Change a setting, {name}: {after} (before: {now})"),
-        (Lang::En, None) => format!("Change a setting, {name}: {after}"),
+    match now {
+        Some(now) => messages::question_with_before(lang, &name, &after, &now),
+        None => messages::question_setting(lang, &name, &after),
     }
 }
 
@@ -163,21 +152,16 @@ pub(crate) fn question(lang: Lang, change: &Change, now: Option<&Value>) -> Stri
 /// holds too when it already had it, or the view asked for.
 pub(crate) fn changed(lang: Lang, change: &Change) -> String {
     if let NewValue::View(view) = &change.value {
-        let (_, shown) = opening(lang, view);
-        return match lang {
-            Lang::Fr => format!("Affichage demandé : {shown}"),
-            Lang::En => format!("Display asked for: {shown}"),
-        };
+        return messages::display_asked(lang, &opening(lang, view).shown);
     }
     let setting = change.setting;
     let (name, after) = (name(lang, setting), value(lang, setting, &change.after));
     // The model's profile changes once the answer ends.
     let later = matches!(change.value, NewValue::Profile(_));
-    match (lang, later) {
-        (Lang::Fr, false) => format!("Réglage en place, {name} : {after}"),
-        (Lang::Fr, true) => format!("Réglage demandé, {name} : {after}"),
-        (Lang::En, false) => format!("Setting in place, {name}: {after}"),
-        (Lang::En, true) => format!("Setting asked for, {name}: {after}"),
+    if later {
+        messages::setting_asked(lang, &name, &after)
+    } else {
+        messages::setting_in_place(lang, &name, &after)
     }
 }
 
@@ -187,30 +171,19 @@ fn seconds(lang: Lang, ms: u64) -> String {
     if rest == 0 {
         return format!("{whole} s");
     }
-    let point = match lang {
-        Lang::Fr => ',',
-        Lang::En => '.',
-    };
     let decimals = format!("{rest:03}");
-    format!("{whole}{point}{} s", decimals.trim_end_matches('0'))
+    let number = messages::decimal_number(lang, &whole.to_string(), decimals.trim_end_matches('0'));
+    format!("{number} s")
 }
 
 /// `ms` in words: « 30 secondes », « 1,5 seconde », « 2 seconds ».
 fn seconds_said(lang: Lang, ms: u64) -> String {
     let number = seconds(lang, ms);
     let number = number.trim_end_matches(" s");
-    // French puts the singular under two, English only on one.
-    let one = match lang {
-        Lang::Fr => ms < 2_000,
-        Lang::En => ms == 1_000,
-    };
-    let unit = match (lang, one) {
-        (Lang::Fr, true) => "seconde",
-        (Lang::Fr, false) => "secondes",
-        (Lang::En, true) => "second",
-        (Lang::En, false) => "seconds",
-    };
-    format!("{number} {unit}")
+    // Each catalogue's plural rule picks the unit: French puts the singular
+    // under two, English only on one.
+    let seconds = Duration::from_millis(ms).as_secs_f64();
+    messages::seconds_said(lang, number, seconds)
 }
 
 /// Keys as the settings hold them (`Control+Shift+KeyS`), as the HUD's
@@ -227,17 +200,22 @@ fn keys(lang: Lang, keys: &str) -> String {
 
 /// One key of [`keys`].
 fn key_label(lang: Lang, key: &str) -> String {
-    let fr = lang == Lang::Fr;
+    let worded: Option<fn(Lang) -> String> = match key.to_ascii_lowercase().as_str() {
+        "shift" => Some(messages::key_shift),
+        "space" => Some(messages::key_space),
+        "enter" => Some(messages::key_enter),
+        "escape" => Some(messages::key_escape),
+        "delete" => Some(messages::key_delete),
+        _ => None,
+    };
+    if let Some(worded) = worded {
+        return worded(lang);
+    }
     let named = match key.to_ascii_lowercase().as_str() {
         "control" | "ctrl" => Some("Ctrl"),
-        "shift" => Some(if fr { "Maj" } else { "Shift" }),
         "alt" | "option" => Some("Alt"),
         "super" | "win" | "meta" | "command" | "cmd" => Some("Super"),
-        "space" => Some(if fr { "Espace" } else { "Space" }),
-        "enter" => Some(if fr { "Entrée" } else { "Enter" }),
-        "escape" => Some(if fr { "Échap" } else { "Esc" }),
         "tab" => Some("Tab"),
-        "delete" => Some(if fr { "Suppr" } else { "Delete" }),
         _ => None,
     };
     if let Some(named) = named {
@@ -253,11 +231,7 @@ fn key_label(lang: Lang, key: &str) -> String {
     if let Some(digit) = key.strip_prefix("Numpad")
         && digit.chars().count() == 1
     {
-        return if fr {
-            format!("Pavé {digit}")
-        } else {
-            format!("Numpad {digit}")
-        };
+        return messages::key_numpad(lang, digit);
     }
     key.to_owned()
 }
@@ -267,10 +241,7 @@ fn quiet_hours(lang: Lang, value: &Value) -> Option<String> {
     let hours = QuietHours::deserialize(value).ok()?;
     let clock = |minutes: u16| format!("{:02}:{:02}", minutes / 60, minutes % 60);
     let (start, end) = (clock(hours.start_min), clock(hours.end_min));
-    Some(match lang {
-        Lang::Fr => format!("de {start} à {end}"),
-        Lang::En => format!("{start} to {end}"),
-    })
+    Some(messages::hours_range(lang, &start, &end))
 }
 
 #[cfg(test)]
