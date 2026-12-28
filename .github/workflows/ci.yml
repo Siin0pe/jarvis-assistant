@@ -101,8 +101,8 @@ jobs:
 
       - name: Check the files agents read
         if: steps.changes.outputs.code == 'true'
-        # ADR-0075: a rule named in a comment still exists. The Supply chain
-        # job runs the same check on every pull request.
+        # ADR-0173: a rule or path named in a comment still exists. The Supply
+        # chain job runs the same check on every pull request.
         run: node .github/scripts/check-agent-docs.mjs
 
       - name: Install cargo-nextest
@@ -296,7 +296,7 @@ jobs:
         run: node .github/scripts/check-i18n.mjs
 
       - name: Check the files agents read
-        # ADR-0075: runs unconditionally (documentation-only pull requests
+        # ADR-0173: runs unconditionally (documentation-only pull requests
         # included) so AGENTS.md, CLAUDE.md and docs/rules/ are always checked.
         run: node .github/scripts/check-agent-docs.mjs
 
