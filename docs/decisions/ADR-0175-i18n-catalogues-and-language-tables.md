@@ -43,7 +43,9 @@ language table, its loaders, the plugin port and their checks.
    takes one language's Fluent source, bounded by `CATALOGUE_MAX_BYTES`
    (32 KiB, the revision sheet's bound), refuses parse errors and repeated
    ids, builds a concurrent `FluentBundle` with `use_isolating(false)` and
-   reports `CatalogueError`. `Catalogues::parse` requires English;
+   reports `CatalogueError`. A message holding more than 128 `{` and `(` is
+   refused before parsing: Fluent's parser recurses on each with no limit.
+   `Catalogues::parse` requires English;
    `Catalogues::format(lang, id, args)` formats in `lang`, falls back to
    English when the message is missing or cannot be formatted, and returns
    `MissingMessage`/`Format` when both fail. `MessageArgs` carries named texts,
@@ -70,7 +72,10 @@ language table, its loaders, the plugin port and their checks.
    component, and refuses a malformed catalogue, a repeated id, a message or
    attribute missing from a language, an extra message, or variables that
    differ from English's for the same message. It runs in the CI and in
-   `local-ci.mjs`.
+   `local-ci.mjs`. It does not know the whole grammar: a test of
+   `jarvis-protocol` parses every catalogue of the repository with
+   `Catalogue::parse`, and another requires every language in every text of
+   the repository's manifests.
 7. **A plugin's `name` and `description` are localized for display** like its
    other messages; the model still reads the English text. This amends
    point 3 of [ADR-0173](ADR-0173-plugin-messages-in-each-language.md); the

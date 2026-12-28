@@ -21,6 +21,11 @@ use crate::voice::Lang;
 /// bytes: 32 KiB, the bound of the revision sheet (`docs/rules/numbers.md`).
 pub const CATALOGUE_MAX_BYTES: usize = 32 * 1024;
 
+/// The most `{` and `(` one message may hold. Fluent's parser recurses on
+/// each of them with no limit of its own, so a deeper message would overflow
+/// the stack and abort the process.
+const MESSAGE_MAX_OPENERS: usize = 128;
+
 /// The language every catalogue set has, and the fallback of a missing
 /// message or a failed translation.
 pub const FALLBACK_LANGUAGE: Lang = Lang::En;
@@ -31,6 +36,9 @@ pub enum CatalogueError {
     /// The catalogue is longer than [`CATALOGUE_MAX_BYTES`] bytes.
     #[error("the catalogue is longer than {CATALOGUE_MAX_BYTES} bytes")]
     TooLarge,
+    /// A message holds too many placeables or calls to be parsed safely.
+    #[error("a message of the catalogue is nested too deeply")]
+    TooNested,
     /// Fluent refused the catalogue: a syntax error or a repeated id.
     #[error("the catalogue is not valid Fluent")]
     Invalid {
@@ -101,6 +109,32 @@ impl fmt::Debug for Catalogue {
     }
 }
 
+/// Whether a message of `source` holds more than [`MESSAGE_MAX_OPENERS`]
+/// openers. The count starts again at each line that begins a message: inside
+/// a placeable such a line is a syntax error, so no nesting crosses it.
+fn nests_too_deeply(source: &str) -> bool {
+    let mut openers = 0;
+    source.lines().any(|line| {
+        if begins_message(line) {
+            openers = 0;
+        }
+        openers += line.matches(['{', '(']).count();
+        openers > MESSAGE_MAX_OPENERS
+    })
+}
+
+/// Whether `line` is `id =` or `-term =` from its first column.
+fn begins_message(line: &str) -> bool {
+    line.split_once('=').is_some_and(|(id, _)| {
+        let id = id.trim_end_matches(' ');
+        let id = id.strip_prefix('-').unwrap_or(id);
+        id.starts_with(|first: char| first.is_ascii_alphabetic())
+            && id
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+    })
+}
+
 impl Catalogue {
     /// Parses one language's catalogue.
     ///
@@ -111,6 +145,7 @@ impl Catalogue {
     /// # Errors
     ///
     /// [`CatalogueError::TooLarge`] past [`CATALOGUE_MAX_BYTES`],
+    /// [`CatalogueError::TooNested`] past `MESSAGE_MAX_OPENERS`,
     /// [`CatalogueError::Invalid`] when Fluent refuses the text.
     pub fn parse(lang: Lang, source: impl Into<String>) -> Result<Self, CatalogueError> {
         Self::from_source(lang, CatalogueSource::new(source)?)
@@ -120,8 +155,12 @@ impl Catalogue {
     ///
     /// # Errors
     ///
+    /// [`CatalogueError::TooNested`] past `MESSAGE_MAX_OPENERS`,
     /// [`CatalogueError::Invalid`] when Fluent refuses the text.
     pub fn from_source(lang: Lang, source: CatalogueSource) -> Result<Self, CatalogueError> {
+        if nests_too_deeply(&source.0) {
+            return Err(CatalogueError::TooNested);
+        }
         let resource = match FluentResource::try_new(source.0) {
             Ok(resource) => resource,
             Err((_, errors)) => {
@@ -534,6 +573,23 @@ mod tests {
             Catalogues::plugin(&unreadable, &plugin, &[Lang::Fr]),
             Err(CatalogueError::Unreadable)
         ));
+    }
+
+    #[test]
+    fn a_message_nested_past_the_bound_is_refused_before_fluent_reads_it() {
+        use std::fmt::Write as _;
+
+        let nested = format!("a = {}", "{".repeat(30_000));
+        assert!(matches!(
+            Catalogue::parse(Lang::En, nested),
+            Err(CatalogueError::TooNested)
+        ));
+        // The bound is one message's, not the catalogue's.
+        let mut many = String::new();
+        for index in 0..=MESSAGE_MAX_OPENERS {
+            writeln!(many, "m{index} = {{ $name }}").unwrap();
+        }
+        assert!(Catalogue::parse(Lang::En, many).is_ok());
     }
 
     #[test]
