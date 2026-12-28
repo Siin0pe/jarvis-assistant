@@ -8,7 +8,7 @@
 use std::path::Path;
 
 use anyhow::Context as _;
-use jarvis_protocol::Lang;
+use jarvis_protocol::{Lang, MessageArgs};
 use tauri::ipc::{InvokeBody, Request};
 use tauri::{Manager, Runtime, Window};
 use tauri_plugin_dialog::{DialogExt, FileDialogBuilder, FilePath};
@@ -16,6 +16,7 @@ use tokio::sync::oneshot;
 
 use crate::bridge::Bridge;
 use crate::clock::SystemClock;
+use crate::i18n;
 use jarvis_core::Clock as _;
 
 /// The kinds of image a paste saves.
@@ -44,14 +45,6 @@ impl Kind {
             Self::Png => ("PNG", &["png"]),
             Self::Jpeg => ("JPEG", &["jpg", "jpeg"]),
         }
-    }
-}
-
-/// The dialog's title.
-const fn title(lang: Lang) -> &'static str {
-    match lang {
-        Lang::Fr => "Enregistrer l'image à joindre",
-        Lang::En => "Save the image to attach",
     }
 }
 
@@ -86,11 +79,12 @@ async fn save<R: Runtime>(
     let kind = Kind::of(&bytes).context("only a PNG or a JPEG image is saved")?;
     let (name, extensions) = kind.filter();
     let extension = extensions.first().copied().unwrap_or_default();
+    let title = i18n::catalogues()?.format(lang, "save-image", &MessageArgs::new())?;
     let dialog = window
         .dialog()
         .file()
         .set_parent(window)
-        .set_title(title(lang))
+        .set_title(title)
         .set_file_name(format!("image-{}.{extension}", SystemClock.now().get()))
         .add_filter(name, extensions);
     let Some(chosen) = ask(dialog).await? else {

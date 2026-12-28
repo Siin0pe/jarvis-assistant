@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 // « Général » against a fake core: the light theme, the place of the bar of
 // functions and « Relancer l'accueil ».
+import { setLanguage } from "../language.svelte";
 import { flushSync } from "svelte";
 import { describe, expect, it, vi } from "vitest";
 import type { Send } from "../bridge/send";
@@ -215,5 +216,16 @@ describe("GeneralSection", () => {
 
     expect(barList(root).value).toBe("top");
     expect(root.textContent).toContain(texts.functionBar.refused.conflict);
+  });
+});
+
+describe("the language of the bar's sides", () => {
+  it("follows a change while the section is open", async () => {
+    const { root } = mount({});
+    await settle();
+    setLanguage("en");
+    flushSync();
+    expect([...root.querySelectorAll("option")].map((option) => option.textContent)).toContain("Left");
+    setLanguage("fr");
   });
 });

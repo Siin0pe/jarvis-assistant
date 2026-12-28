@@ -2,6 +2,7 @@
 // formatted by `Intl`, never by hand.
 
 import type { Clock } from "../../clock";
+import { hudCatalogues } from "../../i18n";
 import type { Lang } from "../../protocol/Lang";
 
 /** The clock as the header shows it. */
@@ -23,11 +24,13 @@ const formats = new Map<
 function formatsOf(lang: Lang) {
   let found = formats.get(lang);
   if (found === undefined) {
+    // The locale the catalogue names, as every other date of the HUD.
+    const tag = hudCatalogues.format(lang, "locale");
     found = {
-      time: new Intl.DateTimeFormat(lang, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }),
-      date: new Intl.DateTimeFormat(lang, { weekday: "long", day: "numeric", month: "long" }),
-      day: new Intl.DateTimeFormat(lang, { weekday: "short", day: "numeric", month: "short" }),
-      dayOfYear: new Intl.DateTimeFormat(lang, { weekday: "short", day: "numeric", month: "short", year: "numeric" }),
+      time: new Intl.DateTimeFormat(tag, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }),
+      date: new Intl.DateTimeFormat(tag, { weekday: "long", day: "numeric", month: "long" }),
+      day: new Intl.DateTimeFormat(tag, { weekday: "short", day: "numeric", month: "short" }),
+      dayOfYear: new Intl.DateTimeFormat(tag, { weekday: "short", day: "numeric", month: "short", year: "numeric" }),
     };
     formats.set(lang, found);
   }

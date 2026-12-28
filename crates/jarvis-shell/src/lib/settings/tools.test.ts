@@ -1,5 +1,7 @@
+// @vitest-environment happy-dom
 // A tool's permission in « Fonctions »: read from the rules and the tool's
 // default, and written as one rule on the whole tool (ADR-0084).
+import { setLanguage } from "../language.svelte";
 import { describe, expect, it } from "vitest";
 import type { PermissionRule } from "../protocol/PermissionRule";
 import type { PermissionSettings } from "../protocol/PermissionSettings";
@@ -56,10 +58,13 @@ describe("risk", () => {
 });
 
 describe("toolTitle", () => {
-  it("prefers the French label, then the summary, then the name", () => {
+  it("reads the label in the HUD's language, then the summary, then the name", () => {
     expect(toolTitle({ ...READ, label: { en: "Read", fr: "Lire un fichier" } })).toBe("Lire un fichier");
     expect(toolTitle({ ...READ, summary: { en: "Read {/path}", fr: "Lire {/path}" } })).toBe("Lire {/path}");
     expect(toolTitle(READ)).toBe("files.read");
+    setLanguage("en");
+    expect(toolTitle({ ...READ, label: { en: "Read", fr: "Lire un fichier" } })).toBe("Read");
+    setLanguage("fr");
   });
 });
 

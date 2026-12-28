@@ -205,7 +205,7 @@
         tabindex={requestScrollable ? 0 : -1}
       >
         <div class="asked" bind:this={requestText}>
-          {#if request !== null}<p>« {request} »</p>{/if}{#if files.length > 0}<FileChips paths={files} />{/if}
+          {#if request !== null}<p>{texts.quoted(request)}</p>{/if}{#if files.length > 0}<FileChips paths={files} />{/if}
         </div>
       </div>
     {/if}

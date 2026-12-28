@@ -1,4 +1,6 @@
+// @vitest-environment happy-dom
 // What a past turn shows: its actions by outcome, never raw arguments.
+import { setLanguage } from "../language.svelte";
 import { describe, expect, it } from "vitest";
 import type { Turn } from "../protocol/Turn";
 import { texts } from "../texts";
@@ -74,6 +76,9 @@ describe("actionsOf", () => {
     const labelled = { ...call("a", "allow", null), label: { en: "Read a file", fr: "Lire un fichier" } };
     const [named] = actionsOf(turn({ toolCalls: [labelled], toolResults: [result("a")] }));
     expect(named.text).toBe("Lire un fichier");
+    setLanguage("en");
+    expect(actionsOf(turn({ toolCalls: [labelled], toolResults: [result("a")] }))[0].text).toBe("Read a file");
+    setLanguage("fr");
     const [bare] = actionsOf(turn({ toolCalls: [call("a", "allow", null)], toolResults: [result("a")] }));
     expect(bare.text).toBe(texts.history.tool);
   });

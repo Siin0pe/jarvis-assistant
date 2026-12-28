@@ -203,10 +203,10 @@
           tabindex={requestBelow || requestScrolled ? 0 : -1}
         >
           {#if partial !== ""}
-            <p class="partial">« {partial}… »</p>
+            <p class="partial">{texts.quoted(`${partial}…`)}</p>
           {:else if request !== null}
-            <p>« {request} »</p>
-          {/if}{#if partial === "" && files.length > 0}<FileChips paths={files} />{/if}
+              <p>{texts.quoted(request)}</p>
+            {/if}{#if partial === "" && files.length > 0}<FileChips paths={files} />{/if}
         </div>
       </div>
     {/if}

@@ -57,7 +57,13 @@ language table, its loaders, the plugin port and their checks.
    plugin ships none, so a third-party plugin without the setting's language
    falls back to English. A catalogue is untrusted input: its size is bounded
    before parsing and Fluent is read with no user code.
-5. **The HUD loads its catalogues through `src/lib/i18n.ts`.**
+5. **The HUD loads its catalogues through `src/lib/i18n.ts`.** Its catalogue
+   is split by domain, `texts/<domain>/texts/<lang>.ftl`, so each file stays
+   under `CATALOGUE_MAX_BYTES`; the loader puts a language's files in one
+   bundle and refuses a message two of them declare. `texts.ts` keeps one
+   member per text, a getter that reads the message in the language of the
+   settings (`language.svelte.ts`), so a change redraws what shows it; dates
+   and numbers take the locale the catalogue names (`locale`).
    `loadCatalogues(sources)` parses one Fluent source per language code,
    requires `en`, refuses a source over `CATALOGUE_MAX_BYTES` or a repeated
    message, and returns `Catalogues` with `format(language, key, args)`,
@@ -111,13 +117,12 @@ language table, its loaders, the plugin port and their checks.
 - A plugin window has no network: the shell serves it its plugin's catalogues
   and Fluent library from the installed folder. An application older than
   protocol 81 refuses a package whose manifest names a plugin with a table.
-- The HUD's tutoiement guard still reads `texts/` TypeScript modules until
-  JAR-752 moves the texts to catalogues. The shell's catalogues hold the tray
-  menu and its tooltip, the shell's notices and the start failure window; the
-  tray and the shortcuts' notices follow a language change (JAR-754). The core's
-  catalogues hold what it shows and says (JAR-755, `messages.rs`). The HUD's
-  catalogue is an empty placeholder until JAR-752 fills it; each plugin ships
-  its own catalogues (JAR-756).
+- The HUD's tutoiement guard reads its French catalogues, and
+  `texts.test.ts` refuses a text written in a component or a module. The
+  shell's catalogues hold the tray menu and its tooltip, the shell's notices
+  and the start failure window; the tray and the shortcuts' notices follow a
+  language change (JAR-754). The core's catalogues hold what it shows and says
+  (JAR-755, `messages.rs`), and each plugin ships its own catalogues (JAR-756).
 
 ## Sources
 

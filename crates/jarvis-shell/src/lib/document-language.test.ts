@@ -1,8 +1,9 @@
-// A screen reader picks its voice from the page's `lang` (WCAG 3.1.1): it
-// is the language of the HUD's own texts, on the one page every window loads.
+// A screen reader picks its voice from the page's `lang` (WCAG 3.1.1): the
+// one page every window loads declares the language of the HUD's texts before
+// the settings arrive; `setLanguage` then follows them.
 import { describe, expect, it } from "vitest";
 import page from "../../index.html?raw";
-import { LOCALE } from "./texts";
+import { locale } from "./texts";
 
 // Every system's configuration, so a new one is checked too: a platform's
 // `windows` array replaces the common one whole.
@@ -13,7 +14,7 @@ const configs = import.meta.glob<{ app?: { windows?: { label: string; url?: stri
 
 describe("the HUD's document", () => {
   it("declares the language of its texts", () => {
-    expect(page).toContain(`<html lang="${new Intl.Locale(LOCALE).language}">`);
+    expect(page).toContain(`<html lang="${new Intl.Locale(locale()).language}">`);
   });
 
   it("is the page of both windows", () => {

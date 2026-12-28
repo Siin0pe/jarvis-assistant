@@ -19,6 +19,7 @@ import type { ToolPolicy } from "../protocol/ToolPolicy";
 import { texts } from "../texts";
 import { find, render } from "../ui/test/mount";
 import Suggestions from "./Suggestions.svelte";
+import { setLanguage } from "../language.svelte";
 import { suggestionsFor } from "./suggestions";
 
 const NO_RULES: PermissionSettings = { revision: 0, rules: [], protectedFolders: [], forbiddenFolders: [] };
@@ -130,11 +131,14 @@ describe("the suggestions' choice", () => {
       { id: "account:search_threads", text: "Cherche dans mes e-mails" },
       { id: "plugin:jarvis.a", text: "Un" },
     ]);
+    // The app sets the HUD's language from the same setting; account phrases follow it.
+    setLanguage("en");
     expect(suggestionsFor(plugins, {}, [calendar], NO_RULES, "en")).toEqual([
       { id: "account:list_events", text: "What's on my calendar?" },
       { id: "plugin:jarvis.a", text: "One" },
       { id: "plugin:jarvis.b", text: "Three" },
     ]);
+    setLanguage("fr");
   });
 
   it("reads the plugin state last published by the core", () => {

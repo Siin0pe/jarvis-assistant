@@ -71,11 +71,11 @@
     deleteButton?.focus();
   }
 
-  const failures: Record<SessionFailure, string> = {
+  const failures: Record<SessionFailure, string> = $derived({
     unknown: texts.history.sessionUnknown,
     unavailable: texts.history.unavailable,
     failed: texts.history.sessionFailed,
-  };
+  });
 </script>
 
 {#snippet timeOf(ms: number)}
