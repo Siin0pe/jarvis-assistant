@@ -7,8 +7,8 @@
 [plugin]
 id = "jarvis.system"
 name = "Système"
-description = "Dit l'heure, fait un calcul, donne l'espace disque, l'état de la machine et des programmes ; ouvre une application ou un dossier ; règle le volume ; place, réduit et ferme les fenêtres."
-version = "0.1.2"
+description = "Tells the time, works out a calculation, gives the disk space, the state of the computer and its programs; opens an application or a folder; sets the volume; places, minimizes and closes windows."
+version = "0.1.3"
 api = "1"
 defaultEnabled = true
 permissions = ["system_commands"]

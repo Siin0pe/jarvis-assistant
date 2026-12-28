@@ -9,6 +9,10 @@ const CLOSERS: [char; 7] = ['»', '"', '”', '’', '\'', ')', ']'];
 
 /// Words that a single `.` follows without ending the sentence, lowercase.
 /// French and English (EF-03).
+///
+/// Kept over a library (ADR-0017): `sentencex` cuts after `e.g.` and fails
+/// on streaming input, `segtok` cuts after `Mlle.` and `env.`, and Unicode
+/// UAX 29 cuts after `M.` and `Dr.`.
 const ABBREVIATIONS: &[&str] = &[
     // French
     "m", "mme", "mlle", "mm", "dr", "pr", "st", "ste", "cf", "ex", "env", "av", "apr", "p",

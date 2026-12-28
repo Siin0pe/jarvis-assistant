@@ -13,6 +13,7 @@ use jarvis_protocol::{
 };
 use serde_json::{Map, Value, json};
 use tokio::sync::broadcast::{self, error::RecvError};
+use tokio::sync::watch;
 use tracing::Instrument;
 
 use super::Orchestrator;
@@ -240,6 +241,8 @@ impl Orchestrator {
         let Some(profile) = target.filter(|target| *target != before) else {
             return;
         };
+        // Only what follows this request tells how its switch ends.
+        *events = events.resubscribe();
         let accepted = self.profiles.select(&profile).await;
         // Not held while the new model loads: the user can still ask and
         // interrupt.
@@ -248,7 +251,11 @@ impl Orchestrator {
             // Said once the new model runs; a switch that fails is told by
             // the profiles themselves.
             Ok(()) => {
-                if switched(events, &profile).await {
+                let active = || self.profiles.active().name;
+                let mut switching = self.profiles.switch_running();
+                if switch_result(events, &mut switching, &profile, active).await
+                    == SwitchResult::Switched
+                {
                     self.tell_changed(setting, &json!(before), &json!(profile));
                 }
             }
@@ -292,18 +299,46 @@ async fn ended(
     }
 }
 
-/// Whether the switch to `profile` happened: `profile.changed`, or the
-/// profiles' error notice when it did not.
-async fn switched(
+/// What became of the switch to a profile.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+enum SwitchResult {
+    /// The new profile runs.
+    Switched,
+    /// The switch did not happen.
+    Refused,
+}
+
+/// How the switch to `profile` ended: `profile.changed` when it happened,
+/// or the end of the switch with another profile `active`. No notice is
+/// read: many say nothing of the switch.
+async fn switch_result(
     events: &mut broadcast::Receiver<EventEnvelope>,
+    running: &mut watch::Receiver<bool>,
     profile: &ModelProfileId,
-) -> bool {
+    active: impl Fn() -> ModelProfileId,
+) -> SwitchResult {
+    let of = |now: &ModelProfileId| {
+        if now == profile {
+            SwitchResult::Switched
+        } else {
+            SwitchResult::Refused
+        }
+    };
     loop {
-        match events.recv().await.map(|envelope| envelope.event) {
-            Ok(Event::ProfileChanged { profile: now }) => return &now == profile,
-            Ok(Event::Notice { notice }) if notice.level == NoticeLevel::Error => return false,
-            Ok(_) | Err(RecvError::Lagged(_)) => {}
-            Err(RecvError::Closed) => return false,
+        tokio::select! {
+            // A switch publishes before it ends: its event is read first.
+            biased;
+            envelope = events.recv() => match envelope.map(|envelope| envelope.event) {
+                Ok(Event::ProfileChanged { profile: now }) => return of(&now),
+                Ok(_) | Err(RecvError::Lagged(_)) => {}
+                Err(RecvError::Closed) => return SwitchResult::Refused,
+            },
+            ended = async { running.wait_for(|running| !running).await.map(|_| ()) } => {
+                return match ended {
+                    Ok(()) => of(&active()),
+                    Err(_) => SwitchResult::Refused,
+                };
+            }
         }
     }
 }
@@ -479,6 +514,52 @@ mod tests {
         )
         .await;
         assert_eq!(seen, Ok(Some(TurnStatus::Interrupted)));
+    }
+
+    /// Jarvis's own error notices, as for a plugin given up, say nothing of
+    /// a switch: its `profile.changed` still makes it a success.
+    #[tokio::test]
+    async fn an_error_notice_does_not_make_the_switch_fail() {
+        let bus = crate::events::EventBus::new();
+        let mut events = bus.subscribe();
+        let (_running, mut switching) = watch::channel(true);
+        let profile = ModelProfileId::new("light");
+        bus.notify(
+            NoticeLevel::Error,
+            "the plugin failed".to_owned(),
+            Delivery::Shown,
+        );
+        bus.publish(
+            None,
+            Event::ProfileChanged {
+                profile: profile.clone(),
+            },
+        );
+        let result = tokio::time::timeout(
+            std::time::Duration::from_secs(5),
+            switch_result(&mut events, &mut switching, &profile, || {
+                ModelProfileId::new("standard")
+            }),
+        )
+        .await;
+        assert_eq!(result, Ok(SwitchResult::Switched));
+    }
+
+    #[tokio::test]
+    async fn a_switch_that_ends_on_another_profile_is_refused() {
+        let bus = crate::events::EventBus::new();
+        let mut events = bus.subscribe();
+        let (running, mut switching) = watch::channel(true);
+        running.send_replace(false);
+        let profile = ModelProfileId::new("light");
+        let result = tokio::time::timeout(
+            std::time::Duration::from_secs(5),
+            switch_result(&mut events, &mut switching, &profile, || {
+                ModelProfileId::new("standard")
+            }),
+        )
+        .await;
+        assert_eq!(result, Ok(SwitchResult::Refused));
     }
 
     /// The English notice of `key` changing from `before` to `after`.
