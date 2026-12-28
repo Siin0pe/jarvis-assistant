@@ -214,8 +214,8 @@ impl Episodes {
     }
 
     /// Announces a schedule calculation error once per episode, then waits
-    /// [`MAX_SLEEP`] (or a wake or stop) before retrying. Returns `false` when
-    /// the scheduler must stop.
+    /// [`MAX_SLEEP`] (or a wake, client disconnect, or stop) before retrying.
+    /// Returns `false` when the scheduler must stop.
     async fn wait_after_schedule_error(
         &mut self,
         reminders: &Reminders,
@@ -232,14 +232,24 @@ impl Episodes {
             }
             self.schedule_failed = true;
         }
-        wait_next(reminders, stop, MAX_SLEEP).await
+        if notices.is_closed() {
+            return false;
+        }
+        wait_next(reminders, notices, stop, MAX_SLEEP).await
     }
 }
 
-/// Waits for `wait`, a reschedule, or a stop; returns `false` on stop.
-async fn wait_next(reminders: &Reminders, stop: &CancellationToken, wait: Duration) -> bool {
+/// Waits for `wait`, a reschedule, a client disconnect, or a stop; returns
+/// `false` when the scheduler must stop.
+async fn wait_next(
+    reminders: &Reminders,
+    notices: &mpsc::Sender<PluginNoticeMessage>,
+    stop: &CancellationToken,
+    wait: Duration,
+) -> bool {
     tokio::select! {
         () = stop.cancelled() => false,
+        () = notices.closed() => false,
         () = reminders.wake.notified() => true,
         () = tokio::time::sleep(wait) => true,
     }
@@ -263,9 +273,13 @@ pub(crate) async fn schedule(
         };
         let Ok(due) = due else {
             let mut client_gone = false;
-            episodes.try_save(&reminders, &notices, &mut client_gone).await;
+            episodes
+                .try_save(&reminders, &notices, &mut client_gone)
+                .await;
             if client_gone
-                || !episodes.wait_after_schedule_error(&reminders, &notices, &stop).await
+                || !episodes
+                    .wait_after_schedule_error(&reminders, &notices, &stop)
+                    .await
             {
                 return;
             }
@@ -296,17 +310,22 @@ pub(crate) async fn schedule(
             for reminder in &rung {
                 if state.mark_rung(reminder, now).is_err() {
                     mark_failed = true;
-                    break;
+                } else {
+                    episodes.mark_dirty();
                 }
-                episodes.mark_dirty();
             }
         }
-        episodes.try_save(&reminders, &notices, &mut client_gone).await;
+        episodes
+            .try_save(&reminders, &notices, &mut client_gone)
+            .await;
         if client_gone {
             return;
         }
         if mark_failed {
-            if !episodes.wait_after_schedule_error(&reminders, &notices, &stop).await {
+            if !episodes
+                .wait_after_schedule_error(&reminders, &notices, &stop)
+                .await
+            {
                 return;
             }
             continue;
@@ -316,7 +335,10 @@ pub(crate) async fn schedule(
             state.next_up()
         };
         let Ok(next) = next else {
-            if !episodes.wait_after_schedule_error(&reminders, &notices, &stop).await {
+            if !episodes
+                .wait_after_schedule_error(&reminders, &notices, &stop)
+                .await
+            {
                 return;
             }
             continue;
@@ -329,7 +351,7 @@ pub(crate) async fn schedule(
         if notices.send(upcoming).await.is_err() {
             return;
         }
-        if !wait_next(&reminders, &stop, wait).await {
+        if !wait_next(&reminders, &notices, &stop, wait).await {
             return;
         }
     }

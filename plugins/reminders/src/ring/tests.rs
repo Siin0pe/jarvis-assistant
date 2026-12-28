@@ -343,10 +343,14 @@ fn broken_reminder() -> Reminder {
 #[tokio::test(start_paused = true)]
 async fn an_unreadable_reminder_sends_one_error_notice_per_episode_and_keeps_running() {
     let folder = tempfile::tempdir().expect("a folder");
-    let reminders = Arc::new(
-        Reminders::open(folder.path().to_path_buf(), Arc::new(Fixed(0))).expect("opened"),
-    );
-    reminders.state.lock().await.reminders.push(broken_reminder());
+    let reminders =
+        Arc::new(Reminders::open(folder.path().to_path_buf(), Arc::new(Fixed(0))).expect("opened"));
+    reminders
+        .state
+        .lock()
+        .await
+        .reminders
+        .push(broken_reminder());
     let (sender, mut notices) = mpsc::channel(8);
     let stop = CancellationToken::new();
     let task = tokio::spawn(schedule(Arc::clone(&reminders), sender, stop.clone()));
@@ -385,7 +389,12 @@ async fn an_unreadable_reminder_sends_one_error_notice_per_episode_and_keeps_run
     assert_eq!(next.title, "appeler Paul");
 
     // A new failure after recovery sends a new error notice (episode rearmed).
-    reminders.state.lock().await.reminders.push(broken_reminder());
+    reminders
+        .state
+        .lock()
+        .await
+        .reminders
+        .push(broken_reminder());
     reminders.reschedule();
     let again = tokio::time::timeout(Duration::from_secs(5), notices.recv())
         .await
@@ -524,4 +533,103 @@ async fn a_failed_save_still_stops_when_the_client_is_gone() {
         .expect("scheduler stops when client is gone")
         .expect("task finished cleanly");
     std::fs::remove_file(&path).expect("cleaned up");
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_schedule_error_still_stops_when_the_client_is_gone() {
+    let folder = tempfile::tempdir().expect("a folder");
+    let path = folder.path().to_path_buf();
+    let opened = Reminders::open(path, Arc::new(Fixed(0)));
+    let reminders = Arc::new(opened.expect("opened"));
+    {
+        let mut state = reminders.state.lock().await;
+        state.reminders.push(broken_reminder());
+    }
+    let (sender, mut notices) = mpsc::channel(8);
+    let stop = CancellationToken::new();
+    let task = tokio::spawn(schedule(Arc::clone(&reminders), sender, stop));
+
+    // Receive the episode's notice so `schedule_failed` is set, then drop the
+    // client without cancelling `stop`.
+    let first = tokio::time::timeout(Duration::from_secs(5), notices.recv())
+        .await
+        .expect("an error notice")
+        .expect("open");
+    let PluginNoticeMessage::Show(error) = first else {
+        panic!("expected an error notice, got {first:?}");
+    };
+    assert_eq!(error.tag.as_deref(), Some(SCHEDULE_ERROR_TAG));
+    drop(notices);
+
+    tokio::time::timeout(Duration::from_secs(5), task)
+        .await
+        .expect("scheduler stops when client is gone")
+        .expect("task finished cleanly");
+}
+
+#[tokio::test]
+async fn a_mark_rung_failure_still_marks_the_other_rung_reminders() {
+    let folder = tempfile::tempdir().expect("a folder");
+    let mut store = Store::default();
+    for (id, text, at) in [
+        ("rem-1", "appeler Léa", "2026-12-01T09:00:00"),
+        ("rem-2", "payer le loyer", "2026-12-02T08:00:00"),
+        ("rem-3", "sortir le linge", "2026-12-03T08:00:00"),
+    ] {
+        store
+            .create(paris(text, at, Repeat::Once), 0, id.into())
+            .expect("created");
+    }
+    store.save(folder.path()).expect("saved");
+    let now = u64::try_from(
+        "2026-12-10T12:00:00Z"
+            .parse::<jiff::Timestamp>()
+            .expect("a time")
+            .as_millisecond(),
+    )
+    .expect("after the epoch");
+    let path = folder.path().to_path_buf();
+    let opened = Reminders::open(path, Arc::new(Fixed(now)));
+    let reminders = Arc::new(opened.expect("opened"));
+
+    // Capacity 1 keeps the scheduler blocked sending `rem-2`/`rem-3` after
+    // `due` has run and before `mark_rung` runs.
+    let (sender, mut notices) = mpsc::channel(1);
+    let stop = CancellationToken::new();
+    let task = tokio::spawn(schedule(Arc::clone(&reminders), sender, stop.clone()));
+
+    let first = tokio::time::timeout(Duration::from_secs(5), notices.recv())
+        .await
+        .expect("first reminder")
+        .expect("open");
+    assert!(
+        matches!(&first, PluginNoticeMessage::Show(n) if n.tag.as_deref() == Some("reminder-rem-1")),
+        "{first:?}"
+    );
+    {
+        let mut state = reminders.state.lock().await;
+        state.reminders[0].time_zone = "Invalid/Zone".into();
+    }
+    for expected in ["reminder-rem-2", "reminder-rem-3", SCHEDULE_ERROR_TAG] {
+        let message = tokio::time::timeout(Duration::from_secs(5), notices.recv())
+            .await
+            .expect("a notice")
+            .expect("open");
+        let PluginNoticeMessage::Show(notice) = message else {
+            panic!("expected a notice, got {message:?}");
+        };
+        assert_eq!(notice.tag.as_deref(), Some(expected));
+    }
+
+    stop.cancel();
+    task.await.expect("the scheduler ends");
+    {
+        let state = reminders.state.lock().await;
+        assert!(state.reminders[1].last_rung_ms.is_some());
+        assert!(state.reminders[2].last_rung_ms.is_some());
+    }
+    let bytes = std::fs::read(folder.path().join(FILE_NAME)).expect("saved");
+    let saved: serde_json::Value = serde_json::from_slice(&bytes).expect("json");
+    assert!(saved["reminders"][1]["lastRungMs"].is_u64());
+    assert!(saved["reminders"][2]["lastRungMs"].is_u64());
 }
