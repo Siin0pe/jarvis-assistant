@@ -9,7 +9,9 @@
 //! downloaded update waits ([`update_waits`]), and sends `update.install`:
 //! nothing installs without that click.
 
-use jarvis_protocol::{Command, HudScreen, Lang, ListenState, UpdateState};
+use jarvis_protocol::{
+    CatalogueError, Catalogues, Command, HudScreen, Lang, ListenState, MessageArgs, UpdateState,
+};
 
 /// An item of the menu, in the order shown.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -91,30 +93,48 @@ pub(crate) fn choose(item: Item, listen: ListenState) -> Choice {
     }
 }
 
-/// The words of `item` while Jarvis is `listen`, in `lang`.
-pub(crate) const fn label(lang: Lang, item: Item, listen: ListenState) -> &'static str {
-    match (lang, item) {
-        (Lang::Fr, Item::Install) => "Redémarrer et installer",
-        (Lang::Fr, Item::Open) => "Ouvrir Jarvis",
-        (Lang::Fr, Item::Orb) => "Passer en mode orbe",
-        (Lang::Fr, Item::Settings) => "Réglages",
-        (Lang::Fr, Item::Quit) => "Quitter Jarvis",
-        (Lang::Fr, Item::Listen) => match listen {
-            ListenState::Active => "Mettre l'écoute en pause",
-            ListenState::Paused => "Reprendre l'écoute",
-            ListenState::Idle => "Écouter",
-        },
-        (Lang::En, Item::Install) => "Restart and install",
-        (Lang::En, Item::Open) => "Open Jarvis",
-        (Lang::En, Item::Orb) => "Orb mode",
-        (Lang::En, Item::Settings) => "Settings",
-        (Lang::En, Item::Quit) => "Quit Jarvis",
-        (Lang::En, Item::Listen) => match listen {
-            ListenState::Active => "Pause listening",
-            ListenState::Paused => "Resume listening",
-            ListenState::Idle => "Listen",
-        },
+/// The message id of `item`'s words while Jarvis is `listen`.
+const fn label_id(item: Item, listen: ListenState) -> &'static str {
+    match (item, listen) {
+        (Item::Install, _) => "tray-install",
+        (Item::Open, _) => "tray-open",
+        (Item::Orb, _) => "tray-orb",
+        (Item::Settings, _) => "tray-settings",
+        (Item::Quit, _) => "tray-quit",
+        (Item::Listen, ListenState::Active) => "tray-listen-active",
+        (Item::Listen, ListenState::Paused) => "tray-listen-paused",
+        (Item::Listen, ListenState::Idle) => "tray-listen-idle",
     }
+}
+
+/// The words of `item` while Jarvis is `listen`, in `lang`.
+///
+/// # Errors
+///
+/// [`CatalogueError`] when the message is missing or cannot be formatted.
+pub(crate) fn label(
+    catalogues: &Catalogues,
+    lang: Lang,
+    item: Item,
+    listen: ListenState,
+) -> Result<String, CatalogueError> {
+    catalogues.format(lang, label_id(item, listen), &MessageArgs::new())
+}
+
+/// The words of every item while Jarvis is `listen`, in `lang`.
+///
+/// # Errors
+///
+/// [`CatalogueError`] when a message is missing or cannot be formatted.
+pub(crate) fn labels(
+    catalogues: &Catalogues,
+    lang: Lang,
+    listen: ListenState,
+) -> Result<Vec<(Item, String)>, CatalogueError> {
+    Item::ALL
+        .into_iter()
+        .map(|item| label(catalogues, lang, item, listen).map(|text| (item, text)))
+        .collect()
 }
 
 /// Whether a downloaded update waits for a restart: the menu then holds
@@ -125,20 +145,30 @@ pub(crate) const fn update_waits(update: Option<&UpdateState>) -> bool {
 
 /// The icon's tooltip while Jarvis is `listen`, in `lang`: its name and
 /// whether it listens.
-pub(crate) const fn tooltip(lang: Lang, listen: ListenState) -> &'static str {
-    match (lang, listen) {
-        (Lang::Fr, ListenState::Active) => "Jarvis · à l'écoute",
-        (Lang::Fr, ListenState::Paused) => "Jarvis · écoute en pause",
-        (Lang::Fr, ListenState::Idle) => "Jarvis · au repos",
-        (Lang::En, ListenState::Active) => "Jarvis · listening",
-        (Lang::En, ListenState::Paused) => "Jarvis · listening paused",
-        (Lang::En, ListenState::Idle) => "Jarvis · standing by",
-    }
+///
+/// # Errors
+///
+/// [`CatalogueError`] when the message is missing or cannot be formatted.
+pub(crate) fn tooltip(
+    catalogues: &Catalogues,
+    lang: Lang,
+    listen: ListenState,
+) -> Result<String, CatalogueError> {
+    let id = match listen {
+        ListenState::Active => "tray-tooltip-active",
+        ListenState::Paused => "tray-tooltip-paused",
+        ListenState::Idle => "tray-tooltip-idle",
+    };
+    catalogues.format(lang, id, &MessageArgs::new())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn texts() -> Catalogues {
+        crate::i18n::catalogues().unwrap()
+    }
 
     #[test]
     fn the_views_are_asked_of_the_core_never_opened_by_the_shell() {
@@ -191,7 +221,7 @@ mod tests {
             );
         }
         assert_eq!(
-            label(Lang::Fr, Item::Install, ListenState::Idle),
+            label(&texts(), Lang::Fr, Item::Install, ListenState::Idle).unwrap(),
             "Redémarrer et installer"
         );
     }
@@ -238,29 +268,44 @@ mod tests {
 
     #[test]
     fn the_listening_item_says_what_it_will_do() {
+        let texts = texts();
         assert_eq!(
-            label(Lang::Fr, Item::Listen, ListenState::Active),
+            label(&texts, Lang::Fr, Item::Listen, ListenState::Active).unwrap(),
             "Mettre l'écoute en pause"
         );
         assert_eq!(
-            label(Lang::Fr, Item::Listen, ListenState::Paused),
+            label(&texts, Lang::Fr, Item::Listen, ListenState::Paused).unwrap(),
             "Reprendre l'écoute"
         );
         assert_eq!(
-            label(Lang::En, Item::Listen, ListenState::Paused),
+            label(&texts, Lang::En, Item::Listen, ListenState::Paused).unwrap(),
             "Resume listening"
         );
         assert_eq!(
-            label(Lang::Fr, Item::Open, ListenState::Idle),
+            label(&texts, Lang::Fr, Item::Open, ListenState::Idle).unwrap(),
             "Ouvrir Jarvis"
         );
         assert_eq!(
-            label(Lang::En, Item::Open, ListenState::Idle),
+            label(&texts, Lang::En, Item::Open, ListenState::Idle).unwrap(),
             "Open Jarvis"
         );
         assert_eq!(
-            label(Lang::Fr, Item::Quit, ListenState::Idle),
+            label(&texts, Lang::Fr, Item::Quit, ListenState::Idle).unwrap(),
             "Quitter Jarvis"
         );
+    }
+
+    #[test]
+    fn every_word_of_the_menu_and_tooltip_exists_in_both_languages() {
+        let texts = texts();
+        for lang in Lang::ALL {
+            for listen in [ListenState::Idle, ListenState::Active, ListenState::Paused] {
+                let labels = labels(&texts, lang, listen).unwrap();
+                assert_eq!(labels.len(), Item::ALL.len(), "{lang:?} {listen:?}");
+                assert!(labels.iter().all(|(_, text)| !text.is_empty()));
+                let tooltip = tooltip(&texts, lang, listen).unwrap();
+                assert!(!tooltip.is_empty(), "{lang:?} {listen:?}");
+            }
+        }
     }
 }

@@ -16,6 +16,7 @@ mod feed;
 mod folders;
 mod gpu;
 mod hud_windows;
+mod i18n;
 mod plugin_windows;
 mod presence;
 mod restart;
@@ -223,7 +224,7 @@ pub fn run() -> anyhow::Result<i32> {
             let shortcuts = shortcuts::ShortcutService::start(
                 || shortcuts::PluginKeys::open(app.handle()),
                 &settings.shortcuts,
-                settings.language,
+                starting.catalogues(),
                 shortcuts::to_core(Arc::clone(starting.orchestrator()), "shortcut"),
                 starting.settings_store(),
                 settings_follow(Arc::clone(starting.orchestrator())),

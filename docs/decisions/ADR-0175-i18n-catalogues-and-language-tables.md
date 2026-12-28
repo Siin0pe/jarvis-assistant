@@ -106,9 +106,11 @@ language table, its loaders, the plugin port and their checks.
 - A plugin window has no network: the shell serves it its plugin's catalogues
   and Fluent library from the installed folder (JAR-756).
 - The HUD's tutoiement guard still reads `texts/` TypeScript modules until
-  JAR-752 moves the texts to catalogues; the tray menu keeps the start-up
-  language until JAR-754. The built-in catalogues are empty placeholders
-  until JAR-752, JAR-754, JAR-755 and JAR-756 fill them.
+  JAR-752 moves the texts to catalogues. The shell's catalogues hold the tray
+  menu and its tooltip, the shell's notices and the start failure window; the
+  tray and the shortcuts' notices follow a language change (JAR-754). The HUD
+  and core catalogues are empty placeholders until JAR-752 and JAR-755 fill
+  them, and the plugins' until JAR-756.
 
 ## Sources
 

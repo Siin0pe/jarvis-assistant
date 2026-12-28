@@ -2,29 +2,34 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
-  ROOT_MAX_LINES,
+  MAX_BULLET_CHARS,
+  ROOT_MAX_BYTES,
   brokenLinks,
   brokenReferences,
   budgetProblems,
+  bulletProblems,
   chainProblems,
   commandProblems,
   duplicateProblems,
   isRuleFile,
+  indexProblems,
   knownTitles,
   lineCount,
   pairingProblems,
+  pathProblems,
   rootProblems,
   ruleTitle,
 } from "./check-agent-docs.mjs";
 
 const lines = (count) => `${"line\n".repeat(count)}`;
 
-test("the root passes under the limit and fails at it", () => {
-  assert.deepEqual(rootProblems(lines(ROOT_MAX_LINES - 1)), []);
-  assert.equal(rootProblems(lines(ROOT_MAX_LINES)).length, 1);
-  assert.equal(rootProblems(lines(450)).length, 1);
-  assert.deepEqual(rootProblems("a\nb\nc", 4), []);
-  assert.equal(rootProblems("a\nb\nc", 3).length, 1);
+test("the root passes at its byte limit and fails past it", () => {
+  assert.deepEqual(rootProblems("a".repeat(ROOT_MAX_BYTES)), []);
+  assert.equal(rootProblems("a".repeat(ROOT_MAX_BYTES + 1)).length, 1);
+  assert.equal(rootProblems("é".repeat(ROOT_MAX_BYTES / 2 + 1)).length, 1);
+  assert.match(rootProblems("a".repeat(ROOT_MAX_BYTES + 1))[0], /bytes/);
+  assert.deepEqual(rootProblems("abc", 3), []);
+  assert.equal(rootProblems("abcd", 3).length, 1);
 });
 
 test("counts lines as wc -l does, a last line without a newline included", () => {
@@ -59,6 +64,51 @@ test("a rule file stays within its byte ceiling and every ceiling names a file",
   assert.match(stale[0], /docs\/rules\/gone\.md: listed in MAX_BYTES but no rule file/);
 });
 
+test("a bullet passes at the character limit and a table row is not a bullet", () => {
+  const files = new Map([
+    ["docs/rules/tests.md", `- ${"a".repeat(MAX_BULLET_CHARS - 2)}\n| ${"a".repeat(600)} |\n`],
+    ["AGENTS.md", `\`\`\`\n- ${"a".repeat(600)}\n\`\`\`\n`],
+  ]);
+  assert.deepEqual(bulletProblems(files), []);
+  const found = bulletProblems(new Map([["docs/rules/tests.md", `- **Rule**: ${"a".repeat(MAX_BULLET_CHARS)}\n`]]));
+  assert.equal(found.length, 1);
+  assert.match(found[0], /docs\/rules\/tests\.md:1: bullet of \d+ characters, past/);
+});
+
+test("a cited path exists from the root, the file's folder or a tracked suffix", () => {
+  const allFiles = [
+    "AGENTS.md",
+    "docs/rules/code.md",
+    "crates/jarvis-core/src/agent/claims.rs",
+    "crates/jarvis-shell/src/lib/keys.ts",
+    "tests/it/main.rs",
+  ];
+  const ok = [
+    "`crates/jarvis-core/src`",
+    "`agent/claims.rs`",
+    "`src/lib/keys.ts`",
+    "`tests/it/main.rs`",
+    "`docs/rules/`",
+    "`foo.rs`",
+    "`foo/bar.rs`",
+    "`x/windows.rs`",
+    "`http://example.com/a`",
+    "`/health`",
+    "`Europe/Paris`",
+  ].join(" ");
+  assert.deepEqual(pathProblems("docs/rules/code.md", ok, { allFiles }), []);
+  const found = pathProblems("docs/rules/code.md", "ok\n`agent/gone.rs` `config.toml` `crates/jarvis-core/src/gone.rs`", {
+    allFiles,
+  });
+  assert.equal(found.length, 3);
+  assert.match(found[0], /docs\/rules\/code\.md:2: cited path agent\/gone\.rs does not exist/);
+  assert.match(found[1], /cited path config\.toml does not exist/);
+  assert.match(found[2], /cited path crates\/jarvis-core\/src\/gone\.rs does not exist/);
+  // A directory that only a build leaves on disk is not a cited path that exists.
+  const built = pathProblems("docs/rules/code.md", "`.github/scripts/`", { allFiles, exists: () => true });
+  assert.equal(built.length, 1);
+});
+
 test("an AGENTS.md chain stays within its byte budget", () => {
   const files = new Map([
     ["AGENTS.md", "a"],
@@ -87,6 +137,19 @@ test("the rule files are the root, the folders' AGENTS.md and the theme files", 
   for (const path of ["CLAUDE.md", "README.md", "docs/architecture.md", "docs/rules/sub/x.md", "docs/setup.md"]) {
     assert.equal(isRuleFile(path), false, path);
   }
+});
+
+test("the root index cites every AGENTS.md below it", () => {
+  const files = new Map([
+    ["AGENTS.md", "index"],
+    ["crates/a/AGENTS.md", "rules"],
+    ["crates/b/AGENTS.md", "rules"],
+  ]);
+  const ok = "| A | [a/AGENTS.md](crates/a/AGENTS.md) |\n| B | [b/AGENTS.md](crates/b/AGENTS.md) |";
+  assert.deepEqual(indexProblems(ok, files), []);
+  const missing = "| A | [a/AGENTS.md](crates/a/AGENTS.md) |";
+  assert.equal(indexProblems(missing, files).length, 1);
+  assert.match(indexProblems(missing, files)[0], /index does not cite crates\/b\/AGENTS\.md/);
 });
 
 test("an AGENTS.md below the root needs a CLAUDE.md of one line beside it", () => {
