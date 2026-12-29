@@ -4,7 +4,7 @@
 use super::*;
 
 /// The accounts of the catalogue, none linked.
-pub(super) fn every_account() -> [LinkableAccount; 6] {
+pub(super) fn every_account() -> [LinkableAccount; 7] {
     let account = |id, name: &str| LinkableAccount {
         id,
         name: jarvis_protocol::ConnectionText::new(name).unwrap(),
