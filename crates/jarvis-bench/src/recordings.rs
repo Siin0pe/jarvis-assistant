@@ -167,9 +167,6 @@ fn run_model(
         }
         None => None,
     };
-    let over_voice_alone_cut = voice
-        .as_ref()
-        .map(|voice| over_voice::without_user(&mut listening, voice, &[]).barged);
     let mut tallies = Vec::new();
     for session in sessions {
         let mut tally = Tally::default();
@@ -227,6 +224,11 @@ fn run_model(
         }
         tallies.push(tally);
     }
+    // Replayed after the sessions so its echo filter tail cannot reach the
+    // first clip when `player.fed` is still shorter than the tail.
+    let over_voice_alone_cut = voice
+        .as_ref()
+        .map(|voice| over_voice::without_user(&mut listening, voice, &[]).barged);
     Ok(ModelRun {
         recognition,
         load_s,
