@@ -50,19 +50,25 @@ impl McpSession for OutlookSession {
         call: &ToolCall,
         cancel: CancellationToken,
     ) -> ToolResult {
-        // A sending cut short may already have left.
-        let cut = |why: &str| {
-            if call.tool == SEND_MESSAGE {
-                format!("{why} {}", tools::MAYBE_SENT)
-            } else {
-                why.to_owned()
+        let done = if cancel.is_cancelled() {
+            Err("The call was cancelled.".to_owned())
+        } else if self.stop.is_cancelled() {
+            Err("Outlook is disconnected.".to_owned())
+        } else {
+            // A sending cut short may already have left.
+            let cut = |why: &str| {
+                if call.tool == SEND_MESSAGE {
+                    format!("{why} {}", tools::MAYBE_SENT)
+                } else {
+                    why.to_owned()
+                }
+            };
+            tokio::select! {
+                biased;
+                () = cancel.cancelled() => Err(cut("The call was cancelled.")),
+                () = self.stop.cancelled() => Err(cut("Outlook is disconnected.")),
+                done = tools::run(&self.graph, &self.aliases, &call.tool, &call.arguments) => done,
             }
-        };
-        let done = tokio::select! {
-            biased;
-            () = cancel.cancelled() => Err(cut("The call was cancelled.")),
-            () = self.stop.cancelled() => Err(cut("Outlook is disconnected.")),
-            done = tools::run(&self.graph, &self.aliases, &call.tool, &call.arguments) => done,
         };
         let (text, outcome) = match done {
             Ok(text) => (text, ToolOutcome::Done),

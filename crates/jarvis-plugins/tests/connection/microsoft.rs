@@ -48,6 +48,10 @@ enum Fault {
     HoldsRefresh,
     /// A sending is answered this error.
     FailsSending(&'static str),
+    /// A sending waits for a permit of `gate`.
+    HoldsSending,
+    /// A sending closes the connection without answering.
+    DropsSending,
 }
 
 #[derive(Default)]
@@ -132,8 +136,15 @@ async fn serve(
     state.lock().seen.push(seen.clone());
     let target = seen.line.split(' ').nth(1).unwrap_or_default().to_owned();
     let url = Url::parse(&format!("http://fake{target}")).unwrap();
-    let held =
-        seen.body.contains("grant_type=refresh_token") && state.lock().fault == Fault::HoldsRefresh;
+    let sending = url.path() == "/v1.0/me/sendMail";
+    if sending && state.lock().fault == Fault::DropsSending {
+        return;
+    }
+    let held = {
+        let guard = state.lock();
+        (seen.body.contains("grant_type=refresh_token") && guard.fault == Fault::HoldsRefresh)
+            || (sending && guard.fault == Fault::HoldsSending)
+    };
     if held {
         arrived.add_permits(1);
         gate.acquire().await.unwrap().forget();
@@ -261,6 +272,15 @@ async fn signed_in(fake: &Fake) -> Arc<MemoryVault> {
 }
 
 async fn call(session: &dyn McpSession, tool: &str, arguments: Value) -> ToolResult {
+    call_with(session, tool, arguments, CancellationToken::new()).await
+}
+
+async fn call_with(
+    session: &dyn McpSession,
+    tool: &str,
+    arguments: Value,
+    cancel: CancellationToken,
+) -> ToolResult {
     let call = ToolCall {
         id: ToolCallId::new("call-1"),
         plugin_id: mailbox().id().owner(),
@@ -270,14 +290,7 @@ async fn call(session: &dyn McpSession, tool: &str, arguments: Value) -> ToolRes
         summary: None,
         label: None,
     };
-    session
-        .call(
-            &TurnId::new("turn-1"),
-            Lang::Fr,
-            &call,
-            CancellationToken::new(),
-        )
-        .await
+    session.call(&TurnId::new("turn-1"), Lang::Fr, &call, cancel).await
 }
 
 fn text(result: &ToolResult) -> &str {
@@ -480,6 +493,14 @@ async fn sends_a_mail_and_never_says_a_possible_one_was_not_sent() {
         "{unconfirmed:?}"
     );
 
+    fake.state.lock().fault = Fault::DropsSending;
+    let unanswered = deliver().await;
+    assert_eq!(unanswered.outcome, ToolOutcome::Failed);
+    assert!(
+        text(&unanswered).contains("may have been sent"),
+        "{unanswered:?}"
+    );
+
     let before = fake.requests("POST /v1.0/me/sendMail ").len();
     let nobody = call(
         session.as_ref(),
@@ -490,6 +511,80 @@ async fn sends_a_mail_and_never_says_a_possible_one_was_not_sent() {
     assert_eq!(nobody.outcome, ToolOutcome::Failed, "{nobody:?}");
     assert_eq!(fake.requests("POST /v1.0/me/sendMail ").len(), before);
     session.stop().await;
+}
+
+#[tokio::test]
+async fn a_sending_cut_short_says_it_may_have_been_sent() {
+    let fake = Fake::start().await;
+    let vault = signed_in(&fake).await;
+    let connector = fake.connector(&vault, Arc::new(IdleBrowser));
+    let session: Arc<dyn McpSession> = Arc::from(connector.connect(&mailbox()).await.unwrap());
+    let mail = json!({ "to": ["alex@example.com"], "subject": "Hello", "body": "Hi" });
+
+    // Cancelled before starting: nothing was sent.
+    let already = CancellationToken::new();
+    already.cancel();
+    let not_started = call_with(
+        session.as_ref(),
+        outlook::SEND_MESSAGE,
+        mail.clone(),
+        already,
+    )
+    .await;
+    assert_eq!(not_started.outcome, ToolOutcome::Failed);
+    assert!(
+        !text(&not_started).contains("may have been sent"),
+        "{not_started:?}"
+    );
+    assert!(fake.requests("POST /v1.0/me/sendMail ").is_empty());
+
+    // Cancelled in flight: the mail may already have left.
+    fake.state.lock().fault = Fault::HoldsSending;
+    let token = CancellationToken::new();
+    let in_flight = tokio::spawn({
+        let session = Arc::clone(&session);
+        let mail = mail.clone();
+        let token = token.clone();
+        async move { call_with(session.as_ref(), outlook::SEND_MESSAGE, mail, token).await }
+    });
+    fake.arrived.acquire().await.unwrap().forget();
+    token.cancel();
+    let cancelled = in_flight.await.unwrap();
+    assert_eq!(cancelled.outcome, ToolOutcome::Failed);
+    assert!(
+        text(&cancelled).contains("may have been sent"),
+        "{cancelled:?}"
+    );
+
+    // Disconnected in flight: the mail may already have left too.
+    let stopping = tokio::spawn({
+        let session = Arc::clone(&session);
+        async move { call(session.as_ref(), outlook::SEND_MESSAGE, mail).await }
+    });
+    fake.arrived.acquire().await.unwrap().forget();
+    session.stop().await;
+    let disconnected = stopping.await.unwrap();
+    fake.gate.add_permits(2);
+    assert_eq!(disconnected.outcome, ToolOutcome::Failed);
+    assert!(
+        text(&disconnected).contains("may have been sent"),
+        "{disconnected:?}"
+    );
+
+    // Already disconnected: nothing was sent.
+    let before = fake.requests("POST /v1.0/me/sendMail ").len();
+    let after_stop = call(
+        session.as_ref(),
+        outlook::SEND_MESSAGE,
+        json!({ "to": ["alex@example.com"], "subject": "Hello", "body": "Hi" }),
+    )
+    .await;
+    assert_eq!(after_stop.outcome, ToolOutcome::Failed);
+    assert!(
+        !text(&after_stop).contains("may have been sent"),
+        "{after_stop:?}"
+    );
+    assert_eq!(fake.requests("POST /v1.0/me/sendMail ").len(), before);
 }
 
 #[tokio::test]
