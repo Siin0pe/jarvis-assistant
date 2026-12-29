@@ -264,10 +264,14 @@ describe("the approval card", () => {
 
   it("explains a forced confirmation for an identifier from an earlier request", async () => {
     const { store } = await replayed("permission_ask", 1_000);
-    const card = structuredClone(store.state.turn!.permission!);
-    card.plan.calls[0].reason = "earlier_id";
-    card.plan.calls[0].always = "never";
-    card.always = "never";
+    const request = store.state.turn!.permission!;
+    const [planned] = request.plan.calls;
+    const plan = {
+      ...request.plan,
+      id: "plan-earlier",
+      calls: [{ ...planned, reason: "earlier_id" as const, always: "never" as const }],
+    };
+    const card = { ...request, plan, always: "never" as const };
     store.receive({
       seq: 9_200,
       tsMs: 9_200,
