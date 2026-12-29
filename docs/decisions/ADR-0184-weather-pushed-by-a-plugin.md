@@ -16,7 +16,7 @@ The full screen shows the weather without being asked. Nothing may go online bef
 3. The first place the geocoding gives is taken; its name, region and country are shown, so a wrong one is seen. A city with no place is said once, by an error notice, and asked no more.
 4. The plugin reads every 15 minutes and repeats its reading each minute with `notifications/jarvis/weather` (`PluginWeather { reading }`), accepted only with the `notify` permission. A read that fails is tried again the next minute and keeps the old reading with its old time.
 5. The core keeps the latest reading of each plugin that runs, cuts a place at 300 characters and publishes `weather.changed { reading }`; `status` carries it. A plugin that starts again, fails or is turned off loses its reading.
-6. The screen shows temperature, sky, place, time of the reading and a link to Open-Meteo (CC BY 4.0), and hides them once the reading is 60 minutes old: nothing is written rather than « unavailable ».
+6. The screen shows temperature, sky, place, time of the reading and a link to Open-Meteo (CC BY 4.0), and hides them once the reading is 60 minutes old, or that far ahead (a clock set back): nothing is written rather than « unavailable ».
 7. `weather.changed` is in the widgets' `conversation` scope: it names the user's city.
 
 ## Consequences

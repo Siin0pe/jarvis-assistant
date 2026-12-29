@@ -25,7 +25,10 @@
     lang: Lang;
   } = $props();
 
-  const shown = $derived(reading !== null && now - reading.readAtMs < STALE_AFTER_MS ? reading : null);
+  // As far in the future: the clock was set back since the reading.
+  const shown = $derived(
+    reading !== null && Math.abs(now - reading.readAtMs) < STALE_AFTER_MS ? reading : null,
+  );
 </script>
 
 {#if shown !== null}

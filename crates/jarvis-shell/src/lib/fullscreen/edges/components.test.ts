@@ -123,6 +123,7 @@ describe("Header's weather", () => {
 
   it("shows nothing for a reading an hour old, for none, nor in the minimal view", () => {
     expect(header({ weather: reading(60 * 60_000) }).querySelector(".weather")).toBeNull();
+    expect(header({ weather: reading(-60 * 60_000) }).querySelector(".weather")).toBeNull();
     expect(header().querySelector(".weather")).toBeNull();
     expect(header({ weather: reading(0), minimal: true }).querySelector(".weather")).toBeNull();
   });

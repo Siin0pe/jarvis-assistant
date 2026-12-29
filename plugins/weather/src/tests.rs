@@ -31,10 +31,21 @@ async fn pushes_the_reading_once_the_client_is_there() {
     });
     let client = Client(sender).serve(to_server).await.unwrap();
 
-    let notification = tokio::time::timeout(Duration::from_secs(10), received.recv())
-        .await
-        .unwrap()
-        .unwrap();
+    // The client may handle the two in either order.
+    let mut sent = Vec::new();
+    for _ in 0..2 {
+        let notification = tokio::time::timeout(Duration::from_secs(10), received.recv())
+            .await
+            .unwrap()
+            .unwrap();
+        sent.push(notification);
+    }
+    sent.sort_by_key(|notification| notification.method == PLUGIN_WEATHER_METHOD);
+    let [clear, notification] = <[CustomNotification; 2]>::try_from(sent).unwrap();
+    // The notice of an earlier, unknown city goes once a place is read.
+    assert_eq!(clear.method, PLUGIN_NOTICE_CLEAR_METHOD);
+    let cleared: PluginNoticeClear = serde_json::from_value(clear.params.unwrap()).unwrap();
+    assert_eq!(cleared.tag, UNKNOWN_CITY);
     assert_eq!(notification.method, PLUGIN_WEATHER_METHOD);
     let pushed: PluginWeather = serde_json::from_value(notification.params.unwrap()).unwrap();
     assert_eq!(pushed.reading.place, "Lyon, France");

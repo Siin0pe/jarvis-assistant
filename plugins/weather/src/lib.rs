@@ -16,8 +16,8 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 pub use client::{Config, ReadError};
 use jarvis_protocol::{
-    NoticeLevel, PLUGIN_NOTICE_METHOD, PLUGIN_WEATHER_METHOD, PluginNotice, PluginWeather,
-    Timestamp,
+    NoticeLevel, PLUGIN_NOTICE_CLEAR_METHOD, PLUGIN_NOTICE_METHOD, PLUGIN_WEATHER_METHOD,
+    PluginNotice, PluginNoticeClear, PluginWeather, Timestamp,
 };
 use rmcp::model::{
     CustomNotification, ListToolsResult, PaginatedRequestParams, ServerCapabilities, ServerConfig,
@@ -91,15 +91,23 @@ impl ServerHandler for WeatherServer {
 
 /// Takes a turn each [`TURN`] until the client is gone.
 async fn run(mut watch: Watch, peer: Peer<RoleServer>) {
+    // An earlier run may have said that its city names no place.
+    let mut clear = notification(
+        PLUGIN_NOTICE_CLEAR_METHOD,
+        &PluginNoticeClear {
+            tag: UNKNOWN_CITY.to_owned(),
+        },
+    );
     loop {
-        let notification = match watch.turn(now()).await {
-            Turn::Nothing => None,
-            Turn::Reading(reading) => {
-                notification(PLUGIN_WEATHER_METHOD, &PluginWeather { reading })
-            }
-            Turn::UnknownCity => notification(PLUGIN_NOTICE_METHOD, &unknown_city()),
+        let (cleared, pushed) = match watch.turn(now()).await {
+            Turn::Nothing => (None, None),
+            Turn::Reading(reading) => (
+                clear.take(),
+                notification(PLUGIN_WEATHER_METHOD, &PluginWeather { reading }),
+            ),
+            Turn::UnknownCity => (None, notification(PLUGIN_NOTICE_METHOD, &unknown_city())),
         };
-        if let Some(notification) = notification {
+        for notification in cleared.into_iter().chain(pushed) {
             let sent = peer
                 .send_notification(ServerNotification::CustomNotification(notification))
                 .await;
@@ -111,6 +119,9 @@ async fn run(mut watch: Watch, peer: Peer<RoleServer>) {
     }
 }
 
+/// The tag of the notice of a city no place has.
+const UNKNOWN_CITY: &str = "unknown-city";
+
 /// The notice of a city no place has.
 fn unknown_city() -> PluginNotice {
     PluginNotice {
@@ -118,7 +129,7 @@ fn unknown_city() -> PluginNotice {
         text: words::unknown_city(),
         spoken: true,
         actions: Vec::new(),
-        tag: Some("unknown-city".to_owned()),
+        tag: Some(UNKNOWN_CITY.to_owned()),
     }
 }
 

@@ -250,6 +250,11 @@ mod tests {
             event_scope("upcoming.changed"),
             Some(EventScope::Conversation)
         );
+        // Its place is the user's city.
+        assert_eq!(
+            event_scope("weather.changed"),
+            Some(EventScope::Conversation)
+        );
         assert_eq!(event_scope("listen.state"), Some(EventScope::Public));
         assert_eq!(
             event_scope("listen.partial"),

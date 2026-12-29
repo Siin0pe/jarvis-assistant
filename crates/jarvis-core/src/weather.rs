@@ -11,6 +11,10 @@ use parking_lot::Mutex;
 use crate::events::EventBus;
 use crate::upcoming::LATEST_MS;
 
+/// A reading behind the held one by this much did not merely arrive late: the
+/// clock was set back (the screen's stale age, docs/rules/numbers.md).
+const CLOCK_BACK_MS: u64 = 60 * 60 * 1_000;
+
 /// A place's most characters; a longer one is cut, never refused.
 const PLACE_CHARS: usize = 300;
 
@@ -57,8 +61,8 @@ impl WeatherBoard {
     }
 
     /// Takes a reading of `plugin_id`. Dropped when the plugin does not run,
-    /// or when it is older than the one held: two notifications may arrive
-    /// reversed.
+    /// or when it is a little older than the one held: two notifications may
+    /// arrive reversed.
     pub(crate) fn set(&self, plugin_id: &PluginId, mut reading: WeatherReading) {
         let mut state = self.state.lock();
         let Some(source) = state.sources.get_mut(plugin_id) else {
@@ -69,10 +73,12 @@ impl WeatherBoard {
             tracing::warn!(plugin_id = %plugin_id, "weather read past every date dropped");
             return;
         }
-        if source
-            .as_ref()
-            .is_some_and(|held| held.read_at_ms > reading.read_at_ms)
-        {
+        if source.as_ref().is_some_and(|held| {
+            held.read_at_ms
+                .get()
+                .checked_sub(reading.read_at_ms.get())
+                .is_some_and(|behind| behind > 0 && behind < CLOCK_BACK_MS)
+        }) {
             return;
         }
         if let Some((end, _)) = reading.place.char_indices().nth(PLACE_CHARS) {
@@ -143,6 +149,24 @@ mod tests {
             Event::WeatherChanged { reading: None }
         );
         assert_eq!(events.try_recv().unwrap_err(), TryRecvError::Empty);
+    }
+
+    #[test]
+    fn takes_a_reading_made_after_the_clock_was_set_back() {
+        let bus = EventBus::new();
+        let mut events = bus.subscribe();
+        let board = WeatherBoard::new(bus);
+        let plugin = PluginId::new("jarvis.weather");
+        board.open(&plugin);
+        board.set(&plugin, reading(CLOCK_BACK_MS + 1, "Lyon"));
+        board.set(&plugin, reading(1, "Paris"));
+        events.try_recv().unwrap();
+        assert_eq!(
+            events.try_recv().unwrap().event,
+            Event::WeatherChanged {
+                reading: Some(reading(1, "Paris"))
+            }
+        );
     }
 
     #[test]
