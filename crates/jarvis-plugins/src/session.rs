@@ -13,7 +13,6 @@ use rmcp::{ClientHandler, Peer};
 use tokio::sync::watch;
 use tokio_util::sync::{CancellationToken, DropGuard};
 
-use crate::known_failure::{KnownFailure, explained};
 use crate::object_lookup::ObjectLookup;
 use crate::offered::Offered;
 use crate::{approval, convert, describe};
@@ -48,8 +47,6 @@ pub(crate) struct RmcpSession {
     plugin_id: PluginId,
     server: String,
     tools: Vec<ToolSpec>,
-    /// The errors of this server Jarvis can explain.
-    known_failures: &'static [KnownFailure],
     /// The arguments the model was not given.
     offered: Offered,
     /// How to read an object's name from the server before showing a card.
@@ -99,7 +96,6 @@ impl RmcpSession {
             plugin_id,
             server,
             tools,
-            known_failures: &[],
             offered: Offered::default(),
             object_lookup: None,
             next_event: None,
@@ -110,12 +106,6 @@ impl RmcpSession {
             _stop_on_drop: stop.clone().drop_guard(),
             stop,
         }
-    }
-
-    /// Explains to the model the errors in `known` when the server answers one.
-    pub(crate) fn with_known_failures(mut self, known: &'static [KnownFailure]) -> Self {
-        self.known_failures = known;
-        self
     }
 
     /// Refuses a call that uses an argument `offered` keeps from the model.
@@ -420,7 +410,7 @@ impl McpSession for RmcpSession {
             }
         };
         convert::add_said(&mut params, said);
-        let said = tokio::select! {
+        tokio::select! {
             // Dropping the request tells the server (`notifications/cancelled`).
             () = cancel.cancelled() => convert::error_result(&call.id, "the call was cancelled").into(),
             result = self.run_call(call, params) => match result {
@@ -437,10 +427,6 @@ impl McpSession for RmcpSession {
                     convert::error_result(&call.id, describe::for_the_model(&err)).into()
                 }
             },
-        };
-        SaidResult {
-            result: explained(said.result, self.known_failures),
-            unrun: said.unrun,
         }
     }
 

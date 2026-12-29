@@ -73,22 +73,14 @@ pub(in crate::permissions) struct Folders<'a> {
 /// Where a canonical path is, for rule 1.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Place {
-    /// In Jarvis's data folder: refused.
-    Data,
-    /// In Jarvis's models folder: refused (ADR-0128).
-    Models,
-    /// In Jarvis's installation folder: refused (ADR-0077).
-    Installation,
-    /// In a folder the user forbids: refused.
-    Forbidden,
-    /// A change to a folder that holds Jarvis's data folder: refused.
-    HoldsData,
-    /// A change to a folder that holds Jarvis's models folder: refused.
-    HoldsModels,
-    /// A change to a folder that holds Jarvis's installation folder: refused.
-    HoldsInstallation,
-    /// A change to a folder that holds a forbidden one: refused.
-    HoldsForbidden,
+    /// Refused with no question: in `name`, or (`holds`) a change to a
+    /// folder that holds `name`.
+    Refused {
+        /// Whether the path is a parent taking `name` along, rather than inside `name`.
+        holds: bool,
+        /// The refused folder as the refusal reason names it.
+        name: &'static str,
+    },
     /// In a protected folder: asked.
     Protected,
     /// A change to, or a walk through, a folder that holds a protected one:
@@ -108,23 +100,28 @@ impl Folders<'_> {
         let names = names(path);
         let contains = |folder: &FolderKey| folder.contains(&names);
         let takes = |folder: &FolderKey| changes && folder.is_under(&names);
-        if contains(self.data) {
-            Place::Data
-        } else if contains(self.models) {
-            Place::Models
-        } else if self.installation.iter().any(contains) {
-            Place::Installation
-        } else if self.forbidden.iter().any(contains) {
-            Place::Forbidden
-        } else if takes(self.data) {
-            Place::HoldsData
-        } else if takes(self.models) {
-            Place::HoldsModels
-        } else if self.installation.iter().any(takes) {
-            Place::HoldsInstallation
-        } else if self.forbidden.iter().any(takes) {
-            Place::HoldsForbidden
-        } else if self.protected.iter().any(contains) {
+        let refused: [(&[FolderKey], &'static str); 4] = [
+            (std::slice::from_ref(self.data), "Jarvis's data folder"),
+            (std::slice::from_ref(self.models), "Jarvis's models folder"),
+            (self.installation, "Jarvis's installation folder"),
+            (self.forbidden, "a folder the user forbids"),
+        ];
+        // Every « inside » check comes before every « holds » check: a path
+        // inside a refused folder is refused for that folder even when it
+        // also holds another.
+        if let Some(&(_, name)) = refused
+            .iter()
+            .find(|(folders, _)| folders.iter().any(contains))
+        {
+            return Place::Refused { holds: false, name };
+        }
+        if let Some(&(_, name)) = refused
+            .iter()
+            .find(|(folders, _)| folders.iter().any(takes))
+        {
+            return Place::Refused { holds: true, name };
+        }
+        if self.protected.iter().any(contains) {
             Place::Protected
         } else if self.protected.iter().any(takes) {
             Place::HoldsProtected
@@ -164,6 +161,19 @@ fn fold(name: &str) -> String {
 mod tests {
     use super::*;
 
+    const DATA: &str = "Jarvis's data folder";
+    const MODELS: &str = "Jarvis's models folder";
+    const INSTALLATION: &str = "Jarvis's installation folder";
+    const FORBIDDEN: &str = "a folder the user forbids";
+
+    const fn inside(name: &'static str) -> Place {
+        Place::Refused { holds: false, name }
+    }
+
+    const fn holds(name: &'static str) -> Place {
+        Place::Refused { holds: true, name }
+    }
+
     fn keys(folders: &[&str]) -> Vec<FolderKey> {
         folders
             .iter()
@@ -201,7 +211,7 @@ mod tests {
         // A resolver may keep the given case for a path to create, and
         // Windows and macOS ignore it: `/REAL/Secret` is `/real/secret`.
         assert_eq!(place("/REAL/Secret/new.txt"), Place::Protected);
-        assert_eq!(place("/DATA/Jarvis/permissions.toml"), Place::Data);
+        assert_eq!(place("/DATA/Jarvis/permissions.toml"), inside(DATA));
     }
 
     #[test]
@@ -258,24 +268,24 @@ mod tests {
 
     #[test]
     fn a_forbidden_folder_wins_over_a_protected_folder_that_holds_it() {
-        assert_eq!(place("/real/secret/Vault/key"), Place::Forbidden);
+        assert_eq!(place("/real/secret/Vault/key"), inside(FORBIDDEN));
         assert_eq!(place("/real/secret/other"), Place::Protected);
     }
 
     #[test]
     fn the_data_folder_wins_over_a_protected_folder_that_holds_it() {
-        assert_eq!(place("/data/jarvis"), Place::Data);
+        assert_eq!(place("/data/jarvis"), inside(DATA));
         assert_eq!(place("/data/other.txt"), Place::Protected);
     }
 
     #[test]
     fn a_change_to_a_folder_that_holds_a_guarded_one_is_seen() {
         // The data folder first, whatever else the folder holds.
-        assert_eq!(change("/home/me"), Place::HoldsData);
-        assert_eq!(change("/HOME/Me/APP"), Place::HoldsData);
-        assert_eq!(change("/"), Place::HoldsData);
+        assert_eq!(change("/home/me"), holds(DATA));
+        assert_eq!(change("/HOME/Me/APP"), holds(DATA));
+        assert_eq!(change("/"), holds(DATA));
         // `/home/me/docs` is protected, but takes the forbidden vault along.
-        assert_eq!(change("/home/me/Docs"), Place::HoldsForbidden);
+        assert_eq!(change("/home/me/Docs"), holds(FORBIDDEN));
         assert_eq!(change("/home/me/docs/other"), Place::Protected);
         assert_eq!(change("/home/me/.SSH"), Place::Protected);
         // A sibling whose name only starts the same holds nothing.
@@ -305,11 +315,11 @@ mod tests {
         // chooses what runs without a card (ADR-0060, ADR-0077).
         assert_eq!(
             place("/Apps/JARVIS/plugins/files/jarvis-plugin.toml"),
-            Place::Installation
+            inside(INSTALLATION)
         );
-        assert_eq!(place("/apps/jarvis"), Place::Installation);
-        assert_eq!(change("/apps"), Place::HoldsInstallation);
-        assert_eq!(change("/"), Place::HoldsData);
+        assert_eq!(place("/apps/jarvis"), inside(INSTALLATION));
+        assert_eq!(change("/apps"), holds(INSTALLATION));
+        assert_eq!(change("/"), holds(DATA));
         // A sibling whose name only starts the same is elsewhere.
         assert_eq!(place("/apps/jarvis-old/notes.txt"), Place::Elsewhere);
         // Reading the folder that holds it stays allowed.
@@ -335,19 +345,19 @@ mod tests {
         };
         assert_eq!(
             folders.place(Path::new("/mnt/usb/Jarvis/models/a.gguf"), false),
-            Place::Models
+            inside(MODELS)
         );
         assert_eq!(
             folders.place(Path::new("/MNT/USB/Jarvis/Models/a.gguf"), false),
-            Place::Models
+            inside(MODELS)
         );
         assert_eq!(
             folders.place(Path::new("/mnt/usb/Jarvis/models"), true),
-            Place::Models
+            inside(MODELS)
         );
         assert_eq!(
             folders.place(Path::new("/mnt/usb/Jarvis"), true),
-            Place::HoldsModels
+            holds(MODELS)
         );
         assert_eq!(
             folders.place(Path::new("/mnt/usb/Jarvis"), false),

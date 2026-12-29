@@ -311,4 +311,20 @@ mod tests {
             assert!(matches!(error, StudyError::Invalid(_)), "{error:?}");
         }
     }
+
+    #[test]
+    fn a_relative_path_is_refused_in_pdf_and_word() {
+        for (path, format) in [("fiche.pdf", Format::Pdf), ("fiche.docx", Format::Docx)] {
+            for result in [
+                write(path, format, &document()),
+                write_new(path, format, &document()),
+            ] {
+                let error = result.expect_err("a relative path is refused");
+                assert!(
+                    matches!(&error, StudyError::Invalid(message) if message.contains("not an absolute path")),
+                    "{path}: {error:?}"
+                );
+            }
+        }
+    }
 }

@@ -42,7 +42,6 @@ async fn drive_session(
         client: Some(known_client()),
         scopes: vec!["https://www.googleapis.com/auth/drive.readonly".to_owned()],
         parameters: vec![("access_type", "offline")],
-        known_failures: &[],
         offered: Offered::default(),
         object_lookup: Some(DRIVE_LOOKUP),
         next_event: None,

@@ -141,9 +141,6 @@ impl OfficeServer {
                 Work::PptxFileEdit(parse_json_object(request.arguments.unwrap_or_default())?)
             }
         };
-        if cancel.is_cancelled() {
-            return Err(cancelled());
-        }
         // Every Office call blocks on COM: it runs on the blocking pool, never
         // on an async thread. The token goes with it, so a « stop » still
         // reaches a change not made yet.

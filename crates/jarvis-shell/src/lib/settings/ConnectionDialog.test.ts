@@ -175,6 +175,15 @@ describe("the window that adds a connection", () => {
     expect(dialog().textContent).toContain(texts.connections.dialog.knownBy("Google"));
   });
 
+  it("tells under Gmail that a Gmail mailbox is required, before linking", async () => {
+    const { dialog } = await open();
+    const gmail = [...dialog().querySelectorAll('[role="option"]')].find(
+      (option) => option.querySelector(".name")?.textContent === "Gmail",
+    );
+    expect(gmail?.querySelector(".what")?.textContent).toBe(texts.connections.dialog.summary.gmail);
+    expect(gmail?.querySelector(".what")?.textContent).toContain("Il faut une boîte Gmail.");
+  });
+
   it("scrolls the list to the choice the arrows reach", async () => {
     const scrolled = vi.spyOn(HTMLElement.prototype, "scrollIntoView");
     const { dialog } = await open();
