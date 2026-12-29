@@ -83,7 +83,8 @@
           "untrustedSources": []
         },
         "always": "tool",
-        "spokenYes": true
+        "spokenYes": true,
+        "links": null
       }
     }
   },

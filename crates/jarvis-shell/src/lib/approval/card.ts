@@ -3,7 +3,6 @@
 // keeps (`always`) and which « oui » it takes by voice (`spokenYes`,
 // ADR-0106); these functions only read it.
 
-import type { CatalogueId } from "../protocol/CatalogueId";
 import type { ConnectionCard } from "../protocol/ConnectionCard";
 import type { PermissionRequest } from "../protocol/PermissionRequest";
 import { texts } from "../texts";
@@ -33,31 +32,6 @@ export function connectionCard(request: PermissionRequest): ConnectionCard | nul
   const asked = askedCalls(request);
   if (asked.length !== 1) return null;
   return asked[0].connection ?? null;
-}
-
-/**
- * The account the card offers to link, or `null` for any other step: the
- * core's `connections.link` alone on the card (ADR-0134), whose buttons then
- * say what they do.
- */
-export function linkedAccount(request: PermissionRequest): CatalogueId | null {
-  const asked = askedCalls(request);
-  if (asked.length !== 1) return null;
-  const { pluginId, tool, arguments: given } = asked[0].call;
-  if (pluginId !== "jarvis.core" || tool !== "connections.link") return null;
-  if (given === null || typeof given !== "object" || !("account" in given)) return null;
-  switch (given.account) {
-    case "gmail":
-    case "google_calendar":
-    case "google_drive":
-    case "google_sheets":
-    case "google_docs":
-    case "google_slides":
-    case "outlook":
-      return given.account;
-    default:
-      return null;
-  }
 }
 
 /**

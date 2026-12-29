@@ -136,7 +136,8 @@
           ]
         },
         "always": "never",
-        "spokenYes": false
+        "spokenYes": false,
+        "links": null
       }
     }
   },

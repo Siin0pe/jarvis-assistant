@@ -10,10 +10,10 @@
 //! ([`KnownServices::moved`]). What an entry reads and changes is the tools
 //! the model gets.
 
-use jarvis_protocol::connection::outlook;
+use jarvis_protocol::connection::{agenda, gmail, outlook};
 use jarvis_protocol::{
     CatalogueEntry, CatalogueId, CatalogueSignIn, ConnectionChange, ConnectionInputError,
-    ConnectionReading, ConnectionText, ConnectionUrl, KnownServer, KnownServices,
+    ConnectionReading, ConnectionText, ConnectionUrl, KnownServer, KnownServices, KnownSuggestion,
 };
 
 mod official;
@@ -32,6 +32,8 @@ struct Known {
     reads: &'static [ConnectionReading],
     changes: &'static [ConnectionChange],
     sign_in: CatalogueSignIn,
+    /// The request the full screen offers at rest (ADR-0167).
+    suggestion: Option<KnownSuggestion>,
 }
 
 /// The servers, in the order they are offered.
@@ -57,6 +59,11 @@ const KNOWN: [Known; 7] = [
             ConnectionChange::AnswerInvitations,
         ],
         sign_in: CatalogueSignIn::ClientOfJarvis,
+        suggestion: Some(KnownSuggestion {
+            tool: agenda::LIST_EVENTS,
+            en: "What's on my calendar?",
+            fr: "Qu'est-ce que j'ai de prévu ?",
+        }),
     },
     // The same page: get_message, get_thread, search_threads, get_draft,
     // list_drafts, list_labels, list_filters; create_draft, update_draft,
@@ -84,6 +91,11 @@ const KNOWN: [Known; 7] = [
             ConnectionChange::TrashMail,
         ],
         sign_in: CatalogueSignIn::ClientOfJarvis,
+        suggestion: Some(KnownSuggestion {
+            tool: gmail::SEARCH_THREADS,
+            en: "Search my e-mails",
+            fr: "Cherche dans mes e-mails",
+        }),
     },
     // The same page (ADR-0145): search_files, list_recent_files,
     // get_file_metadata, read_file_content; create_file, copy_file,
@@ -103,6 +115,7 @@ const KNOWN: [Known; 7] = [
             ConnectionChange::TrashFiles,
         ],
         sign_in: CatalogueSignIn::ClientOfJarvis,
+        suggestion: None,
     },
     // The same page (ADR-0146): get_spreadsheet, get_values;
     // append_values, update_values, update_formulas, batch_clear_values.
@@ -121,6 +134,7 @@ const KNOWN: [Known; 7] = [
             ConnectionChange::ClearCells,
         ],
         sign_in: CatalogueSignIn::ClientOfJarvis,
+        suggestion: None,
     },
     // The same page (ADR-0148): read_doc; append_to_doc, replace_in_doc
     // (translated to update_doc right before sending).
@@ -137,6 +151,7 @@ const KNOWN: [Known; 7] = [
             ConnectionChange::ReplaceInDocuments,
         ],
         sign_in: CatalogueSignIn::ClientOfJarvis,
+        suggestion: None,
     },
     // The same page (ADR-0148): read_presentation, read_slide_page;
     // replace_in_slides, add_slide (translated to update_presentation).
@@ -153,6 +168,7 @@ const KNOWN: [Known; 7] = [
             ConnectionChange::AddSlides,
         ],
         sign_in: CatalogueSignIn::ClientOfJarvis,
+        suggestion: None,
     },
     // Microsoft Graph (ADR-0189): the tools are Jarvis's own.
     Known {
@@ -165,6 +181,7 @@ const KNOWN: [Known; 7] = [
         reads: &[ConnectionReading::Mail, ConnectionReading::Drafts],
         changes: &[ConnectionChange::WriteDrafts, ConnectionChange::SendMail],
         sign_in: CatalogueSignIn::ClientOfJarvis,
+        suggestion: None,
     },
 ];
 
@@ -194,6 +211,7 @@ fn server(known: &Known) -> Option<KnownServer> {
             },
             before: known.before.map(ConnectionUrl::parse).transpose()?,
             also: known.also,
+            suggestion: known.suggestion,
         })
     };
     read()
@@ -209,6 +227,8 @@ fn server(known: &Known) -> Option<KnownServer> {
 
 #[cfg(test)]
 mod tests {
+    use jarvis_protocol::{Lang, SUGGESTION_MAX_CHARS};
+
     use super::super::google::google_servers;
     use super::*;
 
@@ -240,6 +260,42 @@ mod tests {
             }
             assert_eq!(entry.publisher.as_str(), "Google");
             assert!(entry.url.as_str().ends_with("/mcp/v1"), "{}", entry.url);
+        }
+    }
+
+    #[test]
+    fn a_suggestion_is_a_short_phrase_of_a_tool_the_server_offers() {
+        let suggestions: Vec<_> = known_services()
+            .servers
+            .iter()
+            .filter_map(|known| Some((known.entry.id, known.suggestion?)))
+            .collect();
+        for (id, suggestion) in &suggestions {
+            let offered = match id {
+                CatalogueId::GoogleCalendar => agenda::OFFERED,
+                CatalogueId::Gmail => gmail::OFFERED,
+                _ => panic!("{id:?}: name the tools it offers"),
+            };
+            assert!(offered.contains(&suggestion.tool), "{}", suggestion.tool);
+            for phrase in [suggestion.en, suggestion.fr] {
+                assert_ne!(phrase.trim(), "");
+                assert!(phrase.chars().count() <= SUGGESTION_MAX_CHARS, "{phrase}");
+            }
+        }
+        assert_eq!(suggestions.len(), 2);
+    }
+
+    #[test]
+    fn a_suggestion_is_said_in_every_language() {
+        let known = known_services();
+        for server in &known.servers {
+            let Some(suggestion) = server.suggestion else {
+                continue;
+            };
+            let said = known.suggestion(&server.entry.url, suggestion.tool);
+            let said = serde_json::to_value(said).unwrap();
+            let languages = said.as_object().map(serde_json::Map::len);
+            assert_eq!(languages, Some(Lang::ALL.len()), "{}", suggestion.tool);
         }
     }
 

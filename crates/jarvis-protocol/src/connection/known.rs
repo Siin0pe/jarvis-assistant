@@ -9,6 +9,7 @@
 use super::address::ConnectionUrl;
 use super::catalogue::{CatalogueEntry, CatalogueId};
 use super::record::Connection;
+use crate::tool::Localized;
 
 /// One MCP server of the catalogue, with its previous address and the other
 /// names a search matches for it.
@@ -22,6 +23,19 @@ pub struct KnownServer {
     /// Other names a search matches for this server, lowercase with words
     /// joined by a hyphen (for example `"drive"`, `"google-mail"`).
     pub also: &'static [&'static str],
+    /// The request the full screen offers at rest for this server (ADR-0167).
+    pub suggestion: Option<KnownSuggestion>,
+}
+
+/// The request offered at rest for one tool of a catalogue server.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct KnownSuggestion {
+    /// The tool it asks for, as the server lists it.
+    pub tool: &'static str,
+    /// The phrase in English, `SUGGESTION_MAX_CHARS` at most.
+    pub en: &'static str,
+    /// The phrase in French, under the same limit.
+    pub fr: &'static str,
 }
 
 /// A service whose official MCP registry entry and serving domain Jarvis
@@ -70,6 +84,17 @@ impl KnownServices {
             .iter()
             .find(|known| known.entry.url == *url)
             .map(|known| known.entry.id)
+    }
+
+    /// The request offered at rest for `tool` of the server at `url`.
+    #[must_use]
+    pub fn suggestion(&self, url: &ConnectionUrl, tool: &str) -> Option<Localized> {
+        self.servers
+            .iter()
+            .find(|known| known.entry.url == *url)
+            .and_then(|known| known.suggestion)
+            .filter(|suggestion| suggestion.tool == tool)
+            .map(|suggestion| Localized::en_fr(suggestion.en, suggestion.fr))
     }
 
     /// `connection` at its server's address of today: the account, its id and
@@ -135,6 +160,11 @@ mod tests {
                         .expect("a previous address"),
                 ),
                 also: &["google-mail"],
+                suggestion: Some(KnownSuggestion {
+                    tool: "search_threads",
+                    en: "Search my e-mails",
+                    fr: "Cherche dans mes e-mails",
+                }),
             }],
             official: vec![OfficialService {
                 names: &["notion"],
@@ -185,6 +215,24 @@ mod tests {
             at("https://gmailmcp.googleapis.com.example.com/mcp/v1"),
             None
         );
+    }
+
+    #[test]
+    fn a_suggestion_belongs_to_one_tool_at_the_servers_address() {
+        let known = sample();
+        let at = |url: &str, tool: &str| {
+            known.suggestion(&ConnectionUrl::parse(url).expect("an address"), tool)
+        };
+        let gmail = "https://gmailmcp.googleapis.com/mcp/v1";
+        assert_eq!(
+            at(gmail, "search_threads"),
+            Some(Localized::en_fr(
+                "Search my e-mails",
+                "Cherche dans mes e-mails"
+            ))
+        );
+        assert_eq!(at(gmail, "get_thread"), None);
+        assert_eq!(at("https://mcp.example.com/mcp/v1", "search_threads"), None);
     }
 
     #[test]

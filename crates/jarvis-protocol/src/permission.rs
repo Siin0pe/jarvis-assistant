@@ -3,8 +3,9 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::connection::ConnectionCard;
+use crate::connection::{CatalogueId, ConnectionCard};
 use crate::ids::PlanId;
+use crate::plugin::{CORE_PLUGIN, CoreToolName};
 use crate::tool::ToolCall;
 /// Defined in the leaf `verdict`, which `plugin` and `tool` import too:
 /// none of them imports this module back (AGENTS.md, « Split by dependency
@@ -151,6 +152,10 @@ pub struct PermissionRequest {
     /// sentence aloud, which the core checks: the « oui » then answers what the
     /// user heard (ADR-0106). Otherwise the « oui » is given on screen.
     pub spoken_yes: bool,
+    /// The account the card offers to link: set when its one call to
+    /// validate is the core's `connections.link` (ADR-0134), so the card's
+    /// buttons say what they do.
+    pub links: Option<CatalogueId>,
 }
 
 impl PermissionRequest {
@@ -176,12 +181,29 @@ impl PermissionRequest {
                         .is_some_and(PermissionReason::stays_on_the_computer)
                 })
                 && is_one_sentence(&plan.announcement));
+        let links = linked_account(&plan);
         Self {
             plan,
             always,
             spoken_yes,
+            links,
         }
     }
+}
+
+/// The account `plan` links, when `connections.link` is its only call to
+/// validate.
+fn linked_account(plan: &ToolPlan) -> Option<CatalogueId> {
+    let mut asked = plan.calls.iter().filter(|call| call.needs_validation);
+    let (Some(only), None) = (asked.next(), asked.next()) else {
+        return None;
+    };
+    let call = &only.call;
+    if call.plugin_id.as_str() != CORE_PLUGIN || call.tool != CoreToolName::ConnectionsLink.as_str()
+    {
+        return None;
+    }
+    CatalogueId::deserialize(call.arguments.get("account")?).ok()
 }
 
 /// Whether `text` is said in one sentence: not blank, no line break, and no

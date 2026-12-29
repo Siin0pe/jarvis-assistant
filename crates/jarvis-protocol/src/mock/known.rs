@@ -5,7 +5,8 @@
 
 use crate::connection::{
     CatalogueEntry, CatalogueId, CatalogueSignIn, ConnectionChange, ConnectionReading,
-    ConnectionText, ConnectionUrl, KnownServer, KnownServices, OfficialService, outlook,
+    ConnectionText, ConnectionUrl, KnownServer, KnownServices, KnownSuggestion, OfficialService,
+    agenda, gmail, outlook,
 };
 
 struct ServerSpec {
@@ -16,6 +17,7 @@ struct ServerSpec {
     also: &'static [&'static str],
     reads: &'static [ConnectionReading],
     changes: &'static [ConnectionChange],
+    suggestion: Option<KnownSuggestion>,
 }
 
 const SERVERS: [ServerSpec; 7] = [
@@ -35,6 +37,11 @@ const SERVERS: [ServerSpec; 7] = [
             ConnectionChange::UpdateEvents,
             ConnectionChange::AnswerInvitations,
         ],
+        suggestion: Some(KnownSuggestion {
+            tool: agenda::LIST_EVENTS,
+            en: "What's on my calendar?",
+            fr: "Qu'est-ce que j'ai de prévu ?",
+        }),
     },
     ServerSpec {
         id: CatalogueId::Gmail,
@@ -56,6 +63,11 @@ const SERVERS: [ServerSpec; 7] = [
             ConnectionChange::MarkSpam,
             ConnectionChange::TrashMail,
         ],
+        suggestion: Some(KnownSuggestion {
+            tool: gmail::SEARCH_THREADS,
+            en: "Search my e-mails",
+            fr: "Cherche dans mes e-mails",
+        }),
     },
     ServerSpec {
         id: CatalogueId::GoogleDrive,
@@ -70,6 +82,7 @@ const SERVERS: [ServerSpec; 7] = [
             ConnectionChange::ShareFiles,
             ConnectionChange::TrashFiles,
         ],
+        suggestion: None,
     },
     ServerSpec {
         id: CatalogueId::GoogleSheets,
@@ -84,6 +97,7 @@ const SERVERS: [ServerSpec; 7] = [
             ConnectionChange::WriteFormulas,
             ConnectionChange::ClearCells,
         ],
+        suggestion: None,
     },
     ServerSpec {
         id: CatalogueId::GoogleDocs,
@@ -96,6 +110,7 @@ const SERVERS: [ServerSpec; 7] = [
             ConnectionChange::AppendToDocuments,
             ConnectionChange::ReplaceInDocuments,
         ],
+        suggestion: None,
     },
     ServerSpec {
         id: CatalogueId::GoogleSlides,
@@ -108,6 +123,7 @@ const SERVERS: [ServerSpec; 7] = [
             ConnectionChange::ReplaceInPresentations,
             ConnectionChange::AddSlides,
         ],
+        suggestion: None,
     },
     ServerSpec {
         id: CatalogueId::Outlook,
@@ -117,6 +133,7 @@ const SERVERS: [ServerSpec; 7] = [
         also: &["hotmail", "outlook.com"],
         reads: &[ConnectionReading::Mail, ConnectionReading::Drafts],
         changes: &[ConnectionChange::WriteDrafts, ConnectionChange::SendMail],
+        suggestion: None,
     },
 ];
 
@@ -161,6 +178,7 @@ fn server(spec: &ServerSpec) -> Option<KnownServer> {
         },
         before: spec.before.map(ConnectionUrl::parse).transpose().ok()?,
         also: spec.also,
+        suggestion: spec.suggestion,
     })
 }
 

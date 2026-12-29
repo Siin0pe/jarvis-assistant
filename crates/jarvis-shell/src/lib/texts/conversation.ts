@@ -133,11 +133,6 @@ export const conversation = {
   suggestions: {
     /** Names the row of suggestions for a screen reader. */
     get label() { return msg("conversation-suggestions-label"); },
-    /** Connected accounts, named by the tool their server lists. */
-    accounts: {
-      get list_events() { return msg("conversation-suggestions-accounts-list_events"); },
-      get search_threads() { return msg("conversation-suggestions-accounts-search_threads"); },
-    },
   },
   /**
    * Jarvis's own voice, by the keyboard entry and in the orb's menu: « le

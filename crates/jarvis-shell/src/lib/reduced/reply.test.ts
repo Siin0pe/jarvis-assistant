@@ -65,6 +65,7 @@ function approvalRequest(planId: string): PermissionRequest {
     },
     always: "tool",
     spokenYes: true,
+    links: null,
   };
 }
 
