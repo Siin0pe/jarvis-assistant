@@ -8,7 +8,7 @@
 id = "jarvis.office"
 name = { en = "Office documents", fr = "Bureautique" }
 description = { en = "Reads and edits your Word, PowerPoint and Excel documents. In Word, its changes remain to be accepted.", fr = "Lit et modifie tes documents Word, PowerPoint et Excel. Dans Word, ses changements restent à accepter." }
-version = "0.1.6"
+version = "0.1.7"
 api = "1"
 icon = "document"
 # The user turns it on: it drives Office, and a document is changed in place.
@@ -31,11 +31,13 @@ tools = [
   { name = "pptx.read", label = { en = "Read a PowerPoint presentation", fr = "Lire une présentation PowerPoint" }, access = "reads", untrustedOutput = true, summary = { en = "Read {/document}", fr = "Lire {/document}" } },
   { name = "pptx.edit", label = { en = "Edit a PowerPoint slide", fr = "Modifier une diapositive PowerPoint" }, confirm = "edit_document", summary = { en = "Edit {/document}", fr = "Modifier {/document}" }, receipt = { en = "PowerPoint slide edited: {/document}", fr = "Diapositive PowerPoint modifiée : {/document}" } },
   { name = "xlsx.read", label = { en = "Read an Excel workbook", fr = "Lire un classeur Excel" }, access = "reads", untrustedOutput = true, summary = { en = "Read {/document}", fr = "Lire {/document}" } },
-  { name = "xlsx.write", label = { en = "Write an Excel cell", fr = "Écrire une cellule Excel" }, confirm = "edit_document", summary = { en = "Write in {/document}", fr = "Écrire dans {/document}" }, receipt = { en = "Excel cell written: {/document}", fr = "Cellule Excel écrite : {/document}" } },
+  { name = "xlsx.write", label = { en = "Write an Excel cell", fr = "Écrire une cellule Excel" }, confirm = "edit_document", summary = { en = 'Write in {/sheet}!{/cell} of {/document}: "{/value}"', fr = "Écrire dans {/sheet}!{/cell} de {/document} : « {/value} »" }, receipt = { en = "Excel cell written: {/sheet}!{/cell} of {/document}", fr = "Cellule Excel écrite : {/sheet}!{/cell} de {/document}" } },
+  { name = "xlsx.write_formula", label = { en = "Write an Excel formula", fr = "Écrire une formule Excel" }, confirm = "write_formula", summary = { en = 'Write a formula in {/sheet}!{/cell} of {/document}: "{/formula}"', fr = "Écrire une formule dans {/sheet}!{/cell} de {/document} : « {/formula} »" }, receipt = { en = "Excel formula written: {/sheet}!{/cell} of {/document}", fr = "Formule Excel écrite : {/sheet}!{/cell} de {/document}" } },
   # An Excel or a PowerPoint file that is not open, reached by its path as a
   # Word one is.
   { name = "xlsx.read_file", label = { en = "Read an Excel file", fr = "Lire un fichier Excel" }, access = "reads", untrustedOutput = true, paths = ["/path"], opens = ["xlsx"], summary = { en = "Read {/path}", fr = "Lire {/path}" } },
-  { name = "xlsx.write_file", label = { en = "Write in an Excel file", fr = "Écrire dans un fichier Excel" }, confirm = "edit_document", paths = ["/path"], summary = { en = "Write in {/path}", fr = "Écrire dans {/path}" }, receipt = { en = "Excel file edited: {/path}", fr = "Fichier Excel modifié : {/path}" } },
+  { name = "xlsx.write_file", label = { en = "Write in an Excel file", fr = "Écrire dans un fichier Excel" }, confirm = "edit_document", paths = ["/path"], summary = { en = 'Write in {/sheet}!{/cell} of {/path}: "{/value}"', fr = "Écrire dans {/sheet}!{/cell} de {/path} : « {/value} »" }, receipt = { en = "Excel cell written: {/sheet}!{/cell} of {/path}", fr = "Cellule Excel écrite : {/sheet}!{/cell} de {/path}" } },
+  { name = "xlsx.write_formula_file", label = { en = "Write a formula in an Excel file", fr = "Écrire une formule dans un fichier Excel" }, confirm = "write_formula", paths = ["/path"], summary = { en = 'Write a formula in {/sheet}!{/cell} of {/path}: "{/formula}"', fr = "Écrire une formule dans {/sheet}!{/cell} de {/path} : « {/formula} »" }, receipt = { en = "Excel formula written: {/sheet}!{/cell} of {/path}", fr = "Formule Excel écrite : {/sheet}!{/cell} de {/path}" } },
   { name = "pptx.read_file", label = { en = "Read a PowerPoint file", fr = "Lire un fichier PowerPoint" }, access = "reads", untrustedOutput = true, paths = ["/path"], opens = ["pptx"], summary = { en = "Read {/path}", fr = "Lire {/path}" } },
   { name = "pptx.edit_file", label = { en = "Edit a PowerPoint file", fr = "Modifier un fichier PowerPoint" }, confirm = "edit_document", paths = ["/path"], summary = { en = "Edit {/path}", fr = "Modifier {/path}" }, receipt = { en = "PowerPoint file edited: {/path}", fr = "Fichier PowerPoint modifié : {/path}" } },
 ]

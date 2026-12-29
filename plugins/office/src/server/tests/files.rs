@@ -164,4 +164,33 @@ async fn an_excel_file_is_changed_then_read_with_no_excel() {
         read,
         "Sheet Élèves — A1:B2, 2 row(s), 2 column(s)\n  A1 = Nom\n  B2 = 15.5"
     );
+
+    let formula = call(
+        "xlsx.write_formula_file",
+        json!({ "path": path, "sheet": "Élèves", "cell": "B3", "formula": "=B2*2" }),
+    )
+    .await;
+    assert!(
+        formula.contains("the formula \"=B2*2\" to Élèves!B3"),
+        "{formula}"
+    );
+
+    let before = fs::read(&path).expect("the file reads");
+    let refused = server()
+        .dispatch(
+            request(
+                "xlsx.write_file",
+                Some(json!({ "path": path, "sheet": "Élèves", "cell": "B4", "value": "=B2*2" })),
+            ),
+            CancellationToken::new(),
+        )
+        .await
+        .expect("the refusal is a tool result");
+    let result = complete(refused);
+    assert_eq!(result.is_error, Some(true));
+    assert!(
+        text_of(&result).contains("xlsx.write_formula_file"),
+        "{result:?}"
+    );
+    assert_eq!(fs::read(&path).expect("the file reads"), before);
 }

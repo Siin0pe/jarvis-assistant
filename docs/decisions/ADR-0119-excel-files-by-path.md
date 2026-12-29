@@ -2,7 +2,7 @@
 
 - Status: Proposed
 - Date: 2026-12-22
-- Ticket: JAR-481
+- Tickets: JAR-481, JAR-665
 - Extends: [ADR-0065](ADR-0065-office-files-by-path.md)
 
 ## Context
@@ -22,9 +22,22 @@ icons, sparklines, a chart, a table, a note, a text box and a list:
 
 ## Decision
 
-- Two tools, as for Word: `xlsx.read_file` (read-only, untrusted output) and `xlsx.write_file`
-  (one cell, asks on a card, `edit_document`), with `paths = ["/path"]`. They never fall back to
-  COM, nor the COM tools to a file.
+- Three tools on files, as for open workbooks: `xlsx.read_file` (read-only, untrusted output),
+  `xlsx.write_file` (one cell's text or number, asks on a card, `edit_document`) and
+  `xlsx.write_formula_file` (one cell's formula, asked each time, `write_formula`), each with
+  `paths = ["/path"]`. Open workbooks split `xlsx.write` (`edit_document`) and
+  `xlsx.write_formula` (`write_formula`) the same way. They never fall back to COM, nor the COM
+  tools to a file.
+- **Formulas are asked each time (`PermissionReason::WriteFormula`, `PROTOCOL_VERSION` 89).**
+  A formula can reach the network (`WEBSERVICE`), so `write_formula` is `this_time_only` and does
+  not stay on the computer (no « Toujours », no spoken « oui » after untrusted text, like
+  [ADR-0146](ADR-0146-google-sheets-rights-and-simple-tools.md)). `xlsx.write` and
+  `xlsx.write_file` refuse any `value` starting with `=`. In open Excel (`COM`), non-empty text is
+  sent to `Value2` preceded by a leading apostrophe so Excel keeps it as text without changing the
+  cell's number format; a value becomes a number only as a plain decimal without a leading zero or
+  `+` and at most 15 digits (so « 0612 » and « +33 » stay text). The confirmation card shows the
+  sheet, cell, workbook or path, then the value or formula; control, reading-order and invisible
+  characters (emoji joiners and variation selectors aside) are refused.
 - **`calamine` reads.** It has no bound on a part's size, so each XML part is first read through
   the 64 MiB bound of `jarvis-ooxml`.
 - **`jarvis-ooxml` writes**: the sheet's part, `calcPr` in `xl/workbook.xml`, and the other sheets

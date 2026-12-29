@@ -5,7 +5,8 @@
 //! formatting (spec §6.4.1, EF-18).
 //!
 //! Its tools are `office.list_open`, `docx.read` and `docx.edit`,
-//! `pptx.read` and `pptx.edit`, `xlsx.read` and `xlsx.write`. A document is
+//! `pptx.read` and `pptx.edit`, `xlsx.read`, `xlsx.write` and
+//! `xlsx.write_formula`. A document is
 //! named by the window name `office.list_open` gives or by its full path,
 //! which the plugin canonicalizes before matching. Arguments are parsed with
 //! `deny_unknown_fields`, and every change is planned before an application
@@ -17,7 +18,8 @@
 //! and `docx.edit_file`, as `OOXML` in `ooxml`, on every system and
 //! with no Office. They take a `path`, declared in the manifest so that the
 //! permission gate canonicalizes it and applies the protected folders
-//! (ADR-0065), as `xlsx.read_file` and `xlsx.write_file` do for an Excel
+//! (ADR-0065), as `xlsx.read_file`, `xlsx.write_file` and
+//! `xlsx.write_formula_file` do for an Excel
 //! file (ADR-0119), `pptx.read_file` and `pptx.edit_file` for a `PowerPoint`
 //! one (ADR-0120); `docx.read` and `docx.edit` take a window name and are never
 //! given a path to open. The HUD surface is a follow-up.
@@ -83,7 +85,7 @@ async fn main() -> ExitCode {
 
 #[cfg(test)]
 mod tests {
-    use jarvis_protocol::{PermissionReason, PluginManifest, PluginPermission};
+    use jarvis_protocol::{Lang, PermissionReason, PluginManifest, PluginPermission};
 
     #[test]
     fn the_manifest_declares_the_office_tools_and_its_right() {
@@ -135,6 +137,7 @@ mod tests {
             "docx.edit_file",
             "xlsx.read_file",
             "xlsx.write_file",
+            "xlsx.write_formula_file",
             "pptx.read_file",
             "pptx.edit_file",
         ] {
@@ -148,6 +151,7 @@ mod tests {
             "pptx.edit",
             "xlsx.read",
             "xlsx.write",
+            "xlsx.write_formula",
         ] {
             assert!(tool(name).paths.is_empty(), "{name}");
         }
@@ -165,6 +169,33 @@ mod tests {
                 Some(PermissionReason::EditDocument),
                 "{name}"
             );
+        }
+        for name in ["xlsx.write_formula", "xlsx.write_formula_file"] {
+            assert!(!tool(name).access.reads_only(), "{name}");
+            assert_eq!(
+                tool(name).confirm,
+                Some(PermissionReason::WriteFormula),
+                "{name}"
+            );
+            assert!(tool(name).receipt.is_some(), "{name}");
+        }
+        for (name, target, content) in [
+            ("xlsx.write", "{/document}", "{/value}"),
+            ("xlsx.write_formula", "{/document}", "{/formula}"),
+            ("xlsx.write_file", "{/path}", "{/value}"),
+            ("xlsx.write_formula_file", "{/path}", "{/formula}"),
+        ] {
+            let summary = tool(name).summary.as_ref().expect("a summary");
+            for lang in Lang::ALL {
+                let text = summary.get(lang);
+                let sheet_cell = text.find("{/sheet}!{/cell}").expect("sheet and cell");
+                let place = text.find(target).expect("workbook or path");
+                let shown = text.find(content).expect("content");
+                assert!(
+                    sheet_cell < place && place < shown,
+                    "{name} ({lang:?}): {text}"
+                );
+            }
         }
     }
 }

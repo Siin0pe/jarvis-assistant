@@ -155,6 +155,48 @@ fn a_mail_sent_is_asked_whatever_its_permission() {
     assert!(matches!(refused, Assessed::Refused { .. }));
 }
 
+/// An Excel formula is asked each time: « Toujours » does not run it, the
+/// card offers no « always », and shows sheet, cell, workbook then formula.
+#[test]
+fn a_formula_is_asked_whatever_its_permission() {
+    let policy = ToolPolicy {
+        name: "xlsx.write_formula".to_owned(),
+        confirm: Some(PermissionReason::WriteFormula),
+        summary: Some(summary(
+            "Write a formula in {/sheet}!{/cell} of {/document}: \"{/formula}\"",
+            "Écrire une formule dans {/sheet}!{/cell} de {/document} : « {/formula} »",
+        )),
+        paths: Vec::new(),
+        ..delete_policy()
+    };
+    let call = ToolCall {
+        plugin_id: PluginId::new("jarvis.office"),
+        tool: "xlsx.write_formula".to_owned(),
+        arguments: json!({
+            "document": "Budget.xlsx",
+            "sheet": "Janvier",
+            "cell": "B13",
+            "formula": "=SUM(B2:B12)"
+        }),
+        ..delete("/real/a.txt")
+    };
+    let [default, always, ask] = every_permission("xlsx.write_formula");
+    for set in [default, always, ask] {
+        let asked = planned(assess_in(call.clone(), &policy, &set, &[], &Paths));
+        assert!(asked.needs_validation);
+        assert_eq!(asked.reason, Some(PermissionReason::WriteFormula));
+        assert_eq!(asked.call.decision, Some(Decision::Ask));
+        assert_eq!(asked.always, AlwaysOffer::Never);
+        assert_eq!(
+            asked.summary,
+            "Écrire une formule dans Janvier!B13 de Budget.xlsx : « =SUM(B2:B12) »"
+        );
+    }
+    let never = settings(&[whole("xlsx.write_formula", Decision::Deny)]);
+    let refused = assess_in(call, &policy, &never, &[], &Paths);
+    assert!(matches!(refused, Assessed::Refused { .. }));
+}
+
 #[test]
 fn confirm_when_asks_only_when_its_argument_is_given() {
     let invite = ToolPolicy {
