@@ -305,10 +305,9 @@ pub struct ToolPolicy {
     /// The sentence Jarvis says as the tool starts, in each language, when
     /// the tool takes long enough for the user to wonder, for example
     /// `{ en = "I'm looking at your screen.", fr = "Je regarde ton écran." }`.
-    /// It takes the place of the spoken wait announcement, at the call
-    /// rather than seconds later; the core says it, never the model
-    /// (ADR-0108). Only for a tool that only reads (`reads`,
-    /// `readsShallow`): any other has its plan announced already.
+    /// The core says it at the call, never the model (ADR-0108). Only for
+    /// a tool that only reads (`reads`, `readsShallow`): any other has its
+    /// plan announced already.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub slow: Option<Localized>,
