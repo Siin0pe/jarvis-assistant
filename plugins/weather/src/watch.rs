@@ -1,0 +1,98 @@
+//! What the plugin does at each of its turns: read the weather when the last
+//! reading is old, and give what it has. The time is given to it.
+
+use jarvis_protocol::{Timestamp, WeatherReading};
+
+use crate::client::{OpenMeteo, ReadError};
+use crate::forecast::Place;
+
+/// The age at which a reading is read again: Open-Meteo's current weather
+/// comes from data by the quarter hour (<https://open-meteo.com/en/docs>).
+const REFRESH_MS: u64 = 15 * 60 * 1_000;
+
+/// What a turn has to send.
+#[derive(Debug, PartialEq)]
+pub(crate) enum Turn {
+    /// Nothing was ever read.
+    Nothing,
+    /// The latest reading, repeated at each turn.
+    Reading(WeatherReading),
+    /// No place has the city's name: said once.
+    UnknownCity,
+}
+
+/// The weather of one city.
+#[derive(Debug)]
+pub(crate) struct Watch {
+    open_meteo: OpenMeteo,
+    city: String,
+    /// Found once: the city does not change while the plugin runs.
+    place: Option<Place>,
+    reading: Option<WeatherReading>,
+    /// Nothing more is asked: the city is blank or names no place.
+    given_up: bool,
+}
+
+impl Watch {
+    pub(crate) fn new(open_meteo: OpenMeteo, city: &str) -> Self {
+        let city = city.trim().to_owned();
+        Self {
+            open_meteo,
+            given_up: city.is_empty(),
+            city,
+            place: None,
+            reading: None,
+        }
+    }
+
+    /// Reads when due at `now`. A read that fails keeps the reading held,
+    /// with its time, and is tried again at the next turn.
+    pub(crate) async fn turn(&mut self, now: Timestamp) -> Turn {
+        if self.given_up {
+            return Turn::Nothing;
+        }
+        let due = self.reading.as_ref().is_none_or(|held| {
+            // A clock set back reads again.
+            now.get()
+                .checked_sub(held.read_at_ms.get())
+                .is_none_or(|age| age >= REFRESH_MS)
+        });
+        // Why a read failed is not kept: an error of the request quotes the
+        // city or its coordinates.
+        if due && let Ok(Read::NoPlace) = self.read(now).await {
+            self.given_up = true;
+            return Turn::UnknownCity;
+        }
+        // A copy: the reading is kept for the next turns.
+        self.reading.clone().map_or(Turn::Nothing, Turn::Reading)
+    }
+
+    async fn read(&mut self, now: Timestamp) -> Result<Read, ReadError> {
+        let place = if let Some(place) = &self.place {
+            place
+        } else {
+            let Some(found) = self.open_meteo.place(&self.city).await? else {
+                return Ok(Read::NoPlace);
+            };
+            self.place.insert(found)
+        };
+        if let Some((temperature_c, sky)) = self.open_meteo.current(place).await? {
+            self.reading = Some(WeatherReading {
+                place: place.label.clone(),
+                temperature_c,
+                sky,
+                read_at_ms: now,
+            });
+        }
+        Ok(Read::Done)
+    }
+}
+
+/// What a read that reached the service found.
+enum Read {
+    Done,
+    NoPlace,
+}
+
+#[cfg(test)]
+mod tests;

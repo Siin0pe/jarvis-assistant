@@ -362,6 +362,7 @@ fn events_use_spec_names() {
             },
             "modelsFolder.state",
         ),
+        (Event::WeatherChanged { reading: None }, "weather.changed"),
     ];
     let names: Vec<String> = cases.iter().map(|(event, _)| type_of(event)).collect();
     for (event, name) in &cases {

@@ -26,6 +26,7 @@ members = [
     "plugins/mail-templates",
     "plugins/notes",
     "plugins/system",
+    "plugins/weather",
     "crates/jarvis-models",
     "crates/jarvis-cli",
     "crates/jarvis-bench",

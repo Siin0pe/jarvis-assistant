@@ -100,13 +100,13 @@ pub enum EventScope {
 
 /// Scope of a core event type for widgets: `None` for an unknown type, for
 /// `ui.show` and for `session.changed`, which are for the HUD only.
-/// `upcoming.changed` carries the user's text: it needs the right to read
-/// the conversation, as a notice.
+/// `upcoming.changed` carries the user's text and `weather.changed` their
+/// city: both need the right to read the conversation, as a notice.
 #[must_use]
 pub fn event_scope(event_type: &str) -> Option<EventScope> {
     Some(match event_type {
         "turn.started" | "turn.delta" | "notice" | "notice.closed" | "upcoming.changed"
-        | "listen.partial" => EventScope::Conversation,
+        | "weather.changed" | "listen.partial" => EventScope::Conversation,
         "tool.plan"
         | "popup.shown"
         | "popup.closed"
@@ -248,6 +248,11 @@ mod tests {
         // Its title is the user's text.
         assert_eq!(
             event_scope("upcoming.changed"),
+            Some(EventScope::Conversation)
+        );
+        // Its place is the user's city.
+        assert_eq!(
+            event_scope("weather.changed"),
             Some(EventScope::Conversation)
         );
         assert_eq!(event_scope("listen.state"), Some(EventScope::Public));

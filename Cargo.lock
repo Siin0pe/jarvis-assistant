@@ -4055,6 +4055,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "jarvis-weather"
+version = "1.0.0-beta.2"
+dependencies = [
+ "jarvis-plugin-kit",
+ "jarvis-protocol",
+ "parking_lot 0.13.0",
+ "reqwest",
+ "rmcp",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-util",
+]
+
+[[package]]
 name = "jarvis-websearch"
 version = "1.0.0-beta.2"
 dependencies = [

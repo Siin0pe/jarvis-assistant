@@ -560,6 +560,15 @@ export default [
     tickets: ["JAR-543"],
   },
   {
+    name: "edges-weather",
+    title: "Plein écran 960 × 600 : la météo sous la date (?demo=edges&fixture=weather_reading)",
+    demo: "edges",
+    query: { fixture: "weather_reading" },
+    t: 1000,
+    viewport: { width: 960, height: 600 },
+    tickets: ["JAR-542"],
+  },
+  {
     name: "fullscreen-recent-exchanges",
     title: "Plein écran : derniers échanges affichés à droite (?demo=fullscreen&fixture=recent_exchanges)",
     demo: "fullscreen",

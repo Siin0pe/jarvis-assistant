@@ -1,6 +1,6 @@
 # Plugins
 
-Built-in Jarvis plugins: `jarvis.files`, `jarvis.mail`, `jarvis.websearch`, `jarvis.reminders`, `jarvis.office`, `jarvis.study`, `jarvis.writing`, `jarvis.screen`, `jarvis.music`, `jarvis.system`, `jarvis.mail_templates`, `jarvis.notes`, and `echo`, the test plugin.
+Built-in Jarvis plugins: `jarvis.files`, `jarvis.mail`, `jarvis.websearch`, `jarvis.reminders`, `jarvis.office`, `jarvis.study`, `jarvis.writing`, `jarvis.screen`, `jarvis.music`, `jarvis.system`, `jarvis.mail_templates`, `jarvis.notes`, `jarvis.weather`, and `echo`, the test plugin.
 They are loaded by the core's `PluginHost`. Each plugin lives in its own folder.
 
 - `echo/`: the test plugin, never shipped.
@@ -69,6 +69,9 @@ They are loaded by the core's `PluginHost`. Each plugin lives in its own folder.
   searches them, and reads, changes and removes them; its window does the same
   with the keyboard and the mouse
   ([ADR-0139](../docs/decisions/ADR-0139-notes-plugin.md)).
+- `weather/`: `jarvis.weather` shows the weather of the city the user typed
+  under the full screen's date, from Open-Meteo; off by default, no tool
+  ([ADR-0185](../docs/decisions/ADR-0185-weather-pushed-by-a-plugin.md)).
 
 ## How Jarvis finds a plugin
 

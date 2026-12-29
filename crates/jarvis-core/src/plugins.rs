@@ -24,6 +24,7 @@ use tokio::task::JoinHandle;
 use crate::events::{Delivery, EventBus};
 use crate::plugins_tool::SpokenTool;
 use crate::upcoming::Upcoming;
+use crate::weather::WeatherBoard;
 
 mod builtin;
 mod notices;
@@ -93,6 +94,7 @@ impl PluginHost {
                 engine,
                 registry,
                 upcoming: Upcoming::new(bus.clone()),
+                weather: WeatherBoard::new(bus.clone()),
                 bus,
                 store,
                 voice_output,
@@ -132,6 +134,7 @@ impl PluginHost {
                 allowed,
                 Arc::clone(&self.inner.voice_output),
                 self.inner.upcoming.clone(),
+                self.inner.weather.clone(),
             );
             *self.inner.relay.lock() = Some(tokio::spawn(relay.run(received)));
         }

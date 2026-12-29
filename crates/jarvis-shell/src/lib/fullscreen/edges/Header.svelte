@@ -6,18 +6,20 @@
   // brand stays as the hidden heading a screen reader lands on. The orb is
   // reached by a corner action, by Escape and by the tray icon's « Passer en
   // mode orbe ». The minimal view keeps the model's state and drops the
-  // clock and what comes next.
+  // clock, the weather and what comes next.
   import type { Clock } from "../../clock";
   import { focusOnMount } from "../../nav/focus";
   import type { Lang } from "../../protocol/Lang";
   import type { ModelHealth } from "../../protocol/ModelHealth";
   import type { UpcomingItem } from "../../protocol/UpcomingItem";
+  import type { WeatherReading } from "../../protocol/WeatherReading";
   import { texts } from "../../texts";
   import { formatClock, untilNextMinute } from "./clock";
   import type { KeyHint } from "../keys";
   import CornerActions from "./CornerActions.svelte";
   import { modelLine } from "./model";
   import Upcoming from "./Upcoming.svelte";
+  import Weather from "./Weather.svelte";
 
   let {
     lang,
@@ -32,6 +34,7 @@
     hints = [],
     updateReady = false,
     upcoming = null,
+    weather = null,
   }: {
     /** Jarvis's language, for the date. */
     lang: Lang;
@@ -57,6 +60,8 @@
     updateReady?: boolean;
     /** What comes next, under the date; `null` shows nothing. */
     upcoming?: UpcomingItem | null;
+    /** The weather, under the date; `null` shows nothing. */
+    weather?: WeatherReading | null;
   } = $props();
 
   let now = $state(0);
@@ -94,6 +99,7 @@
         <span class="time num">{clock.time}</span>
         <span class="date">{clock.date}</span>
       </time>
+      <Weather reading={weather} {now} {lang} />
       <Upcoming next={upcoming} {now} {lang} />
     {/if}
   </div>

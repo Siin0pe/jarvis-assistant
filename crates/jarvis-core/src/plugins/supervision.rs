@@ -78,9 +78,13 @@ pub(super) fn set_state(inner: &Inner, plugin_id: &PluginId, state: PluginState)
 fn publish_state(inner: &Inner, plugin_id: &PluginId, entry: &mut Entry, state: PluginState) {
     match state {
         // A new run: what the last one pushed goes.
-        PluginState::Starting | PluginState::Restarting { .. } => inner.upcoming.open(plugin_id),
+        PluginState::Starting | PluginState::Restarting { .. } => {
+            inner.upcoming.open(plugin_id);
+            inner.weather.open(plugin_id);
+        }
         PluginState::NeedsSettings | PluginState::Failed { .. } | PluginState::Disabled => {
             inner.upcoming.close(plugin_id);
+            inner.weather.close(plugin_id);
         }
         PluginState::Running => {}
     }
