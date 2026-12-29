@@ -4,11 +4,17 @@
 use crate::support::{attached, fakes, long_file};
 
 use std::sync::Arc;
+use std::time::Duration;
 
 use attached::{NOTES, opening, said, with_files};
-use fakes::{FakeTools, MockChatModel, agent, returns, run, says};
-use jarvis_protocol::{ChatMessage, ChatRequest, EngineEvent, Sampling, ToolContent};
+use fakes::{Answer, FakeTools, MockChatModel, agent, calls, returns, run, says, status};
+use futures::StreamExt as _;
+use jarvis_protocol::{
+    ChatError, ChatMessage, ChatRequest, Engine as _, EngineEvent, Sampling, ToolContent,
+    TurnStatus,
+};
 use long_file::{ABOUT, MOVED, found_in, minutes, parts, reader, told};
+use tokio_util::sync::CancellationToken;
 
 /// « garde les 50 premières lignes »: given notes and a few lines, the model
 /// filled what it lacked with the notes and called them the fifty.
@@ -165,7 +171,112 @@ async fn the_last_lines_of_a_pdf_that_lacks_its_end_are_not_given() {
         says(&["Voilà."]),
     ]);
     read_with(&model, &text, pdf).await;
-    assert!(told(&model).starts_with("[Lines 1 to 3 of 4000"));
+    assert!(told(&model).starts_with("[Lines 1 to 3 of at least 4000, as"));
+}
+
+/// The model says once a turn whether the lines are all it needs, whatever the
+/// file: the other one is read all the same.
+#[tokio::test]
+async fn beside_another_file_the_lines_never_stand_for_the_whole_of_one() {
+    let other = r"C:\Users\me\b.docx";
+    let mut answers = vec![says(&["FIRST 3"]), says(&["LINES"])];
+    answers.extend((0..10).map(|_| says(&[ABOUT])));
+    answers.push(says(&["Voilà."]));
+    let model = fakes::model(answers);
+    let tools = FakeTools::new(&[
+        ("jarvis.files", "files.read", returns(&minutes(1_500))),
+        ("jarvis.docs", "docx.read_file", returns(&minutes(1_501))),
+    ]);
+    let gate = fakes::FakeGate {
+        opens: vec![("txt", "files.read"), ("docx", "docx.read_file")],
+        ..fakes::FakeGate::default()
+    };
+    let request = "donne les 3 premieres lignes des notes et resume l'autre";
+    let request = with_files(request, &[NOTES, other]);
+    run(&agent(&model, &tools, &Arc::new(gate)), request).await;
+
+    assert_eq!(parts(&model).len(), 10);
+    let told = told(&model);
+    assert!(told.contains("whole file for you, 1501 lines"), "{told}");
+}
+
+/// The same, for a file the model opens after the first.
+#[tokio::test]
+async fn a_file_read_later_in_the_turn_is_read_too() {
+    let mut answers = vec![
+        says(&["FIRST 3"]),
+        says(&["LINES"]),
+        calls(&[("docx.read_file", r#"{"path":"C:\\Users\\me\\b.docx"}"#)]),
+    ];
+    answers.extend(found_in(5));
+    answers.push(says(&["Voilà."]));
+    let model = fakes::model(answers);
+    let tools = FakeTools::new(&[
+        ("jarvis.files", "files.read", returns(&minutes(1_500))),
+        ("jarvis.docs", "docx.read_file", returns(&minutes(1_501))),
+    ]);
+    let gate = fakes::FakeGate {
+        opens: vec![("txt", "files.read"), ("docx", "docx.read_file")],
+        ..fakes::FakeGate::default()
+    };
+    let request = with_files("donne les 3 premieres lignes, et resume b.docx", &[NOTES]);
+    run(&agent(&model, &tools, &Arc::new(gate)), request).await;
+
+    assert_eq!(parts(&model).len(), 5);
+    assert!(told(&model).starts_with("[Jarvis read this whole file"));
+}
+
+#[tokio::test]
+async fn which_lines_cannot_be_asked_so_the_turn_fails() {
+    let lost = ChatError::ContextFull("too many tokens".to_owned());
+    let model = fakes::model(vec![Answer::Fail(lost)]);
+    let events = run(
+        &agent(&model, &reader(&minutes(1_500)), &Arc::new(opening())),
+        with_files("garde les 50 premières lignes", &[NOTES]),
+    )
+    .await;
+    assert_eq!(status(&events).0, TurnStatus::Failed);
+    assert_eq!(said(&events), "");
+    assert_eq!(model.requests().len(), 1);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_stop_ends_the_question_of_which_lines() {
+    let model = fakes::model(vec![Answer::Hang(fakes::text(&["FIR"]))]);
+    let cancel = CancellationToken::new();
+    let engine = agent(&model, &reader(&minutes(1_500)), &Arc::new(opening()));
+    let request = with_files("garde les 50 premières lignes", &[NOTES]);
+    let stop = cancel.clone();
+    let asked = Arc::clone(&model);
+    let stopping = async move {
+        while asked.requests().is_empty() {
+            tokio::time::sleep(Duration::from_millis(1)).await;
+        }
+        stop.cancel();
+    };
+    let events = engine.run_turn(request, cancel).collect::<Vec<_>>();
+    let (events, ()) = tokio::join!(events, stopping);
+    assert_eq!(status(&events).0, TurnStatus::Interrupted);
+    assert_eq!(model.requests().len(), 1);
+}
+
+#[tokio::test]
+async fn the_note_before_the_lines_starts_on_its_own_line() {
+    let mut answers = vec![says(&["FIRST 3"]), says(&["FILE"])];
+    answers.extend((0..5).map(|_| says(&[" "])));
+    answers.push(says(&["Voilà."]));
+    let model = fakes::model(answers);
+    let request = with_files("resume et donne les 3 premieres lignes", &[NOTES]);
+    run(
+        &agent(&model, &reader(&minutes(1_500)), &Arc::new(opening())),
+        request,
+    )
+    .await;
+    let told = told(&model);
+    assert!(
+        told.contains("gave anything.]\n[The request also"),
+        "{told}"
+    );
 }
 
 #[tokio::test]

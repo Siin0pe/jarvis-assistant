@@ -86,6 +86,8 @@ pub(super) struct Reading {
     room: usize,
     /// The files the plan still has to read.
     files: usize,
+    /// Whether the turn reads other files than the one at hand.
+    several: bool,
     /// The bytes of one part.
     part: usize,
     /// The bytes the turn may still read in parts.
@@ -138,6 +140,7 @@ impl Reading {
             question,
             room: 0,
             files: 0,
+            several: false,
             part: PromptBudget::of_ctx_size(context.profile.ctx_size).part_bytes(),
             left: TURN_MAX_BYTES,
             known: Vec::new(),
@@ -154,6 +157,7 @@ impl Reading {
     /// The plan about to run opens `files` files, which share the room.
     pub(super) const fn expect(&mut self, files: usize) {
         self.files = files;
+        self.several = files > 1 || !self.known.is_empty();
     }
 
     /// Makes `result`, that of `call`, fit the request when it is the text of a
@@ -259,7 +263,7 @@ impl Reading {
         };
         // Last: before the notes, the 9B model gave the lines and forgot the
         // rest of the request.
-        Ok([told(text, count, read, &kept), lines].concat())
+        Ok([told(&total(path, text), count, read, &kept), lines].concat())
     }
 
     /// The lines of `text`, read at `path`, that the request names by their
@@ -277,8 +281,11 @@ impl Reading {
         let Needs::Lines { named, beside } = self.needs(through).await? else {
             return Ok(None);
         };
+        // « les 3 premières lignes de l'un, et résume l'autre »: the answer does
+        // not say which file is which.
+        let beside = if self.several { Beside::Notes } else { beside };
         // The last lines given would not be those of the file.
-        if may_lack_its_end(path) && text.len() > TURN_MAX_BYTES && named.reach_the_end(text) {
+        if may_be_cut(path, text) && named.reach_the_end(text) {
             return Ok(None);
         }
         // The notes keep the other half.
@@ -286,7 +293,7 @@ impl Reading {
             Beside::Nothing => room,
             Beside::Notes => room / 2,
         };
-        let Some(given) = named.of(text, most, beside) else {
+        let Some(given) = named.of(text, &total(path, text), most, beside) else {
             return Ok(Some((Beside::Notes, TOO_LONG.to_owned())));
         };
         if let Some((given, asked)) = given.cut {
@@ -384,7 +391,7 @@ impl Reading {
                     break finish.reason != FinishReason::Length;
                 }
                 // Half a part read is no part read.
-                Ok(None) => return Err(Stop::Failed("a part of the file was not read".to_owned())),
+                Ok(None) => return Err(Stop::Failed(NOT_READ.to_owned())),
                 Err(err) => return Err(part_failed(&err)),
             }
         };
@@ -392,10 +399,28 @@ impl Reading {
     }
 }
 
+/// Why the turn failed, whether a part or which lines to give was asked.
+const NOT_READ: &str = "the long file could not be read";
+
+/// Whether the end of `text`, read at `path`, may not be that of its file.
+fn may_be_cut(path: &str, text: &str) -> bool {
+    may_lack_its_end(path) && text.len() > TURN_MAX_BYTES
+}
+
+/// How many lines the file at `path` has, as the model is told.
+fn total(path: &str, text: &str) -> String {
+    let count = text.lines().count();
+    if may_be_cut(path, text) {
+        format!("at least {count}")
+    } else {
+        count.to_string()
+    }
+}
+
 /// The turn stops when a part cannot be read. Even past the context, it is not
 /// the user's request that is too long, as [`Stop::ContextFull`] tells them.
 fn part_failed(err: &ChatError) -> Stop {
-    Stop::Failed(format!("a part of the file was not read: {err}"))
+    Stop::Failed(format!("{NOT_READ}: {err}"))
 }
 
 /// How much of a file was read in parts.
@@ -409,10 +434,9 @@ enum Extent {
     Beginning,
 }
 
-/// What the model reads in place of `text`, of which `read` was read in
-/// `count` parts that gave `kept`.
-fn told(text: &str, count: usize, read: Extent, kept: &str) -> String {
-    let lines = text.lines().count();
+/// What the model reads in place of a text of `lines` lines, of which `read`
+/// was read in `count` parts that gave `kept`.
+fn told(lines: &str, count: usize, read: Extent, kept: &str) -> String {
     let how = match read {
         Extent::File => format!(
             "[Jarvis read this whole file for you, {lines} lines, in {count} parts. Never say that \
@@ -430,7 +454,7 @@ fn told(text: &str, count: usize, read: Extent, kept: &str) -> String {
         ),
     };
     let found = if kept.is_empty() {
-        " No part gave anything.]"
+        " No part gave anything.]\n"
     } else {
         " Below are notes, never its lines by their place: what each part is about, the \
          sentences copied from it that help with the request, or both; one that ends with […] \

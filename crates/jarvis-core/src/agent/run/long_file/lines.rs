@@ -93,10 +93,16 @@ impl Named {
     /// names no line, or for anything else than the lines asked for.
     pub(super) fn parse(answered: &str) -> Option<Self> {
         let number = |word: &str| word.parse().ok().filter(|number| *number > 0);
+        let answered = answered.trim_end().trim_end_matches('.');
         let words: Vec<_> = answered.split_whitespace().collect();
         match words[..] {
             ["FIRST", count] => Some(Self::First(number(count)?)),
             ["LAST", count] => Some(Self::Last(number(count)?)),
+            // One line, its number given once.
+            ["LINES", line] => {
+                let line = number(line)?;
+                Some(Self::Between(line, line))
+            }
             // « les lignes 80 à 90 » gave « FIRST 80 90 » too.
             ["LINES" | "FIRST", from, to] => {
                 let (from, to) = (number(from)?, number(to)?);
@@ -125,8 +131,8 @@ impl Named {
 
     /// These lines of `text`, whole and in at most `most` bytes: those nearest
     /// the end it counts from when they do not all fit. `None` when not one
-    /// fits.
-    pub(super) fn of(self, text: &str, most: usize, beside: Beside) -> Option<Given> {
+    /// fits. The model reads `total` for how many lines the file has.
+    pub(super) fn of(self, text: &str, total: &str, most: usize, beside: Beside) -> Option<Given> {
         let lines: Vec<_> = text.split_inclusive('\n').collect();
         let count = lines.len();
         let (from, to) = match self {
@@ -136,7 +142,7 @@ impl Named {
         };
         let Some(named) = lines.get(from - 1..to).filter(|named| !named.is_empty()) else {
             let told = format!(
-                "[Jarvis read this for you: it has {count} lines, and none of those the request \
+                "[Jarvis read this for you: it has {total} lines, and none of those the request \
                  names. Tell the user so.]\n"
             );
             return Some(Given { told, cut: None });
@@ -169,19 +175,19 @@ impl Named {
         };
         let mut told = if let Some((given, asked)) = cut {
             format!(
-                "[This file has {count} lines. The request asks for {asked}, too many at once: \
+                "[This file has {total} lines. The request asks for {asked}, too many at once: \
                  Jarvis took {given}, from line {from} to line {to}, below as they are, and told \
                  the user so. Say that you have {given} lines, never {asked}, nor that the file \
                  holds only these. {then}]\n"
             )
         } else if beside == Beside::Notes {
             format!(
-                "[The request also names lines of the file: lines {from} to {to} of {count}, as \
+                "[The request also names lines of the file: lines {from} to {to} of {total}, as \
                  they are{past}. {then}]\n"
             )
         } else {
             format!(
-                "[Lines {from} to {to} of {count}, as they are{which}. Jarvis read them for you. \
+                "[Lines {from} to {to} of {total}, as they are{which}. Jarvis read them for you. \
                  {then}]\n",
                 which = if past.is_empty() {
                     ": all those the request names"
@@ -205,7 +211,7 @@ mod tests {
     fn given(answered: &str, text: &str, most: usize) -> Option<(String, Option<(usize, usize)>)> {
         let given = Named::parse(answered)
             .expect("lines")
-            .of(text, most, Beside::Nothing)?;
+            .of(text, "N", most, Beside::Nothing)?;
         let (_, lines) = given.told.split_once("]\n").expect("a note");
         Some((lines.to_owned(), given.cut))
     }
@@ -217,6 +223,10 @@ mod tests {
             ("LAST 1\n", Some(Named::Last(1))),
             ("LINES 100 150", Some(Named::Between(100, 150))),
             ("FIRST 80 90", Some(Named::Between(80, 90))),
+            ("LINES 120", Some(Named::Between(120, 120))),
+            ("FIRST 50.", Some(Named::First(50))),
+            ("LINES 0", None),
+            ("LINES", None),
             ("NONE", None),
             ("FIRST", None),
             ("FIRST 0", None),
@@ -249,9 +259,10 @@ mod tests {
 
     #[test]
     fn a_line_past_the_end_is_told_missing() {
-        let told = Named::parse("LINES 7 9")
-            .expect("lines")
-            .of("a\nb\n", 100, Beside::Nothing);
+        let told =
+            Named::parse("LINES 7 9")
+                .expect("lines")
+                .of("a\nb\n", "2", 100, Beside::Nothing);
         let told = told.expect("a note").told;
         assert!(told.contains("it has 2 lines, and none"), "{told}");
     }
@@ -261,7 +272,7 @@ mod tests {
         for beside in [Beside::Nothing, Beside::Notes] {
             let told = |answered: &str| {
                 let named = Named::parse(answered).expect("lines");
-                named.of("a\nb\nc\n", 100, beside).expect("lines").told
+                named.of("a\nb\nc\n", "3", 100, beside).expect("lines").told
             };
             assert!(told("LINES 2 9").contains("lines past it"));
             assert!(!told("LINES 2 3").contains("lines past it"));
@@ -271,7 +282,7 @@ mod tests {
     #[test]
     fn a_cut_note_says_what_was_asked_and_what_is_given() {
         let named = Named::parse("LINES 2 4").expect("lines");
-        let given = named.of("un\ndeux\ntrois\nquatre\n", 11, Beside::Notes);
+        let given = named.of("un\ndeux\ntrois\nquatre\n", "4", 11, Beside::Notes);
         let given = given.expect("lines");
         assert_eq!(given.cut, Some((2, 3)));
         for said in [
