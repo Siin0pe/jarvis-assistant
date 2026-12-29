@@ -7,7 +7,14 @@ use std::time::Duration;
 use jiff::civil::DateTime;
 use jiff::{ToSpan as _, ZonedDateTime};
 
-use super::words::split;
+use super::words::{MERIDIEMS, split};
+use super::{en, fr};
+use crate::heard::heard;
+
+heard! {
+    /// Words before a time of the clock.
+    BEFORE_AN_HOUR: &'static str;
+}
 
 /// Whether `length`, read as an hour of the clock, is the one of `at`, today
 /// at `now`: « 18 h 30 » for a date at 18:30, « six heures » for one at 18:00.
@@ -36,8 +43,8 @@ pub(super) fn colon_time_is_not(text: &str, at: Option<DateTime>) -> bool {
     };
     let on_the_clock = split(before)
         .iter()
-        .any(|word| ["à", "vers", "at", "by", "until"].contains(word))
-        || split(after).iter().any(|word| ["am", "pm"].contains(word));
+        .any(|word| BEFORE_AN_HOUR.contains(word))
+        || split(after).iter().any(|word| MERIDIEMS.contains(word));
     if at.is_none() && on_the_clock {
         return false;
     }

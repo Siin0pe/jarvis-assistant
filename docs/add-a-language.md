@@ -87,13 +87,14 @@ there.
 - `plugins/reminders/src/given/delay.rs`
 - `plugins/reminders/src/given/request.rs`
 - `plugins/reminders/src/said/day.rs`
+- `plugins/reminders/src/said.rs`
+- `plugins/reminders/src/said_length.rs`
+- `plugins/system/src/calculate/words.rs`
+- `crates/jarvis-shell/src-tauri/src/system_paths/spelling.rs`
 
-Some word lists still hold both languages in one file, and take the new words
-there: `plugins/reminders/src/said_length/`,
-`plugins/reminders/src/said.rs` and `plugins/reminders/src/said/`,
-`plugins/system/src/calculate/words.rs` and
-`crates/jarvis-shell/src-tauri/src/system_paths/spelling.rs` (the usual
-folders' names and articles).
+In `jarvis.reminders`, the lists of `said` and `said_length` are chained in one
+place, the `heard!` macro of `plugins/reminders/src/heard.rs`: add `es` there,
+and the compiler asks `es.rs` for every list.
 
 ## 4. Add a voice
 

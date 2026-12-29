@@ -17,6 +17,8 @@
 mod answer;
 mod change;
 mod context;
+mod en;
+mod fr;
 mod neutral;
 mod numbers;
 mod read;

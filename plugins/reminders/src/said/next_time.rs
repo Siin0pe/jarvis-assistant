@@ -1,45 +1,49 @@
 //! An hour given with no day (« à quinze heures »): the reminder is for the
 //! next time it comes, never a later day the model chose (JAR-526).
 
+use super::words::MERIDIEMS;
+use super::{en, fr};
+use crate::heard::heard;
 use crate::said_length::{self, SaidLength};
 use jiff::ToSpan as _;
 use jiff::civil::DateTime;
 
-/// Words that make an hour a delay, or count from something else (« une heure
-/// avant mon rendez-vous », « 30 hours from now »).
-const COUNTED: &[&str] = &[
-    "dans", "ici", "avant", "après", "within", "before", "after", "from",
-];
+heard! {
+    /// Words that make an hour a delay, or count from something else (« une heure
+    /// avant mon rendez-vous », « 30 hours from now »).
+    COUNTED: &'static str;
 
-/// Days the plugin's day words leave out.
-const FEASTS: &[&str] = &[
-    "noël",
-    "noel",
-    "pâques",
-    "paques",
-    "toussaint",
-    "réveillon",
-    "reveillon",
-    "christmas",
-    "easter",
-];
+    /// Days the plugin's day words leave out.
+    FEASTS: &'static str;
 
-/// Words that announce an hour of the clock.
-const LEADS: &[&str] = &["à", "vers", "pour", "at", "around", "by"];
+    /// Words that announce an hour of the clock.
+    HOUR_ANNOUNCERS: &'static str;
 
-/// The hours said as words after one of [`LEADS`], « vingt et une » included.
-const HOURS: &[&str] = &[
-    "une", "deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf", "dix", "onze",
-    "douze", "treize", "quatorze", "quinze", "seize", "vingt", "zéro", "one", "two", "three",
-    "four", "five", "seven", "eight", "nine", "ten", "eleven", "twelve", "half", "quarter",
-];
+    /// The hours said as words after one of [`HOUR_ANNOUNCERS`], « vingt et une » included.
+    CLOCK_NUMBERS: &'static str;
+}
+
+heard! {
+    /// Parts of a day whose name holds a word of [`COUNTED`].
+    PARTS_NAMED_AFTER: &'static str;
+    /// A word that makes what follows a date, but before these.
+    DATE_LEADS: (&'static str, &'static [&'static str]);
+    /// Hours of the clock with a name of their own.
+    NAMED_HOURS: &'static str;
+    /// What follows the number of an hour of the clock.
+    HOUR_SIGNS: &'static str;
+    /// How a day of the month ends: « 1er », « 15th ».
+    ORDINAL_ENDINGS: &'static str;
+}
 
 /// Whether `text`, normalized, surely gives an hour of the clock and no date:
 /// « à quinze heures », « 15h30 », « midi ». A bare « 30 heures » may be a
 /// timer. When in doubt, no: a right date is never refused.
 pub(super) fn is_clock_hour(text: &str) -> bool {
     // « de l'après-midi » is a part of the day, not « après ».
-    let text = text.replace("après-midi", "").replace("après midi", "");
+    let text = PARTS_NAMED_AFTER
+        .iter()
+        .fold(text.to_owned(), |text, part| text.replace(part, ""));
     let words: Vec<&str> = text
         .split(|c: char| !c.is_alphanumeric())
         .filter(|word| !word.is_empty())
@@ -48,20 +52,19 @@ pub(super) fn is_clock_hour(text: &str) -> bool {
         || words
             .iter()
             .any(|word| COUNTED.contains(word) || FEASTS.contains(word) || is_ordinal(word))
-        || words.windows(2).any(|pair| match pair[0] {
-            "le" => pair[1] != "matin" && pair[1] != "soir",
-            "in" => pair[1] != "the",
-            _ => false,
+        || words.windows(2).any(|pair| {
+            DATE_LEADS
+                .iter()
+                .any(|(lead, but)| pair[0] == *lead && !but.contains(&pair[1]))
         });
     !dated
         && !is_a_length(&text)
-        && (words
-            .iter()
-            .any(|word| ["midi", "minuit", "noon", "midnight"].contains(word))
+        && (words.iter().any(|word| NAMED_HOURS.contains(word))
             || words.iter().any(|word| is_hour_mark(word))
             || words.windows(2).any(|pair| {
-                is_hour(pair[0]) && ["h", "am", "pm"].contains(&pair[1])
-                    || LEADS.contains(&pair[0]) && (is_hour(pair[1]) || HOURS.contains(&pair[1]))
+                is_hour(pair[0]) && HOUR_SIGNS.contains(&pair[1])
+                    || HOUR_ANNOUNCERS.contains(&pair[0])
+                        && (is_hour(pair[1]) || CLOCK_NUMBERS.contains(&pair[1]))
             }))
 }
 
@@ -75,14 +78,13 @@ fn is_a_length(text: &str) -> bool {
 /// Whether `word` is a day of the month: « 1er », « 15th ».
 fn is_ordinal(word: &str) -> bool {
     let digits = word.trim_end_matches(|c: char| !c.is_ascii_digit());
-    !digits.is_empty() && ["er", "st", "nd", "rd", "th"].contains(&&word[digits.len()..])
+    !digits.is_empty() && ORDINAL_ENDINGS.contains(&&word[digits.len()..])
 }
 
 /// Whether `word` is an hour with its mark: « 15h », « 15h30 », « 9am ».
 fn is_hour_mark(word: &str) -> bool {
     word.split_once('h')
-        .or_else(|| word.split_once("am"))
-        .or_else(|| word.split_once("pm"))
+        .or_else(|| MERIDIEMS.iter().find_map(|mark| word.split_once(*mark)))
         .is_some_and(|(hour, rest)| is_hour(hour) && rest.bytes().all(|b| b.is_ascii_digit()))
 }
 

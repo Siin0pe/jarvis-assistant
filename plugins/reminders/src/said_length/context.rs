@@ -2,17 +2,34 @@
 
 use super::neutral::is_neutral;
 use super::numbers::resembles_a_number;
-use super::unit::{Unit, count, digits};
+use super::unit::{ONE_ARTICLES, Unit, count, digits};
 use super::vocabulary::{
-    AFTER_NUMBER, AFTER_PART, BOUNDS, CORRECTING, DAY_PARTS, FRACTIONS, FROM_NOW, HEDGES,
-    MULTIPLES, RANGES, TIMES, is_a_number, is_a_unit,
+    AFTER_NUMBER, AFTER_PART, AND, BOUNDS, CORRECTING, DAY_PARTS, FRACTIONS, FROM_NOW, HEDGES,
+    MULTIPLES, OR, RANGES, REACHES, TIMES, is_a_number, is_a_unit,
 };
+use super::{en, fr};
+use crate::heard::heard;
 
 /// The first hour that « d'ici 18 h » gives on the clock.
 const CLOCK_FROM: u64 = 13;
 
 /// The first number that is no hour of the clock: « d'ici 24 heures ».
 const CLOCK_TO: u64 = 24;
+
+heard! {
+    /// « D'ici » gives a length or an hour of the clock.
+    SOON: &'static str;
+    /// Words between a bound and its length: « moins de dix minutes ».
+    OF_BOUND: &'static str;
+    /// Words between a part and the length it is taken of.
+    PART_LINKS: &'static str;
+    /// Words before a length that say how often.
+    REPEATED: &'static [&'static str];
+    /// Words that open a range: « entre 5 et 10 ».
+    RANGE_OPENERS: &'static str;
+    /// The articles of « une heure », "an hour".
+    ONE_HOUR: &'static str;
+}
 
 /// Whether the word at `at` counts what follows from now: « dans dix
 /// minutes », « dans l'heure », and not « dans l'après-midi », « d'ici 18 h ».
@@ -25,7 +42,7 @@ pub(super) fn counts_from_now(words: &[&str], at: usize) -> bool {
                 is_a_number(next) || next.len() > 1 && Unit::of(next).is_some()
             }
             [article] if DAY_PARTS.contains(article) => false,
-            [..] if words[at] == "ici" => {
+            [..] if SOON.contains(&words[at]) => {
                 // « D'ici environ une heure », « d'ici moins de deux heures »
                 let skipped = after
                     .iter()
@@ -54,24 +71,21 @@ pub(super) fn after_from_now<'a>(words: &'a [&'a str]) -> Option<&'a [&'a str]> 
 /// Whether the words before a length make it another one: « moins de »,
 /// « la moitié d'une heure », « quarrente cinq minutes ».
 pub(super) fn is_changed(before: &[&str]) -> bool {
-    matches!(before, [.., bound, "de" | "d" | "than"] if BOUNDS.contains(bound))
+    matches!(before, [.., bound, of] if BOUNDS.contains(bound) && OF_BOUND.contains(of))
         || before.last().is_some_and(|word| resembles_a_number(word))
         || is_a_part(before)
 }
 
 /// Whether the words before a length say how often: « toutes les dix minutes ».
 pub(super) fn is_repeated(before: &[&str]) -> bool {
-    matches!(
-        before,
-        [.., "toutes" | "tous", "les"] | [.., "every" | "each"]
-    )
+    REPEATED.iter().any(|phrase| before.ends_with(phrase))
 }
 
 /// Whether the words before a length take a part or several of it: « la moitié
 /// d'une heure », "half of ten minutes", « 2 fois dix minutes ».
 pub(super) fn is_a_part(before: &[&str]) -> bool {
     let before = match before {
-        [before @ .., "de" | "des" | "d" | "of"] => before,
+        [before @ .., of] if PART_LINKS.contains(of) => before,
         _ => before,
     };
     match before {
@@ -85,7 +99,7 @@ pub(super) fn is_a_part(before: &[&str]) -> bool {
 /// `after` it: « 5 à 10 minutes », « 2-3 minutes », « 10 minutes ou 15 »,
 /// « entre 5 et 10 minutes », « 45 minutes à une heure ».
 pub(super) fn is_in_a_range(before: &[&str], length: &[&str], after: &[&str]) -> bool {
-    let between = |words: &[&str]| words.iter().any(|word| ["entre", "between"].contains(word));
+    let between = |words: &[&str]| words.iter().any(|word| RANGE_OPENERS.contains(word));
     let unit = |words: &[&str]| {
         let last = words.len().checked_sub(1)?;
         Unit::of(words[last]).filter(|_| is_a_unit(words, last))
@@ -104,10 +118,10 @@ pub(super) fn is_in_a_range(before: &[&str], length: &[&str], after: &[&str]) ->
     }
     let ends = length.first().is_some_and(|word| counts(word))
         && match before {
-            [before @ .., "et" | "and"] => {
+            [before @ .., link] if AND.contains(link) => {
                 between(before) && (number(before) || unit(before).is_some())
             }
-            [before @ .., "ou" | "or"] => number(before) || unit(before).is_some(),
+            [before @ .., link] if OR.contains(link) => number(before) || unit(before).is_some(),
             // « Dix minutes à 18 h » is no range.
             [before @ .., link] if RANGES.contains(link) => {
                 number(before)
@@ -117,7 +131,8 @@ pub(super) fn is_in_a_range(before: &[&str], length: &[&str], after: &[&str]) ->
                     })
             }
             // « Dix minutes et un 20 minutes »
-            [.., "et" | "and", "1"] | [] => false,
+            [.., link, "1"] if AND.contains(link) => false,
+            [] => false,
             [.., number] => is_a_number(number),
         };
     // « Dix minutes, non, quinze »
@@ -143,12 +158,12 @@ pub(super) fn is_in_a_range(before: &[&str], length: &[&str], after: &[&str]) ->
         || corrected
         || match after {
             // « Dix minutes ou une heure », and not « ou un truc comme ça ».
-            ["ou" | "or", next, rest @ ..] => {
+            [link, next, rest @ ..] if OR.contains(link) => {
                 is_a_number(next) && *next != "1"
                     || counts(next) && rest.first().is_some_and(|word| Unit::of(word).is_some())
                     || BOUNDS.contains(next)
             }
-            ["à" | "to", next @ ..] => is_one_hour(next),
+            [link, next @ ..] if REACHES.contains(link) => is_one_hour(next),
             _ => false,
         };
     ends || starts || before.last().is_some_and(|word| between(&[word]))
@@ -156,11 +171,12 @@ pub(super) fn is_in_a_range(before: &[&str], length: &[&str], after: &[&str]) ->
 
 /// Whether `word` counts something: « 5 », « une ».
 fn counts(word: &str) -> bool {
-    is_a_number(word) || ["un", "une", "a", "an"].contains(&word)
+    is_a_number(word) || ONE_ARTICLES.contains(&word)
 }
 
 /// Whether `words` start with « une heure », which ends « 45 minutes à une
 /// heure » more often than it is one o'clock.
 fn is_one_hour(words: &[&str]) -> bool {
-    matches!(words, ["1" | "un" | "une" | "an", unit, ..] if Unit::of(unit) == Some(Unit::Hour))
+    matches!(words, [one, unit, ..]
+        if (*one == "1" || ONE_HOUR.contains(one)) && Unit::of(unit) == Some(Unit::Hour))
 }
