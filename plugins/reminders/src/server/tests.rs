@@ -570,6 +570,13 @@ async fn create_update_and_snooze_name_the_reminder_in_meta() {
         .expect("names object");
     assert_eq!(names.get(&id), Some(&json!("Appeler le garage Renault")));
 
+    // Only a reminder that has already rung can be snoozed from now.
+    {
+        let mut state = server.reminders.state.lock().await;
+        let rung = crate::store::next_ms(&state.reminders[0]).expect("a time");
+        state.reminders[0].last_rung_ms = rung;
+    }
+
     let snoozed = server
         .snooze(arguments(&json!({ "id": id, "minutes": 10 })), &cancel)
         .await
