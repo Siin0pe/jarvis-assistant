@@ -16,7 +16,7 @@ use crate::support::time;
 
 use std::sync::Arc;
 
-use jarvis_core::{Cue, EventBus, FollowUp, ListenController, ListenTimeouts, WakeSource};
+use jarvis_core::{EventBus, FollowUp, ListenController, ListenTimeouts, WakeSource};
 use jarvis_protocol::mock::MockVoiceLink;
 use jarvis_protocol::{Event, EventEnvelope, ListenState, TurnId};
 use said::said;
@@ -86,11 +86,7 @@ async fn jarvis_said_alone_listens_8_s_then_goes_back_to_rest() {
     assert_eq!(s.listen.state(), ListenState::Active);
     after(2).await;
     rested(&mut s);
-    assert!(
-        !s.listen
-            .hears_final(said(FollowUp::Answers(Cue::Short)))
-            .await
-    );
+    assert!(!s.listen.hears_final(said(FollowUp::Reply)).await);
 }
 
 #[tokio::test(start_paused = true)]
@@ -98,11 +94,7 @@ async fn the_request_said_with_the_name_is_heard() {
     let mut s = setup();
     // « Jarvis, quelle heure est-il ? »: `voice.wake`, then its request.
     woken(&mut s).await;
-    assert!(
-        s.listen
-            .hears_final(said(FollowUp::Answers(Cue::Short)))
-            .await
-    );
+    assert!(s.listen.hears_final(said(FollowUp::Reply)).await);
     assert_eq!(s.listen.state(), ListenState::Active);
 }
 
@@ -156,11 +148,7 @@ async fn a_sentence_that_goes_on_after_a_pause_past_the_window_is_heard() {
     s.listen.on_speech_start().await;
     assert_eq!(s.listen.state(), ListenState::Active);
     assert!(s.events.try_recv().is_err(), "no state changed");
-    assert!(
-        s.listen
-            .hears_final(said(FollowUp::Answers(Cue::None)))
-            .await
-    );
+    assert!(s.listen.hears_final(said(FollowUp::Reply)).await);
 }
 
 #[tokio::test(start_paused = true)]
@@ -188,11 +176,7 @@ async fn speech_that_goes_on_past_the_window_ends_in_rest_without_a_transcript()
 /// window hears yet.
 async fn speaking_over_the_answer(s: &mut Setup) {
     woken(s).await;
-    assert!(
-        s.listen
-            .hears_final(said(FollowUp::Answers(Cue::Short)))
-            .await
-    );
+    assert!(s.listen.hears_final(said(FollowUp::Reply)).await);
     let turn = TurnId::new("t1");
     s.listen.on_turn_started(turn.clone()).await;
     s.listen.on_tts_started().await;
@@ -211,22 +195,14 @@ async fn a_shortcut_pressed_during_a_sentence_hears_it_past_its_window() {
     // The 8 s window ends while the sentence is still said.
     after(8_001).await;
     assert_eq!(s.listen.state(), ListenState::Active);
-    assert!(
-        s.listen
-            .hears_final(said(FollowUp::Answers(Cue::None)))
-            .await
-    );
+    assert!(s.listen.hears_final(said(FollowUp::Reply)).await);
 }
 
 #[tokio::test(start_paused = true)]
 async fn a_shortcut_counts_no_utterance_that_started_too_long_ago() {
     let mut s = setup();
     woken(&mut s).await;
-    assert!(
-        s.listen
-            .hears_final(said(FollowUp::Answers(Cue::Short)))
-            .await
-    );
+    assert!(s.listen.hears_final(said(FollowUp::Reply)).await);
     // A long turn: speech starts past the window and gives no transcript.
     let turn = TurnId::new("t1");
     s.listen.on_turn_started(turn.clone()).await;
@@ -248,11 +224,7 @@ async fn a_wake_over_jarvis_voice_keeps_him_listening() {
     // The request said with the name, then three without it: the last
     // closes the window, and its answer is being spoken.
     for i in 0..4 {
-        assert!(
-            s.listen
-                .hears_final(said(FollowUp::Answers(Cue::Short)))
-                .await
-        );
+        assert!(s.listen.hears_final(said(FollowUp::Reply)).await);
         let turn = TurnId::new(format!("t{i}"));
         s.listen.on_turn_started(turn.clone()).await;
         s.listen.on_tts_started().await;
@@ -265,10 +237,6 @@ async fn a_wake_over_jarvis_voice_keeps_him_listening() {
     s.listen.on_answer_spoken().await;
     assert_eq!(s.listen.state(), ListenState::Active);
     assert!(s.listen.hears_requests());
-    assert!(
-        s.listen
-            .hears_final(said(FollowUp::Answers(Cue::None)))
-            .await
-    );
+    assert!(s.listen.hears_final(said(FollowUp::Reply)).await);
     assert_eq!(s.listen.state(), ListenState::Active);
 }

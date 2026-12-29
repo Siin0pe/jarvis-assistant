@@ -14,7 +14,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use fakes::{calls, context, run, says, text_of};
-use jarvis_core::PathResolver;
+use jarvis_core::{PathLookup, PathResolver};
 use jarvis_protocol::{
     Decision, Engine as _, Event, PermissionRule, PermissionSettings, PluginEngineSpec, PluginId,
 };
@@ -105,9 +105,9 @@ async fn a_tool_taken_off_the_manifest_no_longer_runs() {
 struct PanicsInBoom;
 
 impl PathResolver for PanicsInBoom {
-    fn canonicalize(&self, path: &str) -> io::Result<String> {
+    fn canonicalize(&self, path: &str, lookup: PathLookup) -> io::Result<String> {
         assert!(!path.starts_with("/boom"), "the resolver broke on {path}");
-        Paths.canonicalize(path)
+        Paths.canonicalize(path, lookup)
     }
 
     fn holds_entries(&self, path: &str) -> io::Result<bool> {

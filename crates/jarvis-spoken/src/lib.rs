@@ -1,4 +1,4 @@
-//! Names as they are heard, shared by the files and system plugins.
+//! Names as they are heard, shared by the shell, files and system plugins.
 
 #![forbid(unsafe_code)]
 

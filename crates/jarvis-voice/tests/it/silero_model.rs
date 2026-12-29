@@ -12,11 +12,8 @@
 
 use std::path::PathBuf;
 
-#[path = "support/audio.rs"]
-mod audio;
-#[path = "support/silero.rs"]
-mod silero;
-
+use crate::support::audio;
+use crate::support::silero;
 use audio::{noise, rms};
 use jarvis_voice::{SAMPLE_RATE, SileroVad, SpeechDetector, SpeechEvent};
 use silero::{detector_settings, vad_settings};

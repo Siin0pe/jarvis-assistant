@@ -1,22 +1,13 @@
 //! A card's question behind the turn's words, through the whole service on
 //! its fakes: the voice counts as speaking until both are over (ADR-0157).
 
-#![expect(
-    clippy::unwrap_used,
-    clippy::expect_used,
-    reason = "test support code outside #[test] functions"
-)]
-
 use std::sync::Arc;
 use std::time::Duration;
 
 use jarvis_protocol::{CoreSettings, Lang, ListenState, TurnId, VoiceEvent, VoiceLink};
 use jarvis_voice::VoiceServiceClient;
 
-#[path = "support/service.rs"]
-#[expect(dead_code, reason = "this file uses a part of the support only")]
-mod fakes;
-
+use crate::support::service as fakes;
 use fakes::{FakeParts, Start, next, say, utterance};
 
 #[tokio::test]

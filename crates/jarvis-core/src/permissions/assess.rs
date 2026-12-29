@@ -110,7 +110,7 @@ fn judge_paths<'a>(
             return Err(format!("the argument {pointer} is not a path"));
         };
         let canonical = resolver
-            .canonicalize(path)
+            .canonicalize(path, policy.path_lookup)
             .map_err(|err| format!("cannot resolve the path {path:?}: {err}"))?;
         let place = folders.place(Path::new(&canonical), changes);
         if let Some(reason) = refusal(place, &canonical) {

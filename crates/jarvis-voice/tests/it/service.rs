@@ -7,7 +7,6 @@
 
 #![expect(
     clippy::unwrap_used,
-    clippy::expect_used,
     reason = "test support code outside #[test] functions"
 )]
 
@@ -21,9 +20,7 @@ use jarvis_protocol::{
 };
 use jarvis_voice::VoiceServiceClient;
 
-#[path = "support/service.rs"]
-mod fakes;
-
+use crate::support::service as fakes;
 use fakes::{FakeParts, Start, failed, microphone, next, say, utterance};
 
 #[tokio::test]

@@ -18,21 +18,13 @@ use jarvis_protocol::{
 use parking_lot::Mutex;
 use tokio_util::sync::CancellationToken;
 
-#[path = "connection/account.rs"]
 mod account;
-#[path = "connection/agenda.rs"]
 mod agenda;
-#[path = "connection/approval.rs"]
 mod approval;
-#[path = "connection/fake.rs"]
 mod fake;
-#[path = "connection/microsoft.rs"]
 mod microsoft;
-#[path = "connection/microsoft_calendar.rs"]
 mod microsoft_calendar;
-#[path = "connection/object_lookup.rs"]
 mod object_lookup;
-#[path = "connection/translated.rs"]
 mod translated;
 
 use fake::{Behaviour, Fake};

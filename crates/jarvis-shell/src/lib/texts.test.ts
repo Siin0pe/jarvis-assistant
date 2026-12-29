@@ -207,6 +207,15 @@ describe("the HUD's texts", () => {
     }
   });
 
+  it("write no tool's id", () => {
+    for (const [file, source] of Object.entries({ ...french, ...english })) {
+      for (const line of source.split("\n")) {
+        const value = line.replace(/^#.*|^[A-Za-z][\w-]* =/, "");
+        expect(value, file).not.toMatch(/\p{L}_\p{L}/u);
+      }
+    }
+  });
+
   it("speak to the user in the second person singular, in French", () => {
     expect(Object.keys(french).length).toBeGreaterThan(0);
     for (const [file, source] of Object.entries(french)) {

@@ -28,6 +28,7 @@ fn files_move() -> ToolPolicy {
             "Déplacer {/from} vers {/to}",
         )),
         paths: vec!["/from".to_owned(), "/to".to_owned()],
+        path_lookup: None,
         always_allow_by: None,
         content_by: None,
         untrusted_output: false,

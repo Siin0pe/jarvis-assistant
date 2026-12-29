@@ -19,7 +19,7 @@ use jarvis_protocol::{
 use parking_lot::Mutex;
 
 use super::super::*;
-use crate::permissions::PathResolver;
+use crate::permissions::{PathLookup, PathResolver};
 
 /// A server with one tool, stopped on demand.
 pub(super) struct FakeSession {
@@ -223,7 +223,7 @@ impl ServerHost for FakeServers {
 pub(super) struct Paths;
 
 impl PathResolver for Paths {
-    fn canonicalize(&self, path: &str) -> std::io::Result<String> {
+    fn canonicalize(&self, path: &str, _lookup: PathLookup) -> std::io::Result<String> {
         Ok(path.to_owned())
     }
 

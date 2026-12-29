@@ -72,6 +72,7 @@ export const ALLOWED = [
   { from: "jarvis-shell", to: "jarvis-models", reason: "the composition root wires the model store" },
   { from: "jarvis-shell", to: "jarvis-plugins", reason: "the composition root wires the plugin launcher" },
   { from: "jarvis-shell", to: "jarvis-protocol", reason: "the contract it serves to the HUD" },
+  { from: "jarvis-shell", to: "jarvis-spoken", reason: "dictated folder names compared as they are heard, shared with the files and system plugins" },
   { from: "jarvis-shell", to: "jarvis-storage", reason: "the composition root wires the stores" },
   { from: "jarvis-shell", to: "jarvis-voice", reason: "the composition root wires the voice" },
 ];

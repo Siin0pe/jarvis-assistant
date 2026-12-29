@@ -16,9 +16,9 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use jarvis_core::{
-    AgentLoop, BuiltinPlugin, Clock, ConnectionHost, EventBus, OwnFolders, PathResolver,
-    PermissionGate, PlanFacts, PlanGate, PluginHost, Reviewed, ToolRegistry, UpcomingReader,
-    UpcomingWatch,
+    AgentLoop, BuiltinPlugin, Clock, ConnectionHost, EventBus, OwnFolders, PathLookup,
+    PathResolver, PermissionGate, PlanFacts, PlanGate, PluginHost, Reviewed, ToolRegistry,
+    UpcomingReader, UpcomingWatch,
 };
 use jarvis_protocol::mock::{MockChatModel, known_services};
 use jarvis_protocol::{
@@ -69,7 +69,7 @@ impl Clock for ManualClock {
 struct FakePaths;
 
 impl PathResolver for FakePaths {
-    fn canonicalize(&self, path: &str) -> io::Result<String> {
+    fn canonicalize(&self, path: &str, _lookup: PathLookup) -> io::Result<String> {
         Ok(path.to_owned())
     }
 

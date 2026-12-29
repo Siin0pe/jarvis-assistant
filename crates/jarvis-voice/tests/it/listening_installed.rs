@@ -4,12 +4,6 @@
 //! or the one chosen, and Jarvis hears his name with no restart. On fake
 //! parts.
 
-#![expect(
-    clippy::unwrap_used,
-    clippy::expect_used,
-    reason = "test support code outside #[test] functions"
-)]
-
 use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
@@ -22,13 +16,7 @@ use jarvis_voice::{ListeningParts, SpeechParts, VoiceParts, VoiceServiceClient, 
 use parking_lot::Mutex;
 use tokio::sync::mpsc::UnboundedReceiver;
 
-#[path = "support/service.rs"]
-#[expect(
-    dead_code,
-    reason = "the fakes serve tests/service.rs too; this binary uses a part"
-)]
-mod fakes;
-
+use crate::support::service as fakes;
 use fakes::{FakeParts, Start, failed, next, say, utterance};
 
 /// Says `Jarvis, quelle heure est-il ?` into the microphone and returns

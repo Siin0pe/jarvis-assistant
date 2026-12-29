@@ -6,7 +6,7 @@
 //! depends on only beside its reason. The gate keeps `ToolRules` alone, so
 //! no decision can meet a combination the manifest's check refuses.
 
-use super::access::{MailUse, ToolAccess};
+use super::access::{MailUse, PathLookup, ToolAccess};
 use super::manifest::ToolPolicy;
 use super::manifest_error::ManifestError;
 use crate::tool::{Localized, ToolLabel};
@@ -24,6 +24,9 @@ pub struct ToolRules {
     pub label: Option<ToolLabel>,
     /// The arguments that are paths (`ToolPolicy::paths`).
     pub paths: Vec<String>,
+    /// How the gate resolves missing folder segments in [`paths`](Self::paths)
+    /// (ADR-0092).
+    pub path_lookup: PathLookup,
     /// The arguments that name an object a tool gave (`ToolPolicy::ids`).
     pub ids: Vec<String>,
     /// The argument the card shows as the value approved
@@ -134,7 +137,10 @@ impl ToolRules {
     /// wait sentence on
     /// a tool announced already ([`ManifestError::SlowAnnounced`]), a receipt
     /// on a tool that changes nothing
-    /// ([`ManifestError::ReceiptWithoutChange`]), or files opened by a tool
+    /// ([`ManifestError::ReceiptWithoutChange`]), a `pathLookup` with no
+    /// paths or on a confirmed change
+    /// ([`ManifestError::PathLookupWithoutPaths`],
+    /// [`ManifestError::SpokenFoldersWithConfirm`]), or files opened by a tool
     /// that does more than read one ([`ManifestError::OpensMoreThanAFile`],
     /// [`ManifestError::OpensAsTrusted`], [`ManifestError::BadExtension`]).
     pub fn check(policy: &ToolPolicy) -> Result<(), ManifestError> {
@@ -144,6 +150,12 @@ impl ToolRules {
         }
         if policy.receipt.is_some() && policy.access != ToolAccess::Changes {
             return Err(ManifestError::ReceiptWithoutChange(name()));
+        }
+        if policy.path_lookup.is_some() && policy.paths.is_empty() {
+            return Err(ManifestError::PathLookupWithoutPaths(name()));
+        }
+        if policy.path_lookup == Some(PathLookup::SpokenFolders) && policy.confirm.is_some() {
+            return Err(ManifestError::SpokenFoldersWithConfirm(name()));
         }
         if !policy.opens.is_empty() {
             if !policy.access.reads_only() || path_argument(&policy.paths).is_none() {
@@ -212,6 +224,7 @@ impl TryFrom<ToolPolicy> for ToolRules {
             receipt,
             label,
             paths,
+            path_lookup,
             ids,
             always_allow_by,
             content_by,
@@ -229,6 +242,12 @@ impl TryFrom<ToolPolicy> for ToolRules {
                 argument: argument.to_owned(),
                 extensions: opens,
             });
+        let path_lookup = path_lookup.unwrap_or(match access {
+            ToolAccess::Reads | ToolAccess::ReadsShallow | ToolAccess::ChangesNothing => {
+                PathLookup::SpokenFolders
+            }
+            ToolAccess::Changes => PathLookup::Exact,
+        });
         let effect = match access {
             ToolAccess::Reads => ToolEffect::Reads { slow },
             ToolAccess::ReadsShallow => ToolEffect::ReadsShallow { slow },
@@ -246,6 +265,7 @@ impl TryFrom<ToolPolicy> for ToolRules {
             summary,
             label,
             paths,
+            path_lookup,
             ids,
             always_allow_by,
             content_by,

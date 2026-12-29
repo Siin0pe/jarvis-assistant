@@ -11,12 +11,7 @@
     reason = "test code: a failed unwrap is a failed test"
 )]
 
-#[path = "support/fake_llama.rs"]
-mod fake_llama;
-#[path = "support/port.rs"]
-mod port;
-#[path = "support/shell.rs"]
-mod shell;
+use crate::support::{fake_llama, shell};
 
 use std::fs;
 use std::time::{Duration, Instant};

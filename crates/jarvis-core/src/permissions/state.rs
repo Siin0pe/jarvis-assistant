@@ -11,7 +11,7 @@ use jarvis_protocol::{
 };
 
 use super::assess::{self, FolderKey};
-use super::ports::PathResolver;
+use super::ports::{PathLookup, PathResolver};
 use super::receipt::receipt;
 use super::rules::Rules;
 
@@ -224,7 +224,7 @@ fn keys(resolver: &dyn PathResolver, folders: &[String]) -> std::io::Result<Vec<
         .iter()
         .map(|folder| {
             resolver
-                .canonicalize(folder)
+                .canonicalize(folder, PathLookup::Exact)
                 .map(|canonical| FolderKey::new(Path::new(&canonical)))
         })
         .collect()
@@ -419,7 +419,7 @@ mod tests {
         #[derive(Debug)]
         struct Same;
         impl PathResolver for Same {
-            fn canonicalize(&self, path: &str) -> std::io::Result<String> {
+            fn canonicalize(&self, path: &str, _lookup: PathLookup) -> std::io::Result<String> {
                 Ok(path.to_owned())
             }
 

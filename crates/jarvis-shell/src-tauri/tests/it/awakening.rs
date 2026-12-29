@@ -3,12 +3,7 @@
 //! no model; once it ends, the model starts, then is ready, and a wake opens
 //! the listening.
 
-#[path = "support/fake_llama.rs"]
-mod fake_llama;
-#[path = "support/port.rs"]
-mod port;
-#[path = "support/shell.rs"]
-mod shell;
+use crate::support::shell;
 
 use std::sync::Arc;
 
