@@ -9,7 +9,7 @@
     reason = "test code: a failed unwrap is a failed test"
 )]
 
-#[path = "../../../jarvis-plugins/tests/connection/fake.rs"]
+#[path = "../../../../jarvis-plugins/tests/it/connection/fake.rs"]
 #[expect(
     dead_code,
     reason = "the fake server of the connector's tests, of which this one uses a part"
