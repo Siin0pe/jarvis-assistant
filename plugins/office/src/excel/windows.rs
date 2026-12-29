@@ -10,7 +10,7 @@
 use tokio_util::sync::CancellationToken;
 
 use super::address::{MAX_CELLS, column_name};
-use super::ports::{Cell, CellContent, CellValue, CellWrite, Excel, Sheet};
+use super::ports::{Cell, CellContent, CellValue, CellWrite, Excel, Sheet, com_text};
 use crate::com::{Dispatch, Value, with_app};
 use crate::document::{Kind, OpenDocument, Selector};
 use crate::error::OfficeError;
@@ -92,7 +92,8 @@ impl Excel for SystemExcel {
                     format!("the number {number}")
                 }
                 CellContent::Value(CellValue::Text(text)) => {
-                    range.put("Value2", Value::string(text))?;
+                    let literal = com_text(text);
+                    range.put("Value2", Value::string(&literal))?;
                     format!("the text {text:?}")
                 }
                 CellContent::Formula(formula) => {

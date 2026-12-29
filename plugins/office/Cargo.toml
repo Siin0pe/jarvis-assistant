@@ -21,6 +21,7 @@ jiff.workspace = true
 quick-xml = "0.42"
 rmcp = { workspace = true, features = ["server", "transport-io"] }
 # Each tool's name written once (JAR-312).
+jarvis-protocol.workspace = true
 jarvis-protocol-derive.workspace = true
 serde.workspace = true
 serde_json.workspace = true
@@ -43,7 +44,6 @@ windows = { version = "0.62", features = [
 [dev-dependencies]
 jarvis-ooxml = { workspace = true, features = ["test-fixtures"] }
 jarvis-plugins = { workspace = true, features = ["test-support"] }
-jarvis-protocol.workspace = true
 # Makes the rich workbooks a change must not harm.
 rust_xlsxwriter = "0.107"
 parking_lot.workspace = true

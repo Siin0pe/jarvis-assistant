@@ -14,8 +14,8 @@ use tokio_util::sync::CancellationToken;
 
 use crate::args::{
     self, DocumentArgs, EditArgs, FileEditArgs, FileReadArgs, PptxEditArgs, PptxFileEditArgs,
-    PptxFileReadArgs, PptxReadArgs, XlsxFileReadArgs, XlsxFileWriteArgs, XlsxReadArgs,
-    XlsxWriteArgs,
+    PptxFileReadArgs, PptxReadArgs, XlsxFileReadArgs, XlsxFileWriteArgs, XlsxFileWriteFormulaArgs,
+    XlsxReadArgs, XlsxWriteArgs, XlsxWriteFormulaArgs,
 };
 use crate::document::{OpenDocument, Selector};
 use crate::error::OfficeError;
@@ -60,12 +60,16 @@ enum Work {
     PptxEdit(PptxEditArgs),
     /// Read one Excel workbook.
     XlsxRead(XlsxReadArgs),
-    /// Write one cell of one Excel workbook.
+    /// Write one cell value of one Excel workbook.
     XlsxWrite(XlsxWriteArgs),
+    /// Write one cell formula of one Excel workbook.
+    XlsxWriteFormula(XlsxWriteFormulaArgs),
     /// Read one closed Excel file.
     XlsxFileRead(XlsxFileReadArgs),
-    /// Write one cell of one closed Excel file.
+    /// Write one cell value of one closed Excel file.
     XlsxFileWrite(XlsxFileWriteArgs),
+    /// Write one cell formula of one closed Excel file.
+    XlsxFileWriteFormula(XlsxFileWriteFormulaArgs),
     /// Read one closed `PowerPoint` file.
     PptxFileRead(PptxFileReadArgs),
     /// Apply one edit to one closed `PowerPoint` file.
@@ -128,11 +132,18 @@ impl OfficeServer {
             OfficeTool::XlsxWrite => {
                 Work::XlsxWrite(parse_json_object(request.arguments.unwrap_or_default())?)
             }
+            OfficeTool::XlsxWriteFormula => {
+                Work::XlsxWriteFormula(parse_json_object(request.arguments.unwrap_or_default())?)
+            }
             OfficeTool::XlsxReadFile => {
                 Work::XlsxFileRead(parse_json_object(request.arguments.unwrap_or_default())?)
             }
             OfficeTool::XlsxWriteFile => {
                 Work::XlsxFileWrite(parse_json_object(request.arguments.unwrap_or_default())?)
+            }
+            OfficeTool::XlsxWriteFormulaFile => {
+                let arguments = request.arguments.unwrap_or_default();
+                Work::XlsxFileWriteFormula(parse_json_object(arguments)?)
             }
             OfficeTool::PptxReadFile => {
                 Work::PptxFileRead(parse_json_object(request.arguments.unwrap_or_default())?)
@@ -183,8 +194,10 @@ fn run(
         Work::PptxEdit(args) => pptx_edit(office.powerpoint.as_ref(), args, cancel),
         Work::XlsxRead(args) => xlsx_read(office.excel.as_ref(), args),
         Work::XlsxWrite(args) => xlsx_write(office.excel.as_ref(), args, cancel),
+        Work::XlsxWriteFormula(args) => xlsx_write_formula(office.excel.as_ref(), args, cancel),
         Work::XlsxFileRead(args) => xlsx_file_read(args),
         Work::XlsxFileWrite(args) => xlsx_file_write(args, cancel),
+        Work::XlsxFileWriteFormula(args) => xlsx_file_write_formula(args, cancel),
         Work::PptxFileRead(args) => pptx_file_read(args),
         Work::PptxFileEdit(args) => pptx_file_edit(args, cancel),
     }
@@ -339,9 +352,18 @@ fn xlsx_file_read(args: XlsxFileReadArgs) -> Result<String, OfficeError> {
     Ok(sheets_text(&xlsx::read(&path, sheet.as_deref(), range)?))
 }
 
-/// Writes one cell of one closed Excel file.
+/// Writes one cell value of one closed Excel file.
 fn xlsx_file_write(
     args: XlsxFileWriteArgs,
+    cancel: &CancellationToken,
+) -> Result<String, OfficeError> {
+    let (path, write) = args.plan()?;
+    xlsx::write(&path, &write, cancel)
+}
+
+/// Writes one cell formula of one closed Excel file.
+fn xlsx_file_write_formula(
+    args: XlsxFileWriteFormulaArgs,
     cancel: &CancellationToken,
 ) -> Result<String, OfficeError> {
     let (path, write) = args.plan()?;
@@ -373,15 +395,24 @@ fn sheet_text(sheet: &Sheet) -> String {
     text
 }
 
-/// Writes one cell of one Excel workbook.
+/// Writes one cell value of one Excel workbook.
 fn xlsx_write(
     excel: &dyn Excel,
-    mut args: XlsxWriteArgs,
+    args: XlsxWriteArgs,
     cancel: &CancellationToken,
 ) -> Result<String, OfficeError> {
-    let selector = Selector::parse(std::mem::take(&mut args.document));
-    let write = args.plan()?;
-    excel.write(&selector, &write, cancel)
+    let (document, write) = args.plan()?;
+    excel.write(&Selector::parse(document), &write, cancel)
+}
+
+/// Writes one cell formula of one Excel workbook.
+fn xlsx_write_formula(
+    excel: &dyn Excel,
+    args: XlsxWriteFormulaArgs,
+    cancel: &CancellationToken,
+) -> Result<String, OfficeError> {
+    let (document, write) = args.plan()?;
+    excel.write(&Selector::parse(document), &write, cancel)
 }
 
 /// What a cancelled call answers to the client that stopped reading it.

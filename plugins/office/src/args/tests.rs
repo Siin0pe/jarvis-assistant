@@ -3,7 +3,8 @@ use serde_json::{Map, Value, json};
 
 use super::{
     CellContent, CellValue, DocumentArgs, Edit, EditArgs, EmptyArgs, Format, PptxEditArgs,
-    PptxReadArgs, PresentationEdit, XlsxReadArgs, XlsxWriteArgs,
+    PptxReadArgs, PresentationEdit, XlsxFileWriteArgs, XlsxFileWriteFormulaArgs, XlsxReadArgs,
+    XlsxWriteArgs, XlsxWriteFormulaArgs,
 };
 
 fn args(value: Value) -> Map<String, Value> {
@@ -280,15 +281,21 @@ fn an_xlsx_read_needs_a_sheet_for_a_range() {
 }
 
 #[test]
-fn an_xlsx_write_takes_a_value_or_a_formula_but_not_both() {
-    let neither = parse_json_object::<XlsxWriteArgs>(args(json!({
+fn an_xlsx_write_takes_only_a_value_and_refuses_formulas() {
+    let missing = parse_json_object::<XlsxWriteArgs>(args(json!({
         "document": "a.xlsx",
         "sheet": "Feuille1",
         "cell": "A1"
-    })))
-    .expect("the shape is right")
-    .plan();
-    assert!(neither.is_err());
+    })));
+    assert!(missing.is_err());
+
+    let formula_field = parse_json_object::<XlsxWriteArgs>(args(json!({
+        "document": "a.xlsx",
+        "sheet": "Feuille1",
+        "cell": "A1",
+        "formula": "=1+1"
+    })));
+    assert!(formula_field.is_err());
 
     let both = parse_json_object::<XlsxWriteArgs>(args(json!({
         "document": "a.xlsx",
@@ -296,12 +303,32 @@ fn an_xlsx_write_takes_a_value_or_a_formula_but_not_both() {
         "cell": "A1",
         "value": "1",
         "formula": "=1+1"
-    })))
-    .expect("the shape is right")
-    .plan();
+    })));
     assert!(both.is_err());
 
-    let value = parse_json_object::<XlsxWriteArgs>(args(json!({
+    for raw in ["=SUM(A1:A3)", " =1+1", "="] {
+        let open = parse_json_object::<XlsxWriteArgs>(args(json!({
+            "document": "a.xlsx",
+            "sheet": "Feuille1",
+            "cell": "A1",
+            "value": raw
+        })))
+        .expect("the shape is right")
+        .plan();
+        assert!(open.is_err(), "{raw:?}");
+
+        let file = parse_json_object::<XlsxFileWriteArgs>(args(json!({
+            "path": "/tmp/a.xlsx",
+            "sheet": "Feuille1",
+            "cell": "A1",
+            "value": raw
+        })))
+        .expect("the shape is right")
+        .plan();
+        assert!(file.is_err(), "{raw:?}");
+    }
+
+    let (_, value) = parse_json_object::<XlsxWriteArgs>(args(json!({
         "document": "a.xlsx",
         "sheet": "Feuille1",
         "cell": "A1",
@@ -312,7 +339,26 @@ fn an_xlsx_write_takes_a_value_or_a_formula_but_not_both() {
     .expect("a value is enough");
     assert_eq!(value.content, CellContent::Value(CellValue::Number(42.0)));
 
-    let formula = parse_json_object::<XlsxWriteArgs>(args(json!({
+    for text in ["0612", "+33"] {
+        let (_, written) = parse_json_object::<XlsxWriteArgs>(args(json!({
+            "document": "a.xlsx",
+            "sheet": "Feuille1",
+            "cell": "A1",
+            "value": text
+        })))
+        .expect("the shape is right")
+        .plan()
+        .expect("stays text");
+        assert_eq!(
+            written.content,
+            CellContent::Value(CellValue::Text(text.to_owned()))
+        );
+    }
+}
+
+#[test]
+fn an_xlsx_formula_write_requires_a_formula_starting_with_equals() {
+    let (_, formula) = parse_json_object::<XlsxWriteFormulaArgs>(args(json!({
         "document": "a.xlsx",
         "sheet": "Feuille1",
         "cell": "B2",
@@ -325,10 +371,29 @@ fn an_xlsx_write_takes_a_value_or_a_formula_but_not_both() {
         formula.content,
         CellContent::Formula("=SUM(A1:A3)".to_owned())
     );
-}
 
-#[test]
-fn an_xlsx_write_refuses_a_cell_outside_the_grid_and_a_bare_equals() {
+    let (_, file_formula) = parse_json_object::<XlsxFileWriteFormulaArgs>(args(json!({
+        "path": "/tmp/a.xlsx",
+        "sheet": "Feuille1",
+        "cell": "B2",
+        "formula": "=SUM(A1:A3)"
+    })))
+    .expect("the shape is right")
+    .plan()
+    .expect("a file formula is enough");
+    assert_eq!(
+        file_formula.content,
+        CellContent::Formula("=SUM(A1:A3)".to_owned())
+    );
+
+    let value_field = parse_json_object::<XlsxWriteFormulaArgs>(args(json!({
+        "document": "a.xlsx",
+        "sheet": "Feuille1",
+        "cell": "B2",
+        "value": "42"
+    })));
+    assert!(value_field.is_err());
+
     let bad_cell = parse_json_object::<XlsxWriteArgs>(args(json!({
         "document": "a.xlsx",
         "sheet": "Feuille1",
@@ -339,23 +404,75 @@ fn an_xlsx_write_refuses_a_cell_outside_the_grid_and_a_bare_equals() {
     .plan();
     assert!(bad_cell.is_err());
 
-    let bare = parse_json_object::<XlsxWriteArgs>(args(json!({
-        "document": "a.xlsx",
-        "sheet": "Feuille1",
-        "cell": "A1",
-        "formula": "="
-    })))
-    .expect("the shape is right")
-    .plan();
-    assert!(bare.is_err());
+    for bad in ["=", "=  ", "SUM(A1:A3)"] {
+        let result = parse_json_object::<XlsxWriteFormulaArgs>(args(json!({
+            "document": "a.xlsx",
+            "sheet": "Feuille1",
+            "cell": "A1",
+            "formula": bad
+        })))
+        .expect("the shape is right")
+        .plan();
+        assert!(result.is_err(), "{bad:?}");
+    }
+}
 
-    let not_a_formula = parse_json_object::<XlsxWriteArgs>(args(json!({
-        "document": "a.xlsx",
-        "sheet": "Feuille1",
-        "cell": "A1",
-        "formula": "SUM(A1:A3)"
-    })))
-    .expect("the shape is right")
-    .plan();
-    assert!(not_a_formula.is_err());
+#[test]
+fn xlsx_writes_refuse_hidden_reordering_and_control_characters_but_keep_emoji() {
+    for bad in [
+        "ligne 1\nligne 2",
+        "a\rb",
+        "a\tb",
+        "a\0b",
+        "a\u{2028}b",
+        "a\u{2029}b",
+        "a\u{202e}b",
+        "a\u{200b}b",
+    ] {
+        let in_value = parse_json_object::<XlsxWriteArgs>(args(json!({
+            "document": "a.xlsx",
+            "sheet": "Feuille1",
+            "cell": "A1",
+            "value": bad
+        })))
+        .expect("the shape is right")
+        .plan();
+        assert!(in_value.is_err(), "value {bad:?}");
+
+        let in_sheet = parse_json_object::<XlsxWriteArgs>(args(json!({
+            "document": "a.xlsx",
+            "sheet": bad,
+            "cell": "A1",
+            "value": "ok"
+        })))
+        .expect("the shape is right")
+        .plan();
+        assert!(in_sheet.is_err(), "sheet {bad:?}");
+
+        let in_formula = parse_json_object::<XlsxWriteFormulaArgs>(args(json!({
+            "document": "a.xlsx",
+            "sheet": "Feuille1",
+            "cell": "A1",
+            "formula": format!("=SUM({bad})")
+        })))
+        .expect("the shape is right")
+        .plan();
+        assert!(in_formula.is_err(), "formula {bad:?}");
+    }
+
+    for emoji in ["☀️", "👨‍👩‍👧"] {
+        let (_, written) = parse_json_object::<XlsxWriteArgs>(args(json!({
+            "document": "a.xlsx",
+            "sheet": "Feuille1",
+            "cell": "A1",
+            "value": emoji
+        })))
+        .expect("the shape is right")
+        .plan()
+        .expect("emoji joiners and variation selectors pass");
+        assert_eq!(
+            written.content,
+            CellContent::Value(CellValue::Text(emoji.to_owned()))
+        );
+    }
 }

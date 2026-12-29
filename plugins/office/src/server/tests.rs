@@ -139,7 +139,7 @@ async fn xlsx_read_of_a_missing_sheet_is_a_tool_error() {
 }
 
 #[tokio::test]
-async fn xlsx_write_dispatches_a_value_and_a_formula() {
+async fn xlsx_write_and_write_formula_dispatch_a_value_and_a_formula() {
     let (excel, writes) = FakeExcel::new();
     let server = OfficeServer::new(FakeWord::empty(), FakePowerPoint::empty(), excel);
     server
@@ -160,7 +160,7 @@ async fn xlsx_write_dispatches_a_value_and_a_formula() {
     server
         .dispatch(
             request(
-                "xlsx.write",
+                "xlsx.write_formula",
                 Some(json!({
                     "document": "Budget.xlsx",
                     "sheet": "Feuille1",
@@ -179,9 +179,26 @@ async fn xlsx_write_dispatches_a_value_and_a_formula() {
 }
 
 #[tokio::test]
-async fn xlsx_write_refuses_a_value_and_a_formula_together() {
+async fn xlsx_write_refuses_a_formula_field_and_a_leading_equals() {
     let (excel, writes) = FakeExcel::new();
     let server = OfficeServer::new(FakeWord::empty(), FakePowerPoint::empty(), excel);
+    let error = server
+        .dispatch(
+            request(
+                "xlsx.write",
+                Some(json!({
+                    "document": "Budget.xlsx",
+                    "sheet": "Feuille1",
+                    "cell": "B2",
+                    "formula": "=1+1"
+                })),
+            ),
+            CancellationToken::new(),
+        )
+        .await
+        .expect_err("formula is no longer a field of xlsx.write");
+    assert!(error.message.contains("unknown field"), "{error:?}");
+
     let response = server
         .dispatch(
             request(
@@ -190,8 +207,7 @@ async fn xlsx_write_refuses_a_value_and_a_formula_together() {
                     "document": "Budget.xlsx",
                     "sheet": "Feuille1",
                     "cell": "B2",
-                    "value": "1",
-                    "formula": "=1+1"
+                    "value": "=1+1"
                 })),
             ),
             CancellationToken::new(),
@@ -200,7 +216,10 @@ async fn xlsx_write_refuses_a_value_and_a_formula_together() {
         .expect("the refusal is a tool result");
     let result = complete(response);
     assert_eq!(result.is_error, Some(true));
-    assert!(text_of(&result).contains("not both"), "{result:?}");
+    assert!(
+        text_of(&result).contains("xlsx.write_formula"),
+        "{result:?}"
+    );
     assert!(writes.lock().is_empty());
 }
 
@@ -342,8 +361,10 @@ fn the_tools_are_those_the_manifest_declares() {
             "pptx.edit",
             "xlsx.read",
             "xlsx.write",
+            "xlsx.write_formula",
             "xlsx.read_file",
             "xlsx.write_file",
+            "xlsx.write_formula_file",
             "pptx.read_file",
             "pptx.edit_file",
         ]
@@ -353,11 +374,17 @@ fn the_tools_are_those_the_manifest_declares() {
         tools[6].input_schema["properties"]["shape"]["minimum"],
         json!(1)
     );
-    assert_eq!(
-        tools[8].input_schema["required"],
-        json!(["document", "sheet", "cell"])
-    );
-    assert_eq!(tools[8].input_schema["additionalProperties"], json!(false));
+    for (index, target, field, forbidden) in [
+        (8, "document", "value", "formula"),
+        (9, "document", "formula", "value"),
+        (11, "path", "value", "formula"),
+        (12, "path", "formula", "value"),
+    ] {
+        let schema = &tools[index].input_schema;
+        assert_eq!(schema["required"], json!([target, "sheet", "cell", field]));
+        assert!(schema["properties"].get(forbidden).is_none());
+        assert_eq!(schema["additionalProperties"], json!(false));
+    }
     assert_eq!(
         tools[5].input_schema["properties"]["slide"]["minimum"],
         json!(1)

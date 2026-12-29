@@ -215,16 +215,23 @@ pub(super) fn assess(
     if filled {
         call.label = Some(content::label());
     }
-    // A protected folder, a sensitive setting or a folder deleted with its
-    // content is asked whatever a rule allows.
-    let reason = if in_protected {
+    let confirm = confirm_reason(&call, policy);
+    // A protected folder, a sensitive setting, a folder deleted with its
+    // content or a one-shot off-computer action is asked whatever a rule
+    // allows. Keeping a one-shot off-computer reason (such as `WriteFormula`)
+    // over `ProtectedFolder` preserves `stays_on_the_computer() == false` so
+    // a spoken « oui » stays refused after untrusted text (ADR-0106).
+    let remote = confirm.is_some_and(|r| r.this_time_only() && !r.stays_on_the_computer());
+    let reason = if remote {
+        confirm
+    } else if in_protected {
         Some(PermissionReason::ProtectedFolder)
     } else if sensitive {
         Some(PermissionReason::SensitiveSetting)
     } else if filled {
         Some(PermissionReason::DeleteFolder)
     } else {
-        confirm_reason(&call, policy)
+        confirm
     };
     // The tool's permission (ADR-0084): « Demander » set by the user asks,
     // « Toujours » runs, and with neither
