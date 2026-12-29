@@ -7,6 +7,9 @@
 use std::fs;
 use std::path::{Component, Path, PathBuf};
 
+mod en;
+mod fr;
+
 /// The user's usual folders, as the system gives them: on Windows the
 /// Known Folders API, which follows a folder moved into `OneDrive`; on Linux
 /// the XDG user folders, in the user's language (`~/Bureau`).
@@ -36,34 +39,33 @@ impl KnownFolders {
     }
 
     /// The folder `name` means, case and accents ignored, with or without a
-    /// leading French or English article (« mon », « ma », « mes », « le »,
-    /// « la », « les », « my », « the »).
+    /// leading article: `~`, or a name of a usual folder in any language.
     fn named(&self, name: &str) -> Option<&Path> {
         let lowered = fold(name);
         let bare = strip_article(&lowered);
-        let folder = match bare {
-            "~" | "home" | "home folder" | "dossier personnel" | "personnel" => &self.home,
-            "bureau" | "desktop" => &self.desktop,
-            "documents" | "document" => &self.documents,
-            "telechargements" | "telechargement" | "downloads" | "download" => &self.downloads,
-            "images" | "image" | "photos" | "pictures" => &self.pictures,
-            "musique" | "musiques" | "music" => &self.music,
-            "videos" | "video" => &self.videos,
-            _ => return None,
-        };
-        folder.as_deref()
+        if bare == "~" {
+            return self.home.as_deref();
+        }
+        [
+            (&self.home, [fr::HOME, en::HOME]),
+            (&self.desktop, [fr::DESKTOP, en::DESKTOP]),
+            (&self.documents, [fr::DOCUMENTS, en::DOCUMENTS]),
+            (&self.downloads, [fr::DOWNLOADS, en::DOWNLOADS]),
+            (&self.pictures, [fr::PICTURES, en::PICTURES]),
+            (&self.music, [fr::MUSIC, en::MUSIC]),
+            (&self.videos, [fr::VIDEOS, en::VIDEOS]),
+        ]
+        .into_iter()
+        .find(|(_, names)| names.iter().any(|language| language.contains(&bare)))
+        .and_then(|(folder, _)| folder.as_deref())
     }
 }
 
-/// Leading French and English articles stripped before matching a usual
-/// folder or USB key name.
-const LEADING_ARTICLES: [&str; 8] = ["mon ", "ma ", "mes ", "le ", "la ", "les ", "my ", "the "];
-
-/// `name` with one leading article from [`LEADING_ARTICLES`] stripped if
-/// present.
+/// `name` with one leading article stripped if present.
 fn strip_article(name: &str) -> &str {
-    LEADING_ARTICLES
+    fr::ARTICLES
         .iter()
+        .chain(en::ARTICLES)
         .find_map(|article| name.strip_prefix(*article))
         .unwrap_or(name)
 }
@@ -124,10 +126,11 @@ pub(crate) fn usb_key(
     let (head, rest) = text.split_once(['/', '\\']).unwrap_or((text, ""));
     let lowered = fold(head);
     let bare = strip_article(&lowered);
-    if !matches!(
-        bare,
-        "cle usb" | "cle" | "usb" | "cles usb" | "usb key" | "usb drive" | "usb stick"
-    ) {
+    if !fr::USB_KEY
+        .iter()
+        .chain(en::USB_KEY)
+        .any(|key| *key == bare)
+    {
         return None;
     }
     let drives = drives();

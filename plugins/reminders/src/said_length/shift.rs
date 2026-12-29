@@ -11,7 +11,53 @@ use super::replace::{Amount, amounts, new_length_of};
 use super::resize::{
     SETTING, cancels, is_resizing, is_whole, lengthens, only_adds_or_removes, takes_off,
 };
-use super::vocabulary::TIMERS;
+use super::vocabulary::{NEGATIONS, OF_LINKS, REACHES, TIMERS};
+use super::{en, fr};
+use crate::heard::heard;
+
+/// A word understood only beside another, what may stand before it, and after.
+type Bound = (
+    &'static str,
+    &'static [&'static str],
+    &'static [&'static str],
+);
+
+heard! {
+    /// What stands for a timer: « celui de dix minutes ».
+    STANDING_FOR: &'static str;
+    /// « De », between a timer and the length that names it.
+    OF_NAMED: &'static str;
+    /// The names of a reminder.
+    REMINDERS: &'static str;
+    /// The other names of a reminder that rings.
+    WAKE_UPS: &'static str;
+    /// How a verb ends that tells what was done: « rajouté ».
+    DONE_ENDINGS: &'static str;
+    /// What makes a verb the act of something else: « le four rajoute ».
+    SUBJECTS: &'static str;
+    /// What follows a verb that adds to a timer: « ajoute au minuteur ».
+    TOWARDS: &'static str;
+    /// What tells of a delay and asks for none: « retard de 5 minutes ».
+    LATE: &'static str;
+    /// How a verb starts whose amount is not said: « double ».
+    DOUBLING: &'static str;
+    /// Verbs that take time off, or add what follows: "take five more".
+    EITHER_TAKING: &'static str;
+    /// How such a verb starts: « avance-le de cinq minutes plus tard ».
+    EITHER_TAKING_STARTS: &'static str;
+    /// The word before an amount: « prolonge d'une heure ».
+    AMOUNT_LINKS: &'static str;
+    /// « De », right before an amount.
+    OF: &'static str;
+    /// Articles before that « de »: « le de ».
+    OF_ARTICLES: &'static str;
+    /// Words understood only beside another: itself, what may stand before it, and after.
+    BOUND: Bound;
+    /// What tells what a length is for, once the length is said.
+    AFTER_THE_LENGTH: &'static str;
+    /// Articles before the name of a reminder.
+    DEFINITE_ARTICLES: &'static str;
+}
 
 /// Time added to a timer, or taken off.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -25,7 +71,11 @@ pub(crate) struct Shift {
 /// Written as the user would say it, for [`shift`] to read again.
 impl fmt::Display for Shift {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let verb = if self.less { "enlève" } else { "rajoute" };
+        let verb = if self.less {
+            fr::REMOVE_VERB
+        } else {
+            fr::ADD_VERB
+        };
         write!(f, "{verb} {}", in_words(self.length))
     }
 }
@@ -35,131 +85,44 @@ impl fmt::Display for Shift {
 pub(crate) fn in_words(length: Duration) -> String {
     let seconds = length.as_secs();
     if seconds == 60 {
-        return "1 minute".to_owned();
+        return format!("1 {}", fr::ONE_MINUTE);
     }
     if seconds.is_multiple_of(60) {
-        format!("{} minutes", seconds / 60)
+        format!("{} {}", seconds / 60, fr::MINUTES)
     } else {
-        format!("{seconds} secondes")
+        format!("{seconds} {}", fr::SECONDS)
     }
 }
 
-/// Words that may stand beside the length and the word that adds it, besides
-/// the neutral ones, and leave them as they are.
-const BESIDE: &[&str] = &[
-    "encore", "again", "lui", "le", "la", "les", "l", "it", "them", "environ", "about", "aussi",
-    "back", "ce", "the", "this", "au", "aux", "à", "to", "de", "des", "d", "of", "by", "on", "du",
-    "t", "please", "réveil", "can", "could", "you", "pourrais", "non", "no", "celui", "besoin",
-    "donne", "laisse", "laisser", "cuire", "hey", "hé", "from",
-];
+heard! {
+    /// Words that may stand beside the length and the word that adds it, besides
+    /// the neutral ones, and leave them as they are.
+    BESIDE: &'static str;
 
-/// Words between two lengths that make them a range, or the second one a goal:
-/// « de cinq à dix minutes ».
-const JOINING: &[&str] = &["à", "to", "ou", "or", "voire", "et", "and"];
+    /// Words between two lengths that make them a range, or the second one a goal:
+    /// « de cinq à dix minutes ».
+    JOINING: &'static str;
 
-/// Articles right before the length that names a timer: « le dix minutes ».
-const LEADING: &[&str] = &["le", "la", "the", "celui"];
+    /// Articles right before the length that names a timer: « le dix minutes ».
+    LEADING: &'static str;
 
-/// Neutral words that tell what was done, or stand for another reminder.
-const TELLING: &[&str] = &[
-    "ai", "a", "c", "dit", "autre", "another", "other", "quoi", "suffit", "suffira", "ira", "sera",
-    "serait", "montre", "fois",
-];
+    /// Neutral words that tell what was done, or stand for another reminder.
+    TELLING: &'static str;
 
-/// Words that announce the name of a reminder: « le minuteur des pâtes ».
-const NAMING: &[&str] = &[
-    "de", "du", "des", "d", "pour", "for", "aux", "au", "à", "of", "to",
-];
+    /// Words that announce the name of a reminder: « le minuteur des pâtes ».
+    NAMING: &'static str;
 
-/// Words that are no name there: a day, an hour, or what else is changed.
-const NO_NAMES: &[&str] = &[
-    "demain",
-    "hier",
-    "aujourd",
-    "lundi",
-    "mardi",
-    "mercredi",
-    "jeudi",
-    "vendredi",
-    "samedi",
-    "dimanche",
-    "semaine",
-    "semaines",
-    "mois",
-    "jour",
-    "jours",
-    "ans",
-    "midi",
-    "minuit",
-    "matin",
-    "soir",
-    "soirée",
-    "nuit",
-    "tomorrow",
-    "today",
-    "tonight",
-    "monday",
-    "tuesday",
-    "wednesday",
-    "thursday",
-    "friday",
-    "saturday",
-    "sunday",
-    "week",
-    "month",
-    "day",
-    "noon",
-    "midnight",
-    "morning",
-    "evening",
-    "night",
-    "texte",
-    "text",
-    "nom",
-    "name",
-    "titre",
-    "title",
-    "note",
-    "message",
-    "liste",
-    "list",
-    "trop",
-    "pas",
-    "plus",
-    "moins",
-    "more",
-    "less",
-    "tard",
-    "tôt",
-    "tot",
-    "avant",
-    "après",
-    "apres",
-    "avance",
-    "arrière",
-    "retard",
-    "nouveau",
-    "chaque",
-    "tous",
-    "toutes",
-    "each",
-    "all",
-    "every",
-    "deux",
-    "both",
-];
+    /// Words that are no name there: a day, an hour, or what else is changed.
+    NO_NAMES: &'static str;
 
-/// Verbs that push a time either way: « décale-le cinq minutes plus tôt ».
-const EITHER_WAY: &[&str] = &["décal", "decal", "push", "bump"];
+    /// Verbs that push a time either way: « décale-le cinq minutes plus tôt ».
+    EITHER_WAY: &'static str;
 
-/// Words that may stand between a verb that adds or cancels and the length it
-/// takes: « enlève-moi cinq minutes ». « Enlève celui de dix minutes » names
-/// a timer.
-const DIRECT: &[&str] = &[
-    "moi", "me", "lui", "encore", "again", "juste", "just", "au", "aux", "moins", "les", "donc",
-    "environ", "about", "peu", "près", "aussi", "off", "stp", "s", "il", "te", "plaît", "plait",
-    "jarvis", "please", "à", "to", "du", "another",
-];
+    /// Words that may stand between a verb that adds or cancels and the length it
+    /// takes: « enlève-moi cinq minutes ». « Enlève celui de dix minutes » names
+    /// a timer.
+    DIRECT: &'static str;
+}
 
 /// How much `text` adds or takes off, or `None` when it does not, or when that
 /// may be read another way. Each of its words has to be understood: « tu as
@@ -175,8 +138,8 @@ pub(crate) fn shift(text: &str) -> Option<Shift> {
     let found = amounts(&words);
     // « Rajoute cinq minutes au minuteur de dix minutes »
     let names = |amount: &Amount<'_>| {
-        let timer = |word: &str| TIMERS.contains(&word) || word == "celui";
-        matches!(&words[..amount.start], [.., named, "de" | "d"] if timer(named))
+        let timer = |word: &str| TIMERS.contains(&word) || STANDING_FOR.contains(&word);
+        matches!(&words[..amount.start], [.., named, of] if timer(named) && OF_NAMED.contains(of))
             && found.len() > 1
             && !words
                 .get(amount.end)
@@ -188,9 +151,9 @@ pub(crate) fn shift(text: &str) -> Option<Shift> {
     };
     // « De cinq à dix minutes », « prolonge le dix minutes », "the ten minute timer"
     let before = words[..amount.start].last();
-    let of_a_timer = words.get(amount.end).is_some_and(|word| {
-        TIMERS.contains(word) || ["rappel", "reminder", "alarm", "alarme"].contains(word)
-    });
+    let of_a_timer = words
+        .get(amount.end)
+        .is_some_and(|word| TIMERS.contains(word) || REMINDERS.contains(word));
     if of_a_timer || before.is_some_and(|word| JOINING.contains(word) || LEADING.contains(word)) {
         return None;
     }
@@ -221,26 +184,18 @@ pub(crate) fn shift(text: &str) -> Option<Shift> {
 fn acts(words: &[&str], verb: usize, amount: &Amount<'_>) -> bool {
     let word = words[verb];
     // « C'est rajouté, cinq minutes »; alone, « rajouté » is « rajouter ».
-    let done = verb > 0
-        && ["é", "ée", "és", "ées"]
-            .iter()
-            .any(|end| word.ends_with(end));
+    let done = verb > 0 && DONE_ENDINGS.iter().any(|end| word.ends_with(end));
     // « Tu peux le prolonger » has no subject of its own.
-    let subject = verb > 1
-        && words[..verb - 1]
-            .iter()
-            .any(|word| ["le", "la", "les", "l", "ma", "mon", "the", "my"].contains(word));
+    let subject = verb > 1 && words[..verb - 1].iter().any(|word| SUBJECTS.contains(word));
     let between = words.get(verb + 1..amount.start).unwrap_or_default();
     // « Ajoute au minuteur cinq minutes »
-    let to_one = between
-        .first()
-        .is_some_and(|word| ["au", "aux", "à", "to"].contains(word));
+    let to_one = between.first().is_some_and(|word| TOWARDS.contains(word));
     let direct = !(only_adds_or_removes(word) || cancels(word))
         || to_one
         || between.iter().all(|word| DIRECT.contains(word));
     // « Prolonge celui de dix minutes » names it.
-    let direct = direct && !between.contains(&"celui");
-    word != "retard" && !done && !subject && direct
+    let direct = direct && !between.iter().any(|word| STANDING_FOR.contains(word));
+    !LATE.contains(&word) && !done && !subject && direct
 }
 
 /// Whether time is taken off, for what the verb and the words beside the
@@ -251,12 +206,19 @@ pub(super) fn direction(verb: Option<&str>, extra: Option<bool>) -> Option<bool>
     };
     let either = EITHER_WAY.iter().any(|start| verb.starts_with(start));
     // « Double le minuteur de dix minutes » names it.
-    if verb.starts_with("doubl") {
+    if DOUBLING.iter().any(|start| verb.starts_with(start)) {
         return None;
     }
     match (takes_off(verb), extra) {
         // "Take five more minutes", « avance-le de cinq minutes plus tard »
-        (true, Some(false)) if verb == "take" || verb.starts_with("avanc") => None,
+        (true, Some(false))
+            if EITHER_TAKING.contains(&verb)
+                || EITHER_TAKING_STARTS
+                    .iter()
+                    .any(|start| verb.starts_with(start)) =>
+        {
+            None
+        }
         // « Enlève encore cinq minutes de plus » still takes off.
         (true, _) => Some(true),
         (false, Some(true)) => either.then_some(true),
@@ -272,12 +234,15 @@ fn gives_an_amount(words: &[&str], verb: usize, amount: &Amount<'_>) -> bool {
     };
     let named = between
         .iter()
-        .any(|word| ["rappel", "reminder", "alarme", "alarm", "réveil"].contains(word));
+        .any(|word| REMINDERS.contains(word) || WAKE_UPS.contains(word));
     only_adds_or_removes(words[verb])
-        || matches!(between, [.., "d" | "by" | "back"])
+        || between
+            .last()
+            .is_some_and(|word| AMOUNT_LINKS.contains(word))
         || lengthens(words[verb]) && !named
-        || matches!(between, ["de"] | ["le" | "la", "de"])
-        || matches!(between, [.., timer, "de"] if TIMERS.contains(timer))
+        || matches!(between, [of] if OF.contains(of))
+        || matches!(between, [article, of] if OF_ARTICLES.contains(article) && OF.contains(of))
+        || matches!(between, [.., timer, of] if TIMERS.contains(timer) && OF.contains(of))
 }
 
 /// Whether each word of `words`, with nothing left of the lengths, leaves the
@@ -285,23 +250,26 @@ fn gives_an_amount(words: &[&str], verb: usize, amount: &Amount<'_>) -> bool {
 pub(super) fn are_understood(words: &[&str], verb: Option<usize>) -> bool {
     let before = |at: usize| if at > 0 { words[at - 1] } else { "" };
     let after = |at: usize| words.get(at + 1).copied().unwrap_or_default();
+    // « Au moins cinq minutes », « s'il te plaît », « il me faut », « j'ai
+    // besoin de », « est-ce que »
+    let beside = |at: usize| {
+        BOUND
+            .iter()
+            .find(|(word, ..)| *word == words[at])
+            .map(|(_, lead, next)| lead.contains(&before(at)) || next.contains(&after(at)))
+    };
     (0..words.len()).all(|at| match words[at] {
         "" => true,
-        // « Au moins cinq minutes », « s'il te plaît », « il me faut », « j'ai
-        // besoin de », « est-ce que »
-        "moins" => before(at) == "au",
-        "il" => before(at) == "s" || ["me", "faut"].contains(&after(at)),
-        "ai" => after(at) == "besoin",
-        "que" => before(at) == "ce",
-        "est" => after(at) == "ce",
         // « Rajoute cinq minutes... non »
-        "non" | "no" => !words[..at].contains(&""),
+        word if NEGATIONS.contains(&word) => !words[..at].contains(&""),
         // « Cinq minutes pour les pâtes », and not « pour une réunion de cinq
         // minutes », which are its own.
-        "pour" | "for" => words[..at].contains(&""),
-        _ if verb == Some(at) => true,
-        word if NO_NAMES.contains(&word) || TELLING.contains(&word) => false,
-        word => BESIDE.contains(&word) || is_neutral(word) || is_a_name(words, at),
+        word if AFTER_THE_LENGTH.contains(&word) => words[..at].contains(&""),
+        word => beside(at).unwrap_or_else(|| {
+            verb == Some(at)
+                || !(NO_NAMES.contains(&word) || TELLING.contains(&word))
+                    && (BESIDE.contains(&word) || is_neutral(word) || is_a_name(words, at))
+        }),
     })
 }
 
@@ -310,12 +278,12 @@ pub(super) fn are_understood(words: &[&str], verb: Option<usize>) -> bool {
 fn is_a_name(words: &[&str], at: usize) -> bool {
     let word = words[at];
     let mut before = at;
-    while before > 0 && ["le", "la", "les", "l", "the"].contains(&words[before - 1]) {
+    while before > 0 && DEFINITE_ARTICLES.contains(&words[before - 1]) {
         before -= 1;
     }
     let introduced = before > 1
         && NAMING.contains(&words[before - 1])
-        && !(words[before - 2].is_empty() && ["de", "d", "of"].contains(&words[before - 1]));
+        && !(words[before - 2].is_empty() && OF_LINKS.contains(&words[before - 1]));
     introduced
         && word.chars().all(char::is_alphabetic)
         && word.chars().count() > 2
@@ -350,7 +318,7 @@ pub(crate) fn whole_length(text: &str) -> Option<Duration> {
         let mut left = words.clone();
         left[only.start..only.end].fill("");
         let verb = words.iter().position(|word| is_resizing(word));
-        matches!(before, [.., "à" | "to"]) && are_understood(&left, verb)
+        before.last().is_some_and(|word| REACHES.contains(word)) && are_understood(&left, verb)
     };
     let understood = matches!(
         read(text, true),
@@ -359,12 +327,11 @@ pub(crate) fn whole_length(text: &str) -> Option<Duration> {
     only.length().filter(|_| set && understood)
 }
 
-/// Words beside a length that keep it from being the whole new one, or tell of
-/// more than one change.
-const NOT_WHOLE: &[&str] = &[
-    "encore", "again", "avant", "après", "apres", "before", "after", "et", "and", "si", "if",
-    "pas", "not", "trop", "arrête", "arrete", "stop", "pause", "montre",
-];
+heard! {
+    /// Words beside a length that keep it from being the whole new one, or tell of
+    /// more than one change.
+    NOT_WHOLE: &'static str;
+}
 
 #[cfg(test)]
 mod tests {

@@ -8,6 +8,19 @@ use super::scan::lengths;
 use super::sum::at_the_start;
 use super::vocabulary::{CORRECTING, TIMERS, is_a_number, is_a_unit};
 use super::words::words;
+use super::{en, fr};
+use crate::heard::heard;
+
+heard! {
+    /// The words that start what Jarvis did: "you set".
+    YOU: &'static str;
+    /// Words that tell or ask about a length, and change none.
+    TOLD: &'static str;
+    /// Words between what takes a length back and that length.
+    BEFORE_THE_OLD: &'static str;
+    /// Articles of a timer that is there: « le minuteur ».
+    DEFINITE_OR_MINE: &'static str;
+}
 
 /// A length or a number alone, among the words of a sentence.
 #[derive(Debug, Clone, Copy)]
@@ -53,58 +66,30 @@ impl Amount<'_> {
     }
 }
 
-/// Words between the old length and the new one, when a word changes it:
-/// « change dix minutes en vingt ».
-const LINKS: &[&str] = &["en", "par", "into", "with"];
+heard! {
+    /// Words between the old length and the new one, when a word changes it:
+    /// « change dix minutes en vingt ».
+    LINKS: &'static str;
 
-/// Others, which may tell what the timer is for: they need a unit after them.
-const UNIT_LINKS: &[&str] = &["sur", "pour", "for"];
+    /// Others, which may tell what the timer is for: they need a unit after them.
+    UNIT_LINKS: &'static str;
 
-/// Words between the two that are also those of a range, « 5 à 10 minutes ».
-const ENDS: &[&str] = &["à", "to"];
+    /// Words between the two that are also those of a range, « 5 à 10 minutes ».
+    ENDS: &'static str;
 
-/// How a word that changes a length into another starts. « Prolonge de 5 à 10
-/// minutes » is a range.
-const CHANGING: &[&str] = &[
-    "pass",
-    "transform",
-    "règl",
-    "regl",
-    "chang",
-    "rempla",
-    "modifi",
-    "réduis",
-    "reduis",
-    "augment",
-    "switch",
-    "replac",
-    "reduc",
-    "increas",
-    "raccourc",
-    "diminu",
-    "baiss",
-    "decreas",
-    "shorten",
-];
+    /// How a word that changes a length into another starts. « Prolonge de 5 à 10
+    /// minutes » is a range.
+    CHANGING: &'static str;
 
-/// Those of [`CHANGING`] that only shorten.
-const SHORTENING: &[&str] = &[
-    "réduis", "reduis", "reduc", "raccourc", "diminu", "baiss", "decreas", "shorten",
-];
+    /// Those of [`CHANGING`] that only shorten.
+    SHORTENING: &'static str;
 
-/// Words before the old length: « de dix à vingt », "from ten to twenty".
-const FROM: &[&str] = &["de", "d", "from"];
+    /// Words before the old length: « de dix à vingt », "from ten to twenty".
+    FROM: &'static str;
 
-/// Words that take a length back, right before it.
-const TAKEN_BACK: &[&[&str]] = &[
-    &["pas"],
-    &["not"],
-    &["au", "lieu"],
-    &["instead", "of"],
-    &["à", "la", "place"],
-    &["plutôt", "que"],
-    &["rather", "than"],
-];
+    /// Words that take a length back, right before it.
+    TAKEN_BACK: &'static [&'static str];
+}
 
 /// Every length and number alone of `words`.
 pub(super) fn amounts<'a>(words: &[&'a str]) -> Vec<Amount<'a>> {
@@ -173,7 +158,7 @@ pub(super) fn new_length_of(words: &[&str]) -> Option<Duration> {
     }
     let (from, to) = (old.seconds(new)?, new.seconds(old)?);
     // « Réduis de 5 à 10 minutes » is a range.
-    let shortens = holds(words, SHORTENING);
+    let shortens = holds(words, &SHORTENING);
     (!shortens || to < from).then(|| Duration::from_secs(to))
 }
 
@@ -186,17 +171,15 @@ fn holds(words: &[&str], starts: &[&str]) -> bool {
 
 /// Whether the words `before` a length tell what Jarvis did, and ask nothing.
 fn tells(before: &[&str]) -> bool {
-    before.first() == Some(&"you")
-        || before
-            .iter()
-            .any(|word| ["as", "est", "était", "why", "pourquoi", "is", "was"].contains(word))
+    before.first().is_some_and(|word| YOU.contains(word))
+        || before.iter().any(|word| TOLD.contains(word))
 }
 
 /// Whether the words `before` a length take it back: « pas dix minutes ».
 fn is_taken_back(before: &[&str]) -> bool {
     let end = before
         .iter()
-        .rposition(|word| !["de", "d", "des", "les", "the"].contains(word))
+        .rposition(|word| !BEFORE_THE_OLD.contains(word))
         .map_or(0, |last| last + 1);
     TAKEN_BACK
         .iter()
@@ -216,13 +199,13 @@ fn is_replaced(words: &[&str], old: &Amount<'_>, new: &Amount<'_>) -> bool {
         return false;
     };
     let before = &words[..old.start];
-    let changing = holds(before, CHANGING);
+    let changing = holds(before, &CHANGING);
     // « Mets le minuteur de dix minutes à vingt », and not « mets un minuteur
     // de dix à vingt minutes ».
     let known = !before.iter().any(|word| is_resizing(word))
-        && before.windows(2).any(|pair| {
-            ["le", "la", "mon", "the", "my"].contains(&pair[0]) && TIMERS.contains(&pair[1])
-        });
+        && before
+            .windows(2)
+            .any(|pair| DEFINITE_OR_MINE.contains(&pair[0]) && TIMERS.contains(&pair[1]));
     let from = before.last().is_some_and(|word| FROM.contains(word));
     let named = between.first().is_some_and(|word| TIMERS.contains(word));
     (LINKS.contains(link) || UNIT_LINKS.contains(link) && new.unit.is_some()) && changing

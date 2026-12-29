@@ -3,48 +3,51 @@
 
 use super::neutral::is_neutral;
 use super::vocabulary::TIMERS;
+use super::{en, fr};
+use crate::heard::heard;
 
-/// How a word that adds time starts, whatever its ending.
-const ADDING: &[&str] = &["ajout", "rajout", "adding"];
+heard! {
+    /// How a word that adds time starts, whatever its ending.
+    ADDING: &'static str;
 
-/// How a word that takes time off, or cancels the timer itself, starts.
-const REMOVING: &[&str] = &["enlev", "enlèv", "retir", "remov", "supprim"];
+    /// How a word that takes time off, or cancels the timer itself, starts.
+    REMOVING: &'static str;
 
-/// How another word that makes a timer longer or shorter starts.
-const RESIZING: &[&str] = &[
-    "prolong", "rallong", "ralong", "allong", "along", "augment", "décal", "decal", "repouss",
-    "recul", "avanc", "retard", "réduis", "reduis", "réduit", "reduit", "réduir", "reduir",
-    "raccourc", "racourc", "diminu", "baiss", "doubl", "étend", "etend", "écourt", "ecourt",
-    "extend", "increas", "lengthen", "shorten", "reduc", "postpon", "reporte", "decreas",
-    "subtract",
-];
+    /// How another word that makes a timer longer or shorter starts.
+    RESIZING: &'static str;
 
-/// Whole words that do so.
-const RESIZERS: &[&str] = &[
-    "add", "delay", "longer", "shorter", "coupe", "manque", "pousse", "pousser", "monte", "vire",
-    "cut", "drop", "bump", "lower", "push", "take", "ôte",
-];
+    /// Whole words that do so.
+    RESIZERS: &'static str;
 
-/// Words right before a whole new length: « à dix minutes », « dans dix
-/// minutes ».
-const REACHING: &[&str] = &["à", "to", "dans", "in", "into"];
+    /// Words right before a whole new length: « à dix minutes », « dans dix
+    /// minutes ».
+    REACHING: &'static str;
 
-/// Words that set a timer, and so give its whole length.
-pub(super) const SETTING: &[&str] = &[
-    "mets", "met", "mettre", "mettez", "remets", "remet", "passe", "passer", "règle", "regle",
-    "set", "make", "change", "lance", "relance", "reset", "put",
-];
+    /// Words that set a timer, and so give its whole length.
+    pub(super) SETTING: &'static str;
 
-/// Words that tie a length to what comes before it: « prolonge de dix ».
-pub(super) const TYING: &[&str] = &["de", "d", "of", "by", "du"];
+    /// Words that tie a length to what comes before it: « prolonge de dix ».
+    pub(super) TYING: &'static str;
 
-/// Words between « ajoute » and « minuteur » when the timer is there already.
-const EXISTING: &[&str] = &["au", "à", "to", "sur", "on", "le", "the", "mon", "my"];
+    /// Words between « ajoute » and « minuteur » when the timer is there already.
+    EXISTING: &'static str;
+}
+
+heard! {
+    /// The whole verb that adds one more.
+    ADD: &'static str;
+    /// Articles of a timer cancelled: « enlève le minuteur ».
+    CANCELLED_ARTICLES: &'static str;
+    /// What stands before a verb that tells what was done: « j'ai rajouté ».
+    HAVING: &'static str;
+    /// Verbs that may cancel a timer: « coupe le minuteur ».
+    CANCELLING: &'static str;
+}
 
 /// Whether `word` makes a timer longer or shorter.
 pub(super) fn is_resizing(word: &str) -> bool {
     RESIZERS.contains(&word)
-        || [ADDING, REMOVING, RESIZING]
+        || [&ADDING, &REMOVING, &RESIZING]
             .iter()
             .any(|starts| starts.iter().any(|start| word.starts_with(start)))
 }
@@ -56,41 +59,41 @@ pub(super) fn resizes(words: &[&str]) -> bool {
     words.iter().enumerate().any(|(at, word)| {
         let starts = |starts: &[&str]| starts.iter().any(|start| word.starts_with(start));
         let after = &words[at + 1..];
-        let adds = *word == "add" || starts(ADDING);
+        let adds = ADD.contains(word) || starts(&ADDING);
         let one_more = adds
             && after
                 .iter()
                 .position(|word| TIMERS.contains(word))
                 .is_some_and(|timer| !after[..timer].iter().any(|word| EXISTING.contains(word)));
-        let cancels = starts(REMOVING)
+        let cancels = starts(&REMOVING)
             && matches!(after, [article, timer, ..]
-                if ["le", "la", "mon", "ce", "the", "my"].contains(article)
+                if CANCELLED_ARTICLES.contains(article)
                     && TIMERS.contains(timer));
-        let told = at > 0 && ["ai", "have", "ve"].contains(&words[at - 1]);
+        let told = at > 0 && HAVING.contains(&words[at - 1]);
         is_resizing(word) && !one_more && !cancels && !told
     })
 }
 
-/// How a word that takes time off, beside those of [`REMOVING`], starts.
-const TAKING_OFF: &[&str] = &[
-    "réduis", "reduis", "réduit", "reduit", "réduir", "reduir", "raccourc", "racourc", "diminu",
-    "baiss", "écourt", "ecourt", "avanc", "shorten", "reduc", "decreas", "subtract", "shorter",
-    "coupe", "vire", "cut", "drop", "lower", "take", "ôte",
-];
+heard! {
+    /// How a word that takes time off, beside those of [`REMOVING`], starts.
+    TAKING_OFF: &'static str;
+}
 
 /// Whether `verb`, which makes a timer longer or shorter, takes time off.
 pub(super) fn takes_off(verb: &str) -> bool {
-    [REMOVING, TAKING_OFF]
+    [&REMOVING, &TAKING_OFF]
         .iter()
         .any(|starts| starts.iter().any(|start| verb.starts_with(start)))
 }
 
-/// How a word that changes a length, and no hour, starts.
-const LENGTHENING: &[&str] = &["prolong", "rallong", "ralong", "allong"];
+heard! {
+    /// How a word that changes a length, and no hour, starts.
+    LENGTHENING: &'static str;
+}
 
 /// Whether `verb` may cancel the timer named after it: « coupe le minuteur ».
 pub(super) fn cancels(verb: &str) -> bool {
-    ["coupe", "vire", "cut", "drop"].contains(&verb)
+    CANCELLING.contains(&verb)
 }
 
 /// Whether `verb` makes a timer longer, and moves nothing to an hour.
@@ -101,8 +104,8 @@ pub(super) fn lengthens(verb: &str) -> bool {
 /// Whether what follows `verb` is an amount, never an hour of the clock:
 /// « rajoute deux heures », and not « décale-le, neuf heures ».
 pub(super) fn only_adds_or_removes(verb: &str) -> bool {
-    verb == "add"
-        || [ADDING, REMOVING]
+    ADD.contains(&verb)
+        || [&ADDING, &REMOVING]
             .iter()
             .any(|starts| starts.iter().any(|start| verb.starts_with(start)))
 }

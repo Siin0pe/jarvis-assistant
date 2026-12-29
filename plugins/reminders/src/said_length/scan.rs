@@ -8,13 +8,22 @@ use super::context::{after_from_now, is_a_part, is_changed, is_in_a_range, is_re
 use super::sum::{Sum, at_the_start};
 use super::unit::{Unit, digits};
 use super::vocabulary::{
-    BEFORE_TIMER, CLOCK, FROM_AN_EVENT, FROM_NOW, LEADS, MOMENTS, TIMERS, VAGUE, is_a_number,
-    is_a_unit,
+    AND, BEFORE_TIMER, CLOCK, FROM_AN_EVENT, FROM_NOW, LEADS, MOMENTS, PLURAL_UNITS, TIMERS, VAGUE,
+    is_a_number, is_a_unit,
 };
 use super::words::words;
+use super::{en, fr};
+use crate::heard::heard;
 
 /// How far « minuuutes » may be from the name of a unit.
 const UNREAD_MISTAKES: usize = 3;
+
+heard! {
+    /// What follows a length that says how often: « 5 minutes par jour ».
+    PER: &'static str;
+    /// What takes something from a length: « deux heures moins le quart ».
+    SUBTRACTING: &'static str;
+}
 
 /// The lengths a sentence holds.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -58,10 +67,9 @@ fn scan(words: &[&str]) -> Scan {
         if let Some(sum) = at_the_start(rest) {
             let after = &rest[sum.taken..];
             found.clock += usize::from(sum.of_the_clock);
-            let per = matches!(after, ["par" | "per", ..]);
+            let per = after.first().is_some_and(|word| PER.contains(word));
             found.surely_vague |= is_repeated(before) && !sum.of_the_clock;
-            let less =
-                |word: Option<&&str>| word.is_some_and(|word| ["moins", "minus"].contains(word));
+            let less = |word: Option<&&str>| word.is_some_and(|word| SUBTRACTING.contains(word));
             if per || is_changed(before) || is_in_a_range(before, rest, after) {
                 found.lengths.vague = true;
                 found.surely_vague |= !sum.of_the_clock || is_a_part(before);
@@ -97,9 +105,12 @@ fn scan(words: &[&str]) -> Scan {
 
 /// The length of the first number of « 5 et 10 minutes », two lengths.
 fn shared_unit(before: &[&str], rest: &[&str], sum: Sum) -> Option<Duration> {
-    let [.., number, "et" | "and"] = before else {
+    let [.., number, and] = before else {
         return None;
     };
+    if !AND.contains(and) {
+        return None;
+    }
     digits(number)?;
     let unit = rest.get(1).filter(|_| sum.taken == 2)?;
     let first = at_the_start(&[number, unit])?;
@@ -146,7 +157,7 @@ fn is_nearly_a_unit(words: &[&str], at: usize) -> bool {
     let word = words[at];
     words[..at].last().is_some_and(|before| is_a_number(before))
         && word.chars().count() >= 5
-        && ["minutes", "heures", "secondes"].iter().any(|unit| {
+        && PLURAL_UNITS.iter().any(|unit| {
             unit.chars().next() == word.chars().next()
                 && osa_distance(unit, word) <= UNREAD_MISTAKES
         })

@@ -193,8 +193,8 @@ pub(super) fn reaches(answer: &str) -> bool {
 /// Whether the hours of `said` are of the clock: no word makes them a delay,
 /// and they or the request follow « à », or the request gives no delay.
 fn is_clock(said: &str, turns: &[SaidTurn]) -> bool {
-    let delay = |text: &str| names(text, TIMERS) || follows(text, FROM_NOW, DAY_PARTS);
-    !follows(said, FROM_NOW, DAY_PARTS)
+    let delay = |text: &str| names(text, &TIMERS) || follows(text, &FROM_NOW, &DAY_PARTS);
+    !follows(said, &FROM_NOW, &DAY_PARTS)
         && (gives_an_hour(said)
             || request::says(turns, gives_an_hour, gives_an_hour)
             || !(delay(said) || request::says(turns, delay, delay)))
