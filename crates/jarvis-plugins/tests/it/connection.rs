@@ -23,6 +23,7 @@ mod agenda;
 mod approval;
 mod fake;
 mod microsoft;
+mod microsoft_calendar;
 mod object_lookup;
 mod translated;
 

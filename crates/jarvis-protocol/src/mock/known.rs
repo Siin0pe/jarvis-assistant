@@ -1,4 +1,4 @@
-//! Mock [`KnownServices`] for tests outside `jarvis-plugins`: the seven
+//! Mock [`KnownServices`] for tests outside `jarvis-plugins`: the eight
 //! catalogue entries and the official registry services the core's tests
 //! exercise. A test in `jarvis-plugins` checks that they stay in step with the
 //! adapter's.
@@ -20,7 +20,7 @@ struct ServerSpec {
     suggestion: Option<KnownSuggestion>,
 }
 
-const SERVERS: [ServerSpec; 7] = [
+const SERVERS: [ServerSpec; 8] = [
     ServerSpec {
         id: CatalogueId::GoogleCalendar,
         name: "Google Agenda",
@@ -135,6 +135,19 @@ const SERVERS: [ServerSpec; 7] = [
         changes: &[ConnectionChange::WriteDrafts, ConnectionChange::SendMail],
         suggestion: None,
     },
+    ServerSpec {
+        id: CatalogueId::OutlookCalendar,
+        name: "Agenda Outlook",
+        url: outlook::CALENDAR_URL,
+        before: None,
+        also: &["outlook-calendar", "calendrier-outlook"],
+        reads: &[ConnectionReading::Events],
+        changes: &[
+            ConnectionChange::CreateEvents,
+            ConnectionChange::UpdateEvents,
+        ],
+        suggestion: None,
+    },
 ];
 
 const OFFICIAL: [OfficialService; 4] = [
@@ -161,10 +174,9 @@ const OFFICIAL: [OfficialService; 4] = [
 ];
 
 fn server(spec: &ServerSpec) -> Option<KnownServer> {
-    let publisher = if spec.id == CatalogueId::Outlook {
-        "Microsoft"
-    } else {
-        "Google"
+    let publisher = match spec.id {
+        CatalogueId::Outlook | CatalogueId::OutlookCalendar => "Microsoft",
+        _ => "Google",
     };
     Some(KnownServer {
         entry: CatalogueEntry {

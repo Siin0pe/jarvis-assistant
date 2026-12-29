@@ -27,7 +27,7 @@ const PAGE_MESSAGES: u8 = 10;
 /// The most a sending waits for Microsoft: a tool's time (30 s, spec §6.2)
 /// less a margin, so that « may have been sent » arrives before the core gives
 /// up on the call, as the mail plugin does.
-const SEND_LIMIT: Duration = Duration::from_secs(27);
+pub(super) const SEND_LIMIT: Duration = Duration::from_secs(27);
 
 /// What the model reads of a mail that may have left.
 pub(super) const MAYBE_SENT: &str = "The e-mail may have been sent: Outlook did not confirm it. \
@@ -381,7 +381,7 @@ async fn send(graph: &Graph, mail: Mail) -> Result<String, Refusal> {
 /// Whether a failed sending surely sent nothing: no token was had, or Graph
 /// refused the request. A server's error or a lost answer may follow a mail
 /// that left.
-fn never_left(err: &GraphError) -> bool {
+pub(super) fn never_left(err: &GraphError) -> bool {
     match err {
         GraphError::Account(_) => true,
         GraphError::Status(status) => {

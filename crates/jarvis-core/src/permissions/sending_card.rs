@@ -7,7 +7,7 @@
 use std::borrow::Cow;
 
 use crate::messages;
-use jarvis_protocol::connection::gmail;
+use jarvis_protocol::connection::{gmail, outlook};
 use jarvis_protocol::{CONNECTION_OWNER_PREFIX, Lang, PermissionReason, PlannedCall, ToolCall};
 use serde_json::{Map, Value};
 
@@ -31,7 +31,7 @@ pub(super) fn word(calls: &mut [PlannedCall], said: &mut [String], lang: Lang) {
             ),
             // Its `to` may be a date, a folder or an account.
             Some(PermissionReason::OnlineIrreversible) if connected => {
-                Some(messages::use_tool_online(lang, &planned.call.tool))
+                Some(title(&planned.call, lang))
             }
             _ => None,
         };
@@ -48,6 +48,18 @@ pub(super) fn word(calls: &mut [PlannedCall], said: &mut [String], lang: Lang) {
         planned.call.summary = Some(title.clone());
         said.clone_from(&title);
         planned.summary = title;
+    }
+}
+
+/// What a call that cannot be taken back does, on one line.
+fn title(call: &ToolCall, lang: Lang) -> String {
+    let event = [outlook::CREATE_EVENT, outlook::UPDATE_EVENT].contains(&call.tool.as_str());
+    match &call.label {
+        // Jarvis's own tools (ADR-0189): their step is known, asked each time
+        // since Microsoft mails the guests. Only the catalogue gives them a
+        // label: another server's tool of the same name is not one.
+        Some(label) if event => label.get(lang).to_owned(),
+        _ => messages::use_tool_online(lang, &call.tool),
     }
 }
 
@@ -127,7 +139,7 @@ fn shown(value: &Value) -> String {
 
 #[cfg(test)]
 mod tests {
-    use jarvis_protocol::{AlwaysOffer, Decision, PluginId, ToolCallId};
+    use jarvis_protocol::{AlwaysOffer, Decision, PluginId, ToolCallId, ToolLabel};
     use serde_json::json;
 
     use super::*;
@@ -353,5 +365,19 @@ mod tests {
             json!({ "path": "notes.txt" }),
         );
         assert_eq!((call.value, said.as_str()), (None, "Utiliser un outil"));
+    }
+
+    #[test]
+    fn only_jarviss_outlook_event_is_titled_by_its_step() {
+        let (mut call, said) = worded(
+            outlook::CREATE_EVENT,
+            PermissionReason::OnlineIrreversible,
+            json!({}),
+        );
+        // Another server's tool, which has no label.
+        assert_eq!(said, "Utiliser « outlook_create_event » en ligne");
+
+        call.call.label = Some(ToolLabel::en_fr("Create an event", "Créer un événement"));
+        assert_eq!(title(&call.call, Lang::Fr), "Créer un événement");
     }
 }

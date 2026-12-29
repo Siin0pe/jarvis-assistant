@@ -28,10 +28,10 @@ use super::{FollowingBrowser, IdleBrowser, MemoryVault};
 
 /// What the fake saw of one request.
 #[derive(Debug, Clone)]
-struct Seen {
-    line: String,
-    head: String,
-    body: String,
+pub(super) struct Seen {
+    pub(super) line: String,
+    pub(super) head: String,
+    pub(super) body: String,
 }
 
 /// What the fake does wrong.
@@ -62,7 +62,7 @@ struct State {
     fault: Fault,
 }
 
-struct Fake {
+pub(super) struct Fake {
     base: String,
     state: Arc<Mutex<State>>,
     gate: Arc<Semaphore>,
@@ -71,7 +71,7 @@ struct Fake {
 }
 
 impl Fake {
-    async fn start() -> Self {
+    pub(super) async fn start() -> Self {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let base = format!("http://{}", listener.local_addr().unwrap());
         let fake = Self {
@@ -108,12 +108,16 @@ impl Fake {
         }
     }
 
-    fn connector(&self, vault: &Arc<MemoryVault>, browser: Arc<dyn Browser>) -> HttpConnector {
+    pub(super) fn connector(
+        &self,
+        vault: &Arc<MemoryVault>,
+        browser: Arc<dyn Browser>,
+    ) -> HttpConnector {
         HttpConnector::new(Arc::clone(vault) as Arc<dyn ConnectionVault>, browser)
             .with_microsoft(Some(self.client()))
     }
 
-    fn requests(&self, start: &str) -> Vec<Seen> {
+    pub(super) fn requests(&self, start: &str) -> Vec<Seen> {
         self.state
             .lock()
             .seen
@@ -245,11 +249,39 @@ fn answer(url: &Url, seen: &Seen, state: &mut State) -> (&'static str, String, S
                 "isRead": false,
             }],
         })),
+        "/v1.0/me/calendarView" => ok(json!({
+            "value": [{
+                "id": "AAMk=/../_ev1",
+                "subject": "Team sync",
+                "start": { "dateTime": "2026-12-30T09:00:00", "timeZone": "UTC" },
+                "end": { "dateTime": "2026-12-30T10:00:00", "timeZone": "UTC" },
+                "isAllDay": false,
+                "location": { "displayName": "Room A" },
+                "organizer": { "emailAddress": { "name": "Alex", "address": "alex@example.com" } },
+                "attendees": [{ "emailAddress": { "name": "Sam", "address": "sam@example.com" } }],
+                "isCancelled": false,
+                "bodyPreview": "Agenda items",
+            }],
+        })),
+        "/v1.0/me/events" if seen.line.starts_with("POST") => {
+            let body = json!({ "id": "AAMk=/../_new1" }).to_string();
+            ("201 Created", String::new(), body)
+        }
+        path if path.starts_with("/v1.0/me/events/") && seen.line.starts_with("PATCH") => {
+            ok(json!({}))
+        }
+        path if path.starts_with("/v1.0/me/events/") => ok(json!({
+            "subject": "Team sync",
+            "start": { "dateTime": "2026-12-30T09:00:00", "timeZone": "UTC" },
+            "end": { "dateTime": "2026-12-30T10:00:00", "timeZone": "UTC" },
+            "location": { "displayName": "Room A" },
+            "body": { "content": "Bring the quarterly notes" },
+        })),
         _ => ok(json!({ "subject": "Invoice", "body": { "content": "The whole text" } })),
     }
 }
 
-fn mailbox() -> Connection {
+pub(super) fn mailbox() -> Connection {
     Connection::Online {
         id: ConnectionId::new("outlook-1"),
         name: ConnectionText::new("Outlook").unwrap(),
@@ -271,7 +303,7 @@ async fn signed_in(fake: &Fake) -> Arc<MemoryVault> {
     vault
 }
 
-async fn call(session: &dyn McpSession, tool: &str, arguments: Value) -> ToolResult {
+pub(super) async fn call(session: &dyn McpSession, tool: &str, arguments: Value) -> ToolResult {
     call_with(session, tool, arguments, CancellationToken::new()).await
 }
 
@@ -295,7 +327,7 @@ async fn call_with(
         .await
 }
 
-fn text(result: &ToolResult) -> &str {
+pub(super) fn text(result: &ToolResult) -> &str {
     match result.content.as_slice() {
         [ToolContent::Text { text }] => text,
         other => panic!("not one text: {other:?}"),
@@ -716,12 +748,20 @@ async fn a_build_without_the_client_does_not_offer_outlook() {
 async fn how_outlook_signs_in_is_known_without_asking() {
     let fake = Fake::start().await;
     let connector = fake.connector(&Arc::default(), Arc::new(IdleBrowser));
-    let url = ConnectionUrl::parse(outlook::MAILBOX_URL).unwrap();
-    assert!(connector.can_sign_in(&url));
-    let metadata = connector.inspect(&url).await.unwrap();
-    assert_eq!(
-        metadata.authorization.map(|sign_in| sign_in.registration),
-        Some(ClientRegistration::Registered)
-    );
+    for (address, expected_scope) in [
+        (outlook::MAILBOX_URL, "Mail.ReadWrite"),
+        (outlook::CALENDAR_URL, "Calendars.ReadWrite"),
+    ] {
+        let url = ConnectionUrl::parse(address).unwrap();
+        assert!(connector.can_sign_in(&url), "{address}");
+        let metadata = connector.inspect(&url).await.unwrap();
+        let auth = metadata.authorization.expect("authorization metadata");
+        assert_eq!(auth.registration, ClientRegistration::Registered);
+        assert!(
+            auth.scopes.iter().any(|scope| scope == expected_scope),
+            "{:?}",
+            auth.scopes
+        );
+    }
     assert!(fake.state.lock().seen.is_empty());
 }

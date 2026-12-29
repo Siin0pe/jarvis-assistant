@@ -2,18 +2,22 @@
 //! no MCP server behind it (ADR-0189).
 
 use async_trait::async_trait;
-use jarvis_protocol::connection::outlook::SEND_MESSAGE;
+use jarvis_protocol::connection::outlook::{CREATE_EVENT, SEND_MESSAGE, UPDATE_EVENT};
 use jarvis_protocol::{
     AccountAddress, Lang, McpSession, ProcessExit, ToolCall, ToolContent, ToolOutcome, ToolResult,
     ToolSpec, TurnId,
 };
+use jiff::tz::TimeZone;
 use tokio_util::sync::CancellationToken;
 
 use super::aliases::Aliases;
+use super::calendar;
 use super::graph::Graph;
+use super::service::Service;
 use super::tools;
 
 pub(super) struct OutlookSession {
+    service: Service,
     tools: Vec<ToolSpec>,
     account: Option<AccountAddress>,
     graph: Graph,
@@ -22,12 +26,17 @@ pub(super) struct OutlookSession {
 }
 
 impl OutlookSession {
-    pub(super) fn new(graph: Graph, account: Option<AccountAddress>) -> Self {
+    pub(super) fn new(service: Service, graph: Graph, account: Option<AccountAddress>) -> Self {
+        let tools = match service {
+            Service::Mailbox => tools::specs(),
+            Service::Calendar => calendar::specs(),
+        };
         Self {
-            tools: tools::specs(),
+            service,
+            tools,
             account,
             graph,
-            aliases: Aliases::default(),
+            aliases: Aliases::new(service.id_prefix()),
             stop: CancellationToken::new(),
         }
     }
@@ -55,24 +64,42 @@ impl McpSession for OutlookSession {
         } else if self.stop.is_cancelled() {
             Err("Outlook is disconnected.".to_owned())
         } else {
-            // A sending cut short may already have left.
-            let cut = |why: &str| {
-                if call.tool == SEND_MESSAGE {
-                    format!("{why} {}", tools::MAYBE_SENT)
-                } else {
-                    why.to_owned()
+            // A sending or a change cut short may already have been made.
+            let cut = |why: &str| match call.tool.as_str() {
+                SEND_MESSAGE => format!("{why} {}", tools::MAYBE_SENT),
+                CREATE_EVENT | UPDATE_EVENT => format!("{why} {}", calendar::MAYBE_CHANGED),
+                _ => why.to_owned(),
+            };
+            let run = async {
+                match self.service {
+                    Service::Mailbox => {
+                        tools::run(&self.graph, &self.aliases, &call.tool, &call.arguments)
+                            .await
+                            .map(calendar::Done::from)
+                    }
+                    Service::Calendar => {
+                        let zone = TimeZone::system();
+                        calendar::run(
+                            &self.graph,
+                            &self.aliases,
+                            &zone,
+                            &call.tool,
+                            &call.arguments,
+                        )
+                        .await
+                    }
                 }
             };
             tokio::select! {
                 biased;
                 () = cancel.cancelled() => Err(cut("The call was cancelled.")),
                 () = self.stop.cancelled() => Err(cut("Outlook is disconnected.")),
-                done = tools::run(&self.graph, &self.aliases, &call.tool, &call.arguments) => done,
+                done = run => done,
             }
         };
-        let (text, outcome) = match done {
-            Ok(text) => (text, ToolOutcome::Done),
-            Err(reason) => (reason, ToolOutcome::Failed),
+        let (text, outcome, names) = match done {
+            Ok(done) => (done.text, ToolOutcome::Done, done.names),
+            Err(reason) => (reason, ToolOutcome::Failed, None),
         };
         ToolResult {
             // A copy: the result owns the id of the call it answers.
@@ -83,7 +110,7 @@ impl McpSession for OutlookSession {
             receipt: None,
             awaits: None,
             answer: None,
-            names: None,
+            names,
         }
     }
 

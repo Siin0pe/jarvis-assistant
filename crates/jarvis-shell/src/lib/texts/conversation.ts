@@ -26,6 +26,7 @@ export const conversation = {
       get google_docs() { return msg("conversation-approval-link-google_docs"); },
       get google_slides() { return msg("conversation-approval-link-google_slides"); },
       get outlook() { return msg("conversation-approval-link-outlook"); },
+      get outlook_calendar() { return msg("conversation-approval-link-outlook_calendar"); },
     } satisfies Record<CatalogueId, string>,
     get notNow() { return msg("conversation-approval-notNow"); },
     /** « Toujours », for the whole tool, as in « Fonctions » (ADR-0084). */

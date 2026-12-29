@@ -5,7 +5,6 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use jarvis_protocol::connection::outlook::MAILBOX_URL;
 use jarvis_protocol::{
     ClientRegistration, ConnectError, ConnectionAuthorization, ConnectionFailure, ConnectionId,
     ConnectionMetadata, ConnectionUrl, ConnectionVault, Lang, McpSession,
@@ -19,10 +18,12 @@ use super::callback::{Callback, CallbackError};
 
 mod access;
 mod aliases;
+mod calendar;
 mod client;
 mod failure;
 mod graph;
 mod oauth;
+mod service;
 mod session;
 mod tokens;
 mod tools;
@@ -32,6 +33,7 @@ pub use client::{MicrosoftClient, microsoft_client};
 use access::{Access, Slots};
 use failure::MicrosoftError;
 use graph::Graph;
+use service::Service;
 use session::OutlookSession;
 
 /// How long one request to Microsoft may take: 30 s, a tool's time
@@ -55,7 +57,7 @@ impl Microsoft {
 
     /// Whether `url` is an Outlook connection's.
     pub(super) fn serves(url: &ConnectionUrl) -> bool {
-        url.as_str() == MAILBOX_URL
+        Service::from_url(url).is_some()
     }
 
     pub(super) fn can_sign_in(&self) -> bool {
@@ -82,12 +84,17 @@ impl Microsoft {
         } else {
             ClientRegistration::Unsupported
         };
+        let scopes = Service::from_url(url)
+            .map_or_default(Service::scopes)
+            .iter()
+            .map(|&scope| scope.to_owned())
+            .collect();
         ConnectionMetadata {
             // A copy: the trait lends the URL.
             url: url.clone(),
             authorization: Some(ConnectionAuthorization {
                 issuer: None,
-                scopes: oauth::SCOPES.map(str::to_owned).to_vec(),
+                scopes,
                 registration,
             }),
         }
@@ -96,8 +103,15 @@ impl Microsoft {
     pub(super) async fn connect(
         &self,
         id: &ConnectionId,
+        url: &ConnectionUrl,
         vault: &Arc<dyn ConnectionVault>,
     ) -> Result<Box<dyn McpSession>, ConnectError> {
+        let Some(service) = Service::from_url(url) else {
+            return Err(ConnectError::Failed {
+                failure: ConnectionFailure::NotMcp,
+                detail: "this address is not an Outlook service".to_owned(),
+            });
+        };
         let (client, _) = self.registered()?;
         let http = http_client()?;
         let access = Access::new(
@@ -122,17 +136,24 @@ impl Microsoft {
         // A copy: the session keeps its own base address.
         let graph = Graph::new(client.graph.clone(), http, access);
         tracing::info!(connection_id = %id, "Outlook connected");
-        Ok(Box::new(OutlookSession::new(graph, account)))
+        Ok(Box::new(OutlookSession::new(service, graph, account)))
     }
 
     pub(super) async fn authorize(
         &self,
         id: &ConnectionId,
+        url: &ConnectionUrl,
         vault: &Arc<dyn ConnectionVault>,
         browser: &Arc<dyn Browser>,
         wait: Duration,
         lang: Lang,
     ) -> Result<(), ConnectError> {
+        let Some(service) = Service::from_url(url) else {
+            return Err(ConnectError::Failed {
+                failure: ConnectionFailure::AuthorizationUnsupported,
+                detail: "this address is not an Outlook service".to_owned(),
+            });
+        };
         let (client, application) = self.registered()?;
         // Bound first: the redirect names its port.
         let callback = Callback::bind_localhost()
@@ -143,7 +164,7 @@ impl Microsoft {
             })?;
         let redirect = callback.redirect_uri();
         // A copy: the page and the exchange both name the redirect.
-        let page = oauth::page(client, application, redirect.clone())?;
+        let page = oauth::page(client, application, redirect.clone(), service.scopes())?;
         browser::open(browser, page.url.as_str()).await?;
         let answer = tokio::time::timeout(wait, callback.answer(lang))
             .await

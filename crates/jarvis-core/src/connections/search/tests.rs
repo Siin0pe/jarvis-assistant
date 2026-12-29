@@ -334,6 +334,9 @@ async fn a_catalogue_service_is_given_without_asking_the_registry() {
         ("Outlook", CatalogueId::Outlook),
         ("Hotmail", CatalogueId::Outlook),
         ("Outlook.com", CatalogueId::Outlook),
+        ("Agenda Outlook", CatalogueId::OutlookCalendar),
+        ("Outlook Calendar", CatalogueId::OutlookCalendar),
+        ("Calendrier Outlook", CatalogueId::OutlookCalendar),
     ] {
         let setup = listing(Vec::new());
         let url = known_services()
