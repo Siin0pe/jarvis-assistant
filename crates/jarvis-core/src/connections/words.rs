@@ -6,7 +6,7 @@
 //! says, since one too many is better than a change that shows nothing.
 //! None of it reaches a permission (`policy.rs`).
 
-use jarvis_protocol::connection::{agenda, docs, gmail, sheets, slides};
+use jarvis_protocol::connection::{agenda, docs, gmail, outlook, sheets, slides};
 use jarvis_protocol::{CatalogueId, Lang, Localized, ToolLabel, ToolSpec};
 
 use crate::messages;
@@ -273,6 +273,16 @@ const SLIDES: [Change; 2] = [
     },
 ];
 
+/// Outlook's lookups.
+const OUTLOOK_LOOKUPS: [&str; 2] = [outlook::SEARCH_MESSAGES, outlook::GET_MESSAGE];
+
+/// Outlook's changes.
+const OUTLOOK: [Change; 1] = [Change {
+    tool: outlook::CREATE_DRAFT,
+    step: messages::outlook_create_draft_step,
+    done: messages::outlook_create_draft_done,
+}];
+
 /// What the user reads of a connection's tool.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub(super) struct Words {
@@ -291,6 +301,7 @@ fn known(server: Option<CatalogueId>) -> (&'static [&'static str], &'static [Cha
         Some(CatalogueId::GoogleSheets) => (&SHEETS_LOOKUPS, &SHEETS),
         Some(CatalogueId::GoogleDocs) => (&DOCS_LOOKUPS, &DOCS),
         Some(CatalogueId::GoogleSlides) => (&SLIDES_LOOKUPS, &SLIDES),
+        Some(CatalogueId::Outlook) => (&OUTLOOK_LOOKUPS, &OUTLOOK),
         None => (&[], &[]),
     }
 }
@@ -377,6 +388,7 @@ mod tests {
         for (server, offered) in [
             (CatalogueId::GoogleCalendar, agenda::OFFERED),
             (CatalogueId::Gmail, gmail::OFFERED),
+            (CatalogueId::Outlook, outlook::OFFERED),
         ] {
             let (lookups, changes) = known(Some(server));
             for tool in offered {

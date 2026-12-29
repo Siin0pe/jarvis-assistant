@@ -26,6 +26,8 @@ mod agenda;
 mod approval;
 #[path = "connection/fake.rs"]
 mod fake;
+#[path = "connection/microsoft.rs"]
+mod microsoft;
 #[path = "connection/object_lookup.rs"]
 mod object_lookup;
 #[path = "connection/translated.rs"]

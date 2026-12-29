@@ -1,6 +1,6 @@
 # ADR-0102: A connection is an MCP server online, signed in to in the browser, its tools beside the plugins'
 
-- Status: Proposed, `connection.remove` amended by [ADR-0177](ADR-0177-forget-rules-of-a-removed-connection.md), local connections added by [ADR-0181](ADR-0181-local-mcp-server-over-stdio.md)
+- Status: Proposed, `connection.remove` amended by [ADR-0177](ADR-0177-forget-rules-of-a-removed-connection.md), local connections added by [ADR-0181](ADR-0181-local-mcp-server-over-stdio.md), a catalogue connection with no MCP server added by [ADR-0189](ADR-0189-outlook-over-microsoft-graph.md)
 - Date: 2026-12-13
 - Ticket: JAR-392
 

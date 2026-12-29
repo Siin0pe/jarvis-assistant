@@ -174,6 +174,8 @@ messages! {
     connection_add(host: &str) => "connection-add";
     link_gmail_title() => "link-gmail-title";
     link_gmail_gives() => "link-gmail-gives";
+    link_outlook_title() => "link-outlook-title";
+    link_outlook_gives() => "link-outlook-gives";
     link_calendar_title() => "link-calendar-title";
     link_calendar_gives() => "link-calendar-gives";
     link_drive_title() => "link-drive-title";
@@ -319,6 +321,8 @@ messages! {
     calendar_respond_to_event_done() => "calendar-respond-to-event-done";
     gmail_create_draft_step() => "gmail-create-draft-step";
     gmail_create_draft_done() => "gmail-create-draft-done";
+    outlook_create_draft_step() => "outlook-create-draft-step";
+    outlook_create_draft_done() => "outlook-create-draft-done";
     gmail_update_draft_step() => "gmail-update-draft-step";
     gmail_update_draft_done() => "gmail-update-draft-done";
     gmail_send_message_step() => "gmail-send-message-step";

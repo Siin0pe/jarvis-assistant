@@ -1,4 +1,4 @@
-//! The catalogue (ADR-0104): the MCP servers online Jarvis knows, each with
+//! The catalogue (ADR-0104): the services online Jarvis knows, each with
 //! its address, its publisher, how its sign-in works, and what it can read
 //! and change, for `connection.catalogue`.
 
@@ -24,6 +24,8 @@ pub enum CatalogueId {
     GoogleDocs,
     /// Google Slides, Google's MCP server for Google Slides.
     GoogleSlides,
+    /// Outlook.com and Hotmail mail, over Microsoft Graph (ADR-0189).
+    Outlook,
 }
 
 /// What a server of the catalogue can read.
