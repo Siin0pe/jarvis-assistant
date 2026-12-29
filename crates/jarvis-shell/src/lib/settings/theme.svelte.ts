@@ -8,7 +8,7 @@
 import type { Send } from "../bridge/send";
 import type { Appearance } from "../protocol/Appearance";
 import type { Theme } from "../protocol/Theme";
-import { texts } from "../texts";
+import { type Sentence, texts } from "../texts";
 
 /** The appearance `theme` asks for: dark until the core said one. */
 function appearanceOf(theme: Theme | null): Appearance {
@@ -28,8 +28,7 @@ export function drawTheme(said: () => Theme | null): void {
 export class ThemeChoice {
   /** The theme in use; `null` until the core said it. */
   current: Theme | null = $state(null);
-  /** Why the last read or choice failed, for the user; `null` otherwise. */
-  problem: string | null = $state(null);
+  #problem: Sentence | null = $state(null);
   /** A `theme.select` waits for the core's answer. */
   busy = $state(false);
 
@@ -37,6 +36,11 @@ export class ThemeChoice {
 
   constructor(send: Send) {
     this.#send = send;
+  }
+
+  /** Why the last read or choice failed, for the user; `null` otherwise. */
+  get problem(): string | null {
+    return this.#problem?.() ?? null;
   }
 
   /** The appearance in use: the core's, dark until it is known. */
@@ -52,7 +56,7 @@ export class ThemeChoice {
       // A `theme.changed` or an accepted choice is newer than this answer.
       this.current ??= outcome.core.theme;
     } catch {
-      this.problem ??= texts.theme.unknown;
+      this.#problem ??= () => texts.theme.unknown;
     }
   }
 
@@ -60,7 +64,7 @@ export class ThemeChoice {
   follow(theme: Theme | null): void {
     if (theme === null) return;
     this.current = theme;
-    this.problem = null;
+    this.#problem = null;
   }
 
   /**
@@ -71,13 +75,13 @@ export class ThemeChoice {
     if (this.busy) return;
     const theme: Theme = { pluginId: this.current?.pluginId ?? null, appearance };
     this.busy = true;
-    this.problem = null;
+    this.#problem = null;
     try {
       const outcome = await this.#send({ type: "theme.select", theme });
-      if (outcome.status === "rejected") this.problem = texts.theme.refused;
+      if (outcome.status === "rejected") this.#problem = () => texts.theme.refused;
       else this.current = theme;
     } catch {
-      this.problem = texts.theme.unreachable;
+      this.#problem = () => texts.theme.unreachable;
     } finally {
       this.busy = false;
     }

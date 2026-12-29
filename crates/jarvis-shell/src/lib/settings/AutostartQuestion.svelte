@@ -4,7 +4,7 @@
   // is usable with the question left there, and nothing changes without an
   // answer. A « no » is remembered by the core.
   import type { Send } from "../bridge/send";
-  import { texts } from "../texts";
+  import { type Sentence, texts } from "../texts";
   import Button from "../ui/Button.svelte";
   import Panel from "../ui/Panel.svelte";
   import { askAutostart } from "./autostart";
@@ -13,7 +13,7 @@
 
   let ask = $state(false);
   let busy = $state(false);
-  let problem: string | null = $state(null);
+  let problem: Sentence | null = $state(null);
   /** The answer's outcome, read by a screen reader once the card is gone. */
   let announced = $state("");
   let outcomeLine: HTMLParagraphElement;
@@ -29,10 +29,10 @@
     problem = null;
     const outcome = await askAutostart(send, { type: "autostart.set", enabled });
     busy = false;
-    if (outcome.kind === "unreachable") problem = texts.autostart.unreachable;
+    if (outcome.kind === "unreachable") problem = () => texts.autostart.unreachable;
     // The core keeps a « no » even when the system then fails: only a « yes »
     // that did not take stays asked.
-    else if (enabled && !(outcome.kind === "ready" && outcome.autostart.enabled)) problem = texts.autostart.changeFailed;
+    else if (enabled && !(outcome.kind === "ready" && outcome.autostart.enabled)) problem = () => texts.autostart.changeFailed;
     else {
       ask = false;
       // The pressed button goes with the card: the focus stays in its place.
@@ -49,7 +49,7 @@
 {#if ask}
   <div class="question">
     <Panel title={texts.autostart.question}>
-      <p class="problem" role="status">{problem ?? ""}</p>
+      <p class="problem" role="status">{problem?.() ?? ""}</p>
       <div class="buttons">
         <Button variant="primary" aria-disabled={busy} onclick={() => void answer(true)}>{texts.autostart.yes}</Button>
         <Button aria-disabled={busy} onclick={() => void answer(false)}>{texts.autostart.no}</Button>

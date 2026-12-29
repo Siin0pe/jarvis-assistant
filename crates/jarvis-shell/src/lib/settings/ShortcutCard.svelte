@@ -7,7 +7,7 @@
   import { currentKeySystem } from "../platform";
   import type { ShortcutAction } from "../protocol/ShortcutAction";
   import type { ShortcutStatus } from "../protocol/ShortcutStatus";
-  import { texts } from "../texts";
+  import { type Sentence, texts } from "../texts";
   import Button from "../ui/Button.svelte";
   import Kbd from "../ui/Kbd.svelte";
   import { recorded, stateNote } from "./listening";
@@ -17,7 +17,7 @@
     /** The shortcut as the core holds it; `null` while it is unknown. */
     shortcut: ShortcutStatus | null;
     /** Sends keys pressed; resolves with the refusal to show, `null` once accepted. */
-    onkeys: (keys: string) => Promise<string | null>;
+    onkeys: (keys: string) => Promise<Sentence | null>;
   }
 
   let { action, shortcut, onkeys }: Props = $props();
@@ -31,7 +31,7 @@
   let sending = $state(false);
   /** The modifiers held while recording. */
   let holding = $state("");
-  let refusal: string | null = $state(null);
+  let refusal: Sentence | null = $state(null);
 
   /**
    * Starts recording on `button`, focused here: the keys are read from its
@@ -128,7 +128,7 @@
       <p class="note">{sending ? texts.listening.sending : texts.listening.recording}</p>
     {/if}
     {#if refusal !== null}
-      <p class="note problem">{refusal}</p>
+      <p class="note problem">{refusal()}</p>
     {/if}
   </div>
   {#if note !== null}

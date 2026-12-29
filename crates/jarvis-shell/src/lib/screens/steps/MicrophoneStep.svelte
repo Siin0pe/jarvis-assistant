@@ -28,7 +28,7 @@
   import { inputDevice, microphoneOptions, refusalText } from "../../settings/voice";
   import { stillMotion } from "../../still";
   import type { Since } from "../../stores/hud";
-  import { texts } from "../../texts";
+  import { type Sentence, texts } from "../../texts";
   import Button from "../../ui/Button.svelte";
   import Select from "../../ui/Select.svelte";
   import { chosenMicrophone, hearsName, isNewWakeWord, levelPercent, WAKE_WAIT_MS } from "../microphone";
@@ -72,7 +72,7 @@
   /** The wait elapsed with no wake: the step offers to retry or pass. */
   let expired = $state(false);
   /** Why the microphone choice did not reach the core, for the user. */
-  let problem = $state<string | null>(null);
+  let problem = $state<Sentence | null>(null);
   /** Each retry, and each change of microphone, starts the wait again. */
   let attempt = $state(0);
   let timer: ReturnType<typeof setTimeout> | null = null;
@@ -192,7 +192,7 @@
         settings: { ...current, inputDevice: inputDevice(value) },
       });
       if (outcome.status === "rejected") {
-        problem = refusalText(outcome.error);
+        problem = () => refusalText(outcome.error);
         if (outcome.error.code === "conflict") void loadSettings();
         return;
       }
@@ -202,7 +202,7 @@
       seen = untrack(() => woke);
       attempt += 1;
     } catch {
-      problem = texts.journey.unreachable;
+      problem = () => texts.journey.unreachable;
     }
   }
 
@@ -273,7 +273,7 @@
     {/if}
 
     {#if problem !== null}
-      <p class="note problem" role="alert">{problem}</p>
+      <p class="note problem" role="alert">{problem()}</p>
     {/if}
   {/if}
 </div>

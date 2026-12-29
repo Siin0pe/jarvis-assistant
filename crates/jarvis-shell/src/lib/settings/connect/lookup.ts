@@ -72,9 +72,9 @@ export function createLookup(host: LookupHost) {
       if (activeSearch === asked) activeSearch = null;
     }
     if (asked !== reading) return;
-    const again = { run: () => void search(typed), label: texts.connections.retry };
+    const again = { run: () => void search(typed), label: () => texts.connections.retry };
     if (outcome?.status !== "connection_search") {
-      host.show({ kind: "unread", title: refusalOf(outcome), advice: dialog.unreadAdvice, again });
+      host.show({ kind: "unread", title: () => refusalOf(outcome), advice: () => dialog.unreadAdvice, again });
       return;
     }
     const { search: result } = outcome;
@@ -89,8 +89,8 @@ export function createLookup(host: LookupHost) {
       case "registry_unreachable":
         host.show({
           kind: "unread",
-          title: heading(texts.connections.failures.unreachable),
-          advice: texts.connections.adviceBeforeAdding.unreachable,
+          title: () => heading(texts.connections.failures.unreachable),
+          advice: () => texts.connections.adviceBeforeAdding.unreachable,
           again,
         });
         break;
@@ -103,9 +103,9 @@ export function createLookup(host: LookupHost) {
   function nothing(typed: string) {
     return {
       kind: "unread" as const,
-      title: dialog.nothing(typed),
-      advice: dialog.nothingAdvice,
-      again: { run: () => void search(typed), label: dialog.searchAgain },
+      title: () => dialog.nothing(typed),
+      advice: () => dialog.nothingAdvice,
+      again: { run: () => void search(typed), label: () => dialog.searchAgain },
     };
   }
 
@@ -156,16 +156,18 @@ export function createLookup(host: LookupHost) {
   }
 
   function unread(run: () => void, outcome: CommandOutcome | null, searched: boolean): View {
-    const again = { run, label: texts.connections.retry };
+    const again = { run, label: () => texts.connections.retry };
     const failure = outcome?.status === "rejected" ? failureOf(outcome.error) : null;
-    if (failure === null) return { kind: "unread", title: refusalOf(outcome), advice: dialog.unreadAdvice, again };
+    if (failure === null) {
+      return { kind: "unread", title: () => refusalOf(outcome), advice: () => dialog.unreadAdvice, again };
+    }
     // A server found has no address the user typed, to check or to read anew.
     const unchecked = searched && failure === "not_mcp";
     return {
       kind: "unread",
-      title: heading(texts.connections.failures[failure]),
-      advice: unchecked ? dialog.unreadAdvice : texts.connections.adviceBeforeAdding[failure],
-      again: failure === "not_mcp" && !searched ? { run, label: dialog.readAgain } : again,
+      title: () => heading(texts.connections.failures[failure]),
+      advice: () => (unchecked ? dialog.unreadAdvice : texts.connections.adviceBeforeAdding[failure]),
+      again: failure === "not_mcp" && !searched ? { run, label: () => dialog.readAgain } : again,
     };
   }
 
