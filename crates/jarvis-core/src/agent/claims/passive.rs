@@ -7,6 +7,7 @@ use super::phrases::{
     ACTION_PARTICIPLES, OWN_THINGS, PASSIVE_AUXILIARIES, PASSIVE_PARTICIPLES_EN, SENTENCE_LEADS,
     THING_DETERMINERS,
 };
+use super::words::own_thing;
 
 /// Whether `sentence`, normalized, says something of Jarvis's was acted on.
 pub(super) fn claimed(sentence: &str) -> bool {
@@ -43,13 +44,9 @@ fn opens_with_own_thing(sentence: &str) -> bool {
         .iter()
         .filter_map(|determiner| sentence.strip_prefix(determiner))
         .any(|rest| {
-            let noun = rest
-                .split(|c: char| !c.is_alphanumeric())
+            rest.split(|c: char| !c.is_alphanumeric())
                 .next()
-                .unwrap_or_default();
-            OWN_THINGS
-                .iter()
-                .any(|thing| noun == *thing || noun.strip_suffix(['s', 'x']) == Some(*thing))
+                .is_some_and(own_thing)
         })
 }
 

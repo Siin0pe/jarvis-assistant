@@ -353,6 +353,33 @@ pub(super) const CHANGED: &[&str] = &[
     "planifié",
 ];
 
+/// Who acts, before the verbs of `CHANGED` in the present or the future.
+pub(super) const SUBJECT: &[&str] = &["je ", "j'"];
+
+/// Whom it acts for, after `SUBJECT`.
+pub(super) const RECIPIENTS: &[&str] = &["te ", "t'", "vous "];
+
+/// What it acts on, named before.
+pub(super) const OBJECTS: &[&str] = &["l'", "le ", "la ", "les "];
+
+/// Words that make the present or the future wait for something, most often
+/// for the user (« dis-moi lequel et je l'annule »).
+pub(super) const WAITING: &[&str] = &[
+    "dis-moi",
+    "donne-moi",
+    "si",
+    "s'il",
+    "quand",
+    "lorsque",
+    "dès que",
+    "dès qu'",
+    "une fois",
+];
+
+/// What joins it to something asked of the user (« précise lequel et je
+/// l'annule »), unless the sentence opens with [`SUBJECT`].
+pub(super) const AFTER_AN_ORDER: &str = " et ";
+
 /// How an answer says it does not see something.
 pub(super) const NOT_SEEN: &[&str] = &["je ne vois "];
 

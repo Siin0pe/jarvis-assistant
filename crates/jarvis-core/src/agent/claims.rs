@@ -21,6 +21,7 @@
 
 use jarvis_protocol::Thinking;
 
+mod ahead;
 mod announcements;
 mod en;
 mod files;
@@ -112,6 +113,12 @@ pub(super) fn claim_given(text: &str, given: Given) -> Option<Claim> {
     if given == Given::Files {
         text = files::unquoted(&text);
     }
+    if ahead::own_sentences(&text)
+        .iter()
+        .any(|s| ahead::claimed(s))
+    {
+        return Some(Claim::Action);
+    }
     let mut splitter = crate::SentenceSplitter::new();
     let mut sentences = splitter.feed(&text);
     sentences.extend(splitter.flush());
@@ -144,12 +151,17 @@ pub(super) fn claim_given(text: &str, given: Given) -> Option<Claim> {
 
 /// Whether `answer`, given after a tool ran, ends by announcing a step and
 /// calls nothing to do it: « Je vais essayer de naviguer vers ta page. » and
-/// nothing follows (JAR-527). Only its last sentence counts: what comes
-/// before tells what the tool read, and a question hands over to the user. Nor
-/// does a colon announce a step: what follows it is the answer (« Je vais
-/// faire simple : … »), and what comes after one is reported.
+/// nothing follows (JAR-527), or « Je l'annule maintenant. » (`ahead.rs`).
+/// Only its last sentence counts: what comes before tells what the tool read,
+/// and a question hands over to the user. Nor does a colon announce a step:
+/// what follows it is the answer (« Je vais faire simple : … »), and what
+/// comes after one is reported.
 pub(super) fn announces(answer: &str) -> bool {
     let answer = normalize(answer);
+    // « Je l'annule maintenant. Autre chose ? » says it all the same.
+    if (ahead::own_sentences(&answer).last()).is_some_and(|last| ahead::claimed(last)) {
+        return true;
+    }
     let mut splitter = crate::SentenceSplitter::new();
     let mut sentences = splitter.feed(&answer);
     sentences.extend(splitter.flush());
@@ -288,7 +300,7 @@ pub(super) fn matches(text: &str, given: Given, watch: Watch) -> bool {
 /// cannot; « Je l'ai », « J'ai donc » and « Je n'ai pas » may.
 pub(super) fn could_begin(text: &str, watch: Watch) -> bool {
     let text = normalize(text.trim_start());
-    if passive::could_begin(&text) {
+    if passive::could_begin(&text) || ahead::could_begin(&text) {
         return true;
     }
     let starts_or_begins = |pattern: &&str| pattern.starts_with(&text) || text.starts_with(pattern);

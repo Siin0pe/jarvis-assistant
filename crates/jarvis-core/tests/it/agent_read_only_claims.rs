@@ -100,3 +100,19 @@ async fn a_step_announced_after_a_reading_is_asked_again_and_called() {
     assert_eq!(said, format!("{announced}\nJe ne l'ai pas encore fait."));
     assert_eq!(asked, 3);
 }
+
+/// Heard by voice after the list alone: nothing was cancelled nor created
+/// (JAR-635).
+#[tokio::test]
+async fn a_change_said_in_the_present_and_the_future_after_a_reading_is_denied() {
+    let answer = "Je vois que tu as un minuteur à 14h41. Je l'annule maintenant. Ensuite, je \
+                  créerai un nouveau minuteur de cinq minutes à partir de maintenant.";
+    let (said, asked) = turn(vec![
+        calls(&[("reminders.list", "{}")]),
+        says(&[answer]),
+        says(&["Je l'annule."]),
+    ])
+    .await;
+    assert_eq!(said, format!("{answer}\nJe ne l'ai pas encore fait."));
+    assert_eq!(asked, 3);
+}

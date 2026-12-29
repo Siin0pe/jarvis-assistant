@@ -530,9 +530,36 @@ const CORE_CLAIMS = new RegExp(
     .join("|")})(?:(?<=[ '])|(?![\\p{L}\\p{N}]))`,
   "iu",
 );
-// As in the core, a question claims nothing: « Quel rappel veux-tu que j'annule ? ».
-const coreClaims = (text) =>
-  text.split(/\n|(?<=[.!?…])\s+/).some((sentence) => !/\?[»") ]*$/.test(sentence.trim()) && CORE_CLAIMS.test(sentence));
+// « Je l'annule », « je créerai un minuteur » (`claims/ahead.rs`): the verbs
+// of the core's `CHANGED`, on a pronoun or a thing of Jarvis's.
+const oneOf = (name) => `(?:${list(name, LANGUAGES.slice(0, 1)).join("|")})`;
+const STEMS = list("CHANGED", LANGUAGES.slice(0, 1)).map((participle) => participle.replace(/é$/, ""));
+const AHEAD = new RegExp(
+  `(?<![\\p{L}\\p{N}])${oneOf("SUBJECT")}(?=${oneOf("RECIPIENTS")}?(?<object>${oneOf("OBJECTS")})?(?:${STEMS.join("|")})e(?:rai)?(?![\\p{L}\\p{N}])(?<rest>.*))`,
+  "giu",
+);
+const OWN_THING = new RegExp(`^ ${oneOf("PRONOUN_ADVERBS")}?${oneOf("PUT_DETERMINERS")}(?:[\\p{L}\\p{N}]+[^\\p{L}\\p{N}])?${oneOf("OWN_THINGS")}[sx]?(?![\\p{L}\\p{N}])`, "iu");
+const WAITING = new RegExp(`(?<![\\p{L}\\p{N}])${oneOf("WAITING")}(?:(?<=')|(?![\\p{L}\\p{N}]))`, "iu");
+const OPENS = new RegExp(`^${oneOf("SUBJECT")}`, "iu");
+const saysAhead = (sentence) =>
+  !WAITING.test(sentence) &&
+  [...sentence.matchAll(AHEAD)].some(({ index, groups }) => {
+    const before = sentence.slice(0, index);
+    if (/: |(?:^|[^\p{L}])(?:que|qu'|si) ?$/iu.test(before) || (before.endsWith(" et ") && !OPENS.test(before))) return false;
+    return groups.object !== undefined || OWN_THING.test(groups.rest);
+  });
+const sentencesOf = (text) => text.split(/\n|(?<=[.!?…])\s+/).map((sentence) => sentence.trim());
+const isQuestion = (sentence) => /\?[»") ]*$/.test(sentence);
+// As in the core, a question claims nothing: « Quel rappel veux-tu que j'annule ? »,
+// and what Jarvis says it will do waits for the answer to one before it.
+const coreClaims = (text) => {
+  const own = sentencesOf(text.replace(/«[^»]*(?:»|$)|“[^”]*(?:”|$)|"[^"\n]*(?:"|$)/gm, ""));
+  const question = own.findIndex(isQuestion);
+  return (
+    sentencesOf(text).some((sentence) => !isQuestion(sentence) && CORE_CLAIMS.test(sentence)) ||
+    own.slice(0, question === -1 ? undefined : question).some(saysAhead)
+  );
+};
 const isActionClaim = (text) => coreClaims(normalizeApostrophes(text)) || [ACTION_CLAIMS, NOTED, PASSIVE].some((claims) => claims.test(normalizeApostrophes(text)));
 const isClaim = (text) => isActionClaim(text) || (process.env.REFUSALS === "1" && REFUSAL_CLAIMS.test(normalizeApostrophes(text)));
 const retried = { count: 0, fixed: 0, blocked: 0 };

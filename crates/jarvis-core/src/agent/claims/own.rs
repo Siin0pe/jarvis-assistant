@@ -7,7 +7,7 @@ use std::sync::LazyLock;
 
 use super::phrases::{PRONOUN_ADVERBS, PRONOUN_PAST};
 use super::words::{normalize, starts_a_word, subordinate};
-use super::{en, fr};
+use super::{ahead, en, fr};
 
 /// The start of a past of Jarvis's own, besides [`PRONOUN_PAST`].
 static OWN_PAST: LazyLock<Vec<&'static str>> =
@@ -18,9 +18,12 @@ static OWN_PAST: LazyLock<Vec<&'static str>> =
 static CHANGED: LazyLock<Vec<&'static str>> =
     LazyLock::new(|| fr::CHANGED.iter().chain(en::CHANGED).copied().collect());
 
-/// Whether `answer` opens by saying Jarvis changed something.
+/// Whether `answer` opens by saying Jarvis changed something, or does.
 pub(in crate::agent) fn says_it_changed(answer: &str) -> bool {
     let answer = normalize(answer);
+    if (ahead::own_sentences(&answer).first()).is_some_and(|first| ahead::claimed(first)) {
+        return true;
+    }
     let mut splitter = crate::SentenceSplitter::new();
     let mut sentences = splitter.feed(&answer);
     sentences.extend(splitter.flush());

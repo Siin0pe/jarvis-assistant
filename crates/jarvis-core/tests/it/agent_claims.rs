@@ -363,3 +363,41 @@ async fn the_music_said_impossible_with_no_call_is_asked_again_and_changed() {
     assert_eq!(used(&events), ["music.next"]);
     assert_eq!(said(&events), "Voilà.");
 }
+
+/// Heard by voice, a timer never cancelled: the claim comes after the first
+/// sentence, already said (JAR-635).
+#[tokio::test]
+async fn a_change_said_in_the_present_with_no_call_is_asked_again_then_denied() {
+    let answer = "Je vois que tu as un minuteur à 14h41. Je l'annule maintenant.";
+    let tools = FakeTools::new(&[("jarvis.reminders", "reminders.cancel", returns("cancelled"))]);
+    let model = fakes::model(vec![
+        says(&[
+            "Je vois que tu as un minuteur à 14h41. ",
+            "Je l'annule maintenant.",
+        ]),
+        says(&[answer]),
+    ]);
+    let events = run(
+        &agent(&model, &tools, &FakeGate::allowing()),
+        context("Annule le minuteur.", vec![]),
+    )
+    .await;
+    assert_eq!(
+        said(&events),
+        format!("{answer}\nJe ne l'ai pas encore fait.")
+    );
+
+    // Said at once, it is never shown, and the second try calls the tool.
+    let model = fakes::model(vec![
+        says(&["Je l'", "ann", "ule maintenant."]),
+        calls(&[("reminders.cancel", r#"{"id":"r1"}"#)]),
+        says(&["C'est annulé."]),
+    ]);
+    let events = run(
+        &agent(&model, &tools, &FakeGate::allowing()),
+        context("Annule le minuteur.", vec![]),
+    )
+    .await;
+    assert_eq!(used(&events), ["reminders.cancel"]);
+    assert_eq!(said(&events), "C'est annulé.");
+}

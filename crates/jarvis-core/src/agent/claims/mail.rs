@@ -6,7 +6,7 @@
 mod phrases;
 
 use self::phrases::{MAIL_NOT_CLAIMED, MAIL_SENT, MAIL_WORDS, MAIL_WRITTEN, SENT_ALONE};
-use super::words::{normalize, starts_a_word};
+use super::words::{normalize, whole};
 
 /// What an answer says of a mail.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -44,17 +44,6 @@ fn in_sentence(sentence: &str) -> Option<MailClaim> {
     } else {
         has(MAIL_WRITTEN.as_slice()).then_some(MailClaim::Written)
     }
-}
-
-/// Whether `phrase` is in `sentence` as whole words.
-fn whole(sentence: &str, phrase: &str) -> bool {
-    sentence.match_indices(phrase).any(|(at, _)| {
-        starts_a_word(sentence, at)
-            && !sentence[at + phrase.len()..]
-                .chars()
-                .next()
-                .is_some_and(char::is_alphanumeric)
-    })
 }
 
 #[cfg(test)]

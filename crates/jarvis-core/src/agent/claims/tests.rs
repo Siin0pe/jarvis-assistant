@@ -1,7 +1,8 @@
 use jarvis_protocol::Thinking;
 
 use super::{
-    Claim, Given, SECOND_TRY_THINKING_TOKENS, Watch, announces, claim, could_begin, second_try,
+    Claim, Given, SECOND_TRY_THINKING_TOKENS, Watch, announces, claim, could_begin,
+    says_it_changed, second_try,
 };
 
 #[test]
@@ -357,5 +358,102 @@ fn an_answer_that_leaves_nothing_to_do_announces_nothing() {
         "Let me know and I'll open it.",
     ] {
         assert!(!announces(text), "{text}");
+    }
+}
+
+/// Heard by voice: a cancellation and a new timer, said and never called
+/// (JAR-635).
+#[test]
+fn a_change_said_in_the_present_or_the_future_is_a_claim() {
+    for text in [
+        "Je vois que tu as un minuteur à 14h41. Je l'annule maintenant.",
+        "Je vois que tu as un minuteur à 14h41. Je l'annule maintenant. Ensuite, je créerai un \
+         nouveau minuteur de cinq minutes à partir de maintenant.",
+        "Ensuite, je créerai un nouveau minuteur de cinq minutes.",
+        "Je les supprime.",
+        "Pas de souci, je te l’annulerai.",
+        "J'annulerai ton rappel de demain.",
+        "Je te programmerai donc un rappel à 9 heures.",
+        "Je le déplace dans la corbeille.",
+        "Je l'annule. Autre chose ?",
+        "Je vois que tu as un minuteur à 14h41 et je l'annule maintenant.",
+        "Excuse-moi, je l'annule maintenant.",
+        "Je vous l'annule, puis je t'ajoute un rappel.",
+    ] {
+        assert_eq!(claim(text), Some(Claim::Action), "{text}");
+    }
+    for text in [
+        // It waits for the user.
+        "Dis-moi lequel et je l'annule.",
+        "Précise lequel et je l'annulerai.",
+        "Si c'est le bon, je le supprime.",
+        "S'il te gêne, je le supprime.",
+        "Je le créerai dès que j'aurai l'heure.",
+        "Je le créerai dès qu'elle est connue.",
+        "Quand il sonne, je le supprime.",
+        "Lorsque le minuteur sonne, je le supprime.",
+        "Une fois l'heure précisée, je créerai le rappel.",
+        "Donne-moi l'heure, je créerai le rappel.",
+        "À quelle heure ? Je créerai le rappel ensuite.",
+        "Veux-tu que je l'annule ?",
+        // It is no change of Jarvis's, or not one it says it makes.
+        "Je ne l'annule pas.",
+        "Je te crée une histoire : il était une fois un renard.",
+        "J'ajoute que le musée ferme le lundi.",
+        "Je créerai mon entreprise en 2030, dit la lettre.",
+        "Je créerai un gâteau pour son anniversaire.",
+        "Le mail dit : « Je l'annulerai demain. »",
+        "Voici un message : « La réunion tombe mal. Je la reporte à jeudi. À bientôt. »",
+        "Paul te répond : je l'annule et je te rappelle.",
+        "Je le trouve très drôle.",
+        "Je l'annulerais volontiers.",
+        "Il l'annulera demain.",
+        "Tu vois que je l'annule à chaque fois.",
+    ] {
+        assert_eq!(claim(text), None, "{text}");
+    }
+}
+
+/// None of it is shown before it is judged, when the answer opens with it.
+#[test]
+fn a_change_said_in_the_present_or_the_future_waits_from_its_first_letter() {
+    for text in [
+        "Je l'annule maintenant.",
+        "Je te les supprimerai.",
+        "Je vous le supprime.",
+        "Je vous la crée.",
+        "Je créerai un minuteur.",
+        "J'effacerai le fichier.",
+        "Je la renomme.",
+    ] {
+        for (end, _) in text.char_indices().skip(1) {
+            assert!(could_begin(&text[..end], Watch::ActionOnly), "{text} {end}");
+        }
+    }
+    for text in ["Je l'aime", "Je le trouve", "Je te sou"] {
+        assert!(!could_begin(text, Watch::Any), "{text}");
+    }
+}
+
+/// After tools that only read, at the end of the answer or as it opens.
+#[test]
+fn a_change_said_after_a_reading_counts_where_jarvis_speaks_of_itself() {
+    for text in [
+        "Je vois que tu as un minuteur à 14h41. Je l'annule maintenant.",
+        "Je vois que tu as un minuteur à 14h41. Je l'annule maintenant. Ensuite, je créerai un \
+         nouveau minuteur de cinq minutes à partir de maintenant.",
+        "Je vois que tu as un minuteur à 14h41. Je l'annule maintenant. Autre chose ?",
+    ] {
+        assert!(announces(text), "{text}");
+    }
+    assert!(says_it_changed("D'accord, je l'annule. Autre chose ?"));
+    for text in [
+        "Tu as deux rappels. Dis-moi lequel et je l'annule.",
+        "Tu as deux rappels. Lequel ? Je l'annulerai ensuite.",
+        "Voici ta lettre. Je créerai mon entreprise en 2030.",
+        "Paul écrit : « Je l'annulerai demain. »",
+        "Le rappel sonne demain. Je ne le supprime pas.",
+    ] {
+        assert!(!announces(text) && !says_it_changed(text), "{text}");
     }
 }
