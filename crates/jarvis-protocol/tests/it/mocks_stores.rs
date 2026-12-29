@@ -72,6 +72,7 @@ fn the_memory_store_keeps_one_item_per_content() {
         id: MemoryId::new(id),
         kind: MemoryKind::Request,
         content: "mets la musique".into(),
+        task: None,
         source_session: None,
         created_at_ms: jarvis_protocol::Timestamp::new(at),
     };
@@ -86,12 +87,46 @@ fn the_memory_store_keeps_one_item_per_content() {
 }
 
 #[test]
+fn the_memory_store_replaces_a_procedure_by_its_task_and_keeps_two_tasks_alike() {
+    let store = MockMemoryStore::new();
+    let procedure = |id: &str, task: &str, content: &str, at: u64| MemoryItem {
+        id: MemoryId::new(id),
+        kind: MemoryKind::Procedure,
+        content: content.into(),
+        task: Some(task.into()),
+        source_session: None,
+        created_at_ms: jarvis_protocol::Timestamp::new(at),
+    };
+    store
+        .remember(&[
+            procedure("p1", "fiche", "un plan", 1),
+            procedure("p2", "fiche", "un plan puis un exemple", 2),
+            procedure("p3", "resume", "un plan puis un exemple", 3),
+        ])
+        .unwrap();
+    let items = store.items();
+    assert_eq!(items.len(), 2);
+    assert_eq!(
+        items[0],
+        procedure("p1", "fiche", "un plan puis un exemple", 2)
+    );
+    assert_eq!(
+        items[1],
+        procedure("p3", "resume", "un plan puis un exemple", 3)
+    );
+    let found = store.recall("fais-moi des fiches", 4).unwrap();
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].task.as_deref(), Some("fiche"));
+}
+
+#[test]
 fn the_memory_store_lists_newest_first_and_pages() {
     let store = MockMemoryStore::new();
     let item = |id: &str, at: u64| MemoryItem {
         id: MemoryId::new(id),
         kind: MemoryKind::Request,
         content: id.into(),
+        task: None,
         source_session: None,
         created_at_ms: jarvis_protocol::Timestamp::new(at),
     };

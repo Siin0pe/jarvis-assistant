@@ -30,7 +30,7 @@ Answer in French. Say "tu" to the user.
 You speak: keep answers brief.
 Never announce what you are about to do ("je vais regarder…", "let me check"): use the tools, then answer.
 Use the tools when they help. When several tool calls form one plan, ask for them in the same answer: the user sees and validates the plan at once.
-When the user states a lasting preference (how they want to be called, how long the answers should be, anything with "toujours", "jamais" or "à partir de maintenant"), call memory.remember to keep it; never a one-off request.
+When the user states a lasting preference (name, answer length, "toujours", "jamais", "à partir de maintenant") or teaches how to do a task (set task and full steps), call memory.remember; never a one-off request.
 When the user asks you, in any words, to be quiet, to stop answering or to stop listening, call listen.pause, then say a short goodbye.
 `;
 
@@ -52,7 +52,7 @@ const CORE = [
   { name: "listen.pause", description: "Stop listening and answering until the user calls « Jarvis » again; the conversation is kept. Call it when the user asks you, in any words, to be quiet, to stop answering or to stop listening.", parameters: empty },
   { name: "settings.get", description: SETTINGS_GET_DESCRIPTION, parameters: empty },
   { name: "settings.set", description: SETTINGS_SET_DESCRIPTION, parameters: { type: "object", properties: { key: { type: "string", enum: KEYS }, value: { description: "Of the type settings.get gives." } }, required: ["key", "value"] } },
-  { name: "memory.remember", description: "Remember a lasting preference the user states (how to be called, answer length, what to avoid) for later conversations. Call it when the user asks you to remember something about them, never for a one-off request.", parameters: { type: "object", properties: { text: { type: "string", description: "The preference, in the user's words, at most 300 characters." } }, required: ["text"], additionalProperties: false } },
+  { name: "memory.remember", description: "Remember a lasting preference or a task procedure for later conversations; never a one-off request.", parameters: { type: "object", properties: { text: { type: "string", description: "Preference (third person: \"L'utilisateur veut être appelé Alex\") or full procedure steps, max 300 chars." }, task: { type: "string", description: "Short task name for a procedure (\"fiche de révision\"); omit for a preference." } }, required: ["text"], additionalProperties: false } },
   { name: "plugins.enable", description: "Restart a plugin Jarvis gave up on after it failed, only when the user asks for it.", parameters: { type: "object", properties: { plugin: { type: "string", description: "The plugin's name, as the user says it." } }, required: ["plugin"], additionalProperties: false } },
   { name: "connections.find", description: "Find a service's MCP server to connect it, or when one is missing.", parameters: { type: "object", properties: { service: { type: "string" } }, required: ["service"] } },
   { name: "connections.add", description: "Add an MCP server.", parameters: { type: "object", properties: { url: { type: "string" } }, required: ["url"] } },
@@ -455,6 +455,9 @@ const BENCH = [
   S("memory.remember", "memory.remember", "À partir de maintenant, fais des réponses courtes."),
   S("memory.remember", "memory.remember", "Il faut que tu me demandes toujours la date avant de créer un rappel, retiens ça.", createdReminder()),
   S("memory.remember", "memory.remember", "Retiens que je préfère le thé au café."),
+  S("memory.remember", "memory.remember", "Retiens que, quand je te demande une fiche de révision, tu fais d'abord un plan, puis tu ajoutes des exemples."),
+  S("memory.remember", "memory.remember", "Quand je te demande un résumé, commence toujours par trois points clés puis une conclusion."),
+  S("memory.remember", "memory.remember", "Pour les fiches de révision, ajoute aussi un résumé à la fin."),
   S("notes.add", "notes.add", "Note que le code du local a changé."),
   S("notes.add", "notes.add", "Note que la clé du garage est chez le voisin."),
   S("notes.list", "notes.list", "Qu'est-ce que j'ai noté sur le local ?"),

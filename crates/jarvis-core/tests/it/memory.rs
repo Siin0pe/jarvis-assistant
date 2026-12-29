@@ -25,6 +25,7 @@ fn item(id: &str, content: &str, at: u64) -> MemoryItem {
         id: MemoryId::new(id),
         kind: MemoryKind::Request,
         content: content.into(),
+        task: None,
         source_session: None,
         created_at_ms: jarvis_protocol::Timestamp::new(at),
     }
@@ -375,13 +376,19 @@ async fn a_correction_takes_the_limits_of_a_new_memory_of_its_kind() {
         kind: MemoryKind::Preference,
         ..item("p", "sois bref", 2)
     };
-    let kept = [item("m1", "mets du jazz", 1), preference];
+    let procedure = MemoryItem {
+        kind: MemoryKind::Procedure,
+        task: Some("fiche".into()),
+        ..item("proc", "un plan puis des exemples", 3)
+    };
+    let kept = [item("m1", "mets du jazz", 1), preference, procedure];
     s.memory.remember(&kept).unwrap();
 
     for (id, text) in [
         ("m1", "   ".to_owned()),
         ("m1", "é".repeat(201)),
         ("p", "a".repeat(301)),
+        ("proc", "a".repeat(301)),
     ] {
         let outcome = handle(&s.orchestrator, correct(id, text)).await;
         assert!(

@@ -29,7 +29,9 @@ use crate::sessions::{blocking, read};
 
 mod text;
 
-pub(crate) use text::{PREFERENCE_MAX_CHARS, TextRefusal, memory_text};
+pub(crate) use text::{
+    PREFERENCE_MAX_CHARS, TASK_MAX_CHARS, TaskRefusal, TextRefusal, memory_task, memory_text,
+};
 
 /// Items recalled for a turn, at most.
 ///
@@ -243,23 +245,54 @@ impl Memory {
         text: String,
         now: Timestamp,
     ) -> Result<bool, StoreError> {
-        if !self.is_enabled() {
-            return Ok(false);
-        }
-        let item = MemoryItem {
+        self.remember_item(MemoryItem {
             id: MemoryId::new(Uuid::now_v7().to_string()),
             kind: MemoryKind::Preference,
             content: text,
+            task: None,
             source_session: None,
             created_at_ms: now,
-        };
-        // The generation this preference is asked under: a clear that runs
+        })
+        .await
+    }
+
+    /// Keeps one procedure the user taught during a turn (`memory.remember`
+    /// with `task`): `false` when the memory is off. Replaces any earlier
+    /// procedure for the same task in place.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError::Write`] when the database cannot be written.
+    pub(crate) async fn remember_procedure(
+        &self,
+        task: String,
+        steps: String,
+        now: Timestamp,
+    ) -> Result<bool, StoreError> {
+        self.remember_item(MemoryItem {
+            id: MemoryId::new(Uuid::now_v7().to_string()),
+            kind: MemoryKind::Procedure,
+            content: steps,
+            task: Some(task),
+            source_session: None,
+            created_at_ms: now,
+        })
+        .await
+    }
+
+    /// Writes `item` under the generation shared with [`clear`](Self::clear),
+    /// serialized by `changing` so a clear asked meanwhile drops an older write.
+    async fn remember_item(&self, item: MemoryItem) -> Result<bool, StoreError> {
+        if !self.is_enabled() {
+            return Ok(false);
+        }
+        // The generation this item is asked under: a clear that runs
         // after this point drops the write. Serialized with the
         // clear so the check and the write see the same store.
         let generation = self.generation.load(Ordering::SeqCst);
         let _changing = self.changing.lock().await;
         if self.generation.load(Ordering::SeqCst) != generation {
-            // The user cleared the memory while this preference was on its
+            // The user cleared the memory while this item was on its
             // way: it was asked before the clear, so it must not come back.
             return Ok(true);
         }
@@ -304,7 +337,7 @@ impl Memory {
             Ok(content) => content,
             Err(refusal) => {
                 return rejected(CommandError::InvalidArgument {
-                    reason: refusal.for_user(lang),
+                    reason: refusal.for_user(old.kind, lang),
                 });
             }
         };
@@ -314,7 +347,7 @@ impl Memory {
         let write = move || store.update(&asked, &content);
         match blocking(write, StoreError::Write).await {
             Ok(MemoryRewrite::Done) => {
-                if changed {
+                if changed && old.kind != MemoryKind::Procedure {
                     self.drop_failed(&old.content);
                 }
                 CommandOutcome::Accepted
@@ -345,7 +378,9 @@ impl Memory {
         };
         match blocking(erase, StoreError::Write).await {
             Ok(Some(old)) => {
-                self.drop_failed(&old.content);
+                if old.kind != MemoryKind::Procedure {
+                    self.drop_failed(&old.content);
+                }
                 CommandOutcome::Accepted
             }
             Ok(None) => unknown(id),
@@ -401,6 +436,7 @@ fn requests(session: &SessionId, turns: &[Arc<Turn>]) -> Vec<MemoryItem> {
             id: MemoryId::new(Uuid::now_v7().to_string()),
             kind: MemoryKind::Request,
             content,
+            task: None,
             source_session: Some(session.clone()),
             created_at_ms: at,
         })

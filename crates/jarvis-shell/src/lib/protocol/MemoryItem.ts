@@ -21,6 +21,10 @@ kind: MemoryKind,
  */
 content: string, 
 /**
+ * The short name of the task a procedure answers; absent for other kinds.
+ */
+task?: string, 
+/**
  * The session it was extracted from; `None` once that session is gone
  * from the history.
  */

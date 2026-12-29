@@ -121,7 +121,7 @@ pub use mcp::{
 };
 pub use memory::{
     MEMORY_ITEM_MAX_BYTES, MemoryCursor, MemoryItem, MemoryKind, MemoryPage, MemoryRewrite,
-    MemoryStore,
+    MemoryStore, same_task, task_words_match,
 };
 pub use model::{
     CATALOGUE_CONTEXT, CUSTOM_PROFILE, CatalogueModel, CatalogueTier, LARGE_CONTEXT,

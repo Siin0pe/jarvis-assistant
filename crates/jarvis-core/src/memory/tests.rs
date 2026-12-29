@@ -142,6 +142,36 @@ async fn a_remembered_preference_is_kept_with_its_kind_and_recalled() {
 }
 
 #[tokio::test]
+async fn a_remembered_procedure_is_kept_with_its_task_and_recalled_when_asked() {
+    use jarvis_protocol::mock::MockMemoryStore;
+
+    let store = Arc::new(MockMemoryStore::new());
+    let memory = Memory::new(store.clone());
+    assert_eq!(
+        memory
+            .remember_procedure(
+                "fiche de révision".to_owned(),
+                "fais un plan puis ajoute des exemples".to_owned(),
+                jarvis_protocol::Timestamp::new(9),
+            )
+            .await,
+        Ok(true)
+    );
+    let kept = store.items();
+    assert_eq!(kept.len(), 1);
+    assert_eq!(kept[0].kind, MemoryKind::Procedure);
+    assert_eq!(kept[0].task.as_deref(), Some("fiche de révision"));
+    assert_eq!(kept[0].content, "fais un plan puis ajoute des exemples");
+    assert_eq!(
+        memory
+            .recall("Fais-moi des fiches de revision sur l'histoire")
+            .await,
+        kept
+    );
+    assert_eq!(memory.recall("fais une fiche").await, []);
+}
+
+#[tokio::test]
 async fn a_memory_that_is_off_keeps_no_preference() {
     use jarvis_protocol::mock::MockMemoryStore;
 

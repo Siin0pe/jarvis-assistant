@@ -118,6 +118,7 @@ messages! {
     memory_refusal_preference_too_long(max: i64) => "memory-refusal-preference-too-long";
     memory_refusal_too_long() => "memory-refusal-too-long";
     preference_noted(text: &str) => "preference-noted";
+    procedure_noted(task: &str) => "procedure-noted";
     tool_quoted(label: &str) => "tool-quoted";
     setting_changed_notice(name: &str, from: &str, before: &str, after: &str) => "setting-changed-notice";
     setting_from(value: &str, vowel: &str) => "setting-from";
@@ -158,6 +159,8 @@ messages! {
     tool_tools_load() => "tool-tools-load";
     remembered_receipt(text: &str) => "remembered-receipt";
     remember_step(text: &str) => "remember-step";
+    procedure_remembered_receipt(task: &str) => "procedure-remembered-receipt";
+    remember_procedure_step(task: &str) => "remember-procedure-step";
     plugin_turned_on() => "plugin-turned-on";
     turn_on_plugin(plugin: &str) => "turn-on-plugin";
     turn_on_named_plugin(name: &str) => "turn-on-named-plugin";

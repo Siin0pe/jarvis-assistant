@@ -94,6 +94,7 @@ fn the_longest_system_prompt_stays_within_the_token_budget() {
             id: jarvis_protocol::MemoryId::new(n.to_string()),
             kind: jarvis_protocol::MemoryKind::Request,
             content: "😀".repeat(jarvis_protocol::MEMORY_ITEM_MAX_BYTES / 4),
+            task: None,
             source_session: None,
             created_at_ms: jarvis_protocol::Timestamp::new(0),
         })
@@ -231,13 +232,13 @@ fn shows_a_usual_folder_and_examples_of_calls() {
 }
 
 #[test]
-fn tells_the_model_to_keep_a_lasting_preference() {
+fn tells_the_model_to_keep_a_lasting_preference_or_procedure() {
     let prompt = system_prompt(&context(), &[], &[], &[], &[]);
     assert!(
         prompt.contains(
-            "When the user states a lasting preference (how they want to be called, how \
-             long the answers should be, anything with \"toujours\", \"jamais\" or \"à partir \
-             de maintenant\"), call memory.remember to keep it; never a one-off request."
+            "When the user states a lasting preference (name, answer length, \"toujours\", \
+             \"jamais\", \"à partir de maintenant\") or teaches how to do a task (set task and \
+             full steps), call memory.remember; never a one-off request."
         ),
         "{prompt}"
     );
@@ -408,6 +409,7 @@ fn a_later_minute_and_other_memories_change_nothing_before_the_request() {
         id: jarvis_protocol::MemoryId::new("m1"),
         kind: jarvis_protocol::MemoryKind::Request,
         content: "mets du jazz".to_owned(),
+        task: None,
         source_session: None,
         created_at_ms: jarvis_protocol::Timestamp::new(0),
     };

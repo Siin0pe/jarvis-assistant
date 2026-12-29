@@ -3,4 +3,4 @@
 /**
  * What a memory item records.
  */
-export type MemoryKind = "preference" | "request";
+export type MemoryKind = "preference" | "request" | "procedure";

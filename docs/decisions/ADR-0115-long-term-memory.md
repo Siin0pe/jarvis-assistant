@@ -30,6 +30,11 @@ The spec gives no `k`, no length for an item, and no way to tell which requests 
 - A resumed conversation (`history.resume`) gives the memory only the requests made since it was resumed, in place of point 3's whole session: its earlier ones were kept at its first close, and a corrected or forgotten one would come back. Accepted: a conversation that never closed (a crash, or an update installed while it was open) then resumed does not give its earlier requests, and a request said again word for word, in the conversation still open or later, is remembered again.
 - The history is not corrected: it is the record of what was said, and it can be deleted. `PROTOCOL_VERSION` goes to 57.
 
+## Amendment (JAR-463, 2026-12-29): spoken procedures per task
+
+- `MemoryKind::Procedure` (`"procedure"`) and optional `MemoryItem.task` keep a user-taught procedure per task name (`same_task` deduplication, replacing steps and `memory_search` in one `Immediate` transaction; migration 6 adds `task`).
+- Recall matches procedures whose task words all appear in the request (`task_words_match`, folded for case, accents and plural `s`/`x`) ahead of preferences and requests within `RECALL_K`. `memory.update` applies the 300-character / 400-byte limits to procedures as well, and allows two tasks to share the same steps. See [ADR-0181](ADR-0181-spoken-procedures-in-memory.md). `PROTOCOL_VERSION` goes to 84.
+
 ## Values
 
 - `RECALL_K = 4`: LangChain's retriever default (`VectorStore.as_retriever`, `search_kwargs` `k = 4`).
