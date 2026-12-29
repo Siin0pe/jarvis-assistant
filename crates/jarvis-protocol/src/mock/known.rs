@@ -1,11 +1,12 @@
-//! Mock [`KnownServices`] for tests outside `jarvis-plugins`: the six
+//! Mock [`KnownServices`] for tests outside `jarvis-plugins`: the seven
 //! catalogue entries and the official registry services the core's tests
 //! exercise. A test in `jarvis-plugins` checks that they stay in step with the
 //! adapter's.
 
 use crate::connection::{
     CatalogueEntry, CatalogueId, CatalogueSignIn, ConnectionChange, ConnectionReading,
-    ConnectionText, ConnectionUrl, KnownServer, KnownServices, OfficialService,
+    ConnectionText, ConnectionUrl, KnownServer, KnownServices, KnownSuggestion, OfficialService,
+    agenda, gmail, outlook,
 };
 
 struct ServerSpec {
@@ -16,9 +17,10 @@ struct ServerSpec {
     also: &'static [&'static str],
     reads: &'static [ConnectionReading],
     changes: &'static [ConnectionChange],
+    suggestion: Option<KnownSuggestion>,
 }
 
-const SERVERS: [ServerSpec; 6] = [
+const SERVERS: [ServerSpec; 7] = [
     ServerSpec {
         id: CatalogueId::GoogleCalendar,
         name: "Google Agenda",
@@ -35,6 +37,11 @@ const SERVERS: [ServerSpec; 6] = [
             ConnectionChange::UpdateEvents,
             ConnectionChange::AnswerInvitations,
         ],
+        suggestion: Some(KnownSuggestion {
+            tool: agenda::LIST_EVENTS,
+            en: "What's on my calendar?",
+            fr: "Qu'est-ce que j'ai de prévu ?",
+        }),
     },
     ServerSpec {
         id: CatalogueId::Gmail,
@@ -56,6 +63,11 @@ const SERVERS: [ServerSpec; 6] = [
             ConnectionChange::MarkSpam,
             ConnectionChange::TrashMail,
         ],
+        suggestion: Some(KnownSuggestion {
+            tool: gmail::SEARCH_THREADS,
+            en: "Search my e-mails",
+            fr: "Cherche dans mes e-mails",
+        }),
     },
     ServerSpec {
         id: CatalogueId::GoogleDrive,
@@ -70,6 +82,7 @@ const SERVERS: [ServerSpec; 6] = [
             ConnectionChange::ShareFiles,
             ConnectionChange::TrashFiles,
         ],
+        suggestion: None,
     },
     ServerSpec {
         id: CatalogueId::GoogleSheets,
@@ -84,6 +97,7 @@ const SERVERS: [ServerSpec; 6] = [
             ConnectionChange::WriteFormulas,
             ConnectionChange::ClearCells,
         ],
+        suggestion: None,
     },
     ServerSpec {
         id: CatalogueId::GoogleDocs,
@@ -96,6 +110,7 @@ const SERVERS: [ServerSpec; 6] = [
             ConnectionChange::AppendToDocuments,
             ConnectionChange::ReplaceInDocuments,
         ],
+        suggestion: None,
     },
     ServerSpec {
         id: CatalogueId::GoogleSlides,
@@ -108,6 +123,17 @@ const SERVERS: [ServerSpec; 6] = [
             ConnectionChange::ReplaceInPresentations,
             ConnectionChange::AddSlides,
         ],
+        suggestion: None,
+    },
+    ServerSpec {
+        id: CatalogueId::Outlook,
+        name: "Outlook",
+        url: outlook::MAILBOX_URL,
+        before: None,
+        also: &["hotmail", "outlook.com"],
+        reads: &[ConnectionReading::Mail, ConnectionReading::Drafts],
+        changes: &[ConnectionChange::WriteDrafts],
+        suggestion: None,
     },
 ];
 
@@ -135,11 +161,16 @@ const OFFICIAL: [OfficialService; 4] = [
 ];
 
 fn server(spec: &ServerSpec) -> Option<KnownServer> {
+    let publisher = if spec.id == CatalogueId::Outlook {
+        "Microsoft"
+    } else {
+        "Google"
+    };
     Some(KnownServer {
         entry: CatalogueEntry {
             id: spec.id,
             name: ConnectionText::new(spec.name).ok()?,
-            publisher: ConnectionText::new("Google").ok()?,
+            publisher: ConnectionText::new(publisher).ok()?,
             url: ConnectionUrl::parse(spec.url).ok()?,
             reads: spec.reads.to_vec(),
             changes: spec.changes.to_vec(),
@@ -147,6 +178,7 @@ fn server(spec: &ServerSpec) -> Option<KnownServer> {
         },
         before: spec.before.map(ConnectionUrl::parse).transpose().ok()?,
         also: spec.also,
+        suggestion: spec.suggestion,
     })
 }
 

@@ -22,6 +22,9 @@ const TABLE: &str = "connections";
 fn secret_name(id: &ConnectionId, secret: &ConnectionSecret) -> String {
     match secret {
         ConnectionSecret::OAuth => format!("{}/oauth", id.owner().as_str()),
+        ConnectionSecret::OAuthPart { generation, index } => {
+            format!("{}/oauth/{generation}/{index}", id.owner().as_str())
+        }
         ConnectionSecret::Environment(name) => {
             format!("{}/env/{}", id.owner().as_str(), name.as_str())
         }
@@ -247,6 +250,23 @@ mod tests {
             ConnectionVault::load(&store, &id, &ConnectionSecret::OAuth).unwrap(),
             None
         );
+    }
+
+    #[test]
+    fn every_piece_of_a_long_sign_in_has_a_name_of_its_own() {
+        let id = ConnectionId::new("c1");
+        let part = |generation, index| {
+            secret_name(&id, &ConnectionSecret::OAuthPart { generation, index })
+        };
+        assert_eq!(part(1, 2), "mcp:c1/oauth/1/2");
+        let names = [
+            secret_name(&id, &ConnectionSecret::OAuth),
+            part(0, 0),
+            part(0, 1),
+            part(1, 0),
+        ];
+        let distinct: std::collections::HashSet<_> = names.iter().collect();
+        assert_eq!(distinct.len(), names.len());
     }
 
     #[test]

@@ -504,6 +504,7 @@ describe("Waiting layer on settings and history", () => {
       },
       always: "tool",
       spokenYes: true,
+      links: null,
     };
   }
 

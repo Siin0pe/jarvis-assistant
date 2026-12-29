@@ -1,17 +1,19 @@
-//! The catalogue (ADR-0104, ADR-0187): the MCP servers online Jarvis knows,
+//! The catalogue (ADR-0104, ADR-0187): the services online Jarvis knows,
 //! offered in this order: Google Agenda, Gmail, Google Drive, Google Sheets,
-//! Google Docs, then Google Slides, together with the official registry
-//! services (`official.rs`).
+//! Google Docs, Google Slides, then Outlook, which is no MCP server but
+//! Microsoft Graph (ADR-0189), together with the official registry services
+//! (`official.rs`).
 //!
-//! Each address is Google's whole endpoint (`/mcp/v1`), whose sending tools
+//! Each of Google's addresses is its whole endpoint (`/mcp/v1`), whose sending tools
 //! ask an approval: Jarvis's own card gives it (ADR-0122). A connection
 //! recorded with the older address, which cannot send, moves to it
 //! ([`KnownServices::moved`]). What an entry reads and changes is the tools
 //! the model gets.
 
+use jarvis_protocol::connection::{agenda, gmail, outlook};
 use jarvis_protocol::{
     CatalogueEntry, CatalogueId, CatalogueSignIn, ConnectionChange, ConnectionInputError,
-    ConnectionReading, ConnectionText, ConnectionUrl, KnownServer, KnownServices,
+    ConnectionReading, ConnectionText, ConnectionUrl, KnownServer, KnownServices, KnownSuggestion,
 };
 
 mod official;
@@ -30,10 +32,12 @@ struct Known {
     reads: &'static [ConnectionReading],
     changes: &'static [ConnectionChange],
     sign_in: CatalogueSignIn,
+    /// The request the full screen offers at rest (ADR-0167).
+    suggestion: Option<KnownSuggestion>,
 }
 
 /// The servers, in the order they are offered.
-const KNOWN: [Known; 6] = [
+const KNOWN: [Known; 7] = [
     // https://developers.google.com/workspace/guides/mcp-server-tools:
     // get_event, list_calendars, list_events, search_events, suggest_time;
     // create_event, update_event, respond_to_event.
@@ -55,6 +59,11 @@ const KNOWN: [Known; 6] = [
             ConnectionChange::AnswerInvitations,
         ],
         sign_in: CatalogueSignIn::ClientOfJarvis,
+        suggestion: Some(KnownSuggestion {
+            tool: agenda::LIST_EVENTS,
+            en: "What's on my calendar?",
+            fr: "Qu'est-ce que j'ai de prévu ?",
+        }),
     },
     // The same page: get_message, get_thread, search_threads, get_draft,
     // list_drafts, list_labels, list_filters; create_draft, update_draft,
@@ -82,6 +91,11 @@ const KNOWN: [Known; 6] = [
             ConnectionChange::TrashMail,
         ],
         sign_in: CatalogueSignIn::ClientOfJarvis,
+        suggestion: Some(KnownSuggestion {
+            tool: gmail::SEARCH_THREADS,
+            en: "Search my e-mails",
+            fr: "Cherche dans mes e-mails",
+        }),
     },
     // The same page (ADR-0145): search_files, list_recent_files,
     // get_file_metadata, read_file_content; create_file, copy_file,
@@ -101,6 +115,7 @@ const KNOWN: [Known; 6] = [
             ConnectionChange::TrashFiles,
         ],
         sign_in: CatalogueSignIn::ClientOfJarvis,
+        suggestion: None,
     },
     // The same page (ADR-0146): get_spreadsheet, get_values;
     // append_values, update_values, update_formulas, batch_clear_values.
@@ -119,6 +134,7 @@ const KNOWN: [Known; 6] = [
             ConnectionChange::ClearCells,
         ],
         sign_in: CatalogueSignIn::ClientOfJarvis,
+        suggestion: None,
     },
     // The same page (ADR-0148): read_doc; append_to_doc, replace_in_doc
     // (translated to update_doc right before sending).
@@ -135,6 +151,7 @@ const KNOWN: [Known; 6] = [
             ConnectionChange::ReplaceInDocuments,
         ],
         sign_in: CatalogueSignIn::ClientOfJarvis,
+        suggestion: None,
     },
     // The same page (ADR-0148): read_presentation, read_slide_page;
     // replace_in_slides, add_slide (translated to update_presentation).
@@ -151,6 +168,20 @@ const KNOWN: [Known; 6] = [
             ConnectionChange::AddSlides,
         ],
         sign_in: CatalogueSignIn::ClientOfJarvis,
+        suggestion: None,
+    },
+    // Microsoft Graph (ADR-0189): the tools are Jarvis's own.
+    Known {
+        id: CatalogueId::Outlook,
+        name: "Outlook",
+        publisher: "Microsoft",
+        url: outlook::MAILBOX_URL,
+        before: None,
+        also: &["hotmail", "outlook.com"],
+        reads: &[ConnectionReading::Mail, ConnectionReading::Drafts],
+        changes: &[ConnectionChange::WriteDrafts],
+        sign_in: CatalogueSignIn::ClientOfJarvis,
+        suggestion: None,
     },
 ];
 
@@ -180,6 +211,7 @@ fn server(known: &Known) -> Option<KnownServer> {
             },
             before: known.before.map(ConnectionUrl::parse).transpose()?,
             also: known.also,
+            suggestion: known.suggestion,
         })
     };
     read()
@@ -195,6 +227,8 @@ fn server(known: &Known) -> Option<KnownServer> {
 
 #[cfg(test)]
 mod tests {
+    use jarvis_protocol::{Lang, SUGGESTION_MAX_CHARS};
+
     use super::super::google::google_servers;
     use super::*;
 
@@ -211,6 +245,7 @@ mod tests {
                 CatalogueId::GoogleSheets,
                 CatalogueId::GoogleDocs,
                 CatalogueId::GoogleSlides,
+                CatalogueId::Outlook,
             ]
         );
     }
@@ -218,9 +253,49 @@ mod tests {
     #[test]
     fn a_google_server_is_reached_without_elicitation_with_jarviss_client() {
         for entry in known_services().entries() {
+            assert_eq!(entry.sign_in, CatalogueSignIn::ClientOfJarvis);
+            if entry.id == CatalogueId::Outlook {
+                assert_eq!(entry.publisher.as_str(), "Microsoft");
+                continue;
+            }
             assert_eq!(entry.publisher.as_str(), "Google");
             assert!(entry.url.as_str().ends_with("/mcp/v1"), "{}", entry.url);
-            assert_eq!(entry.sign_in, CatalogueSignIn::ClientOfJarvis);
+        }
+    }
+
+    #[test]
+    fn a_suggestion_is_a_short_phrase_of_a_tool_the_server_offers() {
+        let suggestions: Vec<_> = known_services()
+            .servers
+            .iter()
+            .filter_map(|known| Some((known.entry.id, known.suggestion?)))
+            .collect();
+        for (id, suggestion) in &suggestions {
+            let offered = match id {
+                CatalogueId::GoogleCalendar => agenda::OFFERED,
+                CatalogueId::Gmail => gmail::OFFERED,
+                _ => panic!("{id:?}: name the tools it offers"),
+            };
+            assert!(offered.contains(&suggestion.tool), "{}", suggestion.tool);
+            for phrase in [suggestion.en, suggestion.fr] {
+                assert_ne!(phrase.trim(), "");
+                assert!(phrase.chars().count() <= SUGGESTION_MAX_CHARS, "{phrase}");
+            }
+        }
+        assert_eq!(suggestions.len(), 2);
+    }
+
+    #[test]
+    fn a_suggestion_is_said_in_every_language() {
+        let known = known_services();
+        for server in &known.servers {
+            let Some(suggestion) = server.suggestion else {
+                continue;
+            };
+            let said = known.suggestion(&server.entry.url, suggestion.tool);
+            let said = serde_json::to_value(said).unwrap();
+            let languages = said.as_object().map(serde_json::Map::len);
+            assert_eq!(languages, Some(Lang::ALL.len()), "{}", suggestion.tool);
         }
     }
 
@@ -243,11 +318,16 @@ mod tests {
     }
 
     #[test]
-    fn every_catalogue_server_has_its_origin_in_google_servers() {
+    fn every_google_server_of_the_catalogue_has_its_origin_in_google_servers() {
         let registered = google_servers();
         let known = known_services();
-        assert_eq!(known.servers.len(), registered.len());
-        for entry in known.entries() {
+        // Outlook is Microsoft Graph, no server of Google's (ADR-0189).
+        let google: Vec<&CatalogueEntry> = known
+            .entries()
+            .filter(|entry| entry.id != CatalogueId::Outlook)
+            .collect();
+        assert_eq!(google.len(), registered.len());
+        for entry in google {
             assert!(
                 registered.iter().any(|server| server.serves(&entry.url)),
                 "{} has no matching origin in google::SERVERS",

@@ -9,6 +9,7 @@ use super::address::{
     validate_local,
 };
 use crate::ids::ConnectionId;
+use crate::tool::Localized;
 use crate::verdict::PermissionReason;
 
 /// A connection the user added (`connection.add`, `connection.add_local`),
@@ -178,6 +179,12 @@ pub struct ConnectionTool {
     /// Why a call asks, as the permission gate holds it: the tool's
     /// default permission in « Fonctions » (ADR-0084).
     pub confirm: Option<PermissionReason>,
+    /// The request the full screen offers at rest for this tool, from the
+    /// catalogue's entry of its server (ADR-0167); none for a server outside
+    /// the catalogue.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub suggestion: Option<Localized>,
 }
 
 /// Why a connection could not be made, or stopped.

@@ -93,6 +93,11 @@ impl OfflineListening {
         self.hearing.silent(turn, now);
     }
 
+    /// `turn` starts to run, silent: the core's `VoiceLink::turn_started`.
+    pub fn turn_started(&mut self, turn: &TurnId) {
+        self.hearing.turn_started(turn.clone());
+    }
+
     /// Reads one block of 16 kHz samples, as the thread reads one frame
     /// ([`FRAME_SAMPLES`](crate::FRAME_SAMPLES)) of the microphone, at
     /// `at_ms` since the Unix epoch and `now`: appends the events the

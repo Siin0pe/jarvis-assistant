@@ -397,6 +397,13 @@ fn voice_events_use_spec_names() {
             "voice.final",
         ),
         (VoiceEvent::BargeIn, "voice.bargein"),
+        (
+            VoiceEvent::StopHeard {
+                turn_id: id(),
+                speech_start_ms: jarvis_protocol::Timestamp::new(1_796_302_799_000),
+            },
+            "voice.stop_heard",
+        ),
         (VoiceEvent::Released { press: 1 }, "voice.released"),
         (VoiceEvent::TtsStarted { turn_id: id() }, "tts.started"),
         (

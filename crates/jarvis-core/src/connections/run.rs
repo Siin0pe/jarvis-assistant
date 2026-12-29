@@ -165,7 +165,8 @@ fn describe_tools(
     specs: &[ToolSpec],
 ) -> (Vec<ConnectionTool>, Vec<ToolPolicy>) {
     let local = connection.is_local();
-    let server = connection.url().and_then(|url| known.server(url));
+    let url = connection.url();
+    let server = url.and_then(|url| known.server(url));
     let tools = specs
         .iter()
         .map(|spec| ConnectionTool {
@@ -176,6 +177,7 @@ fn describe_tools(
             } else {
                 policy::reason(server, &spec.name)
             }),
+            suggestion: url.and_then(|url| known.suggestion(url, &spec.name)),
         })
         .collect();
     let unnamed = words::unnamed(server, specs);

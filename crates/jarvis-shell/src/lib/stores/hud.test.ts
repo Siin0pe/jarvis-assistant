@@ -203,7 +203,7 @@ describe("apply", () => {
     apply(state, {
       ...envelope(3, {
         type: "permission.request",
-        request: { plan: { id: "plan-1", calls: [], announcement: "", untrustedSources: [] }, always: "never", spokenYes: true },
+        request: { plan: { id: "plan-1", calls: [], announcement: "", untrustedSources: [] }, always: "never", spokenYes: true, links: null },
       }),
     });
     expect(state.turn?.working).toBe(false);
@@ -216,7 +216,7 @@ describe("apply", () => {
     apply(state, {
       ...envelope(2, {
         type: "permission.request",
-        request: { plan: { id: "plan-1", calls: [], announcement: "", untrustedSources: [] }, always: "never", spokenYes: true },
+        request: { plan: { id: "plan-1", calls: [], announcement: "", untrustedSources: [] }, always: "never", spokenYes: true, links: null },
       }),
     });
     apply(state, envelope(3, { type: "permission.decision", planId: "plan-0", decision: "deny", rejected: [] }));
@@ -384,7 +384,7 @@ describe("a card's answer", () => {
     const state = initialState();
     apply(state, envelope(1, { type: "turn.started", lang: "fr", input: { source: "text", text: "x" } }));
     apply(state, envelope(2, { type: "tool.plan", plan }));
-    apply(state, envelope(3, { type: "permission.request", request: { plan, always: "never", spokenYes: true } }));
+    apply(state, envelope(3, { type: "permission.request", request: { plan, always: "never", spokenYes: true, links: null } }));
     return state;
   };
   const refused = (callId: string) => ({ type: "tool.result" as const, result: { callId, content: [], outcome: "refused" as const, undo: null }, durationMs: null });

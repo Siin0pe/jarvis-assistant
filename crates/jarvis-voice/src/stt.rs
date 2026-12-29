@@ -26,6 +26,7 @@ mod short;
 mod transducer;
 mod two_pass;
 
+pub(crate) use endpoint::ms_at;
 pub use endpoint::{Block, EndpointSettings, Endpointer};
 pub use model::{
     BEAM_PATHS, BLANK_PENALTY, NAME_BOOST_SCORE, STT_MODEL_ID, TransducerFiles, TransducerSettings,

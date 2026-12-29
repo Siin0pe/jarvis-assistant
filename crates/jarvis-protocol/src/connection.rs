@@ -21,6 +21,7 @@ mod catalogue;
 pub mod docs;
 pub mod gmail;
 mod known;
+pub mod outlook;
 mod ports;
 mod record;
 mod search;
@@ -37,7 +38,7 @@ pub use address::{
 pub use catalogue::{
     CatalogueEntry, CatalogueId, CatalogueSignIn, ConnectionChange, ConnectionReading,
 };
-pub use known::{KnownServer, KnownServices, OfficialService};
+pub use known::{KnownServer, KnownServices, KnownSuggestion, OfficialService};
 pub use ports::{
     ConnectError, ConnectionConsent, ConnectionSecret, ConnectionStore, ConnectionVault,
     McpConnector,

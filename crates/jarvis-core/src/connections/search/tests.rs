@@ -331,6 +331,9 @@ async fn a_catalogue_service_is_given_without_asking_the_registry() {
         ("Docs", CatalogueId::GoogleDocs),
         ("Google Slides", CatalogueId::GoogleSlides),
         ("Slides", CatalogueId::GoogleSlides),
+        ("Outlook", CatalogueId::Outlook),
+        ("Hotmail", CatalogueId::Outlook),
+        ("Outlook.com", CatalogueId::Outlook),
     ] {
         let setup = listing(Vec::new());
         let url = known_services()

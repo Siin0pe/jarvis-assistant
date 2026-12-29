@@ -64,9 +64,18 @@ pub fn nothing_but<'a>(
     ends.last().copied().unwrap_or(false)
 }
 
+/// Whether `said` opens on one of `phrases`, Jarvis's name alone before it:
+/// « stop », « Jarvis, arrête le minuteur ».
+#[must_use]
+pub fn opens_on<'a>(said: &[String], phrases: impl IntoIterator<Item = &'a Vec<String>>) -> bool {
+    let name = said.iter().take_while(|word| is_spoken_name(word)).count();
+    let rest = said.get(name..).unwrap_or_default();
+    phrases.into_iter().any(|phrase| rest.starts_with(phrase))
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{OverVoice, STOP_PHRASES, nothing_but, over_voice};
+    use super::{OverVoice, STOP_PHRASES, nothing_but, opens_on, over_voice};
 
     /// « arrête », « attends » and « silence » can be Jarvis's echo: a word
     /// added to those that cut him is a choice made here.
@@ -94,6 +103,18 @@ mod tests {
         }
         for said in ["stop it", "shut", "up shut", "stop the music"] {
             assert!(!nothing_but(&split(said), &phrases), "{said}");
+        }
+    }
+
+    #[test]
+    fn a_stop_opens_a_sentence_after_the_name_only() {
+        let split = |text: &str| text.split(' ').map(str::to_owned).collect::<Vec<_>>();
+        let phrases = [split("stop"), split("shut up")];
+        for said in ["stop", "stop the music", "jarvis jarvisse shut up now"] {
+            assert!(opens_on(&split(said), &phrases), "{said}");
+        }
+        for said in ["jarvis", "please stop", "shut the door", "do not stop", ""] {
+            assert!(!opens_on(&split(said), &phrases), "{said}");
         }
     }
 }

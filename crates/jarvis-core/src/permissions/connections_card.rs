@@ -86,6 +86,7 @@ fn account_card(account: CatalogueId, lang: Lang) -> (String, String) {
         CatalogueId::GoogleSheets => (messages::link_sheets_title, messages::link_sheets_gives),
         CatalogueId::GoogleDocs => (messages::link_docs_title, messages::link_docs_gives),
         CatalogueId::GoogleSlides => (messages::link_slides_title, messages::link_slides_gives),
+        CatalogueId::Outlook => (messages::link_outlook_title, messages::link_outlook_gives),
     };
     (title(lang), gives(lang))
 }
@@ -189,6 +190,7 @@ mod tests {
                 "Lier ton Google Slides",
                 "lire tes présentations",
             ),
+            ("outlook", "Lier ta boîte Outlook", "écrire des brouillons"),
         ] {
             let mut calls = [planned(CORE_PLUGIN, "connections.link")];
             calls[0].call.arguments = json!({ "account": account });

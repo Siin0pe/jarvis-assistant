@@ -25,6 +25,7 @@ export const conversation = {
       get google_sheets() { return msg("conversation-approval-link-google_sheets"); },
       get google_docs() { return msg("conversation-approval-link-google_docs"); },
       get google_slides() { return msg("conversation-approval-link-google_slides"); },
+      get outlook() { return msg("conversation-approval-link-outlook"); },
     } satisfies Record<CatalogueId, string>,
     get notNow() { return msg("conversation-approval-notNow"); },
     /** « Toujours », for the whole tool, as in « Fonctions » (ADR-0084). */
@@ -132,11 +133,6 @@ export const conversation = {
   suggestions: {
     /** Names the row of suggestions for a screen reader. */
     get label() { return msg("conversation-suggestions-label"); },
-    /** Connected accounts, named by the tool their server lists. */
-    accounts: {
-      get list_events() { return msg("conversation-suggestions-accounts-list_events"); },
-      get search_threads() { return msg("conversation-suggestions-accounts-search_threads"); },
-    },
   },
   /**
    * Jarvis's own voice, by the keyboard entry and in the orb's menu: « le

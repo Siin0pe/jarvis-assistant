@@ -19,7 +19,6 @@ import type { ToolPolicy } from "../protocol/ToolPolicy";
 import { texts } from "../texts";
 import { find, render } from "../ui/test/mount";
 import Suggestions from "./Suggestions.svelte";
-import { setLanguage } from "../language.svelte";
 import { suggestionsFor } from "./suggestions";
 
 const NO_RULES: PermissionSettings = { revision: 0, rules: [], protectedFolders: [], forbiddenFolders: [], folderDeletion: false };
@@ -69,7 +68,13 @@ function plugin(id: string, tools: ToolPolicy[], state: PluginState = { status: 
   };
 }
 
-function connection(id: string, tools: string[], connected: boolean): ConnectionInfo {
+const PHRASES: Record<string, Localized> = {
+  list_events: { en: "What's on my calendar?", fr: "Qu'est-ce que j'ai de prévu ?" },
+  search_threads: { en: "Search my e-mails", fr: "Cherche dans mes e-mails" },
+};
+
+/** An account whose tools carry the phrase the core published, if any. */
+function connection(id: string, tools: string[], connected: boolean, phrases = PHRASES): ConnectionInfo {
   return {
     connection: {
       kind: "online",
@@ -81,7 +86,12 @@ function connection(id: string, tools: string[], connected: boolean): Connection
     state: connected
       ? {
           status: "connected",
-          tools: tools.map((name) => ({ name, description: "", confirm: "online_service" })),
+          tools: tools.map((name) => ({
+            name,
+            description: "",
+            confirm: "online_service" as const,
+            ...(phrases[name] === undefined ? {} : { suggestion: phrases[name] }),
+          })),
         }
       : { status: "disconnected" },
   };
@@ -112,6 +122,13 @@ describe("the suggestions' choice", () => {
       { id: "account:list_events", text: "Qu'est-ce que j'ai de prévu ?", lang: "fr" },
     ]);
 
+    // The phrase is the one the core published: a tool without one offers none,
+    // whatever its name.
+    expect(suggestionsFor([], {}, [connection("c1", ["list_events"], true, {})], NO_RULES, "fr")).toEqual([]);
+    // Two accounts of one server offer it once.
+    const twice = [connection("c1", ["list_events"], true), connection("c2", ["list_events"], true)];
+    expect(suggestionsFor([], {}, twice, NO_RULES, "fr")).toHaveLength(1);
+
     // Unreadable permissions show nothing at all.
     expect(suggestionsFor([clock], {}, [connection("c1", ["list_events"], true)], null, "fr")).toEqual([]);
   });
@@ -133,14 +150,11 @@ describe("the suggestions' choice", () => {
       { id: "account:search_threads", text: "Cherche dans mes e-mails", lang: "fr" },
       { id: "plugin:jarvis.a", text: "Un", lang: "fr" },
     ]);
-    // The app sets the HUD's language from the same setting; account phrases follow it.
-    setLanguage("en");
     expect(suggestionsFor(plugins, {}, [calendar], NO_RULES, "en")).toEqual([
       { id: "account:list_events", text: "What's on my calendar?", lang: "en" },
       { id: "plugin:jarvis.a", text: "One", lang: "en" },
       { id: "plugin:jarvis.b", text: "Three", lang: "en" },
     ]);
-    setLanguage("fr");
   });
 
   it("reads the plugin state last published by the core", () => {

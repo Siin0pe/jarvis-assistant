@@ -7,7 +7,7 @@ use jarvis_protocol::{ListenState, WakeSource};
 use super::ListenController;
 use super::follow_up::{Heard, Said};
 use super::journal::{self, Marks, OnTranscript};
-use super::schedule::Timers;
+use super::schedule::{Deadline, TRANSCRIPT_WAIT, Timers, Utterance};
 
 impl ListenController {
     /// A wake opened a window: the utterance under way, if any, is heard in
@@ -54,6 +54,25 @@ impl ListenController {
         };
         journal::transcript(state, &marks, &said, decision);
         heard
+    }
+
+    /// A stop opens the utterance under way, said while a turn ran
+    /// (`voice.stop_heard`): its transcript is heard, and awaited past the
+    /// turn's end, which may open no window.
+    pub(crate) async fn on_stop_heard(&self) {
+        let _order = self.order.lock().await;
+        let mut timers = self.timers.lock();
+        let now = tokio::time::Instant::now();
+        // Its speech start is not told while the gate is closed to it.
+        let utterance = timers.utterance.get_or_insert(Utterance {
+            started: now,
+            in_window: true,
+            cut_jarvis: true,
+        });
+        utterance.in_window = true;
+        utterance.cut_jarvis = true;
+        self.arm(&mut timers, Deadline::Transcript, TRANSCRIPT_WAIT);
+        journal::stop_heard(&Marks::of(&timers, now));
     }
 
     /// The user's words cut Jarvis (`voice.bargein`): the utterance under

@@ -96,7 +96,7 @@ describe("the approval card", () => {
       store.receive({ seq, tsMs: seq, turnId: "turn-1", event });
     receive(1, { type: "turn.started", lang: "fr", input: { source: "text", text: "x" } });
     receive(2, { type: "tool.plan", plan });
-    receive(3, { type: "permission.request", request: { plan, always: "never", spokenYes: true } });
+    receive(3, { type: "permission.request", request: { plan, always: "never", spokenYes: true, links: null } });
     flushSync();
     expect(find(root, "[role=dialog]")).not.toBeNull();
 
@@ -118,7 +118,7 @@ describe("the approval card", () => {
     const call = { ...planned.call, pluginId: "jarvis.core", tool: "connections.link", arguments: { account: "gmail" } };
     call.summary = "Lier ta boîte Gmail";
     const plan = { ...request.plan, id: "plan-link", calls: [{ ...planned, call, value: gives, folder: null }] };
-    const card = { plan, always: "never" as const, spokenYes: true };
+    const card = { plan, always: "never" as const, spokenYes: true, links: "gmail" as const };
     store.receive({ seq: 9_000, tsMs: 9_000, turnId: "turn-link", event: { type: "turn.started", lang: "fr", input: { source: "text", text: "Lis mes mails" } } });
     store.receive({ seq: 9_001, tsMs: 9_001, turnId: "turn-link", event: { type: "permission.request", request: card } });
     const { send, sent } = sender();
@@ -173,7 +173,7 @@ describe("the approval card", () => {
         },
       ],
     };
-    const card = { plan, always: "never" as const, spokenYes: false };
+    const card = { plan, always: "never" as const, spokenYes: false, links: null };
     store.receive({
       seq: 9_000,
       tsMs: 9_000,
@@ -231,7 +231,7 @@ describe("the approval card", () => {
         },
       ],
     };
-    const card = { plan, always: "never" as const, spokenYes: false };
+    const card = { plan, always: "never" as const, spokenYes: false, links: null };
     store.receive({
       seq: 9_100,
       tsMs: 9_100,
@@ -492,7 +492,7 @@ describe("the approval card", () => {
     const receive = (seq: number, event: EventEnvelope["event"]) =>
       store.receive({ seq, tsMs: now, turnId: "turn-1", event });
     receive(1, { type: "turn.started", lang: "fr", input: { source: "text", text: "x" } });
-    receive(2, { type: "permission.request", request: { plan, always: "never", spokenYes: true } });
+    receive(2, { type: "permission.request", request: { plan, always: "never", spokenYes: true, links: null } });
     flushSync();
     expect(find(root, "[role=dialog]")).not.toBeNull();
     now = 1_100;
@@ -553,7 +553,7 @@ describe("the approval card", () => {
         seq: 2,
         tsMs: 1,
         turnId: "turn-1",
-        event: { type: "permission.request", request: { plan, always: "tool", spokenYes: true } },
+        event: { type: "permission.request", request: { plan, always: "tool", spokenYes: true, links: null } },
       });
       flushSync();
     };

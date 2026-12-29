@@ -8,7 +8,6 @@ import {
   connectionCard,
   enterRuns,
   keyAnswer,
-  linkedAccount,
   progress,
   question,
   quoted,
@@ -60,24 +59,6 @@ describe("the card's rules", () => {
     // A step after text from outside that the core takes a spoken « oui » for.
     const local = { ...(await cardOf("permission_untrusted")), spokenYes: true };
     expect(voiceHint(local, true)).toBe("both");
-  });
-
-  it("knows the account a card offers to link, and nothing else", async () => {
-    const card = structuredClone(await cardOf("permission_command"));
-    expect(linkedAccount(card)).toBeNull();
-    const call = card.plan.calls[0].call;
-    call.pluginId = "jarvis.core";
-    call.tool = "connections.link";
-    for (const account of ["gmail", "google_calendar", "google_drive", "google_sheets", "google_docs", "google_slides"]) {
-      call.arguments = { account };
-      expect(linkedAccount(card)).toBe(account);
-    }
-    call.arguments = { account: "outlook" };
-    expect(linkedAccount(card)).toBeNull();
-    // Another plugin's tool of the same name is not the core's.
-    call.arguments = { account: "gmail" };
-    call.pluginId = "jarvis.other";
-    expect(linkedAccount(card)).toBeNull();
   });
 
   it("names the server a search found on its own card, and Enter never adds it", async () => {

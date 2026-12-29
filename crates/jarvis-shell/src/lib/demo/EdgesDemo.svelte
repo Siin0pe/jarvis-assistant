@@ -64,7 +64,14 @@
         },
         state: {
           status: "connected",
-          tools: [{ name: "list_events", description: "", confirm: "online_service" }],
+          tools: [
+            {
+              name: "list_events",
+              description: "",
+              confirm: "online_service",
+              suggestion: { en: "What's on my calendar?", fr: "Qu'est-ce que j'ai de prévu ?" },
+            },
+          ],
         },
       },
       {
@@ -77,7 +84,14 @@
         },
         state: {
           status: "connected",
-          tools: [{ name: "search_threads", description: "", confirm: "online_service" }],
+          tools: [
+            {
+              name: "search_threads",
+              description: "",
+              confirm: "online_service",
+              suggestion: { en: "Search my e-mails", fr: "Cherche dans mes e-mails" },
+            },
+          ],
         },
       },
     ],

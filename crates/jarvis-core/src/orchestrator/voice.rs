@@ -104,6 +104,10 @@ impl Orchestrator {
                 self.listen.settle().await;
             }
             VoiceEvent::Partial { text } => self.listen.partial(text),
+            VoiceEvent::StopHeard {
+                turn_id,
+                speech_start_ms,
+            } => self.interrupt_heard(&turn_id, speech_start_ms).await,
             VoiceEvent::BargeIn => {
                 // First: the listening may wait for a transition under way,
                 // and he would speak meanwhile.

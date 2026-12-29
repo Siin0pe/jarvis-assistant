@@ -1,6 +1,7 @@
 //! The core tool that links an account Jarvis knows (ADR-0134): « lis mes
 //! mails » with no mailbox linked. `connections.link` takes an account of the
-//! catalogue (Gmail, Google Agenda, Google Drive, Sheets, Docs, Slides), never
+//! catalogue (Gmail, Google Agenda, Google Drive, Sheets, Docs, Slides,
+//! Outlook), never
 //! an address. The gate asks it on a card whatever the tool's permission
 //! (`permissions/connections_card.rs`);
 //! once allowed, the sign-in page opens in the browser, and the call ends
@@ -59,6 +60,7 @@ pub(crate) fn spec() -> ToolSpec {
                         CatalogueId::GoogleSheets,
                         CatalogueId::GoogleDocs,
                         CatalogueId::GoogleSlides,
+                        CatalogueId::Outlook,
                     ],
                 },
             },
@@ -109,6 +111,7 @@ pub(crate) fn account_name(account: CatalogueId, lang: Lang) -> String {
         CatalogueId::GoogleSheets => "Google Sheets",
         CatalogueId::GoogleDocs => "Google Docs",
         CatalogueId::GoogleSlides => "Google Slides",
+        CatalogueId::Outlook => "Outlook",
     };
     name.to_owned()
 }
@@ -130,7 +133,7 @@ type Calls = Vec<(String, ToolCall)>;
 
 /// Splits `calls` into those that may run and the answers to each
 /// `connections.link` of an account not among the `linkable` ones, or of the
-/// Gmail a mail plugin stands in for when `mail_served`: no card offers to
+/// mailbox a mail plugin stands in for when `mail_served`: no card offers to
 /// link either. Arguments that cannot be read are the gate's to refuse.
 pub(crate) fn split_linked(
     calls: Calls,
@@ -144,7 +147,7 @@ pub(crate) fn split_linked(
         let refusal = named.and_then(|id| match linkable.iter().find(|known| known.id == id) {
             None => Some(NOT_LINKABLE),
             Some(known) if mail_served && mail_plugin::stands_in(known) => {
-                Some(mail_plugin::GMAIL_GIVES_WAY)
+                Some(mail_plugin::MAILBOX_GIVES_WAY)
             }
             Some(_) => None,
         });
@@ -257,7 +260,7 @@ impl Started {
 /// What the model reads once `account`, known as `name`, is linked.
 fn linked(account: CatalogueId, name: &str) -> String {
     let drafts = match account {
-        CatalogueId::Gmail => {
+        CatalogueId::Gmail | CatalogueId::Outlook => {
             " A mail you write as a draft is not sent: say it is in the user's drafts."
         }
         CatalogueId::GoogleCalendar

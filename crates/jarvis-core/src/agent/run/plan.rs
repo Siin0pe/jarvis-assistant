@@ -198,7 +198,7 @@ enum PlanStep {
 }
 
 /// Whether the card of the plan asked for an account alone: its « non » reads
-/// « Pas maintenant » (`linkedAccount` of the HUD). The calls that needed no
+/// « Pas maintenant » (`PermissionRequest::links`). The calls that needed no
 /// validation are refused with it.
 fn asks_an_account_alone(reviewed: &[Reviewed]) -> bool {
     let mut asked = reviewed
