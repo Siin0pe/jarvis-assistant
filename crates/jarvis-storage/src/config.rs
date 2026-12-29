@@ -135,7 +135,7 @@ pub struct SavedLocal {
 }
 
 impl<'de> Deserialize<'de> for SavedConnection {
-    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> std::result::Result<Self, D::Error> {
         #[derive(Deserialize)]
         #[serde(untagged)]
         enum Raw {
@@ -160,7 +160,10 @@ impl SavedConnection {
     ///
     /// [`ConnectionInputError`] when a local connection's program and
     /// arguments do not fit together.
-    pub fn into_connection(self, id: ConnectionId) -> Result<Connection, ConnectionInputError> {
+    pub fn into_connection(
+        self,
+        id: ConnectionId,
+    ) -> std::result::Result<Connection, ConnectionInputError> {
         Ok(match self {
             Self::Online(SavedOnline {
                 name,

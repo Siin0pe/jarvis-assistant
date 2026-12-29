@@ -4,7 +4,8 @@
 //! `mcp:<id>/oauth` and `mcp:<id>/env/<name>`, never in the file.
 
 use jarvis_protocol::{
-    Connection, ConnectionId, ConnectionSecret, ConnectionStore, ConnectionVault, StoreError,
+    Connection, ConnectionArgument, ConnectionEnvName, ConnectionId, ConnectionSecret,
+    ConnectionStore, ConnectionVault, StoreError,
 };
 use toml_edit::{Item, Table};
 
@@ -28,9 +29,9 @@ fn secret_name(id: &ConnectionId, secret: &ConnectionSecret) -> String {
 }
 
 /// A list of strings in `config.toml`.
-fn string_array<'a>(values: impl IntoIterator<Item = &'a str>) -> toml_edit::Value {
+fn string_array<'a>(values: impl IntoIterator<Item = &'a str>) -> Item {
     let array: toml_edit::Array = values.into_iter().map(toml_edit::Value::from).collect();
-    toml_edit::Value::Array(array)
+    Item::Value(toml_edit::Value::Array(array))
 }
 
 /// The credential store, or why the tokens cannot be kept.
@@ -85,8 +86,10 @@ impl ConnectionStore for ConfigStore {
                 } => {
                     table.insert("name", toml_edit::value(name.as_str()));
                     table.insert("command", toml_edit::value(command.as_str()));
-                    table.insert("args", string_array(args.iter().map(|arg| arg.as_str())));
-                    table.insert("env", string_array(env.iter().map(|name| name.as_str())));
+                    let args = args.iter().map(ConnectionArgument::as_str);
+                    let env = env.iter().map(ConnectionEnvName::as_str);
+                    table.insert("args", string_array(args));
+                    table.insert("env", string_array(env));
                     connections.insert(id.as_str(), Item::Table(table));
                 }
             }
@@ -140,9 +143,7 @@ impl ConnectionVault for ConfigStore {
 mod tests {
     use std::fs;
 
-    use jarvis_protocol::{
-        ConnectionArgument, ConnectionCommand, ConnectionEnvName, ConnectionText, ConnectionUrl,
-    };
+    use jarvis_protocol::{ConnectionCommand, ConnectionText, ConnectionUrl};
 
     use super::*;
     use crate::config_store::test_files::write;
