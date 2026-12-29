@@ -437,9 +437,11 @@ fn mistyped_create_file_is_never_refused_and_lists_its_raw_values() {
 
         let (call_en, said_en) = worded("create_file", None, arguments.clone(), Lang::En);
         assert_eq!(said_en, "Create a file", "{arguments}");
+        // English writes no space before the colon.
+        let expected_en = expected_value.replace(" : ", ": ");
         assert_eq!(
             call_en.value.as_deref(),
-            Some(expected_value),
+            Some(expected_en.as_str()),
             "{arguments}"
         );
     }
