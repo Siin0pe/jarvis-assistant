@@ -34,7 +34,7 @@ fn ids() -> Vec<String> {
 fn an_id_the_model_made_up_is_not_run_and_the_model_is_told_to_list_first() {
     let messages = [listed(LIST)];
     let refused = by_pointers(cancel(&json!("r1")), &ids(), &messages).unwrap_err();
-    assert!(refused.contains("\"r1\""), "{refused}");
+    assert!(!refused.contains("r1"), "{refused}");
     assert!(refused.contains("lists them first"), "{refused}");
 }
 
@@ -173,4 +173,25 @@ fn an_object_not_surely_named_has_no_name() {
     assert_eq!(name_by_pointers(&call, &ids(), &names), None);
     let names = names_with("jarvis.reminders", &[(ID, "Rendez-vous")]);
     assert_eq!(name_by_pointers(&call, &[], &names), None);
+}
+
+#[test]
+fn a_refused_id_is_refused_again_once_the_model_read_why() {
+    let call = ToolCall {
+        id: ToolCallId::new("t1.1"),
+        plugin_id: PluginId::new("jarvis.reminders"),
+        tool: "reminders.cancel".to_owned(),
+        arguments: serde_json::json!({ "id": "made-up-1" }),
+        decision: None,
+        summary: None,
+        label: None,
+    };
+    let pointers = ["/id".to_owned()];
+    // A copy: the model asks the same call twice.
+    let why = by_pointers(call.clone(), &pointers, &[]).unwrap_err();
+    let read = ChatMessage::Tool {
+        call_id: "t1.1".to_owned(),
+        text: why,
+    };
+    assert!(by_pointers(call, &pointers, &[read]).is_err());
 }

@@ -69,9 +69,12 @@ fn by_pointers(
             Some(other) => other.to_string(),
         };
         if !messages.iter().any(|message| holds(message, &id)) {
+            // Never the id itself: the model reads this among the tool
+            // results, and the same call would find it there.
             return Err(format!(
-                "the id {id:?} of {} is in no tool result of this request: \
-                 call the tool that lists them first, then use an id it gave",
+                "the id at {pointer} of {} is in no tool result of this request: call the \
+                 tool that lists them first (tools.load gives it when it is not offered), then \
+                 use an id it gave",
                 call.tool
             ));
         }

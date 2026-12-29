@@ -51,7 +51,7 @@ async fn an_id_made_up_never_reaches_the_plugin_and_a_listed_one_does() {
             _ => None,
         })
         .unwrap_or_default();
-    assert!(told.contains("\"r1\""), "{told}");
+    assert!(!told.contains("r1"), "{told}");
     assert!(told.contains("lists them first"), "{told}");
 }
 
