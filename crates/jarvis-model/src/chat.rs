@@ -221,7 +221,7 @@ impl SpeechJudge for LocalModel {
         loop {
             match stream.next().await {
                 Ok(Some(ChatEvent::Text(text))) => answer.push_str(&text),
-                Ok(Some(ChatEvent::Finished(_))) | Ok(None) => break,
+                Ok(Some(ChatEvent::Finished(_)) | None) => break,
                 Ok(Some(_)) => {}
                 Err(_) => return None,
             }
