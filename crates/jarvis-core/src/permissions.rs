@@ -53,7 +53,7 @@ use crate::orchestrator::{Cards, SpokenAnswer};
 use assess::Assessed;
 use card::{Answer, OpenCards};
 pub use own::OwnFolders;
-pub use ports::{ObjectReader, PathResolver};
+pub use ports::{ObjectReader, PathLookup, PathResolver};
 use rules::Rules;
 use state::{FolderKeys, State};
 
@@ -123,9 +123,9 @@ impl PermissionGate {
         own: OwnFolders<'_>,
         settings: PermissionSettings,
     ) -> std::io::Result<Self> {
-        let data_folder = resolver.canonicalize(own.data)?;
+        let data_folder = resolver.canonicalize(own.data, PathLookup::Exact)?;
         let data_dir = Arc::new(assess::FolderKey::new(Path::new(&data_folder)));
-        let models = match resolver.canonicalize(own.models) {
+        let models = match resolver.canonicalize(own.models, PathLookup::Exact) {
             Ok(canonical) => assess::FolderKey::new(Path::new(&canonical)),
             Err(err) => {
                 tracing::warn!(
@@ -143,7 +143,7 @@ impl PermissionGate {
             .iter()
             .map(|folder| {
                 resolver
-                    .canonicalize(folder)
+                    .canonicalize(folder, PathLookup::Exact)
                     .map(|canonical| assess::FolderKey::new(Path::new(&canonical)))
             })
             .collect::<std::io::Result<Arc<[_]>>>()?;

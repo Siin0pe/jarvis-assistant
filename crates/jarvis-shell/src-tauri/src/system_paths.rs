@@ -4,7 +4,7 @@
 use std::io;
 use std::path::PathBuf;
 
-use jarvis_core::PathResolver;
+use jarvis_core::{PathLookup, PathResolver};
 
 use self::spelling::KnownFolders;
 
@@ -22,7 +22,7 @@ mod spelling;
 pub(crate) struct SystemPaths;
 
 /// `path` as a model writes it, spelled as the disk has it, links kept.
-fn spelled(path: &str) -> io::Result<PathBuf> {
+fn spelled(path: &str, lookup: PathLookup) -> io::Result<PathBuf> {
     // A USB key is read from the drives plugged in now, the rest from the
     // user's usual folders.
     let spelled = match spelling::usb_key(path, drives::removable) {
@@ -30,7 +30,7 @@ fn spelled(path: &str) -> io::Result<PathBuf> {
         Some(Err(reason)) => return Err(io::Error::new(io::ErrorKind::NotFound, reason)),
         None => spelling::spelled(path, KnownFolders::of_this_user),
     };
-    let path = spelling::matched_case(spelled);
+    let path = spelling::matched_name(spelled, lookup);
     // A relative path would depend on Jarvis's working folder.
     if !path.is_absolute() {
         return Err(io::Error::new(
@@ -42,8 +42,8 @@ fn spelled(path: &str) -> io::Result<PathBuf> {
 }
 
 impl PathResolver for SystemPaths {
-    fn canonicalize(&self, path: &str) -> io::Result<String> {
-        soft_canonicalize::soft_canonicalize(spelled(path)?)?
+    fn canonicalize(&self, path: &str, lookup: PathLookup) -> io::Result<String> {
+        soft_canonicalize::soft_canonicalize(spelled(path, lookup)?)?
             .into_string()
             .map_err(|_not_utf8| {
                 io::Error::new(io::ErrorKind::InvalidData, "the path is not UTF-8")
@@ -52,7 +52,7 @@ impl PathResolver for SystemPaths {
 
     fn holds_entries(&self, path: &str) -> io::Result<bool> {
         // Without the `/` or `/.` at its end, which would follow a link.
-        let path: PathBuf = spelled(path)?.components().collect();
+        let path: PathBuf = spelled(path, PathLookup::Exact)?.components().collect();
         let filled = match std::fs::read_dir(&path) {
             // One entry that cannot be read is still an entry.
             Ok(mut entries) => entries.next().is_some(),
@@ -111,6 +111,8 @@ use self::other as system;
 mod case_change_tests;
 #[cfg(test)]
 mod parent_tests;
+#[cfg(test)]
+mod spoken_folder_tests;
 
 #[cfg(test)]
 mod tests {
@@ -137,14 +139,14 @@ mod tests {
         let through_dots = dir.join("sub").join("..").join("sub");
         assert_eq!(
             SystemPaths
-                .canonicalize(through_dots.to_str().unwrap())
+                .canonicalize(through_dots.to_str().unwrap(), PathLookup::Exact)
                 .unwrap(),
             dir.join("sub").to_string_lossy()
         );
         let new_file = dir.join("sub").join("new").join("a.txt");
         assert_eq!(
             SystemPaths
-                .canonicalize(new_file.to_str().unwrap())
+                .canonicalize(new_file.to_str().unwrap(), PathLookup::Exact)
                 .unwrap(),
             new_file.to_string_lossy()
         );
@@ -152,12 +154,18 @@ mod tests {
 
     #[test]
     fn refuses_a_relative_path_and_resolves_a_climb() {
-        assert!(SystemPaths.canonicalize("a.txt").is_err());
+        assert!(
+            SystemPaths
+                .canonicalize("a.txt", PathLookup::Exact)
+                .is_err()
+        );
         let temp = tempfile::tempdir().unwrap();
         let dir = canonical(temp.path());
         let climb = dir.join("missing").join("..").join("x");
         assert_eq!(
-            SystemPaths.canonicalize(climb.to_str().unwrap()).unwrap(),
+            SystemPaths
+                .canonicalize(climb.to_str().unwrap(), PathLookup::Exact)
+                .unwrap(),
             dir.join("x").to_string_lossy()
         );
     }
@@ -166,7 +174,9 @@ mod tests {
     fn a_usual_folder_named_by_the_model_is_the_users_folder() {
         let home = dirs::home_dir().unwrap();
         assert_eq!(
-            SystemPaths.canonicalize("« dossier personnel »").unwrap(),
+            SystemPaths
+                .canonicalize("« dossier personnel »", PathLookup::Exact)
+                .unwrap(),
             canonical(&home).to_string_lossy()
         );
         let documents = dirs::document_dir().unwrap_or_else(|| home.join("Documents"));
@@ -176,7 +186,9 @@ mod tests {
             "~/Documents/notes.txt"
         };
         assert_eq!(
-            SystemPaths.canonicalize(spelled).unwrap(),
+            SystemPaths
+                .canonicalize(spelled, PathLookup::Exact)
+                .unwrap(),
             canonical(&documents.join("notes.txt")).to_string_lossy()
         );
     }
@@ -253,7 +265,7 @@ mod tests {
         let through_link = dir.join("link").join("a.txt");
         assert_eq!(
             SystemPaths
-                .canonicalize(through_link.to_str().unwrap())
+                .canonicalize(through_link.to_str().unwrap(), PathLookup::Exact)
                 .unwrap(),
             dir.join("real").join("a.txt").to_string_lossy()
         );
@@ -272,7 +284,7 @@ mod tests {
             .unwrap();
         assert_eq!(
             SystemPaths
-                .canonicalize(dir.join("link").to_str().unwrap())
+                .canonicalize(dir.join("link").to_str().unwrap(), PathLookup::Exact)
                 .unwrap(),
             dir.join("protected").join("new.txt").to_string_lossy()
         );

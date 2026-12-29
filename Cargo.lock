@@ -3916,6 +3916,7 @@ dependencies = [
  "jarvis-models",
  "jarvis-plugins",
  "jarvis-protocol",
+ "jarvis-spoken",
  "jarvis-storage",
  "jarvis-voice",
  "jiff 1.1.1",

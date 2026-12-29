@@ -18,7 +18,7 @@ mod said;
 struct Paths;
 
 impl PathResolver for Paths {
-    fn canonicalize(&self, path: &str) -> io::Result<String> {
+    fn canonicalize(&self, path: &str, _lookup: PathLookup) -> io::Result<String> {
         if !path.starts_with('/') {
             return Err(io::Error::other("relative path"));
         }
@@ -450,6 +450,237 @@ fn plain(name: &str) -> ToolPolicy {
         suggestion: None,
         label: None,
     }
+}
+
+/// Resolves dictated folder names only under [`PathLookup::SpokenFolders`].
+#[derive(Debug)]
+struct SpokenPaths;
+
+impl PathResolver for SpokenPaths {
+    fn canonicalize(&self, path: &str, lookup: PathLookup) -> io::Result<String> {
+        let base = Paths.canonicalize(path, lookup)?;
+        match lookup {
+            PathLookup::Exact => Ok(base),
+            PathLookup::SpokenFolders => Ok(base
+                .replacen("/desktop/Jarvis assistant", "/desktop/jarvis-assistant", 1)
+                .replacen("/desktop/Secret folder", "/real/secret", 1)
+                .replacen("/desktop/Data folder", "/data/jarvis", 1)),
+        }
+    }
+
+    fn holds_entries(&self, path: &str) -> io::Result<bool> {
+        Paths.holds_entries(path)
+    }
+}
+
+fn open_folder_policy() -> ToolPolicy {
+    ToolPolicy {
+        name: OPEN_FOLDER_TOOL.to_owned(),
+        access: ToolAccess::Changes,
+        confirm: None,
+        summary: Some(summary("Open {/path}", "Ouvrir {/path}")),
+        ..delete_policy()
+    }
+}
+
+fn open_folder_call(path: &str) -> ToolCall {
+    ToolCall {
+        plugin_id: PluginId::new(SYSTEM_PLUGIN),
+        tool: OPEN_FOLDER_TOOL.to_owned(),
+        ..delete(path)
+    }
+}
+
+#[test]
+fn reads_and_open_folder_use_spoken_lookup_while_changes_stay_exact() {
+    let off = settings(&[]);
+    let search_policy = ToolPolicy {
+        name: "files.search".to_owned(),
+        access: ToolAccess::ChangesNothing,
+        confirm: None,
+        summary: Some(summary("Search {/path}", "Chercher dans {/path}")),
+        ..delete_policy()
+    };
+    let read_file_policy = reads_policy(false);
+    let list_policy = reads_policy(true);
+    let open_policy = open_folder_policy();
+
+    for (call, policy, expected) in [
+        (
+            read("/desktop/Jarvis assistant"),
+            &list_policy,
+            "/desktop/jarvis-assistant",
+        ),
+        (
+            ToolCall {
+                tool: "files.read".to_owned(),
+                ..delete("/desktop/Jarvis assistant/notes.txt")
+            },
+            &read_file_policy,
+            "/desktop/jarvis-assistant/notes.txt",
+        ),
+        (
+            ToolCall {
+                tool: "files.search".to_owned(),
+                ..delete("/desktop/Jarvis assistant")
+            },
+            &search_policy,
+            "/desktop/jarvis-assistant",
+        ),
+        (
+            open_folder_call("/desktop/Jarvis assistant"),
+            &open_policy,
+            "/desktop/jarvis-assistant",
+        ),
+    ] {
+        let planned = planned(assess_in(call, policy, &off, &[], &SpokenPaths));
+        assert_eq!(planned.call.arguments["path"], expected);
+    }
+
+    // Changing tools stay exact, as does another plugin using the same tool name.
+    let write_policy = ToolPolicy {
+        name: "files.write".to_owned(),
+        confirm: None,
+        ..delete_policy()
+    };
+    let move_policy = ToolPolicy {
+        name: "files.move".to_owned(),
+        confirm: None,
+        paths: vec!["/from".to_owned(), "/to".to_owned()],
+        ..delete_policy()
+    };
+    let write_planned = planned(assess_in(
+        ToolCall {
+            tool: "files.write".to_owned(),
+            ..delete("/desktop/Jarvis assistant/note.txt")
+        },
+        &write_policy,
+        &off,
+        &[],
+        &SpokenPaths,
+    ));
+    assert_eq!(
+        write_planned.call.arguments["path"],
+        "/desktop/Jarvis assistant/note.txt"
+    );
+    let move_planned = planned(assess_in(
+        ToolCall {
+            tool: "files.move".to_owned(),
+            arguments: json!({
+                "from": "/desktop/notes-2",
+                "to": "/desktop/Jarvis assistant",
+            }),
+            ..delete("/desktop/notes-2")
+        },
+        &move_policy,
+        &off,
+        &[],
+        &SpokenPaths,
+    ));
+    assert_eq!(
+        move_planned.call.arguments["to"],
+        "/desktop/Jarvis assistant"
+    );
+    let delete_planned = planned(assess_in(
+        delete("/desktop/Jarvis assistant"),
+        &delete_policy(),
+        &off,
+        &[],
+        &SpokenPaths,
+    ));
+    assert_eq!(
+        delete_planned.call.arguments["path"],
+        "/desktop/Jarvis assistant"
+    );
+    let foreign_open = planned(assess_in(
+        ToolCall {
+            plugin_id: PluginId::new("jarvis.other"),
+            ..open_folder_call("/desktop/Jarvis assistant")
+        },
+        &open_policy,
+        &off,
+        &[],
+        &SpokenPaths,
+    ));
+    assert_eq!(
+        foreign_open.call.arguments["path"],
+        "/desktop/Jarvis assistant"
+    );
+}
+
+#[test]
+fn permissions_are_judged_on_the_resolved_path_and_open_folder_keeps_its_level() {
+    let protected = [PathBuf::from("/real/secret")];
+    let list_policy = reads_policy(true);
+    let open_policy = open_folder_policy();
+    let off = settings(&[]);
+
+    // A dictated name resolving into a protected folder asks on the resolved path.
+    for (call, policy) in [
+        (read("/desktop/Secret folder"), &list_policy),
+        (open_folder_call("/desktop/Secret folder"), &open_policy),
+    ] {
+        let assessed = assess_in(call, policy, &off, &protected, &SpokenPaths);
+        let planned = planned(assessed);
+        assert!(planned.needs_validation, "{planned:?}");
+        assert_eq!(planned.reason, Some(PermissionReason::ProtectedFolder));
+        assert_eq!(planned.call.arguments["path"], "/real/secret");
+        assert!(
+            planned.summary.contains("/real/secret"),
+            "{}",
+            planned.summary
+        );
+        assert!(
+            !planned.summary.contains("Secret folder"),
+            "{}",
+            planned.summary
+        );
+    }
+
+    // A dictated name resolving into Jarvis's data folder is refused on it.
+    for (call, policy) in [
+        (read("/desktop/Data folder"), &list_policy),
+        (open_folder_call("/desktop/Data folder"), &open_policy),
+    ] {
+        let reason = refusal_of(assess_in(call, policy, &off, &[], &SpokenPaths));
+        assert!(reason.contains("/data/jarvis"), "{reason}");
+    }
+
+    // `system.open_folder` keeps its announcement and permission levels.
+    let default_open = planned(assess_in(
+        open_folder_call("/desktop/Jarvis assistant"),
+        &open_policy,
+        &off,
+        &[],
+        &SpokenPaths,
+    ));
+    assert!(!default_open.read_only);
+    assert!(!default_open.needs_validation);
+    assert_eq!(default_open.call.decision, Some(Decision::Allow));
+    assert_eq!(default_open.summary, "Ouvrir /desktop/jarvis-assistant");
+
+    let asked_open = planned(assess_in(
+        open_folder_call("/desktop/Jarvis assistant"),
+        &open_policy,
+        &settings(&[whole(OPEN_FOLDER_TOOL, Decision::Ask)]),
+        &[],
+        &SpokenPaths,
+    ));
+    assert!(asked_open.needs_validation);
+    assert_eq!(asked_open.call.decision, Some(Decision::Ask));
+    assert_eq!(asked_open.summary, "Ouvrir /desktop/jarvis-assistant");
+
+    let denied_open = assess_in(
+        open_folder_call("/desktop/Jarvis assistant"),
+        &open_policy,
+        &settings(&[whole(OPEN_FOLDER_TOOL, Decision::Deny)]),
+        &[],
+        &SpokenPaths,
+    );
+    assert!(
+        matches!(denied_open, Assessed::Refused { .. }),
+        "{denied_open:?}"
+    );
 }
 
 mod held;

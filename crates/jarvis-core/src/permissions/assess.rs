@@ -7,12 +7,12 @@
 use std::path::Path;
 
 use jarvis_protocol::{
-    AlwaysOffer, Decision, Lang, PermissionReason, PlannedCall, ToolCall, ToolRules,
+    AlwaysOffer, Decision, Lang, PermissionReason, PlannedCall, ToolCall, ToolEffect, ToolRules,
 };
 use serde_json::Value;
 
 use super::content;
-use super::ports::PathResolver;
+use super::ports::{PathLookup, PathResolver};
 use super::rules::Rules;
 use crate::account_tool;
 use crate::connections_tool;
@@ -79,6 +79,30 @@ struct Judged<'a> {
     filled: bool,
 }
 
+/// Built-in folder-opening tool: declared as a change so it stays announced
+/// and keeps its receipt, while opening an existing folder resolves a
+/// dictated folder name like a read (ADR-0092).
+const SYSTEM_PLUGIN: &str = "jarvis.system";
+const OPEN_FOLDER_TOOL: &str = "system.open_folder";
+
+/// How the gate resolves a path argument of `call` under `policy`. Reading
+/// tools and `system.open_folder` may resolve a dictated folder name to the
+/// single directory heard the same; any tool that changes files stays exact
+/// so an approximate match never redirects a write, move, rename or deletion.
+fn path_lookup(call: &ToolCall, policy: &ToolRules) -> PathLookup {
+    match policy.effect {
+        ToolEffect::Reads { .. }
+        | ToolEffect::ReadsShallow { .. }
+        | ToolEffect::ChangesNothing => PathLookup::SpokenFolders,
+        ToolEffect::Changes { .. }
+            if call.plugin_id.as_str() == SYSTEM_PLUGIN && call.tool == OPEN_FOLDER_TOOL =>
+        {
+            PathLookup::SpokenFolders
+        }
+        ToolEffect::Changes { .. } => PathLookup::Exact,
+    }
+}
+
 /// Rule 1: judges the paths of `call` under `policy`. Blocking: it resolves them on
 /// the file system.
 ///
@@ -100,6 +124,7 @@ fn judge_paths<'a>(
     // says it stays at the folder's own level: one that walks the tree
     // could return what a guarded folder holds (ADR-0054).
     let changes = !policy.effect.shallow();
+    let lookup = path_lookup(call, policy);
     for pointer in &policy.paths {
         // A path the gate did not see is never allowed: a tool could fall
         // back on a folder of its own choice, protected or not.
@@ -110,7 +135,7 @@ fn judge_paths<'a>(
             return Err(format!("the argument {pointer} is not a path"));
         };
         let canonical = resolver
-            .canonicalize(path)
+            .canonicalize(path, lookup)
             .map_err(|err| format!("cannot resolve the path {path:?}: {err}"))?;
         let place = folders.place(Path::new(&canonical), changes);
         if let Some(reason) = refusal(place, &canonical) {

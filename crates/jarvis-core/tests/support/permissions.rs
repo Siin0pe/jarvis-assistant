@@ -8,7 +8,7 @@ use std::sync::Arc;
 use parking_lot::Mutex;
 use std::time::Duration;
 
-use jarvis_core::{AgentLoop, EventBus, OwnFolders, PathResolver, PermissionGate};
+use jarvis_core::{AgentLoop, EventBus, OwnFolders, PathLookup, PathResolver, PermissionGate};
 use jarvis_protocol::mock::MockChatModel;
 use jarvis_protocol::{
     Command, CommandOutcome, Decision, Engine, Event, EventEnvelope, Localized, PermissionReason,
@@ -37,7 +37,7 @@ pub(crate) const SHORTCUT: &str = "/real/shortcut";
 pub(crate) struct Paths;
 
 impl PathResolver for Paths {
-    fn canonicalize(&self, path: &str) -> io::Result<String> {
+    fn canonicalize(&self, path: &str, _lookup: PathLookup) -> io::Result<String> {
         if !path.starts_with('/') {
             return Err(io::Error::other("relative path"));
         }
