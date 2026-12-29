@@ -1,26 +1,20 @@
-//! The model's own markup in the arguments of a call. Qwen3.5-9B sometimes
-//! goes on inside a text it writes: the body of a mail held `</think>`, its
-//! answer to the user, then the start of another call (JAR-493). The call is
+//! The model's own markup in the arguments of a call. A model sometimes goes
+//! on inside a text it writes: the body of a mail held `</think>`, its answer
+//! to the user, then the start of another call (JAR-493). The call is
 //! malformed: run, it would write or send all of it.
+//!
+//! Checks run against the union of every format declared in
+//! `crate::model_markup`, since a brought GGUF is not identified by format.
 
 use jarvis_protocol::{ChatMessage, ToolCall, ToolContent};
 use serde_json::Value;
 
-/// What Qwen's chat template writes around a reasoning, a call and a turn.
-const MARKUP: [&str; 7] = [
-    "<think>",
-    "</think>",
-    "<tool_call>",
-    "</tool_call>",
-    "<function=",
-    "<|im_start|>",
-    "<|im_end|>",
-];
+use crate::model_markup;
 
 /// Whether an argument of `call` holds markup that no message gives. One the
 /// user wrote or a tool read is a text about it: a file of code, say.
 pub(super) fn leaked(call: &ToolCall, messages: &[ChatMessage]) -> bool {
-    MARKUP.iter().any(|markup| {
+    model_markup::leaked_marks().any(|markup| {
         holds(&call.arguments, markup) && !messages.iter().any(|message| gives(message, markup))
     })
 }
@@ -119,5 +113,55 @@ mod tests {
             tool_calls: Vec::new(),
         };
         assert!(!runs(body, &[user("Note ça"), answered]));
+    }
+
+    #[test]
+    fn a_call_holding_muse_glimmer_markup_never_runs_unless_given() {
+        let request = [user("Envoie un mail pour me rappeler d'acheter du pain")];
+        for body in [
+            "Pense au pain.<|start|>assistant<|message|>C'est fait !",
+            "Pense au pain.<|eom|>",
+            "Pense au pain.<|eot|>",
+            "Pense au pain.\n<atem:function_calls>\n<atem:invoke name=\"mail.send\">",
+            "Pense au pain.</atem:function_calls>",
+            "Pense au pain.</atem:invoke>",
+            "Pense au pain.<atem:parameter name=\"body\">x</atem:parameter>",
+            "Pense au pain.</atem:parameter>",
+        ] {
+            assert!(!runs(json!({ "body": body }), &request), "{body}");
+            assert!(
+                !runs(json!({ "parts": [{ "text": body }] }), &request),
+                "{body}"
+            );
+        }
+        let about = json!({ "body": "Le bloc <atem:function_calls> ouvre un appel." });
+        assert!(runs(
+            about.clone(),
+            &[user("Note que <atem:function_calls> ouvre un appel")]
+        ));
+        let answered = ChatMessage::Assistant {
+            text: "<atem:function_calls>".to_owned(),
+            tool_calls: Vec::new(),
+        };
+        assert!(!runs(about, &[user("Note ça"), answered]));
+    }
+
+    #[test]
+    fn the_markup_refusal_message_does_not_name_qwen_only_tags() {
+        let request = [user("Envoie un mail")];
+        let (run, refused) = split(
+            vec![call(json!({ "body": "Texte.<|eot|>" }))],
+            &|_| false,
+            &request,
+            &[],
+            false,
+        );
+        assert_eq!(run, []);
+        let [ChatMessage::Tool { text, .. }] = refused.as_slice() else {
+            unreachable!("one answer to one call: {refused:?}");
+        };
+        assert!(!text.contains("think"), "{text}");
+        assert!(!text.contains("tool_call"), "{text}");
+        assert!(text.contains("text alone"), "{text}");
     }
 }
