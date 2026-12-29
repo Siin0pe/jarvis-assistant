@@ -10,6 +10,7 @@ use jarvis_core::{
     EventBus, ObjectReader, OwnFolders, PermissionGate, PlanFacts, PlanGate, Reviewed,
     ToolRegistry, Verdict,
 };
+use jarvis_protocol::connection::gmail;
 use jarvis_protocol::{
     CallObject, Lang, McpSession, PermissionReason, PermissionSettings, PluginId, ProcessExit,
     ToolAccess, ToolCall, ToolCallId, ToolContent, ToolOutcome, ToolPolicy, ToolResult, ToolSpec,
@@ -163,7 +164,9 @@ pub(crate) fn policy(tool: &str) -> ToolPolicy {
     ToolPolicy {
         ids: Vec::new(),
         name: tool.to_owned(),
-        confirm: Some(if irreversible {
+        confirm: Some(if matches!(tool, gmail::SEND_MESSAGE | gmail::FORWARD) {
+            PermissionReason::SendMail
+        } else if irreversible {
             PermissionReason::OnlineIrreversible
         } else {
             PermissionReason::OnlineService

@@ -32,7 +32,7 @@ The core already knows what ran: the call the gate reviewed, its arguments, and 
 - The reduced window's reply box (`reduced/Reply.svelte`) and the recent exchanges (`fullscreen/exchanges/RecentExchanges.svelte`) show no receipt: they are in the full screen and in the history.
 - A lookup of a server outside the catalogue says « Fait : Une action en ligne ». A tool Google adds or renames does too, until `connections/words.rs` names it: a line of the log names it each time its server connects.
 - Jarvis's sentence before a change of Gmail or Google Agenda names it (« créer un brouillon ») instead of « utiliser un outil ».
-- Those tools now have a label, but an announcement past 200 characters never shortens an online step to it, nor a mail the mail plugin sends (ADR-0106, point 3): it still says who gets the mail, so a spoken « oui » does not send it to someone the user did not hear.
+- Those tools now have a label, but an announcement past 200 characters never shortens an online step to it, nor a mail the mail plugin sends (ADR-0106, point 3): it still says who gets a mail Jarvis knows to be one (ADR-0122), so a spoken « oui » does not send it to someone the user did not hear.
 - A plugin turned off while its card is open still has its receipt: the gate keeps the words of a plugin turned off, for receipts alone.
 - A mail whose server did not confirm it may have left (ADR-0162, point 5): its receipt says « échec », and the plugin tells the model that it may have been sent.
 - A turn a new request interrupts keeps the receipts it already had. An action still running then has none, as its late result is ignored (ADR-0165), though it may finish: the history says « interrompu », never that it was done.

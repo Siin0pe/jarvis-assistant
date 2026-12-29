@@ -8,6 +8,7 @@
 //! of another server unless its name says it only reads, drafts or labels: a
 //! catalogue server's name can only make a tool asked more, never less.
 
+use jarvis_protocol::connection::gmail;
 use jarvis_protocol::{CatalogueId, PermissionReason, ToolAccess, ToolPolicy, ToolSpec};
 
 use super::words::{self, Words};
@@ -57,10 +58,17 @@ const WRITES: [&str; 8] = [
     "create", "add", "update", "set", "write", "insert", "upload", "edit",
 ];
 
+/// Gmail's tools that send a mail to the recipients their arguments name.
+const SENDS_MAIL: [&str; 2] = [gmail::SEND_MESSAGE, gmail::FORWARD];
+
 /// Why `tool`, of the catalogue's `server` or of another one, asks. The
 /// catalogue's servers offer a closed list of tools, so a name is enough to
-/// tell which of them cannot be taken back.
+/// tell which of them cannot be taken back, and which of Gmail's send a mail.
+/// Another server's name does not say what it sends, nor what its `to` is.
 pub(super) fn reason(server: Option<CatalogueId>, tool: &str) -> PermissionReason {
+    if server == Some(CatalogueId::Gmail) && SENDS_MAIL.contains(&tool) {
+        return PermissionReason::SendMail;
+    }
     let name = tool.to_lowercase();
     let holds = |words: &[&str]| words.iter().any(|word| name.contains(word));
     let unknown = server.is_none()
@@ -241,6 +249,34 @@ mod tests {
         // nothing sure.
         assert_eq!(ids(Some(CatalogueId::GoogleDrive), &["fileId"]), [""; 0]);
         assert_eq!(ids(None, &["threadId"]), [""; 0]);
+    }
+
+    #[test]
+    fn only_the_mail_servers_own_sending_tools_send_a_mail() {
+        let asks = |server, tool: &str| {
+            let spec = ToolSpec {
+                name: tool.to_owned(),
+                description: String::new(),
+                input_schema: serde_json::json!({ "type": "object" }),
+            };
+            for_tool(server, &spec).confirm
+        };
+        let sending: Vec<&str> = gmail::OFFERED
+            .iter()
+            .copied()
+            .filter(|tool| asks(Some(CatalogueId::Gmail), tool) == Some(PermissionReason::SendMail))
+            .collect();
+        assert_eq!(sending, [gmail::SEND_MESSAGE, gmail::FORWARD]);
+        // The same names elsewhere may send anything, or nothing.
+        for server in [None, Some(CatalogueId::GoogleCalendar)] {
+            for tool in sending.iter().chain(&["delete_forwarding_rule"]) {
+                assert_eq!(
+                    asks(server, tool),
+                    Some(PermissionReason::OnlineIrreversible),
+                    "{server:?} {tool}"
+                );
+            }
+        }
     }
 
     #[test]
