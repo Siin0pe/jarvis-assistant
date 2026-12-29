@@ -102,14 +102,14 @@ mod tests {
         assert_eq!(unique.len(), marks.len());
 
         for block in call_blocks() {
-            assert!(!block.open.is_empty());
-            assert!(!block.close.is_empty());
+            assert_ne!(block.open, "");
+            assert_ne!(block.close, "");
             assert_ne!(block.open, block.close);
             assert!(unique.contains(block.open));
             assert!(unique.contains(block.close));
         }
         for line in call_lines() {
-            assert!(!line.is_empty());
+            assert_ne!(line, "");
             assert!(unique.contains(line));
         }
     }
