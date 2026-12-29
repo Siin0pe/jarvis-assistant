@@ -1,10 +1,12 @@
 //! A stop said while Jarvis is silent and a turn thinks: read from the
 //! partial text, it ends that turn before the utterance does.
 
+use jarvis_protocol::stop_words::{OverVoice, over_voice};
 use jarvis_protocol::{TurnId, VoiceEvent};
 
 use super::whole::opens_on_stop;
 use crate::stt::{Block, ms_at};
+use crate::wake::Addressing;
 
 /// The turn the core runs, and the one the utterance under way started over.
 #[derive(Debug, Default)]
@@ -29,19 +31,15 @@ impl SilentTurn {
         self.running = Some(turn_id);
     }
 
-    /// A speech starts at `at`: the utterance's first, unless one is already
-    /// under way.
-    pub(super) fn utterance_starts(&mut self, at: u64) {
-        if self.utterance.is_none() {
-            self.utterance = Some(Start {
+    /// Where the speech of the recognizer's utterance starts, as it is now:
+    /// a new one keeps the turn that runs.
+    pub(super) fn follow(&mut self, start: Option<u64>) {
+        if self.utterance.as_ref().map(|utterance| utterance.at) != start {
+            self.utterance = start.map(|at| Start {
                 at,
                 over: self.running.clone(),
             });
         }
-    }
-
-    pub(super) fn utterance_over(&mut self) {
-        self.utterance = None;
     }
 
     pub(super) fn turn_ended(&mut self, turn_id: &TurnId) {
@@ -59,7 +57,7 @@ impl SilentTurn {
         end: u64,
         read_at_ms: u64,
     ) -> Option<VoiceEvent> {
-        if !opens_on_stop(partial) {
+        if !stops_already(partial) {
             return None;
         }
         let start = self.utterance.as_mut()?;
@@ -75,4 +73,16 @@ impl SilentTurn {
             speech_start_ms: ms_at(start.at, &clock),
         })
     }
+}
+
+/// Whether `partial` opens on a stop whatever it becomes. Its last word may be
+/// half of a longer one (« arrête » of « arrêter », « chut » of « chute »): a
+/// stop that ends the text counts only when that word is « stop ».
+fn stops_already(partial: &str) -> bool {
+    let words = Addressing::keys(partial);
+    let Some((last, before)) = words.split_last() else {
+        return false;
+    };
+    opens_on_stop(partial)
+        && (over_voice(last) == Some(OverVoice::Cuts) || opens_on_stop(&before.join(" ")))
 }

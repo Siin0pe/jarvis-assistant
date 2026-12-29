@@ -305,10 +305,6 @@ impl Hearing {
             self.barged = false;
             self.echo_words = 0;
             self.over = None;
-            self.silent.utterance_over();
-            if let Some(SpeechEvent::Start { at }) = self.speech_start {
-                self.silent.utterance_starts(at);
-            }
             Block {
                 samples: &self.audio,
                 speech: &replay,
@@ -319,12 +315,6 @@ impl Hearing {
         if self.over.is_none() {
             self.over = self.sounding_turn();
         }
-        // Once an utterance ended, the next one is the next speech start's.
-        for event in read.speech {
-            if let SpeechEvent::Start { at } = event {
-                self.silent.utterance_starts(*at);
-            }
-        }
         match self.endpointer.accept(&block) {
             Ok(Some(event)) => {
                 self.judge_final(&event, read, out);
@@ -333,9 +323,9 @@ impl Hearing {
                 self.barged = false;
                 self.echo_words = 0;
                 self.over = self.sounding_turn();
-                self.silent.utterance_over();
             }
             Ok(None) => {
+                self.silent.follow(self.endpointer.speech_start());
                 self.judge_partial(read.now, out);
                 self.emit_partial(read.requests, read.now, out);
                 self.judge_silent_stop(end, read.at_ms, out);

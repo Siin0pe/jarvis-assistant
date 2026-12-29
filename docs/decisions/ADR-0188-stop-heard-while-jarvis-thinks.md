@@ -12,7 +12,7 @@ The listening thread cuts on a partial transcript only while Jarvis's voice soun
 ## Decision
 
 1. **The core tells the voice which turn runs** (`VoiceLink::turn_started`). An utterance keeps the turn that ran when its speech started.
-2. **A new voice event, `voice.stop_heard`**, carries that turn and the speech start. It is sent once per utterance when, with the gate open and Jarvis silent, the partial text of the user's words opens on a stop phrase of the protocol's lexicon, Jarvis's name alone before it. It is not `voice.bargein`, which targets the current turn.
+2. **A new voice event, `voice.stop_heard`**, carries that turn and the speech start. It is sent once per utterance when, with the gate open and Jarvis silent, the partial text of the user's words opens on a stop phrase of the protocol's lexicon, Jarvis's name alone before it. The last word of a partial text may be half of a longer one (« arrête » of « arrêter », « chut » of « chute »), so a stop that ends the text counts only when that word is « stop »; any other waits for one more word, or for `voice.final`. It is not `voice.bargein`, which targets the current turn.
 3. **The core ignores it** when that turn has ended or been replaced, when it started after the speech, or while a validation card waits.
 4. **It cuts the turn as by hand**: the utterance is not joined to the stopped request ([ADR-0133](ADR-0133-unfinished-requests.md), point 4). The core marks the utterance as said to Jarvis and awaits its transcript (`TRANSCRIPT_WAIT`), so the turn's end does not take Jarvis back to rest.
 5. **The transcript follows the usual path**: « stop » alone is the direct command, « arrête le minuteur » is a request with its whole text.
@@ -20,7 +20,7 @@ The listening thread cuts on a partial transcript only while Jarvis's voice soun
 ## Consequences
 
 - « Arrête le minuteur » said while Jarvis thinks drops the answer under way, then runs as a request.
-- With Jarvis silent there is no echo to fear, so every stop phrase counts at the head of the sentence, « arrête » and « attends » included. A hesitation before it is not skipped.
+- With Jarvis silent there is no echo to fear, so every stop phrase counts at the head of the sentence, « arrête » and « attends » included, once a word follows it. A hesitation before it is not skipped.
 - A short « stop » often gives no partial text: it then acts at `voice.final`, as before.
 - `jarvis-bench recordings` counts the stops missed and wrong. The measure on recordings was not run when this was written.
 - `PROTOCOL_VERSION` does not change: `VoiceEvent` has no TypeScript binding.

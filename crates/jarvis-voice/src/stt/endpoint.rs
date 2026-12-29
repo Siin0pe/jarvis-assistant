@@ -413,6 +413,12 @@ impl<E: SttEngine> Endpointer<E> {
         })
     }
 
+    /// Where the speech of the utterance under way starts, once the detector
+    /// heard one.
+    pub(crate) fn speech_start(&self) -> Option<u64> {
+        self.utterance.start
+    }
+
     /// Opens the next utterance at `position`.
     fn reopen(&mut self, position: u64) {
         self.utterance = Utterance::opened_at(position, self.utterance.speaking);

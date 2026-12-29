@@ -32,7 +32,7 @@ fn a_stop_that_opens_a_sentence_is_told_once_before_its_transcript() {
         "stop",
         "arrête le minuteur",
         "Jarvis, stop le minuteur",
-        "tais-toi",
+        "tais-toi maintenant",
     ] {
         let (_, events) = over_a_turn(text);
         assert_eq!(stops(&events), [TurnId::new("t1")], "{text}");
@@ -48,7 +48,7 @@ fn a_stop_that_opens_a_sentence_is_told_once_before_its_transcript() {
 
 #[test]
 fn a_stop_told_carries_the_start_of_its_speech() {
-    let (_, events) = over_a_turn("arrête le minuteur");
+    let (_, events) = over_a_turn("stop le minuteur");
     let starts: Vec<u64> = events
         .iter()
         .filter_map(|event| match event {
@@ -64,6 +64,14 @@ fn a_stop_told_carries_the_start_of_its_speech() {
         matches!(starts.as_slice(), [before] if *before < 400),
         "{starts:?}"
     );
+}
+
+#[test]
+fn a_last_word_that_may_be_half_of_another_waits_for_the_transcript() {
+    for text in ["arrête", "chut", "Jarvis, attends"] {
+        let (_, events) = over_a_turn(text);
+        assert_eq!(stops(&events), [], "{text}");
+    }
 }
 
 #[test]
