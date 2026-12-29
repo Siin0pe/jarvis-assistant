@@ -268,17 +268,7 @@ impl ToolExecutor for FakeTools {
                 receipt: None,
                 names: None,
             },
-            Behavior::Fails(message) => ToolResult {
-                call_id: call.id.clone(),
-                content: vec![ToolContent::Text { text: message }],
-                outcome: ToolOutcome::Failed,
-                undo: None,
-                receipt: None,
-                awaits: None,
-                answer: None,
-                names: None,
-            },
-            Behavior::Unrun(message) => ToolResult {
+            Behavior::Fails(message) | Behavior::Unrun(message) => ToolResult {
                 call_id: call.id.clone(),
                 content: vec![ToolContent::Text { text: message }],
                 outcome: ToolOutcome::Failed,

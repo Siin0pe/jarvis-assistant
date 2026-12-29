@@ -75,7 +75,7 @@ fn dictated(turns: &[&str]) -> Option<String> {
             ));
             Some(words.to_owned())
         }
-        Moved::Right | Moved::Untold => None,
+        Moved::Right | Moved::Untold | Moved::Rewrite { .. } => None,
     }
 }
 
