@@ -228,6 +228,27 @@ async fn a_spoken_yes_after_untrusted_text_answers_the_step_the_user_heard() {
     );
 }
 
+/// Jarvis names the task and never says the steps: a « oui » by voice would
+/// keep what the user never heard.
+#[tokio::test]
+async fn a_spoken_yes_never_teaches_a_procedure() {
+    let mut plan = local_after_untrusted();
+    plan.untrusted_sources.clear();
+    "memory.remember".clone_into(&mut plan.calls[0].call.tool);
+    plan.calls[0].call.plugin_id = PluginId::new(jarvis_protocol::CORE_PLUGIN);
+    plan.calls[0].call.arguments =
+        serde_json::json!({ "task": "fiche", "text": "Fais un plan." });
+    let heard = [plan.id.clone()];
+    assert_eq!(
+        spoken(plan.clone(), UserDecision::AllowOnce, &heard).await,
+        (SpokenAnswer::OnScreenOnly, None)
+    );
+    assert_eq!(
+        spoken(plan, UserDecision::Deny, &heard).await,
+        (SpokenAnswer::Decided, Some(UserDecision::Deny))
+    );
+}
+
 #[tokio::test]
 async fn a_spoken_yes_never_sends_something_out_after_untrusted_text() {
     let mut plan = local_after_untrusted();

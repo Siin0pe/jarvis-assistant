@@ -21,6 +21,7 @@ use tokio_util::sync::CancellationToken;
 use crate::connections_tool;
 use crate::direct_command::{StepVerb, only_does};
 use crate::events::EventBus;
+use crate::memory_tool;
 use crate::orchestrator::{SpokenAnswer, said_whole};
 
 /// An open card: its calls, and where its answer goes.
@@ -74,6 +75,7 @@ impl OpenCards {
         let (send, receive) = oneshot::channel();
         let mut request = PermissionRequest::new(plan.clone());
         request.spoken_yes &= !adds_connection(plan);
+        request.spoken_yes &= !teaches_procedure(plan);
         request.spoken_yes &= said_whole(&plan.announcement);
         {
             let mut open = self.0.lock();
@@ -232,6 +234,15 @@ fn adds_connection(plan: &ToolPlan) -> bool {
     plan.calls
         .iter()
         .any(|planned| connections_tool::is_add(&planned.call))
+}
+
+/// Whether one of `plan`'s calls teaches a procedure: Jarvis names the task
+/// and never says the steps, so its card takes its « oui » on the screen only
+/// (ADR-0181).
+fn teaches_procedure(plan: &ToolPlan) -> bool {
+    plan.calls
+        .iter()
+        .any(|planned| memory_tool::is_procedure(&planned.call))
 }
 
 #[cfg(test)]
