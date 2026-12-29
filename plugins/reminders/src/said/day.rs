@@ -1,9 +1,19 @@
 //! The day the user's words name, if any.
 
 use super::words::{fold, split};
+use crate::heard::heard;
 
 mod en;
 mod fr;
+
+heard! {
+    /// A year, whose « an » alone is an English article.
+    A_YEAR: &'static [&'static str];
+    /// Today said in two words.
+    THIS_DAY: (&'static str, &'static str);
+    /// Today, once split on its apostrophe.
+    TODAY: &'static str;
+}
 
 /// A day the request must name too.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -12,141 +22,29 @@ pub(crate) enum Day {
     AfterTomorrow,
 }
 
-/// Words that name a day, a weekday, a month or a multi-day period, in French
-/// and English. « aujourd » comes from « aujourd'hui » once split on `'`;
-/// « week » also covers « week-end » once split on `-`; « an » is left out so
-/// the English article in « in an hour » never counts as a day.
-const DAY_WORDS: &[&str] = &[
-    // Relative days and multi-day periods, French.
-    "demain",
-    "aujourd",
-    "jour",
-    "jours",
-    "journée",
-    "journee",
-    "journées",
-    "journees",
-    "semaine",
-    "semaines",
-    "mois",
-    "ans",
-    "année",
-    "annee",
-    "années",
-    "annees",
-    // Relative days and multi-day periods, English (and « week-end »).
-    "today",
-    "tomorrow",
-    "day",
-    "days",
-    "week",
-    "weeks",
-    "weekend",
-    "weekends",
-    "weekday",
-    "weekdays",
-    "month",
-    "months",
-    "year",
-    "years",
-    // Weekdays, French.
-    "lundi",
-    "lundis",
-    "mardi",
-    "mardis",
-    "mercredi",
-    "mercredis",
-    "jeudi",
-    "jeudis",
-    "vendredi",
-    "vendredis",
-    "samedi",
-    "samedis",
-    "dimanche",
-    "dimanches",
-    // Weekdays, English.
-    "monday",
-    "mondays",
-    "tuesday",
-    "tuesdays",
-    "wednesday",
-    "wednesdays",
-    "thursday",
-    "thursdays",
-    "friday",
-    "fridays",
-    "saturday",
-    "saturdays",
-    "sunday",
-    "sundays",
-    // Months, French.
-    "janvier",
-    "février",
-    "fevrier",
-    "mars",
-    "avril",
-    "mai",
-    "juin",
-    "juillet",
-    "août",
-    "aout",
-    "septembre",
-    "octobre",
-    "novembre",
-    "décembre",
-    "decembre",
-    // Months, English.
-    "january",
-    "february",
-    "march",
-    "april",
-    "may",
-    "june",
-    "july",
-    "august",
-    "september",
-    "october",
-    "november",
-    "december",
-];
+heard! {
+    /// Words that name a day, a weekday, a month or a multi-day period, in French
+    /// and English. « aujourd » comes from « aujourd'hui » once split on `'`;
+    /// « week » also covers « week-end » once split on `-`; « an » is left out so
+    /// the English article in « in an hour » never counts as a day.
+    DAY_WORDS: &'static str;
 
-/// Words of another moment than now, which the days leave out.
-const OTHER_TIMES: &[&str] = &[
-    "veille",
-    "lendemain",
-    "matin",
-    "matinée",
-    "midi",
-    "après",
-    "apres",
-    "soir",
-    "soirée",
-    "nuit",
-    "minuit",
-    "morning",
-    "noon",
-    "afternoon",
-    "evening",
-    "night",
-    "tonight",
-    "midnight",
-    "noël",
-    "noel",
-    "christmas",
-    "prochain",
-    "prochaine",
-    "next",
-    "later",
-];
+    /// Words of another moment than now, which the days leave out.
+    OTHER_TIMES: &'static str;
+}
 
 /// Whether `words` contains at least one day, weekday, month or multi-day word.
 pub(super) fn names_a_day(words: &[&str]) -> bool {
     words.iter().any(|word| DAY_WORDS.contains(word))
-        || words.windows(2).any(|pair| pair == ["un", "an"])
+        || A_YEAR
+            .iter()
+            .any(|year| words.windows(year.len()).any(|window| window == *year))
 }
 
-/// Words before a day that make it come back, in French and English.
-const EACH: &[&str] = &["tous", "toutes", "chaque", "every", "each"];
+heard! {
+    /// Words before a day that make it come back, in French and English.
+    EACH: &'static str;
+}
 
 /// Whether a normalized text names days that come back: « tous les lundis ».
 pub(super) fn comes_back(text: &str) -> bool {
@@ -180,8 +78,11 @@ fn but_today(text: &str) -> Vec<&str> {
     let words = split(text);
     let mut others = Vec::new();
     for (at, word) in words.iter().enumerate() {
-        let this_day = *word == "jour" && at > 0 && words[at - 1] == "ce";
-        if !this_day && !["aujourd", "today"].contains(word) {
+        let this_day = at > 0
+            && THIS_DAY
+                .iter()
+                .any(|(this, day)| word == day && words[at - 1] == *this);
+        if !this_day && !TODAY.contains(word) {
             others.push(*word);
         }
     }

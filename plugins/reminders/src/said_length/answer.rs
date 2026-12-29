@@ -10,18 +10,29 @@ use super::resize::{is_resizing, only_adds_or_removes};
 use super::shift::{are_understood, direction, whole_length};
 use super::sum::at_the_start;
 use super::unit::Unit;
-use super::vocabulary::{TIMERS, is_a_number};
+use super::vocabulary::{PLURAL_UNITS, TIMERS, is_a_number};
+use super::{en, fr};
+use crate::heard::heard;
 
-/// Words that say an addition is of time: « rajoute du temps », and not
-/// « ajoute des pâtes ».
-const OF_TIME: &[&str] = &[
-    "temps", "time", "minutes", "minute", "plus", "moins", "more", "less",
-];
+heard! {
+    /// Words that say an addition is of time: « rajoute du temps », and not
+    /// « ajoute des pâtes ».
+    OF_TIME: &'static str;
 
-/// Articles before what is added.
-const ARTICLES: &[&str] = &[
-    "des", "du", "de", "la", "le", "les", "1", "un", "une", "a", "some",
-];
+    /// Articles before what is added.
+    ARTICLES: &'static str;
+}
+
+heard! {
+    /// An article that makes one more: « un minuteur ».
+    ONE: &'static str;
+    /// « Plus de temps »: more or less, said before what it is of, and whether it takes off.
+    MORE_TIME_FIRST: (&'static [&'static str], bool);
+    /// The signs of an hour, which may be one of the clock.
+    HOUR_SIGNS: &'static str;
+    /// Words before a length in the name of a reminder.
+    BEFORE_AN_AMOUNT: &'static str;
+}
 
 /// Whether `text` asks for more time or less on a reminder that is there, and
 /// does not say how much: « prolonge le minuteur », « rajoute du temps », and
@@ -40,7 +51,7 @@ pub(crate) fn lacks_a_length(text: &str) -> bool {
     let about = |word: &str| TIMERS.contains(&word) || OF_TIME.contains(&word);
     let new = words
         .windows(2)
-        .any(|pair| ["1", "un", "une", "a"].contains(&pair[0]) && TIMERS.contains(&pair[1]));
+        .any(|pair| (pair[0] == "1" || ONE.contains(&pair[0])) && TIMERS.contains(&pair[1]));
     // « Ajoute-les » has no word after its article.
     let other = words
         .windows(2)
@@ -61,11 +72,11 @@ pub(crate) fn takes_time_off(text: &str) -> Option<bool> {
     let mut extra = None;
     for at in 0..left.len() {
         // « Plus de temps » is « de plus » said the other way.
-        let turned = match left[at..] {
-            ["plus", "de", ..] => Some((2, false)),
-            ["moins", "de", ..] => Some((2, true)),
-            _ => tail_at(&left[at..]),
-        };
+        let turned = MORE_TIME_FIRST
+            .iter()
+            .find(|(phrase, _)| left[at..].starts_with(phrase))
+            .map(|(phrase, less)| (phrase.len(), *less))
+            .or_else(|| tail_at(&left[at..]));
         if let Some((taken, less)) = turned {
             if extra.is_some_and(|extra| extra != less) {
                 return None;
@@ -94,51 +105,23 @@ pub(crate) fn answered_length(text: &str) -> Option<Duration> {
             return None;
         };
         let left = [&words[..only.start], &words[only.end..]].concat();
-        let clock = only
-            .unit
-            .is_some_and(|unit| ["h", "hr", "hrs"].contains(&unit));
+        let clock = only.unit.is_some_and(|unit| HOUR_SIGNS.contains(&unit));
         (!clock && change_of(&words) == Change::Length && are_understood(&left, None))
             .then(|| only.length())
             .flatten()
     })
 }
 
-/// Words that start the name of a reminder: « celui des pâtes ».
-const NAME_LEADS: &[&str] = &[
-    "le", "la", "les", "l", "celui", "celle", "du", "des", "de", "d", "au", "aux", "à", "mon",
-    "ma", "the", "my", "pour", "rappel", "reminder",
-];
+heard! {
+    /// Words that start the name of a reminder: « celui des pâtes ».
+    NAME_LEADS: &'static str;
 
-/// Words that give another answer than a name, or more than one.
-const NO_ANSWER: &[&str] = &[
-    "non",
-    "no",
-    "mais",
-    "but",
-    "plutôt",
-    "plutot",
-    "rather",
-    "fait",
-    "finalement",
-    "actually",
-    "pas",
-    "not",
-    "et",
-    "and",
-    "enfin",
-    "pardon",
-    "annule",
-    "annuler",
-    "cancel",
-    "euh",
-    "sauf",
-];
+    /// Words that give another answer than a name, or more than one.
+    NO_ANSWER: &'static str;
 
-/// Single words that answer something else than « Lequel ? ».
-const YES_OR_NONE: &[&str] = &[
-    "oui", "yes", "ouais", "ok", "stop", "merci", "thanks", "rien", "nothing", "aucun", "aucune",
-    "none", "laisse", "tous", "toutes", "all", "attends", "wait", "quoi", "what", "bonjour",
-];
+    /// Single words that answer something else than « Lequel ? ».
+    YES_OR_NONE: &'static str;
+}
 
 /// Whether `text` only names a reminder, as the answer to « Lequel ? »: « le
 /// minuteur de vingt minutes », and not « le riz, mais dix minutes ».
@@ -160,7 +143,7 @@ pub(crate) fn names_one(text: &str) -> bool {
     let found = amounts(&words);
     let named = found.iter().all(|amount| {
         words[..amount.start].last().is_none_or(|before| {
-            ["de", "d", "le", "la", "à", "the"].contains(before) || {
+            BEFORE_AN_AMOUNT.contains(before) || {
                 // « Le minuteur vingt minutes »
                 TIMERS.contains(before)
             }
@@ -178,30 +161,14 @@ pub(crate) fn names_one(text: &str) -> bool {
             .any(|word| NO_ANSWER.contains(word) || is_resizing(word))
 }
 
-/// Words that take back the length said just before.
-const CORRECTING: &[&str] = &[
-    "non",
-    "no",
-    "plutôt",
-    "plutot",
-    "finalement",
-    "fait",
-    "pardon",
-    "mets",
-    "met",
-    "passe",
-    "make",
-    "actually",
-    "instead",
-    "rather",
-];
+heard! {
+    /// Words that take back the length said just before.
+    CORRECTIONS: &'static str;
 
-/// Words that may stand beside them and the number, and name nothing else:
-/// « mets le rappel pour quatorze » is an hour of another reminder.
-const BESIDE_A_NUMBER: &[&str] = &[
-    "ah", "oh", "euh", "heu", "mais", "en", "moi", "it", "stp", "svp", "s", "il", "te", "plaît",
-    "plait", "please", "jarvis", "merci", "je", "voulais", "dire",
-];
+    /// Words that may stand beside them and the number, and name nothing else:
+    /// « mets le rappel pour quatorze » is an hour of another reminder.
+    BESIDE_A_NUMBER: &'static str;
+}
 
 /// The length of `text`, a number alone that corrects the timer asked for
 /// `before`, in minutes or in seconds as that one: « un minuteur de dix
@@ -215,8 +182,8 @@ pub(crate) fn corrected_length(text: &str, before: &str) -> Option<Duration> {
         return None;
     };
     let mut beside = [&words[..number.start], &words[number.end..]].concat();
-    let corrects = beside.iter().any(|word| CORRECTING.contains(word));
-    beside.retain(|word| !CORRECTING.contains(word) && !BESIDE_A_NUMBER.contains(word));
+    let corrects = beside.iter().any(|word| CORRECTIONS.contains(word));
+    beside.retain(|word| !CORRECTIONS.contains(word) && !BESIDE_A_NUMBER.contains(word));
     if !corrects || !beside.is_empty() || number.unit.is_some() {
         return None;
     }
@@ -225,7 +192,7 @@ pub(crate) fn corrected_length(text: &str, before: &str) -> Option<Duration> {
     // « Combien reste-t-il au minuteur de dix minutes » sets none.
     let one = set
         .windows(2)
-        .any(|pair| ["1", "un", "une", "a"].contains(&pair[0]) && TIMERS.contains(&pair[1]));
+        .any(|pair| (pair[0] == "1" || ONE.contains(&pair[0])) && TIMERS.contains(&pair[1]));
     let sets =
         (one || names_a_timer(before)) && matches!(change_of(&set), Change::Whole | Change::Length);
     let found = amounts(&set);
@@ -245,52 +212,10 @@ pub(crate) fn corrected_length(text: &str, before: &str) -> Option<Duration> {
     Some(Duration::from_secs(sum.seconds))
 }
 
-/// Words that may stand beside a length and add nothing to it.
-const BESIDE_A_LENGTH: &[&str] = &[
-    "de",
-    "d",
-    "et",
-    "demi",
-    "demie",
-    "quart",
-    "quarts",
-    "dizaine",
-    "quinzaine",
-    "vingtaine",
-    "trentaine",
-    "petite",
-    "petites",
-    "bonne",
-    "bonnes",
-    "encore",
-    "juste",
-    "environ",
-    "peu",
-    "près",
-    "à",
-    "oui",
-    "ok",
-    "allez",
-    "bah",
-    "ben",
-    "bon",
-    "alors",
-    "disons",
-    "mettons",
-    "coup",
-    "du",
-    "a",
-    "an",
-    "and",
-    "half",
-    "quarter",
-    "by",
-    "about",
-    "yes",
-    "for",
-    "pour",
-    "pendant",
-];
+heard! {
+    /// Words that may stand beside a length and add nothing to it.
+    BESIDE_A_LENGTH: &'static str;
+}
 
 /// Whether `text` gives a length and says nothing else: « euh, cinq minutes
 /// stp », and not « pâtes dix minutes ».
@@ -303,7 +228,7 @@ pub(crate) fn says_only_a_length(text: &str) -> bool {
             || Unit::of(word).is_some()
             || BESIDE_A_LENGTH.contains(&word)
             || BESIDE_A_NUMBER.contains(&word)
-            || CORRECTING.contains(&word)
+            || CORRECTIONS.contains(&word)
     })
 }
 
@@ -324,7 +249,7 @@ pub(crate) fn mentions(text: &str, length: Duration) -> bool {
     amounts(&words).iter().any(|amount| {
         amount.length_among(&words) == Some(length)
             || amount.length().is_none()
-                && ["secondes", "minutes", "heures"].iter().any(|unit| {
+                && PLURAL_UNITS.iter().any(|unit| {
                     at_the_start(&[words[amount.start], unit])
                         .is_some_and(|sum| Duration::from_secs(sum.seconds) == length)
                 })

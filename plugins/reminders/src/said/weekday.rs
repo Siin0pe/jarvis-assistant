@@ -5,11 +5,15 @@ use jiff::civil::{Date, DateTime, Time, Weekday};
 
 use super::calendar_names;
 use super::words::{normalize, split};
+use super::{en, fr};
+use crate::heard::heard;
 
-/// Words that may come before a weekday and leave it the day meant. Any
-/// other (« avant vendredi », « la veille de vendredi ») may mean another
-/// day: nothing is checked.
-const LEADS: &[&str] = &["ce", "le", "pour", "on", "this", "next", "for"];
+heard! {
+    /// Words that may come before a weekday and leave it the day meant. Any
+    /// other (« avant vendredi », « la veille de vendredi ») may mean another
+    /// day: nothing is checked.
+    WEEKDAY_LEADS: &'static str;
+}
 
 /// Before this hour, « vendredi à minuit » may be the night that ends
 /// Friday: nothing is checked.
@@ -26,7 +30,7 @@ fn named(said: &str) -> Option<Weekday> {
         .filter(|word| !word.is_empty())
     {
         if let Some(day) = calendar_names::weekday(word) {
-            if found.is_some() || before.is_some_and(|lead| !LEADS.contains(&lead)) {
+            if found.is_some() || before.is_some_and(|lead| !WEEKDAY_LEADS.contains(&lead)) {
                 return None;
             }
             found = Some(day);
@@ -54,7 +58,7 @@ pub(crate) fn alone(said: &str) -> Option<Weekday> {
     let text = normalize(said);
     let only = split(&text)
         .into_iter()
-        .all(|word| LEADS.contains(&word) || calendar_names::weekday(word).is_some());
+        .all(|word| WEEKDAY_LEADS.contains(&word) || calendar_names::weekday(word).is_some());
     only.then(|| named(said)).flatten()
 }
 

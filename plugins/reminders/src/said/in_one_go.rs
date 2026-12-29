@@ -11,6 +11,9 @@ use jiff::civil::Time;
 use super::beside::LONGEST;
 use super::day::names_another_time;
 use super::named_day::{self, NamedDay};
+use super::words::MERIDIEMS;
+use super::{en, fr};
+use crate::heard::heard;
 
 /// The words of a reminder's day and hour.
 #[derive(Debug, PartialEq, Eq)]
@@ -22,18 +25,18 @@ pub(crate) struct InOneGo {
     pub(crate) time: Time,
 }
 
-/// The words before the day, folded and typed in haste too.
-const ASKS: &[[&str; 2]] = &[
-    ["rappelle", "moi"],
-    ["rappele", "moi"],
-    ["rapelle", "moi"],
-    ["rappel", "moi"],
-    ["me", "rappeler"],
-    ["remind", "me"],
-];
-
-/// Words that go on with the hour: « 9 heures et demie », « 9h moins le quart ».
-const GOES_ON: &[&str] = &["demi", "demie", "quart", "moins", "half", "quarter"];
+heard! {
+    /// The words before the day, folded and typed in haste too.
+    REMINDS: [&'static str; 2];
+    /// Words that go on with the hour: « 9 heures et demie », « 9h moins le
+    /// quart ».
+    PARTS_OF_AN_HOUR: &'static str;
+    /// Words before the hour.
+    AT: &'static str;
+    NOON: &'static str;
+    /// What follows the number of an hour.
+    HOURS: &'static str;
+}
 
 /// No day of the month: any number after the hour may be another moment.
 const NO_DAY: i8 = -1;
@@ -44,10 +47,10 @@ pub(crate) fn read(text: &str) -> Option<InOneGo> {
     let words: Vec<&str> = words.iter().map(String::as_str).collect();
     let asked = words
         .windows(2)
-        .position(|pair| ASKS.iter().any(|asks| pair == asks))?;
+        .position(|pair| REMINDS.iter().any(|asks| pair == asks))?;
     let (day, after) = day(&words[asked + 2..])?;
     let (time, rest) = hour(after)?;
-    if rest.iter().any(|word| GOES_ON.contains(word)) {
+    if rest.iter().any(|word| PARTS_OF_AN_HOUR.contains(word)) {
         return None;
     }
     // « Rappelle-moi demain à 20h de réviser, euh non, ce soir ». « Une » is 1.
@@ -74,18 +77,18 @@ fn day<'a, 'b>(words: &'b [&'a str]) -> Option<(&'b [&'a str], &'b [&'a str])> {
 /// « midi », "at 9 am". Midnight may be either end of the day.
 fn hour<'a, 'b>(words: &'b [&'a str]) -> Option<(Time, &'b [&'a str])> {
     let words = match words {
-        ["a" | "vers" | "at" | "around", rest @ ..] => rest,
+        [at, rest @ ..] if AT.contains(at) => rest,
         _ => words,
     };
     let (hour, minute, rest) = match words {
-        ["midi" | "noon", rest @ ..] => (12, 0, rest),
-        [hour, half, rest @ ..] if ["am", "pm"].contains(half) => {
+        [noon, rest @ ..] if NOON.contains(noon) => (12, 0, rest),
+        [hour, half, rest @ ..] if MERIDIEMS.contains(half) => {
             (twelve(hour.parse().ok()?, half)?, 0, rest)
         }
-        [hour, "h" | "heure" | "heures", minute, rest @ ..] if minute.parse::<i8>().is_ok() => {
+        [hour, sign, minute, rest @ ..] if HOURS.contains(sign) && minute.parse::<i8>().is_ok() => {
             (hour.parse().ok()?, minute.parse().ok()?, rest)
         }
-        [hour, "h" | "heure" | "heures", rest @ ..] => (hour.parse().ok()?, 0, rest),
+        [hour, sign, rest @ ..] if HOURS.contains(sign) => (hour.parse().ok()?, 0, rest),
         [word, rest @ ..] => {
             if let Some((hour, minute)) = word.split_once('h') {
                 let minute = if minute.is_empty() { "0" } else { minute };

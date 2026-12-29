@@ -12,7 +12,11 @@ use text2num::{Language, replace_numbers_in_text};
 
 use super::calendar_names::{month, weekday};
 use super::day::is_tomorrow;
+use super::next_time::ORDINAL_ENDINGS;
+use super::span::Span;
 use super::words::fold;
+use super::{en, fr};
+use crate::heard::heard;
 
 /// What a user's words say of a day.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -33,37 +37,31 @@ pub(super) enum NamedDay {
     Weekday,
 }
 
-/// What a day is counted in.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Span {
-    /// « Trois jours ».
-    Days,
-    /// « Deux semaines ».
-    Weeks,
-    /// « Un mois ».
-    Months,
-    /// « Un an ».
-    Years,
+heard! {
+    /// Words that change nothing before a day. All the words here are folded.
+    BEFORE_A_DAY: &'static str;
+    /// Those that make a number a day of the month: « le 3 ».
+    THE: &'static str;
+    /// Parts of a day, and politeness, that change nothing after it.
+    AFTER_A_DAY: &'static str;
+    /// Parts of a day in several words: « après-midi », "in the morning".
+    pub(super) PARTS_OF_A_DAY: &'static [&'static str];
+    YESTERDAY: &'static str;
+    /// Words that put « demain » off by a day.
+    A_DAY_LATER: &'static [&'static str];
+    /// Words that put « hier » back by a day.
+    A_DAY_EARLIER: &'static [&'static str];
+    /// Words before a length counted from today: « dans trois jours ».
+    FROM_TODAY: &'static str;
+    /// What a day is counted in.
+    SPANS: (&'static str, Span);
+    /// The count one, "a week" included.
+    ONE: &'static str;
+    /// Words between a day and its month: "the 3rd of January".
+    OF_A_MONTH: &'static str;
+    /// How `text2num` reads the numbers of each language.
+    NUMBERS: fn() -> Language;
 }
-
-/// Words that change nothing before a day. All the words here are folded.
-const LEADS: &[&str] = &["pour", "a", "au", "le", "ce", "for", "to", "on", "the"];
-
-/// Parts of a day, and politeness, that change nothing after it.
-const TAILS: &[&str] = &[
-    "matin",
-    "midi",
-    "soir",
-    "matinee",
-    "morning",
-    "afternoon",
-    "evening",
-    "stp",
-    "svp",
-    "please",
-];
-
-const YESTERDAY: &[&str] = &["hier", "yesterday"];
 
 /// The day `text` says, and nothing else: `None` as soon as a word is unknown.
 pub(super) fn read(text: &str) -> Option<NamedDay> {
@@ -73,33 +71,24 @@ pub(super) fn read(text: &str) -> Option<NamedDay> {
     // « Le 3 », and not « 3 », which may be an hour.
     let mut led = false;
     while let [first, after @ ..] = rest
-        && LEADS.contains(first)
+        && BEFORE_A_DAY.contains(first)
     {
-        led = ["le", "au", "the"].contains(first);
+        led = THE.contains(first);
         rest = after;
     }
-    loop {
-        rest = match rest {
-            // « Après-demain après-midi »
-            [before @ .., "apres", "midi"] | [before @ .., "in", "the", _]
-                if !before.is_empty() =>
-            {
-                before
-            }
-            [before @ .., last] if !before.is_empty() && TAILS.contains(last) => before,
-            _ => break,
-        };
+    // « Après-demain après-midi »
+    while let Some(before) = without_its_part(rest) {
+        rest = before;
+    }
+    if let Some((day, before)) = rest.split_last()
+        && let Some(count) = beside_today(before, day)
+    {
+        return Some(NamedDay::FromToday(count, Span::Days));
     }
     match rest {
-        [day] if is_tomorrow(day) => Some(NamedDay::FromToday(1, Span::Days)),
-        [day] if YESTERDAY.contains(day) => Some(NamedDay::FromToday(-1, Span::Days)),
-        ["apres", day] | ["day", "after", day] if is_tomorrow(day) => {
-            Some(NamedDay::FromToday(2, Span::Days))
+        [from, count, unit] if FROM_TODAY.contains(from) => {
+            Some(NamedDay::FromToday(number(count)?, Span::of(unit)?))
         }
-        ["avant", "hier"] | ["day", "before", "yesterday"] => {
-            Some(NamedDay::FromToday(-2, Span::Days))
-        }
-        ["dans" | "in", count, unit] => Some(NamedDay::FromToday(number(count)?, Span::of(unit)?)),
         [day] if weekday(day).is_some() => Some(NamedDay::Weekday),
         // « Vendredi 9 » may be Friday at nine: a weekday needs the month.
         [name, date @ ..] if weekday(name).is_some() => read_date(date, false),
@@ -107,10 +96,38 @@ pub(super) fn read(text: &str) -> Option<NamedDay> {
     }
 }
 
+/// `words` without the part of a day, or the politeness, that ends them.
+fn without_its_part<'a, 'b>(words: &'b [&'a str]) -> Option<&'b [&'a str]> {
+    PARTS_OF_A_DAY
+        .iter()
+        .find_map(|part| words.strip_suffix(*part))
+        .or_else(|| {
+            let (last, before) = words.split_last()?;
+            AFTER_A_DAY.contains(last).then_some(before)
+        })
+        .filter(|before| !before.is_empty())
+}
+
+/// How many days after today `day` is, with the words `before` it: « demain »,
+/// « après-demain », « hier », « avant-hier ».
+fn beside_today(before: &[&str], day: &str) -> Option<i16> {
+    let (count, further) = if is_tomorrow(day) {
+        (1, &A_DAY_LATER)
+    } else if YESTERDAY.contains(&day) {
+        (-1, &A_DAY_EARLIER)
+    } else {
+        return None;
+    };
+    if before.is_empty() {
+        return Some(count);
+    }
+    further.contains(&before).then_some(2 * count)
+}
+
 /// The length in « dans deux jours », "in a week": « deux jours », "a week".
 pub(crate) fn length_from_today(text: &str) -> Option<&str> {
     let (first, length) = text.trim().split_once(char::is_whitespace)?;
-    (["dans", "in"].contains(&first.to_lowercase().as_str())
+    (FROM_TODAY.contains(&first.to_lowercase().as_str())
         && matches!(read(text), Some(NamedDay::FromToday(..))))
     .then_some(length)
 }
@@ -123,7 +140,8 @@ fn read_date(words: &[&str], led: bool) -> Option<NamedDay> {
         _ => (words, None),
     };
     let (day, month) = match words {
-        [day, "of", name] | [day, name] if month(name).is_some() => (day, month(name)),
+        [day, of, name] if OF_A_MONTH.contains(of) && month(name).is_some() => (day, month(name)),
+        [day, name] if month(name).is_some() => (day, month(name)),
         [name, day] => (day, Some(month(name)?)),
         [day] if day.contains('/') => {
             let mut parts = day.split('/');
@@ -156,20 +174,15 @@ fn date(day: &str, month: Option<i8>, year: Option<i16>) -> Option<NamedDay> {
 
 impl Span {
     fn of(word: &str) -> Option<Self> {
-        Some(match word {
-            "jour" | "jours" | "day" | "days" => Self::Days,
-            "semaine" | "semaines" | "week" | "weeks" => Self::Weeks,
-            "mois" | "month" | "months" => Self::Months,
-            "an" | "ans" | "annee" | "annees" | "year" | "years" => Self::Years,
-            _ => return None,
-        })
+        let (_, span) = SPANS.iter().find(|(name, _)| *name == word)?;
+        Some(*span)
     }
 }
 
 /// The count `word` is, "a week" included. A thousand days or more is no
 /// reminder.
 fn number(word: &str) -> Option<i16> {
-    if ["un", "une", "a", "one"].contains(&word) {
+    if ONE.contains(&word) {
         return Some(1);
     }
     ordinal(word)
@@ -178,8 +191,8 @@ fn number(word: &str) -> Option<i16> {
 /// The number written in digits in `word`, « 1er » and "3rd" included.
 fn ordinal(word: &str) -> Option<i16> {
     let digits = word.trim_end_matches(|c: char| !c.is_ascii_digit());
-    ["", "er", "st", "nd", "rd", "th"]
-        .contains(&&word[digits.len()..])
+    let ending = &word[digits.len()..];
+    (ending.is_empty() || ORDINAL_ENDINGS.contains(&ending))
         .then(|| digits.parse().ok())
         .flatten()
         .filter(|number| *number < 1000)
@@ -190,23 +203,21 @@ pub(super) fn words(text: &str) -> Vec<String> {
     let mut text = split(&fold(text))
         .into_iter()
         .fold(String::new(), |mut text, word| {
-            // « Le 20 sept » is no « 20 7 ».
-            let dated = word == "sept"
+            let dated = word == fr::SEPT.0
                 && text
                     .split(' ')
                     .rfind(|word| !word.is_empty())
                     .is_some_and(|last| last.starts_with(|first: char| first.is_ascii_digit()));
-            text.push_str(if dated { "septembre" } else { word });
+            text.push_str(if dated { fr::SEPT.1 } else { word });
             text.push(' ');
             text
         });
-    for language in [Language::french(), Language::english()] {
-        text = replace_numbers_in_text(&text, &language, 0.0);
+    for language in NUMBERS.iter() {
+        text = replace_numbers_in_text(&text, &language(), 0.0);
     }
     split(&text)
         .into_iter()
-        // `text2num` leaves « neuf » alone where it may mean « new ».
-        .map(|word| if word == "neuf" { "9" } else { word }.to_owned())
+        .map(|word| if word == fr::NINE { "9" } else { word }.to_owned())
         .collect()
 }
 

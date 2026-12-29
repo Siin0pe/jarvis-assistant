@@ -6,6 +6,19 @@ use super::resize::{TYING, is_resizing, is_whole, resizes};
 use super::scan::lengths;
 use super::vocabulary::is_a_unit;
 use super::words::words;
+use super::{en, fr};
+use crate::heard::heard;
+
+heard! {
+    /// Words before the length something is taken to: « jusqu'à vingt minutes ».
+    UNTIL: &'static [&'static str];
+    /// What takes time off before a length: "take off five minutes".
+    OFF: &'static str;
+    /// What takes time off before a length with nothing else before it: « moins 5 ».
+    LESS: &'static str;
+    /// Words after which « plus » adds nothing: « au plus 5 minutes ».
+    NO_HEAD_AFTER: &'static str;
+}
 
 /// What a sentence asks of the length of a running timer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -22,66 +35,25 @@ pub(crate) enum Change {
     Nothing,
 }
 
-/// Words that, right after a length or its number, say it is added: « cinq
-/// minutes de plus », "five more minutes".
-const MORE_TAILS: &[&[&str]] = &[
-    &["de", "plus"],
-    &["en", "plus"],
-    &["plus", "tard"],
-    &["en", "rab"],
-    &["de", "rab"],
-    &["de", "rallonge"],
-    &["supplémentaires"],
-    &["supplémentaire"],
-    &["supplementaires"],
-    &["supplementaire"],
-    &["autres"],
-    &["more"],
-    &["extra"],
-    &["additional"],
-    &["later"],
-    &["longer"],
-];
+heard! {
+    /// Words that, right after a length or its number, say it is added: « cinq
+    /// minutes de plus », "five more minutes".
+    MORE_TAILS: &'static [&'static str];
 
-/// Words that, there, say it is taken off: « cinq minutes de moins ».
-const LESS_TAILS: &[&[&str]] = &[
-    &["de", "moins"],
-    &["en", "moins"],
-    &["plus", "tôt"],
-    &["plus", "tot"],
-    &["plus", "court"],
-    &["earlier"],
-    &["shorter"],
-    &["less"],
-    &["off"],
-];
+    /// Words that, there, say it is taken off: « cinq minutes de moins ».
+    LESS_TAILS: &'static [&'static str];
 
-/// Words that say it is added right before a length: "another five minutes",
-/// « + 5 ».
-const HEADS: &[&str] = &["another", "extra", "additional", "plus"];
+    /// Words that say it is added right before a length: "another five minutes",
+    /// « + 5 ».
+    HEADS: &'static str;
 
-/// Words that ask for more time or less.
-const MORE_TIME: &[&[&str]] = &[
-    &["plus", "de"],
-    &["de", "plus"],
-    &["en", "plus"],
-    &["moins", "de"],
-    &["de", "moins"],
-    &["en", "moins"],
-    &["more"],
-    &["less", "time"],
-];
+    /// Words that ask for more time or less.
+    MORE_TIME: &'static [&'static str];
 
-/// Words that name a timer by when it rings: « celui qui sonne dans huit
-/// minutes ».
-const RINGING: &[&[&str]] = &[
-    &["qui", "sonne"],
-    &["that", "rings"],
-    &["which", "rings"],
-    &["1", "ringing"],
-    &["1", "in"],
-    &["celui", "dans"],
-];
+    /// Words that name a timer by when it rings: « celui qui sonne dans huit
+    /// minutes ».
+    RINGING: &'static [&'static str];
+}
 
 /// What `text` asks of the length of a running timer.
 #[must_use]
@@ -94,16 +66,16 @@ pub(crate) fn change(text: &str) -> Change {
 /// The words of `text`, with « + » and « plus long » as « de plus », and a
 /// first « - » as « moins ».
 pub(super) fn changed_words(text: &str) -> Vec<String> {
-    let text = text.to_lowercase().replace('+', " plus ");
+    let text = text.to_lowercase().replace('+', fr::PLUS_SIGN);
     let text = match text.trim_start().strip_prefix('-') {
         Some(rest) if rest.trim_start().starts_with(|c: char| c.is_ascii_digit()) => {
-            format!("moins {rest}")
+            format!("{} {rest}", fr::MINUS_SIGN)
         }
         _ => text,
     };
     // « Rajoute un peu de temps » gives no number.
-    let text = text.replace("un peu ", " ");
-    words(&text.replace("plus long", "de plus "))
+    let text = text.replace(fr::A_LITTLE, " ");
+    words(&text.replace(fr::LONGER.0, fr::LONGER.1))
 }
 
 /// [`change`], of its words.
@@ -126,10 +98,11 @@ pub(super) fn change_of(words: &[&str]) -> Change {
     }
     let whole = |start: usize| is_whole(&words[..start]);
     // « Prolonge le minuteur de dix minutes jusqu'à vingt minutes »
-    if found
-        .iter()
-        .any(|amount| words[..amount.start].ends_with(&["jusqu", "à"]))
-    {
+    if found.iter().any(|amount| {
+        UNTIL
+            .iter()
+            .any(|until| words[..amount.start].ends_with(until))
+    }) {
         return Change::Whole;
     }
     if resized && !found.iter().all(|amount| whole(amount.start)) {
@@ -144,13 +117,11 @@ pub(super) fn change_of(words: &[&str]) -> Change {
     }
 }
 
-/// Words that may stand between the word that adds and the length: « rajoute-moi
-/// une heure », "push it back an hour".
-const BETWEEN: &[&str] = &[
-    "encore", "again", "moi", "me", "lui", "le", "la", "it", "un", "une", "a", "an", "juste",
-    "just", "environ", "about", "aussi", "back", "my", "reminder", "au", "moins", "s", "il", "te",
-    "plaît", "plait", "stp",
-];
+heard! {
+    /// Words that may stand between the word that adds and the length: « rajoute-moi
+    /// une heure », "push it back an hour".
+    BETWEEN: &'static str;
+}
 
 /// Whether `request` adds `said` or takes it off, and says so beside it:
 /// « prolonge d'une heure », and not « repousse-le pour neuf heures ».
@@ -182,21 +153,23 @@ pub(super) fn extra(words: &[&str], amount: &Amount<'_>) -> Option<bool> {
     let ends = |tails: &[&[&str]]| tails.iter().any(|tail| after.starts_with(tail));
     let before = &words[..amount.start];
     // « Take off five minutes », « -5 minutes »
-    if ends(LESS_TAILS) || before.last() == Some(&"off") || before == ["moins"] {
+    let opens = before.last().is_some_and(|word| OFF.contains(word));
+    let alone = matches!(before, [only] if LESS.contains(only));
+    if ends(&LESS_TAILS) || opens || alone {
         return Some(true);
     }
     let headed = match before {
-        [.., before, head] => HEADS.contains(head) && *before != "au",
+        [.., before, head] => HEADS.contains(head) && !NO_HEAD_AFTER.contains(before),
         [head] => HEADS.contains(head),
         [] => false,
     };
-    (headed || ends(MORE_TAILS)).then_some(false)
+    (headed || ends(&MORE_TAILS)).then_some(false)
 }
 
 /// How many of the first `words` say that what comes before is added or taken
 /// off (`true`): « plus tôt », "longer".
 pub(super) fn tail_at(words: &[&str]) -> Option<(usize, bool)> {
-    [(MORE_TAILS, false), (LESS_TAILS, true)]
+    [(&MORE_TAILS, false), (&LESS_TAILS, true)]
         .iter()
         .find_map(|(tails, less)| {
             let tail = tails.iter().find(|tail| words.starts_with(tail))?;
@@ -214,7 +187,7 @@ pub(super) fn extra_span(words: &[&str], amount: &Amount<'_>) -> (usize, usize) 
     let end = unit + usize::from(tail > 0 && is_a_unit(words, unit));
     let head = amount.start > 0
         && (HEADS.contains(&words[amount.start - 1])
-            || ["off", "moins"].contains(&words[amount.start - 1])
+            || (OFF.contains(&words[amount.start - 1]) || LESS.contains(&words[amount.start - 1]))
                 && extra(words, amount) == Some(true));
     (amount.start - usize::from(head), end)
 }

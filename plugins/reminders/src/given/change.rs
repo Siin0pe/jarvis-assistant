@@ -157,7 +157,7 @@ fn wants_another(turns: &[SaidTurn]) -> bool {
 
 /// Whether `text` names a timer.
 fn names_a_timer(text: &str) -> bool {
-    holds(text, &[said_length::TIMERS])
+    holds(text, &[&said_length::TIMERS])
 }
 
 /// Whether `request` takes time off (`true`) or adds some (`false`), read from

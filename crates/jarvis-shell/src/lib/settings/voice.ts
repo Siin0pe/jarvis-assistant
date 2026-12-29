@@ -9,7 +9,7 @@ import type { CommandError } from "../protocol/CommandError";
 import type { CoreSettings } from "../protocol/CoreSettings";
 import type { Lang } from "../protocol/Lang";
 import type { VoiceInfo } from "../protocol/VoiceInfo";
-import { texts } from "../texts";
+import { type Sentence, texts } from "../texts";
 import type { PlaySample } from "./voice-sample";
 
 /** The settings the section edits; the others are sent back as read. */
@@ -125,7 +125,7 @@ function testRefusalText(error: CommandError): string {
 }
 
 /** How the last test of a voice went. */
-export type VoiceTest = { kind: "started"; voice: string; lang: Lang } | { kind: "failed"; text: string };
+export type VoiceTest = { kind: "started"; voice: string; lang: Lang } | { kind: "failed"; text: Sentence };
 
 /**
  * Runs the test of a voice and says how it went. `notDownloaded` is `null` for
@@ -134,7 +134,7 @@ export type VoiceTest = { kind: "started"; voice: string; lang: Lang } | { kind:
  */
 export async function runVoiceTest(
   started: Extract<VoiceTest, { kind: "started" }>,
-  notDownloaded: string | null,
+  notDownloaded: Sentence | null,
   send: Send,
   playSample: PlaySample,
 ): Promise<VoiceTest> {
@@ -143,9 +143,9 @@ export async function runVoiceTest(
   }
   try {
     const outcome = await send({ type: "voice.test", lang: started.lang });
-    return outcome.status === "rejected" ? { kind: "failed", text: testRefusalText(outcome.error) } : started;
+    return outcome.status === "rejected" ? { kind: "failed", text: () => testRefusalText(outcome.error) } : started;
   } catch {
-    return { kind: "failed", text: texts.voice.testUnreachable };
+    return { kind: "failed", text: () => texts.voice.testUnreachable };
   }
 }
 
@@ -160,6 +160,6 @@ export function testLine(
   lang: Lang | undefined,
 ): { text: string; failed: boolean } | null {
   if (test === null) return null;
-  if (test.kind === "failed") return { text: test.text, failed: true };
+  if (test.kind === "failed") return { text: test.text(), failed: true };
   return test.voice === voice && test.lang === lang ? { text: texts.voice.testStarted, failed: false } : null;
 }

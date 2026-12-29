@@ -12,6 +12,8 @@ fn a_day_counted_from_today_is_read() {
         ("à demain soir stp", 1, Span::Days),
         ("demain après-midi", 1, Span::Days),
         ("tomorrow in the morning", 1, Span::Days),
+        ("tomorrow in the late afternoon", 1, Span::Days),
+        ("tomorrow in the early morning", 1, Span::Days),
         ("après-demain", 2, Span::Days),
         ("apres demain après-midi", 2, Span::Days),
         ("the day after tomorrow", 2, Span::Days),

@@ -6,17 +6,21 @@ use std::sync::LazyLock;
 use icu_calendar::{Gregorian, Iso};
 use icu_datetime::FixedCalendarDateTimeFormatter;
 use icu_datetime::fieldsets::{E, M};
-use icu_locale_core::{Locale, locale};
+use icu_locale_core::Locale;
 use jiff::ToSpan as _;
 use jiff::civil::{Date, Weekday, date};
 use jiff_icu::ConvertFrom as _;
 
 use super::words::fold;
+use super::{en, fr};
+use crate::heard::heard;
 
-const LANGUAGES: [Locale; 2] = [locale!("fr"), locale!("en")];
-
-/// Short names people write that CLDR does not give, folded: « fév ».
-const TYPED: &[(&str, i8)] = &[("fev", 2)];
+heard! {
+    /// The languages whose names are read.
+    LOCALES: Locale;
+    /// Short names people write that CLDR does not give, folded: « fév ».
+    TYPED_MONTHS: (&'static str, i8);
+}
 
 static NAMES: LazyLock<Names> = LazyLock::new(Names::read);
 
@@ -24,7 +28,7 @@ static NAMES: LazyLock<Names> = LazyLock::new(Names::read);
 pub(super) fn month(word: &str) -> Option<i8> {
     let known = NAMES.months.iter().map(|(name, month)| (&**name, *month));
     known
-        .chain(TYPED.iter().copied())
+        .chain(TYPED_MONTHS.iter().copied())
         .find_map(|(name, month)| (name == word).then_some(month))
 }
 
@@ -96,7 +100,7 @@ fn written(
     write: impl Fn(&Locale, &icu_calendar::Date<Gregorian>) -> Option<String>,
 ) -> Vec<(String, Date)> {
     let mut names = Vec::new();
-    for locale in &LANGUAGES {
+    for locale in LOCALES.iter() {
         for date in dates {
             let day = icu_calendar::Date::<Iso>::convert_from(*date).to_calendar(Gregorian);
             if let Some(name) = write(locale, &day) {

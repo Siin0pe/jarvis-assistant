@@ -6,7 +6,8 @@ use jiff::ToSpan as _;
 use jiff::civil::{Date, DateTime};
 
 use super::beside::{self, Beside};
-use super::named_day::{self, NamedDay, Span};
+use super::named_day::{self, NamedDay};
+use super::span::Span;
 use super::weekday::{self, NIGHT_ENDS};
 
 /// Months looked through for a day some do not have, 29 February included.

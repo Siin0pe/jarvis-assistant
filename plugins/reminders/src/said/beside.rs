@@ -1,9 +1,20 @@
 //! What stands beside the hour in the words of `timeSaid`: a day, « demain à
 //! 9 h », or nothing more.
 
-use super::named_day::{self, NamedDay};
-use super::next_time::HOURS;
+use super::named_day::{self, NamedDay, PARTS_OF_A_DAY};
+use super::next_time::CLOCK_NUMBERS;
 use super::words::fold;
+use super::{en, fr};
+use crate::heard::heard;
+
+heard! {
+    /// Words that go on with an hour already begun.
+    HOUR_GOES_ON: &'static str;
+    /// Words that announce more.
+    HOUR_LEADS_ON: &'static str;
+    /// The other words of an hour, but its number.
+    HOUR_REST: &'static str;
+}
 
 /// The most words that say one day: « le jeudi 31 décembre 2026 après-midi ».
 pub(super) const LONGEST: usize = 7;
@@ -69,58 +80,24 @@ fn is_an_hour(words: &[&str]) -> bool {
     let (Some(first), Some(last)) = (words.first(), words.last()) else {
         return true;
     };
-    !GOES_ON.contains(first)
-        && !LEADS_ON.contains(last)
+    !HOUR_GOES_ON.contains(first)
+        && !HOUR_LEADS_ON.contains(last)
         && words.iter().enumerate().all(|(at, word)| {
             // « Trois heures de l'après-midi », and not « 24 heures après »
-            let afternoon = *word == "apres" && words.get(at + 1) == Some(&"midi");
-            afternoon
-                || word.starts_with(|first: char| first.is_ascii_digit()) && !word.contains('/')
-                || [HOURS, WORDS, GOES_ON, LEADS_ON]
+            let part = PARTS_OF_A_DAY
+                .iter()
+                .any(|part| words[at..].starts_with(part));
+            part || word.starts_with(|first: char| first.is_ascii_digit()) && !word.contains('/')
+                || [&CLOCK_NUMBERS, &HOUR_REST, &HOUR_GOES_ON, &HOUR_LEADS_ON]
                     .iter()
                     .any(|known| known.contains(word))
         })
 }
 
-/// Words that go on with an hour already begun.
-const GOES_ON: &[&str] = &[
-    "h", "heure", "heures", "demie", "demi", "quart", "am", "pm", "m", "p", "o", "clock", "past",
-    "et",
-];
-
-/// Words that announce more.
-const LEADS_ON: &[&str] = &[
-    "a", "vers", "pour", "moins", "du", "de", "l", "le", "at", "around", "in", "the", "to", "et",
-];
-
-/// The other words of an hour, but its number.
-const WORDS: &[&str] = &[
-    "zero",
-    "trente",
-    "quarante",
-    "cinquante",
-    "thirty",
-    "fifteen",
-    "forty",
-    "fifty",
-    "midi",
-    "minuit",
-    "matin",
-    "soir",
-    "pile",
-    "precises",
-    "noon",
-    "midnight",
-    "morning",
-    "afternoon",
-    "evening",
-    "sharp",
-    "stp",
-];
-
 #[cfg(test)]
 mod tests {
-    use super::super::named_day::{NamedDay, Span};
+    use super::super::named_day::NamedDay;
+    use super::super::span::Span;
     use super::{Beside, read};
 
     #[test]

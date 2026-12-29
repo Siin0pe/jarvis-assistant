@@ -2,6 +2,14 @@
 
 use unicode_normalization::{UnicodeNormalization as _, char::is_combining_mark};
 
+use super::{en, fr};
+use crate::heard::heard;
+
+heard! {
+    /// Marks of half a day.
+    pub(super) MERIDIEMS: &'static str;
+}
+
 /// Lowercases and straightens apostrophes so words match regardless of case.
 pub(super) fn normalize(text: &str) -> String {
     text.to_lowercase()
