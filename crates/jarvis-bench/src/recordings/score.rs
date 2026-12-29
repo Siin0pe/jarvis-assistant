@@ -1,9 +1,9 @@
 //! What one replay of a recording tells, and the tallies of a session:
 //! wakes on the name, wakes on traps and on the room, word errors in a
-//! conversation. Counts only: no transcript leaves this module.
+//! conversation, stops missed and wrong. Counts only: no transcript leaves this module.
 
 use jarvis_protocol::VoiceEvent;
-use jarvis_voice::Addressing;
+use jarvis_voice::{Addressing, opens_on_stop};
 use serde::Serialize;
 
 use super::labels::{Clip, Section};
@@ -22,6 +22,8 @@ pub const WAKE_WITHIN_S: f64 = 4.0;
 pub struct ClipRun {
     /// When each `voice.wake` came at rest, in seconds of the recording.
     pub wakes: Vec<f64>,
+    /// Whether a conversation heard a stop in it.
+    pub stop: bool,
     /// What a conversation heard of it: its `voice.final` texts, in order;
     /// `None` when it was not replayed in a conversation.
     pub conversation: Option<Vec<String>>,
@@ -147,6 +149,10 @@ pub struct Tally {
     /// Their transcripts holding more than [`EXTRA_WORDS`] words beyond the
     /// sentence: Jarvis's echo kept with the user's words.
     pub over_extra_words: Share,
+    /// Recordings whose sentence opens on a stop, where none was heard.
+    pub stops_missed: Share,
+    /// The other recordings, where a stop was heard.
+    pub stops_wrong: Share,
     /// Recordings the recording page flagged (speech cut, noise).
     pub flagged: usize,
 }
@@ -156,6 +162,11 @@ impl Tally {
     pub fn add(&mut self, clip: &Clip, run: &ClipRun, seconds: f64) {
         self.flagged += usize::from(clip.flagged);
         let text = clip.text.as_deref().unwrap_or_default();
+        if opens_on_stop(text) {
+            self.stops_missed.count(!run.stop);
+        } else {
+            self.stops_wrong.count(run.stop);
+        }
         match clip.section {
             Section::SeriesClip => {
                 self.name_clips_woken.count(!run.wakes.is_empty());
@@ -256,6 +267,8 @@ impl Tally {
         add(&mut self.over_heard, other.over_heard);
         add(&mut self.over_flow, other.over_flow);
         add(&mut self.over_extra_words, other.over_extra_words);
+        add(&mut self.stops_missed, other.stops_missed);
+        add(&mut self.stops_wrong, other.stops_wrong);
         self.flagged += other.flagged;
     }
 }
@@ -282,6 +295,7 @@ mod tests {
     fn run(wakes: &[f64], conversation: Option<&[&str]>) -> ClipRun {
         ClipRun {
             wakes: wakes.to_vec(),
+            stop: false,
             conversation: conversation.map(|texts| texts.iter().map(|&t| t.to_owned()).collect()),
             starts_per_final: Vec::new(),
             opened: None,
@@ -397,6 +411,25 @@ mod tests {
         tally.add(&name, &run(&[], Some(&["J'arrive."])), 2.0);
         assert_eq!(tally.name_clips_woken, Share { of: 2, did: 1 });
         assert_eq!(tally.name_clips_called, Share { of: 2, did: 1 });
+    }
+
+    #[test]
+    fn a_stop_is_missed_on_a_sentence_that_opens_on_one_and_wrong_on_another() {
+        let mut tally = Tally::default();
+        let stop = clip(Section::Trap, Some("Arrête le minuteur."), &[]);
+        let other = clip(Section::Trap, Some("Il faut que ça stop."), &[]);
+        let room = clip(Section::Ambient, None, &[]);
+        let heard = |stop| ClipRun {
+            stop,
+            ..run(&[], None)
+        };
+        tally.add(&stop, &heard(true), 2.0);
+        tally.add(&stop, &heard(false), 2.0);
+        tally.add(&other, &heard(true), 2.0);
+        tally.add(&other, &heard(false), 2.0);
+        tally.add(&room, &heard(false), 2.0);
+        assert_eq!(tally.stops_missed, Share { of: 2, did: 1 });
+        assert_eq!(tally.stops_wrong, Share { of: 3, did: 1 });
     }
 
     #[test]

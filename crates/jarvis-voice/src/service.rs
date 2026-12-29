@@ -53,6 +53,7 @@ use crate::reading::spoken;
 use crate::tts::{Speaker, VoiceSwitch};
 use control::{Command, CommandSender, Key};
 use listening::Listening;
+pub use hearing::opens_on_stop;
 pub use offline::{Listen, OfflineListening};
 pub use ports::{ListeningParts, LoadRecognizer, SpeechParts, VoiceParts, VoiceStartError};
 use probe::Probe;

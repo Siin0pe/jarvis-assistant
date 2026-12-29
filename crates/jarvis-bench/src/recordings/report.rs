@@ -66,7 +66,7 @@ pub struct RecordingsReport {
 }
 
 /// The measures of the report, one row each, a cell per tally.
-const ROWS: [Row; 16] = [
+const ROWS: [Row; 18] = [
     ("Name alone: woken at rest", |t| share(t.name_clips_woken)),
     ("Name alone: a call in a conversation", |t| {
         share(t.name_clips_called)
@@ -118,6 +118,8 @@ const ROWS: [Row; 16] = [
         "Traps over Jarvis's voice: transcripts with his words kept",
         |t| share(t.over_extra_words),
     ),
+    ("Stops: missed", |t| share(t.stops_missed)),
+    ("Stops: wrong", |t| share(t.stops_wrong)),
 ];
 
 impl RecordingsReport {
@@ -127,8 +129,8 @@ impl RecordingsReport {
         let mut md = vec!["# Listening bench on recordings\n".to_owned()];
         md.push(machine_line(&self.machine));
         md.push(format!(
-            "- {} recordings in {} sessions, each replayed at rest, then in a conversation \
-             (but the series), with {} s of silence after it; French settings; Nemotron and \
+            "- {} recordings in {} sessions, each replayed at rest, then in a conversation, \
+             with {} s of silence after it; French settings; Nemotron and \
              the second pass on 2 threads each.\n",
             self.recordings,
             self.runs.first().map_or(0, |run| run.sessions.len()),
@@ -181,7 +183,8 @@ impl RecordingsReport {
              shortcut pressed while the user speaks. A trap over Jarvis's voice starts \
              1.5 s after it, through a simulated room and the echo canceller, Jarvis cut \
              100 ms after the barge-in; his words kept are more than 2 words beyond the \
-             sentence. \
+             sentence. A stop is missed when a sentence that opens on one gives none in a \
+             conversation, wrong when any other recording gives one. \
              Real-time factor: time inside the chain / audio given.\n"
                 .to_owned(),
         );

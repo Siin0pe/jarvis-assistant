@@ -544,3 +544,4 @@ mod replay;
 #[cfg(test)]
 mod tests;
 mod whole;
+pub use whole::opens_on_stop;
