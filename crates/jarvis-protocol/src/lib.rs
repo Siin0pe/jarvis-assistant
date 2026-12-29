@@ -86,11 +86,11 @@ pub use chat::{
 };
 pub use command::{Command, CommandError, CommandOutcome, CoreStatus, HudScreen};
 pub use connection::{
-    ACCOUNT_ADDRESS_MAX_CHARS, AccountAddress, CONNECTION_ENV_MAX, CONNECTION_ENV_VALUE_MAX_CHARS, CONNECTION_OWNER_PREFIX,
-    CONNECTION_PROGRAM_MAX_BYTES, CONNECTION_TEXT_MAX_CHARS, CONNECTION_URL_MAX_BYTES,
-    CatalogueEntry, CatalogueId, CatalogueSignIn, ClientRegistration, ConnectError, Connection,
-    ConnectionArgument, ConnectionAuthorization, ConnectionCard, ConnectionChange,
-    ConnectionCommand, ConnectionConsent, ConnectionEnvName, ConnectionEnvValue,
+    ACCOUNT_ADDRESS_MAX_CHARS, AccountAddress, CONNECTION_ENV_MAX, CONNECTION_ENV_VALUE_MAX_CHARS,
+    CONNECTION_OWNER_PREFIX, CONNECTION_PROGRAM_MAX_BYTES, CONNECTION_TEXT_MAX_CHARS,
+    CONNECTION_URL_MAX_BYTES, CatalogueEntry, CatalogueId, CatalogueSignIn, ClientRegistration,
+    ConnectError, Connection, ConnectionArgument, ConnectionAuthorization, ConnectionCard,
+    ConnectionChange, ConnectionCommand, ConnectionConsent, ConnectionEnvName, ConnectionEnvValue,
     ConnectionEnvVariable, ConnectionFailure, ConnectionInfo, ConnectionInputError,
     ConnectionMetadata, ConnectionReading, ConnectionSearch, ConnectionSecret, ConnectionState,
     ConnectionStore, ConnectionText, ConnectionTool, ConnectionUrl, ConnectionVault, FoundServer,
