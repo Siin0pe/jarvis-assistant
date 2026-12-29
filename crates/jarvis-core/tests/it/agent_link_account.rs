@@ -346,7 +346,7 @@ fn refusing() -> Arc<FakeGate> {
 #[tokio::test(start_paused = true)]
 async fn after_not_now_the_next_request_about_mail_opens_no_card() {
     let past = refused_turn("Lis mes mails.").await;
-    let answer = "Ta boîte Gmail n'est pas liée. Demande-moi de la lier quand tu veux.";
+    let answer = "Ta boîte Gmail n'est pas liée. Tu peux la lier depuis Fonctions.";
     let model = fakes::model(vec![calls(&[LINK]), says(&[answer])]);
     let gate = FakeGate::allowing();
     let (engine, host, _tools) = unlinked(&model, &gate);

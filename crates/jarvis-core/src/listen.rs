@@ -28,8 +28,8 @@ mod timers;
 mod transition;
 mod utterance;
 
-pub use follow_up::{FollowUp, Said};
 pub(crate) use follow_up::{Exchange, FLOW_CHARS, Heard};
+pub use follow_up::{FollowUp, Said};
 use journal::{Marks, OnSpeech, OnTranscript};
 use schedule::{Deadline, Key, Opener, Timers, Utterance};
 pub use timeouts::{ListenTimeouts, SESSION_END};
