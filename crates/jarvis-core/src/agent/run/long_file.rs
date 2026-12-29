@@ -5,8 +5,10 @@
 //! has every part read: each in a request of its own, with no tool, which
 //! keeps what the part gives for the user's request. The turn's answer comes
 //! from those notes, and the user is told, by Jarvis itself, when a file was
-//! too long to be read to its end.
+//! too long to be read to its end. Lines named by their place are given as they
+//! are ([`lines`]).
 
+mod lines;
 mod notes;
 
 use std::borrow::Cow;
@@ -14,17 +16,18 @@ use std::hash::{DefaultHasher, Hash as _, Hasher as _};
 use std::ops::Range;
 
 use jarvis_protocol::{
-    ChatError, ChatEvent, ChatMessage, ChatRequest, EngineEvent, FinishReason, Lang, Thinking,
-    ToolCall, ToolContent, ToolOutcome, ToolResult, TurnContext, UserInput,
+    ChatError, ChatEvent, ChatMessage, ChatRequest, EngineEvent, FinishReason, Lang, Sampling,
+    Thinking, ToolCall, ToolContent, ToolOutcome, ToolResult, TurnContext, UserInput,
 };
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
-use super::super::attached::file_name;
+use super::super::attached::{file_name, has_lines, may_lack_its_end};
 use super::super::prompt::{PromptBudget, attached_request, input_text};
-use super::ending::{say_partly_read, say_reading_whole};
+use super::ending::{say_lines_cut, say_partly_read, say_reading_whole};
 use super::parts::Parts;
 use super::stop::{Stop, emit, race};
+use lines::{ANSWER_MAX_BYTES, Beside, LINES_ONLY, Named, REST_TOO, TOO_LONG, WHICH_LINES};
 use notes::{CUT, kept, longest};
 
 /// How much of the user's files one turn reads in parts, at most (proposed):
@@ -32,8 +35,9 @@ use notes::{CUT, kept, longest};
 /// tokens of prose, two minutes at 500 tokens per second.
 const TURN_MAX_BYTES: usize = 256 * 1024;
 
-/// The room of the note before what the parts gave.
-const NOTE_BYTES: usize = 700;
+/// The room of the notes before the lines the request names and before what the
+/// parts gave.
+const NOTE_BYTES: usize = 900;
 
 /// The room kept for each file the plan has still to read, when the one just
 /// read could take it all (proposed): a page of text, or what the parts of a
@@ -89,6 +93,17 @@ pub(super) struct Reading {
     /// The texts read in parts, by their hash, and what the model read of
     /// each: a model that calls the tool again gets the same at once.
     known: Vec<(u64, String)>,
+    /// The lines the request names, once the model was asked.
+    needs: Option<Needs>,
+}
+
+/// What the request needs of a long file.
+#[derive(Clone, Copy)]
+enum Needs {
+    /// All of it: it names no line by its place.
+    File,
+    /// These lines, and all of it when the rest of the request needs it.
+    Lines { named: Named, beside: Beside },
 }
 
 /// What reading a file goes through: the model, the turn's cancel and its
@@ -126,6 +141,7 @@ impl Reading {
             part: PromptBudget::of_ctx_size(context.profile.ctx_size).part_bytes(),
             left: TURN_MAX_BYTES,
             known: Vec::new(),
+            needs: None,
         }
     }
 
@@ -192,6 +208,13 @@ impl Reading {
         room: usize,
     ) -> Result<String, Stop> {
         let Through { cancel, events, .. } = through;
+        let room = room.saturating_sub(NOTE_BYTES);
+        let lines = match self.lines(through, path, text, room).await? {
+            Some((Beside::Nothing, lines)) => return Ok(lines),
+            Some((Beside::Notes, lines)) => lines,
+            None => String::new(),
+        };
+        let room = room - lines.len().min(room);
         let read = &text[..text.floor_char_boundary(self.left)];
         let whole = read.len() == text.len();
         // A sheet or a slide asked for is not its file.
@@ -204,11 +227,10 @@ impl Reading {
         } else if of_file {
             say_reading_whole(self.lang, call.id.clone(), cancel, events).await?;
         }
-        let room = room.saturating_sub(NOTE_BYTES);
         // The turn read enough already: the beginning, as it is.
         if read.len() <= room {
             let start = &text[..text.floor_char_boundary(room)];
-            return Ok([BEGINNING, start].concat());
+            return Ok([BEGINNING, start, "\n", &lines].concat());
         }
         self.left -= read.len();
         let ranges = cut(read, self.part);
@@ -235,28 +257,116 @@ impl Reading {
             (true, true) => Extent::File,
             (true, false) => Extent::Asked,
         };
-        Ok(told(text, count, read, &kept))
+        // Last: before the notes, the 9B model gave the lines and forgot the
+        // rest of the request.
+        Ok([told(text, count, read, &kept), lines].concat())
+    }
+
+    /// The lines of `text`, read at `path`, that the request names by their
+    /// place, in `room` bytes, and what the model reads beside them.
+    async fn lines(
+        &mut self,
+        through: Through<'_>,
+        path: &str,
+        text: &str,
+        room: usize,
+    ) -> Result<Option<(Beside, String)>, Stop> {
+        if !has_lines(path) {
+            return Ok(None);
+        }
+        let Needs::Lines { named, beside } = self.needs(through).await? else {
+            return Ok(None);
+        };
+        // The last lines given would not be those of the file.
+        if may_lack_its_end(path) && text.len() > TURN_MAX_BYTES && named.reach_the_end(text) {
+            return Ok(None);
+        }
+        // The notes keep the other half.
+        let most = match beside {
+            Beside::Nothing => room,
+            Beside::Notes => room / 2,
+        };
+        let Some(given) = named.of(text, most, beside) else {
+            return Ok(Some((Beside::Notes, TOO_LONG.to_owned())));
+        };
+        if let Some((given, asked)) = given.cut {
+            let Through { cancel, events, .. } = through;
+            say_lines_cut(self.lang, file_name(path), given, asked, cancel, events).await?;
+        }
+        Ok(Some((beside, given.told)))
+    }
+
+    /// What the request needs of a long file, asked of the model once a turn.
+    async fn needs(&mut self, through: Through<'_>) -> Result<Needs, Stop> {
+        if let Some(needs) = self.needs {
+            return Ok(needs);
+        }
+        let which = self.answer(through, WHICH_LINES).await?;
+        let needs = if let Some(named) = Named::parse(&which) {
+            let beside = if self.answer(through, REST_TOO).await?.trim() == LINES_ONLY {
+                Beside::Nothing
+            } else {
+                Beside::Notes
+            };
+            Needs::Lines { named, beside }
+        } else {
+            Needs::File
+        };
+        self.needs = Some(needs);
+        Ok(needs)
+    }
+
+    /// The model's short answer to `system` about the request, always the same
+    /// one for the same request.
+    async fn answer(&self, through: Through<'_>, system: &str) -> Result<String, Stop> {
+        let asked = self.question.clone();
+        let (answered, _) = self
+            .written(
+                through,
+                system,
+                asked,
+                Sampling::MostLikely,
+                ANSWER_MAX_BYTES,
+            )
+            .await?;
+        Ok(answered)
     }
 
     /// What `part`, at `place` in its file, gives for the request, in `most`
     /// bytes; `None` when nothing.
     async fn notes(
         &self,
-        Through { parts, cancel, .. }: Through<'_>,
+        through: Through<'_>,
         place: &str,
         part: &str,
         most: usize,
     ) -> Result<Option<String>, Stop> {
+        let asked = format!("{}\n\n{place} of the file:\n{part}", self.question);
+        let (written, whole) = self
+            .written(through, READ_PART, asked, Sampling::Server, longest(most))
+            .await?;
+        Ok(kept(&written, part, whole, most))
+    }
+
+    /// What the model writes, in about `most` bytes, for `asked` alone under
+    /// the rules of `system`, and whether it ended there.
+    async fn written(
+        &self,
+        Through { parts, cancel, .. }: Through<'_>,
+        system: &str,
+        asked: String,
+        sampling: Sampling,
+        most: usize,
+    ) -> Result<(String, bool), Stop> {
         let request = ChatRequest {
             model: self.model.clone(),
             messages: vec![
-                ChatMessage::System(READ_PART.to_owned()),
-                ChatMessage::User(vec![ToolContent::Text {
-                    text: format!("{}\n\n{place} of the file:\n{part}", self.question),
-                }]),
+                ChatMessage::System(system.to_owned()),
+                ChatMessage::User(vec![ToolContent::Text { text: asked }]),
             ],
             tools: Vec::new(),
             thinking: Thinking::Off,
+            sampling,
         };
         let mut stream = race(cancel, parts.model.chat(&request))
             .await?
@@ -264,7 +374,7 @@ impl Reading {
         let mut written = String::new();
         // What is past the room is cut: dropping the stream ends the request.
         let whole = loop {
-            if written.len() > longest(most) {
+            if written.len() > most {
                 break false;
             }
             match race(cancel, stream.next()).await? {
@@ -278,7 +388,7 @@ impl Reading {
                 Err(err) => return Err(part_failed(&err)),
             }
         };
-        Ok(kept(&written, part, whole, most))
+        Ok((written, whole))
     }
 }
 
@@ -322,8 +432,9 @@ fn told(text: &str, count: usize, read: Extent, kept: &str) -> String {
     let found = if kept.is_empty() {
         " No part gave anything.]"
     } else {
-        " Below is what each part is about, the sentences copied from it that help with the \
-         request, or both; one that ends with […] gave more.]\n"
+        " Below are notes, never its lines by their place: what each part is about, the \
+         sentences copied from it that help with the request, or both; one that ends with […] \
+         gave more.]\n"
     };
     [&how, found, kept].concat()
 }

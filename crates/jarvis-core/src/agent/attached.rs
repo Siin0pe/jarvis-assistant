@@ -21,6 +21,21 @@ pub(crate) fn is_image(path: &str) -> bool {
     has_extension(path, &IMAGE_EXTENSIONS)
 }
 
+/// The extensions of the files whose text comes a cell or a shape a line, with
+/// its name: its lines are not those the user sees.
+const PIECES_EXTENSIONS: [&str; 2] = ["xlsx", "pptx"];
+
+/// Whether the lines of the text read at `path` are lines for the user too.
+pub(super) fn has_lines(path: &str) -> bool {
+    !has_extension(path, &PIECES_EXTENSIONS)
+}
+
+/// Whether the tool that reads `path` may leave out the end of a long text: a
+/// PDF is read as a course, whose text has a limit of its own.
+pub(super) fn may_lack_its_end(path: &str) -> bool {
+    has_extension(path, &["pdf"])
+}
+
 /// Whether `path` ends with one of `extensions`.
 fn has_extension(path: &str, extensions: &[&str]) -> bool {
     extension(path).is_some_and(|extension| {

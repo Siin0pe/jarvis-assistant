@@ -56,6 +56,17 @@ pub struct ChatRequest {
     pub tools: Vec<ToolSpec>,
     /// Thinking mode (spec §6.2: off by default, for voice latency).
     pub thinking: Thinking,
+    /// How the words of the answer are chosen.
+    pub sampling: Sampling,
+}
+
+/// How the model chooses each word of its answer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Sampling {
+    /// As the server does for a conversation, with some chance.
+    Server,
+    /// Always the most likely one, for an answer the core reads itself.
+    MostLikely,
 }
 
 /// Whether the model thinks before it answers, and for how long.

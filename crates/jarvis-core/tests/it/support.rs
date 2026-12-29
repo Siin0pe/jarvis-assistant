@@ -30,6 +30,12 @@ pub(crate) mod logs;
     clippy::expect_used,
     reason = "test support code outside #[test] functions"
 )]
+#[path = "../support/long_file.rs"]
+pub(crate) mod long_file;
+#[expect(
+    clippy::expect_used,
+    reason = "test support code outside #[test] functions"
+)]
 #[path = "../support/mcp.rs"]
 pub(crate) mod mcp;
 #[expect(

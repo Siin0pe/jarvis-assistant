@@ -53,6 +53,7 @@ async fn sends_the_key_the_conversation_the_tools_and_thinking_off() {
             input_schema: json!({ "type": "object" }),
         }],
         thinking: jarvis_protocol::Thinking::Off,
+        sampling: jarvis_protocol::Sampling::Server,
     };
     collect(&endpoint, &request).await.unwrap();
     let Received { head, body } = received.await.unwrap();
@@ -109,6 +110,19 @@ async fn without_tools_sends_neither_tools_nor_parallel_calls() {
     assert!(body.get("tools").is_none());
     assert!(body.get("parallel_tool_calls").is_none());
     assert_eq!(body["chat_template_kwargs"]["enable_thinking"], true);
+}
+
+#[tokio::test]
+async fn the_most_likely_answer_is_asked_with_no_chance_and_only_then() {
+    let (endpoint, received) = serve("200 OK", sse(&[finish("stop")], true), 64).await;
+    let mut certain = request();
+    certain.sampling = jarvis_protocol::Sampling::MostLikely;
+    collect(&endpoint, &certain).await.unwrap();
+    assert_eq!(received.await.unwrap().body["temperature"], 0);
+
+    let (endpoint, received) = serve("200 OK", sse(&[finish("stop")], true), 64).await;
+    collect(&endpoint, &request()).await.unwrap();
+    assert!(received.await.unwrap().body.get("temperature").is_none());
 }
 
 #[tokio::test]
