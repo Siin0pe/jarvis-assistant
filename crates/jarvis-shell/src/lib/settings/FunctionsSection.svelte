@@ -88,9 +88,9 @@
   let refusals = $state<Record<PluginId, Sentence>>({});
   /** A permission change is on its way to the core. */
   let busy = $state(false);
-  let notice: { text: Sentence; problem: boolean } | null = $state(null);
+  let notice = $state<{ text: Sentence; problem: boolean } | null>(null);
   /** The notice in the language shown, for the pages. */
-  const said = $derived(notice === null ? null : { text: notice.text(), problem: notice.problem });
+  const said = $derived.by(() => (notice === null ? null : { text: notice.text(), problem: notice.problem }));
 
   const plugins = $derived(listed.kind === "ready" ? listed.plugins : []);
   const connections = $derived(current(listedConnections, hud.connections));
