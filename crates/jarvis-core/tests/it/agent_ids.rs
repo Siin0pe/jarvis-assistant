@@ -236,7 +236,9 @@ fn reminder_policies() -> Vec<ToolPolicy> {
     ]
 }
 
-fn reminders_gate(settings: PermissionSettings) -> (PermissionGate, Receiver<EventEnvelope>) {
+fn reminders_gate(
+    settings: PermissionSettings,
+) -> std::io::Result<(PermissionGate, Receiver<EventEnvelope>)> {
     let bus = EventBus::new();
     let events = bus.subscribe();
     let gate = PermissionGate::new(
@@ -249,9 +251,8 @@ fn reminders_gate(settings: PermissionSettings) -> (PermissionGate, Receiver<Eve
             installation: &[permissions::INSTALLATION],
         },
         settings,
-    )
-    .unwrap();
-    (gate, events)
+    )?;
+    Ok((gate, events))
 }
 
 /// An id from an earlier turn of a built-in plugin is replayed as `{id: name}`,
@@ -260,7 +261,7 @@ fn reminders_gate(settings: PermissionSettings) -> (PermissionGate, Receiver<Eve
 /// « Toujours » (ADR-0184).
 #[tokio::test]
 async fn an_earlier_plugin_id_is_replayed_and_forces_a_named_card_even_on_always() {
-    let (gate, mut events) = reminders_gate(permissions::allowing(&["reminders.update"]));
+    let (gate, mut events) = reminders_gate(permissions::allowing(&["reminders.update"])).unwrap();
     let model = fakes::model(vec![
         calls(&[("reminders.list", "{}")]),
         says(&["Tu as un rappel."]),
@@ -361,7 +362,8 @@ async fn a_tool_set_to_never_stays_refused_with_an_earlier_id() {
     let (gate, _) = reminders_gate(permissions::with_rules(vec![permissions::whole(
         "reminders.update",
         Decision::Deny,
-    )]));
+    )]))
+    .unwrap();
     gate.register(&PluginId::new("jarvis.reminders"), reminder_policies());
 
     let call = ToolCall {
