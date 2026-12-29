@@ -68,7 +68,7 @@ The design of each part is in [docs/architecture.md](docs/architecture.md), an i
 
 A rule says what to do, why and which code, type, check or test holds it, in the present tense; no incident, ticket or date. It keeps its title. A lesson becomes a type, lint or check first, then a rule in the zone or theme file of its family ([agent-work.md](docs/rules/agent-work.md)), then a pattern in [docs/code-examples.md](docs/code-examples.md). An example path starts with `foo` or `x` (`foo.rs`, `x/windows.rs`); a run-time file is not written in backticks.
 
-`node .github/scripts/check-agent-docs.mjs` fails on a duplicate title or link, a broken reference or cited path, a missing `CLAUDE.md`, a bullet over 500 characters, a file over its byte ceiling, the root over 6 KiB or a chain over 32 KiB.
+`node .github/scripts/check-agent-docs.mjs` fails on a duplicate title, link or ADR, a broken reference or cited path, a missing `CLAUDE.md`, a bullet over 500 characters, a file over its byte ceiling, the root over 6 KiB or a chain over 32 KiB.
 
 ## Git workflow
 

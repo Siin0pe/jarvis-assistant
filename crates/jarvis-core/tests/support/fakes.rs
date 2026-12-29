@@ -329,7 +329,7 @@ pub(crate) struct FakeGate {
     pub(crate) reads: Vec<String>,
     /// What each of these tools does for mails.
     pub(crate) mail: Vec<(&'static str, MailUse)>,
-    /// The tools that receive what the user said (ADR-0182, ADR-0184).
+    /// The tools that receive what the user said (ADR-0182, ADR-0191).
     pub(crate) hears: Vec<String>,
     /// The tools whose result is text from outside.
     pub(crate) untrusted: Vec<String>,

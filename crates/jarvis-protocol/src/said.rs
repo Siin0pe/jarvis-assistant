@@ -1,5 +1,5 @@
 //! What the user said in the conversation, for a tool whose manifest declares
-//! `hearsRequest` (ADR-0182, ADR-0184). It passes in `_meta["jarvis/said"]` of
+//! `hearsRequest` (ADR-0182, ADR-0191). It passes in `_meta["jarvis/said"]` of
 //! a `tools/call` ([`crate::MCP_META_SAID`]), never in the tool's arguments.
 
 use serde::{Deserialize, Serialize};

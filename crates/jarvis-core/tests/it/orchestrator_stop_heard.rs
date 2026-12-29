@@ -15,7 +15,7 @@ use fakes::{Answer, FakeTools, says, text};
 use jarvis_protocol::{
     Event, EventEnvelope, Lang, Timestamp, TurnId, UserInput, VoiceEvent, VoiceHealth,
 };
-use support::{NOW_MS, Setup, ask, said, setup, spoken_turn, until, until_ended, wake};
+use support::{NOW_MS, Setup, ask, eventually, said, setup, spoken_turn, until, until_ended, wake};
 
 fn thinking() -> Answer {
     Answer::Hang(text(&[]))
@@ -50,6 +50,17 @@ async fn started(s: &mut Setup) -> (TurnId, UserInput) {
     (envelope.turn_id.clone().unwrap(), input.clone())
 }
 
+/// A request said, and its turn, once the model thinks about it. Stopped before
+/// the model is asked, the turn would leave its [`thinking`] answer to the next
+/// one, which would never end.
+async fn thinks(s: &mut Setup) -> TurnId {
+    let asked = s.model.requests().len();
+    s.voice.emit(said("Résume le mail.", Lang::Fr));
+    let (turn, _) = started(s).await;
+    eventually(|| s.model.requests().len() > asked).await;
+    turn
+}
+
 fn voice(text: &str) -> UserInput {
     UserInput::Voice {
         text: text.into(),
@@ -72,8 +83,7 @@ async fn handled(s: &mut Setup) -> Vec<EventEnvelope> {
 #[tokio::test]
 async fn a_stop_heard_while_jarvis_thinks_ends_the_turn_before_its_transcript() {
     let mut s = listening(vec![thinking()]).await;
-    s.voice.emit(said("Résume le mail.", Lang::Fr));
-    let (turn, _) = started(&mut s).await;
+    let turn = thinks(&mut s).await;
     assert_eq!(s.voice.started(), std::slice::from_ref(&turn));
 
     s.voice.emit(stop_heard(&turn, NOW_MS));
@@ -91,8 +101,7 @@ async fn the_transcript_of_a_stop_heard_stays_a_request_with_its_whole_text() {
         "Silence, donne l'heure.",
     ] {
         let mut s = listening(vec![thinking(), says(&["Arrêté."])]).await;
-        s.voice.emit(said("Résume le mail.", Lang::Fr));
-        let (turn, _) = started(&mut s).await;
+        let turn = thinks(&mut s).await;
 
         s.voice.emit(stop_heard(&turn, NOW_MS));
         until_ended(&mut s.events, &turn).await;
@@ -119,8 +128,7 @@ async fn a_stop_heard_past_the_last_follow_up_window_still_has_its_request_heard
         spoken_turn(&mut s, words, Lang::Fr).await;
     }
     // The fourth closes the window: no other follows its turn.
-    s.voice.emit(said("Résume le mail.", Lang::Fr));
-    let (turn, _) = started(&mut s).await;
+    let turn = thinks(&mut s).await;
 
     s.voice.emit(stop_heard(&turn, NOW_MS));
     until_ended(&mut s.events, &turn).await;

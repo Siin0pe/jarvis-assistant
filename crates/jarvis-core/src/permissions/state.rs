@@ -104,7 +104,7 @@ impl State {
     }
 
     /// Whether `tool` of `plugin` receives what the user said and may mark a
-    /// refused call unrun (its manifest's `hearsRequest`, ADR-0182, ADR-0184).
+    /// refused call unrun (its manifest's `hearsRequest`, ADR-0182, ADR-0191).
     /// Never a core tool, which no manifest lists.
     pub(super) fn hears(&self, plugin: &PluginId, tool: &str) -> bool {
         if plugin.as_str() == CORE_PLUGIN {
