@@ -2,7 +2,7 @@
 //! something declared read-only would never be asked (ADR-0084), and a
 //! folder missing from `paths` would never be checked (ADR-0028).
 
-use jarvis_protocol::{PermissionReason, PluginManifest};
+use jarvis_protocol::{PathLookup, PermissionReason, PluginManifest};
 
 const MANIFEST: &str = include_str!("../jarvis-plugin.toml");
 
@@ -64,6 +64,12 @@ fn only_the_readings_are_read_only_and_the_folder_is_a_checked_path() {
             tool.untrusted_output,
             tool.name == "system.programs",
             "{}: a program's name is written by whoever made it",
+            tool.name
+        );
+        assert_eq!(
+            tool.path_lookup,
+            (tool.name == "system.open_folder").then_some(PathLookup::SpokenFolders),
+            "{}: only folder opening overrides pathLookup in the manifest",
             tool.name
         );
     }

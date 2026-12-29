@@ -16,7 +16,7 @@ use serde::de::{MapAccess, Visitor};
 use serde::{Deserialize, Deserializer, Serialize};
 use ts_rs::TS;
 
-use super::access::{MailUse, ToolAccess};
+use super::access::{MailUse, PathLookup, ToolAccess};
 use super::interface::{FrontSurface, InterfaceSurface};
 use super::settings::SettingDecl;
 use crate::ids::PluginId;
@@ -242,6 +242,16 @@ pub struct ToolPolicy {
     /// parent.
     #[serde(default)]
     pub paths: Vec<String>,
+    /// How the gate resolves a missing folder segment in `paths` (ADR-0092):
+    /// `exact` or `spokenFolders`. Without it, reading tools (`reads`,
+    /// `readsShallow`, `changesNothing`) use `spokenFolders` and changing
+    /// tools (`changes`) stay `exact`; a tool that changes state without
+    /// modifying files on disk (for example opening an existing folder)
+    /// declares `pathLookup = "spokenFolders"`. Requires `paths` and no
+    /// `confirm`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub path_lookup: Option<PathLookup>,
     /// JSON pointers of the arguments that name an object by an identifier
     /// a tool gave, for example `/id` for a reminder to cancel. The agent
     /// loop runs the model's call only when each value appeared in a tool
@@ -349,6 +359,7 @@ mod tests {
         assert!(!policy.access.shallow());
         assert_eq!(policy.summary, None);
         assert_eq!(policy.paths, Vec::<String>::new());
+        assert_eq!(policy.path_lookup, None);
         assert_eq!(policy.always_allow_by, None);
         assert!(!policy.untrusted_output);
         assert!(!policy.hears_request);

@@ -10,19 +10,7 @@ use async_trait::async_trait;
 use jarvis_protocol::{CallObject, ToolCall, TurnId};
 use tokio_util::sync::CancellationToken;
 
-/// How [`PathResolver::canonicalize`] reads a missing folder name in a path
-/// (ADR-0092).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum PathLookup {
-    /// Only exact names and case differences: used for Jarvis's own folders,
-    /// guarded folder lists, and tools that change files so an approximate
-    /// match never redirects a write, move, rename or deletion.
-    Exact,
-    /// Also matches a missing folder segment against the single directory in
-    /// its parent heard the same (case, accents and separators ignored): used
-    /// for tools that only read or open, never for files or ambiguous names.
-    SpokenFolders,
-}
+pub use jarvis_protocol::PathLookup;
 
 /// Resolves paths for the protected folder check (ADR-0007, input handling
 /// §3): links followed, `..` and alternate spellings removed, so a path

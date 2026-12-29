@@ -173,6 +173,7 @@ pub(crate) fn policy(tool: &str) -> ToolPolicy {
         summary: None,
         label: None,
         paths: Vec::new(),
+        path_lookup: None,
         always_allow_by: None,
         content_by: None,
         untrusted_output: true,

@@ -2,7 +2,8 @@ use std::io;
 use std::path::PathBuf;
 
 use jarvis_protocol::{
-    Localized, PermissionRule, PluginId, ToolAccess, ToolCallId, ToolLabel, ToolPolicy, ToolRules,
+    Localized, PathLookup, PermissionRule, PluginId, ToolAccess, ToolCallId, ToolLabel, ToolPolicy,
+    ToolRules,
 };
 use serde_json::json;
 
@@ -114,6 +115,7 @@ fn delete_policy() -> ToolPolicy {
         access: ToolAccess::Changes,
         summary: Some(summary("Delete {/path}", "Supprimer {/path}")),
         paths: vec!["/path".to_owned()],
+        path_lookup: None,
         always_allow_by: None,
         content_by: None,
         untrusted_output: false,
@@ -438,6 +440,7 @@ fn plain(name: &str) -> ToolPolicy {
         access: ToolAccess::Reads,
         summary: None,
         paths: Vec::new(),
+        path_lookup: None,
         always_allow_by: None,
         content_by: None,
         untrusted_output: false,
@@ -475,9 +478,10 @@ impl PathResolver for SpokenPaths {
 
 fn open_folder_policy() -> ToolPolicy {
     ToolPolicy {
-        name: OPEN_FOLDER_TOOL.to_owned(),
+        name: "folder.open".to_owned(),
         access: ToolAccess::Changes,
         confirm: None,
+        path_lookup: Some(PathLookup::SpokenFolders),
         summary: Some(summary("Open {/path}", "Ouvrir {/path}")),
         ..delete_policy()
     }
@@ -485,14 +489,14 @@ fn open_folder_policy() -> ToolPolicy {
 
 fn open_folder_call(path: &str) -> ToolCall {
     ToolCall {
-        plugin_id: PluginId::new(SYSTEM_PLUGIN),
-        tool: OPEN_FOLDER_TOOL.to_owned(),
+        plugin_id: PluginId::new("jarvis.other"),
+        tool: "folder.open".to_owned(),
         ..delete(path)
     }
 }
 
 #[test]
-fn reads_and_open_folder_use_spoken_lookup_while_changes_stay_exact() {
+fn reads_and_declared_spoken_lookup_resolve_while_changes_stay_exact() {
     let off = settings(&[]);
     let search_policy = ToolPolicy {
         name: "files.search".to_owned(),
@@ -537,7 +541,8 @@ fn reads_and_open_folder_use_spoken_lookup_while_changes_stay_exact() {
         assert_eq!(planned.call.arguments["path"], expected);
     }
 
-    // Changing tools stay exact, as does another plugin using the same tool name.
+    // Changing tools without `pathLookup = "spokenFolders"` stay exact, even
+    // when named `system.open_folder`: the manifest decides, never a tool name.
     let write_policy = ToolPolicy {
         name: "files.write".to_owned(),
         confirm: None,
@@ -548,6 +553,11 @@ fn reads_and_open_folder_use_spoken_lookup_while_changes_stay_exact() {
         confirm: None,
         paths: vec!["/from".to_owned(), "/to".to_owned()],
         ..delete_policy()
+    };
+    let undeclared_open = ToolPolicy {
+        name: "system.open_folder".to_owned(),
+        path_lookup: None,
+        ..open_folder_policy()
     };
     let write_planned = planned(assess_in(
         ToolCall {
@@ -592,18 +602,19 @@ fn reads_and_open_folder_use_spoken_lookup_while_changes_stay_exact() {
         delete_planned.call.arguments["path"],
         "/desktop/Jarvis assistant"
     );
-    let foreign_open = planned(assess_in(
+    let exact_open = planned(assess_in(
         ToolCall {
-            plugin_id: PluginId::new("jarvis.other"),
-            ..open_folder_call("/desktop/Jarvis assistant")
+            plugin_id: PluginId::new("jarvis.system"),
+            tool: "system.open_folder".to_owned(),
+            ..delete("/desktop/Jarvis assistant")
         },
-        &open_policy,
+        &undeclared_open,
         &off,
         &[],
         &SpokenPaths,
     ));
     assert_eq!(
-        foreign_open.call.arguments["path"],
+        exact_open.call.arguments["path"],
         "/desktop/Jarvis assistant"
     );
 }
@@ -646,7 +657,8 @@ fn permissions_are_judged_on_the_resolved_path_and_open_folder_keeps_its_level()
         assert!(reason.contains("/data/jarvis"), "{reason}");
     }
 
-    // `system.open_folder` keeps its announcement and permission levels.
+    // A changing tool with `pathLookup = "spokenFolders"` keeps its announcement
+    // and permission levels.
     let default_open = planned(assess_in(
         open_folder_call("/desktop/Jarvis assistant"),
         &open_policy,
@@ -662,7 +674,7 @@ fn permissions_are_judged_on_the_resolved_path_and_open_folder_keeps_its_level()
     let asked_open = planned(assess_in(
         open_folder_call("/desktop/Jarvis assistant"),
         &open_policy,
-        &settings(&[whole(OPEN_FOLDER_TOOL, Decision::Ask)]),
+        &settings(&[whole("folder.open", Decision::Ask)]),
         &[],
         &SpokenPaths,
     ));
@@ -673,7 +685,7 @@ fn permissions_are_judged_on_the_resolved_path_and_open_folder_keeps_its_level()
     let denied_open = assess_in(
         open_folder_call("/desktop/Jarvis assistant"),
         &open_policy,
-        &settings(&[whole(OPEN_FOLDER_TOOL, Decision::Deny)]),
+        &settings(&[whole("folder.open", Decision::Deny)]),
         &[],
         &SpokenPaths,
     );

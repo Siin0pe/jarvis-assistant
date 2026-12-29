@@ -10,9 +10,9 @@ use std::sync::Arc;
 
 use jarvis_core::{EventBus, OwnFolders, PermissionGate, PlanFacts, PlanGate, Reviewed, Verdict};
 use jarvis_protocol::{
-    AlwaysOffer, Command, Decision, Event, Lang, Localized, PermissionReason, PermissionRule,
-    PermissionSettings, PluginId, ToolAccess, ToolCall, ToolCallId, ToolPlan, ToolPolicy, TurnId,
-    UserDecision,
+    AlwaysOffer, Command, Decision, Event, Lang, Localized, PathLookup, PermissionReason,
+    PermissionRule, PermissionSettings, PluginId, ToolAccess, ToolCall, ToolCallId, ToolPlan,
+    ToolPolicy, TurnId, UserDecision,
 };
 use tokio_util::sync::CancellationToken;
 
@@ -44,6 +44,7 @@ fn tool_policy(
         access,
         summary: Some(Localized::en_fr(summary.0, summary.1)),
         paths: paths.iter().map(|p| (*p).to_owned()).collect(),
+        path_lookup: None,
         always_allow_by: None,
         content_by: None,
         untrusted_output: false,
@@ -108,12 +109,15 @@ fn register_tools(gate: &PermissionGate) {
     );
     gate.register(
         &PluginId::new("jarvis.system"),
-        vec![tool_policy(
-            "system.open_folder",
-            ToolAccess::Changes,
-            &["/path"],
-            ("Open {/path}", "Ouvrir {/path}"),
-        )],
+        vec![ToolPolicy {
+            path_lookup: Some(PathLookup::SpokenFolders),
+            ..tool_policy(
+                "system.open_folder",
+                ToolAccess::Changes,
+                &["/path"],
+                ("Open {/path}", "Ouvrir {/path}"),
+            )
+        }],
     );
 }
 

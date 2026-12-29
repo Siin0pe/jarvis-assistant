@@ -38,6 +38,7 @@ fn policy(name: &str, access: ToolAccess) -> ToolPolicy {
         access,
         summary: None,
         paths: vec!["/path".to_owned()],
+        path_lookup: None,
         always_allow_by: None,
         content_by: None,
         untrusted_output: false,

@@ -329,6 +329,7 @@ mod tests {
             access: ToolAccess::Changes,
             summary: None,
             paths: vec!["/path".to_owned()],
+            path_lookup: None,
             ids: Vec::new(),
             always_allow_by: None,
             content_by: None,

@@ -1,7 +1,7 @@
 //! `jarvis-plugin.toml`: the spec's example parses, each validation rule refuses.
 
 // Every public type of the manifest is reachable from the crate root.
-use jarvis_protocol::{DuplicateKind, ManifestError, PermissionReason, PluginManifest};
+use jarvis_protocol::{DuplicateKind, ManifestError, PathLookup, PermissionReason, PluginManifest};
 use jarvis_protocol::{
     EVENT_TYPES, EngineSurface, EventScope, FrontSurface, HookTopic, InterfaceSurface,
     McpServerDecl, PluginMeta, PluginPermission, RadialAction, SettingKind, SettingValue, Widget,
@@ -492,5 +492,31 @@ fn snake_case_keys_are_refused() {
     assert!(matches!(
         with("defaultEnabled = true", "default_enabled = true"),
         Err(ManifestError::Parse(_))
+    ));
+}
+
+#[test]
+fn path_lookup_parses_in_toml_and_requires_paths_without_confirm() {
+    let valid = format!(
+        "{MINIMAL}[engine]\nskills = \"skills/\"\ntools = [{{ name = \"x.open\", paths = [\"/path\"], pathLookup = \"spokenFolders\" }}]\n"
+    );
+    let manifest = PluginManifest::from_toml(&valid).unwrap();
+    assert_eq!(
+        manifest.engine.unwrap().tools[0].path_lookup,
+        Some(PathLookup::SpokenFolders)
+    );
+    assert!(matches!(
+        with(
+            "name = \"search.query\"",
+            "name = \"search.query\", pathLookup = \"spokenFolders\""
+        ),
+        Err(ManifestError::PathLookupWithoutPaths(_))
+    ));
+    assert!(matches!(
+        with(
+            "paths = [\"/path\"]",
+            "paths = [\"/path\"], pathLookup = \"spokenFolders\""
+        ),
+        Err(ManifestError::SpokenFoldersWithConfirm(_))
     ));
 }
