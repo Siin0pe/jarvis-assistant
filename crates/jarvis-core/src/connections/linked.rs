@@ -18,16 +18,16 @@ impl Inner {
         let entries = self.entries.lock();
         self.offered()
             .filter(|account| {
-                !entries
-                    .values()
-                    .any(|entry| entry.connection.url == account.url && entry.is_connected())
+                !entries.values().any(|entry| {
+                    entry.connection.url() == Some(&account.url) && entry.is_connected()
+                })
             })
             .map(|account| LinkableAccount {
                 id: account.id,
                 name: account.name,
                 recorded: entries
                     .values()
-                    .any(|entry| entry.connection.url == account.url),
+                    .any(|entry| entry.connection.url() == Some(&account.url)),
             })
             .collect()
     }
@@ -54,7 +54,7 @@ impl ConnectionHost {
             return Err("this account cannot be linked with this build of Jarvis".to_owned());
         };
         let id = match self.record(name.clone(), url, Some(publisher)).await {
-            Ok(info) => info.connection.id,
+            Ok(info) => info.connection.id().clone(),
             Err(CommandError::ConnectionExists { connection_id }) => connection_id,
             Err(err) => {
                 tracing::warn!(error = %err, "an account to link cannot be recorded");

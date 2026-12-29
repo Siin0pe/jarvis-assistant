@@ -45,15 +45,16 @@ A value is **confirmed** when the specification or the project sets it, **propos
 | Plugin restarts forgotten | after 10 min running without a crash | model server's rule, ADR-0013 | proposed |
 | Plugin that fails « again at once » | given up within 10 min of turning it on again: said, not asked | restart forgetting time, ADR-0061 | proposed |
 | Plugin start | 30 s at most for servers to start and list tools, else counted as a crash | tool timeout (§6.2) | proposed |
-| Plugin stop | 2 s at most (`PLUGIN_EXIT_GRACE`) once connection closed, then killed; plugins stop together | MCP stdio shutdown; Python SDK `PROCESS_TERMINATION_TIMEOUT` 2 s | confirmed |
+| Plugin stop | 2 s at most (`PLUGIN_EXIT_GRACE`) after closing, then killed; plugins stop together | MCP stdio shutdown; Python SDK `PROCESS_TERMINATION_TIMEOUT` 2 s | confirmed |
 | Plugin enabled mid-turn (`plugins.enable`) | 20 s at most (`PLUGIN_ENABLE_WAIT`) for plugin and dependencies to reach `Running`, else « still starting » | shorter than `TOOL_TIMEOUT` (30 s, §6.2), ADR-0099 | proposed |
-| Plugin notices waiting for the core | 64, then a new notice is dropped and logged | protocol mock capacity, ADR-0029 (`PLUGIN_NOTICES_KEPT`) | proposed |
-| Connection start | 30 s at most to go online and list tools, else `failed { timed_out }`; sign-in not counted (`CONNECT_TIMEOUT`) | plugin start above, ADR-0102 | proposed |
-| Connection sign-in | browser answer waited 10 min at most, else `failed { authorization_timed_out }` (`AUTHORIZATION_WAIT`) | RFC 6749 §4.1.2 authorization code lifetime | proposed |
-| Linked account or connection added (`connections.link`, `connections.add`) | 11 min (`LINK_WAIT`), not 30 s | sign-in, 2×30 s attempts, ADR-0134/0178 | proposed |
-| Connection address and texts | address of 2,048 bytes at most; name or publisher 1–80 characters on one line | RFC 9110 §4.1 8,000-octet request line, round bound; label bound | proposed |
-| Search for a service's server (`connection.search`) | registry asked once, 8 s at most, 2 MiB read, 100 entries (one page); 10 servers asked at once (`CHECKED_MAX`), 3 given; 20 s each to answer (`VERIFY_TIMEOUT`), 1 s to close (`STOP_TIMEOUT`) | web search bounds below; registry page size; user decision 2026-12-24; ten: past a few dead entries, not measured; under a 30 s tool (§6.2), ADR-0140 | proposed |
-| Sign-in redirect | request head 8 KiB at most, 10 s to send, 8 connections read at once | nginx `large_client_header_buffers`; round bounds | proposed |
+| Plugin notices waiting for the core | 64, then a notice is dropped and logged | protocol mock capacity, ADR-0029 (`PLUGIN_NOTICES_KEPT`) | proposed |
+| Connection start | 30 s at most to connect or launch and list tools, else `failed { timed_out }`; sign-in excluded (`CONNECT_TIMEOUT`) | plugin start, ADR-0102 | proposed |
+| Connection sign-in | 10 min waited at most, else `failed { authorization_timed_out }` (`AUTHORIZATION_WAIT`) | RFC 6749 §4.1.2 | proposed |
+| Account linked or connection added (`connections.link`, `connections.add`) | 11 min (`LINK_WAIT`), not 30 s | sign-in + 2×30 s, ADR-0134/0178 | proposed |
+| Connection texts | address 2,048 bytes; name or publisher 1–80 chars on one line | RFC 9110 §4.1; label bound | proposed |
+| Local program | command and args 2,048 bytes; 32 variables, value 1,280 characters; 3 restarts then `failed { lost }` | connection bound; Windows vault 2,560 bytes = 1,280 UTF-16 chars; §6.4, ADR-0013/0181 | proposed |
+| Search for a service's server (`connection.search`) | registry asked once, 8 s, 2 MiB, 100 entries; 10 servers asked at once (`CHECKED_MAX`), 3 given; 20 s to answer (`VERIFY_TIMEOUT`), 1 s to close (`STOP_TIMEOUT`) | web search bounds below; registry page size; ten not measured; under a 30 s tool (§6.2), ADR-0140 | proposed |
+| Sign-in redirect | request head 8 KiB, 10 s to send, 8 connections at once | nginx `large_client_header_buffers`; round bounds | proposed |
 | `jarvis.files` limits | text write/compare 256 KiB, file opened 8 MiB; 1,000 entries listed; 100 search results; 100,000 entries visited | round bounds, ADR-0063 | proposed |
 | Files attached to a request | 10, of which 4 images; opened again for 3 exchanges; a long one: 24,000-byte parts, 256 KiB a turn | ADR-0126, ADR-0179 | proposed |
 | `jarvis.files` journal | last 50 changes (`JOURNAL_MAX`), oldest dropped | round bound, ADR-0110 | proposed |

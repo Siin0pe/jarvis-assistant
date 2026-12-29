@@ -105,6 +105,26 @@ async fn the_environment_jarvis_gave_stays_too() {
 
 #[cfg(unix)]
 #[tokio::test]
+async fn an_explicit_environment_inherits_nothing_else() {
+    let mut program = Program::new("/bin/sh");
+    program.args = vec![
+        "-c".into(),
+        r#"printf '%s|%s' "${HOME:+inherited}" "${JARVIS_TEST_KEY:-}""#.into(),
+    ];
+    program.environment = jarvis_process::Environment::Explicit;
+    program
+        .env
+        .push((OsString::from("JARVIS_TEST_KEY"), OsString::from("k3y")));
+    let mut child = Child::spawn(program, Pipes::Stdio).await.unwrap();
+    let mut stdout = child.take_stdout().unwrap();
+    let mut text = String::new();
+    stdout.read_to_string(&mut text).await.unwrap();
+    assert_eq!(text, "|k3y");
+    child.wait().await;
+}
+
+#[cfg(unix)]
+#[tokio::test]
 async fn the_arguments_reach_the_child_in_order() {
     let mut program = shell(r#"printf '%s,' "$0" "$@""#);
     program.args.extend([

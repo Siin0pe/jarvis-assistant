@@ -204,7 +204,7 @@ impl ServerSearch {
     /// proves nothing: a host publishes it for any path.
     async fn answers(&self, service: &ConnectionText, url: &ConnectionUrl) -> bool {
         // An id of its own: no token is kept under it, none is written.
-        let connection = Connection {
+        let connection = Connection::Online {
             id: ConnectionId::new(Uuid::now_v7().to_string()),
             name: service.clone(),
             url: url.clone(),

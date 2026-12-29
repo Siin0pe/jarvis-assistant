@@ -5,6 +5,16 @@ use std::fmt;
 use std::path::PathBuf;
 use std::process::Stdio;
 
+/// Which variables a child inherits from Jarvis.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Environment {
+    /// Every variable Jarvis has, plus [`Program::env`].
+    Inherited,
+    /// Only [`Program::env`]: nothing of Jarvis's environment leaks to a
+    /// third-party MCP server.
+    Explicit,
+}
+
 /// The program to start, with its arguments and environment.
 ///
 /// Its [`Debug`](fmt::Debug) output hides the environment's values, which
@@ -15,17 +25,22 @@ pub struct Program {
     pub path: PathBuf,
     /// Its arguments.
     pub args: Vec<OsString>,
-    /// Variables added to Jarvis's environment.
+    /// Variables Jarvis gives the child, or adds to its environment when
+    /// [`Program::environment`] is inherited.
     pub env: Vec<(OsString, OsString)>,
+    /// Whether the child inherits Jarvis's environment.
+    pub environment: Environment,
 }
 
 impl Program {
-    /// `path` with no argument and no added variable.
+    /// `path` with no argument and no added variable, inheriting Jarvis's
+    /// environment.
     pub fn new(path: impl Into<PathBuf>) -> Self {
         Self {
             path: path.into(),
             args: Vec::new(),
             env: Vec::new(),
+            environment: Environment::Inherited,
         }
     }
 }

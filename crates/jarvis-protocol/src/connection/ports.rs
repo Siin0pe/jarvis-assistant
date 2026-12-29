@@ -6,7 +6,7 @@
 
 use async_trait::async_trait;
 
-use super::address::ConnectionUrl;
+use super::address::{ConnectionArgument, ConnectionCommand, ConnectionEnvName, ConnectionUrl};
 use super::record::{Connection, ConnectionFailure, ConnectionMetadata};
 use crate::ids::ConnectionId;
 use crate::mcp::McpSession;
@@ -43,33 +43,63 @@ pub trait ConnectionStore: Send + Sync {
     fn remove_connection(&self, id: &ConnectionId) -> Result<(), StoreError>;
 }
 
-/// Where a connection's tokens are kept: the system credential store, never
-/// a file nor a log. The value is the connector's own, read back as it was
-/// given. Implemented by `jarvis-storage`.
+/// Which secret of a connection the credential store keeps: its sign-in's
+/// tokens, or the value of one of a local server's environment variables.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub enum ConnectionSecret {
+    /// The OAuth tokens, as the connector keeps them.
+    OAuth,
+    /// The value of one environment variable of a local connection.
+    Environment(ConnectionEnvName),
+}
+
+/// Where a connection's secrets are kept: the system credential store, never
+/// a file nor a log. The value is read back as it was given. Implemented by
+/// `jarvis-storage`.
 ///
 /// Blocking: the credential store may wait on the system. An async caller
 /// runs it on a blocking thread.
 pub trait ConnectionVault: Send + Sync {
-    /// The value kept for `id`, `None` when there is none.
+    /// The value kept for `id` and `secret`, `None` when there is none.
     ///
     /// # Errors
     ///
     /// [`StoreError::Read`] when the credential store cannot be read.
-    fn load(&self, id: &ConnectionId) -> Result<Option<String>, StoreError>;
+    fn load(
+        &self,
+        id: &ConnectionId,
+        secret: &ConnectionSecret,
+    ) -> Result<Option<String>, StoreError>;
 
-    /// Keeps `value` for `id`, replacing the previous one.
+    /// Keeps `value` for `id` and `secret`, replacing the previous one.
     ///
     /// # Errors
     ///
     /// [`StoreError::Write`] when the credential store refuses it.
-    fn save(&self, id: &ConnectionId, value: &str) -> Result<(), StoreError>;
+    fn save(
+        &self,
+        id: &ConnectionId,
+        secret: &ConnectionSecret,
+        value: &str,
+    ) -> Result<(), StoreError>;
 
-    /// Forgets the value kept for `id`; forgetting none does nothing.
+    /// Forgets the value kept for `id` and `secret`; forgetting none does
+    /// nothing.
     ///
     /// # Errors
     ///
     /// [`StoreError::Write`] when the credential store refuses it.
-    fn clear(&self, id: &ConnectionId) -> Result<(), StoreError>;
+    fn clear(&self, id: &ConnectionId, secret: &ConnectionSecret) -> Result<(), StoreError>;
+}
+
+/// Asks the user to confirm a local program before it is recorded: the shell
+/// shows its exact command in a native dialog. A refusal, or a host with no
+/// dialog, records nothing.
+#[async_trait]
+pub trait ConnectionConsent: Send + Sync {
+    /// Whether the user allowed `command` with `args`, shown whole.
+    async fn confirm_local(&self, command: &ConnectionCommand, args: &[ConnectionArgument])
+    -> bool;
 }
 
 /// Why a connector could not do what it was asked.
@@ -136,7 +166,8 @@ pub trait McpConnector: Send + Sync {
     /// or is left unanswered too long.
     async fn authorize(&self, connection: &Connection, lang: Lang) -> Result<(), ConnectError>;
 
-    /// Forgets the tokens kept for `connection` (signed out).
+    /// Forgets the sign-in tokens kept for `connection` (signed out). A
+    /// local connection keeps its environment values until it is removed.
     ///
     /// # Errors
     ///

@@ -1,8 +1,11 @@
-//! The connections the user added (ADR-0102): their name, address and
-//! publisher under `[connections."<id>"]` of `config.toml`, their tokens
-//! in the system credential store under `mcp:<id>/oauth`, never in the file.
+//! The connections the user added (ADR-0102, ADR-0181): their name and
+//! address or program under `[connections."<id>"]` of `config.toml`, their
+//! tokens and local environment values in the system credential store under
+//! `mcp:<id>/oauth` and `mcp:<id>/env/<name>`, never in the file.
 
-use jarvis_protocol::{Connection, ConnectionId, ConnectionStore, ConnectionVault, StoreError};
+use jarvis_protocol::{
+    Connection, ConnectionId, ConnectionSecret, ConnectionStore, ConnectionVault, StoreError,
+};
 use toml_edit::{Item, Table};
 
 use super::ConfigStore;
@@ -13,10 +16,21 @@ use crate::secrets::Secrets;
 /// The table of `config.toml` that holds the connections.
 const TABLE: &str = "connections";
 
-/// The name of a connection's tokens in the credential store: under the
+/// The name of a connection's secret in the credential store: under the
 /// owner of its tools, which no plugin id can be.
-fn secret_name(id: &ConnectionId) -> String {
-    format!("{}/oauth", id.owner().as_str())
+fn secret_name(id: &ConnectionId, secret: &ConnectionSecret) -> String {
+    match secret {
+        ConnectionSecret::OAuth => format!("{}/oauth", id.owner().as_str()),
+        ConnectionSecret::Environment(name) => {
+            format!("{}/env/{}", id.owner().as_str(), name.as_str())
+        }
+    }
+}
+
+/// A list of strings in `config.toml`.
+fn string_array<'a>(values: impl IntoIterator<Item = &'a str>) -> toml_edit::Value {
+    let array: toml_edit::Array = values.into_iter().map(toml_edit::Value::from).collect();
+    toml_edit::Value::Array(array)
 }
 
 /// The credential store, or why the tokens cannot be kept.
@@ -30,11 +44,14 @@ fn store(config: &ConfigStore, error: fn(String) -> StoreError) -> Result<&Secre
 impl ConnectionStore for ConfigStore {
     fn connections(&self) -> Result<Vec<Connection>, StoreError> {
         let file = Config::load(&self.path).map_err(|err| StoreError::Read(err.to_string()))?;
-        Ok(file
-            .connections
+        file.connections
             .into_iter()
-            .map(|(id, saved)| saved.into_connection(id))
-            .collect())
+            .map(|(id, saved)| {
+                saved
+                    .into_connection(id)
+                    .map_err(|err| StoreError::Read(err.to_string()))
+            })
+            .collect()
     }
 
     fn save_connection(&self, connection: &Connection) -> Result<(), StoreError> {
@@ -45,12 +62,34 @@ impl ConnectionStore for ConfigStore {
                 return;
             };
             let mut table = Table::new();
-            table.insert("name", toml_edit::value(connection.name.as_str()));
-            table.insert("url", toml_edit::value(connection.url.as_str()));
-            if let Some(publisher) = &connection.publisher {
-                table.insert("publisher", toml_edit::value(publisher.as_str()));
+            match connection {
+                Connection::Online {
+                    id,
+                    name,
+                    url,
+                    publisher,
+                } => {
+                    table.insert("name", toml_edit::value(name.as_str()));
+                    table.insert("url", toml_edit::value(url.as_str()));
+                    if let Some(publisher) = publisher {
+                        table.insert("publisher", toml_edit::value(publisher.as_str()));
+                    }
+                    connections.insert(id.as_str(), Item::Table(table));
+                }
+                Connection::Local {
+                    id,
+                    name,
+                    command,
+                    args,
+                    env,
+                } => {
+                    table.insert("name", toml_edit::value(name.as_str()));
+                    table.insert("command", toml_edit::value(command.as_str()));
+                    table.insert("args", string_array(args.iter().map(|arg| arg.as_str())));
+                    table.insert("env", string_array(env.iter().map(|name| name.as_str())));
+                    connections.insert(id.as_str(), Item::Table(table));
+                }
             }
-            connections.insert(connection.id.as_str(), Item::Table(table));
         })
     }
 
@@ -64,25 +103,34 @@ impl ConnectionStore for ConfigStore {
 }
 
 impl ConnectionVault for ConfigStore {
-    fn load(&self, id: &ConnectionId) -> Result<Option<String>, StoreError> {
+    fn load(
+        &self,
+        id: &ConnectionId,
+        secret: &ConnectionSecret,
+    ) -> Result<Option<String>, StoreError> {
         store(self, StoreError::Read)?
-            .get(&secret_name(id))
+            .get(&secret_name(id, secret))
             .map_err(|err| StoreError::Read(err.to_string()))
     }
 
-    fn save(&self, id: &ConnectionId, value: &str) -> Result<(), StoreError> {
+    fn save(
+        &self,
+        id: &ConnectionId,
+        secret: &ConnectionSecret,
+        value: &str,
+    ) -> Result<(), StoreError> {
         store(self, StoreError::Write)?
-            .set(&secret_name(id), value)
+            .set(&secret_name(id, secret), value)
             .map_err(|err| StoreError::Write(err.to_string()))
     }
 
-    fn clear(&self, id: &ConnectionId) -> Result<(), StoreError> {
-        // No credential store holds no tokens: nothing to clear.
+    fn clear(&self, id: &ConnectionId, secret: &ConnectionSecret) -> Result<(), StoreError> {
+        // No credential store holds no secrets: nothing to clear.
         let Some(secrets) = self.secrets.as_ref() else {
             return Ok(());
         };
         secrets
-            .delete(&secret_name(id))
+            .delete(&secret_name(id, secret))
             .map(|_existed| ())
             .map_err(|err| StoreError::Write(err.to_string()))
     }
@@ -92,18 +140,31 @@ impl ConnectionVault for ConfigStore {
 mod tests {
     use std::fs;
 
-    use jarvis_protocol::{ConnectionText, ConnectionUrl};
+    use jarvis_protocol::{
+        ConnectionArgument, ConnectionCommand, ConnectionEnvName, ConnectionText, ConnectionUrl,
+    };
 
     use super::*;
     use crate::config_store::test_files::write;
 
     fn agenda(id: &str) -> Connection {
-        Connection {
+        Connection::Online {
             id: ConnectionId::new(id),
             name: ConnectionText::new("Agenda").unwrap(),
             url: ConnectionUrl::parse("https://mcp.example.com/agenda").unwrap(),
             publisher: Some(ConnectionText::new("Example").unwrap()),
         }
+    }
+
+    fn notes(id: &str) -> Connection {
+        Connection::local(
+            ConnectionId::new(id),
+            ConnectionText::new("Notes").unwrap(),
+            ConnectionCommand::new("npx").unwrap(),
+            vec![ConnectionArgument::new("-y").unwrap()],
+            vec![ConnectionEnvName::new("NOTES_KEY").unwrap()],
+        )
+        .unwrap()
     }
 
     #[test]
@@ -116,10 +177,28 @@ mod tests {
         let text = fs::read_to_string(&path).unwrap();
         assert!(text.starts_with(original), "{text}");
         assert!(text.contains("[connections.c1]"), "{text}");
+        assert!(
+            text.contains("url = \"https://mcp.example.com/agenda\""),
+            "{text}"
+        );
         assert_eq!(store.connections().unwrap(), [agenda("c1")]);
 
         store.remove_connection(&ConnectionId::new("c1")).unwrap();
         assert_eq!(store.connections().unwrap(), Vec::<Connection>::new());
+    }
+
+    #[test]
+    fn a_local_connection_keeps_its_variable_names_only_in_the_file() {
+        let (_temp, path) = write("");
+        let store = ConfigStore::new(&path);
+        store.save_connection(&notes("c2")).unwrap();
+        let text = fs::read_to_string(&path).unwrap();
+        assert!(text.contains("command = \"npx\""), "{text}");
+        assert!(text.contains("args = [\"-y\"]"), "{text}");
+        assert!(text.contains("env = [\"NOTES_KEY\"]"), "{text}");
+        assert!(!text.contains("NOTES_KEY="), "{text}");
+        assert!(!text.contains("secret"), "{text}");
+        assert_eq!(store.connections().unwrap(), [notes("c2")]);
     }
 
     #[test]
@@ -131,6 +210,14 @@ mod tests {
         let (_temp, path) =
             write("[connections.c1]\nname = \"Agenda\"\nurl = \"http://mcp.example.com\"\n");
         assert!(ConfigStore::new(&path).connections().is_err());
+        let (_temp, path) = write(
+            "[connections.c1]\nname = \"Notes\"\ncommand = \"npx\"\nargs = [\"x\"]\nvalue = \"secret\"\n",
+        );
+        assert!(ConfigStore::new(&path).connections().is_err());
+        let (_temp, path) = write(
+            "[connections.c1]\nname = \"Notes\"\ncommand = \"npx\"\nurl = \"https://mcp.example.com\"\n",
+        );
+        assert!(ConfigStore::new(&path).connections().is_err());
     }
 
     #[test]
@@ -139,24 +226,64 @@ mod tests {
         let store = ConfigStore::new(&path).with_secrets(Secrets::in_memory());
         let id = ConnectionId::new("c1");
         store.save_connection(&agenda("c1")).unwrap();
-        ConnectionVault::save(&store, &id, "{\"access\":\"secret-token\"}").unwrap();
+        ConnectionVault::save(
+            &store,
+            &id,
+            &ConnectionSecret::OAuth,
+            "{\"access\":\"secret-token\"}",
+        )
+        .unwrap();
 
         assert!(!fs::read_to_string(&path).unwrap().contains("secret-token"));
         assert_eq!(
-            ConnectionVault::load(&store, &id).unwrap().as_deref(),
+            ConnectionVault::load(&store, &id, &ConnectionSecret::OAuth)
+                .unwrap()
+                .as_deref(),
             Some("{\"access\":\"secret-token\"}")
         );
-        ConnectionVault::clear(&store, &id).unwrap();
-        assert_eq!(ConnectionVault::load(&store, &id).unwrap(), None);
+        ConnectionVault::clear(&store, &id, &ConnectionSecret::OAuth).unwrap();
+        assert_eq!(
+            ConnectionVault::load(&store, &id, &ConnectionSecret::OAuth).unwrap(),
+            None
+        );
     }
 
     #[test]
-    fn without_a_credential_store_no_token_is_kept() {
+    fn a_variable_value_is_kept_by_connection_and_name_never_in_the_file() {
+        let (_temp, path) = write("");
+        let store = ConfigStore::new(&path).with_secrets(Secrets::in_memory());
+        let id = ConnectionId::new("c2");
+        let key = ConnectionSecret::Environment(ConnectionEnvName::new("NOTES_KEY").unwrap());
+        let other = ConnectionSecret::Environment(ConnectionEnvName::new("OTHER_KEY").unwrap());
+        store.save_connection(&notes("c2")).unwrap();
+        ConnectionVault::save(&store, &id, &key, "a-secret-value").unwrap();
+        ConnectionVault::save(&store, &id, &other, "other").unwrap();
+        assert!(
+            !fs::read_to_string(&path)
+                .unwrap()
+                .contains("a-secret-value")
+        );
+        assert_eq!(
+            ConnectionVault::load(&store, &id, &key).unwrap().as_deref(),
+            Some("a-secret-value")
+        );
+        ConnectionVault::clear(&store, &id, &key).unwrap();
+        assert_eq!(ConnectionVault::load(&store, &id, &key).unwrap(), None);
+        assert_eq!(
+            ConnectionVault::load(&store, &id, &other)
+                .unwrap()
+                .as_deref(),
+            Some("other")
+        );
+    }
+
+    #[test]
+    fn without_a_credential_store_no_secret_is_kept() {
         let (_temp, path) = write("");
         let store = ConfigStore::new(&path);
         let id = ConnectionId::new("c1");
-        assert!(ConnectionVault::save(&store, &id, "x").is_err());
-        assert!(ConnectionVault::load(&store, &id).is_err());
-        ConnectionVault::clear(&store, &id).unwrap();
+        assert!(ConnectionVault::save(&store, &id, &ConnectionSecret::OAuth, "x").is_err());
+        assert!(ConnectionVault::load(&store, &id, &ConnectionSecret::OAuth).is_err());
+        ConnectionVault::clear(&store, &id, &ConnectionSecret::OAuth).unwrap();
     }
 }

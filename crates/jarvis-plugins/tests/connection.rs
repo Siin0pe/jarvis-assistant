@@ -12,9 +12,9 @@ use jarvis_plugins::{
     Reworded,
 };
 use jarvis_protocol::{
-    ClientRegistration, ConnectError, Connection, ConnectionFailure, ConnectionId, ConnectionText,
-    ConnectionUrl, ConnectionVault, Lang, McpConnector, StoreError, ToolCall, ToolCallId,
-    ToolContent, ToolOutcome, TurnId,
+    ClientRegistration, ConnectError, Connection, ConnectionFailure, ConnectionId,
+    ConnectionSecret, ConnectionText, ConnectionUrl, ConnectionVault, Lang, McpConnector,
+    StoreError, ToolCall, ToolCallId, ToolContent, ToolOutcome, TurnId,
 };
 use parking_lot::Mutex;
 use tokio_util::sync::CancellationToken;
@@ -36,20 +36,31 @@ use fake::{Behaviour, Fake};
 
 /// A vault in memory.
 #[derive(Default)]
-struct MemoryVault(Mutex<HashMap<ConnectionId, String>>);
+struct MemoryVault(Mutex<HashMap<(ConnectionId, ConnectionSecret), String>>);
 
 impl ConnectionVault for MemoryVault {
-    fn load(&self, id: &ConnectionId) -> Result<Option<String>, StoreError> {
-        Ok(self.0.lock().get(id).cloned())
+    fn load(
+        &self,
+        id: &ConnectionId,
+        secret: &ConnectionSecret,
+    ) -> Result<Option<String>, StoreError> {
+        Ok(self.0.lock().get(&(id.clone(), secret.clone())).cloned())
     }
 
-    fn save(&self, id: &ConnectionId, value: &str) -> Result<(), StoreError> {
-        self.0.lock().insert(id.clone(), value.to_owned());
+    fn save(
+        &self,
+        id: &ConnectionId,
+        secret: &ConnectionSecret,
+        value: &str,
+    ) -> Result<(), StoreError> {
+        self.0
+            .lock()
+            .insert((id.clone(), secret.clone()), value.to_owned());
         Ok(())
     }
 
-    fn clear(&self, id: &ConnectionId) -> Result<(), StoreError> {
-        self.0.lock().remove(id);
+    fn clear(&self, id: &ConnectionId, secret: &ConnectionSecret) -> Result<(), StoreError> {
+        self.0.lock().remove(&(id.clone(), secret.clone()));
         Ok(())
     }
 }
@@ -89,7 +100,7 @@ fn connection(fake: &Fake) -> Connection {
     ) else {
         panic!("the fake's address is not a connection's");
     };
-    Connection {
+    Connection::Online {
         id: ConnectionId::new("agenda-1"),
         name,
         url,
@@ -100,7 +111,7 @@ fn connection(fake: &Fake) -> Connection {
 fn call(connection: &Connection) -> ToolCall {
     ToolCall {
         id: ToolCallId::new("call-1"),
-        plugin_id: connection.id.owner(),
+        plugin_id: connection.id().owner(),
         tool: fake::TOOL.to_owned(),
         arguments: serde_json::json!({}),
         decision: None,
@@ -169,7 +180,7 @@ async fn signs_in_in_the_browser_then_connects_with_the_tokens_kept() {
     let kept = vault
         .0
         .lock()
-        .get(&connection.id)
+        .get(&(connection.id().clone(), ConnectionSecret::OAuth))
         .cloned()
         .expect("tokens kept");
     assert!(kept.contains(fake::ACCESS_TOKEN));
@@ -271,7 +282,7 @@ async fn an_address_nobody_answers_is_unreachable() {
         .unwrap()
         .port();
     let connector = HttpConnector::new(Arc::new(MemoryVault::default()), Arc::new(IdleBrowser));
-    let connection = Connection {
+    let connection = Connection::Online {
         id: ConnectionId::new("nobody"),
         name: ConnectionText::new("Personne").unwrap(),
         url: ConnectionUrl::parse(&format!("http://127.0.0.1:{port}/mcp")).unwrap(),
@@ -364,7 +375,10 @@ async fn a_registered_client_signs_in_without_a_401_and_refreshes_with_its_secre
     assert_eq!(asked["scope"], "agenda.own");
     assert_eq!(asked["access_type"], "offline");
     assert!(!page.as_str().contains(fake::CLIENT_SECRET));
-    assert!(!vault.0.lock()[&connection.id].contains(fake::CLIENT_SECRET));
+    assert!(
+        !vault.0.lock()[&(connection.id().clone(), ConnectionSecret::OAuth)]
+            .contains(fake::CLIENT_SECRET)
+    );
 
     fake.behaviour.lock().requires_token = true;
     let session = connector.connect(&connection).await.unwrap();
@@ -425,8 +439,8 @@ async fn a_build_without_the_client_says_so_and_opens_no_page() {
         );
     }
     assert!(browser.0.lock().is_empty());
-    assert!(!connector.can_sign_in(&connection.url));
-    let metadata = connector.inspect(&connection.url).await.unwrap();
+    assert!(!connector.can_sign_in(connection.url().unwrap()));
+    let metadata = connector.inspect(connection.url().unwrap()).await.unwrap();
     assert_eq!(
         metadata.authorization.unwrap().registration,
         ClientRegistration::Unsupported
@@ -470,7 +484,10 @@ async fn a_dead_path_of_a_host_that_publishes_a_sign_in_asks_for_none() {
     .await;
     let connector = HttpConnector::new(Arc::new(MemoryVault::default()), Arc::new(IdleBrowser));
     let mut connection = connection(&fake);
-    connection.url = ConnectionUrl::parse(&format!("{}/dead", fake.base)).unwrap();
+    let Connection::Online { url, .. } = &mut connection else {
+        panic!("not an online connection");
+    };
+    *url = ConnectionUrl::parse(&format!("{}/dead", fake.base)).unwrap();
     let refused = connector.connect(&connection).await.err();
     assert!(
         matches!(refused, Some(ConnectError::Failed { .. })),
@@ -486,7 +503,10 @@ async fn a_redirect_is_followed_on_the_same_origin_only() {
     let other = Fake::start(Behaviour::default()).await;
     let connector = HttpConnector::new(Arc::new(MemoryVault::default()), Arc::new(IdleBrowser));
     let mut connection = connection(&fake);
-    connection.url = ConnectionUrl::parse(&format!("{}/moved", fake.base)).unwrap();
+    let Connection::Online { url, .. } = &mut connection else {
+        panic!("not an online connection");
+    };
+    *url = ConnectionUrl::parse(&format!("{}/moved", fake.base)).unwrap();
 
     fake.behaviour.lock().moved_to = Some(other.mcp());
     let refused = connector.connect(&connection).await.err();

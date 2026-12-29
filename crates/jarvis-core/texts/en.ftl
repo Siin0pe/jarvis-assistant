@@ -115,6 +115,7 @@ receipt-sent = { $done } to { $to }
 receipt-done = Done: { $step }
 action-online = An action online
 action-unknown = An action
+local-action-done = Done: An action
 online-action-done = Done: An action online
 use-tool-online = Use “{ $tool }” online
 mail-send = Send an email to { $to }

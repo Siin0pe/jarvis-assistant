@@ -521,7 +521,7 @@ async fn link_in_settings(host: &ConnectionHost) {
     host.add(gmail.name, gmail.url, Some(gmail.publisher))
         .await
         .expect("added");
-    let id = host.list()[0].connection.id.clone();
+    let id = host.list()[0].connection.id().clone();
     host.connect(&id).await.expect("connecting");
     while !matches!(host.list()[0].state, ConnectionState::Connected { .. }) {
         tokio::time::sleep(Duration::from_secs(1)).await;

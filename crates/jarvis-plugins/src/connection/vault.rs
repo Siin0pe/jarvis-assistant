@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use jarvis_protocol::{ConnectionId, ConnectionVault, StoreError};
+use jarvis_protocol::{ConnectionId, ConnectionSecret, ConnectionVault, StoreError};
 use rmcp::transport::auth::{AuthError, CredentialStore, StoredCredentials};
 use serde_json::Value;
 
@@ -24,12 +24,19 @@ impl VaultCredentials {
     /// may wait on the system.
     async fn blocking<T: Send + 'static>(
         &self,
-        work: impl FnOnce(&dyn ConnectionVault, &ConnectionId) -> Result<T, StoreError> + Send + 'static,
+        work: impl FnOnce(
+            &dyn ConnectionVault,
+            &ConnectionId,
+            &ConnectionSecret,
+        ) -> Result<T, StoreError>
+        + Send
+        + 'static,
     ) -> Result<T, AuthError> {
         let vault = Arc::clone(&self.vault);
-        // A copy: the blocking task takes its own.
+        // Copies: the blocking task takes its own.
         let id = self.id.clone();
-        match tokio::task::spawn_blocking(move || work(vault.as_ref(), &id)).await {
+        let secret = ConnectionSecret::OAuth;
+        match tokio::task::spawn_blocking(move || work(vault.as_ref(), &id, &secret)).await {
             Ok(Ok(value)) => Ok(value),
             Ok(Err(err)) => Err(AuthError::CredentialStoreError(err.to_string())),
             Err(err) => Err(AuthError::CredentialStoreError(format!(
@@ -71,7 +78,10 @@ pub(super) fn read(text: &str) -> Result<StoredCredentials, AuthError> {
 #[async_trait]
 impl CredentialStore for VaultCredentials {
     async fn load(&self) -> Result<Option<StoredCredentials>, AuthError> {
-        match self.blocking(|vault, id| vault.load(id)).await? {
+        match self
+            .blocking(|vault, id, secret| vault.load(id, secret))
+            .await?
+        {
             Some(text) => read(&text).map(Some),
             None => Ok(None),
         }
@@ -79,11 +89,13 @@ impl CredentialStore for VaultCredentials {
 
     async fn save(&self, credentials: StoredCredentials) -> Result<(), AuthError> {
         let text = kept(&credentials)?;
-        self.blocking(move |vault, id| vault.save(id, &text)).await
+        self.blocking(move |vault, id, secret| vault.save(id, secret, &text))
+            .await
     }
 
     async fn clear(&self) -> Result<(), AuthError> {
-        self.blocking(|vault, id| vault.clear(id)).await
+        self.blocking(|vault, id, secret| vault.clear(id, secret))
+            .await
     }
 }
 

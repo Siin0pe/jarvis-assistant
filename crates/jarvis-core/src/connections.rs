@@ -1,9 +1,10 @@
-//! [`ConnectionHost`]: the connections to MCP servers online (ADR-0102),
-//! beside the plugins. The user adds one by its address, connects it
-//! (signing in in the browser when its server asks), disconnects it or
-//! removes it; its state is published as `connection.state` and listed by
-//! `connection.list`. The servers Jarvis knows are offered by
-//! `connection.catalogue` (ADR-0104).
+//! [`ConnectionHost`]: the connections to MCP servers, online (ADR-0102) or
+//! local programs over stdio (ADR-0181), beside the plugins. The user adds
+//! one by its address or, after confirming the exact command in a native
+//! dialog, by its program; connects it (signing in in the browser when its
+//! server asks), disconnects it or removes it; its state is published as
+//! `connection.state` and listed by `connection.list`. The servers Jarvis
+//! knows are offered by `connection.catalogue` (ADR-0104).
 //!
 //! A connected server's tools go into the engine through the
 //! [`ServerHost`] port, under the connection's owner id, and are reviewed
@@ -15,9 +16,9 @@
 use std::sync::Arc;
 
 use jarvis_protocol::{
-    Command, CommandError, CommandOutcome, Connection, ConnectionId, ConnectionInfo,
-    ConnectionState, ConnectionStore, ConnectionText, ConnectionUrl, Event, McpConnector,
-    ServerHost,
+    Command, CommandError, CommandOutcome, Connection, ConnectionConsent, ConnectionId,
+    ConnectionInfo, ConnectionState, ConnectionStore, ConnectionText, ConnectionUrl,
+    ConnectionVault, Event, McpConnector, ServerHost,
 };
 use parking_lot::Mutex;
 use uuid::Uuid;
@@ -27,6 +28,7 @@ use crate::permissions::PermissionGate;
 
 mod catalogue;
 mod linked;
+mod local;
 mod official;
 mod policy;
 mod proposed;
@@ -40,7 +42,7 @@ mod tests;
 
 pub use run::CONNECT_TIMEOUT;
 pub use search::ServerSearch;
-use state::{Entry, Inner, unknown};
+use state::{Entry, Inner, blocking, clear_env_secrets, unknown};
 
 /// Hosts the connections.
 #[derive(Clone)]
@@ -68,7 +70,7 @@ impl ConnectionHost {
         let entries = recorded
             .into_iter()
             .map(catalogue::moved)
-            .map(|connection| (connection.id.clone(), Entry::disconnected(connection)))
+            .map(|connection| (connection.id().clone(), Entry::disconnected(connection)))
             .collect();
         Self {
             inner: Arc::new(Inner {
@@ -77,6 +79,8 @@ impl ConnectionHost {
                 store,
                 bus,
                 permissions: std::sync::OnceLock::new(),
+                vault: std::sync::OnceLock::new(),
+                consent: std::sync::OnceLock::new(),
                 entries: Mutex::new(entries),
                 changes: tokio::sync::Mutex::new(()),
             }),
@@ -89,6 +93,26 @@ impl ConnectionHost {
     pub fn with_permissions(self, permissions: PermissionGate) -> Self {
         if self.inner.permissions.set(permissions).is_err() {
             tracing::warn!("the connection host already has a permission gate");
+        }
+        self
+    }
+
+    /// Gives the host the vault where a local connection's variable values
+    /// are kept; without it, `connection.add_local` records nothing.
+    #[must_use]
+    pub fn with_vault(self, vault: Arc<dyn ConnectionVault>) -> Self {
+        if self.inner.vault.set(vault).is_err() {
+            tracing::warn!("the connection host already has a vault");
+        }
+        self
+    }
+
+    /// Gives the host the native dialog that confirms a local program;
+    /// without it, `connection.add_local` records nothing.
+    #[must_use]
+    pub fn with_consent(self, consent: Arc<dyn ConnectionConsent>) -> Self {
+        if self.inner.consent.set(consent).is_err() {
+            tracing::warn!("the connection host already has a consent dialog");
         }
         self
     }
@@ -165,13 +189,13 @@ impl ConnectionHost {
             .entries
             .lock()
             .values()
-            .find(|entry| entry.connection.url == url)
+            .find(|entry| entry.connection.url() == Some(&url))
         {
             return Err(CommandError::ConnectionExists {
-                connection_id: existing.connection.id.clone(),
+                connection_id: existing.connection.id().clone(),
             });
         }
-        let connection = Connection {
+        let connection = Connection::Online {
             id: ConnectionId::new(Uuid::now_v7().to_string()),
             name,
             url,
@@ -187,11 +211,11 @@ impl ConnectionHost {
         self.inner
             .entries
             .lock()
-            .insert(connection.id.clone(), Entry::disconnected(connection));
+            .insert(connection.id().clone(), Entry::disconnected(connection));
         self.inner.bus.publish(
             None,
             Event::ConnectionState {
-                connection_id: info.connection.id.clone(),
+                connection_id: info.connection.id().clone(),
                 state: info.state.clone(),
             },
         );
@@ -229,7 +253,17 @@ impl ConnectionHost {
     pub async fn disconnect(&self, id: &ConnectionId) -> Result<(), CommandError> {
         let _changing = self.inner.changes.lock().await;
         self.stop(id).await?;
-        self.forget(id).await;
+        let connection = self
+            .inner
+            .entries
+            .lock()
+            .get(id)
+            .map(|entry| entry.connection.clone())
+            .ok_or_else(|| unknown(id))?;
+        // A local connection keeps its variables until it is removed.
+        if !connection.is_local() {
+            self.forget_tokens(&connection).await;
+        }
         self.inner.set_state(id, ConnectionState::Disconnected);
         Ok(())
     }
@@ -245,7 +279,13 @@ impl ConnectionHost {
     pub async fn remove(&self, id: &ConnectionId) -> Result<(), CommandError> {
         let _changing = self.inner.changes.lock().await;
         self.stop(id).await?;
-        self.forget(id).await;
+        let connection = self
+            .inner
+            .entries
+            .lock()
+            .get(id)
+            .map(|entry| entry.connection.clone())
+            .ok_or_else(|| unknown(id))?;
         self.inner.set_state(id, ConnectionState::Disconnected);
         let store = Arc::clone(&self.inner.store);
         let removed = id.clone();
@@ -254,6 +294,13 @@ impl ConnectionHost {
         let tools = removed.map_or_else(Vec::new, |entry| entry.tools);
         if let Some(permissions) = self.inner.permissions.get() {
             permissions.forget_tools(&tools).await;
+        }
+        // The record is removed first, then its secrets by name; a failure
+        // to erase one is logged and keeps the removal (ADR-0181).
+        if connection.is_local() {
+            clear_env_secrets(&self.inner, &connection).await;
+        } else {
+            self.forget_tokens(&connection).await;
         }
         self.inner.bus.publish(
             None,
@@ -295,19 +342,10 @@ impl ConnectionHost {
         Ok(())
     }
 
-    /// Forgets `id`'s tokens. A failure leaves them in the credential
-    /// store, logged: the connection is still disconnected.
-    async fn forget(&self, id: &ConnectionId) {
-        let connection = self
-            .inner
-            .entries
-            .lock()
-            .get(id)
-            .map(|entry| entry.connection.clone());
-        let Some(connection) = connection else {
-            return;
-        };
-        if let Err(err) = self.inner.connector.forget(&connection).await {
+    /// Forgets `connection`'s sign-in tokens. A failure leaves them in the
+    /// credential store, logged: the connection is still disconnected.
+    async fn forget_tokens(&self, connection: &Connection) {
+        if let Err(err) = self.inner.connector.forget(connection).await {
             run::log_failure(&err, "forget");
         }
     }
@@ -338,6 +376,12 @@ impl ConnectionHost {
                 url,
                 publisher,
             } => answer(self.add(name, url, publisher).await),
+            Command::ConnectionAddLocal {
+                name,
+                command,
+                args,
+                env,
+            } => answer(self.add_local(name, command, args, env).await),
             Command::ConnectionConnect { connection_id } => {
                 done(self.connect(&connection_id).await)
             }
@@ -348,17 +392,4 @@ impl ConnectionHost {
             other => return Err(other),
         })
     }
-}
-
-/// Runs `work` on the store off the async threads (blocking file I/O).
-async fn blocking(
-    work: impl FnOnce() -> Result<(), jarvis_protocol::StoreError> + Send + 'static,
-) -> Result<(), CommandError> {
-    let failed = match tokio::task::spawn_blocking(work).await {
-        Ok(Ok(())) => return Ok(()),
-        Ok(Err(err)) => err.to_string(),
-        Err(err) => err.to_string(),
-    };
-    tracing::warn!(error = %failed, "the connections cannot be recorded");
-    Err(CommandError::ConnectionsUnavailable)
 }

@@ -281,6 +281,7 @@ pub(crate) const fn why(failure: Option<ConnectionFailure>) -> &'static str {
         Some(
             ConnectionFailure::Unreachable | ConnectionFailure::TimedOut | ConnectionFailure::Lost,
         ) => "its server did not answer; the user can check the network and ask again",
+        Some(ConnectionFailure::CommandNotFound) => "the program was not found on this computer",
         Some(
             ConnectionFailure::NotMcp
             | ConnectionFailure::AuthorizationUnsupported

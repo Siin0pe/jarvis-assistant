@@ -294,6 +294,12 @@ export const RESPONSIBILITIES = [
   {
     pkg: "jarvis-shell",
     crate: "tauri",
+    module: "jarvis_shell_lib::connection_consent",
+    reason: "ADR-0181: native confirmation dialog before recording a local MCP program",
+  },
+  {
+    pkg: "jarvis-shell",
+    crate: "tauri",
     module: "jarvis_shell_lib::hud_windows",
     reason: "ADR-0044 and ADR-0049: the HUD's two windows",
   },

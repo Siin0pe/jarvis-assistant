@@ -3,9 +3,10 @@
 //! One case per variant, so a rename or a `name()` arm that drifts fails here.
 
 use jarvis_protocol::{
-    Command, ConnectionId, ConnectionText, ConnectionUrl, HudScreen, JarvisFolder, Lang, MemoryId,
-    ModelProfileId, NoticeId, OnboardingStep, PageSize, PermissionSettings, PlanId, PluginId,
-    PopupId, SessionId, ShortcutAction, Theme, TurnId, UserDecision,
+    Command, ConnectionArgument, ConnectionCommand, ConnectionEnvName, ConnectionEnvValue,
+    ConnectionEnvVariable, ConnectionId, ConnectionText, ConnectionUrl, HudScreen, JarvisFolder,
+    Lang, MemoryId, ModelProfileId, NoticeId, OnboardingStep, PageSize, PermissionSettings, PlanId,
+    PluginId, PopupId, SessionId, ShortcutAction, Theme, TurnId, UserDecision,
 };
 use serde_json::json;
 
@@ -139,6 +140,18 @@ fn commands_use_spec_names() {
                 publisher: None,
             },
             "connection.add",
+        ),
+        (
+            Command::ConnectionAddLocal {
+                name: ConnectionText::new("Notes").unwrap(),
+                command: ConnectionCommand::new("npx").unwrap(),
+                args: vec![ConnectionArgument::new("-y").unwrap()],
+                env: vec![ConnectionEnvVariable {
+                    name: ConnectionEnvName::new("NOTES_KEY").unwrap(),
+                    value: ConnectionEnvValue::new("secret").unwrap(),
+                }],
+            },
+            "connection.add_local",
         ),
         (
             Command::ConnectionConnect {
@@ -361,8 +374,9 @@ const fn variant(command: &Command) -> usize {
         Command::MemoryUpdate { .. } => 65,
         Command::ConversationSuspend => 66,
         Command::DisplayScreens => 67,
+        Command::ConnectionAddLocal { .. } => 68,
     }
 }
 
 /// How many commands [`variant`] numbers.
-const COMMANDS: usize = 68;
+const COMMANDS: usize = 69;

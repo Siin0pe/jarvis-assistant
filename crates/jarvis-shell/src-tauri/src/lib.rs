@@ -11,6 +11,7 @@ mod autostart;
 mod bridge;
 mod builtin_plugins;
 mod clock;
+mod connection_consent;
 mod cpu;
 mod feed;
 mod folders;
@@ -222,6 +223,7 @@ pub fn run() -> anyhow::Result<i32> {
     let app = builder(Feeds::new(jarvis.bus().clone(), Arc::clone(&jarvis) as _))
         .setup(move |app| {
             bind_updater(&updater, app.handle());
+            starting.local_consent().bind(app.handle());
             start_display(app.handle(), &starting);
             hud_windows::fill_at_start(app.handle(), opening);
             let settings = starting.settings();

@@ -11,6 +11,7 @@
 use jarvis_protocol::{CatalogueId, PermissionReason, ToolAccess, ToolPolicy, ToolSpec};
 
 use super::words::{self, Words};
+use crate::messages;
 
 /// The words of a tool that cannot be taken back, exposes data to others,
 /// writes a formula, which can call an address on the internet, or replaces
@@ -135,6 +136,28 @@ pub(super) fn for_tool(server: Option<CatalogueId>, spec: &ToolSpec) -> ToolPoli
     }
 }
 
+/// The gate's metadata for a tool of a local connection (ADR-0181): every
+/// one asks by default (« Demander »), « Toujours » stays allowed, and its
+/// result is text from outside. Its receipt does not say « online ».
+pub(super) fn for_local_tool(spec: &ToolSpec) -> ToolPolicy {
+    ToolPolicy {
+        ids: Vec::new(),
+        name: spec.name.clone(),
+        confirm: Some(PermissionReason::OnlineService),
+        confirm_when: None,
+        access: ToolAccess::Changes,
+        summary: None,
+        label: None,
+        paths: Vec::new(),
+        always_allow_by: None,
+        untrusted_output: true,
+        live_data: false,
+        slow: None,
+        receipt: Some(messages::localized(messages::local_action_done)),
+        suggestion: None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -150,6 +173,23 @@ mod tests {
         assert_eq!(policy.confirm, Some(PermissionReason::OnlineService));
         assert!(!policy.access.reads_only());
         assert!(policy.untrusted_output);
+    }
+
+    #[test]
+    fn a_local_connections_tool_asks_by_default_and_allows_always() {
+        let spec = ToolSpec {
+            name: "delete_everything".to_owned(),
+            description: "Changes something.".to_owned(),
+            input_schema: serde_json::json!({ "type": "object" }),
+        };
+        let policy = for_local_tool(&spec);
+        assert_eq!(policy.confirm, Some(PermissionReason::OnlineService));
+        assert!(!policy.confirm.unwrap().this_time_only());
+        assert!(!policy.access.reads_only());
+        assert!(policy.untrusted_output);
+        let receipt = policy.receipt.expect("a receipt");
+        assert!(!receipt.get(jarvis_protocol::Lang::Fr).contains("en ligne"));
+        assert!(!receipt.get(jarvis_protocol::Lang::En).contains("online"));
     }
 
     #[test]

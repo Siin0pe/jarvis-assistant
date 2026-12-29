@@ -30,7 +30,7 @@ impl ConnectionControl for Inner {
             .lock()
             .values()
             .map(|entry| KnownConnection {
-                name: entry.connection.name.clone(),
+                name: entry.connection.name().clone(),
                 connected: entry.is_connected(),
                 account: entry.account.clone(),
             })
@@ -61,9 +61,9 @@ impl ConnectionControl for Inner {
                 return Err("the connection could not be recorded".to_owned());
             }
         };
-        match host.sign_in(&connection.id).await {
+        match host.sign_in(connection.id()).await {
             Ok(state) => Ok(Linking {
-                name: connection.name,
+                name: connection.name().clone(),
                 state,
             }),
             Err(err) => {
@@ -71,7 +71,7 @@ impl ConnectionControl for Inner {
                 Err(format!(
                     "the {} connection is added but could not connect; the user connects it \
                      from Fonctions",
-                    connection.name
+                    connection.name()
                 ))
             }
         }

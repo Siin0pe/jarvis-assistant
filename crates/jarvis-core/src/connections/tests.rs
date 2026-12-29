@@ -21,8 +21,9 @@ use crate::{PlanFacts, PlanGate};
 
 mod fakes;
 mod linked;
+mod local;
 
-use fakes::{FakeConnector, FakeServers, MemoryStore, Paths, PermissionSaves, Script};
+use fakes::{FakeConnector, FakeServers, MemoryStore, MemoryVault, Paths, PermissionSaves, Script};
 
 #[expect(
     dead_code,
@@ -36,6 +37,7 @@ struct Setup {
     connector: Arc<FakeConnector>,
     servers: Arc<FakeServers>,
     store: Arc<MemoryStore>,
+    vault: Arc<MemoryVault>,
     gate: PermissionGate,
     permission_saves: Arc<PermissionSaves>,
     bus: EventBus,
@@ -54,6 +56,7 @@ fn setup_with_rules(
     let connector = Arc::new(FakeConnector(Mutex::new(script)));
     let servers = Arc::new(FakeServers::default());
     let store = Arc::new(MemoryStore::default());
+    let vault = Arc::new(MemoryVault::default());
     let bus = EventBus::new();
     let events = bus.subscribe();
     let permission_saves = Arc::new(PermissionSaves::default());
@@ -81,12 +84,14 @@ fn setup_with_rules(
         bus.clone(),
         recorded,
     )
-    .with_permissions(gate.clone());
+    .with_permissions(gate.clone())
+    .with_vault(Arc::clone(&vault) as Arc<dyn ConnectionVault>);
     Setup {
         host,
         connector,
         servers,
         store,
+        vault,
         gate,
         permission_saves,
         bus,
@@ -107,7 +112,7 @@ async fn added(host: &ConnectionHost) -> ConnectionId {
     else {
         panic!("not a connection");
     };
-    connection.connection.id
+    connection.connection.id().clone()
 }
 
 /// The states published for `id`, until `last` comes.
@@ -169,10 +174,7 @@ async fn a_connection_that_cannot_be_recorded_is_not_kept() {
     let host = ConnectionHost::new(
         connector,
         Arc::new(FakeServers::default()),
-        Arc::new(MemoryStore {
-            refuses: true,
-            ..MemoryStore::default()
-        }),
+        Arc::new(MemoryStore::refusing()),
         EventBus::new(),
         Vec::new(),
     );
@@ -242,7 +244,7 @@ async fn a_known_servers_tool_with_no_words_is_logged_and_another_servers_is_not
         let CommandOutcome::Connection { connection } = added else {
             panic!("not a connection");
         };
-        let id = connection.connection.id;
+        let id = connection.connection.id().clone();
         setup.host.connect(&id).await.unwrap();
         let states = states_until(&mut setup.events, &id, |state| {
             matches!(state, ConnectionState::Connected { .. })
@@ -294,7 +296,7 @@ async fn a_sign_in_uses_the_language_in_force_when_it_runs() {
 
 #[tokio::test]
 async fn at_start_a_server_that_asks_a_sign_in_stays_disconnected_without_a_browser() {
-    let connection = Connection {
+    let connection = Connection::Online {
         id: ConnectionId::new("c1"),
         name: name(),
         url: url(),
@@ -492,13 +494,14 @@ async fn a_connection_the_user_confirmed_is_recorded_then_signed_in_once() {
     let [info] = listed.as_slice() else {
         panic!("{listed:?}");
     };
-    assert_eq!(info.connection.url, url());
+    assert_eq!(info.connection.url(), Some(&url()));
     assert_eq!(
-        info.connection.publisher, None,
+        info.connection.publisher(),
+        None,
         "the model claims no publisher"
     );
     assert_eq!(setup.store.saved.lock().len(), 1);
-    states_until(&mut setup.events, &info.connection.id, |state| {
+    states_until(&mut setup.events, info.connection.id(), |state| {
         matches!(state, ConnectionState::Connected { .. })
     })
     .await;
@@ -684,7 +687,7 @@ async fn removing_a_connection_forgets_its_tools_rules_and_keeps_the_builtin_one
     else {
         panic!("not a connection");
     };
-    let id_b = connection.connection.id;
+    let id_b = connection.connection.id().clone();
     setup.host.connect(&id_b).await.unwrap();
     states_until(&mut setup.events, &id_b, |state| {
         matches!(state, ConnectionState::Connected { .. })

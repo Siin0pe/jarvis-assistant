@@ -85,12 +85,17 @@ pub enum CommandError {
         /// The connection that has it.
         connection_id: ConnectionId,
     },
+    /// `connection.add_local`: the user refused the program in the native
+    /// dialog, or no dialog was shown. Nothing was recorded.
+    #[error("the local program was not confirmed")]
+    ConnectionNotConfirmed,
     /// The connections cannot be recorded: `config.toml` cannot be read or
     /// written. The reason is in the log, not here.
     #[error("the connections cannot be recorded")]
     ConnectionsUnavailable,
-    /// `connection.inspect` could not read the server's metadata.
-    #[error("the server's metadata cannot be read: {failure:?}")]
+    /// `connection.inspect` could not read the server's metadata, or
+    /// `connection.add_local` could not keep its variables in the vault.
+    #[error("the connection command failed: {failure:?}")]
     ConnectionFailed {
         /// Why.
         failure: ConnectionFailure,

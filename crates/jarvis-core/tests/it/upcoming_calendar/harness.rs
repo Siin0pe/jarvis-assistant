@@ -386,7 +386,7 @@ fn reminders_plugin() -> BuiltinPlugin {
 }
 
 pub(crate) fn calendar_connection() -> Connection {
-    Connection {
+    Connection::Online {
         id: ConnectionId::new("agenda-1"),
         name: ConnectionText::new("Google Agenda").expect("valid name"),
         url: ConnectionUrl::parse("https://calendarmcp.googleapis.com/mcp/v1").expect("valid url"),
