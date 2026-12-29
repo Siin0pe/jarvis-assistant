@@ -63,7 +63,7 @@ pub(super) fn next(state: ListenState, request: Request) -> ListenState {
 
 #[cfg(test)]
 mod tests {
-    use super::{Request, Rest, WakeSource, next};
+    use super::{ListenState, Request, Rest, WakeSource, next};
 
     use ListenState::{Active, Idle, Paused};
 

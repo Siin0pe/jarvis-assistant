@@ -97,7 +97,7 @@ impl ShortAnswer {
 
 #[cfg(test)]
 mod tests {
-    use super::{Lang, ShortAnswer};
+    use super::{JarvisVoice, Lang, ShortAnswer};
 
     #[test]
     fn every_spelling_is_read_as_its_answer() {

@@ -2,7 +2,7 @@
 
 use super::{
     Assessed, Lang, PathBuf, Paths, ToolLabel, ToolPolicy, assess_in, assess_in_lang, delete,
-    delete_policy, said, settings,
+    delete_policy, settings,
 };
 
 #[test]

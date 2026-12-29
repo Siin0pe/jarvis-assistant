@@ -171,6 +171,8 @@ impl Stream {
 
 #[cfg(test)]
 mod tests {
+    use rubato::Resampler as _;
+
     use super::{BLOCKS_PER_SECOND, Cow, Fft, FixedSync, InterleavedSlice, SentenceResampler};
     use crate::test_signal::{rms, sine};
 
