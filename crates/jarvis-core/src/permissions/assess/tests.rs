@@ -466,7 +466,7 @@ impl PathResolver for SpokenPaths {
             PathLookup::Exact => Ok(base),
             PathLookup::SpokenFolders => Ok(base
                 .replacen("/desktop/Jarvis assistant", "/desktop/jarvis-assistant", 1)
-                .replacen("/desktop/Secret folder", "/real/secret", 1)
+                .replacen("/desktop/Secret folder", "/home/me/.ssh", 1)
                 .replacen("/desktop/Data folder", "/data/jarvis", 1)),
         }
     }
@@ -625,7 +625,7 @@ fn changing_tools_without_declared_spoken_lookup_stay_exact() {
 
 #[test]
 fn permissions_are_judged_on_the_resolved_path_and_open_folder_keeps_its_level() {
-    let protected = [PathBuf::from("/real/secret")];
+    let protected = [PathBuf::from("/home/me/.ssh")];
     let list_policy = reads_policy(true);
     let open_policy = open_folder_policy();
     let off = settings(&[]);
@@ -639,9 +639,9 @@ fn permissions_are_judged_on_the_resolved_path_and_open_folder_keeps_its_level()
         let planned = planned(assessed);
         assert!(planned.needs_validation, "{planned:?}");
         assert_eq!(planned.reason, Some(PermissionReason::ProtectedFolder));
-        assert_eq!(planned.call.arguments["path"], "/real/secret");
+        assert_eq!(planned.call.arguments["path"], "/home/me/.ssh");
         assert!(
-            planned.summary.contains("/real/secret"),
+            planned.summary.contains("/home/me/.ssh"),
             "{}",
             planned.summary
         );
