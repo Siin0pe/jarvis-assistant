@@ -1,6 +1,7 @@
 use serde_json::json;
 
 use super::*;
+use crate::connection::CatalogueId;
 use crate::ids::{PluginId, ToolCallId};
 
 fn planned(needs_validation: bool, always: AlwaysOffer) -> PlannedCall {
@@ -144,4 +145,44 @@ fn a_rule_names_a_tool() {
         rule(" ").check().unwrap_err().to_string(),
         "rule for \" \": the tool must be a tool's name"
     );
+}
+
+/// The card names the account it links only when `connections.link` is its
+/// one call to validate (ADR-0134).
+#[test]
+fn a_card_links_an_account_only_when_linking_it_is_all_it_asks() {
+    let link = |asked: bool, account: &str| {
+        let mut call = planned(asked, AlwaysOffer::Never);
+        call.call.plugin_id = PluginId::new("jarvis.core");
+        call.call.tool = "connections.link".into();
+        call.call.arguments = json!({ "account": account });
+        call
+    };
+    let links = |calls: Vec<PlannedCall>| {
+        PermissionRequest::new(ToolPlan {
+            id: PlanId::new("p1"),
+            calls,
+            announcement: String::new(),
+            untrusted_sources: Vec::new(),
+        })
+        .links
+    };
+    assert_eq!(links(vec![link(true, "gmail")]), Some(CatalogueId::Gmail));
+    // A call that runs without validation does not count.
+    assert_eq!(
+        links(vec![
+            link(true, "outlook"),
+            planned(false, AlwaysOffer::Never)
+        ]),
+        Some(CatalogueId::Outlook)
+    );
+    assert_eq!(
+        links(vec![link(true, "gmail"), planned(true, AlwaysOffer::Never)]),
+        None
+    );
+    assert_eq!(links(vec![link(false, "gmail")]), None);
+    assert_eq!(links(vec![link(true, "notion")]), None);
+    let mut other = link(true, "gmail");
+    other.call.plugin_id = PluginId::new("jarvis.files");
+    assert_eq!(links(vec![other]), None);
 }

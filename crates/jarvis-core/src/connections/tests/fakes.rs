@@ -86,6 +86,8 @@ pub(super) struct Script {
     pub(super) hold_connect: Option<Arc<Notify>>,
     /// The last server given, to make it stop.
     pub(super) last: Option<CancellationToken>,
+    /// The name of the one tool the server lists, else `agenda.today`.
+    pub(super) tool: Option<&'static str>,
 }
 
 #[derive(Default)]
@@ -133,7 +135,7 @@ impl McpConnector for FakeConnector {
         script.last = Some(gone.clone());
         Ok(Box::new(FakeSession {
             tools: vec![ToolSpec {
-                name: "agenda.today".to_owned(),
+                name: script.tool.unwrap_or("agenda.today").to_owned(),
                 description: "Today's events".to_owned(),
                 input_schema: serde_json::json!({ "type": "object" }),
             }],

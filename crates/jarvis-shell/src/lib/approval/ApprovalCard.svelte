@@ -11,7 +11,7 @@
   import type { PermissionRequest } from "../protocol/PermissionRequest";
   import type { UserDecision } from "../protocol/UserDecision";
   import { texts } from "../texts";
-  import { askedCalls, connectionCard, enterRuns, keyAnswer, linkedAccount, question, quoted, voiceHint } from "./card";
+  import { askedCalls, connectionCard, enterRuns, keyAnswer, question, quoted, voiceHint } from "./card";
 
   let {
     request,
@@ -46,7 +46,7 @@
 
   const id = $derived(`approval-${request.plan.id}`);
   const asked = $derived(askedCalls(request));
-  const account = $derived(linkedAccount(request));
+  const account = $derived(request.links);
   const connection = $derived(connectionCard(request));
   const earlierId = $derived(asked.some((call) => call.reason === "earlier_id"));
   const hint = $derived(voiceHint(request, listening));

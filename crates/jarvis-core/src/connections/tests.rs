@@ -273,6 +273,40 @@ async fn a_known_servers_tool_with_no_words_is_logged_and_another_servers_is_not
 }
 
 #[tokio::test]
+async fn a_catalogue_servers_tool_carries_its_suggestion_and_another_servers_none() {
+    let known = known_services();
+    let gmail = known
+        .entries()
+        .find(|entry| entry.id == CatalogueId::Gmail)
+        .unwrap()
+        .url
+        .clone();
+    let offered = known.suggestion(&gmail, "search_threads");
+    assert!(offered.is_some());
+    for (address, expected) in [(gmail, offered), (url(), None)] {
+        let script = Script {
+            tool: Some("search_threads"),
+            ..Script::default()
+        };
+        let mut setup = setup(script, Vec::new());
+        let added = setup.host.add(name(), address, None).await.unwrap();
+        let CommandOutcome::Connection { connection } = added else {
+            panic!("not a connection");
+        };
+        let id = connection.connection.id().clone();
+        setup.host.connect(&id).await.unwrap();
+        let states = states_until(&mut setup.events, &id, |state| {
+            matches!(state, ConnectionState::Connected { .. })
+        })
+        .await;
+        let Some(ConnectionState::Connected { tools }) = states.last() else {
+            panic!("{states:?}");
+        };
+        assert_eq!(tools[0].suggestion, expected);
+    }
+}
+
+#[tokio::test]
 async fn a_sign_in_uses_the_language_in_force_when_it_runs() {
     let mut setup = setup(
         Script {

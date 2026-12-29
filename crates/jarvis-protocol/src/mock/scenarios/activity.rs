@@ -53,6 +53,7 @@ pub fn activity_turn() -> Vec<EventEnvelope> {
         plan: plan.clone(),
         always: AlwaysOffer::Never,
         spoken_yes: true,
+        links: None,
     };
     let decision = Event::PermissionDecision {
         plan_id: PlanId::new("plan-a"),
