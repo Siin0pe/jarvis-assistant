@@ -49,8 +49,8 @@ function write(root: ParentNode, label: string, value: string): void {
   flushSync();
 }
 
-/** The form of a program, filled. */
-async function filled(
+/** The window that adds a connection, on its first step. */
+async function opened(
   answers: Partial<Record<Command["type"], CommandOutcome>> = {},
   answering: (command: Command) => Promise<void> = async () => {},
 ) {
@@ -66,7 +66,24 @@ async function filled(
   await settle();
   button(root, texts.connections.add).click();
   await settle();
-  const dialog = find<HTMLDialogElement>(root, "dialog");
+  return { dialog: find<HTMLDialogElement>(root, "dialog"), sent, store };
+}
+
+/** The choice of the list named `name`. */
+function choice(root: ParentNode, name: string): HTMLElement {
+  const found = [...root.querySelectorAll<HTMLElement>('[role="option"]')].find(
+    (one) => one.querySelector(".name")?.textContent === name,
+  );
+  if (found === undefined) throw new Error(`no choice ${name}`);
+  return found;
+}
+
+/** The form of a program, filled. */
+async function filled(
+  answers: Partial<Record<Command["type"], CommandOutcome>> = {},
+  answering: (command: Command) => Promise<void> = async () => {},
+) {
+  const { dialog, sent, store } = await opened(answers, answering);
   button(dialog, texts.connections.local.open).click();
   await settle();
   write(dialog, texts.connections.dialog.name, "Notes");
@@ -197,6 +214,51 @@ describe("a program installed on the computer", () => {
   it("says Windows refused an argument", async () => {
     const { dialog } = await failing("argument_refused");
     expect(dialog.textContent).toContain("Windows refuse un des arguments");
+  });
+});
+
+describe("a known program", () => {
+  beforeEach(() => {
+    vi.spyOn(HTMLDialogElement.prototype, "showModal").mockImplementation(function (this: HTMLDialogElement) {
+      this.setAttribute("open", "");
+    });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it.each([
+    ["Playwright", "npx", ["-y", "@playwright/mcp"]],
+    ["Git", "uvx", ["mcp-server-git"]],
+  ])("%s fills the form with its command, then adds it as a typed one", async (name, command, args) => {
+    const { dialog, sent } = await opened();
+    choice(dialog, name).click();
+    await settle();
+    expect(find<HTMLTextAreaElement>(dialog, "textarea").value).toBe(args.join("\n"));
+    expect([...dialog.querySelectorAll("input")].map((input) => input.value)).toContain(command);
+    expect(sent.some((one) => one.type === "connection.add_local")).toBe(false);
+    await add(dialog);
+    expect(sent).toContainEqual({ type: "connection.add_local", name, command, args, env: [] });
+  });
+
+  it("leads to its page once added", async () => {
+    const connection: ConnectionInfo["connection"] = {
+      kind: "local",
+      id: "l2",
+      name: "Mes dépôts",
+      command: "uvx",
+      args: ["mcp-server-git"],
+      env: [],
+    };
+    const { dialog } = await opened({
+      "connection.list": { status: "connections", connections: [{ ...RECORDED, connection }] },
+    });
+    expect(choice(dialog, "Git").textContent).toContain(texts.connections.dialog.added);
+    choice(dialog, "Git").click();
+    await settle();
+    expect(button(dialog, texts.connections.dialog.seePage)).toBeDefined();
+    expect(dialog.querySelector("textarea")).toBeNull();
   });
 });
 
