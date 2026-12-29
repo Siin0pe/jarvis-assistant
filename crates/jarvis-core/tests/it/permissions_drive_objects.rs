@@ -504,12 +504,12 @@ async fn a_call_refused_before_its_card_asks_none_even_without_a_lookup() {
     .refusing(|_| Some(CallRefusal::BeforeCard("nothing was done".to_owned())));
     let (gate, _reg, mut events, _saved) =
         wired_gate(permissions::settings(), drive, "mcp:drive").await;
-    let verdict = review_one(
-        &gate,
-        call("mcp:drive", "c1", "trash_file", json!({ "fileId": "f1" })),
-        &CancellationToken::new(),
-    )
-    .await;
+    // A card here would wait for an answer that never comes.
+    let cancel = CancellationToken::new();
+    let trash = call("mcp:drive", "c1", "trash_file", json!({ "fileId": "f1" }));
+    let verdict = tokio::time::timeout(Duration::from_secs(5), review_one(&gate, trash, &cancel))
+        .await
+        .expect("refused without a card");
     assert_eq!(
         verdict,
         Verdict::Refuse {
