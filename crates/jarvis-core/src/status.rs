@@ -98,6 +98,7 @@ impl StatusBoard {
             settings: self.orchestrator.settings(),
             shortcuts: current.shortcuts,
             upcoming: current.upcoming,
+            weather: current.weather,
         }
     }
 }

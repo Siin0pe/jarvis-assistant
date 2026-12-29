@@ -10,6 +10,7 @@ use jarvis_protocol::{
 use tokio_util::sync::CancellationToken;
 
 use super::super::calls;
+use super::super::earlier_ids::ReplayedNames;
 use super::super::pending;
 use super::super::ports::RegisteredTool;
 use super::super::prompt::{self, PromptBudget};
@@ -133,6 +134,7 @@ pub(super) struct PreparedTurn {
     pub(super) budget: PromptBudget,
     pub(super) with_tools: PromptBudget,
     pub(super) history_turns: Vec<usize>,
+    pub(super) earlier_names: ReplayedNames,
     pub(super) request: ChatRequest,
     pub(super) retry: Retry,
     pub(super) reading: Reading,
@@ -178,11 +180,23 @@ pub(super) async fn prepare(
         parts.connections_tool.linkable(),
         calls::serves_mail(&owners, &*parts.gate),
     );
-    let prompt::Conversation {
-        mut messages,
-        history_turns,
-    } = prompt::conversation(context, &skills, &off, &memories, &connections, &linkable)
-        .map_err(Stop::Failed)?;
+    let call_names = parts.call_names.lock().for_history(&context.history);
+    let (
+        prompt::Conversation {
+            mut messages,
+            history_turns,
+        },
+        earlier_names,
+    ) = prompt::conversation(
+        context,
+        &skills,
+        &off,
+        &memories,
+        &connections,
+        &linkable,
+        &call_names,
+    )
+    .map_err(Stop::Failed)?;
     let input = prompt::input_text(&context.turn.input);
     let pending = pending::read(&context.history, input, &owners);
     // Reading a course again would end the wait for the answer to its quiz.
@@ -203,6 +217,7 @@ pub(super) async fn prepare(
         budget,
         with_tools,
         history_turns,
+        earlier_names,
         request,
         retry,
         reading: Reading::new(context),

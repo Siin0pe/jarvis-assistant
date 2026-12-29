@@ -34,6 +34,7 @@ fn relay_with_voice(bus: &EventBus, voice_output: bool) -> NoticeRelay {
         HashSet::from([PluginId::new("jarvis.mail")]),
         Arc::new(move || voice_output),
         Upcoming::new(bus.clone()),
+        WeatherBoard::new(bus.clone()),
     )
 }
 
@@ -99,7 +100,8 @@ fn shows_a_notice_and_its_buttons_in_the_settings_language() {
             bus.clone(),
             HashSet::from([PluginId::new("jarvis.mail")]),
             Arc::new(|| true),
-            Upcoming::new(bus),
+            Upcoming::new(bus.clone()),
+            WeatherBoard::new(bus),
         );
         let mail = PluginNoticeMessage::Show(PluginNotice {
             level: NoticeLevel::Info,
@@ -256,10 +258,11 @@ fn what_comes_next_needs_the_notify_right() {
     upcoming.open(&mail);
     upcoming.open(&files);
     let relay = NoticeRelay::new(
-        bus,
+        bus.clone(),
         HashSet::from([mail.clone()]),
         Arc::new(|| true),
         upcoming,
+        WeatherBoard::new(bus),
     );
     let pushed = |title: &str| {
         PluginNoticeMessage::Upcoming(PluginUpcoming {

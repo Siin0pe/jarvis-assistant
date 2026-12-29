@@ -8,7 +8,6 @@ use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
 use super::super::calls::{error_result, text_result};
-use super::super::said::REMINDERS_PLUGIN;
 use super::super::skills::{self, LOAD_SKILL};
 use super::deferred::{Deferred, TOOLS_LOAD};
 use super::parts::Parts;
@@ -24,11 +23,12 @@ use crate::ui_show::{self, UI_SHOW};
 /// Longest wait for one tool call (spec §6.2).
 pub(crate) const TOOL_TIMEOUT: Duration = Duration::from_secs(30);
 
-/// What goes to and comes from the reminders beside one call (ADR-0182).
+/// What goes to and comes from a tool that hears the request beside one call
+/// (ADR-0182, ADR-0184).
 pub(super) struct Heard<'a> {
     /// What the user said.
     pub(super) said: &'a [SaidTurn],
-    /// Whether the reminders say they ran nothing of the call.
+    /// Whether the tool says it ran nothing of the call.
     pub(super) unrun: bool,
 }
 
@@ -124,15 +124,16 @@ pub(super) async fn execute(
                 Err(reason) => error_result(&call.id, &reason),
             };
         }
-        // The user's words go to the reminders alone (ADR-0182).
-        let reminders = call.plugin_id.as_str() == REMINDERS_PLUGIN;
-        let said = if reminders { heard.said } else { &[] };
+        // The user's words go only to a tool declaring `hearsRequest`
+        // (ADR-0182, ADR-0184).
+        let hears_request = parts.gate.hears(&call.plugin_id, &call.tool);
+        let said = if hears_request { heard.said } else { &[] };
         let answered = parts
             .tools
             .call_with_said(turn_id, turn.lang, said, call, cancel.clone())
             .await;
         // Another server could do the thing and say it did not.
-        heard.unrun = reminders && answered.unrun;
+        heard.unrun = hears_request && answered.unrun;
         answered.result
     };
     tokio::select! {

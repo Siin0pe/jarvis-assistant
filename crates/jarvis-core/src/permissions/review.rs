@@ -140,6 +140,11 @@ impl PlanGate for PermissionGate {
         // « toujours », whatever the tool's permission (ADR-0183; « Jamais »
         // was already refused in `assess`).
         untrusted::ask_for_procedures(&mut planned, &mut said, facts.lang);
+        // A change acting on an identifier read only in an earlier request
+        // always asks a card naming the object, with no « toujours », whatever
+        // the tool's permission (ADR-0184; « Jamais » was already refused in
+        // `assess`).
+        untrusted::ask_for_earlier_ids(&mut planned, facts.earlier_ids);
         // A plugin left off turns on only on the user's « oui » (ADR-0099).
         plugins_card::ask_to_turn_on(&mut planned, facts);
         // A connection is added only on the user's click (ADR-0105).
@@ -295,6 +300,14 @@ impl PlanGate for PermissionGate {
 
     fn mail(&self, plugin: &PluginId, tool: &str) -> Option<MailUse> {
         self.inner.state.load().mail(plugin, tool)
+    }
+
+    fn hears(&self, plugin: &PluginId, tool: &str) -> bool {
+        self.inner.state.load().hears(plugin, tool)
+    }
+
+    fn changes_heard(&self, tool: &str) -> bool {
+        self.inner.state.load().changes_heard(tool)
     }
 
     fn opens(&self, plugin: &PluginId, tool: &str, extension: &str) -> Option<String> {

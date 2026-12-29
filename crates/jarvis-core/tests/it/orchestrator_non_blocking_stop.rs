@@ -182,6 +182,7 @@ fn open_delete_card(
             settings_now: &settings_now,
             plugins_off: &plugins_off,
             named: &named,
+            earlier_ids: &[],
             found: &[],
         };
         gate.review(&turn_id, vec![call], &facts, &CancellationToken::new())

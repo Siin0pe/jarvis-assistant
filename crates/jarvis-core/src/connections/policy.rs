@@ -144,6 +144,7 @@ pub(super) fn for_tool(server: Option<CatalogueId>, spec: &ToolSpec) -> ToolPoli
         content_by: None,
         untrusted_output: true,
         live_data: false,
+        hears_request: false,
         mail: mail_use(&spec.name),
         opens: Vec::new(),
         slow: None,
@@ -169,6 +170,7 @@ pub(super) fn for_local_tool(spec: &ToolSpec) -> ToolPolicy {
         content_by: None,
         untrusted_output: true,
         live_data: false,
+        hears_request: false,
         mail: mail_use(&spec.name),
         opens: Vec::new(),
         slow: None,
@@ -192,6 +194,7 @@ mod tests {
         assert_eq!(policy.confirm, Some(PermissionReason::OnlineService));
         assert!(!policy.access.reads_only());
         assert!(policy.untrusted_output);
+        assert!(!policy.hears_request);
     }
 
     #[test]
@@ -206,6 +209,7 @@ mod tests {
         assert!(!policy.confirm.unwrap().this_time_only());
         assert!(!policy.access.reads_only());
         assert!(policy.untrusted_output);
+        assert!(!policy.hears_request);
         let receipt = policy.receipt.expect("a receipt");
         assert!(!receipt.get(jarvis_protocol::Lang::Fr).contains("en ligne"));
         assert!(!receipt.get(jarvis_protocol::Lang::En).contains("online"));

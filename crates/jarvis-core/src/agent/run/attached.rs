@@ -94,7 +94,7 @@ pub(super) async fn open(
     let asked: Vec<RequestedToolCall> = calls.iter().map(|(_, call)| requested(call)).collect();
     // The core names the tool: nothing waits to be loaded.
     let deferred = Deferred::default();
-    let within = Within::new(&context.turn, &deferred, reading);
+    let within = Within::new(&context.turn, &deferred, reading, &[]);
     let mut read = Seen::default();
     let (outcome, answers) =
         run_calls(parts, within, &[], calls, cancel, events, &mut read).await?;

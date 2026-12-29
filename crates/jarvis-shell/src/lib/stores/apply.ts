@@ -89,6 +89,9 @@ export function apply(state: HudState, envelope: EventEnvelope): void {
     case "upcoming.changed":
       state.upcoming = event.next;
       return;
+    case "weather.changed":
+      state.weather = event.reading;
+      return;
     case "session.changed":
       state.exchanges = event.exchanges.slice(-RECENT_EXCHANGES_KEPT);
       if (state.exchanges.length > 0) state.lastActivityAtMs = at;

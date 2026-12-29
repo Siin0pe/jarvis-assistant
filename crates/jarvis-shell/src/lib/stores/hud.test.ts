@@ -541,6 +541,20 @@ describe("the snapshot a HUD starts from", () => {
     expect(state.upcoming).toEqual(upcoming);
   });
 
+  it("carries the weather, as `weather.changed` does, until it says none", () => {
+    const feeds = import.meta.glob<Feed>("../protocol/fixtures/feed/*.json", { import: "default", eager: true });
+    const feed = feeds["../protocol/fixtures/feed/snapshot_mid_turn.json"];
+    if (feed?.kind !== "snapshot") throw new Error("no snapshot fixture");
+    const state = initialState();
+    const weather = { place: "Lyon, France", temperatureC: 4, sky: "rain" as const, readAtMs: 2_000 };
+
+    reload(state, { ...feed, status: { ...feed.status, weather } });
+    expect(state.weather).toEqual(weather);
+
+    apply(state, envelope(feed.seq + 1, { type: "weather.changed", reading: null }, null));
+    expect(state.weather).toBeNull();
+  });
+
   it("counts as a possible restart of the model server: the lost events may hold one", () => {
     const feeds = import.meta.glob<Feed>("../protocol/fixtures/feed/*.json", { import: "default", eager: true });
     const feed = feeds["../protocol/fixtures/feed/snapshot_mid_turn.json"];

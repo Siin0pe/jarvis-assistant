@@ -82,3 +82,45 @@ fn a_receipt_is_a_template_in_each_language() {
         );
     }
 }
+
+#[test]
+fn hears_request_is_reserved_to_the_reminders_plugin() {
+    // Another plugin may not ask for what the user said (ADR-0182, ADR-0184).
+    let refused = tool(", hearsRequest = true");
+    assert!(
+        matches!(
+            &refused,
+            Err(ManifestError::HearsRequestReserved { plugin, tool })
+                if plugin == "jarvis.files" && tool == "files.search"
+        ),
+        "{refused:?}"
+    );
+    // Leaving it out or setting it false stays accepted.
+    assert!(!tool("").unwrap().engine.unwrap().tools[0].hears_request);
+    assert!(
+        !tool(", hearsRequest = false")
+            .unwrap()
+            .engine
+            .unwrap()
+            .tools[0]
+            .hears_request
+    );
+    // `jarvis.reminders` may declare it on both reads and changes.
+    let reminders = PluginManifest::from_toml(
+        "[plugin]\n\
+         id = \"jarvis.reminders\"\n\
+         name = \"Reminders\"\n\
+         description = \"D\"\n\
+         version = \"0.1.0\"\n\
+         api = \"1\"\n\
+         [engine]\n\
+         mcp = [{ name = \"reminders\", bin = \"jarvis-reminders\" }]\n\
+         tools = [\n\
+           { name = \"reminders.list\", access = \"reads\", hearsRequest = true },\n\
+           { name = \"reminders.create\", hearsRequest = true },\n\
+         ]\n",
+    )
+    .unwrap();
+    let tools = reminders.engine.unwrap().tools;
+    assert!(tools.iter().all(|tool| tool.hears_request));
+}

@@ -57,8 +57,9 @@ fn after(earlier: UserInput, request: UserInput) -> Vec<ChatMessage> {
         ..context.turn.clone()
     })];
     context.turn.input = request;
-    let mut messages = conversation(&context, &[], &[], &[], &[], &[])
+    let mut messages = conversation(&context, &[], &[], &[], &[], &[], &HashMap::new())
         .unwrap()
+        .0
         .messages;
     messages.remove(0);
     messages.retain(|message| !matches!(message, ChatMessage::Context(_)));
@@ -115,7 +116,8 @@ fn a_past_request_has_its_files_and_the_call_that_read_them() {
         ..context().turn
     };
     let mut messages = Vec::new();
-    past_turn::push(&mut messages, &past).unwrap();
+    let mut replayed = ReplayedNames::default();
+    past_turn::push(&mut messages, &past, &HashMap::new(), &mut replayed).unwrap();
     assert_eq!(
         messages,
         [

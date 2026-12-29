@@ -1,6 +1,6 @@
-//! What the user said in the conversation, for the plugin that checks a day or
-//! a time against it (ADR-0182). It passes in `_meta["jarvis/said"]` of a
-//! `tools/call` ([`crate::MCP_META_SAID`]), never in the tool's arguments.
+//! What the user said in the conversation, for a tool whose manifest declares
+//! `hearsRequest` (ADR-0182, ADR-0184). It passes in `_meta["jarvis/said"]` of
+//! a `tools/call` ([`crate::MCP_META_SAID`]), never in the tool's arguments.
 
 use serde::{Deserialize, Serialize};
 
@@ -18,7 +18,7 @@ pub struct SaidTurn {
     /// The texts of Jarvis holding a question between these words and the
     /// user's message before, the newest first: what these words answer.
     pub questions: Vec<String>,
-    /// Whether a reminder was made or changed for them.
+    /// Whether a changing tool that hears the request already ran for them.
     pub done: bool,
 }
 

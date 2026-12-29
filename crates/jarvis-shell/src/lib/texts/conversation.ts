@@ -33,6 +33,8 @@ export const conversation = {
     get folder() { return msg("conversation-approval-folder"); },
     /** ADR-0030's warning; the sources follow. */
     untrusted: (sources: string) => msg("conversation-approval-untrusted", { sources }),
+    /** ADR-0184's note: a step acts on an identifier read in an earlier request. */
+    get earlierId() { return msg("conversation-approval-earlierId"); },
     get voiceBoth() { return msg("conversation-approval-voiceBoth"); },
     get voiceNo() { return msg("conversation-approval-voiceNo"); },
     get keysRun() { return msg("conversation-approval-keysRun"); },

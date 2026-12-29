@@ -9,8 +9,8 @@ use std::time::Duration;
 
 use futures::future::try_join_all;
 use jarvis_protocol::{
-    ChatMessage, Decision, EngineEvent, SaidTurn, ToolCall, ToolCallId, ToolContent, ToolOutcome,
-    ToolResult, Turn,
+    CONNECTION_OWNER_PREFIX, CORE_PLUGIN, ChatMessage, Decision, EngineEvent, SaidTurn, ToolCall,
+    ToolCallId, ToolContent, ToolOutcome, ToolResult, Turn,
 };
 use tokio::sync::mpsc;
 use tokio::time::Instant;
@@ -36,13 +36,14 @@ use crate::plugins_tool;
 use crate::quiet_tool::{self, Quiet};
 use crate::settings_tool;
 
-/// The turn a plan runs in, the tools it may load, and what reads its long
-/// files; `None` for a plugin surface's action, whose result the model does
-/// not read.
+/// The turn a plan runs in, the tools it may load, what reads its long files
+/// (`None` for a plugin surface's action, whose result the model does not
+/// read), and the calls using an identifier read only in an earlier request.
 pub(super) struct Within<'a> {
     pub(super) turn: &'a Turn,
     pub(super) deferred: &'a Deferred,
     pub(super) reading: Option<&'a mut Reading>,
+    pub(super) earlier_ids: &'a [ToolCallId],
 }
 
 impl<'a> Within<'a> {
@@ -50,11 +51,13 @@ impl<'a> Within<'a> {
         turn: &'a Turn,
         deferred: &'a Deferred,
         reading: &'a mut Reading,
+        earlier_ids: &'a [ToolCallId],
     ) -> Self {
         Self {
             turn,
             deferred,
             reading: Some(reading),
+            earlier_ids,
         }
     }
 }
@@ -71,7 +74,8 @@ struct RunCtx<'a> {
     named: &'a HashMap<ToolCallId, String>,
     /// The plugin that « plugins.enable » turns on, by call.
     plugins_off: &'a HashMap<ToolCallId, String>,
-    /// What the user said, for the reminders (ADR-0182).
+    /// What the user said, for tools declaring `hearsRequest` (ADR-0182,
+    /// ADR-0184).
     said: &'a [SaidTurn],
 }
 
@@ -373,10 +377,24 @@ impl<'a> PlanState<'a> {
         duration: Option<Duration>,
     ) -> Result<(), Stop> {
         // The result leaves the core without its names: the cards and receipts
-        // read them, the HUD and the history do not (ADR-0112).
+        // read them, the HUD and the history do not (ADR-0112). Successful
+        // built-in plugin calls with trusted output also keep them in memory
+        // so later turns can replay `{id: name}` (ADR-0184).
         if let Some(names) = result.names.take() {
-            for (id, name) in names {
-                self.seen.names.record(&call.plugin_id, id, name);
+            if result.outcome == ToolOutcome::Done && trusted_plugin_output(&*ctx.parts.gate, call)
+            {
+                // `seen.names` keeps the turn-local copy; `names` moves into
+                // `call_names` for replay in later turns.
+                for (id, name) in &names {
+                    self.seen
+                        .names
+                        .record(&call.plugin_id, id.clone(), name.clone());
+                }
+                ctx.parts.call_names.lock().record(call.id.clone(), names);
+            } else {
+                for (id, name) in names {
+                    self.seen.names.record(&call.plugin_id, id, name);
+                }
             }
         }
         let name = ctx.named.get(&call.id);
@@ -417,6 +435,15 @@ impl<'a> PlanState<'a> {
         };
         (outcome, self.answers)
     }
+}
+
+/// Whether `call` is from a built-in plugin with trusted output, whose
+/// `{id: name}` pairs may be replayed in later turns (ADR-0166, ADR-0184).
+fn trusted_plugin_output(gate: &dyn PlanGate, call: &ToolCall) -> bool {
+    let owner = call.plugin_id.as_str();
+    owner != CORE_PLUGIN
+        && !owner.starts_with(CONNECTION_OWNER_PREFIX)
+        && !gate.untrusted_output(call)
 }
 
 /// Publishes that `call` starts (`ToolUse`) and its slow-tool notice when its
@@ -576,7 +603,7 @@ pub(super) async fn run_plan(
     messages: &mut Vec<ChatMessage>,
     seen: &mut Seen,
 ) -> Result<PlanOutcome, Stop> {
-    let said = said::for_calls(&calls, messages);
+    let said = said::for_calls(&*parts.gate, &calls, messages);
     let (outcome, answers) = run_calls(parts, within, &said, calls, cancel, events, seen).await?;
     push_answers(messages, answers);
     Ok(outcome)
@@ -596,6 +623,7 @@ pub(super) async fn run_calls(
         turn,
         deferred,
         mut reading,
+        earlier_ids,
     }: Within<'_>,
     said: &[SaidTurn],
     calls: Vec<(String, ToolCall)>,
@@ -621,6 +649,7 @@ pub(super) async fn run_calls(
         settings_now: &settings_now,
         plugins_off: &plugins_off,
         named: &named,
+        earlier_ids,
         found: &found,
     };
     let reviewed = race(cancel, parts.gate.review(&turn.id, plan, &facts, cancel)).await?;

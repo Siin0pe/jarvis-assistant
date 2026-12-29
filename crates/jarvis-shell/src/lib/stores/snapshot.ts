@@ -54,6 +54,7 @@ export function reload(state: HudState, snapshot: Snapshot): void {
   state.onboarding = status.onboarding;
   state.notices = [...status.notices];
   state.upcoming = status.upcoming;
+  state.weather = status.weather;
   if (state.speaking.value !== status.speaking) state.speaking = { value: status.speaking, sinceMs: tsMs };
   state.turn = turnShown(session, status.activeTurn, status.pendingRequests, tsMs);
   state.exchanges = exchangesFromSession(session);

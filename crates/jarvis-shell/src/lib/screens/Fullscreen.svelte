@@ -439,6 +439,7 @@
     problem={display.problem?.text ?? null}
     {updateReady}
     {upcoming}
+    weather={hud?.weather ?? null}
   />
 
   {#if children !== undefined}

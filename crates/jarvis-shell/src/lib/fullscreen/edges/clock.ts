@@ -18,7 +18,7 @@ export interface ClockText {
 /** Date formats by language, built once. */
 const formats = new Map<
   Lang,
-  { time: Intl.DateTimeFormat; date: Intl.DateTimeFormat; day: Intl.DateTimeFormat; dayOfYear: Intl.DateTimeFormat }
+  { time: Intl.DateTimeFormat; date: Intl.DateTimeFormat; day: Intl.DateTimeFormat; dayOfYear: Intl.DateTimeFormat; degrees: Intl.NumberFormat }
 >();
 
 function formatsOf(lang: Lang) {
@@ -31,6 +31,7 @@ function formatsOf(lang: Lang) {
       date: new Intl.DateTimeFormat(tag, { weekday: "long", day: "numeric", month: "long" }),
       day: new Intl.DateTimeFormat(tag, { weekday: "short", day: "numeric", month: "short" }),
       dayOfYear: new Intl.DateTimeFormat(tag, { weekday: "short", day: "numeric", month: "short", year: "numeric" }),
+      degrees: new Intl.NumberFormat(tag, { style: "unit", unit: "celsius" }),
     };
     formats.set(lang, found);
   }
@@ -60,6 +61,11 @@ export function formatUpcoming(ms: number, now: number, lang: Lang): string {
   if (at.toDateString() === today.toDateString()) return time;
   const day = at.getFullYear() === today.getFullYear() ? format.day : format.dayOfYear;
   return `${day.format(at)} ${time}`;
+}
+
+/** `degrees` Celsius as `lang` writes them, `4 °C`. */
+export function formatDegrees(degrees: number, lang: Lang): string {
+  return formatsOf(lang).degrees.format(degrees);
 }
 
 /** Milliseconds from `ms` to the next minute, when the clock must change. */

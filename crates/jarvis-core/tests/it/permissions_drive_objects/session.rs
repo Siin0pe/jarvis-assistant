@@ -177,6 +177,7 @@ pub(crate) fn policy(tool: &str) -> ToolPolicy {
         content_by: None,
         untrusted_output: true,
         live_data: false,
+        hears_request: false,
         mail: None,
         opens: Vec::new(),
         slow: None,
@@ -209,6 +210,7 @@ pub(crate) async fn review_many(
         settings_now: &settings,
         plugins_off: &off,
         named: &named,
+        earlier_ids: &[],
         found: &[],
     };
     gate.review(&TurnId::new("t1"), tool_calls, &facts, cancel)

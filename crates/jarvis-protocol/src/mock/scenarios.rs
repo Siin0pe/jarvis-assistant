@@ -25,6 +25,7 @@ mod turns;
 mod upcoming;
 mod updates;
 mod voice_settings;
+mod weather;
 
 pub use actions::action_cards;
 pub use activity::activity_turn;
@@ -50,6 +51,7 @@ pub use turns::{failed_turn, full_turn, interrupted_turn, permission_ask};
 pub use upcoming::upcoming_reminder;
 pub use updates::updates;
 pub use voice_settings::voice_settings;
+pub use weather::weather_reading;
 
 /// Every scenario, by fixture name.
 #[must_use]
@@ -98,6 +100,7 @@ pub fn all() -> Vec<(&'static str, Vec<EventEnvelope>)> {
         ("popup_office_changes", popup_office_changes()),
         ("updates", updates()),
         ("upcoming_reminder", upcoming_reminder()),
+        ("weather_reading", weather_reading()),
         ("recent_exchanges", recent_exchanges()),
     ]
 }
@@ -149,6 +152,7 @@ mod tests {
                         | Event::PopupClosed { .. }
                         | Event::UpdateState { .. }
                         | Event::UpcomingChanged { .. }
+                        | Event::WeatherChanged { .. }
                         | Event::SessionChanged { .. }
                 ) {
                     assert_eq!(envelope.turn_id, None, "{name}: seq {}", envelope.seq);

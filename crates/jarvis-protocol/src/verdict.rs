@@ -76,6 +76,10 @@ pub enum PermissionReason {
     /// network (`WEBSERVICE`), so it is asked each time, whatever the tool's
     /// permission, and does not stay on the computer.
     WriteFormula,
+    /// A change acting on an object by an identifier read only in an earlier
+    /// request (ADR-0184): asked each time, whatever the tool's permission,
+    /// with no « always », so the user confirms which object is changed.
+    EarlierId,
 }
 
 impl PermissionReason {
@@ -92,6 +96,7 @@ impl PermissionReason {
                 | Self::SensitiveSetting
                 | Self::OnlineIrreversible
                 | Self::WriteFormula
+                | Self::EarlierId
         )
     }
 
@@ -107,7 +112,8 @@ impl PermissionReason {
             | Self::DeleteData
             | Self::EditDocument
             | Self::ProtectedFolder
-            | Self::CloseWindow => true,
+            | Self::CloseWindow
+            | Self::EarlierId => true,
             Self::SystemCommand
             | Self::SendMail
             | Self::Invite
@@ -133,7 +139,8 @@ impl PermissionReason {
             | Self::SensitiveSetting
             | Self::OnlineService
             | Self::OnlineIrreversible
-            | Self::WriteFormula => false,
+            | Self::WriteFormula
+            | Self::EarlierId => false,
         }
     }
 }
@@ -150,6 +157,7 @@ mod tests {
         assert!(PermissionReason::ProtectedFolder.this_time_only());
         assert!(PermissionReason::SensitiveSetting.this_time_only());
         assert!(PermissionReason::WriteFormula.this_time_only());
+        assert!(PermissionReason::EarlierId.this_time_only());
         for reason in [
             PermissionReason::DeleteFile,
             PermissionReason::DeleteData,
@@ -172,6 +180,7 @@ mod tests {
             PermissionReason::EditDocument,
             PermissionReason::ProtectedFolder,
             PermissionReason::CloseWindow,
+            PermissionReason::EarlierId,
         ] {
             assert!(reason.stays_on_the_computer(), "{reason:?}");
         }

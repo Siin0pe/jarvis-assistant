@@ -557,6 +557,7 @@ fn connection_tool(name: &str) -> ToolPolicy {
         content_by: None,
         untrusted_output: true,
         live_data: false,
+        hears_request: false,
         mail: None,
         slow: None,
         receipt: None,
@@ -592,6 +593,7 @@ async fn review_asks_a_card(setup: &mut Setup, second: ToolCall, id_b: &Connecti
                 settings_now: &settings_now,
                 plugins_off: &plugins_off,
                 named: &named,
+                earlier_ids: &[],
                 found: &[],
             };
             gate.review(
