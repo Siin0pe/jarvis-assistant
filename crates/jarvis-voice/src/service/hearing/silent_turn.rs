@@ -83,6 +83,5 @@ fn stops_already(partial: &str) -> bool {
     let Some((last, before)) = words.split_last() else {
         return false;
     };
-    opens_on_stop(partial)
-        && (last == STOP || opens_on_stop(&before.join(" ")))
+    opens_on_stop(partial) && (last == STOP || opens_on_stop(&before.join(" ")))
 }
