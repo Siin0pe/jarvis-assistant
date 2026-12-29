@@ -250,7 +250,7 @@ export const RESPONSIBILITIES = [
     pkg: "jarvis-weather",
     crate: "reqwest",
     module: "jarvis_weather::client",
-    reason: "ADR-0184: Open-Meteo asked over HTTPS for the city the user typed",
+    reason: "ADR-0185: Open-Meteo asked over HTTPS for the city the user typed",
   },
 
   // Mail: the only modules of the plugin that open a connection, through

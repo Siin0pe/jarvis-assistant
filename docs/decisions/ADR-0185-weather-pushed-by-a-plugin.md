@@ -1,4 +1,4 @@
-# ADR-0184: The weather is a plugin of its own, which pushes what it read from Open-Meteo
+# ADR-0185: The weather is a plugin of its own, which pushes what it read from Open-Meteo
 
 - Status: Proposed
 - Date: 2026-12-29

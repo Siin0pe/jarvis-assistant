@@ -71,7 +71,7 @@ They are loaded by the core's `PluginHost`. Each plugin lives in its own folder.
   ([ADR-0139](../docs/decisions/ADR-0139-notes-plugin.md)).
 - `weather/`: `jarvis.weather` shows the weather of the city the user typed
   under the full screen's date, from Open-Meteo; off by default, no tool
-  ([ADR-0184](../docs/decisions/ADR-0184-weather-pushed-by-a-plugin.md)).
+  ([ADR-0185](../docs/decisions/ADR-0185-weather-pushed-by-a-plugin.md)).
 
 ## How Jarvis finds a plugin
 

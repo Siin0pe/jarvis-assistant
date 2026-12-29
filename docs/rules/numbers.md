@@ -45,7 +45,7 @@ A value is **confirmed** when the specification or project sets it, **proposed**
 | Plugin restarts forgotten | after 10 min running without a crash | model server's rule, ADR-0013 | proposed |
 | Plugin that fails « again at once » | given up within 10 min of turning it on again: said, not asked | restart forgetting time, ADR-0061 | proposed |
 | Plugin start | 30 s at most for servers to start and list tools, else counted as a crash | tool timeout (§6.2) | proposed |
-| Weather (`REFRESH_MS`, `STALE_AFTER_MS`) | read every 15 min, each minute after a failure; hidden after 60 min | [Open-Meteo](https://open-meteo.com/en/docs) quarter-hour data; four missed reads; ADR-0184 | proposed |
+| Weather (`REFRESH_MS`, `STALE_AFTER_MS`) | read every 15 min, each minute after a failure; hidden after 60 min | [Open-Meteo](https://open-meteo.com/en/docs) quarter-hour data; four missed reads; ADR-0185 | proposed |
 | Weather bounds (`TIMEOUT`, `BODY_BYTES`, `PLACE_CHARS`) | 30 s a request, 64 KiB answer, 300 characters of place | tool timeout (§6.2); far above the fields asked, not measured; ADR-0151 title | proposed |
 | Plugin stop | 2 s at most (`PLUGIN_EXIT_GRACE`) after closing, then killed; plugins stop together | MCP stdio shutdown; Python SDK `PROCESS_TERMINATION_TIMEOUT` 2 s | confirmed |
 | Plugin enabled mid-turn (`plugins.enable`) | 20 s at most (`PLUGIN_ENABLE_WAIT`) for plugin and dependencies to reach `Running`, else « still starting » | shorter than `TOOL_TIMEOUT` (30 s, §6.2), ADR-0099 | proposed |

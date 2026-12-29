@@ -1,4 +1,4 @@
-//! `jarvis.weather`, Jarvis's weather plugin (JAR-542, ADR-0184): an MCP
+//! `jarvis.weather`, Jarvis's weather plugin (JAR-542, ADR-0185): an MCP
 //! server with no tool, which reads the weather of the user's city from
 //! Open-Meteo and pushes it to the core, repeated each minute.
 

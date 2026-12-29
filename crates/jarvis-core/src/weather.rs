@@ -1,4 +1,4 @@
-//! The weather of the user's city (JAR-542, ADR-0184): a running plugin
+//! The weather of the user's city (JAR-542, ADR-0185): a running plugin
 //! pushes its latest reading, and the latest of them is published
 //! (`weather.changed`) when it changes. The place is only shown, never logged.
 

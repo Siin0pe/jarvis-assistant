@@ -1,4 +1,4 @@
-# Jarvis's weather plugin (JAR-542, ADR-0184): reads the weather of the city
+# Jarvis's weather plugin (JAR-542, ADR-0185): reads the weather of the city
 # the user typed from Open-Meteo and pushes it to the full screen. It has no
 # tool. Off until the user turns it on, and not started without a city, so
 # nothing goes online before that choice; the position is never guessed.
