@@ -35,7 +35,7 @@ pub(super) fn agent_loop(
         Arc::clone(server) as Arc<dyn ModelServer>,
     ));
     let links = Links::default();
-    let chat: Arc<dyn ChatModel> = Arc::clone(&model);
+    let chat: Arc<dyn ChatModel> = model.clone();
     let engine = AgentLoop::new(
         chat,
         Arc::clone(registry) as _,
