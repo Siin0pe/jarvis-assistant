@@ -380,7 +380,11 @@ async fn update_tools(
     parts: &Parts,
     context: &TurnContext,
     budget: prompt::PromptBudget,
-    tools: (&mut Deferred, &mut CallReader<'_>, &mut prompt::PromptBudget),
+    tools: (
+        &mut Deferred,
+        &mut CallReader<'_>,
+        &mut prompt::PromptBudget,
+    ),
     request: &mut ChatRequest,
     joined: bool,
     cancel: &CancellationToken,

@@ -339,7 +339,8 @@ async fn an_earlier_plugin_id_is_replayed_and_forces_a_named_card_even_on_always
     assert_eq!(tools.called(), ["reminders.list", "reminders.update"]);
 
     // Turn 2's prompt replayed `{id: name}`, never the dated result text.
-    let replayed: Vec<&str> = model.requests()[2]
+    let requests = model.requests();
+    let replayed: Vec<&str> = requests[2]
         .messages
         .iter()
         .filter_map(|message| match message {
@@ -373,13 +374,14 @@ async fn a_tool_set_to_never_stays_refused_with_an_earlier_id() {
         label: None,
     };
     let named = HashMap::from([(call.id.clone(), "Appeler le garage".to_owned())]);
+    let earlier_ids = [call.id.clone()];
     let facts = PlanFacts {
         lang: Lang::Fr,
         untrusted_sources: &[],
         settings_now: &HashMap::new(),
         plugins_off: &HashMap::new(),
         named: &named,
-        earlier_ids: std::slice::from_ref(&call.id),
+        earlier_ids: &earlier_ids,
         found: &[],
     };
     let reviewed = gate
@@ -444,7 +446,8 @@ async fn an_untrusted_or_failed_result_never_replays_its_names() {
     );
 
     // Neither `w1`/`Notes` nor the file content reached Turn 2's prompt.
-    let turn2_tools: Vec<&str> = model.requests()[2]
+    let requests = model.requests();
+    let turn2_tools: Vec<&str> = requests[2]
         .messages
         .iter()
         .filter_map(|message| match message {
