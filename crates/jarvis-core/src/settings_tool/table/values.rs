@@ -114,11 +114,11 @@ pub(super) const LANGUAGE: Closed = Closed {
     choices: &[
         Choice {
             wire: "fr",
-            label: Label::Text(messages::value_french),
+            label: Label::Text(|lang| messages::value_language(lang, "fr")),
         },
         Choice {
             wire: "en",
-            label: Label::Text(messages::value_english),
+            label: Label::Text(|lang| messages::value_language(lang, "en")),
         },
     ],
 };

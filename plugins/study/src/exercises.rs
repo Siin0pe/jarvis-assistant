@@ -4,10 +4,11 @@
 
 use std::path::Path;
 
+use jarvis_protocol::Lang;
 use serde::Deserialize;
 use tokio_util::sync::CancellationToken;
 
-use crate::document::{CodeExample, Document, Format, Language, Part};
+use crate::document::{CodeExample, DEFAULT_LANGUAGE, Document, Format, Labels, Part};
 use crate::error::StudyError;
 use crate::output;
 use crate::sheet::{self, Budget, ExampleArgs, check_count, checked_title, paragraphs};
@@ -18,10 +19,6 @@ pub const MAX_EXERCISES_BYTES: usize = 32 * 1024;
 
 /// The most exercises one call writes: 20, proposed, a session's worth.
 pub const MAX_EXERCISES: usize = 20;
-
-/// The suffix the correction's file name takes: `exercices.pdf` becomes
-/// `exercices-corrige.pdf`, in the same folder and format.
-pub const CORRECTION_SUFFIX: &str = "-corrige";
 
 /// The arguments of `study.write_exercises`, from the model.
 #[derive(Debug, Deserialize)]
@@ -37,7 +34,7 @@ pub(crate) struct ExercisesArgs {
     pub(crate) open: bool,
     /// The language of the labels the plugin adds.
     #[serde(default)]
-    pub(crate) language: Language,
+    pub(crate) language: Option<Lang>,
     /// The exercises' title.
     pub(crate) title: String,
     /// The course they come from.
@@ -107,7 +104,8 @@ impl ExercisesArgs {
     /// or an answer is empty, or when a document is past
     /// [`MAX_EXERCISES_BYTES`].
     pub(crate) fn documents(&self) -> Result<(Document, Document), StudyError> {
-        let labels = self.language.labels();
+        let language = self.language.unwrap_or(DEFAULT_LANGUAGE);
+        let labels = Labels::new(language);
         let title = checked_title(&self.title, "exercises")?;
         if self.exercises.is_empty() {
             return Err(StudyError::Invalid(
@@ -133,31 +131,31 @@ impl ExercisesArgs {
             {
                 number += 1;
                 if first {
-                    exercise_parts.push(Part::Heading(labels.levels[level.index()].to_owned()));
+                    exercise_parts.push(Part::Heading(labels.levels[level.index()].clone()));
                     first = false;
                 }
                 let name = format!("{} {number}", labels.exercise);
                 exercise.statement_parts(
                     &name,
                     &mut questions,
-                    labels.source,
+                    &labels.source,
                     &mut exercise_parts,
                 )?;
                 exercise.answer_parts(name, &mut answers, &mut answer_parts)?;
             }
         }
         let exercises = Document {
-            kind: labels.exercises.to_owned(),
+            kind: labels.exercises,
             title: title.clone(),
             course: course.clone(),
-            language: self.language,
+            language,
             parts: exercise_parts,
         };
         let correction = Document {
-            kind: labels.correction.to_owned(),
+            kind: labels.correction,
             title,
             course,
-            language: self.language,
+            language,
             parts: answer_parts,
         };
         Ok((exercises, correction))
@@ -230,7 +228,7 @@ impl ExerciseArgs {
 }
 
 /// Writes the exercises at `path` and their correction beside it, named
-/// `<stem>-corrige.<extension>`, both in `format`.
+/// `<stem><suffix>.<extension>`, both in `format`.
 ///
 /// Both documents are checked before either file is written. The correction
 /// is written first and replaces no file, since the card names the exercises
@@ -253,7 +251,8 @@ pub(crate) fn write(
 ) -> Result<String, StudyError> {
     let (exercises, correction) = args.documents()?;
     args.format.check_path(&args.path)?;
-    let correction_path = correction_path(&args.path)?;
+    let suffix = Labels::new(correction.language).correction_suffix;
+    let correction_path = correction_path(&args.path, &suffix)?;
     if cancel.is_cancelled() {
         return Err(StudyError::Cancelled);
     }
@@ -279,8 +278,8 @@ fn discard(correction: String, error: StudyError) -> StudyError {
 }
 
 /// The correction's path: the exercises file's folder and stem, then
-/// [`CORRECTION_SUFFIX`], then the same extension.
-fn correction_path(path: &str) -> Result<String, StudyError> {
+/// `suffix`, then the same extension.
+fn correction_path(path: &str, suffix: &str) -> Result<String, StudyError> {
     let candidate = Path::new(path);
     if !candidate.is_absolute() {
         return Err(StudyError::Invalid(format!(
@@ -298,10 +297,7 @@ fn correction_path(path: &str) -> Result<String, StudyError> {
     let folder = candidate
         .parent()
         .ok_or_else(|| StudyError::Invalid(format!("{path:?} has no folder")))?;
-    let correction = folder.join(format!(
-        "{stem}{CORRECTION_SUFFIX}.{}",
-        extension.to_ascii_lowercase()
-    ));
+    let correction = folder.join(format!("{stem}{suffix}.{}", extension.to_ascii_lowercase()));
     correction.into_string().map_err(|not_utf8| {
         StudyError::Invalid(format!("{} is not a UTF-8 path", not_utf8.display()))
     })
@@ -502,15 +498,17 @@ mod tests {
     fn the_correction_keeps_the_stem_the_folder_and_the_extension() {
         let dir = tempfile::tempdir().expect("a folder");
         assert_eq!(
-            correction_path(&path_in(dir.path(), "Cours.PDF")).expect("a correction path"),
+            correction_path(&path_in(dir.path(), "Cours.PDF"), "-corrige")
+                .expect("a correction path"),
             path_in(dir.path(), "Cours-corrige.pdf")
         );
         assert_eq!(
-            correction_path(&path_in(dir.path(), "a.b.docx")).expect("a correction path"),
+            correction_path(&path_in(dir.path(), "a.b.docx"), "-corrige")
+                .expect("a correction path"),
             path_in(dir.path(), "a.b-corrige.docx")
         );
         for path in ["exercices.pdf", "/tmp/exercices"] {
-            let error = correction_path(path).expect_err("the path is refused");
+            let error = correction_path(path, "-corrige").expect_err("the path is refused");
             assert!(matches!(error, StudyError::Invalid(_)), "{error:?}");
         }
     }

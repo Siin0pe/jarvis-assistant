@@ -6,13 +6,16 @@ use std::sync::LazyLock;
 use jarvis_protocol::{Catalogues, Lang, MessageArgs};
 
 /// The plugin's catalogues, built into its program.
-static CATALOGUES: LazyLock<Option<Catalogues>> = LazyLock::new(|| {
-    Catalogues::parse([
-        (Lang::En, include_str!("../texts/en.ftl")),
-        (Lang::Fr, include_str!("../texts/fr.ftl")),
-    ])
-    .ok()
-});
+static CATALOGUES: LazyLock<Option<Catalogues>> =
+    LazyLock::new(|| Catalogues::parse(Lang::ALL.map(|lang| (lang, source(lang)))).ok());
+
+/// The catalogue of `lang`, built into the program.
+const fn source(lang: Lang) -> &'static str {
+    match lang {
+        Lang::Fr => include_str!("../texts/fr.ftl"),
+        Lang::En => include_str!("../texts/en.ftl"),
+    }
+}
 
 /// The message `id` in `lang`; its id if the catalogues lack it, which the
 /// tests of the link refuse.

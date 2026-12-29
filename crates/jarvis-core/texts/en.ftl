@@ -31,6 +31,9 @@ voice-settings-refused = The settings apply, except the voice's.
 settings-not-recorded = The settings apply, but I could not save them: they will be lost at the next start.
 model-switch-refused = I could not switch the model.
 permissions-not-saved = I could not save the permissions: they apply until Jarvis closes.
+memory-refusal-empty = Write the text of the memory.
+memory-refusal-preference-too-long = A preference holds { $max } characters at most: shorten it.
+memory-refusal-too-long = This text is too long: shorten it.
 preference-noted = Noted: { $text }. To forget it, open the memory settings.
 tool-quoted = “{ $label }”
 setting-changed-notice = I changed the { $name } { $from } to { $after }. To undo it, ask me to put "{ $before }" back, or use the settings screen.
@@ -179,8 +182,11 @@ value-none = none
 value-default = default
 value-dark = dark
 value-light-theme = light
-value-french = French
-value-english = English
+value-language = { $code ->
+    [fr] French
+    [en] English
+   *[other] { $code }
+}
 value-beta = beta
 value-stable = stable
 value-left = left

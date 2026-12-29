@@ -48,7 +48,7 @@ pub use cards::{
 };
 pub use course::{Course, Kind, MAX_TEXT_BYTES, Page};
 pub use error::StudyError;
-pub use exercises::{CORRECTION_SUFFIX, MAX_EXERCISES, MAX_EXERCISES_BYTES};
+pub use exercises::{MAX_EXERCISES, MAX_EXERCISES_BYTES};
 pub use quiz::{MAX_QUESTIONS, MAX_QUIZZES};
 pub use server::{
     QUIZ_ANSWER, QUIZ_SCORE, QUIZ_START, READ_COURSE, StudyServer, WRITE_EXERCISES, WRITE_SHEET,

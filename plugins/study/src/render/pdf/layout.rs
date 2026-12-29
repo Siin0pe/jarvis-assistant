@@ -317,16 +317,16 @@ mod tests {
         Callout, CodeExample, Document, FOOTER_ROOM, Font, Line, MARGIN, PAGE_HEIGHT, Part, Tone,
         WARNING, lines, paginate,
     };
-    use crate::document::Language;
     use crate::render::pdf::font::encode;
     use crate::render::pdf::style::CODE;
+    use jarvis_protocol::Lang;
 
     fn document(parts: Vec<Part>) -> Document {
         Document {
             kind: "Fiche de révision".to_owned(),
             title: "Les pointeurs".to_owned(),
             course: None,
-            language: Language::Fr,
+            language: Lang::Fr,
             parts,
         }
     }

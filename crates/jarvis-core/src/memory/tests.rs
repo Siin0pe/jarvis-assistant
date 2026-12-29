@@ -458,7 +458,8 @@ async fn a_correction_waits_for_the_keeps_asked_before_it() {
         &[turn("t1", text("sois bref"), TurnStatus::Done, 2)],
     );
 
-    let mut update = std::pin::pin!(memory.update(id, "sois précis".to_owned()));
+    let mut update =
+        std::pin::pin!(memory.update(id, "sois précis".to_owned(), jarvis_protocol::Lang::Fr));
     let first = std::future::poll_fn(|cx| Poll::Ready(update.as_mut().poll(cx))).await;
     assert!(first.is_pending(), "the correction waits for the keep");
 

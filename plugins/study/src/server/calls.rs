@@ -1,5 +1,6 @@
 //! One call, from its arguments from the model to the work it does.
 
+use jarvis_protocol::Lang;
 use parking_lot::Mutex;
 use rmcp::handler::server::tool::parse_json_object;
 use rmcp::model::{
@@ -10,6 +11,7 @@ use tokio_util::sync::CancellationToken;
 
 use crate::StudyError;
 use crate::course::{self, Course};
+use crate::document::DEFAULT_LANGUAGE;
 use crate::exercises::{self, ExercisesArgs};
 use crate::opening;
 use crate::output;
@@ -82,6 +84,7 @@ pub(super) async fn dispatch(
     quizzes: &Mutex<QuizStore>,
     cards: &Record,
     cancel: CancellationToken,
+    turn_language: Option<Lang>,
 ) -> Result<CallToolResponse, ErrorData> {
     let Some(tool) = StudyTool::from_name(request.name.as_ref()) else {
         return Err(ErrorData::invalid_params(
@@ -94,10 +97,14 @@ pub(super) async fn dispatch(
             Job::Read(parse_json_object(request.arguments.unwrap_or_default())?)
         }
         StudyTool::WriteSheet => {
-            Job::Write(parse_json_object(request.arguments.unwrap_or_default())?)
+            let mut args: SheetArgs = parse_json_object(request.arguments.unwrap_or_default())?;
+            args.language = args.language.or(turn_language);
+            Job::Write(args)
         }
         StudyTool::WriteExercises => {
-            Job::WriteExercises(parse_json_object(request.arguments.unwrap_or_default())?)
+            let mut args: ExercisesArgs = parse_json_object(request.arguments.unwrap_or_default())?;
+            args.language = args.language.or(turn_language);
+            Job::WriteExercises(args)
         }
         StudyTool::QuizStart => {
             Job::QuizStart(parse_json_object(request.arguments.unwrap_or_default())?)
@@ -130,7 +137,8 @@ pub(super) async fn dispatch(
             quizzes.start(&args.quiz_id, args.questions)
         })),
         Job::QuizAnswer(args) => Ok(quiz_call(quizzes, &args.quiz_id, |quizzes| {
-            quizzes.answer(&args.quiz_id, args.correct)
+            let lang = turn_language.unwrap_or(DEFAULT_LANGUAGE);
+            quizzes.answer(&args.quiz_id, args.correct, lang)
         })),
         Job::QuizScore(args) => Ok(quiz_call(quizzes, &args.quiz_id, |quizzes| {
             quizzes.score(&args.quiz_id)

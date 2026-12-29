@@ -192,14 +192,16 @@ mod tests {
     use super::{
         Document, Format, StudyError, copy_into_new, copy_unmoved, unstaged, write, write_new,
     };
-    use crate::document::{Language, Part};
+    use jarvis_protocol::Lang;
+
+    use crate::document::Part;
 
     fn document() -> Document {
         Document {
             kind: "Fiche de révision".to_owned(),
             title: "Les pointeurs".to_owned(),
             course: None,
-            language: Language::Fr,
+            language: Lang::Fr,
             parts: vec![Part::Text("Un pointeur garde une adresse.".to_owned())],
         }
     }

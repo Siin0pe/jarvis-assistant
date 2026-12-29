@@ -1,9 +1,12 @@
 //! The revision sheet: the structure the model fills, checked and turned into
 //! a [`Document`] the plugin lays out itself.
 
+use jarvis_protocol::Lang;
 use serde::Deserialize;
 
-use crate::document::{Callout, CodeExample, Definition, Document, Format, Language, Part, Tone};
+use crate::document::{
+    Callout, CodeExample, DEFAULT_LANGUAGE, Definition, Document, Format, Labels, Part, Tone,
+};
 use crate::error::StudyError;
 
 /// The most text a sheet may hold, all its fields together: 32 KiB, proposed.
@@ -25,7 +28,7 @@ pub(crate) struct SheetArgs {
     pub(crate) open: bool,
     /// The language of the labels the plugin adds.
     #[serde(default)]
-    pub(crate) language: Language,
+    pub(crate) language: Option<Lang>,
     /// The sheet's title.
     pub(crate) title: String,
     /// The course it comes from.
@@ -100,7 +103,8 @@ impl SheetArgs {
     /// section or one without content, or when the whole text is past
     /// [`MAX_SHEET_BYTES`].
     pub(crate) fn document(&self) -> Result<Document, StudyError> {
-        let labels = self.language.labels();
+        let language = self.language.unwrap_or(DEFAULT_LANGUAGE);
+        let labels = Labels::new(language);
         let mut budget = Budget::new("sheet", MAX_SHEET_BYTES);
         let title = checked_title(&self.title, "sheet")?;
         budget.take(&title)?;
@@ -116,33 +120,33 @@ impl SheetArgs {
         if !key_points.is_empty() {
             parts.push(Part::Callout(Callout {
                 tone: Tone::Key,
-                title: labels.key_points.to_owned(),
+                title: labels.key_points,
                 items: key_points,
             }));
         }
         for (index, section) in self.sections.iter().enumerate() {
-            section.parts(index + 1, &mut budget, labels.source, &mut parts)?;
+            section.parts(index + 1, &mut budget, &labels.source, &mut parts)?;
         }
         let pitfalls = budget.list(&self.pitfalls)?;
         if !pitfalls.is_empty() {
             parts.push(Part::Callout(Callout {
                 tone: Tone::Warning,
-                title: labels.pitfalls.to_owned(),
+                title: labels.pitfalls,
                 items: pitfalls,
             }));
         }
         if let Some(summary) = budget.optional(self.summary.as_deref())? {
             parts.push(Part::Callout(Callout {
                 tone: Tone::Summary,
-                title: labels.summary.to_owned(),
+                title: labels.summary,
                 items: vec![summary],
             }));
         }
         Ok(Document {
-            kind: labels.sheet.to_owned(),
+            kind: labels.sheet,
             title,
             course,
-            language: self.language,
+            language,
             parts,
         })
     }

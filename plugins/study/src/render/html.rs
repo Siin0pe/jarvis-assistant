@@ -189,14 +189,16 @@ fn escape(text: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::{Callout, CodeExample, Document, Part, Tone, render};
-    use crate::document::{Definition, Language};
+    use jarvis_protocol::Lang;
+
+    use crate::document::Definition;
 
     fn document(parts: Vec<Part>) -> Document {
         Document {
             kind: "Fiche de révision".to_owned(),
             title: "Les <pointeurs>".to_owned(),
             course: Some("TP 2".to_owned()),
-            language: Language::Fr,
+            language: Lang::Fr,
             parts,
         }
     }

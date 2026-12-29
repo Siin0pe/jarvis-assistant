@@ -58,13 +58,24 @@ fn call(tool: &str, arguments: Value) -> ToolCall {
     }
 }
 
-/// Runs one call of `tool` and returns what it answered.
+/// Runs one call of `tool`, for a request made in French, and returns what it
+/// answered.
 pub(crate) async fn run(session: &dyn McpSession, tool: &str, arguments: Value) -> ToolResult {
+    run_in(session, Lang::Fr, tool, arguments).await
+}
+
+/// Runs one call of `tool` for a request made in `lang`.
+pub(crate) async fn run_in(
+    session: &dyn McpSession,
+    lang: Lang,
+    tool: &str,
+    arguments: Value,
+) -> ToolResult {
     timeout(
         WAIT,
         session.call(
             &TurnId::new("t-34"),
-            Lang::Fr,
+            lang,
             &call(tool, arguments),
             CancellationToken::new(),
         ),

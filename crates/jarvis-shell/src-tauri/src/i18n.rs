@@ -10,10 +10,15 @@ use jarvis_protocol::{CatalogueError, Catalogues, Lang};
 /// [`CatalogueError`] when a catalogue is not valid Fluent or English is
 /// missing.
 pub(crate) fn catalogues() -> Result<Catalogues, CatalogueError> {
-    Catalogues::parse([
-        (Lang::Fr, include_str!("../texts/fr.ftl")),
-        (Lang::En, include_str!("../texts/en.ftl")),
-    ])
+    Catalogues::parse(Lang::ALL.map(|lang| (lang, source(lang))))
+}
+
+/// The catalogue of `lang`, built into the program.
+const fn source(lang: Lang) -> &'static str {
+    match lang {
+        Lang::Fr => include_str!("../texts/fr.ftl"),
+        Lang::En => include_str!("../texts/en.ftl"),
+    }
 }
 
 #[cfg(test)]

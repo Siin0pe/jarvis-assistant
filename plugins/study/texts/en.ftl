@@ -29,3 +29,20 @@ window-cards = { $cards ->
    *[other] { $cards } cards
 }
 window-cards-due = { $total } · { $due } to review
+# The labels of a written sheet and of its exercises.
+document-sheet = Revision sheet
+document-key-points = Key points
+document-pitfalls = Pitfalls
+document-summary = Summary
+document-exercises = Exercises
+document-correction = Answers
+document-exercise = Exercise
+document-level-easy = Easy
+document-level-medium = Intermediate
+document-level-hard = Hard
+document-source = Source:{" "}
+document-correction-suffix = -answers
+# What the quiz asks the model to say, as an example in the user's language.
+quiz-say-right = Correct.
+quiz-say-wrong = Not quite: { $correction }
+quiz-say-score = { $score } out of { $total }.

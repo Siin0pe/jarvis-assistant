@@ -1,6 +1,8 @@
 //! The rule a memory item's text follows, whether it is added or corrected.
 
-use jarvis_protocol::{MEMORY_ITEM_MAX_BYTES, MemoryKind};
+use jarvis_protocol::{Lang, MEMORY_ITEM_MAX_BYTES, MemoryKind};
+
+use crate::messages;
 
 /// Longest preference, in characters of UTF-8.
 ///
@@ -40,14 +42,35 @@ pub(crate) fn memory_text(kind: MemoryKind, text: &str) -> Result<String, TextRe
 }
 
 impl TextRefusal {
-    /// What the settings say to the user.
-    pub(crate) fn for_user(self) -> String {
+    /// What the settings say to the user, in `lang`.
+    pub(crate) fn for_user(self, lang: Lang) -> String {
         match self {
-            Self::Empty => "Écris le texte du souvenir.".to_owned(),
-            Self::TooManyCharacters(_) => format!(
-                "Une préférence tient en {PREFERENCE_MAX_CHARS} caractères au plus : raccourcis-la."
+            Self::Empty => messages::memory_refusal_empty(lang),
+            Self::TooManyCharacters(_) => messages::memory_refusal_preference_too_long(
+                lang,
+                i64::try_from(PREFERENCE_MAX_CHARS).unwrap_or(i64::MAX),
             ),
-            Self::TooManyBytes(_) => "Ce texte est trop long : raccourcis-le.".to_owned(),
+            Self::TooManyBytes(_) => messages::memory_refusal_too_long(lang),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_refusal_is_said_in_the_language_of_the_settings() {
+        for (lang, expected) in [
+            (Lang::En, "Write the text of the memory."),
+            (Lang::Fr, "Écris le texte du souvenir."),
+        ] {
+            assert_eq!(TextRefusal::Empty.for_user(lang), expected);
+        }
+        let too_long = TextRefusal::TooManyCharacters(PREFERENCE_MAX_CHARS + 1);
+        assert_eq!(
+            too_long.for_user(Lang::En),
+            "A preference holds 300 characters at most: shorten it."
+        );
     }
 }

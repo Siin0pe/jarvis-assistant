@@ -108,7 +108,10 @@ impl Orchestrator {
             // The memory (EF-29): listed, corrected and erased whether it
             // is on or off.
             Command::MemoryList { after, limit } => self.memory.list(after, limit).await,
-            Command::MemoryUpdate { id, content } => self.memory.update(id, content).await,
+            Command::MemoryUpdate { id, content } => {
+                let lang = self.shared.lock().config.settings.language;
+                self.memory.update(id, content, lang).await
+            }
             Command::MemoryForget { id } => self.memory.forget(id).await,
             Command::MemoryClear => self.memory.clear().await,
             Command::SettingsGet => CommandOutcome::Settings {

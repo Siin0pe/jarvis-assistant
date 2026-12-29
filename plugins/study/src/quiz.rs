@@ -3,9 +3,10 @@
 
 use std::fmt::Write as _;
 
-use jarvis_protocol::Awaits;
+use jarvis_protocol::{Awaits, Lang, MessageArgs};
 use serde_json::json;
 
+use crate::document::say;
 use crate::error::StudyError;
 
 mod input;
@@ -87,12 +88,18 @@ impl QuizStore {
 
     /// Records the model's judgment of the user's answer to the current
     /// question, counts it, and returns the correction and the next question.
+    /// The examples of what to say are in `lang`, the request's.
     ///
     /// # Errors
     ///
     /// [`StudyError::Invalid`] when no quiz has that id or the quiz is
     /// finished.
-    pub(crate) fn answer(&mut self, id: &str, was_correct: bool) -> Result<String, StudyError> {
+    pub(crate) fn answer(
+        &mut self,
+        id: &str,
+        was_correct: bool,
+        lang: Lang,
+    ) -> Result<String, StudyError> {
         let id = checked_id(id)?;
         let index = self.position(&id).ok_or_else(|| unknown(&id))?;
         let quiz = &mut self.quizzes[index];
@@ -110,16 +117,20 @@ impl QuizStore {
         let total = quiz.questions.len();
         let score = quiz.correct;
         let mut text = if was_correct {
-            "Right. Say only that it is right, in two words of the user's language (« Juste. »)."
-                .to_owned()
+            format!(
+                "Right. Say only that it is right, in two words of the user's language (« {} »).",
+                say(lang, "quiz-say-right", &MessageArgs::new())
+            )
         } else {
             let mut correction = question.answer.clone();
             if let Some(explanation) = &question.explanation {
                 write!(correction, ", {explanation}").ok();
             }
+            let args = MessageArgs::new().text("correction", &correction);
             format!(
                 "Wrong. Say only, in one sentence of the user's language, that it is not quite \
-                 right and the answer (« Pas tout à fait : {correction} »)."
+                 right and the answer (« {} »).",
+                say(lang, "quiz-say-wrong", &args)
             )
         };
         if let Some(next) = quiz.questions.get(quiz.next) {
@@ -131,10 +142,15 @@ impl QuizStore {
             )
             .ok();
         } else {
+            let (right, asked) = (score.to_string(), total.to_string());
+            let args = MessageArgs::new()
+                .text("score", &right)
+                .text("total", &asked);
             write!(
                 text,
                 " The quiz is over: {score} of {total} right. Then say the score in one \
-                 sentence (« {score} sur {total}. »), and nothing else."
+                 sentence (« {} »), and nothing else.",
+                say(lang, "quiz-say-score", &args)
             )
             .ok();
         }
@@ -227,6 +243,8 @@ fn plural(count: usize) -> &'static str {
 
 #[cfg(test)]
 mod tests {
+    use jarvis_protocol::Lang;
+
     use super::{MAX_QUESTIONS, MAX_QUIZZES, Question, QuizStore, StudyError};
 
     fn question(number: usize) -> Question {
@@ -234,6 +252,27 @@ mod tests {
             question: format!("Question {number}?"),
             answer: format!("Answer {number}"),
             explanation: None,
+        }
+    }
+
+    #[test]
+    fn the_examples_to_say_are_in_the_language_of_the_request() {
+        for (lang, right, wrong, score) in [
+            (Lang::En, "Correct.", "Not quite: ", "1 out of 2."),
+            (Lang::Fr, "Juste.", "Pas tout à fait : ", "1 sur 2."),
+        ] {
+            let mut store = QuizStore::default();
+            let questions = serde_json::from_value(serde_json::json!([
+                { "question": "A?", "answer": "a" },
+                { "question": "B?", "answer": "b" }
+            ]))
+            .expect("questions");
+            store.start("q", questions).expect("a quiz");
+            let first = store.answer("q", true, lang).expect("the answer counts");
+            assert!(first.contains(&format!("« {right} »")), "{first}");
+            let last = store.answer("q", false, lang).expect("the answer counts");
+            assert!(last.contains(&format!("« {wrong}b »")), "{last}");
+            assert!(last.contains(&format!("« {score} »")), "{last}");
         }
     }
 
@@ -250,7 +289,9 @@ mod tests {
             "{started}"
         );
         assert!(!started.contains("Answer 1"), "{started}");
-        let wrong = store.answer("chapter-3", false).expect("the answer counts");
+        let wrong = store
+            .answer("chapter-3", false, Lang::Fr)
+            .expect("the answer counts");
         assert!(wrong.contains("« Pas tout à fait : Answer 1 »"), "{wrong}");
         assert!(
             !wrong.contains("of 1 right"),
@@ -260,7 +301,9 @@ mod tests {
             wrong.contains("question 2 of 2 alone, in one short sentence: Question 2?"),
             "{wrong}"
         );
-        let right = store.answer("chapter-3", true).expect("the answer counts");
+        let right = store
+            .answer("chapter-3", true, Lang::Fr)
+            .expect("the answer counts");
         assert!(right.contains("« Juste. »"), "{right}");
         assert!(right.contains("The quiz is over: 1 of 2 right."), "{right}");
         assert!(right.contains("« 1 sur 2. »"), "{right}");
@@ -278,9 +321,13 @@ mod tests {
                 .and_then(|awaits| awaits.question)
         };
         assert_eq!(asked(&store).as_deref(), Some("Question 1?"));
-        store.answer("chapter-3", true).expect("the answer counts");
+        store
+            .answer("chapter-3", true, Lang::Fr)
+            .expect("the answer counts");
         assert_eq!(asked(&store).as_deref(), Some("Question 2?"));
-        store.answer("chapter-3", true).expect("the answer counts");
+        store
+            .answer("chapter-3", true, Lang::Fr)
+            .expect("the answer counts");
         assert_eq!(asked(&store), None);
         assert_eq!(store.awaits("nothing", "study.quiz_answer"), None);
     }
@@ -293,7 +340,9 @@ mod tests {
         store
             .start("chapter-3", vec![explained, question(2)])
             .expect("the quiz starts");
-        let wrong = store.answer("chapter-3", false).expect("the answer counts");
+        let wrong = store
+            .answer("chapter-3", false, Lang::Fr)
+            .expect("the answer counts");
         assert!(
             wrong.contains("« Pas tout à fait : Answer 1, le début de la Révolution »"),
             "{wrong}"
@@ -330,7 +379,9 @@ mod tests {
 
         let id = "x".repeat(32 * 1024 + 1);
         for error in [
-            store.answer(&id, true).expect_err("the id is refused"),
+            store
+                .answer(&id, true, Lang::Fr)
+                .expect_err("the id is refused"),
             store.score(&id).expect_err("the id is refused"),
         ] {
             assert!(error.to_string().contains("32 KiB"), "{error}");
@@ -343,8 +394,12 @@ mod tests {
         store
             .start("chapter-3", vec![question(1), question(2)])
             .expect("the quiz starts");
-        store.answer("chapter-3", false).expect("the answer counts");
-        store.answer("chapter-3", true).expect("the answer counts");
+        store
+            .answer("chapter-3", false, Lang::Fr)
+            .expect("the answer counts");
+        store
+            .answer("chapter-3", true, Lang::Fr)
+            .expect("the answer counts");
         let report = store.score("chapter-3").expect("the report reads");
         assert!(
             report.contains("2 of 2 questions answered, 1 correct"),
@@ -367,7 +422,9 @@ mod tests {
             .start("chapter-3", vec![question(2)])
             .expect_err("a quiz in progress is kept");
         assert!(matches!(error, StudyError::Invalid(_)), "{error:?}");
-        store.answer("chapter-3", true).expect("the answer counts");
+        store
+            .answer("chapter-3", true, Lang::Fr)
+            .expect("the answer counts");
         store
             .start("chapter-3", vec![question(2)])
             .expect("a finished quiz may start again");
@@ -418,15 +475,17 @@ mod tests {
     fn an_unknown_quiz_or_a_finished_one_is_refused() {
         let mut store = QuizStore::default();
         let error = store
-            .answer("nothing", true)
+            .answer("nothing", true, Lang::Fr)
             .expect_err("an unknown quiz is refused");
         assert!(matches!(error, StudyError::Invalid(_)), "{error:?}");
         store
             .start("chapter-3", vec![question(1)])
             .expect("the quiz starts");
-        store.answer("chapter-3", true).expect("the answer counts");
+        store
+            .answer("chapter-3", true, Lang::Fr)
+            .expect("the answer counts");
         let error = store
-            .answer("chapter-3", true)
+            .answer("chapter-3", true, Lang::Fr)
             .expect_err("a finished quiz takes no answer");
         assert!(matches!(error, StudyError::Invalid(_)), "{error:?}");
     }

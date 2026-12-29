@@ -52,7 +52,7 @@ async fn the_exercises_and_their_correction_are_written_as_two_documents() {
     );
     let correction = dir
         .path()
-        .join("exercices-corrige.pdf")
+        .join("exercices-answers.pdf")
         .to_string_lossy()
         .into_owned();
     let read = run(

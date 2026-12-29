@@ -130,6 +130,16 @@ mod tests {
     }
 
     #[test]
+    fn every_language_has_a_name_in_every_language() {
+        for lang in Lang::ALL {
+            for named in Lang::ALL {
+                let name = messages::value_language(lang, named.code());
+                assert_ne!(name, named.code(), "{lang:?} {named:?}");
+            }
+        }
+    }
+
+    #[test]
     fn a_name_shows_no_key_nor_unit() {
         for setting in SETTINGS {
             for lang in [Lang::Fr, Lang::En] {

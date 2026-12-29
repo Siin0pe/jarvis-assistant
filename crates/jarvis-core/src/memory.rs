@@ -15,8 +15,9 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 use jarvis_protocol::{
-    CommandError, CommandOutcome, MemoryCursor, MemoryId, MemoryItem, MemoryKind, MemoryRewrite,
-    MemoryStore, PageSize, SessionId, StoreError, Timestamp, Turn, TurnStatus, UserInput,
+    CommandError, CommandOutcome, Lang, MemoryCursor, MemoryId, MemoryItem, MemoryKind,
+    MemoryRewrite, MemoryStore, PageSize, SessionId, StoreError, Timestamp, Turn, TurnStatus,
+    UserInput,
 };
 use parking_lot::Mutex;
 use tokio::sync::Mutex as AsyncMutex;
@@ -287,8 +288,8 @@ impl Memory {
     /// Corrects the text of the item `id` (`memory.update`), under the
     /// limits of a new one, once the keeps started before are done. The old
     /// text also leaves the failed writes, or the next close would bring it
-    /// back.
-    pub async fn update(&self, id: MemoryId, content: String) -> CommandOutcome {
+    /// back. A refusal is worded in `lang`, the setting's.
+    pub async fn update(&self, id: MemoryId, content: String, lang: Lang) -> CommandOutcome {
         let _flushing = self.flushing.lock().await;
         self.drain().await;
         let _changing = self.changing.lock().await;
@@ -303,7 +304,7 @@ impl Memory {
             Ok(content) => content,
             Err(refusal) => {
                 return rejected(CommandError::InvalidArgument {
-                    reason: refusal.for_user(),
+                    reason: refusal.for_user(lang),
                 });
             }
         };

@@ -1,9 +1,9 @@
 //! The oral quiz through the MCP server: the plugin keeps the questions, the
 //! current one and the score, one question per turn.
 
-use crate::support::session::{run, start, text};
+use crate::support::session::{run, run_in, start, text};
 
-use jarvis_protocol::{Awaits, ToolOutcome};
+use jarvis_protocol::{Awaits, Lang, ToolOutcome};
 use serde_json::{Value, json};
 
 fn questions() -> Value {
@@ -115,6 +115,22 @@ async fn a_quiz_is_asked_one_question_per_turn_and_scored() {
     );
     assert!(body.contains("The quiz is finished."), "{body}");
     assert!(body.contains("the expected answer is \"1789\""), "{body}");
+    session.stop().await;
+}
+
+#[tokio::test]
+async fn an_answer_to_a_request_in_english_is_said_in_english() {
+    let session = start().await;
+    let started = start_quiz(session.as_ref()).await;
+    assert_eq!(started.outcome, ToolOutcome::Done, "{started:?}");
+    let right = run_in(
+        session.as_ref(),
+        Lang::En,
+        "study.quiz_answer",
+        json!({ "quizId": "histoire-1", "correct": true }),
+    )
+    .await;
+    assert!(text(&right).contains("« Correct. »"), "{right:?}");
     session.stop().await;
 }
 
