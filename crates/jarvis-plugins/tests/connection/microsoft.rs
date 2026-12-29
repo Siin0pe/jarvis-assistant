@@ -290,7 +290,9 @@ async fn call_with(
         summary: None,
         label: None,
     };
-    session.call(&TurnId::new("turn-1"), Lang::Fr, &call, cancel).await
+    session
+        .call(&TurnId::new("turn-1"), Lang::Fr, &call, cancel)
+        .await
 }
 
 fn text(result: &ToolResult) -> &str {
