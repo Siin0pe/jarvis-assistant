@@ -15,7 +15,7 @@
   // (ADR-0102), each with its state from the store; « Ajouter une
   // connexion » opens the window that adds one, whose « Essayer » leaves for
   // the conversation.
-  import { untrack } from "svelte";
+  import { onDestroy, untrack } from "svelte";
   import type { Send } from "../bridge/send";
   import type { Navigator } from "../nav/navigator.svelte";
   import { FULLSCREEN } from "../nav/screen";
@@ -119,30 +119,57 @@
     return sending[id] ?? (answer !== undefined && answer.seen === hud.plugins[id] ? answer.on : isOn(coreState(info)));
   }
 
-  async function load(): Promise<void> {
-    listed = { kind: "loading" };
+  let pluginsGen = 0;
+  let connectionsGen = 0;
+  let seenReload = untrack(() => hud.reloaded);
+
+  async function load(refresh = false): Promise<void> {
+    const gen = ++pluginsGen;
+    if (!refresh) listed = { kind: "loading" };
     try {
       const outcome = await send({ type: "plugin.list" });
+      if (gen !== pluginsGen) return;
       if (outcome.status === "plugins") listed = { kind: "ready", plugins: outcome.plugins };
       // `unavailable`: no service of this core handles `plugin.list`.
       else if (outcome.status === "rejected" && outcome.error.code === "unavailable") listed = { kind: "missing" };
-      else listed = { kind: "failed" };
+      else if (!refresh || listed.kind !== "ready") listed = { kind: "failed" };
     } catch {
-      listed = { kind: "failed" };
+      if (gen === pluginsGen && (!refresh || listed.kind !== "ready")) listed = { kind: "failed" };
     }
   }
 
   /** Reads the connections; none when the core has no connection service. */
   async function loadConnections(): Promise<void> {
+    const gen = ++connectionsGen;
     try {
       const outcome = await send({ type: "connection.list" });
+      if (gen !== connectionsGen) return;
       if (outcome.status === "connections") listedConnections = outcome.connections;
     } catch {
-      listedConnections = [];
+      if (gen === connectionsGen && !connectionsRead) listedConnections = [];
     } finally {
-      connectionsRead = true;
+      if (gen === connectionsGen) connectionsRead = true;
     }
   }
+
+  // After lost events, the store cleared `plugins` and `connections`: forget
+  // accepted switches (whose `seen` was `undefined` before any event) and read
+  // both lists again without flashing the loading state.
+  $effect(() => {
+    const reloaded = hud.reloaded;
+    if (reloaded === null || reloaded === seenReload) return;
+    seenReload = reloaded;
+    untrack(() => {
+      asked = {};
+      void load(true);
+      void loadConnections();
+    });
+  });
+
+  onDestroy(() => {
+    pluginsGen += 1;
+    connectionsGen += 1;
+  });
 
   // A connection id published with no entry in the list was added while
   // the page is open: read the list again for it.

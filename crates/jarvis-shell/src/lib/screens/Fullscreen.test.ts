@@ -912,4 +912,120 @@ describe("the suggestions at rest", () => {
     });
     await vi.waitFor(() => expect(buttonNames(root)[0]).toBe("Cherche dans mes e-mails"));
   });
+
+  it("re-reads plugins and connections after lost events without flashing aria-busy, and ignores stale answers", async () => {
+    const store = restStore("fr");
+    const allPlugins = (PLUGINS as Extract<CommandOutcome, { status: "plugins" }>).plugins;
+    const remindersDisabled: CommandOutcome = {
+      status: "plugins",
+      plugins: allPlugins.map((info) =>
+        info.manifest.plugin.id === "jarvis.reminders" ? { ...info, state: { status: "disabled" } } : info,
+      ),
+    };
+    const gmailConnected: CommandOutcome = {
+      status: "connections",
+      connections: [
+        {
+          connection: { id: "gmail", name: "Gmail", url: "https://example.test/mcp/v1", publisher: "Google" },
+          state: {
+            status: "connected",
+            tools: [{ name: "search_threads", description: "", confirm: "online_service" }],
+          },
+        },
+      ],
+    };
+
+    const pluginQueue: Array<() => Promise<CommandOutcome>> = [async () => PLUGINS];
+    const connectionQueue: Array<() => Promise<CommandOutcome>> = [async () => gmailConnected];
+    let pluginCalls = 0;
+    let connectionCalls = 0;
+    const send: Send = async (command) => {
+      if (command.type === "plugin.list") {
+        pluginCalls += 1;
+        return (pluginQueue.shift() ?? (async () => PLUGINS))();
+      }
+      if (command.type === "connection.list") {
+        connectionCalls += 1;
+        return (connectionQueue.shift() ?? (async () => CONNECTIONS))();
+      }
+      if (command.type === "permission.settings") return PERMISSIONS;
+      return noPlugins();
+    };
+
+    const root = render(Fullscreen, { nav: navigator(), store, send });
+    await vi.waitFor(() => {
+      expect(root.querySelector('[data-plugin="jarvis.reminders"]')).not.toBeNull();
+      expect(buttonNames(root)).toContain("Cherche dans mes e-mails");
+    });
+    expect(find(root, ".side").getAttribute("aria-busy")).toBe("false");
+    expect(pluginCalls).toBe(1);
+    expect(connectionCalls).toBe(1);
+
+    // A snapshot with no lost events keeps the lists as they are.
+    const snapshot = startSnapshot();
+    const kept = {
+      ...snapshot.status.settings,
+      language: "fr" as const,
+      reducedMotion: true,
+    };
+    store.reload({
+      ...snapshot,
+      missed: 0,
+      seq: 10,
+      tsMs: 1_000,
+      status: { ...snapshot.status, listen: "idle", speaking: false, model: { state: "ready" }, settings: kept },
+    });
+    flushSync();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(pluginCalls).toBe(1);
+    expect(connectionCalls).toBe(1);
+
+    // Lag #1 starts slow reads; lag #2 starts newer reads that finish first.
+    let resolveStalePlugins: (outcome: CommandOutcome) => void = () => {};
+    let resolveStaleConnections: (outcome: CommandOutcome) => void = () => {};
+    pluginQueue.push(
+      () => new Promise<CommandOutcome>((resolve) => (resolveStalePlugins = resolve)),
+      async () => remindersDisabled,
+    );
+    connectionQueue.push(
+      () => new Promise<CommandOutcome>((resolve) => (resolveStaleConnections = resolve)),
+      async () => CONNECTIONS,
+    );
+
+    store.reload({
+      ...snapshot,
+      missed: 3,
+      seq: 20,
+      tsMs: 2_000,
+      status: { ...snapshot.status, listen: "idle", speaking: false, model: { state: "ready" }, settings: kept },
+    });
+    flushSync();
+    // Re-reading never flips the bar back to loading.
+    expect(find(root, ".side").getAttribute("aria-busy")).toBe("false");
+    expect(pluginCalls).toBe(2);
+    expect(connectionCalls).toBe(2);
+
+    store.reload({
+      ...snapshot,
+      missed: 4,
+      seq: 30,
+      tsMs: 3_000,
+      status: { ...snapshot.status, listen: "idle", speaking: false, model: { state: "ready" }, settings: kept },
+    });
+    flushSync();
+    await vi.waitFor(() => {
+      expect(root.querySelector('[data-plugin="jarvis.reminders"]')).toBeNull();
+      expect(buttonNames(root)).not.toContain("Cherche dans mes e-mails");
+    });
+    expect(pluginCalls).toBe(3);
+    expect(connectionCalls).toBe(3);
+
+    // The older answers from lag #1 arrive last and must be ignored.
+    resolveStalePlugins(PLUGINS);
+    resolveStaleConnections(gmailConnected);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    flushSync();
+    expect(root.querySelector('[data-plugin="jarvis.reminders"]')).toBeNull();
+    expect(buttonNames(root)).not.toContain("Cherche dans mes e-mails");
+  });
 });

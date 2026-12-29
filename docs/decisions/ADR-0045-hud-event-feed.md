@@ -20,7 +20,7 @@ Tauri 2 offers two ways from Rust to the webview. Its guide says the event syste
 ## Consequences
 
 - A HUD frozen for long, or hidden and throttled, loses nothing silently: it shows the core's state again, and `HudState.lostEvents` and `reloaded` say how much it missed.
-- What `status` does not carry (sound levels, telemetry, plugins, settings, shortcuts, the view asked) keeps its last value after a lag until its next event.
+- On a snapshot with lost events (`missed > 0`), open popups close as on `popup.closed` and `plugins`, `connections` and `modelsFolder` are cleared, while open screens follow `HudState.reloaded` to read their lists again (`plugin.list`, `connection.list`, `modelsFolder.check`); what `status` does not carry and no screen reads back (sound levels, telemetry, the view asked) keeps its last value until its next event.
 - `PROTOCOL_VERSION` goes to 11 (`Feed`, `CoreStatus.speaking`).
 - A snapshot's turn times are the snapshot's own on the bus clock: the history times turns on the wall clock.
 - The bus's lock is taken under the session's while a delta is published; nothing takes them the other way round (the bus calls nobody under its lock).

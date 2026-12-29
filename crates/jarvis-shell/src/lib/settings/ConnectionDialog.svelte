@@ -97,7 +97,13 @@
   let cancelled = false;
   let gone = false;
 
-  const followed = $derived(view.kind === "follow" ? (states[view.info.connection.id] ?? view.info.state) : null);
+  const followed = $derived(
+    view.kind === "follow"
+      ? (states[view.info.connection.id] ??
+          connections.find((info) => info.connection.id === view.info.connection.id)?.state ??
+          view.info.state)
+      : null,
+  );
   const shown = $derived(followed === null ? null : following(followed, before, reopening));
   const step = $derived(
     view.kind === "rights" ? 1 : view.kind === "unsupported" ? 2 : shown === null ? 0 : shown.kind === "connected" ? 3 : 2,
