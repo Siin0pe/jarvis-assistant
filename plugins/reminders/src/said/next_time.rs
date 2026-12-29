@@ -1,7 +1,7 @@
 //! An hour given with no day (« à quinze heures »): the reminder is for the
 //! next time it comes, never a later day the model chose (JAR-526).
 
-use jarvis_protocol::said_length::{self, SaidLength};
+use crate::said_length::{self, SaidLength};
 use jiff::ToSpan as _;
 use jiff::civil::DateTime;
 

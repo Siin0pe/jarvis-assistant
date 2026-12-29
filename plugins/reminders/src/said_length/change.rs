@@ -9,7 +9,7 @@ use super::words::words;
 
 /// What a sentence asks of the length of a running timer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Change {
+pub(crate) enum Change {
     /// A whole new length: « mets-le à dix minutes », « dans dix minutes ».
     Whole,
     /// A length added or taken off: « rajoute dix minutes ».
@@ -85,7 +85,7 @@ const RINGING: &[&[&str]] = &[
 
 /// What `text` asks of the length of a running timer.
 #[must_use]
-pub fn change(text: &str) -> Change {
+pub(crate) fn change(text: &str) -> Change {
     let words = changed_words(text);
     let words: Vec<&str> = words.iter().map(String::as_str).collect();
     change_of(&words)
@@ -155,7 +155,7 @@ const BETWEEN: &[&str] = &[
 /// Whether `request` adds `said` or takes it off, and says so beside it:
 /// « prolonge d'une heure », and not « repousse-le pour neuf heures ».
 #[must_use]
-pub fn is_tied(request: &str, said: &str) -> bool {
+pub(crate) fn is_tied(request: &str, said: &str) -> bool {
     let words = words(request);
     let words: Vec<&str> = words.iter().map(String::as_str).collect();
     let wanted = lengths(said).read;

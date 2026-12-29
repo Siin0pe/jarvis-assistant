@@ -8,8 +8,8 @@ use async_trait::async_trait;
 use futures::future::{self, Either};
 use jarvis_protocol::{
     CORE_TOOLS, CallObject, EngineError, Lang, McpLauncher, McpSession, NextEventRequest,
-    PluginEngineSpec, PluginId, PluginNoticeMessage, ProcessExit, Timestamp, ToolCall, ToolResult,
-    TurnId, UpcomingItem,
+    PluginEngineSpec, PluginId, PluginNoticeMessage, ProcessExit, SaidResult, SaidTurn, Timestamp,
+    ToolCall, ToolResult, TurnId, UpcomingItem,
 };
 use parking_lot::{Mutex, RwLock};
 use tokio::sync::mpsc;
@@ -225,21 +225,36 @@ impl ToolExecutor for ToolRegistry {
         call: &ToolCall,
         cancel: CancellationToken,
     ) -> ToolResult {
+        self.call_with_said(turn_id, lang, &[], call, cancel)
+            .await
+            .result
+    }
+
+    async fn call_with_said(
+        &self,
+        turn_id: &TurnId,
+        lang: Lang,
+        said: &[SaidTurn],
+        call: &ToolCall,
+        cancel: CancellationToken,
+    ) -> SaidResult {
         let hosted = self.plugins.read().get(&call.plugin_id).cloned();
         let Some(hosted) = hosted else {
             return error_result(
                 &call.id,
                 &format!("the plugin {} is not enabled", call.plugin_id),
-            );
+            )
+            .into();
         };
         let Some(&index) = hosted.tools.get(&call.tool) else {
             return error_result(
                 &call.id,
                 &format!("the plugin {} has no tool {}", call.plugin_id, call.tool),
-            );
+            )
+            .into();
         };
         hosted.sessions[index]
-            .call(turn_id, lang, call, cancel)
+            .call_with_said(turn_id, lang, said, call, cancel)
             .await
     }
 

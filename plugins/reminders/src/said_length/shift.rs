@@ -15,11 +15,11 @@ use super::vocabulary::TIMERS;
 
 /// Time added to a timer, or taken off.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Shift {
+pub(crate) struct Shift {
     /// Whether it is taken off.
-    pub less: bool,
+    pub(crate) less: bool,
     /// How much.
-    pub length: Duration,
+    pub(crate) length: Duration,
 }
 
 /// Written as the user would say it, for [`shift`] to read again.
@@ -32,7 +32,7 @@ impl fmt::Display for Shift {
 
 /// `length` in words that are read again as the same length: « 90 minutes ».
 #[must_use]
-pub fn in_words(length: Duration) -> String {
+pub(crate) fn in_words(length: Duration) -> String {
     let seconds = length.as_secs();
     if seconds == 60 {
         return "1 minute".to_owned();
@@ -166,7 +166,7 @@ const DIRECT: &[&str] = &[
 /// rajouté cinq minutes de trop » and « à demain, une heure plus tard » are
 /// something else.
 #[must_use]
-pub fn shift(text: &str) -> Option<Shift> {
+pub(crate) fn shift(text: &str) -> Option<Shift> {
     let words = changed_words(text);
     let words: Vec<&str> = words.iter().map(String::as_str).collect();
     if change_of(&words) != Change::Added {
@@ -328,7 +328,7 @@ fn is_a_name(words: &[&str], at: usize) -> bool {
 /// may be read another way: an hour of the clock, « encore cinq minutes », or
 /// « le minuteur de dix minutes », which names one.
 #[must_use]
-pub fn whole_length(text: &str) -> Option<Duration> {
+pub(crate) fn whole_length(text: &str) -> Option<Duration> {
     let words = changed_words(text);
     let words: Vec<&str> = words.iter().map(String::as_str).collect();
     if !matches!(change_of(&words), Change::Whole | Change::Length)

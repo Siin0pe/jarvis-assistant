@@ -11,7 +11,7 @@ const SHORTEST_MISTYPED: usize = 5;
 
 /// A unit of time under a day, the shortest first.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-pub enum Unit {
+pub(crate) enum Unit {
     /// « Secondes ».
     Second,
     /// « Minutes ».
@@ -69,7 +69,7 @@ impl Unit {
     /// The unit `word`, in lowercase, names: « minutes », « min », and with one
     /// typing mistake « minuttes », « munites ».
     #[must_use]
-    pub fn of(word: &str) -> Option<Self> {
+    pub(crate) fn of(word: &str) -> Option<Self> {
         UNITS
             .iter()
             .find(|(_, names)| names.contains(&word))

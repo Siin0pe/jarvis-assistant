@@ -5,16 +5,13 @@
 use std::borrow::Cow;
 use std::time::Duration;
 
-use jarvis_protocol::said_length::{self, Change, SaidLength, Shift};
-use jarvis_protocol::{ChatMessage, RequestedToolCall, ToolCall, ToolContent};
-use serde_json::Value;
+use jarvis_protocol::SaidTurn;
+use serde_json::{Map, Value};
 
-use super::number::{
-    REMINDER_CREATE, REMINDER_SNOOZE, REMINDER_UPDATE, added, asks_for_a_whole, asks_how_much,
-    reaches,
-};
+use super::delay::{self, TIME_SAID, asks_for_a_whole, asks_how_much, reaches};
 use super::request;
-use super::unit::TIME_SAID;
+use crate::names::RemindersTool;
+use crate::said_length::{self, Change, SaidLength, Shift};
 
 mod en;
 mod fr;
@@ -26,6 +23,13 @@ pub(super) enum Moved {
     Right,
     /// The call does not run; what the model reads.
     Wrong(Cow<'static, str>),
+    /// The call runs with these words, the user's, for its `timeSaid`: the
+    /// model never works out the new end.
+    Rewrite {
+        words: String,
+        /// Whether the model's `at` stays.
+        keeps_at: bool,
+    },
     /// The request does not tell.
     Untold,
 }
@@ -33,13 +37,16 @@ pub(super) enum Moved {
 /// Whether `call` changes a time as the request asks, as far as it says so for
 /// sure. Between « prolonge le minuteur » and « cinq minutes », what Jarvis
 /// said is not read: its words always vary (JAR-526).
-pub(super) fn moved(call: &ToolCall, messages: &[ChatMessage]) -> Moved {
-    let said = text_of(&call.arguments, TIME_SAID);
-    let turns = turns(messages);
-    let wanted = asked(&turns);
-    match call.tool.as_str() {
-        REMINDER_CREATE => {
-            return match wanted.filter(|_| !wants_another(&turns)) {
+pub(super) fn moved(
+    tool: RemindersTool,
+    arguments: &Map<String, Value>,
+    turns: &[SaidTurn],
+) -> Moved {
+    let said = text_of(arguments, TIME_SAID);
+    let wanted = asked(turns);
+    match tool {
+        RemindersTool::Create => {
+            return match wanted.filter(|_| !wants_another(turns)) {
                 Some(Asked::Shift(shift)) => Moved::Wrong(Cow::Owned(format!(
                     "Not run: the user adds time to a running timer or takes some off, and wants \
                      no other one. Nothing was created. Find its id with reminders.list, then \
@@ -52,39 +59,36 @@ pub(super) fn moved(call: &ToolCall, messages: &[ChatMessage]) -> Moved {
             };
         }
         // « Repousse le rappel » that rings has its ten minutes.
-        REMINDER_SNOOZE
+        RemindersTool::Snooze
             if matches!(wanted, Some(Asked::HowMuch | Asked::Unclear))
-                && is_about_a_timer(&turns) =>
+                && is_about_a_timer(turns) =>
         {
             return Moved::Wrong(Cow::Borrowed(HOW_MUCH));
         }
-        REMINDER_UPDATE if said.is_some() || text_of(&call.arguments, "at").is_some() => {}
+        RemindersTool::Update if said.is_some() || text_of(arguments, "at").is_some() => {}
         _ => return Moved::Untold,
     }
     let written = said.and_then(said_length::shift);
     let same = |length: Duration| said.and_then(said_length::whole_length) == Some(length);
     let number = |said: &str| said_length::read(said, true) == Some(SaidLength::NoUnit);
-    match corrected(&turns).or(wanted) {
+    match corrected(turns).or(wanted) {
         Some(Asked::HowMuch | Asked::Unclear) => Moved::Wrong(Cow::Borrowed(HOW_MUCH)),
         Some(Asked::NoUnit) => Moved::Wrong(Cow::Borrowed(NO_UNIT)),
         Some(Asked::Shift(shift)) if written == Some(shift) => Moved::Right,
-        Some(Asked::Shift(shift)) => Moved::Wrong(Cow::Owned(format!(
-            "Not run: the user adds time or takes some off, and you never work out the new end. \
-             Nothing was changed. Call the tool again now, without asking, with the same id, \
-             timeSaid \"{shift}\" and no \"at\"."
-        ))),
+        Some(Asked::Shift(shift)) => Moved::Rewrite {
+            words: shift.to_string(),
+            keeps_at: false,
+        },
         Some(Asked::Whole(length)) if same(length) => Moved::Right,
         Some(Asked::Whole(length)) if said.is_none_or(number) || written.is_some() => {
-            Moved::Wrong(Cow::Owned(format!(
-                "Not run: the user gives a whole new length, and you never work out its end. \
-                 Nothing was changed. Call the tool again now, without asking, with the same \
-                 arguments and timeSaid \"{}\".",
-                said_length::in_words(length)
-            )))
+            Moved::Rewrite {
+                words: said_length::in_words(length),
+                keeps_at: true,
+            }
         }
         // « Rajoute cinq minutes, non dix »: the model reads which one holds.
-        None if written.is_some_and(|shift| holds_length(messages, shift.length)) => Moved::Right,
-        _ if added(call, messages) => Moved::Wrong(Cow::Borrowed(LENGTH_ADDED)),
+        None if written.is_some_and(|shift| holds_length(turns, shift.length)) => Moved::Right,
+        _ if delay::added(tool, arguments, turns) => Moved::Wrong(Cow::Borrowed(LENGTH_ADDED)),
         Some(Asked::Whole(_)) | None => Moved::Untold,
     }
 }
@@ -140,15 +144,15 @@ const NONE_RUNS: &[&[&str]] = &[fr::NONE_RUNS, en::NONE_RUNS];
 
 /// Whether the newest of `turns` wants a new timer after all: « minuteur cinq
 /// minutes », or any length once Jarvis said that none runs.
-fn wants_another(turns: &[Turn<'_>]) -> bool {
+fn wants_another(turns: &[SaidTurn]) -> bool {
     let [newest, ..] = turns else {
         return false;
     };
-    let text = newest.said;
+    let text = newest.said.as_str();
     if said_length::shift(text).is_some() || said_length::mentions_none(text) {
         return false;
     }
-    names_a_timer(text) && !request::asks_which(newest.before) || holds(newest.before, NONE_RUNS)
+    names_a_timer(text) && !request::asks_which(&newest.before) || holds(&newest.before, NONE_RUNS)
 }
 
 /// Whether `text` names a timer.
@@ -202,11 +206,11 @@ fn answer_to(request: &str, before: &str, text: &str) -> Option<Duration> {
 }
 
 /// Whether the request of `turns` that gives no length is about a timer.
-fn is_about_a_timer(turns: &[Turn<'_>]) -> bool {
+fn is_about_a_timer(turns: &[SaidTurn]) -> bool {
     turns
         .iter()
-        .find(|turn| said_length::lacks_a_length(turn.said))
-        .is_some_and(|turn| names_a_timer(turn.said))
+        .find(|turn| said_length::lacks_a_length(&turn.said))
+        .is_some_and(|turn| names_a_timer(&turn.said))
 }
 
 /// Whether `request` may be about a reminder that is no timer: « neuf heures »
@@ -217,64 +221,9 @@ fn moves_to_an_hour(request: &str) -> bool {
 }
 
 /// The text of the argument `name`, unless it is blank.
-fn text_of<'a>(arguments: &'a Value, name: &str) -> Option<&'a str> {
+fn text_of<'a>(arguments: &'a Map<String, Value>, name: &str) -> Option<&'a str> {
     let text = arguments.get(name)?.as_str()?;
     (!text.trim().is_empty()).then_some(text)
-}
-
-/// A message of the user, with what Jarvis said just before it.
-#[derive(Debug, Clone, Copy)]
-struct Turn<'a> {
-    said: &'a str,
-    before: &'a str,
-    /// Whether a reminder was made or changed for it.
-    done: bool,
-}
-
-/// The tools that end a request once one ran for it. The conversation gives
-/// the calls that did what they asked (`prompt/past_turn.rs`): a sentence of
-/// Jarvis that claims it proves nothing.
-const CHANGING: &[&str] = &[
-    REMINDER_CREATE,
-    REMINDER_UPDATE,
-    REMINDER_SNOOZE,
-    "reminders.cancel",
-    "reminders.done",
-];
-
-/// The messages of the user, the newest first. The note that may follow their
-/// words in one message (`prompt.rs`) is no word of theirs. Of what Jarvis said
-/// before one, the last text is kept.
-fn turns(messages: &[ChatMessage]) -> Vec<Turn<'_>> {
-    let mut turns: Vec<Turn<'_>> = Vec::new();
-    let mut done = false;
-    for message in messages.iter().rev() {
-        match message {
-            ChatMessage::User(parts) => {
-                let said = parts.iter().find_map(|part| match part {
-                    ToolContent::Text { text } => Some(text.as_str()),
-                    _ => None,
-                });
-                turns.push(Turn {
-                    said: said.unwrap_or_default(),
-                    before: "",
-                    done: std::mem::take(&mut done),
-                });
-            }
-            ChatMessage::Assistant { text, tool_calls } => {
-                let changes = |call: &RequestedToolCall| CHANGING.contains(&call.name.as_str());
-                done |= tool_calls.iter().any(changes);
-                if let Some(turn) = turns.last_mut()
-                    && turn.before.is_empty()
-                    && !text.trim().is_empty()
-                {
-                    turn.before = text;
-                }
-            }
-            _ => {}
-        }
-    }
-    turns
 }
 
 /// What the request asks of a time, for sure.
@@ -296,35 +245,30 @@ enum Asked {
 /// The new length « non, plutôt cinq » gives a timer asked for in the message
 /// just before: its unit is the one said there. « De combien le prolonger ? »
 /// makes it something else.
-fn corrected(turns: &[Turn<'_>]) -> Option<Asked> {
+fn corrected(turns: &[SaidTurn]) -> Option<Asked> {
     let [newest, older, ..] = turns else {
         return None;
     };
-    said_length::corrected_length(newest.said, older.said)
-        .filter(|_| !asks_how_much(newest.before))
+    said_length::corrected_length(&newest.said, &older.said)
+        .filter(|_| !asks_how_much(&newest.before))
         .map(Asked::Whole)
 }
 
 /// Whether the request holds `length` beside another one.
-fn holds_length(messages: &[ChatMessage], length: Duration) -> bool {
+fn holds_length(turns: &[SaidTurn], length: Duration) -> bool {
     let said = |text: &str| said_length::mentions(text, length);
-    request::says(messages, said, |_| false)
+    request::says(turns, said, |_| false)
 }
 
 /// What the newest of `turns` asks, or answers. What the user asked before is
 /// read only when it lacked its length, or when Jarvis asks which reminder:
 /// « rajoute cinq minutes », « C'est fait. », « décale le dentiste à demain »
 /// adds nothing.
-fn asked(turns: &[Turn<'_>]) -> Option<Asked> {
-    let [
-        Turn {
-            said: text, before, ..
-        },
-        older @ ..,
-    ] = turns
-    else {
+fn asked(turns: &[SaidTurn]) -> Option<Asked> {
+    let [newest, older @ ..] = turns else {
         return None;
     };
+    let (text, before) = (newest.said.as_str(), newest.before.as_str());
     if let Some(shift) = said_length::shift(text) {
         return Some(Asked::Shift(shift));
     }
@@ -360,7 +304,7 @@ fn asked(turns: &[Turn<'_>]) -> Option<Asked> {
     };
     let length = answer_to(request, before, text).or_else(|| {
         // « Cinq », « Minutes ou heures ? », « minutes »
-        let number = older.first().map(|turn| turn.said);
+        let number = older.first().map(|turn| turn.said.as_str());
         let number = number.filter(|said| said_length::is_bare_number(said))?;
         let unit = text.to_lowercase();
         let unit = unit.trim_matches(|c: char| !c.is_alphanumeric());
@@ -382,7 +326,7 @@ fn asked(turns: &[Turn<'_>]) -> Option<Asked> {
         // « Tu veux en faire la durée totale ? », « oui » is about the length given.
         let given = older
             .first()
-            .is_some_and(|turn| said_length::answered_length(turn.said).is_some());
+            .is_some_and(|turn| said_length::answered_length(&turn.said).is_some());
         return (!given && is_an_answer(request, before, text)).then_some(Asked::Unclear);
     };
     if said_length::whole_length(text).is_none()
@@ -450,25 +394,25 @@ fn is_an_answer(request: &str, before: &str, text: &str) -> bool {
 
 /// The request for more time or less that `turns` leave with no length: no tool
 /// did it yet, and only short answers came since.
-fn open_request<'a>(turns: &[Turn<'a>]) -> Option<&'a str> {
+fn open_request(turns: &[SaidTurn]) -> Option<&str> {
     let [newest, older @ ..] = turns else {
         return None;
     };
     if newest.done {
         return None;
     }
-    let text = newest.said;
+    let text = newest.said.as_str();
     if said_length::lacks_a_length(text) {
         return Some(text);
     }
     // « Aucun minuteur ne s'appelle pâtes, il y a riz. » offers no new one.
     let last = text.trim_end_matches(['.', '!', ' ']).to_lowercase();
-    let offered = holds(newest.before, NONE_RUNS)
-        && holds(newest.before, &[fr::OFFERS, en::OFFERS])
+    let offered = holds(&newest.before, NONE_RUNS)
+        && holds(&newest.before, &[fr::OFFERS, en::OFFERS])
         && !starts_with_any(&last, &[fr::NO_OFFER, en::NO_OFFER]);
     let over = matches_any(&last, &[fr::OVER, en::OVER]);
     let new = offered || over || holds(text, &[fr::NEW_ONE, en::NEW_ONE]);
-    let which = request::asks_which(newest.before);
+    let which = request::asks_which(&newest.before);
     let named =
         said_length::names_one(text) && (which || !holds(text, &[fr::NO_LENGTH, en::NO_LENGTH]));
     let answers = !new && (is_short(text) || named);
@@ -476,17 +420,17 @@ fn open_request<'a>(turns: &[Turn<'a>]) -> Option<&'a str> {
 }
 
 /// Whether the newest of `turns` added time or took some off.
-fn gave_a_shift(turns: &[Turn<'_>]) -> bool {
+fn gave_a_shift(turns: &[SaidTurn]) -> bool {
     let [newest, older @ ..] = turns else {
         return false;
     };
-    said_length::shift(newest.said).is_some()
-        || said_length::answered_length(newest.said).is_some() && open_request(older).is_some()
+    said_length::shift(&newest.said).is_some()
+        || said_length::answered_length(&newest.said).is_some() && open_request(older).is_some()
 }
 
 /// The length « ajoute-les » or « de plus » is about: the one given just
 /// before, to a request that lacked it.
-fn length_meant(text: &str, older: &[Turn<'_>]) -> Option<Duration> {
+fn length_meant(text: &str, older: &[SaidTurn]) -> Option<Duration> {
     let text = text.to_lowercase();
     let text = text.trim_end_matches(|c: char| !c.is_alphanumeric());
     let meant = ends_with_any(text, &[fr::MEANT_SUFFIXES, en::MEANT_SUFFIXES])
@@ -494,51 +438,7 @@ fn length_meant(text: &str, older: &[Turn<'_>]) -> Option<Duration> {
     let [given, before @ ..] = older else {
         return None;
     };
-    said_length::answered_length(given.said).filter(|_| meant && open_request(before).is_some())
-}
-
-/// How the reminders say that a change was made (`Reminder updated: was …`).
-const UPDATED: &str = "Reminder updated";
-
-/// Whether `call` adds or takes off what a call of this turn already did, for
-/// the same reminder: done twice, it would count twice. `run` are the calls of
-/// the same answer.
-pub(super) fn is_repeated(
-    call: &ToolCall,
-    run: &[(String, ToolCall)],
-    messages: &[ChatMessage],
-) -> bool {
-    let change = |arguments: &Value| {
-        let shift = said_length::shift(text_of(arguments, TIME_SAID)?)?;
-        Some((text_of(arguments, "id")?.to_owned(), shift))
-    };
-    let Some(wanted) = change(&call.arguments).filter(|_| call.tool == REMINDER_UPDATE) else {
-        return false;
-    };
-    let turn = messages
-        .iter()
-        .rev()
-        .take_while(|message| !matches!(message, ChatMessage::User(_)));
-    let changed = |id: &str| {
-        turn.clone().any(|message| {
-            matches!(message, ChatMessage::Tool { call_id, text }
-                if call_id == id && text.contains(UPDATED))
-        })
-    };
-    let earlier = turn
-        .clone()
-        .filter_map(|message| match message {
-            ChatMessage::Assistant { tool_calls, .. } => Some(tool_calls),
-            _ => None,
-        })
-        .flatten()
-        .filter(|earlier| changed(&earlier.id))
-        .filter_map(|earlier| serde_json::from_str(&earlier.arguments).ok())
-        .any(|arguments: Value| change(&arguments).as_ref() == Some(&wanted));
-    earlier
-        || run.iter().any(|(_, other)| {
-            other.tool == REMINDER_UPDATE && change(&other.arguments).as_ref() == Some(&wanted)
-        })
+    said_length::answered_length(&given.said).filter(|_| meant && open_request(before).is_some())
 }
 
 #[cfg(test)]

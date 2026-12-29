@@ -2,6 +2,16 @@
 
 use super::words::split;
 
+mod en;
+mod fr;
+
+/// A day the request must name too.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Day {
+    Tomorrow,
+    AfterTomorrow,
+}
+
 /// Words that name a day, a weekday, a month or a multi-day period, in French
 /// and English. « aujourd » comes from « aujourd'hui » once split on `'`;
 /// « week » also covers « week-end » once split on `-`; « an » is left out so
@@ -175,6 +185,40 @@ fn but_today(text: &str) -> Vec<&str> {
         }
     }
     others
+}
+
+/// Whether `text` names `day`. A punctuation mark ends an expression:
+/// « après, demain » is tomorrow.
+pub(crate) fn names(text: &str, day: Day) -> bool {
+    text.to_lowercase()
+        .split([',', '.', ';', ':', '!', '?', '…', '\n'])
+        .any(|clause| {
+            let mut before = ["", ""];
+            clause
+                .split(|c: char| !c.is_alphanumeric())
+                .filter(|word| !word.is_empty())
+                .any(|word| {
+                    let found = day_of(before, word);
+                    before = [before[1], word];
+                    found == Some(day)
+                })
+        })
+}
+
+/// The day `word` names after the two words `before` it. The words of both
+/// languages combine: « après tomorrow » is the day after.
+fn day_of(before: [&str; 2], word: &str) -> Option<Day> {
+    if fr::DAY_AFTER_TOMORROW.contains(&word) || en::DAY_AFTER_TOMORROW.contains(&word) {
+        return Some(Day::AfterTomorrow);
+    }
+    if !fr::NEXT_DAY.contains(&word) && !en::NEXT_DAY.contains(&word) {
+        return None;
+    }
+    if fr::puts_off_a_day(before) || en::puts_off_a_day(before) {
+        Some(Day::AfterTomorrow)
+    } else {
+        Some(Day::Tomorrow)
+    }
 }
 
 #[cfg(test)]

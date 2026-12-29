@@ -17,14 +17,14 @@
 //!
 //! The weekday they name is checked against the date of a one-time reminder.
 
-mod day;
+pub(crate) mod day;
 mod delay;
 mod next_time;
 mod refusal;
 pub(crate) mod weekday;
 mod words;
 
-use jarvis_protocol::said_length::{self, Change, SaidLength, Shift, Unit};
+use crate::said_length::{self, Change, SaidLength, Shift, Unit};
 use jiff::ToSpan as _;
 use jiff::ZonedDateTime;
 use jiff::civil::DateTime;
@@ -71,6 +71,11 @@ impl SaidTime {
     /// Whether the user gave no time words.
     pub(crate) fn is_empty(&self) -> bool {
         self.0.trim().is_empty()
+    }
+
+    /// The time they add or take off, when they say it for sure.
+    pub(crate) fn shift(&self) -> Option<Shift> {
+        said_length::shift(&self.0)
     }
 
     /// Whether the words carry no time of day and no delay in minutes or hours:

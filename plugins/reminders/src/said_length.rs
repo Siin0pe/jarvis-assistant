@@ -1,9 +1,8 @@
 //! A length of time as a user says it: « dans dix minutes », « une petite
 //! heure et demie », « 1,5 heure », "half an hour".
 //!
-//! The core compares the lengths of a request with the ones a model wrote,
-//! and the reminders count them from now (JAR-526): one reader for both, so a
-//! phrase is never a length for one and nothing for the other.
+//! The reminders count it from now, and compare the lengths the user said with
+//! those a model wrote (JAR-526).
 //!
 //! No crate reads French lengths whole: `duckling` 0.4 gives five hours for
 //! « 1,5 heure » and one for « une heure et demie ». `text2num` reads the
@@ -30,17 +29,17 @@ mod unit;
 mod vocabulary;
 mod words;
 
-pub use answer::{
+pub(crate) use answer::{
     answered_length, corrected_length, lacks_a_length, mentions, mentions_none, names_one,
     says_only_a_length, takes_time_off,
 };
-pub use change::{Change, change, is_tied};
-pub use read::{SaidLength, is_bare_number, names_a_timer, read, says_from_now};
-pub use replace::{is_the_new_length, new_length};
-pub use scan::{gives, is_unread, lasts_as_long};
-pub use shift::{Shift, in_words, shift, whole_length};
-pub use unit::Unit;
-pub use vocabulary::{DAY_PARTS, FROM_NOW, TIMERS};
+pub(crate) use change::{Change, change, is_tied};
+pub(crate) use read::{SaidLength, is_bare_number, names_a_timer, read, says_from_now};
+pub(crate) use replace::{is_the_new_length, new_length};
+pub(crate) use scan::{gives, is_unread, lasts_as_long};
+pub(crate) use shift::{Shift, in_words, shift, whole_length};
+pub(crate) use unit::Unit;
+pub(crate) use vocabulary::{DAY_PARTS, FROM_NOW, TIMERS};
 
 #[cfg(test)]
 mod tests;

@@ -35,7 +35,7 @@ async fn with_garage(dir: &tempfile::TempDir) -> (RemindersServer, String) {
 async fn update(server: &RemindersServer, id: &str, mut fields: Value) -> (bool, String) {
     fields["id"] = json!(id);
     let response = server
-        .update(arguments(&fields), &CancellationToken::new())
+        .update(arguments(&fields), None, &CancellationToken::new())
         .await;
     response_text(&response.expect("a tool result"))
 }

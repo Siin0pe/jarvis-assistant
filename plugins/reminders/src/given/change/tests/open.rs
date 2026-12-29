@@ -4,8 +4,8 @@
 use jarvis_protocol::ToolCall;
 use serde_json::json;
 
-use super::super::{Moved, REMINDER_CREATE, moved};
-use super::{dialogue, dictated, update};
+use super::super::Moved;
+use super::{REMINDER_CREATE, dialogue, dictated, moved, update};
 
 /// Jarvis says « C'est fait » and nothing ran, asks again, or does not
 /// understand: the request is open until a change ran.

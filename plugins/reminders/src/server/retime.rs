@@ -2,7 +2,7 @@
 //! or taken off moves the end it has, a timer's new length is counted from now,
 //! and any other change of a reminder takes the model's date.
 
-use jarvis_protocol::said_length::Shift;
+use crate::said_length::Shift;
 use jiff::ZonedDateTime;
 use jiff::civil::DateTime;
 

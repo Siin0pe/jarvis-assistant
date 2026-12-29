@@ -25,6 +25,13 @@ pub enum RemindersError {
          date in \"at\" and leave timeSaid empty. If they gave no number, ask them how much."
     )]
     Relative,
+    /// The same time added or taken off the same reminder twice for one
+    /// request: it would count twice.
+    #[error(
+        "nothing was changed: you already made this same change in this turn, and its result is \
+         above. Do not add the time again: answer the user from that result."
+    )]
+    AlreadyAdded,
     /// Time added to a reminder that repeats: it may be for the next time or
     /// for all of them.
     #[error(

@@ -195,14 +195,14 @@ function reminderRefused(args) {
   const noUnit = typeof args.timeSaid === "string" && /^(?:(?:dans|pendant|in|un minuteur de) )?(?:dix|\d+)$/i.test(args.timeSaid.trim());
   return missingDay || missingTime || noUnit;
 }
-// Mirrors `crates/jarvis-core/src/agent/given/day.rs`, without the questions
+// Mirrors the day check of `plugins/reminders/src/given.rs`, without the questions
 // of Jarvis, which no scenario of `reminders.create` holds: `daySaid` says the
 // next day and the request does not.
 const namesNextDay = (text) =>
   text.toLowerCase().split(/[^\p{L}\p{N}]+/u).some((w) => ["demain", "lendemain", "demin", "tomorrow", "tmrw"].includes(w));
 const dayMadeUp = (args, scenario) =>
   typeof args?.daySaid === "string" && namesNextDay(args.daySaid) && !namesNextDay(scenario.request);
-// Mirrors `crates/jarvis-core/src/agent/given/unit.rs` for the timers below: a
+// Mirrors `plugins/reminders/src/given/delay.rs` for the timers below: a
 // unit in `timeSaid` that the request does not say.
 const UNITS = [/heures?|hours?|\dh/i, /min(?:ute)?s?(?![\p{L}])|\dmn/iu, /sec(?:onde?)?s?(?![\p{L}])/iu];
 const unitMadeUp = (args, scenario) => {

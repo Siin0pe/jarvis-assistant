@@ -3,12 +3,12 @@
 use super::unit::Unit;
 
 /// Words that say a length counts from now, before it: « dans », « d'ici ».
-pub const FROM_NOW: &[&str] = &[
+pub(crate) const FROM_NOW: &[&str] = &[
     "dans", "dan", "ds", "in", "ici", "within", "pendant", "sous",
 ];
 
 /// What follows « dans » or « in » when it says a part of the day.
-pub const DAY_PARTS: &[&str] = &[
+pub(crate) const DAY_PARTS: &[&str] = &[
     "la", "le", "les", "l", "the", "mon", "ma", "mes", "ton", "ta", "tes", "son", "sa", "ses",
     "notre", "nos", "votre", "vos", "leur", "leurs", "ce", "cet", "cette", "ces", "my", "your",
     "his", "her", "our", "their", "this", "that",
@@ -41,7 +41,7 @@ pub(super) const NOW_TAILS: &[&[&str]] = &[
 ];
 
 /// The names of a timer.
-pub const TIMERS: &[&str] = &[
+pub(crate) const TIMERS: &[&str] = &[
     "minuteur",
     "minuterie",
     "chrono",

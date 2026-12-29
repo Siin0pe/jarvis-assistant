@@ -9,8 +9,8 @@ use std::time::Duration;
 
 use futures::future::try_join_all;
 use jarvis_protocol::{
-    ChatMessage, Decision, EngineEvent, ToolCall, ToolCallId, ToolContent, ToolOutcome, ToolResult,
-    Turn,
+    ChatMessage, Decision, EngineEvent, SaidTurn, ToolCall, ToolCallId, ToolContent, ToolOutcome,
+    ToolResult, Turn,
 };
 use tokio::sync::mpsc;
 use tokio::time::Instant;
@@ -19,10 +19,11 @@ use tokio_util::sync::CancellationToken;
 use super::super::calls::{USER_REFUSED, refused_result, result_text};
 use super::super::given;
 use super::super::ports::{PlanFacts, PlanGate, Reviewed, Verdict};
+use super::super::said;
 use super::super::tool_ids;
 use super::deferred::Deferred;
 use super::exact::PlanWords;
-use super::execute::execute;
+use super::execute::{Heard, execute};
 use super::long_file::Reading;
 use super::mail::MailWork;
 use super::parts::Parts;
@@ -70,12 +71,15 @@ struct RunCtx<'a> {
     named: &'a HashMap<ToolCallId, String>,
     /// The plugin that « plugins.enable » turns on, by call.
     plugins_off: &'a HashMap<ToolCallId, String>,
+    /// What the user said, for the reminders (ADR-0182).
+    said: &'a [SaidTurn],
 }
 
 /// What became of a plan's calls: the most that one of them reached.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub(super) enum PlanEnd {
-    /// It held none: each waits for its tool to load.
+    /// It held none, each waiting for its tool to load, or their server ran
+    /// nothing of them.
     Empty,
     /// None ran: a rule refused them all.
     Refused,
@@ -133,6 +137,13 @@ pub(super) struct PlanOutcome {
 }
 
 impl PlanOutcome {
+    /// Whether an answer with calls left to run or, `loading`, to load backs a
+    /// claim of an action: one its server ran nothing of does not, as one
+    /// refused before the plan (ADR-0182).
+    pub(super) fn backs_claim(&self, loading: bool) -> bool {
+        loading || self.end != PlanEnd::Empty
+    }
+
     /// The outcome of a plan that holds no call.
     fn empty() -> Self {
         Self {
@@ -274,7 +285,7 @@ struct PlanState<'a> {
 impl<'a> PlanState<'a> {
     fn new(seen: &'a mut Seen, reading: Option<&'a mut Reading>) -> Self {
         Self {
-            end: PlanEnd::Refused,
+            end: PlanEnd::Empty,
             ran: Calls::NoneRan,
             quiet: None,
             tools_joined: false,
@@ -295,8 +306,11 @@ impl<'a> PlanState<'a> {
         &mut self,
         ctx: RunCtx<'_>,
         ran_call: AllowedCall,
-        mut result: ToolResult,
-        mut duration: Duration,
+        Ran {
+            mut result,
+            mut duration,
+            unrun,
+        }: Ran,
     ) -> Result<(), Stop> {
         let AllowedCall { model_id, call } = ran_call;
         if let Some(reading) = &mut self.reading {
@@ -307,7 +321,10 @@ impl<'a> PlanState<'a> {
             duration += started.elapsed();
         }
         self.quiet = stronger(self.quiet, quiet_tool::quiet(&call));
-        self.end = self.end.max(PlanEnd::Failed);
+        // One its server ran nothing of leaves the plan as if it held it not.
+        if !unrun {
+            self.end = self.end.max(PlanEnd::Failed);
+        }
         if result.outcome == ToolOutcome::Done {
             self.end = PlanEnd::Ran;
             self.tools_joined |= plugins_tool::is_enable(&call)
@@ -332,6 +349,7 @@ impl<'a> PlanState<'a> {
             call,
             reason,
         } = refused;
+        self.end = self.end.max(PlanEnd::Refused);
         let reason = match &reason {
             Refusal::Rule(reason) => reason.as_str(),
             Refusal::User => {
@@ -420,22 +438,39 @@ async fn announce_start(ctx: RunCtx<'_>, call: &ToolCall) -> Result<(), Stop> {
     Ok(())
 }
 
-/// Runs one allowed call in the turn's task and measures how long it took.
-async fn run_call(ctx: RunCtx<'_>, call: &ToolCall) -> Result<(ToolResult, Duration), Stop> {
+/// What came of one allowed call: its result, how long it took, and whether
+/// its server ran nothing of it.
+struct Ran {
+    result: ToolResult,
+    duration: Duration,
+    unrun: bool,
+}
+
+/// Runs one allowed call in the turn's task.
+async fn run_call(ctx: RunCtx<'_>, call: &ToolCall) -> Result<Ran, Stop> {
     // Timed here, where the tool runs: the events reach the bus when the
     // orchestrator reads them, a call and its result possibly together.
     let started = Instant::now();
+    let mut heard = Heard {
+        said: ctx.said,
+        unrun: false,
+    };
     let result = execute(
         ctx.parts,
         ctx.deferred,
         ctx.turn,
         call,
+        &mut heard,
         ctx.cancel,
         ctx.events,
     )
     .await
     .ok_or(Stop::Interrupted)?;
-    Ok((result, started.elapsed()))
+    Ok(Ran {
+        result,
+        duration: started.elapsed(),
+        unrun: heard.unrun,
+    })
 }
 
 /// Records that `call` never ran, for `reason`: kept in the turn, so the
@@ -540,7 +575,8 @@ pub(super) async fn run_plan(
     messages: &mut Vec<ChatMessage>,
     seen: &mut Seen,
 ) -> Result<PlanOutcome, Stop> {
-    let (outcome, answers) = run_calls(parts, within, calls, cancel, events, seen).await?;
+    let said = said::for_calls(&calls, messages);
+    let (outcome, answers) = run_calls(parts, within, &said, calls, cancel, events, seen).await?;
     push_answers(messages, answers);
     Ok(outcome)
 }
@@ -560,6 +596,7 @@ pub(super) async fn run_calls(
         deferred,
         mut reading,
     }: Within<'_>,
+    said: &[SaidTurn],
     calls: Vec<(String, ToolCall)>,
     cancel: &CancellationToken,
     events: &mpsc::Sender<EngineEvent>,
@@ -604,6 +641,7 @@ pub(super) async fn run_calls(
         events,
         named: &named,
         plugins_off: &plugins_off,
+        said,
     };
     let mut state = PlanState::new(seen, reading);
     for step in partition(&*parts.gate, calls, reviewed) {
@@ -618,15 +656,15 @@ pub(super) async fn run_calls(
                 if cancel.is_cancelled() {
                     return Err(Stop::Interrupted);
                 }
-                for (read, (result, duration)) in reads.into_iter().zip(finished) {
-                    state.record_ran(ctx, read, result, duration).await?;
+                for (read, ran) in reads.into_iter().zip(finished) {
+                    state.record_ran(ctx, read, ran).await?;
                 }
             }
             PlanStep::Change(change) => {
-                state.changed = true;
                 if connections_tool::is_find(&change.call)
                     && !state.seen.untrusted_sources.is_empty()
                 {
+                    state.changed = true;
                     state
                         .record_refused(
                             ctx,
@@ -640,8 +678,9 @@ pub(super) async fn run_calls(
                     continue;
                 }
                 announce_start(ctx, &change.call).await?;
-                let (result, duration) = run_call(ctx, &change.call).await?;
-                state.record_ran(ctx, change, result, duration).await?;
+                let ran = run_call(ctx, &change.call).await?;
+                state.changed |= !ran.unrun;
+                state.record_ran(ctx, change, ran).await?;
             }
             PlanStep::Refused(refused) => {
                 state.record_refused(ctx, refused).await?;

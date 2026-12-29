@@ -1,7 +1,7 @@
 //! A reminder, how often it comes back, and when it next falls due, in the
 //! user's local time zone (`jiff`).
 
-use jarvis_protocol::said_length;
+use crate::said_length;
 use jiff::civil::{DateTime, Weekday};
 use jiff::tz::TimeZone;
 use serde::{Deserialize, Serialize};
