@@ -33,7 +33,7 @@ The spec gives no `k`, no length for an item, and no way to tell which requests 
 ## Amendment (JAR-463, 2026-12-29): spoken procedures per task
 
 - `MemoryKind::Procedure` (`"procedure"`) and optional `MemoryItem.task` keep a user-taught procedure per task name (`same_task` deduplication, replacing steps and `memory_search` in one `Immediate` transaction; migration 6 adds `task`).
-- Recall matches procedures whose task words all appear in the request (`task_words_match`, folded for case, accents and plural `s`/`x`) ahead of preferences and requests within `RECALL_K`. `memory.update` applies the 300-character / 400-byte limits to procedures as well, and allows two tasks to share the same steps. See [ADR-0183](ADR-0183-spoken-procedures-in-memory.md). `PROTOCOL_VERSION` goes to 86.
+- Recall matches procedures whose task words all appear in the request (`task_words_match`, folded for case, accents and plural `s`/`x`) ahead of preferences and requests within `RECALL_K`. `memory.update` applies the 300-character / 400-byte limits to procedures as well, and allows two tasks to share the same steps. See [ADR-0183](ADR-0183-spoken-procedures-in-memory.md). `PROTOCOL_VERSION` goes to 87.
 
 ## Values
 

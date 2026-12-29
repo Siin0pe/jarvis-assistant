@@ -23,7 +23,7 @@ Measurements from JAR-470 on Qwen3.5-9B (`Q4_K_M`) showed that a procedure liste
 ## Consequences
 
 - Teaching, updating, recalling, editing and clearing a procedure reuse the existing `MemoryStore` port, `Memory` locking/generation rules and settings screen.
-- `PROTOCOL_VERSION` goes to 86 (`MemoryKind::Procedure` and optional `MemoryItem.task`).
+- `PROTOCOL_VERSION` goes to 87 (`MemoryKind::Procedure` and optional `MemoryItem.task`).
 - Correcting a procedure by voice replaces its whole steps (the model restates the full steps); partial edits are also available in « Écoute et mémoire ».
 - Remembering working public API sources automatically (JAR-470) stays out of scope for its own ticket; files attached to a request, a pasted image among them (ADR-0126), are opened through untrusted file-reading tools before the model's first step, so they populate `untrusted_sources` and refuse procedures as well. Pasted text goes into the typed request and counts as the user's own words: the card, which shows the full steps, is its guard.
 
