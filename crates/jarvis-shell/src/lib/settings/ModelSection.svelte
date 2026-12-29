@@ -13,7 +13,7 @@
   import ModelProgress from "../screens/ModelProgress.svelte";
   import { stillMotion } from "../still";
   import type { HudState } from "../stores/hud";
-  import { texts } from "../texts";
+  import { type Sentence, texts } from "../texts";
   import Button from "../ui/Button.svelte";
   import ProgressBar from "../ui/ProgressBar.svelte";
   import RadioCard from "../ui/RadioCard.svelte";
@@ -30,7 +30,7 @@
   let listed = $state<Listed>({ kind: "loading" });
   /** The profile asked for and accepted, until the core says it runs. */
   let pending: ModelProfileId | null = $state(null);
-  let refusal: string | null = $state(null);
+  let refusal: Sentence | null = $state(null);
   /**
    * The active profile whose files we last saw downloading, paused or failed,
    * and the store's `modelRestarts` then: once they turn ready while the old
@@ -138,9 +138,9 @@
     try {
       outcome = await send({ type: "profile.select", profile });
     } catch {
-      return refuse(texts.model.refused.unreachable);
+      return refuse(() => texts.model.refused.unreachable);
     }
-    if (outcome.status === "rejected") return refuse(refusalText(outcome.error));
+    if (outcome.status === "rejected") return refuse(() => refusalText(outcome.error));
     restarting = false;
     pending = profile === active ? null : profile;
   }
@@ -169,7 +169,7 @@
     void select(profile);
   }
 
-  function refuse(text: string): void {
+  function refuse(text: Sentence): void {
     refusal = text;
     chosen = pending ?? active ?? undefined;
   }
@@ -251,7 +251,7 @@
   <div class="live" role="status">
     <p class="visually-hidden">{announcement}</p>
     {#if refusal !== null}
-      <p class="note problem">{refusal}</p>
+      <p class="note problem">{refusal()}</p>
     {/if}
     {#if status?.kind === "progress"}
       <p class="note">{status.text}</p>

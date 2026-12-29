@@ -11,7 +11,7 @@
   import type { CommandOutcome } from "../protocol/CommandOutcome";
   import type { JarvisFolder } from "../protocol/JarvisFolder";
   import type { PermissionSettings } from "../protocol/PermissionSettings";
-  import { texts } from "../texts";
+  import { type Sentence, texts } from "../texts";
   import Button from "../ui/Button.svelte";
   import PermissionFolders from "./PermissionFolders.svelte";
   import { accepted, refusalText, withForbidden, withoutForbidden } from "./permissions";
@@ -60,7 +60,7 @@
   /** A change is on its way to the core: the controls wait for its answer. */
   let busy = $state(false);
   /** The last change's outcome, read by a screen reader. */
-  let notice: { text: string; problem: boolean } | null = $state(null);
+  let notice: { text: Sentence; problem: boolean } | null = $state(null);
 
   /** Reads the core's settings; `false` when they could not be read. */
   async function load(): Promise<boolean> {
@@ -80,7 +80,7 @@
    * them, and the page shows them. On a conflict the core's newer settings
    * are read again.
    */
-  async function update(change: (current: PermissionSettings) => PermissionSettings, done: string): Promise<boolean> {
+  async function update(change: (current: PermissionSettings) => PermissionSettings, done: Sentence): Promise<boolean> {
     if (busy || loaded.kind !== "ready") return false;
     const { dataFolder } = loaded;
     const next = change(loaded.settings);
@@ -91,7 +91,7 @@
       try {
         outcome = await send({ type: "permission.update", settings: next });
       } catch {
-        return refuse(texts.permissions.refused.unreachable);
+        return refuse(() => texts.permissions.refused.unreachable);
       }
       if (outcome.status !== "rejected") {
         loaded = { kind: "ready", settings: accepted(next), dataFolder };
@@ -101,27 +101,27 @@
       // A conflict: the core's settings changed meanwhile. The controls
       // wait for them, and say so only once they are shown.
       if (outcome.error.code === "conflict" && (await load())) {
-        notice = { text: texts.permissions.refused.conflict, problem: true };
+        notice = { text: () => texts.permissions.refused.conflict, problem: true };
         return false;
       }
-      return refuse(refusalText(outcome.error));
+      return refuse(() => refusalText(outcome.error));
     } finally {
       busy = false;
     }
   }
 
   /** Leaves the page as the core has it, and says why nothing changed. */
-  function refuse(text: string): false {
+  function refuse(text: Sentence): false {
     notice = { text, problem: true };
     return false;
   }
 
   function forbid(folder: string): Promise<boolean> {
-    return update((s) => withForbidden(s, folder), texts.permissions.forbiddenAdded(folder));
+    return update((s) => withForbidden(s, folder), () => texts.permissions.forbiddenAdded(folder));
   }
 
   function allow(index: number, folder: string): Promise<boolean> {
-    return update((s) => withoutForbidden(s, index), texts.permissions.forbiddenRemoved(folder));
+    return update((s) => withoutForbidden(s, index), () => texts.permissions.forbiddenRemoved(folder));
   }
 
   void load();
@@ -180,7 +180,7 @@
     {/if}
     <div role="status">
       {#if notice !== null}
-        <p class="note" class:problem={notice.problem}>{notice.text}</p>
+        <p class="note" class:problem={notice.problem}>{notice.text()}</p>
       {/if}
     </div>
   </div>

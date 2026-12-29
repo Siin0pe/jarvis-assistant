@@ -4,6 +4,7 @@
 import type { Send } from "../bridge/send";
 import type { CommandOutcome } from "../protocol/CommandOutcome";
 import type { CoreSettings } from "../protocol/CoreSettings";
+import type { Sentence } from "../texts";
 import { newest } from "./revision";
 
 /** The settings a closed choice row may change. */
@@ -55,8 +56,13 @@ export class SettingChoice<Field extends string, Change> {
   busy = $state(false);
   /** Whether the settings could not be read. */
   failed = $state(false);
+  #problem: { field: Field; text: Sentence } | null = $state(null);
+
   /** Why the last change was not taken, and the row it was made on. */
-  problem: { field: Field; text: string } | null = $state(null);
+  get problem(): { field: Field; text: string } | null {
+    const problem = this.#problem;
+    return problem === null ? null : { field: problem.field, text: problem.text() };
+  }
 
   constructor(
     private readonly send: Send,
@@ -92,7 +98,7 @@ export class SettingChoice<Field extends string, Change> {
       while (this.#pending.length > 0) {
         const next = this.#pending.shift();
         if (next === undefined) break;
-        this.problem = null;
+        this.#problem = null;
         try {
           await this.#sendOne(next.field, next.change);
         } finally {
@@ -120,12 +126,12 @@ export class SettingChoice<Field extends string, Change> {
       this.accepted?.();
       await this.load();
     } else if (outcome === null) {
-      this.problem = { field, text: this.words.unreachable };
+      this.#problem = { field, text: () => this.words.unreachable };
     } else if (outcome.status === "rejected" && outcome.error.code === "conflict") {
-      this.problem = { field, text: this.words.conflict };
+      this.#problem = { field, text: () => this.words.conflict };
       await this.load();
     } else {
-      this.problem = { field, text: this.words.other };
+      this.#problem = { field, text: () => this.words.other };
     }
   }
 }

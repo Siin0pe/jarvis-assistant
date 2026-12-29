@@ -58,10 +58,6 @@ export class DisplayChoice {
     return this.#choice.problem;
   }
 
-  set problem(problem: { field: DisplayField; text: string } | null) {
-    this.#choice.problem = problem;
-  }
-
   /** Reads the settings; a failure is told only while none are known. */
   load(): Promise<void> {
     return this.#choice.load();

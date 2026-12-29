@@ -5,7 +5,7 @@
   // `aria-disabled` and the focus stays where it is, so a refusal is said
   // under the row without losing the keyboard place.
   import type { Send } from "../bridge/send";
-  import { texts } from "../texts";
+  import { type Sentence, texts } from "../texts";
   import Button from "../ui/Button.svelte";
   import { refusal } from "./answer/entry";
   import type { Suggestion } from "./suggestions";
@@ -19,7 +19,7 @@
   } = $props();
 
   let sending = $state(false);
-  let error: string | null = $state(null);
+  let error: Sentence | null = $state(null);
 
   async function submit(text: string): Promise<void> {
     if (sending || text.trim() === "") return;
@@ -27,9 +27,9 @@
     error = null;
     try {
       const outcome = await send({ type: "turn.submit", text, attachments: null });
-      error = refusal(outcome);
+      error = refusal(outcome) === null ? null : () => refusal(outcome) ?? "";
     } catch {
-      error = texts.entry.unreachable;
+      error = () => texts.entry.unreachable;
     } finally {
       sending = false;
     }
@@ -55,7 +55,7 @@
     </Button>
   {/each}
   {#if error !== null}
-    <p class="error" role="alert">{error}</p>
+    <p class="error" role="alert">{error()}</p>
   {/if}
 </div>
 

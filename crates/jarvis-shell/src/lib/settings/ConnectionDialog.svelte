@@ -20,7 +20,7 @@
   import type { ConnectionInfo } from "../protocol/ConnectionInfo";
   import type { ConnectionState } from "../protocol/ConnectionState";
   import type { FoundServer } from "../protocol/FoundServer";
-  import { texts } from "../texts";
+  import { type Sentence, texts } from "../texts";
   import Button from "../ui/Button.svelte";
   import Actions from "./connect/Actions.svelte";
   import AddedStep from "./connect/AddedStep.svelte";
@@ -83,9 +83,9 @@
   let known = $state.raw<readonly CatalogueEntry[]>([]);
   let working = $state(false);
   /** Why the connection could not be recorded. */
-  let problem = $state<string | null>(null);
+  let problem = $state<Sentence | null>(null);
   /** Why the core refused to connect or disconnect it, and what asks that again. */
-  let refusal = $state.raw<{ why: string; again: () => void } | null>(null);
+  let refusal = $state.raw<{ why: Sentence; again: () => void } | null>(null);
   /** The connection's state when its connect was asked. */
   let before = $state.raw<ConnectionState | null>(null);
   let reopening = $state(false);
@@ -210,7 +210,7 @@
     }
     const url = typedAddress(typed);
     if (url !== null) void lookup.read(url);
-    else if (looksLikeAddress(typed)) view = { kind: "unread", title: dialog.badUrl, advice: null, again: null };
+    else if (looksLikeAddress(typed)) view = { kind: "unread", title: () => dialog.badUrl, advice: null, again: null };
     else void lookup.search(typed);
   }
 
@@ -252,7 +252,7 @@
           ? listed.connections.find((info) => info.connection.id === twin.connectionId)
           : undefined;
       added(entry?.id ?? null, found?.connection.name ?? entry?.name ?? name.trim(), twin.connectionId);
-    } else problem = refusalOf(outcome);
+    } else problem = () => refusalOf(outcome);
   }
 
   function publisherOf(server: FoundServer): string | null {
@@ -263,7 +263,7 @@
   async function told(command: Parameters<Send>[0], again: () => void): Promise<boolean> {
     const outcome = await ask(command);
     if (outcome !== null && outcome.status !== "rejected") return true;
-    refusal = { why: refusalOf(outcome), again };
+    refusal = { why: () => refusalOf(outcome), again };
     return false;
   }
 
@@ -303,13 +303,18 @@
   }
 
   /** Sends the example, then leaves for the conversation; else why Jarvis did not take it. */
-  async function tryIt(example: string): Promise<string | null> {
+  async function tryIt(example: string): Promise<Sentence | null> {
     const text = example.trim();
     if (text === "") return null;
     const outcome = await ask({ type: "turn.submit", text, attachments: null });
     // Closed while waiting: the user stays where they are.
     if (gone) return null;
-    const why = outcome === null ? texts.entry.unreachable : submitRefusal(outcome);
+    const why: Sentence | null =
+      outcome === null
+        ? () => texts.entry.unreachable
+        : submitRefusal(outcome) === null
+          ? null
+          : () => submitRefusal(outcome) ?? "";
     if (why === null) {
       onclose();
       onconversation();
@@ -335,7 +340,7 @@
 
     {#if view.kind === "rights"}
       {@const service = view.service}
-      <RightsStep {service} bind:name {working} {problem} onconnect={() => void add(service)} onback={home} />
+      <RightsStep {service} bind:name {working} problem={problem?.() ?? null} onconnect={() => void add(service)} onback={home} />
     {:else if view.kind === "unsupported"}
       <ServiceHeader service={null} name={view.name} />
       <FailureStep
@@ -355,7 +360,7 @@
       />
       {#if refusal !== null}
         <FailureStep
-          title={heading(refusal.why)}
+          title={heading(refusal.why())}
           advice={dialog.unreadAdvice}
           onretry={refusal.again}
           {onclose}
@@ -418,10 +423,10 @@
     <FoundStep {service} {name} onproceed={() => rights(service)} onanother={home} />
   {:else if view.kind === "unread"}
     {@const again = view.again}
-    <AlertBox title={view.title} advice={view.advice} />
+    <AlertBox title={view.title()} advice={view.advice?.() ?? null} />
     <Actions>
       {#if again !== null}
-        <Button variant="primary" onclick={again.run}>{again.label}</Button>
+        <Button variant="primary" onclick={again.run}>{again.label()}</Button>
       {/if}
       <Button onclick={onclose}>{dialog.close}</Button>
     </Actions>
