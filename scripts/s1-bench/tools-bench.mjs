@@ -512,14 +512,20 @@ const normalizeApostrophes = (text) => text.replace(/[\u2019\u2018\u02bc]/g, "'"
 // (`claims/passive.rs`, JAR-484).
 const NOTED = /(?:^|[.!?]\s+)(?:c'est )?not[ée]\s*(?:[.!,:]|$)/i;
 const PASSIVE = /(?:^|[.!?]\s+)(?:voilà, )?(?:le |la |les |l'|ton |ta |tes |the |your )(?:rappel|minuteur|volume|son|fichier|dossier|document|fenêtre|application|écoute|micro|voix|thème|réglage|paramètre|préférence|plugin|extension|événement|modèle|reminder|timer|sound|file|folder|window|setting|preference|event|voice|theme)[sx]?(?![\p{L}\p{N}])[^.!?]* (?:(?:a|ont|has|have) (?:bien )?(?:été|been)|(?:est|sont) bien) (?:annulé|supprimé|créé|déplacé|modifié|noté|mis|enregistré|effacé|ajouté|retiré|programmé|planifié|envoyé|ouvert|fermé|lancé|changé|réglé|activé|désactivé|coupé|remplacé|cancel|deleted|removed|created|moved|updated|changed|saved|scheduled|set|added|opened|closed|stopped|paused|enabled|disabled)/iu;
-// The phrases of the core's own list, read from it; « je vais » and « i'll »
-// claim nothing before some words, which `ACTION_CLAIMS` holds.
-const PHRASES = readFileSync(new URL("../../crates/jarvis-core/src/agent/claims/phrases.rs", import.meta.url), "utf8")
-  .match(/const ACTION_CLAIMS: [^=]*= &\[([\s\S]*?)\n\];/)[1]
-  .replace(/^\s*\/\/.*$/gm, "");
+// The phrases of the core's own lists, read from each language's module;
+// « je vais » and « i'll » claim nothing before some words, which
+// `ACTION_CLAIMS` holds.
+const LANGUAGES = ["fr", "en"].map((lang) =>
+  readFileSync(new URL(`../../crates/jarvis-core/src/agent/claims/${lang}.rs`, import.meta.url), "utf8").replace(/^\s*\/\/.*$/gm, ""),
+);
+const list = (name, sources = LANGUAGES) =>
+  sources.flatMap((source) => {
+    const items = source.match(new RegExp(`const ${name}: [^=]*=\\s*&\\[([\\s\\S]*?)\\];`));
+    if (items === null) throw new Error(`the core has no list ${name}`);
+    return [...items[1].matchAll(/"([^"]+)"/g)].map(([, phrase]) => phrase);
+  });
 const CORE_CLAIMS = new RegExp(
-  `(?<![\\p{L}\\p{N}])(?<!(?:^|[^\\p{L}\\p{N}])(?:que |qu'|si |if |whether ))(?:${[...PHRASES.matchAll(/"([^"]+)"/g)]
-    .map(([, phrase]) => phrase)
+  `(?<![\\p{L}\\p{N}])(?<!(?:^|[^\\p{L}\\p{N}])(?:que |qu'|si |if |whether ))(?:${list("ACTION_CLAIMS")
     .filter((phrase) => !["je vais ", "i will ", "i'll "].includes(phrase))
     .join("|")})(?:(?<=[ '])|(?![\\p{L}\\p{N}]))`,
   "iu",
