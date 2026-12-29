@@ -132,9 +132,10 @@
       if (outcome.status === "plugins") listed = { kind: "ready", plugins: outcome.plugins };
       // `unavailable`: no service of this core handles `plugin.list`.
       else if (outcome.status === "rejected" && outcome.error.code === "unavailable") listed = { kind: "missing" };
-      else if (!refresh || listed.kind !== "ready") listed = { kind: "failed" };
+      // Also on a refresh: the list read before holds states the lost events replaced.
+      else listed = { kind: "failed" };
     } catch {
-      if (gen === pluginsGen && (!refresh || listed.kind !== "ready")) listed = { kind: "failed" };
+      if (gen === pluginsGen) listed = { kind: "failed" };
     }
   }
 

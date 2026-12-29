@@ -1028,4 +1028,26 @@ describe("the suggestions at rest", () => {
     expect(root.querySelector('[data-plugin="jarvis.reminders"]')).toBeNull();
     expect(buttonNames(root)).not.toContain("Cherche dans mes e-mails");
   });
+
+  it("keeps the lists shown when the re-read after lost events fails", async () => {
+    const store = restStore("fr");
+    let reachable = true;
+    const send: Send = async (command) => {
+      if (command.type === "permission.settings") return PERMISSIONS;
+      if (command.type === "plugin.list" || command.type === "connection.list") {
+        if (!reachable) throw new Error("no core");
+        return command.type === "plugin.list" ? PLUGINS : CONNECTIONS;
+      }
+      return noPlugins();
+    };
+    const root = render(Fullscreen, { nav: navigator(), store, send });
+    await vi.waitFor(() => expect(root.querySelector('[data-plugin="jarvis.reminders"]')).not.toBeNull());
+
+    reachable = false;
+    store.reload({ ...startSnapshot(), missed: 3, seq: 20, tsMs: 2_000 });
+    flushSync();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    flushSync();
+    expect(root.querySelector('[data-plugin="jarvis.reminders"]')).not.toBeNull();
+  });
 });

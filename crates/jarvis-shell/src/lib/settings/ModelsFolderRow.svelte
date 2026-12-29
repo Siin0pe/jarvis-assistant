@@ -80,6 +80,8 @@ $effect(() => {
   const event = hud.modelsFolder;
   if (event === null || event === seen) return;
   seen = event;
+  // A check still on its way answers with an older state than this event.
+  checkGen += 1;
   shown = event;
   loading = false;
   readFailed = false;
@@ -119,7 +121,9 @@ async function check(folder: string | null, refresh = false): Promise<void> {
     if (outcome.status === "models_folder") {
       shown = outcome.check.state;
       readFailed = false;
-      plan = null;
+      // A refresh keeps the space line of the move still under way.
+      const { moving } = outcome.check.state;
+      if (!refresh || moving.phase !== "moving" || moving.destination !== plan?.folder) plan = null;
     } else if (outcome.status === "rejected") {
       if (!refresh || shown === null) problem = refusalText(outcome.error);
       if (shown === null) readFailed = true;

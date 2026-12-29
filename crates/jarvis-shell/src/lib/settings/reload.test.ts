@@ -12,6 +12,7 @@ import type { ConnectionInfo } from "../protocol/ConnectionInfo";
 import type { Feed } from "../protocol/Feed";
 import type { ModelsFolderState } from "../protocol/ModelsFolderState";
 import type { PluginInfo } from "../protocol/PluginInfo";
+import { volumeText } from "../screens/volume";
 import { HudStore } from "../stores/hud.svelte";
 import type { Snapshot } from "../stores/source";
 import { texts } from "../texts";
@@ -171,6 +172,31 @@ describe("FunctionsSection after lost events", () => {
   });
 });
 
+describe("FunctionsSection when the re-read fails", () => {
+  it("says so instead of showing the states read before the lag", async () => {
+    const store = new HudStore({ now: () => 0 });
+    let reachable = true;
+    const send: Send = async (command: Command): Promise<CommandOutcome> => {
+      if (command.type === "plugin.list") {
+        if (!reachable) throw new Error("no core");
+        return { status: "plugins", plugins: [plugin("jarvis.files", "Fichiers", { status: "running" })] };
+      }
+      if (command.type === "connection.list") return { status: "connections", connections: [] };
+      if (command.type === "permission.settings") return PERMISSIONS;
+      return { status: "rejected", error: { code: "unavailable", command: command.type } };
+    };
+    const root = render(FunctionsSection, { hud: store.state, send, nav: { open: () => {} } });
+    await settle();
+
+    reachable = false;
+    store.reload(snapshot(5, 20, 2_000));
+    flushSync();
+    await settle();
+    expect(root.textContent).toContain(texts.functions.loadFailed);
+    expect(root.querySelectorAll(".item").length).toBe(0);
+  });
+});
+
 describe("ConnectionDialog after lost events", () => {
   beforeEach(() => {
     vi.spyOn(HTMLDialogElement.prototype, "showModal").mockImplementation(function (this: HTMLDialogElement) {
@@ -250,6 +276,77 @@ describe("ModelsFolderRow after lost events", () => {
   const checkOutcome = (state: ModelsFolderState): CommandOutcome => ({
     status: "models_folder",
     check: { state, destination: null },
+  });
+
+  const moving = (doneBytes: number) =>
+    folder("/data/Jarvis/models", {
+      phase: "moving",
+      destination: "/new/Jarvis/models",
+      doneBytes,
+      totalBytes: 1_500_000_000,
+    });
+
+  const moveEvent = (state: ModelsFolderState) => ({
+    seq: 40,
+    tsMs: 4_000,
+    turnId: null,
+    event: { type: "modelsFolder.state" as const, state },
+  });
+
+  it("keeps a newer event over the answer of a check still on its way", async () => {
+    const store = new HudStore({ now: () => 0 });
+    let resolveCheck: (outcome: CommandOutcome) => void = () => {};
+    const queue: Array<() => Promise<CommandOutcome>> = [
+      async () => checkOutcome(folder("/data/Jarvis/models")),
+      () => new Promise<CommandOutcome>((resolve) => (resolveCheck = resolve)),
+    ];
+    const send: Send = async () => (queue.shift() ?? (async () => ({ status: "accepted" as const })))();
+    const root = render(ModelsFolderRow, { hud: store.state, send });
+    await settle();
+
+    store.reload(snapshot(5, 20, 2_000));
+    flushSync();
+    store.receive(moveEvent(folder("/new/Jarvis/models")));
+    flushSync();
+    resolveCheck(checkOutcome(moving(500_000_000)));
+    await settle();
+    expect(root.textContent).toContain("/new/Jarvis/models");
+    expect(root.textContent).not.toContain(texts.modelsFolder.moving("/new/Jarvis/models"));
+  });
+
+  it("keeps the space line of a move still under way when it re-reads", async () => {
+    const store = new HudStore({ now: () => 0 });
+    const destination = {
+      folder: "/new/Jarvis/models",
+      neededBytes: 1_500_000_000,
+      freeBytes: 500_000_000_000,
+      failure: null,
+    };
+    let checks = 0;
+    const send: Send = async (command: Command): Promise<CommandOutcome> => {
+      if (command.type !== "modelsFolder.check") return { status: "accepted" };
+      checks += 1;
+      if (checks === 1) return checkOutcome(folder("/data/Jarvis/models"));
+      if (checks === 2) {
+        return { status: "models_folder", check: { state: folder("/data/Jarvis/models"), destination } };
+      }
+      return checkOutcome(moving(900_000_000));
+    };
+    const root = render(ModelsFolderRow, { hud: store.state, send, pick: async () => destination.folder });
+    await settle();
+    button(root, texts.modelsFolder.move).click();
+    await settle();
+    const line = texts.modelsFolder.places(volumeText(destination.neededBytes), volumeText(destination.freeBytes));
+    store.receive(moveEvent(moving(500_000_000)));
+    flushSync();
+    const before = root.textContent;
+
+    store.reload(snapshot(5, 50, 5_000));
+    flushSync();
+    await settle();
+    expect(checks).toBe(3);
+    expect(before).toContain(line);
+    expect(root.textContent).toContain(line);
   });
 
   it("re-reads without flashing loading and ignores stale answers after lost events", async () => {

@@ -182,7 +182,8 @@
     const gen = ++pluginsGen;
     void loadPlugins(send ?? coreSend).then((plugins) => {
       if (closed || gen !== pluginsGen) return;
-      listed = plugins;
+      // A read that fails keeps the list shown, and the windows it holds open.
+      listed = plugins ?? listed;
       loading = false;
     });
   }
@@ -192,9 +193,9 @@
     try {
       const outcome = await (send ?? coreSend)({ type: "connection.list" });
       if (closed || gen !== connectionsGen) return;
-      listedConnections = outcome.status === "connections" ? outcome.connections : [];
+      listedConnections = outcome.status === "connections" ? outcome.connections : (listedConnections ?? []);
     } catch {
-      if (!closed && gen === connectionsGen) listedConnections = [];
+      if (!closed && gen === connectionsGen) listedConnections ??= [];
     }
   }
 
