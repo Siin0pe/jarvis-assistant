@@ -6,7 +6,7 @@
 //! depends on only beside its reason. The gate keeps `ToolRules` alone, so
 //! no decision can meet a combination the manifest's check refuses.
 
-use super::access::ToolAccess;
+use super::access::{MailUse, ToolAccess};
 use super::manifest::ToolPolicy;
 use super::manifest_error::ManifestError;
 use crate::tool::{Localized, ToolLabel};
