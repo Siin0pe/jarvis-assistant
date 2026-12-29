@@ -41,6 +41,8 @@ let busy = $state(false);
 let seen: ModelsFolderState | null = null;
 let checkGen = 0;
 let seenReload = untrack(() => hud.reloaded);
+/** The event already stored at mount, which the first check is newer than. */
+const stored = untrack(() => hud.modelsFolder);
 
 const info = $derived(shown?.folder ?? null);
 const moving = $derived.by(() => {
@@ -81,7 +83,7 @@ $effect(() => {
   if (event === null || event === seen) return;
   seen = event;
   // A check still on its way answers with an older state than this event.
-  checkGen += 1;
+  if (event !== stored) checkGen += 1;
   shown = event;
   loading = false;
   readFailed = false;

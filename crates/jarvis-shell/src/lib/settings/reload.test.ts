@@ -293,6 +293,16 @@ describe("ModelsFolderRow after lost events", () => {
     event: { type: "modelsFolder.state" as const, state },
   });
 
+  it("lets the first check replace the event stored before the row opened", async () => {
+    const store = new HudStore({ now: () => 0 });
+    store.receive(moveEvent(folder("/old/Jarvis/models")));
+    const send: Send = async () => checkOutcome(folder("/data/Jarvis/models"));
+    const root = render(ModelsFolderRow, { hud: store.state, send });
+    await settle();
+    expect(root.textContent).toContain("/data/Jarvis/models");
+    expect(root.textContent).not.toContain("/old/Jarvis/models");
+  });
+
   it("keeps a newer event over the answer of a check still on its way", async () => {
     const store = new HudStore({ now: () => 0 });
     let resolveCheck: (outcome: CommandOutcome) => void = () => {};
