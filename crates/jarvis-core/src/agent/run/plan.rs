@@ -75,7 +75,7 @@ struct RunCtx<'a> {
     /// The plugin that « plugins.enable » turns on, by call.
     plugins_off: &'a HashMap<ToolCallId, String>,
     /// What the user said, for tools declaring `hearsRequest` (ADR-0182,
-    /// ADR-0184).
+    /// ADR-0191).
     said: &'a [SaidTurn],
 }
 

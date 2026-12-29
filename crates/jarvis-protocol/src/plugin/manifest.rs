@@ -273,7 +273,7 @@ pub struct ToolPolicy {
     pub live_data: bool,
     /// `true` when the tool receives what the user said in the conversation
     /// (`_meta["jarvis/said"]`) and may mark a refused call as unrun
-    /// (`_meta["jarvis/unrun"]`, ADR-0182, ADR-0184). Reserved to the
+    /// (`_meta["jarvis/unrun"]`, ADR-0182, ADR-0191). Reserved to the
     /// built-in plugins allowed to read the user's words; refused on any
     /// other plugin's manifest.
     #[serde(default)]

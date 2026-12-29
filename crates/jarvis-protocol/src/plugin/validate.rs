@@ -307,7 +307,7 @@ impl PluginManifest {
 
 /// Built-in plugins allowed to declare `hearsRequest` on their tools: they
 /// receive what the user said in `_meta["jarvis/said"]` and may mark a
-/// refused call unrun (ADR-0182, ADR-0184).
+/// refused call unrun (ADR-0182, ADR-0191).
 const HEARS_REQUEST_PLUGINS: &[&str] = &["jarvis.reminders"];
 
 /// The servers, the tools' policies and the skills folder.

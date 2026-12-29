@@ -24,7 +24,7 @@ use crate::ui_show::{self, UI_SHOW};
 pub(crate) const TOOL_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// What goes to and comes from a tool that hears the request beside one call
-/// (ADR-0182, ADR-0184).
+/// (ADR-0182, ADR-0191).
 pub(super) struct Heard<'a> {
     /// What the user said.
     pub(super) said: &'a [SaidTurn],
@@ -125,7 +125,7 @@ pub(super) async fn execute(
             };
         }
         // The user's words go only to a tool declaring `hearsRequest`
-        // (ADR-0182, ADR-0184).
+        // (ADR-0182, ADR-0191).
         let hears_request = parts.gate.hears(&call.plugin_id, &call.tool);
         let said = if hears_request { heard.said } else { &[] };
         let answered = parts

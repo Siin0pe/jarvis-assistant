@@ -1,5 +1,5 @@
 //! What the user said in the conversation, sent only to tools whose manifest
-//! declares `hearsRequest` (ADR-0182, ADR-0184).
+//! declares `hearsRequest` (ADR-0182, ADR-0191).
 
 use jarvis_protocol::{ChatMessage, RequestedToolCall, SaidTurn, ToolCall, ToolContent};
 
