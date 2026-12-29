@@ -229,7 +229,7 @@ async fn a_recognizer_loaded_after_the_start_cuts_the_voice_too() {
 #[tokio::test]
 async fn a_sentence_of_the_cut_turn_is_no_echo() {
     let parts = FakeParts {
-        heard: "attends",
+        heard: "stop",
         sentence: Duration::from_secs(10),
         ..FakeParts::new(Start::Works, Start::Works)
     };
@@ -250,7 +250,7 @@ async fn a_sentence_of_the_cut_turn_is_no_echo() {
     while !matches!(next(&mut events).await, VoiceEvent::Final { .. }) {}
 
     voice
-        .speak("Attends encore un peu.".to_owned(), turn.clone(), Lang::Fr)
+        .speak("Stop encore un peu.".to_owned(), turn.clone(), Lang::Fr)
         .await
         .unwrap();
     voice.end_turn(turn).await;
