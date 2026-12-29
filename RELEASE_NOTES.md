@@ -4,8 +4,32 @@ The notes of each release, newest first: the updater shows them in the app, and 
 
 ## 1.0.0-beta.2
 
-- Mail: a new "Chiffrement de l'envoi" setting chooses TLS or STARTTLS, so a server that asks for STARTTLS on another port than 587, such as 25 or 2525, can now send. Mail is never sent unencrypted. A port you had already entered is kept: if the SMTP port field shows 465 and you choose STARTTLS, empty it.
-- Mail: enter your IMAP and SMTP servers in "Fonctions". When the IMAP server is missing, Jarvis shows the servers Thunderbird's database finds for your address's domain; they are used only once you enter them. If you had set only your address and password, add the servers after the update. Some providers ask for an app password.
+- Jarvis now speaks English as well as French: choose the language on first launch or in "Settings", "General". The screens, cards, notices, tray menu and functions follow it at once, and a new installation starts in your system's language.
+- Attach up to 10 files, 4 of them images, to a typed request with "+", or paste text or an image. Jarvis reads them before answering. Images need a model that can see them, and a long text is still cut.
+- The full screen shows your words while you are still speaking.
+- A new "Music" function says what is playing and plays, pauses or skips in the player already open. It cannot search for a song or an artist.
+- After an action that changes something, a short line under the answer says what was done, refused or failed, and it stays in the history.
+- Ask to connect a service and Jarvis looks for its server, shows it on a card with a warning if it is not official, then goes on with your request.
+- Connected services ask you every time before a step that cannot be undone, even if you chose "Always". Their cards show everything that will be sent, and removing a connection forgets its permissions. Google Calendar, Gmail and Drive now offer a fixed list of tools.
+- Answer a card with "yes" or "no" even while Jarvis is still asking.
+- A hesitation no longer cuts your request: Jarvis waits longer, and joins what you say just after to what it already heard.
+- Jarvis now wakes only to its name set apart as a call. Near-misses such as "Travis", "Merci Jarvis", or a name run into the question without a pause may no longer wake it.
+- A misheard "minuteur" is no longer corrected, so you may need to say it again.
+- Jarvis no longer forces a look-up for prices, rates, weather or sums, and may answer from memory: ask it to search when the figure matters.
+- A microphone with noise suppression is now recognised by its name only (NVIDIA Broadcast, RTX Voice, Krisp, Voicemod).
+- The voice reads "m²" and "km³", short dates and abbreviations correctly.
+- Mail: a new "Sending encryption" setting chooses TLS or STARTTLS, so a server that asks for STARTTLS on another port than 587, such as 25 or 2525, can now send. Mail is never sent unencrypted. A port you had already entered is kept: if the SMTP port field shows 465 and you choose STARTTLS, empty it.
+- Mail: enter your IMAP and SMTP servers in "Functions". When the IMAP server is missing, Jarvis shows the servers Thunderbird's database finds for your address's domain; they are used only once you enter them. If you had set only your address and password, add the servers after the update. Some providers ask for an app password.
+- Mail: a conversation now lists attachment names and sizes, and Jarvis says when it cannot find your sent mail.
+- Reminders keep running after a saving error, and Jarvis tells you about it.
+- Study: an existing correction is never replaced. Code in revision sheets and exercises is now shown in one colour.
+- Web search follows the language of your request, and "la musique" or "la vidéo" open your usual folders.
+- Models: a full disk is reported as such, "Cancel" responds during file checks, and moving the models folder is safer.
+- A failed update check is no longer shown as "up to date".
+- A new connection appears without reopening "Functions", the small orb now says when updates stop coming through, and the keyboard keeps its place in more places.
+- Windows: a function that crashes is now noticed even if a program it started is still running.
+- Linux: fixes a flaw that let another local program cut Jarvis off from the session bus.
+- What you write or say is kept out of the logs in more error cases.
 
 ## 1.0.0-beta.1
 
