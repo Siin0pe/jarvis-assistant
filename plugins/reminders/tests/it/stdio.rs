@@ -237,7 +237,9 @@ async fn answered(
     let request = call(tool, arguments);
     let turn = TurnId::new(turn);
     let call = session.call_with_said(&turn, Lang::Fr, said, &request, CancellationToken::new());
-    let result = timeout(WAIT, call).await.expect("the call took too long");
+    let Ok(result) = timeout(WAIT, call).await else {
+        panic!("the call took too long");
+    };
     let Some(ToolContent::Text { text }) = result.content.first() else {
         panic!("no text in {result:?}");
     };
