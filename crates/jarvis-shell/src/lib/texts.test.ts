@@ -199,10 +199,11 @@ describe("the HUD's texts", () => {
 
   it("name no model of the catalogue, whose names come from the core", () => {
     const names = Object.values(catalogue).join("").matchAll(/model_name: "([A-Za-z-]*[A-Za-z])/g);
-    const families = new Set([...names].map((name) => name[1]));
-    expect(families.size).toBeGreaterThan(0);
+    const words = new Set([...names].flatMap((name) => name[1].split("-")));
+    expect(words.size).toBeGreaterThan(0);
     for (const [file, source] of Object.entries({ ...french, ...english })) {
-      for (const family of families) expect(source, file).not.toContain(family);
+      // A version may follow the word, as in « Qwen4 »; a letter may not.
+      for (const word of words) expect(source, file).not.toMatch(new RegExp(`(?<!\\p{L})${word}(?!\\p{L})`, "iu"));
     }
   });
 
