@@ -1,5 +1,5 @@
 //! Outlook against a fake Microsoft on one loopback port: its authorization
-//! and token endpoints and Graph, one request per connection (ADR-0188).
+//! and token endpoints and Graph, one request per connection (ADR-0189).
 
 #![expect(
     clippy::unwrap_used,

@@ -1,4 +1,4 @@
-# ADR-0188: Outlook is a connector of Jarvis over Microsoft Graph, with no MCP server
+# ADR-0189: Outlook is a connector of Jarvis over Microsoft Graph, with no MCP server
 
 - Status: Proposed
 - Date: 2026-12-29

@@ -1,7 +1,7 @@
 //! The catalogue (ADR-0104, ADR-0187): the services online Jarvis knows,
 //! offered in this order: Google Agenda, Gmail, Google Drive, Google Sheets,
 //! Google Docs, Google Slides, then Outlook, which is no MCP server but
-//! Microsoft Graph (ADR-0188), together with the official registry services
+//! Microsoft Graph (ADR-0189), together with the official registry services
 //! (`official.rs`).
 //!
 //! Each of Google's addresses is its whole endpoint (`/mcp/v1`), whose sending tools
@@ -154,7 +154,7 @@ const KNOWN: [Known; 7] = [
         ],
         sign_in: CatalogueSignIn::ClientOfJarvis,
     },
-    // Microsoft Graph (ADR-0188): the tools are Jarvis's own.
+    // Microsoft Graph (ADR-0189): the tools are Jarvis's own.
     Known {
         id: CatalogueId::Outlook,
         name: "Outlook",
@@ -265,7 +265,7 @@ mod tests {
     fn every_google_server_of_the_catalogue_has_its_origin_in_google_servers() {
         let registered = google_servers();
         let known = known_services();
-        // Outlook is Microsoft Graph, no server of Google's (ADR-0188).
+        // Outlook is Microsoft Graph, no server of Google's (ADR-0189).
         let google: Vec<&CatalogueEntry> = known
             .entries()
             .filter(|entry| entry.id != CatalogueId::Outlook)

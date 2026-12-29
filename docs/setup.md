@@ -263,7 +263,7 @@ Once, by the repository owner: generate the update key with `npx tauri signer ge
 
 For Google Agenda and Gmail, once too: create Jarvis's Google client ([steps](research/connections.md), [ADR-0121](decisions/ADR-0121-google-client-of-jarvis.md)) and add the repository secrets `JARVIS_GOOGLE_CLIENT_ID` and `JARVIS_GOOGLE_CLIENT_SECRET` (the repository's, not the `release` environment's: the build job reads them before the approval). Never write them in a file of the repository. Without them the build works, and does not offer Google Agenda nor Gmail.
 
-For Outlook, once too: register Jarvis in Microsoft Entra ([ADR-0188](decisions/ADR-0188-outlook-over-microsoft-graph.md)): accounts « Any Entra ID tenant + personal Microsoft accounts », platform « Mobile and desktop applications » with the redirect `http://localhost/callback`, no secret, delegated Graph permissions `User.Read` and `Mail.ReadWrite`; then add its application id as the repository secret `JARVIS_MICROSOFT_CLIENT_ID`. Without it the build works, and does not offer Outlook.
+For Outlook, once too: register Jarvis in Microsoft Entra ([ADR-0189](decisions/ADR-0189-outlook-over-microsoft-graph.md)): accounts « Any Entra ID tenant + personal Microsoft accounts », platform « Mobile and desktop applications » with the redirect `http://localhost/callback`, no secret, delegated Graph permissions `User.Read` and `Mail.ReadWrite`; then add its application id as the repository secret `JARVIS_MICROSOFT_CLIENT_ID`. Without it the build works, and does not offer Outlook.
 
 For each release:
 

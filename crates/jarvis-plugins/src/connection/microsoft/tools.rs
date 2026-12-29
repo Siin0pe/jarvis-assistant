@@ -1,5 +1,5 @@
 //! Outlook's tools as the model gets them, and the Graph requests they make
-//! (ADR-0188). None sends, moves or deletes a mail. A recipient's argument is
+//! (ADR-0189). None sends, moves or deletes a mail. A recipient's argument is
 //! named as the card reads it (`to`, `cc`, `bcc`, `subject`, `body`), not as
 //! Graph does.
 

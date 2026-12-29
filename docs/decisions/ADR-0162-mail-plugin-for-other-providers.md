@@ -1,6 +1,6 @@
 # ADR-0162: `jarvis.mail` reads and sends for the providers that take a password
 
-- Status: Proposed, amended by [ADR-0188](ADR-0188-outlook-over-microsoft-graph.md) (an Outlook mailbox never linked gives way too)
+- Status: Proposed, amended by [ADR-0189](ADR-0189-outlook-over-microsoft-graph.md) (an Outlook mailbox never linked gives way too)
 - Date: 2026-12-26
 - Ticket: JAR-477; points 4 and 7 amended by JAR-722
 - Supersedes, in [ADR-0085](ADR-0085-mail-plugin.md): sorting and its way back (points 4 and 5, `UID MOVE` in point 3), rules and writing templates kept by the plugin (points 6 and 8), and « Toujours » on a mail sent (point 8, restored by [ADR-0084](ADR-0084-tool-permission-set-by-the-user.md))

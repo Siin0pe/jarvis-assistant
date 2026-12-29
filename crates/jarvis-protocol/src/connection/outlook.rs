@@ -1,4 +1,4 @@
-//! Outlook, reached over Microsoft Graph without an MCP server (ADR-0188):
+//! Outlook, reached over Microsoft Graph without an MCP server (ADR-0189):
 //! its address in the catalogue and the names of its tools.
 
 /// The address its entry of the catalogue records in `config.toml`: what

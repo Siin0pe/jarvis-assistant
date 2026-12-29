@@ -6,7 +6,7 @@
 //! local program over stdio (`local.rs`).
 //!
 //! Outlook has no MCP server: `microsoft.rs` answers the same port for its
-//! address (ADR-0188).
+//! address (ADR-0189).
 //!
 //! The tokens and the local variables' values go to the [`ConnectionVault`],
 //! the system credential store, never to a file or a log; rmcp's own lines
@@ -85,7 +85,7 @@ pub struct HttpConnector {
     vault: Arc<dyn ConnectionVault>,
     browser: Arc<dyn Browser>,
     registered: Vec<RegisteredServer>,
-    /// Outlook, which no MCP server serves (ADR-0188).
+    /// Outlook, which no MCP server serves (ADR-0189).
     microsoft: Microsoft,
     authorization_wait: Duration,
 }

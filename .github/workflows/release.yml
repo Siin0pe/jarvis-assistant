@@ -218,7 +218,7 @@ jobs:
           # account.
           JARVIS_GOOGLE_CLIENT_ID: ${{ secrets.JARVIS_GOOGLE_CLIENT_ID }}
           JARVIS_GOOGLE_CLIENT_SECRET: ${{ secrets.JARVIS_GOOGLE_CLIENT_SECRET }}
-          # Jarvis's own Microsoft client (ADR-0188), public: without it the
+          # Jarvis's own Microsoft client (ADR-0189), public: without it the
           # build offers no Outlook.
           JARVIS_MICROSOFT_CLIENT_ID: ${{ secrets.JARVIS_MICROSOFT_CLIENT_ID }}
         run: npm run tauri build -- --bundles "${{ matrix.bundle }}" --config "$UPDATER_CONFIG"

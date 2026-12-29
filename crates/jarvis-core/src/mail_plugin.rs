@@ -1,4 +1,4 @@
-//! The one rule the core holds for a mail plugin (ADR-0162, ADR-0188): while
+//! The one rule the core holds for a mail plugin (ADR-0162, ADR-0189): while
 //! one serves the turn, a mailbox never linked is not proposed. A plugin is one for
 //! this when a tool of its declares `mail`; no id or tool name says it.
 //!

@@ -1,4 +1,4 @@
-//! Outlook over Microsoft Graph (ADR-0188), in place of an MCP server: the
+//! Outlook over Microsoft Graph (ADR-0189), in place of an MCP server: the
 //! sign-in in the browser with Jarvis's Microsoft client, and a session whose
 //! tools are Graph requests. A connection is Outlook's by its address.
 

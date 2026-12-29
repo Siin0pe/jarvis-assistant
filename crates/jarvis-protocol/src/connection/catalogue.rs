@@ -24,7 +24,7 @@ pub enum CatalogueId {
     GoogleDocs,
     /// Google Slides, Google's MCP server for Google Slides.
     GoogleSlides,
-    /// Outlook.com and Hotmail mail, over Microsoft Graph (ADR-0188).
+    /// Outlook.com and Hotmail mail, over Microsoft Graph (ADR-0189).
     Outlook,
 }
 

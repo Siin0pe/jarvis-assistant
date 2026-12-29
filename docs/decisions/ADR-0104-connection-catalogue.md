@@ -1,6 +1,6 @@
 # ADR-0104: The catalogue offers Google Agenda, then Gmail, on their endpoints without elicitation, with a client the user creates
 
-- Status: Proposed; « The catalogue lives in the core » (point 1) superseded by [ADR-0187](ADR-0187-known-services-in-the-adapter.md), Outlook replaced by [ADR-0188](ADR-0188-outlook-over-microsoft-graph.md)
+- Status: Proposed; « The catalogue lives in the core » (point 1) superseded by [ADR-0187](ADR-0187-known-services-in-the-adapter.md), Outlook replaced by [ADR-0189](ADR-0189-outlook-over-microsoft-graph.md)
 - Date: 2026-12-14
 - Ticket: JAR-394
 

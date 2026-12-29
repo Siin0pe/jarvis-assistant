@@ -1,5 +1,5 @@
 //! The only token kept of a Microsoft sign-in, the refresh token, in the
-//! system credential store (ADR-0188). Windows keeps 1,280 UTF-16 characters
+//! system credential store (ADR-0189). Windows keeps 1,280 UTF-16 characters
 //! in one value, so a longer one is cut in pieces: they are written under the
 //! generation not in use, then the header that names them, then the previous
 //! pieces are erased. A stop in between leaves the previous token whole.

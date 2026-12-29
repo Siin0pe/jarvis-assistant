@@ -1,5 +1,5 @@
 //! A connected Outlook account as the core sees it: a session in memory, with
-//! no MCP server behind it (ADR-0188).
+//! no MCP server behind it (ADR-0189).
 
 use async_trait::async_trait;
 use jarvis_protocol::{
