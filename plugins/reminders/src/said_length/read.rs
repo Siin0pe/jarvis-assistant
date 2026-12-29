@@ -10,10 +10,22 @@ use super::resize::is_resizing;
 use super::sum::at_the_start;
 use super::unit::{Unit, collective};
 use super::vocabulary::{
-    AFTER_NUMBER, AFTER_PART, ALTERING, BEFORE_TIMER, CLOCK, DAY_PARTS, FRACTIONS, FROM_NOW,
-    HEDGES, LEADS, NOW_TAILS, PURPOSE, RANGES, TIMERS, VAGUE, is_a_number, is_a_unit,
+    AFTER_NUMBER, AFTER_PART, ALTERING, BEFORE_TIMER, BEFORE_WORDS, CLOCK, DAY_PARTS, FRACTIONS,
+    FROM_NOW, HEDGES, LEADS, NEGATIONS, NOW_TAILS, PURPOSE, RANGES, TIMERS, VAGUE, is_a_number,
+    is_a_unit,
 };
 use super::words::{holds_a_feeling, words};
+use super::{en, fr};
+use crate::heard::heard;
+
+heard! {
+    /// What makes a number a day: « le 15 ».
+    DATE_ARTICLES: &'static str;
+    /// Words that tie what a length comes before: « avant de partir ».
+    ACTION_LINKS: &'static str;
+    /// Words that make a length the name of something: « un 10 minutes ».
+    NAMING_A_LENGTH: &'static str;
+}
 
 /// What the user's words say of a length.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -44,7 +56,7 @@ pub(crate) fn read(said: &str, timer: bool) -> Option<SaidLength> {
     let mut from_now = holds_a_feeling(said);
     let mut clock = false;
     let mut purpose = false;
-    for tail in NOW_TAILS {
+    for tail in &*NOW_TAILS {
         if let Some(at) = words
             .windows(tail.len())
             .position(|window| window == *tail)
@@ -59,7 +71,9 @@ pub(crate) fn read(said: &str, timer: bool) -> Option<SaidLength> {
         words.retain(|word| !is_resizing(word));
     }
     // « Non, quinze minutes » takes back what was said before.
-    if let ["non" | "no", _, ..] = words[..] {
+    if let [first, _, ..] = words[..]
+        && NEGATIONS.contains(&first)
+    {
         words.remove(0);
     }
     let mut understood = true;
@@ -83,7 +97,9 @@ pub(crate) fn read(said: &str, timer: bool) -> Option<SaidLength> {
             });
         }
         if is_a_number(first) {
-            let dated = before.last().is_some_and(|word| *word == "le");
+            let dated = before
+                .last()
+                .is_some_and(|word| DATE_ARTICLES.contains(word));
             // « 4 personnes, dix minutes », « un minuteur »; « dans deux
             // jours, 14 h » is an hour.
             if !dated && after.first().is_some_and(|next| is_counted(first, next)) {
@@ -132,7 +148,7 @@ fn changes_a_length(word: &str) -> bool {
 fn is_counted(number: &str, word: &str) -> bool {
     let named = number == "1" || word.ends_with(['s', 'x']) && !AFTER_PART.contains(&word);
     named
-        && ![AFTER_NUMBER, RANGES, FRACTIONS, PURPOSE, HEDGES]
+        && ![&AFTER_NUMBER, &RANGES, &FRACTIONS, &PURPOSE, &HEDGES]
             .iter()
             .any(|words| words.contains(&word))
         && !changes_a_length(word)
@@ -148,18 +164,16 @@ fn says_nothing_more(after: &[&str], explicit: bool, timer: bool) -> bool {
     let is_an_action = |at: usize| {
         after
             .get(at + 1)
-            .is_some_and(|next| ["de", "d", "que", "qu"].contains(next))
+            .is_some_and(|next| ACTION_LINKS.contains(next))
     };
-    let comes_before = |at: usize| {
-        ["avant", "before"].contains(&after[at]) && (explicit || timer && is_an_action(at))
-    };
+    let comes_before =
+        |at: usize| BEFORE_WORDS.contains(&after[at]) && (explicit || timer && is_an_action(at));
     let end = (0..after.len())
         .find(|at| PURPOSE.contains(&after[*at]) || comes_before(*at))
         .unwrap_or(after.len());
     // « Dix minutes pour les pâtes, non 12 minutes »
     let another = (end + 1..after.len()).any(|at| {
-        let named = ["un", "une", "du", "de", "d"].contains(&after[at - 1])
-            || DAY_PARTS.contains(&after[at - 1]);
+        let named = NAMING_A_LENGTH.contains(&after[at - 1]) || DAY_PARTS.contains(&after[at - 1]);
         let corrected = is_a_number(after[at])
             && after[..at].iter().any(|word| HEDGES.contains(word))
             || is_a_number(after[at])

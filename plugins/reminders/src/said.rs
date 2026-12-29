@@ -19,11 +19,14 @@
 
 pub(crate) mod day;
 mod delay;
+mod en;
+mod fr;
 mod next_time;
 mod refusal;
 pub(crate) mod weekday;
 mod words;
 
+use crate::heard::heard;
 use crate::said_length::{self, Change, SaidLength, Shift, Unit};
 use jiff::ToSpan as _;
 use jiff::ZonedDateTime;
@@ -33,6 +36,19 @@ use serde::Deserialize;
 use self::day::{names_a_day, names_a_day_but_today, names_another_time};
 pub use self::refusal::{MissingWhen, WrongDay};
 use self::words::{normalize, split};
+
+heard! {
+    /// Words that end an hour of the clock: "nine o'clock".
+    CLOCK_PHRASES: &'static [&'static str];
+    /// Words that open a time with an hour: « à neuf ».
+    AT_LEADS: &'static str;
+    /// What makes that word open no hour: « à peu près ».
+    NO_HOUR_AFTER_AT: &'static str;
+    /// What separates a length from what it is for.
+    PURPOSES: &'static str;
+    /// Marks of half a day with dots.
+    DOTTED_MERIDIEMS: &'static str;
+}
 
 /// The user's own words for the day, copied by the model (`daySaid`).
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -100,7 +116,7 @@ fn gives_a_start(text: &str) -> bool {
     names_a_day(&words)
         || has_colon_time(text)
         || next_time::is_clock_hour(text)
-        || words.windows(2).any(|pair| pair == ["o", "clock"])
+        || ends_with_clock_phrase(&words)
         || STARTS.iter().any(|start| {
             text.split_once(start)
                 .is_some_and(|(_, after)| next_time::is_clock_hour(after))
@@ -114,7 +130,8 @@ fn gives_a_start(text: &str) -> bool {
                 // « Dans dix minutes, non, dans vingt » is no start.
                 !CORRECTIONS.contains(near[0]) && LATER.contains(near[1]) && !is_a_place(near[2])
             })
-        || matches!(words[..], ["à" | "at", next, ..] if !["peine", "peu"].contains(&next))
+        || matches!(words[..], [lead, next, ..]
+            if AT_LEADS.contains(&lead) && !NO_HOUR_AFTER_AT.contains(&next))
 }
 
 /// What is missing from a normalized `time` that holds no length read, if the
@@ -131,7 +148,7 @@ fn unread(time: &str, timer: bool, now_or_soon: bool, at: Option<DateTime>) -> O
 /// The words of `time` before what a length is for: « dix minutes », in « dix
 /// minutes pour le gâteau de dimanche ».
 fn length_words(time: &str) -> &str {
-    [" pour ", " for "]
+    PURPOSES
         .iter()
         .find_map(|purpose| time.split_once(purpose))
         .map(|(length, _)| length)
@@ -139,27 +156,18 @@ fn length_words(time: &str) -> &str {
         .unwrap_or(time)
 }
 
-/// Words that say when a timer starts or ends, before an hour: « dix minutes
-/// avant midi », and not « avant de partir ».
-const STARTS: &[&str] = &["jusqu", "until", "après", "avant", "after", "before"];
+heard! {
+    /// Words that say when a timer starts or ends, before an hour: « dix minutes
+    /// avant midi », and not « avant de partir ».
+    STARTS: &'static str;
 
-/// Words that say when a timer starts after its length only: « dix minutes
-/// dans une heure », and not « un minuteur dans quelques minutes ».
-const LATER: &[&str] = &["dans", "in", "ici"];
+    /// Words that say when a timer starts after its length only: « dix minutes
+    /// dans une heure », and not « un minuteur dans quelques minutes ».
+    LATER: &'static str;
 
-/// Words before a second length that takes the place of the first.
-const CORRECTIONS: &[&str] = &[
-    "ou",
-    "or",
-    "non",
-    "no",
-    "enfin",
-    "plutôt",
-    "plutot",
-    "pardon",
-    "finalement",
-    "euh",
-];
+    /// Words before a second length that takes the place of the first.
+    CORRECTIONS: &'static str;
+}
 
 /// Whether the word after « dans » starts a place: « dans le four ». A part of
 /// the day (« dans la soirée ») is found with the days.
@@ -362,29 +370,29 @@ impl<'a> SaidWhen<'a> {
     }
 }
 
-/// Words that by themselves name a time of day or a sub-day delay unit, in
-/// French and English.
-const TIME_WORDS: &[&str] = &[
-    "heure", "heures", "minute", "minutes", "seconde", "secondes", "midi", "minuit", "hour",
-    "hours", "second", "seconds", "noon", "midnight", "am", "pm",
-];
+heard! {
+    /// Words that by themselves name a time of day or a sub-day delay unit, in
+    /// French and English.
+    TIME_WORDS: &'static str;
 
-/// Short units that mark a time or delay when immediately following digits
-/// (attached, like `9h` / `9h30` / `30min`, or as the next word, like `9 h`).
-const DIGIT_TIME_UNITS: &[&str] = &[
-    "h", "hr", "hrs", "min", "mins", "mn", "sec", "secs", "s", "am", "pm",
-];
+    /// Short units that mark a time or delay when immediately following digits
+    /// (attached, like `9h` / `9h30` / `30min`, or as the next word, like `9 h`).
+    DIGIT_TIME_UNITS: &'static str;
 
-/// Words that announce a clock hour, in French and English: « à 9 », « vers
-/// huit », "at nine", "half past nine".
-const HOUR_LEADS: &[&str] = &["à", "vers", "at", "around", "past"];
+    /// Words that announce a clock hour, in French and English: « à 9 », « vers
+    /// huit », "at nine", "half past nine".
+    HOUR_LEADS: &'static str;
 
-/// Numbers said as words that may follow one of [`HOUR_LEADS`].
-const HOUR_WORDS: &[&str] = &[
-    "une", "deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf", "dix", "onze",
-    "douze", "one", "two", "three", "four", "five", "seven", "eight", "nine", "ten", "eleven",
-    "twelve", "half", "quarter",
-];
+    /// Numbers said as words that may follow one of [`HOUR_LEADS`].
+    HOUR_WORDS: &'static str;
+}
+
+/// Whether `words` holds one of [`CLOCK_PHRASES`].
+fn ends_with_clock_phrase(words: &[&str]) -> bool {
+    CLOCK_PHRASES
+        .iter()
+        .any(|phrase| words.windows(phrase.len()).any(|window| window == *phrase))
+}
 
 /// Whether `text` / `words` contains any mark of a time of day or a delay in
 /// seconds, minutes or hours.
@@ -398,7 +406,7 @@ fn has_time_mark(text: &str, words: &[&str]) -> bool {
     if words.iter().any(names_time) {
         return true;
     }
-    if words.windows(2).any(|pair| pair == ["o", "clock"]) {
+    if ends_with_clock_phrase(words) {
         return true;
     }
     if words.iter().any(|word| is_attached_digit_time(word)) {
@@ -425,7 +433,7 @@ fn has_colon_time(text: &str) -> bool {
 /// Whether `text` holds `a.m.` / `p.m.` (with or without the trailing dot) as
 /// its own mark.
 fn has_dotted_meridiem(text: &str) -> bool {
-    for mark in ["a.m", "p.m"] {
+    for mark in &*DOTTED_MERIDIEMS {
         for (at, _) in text.match_indices(mark) {
             let before = text[..at].chars().next_back();
             let after = text[at + mark.len()..].chars().next();

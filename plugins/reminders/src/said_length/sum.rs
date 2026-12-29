@@ -2,7 +2,26 @@
 //! « 2 minutes 30 ».
 
 use super::unit::{Unit, collective, count, decimal, digits};
-use super::vocabulary::{AFTER_NUMBER, AFTER_PART};
+use super::vocabulary::{AFTER_NUMBER, AFTER_PART, AND, OF_LINKS};
+use super::{en, fr};
+use crate::heard::heard;
+
+heard! {
+    /// Words between a number and its unit that add a half: "one and a half hours".
+    ONE_AND_A_HALF: &'static [&'static str];
+    /// One quarter: « quart d'heure ».
+    QUARTER: &'static str;
+    /// Several quarters: « trois quarts ».
+    QUARTERS: &'static str;
+    /// A half: « demi-heure ».
+    HALVES: &'static str;
+    /// « D' » between a fraction and « une heure ».
+    BEFORE_ONE: &'static str;
+    /// One, after the « d' » of a fraction: « le quart d'une heure ».
+    OF_ONE: &'static str;
+    /// Words between a fraction and its unit: « un quart d'heure », "half an hour".
+    TO_UNIT: &'static str;
+}
 
 /// A length read at the start of some words.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -33,7 +52,8 @@ pub(super) fn at_the_start(words: &[&str]) -> Option<Sum> {
     let starts_with_a_fraction = fraction(words, None).is_some();
     loop {
         let rest = words.get(sum.taken..).unwrap_or_default();
-        let joined = usize::from(last.is_some() && matches!(rest, ["et" | "and", ..]));
+        let joined =
+            usize::from(last.is_some() && rest.first().is_some_and(|word| AND.contains(word)));
         let rest = rest.get(joined..).unwrap_or_default();
         let part = fraction(rest, last)
             .or_else(|| rounded(rest))
@@ -56,11 +76,16 @@ pub(super) fn at_the_start(words: &[&str]) -> Option<Sum> {
 
 /// « Dix minutes », "one and a half hours".
 fn counted(words: &[&str]) -> Option<Part> {
-    let (number, unit, half, taken) = match words {
-        [number, "and", "a", "half", unit, ..] => (number, unit, true, 5),
-        [number, unit, ..] => (number, unit, false, 2),
-        _ => return None,
+    let [number, after @ ..] = words else {
+        return None;
     };
+    let (unit, half, taken) = ONE_AND_A_HALF
+        .iter()
+        .find_map(|half| {
+            let unit = after.strip_prefix(*half)?.first()?;
+            Some((unit, true, half.len() + 2))
+        })
+        .or_else(|| after.first().map(|unit| (unit, false, 2)))?;
     let (number, unit) = (count(number)?, Unit::of(unit)?);
     let half_seconds = if half { unit.seconds() / 2 } else { 0 };
     Some(Part {
@@ -118,7 +143,7 @@ fn rounded(words: &[&str]) -> Option<Part> {
     };
     let each = collective(name)?;
     let after = words.get(taken..)?;
-    let link = usize::from(matches!(after, ["de" | "d" | "of", ..]));
+    let link = usize::from(after.first().is_some_and(|word| OF_LINKS.contains(word)));
     let unit = Unit::of(after.get(link)?)?;
     Some(part(number * each * unit.seconds(), unit, taken + link + 1))
 }
@@ -126,19 +151,20 @@ fn rounded(words: &[&str]) -> Option<Part> {
 /// A half or quarters, of the unit they name (« trois quarts d'heure », "half
 /// an hour") or of `last` (« une heure et demie »).
 fn fraction(words: &[&str], last: Option<Unit>) -> Option<Part> {
+    let quarter = |word: &str| QUARTER.contains(&word) || QUARTERS.contains(&word);
     let (quarters, taken) = match words {
-        [number, "quart" | "quarts" | "quarter" | "quarters", ..] => (count(number)?, 2),
-        ["quart" | "quarter", ..] => (1, 1),
+        [number, word, ..] if quarter(word) => (count(number)?, 2),
+        [word, ..] if QUARTER.contains(word) => (1, 1),
         // « Deux demi-heures »
-        [number, "demi" | "demie" | "half", ..] => (count(number)? * 2, 2),
-        ["demi" | "demie" | "half", ..] => (2, 1),
+        [number, word, ..] if HALVES.contains(word) => (count(number)? * 2, 2),
+        [word, ..] if HALVES.contains(word) => (2, 1),
         _ => return None,
     };
     let after = words.get(taken..).unwrap_or_default();
     let link = match after {
         // « Le quart d'une heure »
-        ["d" | "of", "an" | "a" | "1" | "une", ..] => 2,
-        ["d" | "de" | "an" | "a" | "of", ..] => 1,
+        [of, one, ..] if BEFORE_ONE.contains(of) && (OF_ONE.contains(one) || *one == "1") => 2,
+        [word, ..] if TO_UNIT.contains(word) => 1,
         _ => 0,
     };
     let named = after.get(link).and_then(|word| Unit::of(word));

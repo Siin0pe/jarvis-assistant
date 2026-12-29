@@ -4,29 +4,18 @@
 use jiff::civil::{Date, DateTime, Time, Weekday};
 
 use super::words::{normalize, split};
+use super::{en, fr};
+use crate::heard::heard;
 
-/// The weekdays, in French and English.
-const WEEKDAYS: &[(&str, Weekday)] = &[
-    ("lundi", Weekday::Monday),
-    ("mardi", Weekday::Tuesday),
-    ("mercredi", Weekday::Wednesday),
-    ("jeudi", Weekday::Thursday),
-    ("vendredi", Weekday::Friday),
-    ("samedi", Weekday::Saturday),
-    ("dimanche", Weekday::Sunday),
-    ("monday", Weekday::Monday),
-    ("tuesday", Weekday::Tuesday),
-    ("wednesday", Weekday::Wednesday),
-    ("thursday", Weekday::Thursday),
-    ("friday", Weekday::Friday),
-    ("saturday", Weekday::Saturday),
-    ("sunday", Weekday::Sunday),
-];
+heard! {
+    /// The weekdays, in French and English.
+    WEEKDAYS: (&'static str, Weekday);
 
-/// Words that may come before a weekday and leave it the day meant. Any
-/// other (« avant vendredi », « la veille de vendredi ») may mean another
-/// day: nothing is checked.
-const LEADS: &[&str] = &["ce", "le", "pour", "on", "this", "next", "for"];
+    /// Words that may come before a weekday and leave it the day meant. Any
+    /// other (« avant vendredi », « la veille de vendredi ») may mean another
+    /// day: nothing is checked.
+    WEEKDAY_LEADS: &'static str;
+}
 
 /// Before this hour, « vendredi à minuit » may be the night that ends
 /// Friday: nothing is checked.
@@ -43,7 +32,7 @@ fn named(said: &str) -> Option<Weekday> {
         .filter(|word| !word.is_empty())
     {
         if let Some((_, day)) = WEEKDAYS.iter().find(|(name, _)| *name == word) {
-            if found.is_some() || before.is_some_and(|lead| !LEADS.contains(&lead)) {
+            if found.is_some() || before.is_some_and(|lead| !WEEKDAY_LEADS.contains(&lead)) {
                 return None;
             }
             found = Some(*day);
@@ -69,9 +58,9 @@ pub(super) fn contradicted<'a>(
 /// 31 décembre » and « jeudi en huit » say more.
 pub(crate) fn alone(said: &str) -> Option<Weekday> {
     let text = normalize(said);
-    let only = split(&text)
-        .into_iter()
-        .all(|word| LEADS.contains(&word) || WEEKDAYS.iter().any(|(name, _)| *name == word));
+    let only = split(&text).into_iter().all(|word| {
+        WEEKDAY_LEADS.contains(&word) || WEEKDAYS.iter().any(|(name, _)| *name == word)
+    });
     only.then(|| named(said)).flatten()
 }
 

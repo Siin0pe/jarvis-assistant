@@ -38,7 +38,7 @@ pub fn calculate(expression: &str) -> Result<String, SystemError> {
         Notation::Point
     };
     let written = pattern(&ADDED)?.replace_all(expression, "+ $1 h $2 min");
-    let answer = calculette::calculate(&written, notation, words::WORDS)
+    let answer = calculette::calculate(&written, notation, &words::WORDS)
         .map_err(|error| SystemError::Calculation(refusal::sentence(&error)))?;
     Ok(format!("{expression} {}", shown(&answer)))
 }
