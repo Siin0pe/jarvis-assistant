@@ -107,9 +107,10 @@ pub enum Event {
         text: String,
     },
     /// The turn takes time: no answer text for 1.5 s, or a tool called. The
-    /// orb shows « je m'en occupe », silently, until the next `turn.delta`
-    /// or `turn.ended`. If the wait goes on, a spoken `notice` follows once,
-    /// closed (`notice.closed`) when the answer comes or the turn ends.
+    /// orb shows it thinking, silently, until the next `turn.delta` or
+    /// `turn.ended`. A slow tool's sentence may follow once, as a spoken
+    /// `notice`, closed (`notice.closed`) when its call returns, the answer
+    /// comes or the turn ends.
     /// An open `permission.request` card comes first: the turn
     /// then waits for the user.
     #[serde(rename = "turn.working")]

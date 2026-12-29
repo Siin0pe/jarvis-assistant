@@ -200,7 +200,7 @@ fn an_announcement_already_playing_is_not_cut_by_its_relevance_token() {
     let still_relevant = CancellationToken::new();
     speaker
         .speak_while(
-            "Je m'en occupe.".to_owned(),
+            "Je regarde ton écran.".to_owned(),
             turn.clone(),
             Lang::Fr,
             still_relevant.clone(),

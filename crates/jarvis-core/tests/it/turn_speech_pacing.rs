@@ -1,7 +1,7 @@
 //! End-to-end tests of turn speech pacing with the scripted model (JAR-450,
 //! ADR-0118):
 //! - a short turn with several tools speaks only the final answer;
-//! - a long multi-tool turn speaks one opening phrase, then the final answer;
+//! - a long multi-tool turn with no slow tool speaks only the final answer;
 //! - a wait announcement whose step finishes before playback starts is dropped;
 //! - an action that needs confirmation is always spoken aloud before the card.
 
@@ -191,7 +191,7 @@ async fn a_short_multi_tool_turn_speaks_only_the_final_answer() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn a_long_multi_tool_turn_speaks_one_opening_phrase_then_the_answer() {
+async fn a_long_multi_tool_turn_speaks_only_the_answer() {
     let tools = FakeTools::new(&[
         (
             "jarvis.test",
@@ -231,11 +231,11 @@ async fn a_long_multi_tool_turn_speaks_one_opening_phrase_then_the_answer() {
         .unwrap();
     wait_ended(&mut events, &turn_id).await;
 
-    assert_eq!(spoken_texts(&voice), ["Je m'en occupe.", "C'est prêt."]);
+    assert_eq!(spoken_texts(&voice), ["C'est prêt."]);
 }
 
 #[tokio::test(start_paused = true)]
-async fn a_slow_tool_replaces_the_generic_wait_phrase_once_per_turn() {
+async fn a_slow_tool_says_its_sentence_once_per_turn() {
     let tools = FakeTools::new(&[
         (
             "jarvis.test",

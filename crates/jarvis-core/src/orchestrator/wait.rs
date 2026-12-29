@@ -1,51 +1,33 @@
-//! The wait announcement of a turn that takes time: with no
-//! answer text for [`SILENT_AFTER`], or as soon as a tool is called, the orb
-//! shows « je m'en occupe » without a word (`turn.working`); with still no
-//! answer after [`SPOKEN_AFTER`], Jarvis says it once, in a spoken notice.
-//! A slow tool's call says its own sentence in that notice's place, at
-//! once (ADR-0108).
-//! It never speaks over an answer: once text has come, or a plan was
-//! announced (« Je vais … », itself spoken), or the speech was stopped, the
-//! spoken announcement is off for the turn.
+//! The wait of a turn that takes time: with no answer text for
+//! [`SILENT_AFTER`], or as soon as a tool is called, the orb shows that the
+//! turn is working, without a word (`turn.working`). A slow tool's call says
+//! its own sentence once per turn (ADR-0108), never over an answer: once text
+//! has come, or a plan asked for confirmation, or the speech was stopped, it
+//! is off for the turn.
 //!
-//! The deadlines are read from tokio's clock, which a test pauses and moves
+//! The deadline is read from tokio's clock, which a test pauses and moves
 //! by hand (`tokio::time::pause`).
 
 use std::time::Duration;
 
-use crate::messages;
-use jarvis_protocol::Lang;
 use tokio::time::Instant;
 
 /// No answer text for this long: the silent announcement. 1.5 s, where the
 /// median first word of ENF-01 is missed.
 pub(super) const SILENT_AFTER: Duration = Duration::from_millis(1_500);
 
-/// Still no answer this long after the turn started: the spoken
-/// announcement, once. 6 s, twice the 90th percentile of ENF-01.
-pub(super) const SPOKEN_AFTER: Duration = Duration::from_millis(6_000);
-
 /// What a turn's wait has announced, and when the next announcement is due.
 #[derive(Debug)]
 pub(super) struct WaitAnnouncer {
-    /// The orb shows « je m'en occupe »: `turn.working` was published and no
+    /// The orb shows the turn working: `turn.working` was published and no
     /// text came since.
     working: bool,
     /// When the silent announcement is due, unless `working`: the turn's
     /// start or its last text, plus [`SILENT_AFTER`].
     silent_at: Instant,
-    /// When the spoken announcement is due; `None` once said, or once it
-    /// may no longer be.
-    spoken_at: Option<Instant>,
-}
-
-/// An announcement whose time has come.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Due {
-    /// `turn.working`.
-    Silent,
-    /// The spoken notice.
-    Spoken,
+    /// Whether a slow tool's sentence may still be said; `false` once said,
+    /// or once it may no longer be.
+    may_speak: bool,
 }
 
 impl WaitAnnouncer {
@@ -54,28 +36,23 @@ impl WaitAnnouncer {
         Self {
             working: false,
             silent_at: start + SILENT_AFTER,
-            spoken_at: Some(start + SPOKEN_AFTER),
+            may_speak: true,
         }
     }
 
-    /// The next announcement and its time, the earliest first; `None` when
-    /// nothing is left to announce until the next text.
-    pub(super) fn next(&self) -> Option<(Instant, Due)> {
-        let silent = (!self.working).then_some((self.silent_at, Due::Silent));
-        let spoken = self.spoken_at.map(|at| (at, Due::Spoken));
-        match (silent, spoken) {
-            (Some(silent), Some(spoken)) => Some(if spoken.0 < silent.0 { spoken } else { silent }),
-            (silent, spoken) => silent.or(spoken),
-        }
+    /// When the silent announcement is due; `None` while the orb shows it,
+    /// until the next text.
+    pub(super) fn due(&self) -> Option<Instant> {
+        (!self.working).then_some(self.silent_at)
     }
 
-    /// Answer text came at `now`: the orb leaves « je m'en occupe », the
+    /// Answer text came at `now`: the orb stops showing the turn working, the
     /// silent announcement is due again after [`SILENT_AFTER`], and the
-    /// answer is never interrupted by the spoken one.
+    /// answer is never interrupted by a slow tool's sentence.
     pub(super) fn text(&mut self, now: Instant) {
         self.working = false;
         self.silent_at = now + SILENT_AFTER;
-        self.spoken_at = None;
+        self.may_speak = false;
     }
 
     /// The turn is working: the silent deadline came, or a tool is called.
@@ -85,23 +62,17 @@ impl WaitAnnouncer {
         !std::mem::replace(&mut self.working, true)
     }
 
-    /// The spoken announcement was said, or something Jarvis cannot see may
-    /// have been said, or the user asked for silence: it is off for the
-    /// turn.
+    /// Something Jarvis cannot see may have been said, a card asks, or the
+    /// user asked for silence: a slow tool's sentence is off for the turn.
     pub(super) fn hush(&mut self) {
-        self.spoken_at = None;
+        self.may_speak = false;
     }
 
-    /// The spoken announcement is said now, at its deadline or at a slow
-    /// tool's call: returns whether it was still to say, and turns it off.
+    /// A slow tool's sentence is said now: returns whether it was still to
+    /// say, and turns it off.
     pub(super) fn speak_now(&mut self) -> bool {
-        self.spoken_at.take().is_some()
+        std::mem::replace(&mut self.may_speak, false)
     }
-}
-
-/// The spoken announcement of a long task, in the turn's language (ADR-0118).
-pub(super) fn spoken_text(lang: Lang) -> String {
-    messages::working_on_it(lang)
 }
 
 #[cfg(test)]
@@ -113,24 +84,21 @@ mod tests {
     }
 
     #[test]
-    fn silent_at_1_5_s_then_spoken_at_6_s_then_nothing() {
+    fn working_at_1_5_s_then_nothing_more_due() {
         let start = Instant::now();
         let mut wait = WaitAnnouncer::new(start);
-        assert_eq!(wait.next(), Some((start + ms(1_500), Due::Silent)));
+        assert_eq!(wait.due(), Some(start + ms(1_500)));
         assert!(wait.working());
-        assert_eq!(wait.next(), Some((start + ms(6_000), Due::Spoken)));
-        wait.hush();
-        assert_eq!(wait.next(), None);
+        assert_eq!(wait.due(), None);
     }
 
     #[test]
-    fn text_before_the_delay_moves_the_silent_one_and_drops_the_spoken_one() {
+    fn text_before_the_delay_moves_it_and_turns_the_sentence_off() {
         let start = Instant::now();
         let mut wait = WaitAnnouncer::new(start);
         wait.text(start + ms(1_000));
-        assert_eq!(wait.next(), Some((start + ms(2_500), Due::Silent)));
-        assert!(wait.working());
-        assert_eq!(wait.next(), None);
+        assert_eq!(wait.due(), Some(start + ms(2_500)));
+        assert!(!wait.speak_now());
     }
 
     #[test]
@@ -139,26 +107,20 @@ mod tests {
         let mut wait = WaitAnnouncer::new(start);
         assert!(wait.working());
         assert!(!wait.working());
-        // Still said once if the tool takes long.
-        assert_eq!(wait.next(), Some((start + ms(6_000), Due::Spoken)));
         // Text, then another tool: shown again.
         wait.text(start + ms(7_000));
         assert!(wait.working());
     }
 
     #[test]
-    fn a_plan_or_a_hush_turns_the_spoken_one_off() {
+    fn a_sentence_is_said_once_and_never_after_a_hush() {
         let start = Instant::now();
         let mut wait = WaitAnnouncer::new(start);
-        // A plan: off, and working.
-        wait.hush();
-        assert!(wait.working());
-        assert_eq!(wait.next(), None);
+        assert!(wait.speak_now());
+        assert!(!wait.speak_now());
 
         let mut wait = WaitAnnouncer::new(start);
         wait.hush();
-        assert_eq!(wait.next(), Some((start + ms(1_500), Due::Silent)));
-        assert!(wait.working());
-        assert_eq!(wait.next(), None);
+        assert!(!wait.speak_now());
     }
 }

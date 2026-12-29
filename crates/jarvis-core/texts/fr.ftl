@@ -23,7 +23,6 @@ voice-cannot-speak = Cette voix ne peut pas parler pour l'instant.
 voices-unreadable = Les voix installées ne peuvent pas être lues.
 theme-not-recorded = Le thème est appliqué, mais il sera perdu au prochain démarrage.
 model-down = Le modèle est arrêté. Relance-le dans les réglages.
-working-on-it = Je m'en occupe.
 part-not-read = Une partie n'est pas lue : réponds à l'écran.
 voice-on-not-recorded = Ma voix est rallumée, mais elle sera coupée au prochain démarrage.
 voice-off-not-recorded = Ma voix est coupée, mais elle reviendra au prochain démarrage.
