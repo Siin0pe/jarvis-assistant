@@ -197,7 +197,7 @@ jobs:
                           shutil.copy(clips / file, out / file)
                           with wave.open(str(out / file)) as audio:
                               seconds = audio.getnframes() / audio.getframerate()
-                          params, frames = audio.getparams(), audio.readframes(audio.getnframes())
+                              params, frames = audio.getparams(), audio.readframes(audio.getnframes())
                       # Silence after the speech, as the microphone goes on: without
                       # it the recognizer never writes the last words.
                       with wave.open(str(out / file), "wb") as padded:
