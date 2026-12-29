@@ -6,7 +6,8 @@ use std::collections::HashMap;
 use std::path::Path;
 
 use jarvis_protocol::{
-    Lang, PermissionSettings, PluginId, ToolCall, ToolEffect, ToolOutcome, ToolRules,
+    CONNECTION_OWNER_PREFIX, Lang, PermissionSettings, PluginId, ToolCall, ToolEffect, ToolOutcome,
+    ToolRules,
 };
 
 use super::assess::{self, FolderKey};
@@ -70,6 +71,18 @@ impl State {
     pub(super) fn ids(&self, call: &ToolCall) -> Vec<String> {
         self.policy(call)
             .map_or_default(|policy| policy.ids.clone())
+    }
+
+    /// Whether `call` only looks something up. An online account's tool is
+    /// always a change that asks (ADR-0030); one Jarvis knows as a lookup has
+    /// no receipt (`connections/words.rs`).
+    pub(super) fn looks_up(&self, call: &ToolCall) -> bool {
+        let online = call.plugin_id.as_str().starts_with(CONNECTION_OWNER_PREFIX);
+        self.changes_nothing(call)
+            || online
+                && self.policy(call).is_some_and(|policy| {
+                    matches!(policy.effect, ToolEffect::Changes { receipt: None, .. })
+                })
     }
 
     /// Whether `tool` of `plugin` gives figures that change. Never a core
@@ -224,6 +237,35 @@ mod tests {
             "the core's own policy, not the plugin's"
         );
         assert_eq!(policy.always_allow_by.as_deref(), Some("/key"));
+    }
+
+    #[test]
+    fn a_lookup_of_an_online_account_is_told_from_its_changes() {
+        let owner = format!("{CONNECTION_OWNER_PREFIX}1");
+        let mut state = state();
+        for (tool, receipt) in [
+            ("get_message", None),
+            (
+                "trash_message",
+                Some(crate::messages::localized(
+                    crate::messages::online_action_done,
+                )),
+            ),
+        ] {
+            state.policies.insert(
+                (PluginId::new(&owner), tool.to_owned()),
+                ToolRules {
+                    effect: ToolEffect::Changes {
+                        confirm: None,
+                        receipt,
+                    },
+                    ..assess::core_policy("settings.set").expect("a core tool")
+                },
+            );
+        }
+        assert!(state.looks_up(&call(&owner, "get_message")));
+        assert!(!state.looks_up(&call(&owner, "trash_message")));
+        assert!(!state.looks_up(&call(&owner, "unknown")));
     }
 
     #[test]

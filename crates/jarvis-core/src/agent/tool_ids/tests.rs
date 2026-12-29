@@ -33,15 +33,15 @@ fn ids() -> Vec<String> {
 #[test]
 fn an_id_the_model_made_up_is_not_run_and_the_model_is_told_to_list_first() {
     let messages = [listed(LIST)];
-    let refused = by_pointers(cancel(&json!("r1")), &ids(), &messages).unwrap_err();
-    assert!(refused.contains("\"r1\""), "{refused}");
+    let refused = by_pointers(cancel(&json!("r1")), &ids(), false, &messages).unwrap_err();
+    assert!(!refused.contains("r1"), "{refused}");
     assert!(refused.contains("lists them first"), "{refused}");
 }
 
 #[test]
 fn an_id_a_tool_gave_in_the_turn_runs() {
     let messages = [listed(LIST)];
-    let call = by_pointers(cancel(&json!(ID)), &ids(), &messages).unwrap();
+    let call = by_pointers(cancel(&json!(ID)), &ids(), false, &messages).unwrap();
     assert_eq!(call.arguments["id"], ID);
 }
 
@@ -58,12 +58,12 @@ fn an_id_only_in_the_user_or_model_text_is_not_seen() {
             tool_calls: Vec::new(),
         },
     ];
-    assert!(by_pointers(cancel(&json!(ID)), &ids(), &messages).is_err());
+    assert!(by_pointers(cancel(&json!(ID)), &ids(), false, &messages).is_err());
 }
 
 #[test]
 fn a_tool_without_ids_is_never_held() {
-    let call = by_pointers(cancel(&json!("r1")), &[], &[]).unwrap();
+    let call = by_pointers(cancel(&json!("r1")), &[], false, &[]).unwrap();
     assert_eq!(call.arguments["id"], "r1");
 }
 
@@ -71,14 +71,14 @@ fn a_tool_without_ids_is_never_held() {
 fn an_id_left_out_is_the_tools_to_refuse() {
     let mut call = cancel(&json!("r1"));
     call.arguments = json!({});
-    assert!(by_pointers(call, &ids(), &[]).is_ok());
+    assert!(by_pointers(call, &ids(), false, &[]).is_ok());
 }
 
 #[test]
 fn a_number_id_is_matched_as_its_text() {
     let messages = [listed("#42 Rendez-vous")];
-    assert!(by_pointers(cancel(&json!(42)), &ids(), &messages).is_ok());
-    assert!(by_pointers(cancel(&json!(4)), &ids(), &messages).is_err());
+    assert!(by_pointers(cancel(&json!(42)), &ids(), false, &messages).is_ok());
+    assert!(by_pointers(cancel(&json!(4)), &ids(), false, &messages).is_err());
 }
 
 #[test]
@@ -138,8 +138,8 @@ fn a_window_name_may_hold_quotes() {
          - w9: « Browser: Lire « Dune » — Notes » (minimized)",
     );
     let messages = [windows];
-    assert!(by_pointers(close("w42"), &ids(), &messages).is_ok());
-    assert!(by_pointers(close("w4"), &ids(), &messages).is_err());
+    assert!(by_pointers(close("w42"), &ids(), false, &messages).is_ok());
+    assert!(by_pointers(close("w4"), &ids(), false, &messages).is_err());
     let names = names_with(
         "jarvis.system",
         &[
@@ -173,4 +173,34 @@ fn an_object_not_surely_named_has_no_name() {
     assert_eq!(name_by_pointers(&call, &ids(), &names), None);
     let names = names_with("jarvis.reminders", &[(ID, "Rendez-vous")]);
     assert_eq!(name_by_pointers(&call, &[], &names), None);
+}
+
+#[test]
+fn a_refused_id_is_refused_again_once_the_model_read_why() {
+    let call = ToolCall {
+        id: ToolCallId::new("t1.1"),
+        plugin_id: PluginId::new("jarvis.reminders"),
+        tool: "reminders.cancel".to_owned(),
+        arguments: serde_json::json!({ "id": "made-up-1" }),
+        decision: None,
+        summary: None,
+        label: None,
+    };
+    let pointers = ["/id".to_owned()];
+    // A copy: the model asks the same call twice.
+    let why = by_pointers(call.clone(), &pointers, false, &[]).unwrap_err();
+    let read = ChatMessage::Tool {
+        call_id: "t1.1".to_owned(),
+        text: why,
+    };
+    assert!(by_pointers(call, &pointers, false, &[read]).is_err());
+}
+
+#[test]
+fn an_id_of_an_earlier_request_serves_a_lookup_and_never_a_change() {
+    let earlier = earlier_ids::given(&format!(r#"{{"id":"{ID}"}}"#), 1_000).unwrap();
+    let messages = [listed(&earlier)];
+    assert!(by_pointers(cancel(&json!(ID)), &ids(), true, &messages).is_ok());
+    assert!(by_pointers(cancel(&json!(ID)), &ids(), false, &messages).is_err());
+    assert!(by_pointers(cancel(&json!("made-up")), &ids(), true, &messages).is_err());
 }

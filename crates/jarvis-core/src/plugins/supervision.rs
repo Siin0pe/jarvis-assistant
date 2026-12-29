@@ -79,7 +79,9 @@ fn publish_state(inner: &Inner, plugin_id: &PluginId, entry: &mut Entry, state: 
     match state {
         // A new run: what the last one pushed goes.
         PluginState::Starting | PluginState::Restarting { .. } => inner.upcoming.open(plugin_id),
-        PluginState::Failed { .. } | PluginState::Disabled => inner.upcoming.close(plugin_id),
+        PluginState::NeedsSettings | PluginState::Failed { .. } | PluginState::Disabled => {
+            inner.upcoming.close(plugin_id);
+        }
         PluginState::Running => {}
     }
     entry.state = state.clone();
@@ -122,7 +124,15 @@ async fn run(inner: Arc<Inner>, plugin: Arc<BuiltinPlugin>, cancel: Cancellation
                 tracing::warn!(plugin_id = %id, error = %err, "plugin did not start");
                 err.to_string()
             }
-            Ok(Ok(())) => {
+            Ok(Ok(Started::NeedsSettings)) => {
+                set_state(&inner, &id, PluginState::NeedsSettings);
+                tracing::info!(plugin_id = %id, "plugin waits for its required settings");
+                // Kept as the plugin's run: `configure` launches again only
+                // a plugin that has one.
+                cancel.cancelled().await;
+                return;
+            }
+            Ok(Ok(Started::Registered)) => {
                 with_restarts(&inner, &id, |restarts| {
                     restarts.started(tokio::time::Instant::now());
                 });
@@ -163,6 +173,14 @@ async fn run(inner: Arc<Inner>, plugin: Arc<BuiltinPlugin>, cancel: Cancellation
     }
 }
 
+/// What a start came to.
+enum Started {
+    /// The engine registered the plugin.
+    Registered,
+    /// A required setting is empty: nothing was launched.
+    NeedsSettings,
+}
+
 /// Why a start failed.
 enum StartError {
     /// The plugin's settings cannot be read.
@@ -172,19 +190,23 @@ enum StartError {
 }
 
 /// Reads the plugin's settings into its servers' environment, then
-/// registers it with the engine.
+/// registers it with the engine, unless a required one is empty.
 async fn start(
     inner: &Inner,
     decls: &[SettingDecl],
     spec: &PluginEngineSpec,
-) -> Result<(), StartError> {
-    let spec = settings::launch_spec(&inner.store, decls, spec)
+) -> Result<Started, StartError> {
+    let Some(spec) = settings::launch_spec(&inner.store, decls, spec)
         .await
-        .map_err(StartError::Settings)?;
+        .map_err(StartError::Settings)?
+    else {
+        return Ok(Started::NeedsSettings);
+    };
     inner
         .engine
         .register(spec)
         .await
+        .map(|()| Started::Registered)
         .map_err(StartError::Engine)
 }
 

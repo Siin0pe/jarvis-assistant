@@ -32,6 +32,7 @@ impl ConnectionControl for Inner {
             .map(|entry| KnownConnection {
                 name: entry.connection.name.clone(),
                 connected: entry.is_connected(),
+                account: entry.account.clone(),
             })
             .collect()
     }

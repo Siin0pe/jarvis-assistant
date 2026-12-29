@@ -86,12 +86,13 @@ pub use chat::{
 };
 pub use command::{Command, CommandError, CommandOutcome, CoreStatus, HudScreen};
 pub use connection::{
-    CONNECTION_OWNER_PREFIX, CONNECTION_TEXT_MAX_CHARS, CONNECTION_URL_MAX_BYTES, CatalogueEntry,
-    CatalogueId, CatalogueSignIn, ClientRegistration, ConnectError, Connection,
-    ConnectionAuthorization, ConnectionCard, ConnectionChange, ConnectionFailure, ConnectionInfo,
-    ConnectionInputError, ConnectionMetadata, ConnectionReading, ConnectionSearch, ConnectionState,
-    ConnectionStore, ConnectionText, ConnectionTool, ConnectionUrl, ConnectionVault, FoundServer,
-    McpConnector, RegistryEntry, RegistryError, RegistryRemote, ServerOrigin, ServerRegistry,
+    ACCOUNT_ADDRESS_MAX_CHARS, AccountAddress, CONNECTION_OWNER_PREFIX, CONNECTION_TEXT_MAX_CHARS,
+    CONNECTION_URL_MAX_BYTES, CatalogueEntry, CatalogueId, CatalogueSignIn, ClientRegistration,
+    ConnectError, Connection, ConnectionAuthorization, ConnectionCard, ConnectionChange,
+    ConnectionFailure, ConnectionInfo, ConnectionInputError, ConnectionMetadata, ConnectionReading,
+    ConnectionSearch, ConnectionState, ConnectionStore, ConnectionText, ConnectionTool,
+    ConnectionUrl, ConnectionVault, FoundServer, McpConnector, RegistryEntry, RegistryError,
+    RegistryRemote, ServerOrigin, ServerRegistry,
 };
 pub use context_size::ContextSize;
 pub use cpu::{CpuProbe, Hardware};

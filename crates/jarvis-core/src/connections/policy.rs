@@ -83,13 +83,41 @@ fn first_word(tool: &str) -> String {
         .collect()
 }
 
+/// The end of the name of an argument that holds an object's id.
+const ID_SUFFIX: &str = "Id";
+
+/// Those that no tool has to give first: the main calendar is `primary` or
+/// the account's address, and the colours are a fixed list.
+const KNOWN_IDS: [&str; 2] = ["calendarId", "colorId"];
+
+/// The arguments of `spec` that name a mail, a thread or an event by an id
+/// only `server` gives, as JSON pointers: the model passes one it read, never
+/// one it made up (ADR-0112). None for a file, whose id the user may give in
+/// a link, nor for a server Jarvis does not know, whose names say nothing.
+fn given_ids(server: Option<CatalogueId>, spec: &ToolSpec) -> Vec<String> {
+    if !matches!(
+        server,
+        Some(CatalogueId::Gmail | CatalogueId::GoogleCalendar)
+    ) {
+        return Vec::new();
+    }
+    let Some(properties) = spec.input_schema["properties"].as_object() else {
+        return Vec::new();
+    };
+    properties
+        .keys()
+        .filter(|name| name.ends_with(ID_SUFFIX) && !KNOWN_IDS.contains(&name.as_str()))
+        .map(|name| format!("/{name}"))
+        .collect()
+}
+
 /// The gate's metadata for `spec`, a tool of a connection's server: the
 /// catalogue's `server`, or another one. Its words and why it asks depend on
 /// it.
 pub(super) fn for_tool(server: Option<CatalogueId>, spec: &ToolSpec) -> ToolPolicy {
     let Words { label, receipt } = words::of(server, &spec.name);
     ToolPolicy {
-        ids: Vec::new(),
+        ids: given_ids(server, spec),
         name: spec.name.clone(),
         confirm: Some(reason(server, &spec.name)),
         confirm_when: None,
@@ -142,6 +170,37 @@ mod tests {
             },
             other
         );
+    }
+
+    #[test]
+    fn an_id_of_a_mail_or_an_event_must_come_from_a_tool() {
+        let ids = |server, names: &[&str]| {
+            let properties: serde_json::Map<_, _> = names
+                .iter()
+                .map(|&name| (name.to_owned(), serde_json::json!({ "type": "string" })))
+                .collect();
+            let spec = ToolSpec {
+                name: "get".to_owned(),
+                description: String::new(),
+                input_schema: serde_json::json!({ "type": "object", "properties": properties }),
+            };
+            for_tool(server, &spec).ids
+        };
+        assert_eq!(
+            ids(Some(CatalogueId::Gmail), &["threadId", "body", "labelIds"]),
+            ["/threadId"]
+        );
+        assert_eq!(
+            ids(
+                Some(CatalogueId::GoogleCalendar),
+                &["calendarId", "colorId", "eventId"]
+            ),
+            ["/eventId"]
+        );
+        // The user may paste a file's link, and another server's names say
+        // nothing sure.
+        assert_eq!(ids(Some(CatalogueId::GoogleDrive), &["fileId"]), [""; 0]);
+        assert_eq!(ids(None, &["threadId"]), [""; 0]);
     }
 
     #[test]

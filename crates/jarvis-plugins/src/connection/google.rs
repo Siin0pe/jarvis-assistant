@@ -4,6 +4,7 @@
 use jarvis_protocol::connection::{agenda as agenda_tools, gmail, sheets};
 use reqwest::Url;
 
+use super::account::AccountLookup;
 use super::registered::{RegisteredClient, RegisteredServer};
 use crate::known_failure::KnownFailure;
 use crate::object_lookup::ObjectLookup;
@@ -336,6 +337,7 @@ struct GoogleServer {
     offered: Offered,
     object_lookup: Option<ObjectLookup>,
     next_event: Option<NextEventReader>,
+    account: Option<&'static str>,
 }
 
 /// The rights of each server, as Google lists them for its tools
@@ -358,6 +360,7 @@ const SERVERS: [GoogleServer; 6] = [
         offered: AGENDA,
         object_lookup: None,
         next_event: Some(agenda::READER),
+        account: None,
     },
     GoogleServer {
         origin: "https://gmailmcp.googleapis.com",
@@ -371,6 +374,7 @@ const SERVERS: [GoogleServer; 6] = [
         offered: GMAIL,
         object_lookup: None,
         next_event: None,
+        account: Some(GMAIL_PROFILE),
     },
     GoogleServer {
         origin: "https://drivemcp.googleapis.com",
@@ -382,6 +386,7 @@ const SERVERS: [GoogleServer; 6] = [
         offered: DRIVE,
         object_lookup: Some(DRIVE_OBJECT),
         next_event: None,
+        account: None,
     },
     GoogleServer {
         origin: "https://sheetsmcp.googleapis.com",
@@ -390,6 +395,7 @@ const SERVERS: [GoogleServer; 6] = [
         offered: SHEETS,
         object_lookup: Some(SHEETS_OBJECT),
         next_event: None,
+        account: None,
     },
     GoogleServer {
         origin: "https://docsmcp.googleapis.com",
@@ -398,6 +404,7 @@ const SERVERS: [GoogleServer; 6] = [
         offered: docs::OFFERED,
         object_lookup: Some(docs::OBJECT),
         next_event: None,
+        account: None,
     },
     GoogleServer {
         origin: "https://slidesmcp.googleapis.com",
@@ -406,8 +413,16 @@ const SERVERS: [GoogleServer; 6] = [
         offered: slides::OFFERED,
         object_lookup: Some(slides::OBJECT),
         next_event: None,
+        account: None,
     },
 ];
+
+/// Gmail's `users.getProfile`, which `gmail.readonly` already allows
+/// (<https://developers.google.com/workspace/gmail/api/reference/rest/v1/users/getProfile>).
+const GMAIL_PROFILE: &str = "https://gmail.googleapis.com/gmail/v1/users/me/profile";
+
+/// Where that answer holds the account's address.
+const GMAIL_ADDRESS: &str = "/emailAddress";
 
 /// Without them Google gives no refresh token to an account that already
 /// signed in once, and the user signs in again every hour (the same page,
@@ -452,6 +467,12 @@ fn servers(client: Option<&RegisteredClient>) -> Vec<RegisteredServer> {
                 offered: known.offered,
                 object_lookup: known.object_lookup,
                 next_event: known.next_event,
+                account: known.account.and_then(|url| {
+                    Some(AccountLookup {
+                        url: Url::parse(url).ok()?,
+                        pointer: GMAIL_ADDRESS,
+                    })
+                }),
             })
         })
         .collect()

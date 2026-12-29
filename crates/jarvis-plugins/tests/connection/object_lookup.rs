@@ -46,6 +46,7 @@ async fn drive_session(
         offered: Offered::default(),
         object_lookup: Some(DRIVE_LOOKUP),
         next_event: None,
+        account: None,
     }]);
     let signed_in = connector.authorize(&conn, Lang::Fr).await;
     assert!(signed_in.is_ok(), "{signed_in:?}");

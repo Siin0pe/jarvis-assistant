@@ -56,6 +56,7 @@ async fn agenda_session(
         offered: Offered::default(),
         object_lookup: None,
         next_event: Some(google_agenda_next_event()),
+        account: None,
     }]);
     let signed_in = connector.authorize(&conn, Lang::Fr).await;
     assert!(signed_in.is_ok(), "{signed_in:?}");

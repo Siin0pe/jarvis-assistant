@@ -10,6 +10,7 @@ use std::collections::hash_map::Entry;
 use jarvis_protocol::{ChatMessage, PluginId, ToolCall, ToolCallId};
 use serde_json::Value;
 
+use super::earlier_ids;
 use super::ports::PlanGate;
 
 /// The names plugins gave their objects in this turn, by plugin and id
@@ -52,14 +53,17 @@ pub(super) fn checked(
     messages: &[ChatMessage],
 ) -> Result<ToolCall, String> {
     let pointers = gate.ids(&call);
-    by_pointers(call, &pointers, messages)
+    let looks_up = gate.looks_up(&call);
+    by_pointers(call, &pointers, looks_up, messages)
 }
 
 /// `call` when every argument at `pointers` appeared in a tool result of
-/// `messages`, else why not. An argument left out is the tool's to refuse.
+/// `messages`, else why not; an id of an earlier request serves only a call
+/// that `looks_up` (ADR-0180). An argument left out is the tool's to refuse.
 fn by_pointers(
     call: ToolCall,
     pointers: &[String],
+    looks_up: bool,
     messages: &[ChatMessage],
 ) -> Result<ToolCall, String> {
     for pointer in pointers {
@@ -68,10 +72,13 @@ fn by_pointers(
             Some(Value::String(id)) => id.clone(),
             Some(other) => other.to_string(),
         };
-        if !messages.iter().any(|message| holds(message, &id)) {
+        if !messages.iter().any(|message| holds(message, &id, looks_up)) {
+            // Never the id itself: the model reads this among the tool
+            // results, and the same call would find it there.
             return Err(format!(
-                "the id {id:?} of {} is in no tool result of this request: \
-                 call the tool that lists them first, then use an id it gave",
+                "the id at {pointer} of {} is in no tool result of this request: call the \
+                 tool that lists them first (tools.load gives it when it is not offered), then \
+                 use an id it gave",
                 call.tool
             ));
         }
@@ -104,10 +111,13 @@ fn name_by_pointers<'n>(call: &ToolCall, pointers: &[String], names: &'n Names) 
     names.get(&call.plugin_id, id)
 }
 
-/// Whether `message` is a tool result that holds `id` as a whole word.
-fn holds(message: &ChatMessage, id: &str) -> bool {
+/// Whether `message` is a tool result that holds `id` as a whole word, one of
+/// an earlier request counting only when `earlier`.
+fn holds(message: &ChatMessage, id: &str, earlier: bool) -> bool {
     match message {
-        ChatMessage::Tool { text, .. } => contains_word(text, id),
+        ChatMessage::Tool { text, .. } => {
+            (earlier || !earlier_ids::are_in(text)) && contains_word(text, id)
+        }
         _ => false,
     }
 }

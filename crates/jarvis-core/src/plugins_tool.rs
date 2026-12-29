@@ -191,8 +191,9 @@ impl PluginLink {
             .map_or_else(|| Arc::from([]), |control| control.spoken_tools())
     }
 
-    /// The plugins that are off, the user's choice or given up after
-    /// failing, as the system prompt lists them; none while nothing answers.
+    /// The plugins that give no tool: off by the user's choice, given up
+    /// after failing, or with a required setting still empty, as the system
+    /// prompt lists them; none while nothing answers.
     pub(crate) fn off(&self) -> Vec<OffPlugin> {
         self.control().map_or_else(Vec::new, |control| {
             control
@@ -201,7 +202,9 @@ impl PluginLink {
                 .filter(|info| {
                     matches!(
                         info.state,
-                        PluginState::Disabled | PluginState::Failed { .. }
+                        PluginState::Disabled
+                            | PluginState::NeedsSettings
+                            | PluginState::Failed { .. }
                     )
                 })
                 .map(|info| OffPlugin {
@@ -337,6 +340,9 @@ fn describe(plugins: &[PluginInfo]) -> String {
         let meta = &info.manifest.plugin;
         let state = match &info.state {
             PluginState::Running => "on",
+            PluginState::NeedsSettings => {
+                "on, but it gives no tool until the user fills in its settings in Fonctions"
+            }
             PluginState::Starting => "starting",
             PluginState::Restarting { .. } => "restarting after a failure",
             PluginState::Failed { .. } => "stopped after failing; it can be restarted",

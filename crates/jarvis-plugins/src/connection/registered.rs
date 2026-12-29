@@ -11,6 +11,8 @@ use crate::object_lookup::ObjectLookup;
 use crate::offered::Offered;
 use crate::session::NextEventReader;
 
+use super::account::AccountLookup;
+
 /// An OAuth client registered by hand with an authorization server.
 #[derive(Clone, PartialEq, Eq)]
 pub struct RegisteredClient {
@@ -47,6 +49,8 @@ pub struct RegisteredServer {
     pub object_lookup: Option<ObjectLookup>,
     /// How to read the nearest upcoming item without the model.
     pub next_event: Option<NextEventReader>,
+    /// Where its provider gives the address of the account signed in to.
+    pub account: Option<AccountLookup>,
 }
 
 impl RegisteredServer {
@@ -81,6 +85,7 @@ mod tests {
             offered: Offered::default(),
             object_lookup: None,
             next_event: None,
+            account: None,
         }
     }
 

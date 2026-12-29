@@ -34,6 +34,7 @@ use crate::convert;
 use crate::offered::Offered;
 use crate::session::RmcpSession;
 
+mod account;
 mod browser;
 mod callback;
 mod failure;
@@ -42,6 +43,7 @@ mod registered;
 mod registry;
 mod vault;
 
+pub use account::AccountLookup;
 pub use browser::{Browser, SystemBrowser};
 pub use google::{google_agenda_next_event, google_servers};
 pub use registered::{RegisteredClient, RegisteredServer};
@@ -283,7 +285,10 @@ impl McpConnector for HttpConnector {
                 )
                 .map_err(|err| failure::auth(&err))?;
         }
-        let client = AuthClient::new(http_client()?, manager);
+        let http = http_client()?;
+        // Both are handles: the transport takes its own.
+        let client = AuthClient::new(http.clone(), manager);
+        let tokens = Arc::clone(&client.auth_manager);
         let transport = StreamableHttpClientTransport::with_client(
             client,
             StreamableHttpClientTransportConfig::with_uri(connection.url.as_str()),
@@ -301,11 +306,14 @@ impl McpConnector for HttpConnector {
             serve_client_with_lifecycle_and_ct(info, transport, lifecycle, stop.child_token())
                 .await
                 .map_err(|err| failure::initialization(&err))?;
-        let tools = service
-            .peer()
-            .list_all_tools()
-            .await
-            .map_err(|err| failure::request(&err))?;
+        let lookup = registered.and_then(|server| server.account.as_ref());
+        let account = async {
+            let lookup = lookup?;
+            let token = tokens.lock().await.get_access_token().await.ok()?;
+            lookup.read(&http, &token).await
+        };
+        let (tools, account) = tokio::join!(service.peer().list_all_tools(), account);
+        let tools = tools.map_err(|err| failure::request(&err))?;
         let offered = registered.map_or_else(Offered::default, |server| server.offered);
         let tools = offered
             .apply(tools)
@@ -329,7 +337,8 @@ impl McpConnector for HttpConnector {
                 .with_known_failures(known)
                 .with_offered(offered)
                 .with_object_lookup(object_lookup)
-                .with_next_event(next_event),
+                .with_next_event(next_event)
+                .with_account(account),
         ))
     }
 

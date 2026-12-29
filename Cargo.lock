@@ -3468,7 +3468,7 @@ checksum = "4754a1731458af0443709c9667302793d3f63cc90ec4ba4c8259f2b9515478e5"
 
 [[package]]
 name = "jarvis-bench"
-version = "1.0.0-beta.1"
+version = "1.0.0-beta.2"
 dependencies = [
  "anyhow",
  "clap",
@@ -3494,7 +3494,7 @@ dependencies = [
 
 [[package]]
 name = "jarvis-cli"
-version = "1.0.0-beta.1"
+version = "1.0.0-beta.2"
 dependencies = [
  "anyhow",
  "clap",
@@ -3510,7 +3510,7 @@ dependencies = [
 
 [[package]]
 name = "jarvis-core"
-version = "1.0.0-beta.1"
+version = "1.0.0-beta.2"
 dependencies = [
  "arc-swap",
  "async-trait",
@@ -3538,7 +3538,7 @@ dependencies = [
 
 [[package]]
 name = "jarvis-desktop"
-version = "1.0.0-beta.1"
+version = "1.0.0-beta.2"
 dependencies = [
  "freedesktop-desktop-entry",
  "known-folders",
@@ -3556,7 +3556,7 @@ dependencies = [
 
 [[package]]
 name = "jarvis-echo"
-version = "1.0.0-beta.1"
+version = "1.0.0-beta.2"
 dependencies = [
  "jarvis-plugins",
  "jarvis-protocol",
@@ -3570,7 +3570,7 @@ dependencies = [
 
 [[package]]
 name = "jarvis-files"
-version = "1.0.0-beta.1"
+version = "1.0.0-beta.2"
 dependencies = [
  "base64 0.22.1",
  "bytesize",
@@ -3600,7 +3600,7 @@ dependencies = [
 
 [[package]]
 name = "jarvis-mail"
-version = "1.0.0-beta.1"
+version = "1.0.0-beta.2"
 dependencies = [
  "async-trait",
  "base64 0.22.1",
@@ -3628,7 +3628,7 @@ dependencies = [
 
 [[package]]
 name = "jarvis-mail-templates"
-version = "1.0.0-beta.1"
+version = "1.0.0-beta.2"
 dependencies = [
  "jarvis-plugin-kit",
  "jarvis-plugins",
@@ -3645,7 +3645,7 @@ dependencies = [
 
 [[package]]
 name = "jarvis-model"
-version = "1.0.0-beta.1"
+version = "1.0.0-beta.2"
 dependencies = [
  "async-trait",
  "futures",
@@ -3670,7 +3670,7 @@ dependencies = [
 
 [[package]]
 name = "jarvis-models"
-version = "1.0.0-beta.1"
+version = "1.0.0-beta.2"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -3702,7 +3702,7 @@ dependencies = [
 
 [[package]]
 name = "jarvis-music"
-version = "1.0.0-beta.1"
+version = "1.0.0-beta.2"
 dependencies = [
  "futures",
  "jarvis-plugins",
@@ -3721,7 +3721,7 @@ dependencies = [
 
 [[package]]
 name = "jarvis-notes"
-version = "1.0.0-beta.1"
+version = "1.0.0-beta.2"
 dependencies = [
  "jarvis-plugin-kit",
  "jarvis-plugins",
@@ -3740,7 +3740,7 @@ dependencies = [
 
 [[package]]
 name = "jarvis-office"
-version = "1.0.0-beta.1"
+version = "1.0.0-beta.2"
 dependencies = [
  "calamine",
  "jarvis-ooxml",
@@ -3763,7 +3763,7 @@ dependencies = [
 
 [[package]]
 name = "jarvis-ooxml"
-version = "1.0.0-beta.1"
+version = "1.0.0-beta.2"
 dependencies = [
  "quick-xml 0.42.0",
  "tempfile",
@@ -3773,7 +3773,7 @@ dependencies = [
 
 [[package]]
 name = "jarvis-plugin-kit"
-version = "1.0.0-beta.1"
+version = "1.0.0-beta.2"
 dependencies = [
  "dirs 7.0.0",
  "rmcp",
@@ -3782,7 +3782,7 @@ dependencies = [
 
 [[package]]
 name = "jarvis-plugins"
-version = "1.0.0-beta.1"
+version = "1.0.0-beta.2"
 dependencies = [
  "async-trait",
  "jarvis-process",
@@ -3803,7 +3803,7 @@ dependencies = [
 
 [[package]]
 name = "jarvis-process"
-version = "1.0.0-beta.1"
+version = "1.0.0-beta.2"
 dependencies = [
  "jarvis-protocol",
  "libc",
@@ -3816,7 +3816,7 @@ dependencies = [
 
 [[package]]
 name = "jarvis-protocol"
-version = "1.0.0-beta.1"
+version = "1.0.0-beta.2"
 dependencies = [
  "async-trait",
  "fluent-bundle",
@@ -3841,7 +3841,7 @@ dependencies = [
 
 [[package]]
 name = "jarvis-protocol-derive"
-version = "1.0.0-beta.1"
+version = "1.0.0-beta.2"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -3852,7 +3852,7 @@ dependencies = [
 
 [[package]]
 name = "jarvis-reminders"
-version = "1.0.0-beta.1"
+version = "1.0.0-beta.2"
 dependencies = [
  "icu_calendar",
  "icu_datetime",
@@ -3877,7 +3877,7 @@ dependencies = [
 
 [[package]]
 name = "jarvis-screen"
-version = "1.0.0-beta.1"
+version = "1.0.0-beta.2"
 dependencies = [
  "base64 0.22.1",
  "display-info",
@@ -3897,7 +3897,7 @@ dependencies = [
 
 [[package]]
 name = "jarvis-shell"
-version = "1.0.0-beta.1"
+version = "1.0.0-beta.2"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -3940,14 +3940,14 @@ dependencies = [
 
 [[package]]
 name = "jarvis-spoken"
-version = "1.0.0-beta.1"
+version = "1.0.0-beta.2"
 dependencies = [
  "unicode-normalization",
 ]
 
 [[package]]
 name = "jarvis-storage"
-version = "1.0.0-beta.1"
+version = "1.0.0-beta.2"
 dependencies = [
  "apple-native-keyring-store",
  "dbus-secret-service-keyring-store",
@@ -3975,7 +3975,7 @@ dependencies = [
 
 [[package]]
 name = "jarvis-study"
-version = "1.0.0-beta.1"
+version = "1.0.0-beta.2"
 dependencies = [
  "jarvis-ooxml",
  "jarvis-plugin-kit",
@@ -3998,7 +3998,7 @@ dependencies = [
 
 [[package]]
 name = "jarvis-system"
-version = "1.0.0-beta.1"
+version = "1.0.0-beta.2"
 dependencies = [
  "bytesize",
  "calculette",
@@ -4020,7 +4020,7 @@ dependencies = [
 
 [[package]]
 name = "jarvis-voice"
-version = "1.0.0-beta.1"
+version = "1.0.0-beta.2"
 dependencies = [
  "anyhow",
  "arc-swap",
@@ -4053,7 +4053,7 @@ dependencies = [
 
 [[package]]
 name = "jarvis-websearch"
-version = "1.0.0-beta.1"
+version = "1.0.0-beta.2"
 dependencies = [
  "dom_smoothie",
  "encoding_rs",
@@ -4075,7 +4075,7 @@ dependencies = [
 
 [[package]]
 name = "jarvis-writing"
-version = "1.0.0-beta.1"
+version = "1.0.0-beta.2"
 dependencies = [
  "clipboard-win",
  "jarvis-plugins",

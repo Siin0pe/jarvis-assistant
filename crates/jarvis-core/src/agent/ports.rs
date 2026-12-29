@@ -197,6 +197,12 @@ pub trait PlanGate: Send + Sync {
         Vec::new()
     }
 
+    /// Whether `call` only looks something up: a plugin's tool that changes
+    /// nothing, or a lookup Jarvis knows of an online account. By default, no.
+    fn looks_up(&self, _call: &ToolCall) -> bool {
+        false
+    }
+
     /// Whether `tool` of `plugin` gives figures that change (its manifest's
     /// `liveData`). By default, no.
     fn live_data(&self, _plugin: &PluginId, _tool: &str) -> bool {

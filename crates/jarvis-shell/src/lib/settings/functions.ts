@@ -12,9 +12,14 @@ import type { PluginState } from "../protocol/PluginState";
 import { texts } from "../texts";
 import { ONLINE } from "./rights";
 
-/** Whether the plugin is on: running, or on its way there. */
+/** Whether the plugin is on: running, on its way there, or waiting for its settings. */
 export function isOn(state: PluginState): boolean {
   return state.status !== "disabled" && state.status !== "failed";
+}
+
+/** Whether the plugin gives its tools, now or in a moment: on, with its required settings filled. */
+export function isUsable(state: PluginState): boolean {
+  return isOn(state) && state.status !== "needs_settings";
 }
 
 /**
@@ -35,6 +40,8 @@ export function stateLine(state: PluginState): { text: string; problem: boolean 
       return { text: texts.functions.on, problem: false };
     case "disabled":
       return { text: texts.functions.off, problem: false };
+    case "needs_settings":
+      return { text: texts.functions.needsSettings, problem: true };
     case "starting":
       return { text: texts.functions.starting, problem: false };
     case "restarting":

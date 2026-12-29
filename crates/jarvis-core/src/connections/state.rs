@@ -6,8 +6,8 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, OnceLock};
 
 use jarvis_protocol::{
-    CommandError, Connection, ConnectionId, ConnectionState, ConnectionStore, Event, McpConnector,
-    ServerHost,
+    AccountAddress, CommandError, Connection, ConnectionId, ConnectionState, ConnectionStore,
+    Event, McpConnector, ServerHost,
 };
 use parking_lot::Mutex;
 use tokio::sync::watch;
@@ -26,6 +26,8 @@ pub(super) struct Entry {
     /// The tools seen on this connection, kept after a disconnect or a
     /// failure so removing it forgets their rules (ADR-0177).
     pub(super) tools: Vec<String>,
+    /// The account's address, since its server last connected.
+    pub(super) account: Option<AccountAddress>,
 }
 
 impl Entry {
@@ -36,6 +38,7 @@ impl Entry {
             state: watch::Sender::new(ConnectionState::Disconnected),
             run: None,
             tools: Vec::new(),
+            account: None,
         }
     }
 
@@ -65,6 +68,13 @@ pub(crate) struct Inner {
 }
 
 impl Inner {
+    /// Keeps the address of `id`'s account, or that it is not known.
+    pub(super) fn set_account(&self, id: &ConnectionId, account: Option<AccountAddress>) {
+        if let Some(entry) = self.entries.lock().get_mut(id) {
+            entry.account = account;
+        }
+    }
+
     /// Sets `id`'s state and publishes it, unless the connection is gone.
     pub(crate) fn set_state(&self, id: &ConnectionId, state: ConnectionState) {
         {

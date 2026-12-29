@@ -92,6 +92,8 @@ async fn run(
         .iter()
         .map(|spec| policy::for_tool(server, spec))
         .collect();
+    // A copy: the engine takes the session.
+    inner.set_account(&id, session.account().cloned());
     let owner = id.owner();
     let attached = inner
         .servers

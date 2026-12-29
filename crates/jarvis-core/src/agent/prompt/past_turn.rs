@@ -5,18 +5,22 @@
 //! the sentence for the next request and called nothing (JAR-523).
 
 use jarvis_protocol::{
-    ChatMessage, CoreToolName, RequestedToolCall, ToolCall, ToolOutcome, Turn, UserInput,
+    CONNECTION_OWNER_PREFIX, ChatMessage, CoreToolName, RequestedToolCall, ToolCall, ToolContent,
+    ToolOutcome, Turn, UserInput,
 };
 
+use super::super::earlier_ids;
 use super::messages::assistant;
 use super::request::request_parts;
 
 /// What a past call answered, as the model reads it: never what the tool
 /// gave, which is out of date, may be long, and would let an id or an
 /// address of an earlier turn pass for one read now (`tool_ids.rs`, `given.rs`).
+/// An online account's result keeps its ids alone, to read again (ADR-0180).
 pub(super) const RAN: &str = "Done.";
 
-/// The longest arguments of a past call given again, in bytes of JSON
+/// The longest arguments of a past call given again, and the longest ids it
+/// gave, in bytes of JSON
 /// (`docs/rules/numbers.md`): those of a document written are read again at
 /// every later request.
 pub(super) const MAX_ARGUMENTS: usize = 1_000;
@@ -42,29 +46,50 @@ pub(super) fn push(messages: &mut Vec<ChatMessage>, turn: &Turn) -> Result<(), S
     Ok(())
 }
 
-/// Pushes the calls of `turn` that ran, as one plan, each with [`RAN`].
+/// Pushes the calls of `turn` that ran, each with [`answered`]: as one plan, but
+/// for `tools.load`, a step of its own before the calls it made possible.
+/// Without it, the model read that a deferred tool is called at once, and,
+/// that tool not being in the request, took one whose name begins alike
+/// (`listen.pause` for `list_…`).
 fn push_calls(messages: &mut Vec<ChatMessage>, turn: &Turn) {
-    let tool_calls: Vec<_> = turn
+    let ran: Vec<_> = turn
         .tool_calls
         .iter()
         .filter(|call| ran(call, turn))
-        .filter_map(given_again)
+        .filter_map(|call| Some((given_again(call)?, answered(call, turn))))
         .collect();
-    if tool_calls.is_empty() {
-        return;
-    }
-    let results: Vec<_> = tool_calls
-        .iter()
-        .map(|call| ChatMessage::Tool {
+    for step in
+        ran.chunk_by(|(call, _), (next, _)| loads_tools(&call.name) == loads_tools(&next.name))
+    {
+        messages.push(ChatMessage::Assistant {
+            text: String::new(),
+            tool_calls: step.iter().map(|(call, _)| call.clone()).collect(),
+        });
+        messages.extend(step.iter().map(|(call, text)| ChatMessage::Tool {
             call_id: call.id.clone(),
-            text: RAN.to_owned(),
+            text: text.clone(),
+        }));
+    }
+}
+
+/// What `call` answered, as the model reads it again: the ids an online
+/// account gave, else [`RAN`].
+fn answered(call: &ToolCall, turn: &Turn) -> String {
+    let online = call.plugin_id.as_str().starts_with(CONNECTION_OWNER_PREFIX);
+    turn.tool_results
+        .iter()
+        .filter(|result| online && result.call_id == call.id)
+        .flat_map(|result| &result.content)
+        .find_map(|content| match content {
+            ToolContent::Text { text } => earlier_ids::given(text, MAX_ARGUMENTS),
+            _ => None,
         })
-        .collect();
-    messages.push(ChatMessage::Assistant {
-        text: String::new(),
-        tool_calls,
-    });
-    messages.extend(results);
+        .unwrap_or_else(|| RAN.to_owned())
+}
+
+/// Whether the tool `name` puts others in the request.
+fn loads_tools(name: &str) -> bool {
+    name == CoreToolName::ToolsLoad.as_str()
 }
 
 /// Whether `call` did what it asked. One refused or failed is told by the
@@ -76,13 +101,11 @@ pub(in crate::agent) fn ran(call: &ToolCall, turn: &Turn) -> bool {
 }
 
 /// `call` as the model wrote it, unless its arguments are too long or it
-/// only loaded a text that is no longer in the conversation.
+/// only read a skill, whose text is no longer in the conversation.
 fn given_again(call: &ToolCall) -> Option<RequestedToolCall> {
     let arguments = call.arguments.to_string();
-    let loads = [CoreToolName::LoadSkill, CoreToolName::ToolsLoad]
-        .iter()
-        .any(|loader| loader.as_str() == call.tool);
-    (!loads && arguments.len() <= MAX_ARGUMENTS).then(|| RequestedToolCall {
+    let skill = call.tool == CoreToolName::LoadSkill.as_str();
+    (!skill && arguments.len() <= MAX_ARGUMENTS).then(|| RequestedToolCall {
         id: call.id.as_str().to_owned(),
         name: call.tool.clone(),
         arguments,

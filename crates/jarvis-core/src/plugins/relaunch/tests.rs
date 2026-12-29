@@ -160,3 +160,25 @@ async fn wait_for_ready_wakes_and_reports_a_failed_required_dependency() {
         "{err}"
     );
 }
+
+#[tokio::test]
+async fn a_plugin_with_settings_to_fill_in_says_so_at_once() {
+    let mail = PluginId::new("jarvis.mail");
+    let plugins = Mutex::new(BTreeMap::from([entry(
+        "jarvis.mail",
+        "Mail",
+        PluginState::NeedsSettings,
+    )]));
+
+    let told = wait_for_ready(
+        &plugins,
+        &Notify::new(),
+        &mail,
+        "Mail",
+        std::slice::from_ref(&mail),
+    )
+    .await
+    .expect("the plugin is on");
+
+    assert!(told.contains("gives no tool yet"), "{told}");
+}

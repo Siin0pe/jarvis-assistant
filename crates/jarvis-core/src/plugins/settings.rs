@@ -53,9 +53,23 @@ fn with_defaults(decls: &[SettingDecl], mut recorded: RecordedSettings) -> Recor
     recorded
 }
 
+/// Whether `recorded` leaves a required setting of `decls` with no value, or
+/// a blank one.
+fn lacks_required(decls: &[SettingDecl], recorded: &RecordedSettings) -> bool {
+    decls
+        .iter()
+        .filter(|decl| decl.required)
+        .any(|decl| match recorded.values.get(&decl.key) {
+            None => true,
+            Some(SettingValue::Text(text)) => text.trim().is_empty(),
+            Some(SettingValue::Bool(_) | SettingValue::Number(_)) => false,
+        })
+}
+
 /// `spec` with the settings of the plugin in each server's environment,
-/// read off the async threads (a file and the credential store). Never
-/// logged: the environment holds the secrets.
+/// read off the async threads (a file and the credential store); `None`
+/// while a required one is empty. Never logged: the environment holds the
+/// secrets.
 ///
 /// # Errors
 ///
@@ -65,12 +79,16 @@ pub(super) async fn launch_spec(
     store: &Arc<dyn PluginStore>,
     decls: &[SettingDecl],
     spec: &PluginEngineSpec,
-) -> Result<PluginEngineSpec, String> {
+) -> Result<Option<PluginEngineSpec>, String> {
     if decls.is_empty() {
-        return Ok(spec.clone());
+        return Ok(Some(spec.clone()));
     }
     let recorded = read(store, &spec.plugin_id, decls, SecretValues::Read).await?;
-    let env: Vec<(String, String)> = with_defaults(decls, recorded)
+    let recorded = with_defaults(decls, recorded);
+    if lacks_required(decls, &recorded) {
+        return Ok(None);
+    }
+    let env: Vec<(String, String)> = recorded
         .values
         .iter()
         .map(|(key, value)| (env_name(key), env_value(value)))
@@ -79,7 +97,7 @@ pub(super) async fn launch_spec(
     for server in &mut spec.servers {
         server.env.extend(env.iter().cloned());
     }
-    Ok(spec)
+    Ok(Some(spec))
 }
 
 /// The values of `plugin_id`'s settings for its settings screen: each one
@@ -216,6 +234,21 @@ mod tests {
         let filled = with_defaults(&decls, recorded).values;
         assert_eq!(filled["a"], SettingValue::Number(9));
         assert_eq!(filled["b"], SettingValue::Number(2));
+    }
+
+    #[test]
+    fn a_required_setting_with_no_value_or_a_blank_one_is_lacking() {
+        let mut address = decl("address", SettingKind::Text, None);
+        address.required = true;
+        let decls = [address, decl("host", SettingKind::Text, None)];
+        let holding = |key: &str, text: &str| RecordedSettings {
+            values: BTreeMap::from([(key.to_owned(), SettingValue::Text(text.to_owned()))]),
+            secrets_set: Vec::new(),
+        };
+        assert!(lacks_required(&decls, &RecordedSettings::default()));
+        assert!(lacks_required(&decls, &holding("host", "x")));
+        assert!(lacks_required(&decls, &holding("address", " ")));
+        assert!(!lacks_required(&decls, &holding("address", "x")));
     }
 
     #[test]

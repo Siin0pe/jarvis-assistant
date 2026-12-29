@@ -32,6 +32,7 @@ options: Array<string>,
  */
 default: SettingValue | null, 
 /**
- * The plugin cannot start without it: the HUD asks for it on enable.
+ * The plugin does not start without it: it stays
+ * [`NeedsSettings`](super::PluginState::NeedsSettings) until it is filled.
  */
 required: boolean, };

@@ -12,6 +12,7 @@ use icu_properties::props::DefaultIgnorableCodePoint;
 
 use crate::ids::{ConnectionId, PluginId};
 
+mod account;
 mod address;
 pub mod agenda;
 mod arguments;
@@ -24,6 +25,7 @@ mod search;
 pub mod sheets;
 pub mod slides;
 
+pub use account::{ACCOUNT_ADDRESS_MAX_CHARS, AccountAddress};
 pub use address::{
     CONNECTION_TEXT_MAX_CHARS, CONNECTION_URL_MAX_BYTES, ConnectionInputError, ConnectionText,
     ConnectionUrl,
