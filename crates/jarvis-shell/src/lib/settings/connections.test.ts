@@ -25,7 +25,7 @@ import {
 import { level } from "./tools";
 
 const AGENDA: ConnectionInfo = {
-  connection: { id: "c1", name: "Agenda", url: "https://agenda.example/mcp", publisher: null },
+  connection: { kind: "online", id: "c1", name: "Agenda", url: "https://agenda.example/mcp", publisher: null },
   state: { status: "disconnected" },
 };
 

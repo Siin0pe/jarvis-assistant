@@ -91,7 +91,7 @@ fn server_call(
 ) -> ToolCall {
     ToolCall {
         id: ToolCallId::new("c1"),
-        plugin_id: conn.id.owner(),
+        plugin_id: conn.id().owner(),
         tool: tool.to_owned(),
         arguments,
         decision,

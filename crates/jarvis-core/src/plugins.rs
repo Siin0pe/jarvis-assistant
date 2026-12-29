@@ -31,7 +31,7 @@ mod offer;
 mod popups;
 mod registry;
 mod relaunch;
-mod restarts;
+pub(crate) mod restarts;
 mod settings;
 mod state;
 mod supervision;

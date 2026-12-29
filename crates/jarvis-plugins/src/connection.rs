@@ -1,12 +1,14 @@
-//! The connections' MCP servers online (ADR-0102): [`HttpConnector`]
-//! implements the protocol's [`McpConnector`] with rmcp's Streamable HTTP
-//! client and its implementation of the MCP authorization (OAuth 2.1 with
-//! PKCE, protected resource metadata, Client ID Metadata Document first,
-//! then Dynamic Client Registration).
+//! The connections' MCP servers (ADR-0102, ADR-0181): [`HttpConnector`]
+//! implements the protocol's [`McpConnector`] for a server online with
+//! rmcp's Streamable HTTP client and its implementation of the MCP
+//! authorization (OAuth 2.1 with PKCE, protected resource metadata, Client ID
+//! Metadata Document first, then Dynamic Client Registration), and for a
+//! local program over stdio (`local.rs`).
 //!
-//! The tokens go to the [`ConnectionVault`], the system credential store,
-//! never to a file or a log; rmcp's own lines are kept out of the log but
-//! for its errors (`jarvis-storage`'s `quiet_mcp`).
+//! The tokens and the local variables' values go to the [`ConnectionVault`],
+//! the system credential store, never to a file or a log; rmcp's own lines
+//! are kept out of the log but for its errors (`jarvis-storage`'s
+//! `quiet_mcp`).
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -39,6 +41,7 @@ mod browser;
 mod callback;
 mod failure;
 mod google;
+mod local;
 mod registered;
 mod registry;
 mod vault;
@@ -118,16 +121,22 @@ impl HttpConnector {
         self
     }
 
-    /// An authorization manager for `connection`'s server, its tokens in
-    /// the vault.
+    /// An authorization manager for an online `connection`'s server, its
+    /// tokens in the vault.
     async fn manager(&self, connection: &Connection) -> Result<AuthorizationManager, ConnectError> {
-        let mut manager = AuthorizationManager::new(connection.url.as_str())
+        let Some(url) = connection.url() else {
+            return Err(ConnectError::Failed {
+                failure: ConnectionFailure::AuthorizationUnsupported,
+                detail: "a local server has no sign-in".to_owned(),
+            });
+        };
+        let mut manager = AuthorizationManager::new(url.as_str())
             .await
             .map_err(|err| failure::auth(&err))?;
         manager.set_credential_store(vault::VaultCredentials::new(
             Arc::clone(&self.vault),
             // A copy: the store outlives the borrowed connection.
-            connection.id.clone(),
+            connection.id().clone(),
         ));
         Ok(manager)
     }
@@ -263,6 +272,18 @@ impl McpConnector for HttpConnector {
     }
 
     async fn connect(&self, connection: &Connection) -> Result<Box<dyn McpSession>, ConnectError> {
+        let (id, url) = match connection {
+            Connection::Online { id, url, .. } => (id, url),
+            Connection::Local {
+                id,
+                command,
+                args,
+                env,
+                ..
+            } => {
+                return local::connect(&self.vault, id, command, args, env, client_info()).await;
+            }
+        };
         let mut manager = self.manager(connection).await?;
         // Kept tokens configure the client; without any, the requests go
         // without a token and a server that wants one answers 401.
@@ -270,7 +291,7 @@ impl McpConnector for HttpConnector {
             .initialize_from_store()
             .await
             .map_err(|err| failure::auth(&err))?;
-        if let Some(server) = self.registered(&connection.url) {
+        if let Some(server) = self.registered(url) {
             let client = registered_client(server)?;
             // Such a server may answer without a token, and list its tools
             // (Google does): no 401 would ever ask for the sign-in.
@@ -280,7 +301,7 @@ impl McpConnector for HttpConnector {
             // The store keeps the client's id, not the secret a refresh wants.
             manager
                 .configure_client(
-                    OAuthClientConfig::new(&client.id, connection.url.as_str())
+                    OAuthClientConfig::new(&client.id, url.as_str())
                         .with_client_secret(&client.secret),
                 )
                 .map_err(|err| failure::auth(&err))?;
@@ -291,12 +312,12 @@ impl McpConnector for HttpConnector {
         let tokens = Arc::clone(&client.auth_manager);
         let transport = StreamableHttpClientTransport::with_client(
             client,
-            StreamableHttpClientTransportConfig::with_uri(connection.url.as_str()),
+            StreamableHttpClientTransportConfig::with_uri(url.as_str()),
         );
         let stop = CancellationToken::new();
         // A child token: rmcp cancels its own when the connection ends, and
         // `stop` must tell only a stop Jarvis asked for.
-        let registered = self.registered(&connection.url);
+        let registered = self.registered(url);
         let (info, lifecycle) = if registered.is_some() {
             (client_info_with_approval(), newest_first())
         } else {
@@ -320,15 +341,8 @@ impl McpConnector for HttpConnector {
             .into_iter()
             .map(convert::tool_spec)
             .collect();
-        tracing::info!(connection_id = %connection.id, "MCP server online connected");
-        let session = RmcpSession::run(
-            connection.id.owner(),
-            connection.id.to_string(),
-            tools,
-            None,
-            service,
-            stop,
-        );
+        tracing::info!(connection_id = %id, "MCP server online connected");
+        let session = RmcpSession::run(id.owner(), id.to_string(), tools, None, service, stop);
         let known = registered.map_or(&[][..], |server| server.known_failures);
         let object_lookup = registered.and_then(|server| server.object_lookup);
         let next_event = registered.and_then(|server| server.next_event);
@@ -343,8 +357,14 @@ impl McpConnector for HttpConnector {
     }
 
     async fn authorize(&self, connection: &Connection, lang: Lang) -> Result<(), ConnectError> {
+        let Some(url) = connection.url() else {
+            return Err(ConnectError::Failed {
+                failure: ConnectionFailure::AuthorizationUnsupported,
+                detail: "a local server has no sign-in".to_owned(),
+            });
+        };
         let registered = self
-            .registered(&connection.url)
+            .registered(url)
             .map(|server| registered_client(server).map(|client| (server, client)))
             .transpose()?;
         // Bound first: the redirect names its port.
@@ -396,15 +416,21 @@ impl McpConnector for HttpConnector {
             .handle_callback_with_issuer(&answer.code, &answer.state, answer.issuer.as_deref())
             .await
             .map_err(|err| failure::auth(&err))?;
-        tracing::info!(connection_id = %connection.id, "signed in to an MCP server online");
+        tracing::info!(connection_id = %connection.id(), "signed in to an MCP server online");
         Ok(())
     }
 
     async fn forget(&self, connection: &Connection) -> Result<(), ConnectError> {
+        if connection.url().is_none() {
+            // A local connection keeps its environment values until removal;
+            // the host erases them from the vault (ADR-0181).
+            return Ok(());
+        }
         let vault = Arc::clone(&self.vault);
         // A copy: the blocking task takes its own.
-        let id = connection.id.clone();
-        match tokio::task::spawn_blocking(move || vault.clear(&id)).await {
+        let id = connection.id().clone();
+        let secret = jarvis_protocol::ConnectionSecret::OAuth;
+        match tokio::task::spawn_blocking(move || vault.clear(&id, &secret)).await {
             Ok(Ok(())) => Ok(()),
             Ok(Err(err)) => Err(ConnectError::Failed {
                 failure: ConnectionFailure::VaultUnavailable,

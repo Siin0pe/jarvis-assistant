@@ -1,6 +1,6 @@
 # ADR-0004: Built-in plugins as MCP servers
 
-- Status: Accepted, « No plugin is installed at runtime » amended by [ADR-0138](ADR-0138-team-plugins-installed-afterwards.md)
+- Status: Accepted, « No plugin is installed at runtime » amended by [ADR-0138](ADR-0138-team-plugins-installed-afterwards.md); a local MCP program added by the user is a connection ([ADR-0181](ADR-0181-local-mcp-server-over-stdio.md))
 - Date: 2026-12-03
 - Tickets: JAR-7, JAR-23 to JAR-34
 

@@ -196,6 +196,7 @@ messages! {
     receipt_done(step: &str) => "receipt-done";
     action_online() => "action-online";
     action_unknown() => "action-unknown";
+    local_action_done() => "local-action-done";
     online_action_done() => "online-action-done";
     use_tool_online(tool: &str) => "use-tool-online";
     mail_send(to: &str) => "mail-send";

@@ -90,15 +90,17 @@ fn a_name_is_trimmed_short_and_on_one_line() {
 fn a_connection_refuses_a_field_it_does_not_know_and_a_bad_address() {
     let read = |value: serde_json::Value| serde_json::from_value::<Connection>(value);
     let connection = read(json!({
+        "kind": "online",
         "id": "c1",
         "name": "Agenda",
         "url": "https://calendarmcp.googleapis.com/mcp/v1",
         "publisher": "Google",
     }))
     .unwrap();
-    assert_eq!(connection.publisher.unwrap().as_str(), "Google");
+    assert_eq!(connection.publisher().unwrap().as_str(), "Google");
     assert!(
         read(json!({
+            "kind": "online",
             "id": "c1",
             "name": "Agenda",
             "url": "https://calendarmcp.googleapis.com/mcp/v1",
@@ -109,12 +111,97 @@ fn a_connection_refuses_a_field_it_does_not_know_and_a_bad_address() {
     );
     assert!(
         read(json!({
+            "kind": "online",
             "id": "c1",
             "name": "Agenda",
             "url": "http://calendarmcp.googleapis.com/mcp/v1",
             "publisher": null,
         }))
         .is_err()
+    );
+}
+
+#[test]
+fn a_local_connection_holds_a_program_arguments_and_variable_names() {
+    let connection: Connection = serde_json::from_value(json!({
+        "kind": "local",
+        "id": "c1",
+        "name": "Notes",
+        "command": "npx",
+        "args": ["-y", "@example/notes"],
+        "env": ["NOTES_KEY"],
+    }))
+    .unwrap();
+    assert!(connection.is_local());
+    assert_eq!(connection.url(), None);
+    assert!(
+        serde_json::from_value::<Connection>(json!({
+            "kind": "local",
+            "id": "c1",
+            "name": "Notes",
+            "command": "npx",
+            "args": [],
+            "env": [],
+            "url": "https://mcp.example.com/mcp",
+        }))
+        .is_err()
+    );
+}
+
+#[test]
+fn a_local_program_and_its_variables_keep_their_bounds_and_visible_chars() {
+    let command = |text: &str| ConnectionCommand::new(text);
+    let arg = |text: &str| ConnectionArgument::new(text);
+    assert_eq!(command("   "), Err(ConnectionInputError::Empty));
+    assert_eq!(command("npx\nfoo"), Err(ConnectionInputError::Control));
+    assert_eq!(command("npx\u{202e}"), Err(ConnectionInputError::Hidden));
+    assert_eq!(arg("a\u{200b}b"), Err(ConnectionInputError::Hidden));
+    assert!(arg("line\nbreak").is_ok(), "reserved for a .cmd refusal");
+    let long = format!("{}{}", "a".repeat(1000), "b".repeat(1000));
+    assert!(command(&long).is_ok());
+    let args = vec![arg(&"x".repeat(1049)).unwrap()];
+    assert_eq!(
+        validate_local(&command(&long).unwrap(), &args, &[]),
+        Err(ConnectionInputError::ProgramTooLong)
+    );
+    assert_eq!(
+        ConnectionEnvName::new("1KEY"),
+        Err(ConnectionInputError::BadEnvName)
+    );
+    assert_eq!(
+        ConnectionEnvName::new("BAD-NAME"),
+        Err(ConnectionInputError::BadEnvName)
+    );
+    assert!(ConnectionEnvName::new("NOTES_KEY").is_ok());
+    assert_eq!(
+        ConnectionEnvValue::new(&"x".repeat(CONNECTION_ENV_VALUE_MAX_CHARS + 1)),
+        Err(ConnectionInputError::EnvValueTooLong)
+    );
+    // Each non-BMP character takes two UTF-16 code units in Windows' vault.
+    let emoji = "😀".repeat(CONNECTION_ENV_VALUE_MAX_CHARS / 2 + 1);
+    assert_eq!(
+        ConnectionEnvValue::new(&emoji),
+        Err(ConnectionInputError::EnvValueTooLong)
+    );
+    let secret = ConnectionEnvValue::new("s3cr3t-token").unwrap();
+    assert!(!format!("{secret:?}").contains("s3cr3t-token"));
+    let names: Vec<ConnectionEnvName> = (0..=CONNECTION_ENV_MAX)
+        .map(|n| ConnectionEnvName::new(&format!("KEY_{n}")).unwrap())
+        .collect();
+    assert_eq!(
+        validate_local(&command("npx").unwrap(), &[], &names),
+        Err(ConnectionInputError::TooManyEnv)
+    );
+    assert_eq!(
+        validate_local(
+            &command("npx").unwrap(),
+            &[],
+            &[
+                ConnectionEnvName::new("KEY").unwrap(),
+                ConnectionEnvName::new("KEY").unwrap()
+            ]
+        ),
+        Err(ConnectionInputError::DuplicateEnv)
     );
 }
 

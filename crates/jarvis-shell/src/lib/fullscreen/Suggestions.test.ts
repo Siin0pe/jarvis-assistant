@@ -71,6 +71,7 @@ function plugin(id: string, tools: ToolPolicy[], state: PluginState = { status: 
 function connection(id: string, tools: string[], connected: boolean): ConnectionInfo {
   return {
     connection: {
+      kind: "online",
       id: id as ConnectionId,
       name: "Compte",
       url: "https://example.test/mcp/v1",

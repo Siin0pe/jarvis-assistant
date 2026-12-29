@@ -63,7 +63,7 @@ mod program;
 
 pub use output::LineReport;
 use output::{ErrorOutput, drain, read_start};
-pub use program::{Pipes, Program};
+pub use program::{Environment, Pipes, Program};
 use system::{Current, Group as _, System};
 
 /// What a program that ran to its end wrote ([`Child::output`]). It may hold
@@ -165,6 +165,9 @@ impl Child {
     /// Starts `program`, its error output not read yet.
     async fn launch(program: Program, pipes: Pipes) -> io::Result<Self> {
         let mut command = CommandWrap::with_new(&program.path, |command| {
+            if program.environment == Environment::Explicit {
+                command.env_clear();
+            }
             command
                 .args(&program.args)
                 .envs(program.env.iter().map(|(name, value)| (name, value)))

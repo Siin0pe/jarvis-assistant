@@ -7,11 +7,19 @@ use std::sync::Arc;
 
 use jarvis_core::{ConnectionHost, EventBus, PermissionGate, ServerSearch};
 use jarvis_plugins::{HttpConnector, McpRegistry, SystemBrowser, google_servers};
-use jarvis_protocol::{Connection, ConnectionStore, ConnectionVault, McpConnector, ServerHost};
+use jarvis_protocol::{
+    Connection, ConnectionConsent, ConnectionInputError, ConnectionStore, ConnectionVault,
+    McpConnector, ServerHost,
+};
 use jarvis_storage::{Config, ConfigStore};
 
 /// The connections `config` records.
-pub(super) fn recorded(config: &Config) -> Vec<Connection> {
+///
+/// # Errors
+///
+/// [`ConnectionInputError`] when a local connection's program and arguments
+/// do not fit together.
+pub(super) fn recorded(config: &Config) -> Result<Vec<Connection>, ConnectionInputError> {
     config
         .connections
         .iter()
@@ -27,13 +35,12 @@ pub(super) fn connection_host(
     bus: &EventBus,
     permissions: PermissionGate,
     recorded: Vec<Connection>,
+    consent: Arc<dyn ConnectionConsent>,
 ) -> (ConnectionHost, Arc<ServerSearch>) {
+    let vault = Arc::clone(store) as Arc<dyn ConnectionVault>;
     let connector: Arc<dyn McpConnector> = Arc::new(
-        HttpConnector::new(
-            Arc::clone(store) as Arc<dyn ConnectionVault>,
-            Arc::new(SystemBrowser),
-        )
-        .with_registered(google_servers()),
+        HttpConnector::new(Arc::clone(&vault), Arc::new(SystemBrowser))
+            .with_registered(google_servers()),
     );
     let search = Arc::new(ServerSearch::new(
         Arc::clone(&connector),
@@ -46,6 +53,8 @@ pub(super) fn connection_host(
         bus.clone(),
         recorded,
     )
-    .with_permissions(permissions);
+    .with_permissions(permissions)
+    .with_vault(vault)
+    .with_consent(consent);
     (host, search)
 }

@@ -1,28 +1,168 @@
 //! A connection as it is recorded, where it stands, and what its server
 //! publishes about its sign-in.
 
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 use ts_rs::TS;
 
-use super::address::{ConnectionText, ConnectionUrl};
+use super::address::{
+    ConnectionArgument, ConnectionCommand, ConnectionEnvName, ConnectionText, ConnectionUrl,
+    validate_local,
+};
 use crate::ids::ConnectionId;
 use crate::verdict::PermissionReason;
 
-/// A connection the user added (`connection.add`), as `config.toml`
-/// records it. Its tokens are never here: they are in the system credential
-/// store.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
+/// A connection the user added (`connection.add`, `connection.add_local`),
+/// as `config.toml` records it. Its tokens and environment values are never
+/// here: they are in the system credential store.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(
+    tag = "kind",
+    rename_all = "snake_case",
+    rename_all_fields = "camelCase",
+    deny_unknown_fields
+)]
 #[ts(export)]
-pub struct Connection {
-    /// Its id, drawn by the core.
-    pub id: ConnectionId,
-    /// Its name, as the user knows it (« Google Agenda »).
-    pub name: ConnectionText,
-    /// The address of its MCP endpoint.
-    pub url: ConnectionUrl,
-    /// Who publishes the server (« Google »), when known.
-    pub publisher: Option<ConnectionText>,
+pub enum Connection {
+    /// An MCP server online, reached by its address (ADR-0102).
+    Online {
+        /// Its id, drawn by the core.
+        id: ConnectionId,
+        /// Its name, as the user knows it (« Google Agenda »).
+        name: ConnectionText,
+        /// The address of its MCP endpoint.
+        url: ConnectionUrl,
+        /// Who publishes the server (« Google »), when known.
+        publisher: Option<ConnectionText>,
+    },
+    /// A local MCP server on the computer, started over stdio (ADR-0181).
+    Local {
+        /// Its id, drawn by the core.
+        id: ConnectionId,
+        /// Its name, as the user knows it.
+        name: ConnectionText,
+        /// The program to run, looked up in `PATH` or given as a path.
+        command: ConnectionCommand,
+        /// The arguments given to the program.
+        args: Vec<ConnectionArgument>,
+        /// The names of its environment variables; their values are in the
+        /// credential store.
+        env: Vec<ConnectionEnvName>,
+    },
+}
+
+/// The same shape, read before the local fields are checked together.
+#[derive(Deserialize)]
+#[serde(
+    tag = "kind",
+    rename_all = "snake_case",
+    rename_all_fields = "camelCase",
+    deny_unknown_fields
+)]
+enum RawConnection {
+    Online {
+        id: ConnectionId,
+        name: ConnectionText,
+        url: ConnectionUrl,
+        publisher: Option<ConnectionText>,
+    },
+    Local {
+        id: ConnectionId,
+        name: ConnectionText,
+        command: ConnectionCommand,
+        args: Vec<ConnectionArgument>,
+        env: Vec<ConnectionEnvName>,
+    },
+}
+
+impl<'de> Deserialize<'de> for Connection {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        match RawConnection::deserialize(deserializer)? {
+            RawConnection::Online {
+                id,
+                name,
+                url,
+                publisher,
+            } => Ok(Self::Online {
+                id,
+                name,
+                url,
+                publisher,
+            }),
+            RawConnection::Local {
+                id,
+                name,
+                command,
+                args,
+                env,
+            } => Self::local(id, name, command, args, env).map_err(serde::de::Error::custom),
+        }
+    }
+}
+
+impl Connection {
+    /// A local connection, its program, arguments and variable names checked
+    /// together.
+    ///
+    /// # Errors
+    ///
+    /// A [`ConnectionInputError`](super::ConnectionInputError) saying what
+    /// does not fit.
+    pub fn local(
+        id: ConnectionId,
+        name: ConnectionText,
+        command: ConnectionCommand,
+        args: Vec<ConnectionArgument>,
+        env: Vec<ConnectionEnvName>,
+    ) -> Result<Self, super::ConnectionInputError> {
+        validate_local(&command, &args, &env)?;
+        Ok(Self::Local {
+            id,
+            name,
+            command,
+            args,
+            env,
+        })
+    }
+
+    /// Its id.
+    #[must_use]
+    pub fn id(&self) -> &ConnectionId {
+        match self {
+            Self::Online { id, .. } | Self::Local { id, .. } => id,
+        }
+    }
+
+    /// Its name.
+    #[must_use]
+    pub fn name(&self) -> &ConnectionText {
+        match self {
+            Self::Online { name, .. } | Self::Local { name, .. } => name,
+        }
+    }
+
+    /// Its address, for an online connection.
+    #[must_use]
+    pub fn url(&self) -> Option<&ConnectionUrl> {
+        match self {
+            Self::Online { url, .. } => Some(url),
+            Self::Local { .. } => None,
+        }
+    }
+
+    /// Who publishes it, for an online connection when known.
+    #[must_use]
+    pub fn publisher(&self) -> Option<&ConnectionText> {
+        match self {
+            Self::Online { publisher, .. } => publisher.as_ref(),
+            Self::Local { .. } => None,
+        }
+    }
+
+    /// Whether it is a local program rather than a server online.
+    #[must_use]
+    pub fn is_local(&self) -> bool {
+        matches!(self, Self::Local { .. })
+    }
 }
 
 /// One tool a connected server listed.
@@ -73,6 +213,9 @@ pub enum ConnectionFailure {
     TimedOut,
     /// A connected server closed the connection.
     Lost,
+    /// The program of a local connection was not found in `PATH` nor at the
+    /// path given.
+    CommandNotFound,
 }
 
 /// Where a connection stands, published with `connection.state`.

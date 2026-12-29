@@ -32,7 +32,7 @@ const AGENDA = entry("google_calendar", "Google Agenda", "https://calendarmcp.go
 const GMAIL = entry("gmail", "Gmail", "https://gmailmcp.googleapis.com/mcp/v1");
 
 const info = (id: string, name: string, url: string): ConnectionInfo => ({
-  connection: { id, name, url, publisher: null },
+  connection: { kind: "online", id, name, url, publisher: null },
   state: { status: "disconnected" },
 });
 

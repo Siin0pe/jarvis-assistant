@@ -57,6 +57,8 @@
   } = $props();
 
   const connection = $derived(info.connection);
+  const publisher = $derived(connection.kind === "online" ? connection.publisher : null);
+  const address = $derived(connection.kind === "online" ? connection.url : connection.command);
   const line = $derived(connectionLine(info.state));
   const connected = $derived(isConnected(info.state));
   const pending = $derived(isPending(info.state));
@@ -75,14 +77,14 @@
 <section class="card" aria-labelledby="{id}-name">
   <div class="head">
     <h3 id="{id}-name">{connection.name}</h3>
-    {#if connection.publisher !== null}
-      <p class="description">{texts.connections.publisher(connection.publisher)}</p>
+    {#if publisher !== null}
+      <p class="description">{texts.connections.publisher(publisher)}</p>
     {/if}
     <p class="meta">{texts.connections.tag} · <span class:problem={line.problem} role="status">{line.text}</span></p>
   </div>
   <dl class="address">
     <dt>{texts.connections.address}</dt>
-    <dd>{connection.url}</dd>
+    <dd>{address}</dd>
   </dl>
   {#if info.state.status === "authorizing"}
     <p class="hint">{texts.connections.authorizingHint}</p>

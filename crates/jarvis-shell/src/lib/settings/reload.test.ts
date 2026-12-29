@@ -60,7 +60,7 @@ const GMAIL: CatalogueEntry = {
 };
 
 const connection = (id: string, name: string, state: ConnectionInfo["state"]): ConnectionInfo => ({
-  connection: { id, name, url: GMAIL.url, publisher: "Google" },
+  connection: { kind: "online", id, name, url: GMAIL.url, publisher: "Google" },
   state,
 });
 

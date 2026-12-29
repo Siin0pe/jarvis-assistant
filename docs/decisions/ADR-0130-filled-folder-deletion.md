@@ -27,7 +27,7 @@ A filled folder holds more than its name says, so one misheard sentence costs fa
 - Microsoft does not document what `RecycleItem` does when the user turned the bin off for a drive, or when the folder is larger than the bin. It is to be tried by hand on Windows; were the folder deleted for good, Jarvis would say that it was not seen in the bin, after the fact. The switch's description, the card and Jarvis's question warn of both cases. The gate does not refuse them: no documented way was found to read whether a drive's bin is off, nor its size.
 - A file is still deleted for good, so the content of a folder can go file by file, each asked unless the user set `files.delete` to « Toujours », the switch off included. The model is told not to; files sent to the bin too would close it, in a ticket of its own.
 - A deletion in a protected folder keeps the protected folder's card ([ADR-0028](ADR-0028-protected-folders-asked.md)); « oui » and « supprime-le » answer it.
-- `PermissionSettings`, `PermissionReason` and `ToolPolicy` change: `PROTOCOL_VERSION` is 85.
+- `PermissionSettings`, `PermissionReason` and `ToolPolicy` change: `PROTOCOL_VERSION` is 86.
 
 ## Sources
 

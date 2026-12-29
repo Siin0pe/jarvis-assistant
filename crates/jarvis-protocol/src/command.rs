@@ -8,7 +8,9 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::attachment::AttachedFiles;
-use crate::connection::{ConnectionText, ConnectionUrl};
+use crate::connection::{
+    ConnectionArgument, ConnectionCommand, ConnectionEnvVariable, ConnectionText, ConnectionUrl,
+};
 use crate::folder::JarvisFolder;
 use crate::history::{HistoryCursor, PageSize};
 use crate::ids::{
@@ -481,6 +483,23 @@ pub enum Command {
         /// Who publishes the server, when known.
         #[serde(deserialize_with = "crate::required::option")]
         publisher: Option<ConnectionText>,
+    },
+    /// Record a local MCP server, disconnected; `connection.state` follows.
+    /// The user first confirms the exact command in a native dialog; a
+    /// refusal or no dialog records nothing. Refused when a local connection
+    /// already runs the same program with the same arguments. Its variable
+    /// values go to the credential store, its record keeps their names only.
+    #[serde(rename = "connection.add_local")]
+    ConnectionAddLocal {
+        /// Its name, as the user knows it.
+        name: ConnectionText,
+        /// The program, looked up in `PATH` or given as a path.
+        command: ConnectionCommand,
+        /// The arguments given to the program.
+        args: Vec<ConnectionArgument>,
+        /// The environment variables: names to the record, values to the
+        /// credential store.
+        env: Vec<ConnectionEnvVariable>,
     },
     /// Connect: with the tokens kept, else after a sign-in in the browser.
     /// Answered at once; `connection.state` follows each step

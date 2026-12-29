@@ -117,9 +117,16 @@ fn step(call: &ToolCall, rules: &ToolRules, name: Option<&str>, lang: Lang) -> S
     {
         return summary.clone();
     }
+    let local = matches!(
+        &rules.effect,
+        ToolEffect::Changes {
+            receipt: Some(template),
+            ..
+        } if template.get(Lang::En) == messages::local_action_done(Lang::En)
+    );
     match &rules.label {
         Some(label) => labelled(label, lang).to_owned(),
-        None if online => messages::action_online(lang),
+        None if online && !local => messages::action_online(lang),
         None => messages::action_unknown(lang),
     }
 }

@@ -11,9 +11,10 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use jarvis_protocol::{
-    Connection, ConnectionId, ConnectionText, ConnectionUrl, CoreSettings, ModelProfile,
+    Connection, ConnectionArgument, ConnectionCommand, ConnectionEnvName, ConnectionId,
+    ConnectionInputError, ConnectionText, ConnectionUrl, CoreSettings, ModelProfile,
     ModelProfileId, ModelsFolder, OnboardingProgress, PluginId, PreviousModelsFolder,
-    ProfileOrigin, SavedProfiles, SettingValue, Theme,
+    ProfileOrigin, SavedProfiles, SettingValue, Theme, validate_local,
 };
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Deserializer, Serialize};
@@ -92,10 +93,22 @@ pub struct Config {
     pub connections: BTreeMap<ConnectionId, SavedConnection>,
 }
 
-/// One connection of `[connections]`, its id the table's key.
+/// One connection of `[connections]`, its id the table's key. An online
+/// connection keeps the file's shape it had before local connections
+/// (ADR-0102, ADR-0181): `name`, `url` and, when known, `publisher`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(untagged)]
+pub enum SavedConnection {
+    /// A connection to an MCP server online.
+    Online(SavedOnline),
+    /// A local MCP server, its variables' values kept in the vault.
+    Local(SavedLocal),
+}
+
+/// An online connection in `config.toml`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct SavedConnection {
+pub struct SavedOnline {
     /// Its name.
     pub name: ConnectionText,
     /// The address of its MCP endpoint.
@@ -105,16 +118,70 @@ pub struct SavedConnection {
     pub publisher: Option<ConnectionText>,
 }
 
+/// A local connection in `config.toml`: its environment keeps names only.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct SavedLocal {
+    /// Its name.
+    pub name: ConnectionText,
+    /// The program.
+    pub command: ConnectionCommand,
+    /// Its arguments.
+    #[serde(default)]
+    pub args: Vec<ConnectionArgument>,
+    /// The names of its environment variables.
+    #[serde(default)]
+    pub env: Vec<ConnectionEnvName>,
+}
+
+impl<'de> Deserialize<'de> for SavedConnection {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> std::result::Result<Self, D::Error> {
+        #[derive(Deserialize)]
+        #[serde(untagged)]
+        enum Raw {
+            Online(SavedOnline),
+            Local(SavedLocal),
+        }
+        match Raw::deserialize(deserializer)? {
+            Raw::Online(online) => Ok(Self::Online(online)),
+            Raw::Local(local) => {
+                validate_local(&local.command, &local.args, &local.env)
+                    .map_err(serde::de::Error::custom)?;
+                Ok(Self::Local(local))
+            }
+        }
+    }
+}
+
 impl SavedConnection {
     /// The connection `id`.
-    #[must_use]
-    pub fn into_connection(self, id: ConnectionId) -> Connection {
-        Connection {
-            id,
-            name: self.name,
-            url: self.url,
-            publisher: self.publisher,
-        }
+    ///
+    /// # Errors
+    ///
+    /// [`ConnectionInputError`] when a local connection's program and
+    /// arguments do not fit together.
+    pub fn into_connection(
+        self,
+        id: ConnectionId,
+    ) -> std::result::Result<Connection, ConnectionInputError> {
+        Ok(match self {
+            Self::Online(SavedOnline {
+                name,
+                url,
+                publisher,
+            }) => Connection::Online {
+                id,
+                name,
+                url,
+                publisher,
+            },
+            Self::Local(SavedLocal {
+                name,
+                command,
+                args,
+                env,
+            }) => Connection::local(id, name, command, args, env)?,
+        })
     }
 }
 

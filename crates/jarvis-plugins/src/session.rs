@@ -58,6 +58,9 @@ pub(crate) struct RmcpSession {
     next_event: Option<NextEventReader>,
     /// The address of the account the server acts for, when known.
     account: Option<AccountAddress>,
+    /// Whether a form the server requires may be answered by a « oui » on
+    /// Jarvis's card; a local server never gets an answer (ADR-0181).
+    approval: bool,
     /// Sends the requests; usable from several calls at once.
     peer: Peer<RoleClient>,
     /// Set once by the watching task, when the server stopped.
@@ -101,6 +104,7 @@ impl RmcpSession {
             object_lookup: None,
             next_event: None,
             account: None,
+            approval: true,
             peer,
             exit,
             _stop_on_drop: stop.clone().drop_guard(),
@@ -138,6 +142,13 @@ impl RmcpSession {
         self
     }
 
+    /// Refuses every form the server requires: a local MCP server asks
+    /// nothing through Jarvis's card (ADR-0181).
+    pub(crate) fn without_approval(mut self) -> Self {
+        self.approval = false;
+        self
+    }
+
     /// Runs `call`; when the server first asks an approval, answers it with
     /// the user's « oui » on Jarvis's card and runs it again, once.
     async fn run_call(
@@ -148,7 +159,8 @@ impl RmcpSession {
         // A copy: the same parameters run again once approved.
         let asked = match self.peer.call_tool_once(params.clone()).await? {
             CallToolResponse::Complete(result) => return Ok(result),
-            CallToolResponse::InputRequired(asked) => asked,
+            CallToolResponse::InputRequired(asked) if self.approval => asked,
+            CallToolResponse::InputRequired(_) => return Err(CallFailure::NotConfirmed),
             _ => return Err(ServiceError::UnexpectedResponse.into()),
         };
         let Some(answers) = approval::answers(call, asked.input_requests) else {

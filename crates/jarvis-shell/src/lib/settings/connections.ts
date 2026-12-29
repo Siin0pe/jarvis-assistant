@@ -173,7 +173,9 @@ export function matching(entries: readonly CatalogueEntry[], query: string): Cat
 
 /** The connection already recorded at this address, which the core would refuse to add again. */
 export function addedAt(connections: readonly ConnectionInfo[], url: string): ConnectionInfo | null {
-  return connections.find((info) => info.connection.url === url) ?? null;
+  return (
+    connections.find((info) => info.connection.kind === "online" && info.connection.url === url) ?? null
+  );
 }
 
 /** The catalogue's server at this address: a connection to it is that service. */
