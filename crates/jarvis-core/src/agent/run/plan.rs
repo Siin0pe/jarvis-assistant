@@ -23,7 +23,7 @@ use super::super::said;
 use super::super::tool_ids;
 use super::deferred::Deferred;
 use super::exact::PlanWords;
-use super::execute::execute;
+use super::execute::{Heard, execute};
 use super::long_file::Reading;
 use super::mail::MailWork;
 use super::parts::Parts;
@@ -306,8 +306,11 @@ impl<'a> PlanState<'a> {
         &mut self,
         ctx: RunCtx<'_>,
         ran_call: AllowedCall,
-        mut result: ToolResult,
-        mut duration: Duration,
+        Ran {
+            mut result,
+            mut duration,
+            unrun,
+        }: Ran,
     ) -> Result<(), Stop> {
         let AllowedCall { model_id, call } = ran_call;
         if let Some(reading) = &mut self.reading {
@@ -319,7 +322,7 @@ impl<'a> PlanState<'a> {
         }
         self.quiet = stronger(self.quiet, quiet_tool::quiet(&call));
         // One its server ran nothing of leaves the plan as if it held it not.
-        if result.outcome != ToolOutcome::Refused {
+        if !unrun {
             self.end = self.end.max(PlanEnd::Failed);
         }
         if result.outcome == ToolOutcome::Done {
@@ -435,23 +438,39 @@ async fn announce_start(ctx: RunCtx<'_>, call: &ToolCall) -> Result<(), Stop> {
     Ok(())
 }
 
-/// Runs one allowed call in the turn's task and measures how long it took.
-async fn run_call(ctx: RunCtx<'_>, call: &ToolCall) -> Result<(ToolResult, Duration), Stop> {
+/// What came of one allowed call: its result, how long it took, and whether
+/// its server ran nothing of it.
+struct Ran {
+    result: ToolResult,
+    duration: Duration,
+    unrun: bool,
+}
+
+/// Runs one allowed call in the turn's task.
+async fn run_call(ctx: RunCtx<'_>, call: &ToolCall) -> Result<Ran, Stop> {
     // Timed here, where the tool runs: the events reach the bus when the
     // orchestrator reads them, a call and its result possibly together.
     let started = Instant::now();
+    let mut heard = Heard {
+        said: ctx.said,
+        unrun: false,
+    };
     let result = execute(
         ctx.parts,
         ctx.deferred,
         ctx.turn,
         call,
-        ctx.said,
+        &mut heard,
         ctx.cancel,
         ctx.events,
     )
     .await
     .ok_or(Stop::Interrupted)?;
-    Ok((result, started.elapsed()))
+    Ok(Ran {
+        result,
+        duration: started.elapsed(),
+        unrun: heard.unrun,
+    })
 }
 
 /// Records that `call` never ran, for `reason`: kept in the turn, so the
@@ -637,8 +656,8 @@ pub(super) async fn run_calls(
                 if cancel.is_cancelled() {
                     return Err(Stop::Interrupted);
                 }
-                for (read, (result, duration)) in reads.into_iter().zip(finished) {
-                    state.record_ran(ctx, read, result, duration).await?;
+                for (read, ran) in reads.into_iter().zip(finished) {
+                    state.record_ran(ctx, read, ran).await?;
                 }
             }
             PlanStep::Change(change) => {
@@ -659,9 +678,9 @@ pub(super) async fn run_calls(
                     continue;
                 }
                 announce_start(ctx, &change.call).await?;
-                let (result, duration) = run_call(ctx, &change.call).await?;
-                state.changed |= result.outcome != ToolOutcome::Refused;
-                state.record_ran(ctx, change, result, duration).await?;
+                let ran = run_call(ctx, &change.call).await?;
+                state.changed |= !ran.unrun;
+                state.record_ran(ctx, change, ran).await?;
             }
             PlanStep::Refused(refused) => {
                 state.record_refused(ctx, refused).await?;

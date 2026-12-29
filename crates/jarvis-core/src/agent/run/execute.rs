@@ -24,6 +24,14 @@ use crate::ui_show::{self, UI_SHOW};
 /// Longest wait for one tool call (spec §6.2).
 pub(crate) const TOOL_TIMEOUT: Duration = Duration::from_secs(30);
 
+/// What goes to and comes from the reminders beside one call (ADR-0180).
+pub(super) struct Heard<'a> {
+    /// What the user said.
+    pub(super) said: &'a [SaidTurn],
+    /// Whether the reminders say they ran nothing of the call.
+    pub(super) unrun: bool,
+}
+
 /// Runs one allowed call: the core's own tools here, the others through the
 /// executor, within [`TOOL_TIMEOUT`], except `connections.link` and
 /// `connections.add`, which wait for the user to sign in; `None` when the
@@ -33,7 +41,7 @@ pub(super) async fn execute(
     deferred: &Deferred,
     turn: &Turn,
     call: &ToolCall,
-    said: &[SaidTurn],
+    heard: &mut Heard<'_>,
     cancel: &CancellationToken,
     events: &mpsc::Sender<EngineEvent>,
 ) -> Option<ToolResult> {
@@ -117,15 +125,15 @@ pub(super) async fn execute(
             };
         }
         // The user's words go to the reminders alone (ADR-0180).
-        let said = if call.plugin_id.as_str() == REMINDERS_PLUGIN {
-            said
-        } else {
-            &[]
-        };
-        parts
+        let reminders = call.plugin_id.as_str() == REMINDERS_PLUGIN;
+        let said = if reminders { heard.said } else { &[] };
+        let answered = parts
             .tools
             .call_with_said(turn_id, turn.lang, said, call, cancel.clone())
-            .await
+            .await;
+        // Another server could do the thing and say it did not.
+        heard.unrun = reminders && answered.unrun;
+        answered.result
     };
     tokio::select! {
         biased;

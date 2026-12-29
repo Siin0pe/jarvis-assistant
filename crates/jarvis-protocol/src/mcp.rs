@@ -17,7 +17,7 @@ use crate::connection::AccountAddress;
 use crate::ids::{PluginId, TurnId};
 use crate::plugin::ToolPolicy;
 use crate::process::ProcessExit;
-use crate::said::SaidTurn;
+use crate::said::{SaidResult, SaidTurn};
 use crate::tool::{ToolCall, ToolResult, ToolSpec};
 use crate::traits::{EngineError, McpServerSpec, PluginNoticeMessage};
 use crate::units::Timestamp;
@@ -161,8 +161,8 @@ pub trait McpSession: Send + Sync {
         _said: &[SaidTurn],
         call: &ToolCall,
         cancel: CancellationToken,
-    ) -> ToolResult {
-        self.call(turn_id, lang, call, cancel).await
+    ) -> SaidResult {
+        self.call(turn_id, lang, call, cancel).await.into()
     }
 
     /// Waits until the server stops, and says how. A server stops on its

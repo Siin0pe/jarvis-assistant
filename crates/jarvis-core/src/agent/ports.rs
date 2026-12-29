@@ -9,8 +9,8 @@ use std::collections::HashMap;
 use async_trait::async_trait;
 use jarvis_protocol::{
     ConnectionCard, EngineError, Lang, McpSession, PluginEngineSpec, PluginId, PluginNoticeMessage,
-    ProcessExit, SaidTurn, ToolCall, ToolCallId, ToolOutcome, ToolPolicy, ToolResult, ToolSpec,
-    TurnId,
+    ProcessExit, SaidResult, SaidTurn, ToolCall, ToolCallId, ToolOutcome, ToolPolicy, ToolResult,
+    ToolSpec, TurnId,
 };
 use serde_json::Value;
 use tokio::sync::{mpsc, watch};
@@ -51,8 +51,8 @@ pub trait ToolExecutor: Send + Sync {
         _said: &[SaidTurn],
         call: &ToolCall,
         cancel: CancellationToken,
-    ) -> ToolResult {
-        self.call(turn_id, lang, call, cancel).await
+    ) -> SaidResult {
+        self.call(turn_id, lang, call, cancel).await.into()
     }
 
     /// Starts a plugin's MCP servers and adds its tools (plugin enabled).

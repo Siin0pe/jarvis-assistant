@@ -15,9 +15,9 @@ pub(crate) use jarvis_protocol::mock::{MockAnswer as Answer, MockChatModel};
 use jarvis_protocol::{
     Awaits, ChatEvent, ChatFinish, ChatMessage, Decision, Engine, EngineError, EngineEvent,
     FinishReason, Lang, Localized, ModelProfile, ModelProfileId, PluginEngineSpec, PluginId,
-    PluginNoticeMessage, ProfileOrigin, RequestedToolCall, SaidTurn, SessionId, TokenUsage,
-    ToolCall, ToolCallId, ToolContent, ToolResult, ToolSpec, Turn, TurnContext, TurnId, TurnStatus,
-    UserInput,
+    PluginNoticeMessage, ProfileOrigin, RequestedToolCall, SaidResult, SaidTurn, SessionId,
+    TokenUsage, ToolCall, ToolCallId, ToolContent, ToolResult, ToolSpec, Turn, TurnContext, TurnId,
+    TurnStatus, UserInput,
 };
 use parking_lot::Mutex;
 use serde_json::json;
@@ -170,11 +170,17 @@ impl ToolExecutor for FakeTools {
         said: &[SaidTurn],
         call: &ToolCall,
         cancel: CancellationToken,
-    ) -> ToolResult {
+    ) -> SaidResult {
         if !said.is_empty() {
             self.heard.lock().push((call.tool.clone(), said.to_vec()));
         }
-        self.call(turn_id, lang, call, cancel).await
+        let unrun = self.tools.lock().iter().any(|(tool, behavior)| {
+            tool.spec.name == call.tool && matches!(behavior, Behavior::Unrun(_))
+        });
+        SaidResult {
+            result: self.call(turn_id, lang, call, cancel).await,
+            unrun,
+        }
     }
 
     async fn tools(&self) -> Vec<RegisteredTool> {
@@ -275,7 +281,7 @@ impl ToolExecutor for FakeTools {
             Behavior::Unrun(message) => ToolResult {
                 call_id: call.id.clone(),
                 content: vec![ToolContent::Text { text: message }],
-                outcome: ToolOutcome::Refused,
+                outcome: ToolOutcome::Failed,
                 undo: None,
                 receipt: None,
                 awaits: None,

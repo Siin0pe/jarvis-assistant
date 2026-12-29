@@ -68,3 +68,34 @@ async fn a_call_the_reminders_ran_nothing_of_backs_no_claim() {
     assert_eq!(model.requests().len(), 3, "the claim is asked again");
     assert_eq!(status(&events).0, TurnStatus::Done);
 }
+
+#[tokio::test]
+async fn after_a_read_a_change_the_reminders_ran_nothing_of_backs_no_claim() {
+    let claim = "C'est noté, j'ai ajouté cinq minutes.";
+    let model = fakes::model(vec![
+        calls(&[("reminders.list", "{}")]),
+        calls(&[("reminders.update", r#"{"id":"r1"}"#)]),
+        says(&[claim]),
+        says(&[claim]),
+    ]);
+    let tools = FakeTools::new(&[
+        ("jarvis.reminders", "reminders.list", returns("r1")),
+        (
+            "jarvis.reminders",
+            "reminders.update",
+            Behavior::Unrun("Not run.".to_owned()),
+        ),
+    ]);
+    let gate = FakeGate {
+        reads: vec!["reminders.list".to_owned()],
+        ..FakeGate::default()
+    };
+    let events = run(
+        &agent(&model, &tools, &Arc::new(gate)),
+        context("Prolonge le minuteur.", vec![]),
+    )
+    .await;
+
+    assert_eq!(model.requests().len(), 4, "the claim is asked again");
+    assert_eq!(status(&events).0, TurnStatus::Done);
+}

@@ -5,8 +5,8 @@ use std::collections::BTreeMap;
 
 use jarvis_protocol::{
     Awaits, Lang, Localized, MCP_META_ANSWER, MCP_META_AWAITS, MCP_META_LANG, MCP_META_NAMES,
-    MCP_META_SAID, MCP_META_TURN_ID, MCP_META_UNRUN, SaidTurn, ToolCall, ToolCallId, ToolContent,
-    ToolOutcome, ToolResult, ToolSpec, TurnId,
+    MCP_META_SAID, MCP_META_TURN_ID, MCP_META_UNRUN, SaidResult, SaidTurn, ToolCall, ToolCallId,
+    ToolContent, ToolOutcome, ToolResult, ToolSpec, TurnId,
 };
 use rmcp::model::{
     CallToolRequestParams, CallToolResult, ContentBlock, MetaObject, RequestMetaObject, Tool,
@@ -87,6 +87,21 @@ fn turn_meta(turn_id: &TurnId, lang: Lang) -> RequestMetaObject {
     RequestMetaObject(MetaObject(meta))
 }
 
+/// [`tool_result`], with what the server says of a failure it ran nothing of
+/// (ADR-0180): a success never reads so.
+pub(crate) fn said_result(call_id: &ToolCallId, result: CallToolResult) -> SaidResult {
+    let unrun = result.is_error == Some(true)
+        && result
+            .meta
+            .as_ref()
+            .and_then(|meta| meta.0.get(MCP_META_UNRUN))
+            == Some(&Value::Bool(true));
+    SaidResult {
+        unrun,
+        result: tool_result(call_id, result),
+    }
+}
+
 /// The result the model reads. Content the protocol has no place for
 /// (audio, embedded resources) is named, not dropped silently. Structured content
 /// alone is given as its JSON: MCP asks a server to repeat it as text, and
@@ -123,19 +138,11 @@ pub(crate) fn tool_result(call_id: &ToolCallId, result: CallToolResult) -> ToolR
             text: structured.to_string(),
         });
     }
-    // A plugin says « refused » only of a failure it ran nothing of
-    // (ADR-0180): a success never reads so.
-    let unrun = result
-        .meta
-        .as_ref()
-        .and_then(|meta| meta.0.get(MCP_META_UNRUN))
-        == Some(&Value::Bool(true));
-    let outcome = if result.is_error != Some(true) {
-        ToolOutcome::Done
-    } else if unrun {
-        ToolOutcome::Refused
-    } else {
+    // A plugin never says « refused »: that is the core's word.
+    let outcome = if result.is_error.unwrap_or(false) {
         ToolOutcome::Failed
+    } else {
+        ToolOutcome::Done
     };
     // A failed call waits for nothing, answers nothing and names nothing.
     let mut meta = result.meta.filter(|_| outcome == ToolOutcome::Done);
@@ -282,18 +289,19 @@ mod tests {
     }
 
     #[test]
-    fn a_failure_that_ran_nothing_is_refused_and_a_success_never_is() {
-        let outcome = |is_error: bool| {
+    fn a_failure_that_ran_nothing_says_so_and_a_success_never_does() {
+        let said = |is_error: bool| {
             let result: CallToolResult = serde_json::from_value(json!({
                 "content": [],
                 "isError": is_error,
                 "_meta": { MCP_META_UNRUN: true }
             }))
             .unwrap();
-            tool_result(&ToolCallId::new("c1"), result).outcome
+            let said = said_result(&ToolCallId::new("c1"), result);
+            (said.result.outcome, said.unrun)
         };
-        assert_eq!(outcome(true), ToolOutcome::Refused);
-        assert_eq!(outcome(false), ToolOutcome::Done);
+        assert_eq!(said(true), (ToolOutcome::Failed, true));
+        assert_eq!(said(false), (ToolOutcome::Done, false));
     }
 
     #[test]

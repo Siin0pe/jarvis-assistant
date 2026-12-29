@@ -19,9 +19,8 @@ callId: ToolCallId,
  */
 content: Array<ToolContent>, 
 /**
- * How the call ended. A plugin's result is `done` or `failed`, and
- * `refused` for a failure that says it ran nothing
- * (`_meta["jarvis/unrun"]`, ADR-0180).
+ * How the call ended. The core alone says `refused`: a plugin's
+ * result is `done` or `failed`.
  */
 outcome: ToolOutcome, 
 /**

@@ -163,7 +163,7 @@ pub use popup::{
     WebSource,
 };
 pub use process::ProcessExit;
-pub use said::SaidTurn;
+pub use said::{SaidResult, SaidTurn};
 pub use screen_reading::{PROJECTOR_PLACE, ProjectorPlace, ScreenReading};
 pub use settings::{AudioDevice, CoreSettings, FunctionBar, QuietHours, SettingsError};
 pub use shortcut::{ShortcutAction, ShortcutState, ShortcutStatus, Shortcuts};
