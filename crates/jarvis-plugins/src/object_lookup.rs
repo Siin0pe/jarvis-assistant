@@ -103,7 +103,9 @@ mod tests {
     use jarvis_protocol::{PluginId, ToolCallId};
     use serde_json::json;
 
-    use super::{CallToolResult, MCP_META_TURN_ID, ObjectKind, ObjectLookup, ToolCall, TurnId, Value};
+    use super::{
+        CallToolResult, MCP_META_TURN_ID, ObjectKind, ObjectLookup, ToolCall, TurnId, Value,
+    };
 
     const DRIVE: ObjectLookup = ObjectLookup {
         tools: &["copy_file", "update_file", "share_file", "trash_file"],
