@@ -58,6 +58,23 @@ otherwise. There are more lines than these: never say that the file holds only t
 /// the 9B model forgot the summary asked for with them.
 const AFTER_NOTES: &str = "Answer the rest of the request first, then give these word for word.";
 
+/// `request` with « 1 200 » written « 1200 »: given back as it is, it would read
+/// as from line 1 to line 200.
+pub(super) fn ungrouped(request: &str) -> String {
+    let mut plain = String::with_capacity(request.len());
+    for (at, c) in request.char_indices() {
+        let digits =
+            |text: &mut dyn Iterator<Item = char>| text.take_while(char::is_ascii_digit).count();
+        let groups = matches!(c, ' ' | '\u{a0}' | '\u{202f}')
+            && (1..=3).contains(&digits(&mut request[..at].chars().rev()))
+            && digits(&mut request[at + c.len_utf8()..].chars()) == 3;
+        if !groups {
+            plain.push(c);
+        }
+    }
+    plain
+}
+
 /// The lines a request names by their place, the first one being 1.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Named {
@@ -238,6 +255,21 @@ mod tests {
             ("LINES 1 99999999999999999999999", None),
         ] {
             assert_eq!(Named::parse(answered), expected, "{answered}");
+        }
+    }
+
+    #[test]
+    fn a_grouped_number_is_one_number() {
+        for (request, plain) in [
+            ("les 1 200 premières", "les 1200 premières"),
+            ("la ligne 12\u{202f}500 ?", "la ligne 12500 ?"),
+            ("les 1\u{a0}200\u{a0}000 lignes", "les 1200000 lignes"),
+            ("lignes 80 à 900", "lignes 80 à 900"),
+            ("le 3 et 12 mars 2027", "le 3 et 12 mars 2027"),
+            ("en 2027 100 lignes", "en 2027 100 lignes"),
+            ("1 20 premières", "1 20 premières"),
+        ] {
+            assert_eq!(ungrouped(request), plain);
         }
     }
 

@@ -27,7 +27,7 @@ async fn the_lines_a_request_names_are_given_as_they_are_with_no_note() {
         ("LINES 700 760", 699..760),
     ] {
         let model = fakes::model(vec![says(&[named]), says(&["LINES"]), says(&["Voilà."])]);
-        let request = with_files("garde les 50 premières lignes", &[NOTES]);
+        let request = with_files("garde les 1 200 premières lignes", &[NOTES]);
         let events = run(
             &agent(&model, &reader(&text), &Arc::new(opening())),
             request,
@@ -58,7 +58,7 @@ async fn the_lines_a_request_names_are_given_as_they_are_with_no_note() {
         let ToolContent::Text { text: asked } = &asked[0] else {
             panic!("a text");
         };
-        assert_eq!(asked, "The user's request: garde les 50 premières lignes");
+        assert_eq!(asked, "The user's request: garde les 1200 premières lignes");
     }
 }
 
@@ -121,7 +121,10 @@ async fn jarvis_says_itself_that_it_gives_fewer_lines_than_asked() {
 async fn cells_and_shapes_are_never_given_as_lines() {
     for (file, extension, tool) in [
         (r"C:\Users\me\b.xlsx", "xlsx", "xlsx.read_file"),
+        (r"C:\Users\me\b.xlsm", "xlsm", "xlsx.read_file"),
         (r"C:\Users\me\b.pptx", "pptx", "pptx.read_file"),
+        (r"C:\Users\me\b.pptm", "pptm", "pptx.read_file"),
+        (r"C:\Users\me\b.ppsx", "ppsx", "pptx.read_file"),
     ] {
         let mut answers = found_in(5);
         answers.push(says(&["Voilà."]));
@@ -200,30 +203,124 @@ async fn beside_another_file_the_lines_never_stand_for_the_whole_of_one() {
     assert!(told.contains("whole file for you, 1501 lines"), "{told}");
 }
 
-/// The same, for a file the model opens after the first.
+/// `first` attached, then b.docx, long, opened by the model in a plan of its
+/// own, with `asked` for the short questions.
+async fn then_opens_a_long_one(first: (&str, fakes::Behavior), asked: [Vec<Answer>; 2]) -> Turn {
+    let (path, content) = first;
+    let docx = r#"{"path":"C:\\Users\\me\\b.docx"}"#;
+    let [before, after] = asked;
+    let open = vec![calls(&[("docx.read_file", docx)])];
+    let model = fakes::model([before, open, after, found_in(5), vec![says(&["Voilà."])]].concat());
+    let tools = FakeTools::new(&[
+        ("jarvis.files", "files.read", content),
+        ("jarvis.docs", "docx.read_file", returns(&minutes(1_501))),
+    ]);
+    let gate = fakes::FakeGate {
+        opens: vec![
+            ("txt", "files.read"),
+            ("png", "files.read"),
+            ("docx", "docx.read_file"),
+        ],
+        ..fakes::FakeGate::default()
+    };
+    let request = with_files("donne les 3 premieres lignes, et resume b.docx", &[path]);
+    run(&agent(&model, &tools, &Arc::new(gate)), request).await;
+    Turn {
+        parts: parts(&model).len(),
+        told: told(&model),
+    }
+}
+
+/// What the model was given in a turn.
+struct Turn {
+    parts: usize,
+    told: String,
+}
+
+fn which_lines() -> Vec<Answer> {
+    vec![says(&["FIRST 3"]), says(&["LINES"])]
+}
+
+/// The same, for a file the model opens after another: a long one, whose lines
+/// were given alone, a short one or an image, given as they are.
 #[tokio::test]
-async fn a_file_read_later_in_the_turn_is_read_too() {
-    let mut answers = vec![
-        says(&["FIRST 3"]),
-        says(&["LINES"]),
-        calls(&[("docx.read_file", r#"{"path":"C:\\Users\\me\\b.docx"}"#)]),
-    ];
+async fn a_file_opened_after_any_other_is_read_too() {
+    let photo = r"C:\Users\me\a.png";
+    let image = fakes::Behavior::Returns(vec![attached::image("PIXELS")]);
+    for (first, asked) in [
+        ((NOTES, returns(&minutes(1_500))), [which_lines(), vec![]]),
+        ((NOTES, returns("un\ndeux\n")), [vec![], which_lines()]),
+        ((photo, image), [vec![], which_lines()]),
+    ] {
+        let path = first.0;
+        let turn = then_opens_a_long_one(first, asked).await;
+        assert_eq!(turn.parts, 5, "{path}");
+        let whole = "[Jarvis read this whole file for you, 1501 lines";
+        assert!(turn.told.starts_with(whole), "{}", turn.told);
+    }
+}
+
+/// a.txt and b.docx in one plan, then b.docx once more, by a tool that gives
+/// another text.
+#[tokio::test]
+async fn a_file_opened_again_is_still_beside_the_other() {
+    let docx = r#"{"path":"C:\\Users\\me\\b.docx"}"#;
+    let mut answers = vec![calls(&[("study.read_course", docx)])];
+    answers.extend(which_lines());
     answers.extend(found_in(5));
     answers.push(says(&["Voilà."]));
     let model = fakes::model(answers);
     let tools = FakeTools::new(&[
-        ("jarvis.files", "files.read", returns(&minutes(1_500))),
+        ("jarvis.files", "files.read", returns("un\ndeux\n")),
+        ("jarvis.docs", "docx.read_file", returns("trois\n")),
+        (
+            "jarvis.study",
+            "study.read_course",
+            returns(&minutes(1_500)),
+        ),
+    ]);
+    let gate = fakes::FakeGate {
+        opens: vec![
+            ("txt", "files.read"),
+            ("docx", "docx.read_file"),
+            ("pdf", "study.read_course"),
+        ],
+        ..fakes::FakeGate::default()
+    };
+    let paths = [NOTES, r"C:\Users\me\b.docx"];
+    let request = with_files("donne les 3 premieres lignes et resume", &paths);
+    run(&agent(&model, &tools, &Arc::new(gate)), request).await;
+    assert_eq!(parts(&model).len(), 5);
+}
+
+/// A path that opens nothing is no other file.
+#[tokio::test]
+async fn a_file_that_did_not_open_leaves_the_lines_alone() {
+    let missing = (NOTES, fakes::Behavior::Fails("not found".to_owned()));
+    let turn = then_opens_a_long_one(missing, [vec![], which_lines()]).await;
+    assert_eq!(turn.parts, 0);
+    assert!(turn.told.starts_with("[Lines 1 to 3 of 1501"));
+}
+
+/// Two files of one plan, the long one last.
+#[tokio::test]
+async fn a_long_file_after_a_short_one_of_its_plan_is_read_too() {
+    let mut answers = which_lines();
+    answers.extend(found_in(5));
+    answers.push(says(&["Voilà."]));
+    let model = fakes::model(answers);
+    let tools = FakeTools::new(&[
+        ("jarvis.files", "files.read", returns("un\ndeux\n")),
         ("jarvis.docs", "docx.read_file", returns(&minutes(1_501))),
     ]);
     let gate = fakes::FakeGate {
         opens: vec![("txt", "files.read"), ("docx", "docx.read_file")],
         ..fakes::FakeGate::default()
     };
-    let request = with_files("donne les 3 premieres lignes, et resume b.docx", &[NOTES]);
+    let paths = [NOTES, r"C:\Users\me\b.docx"];
+    let request = with_files("donne les 3 premieres lignes et resume", &paths);
     run(&agent(&model, &tools, &Arc::new(gate)), request).await;
-
     assert_eq!(parts(&model).len(), 5);
-    assert!(told(&model).starts_with("[Jarvis read this whole file"));
 }
 
 #[tokio::test]

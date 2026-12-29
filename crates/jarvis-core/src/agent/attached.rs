@@ -23,7 +23,7 @@ pub(crate) fn is_image(path: &str) -> bool {
 
 /// The extensions of the files whose text comes a cell or a shape a line, with
 /// its name: its lines are not those the user sees.
-const PIECES_EXTENSIONS: [&str; 2] = ["xlsx", "pptx"];
+const PIECES_EXTENSIONS: [&str; 5] = ["xlsx", "xlsm", "pptx", "pptm", "ppsx"];
 
 /// Whether the lines of the text read at `path` are lines for the user too.
 pub(super) fn has_lines(path: &str) -> bool {

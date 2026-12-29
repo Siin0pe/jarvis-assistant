@@ -86,8 +86,11 @@ pub(super) struct Reading {
     room: usize,
     /// The files the plan still has to read.
     files: usize,
-    /// Whether the turn reads other files than the one at hand.
+    /// Whether the turn opens another file than the one at hand, as far as
+    /// is known: in the same plan, or before it.
     several: bool,
+    /// The files the turn opened, short ones and images included.
+    opened: Vec<String>,
     /// The bytes of one part.
     part: usize,
     /// The bytes the turn may still read in parts.
@@ -141,6 +144,7 @@ impl Reading {
             room: 0,
             files: 0,
             several: false,
+            opened: Vec::new(),
             part: PromptBudget::of_ctx_size(context.profile.ctx_size).part_bytes(),
             left: TURN_MAX_BYTES,
             known: Vec::new(),
@@ -157,7 +161,7 @@ impl Reading {
     /// The plan about to run opens `files` files, which share the room.
     pub(super) const fn expect(&mut self, files: usize) {
         self.files = files;
-        self.several = files > 1 || !self.known.is_empty();
+        self.several = files > 1;
     }
 
     /// Makes `result`, that of `call`, fit the request when it is the text of a
@@ -173,6 +177,10 @@ impl Reading {
         let Some(path) = parts.gate.reads_file(call) else {
             return Ok(());
         };
+        if result.outcome == ToolOutcome::Done {
+            self.several |= self.opened.iter().any(|opened| *opened != path);
+            self.opened.push(path.clone());
+        }
         let share = self.room / self.files.max(1);
         self.files = self.files.saturating_sub(1);
         // A file that fits is given whole, as long as the next ones keep a
@@ -326,7 +334,7 @@ impl Reading {
     /// The model's short answer to `system` about the request, always the same
     /// one for the same request.
     async fn answer(&self, through: Through<'_>, system: &str) -> Result<String, Stop> {
-        let asked = self.question.clone();
+        let asked = lines::ungrouped(&self.question);
         let (answered, _) = self
             .written(
                 through,
