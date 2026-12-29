@@ -64,6 +64,11 @@ export class SettingChoice<Field extends string, Change> {
     return problem === null ? null : { field: problem.field, text: problem.text() };
   }
 
+  /** Drops the last refusal, when the screen moved past what asked for it. */
+  clearProblem(): void {
+    this.#problem = null;
+  }
+
   constructor(
     private readonly send: Send,
     private readonly followed: () => CoreSettings | null,

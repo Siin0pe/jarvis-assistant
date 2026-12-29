@@ -58,6 +58,11 @@ export class DisplayChoice {
     return this.#choice.problem;
   }
 
+  /** Drops the last refusal, when the view moved past what asked for it. */
+  clearProblem(): void {
+    this.#choice.clearProblem();
+  }
+
   /** Reads the settings; a failure is told only while none are known. */
   load(): Promise<void> {
     return this.#choice.load();

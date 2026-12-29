@@ -7,8 +7,10 @@ import type { Send } from "../bridge/send";
 import type { Command } from "../protocol/Command";
 import type { CommandOutcome } from "../protocol/CommandOutcome";
 import type { CoreSettings } from "../protocol/CoreSettings";
+import { setLanguage } from "../language.svelte";
 import type { FunctionBar } from "../protocol/FunctionBar";
 import { settings } from "../stores/test/settings";
+import { texts } from "../texts";
 import { SettingChoice } from "./choice.svelte";
 
 async function settle(): Promise<void> {
@@ -84,4 +86,36 @@ it("releases busy only once the settings are read again after an accepted change
   await change;
   expect(choice.busy).toBe(false);
   expect(choice.shown?.functionBar).toBe("right");
+});
+
+it("reads a refusal in the current language and drops it on clearProblem", async () => {
+  const send: Send = async (command: Command): Promise<CommandOutcome> => {
+    if (command.type === "settings.get") return { status: "settings", settings: settings({ revision: 4 }) };
+    if (command.type === "settings.update") {
+      return { status: "rejected", error: { code: "invalid_argument", reason: "x" } };
+    }
+    return { status: "rejected", error: { code: "unavailable", command: command.type } };
+  };
+  const choice = new SettingChoice<"functionBar", FunctionBar>(
+    send,
+    () => null,
+    (shown, side) => ({ ...shown, functionBar: side }),
+    texts.functionBar.refused,
+  );
+  await choice.load();
+  await choice.choose("functionBar", "right");
+  const french = texts.functionBar.refused.other;
+  expect(choice.problem).toEqual({ field: "functionBar", text: french });
+
+  try {
+    setLanguage("en");
+    flushSync();
+    expect(choice.problem).toEqual({ field: "functionBar", text: texts.functionBar.refused.other });
+    expect(choice.problem?.text).not.toBe(french);
+  } finally {
+    setLanguage("fr");
+  }
+
+  choice.clearProblem();
+  expect(choice.problem).toBeNull();
 });
