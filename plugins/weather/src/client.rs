@@ -63,7 +63,7 @@ pub enum ReadError {
     /// Another status than success, a redirect included.
     #[error("answered with status {0}")]
     Status(u16),
-    /// An answer past [`BODY_BYTES`].
+    /// An answer past `BODY_BYTES`.
     #[error("answer too large")]
     TooLarge,
 }
