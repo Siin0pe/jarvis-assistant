@@ -12,7 +12,7 @@ use std::time::Duration;
 
 use jarvis_core::{EVENTS_KEPT, EventBus};
 use jarvis_protocol::mock::{outcomes, scenarios};
-use jarvis_protocol::{Event, Lang, ListenState, Session, SessionId, Turn, TurnId, TurnStatus};
+use jarvis_protocol::{Event, ListenState, Session, SessionId, Turn, TurnId, TurnStatus};
 use jarvis_shell_lib::{CoreState, Feeds, Snapshots, builder};
 use parking_lot::Mutex;
 
@@ -33,12 +33,12 @@ impl TestCore {
     fn apply(&mut self, turn_id: Option<&TurnId>, event: &Event) {
         match event {
             Event::ListenState { state } => self.listen = Some(*state),
-            Event::TurnStarted { input } => {
+            Event::TurnStarted { input, lang } => {
                 self.turn = turn_id.map(|id| Turn {
                     id: id.clone(),
                     session_id: SessionId::new("feed-bus"),
                     input: input.clone(),
-                    lang: Lang::Fr,
+                    lang: *lang,
                     output: String::new(),
                     status: TurnStatus::Running,
                     tool_calls: Vec::new(),

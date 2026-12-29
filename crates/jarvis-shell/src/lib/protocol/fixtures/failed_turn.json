@@ -8,7 +8,8 @@
       "input": {
         "source": "text",
         "text": "Résume ce PDF"
-      }
+      },
+      "lang": "fr"
     }
   },
   {

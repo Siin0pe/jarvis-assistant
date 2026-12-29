@@ -32,7 +32,7 @@ export function exchangesFromSession(session: Session | null): Exchange[] {
   const out: Exchange[] = [];
   for (const turn of session.turns) {
     if (!isFinal(turn.status) || turn.output.trim() === "") continue;
-    out.push({ turnId: turn.id, request: exchangeRequest(turn.input), answer: turn.output });
+    out.push({ turnId: turn.id, request: exchangeRequest(turn.input), answer: turn.output, lang: turn.lang });
   }
   return out.slice(-RECENT_EXCHANGES_KEPT);
 }

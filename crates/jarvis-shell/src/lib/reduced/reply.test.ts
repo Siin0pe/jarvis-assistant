@@ -118,7 +118,7 @@ describe("the reduced window's reply box", () => {
     // Voice on: text appears as deltas arrive, without waiting for speech pacing.
     send(store, null, { type: "voice.output", enabled: true });
     send(store, "turn-1", {
-      type: "turn.started",
+      type: "turn.started", lang: "fr",
       input: { source: "voice", text: "Quel temps fait-il ?", lang: "fr" },
     });
     expect(find(root, ".reply .request").textContent).toBe("« Quel temps fait-il ? »");
@@ -133,7 +133,7 @@ describe("the reduced window's reply box", () => {
     // Voice off: same immediate display for the next turn.
     send(store, null, { type: "voice.output", enabled: false });
     send(store, "turn-2", {
-      type: "turn.started",
+      type: "turn.started", lang: "fr",
       input: { source: "voice", text: "Et demain ?", lang: "fr" },
     });
     expect(find(root, ".reply .request").textContent).toBe("« Et demain ? »");
@@ -146,7 +146,7 @@ describe("the reduced window's reply box", () => {
     const { store, root } = mountBubble();
     const asked = (turnId: string, text: string) =>
       send(store, turnId, {
-        type: "turn.started",
+        type: "turn.started", lang: "fr",
         input: { source: "text", text, attachments: ["/docs/cours.txt"] },
       });
     const request = () => find<HTMLElement>(root, ".reply .request");
@@ -167,7 +167,7 @@ describe("the reduced window's reply box", () => {
     send(
       store,
       "turn-short",
-      { type: "turn.started", input: { source: "voice", text: "Bonjour", lang: "fr" } },
+      { type: "turn.started", lang: "fr", input: { source: "voice", text: "Bonjour", lang: "fr" } },
       false,
     );
     send(store, "turn-short", { type: "turn.delta", text: "Salut." }, false);
@@ -181,7 +181,7 @@ describe("the reduced window's reply box", () => {
   it("shows nothing for a turn that finished while the bubble was hidden, even after reducing", () => {
     const { store, props, root } = mountBubble(false);
     send(store, "turn-old", {
-      type: "turn.started",
+      type: "turn.started", lang: "fr",
       input: { source: "voice", text: "Déjà lu", lang: "fr" },
     });
     send(store, "turn-old", { type: "turn.delta", text: "Réponse déjà lue en plein écran." });
@@ -202,7 +202,7 @@ describe("the reduced window's reply box", () => {
   it("shows a turn that already ended when reducing while Jarvis is still speaking it", () => {
     const { store, props, root } = mountBubble(false);
     send(store, "turn-voice", {
-      type: "turn.started",
+      type: "turn.started", lang: "fr",
       input: { source: "voice", text: "Résume", lang: "fr" },
     });
     send(store, "turn-voice", { type: "turn.delta", text: "Voici le résumé." });
@@ -222,7 +222,7 @@ describe("the reduced window's reply box", () => {
   it("stays closed after « Fermer » during a running turn, even as later deltas arrive", () => {
     const { store, root } = mountBubble();
     send(store, "turn-1", {
-      type: "turn.started",
+      type: "turn.started", lang: "fr",
       input: { source: "voice", text: "Raconte", lang: "fr" },
     });
     send(store, "turn-1", { type: "turn.delta", text: "Début" });
@@ -242,7 +242,7 @@ describe("the reduced window's reply box", () => {
   it("reopens on « répète » spoken aloud under a fresh speech id, but never on a voice test", () => {
     const { store, root } = mountBubble();
     send(store, "turn-1", {
-      type: "turn.started",
+      type: "turn.started", lang: "fr",
       input: { source: "voice", text: "Quelle heure ?", lang: "fr" },
     });
     send(store, "turn-1", { type: "turn.delta", text: "Il est 10 h." });
@@ -267,7 +267,7 @@ describe("the reduced window's reply box", () => {
   it("hides while an approval card is open and comes back once decided", () => {
     const { store, root } = mountBubble();
     send(store, "turn-1", {
-      type: "turn.started",
+      type: "turn.started", lang: "fr",
       input: { source: "voice", text: "Ajoute une note", lang: "fr" },
     });
     expect(replyOf(root)).not.toBeNull();
@@ -287,7 +287,7 @@ describe("the reduced window's reply box", () => {
   it("replaces the current or closed reply when the next turn starts", () => {
     const { store, root } = mountBubble();
     send(store, "turn-1", {
-      type: "turn.started",
+      type: "turn.started", lang: "fr",
       input: { source: "voice", text: "Première question", lang: "fr" },
     });
     send(store, "turn-1", { type: "turn.delta", text: "Première réponse." });
@@ -297,7 +297,7 @@ describe("the reduced window's reply box", () => {
     expect(replyOf(root)).toBeNull();
 
     send(store, "turn-2", {
-      type: "turn.started",
+      type: "turn.started", lang: "fr",
       input: { source: "voice", text: "Deuxième question", lang: "fr" },
     });
     send(store, "turn-2", { type: "turn.delta", text: "Deuxième réponse." });
@@ -308,7 +308,7 @@ describe("the reduced window's reply box", () => {
   it("omits the request for a notice turn, shows nothing when empty, and reports stopped or failed endings", () => {
     const { store, root } = mountBubble();
     send(store, "turn-notice", {
-      type: "turn.started",
+      type: "turn.started", lang: "fr",
       input: { source: "notice", pluginId: null, text: "Rappel" },
     });
     expect(replyOf(root)).toBeNull();
@@ -323,7 +323,7 @@ describe("the reduced window's reply box", () => {
     expect(replyOf(root)?.classList.contains("failed")).toBe(false);
 
     send(store, "turn-fail", {
-      type: "turn.started",
+      type: "turn.started", lang: "fr",
       input: { source: "notice", pluginId: null, text: "Autre" },
     });
     send(store, "turn-fail", ended("failed"));
@@ -334,7 +334,7 @@ describe("the reduced window's reply box", () => {
   it("forgets kept and closed turns when the bubble hides", () => {
     const { store, props, root } = mountBubble();
     send(store, "turn-1", {
-      type: "turn.started",
+      type: "turn.started", lang: "fr",
       input: { source: "voice", text: "Question", lang: "fr" },
     });
     send(store, "turn-1", { type: "turn.delta", text: "Réponse." });
@@ -354,7 +354,7 @@ describe("the reduced window's reply box", () => {
     orb.focus();
 
     send(store, "turn-scroll", {
-      type: "turn.started",
+      type: "turn.started", lang: "fr",
       input: { source: "voice", text: "Une longue demande", lang: "fr" },
     });
     send(store, "turn-scroll", { type: "turn.delta", text: "Première partie." });
@@ -419,7 +419,7 @@ describe("the reduced window's reply box", () => {
     );
     const { store, root } = mountBubble();
     send(store, "turn-1", {
-      type: "turn.started",
+      type: "turn.started", lang: "fr",
       input: { source: "voice", text: "Question", lang: "fr" },
     });
     send(store, "turn-1", { type: "turn.delta", text: "Réponse." });
@@ -427,7 +427,7 @@ describe("the reduced window's reply box", () => {
 
     // The next turn has neither a request nor an answer yet: both paragraphs go.
     send(store, "turn-2", {
-      type: "turn.started",
+      type: "turn.started", lang: "fr",
       input: { source: "notice", pluginId: null, text: "Rappel" },
     });
     expect(replyOf(root)).toBeNull();
@@ -436,13 +436,13 @@ describe("the reduced window's reply box", () => {
   it("does not reopen a turn without text when « répète » says an earlier answer", () => {
     const { store, root } = mountBubble();
     send(store, "turn-1", {
-      type: "turn.started",
+      type: "turn.started", lang: "fr",
       input: { source: "voice", text: "Quelle heure ?", lang: "fr" },
     });
     send(store, "turn-1", { type: "turn.delta", text: "Il est 10 h." });
     send(store, "turn-1", ended("done"));
     send(store, "turn-2", {
-      type: "turn.started",
+      type: "turn.started", lang: "fr",
       input: { source: "voice", text: "Et la météo ?", lang: "fr" },
     });
     send(store, "turn-2", ended("failed"));
@@ -456,7 +456,7 @@ describe("the reduced window's reply box", () => {
   it("drops the blank lines around an answer", () => {
     const { store, root } = mountBubble();
     send(store, "turn-1", {
-      type: "turn.started",
+      type: "turn.started", lang: "fr",
       input: { source: "voice", text: "Météo ?", lang: "fr" },
     });
     send(store, "turn-1", { type: "turn.delta", text: "\n\nIl fait beau.\n" });
@@ -466,7 +466,7 @@ describe("the reduced window's reply box", () => {
   it("gives the focus to the orb once « Fermer » is pressed", () => {
     const { store, root } = mountBubble();
     send(store, "turn-1", {
-      type: "turn.started",
+      type: "turn.started", lang: "fr",
       input: { source: "voice", text: "Question", lang: "fr" },
     });
     closeButton(root).focus();

@@ -43,7 +43,8 @@
         "source": "voice",
         "text": "Bon alors écoute, j'ai relancé le build trois fois ce matin et à chaque fois les tests d'intégration tombent au même endroit, sur la connexion à la base je crois, mais je ne suis pas sûr que ce soit la même erreur à chaque fois, est-ce que tu peux regarder les journaux des trois exécutions, me dire ce qui change entre elles, et me proposer quelque chose pour que ça passe avant la réunion de cet après-midi ?",
         "lang": "fr"
-      }
+      },
+      "lang": "fr"
     }
   },
   {

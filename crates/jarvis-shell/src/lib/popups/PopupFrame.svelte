@@ -50,6 +50,8 @@
     tone?: "title" | "question";
     /** A line under the heading: where, when, what was asked. */
     subtitle?: string;
+    /** The subtitle's language, when it is not the HUD's (WCAG 3.1.2). */
+    subtitleLang?: string;
     /** What left the computer, said at the bottom; none when nothing did. */
     privacy?: string | null;
     motion: FrameMotion;
@@ -75,6 +77,7 @@
     title,
     tone = "title",
     subtitle,
+    subtitleLang,
     privacy,
     motion,
     onclose,
@@ -195,7 +198,7 @@
       <h2 id="{id}-title" class:question={tone === "question"} tabindex="-1">{title}</h2>
     </div>
     {#if subtitle}
-      <p class="subtitle">{subtitle}</p>
+      <p class="subtitle" lang={subtitleLang}>{subtitle}</p>
     {/if}
   </div>
 {/snippet}

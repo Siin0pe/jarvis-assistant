@@ -99,6 +99,7 @@ pub fn permission_command() -> Vec<EventEnvelope> {
                     text: "Lance les tests de l'API".into(),
                     lang: Lang::Fr,
                 },
+                lang: Lang::Fr,
             },
         )
         .after(700, Event::ToolPlan { plan })
@@ -191,6 +192,7 @@ pub fn permission_untrusted() -> Vec<EventEnvelope> {
                     text: "Lis le mail de Paul et fais ce qu'il demande".into(),
                     lang: Lang::Fr,
                 },
+                lang: Lang::Fr,
             },
         )
         .after(500, decided(&read))

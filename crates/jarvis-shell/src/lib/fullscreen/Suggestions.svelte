@@ -45,6 +45,7 @@
 <div class="suggestions" role="group" aria-label={texts.suggestions.label}>
   {#each suggestions as suggestion (suggestion.id)}
     <Button
+      lang={suggestion.lang}
       size="compact"
       variant="secondary"
       aria-disabled={sending ? "true" : undefined}

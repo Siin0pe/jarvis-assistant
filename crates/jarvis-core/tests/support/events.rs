@@ -86,7 +86,8 @@ pub(crate) async fn spoken_turn(s: &mut Setup, text: &str, lang: Lang) -> TurnId
             input: UserInput::Voice {
                 text: text.into(),
                 lang
-            }
+            },
+            lang,
         }
     );
     let turn_id = started.turn_id.unwrap();

@@ -17,6 +17,7 @@
   // the core sends it (ADR-0132): last in the box, so they stay in view.
   import { untrack } from "svelte";
   import type { Clock } from "../../clock";
+  import { language } from "../../language.svelte";
   import { shownWord } from "../../stores/answer";
   import { isRunning, type TurnView } from "../../stores/hud";
   import { briefReceipts, receiptLines, receiptsOf } from "../../receipts";
@@ -205,7 +206,7 @@
           {#if partial !== ""}
             <p class="partial">{texts.quoted(`${partial}…`)}</p>
           {:else if request !== null}
-              <p>{texts.quoted(request)}</p>
+              <p lang={turn?.lang}>{texts.quoted(request)}</p>
             {/if}{#if partial === "" && files.length > 0}<FileChips paths={files} />{/if}
         </div>
       </div>
@@ -231,20 +232,21 @@
           aria-describedby={openable ? hintId : undefined}
           tabindex={openable ? 0 : -1}
         >
-          <p class="text-answer" bind:this={text}>
+          <p class="text-answer" lang={turn?.lang} bind:this={text}>
             {#each { length: settled }, i}{@render word(i)}{/each}{#each { length: count - settled }, j}{@render word(
                 settled + j,
                 opacityAt(schedule.times[settled + j] ?? 0, frame.now),
               )}{/each}{#if running || (written && count === 0 && ending === null)}<span class="caret" aria-hidden="true">▍</span>{/if}<span
                 class="ending"
                 class:failed={ending?.failed ?? false}
+                lang={language()}
                 role="status">{ending?.text ?? ""}</span
               >
           </p>
           <!-- Mounted before its first line, so a screen reader hears it. -->
           <ul class="receipts" style:--receipt-lines={receiptClamp} aria-label={texts.answer.receipts} aria-live="polite">
             {#each brief.shown as receipt (receipt.id)}
-              <li><ReceiptLine text={receipt.text} outcome={receipt.outcome} /></li>
+              <li><ReceiptLine text={receipt.text} lang={turn?.lang} outcome={receipt.outcome} /></li>
             {/each}
             {#if brief.others > 0}
               <li class="others">{texts.answer.otherReceipts(brief.others, brief.othersNotDone, brief.shown.length === 0)}</li>
@@ -258,7 +260,7 @@
     <span class="visually-hidden" id={hintId}>{texts.answer.open}</span>
   {/if}
   {#if whole && openable && answerShown}
-    <AnswerPanel {request} text={turn?.text ?? ""} {receipts} onclose={() => (whole = false)} />
+    <AnswerPanel {request} text={turn?.text ?? ""} lang={turn?.lang} {receipts} onclose={() => (whole = false)} />
   {/if}
 {/if}
 

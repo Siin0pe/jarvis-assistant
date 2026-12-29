@@ -91,7 +91,7 @@ impl Rig {
         })
         .await;
         let started = seen.last().unwrap();
-        let Event::TurnStarted { input } = &started.event else {
+        let Event::TurnStarted { input, .. } = &started.event else {
             unreachable!("the last event is the one waited for");
         };
         (started.turn_id.clone().unwrap(), input.text().to_owned())

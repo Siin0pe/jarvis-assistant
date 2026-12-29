@@ -36,7 +36,7 @@
 </script>
 
 {#snippet head(line: ActivityLine)}
-  <span class="head"><span class="label">{line.label}</span><span class="status num" style:opacity={statusOpacity(line.changedAtMs, nowMs, still)}>{status(line)}</span></span>
+  <span class="head"><span class="label" lang={line.lang}>{line.label}</span><span class="status num" style:opacity={statusOpacity(line.changedAtMs, nowMs, still)}>{status(line)}</span></span>
 {/snippet}
 
 <!-- A line coming in: its height grows from none with its opacity, its text rises 14 px. -->

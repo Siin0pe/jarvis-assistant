@@ -237,6 +237,7 @@ async fn run_request(chain: &Chain, clip: &Clip, stop: Option<&Clip>) -> Value {
             |event| match event {
                 Event::TurnStarted {
                     input: UserInput::Voice { text, lang },
+                    ..
                 } => Some((text.clone(), *lang)),
                 _ => None,
             },
@@ -306,6 +307,7 @@ async fn run_stop(chain: &Chain, stop: &Clip) -> Value {
         .wait(start, MISHEARD_PATIENCE, |event| match event {
             Event::TurnStarted {
                 input: UserInput::Voice { text, .. },
+                ..
             } => Some(text.clone()),
             _ => None,
         })

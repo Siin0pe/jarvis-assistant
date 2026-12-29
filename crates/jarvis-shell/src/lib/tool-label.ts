@@ -2,11 +2,11 @@
 // in the language of the settings, English by default. The words come from
 // the core; the HUD only picks the language.
 
-import { localized } from "./localized";
+import { localizedIn, type LocalizedText } from "./localized";
 import type { Lang } from "./protocol/Lang";
 import type { ToolLabel } from "./protocol/ToolLabel";
 
-/** `label` in `language`; `null` for a tool that declares none. */
-export function toolLabel(label: ToolLabel | null | undefined, language: Lang | null | undefined): string | null {
-  return label == null ? null : localized(label, language);
+/** `label` in `language`, with the language found; `null` for a tool that declares none. */
+export function toolLabel(label: ToolLabel | null | undefined, language: Lang | null | undefined): LocalizedText | null {
+  return label == null ? null : localizedIn(label, language);
 }

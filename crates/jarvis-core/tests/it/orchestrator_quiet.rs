@@ -76,7 +76,8 @@ async fn pause_said_with_more_words_pauses_through_the_model_and_keeps_the_conve
             input: UserInput::Voice {
                 text: "Quelle heure est-il ?".into(),
                 lang: Lang::Fr
-            }
+            },
+            lang: Lang::Fr,
         }
     );
     until_ended(&mut s.events, &started.turn_id.unwrap()).await;

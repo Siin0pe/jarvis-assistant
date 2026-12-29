@@ -10,6 +10,7 @@ import type { Event } from "../protocol/Event";
 import type { Exchange } from "../protocol/Exchange";
 import type { HudView } from "../protocol/HudView";
 import type { LatencyStats } from "../protocol/LatencyStats";
+import type { Lang } from "../protocol/Lang";
 import type { ListenState } from "../protocol/ListenState";
 import type { ModelHealth } from "../protocol/ModelHealth";
 import type { ModelInstall } from "../protocol/ModelInstall";
@@ -106,6 +107,8 @@ export interface TurnView {
    * included but for a card's question, so this tells a turn that speaks from one that works.
    */
   activity: "none" | "text" | "work";
+  /** The language of the answer and of the core's words in the turn (`Turn.lang`). */
+  lang: Lang;
   /** `tsMs` of `turn.started`. */
   startedAtMs: number;
   /** `tsMs` of `turn.ended`. */

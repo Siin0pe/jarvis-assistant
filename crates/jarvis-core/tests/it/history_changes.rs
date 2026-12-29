@@ -12,11 +12,11 @@ use std::time::Duration;
 
 use fakes::{FakeTools, says};
 use jarvis_protocol::{
-    Command, CommandError, CommandOutcome, EngineEvent, Event, Exchange, RECENT_EXCHANGES_MAX,
-    SessionId, TurnStatus,
+    Command, CommandError, CommandOutcome, EngineEvent, Event, Exchange, Lang,
+    RECENT_EXCHANGES_MAX, SessionId, TurnStatus,
 };
 use sessions::{handle, turn, with_engine};
-use support::{DrivenEngine, ask, done, next, setup, until, until_ended};
+use support::{DrivenEngine, ask, done, next, setup, spoken_turn, until, until_ended, wake};
 
 fn unknown(session_id: &SessionId) -> CommandOutcome {
     CommandOutcome::Rejected {
@@ -453,6 +453,7 @@ async fn a_replaced_session_publishes_its_last_exchanges() {
             turn_id: ids[i - 1].clone(),
             request: Some(format!("q{i}")),
             answer: format!("r{i}"),
+            lang: Lang::Fr,
         })
         .collect();
     assert_eq!(expected.len(), RECENT_EXCHANGES_MAX);
@@ -510,8 +511,11 @@ async fn a_deleted_session_leaves_no_exchange() {
 
 #[tokio::test]
 async fn a_failed_delete_publishes_them_again() {
-    let mut s = setup(vec![says(&["réponse"])], FakeTools::new(&[]), false);
-    let turn_id = turn(&mut s, "question").await;
+    let mut s = setup(vec![says(&["answer"])], FakeTools::new(&[]), true);
+    let _listener = s.orchestrator.listen().unwrap();
+    wake(&s.orchestrator, &mut s.events).await;
+    // Spoken in English under French settings: the exchange keeps the turn's language.
+    let turn_id = spoken_turn(&mut s, "question", Lang::En).await;
     s.sessions.flush().await;
     let open = s.orchestrator.session().id;
     s.history.fail(true);
@@ -537,7 +541,8 @@ async fn a_failed_delete_publishes_them_again() {
             exchanges: vec![Exchange {
                 turn_id,
                 request: Some("question".into()),
-                answer: "réponse".into(),
+                answer: "answer".into(),
+                lang: Lang::En,
             }]
         }
     );

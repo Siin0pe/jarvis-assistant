@@ -7,6 +7,7 @@
   import { cardArrives } from "../popups/card-waits";
   import Button from "../ui/Button.svelte";
   import { stopHeldEnter } from "../ui/held";
+  import type { Lang } from "../protocol/Lang";
   import type { PermissionRequest } from "../protocol/PermissionRequest";
   import type { UserDecision } from "../protocol/UserDecision";
   import { texts } from "../texts";
@@ -14,6 +15,7 @@
 
   let {
     request,
+    lang,
     listening,
     onanswer,
     shown = 1,
@@ -24,6 +26,8 @@
   }: {
     /** The card's request, from `permission.request`. */
     request: PermissionRequest;
+    /** The turn's language, the one the core words the calls in (WCAG 3.1.2). */
+    lang: Lang | undefined;
     /** Whether the voice listens: a spoken answer is then possible. */
     listening: boolean;
     /** Called with the user's answer. */
@@ -159,10 +163,10 @@
             </p>
           {/if}
         {:else}
-          <h2>{question(call)}</h2>
+          <h2 {lang}>{question(call)}</h2>
           {#if call.value !== null && account !== null}
             <!-- What linking the account gives, in Jarvis's words: a sentence. -->
-            <p class="gives">{call.value}</p>
+            <p class="gives" {lang}>{call.value}</p>
           {:else if call.value !== null}
             <code class="value">{call.value}</code>
           {/if}

@@ -6,13 +6,14 @@
 
 import type { ConnectionInfo } from "../protocol/ConnectionInfo";
 import type { Lang } from "../protocol/Lang";
-import type { Localized } from "../protocol/Localized";
 import type { PermissionSettings } from "../protocol/PermissionSettings";
 import type { PluginId } from "../protocol/PluginId";
 import type { PluginInfo } from "../protocol/PluginInfo";
 import type { PluginState } from "../protocol/PluginState";
 import type { ToolPolicy } from "../protocol/ToolPolicy";
 import { connectionTools } from "../settings/connections";
+import { language as hudLanguage } from "../language.svelte";
+import { localizedIn } from "../localized";
 import { isUsable } from "../settings/functions";
 import { level } from "../settings/tools";
 import { texts } from "../texts";
@@ -26,15 +27,12 @@ export interface Suggestion {
   id: string;
   /** The phrase shown and sent with `turn.submit`. */
   text: string;
+  /** The language the phrase is written in (WCAG 3.1.2). */
+  lang: Lang;
 }
 
 /** The tools an account suggestion asks for. */
 const ACCOUNT_TOOLS = ["list_events", "search_threads"] as const;
-
-/** The phrase in the settings' language, English by default as a tool label. */
-function inLanguage(phrase: Localized, language: Lang | null | undefined): string {
-  return phrase[language ?? "en"] ?? phrase.en;
-}
 
 /** Whether the tool's permission is not « Jamais » (`deny` wins). */
 function allowed(settings: PermissionSettings, policy: ToolPolicy): boolean {
@@ -62,7 +60,7 @@ export function suggestionsFor(
       return policy !== undefined && allowed(permissions, policy);
     });
     if (present) {
-      found.push({ id: `account:${tool}`, text: texts.suggestions.accounts[tool] });
+      found.push({ id: `account:${tool}`, text: texts.suggestions.accounts[tool], lang: hudLanguage() });
     }
   }
   for (const info of plugins) {
@@ -72,9 +70,9 @@ export function suggestionsFor(
     const tools = info.manifest.engine?.tools ?? [];
     const policy = tools.find((one) => one.suggestion != null && allowed(permissions, one));
     if (policy?.suggestion == null) continue;
-    const text = inLanguage(policy.suggestion, language);
-    if (text.trim() === "") continue;
-    found.push({ id: `plugin:${info.manifest.plugin.id}`, text });
+    const phrase = localizedIn(policy.suggestion, language);
+    if (phrase.text.trim() === "") continue;
+    found.push({ id: `plugin:${info.manifest.plugin.id}`, ...phrase });
   }
   return found.slice(0, SUGGESTIONS_MAX);
 }
