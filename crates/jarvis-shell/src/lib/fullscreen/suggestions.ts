@@ -13,7 +13,7 @@ import type { PluginInfo } from "../protocol/PluginInfo";
 import type { PluginState } from "../protocol/PluginState";
 import type { ToolPolicy } from "../protocol/ToolPolicy";
 import { connectionTools } from "../settings/connections";
-import { isOn } from "../settings/functions";
+import { isUsable } from "../settings/functions";
 import { level } from "../settings/tools";
 import { texts } from "../texts";
 
@@ -68,7 +68,7 @@ export function suggestionsFor(
   for (const info of plugins) {
     if (found.length >= SUGGESTIONS_MAX) break;
     const state = states[info.manifest.plugin.id] ?? info.state;
-    if (!isOn(state)) continue;
+    if (!isUsable(state)) continue;
     const tools = info.manifest.engine?.tools ?? [];
     const policy = tools.find((one) => one.suggestion != null && allowed(permissions, one));
     if (policy?.suggestion == null) continue;

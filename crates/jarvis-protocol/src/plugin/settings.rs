@@ -25,7 +25,8 @@ pub struct SettingDecl {
     pub options: Vec<String>,
     /// Value used until the user sets one; never for a secret.
     pub default: Option<SettingValue>,
-    /// The plugin cannot start without it: the HUD asks for it on enable.
+    /// The plugin does not start without it: it stays
+    /// [`NeedsSettings`](super::PluginState::NeedsSettings) until it is filled.
     #[serde(default)]
     pub required: bool,
 }

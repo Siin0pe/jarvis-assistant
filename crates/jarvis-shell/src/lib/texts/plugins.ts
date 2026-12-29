@@ -40,6 +40,7 @@ export const pluginTexts = {
     /** A function's state, after « N outils · » and « Version … · ». */
     get on() { return msg("functions-functions-on"); },
     get off() { return msg("functions-functions-off"); },
+    get needsSettings() { return msg("functions-functions-needsSettings"); },
     get starting() { return msg("functions-functions-starting"); },
     get restarting() { return msg("functions-functions-restarting"); },
     get failed() { return msg("functions-functions-failed"); },

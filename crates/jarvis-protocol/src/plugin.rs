@@ -48,6 +48,9 @@ pub enum PluginState {
     Disabled,
     /// Being launched.
     Starting,
+    /// On, with a required setting still empty: not launched, so it gives no
+    /// tool, until `plugin.configure` fills it.
+    NeedsSettings,
     /// Running.
     Running,
     /// Crashed, being restarted.
@@ -79,6 +82,10 @@ mod tests {
 
     #[test]
     fn a_plugin_state_says_how_it_stands() {
+        assert_eq!(
+            serde_json::to_value(PluginState::NeedsSettings).unwrap(),
+            serde_json::json!({ "status": "needs_settings" })
+        );
         assert_eq!(
             serde_json::to_value(PluginState::Restarting { attempt: 2 }).unwrap(),
             serde_json::json!({ "status": "restarting", "attempt": 2 })

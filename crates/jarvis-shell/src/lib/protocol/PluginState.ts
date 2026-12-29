@@ -3,7 +3,7 @@
 /**
  * Lifecycle of a plugin, published with `plugin.state`.
  */
-export type PluginState = { "status": "disabled" } | { "status": "starting" } | { "status": "running" } | { "status": "restarting", 
+export type PluginState = { "status": "disabled" } | { "status": "starting" } | { "status": "needs_settings" } | { "status": "running" } | { "status": "restarting", 
 /**
  * Restart attempt, 1 to 3.
  */

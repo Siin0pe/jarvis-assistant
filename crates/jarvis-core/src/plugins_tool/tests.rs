@@ -158,6 +158,7 @@ fn mail_files_notes() -> Vec<PluginInfo> {
     vec![
         plugin("Mail", PluginState::Running, None),
         plugin("Files", PluginState::Disabled, None),
+        plugin("Agenda", PluginState::NeedsSettings, None),
         plugin(
             "Notes",
             PluginState::Failed {
@@ -177,6 +178,10 @@ fn the_plugins_off_are_those_left_off_and_those_given_up() {
             OffPlugin {
                 name: "Files".to_owned(),
                 description: "Reads the files.".to_owned(),
+            },
+            OffPlugin {
+                name: "Agenda".to_owned(),
+                description: "Reads the agenda.".to_owned(),
             },
             OffPlugin {
                 name: "Notes".to_owned(),

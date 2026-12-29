@@ -8,6 +8,7 @@ functions-functions-missing = Les fonctions ne sont pas disponibles.
 functions-functions-none = Aucune fonction n'est installée.
 functions-functions-on = activée
 functions-functions-off = désactivée
+functions-functions-needsSettings = activée, à configurer
 functions-functions-starting = démarrage…
 functions-functions-restarting = redémarrage…
 functions-functions-failed = coupée après trois plantages

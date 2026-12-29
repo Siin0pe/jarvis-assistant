@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import type { PluginInfo } from "../protocol/PluginInfo";
 import type { PluginMeta } from "../protocol/PluginMeta";
-import { accesses, alsoOn, isOn, pluginRefusal, stateLine } from "./functions";
+import { accesses, alsoOn, isOn, isUsable, pluginRefusal, stateLine } from "./functions";
 
 const meta = (permissions: PluginMeta["permissions"], hosts: string[] = []): PluginMeta => ({
   id: "jarvis.x",
@@ -52,8 +52,16 @@ describe("plugin state", () => {
     expect(isOn({ status: "running" })).toBe(true);
     expect(isOn({ status: "starting" })).toBe(true);
     expect(isOn({ status: "restarting", attempt: 2 })).toBe(true);
+    expect(isOn({ status: "needs_settings" })).toBe(true);
     expect(isOn({ status: "disabled" })).toBe(false);
     expect(isOn({ status: "failed", reason: "crash" })).toBe(false);
+  });
+
+  it("gives no tool while its required settings are empty", () => {
+    expect(isUsable({ status: "needs_settings" })).toBe(false);
+    expect(isUsable({ status: "disabled" })).toBe(false);
+    expect(isUsable({ status: "starting" })).toBe(true);
+    expect(stateLine({ status: "needs_settings" })).toEqual({ text: "activée, à configurer", problem: true });
   });
 
   it("names each state, a failure as a problem", () => {

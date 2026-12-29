@@ -104,9 +104,9 @@ impl PluginControl for Inner {
             Some(PluginState::Disabled) | None => Err(format!(
                 "the {name} plugin is off and the user did not turn it on"
             )),
-            Some(PluginState::Starting | PluginState::Restarting { .. }) => {
-                wait_enabled(&host.inner, &id, &name).await
-            }
+            Some(
+                PluginState::Starting | PluginState::Restarting { .. } | PluginState::NeedsSettings,
+            ) => wait_enabled(&host.inner, &id, &name).await,
             Some(PluginState::Running) => Ok(format!(
                 "The {name} plugin is already on and its tools are available. Continue the user's request now."
             )),
@@ -132,6 +132,7 @@ impl PluginControl for Inner {
 #[derive(Debug, PartialEq, Eq)]
 enum Ready {
     Running,
+    NeedsSettings,
     Failed(String),
     Stopped,
     Waiting,
@@ -144,6 +145,7 @@ fn check_ready(plugins: &BTreeMap<PluginId, Entry>, id: &PluginId, required: &[P
     let mut waiting = match &entry.state {
         PluginState::Failed { reason } => return Ready::Failed(reason.clone()),
         PluginState::Disabled => return Ready::Stopped,
+        PluginState::NeedsSettings => return Ready::NeedsSettings,
         PluginState::Starting | PluginState::Restarting { .. } => true,
         PluginState::Running => false,
     };
@@ -161,6 +163,12 @@ fn check_ready(plugins: &BTreeMap<PluginId, Entry>, id: &PluginId, required: &[P
                 let dep_name = dep_entry.plugin.manifest.plugin.name.get(Lang::En);
                 return Ready::Failed(format!(
                     "required plugin {dep_name} could not start: {reason}"
+                ));
+            }
+            PluginState::NeedsSettings => {
+                let dep_name = dep_entry.plugin.manifest.plugin.name.get(Lang::En);
+                return Ready::Failed(format!(
+                    "required plugin {dep_name} waits for the user to fill in its settings"
                 ));
             }
             PluginState::Disabled => {
@@ -218,6 +226,13 @@ async fn wait_for_ready(
             Ready::Running => {
                 return Ok(format!(
                     "The {name} plugin is now on and its tools are available. Continue the user's request now."
+                ));
+            }
+            Ready::NeedsSettings => {
+                return Ok(format!(
+                    "The {name} plugin is on but gives no tool yet: the user has still to fill in \
+                     its settings, in Fonctions. Never ask for them: they are typed there, not \
+                     said. When an online account can serve the request, use or link it instead."
                 ));
             }
             Ready::Failed(reason) => {
