@@ -1,5 +1,5 @@
 //! The user's words go with a call to the reminders, and with no other one
-//! (ADR-0180): they check the day and the time the model wrote.
+//! (ADR-0182): they check the day and the time the model wrote.
 
 use crate::support::fakes;
 

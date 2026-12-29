@@ -484,7 +484,7 @@ fn failure(error: &RemindersError) -> CallToolResponse {
 }
 
 /// The error of a call refused before it ran: the core lets no claim of an
-/// action stand on it (ADR-0180).
+/// action stand on it (ADR-0182).
 fn unrun(told: &str) -> CallToolResponse {
     let mut result = CallToolResult::error(vec![ContentBlock::text(told)]);
     let mut meta = Map::with_capacity(1);

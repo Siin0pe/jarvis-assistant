@@ -43,7 +43,7 @@ pub trait ToolExecutor: Send + Sync {
     ) -> ToolResult;
 
     /// [`call`](Self::call), with what the user said, for the plugin that
-    /// checks a day or a time against it (ADR-0180).
+    /// checks a day or a time against it (ADR-0182).
     async fn call_with_said(
         &self,
         turn_id: &TurnId,

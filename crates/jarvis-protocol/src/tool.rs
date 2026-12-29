@@ -460,7 +460,7 @@ pub const MCP_META_LANG: &str = "jarvis/lang";
 
 /// Key of the MCP `_meta` field carrying what the user said, a list of
 /// [`SaidTurn`](crate::SaidTurn), on a `tools/call` to the reminders alone
-/// (ADR-0180).
+/// (ADR-0182).
 pub const MCP_META_SAID: &str = "jarvis/said";
 
 /// Key of the MCP `_meta` field of a `tools/call` result that holds an
@@ -477,7 +477,7 @@ pub const MCP_META_NAMES: &str = "jarvis/names";
 
 /// Key of the MCP `_meta` field of a failed `tools/call` result that says
 /// `true` when the server ran nothing: the call backs no claim of an action
-/// ([`SaidResult`](crate::SaidResult), ADR-0180).
+/// ([`SaidResult`](crate::SaidResult), ADR-0182).
 pub const MCP_META_UNRUN: &str = "jarvis/unrun";
 
 #[cfg(test)]

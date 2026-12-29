@@ -1,4 +1,4 @@
-# ADR-0180: The reminders check what the user said
+# ADR-0182: The reminders check what the user said
 
 - Status: Proposed
 - Date: 2026-12-29

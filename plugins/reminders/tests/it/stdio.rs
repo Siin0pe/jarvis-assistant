@@ -247,7 +247,7 @@ async fn answered(
 }
 
 /// The words come with the call: they are checked, they give the time added,
-/// and the same time is added once a turn (ADR-0180).
+/// and the same time is added once a turn (ADR-0182).
 #[tokio::test]
 async fn the_users_words_check_and_add_the_time_once_a_turn() {
     let data = tempfile::tempdir().expect("a data folder");

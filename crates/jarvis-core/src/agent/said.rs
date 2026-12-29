@@ -1,5 +1,5 @@
 //! What the user said in the conversation, sent to the reminders alone: they
-//! check a day, a time or a length the model wrote against it (ADR-0180).
+//! check a day, a time or a length the model wrote against it (ADR-0182).
 
 use jarvis_protocol::{ChatMessage, RequestedToolCall, SaidTurn, ToolCall, ToolContent};
 

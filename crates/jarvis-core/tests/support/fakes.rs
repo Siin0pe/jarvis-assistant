@@ -81,7 +81,7 @@ pub(crate) enum Behavior {
     Takes(Duration, Vec<ToolContent>),
     /// Fails with this message.
     Fails(String),
-    /// Refuses with this message: its server ran nothing (ADR-0180).
+    /// Refuses with this message: its server ran nothing (ADR-0182).
     Unrun(String),
     /// Succeeds, and waits for the user's answer.
     Asks(Awaits),

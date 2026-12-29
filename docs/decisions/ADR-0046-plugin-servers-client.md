@@ -1,6 +1,6 @@
 # ADR-0046: The plugins' MCP servers are reached through a port, with rmcp in an adapter crate
 
-- Status: Proposed, amended by [ADR-0169](ADR-0169-turn-language-in-tool-call-meta.md) and [ADR-0180](ADR-0180-reminders-check-what-the-user-said.md)
+- Status: Proposed, amended by [ADR-0169](ADR-0169-turn-language-in-tool-call-meta.md) and [ADR-0182](ADR-0182-reminders-check-what-the-user-said.md)
 - Date: 2026-12-07
 - Tickets: JAR-173 (parent JAR-7)
 

@@ -152,7 +152,7 @@ pub trait McpSession: Send + Sync {
     ) -> ToolResult;
 
     /// [`call`](Self::call), with what the user said in
-    /// `_meta["jarvis/said"]` ([`crate::MCP_META_SAID`], ADR-0180). A session
+    /// `_meta["jarvis/said"]` ([`crate::MCP_META_SAID`], ADR-0182). A session
     /// with no such field sends the call without it.
     async fn call_with_said(
         &self,

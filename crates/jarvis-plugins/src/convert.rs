@@ -62,7 +62,7 @@ pub(crate) fn translated_params(
     params
 }
 
-/// Adds what the user said to `params` (ADR-0180): nothing for an empty list.
+/// Adds what the user said to `params` (ADR-0182): nothing for an empty list.
 pub(crate) fn add_said(params: &mut CallToolRequestParams, said: &[SaidTurn]) {
     if said.is_empty() {
         return;
@@ -88,7 +88,7 @@ fn turn_meta(turn_id: &TurnId, lang: Lang) -> RequestMetaObject {
 }
 
 /// [`tool_result`], with what the server says of a failure it ran nothing of
-/// (ADR-0180): a success never reads so.
+/// (ADR-0182): a success never reads so.
 pub(crate) fn said_result(call_id: &ToolCallId, result: CallToolResult) -> SaidResult {
     let unrun = result.is_error == Some(true)
         && result

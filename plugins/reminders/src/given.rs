@@ -1,5 +1,5 @@
 //! What the model wrote in `daySaid` and `timeSaid`, checked against what the
-//! user said before a reminder is made or changed (ADR-0180): the day, the
+//! user said before a reminder is made or changed (ADR-0182): the day, the
 //! number and unit of a delay (`delay.rs`), and the change of a running timer
 //! (`change.rs`). The core sends the words; the reminders window sends none,
 //! and writes neither field.

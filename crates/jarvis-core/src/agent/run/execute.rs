@@ -24,7 +24,7 @@ use crate::ui_show::{self, UI_SHOW};
 /// Longest wait for one tool call (spec §6.2).
 pub(crate) const TOOL_TIMEOUT: Duration = Duration::from_secs(30);
 
-/// What goes to and comes from the reminders beside one call (ADR-0180).
+/// What goes to and comes from the reminders beside one call (ADR-0182).
 pub(super) struct Heard<'a> {
     /// What the user said.
     pub(super) said: &'a [SaidTurn],
@@ -124,7 +124,7 @@ pub(super) async fn execute(
                 Err(reason) => error_result(&call.id, &reason),
             };
         }
-        // The user's words go to the reminders alone (ADR-0180).
+        // The user's words go to the reminders alone (ADR-0182).
         let reminders = call.plugin_id.as_str() == REMINDERS_PLUGIN;
         let said = if reminders { heard.said } else { &[] };
         let answered = parts

@@ -1,5 +1,5 @@
 //! What the user said in the conversation, for the plugin that checks a day or
-//! a time against it (ADR-0180). It passes in `_meta["jarvis/said"]` of a
+//! a time against it (ADR-0182). It passes in `_meta["jarvis/said"]` of a
 //! `tools/call` ([`crate::MCP_META_SAID`]), never in the tool's arguments.
 
 use serde::{Deserialize, Serialize};

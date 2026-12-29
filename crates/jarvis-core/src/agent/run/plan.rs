@@ -71,7 +71,7 @@ struct RunCtx<'a> {
     named: &'a HashMap<ToolCallId, String>,
     /// The plugin that « plugins.enable » turns on, by call.
     plugins_off: &'a HashMap<ToolCallId, String>,
-    /// What the user said, for the reminders (ADR-0180).
+    /// What the user said, for the reminders (ADR-0182).
     said: &'a [SaidTurn],
 }
 
@@ -139,7 +139,7 @@ pub(super) struct PlanOutcome {
 impl PlanOutcome {
     /// Whether an answer with calls left to run or, `loading`, to load backs a
     /// claim of an action: one its server ran nothing of does not, as one
-    /// refused before the plan (ADR-0180).
+    /// refused before the plan (ADR-0182).
     pub(super) fn backs_claim(&self, loading: bool) -> bool {
         loading || self.end != PlanEnd::Empty
     }
