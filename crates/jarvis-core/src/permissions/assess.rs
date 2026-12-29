@@ -294,7 +294,7 @@ fn takes_content(
 
 /// The step as the card shows it, then as Jarvis says it, both in `lang`.
 /// `filled`: it deletes a folder with its content, which both say. The card
-/// adds that the bin may not keep it; aloud, `announcement` says so once.
+/// adds that the bin may not keep it; aloud, `announcement` says so.
 fn sentences(
     lang: Lang,
     call: &ToolCall,
