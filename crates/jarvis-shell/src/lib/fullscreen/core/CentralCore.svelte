@@ -99,7 +99,7 @@
       <!-- The state is read out; the step under way is not, the Activity
            panel lists it already. -->
       <span class="title" aria-live="polite">{center.title}</span>
-      {#if center.caption !== null}<span class="caption">{center.caption}</span>{/if}
+      {#if center.caption !== null}<span class="caption" lang={center.captionLang}>{center.caption}</span>{/if}
     </p>
   </div>
 </section>

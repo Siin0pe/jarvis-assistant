@@ -20,17 +20,20 @@
         {
           "turnId": "turn-1",
           "request": "Quelle heure est-il ?",
-          "answer": "Il est 9 h 30."
+          "answer": "Il est 9 h 30.",
+          "lang": "fr"
         },
         {
           "turnId": "turn-2",
           "request": "Quel temps fait-il à Lyon ?",
-          "answer": "Ciel dégagé, 14 degrés cet après-midi."
+          "answer": "Ciel dégagé, 14 degrés cet après-midi.",
+          "lang": "fr"
         },
         {
           "turnId": "turn-3",
           "request": "Convertis 120 miles en kilomètres.",
-          "answer": "120 miles font environ 193 kilomètres."
+          "answer": "120 miles font environ 193 kilomètres.",
+          "lang": "fr"
         }
       ]
     }
@@ -44,7 +47,8 @@
       "input": {
         "source": "text",
         "text": "Et pour demain ?"
-      }
+      },
+      "lang": "fr"
     }
   },
   {

@@ -77,7 +77,7 @@ describe("the core's feed", () => {
   it("after a lag, replaces what the HUD showed and says how much was lost", async () => {
     const { shell, store } = await connected();
     shell.send({ ...fixture("snapshot_mid_turn"), missed: 0, seq: 10, status: { ...fixture("snapshot_mid_turn").status, activeTurn: null }, session: null });
-    shell.send({ kind: "events", events: [envelope(11, { type: "turn.started", input: { source: "text", text: "Avant" } }, "old")] });
+    shell.send({ kind: "events", events: [envelope(11, { type: "turn.started", lang: "fr", input: { source: "text", text: "Avant" } }, "old")] });
     expect(store.state.turn?.id).toBe("old");
 
     const lagged = fixture("snapshot_mid_turn");

@@ -56,6 +56,7 @@ fn request(script: Script, n: usize, said: &str, view: HudView, answer: &str) ->
                     text: said.into(),
                     lang: Lang::Fr,
                 },
+                lang: Lang::Fr,
             },
         )
         .after(

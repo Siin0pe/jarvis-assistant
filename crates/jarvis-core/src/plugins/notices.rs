@@ -2,7 +2,8 @@
 //! only from a plugin with the `notify` right, a later one with the same tag
 //! replacing the earlier, `notice_clear` closing it, and said aloud only
 //! when the answers are (quiet hours are not built yet). What a plugin has
-//! next (`notifications/jarvis/upcoming`) needs the same right.
+//! next (`notifications/jarvis/upcoming`) and reads of the weather
+//! (`notifications/jarvis/weather`) need the same right.
 
 use std::collections::HashSet;
 use std::sync::Arc;
@@ -15,6 +16,7 @@ use uuid::Uuid;
 
 use crate::events::EventBus;
 use crate::upcoming::Upcoming;
+use crate::weather::WeatherBoard;
 
 /// Whether the answers are said aloud (`voice.output`, EF-14), read at
 /// each spoken notice: the orchestrator's setting, given by the application.
@@ -34,6 +36,7 @@ pub(crate) struct NoticeRelay {
     allowed: HashSet<PluginId>,
     voice_output: VoiceOutput,
     upcoming: Upcoming,
+    weather: WeatherBoard,
 }
 
 impl NoticeRelay {
@@ -44,12 +47,14 @@ impl NoticeRelay {
         allowed: HashSet<PluginId>,
         voice_output: VoiceOutput,
         upcoming: Upcoming,
+        weather: WeatherBoard,
     ) -> Self {
         Self {
             bus,
             allowed,
             voice_output,
             upcoming,
+            weather,
         }
     }
 
@@ -71,6 +76,7 @@ impl NoticeRelay {
             PluginNoticeMessage::Show(notice) => self.show(plugin_id, notice),
             PluginNoticeMessage::Clear(clear) => self.bus.dismiss(tagged(&plugin_id, &clear.tag)),
             PluginNoticeMessage::Upcoming(pushed) => self.upcoming.set(&plugin_id, pushed.next),
+            PluginNoticeMessage::Weather(pushed) => self.weather.set(&plugin_id, pushed.reading),
         }
     }
 

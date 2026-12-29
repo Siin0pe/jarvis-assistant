@@ -22,6 +22,8 @@ export interface ActivityLine {
   id: string;
   /** What the step does, from the core's events. */
   label: string;
+  /** The language of `label`: the settings' for a tool's label, else the turn's (WCAG 3.1.2). */
+  lang: Lang;
   state: StepState;
   /** Its duration in ms, once it ended, from {@link SHOWN_FROM_MS}. */
   durationMs: number | null;
@@ -117,18 +119,21 @@ function box(turn: TurnView, steps: ToolStep[], language: Lang | null | undefine
   if (steps.length === 1) return { row: { ...lines[0], steps: [], earlier: 0 }, count: 1 };
   // The box's lines come in with its second call: the first was its head until then.
   const listedFrom = steps[1].shownAtMs;
-  const listed = lines.map((l, i) => ({
-    ...l,
-    label: callLabel(steps[i]) ?? l.label,
-    shownAtMs: later(l.shownAtMs, listedFrom),
-  }));
+  const listed = lines.map((l, i) => {
+    const summary = callLabel(steps[i]);
+    return {
+      ...l,
+      ...(summary === null ? null : { label: summary, lang: turn.lang }),
+      shownAtMs: later(l.shownAtMs, listedFrom),
+    };
+  });
   const state = boxState(lines.map((l) => l.state));
   const durations = lines.map((l) => l.durationMs ?? 0).reduce((a, b) => a + b, 0);
   const shown = listed.slice(-STEPS_SHOWN);
   return {
     row: {
       id: first.id,
-      label: toolLabel(first.label, language) ?? first.summary,
+      ...named(turn, first, language),
       state,
       durationMs: state === "done" && durations >= SHOWN_FROM_MS ? durations : null,
       progress: null,
@@ -139,6 +144,12 @@ function box(turn: TurnView, steps: ToolStep[], language: Lang | null | undefine
     },
     count: steps.length,
   };
+}
+
+/** `step`'s name: its tool's label in the settings' language, else the core's words in the turn's. */
+function named(turn: TurnView, step: ToolStep, language: Lang | null | undefined): Pick<ActivityLine, "label" | "lang"> {
+  const label = toolLabel(step.label, language);
+  return label === null ? { label: step.summary, lang: turn.lang } : { label: label.text, lang: label.lang };
 }
 
 /** What a call of a box does, as the core summed it up; `null` when the core had no summary for it. */
@@ -166,10 +177,9 @@ function line(turn: TurnView, step: ToolStep, language: Lang | null | undefined)
     step.result === null && step.progress?.progress != null && step.progress.total != null
       ? { done: step.progress.progress, total: step.progress.total }
       : null;
-  const label = toolLabel(step.label, language) ?? step.summary;
   return {
     id: step.id,
-    label,
+    ...named(turn, step, language),
     state: stepState(turn, step),
     durationMs,
     progress,

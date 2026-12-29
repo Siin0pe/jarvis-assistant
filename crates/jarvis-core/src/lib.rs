@@ -36,6 +36,7 @@ mod memory;
 mod memory_tool;
 mod messages;
 mod model_install;
+mod model_markup;
 mod models_folder;
 mod models_move;
 mod onboarding;
@@ -55,6 +56,7 @@ mod telemetry;
 mod ui_show;
 mod upcoming;
 mod update;
+mod weather;
 
 pub use agent::{
     AgentLoop, Claim, ENGINE_EVENTS_KEPT, PlanFacts, PlanGate, RegisteredTool, Reviewed,

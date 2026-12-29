@@ -79,6 +79,7 @@ impl AgentLoop {
                 tools,
                 gate,
                 skills: Arc::new(RwLock::new(skills::Skills::default())),
+                call_names: Arc::default(),
                 memory: None,
                 settings: SettingsLink::default(),
                 memory_tool: MemoryLink::default(),

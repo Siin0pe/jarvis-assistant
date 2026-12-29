@@ -18,6 +18,7 @@ use super::restarts::Restarts;
 use crate::events::EventBus;
 use crate::plugins_tool::SpokenTool;
 use crate::upcoming::Upcoming;
+use crate::weather::WeatherBoard;
 
 /// One plugin's place in the host.
 pub(super) struct Entry {
@@ -51,6 +52,8 @@ pub(super) struct Inner {
     pub(super) bus: EventBus,
     /// What comes next, which a plugin's item enters only while it runs.
     pub(super) upcoming: Upcoming,
+    /// The weather, which a plugin's reading enters only while it runs.
+    pub(super) weather: WeatherBoard,
     pub(super) store: Arc<dyn PluginStore>,
     pub(super) voice_output: VoiceOutput,
     /// The plugin whose notice asks whether to restart it.

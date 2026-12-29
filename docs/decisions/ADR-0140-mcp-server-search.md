@@ -1,6 +1,6 @@
 # ADR-0140: Jarvis looks for a service's MCP server in the official registry
 
-- Status: Proposed
+- Status: Proposed; the official list written in the core (point 4) superseded by [ADR-0187](ADR-0187-known-services-in-the-adapter.md)
 - Date: 2026-12-24
 - Ticket: JAR-584 (part of JAR-560)
 

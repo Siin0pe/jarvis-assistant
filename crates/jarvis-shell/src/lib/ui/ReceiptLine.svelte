@@ -3,14 +3,16 @@
   // and how it ended otherwise. The mark is drawn for the eye; a screen
   // reader hears the words, which say the same.
   import { texts } from "../texts";
+  import type { Lang } from "../protocol/Lang";
   import type { ActionOutcome } from "../texts";
 
-  let { text, outcome }: { text: string; outcome: ActionOutcome } = $props();
+  /** `lang` is the language of `text`, the core's words; how it ended is the HUD's (WCAG 3.1.2). */
+  let { text, lang, outcome }: { text: string; lang: Lang | undefined; outcome: ActionOutcome } = $props();
 
   const done = $derived(outcome === "done" || outcome === "agreed");
 </script>
 
-<span class="receipt" class:done><span class="mark" aria-hidden="true">{done ? "✓" : "✕"}</span> {text}{texts.history.action[outcome]}</span>
+<span class="receipt" class:done><span class="mark" aria-hidden="true">{done ? "✓" : "✕"}</span> <span {lang}>{text}</span>{texts.history.action[outcome]}</span>
 
 <style>
   .receipt {

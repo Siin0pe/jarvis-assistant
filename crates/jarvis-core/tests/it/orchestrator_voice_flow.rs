@@ -32,7 +32,8 @@ async fn request(s: &mut Setup, text: &str) -> TurnId {
             input: UserInput::Voice {
                 text: text.into(),
                 lang: Lang::Fr
-            }
+            },
+            lang: Lang::Fr,
         }
     );
     started.turn_id.unwrap()

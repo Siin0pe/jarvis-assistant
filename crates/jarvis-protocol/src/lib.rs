@@ -74,6 +74,7 @@ pub mod update;
 pub mod verdict;
 pub mod voice;
 pub mod voice_models;
+pub mod weather;
 
 #[cfg(any(test, feature = "mock"))]
 pub mod mock;
@@ -94,8 +95,8 @@ pub use connection::{
     ConnectionEnvVariable, ConnectionFailure, ConnectionInfo, ConnectionInputError,
     ConnectionMetadata, ConnectionReading, ConnectionSearch, ConnectionSecret, ConnectionState,
     ConnectionStore, ConnectionText, ConnectionTool, ConnectionUrl, ConnectionVault, FoundServer,
-    McpConnector, RegistryEntry, RegistryError, RegistryRemote, ServerOrigin, ServerRegistry,
-    validate_local,
+    KnownServer, KnownServices, McpConnector, OfficialService, RegistryEntry, RegistryError,
+    RegistryRemote, ServerOrigin, ServerRegistry, validate_local,
 };
 pub use context_size::ContextSize;
 pub use cpu::{CpuProbe, Hardware};
@@ -194,8 +195,9 @@ pub use voice::{
     VoiceMode, WakeSource, voice_sample,
 };
 pub use voice_models::{VoiceEngine, VoiceModelSpec, VoiceModels, VoiceModelsError};
+pub use weather::{PLUGIN_WEATHER_METHOD, PluginWeather, Sky, WeatherReading};
 
 /// Version of the protocol exchanged between components.
 ///
 /// Bump it on any breaking change to a serialized type.
-pub const PROTOCOL_VERSION: u32 = 89;
+pub const PROTOCOL_VERSION: u32 = 92;

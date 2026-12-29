@@ -15,6 +15,7 @@ fn policy(access: ToolAccess) -> ToolPolicy {
         content_by: None,
         untrusted_output: false,
         live_data: false,
+        hears_request: false,
         mail: None,
         opens: Vec::new(),
         slow: None,
@@ -202,4 +203,18 @@ fn a_receipt_belongs_to_a_tool_that_changes_something() {
             Err(ManifestError::ReceiptWithoutChange(_))
         ));
     }
+}
+
+#[test]
+fn hears_request_is_carried_into_the_parsed_rules() {
+    let heard = ToolPolicy {
+        hears_request: true,
+        ..policy(ToolAccess::Reads)
+    };
+    assert!(ToolRules::try_from(heard).unwrap().hears_request);
+    assert!(
+        !ToolRules::try_from(policy(ToolAccess::Changes))
+            .unwrap()
+            .hears_request
+    );
 }

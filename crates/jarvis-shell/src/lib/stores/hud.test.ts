@@ -157,7 +157,7 @@ describe("replaying a fixture gives the state it is named after", () => {
 });
 
 describe("apply", () => {
-  const started: Event = { type: "turn.started", input: { source: "text", text: "bonjour" } };
+  const started: Event = { type: "turn.started", lang: "fr", input: { source: "text", text: "bonjour" } };
 
   it("ignores a repeated event and counts the lost ones", () => {
     const state = initialState();
@@ -247,7 +247,7 @@ describe("apply", () => {
 describe("first word", () => {
   it("is the core's measure, from turn.first_word, before the turn ends", () => {
     const state = initialState();
-    apply(state, envelope(1, { type: "turn.started", input: { source: "text", text: "salut" } }));
+    apply(state, envelope(1, { type: "turn.started", lang: "fr", input: { source: "text", text: "salut" } }));
     apply(state, envelope(2, { type: "turn.first_word", afterMs: 1_300 }));
     expect(state.turn?.firstWordMs).toBe(1_300);
     expect(state.turn?.latency).toBeNull();
@@ -255,7 +255,7 @@ describe("first word", () => {
 
   it("stays when the turn ends before the voice spoke, and comes after it", () => {
     const state = initialState();
-    apply(state, envelope(1, { type: "turn.started", input: { source: "text", text: "salut" } }));
+    apply(state, envelope(1, { type: "turn.started", lang: "fr", input: { source: "text", text: "salut" } }));
     apply(state, envelope(2, {
       type: "turn.ended",
       status: "done",
@@ -269,14 +269,14 @@ describe("first word", () => {
 
   it("is ignored for another turn than the one shown", () => {
     const state = initialState();
-    apply(state, envelope(1, { type: "turn.started", input: { source: "text", text: "salut" } }));
+    apply(state, envelope(1, { type: "turn.started", lang: "fr", input: { source: "text", text: "salut" } }));
     apply(state, envelope(2, { type: "turn.first_word", afterMs: 900 }, "turn-0"));
     expect(state.turn?.firstWordMs).toBeNull();
   });
 });
 
 describe("an answer read aloud follows the voice", () => {
-  const started: Event = { type: "turn.started", input: { source: "text", text: "salut" } };
+  const started: Event = { type: "turn.started", lang: "fr", input: { source: "text", text: "salut" } };
   const ended = (status: "done" | "interrupted"): Event => ({
     type: "turn.ended",
     status,
@@ -348,7 +348,7 @@ describe("an answer read aloud follows the voice", () => {
 describe("what a turn did last", () => {
   it("is text after a delta, work after a step, text again after the next delta", () => {
     const state = initialState();
-    apply(state, envelope(1, { type: "turn.started", input: { source: "text", text: "Bonjour" } }));
+    apply(state, envelope(1, { type: "turn.started", lang: "fr", input: { source: "text", text: "Bonjour" } }));
     expect(state.turn?.activity).toBe("none");
     apply(state, envelope(2, { type: "turn.delta", text: "Je regarde." }));
     expect(state.turn?.activity).toBe("text");
@@ -362,7 +362,7 @@ describe("what a turn did last", () => {
 
   it("ignores another turn's events", () => {
     const state = initialState();
-    apply(state, envelope(1, { type: "turn.started", input: { source: "text", text: "Bonjour" } }));
+    apply(state, envelope(1, { type: "turn.started", lang: "fr", input: { source: "text", text: "Bonjour" } }));
     apply(state, envelope(2, { type: "turn.working" }, "turn-0"));
     expect(state.turn?.activity).toBe("none");
   });
@@ -382,7 +382,7 @@ describe("a card's answer", () => {
   };
   const asked = () => {
     const state = initialState();
-    apply(state, envelope(1, { type: "turn.started", input: { source: "text", text: "x" } }));
+    apply(state, envelope(1, { type: "turn.started", lang: "fr", input: { source: "text", text: "x" } }));
     apply(state, envelope(2, { type: "tool.plan", plan }));
     apply(state, envelope(3, { type: "permission.request", request: { plan, always: "never", spokenYes: true } }));
     return state;
@@ -439,7 +439,7 @@ describe("listen.partial", () => {
       state,
       envelope(
         6,
-        { type: "turn.started", input: { source: "voice", text: "encore", lang: "fr" } },
+        { type: "turn.started", lang: "fr", input: { source: "voice", text: "encore", lang: "fr" } },
         "t1",
       ),
     );
@@ -541,6 +541,20 @@ describe("the snapshot a HUD starts from", () => {
     expect(state.upcoming).toEqual(upcoming);
   });
 
+  it("carries the weather, as `weather.changed` does, until it says none", () => {
+    const feeds = import.meta.glob<Feed>("../protocol/fixtures/feed/*.json", { import: "default", eager: true });
+    const feed = feeds["../protocol/fixtures/feed/snapshot_mid_turn.json"];
+    if (feed?.kind !== "snapshot") throw new Error("no snapshot fixture");
+    const state = initialState();
+    const weather = { place: "Lyon, France", temperatureC: 4, sky: "rain" as const, readAtMs: 2_000 };
+
+    reload(state, { ...feed, status: { ...feed.status, weather } });
+    expect(state.weather).toEqual(weather);
+
+    apply(state, envelope(feed.seq + 1, { type: "weather.changed", reading: null }, null));
+    expect(state.weather).toBeNull();
+  });
+
   it("counts as a possible restart of the model server: the lost events may hold one", () => {
     const feeds = import.meta.glob<Feed>("../protocol/fixtures/feed/*.json", { import: "default", eager: true });
     const feed = feeds["../protocol/fixtures/feed/snapshot_mid_turn.json"];
@@ -639,7 +653,7 @@ describe("recent exchanges of the open conversation", () => {
   };
 
   function runTurn(state: ReturnType<typeof initialState>, seq: number, id: string, request: string, answer: string): number {
-    apply(state, envelope(seq, { type: "turn.started", input: { source: "text", text: request } }, id));
+    apply(state, envelope(seq, { type: "turn.started", lang: "fr", input: { source: "text", text: request } }, id));
     if (answer !== "") apply(state, envelope(seq + 1, { type: "turn.delta", text: answer }, id));
     apply(state, envelope(seq + 2, ended, id));
     return seq + 3;
@@ -671,12 +685,12 @@ describe("recent exchanges of the open conversation", () => {
     if (feed?.kind !== "snapshot") throw new Error("no snapshot fixture");
     const state = initialState();
     // Pre-existing stale exchange must be replaced, not merged.
-    apply(state, envelope(1, { type: "session.changed", exchanges: [{ turnId: "old", request: "old", answer: "old" }] }, null));
+    apply(state, envelope(1, { type: "session.changed", exchanges: [{ turnId: "old", request: "old", answer: "old", lang: "fr" }] }, null));
 
     reload(state, feed);
     // In snapshot_mid_turn, turn 1 is done ("Quelle heure est-il ?") and turn 2 is running.
     expect(state.exchanges).toEqual([
-      { turnId: "019af3c2-6f00-7c4e-9b1a-3f2e8d6c4b21", request: "Quelle heure est-il ?", answer: "Il est 9 h 30." },
+      { turnId: "019af3c2-6f00-7c4e-9b1a-3f2e8d6c4b21", request: "Quelle heure est-il ?", answer: "Il est 9 h 30.", lang: "fr" },
     ]);
     // Replaying the same turn's end never duplicates it by turnId.
     const nextSeq = feed.seq + 1;
@@ -693,7 +707,7 @@ describe("recent exchanges of the open conversation", () => {
   it("names the files sent with no text", () => {
     const state = initialState();
     const input = { source: "text" as const, text: "", attachments: ["C:\\a\\cours.pdf", "/b/fiche.txt"] };
-    apply(state, envelope(1, { type: "turn.started", input }, "t1"));
+    apply(state, envelope(1, { type: "turn.started", lang: "fr", input }, "t1"));
     apply(state, envelope(2, { type: "turn.delta", text: "Deux cours." }, "t1"));
     apply(state, envelope(3, ended, "t1"));
     expect(state.exchanges[0]?.request).toBe("cours.pdf, fiche.txt");
@@ -713,7 +727,7 @@ describe("recent exchanges of the open conversation", () => {
   it("replaces exchanges when a past session is resumed", () => {
     const state = initialState();
     const seq = runTurn(state, 1, "t1", "Un", "Deux");
-    const resumed = [{ turnId: "r1", request: "Ancienne", answer: "Réponse." }];
+    const resumed = [{ turnId: "r1", request: "Ancienne", answer: "Réponse.", lang: "fr" as const }];
     apply(state, envelope(seq, { type: "session.changed", exchanges: resumed }, null));
     expect(state.exchanges).toEqual(resumed);
     expect(visibleExchanges(state.exchanges, state.turn?.id ?? null)).toEqual(resumed);

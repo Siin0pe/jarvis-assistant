@@ -299,7 +299,8 @@ async fn oui_with_no_card_open_goes_to_the_model() {
             input: UserInput::Voice {
                 text: "Oui.".into(),
                 lang: Lang::Fr
-            }
+            },
+            lang: Lang::Fr,
         }
     );
     assert_eq!(cards.decided(), Vec::new());
@@ -399,7 +400,7 @@ async fn a_request_taken_back_with_no_card_open_is_cut() {
         assert!(
             matches!(
                 &next.event,
-                Event::TurnStarted { input: UserInput::Voice { text, .. } } if text == words
+                Event::TurnStarted { input: UserInput::Voice { text, .. }, .. } if text == words
             ),
             "{words}: {next:?}"
         );
@@ -517,7 +518,8 @@ async fn a_typed_oui_with_no_turn_running_is_a_request() {
             input: UserInput::Text {
                 attachments: None,
                 text: "Oui".into()
-            }
+            },
+            lang: Lang::Fr,
         }
     );
     assert_eq!(cards.decided(), Vec::new());

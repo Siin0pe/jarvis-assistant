@@ -10,7 +10,8 @@ use jarvis_protocol::ToolOutcome;
 use jarvis_protocol::{
     Command, CommandError, CommandOutcome, CoreSettings, Event, EventEnvelope, Lang, Localized,
     NoticeLevel, PluginId, PluginNotice, PluginNoticeMessage, PluginPermission, PluginState,
-    PluginUpcoming, Timestamp, ToolCall, ToolCallId, TurnId, UpcomingItem,
+    PluginUpcoming, PluginWeather, Sky, Timestamp, ToolCall, ToolCallId, TurnId, UpcomingItem,
+    WeatherReading,
 };
 use serde_json::json;
 use tokio::sync::broadcast::Receiver;
@@ -263,6 +264,61 @@ async fn a_pushed_item_is_published_and_goes_with_its_plugin() {
     assert_eq!(upcoming_of(&mut s.events).await, Some(item));
     s.host.disable(&id).await.unwrap();
     assert_eq!(upcoming_of(&mut s.events).await, None);
+}
+
+/// The next `weather.changed`.
+async fn weather_of(events: &mut Receiver<EventEnvelope>) -> Option<WeatherReading> {
+    next(events, |event| match event {
+        Event::WeatherChanged { reading } => Some(reading),
+        _ => None,
+    })
+    .await
+}
+
+#[tokio::test]
+async fn a_pushed_reading_is_published_and_goes_with_its_plugin() {
+    let launcher = FakeLauncher::with(&[("weather", &[])]);
+    let mut s = setup(
+        launcher,
+        vec![plugin(
+            "jarvis.weather",
+            "weather",
+            true,
+            vec![PluginPermission::Notify],
+        )],
+        FakePluginStore::default(),
+    );
+    s.host.start();
+    let sender = tokio::time::timeout(WAIT, async {
+        loop {
+            if let Some(sender) = s.launcher.notices.lock().clone() {
+                return sender;
+            }
+            tokio::task::yield_now().await;
+        }
+    })
+    .await
+    .unwrap();
+    let id = PluginId::new("jarvis.weather");
+    let reading = WeatherReading {
+        place: "Lyon, France".to_owned(),
+        temperature_c: 4,
+        sky: Sky::Rain,
+        read_at_ms: Timestamp::new(10),
+    };
+    while state_of(&mut s.events, "jarvis.weather").await != PluginState::Running {}
+    sender
+        .send((
+            id.clone(),
+            PluginNoticeMessage::Weather(PluginWeather {
+                reading: reading.clone(),
+            }),
+        ))
+        .await
+        .unwrap();
+    assert_eq!(weather_of(&mut s.events).await, Some(reading));
+    s.host.disable(&id).await.unwrap();
+    assert_eq!(weather_of(&mut s.events).await, None);
 }
 
 #[tokio::test]

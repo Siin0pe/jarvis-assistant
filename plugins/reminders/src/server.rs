@@ -182,7 +182,7 @@ impl RemindersServer {
             days: arguments.days,
         };
         let id = Uuid::now_v7().to_string();
-        let (done, said) = {
+        let (done, said, names) = {
             let mut state = self.reminders.state.lock().await;
             let done = match &delayed {
                 Some(at) => {
@@ -199,9 +199,10 @@ impl RemindersServer {
                 None => state.create(new, now, id.clone()),
             };
             let said = created_answer(&state, &id, timer, now);
-            (done, said)
+            let names = reminder_name(&state, &id);
+            (done, said, names)
         };
-        self.after(done, said, None).await
+        self.after(done, said, names, None).await
     }
 
     /// Lists the reminders.
@@ -232,7 +233,7 @@ impl RemindersServer {
         }
         let now = self.reminders.clock.now_ms();
         // Read, counted and changed under one hold of the lock.
-        let (done, said, counted) = {
+        let (done, said, names, counted) = {
             let mut state = self.reminders.state.lock().await;
             let Some(reminder) = state
                 .reminders
@@ -277,10 +278,11 @@ impl RemindersServer {
                 self.added.lock().record(turn, &arguments.id, by);
             }
             let said = noted_answer(&state, &arguments.id, now);
-            (done, said, ends.is_some())
+            let names = reminder_name(&state, &arguments.id);
+            (done, said, names, ends.is_some())
         };
         // A timer counted again closes the notice it may have rung.
-        self.after(done, said, counted.then_some(arguments.id))
+        self.after(done, said, names, counted.then_some(arguments.id))
             .await
     }
 
@@ -299,7 +301,8 @@ impl RemindersServer {
             let mut state = self.reminders.state.lock().await;
             state.done(&arguments.id, now)
         };
-        self.after(done, None, Some(arguments.id)).await
+        self.after(done, None, BTreeMap::new(), Some(arguments.id))
+            .await
     }
 
     /// Postpones a reminder.
@@ -314,12 +317,14 @@ impl RemindersServer {
         }
         let now = self.reminders.clock.now_ms();
         let minutes = arguments.minutes.unwrap_or(SNOOZE_MINUTES);
-        let (done, said) = {
+        let (done, said, names) = {
             let mut state = self.reminders.state.lock().await;
             let done = state.snooze(&arguments.id, minutes, now);
-            (done, noted_answer(&state, &arguments.id, now))
+            let said = noted_answer(&state, &arguments.id, now);
+            let names = reminder_name(&state, &arguments.id);
+            (done, said, names)
         };
-        self.after(done, said, Some(arguments.id)).await
+        self.after(done, said, names, Some(arguments.id)).await
     }
 
     /// Deletes a reminder.
@@ -336,7 +341,8 @@ impl RemindersServer {
             let mut state = self.reminders.state.lock().await;
             state.cancel(&arguments.id)
         };
-        self.after(done, None, Some(arguments.id)).await
+        self.after(done, None, BTreeMap::new(), Some(arguments.id))
+            .await
     }
 
     /// Saves a change, `said` to the user, tells the scheduler, and closes the notice of a
@@ -345,6 +351,7 @@ impl RemindersServer {
         &self,
         done: Result<String, RemindersError>,
         said: Option<Localized>,
+        names: BTreeMap<String, String>,
         answered: Option<String>,
     ) -> Result<CallToolResponse, ErrorData> {
         let text = match done {
@@ -357,7 +364,7 @@ impl RemindersServer {
             self.reminders.clear(ring::tag(&id)).await;
         }
         match saved {
-            Ok(()) => Ok(said_answer(text, said, BTreeMap::new())),
+            Ok(()) => Ok(said_answer(text, said, names)),
             Err(error) => Ok(failure(&error)),
         }
     }
@@ -437,6 +444,16 @@ fn listed(
     let outside = bounds.map_or(Ok(0), |days| state.outside(days))?;
     let said = spoken::list(&rings, days, outside, now);
     Ok(said_answer(lines(&rings, now)?, said, names(&rings)))
+}
+
+/// The name of the reminder `id`, for the permission card and cross-turn
+/// replay (ADR-0112, ADR-0184).
+fn reminder_name(state: &Store, id: &str) -> BTreeMap<String, String> {
+    state
+        .reminders
+        .iter()
+        .find(|one| one.id == id)
+        .map_or_default(|one| BTreeMap::from([(one.id.clone(), one.text.clone())]))
 }
 
 /// What Jarvis says of the reminder `id`, just changed.

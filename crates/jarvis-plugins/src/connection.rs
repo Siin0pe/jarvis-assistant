@@ -41,6 +41,7 @@ mod browser;
 mod callback;
 mod failure;
 mod google;
+mod known;
 mod local;
 mod registered;
 mod registry;
@@ -49,6 +50,7 @@ mod vault;
 pub use account::AccountLookup;
 pub use browser::{Browser, SystemBrowser};
 pub use google::{google_agenda_next_event, google_servers};
+pub use known::known_services;
 pub use registered::{RegisteredClient, RegisteredServer};
 pub use registry::McpRegistry;
 

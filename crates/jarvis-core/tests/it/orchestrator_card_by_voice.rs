@@ -133,7 +133,7 @@ async fn other_words_over_the_question_end_the_turn_and_accept_nothing() {
         let seen = s.seen();
         assert!(ended(&seen, &turn_id), "{words}: {seen:?}");
         let asked = seen.iter().any(|envelope| {
-            matches!(&envelope.event, Event::TurnStarted { input: UserInput::Voice { text, .. } } if text == words)
+            matches!(&envelope.event, Event::TurnStarted { input: UserInput::Voice { text, .. }, .. } if text == words)
         });
         assert_eq!(asked, words != "Stop.", "{words}");
     }

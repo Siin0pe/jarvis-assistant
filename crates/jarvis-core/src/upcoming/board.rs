@@ -16,7 +16,7 @@ const TITLE_CHARS: usize = 300;
 
 /// The latest time a date holds, in milliseconds (ECMA-262, « Time Values
 /// and Time Range »): past it, the HUD cannot write the time.
-pub(super) const LATEST_MS: u64 = 8_640_000_000_000_000;
+pub(crate) const LATEST_MS: u64 = 8_640_000_000_000_000;
 
 /// The nearest item of the plugins and connected sources that run. Cloned to
 /// each part that changes it; all share one state.

@@ -94,7 +94,7 @@ describe("the approval card", () => {
     const plan = { id: "plan-end", calls: [], announcement: "", untrustedSources: [] };
     const receive = (seq: number, event: EventEnvelope["event"]) =>
       store.receive({ seq, tsMs: seq, turnId: "turn-1", event });
-    receive(1, { type: "turn.started", input: { source: "text", text: "x" } });
+    receive(1, { type: "turn.started", lang: "fr", input: { source: "text", text: "x" } });
     receive(2, { type: "tool.plan", plan });
     receive(3, { type: "permission.request", request: { plan, always: "never", spokenYes: true } });
     flushSync();
@@ -119,7 +119,7 @@ describe("the approval card", () => {
     call.summary = "Lier ta boîte Gmail";
     const plan = { ...request.plan, id: "plan-link", calls: [{ ...planned, call, value: gives, folder: null }] };
     const card = { plan, always: "never" as const, spokenYes: true };
-    store.receive({ seq: 9_000, tsMs: 9_000, turnId: "turn-link", event: { type: "turn.started", input: { source: "text", text: "Lis mes mails" } } });
+    store.receive({ seq: 9_000, tsMs: 9_000, turnId: "turn-link", event: { type: "turn.started", lang: "fr", input: { source: "text", text: "Lis mes mails" } } });
     store.receive({ seq: 9_001, tsMs: 9_001, turnId: "turn-link", event: { type: "permission.request", request: card } });
     const { send, sent } = sender();
     const root = render(Approval, { store, send });
@@ -178,7 +178,7 @@ describe("the approval card", () => {
       seq: 9_000,
       tsMs: 9_000,
       turnId: "turn-find",
-      event: { type: "turn.started", input: { source: "text", text: "Connecte-toi à Notion" } },
+      event: { type: "turn.started", lang: "fr", input: { source: "text", text: "Connecte-toi à Notion" } },
     });
     store.receive({
       seq: 9_001,
@@ -236,7 +236,7 @@ describe("the approval card", () => {
       seq: 9_100,
       tsMs: 9_100,
       turnId: "turn-unofficial",
-      event: { type: "turn.started", input: { source: "text", text: "Connecte-toi à Notion" } },
+      event: { type: "turn.started", lang: "fr", input: { source: "text", text: "Connecte-toi à Notion" } },
     });
     store.receive({
       seq: 9_101,
@@ -260,6 +260,33 @@ describe("the approval card", () => {
     expect(buttons(render(Approval, { store: mail.store, send: sender().send }))).toEqual(["Lancer", "Non"]);
     const deletion = await replayed("permission_ask", 1_000);
     expect(buttons(render(Approval, { store: deletion.store, send: sender().send }))).toEqual(always);
+  });
+
+  it("explains a forced confirmation for an identifier from an earlier request", async () => {
+    const { store } = await replayed("permission_ask", 1_000);
+    const request = store.state.turn!.permission!;
+    const [planned] = request.plan.calls;
+    const plan = {
+      ...request.plan,
+      id: "plan-earlier",
+      calls: [{ ...planned, reason: "earlier_id" as const, always: "never" as const }],
+    };
+    const card = { ...request, plan, always: "never" as const };
+    store.receive({
+      seq: 9_200,
+      tsMs: 9_200,
+      turnId: "turn-earlier",
+      event: { type: "turn.started", lang: "fr", input: { source: "text", text: "Décale le rappel" } },
+    });
+    store.receive({
+      seq: 9_201,
+      tsMs: 9_201,
+      turnId: "turn-earlier",
+      event: { type: "permission.request", request: card },
+    });
+    const root = render(Approval, { store, send: sender().send });
+    expect(find(root, ".earlier-id").textContent).toBe(texts.approval.earlierId);
+    expect(buttons(root)).toEqual(["Lancer", "Non"]);
   });
 
   it("warns of the text from outside the step may come from, and offers a spoken « non » only", async () => {
@@ -464,7 +491,7 @@ describe("the approval card", () => {
     const plan = { id: "plan-quick", calls: [], announcement: "", untrustedSources: [] };
     const receive = (seq: number, event: EventEnvelope["event"]) =>
       store.receive({ seq, tsMs: now, turnId: "turn-1", event });
-    receive(1, { type: "turn.started", input: { source: "text", text: "x" } });
+    receive(1, { type: "turn.started", lang: "fr", input: { source: "text", text: "x" } });
     receive(2, { type: "permission.request", request: { plan, always: "never", spokenYes: true } });
     flushSync();
     expect(find(root, "[role=dialog]")).not.toBeNull();
@@ -521,7 +548,7 @@ describe("the approval card", () => {
       untrustedSources: [],
     };
     const open = () => {
-      store.receive({ seq: 1, tsMs: 0, turnId: "turn-1", event: { type: "turn.started", input: { source: "text", text: "x" } } });
+      store.receive({ seq: 1, tsMs: 0, turnId: "turn-1", event: { type: "turn.started", lang: "fr", input: { source: "text", text: "x" } } });
       store.receive({
         seq: 2,
         tsMs: 1,

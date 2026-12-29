@@ -30,6 +30,7 @@ const tool = (name: string, fr: string, readOnly: boolean, confirm: ToolPolicy["
   alwaysAllowBy: null,
   untrustedOutput: false,
   liveData: false,
+  hearsRequest: false,
   opens: [],
 });
 

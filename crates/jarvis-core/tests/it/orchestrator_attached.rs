@@ -13,7 +13,7 @@ use std::time::{Duration, Instant};
 use attached::{NOTES, opening, user};
 use fakes::{Behavior, FakeTools, agent, says};
 use jarvis_protocol::{
-    AttachedFiles, Command, CommandError, CommandOutcome, Event, EventEnvelope, TurnStatus,
+    AttachedFiles, Command, CommandError, CommandOutcome, Event, EventEnvelope, Lang, TurnStatus,
     UserInput,
 };
 use sessions::handle;
@@ -45,7 +45,8 @@ async fn a_text_sent_with_files_is_a_request_even_when_it_reads_as_a_command() {
             input: UserInput::Text {
                 text,
                 attachments: Some(files(10)),
-            }
+            },
+            lang: Lang::Fr,
         }
     );
 }

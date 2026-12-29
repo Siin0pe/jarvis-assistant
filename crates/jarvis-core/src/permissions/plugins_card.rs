@@ -74,6 +74,7 @@ mod tests {
             settings_now,
             plugins_off: off,
             named: off,
+            earlier_ids: &[],
             found: &[],
         }
     }

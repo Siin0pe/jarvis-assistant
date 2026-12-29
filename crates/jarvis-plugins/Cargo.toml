@@ -38,6 +38,7 @@ url.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
+jarvis-protocol = { workspace = true, features = ["mock"] }
 parking_lot.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time"] }

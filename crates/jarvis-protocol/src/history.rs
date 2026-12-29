@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::ids::{ModelProfileId, SessionId, TurnId};
+use crate::voice::Lang;
 
 /// Most items returned by one page: sessions of `history.list`, memory
 /// items of `memory.list`.
@@ -30,6 +31,8 @@ pub struct Exchange {
     pub request: Option<String>,
     /// The answer text, non-empty.
     pub answer: String,
+    /// The turn's language ([`Turn::lang`](crate::Turn)).
+    pub lang: Lang,
 }
 
 /// Longest preview of a session, in characters
@@ -244,6 +247,7 @@ mod tests {
             turn_id: TurnId::new("t1"),
             request: Some("Quelle heure est-il ?".into()),
             answer: "Il est 9 h 30.".into(),
+            lang: Lang::En,
         };
         let value = serde_json::to_value(&exchange).unwrap();
         assert_eq!(
@@ -252,6 +256,7 @@ mod tests {
                 "turnId": "t1",
                 "request": "Quelle heure est-il ?",
                 "answer": "Il est 9 h 30.",
+                "lang": "en",
             })
         );
         assert_eq!(serde_json::from_value::<Exchange>(value).unwrap(), exchange);
@@ -259,6 +264,7 @@ mod tests {
             "turnId": "t1",
             "request": null,
             "answer": "Bonjour.",
+            "lang": "fr",
             "extra": true,
         });
         assert!(serde_json::from_value::<Exchange>(extra).is_err());

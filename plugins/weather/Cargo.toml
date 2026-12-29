@@ -1,0 +1,35 @@
+[package]
+name = "jarvis-weather"
+description = "Jarvis's weather plugin: reads the weather of the city the user typed from Open-Meteo and pushes it to the full screen."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "jarvis-weather"
+path = "src/main.rs"
+
+[dependencies]
+# The stdio start.
+jarvis-plugin-kit.workspace = true
+# The reading pushed to the core, and the plugin's catalogues.
+jarvis-protocol.workspace = true
+reqwest = { workspace = true, features = ["native-tls", "query"] }
+rmcp = { workspace = true, features = ["server", "transport-io"] }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }
+tokio-util.workspace = true
+
+[dev-dependencies]
+parking_lot.workspace = true
+# A client that receives the plugin's notifications.
+rmcp = { workspace = true, features = ["client"] }
+tokio = { workspace = true, features = ["io-util", "macros", "net", "rt-multi-thread", "time"] }
+
+[lints]
+workspace = true

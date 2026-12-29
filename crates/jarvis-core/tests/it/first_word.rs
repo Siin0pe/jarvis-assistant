@@ -158,7 +158,8 @@ async fn ask_aloud(s: &mut Setup) -> TurnId {
             input: UserInput::Voice {
                 text: "quel temps fait-il".into(),
                 lang: Lang::Fr,
-            }
+            },
+            lang: Lang::Fr,
         }
     );
     started.turn_id.unwrap()

@@ -57,6 +57,7 @@ pub fn at_rest() -> CoreStatus {
         settings: demo_settings(),
         shortcuts: demo_shortcuts(),
         upcoming: None,
+        weather: None,
     }
 }
 

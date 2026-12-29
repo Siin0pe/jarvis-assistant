@@ -6,7 +6,7 @@
 use std::sync::Arc;
 
 use jarvis_core::{ConnectionHost, EventBus, PermissionGate, ServerSearch};
-use jarvis_plugins::{HttpConnector, McpRegistry, SystemBrowser, google_servers};
+use jarvis_plugins::{HttpConnector, McpRegistry, SystemBrowser, google_servers, known_services};
 use jarvis_protocol::{
     Connection, ConnectionConsent, ConnectionInputError, ConnectionStore, ConnectionVault,
     McpConnector, ServerHost,
@@ -42,9 +42,11 @@ pub(super) fn connection_host(
         HttpConnector::new(Arc::clone(&vault), Arc::new(SystemBrowser))
             .with_registered(google_servers()),
     );
+    let known = Arc::new(known_services());
     let search = Arc::new(ServerSearch::new(
         Arc::clone(&connector),
         Arc::new(McpRegistry::default()),
+        Arc::clone(&known),
     ));
     let host = ConnectionHost::new(
         connector,
@@ -52,6 +54,7 @@ pub(super) fn connection_host(
         Arc::clone(store) as Arc<dyn ConnectionStore>,
         bus.clone(),
         recorded,
+        known,
     )
     .with_permissions(permissions)
     .with_vault(vault)

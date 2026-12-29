@@ -59,7 +59,7 @@ async fn answered(words: &str, on: Waits) -> (Arc<FakeCards>, TurnId, Receiver<E
         until(&mut events, |envelope| {
             matches!(
                 &envelope.event,
-                Event::TurnStarted { input: UserInput::Voice { text, .. } } if text == words
+                Event::TurnStarted { input: UserInput::Voice { text, .. }, .. } if text == words
             )
         })
         .await;

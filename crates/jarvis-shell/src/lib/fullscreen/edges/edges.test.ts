@@ -185,6 +185,7 @@ function turn(status: TurnView["status"], pluginIds: (string | null)[]): TurnVie
   return {
     id: "turn-1",
     input: { source: "text", text: "x" },
+    lang: "fr",
     text: "",
     answer: emptyAnswer(),
     status,

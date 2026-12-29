@@ -5,8 +5,9 @@
 use std::sync::Arc;
 
 use jarvis_protocol::ChatModel;
-use parking_lot::RwLock;
+use parking_lot::{Mutex, RwLock};
 
+use super::super::earlier_ids::CallNames;
 use super::super::ports::{PlanGate, ToolExecutor};
 use super::super::skills::Skills;
 use crate::connections_tool::ConnectionLink;
@@ -22,6 +23,9 @@ pub(crate) struct Parts {
     pub(crate) tools: Arc<dyn ToolExecutor>,
     pub(crate) gate: Arc<dyn PlanGate>,
     pub(crate) skills: Arc<RwLock<Skills>>,
+    /// Object names returned by built-in plugins' trusted calls, kept by call
+    /// id and pruned to the current history on each turn (ADR-0184).
+    pub(crate) call_names: Arc<Mutex<CallNames>>,
     /// Recalls what earlier conversations asked (EF-29); `None` without a
     /// memory.
     pub(crate) memory: Option<Arc<Memory>>,

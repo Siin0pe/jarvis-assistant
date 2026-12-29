@@ -16,7 +16,7 @@ function after(...events: Event[]): HudState {
 const active: Event = { type: "listen.state", state: "active" };
 const paused: Event = { type: "listen.state", state: "paused" };
 const idle: Event = { type: "listen.state", state: "idle" };
-const started: Event = { type: "turn.started", input: { source: "text", text: "Supprime mon brouillon" } };
+const started: Event = { type: "turn.started", lang: "fr", input: { source: "text", text: "Supprime mon brouillon" } };
 const speaking: Event = { type: "speech.state", speaking: true };
 const silent: Event = { type: "speech.state", speaking: false };
 const delta: Event = { type: "turn.delta", text: "C'est fait." };

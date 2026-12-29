@@ -47,8 +47,8 @@ const NOBODY_GAVE: &str = "Not run: an e-mail address in the arguments was given
      with a tool that reads their mails or events.";
 
 /// What the model reads for a call whose text holds its own markup.
-const MARKUP_LEAKED: &str = "Not run: a text of the arguments goes on with your own markup \
-     (a think or tool_call tag). Nothing was done. Call the tool again with the text alone.";
+const MARKUP_LEAKED: &str = "Not run: a text of the arguments goes on with internal model \
+     markup. Nothing was done. Call the tool again with the text alone.";
 
 /// The calls of one answer, each with the model's id for it.
 type Calls = Vec<(String, ToolCall)>;

@@ -349,7 +349,7 @@ describe("the request spoken live", () => {
     receive(2, { type: "listen.partial", text: "bonjour" });
     expect(find(root, ".request").textContent).toBe("« bonjour… »");
 
-    receive(3, { type: "turn.started", input: { source: "voice", text: "bonjour toi", lang: "fr" } }, "t1");
+    receive(3, { type: "turn.started", lang: "fr", input: { source: "voice", text: "bonjour toi", lang: "fr" } }, "t1");
     expect(find(root, ".request").textContent).toBe("« bonjour toi »");
 
     receive(4, { type: "listen.state", state: "paused" });
@@ -412,12 +412,12 @@ describe("recent exchanges on the right of the full screen", () => {
       event: {
         type: "session.changed",
         exchanges: [
-          { turnId: "t1", request: "Quelle heure est-il ?", answer: "Il est 9 h 30." },
-          { turnId: "t2", request: "Météo ?", answer: "Ciel dégagé." },
+          { turnId: "t1", request: "Quelle heure est-il ?", answer: "Il est 9 h 30.", lang: "fr" },
+          { turnId: "t2", request: "Météo ?", answer: "Ciel dégagé.", lang: "fr" },
         ],
       },
     });
-    store.receive({ seq: 2, tsMs: 11_000, turnId: "t3", event: { type: "turn.started", input: { source: "text", text: "Et demain ?" } } });
+    store.receive({ seq: 2, tsMs: 11_000, turnId: "t3", event: { type: "turn.started", lang: "fr", input: { source: "text", text: "Et demain ?" } } });
     store.receive({ seq: 3, tsMs: 11_500, turnId: "t3", event: { type: "turn.delta", text: "Pluie." } });
     store.receive({
       seq: 4,
@@ -451,7 +451,7 @@ describe("recent exchanges on the right of the full screen", () => {
       turnId: null,
       event: {
         type: "session.changed",
-        exchanges: [{ turnId: "t1", request: "Bonjour", answer: "Salut." }],
+        exchanges: [{ turnId: "t1", request: "Bonjour", answer: "Salut.", lang: "fr" }],
       },
     });
     flushSync();
@@ -476,7 +476,7 @@ describe("recent exchanges on the right of the full screen", () => {
     expect(root.querySelector("aside.exchanges")).not.toBeNull();
 
     // A confirmation card hides the zone completely.
-    store.receive({ seq: 4, tsMs: 11_600, turnId: "t2", event: { type: "turn.started", input: { source: "text", text: "supprime" } } });
+    store.receive({ seq: 4, tsMs: 11_600, turnId: "t2", event: { type: "turn.started", lang: "fr", input: { source: "text", text: "supprime" } } });
     store.receive({
       seq: 5,
       tsMs: 11_700,
@@ -507,7 +507,7 @@ describe("recent exchanges on the right of the full screen", () => {
         turnId: null,
         event: {
           type: "session.changed",
-          exchanges: [{ turnId: "t1", request: "Bonjour", answer: "Salut." }],
+          exchanges: [{ turnId: "t1", request: "Bonjour", answer: "Salut.", lang: "fr" }],
         },
       });
       flushSync();
@@ -541,7 +541,7 @@ describe("recent exchanges on the right of the full screen", () => {
       turnId: null,
       event: {
         type: "session.changed",
-        exchanges: [{ turnId: "t1", request: "Bonjour", answer: "Salut." }],
+        exchanges: [{ turnId: "t1", request: "Bonjour", answer: "Salut.", lang: "fr" }],
       },
     });
     store.receive({
@@ -806,7 +806,7 @@ describe("the suggestions at rest", () => {
     receive(6, { type: "model.health", health: { state: "ready" } });
     expect(root.querySelector(".suggestions")).not.toBeNull();
 
-    receive(7, { type: "turn.started", input: { source: "text", text: "Quelle heure est-il ?" } }, "t1");
+    receive(7, { type: "turn.started", lang: "fr", input: { source: "text", text: "Quelle heure est-il ?" } }, "t1");
     receive(8, { type: "turn.delta", text: "Il est midi." }, "t1");
     expect(root.querySelector(".suggestions")).toBeNull();
     receive(9, { type: "turn.ended", status: "done", latency: { firstTokenMs: null, firstWordMs: null, totalMs: 100 }, error: null }, "t1");
@@ -849,7 +849,7 @@ describe("the suggestions at rest", () => {
       seq: 1,
       tsMs: 1,
       turnId: "t1",
-      event: { type: "turn.started", input: { source: "text", text: "Cherche les dernières nouvelles" } },
+      event: { type: "turn.started", lang: "fr", input: { source: "text", text: "Cherche les dernières nouvelles" } },
     });
     flushSync();
     expect(root.querySelector(".suggestions")).toBeNull();

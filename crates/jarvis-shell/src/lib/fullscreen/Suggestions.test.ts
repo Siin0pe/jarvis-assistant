@@ -40,6 +40,7 @@ function tool(name: string, suggestion?: Localized): ToolPolicy {
     alwaysAllowBy: null,
     untrustedOutput: false,
     liveData: false,
+    hearsRequest: false,
     opens: [],
     ...(suggestion === undefined ? {} : { suggestion }),
   };
@@ -92,7 +93,7 @@ describe("the suggestions' choice", () => {
 
   it("no_suggestion_of_a_function_off", () => {
     expect(suggestionsFor([clock], {}, [], NO_RULES, "fr")).toEqual([
-      { id: "plugin:jarvis.x", text: "Quelle heure est-il ?" },
+      { id: "plugin:jarvis.x", text: "Quelle heure est-il ?", lang: "fr" },
     ]);
 
     // A function disabled or failed offers nothing.
@@ -108,7 +109,7 @@ describe("the suggestions' choice", () => {
     // A disconnected account offers nothing; connected with the tool, it does.
     expect(suggestionsFor([], {}, [connection("c1", ["list_events"], false)], NO_RULES, "fr")).toEqual([]);
     expect(suggestionsFor([], {}, [connection("c1", ["list_events"], true)], NO_RULES, "fr")).toEqual([
-      { id: "account:list_events", text: "Qu'est-ce que j'ai de prévu ?" },
+      { id: "account:list_events", text: "Qu'est-ce que j'ai de prévu ?", lang: "fr" },
     ]);
 
     // Unreadable permissions show nothing at all.
@@ -128,16 +129,16 @@ describe("the suggestions' choice", () => {
     ];
 
     expect(suggestionsFor(plugins, {}, [calendar, gmail], NO_RULES, "fr")).toEqual([
-      { id: "account:list_events", text: "Qu'est-ce que j'ai de prévu ?" },
-      { id: "account:search_threads", text: "Cherche dans mes e-mails" },
-      { id: "plugin:jarvis.a", text: "Un" },
+      { id: "account:list_events", text: "Qu'est-ce que j'ai de prévu ?", lang: "fr" },
+      { id: "account:search_threads", text: "Cherche dans mes e-mails", lang: "fr" },
+      { id: "plugin:jarvis.a", text: "Un", lang: "fr" },
     ]);
     // The app sets the HUD's language from the same setting; account phrases follow it.
     setLanguage("en");
     expect(suggestionsFor(plugins, {}, [calendar], NO_RULES, "en")).toEqual([
-      { id: "account:list_events", text: "What's on my calendar?" },
-      { id: "plugin:jarvis.a", text: "One" },
-      { id: "plugin:jarvis.b", text: "Three" },
+      { id: "account:list_events", text: "What's on my calendar?", lang: "en" },
+      { id: "plugin:jarvis.a", text: "One", lang: "en" },
+      { id: "plugin:jarvis.b", text: "Three", lang: "en" },
     ]);
     setLanguage("fr");
   });
@@ -146,7 +147,7 @@ describe("the suggestions' choice", () => {
     const stopped = plugin("jarvis.x", [tool("x.time", TIME)]);
     expect(
       suggestionsFor([stopped], { ["jarvis.x" as PluginId]: { status: "running" } }, [], NO_RULES, "fr"),
-    ).toEqual([{ id: "plugin:jarvis.x", text: "Quelle heure est-il ?" }]);
+    ).toEqual([{ id: "plugin:jarvis.x", text: "Quelle heure est-il ?", lang: "fr" }]);
   });
 });
 
@@ -156,7 +157,7 @@ async function answered(): Promise<void> {
   flushSync();
 }
 
-const SUGGESTIONS = [{ id: "plugin:jarvis.x", text: "Quelle heure est-il ?" }];
+const SUGGESTIONS = [{ id: "plugin:jarvis.x", text: "Quelle heure est-il ?", lang: "fr" as const }];
 
 function mounted(answer: CommandOutcome = { status: "accepted" }) {
   const sent: Command[] = [];

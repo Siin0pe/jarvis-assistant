@@ -12,8 +12,8 @@ import source from "./RecentExchanges.svelte?raw";
 import { IDLE_HIDE_MS } from "./visibility";
 
 const SAMPLE: Exchange[] = [
-  { turnId: "t1", request: "Quelle heure est-il ?", answer: "Il est **9 h 30**." },
-  { turnId: "t2", request: "Météo <b>Lyon</b> ?", answer: "Ciel dégagé, 14 degrés." },
+  { turnId: "t1", request: "Quelle heure est-il ?", answer: "Il est **9 h 30**.", lang: "fr" },
+  { turnId: "t2", request: "Météo <b>Lyon</b> ?", answer: "Ciel dégagé, 14 degrés.", lang: "fr" },
 ];
 
 beforeEach(() => {

@@ -15,8 +15,8 @@ use std::time::Duration;
 
 use jarvis_protocol::{
     Localized, NoticeLevel, PLUGIN_NOTICE_CLEAR_METHOD, PLUGIN_NOTICE_METHOD,
-    PLUGIN_UPCOMING_METHOD, PluginNotice, PluginNoticeAction, PluginNoticeClear,
-    PluginNoticeMessage, PluginUpcoming,
+    PLUGIN_UPCOMING_METHOD, PLUGIN_WEATHER_METHOD, PluginNotice, PluginNoticeAction,
+    PluginNoticeClear, PluginNoticeMessage, PluginUpcoming,
 };
 use rmcp::model::{CustomNotification, ServerNotification};
 use rmcp::service::RoleServer;
@@ -394,6 +394,9 @@ fn notification(message: &PluginNoticeMessage) -> Option<CustomNotification> {
         }
         PluginNoticeMessage::Upcoming(upcoming) => {
             (PLUGIN_UPCOMING_METHOD, serde_json::to_value(upcoming))
+        }
+        PluginNoticeMessage::Weather(weather) => {
+            (PLUGIN_WEATHER_METHOD, serde_json::to_value(weather))
         }
     };
     match params {

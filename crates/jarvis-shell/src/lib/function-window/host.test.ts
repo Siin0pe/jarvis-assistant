@@ -32,6 +32,7 @@ function plugin(id: string, tools: string[], page: string | null = "window/index
           alwaysAllowBy: null,
           untrustedOutput: false,
           liveData: false,
+          hearsRequest: false,
           opens: [],
         })),
       },
@@ -109,7 +110,7 @@ function result(callId: string, text: string, outcome: ToolResult["outcome"] = "
 function turn(turnId: string, pluginId: string, tool: string, text: string, status = "done"): EventEnvelope[] {
   const callId = `${turnId}.1`;
   return [
-    envelope({ type: "turn.started", input: { type: "action", pluginId, text: "" } } as never, turnId),
+    envelope({ type: "turn.started", lang: "fr", input: { type: "action", pluginId, text: "" } } as never, turnId),
     envelope({ type: "tool.call", call: toolCall(callId, pluginId, tool) }, turnId),
     envelope({ type: "tool.result", result: result(callId, text), durationMs: null }, turnId),
     envelope({ type: "turn.ended", status, latency: {} as never, error: null } as never, turnId),

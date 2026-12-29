@@ -315,6 +315,8 @@ pub(crate) struct FakeGate {
     pub(crate) plans: Mutex<Vec<Vec<ToolCall>>>,
     /// The names each plan's calls carry, as the gate received them.
     pub(crate) named: Mutex<Vec<HashMap<ToolCallId, String>>>,
+    /// The earlier-id call ids each plan carried, as the gate received them.
+    pub(crate) earlier_ids: Mutex<Vec<Vec<ToolCallId>>>,
     /// The plugins each plan turns on that the user left off, by name.
     pub(crate) plugins_off: Mutex<Vec<String>>,
     /// The slow tools, each saying « {lang:?}: {tool} » as it starts.
@@ -327,6 +329,8 @@ pub(crate) struct FakeGate {
     pub(crate) reads: Vec<String>,
     /// What each of these tools does for mails.
     pub(crate) mail: Vec<(&'static str, MailUse)>,
+    /// The tools that receive what the user said (ADR-0182, ADR-0184).
+    pub(crate) hears: Vec<String>,
     /// The tools whose result is text from outside.
     pub(crate) untrusted: Vec<String>,
     /// The tools of outside text each plan was told were read before it.
@@ -366,6 +370,7 @@ impl PlanGate for FakeGate {
         self.plans.lock().push(calls.clone());
         self.sources.lock().push(facts.untrusted_sources.to_vec());
         self.named.lock().push(facts.named.clone());
+        self.earlier_ids.lock().push(facts.earlier_ids.to_vec());
         self.plugins_off
             .lock()
             .extend(facts.plugins_off.values().cloned());
@@ -425,6 +430,14 @@ impl PlanGate for FakeGate {
             .map(|&(_, mail)| mail)
     }
 
+    fn hears(&self, _plugin: &PluginId, tool: &str) -> bool {
+        self.hears.iter().any(|heard| heard == tool)
+    }
+
+    fn changes_heard(&self, tool: &str) -> bool {
+        self.hears.iter().any(|heard| heard == tool) && !self.reads.iter().any(|read| read == tool)
+    }
+
     fn opens(&self, _plugin: &PluginId, tool: &str, extension: &str) -> Option<String> {
         self.opens
             .contains(&(extension, tool))
@@ -451,6 +464,10 @@ impl PlanGate for FakeGate {
         } else {
             Vec::new()
         }
+    }
+
+    fn looks_up(&self, call: &ToolCall) -> bool {
+        self.reads.contains(&call.tool)
     }
 }
 

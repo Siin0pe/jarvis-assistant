@@ -13,7 +13,7 @@ use futures::StreamExt as _;
 use jarvis_core::{
     AgentLoop, ConnectionHost, ConnectionLink, EventBus, RegisteredTool, ServerSearch,
 };
-use jarvis_protocol::mock::{MockChatModel, MockServerRegistry};
+use jarvis_protocol::mock::{MockChatModel, MockServerRegistry, known_services};
 use jarvis_protocol::{
     AttachedFiles, AttachedServer, ClientRegistration, ConnectError, Connection,
     ConnectionAuthorization, ConnectionMetadata, ConnectionStore, ConnectionUrl, Engine as _,
@@ -177,9 +177,11 @@ fn setup(
         }],
     }]));
     let connector: Arc<dyn McpConnector> = Arc::new(connector);
+    let known = Arc::new(known_services());
     let search = Arc::new(ServerSearch::new(
         Arc::clone(&connector),
         Arc::clone(&registry) as Arc<dyn ServerRegistry>,
+        Arc::clone(&known),
     ));
     let host = ConnectionHost::new(
         Arc::clone(&connector),
@@ -187,6 +189,7 @@ fn setup(
         Arc::new(NoStore),
         EventBus::new(),
         Vec::new(),
+        known,
     );
     let link = ConnectionLink::default();
     host.answer_tool(&link);

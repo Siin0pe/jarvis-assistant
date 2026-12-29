@@ -99,6 +99,7 @@ privacy-logs = Logs
 privacy-open = Open
 privacy-openFailed = Jarvis could not open the folder.
 conversation-approval-untrusted = This step follows { $sources }: check that it is what you asked for.
+conversation-approval-earlierId = This item comes from an earlier request: check that it is the right one.
 conversation-answer-receiptsAlone = { $count ->
     [one] { $count } action
    *[other] { $count } actions

@@ -18,9 +18,9 @@ use jarvis_core::{BetweenAnswers, EventBus, ModelReady, ModelsMoveGate, ProfileM
 use jarvis_protocol::mock::MockProfileStore;
 use jarvis_protocol::{
     Bytes, CatalogueModel, ContextSize, CoreSettings, Event, EventEnvelope, Gib, GraphicsChoice,
-    LatencyStats, LaunchSettings, Mib, ModelError, ModelProfile, ModelProfileId, ModelStrength,
-    ModelsFolderInfo, ModelsFolderMove, ModelsFolderState, ProfileOrigin, ScreenReading, TurnId,
-    TurnStatus, UserInput,
+    Lang, LatencyStats, LaunchSettings, Mib, ModelError, ModelProfile, ModelProfileId,
+    ModelStrength, ModelsFolderInfo, ModelsFolderMove, ModelsFolderState, ProfileOrigin,
+    ScreenReading, TurnId, TurnStatus, UserInput,
 };
 use parking_lot::Mutex;
 use tokio::sync::broadcast;
@@ -283,6 +283,7 @@ async fn a_size_chosen_during_an_answer_is_launched_after_it() {
                 text: "passe le contexte à 128k".to_owned(),
                 attachments: None,
             },
+            lang: Lang::Fr,
         },
     );
     choose(&s.bus, ContextSize::K128);

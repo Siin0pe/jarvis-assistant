@@ -282,6 +282,7 @@ async fn a_plugin_turned_off_while_its_card_is_open_still_says_what_was_not_done
         settings_now: &HashMap::new(),
         plugins_off: &HashMap::new(),
         named: &HashMap::new(),
+        earlier_ids: &[],
         found: &[],
     };
     let plan = vec![call("reminders.list")];

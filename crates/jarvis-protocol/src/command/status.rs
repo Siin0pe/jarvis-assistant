@@ -15,6 +15,7 @@ use crate::theme::Theme;
 use crate::upcoming::UpcomingItem;
 use crate::update::UpdateState;
 use crate::voice::{ListenState, VoiceHealth, VoiceMode};
+use crate::weather::WeatherReading;
 
 /// Snapshot of the core, so a client can rebuild its state at any time.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -67,4 +68,7 @@ pub struct CoreStatus {
     /// What comes next (`upcoming.changed`), kept by the bus; `None` when
     /// nothing is to come.
     pub upcoming: Option<UpcomingItem>,
+    /// The latest weather (`weather.changed`), kept by the bus; `None` when
+    /// no plugin has one.
+    pub weather: Option<WeatherReading>,
 }

@@ -35,7 +35,7 @@ function voicedTurn(): { turn: TurnView; send: (event: Event) => void } {
     flushSync();
   };
   send({ type: "voice.output", enabled: true });
-  send({ type: "turn.started", input: { source: "text", text: "salut" } });
+  send({ type: "turn.started", lang: "fr", input: { source: "text", text: "salut" } });
   if (state.turn === null) throw new Error("no turn");
   return { turn: state.turn, send };
 }
@@ -199,7 +199,7 @@ describe("the answer opened large", () => {
       apply(state, { seq, tsMs: seq, turnId, event });
       flushSync();
     };
-    const start: Event = { type: "turn.started", input: { source: "text", text: "salut" } };
+    const start: Event = { type: "turn.started", lang: "fr", input: { source: "text", text: "salut" } };
     send("turn-1", start);
     const root = render(Answer, {
       get turn() {

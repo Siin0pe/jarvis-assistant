@@ -7,6 +7,7 @@ mod board;
 mod ports;
 mod watch;
 
+pub(crate) use board::LATEST_MS;
 pub use board::Upcoming;
 pub use ports::UpcomingReader;
 pub use watch::{HiddenFlag, REFRESH_EVERY, UpcomingWatch};

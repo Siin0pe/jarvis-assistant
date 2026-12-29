@@ -15,7 +15,7 @@ const SEARCH: ToolLabel = { en: "Search files", fr: "Chercher des fichiers" };
 /** A turn of calls, each `[id, tool, durationMs]` (`null`: still running), events 1 000 ms apart; a `null` label for a tool that declares none. */
 function turnOf(calls: [string, string, number | null][], label: ToolLabel | null = SEARCH): TurnView {
   const state = initialState();
-  const events: Event[] = [{ type: "turn.started", input: { source: "text", text: "x" } }];
+  const events: Event[] = [{ type: "turn.started", lang: "fr", input: { source: "text", text: "x" } }];
   for (const [id, tool, durationMs] of calls) {
     events.push({
       type: "tool.call",
@@ -58,7 +58,7 @@ describe("the Activity panel's rows", () => {
       durationMs,
     });
     const events: Event[] = [
-      { type: "turn.started", input: { source: "text", text: "x" } },
+      { type: "turn.started", lang: "fr", input: { source: "text", text: "x" } },
       { type: "tool.call", call: call("long") },
       result("long", 1_200),
       { type: "tool.call", call: call("instant") },

@@ -89,7 +89,8 @@ async fn a_spoken_request_starts_a_turn_in_its_language() {
             input: UserInput::Voice {
                 text: "hi".into(),
                 lang: Lang::En
-            }
+            },
+            lang: Lang::En,
         }
     );
     until_ended(&mut s.events, started.turn_id.as_ref().unwrap()).await;

@@ -518,3 +518,74 @@ async fn days_that_come_back_need_a_repeat() {
     let (refused, told) = said(&server, ["demain", "à 19 h", "les plantes", TOMORROW]).await;
     assert!(!refused, "{told}");
 }
+
+/// Creating, changing or postponing a reminder names it in `_meta["jarvis/names"]`
+/// so later turns can act on it and show its current name on the card (ADR-0184).
+#[tokio::test]
+async fn create_update_and_snooze_name_the_reminder_in_meta() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let server = afternoon(&dir);
+    let cancel = CancellationToken::new();
+
+    let created = server
+        .create(
+            arguments(&json!({
+                "daySaid": "demain",
+                "timeSaid": "à 18 h",
+                "text": "Appeler le garage",
+                "at": TOMORROW,
+                "timeZone": "Europe/Paris"
+            })),
+            &cancel,
+        )
+        .await
+        .expect("created");
+    let CallToolResponse::Complete(result) = &created else {
+        panic!("a completed result");
+    };
+    let names = result.meta.as_ref().expect("meta").0[MCP_META_NAMES]
+        .as_object()
+        .expect("names object");
+    assert_eq!(names.len(), 1);
+    let (id, name) = names.iter().next().expect("one reminder");
+    assert_eq!(name, "Appeler le garage");
+    let id = id.clone();
+
+    let updated = server
+        .update(
+            arguments(&json!({
+                "id": id,
+                "text": "Appeler le garage Renault"
+            })),
+            None,
+            &cancel,
+        )
+        .await
+        .expect("updated");
+    let CallToolResponse::Complete(result) = &updated else {
+        panic!("a completed result");
+    };
+    let names = result.meta.as_ref().expect("meta").0[MCP_META_NAMES]
+        .as_object()
+        .expect("names object");
+    assert_eq!(names.get(&id), Some(&json!("Appeler le garage Renault")));
+
+    // Only a reminder that has already rung can be snoozed from now.
+    {
+        let mut state = server.reminders.state.lock().await;
+        let rung = crate::store::next_ms(&state.reminders[0]).expect("a time");
+        state.reminders[0].last_rung_ms = rung;
+    }
+
+    let snoozed = server
+        .snooze(arguments(&json!({ "id": id, "minutes": 10 })), &cancel)
+        .await
+        .expect("snoozed");
+    let CallToolResponse::Complete(result) = &snoozed else {
+        panic!("a completed result");
+    };
+    let names = result.meta.as_ref().expect("meta").0[MCP_META_NAMES]
+        .as_object()
+        .expect("names object");
+    assert_eq!(names.get(&id), Some(&json!("Appeler le garage Renault")));
+}

@@ -46,6 +46,7 @@ describe("activityMoves", () => {
   const row = (shownAtMs: number | null, changedAtMs: number | null, steps: ActivityRow["steps"] = []): ActivityRow => ({
     id: "a",
     label: "a",
+    lang: "fr",
     state: "done",
     durationMs: null,
     progress: null,

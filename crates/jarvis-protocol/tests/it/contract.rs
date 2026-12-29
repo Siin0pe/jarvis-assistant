@@ -67,6 +67,7 @@ fn events_use_spec_names() {
                     attachments: None,
                     text: "hi".into(),
                 },
+                lang: Lang::Fr,
             },
             "turn.started",
         ),
@@ -251,6 +252,7 @@ fn events_use_spec_names() {
                     turn_id: TurnId::new("t1"),
                     request: Some("Quelle heure est-il ?".into()),
                     answer: "Il est 9 h 30.".into(),
+                    lang: Lang::Fr,
                 }],
             },
             "session.changed",
@@ -360,6 +362,7 @@ fn events_use_spec_names() {
             },
             "modelsFolder.state",
         ),
+        (Event::WeatherChanged { reading: None }, "weather.changed"),
     ];
     let names: Vec<String> = cases.iter().map(|(event, _)| type_of(event)).collect();
     for (event, name) in &cases {

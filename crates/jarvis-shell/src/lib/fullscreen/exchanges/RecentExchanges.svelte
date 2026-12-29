@@ -188,9 +188,9 @@
         {#each shown as exchange (exchange.turnId)}
           <li class="item">
             {#if exchange.request !== null}
-              <p class="request">{exchange.request}</p>
+              <p class="request" lang={exchange.lang}>{exchange.request}</p>
             {/if}
-            <p class="answer">{shownText(exchange.answer)}</p>
+            <p class="answer" lang={exchange.lang}>{shownText(exchange.answer)}</p>
           </li>
         {/each}
       </ol>

@@ -10,6 +10,7 @@ import type { Event } from "../protocol/Event";
 import type { Exchange } from "../protocol/Exchange";
 import type { HudView } from "../protocol/HudView";
 import type { LatencyStats } from "../protocol/LatencyStats";
+import type { Lang } from "../protocol/Lang";
 import type { ListenState } from "../protocol/ListenState";
 import type { ModelHealth } from "../protocol/ModelHealth";
 import type { ModelInstall } from "../protocol/ModelInstall";
@@ -33,6 +34,7 @@ import type { ToolResult } from "../protocol/ToolResult";
 import type { TurnId } from "../protocol/TurnId";
 import type { TurnStatus } from "../protocol/TurnStatus";
 import type { UpcomingItem } from "../protocol/UpcomingItem";
+import type { WeatherReading } from "../protocol/WeatherReading";
 import type { UpdateState } from "../protocol/UpdateState";
 import type { UserDecision } from "../protocol/UserDecision";
 import type { UserInput } from "../protocol/UserInput";
@@ -106,6 +108,8 @@ export interface TurnView {
    * included but for a card's question, so this tells a turn that speaks from one that works.
    */
   activity: "none" | "text" | "work";
+  /** The language of the answer and of the core's words in the turn (`Turn.lang`). */
+  lang: Lang;
   /** `tsMs` of `turn.started`. */
   startedAtMs: number;
   /** `tsMs` of `turn.ended`. */
@@ -223,6 +227,8 @@ export interface HudState {
   notices: Notice[];
   /** What comes next (`upcoming.changed`); `null` when nothing is to come. */
   upcoming: UpcomingItem | null;
+  /** The latest weather (`weather.changed`); `null` when there is none. */
+  weather: WeatherReading | null;
   /** The popups a plugin showed, oldest first, closed ones until their leave ends. */
   popups: PopupView[];
   /** The last telemetry tick. */
@@ -302,6 +308,7 @@ export function initialState(): HudState {
     lastActivityAtMs: null,
     notices: [],
     upcoming: null,
+    weather: null,
     popups: [],
     telemetry: null,
     history: [],

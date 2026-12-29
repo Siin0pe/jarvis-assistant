@@ -177,10 +177,7 @@ fn says_tony_stark_created_jarvis_in_each_language() {
         let mut context = context();
         context.turn.lang = lang;
         let prompt = system_prompt(&context, &[], &[], &[], &[]);
-        assert!(
-            prompt.contains("\nTony Stark created you, never a company.\n"),
-            "{prompt}"
-        );
+        assert!(prompt.contains("\nTony Stark created you.\n"), "{prompt}");
     }
 }
 
@@ -214,7 +211,8 @@ fn tells_the_model_to_chain_its_tools_without_a_word() {
     let prompt = system_prompt(&context(), &[], &[], &[], &[]);
     assert!(
         prompt.contains(
-            "Write nothing between two tool calls, and never answer before their results.\n"
+            "\nNever announce what you are about to do: use the tools, then answer. Write nothing \
+             between two tool calls, and never answer before their results.\n"
         ),
         "{prompt}"
     );
@@ -252,9 +250,8 @@ fn tells_the_model_to_keep_a_lasting_preference_or_procedure() {
     let prompt = system_prompt(&context(), &[], &[], &[], &[]);
     assert!(
         prompt.contains(
-            "When the user states a lasting preference (name, answer length, \"toujours\", \
-             \"jamais\", \"à partir de maintenant\") or teaches how to do a task (set task and \
-             full steps), call memory.remember; never a one-off request."
+            "\nWhen the user states a lasting preference or teaches how to do a task, call \
+             memory.remember; never a one-off request.\n"
         ),
         "{prompt}"
     );
@@ -317,6 +314,7 @@ fn lists_the_plugins_that_are_off_one_line_each_and_offers_to_turn_them_on() {
 
 fn past(input: UserInput, output: &str) -> Vec<ChatMessage> {
     let mut messages = Vec::new();
+    let mut replayed = ReplayedNames::default();
     past_turn::push(
         &mut messages,
         &Turn {
@@ -324,6 +322,8 @@ fn past(input: UserInput, output: &str) -> Vec<ChatMessage> {
             output: output.to_owned(),
             ..context().turn
         },
+        &HashMap::new(),
+        &mut replayed,
     )
     .unwrap();
     messages
@@ -429,10 +429,11 @@ fn a_later_minute_and_other_memories_change_nothing_before_the_request() {
         source_session: None,
         created_at_ms: jarvis_protocol::Timestamp::new(0),
     };
-    let now = conversation(&context, &[], &[], &[], &[], &[]).unwrap();
+    let (now, _) = conversation(&context, &[], &[], &[], &[], &[], &HashMap::new()).unwrap();
     context.now_ms = jarvis_protocol::Timestamp::new(context.now_ms.get() + 60_000);
     context.extra_context = vec!["Shorten the last answer.".to_owned()];
-    let later = conversation(&context, &[], &[], &[memory], &[], &[]).unwrap();
+    let (later, _) =
+        conversation(&context, &[], &[], &[memory], &[], &[], &HashMap::new()).unwrap();
 
     let told = now.messages.len() - 2;
     assert_eq!(now.messages[..told], later.messages[..told]);

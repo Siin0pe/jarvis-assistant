@@ -245,6 +245,14 @@ export const RESPONSIBILITIES = [
     reason: "DuckDuckGo searched and a page read over HTTP",
   },
 
+  // Weather: the only module of the plugin that reaches the network.
+  {
+    pkg: "jarvis-weather",
+    crate: "reqwest",
+    module: "jarvis_weather::client",
+    reason: "ADR-0185: Open-Meteo asked over HTTPS for the city the user typed",
+  },
+
   // Mail: the only modules of the plugin that open a connection, through
   // the system's TLS.
   {

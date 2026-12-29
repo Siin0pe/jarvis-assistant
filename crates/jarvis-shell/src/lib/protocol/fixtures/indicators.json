@@ -1132,7 +1132,8 @@
       "input": {
         "source": "text",
         "text": "Résume les erreurs du dernier build."
-      }
+      },
+      "lang": "fr"
     }
   },
   {
