@@ -496,7 +496,7 @@ fn open_folder_call(path: &str) -> ToolCall {
 }
 
 #[test]
-fn reads_and_declared_spoken_lookup_resolve_while_changes_stay_exact() {
+fn reads_and_declared_spoken_lookup_resolve_dictated_folders() {
     let off = settings(&[]);
     let search_policy = ToolPolicy {
         name: "files.search".to_owned(),
@@ -540,7 +540,11 @@ fn reads_and_declared_spoken_lookup_resolve_while_changes_stay_exact() {
         let planned = planned(assess_in(call, policy, &off, &[], &SpokenPaths));
         assert_eq!(planned.call.arguments["path"], expected);
     }
+}
 
+#[test]
+fn changing_tools_without_declared_spoken_lookup_stay_exact() {
+    let off = settings(&[]);
     // Changing tools without `pathLookup = "spokenFolders"` stay exact, even
     // when named `system.open_folder`: the manifest decides, never a tool name.
     let write_policy = ToolPolicy {
