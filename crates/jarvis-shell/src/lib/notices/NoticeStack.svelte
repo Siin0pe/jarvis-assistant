@@ -21,7 +21,8 @@
   import Button from "../ui/Button.svelte";
   import { texts } from "../texts";
   import { stackOf } from "./stack";
-  import { noticeVersion, storedClosedVersion, type ClosedVersion } from "./update";
+  import type { Closed } from "../closed";
+  import { noticeVersion, storedClosedVersion } from "./update";
 
   let {
     notices,
@@ -40,7 +41,7 @@
     /** The core's last `update.state`; `null` before one. */
     update?: UpdateState | null;
     /** Where the version whose update notice was closed is kept. */
-    closedUpdate?: ClosedVersion;
+    closedUpdate?: Closed;
     /** Told when the user closes the update's notice. */
     onupdateclosed?: (version: string) => void;
   } = $props();

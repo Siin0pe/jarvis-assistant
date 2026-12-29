@@ -114,6 +114,8 @@ function stepsOf(turn: Turn): ToolStep[] {
     id: call.id,
     summary: call.summary ?? call.tool,
     label: call.label,
+    pluginId: call.pluginId,
+    readOnly: null,
     call,
     progress: null,
     result: turn.toolResults.find((r) => r.callId === call.id) ?? null,
@@ -121,6 +123,7 @@ function stepsOf(turn: Turn): ToolStep[] {
     // duration, and a call shows as its result says, in place.
     durationMs: null,
     shownAtMs: null,
+    calledAtMs: null,
     endedAtMs: null,
   }));
 }

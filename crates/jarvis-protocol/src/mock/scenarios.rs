@@ -4,6 +4,7 @@
 
 use crate::event::EventEnvelope;
 
+mod actions;
 mod activity;
 mod answers;
 mod cards;
@@ -25,6 +26,7 @@ mod upcoming;
 mod updates;
 mod voice_settings;
 
+pub use actions::action_cards;
 pub use activity::activity_turn;
 pub use answers::{
     answer_stream, attached_files, live_transcript, long_answer, long_request, typed_stop,
@@ -88,6 +90,7 @@ pub fn all() -> Vec<(&'static str, Vec<EventEnvelope>)> {
         ("shortcuts_unavailable", shortcuts_unavailable()),
         ("theme_switch", theme_switch()),
         ("activity_turn", activity_turn()),
+        ("action_cards", action_cards()),
         ("first_start", first_start()),
         ("popup_sources", popup_sources()),
         ("popup_screen_look", popup_screen_look()),

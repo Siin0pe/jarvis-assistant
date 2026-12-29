@@ -8,7 +8,7 @@ import type { Notice } from "../protocol/Notice";
 import type { UpdateState } from "../protocol/UpdateState";
 import { find, render } from "../ui/test/mount";
 import NoticeStack from "./NoticeStack.svelte";
-import type { ClosedVersion } from "./update";
+import type { Closed } from "../closed";
 
 function notice(id: string, extra: Partial<Notice> = {}): Notice {
   return { id, pluginId: null, level: "info", text: `texte ${id}`, spoken: false, actions: [], ...extra };
@@ -168,7 +168,7 @@ describe("the update's notice", () => {
   const ready: UpdateState = { phase: "ready", version: "0.2.0", notes: "", sizeBytes: null };
 
   /** A kept closed version, `closed` at first. */
-  function closedAt(closed: string | null): ClosedVersion & { kept: string | null } {
+  function closedAt(closed: string | null): Closed & { kept: string | null } {
     const memory = {
       kept: closed,
       read: () => memory.kept,

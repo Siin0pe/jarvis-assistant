@@ -64,6 +64,10 @@ export interface ToolStep {
   summary: string;
   /** The tool's label, in each language, when it declares one. */
   label?: ToolLabel;
+  /** The plugin whose tool it is, from its plan or its call; `null` for a call refused before any plan. */
+  pluginId: PluginId | null;
+  /** Whether it changes nothing, as its plan said; `null` for a call with no plan, and for a step a snapshot holds. */
+  readOnly: boolean | null;
   /** The call once it runs; `null` while it is only planned. */
   call: ToolCall | null;
   /** Its last progress report. */
@@ -82,6 +86,8 @@ export interface ToolStep {
    * entrance; `null` for a step a snapshot holds, drawn in place.
    */
   shownAtMs: number | null;
+  /** `tsMs` of its `tool.call`; `null` until it runs, and for a step a snapshot holds. */
+  calledAtMs: number | null;
   /** `tsMs` of its `tool.result`; `null` until it ends, and for a step a snapshot holds. */
   endedAtMs: number | null;
 }

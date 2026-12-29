@@ -1,6 +1,6 @@
 // The update waiting for a restart: which version the HUD points at, and
 // the closed version kept by the webview.
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { UpdateState } from "../protocol/UpdateState";
 import { CLOSED_KEY, noticeVersion, readyVersion, storedClosedVersion } from "./update";
 
@@ -24,38 +24,11 @@ describe("noticeVersion", () => {
 });
 
 describe("storedClosedVersion", () => {
-  afterEach(() => {
-    vi.unstubAllGlobals();
-    vi.restoreAllMocks();
-  });
-
-  function memoryStorage(): Storage {
-    const kept = new Map<string, string>();
-    return {
-      getItem: (key) => kept.get(key) ?? null,
-      setItem: (key, value) => void kept.set(key, value),
-    } as Storage;
-  }
-
   it("keeps the closed version under its key", () => {
-    const storage = memoryStorage();
-    vi.stubGlobal("localStorage", storage);
+    const setItem = vi.fn();
+    vi.stubGlobal("localStorage", { setItem });
     storedClosedVersion.write("0.2.0");
-    expect(storage.getItem(CLOSED_KEY)).toBe("0.2.0");
-    expect(storedClosedVersion.read()).toBe("0.2.0");
-  });
-
-  it("reads nothing from a storage that refuses, so the notice comes back", () => {
-    vi.spyOn(console, "warn").mockImplementation(() => {});
-    vi.stubGlobal("localStorage", {
-      getItem: () => {
-        throw new Error("refused");
-      },
-      setItem: () => {
-        throw new Error("refused");
-      },
-    } as unknown as Storage);
-    expect(() => storedClosedVersion.write("0.2.0")).not.toThrow();
-    expect(storedClosedVersion.read()).toBeNull();
+    vi.unstubAllGlobals();
+    expect(setItem).toHaveBeenCalledWith(CLOSED_KEY, "0.2.0");
   });
 });

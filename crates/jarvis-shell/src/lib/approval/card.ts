@@ -7,6 +7,7 @@ import type { CatalogueId } from "../protocol/CatalogueId";
 import type { ConnectionCard } from "../protocol/ConnectionCard";
 import type { PermissionRequest } from "../protocol/PermissionRequest";
 import { texts } from "../texts";
+import { CORE_PLUGIN } from "../tool-owner";
 import type { PlannedCall } from "../protocol/PlannedCall";
 import type { UserDecision } from "../protocol/UserDecision";
 
@@ -44,7 +45,7 @@ export function linkedAccount(request: PermissionRequest): CatalogueId | null {
   const asked = askedCalls(request);
   if (asked.length !== 1) return null;
   const { pluginId, tool, arguments: given } = asked[0].call;
-  if (pluginId !== "jarvis.core" || tool !== "connections.link") return null;
+  if (pluginId !== CORE_PLUGIN || tool !== "connections.link") return null;
   if (given === null || typeof given !== "object" || !("account" in given)) return null;
   switch (given.account) {
     case "gmail":

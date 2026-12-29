@@ -115,3 +115,53 @@ export function narrowCore(width: number, height: number): NarrowCore | null {
   const spare = Math.max(0, above - NEEDED * scale);
   return { top: LAYOUT.coreTop * scale + spare / 2, scale };
 }
+
+/** The bottom of what the header draws over the core, in px: the bar of functions across the top. */
+const HEADER_BOTTOM = 72;
+
+/** The widest the action's card gets, in px: a line of its name in display size. */
+const CARD_WIDTH = 480;
+
+/**
+ * Below either, in px, the card takes its small layout (`ActionCard.svelte`).
+ * The height is the large one's with every line it may hold: two of request
+ * (42), of name (97) and of result (48), the button (36), three gaps of 16
+ * and 32 above and below.
+ */
+const CARD_ROOMY = { width: 360, height: 336 } as const;
+
+/** Where the action's card sits, in px on screen: over the core, on its centre. */
+export interface CardPlace {
+  centreY: number;
+  width: number;
+  maxHeight: number;
+  /** Whether the room asks for the small layout. */
+  compact: boolean;
+}
+
+/**
+ * The action's card over the core: between the panels' columns, under the
+ * header and above the chips. `null` before the window has a size.
+ */
+export function cardPlace(width: number, height: number, smallCore: NarrowCore | null): CardPlace | null {
+  const above = room(height);
+  if (above === null || width <= 0) return null;
+  const half = LAYOUT.coreSize / 2;
+  const centreY =
+    smallCore === null
+      ? stageOffset(height) + (LAYOUT.coreTop + half) * stageScale(height)
+      : smallCore.top + half * smallCore.scale;
+  // From the centre to the panels' inner edges: they shrink with the layer, towards the centre.
+  const clear =
+    smallCore === null
+      ? (width / 2 - LAYOUT.panelMargin - LAYOUT.panelWidth) * stageScale(height)
+      : width / 2 - NARROW_PANELS.margin - NARROW_PANELS.width;
+  const wide = Math.max(0, Math.min(CARD_WIDTH, 2 * (clear - GAP)));
+  const maxHeight = Math.max(0, 2 * Math.min(centreY - HEADER_BOTTOM, above - GAP - centreY));
+  return {
+    centreY,
+    width: wide,
+    maxHeight,
+    compact: wide < CARD_ROOMY.width || maxHeight < CARD_ROOMY.height,
+  };
+}

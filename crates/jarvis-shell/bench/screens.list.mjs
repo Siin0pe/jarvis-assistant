@@ -550,6 +550,42 @@ export default [
     viewport: { width: 960, height: 600 },
     tickets: ["JAR-541"],
   },
+  // The large card of each action, over the core: each state in both themes,
+  // its coming in and its change to done, and the small window's own layout.
+  ...[
+    ["running", "en cours", 2000],
+    ["done", "faite", 6000],
+    ["refused", "refusée", 13500],
+    ["failed", "échouée", 19500],
+  ].flatMap(([state, label, t]) =>
+    ["dark", "light"].map((theme) => ({
+      name: theme === "dark" ? `action-${state}` : `action-${state}-light`,
+      title: `Grande carte d'une action ${label}, thème ${theme === "dark" ? "sombre" : "clair"} (?demo=edges&fixture=action_cards)`,
+      demo: "edges",
+      query: { fixture: "action_cards", theme },
+      t,
+      ...(state === "running" && theme === "dark" ? { animation: { fromMs: 700, durationMs: 3000, fps: 15 } } : {}),
+      tickets: ["JAR-531"],
+    })),
+  ),
+  ...["left", "top"].map((bar) => ({
+    name: `action-960-${bar}`,
+    title: `Grande carte d'une action sur un écran de 960 × 600, barre ${bar === "left" ? "à gauche" : "en haut"} (?demo=edges&fixture=action_cards)`,
+    demo: "edges",
+    query: { fixture: "action_cards", bar },
+    t: 19500,
+    viewport: { width: 960, height: 600 },
+    tickets: ["JAR-531"],
+  })),
+  {
+    name: "action-1280-account",
+    title: "Grande carte d'une action sur un compte lié, 1280 × 800 (?demo=edges&fixture=action_cards&accounts=1)",
+    demo: "edges",
+    query: { fixture: "action_cards", accounts: "1" },
+    t: 28000,
+    viewport: { width: 1280, height: 800 },
+    tickets: ["JAR-531"],
+  },
   {
     name: "edges-upcoming",
     title: "Plein écran 960 × 600 : le prochain rappel sous la date (?demo=edges&fixture=upcoming_reminder)",

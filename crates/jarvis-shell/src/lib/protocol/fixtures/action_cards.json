@@ -1,0 +1,571 @@
+[
+  {
+    "seq": 1,
+    "tsMs": 10000,
+    "turnId": null,
+    "event": {
+      "type": "model.health",
+      "health": {
+        "state": "ready"
+      }
+    }
+  },
+  {
+    "seq": 2,
+    "tsMs": 10000,
+    "turnId": null,
+    "event": {
+      "type": "voice.health",
+      "health": {
+        "state": "ready"
+      }
+    }
+  },
+  {
+    "seq": 3,
+    "tsMs": 10000,
+    "turnId": null,
+    "event": {
+      "type": "listen.state",
+      "state": "idle"
+    }
+  },
+  {
+    "seq": 4,
+    "tsMs": 10000,
+    "turnId": null,
+    "event": {
+      "type": "listen.state",
+      "state": "active"
+    }
+  },
+  {
+    "seq": 5,
+    "tsMs": 10300,
+    "turnId": "turn-40",
+    "event": {
+      "type": "turn.started",
+      "input": {
+        "source": "voice",
+        "text": "Rappelle-moi d'appeler le garage demain à 9 h.",
+        "lang": "fr"
+      },
+      "lang": "fr"
+    }
+  },
+  {
+    "seq": 6,
+    "tsMs": 10900,
+    "turnId": "turn-40",
+    "event": {
+      "type": "tool.plan",
+      "plan": {
+        "id": "plan-call-c1",
+        "calls": [
+          {
+            "call": {
+              "id": "call-c1",
+              "pluginId": "jarvis.reminders",
+              "tool": "reminders.create",
+              "arguments": {
+                "text": "appeler le garage"
+              },
+              "decision": null,
+              "summary": "Créer le rappel « appeler le garage »"
+            },
+            "summary": "Créer le rappel « appeler le garage »",
+            "readOnly": false,
+            "reason": null,
+            "needsValidation": false,
+            "value": null,
+            "folder": null,
+            "always": "never",
+            "connection": null
+          }
+        ],
+        "announcement": "",
+        "untrustedSources": []
+      }
+    }
+  },
+  {
+    "seq": 7,
+    "tsMs": 10905,
+    "turnId": "turn-40",
+    "event": {
+      "type": "tool.call",
+      "call": {
+        "id": "call-c1",
+        "pluginId": "jarvis.reminders",
+        "tool": "reminders.create",
+        "arguments": {
+          "text": "appeler le garage"
+        },
+        "decision": "allow",
+        "summary": "Créer le rappel « appeler le garage »"
+      }
+    }
+  },
+  {
+    "seq": 8,
+    "tsMs": 12905,
+    "turnId": "turn-40",
+    "event": {
+      "type": "tool.result",
+      "result": {
+        "callId": "call-c1",
+        "content": [
+          {
+            "type": "text",
+            "text": "Rappel créé."
+          }
+        ],
+        "outcome": "done",
+        "undo": null,
+        "receipt": "Rappel créé : « appeler le garage »"
+      },
+      "durationMs": 2000
+    }
+  },
+  {
+    "seq": 9,
+    "tsMs": 13405,
+    "turnId": "turn-40",
+    "event": {
+      "type": "turn.delta",
+      "text": "C'est noté pour demain à 9 h."
+    }
+  },
+  {
+    "seq": 10,
+    "tsMs": 13805,
+    "turnId": "turn-40",
+    "event": {
+      "type": "turn.ended",
+      "status": "done",
+      "latency": {
+        "firstTokenMs": 600,
+        "firstWordMs": null,
+        "totalMs": 4000
+      },
+      "error": null
+    }
+  },
+  {
+    "seq": 11,
+    "tsMs": 17805,
+    "turnId": "turn-41",
+    "event": {
+      "type": "turn.started",
+      "input": {
+        "source": "text",
+        "text": "Remplace 2026 par 2027 dans mon budget"
+      },
+      "lang": "fr"
+    }
+  },
+  {
+    "seq": 12,
+    "tsMs": 18405,
+    "turnId": "turn-41",
+    "event": {
+      "type": "tool.plan",
+      "plan": {
+        "id": "plan-call-c2",
+        "calls": [
+          {
+            "call": {
+              "id": "call-c2",
+              "pluginId": "jarvis.office",
+              "tool": "docx.edit_file",
+              "arguments": {
+                "path": "C:\\Users\\me\\Documents\\budget.docx"
+              },
+              "decision": null,
+              "summary": "Modifier budget.docx"
+            },
+            "summary": "Modifier budget.docx",
+            "readOnly": false,
+            "reason": "edit_document",
+            "needsValidation": true,
+            "value": null,
+            "folder": null,
+            "always": "never",
+            "connection": null
+          }
+        ],
+        "announcement": "Modifier budget.docx, je le fais ?",
+        "untrustedSources": []
+      }
+    }
+  },
+  {
+    "seq": 13,
+    "tsMs": 18410,
+    "turnId": "turn-41",
+    "event": {
+      "type": "permission.request",
+      "request": {
+        "plan": {
+          "id": "plan-call-c2",
+          "calls": [
+            {
+              "call": {
+                "id": "call-c2",
+                "pluginId": "jarvis.office",
+                "tool": "docx.edit_file",
+                "arguments": {
+                  "path": "C:\\Users\\me\\Documents\\budget.docx"
+                },
+                "decision": null,
+                "summary": "Modifier budget.docx"
+              },
+              "summary": "Modifier budget.docx",
+              "readOnly": false,
+              "reason": "edit_document",
+              "needsValidation": true,
+              "value": null,
+              "folder": null,
+              "always": "never",
+              "connection": null
+            }
+          ],
+          "announcement": "Modifier budget.docx, je le fais ?",
+          "untrustedSources": []
+        },
+        "always": "never",
+        "spokenYes": true
+      }
+    }
+  },
+  {
+    "seq": 14,
+    "tsMs": 20410,
+    "turnId": "turn-41",
+    "event": {
+      "type": "permission.decision",
+      "planId": "plan-call-c2",
+      "decision": "deny",
+      "rejected": []
+    }
+  },
+  {
+    "seq": 15,
+    "tsMs": 20415,
+    "turnId": "turn-41",
+    "event": {
+      "type": "tool.result",
+      "result": {
+        "callId": "call-c2",
+        "content": [
+          {
+            "type": "text",
+            "text": "refused: the user refused"
+          }
+        ],
+        "outcome": "refused",
+        "undo": null,
+        "receipt": "Modifier budget.docx"
+      },
+      "durationMs": null
+    }
+  },
+  {
+    "seq": 16,
+    "tsMs": 20915,
+    "turnId": "turn-41",
+    "event": {
+      "type": "turn.delta",
+      "text": "D'accord, je ne touche pas à ton budget."
+    }
+  },
+  {
+    "seq": 17,
+    "tsMs": 21315,
+    "turnId": "turn-41",
+    "event": {
+      "type": "turn.ended",
+      "status": "done",
+      "latency": {
+        "firstTokenMs": 600,
+        "firstWordMs": null,
+        "totalMs": 4000
+      },
+      "error": null
+    }
+  },
+  {
+    "seq": 18,
+    "tsMs": 25315,
+    "turnId": "turn-42",
+    "event": {
+      "type": "turn.started",
+      "input": {
+        "source": "text",
+        "text": "Range la facture dans Compta"
+      },
+      "lang": "fr"
+    }
+  },
+  {
+    "seq": 19,
+    "tsMs": 25915,
+    "turnId": "turn-42",
+    "event": {
+      "type": "tool.plan",
+      "plan": {
+        "id": "plan-call-c3",
+        "calls": [
+          {
+            "call": {
+              "id": "call-c3",
+              "pluginId": "jarvis.files",
+              "tool": "files.move",
+              "arguments": {
+                "from": "C:\\Users\\me\\Downloads\\facture.pdf",
+                "to": "C:\\Users\\me\\Documents\\Compta"
+              },
+              "decision": null,
+              "summary": "Déplacer facture.pdf vers Compta"
+            },
+            "summary": "Déplacer facture.pdf vers Compta",
+            "readOnly": false,
+            "reason": null,
+            "needsValidation": false,
+            "value": null,
+            "folder": null,
+            "always": "never",
+            "connection": null
+          }
+        ],
+        "announcement": "",
+        "untrustedSources": []
+      }
+    }
+  },
+  {
+    "seq": 20,
+    "tsMs": 25920,
+    "turnId": "turn-42",
+    "event": {
+      "type": "tool.call",
+      "call": {
+        "id": "call-c3",
+        "pluginId": "jarvis.files",
+        "tool": "files.move",
+        "arguments": {
+          "from": "C:\\Users\\me\\Downloads\\facture.pdf",
+          "to": "C:\\Users\\me\\Documents\\Compta"
+        },
+        "decision": "allow",
+        "summary": "Déplacer facture.pdf vers Compta"
+      }
+    }
+  },
+  {
+    "seq": 21,
+    "tsMs": 26520,
+    "turnId": "turn-42",
+    "event": {
+      "type": "tool.result",
+      "result": {
+        "callId": "call-c3",
+        "content": [
+          {
+            "type": "text",
+            "text": "facture.pdf est ouvert dans un autre programme."
+          }
+        ],
+        "outcome": "failed",
+        "undo": null,
+        "receipt": "Déplacer facture.pdf vers Compta"
+      },
+      "durationMs": 600
+    }
+  },
+  {
+    "seq": 22,
+    "tsMs": 27020,
+    "turnId": "turn-42",
+    "event": {
+      "type": "turn.delta",
+      "text": "Je n'ai pas pu la déplacer : elle est ouverte dans un autre programme."
+    }
+  },
+  {
+    "seq": 23,
+    "tsMs": 27420,
+    "turnId": "turn-42",
+    "event": {
+      "type": "turn.ended",
+      "status": "done",
+      "latency": {
+        "firstTokenMs": 600,
+        "firstWordMs": null,
+        "totalMs": 4000
+      },
+      "error": null
+    }
+  },
+  {
+    "seq": 24,
+    "tsMs": 31420,
+    "turnId": "turn-43",
+    "event": {
+      "type": "turn.started",
+      "input": {
+        "source": "text",
+        "text": "Ajoute le dentiste jeudi à 14 h à mon agenda"
+      },
+      "lang": "fr"
+    }
+  },
+  {
+    "seq": 25,
+    "tsMs": 32020,
+    "turnId": "turn-43",
+    "event": {
+      "type": "tool.plan",
+      "plan": {
+        "id": "plan-call-c4",
+        "calls": [
+          {
+            "call": {
+              "id": "call-c4",
+              "pluginId": "mcp:demo-calendar",
+              "tool": "create_event",
+              "arguments": {
+                "summary": "Dentiste"
+              },
+              "decision": null,
+              "summary": "Créer un événement"
+            },
+            "summary": "Créer un événement",
+            "readOnly": false,
+            "reason": "online_service",
+            "needsValidation": true,
+            "value": null,
+            "folder": null,
+            "always": "never",
+            "connection": null
+          }
+        ],
+        "announcement": "Créer un événement, je le fais ?",
+        "untrustedSources": []
+      }
+    }
+  },
+  {
+    "seq": 26,
+    "tsMs": 32025,
+    "turnId": "turn-43",
+    "event": {
+      "type": "permission.request",
+      "request": {
+        "plan": {
+          "id": "plan-call-c4",
+          "calls": [
+            {
+              "call": {
+                "id": "call-c4",
+                "pluginId": "mcp:demo-calendar",
+                "tool": "create_event",
+                "arguments": {
+                  "summary": "Dentiste"
+                },
+                "decision": null,
+                "summary": "Créer un événement"
+              },
+              "summary": "Créer un événement",
+              "readOnly": false,
+              "reason": "online_service",
+              "needsValidation": true,
+              "value": null,
+              "folder": null,
+              "always": "never",
+              "connection": null
+            }
+          ],
+          "announcement": "Créer un événement, je le fais ?",
+          "untrustedSources": []
+        },
+        "always": "never",
+        "spokenYes": true
+      }
+    }
+  },
+  {
+    "seq": 27,
+    "tsMs": 34025,
+    "turnId": "turn-43",
+    "event": {
+      "type": "permission.decision",
+      "planId": "plan-call-c4",
+      "decision": "allow_once",
+      "rejected": []
+    }
+  },
+  {
+    "seq": 28,
+    "tsMs": 34030,
+    "turnId": "turn-43",
+    "event": {
+      "type": "tool.call",
+      "call": {
+        "id": "call-c4",
+        "pluginId": "mcp:demo-calendar",
+        "tool": "create_event",
+        "arguments": {
+          "summary": "Dentiste"
+        },
+        "decision": "allow",
+        "summary": "Créer un événement"
+      }
+    }
+  },
+  {
+    "seq": 29,
+    "tsMs": 34930,
+    "turnId": "turn-43",
+    "event": {
+      "type": "tool.result",
+      "result": {
+        "callId": "call-c4",
+        "content": [
+          {
+            "type": "text",
+            "text": "created"
+          }
+        ],
+        "outcome": "done",
+        "undo": null,
+        "receipt": "Événement créé"
+      },
+      "durationMs": 900
+    }
+  },
+  {
+    "seq": 30,
+    "tsMs": 35430,
+    "turnId": "turn-43",
+    "event": {
+      "type": "turn.delta",
+      "text": "C'est dans ton agenda, jeudi à 14 h."
+    }
+  },
+  {
+    "seq": 31,
+    "tsMs": 35830,
+    "turnId": "turn-43",
+    "event": {
+      "type": "turn.ended",
+      "status": "done",
+      "latency": {
+        "firstTokenMs": 600,
+        "firstWordMs": null,
+        "totalMs": 4000
+      },
+      "error": null
+    }
+  }
+]

@@ -5,8 +5,10 @@
 // store reads the recorded settings and the registered shortcuts from its
 // first snapshot.
 import { flushSync, mount, unmount } from "svelte";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Send } from "../bridge/send";
+import { loadFixture } from "../demo/fixtures";
+import { cardPlace, narrowCore } from "../fullscreen/stage";
 import { IDLE_HIDE_MS } from "../fullscreen/exchanges/visibility";
 import { Navigator } from "../nav/navigator.svelte";
 import { DEFAULT_SECTION } from "../nav/screen";
@@ -735,6 +737,149 @@ describe("the minimal view", () => {
     await settle();
     expect(sent.filter((command) => command.type === "voice.ptt")).toEqual([{ type: "voice.ptt", pressed: true }]);
     press("keyup");
+  });
+});
+
+describe("the action's card", () => {
+  const LIST = pluginList as unknown as Extract<CommandOutcome, { status: "plugins" }>;
+  /** The core's list, the reminders named in both languages. */
+  const PLUGINS: CommandOutcome = {
+    ...LIST,
+    plugins: LIST.plugins.map((info) => {
+      const { plugin } = info.manifest;
+      if (plugin.id !== "jarvis.reminders") return info;
+      return { ...info, manifest: { ...info.manifest, plugin: { ...plugin, name: { en: "Reminders", fr: "Rappels" } } } };
+    }),
+  };
+  const CONNECTIONS: CommandOutcome = {
+    status: "connections",
+    connections: [
+      {
+        connection: { kind: "online", id: "demo-calendar", name: "Google Agenda", url: "https://example.com", publisher: "Google" },
+        state: { status: "connected", tools: [] },
+      },
+    ],
+  };
+  const send: Send = async (command) => {
+    if (command.type === "plugin.list") return PLUGINS;
+    return command.type === "connection.list" ? CONNECTIONS : noPlugins();
+  };
+
+  /** The full screen on the core's stream of four actions, played to `atMs`. */
+  async function at(atMs: number, minimalView = false) {
+    const events = (await loadFixture("action_cards"))!;
+    const start = events[0].tsMs;
+    let now = start + atMs;
+    const store = new HudStore({ now: () => now });
+    const snapshot = startSnapshot();
+    const display = { ...snapshot.status.settings.display, minimalView };
+    store.reload({ ...snapshot, status: { ...snapshot.status, settings: { ...snapshot.status.settings, language: "fr", display, reducedMotion: true } } });
+    const rest = [...events];
+    const play = (toMs: number) => {
+      now = start + toMs;
+      while (rest.length > 0 && rest[0].tsMs <= now) store.receive(rest.shift()!);
+      flushSync();
+    };
+    play(atMs);
+    const open = async () => {
+      const root = render(Fullscreen, { nav: navigator(), store, send });
+      await settle();
+      return root;
+    };
+    return { play, open, root: await open() };
+  }
+
+  const settle = async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    flushSync();
+  };
+  const words = (root: HTMLElement) => root.querySelector(".action-card")?.textContent.replace(/\s+/g, " ").trim() ?? null;
+  const close = (root: HTMLElement) => find<HTMLButtonElement>(root, ".action-card button");
+
+  function sized(width: number, height: number): void {
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(width);
+    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(height);
+  }
+
+  beforeEach(() => {
+    localStorage.clear();
+    // happy-dom lays nothing out: the card needs a window's size.
+    sized(1280, 800);
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    localStorage.clear();
+  });
+
+  it("follows the core: running, done, then the next action's own end", async () => {
+    const { play, root } = await at(2_000);
+    expect(words(root)).toContain("Rappels En cours Créer le rappel « appeler le garage »");
+    play(6_000);
+    expect(words(root)).toContain("Rappels ✓ Rappel créé : « appeler le garage »");
+    // The next request, then its question.
+    play(8_000);
+    expect(words(root)).toBeNull();
+    play(9_000);
+    expect(words(root)).toBeNull();
+    play(12_000);
+    expect(words(root)).toContain("Documents Office ✕ Modifier budget.docx, refusé");
+    play(17_000);
+    expect(words(root)).toBeNull();
+    play(18_000);
+    expect(words(root)).toContain("Fichiers et écran ✕ Déplacer facture.pdf vers Compta, échec");
+    play(28_000);
+    expect(words(root)).toContain("Google Agenda ✓ Événement créé");
+  });
+
+  it("is in place at once with less motion", async () => {
+    const { root } = await at(905);
+    expect(find(root, ".action-card .card").style.opacity).toBe("1");
+  });
+
+  it("sits on a small window's own core", async () => {
+    sized(960, 600);
+    const { root } = await at(2_000);
+    const card = find(root, ".action-card .card");
+    const place = cardPlace(960, 600, narrowCore(960, 600))!;
+    expect(Number.parseFloat(card.style.top)).toBeCloseTo(place.centreY, 3);
+    expect(card.style.width).toBe("240px");
+  });
+
+  it("stays closed when the screen comes back, until the next action", async () => {
+    const { open, play, root } = await at(6_000);
+    close(root).focus();
+    close(root).click();
+    await settle();
+    expect(words(root)).toBeNull();
+    expect(document.activeElement).toBe(find(root, "h1"));
+    const again = await open();
+    expect(words(again)).toBeNull();
+    play(12_000);
+    expect(words(again)).toContain("refusé");
+  });
+
+  it("keeps the focus on its button when the action ends, and gives it to the heading when it goes", async () => {
+    const { play, root } = await at(2_000);
+    const button = close(root);
+    button.focus();
+    play(6_000);
+    expect(document.activeElement).toBe(button);
+    play(8_000);
+    await settle();
+    expect(document.activeElement).toBe(find(root, "h1"));
+  });
+
+  it("leaves the focus to the question that takes its place", async () => {
+    const { play, root } = await at(6_000);
+    close(root).focus();
+    play(8_500);
+    await settle();
+    expect(document.activeElement?.closest(".approval")).not.toBeNull();
+  });
+
+  it("is hidden in the minimal view", async () => {
+    const { root } = await at(6_000, true);
+    expect(words(root)).toBeNull();
   });
 });
 

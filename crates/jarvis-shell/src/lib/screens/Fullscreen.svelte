@@ -7,7 +7,9 @@
   // keyboard entry and « Arrêter ». The
   // approval card waits at the bottom right, as near the orb.
   // Behind them, the central core and its panels, fed by
-  // the same store in the app as in the demo. The core's notices
+  // the same store in the app as in the demo. Over the core, the large card
+  // of the action Jarvis is doing or has just done, until the next turn or
+  // its « Fermer » (JAR-531). The core's notices
   // pile up at the top right, with their buttons, and a downloaded update's
   // with them; while it waits, the gear leads to « Mises à jour ». Beside the
   // keyboard entry, a button cuts Jarvis's voice and restores it.
@@ -20,6 +22,9 @@
   import Approval from "../approval/Approval.svelte";
   import { send as coreSend, type Send } from "../bridge/send";
   import type { Clock } from "../clock";
+  import { storedClosed } from "../closed";
+  import ActionCard from "../fullscreen/action/ActionCard.svelte";
+  import { actionCard } from "../fullscreen/action/card";
   import Answer from "../fullscreen/answer/Answer.svelte";
   import Composer from "../fullscreen/answer/Composer.svelte";
   import { canAnswer } from "../fullscreen/answer/entry";
@@ -31,6 +36,7 @@
   import {
     NARROW_PANELS,
     PANEL_MIN_TOP,
+    cardPlace,
     chipsFromBottom,
     narrowCore,
     panelMaxHeight,
@@ -68,6 +74,7 @@
   import type { HudStore } from "../stores/hud.svelte";
   import { processorName } from "./journey/machine";
   import { stillMotion } from "../still";
+  import { ownerName } from "../tool-owner";
 
   let {
     nav,
@@ -155,6 +162,12 @@
     if (event.defaultPrevented || !togglesMinimalView(event, system)) return onpttkeydown(event);
     event.preventDefault();
     if (!event.repeat) toggleMinimal();
+  }
+
+  /** Gives the heading the focus that what left held, unless something else took it (the approval card). */
+  async function keepFocus(): Promise<void> {
+    await tick();
+    if (document.activeElement === null || document.activeElement === document.body) focusHeading();
   }
 
   /** The hidden heading, where a screen reader landed. */
@@ -273,14 +286,27 @@
     if (unread) untrack(() => void readConnections());
   });
   const active = $derived(activeFunction(hud?.turn ?? null));
+  // The card closed last stays closed when this screen comes back.
+  const closedCard = storedClosed("jarvis.action.closed");
+  let closedAction = $state(closedCard.read());
+  const action = $derived(actionCard(turn, (id) => ownerName(id, plugins, connections, lang)));
+  const showAction = $derived(action !== null && !minimal && action.key !== closedAction);
+
+  function closeAction(key: string): void {
+    closedAction = key;
+    closedCard.write(key);
+  }
+
   let height = $state(900);
   let width = $state(1440);
   let root: HTMLDivElement | undefined = $state();
-  // A row holding the focus gives it back to the title as it goes: read
-  // before it leaves the page, so a focus elsewhere or nowhere stays there.
+  // A suggestion or the action's card holding the focus gives it back to the
+  // title as it goes: read before it leaves the page, so a focus elsewhere or
+  // nowhere stays there.
   $effect.pre(() => {
-    if (showSuggestions) return;
-    if (root?.querySelector(".suggestions")?.contains(document.activeElement)) void tick().then(focusHeading);
+    const leaving = [showSuggestions ? null : ".suggestions", showAction ? null : ".action-card"];
+    const held = leaving.some((left) => left !== null && root?.querySelector(left)?.contains(document.activeElement));
+    if (held) void keepFocus();
   });
 
   /** The open windows, in the order they opened, each at its top left corner. */
@@ -348,6 +374,7 @@
   const smallCore = $derived(narrow && stageScale(height) < 1 ? narrowCore(width, height) : null);
   const scale = $derived(smallCore === null ? stageScale(height) : 1);
   const offset = $derived(smallCore === null ? stageOffset(height) : 0);
+  const actionPlace = $derived(cardPlace(width, height, smallCore));
   const panelsTop = $derived(smallCore === null ? panelTop(height) : PANEL_MIN_TOP);
   const panelsMaxHeight = $derived(
     smallCore === null ? panelMaxHeight(height) : Math.max(0, height - chipsFromBottom(height) - PANEL_MIN_TOP),
@@ -439,6 +466,18 @@
   <div class="side {side}" aria-busy={loading} hidden={minimal}>
     <FunctionBar {side} {entries} {active} open={windows.map((w) => w.id)} ontoggle={toggle} />
   </div>
+
+  {#if store !== null && action !== null && showAction && actionPlace !== null}
+    <div class="action-card">
+      <ActionCard
+        card={action}
+        place={actionPlace}
+        clock={store.clock}
+        still={reducedMotion}
+        onclose={() => closeAction(action.key)}
+      />
+    </div>
+  {/if}
 
   <div class="bottom">
     {#if store !== null}

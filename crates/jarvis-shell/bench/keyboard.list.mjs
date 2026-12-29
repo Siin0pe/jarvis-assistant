@@ -77,6 +77,13 @@ export default [
   fullscreen("fullscreen-activity", "activity_turn", 3000, []),
   fullscreen("fullscreen-recent-exchanges", "recent_exchanges", 2000, []),
   screen("edges", 1500),
+  {
+    name: "fullscreen-action",
+    demo: "edges",
+    query: { fixture: "action_cards" },
+    t: 6000,
+    flows: [{ name: "fermer la carte de l'action", steps: [{ tab: "Fermer" }, { press: "Enter" }, { gone: ".action-card" }, { focus: "h1 « Jarvis" }] }],
+  },
   screen("notices_fullscreen", 3300),
 
   // The orb and what it shows.

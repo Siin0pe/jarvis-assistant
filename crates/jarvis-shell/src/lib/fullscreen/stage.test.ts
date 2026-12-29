@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { LAYOUT } from "./links";
-import { NARROW_PANELS, PANEL_MIN_TOP, chipsFromBottom, narrowCore, panelMaxHeight, panelTop, stageOffset, stageScale } from "./stage";
+import { LAYOUT, linkPoints } from "./links";
+import { NARROW_PANELS, PANEL_MIN_TOP, cardPlace, chipsFromBottom, narrowCore, panelMaxHeight, panelTop, stageOffset, stageScale } from "./stage";
 
 describe("stageScale", () => {
   it("keeps the mockup's size once the core fits above the chips", () => {
@@ -101,5 +101,56 @@ describe("narrowCore", () => {
 
   it("is not placed before the window has a height", () => {
     expect(narrowCore(960, 0)).toBeNull();
+  });
+});
+
+describe("cardPlace", () => {
+  /** The core as `Fullscreen.svelte` draws it: shrunk alone where the panels are too near to be linked. */
+  const small = (width: number, height: number) =>
+    linkPoints("right", width) === null && stageScale(height) < 1 ? narrowCore(width, height) : null;
+
+  it("keeps the card between the panels, under the bar across the top and above the chips", () => {
+    for (const [width, height] of [
+      [960, 600],
+      [1100, 700],
+      [1152, 640],
+      [1280, 720],
+      [1280, 800],
+      [1440, 900],
+      [1920, 1080],
+    ] as const) {
+      const core = small(width, height);
+      const place = cardPlace(width, height, core)!;
+      const panels =
+        core === null
+          ? width / 2 - (width / 2 - LAYOUT.panelMargin - LAYOUT.panelWidth) * stageScale(height)
+          : NARROW_PANELS.margin + NARROW_PANELS.width;
+      expect(width / 2 - place.width / 2, `${width}×${height}`).toBeGreaterThanOrEqual(panels + 8 - 1e-6);
+      expect(place.centreY - place.maxHeight / 2).toBeGreaterThanOrEqual(72 - 1e-6);
+      expect(place.centreY + place.maxHeight / 2).toBeLessThanOrEqual(height - chipsFromBottom(height) - 8 + 1e-6);
+      // Room for two lines of its name and of its receipt, as measured in the browser.
+      expect(place.maxHeight).toBeGreaterThanOrEqual(216);
+    }
+  });
+
+  it("sits on the core's centre, 480 px wide where the room allows", () => {
+    expect(cardPlace(1920, 1080, null)).toMatchObject({ centreY: 137.5 + LAYOUT.coreSize / 2, width: 480, compact: false });
+    const core = small(960, 600)!;
+    expect(cardPlace(960, 600, core)).toMatchObject({
+      centreY: core.top + (LAYOUT.coreSize / 2) * core.scale,
+      width: 240,
+      compact: true,
+    });
+  });
+
+  it("takes the small layout as soon as one side is short of the large one's room", () => {
+    // 431 px wide but 215 px high, then 346 px high, which holds the large one.
+    expect(cardPlace(1151, 640, small(1151, 640))).toMatchObject({ compact: true });
+    expect(cardPlace(1366, 768, small(1366, 768))).toMatchObject({ compact: false });
+  });
+
+  it("is not placed before the window has a size", () => {
+    expect(cardPlace(960, 0, null)).toBeNull();
+    expect(cardPlace(0, 600, null)).toBeNull();
   });
 });
