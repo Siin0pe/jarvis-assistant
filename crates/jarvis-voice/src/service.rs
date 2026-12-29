@@ -517,7 +517,7 @@ impl VoiceLink for VoiceServiceClient {
 mod tests {
     use jarvis_models::ManifestVoiceModels;
 
-    use super::*;
+    use super::{Arc, Command, Lang, SystemVoice, TurnId, VoiceLink, VoiceServiceClient, control};
     use crate::clock::SystemClock;
 
     /// The listening thread is told the end of a stopped turn twice: at the

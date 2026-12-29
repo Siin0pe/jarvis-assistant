@@ -1,9 +1,12 @@
 use std::collections::HashSet;
 
-use proptest::prelude::*;
+use proptest::prelude::{Just, Strategy, any, prop, prop_assert_eq, prop_oneof, proptest};
 use proptest::sample::select;
 
-use super::*;
+use super::{
+    DirectCommand, HESITATIONS, NO_COMPANIONS, PHRASES, SPLIT_PHRASES, STOP_PHRASES, StepVerb,
+    YES_COMPANIONS, is_spoken_name, step_verb, words,
+};
 
 use DirectCommand::{
     CloseFollowUp, EndSession, Interrupt, MuteVoice, NewConversation, No, Pause, Presence, Repeat,

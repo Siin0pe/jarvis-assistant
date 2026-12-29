@@ -218,7 +218,7 @@ mod tests {
         );
     }
 
-    use super::*;
+    use super::{ChatMessage, ChatRequest, Thinking, Timings, ToolSpec, json, request_body};
 
     fn request(tools: Vec<ToolSpec>) -> ChatRequest {
         ChatRequest {

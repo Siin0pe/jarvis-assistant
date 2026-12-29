@@ -66,7 +66,7 @@ pub(super) fn config_store(file: &Path) -> ConfigStore {
 mod tests {
     use jarvis_protocol::{Appearance, PluginId};
 
-    use super::*;
+    use super::{Config, ConfigStore, CoreSettings, Lang, Theme, preselect_language, shown_theme};
 
     #[test]
     fn a_plugins_theme_is_ignored_and_the_jarvis_colors_kept() {

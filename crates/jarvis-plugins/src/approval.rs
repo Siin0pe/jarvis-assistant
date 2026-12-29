@@ -70,7 +70,7 @@ mod tests {
     use jarvis_protocol::{PluginId, ToolCallId};
     use rmcp::model::InputRequiredResult;
 
-    use super::*;
+    use super::{Decision, ToolCall, Value, answers, json};
 
     fn call(decision: Option<Decision>) -> ToolCall {
         ToolCall {

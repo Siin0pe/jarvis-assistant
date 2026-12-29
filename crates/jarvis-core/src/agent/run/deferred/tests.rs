@@ -1,6 +1,9 @@
 use jarvis_protocol::ToolCallId;
 
-use super::*;
+use super::{
+    CORE_PLUGIN, ChatMessage, Deferred, HashMap, INDEX_LINE, PluginId, TOOLS_LOAD, ToolCall,
+    ToolResult, ToolSpec, estimated_tokens, index_line, json, load_spec, share, tool_tokens,
+};
 
 /// A tool of `owner` whose description takes about `tokens` tokens.
 fn spec(name: &str, tokens: usize) -> ToolSpec {

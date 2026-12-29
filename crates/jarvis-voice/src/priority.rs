@@ -53,7 +53,9 @@ pub(crate) fn raise_voice_thread(priority: &dyn ThreadPriority) {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    #[cfg(target_os = "linux")]
+    use super::VOICE_NICE;
+    use super::{Priority, SystemPriority, ThreadPriority};
 
     /// What a voice thread must obtain on this system, read with the
     /// system's own call rather than through [`SystemPriority`].

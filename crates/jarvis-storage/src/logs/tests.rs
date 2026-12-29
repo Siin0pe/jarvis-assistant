@@ -8,7 +8,7 @@ use serde_json::Value;
 
 use super::filter::filter;
 use super::redact::Redacted;
-use super::*;
+use super::{LOG_FILES_KEPT, LogFiles, log_panics, subscriber};
 use crate::error::StorageError;
 use crate::logs::test_support::lines;
 

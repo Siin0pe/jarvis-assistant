@@ -183,7 +183,7 @@ mod tests {
     use std::sync::mpsc;
     use std::time::{Duration, Instant};
 
-    use super::*;
+    use super::{Arc, Clock, Command, Gate, ListenState, VoiceMode, commands};
     use crate::clock::SteppedClock;
 
     /// A command ends the listening thread's sleep without moving the

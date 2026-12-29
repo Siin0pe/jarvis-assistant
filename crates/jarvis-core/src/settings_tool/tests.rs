@@ -4,7 +4,11 @@ use async_trait::async_trait;
 use jarvis_protocol::{PluginId, ToolCallId, TurnId};
 use serde_json::{Value, json};
 
-use super::*;
+use super::{
+    Appearance, Arc, CORE_PLUGIN, Change, CoreSettings, NewValue, SETTINGS, SETTINGS_GET,
+    SETTINGS_SET, Setting, SettingsControl, SettingsLink, Target, ToolCall, change,
+    is_settings_tool, needs_card, run, specs, with_core,
+};
 
 fn set(arguments: Value) -> ToolCall {
     ToolCall {

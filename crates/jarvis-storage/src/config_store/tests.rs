@@ -1,6 +1,9 @@
 //! The tests of the configuration store.
 
-use super::*;
+use super::{
+    Config, ConfigStore, ModelProfileId, PluginId, PluginStore, ProfileStore, SettingsStore,
+    ShortcutAction, StoreError, Theme,
+};
 use jarvis_protocol::{
     CoreSettings, Lang, ModelProfile, ModelsFolder, ModelsPath, PreviousModelsFolder,
     ProfileOrigin, Shortcuts,

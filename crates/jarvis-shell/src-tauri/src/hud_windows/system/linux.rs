@@ -78,7 +78,7 @@ fn on_wayland(
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{OsStr, on_wayland};
 
     #[test]
     fn only_a_wayland_session_places_the_windows_itself() {

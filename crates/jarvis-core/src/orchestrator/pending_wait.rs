@@ -37,7 +37,7 @@ impl PendingWait {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{CancellationToken, NoticeId, PendingWait};
 
     #[test]
     fn dropping_a_pending_wait_cancels_its_announcement() {

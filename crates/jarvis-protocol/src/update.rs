@@ -227,7 +227,7 @@ pub trait UpdateNotes: Send + Sync {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{UpdateChannel, UpdateState, channel_named};
 
     #[test]
     fn the_compiled_channel_is_read_from_its_name() {

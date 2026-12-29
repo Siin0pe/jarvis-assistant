@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use jarvis_protocol::{Lang, ToolLabel};
-use proptest::prelude::*;
+use proptest::prelude::{Strategy, any, prop, prop_assert, prop_assert_eq, proptest};
 use proptest::sample::select;
 
 use super::{SpeechFilter, ToolNames};

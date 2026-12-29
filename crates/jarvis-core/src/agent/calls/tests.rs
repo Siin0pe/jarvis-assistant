@@ -1,6 +1,12 @@
-use proptest::prelude::*;
+use proptest::prelude::{
+    Just, Strategy, TestCaseError, any, prop, prop_assert, prop_assert_eq, prop_assume, prop_oneof,
+    proptest,
+};
 
-use super::*;
+use super::{
+    CallReader, FAILED, HashMap, PluginId, RequestedToolCall, ToolCallId, ToolContent, ToolOutcome,
+    ToolResult, TurnId, Value, error_result, result_text, text_result,
+};
 
 #[test]
 fn the_model_reads_a_link_as_its_title_and_address() {

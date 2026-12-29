@@ -2,7 +2,10 @@ use jarvis_protocol::connection::sheets;
 use jarvis_protocol::{AlwaysOffer, Decision, PermissionReason};
 use serde_json::json;
 
-use super::*;
+use super::{
+    CONNECTION_OWNER_PREFIX, HashMap, Lang, PlannedCall, ToolCall, ToolCallId, Value, invalid_call,
+    parse, word,
+};
 use crate::permissions::test_support;
 
 fn call(tool: &str, arguments: Value) -> ToolCall {

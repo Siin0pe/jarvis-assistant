@@ -60,7 +60,7 @@ pub(crate) fn read_within(root: &Path, dir: &Path) -> Result<Vec<SkillDoc>> {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{SkillDoc, StorageError, fs, read};
 
     #[test]
     fn reads_the_markdown_files_sorted_by_name() {

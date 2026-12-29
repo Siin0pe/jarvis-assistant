@@ -55,7 +55,7 @@ pub const fn int8_kernels_usable(build_has_avx2: bool, cpu: CpuFeatures) -> bool
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{CpuFeatures, int8_kernels_usable};
 
     /// Features given by hand, never read here: the rule must not depend on
     /// the machine running the tests (AGENTS.md).

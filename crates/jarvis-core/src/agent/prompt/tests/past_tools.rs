@@ -4,7 +4,10 @@ use jarvis_protocol::{PluginId, RequestedToolCall, ToolCall, ToolCallId, ToolOut
 use serde_json::{Value, json};
 
 use super::super::past_turn::{MAX_ARGUMENTS, RAN};
-use super::*;
+use super::{
+    Arc, BTreeMap, ChatMessage, HashMap, ReplayedNames, Turn, UserInput, assistant, context,
+    past_turn, text_part, user,
+};
 
 const REQUEST: &str = "Rappelle-moi demain à 9 heures d'appeler le garage";
 const ANSWER: &str = "Le rappel est bien programmé.";

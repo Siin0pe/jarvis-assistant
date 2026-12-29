@@ -86,7 +86,7 @@ impl OneLine {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{Lang, clean_text};
 
     #[test]
     fn tags_are_removed_and_give_the_language() {

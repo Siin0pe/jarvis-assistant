@@ -183,7 +183,7 @@ fn running() -> Result<String, SystemError> {
 mod tests {
     use jarvis_desktop::{AppName, Place};
 
-    use super::*;
+    use super::{PROGRAMS_MAX, Window, gib, machine, programs, running, told_windows};
 
     #[test]
     fn a_size_is_given_in_gigabytes_to_one_decimal() {

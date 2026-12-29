@@ -198,7 +198,7 @@ fn ring_capacity(buffer: Duration, sample_rate: u32) -> usize {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{Duration, ring_capacity};
 
     #[test]
     fn the_ring_holds_the_buffer_at_the_native_rate() {

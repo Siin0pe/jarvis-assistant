@@ -43,7 +43,7 @@ pub(super) fn is_whole_order(text: &str, lang: Lang) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{ENGLISH, FRENCH, FRENCH_NO_ORDER, Lang, is_unfinished, is_whole_order};
 
     #[test]
     fn a_text_that_ends_on_a_hesitation_or_an_open_word_is_unfinished() {

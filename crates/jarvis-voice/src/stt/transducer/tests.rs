@@ -1,7 +1,10 @@
 use std::time::Duration;
 
 use super::fake::CountingPriority;
-use super::*;
+use super::{
+    STT_MODEL_ID, StreamingTransducer, SttError, TransducerFiles, TransducerSettings,
+    recognizer_config,
+};
 
 fn settings() -> TransducerSettings {
     TransducerSettings {

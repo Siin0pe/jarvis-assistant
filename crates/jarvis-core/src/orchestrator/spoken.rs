@@ -112,7 +112,7 @@ fn same_stem(said: &str, heard: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{Duration, RINGS_FOR, Spoken, SpokenAt, Timestamp, words};
 
     /// The words alone count here, not when they were said.
     const NEVER_MIND: SpokenAt = SpokenAt {

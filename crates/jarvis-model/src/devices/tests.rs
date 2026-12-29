@@ -1,6 +1,8 @@
 //! The listing of llama-server b13551, read and chosen from.
 
-use super::*;
+use super::{
+    Device, DeviceId, DeviceListing, DeviceMemory, Devices, GpuBackend, GraphicsChoice, Mib,
+};
 
 /// What `ggml_vk_print_gpu_info` writes for a device, at `--verbose`.
 fn vulkan_log(index: u32, name: &str, uma: u8) -> String {

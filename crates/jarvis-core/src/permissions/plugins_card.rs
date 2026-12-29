@@ -37,7 +37,7 @@ mod tests {
     use jarvis_protocol::{CORE_PLUGIN, Lang, PluginId, ToolCall, ToolCallId};
     use serde_json::json;
 
-    use super::*;
+    use super::{AlwaysOffer, Decision, PermissionReason, PlanFacts, PlannedCall, ask_to_turn_on};
 
     fn planned(id: &str, plugin: &str, tool: &str) -> PlannedCall {
         let call = ToolCall {

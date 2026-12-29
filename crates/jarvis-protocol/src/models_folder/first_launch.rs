@@ -148,7 +148,7 @@ pub trait ModelsLocation: Send + Sync {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{MissingModels, ModelProfileId, ModelsFolderPlace, RecognitionModel, WantedModels};
 
     fn wanted(profile: &str, recognition: RecognitionModel) -> WantedModels {
         WantedModels {

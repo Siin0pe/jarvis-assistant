@@ -4,7 +4,12 @@ use jarvis_protocol::{
 };
 use parking_lot::Mutex;
 
-use super::*;
+use super::{
+    Arc, CONNECTIONS_ADD, CONNECTIONS_FIND, CORE_PLUGIN, CancellationToken, CatalogueId,
+    ConnectionControl, ConnectionFinder, ConnectionLink, Decision, KnownConnection, Lang,
+    LinkableAccount, Linking, Proposed, ToolCall, Value, async_trait, check, is_add, is_find, json,
+    run_find, start, watch,
+};
 
 fn call(arguments: Value) -> ToolCall {
     ToolCall {

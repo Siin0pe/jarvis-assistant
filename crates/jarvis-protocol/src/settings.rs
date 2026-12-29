@@ -255,7 +255,7 @@ pub struct AudioDevice {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{CoreSettings, MAX_DELAY_MS, QuietHours, SettingsError};
 
     #[test]
     fn the_defaults_pass() {

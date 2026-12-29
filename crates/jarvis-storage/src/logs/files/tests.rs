@@ -1,6 +1,8 @@
 use serde_json::Value;
 
-use super::*;
+#[cfg(windows)]
+use super::LOG_FILE;
+use super::{LogFiles, StorageError, fs, open};
 use crate::logs::test_support::lines;
 
 /// A program that keeps a rotated file open for a moment, as an

@@ -47,7 +47,7 @@ const NO_X_SERVER: &str = "no X server (DISPLAY is not set)";
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{NO_X_SERVER, OsStr, WAYLAND, reason};
 
     fn os(value: &str) -> &OsStr {
         OsStr::new(value)

@@ -140,7 +140,7 @@ impl Retranscriber for SecondPass {
 mod tests {
     use jarvis_protocol::ModelPart;
 
-    use super::*;
+    use super::{Kind, RecognitionModel, SECOND_PASS_THREADS, SttError, config};
 
     #[test]
     fn the_light_model_has_no_second_pass_and_the_others_name_their_files() {

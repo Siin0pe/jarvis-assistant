@@ -28,7 +28,7 @@ pub fn set_volume(level: u32) -> Result<String, SystemError> {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{SystemError, set_volume};
 
     #[test]
     fn a_level_over_100_is_refused_before_the_system_is_asked() {

@@ -1,7 +1,11 @@
 //! A folder deleted with its content (ADR-0130): off until the user turns it
 //! on, then asked each time, and said for what it is.
 
-use super::*;
+use super::{
+    AlwaysOffer, Assessed, Decision, FolderKey, Folders, Lang, Path, Paths, PermissionReason,
+    Rules, ToolPolicy, ToolRules, assess, delete, delete_policy, every_permission, json, planned,
+    settings, whole,
+};
 
 /// [`assess`] of the deletion of `path`, the user's switch at `on`.
 fn deletion(path: &str, on: bool, rules: &Rules) -> Assessed {

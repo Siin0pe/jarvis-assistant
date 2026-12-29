@@ -47,7 +47,7 @@ pub(crate) fn initialization(err: &ClientInitializeError) -> String {
 mod tests {
     use rmcp::model::ErrorData;
 
-    use super::*;
+    use super::{ClientInitializeError, ServiceError, for_the_model, initialization, request};
 
     #[test]
     fn names_the_code_never_the_message() {

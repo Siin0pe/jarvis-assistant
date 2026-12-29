@@ -19,7 +19,7 @@ pub enum JarvisFolder {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::JarvisFolder;
 
     #[test]
     fn a_folder_is_named_never_given_as_a_path() -> serde_json::Result<()> {

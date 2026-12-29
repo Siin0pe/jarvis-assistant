@@ -274,7 +274,10 @@ mod tests {
     };
 
     use super::super::SETTINGS;
-    use super::*;
+    use super::{
+        APPEARANCE, CONTEXT_SIZE, Closed, DISPLAY_MODES, FUNCTION_BAR, GRAPHICS, LANGUAGE, Lang,
+        RECOGNITION_MODEL, SCREEN_READING, UPDATE_CHANNEL, ValueKind,
+    };
 
     fn wires<T: serde::Serialize>(all: &[T]) -> Vec<String> {
         all.iter()

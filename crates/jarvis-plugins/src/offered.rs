@@ -206,7 +206,7 @@ fn schema(parameters: &[(&str, &str)]) -> Map<String, Value> {
 mod tests {
     use serde_json::json;
 
-    use super::*;
+    use super::{Kept, Map, Offered, Reworded, Tool, Translated, Value};
 
     fn translate_stub(arguments: &Value) -> Result<Map<String, Value>, String> {
         let text = arguments

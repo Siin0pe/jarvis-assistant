@@ -439,7 +439,7 @@ fn writable_by_the_gate(tool: &ToolPolicy, pointer: &String) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{DuplicateKind, ManifestError, PluginManifest, SUGGESTION_MAX_CHARS};
 
     const BASE: &str = "[plugin]\nid = \"jarvis.x\"\nname = \"X\"\ndescription = \"D\"\nversion = \"0.1.0\"\napi = \"1\"\n";
 

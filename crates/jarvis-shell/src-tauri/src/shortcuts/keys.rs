@@ -49,7 +49,7 @@ fn types_a_character(key: Code) -> bool {
 mod tests {
     use jarvis_protocol::{PluginManifest, ShortcutAction, Shortcuts};
 
-    use super::*;
+    use super::{Code, Keys, Modifiers, parse};
 
     #[test]
     fn the_default_keys_are_the_spec_keys() {

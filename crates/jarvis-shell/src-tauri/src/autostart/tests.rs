@@ -1,6 +1,9 @@
 use jarvis_protocol::mock::MockSettingsStore;
 
-use super::*;
+use super::{
+    Arc, Autostart, AutostartService, Command, CommandError, CommandOutcome, Handler, LoginItem,
+    Mutex, OsString, rejected, started_hidden,
+};
 
 /// The system's entries in memory, which can be broken.
 #[derive(Default)]

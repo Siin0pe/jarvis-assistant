@@ -175,11 +175,14 @@ pub(crate) fn view(call: &ToolCall) -> Result<HudView, serde_json::Error> {
 #[cfg(test)]
 mod tests {
     use jarvis_protocol::{PluginId, ToolCallId};
-    use proptest::prelude::*;
+    use proptest::prelude::{Just, Strategy, any, prop, prop_assert_eq, prop_oneof, proptest};
     use proptest::sample::select;
     use serde_json::{Map, Value};
 
-    use super::*;
+    use super::{
+        CORE_PLUGIN, DisplayMode, HudView, MODEL_PAGE, PAGES, ToolCall, UI_SHOW, is_ui_show, json,
+        result, spec, view,
+    };
 
     fn call(arguments: Value) -> ToolCall {
         ToolCall {

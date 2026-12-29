@@ -66,7 +66,7 @@ impl CaptureError {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{CaptureError, VoiceHealth};
 
     #[test]
     fn a_missing_microphone_is_no_device_and_a_failure_is_failed() {

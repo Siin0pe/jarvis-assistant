@@ -250,7 +250,11 @@ pub(crate) fn text(path: &Path) -> Result<String, FilesError> {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    #[cfg(unix)]
+    use super::free;
+    use super::{
+        FilesError, TEXT_MAX_BYTES, absolute, found, fs, name, text, verify_same_regular_file,
+    };
 
     #[test]
     fn a_name_is_never_a_path() {

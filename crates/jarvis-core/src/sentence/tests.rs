@@ -1,7 +1,7 @@
-use proptest::prelude::*;
+use proptest::prelude::{Strategy, any, prop, prop_assert, prop_assert_eq, prop_oneof, proptest};
 use proptest::sample::select;
 
-use super::*;
+use super::SentenceSplitter;
 
 /// All the sentences of `text`, fed at once.
 fn split(text: &str) -> Vec<String> {

@@ -216,7 +216,7 @@ fn cancel(aec: &mut AudioProcessing, far: &[f32], mic: &[f32], out: &mut [f32]) 
 #[cfg(test)]
 #[expect(clippy::cast_precision_loss, reason = "test signals: small counts")]
 mod tests {
-    use super::*;
+    use super::{AEC3_LATENCY, BLOCK_SAMPLES, CancellerSettings, Duration, EchoCanceller, cancel};
     use crate::EchoReference;
 
     fn canceller(tail: Duration) -> (crate::EchoReference, EchoCanceller) {

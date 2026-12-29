@@ -139,7 +139,7 @@ impl StopReporter {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{Arc, CaptureError, Ordering, SampleSink, SinkState};
 
     fn sink(capacity: usize, channels: u16) -> (SampleSink, rtrb::Consumer<f32>, Arc<SinkState>) {
         let (producer, consumer) = rtrb::RingBuffer::new(capacity);

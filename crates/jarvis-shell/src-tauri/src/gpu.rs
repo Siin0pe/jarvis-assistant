@@ -67,7 +67,7 @@ mod tests {
     use std::fs;
     use std::path::Path;
 
-    use super::*;
+    use super::{Arc, LlamaServerManager, SystemGpu, system};
     use jarvis_model::LlamaServerConfig;
     use jarvis_protocol::{GpuProbe, GpuSample};
     use tempfile::tempdir;

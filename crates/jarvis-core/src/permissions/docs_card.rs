@@ -82,7 +82,7 @@ mod tests {
     use jarvis_protocol::{AlwaysOffer, CONNECTION_OWNER_PREFIX, Decision, PermissionReason};
     use serde_json::{Value, json};
 
-    use super::*;
+    use super::{HashMap, Lang, PlannedCall, ToolCall, ToolCallId, docs, invalid_call, word};
     use crate::permissions::test_support;
 
     fn call(tool: &str, arguments: Value) -> ToolCall {

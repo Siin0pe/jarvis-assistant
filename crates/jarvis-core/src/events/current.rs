@@ -148,7 +148,7 @@ mod tests {
         InstallPhase, ModelInstall, NoticeLevel, ShortcutAction, ShortcutState, VoiceHealth,
     };
 
-    use super::*;
+    use super::{Current, Event, NOTICES_KEPT, Notice, NoticeId, ShortcutStatus, Theme};
 
     fn notice(id: &str) -> Notice {
         Notice {

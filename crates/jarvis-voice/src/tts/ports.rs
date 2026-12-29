@@ -153,7 +153,7 @@ impl<O: AudioOutput + ?Sized> AudioOutput for Box<O> {
 mod tests {
     use std::sync::atomic::Ordering;
 
-    use super::*;
+    use super::{AudioOutput, CancellationToken, Lang, OutputError, Speech, TtsEngine, TtsError};
 
     /// An engine that only knows the whole sentence: its `synthesize_parts`
     /// is the trait's default.

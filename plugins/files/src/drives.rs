@@ -50,7 +50,7 @@ fn gib(bytes: u64) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::listed;
 
     #[test]
     fn every_drive_says_its_path_kind_and_space() {

@@ -165,7 +165,10 @@ fn installed_recognition(models: &dyn VoiceModels, chosen: RecognitionModel) -> 
 mod tests {
     use jarvis_models::{Manifest, ManifestVoiceModels};
 
-    use super::*;
+    use super::{
+        Arc, BTreeMap, Lang, RecognitionModel, SystemVoice, VoiceModels, VoiceParts,
+        VoiceStartError, installed_recognition,
+    };
 
     fn bundled_voice(dir: &std::path::Path) -> SystemVoice {
         SystemVoice::new(dir, Arc::new(ManifestVoiceModels::bundled(dir)))

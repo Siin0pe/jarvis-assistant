@@ -191,7 +191,10 @@ fn close_with(
 mod tests {
     use jarvis_desktop::AppName;
 
-    use super::*;
+    use super::{
+        CloseOutcome, DesktopError, Place, SystemError, Window, WindowPlace, close_with,
+        minimize_all_with, place_with,
+    };
 
     const SECRET_TITLE: &str = "SECRET_MAIL_TITLE_987";
     const SECRET_APP: &str = "SECRET_APP_NAME_654";

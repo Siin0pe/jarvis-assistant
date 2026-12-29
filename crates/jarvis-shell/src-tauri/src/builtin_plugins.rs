@@ -198,7 +198,10 @@ fn program(folder: &Path, bin: &str) -> Option<String> {
 mod tests {
     use std::fs;
 
-    use super::*;
+    use super::{
+        Arc, BTreeMap, Loaded, Path, PathBuf, PluginId, PluginSources, StdioLauncher, load,
+        manifests_folder,
+    };
 
     /// A plugins' folder with one plugin per `(id, bin, defaultEnabled)`, and
     /// a programs' folder holding `jarvis-here`.

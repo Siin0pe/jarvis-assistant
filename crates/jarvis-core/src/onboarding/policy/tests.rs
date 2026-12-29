@@ -1,4 +1,10 @@
-use super::*;
+use super::{
+    Bytes, CatalogueModel, CatalogueTier, ContextSize, Facts, GraphicsCard, Hardware, JourneyStart,
+    MINIMUM_DRIVER_MAJOR, Mib, ModelProfileId, OnboardingProgress, OnboardingStep,
+    RecognitionModel, below_smallest_tier, brought_model_max_mib, context_size, downloads_allowed,
+    driver_too_old, fits, folder_may_change, initial, language_model_wanted, machine, may_finish,
+    may_leave, proposals, propose_profile, recommended_recognition,
+};
 
 const READY: Facts = Facts {
     profile_chosen: true,

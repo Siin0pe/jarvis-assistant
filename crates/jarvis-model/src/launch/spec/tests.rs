@@ -1,7 +1,7 @@
 //! Tests of `LaunchSpec`: the files of a profile, by name or by
 //! `models.lock` id, and the arguments.
 
-use super::*;
+use super::{LaunchSpec, ModelProfile, Path, ProfileError};
 use jarvis_protocol::{
     ModelProfileId, PROJECTOR_PLACE, ProfileOrigin, ProjectorPlace, ScreenReading,
 };

@@ -340,7 +340,9 @@ impl SttEngine for ScriptedStt {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{
+        Duration, Lang, SAMPLE_RATE, ScriptedStt, ScriptedUtterance, SttEngine, Transcript,
+    };
 
     const MS: usize = SAMPLE_RATE as usize / 1_000;
 

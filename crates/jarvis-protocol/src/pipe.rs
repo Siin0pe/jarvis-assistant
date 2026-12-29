@@ -83,7 +83,7 @@ pub fn check_version(peer: Hello) -> Result<(), CommandError> {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{CommandError, Hello, PROTOCOL_VERSION, check_version};
 
     #[test]
     fn a_hello_announces_this_builds_version() {

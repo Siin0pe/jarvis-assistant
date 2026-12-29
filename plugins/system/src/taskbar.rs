@@ -153,7 +153,10 @@ mod tests {
 
     use jarvis_protocol::{PermissionRequest, PlanId, ToolPlan};
 
-    use super::*;
+    use super::{
+        App, AppName, LISTED_MAX, Place, TITLE_MAX, Window, listed, one_line, parse_window_id,
+        window_of,
+    };
 
     fn window(app: &str, title: &str) -> Window {
         Window {

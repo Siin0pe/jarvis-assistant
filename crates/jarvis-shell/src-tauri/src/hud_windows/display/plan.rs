@@ -225,7 +225,10 @@ fn zoom(resolution: Option<PixelSize>, screen: &Screen, covered: PhysicalSize<u3
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{
+        Area, DisplayMode, DisplaySettings, LogicalSize, PhysicalPosition, PhysicalSize, PixelSize,
+        Plan, Screen, Step,
+    };
 
     const DEFAULT: LogicalSize<f64> = LogicalSize::new(1280.0, 800.0);
 

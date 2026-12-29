@@ -97,7 +97,7 @@ mod tests {
 
     use std::fs;
 
-    use super::*;
+    use super::{BUSY_PERCENT, GpuSample, Path, VRAM_TOTAL, VRAM_USED, sample};
     use tempfile::tempdir;
 
     /// Writes `name`'s content under `drm/card0/device/`.
