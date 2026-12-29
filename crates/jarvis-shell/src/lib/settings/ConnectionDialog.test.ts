@@ -244,7 +244,7 @@ describe("the window that adds a connection", () => {
     const { dialog, sent } = await open({
       "connection.catalogue": { status: "rejected", error: { code: "unavailable", command: "connection.catalogue" } },
     });
-    expect(options(dialog())).toEqual([]);
+    expect(options(dialog())).toEqual(["Playwright", "Git"]);
     await enter(dialog(), NOTES);
     expect(sent.at(-1)).toEqual({ type: "connection.inspect", url: NOTES });
     expect(hasButton(dialog(), "Se connecter")).toBe(true);
@@ -378,7 +378,7 @@ describe("the window that adds a connection", () => {
     await settle();
     expect(readings(sent)).toEqual([]);
     if (way === "Escape") expect(root.querySelector("dialog")).toBeNull();
-    else expect(options(dialog())).toHaveLength(2);
+    else expect(options(dialog())).toHaveLength(4);
   });
 
   it("keeps waiting on the first search cancel across repeated edits before searching again", async () => {
@@ -475,7 +475,7 @@ describe("the window that adds a connection", () => {
     answer(METADATA);
     await settle();
     expect(hasButton(dialog(), "Se connecter")).toBe(false);
-    expect(options(dialog())).toHaveLength(2);
+    expect(options(dialog())).toHaveLength(4);
   });
 
   it("stops at a server Jarvis cannot register with, nothing added", async () => {
@@ -545,7 +545,7 @@ describe("the window that adds a connection", () => {
     expect(hasButton(dialog(), "Réessayer")).toBe(false);
     button(dialog(), "Choisir un autre service").click();
     await settle();
-    expect(options(dialog())).toHaveLength(2);
+    expect(options(dialog())).toHaveLength(4);
   });
 
   it("opens the page again with no failure in between", async () => {
