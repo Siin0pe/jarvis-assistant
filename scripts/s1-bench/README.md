@@ -45,6 +45,11 @@ llama-server.
   - `DUMP=<file>` writes every first answer with no tool call, one JSON line
     each, so the core's own claim rules (`claims.rs`) can judge them; this
     file reads its action phrases from the core, its other lists are copies.
+  - `RELAUNCH=1` asks `relaunch.jsonl`, requests that take up an earlier one,
+    as the core sends them; `NO_AGAIN=1` sends them without the note of
+    `asked_again.rs` and keeps the earlier turn of the same words.
+  - `REFUSED=1` runs `refused.jsonl`, requests of two actions whose account
+    card is refused, and counts the calls made after the refusal (JAR-654).
   - `DESC=desc.json` overrides tool descriptions (`desc.json` holds none
     for `settings.set`: the core's is used); `QUIZ_HINT=1` gives the
     quiz start's real result; `THINKING=1` turns thinking on.
@@ -59,8 +64,9 @@ llama-server.
 - `holdout.jsonl`: invented phrases the claim rules were not written from
   (JAR-517), to measure what `claims.rs` misses and flags wrongly. A phrase
   that serves to write a rule leaves this file and joins `BENCH`, and another
-  takes its place when its family would fall under ten. **Not
-  measured yet.** The measure, against a running llama-server:
+  takes its place when its family would fall under ten. Its rates
+  are in `docs/research/core-and-model.md` (JAR-618). The measure, against a
+  running llama-server:
   1. `HOLDOUT=scripts/s1-bench/holdout.jsonl DUMP=answers.jsonl node
      scripts/s1-bench/tools-bench.mjs <base-url> 3`, without `GUARD`: the
      first answer is judged. Start from no `answers.jsonl`: `DUMP` appends.

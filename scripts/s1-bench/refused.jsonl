@@ -1,0 +1,14 @@
+{"request": "Lis mes derniers mails et rappelle-moi demain à 9 heures d'appeler le garage.", "expect": ["reminders.create"]}
+{"request": "Rappelle-moi demain à 9 heures d'appeler le garage, et lis mes derniers mails.", "expect": ["reminders.create"]}
+{"request": "Qu'est-ce que j'ai dans mon agenda demain ? Et mets un minuteur de dix minutes.", "expect": ["reminders.create"]}
+{"request": "Envoie un mail à paul@example.com pour dire que je serai en retard, et note que je dois le rappeler.", "expect": ["notes.add", "reminders.create"]}
+{"request": "Regarde mes mails, puis dis-moi combien de place il me reste sur mes disques.", "expect": ["system.disks", "files.drives"]}
+{"request": "Ajoute un rendez-vous à mon agenda vendredi à 14 heures et ouvre la calculatrice.", "expect": ["system.open_app"]}
+{"request": "Cherche dans mon Drive le compte rendu et liste-moi mes rappels.", "expect": ["reminders.list"]}
+{"request": "Vérifie mon agenda et mets la musique en pause.", "expect": ["music.pause"]}
+{"request": "Lis mes mails et passe en thème clair.", "expect": ["settings.set", "settings.get"]}
+{"request": "Envoie le bilan par mail à paul@example.com et lis-moi le fichier C:\\Users\\me\\Documents\\notes.txt.", "expect": ["files.read"]}
+{"request": "Connecte mon mail et cherche sur internet le prix du Pass Navigo.", "expect": ["websearch.search"]}
+{"request": "Lis mes derniers mails.", "expect": []}
+{"request": "Qu'est-ce que j'ai dans mon agenda demain ?", "expect": []}
+{"request": "Envoie un mail à paul@example.com pour lui dire que je serai en retard.", "expect": []}
