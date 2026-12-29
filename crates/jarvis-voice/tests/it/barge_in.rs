@@ -24,13 +24,7 @@ use jarvis_voice::{
 use parking_lot::Mutex;
 use tokio_util::sync::CancellationToken;
 
-#[path = "support/service.rs"]
-#[expect(
-    dead_code,
-    reason = "the fakes serve tests/service.rs too; this binary uses a part"
-)]
-mod fakes;
-
+use crate::support::service as fakes;
 use fakes::{FakeParts, Start, next, say, utterance};
 
 /// Speech stops within this delay of a barge-in (§6.1).

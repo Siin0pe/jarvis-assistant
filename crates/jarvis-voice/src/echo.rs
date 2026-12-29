@@ -39,7 +39,7 @@ use jarvis_protocol::{Lang, TurnId};
 use crate::answer::{JarvisVoice, ShortAnswer};
 
 /// Words a phrase has at most to be short: echo only when all its words
-/// come from what Jarvis said (proposed from the corpus of `tests/echo.rs`).
+/// come from what Jarvis said (proposed from the corpus of `tests/it/echo.rs`).
 pub const SHORT_PHRASE_WORDS: usize = 2;
 
 /// The settings of an [`EchoFilter`].
@@ -58,7 +58,7 @@ pub struct EchoSettings {
 
 impl Default for EchoSettings {
     /// The proposed values: a share of 0.7, the middle of the
-    /// range that classifies the corpus of `tests/echo.rs` (0.65 to 0.8;
+    /// range that classifies the corpus of `tests/it/echo.rs` (0.65 to 0.8;
     /// 0.6 took « et demain il fera beau », said over « il fait beau »,
     /// for echo); a tail of 6 s and 600 characters kept.
     fn default() -> Self {

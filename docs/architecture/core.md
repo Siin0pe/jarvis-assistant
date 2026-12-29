@@ -264,7 +264,7 @@ Its helpers sit in `assembly/config.rs` (the system time zone and the starting t
    In the HUD, `TauriSource` (`src/lib/bridge/feed.ts`) feeds the store and the `CoreClock`, aligned on the core's `tsMs`; the main window's full screen draws the central core and its panels from that store, as the demo does (built).
    A typed « oui » or « non » is sent as any request: while a turn runs, the core answers its open card with it instead of starting a turn (`Orchestrator::try_handle`), as `turn.submit` promises;
    one that answers nothing (no card open, or a « oui » the card takes on screen only, ADR-0106) is refused with `invalid_argument` and its reason in the user's language, and the turn goes on, where a new turn would cut it.
-   `tests/journey.rs` runs the whole journey on the assembled Jarvis with a fake llama-server.
+   `tests/it/journey.rs` runs the whole journey on the assembled Jarvis with a fake llama-server.
 6. When Jarvis quits (« Quitter Jarvis » in its icon's menu, or the main window closed with no icon there), the model server stops, then the last log lines are written.
 
 Every tool call goes through the permission gate (`PermissionGate`, see Permissions).

@@ -4,24 +4,12 @@
 //! just opened hears its transcript however late it comes. The push-to-talk
 //! key closes it: the voice says so once all it heard was sent.
 
-#![expect(
-    clippy::unwrap_used,
-    clippy::expect_used,
-    reason = "test support code outside #[test] functions"
-)]
-
 use std::sync::Arc;
 
 use jarvis_protocol::{CoreSettings, ListenState, VoiceEvent, VoiceLink, VoiceMode};
 use jarvis_voice::VoiceServiceClient;
 
-#[path = "support/service.rs"]
-#[expect(
-    dead_code,
-    reason = "the fakes serve tests/service.rs too; this binary uses a part"
-)]
-mod fakes;
-
+use crate::support::service as fakes;
 use fakes::{FakeParts, Start, next, say, utterance};
 
 #[tokio::test]

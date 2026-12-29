@@ -2,12 +2,6 @@
 //! microphone step draws it from the moment a microphone is chosen, while
 //! the listening models still download. On fake parts.
 
-#![expect(
-    clippy::unwrap_used,
-    clippy::expect_used,
-    reason = "test support code outside #[test] functions"
-)]
-
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
@@ -17,13 +11,7 @@ use jarvis_voice::{SampleSink, VoiceServiceClient};
 use parking_lot::Mutex;
 use tokio::sync::watch;
 
-#[path = "support/service.rs"]
-#[expect(
-    dead_code,
-    reason = "the fakes serve tests/service.rs too; this binary uses a part"
-)]
-mod fakes;
-
+use crate::support::service as fakes;
 use fakes::{FakeParts, PATIENCE, Start, next, tone};
 
 /// Says a tone into the microphone, 32 ms at a time, until the level the
