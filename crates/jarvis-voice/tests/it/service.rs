@@ -5,11 +5,7 @@
 //! recognizer and the core; a voice over Jarvis cuts him, his own echo does
 //! not; the wake word wakes him at rest.
 
-#![expect(
-    clippy::unwrap_used,
-    clippy::expect_used,
-    reason = "test support code outside #[test] functions"
-)]
+#![expect(clippy::unwrap_used, reason = "test support code outside #[test] functions")]
 
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
@@ -21,9 +17,7 @@ use jarvis_protocol::{
 };
 use jarvis_voice::VoiceServiceClient;
 
-#[path = "support/service.rs"]
-mod fakes;
-
+use crate::support::service as fakes;
 use fakes::{FakeParts, Start, failed, microphone, next, say, utterance};
 
 #[tokio::test]

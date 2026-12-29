@@ -1,24 +1,12 @@
 //! What the voice is given to synthesize: the sentence read out, its
 //! numbers and Roman numerals in words. On fake parts.
 
-#![expect(
-    clippy::unwrap_used,
-    clippy::expect_used,
-    reason = "test support code outside #[test] functions"
-)]
-
 use std::sync::Arc;
 
 use jarvis_protocol::{CoreSettings, Lang, TurnId, VoiceEvent, VoiceHealth, VoiceLink};
 use jarvis_voice::VoiceServiceClient;
 
-#[path = "support/service.rs"]
-#[expect(
-    dead_code,
-    reason = "the fakes serve tests/service.rs too; this binary uses a part"
-)]
-mod fakes;
-
+use crate::support::service as fakes;
 use fakes::{FakeParts, Start, next};
 
 /// The voice reads numbers and Roman numerals in words: a voice that reads

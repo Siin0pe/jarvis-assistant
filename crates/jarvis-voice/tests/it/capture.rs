@@ -13,9 +13,7 @@ use std::f64::consts::PI;
 use std::sync::Arc;
 use std::time::Duration;
 
-#[path = "support/audio.rs"]
-mod audio;
-
+use crate::support::audio;
 use audio::rms;
 use jarvis_protocol::{AudioDevice, VoiceHealth};
 use jarvis_voice::{
