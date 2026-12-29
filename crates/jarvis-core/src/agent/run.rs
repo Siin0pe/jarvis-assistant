@@ -3,7 +3,7 @@
 
 use jarvis_protocol::{
     ChatMessage, ChatRequest, EngineEvent, FinishReason, Lang, MailUse, RequestedToolCall,
-    Thinking, TokenUsage, ToolCall, ToolContent, TurnContext, TurnStatus,
+    Thinking, TokenUsage, ToolCall, ToolCallId, ToolContent, TurnContext, TurnStatus,
 };
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
@@ -121,7 +121,7 @@ fn retry_malformed(
     retried: &mut bool,
     request: &mut ChatRequest,
     model_ids: Vec<String>,
-    read: Vec<Result<ToolCall, String>>,
+    read: Vec<Result<tool_ids::CheckedCall, String>>,
 ) -> Result<(), Stop> {
     if std::mem::replace(retried, true) {
         return Err(malformed_twice(&read));
@@ -131,7 +131,7 @@ fn retry_malformed(
 }
 
 /// The turn's failure when the model's tool calls are malformed again.
-fn malformed_twice(read: &[Result<ToolCall, String>]) -> Stop {
+fn malformed_twice(read: &[Result<tool_ids::CheckedCall, String>]) -> Stop {
     let problems: Vec<&str> = read
         .iter()
         .filter_map(|call| call.as_ref().err().map(String::as_str))
@@ -156,6 +156,7 @@ async fn turn(
         budget,
         mut with_tools,
         mut history_turns,
+        earlier_names,
         mut request,
         mut retry,
         mut reading,
@@ -166,6 +167,7 @@ async fn turn(
     let mut reader = CallReader::new(owners, &context.turn.id);
     let (messages, files) = (&mut request.messages, reading.within(with_tools));
     let opening = &mut open(parts, context, &mut reader, messages, files, cancel, events).await?;
+    opening.seen.names.set_earlier(earlier_names);
     retry.after_opening(opening.end);
     let (mut repeats, mut written) = (Repeats::default(), Written::default());
     for _ in 0..MAX_STEPS {
@@ -211,11 +213,12 @@ async fn turn(
         written.push_calls(text, said, requested, &mut request.messages);
 
         if read.iter().all(Result::is_ok) {
-            let calls = paired(model_ids, read);
+            let (calls, earlier_ids) = paired(model_ids, read);
             deferred.set_room(budget.tools_share(), &request.tools);
             let messages = &request.messages;
             let aside = set_aside(parts, context, &deferred, calls, messages, &reader, opening);
-            let within = Within::new(&context.turn, &deferred, reading.within(with_tools));
+            let files = reading.within(with_tools);
+            let within = Within::new(&context.turn, &deferred, files, &earlier_ids);
             let (messages, seen) = (&mut request.messages, &mut opening.seen);
             // Before the images of the calls that run, which a message of the
             // user's holds: every call is answered first.
@@ -230,15 +233,9 @@ async fn turn(
                 let ended = finish_no_calls(next, &retry, lang, cancel, events).await;
                 return ended.map(drop);
             }
-            if outcome.tools_joined || aside.already_linked {
-                let refreshed =
-                    refresh_tools(parts, context, budget, &mut deferred, &mut request, cancel)
-                        .await?;
-                reader.set_owners(refreshed.owners);
-                with_tools = refreshed.with_tools;
-            } else if deferred.add_asked(&mut request.tools) {
-                with_tools = budget.less_tools(&request.tools);
-            }
+            let joined = outcome.tools_joined || aside.already_linked;
+            let tools = (&mut deferred, &mut reader, &mut with_tools);
+            update_tools(parts, context, budget, tools, &mut request, joined, cancel).await?;
             if let Some(quiet) = outcome.quiet {
                 return ending::end_quietly(quiet, context, said, cancel, events).await;
             }
@@ -289,7 +286,7 @@ fn read_calls(
     reader: &mut CallReader<'_>,
     requested: &[RequestedToolCall],
     messages: &[ChatMessage],
-) -> Vec<Result<ToolCall, String>> {
+) -> Vec<Result<tool_ids::CheckedCall, String>> {
     requested
         .iter()
         .map(|call| tool_ids::checked(&*parts.gate, reader.read(call)?, messages))
@@ -358,12 +355,49 @@ fn set_aside(
     }
 }
 
-/// Each call that was `read`, with the id the model gave it.
-fn paired(model_ids: Vec<String>, read: Vec<Result<ToolCall, String>>) -> Vec<(String, ToolCall)> {
-    model_ids
-        .into_iter()
-        .zip(read.into_iter().flatten())
-        .collect()
+/// Each call that was `read`, with the id the model gave it, and the ids of
+/// those that modify an object using an identifier read only in an earlier
+/// request (ADR-0184).
+fn paired(
+    model_ids: Vec<String>,
+    read: Vec<Result<tool_ids::CheckedCall, String>>,
+) -> (Vec<(String, ToolCall)>, Vec<ToolCallId>) {
+    let mut calls = Vec::with_capacity(model_ids.len());
+    let mut earlier_ids = Vec::new();
+    for (model_id, checked) in model_ids.into_iter().zip(read.into_iter().flatten()) {
+        if checked.from_earlier {
+            // Shared with `checked.call`, which moves into `calls`.
+            earlier_ids.push(checked.call.id.clone());
+        }
+        calls.push((model_id, checked.call));
+    }
+    (calls, earlier_ids)
+}
+
+/// Updates the offered tools after a plan ran: refreshes all tools when a
+/// plugin or account joined, else adds any deferred tools loaded this step.
+async fn update_tools(
+    parts: &Parts,
+    context: &TurnContext,
+    budget: prompt::PromptBudget,
+    tools: (
+        &mut Deferred,
+        &mut CallReader<'_>,
+        &mut prompt::PromptBudget,
+    ),
+    request: &mut ChatRequest,
+    joined: bool,
+    cancel: &CancellationToken,
+) -> Result<(), Stop> {
+    let (deferred, reader, with_tools) = tools;
+    if joined {
+        let refreshed = refresh_tools(parts, context, budget, deferred, request, cancel).await?;
+        reader.set_owners(refreshed.owners);
+        *with_tools = refreshed.with_tools;
+    } else if deferred.add_asked(&mut request.tools) {
+        *with_tools = budget.less_tools(&request.tools);
+    }
+    Ok(())
 }
 
 /// Applies `next` after a step with no tool call: returns `Some(thinking)`
@@ -501,7 +535,7 @@ async fn wrap_up(
 /// as its plan is incomplete, and each says why.
 fn not_run(
     model_ids: Vec<String>,
-    read: Vec<Result<ToolCall, String>>,
+    read: Vec<Result<tool_ids::CheckedCall, String>>,
 ) -> impl Iterator<Item = ChatMessage> {
     model_ids.into_iter().zip(read).map(|(call_id, call)| {
         let text = match call {

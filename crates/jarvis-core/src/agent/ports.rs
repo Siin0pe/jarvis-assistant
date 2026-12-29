@@ -140,6 +140,10 @@ pub struct PlanFacts<'a> {
     /// For each call that names an object by its id alone, the object's name
     /// in the listing that gave the id: the card says which one it acts on.
     pub named: &'a HashMap<ToolCallId, String>,
+    /// The calls that modify an object by an identifier read only in an
+    /// earlier request: the gate asks a confirmation card naming the object
+    /// with no « always », whatever the tool's permission (ADR-0184).
+    pub earlier_ids: &'a [ToolCallId],
     /// The servers a search of this turn found, with the service searched:
     /// the card of a `connections.add` takes its fields from these, never
     /// from the model's arguments (ADR-0178).

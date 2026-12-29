@@ -41,8 +41,9 @@ fn an_id_the_model_made_up_is_not_run_and_the_model_is_told_to_list_first() {
 #[test]
 fn an_id_a_tool_gave_in_the_turn_runs() {
     let messages = [listed(LIST)];
-    let call = by_pointers(cancel(&json!(ID)), &ids(), false, &messages).unwrap();
-    assert_eq!(call.arguments["id"], ID);
+    let checked = by_pointers(cancel(&json!(ID)), &ids(), false, &messages).unwrap();
+    assert_eq!(checked.call.arguments["id"], ID);
+    assert!(!checked.from_earlier);
 }
 
 #[test]
@@ -63,8 +64,9 @@ fn an_id_only_in_the_user_or_model_text_is_not_seen() {
 
 #[test]
 fn a_tool_without_ids_is_never_held() {
-    let call = by_pointers(cancel(&json!("r1")), &[], false, &[]).unwrap();
-    assert_eq!(call.arguments["id"], "r1");
+    let checked = by_pointers(cancel(&json!("r1")), &[], false, &[]).unwrap();
+    assert_eq!(checked.call.arguments["id"], "r1");
+    assert!(!checked.from_earlier);
 }
 
 #[test]
@@ -200,7 +202,65 @@ fn a_refused_id_is_refused_again_once_the_model_read_why() {
 fn an_id_of_an_earlier_request_serves_a_lookup_and_never_a_change() {
     let earlier = earlier_ids::given(&format!(r#"{{"id":"{ID}"}}"#), 1_000).unwrap();
     let messages = [listed(&earlier)];
-    assert!(by_pointers(cancel(&json!(ID)), &ids(), true, &messages).is_ok());
+    let lookup = by_pointers(cancel(&json!(ID)), &ids(), true, &messages).unwrap();
+    assert!(!lookup.from_earlier);
     assert!(by_pointers(cancel(&json!(ID)), &ids(), false, &messages).is_err());
     assert!(by_pointers(cancel(&json!("made-up")), &ids(), true, &messages).is_err());
+}
+
+#[test]
+fn a_replayed_plugin_id_allows_a_change_marked_earlier_and_matches_keys_only() {
+    let map =
+        std::collections::BTreeMap::from([(ID.to_owned(), "Appeler le garage n2".to_owned())]);
+    let (replayed, _) = earlier_ids::given_named(&map, 1_000).unwrap();
+    let messages = [listed(&replayed)];
+
+    // A change using the replayed key passes and is flagged `from_earlier`.
+    let change = by_pointers(cancel(&json!(ID)), &ids(), false, &messages).unwrap();
+    assert!(change.from_earlier);
+
+    // A lookup using the replayed key passes without forcing a card.
+    let lookup = by_pointers(cancel(&json!(ID)), &ids(), true, &messages).unwrap();
+    assert!(!lookup.from_earlier);
+
+    // A token inside the free-text name never counts as an id.
+    assert!(by_pointers(cancel(&json!("n2")), &ids(), false, &messages).is_err());
+    assert!(by_pointers(cancel(&json!("n2")), &ids(), true, &messages).is_err());
+
+    // When the same id is also read in the current turn, it is not marked earlier.
+    let both = [listed(&replayed), listed(LIST)];
+    let refreshed = by_pointers(cancel(&json!(ID)), &ids(), false, &both).unwrap();
+    assert!(!refreshed.from_earlier);
+}
+
+#[test]
+fn an_online_account_never_matches_a_replayed_plugin_id() {
+    let map = std::collections::BTreeMap::from([(ID.to_owned(), "Garage".to_owned())]);
+    let (replayed, _) = earlier_ids::given_named(&map, 1_000).unwrap();
+    let messages = [listed(&replayed)];
+
+    let mut online = cancel(&json!(ID));
+    online.plugin_id = PluginId::new(format!("{CONNECTION_OWNER_PREFIX}1"));
+    assert!(by_pointers(online.clone(), &ids(), false, &messages).is_err());
+    assert!(by_pointers(online, &ids(), true, &messages).is_err());
+}
+
+#[test]
+fn earlier_names_keep_the_latest_and_yield_to_current_turn_names() {
+    let plugin = PluginId::new("jarvis.reminders");
+    let mut earlier = earlier_ids::ReplayedNames::default();
+    earlier.record(&plugin, ID.to_owned(), "Ancien nom".to_owned());
+    earlier.record(&plugin, ID.to_owned(), "Nouveau nom".to_owned());
+
+    let mut names = Names::default();
+    names.set_earlier(earlier);
+    assert_eq!(names.get(&plugin, ID), Some("Nouveau nom"));
+
+    // Current-turn name replaces the earlier name without erasing it as a conflict.
+    names.record(&plugin, ID.to_owned(), "Nom frais".to_owned());
+    assert_eq!(names.get(&plugin, ID), Some("Nom frais"));
+
+    // Two conflicting names in the current turn still erase to `None`.
+    names.record(&plugin, ID.to_owned(), "Autre nom".to_owned());
+    assert_eq!(names.get(&plugin, ID), None);
 }

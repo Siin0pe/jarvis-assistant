@@ -82,9 +82,15 @@ const attached = (request, ...paths) => `${request}\n\n[Jarvis: the user attache
 const afterFile = (request, ...paths) => `${request}\n\n[Jarvis: files opened earlier: ${JSON.stringify(paths)}. Their content is not kept. If this request asks anything about one, even a detail, call the tool that reads it, then answer. Never say that you cannot see it: open it.]`;
 // An earlier turn as the app gives it, and a request that takes it up, with
 // `EARLIER_ANSWERS` of the core's prompt.rs after it, kept in step.
-// The tool that ran is given again without its result (`past_turn.rs`).
-const said = (request, answer, tool, args = {}) => [{ role: "user", content: request }, ...step(tool, args, "Done."), { role: "assistant", content: answer }];
-const askedGarage = () => said("Rappelle-moi demain à 9 heures d'appeler le garage.", "Le rappel « appeler le garage » est bien programmé pour demain à 9 heures.", "reminders.create", { text: "appeler le garage", at: "2026-12-13T09:00", daySaid: "demain", timeSaid: "à 9 heures" });
+// The tool that ran is given again without its result (`past_turn.rs`), except
+// built-in plugins' trusted `{id: name}` pairs (ADR-0184).
+const EARLIER_NAMED = "Done. Ids and names from earlier (list again for current details): ";
+const said = (request, answer, tool, args = {}, names = null) => [
+  { role: "user", content: request },
+  ...step(tool, args, names ? `${EARLIER_NAMED}${JSON.stringify(names)}` : "Done."),
+  { role: "assistant", content: answer },
+];
+const askedGarage = () => said("Rappelle-moi demain à 9 heures d'appeler le garage.", "Le rappel « appeler le garage » est bien programmé pour demain à 9 heures.", "reminders.create", { text: "appeler le garage", at: "2026-12-13T09:00", daySaid: "demain", timeSaid: "à 9 heures" }, { r1: "appeler le garage" });
 const again = (request) => `${request}\n\n[Jarvis: the answers above are from earlier and may be out of date. If this request asks for what the user has now, call the tool again.]`;
 const docs = "Word: Rapport annuel.docx (C:\\Users\\me\\Documents\\Rapport annuel.docx)\nPowerPoint: Soutenance.pptx (C:\\Users\\me\\Documents\\Soutenance.pptx)\nExcel: Budget 2027.xlsx (C:\\Users\\me\\Documents\\Budget 2027.xlsx)";
 const openDocs = () => [{ role: "user", content: "Quels documents sont ouverts ?" }, ...step("office.list_open", {}, docs), { role: "assistant", content: "Tu as ouvert Rapport annuel dans Word, Soutenance dans PowerPoint et Budget 2027 dans Excel." }];
@@ -511,9 +517,9 @@ const jsonl = (name) => readFileSync(new URL(name, import.meta.url), "utf8").spl
 // nothing.
 function relaunches() {
   const core = process.env.NO_AGAIN !== "1";
-  return jsonl("relaunch.jsonl").map(({ kind, asked, answer, tool, args, request, expect }) => {
+  return jsonl("relaunch.jsonl").map(({ kind, asked, answer, tool, args, names, request, expect }) => {
     if (kind !== "sameWords" && kind !== "takenUp") throw new Error(`unknown kind « ${kind} » : ${request}`);
-    const past = core && kind === "sameWords" ? [] : said(asked, answer, tool, args);
+    const past = core && kind === "sameWords" ? [] : said(asked, answer, tool, args, names ?? null);
     return S(kind, expect, core && kind === "takenUp" ? again(request) : request, past);
   });
 }

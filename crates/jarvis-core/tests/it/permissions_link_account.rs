@@ -37,6 +37,7 @@ async fn card(sources: &[&str]) -> (support::Setup, ToolPlan, JoinHandle<Vec<Rev
             settings_now: &HashMap::new(),
             plugins_off: &HashMap::new(),
             named: &HashMap::new(),
+            earlier_ids: &[],
             found: &[],
         };
         let cancel = CancellationToken::new();

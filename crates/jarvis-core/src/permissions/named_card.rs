@@ -70,6 +70,7 @@ mod tests {
             settings_now: &HashMap::new(),
             plugins_off: &HashMap::new(),
             named: &named,
+            earlier_ids: &[],
             found: &[],
         };
         let mut calls = [cancel("c1"), cancel("c2")];

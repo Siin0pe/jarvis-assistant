@@ -89,6 +89,11 @@ fn a_spoken_yes_after_untrusted_text_needs_a_local_step_said_in_one_sentence() {
         "Je vais supprimer a.txt, je le fais ?",
         &read
     ));
+    assert!(card(
+        Some(PermissionReason::EarlierId),
+        "Je vais modifier un rappel : « appeler le garage », je le fais ?",
+        &read
+    ));
     // Closing a window after reading open window titles stays on the
     // computer, unless a title breaks the announcement into two sentences.
     assert!(card(

@@ -45,6 +45,10 @@ describe("the card's rules", () => {
     const safe = await modeOnly();
     expect(keyAnswer("Enter", safe)).toBe("allow_once");
     expect(keyAnswer("a", safe)).toBeNull();
+    const earlier = structuredClone(safe);
+    earlier.plan.calls[0].reason = "earlier_id";
+    expect(enterRuns(earlier)).toBe(false);
+    expect(keyAnswer("Enter", earlier)).toBeNull();
   });
 
   it("names the spoken answers the core takes, only while the voice listens", async () => {

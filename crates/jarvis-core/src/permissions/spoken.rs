@@ -167,6 +167,7 @@ mod tests {
             settings_now: &HashMap::new(),
             plugins_off: &HashMap::new(),
             named: &HashMap::new(),
+            earlier_ids: &[],
             found: &[],
         };
         let said: Vec<String> = calls.iter().map(|call| call.summary.clone()).collect();
