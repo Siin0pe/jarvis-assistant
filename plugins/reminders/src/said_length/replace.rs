@@ -133,7 +133,7 @@ pub(super) fn amounts<'a>(words: &[&'a str]) -> Vec<Amount<'a>> {
 /// The length that `text` gives in place of another one it gives too, or
 /// `None` when it does not give two so.
 #[must_use]
-pub fn new_length(text: &str) -> Option<Duration> {
+pub(crate) fn new_length(text: &str) -> Option<Duration> {
     let words = words(text);
     let words: Vec<&str> = words.iter().map(String::as_str).collect();
     new_length_of(&words)
@@ -142,7 +142,7 @@ pub fn new_length(text: &str) -> Option<Duration> {
 /// Whether `said` is the length `request` gives in place of another, or `None`
 /// when it replaces none.
 #[must_use]
-pub fn is_the_new_length(request: &str, said: &str) -> Option<bool> {
+pub(crate) fn is_the_new_length(request: &str, said: &str) -> Option<bool> {
     let new = new_length(request)?;
     Some(lengths(said).read == [new] || new_length(said) == Some(new))
 }

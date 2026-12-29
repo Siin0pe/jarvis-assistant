@@ -15,9 +15,9 @@ pub(crate) use jarvis_protocol::mock::{MockAnswer as Answer, MockChatModel};
 use jarvis_protocol::{
     Awaits, ChatEvent, ChatFinish, ChatMessage, Decision, Engine, EngineError, EngineEvent,
     FinishReason, Lang, Localized, ModelProfile, ModelProfileId, PluginEngineSpec, PluginId,
-    PluginNoticeMessage, ProfileOrigin, RequestedToolCall, SessionId, TokenUsage, ToolCall,
-    ToolCallId, ToolContent, ToolResult, ToolSpec, Turn, TurnContext, TurnId, TurnStatus,
-    UserInput,
+    PluginNoticeMessage, ProfileOrigin, RequestedToolCall, SaidResult, SaidTurn, SessionId,
+    TokenUsage, ToolCall, ToolCallId, ToolContent, ToolResult, ToolSpec, Turn, TurnContext, TurnId,
+    TurnStatus, UserInput,
 };
 use parking_lot::Mutex;
 use serde_json::json;
@@ -81,6 +81,8 @@ pub(crate) enum Behavior {
     Takes(Duration, Vec<ToolContent>),
     /// Fails with this message.
     Fails(String),
+    /// Refuses with this message: its server ran nothing (ADR-0182).
+    Unrun(String),
     /// Succeeds, and waits for the user's answer.
     Asks(Awaits),
     /// Succeeds, with the answer to say to the user.
@@ -94,6 +96,8 @@ pub(crate) enum Behavior {
 pub(crate) struct FakeTools {
     pub(crate) tools: Mutex<Vec<(RegisteredTool, Behavior)>>,
     pub(crate) calls: Mutex<Vec<ToolCall>>,
+    /// What came of the user's words with each call that had some.
+    pub(crate) heard: Mutex<Vec<(String, Vec<SaidTurn>)>>,
     pub(crate) langs: Mutex<Vec<Lang>>,
     pub(crate) cancelled: Mutex<Vec<CancellationToken>>,
     pub(crate) registered: Mutex<Vec<PluginId>>,
@@ -159,6 +163,26 @@ pub(crate) fn fails(error: &str) -> Behavior {
 
 #[async_trait]
 impl ToolExecutor for FakeTools {
+    async fn call_with_said(
+        &self,
+        turn_id: &TurnId,
+        lang: Lang,
+        said: &[SaidTurn],
+        call: &ToolCall,
+        cancel: CancellationToken,
+    ) -> SaidResult {
+        if !said.is_empty() {
+            self.heard.lock().push((call.tool.clone(), said.to_vec()));
+        }
+        let unrun = self.tools.lock().iter().any(|(tool, behavior)| {
+            tool.spec.name == call.tool && matches!(behavior, Behavior::Unrun(_))
+        });
+        SaidResult {
+            result: self.call(turn_id, lang, call, cancel).await,
+            unrun,
+        }
+    }
+
     async fn tools(&self) -> Vec<RegisteredTool> {
         self.tools
             .lock()
@@ -244,7 +268,7 @@ impl ToolExecutor for FakeTools {
                 receipt: None,
                 names: None,
             },
-            Behavior::Fails(message) => ToolResult {
+            Behavior::Fails(message) | Behavior::Unrun(message) => ToolResult {
                 call_id: call.id.clone(),
                 content: vec![ToolContent::Text { text: message }],
                 outcome: ToolOutcome::Failed,

@@ -17,7 +17,7 @@ use super::words::{holds_a_feeling, words};
 
 /// What the user's words say of a length.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum SaidLength {
+pub(crate) enum SaidLength {
     /// This long, from now.
     Of(Duration),
     /// This long for a timer, or an hour of the clock: « 18 h 30 ». After
@@ -36,7 +36,7 @@ pub enum SaidLength {
 /// anything else with it. A `timer` counts a length where a reminder may give
 /// an hour.
 #[must_use]
-pub fn read(said: &str, timer: bool) -> Option<SaidLength> {
+pub(crate) fn read(said: &str, timer: bool) -> Option<SaidLength> {
     let words = words(said);
     let mut words: Vec<&str> = words.iter().map(String::as_str).collect();
     let timer = timer || words.iter().any(|word| TIMERS.contains(word));
@@ -178,14 +178,14 @@ fn says_nothing_more(after: &[&str], explicit: bool, timer: bool) -> bool {
 /// Whether `said` is a number and nothing else: « dix-huit », and not « dans
 /// dix ».
 #[must_use]
-pub fn is_bare_number(said: &str) -> bool {
+pub(crate) fn is_bare_number(said: &str) -> bool {
     !says_from_now(said) && read(said, false) == Some(SaidLength::NoUnit)
 }
 
 /// Whether `said` holds a word that counts from now: « dans dix minutes », and
 /// not « dans la matinée ».
 #[must_use]
-pub fn says_from_now(said: &str) -> bool {
+pub(crate) fn says_from_now(said: &str) -> bool {
     let words = words(said);
     let words: Vec<&str> = words.iter().map(String::as_str).collect();
     after_from_now(&words).is_some()
@@ -194,7 +194,7 @@ pub fn says_from_now(said: &str) -> bool {
 /// Whether `text` names a timer first: « un minuteur de dix minutes », "ten
 /// minute timer", and not « acheter un minuteur ».
 #[must_use]
-pub fn names_a_timer(text: &str) -> bool {
+pub(crate) fn names_a_timer(text: &str) -> bool {
     words(text)
         .iter()
         .map(String::as_str)

@@ -215,7 +215,6 @@ async fn turn(
             deferred.set_room(budget.tools_share(), &request.tools);
             let messages = &request.messages;
             let aside = set_aside(parts, context, &deferred, calls, messages, &reader, opening);
-            acted |= aside.acted;
             let within = Within::new(&context.turn, &deferred, reading.within(with_tools));
             let (messages, seen) = (&mut request.messages, &mut opening.seen);
             // Before the images of the calls that run, which a message of the
@@ -224,6 +223,7 @@ async fn turn(
             let calls = aside.calls;
             let proposed: Vec<String> = calls.iter().map(|(_, call)| call.tool.clone()).collect();
             let outcome = run_plan(parts, within, calls, cancel, events, messages, seen).await?;
+            acted |= aside.acted && outcome.backs_claim(!aside.loading.is_empty());
             written.note(outcome.words, outcome.calls);
             mail = mail.max(outcome.mail);
             if let Some(next) = retry.after_plan(&proposed, outcome.end, outcome.changed) {

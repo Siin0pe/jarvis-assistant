@@ -1,4 +1,17 @@
-//! English words the length rule reads in a question or an answer.
+//! English words the rules of a delay read: its unit, and the questions and
+//! answers about its length.
+
+/// What follows « at » when it announces no hour: « at the moment ».
+pub(super) const NO_HOUR: &[&str] = &["the"];
+
+/// Hours of the clock with a name of their own.
+pub(super) const NAMED_HOURS: &[&str] = &["noon", "midnight"];
+
+/// Words before an hour of the clock.
+pub(super) const CLOCK_LEADS: &[&str] = &["at", "around", "until"];
+
+/// Parts of an hour, which the model may write in minutes.
+pub(super) const PARTS: &[&str] = &["quarter", "quarters", "half"];
 
 /// Questions whose answer is a whole length from now.
 const WHOLE_QUESTIONS: &[&str] = &[
