@@ -1,5 +1,9 @@
 //! The English words of a length of time.
 
+use text2num::Language;
+
+pub(super) const NUMBER_LANGUAGES: &[fn() -> Language] = &[Language::english];
+
 pub(super) const FROM_NOW: &[&str] = &["in", "within"];
 
 #[rustfmt::skip]

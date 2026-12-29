@@ -9,6 +9,8 @@ use super::{en, fr};
 use crate::heard::heard;
 
 heard! {
+    /// Languages whose spoken numbers `text2num` turns into digits.
+    NUMBER_LANGUAGES: fn() -> Language;
     /// Phrases read as one word, or as the words after them.
     PHRASES: (&'static str, &'static str);
 }
@@ -62,8 +64,8 @@ pub(super) fn words(text: &str) -> Vec<String> {
         text = text.replace(phrase, word);
     }
     text = in_one_language(&corrected(&fractions_in_words(&with_minutes(&text))));
-    for language in [Language::french(), Language::english()] {
-        text = replace_numbers_in_text(&text, &language, 0.0);
+    for language in &*NUMBER_LANGUAGES {
+        text = replace_numbers_in_text(&text, &language(), 0.0);
     }
     let mut words: Vec<String> = Vec::new();
     // Whether « 20aine » was just read, and its « de » comes.

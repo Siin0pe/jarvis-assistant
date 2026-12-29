@@ -1,5 +1,9 @@
 //! The French words of a length of time.
 
+use text2num::Language;
+
+pub(super) const NUMBER_LANGUAGES: &[fn() -> Language] = &[Language::french];
+
 pub(super) const FROM_NOW: &[&str] = &["dans", "dan", "ds", "ici", "pendant", "sous"];
 
 #[rustfmt::skip]

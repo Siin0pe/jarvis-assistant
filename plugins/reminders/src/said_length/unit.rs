@@ -45,10 +45,12 @@ static UNITS: LazyLock<[(Unit, &[&str]); 3]> = LazyLock::new(|| {
     ]
 });
 
-/// How many a collective name counts, each read with a typing mistake too.
-/// English first: « dozene » is a "dozen" before it is a « dizene ».
-static COLLECTIVES: LazyLock<Vec<(&str, u64)>> =
-    LazyLock::new(|| [en::COLLECTIVES, fr::COLLECTIVES].concat());
+heard! {
+    english_first;
+    /// How many a collective name counts, each read with a typing mistake too.
+    /// English first: « dozene » is a "dozen" before it is a « dizene ».
+    COLLECTIVES: (&'static str, u64);
+}
 
 impl Unit {
     /// The unit `word`, in lowercase, names: « minutes », « min », and with one
@@ -158,6 +160,11 @@ mod tests {
         assert_eq!(collective("trentaine"), Some(30));
         assert_eq!(collective("centaine"), Some(100));
         assert_eq!(collective("semaine"), None);
+    }
+
+    #[test]
+    fn a_mistyped_english_collective_keeps_its_count() {
+        assert_eq!(collective("dozene"), Some(12));
     }
 
     #[test]
