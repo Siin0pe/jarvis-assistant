@@ -26,9 +26,9 @@ use std::time::Duration;
 use crate::messages;
 use async_trait::async_trait;
 use jarvis_protocol::{
-    CORE_PLUGIN, CatalogueId, ConnectionCard, ConnectionFailure, ConnectionSearch, ConnectionState,
-    ConnectionText, ConnectionUrl, CoreToolName, Decision, FoundServer, Lang, ToolCall, ToolSpec,
-    TurnId,
+    AccountAddress, CORE_PLUGIN, CatalogueId, ConnectionCard, ConnectionFailure, ConnectionSearch,
+    ConnectionState, ConnectionText, ConnectionUrl, CoreToolName, Decision, FoundServer, Lang,
+    ToolCall, ToolSpec, TurnId,
 };
 use parking_lot::Mutex;
 use serde::Deserialize;
@@ -350,6 +350,8 @@ pub(crate) struct KnownConnection {
     pub(crate) name: ConnectionText,
     /// Whether its tools are the model's now.
     pub(crate) connected: bool,
+    /// Its account's address, when the server's provider gives it.
+    pub(crate) account: Option<AccountAddress>,
 }
 
 /// Gives the agent loop the connection host and the search service, made

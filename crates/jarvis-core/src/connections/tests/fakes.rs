@@ -8,9 +8,9 @@ use tokio_util::sync::CancellationToken;
 
 use async_trait::async_trait;
 use jarvis_protocol::{
-    AttachedServer, ClientRegistration, ConnectError, ConnectionAuthorization, ConnectionFailure,
-    ConnectionMetadata, EngineError, Lang, McpSession, PermissionSettings, PermissionStore,
-    PluginId, ProcessExit, StoreError, ToolCall, ToolResult, ToolSpec, TurnId,
+    AccountAddress, AttachedServer, ClientRegistration, ConnectError, ConnectionAuthorization,
+    ConnectionFailure, ConnectionMetadata, EngineError, Lang, McpSession, PermissionSettings,
+    PermissionStore, PluginId, ProcessExit, StoreError, ToolCall, ToolResult, ToolSpec, TurnId,
 };
 use parking_lot::Mutex;
 
@@ -20,6 +20,7 @@ use crate::permissions::PathResolver;
 /// A server with one tool, stopped on demand.
 pub(super) struct FakeSession {
     pub(super) tools: Vec<ToolSpec>,
+    pub(super) account: Option<AccountAddress>,
     pub(super) gone: CancellationToken,
 }
 
@@ -27,6 +28,10 @@ pub(super) struct FakeSession {
 impl McpSession for FakeSession {
     fn tools(&self) -> &[ToolSpec] {
         &self.tools
+    }
+
+    fn account(&self) -> Option<&AccountAddress> {
+        self.account.as_ref()
     }
 
     async fn call(
@@ -63,6 +68,8 @@ pub(super) struct Script {
     /// Holds a sign-in open until it is notified.
     pub(super) hold_sign_in: Option<Arc<Notify>>,
     pub(super) unreachable: bool,
+    /// The address its account has.
+    pub(super) account: Option<AccountAddress>,
     /// The one server this build has no client for.
     pub(super) no_client_for: Option<ConnectionUrl>,
     pub(super) authorizations: usize,
@@ -112,6 +119,7 @@ impl McpConnector for FakeConnector {
                 description: "Today's events".to_owned(),
                 input_schema: serde_json::json!({ "type": "object" }),
             }],
+            account: script.account.clone(),
             gone,
         }))
     }

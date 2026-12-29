@@ -37,6 +37,7 @@ fn the_prompt_names_each_connection_and_whether_it_is_connected() {
     let known = |name: &str, connected| KnownConnection {
         name: jarvis_protocol::ConnectionText::new(name).unwrap(),
         connected,
+        account: None,
     };
     let prompt = system_prompt(
         &context(),
@@ -53,6 +54,22 @@ fn the_prompt_names_each_connection_and_whether_it_is_connected() {
     );
     let none = system_prompt(&context(), &[], &[], &[known("Gmail", false)], &[]);
     assert!(!none.contains(CONNECTED_RULE), "{none}");
+}
+
+#[test]
+fn the_prompt_gives_the_address_of_a_connected_account_only() {
+    let known = |connected| KnownConnection {
+        name: jarvis_protocol::ConnectionText::new("Gmail").unwrap(),
+        connected,
+        account: jarvis_protocol::AccountAddress::parse("me@example.com"),
+    };
+    let prompt = system_prompt(&context(), &[], &[], &[known(true)], &[]);
+    assert!(
+        prompt.contains("- Gmail (connected, the user's own address: me@example.com)\n"),
+        "{prompt}"
+    );
+    let off = system_prompt(&context(), &[], &[], &[known(false)], &[]);
+    assert!(!off.contains("me@example.com"), "{off}");
 }
 
 #[test]

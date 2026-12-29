@@ -78,6 +78,8 @@ pub(crate) struct Behaviour {
     /// Metadata tool name (`get_file_metadata` by default) and its reply.
     pub(crate) metadata_tool: Option<&'static str>,
     pub(crate) metadata: MetadataReply,
+    /// What `/profile` answers to the access token; 403 when `None`.
+    pub(crate) profile: Option<Value>,
 }
 
 /// A running fake.
@@ -246,6 +248,15 @@ async fn serve(mut stream: TcpStream, base: String, behaviour: Arc<Mutex<Behavio
         ("GET", "/authorize") => authorize(&mut stream, &request, &base, &behaviour).await,
         ("POST", "/token") => token(&mut stream, &request, &behaviour).await,
         ("POST", "/mcp") => mcp(&mut stream, &request, &base, &behaviour).await,
+        ("GET", "/profile") => {
+            let expected = format!("Bearer {ACCESS_TOKEN}");
+            let signed = request.headers.get("authorization") == Some(&expected);
+            let profile = behaviour.lock().profile.clone().filter(|_| signed);
+            match profile {
+                Some(profile) => json(&mut stream, "200 OK", &profile, &[]).await,
+                None => respond(&mut stream, "403 Forbidden", &[], "").await,
+            }
+        }
         // No stream of server events, no session to delete.
         ("GET" | "DELETE", "/mcp") => respond(&mut stream, "405 Method Not Allowed", &[], "").await,
         _ => respond(&mut stream, "404 Not Found", &[], "").await,

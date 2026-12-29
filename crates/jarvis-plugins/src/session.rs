@@ -4,8 +4,8 @@
 use async_trait::async_trait;
 use jarvis_process::Child;
 use jarvis_protocol::{
-    CallObject, Lang, McpSession, NextEventRequest, PluginId, ProcessExit, Timestamp, ToolCall,
-    ToolResult, ToolSpec, TurnId, UpcomingItem,
+    AccountAddress, CallObject, Lang, McpSession, NextEventRequest, PluginId, ProcessExit,
+    Timestamp, ToolCall, ToolResult, ToolSpec, TurnId, UpcomingItem,
 };
 use rmcp::model::{CallToolRequestParams, CallToolResponse, CallToolResult};
 use rmcp::service::{RoleClient, RunningService, ServiceError};
@@ -56,6 +56,8 @@ pub(crate) struct RmcpSession {
     object_lookup: Option<ObjectLookup>,
     /// How to read the server's nearest upcoming item without the model.
     next_event: Option<NextEventReader>,
+    /// The address of the account the server acts for, when known.
+    account: Option<AccountAddress>,
     /// Sends the requests; usable from several calls at once.
     peer: Peer<RoleClient>,
     /// Set once by the watching task, when the server stopped.
@@ -98,6 +100,7 @@ impl RmcpSession {
             offered: Offered::default(),
             object_lookup: None,
             next_event: None,
+            account: None,
             peer,
             exit,
             _stop_on_drop: stop.clone().drop_guard(),
@@ -126,6 +129,12 @@ impl RmcpSession {
     /// Reads the nearest upcoming item without the model when the gate allows it.
     pub(crate) fn with_next_event(mut self, reader: Option<NextEventReader>) -> Self {
         self.next_event = reader;
+        self
+    }
+
+    /// Says whose account the server acts for.
+    pub(crate) fn with_account(mut self, account: Option<AccountAddress>) -> Self {
+        self.account = account;
         self
     }
 
@@ -246,6 +255,10 @@ async fn watch_process<H: ClientHandler>(
 impl McpSession for RmcpSession {
     fn tools(&self) -> &[ToolSpec] {
         &self.tools
+    }
+
+    fn account(&self) -> Option<&AccountAddress> {
+        self.account.as_ref()
     }
 
     fn object_tool(&self, call: &ToolCall) -> Option<&'static str> {
