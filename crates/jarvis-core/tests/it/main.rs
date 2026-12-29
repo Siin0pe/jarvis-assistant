@@ -70,6 +70,7 @@ mod orchestrator_confirm_deletion;
 mod orchestrator_continuation;
 mod orchestrator_direct;
 mod orchestrator_direct_switches;
+mod orchestrator_judge;
 mod orchestrator_listen;
 mod orchestrator_listen_timers;
 mod orchestrator_microphone;

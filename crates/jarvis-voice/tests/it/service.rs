@@ -396,7 +396,7 @@ async fn over_jarvis(heard: &'static str, audio: &[f32]) -> Vec<VoiceEvent> {
 
 #[tokio::test]
 async fn a_voice_over_jarvis_cuts_him() {
-    let after = over_jarvis("attends", &utterance(600, 300)).await;
+    let after = over_jarvis("stop", &utterance(600, 300)).await;
     // Cut at the first word, long before his 5 s: `tts.ended` follows.
     assert_eq!(after.first(), Some(&VoiceEvent::BargeIn), "{after:?}");
     assert!(
@@ -405,6 +405,12 @@ async fn a_voice_over_jarvis_cuts_him() {
             .any(|event| matches!(event, VoiceEvent::TtsEnded { .. })),
         "{after:?}"
     );
+}
+
+#[tokio::test]
+async fn a_voice_over_jarvis_that_is_not_stop_does_not_cut_him() {
+    let after = over_jarvis("attends", &utterance(600, 300)).await;
+    assert!(!after.contains(&VoiceEvent::BargeIn), "{after:?}");
 }
 
 #[tokio::test]

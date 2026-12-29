@@ -193,18 +193,6 @@ async fn stop_ends_the_turn_without_asking_the_model() {
         "stop",
         "Stop, stop.",
         "Stop ! Stop !",
-        "Stoppe !",
-        "Stop, arrête.",
-        "Arrete.",
-        "Stop toi.",
-        "Arrête-toi !",
-        "Arrêtez.",
-        "Tais-toi.",
-        "Chut !",
-        "Ça suffit.",
-        "Stop it!",
-        "Shut up!",
-        "Be quiet.",
     ] {
         stop_while_thinking(stop, true).await;
     }

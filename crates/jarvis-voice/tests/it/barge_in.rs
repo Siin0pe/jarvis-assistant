@@ -141,7 +141,7 @@ enum Listening {
 /// voice, in that order.
 async fn cut_without_the_core(listening: Listening) {
     let parts = FakeParts {
-        heard: "attends",
+        heard: "stop",
         sentence: Duration::from_secs(10),
         ..FakeParts::new(Start::Works, Start::Works)
     };

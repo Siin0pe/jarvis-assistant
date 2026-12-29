@@ -9,6 +9,7 @@ mod chat;
 mod engine;
 pub mod feed;
 pub mod history;
+mod judge;
 mod known;
 mod memory;
 pub mod models;
@@ -25,6 +26,7 @@ mod fixtures;
 
 pub use chat::{MockAnswer, MockChatModel};
 pub use engine::{MOCK_NOTICES_KEPT, MockEngine};
+pub use judge::MockSpeechJudge;
 pub use known::known_services;
 pub use memory::MockMemoryStore;
 pub use models::MockModelStore;

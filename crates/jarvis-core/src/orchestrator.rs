@@ -7,8 +7,8 @@ use std::time::Instant;
 
 use jarvis_protocol::{
     CommandError, Engine, Event, Lang, ListenState, ModelHealth, ModelProfileId, ModelServer,
-    NoticeLevel, RequestedAction, Session, SessionId, SettingsStore, TURN_SPAN, TurnContext,
-    TurnId, UserInput, VoiceLink, VoiceMode,
+    NoticeLevel, RequestedAction, Session, SessionId, SettingsStore, SpeechJudge, TURN_SPAN,
+    TurnContext, TurnId, UserInput, VoiceLink, VoiceMode,
 };
 use parking_lot::Mutex;
 use tokio::task::JoinHandle;
@@ -36,6 +36,7 @@ mod continuation;
 mod direct;
 mod first_launch;
 mod interrupt;
+mod judge;
 mod markdown;
 mod microphone;
 mod pending_wait;
@@ -86,6 +87,7 @@ pub use state::TurnMeasures;
 /// listens (EF-25).
 pub struct Orchestrator {
     engine: Arc<dyn Engine>,
+    judge: Arc<dyn SpeechJudge>,
     voice: Arc<dyn VoiceLink>,
     listen: Arc<ListenController>,
     profiles: Arc<dyn Profiles>,
@@ -147,6 +149,7 @@ impl Orchestrator {
     pub fn new(ports: OrchestratorPorts, bus: EventBus, config: OrchestratorConfig) -> Self {
         let OrchestratorPorts {
             engine,
+            judge,
             voice,
             profiles,
             cards,
@@ -165,6 +168,7 @@ impl Orchestrator {
         Self {
             listen,
             engine,
+            judge,
             voice,
             profiles,
             cards,

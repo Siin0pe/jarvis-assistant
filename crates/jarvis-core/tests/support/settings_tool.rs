@@ -120,6 +120,7 @@ pub(crate) async fn setup_with_engine<P: Profiles + 'static>(
     let orchestrator = Arc::new(Orchestrator::new(
         OrchestratorPorts {
             engine: wrap(Arc::new(engine)),
+            judge: Arc::new(jarvis_protocol::mock::MockSpeechJudge::new(Vec::new())),
             voice: voice.clone(),
             profiles: profiles.clone(),
             cards: Arc::new(gate.clone()),

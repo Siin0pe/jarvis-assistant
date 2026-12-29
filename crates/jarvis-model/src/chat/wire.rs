@@ -16,6 +16,16 @@ use serde_json::{Value, json};
 
 /// The request body.
 pub(super) fn request_body(request: &ChatRequest) -> Value {
+    request_body_with_choices(request, None)
+}
+
+/// The request body with `response_format` constraining the answer to a
+/// JSON object whose `intent` is one of `choices`.
+pub(super) fn request_body_choices(request: &ChatRequest, choices: &[&str]) -> Value {
+    request_body_with_choices(request, Some(choices))
+}
+
+fn request_body_with_choices(request: &ChatRequest, choices: Option<&[&str]>) -> Value {
     let mut body = json!({
         "model": request.model,
         "messages": request.messages.iter().map(message).collect::<Vec<_>>(),
@@ -35,6 +45,23 @@ pub(super) fn request_body(request: &ChatRequest) -> Value {
         body["tools"] = request.tools.iter().map(tool).collect();
         // The tool calls of one answer form one plan (ADR-0010).
         body["parallel_tool_calls"] = Value::Bool(true);
+    }
+    if let Some(choices) = choices {
+        body["response_format"] = json!({
+            "type": "json_schema",
+            "json_schema": {
+                "name": "spoken_intent",
+                "strict": true,
+                "schema": {
+                    "type": "object",
+                    "properties": {
+                        "intent": { "type": "string", "enum": choices },
+                    },
+                    "required": ["intent"],
+                    "additionalProperties": false,
+                },
+            },
+        });
     }
     body
 }
@@ -227,6 +254,24 @@ mod tests {
             tools,
             thinking: Thinking::Off,
         }
+    }
+
+    #[test]
+    fn a_choice_request_constrains_the_intent() {
+        let body = super::request_body_choices(&request(Vec::new()), &["stop", "pause"]);
+        assert_eq!(
+            body["response_format"]["json_schema"]["schema"]["properties"]["intent"]["enum"],
+            json!(["stop", "pause"])
+        );
+        assert_eq!(
+            body["response_format"]["json_schema"]["schema"]["additionalProperties"],
+            false
+        );
+        assert!(
+            request_body(&request(Vec::new()))
+                .get("response_format")
+                .is_none()
+        );
     }
 
     #[test]

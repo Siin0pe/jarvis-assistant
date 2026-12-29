@@ -146,6 +146,7 @@ fn relay_over(
     let orchestrator = Arc::new(Orchestrator::new(
         OrchestratorPorts {
             engine: Arc::new(MockEngine::new(Vec::new(), Duration::ZERO)),
+            judge: Arc::new(jarvis_protocol::mock::MockSpeechJudge::new(Vec::new())),
             voice: Arc::new(MockVoiceLink::default()),
             profiles: Arc::new(manager.clone()) as Arc<dyn Profiles>,
             cards: Arc::new(NoCards),

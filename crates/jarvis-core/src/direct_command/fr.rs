@@ -10,26 +10,6 @@ pub(super) const PHRASES: &[(DirectCommand, &[&str])] = &[
         DirectCommand::CloseFollowUp,
         &["merci", "c'est bon", "c'est tout", "laisse tomber"],
     ),
-    // The requests to stop listening or answering, said alone.
-    (
-        DirectCommand::Pause,
-        &[
-            "pause",
-            // Sounds the same as « pause » in French. Added for that:
-            // no transcript kept here shows the recognizer writing it.
-            "pose",
-            "arrête de m'écouter",
-            "arrête de me répondre",
-            "arrête de répondre",
-            "ne me réponds plus",
-            "ne réponds plus",
-            "laisse-moi tranquille",
-            "laisse-moi tranquille un moment",
-            "laisse-moi tranquille s'il te plaît",
-            "mets-toi en pause",
-            "tais-toi un moment",
-        ],
-    ),
     (
         DirectCommand::EndSession,
         &["arrête d'écouter", "au revoir"],

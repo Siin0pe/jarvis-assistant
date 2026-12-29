@@ -78,7 +78,7 @@ impl SilentTurn {
 /// Whether `partial` opens on a stop whatever it becomes. Its last word may be
 /// half of a longer one (« arrête » of « arrêter », « chut » of « chute »): a
 /// stop that ends the text counts only when that word is « stop ».
-fn stops_already(partial: &str) -> bool {
+pub(super) fn stops_already(partial: &str) -> bool {
     let words = Addressing::keys(partial);
     let Some((last, before)) = words.split_last() else {
         return false;

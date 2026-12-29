@@ -103,7 +103,6 @@ impl Orchestrator {
             // Never sent to the model: it would answer « stop » with a
             // sentence.
             DirectCommand::Interrupt => self.interrupt_said(spoken.at.end_ms).await,
-            DirectCommand::Pause => self.pause(lang).await,
             DirectCommand::EndSession => {
                 self.end_conversation().await;
                 self.confirm(Confirmation::Goodbye, lang);
@@ -179,8 +178,9 @@ impl Orchestrator {
         Handled::Here
     }
 
-    /// « pause », said or typed: listening pauses, the turn that runs goes on.
-    async fn pause(&self, lang: Lang) {
+    /// « pause », said through the short intent request or the model's
+    /// `listen.pause`: listening pauses, the turn that runs goes on.
+    pub(super) async fn pause(&self, lang: Lang) {
         self.forget_awaited();
         self.listen.pause().await;
         self.confirm(Confirmation::Paused, lang);
@@ -243,11 +243,6 @@ impl Orchestrator {
             return Some(CommandOutcome::Accepted);
         }
         let command = agreement.or_else(|| DirectCommand::recognize(text))?;
-        if command == DirectCommand::Pause {
-            let lang = self.shared.lock().config.settings.language;
-            self.pause(lang).await;
-            return Some(CommandOutcome::Accepted);
-        }
         // The notice may only be shown: its answer may be typed.
         if command == DirectCommand::Relaunch {
             let lang = self.shared.lock().config.settings.language;

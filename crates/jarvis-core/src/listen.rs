@@ -166,6 +166,13 @@ impl ListenController {
         self.state() == ListenState::Active && self.timers.lock().window.is_some()
     }
 
+    /// Whether a turn runs or Jarvis speaks: a sentence heard now is judged
+    /// by the short intent request before it acts.
+    #[must_use]
+    pub fn busy(&self) -> bool {
+        self.timers.lock().busy()
+    }
+
     /// Wakes Jarvis (EF-01): from `Idle`, goes on with the conversation
     /// kept at rest or opens one, resumes the paused one (EF-26), and opens
     /// a listening window of
@@ -352,6 +359,18 @@ impl ListenController {
                 .await;
         }
         heard
+    }
+
+    /// Consumes the utterance's transcript without counting it as a request:
+    /// the short intent request judged it as nothing, a stop or a pause.
+    pub(crate) async fn forget_transcript(&self, said: Said) {
+        let _order = self.order.lock().await;
+        let state = self.state();
+        let mut timers = self.timers.lock();
+        let marks = Marks::of(&timers, tokio::time::Instant::now());
+        timers.utterance = None;
+        timers.transcript = None;
+        journal::transcript(state, &marks, &said, OnTranscript::Ignored);
     }
 
     /// An exchange that is not a turn happened now (a card answered by

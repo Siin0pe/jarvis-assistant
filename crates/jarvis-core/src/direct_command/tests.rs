@@ -4,12 +4,12 @@ use proptest::prelude::{Just, Strategy, any, prop, prop_assert_eq, prop_oneof, p
 use proptest::sample::select;
 
 use super::{
-    DirectCommand, HESITATIONS, NO_COMPANIONS, PHRASES, SPLIT_PHRASES, STOP_PHRASES, StepVerb,
+    DirectCommand, HESITATIONS, NO_COMPANIONS, PHRASES, SPLIT_PHRASES, STOP, StepVerb,
     YES_COMPANIONS, is_spoken_name, step_verb, words,
 };
 
 use DirectCommand::{
-    CloseFollowUp, EndSession, Interrupt, MuteVoice, NewConversation, No, Pause, Presence, Repeat,
+    CloseFollowUp, EndSession, Interrupt, MuteVoice, NewConversation, No, Presence, Repeat,
     Shorter, UnmuteVoice, Yes,
 };
 
@@ -21,41 +21,10 @@ fn recognizes_each_family_as_a_transcript_writes_it() {
     for (text, command) in [
         ("Stop.", Interrupt),
         (" stop ", Interrupt),
-        ("Arrête !", Interrupt),
-        ("Tais-toi.", Interrupt),
-        ("Tais toi", Interrupt),
-        ("Attends…", Interrupt),
         ("Jarvis, stop !", Interrupt),
         ("JARVIS stop", Interrupt),
         ("Jarvis… Jarvis, stop !", Interrupt),
         ("Stop, Jarvis, Jarvis.", Interrupt),
-        ("Ça suffit.", Interrupt),
-        ("That’s enough.", Interrupt),
-        ("Be quiet!", Interrupt),
-        ("Wait.", Interrupt),
-        ("Stoppe !", Interrupt),
-        ("STOPP", Interrupt),
-        ("Arrete.", Interrupt),
-        ("Ca suffit !", Interrupt),
-        ("Stop toi.", Interrupt),
-        ("Stop-toi !", Interrupt),
-        ("Stoppe-toi.", Interrupt),
-        ("Arrête-toi.", Interrupt),
-        ("Arrête toi !", Interrupt),
-        ("Arrêtes-toi.", Interrupt),
-        ("Arrêtez !", Interrupt),
-        ("Arrêtez-vous.", Interrupt),
-        ("Taisez-vous.", Interrupt),
-        ("Chut !", Interrupt),
-        ("Chut, Jarvis.", Interrupt),
-        ("Silence !", Interrupt),
-        ("Stop it!", Interrupt),
-        ("Stop talking.", Interrupt),
-        ("Shut up!", Interrupt),
-        ("Quiet.", Interrupt),
-        ("Hush.", Interrupt),
-        ("Shush!", Interrupt),
-        ("Enough!", Interrupt),
         ("Merci.", CloseFollowUp),
         ("Merci Jarvis !", CloseFollowUp),
         ("C’est bon.", CloseFollowUp),
@@ -65,22 +34,6 @@ fn recognizes_each_family_as_a_transcript_writes_it() {
         ("Thank you.", CloseFollowUp),
         ("That's all.", CloseFollowUp),
         ("Never mind.", CloseFollowUp),
-        ("Jarvis, pause.", Pause),
-        ("Pause !", Pause),
-        ("Arrête de m’écouter.", Pause),
-        ("Jarvis, arrête de m'écouter !", Pause),
-        ("Stop listening to me.", Pause),
-        ("Arrête de me répondre.", Pause),
-        ("Jarvis, arrête de répondre !", Pause),
-        ("Ne me réponds plus.", Pause),
-        ("Ne réponds plus, Jarvis.", Pause),
-        ("Stop answering.", Pause),
-        ("Stop answering me!", Pause),
-        ("Stop responding.", Pause),
-        ("Laisse-moi tranquille.", Pause),
-        ("Laisse moi tranquille un moment, Jarvis.", Pause),
-        ("Leave me alone!", Pause),
-        ("Leave me alone for a while.", Pause),
         ("Arrête d’écouter.", EndSession),
         ("Arrête d'écouter, Jarvis.", EndSession),
         ("Au revoir !", EndSession),
@@ -123,16 +76,61 @@ fn recognizes_each_family_as_a_transcript_writes_it() {
 #[test]
 fn a_command_and_the_name_are_recognized_as_they_are_misheard() {
     for (text, command) in [
-        ("Pose.", Pause),
-        ("Jarvis, pose !", Pause),
-        ("Jarvise, pose.", Pause),
-        ("Pose, Jarvisse.", Pause),
         ("Jarvisse, stop !", Interrupt),
         ("Stop, Jarvise.", Interrupt),
         ("J’arvis, stop.", Interrupt),
         ("Merci Jarvi.", CloseFollowUp),
     ] {
         assert_eq!(DirectCommand::recognize(text), Some(command), "{text}");
+    }
+}
+
+#[test]
+fn removed_stop_and_pause_phrases_go_to_the_model() {
+    for text in [
+        "Arrête !",
+        "Tais-toi.",
+        "Tais toi",
+        "Attends…",
+        "Ça suffit.",
+        "That’s enough.",
+        "Be quiet!",
+        "Wait.",
+        "Stoppe !",
+        "STOPP",
+        "Arrete.",
+        "Ca suffit !",
+        "Stop toi.",
+        "Stop-toi !",
+        "Stoppe-toi.",
+        "Arrête-toi.",
+        "Arrête toi !",
+        "Arrêtes-toi.",
+        "Arrêtez !",
+        "Arrêtez-vous.",
+        "Taisez-vous.",
+        "Chut !",
+        "Chut, Jarvis.",
+        "Silence !",
+        "Stop it!",
+        "Stop talking.",
+        "Shut up!",
+        "Quiet.",
+        "Hush.",
+        "Shush!",
+        "Enough!",
+        "Jarvis, pause.",
+        "Pause !",
+        "Pose.",
+        "Arrête de m’écouter.",
+        "Stop listening to me.",
+        "Arrête de me répondre.",
+        "Ne me réponds plus.",
+        "Stop answering.",
+        "Laisse-moi tranquille.",
+        "Leave me alone!",
+    ] {
+        assert_eq!(DirectCommand::recognize(text), None, "{text}");
     }
 }
 
@@ -220,24 +218,13 @@ fn a_phrase_close_to_a_command_goes_to_the_model() {
 }
 
 #[test]
-fn stop_said_several_times_or_with_its_other_phrases_is_one_interrupt() {
+fn stop_said_several_times_with_or_without_the_name_is_one_interrupt() {
     for text in [
         "Stop stop.",
         "Stop, stop, stop !",
         "Stop. Stop.",
         "Jarvis, stop, Jarvis, stop.",
         "Jarvisse, stop, Jarvise, stop.",
-        "Stop, arrête.",
-        "Arrête, arrête !",
-        "Tais-toi, tais-toi.",
-        "Stoppe, stop !",
-        "Attends, attends, attends.",
-        "Stop it, stop it!",
-        "Wait, wait.",
-        "Stop toi, stop toi !",
-        "Chut, chut.",
-        "Arrête-toi, tais-toi.",
-        "Shut up, shut up!",
     ] {
         assert_eq!(DirectCommand::recognize(text), Some(Interrupt), "{text}");
     }
@@ -269,11 +256,12 @@ fn interrupt_phrase() -> impl Strategy<Value = String> {
 fn phrase_of(
     wanted: impl Fn(DirectCommand) -> bool,
 ) -> impl Strategy<Value = (String, DirectCommand)> {
-    let stops = STOP_PHRASES.iter().map(|(phrase, _)| (*phrase, Interrupt));
+    let stops = [(STOP, Interrupt)];
     let others = PHRASES
         .iter()
         .flat_map(|(command, phrases)| phrases.iter().map(|phrase| (*phrase, *command)));
     let phrases: Vec<_> = stops
+        .into_iter()
         .chain(others)
         .filter(|(_, command)| wanted(*command))
         .collect();
@@ -381,21 +369,6 @@ proptest! {
     ) {
         let marked = format!("{before}{text}{after}");
         prop_assert_eq!(DirectCommand::recognize(&marked), DirectCommand::recognize(&text), "{:?}", marked);
-    }
-}
-
-#[test]
-fn a_pause_asked_with_a_few_more_words_is_a_pause() {
-    for text in [
-        "Laisse-moi tranquille, s'il te plaît.",
-        "Jarvis, mets-toi en pause.",
-        "Tais-toi un moment !",
-    ] {
-        assert_eq!(
-            DirectCommand::recognize(text),
-            Some(DirectCommand::Pause),
-            "{text}"
-        );
     }
 }
 

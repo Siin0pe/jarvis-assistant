@@ -399,6 +399,7 @@ async fn changing_push_to_talk_during_a_wake_cut_never_deadlocks() {
     let orchestrator = Arc::new(Orchestrator::new(
         OrchestratorPorts {
             engine: Arc::new(engine),
+            judge: Arc::new(jarvis_protocol::mock::MockSpeechJudge::new(Vec::new())),
             voice: voice.clone(),
             profiles: Arc::new(FakeProfiles::new()),
             cards: Arc::new(FakeCards::default()),

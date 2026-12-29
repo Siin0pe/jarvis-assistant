@@ -44,7 +44,7 @@ use crate::vad::{SAMPLE_RATE, Vad, samples_in};
 use crate::wake::Addressing;
 use one_speech::OneSpeech;
 use over_voice::{AfterEcho, after_echo};
-use silent_turn::SilentTurn;
+use silent_turn::{SilentTurn, stops_already};
 use whole::Whole;
 
 /// One block the listening thread read.
@@ -432,7 +432,11 @@ impl Hearing {
         let lang = self.said_lang;
         if self.echo_words == 0 {
             match self.filter.judge(&text, lang, now) {
-                Heard::User => self.barge_in(out),
+                Heard::User => {
+                    if stops_already(&text) {
+                        self.barge_in(out);
+                    }
+                }
                 Heard::Echo => self.echo_words = words(&text, lang).len(),
                 Heard::Nothing => {}
             }
@@ -441,7 +445,12 @@ impl Hearing {
         match after_echo(&self.filter, self.echo_words, &text, lang, now) {
             AfterEcho::Echo(count) => self.echo_words = count,
             AfterEcho::Unsure => {}
-            AfterEcho::User => self.barge_in(out),
+            AfterEcho::User => {
+                let user = after_words(&text, self.echo_words, lang);
+                if stops_already(user) {
+                    self.barge_in(out);
+                }
+            }
         }
     }
 
@@ -477,9 +486,6 @@ impl Hearing {
             Heard::Echo => tracing::debug!("Jarvis's own voice heard, dropped"),
             Heard::Nothing => tracing::debug!("transcript without words dropped"),
             Heard::User => {
-                if self.may_cut() {
-                    self.barge_in(out);
-                }
                 // The user's words, without the echo of Jarvis's voice that
                 // opened the utterance or came between them.
                 let kept = (self.filter).without_echo(
@@ -488,6 +494,9 @@ impl Hearing {
                     read.now,
                 );
                 let said = kept.as_str();
+                if self.may_cut() && stops_already(said) {
+                    self.barge_in(out);
+                }
                 // His words taken out, that opened the utterance or not: a
                 // second pass on the whole audio would write them back.
                 let echo = (words(text, *lang).len()).saturating_sub(words(said, *lang).len());
@@ -528,7 +537,7 @@ impl Hearing {
     ) {
         match Addressing::read(text) {
             Addressing::Call { request } => {
-                if self.may_cut() {
+                if self.may_cut() && stops_already(&request) {
                     self.barge_in(out);
                 }
                 out.push(VoiceEvent::Wake);

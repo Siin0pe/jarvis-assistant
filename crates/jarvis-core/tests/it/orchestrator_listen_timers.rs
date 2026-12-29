@@ -302,12 +302,15 @@ async fn a_voice_talking_in_the_room_does_not_hold_the_return_to_rest() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn stop_listening_to_me_pauses_and_the_pause_keeps_the_conversation() {
+async fn a_pause_keeps_the_conversation() {
     let (mut s, _listener) = woken_for(&["Un.", "Il est midi."]).await;
     s.voice.emit(said("Compte avec moi.", Lang::Fr));
     turn_for(&mut s, "Compte avec moi.").await;
     let conversation = s.orchestrator.session().id;
-    s.voice.emit(said("Arrête de m'écouter.", Lang::Fr));
+    assert_eq!(
+        s.orchestrator.try_handle(Command::ListenPause).await,
+        Ok(CommandOutcome::Accepted)
+    );
     until(&mut s.events, |envelope| {
         envelope.event
             == Event::ListenState {

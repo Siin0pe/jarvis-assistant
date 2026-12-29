@@ -10,17 +10,6 @@ pub(super) const PHRASES: &[(DirectCommand, &[&str])] = &[
         DirectCommand::CloseFollowUp,
         &["thanks", "thank you", "that's all", "never mind"],
     ),
-    (
-        DirectCommand::Pause,
-        &[
-            "stop listening to me",
-            "stop answering",
-            "stop answering me",
-            "stop responding",
-            "leave me alone",
-            "leave me alone for a while",
-        ],
-    ),
     (DirectCommand::EndSession, &["stop listening", "goodbye"]),
     (DirectCommand::Repeat, &["repeat"]),
     (DirectCommand::Shorter, &["shorter"]),

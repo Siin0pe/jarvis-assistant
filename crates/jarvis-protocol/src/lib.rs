@@ -181,7 +181,8 @@ pub use traits::{
     AnswerStream, ChatModel, Engine, EngineError, EngineEvent, LaunchSettings, McpServerSpec,
     ModelEndpoint, ModelError, ModelServer, PermissionStore, PluginEngineSpec, PluginNoticeMessage,
     PluginStore, ProfileStore, RecordedSettings, RequestedAction, SecretValues, SessionStore,
-    SettingsStore, SkillDoc, StoreError, TokenUsage, TurnContext, VoiceError, VoiceLink,
+    SettingsStore, SkillDoc, SpeechJudge, SpokenIntent, StoreError, TokenUsage, TurnContext,
+    VoiceError, VoiceLink,
 };
 pub use turn::{LatencyStats, Session, TURN_SPAN, Turn, TurnError, TurnStatus, UserInput};
 pub use units::{Bytes, Gib, Mib, Millis, Timestamp};

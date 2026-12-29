@@ -142,6 +142,7 @@ fn setup_with_profiles(
     let orchestrator = Arc::new(Orchestrator::new(
         OrchestratorPorts {
             engine,
+            judge: Arc::new(jarvis_protocol::mock::MockSpeechJudge::new(Vec::new())),
             voice,
             profiles: profiles.clone(),
             cards: Arc::new(FakeCards::default()),
@@ -513,6 +514,7 @@ async fn a_spoken_yes_after_interruption_never_accepts_the_old_turns_card() {
     let orchestrator = Arc::new(Orchestrator::new(
         OrchestratorPorts {
             engine: Arc::new(LeakyEngine::default()),
+            judge: Arc::new(jarvis_protocol::mock::MockSpeechJudge::new(Vec::new())),
             voice: voice.clone(),
             profiles: Arc::new(FakeProfiles::new()),
             cards: gate.clone(),
