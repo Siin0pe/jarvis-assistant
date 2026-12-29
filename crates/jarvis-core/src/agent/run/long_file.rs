@@ -27,7 +27,9 @@ use super::super::prompt::{PromptBudget, attached_request, input_text};
 use super::ending::{say_lines_cut, say_partly_read, say_reading_whole};
 use super::parts::Parts;
 use super::stop::{Stop, emit, race};
-use lines::{ANSWER_MAX_BYTES, Beside, LINES_ONLY, Named, REST_TOO, TOO_LONG, WHICH_LINES};
+use lines::{
+    ANSWER_MAX_BYTES, Beside, LINES_ONLY, Named, REST_TOO, TOO_LONG, WHICH_LINES, is_ambiguous,
+};
 use notes::{CUT, kept, longest};
 
 /// How much of the user's files one turn reads in parts, at most (proposed):
@@ -316,8 +318,13 @@ impl Reading {
         if let Some(needs) = self.needs {
             return Ok(needs);
         }
-        let which = self.answer(through, WHICH_LINES).await?;
-        let needs = if let Some(named) = Named::parse(&which) {
+        let named = if is_ambiguous(&self.question) {
+            None
+        } else {
+            let which = self.answer(through, WHICH_LINES).await?;
+            Named::parse(&which, &self.question)
+        };
+        let needs = if let Some(named) = named {
             let beside = if self.answer(through, REST_TOO).await?.trim() == LINES_ONLY {
                 Beside::Nothing
             } else {
@@ -334,7 +341,7 @@ impl Reading {
     /// The model's short answer to `system` about the request, always the same
     /// one for the same request.
     async fn answer(&self, through: Through<'_>, system: &str) -> Result<String, Stop> {
-        let asked = lines::ungrouped(&self.question);
+        let asked = self.question.clone();
         let (answered, _) = self
             .written(
                 through,

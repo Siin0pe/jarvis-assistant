@@ -27,7 +27,7 @@ async fn the_lines_a_request_names_are_given_as_they_are_with_no_note() {
         ("LINES 700 760", 699..760),
     ] {
         let model = fakes::model(vec![says(&[named]), says(&["LINES"]), says(&["Voilà."])]);
-        let request = with_files("garde les 1 200 premières lignes", &[NOTES]);
+        let request = with_files("garde les lignes 700 à 760", &[NOTES]);
         let events = run(
             &agent(&model, &reader(&text), &Arc::new(opening())),
             request,
@@ -58,7 +58,7 @@ async fn the_lines_a_request_names_are_given_as_they_are_with_no_note() {
         let ToolContent::Text { text: asked } = &asked[0] else {
             panic!("a text");
         };
-        assert_eq!(asked, "The user's request: garde les 1200 premières lignes");
+        assert_eq!(asked, "The user's request: garde les lignes 700 à 760");
     }
 }
 
@@ -135,6 +135,37 @@ async fn cells_and_shapes_are_never_given_as_lines() {
         assert_eq!(model.requests().len(), 6, "{file}");
         assert_eq!(parts(&model).len(), 5, "{file}");
         assert!(told(&model).starts_with("[Jarvis read this whole file"));
+    }
+}
+
+/// « 1 200 » is one number or two, in the request or in the model's answer: the
+/// file is read whole rather than 200 lines called all those asked for.
+#[tokio::test]
+async fn a_number_read_two_ways_gives_no_line() {
+    for (request, answer) in [
+        ("garde les 1 200 premières lignes", None),
+        ("donne les lignes 100 150", None),
+        ("garde les 1200 premières lignes", Some("FIRST 1 200")),
+        ("garde les mille deux cents premières", Some("LINES 1 200")),
+    ] {
+        let mut answers: Vec<_> = answer.iter().map(|&answer| says(&[answer])).collect();
+        answers.extend(found_in(5));
+        answers.push(says(&["Voilà."]));
+        let model = fakes::model(answers);
+        let request = with_files(request, &[NOTES]);
+        run(
+            &agent(&model, &reader(&minutes(1_500)), &Arc::new(opening())),
+            request,
+        )
+        .await;
+        // Which lines is not even asked of a request that reads two ways.
+        let certain = |asked: &&ChatRequest| asked.sampling == Sampling::MostLikely;
+        let asked = model.requests().iter().filter(certain).count();
+        assert_eq!(asked, usize::from(answer.is_some()));
+        assert_eq!(parts(&model).len(), 5);
+        let told = told(&model);
+        assert!(told.starts_with("[Jarvis read this whole file"), "{told}");
+        assert!(!told.contains("names lines"), "{told}");
     }
 }
 

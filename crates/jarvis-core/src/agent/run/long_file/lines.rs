@@ -58,21 +58,17 @@ otherwise. There are more lines than these: never say that the file holds only t
 /// the 9B model forgot the summary asked for with them.
 const AFTER_NOTES: &str = "Answer the rest of the request first, then give these word for word.";
 
-/// `request` with « 1 200 » written « 1200 »: given back as it is, it would read
-/// as from line 1 to line 200.
-pub(super) fn ungrouped(request: &str) -> String {
-    let mut plain = String::with_capacity(request.len());
-    for (at, c) in request.char_indices() {
-        let digits =
-            |text: &mut dyn Iterator<Item = char>| text.take_while(char::is_ascii_digit).count();
-        let groups = matches!(c, ' ' | '\u{a0}' | '\u{202f}')
-            && (1..=3).contains(&digits(&mut request[..at].chars().rev()))
-            && digits(&mut request[at + c.len_utf8()..].chars()) == 3;
-        if !groups {
-            plain.push(c);
-        }
-    }
-    plain
+/// Whether `request` holds a number that can be read two ways: « 1 200 » is
+/// one thousand two hundred or 1, then 200. No line is taken from a guess.
+pub(super) fn is_ambiguous(request: &str) -> bool {
+    request.char_indices().any(|(at, c)| {
+        let after = &request[at + c.len_utf8()..];
+        (c.is_whitespace() || matches!(c, '.' | ',' | '\'' | '’'))
+            && request[..at]
+                .trim_end()
+                .ends_with(|before: char| before.is_ascii_digit())
+            && after.chars().take_while(char::is_ascii_digit).count() == 3
+    })
 }
 
 /// The lines a request names by their place, the first one being 1.
@@ -107,9 +103,16 @@ pub(super) struct Given {
 
 impl Named {
     /// What the model `answered` to [`WHICH_LINES`]: `None` when the request
-    /// names no line, or for anything else than the lines asked for.
-    pub(super) fn parse(answered: &str) -> Option<Self> {
+    /// names no line, or for anything else than the lines asked for. `FIRST 1
+    /// 200` may be a number in two: it is a range only when `request`, with the
+    /// earlier ones it comes with, writes both and not « 1200 », or when it is
+    /// one line named twice.
+    pub(super) fn parse(answered: &str, request: &str) -> Option<Self> {
         let number = |word: &str| word.parse().ok().filter(|number| *number > 0);
+        let written = |number: &str| {
+            let mut numbers = request.split(|c: char| !c.is_ascii_digit());
+            numbers.any(|written| written == number)
+        };
         let answered = answered.trim_end().trim_end_matches('.');
         let words: Vec<_> = answered.split_whitespace().collect();
         match words[..] {
@@ -121,7 +124,11 @@ impl Named {
                 Some(Self::Between(line, line))
             }
             // « les lignes 80 à 90 » gave « FIRST 80 90 » too.
-            ["LINES" | "FIRST", from, to] => {
+            ["LINES" | "FIRST", from, to]
+                if to.len() != 3
+                    || (from == to || written(from) && written(to))
+                        && !written(&[from, to].concat()) =>
+            {
                 let (from, to) = (number(from)?, number(to)?);
                 (from <= to).then_some(Self::Between(from, to))
             }
@@ -226,9 +233,12 @@ mod tests {
     use super::*;
 
     fn given(answered: &str, text: &str, most: usize) -> Option<(String, Option<(usize, usize)>)> {
-        let given = Named::parse(answered)
-            .expect("lines")
-            .of(text, "N", most, Beside::Nothing)?;
+        let given = Named::parse(answered, answered).expect("lines").of(
+            text,
+            "N",
+            most,
+            Beside::Nothing,
+        )?;
         let (_, lines) = given.told.split_once("]\n").expect("a note");
         Some((lines.to_owned(), given.cut))
     }
@@ -254,22 +264,54 @@ mod tests {
             ("", None),
             ("LINES 1 99999999999999999999999", None),
         ] {
-            assert_eq!(Named::parse(answered), expected, "{answered}");
+            assert_eq!(Named::parse(answered, answered), expected, "{answered}");
         }
     }
 
     #[test]
-    fn a_grouped_number_is_one_number() {
-        for (request, plain) in [
-            ("les 1 200 premières", "les 1200 premières"),
-            ("la ligne 12\u{202f}500 ?", "la ligne 12500 ?"),
-            ("les 1\u{a0}200\u{a0}000 lignes", "les 1200000 lignes"),
-            ("lignes 80 à 900", "lignes 80 à 900"),
-            ("le 3 et 12 mars 2027", "le 3 et 12 mars 2027"),
-            ("en 2027 100 lignes", "en 2027 100 lignes"),
-            ("1 20 premières", "1 20 premières"),
+    fn a_number_read_two_ways_is_ambiguous() {
+        for request in [
+            "les 1 200 premières",
+            "la ligne 12\u{202f}500 ?",
+            "les 1\u{a0}200\u{a0}000 lignes",
+            "les 1.200 premières",
+            "les 1  200 premières",
+            "les 1'200 premières",
+            "les 1’200 premières",
+            "the first 1,200 lines",
+            "donne les lignes 100 150",
+            "les lignes 5 100",
         ] {
-            assert_eq!(ungrouped(request), plain);
+            assert!(is_ambiguous(request), "{request}");
+        }
+        for request in [
+            "les 1200 premières",
+            "lignes 80 à 900",
+            "la ligne 120.",
+            "le 3 et 12 mars 2027",
+            "lignes 5 et 100",
+            "les lignes 5 10",
+        ] {
+            assert!(!is_ambiguous(request), "{request}");
+        }
+    }
+
+    #[test]
+    fn an_answer_read_two_ways_needs_its_numbers_in_the_request() {
+        let request = "lignes 1 à 200";
+        let asked = Some(Named::Between(1, 200));
+        assert_eq!(Named::parse("LINES 1 200", request), asked);
+        assert_eq!(Named::parse("FIRST 1 200", request), asked);
+        let twice = Named::parse("LINES 200 200", "la ligne deux cents");
+        assert_eq!(twice, Some(Named::Between(200, 200)));
+        for request in [
+            "les mille deux cents premières",
+            "les 1200 premières",
+            "- garde les lignes 1 à 200\nThe user's request: plutôt les 1200 premières",
+            "1 fichier avec les 1200 premières et un résumé de 200 mots",
+        ] {
+            assert_eq!(Named::parse("FIRST 1 200", request), None);
+            assert_eq!(Named::parse("LINES 1 200", request), None);
         }
     }
 
@@ -292,7 +334,7 @@ mod tests {
     #[test]
     fn a_line_past_the_end_is_told_missing() {
         let told =
-            Named::parse("LINES 7 9")
+            Named::parse("LINES 7 9", "")
                 .expect("lines")
                 .of("a\nb\n", "2", 100, Beside::Nothing);
         let told = told.expect("a note").told;
@@ -303,7 +345,7 @@ mod tests {
     fn lines_past_the_end_are_told_missing() {
         for beside in [Beside::Nothing, Beside::Notes] {
             let told = |answered: &str| {
-                let named = Named::parse(answered).expect("lines");
+                let named = Named::parse(answered, answered).expect("lines");
                 named.of("a\nb\nc\n", "3", 100, beside).expect("lines").told
             };
             assert!(told("LINES 2 9").contains("lines past it"));
@@ -313,7 +355,7 @@ mod tests {
 
     #[test]
     fn a_cut_note_says_what_was_asked_and_what_is_given() {
-        let named = Named::parse("LINES 2 4").expect("lines");
+        let named = Named::parse("LINES 2 4", "").expect("lines");
         let given = named.of("un\ndeux\ntrois\nquatre\n", "4", 11, Beside::Notes);
         let given = given.expect("lines");
         assert_eq!(given.cut, Some((2, 3)));
