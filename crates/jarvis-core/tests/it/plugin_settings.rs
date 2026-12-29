@@ -268,3 +268,56 @@ async fn an_unknown_plugin_has_no_settings() {
         }
     ));
 }
+
+#[tokio::test]
+async fn a_plugin_without_its_required_settings_starts_only_once_they_are_filled() {
+    let launcher = FakeLauncher::with(&[("agenda", &["agenda.list"])]);
+    let mut needy = agenda(true);
+    for decl in &mut needy.manifest.settings {
+        decl.required = decl.key.starts_with("caldav");
+    }
+    let mut s = setup(launcher, vec![needy], FakePluginStore::default());
+    s.host.start();
+    assert_eq!(state_of(&mut s.events, AGENDA).await, PluginState::Starting);
+    assert_eq!(
+        state_of(&mut s.events, AGENDA).await,
+        PluginState::NeedsSettings
+    );
+
+    // One of the two is not enough.
+    let one = configure(&[("caldav-url", Some(text("https://dav.example/cal/")))]);
+    let outcome = s.host.try_handle(one).await.expect("the host's command");
+    assert_eq!(outcome, CommandOutcome::Accepted);
+    assert_eq!(state_of(&mut s.events, AGENDA).await, PluginState::Starting);
+    assert_eq!(
+        state_of(&mut s.events, AGENDA).await,
+        PluginState::NeedsSettings
+    );
+    assert_eq!(s.launcher.starts(), 0, "launched without a setting");
+
+    let both = configure(&[("caldav-password", Some(text("hunter2")))]);
+    let outcome = s.host.try_handle(both).await.expect("the host's command");
+    assert_eq!(outcome, CommandOutcome::Accepted);
+    assert_eq!(state_of(&mut s.events, AGENDA).await, PluginState::Starting);
+    assert_eq!(state_of(&mut s.events, AGENDA).await, PluginState::Running);
+    assert_eq!(s.launcher.starts(), 1);
+
+    // It can be turned off while it waits, as any plugin.
+    let emptied = configure(&[("caldav-url", None)]);
+    let outcome = s
+        .host
+        .try_handle(emptied)
+        .await
+        .expect("the host's command");
+    assert_eq!(outcome, CommandOutcome::Accepted);
+    assert_eq!(state_of(&mut s.events, AGENDA).await, PluginState::Starting);
+    assert_eq!(
+        state_of(&mut s.events, AGENDA).await,
+        PluginState::NeedsSettings
+    );
+    s.host
+        .disable(&PluginId::new(AGENDA))
+        .await
+        .expect("a known plugin");
+    assert_eq!(state_of(&mut s.events, AGENDA).await, PluginState::Disabled);
+}

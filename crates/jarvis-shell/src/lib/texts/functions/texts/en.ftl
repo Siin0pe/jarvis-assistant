@@ -8,6 +8,7 @@ functions-functions-missing = Functions are not available.
 functions-functions-none = No function is installed.
 functions-functions-on = on
 functions-functions-off = off
+functions-functions-needsSettings = on, to set up
 functions-functions-starting = starting…
 functions-functions-restarting = restarting…
 functions-functions-failed = stopped after three crashes

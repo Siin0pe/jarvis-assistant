@@ -201,12 +201,14 @@ pub(crate) fn system_prompt(
     } else {
         prompt.push('\n');
         prompt.extend(connections.iter().flat_map(|known| {
-            let state = if known.connected {
-                " (connected)\n"
-            } else {
-                " (not connected)\n"
+            let (state, address) = match (known.connected, &known.account) {
+                (true, Some(account)) => {
+                    (" (connected, the user's own address: ", account.as_str())
+                }
+                (true, None) => (" (connected", ""),
+                (false, _) => (" (not connected", ""),
             };
-            ["- ", known.name.as_str(), state]
+            ["- ", known.name.as_str(), state, address, ")\n"]
         }));
     }
     prompt.push_str(CONNECTIONS_RULE);

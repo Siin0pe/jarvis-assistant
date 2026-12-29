@@ -13,6 +13,7 @@ use async_trait::async_trait;
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
+use crate::connection::AccountAddress;
 use crate::ids::{PluginId, TurnId};
 use crate::plugin::ToolPolicy;
 use crate::process::ProcessExit;
@@ -79,6 +80,12 @@ pub struct NextEventRequest {
 pub trait McpSession: Send + Sync {
     /// The tools the server listed when it started.
     fn tools(&self) -> &[ToolSpec];
+
+    /// The address of the account the server acts for, when it is known: the
+    /// user's own, for « envoie-moi un mail ». By default, none.
+    fn account(&self) -> Option<&AccountAddress> {
+        None
+    }
 
     /// The lookup tool [`object`](Self::object) calls for `call`, when it
     /// needs an object name from the server. The permission gate checks

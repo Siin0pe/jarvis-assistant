@@ -67,7 +67,9 @@
   const tools = $derived(info.manifest.engine?.tools ?? []);
   const line = $derived(stateLine(pluginState));
   const hasSettings = $derived(info.manifest.settings.length > 0);
-  let tab = $state<"tools" | "settings">("tools");
+  const toSetUp = $derived(pluginState.status === "needs_settings");
+  /** The settings first while a required one is empty; the user's choice after. */
+  let tab = $derived<"tools" | "settings">(toSetUp ? "settings" : "tools");
   /** The drawn position: the core's; a move is put back at once and only asked for. */
   let shown = $derived(on);
   const id = $props.id();

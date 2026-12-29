@@ -40,6 +40,23 @@ async fn link_gmail(link: &ConnectionLink) -> Result<String, String> {
         .expect("the call ends")
 }
 
+#[tokio::test]
+async fn the_model_learns_the_address_of_a_connected_account() {
+    let address = jarvis_protocol::AccountAddress::parse("me@example.com");
+    let setup = setup(
+        Script {
+            account: address.clone(),
+            ..Script::default()
+        },
+        Vec::new(),
+    );
+    let link = bound(&setup);
+    assert!(link_gmail(&link).await.is_ok());
+    let known = link.known();
+    assert!(known[0].connected);
+    assert_eq!(known[0].account, address);
+}
+
 fn linkable(link: &ConnectionLink) -> Vec<CatalogueId> {
     link.linkable().iter().map(|account| account.id).collect()
 }

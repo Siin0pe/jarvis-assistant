@@ -58,8 +58,9 @@ mod session;
 pub mod test_support;
 
 pub use connection::{
-    AUTHORIZATION_WAIT, Browser, CLIENT_METADATA_URL, CLIENT_NAME, HttpConnector, McpRegistry,
-    RegisteredClient, RegisteredServer, SystemBrowser, google_agenda_next_event, google_servers,
+    AUTHORIZATION_WAIT, AccountLookup, Browser, CLIENT_METADATA_URL, CLIENT_NAME, HttpConnector,
+    McpRegistry, RegisteredClient, RegisteredServer, SystemBrowser, google_agenda_next_event,
+    google_servers,
 };
 pub use known_failure::KnownFailure;
 use notices::Notices;

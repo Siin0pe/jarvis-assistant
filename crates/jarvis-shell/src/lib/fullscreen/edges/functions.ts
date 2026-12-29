@@ -10,6 +10,7 @@ import type { Lang } from "../../protocol/Lang";
 import type { PluginId } from "../../protocol/PluginId";
 import type { PluginInfo } from "../../protocol/PluginInfo";
 import type { PluginState } from "../../protocol/PluginState";
+import { isUsable } from "../../settings/functions";
 import type { TurnView } from "../../stores/hud";
 
 /** An icon of the bar: a function on, whose window the user can open. */
@@ -26,14 +27,9 @@ function stateOf(plugin: PluginInfo, states: Record<PluginId, PluginState>): Plu
   return states[plugin.manifest.plugin.id] ?? plugin.state;
 }
 
-/** Whether a plugin in this state can be used: on, starting or restarting. */
-function usable(state: PluginState): boolean {
-  return state.status !== "disabled" && state.status !== "failed";
-}
-
 /** The usable plugins, in the core's order, that declare a window. */
 export function windowed(plugins: PluginInfo[], states: Record<PluginId, PluginState>): PluginInfo[] {
-  return plugins.filter((p) => usable(stateOf(p, states)) && p.manifest.front?.window != null);
+  return plugins.filter((p) => isUsable(stateOf(p, states)) && p.manifest.front?.window != null);
 }
 
 /**
