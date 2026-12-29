@@ -17,7 +17,7 @@
   import type { Send } from "../../bridge/send";
   import type { CommandOutcome } from "../../protocol/CommandOutcome";
   import { isRunning, type TurnView } from "../../stores/hud";
-  import { texts } from "../../texts";
+  import { type Sentence, texts } from "../../texts";
   import Button from "../../ui/Button.svelte";
   import FileChips from "../../ui/FileChips.svelte";
   import { takesKeys } from "../keys";
@@ -56,7 +56,7 @@
 
   let open = $state(untrack(() => initialDraft !== undefined));
   let draft = $state(untrack(() => initialDraft ?? ""));
-  let error: string | null = $state(null);
+  let error: Sentence | null = $state(null);
   let files: readonly string[] = $state.raw(untrack(() => attached));
   let sending = $state(false);
   /** A system dialog is open, or the clipboard is being read. */
@@ -135,7 +135,7 @@
     if (inField && pasted.text !== "" && (multiline || !/[\r\n]/.test(pasted.text))) return;
     if (pasted.text === "" && pasted.files.length === 0) return;
     event.preventDefault();
-    void choose(() => take(pasted), texts.entry.pasteFailed);
+    void choose(() => take(pasted), () => texts.entry.pasteFailed);
   }
 
   /** Puts what was pasted in the request. */
@@ -143,16 +143,16 @@
     open = true;
     if (pasted.text !== "") return insert(pasted.text.replace(/\r\n?/g, "\n"));
     if (pasted.files.length === 0) {
-      error = texts.entry.pasteNothing;
+      error = () => texts.entry.pasteNothing;
       return;
     }
     for (const file of pasted.files) {
       if (!isImage(file)) {
-        error = texts.entry.pasteFile;
+        error = () => texts.entry.pasteFile;
         continue;
       }
       const path = await saveImage(file).catch(() => {
-        error = texts.entry.saveFailed;
+        error = () => texts.entry.saveFailed;
         return null;
       });
       if (path !== null) files = joined(files, [path]);
@@ -180,7 +180,7 @@
   }
 
   /** Runs `action`, which waits for a system dialog or the clipboard; `failed` when it could not. */
-  async function choose(action: () => Promise<void>, failed: string): Promise<void> {
+  async function choose(action: () => Promise<void>, failed: Sentence): Promise<void> {
     if (!ready || busy) return;
     choosing = true;
     error = null;
@@ -243,10 +243,10 @@
     error = null;
     try {
       const outcome = await send(command);
-      error = refusal(outcome);
+      error = refusal(outcome) === null ? null : () => refusal(outcome) ?? "";
       return error === null ? outcome : null;
     } catch {
-      error = texts.entry.unreachable;
+      error = () => texts.entry.unreachable;
       return null;
     } finally {
       sending = false;
@@ -265,13 +265,13 @@
         aria-label={texts.entry.attach}
         title={texts.entry.attach}
         aria-disabled={busy || !ready}
-        onclick={() => void choose(pick, texts.entry.pickFailed)}>+</button
+        onclick={() => void choose(pick, () => texts.entry.pickFailed)}>+</button
       >
       <button
         type="button"
         class="tool"
         aria-disabled={busy || !ready}
-        onclick={() => void choose(async () => take(await readClipboard()), texts.entry.pasteFailed)}
+        onclick={() => void choose(async () => take(await readClipboard()), () => texts.entry.pasteFailed)}
       >
         {texts.entry.paste}
       </button>
@@ -310,7 +310,7 @@
   {#if files.length > 0 || error !== null}
     <div class="above">
       {#if error !== null}
-        <p id="{id}-error" class="error" role="alert">{error}</p>
+        <p id="{id}-error" class="error" role="alert">{error()}</p>
       {/if}
       {#if open && files.length > 0}
         <FileChips paths={files} {busy} onremove={remove} />

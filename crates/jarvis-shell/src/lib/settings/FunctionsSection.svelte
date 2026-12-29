@@ -29,7 +29,7 @@
   import type { PluginState } from "../protocol/PluginState";
   import type { ToolPolicy } from "../protocol/ToolPolicy";
   import type { HudState } from "../stores/hud";
-  import { texts } from "../texts";
+  import { type Sentence, texts } from "../texts";
   import type { ToolLevel } from "../texts/plugins";
   import Button from "../ui/Button.svelte";
   import ConnectionCard from "./ConnectionCard.svelte";
@@ -77,7 +77,7 @@
   let connectionsRead = $state(false);
   /** Connection commands not yet answered, and the last refusal of each. */
   let connectionSending = $state<Record<ConnectionId, boolean>>({});
-  let connectionRefusals = $state<Record<ConnectionId, string>>({});
+  let connectionRefusals = $state<Record<ConnectionId, Sentence>>({});
   /** The connection whose removal waits for the user. */
   let removing = $state<ConnectionId | null>(null);
   /** The window that adds a connection is open. */
@@ -85,10 +85,12 @@
   /** Switches moved and not yet answered. */
   let sending = $state<Record<PluginId, boolean>>({});
   let asked = $state<Record<PluginId, Asked>>({});
-  let refusals = $state<Record<PluginId, string>>({});
+  let refusals = $state<Record<PluginId, Sentence>>({});
   /** A permission change is on its way to the core. */
   let busy = $state(false);
-  let notice: { text: string; problem: boolean } | null = $state(null);
+  let notice = $state<{ text: Sentence; problem: boolean } | null>(null);
+  /** The notice in the language shown, for the pages. */
+  const said = $derived.by(() => (notice === null ? null : { text: notice.text(), problem: notice.problem }));
 
   const plugins = $derived(listed.kind === "ready" ? listed.plugins : []);
   const connections = $derived(current(listedConnections, hud.connections));
@@ -196,8 +198,11 @@
     } finally {
       delete connectionSending[connectionId];
     }
-    if (outcome === null) connectionRefusals[connectionId] = texts.connections.refused.unreachable;
-    else if (outcome.status === "rejected") connectionRefusals[connectionId] = connectionRefusal(outcome.error);
+    if (outcome === null) connectionRefusals[connectionId] = () => texts.connections.refused.unreachable;
+    else if (outcome.status === "rejected") {
+      const { error } = outcome;
+      connectionRefusals[connectionId] = () => connectionRefusal(error);
+    }
     else return true;
     return false;
   }
@@ -256,8 +261,11 @@
     } finally {
       delete sending[pluginId];
     }
-    if (outcome === null) refusals[pluginId] = texts.functions.refused.unreachable;
-    else if (outcome.status === "rejected") refusals[pluginId] = pluginRefusal(outcome.error);
+    if (outcome === null) refusals[pluginId] = () => texts.functions.refused.unreachable;
+    else if (outcome.status === "rejected") {
+      const { error } = outcome;
+      refusals[pluginId] = () => pluginRefusal(error);
+    }
     else asked[pluginId] = { on, seen: hud.plugins[pluginId] };
   }
 
@@ -272,18 +280,19 @@
       try {
         outcome = await send({ type: "permission.update", settings: next });
       } catch {
-        notice = { text: texts.permissions.refused.unreachable, problem: true };
+        notice = { text: () => texts.permissions.refused.unreachable, problem: true };
         return;
       }
       if (outcome.status !== "rejected") {
         permissions = { kind: "ready", settings: accepted(next) };
-        notice = { text: texts.functions.saved, problem: false };
+        notice = { text: () => texts.functions.saved, problem: false };
         return;
       }
       if (outcome.error.code === "conflict" && (await loadPermissions())) {
-        notice = { text: texts.permissions.refused.conflict, problem: true };
+        notice = { text: () => texts.permissions.refused.conflict, problem: true };
       } else {
-        notice = { text: refusalText(outcome.error), problem: true };
+        const { error } = outcome;
+        notice = { text: () => refusalText(error), problem: true };
       }
     } finally {
       busy = false;
@@ -343,12 +352,12 @@
       <ConnectionCard
         info={selectedConnection}
         sending={connectionSending[connectionId] !== undefined}
-        refusal={connectionRefusals[connectionId] ?? null}
+        refusal={connectionRefusals[connectionId]?.() ?? null}
         confirmingRemove={removing === connectionId}
         settings={permissions.kind === "ready" ? permissions.settings : null}
         permissionsFailed={permissions.kind === "failed"}
         {busy}
-        {notice}
+        notice={said}
         onconnect={() => void connect(connectionId)}
         onreconnect={() => void reconnect(connectionId)}
         ondisconnect={() => void disconnect(connectionId)}
@@ -366,12 +375,12 @@
         pluginState={stateOf(selected)}
         on={onOf(selected)}
         switching={sending[id] !== undefined}
-        refusal={refusals[id] ?? null}
+        refusal={refusals[id]?.() ?? null}
         alsoOn={alsoOn(selected, plugins, onOf, hud.settings?.language ?? "fr")}
         settings={permissions.kind === "ready" ? permissions.settings : null}
         permissionsFailed={permissions.kind === "failed"}
         {busy}
-        {notice}
+        notice={said}
         language={hud.settings?.language ?? "fr"}
         {send}
         ontoggle={(on) => void toggle(id, on)}

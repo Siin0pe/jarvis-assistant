@@ -18,7 +18,7 @@
   import type { MemoryId } from "../protocol/MemoryId";
   import type { MemoryItem } from "../protocol/MemoryItem";
   import type { HudState } from "../stores/hud";
-  import { texts } from "../texts";
+  import { type Sentence, texts } from "../texts";
   import Button from "../ui/Button.svelte";
   import Checkbox from "../ui/Checkbox.svelte";
   import SettingRow from "../ui/SettingRow.svelte";
@@ -46,14 +46,14 @@
   /** Bumped to draw the checkbox again from the core's value after a refusal. */
   let resets = $state(0);
   /** The last change or refusal, read by a screen reader. */
-  let announced = $state("");
+  let announced = $state<Sentence | null>(null);
   let confirming = $state(false);
   let clearing = $state(false);
   /** The item being corrected, if one is. */
   let editing = $state<MemoryId | null>(null);
   /** The text typed for it, and why the core refused it. */
   let draft = $state("");
-  let refusal = $state("");
+  let refusal = $state<Sentence | null>(null);
   let saving = $state(false);
   let section: HTMLElement;
   /** Bumped by a clear: a page asked before it would list erased items again. */
@@ -126,14 +126,14 @@
   async function setMemory(on: boolean): Promise<void> {
     const base = shown;
     if (base === null) return;
-    announced = "";
+    announced = null;
     let outcome: CommandOutcome;
     try {
       outcome = await send({ type: "settings.update", settings: { ...base, memory: on } });
     } catch {
       asked = null;
       resets += 1;
-      announced = texts.memory.refused.unreachable;
+      announced = () => texts.memory.refused.unreachable;
       return;
     }
     if (outcome.status === "accepted") {
@@ -141,7 +141,7 @@
       // The revision went up: read it again, so the next change is sent at it
       // even without the core's event.
       void loadSettings();
-      announced = on ? "" : texts.memory.turnedOff;
+      announced = on ? null : () => texts.memory.turnedOff;
       return;
     }
     // A conflict reads the core's newer settings; any other refusal leaves the
@@ -149,21 +149,23 @@
     if (outcome.status === "rejected" && outcome.error.code === "conflict") void loadSettings();
     asked = null;
     resets += 1;
-    announced = outcome.status === "rejected" ? settingRefusal(outcome.error) : texts.memory.refused.other;
+    announced =
+      outcome.status === "rejected" ? () => settingRefusal(outcome.error) : () => texts.memory.refused.other;
   }
 
   async function forget(id: MemoryId): Promise<void> {
-    announced = "";
+    announced = null;
     const index = items.findIndex((item) => item.id === id);
     let outcome: CommandOutcome;
     try {
       outcome = await send({ type: "memory.forget", id });
     } catch {
-      announced = texts.memory.refused.unreachable;
+      announced = () => texts.memory.refused.unreachable;
       return;
     }
     if (outcome.status !== "accepted") {
-      announced = outcome.status === "rejected" ? memoryRefusal(outcome.error) : texts.memory.refused.other;
+      announced =
+        outcome.status === "rejected" ? () => memoryRefusal(outcome.error) : () => texts.memory.refused.other;
       // The core no longer has it: neither does the list.
       if (outcome.status === "rejected" && outcome.error.code === "unknown_memory_item") {
         await drop(id);
@@ -173,7 +175,7 @@
       return;
     }
     await drop(id);
-    announced = texts.memory.forgotten;
+    announced = () => texts.memory.forgotten;
     await tick();
     focusAfterRemoval(section, "[data-edit]", index, "input[type=checkbox]");
   }
@@ -186,10 +188,10 @@
 
   function edit(item: MemoryItem): void {
     if (saving) return;
-    announced = "";
+    announced = null;
     editing = item.id;
     draft = item.content;
-    refusal = "";
+    refusal = null;
     void focusRow("input", item.id);
   }
 
@@ -204,8 +206,8 @@
     const id = editing;
     const content = draft;
     saving = true;
-    announced = "";
-    refusal = "";
+    announced = null;
+    refusal = null;
     let outcome: CommandOutcome | null = null;
     try {
       outcome = await send({ type: "memory.update", id, content });
@@ -216,7 +218,7 @@
     if (outcome?.status === "accepted") {
       items = items.map((item) => (item.id === id ? { ...item, content: content.trim() } : item));
       editing = null;
-      announced = texts.memory.corrected;
+      announced = () => texts.memory.corrected;
       void focusRow("[data-edit]", id);
       return;
     }
@@ -225,15 +227,15 @@
     if (error?.code === "unknown_memory_item") {
       const index = items.findIndex((item) => item.id === id);
       editing = null;
-      announced = memoryRefusal(error);
+      announced = () => memoryRefusal(error);
       await drop(id);
       await tick();
       focusAfterRemoval(section, "[data-edit]", index, "input[type=checkbox]");
       return;
     }
     if (editing !== id) return;
-    if (outcome === null) refusal = texts.memory.refused.unreachable;
-    else refusal = error === null ? texts.memory.refused.other : memoryRefusal(error);
+    if (outcome === null) refusal = () => texts.memory.refused.unreachable;
+    else refusal = error === null ? () => texts.memory.refused.other : () => memoryRefusal(error);
   }
 
   /** Escape on the field or its buttons cancels the correction only. */
@@ -263,18 +265,19 @@
   async function clearAll(): Promise<void> {
     if (clearing) return;
     clearing = true;
-    announced = "";
+    announced = null;
     let outcome: CommandOutcome;
     try {
       outcome = await send({ type: "memory.clear" });
     } catch {
       clearing = false;
-      announced = texts.memory.refused.unreachable;
+      announced = () => texts.memory.refused.unreachable;
       return;
     }
     clearing = false;
     if (outcome.status !== "accepted") {
-      announced = outcome.status === "rejected" ? memoryRefusal(outcome.error) : texts.memory.refused.other;
+      announced =
+        outcome.status === "rejected" ? () => memoryRefusal(outcome.error) : () => texts.memory.refused.other;
       return;
     }
     confirming = false;
@@ -283,7 +286,7 @@
     items = [];
     total = 0;
     next = null;
-    announced = texts.memory.cleared;
+    announced = () => texts.memory.cleared;
   }
 
   void loadSettings();
@@ -332,11 +335,11 @@
               <TextField
                 label={texts.memory.editField}
                 bind:value={draft}
-                error={refusal || undefined}
+                error={refusal?.()}
                 readonly={saving}
                 onkeydown={(event) => onFieldKey(event, item.id)}
               />
-              <span class="visually-hidden" role="alert">{refusal}</span>
+              <span class="visually-hidden" role="alert">{refusal?.() ?? ""}</span>
             </div>
             <span class="actions">
               <Button size="compact" aria-disabled={saving} onclick={() => void save()} onkeydown={(event) => onEscape(event, item.id)}>
@@ -392,7 +395,7 @@
     </div>
   {/if}
 
-  <div class="live" role="status">{announced}</div>
+  <div class="live" role="status">{announced?.() ?? ""}</div>
 </section>
 
 <style>
