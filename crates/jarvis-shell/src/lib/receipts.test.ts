@@ -158,13 +158,13 @@ describe("the receipts of a turn", () => {
 
   it("stay in the whole answer's panel", () => {
     const receipts = [{ id: "a", text: "Rappel annulé", outcome: "done" as const }];
-    const root = render(AnswerPanel, { request: "annule", text: "C'est fait.", receipts, onclose: () => undefined });
+    const root = render(AnswerPanel, { request: "annule", text: "C'est fait.", receipts, lang: "fr", onclose: () => undefined });
     expect(lines(root)).toEqual(["✓ Rappel annulé"]);
   });
 
   it("never tick an action refused, failed or cut short, and tell a reader how it ended", () => {
     for (const outcome of ["refused", "failed", "pending"] as const) {
-      const root = render(ReceiptLine, { text: "Créer un rappel", outcome });
+      const root = render(ReceiptLine, { text: "Créer un rappel", lang: "fr", outcome });
       expect(root.textContent).not.toContain("✓");
       expect(root.querySelector(".mark")?.getAttribute("aria-hidden")).toBe("true");
       expect(root.textContent.trim()).not.toMatch(/Créer un rappel$/);

@@ -18,9 +18,9 @@ use jarvis_core::{BetweenAnswers, EventBus, ModelReady, ModelsMoveGate, ProfileM
 use jarvis_protocol::mock::MockProfileStore;
 use jarvis_protocol::{
     Bytes, CatalogueModel, ContextSize, CoreSettings, Event, EventEnvelope, Gib, GraphicsChoice,
-    LatencyStats, LaunchSettings, Mib, ModelError, ModelProfile, ModelProfileId, ModelStrength,
-    ModelsFolderInfo, ModelsFolderMove, ModelsFolderState, ProfileOrigin, ScreenReading, TurnId,
-    TurnStatus, UserInput,
+    Lang, LatencyStats, LaunchSettings, Mib, ModelError, ModelProfile, ModelProfileId,
+    ModelStrength, ModelsFolderInfo, ModelsFolderMove, ModelsFolderState, ProfileOrigin,
+    ScreenReading, TurnId, TurnStatus, UserInput,
 };
 use parking_lot::Mutex;
 use tokio::sync::broadcast;

@@ -713,7 +713,7 @@ describe("recent exchanges of the open conversation", () => {
   it("replaces exchanges when a past session is resumed", () => {
     const state = initialState();
     const seq = runTurn(state, 1, "t1", "Un", "Deux");
-    const resumed = [{ turnId: "r1", request: "Ancienne", answer: "Réponse.", lang: "fr" }];
+    const resumed = [{ turnId: "r1", request: "Ancienne", answer: "Réponse.", lang: "fr" as const }];
     apply(state, envelope(seq, { type: "session.changed", exchanges: resumed }, null));
     expect(state.exchanges).toEqual(resumed);
     expect(visibleExchanges(state.exchanges, state.turn?.id ?? null)).toEqual(resumed);
