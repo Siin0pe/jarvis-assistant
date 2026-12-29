@@ -50,12 +50,16 @@ function write(root: ParentNode, label: string, value: string): void {
 }
 
 /** The form of a program, filled. */
-async function filled(answers: Partial<Record<Command["type"], CommandOutcome>> = {}) {
+async function filled(
+  answers: Partial<Record<Command["type"], CommandOutcome>> = {},
+  answering: (command: Command) => Promise<void> = async () => {},
+) {
   const store = new HudStore({ now: () => 0 });
   const sent: Command[] = [];
   const all = { ...ANSWERS, ...answers };
   const send: Send = vi.fn(async (command: Command): Promise<CommandOutcome> => {
     sent.push(command);
+    await answering(command);
     return all[command.type] ?? { status: "rejected", error: { code: "unavailable", command: command.type } };
   });
   const root = render(FunctionsSection, { hud: store.state, send, nav: { open: vi.fn() } });
@@ -76,8 +80,8 @@ async function add(dialog: HTMLElement): Promise<void> {
   await settle();
 }
 
-async function failing(failure: ConnectionFailure) {
-  const window = await filled();
+async function failing(failure: ConnectionFailure, answering?: (command: Command) => Promise<void>) {
+  const window = await filled({}, answering);
   await add(window.dialog);
   window.store.receive({
     seq: 1,
@@ -149,6 +153,35 @@ describe("a program installed on the computer", () => {
       command: "/usr/local/bin/npx",
       args: ["-y", "@example/notes --verbose"],
     });
+  });
+
+  it("keeps the failure on screen while the program is removed", async () => {
+    let answer = (): void => {};
+    const removal = new Promise<void>((resolve) => (answer = resolve));
+    const { dialog, store } = await failing("command_not_found", async (command) => {
+      if (command.type === "connection.remove") await removal;
+    });
+    button(dialog, texts.connections.local.change).click();
+    store.receive({
+      seq: 2,
+      tsMs: 2,
+      turnId: null,
+      event: { type: "connection.state", connectionId: "l1", state: { status: "disconnected" } },
+    });
+    await settle();
+    expect(dialog.textContent).toContain(texts.connections.advice.command_not_found);
+    expect(dialog.textContent).not.toContain(texts.connections.connecting);
+    answer();
+    await settle();
+    expect(button(dialog, texts.connections.local.add)).toBeDefined();
+  });
+
+  it("says the variables could not be kept, not a service's sentence", async () => {
+    const { dialog } = await filled({
+      "connection.add_local": { status: "rejected", error: { code: "connection_failed", failure: "vault_unavailable" } },
+    });
+    await add(dialog);
+    expect(dialog.textContent).toContain(texts.connections.local.failures.vault_unavailable);
   });
 
   it("retries after a start that took too long, without speaking of a service", async () => {

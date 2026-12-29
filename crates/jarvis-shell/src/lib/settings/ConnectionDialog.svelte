@@ -50,6 +50,7 @@
     entryAt,
     failureText,
     following,
+    type Following,
     isConnected,
     looksLikeAddress,
     refusalOf,
@@ -99,6 +100,8 @@
   /** The form of a local program, kept while the window is open. */
   let draft = $state(emptyDraft());
   let localProblem = $state.raw<LocalProblem | null>(null);
+  /** The failure kept on screen while its program is removed. */
+  let held = $state.raw<Following | null>(null);
   let box: HTMLDialogElement | undefined = $state();
   const id = $props.id();
 
@@ -112,7 +115,8 @@
     const { connection, state } = view.info;
     return states[connection.id] ?? connections.find((info) => info.connection.id === connection.id)?.state ?? state;
   });
-  const shown = $derived(followed === null ? null : following(followed, before, reopening));
+  // The removal publishes « disconnected » before it answers, which reads as a wait.
+  const shown = $derived(held ?? (followed === null ? null : following(followed, before, reopening)));
   const step = $derived(
     view.kind === "rights" ? 1 : view.kind === "unsupported" ? 2 : shown === null ? 0 : shown.kind === "connected" ? 3 : 2,
   );
@@ -297,8 +301,10 @@
   async function change(connectionId: ConnectionId): Promise<void> {
     if (working) return;
     working = true;
+    held = shown;
     await connecting;
     const removed = await told({ type: "connection.remove", connectionId }, () => void change(connectionId));
+    held = null;
     working = false;
     if (!removed) return;
     refusal = null;
@@ -324,6 +330,8 @@
   }
 
   function retry(connectionId: ConnectionId): void {
+    // Nothing to connect while the program is being removed.
+    if (held !== null) return;
     cancelled = false;
     connecting = connect(connectionId);
   }

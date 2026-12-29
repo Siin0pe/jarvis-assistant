@@ -7,7 +7,7 @@
   import { texts } from "../../texts";
   import Button from "../../ui/Button.svelte";
   import TextField from "../../ui/TextField.svelte";
-  import { NAME_MAX, refusalOf } from "../connections";
+  import { failureText, NAME_MAX, refusalOf } from "../connections";
   import Actions from "./Actions.svelte";
   import AlertBox from "./AlertBox.svelte";
   import { isFilled, type LocalDraft, type LocalProblem } from "./local";
@@ -41,7 +41,11 @@
     if (problem === null) return null;
     if (problem.kind === "exists") return local.exists;
     if (problem.kind !== "refused") return local.problems[problem.kind];
-    return problem.outcome === null ? local.unreadable : refusalOf(problem.outcome);
+    const { outcome } = problem;
+    if (outcome === null) return local.unreadable;
+    if (outcome.status === "rejected" && outcome.error.code === "connection_failed")
+      return failureText(outcome.error.failure, true);
+    return refusalOf(outcome);
   });
 
   function add(): void {
