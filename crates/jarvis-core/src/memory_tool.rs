@@ -26,6 +26,7 @@ use tracing::Instrument;
 
 use crate::memory::{
     PREFERENCE_MAX_CHARS, TASK_MAX_CHARS, TaskRefusal, TextRefusal, memory_task, memory_text,
+    procedure_fits,
 };
 use crate::messages;
 
@@ -168,6 +169,13 @@ pub(crate) fn remembered(arguments: &Value) -> Result<Remembered, String> {
                          this procedure has {bytes}"
                     ),
                 })?;
+            if procedure_fits(&task, &steps).is_err() {
+                return Err(format!(
+                    "memory.remember takes at most {MEMORY_ITEM_MAX_BYTES} bytes of UTF-8 for \
+                     the task and its steps together; this procedure has {}",
+                    task.len() + steps.len()
+                ));
+            }
             Ok(Remembered::Procedure { task, steps })
         }
     }

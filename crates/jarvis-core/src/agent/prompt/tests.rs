@@ -99,12 +99,16 @@ fn the_longest_system_prompt_stays_within_the_token_budget() {
             created_at_ms: jarvis_protocol::Timestamp::new(0),
         })
         .collect();
-    // Or as many procedures, each with the longest task name.
+    // Or as many procedures, each with the longest task name, which its
+    // steps share the item's bytes with.
+    let task = "é".repeat(crate::memory::TASK_MAX_CHARS);
+    let steps = "😀".repeat((jarvis_protocol::MEMORY_ITEM_MAX_BYTES - task.len()) / 4);
     let procedures: Vec<MemoryItem> = memories
         .iter()
         .map(|item| MemoryItem {
             kind: jarvis_protocol::MemoryKind::Procedure,
-            task: Some("é".repeat(crate::memory::TASK_MAX_CHARS)),
+            content: steps.clone(),
+            task: Some(task.clone()),
             ..item.clone()
         })
         .collect();

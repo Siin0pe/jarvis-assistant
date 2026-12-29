@@ -32,6 +32,7 @@ mod text;
 
 pub(crate) use text::{
     PREFERENCE_MAX_CHARS, TASK_MAX_CHARS, TaskRefusal, TextRefusal, memory_task, memory_text,
+    procedure_fits,
 };
 
 /// Items recalled for a turn, at most.
@@ -334,7 +335,13 @@ impl Memory {
             Ok(None) => return unknown(id),
             Err(err) => return unavailable(&err),
         };
-        let content = match memory_text(old.kind, &content) {
+        let checked = memory_text(old.kind, &content).and_then(|content| {
+            if let Some(task) = old.task.as_deref() {
+                procedure_fits(task, &content)?;
+            }
+            Ok(content)
+        });
+        let content = match checked {
             Ok(content) => content,
             Err(refusal) => {
                 return rejected(CommandError::InvalidArgument {

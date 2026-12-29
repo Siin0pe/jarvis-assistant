@@ -218,3 +218,13 @@ async fn a_link_binds_once() {
     assert_eq!(first.remembers.load(Ordering::SeqCst), 1);
     assert_eq!(second.remembers.load(Ordering::SeqCst), 0);
 }
+
+#[test]
+fn a_procedures_task_and_steps_share_the_bytes_of_one_item() {
+    let task = "é".repeat(TASK_MAX_CHARS);
+    let room = MEMORY_ITEM_MAX_BYTES - task.len();
+    let fits = json!({ "task": task.as_str(), "text": "a".repeat(room) });
+    assert!(remembered(&fits).is_ok());
+    let past = json!({ "task": task.as_str(), "text": "a".repeat(room + 1) });
+    assert!(remembered(&past).unwrap_err().contains("together"));
+}

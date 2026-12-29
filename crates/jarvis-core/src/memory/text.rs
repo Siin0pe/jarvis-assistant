@@ -59,6 +59,16 @@ pub(crate) fn memory_text(kind: MemoryKind, text: &str) -> Result<String, TextRe
     Ok(text)
 }
 
+/// A procedure's `task` name and `steps` are recalled together, so they hold in
+/// [`MEMORY_ITEM_MAX_BYTES`] bytes together, as one item does.
+pub(crate) fn procedure_fits(task: &str, steps: &str) -> Result<(), TextRefusal> {
+    let bytes = task.len() + steps.len();
+    if bytes > MEMORY_ITEM_MAX_BYTES {
+        return Err(TextRefusal::TooManyBytes(bytes));
+    }
+    Ok(())
+}
+
 /// `task` as a procedure keeps it, its spaces collapsed.
 pub(crate) fn memory_task(task: &str) -> Result<String, TaskRefusal> {
     let task = task.split_whitespace().collect::<Vec<_>>().join(" ");
