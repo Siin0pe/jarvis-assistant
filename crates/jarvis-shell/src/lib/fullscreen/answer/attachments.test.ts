@@ -123,7 +123,7 @@ describe("the files of a request", () => {
       seq: 1,
       tsMs: 0,
       turnId: "t",
-      event: { type: "turn.started", input: { source: "text", text: "Compare", attachments: [COURSE] } },
+      event: { type: "turn.started", lang: "fr", input: { source: "text", text: "Compare", attachments: [COURSE] } },
     });
     const root = render(Answer, { turn: state.turn, clock: systemClock });
     expect(find(root, ".request").textContent).toContain("cours.pdf");
@@ -133,7 +133,7 @@ describe("the files of a request", () => {
   it("show alone when they came with no text", () => {
     const state = initialState();
     const input = { source: "text" as const, text: "", attachments: [COURSE] };
-    apply(state, { seq: 1, tsMs: 0, turnId: "t", event: { type: "turn.started", input } });
+    apply(state, { seq: 1, tsMs: 0, turnId: "t", event: { type: "turn.started", lang: "fr", input } });
     const root = render(Answer, { turn: state.turn, clock: systemClock });
     expect(find(root, ".request").textContent).toContain("cours.pdf");
     expect(root.querySelector(".request p")).toBeNull();

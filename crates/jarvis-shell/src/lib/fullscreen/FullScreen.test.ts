@@ -75,7 +75,7 @@ describe("the full screen's panels", () => {
     const root = render(FullScreen, { store, framed: true });
     expect(activityPanel(root)).not.toBeNull();
     const startedAt = origin + 21_000;
-    receive({ seq: last + 1, tsMs: startedAt, turnId: "turn-21", event: { type: "turn.started", input: { source: "text", text: "x" } } });
+    receive({ seq: last + 1, tsMs: startedAt, turnId: "turn-21", event: { type: "turn.started", lang: "fr", input: { source: "text", text: "x" } } });
     advance(21_000 + LEAVE.durationMs / 2);
     expect(activityPanel(root)).not.toBeNull();
     expect(Number(activityPanel(root)!.style.opacity)).toBeLessThan(1);

@@ -7,6 +7,7 @@
   // « Reprendre » continues it and « Supprimer » deletes it, after a
   // second press.
   import { tick } from "svelte";
+  import type { Lang } from "../protocol/Lang";
   import type { Session } from "../protocol/Session";
   import { shownText } from "../stores/answer";
   import { texts } from "../texts";
@@ -35,10 +36,12 @@
 
   const detailId = $props.id();
 
-  function title(session: Session): string {
-    const input = session.turns[0]?.input;
-    if (input === undefined) return texts.history.untitled;
-    return input.text || filesOf(input).map(fileName).join(", ") || texts.history.untitled;
+  /** The first request in its turn's language, else file names or the HUD's words, in the page's. */
+  function title(session: Session): { text: string; lang?: Lang } {
+    const first = session.turns[0];
+    if (first === undefined) return { text: texts.history.untitled };
+    if (first.input.text !== "") return { text: first.input.text, lang: first.lang };
+    return { text: filesOf(first.input).map(fileName).join(", ") || texts.history.untitled };
   }
 
   let cancelButton: HTMLButtonElement | undefined = $state();
@@ -92,7 +95,7 @@
     {@const days = groupByDay(session.turns, (turn) => turn.startedAtMs, nowMs)}
     <article aria-labelledby="{detailId}-title">
       <header>
-        <h1 id="{detailId}-title" class="text-title">{title(session)}</h1>
+        <h1 id="{detailId}-title" class="text-title" lang={title(session).lang}>{title(session).text}</h1>
         <p class="meta">{whenLabel(session.updatedAtMs, nowMs)}</p>
       </header>
       {#each days as day (day.key)}
@@ -106,13 +109,13 @@
           <section class="turn">
             {#if turn.input.source === "notice"}
               <div class="message">
-                <p class="notice"><span>{texts.history.notice}</span> {turn.input.text}</p>
+                <p class="notice"><span>{texts.history.notice}</span> <span class="said" lang={turn.lang}>{turn.input.text}</span></p>
                 {@render timeOf(turn.startedAtMs)}
               </div>
             {:else}
               <div class="message asked">
                 {#if turn.input.text !== ""}
-                  <p class="request">{turn.input.text}</p>
+                  <p class="request" lang={turn.lang}>{turn.input.text}</p>
                 {/if}
                 {#if files.length > 0}
                   <div class="files"><FileChips paths={files} /></div>
@@ -126,15 +129,16 @@
                   <li class:receipt={action.receipt}>
                     {#if action.receipt}<ReceiptLine
                         text={action.text}
+                        lang={action.lang}
                         outcome={action.outcome}
-                      />{:else}{action.text}{texts.history.action[action.outcome]}{/if}
+                      />{:else}<span lang={action.lang}>{action.text}</span>{texts.history.action[action.outcome]}{/if}
                   </li>
                 {/each}
               </ul>
             {/if}
             {#if turn.output !== ""}
               <div class="message">
-                <p class="answer">{shownText(turn.output)}</p>
+                <p class="answer" lang={turn.lang}>{shownText(turn.output)}</p>
                 {#if turn.endedAtMs !== null}
                   {@render timeOf(turn.endedAtMs)}
                 {/if}
@@ -269,7 +273,7 @@
     color: var(--color-text-soft);
   }
 
-  .notice span {
+  .notice span:not(.said) {
     color: var(--color-text-muted);
   }
 

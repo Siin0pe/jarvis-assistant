@@ -373,6 +373,7 @@ impl Orchestrator {
             Some(turn_id.clone()),
             Event::TurnStarted {
                 input: context.turn.input.clone(),
+                lang,
             },
         );
 

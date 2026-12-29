@@ -121,6 +121,7 @@ pub fn web_search() -> Vec<EventEnvelope> {
                         .into(),
                     lang: Lang::Fr,
                 },
+                lang: Lang::Fr,
             },
         )
         .after(
@@ -212,6 +213,7 @@ pub fn indicators() -> Vec<EventEnvelope> {
                 attachments: None,
                 text: "Résume les erreurs du dernier build.".into(),
             },
+            lang: Lang::Fr,
         },
     );
     // Each second of the answer: CPU, GPU, tokens/s, and the words written.

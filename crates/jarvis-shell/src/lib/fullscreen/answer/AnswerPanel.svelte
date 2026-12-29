@@ -6,6 +6,7 @@
   import { shownText } from "../../stores/answer";
   import { AT_REST } from "../../popups/motion";
   import PopupFrame from "../../popups/PopupFrame.svelte";
+  import type { Lang } from "../../protocol/Lang";
   import type { Receipt } from "../../receipts";
   import { texts } from "../../texts";
   import ReceiptLine from "../../ui/ReceiptLine.svelte";
@@ -13,6 +14,7 @@
   let {
     request,
     text,
+    lang,
     receipts,
     onclose,
   }: {
@@ -20,6 +22,8 @@
     request: string | null;
     /** The answer as the core wrote it. */
     text: string;
+    /** The turn's language: the request's, the answer's and the receipts'. */
+    lang: Lang | undefined;
     /** What the turn's actions did, or did not. */
     receipts: Receipt[];
     onclose: () => void;
@@ -30,14 +34,15 @@
   placement="center"
   title={texts.answer.region}
   subtitle={request === null ? undefined : texts.quoted(request)}
+  subtitleLang={lang}
   motion={AT_REST}
   {onclose}
 >
-  <p class="text-answer whole">{shownText(text)}</p>
+  <p class="text-answer whole" {lang}>{shownText(text)}</p>
   {#if receipts.length > 0}
     <ul class="receipts" aria-label={texts.answer.receipts}>
       {#each receipts as receipt (receipt.id)}
-        <li><ReceiptLine text={receipt.text} outcome={receipt.outcome} /></li>
+        <li><ReceiptLine text={receipt.text} {lang} outcome={receipt.outcome} /></li>
       {/each}
     </ul>
   {/if}

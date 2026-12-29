@@ -3,6 +3,7 @@
 // in place, so a Svelte `$state` proxy tracks each field without the state
 // being copied at every event.
 
+import type { Lang } from "../protocol/Lang";
 import type { Event } from "../protocol/Event";
 import type { EventEnvelope } from "../protocol/EventEnvelope";
 import type { ToolCallId } from "../protocol/ToolCallId";
@@ -35,7 +36,7 @@ export function apply(state: HudState, envelope: EventEnvelope): void {
   switch (event.type) {
     case "turn.started":
       state.partial = null;
-      state.turn = newTurn(envelope.turnId, event.input, at, state.voiceOutput === true);
+      state.turn = newTurn(envelope.turnId, event.input, event.lang, at, state.voiceOutput === true);
       state.lastActivityAtMs = at;
       return;
     case "listen.state":
@@ -188,6 +189,7 @@ function recordEndedTurn(state: HudState, turnId: TurnId | null, at: number): vo
     turnId,
     request: exchangeRequest(turn.input),
     answer: turn.text,
+    lang: turn.lang,
   });
 }
 
@@ -203,10 +205,11 @@ function freeAtEnd(state: HudState, turnId: TurnId | null, at: number): void {
   if (turn.status !== "done") free(turn.answer, at);
 }
 
-function newTurn(id: TurnId | null, input: UserInput, at: number, voiced: boolean): TurnView {
+function newTurn(id: TurnId | null, input: UserInput, lang: Lang, at: number, voiced: boolean): TurnView {
   return {
     id,
     input,
+    lang,
     text: "",
     answer: emptyAnswer(voiced),
     status: "running",

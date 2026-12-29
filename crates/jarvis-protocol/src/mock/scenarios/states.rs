@@ -118,6 +118,7 @@ pub(super) fn spoken_request(turn: &str, request: &str) -> Script {
                     text: request.into(),
                     lang: Lang::Fr,
                 },
+                lang: Lang::Fr,
             },
         )
 }
@@ -174,6 +175,7 @@ pub fn core_states() -> Vec<EventEnvelope> {
                     text: "Résume-moi mes mails de ce matin".into(),
                     lang: Lang::Fr,
                 },
+                lang: Lang::Fr,
             },
         )
         .after(1_500, Event::TurnWorking)
@@ -338,6 +340,7 @@ pub fn orb_cycle() -> Vec<EventEnvelope> {
                     text: "Quelle heure est-il à Tokyo ?".into(),
                     lang: Lang::Fr,
                 },
+                lang: Lang::Fr,
             },
         )
         .after(1_500, Event::TurnWorking)

@@ -14,7 +14,7 @@ import ReceiptLine from "./ui/ReceiptLine.svelte";
 
 function turnWith(...events: Event[]): TurnView {
   const state = initialState();
-  const started: Event = { type: "turn.started", input: { source: "text", text: "annule le rappel" } };
+  const started: Event = { type: "turn.started", lang: "fr", input: { source: "text", text: "annule le rappel" } };
   [started, ...events].forEach((event, seq) => apply(state, { seq, tsMs: seq, turnId: "t", event }));
   if (state.turn === null) throw new Error("no turn");
   return state.turn;

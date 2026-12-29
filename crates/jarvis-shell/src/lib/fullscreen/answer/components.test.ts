@@ -333,7 +333,7 @@ describe("the answer", () => {
 
 function stateWith(text: string): HudState {
   const state = initialState();
-  apply(state, { seq: 1, tsMs: 0, turnId: "t", event: { type: "turn.started", input: { source: "text", text: "?" } } });
+  apply(state, { seq: 1, tsMs: 0, turnId: "t", event: { type: "turn.started", lang: "fr", input: { source: "text", text: "?" } } });
   apply(state, { seq: 2, tsMs: 1, turnId: "t", event: { type: "turn.delta", text } });
   return state;
 }

@@ -76,6 +76,7 @@ function turnShown(
   return {
     id: turn.id,
     input: turn.input,
+    lang: turn.lang,
     text: turn.output,
     answer: answerOf(turn.output, tsMs),
     status: permission === null ? turn.status : "waiting_permission",

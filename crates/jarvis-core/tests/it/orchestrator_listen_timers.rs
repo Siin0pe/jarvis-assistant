@@ -43,7 +43,8 @@ async fn turn_for(s: &mut Setup, text: &str) -> TurnId {
             input: UserInput::Voice {
                 text: text.into(),
                 lang: Lang::Fr
-            }
+            },
+            lang: Lang::Fr,
         }
     );
     let turn_id = started.turn_id.unwrap();

@@ -114,6 +114,7 @@ pub fn answer_stream() -> Vec<EventEnvelope> {
                         .into(),
                     lang: Lang::Fr,
                 },
+                lang: Lang::Fr,
             },
         );
     stream(script, 900, MOCKUP_ANSWER)
@@ -138,6 +139,7 @@ pub fn long_answer() -> Vec<EventEnvelope> {
                 attachments: None,
                 text: "Détaille les erreurs du build".into(),
             },
+            lang: Lang::Fr,
         },
     );
     stream(script, 900, answer)
@@ -181,6 +183,7 @@ pub fn long_request() -> Vec<EventEnvelope> {
                     text: request.into(),
                     lang: Lang::Fr,
                 },
+                lang: Lang::Fr,
             },
         );
     stream(script, 900, answer)
@@ -226,6 +229,7 @@ pub fn live_transcript() -> Vec<EventEnvelope> {
                     text: request.into(),
                     lang: Lang::Fr,
                 },
+                lang: Lang::Fr,
             },
         )
         .after(
@@ -249,6 +253,7 @@ pub fn typed_stop() -> Vec<EventEnvelope> {
                 attachments: None,
                 text: "Résume la réunion de lundi".into(),
             },
+            lang: Lang::Fr,
         },
     );
     stream(
@@ -273,6 +278,7 @@ pub fn attached_files() -> Vec<EventEnvelope> {
                 text: "Compare le cours et le schéma".into(),
                 attachments: AttachedFiles::try_from(paths.to_vec()).ok(),
             },
+            lang: Lang::Fr,
         },
     );
     stream(

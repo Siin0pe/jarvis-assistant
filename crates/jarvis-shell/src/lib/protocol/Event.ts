@@ -4,6 +4,7 @@ import type { ConnectionState } from "./ConnectionState";
 import type { CoreSettings } from "./CoreSettings";
 import type { Exchange } from "./Exchange";
 import type { HudView } from "./HudView";
+import type { Lang } from "./Lang";
 import type { LatencyStats } from "./LatencyStats";
 import type { ListenState } from "./ListenState";
 import type { Mib } from "./Mib";
@@ -44,7 +45,12 @@ export type Event = { "type": "turn.started",
 /**
  * What the user asked.
  */
-input: UserInput, } | { "type": "turn.delta", 
+input: UserInput, 
+/**
+ * Language of the answer and of what the core says in the turn
+ * ([`Turn::lang`](crate::Turn)).
+ */
+lang: Lang, } | { "type": "turn.delta", 
 /**
  * Text to append.
  */

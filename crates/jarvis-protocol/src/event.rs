@@ -22,7 +22,7 @@ use crate::tool::{ToolCall, ToolResult};
 use crate::turn::{LatencyStats, TurnStatus, UserInput};
 use crate::upcoming::UpcomingItem;
 use crate::update::UpdateState;
-use crate::voice::{ListenState, VoiceHealth, VoiceMode, WakeSource};
+use crate::voice::{Lang, ListenState, VoiceHealth, VoiceMode, WakeSource};
 
 /// The `type` of every [`Event`], for checks such as the widgets' event lists.
 pub const EVENT_TYPES: &[&str] = &[
@@ -94,6 +94,9 @@ pub enum Event {
     TurnStarted {
         /// What the user asked.
         input: UserInput,
+        /// Language of the answer and of what the core says in the turn
+        /// ([`Turn::lang`](crate::Turn)).
+        lang: Lang,
     },
     /// New answer text.
     #[serde(rename = "turn.delta")]

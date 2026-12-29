@@ -3,6 +3,7 @@
 // what the core said (ADR-0005).
 import type { HudState, TurnView } from "../../stores/hud";
 import { closedTexts, coreTexts, locale } from "../../texts";
+import type { LocalizedText } from "../../localized";
 import type { Lang } from "../../protocol/Lang";
 import type { VoiceMode } from "../../protocol/VoiceMode";
 import { stepState } from "../panels/activity";
@@ -17,6 +18,8 @@ export interface CoreCenter {
   title: string;
   /** None when the title is enough (« Je réfléchis »). */
   caption: string | null;
+  /** The language of a caption that names a step; else the HUD's, the page's (WCAG 3.1.2). */
+  captionLang?: Lang;
 }
 
 /**
@@ -46,7 +49,8 @@ export function coreCenter(state: HudState, mode: CoreMode): CoreCenter {
   const ofTheTurn =
     turn !== null && (mode === "thinking" || (mode === "speaking" && state.speechTurn === turn.id));
   const step = ofTheTurn ? runningStep(turn, state.settings?.language) : null;
-  return { title: phrase.title, caption: step ?? phrase.caption };
+  if (step === null) return { title: phrase.title, caption: phrase.caption };
+  return { title: phrase.title, caption: step.text, captionLang: step.lang };
 }
 
 /**
@@ -65,15 +69,15 @@ function phraseOf(microphone: VoiceMode | null, mode: CoreMode): CoreCenter {
  * it, and a call with neither label nor summary (the step reads as
  * the tool's id) names nothing.
  */
-function runningStep(turn: TurnView, language: Lang | null | undefined): string | null {
+function runningStep(turn: TurnView, language: Lang | null | undefined): LocalizedText | null {
   for (let i = turn.steps.length - 1; i >= 0; i--) {
     const step = turn.steps[i];
     if (stepState(turn, step) !== "running") continue;
     const label = toolLabel(step.label, language);
     if (label === null && step.summary === step.call?.tool) continue;
     // A sentence of its own at the centre: its first letter up, by code point.
-    const [first = "", ...rest] = label ?? step.summary;
-    return first.toLocaleUpperCase(locale()) + rest.join("");
+    const [first = "", ...rest] = label?.text ?? step.summary;
+    return { text: first.toLocaleUpperCase(locale()) + rest.join(""), lang: label?.lang ?? turn.lang };
   }
   return null;
 }

@@ -151,6 +151,7 @@ pub fn reminder_notice() -> Vec<EventEnvelope> {
                     plugin_id: Some(plugin()),
                     text: "Rappel : appeler Paul.".into(),
                 },
+                lang: Lang::Fr,
             },
         )
         .after(
@@ -176,6 +177,7 @@ pub fn reminder_notice() -> Vec<EventEnvelope> {
                     text: "Dans dix minutes".into(),
                     lang: Lang::Fr,
                 },
+                lang: Lang::Fr,
             },
         )
         .after(700, Event::ToolPlan { plan })

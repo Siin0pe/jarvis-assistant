@@ -41,7 +41,8 @@
         "source": "notice",
         "pluginId": "jarvis.reminders",
         "text": "Rappel : appeler Paul."
-      }
+      },
+      "lang": "fr"
     }
   },
   {
@@ -105,7 +106,8 @@
         "source": "voice",
         "text": "Dans dix minutes",
         "lang": "fr"
-      }
+      },
+      "lang": "fr"
     }
   },
   {

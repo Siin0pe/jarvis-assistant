@@ -9,6 +9,7 @@ import ActivityPanel from "./ActivityPanel.svelte";
 const line = (id: string, label: string, extra: Partial<ActivityLine> = {}): ActivityLine => ({
   id,
   label,
+  lang: "fr",
   state: "done",
   durationMs: 1_200,
   progress: null,

@@ -527,7 +527,7 @@ describe("Waiting layer on settings and history", () => {
     const { send, sent } = waitingSender();
     const root = render(MainWindow, { store, send, windows, screen: { name: "settings", section: "general" } });
 
-    emit(store, 1, "turn-1", { type: "turn.started", input: { source: "voice", text: "Note", lang: "fr" } });
+    emit(store, 1, "turn-1", { type: "turn.started", lang: "fr", input: { source: "voice", text: "Note", lang: "fr" } });
     emit(store, 2, "turn-1", { type: "permission.request", request: safeRequest("plan-settings") });
 
     expect(find(root, "[role=dialog]").textContent).toContain("Ajouter une note ?");
@@ -544,7 +544,7 @@ describe("Waiting layer on settings and history", () => {
     emit(store, 4, null, { type: "ui.show", view: { view: "history" } });
     await settled();
 
-    emit(store, 5, "turn-2", { type: "turn.started", input: { source: "voice", text: "Note 2", lang: "fr" } });
+    emit(store, 5, "turn-2", { type: "turn.started", lang: "fr", input: { source: "voice", text: "Note 2", lang: "fr" } });
     emit(store, 6, "turn-2", { type: "permission.request", request: safeRequest("plan-history") });
 
     expect(find(root, "[role=dialog]").textContent).toContain("Ajouter une note ?");
@@ -596,7 +596,7 @@ describe("Waiting layer on settings and history", () => {
     const status = find(root, '.waiting [role="status"]');
     expect(status.textContent?.trim()).toBe("");
 
-    emit(store, 1, "turn-1", { type: "turn.started", input: { source: "voice", text: "Météo", lang: "fr" } });
+    emit(store, 1, "turn-1", { type: "turn.started", lang: "fr", input: { source: "voice", text: "Météo", lang: "fr" } });
     expect(status.textContent?.trim()).toBe("");
 
     emit(store, 2, "turn-1", { type: "turn.delta", text: "Il fait 18 °C." });
@@ -607,12 +607,12 @@ describe("Waiting layer on settings and history", () => {
     expect(status.textContent).toContain(texts.answer.answered);
     expect(button(root, texts.answer.show)).not.toBeNull();
 
-    emit(store, 4, "turn-2", { type: "turn.started", input: { source: "voice", text: "Test", lang: "fr" } });
+    emit(store, 4, "turn-2", { type: "turn.started", lang: "fr", input: { source: "voice", text: "Test", lang: "fr" } });
     emit(store, 5, "turn-2", ended("failed"));
     expect(status.textContent).toContain(texts.answer.failed);
     expect(button(root, texts.answer.show)).not.toBeNull();
 
-    emit(store, 6, "turn-3", { type: "turn.started", input: { source: "voice", text: "Vide", lang: "fr" } });
+    emit(store, 6, "turn-3", { type: "turn.started", lang: "fr", input: { source: "voice", text: "Vide", lang: "fr" } });
     emit(store, 7, "turn-3", ended("done"));
     expect(status.textContent?.trim()).toBe("");
   });
@@ -623,21 +623,21 @@ describe("Waiting layer on settings and history", () => {
     const root = render(MainWindow, { store, send, windows, screen: { name: "settings", section: "general" } });
     const status = find(root, '.waiting [role="status"]');
 
-    emit(store, 1, "turn-1", { type: "turn.started", input: { source: "voice", text: "Histoire", lang: "fr" } });
+    emit(store, 1, "turn-1", { type: "turn.started", lang: "fr", input: { source: "voice", text: "Histoire", lang: "fr" } });
     emit(store, 2, "turn-1", { type: "turn.delta", text: "Il était une fois" });
     emit(store, 3, "turn-1", ended("interrupted"));
     expect(status.textContent).toContain(texts.answer.interrupted);
     expect(status.textContent).not.toContain(texts.answer.answered);
     expect(button(root, texts.answer.show)).not.toBeNull();
 
-    emit(store, 4, "turn-2", { type: "turn.started", input: { source: "voice", text: "Vide", lang: "fr" } });
+    emit(store, 4, "turn-2", { type: "turn.started", lang: "fr", input: { source: "voice", text: "Vide", lang: "fr" } });
     emit(store, 5, "turn-2", ended("interrupted"));
     expect(status.textContent?.trim()).toBe("");
   });
 
   it("ignores a turn already finished before opening, but shows one still running", () => {
     const finishedStore = new HudStore({ now: () => 0 });
-    emit(finishedStore, 1, "turn-old", { type: "turn.started", input: { source: "voice", text: "Avant", lang: "fr" } });
+    emit(finishedStore, 1, "turn-old", { type: "turn.started", lang: "fr", input: { source: "voice", text: "Avant", lang: "fr" } });
     emit(finishedStore, 2, "turn-old", { type: "turn.delta", text: "Déjà vue." });
     emit(finishedStore, 3, "turn-old", ended("done"));
 
@@ -650,12 +650,12 @@ describe("Waiting layer on settings and history", () => {
     expect(find(finishedRoot, '.waiting [role="status"]').textContent?.trim()).toBe("");
 
     // A new turn started afterwards does show.
-    emit(finishedStore, 4, "turn-new", { type: "turn.started", input: { source: "voice", text: "Après", lang: "fr" } });
+    emit(finishedStore, 4, "turn-new", { type: "turn.started", lang: "fr", input: { source: "voice", text: "Après", lang: "fr" } });
     emit(finishedStore, 5, "turn-new", { type: "turn.delta", text: "Nouvelle." });
     expect(find(finishedRoot, '.waiting [role="status"]').textContent).toContain(texts.answer.answering);
 
     const runningStore = new HudStore({ now: () => 0 });
-    emit(runningStore, 1, "turn-live", { type: "turn.started", input: { source: "voice", text: "En cours", lang: "fr" } });
+    emit(runningStore, 1, "turn-live", { type: "turn.started", lang: "fr", input: { source: "voice", text: "En cours", lang: "fr" } });
     emit(runningStore, 2, "turn-live", { type: "turn.delta", text: "Je commence." });
 
     const runningRoot = render(MainWindow, {
@@ -679,7 +679,7 @@ describe("Waiting layer on settings and history", () => {
     await settled();
     expect(root.querySelector(`section[aria-label="${coreTexts.label}"]`)).toBeNull();
 
-    emit(store, 2, "turn-1", { type: "turn.started", input: { source: "voice", text: "Bonjour", lang: "fr" } });
+    emit(store, 2, "turn-1", { type: "turn.started", lang: "fr", input: { source: "voice", text: "Bonjour", lang: "fr" } });
     emit(store, 3, "turn-1", { type: "turn.delta", text: "Bonjour." });
     emit(store, 4, "turn-1", ended("done"));
 
@@ -703,7 +703,7 @@ describe("Waiting layer on settings and history", () => {
     expect(document.activeElement).toBe(search);
     expect(search.value).toBe("");
 
-    emit(historyStore, 1, "turn-1", { type: "turn.started", input: { source: "voice", text: "Note", lang: "fr" } });
+    emit(historyStore, 1, "turn-1", { type: "turn.started", lang: "fr", input: { source: "voice", text: "Note", lang: "fr" } });
     emit(historyStore, 2, "turn-1", { type: "permission.request", request: safeRequest("plan-hist-empty") });
     expect(document.activeElement).toBe(find(historyRoot, "[role=dialog]"));
     expect(find(historyRoot, '.waiting [role="status"]').textContent).not.toContain(texts.approval.waiting);
@@ -715,7 +715,7 @@ describe("Waiting layer on settings and history", () => {
       windows,
       screen: { name: "settings", section: "general" },
     });
-    emit(settingsStore, 1, "turn-1", { type: "turn.started", input: { source: "voice", text: "Note", lang: "fr" } });
+    emit(settingsStore, 1, "turn-1", { type: "turn.started", lang: "fr", input: { source: "voice", text: "Note", lang: "fr" } });
     emit(settingsStore, 2, "turn-1", { type: "permission.request", request: safeRequest("plan-settings-idle") });
     expect(document.activeElement).toBe(find(settingsRoot, "[role=dialog]"));
   });
@@ -730,7 +730,7 @@ describe("Waiting layer on settings and history", () => {
     search.value = "facture";
     search.focus();
 
-    emit(store, 1, "turn-1", { type: "turn.started", input: { source: "voice", text: "Note", lang: "fr" } });
+    emit(store, 1, "turn-1", { type: "turn.started", lang: "fr", input: { source: "voice", text: "Note", lang: "fr" } });
     emit(store, 2, "turn-1", { type: "permission.request", request: safeRequest("plan-filled") });
 
     expect(find(root, "[role=dialog]")).not.toBeNull();
@@ -754,7 +754,7 @@ describe("Waiting layer on settings and history", () => {
     expect(document.activeElement).toBe(edit);
     expect(edit.getAttribute("aria-pressed")).toBe("true");
 
-    emit(store, 1, "turn-1", { type: "turn.started", input: { source: "voice", text: "Note", lang: "fr" } });
+    emit(store, 1, "turn-1", { type: "turn.started", lang: "fr", input: { source: "voice", text: "Note", lang: "fr" } });
     emit(store, 2, "turn-1", { type: "permission.request", request: safeRequest("plan-shortcut") });
 
     expect(find(root, "[role=dialog]")).not.toBeNull();
@@ -775,7 +775,7 @@ describe("Waiting layer on settings and history", () => {
     const { send } = waitingSender();
     const root = render(MainWindow, { store, send, windows });
 
-    emit(store, 1, "turn-1", { type: "turn.started", input: { source: "voice", text: "Note", lang: "fr" } });
+    emit(store, 1, "turn-1", { type: "turn.started", lang: "fr", input: { source: "voice", text: "Note", lang: "fr" } });
     emit(store, 2, "turn-1", { type: "permission.request", request: safeRequest("plan-full") });
     emit(store, 3, null, {
       type: "notice",

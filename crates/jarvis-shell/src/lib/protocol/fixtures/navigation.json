@@ -9,7 +9,8 @@
         "source": "voice",
         "text": "Jarvis, ouvre les réglages du modèle",
         "lang": "fr"
-      }
+      },
+      "lang": "fr"
     }
   },
   {
@@ -97,7 +98,8 @@
         "source": "voice",
         "text": "Jarvis, montre l'historique",
         "lang": "fr"
-      }
+      },
+      "lang": "fr"
     }
   },
   {
@@ -183,7 +185,8 @@
         "source": "voice",
         "text": "Jarvis, réduis-toi",
         "lang": "fr"
-      }
+      },
+      "lang": "fr"
     }
   },
   {
@@ -269,7 +272,8 @@
         "source": "voice",
         "text": "Jarvis, plein écran",
         "lang": "fr"
-      }
+      },
+      "lang": "fr"
     }
   },
   {

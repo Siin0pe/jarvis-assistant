@@ -194,6 +194,7 @@ impl OpenSession {
                     | UserInput::Action { text, .. } => Some(text.clone()),
                 },
                 answer: turn.output.clone(),
+                lang: turn.lang,
             })
             .collect();
         recent.reverse();

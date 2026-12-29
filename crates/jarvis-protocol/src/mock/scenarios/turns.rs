@@ -50,6 +50,7 @@ pub fn full_turn() -> Vec<EventEnvelope> {
                     text: "Quelle heure est-il ?".into(),
                     lang: Lang::Fr,
                 },
+                lang: Lang::Fr,
             },
         )
         .after(
@@ -111,6 +112,7 @@ pub fn permission_ask() -> Vec<EventEnvelope> {
                     text: "Supprime mon brouillon".into(),
                     lang: Lang::Fr,
                 },
+                lang: Lang::Fr,
             },
         )
         .after(600, Event::ToolPlan { plan })
@@ -199,6 +201,7 @@ pub fn interrupted_turn() -> Vec<EventEnvelope> {
                     attachments: None,
                     text: "Résume rapport.pdf".into(),
                 },
+                lang: Lang::Fr,
             },
         )
         .after(500, Event::ToolCall { call: read })
@@ -224,6 +227,7 @@ pub fn interrupted_turn() -> Vec<EventEnvelope> {
                     attachments: None,
                     text: "Non, juste la conclusion".into(),
                 },
+                lang: Lang::Fr,
             },
         )
         .after(
@@ -258,6 +262,7 @@ pub fn failed_turn() -> Vec<EventEnvelope> {
                     attachments: None,
                     text: "Résume ce PDF".into(),
                 },
+                lang: Lang::Fr,
             },
         )
         .after(

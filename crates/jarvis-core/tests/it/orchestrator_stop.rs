@@ -89,7 +89,8 @@ async fn a_request_said_after_a_stop_is_answered_and_spoken_to_the_end() {
             input: UserInput::Voice {
                 text: "Quelle heure est-il ?".into(),
                 lang: Lang::Fr,
-            }
+            },
+            lang: Lang::Fr,
         }
     );
     let next_turn = started.turn_id.clone().unwrap();

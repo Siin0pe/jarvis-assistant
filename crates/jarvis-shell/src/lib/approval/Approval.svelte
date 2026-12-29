@@ -6,6 +6,7 @@
   // demo capture shows the frame of its instant.
   import { onDestroy, untrack } from "svelte";
   import type { Send } from "../bridge/send";
+  import type { Lang } from "../protocol/Lang";
   import type { PermissionRequest } from "../protocol/PermissionRequest";
   import type { UserDecision } from "../protocol/UserDecision";
   import type { HudStore } from "../stores/hud.svelte";
@@ -40,12 +41,15 @@
   const open = $derived(turn?.permission ?? null);
   // The card last shown, kept while it leaves after its answer.
   let last: PermissionRequest | null = $state(null);
+  // The turn's language, kept with its card: the next turn may start while it leaves.
+  let lang: Lang | undefined = $state();
   let busy = $state(false);
   let error: string | null = $state(null);
 
   $effect(() => {
     if (open !== null && open !== last) {
       last = open;
+      lang = turn?.lang;
       busy = false;
       error = null;
     }
@@ -96,6 +100,7 @@
   {#key card.plan.id}
     <ApprovalCard
       request={card}
+      {lang}
       listening={store.state.listen?.value === "active"}
       onanswer={(decision) => void answer(decision)}
       {shown}
