@@ -175,6 +175,12 @@ describe("the window that adds a connection", () => {
     expect(dialog().textContent).toContain(texts.connections.dialog.knownBy("Google"));
   });
 
+  it.each(["Microsoft", "web", "Node"])("searches for « %s », which no program is named", async (word) => {
+    const { dialog, sent } = await open();
+    await enter(dialog(), word);
+    expect(sent).toContainEqual({ type: "connection.search", service: word });
+  });
+
   it("shows the rights before anything is added, then adds, connects and follows", async () => {
     const { root, dialog, sent, store } = await open();
     await enter(dialog(), "gmail");
