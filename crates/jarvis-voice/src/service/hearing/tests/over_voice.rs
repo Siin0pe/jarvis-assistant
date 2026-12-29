@@ -1,9 +1,12 @@
 //! Replays of the user speaking over Jarvis's voice, in an utterance that
 //! began on his echo.
 
+use std::time::Duration;
+
 use jarvis_protocol::{Lang, TurnId, VoiceEvent};
 
-use super::{Rig, SPOKEN_MS, rig, speech_ms, texts};
+use super::{Rig, SPOKEN_MS, rig, rig_of, speech_ms, texts};
+use crate::stt::ScriptedStt;
 
 /// What Jarvis says in the replays of a voice over his own: the
 /// recognizer hears his echo first, in the same utterance as the user's
@@ -223,4 +226,166 @@ fn a_turn_over_during_its_question_leaves_him_speaking() {
     let mut events: Vec<VoiceEvent> = replay(&mut rig, 512, true).into_iter().flatten().collect();
     events.extend(rig.read(3_000, false, true));
     assert_eq!(events, [], "« oui » alone over his voice may be his");
+}
+
+/// A rig whose recognizer hears `text` while Jarvis says `said`.
+fn over_said(said: &str, text: &str) -> Rig {
+    let mut rig = rig(text, Lang::Fr);
+    let turn = TurnId::new("t1");
+    rig.hearing.said(&turn, said, Lang::Fr, rig.now);
+    rig.hearing.sounds(turn, rig.now);
+    rig
+}
+
+/// A rig whose stream hears nothing and whose short take hears `heard`,
+/// while Jarvis says `said` when `Some`.
+fn short_over(said: Option<&str>, heard: &str) -> Rig {
+    let mut rig = rig_of(
+        ScriptedStt::new(
+            Vec::new(),
+            Duration::from_millis(200),
+            Duration::from_secs(30),
+        )
+        .hearing_short(&[heard]),
+    );
+    if let Some(said) = said {
+        let turn = TurnId::new("t1");
+        rig.hearing.said(&turn, said, Lang::Fr, rig.now);
+        rig.hearing.sounds(turn, rig.now);
+    }
+    rig
+}
+
+#[test]
+fn attends_tais_toi_and_chut_said_alone_after_echo_cut_jarvis() {
+    for word in ["attends", "tais-toi", "chut"] {
+        let mut rig = over_jarvis(&format!("demain il fera beau sur toute la {word}"));
+        let mut events: Vec<VoiceEvent> = replay(&mut rig, 3_000, true)
+            .into_iter()
+            .flatten()
+            .collect();
+        events.extend(rig.read(3_000, false, true));
+        assert_eq!(
+            texts(&events),
+            ["BargeIn".to_owned(), format!("final: {word}")],
+            "{word}"
+        );
+    }
+}
+
+#[test]
+fn attends_tais_toi_and_chut_recovered_as_short_takes_cut_jarvis_only_when_unsaid() {
+    for (heard, expected, own_sentence) in [
+        ("Attends, attends.", "attends", "Attends un peu."),
+        ("Tais-toi, tais-toi.", "tais-toi", "Il lui a dit tais-toi."),
+        ("Chut, chut.", "chut", "Il a dit chut."),
+    ] {
+        let mut rig = short_over(Some(SAID), heard);
+        assert_eq!(
+            texts(&rig.utterance(true)),
+            ["BargeIn".to_owned(), format!("final: {expected}")],
+            "{heard}"
+        );
+
+        let mut own = short_over(Some(own_sentence), heard);
+        assert_eq!(own.utterance(true), [], "Jarvis said {own_sentence}");
+    }
+    // « tais-toi » is echo only when Jarvis said both words.
+    let mut half = short_over(Some("C'est pour toi."), "Tais-toi !");
+    let events = half.utterance(true);
+    assert_eq!(texts(&events), ["BargeIn", "final: tais-toi"]);
+}
+
+#[test]
+fn attends_tais_toi_and_chut_said_by_jarvis_do_not_cut_him_after_echo() {
+    for (said, echo) in [
+        (
+            "Demain il fera beau, attends un peu.",
+            "demain il fera beau attends",
+        ),
+        ("Il a dit chut dans la salle.", "il a dit chut"),
+        ("Il lui a dit tais-toi ce matin.", "il lui a dit tais-toi"),
+    ] {
+        let mut rig = over_said(said, echo);
+        let mut events: Vec<VoiceEvent> = replay(&mut rig, 3_000, true)
+            .into_iter()
+            .flatten()
+            .collect();
+        events.extend(rig.read(3_000, false, true));
+        assert_eq!(events, [], "{said} / {echo}");
+    }
+    // Only « toi » in Jarvis's speech: « tais-toi » still cuts him.
+    let mut rig = over_said(
+        "Demain il fera beau pour toi.",
+        "demain il fera beau tais-toi",
+    );
+    let mut events: Vec<VoiceEvent> = replay(&mut rig, 3_000, true)
+        .into_iter()
+        .flatten()
+        .collect();
+    events.extend(rig.read(3_000, false, true));
+    assert_eq!(texts(&events), ["BargeIn", "final: tais-toi"]);
+}
+
+#[test]
+fn chut_of_jarvis_s_chute_never_cuts_him() {
+    let mut after = over_said(
+        "Demain la chute des températures commence.",
+        "demain la chut",
+    );
+    let mut events: Vec<VoiceEvent> = replay(&mut after, 3_000, true)
+        .into_iter()
+        .flatten()
+        .collect();
+    events.extend(after.read(3_000, false, true));
+    assert_eq!(events, []);
+
+    let mut first = over_said("Chute de neige demain matin.", "chut");
+    let mut events: Vec<VoiceEvent> = replay(&mut first, 2_000, true)
+        .into_iter()
+        .flatten()
+        .collect();
+    events.extend(first.read(3_000, false, true));
+    assert_eq!(events, []);
+
+    // « chute » itself after unrelated echo does not cut either.
+    let mut chute = over_jarvis("demain il fera beau sur toute la chute");
+    let mut events: Vec<VoiceEvent> = replay(&mut chute, 3_000, true)
+        .into_iter()
+        .flatten()
+        .collect();
+    events.extend(chute.read(3_000, false, true));
+    assert_eq!(events, []);
+}
+
+#[test]
+fn arrete_and_silence_keep_their_behaviour_over_voice() {
+    for word in ["arrête", "silence"] {
+        let mut rig = over_jarvis(&format!("demain il fera beau sur toute la {word}"));
+        let mut events: Vec<VoiceEvent> = replay(&mut rig, 3_000, true)
+            .into_iter()
+            .flatten()
+            .collect();
+        events.extend(rig.read(3_000, false, true));
+        assert_eq!(events, [], "{word}");
+    }
+    let mut arrete = short_over(Some(SAID), "Arrête !");
+    let events = arrete.utterance(true);
+    assert_eq!(texts(&events), ["BargeIn", "final: arrête"]);
+    let mut own_arrete = short_over(Some("Arrête de courir."), "Arrête !");
+    assert_eq!(own_arrete.utterance(true), []);
+    let mut silence = short_over(Some(SAID), "Silence !");
+    assert_eq!(silence.utterance(true), []);
+}
+
+#[test]
+fn attends_tais_toi_and_chut_are_not_recovered_while_jarvis_is_silent() {
+    for heard in ["Attends !", "Tais-toi !", "Chut !"] {
+        let mut rig = short_over(None, heard);
+        assert_eq!(rig.utterance(true), [], "{heard}");
+    }
+    // « arrête » stays recovered while silent.
+    let mut arrete = short_over(None, "Arrête !");
+    let events = arrete.utterance(true);
+    assert_eq!(texts(&events), ["final: arrête"]);
 }

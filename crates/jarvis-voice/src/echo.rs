@@ -36,7 +36,7 @@ use std::time::{Duration, Instant};
 
 use jarvis_protocol::{Lang, TurnId};
 
-use crate::answer::{JarvisVoice, ShortAnswer};
+use crate::answer::{JarvisVoice, ShortAnswer, is_folded_unsaid_stop};
 
 /// Words a phrase has at most to be short: echo only when all its words
 /// come from what Jarvis said (proposed from the corpus of `tests/echo.rs`).
@@ -226,6 +226,16 @@ impl EchoFilter {
             .any(|said| said == word)
     }
 
+    /// Whether Jarvis says or has just said `word`, or a word beginning
+    /// with it (so « chut » is not taken for the user's when he says
+    /// « chute »).
+    pub(crate) fn said_or_begins(&self, word: &str) -> bool {
+        self.current
+            .iter()
+            .chain(&self.earlier)
+            .any(|said| said.starts_with(word))
+    }
+
     /// What `heard`, words of a transcript heard while Jarvis's echo can
     /// arrive, is.
     fn judge_words(&self, heard: &[String]) -> Heard {
@@ -247,6 +257,9 @@ impl EchoFilter {
             } else {
                 Heard::Echo
             };
+        }
+        if is_folded_unsaid_stop(heard) && heard.iter().all(|word| self.said_or_begins(word)) {
+            return Heard::Echo;
         }
         let found = heard.iter().filter(|word| self.said_word(word)).count();
         // A short phrase is echo only when all its words are Jarvis's.

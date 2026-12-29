@@ -7,7 +7,7 @@ use std::time::Instant;
 
 use jarvis_protocol::Lang;
 
-use crate::answer::ShortAnswer;
+use crate::answer::{ShortAnswer, is_folded_unsaid_stop};
 use crate::echo::{EchoFilter, Heard, SHORT_PHRASE_WORDS, after_words, words};
 use crate::wake::Addressing;
 
@@ -24,7 +24,8 @@ pub(super) enum AfterEcho {
 
 /// What the words of `text`, in `lang`, heard at `now` after its first
 /// `echo` words, judged Jarvis's echo by `filter`, are: « stop » or his name
-/// among them is the user's at once, and so are more than
+/// among them is the user's at once, and so are an `OverVoice::CutsUnsaid`
+/// stop phrase alone that Jarvis did not say or start to say, or more than
 /// [`SHORT_PHRASE_WORDS`] words that are not his; a word or two not his may
 /// be one of his misheard, and the next words decide.
 pub(super) fn after_echo(
@@ -37,6 +38,7 @@ pub(super) fn after_echo(
     let (count, unsaid) = filter.unsaid_after(text, echo, lang);
     if unsaid > SHORT_PHRASE_WORDS
         || (unsaid > 0 && cuts_at_once(after_words(text, echo, lang), lang))
+        || unsaid_stop(filter, text, echo, lang)
     {
         return AfterEcho::User;
     }
@@ -44,6 +46,18 @@ pub(super) fn after_echo(
         Heard::Echo => AfterEcho::Echo(count),
         Heard::User | Heard::Nothing => AfterEcho::Unsure,
     }
+}
+
+/// Whether the words of `text` past its first `echo` words are nothing but
+/// `OverVoice::CutsUnsaid` stop phrases, at least one, and not all words
+/// Jarvis says or starts to say (so « chut » of his « chute » does not cut
+/// him, and « tais-toi » is echo only when he said both).
+fn unsaid_stop(filter: &EchoFilter, text: &str, echo: usize, lang: Lang) -> bool {
+    let heard = words(text, lang);
+    let Some(rest) = heard.get(echo..) else {
+        return false;
+    };
+    is_folded_unsaid_stop(rest) && !rest.iter().all(|word| filter.said_or_begins(word))
 }
 
 /// Whether the user's words `said`, in `lang`, stop Jarvis however few they

@@ -9,10 +9,10 @@ pub(super) const PHRASES: &[(&str, OverVoice)] = &[
     ("stopp", OverVoice::Cuts),
     ("stop toi", OverVoice::NoCut),
     ("stoppe-toi", OverVoice::NoCut),
-    ("tais-toi", OverVoice::NoCut),
+    ("tais-toi", OverVoice::CutsUnsaid),
     ("taisez-vous", OverVoice::NoCut),
-    ("chut", OverVoice::NoCut),
-    ("attends", OverVoice::NoCut),
+    ("chut", OverVoice::CutsUnsaid),
+    ("attends", OverVoice::CutsUnsaid),
     // The imperative only: Jarvis says « arrêt » too.
     (ARRETE, OverVoice::CutsReadWhole),
     ("arrête-toi", OverVoice::NoCut),

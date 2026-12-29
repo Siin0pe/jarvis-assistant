@@ -74,6 +74,39 @@ fn while_jarvis_speaks_only_stop_is_recovered() {
 }
 
 #[test]
+fn while_jarvis_speaks_unsaid_stops_are_recovered_with_their_word_and_not_when_silent() {
+    for (heard, expected) in [
+        ("Attends, attends.", "attends"),
+        ("Tais-toi !", "tais-toi"),
+        ("Chut, chut.", "chut"),
+    ] {
+        let mut stt = engine(&[heard]);
+        let mut recovery = ShortRecovery::new(ShortWord::Answer(JarvisVoice::Speaking));
+        let audio = take(300);
+        recovery.push(&audio, audio.len() as u64);
+        recovery.start(&mut stt, 0..position(700), Lang::Fr);
+        assert_eq!(
+            recovery.step(&mut stt, Lang::Fr).unwrap(),
+            Some(Recovered {
+                word: expected,
+                speech_end: position(700),
+            }),
+            "{heard}"
+        );
+
+        let mut silent_stt = engine(&[heard]);
+        assert_eq!(
+            recover(&mut silent_stt, &take(300), JarvisVoice::Finished),
+            None,
+            "{heard}"
+        );
+    }
+    let mut stt = engine(&["Silence.", "Chute."]);
+    assert_eq!(recover(&mut stt, &take(300), JarvisVoice::Speaking), None);
+    assert_eq!(recover(&mut stt, &take(300), JarvisVoice::Speaking), None);
+}
+
+#[test]
 fn a_click_a_long_take_or_silence_is_not_transcribed() {
     let mut stt = engine(&["oui", "oui", "oui"]);
     for audio in [take(50), take(1_600), vec![0.0; 500 * MS]] {

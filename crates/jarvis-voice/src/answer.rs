@@ -17,12 +17,106 @@ mod en;
 mod fr;
 mod short;
 
-use jarvis_protocol::Lang;
-use jarvis_protocol::stop_words::{ARRETE, OverVoice, over_voice};
+use std::sync::LazyLock;
 
-use crate::words::normalize_words;
+use jarvis_protocol::Lang;
+use jarvis_protocol::stop_words::{ARRETE, OverVoice, STOP_PHRASES, over_voice};
+
+use crate::words::{fold, normalize_words};
 
 pub use self::short::{JarvisVoice, ShortAnswer};
+
+/// Each `OverVoice::CutsUnsaid` phrase with its words split by
+/// [`normalize_words`], built once.
+static UNSAID_STOPS: LazyLock<Vec<(&'static str, Vec<String>)>> = LazyLock::new(|| {
+    STOP_PHRASES
+        .iter()
+        .filter(|(_, over)| *over == OverVoice::CutsUnsaid)
+        .filter_map(|&(phrase, _)| {
+            let words = normalize_words(phrase, Lang::Fr);
+            (!words.is_empty()).then_some((phrase, words))
+        })
+        .collect()
+});
+
+/// Each `OverVoice::CutsUnsaid` phrase with its words folded without
+/// accents, as [`crate::echo::words`] writes them.
+static FOLDED_UNSAID_STOPS: LazyLock<Vec<Vec<String>>> = LazyLock::new(|| {
+    UNSAID_STOPS
+        .iter()
+        .map(|(_, words)| words.iter().map(|word| fold(word)).collect())
+        .collect()
+});
+
+/// Whether `words`, folded without accents as [`crate::echo::words`] writes
+/// them, is non-empty and made only of `OverVoice::CutsUnsaid` phrases.
+pub(crate) fn is_folded_unsaid_stop(words: &[String]) -> bool {
+    if words.is_empty()
+        || !FOLDED_UNSAID_STOPS
+            .iter()
+            .any(|phrase| words.starts_with(phrase))
+    {
+        return false;
+    }
+    let mut ends = vec![false; words.len() + 1];
+    ends[0] = true;
+    for start in 0..words.len() {
+        if !ends[start] {
+            continue;
+        }
+        let rest = &words[start..];
+        for phrase in &*FOLDED_UNSAID_STOPS {
+            if rest.starts_with(phrase) {
+                ends[start + phrase.len()] = true;
+            }
+        }
+    }
+    ends[words.len()]
+}
+
+/// Whether `words`, split by [`normalize_words`], is non-empty and made
+/// only of stops that cut while Jarvis speaks (`Cuts`, `CutsReadWhole`,
+/// `CutsUnsaid`).
+fn is_speaking_stop(words: &[String]) -> bool {
+    if words.is_empty() {
+        return false;
+    }
+    let mut ends = vec![false; words.len() + 1];
+    ends[0] = true;
+    for start in 0..words.len() {
+        if !ends[start] {
+            continue;
+        }
+        let rest = &words[start..];
+        if matches!(
+            over_voice(&rest[0]),
+            Some(OverVoice::Cuts | OverVoice::CutsReadWhole)
+        ) {
+            ends[start + 1] = true;
+        }
+        for (_, phrase) in &*UNSAID_STOPS {
+            if rest.starts_with(phrase) {
+                ends[start + phrase.len()] = true;
+            }
+        }
+    }
+    ends[words.len()]
+}
+
+/// The first `OverVoice::CutsUnsaid` phrase present in `words`, as written
+/// in [`STOP_PHRASES`].
+fn unsaid_stop_phrase(words: &[String]) -> Option<&'static str> {
+    for start in 0..words.len() {
+        let rest = &words[start..];
+        if let Some((phrase, _)) = UNSAID_STOPS
+            .iter()
+            .find(|(_, phrase_words)| rest.starts_with(phrase_words))
+        {
+            return Some(*phrase);
+        }
+    }
+    None
+}
 
 impl ShortAnswer {
     /// The answer `text`, written in `lang`, says alone: every word of it is
@@ -32,6 +126,18 @@ impl ShortAnswer {
     #[must_use]
     pub fn read(text: &str, lang: Lang) -> Option<Self> {
         Self::of_words(&normalize_words(text, lang))
+    }
+
+    /// The answer `text`, written in `lang`, says alone while the voice is
+    /// as `voice` says: [`read`](Self::read) when it counts, plus
+    /// `OverVoice::CutsUnsaid` phrases while Jarvis speaks.
+    #[must_use]
+    pub(crate) fn read_for(text: &str, lang: Lang, voice: JarvisVoice) -> Option<Self> {
+        if let Some(answer) = Self::read(text, lang) {
+            return answer.counts(voice).then_some(answer);
+        }
+        (voice == JarvisVoice::Speaking && is_speaking_stop(&normalize_words(text, lang)))
+            .then_some(Self::Stop)
     }
 
     /// The answer of a text already cut into words by [`normalize_words`].
@@ -75,16 +181,24 @@ impl ShortAnswer {
     }
 
     /// The word `voice.final` carries for this answer, read from `text`:
-    /// [`word`](Self::word), but a stop said only as « arrête » stays that
-    /// word. The echo filter takes « stop » for the user's whatever Jarvis
-    /// says; « arrête » it drops when Jarvis has just said it.
+    /// [`word`](Self::word), but a stop said without « stop » itself keeps
+    /// « arrête » or its `OverVoice::CutsUnsaid` phrase (« attends »,
+    /// « tais-toi », « chut »). The echo filter takes « stop » for the
+    /// user's whatever Jarvis says, and drops the others when Jarvis has
+    /// just said them.
     #[must_use]
     pub(crate) fn word_heard(self, text: &str, lang: Lang) -> &'static str {
-        if self == Self::Stop && normalize_words(text, lang).iter().all(|w| w == ARRETE) {
-            ARRETE
-        } else {
-            self.word(lang)
+        if self != Self::Stop {
+            return self.word(lang);
         }
+        let words = normalize_words(text, lang);
+        if words.iter().any(|w| over_voice(w) == Some(OverVoice::Cuts)) {
+            return self.word(lang);
+        }
+        if !words.is_empty() && words.iter().all(|w| w == ARRETE) {
+            return ARRETE;
+        }
+        unsaid_stop_phrase(&words).unwrap_or_else(|| self.word(lang))
     }
 
     /// Whether this answer counts while the voice is as `voice` says: « stop »
@@ -141,12 +255,99 @@ mod tests {
         assert_eq!(ShortAnswer::Yes.word_heard("Ouais", Lang::Fr), "oui");
     }
 
-    /// The echo filter reads one word of what it heard: « arrête » is not an
-    /// answer there, so it is echo when Jarvis said it.
+    /// The echo filter reads one word of what it heard: « arrête » and the
+    /// `OverVoice::CutsUnsaid` phrases are not answers there, so they are
+    /// echo when Jarvis said them.
     #[test]
-    fn arrete_is_not_a_word_of_the_echo_filter() {
-        for word in ["arrête", "arrete"] {
+    fn arrete_and_unsaid_stops_are_not_words_of_the_echo_filter() {
+        for word in [
+            "arrête", "arrete", "attends", "chut", "tais", "toi", "silence",
+        ] {
             assert_eq!(ShortAnswer::of_word(word), None, "{word}");
+        }
+    }
+
+    #[test]
+    fn attends_tais_toi_and_chut_count_only_while_jarvis_speaks() {
+        use JarvisVoice::{Finished, Speaking};
+        for (text, kept) in [
+            ("Attends !", "attends"),
+            ("Attends, attends.", "attends"),
+            ("Tais-toi !", "tais-toi"),
+            ("Tais toi, tais-toi.", "tais-toi"),
+            ("Chut !", "chut"),
+            ("Chut, chut.", "chut"),
+        ] {
+            assert_eq!(
+                ShortAnswer::read_for(text, Lang::Fr, Speaking),
+                Some(ShortAnswer::Stop),
+                "{text}"
+            );
+            assert_eq!(ShortAnswer::Stop.word_heard(text, Lang::Fr), kept, "{text}");
+            assert_eq!(
+                ShortAnswer::read_for(text, Lang::Fr, Finished),
+                None,
+                "{text}"
+            );
+            assert_eq!(ShortAnswer::read(text, Lang::Fr), None, "{text}");
+        }
+        assert_eq!(
+            ShortAnswer::read_for("Stop, attends.", Lang::Fr, Speaking),
+            Some(ShortAnswer::Stop)
+        );
+        assert_eq!(
+            ShortAnswer::Stop.word_heard("Stop, attends.", Lang::Fr),
+            "stop"
+        );
+        for rejected in [
+            "Silence !",
+            "Chute.",
+            "Tais.",
+            "Toi.",
+            "Attends une seconde.",
+            "Non, attends.",
+            "",
+        ] {
+            assert_eq!(
+                ShortAnswer::read_for(rejected, Lang::Fr, Speaking),
+                None,
+                "{rejected:?}"
+            );
+        }
+        // « arrête » keeps its behaviour in both voice states.
+        assert_eq!(
+            ShortAnswer::read_for("Arrête !", Lang::Fr, Speaking),
+            Some(ShortAnswer::Stop)
+        );
+        assert_eq!(
+            ShortAnswer::read_for("Arrête !", Lang::Fr, Finished),
+            Some(ShortAnswer::Stop)
+        );
+    }
+
+    #[test]
+    fn folded_unsaid_stops_match_only_those_phrases_alone() {
+        let split = |s: &str| s.split(' ').map(str::to_owned).collect::<Vec<_>>();
+        for yes in [
+            "attends",
+            "chut",
+            "tais toi",
+            "chut chut",
+            "tais toi tais toi",
+        ] {
+            assert!(is_folded_unsaid_stop(&split(yes)), "{yes}");
+        }
+        assert!(!is_folded_unsaid_stop(&[]));
+        for no in [
+            "tais",
+            "toi",
+            "chute",
+            "attends seconde",
+            "arrete",
+            "silence",
+            "stop",
+        ] {
+            assert!(!is_folded_unsaid_stop(&split(no)), "{no}");
         }
     }
 

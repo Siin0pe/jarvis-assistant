@@ -44,7 +44,7 @@ const RESTS_IN_A_ROW: u8 = 3;
 fn cuts(word: &str) -> bool {
     STOP_PHRASES
         .iter()
-        .filter(|(_, over)| *over != OverVoice::NoCut)
+        .filter(|(_, over)| matches!(over, OverVoice::Cuts | OverVoice::CutsReadWhole))
         .any(|(phrase, _)| words(phrase) == [word])
 }
 
@@ -258,7 +258,24 @@ impl Orchestrator {
 
 #[cfg(test)]
 mod tests {
-    use super::joined;
+    use jarvis_protocol::Lang;
+
+    use super::{cuts, joined, takes_back};
+
+    #[test]
+    fn unsaid_over_voice_stops_do_not_change_request_continuation() {
+        assert!(cuts("stop"));
+        assert!(cuts("arrete"));
+        assert!(!cuts("chut"));
+        assert!(!cuts("attends"));
+        assert!(!cuts("silence"));
+        assert!(!takes_back("chut", Lang::Fr));
+        assert!(!takes_back("silence radio", Lang::Fr));
+        assert!(takes_back("stop", Lang::Fr));
+        assert!(takes_back("arrête", Lang::Fr));
+        // « attends » still takes back through `fr::TAKES_BACK`.
+        assert!(takes_back("attends, cinq minutes", Lang::Fr));
+    }
 
     #[test]
     fn a_sentence_begun_again_is_joined_once() {

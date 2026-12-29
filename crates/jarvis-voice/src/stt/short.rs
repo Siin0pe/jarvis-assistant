@@ -135,7 +135,7 @@ fn name_said(text: &str) -> bool {
 /// voice is as `voice` says, read in `lang`, the user's language setting,
 /// which the take is transcribed in.
 fn short_answer(transcript: &Transcript, lang: Lang, voice: JarvisVoice) -> Option<ShortAnswer> {
-    ShortAnswer::read(&transcript.text, lang).filter(|answer| answer.counts(voice))
+    ShortAnswer::read_for(&transcript.text, lang, voice)
 }
 
 /// Short words recovered as [`ShortWord`] says: the last audio,

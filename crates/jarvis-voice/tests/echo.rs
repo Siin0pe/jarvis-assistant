@@ -426,3 +426,26 @@ fn an_earlier_turn_that_fills_the_kept_characters_exactly_is_kept() {
     filter.said(&turn("b"), "delta echo", En, now);
     assert_eq!(filter.judge("alpha bravo", En, now), Heard::Echo);
 }
+
+#[test]
+fn unsaid_stops_are_echo_when_jarvis_said_or_started_them() {
+    let now = Instant::now();
+    let chute = speaking(
+        EchoSettings::default(),
+        Fr,
+        "La chute des températures commence demain.",
+        now,
+    );
+    assert_eq!(chute.judge("chut", Fr, now), Heard::Echo);
+
+    let toi_only = speaking(EchoSettings::default(), Fr, "C'est pour toi.", now);
+    assert_eq!(toi_only.judge("tais-toi", Fr, now), Heard::User);
+
+    let both = speaking(
+        EchoSettings::default(),
+        Fr,
+        "Il lui a dit tais-toi ce matin.",
+        now,
+    );
+    assert_eq!(both.judge("tais-toi", Fr, now), Heard::Echo);
+}

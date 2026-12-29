@@ -90,7 +90,8 @@ mod tests {
         };
         assert_eq!(of(OverVoice::Cuts), ["stop", "stoppe", "stopp"]);
         assert_eq!(of(OverVoice::CutsReadWhole), ["arrête"]);
-        assert_eq!(over_voice("attends"), Some(OverVoice::NoCut));
+        assert_eq!(of(OverVoice::CutsUnsaid), ["tais-toi", "chut", "attends"]);
+        assert_eq!(over_voice("silence"), Some(OverVoice::NoCut));
         assert_eq!(over_voice("top"), None);
     }
 
