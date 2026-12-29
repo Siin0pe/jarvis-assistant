@@ -4,6 +4,7 @@
 // and the missing-disk actions. It sends `modelsFolder.*` and shows what the
 // core reports; `modelsFolder.state` follows each step.
 
+import { onDestroy, untrack } from "svelte";
 import type { Send } from "../bridge/send";
 import type { ModelsFolderState } from "../protocol/ModelsFolderState";
 import type { HudState } from "../stores/hud";
@@ -38,6 +39,10 @@ let readFailed = $state(false);
 let problem = $state<string | null>(null);
 let busy = $state(false);
 let seen: ModelsFolderState | null = null;
+let checkGen = 0;
+let seenReload = untrack(() => hud.reloaded);
+/** The event already stored at mount, which the first check is newer than. */
+const stored = untrack(() => hud.modelsFolder);
 
 const info = $derived(shown?.folder ?? null);
 const moving = $derived.by(() => {
@@ -77,6 +82,8 @@ $effect(() => {
   const event = hud.modelsFolder;
   if (event === null || event === seen) return;
   seen = event;
+  // A check still on its way answers with an older state than this event.
+  if (event !== stored) checkGen += 1;
   shown = event;
   loading = false;
   readFailed = false;
@@ -87,25 +94,48 @@ $effect(() => {
   }
 });
 
-async function check(folder: string | null): Promise<void> {
-  loading = true;
-  readFailed = false;
-  problem = null;
+// After lost events, the store cleared `modelsFolder`: read the folder again
+// without flashing the loading state.
+$effect(() => {
+  const reloaded = hud.reloaded;
+  if (reloaded === null || reloaded === seenReload) return;
+  seenReload = reloaded;
+  untrack(() => {
+    seen = null;
+    void check(null, true);
+  });
+});
+
+onDestroy(() => {
+  checkGen += 1;
+});
+
+async function check(folder: string | null, refresh = false): Promise<void> {
+  const gen = ++checkGen;
+  if (!refresh) {
+    loading = true;
+    readFailed = false;
+    problem = null;
+  }
   try {
     const outcome = await send({ type: "modelsFolder.check", folder });
+    if (gen !== checkGen) return;
     if (outcome.status === "models_folder") {
       shown = outcome.check.state;
-      plan = null;
+      readFailed = false;
+      // A refresh keeps the space line of the move still under way.
+      const { moving } = outcome.check.state;
+      if (!refresh || moving.phase !== "moving" || moving.destination !== plan?.folder) plan = null;
     } else if (outcome.status === "rejected") {
-      problem = refusalText(outcome.error);
+      if (!refresh || shown === null) problem = refusalText(outcome.error);
       if (shown === null) readFailed = true;
     } else if (shown === null) {
       readFailed = true;
     }
   } catch {
-    if (shown === null) readFailed = true;
+    if (gen === checkGen && shown === null) readFailed = true;
   } finally {
-    loading = false;
+    if (gen === checkGen) loading = false;
   }
 }
 

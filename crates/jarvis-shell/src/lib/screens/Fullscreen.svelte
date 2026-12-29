@@ -175,22 +175,27 @@
   /** The permissions read at opening; `null` when unreadable, so nothing is suggested. */
   let permissions: PermissionSettings | null = $state(null);
   let closed = false;
+  let pluginsGen = 0;
+  let connectionsGen = 0;
 
   function list(): void {
+    const gen = ++pluginsGen;
     void loadPlugins(send ?? coreSend).then((plugins) => {
-      if (closed) return;
-      listed = plugins;
+      if (closed || gen !== pluginsGen) return;
+      // A read that fails keeps the list shown, and the windows it holds open.
+      listed = plugins ?? listed;
       loading = false;
     });
   }
 
   async function readConnections(): Promise<void> {
+    const gen = ++connectionsGen;
     try {
       const outcome = await (send ?? coreSend)({ type: "connection.list" });
-      if (closed) return;
-      listedConnections = outcome.status === "connections" ? outcome.connections : [];
+      if (closed || gen !== connectionsGen) return;
+      listedConnections = outcome.status === "connections" ? outcome.connections : (listedConnections ?? []);
     } catch {
-      if (!closed) listedConnections = [];
+      if (!closed && gen === connectionsGen) listedConnections ??= [];
     }
   }
 
@@ -212,6 +217,17 @@
   });
 
   const hud = $derived(store?.state ?? null);
+  let seenReload = untrack(() => store?.state.reloaded ?? null);
+  // After lost events, the store cleared `plugins` and `connections`: read both lists again.
+  $effect(() => {
+    const reloaded = hud?.reloaded ?? null;
+    if (reloaded === null || reloaded === seenReload) return;
+    seenReload = reloaded;
+    untrack(() => {
+      list();
+      void readConnections();
+    });
+  });
   const partial = $derived(hud !== null && hud.listen?.value === "active" ? (hud.partial ?? "") : "");
   const mode = $derived(hud === null ? "rest" : coreMode(hud));
   // A fresh store reads the recorded settings in its first snapshot:
