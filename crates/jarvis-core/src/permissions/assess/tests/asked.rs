@@ -1,6 +1,8 @@
 //! Each tool's permission (ADR-0084): « Demander » asks, « Toujours » runs,
 //! a mail sent and an invitation included (EF-20).
 
+use jarvis_protocol::{PermissionRequest, PlanId, ToolPlan};
+
 use super::*;
 
 fn read_policy() -> ToolPolicy {
@@ -195,6 +197,48 @@ fn a_formula_is_asked_whatever_its_permission() {
     let never = settings(&[whole("xlsx.write_formula", Decision::Deny)]);
     let refused = assess_in(call, &policy, &never, &[], &Paths);
     assert!(matches!(refused, Assessed::Refused { .. }));
+}
+
+/// A formula written to a file inside a protected folder keeps `WriteFormula`:
+/// it stays asked each time and still refuses a spoken « oui » after untrusted
+/// text (ADR-0106).
+#[test]
+fn a_formula_in_a_protected_folder_keeps_its_reason_and_refuses_spoken_yes() {
+    let policy = ToolPolicy {
+        name: "xlsx.write_formula_file".to_owned(),
+        confirm: Some(PermissionReason::WriteFormula),
+        summary: Some(summary(
+            "Write a formula in {/sheet}!{/cell} of {/path}: \"{/formula}\"",
+            "Écrire une formule dans {/sheet}!{/cell} de {/path} : « {/formula} »",
+        )),
+        paths: vec!["/path".to_owned()],
+        ..delete_policy()
+    };
+    let call = ToolCall {
+        plugin_id: PluginId::new("jarvis.office"),
+        tool: "xlsx.write_formula_file".to_owned(),
+        arguments: json!({
+            "path": "/real/secret/budget.xlsx",
+            "sheet": "Janvier",
+            "cell": "B13",
+            "formula": "=SUM(B2:B12)"
+        }),
+        ..delete("/real/a.txt")
+    };
+    let protected = [PathBuf::from("/real/secret")];
+    for set in every_permission("xlsx.write_formula_file") {
+        let asked = planned(assess_in(call.clone(), &policy, &set, &protected, &Paths));
+        assert!(asked.needs_validation);
+        assert_eq!(asked.reason, Some(PermissionReason::WriteFormula));
+        assert_eq!(asked.always, AlwaysOffer::Never);
+        let plan = ToolPlan {
+            id: PlanId::new("p1"),
+            announcement: "Je vais écrire une formule, je le fais ?".to_owned(),
+            calls: vec![asked],
+            untrusted_sources: vec!["Lire un mail".to_owned()],
+        };
+        assert!(!PermissionRequest::new(plan).spoken_yes);
+    }
 }
 
 #[test]
