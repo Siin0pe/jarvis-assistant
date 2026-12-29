@@ -157,7 +157,7 @@ async fn add_local_records_nothing_when_the_dialog_is_refused_or_absent() {
     assert_eq!(consent.seen.lock().len(), 1);
     assert!(refused.store.saved.lock().is_empty());
     assert!(refused.vault.values.lock().is_empty());
-    assert!(refused.host.list().is_empty());
+    assert_eq!(refused.host.list(), [] as [ConnectionInfo; 0]);
 
     let absent = setup(Script::default(), Vec::new());
     assert_eq!(
@@ -199,7 +199,7 @@ async fn a_record_failure_after_the_vault_erases_the_values_it_wrote() {
         Some(CommandError::ConnectionsUnavailable)
     );
     assert!(setup.vault.values.lock().is_empty());
-    assert!(setup.host.list().is_empty());
+    assert_eq!(setup.host.list(), [] as [ConnectionInfo; 0]);
 }
 
 #[tokio::test]
@@ -227,7 +227,7 @@ async fn a_vault_that_refuses_a_value_records_nothing() {
     );
     assert!(setup.vault.values.lock().is_empty());
     assert!(setup.store.saved.lock().is_empty());
-    assert!(setup.host.list().is_empty());
+    assert_eq!(setup.host.list(), [] as [ConnectionInfo; 0]);
 }
 
 #[tokio::test]
@@ -327,7 +327,7 @@ async fn removing_during_a_restart_cancels_the_wait_and_the_launch() {
         .await
         .expect("the removal ends")
         .unwrap();
-    assert!(setup.host.list().is_empty());
+    assert_eq!(setup.host.list(), [] as [ConnectionInfo; 0]);
     assert!(setup.store.saved.lock().is_empty());
     assert!(setup.servers.attached.lock().is_empty());
     assert_eq!(setup.connector.0.lock().local_connects, 2);
@@ -356,7 +356,7 @@ async fn disconnect_keeps_local_variables_and_removal_erases_them() {
         .store(true, std::sync::atomic::Ordering::Relaxed);
     let (captured, _guard) = super::logs::Captured::start();
     setup.host.remove(&id).await.unwrap();
-    assert!(setup.host.list().is_empty());
+    assert_eq!(setup.host.list(), [] as [ConnectionInfo; 0]);
     assert!(setup.store.saved.lock().is_empty());
     assert!(
         captured.lines().iter().any(|line| {
