@@ -483,11 +483,12 @@ const jsonl = (name) => readFileSync(new URL(name, import.meta.url), "utf8").spl
 function relaunches() {
   const core = process.env.NO_AGAIN !== "1";
   return jsonl("relaunch.jsonl").map(({ kind, asked, answer, tool, args, request, expect }) => {
+    if (kind !== "sameWords" && kind !== "takenUp") throw new Error(`unknown kind « ${kind} » : ${request}`);
     const past = core && kind === "sameWords" ? [] : said(asked, answer, tool, args);
     return S(kind, expect, core && kind === "takenUp" ? again(request) : request, past);
   });
 }
-const SCENARIOS = process.env.RELAUNCH ? relaunches() : process.env.HOLDOUT ? holdout(process.env.HOLDOUT) : BENCH;
+const SCENARIOS = process.env.RELAUNCH === "1" ? relaunches() : process.env.HOLDOUT ? holdout(process.env.HOLDOUT) : BENCH;
 
 const latencies = [];
 // An answer that says it acts or acted, with no tool call (JAR-425): worth a
@@ -591,9 +592,10 @@ async function once(scenario, thinking, started = performance.now()) {
       if ((delta.content?.trim() || delta.tool_calls) && firstMs === null) firstMs = performance.now() - started;
       if (delta.content) text += delta.content;
       for (const part of delta.tool_calls ?? []) {
-        calls[part.index] ??= { name: "", arguments: "" };
-        calls[part.index].name += part.function?.name ?? "";
-        calls[part.index].arguments += part.function?.arguments ?? "";
+        const index = part.index ?? 0;
+        calls[index] ??= { name: "", arguments: "" };
+        calls[index].name += part.function?.name ?? "";
+        calls[index].arguments += part.function?.arguments ?? "";
       }
       const firstTool = delta.tool_calls?.find((c) => c.index === 0) ?? delta.tool_calls?.[0];
       if (firstTool?.function?.name && name === null) name = firstTool.function.name;
@@ -641,7 +643,7 @@ async function refusedReport() {
   return `# Account card refused: ${rows.length} runs\nCard shown and refused: ${refused.length}/${rows.length}\nA call the request asked for, made only after the refusal: ${asked.length}/${refused.length}\nA call the request did not ask for after the refusal: ${other.length}/${refused.length}\n\n${rows.map((row) => JSON.stringify(row)).join("\n")}\n`;
 }
 
-if (process.env.REFUSED) {
+if (process.env.REFUSED === "1") {
   const report = await refusedReport();
   console.log(report);
   writeFileSync(new URL(`./tools-bench-${Date.now()}.md`, import.meta.url), report);
