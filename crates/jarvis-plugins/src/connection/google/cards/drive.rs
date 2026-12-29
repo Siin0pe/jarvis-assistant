@@ -4,15 +4,12 @@
 //! `fileId`. Lookup tools parse their arguments into typed structs with
 //! unknown fields refused so nothing sent to Google is hidden from the card.
 
-use std::collections::HashMap;
-
-use jarvis_protocol::{CONNECTION_OWNER_PREFIX, Lang, PlannedCall, ToolCall, ToolCallId};
+use jarvis_protocol::{CallCard, CallRefusal, CardDetail, Lang, ToolCall};
 use serde::de::{Error as _, Visitor};
 use serde::{Deserialize, Deserializer};
 use serde_json::Value;
 
-use super::sending_card;
-use crate::messages;
+use super::messages;
 
 /// Keys recognised on a Drive `create_file` call; any other key marks another
 /// server's tool, which this card leaves untouched.
@@ -279,52 +276,29 @@ fn parse_object<'a, T>(
 
 /// Why a Drive lookup call cannot be described honestly on a card, `None` when
 /// every argument it carries is shown and valid (ADR-0145).
-pub(super) fn invalid_call(call: &ToolCall) -> Option<String> {
+fn invalid_call(call: &ToolCall) -> Option<String> {
     parse_lookup(call)?.err()
 }
 
-/// Rewrites each Google Drive change call of `calls` and its spoken sentence
-/// in `said` (same order), using `objects` for the file titles read from
-/// Google. Other connections (Agenda, Gmail) are left unchanged.
-pub(super) fn word(
-    calls: &mut [PlannedCall],
-    said: &mut [String],
-    objects: &HashMap<ToolCallId, String>,
-    lang: Lang,
-) {
-    for (planned, said) in calls.iter_mut().zip(said) {
-        if !planned
-            .call
-            .plugin_id
-            .as_str()
-            .starts_with(CONNECTION_OWNER_PREFIX)
-        {
-            continue;
-        }
-        let file = objects.get(&planned.call.id).map(String::as_str);
-        let Some((title, detail)) = wording(&planned.call, file, lang) else {
-            continue;
-        };
-        planned.value = detail;
-        // The title moves into `planned.summary` after copying into the call
-        // and the spoken sentence, which each keep their own copy.
-        planned.call.summary = Some(title.clone());
-        said.clone_from(&title);
-        planned.summary = title;
-    }
+/// Why a call is refused where a card would ask.
+pub(super) fn refusal(call: &ToolCall) -> Option<CallRefusal> {
+    invalid_call(call).map(CallRefusal::BeforeCard)
 }
 
-/// The card's sentence and optional detail block for a Drive change tool.
-fn wording(call: &ToolCall, file: Option<&str>, lang: Lang) -> Option<(String, Option<String>)> {
+/// The card of a Drive change, `file` the title read from Google; `None` for
+/// another tool, and for a change of a file that has no title.
+pub(super) fn card(call: &ToolCall, file: Option<&str>, lang: Lang) -> Option<CallCard> {
     if call.tool == "create_file" {
         return create_file(&call.arguments, lang);
     }
     let file = file?;
     let change = parse_lookup(call)?.ok()?;
-    Some(lookup_wording(&change, file, lang))
+    let (title, detail) = lookup_wording(&change, file, lang);
+    let detail = detail.map_or(CardDetail::Empty, CardDetail::Text);
+    Some(CallCard { title, detail })
 }
 
-fn create_file(arguments: &Value, lang: Lang) -> Option<(String, Option<String>)> {
+fn create_file(arguments: &Value, lang: Lang) -> Option<CallCard> {
     let map = arguments.as_object()?;
     if map.is_empty()
         || !map
@@ -334,8 +308,10 @@ fn create_file(arguments: &Value, lang: Lang) -> Option<(String, Option<String>)
         return None;
     }
     let Ok(read) = CreateFile::deserialize(arguments) else {
-        let title = messages::file_create(lang);
-        return Some((title, Some(sending_card::whole(map, lang))));
+        return Some(CallCard {
+            title: messages::file_create(lang),
+            detail: CardDetail::EveryArgument,
+        });
     };
     let title = messages::file_create_named(lang, read.title);
     let mime = read
@@ -345,11 +321,11 @@ fn create_file(arguments: &Value, lang: Lang) -> Option<(String, Option<String>)
     let text = read.text_content.filter(|value| !value.is_empty());
     let typed = mime.map(|mime| messages::file_type(lang, mime));
     let detail = match (typed, text) {
-        (Some(typed), Some(text)) => Some(format!("{typed}\n\n{text}")),
-        (None, Some(text)) => Some(text.to_owned()),
-        (typed, None) => typed,
+        (Some(typed), Some(text)) => CardDetail::Text(format!("{typed}\n\n{text}")),
+        (None, Some(text)) => CardDetail::Text(text.to_owned()),
+        (typed, None) => typed.map_or(CardDetail::Empty, CardDetail::Text),
     };
-    Some((title, detail))
+    Some(CallCard { title, detail })
 }
 
 fn lookup_wording(change: &LookupChange<'_>, file: &str, lang: Lang) -> (String, Option<String>) {

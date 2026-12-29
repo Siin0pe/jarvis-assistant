@@ -22,10 +22,10 @@ use jarvis_core::{
 };
 use jarvis_protocol::mock::{MockChatModel, known_services};
 use jarvis_protocol::{
-    Command, CommandOutcome, ConnectError, Connection, ConnectionId, ConnectionMetadata,
-    ConnectionState, ConnectionStore, ConnectionText, ConnectionUrl, Decision, Engine, Event,
-    EventEnvelope, Lang, Localized, McpConnector, McpLauncher, McpServerSpec, McpSession,
-    NextEventRequest, NoticeSender, PLUGIN_API, PermissionRule, PermissionSettings,
+    CallCard, CallRefusal, Command, CommandOutcome, ConnectError, Connection, ConnectionId,
+    ConnectionMetadata, ConnectionState, ConnectionStore, ConnectionText, ConnectionUrl, Decision,
+    Engine, Event, EventEnvelope, Lang, Localized, McpConnector, McpLauncher, McpServerSpec,
+    McpSession, NextEventRequest, NoticeSender, PLUGIN_API, PermissionRule, PermissionSettings,
     PermissionStore, PluginEngineSpec, PluginId, PluginManifest, PluginMeta, PluginNoticeMessage,
     PluginPermission, PluginStore, PluginUpcoming, ProcessExit, RecordedSettings, SecretValues,
     ServerHost, SettingDecl, SettingValue, StoreError, Timestamp, ToolCall, ToolCallId,
@@ -231,6 +231,14 @@ impl McpSession for CalendarSession {
             .filter(|item| item.at_ms > now)
     }
 
+    fn refusal(&self, _call: &ToolCall) -> Option<CallRefusal> {
+        None
+    }
+
+    fn card(&self, _call: &ToolCall, _object: Option<&str>, _lang: Lang) -> Option<CallCard> {
+        None
+    }
+
     async fn call(
         &self,
         _turn_id: &TurnId,
@@ -306,6 +314,14 @@ struct IdleSession(CancellationToken);
 impl McpSession for IdleSession {
     fn tools(&self) -> &[ToolSpec] {
         &[]
+    }
+
+    fn refusal(&self, _call: &ToolCall) -> Option<CallRefusal> {
+        None
+    }
+
+    fn card(&self, _call: &ToolCall, _object: Option<&str>, _lang: Lang) -> Option<CallCard> {
+        None
     }
 
     async fn call(

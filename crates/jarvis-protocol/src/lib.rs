@@ -118,7 +118,8 @@ pub use ids::{
     ToolCallId, TurnId,
 };
 pub use mcp::{
-    AttachedServer, CallObject, McpLauncher, McpSession, NextEventRequest, NoticeSender, ServerHost,
+    AttachedServer, CallCard, CallObject, CallRefusal, CardDetail, McpLauncher, McpSession,
+    NextEventRequest, NoticeSender, ObjectKind, ObjectTool, ServerHost,
 };
 pub use memory::{
     MEMORY_ITEM_MAX_BYTES, MemoryCursor, MemoryItem, MemoryKind, MemoryPage, MemoryRewrite,

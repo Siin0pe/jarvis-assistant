@@ -1,11 +1,10 @@
 //! What the cards of the translated actions share (ADR-0148): what they can
-//! show of a text, how they say a replacement, and how one rewrites its step.
+//! show of a text, and how they say a replacement.
 
-use std::collections::HashMap;
-
-use crate::messages;
+use jarvis_protocol::Lang;
 use jarvis_protocol::connection::{is_invisible, reorders_text};
-use jarvis_protocol::{CONNECTION_OWNER_PREFIX, Lang, PlannedCall, ToolCall, ToolCallId};
+
+use super::messages;
 
 /// Refuses characters the card cannot show honestly: control characters other
 /// than newlines and tabs, line/paragraph separators, bidi reordering marks
@@ -42,36 +41,5 @@ pub(super) fn replacement(find: &str, replace: &str, lang: Lang) -> String {
         messages::replacement_empty(lang, find)
     } else {
         messages::replacement(lang, find, replace)
-    }
-}
-
-/// Rewrites each connection's step of `calls` whose object Google named in
-/// `objects`, and its spoken sentence in `said` (same order), with the
-/// sentence and the detail `wording` gives for it.
-pub(super) fn word_each(
-    calls: &mut [PlannedCall],
-    said: &mut [String],
-    objects: &HashMap<ToolCallId, String>,
-    wording: impl Fn(&ToolCall, &str) -> Option<(String, String)>,
-) {
-    for (planned, said) in calls.iter_mut().zip(said) {
-        if !planned
-            .call
-            .plugin_id
-            .as_str()
-            .starts_with(CONNECTION_OWNER_PREFIX)
-        {
-            continue;
-        }
-        let Some(name) = objects.get(&planned.call.id) else {
-            continue;
-        };
-        let Some((title, detail)) = wording(&planned.call, name) else {
-            continue;
-        };
-        planned.value = Some(detail);
-        planned.call.summary = Some(title.clone());
-        said.clone_from(&title);
-        planned.summary = title;
     }
 }

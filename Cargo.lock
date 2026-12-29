@@ -3923,6 +3923,7 @@ dependencies = [
  "known-folders",
  "nvml-wrapper",
  "parking_lot 0.13.0",
+ "reqwest",
  "rfd",
  "serde",
  "serde_json",

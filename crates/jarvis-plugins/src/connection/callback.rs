@@ -3,13 +3,14 @@
 //! code, or the refusal.
 
 use std::net::{Ipv4Addr, Ipv6Addr, SocketAddr};
-use std::sync::LazyLock;
 use std::time::Duration;
 
-use jarvis_protocol::{Catalogues, ConnectError, ConnectionFailure, Lang, MessageArgs};
+use jarvis_protocol::{ConnectError, ConnectionFailure, Lang, MessageArgs};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::task::JoinSet;
+
+use crate::texts;
 
 /// The path of the redirect.
 pub(super) const CALLBACK_PATH: &str = "/callback";
@@ -158,21 +159,6 @@ async fn read_one(mut stream: TcpStream, lang: Lang) -> Option<Result<Answer, Ca
     Some(outcome)
 }
 
-/// The catalogues of the page the browser shows after a sign-in
-/// (`texts/<lang>.ftl`), built into the program.
-static PAGES: LazyLock<Option<Catalogues>> = LazyLock::new(|| {
-    Catalogues::parse(Lang::ALL.map(|lang| (lang, page_source(lang))))
-        .inspect_err(|error| tracing::error!(%error, "cannot read the sign-in page's catalogues"))
-        .ok()
-});
-
-const fn page_source(lang: Lang) -> &'static str {
-    match lang {
-        Lang::Fr => include_str!("../../texts/fr.ftl"),
-        Lang::En => include_str!("../../texts/en.ftl"),
-    }
-}
-
 /// What the page says in `lang` of a sign-in that succeeded or not; its
 /// message id if the catalogues lack it, which the tests refuse.
 fn closing_page(lang: Lang, signed_in: bool) -> String {
@@ -181,10 +167,7 @@ fn closing_page(lang: Lang, signed_in: bool) -> String {
     } else {
         "sign-in-refused"
     };
-    PAGES
-        .as_ref()
-        .and_then(|catalogues| catalogues.format(lang, id, &MessageArgs::new()).ok())
-        .unwrap_or_else(|| id.to_owned())
+    texts::say(lang, id, &MessageArgs::new())
 }
 
 /// The request's head, up to the empty line, at most [`HEAD_MAX_BYTES`].
@@ -287,6 +270,8 @@ async fn respond(stream: &mut TcpStream, status: &str, text: &str) {
 
 #[cfg(test)]
 mod tests {
+    use jarvis_protocol::Catalogues;
+
     use super::*;
 
     #[test]
@@ -378,7 +363,7 @@ mod tests {
     #[test]
     fn the_closing_page_is_worded_in_every_language() {
         for lang in Lang::ALL {
-            let alone = Catalogues::parse([(Lang::En, page_source(lang))]).unwrap();
+            let alone = Catalogues::parse([(Lang::En, texts::source(lang))]).unwrap();
             for id in ["sign-in-done", "sign-in-refused"] {
                 assert!(alone.has(Lang::En, id), "{lang:?} {id}");
             }

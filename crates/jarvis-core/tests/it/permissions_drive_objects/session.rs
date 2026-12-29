@@ -1,5 +1,7 @@
-//! Fake Drive/Gmail MCP session and gate wiring for
-//! `permissions_drive_objects.rs`.
+//! Fake MCP session of a connection and gate wiring for
+//! `permissions_drive_objects.rs`. What the real sessions refuse and word is
+//! tested in `jarvis-plugins`; this one says just enough to show what the
+//! gate does with it.
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -12,9 +14,9 @@ use jarvis_core::{
 };
 use jarvis_protocol::connection::gmail;
 use jarvis_protocol::{
-    CallObject, Lang, McpSession, PermissionReason, PermissionSettings, PluginId, ProcessExit,
-    ToolAccess, ToolCall, ToolCallId, ToolContent, ToolOutcome, ToolPolicy, ToolResult, ToolSpec,
-    TurnId,
+    CallCard, CallObject, CallRefusal, CardDetail, Lang, McpSession, ObjectKind, ObjectTool,
+    PermissionReason, PermissionSettings, PluginId, ProcessExit, ToolAccess, ToolCall, ToolCallId,
+    ToolContent, ToolOutcome, ToolPolicy, ToolResult, ToolSpec, TurnId,
 };
 use parking_lot::Mutex;
 use serde_json::{Value, json};
@@ -54,7 +56,8 @@ pub(crate) struct DriveSession {
     pub(crate) lookups: Arc<AtomicUsize>,
     pub(crate) file_content: String,
     lookup_tools: &'static [&'static str],
-    reader: &'static str,
+    reader: ObjectTool,
+    refuses: fn(&ToolCall) -> Option<CallRefusal>,
 }
 
 impl DriveSession {
@@ -77,13 +80,23 @@ impl DriveSession {
             lookups: Arc::new(AtomicUsize::new(0)),
             file_content: String::new(),
             lookup_tools,
-            reader: "get_file_metadata",
+            reader: ObjectTool {
+                name: "get_file_metadata",
+                kind: ObjectKind::File,
+            },
+            refuses: |_| None,
         }
     }
 
     /// Names its objects through `reader` rather than Drive's lookup tool.
-    pub(crate) fn read_by(mut self, reader: &'static str) -> Self {
-        self.reader = reader;
+    pub(crate) fn read_by(mut self, name: &'static str, kind: ObjectKind) -> Self {
+        self.reader = ObjectTool { name, kind };
+        self
+    }
+
+    /// Refuses what `refuses` gives a refusal for.
+    pub(crate) fn refusing(mut self, refuses: fn(&ToolCall) -> Option<CallRefusal>) -> Self {
+        self.refuses = refuses;
         self
     }
 }
@@ -94,10 +107,29 @@ impl McpSession for DriveSession {
         &self.tools
     }
 
-    fn object_tool(&self, call: &ToolCall) -> Option<&'static str> {
+    fn object_tool(&self, call: &ToolCall) -> Option<ObjectTool> {
         self.lookup_tools
             .contains(&call.tool.as_str())
             .then_some(self.reader)
+    }
+
+    fn refusal(&self, call: &ToolCall) -> Option<CallRefusal> {
+        (self.refuses)(call)
+    }
+
+    /// Names the object it was given; `create_file` leaves its detail to
+    /// the gate.
+    fn card(&self, call: &ToolCall, object: Option<&str>, _lang: Lang) -> Option<CallCard> {
+        if call.tool == "create_file" {
+            return Some(CallCard {
+                title: format!("{}, en entier", call.tool),
+                detail: CardDetail::EveryArgument,
+            });
+        }
+        object.map(|name| CallCard {
+            title: format!("{} « {name} »", call.tool),
+            detail: CardDetail::Text("détail".to_owned()),
+        })
     }
 
     async fn object(

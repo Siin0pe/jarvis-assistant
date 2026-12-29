@@ -1,16 +1,18 @@
 //! Google's MCP servers, signed in to with Jarvis's own Google client
 //! (ADR-0121): Google registers no client on its own.
 
+use jarvis_protocol::ObjectKind;
 use jarvis_protocol::connection::{agenda as agenda_tools, gmail, sheets};
 use reqwest::Url;
 
 use super::account::AccountLookup;
 use super::registered::{RegisteredClient, RegisteredServer};
-use crate::object_lookup::ObjectLookup;
+use crate::object_lookup::{ObjectCards, ObjectLookup};
 use crate::offered::{Kept, Offered, Reworded};
 use crate::session::NextEventReader;
 
 mod agenda;
+mod cards;
 mod docs;
 mod slides;
 mod translated;
@@ -304,6 +306,7 @@ const SHEETS: Offered = Offered {
 const SHEETS_OBJECT: ObjectLookup = ObjectLookup {
     tools: sheets::CHANGES,
     lookup_tool: sheets::GET_SPREADSHEET,
+    kind: ObjectKind::Spreadsheet,
     id_arg: "spreadsheetId",
     fields: &["properties.title"],
     name_pointer: "/content/properties/title",
@@ -314,6 +317,7 @@ const SHEETS_OBJECT: ObjectLookup = ObjectLookup {
 const DRIVE_OBJECT: ObjectLookup = ObjectLookup {
     tools: &["copy_file", "update_file", "share_file", "trash_file"],
     lookup_tool: "get_file_metadata",
+    kind: ObjectKind::File,
     id_arg: "fileId",
     fields: &[],
     name_pointer: "/title",
@@ -325,6 +329,7 @@ struct GoogleServer {
     scopes: &'static [&'static str],
     offered: Offered,
     object_lookup: Option<ObjectLookup>,
+    cards: Option<ObjectCards>,
     next_event: Option<NextEventReader>,
     account: Option<&'static str>,
 }
@@ -347,6 +352,7 @@ const SERVERS: [GoogleServer; 6] = [
         ],
         offered: AGENDA,
         object_lookup: None,
+        cards: None,
         next_event: Some(agenda::READER),
         account: None,
     },
@@ -360,6 +366,7 @@ const SERVERS: [GoogleServer; 6] = [
         ],
         offered: GMAIL,
         object_lookup: None,
+        cards: None,
         next_event: None,
         account: Some(GMAIL_PROFILE),
     },
@@ -371,6 +378,7 @@ const SERVERS: [GoogleServer; 6] = [
         ],
         offered: DRIVE,
         object_lookup: Some(DRIVE_OBJECT),
+        cards: Some(cards::DRIVE),
         next_event: None,
         account: None,
     },
@@ -379,6 +387,7 @@ const SERVERS: [GoogleServer; 6] = [
         scopes: &["https://www.googleapis.com/auth/spreadsheets"],
         offered: SHEETS,
         object_lookup: Some(SHEETS_OBJECT),
+        cards: Some(cards::SHEETS),
         next_event: None,
         account: None,
     },
@@ -387,6 +396,7 @@ const SERVERS: [GoogleServer; 6] = [
         scopes: &["https://www.googleapis.com/auth/documents"],
         offered: docs::OFFERED,
         object_lookup: Some(docs::OBJECT),
+        cards: Some(cards::DOCS),
         next_event: None,
         account: None,
     },
@@ -395,6 +405,7 @@ const SERVERS: [GoogleServer; 6] = [
         scopes: &["https://www.googleapis.com/auth/presentations"],
         offered: slides::OFFERED,
         object_lookup: Some(slides::OBJECT),
+        cards: Some(cards::SLIDES),
         next_event: None,
         account: None,
     },
@@ -448,6 +459,7 @@ fn servers(client: Option<&RegisteredClient>) -> Vec<RegisteredServer> {
                 parameters: PARAMETERS.to_vec(),
                 offered: known.offered,
                 object_lookup: known.object_lookup,
+                cards: known.cards,
                 next_event: known.next_event,
                 account: known.account.and_then(|url| {
                     Some(AccountLookup {

@@ -66,6 +66,61 @@ pub enum CallObject {
     Unknown,
 }
 
+/// What kind of object a lookup tool names, so that the gate can say which
+/// one it could not name.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ObjectKind {
+    /// A file of a drive.
+    File,
+    /// A spreadsheet.
+    Spreadsheet,
+    /// A text document.
+    Document,
+    /// A slide presentation.
+    Presentation,
+}
+
+/// The tool that reads the name of the object a call acts on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ObjectTool {
+    /// The server tool to call.
+    pub name: &'static str,
+    /// What it names.
+    pub kind: ObjectKind,
+}
+
+/// Why a session refuses a call, as the model reads it, and when the
+/// permission gate applies it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CallRefusal {
+    /// Refused whether or not a card asks: « Toujours » does not let it
+    /// through (ADR-0146, ADR-0148).
+    Always(String),
+    /// Refused only where a card would ask, before the object is read: the
+    /// card could not show the whole call (ADR-0145).
+    BeforeCard(String),
+}
+
+/// What a card says of a call, as its session words it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CallCard {
+    /// The card's sentence, which Jarvis also says.
+    pub title: String,
+    /// The block under it.
+    pub detail: CardDetail,
+}
+
+/// The detail block of a [`CallCard`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CardDetail {
+    /// No block.
+    Empty,
+    /// This text.
+    Text(String),
+    /// Every argument of the call, written by the permission gate.
+    EveryArgument,
+}
+
 /// The tool call a server uses to read its nearest upcoming item without the
 /// model (for example Google Agenda's `list_events`, ADR-0151).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -92,9 +147,20 @@ pub trait McpSession: Send + Sync {
     /// needs an object name from the server. The permission gate checks
     /// whether the user set that tool to « Jamais » before calling
     /// [`object`](Self::object).
-    fn object_tool(&self, _call: &ToolCall) -> Option<&'static str> {
+    fn object_tool(&self, _call: &ToolCall) -> Option<ObjectTool> {
         None
     }
+
+    /// Why `call` cannot run, checked from its arguments alone; `None` when
+    /// this session has nothing against it. No default: a session that
+    /// forgot it would let through what a card cannot show.
+    fn refusal(&self, call: &ToolCall) -> Option<CallRefusal>;
+
+    /// What the card of `call` says in `lang`, `object` the name
+    /// [`object`](Self::object) read; `None` when the card keeps the gate's
+    /// words. The gate asks it of a connection's session only: it trusts the
+    /// text, which must come from the arguments and `object`.
+    fn card(&self, call: &ToolCall, object: Option<&str>, lang: Lang) -> Option<CallCard>;
 
     /// The name of the object `call` acts on, read from the server before
     /// the permission gate shows its card.

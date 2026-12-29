@@ -4,13 +4,11 @@
 //! that every occurrence changes, matching case. A call the card cannot show
 //! whole is refused.
 
-use std::collections::HashMap;
-
 use jarvis_protocol::connection::slides::{self, AddSlideArguments, ReplaceArguments};
-use jarvis_protocol::{Lang, PlannedCall, ToolCall, ToolCallId};
+use jarvis_protocol::{CallCard, CallRefusal, CardDetail, Lang, ToolCall};
 
-use super::change_card::{check_shown, replacement, word_each};
-use crate::messages;
+use super::change::{check_shown, replacement};
+use super::messages;
 
 /// The tool that reads a presentation's title, which tells these calls apart
 /// from another server's tools of the same names.
@@ -48,22 +46,23 @@ fn parse(call: &ToolCall) -> Option<Result<Change, String>> {
 }
 
 /// Why a Slides change cannot run, `None` when its card can show all of it.
-pub(super) fn invalid_call(call: &ToolCall) -> Option<String> {
+fn invalid_call(call: &ToolCall) -> Option<String> {
     parse(call)?.err()
 }
 
-/// Rewrites each Slides change of `calls` whose presentation Google named in
-/// `objects`, and its spoken sentence in `said` (same order).
-pub(super) fn word(
-    calls: &mut [PlannedCall],
-    said: &mut [String],
-    objects: &HashMap<ToolCallId, String>,
-    lang: Lang,
-) {
-    word_each(calls, said, objects, |call, name| {
-        let change = parse(call)?.ok()?;
-        Some(wording(&change, name, lang))
-    });
+/// Why a change is refused, card or not.
+pub(super) fn refusal(call: &ToolCall) -> Option<CallRefusal> {
+    invalid_call(call).map(CallRefusal::Always)
+}
+
+/// The card of a Slides change, `name` the title read from Google; `None` for
+/// another tool, or without the title.
+pub(super) fn card(call: &ToolCall, name: Option<&str>, lang: Lang) -> Option<CallCard> {
+    let name = name?;
+    let change = parse(call)?.ok()?;
+    let (title, detail) = wording(&change, name, lang);
+    let detail = CardDetail::Text(detail);
+    Some(CallCard { title, detail })
 }
 
 /// The card's sentence and the whole change it applies.
@@ -85,39 +84,31 @@ fn wording(change: &Change, name: &str, lang: Lang) -> (String, String) {
 
 #[cfg(test)]
 mod tests {
-    use jarvis_protocol::{AlwaysOffer, CONNECTION_OWNER_PREFIX, Decision, PermissionReason};
+    use jarvis_protocol::{CONNECTION_OWNER_PREFIX, Decision, PluginId, ToolCallId};
     use serde_json::{Value, json};
 
     use super::*;
-    use crate::permissions::test_support;
 
     fn call(tool: &str, arguments: Value) -> ToolCall {
-        let owner = format!("{CONNECTION_OWNER_PREFIX}slides-1");
         ToolCall {
+            id: ToolCallId::new("c1"),
+            plugin_id: PluginId::new(format!("{CONNECTION_OWNER_PREFIX}slides-1")),
+            tool: tool.to_owned(),
             arguments,
             decision: Some(Decision::Ask),
-            ..test_support::call(&owner, tool)
+            summary: None,
+            label: None,
         }
     }
 
     fn worded(tool: &str, arguments: Value, lang: Lang) -> (String, Option<String>) {
-        let mut calls = [PlannedCall {
-            call: call(tool, arguments),
-            summary: tool.to_owned(),
-            read_only: false,
-            reason: Some(PermissionReason::OnlineService),
-            needs_validation: true,
-            value: Some("raw".to_owned()),
-            folder: None,
-            always: AlwaysOffer::Tool,
-            connection: None,
-        }];
-        let mut said = ["Utiliser un outil".to_owned()];
-        let objects = HashMap::from([(ToolCallId::new("c1"), "Bilan".to_owned())]);
-        word(&mut calls, &mut said, &objects, lang);
-        let ([planned], [said]) = (calls, said);
-        assert_eq!(planned.summary, said);
-        (said, planned.value)
+        let shown = card(&call(tool, arguments), Some("Bilan"), lang).expect("a card");
+        let value = match shown.detail {
+            CardDetail::Empty => None,
+            CardDetail::Text(text) => Some(text),
+            CardDetail::EveryArgument => panic!("this card words its own detail"),
+        };
+        (shown.title, value)
     }
 
     #[test]

@@ -1,14 +1,13 @@
 //! What the permission gate needs from outside the core: the canonical form
-//! of a path, whether a folder is empty, and the name of an online object read
-//! from its server before a card is shown (ADR-0023, ADR-0130, ADR-0145). The
+//! of a path, whether a folder is empty, and the server that knows an online
+//! object before its card is shown (ADR-0023, ADR-0130, ADR-0145). The
 //! core reads no file and reaches no server on its own.
 
 use std::fmt::Debug;
 use std::io;
+use std::sync::Arc;
 
-use async_trait::async_trait;
-use jarvis_protocol::{CallObject, ToolCall, TurnId};
-use tokio_util::sync::CancellationToken;
+use jarvis_protocol::{McpSession, ToolCall};
 
 pub use jarvis_protocol::PathLookup;
 
@@ -39,24 +38,11 @@ pub trait PathResolver: Send + Sync + Debug {
     fn holds_entries(&self, path: &str) -> io::Result<bool>;
 }
 
-/// Reads the name of the object a tool call acts on from its server before the
-/// gate shows its card (for example a Google Drive file's title from
-/// `get_file_metadata`, ADR-0145).
-#[async_trait]
+/// Gives the gate the server that answers for a call, which refuses it, names
+/// the object it acts on and words its card (ADR-0145).
 pub trait ObjectReader: Send + Sync + Debug {
-    /// The lookup tool [`object`](Self::object) calls for `call`, when it
-    /// needs one from the server. The gate checks whether the user set that
-    /// tool to « Jamais » before calling [`object`](Self::object).
-    fn lookup_tool(&self, call: &ToolCall) -> Option<&'static str>;
-
-    /// The name of the object `call` acts on: [`CallObject::Unneeded`] when
-    /// the tool needs none, [`CallObject::Named`] when the server named it, or
-    /// [`CallObject::Unknown`] when it could not be read (the gate then
-    /// refuses the step).
-    async fn object(
-        &self,
-        turn_id: &TurnId,
-        call: &ToolCall,
-        cancel: CancellationToken,
-    ) -> CallObject;
+    /// The session running `call`'s tool, `None` when none does. The gate
+    /// takes it once for a step: a connection detached meanwhile does not
+    /// change who refuses, names and words it.
+    fn session(&self, call: &ToolCall) -> Option<Arc<dyn McpSession>>;
 }

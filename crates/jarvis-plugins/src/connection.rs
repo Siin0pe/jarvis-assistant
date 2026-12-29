@@ -371,11 +371,13 @@ impl McpConnector for HttpConnector {
         tracing::info!(connection_id = %id, "MCP server online connected");
         let session = RmcpSession::run(id.owner(), id.to_string(), tools, None, service, stop);
         let object_lookup = registered.and_then(|server| server.object_lookup);
+        let cards = registered.and_then(|server| server.cards);
         let next_event = registered.and_then(|server| server.next_event);
         Ok(Box::new(
             session
                 .with_offered(offered)
                 .with_object_lookup(object_lookup)
+                .with_cards(cards)
                 .with_next_event(next_event)
                 .with_account(account),
         ))

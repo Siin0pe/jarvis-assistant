@@ -6,7 +6,10 @@
 use std::sync::Arc;
 
 use jarvis_plugins::{HttpConnector, ObjectLookup, Offered, RegisteredServer};
-use jarvis_protocol::{CallObject, Lang, McpConnector, McpSession, ToolCall, ToolCallId, TurnId};
+use jarvis_protocol::{
+    CallObject, Lang, McpConnector, McpSession, ObjectKind, ObjectTool, ToolCall, ToolCallId,
+    TurnId,
+};
 use serde_json::json;
 use tokio_util::sync::CancellationToken;
 
@@ -16,6 +19,7 @@ use super::{FollowingBrowser, MemoryVault, connection, known_client};
 const DRIVE_LOOKUP: ObjectLookup = ObjectLookup {
     tools: &["copy_file", "update_file", "share_file", "trash_file"],
     lookup_tool: "get_file_metadata",
+    kind: ObjectKind::File,
     id_arg: "fileId",
     fields: &[],
     name_pointer: "/title",
@@ -44,6 +48,7 @@ async fn drive_session(
         parameters: vec![("access_type", "offline")],
         offered: Offered::default(),
         object_lookup: Some(DRIVE_LOOKUP),
+        cards: None,
         next_event: None,
         account: None,
     }]);
@@ -75,7 +80,13 @@ async fn reads_the_file_title_from_structured_content_over_http() {
     })
     .await;
     let trash = tool_call(&conn, "trash_file", json!({ "fileId": "file-1" }));
-    assert_eq!(session.object_tool(&trash), Some("get_file_metadata"));
+    assert_eq!(
+        session.object_tool(&trash),
+        Some(ObjectTool {
+            name: "get_file_metadata",
+            kind: ObjectKind::File,
+        })
+    );
     assert_eq!(
         session
             .object(&TurnId::new("t1"), &trash, CancellationToken::new())

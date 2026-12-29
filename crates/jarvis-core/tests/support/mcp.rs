@@ -7,9 +7,9 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use async_trait::async_trait;
 use jarvis_protocol::{
-    EngineError, Lang, McpLauncher, McpServerSpec, McpSession, NoticeSender, PluginId, PluginStore,
-    ProcessExit, RecordedSettings, SecretValues, SettingDecl, SettingKind, SettingValue,
-    StoreError, ToolCall, ToolContent, ToolOutcome, ToolResult, ToolSpec, TurnId,
+    CallCard, CallRefusal, EngineError, Lang, McpLauncher, McpServerSpec, McpSession, NoticeSender,
+    PluginId, PluginStore, ProcessExit, RecordedSettings, SecretValues, SettingDecl, SettingKind,
+    SettingValue, StoreError, ToolCall, ToolContent, ToolOutcome, ToolResult, ToolSpec, TurnId,
 };
 use parking_lot::Mutex;
 use serde_json::json;
@@ -142,6 +142,14 @@ struct FakeSession {
 impl McpSession for FakeSession {
     fn tools(&self) -> &[ToolSpec] {
         &self.tools
+    }
+
+    fn refusal(&self, _call: &ToolCall) -> Option<CallRefusal> {
+        None
+    }
+
+    fn card(&self, _call: &ToolCall, _object: Option<&str>, _lang: Lang) -> Option<CallCard> {
+        None
     }
 
     async fn call(
