@@ -255,6 +255,13 @@ mod tests {
     }
 
     #[test]
+    fn a_field_takes_the_colon_of_its_language() {
+        let arguments = Map::from_iter([("to".to_owned(), json!("paul@example.com"))]);
+        assert_eq!(whole(&arguments, Lang::En), "To: paul@example.com");
+        assert_eq!(whole(&arguments, Lang::Fr), "À : paul@example.com");
+    }
+
+    #[test]
     fn another_services_tool_shows_every_argument_it_has() {
         let (call, said) = worded(
             "send_chat",
