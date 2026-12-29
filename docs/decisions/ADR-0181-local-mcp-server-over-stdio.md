@@ -22,7 +22,7 @@ ADR-0102 made a connection an MCP server online reached by its address. A user a
 
 ## Consequences
 
-- `PROTOCOL_VERSION` is 84: `Connection` becomes a tagged union, `connection.add_local`, `connection_not_confirmed` and `command_not_found` are added.
+- `PROTOCOL_VERSION` is 85: `Connection` becomes a tagged union, `connection.add_local`, `connection_not_confirmed` and `command_not_found` are added.
 - `docs/architecture/plugins.md`, `docs/architecture/core.md` and `docs/rules/numbers.md` describe local connections.
 - The HUD form for typing a local server comes in its own ticket; this change brings the connection, confirmation, vault, launch, restarts and removal.
 

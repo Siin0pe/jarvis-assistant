@@ -152,6 +152,7 @@ pub(super) fn for_local_tool(spec: &ToolSpec) -> ToolPolicy {
         always_allow_by: None,
         untrusted_output: true,
         live_data: false,
+        opens: Vec::new(),
         slow: None,
         receipt: Some(messages::localized(messages::local_action_done)),
         suggestion: None,
