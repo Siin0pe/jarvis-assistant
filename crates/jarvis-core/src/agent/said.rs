@@ -44,12 +44,14 @@ fn turns(gate: &dyn PlanGate, messages: &[ChatMessage]) -> Vec<SaidTurn> {
                 });
             }
             ChatMessage::Assistant { text, tool_calls } => {
-                let changes = |call: &RequestedToolCall| gate.changes_heard(&call.name);
-                done |= tool_calls.iter().any(changes);
-                // The answers of the turn itself come after its request.
+                // The answers of the turn itself come after its request: they
+                // belong to no earlier turn, and the call being run has not
+                // succeeded yet.
                 let Some(turn) = turns.last_mut() else {
                     continue;
                 };
+                let changes = |call: &RequestedToolCall| gate.changes_heard(&call.name);
+                done |= tool_calls.iter().any(changes);
                 if turn.before.is_empty() && !text.trim().is_empty() {
                     turn.before.clone_from(text);
                 }
@@ -131,15 +133,16 @@ mod tests {
         };
         let messages = [
             user("Rappelle-moi demain"),
-            jarvis("De quoi ?", None),
+            // A read that hears, or a change that does not hear, does not mark
+            // a past request handled.
+            jarvis("De quoi ?", Some("tool.list")),
+            jarvis("", Some("other.write")),
             user("D'appeler Alex"),
             jarvis("", Some("tool.create")),
             jarvis("C'est noté.", None),
             user("Rajoute cinq minutes"),
-            // A read that hears, or a change that does not hear, does not mark
-            // the request handled.
-            jarvis("Lequel ?", Some("tool.list")),
-            jarvis("", Some("other.write")),
+            // The turn's own answer and pending call do not mark it done.
+            jarvis("Lequel ?", Some("tool.create")),
         ];
         let said = |said: &str, before: &str, questions: &[&str], done| SaidTurn {
             said: said.to_owned(),
