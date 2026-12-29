@@ -15,6 +15,10 @@ use serde::{Deserialize, Serialize};
 struct Header {
     generation: u8,
     parts: u16,
+    /// Signed in with the right to send. A header written before it has none:
+    /// that sign-in is not used, and the user signs in once more.
+    #[serde(default)]
+    sends: bool,
 }
 
 /// The header of `id`'s sign-in, `None` when there is none.
@@ -28,12 +32,18 @@ fn header(vault: &dyn ConnectionVault, id: &ConnectionId) -> Result<Option<Heade
         .map_err(|_quotes_the_value| StoreError::Read("the kept sign-in cannot be read".to_owned()))
 }
 
-/// The refresh token of `id`, `None` when it is not signed in.
+/// The refresh token of `id`, `None` when it is not signed in with the rights
+/// Jarvis asks now.
 pub(super) fn load(
     vault: &dyn ConnectionVault,
     id: &ConnectionId,
 ) -> Result<Option<String>, StoreError> {
-    let Some(Header { generation, parts }) = header(vault, id)? else {
+    let Some(Header {
+        generation,
+        parts,
+        sends: true,
+    }) = header(vault, id)?
+    else {
         return Ok(None);
     };
     let mut token = String::new();
@@ -49,7 +59,8 @@ pub(super) fn load(
     Ok(Some(token))
 }
 
-/// Keeps `token` as `id`'s refresh token, in place of the previous one.
+/// Keeps `token`, a sign-in with the rights Jarvis asks now or its refresh, as
+/// `id`'s refresh token, in place of the previous one.
 pub(super) fn save(
     vault: &dyn ConnectionVault,
     id: &ConnectionId,
@@ -67,8 +78,12 @@ pub(super) fn save(
         vault.save(id, &ConnectionSecret::OAuthPart { generation, index }, part)?;
         parts = index + 1;
     }
-    let text = serde_json::to_string(&Header { generation, parts })
-        .map_err(|err| StoreError::Write(err.to_string()))?;
+    let header = Header {
+        generation,
+        parts,
+        sends: true,
+    };
+    let text = serde_json::to_string(&header).map_err(|err| StoreError::Write(err.to_string()))?;
     vault.save(id, &ConnectionSecret::OAuth, &text)?;
     match previous {
         Some(previous) if previous.generation != generation => {
@@ -234,6 +249,28 @@ mod tests {
         assert!(save(&vault, &id, "newer").is_err());
         vault.1.store(false, Ordering::Relaxed);
         assert_eq!(load(&vault, &id).unwrap().as_deref(), Some("kept"));
+    }
+
+    #[test]
+    fn a_sign_in_kept_without_the_right_to_send_is_not_used_until_replaced() {
+        let vault = Vault::default();
+        let id = ConnectionId::new("c1");
+        let part = ConnectionSecret::OAuthPart {
+            generation: 0,
+            index: 0,
+        };
+        vault.save(&id, &part, "old").unwrap();
+        vault
+            .save(
+                &id,
+                &ConnectionSecret::OAuth,
+                r#"{"generation":0,"parts":1}"#,
+            )
+            .unwrap();
+        assert_eq!(load(&vault, &id).unwrap(), None);
+        save(&vault, &id, "new").unwrap();
+        assert_eq!(load(&vault, &id).unwrap().as_deref(), Some("new"));
+        assert_eq!(vault.0.lock().len(), 2);
     }
 
     #[test]

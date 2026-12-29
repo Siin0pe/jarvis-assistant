@@ -179,7 +179,7 @@ const KNOWN: [Known; 7] = [
         before: None,
         also: &["hotmail", "outlook.com"],
         reads: &[ConnectionReading::Mail, ConnectionReading::Drafts],
-        changes: &[ConnectionChange::WriteDrafts],
+        changes: &[ConnectionChange::WriteDrafts, ConnectionChange::SendMail],
         sign_in: CatalogueSignIn::ClientOfJarvis,
         suggestion: None,
     },

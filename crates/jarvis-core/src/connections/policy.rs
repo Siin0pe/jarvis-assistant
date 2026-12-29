@@ -257,15 +257,17 @@ mod tests {
     }
 
     #[test]
-    fn outlooks_tools_ask_by_default_and_its_draft_is_a_draft() {
+    fn outlooks_sending_alone_is_asked_each_time_and_its_draft_is_a_draft() {
         use jarvis_protocol::connection::outlook;
 
-        for tool in outlook::OFFERED {
-            assert!(
-                !reason(Some(CatalogueId::Outlook), tool).this_time_only(),
+        for &tool in outlook::OFFERED {
+            assert_eq!(
+                reason(Some(CatalogueId::Outlook), tool).this_time_only(),
+                tool == outlook::SEND_MESSAGE,
                 "{tool}"
             );
         }
+        assert_eq!(mail_use(outlook::SEND_MESSAGE), Some(MailUse::Sends));
         assert_eq!(mail_use(outlook::CREATE_DRAFT), Some(MailUse::Drafts));
         assert_eq!(mail_use(outlook::SEARCH_MESSAGES), None);
     }
