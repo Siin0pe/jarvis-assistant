@@ -6,7 +6,7 @@
   import type { Lang } from "../protocol/Lang";
   import type { PluginId } from "../protocol/PluginId";
   import type { SettingDecl } from "../protocol/SettingDecl";
-  import { texts } from "../texts";
+  import { type Sentence, texts } from "../texts";
   import Button from "../ui/Button.svelte";
   import Select from "../ui/Select.svelte";
   import Switch from "../ui/Switch.svelte";
@@ -19,12 +19,12 @@
     send,
   }: { pluginId: PluginId; decls: SettingDecl[]; language: Lang; send: Send } = $props();
 
-  type Loaded = { kind: "loading" } | { kind: "failed"; text: string } | { kind: "ready"; secretsSet: string[] };
+  type Loaded = { kind: "loading" } | { kind: "failed"; text: Sentence } | { kind: "ready"; secretsSet: string[] };
 
   let loaded = $state<Loaded>({ kind: "loading" });
   let draft = $state<Draft>({});
   let busy = $state(false);
-  let notice: { text: string; problem: boolean } | null = $state(null);
+  let notice: { text: Sentence; problem: boolean } | null = $state(null);
   const id = $props.id();
 
   async function load(): Promise<void> {
@@ -35,34 +35,38 @@
         draft = draftOf(decls, outcome.values);
         loaded = { kind: "ready", secretsSet: outcome.secretsSet };
       } else if (outcome.status === "rejected") {
-        loaded = { kind: "failed", text: settingsRefusal(outcome.error) };
+        const { error } = outcome;
+        loaded = { kind: "failed", text: () => settingsRefusal(error) };
       } else {
-        loaded = { kind: "failed", text: texts.functions.settings.loadFailed };
+        loaded = { kind: "failed", text: () => texts.functions.settings.loadFailed };
       }
     } catch {
-      loaded = { kind: "failed", text: texts.functions.settings.loadFailed };
+      loaded = { kind: "failed", text: () => texts.functions.settings.loadFailed };
     }
   }
 
   async function save(event: SubmitEvent): Promise<void> {
     event.preventDefault();
     if (busy || loaded.kind !== "ready") return;
-    const checked = valuesOf(decls, draft, loaded.secretsSet, language);
+    const checked = valuesOf(decls, draft, loaded.secretsSet);
     if ("problem" in checked) {
-      notice = { text: checked.problem, problem: true };
+      const { problem } = checked;
+      notice = { text: () => problem(language), problem: true };
       return;
     }
     busy = true;
     notice = null;
     try {
       const outcome = await send({ type: "plugin.configure", pluginId, values: checked.values });
-      if (outcome.status === "rejected") notice = { text: settingsRefusal(outcome.error), problem: true };
-      else {
-        notice = { text: texts.functions.settings.saved, problem: false };
+      if (outcome.status === "rejected") {
+        const { error } = outcome;
+        notice = { text: () => settingsRefusal(error), problem: true };
+      } else {
+        notice = { text: () => texts.functions.settings.saved, problem: false };
         await load();
       }
     } catch {
-      notice = { text: texts.functions.settings.refused.unreachable, problem: true };
+      notice = { text: () => texts.functions.settings.refused.unreachable, problem: true };
     } finally {
       busy = false;
     }
@@ -74,7 +78,7 @@
 {#if loaded.kind === "loading"}
   <p class="note" role="status">{texts.functions.settings.loading}</p>
 {:else if loaded.kind === "failed"}
-  <p class="note problem" role="alert">{loaded.text}</p>
+  <p class="note problem" role="alert">{loaded.text()}</p>
   <Button onclick={() => void load()}>{texts.functions.retry}</Button>
 {:else}
   {@const secretsSet = loaded.secretsSet}
@@ -119,7 +123,7 @@
 {/if}
 <div role="status">
   {#if notice !== null}
-    <p class="note" class:problem={notice.problem}>{notice.text}</p>
+    <p class="note" class:problem={notice.problem}>{notice.text()}</p>
   {/if}
 </div>
 

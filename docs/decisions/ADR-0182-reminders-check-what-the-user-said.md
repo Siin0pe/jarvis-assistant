@@ -14,7 +14,7 @@ A model writes a day the user never said, another number or unit for a delay, or
 1. **The core sends the user's words to `jarvis.reminders`, and to no other plugin or connection**, on each call of the model: `_meta["jarvis/said"]` (`MCP_META_SAID`), a list of `SaidTurn`, the newest first: the message without the names of attached files, the last text of Jarvis before it, the questions it answers, and whether a reminder tool ran for it. The model's arguments and the HUD wire do not change. The names of the changing tools and the plugin's id stay in the core for this.
 2. **The plugin holds every check** (`plugins/reminders/src/given.rs`), before its own rules: day, delay number and unit, change of a running timer. `said_length` moves into the plugin.
 3. **A call with `daySaid` or `timeSaid` and no words is refused.** The reminders window sends neither.
-4. **The plugin writes the time added, taken off or given whole**, from the user's words, instead of refusing the call for the model to write it again.
+4. **The plugin writes the time added, taken off or given whole**, from the user's words, instead of refusing the call for the model to write it again. It does the same for a day that counts from another one (« la veille »), and for the day and hour the model left out of a request that says both in one go: told to call again, it did not.
 5. **The same time is added once a turn to a reminder**, by `_meta["jarvis/turnId"]`, checked and recorded under the reminders' lock, kept in memory only.
 
 ## Consequences

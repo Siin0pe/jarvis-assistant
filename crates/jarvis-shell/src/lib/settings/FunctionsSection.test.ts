@@ -6,6 +6,7 @@
 import { flushSync } from "svelte";
 import { describe, expect, it, vi } from "vitest";
 import type { Send } from "../bridge/send";
+import { setLanguage } from "../language.svelte";
 import type { Command } from "../protocol/Command";
 import type { CommandOutcome } from "../protocol/CommandOutcome";
 import type { Event } from "../protocol/Event";
@@ -80,6 +81,7 @@ const SETTINGS: PermissionSettings = {
   rules: [{ tool: "mail.send", effect: "allow" }],
   protectedFolders: [],
   forbiddenFolders: [],
+  folderDeletion: false,
 };
 
 const PERMISSIONS: CommandOutcome = { status: "permission_settings", settings: SETTINGS, dataFolder: "C:\\data" };
@@ -360,6 +362,28 @@ describe("FunctionsSection", () => {
     await settle();
     expect(levelOf(root, "Lire une page web")).toBe("Toujours");
     expect(root.textContent).toContain("Jarvis refuse ce changement.");
+  });
+
+  it("says a permission refusal already shown in the new language", async () => {
+    const { root } = mount({
+      "plugin.list": LIST,
+      "permission.settings": PERMISSIONS,
+      "permission.update": { status: "rejected", error: { code: "invalid_argument", reason: "x" } },
+    });
+    await settle();
+    button(find(root, '[role=group][aria-label="Lire une page web"]'), "Jamais").click();
+    await settle();
+    const french = texts.permissions.refused.invalid;
+    expect(root.textContent).toContain(french);
+
+    try {
+      setLanguage("en");
+      flushSync();
+      expect(root.textContent).toContain(texts.permissions.refused.invalid);
+      expect(root.textContent).not.toContain(french);
+    } finally {
+      setLanguage("fr");
+    }
   });
 
   it("asks before every tool of the plugin with one change", async () => {

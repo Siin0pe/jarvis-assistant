@@ -273,11 +273,11 @@ pub(super) fn tools() -> Vec<Tool> {
         ),
         Tool::new(
             OfficeTool::XlsxWrite.name(),
-            "Set one cell of an open Excel workbook to a value or a formula, keeping the \
-             cell's formatting. Give exactly one of 'value' and 'formula'; a formula \
-             starts with '='. A value that reads as a number is written as a number, \
-             everything else as text. The workbook is named by its window name or by \
-             its full path.",
+            "Set one cell of an open Excel workbook to a text or a number, keeping the \
+             cell's formatting. A value starting with '=' is refused: use \
+             xlsx.write_formula for a formula. A plain number without a leading zero or \
+             '+' and at most 15 digits is written as a number, everything else as text. \
+             The workbook is named by its window name or by its full path.",
             rmcp::object!({
                 "type": "object",
                 "properties": {
@@ -295,14 +295,40 @@ pub(super) fn tools() -> Vec<Tool> {
                     },
                     "value": {
                         "type": "string",
-                        "description": "The value to write: a number when it reads as one, text otherwise."
+                        "description": "The value to write: a plain number or text, never starting with '='."
+                    }
+                },
+                "required": ["document", "sheet", "cell", "value"],
+                "additionalProperties": false
+            }),
+        ),
+        Tool::new(
+            OfficeTool::XlsxWriteFormula.name(),
+            "Set one cell of an open Excel workbook to a formula starting with '=', \
+             keeping the cell's formatting. Asked on a card each time. For a plain text \
+             or number, use xlsx.write. The workbook is named by its window name or by \
+             its full path.",
+            rmcp::object!({
+                "type": "object",
+                "properties": {
+                    "document": {
+                        "type": "string",
+                        "description": "The workbook's window name, or its full path."
+                    },
+                    "sheet": {
+                        "type": "string",
+                        "description": "The sheet's name."
+                    },
+                    "cell": {
+                        "type": "string",
+                        "description": "The cell's A1 address, for example B2."
                     },
                     "formula": {
                         "type": "string",
                         "description": "The formula to write, starting with '=', for example =SUM(A1:A3)."
                     }
                 },
-                "required": ["document", "sheet", "cell"],
+                "required": ["document", "sheet", "cell", "formula"],
                 "additionalProperties": false
             }),
         ),
@@ -335,10 +361,11 @@ pub(super) fn tools() -> Vec<Tool> {
         ),
         Tool::new(
             OfficeTool::XlsxWriteFile.name(),
-            "Set one cell of an Excel file that is not open in Excel to a value or a \
-             formula, directly in the file, with no Office needed. Everything else in the \
-             file is kept. Give exactly one of 'value' and 'formula'. A workbook open in \
-             Excel is changed with xlsx.write, never with this tool.",
+            "Set one cell of an Excel file that is not open in Excel to a text or a \
+             number, directly in the file, with no Office needed. Everything else in \
+             the file is kept. A value starting with '=' is refused: use \
+             xlsx.write_formula_file for a formula. A workbook open in Excel is changed \
+             with xlsx.write, never with this tool.",
             rmcp::object!({
                 "type": "object",
                 "properties": {
@@ -356,14 +383,41 @@ pub(super) fn tools() -> Vec<Tool> {
                     },
                     "value": {
                         "type": "string",
-                        "description": "The value to write: a number when it reads as one, text otherwise."
+                        "description": "The value to write: a plain number or text, never starting with '='."
+                    }
+                },
+                "required": ["path", "sheet", "cell", "value"],
+                "additionalProperties": false
+            }),
+        ),
+        Tool::new(
+            OfficeTool::XlsxWriteFormulaFile.name(),
+            "Set one cell of an Excel file that is not open in Excel to a formula \
+             starting with '=', directly in the file, with no Office needed. Everything \
+             else in the file is kept. Asked on a card each time. For a plain text or \
+             number, use xlsx.write_file. A workbook open in Excel is changed with \
+             xlsx.write_formula, never with this tool.",
+            rmcp::object!({
+                "type": "object",
+                "properties": {
+                    "path": {
+                        "type": "string",
+                        "description": "The Excel file's full path."
+                    },
+                    "sheet": {
+                        "type": "string",
+                        "description": "The sheet's name."
+                    },
+                    "cell": {
+                        "type": "string",
+                        "description": "The cell's A1 address, for example B2."
                     },
                     "formula": {
                         "type": "string",
                         "description": "The formula, starting with '=', with English names and commas, for example =SUM(A1:A3)."
                     }
                 },
-                "required": ["path", "sheet", "cell"],
+                "required": ["path", "sheet", "cell", "formula"],
                 "additionalProperties": false
             }),
         ),

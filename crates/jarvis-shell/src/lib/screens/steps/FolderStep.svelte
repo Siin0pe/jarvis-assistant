@@ -7,7 +7,7 @@
   import { send as coreSend, type Send } from "../../bridge/send";
   import type { ModelsFolderProblem } from "../../protocol/ModelsFolderProblem";
   import type { OnboardingState } from "../../protocol/OnboardingState";
-  import { texts } from "../../texts";
+  import { type Sentence, texts } from "../../texts";
   import Button from "../../ui/Button.svelte";
   import { pickFolder, type PickFolder } from "../pick";
   import { volumeText } from "../volume";
@@ -29,10 +29,10 @@
   /** A folder choice is on its way; one at a time. */
   let busy = $state(false);
   /** Why the last choice did not work, for the user. */
-  let problem = $state<string | null>(null);
+  let problem = $state<Sentence | null>(null);
 
-  function refusalText(problem: ModelsFolderProblem): string {
-    return texts.journey.folderStep.refused[problem];
+  function refusalText(problem: ModelsFolderProblem): Sentence {
+    return () => texts.journey.folderStep.refused[problem];
   }
 
   async function change(): Promise<void> {
@@ -47,13 +47,13 @@
         if (outcome.error.code === "models_folder_refused") {
           problem = refusalText(outcome.error.reason);
         } else if (outcome.error.code === "onboarding_refused") {
-          problem = texts.journey.folderStep.locked;
+          problem = () => texts.journey.folderStep.locked;
         } else {
-          problem = texts.journey.folderStep.refused.unavailable;
+          problem = () => texts.journey.folderStep.refused.unavailable;
         }
       }
     } catch {
-      problem = texts.journey.unreachable;
+      problem = () => texts.journey.unreachable;
     } finally {
       busy = false;
     }
@@ -101,7 +101,7 @@
 {/if}
 
 {#if problem !== null}
-  <p class="problem" role="alert">{problem}</p>
+  <p class="problem" role="alert">{problem()}</p>
 {/if}
 
 <style>

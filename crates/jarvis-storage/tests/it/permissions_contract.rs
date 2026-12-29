@@ -15,6 +15,7 @@ fn settings(revision: u32) -> PermissionSettings {
         }],
         protected_folders: vec!["C:\\Windows".to_owned()],
         forbidden_folders: Vec::new(),
+        folder_deletion: false,
     }
 }
 

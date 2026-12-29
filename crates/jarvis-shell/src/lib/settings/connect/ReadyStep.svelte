@@ -2,7 +2,7 @@
   // The last step: the service is connected. A known service gives a request
   // to try; a server added by its address only finishes.
   import type { CatalogueId } from "../../protocol/CatalogueId";
-  import { texts } from "../../texts";
+  import { type Sentence, texts } from "../../texts";
   import Button from "../../ui/Button.svelte";
   import Actions from "./Actions.svelte";
   import AlertBox from "./AlertBox.svelte";
@@ -17,7 +17,7 @@
     service: CatalogueId | null;
     name: string;
     /** Sends the example; why Jarvis did not take it, else `null`. */
-    ontry: (example: string) => Promise<string | null>;
+    ontry: (example: string) => Promise<Sentence | null>;
     onfinish: () => void;
   } = $props();
   const id = $props.id();
@@ -27,7 +27,7 @@
 
   /** The example is on its way to Jarvis. */
   let working = $state(false);
-  let problem = $state<string | null>(null);
+  let problem = $state<Sentence | null>(null);
 
   async function send(request: string): Promise<void> {
     if (working) return;
@@ -48,7 +48,7 @@
   {/if}
 </div>
 {#if problem !== null}
-  <AlertBox title={problem} />
+  <AlertBox title={problem()} />
 {/if}
 <Actions>
   {#if example !== null}

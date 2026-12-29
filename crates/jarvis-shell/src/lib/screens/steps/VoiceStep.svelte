@@ -18,7 +18,7 @@
   import { refusalText, runVoiceTest, testLine, type VoiceTest } from "../../settings/voice";
   import { playSample as playShippedSample, type PlaySample } from "../../settings/voice-sample";
   import { newest } from "../../settings/revision";
-  import { texts } from "../../texts";
+  import { type Sentence, texts } from "../../texts";
   import Button from "../../ui/Button.svelte";
   import LanguageButtons from "../LanguageButtons.svelte";
   import {
@@ -52,7 +52,7 @@
   /** A `settings.update` is in flight: one change at a time. */
   let putting = $state(false);
   /** Why the last change did not work, for the user. */
-  let problem = $state<string | null>(null);
+  let problem = $state<Sentence | null>(null);
 
   // The `settings.changed` that follows an accepted change may come after the
   // answer; the newer of the two is shown (as the settings screen does).
@@ -125,14 +125,14 @@
     try {
       const outcome = await send({ type: "settings.update", settings: asked });
       if (outcome.status === "rejected") {
-        problem = refusalText(outcome.error);
+        problem = () => refusalText(outcome.error);
         if (outcome.error.code === "conflict") await reread();
         return;
       }
       shown = asked;
       await reread();
     } catch {
-      problem = texts.voice.refused.unreachable;
+      problem = () => texts.voice.refused.unreachable;
     } finally {
       putting = false;
     }
@@ -161,12 +161,12 @@
     const press = ++presses;
     tested = null;
     if (chosen === null) {
-      tested = { kind: "failed", text: texts.journey.voiceStep.noVoice };
+      tested = { kind: "failed", text: () => texts.journey.voiceStep.noVoice };
       return;
     }
     const said = await runVoiceTest(
       { kind: "started", voice: chosen.id, lang: current.language },
-      chosen.installed ? null : texts.journey.voiceStep.notDownloaded(chosen.name),
+      chosen.installed ? null : () => texts.journey.voiceStep.notDownloaded(chosen.name),
       send,
       playSample,
     );
@@ -262,7 +262,7 @@
   {/if}
 </div>
 {#if problem !== null}
-  <p class="problem" role="alert">{problem}</p>
+  <p class="problem" role="alert">{problem()}</p>
 {/if}
 
 <style>

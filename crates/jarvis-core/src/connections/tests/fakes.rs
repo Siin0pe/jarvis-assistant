@@ -224,6 +224,10 @@ impl PathResolver for Paths {
     fn canonicalize(&self, path: &str) -> std::io::Result<String> {
         Ok(path.to_owned())
     }
+
+    fn holds_entries(&self, _path: &str) -> std::io::Result<bool> {
+        Ok(false)
+    }
 }
 
 /// Records what the permission gate saves.

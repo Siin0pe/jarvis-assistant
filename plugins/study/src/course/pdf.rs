@@ -56,16 +56,6 @@ pub(crate) fn read(
 
 /// The file's bytes, refused past [`MAX_PDF_BYTES`].
 fn read_bounded(path: &Path) -> Result<Vec<u8>, StudyError> {
-    let metadata = std::fs::metadata(path).map_err(|source| StudyError::Io {
-        path: display(path),
-        source,
-    })?;
-    if metadata.len() > MAX_PDF_BYTES {
-        return Err(StudyError::Source {
-            path: display(path),
-            reason: format!("the file is larger than {} MiB", MAX_PDF_BYTES >> 20),
-        });
-    }
     let file = File::open(path).map_err(|source| StudyError::Io {
         path: display(path),
         source,
@@ -95,4 +85,30 @@ fn source(path: &Path, error: &sillstone_pdf::Error) -> StudyError {
 
 fn display(path: &Path) -> String {
     path.to_string_lossy().into_owned()
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs::File;
+
+    use super::{MAX_PDF_BYTES, StudyError, read_bounded};
+
+    #[test]
+    fn read_bounded_refuses_a_file_larger_than_the_limit() {
+        let dir = tempfile::tempdir().expect("a folder");
+        let small = dir.path().join("small.pdf");
+        std::fs::write(&small, b"%PDF").expect("the small file is written");
+        assert_eq!(read_bounded(&small).expect("a small file reads"), b"%PDF");
+
+        let large = dir.path().join("large.pdf");
+        let file = File::create(&large).expect("the large file is created");
+        file.set_len(MAX_PDF_BYTES + 1)
+            .expect("the file length is set");
+        drop(file);
+        let error = read_bounded(&large).expect_err("a file past the limit is refused");
+        assert!(
+            matches!(&error, StudyError::Source { reason, .. } if reason.contains("larger than")),
+            "{error:?}"
+        );
+    }
 }

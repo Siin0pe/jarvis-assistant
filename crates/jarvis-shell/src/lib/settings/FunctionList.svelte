@@ -64,7 +64,7 @@
       />
     {/each}
     {#each connections as info (info.connection.id)}
-      {@const line = connectionLine(info.state)}
+      {@const line = connectionLine(info.state, info.connection.kind === "local")}
       {@const tools = isConnected(info.state) ? ` · ${texts.functions.tools(connectionTools(info.state).length)}` : ""}
       <FunctionRow
         name={info.connection.name}

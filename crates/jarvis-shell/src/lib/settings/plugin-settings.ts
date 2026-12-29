@@ -32,8 +32,7 @@ export function valuesOf(
   decls: readonly SettingDecl[],
   draft: Draft,
   secretsSet: readonly string[],
-  language: Lang,
-): { values: Record<string, SettingValue | null> } | { problem: string } {
+): { values: Record<string, SettingValue | null> } | { problem: (language: Lang) => string } {
   const values: Record<string, SettingValue | null> = {};
   for (const decl of decls) {
     const field = draft[decl.key];
@@ -44,13 +43,13 @@ export function valuesOf(
     const text = typeof field === "string" ? field.trim() : "";
     if (text === "") {
       if (decl.kind === "secret" && secretsSet.includes(decl.key)) continue;
-      if (decl.required) return { problem: texts.functions.settings.required(decl.label[language] ?? decl.label.en) };
+      if (decl.required) return { problem: (language) => texts.functions.settings.required(decl.label[language] ?? decl.label.en) };
       if (decl.kind !== "secret") values[decl.key] = null;
       continue;
     }
     if (decl.kind === "number") {
       const number = Number(text.replace(",", "."));
-      if (!Number.isFinite(number)) return { problem: texts.functions.settings.notNumber(decl.label[language] ?? decl.label.en) };
+      if (!Number.isFinite(number)) return { problem: (language) => texts.functions.settings.notNumber(decl.label[language] ?? decl.label.en) };
       values[decl.key] = number;
     } else {
       values[decl.key] = text;

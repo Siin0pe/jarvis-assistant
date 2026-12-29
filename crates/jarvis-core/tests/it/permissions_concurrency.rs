@@ -90,6 +90,10 @@ impl PathResolver for SlowPaths {
         }
         Paths.canonicalize(path)
     }
+
+    fn holds_entries(&self, path: &str) -> io::Result<bool> {
+        Paths.holds_entries(path)
+    }
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

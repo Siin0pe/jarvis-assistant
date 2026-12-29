@@ -1,6 +1,11 @@
 //! What one word is worth in a length of time.
 
+use std::sync::LazyLock;
+
 use strsim::osa_distance;
+
+use super::{en, fr};
+use crate::heard::heard;
 
 /// The longest number read: a length past a year is a date.
 const LONGEST: u64 = 9_999;
@@ -8,6 +13,17 @@ const LONGEST: u64 = 9_999;
 /// The shortest word read in spite of a typing mistake: a shorter one is too
 /// close to others.
 const SHORTEST_MISTYPED: usize = 5;
+
+heard! {
+    /// Articles that count for one.
+    pub(super) ONE_ARTICLES: &'static str;
+    /// The names of « hours », those of five letters read with a typing mistake.
+    HOURS_NAMES: &'static str;
+    /// The names of « minutes », those of five letters read with a typing mistake.
+    MINUTES_NAMES: &'static str;
+    /// The names of « seconds », those of five letters read with a typing mistake.
+    SECONDS_NAMES: &'static str;
+}
 
 /// A unit of time under a day, the shortest first.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -20,50 +36,21 @@ pub(crate) enum Unit {
     Hour,
 }
 
-/// The names of the units, those of five letters read with a typing mistake.
-const UNITS: &[(Unit, &[&str])] = &[
-    (
-        Unit::Hour,
-        &[
-            "h", "hr", "hrs", "hour", "hours", "heure", "heures", "heur", "eure", "eures",
-        ],
-    ),
-    (
-        Unit::Minute,
-        &[
-            "m", "min", "mins", "mn", "mns", "mint", "mints", "minute", "minutes",
-        ],
-    ),
-    (
-        Unit::Second,
-        &[
-            "s", "sec", "secs", "second", "seconds", "seconde", "secondes",
-        ],
-    ),
-];
+/// The names of the units, the longest unit first.
+static UNITS: LazyLock<[(Unit, &[&str]); 3]> = LazyLock::new(|| {
+    [
+        (Unit::Hour, HOURS_NAMES.as_slice()),
+        (Unit::Minute, MINUTES_NAMES.as_slice()),
+        (Unit::Second, SECONDS_NAMES.as_slice()),
+    ]
+});
 
-/// How many a collective name counts, each read with a typing mistake too.
-const COLLECTIVES: &[(&str, u64)] = &[
-    ("couple", 2),
-    ("dizaine", 10),
-    ("dizaines", 10),
-    ("dozen", 12),
-    ("dizène", 10),
-    ("dizene", 10),
-    ("huitaine", 8),
-    ("quinzène", 15),
-    ("quinzene", 15),
-    ("douzaine", 12),
-    ("douzaines", 12),
-    ("quinzaine", 15),
-    ("vingtaine", 20),
-    ("trentaine", 30),
-    ("quarantaine", 40),
-    ("cinquantaine", 50),
-    ("soixantaine", 60),
-    ("centaine", 100),
-    ("centaines", 100),
-];
+heard! {
+    english_first;
+    /// How many a collective name counts, each read with a typing mistake too.
+    /// English first: « dozene » is a "dozen" before it is a « dizene ».
+    COLLECTIVES: (&'static str, u64);
+}
 
 impl Unit {
     /// The unit `word`, in lowercase, names: « minutes », « min », and with one
@@ -117,9 +104,10 @@ pub(super) fn collective(word: &str) -> Option<u64> {
 
 /// A number written in digits, or an article that counts for one.
 pub(super) fn count(word: &str) -> Option<u64> {
-    match word {
-        "un" | "une" | "a" | "an" => Some(1),
-        _ => digits(word),
+    if ONE_ARTICLES.contains(&word) {
+        Some(1)
+    } else {
+        digits(word)
     }
 }
 
@@ -172,6 +160,11 @@ mod tests {
         assert_eq!(collective("trentaine"), Some(30));
         assert_eq!(collective("centaine"), Some(100));
         assert_eq!(collective("semaine"), None);
+    }
+
+    #[test]
+    fn a_mistyped_english_collective_keeps_its_count() {
+        assert_eq!(collective("dozene"), Some(12));
     }
 
     #[test]

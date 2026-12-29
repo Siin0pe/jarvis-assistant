@@ -94,9 +94,6 @@ impl WritingServer {
                 Work::Replace(parse_json_object(request.arguments.unwrap_or_default())?)
             }
         };
-        if cancel.is_cancelled() {
-            return Err(cancelled());
-        }
         let selection = Arc::clone(&self.selection);
         let origin = Arc::clone(&self.origin);
         let token = cancel.clone();

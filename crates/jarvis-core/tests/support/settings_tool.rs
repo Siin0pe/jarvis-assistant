@@ -100,6 +100,7 @@ pub(crate) async fn setup_with_engine<P: Profiles + 'static>(
                 paths: Vec::new(),
                 ids: Vec::new(),
                 always_allow_by: None,
+                content_by: None,
                 untrusted_output: true,
                 live_data: false,
                 opens: Vec::new(),

@@ -216,6 +216,9 @@ pub enum ConnectionFailure {
     /// The program of a local connection was not found in `PATH` nor at the
     /// path given.
     CommandNotFound,
+    /// Windows refuses one of the arguments of a local connection's `.cmd`
+    /// or `.bat` script.
+    ArgumentRefused,
 }
 
 /// Where a connection stands, published with `connection.state`.

@@ -54,7 +54,8 @@ const PAGES: [(&str, &str); 7] = [
     (
         "privacy",
         "where to erase the memories and the conversations, the folders of Jarvis's data and \
-         logs, and the forbidden and protected folders",
+         logs, the forbidden and protected folders, and the switch that lets Jarvis delete a \
+         folder that is not empty",
     ),
 ];
 

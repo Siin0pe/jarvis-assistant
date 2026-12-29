@@ -11,6 +11,9 @@ import { settings } from "./texts/settings";
 export { locale } from "./language.svelte";
 export type { ActionOutcome, BadgeState, TurnEnd } from "./texts/vocabulary";
 
+/** A sentence kept in state: called where it is shown, so it follows the language. */
+export type Sentence = () => string;
+
 export const texts = {
   ...chrome,
   ...conversation,

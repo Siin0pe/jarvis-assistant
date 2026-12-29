@@ -94,8 +94,22 @@ fn the_longest_system_prompt_stays_within_the_token_budget() {
             id: jarvis_protocol::MemoryId::new(n.to_string()),
             kind: jarvis_protocol::MemoryKind::Request,
             content: "😀".repeat(jarvis_protocol::MEMORY_ITEM_MAX_BYTES / 4),
+            task: None,
             source_session: None,
             created_at_ms: jarvis_protocol::Timestamp::new(0),
+        })
+        .collect();
+    // Or as many procedures, each with the longest task name, which its
+    // steps share the item's bytes with.
+    let task = "é".repeat(crate::memory::TASK_MAX_CHARS);
+    let steps = "😀".repeat((jarvis_protocol::MEMORY_ITEM_MAX_BYTES - task.len()) / 4);
+    let procedures: Vec<MemoryItem> = memories
+        .iter()
+        .map(|item| MemoryItem {
+            kind: jarvis_protocol::MemoryKind::Procedure,
+            content: steps.clone(),
+            task: Some(task.clone()),
+            ..item.clone()
         })
         .collect();
     for lang in [Lang::Fr, Lang::En] {
@@ -125,11 +139,14 @@ fn the_longest_system_prompt_stays_within_the_token_budget() {
             .map(|spec| estimated_tokens(&serde_json::to_string(spec).unwrap()))
             .sum();
         // Beside it, what the core adds to the request itself.
-        let ChatMessage::Context(told) = this_request::message(&context, &memories).unwrap() else {
-            panic!("not a context");
-        };
-        let tokens = estimated_tokens(&prompt) + estimated_tokens(&told) + tools;
-        assert!(tokens <= MAX_TOKENS, "about {tokens} tokens:\n{prompt}");
+        for memories in [&memories, &procedures] {
+            let ChatMessage::Context(told) = this_request::message(&context, memories).unwrap()
+            else {
+                panic!("not a context");
+            };
+            let tokens = estimated_tokens(&prompt) + estimated_tokens(&told) + tools;
+            assert!(tokens <= MAX_TOKENS, "about {tokens} tokens:\n{prompt}");
+        }
     }
 }
 
@@ -231,13 +248,13 @@ fn shows_a_usual_folder_and_examples_of_calls() {
 }
 
 #[test]
-fn tells_the_model_to_keep_a_lasting_preference() {
+fn tells_the_model_to_keep_a_lasting_preference_or_procedure() {
     let prompt = system_prompt(&context(), &[], &[], &[], &[]);
     assert!(
         prompt.contains(
-            "When the user states a lasting preference (how they want to be called, how \
-             long the answers should be, anything with \"toujours\", \"jamais\" or \"à partir \
-             de maintenant\"), call memory.remember to keep it; never a one-off request."
+            "When the user states a lasting preference (name, answer length, \"toujours\", \
+             \"jamais\", \"à partir de maintenant\") or teaches how to do a task (set task and \
+             full steps), call memory.remember; never a one-off request."
         ),
         "{prompt}"
     );
@@ -408,6 +425,7 @@ fn a_later_minute_and_other_memories_change_nothing_before_the_request() {
         id: jarvis_protocol::MemoryId::new("m1"),
         kind: jarvis_protocol::MemoryKind::Request,
         content: "mets du jazz".to_owned(),
+        task: None,
         source_session: None,
         created_at_ms: jarvis_protocol::Timestamp::new(0),
     };

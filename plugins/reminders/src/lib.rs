@@ -22,6 +22,7 @@
 #![forbid(unsafe_code)]
 mod error;
 mod given;
+mod heard;
 mod model;
 mod names;
 mod period;

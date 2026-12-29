@@ -17,7 +17,6 @@ use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
 
-use crate::config::MAX_QUERY_CHARS;
 use crate::{
     ApiAnswer, Error, Page, SearchEngine, SearchFailure, SearchReport, WebSearch,
     browser_search_url, words,
@@ -63,15 +62,6 @@ impl WebSearchServer {
     ) -> Result<CallToolResponse, ErrorData> {
         let arguments: SearchArgs = parse(arguments)?;
         let query = arguments.query.trim();
-        if query.is_empty() {
-            return Err(ErrorData::invalid_params("the query is empty", None));
-        }
-        if query.chars().count() > MAX_QUERY_CHARS {
-            return Err(ErrorData::invalid_params(
-                format!("the query is longer than {MAX_QUERY_CHARS} characters"),
-                None,
-            ));
-        }
         let content = match self.engine.search(query, lang).await {
             Ok(report) => search_content(query, lang, &report),
             Err(Error::Unavailable { first, fallback }) => vec![

@@ -6,6 +6,7 @@ import { flushSync, mount, unmount } from "svelte";
 import { describe, expect, it } from "vitest";
 import type { Send } from "../bridge/send";
 import { LANGUAGES } from "../i18n";
+import { setLanguage } from "../language.svelte";
 import type { Command } from "../protocol/Command";
 import type { CommandError } from "../protocol/CommandError";
 import type { CommandOutcome } from "../protocol/CommandOutcome";
@@ -608,6 +609,22 @@ describe("the journey's frame", () => {
     expect(find(root, '[role="alert"]').textContent).toBe(
       "Impossible d'aller à « Langue et voix » pour le moment.",
     );
+  });
+
+  it("says a refusal already shown in the language chosen afterwards", async () => {
+    const { send } = sink(refusal("voice"));
+    const root = render(Journey, { journey: journey("model"), send });
+    button(root, "Suivant").click();
+    await settled();
+    const french = find(root, '[role="alert"]').textContent;
+
+    setLanguage("en");
+    flushSync();
+
+    const english = find(root, '[role="alert"]').textContent;
+    expect(english).toBe(texts.journey.refused(texts.journey.steps.voice));
+    expect(english).not.toBe(french);
+    setLanguage("fr");
   });
 
   it("says the disk has no room before any download", async () => {

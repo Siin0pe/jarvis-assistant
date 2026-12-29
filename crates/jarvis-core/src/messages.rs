@@ -116,8 +116,10 @@ messages! {
     permissions_not_saved() => "permissions-not-saved";
     memory_refusal_empty() => "memory-refusal-empty";
     memory_refusal_preference_too_long(max: i64) => "memory-refusal-preference-too-long";
+    memory_refusal_procedure_too_long(max: i64) => "memory-refusal-procedure-too-long";
     memory_refusal_too_long() => "memory-refusal-too-long";
     preference_noted(text: &str) => "preference-noted";
+    procedure_noted(task: &str) => "procedure-noted";
     tool_quoted(label: &str) => "tool-quoted";
     setting_changed_notice(name: &str, from: &str, before: &str, after: &str) => "setting-changed-notice";
     setting_from(value: &str, vowel: &str) => "setting-from";
@@ -158,6 +160,8 @@ messages! {
     tool_tools_load() => "tool-tools-load";
     remembered_receipt(text: &str) => "remembered-receipt";
     remember_step(text: &str) => "remember-step";
+    procedure_remembered_receipt(task: &str) => "procedure-remembered-receipt";
+    remember_procedure_step(task: &str) => "remember-procedure-step";
     plugin_turned_on() => "plugin-turned-on";
     turn_on_plugin(plugin: &str) => "turn-on-plugin";
     turn_on_named_plugin(name: &str) => "turn-on-named-plugin";
@@ -188,6 +192,10 @@ messages! {
     said_holds_several(said: &str, folders: &str) => "said-holds-several";
     summary_holds_one(summary: &str, folder: &str) => "summary-holds-one";
     summary_holds_several(summary: &str, folders: &str) => "summary-holds-several";
+    with_content(step: &str) => "with-content";
+    lost_without_bin() => "lost-without-bin";
+    delete_folder() => "delete-folder";
+    folder_deletion_switch() => "folder-deletion-switch";
     receipt_sent(done: &str, to: &str) => "receipt-sent";
     receipt_done(step: &str) => "receipt-done";
     action_online() => "action-online";

@@ -4,93 +4,28 @@
 use strsim::osa_distance;
 
 use super::unit::Unit;
+use super::{en, fr};
+use crate::heard::heard;
 
-/// The numbers said as words, but for those too short to be told from others.
-const NUMBERS: &[&str] = &[
-    "deux",
-    "trois",
-    "quatre",
-    "cinq",
-    "sept",
-    "huit",
-    "neuf",
-    "onze",
-    "douze",
-    "treize",
-    "quatorze",
-    "quinze",
-    "seize",
-    "vingt",
-    "trente",
-    "quarante",
-    "cinquante",
-    "soixante",
-    "three",
-    "four",
-    "five",
-    "seven",
-    "eight",
-    "nine",
-    "eleven",
-    "twelve",
-    "thirteen",
-    "fourteen",
-    "fifteen",
-    "sixteen",
-    "twenty",
-    "thirty",
-    "forty",
-    "fifty",
-    "sixty",
-    "seventy",
-    "eighty",
-    "ninety",
-];
+heard! {
+    /// The numbers said as words, but for those too short to be told from others.
+    NUMBERS: &'static str;
 
-/// The numbers another one may follow: « quarante cinq », « quatre-vingt ».
-const FOLLOWED: &[&str] = &[
-    "dix",
-    "quatre",
-    "vingt",
-    "trente",
-    "quarante",
-    "cinquante",
-    "soixante",
-    "twenty",
-    "thirty",
-    "forty",
-    "fifty",
-    "sixty",
-    "seventy",
-    "eighty",
-    "ninety",
-];
+    /// The numbers another one may follow: « quarante cinq », « quatre-vingt ».
+    FOLLOWED: &'static str;
 
-/// Names that look like a mistyped number.
-const NAMES: &[&str] = &["vin", "vins", "tente", "tentes"];
+    /// Names that look like a mistyped number.
+    NAMES: &'static str;
 
-/// Words before a name, which no number is: « le vin », « la tente ».
-const BEFORE_NAMES: &[&str] = &[
-    "le", "la", "les", "l", "du", "des", "un", "une", "mon", "ma", "mes", "au", "the", "my",
-];
+    /// Words before a name, which no number is: « le vin », « la tente ».
+    BEFORE_NAMES: &'static str;
 
-/// The other numbers.
-const OTHERS: &[&str] = &[
-    "un", "une", "dix", "six", "cent", "cents", "vingts", "one", "two", "ten", "hundred",
-];
+    /// The other numbers.
+    OTHERS: &'static str;
 
-/// Mistakes in the numbers too short to be compared.
-const MISTAKES: &[(&str, &str)] = &[
-    ("diz", "dix"),
-    ("dis", "dix"),
-    ("vin", "vingt"),
-    ("cink", "cinq"),
-    ("cinque", "cinq"),
-    ("katre", "quatre"),
-    ("catre", "quatre"),
-    ("karante", "quarante"),
-    ("carante", "quarante"),
-];
+    /// Mistakes in the numbers too short to be compared.
+    MISTAKES: (&'static str, &'static str);
+}
 
 /// `text`, in lowercase, with its mistyped numbers right. A word is one only
 /// just before a number or a unit: « dis cinq », and not « dis-moi ».
@@ -131,7 +66,9 @@ fn counts(number: &str, after: &[String]) -> bool {
         return followed && apart.starts_with(|first: char| first.is_ascii_digit());
     }
     // « Vint et une »
-    if followed && matches!(rest, [et, _, one, ..] if et == "et" && one.starts_with("un")) {
+    if followed
+        && matches!(rest, [and, _, one, ..] if and == fr::AND_ONE.0 && one.starts_with(fr::AND_ONE.1))
+    {
         return true;
     }
     rest.first().is_some_and(|word| {

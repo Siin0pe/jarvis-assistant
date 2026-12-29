@@ -795,7 +795,7 @@ describe("Escape in the settings' fields", () => {
       if (command.type === "permission.settings") {
         return {
           status: "permission_settings",
-          settings: { revision: 1, rules: [], protectedFolders: [], forbiddenFolders: [] },
+          settings: { revision: 1, rules: [], protectedFolders: [], forbiddenFolders: [], folderDeletion: false },
           dataFolder: "/home/me/.local/share/jarvis",
         };
       }

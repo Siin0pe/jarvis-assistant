@@ -16,7 +16,7 @@
   import type { CoreSettings } from "../protocol/CoreSettings";
   import type { HudState } from "../stores/hud";
   import type { VoiceInfo } from "../protocol/VoiceInfo";
-  import { texts } from "../texts";
+  import { type Sentence, texts } from "../texts";
   import ProcessedMicrophone from "./ProcessedMicrophone.svelte";
   import Button from "../ui/Button.svelte";
   import Checkbox from "../ui/Checkbox.svelte";
@@ -60,7 +60,7 @@
   let voices = $state<VoiceInfo[] | "loading" | "failed">("loading");
   /** A change sent and accepted, shown until the core reports a newer revision. */
   let asked = $state<{ change: VoiceChange; revision: number } | null>(null);
-  let refusal: string | null = $state(null);
+  let refusal: Sentence | null = $state(null);
   /** Bumped to draw the controls again from the core's values after a refusal. */
   let resets = $state(0);
 
@@ -127,7 +127,7 @@
     const chosen = listed?.find((one) => one.id === voice);
     const said = await runVoiceTest(
       { kind: "started", voice, lang: shown.language },
-      chosen !== undefined && !chosen.installed ? texts.voice.testNotDownloaded : null,
+      chosen !== undefined && !chosen.installed ? () => texts.voice.testNotDownloaded : null,
       send,
       playSample,
     );
@@ -169,13 +169,13 @@
     const base = shown;
     if (base === null) return;
     refusal = null;
-    let text: string | null;
+    let text: Sentence | null;
     try {
       const outcome = await send({ type: "settings.update", settings: { ...base, ...change } });
-      text = outcome.status === "rejected" ? refusalText(outcome.error) : null;
+      text = outcome.status === "rejected" ? () => refusalText(outcome.error) : null;
       if (outcome.status === "rejected" && outcome.error.code === "conflict") void loadSettings();
     } catch {
-      text = texts.voice.refused.unreachable;
+      text = () => texts.voice.refused.unreachable;
     }
     if (text === null) {
       asked = { change: { ...asked?.change, ...change }, revision: base.revision };
@@ -193,11 +193,11 @@
     refusal = null;
     try {
       const outcome = await send({ type: "voice.output", enabled });
-      if (outcome.status === "rejected") refusal = refusalText(outcome.error);
+      if (outcome.status === "rejected") refusal = () => refusalText(outcome.error);
       // `voice.output` raises the revision too.
       else void loadSettings();
     } catch {
-      refusal = texts.voice.refused.unreachable;
+      refusal = () => texts.voice.refused.unreachable;
     }
   }
 
@@ -296,7 +296,7 @@
 
   <div class="live" role="status">
     {#if refusal !== null}
-      <p class="note problem">{refusal}</p>
+      <p class="note problem">{refusal()}</p>
     {/if}
     {#if testSaid !== null}
       <p class="note" class:problem={testSaid.failed}>{testSaid.text}</p>

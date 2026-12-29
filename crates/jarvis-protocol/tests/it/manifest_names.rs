@@ -38,6 +38,35 @@ fn always_allow_by_is_a_json_pointer() {
 }
 
 #[test]
+fn content_by_is_one_key_of_a_deletion_that_holds_nothing_else() {
+    let declared = |pointer: &str, confirm: &str, paths: &str| {
+        with(
+            "confirm = \"send_mail\", alwaysAllowBy = \"/to\"",
+            &format!("confirm = \"{confirm}\", paths = {paths}, contentBy = \"{pointer}\""),
+        )
+    };
+    assert!(declared("/withContent", "delete_file", "[\"/path\"]").is_ok());
+    for (pointer, confirm, paths) in [
+        ("withContent", "delete_file", "[\"/path\"]"),
+        ("", "delete_file", "[\"/path\"]"),
+        ("/", "delete_file", "[\"/path\"]"),
+        ("/a/b", "delete_file", "[\"/path\"]"),
+        ("/a~1b", "delete_file", "[\"/path\"]"),
+        // The gate would write over the path it checked.
+        ("/path", "delete_file", "[\"/path\"]"),
+        // Nothing would act on it.
+        ("/withContent", "send_mail", "[\"/path\"]"),
+        ("/withContent", "delete_file", "[]"),
+    ] {
+        let result = declared(pointer, confirm, paths);
+        assert!(
+            matches!(&result, Err(ManifestError::BadPointer(bad)) if bad == pointer),
+            "{pointer:?}, {confirm}, {paths} gave {result:?}"
+        );
+    }
+}
+
+#[test]
 fn a_tool_label_requires_english_and_refuses_blank_texts() {
     let labelled = |label: &str| {
         with(

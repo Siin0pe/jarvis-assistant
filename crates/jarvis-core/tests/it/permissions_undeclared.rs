@@ -109,6 +109,10 @@ impl PathResolver for PanicsInBoom {
         assert!(!path.starts_with("/boom"), "the resolver broke on {path}");
         Paths.canonicalize(path)
     }
+
+    fn holds_entries(&self, path: &str) -> io::Result<bool> {
+        Paths.holds_entries(path)
+    }
 }
 
 #[tokio::test]

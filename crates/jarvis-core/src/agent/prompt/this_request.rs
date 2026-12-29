@@ -5,7 +5,13 @@
 //! keeps what it read of a conversation up to the first difference, so a minute
 //! that changed at the top had the whole conversation read again (JAR-637).
 
-use jarvis_protocol::{ChatMessage, MemoryItem, TurnContext};
+use jarvis_protocol::{ChatMessage, MemoryItem, MemoryKind, TurnContext};
+
+/// Introduces the procedures the user taught for tasks matching this request:
+/// placed ahead of other memories and explicitly asking the model to follow
+/// their steps.
+pub(super) const PROCEDURES: &str =
+    "The user taught you how to do these tasks; follow their steps for this request:";
 
 /// Introduces what the memory recalled (EF-29), requests and preferences:
 /// context, never a request to carry out now. « Je » in them is the user:
@@ -33,11 +39,30 @@ pub(super) fn message(
         "[It is now {}.",
         local_datetime(context.now_ms, &context.time_zone)?,
     );
-    if !memories.is_empty() {
+    if memories
+        .iter()
+        .any(|item| item.kind == MemoryKind::Procedure)
+    {
+        text.extend(["\n", PROCEDURES]);
+        for item in memories
+            .iter()
+            .filter(|item| item.kind == MemoryKind::Procedure)
+        {
+            match item.task.as_deref() {
+                Some(task) => text.extend(["\n- ", task, ": ", item.content.as_str()]),
+                None => text.extend(["\n- ", item.content.as_str()]),
+            }
+        }
+    }
+    if memories
+        .iter()
+        .any(|item| item.kind != MemoryKind::Procedure)
+    {
         text.extend(["\n", RECALLED]);
         text.extend(
             memories
                 .iter()
+                .filter(|item| item.kind != MemoryKind::Procedure)
                 .flat_map(|item| ["\n- ", item.content.as_str()]),
         );
     }

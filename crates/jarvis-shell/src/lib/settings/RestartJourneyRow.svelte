@@ -5,7 +5,7 @@
   // installed stay, so the relaunch is held in memory until it ends.
   import type { Send } from "../bridge/send";
   import type { CommandError } from "../protocol/CommandError";
-  import { texts } from "../texts";
+  import { type Sentence, texts } from "../texts";
   import Button from "../ui/Button.svelte";
 
   let { send }: { send: Send } = $props();
@@ -13,7 +13,7 @@
   /** A `onboarding.restart` on its way; one at a time. */
   let busy = $state(false);
   /** Why the welcome could not be reopened, for the user. */
-  let problem = $state<string | null>(null);
+  let problem = $state<Sentence | null>(null);
 
   /** Why `onboarding.restart` was refused, for the user. */
   function refusal(error: CommandError): string {
@@ -28,9 +28,9 @@
     problem = null;
     try {
       const outcome = await send({ type: "onboarding.restart" });
-      if (outcome.status === "rejected") problem = refusal(outcome.error);
+      if (outcome.status === "rejected") problem = () => refusal(outcome.error);
     } catch {
-      problem = texts.general.restart.unreachable;
+      problem = () => texts.general.restart.unreachable;
     } finally {
       busy = false;
     }
@@ -41,7 +41,7 @@
   <Button aria-disabled={busy} onclick={() => void restart()}>
     {busy ? texts.general.restart.opening : texts.general.restart.action}
   </Button>
-  <p class="status problem" role="status">{problem ?? ""}</p>
+  <p class="status problem" role="status">{problem?.() ?? ""}</p>
 </div>
 
 <style>

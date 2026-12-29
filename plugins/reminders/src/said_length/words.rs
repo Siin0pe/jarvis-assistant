@@ -4,87 +4,55 @@ use text2num::{Language, replace_numbers_in_text};
 
 use super::numbers::corrected;
 use super::unit::{Unit, digits};
-use super::vocabulary::{TIMERS, is_a_number};
+use super::vocabulary::{BEFORE_WORDS, TIMERS, is_a_number};
+use super::{en, fr};
+use crate::heard::heard;
 
-/// Phrases read as one word, or as the words after them.
-const PHRASES: &[(&str, &str)] = &[
-    ("compte à rebours", "minuteur"),
-    ("compte a rebours", "minuteur"),
-    ("à peu près", "environ"),
-    ("a peu pres", "environ"),
-    ("au bout de", "dans"),
-    ("quatrevin", "quatre-vin"),
-    ("dixsept", "dix-sept"),
-    ("dixhuit", "dix-huit"),
-    ("dixneuf", "dix-neuf"),
-    ("demiheure", "demi-heure"),
-    ("dheure", "d'heure"),
-    ("cart d'", "quart d'"),
-    ("quar d'", "quart d'"),
-    ("merci d'avance", "merci"),
-    ("-quart", " quart"),
-    (" or so", ""),
-    ("°c", " degrés"),
-    ("°f", " degrés"),
-    ("°", " degrés"),
-    ("''", " sec "),
-    ("p'tit", "petit"),
-    // Its « s » is no second.
-    ("s'il", "stp"),
-    (" s il ", " stp "),
-];
+heard! {
+    /// Languages whose spoken numbers `text2num` turns into digits.
+    NUMBER_LANGUAGES: fn() -> Language;
+    /// Phrases read as one word, or as the words after them.
+    PHRASES: (&'static str, &'static str);
+}
 
 /// The fewest minutes said after an hour without their unit: « une heure, dix »,
 /// and not « une heure, deux maximum ».
 const FIRST_MINUTES: u64 = 10;
 
-/// Fractions in signs. A half after a number goes on with it: « 1½ ».
-const FRACTIONS: &[(&str, &str)] = &[
-    ("1/2", "demi"),
-    ("½", "demi"),
-    ("1/4", "1 quart"),
-    ("¼", "1 quart"),
-    ("3/4", "3 quarts"),
-    ("¾", "3 quarts"),
-];
+heard! {
+    /// Fractions in signs. A half after a number goes on with it: « 1½ ».
+    FRACTION_SIGNS: (&'static str, &'static str);
 
-/// Units of heat or power: « à 180 degrés » says nothing of a length.
-const SETTINGS: &[&str] = &["degré", "degrés", "degre", "degres", "degrees", "watts"];
+    /// Units of heat or power: « à 180 degrés » says nothing of a length.
+    SETTINGS: &'static str;
 
-/// Words that say how a length feels and not how long it is: « 2 petites
-/// minutes », « une bonne heure », "ten short minutes".
-const FEELINGS: &[&str] = &[
-    "petit",
-    "prochaine",
-    "prochaines",
-    "next",
-    "long",
-    "longue",
-    "longs",
-    "longues",
-    "grande",
-    "grandes",
-    "ptit",
-    "ptite",
-    "ptits",
-    "ptites",
-    "petite",
-    "petits",
-    "petites",
-    "bon",
-    "bonne",
-    "bons",
-    "bonnes",
-    "gros",
-    "grosse",
-    "grosses",
-    "little",
-    "good",
-    "short",
-    "quick",
-    "full",
-    "whole",
-];
+    /// Words that say how a length feels and not how long it is: « 2 petites
+    /// minutes », « une bonne heure », "ten short minutes".
+    FEELINGS: &'static str;
+}
+
+heard! {
+    /// Words that go with a feeling and leave with it: « toutes petites ».
+    WHOLLY: &'static str;
+    /// How « 20aine » ends.
+    ABOUT_ENDINGS: &'static str;
+    /// The article before « 20aine ».
+    A_BEFORE_ABOUT: &'static str;
+    /// What follows the number of an ordinal: « 2e ».
+    ORDINAL_ENDINGS: &'static str;
+    /// What follows « 20aine ».
+    ABOUT_LINKS: &'static str;
+    /// What announces the setting of an oven: « à 180 degrés ».
+    AT: &'static str;
+    /// Words after which « a » is « à » without its accent.
+    REACHED_AFTER: &'static str;
+    /// Articles before « second » that counts no second: « un second minuteur ».
+    ARTICLES_OF_SECOND: &'static str;
+    /// Articles that count nothing before a length: « un 10 minutes ».
+    ONE_MINUTES: &'static str;
+    /// What shows "four" is a number.
+    AFTER_FOUR: &'static str;
+}
 
 /// The words of `text`, in lowercase, its numbers in digits and without what
 /// says nothing of a length.
@@ -92,12 +60,12 @@ pub(super) fn words(text: &str) -> Vec<String> {
     let mut text = text
         .to_lowercase()
         .replace(['\u{2019}', '\u{2018}', '\u{2bc}'], "'");
-    for (phrase, word) in PHRASES {
+    for (phrase, word) in &*PHRASES {
         text = text.replace(phrase, word);
     }
     text = in_one_language(&corrected(&fractions_in_words(&with_minutes(&text))));
-    for language in [Language::french(), Language::english()] {
-        text = replace_numbers_in_text(&text, &language, 0.0);
+    for language in &*NUMBER_LANGUAGES {
+        text = replace_numbers_in_text(&text, &language(), 0.0);
     }
     let mut words: Vec<String> = Vec::new();
     // Whether « 20aine » was just read, and its « de » comes.
@@ -106,41 +74,47 @@ pub(super) fn words(text: &str) -> Vec<String> {
         match word.as_str() {
             // « Toutes petites », and not « toutes les dix minutes ».
             feeling if FEELINGS.contains(&feeling) => {
-                words.pop_if(|last| ["tout", "toute", "toutes"].contains(&last.as_str()));
+                words.pop_if(|last| WHOLLY.contains(&last.as_str()));
             }
-            "aine" | "taine" if words.last().is_some_and(|last| digits(last).is_some()) => {
+            ending
+                if ABOUT_ENDINGS.contains(&ending)
+                    && words.last().is_some_and(|last| digits(last).is_some()) =>
+            {
                 let number = words.pop();
-                words.pop_if(|last| last == "1" || last == "une");
+                words.pop_if(|last| last == "1" || A_BEFORE_ABOUT.contains(&last.as_str()));
                 words.extend(number);
                 about = true;
             }
             // « Un 2e minuteur »
-            "e" | "er" | "ère" | "ème" | "eme" | "nd" | "st" | "rd" | "th"
-                if words.last().is_some_and(|last| digits(last).is_some()) =>
+            ending
+                if ORDINAL_ENDINGS.contains(&ending)
+                    && words.last().is_some_and(|last| digits(last).is_some()) =>
             {
                 words.pop();
             }
-            "de" if about => about = false,
+            link if about && ABOUT_LINKS.contains(&link) => about = false,
             setting
                 if SETTINGS.contains(&setting)
                     && words.last().is_some_and(|last| is_a_number(last)) =>
             {
                 words.pop();
-                words.pop_if(|last| last == "à" || last == "at");
+                words.pop_if(|last| AT.contains(&last.as_str()));
             }
             // text2num leaves « neuf » alone where it may mean « new ».
-            "neuf" => words.push("9".to_owned()),
+            number if number == fr::NINE.0 => words.push(fr::NINE.1.to_owned()),
             _ => {
                 // « A good ten minutes », and « à » without its accent: « mets-le
                 // a dix minutes », « de cinq a dix minutes ».
-                if digits(&word).is_some() && words.pop_if(|last| last == "a").is_some() {
+                if digits(&word).is_some()
+                    && words.pop_if(|last| last == fr::UNACCENTED_AT.0).is_some()
+                {
                     let reached = words.last().is_some_and(|last| {
-                        ["le", "la", "les", "minuteur"].contains(&last.as_str())
+                        REACHED_AFTER.contains(&last.as_str())
                             || is_a_number(last)
                             || Unit::of(last).is_some()
                     });
                     if reached {
-                        words.push("à".to_owned());
+                        words.push(fr::UNACCENTED_AT.1.to_owned());
                     }
                 }
                 words.push(word);
@@ -164,7 +138,7 @@ fn without_commas(words: Vec<String>) -> Vec<String> {
         if unit(at + 2).is_some() {
             return words
                 .get(at + 3)
-                .is_some_and(|word| ["avant", "before"].contains(&word.as_str()));
+                .is_some_and(|word| BEFORE_WORDS.contains(&word.as_str()));
         }
         // « Une heure, trente » is one length.
         first != Unit::Hour || next < FIRST_MINUTES
@@ -193,12 +167,12 @@ fn with_minutes(text: &str) -> String {
     written
 }
 
-/// `text` with its [`FRACTIONS`] in words, but for those of a date (« 21/2 »).
+/// `text` with its [`FRACTION_SIGNS`] in words, but for those of a date (« 21/2 »).
 fn fractions_in_words(text: &str) -> String {
     let digit = |letter: Option<char>| letter.is_some_and(|letter| letter.is_ascii_digit());
     let mut written = String::new();
     let mut rest = text;
-    while let Some((at, sign, word)) = FRACTIONS
+    while let Some((at, sign, word)) = FRACTION_SIGNS
         .iter()
         .filter_map(|(sign, word)| Some((rest.find(sign)?, *sign, *word)))
         .min_by_key(|(at, ..)| *at)
@@ -209,7 +183,7 @@ fn fractions_in_words(text: &str) -> String {
             && (digit(written.chars().next_back()) || digit(rest.chars().next()));
         if dated {
             written.push_str(sign);
-        } else if word == "demi" && digit(written.trim_end().chars().next_back()) {
+        } else if word == fr::DEMI && digit(written.trim_end().chars().next_back()) {
             written.truncate(written.trim_end().len());
             written.push_str(",5 ");
         } else {
@@ -242,18 +216,23 @@ fn in_one_language(text: &str) -> String {
         let next = Some(at + 1);
         match bare(at) {
             // « Un second minuteur »
-            Some("second" | "seconde")
-                if (is(next, TIMERS) || digit(at + 1))
-                    && is(at.checked_sub(1), &["un", "une", "a", "le", "the"]) => {}
+            Some(second)
+                if (second == fr::SECOND || second == en::SECOND.0)
+                    && (is(next, &TIMERS) || digit(at + 1))
+                    && is(at.checked_sub(1), &ARTICLES_OF_SECOND) => {}
             // « Mets-moi un 10 minutes », and not « une heure et un 15 minutes »
-            Some("un" | "une")
-                if !word.ends_with(',') && digit(at + 1) && !is(at.checked_sub(1), &["et"]) => {}
-            Some("second") => kept.push("sec"),
-            Some("four")
-                if !is(next, &["and", "or", "to", "five", "hundred"])
+            Some(one)
+                if ONE_MINUTES.contains(&one)
+                    && !word.ends_with(',')
+                    && digit(at + 1)
+                    && !is(at.checked_sub(1), &[fr::ET]) => {}
+            Some(second) if second == en::SECOND.0 => kept.push(en::SECOND.1),
+            Some(four)
+                if four == en::OVEN.0
+                    && !is(next, &AFTER_FOUR)
                     && bare(at + 1).is_none_or(|next| Unit::of(next).is_none()) =>
             {
-                kept.push("oven");
+                kept.push(en::OVEN.1);
             }
             _ => kept.push(word),
         }

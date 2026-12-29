@@ -794,7 +794,7 @@ export default [
     demo: "settings_privacy",
     t: 0,
     mockup: { board: "03-reglages.png", x: 0, y: 1552, width: 1223, height: 764 },
-    tickets: ["JAR-155", "JAR-442"],
+    tickets: ["JAR-155", "JAR-442", "JAR-522"],
   },
   {
     name: "settings-functions",
@@ -815,6 +815,8 @@ export default [
     ["_servers", "plusieurs serveurs au choix", "JAR-582"],
     ["_none", "le service introuvable", "JAR-582"],
     ["_unreachable", "le service injoignable", "JAR-582"],
+    ["_program", "le formulaire d'un programme installé", "JAR-766"],
+    ["_program_missing", "le programme introuvable", "JAR-766"],
   ].flatMap(([screen, what, ticket]) =>
     ["", "_light"].map((theme) => ({
       name: `settings-connection${screen}${theme}`.replaceAll("_", "-"),

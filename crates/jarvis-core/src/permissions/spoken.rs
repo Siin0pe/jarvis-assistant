@@ -4,8 +4,9 @@
 //! card waits for the answer, a full stop when the step runs. Past
 //! `ANNOUNCEMENT_CHARS`, Jarvis says only the names of the steps.
 
-use jarvis_protocol::{CONNECTION_OWNER_PREFIX, PermissionReason, PlannedCall};
+use jarvis_protocol::{CONNECTION_OWNER_PREFIX, Lang, PermissionReason, PlannedCall};
 
+use super::content;
 use crate::agent::PlanFacts;
 use crate::listen::FLOW_CHARS;
 use crate::messages;
@@ -22,7 +23,9 @@ pub(super) const ANNOUNCEMENT_CHARS: usize = FLOW_CHARS;
 /// `calls`, in the same order), in the turn's language: every step is said
 /// in it. Past `ANNOUNCEMENT_CHARS`, the names of the steps alone: each
 /// tool's label, a step as it is said for a tool that declares none, or that
-/// acts online or sends a mail: who gets a mail is said, or a « oui » would send it unheard.
+/// acts online, sends a mail or deletes a folder with its content: who gets
+/// the mail and which folder goes are said, or a « oui » would accept them
+/// unheard (ADR-0130).
 pub(super) fn announcement(
     facts: &PlanFacts<'_>,
     calls: &[PlannedCall],
@@ -48,13 +51,23 @@ pub(super) fn announcement(
     } else {
         ".".to_owned()
     };
-    let mut whole = messages::plan_start(lang, &messages::joined(lang, &steps));
-    whole.push_str(&end);
-    if whole.chars().count() <= ANNOUNCEMENT_CHARS {
-        return whole;
+    let whole = |steps: &[String]| {
+        let mut whole = messages::plan_start(lang, &messages::joined(lang, steps));
+        whole.push_str(&end);
+        whole
+    };
+    let warnings = bin_warnings(lang, calls);
+    // The warning is not counted: it must not hide what the others act on.
+    if whole(&steps).chars().count() <= ANNOUNCEMENT_CHARS {
+        let warned: Vec<String> = steps
+            .into_iter()
+            .zip(&warnings)
+            .map(|(step, warning)| step + warning)
+            .collect();
+        return whole(&warned);
     }
-    let mut names: Vec<&str> = Vec::new();
-    for (planned, said) in calls.iter().zip(said) {
+    let mut names: Vec<(&str, &str)> = Vec::new();
+    for ((planned, said), warning) in calls.iter().zip(said).zip(&warnings) {
         let name = planned
             .call
             .label
@@ -62,25 +75,50 @@ pub(super) fn announcement(
             .filter(|_| {
                 let owner = planned.call.plugin_id.as_str();
                 let sends = planned.reason == Some(PermissionReason::SendMail);
-                !sends && !owner.starts_with(CONNECTION_OWNER_PREFIX)
+                !(sends
+                    || content::is_named(&planned.call)
+                    || owner.starts_with(CONNECTION_OWNER_PREFIX))
             })
             .map_or(said.as_str(), |label| label.get(lang));
-        if !names.contains(&name) {
-            names.push(name);
+        // Two folders of one name are two folders: each is said.
+        if content::is_named(&planned.call) || !names.iter().any(|(known, _)| *known == name) {
+            names.push((name, warning));
         }
     }
     let names: Vec<String> = names
         .iter()
         .enumerate()
-        .map(|(at, &name)| {
-            if at == 0 {
+        .map(|(at, &(name, warning))| {
+            let mut name = if at == 0 {
                 name.to_owned()
             } else {
                 lowercase_first(name)
-            }
+            };
+            name.push_str(warning);
+            name
         })
         .collect();
     format!("{}{end}", messages::joined(lang, &names))
+}
+
+/// What to add after each of `calls`: that the recycle bin may not keep a
+/// folder deleted with its content (ADR-0130), once after folders that follow
+/// each other and never after another step, else nothing. In the same
+/// sentence: a second one would send the card to the screen (ADR-0106).
+fn bin_warnings(lang: Lang, calls: &[PlannedCall]) -> Vec<String> {
+    let filled = |planned: &PlannedCall| content::is_named(&planned.call);
+    let next = calls.iter().skip(1).map(Some).chain([None]);
+    calls
+        .iter()
+        .zip(next)
+        .map(|(planned, next)| {
+            if filled(planned) && !next.is_some_and(filled) {
+                messages::lost_without_bin(lang)
+            } else {
+                String::new()
+            }
+        })
+        .collect()
 }
 
 fn lowercase_first(text: &str) -> String {
@@ -94,9 +132,7 @@ fn lowercase_first(text: &str) -> String {
 mod tests {
     use std::collections::HashMap;
 
-    use jarvis_protocol::{
-        AlwaysOffer, CORE_PLUGIN, Lang, PluginId, ToolCall, ToolCallId, ToolLabel,
-    };
+    use jarvis_protocol::{AlwaysOffer, CORE_PLUGIN, PluginId, ToolCall, ToolCallId, ToolLabel};
     use serde_json::json;
 
     use super::*;
@@ -232,6 +268,56 @@ mod tests {
         assert_eq!(
             spoken(Lang::Fr, &[plugins]),
             format!("{said}, je le fais ?")
+        );
+    }
+
+    /// The deletion of a folder with its content, said as `said`.
+    fn filled(said: &str) -> PlannedCall {
+        let mut call = asked(delete(said));
+        call.call.label = Some(content::label());
+        call
+    }
+
+    #[test]
+    fn the_bins_warning_follows_the_folders_and_no_other_step() {
+        let photos = || filled("Supprimer Photos et tout ce qu'il contient");
+        let note = || asked(delete("Supprimer a.txt"));
+        assert_eq!(
+            spoken(Lang::Fr, &[photos(), photos(), note()]),
+            "Je vais supprimer Photos et tout ce qu'il contient, supprimer Photos et tout ce \
+             qu'il contient, définitivement si la corbeille est désactivée ou trop petite et \
+             supprimer a.txt, je le fais ?"
+        );
+        let photos = filled("Delete Photos and everything in it");
+        assert_eq!(
+            spoken(Lang::En, &[photos]),
+            "I will delete Photos and everything in it, for good if the recycle bin is off or \
+             too small, shall I?"
+        );
+    }
+
+    #[test]
+    fn the_bins_warning_does_not_hide_the_name_of_another_step() {
+        let file = format!("Supprimer {}", "a".repeat(100));
+        let photos = filled("Supprimer Photos et tout ce qu'il contient");
+        let said = spoken(Lang::Fr, &[photos, asked(delete(&file))]);
+        assert!(said.chars().count() > ANNOUNCEMENT_CHARS, "{said}");
+        assert!(said.contains(&lowercase_first(&file)), "{said}");
+    }
+
+    #[test]
+    fn past_its_bound_each_folder_deleted_with_its_content_is_still_named() {
+        let filled = |name: &str| filled(&format!("Supprimer {name} et tout ce qu'il contient"));
+        let long = "a".repeat(ANNOUNCEMENT_CHARS);
+        // Two folders of one name, in two places, are both said.
+        let calls = [filled(&long), filled("Photos"), filled("Photos")];
+        assert_eq!(
+            spoken(Lang::Fr, &calls),
+            format!(
+                "Supprimer {long} et tout ce qu'il contient, supprimer Photos et tout ce qu'il \
+                 contient et supprimer Photos et tout ce qu'il contient, définitivement si la \
+                 corbeille est désactivée ou trop petite, je le fais ?"
+            )
         );
     }
 

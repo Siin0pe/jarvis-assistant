@@ -10,7 +10,7 @@
   import type { ModelProfile } from "../../protocol/ModelProfile";
   import type { ModelProfileId } from "../../protocol/ModelProfileId";
   import type { OnboardingState } from "../../protocol/OnboardingState";
-  import { texts } from "../../texts";
+  import { type Sentence, texts } from "../../texts";
   import Button from "../../ui/Button.svelte";
   import {
     addRefusal,
@@ -51,9 +51,9 @@
   /** A command of the step is in flight: one at a time. */
   let busy = $state(false);
   /** Why the last command did not work, for the user. */
-  let problem = $state<string | null>(null);
+  let problem = $state<Sentence | null>(null);
   /** Non-blocking warning about the model just brought (e.g. exceeds card memory). */
-  let warning = $state<string | null>(null);
+  let warning = $state<Sentence | null>(null);
 
   const rows = $derived(modelRows(journey, listed ?? []));
   const recommended = $derived(recommendedRow(rows));
@@ -112,16 +112,16 @@
       if (outcome.status === "profile_added") {
         listed = outcome.profiles;
         active = outcome.active;
-        warning = outcome.exceedsCard ? texts.journey.modelStep.exceedsCard : null;
+        warning = outcome.exceedsCard ? () => texts.journey.modelStep.exceedsCard : null;
         const added = customProfiles(outcome.profiles)[0];
         if (added !== undefined) onchoose(added.name);
       } else if (outcome.status === "rejected") {
-        problem = addRefusal(outcome.error);
+        problem = () => addRefusal(outcome.error);
       } else {
-        problem = texts.journey.modelStep.unreadable;
+        problem = () => texts.journey.modelStep.unreadable;
       }
     } catch {
-      problem = texts.journey.unreachable;
+      problem = () => texts.journey.unreachable;
     } finally {
       busy = false;
     }
@@ -242,12 +242,12 @@
        region inserted with its text already in it. -->
   <div role="status">
     {#if warning !== null}
-      <p class="warning">{warning}</p>
+      <p class="warning">{warning()}</p>
     {/if}
   </div>
 
   {#if problem !== null}
-    <p class="problem" role="alert">{problem}</p>
+    <p class="problem" role="alert">{problem()}</p>
   {/if}
 </div>
 

@@ -9,7 +9,7 @@
   import type { Command } from "../protocol/Command";
   import type { ModelInstall } from "../protocol/ModelInstall";
   import { stillMotion } from "../still";
-  import { texts } from "../texts";
+  import { type Sentence, texts } from "../texts";
   import Button from "../ui/Button.svelte";
   import ProgressBar from "../ui/ProgressBar.svelte";
   import StatusBadge from "../ui/StatusBadge.svelte";
@@ -60,7 +60,7 @@
   /** What the block is asking the core; one command at a time. */
   let pending = $state(false);
   /** Why the last command did not work, for the user. */
-  let problem = $state<string | null>(null);
+  let problem = $state<Sentence | null>(null);
   /** The block: the button pressed goes away, so the focus comes here. */
   let block = $state<HTMLDivElement | null>(null);
 
@@ -71,12 +71,12 @@
     try {
       const outcome = await send(command);
       if (outcome.status === "rejected") {
-        problem = texts.onboarding.commandRefused;
+        problem = () => texts.onboarding.commandRefused;
       } else {
         block?.focus();
       }
     } catch {
-      problem = texts.onboarding.unreachable;
+      problem = () => texts.onboarding.unreachable;
     } finally {
       pending = false;
     }
@@ -162,7 +162,7 @@
   {/if}
 
   {#if problem !== null}
-    <p class="problem" role="alert">{problem}</p>
+    <p class="problem" role="alert">{problem()}</p>
   {/if}
 </div>
 

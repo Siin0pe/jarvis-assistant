@@ -36,10 +36,24 @@ The French figures count the spellings of `SPELLINGS` and the `j'` read with the
 
 The delay to the wake is the endpointer's 800 ms after the last word plus Nemotron's last chunk (1.12 s at most): a name at the end of a long sentence wakes Jarvis later than a wake word model would.
 
+## The name boosted, with and without (JAR-618)
+
+The boost of ADR-0094 is **kept**. Measured on 2026-12-28 and 2026-12-29 on free GitHub runners (4 vCPU): `corpus.tsv` spoken by the eight Pocket TTS voices of `models.lock` (4 French, told « Jarvisse », 4 English), 324 clips, clean only; « without » is `name_boost` off. Speech only, one pass each.
+
+| | With the boost | Without |
+|---|---|---|
+| Calls that wake Jarvis, French | 29 of 80 | 19 of 80 |
+| Calls that wake Jarvis, English | 54 of 64 | 53 of 64 |
+| False wakes, on the 180 clips without a call | 0 | 0 |
+| Word error rate of the calls, French | 43.6 % | 51.0 % |
+| Word error rate of the calls, English | 9.3 % | 15.2 % |
+
+Without the boost, 13 calls no longer wake Jarvis (11 French, 2 English) and 2 others do. The wakes come from `tests/wake_transcript_model.rs` ([run](https://github.com/Siin0pe/jarvis-assistant/actions/runs/52397313604); it fails its floor of 80 % of the calls either way). The error rates come from `jarvis-bench stt --unpaced`, with and without `--no-name-boost`, on the calls followed by 2 s of silence ([run](https://github.com/Siin0pe/jarvis-assistant/actions/runs/52456655896)), on clips spoken again for that run. These French voices are heard badly in both, so no figure here compares with the table above, whose voices differ.
+
 ## Open
 
 - The call rule by punctuation ([ADR-0172](../decisions/ADR-0172-call-rule-by-punctuation.md)): the same transcripts read by the previous and the new rule — `jarvis-bench recordings` on the user's recordings (counts only) and `tests/wake_transcript_model.rs` on `scripts/wake-transcript/corpus.tsv`, with `JARVIS_TEST_WAKE_HEARD=1` — must give no fewer wakes on calls and no more false wakes; the bench's traps are compared clip by clip with `main`'s classification. Expected losses: calls after the name without punctuation (« Jarvis quelle heure… », « Travis quelle heure… »), « Merci Jarvis », « Est-ce que Jarvis, … ».
 - The miss rate and false wakes per hour on real speech, at the microphone (§6.1's < 5 % and < 1 per hour).
-- The name boosted (ADR-0094), on the synthetic corpus with `tests/wake_transcript_model.rs` and `jarvis-bench stt`, with and without `name_boost` (`--no-name-boost`): the wake rate on calls, French and English, clean and in noise; the false wakes on the sentences without the name, near words included (« J'arrive », Travis, Gervais); the word error rate of the requests; the real-time factor with 2 threads under load, on the reference machine. Then `NAME_BOOST_SCORE` at 1, 1.5, 2 and 3 if the false wakes allow it.
+- The name boosted (ADR-0094), past the clean measure above: the same corpus in noise, the real-time factor with 2 threads under load on the reference machine, then `NAME_BOOST_SCORE` at 1, 2 and 3 beside 1.5 if the false wakes allow it.
 - The name without the half-heard sound lists (ADR-0174): `jarvis-bench recordings` on the user's recordings (counts only) and `tests/wake_transcript_model.rs` on `scripts/wake-transcript/corpus.tsv` must give no fewer wakes on calls and no more false wakes than after JAR-733. If `NAME_BOOST_SCORE` 1.5 loses, try 2 then 3 and keep the first that holds, word error rate and real time compared; otherwise keep the counts.
 - The processor at rest with a television or a conversation in the room (ENF-02, an accepted risk).

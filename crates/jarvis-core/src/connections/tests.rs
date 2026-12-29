@@ -74,6 +74,7 @@ fn setup_with_rules(
             rules,
             protected_folders: Vec::new(),
             forbidden_folders: Vec::new(),
+            folder_deletion: false,
         },
     )
     .expect("a valid permission gate");
@@ -553,6 +554,7 @@ fn connection_tool(name: &str) -> ToolPolicy {
         ids: Vec::new(),
         opens: Vec::new(),
         always_allow_by: None,
+        content_by: None,
         untrusted_output: true,
         live_data: false,
         slow: None,

@@ -435,6 +435,10 @@ export const settings = {
     get turnedOff() { return msg("settings-memory-turnedOff"); },
     /** When an item was remembered: « Retenu le 28 novembre ». */
     remembered: (day: string) => msg("settings-memory-remembered", { day }),
+    /** Names a procedure's task above its steps: « Procédure · fiche de révision ». */
+    procedureFor: (task: string) => msg("settings-memory-procedureFor", { task }),
+    procedureLabel: (task: string, content: string) =>
+      msg("settings-memory-procedureLabel", { task, content }),
     get edit() { return msg("settings-memory-edit"); },
     /** Names the button for a screen reader, with the item's text. */
     editThis: (content: string) => msg("settings-memory-editThis", { content }),
@@ -475,6 +479,10 @@ export const settings = {
     get remove() { return msg("settings-permissions-remove"); },
     removeFolder: (folder: string) => msg("settings-permissions-removeFolder", { folder }),
     get foldersTitle() { return msg("settings-permissions-foldersTitle"); },
+    get folderDeletion() { return msg("settings-permissions-folderDeletion"); },
+    get folderDeletionHelp() { return msg("settings-permissions-folderDeletionHelp"); },
+    get folderDeletionOn() { return msg("settings-permissions-folderDeletionOn"); },
+    get folderDeletionOff() { return msg("settings-permissions-folderDeletionOff"); },
     get forbiddenTitle() { return msg("settings-permissions-forbiddenTitle"); },
     get forbiddenHelp() { return msg("settings-permissions-forbiddenHelp"); },
     get forbiddenEmpty() { return msg("settings-permissions-forbiddenEmpty"); },

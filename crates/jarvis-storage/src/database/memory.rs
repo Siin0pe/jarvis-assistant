@@ -1,8 +1,11 @@
-//! Long-term memory items (EF-29): kept once per content, listed newest
-//! first by key, recalled by words through SQLite's FTS5.
+//! Long-term memory items (EF-29): requests and preferences kept once per
+//! content, procedures kept once per task, listed newest first by key,
+//! recalled by task words for procedures and by words through SQLite's FTS5
+//! for the rest.
 
 use jarvis_protocol::{
     MemoryCursor, MemoryId, MemoryItem, MemoryKind, MemoryPage, MemoryRewrite, PageSize, SessionId,
+    same_task, task_words_match,
 };
 use rusqlite::{OptionalExtension, TransactionBehavior, params};
 
@@ -12,40 +15,55 @@ use super::sql::{from_sql, to_sql};
 use crate::error::Result;
 
 /// The columns of an item, in the order [`read_item`] reads them.
-const ITEM_COLUMNS: &str = "m.id, m.kind, m.content, m.source_session, m.created_at_ms";
+const ITEM_COLUMNS: &str = "m.id, m.kind, m.content, m.task, m.source_session, m.created_at_ms";
 
 impl Database {
-    /// Keeps `items` in one transaction (EF-29). An item whose content is
-    /// already kept is not added twice: the kept one takes its date and
-    /// session. A session that is not in the history (its record failed, or
-    /// it was erased) is left out of the item rather than refusing it.
+    /// Keeps `items` in one `Immediate` transaction (EF-29). A request or
+    /// preference whose content is already kept is not added twice: the kept
+    /// one takes its date and session. A procedure replaces the procedure of
+    /// the same task in place, rewriting its search entry in the same
+    /// transaction. A session that is not in the history (its record failed,
+    /// or it was erased) is left out of the item rather than refusing it.
     ///
     /// # Errors
     ///
     /// [`StorageError::Sqlite`](crate::StorageError::Sqlite) or [`StorageError::Timestamp`](crate::StorageError::Timestamp).
     pub fn remember(&mut self, items: &[MemoryItem]) -> Result<()> {
-        let tx = self.conn.transaction().db()?;
+        let tx = self
+            .conn
+            .transaction_with_behavior(TransactionBehavior::Immediate)
+            .db()?;
+        let procedure_kind = kind_to_sql(MemoryKind::Procedure);
         for item in items {
             let at = to_sql(item.created_at_ms)?;
             let session = item.source_session.as_ref().map(SessionId::as_str);
+            if item.kind == MemoryKind::Procedure {
+                remember_procedure(&tx, item, at, session)?;
+                continue;
+            }
             let renewed = tx
                 .prepare_cached(
                     "UPDATE memory_items
-                     SET created_at_ms = ?2, source_session = (SELECT id FROM sessions WHERE id = ?3),
+                     SET created_at_ms = ?2,
+                         source_session = (SELECT id FROM sessions WHERE id = ?3),
                          kind = CASE WHEN ?4 THEN ?5 ELSE kind END
-                     WHERE content = ?1",
-                ).db()?
+                     WHERE kind <> ?6 AND content = ?1",
+                )
+                .db()?
                 .execute(params![
                     item.content,
                     at,
                     session,
                     item.kind == MemoryKind::Preference,
-                    kind_to_sql(item.kind)
-                ]).db()?;
+                    kind_to_sql(item.kind),
+                    procedure_kind,
+                ])
+                .db()?;
             if renewed == 0 {
                 tx.prepare_cached(
-                    "INSERT INTO memory_items (id, kind, content, source_session, created_at_ms)
-                     VALUES (?1, ?2, ?3, (SELECT id FROM sessions WHERE id = ?4), ?5)",
+                    "INSERT INTO memory_items
+                        (id, kind, content, task, source_session, created_at_ms)
+                     VALUES (?1, ?2, ?3, NULL, (SELECT id FROM sessions WHERE id = ?4), ?5)",
                 )
                 .db()?
                 .execute(params![
@@ -62,19 +80,50 @@ impl Database {
         Ok(())
     }
 
-    /// At most `k` items: the preferences, then the requests sharing a word
-    /// with `query`; none when `query` has no word. A preference holds
-    /// whatever is asked, so it needs no shared word. In each kind, the most
-    /// relevant first (FTS5's BM25), then the newest. Words are compared
-    /// without case or accents (« cafe » finds « café »).
+    /// At most `k` items: the procedures whose task words all appear in
+    /// `query` (newest first), then the preferences, then the requests
+    /// sharing a word with `query`; none when `query` has no word or `k` is
+    /// zero. A preference holds whatever is asked, so it needs no shared
+    /// word. In each non-procedure kind, the most relevant first (FTS5's
+    /// BM25), then the newest. Words are compared without case or accents
+    /// (« cafe » finds « café »).
     ///
     /// # Errors
     ///
     /// [`StorageError::Sqlite`](crate::StorageError::Sqlite).
     pub fn recall(&self, query: &str, k: usize) -> Result<Vec<MemoryItem>> {
+        if k == 0 {
+            return Ok(Vec::new());
+        }
         let Some(words) = match_any_word(query) else {
             return Ok(Vec::new());
         };
+        let procedure_kind = kind_to_sql(MemoryKind::Procedure);
+        let mut items = Vec::new();
+        {
+            let mut proc_statement = self
+                .conn
+                .prepare_cached(&format!(
+                    "SELECT {ITEM_COLUMNS} FROM memory_items m
+                     WHERE m.kind = ?1
+                     ORDER BY m.created_at_ms DESC, m.id"
+                ))
+                .db()?;
+            for row in proc_statement.query_map([procedure_kind], read_item).db()? {
+                let item = row.db()?;
+                if item
+                    .task
+                    .as_deref()
+                    .is_some_and(|task| task_words_match(task, query))
+                {
+                    items.push(item);
+                    if items.len() == k {
+                        return Ok(items);
+                    }
+                }
+            }
+        }
+        let remaining = k - items.len();
         let mut statement = self
             .conn
             .prepare_cached(&format!(
@@ -84,21 +133,27 @@ impl Database {
              )
              SELECT {ITEM_COLUMNS}
              FROM memory_items m LEFT JOIN found ON found.id = m.id
-             WHERE m.kind = ?3 OR found.id IS NOT NULL
+             WHERE m.kind <> ?4 AND (m.kind = ?3 OR found.id IS NOT NULL)
              ORDER BY m.kind = ?3 DESC, found.score ASC NULLS LAST,
                       m.created_at_ms DESC, m.id
              LIMIT ?2"
             ))
             .db()?;
-        let limit = i64::try_from(k).unwrap_or(i64::MAX);
-        let items = statement
+        let limit = i64::try_from(remaining).unwrap_or(i64::MAX);
+        let others = statement
             .query_map(
-                params![words, limit, kind_to_sql(MemoryKind::Preference)],
+                params![
+                    words,
+                    limit,
+                    kind_to_sql(MemoryKind::Preference),
+                    procedure_kind,
+                ],
                 read_item,
             )
             .db()?
             .collect::<rusqlite::Result<Vec<_>>>()
             .db()?;
+        items.extend(others);
         Ok(items)
     }
 
@@ -177,26 +232,38 @@ impl Database {
             .conn
             .transaction_with_behavior(TransactionBehavior::Immediate)
             .db()?;
-        let changed = tx
-            .execute(
-                "UPDATE memory_items SET content = ?2 WHERE id = ?1",
-                [id.as_str(), content],
-            )
-            .db()?;
-        if changed == 0 {
-            return Ok(MemoryRewrite::Unknown);
-        }
-        let duplicate: bool = tx
+        let kind: Option<String> = tx
             .query_row(
-                "SELECT EXISTS(SELECT 1 FROM memory_items WHERE content = ?2 AND id <> ?1)",
-                [id.as_str(), content],
+                "SELECT kind FROM memory_items WHERE id = ?1",
+                [id.as_str()],
                 |row| row.get(0),
             )
+            .optional()
             .db()?;
-        if duplicate {
-            // Dropped without a commit: the text goes back.
-            return Ok(MemoryRewrite::Duplicate);
+        let Some(kind) = kind else {
+            return Ok(MemoryRewrite::Unknown);
+        };
+        let kind = kind_from_sql(&kind).db()?;
+        if kind != MemoryKind::Procedure {
+            let duplicate: bool = tx
+                .query_row(
+                    "SELECT EXISTS(
+                        SELECT 1 FROM memory_items
+                        WHERE kind <> ?3 AND content = ?2 AND id <> ?1
+                    )",
+                    params![id.as_str(), content, kind_to_sql(MemoryKind::Procedure)],
+                    |row| row.get(0),
+                )
+                .db()?;
+            if duplicate {
+                return Ok(MemoryRewrite::Duplicate);
+            }
         }
+        tx.execute(
+            "UPDATE memory_items SET content = ?2 WHERE id = ?1",
+            [id.as_str(), content],
+        )
+        .db()?;
         tx.execute("DELETE FROM memory_search WHERE id = ?1", [id.as_str()])
             .db()?;
         tx.execute(
@@ -240,6 +307,79 @@ impl Database {
     }
 }
 
+/// Keeps one procedure in `tx`: replaces the procedure of the same task in
+/// place (rewriting its `memory_search` entry) or inserts a new one.
+fn remember_procedure(
+    tx: &rusqlite::Transaction<'_>,
+    item: &MemoryItem,
+    at: i64,
+    session: Option<&str>,
+) -> Result<()> {
+    let procedure_kind = kind_to_sql(MemoryKind::Procedure);
+    let existing = {
+        let mut find = tx
+            .prepare_cached("SELECT id, task FROM memory_items WHERE kind = ?1")
+            .db()?;
+        let mut rows = find.query([procedure_kind]).db()?;
+        let mut matched = None;
+        while let Some(row) = rows.next().db()? {
+            let id: String = row.get(0).db()?;
+            let task: Option<String> = row.get(1).db()?;
+            if task
+                .as_deref()
+                .zip(item.task.as_deref())
+                .is_some_and(|(old, new)| same_task(old, new))
+            {
+                matched = Some(id);
+                break;
+            }
+        }
+        matched
+    };
+    if let Some(existing_id) = existing {
+        tx.prepare_cached(
+            "UPDATE memory_items
+             SET task = ?2, content = ?3, created_at_ms = ?4,
+                 source_session = (SELECT id FROM sessions WHERE id = ?5)
+             WHERE id = ?1",
+        )
+        .db()?
+        .execute(params![
+            existing_id,
+            item.task.as_deref(),
+            item.content,
+            at,
+            session,
+        ])
+        .db()?;
+        tx.prepare_cached("DELETE FROM memory_search WHERE id = ?1")
+            .db()?
+            .execute([existing_id.as_str()])
+            .db()?;
+        tx.prepare_cached("INSERT INTO memory_search (id, content) VALUES (?1, ?2)")
+            .db()?
+            .execute([existing_id.as_str(), item.content.as_str()])
+            .db()?;
+    } else {
+        tx.prepare_cached(
+            "INSERT INTO memory_items
+                (id, kind, content, task, source_session, created_at_ms)
+             VALUES (?1, ?2, ?3, ?4, (SELECT id FROM sessions WHERE id = ?5), ?6)",
+        )
+        .db()?
+        .execute(params![
+            item.id.as_str(),
+            procedure_kind,
+            item.content,
+            item.task.as_deref(),
+            session,
+            at,
+        ])
+        .db()?;
+    }
+    Ok(())
+}
+
 /// An FTS5 query matching any word of `query`, each quoted so that no
 /// character of the user's text is read as FTS5 syntax (`AND`, `*`, `"`,
 /// `:`); `None` when it has no word.
@@ -257,8 +397,9 @@ fn read_item(row: &rusqlite::Row<'_>) -> rusqlite::Result<MemoryItem> {
         id: MemoryId::new(row.get::<_, String>(0)?),
         kind: kind_from_sql(&row.get::<_, String>(1)?)?,
         content: row.get(2)?,
-        source_session: row.get::<_, Option<String>>(3)?.map(SessionId::new),
-        created_at_ms: from_sql(row.get(4)?)?,
+        task: row.get(3)?,
+        source_session: row.get::<_, Option<String>>(4)?.map(SessionId::new),
+        created_at_ms: from_sql(row.get(5)?)?,
     })
 }
 

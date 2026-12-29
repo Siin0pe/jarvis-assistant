@@ -11,12 +11,14 @@
     advice,
     onretry = null,
     onanother = null,
+    anotherLabel = texts.connections.dialog.another,
     onclose,
   }: {
     title: string;
     advice: string;
     onretry?: (() => void) | null;
     onanother?: (() => void) | null;
+    anotherLabel?: string;
     onclose: () => void;
   } = $props();
 </script>
@@ -29,7 +31,7 @@
     </Button>
   {/if}
   {#if onanother !== null}
-    <Button variant="primary" onclick={onanother}>{texts.connections.dialog.another}</Button>
+    <Button variant={onretry === null ? "primary" : "secondary"} onclick={onanother}>{anotherLabel}</Button>
   {/if}
   <Button onclick={onclose}>{texts.connections.dialog.close}</Button>
 </Actions>
