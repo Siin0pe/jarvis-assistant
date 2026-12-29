@@ -181,7 +181,7 @@ impl Orchestrator {
 
     /// What `text`, said at `spoken`, is to Jarvis: the rest of the last
     /// request, or one the listening window hears.
-    async fn hears(&self, text: &str, spoken: SpokenAt) -> Heard {
+    pub(super) async fn hears(&self, text: &str, spoken: SpokenAt) -> Heard {
         match DirectCommand::recognize(text) {
             // « Le fichier notes.txt… tu peux le supprimer »: with no card
             // to answer, these words are for the model, joined or not. What is

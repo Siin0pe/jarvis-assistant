@@ -8,7 +8,7 @@ use jarvis_protocol::{Lang, SpokenIntent};
 use super::Orchestrator;
 use super::running::Slot;
 use super::spoken::SpokenAt;
-use crate::listen::{FollowUp, Said};
+use crate::listen::{FollowUp, Heard, Said};
 
 impl Orchestrator {
     /// Whether `text`, heard while a turn runs or Jarvis speaks, goes to the
@@ -62,8 +62,11 @@ impl Orchestrator {
                     self.listen.forget_transcript(said).await;
                     return;
                 }
-                self.listen.hears_final(said).await;
-                self.on_said(text, lang, spoken).await;
+                match self.hears(&text, spoken).await {
+                    Heard::AsRest => self.on_rest(text, lang, spoken).await,
+                    Heard::Request => self.on_said(text, lang, spoken).await,
+                    Heard::No => {}
+                }
             }
             Some(SpokenIntent::Nothing) | None => {
                 self.listen.forget_transcript(said).await;
