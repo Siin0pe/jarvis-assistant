@@ -118,15 +118,20 @@ impl State {
 
     /// Whether `tool` hears the user's request and changes something: a past
     /// call to it marks that earlier request as handled (`SaidTurn::done`).
-    /// Kept after a plugin is turned off so an earlier turn still counts.
+    /// Kept after a plugin is turned off so an earlier turn still counts,
+    /// while an active policy for the same owner shadows its stale entry.
     pub(super) fn changes_heard(&self, tool: &str) -> bool {
-        self.policies
-            .iter()
-            .chain(&self.left)
-            .find(|((owner, name), _)| owner.as_str() != CORE_PLUGIN && name == tool)
-            .is_some_and(|(_, policy)| {
-                policy.hears_request && matches!(policy.effect, ToolEffect::Changes { .. })
-            })
+        let is_changing_heard = |policy: &ToolRules| {
+            policy.hears_request && matches!(policy.effect, ToolEffect::Changes { .. })
+        };
+        self.policies.iter().any(|((owner, name), policy)| {
+            owner.as_str() != CORE_PLUGIN && name == tool && is_changing_heard(policy)
+        }) || self.left.iter().any(|((owner, name), policy)| {
+            owner.as_str() != CORE_PLUGIN
+                && name == tool
+                && !self.policies.keys().any(|(p, n)| p == owner && n == name)
+                && is_changing_heard(policy)
+        })
     }
 
     /// The argument of `tool` of `plugin` that takes the path of a file with
@@ -300,6 +305,37 @@ mod tests {
         assert!(!state.changes_heard("reminders.peek"));
         assert!(!state.changes_heard("notes.add"));
         assert!(!state.changes_heard("unknown"));
+    }
+
+    #[test]
+    fn changes_heard_keeps_disabled_plugins_and_shadows_only_their_own_owner() {
+        let mut state = state();
+        let reminders = PluginId::new("jarvis.reminders");
+        let other = PluginId::new("jarvis.notes");
+        let change = ToolEffect::Changes {
+            confirm: None,
+            receipt: None,
+        };
+        let rule = |hears_request, effect| ToolRules {
+            hears_request,
+            effect,
+            ..assess::core_policy("ui.show").expect("a core tool")
+        };
+        // A disabled plugin's changing tool that hears still counts.
+        state.left.insert(
+            (reminders.clone(), "reminders.create".to_owned()),
+            rule(true, change.clone()),
+        );
+        assert!(state.changes_heard("reminders.create"));
+        // Another owner with the same tool name does not hide it.
+        state.policies.insert((other, "reminders.create".to_owned()), rule(false, change));
+        assert!(state.changes_heard("reminders.create"));
+        // Re-registering the same owner without `hearsRequest` shadows `left`.
+        state.policies.insert(
+            (reminders, "reminders.create".to_owned()),
+            rule(false, ToolEffect::Reads { slow: None }),
+        );
+        assert!(!state.changes_heard("reminders.create"));
     }
 
     #[test]
