@@ -407,9 +407,10 @@ mod tests {
 
         for (dictated, real) in [
             ("Jarvis assistant", "jarvis-assistant"),
-            ("jarvis_assistant", "jarvis-assistant"),
             ("ete 2026", "Été_2026"),
+            ("ete-2026", "Été_2026"),
             ("étude 1", "E\u{301}tude-1"),
+            ("etude_1", "E\u{301}tude-1"),
             ("oeuvres completes", "Œuvres-complètes"),
         ] {
             assert_eq!(
@@ -437,8 +438,8 @@ mod tests {
                 .join("plan.txt")
         );
 
-        // Files, ambiguous folders and separator-only names stay as given.
-        for unchanged in ["compte rendu.txt", "mes notes", "-"] {
+        // Exact files, missing files, ambiguous folders and separator-only names stay as given.
+        for unchanged in ["jarvis_assistant", "compte rendu.txt", "mes notes", "-"] {
             assert_eq!(
                 matched_name(dir.join(unchanged), PathLookup::SpokenFolders),
                 dir.join(unchanged),
