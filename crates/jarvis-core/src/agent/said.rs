@@ -13,7 +13,10 @@ pub(super) fn for_calls(
     calls: &[(String, ToolCall)],
     messages: &[ChatMessage],
 ) -> Vec<SaidTurn> {
-    if calls.iter().any(|(_, call)| gate.hears(&call.plugin_id, &call.tool)) {
+    if calls
+        .iter()
+        .any(|(_, call)| gate.hears(&call.plugin_id, &call.tool))
+    {
         turns(gate, messages)
     } else {
         Vec::new()

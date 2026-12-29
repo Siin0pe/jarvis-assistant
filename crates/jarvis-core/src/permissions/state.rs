@@ -282,7 +282,12 @@ mod tests {
         };
         for (owner, name, hears_request, effect) in [
             (&plugin, "reminders.create", true, change.clone()),
-            (&plugin, "reminders.list", true, ToolEffect::Reads { slow: None }),
+            (
+                &plugin,
+                "reminders.list",
+                true,
+                ToolEffect::Reads { slow: None },
+            ),
             (&plugin, "reminders.peek", true, ToolEffect::ChangesNothing),
             (&other, "notes.add", false, change),
         ] {

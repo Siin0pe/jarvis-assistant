@@ -97,7 +97,14 @@ fn hears_request_is_reserved_to_the_reminders_plugin() {
     );
     // Leaving it out or setting it false stays accepted.
     assert!(!tool("").unwrap().engine.unwrap().tools[0].hears_request);
-    assert!(!tool(", hearsRequest = false").unwrap().engine.unwrap().tools[0].hears_request);
+    assert!(
+        !tool(", hearsRequest = false")
+            .unwrap()
+            .engine
+            .unwrap()
+            .tools[0]
+            .hears_request
+    );
     // `jarvis.reminders` may declare it on both reads and changes.
     let reminders = PluginManifest::from_toml(
         "[plugin]\n\

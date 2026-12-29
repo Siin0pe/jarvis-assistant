@@ -212,5 +212,9 @@ fn hears_request_is_carried_into_the_parsed_rules() {
         ..policy(ToolAccess::Reads)
     };
     assert!(ToolRules::try_from(heard).unwrap().hears_request);
-    assert!(!ToolRules::try_from(policy(ToolAccess::Changes)).unwrap().hears_request);
+    assert!(
+        !ToolRules::try_from(policy(ToolAccess::Changes))
+            .unwrap()
+            .hears_request
+    );
 }

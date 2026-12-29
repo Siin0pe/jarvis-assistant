@@ -249,7 +249,12 @@ async fn the_real_gate_grants_words_and_done_from_the_manifest_alone() {
         .unwrap();
 
     let history = vec![
-        past_turn("t1", "Mets un rappel", "jarvis.reminders", "reminders.create"),
+        past_turn(
+            "t1",
+            "Mets un rappel",
+            "jarvis.reminders",
+            "reminders.create",
+        ),
         past_turn("t2", "Mes rappels", "jarvis.reminders", "reminders.list"),
     ];
     let events = run(&engine, context("Mets un minuteur", history)).await;
