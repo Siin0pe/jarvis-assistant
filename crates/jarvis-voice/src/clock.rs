@@ -8,8 +8,9 @@
 //! A manual clock cannot choose which thread runs first, so
 //! [`SteppedClock`] steps the threads: every thread that sleeps on it holds
 //! a [`WorkerGuard`], and [`SteppedClock::advance`] wakes the sleepers that
-//! are due, one deadline at a time, and waits until each has slept again or
-//! finished before it moves on. A worker that never settles fails the step
+//! are due, one deadline at a time, and waits until each has slept again,
+//! blocked on a watched channel it cannot leave, or finished before it moves
+//! on. A worker that never settles fails the step
 //! with a clear message, rather than letting nextest's 30 s limit end the
 //! test with no reason.
 //!
@@ -252,9 +253,9 @@ impl SteppedClock {
 
     /// Moves the clock forward by `step`, stepping the workers that are due.
     ///
-    /// A worker that was woken and neither slept again nor finished within
-    /// the hang timeout fails the step: its id and the clock's position are
-    /// in the message.
+    /// A worker that was woken and, within the hang timeout, neither slept
+    /// again, blocked on a watched channel nor finished fails the step: its
+    /// id and the clock's position are in the message.
     ///
     /// # Panics
     ///
