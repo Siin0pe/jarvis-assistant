@@ -25,7 +25,7 @@
   import TextField from "../ui/TextField.svelte";
   import { focusAfterRemoval } from "./focus";
   import { newest } from "./revision";
-  import { countLabel, MEMORY_PAGE_SIZE, memoryRefusal, rememberedLabel, settingRefusal } from "./memory";
+  import { countLabel, itemLabel, MEMORY_PAGE_SIZE, memoryRefusal, procedureTask, rememberedLabel, settingRefusal } from "./memory";
 
   let { hud, send, clock }: { hud: HudState; send: Send; clock: Clock } = $props();
 
@@ -322,9 +322,13 @@
   {:else}
     <ul class="items">
       {#each items as item (item.id)}
+        {@const task = procedureTask(item)}
         <li class="item" data-item={item.id}>
           {#if editing === item.id}
             <div class="text">
+              {#if task !== null}
+                <span class="task">{task}</span>
+              {/if}
               <TextField
                 label={texts.memory.editField}
                 bind:value={draft}
@@ -344,14 +348,17 @@
             </span>
           {:else}
             <span class="text">
+              {#if task !== null}
+                <span class="task">{task}</span>
+              {/if}
               <span class="content">{item.content}</span>
               <span class="date">{rememberedLabel(item.createdAtMs, nowMs)}</span>
             </span>
             <span class="actions">
-              <Button size="compact" data-edit aria-label={texts.memory.editThis(item.content)} onclick={() => edit(item)}>
+              <Button size="compact" data-edit aria-label={texts.memory.editThis(itemLabel(item))} onclick={() => edit(item)}>
                 {texts.memory.edit}
               </Button>
-              <Button size="compact" aria-label={texts.memory.forgetThis(item.content)} onclick={() => void forget(item.id)}>
+              <Button size="compact" aria-label={texts.memory.forgetThis(itemLabel(item))} onclick={() => void forget(item.id)}>
                 {texts.memory.forget}
               </Button>
             </span>
@@ -411,6 +418,15 @@
 
   .item:last-child {
     border-bottom: var(--stroke-hairline) solid var(--color-line-faint);
+  }
+
+  .task {
+    display: block;
+    margin-bottom: var(--space-4);
+    font-size: var(--text-small);
+    font-weight: var(--weight-medium);
+    color: var(--color-accent);
+    overflow-wrap: anywhere;
   }
 
   .content {

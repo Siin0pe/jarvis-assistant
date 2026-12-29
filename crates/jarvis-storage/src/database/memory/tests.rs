@@ -17,6 +17,7 @@ fn item(id: &str, content: &str, at: u64) -> MemoryItem {
         id: MemoryId::new(id),
         kind: MemoryKind::Request,
         content: content.into(),
+        task: None,
         source_session: Some(SessionId::new("s1")),
         created_at_ms: jarvis_protocol::Timestamp::new(at),
     }
@@ -156,8 +157,10 @@ fn a_row_written_with_the_literal_kind_text_is_read_back() {
     let db = Database::open_in_memory().unwrap();
     db.conn
         .execute(
-            "INSERT INTO memory_items (id, kind, content, created_at_ms) VALUES
-                 ('m1', 'preference', 'likes tea', 2), ('m2', 'request', 'call Ana', 1)",
+            "INSERT INTO memory_items (id, kind, content, task, created_at_ms) VALUES
+                 ('m1', 'preference', 'likes tea', NULL, 2),
+                 ('m2', 'request', 'call Ana', NULL, 1),
+                 ('m3', 'procedure', 'plan then examples', 'revision sheet', 3)",
             [],
         )
         .unwrap();
@@ -166,13 +169,18 @@ fn a_row_written_with_the_literal_kind_text_is_read_back() {
         .unwrap()
         .items
         .into_iter()
-        .map(|item| (item.id.as_str().to_owned(), item.kind))
+        .map(|item| (item.id.as_str().to_owned(), item.kind, item.task))
         .collect();
     assert_eq!(
         kinds,
         [
-            ("m1".to_owned(), MemoryKind::Preference),
-            ("m2".to_owned(), MemoryKind::Request)
+            (
+                "m3".to_owned(),
+                MemoryKind::Procedure,
+                Some("revision sheet".to_owned())
+            ),
+            ("m1".to_owned(), MemoryKind::Preference, None),
+            ("m2".to_owned(), MemoryKind::Request, None),
         ]
     );
 }
@@ -184,7 +192,12 @@ fn memory_kinds_are_stored_as_their_wire_text() {
         kind: MemoryKind::Preference,
         ..item("m2", "likes tea", 2)
     };
-    db.remember(&[item("m1", "call Ana", 1), preference])
+    let procedure = MemoryItem {
+        kind: MemoryKind::Procedure,
+        task: Some("fiche".into()),
+        ..item("m3", "un plan puis des exemples", 3)
+    };
+    db.remember(&[item("m1", "call Ana", 1), preference, procedure])
         .unwrap();
     let stored: Vec<String> = db
         .conn
@@ -194,7 +207,30 @@ fn memory_kinds_are_stored_as_their_wire_text() {
         .unwrap()
         .collect::<std::result::Result<_, rusqlite::Error>>()
         .unwrap();
-    assert_eq!(stored, ["request", "preference"]);
+    assert_eq!(stored, ["request", "preference", "procedure"]);
+}
+
+#[test]
+fn replacing_a_procedure_updates_its_search_entry_in_place() {
+    let mut db = with_session();
+    let procedure = |id: &str, task: &str, content: &str, at: u64| MemoryItem {
+        id: MemoryId::new(id),
+        kind: MemoryKind::Procedure,
+        content: content.into(),
+        task: Some(task.into()),
+        source_session: None,
+        created_at_ms: jarvis_protocol::Timestamp::new(at),
+    };
+    db.remember(&[procedure("p1", "fiche", "un plan", 1)])
+        .unwrap();
+    db.remember(&[procedure("p2", "Fiches", "un plan puis des exemples", 2)])
+        .unwrap();
+    let listed = db.list_memory(None, page(10)).unwrap();
+    assert_eq!(
+        listed.items,
+        [procedure("p1", "Fiches", "un plan puis des exemples", 2)]
+    );
+    assert_eq!(search_entries(&db), 1);
 }
 
 #[test]

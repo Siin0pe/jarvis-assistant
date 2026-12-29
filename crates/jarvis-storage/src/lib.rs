@@ -20,6 +20,7 @@
 //!     id: MemoryId::new("m1"),
 //!     kind: MemoryKind::Preference,
 //!     content: "prefers short answers".into(),
+//!     task: None,
 //!     source_session: None,
 //!     created_at_ms: Timestamp::new(0),
 //! }])?;

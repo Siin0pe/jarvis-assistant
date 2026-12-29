@@ -3835,6 +3835,7 @@ dependencies = [
  "toml",
  "ts-rs",
  "unic-langid",
+ "unicode-normalization",
  "url",
 ]
 

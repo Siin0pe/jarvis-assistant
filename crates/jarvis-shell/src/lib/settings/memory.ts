@@ -4,6 +4,7 @@
 // refused. Pure: the section only renders these.
 
 import type { CommandError } from "../protocol/CommandError";
+import type { MemoryItem } from "../protocol/MemoryItem";
 import { dateFormat } from "../language.svelte";
 import { texts } from "../texts";
 
@@ -30,6 +31,16 @@ function dayText(ms: number, nowMs: number): string {
 /** When an item was remembered, seen at `nowMs`: « Retenu le 28 novembre ». */
 export function rememberedLabel(ms: number, nowMs: number): string {
   return texts.memory.remembered(dayText(ms, nowMs));
+}
+
+/** The task heading of a procedure, or `null` for a preference or request. */
+export function procedureTask(item: MemoryItem): string | null {
+  return item.kind === "procedure" && item.task ? texts.memory.procedureFor(item.task) : null;
+}
+
+/** How a screen reader identifies `item` on its Edit and Forget buttons. */
+export function itemLabel(item: MemoryItem): string {
+  return item.kind === "procedure" && item.task ? texts.memory.procedureLabel(item.task, item.content) : item.content;
 }
 
 /** « 5 souvenirs affichés sur 38 »: the items listed, against the core's total. */

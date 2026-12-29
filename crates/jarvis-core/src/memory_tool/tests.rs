@@ -1,7 +1,7 @@
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use async_trait::async_trait;
-use jarvis_protocol::{MEMORY_ITEM_MAX_BYTES, PluginId, ToolCallId};
+use jarvis_protocol::{Lang, MEMORY_ITEM_MAX_BYTES, PluginId, ToolCallId};
 
 use super::*;
 
@@ -18,16 +18,36 @@ fn call(arguments: Value) -> ToolCall {
 }
 
 #[test]
-fn reads_one_bounded_text_and_nothing_else() {
+fn reads_one_bounded_preference_or_procedure_and_nothing_else() {
     assert_eq!(
-        preference(&json!({ "text": "  je   préfère les réponses courtes " })),
-        Ok("je préfère les réponses courtes".to_owned())
+        remembered(&json!({ "text": "  je   préfère les réponses courtes " })),
+        Ok(Remembered::Preference(
+            "je préfère les réponses courtes".to_owned()
+        ))
     );
-    // A preference as long as allowed is kept, spaces collapsed.
+    assert_eq!(
+        remembered(&json!({
+            "task": "  fiche   de révision ",
+            "text": "  fais un plan   puis des exemples ",
+        })),
+        Ok(Remembered::Procedure {
+            task: "fiche de révision".to_owned(),
+            steps: "fais un plan puis des exemples".to_owned(),
+        })
+    );
+    // A preference or procedure as long as allowed is kept, spaces collapsed.
     let longest = "a".repeat(PREFERENCE_MAX_CHARS);
     assert_eq!(
-        preference(&json!({ "text": longest })).unwrap().len(),
-        PREFERENCE_MAX_CHARS
+        remembered(&json!({ "text": longest })),
+        Ok(Remembered::Preference("a".repeat(PREFERENCE_MAX_CHARS)))
+    );
+    let longest_task = "t".repeat(TASK_MAX_CHARS);
+    assert_eq!(
+        remembered(&json!({ "task": longest_task, "text": "etape 1" })),
+        Ok(Remembered::Procedure {
+            task: "t".repeat(TASK_MAX_CHARS),
+            steps: "etape 1".to_owned(),
+        })
     );
 
     for arguments in [
@@ -36,45 +56,85 @@ fn reads_one_bounded_text_and_nothing_else() {
         json!({ "text": "x", "kind": "preference" }),
         json!({ "text": "   " }),
         json!({ "text": "a".repeat(PREFERENCE_MAX_CHARS + 1) }),
+        json!({ "task": "   ", "text": "un plan" }),
+        json!({ "task": "?!?", "text": "un plan" }),
+        json!({ "task": "t".repeat(TASK_MAX_CHARS + 1), "text": "un plan" }),
+        json!({ "task": "fiche", "text": "   " }),
+        json!({ "task": "fiche", "text": "a".repeat(PREFERENCE_MAX_CHARS + 1) }),
     ] {
-        assert!(preference(&arguments).is_err(), "{arguments}");
+        assert!(remembered(&arguments).is_err(), "{arguments}");
     }
 }
 
 #[test]
-fn a_preference_beyond_the_item_bytes_is_refused() {
+fn a_preference_or_procedure_beyond_the_item_bytes_is_refused() {
     // 300 characters fit their bytes; a four-byte character does not.
     let emoji = "😀".repeat(MEMORY_ITEM_MAX_BYTES / 4 + 1);
     assert!(emoji.chars().count() <= PREFERENCE_MAX_CHARS);
-    let reason = preference(&json!({ "text": emoji })).unwrap_err();
+    let reason = remembered(&json!({ "text": emoji })).unwrap_err();
     assert!(reason.contains("bytes of UTF-8"), "{reason}");
+    let proc_reason = remembered(&json!({ "task": "fiche", "text": emoji })).unwrap_err();
+    assert!(proc_reason.contains("bytes of UTF-8"), "{proc_reason}");
 }
 
 #[test]
 fn the_longest_text_is_refused_in_a_readable_way() {
-    let reason = preference(&json!({ "text": "a".repeat(PREFERENCE_MAX_CHARS + 1) })).unwrap_err();
+    let reason = remembered(&json!({ "text": "a".repeat(PREFERENCE_MAX_CHARS + 1) })).unwrap_err();
     assert!(
         reason.starts_with("memory.remember takes at most 300 characters;"),
         "{reason}"
     );
+    let task_reason =
+        remembered(&json!({ "task": "t".repeat(TASK_MAX_CHARS + 1), "text": "x" })).unwrap_err();
+    assert!(
+        task_reason.starts_with("memory.remember task takes at most 80 characters;"),
+        "{task_reason}"
+    );
 }
 
 #[test]
-fn only_the_cores_tool_is_the_memorys() {
+fn only_the_cores_tool_is_the_memorys_and_non_null_task_marks_a_procedure() {
     assert!(is_remember(&call(json!({ "text": "a" }))));
-    let mut other = call(json!({ "text": "a" }));
+    assert!(!is_procedure(&call(json!({ "text": "a" }))));
+    assert!(!is_procedure(&call(json!({ "text": "a", "task": null }))));
+    assert!(is_procedure(&call(json!({ "text": "a", "task": "fiche" }))));
+    // Fails closed on a malformed non-null task.
+    assert!(is_procedure(&call(json!({ "text": "a", "task": 42 }))));
+    let mut other = call(json!({ "text": "a", "task": "fiche" }));
     other.plugin_id = PluginId::new("jarvis.files");
     assert!(!is_remember(&other));
+    assert!(!is_procedure(&other));
     assert_eq!(check(&other), Ok(()), "another plugin's call is not ours");
 }
 
 #[test]
-fn the_spec_asks_for_the_one_required_text() {
+fn the_spec_asks_for_required_text_and_optional_task() {
     let spec = spec();
     assert_eq!(spec.name, MEMORY_REMEMBER);
     assert_eq!(spec.input_schema["required"], json!(["text"]));
+    assert!(spec.input_schema["properties"]["task"].is_object());
     assert_eq!(spec.input_schema["additionalProperties"], false);
     assert!(spec.description.contains("preference"), "{spec:?}");
+    assert!(spec.description.contains("procedure"), "{spec:?}");
+}
+
+#[test]
+fn a_procedure_words_its_own_receipt_while_a_preference_uses_its_template() {
+    let proc_call = call(json!({ "task": "fiche de révision", "text": "un plan" }));
+    assert_eq!(
+        receipt(&proc_call, true, Lang::Fr).as_deref(),
+        Some("Procédure retenue pour « fiche de révision »")
+    );
+    assert_eq!(
+        receipt(&proc_call, false, Lang::Fr).as_deref(),
+        Some("Retenir la procédure pour « fiche de révision »")
+    );
+    assert_eq!(
+        receipt(&proc_call, true, Lang::En).as_deref(),
+        Some("Procedure remembered for “fiche de révision”")
+    );
+    let pref_call = call(json!({ "text": "sois bref" }));
+    assert_eq!(receipt(&pref_call, true, Lang::Fr), None);
 }
 
 #[derive(Default)]
@@ -84,9 +144,12 @@ struct FakeControl {
 
 #[async_trait]
 impl MemoryControl for FakeControl {
-    async fn remember(self: Arc<Self>, text: String) -> Result<String, String> {
+    async fn remember(self: Arc<Self>, item: Remembered) -> Result<String, String> {
         self.remembers.fetch_add(1, Ordering::SeqCst);
-        Ok(format!("kept {text}"))
+        match item {
+            Remembered::Preference(text) => Ok(format!("kept {text}")),
+            Remembered::Procedure { task, steps } => Ok(format!("kept {task}: {steps}")),
+        }
     }
 }
 
@@ -99,13 +162,21 @@ fn bound() -> (MemoryLink, Arc<FakeControl>) {
 }
 
 #[tokio::test]
-async fn run_reaches_the_answerer_with_the_read_text() {
+async fn run_reaches_the_answerer_with_the_read_preference_or_procedure() {
     let (link, control) = bound();
     assert_eq!(
         run(&link, &call(json!({ "text": "  appelle-moi Alex " }))).await,
         Ok("kept appelle-moi Alex".to_owned())
     );
-    assert_eq!(control.remembers.load(Ordering::SeqCst), 1);
+    assert_eq!(
+        run(
+            &link,
+            &call(json!({ "task": "  fiche ", "text": "  un   plan " }))
+        )
+        .await,
+        Ok("kept fiche: un plan".to_owned())
+    );
+    assert_eq!(control.remembers.load(Ordering::SeqCst), 2);
 }
 
 #[tokio::test]
@@ -146,4 +217,14 @@ async fn a_link_binds_once() {
         .unwrap();
     assert_eq!(first.remembers.load(Ordering::SeqCst), 1);
     assert_eq!(second.remembers.load(Ordering::SeqCst), 0);
+}
+
+#[test]
+fn a_procedures_task_and_steps_share_the_bytes_of_one_item() {
+    let task = "é".repeat(TASK_MAX_CHARS);
+    let room = MEMORY_ITEM_MAX_BYTES - task.len();
+    let fits = json!({ "task": task.as_str(), "text": "a".repeat(room) });
+    assert!(remembered(&fits).is_ok());
+    let past = json!({ "task": task.as_str(), "text": "a".repeat(room + 1) });
+    assert!(remembered(&past).unwrap_err().contains("together"));
 }
