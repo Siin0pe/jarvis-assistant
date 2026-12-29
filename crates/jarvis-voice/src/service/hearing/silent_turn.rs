@@ -1,7 +1,7 @@
 //! A stop said while Jarvis is silent and a turn thinks: read from the
 //! partial text, it ends that turn before the utterance does.
 
-use jarvis_protocol::stop_words::{OverVoice, over_voice};
+use jarvis_protocol::stop_words::STOP;
 use jarvis_protocol::{TurnId, VoiceEvent};
 
 use super::whole::opens_on_stop;
@@ -84,5 +84,5 @@ fn stops_already(partial: &str) -> bool {
         return false;
     };
     opens_on_stop(partial)
-        && (over_voice(last) == Some(OverVoice::Cuts) || opens_on_stop(&before.join(" ")))
+        && (last == STOP || opens_on_stop(&before.join(" ")))
 }

@@ -59,16 +59,17 @@ fn a_stop_told_carries_the_start_of_its_speech() {
         })
         .collect();
     // Told on the block that wrote the first word, 100 ms into the recognizer's
-    // audio: the speech began less than 400 ms before it.
+    // audio: the speech began 250 ms, the detector's start delay, before it
+    // was noticed, so 300 to 400 ms before that block's end.
     assert!(
-        matches!(starts.as_slice(), [before] if *before < 400),
+        matches!(starts.as_slice(), [before] if (300..400).contains(before)),
         "{starts:?}"
     );
 }
 
 #[test]
 fn a_last_word_that_may_be_half_of_another_waits_for_the_transcript() {
-    for text in ["arrête", "chut", "Jarvis, attends"] {
+    for text in ["arrête", "stoppe", "chut", "Jarvis, attends"] {
         let (_, events) = over_a_turn(text);
         assert_eq!(stops(&events), [], "{text}");
     }
