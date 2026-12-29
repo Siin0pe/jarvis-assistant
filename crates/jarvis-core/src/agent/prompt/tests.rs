@@ -99,6 +99,15 @@ fn the_longest_system_prompt_stays_within_the_token_budget() {
             created_at_ms: jarvis_protocol::Timestamp::new(0),
         })
         .collect();
+    // Or as many procedures, each with the longest task name.
+    let procedures: Vec<MemoryItem> = memories
+        .iter()
+        .map(|item| MemoryItem {
+            kind: jarvis_protocol::MemoryKind::Procedure,
+            task: Some("é".repeat(crate::memory::TASK_MAX_CHARS)),
+            ..item.clone()
+        })
+        .collect();
     for lang in [Lang::Fr, Lang::En] {
         context.turn.lang = lang;
         let prompt = system_prompt(&context, &skills, &off, &[], &every_account());
@@ -126,11 +135,14 @@ fn the_longest_system_prompt_stays_within_the_token_budget() {
             .map(|spec| estimated_tokens(&serde_json::to_string(spec).unwrap()))
             .sum();
         // Beside it, what the core adds to the request itself.
-        let ChatMessage::Context(told) = this_request::message(&context, &memories).unwrap() else {
-            panic!("not a context");
-        };
-        let tokens = estimated_tokens(&prompt) + estimated_tokens(&told) + tools;
-        assert!(tokens <= MAX_TOKENS, "about {tokens} tokens:\n{prompt}");
+        for memories in [&memories, &procedures] {
+            let ChatMessage::Context(told) = this_request::message(&context, memories).unwrap()
+            else {
+                panic!("not a context");
+            };
+            let tokens = estimated_tokens(&prompt) + estimated_tokens(&told) + tools;
+            assert!(tokens <= MAX_TOKENS, "about {tokens} tokens:\n{prompt}");
+        }
     }
 }
 
