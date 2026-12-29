@@ -198,7 +198,10 @@ mod tests {
             )
         };
         let messages = [user("Mets cinq minutes")];
-        assert_eq!(for_calls(&gate, &[call("other.write")], &messages), Vec::new());
+        assert_eq!(
+            for_calls(&gate, &[call("other.write")], &messages),
+            Vec::new()
+        );
         let heard = for_calls(&gate, &[call("tool.create")], &messages);
         assert_eq!(heard.len(), 1);
         assert_eq!(heard[0].said, "Mets cinq minutes");
