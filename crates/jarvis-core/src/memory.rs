@@ -25,6 +25,7 @@ use tokio::task::JoinHandle;
 use uuid::Uuid;
 
 use crate::direct_command::DirectCommand;
+use crate::memory_tool;
 use crate::sessions::{blocking, read};
 
 mod text;
@@ -37,9 +38,9 @@ pub(crate) use text::{
 ///
 /// LangChain's retriever default (`VectorStore.as_retriever`, `k = 4`).
 /// Four items of at most
-/// [`MEMORY_ITEM_MAX_BYTES`](jarvis_protocol::MEMORY_ITEM_MAX_BYTES) bytes add at
-/// most about 540 tokens beside the request (AGENTS.md's count, 1 token
-/// per 3 bytes).
+/// [`MEMORY_ITEM_MAX_BYTES`](jarvis_protocol::MEMORY_ITEM_MAX_BYTES) bytes, a
+/// procedure's task name besides, stay within the system prompt's budget,
+/// which a test of `agent::prompt` holds.
 pub(crate) const RECALL_K: usize = 4;
 
 /// The memory: its items behind the store, and the user's switch (« Se
@@ -416,13 +417,17 @@ impl Memory {
 /// plugin's action), answered to their end (an interrupted or failed one
 /// may be a misunderstanding), not a direct command (« oui », « plus
 /// court »: the model may have answered one, it is not a request to
-/// recall), a text [`memory_text`] takes, each once. Each is dated by its turn's end, so the latest request of a
-/// conversation is listed first.
+/// recall), a text [`memory_text`] takes, each once. A turn that asked to
+/// teach a procedure is left out, whatever became of the call: recalled as a
+/// request, its words would still be followed after the procedure was
+/// refused, corrected or forgotten. Each is dated by its turn's end, so the
+/// latest request of a conversation is listed first.
 fn requests(session: &SessionId, turns: &[Arc<Turn>]) -> Vec<MemoryItem> {
     let mut seen = HashSet::new();
     turns
         .iter()
         .filter(|turn| turn.status == TurnStatus::Done)
+        .filter(|turn| !turn.tool_calls.iter().any(memory_tool::is_procedure))
         .filter_map(|turn| match &turn.input {
             UserInput::Text { text, .. } | UserInput::Voice { text, .. } => Some((
                 memory_text(MemoryKind::Request, text).ok()?,

@@ -4,7 +4,10 @@
 use std::sync::Arc;
 
 use jarvis_protocol::mock::MockMemoryStore;
-use jarvis_protocol::{Lang, MEMORY_ITEM_MAX_BYTES, MemoryId, MemoryPage, MemoryRewrite, TurnId};
+use jarvis_protocol::{
+    CORE_PLUGIN, Decision, Lang, MEMORY_ITEM_MAX_BYTES, MemoryId, MemoryPage, MemoryRewrite,
+    PluginId, ToolCall, ToolCallId, TurnId,
+};
 use parking_lot::Condvar;
 use tokio::sync::Notify;
 
@@ -65,6 +68,40 @@ fn keeps_each_request_answered_to_its_end_once() {
     assert!(items.iter().all(|item| item.kind == MemoryKind::Request
         && item.source_session == Some(SessionId::new("s1"))));
     assert_ne!(items[0].id, items[1].id);
+}
+
+/// Kept as a request, the sentence that taught a procedure would be recalled
+/// and followed after the procedure was refused, corrected or forgotten.
+#[test]
+fn keeps_no_request_from_a_turn_that_taught_a_procedure() {
+    let asked = |id: &str, said: &str, arguments: serde_json::Value| {
+        let mut turn = Arc::unwrap_or_clone(turn(id, text(said), TurnStatus::Done, 1));
+        turn.tool_calls.push(ToolCall {
+            id: ToolCallId::new(id),
+            plugin_id: PluginId::new(CORE_PLUGIN),
+            tool: "memory.remember".to_owned(),
+            arguments,
+            decision: Some(Decision::Deny),
+            summary: None,
+            label: None,
+        });
+        Arc::new(turn)
+    };
+    let turns = [
+        asked(
+            "t1",
+            "pour mes fiches, fais un plan",
+            serde_json::json!({ "task": "fiche", "text": "Fais un plan." }),
+        ),
+        asked(
+            "t2",
+            "retiens que j'aime le thé",
+            serde_json::json!({ "text": "L'utilisateur aime le thé." }),
+        ),
+    ];
+    let items = requests(&SessionId::new("s1"), &turns);
+    let kept: Vec<&str> = items.iter().map(|item| item.content.as_str()).collect();
+    assert_eq!(kept, ["retiens que j'aime le thé"]);
 }
 
 /// A `clear` that arrives while a `list` waits for a keep must wait for
