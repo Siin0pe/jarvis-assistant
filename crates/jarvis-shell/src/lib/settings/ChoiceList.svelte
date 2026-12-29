@@ -38,6 +38,12 @@
     onpick: (index: number) => void;
   } = $props();
 
+  // The field keeps the focus: the list brings its selected choice into view.
+  let list: HTMLUListElement | undefined = $state();
+  $effect(() => {
+    list?.children[selected]?.scrollIntoView({ block: "nearest" });
+  });
+
   function onkeydown(event: KeyboardEvent, index: number): void {
     if (event.key !== "Enter" && event.key !== " ") return;
     event.preventDefault();
@@ -46,7 +52,7 @@
 </script>
 
 <p id="{id}-title" class="title">{title}</p>
-<ul {id} role="listbox" aria-labelledby="{id}-title">
+<ul bind:this={list} {id} role="listbox" aria-labelledby="{id}-title">
   {#each choices as choice, index (choice.key)}
     <li
       id="{id}-{choice.key}"

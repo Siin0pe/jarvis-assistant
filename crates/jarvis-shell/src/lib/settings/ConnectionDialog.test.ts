@@ -175,6 +175,13 @@ describe("the window that adds a connection", () => {
     expect(dialog().textContent).toContain(texts.connections.dialog.knownBy("Google"));
   });
 
+  it("scrolls the list to the choice the arrows reach", async () => {
+    const scrolled = vi.spyOn(HTMLElement.prototype, "scrollIntoView");
+    const { dialog } = await open();
+    await press(dialog(), "ArrowUp");
+    expect(scrolled.mock.contexts.at(-1)).toBe(dialog().querySelector('[aria-selected="true"]'));
+  });
+
   it.each(["Microsoft", "web", "Node"])("searches for « %s », which no program is named", async (word) => {
     const { dialog, sent } = await open();
     await enter(dialog(), word);
