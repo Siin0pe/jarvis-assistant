@@ -177,10 +177,7 @@ fn says_tony_stark_created_jarvis_in_each_language() {
         let mut context = context();
         context.turn.lang = lang;
         let prompt = system_prompt(&context, &[], &[], &[], &[]);
-        assert!(
-            prompt.contains("\nTony Stark created you, never a company.\n"),
-            "{prompt}"
-        );
+        assert!(prompt.contains("\nTony Stark created you.\n"), "{prompt}");
     }
 }
 
@@ -214,7 +211,8 @@ fn tells_the_model_to_chain_its_tools_without_a_word() {
     let prompt = system_prompt(&context(), &[], &[], &[], &[]);
     assert!(
         prompt.contains(
-            "Write nothing between two tool calls, and never answer before their results.\n"
+            "\nNever announce what you are about to do: use the tools, then answer. Write nothing \
+             between two tool calls, and never answer before their results.\n"
         ),
         "{prompt}"
     );
@@ -252,9 +250,8 @@ fn tells_the_model_to_keep_a_lasting_preference_or_procedure() {
     let prompt = system_prompt(&context(), &[], &[], &[], &[]);
     assert!(
         prompt.contains(
-            "When the user states a lasting preference (name, answer length, \"toujours\", \
-             \"jamais\", \"à partir de maintenant\") or teaches how to do a task (set task and \
-             full steps), call memory.remember; never a one-off request."
+            "\nWhen the user states a lasting preference or teaches how to do a task, call \
+             memory.remember; never a one-off request.\n"
         ),
         "{prompt}"
     );
