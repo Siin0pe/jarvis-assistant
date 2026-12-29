@@ -105,6 +105,8 @@ pub(super) struct OpenRequest {
     /// Its turn called a tool as it was being stopped, or may have: the
     /// closed turn records no call (ADR-0165).
     pub(super) acted: bool,
+    /// What its turn reads of the card it closed (`card_left`).
+    pub(super) card: Option<String>,
 }
 
 impl Shared {

@@ -27,6 +27,7 @@ pub(crate) use budget::{
 };
 pub(crate) use messages::input_text;
 use messages::text_part;
+pub(crate) use past_turn::MAX_ARGUMENTS;
 pub(super) use past_turn::ran;
 pub(super) use request::{
     OpenedFiles, attached_request, is_attached_paths, opened_earlier_note, request_parts,

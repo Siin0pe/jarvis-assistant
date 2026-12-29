@@ -155,11 +155,17 @@ impl Shared {
     /// when it was: joined to the request it goes on with, unless it takes
     /// that request back. The previous turn has ended, and its tool calls are
     /// known ([`settle_calls`](Orchestrator::settle_calls)).
+    ///
+    /// The model reads `card`, what the card this request closed asked,
+    /// unless the request is joined: it then reads what the turn it replaces
+    /// read, as the words go on with that request. So does one that takes it
+    /// back and closed none.
     pub(super) fn begin_request(
         &mut self,
         mut input: UserInput,
         profile: ModelProfile,
         spoken: Option<SpokenAt>,
+        mut card: Option<String>,
     ) -> TurnContext {
         let mut rests = 0;
         let mut whole = None;
@@ -169,21 +175,26 @@ impl Shared {
             rests = open.rests.saturating_add(1);
             // The model needs the request taken back to read « non, plutôt
             // vingt ».
-            if !takes_back(text, *lang) {
+            if takes_back(text, *lang) {
+                card = card.or_else(|| open.card.clone());
+            } else {
                 *text = joined(turn.input.text(), text);
                 whole = Some(turn.id.clone());
+                card.clone_from(&open.card);
             }
         }
         if let Some(start) = whole {
             self.session.replace(start);
         }
         let said = matches!(input, UserInput::Voice { .. });
-        let context = self.begin(input, profile, spoken.map(|spoken| spoken.end_ms));
+        let mut context = self.begin(input, profile, spoken.map(|spoken| spoken.end_ms));
+        context.extra_context.extend(card.clone());
         self.open_request = said.then(|| OpenRequest {
             turn_id: context.turn.id.clone(),
             answered_at_ms: None,
             rests,
             acted: false,
+            card,
         });
         context
     }
@@ -229,6 +240,7 @@ impl Orchestrator {
             if running.installing() {
                 return Err(CommandError::UpdateInstalling);
             }
+            let card = self.closing_card();
             self.end_turn_in(&mut running).await;
             self.settle_calls(spoken.start_ms).await;
             let profile = self.profiles.active();
@@ -237,7 +249,7 @@ impl Orchestrator {
                 shared
                     .resumed(spoken.start_ms)
                     .is_some()
-                    .then(|| shared.begin_request(input, profile, Some(spoken)))
+                    .then(|| shared.begin_request(input, profile, Some(spoken), card))
             };
             if let Some(context) = context {
                 self.launch(&mut running, context).await;

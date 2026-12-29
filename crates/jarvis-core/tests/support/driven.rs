@@ -21,6 +21,8 @@ pub(crate) struct DrivenEngine {
     turn: Mutex<Option<mpsc::UnboundedSender<EngineEvent>>>,
     /// The requests of the last turn's history.
     history: Mutex<Vec<String>>,
+    /// The last turn's extra context.
+    extra_context: Mutex<Vec<String>>,
     /// What the next turn still sends once it is cancelled.
     last_words: Mutex<Option<EngineEvent>>,
     /// The turns never end once cancelled, against the contract.
@@ -37,6 +39,11 @@ impl DrivenEngine {
     /// The requests the last turn read as history.
     pub(crate) fn history(&self) -> Vec<String> {
         self.history.lock().clone()
+    }
+
+    /// What the core told the last turn beside its request.
+    pub(crate) fn extra_context(&self) -> Vec<String> {
+        self.extra_context.lock().clone()
     }
 
     /// The next turn sends `event` once cancelled, before it ends.
@@ -66,6 +73,7 @@ impl Engine for DrivenEngine {
         *self.history.lock() = (context.history.iter())
             .map(|turn| turn.input.text().to_owned())
             .collect();
+        self.extra_context.lock().clone_from(&context.extra_context);
         let last_words = self.last_words.lock().take();
         if self.deaf.load(Ordering::Relaxed) {
             return stream::pending().boxed();

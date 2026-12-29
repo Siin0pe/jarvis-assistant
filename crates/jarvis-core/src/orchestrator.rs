@@ -338,7 +338,9 @@ impl Orchestrator {
         if running.installing() {
             return Err(CommandError::UpdateInstalling);
         }
+        let mut card = None;
         if let Some(previous) = running.take_turn() {
+            card = self.closing_card();
             self.stop(previous).await;
         } else if matches!(*running, Slot::Installing(_)) {
             // The turn before a failed install may still be sounding.
@@ -347,7 +349,10 @@ impl Orchestrator {
         self.settle_calls(spoken.and_then(|spoken| spoken.start_ms))
             .await;
         let profile = self.profiles.active();
-        let mut context = self.shared.lock().begin_request(input, profile, spoken);
+        let mut context = self
+            .shared
+            .lock()
+            .begin_request(input, profile, spoken, card);
         // Read in the history this turn gets: a session closed meanwhile
         // leaves no answer to shorten.
         let answered = context

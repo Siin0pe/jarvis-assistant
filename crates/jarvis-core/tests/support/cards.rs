@@ -110,6 +110,8 @@ impl Cards for FakeCards {
         let mut open = self.open.lock();
         if open.as_ref() == Some(turn_id) {
             *open = None;
+            // As the gate, which drops the turn's cards.
+            self.pending.lock().clear();
         }
     }
 }

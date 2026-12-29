@@ -28,7 +28,7 @@ pub(super) const RAN: &str = "Done.";
 /// `{id: name}` pairs it gave, in bytes of JSON
 /// (`docs/rules/numbers.md`): those of a document written are read again at
 /// every later request.
-pub(super) const MAX_ARGUMENTS: usize = 1_000;
+pub(crate) const MAX_ARGUMENTS: usize = 1_000;
 
 /// Pushes `turn` into the conversation. A notice was said by Jarvis itself:
 /// it is an answer alone. The files attached to a request stay with it: the
