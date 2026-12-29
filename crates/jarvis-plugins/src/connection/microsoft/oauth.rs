@@ -14,9 +14,10 @@ use reqwest::{Client, Url};
 use super::client::MicrosoftClient;
 use super::failure::MicrosoftError;
 
-/// The rights asked: a refresh token, the account's address, and reading
-/// mails and writing drafts. None sends a mail.
-pub(super) const SCOPES: [&str; 3] = ["offline_access", "User.Read", "Mail.ReadWrite"];
+/// The rights asked: a refresh token, the account's address, reading mails and
+/// writing drafts, and sending a mail. A sign-in kept without one of them must
+/// not be used (`tokens`).
+pub(super) const SCOPES: [&str; 4] = ["offline_access", "User.Read", "Mail.ReadWrite", "Mail.Send"];
 
 /// What the token endpoint gave. No `Debug`: it holds tokens.
 pub(super) struct Tokens {

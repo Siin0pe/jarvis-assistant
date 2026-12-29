@@ -46,6 +46,8 @@ enum Fault {
     ForgesState,
     /// A refresh waits for a permit of `gate`.
     HoldsRefresh,
+    /// A sending is answered this error.
+    FailsSending(&'static str),
 }
 
 #[derive(Default)]
@@ -213,6 +215,10 @@ fn answer(url: &Url, seen: &Seen, state: &mut State) -> (&'static str, String, S
             state.fault = Fault::None;
             ("401 Unauthorized", String::new(), String::new())
         }
+        "/v1.0/me/sendMail" => match state.fault {
+            Fault::FailsSending(status) => (status, String::new(), String::new()),
+            _ => ("202 Accepted", String::new(), String::new()),
+        },
         "/v1.0/me" => ok(json!({ "userPrincipalName": "me@example.com" })),
         // Its body is lost: the status alone says the draft is saved.
         "/v1.0/me/messages" if seen.line.starts_with("POST") => {
@@ -300,7 +306,7 @@ async fn signs_in_with_pkce_and_keeps_the_refresh_token_alone() {
         "{page}"
     );
     assert!(page.contains("Mail.ReadWrite"), "{page}");
-    assert!(!page.contains("Mail.Send"), "{page}");
+    assert!(page.contains("Mail.Send"), "{page}");
     assert!(!page.contains("resource="), "{page}");
     let exchange = &fake.requests("POST /token")[0];
     assert!(
@@ -438,6 +444,77 @@ async fn finds_reads_and_drafts_mails() {
         json!([{ "emailAddress": { "address": "alex@example.com" } }])
     );
     session.stop().await;
+}
+
+#[tokio::test]
+async fn sends_a_mail_and_never_says_a_possible_one_was_not_sent() {
+    let fake = Fake::start().await;
+    let vault = signed_in(&fake).await;
+    let connector = fake.connector(&vault, Arc::new(IdleBrowser));
+    let session = connector.connect(&mailbox()).await.unwrap();
+    let mail = json!({ "to": ["alex@example.com"], "subject": "Hello", "body": "Hi" });
+    let send = || call(session.as_ref(), outlook::SEND_MESSAGE, mail.clone());
+
+    let sent = send().await;
+    assert_eq!(sent.outcome, ToolOutcome::Done, "{sent:?}");
+    let posted: Value =
+        serde_json::from_str(&fake.requests("POST /v1.0/me/sendMail ")[0].body).unwrap();
+    assert_eq!(posted["message"]["subject"], "Hello");
+    assert_eq!(
+        posted["message"]["toRecipients"],
+        json!([{ "emailAddress": { "address": "alex@example.com" } }])
+    );
+
+    fake.state.lock().fault = Fault::FailsSending("403 Forbidden");
+    let refused = send().await;
+    assert_eq!(refused.outcome, ToolOutcome::Failed);
+    assert!(text(&refused).contains("was not sent"), "{refused:?}");
+
+    fake.state.lock().fault = Fault::FailsSending("503 Service Unavailable");
+    let unconfirmed = send().await;
+    assert_eq!(unconfirmed.outcome, ToolOutcome::Failed);
+    assert!(
+        text(&unconfirmed).contains("may have been sent"),
+        "{unconfirmed:?}"
+    );
+
+    let before = fake.requests("POST /v1.0/me/sendMail ").len();
+    let nobody = call(
+        session.as_ref(),
+        outlook::SEND_MESSAGE,
+        json!({ "subject": "Hello", "body": "Hi" }),
+    )
+    .await;
+    assert_eq!(nobody.outcome, ToolOutcome::Failed, "{nobody:?}");
+    assert_eq!(fake.requests("POST /v1.0/me/sendMail ").len(), before);
+    session.stop().await;
+}
+
+#[tokio::test]
+async fn a_sign_in_from_before_sending_signs_in_once_more() {
+    let fake = Fake::start().await;
+    let vault = signed_in(&fake).await;
+    // The header an earlier version wrote, without the right to send.
+    vault.0.lock().insert(
+        (mailbox().id().clone(), ConnectionSecret::OAuth),
+        r#"{"generation":0,"parts":1}"#.to_owned(),
+    );
+    let connector = fake.connector(&vault, Arc::new(FollowingBrowser::default()));
+    assert_eq!(
+        connector.connect(&mailbox()).await.err(),
+        Some(ConnectError::AuthorizationRequired)
+    );
+    assert_eq!(
+        fake.requests("POST /token").len(),
+        1,
+        "no refresh was tried"
+    );
+
+    connector.authorize(&mailbox(), Lang::Fr).await.unwrap();
+    for _ in 0..2 {
+        let connector = fake.connector(&vault, Arc::new(IdleBrowser));
+        connector.connect(&mailbox()).await.unwrap().stop().await;
+    }
 }
 
 #[tokio::test]

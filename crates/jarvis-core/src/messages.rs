@@ -323,6 +323,8 @@ messages! {
     gmail_create_draft_done() => "gmail-create-draft-done";
     outlook_create_draft_step() => "outlook-create-draft-step";
     outlook_create_draft_done() => "outlook-create-draft-done";
+    outlook_send_message_step() => "outlook-send-message-step";
+    outlook_send_message_done() => "outlook-send-message-done";
     gmail_update_draft_step() => "gmail-update-draft-step";
     gmail_update_draft_done() => "gmail-update-draft-done";
     gmail_send_message_step() => "gmail-send-message-step";

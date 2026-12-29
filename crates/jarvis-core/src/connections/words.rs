@@ -277,11 +277,18 @@ const SLIDES: [Change; 2] = [
 const OUTLOOK_LOOKUPS: [&str; 2] = [outlook::SEARCH_MESSAGES, outlook::GET_MESSAGE];
 
 /// Outlook's changes.
-const OUTLOOK: [Change; 1] = [Change {
-    tool: outlook::CREATE_DRAFT,
-    step: messages::outlook_create_draft_step,
-    done: messages::outlook_create_draft_done,
-}];
+const OUTLOOK: [Change; 2] = [
+    Change {
+        tool: outlook::CREATE_DRAFT,
+        step: messages::outlook_create_draft_step,
+        done: messages::outlook_create_draft_done,
+    },
+    Change {
+        tool: outlook::SEND_MESSAGE,
+        step: messages::outlook_send_message_step,
+        done: messages::outlook_send_message_done,
+    },
+];
 
 /// What the user reads of a connection's tool.
 #[derive(Debug, Default, PartialEq, Eq)]

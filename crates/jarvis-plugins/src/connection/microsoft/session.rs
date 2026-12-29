@@ -2,6 +2,7 @@
 //! no MCP server behind it (ADR-0189).
 
 use async_trait::async_trait;
+use jarvis_protocol::connection::outlook::SEND_MESSAGE;
 use jarvis_protocol::{
     AccountAddress, Lang, McpSession, ProcessExit, ToolCall, ToolContent, ToolOutcome, ToolResult,
     ToolSpec, TurnId,
@@ -49,10 +50,18 @@ impl McpSession for OutlookSession {
         call: &ToolCall,
         cancel: CancellationToken,
     ) -> ToolResult {
+        // A sending cut short may already have left.
+        let cut = |why: &str| {
+            if call.tool == SEND_MESSAGE {
+                format!("{why} {}", tools::MAYBE_SENT)
+            } else {
+                why.to_owned()
+            }
+        };
         let done = tokio::select! {
             biased;
-            () = cancel.cancelled() => Err("the call was cancelled".to_owned()),
-            () = self.stop.cancelled() => Err("Outlook is disconnected.".to_owned()),
+            () = cancel.cancelled() => Err(cut("The call was cancelled.")),
+            () = self.stop.cancelled() => Err(cut("Outlook is disconnected.")),
             done = tools::run(&self.graph, &self.aliases, &call.tool, &call.arguments) => done,
         };
         let (text, outcome) = match done {
