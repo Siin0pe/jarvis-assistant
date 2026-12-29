@@ -1,6 +1,6 @@
 # ADR-0171: Remove keyword guesses for figures and hidden opening sentences
 
-- Status: Proposed
+- Status: Proposed; completed by [ADR-0193](ADR-0193-remove-follow-up-cues-and-relink-verbs.md)
 - Date: 2026-12-28
 - Ticket: JAR-717
 - Supersedes: [ADR-0153](ADR-0153-narrated-steps-and-disproved-refusals.md)

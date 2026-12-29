@@ -9,8 +9,7 @@
 //! the conversation however long it lasts; after three requests in a row
 //! without the wake word, the answer takes Jarvis back to rest; five
 //! minutes without an exchange close the conversation (ADR-0083); a reply
-//! with no cue in a follow-up window starts its turn, a flow of speech
-//! none; a last request that starts nothing takes Jarvis back to rest.
+//! in a follow-up window starts its turn, a flow of speech none; a last request that starts nothing takes Jarvis back to rest.
 
 #![expect(
     clippy::unwrap_used,
@@ -413,7 +412,7 @@ async fn a_wake_lets_jarvis_hear_three_requests_without_it_again() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn a_reply_with_no_cue_in_the_follow_up_window_starts_its_turn() {
+async fn a_reply_in_the_follow_up_window_starts_its_turn() {
     let (mut s, _listener) = woken_for(&[
         "Demain à Lyon, il fera 12 degrés avec de la pluie.",
         "Canberra.",

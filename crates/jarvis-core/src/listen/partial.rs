@@ -38,6 +38,6 @@ impl ListenController {
             || timers
                 .utterance
                 .is_some_and(|utterance| utterance.cut_jarvis);
-        opened && FollowUp::read(text, None) != FollowUp::Empty
+        opened && FollowUp::read(text) != FollowUp::Empty
     }
 }

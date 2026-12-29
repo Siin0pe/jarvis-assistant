@@ -28,8 +28,8 @@ mod timers;
 mod transition;
 mod utterance;
 
-pub use follow_up::{Cue, FollowUp, Said};
-pub(crate) use follow_up::{Exchange, FLOW_CHARS, Heard, REPLY_WORDS};
+pub(crate) use follow_up::{Exchange, FLOW_CHARS, Heard};
+pub use follow_up::{FollowUp, Said};
 use journal::{Marks, OnSpeech, OnTranscript};
 use schedule::{Deadline, Key, Opener, Timers, Utterance};
 pub use timeouts::{ListenTimeouts, SESSION_END};
@@ -336,8 +336,8 @@ impl ListenController {
                 timers.heard_since_wake = timers.heard_since_wake.saturating_add(1);
                 // A command over a card leaves its window for the answer:
                 // « merci » is none.
-                let to_a_card = timers.opened_by == Opener::Question
-                    && said.follow_up == FollowUp::Answers(Cue::Command);
+                let to_a_card =
+                    timers.opened_by == Opener::Question && said.follow_up == FollowUp::Command;
                 if !timers.follows_up() && timers.key == Key::Up && !to_a_card {
                     timers.window = None;
                     decision = OnTranscript::HeardLast;

@@ -17,7 +17,7 @@ use crate::support::time;
 use std::sync::Arc;
 use std::time::Duration;
 
-use jarvis_core::{Cue, EventBus, FollowUp, ListenController, ListenTimeouts, WakeSource};
+use jarvis_core::{EventBus, FollowUp, ListenController, ListenTimeouts, WakeSource};
 use jarvis_protocol::mock::MockVoiceLink;
 use jarvis_protocol::{Event, EventEnvelope, ListenState, TurnId};
 use said::said;
@@ -118,22 +118,14 @@ async fn the_end_of_a_window_takes_jarvis_back_to_rest_not_to_a_pause() {
     assert!(s.listen.hears_requests());
     after(2).await;
     rested(&mut s);
-    assert!(
-        !s.listen
-            .hears_final(said(FollowUp::Answers(Cue::Short)))
-            .await
-    );
+    assert!(!s.listen.hears_final(said(FollowUp::Reply)).await);
 }
 
 #[tokio::test(start_paused = true)]
 async fn the_end_of_a_follow_up_window_takes_jarvis_back_to_rest() {
     let mut s = setup();
     woken_by_the_shortcut(&mut s).await;
-    assert!(
-        s.listen
-            .hears_final(said(FollowUp::Answers(Cue::Short)))
-            .await
-    );
+    assert!(s.listen.hears_final(said(FollowUp::Reply)).await);
     let turn = TurnId::new("t1");
     s.listen.on_turn_started(turn.clone()).await;
     s.listen.on_turn_ended(&turn).await;
@@ -150,9 +142,7 @@ async fn after_three_requests_without_the_name_the_answer_takes_jarvis_back_to_r
     // The request said after the wake, then three without « Jarvis ».
     for heard in 1..=4 {
         assert!(
-            s.listen
-                .hears_final(said(FollowUp::Answers(Cue::Short)))
-                .await,
+            s.listen.hears_final(said(FollowUp::Reply)).await,
             "request {heard}"
         );
         let turn = TurnId::new(format!("t{heard}"));
@@ -171,11 +161,7 @@ async fn the_third_request_without_the_name_rests_once_its_answer_is_spoken() {
     let mut s = setup();
     woken_by_the_shortcut(&mut s).await;
     for i in 1..=4 {
-        assert!(
-            s.listen
-                .hears_final(said(FollowUp::Answers(Cue::Short)))
-                .await
-        );
+        assert!(s.listen.hears_final(said(FollowUp::Reply)).await);
         let turn = TurnId::new(format!("t{i}"));
         s.listen.on_turn_started(turn.clone()).await;
         s.listen.on_tts_started().await;
@@ -272,11 +258,7 @@ async fn thanks_takes_jarvis_back_to_rest_and_keeps_the_conversation() {
     s.listen.close_window().await;
     rested(&mut s);
     assert!(!s.listen.hears_requests());
-    assert!(
-        !s.listen
-            .hears_final(said(FollowUp::Answers(Cue::Short)))
-            .await
-    );
+    assert!(!s.listen.hears_final(said(FollowUp::Reply)).await);
     assert!(!s.listen.take_session_due());
 }
 

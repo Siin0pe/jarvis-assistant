@@ -26,7 +26,7 @@ use super::said::Speech;
 use super::spoken::SpokenAt;
 use super::voice_replies::is_test_speech;
 use crate::DirectCommand;
-use crate::listen::{Cue, Exchange, FollowUp, Heard, Said};
+use crate::listen::{FollowUp, Heard, Said};
 
 impl Orchestrator {
     /// Starts listening to the voice's events, and to the end of a
@@ -187,7 +187,9 @@ impl Orchestrator {
         }
         let said = self.said(text).await;
         // A flow of speech or a sound is left to the window's own rules.
-        if matches!(said.follow_up, FollowUp::Answers(_)) && self.goes_on(spoken.start_ms) {
+        if matches!(said.follow_up, FollowUp::Command | FollowUp::Reply)
+            && self.goes_on(spoken.start_ms)
+        {
             self.listen.hears_rest(said).await
         } else if self.listen.hears_final(said).await {
             Heard::Request
@@ -268,21 +270,16 @@ impl Orchestrator {
 
     /// What `text` is if a window an answer opened hears it: a direct
     /// command always answers (« merci », « stop », « oui »), and so does
-    /// what answers the open card only (« d'accord », « annule »); anything else
-    /// is read against the conversation's last exchange.
+    /// what answers the open card only (« d'accord », « annule »); anything
+    /// else is read by [`Said::read`].
     async fn said(&self, text: &str) -> Said {
         if DirectCommand::recognize(text).is_some()
             || self.agreement(text).await.is_some()
             || self.refusal(text).await.is_some()
         {
-            return Said::as_read(text, FollowUp::Answers(Cue::Command));
+            return Said::as_read(text, FollowUp::Command);
         }
-        let last = self.shared.lock().session.last_answer();
-        let exchange = last.as_deref().map(|turn| Exchange {
-            request: turn.input.text(),
-            answer: &turn.output,
-        });
-        Said::read(text, exchange)
+        Said::read(text)
     }
 
     /// Whether `text`, heard awake outside a listening window, is
