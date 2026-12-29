@@ -815,6 +815,8 @@ export default [
     ["_servers", "plusieurs serveurs au choix", "JAR-582"],
     ["_none", "le service introuvable", "JAR-582"],
     ["_unreachable", "le service injoignable", "JAR-582"],
+    ["_program", "le formulaire d'un programme installé", "JAR-766"],
+    ["_program_missing", "le programme introuvable", "JAR-766"],
   ].flatMap(([screen, what, ticket]) =>
     ["", "_light"].map((theme) => ({
       name: `settings-connection${screen}${theme}`.replaceAll("_", "-"),

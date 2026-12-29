@@ -7,7 +7,10 @@
   // that « Essayer » sends. Nothing is recorded before « Se
   // connecter » (`connection.add`, then `connection.connect`). After a failure
   // « Réessayer » only connects; after a refused command it repeats that one.
-  // « Annuler » and « Rouvrir la page » sign out first. Each step is a
+  // « Annuler » and « Rouvrir la page » sign out first. A program installed on
+  // the computer has its own form (`connection.add_local`, ADR-0181); after its
+  // failure, « Changer le programme » removes it and shows the form again.
+  // Each step is a
   // component of `connect/`. Mounted while open: it opens modal,
   // and gives the focus back when it goes.
   import { tick, untrack } from "svelte";
@@ -28,6 +31,8 @@
   import ChooseStep from "./connect/ChooseStep.svelte";
   import FailureStep from "./connect/FailureStep.svelte";
   import FoundStep from "./connect/FoundStep.svelte";
+  import { emptyDraft, readDraft, type LocalProblem } from "./connect/local";
+  import LocalStep from "./connect/LocalStep.svelte";
   import { isOfficial, letterOf, signInName } from "./connect/server";
   import ReadyStep from "./connect/ReadyStep.svelte";
   import RightsStep from "./connect/RightsStep.svelte";
@@ -40,9 +45,12 @@
   import type { View } from "./connect/view";
   import {
     addedAt,
+    adviceText,
     connectionText,
     entryAt,
+    failureText,
     following,
+    type Following,
     isConnected,
     looksLikeAddress,
     refusalOf,
@@ -89,6 +97,11 @@
   /** The connection's state when its connect was asked. */
   let before = $state.raw<ConnectionState | null>(null);
   let reopening = $state(false);
+  /** The form of a local program, kept while the window is open. */
+  let draft = $state(emptyDraft());
+  let localProblem = $state.raw<LocalProblem | null>(null);
+  /** The failure kept on screen while its program is removed. */
+  let held = $state.raw<Following | null>(null);
   let box: HTMLDialogElement | undefined = $state();
   const id = $props.id();
 
@@ -102,7 +115,8 @@
     const { connection, state } = view.info;
     return states[connection.id] ?? connections.find((info) => info.connection.id === connection.id)?.state ?? state;
   });
-  const shown = $derived(followed === null ? null : following(followed, before, reopening));
+  // The removal publishes « disconnected » before it answers, which reads as a wait.
+  const shown = $derived(held ?? (followed === null ? null : following(followed, before, reopening)));
   const step = $derived(
     view.kind === "rights" ? 1 : view.kind === "unsupported" ? 2 : shown === null ? 0 : shown.kind === "connected" ? 3 : 2,
   );
@@ -131,7 +145,7 @@
   /** Escape: as « Annuler » while the connection is under way, else it closes, but not while adding. */
   function oncancel(event: Event): void {
     event.preventDefault();
-    if (view.kind === "rights" && working) return;
+    if ((view.kind === "rights" || view.kind === "local") && working) return;
     if (shown?.kind === "waiting" && refusal === null) void cancel();
     else onclose();
   }
@@ -255,6 +269,48 @@
     } else problem = refusalOf(outcome);
   }
 
+  function local(): void {
+    lookup.abandon();
+    localProblem = null;
+    view = { kind: "local" };
+  }
+
+  async function addLocal(): Promise<void> {
+    if (working) return;
+    const read = readDraft(draft);
+    if ("problem" in read) {
+      localProblem = { kind: read.problem };
+      return;
+    }
+    working = true;
+    localProblem = null;
+    const outcome = await ask(read.command);
+    working = false;
+    const recorded = outcome?.status === "connection" ? outcome.connection : null;
+    if (recorded !== null) onadded(recorded);
+    if (gone) return;
+    if (recorded !== null) {
+      view = { kind: "follow", service: null, info: recorded };
+      connecting = connect(recorded.connection.id);
+    } else if (outcome?.status === "rejected" && outcome.error.code === "connection_exists") {
+      localProblem = { kind: "exists", connectionId: outcome.error.connectionId };
+    } else localProblem = { kind: "refused", outcome };
+  }
+
+  /** Removes the program that failed, then shows its form as typed. */
+  async function change(connectionId: ConnectionId): Promise<void> {
+    if (working) return;
+    working = true;
+    held = shown;
+    await connecting;
+    const removed = await told({ type: "connection.remove", connectionId }, () => void change(connectionId));
+    held = null;
+    working = false;
+    if (!removed) return;
+    refusal = null;
+    local();
+  }
+
   function publisherOf(server: FoundServer): string | null {
     return connectionText(server.publisher);
   }
@@ -274,6 +330,8 @@
   }
 
   function retry(connectionId: ConnectionId): void {
+    // Nothing to connect while the program is being removed.
+    if (held !== null) return;
     cancelled = false;
     connecting = connect(connectionId);
   }
@@ -351,7 +409,7 @@
       <ServiceHeader
         service={catalogued}
         name={connection.name}
-        letter={service.kind === "found" ? letterOf(connection.name) : undefined}
+        letter={service === null || service.kind === "found" ? letterOf(connection.name) : undefined}
       />
       {#if refusal !== null}
         <FailureStep
@@ -364,16 +422,18 @@
         <ReadyStep service={catalogued} name={connection.name} ontry={tryIt} onfinish={onclose} />
       {:else if shown.kind === "failed"}
         {@const unsupported = shown.failure === "authorization_unsupported"}
+        {@const program = connection.kind === "local"}
         <FailureStep
-          title={heading(texts.connections.failures[shown.failure])}
-          advice={texts.connections.advice[shown.failure]}
+          title={heading(failureText(shown.failure, program))}
+          advice={adviceText(shown.failure, program)}
           onretry={unsupported ? null : () => retry(connection.id)}
-          onanother={unsupported ? home : null}
+          onanother={program ? () => void change(connection.id) : unsupported ? home : null}
+          anotherLabel={program ? texts.connections.local.change : undefined}
           {onclose}
         />
       {:else}
         <WaitingStep
-          who={signInName(service, connection.name)}
+          who={service === null ? connection.name : signInName(service, connection.name)}
           signingIn={shown.signingIn}
           {working}
           {reducedMotion}
@@ -381,6 +441,16 @@
           oncancel={() => void cancel()}
         />
       {/if}
+    {:else if view.kind === "local"}
+      <LocalStep
+        bind:draft
+        {working}
+        problem={localProblem}
+        {reducedMotion}
+        onadd={() => void addLocal()}
+        onshow={show}
+        onback={home}
+      />
     {:else}
       <ChooseStep
         bind:value={address}
@@ -395,7 +465,10 @@
         children={view.kind === "choose" ? undefined : came}
       />
       {#if view.kind === "choose"}
-        <Actions><Button onclick={onclose}>{dialog.close}</Button></Actions>
+        <Actions>
+          <Button onclick={local}>{texts.connections.local.open}</Button>
+          <Button onclick={onclose}>{dialog.close}</Button>
+        </Actions>
       {/if}
     {/if}
   </div>

@@ -18,7 +18,7 @@ import { texts } from "../texts";
 import { level } from "./tools";
 
 /** What the page says of a connection's state, and whether it is a problem. */
-export function connectionLine(state: ConnectionState): { text: string; problem: boolean } {
+export function connectionLine(state: ConnectionState, local = false): { text: string; problem: boolean } {
   switch (state.status) {
     case "disconnected":
       return { text: texts.connections.disconnected, problem: false };
@@ -29,8 +29,20 @@ export function connectionLine(state: ConnectionState): { text: string; problem:
     case "connected":
       return { text: texts.connections.connected, problem: false };
     case "failed":
-      return { text: texts.connections.failures[state.failure], problem: true };
+      return { text: failureText(state.failure, local), problem: true };
   }
+}
+
+/** What failed: a local program is no service online. */
+export function failureText(failure: ConnectionFailure, local: boolean): string {
+  const own: Partial<Record<ConnectionFailure, string>> = local ? texts.connections.local.failures : {};
+  return own[failure] ?? texts.connections.failures[failure];
+}
+
+/** What to do about it, after a connection that could not be made. */
+export function adviceText(failure: ConnectionFailure, local: boolean): string {
+  const own: Partial<Record<ConnectionFailure, string>> = local ? texts.connections.local.advice : {};
+  return own[failure] ?? texts.connections.advice[failure];
 }
 
 /** Whether the connection's tools are the model's. */
@@ -121,6 +133,8 @@ export function connectionRefusal(error: CommandError): string {
       return texts.connections.refused.unavailable;
     case "connection_exists":
       return texts.connections.dialog.exists;
+    case "connection_not_confirmed":
+      return texts.connections.local.notConfirmed;
     case "connection_failed":
       return texts.connections.failures[error.failure];
     default:

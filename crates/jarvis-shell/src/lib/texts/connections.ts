@@ -7,6 +7,7 @@ import type { ConnectionChange } from "../protocol/ConnectionChange";
 import type { ConnectionFailure } from "../protocol/ConnectionFailure";
 import type { ConnectionReading } from "../protocol/ConnectionReading";
 import type { ServerOrigin } from "../protocol/ServerOrigin";
+import type { FieldProblem } from "../settings/connect/local";
 
 export const connectionTexts = {
   connections: {
@@ -32,6 +33,7 @@ export const connectionTexts = {
       get timed_out() { return msg("functions-connections-failures-timed_out"); },
       get lost() { return msg("functions-connections-failures-lost"); },
       get command_not_found() { return msg("functions-connections-failures-command_not_found"); },
+      get argument_refused() { return msg("functions-connections-failures-argument_refused"); },
     } satisfies Record<ConnectionFailure, string>,
     publisher: (name: string) => msg("functions-connections-publisher", { name }),
     get address() { return msg("functions-connections-address"); },
@@ -139,6 +141,46 @@ export const connectionTexts = {
       get rightsLater() { return msg("functions-connections-dialog-rightsLater"); },
       get finish() { return msg("functions-connections-dialog-finish"); },
     },
+    /** A program installed on the computer, and its form. */
+    local: {
+      get open() { return msg("functions-connections-local-open"); },
+      get program() { return msg("functions-connections-local-program"); },
+      get programHelp() { return msg("functions-connections-local-programHelp"); },
+      get args() { return msg("functions-connections-local-args"); },
+      get argsHelp() { return msg("functions-connections-local-argsHelp"); },
+      get variables() { return msg("functions-connections-local-variables"); },
+      get variablesHelp() { return msg("functions-connections-local-variablesHelp"); },
+      variableName: (n: number) => msg("functions-connections-local-variableName", { number: n }),
+      variableValue: (n: number) => msg("functions-connections-local-variableValue", { number: n }),
+      removeVariable: (n: number) => msg("functions-connections-local-removeVariable", { number: n }),
+      get addVariable() { return msg("functions-connections-local-addVariable"); },
+      get add() { return msg("functions-connections-local-add"); },
+      get confirming() { return msg("functions-connections-local-confirming"); },
+      get notConfirmed() { return msg("functions-connections-local-notConfirmed"); },
+      get exists() { return msg("functions-connections-local-exists"); },
+      get unreadable() { return msg("functions-connections-local-unreadable"); },
+      get change() { return msg("functions-connections-local-change"); },
+      problems: {
+        get bad_env_name() { return msg("functions-connections-local-problems-bad_env_name"); },
+        get duplicate_env() { return msg("functions-connections-local-problems-duplicate_env"); },
+        get env_value_too_long() { return msg("functions-connections-local-problems-env_value_too_long"); },
+        get too_many_env() { return msg("functions-connections-local-problems-too_many_env"); },
+        get program_too_long() { return msg("functions-connections-local-problems-program_too_long"); },
+      } satisfies Record<FieldProblem, string>,
+      /** Where a failure reads otherwise than for a service online. */
+      failures: {
+        get unreachable() { return msg("functions-connections-local-failures-unreachable"); },
+        get not_mcp() { return msg("functions-connections-local-failures-not_mcp"); },
+        get vault_unavailable() { return msg("functions-connections-local-failures-vault_unavailable"); },
+        get tool_taken() { return msg("functions-connections-local-failures-tool_taken"); },
+        get timed_out() { return msg("functions-connections-local-failures-timed_out"); },
+      } satisfies Partial<Record<ConnectionFailure, string>>,
+      advice: {
+        get unreachable() { return msg("functions-connections-local-advice-unreachable"); },
+        get not_mcp() { return msg("functions-connections-local-advice-not_mcp"); },
+        get timed_out() { return msg("functions-connections-local-advice-timed_out"); },
+      } satisfies Partial<Record<ConnectionFailure, string>>,
+    },
     /** What to do when a server's address could not be read: nothing is added yet. */
     adviceBeforeAdding: {
       get unreachable() { return msg("functions-connections-adviceBeforeAdding-unreachable"); },
@@ -153,6 +195,7 @@ export const connectionTexts = {
       get timed_out() { return msg("functions-connections-adviceBeforeAdding-timed_out"); },
       get lost() { return msg("functions-connections-adviceBeforeAdding-lost"); },
       get command_not_found() { return msg("functions-connections-adviceBeforeAdding-command_not_found"); },
+      get argument_refused() { return msg("functions-connections-adviceBeforeAdding-argument_refused"); },
     } satisfies Record<ConnectionFailure, string>,
     /** What to do after a connection that could not be made. */
     advice: {
@@ -168,6 +211,7 @@ export const connectionTexts = {
       get timed_out() { return msg("functions-connections-advice-timed_out"); },
       get lost() { return msg("functions-connections-advice-lost"); },
       get command_not_found() { return msg("functions-connections-advice-command_not_found"); },
+      get argument_refused() { return msg("functions-connections-advice-argument_refused"); },
     } satisfies Record<ConnectionFailure, string>,
     /** What a known server reads, after « Lit ». */
     reading: {

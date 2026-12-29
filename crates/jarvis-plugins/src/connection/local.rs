@@ -156,7 +156,7 @@ fn start_failure(path: &Path, err: &io::Error) -> ConnectError {
         .to_ascii_lowercase();
     if matches!(extension.as_str(), "cmd" | "bat") && err.kind() == io::ErrorKind::InvalidInput {
         return failed(
-            ConnectionFailure::Unreachable,
+            ConnectionFailure::ArgumentRefused,
             &format!("Windows refuses an argument for a .{extension} script"),
         );
     }
@@ -460,9 +460,11 @@ mod tests {
     #[test]
     fn an_argument_that_windows_refuses_for_a_cmd_script_says_so() {
         let err = io::Error::from(io::ErrorKind::InvalidInput);
-        let ConnectError::Failed { detail, .. } = start_failure(Path::new("npx.cmd"), &err) else {
+        let ConnectError::Failed { failure, detail } = start_failure(Path::new("npx.cmd"), &err)
+        else {
             panic!("not a failure");
         };
+        assert_eq!(failure, ConnectionFailure::ArgumentRefused);
         assert!(detail.contains(".cmd"), "{detail}");
     }
 
