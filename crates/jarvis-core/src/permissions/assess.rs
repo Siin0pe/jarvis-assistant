@@ -91,9 +91,9 @@ const OPEN_FOLDER_TOOL: &str = "system.open_folder";
 /// so an approximate match never redirects a write, move, rename or deletion.
 fn path_lookup(call: &ToolCall, policy: &ToolRules) -> PathLookup {
     match policy.effect {
-        ToolEffect::Reads { .. }
-        | ToolEffect::ReadsShallow { .. }
-        | ToolEffect::ChangesNothing => PathLookup::SpokenFolders,
+        ToolEffect::Reads { .. } | ToolEffect::ReadsShallow { .. } | ToolEffect::ChangesNothing => {
+            PathLookup::SpokenFolders
+        }
         ToolEffect::Changes { .. }
             if call.plugin_id.as_str() == SYSTEM_PLUGIN && call.tool == OPEN_FOLDER_TOOL =>
         {
