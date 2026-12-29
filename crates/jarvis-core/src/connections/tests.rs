@@ -452,7 +452,7 @@ async fn the_hosts_commands_are_answered_and_others_given_back() {
         .unwrap();
     assert!(matches!(
         catalogue,
-        CommandOutcome::ConnectionCatalogue { entries } if entries.len() == 6
+        CommandOutcome::ConnectionCatalogue { entries } if entries.len() == 7
     ));
     let inspected = setup
         .host
