@@ -83,7 +83,13 @@ async fn a_stop_heard_while_jarvis_thinks_ends_the_turn_before_its_transcript() 
 
 #[tokio::test]
 async fn the_transcript_of_a_stop_heard_stays_a_request_with_its_whole_text() {
-    for words in ["Arrête le minuteur.", "Stop le minuteur."] {
+    // The last is no word that takes a request back: only the cut as by hand
+    // keeps it from being joined to the stopped one.
+    for words in [
+        "Arrête le minuteur.",
+        "Stop le minuteur.",
+        "Silence, donne l'heure.",
+    ] {
         let mut s = listening(vec![thinking(), says(&["Arrêté."])]).await;
         s.voice.emit(said("Résume le mail.", Lang::Fr));
         let (turn, _) = started(&mut s).await;
