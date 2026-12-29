@@ -552,7 +552,7 @@ impl Setup {
             Event::ToolCall {
                 call: ToolCall {
                     id: call_id.clone(),
-                    plugin_id: calendar_connection().id.owner(),
+                    plugin_id: calendar_connection().id().owner(),
                     tool: "create_event".to_owned(),
                     arguments: json!({}),
                     decision: None,

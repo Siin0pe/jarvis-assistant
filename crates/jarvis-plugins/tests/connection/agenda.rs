@@ -69,7 +69,7 @@ async fn agenda_session(
 fn approved_call(conn: &jarvis_protocol::Connection, request: &NextEventRequest) -> ToolCall {
     ToolCall {
         id: ToolCallId::new("upcoming-1"),
-        plugin_id: conn.id.owner(),
+        plugin_id: conn.id().owner(),
         tool: request.tool.to_owned(),
         arguments: request.arguments.clone(),
         decision: None,
