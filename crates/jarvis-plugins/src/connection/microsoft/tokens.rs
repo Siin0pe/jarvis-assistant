@@ -55,8 +55,11 @@ pub(super) fn save(
     id: &ConnectionId,
     token: &str,
 ) -> Result<(), StoreError> {
-    // A header that cannot be read is replaced.
-    let previous = header(vault, id).ok().flatten();
+    // A header that does not parse is replaced. A store that cannot be read is
+    // not: the generation in use would be unknown, and could be erased.
+    let previous = vault
+        .load(id, &ConnectionSecret::OAuth)?
+        .and_then(|text| serde_json::from_str::<Header>(&text).ok());
     let generation = previous.map_or(0, |previous| u8::from(previous.generation == 0));
     clear_generation(vault, id, generation)?;
     let mut parts = 0;
@@ -131,6 +134,7 @@ fn pieces(token: &str) -> impl Iterator<Item = &str> {
 #[cfg(test)]
 mod tests {
     use std::collections::HashMap;
+    use std::sync::atomic::{AtomicBool, Ordering};
 
     use parking_lot::Mutex;
 
@@ -138,7 +142,7 @@ mod tests {
 
     /// A store that refuses a value longer than Windows keeps.
     #[derive(Default)]
-    struct Vault(Mutex<HashMap<ConnectionSecret, String>>);
+    struct Vault(Mutex<HashMap<ConnectionSecret, String>>, AtomicBool);
 
     impl ConnectionVault for Vault {
         fn load(
@@ -146,6 +150,9 @@ mod tests {
             _id: &ConnectionId,
             secret: &ConnectionSecret,
         ) -> Result<Option<String>, StoreError> {
+            if self.1.load(Ordering::Relaxed) && *secret == ConnectionSecret::OAuth {
+                return Err(StoreError::Read("locked".to_owned()));
+            }
             Ok(self.0.lock().get(secret).cloned())
         }
 
@@ -216,6 +223,17 @@ mod tests {
         assert!(!error.to_string().contains("secret-token"), "{error}");
         save(&vault, &id, "new").unwrap();
         assert_eq!(load(&vault, &id).unwrap().as_deref(), Some("new"));
+    }
+
+    #[test]
+    fn a_store_that_cannot_be_read_is_not_written_over() {
+        let vault = Vault::default();
+        let id = ConnectionId::new("c1");
+        save(&vault, &id, "kept").unwrap();
+        vault.1.store(true, Ordering::Relaxed);
+        assert!(save(&vault, &id, "newer").is_err());
+        vault.1.store(false, Ordering::Relaxed);
+        assert_eq!(load(&vault, &id).unwrap().as_deref(), Some("kept"));
     }
 
     #[test]
