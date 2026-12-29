@@ -11,7 +11,7 @@ pub const STOP: &str = "stop";
 
 /// Whether `said`, the words of a transcript, is nothing but `phrases`, each
 /// split into words as `said` is, and Jarvis's name, in any order: « stop,
-/// stop », « tais-toi, Jarvis, tais-toi ». True of no word at all.
+/// stop », « stop, Jarvis, stop ». True of no word at all.
 #[must_use]
 pub fn nothing_but<'a>(
     said: &[String],
@@ -43,7 +43,7 @@ pub fn nothing_but<'a>(
 }
 
 /// Whether `said` opens on one of `phrases`, Jarvis's name alone before it:
-/// « stop », « Jarvis, arrête le minuteur ».
+/// « stop », « Jarvis, stop le minuteur ».
 #[must_use]
 pub fn opens_on<'a>(said: &[String], phrases: impl IntoIterator<Item = &'a Vec<String>>) -> bool {
     let name = said.iter().take_while(|word| is_spoken_name(word)).count();

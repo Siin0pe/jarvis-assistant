@@ -1,6 +1,6 @@
 //! The core tools that quiet Jarvis when the user asks it in their own
-//! words: `listen.pause` does what the direct command « pause » does
-//! (EF-26), `turn.stop` what « stop » does (EF-05).
+//! words: `listen.pause` pauses listening as the short intent request's
+//! `pause` does (EF-26), `turn.stop` what « stop » does (EF-05).
 //!
 //! A direct command only knows a phrase said alone, so « mets-toi en
 //! pause s'il te plaît » or « arrête de parler, Jarvis » goes to the model,

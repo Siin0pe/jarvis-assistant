@@ -4,9 +4,9 @@
 - Date: 2026-12-29
 - Ticket: JAR-789
 - Supersedes: point 3 (one slot) of [ADR-0088](ADR-0088-language-model-whole-on-the-gpu.md)
-- Amends: point 9 of [ADR-0016](ADR-0016-orchestrator-and-event-bus.md) (the stop word list), and point 3 of
-  [ADR-0083](ADR-0083-rest-and-pause-on-request.md) and point 5 of
-  [ADR-0101](ADR-0101-model-pauses-and-stops-itself.md) (the spoken pause phrases)
+- Amends: point 9 of [ADR-0016](ADR-0016-orchestrator-and-event-bus.md) (the stop word list), point 3 of
+  [ADR-0083](ADR-0083-rest-and-pause-on-request.md) (the spoken pause phrases), and the
+  pause-phrase amendment of [ADR-0101](ADR-0101-model-pauses-and-stops-itself.md) (JAR-485)
 - Amends: [ADR-0188](ADR-0188-stop-heard-while-jarvis-thinks.md) (the immediate stop lexicon is « stop » alone)
 
 ## Context
@@ -21,7 +21,7 @@ The old stop and pause phrase lists decide before the model whether a sentence a
 
 1. **Four slots with a unified KV cache.** llama-server is launched with `--parallel 4 --kv-unified`, keeping the profile's `--ctx-size`. The main turn keeps its full context from the shared pool; the short request occupies a slot only while it runs. This replaces point 3 of ADR-0088.
 2. **A short intent request.** A final sentence heard while a turn runs or Jarvis speaks goes to a short request on the same model, in a task of its own, with a JSON-schema `response_format` constrained to `stop`, `pause`, `rien` and `demande`, thinking off and no tools. It never blocks the running turn or the voice's event loop. A missing or unreadable answer leaves the running turn alone.
-3. **What each answer does:** `stop` ends the running turn and silences the voice as a hand cut; `pause` ends the turn and pauses listening; `rien` ignores the sentence and leaves the turn running; `demande` closes the old request, interrupts the turn and runs the sentence as a new request through the usual direct-command path. A late answer for a sentence older than a turn that has started since is ignored.
+3. **What each answer does:** `stop` ends the running turn and silences the voice as a hand cut; `pause` ends the turn and pauses listening; `rien` ignores the sentence and leaves the turn running; `demande` interrupts the turn and runs the sentence as a new request through the usual direct-command path, joining a rest of the request when it goes on with it ([ADR-0133](ADR-0133-unfinished-requests.md)). A late answer for a sentence older than a turn that has started since is ignored.
 4. **« stop » alone cuts without the model.** The voice's immediate barge-in and silent-stop partial checks accept only « stop » (with Jarvis's name or repeated); the other stop phrases and the pause phrase list are removed from the protocol and the core. No new word list is added: the model reads each sentence against the four intents. An open validation card still takes its « oui » and « non » without the short request.
 5. **Nothing is announced without measure.** The PR gives the measurement command for the measurement machine (memory, delay and errors). Slots add one recurrent state per extra slot on models with linear attention (201 MiB for four slots against 50 MiB for one on Qwen3.5, ADR-0088).
 

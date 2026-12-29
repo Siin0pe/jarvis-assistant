@@ -2,8 +2,8 @@
 //! [`DirectCommand::recognize`] finds runs here, without the model, and
 //! anything else starts a turn.
 //!
-//! « stop » cuts the voice and the turn (EF-05); « pause » pauses listening
-//! (EF-26); « au revoir » ends the conversation (EF-27); « répète » says the
+//! « stop » cuts the voice and the turn (EF-05); the short intent request's
+//! `pause` pauses listening (EF-26); « au revoir » ends the conversation (EF-27); « répète » says the
 //! last answer again; « plus court » starts a turn that asks the model for a
 //! shorter version of it; « nouvelle conversation » closes the session and
 //! goes on listening; « coupe ta voix » and « reparle » are `voice.output`;
@@ -217,9 +217,6 @@ impl Orchestrator {
     }
 
     /// What a typed text (`turn.submit`) does without a turn of its own.
-    ///
-    /// « pause » and its phrases pause listening, as when said: left to the
-    /// model, a pause was often promised with no tool called.
     ///
     /// A « oui » or « non » (or « d'accord », « annule », « laisse tomber »
     /// with a card open) while a turn runs answers the card the turn

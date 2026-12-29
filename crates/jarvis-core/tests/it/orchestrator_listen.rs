@@ -1,6 +1,6 @@
 //! The listening states through the orchestrator (EF-25 to EF-27):
 //! the wake word and the shortcut wake Jarvis, other voices are ignored out
-//! of a conversation that listens, « pause » keeps the conversation for the
+//! of a conversation that listens, a pause keeps the conversation for the
 //! next wake, « au revoir » and `listen.stop` close it.
 
 use crate::support::fakes;
