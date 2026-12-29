@@ -50,7 +50,11 @@ impl MemoryControl for Orchestrator {
                 }
             }
             Remembered::Procedure { task, steps } => {
-                match self.memory.remember_procedure(task.clone(), steps, now).await {
+                match self
+                    .memory
+                    .remember_procedure(task.clone(), steps, now)
+                    .await
+                {
                     Ok(true) => {
                         let lang = self.settings().language;
                         self.bus.notify(

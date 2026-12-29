@@ -97,9 +97,7 @@ fn only_the_cores_tool_is_the_memorys_and_non_null_task_marks_a_procedure() {
     assert!(is_remember(&call(json!({ "text": "a" }))));
     assert!(!is_procedure(&call(json!({ "text": "a" }))));
     assert!(!is_procedure(&call(json!({ "text": "a", "task": null }))));
-    assert!(is_procedure(&call(
-        json!({ "text": "a", "task": "fiche" })
-    )));
+    assert!(is_procedure(&call(json!({ "text": "a", "task": "fiche" }))));
     // Fails closed on a malformed non-null task.
     assert!(is_procedure(&call(json!({ "text": "a", "task": 42 }))));
     let mut other = call(json!({ "text": "a", "task": "fiche" }));

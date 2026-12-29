@@ -290,7 +290,13 @@ fn procedures_replace_by_task_and_two_tasks_may_share_the_same_steps() {
         procedure("p1", "fiche de révision", "un plan", 1),
         procedure("p2", "Fiches de revision", "un plan puis des exemples", 2),
         procedure("p3", "résumé", "un plan puis des exemples", 3),
-        item("r1", MemoryKind::Request, "un plan puis des exemples", None, 4),
+        item(
+            "r1",
+            MemoryKind::Request,
+            "un plan puis des exemples",
+            None,
+            4,
+        ),
     ])
     .unwrap();
 
@@ -298,7 +304,13 @@ fn procedures_replace_by_task_and_two_tasks_may_share_the_same_steps() {
     assert_eq!(
         listed.items,
         [
-            item("r1", MemoryKind::Request, "un plan puis des exemples", None, 4),
+            item(
+                "r1",
+                MemoryKind::Request,
+                "un plan puis des exemples",
+                None,
+                4
+            ),
             procedure("p3", "résumé", "un plan puis des exemples", 3),
             procedure("p1", "Fiches de revision", "un plan puis des exemples", 2),
         ]
@@ -321,7 +333,13 @@ fn procedures_replace_by_task_and_two_tasks_may_share_the_same_steps() {
 fn procedures_are_recalled_before_preferences_only_when_every_task_word_matches() {
     let mut db = Database::open_in_memory().unwrap();
     db.remember(&[
-        item("req", MemoryKind::Request, "fais une fiche de révision", None, 9),
+        item(
+            "req",
+            MemoryKind::Request,
+            "fais une fiche de révision",
+            None,
+            9,
+        ),
         item("pref", MemoryKind::Preference, "sois bref", None, 8),
         procedure("sheet", "fiche de révision", "un plan puis un exemple", 1),
         procedure("summary", "résumé", "trois points clés", 2),

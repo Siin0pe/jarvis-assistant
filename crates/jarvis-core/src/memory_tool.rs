@@ -154,8 +154,8 @@ pub(crate) fn remembered(arguments: &Value) -> Result<Remembered, String> {
                      this task has {bytes}"
                 ),
             })?;
-            let steps = memory_text(MemoryKind::Procedure, &text).map_err(|refusal| {
-                match refusal {
+            let steps =
+                memory_text(MemoryKind::Procedure, &text).map_err(|refusal| match refusal {
                     TextRefusal::Empty => {
                         "memory.remember needs steps to remember for the task".to_owned()
                     }
@@ -167,8 +167,7 @@ pub(crate) fn remembered(arguments: &Value) -> Result<Remembered, String> {
                         "memory.remember takes at most {MEMORY_ITEM_MAX_BYTES} bytes of UTF-8; \
                          this procedure has {bytes}"
                     ),
-                }
-            })?;
+                })?;
             Ok(Remembered::Procedure { task, steps })
         }
     }
