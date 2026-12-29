@@ -521,7 +521,10 @@ fn cell_formula_write(
     check_sheet(&sheet)?;
     let cell = check_cell(cell)?;
     check_shown(&formula, "formula")?;
-    if formula.strip_prefix('=').is_none_or(|body| body.trim().is_empty()) {
+    if formula
+        .strip_prefix('=')
+        .is_none_or(|body| body.trim().is_empty())
+    {
         return Err(OfficeError::Invalid(
             "a formula starts with '=' and has a body".to_owned(),
         ));

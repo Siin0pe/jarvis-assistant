@@ -170,6 +170,20 @@ mod tests {
                 "{name}"
             );
         }
+    }
+
+    #[test]
+    fn excel_write_tools_confirm_formulas_each_time_and_show_cell_then_content() {
+        let manifest = PluginManifest::from_toml(include_str!("../jarvis-plugin.toml"))
+            .expect("the office manifest is valid");
+        let engine = manifest.engine.expect("an engine surface");
+        let tool = |name: &str| {
+            engine
+                .tools
+                .iter()
+                .find(|tool| tool.name == name)
+                .expect("the tool is declared")
+        };
         for name in ["xlsx.write_formula", "xlsx.write_formula_file"] {
             assert!(!tool(name).access.reads_only(), "{name}");
             assert_eq!(
