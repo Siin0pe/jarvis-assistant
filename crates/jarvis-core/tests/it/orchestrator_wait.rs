@@ -266,9 +266,10 @@ async fn a_slow_tool_says_its_sentence_at_once_and_once_per_turn() {
     s.ask("regarde mon écran").await;
     s.at(200).await;
     s.look();
-    // The look lasts a minute: a second slow call of the turn says nothing
-    // more.
+    // The first look returns, which closes its notice: a second slow call
+    // of the turn says nothing more.
     s.at(30_000).await;
+    s.engine.send(tool_result("c1"));
     s.engine.send(EngineEvent::ToolSlow {
         call_id: ToolCallId::new("c2"),
         text: "Je regarde ton écran.".into(),
@@ -282,10 +283,11 @@ async fn a_slow_tool_says_its_sentence_at_once_and_once_per_turn() {
         [
             (200, Seen::Working),
             (200, slow_notice()),
-            (60_000, Seen::Closed),
+            (30_000, Seen::Closed),
             (60_000, Seen::Ended(TurnStatus::Done))
         ]
     );
+    assert_eq!(s.voice.spoken().len(), 1);
 }
 
 #[tokio::test(start_paused = true)]
