@@ -104,7 +104,6 @@ messages! {
     voices_unreadable() => "voices-unreadable";
     theme_not_recorded() => "theme-not-recorded";
     model_down() => "model-down";
-    working_on_it() => "working-on-it";
     part_not_read() => "part-not-read";
     voice_on_not_recorded() => "voice-on-not-recorded";
     voice_off_not_recorded() => "voice-off-not-recorded";

@@ -23,7 +23,6 @@ voice-cannot-speak = This voice cannot speak right now.
 voices-unreadable = The installed voices cannot be read.
 theme-not-recorded = The theme applies, but it will be lost at the next start.
 model-down = The model is down. Restart it in the settings.
-working-on-it = I'm on it.
 part-not-read = Part of it isn't read out: answer on screen.
 voice-on-not-recorded = My voice is back on, but it will be off at the next start.
 voice-off-not-recorded = My voice is off, but it will be back at the next start.

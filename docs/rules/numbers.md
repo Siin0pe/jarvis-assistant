@@ -81,7 +81,7 @@ A value is **confirmed** when the specification or project sets it, **proposed**
 | Events kept for a lagging subscriber | 1,024, then `Lagged(n)` | NATS .NET default, ADR-0027 | confirmed |
 | A turn's engine events waiting for the orchestrator | 32, then loop waits raced with cancel | Tokio bounded channels tutorial, ADR-0029 (`ENGINE_EVENTS_KEPT`) | confirmed |
 | Shortcut presses waiting for the core | 1,024, then new press dropped and logged | QEMU keyboard queue limit, CVE-2017-8379 (`PRESSES_KEPT`) | confirmed |
-| Wait announcement of a slow turn | `turn.working` (silent) at 1.5 s without answer text, or at once on a tool call; one spoken notice at 6 s, never during an answer | 1.5 s: ENF-01 median; 6 s: twice its 90th percentile, ADR-0031 | confirmed |
+| Wait announcement of a slow turn | `turn.working` (silent) at 1.5 s without answer text, or at once on a tool call | 1.5 s: ENF-01 median, ADR-0031; no spoken one, ADR-0192 | confirmed |
 | Warning threshold for a GGUF file the user brings (`profile.add`) | card video memory less 1,024 MiB, file size rounded up to MiB; none when memory unknown (`policy::brought_model_max_mib`) | llama-server `--fit` free margin (`--fit-target`), ADR-0088; past it, flagged `exceedsCard` | proposed |
 | Model download | 30 s to connect, 60 s without a byte; no limit on whole download; no automatic retry after timeout (next run resumes) | project default, ADR-0047 | confirmed |
 | Models' installation progress (`models.state`) | bytes at most once per second; a model starting, ending or failing at once; one model at a time in `models.lock` order | telemetry tick (§6.7, 1 s), ADR-0047 | proposed |
