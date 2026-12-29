@@ -19,7 +19,7 @@
 ## Consequences
 
 - `jarvis-core` no longer holds Google endpoints, search aliases, or official registry service tables; `connections/catalogue.rs` and `connections/official.rs` are removed.
-- Wire protocol (`PROTOCOL_VERSION` 91), stored data, offered order, endpoints, and host checks (`ServerSearch::catalogued`) are unchanged.
+- Wire protocol (`PROTOCOL_VERSION` unchanged), stored data, offered order, endpoints, and host checks (`ServerSearch::catalogued`) are unchanged.
 - Adding an official registry service touches only `crates/jarvis-plugins/src/connection/known/official.rs` (plus `jarvis-protocol`'s mock if a core test searches for it).
 - `account_name`, `connections/policy.rs` and `connections/words.rs` remain in `jarvis-core` (out of scope here).
 
