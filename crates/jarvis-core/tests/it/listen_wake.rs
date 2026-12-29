@@ -10,7 +10,7 @@ use crate::support::time;
 use std::sync::Arc;
 use std::time::Duration;
 
-use jarvis_core::{Cue, EventBus, FollowUp, ListenController, ListenTimeouts, WakeSource};
+use jarvis_core::{EventBus, FollowUp, ListenController, ListenTimeouts, WakeSource};
 use jarvis_protocol::mock::MockVoiceLink;
 use jarvis_protocol::{Event, EventEnvelope, ListenState, TurnId};
 use said::said;
@@ -60,7 +60,7 @@ async fn still_listening(s: &mut Setup) {
     assert_eq!(listen.state(), ListenState::Active);
     assert!(listen.hears_requests());
     listen.on_speech_start().await;
-    assert!(listen.hears_final(said(FollowUp::Answers(Cue::None))).await);
+    assert!(listen.hears_final(said(FollowUp::Reply)).await);
     assert_eq!(listen.state(), ListenState::Active);
 }
 
@@ -97,11 +97,7 @@ async fn a_call_heard_with_its_request_during_a_conversation_is_heard() {
     // Jarvis speaks its answer.
     for i in 0..4 {
         listen.on_speech_start().await;
-        assert!(
-            listen
-                .hears_final(said(FollowUp::Answers(Cue::Short)))
-                .await
-        );
+        assert!(listen.hears_final(said(FollowUp::Reply)).await);
         let turn = TurnId::new(format!("t{i}"));
         listen.on_turn_started(turn.clone()).await;
         listen.on_tts_started().await;

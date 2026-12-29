@@ -1,21 +1,19 @@
 //! [`FollowUp`]: what a transcript heard in a follow-up window, the window
-//! an answer opens, is: a flow of speech longer than any reply, nothing but
-//! sounds, or a reply, with the cue that marks it as one for the journal.
+//! an answer opens, is: a direct command, a reply, a flow of speech longer
+//! than any reply, or nothing but sounds.
 //!
 //! Without « Jarvis », nothing tells the user's voice from another but the
 //! words themselves, and a word list misses the user's real replies: only a
 //! flow of speech and a text without words are dropped. What guards a
 //! conversation from a television is the bound of requests without the
-//! wake word (`FOLLOW_UPS_WITHOUT_WAKE`, ADR-0097). The cue (short, said to
-//! Jarvis, takes up the exchange, none) is logged, never acted on. A pure
-//! function on the text, French and English, read against the
-//! conversation's last exchange.
+//! wake word (`FOLLOW_UPS_WITHOUT_WAKE`, ADR-0097, ADR-0190). A pure
+//! function on the text, French and English.
 
 mod lexicon;
 
 use std::collections::HashSet;
 
-use lexicon::{ASKS_YOU, COMMON, FILLERS, IMPERATIVES, PLEASE, SOUNDS, YOU};
+use lexicon::{COMMON, SOUNDS};
 
 use crate::direct_command::words;
 
@@ -23,11 +21,6 @@ use crate::direct_command::words;
 /// flow of speech (a video, a group conversation), as for the call rule's
 /// request whose name does not open the sentence (`docs/rules/numbers.md`).
 pub(crate) const FLOW_CHARS: usize = 200;
-
-/// Most words of a reply short enough to need no other cue: « et demain ? »,
-/// « oui, vas-y », « le deuxième », « dans dix minutes »
-/// (`docs/rules/numbers.md`).
-pub(crate) const REPLY_WORDS: usize = 4;
 
 /// Letters two words share at their start to be the same word in a
 /// transcript and in the exchange: « température » and « températures »,
@@ -38,8 +31,11 @@ const STEM_CHARS: usize = 5;
 /// What a transcript heard in a follow-up window is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum FollowUp {
-    /// A reply to Jarvis: a request, with what marks it as one.
-    Answers(Cue),
+    /// A direct command (« merci », « stop », « oui »), or an answer to an
+    /// open card.
+    Command,
+    /// A reply to Jarvis: a request.
+    Reply,
     /// A flow of speech longer than any reply (200 characters,
     /// `FLOW_CHARS`): ignored.
     Flow,
@@ -47,25 +43,6 @@ pub enum FollowUp {
     /// word at all. Never a request, in any window, and the window keeps its
     /// end.
     Empty,
-}
-
-/// What marks a reply as said to Jarvis: logged, so the share of replies
-/// with no cue reads in the journal.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum Cue {
-    /// A direct command (« merci », « stop », « oui »).
-    Command,
-    /// No exchange to read it against: a new conversation asked by voice.
-    NoExchange,
-    /// 4 words or fewer (`REPLY_WORDS`).
-    Short,
-    /// The second person singular, « can you », « please », a request's
-    /// verb at its head.
-    SpeaksToJarvis,
-    /// A word of the last exchange.
-    TakesUp,
-    /// None of these: still a reply.
-    None,
 }
 
 /// A transcript as the listening reads it: its reading, and its length for
@@ -102,9 +79,9 @@ impl Said {
         }
     }
 
-    /// `said`, heard in a follow-up window, after `exchange`.
-    pub(crate) fn read(said: &str, exchange: Option<Exchange<'_>>) -> Self {
-        Self::as_read(said, FollowUp::read(said, exchange))
+    /// `said`, heard in a follow-up window.
+    pub(crate) fn read(said: &str) -> Self {
+        Self::as_read(said, FollowUp::read(said))
     }
 }
 
@@ -124,17 +101,12 @@ impl Exchange<'_> {
 }
 
 impl FollowUp {
-    /// What `said`, heard in a follow-up window, is after `exchange`.
+    /// What `said`, heard in a follow-up window, is.
     ///
     /// A flow of speech is never a reply, nor a text with no word but
-    /// sounds; anything else answers. Its cue says why it reads as a
-    /// reply: without an exchange (a new conversation asked by voice),
-    /// none is needed; otherwise it is short ([`REPLY_WORDS`]), speaks to
-    /// Jarvis (the second person singular, « can you », « please », a
-    /// request's verb at its head), takes up a word of the exchange, or
-    /// has no cue. The direct commands (« oui », « merci ») are read by
-    /// the orchestrator ahead of this rule.
-    pub(crate) fn read(said: &str, exchange: Option<Exchange<'_>>) -> Self {
+    /// sounds; anything else is a reply. Direct commands (« oui », « merci »)
+    /// are read by the orchestrator ahead of this rule.
+    pub(crate) fn read(said: &str) -> Self {
         if said.chars().count() > FLOW_CHARS {
             return Self::Flow;
         }
@@ -142,35 +114,8 @@ impl FollowUp {
         if words.iter().all(|word| SOUNDS.contains(&word.as_str())) {
             return Self::Empty;
         }
-        let cue = match exchange {
-            None => Cue::NoExchange,
-            Some(_) if words.len() <= REPLY_WORDS => Cue::Short,
-            Some(_) if speaks_to_jarvis(&words) => Cue::SpeaksToJarvis,
-            Some(exchange) if takes_up(&words, exchange) => Cue::TakesUp,
-            Some(_) => Cue::None,
-        };
-        Self::Answers(cue)
+        Self::Reply
     }
-}
-
-/// Whether the folded `words` speak to Jarvis: « tu », « toi », « t'as »,
-/// « dis-moi » through its verb; « can you », « please »; a request's verb
-/// at the head, after « et », « alors », « ok ». « vous » is left out: it is
-/// how a video speaks to its audience.
-fn speaks_to_jarvis(words: &[String]) -> bool {
-    let you = words
-        .iter()
-        .any(|word| YOU.contains(&word.as_str()) || word.starts_with("t'"));
-    let asks = words.windows(2).any(|pair| {
-        let [verb, next] = pair else { return false };
-        ASKS_YOU.contains(&verb.as_str()) && next == "you"
-    });
-    let please = words.iter().any(|word| PLEASE.contains(&word.as_str()));
-    let head = words
-        .iter()
-        .find(|word| !FILLERS.contains(&word.as_str()))
-        .is_some_and(|word| IMPERATIVES.contains(&word.as_str()));
-    you || asks || please || head
 }
 
 /// Whether the folded words `said` share a word with the exchange, compared on

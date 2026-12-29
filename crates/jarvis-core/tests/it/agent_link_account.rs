@@ -367,19 +367,21 @@ async fn after_not_now_the_next_request_about_mail_opens_no_card() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn after_not_now_asking_to_link_the_mailbox_opens_the_card() {
+async fn after_not_now_asking_to_link_the_mailbox_opens_no_card_in_the_conversation() {
     let past = refused_turn("Lis mes mails.").await;
-    let model = fakes::model(vec![calls(&[LINK]), says(&["C'est fait."])]);
+    let answer = "Ta boîte Gmail n'est pas liée. Tu peux la lier depuis Fonctions.";
+    let model = fakes::model(vec![calls(&[LINK]), says(&[answer])]);
     let gate = Arc::new(FakeGate {
         confirm: true,
         ..FakeGate::default()
     });
     let (engine, host, _tools) = unlinked(&model, &gate);
 
-    run(&engine, context("Lie ma boîte mail.", vec![past])).await;
+    let events = run(&engine, context("Lie ma boîte mail.", vec![past])).await;
 
-    assert_eq!(gate.plans(), [["connections.link"]]);
-    assert_eq!(host.list().len(), 1);
+    assert_eq!(gate.plans(), Vec::<Vec<String>>::new(), "no card");
+    assert_eq!(host.list(), []);
+    assert_eq!(said(&events), answer);
 }
 
 #[tokio::test(start_paused = true)]

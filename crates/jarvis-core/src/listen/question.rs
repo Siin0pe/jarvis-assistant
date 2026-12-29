@@ -8,7 +8,7 @@ use jarvis_protocol::ListenState;
 use tokio::time::Instant;
 
 use super::ListenController;
-use super::follow_up::{Cue, FollowUp, Said};
+use super::follow_up::{FollowUp, Said};
 use super::schedule::{Deadline, Key, Opener, Timers};
 
 impl ListenController {
@@ -86,8 +86,8 @@ impl Timers {
         match said.follow_up {
             FollowUp::Empty => true,
             FollowUp::Flow if self.opened_by != Opener::Wake && !cut_jarvis => true,
-            FollowUp::Answers(Cue::Command) => false,
-            FollowUp::Flow | FollowUp::Answers(_) => {
+            FollowUp::Command => false,
+            FollowUp::Flow | FollowUp::Reply => {
                 let long_ago = self
                     .bounds
                     .is_some_and(|bounds| Instant::now() > bounds.opened + follow_up);
