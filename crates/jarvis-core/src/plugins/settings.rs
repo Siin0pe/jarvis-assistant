@@ -184,11 +184,12 @@ fn invalid(reason: String) -> CommandError {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use jarvis_protocol::Localized;
 
     fn decl(key: &str, kind: SettingKind, default: Option<SettingValue>) -> SettingDecl {
         SettingDecl {
             key: key.to_owned(),
-            label: key.to_owned(),
+            label: Localized::en_fr(key, key),
             kind,
             options: Vec::new(),
             default,

@@ -68,7 +68,7 @@ describe("History", () => {
     expect([...root.querySelectorAll(".actions li")].map((li) => li.textContent)).toEqual([
       "Lire l'état du dernier build",
       "Ouvrir logs/test.log",
-      "Lancer « npm test », avec ton accord",
+      "✓ Fait : Lancer « npm test », avec ton accord",
     ]);
     expect(find(root, ".meta").textContent).toMatch(/^Aujourd'hui à \d{1,2} h \d{2}$/);
   });
@@ -109,6 +109,24 @@ describe("History", () => {
     expect(find(root, "article .end").textContent).not.toBe("");
   });
 
+  it("shows the files sent with a request between its text and its time", async () => {
+    const attachments = ["C:\\Users\\me\\Documents\\cours.pdf"];
+    const { root } = await withTurns(([turn]) => [
+      { ...turn, input: { source: "text", text: "Résume ce cours.", attachments } },
+    ]);
+    const chips = find(root, "article .request + .files");
+    expect(chips.textContent).toContain("cours.pdf");
+    expect(chips.nextElementSibling?.tagName).toBe("TIME");
+  });
+
+  it("names a conversation opened by files alone after them", async () => {
+    const attachments = ["/home/me/cours.pdf", "/home/me/fiche.txt"];
+    const { root } = await withTurns(([turn]) => [{ ...turn, input: { source: "text", text: "", attachments } }]);
+    expect(find(root, "article h1").textContent).toBe("cours.pdf, fiche.txt");
+    expect(root.querySelector("article .request")).toBeNull();
+    expect(find(root, "article .files").textContent).toContain("fiche.txt");
+  });
+
   it("opens the conversation chosen", async () => {
     const { root, sent } = await screen("history");
     const buttons = [...root.querySelectorAll<HTMLButtonElement>("[data-history-list] button")];
@@ -119,10 +137,34 @@ describe("History", () => {
     expect(buttons[1].getAttribute("aria-current")).toBe("true");
   });
 
+  /** Presses `key` on `target`; `false` when the press was cancelled. */
+  const press = (target: HTMLElement, key: string) =>
+    target.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+
+  it("leaves Home, End and the arrows to the search field", async () => {
+    const { root } = await screen("history");
+    const input = find<HTMLInputElement>(root, "input[type=search]");
+    input.focus();
+    for (const key of ["Home", "End", "ArrowUp", "ArrowDown"]) {
+      expect(press(input, key), key).toBe(true);
+      expect(document.activeElement, key).toBe(input);
+    }
+  });
+
+  it("moves between the menu's buttons with the arrows", async () => {
+    const { root } = await screen("history");
+    const [first, second] = root.querySelectorAll<HTMLButtonElement>("nav button");
+    first.focus();
+    expect(press(first, "ArrowDown")).toBe(false);
+    expect(document.activeElement).toBe(second);
+    expect(press(second, "ArrowUp")).toBe(false);
+    expect(document.activeElement).toBe(first);
+  });
+
   it("searches what is typed, and says the search covers the first request only", async () => {
     const { root, sent } = await screen("history");
     const input = find<HTMLInputElement>(root, "input[type=search]");
-    expect(input.placeholder).toBe("Chercher dans les premières demandes");
+    expect(input.placeholder).toBe("Chercher une demande");
     expect(input.hasAttribute("aria-describedby")).toBe(false);
     await type(root, "build");
     expect(sent.at(-1)).toMatchObject({ type: "history.list", query: "build", after: null });
@@ -249,6 +291,59 @@ describe("History", () => {
     await settle();
     expect(sent.some((c) => c.type === "history.delete")).toBe(false);
     expect(document.activeElement?.textContent?.trim()).toBe("Supprimer");
+  });
+
+  it("marks the delete confirmation pending with aria-disabled, and sends once while a delete is on its way", async () => {
+    let answer: (outcome: CommandOutcome) => void = () => {};
+    const { root, sent } = await screen("history", (send) => async (command) =>
+      command.type === "history.delete"
+        ? await new Promise<CommandOutcome>((done) => (answer = done))
+        : await send(command),
+    );
+    button(root, "Supprimer").click();
+    await settle();
+    button(root, "Supprimer définitivement").click();
+    flushSync();
+    const confirm = button(root, "Supprimer définitivement");
+    const cancel = button(root, "Annuler");
+    for (const one of [confirm, cancel]) {
+      expect(one.getAttribute("aria-disabled")).toBe("true");
+      expect(one.hasAttribute("disabled")).toBe(false);
+    }
+    confirm.click();
+    flushSync();
+    cancel.click();
+    flushSync();
+    expect(sent.filter((c) => c.type === "history.delete")).toHaveLength(1);
+    expect(root.querySelector("footer [role=group]")).not.toBeNull();
+    answer({ status: "accepted" });
+    await settle();
+    expect(sent.filter((c) => c.type === "history.delete")).toHaveLength(1);
+  });
+
+  it("marks resume and delete pending with aria-disabled, and sends once while a resume is on its way", async () => {
+    let answer: (outcome: CommandOutcome) => void = () => {};
+    const { root, sent } = await screen("history", (send) => async (command) =>
+      command.type === "history.resume"
+        ? await new Promise<CommandOutcome>((done) => (answer = done))
+        : await send(command),
+    );
+    const resume = button(root, "Reprendre la conversation");
+    const remove = button(root, "Supprimer");
+    resume.click();
+    flushSync();
+    for (const one of [resume, remove]) {
+      expect(one.getAttribute("aria-disabled")).toBe("true");
+      expect(one.hasAttribute("disabled")).toBe(false);
+    }
+    resume.click();
+    remove.click();
+    flushSync();
+    expect(sent.filter((c) => c.type === "history.resume")).toHaveLength(1);
+    expect(root.querySelector("footer [role=group]")).toBeNull();
+    answer({ status: "accepted" });
+    await settle();
+    expect(sent.filter((c) => c.type === "history.resume")).toHaveLength(1);
   });
 
   it("deletes once confirmed, and opens the next conversation", async () => {

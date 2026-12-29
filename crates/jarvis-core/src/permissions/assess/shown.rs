@@ -100,7 +100,10 @@ mod tests {
             content_by: None,
             untrusted_output: false,
             live_data: false,
+            opens: Vec::new(),
             slow: None,
+            receipt: None,
+            suggestion: None,
             label: None,
         }
     }
@@ -167,12 +170,12 @@ mod tests {
     }
 
     #[test]
-    fn a_mail_sent_is_kept_for_its_whole_tool() {
+    fn a_mail_sent_offers_no_always() {
         let mail = call("mail.send", json!({ "to": ["paul@example.org"] }));
         let policy = policy(Some(PermissionReason::SendMail), &[], Some("/to"));
         let shown = shown(&mail, &policy, true, Some(PermissionReason::SendMail));
         assert_eq!(shown.value, None);
-        assert_eq!(shown.always, AlwaysOffer::Tool);
+        assert_eq!(shown.always, AlwaysOffer::Never);
     }
 
     #[test]

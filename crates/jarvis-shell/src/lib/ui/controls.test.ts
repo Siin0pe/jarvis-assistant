@@ -5,7 +5,6 @@ import { describe, expect, it, vi } from "vitest";
 import Checkbox from "./Checkbox.svelte";
 import RadioCard from "./RadioCard.svelte";
 import Select from "./Select.svelte";
-import Slider from "./Slider.svelte";
 import Switch from "./Switch.svelte";
 import TextField from "./TextField.svelte";
 import SettingRowFixture from "./test/SettingRowFixture.svelte";
@@ -27,6 +26,12 @@ describe("Switch", () => {
     const input = find<HTMLInputElement>(render(Switch, { label: "Thème clair", disabled: true }), "input");
     input.click();
     expect(input.checked).toBe(false);
+  });
+
+  it("marks a pending switch with aria-disabled and keeps it enabled", () => {
+    const input = find<HTMLInputElement>(render(Switch, { label: "Thème clair", pending: true }), "input");
+    expect(input.getAttribute("aria-disabled")).toBe("true");
+    expect(input.disabled).toBe(false);
   });
 });
 
@@ -66,6 +71,14 @@ describe("RadioCard", () => {
     const other = find<HTMLInputElement>(render(RadioCard, { name: "n", value: "light", group: "standard", title: "Léger" }), "input");
     expect([chosen.checked, other.checked]).toEqual([true, false]);
   });
+
+  it("marks a pending card with aria-disabled and keeps it enabled", () => {
+    const root = render(RadioCard, { name: "model", value: "light", title: "Léger", pending: true });
+    const input = find<HTMLInputElement>(root, "input");
+    expect(input.getAttribute("aria-disabled")).toBe("true");
+    expect(input.disabled).toBe(false);
+    expect(root.querySelector("label")?.classList.contains("disabled")).toBe(true);
+  });
 });
 
 describe("Select", () => {
@@ -91,20 +104,6 @@ describe("Select", () => {
     expect(select.getAttribute("aria-invalid")).toBe("true");
     const valid = find(render(Select, { label: "Voix", options }), "select");
     expect(valid.hasAttribute("aria-invalid")).toBe(false);
-  });
-});
-
-describe("Slider", () => {
-  it("reports a change, and says its value in words when asked", () => {
-    const onchange = vi.fn();
-    const input = find<HTMLInputElement>(render(Slider, { label: "Sensibilité", value: 60, valueText: "Moyenne", onchange }), "input");
-    expect([input.value, input.getAttribute("aria-valuetext")]).toEqual(["60", "Moyenne"]);
-    input.value = "75";
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-    input.dispatchEvent(new Event("change", { bubbles: true }));
-    flushSync();
-    expect(onchange).toHaveBeenCalledTimes(1);
-    expect(input.value).toBe("75");
   });
 });
 

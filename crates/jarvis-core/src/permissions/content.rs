@@ -1,33 +1,43 @@
-//! The words for a folder deleted with its content (ADR-0130), written once:
-//! the end of the step's sentence, and the step's name, which Jarvis says
-//! alone when the sentence is too long to be heard.
+//! A folder deleted with its content (ADR-0130): the argument in which the
+//! gate tells the tool that the user approved it, and the words the card,
+//! Jarvis's sentence and the receipt add for it.
 
-use jarvis_protocol::{Lang, ToolLabel};
+use jarvis_protocol::{Lang, ToolCall, ToolLabel, ToolRules};
+use serde_json::Value;
 
-/// What the step's sentence ends with: « Supprimer Vacances et tout ce qu'il
-/// contient ».
-pub(super) const fn suffix(lang: Lang) -> &'static str {
-    match lang {
-        Lang::Fr => " et tout ce qu'il contient",
-        Lang::En => " and everything in it",
+use crate::messages;
+
+/// Writes in `call` whether the user is asked for the folder's content too
+/// (`filled`), over whatever the model sent: a folder filled since, by an
+/// earlier call of the same step even, is not deleted as an empty one.
+pub(super) fn write(call: &mut ToolCall, rules: &ToolRules, filled: bool) {
+    if let Some(key) = key(rules)
+        && let Some(arguments) = call.arguments.as_object_mut()
+    {
+        arguments.insert(key.to_owned(), Value::Bool(filled));
     }
+}
+
+/// Whether `call`, as the gate reviewed it, deletes a folder with its content.
+pub(super) fn approved(call: &ToolCall, rules: &ToolRules) -> bool {
+    key(rules)
+        .and_then(|key| call.arguments.get(key))
+        .and_then(Value::as_bool)
+        .unwrap_or(false)
+}
+
+/// The key `contentBy` names: one of the arguments' own (`validate`).
+fn key(rules: &ToolRules) -> Option<&str> {
+    rules.content_by.as_deref()?.strip_prefix('/')
 }
 
 /// The step's name, in place of the tool's label: that one does not say that
 /// the content goes too.
 pub(super) fn label() -> ToolLabel {
-    ToolLabel {
-        en: name(Lang::En, 1),
-        fr: name(Lang::Fr, 1),
-    }
+    messages::label(|lang| name(lang, 1))
 }
 
 /// `folders` such steps, by one name.
 pub(super) fn name(lang: Lang, folders: usize) -> String {
-    match (lang, folders) {
-        (Lang::Fr, 1) => format!("Supprimer un dossier{}", suffix(lang)),
-        (Lang::En, 1) => format!("Delete a folder{}", suffix(lang)),
-        (Lang::Fr, _) => format!("Supprimer {folders} dossiers et tout ce qu'ils contiennent"),
-        (Lang::En, _) => format!("Delete {folders} folders and everything in them"),
-    }
+    messages::delete_folders(lang, i64::try_from(folders).unwrap_or(i64::MAX))
 }

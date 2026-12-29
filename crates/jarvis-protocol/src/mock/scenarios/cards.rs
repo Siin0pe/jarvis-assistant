@@ -13,7 +13,7 @@ use crate::tool::{ToolCall, ToolOutcome, ToolResult};
 use crate::turn::{LatencyStats, TurnStatus, UserInput};
 use crate::voice::{Lang, ListenState};
 
-use super::script::{Script, text, tool_result};
+use super::script::{Script, text};
 
 fn call(
     id: &str,
@@ -79,8 +79,9 @@ pub fn permission_command() -> Vec<EventEnvelope> {
             value: Some("npm test -- --timeout=20000".into()),
             folder: Some("C:\\Users\\me\\projets\\api".into()),
             always: AlwaysOffer::Tool,
+            connection: None,
         }],
-        announcement: "Je vais lancer npm test dans api, d'accord ?".into(),
+        announcement: "Je vais lancer npm test dans api, je le fais ?".into(),
         untrusted_sources: Vec::new(),
     };
     let request = PermissionRequest::new(plan.clone());
@@ -121,6 +122,10 @@ pub fn permission_command() -> Vec<EventEnvelope> {
                     content: text("42 tests passés."),
                     outcome: ToolOutcome::Done,
                     undo: None,
+                    receipt: None,
+                    awaits: None,
+                    answer: None,
+                    names: None,
                 },
                 duration_ms: None,
             },
@@ -137,8 +142,7 @@ pub fn permission_command() -> Vec<EventEnvelope> {
 
 /// A reply to Paul asked after reading a mail: the card names the reading,
 /// text from outside the step may come from (ADR-0030), and offers no
-/// « always », though a mail's recipient could be kept; the user answers
-/// « Non ».
+/// « always »: a mail is asked each time; the user answers « Non ».
 #[must_use]
 pub fn permission_untrusted() -> Vec<EventEnvelope> {
     let read = call(
@@ -165,11 +169,13 @@ pub fn permission_untrusted() -> Vec<EventEnvelope> {
             needs_validation: true,
             value: Some("paul@example.org".into()),
             folder: None,
-            always: AlwaysOffer::Tool,
+            always: AlwaysOffer::Never,
+            connection: None,
         }],
-        announcement: "Je vais envoyer « Re: Devis » à paul@example.org, d'accord ?".into(),
+        announcement: "Je vais envoyer « Re: Devis » à paul@example.org, je le fais ?".into(),
         untrusted_sources: vec!["Lire un mail".into()],
     };
+    let asked = plan.calls[0].summary.clone();
     let request = PermissionRequest::new(plan.clone());
     Script::new(Some("turn-7"))
         .after(
@@ -196,6 +202,10 @@ pub fn permission_untrusted() -> Vec<EventEnvelope> {
                     content: text("Paul demande le devis signé en réponse."),
                     outcome: ToolOutcome::Done,
                     undo: None,
+                    receipt: None,
+                    awaits: None,
+                    answer: None,
+                    names: None,
                 },
                 duration_ms: None,
             },
@@ -212,7 +222,19 @@ pub fn permission_untrusted() -> Vec<EventEnvelope> {
         )
         .after(
             5,
-            tool_result("call-8", "refused: the user refused", ToolOutcome::Refused),
+            Event::ToolResult {
+                result: ToolResult {
+                    call_id: ToolCallId::new("call-8"),
+                    content: text("refused: the user refused"),
+                    outcome: ToolOutcome::Refused,
+                    undo: None,
+                    awaits: None,
+                    receipt: Some(asked),
+                    answer: None,
+                    names: None,
+                },
+                duration_ms: None,
+            },
         )
         .after(
             395,

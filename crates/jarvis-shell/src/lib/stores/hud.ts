@@ -4,4 +4,5 @@
 // the core said, it decides nothing (ADR-0005).
 
 export * from "./state";
+export * from "./exchanges";
 export * from "./apply";

@@ -1,12 +1,21 @@
 import { describe, expect, it } from "vitest";
+import { frameMotion, LEAVE } from "../popups/motion";
 import type { Event } from "../protocol/Event";
 import type { EventEnvelope } from "../protocol/EventEnvelope";
 import type { Feed } from "../protocol/Feed";
+import type { ModelsFolderState } from "../protocol/ModelsFolderState";
 import type { OnboardingState } from "../protocol/OnboardingState";
 import type { OnboardingStep } from "../protocol/OnboardingStep";
 import type { PopupSurface } from "../protocol/PopupSurface";
 import type { PrivacyNote } from "../protocol/PrivacyNote";
-import { apply, HISTORY_MS, initialState, POPUPS_KEPT } from "./hud";
+import {
+  apply,
+  HISTORY_MS,
+  initialState,
+  POPUPS_KEPT,
+  RECENT_EXCHANGES_MAX,
+  visibleExchanges,
+} from "./hud";
 import { stateAt } from "./replayed";
 import { reload } from "./snapshot";
 
@@ -366,9 +375,9 @@ describe("a card's answer", () => {
     announcement: "Je vais…",
     untrustedSources: [],
     calls: [
-      { call: call("read"), summary: "lire", readOnly: true, reason: null, needsValidation: false, value: null, folder: null, always: "never" as const },
-      { call: call("run"), summary: "lancer", readOnly: false, reason: null, needsValidation: true, value: null, folder: null, always: "never" as const },
-      { call: call("send"), summary: "envoyer", readOnly: false, reason: null, needsValidation: true, value: null, folder: null, always: "never" as const },
+      { call: call("read"), summary: "lire", readOnly: true, reason: null, needsValidation: false, value: null, folder: null, always: "never" as const, connection: null },
+      { call: call("run"), summary: "lancer", readOnly: false, reason: null, needsValidation: true, value: null, folder: null, always: "never" as const, connection: null },
+      { call: call("send"), summary: "envoyer", readOnly: false, reason: null, needsValidation: true, value: null, folder: null, always: "never" as const, connection: null },
     ],
   };
   const asked = () => {
@@ -412,6 +421,46 @@ describe("listen.woke", () => {
     apply(state, envelope(3, { type: "listen.woke", source: "shortcut" }, null));
     expect(state.woke).toEqual({ value: "shortcut", sinceMs: 1_003 });
     expect(state.listen).toEqual({ value: "active", sinceMs: 1_001 });
+  });
+});
+
+describe("listen.partial", () => {
+  it("shows the text being spoken and is cleared by an empty one, a turn or a listening change", () => {
+    const state = initialState();
+    apply(state, envelope(1, { type: "listen.state", state: "active" }, null));
+    apply(state, envelope(2, { type: "listen.partial", text: "bonjour" }, null));
+    expect(state.partial).toBe("bonjour");
+    apply(state, envelope(3, { type: "listen.partial", text: "bonjour toi" }, null));
+    expect(state.partial).toBe("bonjour toi");
+    apply(state, envelope(4, { type: "listen.partial", text: "" }, null));
+    expect(state.partial).toBeNull();
+    apply(state, envelope(5, { type: "listen.partial", text: "encore" }, null));
+    apply(
+      state,
+      envelope(
+        6,
+        { type: "turn.started", input: { source: "voice", text: "encore", lang: "fr" } },
+        "t1",
+      ),
+    );
+    expect(state.partial).toBeNull();
+    apply(state, envelope(7, { type: "listen.partial", text: "autre" }, null));
+    apply(state, envelope(8, { type: "listen.state", state: "paused" }, null));
+    expect(state.partial).toBeNull();
+  });
+
+  it("is dropped by a snapshot, which does not carry it", () => {
+    const state = initialState();
+    apply(state, envelope(1, { type: "listen.partial", text: "bonjour" }, null));
+    expect(state.partial).toBe("bonjour");
+    const feeds = import.meta.glob<Feed>("../protocol/fixtures/feed/*.json", {
+      import: "default",
+      eager: true,
+    });
+    const feed = feeds["../protocol/fixtures/feed/snapshot_mid_turn.json"];
+    if (feed?.kind !== "snapshot") throw new Error("no snapshot fixture");
+    reload(state, feed);
+    expect(state.partial).toBeNull();
   });
 });
 
@@ -480,6 +529,18 @@ describe("the snapshot a HUD starts from", () => {
     expect(state.onboarding).toEqual(JOURNEY);
   });
 
+  it("carries what comes next, published only when it changes", () => {
+    const feeds = import.meta.glob<Feed>("../protocol/fixtures/feed/*.json", { import: "default", eager: true });
+    const feed = feeds["../protocol/fixtures/feed/snapshot_mid_turn.json"];
+    if (feed?.kind !== "snapshot") throw new Error("no snapshot fixture");
+    const state = initialState();
+    const upcoming = { atMs: 2_000, title: "Appeler Alex" };
+
+    reload(state, { ...feed, status: { ...feed.status, upcoming } });
+
+    expect(state.upcoming).toEqual(upcoming);
+  });
+
   it("counts as a possible restart of the model server: the lost events may hold one", () => {
     const feeds = import.meta.glob<Feed>("../protocol/fixtures/feed/*.json", { import: "default", eager: true });
     const feed = feeds["../protocol/fixtures/feed/snapshot_mid_turn.json"];
@@ -489,6 +550,70 @@ describe("the snapshot a HUD starts from", () => {
     reload(state, feed);
 
     expect(state.modelRestarts).toBe(1);
+  });
+
+  it("closes open popups and clears event-only maps when events were lost", () => {
+    const feeds = import.meta.glob<Feed>("../protocol/fixtures/feed/*.json", { import: "default", eager: true });
+    const feed = feeds["../protocol/fixtures/feed/snapshot_mid_turn.json"];
+    if (feed?.kind !== "snapshot") throw new Error("no snapshot fixture");
+    const state = initialState();
+    const surface: PopupSurface = { kind: "sources", question: "q", query: "q", answer: [], sources: [] };
+    const folder: ModelsFolderState = {
+      folder: { folder: "/data/models", sizeBytes: 100, freeBytes: 500, present: true, isDefault: true },
+      moving: { phase: "idle" },
+    };
+
+    apply(state, envelope(1, { type: "popup.shown", popupId: "p-closed", pluginId: "jarvis.websearch", surface, privacy: "only_query_sent" }, null));
+    apply(state, envelope(2, { type: "popup.closed", popupId: "p-closed" }, null));
+    apply(state, envelope(3, { type: "popup.shown", popupId: "p-open", pluginId: "jarvis.websearch", surface, privacy: "only_query_sent" }, null));
+    apply(state, envelope(4, { type: "plugin.state", pluginId: "jarvis.files", state: { status: "running" } }, null));
+    apply(state, envelope(5, { type: "connection.state", connectionId: "c1", state: { status: "connected", tools: [] } }, null));
+    apply(state, envelope(6, { type: "modelsFolder.state", state: folder }, null));
+    apply(state, envelope(7, { type: "voice.level", input: 42, output: 10 }, null));
+
+    reload(state, feed);
+
+    // The popup already closed keeps its first close time; the open one closes at the snapshot's time.
+    expect(state.popups[0]?.closedAtMs).toBe(1_002);
+    expect(state.popups[1]?.closedAtMs).toBe(feed.tsMs);
+    expect(frameMotion({ openedAtMs: state.popups[1]!.shownAtMs, closedAtMs: state.popups[1]!.closedAtMs }, feed.tsMs, true).present).toBe(false);
+    expect(frameMotion({ openedAtMs: state.popups[1]!.shownAtMs, closedAtMs: state.popups[1]!.closedAtMs }, feed.tsMs + LEAVE.durationMs, false).present).toBe(false);
+    expect(state.plugins).toEqual({});
+    expect(state.connections).toEqual({});
+    expect(state.modelsFolder).toBeNull();
+    // What no screen re-reads keeps its last value until its next event.
+    expect(state.levels).toEqual({ input: 42, output: 10, atMs: 1_007 });
+
+    // A second lag snapshot at the same millisecond still produces a fresh marker object.
+    const first = state.reloaded;
+    reload(state, { ...feed, seq: feed.seq + 10 });
+    expect(state.reloaded).not.toBeNull();
+    expect(state.reloaded).not.toBe(first);
+  });
+
+  it("keeps popups, plugins, connections and the models folder when no event was lost", () => {
+    const feeds = import.meta.glob<Feed>("../protocol/fixtures/feed/*.json", { import: "default", eager: true });
+    const feed = feeds["../protocol/fixtures/feed/snapshot_mid_turn.json"];
+    if (feed?.kind !== "snapshot") throw new Error("no snapshot fixture");
+    const state = initialState();
+    const surface: PopupSurface = { kind: "sources", question: "q", query: "q", answer: [], sources: [] };
+    const folder: ModelsFolderState = {
+      folder: { folder: "/data/models", sizeBytes: 100, freeBytes: 500, present: true, isDefault: true },
+      moving: { phase: "idle" },
+    };
+
+    apply(state, envelope(1, { type: "popup.shown", popupId: "p-open", pluginId: "jarvis.websearch", surface, privacy: "only_query_sent" }, null));
+    apply(state, envelope(2, { type: "plugin.state", pluginId: "jarvis.files", state: { status: "running" } }, null));
+    apply(state, envelope(3, { type: "connection.state", connectionId: "c1", state: { status: "connected", tools: [] } }, null));
+    apply(state, envelope(4, { type: "modelsFolder.state", state: folder }, null));
+
+    reload(state, { ...feed, missed: 0 });
+
+    expect(state.reloaded).toBeNull();
+    expect(state.popups[0]?.closedAtMs).toBeNull();
+    expect(state.plugins).toEqual({ "jarvis.files": { status: "running" } });
+    expect(state.connections).toEqual({ c1: { status: "connected", tools: [] } });
+    expect(state.modelsFolder).toEqual(folder);
   });
 });
 
@@ -502,5 +627,95 @@ describe("the telemetry's history", () => {
     // The first ticks went out of the minute.
     expect(oldest.atMs).toBeGreaterThan(10_000);
     expect(newest.tokensPerSecond).toBe(end.telemetry?.tokensPerSecond);
+  });
+});
+
+describe("recent exchanges of the open conversation", () => {
+  const ended: Event = {
+    type: "turn.ended",
+    status: "done",
+    latency: { firstTokenMs: 100, firstWordMs: null, totalMs: 200 },
+    error: null,
+  };
+
+  function runTurn(state: ReturnType<typeof initialState>, seq: number, id: string, request: string, answer: string): number {
+    apply(state, envelope(seq, { type: "turn.started", input: { source: "text", text: request } }, id));
+    if (answer !== "") apply(state, envelope(seq + 1, { type: "turn.delta", text: answer }, id));
+    apply(state, envelope(seq + 2, ended, id));
+    return seq + 3;
+  }
+
+  it("adds each answered turn on turn.ended, skips empty ones, and excludes the turn shown at the bottom", () => {
+    const state = initialState();
+    let seq = 1;
+    for (let i = 1; i <= 6; i++) seq = runTurn(state, seq, `t${i}`, `q${i}`, `r${i}`);
+    // A turn with no answer is skipped.
+    seq = runTurn(state, seq, "t-empty", "vide ?", "   ");
+
+    // Bottom shows t-empty; the right column keeps the 5 newest answered exchanges.
+    expect(visibleExchanges(state.exchanges, state.turn?.id ?? null).map((e) => e.turnId)).toEqual([
+      "t2",
+      "t3",
+      "t4",
+      "t5",
+      "t6",
+    ]);
+    // When t6 is shown at the bottom, it is excluded and the 5 earlier ones show.
+    expect(visibleExchanges(state.exchanges, "t6").map((e) => e.turnId)).toEqual(["t1", "t2", "t3", "t4", "t5"]);
+    expect(visibleExchanges(state.exchanges, "t6")).toHaveLength(RECENT_EXCHANGES_MAX);
+  });
+
+  it("loads answered exchanges from a snapshot, replaces instead of merging, and never duplicates a turnId", () => {
+    const feeds = import.meta.glob<Feed>("../protocol/fixtures/feed/*.json", { import: "default", eager: true });
+    const feed = feeds["../protocol/fixtures/feed/snapshot_mid_turn.json"];
+    if (feed?.kind !== "snapshot") throw new Error("no snapshot fixture");
+    const state = initialState();
+    // Pre-existing stale exchange must be replaced, not merged.
+    apply(state, envelope(1, { type: "session.changed", exchanges: [{ turnId: "old", request: "old", answer: "old" }] }, null));
+
+    reload(state, feed);
+    // In snapshot_mid_turn, turn 1 is done ("Quelle heure est-il ?") and turn 2 is running.
+    expect(state.exchanges).toEqual([
+      { turnId: "019af3c2-6f00-7c4e-9b1a-3f2e8d6c4b21", request: "Quelle heure est-il ?", answer: "Il est 9 h 30." },
+    ]);
+    // Replaying the same turn's end never duplicates it by turnId.
+    const nextSeq = feed.seq + 1;
+    state.turn = {
+      ...state.turn!,
+      id: "019af3c2-6f00-7c4e-9b1a-3f2e8d6c4b21",
+      input: { source: "text", text: "Quelle heure est-il ?" },
+      text: "Il est 9 h 30.",
+    };
+    apply(state, envelope(nextSeq, ended, "019af3c2-6f00-7c4e-9b1a-3f2e8d6c4b21"));
+    expect(state.exchanges).toHaveLength(1);
+  });
+
+  it("names the files sent with no text", () => {
+    const state = initialState();
+    const input = { source: "text" as const, text: "", attachments: ["C:\\a\\cours.pdf", "/b/fiche.txt"] };
+    apply(state, envelope(1, { type: "turn.started", input }, "t1"));
+    apply(state, envelope(2, { type: "turn.delta", text: "Deux cours." }, "t1"));
+    apply(state, envelope(3, ended, "t1"));
+    expect(state.exchanges[0]?.request).toBe("cours.pdf, fiche.txt");
+  });
+
+  it("a_deleted_session_leaves_no_exchange", () => {
+    const state = initialState();
+    let seq = runTurn(state, 1, "t1", "Bonjour", "Salut.");
+    seq = runTurn(state, seq, "t2", "Météo ?", "Soleil.");
+    expect(visibleExchanges(state.exchanges, state.turn?.id ?? null)).toHaveLength(1);
+
+    apply(state, envelope(seq, { type: "session.changed", exchanges: [] }, null));
+    expect(state.exchanges).toEqual([]);
+    expect(visibleExchanges(state.exchanges, state.turn?.id ?? null)).toEqual([]);
+  });
+
+  it("replaces exchanges when a past session is resumed", () => {
+    const state = initialState();
+    const seq = runTurn(state, 1, "t1", "Un", "Deux");
+    const resumed = [{ turnId: "r1", request: "Ancienne", answer: "Réponse." }];
+    apply(state, envelope(seq, { type: "session.changed", exchanges: resumed }, null));
+    expect(state.exchanges).toEqual(resumed);
+    expect(visibleExchanges(state.exchanges, state.turn?.id ?? null)).toEqual(resumed);
   });
 });

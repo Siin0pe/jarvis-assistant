@@ -8,6 +8,7 @@ use crate::apps::App;
 use crate::battery::Battery;
 use crate::error::DesktopError;
 use crate::volume::{Level, Volume};
+use crate::window::{Arrangement, CloseOutcome, RaiseOutcome, Window};
 
 /// Reads the computer's battery.
 pub(crate) trait BatteryReader {
@@ -63,4 +64,40 @@ pub(crate) trait FolderOpener {
     fn open(&self, folder: &Path) -> io::Result<()> {
         open::that_detached(folder)
     }
+}
+
+/// Lists the windows the user has open, brings one to the front, places it, or
+/// asks it to close.
+pub(crate) trait WindowManager {
+    /// The windows the taskbar shows, the front one first.
+    ///
+    /// # Errors
+    ///
+    /// The system has no way to list them here yet, or refuses.
+    fn windows(&self) -> Result<Vec<Window>, DesktopError>;
+
+    /// Brings `window` to the front, restored when it is minimized, and says
+    /// whether it came.
+    ///
+    /// # Errors
+    ///
+    /// The system has no way to raise them here yet.
+    fn raise(&self, window: &Window) -> Result<RaiseOutcome, DesktopError>;
+
+    /// Puts `window` into `arrangement` (ADR-0149).
+    ///
+    /// # Errors
+    ///
+    /// The system has no way to move windows here yet, the window was closed,
+    /// there is only one screen for [`Arrangement::OtherScreen`], or the
+    /// system refuses.
+    fn place(&self, window: &Window, arrangement: Arrangement) -> Result<(), DesktopError>;
+
+    /// Asks `window` to close, without killing its application (ADR-0149).
+    ///
+    /// # Errors
+    ///
+    /// The system has no way to close windows here yet, the window was already
+    /// closed, or the system refuses.
+    fn close(&self, window: &Window) -> Result<CloseOutcome, DesktopError>;
 }

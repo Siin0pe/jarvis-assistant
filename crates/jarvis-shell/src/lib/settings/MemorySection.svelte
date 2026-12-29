@@ -3,12 +3,13 @@
   // keeps from one conversation to the next, all on this computer. « Se
   // souvenir de mes demandes » (`CoreSettings::memory`) is sent whole with
   // `settings.update`, shown until a newer revision; the items come from
-  // `memory.list`, newest first and by page, and are erased by
-  // `memory.forget` and — once the confirmation is accepted — `memory.clear`.
+  // `memory.list`, newest first and by page, are corrected in place by
+  // `memory.update` (« Modifier »: Entrée saves, Échap cancels), and are erased
+  // by `memory.forget` and — once the confirmation is accepted — `memory.clear`.
   // The screen follows the core: it counts the items it listed against the
   // total the core gives, and a refusal leaves the screen as the core has it.
   // Nothing is decided here.
-  import { untrack } from "svelte";
+  import { tick, untrack } from "svelte";
   import type { Send } from "../bridge/send";
   import type { Clock } from "../clock";
   import type { CommandOutcome } from "../protocol/CommandOutcome";
@@ -21,6 +22,8 @@
   import Button from "../ui/Button.svelte";
   import Checkbox from "../ui/Checkbox.svelte";
   import SettingRow from "../ui/SettingRow.svelte";
+  import TextField from "../ui/TextField.svelte";
+  import { focusAfterRemoval } from "./focus";
   import { newest } from "./revision";
   import { countLabel, MEMORY_PAGE_SIZE, memoryRefusal, rememberedLabel, settingRefusal } from "./memory";
 
@@ -46,6 +49,13 @@
   let announced = $state("");
   let confirming = $state(false);
   let clearing = $state(false);
+  /** The item being corrected, if one is. */
+  let editing = $state<MemoryId | null>(null);
+  /** The text typed for it, and why the core refused it. */
+  let draft = $state("");
+  let refusal = $state("");
+  let saving = $state(false);
+  let section: HTMLElement;
   /** Bumped by a clear: a page asked before it would list erased items again. */
   let erased = 0;
 
@@ -144,6 +154,7 @@
 
   async function forget(id: MemoryId): Promise<void> {
     announced = "";
+    const index = items.findIndex((item) => item.id === id);
     let outcome: CommandOutcome;
     try {
       outcome = await send({ type: "memory.forget", id });
@@ -154,19 +165,99 @@
     if (outcome.status !== "accepted") {
       announced = outcome.status === "rejected" ? memoryRefusal(outcome.error) : texts.memory.refused.other;
       // The core no longer has it: neither does the list.
-      if (outcome.status === "rejected" && outcome.error.code === "unknown_memory_item") drop(id);
+      if (outcome.status === "rejected" && outcome.error.code === "unknown_memory_item") {
+        await drop(id);
+        await tick();
+        focusAfterRemoval(section, "[data-edit]", index, "input[type=checkbox]");
+      }
       return;
     }
-    drop(id);
+    await drop(id);
     announced = texts.memory.forgotten;
+    await tick();
+    focusAfterRemoval(section, "[data-edit]", index, "input[type=checkbox]");
   }
 
-  function drop(id: MemoryId): void {
+  /** Focuses the control `selector` of the item `id` once it is drawn. */
+  async function focusRow(selector: string, id: MemoryId): Promise<void> {
+    await tick();
+    section.querySelector<HTMLElement>(`[data-item="${CSS.escape(id)}"] ${selector}`)?.focus();
+  }
+
+  function edit(item: MemoryItem): void {
+    if (saving) return;
+    announced = "";
+    editing = item.id;
+    draft = item.content;
+    refusal = "";
+    void focusRow("input", item.id);
+  }
+
+  function cancelEdit(id: MemoryId): void {
+    if (saving) return;
+    editing = null;
+    void focusRow("[data-edit]", id);
+  }
+
+  async function save(): Promise<void> {
+    if (editing === null || saving) return;
+    const id = editing;
+    const content = draft;
+    saving = true;
+    announced = "";
+    refusal = "";
+    let outcome: CommandOutcome | null = null;
+    try {
+      outcome = await send({ type: "memory.update", id, content });
+    } catch {
+      // Said below: nothing changed.
+    }
+    saving = false;
+    if (outcome?.status === "accepted") {
+      items = items.map((item) => (item.id === id ? { ...item, content: content.trim() } : item));
+      editing = null;
+      announced = texts.memory.corrected;
+      void focusRow("[data-edit]", id);
+      return;
+    }
+    const error = outcome?.status === "rejected" ? outcome.error : null;
+    // The core no longer has it: neither does the list.
+    if (error?.code === "unknown_memory_item") {
+      const index = items.findIndex((item) => item.id === id);
+      editing = null;
+      announced = memoryRefusal(error);
+      await drop(id);
+      await tick();
+      focusAfterRemoval(section, "[data-edit]", index, "input[type=checkbox]");
+      return;
+    }
+    if (editing !== id) return;
+    if (outcome === null) refusal = texts.memory.refused.unreachable;
+    else refusal = error === null ? texts.memory.refused.other : memoryRefusal(error);
+  }
+
+  /** Escape on the field or its buttons cancels the correction only. */
+  function onEscape(event: KeyboardEvent, id: MemoryId): void {
+    // A key that ends an input method's composition is not for us.
+    if (event.key !== "Escape" || event.isComposing) return;
+    // The window's Escape would close the settings.
+    event.preventDefault();
+    cancelEdit(id);
+  }
+
+  function onFieldKey(event: KeyboardEvent, id: MemoryId): void {
+    if (event.key === "Enter" && !event.isComposing) {
+      event.preventDefault();
+      void save();
+    } else onEscape(event, id);
+  }
+
+  async function drop(id: MemoryId): Promise<void> {
     if (!items.some((item) => item.id === id)) return;
     items = items.filter((item) => item.id !== id);
     total = Math.max(0, total - 1);
     // An emptied page with more after it shows the next one.
-    if (items.length === 0 && next !== null) void more();
+    if (items.length === 0 && next !== null) await more();
   }
 
   async function clearAll(): Promise<void> {
@@ -187,6 +278,7 @@
       return;
     }
     confirming = false;
+    editing = null;
     erased += 1;
     items = [];
     total = 0;
@@ -198,7 +290,7 @@
   void load();
 </script>
 
-<section aria-labelledby="memory-title" aria-busy={page === "loading" || (shown === null && loaded.kind !== "failed")}>
+<section bind:this={section} aria-labelledby="memory-title" aria-busy={page === "loading" || (shown === null && loaded.kind !== "failed")}>
   <h2 id="memory-title" class="text-title">{texts.memory.title}</h2>
 
   {#if shown === null}
@@ -230,14 +322,40 @@
   {:else}
     <ul class="items">
       {#each items as item (item.id)}
-        <li class="item">
-          <span class="text">
-            <span class="content">{item.content}</span>
-            <span class="date">{rememberedLabel(item.createdAtMs, nowMs)}</span>
-          </span>
-          <Button size="compact" aria-label={texts.memory.forgetThis(item.content)} onclick={() => void forget(item.id)}>
-            {texts.memory.forget}
-          </Button>
+        <li class="item" data-item={item.id}>
+          {#if editing === item.id}
+            <div class="text">
+              <TextField
+                label={texts.memory.editField}
+                bind:value={draft}
+                error={refusal || undefined}
+                readonly={saving}
+                onkeydown={(event) => onFieldKey(event, item.id)}
+              />
+              <span class="visually-hidden" role="alert">{refusal}</span>
+            </div>
+            <span class="actions">
+              <Button size="compact" aria-disabled={saving} onclick={() => void save()} onkeydown={(event) => onEscape(event, item.id)}>
+                {texts.memory.save}
+              </Button>
+              <Button size="compact" aria-disabled={saving} onclick={() => cancelEdit(item.id)} onkeydown={(event) => onEscape(event, item.id)}>
+                {texts.memory.cancel}
+              </Button>
+            </span>
+          {:else}
+            <span class="text">
+              <span class="content">{item.content}</span>
+              <span class="date">{rememberedLabel(item.createdAtMs, nowMs)}</span>
+            </span>
+            <span class="actions">
+              <Button size="compact" data-edit aria-label={texts.memory.editThis(item.content)} onclick={() => edit(item)}>
+                {texts.memory.edit}
+              </Button>
+              <Button size="compact" aria-label={texts.memory.forgetThis(item.content)} onclick={() => void forget(item.id)}>
+                {texts.memory.forget}
+              </Button>
+            </span>
+          {/if}
         </li>
       {/each}
     </ul>
@@ -277,17 +395,17 @@
 
   .items {
     list-style: none;
-    margin: var(--space-20) 0 0;
+    margin: var(--space-16) 0 0;
     padding: 0;
   }
 
-  /* The mockup's memory row: the text and its date, then « Oublier ». */
+  /* The mockup's memory row: the text and its date, then its buttons. */
   .item {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     gap: var(--space-16);
     align-items: center;
-    padding: 13px 0;
+    padding: var(--space-12) 0;
     border-top: var(--stroke-hairline) solid var(--color-line-faint);
   }
 
@@ -305,12 +423,12 @@
   .date {
     display: block;
     margin-top: 3px;
-    font-size: var(--text-caption);
+    font-size: var(--text-small);
     color: var(--color-text-muted);
   }
 
   .more {
-    margin-top: var(--space-14);
+    margin-top: var(--space-12);
   }
 
   /* « 5 souvenirs affichés sur 38 », then the amber « Tout effacer ». */
@@ -319,7 +437,7 @@
     justify-content: space-between;
     align-items: center;
     gap: var(--space-16);
-    margin-top: var(--space-20);
+    margin-top: var(--space-16);
   }
 
   .count {
@@ -329,7 +447,7 @@
 
   .confirm {
     margin-top: var(--space-16);
-    padding: var(--space-14) var(--space-16);
+    padding: var(--space-12) var(--space-16);
     border: var(--stroke-hairline) solid var(--color-warning);
     border-radius: var(--radius);
     font-size: var(--text-small);
@@ -341,7 +459,7 @@
 
   .actions {
     display: flex;
-    gap: var(--space-10);
+    gap: var(--space-8);
     flex-wrap: wrap;
   }
 

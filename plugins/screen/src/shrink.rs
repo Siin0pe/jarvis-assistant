@@ -136,7 +136,7 @@ fn span(at: usize, to: usize, from: usize) -> (usize, usize) {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{Frame, LOOK_TOKENS, SCREEN_TOKENS_MIN, TOKEN_EDGE, fit, share, size_for};
 
     #[test]
     fn one_screen_gets_the_whole_budget_and_three_share_it() {

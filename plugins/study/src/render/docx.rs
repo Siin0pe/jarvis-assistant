@@ -56,8 +56,10 @@ pub(crate) fn blocks(document: &Document) -> Vec<Block> {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
-    use crate::document::{Callout, CodeExample, Language, Tone};
+    use super::{Block, Document, Part, blocks};
+    use jarvis_protocol::Lang;
+
+    use crate::document::{Callout, CodeExample, Tone};
 
     #[test]
     fn each_part_takes_a_word_block() {
@@ -65,7 +67,7 @@ mod tests {
             kind: "Fiche de révision".to_owned(),
             title: "Pointeurs".to_owned(),
             course: Some("TP 2".to_owned()),
-            language: Language::Fr,
+            language: Lang::Fr,
             parts: vec![
                 Part::Callout(Callout {
                     tone: Tone::Key,

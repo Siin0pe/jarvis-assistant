@@ -1,41 +1,79 @@
 //! One answer's plan: its calls reviewed together by the gate, then the
-//! allowed ones run in order, their results given to the model. The loop
-//! and a plugin surface's action (`action.rs`) both run a plan through here.
+//! allowed ones run—adjacent reads together in the turn's task, every other
+//! call one at a time as a barrier (ADR-0168)—with results published and
+//! given to the model in call order. The loop and a plugin surface's action
+//! (`action.rs`) both run a plan through here.
 
+use std::collections::HashMap;
+use std::time::Duration;
+
+use futures::future::try_join_all;
 use jarvis_protocol::{
-    ChatMessage, EngineEvent, ToolCall, ToolContent, ToolOutcome, ToolResult, Turn,
+    ChatMessage, Decision, EngineEvent, ToolCall, ToolCallId, ToolContent, ToolOutcome, ToolResult,
+    Turn,
 };
 use tokio::sync::mpsc;
 use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
 
 use super::super::calls::{USER_REFUSED, refused_result, result_text};
-use super::super::ports::{PlanFacts, Reviewed, Verdict};
-use super::super::seen;
+use super::super::given;
+use super::super::ports::{PlanFacts, PlanGate, Reviewed, Verdict};
+use super::super::tool_ids;
 use super::deferred::Deferred;
+use super::exact::PlanWords;
 use super::execute::execute;
+use super::long_file::Reading;
 use super::mail::MailWork;
 use super::parts::Parts;
+use super::repeat;
+use super::seen::Seen;
 use super::stop::{Stop, emit, race};
+use crate::account_tool;
+use crate::connections_tool;
 use crate::plugins_tool;
 use crate::quiet_tool::{self, Quiet};
 use crate::settings_tool;
 
-/// The turn a plan runs in, and the tools it may load.
-#[derive(Clone, Copy)]
+/// The turn a plan runs in, the tools it may load, and what reads its long
+/// files; `None` for a plugin surface's action, whose result the model does
+/// not read.
 pub(super) struct Within<'a> {
     pub(super) turn: &'a Turn,
     pub(super) deferred: &'a Deferred,
+    pub(super) reading: Option<&'a mut Reading>,
 }
 
 impl<'a> Within<'a> {
-    pub(super) const fn new(turn: &'a Turn, deferred: &'a Deferred) -> Self {
-        Self { turn, deferred }
+    pub(super) const fn new(
+        turn: &'a Turn,
+        deferred: &'a Deferred,
+        reading: &'a mut Reading,
+    ) -> Self {
+        Self {
+            turn,
+            deferred,
+            reading: Some(reading),
+        }
     }
 }
 
-/// What became of a plan's calls.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// Borrowed handles shared by every step of one plan.
+#[derive(Clone, Copy)]
+struct RunCtx<'a> {
+    parts: &'a Parts,
+    turn: &'a Turn,
+    deferred: &'a Deferred,
+    cancel: &'a CancellationToken,
+    events: &'a mpsc::Sender<EngineEvent>,
+    /// What the turn last called the object a call names by its id alone.
+    named: &'a HashMap<ToolCallId, String>,
+    /// The plugin that « plugins.enable » turns on, by call.
+    plugins_off: &'a HashMap<ToolCallId, String>,
+}
+
+/// What became of a plan's calls: the most that one of them reached.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub(super) enum PlanEnd {
     /// It held none: each waits for its tool to load.
     Empty,
@@ -43,19 +81,361 @@ pub(super) enum PlanEnd {
     Refused,
     /// None ran, and the user refused one at least.
     UserRefused,
-    /// At least one ran.
+    /// None ran: the user said « not now » to linking an account, the only
+    /// call the card asked about.
+    NotNow,
+    /// At least one ran, and none succeeded.
+    Failed,
+    /// At least one succeeded.
     Ran,
+}
+
+/// How the calls of the turn went: the worst of them.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub(super) enum Calls {
+    /// None ran yet.
+    #[default]
+    NoneRan,
+    /// Each one succeeded.
+    AllDone,
+    /// One failed, or was refused or set aside.
+    NotAllDone,
+}
+
+impl Calls {
+    /// How one call with `outcome` went.
+    fn of(outcome: ToolOutcome) -> Self {
+        if outcome == ToolOutcome::Done {
+            Self::AllDone
+        } else {
+            Self::NotAllDone
+        }
+    }
 }
 
 /// What running one plan changes for the rest of the turn.
 pub(super) struct PlanOutcome {
     pub(super) end: PlanEnd,
+    pub(super) calls: Calls,
     pub(super) quiet: Option<Quiet>,
-    pub(super) plugins_enabled: bool,
+    /// Whether the plugins or the connections give new tools: the loop reads
+    /// them again.
+    pub(super) tools_joined: bool,
     /// Whether a call that may change something ran.
     pub(super) changed: bool,
     /// The most its successful calls did for a mail.
     pub(super) mail: MailWork,
+    /// The calls that succeeded, by the model's id, each with the digest of
+    /// its result (`repeat.rs`).
+    pub(super) done: Vec<(String, u64)>,
+    /// What the plugins wrote for the user (ADR-0166).
+    pub(super) words: PlanWords,
+}
+
+impl PlanOutcome {
+    /// The outcome of a plan that holds no call.
+    fn empty() -> Self {
+        Self {
+            end: PlanEnd::Empty,
+            calls: Calls::NoneRan,
+            quiet: None,
+            tools_joined: false,
+            changed: false,
+            mail: MailWork::Nothing,
+            done: Vec::new(),
+            words: PlanWords::default(),
+        }
+    }
+}
+
+/// One allowed call ready to run, with the id the model gave it.
+struct AllowedCall {
+    model_id: String,
+    call: ToolCall,
+}
+
+/// Why a call of the plan did not run.
+enum Refusal {
+    /// Refused by a rule, or left out of the gate's answer.
+    Rule(String),
+    /// The user said « non » on the card.
+    User,
+}
+
+/// One call the gate refused or left out, never run.
+struct RefusedCall {
+    model_id: String,
+    call: ToolCall,
+    reason: Refusal,
+}
+
+/// One sequential unit of a plan (ADR-0168): adjacent allowed reads run
+/// together; any change, core tool, unknown effect or refused call stands
+/// alone as a barrier.
+enum PlanStep {
+    /// One or more adjacent allowed reads (`PlanGate::changes_nothing`).
+    Reads(Vec<AllowedCall>),
+    /// One allowed call that may change something, is a core tool, or has an
+    /// unknown effect.
+    Change(AllowedCall),
+    /// One call refused by a rule, the user, or left out of the gate's answer.
+    Refused(RefusedCall),
+}
+
+/// Whether the card of the plan asked for an account alone: its « non » reads
+/// « Pas maintenant » (`linkedAccount` of the HUD). The calls that needed no
+/// validation are refused with it.
+fn asks_an_account_alone(reviewed: &[Reviewed]) -> bool {
+    let mut asked = reviewed
+        .iter()
+        .filter(|one| one.call.decision == Some(Decision::Ask));
+    matches!((asked.next(), asked.next()), (Some(one), None) if account_tool::is_link(&one.call))
+}
+
+/// Groups the reviewed calls of a plan into sequential steps: adjacent
+/// allowed reads join one [`PlanStep::Reads`] batch, and every other call
+/// stands alone as a barrier.
+fn partition(
+    gate: &dyn PlanGate,
+    calls: Vec<(String, ToolCall)>,
+    mut reviewed: Vec<Reviewed>,
+) -> Vec<PlanStep> {
+    let mut steps: Vec<PlanStep> = Vec::with_capacity(calls.len());
+    for (model_id, call) in calls {
+        let entry = reviewed
+            .iter()
+            .position(|one| one.call.id == call.id)
+            .map(|index| reviewed.swap_remove(index));
+        match entry {
+            Some(Reviewed {
+                call: allowed,
+                verdict: Verdict::Allow,
+            }) => {
+                if gate.changes_nothing(&allowed) {
+                    let allowed = AllowedCall {
+                        model_id,
+                        call: allowed,
+                    };
+                    if let Some(PlanStep::Reads(batch)) = steps.last_mut() {
+                        batch.push(allowed);
+                    } else {
+                        steps.push(PlanStep::Reads(vec![allowed]));
+                    }
+                } else {
+                    steps.push(PlanStep::Change(AllowedCall {
+                        model_id,
+                        call: allowed,
+                    }));
+                }
+            }
+            Some(Reviewed {
+                call: refused,
+                verdict: Verdict::Refuse { reason },
+            }) => steps.push(PlanStep::Refused(RefusedCall {
+                model_id,
+                call: refused,
+                reason: Refusal::Rule(reason),
+            })),
+            Some(Reviewed {
+                call: refused,
+                verdict: Verdict::UserRefused,
+            }) => steps.push(PlanStep::Refused(RefusedCall {
+                model_id,
+                call: refused,
+                reason: Refusal::User,
+            })),
+            // Never run a call the gate did not see, and let the turn show
+            // why.
+            None => steps.push(PlanStep::Refused(RefusedCall {
+                model_id,
+                call,
+                reason: Refusal::Rule("the call was not reviewed".to_owned()),
+            })),
+        }
+    }
+    steps
+}
+
+/// State accumulated as a plan's steps complete, in call order.
+struct PlanState<'a> {
+    end: PlanEnd,
+    ran: Calls,
+    quiet: Option<Quiet>,
+    tools_joined: bool,
+    changed: bool,
+    mail: MailWork,
+    answers: Vec<CallAnswer>,
+    done: Vec<(String, u64)>,
+    words: PlanWords,
+    seen: &'a mut Seen,
+    reading: Option<&'a mut Reading>,
+}
+
+impl<'a> PlanState<'a> {
+    fn new(seen: &'a mut Seen, reading: Option<&'a mut Reading>) -> Self {
+        Self {
+            end: PlanEnd::Refused,
+            ran: Calls::NoneRan,
+            quiet: None,
+            tools_joined: false,
+            changed: false,
+            mail: MailWork::default(),
+            answers: Vec::new(),
+            done: Vec::new(),
+            words: PlanWords::default(),
+            seen,
+            reading,
+        }
+    }
+
+    /// Records the result of one allowed call that ran, in call order: a long
+    /// file is read in parts here, one at a time, so that the files of a plan
+    /// share the request's room in that order. Its call lasts until then.
+    async fn record_ran(
+        &mut self,
+        ctx: RunCtx<'_>,
+        ran_call: AllowedCall,
+        mut result: ToolResult,
+        mut duration: Duration,
+    ) -> Result<(), Stop> {
+        let AllowedCall { model_id, call } = ran_call;
+        if let Some(reading) = &mut self.reading {
+            let started = Instant::now();
+            reading
+                .fit(ctx.parts, &call, &mut result, ctx.cancel, ctx.events)
+                .await?;
+            duration += started.elapsed();
+        }
+        self.quiet = stronger(self.quiet, quiet_tool::quiet(&call));
+        self.end = self.end.max(PlanEnd::Failed);
+        if result.outcome == ToolOutcome::Done {
+            self.end = PlanEnd::Ran;
+            self.tools_joined |= plugins_tool::is_enable(&call)
+                || account_tool::is_link(&call)
+                || connections_tool::is_add(&call);
+            self.mail = self.mail.max(MailWork::of(&call));
+        }
+        // Read by the model from here on, whatever it says.
+        if ctx.parts.gate.untrusted_output(&call)
+            && !self.seen.untrusted_sources.contains(&call.tool)
+        {
+            self.seen.untrusted_sources.push(call.tool.clone());
+        }
+        self.record_result(ctx, model_id, &call, result, Some(duration))
+            .await
+    }
+
+    /// Records one refused call and publishes its refused result.
+    async fn record_refused(&mut self, ctx: RunCtx<'_>, refused: RefusedCall) -> Result<(), Stop> {
+        let RefusedCall {
+            model_id,
+            call,
+            reason,
+        } = refused;
+        let reason = match &reason {
+            Refusal::Rule(reason) => reason.as_str(),
+            Refusal::User => {
+                self.end = self.end.max(PlanEnd::UserRefused);
+                USER_REFUSED
+            }
+        };
+        let result = refuse(&call, reason, ctx.cancel, ctx.events).await?;
+        self.record_result(ctx, model_id, &call, result, None).await
+    }
+
+    /// Writes the call's receipt (ADR-0132), emits `ToolResult` and keeps what
+    /// the model reads of the call.
+    async fn record_result(
+        &mut self,
+        ctx: RunCtx<'_>,
+        model_id: String,
+        call: &ToolCall,
+        mut result: ToolResult,
+        duration: Option<Duration>,
+    ) -> Result<(), Stop> {
+        // The result leaves the core without its names: the cards and receipts
+        // read them, the HUD and the history do not (ADR-0112).
+        if let Some(names) = result.names.take() {
+            for (id, name) in names {
+                self.seen.names.record(&call.plugin_id, id, name);
+            }
+        }
+        let name = ctx.named.get(&call.id);
+        let name = name.or_else(|| ctx.plugins_off.get(&call.id));
+        // The model never reads it: it is the user's, whatever the answer says.
+        result.receipt = ctx.parts.gate.receipt(
+            call,
+            result.outcome,
+            name.map(String::as_str),
+            ctx.turn.lang,
+        );
+        self.ran = self.ran.max(Calls::of(result.outcome));
+        self.words
+            .take(&*ctx.parts.gate, call, &mut result, ctx.turn.lang);
+        let answer = CallAnswer::of(model_id, &result);
+        self.done
+            .extend(repeat::succeeded(&answer.call_id, &result, &answer.text));
+        self.answers.push(answer);
+        // The result moves into its event: only its images were copied.
+        emit(
+            ctx.events,
+            ctx.cancel,
+            EngineEvent::ToolResult { result, duration },
+        )
+        .await
+    }
+
+    fn finish(self) -> (PlanOutcome, Vec<CallAnswer>) {
+        let outcome = PlanOutcome {
+            end: self.end,
+            calls: self.ran,
+            quiet: self.quiet,
+            tools_joined: self.tools_joined,
+            changed: self.changed,
+            mail: self.mail,
+            done: self.done,
+            words: self.words,
+        };
+        (outcome, self.answers)
+    }
+}
+
+/// Publishes that `call` starts (`ToolUse`) and its slow-tool notice when its
+/// manifest declares one (`ToolSlow`).
+async fn announce_start(ctx: RunCtx<'_>, call: &ToolCall) -> Result<(), Stop> {
+    // Cloned so the caller keeps `call` for execution and post-execution recording.
+    emit(ctx.events, ctx.cancel, EngineEvent::ToolUse(call.clone())).await?;
+    if let Some(text) = ctx.parts.gate.slow(call, ctx.turn.lang) {
+        emit(
+            ctx.events,
+            ctx.cancel,
+            EngineEvent::ToolSlow {
+                // Shared with `call`, which stays owned by the caller until recorded.
+                call_id: call.id.clone(),
+                text,
+            },
+        )
+        .await?;
+    }
+    Ok(())
+}
+
+/// Runs one allowed call in the turn's task and measures how long it took.
+async fn run_call(ctx: RunCtx<'_>, call: &ToolCall) -> Result<(ToolResult, Duration), Stop> {
+    // Timed here, where the tool runs: the events reach the bus when the
+    // orchestrator reads them, a call and its result possibly together.
+    let started = Instant::now();
+    let result = execute(
+        ctx.parts,
+        ctx.deferred,
+        ctx.turn,
+        call,
+        ctx.cancel,
+        ctx.events,
+    )
+    .await
+    .ok_or(Stop::Interrupted)?;
+    Ok((result, started.elapsed()))
 }
 
 /// Records that `call` never ran, for `reason`: kept in the turn, so the
@@ -80,6 +460,63 @@ fn stronger(one: Option<Quiet>, other: Option<Quiet>) -> Option<Quiet> {
     }
 }
 
+/// What the model reads of one call.
+pub(super) struct CallAnswer {
+    /// The model's id for the call.
+    call_id: String,
+    text: String,
+    /// The images of the result, which `text` announces.
+    images: Vec<ToolContent>,
+    /// Whether the call succeeded and gave nothing but images.
+    images_alone: bool,
+}
+
+impl CallAnswer {
+    fn of(call_id: String, result: &ToolResult) -> Self {
+        // The result itself goes to the HUD: only its images are copied.
+        let images: Vec<ToolContent> = result
+            .content
+            .iter()
+            .filter(|part| matches!(part, ToolContent::Image { .. }))
+            .cloned()
+            .collect();
+        Self {
+            call_id,
+            text: result_text(result),
+            images_alone: result.outcome == ToolOutcome::Done
+                && !images.is_empty()
+                && images.len() == result.content.len(),
+            images,
+        }
+    }
+
+    /// The images, when the call gave nothing else; the whole answer
+    /// otherwise.
+    pub(super) fn into_images(self) -> Result<Vec<ToolContent>, Self> {
+        if self.images_alone {
+            Ok(self.images)
+        } else {
+            Err(self)
+        }
+    }
+}
+
+/// Gives the model `answers`: a tool message each, then their images.
+pub(super) fn push_answers(
+    messages: &mut Vec<ChatMessage>,
+    answers: impl IntoIterator<Item = CallAnswer>,
+) {
+    let mut images = Vec::new();
+    for answer in answers {
+        images.extend(answer.images);
+        messages.push(ChatMessage::Tool {
+            call_id: answer.call_id,
+            text: answer.text,
+        });
+    }
+    messages.extend(images_message(images));
+}
+
 /// The message that gives the model `images`, if any: chat tool messages
 /// carry text only, so images follow as a user message.
 fn images_message(images: Vec<ToolContent>) -> Option<ChatMessage> {
@@ -92,124 +529,128 @@ fn images_message(images: Vec<ToolContent>) -> Option<ChatMessage> {
     })
 }
 
-/// Has the calls of one answer reviewed together, then runs the allowed
-/// ones in order, one at a time, and gives every result to the model. A
-/// call whose result is text from outside joins `untrusted_sources`, which
-/// the next steps' plans carry. Returns how an allowed `listen.pause` or
-/// `turn.stop` ends the turn, and whether `plugins.enable` succeeded.
+/// Runs the calls of one answer ([`run_calls`]) and gives every result to the
+/// model, in call order.
 pub(super) async fn run_plan(
     parts: &Parts,
-    Within { turn, deferred }: Within<'_>,
+    within: Within<'_>,
     calls: Vec<(String, ToolCall)>,
     cancel: &CancellationToken,
     events: &mpsc::Sender<EngineEvent>,
     messages: &mut Vec<ChatMessage>,
-    untrusted_sources: &mut Vec<String>,
+    seen: &mut Seen,
 ) -> Result<PlanOutcome, Stop> {
+    let (outcome, answers) = run_calls(parts, within, calls, cancel, events, seen).await?;
+    push_answers(messages, answers);
+    Ok(outcome)
+}
+
+/// Has `calls` reviewed together, then runs the allowed ones—adjacent reads
+/// together in the turn's task, changes and core or unknown tools one at a
+/// time as barriers (ADR-0168)—and returns what the model reads of each, in
+/// call order. A call whose result is text from outside joins the turn's
+/// `untrusted_sources` in that same order, and a result's names join its
+/// names, which the next steps' plans carry. Returns how an allowed
+/// `listen.pause` or `turn.stop` ends the turn, and whether new tools joined
+/// (`plugins.enable`, `connections.link`, a connection added).
+pub(super) async fn run_calls(
+    parts: &Parts,
+    Within {
+        turn,
+        deferred,
+        mut reading,
+    }: Within<'_>,
+    calls: Vec<(String, ToolCall)>,
+    cancel: &CancellationToken,
+    events: &mpsc::Sender<EngineEvent>,
+    seen: &mut Seen,
+) -> Result<(PlanOutcome, Vec<CallAnswer>), Stop> {
     // Every call of the answer waits for its tool to load: no plan to review.
     if calls.is_empty() {
-        return Ok(PlanOutcome {
-            end: PlanEnd::Empty,
-            quiet: None,
-            plugins_enabled: false,
-            changed: false,
-            mail: MailWork::Nothing,
-        });
+        return Ok((PlanOutcome::empty(), Vec::new()));
     }
-    let turn_id = &turn.id;
-    let mut end = PlanEnd::Refused;
-    let mut quiet = None;
-    let mut plugins_enabled = false;
-    let mut changed = false;
-    let mut mail = MailWork::default();
+    // Cloned for `gate.review`, which takes ownership while `calls` keeps any
+    // call the gate leaves out of its answer.
     let plan: Vec<ToolCall> = calls.iter().map(|(_, call)| call.clone()).collect();
     let settings_now = settings_tool::current_values(&parts.settings, &plan);
-    let plugins_off = parts.plugins_tool.left_off(&plan);
-    let named = seen::names(&*parts.gate, &plan, messages);
+    let plugins_off = parts.plugins_tool.left_off(&plan, turn.lang);
+    let mut named = tool_ids::names(&*parts.gate, &plan, &seen.names);
+    let still_on = parts.plugins_tool.still_on(&plan, turn.lang);
+    let found = parts.connections_tool.found(&turn.id);
     let facts = PlanFacts {
         lang: turn.lang,
-        untrusted_sources,
+        untrusted_sources: &seen.untrusted_sources,
         settings_now: &settings_now,
         plugins_off: &plugins_off,
         named: &named,
+        found: &found,
     };
-    let reviewed = race(cancel, parts.gate.review(turn_id, plan, &facts, cancel)).await?;
-
-    let mut images = Vec::new();
-    for (model_id, call) in calls {
-        let (result, duration) = match reviewed.iter().find(|review| review.call.id == call.id) {
-            Some(Reviewed {
-                call: allowed,
-                verdict: Verdict::Allow,
-            }) => {
-                end = PlanEnd::Ran;
-                changed |= !parts.gate.changes_nothing(allowed);
-                emit(events, cancel, EngineEvent::ToolUse(allowed.clone())).await?;
-                if let Some(wait) = parts.gate.slow(allowed, turn.lang) {
-                    emit(events, cancel, EngineEvent::ToolSlow(wait)).await?;
-                }
-                // Timed here, where the tool runs: the events reach the bus
-                // when the orchestrator reads them, a call and its result
-                // possibly together.
-                let started = Instant::now();
-                let result = execute(parts, deferred, turn_id, allowed, cancel)
-                    .await
-                    .ok_or(Stop::Interrupted)?;
-                let duration = started.elapsed();
-                quiet = stronger(quiet, quiet_tool::quiet(allowed));
-                if result.outcome == ToolOutcome::Done {
-                    plugins_enabled |= plugins_tool::is_enable(allowed);
-                    mail = mail.max(MailWork::of(allowed));
-                }
-                // Read by the model from here on, whatever it says.
-                if parts.gate.untrusted_output(allowed)
-                    && !untrusted_sources.contains(&allowed.tool)
-                {
-                    untrusted_sources.push(allowed.tool.clone());
-                }
-                (result, Some(duration))
-            }
-            Some(Reviewed {
-                call: refused,
-                verdict: Verdict::Refuse { reason },
-            }) => (refuse(refused, reason, cancel, events).await?, None),
-            Some(Reviewed {
-                call: refused,
-                verdict: Verdict::UserRefused,
-            }) => {
-                if end == PlanEnd::Refused {
-                    end = PlanEnd::UserRefused;
-                }
-                (refuse(refused, USER_REFUSED, cancel, events).await?, None)
-            }
-            // Never run a call the gate did not see, and let the turn show
-            // why.
-            None => {
-                let reason = "the call was not reviewed";
-                (refuse(&call, reason, cancel, events).await?, None)
-            }
-        };
-        let text = result_text(&result);
-        images.extend(
-            result
-                .content
-                .iter()
-                .filter(|part| matches!(part, ToolContent::Image { .. }))
-                .cloned(),
-        );
-        // The result moves into its event: only its images were copied.
-        emit(events, cancel, EngineEvent::ToolResult { result, duration }).await?;
-        messages.push(ChatMessage::Tool {
-            call_id: model_id,
-            text,
+    let reviewed = race(cancel, parts.gate.review(&turn.id, plan, &facts, cancel)).await?;
+    if let Some(reading) = &mut reading {
+        let files = reviewed.iter().filter(|one| {
+            matches!(one.verdict, Verdict::Allow) && parts.gate.reads_file(&one.call).is_some()
         });
+        reading.expect(files.count());
     }
-    messages.extend(images_message(images));
-    Ok(PlanOutcome {
-        end,
-        quiet,
-        plugins_enabled,
-        changed,
-        mail,
-    })
+    let account_card = asks_an_account_alone(&reviewed);
+    // Only for the receipts: the gate has already reviewed the plan.
+    named.extend(still_on);
+
+    let ctx = RunCtx {
+        parts,
+        turn,
+        deferred,
+        cancel,
+        events,
+        named: &named,
+        plugins_off: &plugins_off,
+    };
+    let mut state = PlanState::new(seen, reading);
+    for step in partition(&*parts.gate, calls, reviewed) {
+        match step {
+            PlanStep::Reads(reads) => {
+                for read in &reads {
+                    announce_start(ctx, &read.call).await?;
+                }
+                let finished =
+                    try_join_all(reads.iter().map(|read| run_call(ctx, &read.call))).await?;
+                // A cancel may have fired right as the last read completed.
+                if cancel.is_cancelled() {
+                    return Err(Stop::Interrupted);
+                }
+                for (read, (result, duration)) in reads.into_iter().zip(finished) {
+                    state.record_ran(ctx, read, result, duration).await?;
+                }
+            }
+            PlanStep::Change(change) => {
+                state.changed = true;
+                if connections_tool::is_find(&change.call)
+                    && !state.seen.untrusted_sources.is_empty()
+                {
+                    state
+                        .record_refused(
+                            ctx,
+                            RefusedCall {
+                                model_id: change.model_id,
+                                call: change.call,
+                                reason: Refusal::Rule(given::FIND_AFTER_UNTRUSTED.to_owned()),
+                            },
+                        )
+                        .await?;
+                    continue;
+                }
+                announce_start(ctx, &change.call).await?;
+                let (result, duration) = run_call(ctx, &change.call).await?;
+                state.record_ran(ctx, change, result, duration).await?;
+            }
+            PlanStep::Refused(refused) => {
+                state.record_refused(ctx, refused).await?;
+            }
+        }
+    }
+    let (mut outcome, answers) = state.finish();
+    if account_card && outcome.end == PlanEnd::UserRefused {
+        outcome.end = PlanEnd::NotNow;
+    }
+    Ok((outcome, answers))
 }

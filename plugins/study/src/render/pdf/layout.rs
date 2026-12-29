@@ -6,7 +6,6 @@
 //! code on a tinted block.
 
 use crate::document::{Callout, CodeExample, Document, Part, Tone};
-use crate::render::code::highlight;
 use crate::render::pdf::font::Font;
 use crate::render::pdf::style::{
     ACCENT, BAR, BODY, CODE, CONTENT_WIDTH, FOOTER_ROOM, Fill, INDENT, KEY, Line, MARGIN, MUTED,
@@ -183,7 +182,7 @@ impl Flow {
         self.space(8.0, None, false);
     }
 
-    /// A code block: its lines in their colours on a tinted band, wrapped at
+    /// A code block: its lines on a tinted band, wrapped at
     /// [`CODE_COLUMNS`] characters, then its caption.
     fn code(&mut self, example: &CodeExample) {
         let fill = Fill {
@@ -197,8 +196,9 @@ impl Flow {
         };
         self.space(4.0, None, false);
         self.space(PADDING * 0.8, Some(fill), false);
-        for tokens in highlight(example.language.as_deref(), &example.code) {
-            for runs in code_lines(&tokens) {
+        for code_line in example.code.lines() {
+            let code_line = code_line.trim_end_matches('\r').replace('\t', "    ");
+            for runs in code_lines(&code_line) {
                 self.lines.push(line(runs, CODE, frame, false));
             }
         }
@@ -313,16 +313,20 @@ fn line(runs: Vec<Run>, style: (f32, f32), frame: Frame, keep_with_next: bool) -
 
 #[cfg(test)]
 mod tests {
-    use super::*;
-    use crate::document::Language;
+    use super::{
+        Callout, CodeExample, Document, FOOTER_ROOM, Font, Line, MARGIN, PAGE_HEIGHT, Part, Tone,
+        WARNING, lines, paginate,
+    };
     use crate::render::pdf::font::encode;
+    use crate::render::pdf::style::CODE;
+    use jarvis_protocol::Lang;
 
     fn document(parts: Vec<Part>) -> Document {
         Document {
             kind: "Fiche de révision".to_owned(),
             title: "Les pointeurs".to_owned(),
             course: None,
-            language: Language::Fr,
+            language: Lang::Fr,
             parts,
         }
     }
@@ -359,6 +363,35 @@ mod tests {
             [b"\x95|".as_slice(), encode("Oublier free.").as_slice()].concat(),
         ];
         assert_eq!(text_of(&lines)[2..], expected);
+    }
+
+    #[test]
+    fn a_code_block_keeps_its_lines_and_expands_tabs() {
+        let lines = lines(&document(vec![Part::Code(CodeExample {
+            language: Some("c".to_owned()),
+            code: "int\tx = 1;\r\n\nint *p;".to_owned(),
+            caption: None,
+        })]));
+        let code: Vec<String> = lines
+            .iter()
+            .filter(|line| {
+                !line.runs.is_empty() && line.runs.iter().all(|run| run.font == Font::Mono)
+            })
+            .map(|line| {
+                let bytes: Vec<u8> = line
+                    .runs
+                    .iter()
+                    .flat_map(|run| run.text.iter().copied())
+                    .collect();
+                String::from_utf8_lossy(&bytes).into_owned()
+            })
+            .collect();
+        assert_eq!(code, ["int    x = 1;", "int *p;"]);
+        let band_lines = lines
+            .iter()
+            .filter(|line| line.fill.is_some() && (line.height - CODE.1).abs() < 0.01)
+            .count();
+        assert_eq!(band_lines, 3, "the blank line stays");
     }
 
     #[test]

@@ -7,8 +7,8 @@ use std::time::Duration;
 use async_trait::async_trait;
 use jarvis_protocol::mock::MockVoiceLink;
 use jarvis_protocol::{
-    AudioDevice, CoreSettings, CpuProbe, GpuProbe, GpuSample, Hardware, Lang, ListenState,
-    NvidiaCard, TurnId, VoiceError, VoiceEvent, VoiceLevels, VoiceLink, VoiceMode,
+    AudioDevice, CoreSettings, CpuProbe, GpuProbe, GpuSample, GraphicsCard, Hardware, Lang,
+    ListenState, TurnId, VoiceError, VoiceEvent, VoiceLevels, VoiceLink, VoiceMode,
 };
 use tokio::sync::{mpsc, watch};
 
@@ -22,11 +22,13 @@ impl GpuProbe for FixedGpu {
             vram_used_mib: Some(jarvis_protocol::Mib::new(5_120)),
             vram_total_mib: Some(jarvis_protocol::Mib::new(8_188)),
             gpu_percent: Some(37.5),
+            name: Some("NVIDIA GeForce RTX 4060".to_owned()),
         }
     }
 
-    async fn card(&self) -> Option<NvidiaCard> {
-        Some(NvidiaCard {
+    async fn card(&self) -> Option<GraphicsCard> {
+        Some(GraphicsCard {
+            backend: jarvis_protocol::GpuBackend::Cuda,
             name: Some("NVIDIA GeForce RTX 3060".to_owned()),
             vram_total_mib: Some(jarvis_protocol::Mib::new(8_188)),
             vram_free_mib: Some(jarvis_protocol::Mib::new(3_068)),
@@ -44,7 +46,7 @@ impl GpuProbe for NoGpu {
         GpuSample::default()
     }
 
-    async fn card(&self) -> Option<NvidiaCard> {
+    async fn card(&self) -> Option<GraphicsCard> {
         None
     }
 }
@@ -64,14 +66,17 @@ impl VoiceLink for HeldVoice {
     async fn stop(&self) {
         self.0.stop().await;
     }
+    async fn stop_turn(&self, turn_id: TurnId) {
+        self.0.stop_turn(turn_id).await;
+    }
     async fn set_mode(&self, mode: VoiceMode) -> Result<(), VoiceError> {
         self.0.set_mode(mode).await
     }
     async fn set_listen_state(&self, state: ListenState) {
         self.0.set_listen_state(state).await;
     }
-    async fn push_to_talk(&self, pressed: bool) {
-        self.0.push_to_talk(pressed).await;
+    async fn push_to_talk(&self, pressed: bool, press: u32) {
+        self.0.push_to_talk(pressed, press).await;
     }
     async fn configure(&self, settings: &CoreSettings) -> Result<(), VoiceError> {
         self.0.configure(settings).await

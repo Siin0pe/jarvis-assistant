@@ -1,0 +1,58 @@
+//! A typed request (`turn.submit`): its text, and the files attached to it.
+
+use jarvis_protocol::{AttachedFiles, CommandError, CommandOutcome, UserInput};
+
+use super::Orchestrator;
+use super::commands::started;
+use super::confirmation::Confirmation;
+use crate::agent::{IMAGES_MAX, is_image};
+
+/// The most files one request takes, proposed: a turn has 12 steps (§6.2),
+/// so a model that has to read them itself, one per step, still has two left
+/// to answer.
+const FILES_MAX: usize = 10;
+
+const _: () = assert!(
+    FILES_MAX == 10 && IMAGES_MAX == 4,
+    "the sentences of `Confirmation` say these numbers"
+);
+
+/// Why `files` are too many for one request, if they are.
+fn too_many(files: &AttachedFiles) -> Option<Confirmation> {
+    if files.paths().len() > FILES_MAX {
+        Some(Confirmation::TooManyFiles)
+    } else if files.paths().iter().filter(|path| is_image(path)).count() > IMAGES_MAX {
+        Some(Confirmation::TooManyImages)
+    } else {
+        None
+    }
+}
+
+impl Orchestrator {
+    /// Starts a turn for `text`, or does without one what
+    /// [`typed_answer`](Self::typed_answer) finds in it. A text sent with
+    /// files is always a request: « oui » beside a document answers no card.
+    pub(super) async fn submit_typed(
+        &self,
+        text: String,
+        attachments: Option<AttachedFiles>,
+    ) -> CommandOutcome {
+        if let Some(files) = &attachments {
+            // Before anything ends the running turn.
+            if let Some(refusal) = too_many(files) {
+                let lang = self.shared.lock().config.settings.language;
+                return CommandOutcome::Rejected {
+                    error: CommandError::InvalidArgument {
+                        reason: refusal.text(lang),
+                    },
+                };
+            }
+        } else if let Some(outcome) = self.typed_answer(&text).await {
+            return outcome;
+        }
+        match self.model_ready() {
+            Ok(()) => started(self.submit(UserInput::Text { text, attachments }).await),
+            Err(error) => CommandOutcome::Rejected { error },
+        }
+    }
+}

@@ -190,7 +190,7 @@ async function start(flags) {
   record();
   const window = await until(40, () => js("document.body.innerText.length > 0").catch(() => null));
   if (!window) fail(`the window did not open: see ${path.join(DATA, "logs", "jarvis.log")}`);
-  if (!voice) await send({ type: "voice.set_mode", mode: "muted" });
+  if (!voice) await send({ type: "voice.mute", muted: true });
   const ready = await until(60, () => answers("http://127.0.0.1:8080/health"));
   console.log(`Jarvis is open, model ${ready ? "ready" : "NOT ready"}, data in ${DATA}`);
 }
@@ -199,7 +199,7 @@ async function say(texts, accept) {
   for (const text of texts) {
     const before = lastTurn()?.id;
     console.log(`\n« ${text} »`);
-    await send({ type: "turn.submit", text });
+    await send({ type: "turn.submit", text, attachments: null });
     const turn = await until(120, async () => {
       const shown = await card();
       if (shown) {

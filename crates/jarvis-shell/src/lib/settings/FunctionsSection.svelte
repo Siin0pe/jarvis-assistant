@@ -7,15 +7,18 @@
   // settings. Everything shown of a plugin comes from its manifest and its
   // state. A tool's permission is a rule of `permission.settings`, sent
   // whole with `permission.update` on the core's revision (ADR-0084): only
-  // the user changes it, here. Under a tool, its rules on one of its values
-  // (`permissions.toml`), each taken off with « Retirer ». The core turns on
+  // the user changes it, here. The core turns on
   // what a plugin needs with it, and off what needs a plugin
-  // turned off (ADR-0095): the page says the first, and asks first for the
-  // second. The connections of `connection.list` follow the plugins
+  // turned off (ADR-0095, ADR-0160): the page says the first, and sends
+  // `plugin.disable` straight away while the core publishes a notice when
+  // dependent plugins were stopped too. The connections of `connection.list` follow the plugins
   // (ADR-0102), each with its state from the store; « Ajouter une
-  // connexion » opens the window that adds one.
-  import { untrack } from "svelte";
+  // connexion » opens the window that adds one, whose « Essayer » leaves for
+  // the conversation.
+  import { onDestroy, untrack } from "svelte";
   import type { Send } from "../bridge/send";
+  import type { Navigator } from "../nav/navigator.svelte";
+  import { FULLSCREEN } from "../nav/screen";
   import type { Command } from "../protocol/Command";
   import type { CommandOutcome } from "../protocol/CommandOutcome";
   import type { ConnectionId } from "../protocol/ConnectionId";
@@ -31,20 +34,22 @@
   import Button from "../ui/Button.svelte";
   import ConnectionCard from "./ConnectionCard.svelte";
   import ConnectionDialog from "./ConnectionDialog.svelte";
-  import { connectionRefusal, current, isConnected } from "./connections";
+  import { connectionRefusal, current, isConnected, unlisted } from "./connections";
   import FunctionCard from "./FunctionCard.svelte";
   import FunctionList from "./FunctionList.svelte";
-  import { alsoOff, alsoOn, drawnState, isOn, pluginRefusal } from "./functions";
-  import { accepted, refusalText, withoutRule } from "./permissions";
+  import { alsoOn, drawnState, isOn, pluginRefusal } from "./functions";
+  import { accepted, refusalText } from "./permissions";
   import { allAsked, withLevel } from "./tools";
 
   let {
     hud,
     send,
+    nav,
     opened,
   }: {
     hud: HudState;
     send: Send;
+    nav: Pick<Navigator, "open">;
     /** The plugin whose page shows first, when the screen names one. */
     opened?: PluginId;
   } = $props();
@@ -68,6 +73,8 @@
   let chosen = $state<PluginId | ConnectionId | null>(untrack(() => opened ?? null));
   /** The connections `connection.list` gave, and those added since. */
   let listedConnections = $state<ConnectionInfo[]>([]);
+  /** Whether the first read of `connection.list` ended. */
+  let connectionsRead = $state(false);
   /** Connection commands not yet answered, and the last refusal of each. */
   let connectionSending = $state<Record<ConnectionId, boolean>>({});
   let connectionRefusals = $state<Record<ConnectionId, string>>({});
@@ -79,8 +86,6 @@
   let sending = $state<Record<PluginId, boolean>>({});
   let asked = $state<Record<PluginId, Asked>>({});
   let refusals = $state<Record<PluginId, string>>({});
-  /** The plugin whose switch-off waits for the user: others on need it. */
-  let confirming = $state<PluginId | null>(null);
   /** A permission change is on its way to the core. */
   let busy = $state(false);
   let notice: { text: string; problem: boolean } | null = $state(null);
@@ -114,28 +119,67 @@
     return sending[id] ?? (answer !== undefined && answer.seen === hud.plugins[id] ? answer.on : isOn(coreState(info)));
   }
 
-  async function load(): Promise<void> {
-    listed = { kind: "loading" };
+  let pluginsGen = 0;
+  let connectionsGen = 0;
+  let seenReload = untrack(() => hud.reloaded);
+
+  async function load(refresh = false): Promise<void> {
+    const gen = ++pluginsGen;
+    if (!refresh) listed = { kind: "loading" };
     try {
       const outcome = await send({ type: "plugin.list" });
+      if (gen !== pluginsGen) return;
       if (outcome.status === "plugins") listed = { kind: "ready", plugins: outcome.plugins };
       // `unavailable`: no service of this core handles `plugin.list`.
       else if (outcome.status === "rejected" && outcome.error.code === "unavailable") listed = { kind: "missing" };
+      // Also on a refresh: the list read before holds states the lost events replaced.
       else listed = { kind: "failed" };
     } catch {
-      listed = { kind: "failed" };
+      if (gen === pluginsGen) listed = { kind: "failed" };
     }
   }
 
   /** Reads the connections; none when the core has no connection service. */
   async function loadConnections(): Promise<void> {
+    const gen = ++connectionsGen;
     try {
       const outcome = await send({ type: "connection.list" });
+      if (gen !== connectionsGen) return;
       if (outcome.status === "connections") listedConnections = outcome.connections;
     } catch {
-      listedConnections = [];
+      if (gen === connectionsGen && !connectionsRead) listedConnections = [];
+    } finally {
+      if (gen === connectionsGen) connectionsRead = true;
     }
   }
+
+  // After lost events, the store cleared `plugins` and `connections`: forget
+  // accepted switches (whose `seen` was `undefined` before any event) and read
+  // both lists again without flashing the loading state.
+  $effect(() => {
+    const reloaded = hud.reloaded;
+    if (reloaded === null || reloaded === seenReload) return;
+    seenReload = reloaded;
+    untrack(() => {
+      asked = {};
+      void load(true);
+      void loadConnections();
+    });
+  });
+
+  onDestroy(() => {
+    pluginsGen += 1;
+    connectionsGen += 1;
+  });
+
+  // A connection id published with no entry in the list was added while
+  // the page is open: read the list again for it.
+  $effect(() => {
+    if (!connectionsRead) return;
+    const published = Object.fromEntries(Object.entries(hud.connections));
+    const unknown = untrack(() => unlisted(listedConnections, published));
+    if (unknown.length > 0) void loadConnections();
+  });
 
   /** Sends a command about one connection, and keeps why it was refused. */
   async function onConnection(
@@ -181,6 +225,12 @@
     chosen = info.connection.id;
   }
 
+  /** Shows a connection's page, reading the list again for one added since. */
+  function shown(connectionId: ConnectionId): void {
+    choose(connectionId);
+    if (!listedConnections.some((info) => info.connection.id === connectionId)) void loadConnections();
+  }
+
   /** Reads the permissions; `false` when they could not be read. */
   async function loadPermissions(): Promise<boolean> {
     try {
@@ -194,18 +244,8 @@
     }
   }
 
-  /** A switch moved: turned off at once, unless plugins on need it. */
-  function moved(info: PluginInfo, on: boolean): void {
-    const id = info.manifest.plugin.id;
-    if (!on && alsoOff(info, plugins, onOf).length > 0) {
-      confirming = id;
-      return;
-    }
-    void toggle(id, on);
-  }
-
   async function toggle(pluginId: PluginId, on: boolean): Promise<void> {
-    confirming = null;
+    if (sending[pluginId] !== undefined) return;
     sending[pluginId] = on;
     delete refusals[pluginId];
     let outcome: CommandOutcome | null;
@@ -221,15 +261,9 @@
     else asked[pluginId] = { on, seen: hud.plugins[pluginId] };
   }
 
-  /**
-   * Sends the permissions `change` makes, whole, on the core's revision;
-   * `true` once the core accepted them, then `done` is said.
-   */
-  async function update(
-    change: (current: PermissionSettings) => PermissionSettings,
-    done: string = texts.functions.saved,
-  ): Promise<boolean> {
-    if (busy || permissions.kind !== "ready") return false;
+  /** Sends the permissions `change` makes, whole, on the core's revision. */
+  async function update(change: (current: PermissionSettings) => PermissionSettings): Promise<void> {
+    if (busy || permissions.kind !== "ready") return;
     const next = change(permissions.settings);
     busy = true;
     notice = null;
@@ -239,19 +273,18 @@
         outcome = await send({ type: "permission.update", settings: next });
       } catch {
         notice = { text: texts.permissions.refused.unreachable, problem: true };
-        return false;
+        return;
       }
       if (outcome.status !== "rejected") {
         permissions = { kind: "ready", settings: accepted(next) };
-        notice = { text: done, problem: false };
-        return true;
+        notice = { text: texts.functions.saved, problem: false };
+        return;
       }
       if (outcome.error.code === "conflict" && (await loadPermissions())) {
         notice = { text: texts.permissions.refused.conflict, problem: true };
       } else {
         notice = { text: refusalText(outcome.error), problem: true };
       }
-      return false;
     } finally {
       busy = false;
     }
@@ -260,12 +293,11 @@
   /** A switch of the list moved: its function's page shows, to say what follows. */
   function switched(info: PluginInfo, on: boolean): void {
     choose(info.manifest.plugin.id);
-    moved(info, on);
+    void toggle(info.manifest.plugin.id, on);
   }
 
   function choose(id: PluginId | ConnectionId): void {
     chosen = id;
-    confirming = null;
     removing = null;
     notice = null;
   }
@@ -297,6 +329,7 @@
       {plugins}
       selected={selectedConnection?.connection.id ?? selected?.manifest.plugin.id ?? null}
       {connections}
+      language={hud.settings?.language ?? "fr"}
       {stateOf}
       {onOf}
       switching={(id) => sending[id] !== undefined}
@@ -324,8 +357,6 @@
         oncancelremove={() => (removing = null)}
         onlevel={(policy: ToolPolicy, wanted: ToolLevel) => void update((s) => withLevel(s, policy, wanted))}
         onallask={(policies: ToolPolicy[]) => void update((s) => allAsked(s, policies))}
-        onremoverule={(index: number, value: string) =>
-          update((s) => withoutRule(s, index), texts.permissions.removed(value))}
         onretry={() => void loadPermissions()}
       />
     {:else if selected !== null}
@@ -336,27 +367,32 @@
         on={onOf(selected)}
         switching={sending[id] !== undefined}
         refusal={refusals[id] ?? null}
-        alsoOn={alsoOn(selected, plugins, onOf)}
-        neededBy={confirming === id ? alsoOff(selected, plugins, onOf) : null}
+        alsoOn={alsoOn(selected, plugins, onOf, hud.settings?.language ?? "fr")}
         settings={permissions.kind === "ready" ? permissions.settings : null}
         permissionsFailed={permissions.kind === "failed"}
         {busy}
         {notice}
+        language={hud.settings?.language ?? "fr"}
         {send}
-        ontoggle={(on) => moved(selected, on)}
-        onconfirmoff={() => void toggle(id, false)}
-        oncanceloff={() => (confirming = null)}
+        ontoggle={(on) => void toggle(id, on)}
         onlevel={(policy: ToolPolicy, wanted: ToolLevel) => void update((s) => withLevel(s, policy, wanted))}
         onallask={(policies: ToolPolicy[]) => void update((s) => allAsked(s, policies))}
-        onremoverule={(index: number, value: string) =>
-          update((s) => withoutRule(s, index), texts.permissions.removed(value))}
         onretry={() => void loadPermissions()}
       />
     {/if}
   </div>
 {/if}
 {#if adding}
-  <ConnectionDialog connections={hud.connections} {send} onadded={added} onclose={() => (adding = false)} />
+  <ConnectionDialog
+    {connections}
+    states={hud.connections}
+    {send}
+    reducedMotion={hud.settings?.reducedMotion}
+    onadded={added}
+    onshow={shown}
+    onconversation={() => nav.open(FULLSCREEN)}
+    onclose={() => (adding = false)}
+  />
 {/if}
 
 <style>
@@ -387,9 +423,9 @@
   .manager {
     display: grid;
     grid-template-columns: minmax(260px, 0.8fr) minmax(0, 1.4fr);
-    gap: var(--space-56);
+    gap: var(--space-48);
     align-items: start;
-    margin-top: var(--space-28);
+    margin-top: var(--space-24);
   }
 
   .note {

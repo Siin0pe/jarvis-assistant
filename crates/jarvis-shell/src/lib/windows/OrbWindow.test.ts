@@ -10,6 +10,7 @@ import type { Event } from "../protocol/Event";
 import type { ListenState } from "../protocol/ListenState";
 import type { Command } from "../protocol/Command";
 import { HudStore } from "../stores/hud.svelte";
+import { texts } from "../texts";
 import { find, render } from "../ui/test/mount";
 import OrbWindow from "./OrbWindow.svelte";
 
@@ -28,6 +29,13 @@ function setListen(store: HudStore, listen: ListenState): void {
   lastSeq += 1;
   const event: Event = { type: "listen.state", state: listen };
   store.receive({ seq: lastSeq, tsMs: 0, turnId: null, event });
+  flushSync();
+}
+
+/** Whether Jarvis answers aloud, as the core's event says. */
+function setVoiceOutput(store: HudStore, enabled: boolean): void {
+  lastSeq += 1;
+  store.receive({ seq: lastSeq, tsMs: 0, turnId: null, event: { type: "voice.output", enabled } });
   flushSync();
 }
 
@@ -104,14 +112,14 @@ describe("the orb's menu", () => {
     const menu = find(root, '[role="menu"]');
     expect(menu.getAttribute("aria-label")).toBe("Menu de Jarvis");
     expect(items(root).map((each) => each.textContent?.trim())).toEqual([
-      "Ouvrir en plein écran",
+      "Ouvrir Jarvis",
       "Écouter",
       "Arrêter la voix",
       "Réglages",
       "Quitter Jarvis",
     ]);
     // A context menu opens on its first item.
-    expect(document.activeElement).toBe(item(root, "Ouvrir en plein écran"));
+    expect(document.activeElement).toBe(item(root, "Ouvrir Jarvis"));
   });
 
   it("opens from the Menu key and Shift+F10", () => {
@@ -130,14 +138,14 @@ describe("the orb's menu", () => {
     press("ArrowDown");
     expect(document.activeElement).toBe(item(root, "Écouter"));
     press("ArrowUp");
-    expect(document.activeElement).toBe(item(root, "Ouvrir en plein écran"));
+    expect(document.activeElement).toBe(item(root, "Ouvrir Jarvis"));
     press("End");
     expect(document.activeElement).toBe(item(root, "Quitter Jarvis"));
     press("ArrowDown");
-    expect(document.activeElement).toBe(item(root, "Ouvrir en plein écran"));
+    expect(document.activeElement).toBe(item(root, "Ouvrir Jarvis"));
     press("End");
     press("Home");
-    expect(document.activeElement).toBe(item(root, "Ouvrir en plein écran"));
+    expect(document.activeElement).toBe(item(root, "Ouvrir Jarvis"));
     press("ArrowUp");
     expect(document.activeElement).toBe(item(root, "Quitter Jarvis"));
 
@@ -157,7 +165,7 @@ describe("the orb's menu", () => {
     const { send, sent } = fakeSend();
     const root = render(OrbWindow, { store: storeWith("idle"), send, onopen: () => {} });
     rightClick(root);
-    item(root, "Ouvrir en plein écran").click();
+    item(root, "Ouvrir Jarvis").click();
     await vi.waitFor(() => expect(sent).toEqual([{ type: "hud.show", screen: "fullscreen", page: null }]));
     await closed(root);
   });
@@ -203,6 +211,29 @@ describe("the orb's menu", () => {
     await vi.waitFor(() =>
       expect(sent).toEqual([{ type: "listen.pause" }, { type: "listen.wake" }, { type: "listen.wake" }]),
     );
+  });
+
+  it("cuts the voice and restores it, its words following the core", async () => {
+    const { send, sent } = fakeSend();
+    const store = storeWith("idle");
+    const root = render(OrbWindow, { store, send, onopen: () => {} });
+
+    rightClick(root);
+    // Not offered before the core said whether it answers aloud, then in its place.
+    const words = () => items(root).map((each) => each.textContent?.trim());
+    expect(words()).not.toContain("Couper le son");
+    setVoiceOutput(store, true);
+    expect(words().slice(2, 5)).toEqual(["Arrêter la voix", "Couper le son", "Réglages"]);
+    item(root, "Couper le son").click();
+    await vi.waitFor(() => expect(sent).toEqual([{ type: "voice.output", enabled: false }]));
+    await closed(root);
+    // Accepted, but the core has not said it changed: the words stay.
+    rightClick(root);
+    expect(item(root, "Couper le son")).toBeTruthy();
+
+    setVoiceOutput(store, false);
+    item(root, "Rétablir le son").click();
+    await vi.waitFor(() => expect(sent.at(-1)).toEqual({ type: "voice.output", enabled: true }));
   });
 
   it("quits Jarvis through the tray's exit, sending no command", async () => {
@@ -271,6 +302,18 @@ describe("the orb's menu", () => {
     await vi.waitFor(() => expect(sent).toEqual([{ type: "listen.pause" }]));
   });
 
+  it("shows a broken event feed as the main window does", () => {
+    const ok = render(OrbWindow, { store: storeWith("idle"), send: fakeSend().send, onopen: () => {} });
+    expect(ok.querySelector('[role="alert"]')).toBeNull();
+    const failing = render(OrbWindow, {
+      store: storeWith("idle"),
+      send: fakeSend().send,
+      onopen: () => {},
+      feedFailed: true,
+    });
+    expect(find(failing, '[role="alert"]').textContent).toBe(texts.bridge.feedFailed);
+  });
+
   it("says why an item did nothing, until the next press", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const lost = async () => {
@@ -281,6 +324,11 @@ describe("the orb's menu", () => {
         "Réglages",
         async () => ({ status: "rejected", error: { code: "unavailable", command: "hud.show" } }),
         "Jarvis n'a pas pu le faire. Réessaie dans un instant.",
+      ],
+      [
+        "Écouter",
+        async () => ({ status: "rejected", error: { code: "microphone_closed", mode: "muted" } }),
+        "Mon micro n'écoute pas : change-le en plein écran.",
       ],
       ["Réglages", lost, "Jarvis ne répond pas : rien n'a changé."],
       ["Quitter Jarvis", fakeSend().send, "Jarvis ne répond pas : rien n'a changé."],

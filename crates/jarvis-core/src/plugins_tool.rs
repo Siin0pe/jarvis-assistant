@@ -16,7 +16,7 @@ use std::sync::{Arc, OnceLock, Weak};
 
 use async_trait::async_trait;
 use jarvis_protocol::{
-    CORE_PLUGIN, CoreToolName, Decision, PluginInfo, PluginManifest, PluginState, ToolCall,
+    CORE_PLUGIN, CoreToolName, Decision, Lang, PluginInfo, PluginManifest, PluginState, ToolCall,
     ToolCallId, ToolLabel, ToolSpec,
 };
 use serde::Deserialize;
@@ -205,8 +205,8 @@ impl PluginLink {
                     )
                 })
                 .map(|info| OffPlugin {
-                    name: info.manifest.plugin.name.clone(),
-                    description: info.manifest.plugin.description.clone(),
+                    name: info.manifest.plugin.name.get(Lang::En).to_owned(),
+                    description: info.manifest.plugin.description.get(Lang::En).to_owned(),
                 })
                 .collect()
         })
@@ -214,7 +214,24 @@ impl PluginLink {
 
     /// For each `plugins.enable` of `plan` that names a plugin the user left
     /// off, that plugin's name: the gate asks a card for it.
-    pub(crate) fn left_off(&self, plan: &[ToolCall]) -> HashMap<ToolCallId, String> {
+    pub(crate) fn left_off(&self, plan: &[ToolCall], lang: Lang) -> HashMap<ToolCallId, String> {
+        self.enabled_names(plan, lang, |state| *state == PluginState::Disabled)
+    }
+
+    /// For each `plugins.enable` of `plan` that names any other plugin, that
+    /// plugin's name, for its receipt: no card is asked for it.
+    pub(crate) fn still_on(&self, plan: &[ToolCall], lang: Lang) -> HashMap<ToolCallId, String> {
+        self.enabled_names(plan, lang, |state| *state != PluginState::Disabled)
+    }
+
+    /// The name, in `lang`, of the plugin each `plugins.enable` of `plan`
+    /// names, among those whose state `keep` accepts.
+    fn enabled_names(
+        &self,
+        plan: &[ToolCall],
+        lang: Lang,
+        keep: fn(&PluginState) -> bool,
+    ) -> HashMap<ToolCallId, String> {
         let enables: Vec<(&ToolCall, String)> = plan
             .iter()
             .filter(|call| is_enable(call))
@@ -233,8 +250,11 @@ impl PluginLink {
                 plugins
                     .iter()
                     .find(|info| is_named(&info.manifest, &said))
-                    .filter(|info| info.state == PluginState::Disabled)
-                    .map(|info| (call.id.clone(), info.manifest.plugin.name.clone()))
+                    .filter(|info| keep(&info.state))
+                    .map(|info| {
+                        let name = info.manifest.plugin.name.get(lang).to_owned();
+                        (call.id.clone(), name)
+                    })
             })
             .collect()
     }
@@ -262,14 +282,18 @@ pub(crate) struct OffPlugin {
     pub(crate) description: String,
 }
 
-/// Whether the plugin of `manifest` is the one `said` names: its name or its
-/// id, with or without `jarvis.`, whatever the case.
+/// Whether the plugin of `manifest` is the one `said` names: its name in any
+/// language or its id, with or without `jarvis.`, whatever the case.
 pub(crate) fn is_named(manifest: &PluginManifest, said: &str) -> bool {
     let wanted = said.trim().to_lowercase();
     let id = manifest.plugin.id.as_str().to_lowercase();
     id == wanted
         || id.strip_prefix("jarvis.") == Some(wanted.as_str())
-        || manifest.plugin.name.to_lowercase() == wanted
+        || manifest
+            .plugin
+            .name
+            .values()
+            .any(|name| name.to_lowercase() == wanted)
 }
 
 /// Runs an allowed `plugins.enable` through `link`, in a task of its own: a
@@ -318,8 +342,8 @@ fn describe(plugins: &[PluginInfo]) -> String {
             PluginState::Failed { .. } => "stopped after failing; it can be restarted",
             PluginState::Disabled => "off; plugins.enable asks the user to turn it on",
         };
-        text.extend(["- ", meta.name.as_str(), " (", state, ")"]);
-        let description = meta.description.trim().trim_end_matches('.');
+        text.extend(["- ", meta.name.get(Lang::En), " (", state, ")"]);
+        let description = meta.description.get(Lang::En).trim().trim_end_matches('.');
         if !description.is_empty() {
             text.extend([": ", description]);
         }
@@ -331,7 +355,7 @@ fn describe(plugins: &[PluginInfo]) -> String {
             .map(|tool| {
                 tool.label
                     .as_ref()
-                    .map_or(tool.name.as_str(), |label| label.en.as_str())
+                    .map_or(tool.name.as_str(), |label| label.get(Lang::En))
             })
             .collect();
         if !tools.is_empty() {

@@ -8,14 +8,14 @@ use jarvis_protocol::{VoiceEvent, VoiceHealth};
 use parking_lot::Mutex;
 use tokio::sync::mpsc;
 
-use super::control::{self, Command, CommandSender, Recognizer, Wanted};
+use super::control::{self, Command, CommandSender, Key, Recognizer, Wanted};
 use super::listening::{Listening, Start};
 use super::ports::{VoiceParts, VoiceStartError};
 use super::{State, events};
 use crate::aec::{EchoReference, EchoTap};
 use crate::clock::{Clock, SystemClock};
 use crate::levels::Levels;
-use crate::tts::{Speaker, SpeakerSettings};
+use crate::tts::Speaker;
 
 /// Speech the echo canceller's reference holds before the listening thread
 /// reads it: the longest sentence the speaker hands to the output at once,
@@ -32,6 +32,9 @@ fn catch_up(state: &State, wanted: &Wanted, commands: &CommandSender) {
     if state.listen != wanted.listen {
         commands.send(Command::Listen(state.listen));
     }
+    if state.key != wanted.key {
+        commands.send(Command::PushToTalk(state.key));
+    }
     if state.device != wanted.device {
         commands.send(Command::Device(state.device.clone()));
     }
@@ -47,12 +50,25 @@ fn catch_up(state: &State, wanted: &Wanted, commands: &CommandSender) {
 }
 
 impl State {
+    /// The push-to-talk key moved: told to the listening thread, or kept
+    /// for the one to come. Without a thread nothing was heard, so a
+    /// release is answered here.
+    pub(super) fn push_to_talk(&mut self, key: Key, events: &mpsc::UnboundedSender<VoiceEvent>) {
+        self.key = key;
+        if self.commands.is_some() {
+            self.send(Command::PushToTalk(key));
+        } else if !key.pressed {
+            events::send(events, VoiceEvent::Released { press: key.press });
+        }
+    }
+
     /// What the core asked of the listening thread so far.
     fn wanted(&self) -> Wanted {
         Wanted {
             device: self.device.clone(),
             mode: self.mode,
             listen: self.listen,
+            key: self.key,
             echo_cancellation: self.echo_cancellation,
             wake_word: self.wake_word,
             lang: self.lang,
@@ -75,8 +91,7 @@ pub(super) fn open(
     let clock: Arc<dyn Clock> = Arc::new(SystemClock::start());
     let commands = control::commands(Arc::clone(&clock));
     let speech = parts.speech(&voices).and_then(|speech| {
-        let (reference, reader) = EchoReference::new(REFERENCE_BUFFER)
-            .map_err(|error| VoiceStartError::Thread(error.to_string()))?;
+        let (reference, reader) = EchoReference::new(REFERENCE_BUFFER);
         let to_core = events.clone();
         // The listening thread of the moment: the one opened later, once
         // its models are installed, hears the voice too.
@@ -84,7 +99,6 @@ pub(super) fn open(
         let speaker = Speaker::start(
             speech.engine,
             Box::new(EchoTap::new(speech.output, reference)),
-            &SpeakerSettings::default(),
             Arc::clone(&clock),
             move |event| {
                 // The listening thread hears the voice start and stop: its
@@ -92,13 +106,17 @@ pub(super) fn open(
                 match &event {
                     VoiceEvent::TtsStarted { turn_id } => {
                         to_listening.lock().send(Command::Sounds(turn_id.clone()));
+                        events::send(&to_core, event);
                     }
-                    VoiceEvent::TtsEnded { turn_id } => {
-                        to_listening.lock().send(Command::Silent(turn_id.clone()));
+                    // The core first: a short word judged after his voice
+                    // must reach it after the end of that voice.
+                    VoiceEvent::TtsEnded { turn_id } | VoiceEvent::TtsSilent { turn_id } => {
+                        let silent = Command::Silent(turn_id.clone());
+                        events::send(&to_core, event);
+                        to_listening.lock().send(silent);
                     }
-                    _ => {}
+                    _ => events::send(&to_core, event),
                 }
-                events::send(&to_core, event);
             },
         )
         .map_err(|error| VoiceStartError::Thread(error.to_string()))?;
@@ -111,7 +129,7 @@ pub(super) fn open(
     };
     // The voice speaks while the recognizer loads: a typed
     // request is answered aloud meanwhile.
-    {
+    let speaker = {
         let mut state = state.lock();
         // The listening thread takes the microphone over from the level's
         // probe.
@@ -128,13 +146,14 @@ pub(super) fn open(
                 Err(error.to_string())
             }
         });
-    }
+        state.speaker().ok()
+    };
     let listening = match parts.listening(recognition) {
         Ok(listening) => Listening::start(
             listening,
             Start {
                 wanted,
-                speech_ready: speech_health.is_none(),
+                speaker,
                 reference,
                 commands: commands.1,
                 clock,
@@ -221,21 +240,18 @@ pub(super) fn hear_again(
     let commands = control::commands(Arc::clone(&clock));
     // Read and queued under one lock: a command that comes later goes to
     // the new queue.
-    let (wanted, reference, speech_ready) = {
+    let (wanted, reference, speaker) = {
         let mut state = state.lock();
         state.commands = Some(commands.0.clone());
         state.probe = None;
-        (
-            state.wanted(),
-            state.reference.take(),
-            matches!(state.speech, Some(Ok(_))),
-        )
+        (state.wanted(), state.reference.take(), state.speaker().ok())
     };
+    let speech_ready = speaker.is_some();
     let started = Listening::start(
         listening,
         Start {
             wanted,
-            speech_ready,
+            speaker,
             reference,
             commands: commands.1,
             clock,

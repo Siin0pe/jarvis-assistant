@@ -32,10 +32,7 @@ pub fn activity_turn() -> Vec<EventEnvelope> {
     );
     // Two reads of one tool in a row: the Activity panel lists them in one box.
     let read = |id: &str, path: &str| ToolCall {
-        label: Some(ToolLabel {
-            en: "Read a file".into(),
-            fr: "Lire un fichier".into(),
-        }),
+        label: Some(ToolLabel::en_fr("Read a file", "Lire un fichier")),
         ..tool_call(
             id,
             "jarvis.files",
@@ -166,8 +163,9 @@ fn card(call: ToolCall) -> ToolPlan {
             folder: None,
             // A system command is never allowed for good (ADR-0028).
             always: AlwaysOffer::Never,
+            connection: None,
         }],
-        announcement: "Je vais lancer npm test, d'accord ?".into(),
+        announcement: "Je vais lancer npm test, je le fais ?".into(),
         untrusted_sources: Vec::new(),
     }
 }

@@ -38,10 +38,13 @@
   } = $props();
 
   // The arrows move between the menu's entries, « Revenir à Jarvis » included.
+  // Another target, such as the history's search field, keeps its keys.
   function onkeydown(event: KeyboardEvent): void {
     if (!isMenuKey(event.key)) return;
     const entries = [...(event.currentTarget as HTMLElement).querySelectorAll("button")];
-    const target = menuTarget(event.key, entries.indexOf(event.target as HTMLButtonElement), entries.length);
+    const index = entries.indexOf(event.target as HTMLButtonElement);
+    if (index === -1) return;
+    const target = menuTarget(event.key, index, entries.length);
     if (target === null) return;
     event.preventDefault();
     entries[target].focus();
@@ -74,8 +77,8 @@
   }
 
   .panel {
-    width: min(1200px, calc(100% - 2 * var(--space-40)));
-    height: min(780px, calc(100% - 2 * var(--space-40)));
+    width: min(1200px, calc(100% - 2 * var(--space-32)));
+    height: min(780px, calc(100% - 2 * var(--space-32)));
     display: grid;
     grid-template-columns: var(--side-width) minmax(0, 1fr);
     /* The row keeps the panel's height: a long section scrolls inside
@@ -91,14 +94,14 @@
   nav {
     display: flex;
     flex-direction: column;
-    gap: var(--space-2);
-    padding: var(--space-28) var(--space-16);
+    gap: var(--space-4);
+    padding: var(--space-24) var(--space-16);
     background: var(--color-bg-glow-mid);
     border-right: var(--stroke-hairline) solid var(--color-line-faint);
   }
 
   main {
-    padding: var(--space-40) var(--space-56);
+    padding: var(--space-32) var(--space-48);
     overflow: auto;
   }
 
@@ -137,13 +140,13 @@
   }
 
   h1 {
-    margin: 0;
+    margin: 0 0 var(--space-24);
   }
 
   .side-title {
     margin: 0;
-    padding: 0 var(--space-12) var(--space-18);
-    font-size: var(--text-section);
+    padding: 0 var(--space-12) var(--space-16);
+    font-size: var(--text-body);
     font-weight: var(--weight-semibold);
   }
 </style>

@@ -29,6 +29,7 @@
     actions = false,
     update = null,
     closedUpdate = storedClosedVersion,
+    onupdateclosed,
   }: {
     /** The open notices, oldest first, as the store keeps them. */
     notices: readonly Notice[];
@@ -40,6 +41,8 @@
     update?: UpdateState | null;
     /** Where the version whose update notice was closed is kept. */
     closedUpdate?: ClosedVersion;
+    /** Told when the user closes the update's notice. */
+    onupdateclosed?: (version: string) => void;
   } = $props();
 
   /** The version whose notice the user closed, read once at the start. */
@@ -54,6 +57,7 @@
     closedUpdate.write(version);
     closed = version;
     installRefused = null;
+    onupdateclosed?.(version);
   }
 
   /** Asks the core to restart on the update: once at a time. */
@@ -151,7 +155,7 @@
         type="button"
         class="dismiss"
         aria-disabled={installing}
-        aria-label="{texts.notices.dismiss} : {title}"
+        aria-label={texts.notices.dismiss(title)}
         onclick={() => {
           if (!installing) closeUpdate(version);
         }}
@@ -196,7 +200,7 @@
         type="button"
         class="dismiss"
         aria-disabled={pending.has(notice.id)}
-        aria-label="{texts.notices.dismiss} : {notice.text}"
+        aria-label={texts.notices.dismiss(notice.text)}
         onclick={() => dismiss(notice)}
       >
         <span aria-hidden="true">×</span>
@@ -216,6 +220,8 @@
   .more {
     margin: 0;
     align-self: flex-end;
+    padding: var(--space-4) var(--space-8);
+    background: var(--color-scrim);
     color: var(--color-text-muted);
   }
 
@@ -246,7 +252,7 @@
   .level {
     margin: 0 0 var(--space-4);
     font-family: var(--font-condensed);
-    font-size: var(--text-caption);
+    font-size: var(--text-small);
     letter-spacing: var(--tracking-condensed);
     color: var(--level);
   }
@@ -284,14 +290,14 @@
 
   .refused {
     margin: var(--space-8) 0 0;
-    font-size: var(--text-caption);
+    font-size: var(--text-small);
     color: var(--color-danger);
   }
 
   .actions {
     display: flex;
     gap: var(--space-8);
-    margin-top: var(--space-10);
+    margin-top: var(--space-8);
   }
 
   .dismiss {
@@ -303,7 +309,7 @@
     padding: 0;
     border: 0;
     background: none;
-    font-size: var(--text-lead);
+    font-size: var(--text-body);
     color: var(--color-text-muted);
     cursor: pointer;
   }

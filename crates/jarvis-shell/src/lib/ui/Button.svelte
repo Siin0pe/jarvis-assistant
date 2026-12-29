@@ -66,10 +66,26 @@
     position: absolute;
     inset: 0;
     z-index: -1;
-    border: var(--stroke-hairline) solid var(--color-line-strong);
+    border: var(--stroke-hairline) solid var(--button-edge, var(--color-line-strong));
     background: transparent;
     clip-path: var(--clip-chamfer-sm);
     transition: background-color var(--duration-switch) var(--ease-fade);
+  }
+
+  .button::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: var(--button-edge, var(--color-line-strong));
+    clip-path: var(--clip-chamfer-edge-sm);
+  }
+
+  @media (forced-colors: active) {
+    .button::after {
+      forced-color-adjust: none;
+      background: ButtonText;
+    }
   }
 
   .button:focus-visible {
@@ -87,8 +103,11 @@
     font-weight: var(--weight-semibold);
   }
 
+  .primary {
+    --button-edge: transparent;
+  }
+
   .primary::before {
-    border-color: transparent;
     background: var(--color-accent);
   }
 
@@ -101,11 +120,8 @@
   }
 
   .danger {
+    --button-edge: var(--color-danger-line);
     color: var(--color-danger);
-  }
-
-  .danger::before {
-    border-color: var(--color-danger-line);
   }
 
   .danger:hover::before {
@@ -114,11 +130,8 @@
 
   /* The mockup's amber action, « Tout effacer ». */
   .warning {
+    --button-edge: var(--color-warning);
     color: var(--color-warning);
-  }
-
-  .warning::before {
-    border-color: var(--color-warning);
   }
 
   .warning:hover::before {
@@ -127,14 +140,14 @@
 
   .button:disabled,
   .button[aria-disabled="true"] {
+    --button-edge: transparent;
     color: var(--color-text-muted);
     cursor: not-allowed;
   }
 
-  /* The onboarding's « Continuer » before the download ends. */
+  /* A disabled button: no outline, a flat face. */
   .button:disabled::before,
   .button[aria-disabled="true"]::before {
-    border-color: transparent;
     background: var(--color-line);
   }
 </style>

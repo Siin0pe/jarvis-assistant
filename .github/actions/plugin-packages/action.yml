@@ -1,8 +1,8 @@
 name: Plugin packages
 description: >-
   Builds and packages this system's plugins into `$RUNNER_TEMP/plugin-packages`
-  (ADR-0138), for the publication and for the CI of a pull request. Needs Rust
-  and 7-Zip.
+  (ADR-0138), for the publication and for the CI of a pull request. Needs Rust,
+  7-Zip and `npm ci`.
 
 inputs:
   check:

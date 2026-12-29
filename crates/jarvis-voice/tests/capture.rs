@@ -257,13 +257,13 @@ fn no_microphone_at_all_is_no_device() {
 }
 
 #[test]
-fn an_empty_buffer_is_refused() {
+fn an_empty_buffer_holds_one_frame() {
     let audio = FakeAudio::with(&[("usb", true, MONO_16K)]);
-    let error = AudioCapture::start(&audio, &settings(None, Duration::ZERO)).unwrap_err();
-    assert!(
-        matches!(error, CaptureError::InvalidSettings { .. }),
-        "{error}"
-    );
+    let mut capture = AudioCapture::start(&audio, &settings(None, Duration::ZERO)).unwrap();
+    let mut callback = audio.callback();
+    callback.push_interleaved(&[0.5_f32, 0.25], |sample| sample);
+    let report = capture.read(&mut Vec::new()).unwrap();
+    assert_eq!(report.dropped, 1);
 }
 
 #[test]

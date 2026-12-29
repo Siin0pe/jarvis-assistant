@@ -1,72 +1,73 @@
 //! Commands sent to the core by the HUD (Tauri IPC) and the CLI (named pipe,
 //! framed by [`PipeFrame`](crate::PipeFrame)), and their answers.
 
+use std::collections::BTreeMap;
+
 use jarvis_protocol_derive::WireName;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use crate::attachment::AttachedFiles;
 use crate::connection::{ConnectionText, ConnectionUrl};
+use crate::folder::JarvisFolder;
+use crate::history::{HistoryCursor, PageSize};
 use crate::ids::{
     ConnectionId, MemoryId, ModelProfileId, NoticeId, PlanId, PluginId, PopupId, SessionId,
     ToolCallId, TurnId,
 };
 use crate::memory::MemoryCursor;
-use crate::permission::{PermissionSettings, UserDecision};
-use std::collections::BTreeMap;
-
-use crate::folder::JarvisFolder;
-use crate::history::{HistoryCursor, PageSize};
 use crate::onboarding::OnboardingStep;
+use crate::permission::{PermissionSettings, UserDecision};
 use crate::plugin::SettingValue;
 use crate::settings::CoreSettings;
 use crate::shortcut::ShortcutAction;
 use crate::theme::Theme;
-use crate::voice::{Lang, VoiceMode};
+use crate::voice::Lang;
 
 mod error;
 mod outcome;
-mod status;
-
-pub use status::CoreStatus;
-
 mod screen;
-pub use screen::HudScreen;
+mod status;
+mod typed;
 
 pub use error::CommandError;
 pub use outcome::CommandOutcome;
+pub use screen::HudScreen;
+pub use status::CoreStatus;
 
 /// Commands accepted by the core (spec §6.7).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS, WireName)]
-// `name()`: the command's `type` on the wire (`memory.list`), read from each
-// variant's `rename`; it names a command in an error or a log line
-// without its arguments, which may hold what the user typed.
+// `name()`: the command's `type` on the wire (`memory.list`), read from each variant's `rename`;
+// it names a command in an error or a log line without its arguments, which may be private.
 #[wire_name(get = "name")]
-// Unknown fields are refused (ADR-0007 §6). ts-rs does not read
-// `deny_unknown_fields` on an enum (`no-serde-warnings` keeps it quiet);
-// serde applies it, except on unit variants (`status`…), whose extra fields
-// are ignored: they carry no data, so nothing can be smuggled through them.
+// Unknown fields are refused (ADR-0007 §6). ts-rs does not read `deny_unknown_fields` on an enum
+// (`no-serde-warnings` keeps it quiet); serde applies it, except on unit variants (`status`…),
+// whose extra fields are ignored: they carry no data, so nothing can be smuggled through them.
 #[serde(tag = "type", rename_all_fields = "camelCase", deny_unknown_fields)]
 #[ts(export)]
 pub enum Command {
     /// Current state of the core (EF-16 `jarvis status`, HUD reload).
     #[serde(rename = "status")]
     Status,
-    /// Start a turn (EF-02, EF-16). While a turn runs, it is interrupted
-    /// first and the new one continues the same session, as a spoken request
-    /// does: the user is never told to wait. While a card is open, "oui" or
-    /// "non" answers it instead (reply `accepted`), as when said aloud. While
-    /// a turn runs, a "oui" or "non" that answers nothing (no card open, or
-    /// a "oui" to a card that names untrusted sources, ADR-0030) is refused
-    /// with `invalid_argument`, its reason for the user, and the turn goes on.
+    /// Start a turn (EF-02, EF-16). While a turn runs, it is interrupted first and the new one
+    /// continues the same session, as a spoken request does: the user is never told to wait. While
+    /// a card is open, "oui" or "non" answers it instead (reply `accepted`), as when said aloud.
+    /// While a turn runs, a "oui" or "non" that answers nothing (no card open, or a "oui" to a
+    /// card that names untrusted sources, ADR-0030) is refused with `invalid_argument`, its reason
+    /// for the user, and the turn goes on.
     ///
-    /// Only typed text: the core builds the other [`UserInput`](crate::UserInput) sources
-    /// itself (voice from `voice.final`, action from `tool.run`, notice
-    /// from a plugin), so the HUD or the CLI can never pass a request off
-    /// as a plugin's or as Jarvis's own words (ADR-0007 §6).
+    /// Only typed text and the paths of files: the core builds the other
+    /// [`UserInput`](crate::UserInput) sources itself (voice from `voice.final`, action from
+    /// `tool.run`, notice from a plugin), so the HUD or the CLI can never pass a request off as a
+    /// plugin's or as Jarvis's own words (ADR-0007 §6).
     #[serde(rename = "turn.submit")]
     TurnSubmit {
-        /// The request, as typed.
+        /// The request, as typed; empty when files are sent alone.
         text: String,
+        /// The files the user attached, their paths alone; `null` for none. A request with files
+        /// always starts a turn, its text never answers a card.
+        #[serde(deserialize_with = "crate::required::option")]
+        attachments: Option<AttachedFiles>,
     },
     /// Stop a turn (EF-05): the model request, the running tools (MCP
     /// `notifications/cancelled`) and the speech. `turn.ended { interrupted }`
@@ -101,7 +102,9 @@ pub enum Command {
     },
     /// Use a GGUF file the user chose on their disk as the language model:
     /// the core checks it is a GGUF model, keeps it where it is
-    /// and records a profile for it, answered as `profile.list` would be.
+    /// and records a profile for it, answered with `profile_added`
+    /// ([`CommandOutcome::ProfileAdded`]),
+    /// including whether the file exceeds what the card holds.
     /// `profile.select` then chooses it; the journey never writes a choice
     /// here.
     #[serde(rename = "profile.add")]
@@ -124,8 +127,9 @@ pub enum Command {
         /// The plugin.
         plugin_id: PluginId,
     },
-    /// Start listening, as the shortcut does (EF-01); resumes a paused
-    /// conversation (EF-26).
+    /// Start listening (EF-01, EF-26); while Jarvis speaks, silences him
+    /// first and interrupts the turn unless a card waits. Refused
+    /// (`microphone_closed`) while cut or in push to talk.
     #[serde(rename = "listen.wake")]
     ListenWake,
     /// Stop listening and keep the conversation (EF-26).
@@ -138,6 +142,7 @@ pub enum Command {
     #[serde(rename = "memory.list")]
     MemoryList {
         /// `None` for the first page; then the `next` of the previous answer.
+        #[serde(deserialize_with = "crate::required::option")]
         after: Option<MemoryCursor>,
         /// Page size, 1 to [`HISTORY_PAGE_MAX`](crate::HISTORY_PAGE_MAX):
         /// another number is refused when the command is read.
@@ -149,16 +154,27 @@ pub enum Command {
         /// The item.
         id: MemoryId,
     },
+    /// Correct the text of one memory item in place: same item, date, kind
+    /// and source. The text takes the limits of a new item.
+    #[serde(rename = "memory.update")]
+    MemoryUpdate {
+        /// The item.
+        id: MemoryId,
+        /// Its new text.
+        content: String,
+    },
     /// Erase the whole memory.
     #[serde(rename = "memory.clear")]
     MemoryClear,
-    /// Change how the microphone is used.
-    #[serde(rename = "voice.set_mode")]
-    VoiceSetMode {
-        /// The new mode.
-        mode: VoiceMode,
+    /// Cut the microphone, or open it again. The core knows the mode it
+    /// opens in: `CoreSettings::push_to_talk` says it.
+    #[serde(rename = "voice.mute")]
+    VoiceMute {
+        /// `true`: Jarvis hears nothing, his name included.
+        muted: bool,
     },
-    /// Push-to-talk key pressed or released, in `ptt` mode.
+    /// Push-to-talk key pressed or released, in `listen` and `ptt` modes; a
+    /// press is refused (`microphone_closed`) while the microphone is cut.
     #[serde(rename = "voice.ptt")]
     VoicePtt {
         /// `true` on press, `false` on release.
@@ -266,12 +282,18 @@ pub enum Command {
         /// The screen.
         screen: HudScreen,
         /// The settings' page; refused with another screen.
+        #[serde(deserialize_with = "crate::required::option")]
         page: Option<String>,
     },
     /// Stop the sentence being spoken, and the rest of this answer's speech,
     /// without stopping the turn: the text keeps coming in the HUD.
     #[serde(rename = "speech.stop")]
     SpeechStop,
+    /// « Arrêter »: silence Jarvis, stop the turn that runs, if any, then
+    /// pause listening and keep the conversation, as one command (EF-05,
+    /// EF-26). At rest there is nothing to pause. Never refused.
+    #[serde(rename = "conversation.suspend")]
+    ConversationSuspend,
     /// Cut or restore the assistant's voice (EF-14).
     #[serde(rename = "voice.output")]
     VoiceOutput {
@@ -284,8 +306,10 @@ pub enum Command {
         /// Text searched in each session's preview only: the first 120
         /// characters of its first request, case-insensitive for ASCII.
         /// Later requests and the answers are not searched (ADR-0012).
+        #[serde(deserialize_with = "crate::required::option")]
         query: Option<String>,
         /// `None` for the first page; then the `next` of the previous answer.
+        #[serde(deserialize_with = "crate::required::option")]
         after: Option<HistoryCursor>,
         /// Page size, 1 to [`HISTORY_PAGE_MAX`](crate::HISTORY_PAGE_MAX):
         /// another number is refused when the command is read.
@@ -354,6 +378,7 @@ pub enum Command {
     ModelsFolderCheck {
         /// A folder the user chose to check, or `None` for the current
         /// folder alone.
+        #[serde(deserialize_with = "crate::required::option")]
         folder: Option<String>,
     },
     /// Move the models into `folder` (`None`: the default `<data>/models/`),
@@ -363,6 +388,7 @@ pub enum Command {
     #[serde(rename = "modelsFolder.move")]
     ModelsFolderMove {
         /// The folder the user chose, `None` to return to the default.
+        #[serde(deserialize_with = "crate::required::option")]
         folder: Option<String>,
     },
     /// Stop the move under way; the current folder stays in use and intact.
@@ -380,6 +406,10 @@ pub enum Command {
         /// `true` to start with the computer.
         enabled: bool,
     },
+    /// The computer's screens, and the sizes Jarvis can take on each, for
+    /// the settings « Affichage » (ADR-0136).
+    #[serde(rename = "display.screens")]
+    DisplayScreens,
     /// Where the first-launch journey stands (ADR-0072).
     #[serde(rename = "onboarding.get")]
     OnboardingGet,
@@ -449,6 +479,7 @@ pub enum Command {
         /// The address of its MCP endpoint.
         url: ConnectionUrl,
         /// Who publishes the server, when known.
+        #[serde(deserialize_with = "crate::required::option")]
         publisher: Option<ConnectionText>,
     },
     /// Connect: with the tokens kept, else after a sign-in in the browser.

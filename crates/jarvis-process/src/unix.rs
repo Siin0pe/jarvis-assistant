@@ -106,7 +106,7 @@ fn ignore_ending(killed: io::Result<()>) -> io::Result<()> {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{ignore_ending, io};
 
     #[test]
     fn an_ending_group_is_not_an_error() {

@@ -15,7 +15,10 @@ use super::setup::Setup;
 
 /// A typed request.
 pub(crate) fn ask(text: &str) -> UserInput {
-    UserInput::Text { text: text.into() }
+    UserInput::Text {
+        attachments: None,
+        text: text.into(),
+    }
 }
 
 /// A transcript of `text` said in `lang`, its speech ended at [`NOW_MS`].
@@ -23,6 +26,7 @@ pub(crate) fn said(text: &str, lang: Lang) -> VoiceEvent {
     VoiceEvent::Final {
         text: text.into(),
         lang,
+        speech_start_ms: Some(jarvis_protocol::Timestamp::new(NOW_MS)),
         speech_end_ms: jarvis_protocol::Timestamp::new(NOW_MS),
     }
 }
@@ -48,7 +52,14 @@ pub(crate) async fn woke(
     events: &mut broadcast::Receiver<EventEnvelope>,
     source: WakeSource,
 ) -> Vec<EventEnvelope> {
-    let seen = vec![next(events).await, next(events).await];
+    let mut seen = Vec::new();
+    while seen.len() < 2 {
+        let envelope = next(events).await;
+        if matches!(envelope.event, Event::ListenPartial { .. }) {
+            continue;
+        }
+        seen.push(envelope);
+    }
     assert_eq!(
         seen[0].event,
         Event::ListenState {
@@ -62,7 +73,13 @@ pub(crate) async fn woke(
 /// Says `text` in `lang` and waits for the turn it starts to end.
 pub(crate) async fn spoken_turn(s: &mut Setup, text: &str, lang: Lang) -> TurnId {
     s.voice.emit(said(text, lang));
-    let started = next(&mut s.events).await;
+    let started = loop {
+        let envelope = next(&mut s.events).await;
+        if matches!(envelope.event, Event::ListenPartial { .. }) {
+            continue;
+        }
+        break envelope;
+    };
     assert_eq!(
         started.event,
         Event::TurnStarted {

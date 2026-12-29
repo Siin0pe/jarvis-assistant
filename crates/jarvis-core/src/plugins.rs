@@ -15,7 +15,7 @@ use std::sync::Arc;
 
 use futures::future;
 use jarvis_protocol::{
-    Command, CommandError, CommandOutcome, Engine, Lang, NoticeLevel, PluginId, PluginInfo,
+    Command, CommandError, CommandOutcome, Engine, NoticeLevel, PluginId, PluginInfo,
     PluginPermission, PluginState, PluginStore, Requirements, SettingDecl, SettingValue,
 };
 use parking_lot::Mutex;
@@ -23,6 +23,7 @@ use tokio::task::JoinHandle;
 
 use crate::events::{Delivery, EventBus};
 use crate::plugins_tool::SpokenTool;
+use crate::upcoming::Upcoming;
 
 mod builtin;
 mod notices;
@@ -67,7 +68,6 @@ impl PluginHost {
         registry: Arc<ToolRegistry>,
         bus: EventBus,
         store: Arc<dyn PluginStore>,
-        language: Lang,
         voice_output: VoiceOutput,
         plugins: Vec<BuiltinPlugin>,
     ) -> Self {
@@ -92,9 +92,9 @@ impl PluginHost {
             inner: Arc::new(Inner {
                 engine,
                 registry,
+                upcoming: Upcoming::new(bus.clone()),
                 bus,
                 store,
-                language,
                 voice_output,
                 offer: Offer::default(),
                 plugins: Mutex::new(plugins),
@@ -131,7 +131,7 @@ impl PluginHost {
                 self.inner.bus.clone(),
                 allowed,
                 Arc::clone(&self.inner.voice_output),
-                self.inner.language,
+                self.inner.upcoming.clone(),
             );
             *self.inner.relay.lock() = Some(tokio::spawn(relay.run(received)));
         }
@@ -164,6 +164,12 @@ impl PluginHost {
     #[must_use]
     pub fn list(&self) -> Vec<PluginInfo> {
         Self::listed(&self.inner)
+    }
+
+    /// What comes next, shared with the background sources (ADR-0151).
+    #[must_use]
+    pub fn upcoming(&self) -> Upcoming {
+        self.inner.upcoming.clone()
     }
 
     /// The plugins of `inner`, with their state.
@@ -224,13 +230,15 @@ impl PluginHost {
     /// Stops `plugin_id` and turns it off (`plugin.disable`, EF-10), with
     /// the plugins that need it, directly or not, that are on, each one
     /// ahead of those it needs: their tools, skills and servers are gone when
-    /// this returns.
+    /// this returns. When any dependent plugin was running and turned off
+    /// too, publishes a shown info notice naming them (ADR-0160).
     ///
     /// # Errors
     ///
     /// [`CommandError::UnknownPlugin`] when no plugin has this id.
     pub async fn disable(&self, plugin_id: &PluginId) -> Result<(), CommandError> {
         let _changing = self.inner.changes.lock().await;
+        let mut also_off = Vec::new();
         let runs: Vec<(PluginId, Option<JoinHandle<()>>)> = {
             let mut plugins = self.inner.plugins.lock();
             if !plugins.contains_key(plugin_id) {
@@ -244,8 +252,16 @@ impl PluginHost {
                     let entry = plugins.get_mut(&id)?;
                     // The plugin asked for is turned off whatever its
                     // state; one that needs it, only when it runs.
-                    if &id != plugin_id && entry.run.is_none() {
-                        return None;
+                    if &id != plugin_id {
+                        entry.run.as_ref()?;
+                        // Kept out of the lock to publish after the stop loop.
+                        let name = entry
+                            .plugin
+                            .manifest
+                            .plugin
+                            .name
+                            .get(self.inner.bus.language());
+                        also_off.push(name.to_owned());
                     }
                     self.inner.offer.withdraw(&self.inner.bus, &id);
                     let run = take_run(entry);
@@ -257,6 +273,13 @@ impl PluginHost {
             stop(&self.inner, &id, run).await;
             set_state(&self.inner, &id, PluginState::Disabled);
             self.record(&id, false).await;
+        }
+        if !also_off.is_empty() {
+            self.inner.bus.notify(
+                NoticeLevel::Info,
+                texts::also_disabled(self.inner.bus.language(), &also_off),
+                Delivery::Shown,
+            );
         }
         Ok(())
     }
@@ -396,7 +419,7 @@ impl PluginHost {
         tracing::warn!(plugin_id = %plugin_id, error = %failed, "plugin choice not recorded");
         self.inner.bus.notify(
             NoticeLevel::Warning,
-            texts::not_recorded(self.inner.language, &name(&self.inner, plugin_id)),
+            texts::not_recorded(self.inner.bus.language(), &name(&self.inner, plugin_id)),
             Delivery::Shown,
         );
     }
@@ -412,6 +435,9 @@ fn unknown(plugin_id: &PluginId) -> CommandError {
 fn name(inner: &Inner, plugin_id: &PluginId) -> String {
     inner.plugins.lock().get(plugin_id).map_or_else(
         || plugin_id.to_string(),
-        |entry| entry.plugin.manifest.plugin.name.clone(),
+        |entry| {
+            let name = entry.plugin.manifest.plugin.name.get(inner.bus.language());
+            name.to_owned()
+        },
     )
 }

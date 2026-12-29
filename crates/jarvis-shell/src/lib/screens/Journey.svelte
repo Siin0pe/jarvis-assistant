@@ -31,6 +31,7 @@
   import logo from "../../../src-tauri/icons/icon.svg";
   import { mayFinish, mayGoNext, nextStep, previousStep, stepPosition } from "./journey";
   import DownloadBar from "./journey/DownloadBar.svelte";
+  import LanguageChoice from "./journey/LanguageChoice.svelte";
   import Machine from "./journey/Machine.svelte";
   import { hearsName } from "./microphone";
   import Welcome from "./journey/Welcome.svelte";
@@ -102,6 +103,8 @@
   const still = $derived(stillMotion(reducedMotion));
   const title = $derived(texts.journey.steps[journey.step]);
   const announcement = $derived(texts.journey.announce(at + 1, journey.steps.length, title));
+  /** The first screen and the welcome step offer the language, before the voice step. */
+  const asksLanguage = $derived(journey.step === journey.steps[0] || journey.step === "welcome");
 
   /** The title of the current step, focused at each arrival. */
   let heading = $state<HTMLHeadingElement | null>(null);
@@ -258,6 +261,9 @@
       {#if texts.journey.leads[journey.step] !== null}
         <p class="lead">{texts.journey.leads[journey.step]}</p>
       {/if}
+      {#if asksLanguage}
+        <LanguageChoice {settings} {send} />
+      {/if}
       {#if journey.step === "folder"}
         <FolderStep {journey} {send} pick={pickFolder} />
       {:else if journey.step === "welcome"}
@@ -350,10 +356,13 @@
 
   .rail {
     grid-row: 1 / -1;
+    /* Scrolls when notices above the journey leave it less than its steps. */
+    min-height: 0;
+    overflow-y: auto;
     display: flex;
     flex-direction: column;
-    gap: var(--space-40);
-    padding: var(--space-32) var(--space-40) var(--space-64);
+    gap: var(--space-32);
+    padding: var(--space-32) var(--space-32) var(--space-64);
     box-sizing: border-box;
     border-right: var(--stroke-hairline) solid var(--color-line-faint);
   }
@@ -363,7 +372,7 @@
     align-items: center;
     gap: var(--space-12);
     margin: 0;
-    font-size: var(--text-lead);
+    font-size: var(--text-body);
     font-weight: var(--weight-semibold);
     line-height: var(--leading-list);
     color: var(--color-text);
@@ -380,7 +389,7 @@
     list-style: none;
     display: flex;
     flex-direction: column;
-    gap: var(--space-2);
+    gap: var(--space-4);
   }
 
   .step {
@@ -454,7 +463,7 @@
     max-width: 760px;
     min-height: 100%;
     margin: 0 auto;
-    padding: var(--space-72);
+    padding: var(--space-64);
     box-sizing: border-box;
   }
 
@@ -465,7 +474,7 @@
   .lead {
     max-width: 560px;
     margin: var(--space-16) 0 0;
-    font-size: var(--text-lead);
+    font-size: var(--text-body);
     line-height: var(--leading-body);
     color: var(--color-text-soft);
   }
@@ -474,8 +483,8 @@
     display: flex;
     align-items: center;
     gap: var(--space-16);
-    min-height: calc(var(--target-min) + 2 * var(--space-20));
-    padding: var(--space-20) var(--space-72);
+    min-height: calc(var(--target-min) + 2 * var(--space-16));
+    padding: var(--space-16) var(--space-64);
     box-sizing: border-box;
     border-top: var(--stroke-hairline) solid var(--color-line-faint);
   }

@@ -17,12 +17,13 @@ mod port;
 mod shell;
 
 use std::fs;
+use std::sync::Arc;
 use std::time::Duration;
 
-use fake_llama::{ANSWER, FakeLlama};
+use fake_llama::{ANSWER, FakeLlama, HeldCard};
 use jarvis_protocol::{
-    Command, CommandError, CommandOutcome, Event, ModelHealth, OnboardingStep, TurnStatus,
-    VoiceHealth,
+    Command, CommandError, CommandOutcome, CoreSettings, Event, GraphicsChoice, ModelHealth,
+    OnboardingStep, TurnStatus, VoiceHealth, VoiceMode,
 };
 use jarvis_shell_lib::Jarvis;
 use shell::{Setup, assemble_with, setup, setup_at, until, until_health};
@@ -102,9 +103,7 @@ async fn a_typed_request_gets_its_answer_end_to_end_while_the_voice_failed() {
 
     let outcome = jarvis
         .orchestrator()
-        .try_handle(Command::TurnSubmit {
-            text: "Bonjour".to_owned(),
-        })
+        .try_handle(Command::typed("Bonjour".to_owned()))
         .await
         .unwrap();
     let CommandOutcome::TurnStarted { turn_id } = outcome else {
@@ -152,9 +151,7 @@ async fn a_request_without_a_running_model_is_refused() {
 
     let outcome = jarvis
         .orchestrator()
-        .try_handle(Command::TurnSubmit {
-            text: "Bonjour".to_owned(),
-        })
+        .try_handle(Command::typed("Bonjour".to_owned()))
         .await
         .unwrap();
     assert_eq!(
@@ -194,6 +191,34 @@ async fn the_voice_output_survives_a_restart() {
         .unwrap();
     drop(restarted);
     assert!(assemble(&setup).unwrap().orchestrator().voice_output());
+}
+
+#[tokio::test]
+async fn push_to_talk_recorded_is_the_mode_of_the_next_start() {
+    let setup = setup();
+    let first = assemble(&setup).unwrap();
+    let settings = Box::new(CoreSettings {
+        push_to_talk: true,
+        ..first.orchestrator().settings()
+    });
+    let update = Command::SettingsUpdate { settings };
+    assert_eq!(
+        first.handle(update).await.unwrap(),
+        CommandOutcome::Accepted
+    );
+    drop(first);
+
+    let restarted = assemble(&setup).unwrap();
+    let mut events = restarted.bus().subscribe();
+    restarted.start().await.unwrap();
+    // Told to the voice, not only read in the settings.
+    let told = until(&mut events, |event| match event {
+        Event::VoiceMode { mode } => Some(*mode),
+        _ => None,
+    })
+    .await;
+    assert_eq!(told, VoiceMode::Ptt);
+    restarted.stop().await;
 }
 
 #[tokio::test]
@@ -401,4 +426,37 @@ fn an_unopenable_database_is_named() {
         error.starts_with("history database: cannot open"),
         "{error}"
     );
+}
+
+#[tokio::test]
+async fn a_card_chosen_while_the_machine_is_read_is_the_first_launchs() {
+    let setup = setup();
+    let card = Arc::new(HeldCard::default());
+    let llama = FakeLlama {
+        card: Some(Arc::clone(&card)),
+        ..FakeLlama::default()
+    };
+    let launched = Arc::clone(&llama.launched);
+    let jarvis = Arc::new(assemble_with(&setup, llama).unwrap());
+    let starting = tokio::spawn({
+        let jarvis = Arc::clone(&jarvis);
+        async move { jarvis.start().await }
+    });
+    // The HUD is up already: llama-server is still listing the cards.
+    card.asked.notified().await;
+    let mut settings = jarvis.status().settings;
+    settings.graphics = GraphicsChoice::Processor;
+    jarvis
+        .handle(Command::SettingsUpdate {
+            settings: Box::new(settings),
+        })
+        .await
+        .unwrap();
+    card.given.notify_one();
+    starting.await.unwrap().unwrap();
+
+    let args = launched.lock().clone();
+    let device = args.iter().position(|arg| arg == "--device").unwrap();
+    assert_eq!(args[device + 1], "none", "{args:?}");
+    jarvis.stop().await;
 }

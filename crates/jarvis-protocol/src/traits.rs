@@ -15,6 +15,7 @@ use tokio::sync::{mpsc, watch};
 use tokio_util::sync::CancellationToken;
 
 use crate::chat::{ChatError, ChatEvent, ChatRequest};
+use crate::gpu::GraphicsChoice;
 use crate::ids::{PluginId, ToolCallId, TurnId};
 use crate::model::{ModelHealth, ModelProfile};
 use crate::notice::{PluginNotice, PluginNoticeClear};
@@ -23,6 +24,7 @@ use crate::screen_reading::ScreenReading;
 use crate::settings::{AudioDevice, CoreSettings};
 use crate::tool::{ToolCall, ToolResult};
 use crate::turn::{Turn, TurnStatus};
+use crate::upcoming::PluginUpcoming;
 use crate::voice::{Lang, ListenState, VoiceEvent, VoiceInfo, VoiceLevels, VoiceMode};
 
 mod stores;
@@ -44,7 +46,7 @@ pub struct TurnContext {
     pub turn: Turn,
     /// The active model profile (`baseUrl`, model, context size), EF-12.
     pub profile: ModelProfile,
-    /// Context added to the system prompt by the core for this turn only
+    /// Context the core gives the model with this request only
     /// (« plus court » asks to shorten the last answer), read-only.
     /// Plugins' `turn.before` context is planned (ADR-0062).
     pub extra_context: Vec<String>,
@@ -98,15 +100,27 @@ pub enum EngineEvent {
     Speed(f32),
     /// A tool call starts, allowed by the gate (`tool_use`).
     ToolUse(ToolCall),
-    /// An allowed call starts whose tool is slow (its manifest's `slow`):
+    /// An allowed call starts whose tool is slow (its manifest's `slow`),
+    /// or gave a long file that the core reads in parts (ADR-0179):
     /// the sentence that says the wait, in the turn's language, said by
     /// the core in place of the spoken wait announcement (ADR-0108).
-    ToolSlow(String),
+    ToolSlow {
+        /// The slow call, so its [`EngineEvent::ToolResult`] closes its own
+        /// wait notice even when adjacent reads run together.
+        call_id: ToolCallId,
+        /// The sentence that says the wait, in the turn's language.
+        text: String,
+    },
+    /// An allowed call waits for the user outside Jarvis, a sign-in in the
+    /// browser: the sentence that says so, in the turn's language, shown
+    /// until the call's result (ADR-0134).
+    ToolAwaitsUser(String),
     /// A tool call the gate refused: it never runs, so no
     /// `tool.call` goes out, but the turn keeps it, and the history and a
     /// snapshot show it as refused by its result.
     ToolRefused(ToolCall),
-    /// A running tool reports progress (MCP progress notification).
+    /// A running tool reports progress (MCP progress notification), or the
+    /// core the part under way of the long file it gave (ADR-0179).
     ToolProgress {
         /// The running call.
         call_id: ToolCallId,
@@ -182,6 +196,8 @@ pub enum PluginNoticeMessage {
     Show(PluginNotice),
     /// [`crate::notice::PLUGIN_NOTICE_CLEAR_METHOD`].
     Clear(PluginNoticeClear),
+    /// [`crate::upcoming::PLUGIN_UPCOMING_METHOD`].
+    Upcoming(PluginUpcoming),
 }
 
 /// Errors of an [`Engine`].
@@ -297,18 +313,34 @@ pub trait VoiceLink: Send + Sync {
         self.speak(text, turn_id, lang).await
     }
     /// No more sentences for `turn_id`: the core calls it once after a
-    /// turn's last [`speak`](Self::speak). The voice then speaks a sentence
-    /// it held back and sends `tts.ended` after the turn's last sound.
+    /// turn's last [`speak`](Self::speak). The voice sends `tts.ended` after
+    /// the turn's last sound, or `tts.silent` when the turn ended without
+    /// making any sound, or had sounded before another turn did. A turn
+    /// without a sound ends the one that sounds first, whose `tts.ended`
+    /// comes ahead of the `tts.silent`; that turn may go on, and end again.
     async fn end_turn(&self, turn_id: TurnId);
     /// Stops speech within 100 ms and empties the queue (`tts.stop`).
     async fn stop(&self);
-    /// Changes how the microphone is used (`voice.set_mode`).
+    /// Stops speech within 100 ms, empties the queue, and keeps `turn_id`
+    /// silent until its [`end_turn`](Self::end_turn), even when its very
+    /// first sentence has not reached the voice yet.
+    async fn stop_turn(&self, turn_id: TurnId);
+    /// The task of `turn_id`, silenced by [`stop_turn`](Self::stop_turn),
+    /// sends nothing more. Another turn may be speaking, and its speech goes
+    /// on: an [`end_turn`](Self::end_turn) would end it.
+    async fn release_turn(&self, turn_id: TurnId) {
+        self.end_turn(turn_id).await;
+    }
+    /// Changes how the microphone is used.
     async fn set_mode(&self, mode: VoiceMode) -> Result<(), VoiceError>;
     /// Moves the chain between wake-word only (`Idle`, `Paused`) and
     /// listening to a request (`Active`): shortcut, resume, end of conversation.
     async fn set_listen_state(&self, state: ListenState);
-    /// Push-to-talk key pressed or released, in `Ptt` mode.
-    async fn push_to_talk(&self, pressed: bool);
+    /// Push-to-talk key pressed or released, in `Ptt` mode; `press` is the
+    /// number of the press. The chain answers each release with
+    /// [`VoiceEvent::Released`] and its press, after the transcript of the
+    /// utterance it ended.
+    async fn push_to_talk(&self, pressed: bool, press: u32);
     /// Applies the voice settings: waking on the name, microphone,
     /// voices. Called at start and on `settings.changed`.
     async fn configure(&self, settings: &CoreSettings) -> Result<(), VoiceError>;
@@ -347,6 +379,9 @@ pub enum ModelError {
     /// The server could not be stopped cleanly.
     #[error("model server failed to stop: {0}")]
     Stop(String),
+    /// A `stop` or another `start` replaced this launch: not a failure.
+    #[error("model server start cancelled")]
+    Cancelled,
 }
 
 /// The language model, one streamed answer per request (spec §6.2).
@@ -397,6 +432,25 @@ impl fmt::Debug for ModelEndpoint {
     }
 }
 
+/// The settings each launch of the model server reads. A running server
+/// keeps those it was launched with until it starts again.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct LaunchSettings {
+    /// How finely it reads a screen capture (`--image-max-tokens`).
+    pub screen_reading: ScreenReading,
+    /// What it computes on (`--device`).
+    pub graphics: GraphicsChoice,
+}
+
+impl From<&CoreSettings> for LaunchSettings {
+    fn from(settings: &CoreSettings) -> Self {
+        Self {
+            screen_reading: settings.screen_reading,
+            graphics: settings.graphics,
+        }
+    }
+}
+
 /// The local model server (`llama-server`, ADR-0002; spec §6.3).
 #[async_trait]
 pub trait ModelServer: Send + Sync {
@@ -407,7 +461,8 @@ pub trait ModelServer: Send + Sync {
     ///
     /// [`ModelError::Start`] or [`ModelError::NotReady`] when it does not come
     /// up, and [`ModelError::Stop`] when the server it replaces cannot be
-    /// killed.
+    /// killed. [`ModelError::Cancelled`] when a `stop` or another `start`
+    /// replaced this launch, never reported as a failure.
     async fn start(&self, profile: &ModelProfile) -> Result<(), ModelError>;
     /// Stops the server.
     ///
@@ -425,8 +480,11 @@ pub trait ModelServer: Send + Sync {
     /// Where to send chat requests, while the server is ready or degraded;
     /// `None` otherwise. The key changes at every launch.
     async fn endpoint(&self) -> Option<ModelEndpoint>;
-    /// How finely the next launches read a screen capture
-    /// (`--image-max-tokens`). A running server keeps its own until it
-    /// starts again.
-    fn read_screens(&self, reading: ScreenReading);
+    /// The settings of the next launches. A running server keeps its own
+    /// until it starts again.
+    fn launch_with(&self, settings: LaunchSettings);
+    /// Whether the last launch read other settings than the last ones given:
+    /// they came while its model loaded, and only another start reads them.
+    /// `false` before any launch.
+    fn launched_with_other_settings(&self) -> bool;
 }

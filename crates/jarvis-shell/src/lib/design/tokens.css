@@ -1,8 +1,9 @@
 /*
  * Design tokens of the HUD: every value the mockups use, written once.
  *
- * Values were read from the mockups' `.dc.html` sources (docs/design/README.md),
- * never measured on the PNGs. Components use these variables, never a literal.
+ * Values come from the mockups' `.dc.html` sources (docs/design/README.md);
+ * text sizes and spacing are rounded to a shorter scale. Components use these
+ * variables, never a literal.
  *
  * Colors come in two themes: the dark one of the mockups (default), and a light
  * one proposed for the « Thème clair » setting (the mockups have none). Every
@@ -21,8 +22,7 @@
   /* The full screen's backdrop: a glow behind the core. */
   --color-bg-glow-center: #08202c;
   --color-bg-glow-mid: #04111a;
-  /* A floating panel over the backdrop, and the scrim behind a popup. */
-  --color-panel-glass: rgb(8 28 40 / 0.55);
+  /* The ground of cards and messages over the HUD, and behind a dialog. */
   --color-scrim: rgb(3 10 16 / 0.92);
 
   /* Text */
@@ -63,7 +63,6 @@
   --color-surface-raised: #e4eef2;
   --color-bg-glow-center: #ffffff;
   --color-bg-glow-mid: #eaf2f5;
-  --color-panel-glass: rgb(255 255 255 / 0.7);
   --color-scrim: rgb(228 238 242 / 0.92);
 
   --color-text: #0b1f29;
@@ -109,38 +108,26 @@
 }
 
 :root {
-  /* Spacing: the gaps and paddings of the mockups, named by their size. */
-  --space-2: 2px;
+  /* Spacing: a 4 px grid, each step named by its size. */
   --space-4: 4px;
-  --space-6: 6px;
   --space-8: 8px;
-  --space-10: 10px;
   --space-12: 12px;
-  --space-14: 14px;
   --space-16: 16px;
-  --space-18: 18px;
-  --space-20: 20px;
   --space-24: 24px;
-  --space-28: 28px;
   --space-32: 32px;
-  --space-36: 36px;
-  --space-40: 40px;
-  --space-44: 44px;
-  --space-56: 56px;
+  --space-48: 48px;
   --space-64: 64px;
-  --space-72: 72px;
 
   /* Shapes: corners stay sharp, 2 px at most; panels cut a corner instead. */
   --radius: 2px;
   --chamfer-sm: 6px;
   --chamfer-md: 8px;
-  --bracket-size: 10px;
   --stroke-hairline: 1px;
   --stroke-ring: 3px;
   --focus-offset: 2px;
   /* The full screen's and the cards' chamfered controls sit 3 px from their ring. */
   --focus-offset-chamfer: 3px;
-  /* The 6 px chamfer of a button or a chip, for `clip-path`. */
+  /* The 6 px chamfer of a button, for `clip-path`. */
   --clip-chamfer-sm: polygon(
     var(--chamfer-sm) 0,
     100% 0,
@@ -148,6 +135,29 @@
     calc(100% - var(--chamfer-sm)) 100%,
     0 100%,
     0 var(--chamfer-sm)
+  );
+  /* The hairline along the two cuts of `--clip-chamfer-sm`, which a border
+     alone leaves open: 1.41 px is one hairline measured across a 45° edge. */
+  --clip-chamfer-edge-sm: polygon(
+    0 var(--chamfer-sm),
+    var(--chamfer-sm) 0,
+    calc(var(--chamfer-sm) + 1.41px) 0,
+    0 calc(var(--chamfer-sm) + 1.41px),
+    0 var(--chamfer-sm),
+    100% calc(100% - var(--chamfer-sm)),
+    calc(100% - var(--chamfer-sm)) 100%,
+    calc(100% - var(--chamfer-sm) - 1.41px) 100%,
+    100% calc(100% - var(--chamfer-sm) - 1.41px),
+    100% calc(100% - var(--chamfer-sm))
+  );
+  /* The 8 px chamfer of a framed surface, two corners cut. */
+  --clip-chamfer-md: polygon(
+    var(--chamfer-md) 0,
+    100% 0,
+    100% calc(100% - var(--chamfer-md)),
+    calc(100% - var(--chamfer-md)) 100%,
+    0 100%,
+    0 var(--chamfer-md)
   );
   /* A control that cannot be used yet. */
   --opacity-disabled: 0.45;
@@ -157,7 +167,7 @@
   /* WCAG 2.5.5 target size, as the mockups' buttons. */
   --target-min: 44px;
   --field-min: 40px;
-  /* A button in a list row (« Oublier ») and a chip: under 44 px, over WCAG 2.5.8's 24 px. */
+  /* A button in a list row (« Oublier »): under 44 px, over WCAG 2.5.8's 24 px. */
   --target-compact: 36px;
   /* Checkbox and radio boxes, and the switch: the mockups' sizes. */
   --control-size: 20px;
@@ -172,7 +182,7 @@
   --duration-switch: 0.15s;
   --duration-word: 0.25s;
   --duration-fade: 0.6s;
-  --duration-enter: 0.7s;
+  --duration-enter: 0.4s;
   --duration-draw: 0.8s;
   --duration-caret: 1s;
   --duration-boot: 1.2s;
@@ -190,22 +200,16 @@
   --weight-semibold: 600;
   --tracking-condensed: 0.06em;
   --tracking-button: 0.04em;
-  --tracking-brand: 0.32em;
   --tracking-title: -0.015em;
   --tracking-display: -0.02em;
 
   --text-micro: 12px;
-  --text-caption: 13px;
   --text-small: 14px;
-  --text-body: 15px;
-  --text-lead: 16px;
-  --text-section: 17px;
-  --text-heading: 18px;
-  --text-subtitle: 21px;
-  --text-answer: 25px;
-  --text-title: 30px;
+  --text-body: 16px;
+  --text-heading: 20px;
+  --text-title: 28px;
   --text-display: 44px;
-  --text-figure: 46px;
+  --text-clock: 57px;
 
   --leading-tight: 1.1;
   --leading-title: 1.2;

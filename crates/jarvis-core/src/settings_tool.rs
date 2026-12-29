@@ -13,8 +13,8 @@ use std::sync::{Arc, OnceLock, Weak};
 
 use async_trait::async_trait;
 use jarvis_protocol::{
-    Appearance, CORE_PLUGIN, CommandError, CoreSettings, CoreToolName, ModelProfileId,
-    ShortcutAction, ToolCall, ToolCallId, ToolSpec, TurnId,
+    Appearance, CORE_PLUGIN, CommandError, CoreSettings, CoreToolName, DisplayMode, Lang,
+    ModelProfileId, SettingsError, ShortcutAction, ToolCall, ToolCallId, ToolSpec, TurnId,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -23,7 +23,7 @@ use tracing::Instrument;
 mod table;
 pub(crate) mod wording;
 
-pub(crate) use table::{SETTINGS, Setting, Target};
+pub(crate) use table::{DISPLAY_MODE, SETTINGS, Setting, Target};
 
 /// Name of the core tool that reads the settings.
 pub(crate) const SETTINGS_GET: &str = CoreToolName::SettingsGet.as_str();
@@ -78,8 +78,8 @@ and the plugins are changed only by the user, on the settings screen.";
 ///
 /// # Errors
 ///
-/// A reason the model can read: an unknown setting or field, or a value
-/// that is not of the setting's type.
+/// A reason the model can read: an unknown setting or field, a value that is
+/// not of the setting's type, or one [`CoreSettings::check`] refuses.
 pub(crate) fn change(arguments: &Value) -> Result<Change, String> {
     let SetArgs { key, value } = SetArgs::deserialize(arguments)
         .map_err(|err| format!("settings.set takes a key and a value: {err}"))?;
@@ -88,52 +88,56 @@ pub(crate) fn change(arguments: &Value) -> Result<Change, String> {
             "{key:?} is not a setting you can change. {NOT_YOURS}"
         ));
     };
-    let wrong = |err: serde_json::Error| format!("{key} takes {}: {err}", setting.takes);
-    let after = value.clone();
-    let value = match setting.target {
-        Target::Core(pointer) => {
-            check_core(pointer, &value).map_err(wrong)?;
-            check_ceiling(setting, &value)?;
-            NewValue::Core(pointer, value)
-        }
-        Target::VoiceOutput => NewValue::VoiceOutput(bool::deserialize(&value).map_err(wrong)?),
-        Target::Appearance => NewValue::Appearance(Appearance::deserialize(&value).map_err(wrong)?),
-        Target::Profile => NewValue::Profile(ModelProfileId::deserialize(&value).map_err(wrong)?),
-        Target::Shortcut(action) => {
-            NewValue::Shortcut(action, String::deserialize(&value).map_err(wrong)?)
+    if !setting.allows(&value) {
+        return Err(format!(
+            "{key} takes {}: {value} is not one of them",
+            setting.takes()
+        ));
+    }
+    let new = match new_value(setting, &value) {
+        Ok(new) => new,
+        Err(ValueError::Rule(err)) => return Err(err.to_string()),
+        Err(ValueError::Type(err)) => {
+            return Err(format!("{key} takes {}: {err}", setting.takes()));
         }
     };
     Ok(Change {
         setting,
-        value,
-        after,
+        value: new,
+        after: value,
     })
 }
 
-/// Whether a delay is one the model may ask for: refused here, before any
-/// card (ADR-0055).
-pub(crate) fn check_ceiling(setting: &Setting, value: &Value) -> Result<(), String> {
-    let (Some(ceiling), Some(asked)) = (setting.ceiling_ms, value.as_u64()) else {
-        return Ok(());
-    };
-    let key = setting.key;
-    if asked == 0 {
-        return Err(format!("{key} cannot be 0"));
-    }
-    if asked > u64::from(ceiling) {
-        return Err(format!(
-            "{key} cannot be above {ceiling} for you: only the user sets a longer one, \
-             on the settings screen"
-        ));
-    }
-    Ok(())
+/// Why [`new_value`] refused a value: wrong JSON type, or a rule of
+/// [`CoreSettings::check`].
+enum ValueError {
+    Type(serde_json::Error),
+    Rule(SettingsError),
 }
 
-/// Whether `value` has the type of the field of [`CoreSettings`] at
-/// `pointer`, read by the type itself. Its range is checked by
-/// `settings.update`'s own rules when it applies.
-fn check_core(pointer: &str, value: &Value) -> Result<(), serde_json::Error> {
-    with_core(&CoreSettings::default(), pointer, value).map(drop)
+/// `value` by the path that applies `setting`, when it has its type and
+/// passes [`CoreSettings::check`].
+fn new_value(setting: &Setting, value: &Value) -> Result<NewValue, ValueError> {
+    match setting.target {
+        Target::Core(pointer) => {
+            let settings =
+                with_core(&CoreSettings::default(), pointer, value).map_err(ValueError::Type)?;
+            settings.check().map_err(ValueError::Rule)?;
+            Ok(NewValue::Core(pointer, value.clone()))
+        }
+        Target::VoiceOutput => bool::deserialize(value)
+            .map(NewValue::VoiceOutput)
+            .map_err(ValueError::Type),
+        Target::Appearance => Appearance::deserialize(value)
+            .map(NewValue::Appearance)
+            .map_err(ValueError::Type),
+        Target::Profile => ModelProfileId::deserialize(value)
+            .map(NewValue::Profile)
+            .map_err(ValueError::Type),
+        Target::Shortcut(action) => String::deserialize(value)
+            .map(|keys| NewValue::Shortcut(action, keys))
+            .map_err(ValueError::Type),
+    }
 }
 
 /// `settings` with the field at `pointer` (`/language`, `/voices/fr`) set to
@@ -171,6 +175,16 @@ pub(crate) fn is_set(call: &ToolCall) -> bool {
     call.plugin_id.as_str() == CORE_PLUGIN && call.tool == SETTINGS_SET
 }
 
+/// What the user is told once `call`, a `settings.set`, has run; `None` for
+/// any other call.
+pub(crate) fn changed(call: &ToolCall, lang: Lang) -> Option<String> {
+    if !is_set(call) {
+        return None;
+    }
+    let change = change(&call.arguments).ok()?;
+    Some(wording::changed(lang, &change))
+}
+
 /// Whether the user must approve `call` on a card, this time: a
 /// `settings.set` of a setting about privacy, data sent online, or listening
 /// and stopping (ADR-0055). `false` for any other call.
@@ -185,35 +199,33 @@ pub(crate) fn needs_card(call: &ToolCall) -> Result<bool, String> {
     change(&call.arguments).map(|change| change.setting.needs_card)
 }
 
-/// The two tools as the model sees them.
+/// The two tools as the model sees them. Their arguments are parsed strictly
+/// ([`GetArgs`], [`SetArgs`]), so the schemas leave `additionalProperties` out:
+/// both are written in the system prompt, within its 2,500 tokens.
 pub(crate) fn specs() -> [ToolSpec; 2] {
     let keys: Vec<&str> = SETTINGS.iter().map(|setting| setting.key).collect();
     [
         ToolSpec {
             name: SETTINGS_GET.to_owned(),
-            description: "Read Jarvis's own settings, the values each one allows and the \
-                          installed voices and microphones. Call it before settings.set, and \
-                          when the user asks what you can change, such as your voice."
+            description: "Read your settings, allowed values, voices and microphones. Call it \
+                          before settings.set, or to know what you can change."
                 .to_owned(),
-            input_schema: json!({ "type": "object", "properties": {}, "additionalProperties": false }),
+            input_schema: json!({ "type": "object", "properties": {} }),
         },
         ToolSpec {
             name: SETTINGS_SET.to_owned(),
-            description: "Change one of Jarvis's own settings, as the user asked. Never the \
-                          permissions or the plugins: only the user changes those. Call it \
-                          when the user asks you to change how you work: your voice on or \
-                          off, the voice you speak with (voiceFr, voiceEn: an installed voice \
-                          of settings.get), the theme, the thinking mode, the wake word, the \
-                          language."
+            description: "Change one of your settings, never permissions or plugins (user \
+                          only). Call it to change your voice on/off, voiceFr, voiceEn (one \
+                          of settings.get), displayMode (fullscreen, borderless, windowed; not \
+                          the orb), minimalView, theme, thinking, wake word or language."
                 .to_owned(),
             input_schema: json!({
                 "type": "object",
                 "properties": {
                     "key": { "type": "string", "enum": keys },
-                    "value": { "description": "The new value, of the type settings.get gives." },
+                    "value": { "description": "Of the type settings.get gives." },
                 },
                 "required": ["key", "value"],
-                "additionalProperties": false,
             }),
         },
     ]
@@ -283,6 +295,15 @@ pub(crate) fn current_values(
             Some((call.id.clone(), control.current(setting)))
         })
         .collect()
+}
+
+/// How Jarvis's own window takes the screen, for the result of `ui.show`;
+/// `None` when nothing answers `link`.
+pub(crate) fn display_mode(link: &SettingsLink) -> Option<DisplayMode> {
+    let setting = SETTINGS
+        .iter()
+        .find(|setting| setting.target == DISPLAY_MODE)?;
+    DisplayMode::deserialize(link.control()?.current(setting)).ok()
 }
 
 /// Runs an allowed `settings.get` or `settings.set` through `link`.

@@ -3,6 +3,8 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use crate::tool::Localized;
+
 /// A setting of the plugin, filled in the HUD (`plugin.configure`).
 ///
 /// The values reach the plugin's MCP servers as environment variables
@@ -14,8 +16,8 @@ use ts_rs::TS;
 pub struct SettingDecl {
     /// Key, `[a-z0-9_-]+`, unique within the plugin.
     pub key: String,
-    /// Label shown in the HUD.
-    pub label: String,
+    /// Label shown in the HUD, in each of Jarvis's languages.
+    pub label: Localized,
     /// Kind of value.
     pub kind: SettingKind,
     /// Choices, for `choice` only.
@@ -83,7 +85,7 @@ mod tests {
     fn decl(kind: SettingKind, options: &[&str]) -> SettingDecl {
         SettingDecl {
             key: "k".into(),
-            label: "Label".into(),
+            label: Localized::en_fr("Label", "Libellé"),
             kind,
             options: options.iter().copied().map(str::to_owned).collect(),
             default: None,

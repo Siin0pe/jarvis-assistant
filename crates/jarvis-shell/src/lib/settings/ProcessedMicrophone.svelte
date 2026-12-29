@@ -53,7 +53,7 @@
 
   .processed :global(button) {
     max-width: 100%;
-    padding-block: var(--space-6);
+    padding-block: var(--space-4);
     white-space: normal;
     overflow-wrap: anywhere;
   }

@@ -6,11 +6,10 @@ use std::sync::Arc;
 
 use jarvis_protocol::{CoreToolName, Lang, ToolLabel};
 
+use super::markdown::Markdown;
 use crate::core_label::core_label;
+use crate::messages;
 use crate::plugins_tool::SpokenTool;
-use markdown::Markdown;
-
-mod markdown;
 
 /// The names of the tools the model may write, each with what the user
 /// reads in its place. A name is known only when it holds a `.` or a `_`,
@@ -40,10 +39,7 @@ impl ToolNames {
     pub(super) fn new(tools: &[SpokenTool], lang: Lang) -> Self {
         // « “ » opens only: a `"` after « Done. » would close that sentence
         // for the splitter, and hold it back.
-        let quoted = |label: &ToolLabel| match lang {
-            Lang::Fr => format!("« {} »", label.fr),
-            Lang::En => format!("“{}”", label.en),
-        };
+        let quoted = |label: &ToolLabel| messages::tool_quoted(lang, label.get(lang));
         let core = CoreToolName::ALL.into_iter().map(|tool| ToolName {
             name: tool.as_str().to_owned(),
             label: Some(quoted(&core_label(tool))),
@@ -76,19 +72,35 @@ impl ToolNames {
         self.0
             .iter()
             .filter(|tool| tool.label.is_none())
-            .any(|tool| {
-                line.match_indices(&tool.name).any(|(at, _)| {
-                    starts_word(line[..at].chars().next_back())
-                        && ends_word(&line[at + tool.name.len()..])
-                })
-            })
+            .any(|tool| is_word_of(&tool.name, line))
     }
 
-    /// `line`, a whole text, with the label of each tool it names in place
-    /// of its name.
-    pub(super) fn labelled(&self, line: &str) -> String {
-        let mut shown = String::with_capacity(line.len());
-        self.label_into(&mut shown, line, &mut Markdown::default(), true);
+    /// Whether a tool's name that is a word of `source` is still written in
+    /// `said`, even inside another word.
+    pub(super) fn survives(&self, source: &str, said: &str) -> bool {
+        self.0
+            .iter()
+            .any(|tool| said.contains(&tool.name) && is_word_of(&tool.name, source))
+    }
+
+    /// `sentence`, as the voice takes it, with the label of each tool it
+    /// names in place of its name. No code block is followed here: the
+    /// voice's filter reads the answer's lines as the screen does, and says
+    /// nothing of a block nor of its fences.
+    pub(super) fn said(&self, sentence: &str) -> String {
+        self.whole(sentence, Markdown::ignoring_blocks())
+    }
+
+    /// What the screen shows of `text`, a whole answer: what the deltas of
+    /// `ShownNames` must add up to.
+    #[cfg(test)]
+    fn labelled(&self, text: &str) -> String {
+        self.whole(text, Markdown::default())
+    }
+
+    fn whole(&self, text: &str, mut read: Markdown) -> String {
+        let mut shown = String::with_capacity(text.len());
+        self.label_into(&mut shown, text, &mut read, true);
         shown
     }
 
@@ -158,6 +170,13 @@ impl ToolNames {
     }
 }
 
+/// Whether `name` stands as a word somewhere in `line`.
+fn is_word_of(name: &str, line: &str) -> bool {
+    line.match_indices(name).any(|(at, _)| {
+        starts_word(line[..at].chars().next_back()) && ends_word(&line[at + name.len()..])
+    })
+}
+
 /// Whether a name may start after `before`: `ui.show` is no name in
 /// `menu.ui.show` nor in `xui.show`.
 fn starts_word(before: Option<char>) -> bool {
@@ -213,6 +232,17 @@ impl ShownNames {
         shown
     }
 
+    /// What [`flush`](Self::flush) would let out now, the text still held:
+    /// what an interruption, which comes from outside the turn, writes.
+    pub(super) fn waiting(&self) -> String {
+        let mut shown = String::with_capacity(self.held.len());
+        if !self.held.is_empty() {
+            self.names
+                .label_into(&mut shown, &self.held, &mut self.read.clone(), true);
+        }
+        shown
+    }
+
     /// What still waits, when no text follows it: ahead of a tool call, or at
     /// the end of the turn. The text after it starts a new line.
     pub(super) fn flush(&mut self) -> String {
@@ -235,10 +265,7 @@ mod tests {
     fn names(lang: Lang) -> Arc<ToolNames> {
         let tool = |name: &str, label: Option<(&str, &str)>| SpokenTool {
             name: name.to_owned(),
-            label: label.map(|(en, fr)| ToolLabel {
-                en: en.to_owned(),
-                fr: fr.to_owned(),
-            }),
+            label: label.map(|(en, fr)| ToolLabel::en_fr(en, fr)),
         };
         Arc::new(ToolNames::new(
             &[
@@ -360,6 +387,16 @@ mod tests {
             shown(Lang::Fr, &["`ui.show` et ``` ui.show"]).concat(),
             "`« Afficher une vue »` et ``` « Afficher une vue »"
         );
+    }
+
+    #[test]
+    fn a_marker_with_no_space_opens_no_code_block() {
+        for marker in ["*", "-", "+", "1.", "1)"] {
+            assert_eq!(
+                shown(Lang::Fr, &[&format!("{marker}```\nui.show")]).concat(),
+                format!("{marker}```\n« Afficher une vue »")
+            );
+        }
     }
 
     #[test]

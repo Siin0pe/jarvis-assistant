@@ -161,15 +161,17 @@ impl Deferred {
     /// Splits the calls of one answer: those that may go to the gate, and,
     /// for each call of a deferred tool not in the request yet, its result:
     /// the tool is asked to load, and the model to call it again once its
-    /// definition is in.
+    /// definition is in. The last value holds the ids of those that will load:
+    /// the others held cannot.
     pub(super) fn hold(
         &self,
         calls: Vec<(String, ToolCall)>,
-    ) -> (Vec<(String, ToolCall)>, Vec<ChatMessage>) {
+    ) -> (Vec<(String, ToolCall)>, Vec<ChatMessage>, Vec<String>) {
         if self.specs.is_empty() {
-            return (calls, Vec::new());
+            return (calls, Vec::new(), Vec::new());
         }
         let mut held = Vec::new();
+        let mut loading = Vec::new();
         let mut run = Vec::with_capacity(calls.len());
         for (model_id, call) in calls {
             let waiting = self.specs.iter().any(|spec| spec.name == call.tool)
@@ -179,21 +181,26 @@ impl Deferred {
                 continue;
             }
             let text = match self.ask(&call.tool) {
-                Asked::Loaded => format!(
-                    "Not run: {} is not loaded. Its definition comes with the next request: call it again.",
-                    call.tool
-                ),
-                Asked::NoRoom | Asked::Unknown => format!(
-                    "Not run: {} is not loaded, and the context has no room left for it.",
-                    call.tool
-                ),
+                Asked::Loaded => {
+                    loading.push(model_id.clone());
+                    format!(
+                        "Not run: {} is not loaded. Its definition comes with the next request: call it again.",
+                        call.tool
+                    )
+                }
+                Asked::NoRoom | Asked::Unknown => {
+                    format!(
+                        "Not run: {} is not loaded, and the context has no room left for it.",
+                        call.tool
+                    )
+                }
             };
             held.push(ChatMessage::Tool {
                 call_id: model_id,
                 text,
             });
         }
-        (run, held)
+        (run, held, loading)
     }
 
     /// Adds the tools asked since the last step to `tools`, marked sent;
@@ -321,9 +328,10 @@ struct LoadArgs {
     tools: Vec<String>,
 }
 
-/// A tenth of the context, in estimated tokens.
+/// A tenth of the context, in estimated tokens, of 32k at most: a larger
+/// context sends no more tools.
 fn share(ctx_size: u32) -> usize {
-    usize::try_from(ctx_size)
+    usize::try_from(ctx_size.min(jarvis_protocol::CATALOGUE_CONTEXT))
         .unwrap_or(usize::MAX)
         .saturating_mul(DEFER_TENTHS)
         / 10

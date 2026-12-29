@@ -57,7 +57,10 @@ fn the_card_and_jarvis_say_that_the_content_goes_too() {
     assert_eq!(said, "Supprimer full et tout ce qu'il contient");
     // Said alone past the announcement's bound, its name says it too.
     let label = planned.call.label.expect("a label");
-    assert_eq!(label.fr, "Supprimer un dossier et tout ce qu'il contient");
+    assert_eq!(
+        label.get(Lang::Fr),
+        "Supprimer un dossier et tout ce qu'il contient"
+    );
 }
 
 #[test]

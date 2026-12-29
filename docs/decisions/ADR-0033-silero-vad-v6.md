@@ -1,6 +1,6 @@
 # ADR-0033: Silero VAD v6.3 detects speech, in place of the imposed v5
 
-- Status: Accepted
+- Status: Accepted, partially superseded by [ADR-0142](ADR-0142-voice-benches-retired.md) (the `vad` bench no longer stays)
 - Date: 2026-12-06
 - Tickets: JAR-84 (bench), JAR-42 (question 6), JAR-93 (the detector it configures)
 

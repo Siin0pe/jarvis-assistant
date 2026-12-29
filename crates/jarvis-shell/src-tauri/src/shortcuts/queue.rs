@@ -21,13 +21,23 @@ pub(crate) fn to_core(orchestrator: Arc<Orchestrator>, source: &'static str) -> 
     in_order(PRESSES_KEPT, source, move |command| {
         let orchestrator = Arc::clone(&orchestrator);
         async move {
-            match orchestrator.try_handle(command).await {
-                Ok(CommandOutcome::Accepted) => {}
-                Ok(outcome) => tracing::warn!(source, ?outcome, "command refused"),
-                Err(command) => tracing::warn!(source, ?command, "no service handles this command"),
-            }
+            let name = command.name();
+            log_answer(source, name, &orchestrator.try_handle_unseen(command).await);
         }
     })
+}
+
+/// Logs an answer that is not an acceptance: the command and the code of a
+/// refusal, never its reason, which may hold what the user wrote.
+fn log_answer(source: &str, command: &str, answer: &Result<CommandOutcome, Command>) {
+    match answer {
+        Ok(CommandOutcome::Accepted) => {}
+        Ok(CommandOutcome::Rejected { error }) => {
+            tracing::warn!(source, command, code = error.code(), "command refused");
+        }
+        Ok(_) => tracing::warn!(source, command, "unexpected answer to a command"),
+        Err(_) => tracing::warn!(source, command, "no service handles this command"),
+    }
 }
 
 /// A sink that queues each command for one task of the async runtime,
@@ -63,7 +73,28 @@ where
     reason = "the tests' own channels carry a few commands each"
 )]
 mod tests {
+    use jarvis_protocol::CommandError;
+
     use super::*;
+    use crate::shortcuts::tests::Captured;
+
+    #[test]
+    fn a_refused_press_logs_its_command_and_its_code_alone() {
+        let (captured, _guard) = Captured::start();
+        let error = CommandError::VoiceUnavailable {
+            reason: "no microphone named « Casque d'Alex »".into(),
+        };
+        log_answer(
+            "tray",
+            "listen.wake",
+            &Ok(CommandOutcome::Rejected { error }),
+        );
+
+        let logged = captured.text();
+        assert!(logged.contains("listen.wake"), "{logged}");
+        assert!(logged.contains("voice_unavailable"), "{logged}");
+        assert!(!logged.contains("Casque"), "{logged}");
+    }
 
     #[tokio::test]
     async fn commands_reach_the_core_in_the_order_pressed() {

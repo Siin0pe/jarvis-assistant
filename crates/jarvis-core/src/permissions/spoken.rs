@@ -1,27 +1,29 @@
 //! The sentence Jarvis says before a step (ADR-0010, ADR-0079): « Je vais
-//! supprimer a.txt, d'accord ? ». A file or a folder by its name; a setting
+//! supprimer a.txt, je le fais ? ». A file or a folder by its name; a setting
 //! by its name and its new value in words; and a question at the end when a
 //! card waits for the answer, a full stop when the step runs. Past
 //! `ANNOUNCEMENT_CHARS`, Jarvis says only the names of the steps.
 
-use jarvis_protocol::{Lang, PlannedCall};
+use jarvis_protocol::{CONNECTION_OWNER_PREFIX, PermissionReason, PlannedCall};
 
 use super::content;
 use crate::agent::PlanFacts;
 use crate::listen::FLOW_CHARS;
+use crate::messages;
 use crate::settings_tool::{self, wording};
 
 /// Longest announcement, in characters, Jarvis says whole: the bound past
 /// which a transcript is a flow of speech (`FLOW_CHARS`,
 /// `docs/rules/numbers.md`). Past it, Jarvis says the name of each step
-/// (« Remplacer le texte sélectionné, d'accord ? »), and the detail stays
+/// (« Remplacer le texte sélectionné, je le fais ? »), and the detail stays
 /// on the card (ADR-0106).
 pub(super) const ANNOUNCEMENT_CHARS: usize = FLOW_CHARS;
 
 /// « Je vais … » from the steps as they are said (`said`, one per call of
 /// `calls`, in the same order), in the turn's language: every step is said
 /// in it. Past `ANNOUNCEMENT_CHARS`, the names of the steps alone: each
-/// tool's label, a step as it is said for a tool that declares none.
+/// tool's label, a step as it is said for a tool that declares none, or that
+/// acts online or sends a mail: who gets a mail is said, or a « oui » would send it unheard.
 pub(super) fn announcement(
     facts: &PlanFacts<'_>,
     calls: &[PlannedCall],
@@ -37,21 +39,18 @@ pub(super) fn announcement(
                 .flatten();
             setting.map_or_else(
                 || lowercase_first(said),
-                |change| wording::step(lang, change.setting, &change.after),
+                |change| wording::step(lang, &change),
             )
         })
         .collect();
-    let (start, and) = match lang {
-        Lang::En => ("I will", "and"),
-        Lang::Fr => ("Je vais", "et"),
-    };
     let asks = calls.iter().any(|planned| planned.needs_validation);
-    let end = match (lang, asks) {
-        (Lang::Fr, true) => ", d'accord ?",
-        (Lang::En, true) => ", all right?",
-        (_, false) => ".",
+    let end = if asks {
+        messages::plan_ask(lang)
+    } else {
+        ".".to_owned()
     };
-    let whole = format!("{start} {}{end}", joined(&steps, and));
+    let mut whole = messages::plan_start(lang, &messages::joined(lang, &steps));
+    whole.push_str(&end);
     if whole.chars().count() <= ANNOUNCEMENT_CHARS {
         return whole;
     }
@@ -69,10 +68,17 @@ pub(super) fn announcement(
             .call
             .label
             .as_ref()
-            .map_or(said.as_str(), |label| match lang {
-                _ if *label == with_content => folders.as_str(),
-                Lang::Fr => label.fr.as_str(),
-                Lang::En => label.en.as_str(),
+            .filter(|_| {
+                let owner = planned.call.plugin_id.as_str();
+                let sends = planned.reason == Some(PermissionReason::SendMail);
+                !sends && !owner.starts_with(CONNECTION_OWNER_PREFIX)
+            })
+            .map_or(said.as_str(), |label| {
+                if *label == with_content {
+                    folders.as_str()
+                } else {
+                    label.get(lang)
+                }
             });
         if !names.contains(&name) {
             names.push(name);
@@ -89,16 +95,7 @@ pub(super) fn announcement(
             }
         })
         .collect();
-    format!("{}{end}", joined(&names, and))
-}
-
-/// `items` in one list: « a, b et c ».
-fn joined(items: &[String], and: &str) -> String {
-    match items.split_last() {
-        Some((last, [])) => last.clone(),
-        Some((last, rest)) => format!("{} {and} {last}", rest.join(", ")),
-        None => String::new(),
-    }
+    format!("{}{end}", messages::joined(lang, &names))
 }
 
 fn lowercase_first(text: &str) -> String {
@@ -112,7 +109,9 @@ fn lowercase_first(text: &str) -> String {
 mod tests {
     use std::collections::HashMap;
 
-    use jarvis_protocol::{AlwaysOffer, CORE_PLUGIN, PluginId, ToolCall, ToolCallId, ToolLabel};
+    use jarvis_protocol::{
+        AlwaysOffer, CORE_PLUGIN, Lang, PluginId, ToolCall, ToolCallId, ToolLabel,
+    };
     use serde_json::json;
 
     use super::*;
@@ -135,6 +134,7 @@ mod tests {
             value: None,
             folder: None,
             always: AlwaysOffer::Never,
+            connection: None,
         }
     }
 
@@ -146,6 +146,7 @@ mod tests {
             settings_now: &HashMap::new(),
             plugins_off: &HashMap::new(),
             named: &HashMap::new(),
+            found: &[],
         };
         let said: Vec<String> = calls.iter().map(|call| call.summary.clone()).collect();
         announcement(&facts, calls, &said)
@@ -183,26 +184,23 @@ mod tests {
     fn a_step_that_waits_for_an_answer_ends_on_a_question() {
         assert_eq!(
             spoken(Lang::Fr, &[asked(delete("Supprimer a.txt"))]),
-            "Je vais supprimer a.txt, d'accord ?"
+            "Je vais supprimer a.txt, je le fais ?"
         );
         // One step asked is enough: the card waits for the whole plan.
         let mixed = [delete("Écrire b.txt"), asked(delete("Supprimer a.txt"))];
         assert_eq!(
             spoken(Lang::Fr, &mixed),
-            "Je vais écrire b.txt et supprimer a.txt, d'accord ?"
+            "Je vais écrire b.txt et supprimer a.txt, je le fais ?"
         );
         assert_eq!(
             spoken(Lang::En, &[asked(set("memory", &json!(false)))]),
-            "I will set the memory of my requests to off, all right?"
+            "I will set the memory of my requests to off, shall I?"
         );
     }
 
     #[test]
     fn past_its_bound_the_announcement_says_the_name_of_each_step() {
-        let label = |fr: &str| ToolLabel {
-            en: "Replace the selected text".to_owned(),
-            fr: fr.to_owned(),
-        };
+        let label = |fr: &str| ToolLabel::en_fr("Replace the selected text", fr);
         let replace = |said: &str| {
             let mut call = asked(planned("jarvis.writing", "writing.replace_selection", said));
             call.call.label = Some(label("Remplacer le texte sélectionné"));
@@ -210,7 +208,7 @@ mod tests {
         };
         // At the bound, the sentence is said whole.
         let start = "Je vais remplacer « ";
-        let end = " », d'accord ?";
+        let end = " », je le fais ?";
         let fits = "a".repeat(ANNOUNCEMENT_CHARS - start.chars().count() - end.chars().count());
         let whole = spoken(Lang::Fr, &[replace(&format!("Remplacer « {fits} »"))]);
         assert_eq!(whole.chars().count(), ANNOUNCEMENT_CHARS);
@@ -220,17 +218,35 @@ mod tests {
         let long = replace(&format!("Remplacer « {fits}bbbbbbbbbb »"));
         assert_eq!(
             spoken(Lang::Fr, std::slice::from_ref(&long)),
-            "Remplacer le texte sélectionné, d'accord ?"
+            "Remplacer le texte sélectionné, je le fais ?"
         );
         assert_eq!(
             spoken(Lang::En, std::slice::from_ref(&long)),
-            "Replace the selected text, all right?"
+            "Replace the selected text, shall I?"
         );
         // Each name once, and a step with no label as it is said.
         let other = asked(delete("Supprimer a.txt"));
         assert_eq!(
             spoken(Lang::Fr, &[long.clone(), long, other]),
-            "Remplacer le texte sélectionné et supprimer a.txt, d'accord ?"
+            "Remplacer le texte sélectionné et supprimer a.txt, je le fais ?"
+        );
+    }
+
+    #[test]
+    fn past_its_bound_a_step_online_still_says_who_gets_it() {
+        let to = ["quelqu.un@example.com"; 12].join(", ");
+        let said = format!("Envoyer un mail à {to}");
+        let owner = format!("{CONNECTION_OWNER_PREFIX}mail-1");
+        let mut mail = asked(planned(&owner, "send_message", &said));
+        mail.call.label = Some(ToolLabel::en_fr("Send an email", "Envoyer un mail"));
+        assert_eq!(spoken(Lang::Fr, &[mail]), format!("{said}, je le fais ?"));
+        // The mail plugin's, too (ADR-0162).
+        let mut plugins = asked(planned("jarvis.mail", "mail.send", &said));
+        plugins.call.label = Some(ToolLabel::en_fr("Send a mail", "Envoyer un mail"));
+        plugins.reason = Some(PermissionReason::SendMail);
+        assert_eq!(
+            spoken(Lang::Fr, &[plugins]),
+            format!("{said}, je le fais ?")
         );
     }
 
@@ -238,8 +254,7 @@ mod tests {
     fn past_its_bound_the_announcement_still_says_that_folders_go_with_their_content() {
         let filled = |name: &str| {
             let mut call = asked(delete(&format!(
-                "Supprimer {name}{}",
-                content::suffix(Lang::Fr)
+                "Supprimer {name} et tout ce qu'il contient"
             )));
             call.call.label = Some(content::label());
             call
@@ -247,16 +262,16 @@ mod tests {
         let long = "a".repeat(ANNOUNCEMENT_CHARS);
         assert_eq!(
             spoken(Lang::Fr, &[filled(&long)]),
-            "Supprimer un dossier et tout ce qu'il contient, d'accord ?"
+            "Supprimer un dossier et tout ce qu'il contient, je le fais ?"
         );
         let three = [filled(&long), filled("Vacances"), filled("Photos")];
         assert_eq!(
             spoken(Lang::Fr, &three),
-            "Supprimer 3 dossiers et tout ce qu'ils contiennent, d'accord ?"
+            "Supprimer 3 dossiers et tout ce qu'ils contiennent, je le fais ?"
         );
         assert_eq!(
             spoken(Lang::En, &three),
-            "Delete 3 folders and everything in them, all right?"
+            "Delete 3 folders and everything in them, shall I?"
         );
     }
 

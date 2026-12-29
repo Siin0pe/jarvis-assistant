@@ -4,9 +4,11 @@
 use std::collections::BTreeMap;
 
 use bytesize::ByteSize;
+use jarvis_desktop::{DesktopError, Window, open_windows};
 use sysinfo::{CpuRefreshKind, Disks, ProcessRefreshKind, ProcessesToUpdate, System};
 
 use crate::error::SystemError;
+use crate::taskbar::{Listed, listed};
 
 /// Programs listed at most, proposed: the largest by memory, enough to name
 /// what is open, short enough for a small model's context.
@@ -92,13 +94,66 @@ pub fn machine() -> Result<String, SystemError> {
     Ok(lines.join("\n"))
 }
 
-/// The programs running, each name once with the memory of all its
-/// processes, the largest first, at most [`PROGRAMS_MAX`].
+/// The open windows and programs, as the model reads them, and the names of
+/// the listed windows by `w<id>` (ADR-0112).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Programs {
+    /// What the model reads.
+    pub text: String,
+    /// The name of each listed window, by its `w<id>` identifier.
+    pub names: BTreeMap<String, String>,
+}
+
+/// The windows open, the front one first, then the programs running. The
+/// windows tell what the user calls an open application; most programs have
+/// none, and only the largest are named.
 ///
 /// # Errors
 ///
 /// [`SystemError::Reading`] when the system does not list its programs.
-pub fn programs() -> Result<String, SystemError> {
+pub fn programs() -> Result<Programs, SystemError> {
+    let windows = told_windows(open_windows());
+    Ok(Programs {
+        text: format!(
+            "{}\n\nPrograms running, the largest in memory first:\n{}",
+            windows.text,
+            running()?
+        ),
+        names: windows.names,
+    })
+}
+
+/// The open windows as the model reads them, without Jarvis's own, which it is
+/// told: the user talks to Jarvis, and the model must not take another
+/// window for its own.
+fn told_windows(open: Result<Vec<Window>, DesktopError>) -> Listed {
+    let mut windows = match open {
+        Ok(windows) => windows,
+        Err(error) => {
+            return Listed {
+                text: format!("Open windows: unknown ({error})."),
+                names: BTreeMap::new(),
+            };
+        }
+    };
+    windows.retain(|window| !window.is_jarvis());
+    if windows.is_empty() {
+        return Listed {
+            text: "Open windows, Jarvis's own left out: none.".to_owned(),
+            names: BTreeMap::new(),
+        };
+    }
+    let mut listed = listed(&windows);
+    listed.text = format!(
+        "Open windows, Jarvis's own left out, the front one first:\n{}",
+        listed.text
+    );
+    listed
+}
+
+/// The programs running, each name once with the memory of all its
+/// processes, the largest first, at most [`PROGRAMS_MAX`].
+fn running() -> Result<String, SystemError> {
     let mut system = System::new().map_err(unread)?;
     system.refresh_processes_specifics(
         ProcessesToUpdate::All,
@@ -126,6 +181,8 @@ pub fn programs() -> Result<String, SystemError> {
 
 #[cfg(test)]
 mod tests {
+    use jarvis_desktop::{AppName, Place};
+
     use super::*;
 
     #[test]
@@ -140,9 +197,50 @@ mod tests {
     fn the_machine_names_its_memory_and_the_programs_their_size() {
         let machine = machine().expect("the machine is read");
         assert!(machine.contains("Memory: "), "{machine}");
-        let listed = programs().expect("the programs are read");
-        assert!(listed.lines().count() <= PROGRAMS_MAX + 1, "{listed}");
+        let named = running().expect("the programs are read");
+        assert!(named.lines().count() <= PROGRAMS_MAX + 1, "{named}");
         // Each size in a binary unit (« 312.4 MiB », « 1.2 GiB »).
-        assert!(listed.contains("iB"), "{listed}");
+        assert!(named.contains("iB"), "{named}");
+    }
+
+    #[test]
+    fn the_windows_are_told_without_jarvis_s_own() {
+        let window = |id, program: &str| Window {
+            id,
+            app: AppName::Program(program.to_owned()),
+            described: None,
+            program: program.to_owned(),
+            title: "Notes".to_owned(),
+            place: Place::Minimized,
+            pinned: false,
+        };
+        let jarvis = || window(1, "jarvis-shell");
+        assert_eq!(
+            told_windows(Ok(vec![jarvis()])).text,
+            "Open windows, Jarvis's own left out: none."
+        );
+        let told = told_windows(Ok(vec![jarvis(), window(2, "notepad")]));
+        assert!(
+            told.text
+                .starts_with("Open windows, Jarvis's own left out, the front one first:\n- w2: "),
+            "{}",
+            told.text
+        );
+        assert!(!told.text.contains("w1:"), "{}", told.text);
+        assert_eq!(
+            told.names.get("w2").map(String::as_str),
+            Some("notepad: Notes")
+        );
+        assert!(!told.names.contains_key("w1"));
+    }
+
+    #[test]
+    fn the_open_windows_come_before_the_programs() {
+        let told = programs().expect("the programs are read").text;
+        let (windows, running) = told
+            .split_once("\n\nPrograms running, ")
+            .expect("both parts");
+        assert!(windows.starts_with("Open windows"), "{told}");
+        assert!(running.contains("iB"), "{told}");
     }
 }

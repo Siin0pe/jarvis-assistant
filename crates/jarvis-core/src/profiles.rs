@@ -11,19 +11,23 @@ use std::sync::{Arc, OnceLock};
 
 use async_trait::async_trait;
 use jarvis_protocol::{
-    CUSTOM_PROFILE, CatalogueModel, CommandError, Event, Lang, ModelError, ModelFiles, ModelHealth,
-    ModelPart, ModelProfile, ModelProfileId, ModelServer, NoticeLevel, ProfileStore, SavedProfiles,
+    CUSTOM_PROFILE, CatalogueModel, CommandError, Event, ModelError, ModelFiles, ModelHealth,
+    ModelProfile, ModelProfileId, ModelServer, NoticeLevel, ProfileStore, SavedProfiles,
 };
 use parking_lot::Mutex;
+use tokio::sync::watch;
 
 use crate::events::{Delivery, EventBus};
-use crate::model_install::ModelReady;
 use crate::models_move::{ModelsMoveGate, moving_error};
-use crate::orchestrator::Profiles;
+use crate::onboarding::policy;
+use crate::orchestrator::{AddedProfile, Profiles};
 
+mod context_size;
 mod custom;
+mod installed;
+mod launch_settings;
 mod move_gate;
-mod screen_reading;
+mod sizing;
 mod texts;
 
 /// Why the profiles cannot be used at start.
@@ -44,7 +48,8 @@ pub enum ProfileError {
 /// then `profile.changed` follows when the new model is ready, or a notice
 /// when it fails and the previous model runs again. One switch at a time;
 /// choosing the active profile starts its server again when it is `down`,
-/// and does nothing otherwise.
+/// and does nothing otherwise. `custom` with another file brought since is a
+/// switch like any other.
 #[derive(Debug, Clone)]
 pub struct ProfileManager {
     inner: Arc<Inner>,
@@ -54,13 +59,16 @@ struct Inner {
     server: Arc<dyn ModelServer>,
     store: Arc<dyn ProfileStore>,
     bus: EventBus,
-    /// Language of the notices: the answers' language (EF-03).
-    language: Lang,
     state: Mutex<State>,
     switching: AtomicBool,
+    /// `switching` for those who wait on it ([`Profiles::switch_running`]).
+    running: watch::Sender<bool>,
     /// The active profile was chosen by the user, or read from
     /// `config.toml`: its name is written there.
     chosen: AtomicBool,
+    /// The launch settings changed and no restart followed: the switch in
+    /// progress, once over, starts the server again if it read others.
+    relaunch_owed: AtomicBool,
     /// Jarvis is not awake yet: until [`ProfileManager::start`], a choice
     /// is adopted and an installed model starts nothing.
     asleep: AtomicBool,
@@ -70,15 +78,16 @@ struct Inner {
     /// Reads the model file the user brings, set at assembly:
     /// without it, `profile.add` is refused.
     model_files: OnceLock<Arc<dyn ModelFiles>>,
-    /// The largest file `profile.add` accepts, in MiB, from the card the
-    /// journey read; `None` while it is unknown, and then no size is
-    /// refused.
-    brought_max_mib: Mutex<Option<jarvis_protocol::Mib>>,
     /// The model's name of each profile of the catalogue, set at assembly:
     /// a notice names a profile as the settings show it (ADR-0087).
     catalogue_names: OnceLock<HashMap<ModelProfileId, String>>,
     /// Held by a models folder move, set at assembly (ADR-0128).
     move_gate: OnceLock<Arc<ModelsMoveGate>>,
+    /// What sizes the context of the next launch (`context_size.rs`).
+    context: Mutex<sizing::ContextSizing>,
+    /// The last launch says its own failure (above 32k, or on a brought
+    /// model): raised by it, lowered when it succeeds or the next one begins.
+    says_failure: AtomicBool,
 }
 
 /// Tells whether the model of a profile is not installed yet.
@@ -87,7 +96,6 @@ pub type AwaitingInstall = Arc<dyn Fn(&ModelProfile) -> bool + Send + Sync>;
 impl std::fmt::Debug for Inner {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("Inner")
-            .field("language", &self.language)
             .field("switching", &self.switching)
             .finish_non_exhaustive()
     }
@@ -113,7 +121,6 @@ impl ProfileManager {
         store: Arc<dyn ProfileStore>,
         saved: SavedProfiles,
         bus: EventBus,
-        language: Lang,
     ) -> Result<Self, ProfileError> {
         let chosen = saved.active.is_some();
         let active = match &saved.active {
@@ -130,19 +137,21 @@ impl ProfileManager {
                 server,
                 store,
                 bus,
-                language,
                 state: Mutex::new(State {
                     profiles: saved.profiles,
                     active,
                 }),
                 switching: AtomicBool::new(false),
+                running: watch::Sender::new(false),
+                relaunch_owed: AtomicBool::new(false),
                 chosen: AtomicBool::new(chosen),
                 asleep: AtomicBool::new(false),
                 awaiting_install: OnceLock::new(),
                 model_files: OnceLock::new(),
-                brought_max_mib: Mutex::new(None),
                 catalogue_names: OnceLock::new(),
                 move_gate: OnceLock::new(),
+                context: Mutex::default(),
+                says_failure: AtomicBool::new(false),
             }),
         })
     }
@@ -157,7 +166,7 @@ impl ProfileManager {
     pub async fn start(&self) -> Result<(), ModelError> {
         self.inner.asleep.store(false, Ordering::Release);
         let profile = self.inner.state.lock().active.clone();
-        self.inner.server.start(&profile).await
+        self.first_load(&profile).await
     }
 
     /// Keeps the model server stopped until [`start`](Self::start): the
@@ -193,13 +202,6 @@ impl ProfileManager {
         }
     }
 
-    /// Sets the largest GGUF file `profile.add` accepts, in MiB, from the
-    /// card the journey read (`MachineState::brought_model_max_mib`); `None`
-    /// refuses no size.
-    pub fn limit_brought_model(&self, max_mib: Option<jarvis_protocol::Mib>) {
-        *self.inner.brought_max_mib.lock() = max_mib;
-    }
-
     /// Gives the manager the model's name of each profile of the catalogue
     /// (`jarvis_models::catalogue::models`), so a notice says « Qwen3.5-9B »,
     /// never the profile's id (ADR-0087). Set once, at assembly.
@@ -216,7 +218,9 @@ impl ProfileManager {
     /// Tells the manager how to know that a profile's model is not
     /// installed yet. Such a profile is adopted by `profile.select` without
     /// starting a server that has no file to load: the installer starts it
-    /// when the model is ready ([`ModelReady`]). Set once, at assembly.
+    /// when the model is ready
+    /// ([`ModelReady`](crate::model_install::ModelReady)). Set once, at
+    /// assembly.
     pub fn awaiting_install(&self, check: AwaitingInstall) {
         if self.inner.awaiting_install.set(check).is_err() {
             tracing::warn!("the profiles already know how to tell an install is awaited");
@@ -235,63 +239,37 @@ impl ProfileManager {
                 reason: "a model switch is already running".to_owned(),
             });
         }
+        self.inner.running.send_replace(true);
         let task = tokio::spawn(work);
-        let inner = Arc::clone(&self.inner);
+        let manager = self.clone();
         tokio::spawn(async move {
             let ended = task.await;
-            inner.switching.store(false, Ordering::Release);
+            let inner = &manager.inner;
+            // Before the flag drops, so it never overwrites the next switch's.
+            inner.running.send_replace(false);
+            // A swap, not a store: it sees what a refused caller wrote
+            // before it was refused, `relaunch_owed` among it.
+            inner.switching.swap(false, Ordering::AcqRel);
             if let Err(err) = ended {
                 tracing::error!(error = %err, "the model switch task failed");
-                inner.notify(NoticeLevel::Error, texts::broken(inner.language));
+                inner.notify(NoticeLevel::Error, texts::broken(inner.bus.language()));
             }
+            // A choice made while the switch ran was refused a restart.
+            manager.relaunch_if_changed().await;
         });
         Ok(())
     }
 }
 
-/// The active profile starts its server again when the language model it
-/// names has just been installed (ADR-0071): the server could not
-/// start before (its file was not there), or runs on the file that the
-/// install replaced.
-impl ModelReady for ProfileManager {
-    fn ready(&self, model_id: &str, _part: ModelPart, ready: &[String]) {
-        // Asleep, the start of Jarvis loads the model.
-        if self.inner.asleep.load(Ordering::Acquire) {
-            return;
-        }
-        let profile = self.inner.state.lock().active.clone();
-        let Some((language_id, mmproj_id)) = profile.origin.catalogue_ids() else {
-            return;
-        };
-        let named = [Some(language_id), mmproj_id];
-        if !named.contains(&Some(model_id)) {
-            return;
-        }
-        // A model and its projector installed apart: the start waits for
-        // the second, which it would fail on.
-        if !named
-            .into_iter()
-            .flatten()
-            .all(|id| ready.iter().any(|known| known == id))
-        {
-            return;
-        }
-        let inner = Arc::clone(&self.inner);
-        let restarting = profile.clone();
-        if self
-            .spawn_switch(async move { inner.restart(restarting).await })
-            .is_err()
-        {
-            // A switch is under way: it starts a server itself.
-            tracing::debug!(profile = %profile.name, model = model_id, "no restart: a switch is running");
-        }
-    }
-}
-
 #[async_trait]
 impl Profiles for ProfileManager {
+    fn switch_running(&self) -> watch::Receiver<bool> {
+        self.inner.running.subscribe()
+    }
+
     fn switching(&self) -> bool {
         self.inner.switching.load(Ordering::Acquire)
+            || self.inner.says_failure.load(Ordering::Acquire)
     }
 
     fn active(&self) -> ModelProfile {
@@ -302,7 +280,7 @@ impl Profiles for ProfileManager {
         self.inner.state.lock().profiles.clone()
     }
 
-    async fn add(&self, path: &str) -> Result<ModelProfile, CommandError> {
+    async fn add(&self, path: &str) -> Result<AddedProfile, CommandError> {
         // No reader, no check: the file is refused, never read by the core.
         let Some(files) = self.inner.model_files.get().map(Arc::clone) else {
             tracing::error!("no model file reader: profile.add is refused");
@@ -311,8 +289,8 @@ impl Profiles for ProfileManager {
             });
         };
         let checked = path.to_owned();
-        let max_mib = *self.inner.brought_max_mib.lock();
-        let profile =
+        let max_mib = policy::brought_model_max_mib(self.inner.context.lock().card);
+        let added =
             tokio::task::spawn_blocking(move || custom::checked(files.as_ref(), &checked, max_mib))
                 .await
                 .map_err(|err| {
@@ -325,7 +303,12 @@ impl Profiles for ProfileManager {
         // record adds nothing.
         // The canonical path the check resolved, never the one typed.
         let store = Arc::clone(&self.inner.store);
-        let written = profile.origin.brought_path().unwrap_or_default().to_owned();
+        let written = added
+            .profile
+            .origin
+            .brought_path()
+            .unwrap_or_default()
+            .to_owned();
         let recorded = tokio::task::spawn_blocking(move || store.save_custom_model(&written)).await;
         if !matches!(recorded, Ok(Ok(()))) {
             tracing::error!("cannot record the model the user brought");
@@ -339,10 +322,10 @@ impl Profiles for ProfileManager {
             .iter_mut()
             .find(|known| known.name.as_str() == CUSTOM_PROFILE)
         {
-            Some(existing) => *existing = profile.clone(),
-            None => state.profiles.push(profile.clone()),
+            Some(existing) => *existing = added.profile.clone(),
+            None => state.profiles.push(added.profile.clone()),
         }
-        Ok(profile)
+        Ok(added)
     }
 
     async fn select(&self, profile: &ModelProfileId) -> Result<(), CommandError> {
@@ -361,7 +344,7 @@ impl Profiles for ProfileManager {
                 .clone();
             (state.active.clone(), next)
         };
-        if next.name == previous.name {
+        if same_model(&next, &previous) {
             // The default profile, chosen without a change, is still written
             // once: the first-launch journey needs the choice recorded.
             if !self.chosen() {
@@ -414,7 +397,13 @@ impl Inner {
         }
         self.chosen.store(true, Ordering::Release);
         let name = profile.name.clone();
-        self.state.lock().active = profile;
+        {
+            let mut state = self.state.lock();
+            // The one already active keeps the context it was launched with.
+            if !same_model(&state.active, &profile) {
+                state.active = profile;
+            }
+        }
         self.bus
             .publish(None, Event::ProfileChanged { profile: name });
         Ok(())
@@ -424,30 +413,58 @@ impl Inner {
     /// the way back when there is no other profile to choose. A start that
     /// fails says so with a notice.
     async fn restart(&self, profile: ModelProfile) {
-        if let Err(err) = self.server.start(&profile).await {
-            tracing::warn!(profile = %profile.name, error = %err, "cannot restart the model server");
-            self.notify(
-                NoticeLevel::Error,
-                texts::restart_failed(self.language, &self.named(&profile)),
-            );
+        match self.launch(&profile).await {
+            Ok(launched) => self.ran(launched),
+            // Stopped meanwhile: nothing failed.
+            Err(ModelError::Cancelled) => {}
+            Err(err) => {
+                tracing::warn!(profile = %profile.name, error = %err, "cannot restart the model server");
+                self.notify(
+                    NoticeLevel::Error,
+                    texts::restart_failed(self.bus.language(), &self.named(&profile)),
+                );
+            }
         }
     }
 
     /// Restarts the server on `next`; on failure, back on `previous`.
     async fn switch(&self, previous: ModelProfile, next: ModelProfile) {
-        if let Err(err) = self.server.start(&next).await {
-            tracing::warn!(profile = %next.name, error = %err, "cannot start the profile");
-            let text = match self.server.start(&previous).await {
-                Ok(()) => texts::stayed(self.language, &self.named(&next), &self.named(&previous)),
-                Err(err) => {
-                    tracing::error!(profile = %previous.name, error = %err, "cannot restart the previous profile");
-                    texts::neither(self.language, &self.named(&next), &self.named(&previous))
-                }
-            };
-            self.notify(NoticeLevel::Error, text);
-            return;
+        match self.launch(&next).await {
+            Ok(launched) => self.state.lock().active = launched,
+            // Stopped meanwhile: the previous server must not start either.
+            Err(ModelError::Cancelled) => return,
+            Err(err) => {
+                tracing::warn!(profile = %next.name, error = %err, "cannot start the profile");
+                // The language is read once the previous model is back: its
+                // load is long enough for the user to change it.
+                let text = if self.held(&previous) {
+                    // The previous profile is not installed yet (or Jarvis sleeps):
+                    // do not try to launch it; report only the failed model.
+                    texts::start_failed(self.bus.language(), &self.named(&next))
+                } else {
+                    match self.launch(&previous).await {
+                        Ok(launched) => {
+                            self.ran(launched);
+                            texts::stayed(
+                                self.bus.language(),
+                                &self.named(&next),
+                                &self.named(&previous),
+                            )
+                        }
+                        Err(err) => {
+                            tracing::error!(profile = %previous.name, error = %err, "cannot restart the previous profile");
+                            texts::neither(
+                                self.bus.language(),
+                                &self.named(&next),
+                                &self.named(&previous),
+                            )
+                        }
+                    }
+                };
+                self.notify(NoticeLevel::Error, text);
+                return;
+            }
         }
-        self.state.lock().active = next.clone();
         // The model runs on the new profile whatever happens to the file:
         // a failed record is reported, the switch stands.
         let store = Arc::clone(&self.store);
@@ -465,7 +482,7 @@ impl Inner {
             tracing::error!(profile = %next.name, error = %err, "cannot record the active profile");
             self.notify(
                 NoticeLevel::Warning,
-                texts::not_recorded(self.language, &self.named(&next)),
+                texts::not_recorded(self.bus.language(), &self.named(&next)),
             );
         }
         self.bus
@@ -486,6 +503,12 @@ impl Inner {
     fn notify(&self, level: NoticeLevel, text: String) {
         self.bus.notify(level, text, Delivery::Spoken);
     }
+}
+
+/// Whether `a` and `b` run the same model files: `custom` keeps its name
+/// when the user brings another file.
+fn same_model(a: &ModelProfile, b: &ModelProfile) -> bool {
+    a.name == b.name && a.origin == b.origin
 }
 
 #[cfg(test)]

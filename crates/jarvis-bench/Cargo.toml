@@ -19,9 +19,9 @@ hound = "3.5"
 # The voices `models.lock` lists, each spoken into its sample.
 jarvis-models.workspace = true
 jarvis-protocol.workspace = true
-# The sentence queue and its `TtsEngine` port, the speech detector and its
-# `Vad` port, and the streaming recognizer, measured as Jarvis runs them
-# (JAR-86, JAR-84, JAR-85).
+# The sentence queue and its `TtsEngine` port, the streaming recognizer, the
+# echo canceller and the listening chain, measured as Jarvis runs them
+# (JAR-85, JAR-86).
 jarvis-voice.workspace = true
 jiff.workspace = true
 parking_lot.workspace = true
@@ -30,8 +30,7 @@ pocket-tts.workspace = true
 process-wrap = { workspace = true, features = ["std"] }
 serde.workspace = true
 serde_json.workspace = true
-# Pocket TTS, the voice under test (JAR-86), TEN VAD, a reference measured
-# beside Silero (JAR-84), and Parakeet and Canary in a sliding window (JAR-85).
+# The version of the library under the recognizer, written in the reports.
 sherpa-onnx.workspace = true
 sysinfo = { workspace = true, features = ["system"] }
 tempfile.workspace = true

@@ -9,7 +9,15 @@ import type { ToolCallId } from "../protocol/ToolCallId";
 import type { TurnId } from "../protocol/TurnId";
 import type { UserInput } from "../protocol/UserInput";
 import { addDelta, emptyAnswer, free, reach } from "./answer";
-import { HISTORY_MS, POPUPS_KEPT, type HudState, type ToolStep, type TurnView } from "./state";
+import { exchangeRequest, recordExchange } from "./exchanges";
+import {
+  HISTORY_MS,
+  POPUPS_KEPT,
+  RECENT_EXCHANGES_KEPT,
+  type HudState,
+  type ToolStep,
+  type TurnView,
+} from "./state";
 
 /**
  * Applies one event to `state`. An event whose `seq` is not past the last
@@ -26,18 +34,27 @@ export function apply(state: HudState, envelope: EventEnvelope): void {
   const event = envelope.event;
   switch (event.type) {
     case "turn.started":
+      state.partial = null;
       state.turn = newTurn(envelope.turnId, event.input, at, state.voiceOutput === true);
+      state.lastActivityAtMs = at;
       return;
     case "listen.state":
+      state.partial = null;
       state.listen = { value: event.state, sinceMs: at };
       return;
     case "listen.woke":
       state.woke = { value: event.source, sinceMs: at };
       return;
+    case "listen.partial":
+      state.partial = event.text === "" ? null : event.text;
+      return;
     case "speech.state":
       state.speechTurn = envelope.turnId;
       if (state.speaking.value !== event.speaking) {
         state.speaking = { value: event.speaking, sinceMs: at };
+      }
+      if (!event.speaking) {
+        state.lastActivityAtMs = at;
       }
       // The voice is done with the turn, or was stopped: the rest shows.
       if (!event.speaking && state.turn !== null && envelope.turnId === state.turn.id) {
@@ -67,6 +84,13 @@ export function apply(state: HudState, envelope: EventEnvelope): void {
       return;
     case "notice.closed":
       state.notices = state.notices.filter((n) => n.id !== event.id);
+      return;
+    case "upcoming.changed":
+      state.upcoming = event.next;
+      return;
+    case "session.changed":
+      state.exchanges = event.exchanges.slice(-RECENT_EXCHANGES_KEPT);
+      if (state.exchanges.length > 0) state.lastActivityAtMs = at;
       return;
     case "model.health":
       state.model = event.health;
@@ -102,6 +126,9 @@ export function apply(state: HudState, envelope: EventEnvelope): void {
     case "voice.output":
       state.voiceOutput = event.enabled;
       if (!event.enabled && state.turn !== null) free(state.turn.answer, at);
+      return;
+    case "voice.mode":
+      state.voiceMode = event.mode;
       return;
     case "ui.show":
       state.view = { value: event.view, sinceMs: at };
@@ -141,8 +168,27 @@ export function apply(state: HudState, envelope: EventEnvelope): void {
     }
     default:
       applyToTurn(state.turn, envelope.turnId, event, at);
-      if (event.type === "turn.ended") freeAtEnd(state, envelope.turnId, at);
+      if (event.type === "turn.ended") {
+        freeAtEnd(state, envelope.turnId, at);
+        recordEndedTurn(state, envelope.turnId, at);
+      }
   }
+}
+
+/**
+ * Records a finished turn that answered something into `state.exchanges`,
+ * deduplicated by `turnId`, and resets the recent exchanges' idle clock.
+ */
+function recordEndedTurn(state: HudState, turnId: TurnId | null, at: number): void {
+  const turn = state.turn;
+  if (turn === null || turnId === null || turnId !== turn.id) return;
+  state.lastActivityAtMs = at;
+  if (turn.text.trim() === "") return;
+  state.exchanges = recordExchange(state.exchanges, {
+    turnId,
+    request: exchangeRequest(turn.input),
+    answer: turn.text,
+  });
 }
 
 /**
@@ -238,7 +284,12 @@ function applyToTurn(turn: TurnView | null, turnId: TurnId | null, event: TurnEv
       return;
     }
     case "tool.result": {
-      const step = turn.steps.find((s) => s.id === event.result.callId);
+      const { callId, receipt } = event.result;
+      // A call refused before any plan has no step yet: its receipt makes one,
+      // as a snapshot would show it.
+      const step =
+        turn.steps.find((s) => s.id === callId) ??
+        (receipt === undefined ? undefined : stepOf(turn, callId, receipt, at));
       if (step) {
         step.result = event.result;
         step.durationMs = event.durationMs;

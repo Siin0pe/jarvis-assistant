@@ -48,15 +48,10 @@ describe("externalClick", () => {
 });
 
 describe("the main window's capability", () => {
-  it("lets the opener open http and https addresses only, never this machine's", () => {
+  it("lets the opener open http and https addresses only", () => {
     const opener = capability.permissions.filter((p) => JSON.stringify(p).includes("opener:"));
-    expect(opener).toHaveLength(1);
-    const [permission] = opener as { identifier: string; allow: { url: string }[]; deny: { url: string }[] }[];
-    expect(permission.identifier).toBe("opener:allow-open-url");
-    expect(permission.allow).toEqual([{ url: "https://*" }, { url: "http://*" }]);
-    const denied = permission.deny.map((entry) => entry.url);
-    for (const host of ["localhost", "127.", "[[]::1]", "tauri.localhost"]) {
-      for (const scheme of ["http", "https"]) expect(denied).toContain(`${scheme}://${host}*`);
-    }
+    expect(opener).toEqual([
+      { identifier: "opener:allow-open-url", allow: [{ url: "https://*" }, { url: "http://*" }] },
+    ]);
   });
 });

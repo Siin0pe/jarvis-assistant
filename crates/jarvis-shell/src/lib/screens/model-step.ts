@@ -7,9 +7,10 @@ import type { CommandError } from "../protocol/CommandError";
 import type { ModelProfile } from "../protocol/ModelProfile";
 import type { ModelProfileId } from "../protocol/ModelProfileId";
 import type { OnboardingState } from "../protocol/OnboardingState";
+import { fileName } from "../file-name";
 import { texts } from "../texts";
 import { gigabytes } from "./journey/machine";
-import { mebibytesText, volumeText } from "./volume";
+import { volumeText } from "./volume";
 
 /** One row of the model list. */
 export interface ModelRow {
@@ -52,12 +53,6 @@ export function initialModelChoice(
 ): ModelProfileId | null {
   if (journey.profileChosen && active !== null && active !== "") return active;
   return proposedProfile(journey) ?? active ?? journey.models[0]?.profile ?? null;
-}
-
-/** The file's name alone, for a path a picker gave on either system. */
-export function fileName(path: string): string {
-  const name = path.split(/[\\/]/).pop() ?? path;
-  return name === "" ? path : name;
 }
 
 /**
@@ -135,15 +130,6 @@ export function modelRows(
 }
 
 /**
- * What « Utiliser ton propre modèle » accepts, under the button: one GGUF
- * file, and the largest the card holds once the core has read it.
- */
-export function bringHint(journey: OnboardingState): string {
-  const max = journey.machine?.broughtModelMaxMib ?? null;
-  return texts.journey.modelStep.bringHint(max === null ? null : mebibytesText(max));
-}
-
-/**
  * The row shown first, on its own: the card's proposed model, when it fits.
  * `null` when the card was not read, and every row is then listed openly.
  */
@@ -166,12 +152,6 @@ export function addRefusal(error: CommandError): string {
       return texts.journey.modelStep.notGguf(fileName(error.path));
     case "split_gguf":
       return texts.journey.modelStep.splitGguf(fileName(error.path));
-    case "model_too_large":
-      return texts.journey.modelStep.tooLarge(
-        fileName(error.path),
-        mebibytesText(error.sizeMib, "up"),
-        mebibytesText(error.maxMib),
-      );
     case "invalid_argument":
       return texts.journey.modelStep.unreadable;
     default:

@@ -150,7 +150,7 @@ if protected_folders.iter().any(|p| path.starts_with(p)) {
 ```
 
 - `deny_unknown_fields` does not reject extra fields on a **unit** variant of an internally tagged enum (`{"type":"status","x":1}` is accepted). Harmless when the variant carries no data; never rely on it to carry data.
-- "Always allow" is checked, not trusted: `PermissionRule::check` refuses a rule on a whole tool that asks for confirmation.
+- A rule from the webview or a file is checked, not trusted: `PermissionRule::check` refuses one that names no tool.
 - A number from outside never sizes an allocation: a tool-call `index` streamed by the server, used as a length, grows a vector to its value.
 
 ```rust
@@ -215,19 +215,17 @@ fn from_sql(ms: i64) -> rusqlite::Result<u64> {
 From `crates/jarvis-storage/src/database.rs` ([ADR-0012](decisions/ADR-0012-local-storage.md)):
 
 ```rust
-// The plain migrations are a constant list; `Migrations::from_slice(&[M::up(...)])`
-// written inline does not compile as a `const` (E0493).
-const MIGRATION_LIST: &[M<'static>] = &[
-    M::up("CREATE TABLE sessions (...) STRICT;"),
-    // A released migration is never edited: a change appends a new `M::up`.
-];
-
-// A migration that runs code (a hook) cannot be in the `const`: the whole
-// list is built once, in a `LazyLock`.
+// One ordered list, built once in a `LazyLock` because `M::up_with_hook` is
+// not `const`. Never split plain migrations from hooked ones, or appending to
+// the plain list inserts ahead of a released hook and breaks existing
+// databases.
 static MIGRATIONS: LazyLock<Migrations<'static>> = LazyLock::new(|| {
-    let mut migrations = MIGRATION_LIST.to_vec();
-    migrations.push(M::up_with_hook("ALTER TABLE sessions ADD COLUMN ...;", fill_column));
-    Migrations::new(migrations)
+    Migrations::new(vec![
+        M::up("CREATE TABLE sessions (...) STRICT;"),
+        M::up_with_hook("ALTER TABLE sessions ADD COLUMN ...;", fill_column),
+        // A released migration is never edited or reordered: a change appends
+        // a new entry at the end of this vector.
+    ])
 });
 
 #[test]
@@ -380,11 +378,13 @@ for sentence in ready {
     self.voice.speak(sentence, turn_id.clone(), lang).await?;
 }
 
-// Right (crates/jarvis-core/src/orchestrator/turn.rs): checked before each sentence.
-fn can_speak(&self, speech: &TurnSpeech) -> bool {
-    !self.cancel.is_cancelled()
-        && !speech.voice_failed
-        && self.log.shared.lock().config.settings.voice_output
+// Right (crates/jarvis-core/src/orchestrator/turn_speech.rs): checked before each sentence.
+fn can_speak(&self, log: &TurnLog, cancel: &CancellationToken) -> bool {
+    if cancel.is_cancelled() || self.voice_failed {
+        return false;
+    }
+    let shared = log.shared.lock();
+    shared.is_open(&log.turn_id) && shared.config.settings.voice_output
 }
 ```
 
@@ -456,14 +456,26 @@ mod tests {
 }
 ```
 
-- Contract tests across the public API go in `crates/<crate>/tests/` (for example `tests/contract.rs` and `tests/contract_commands.rs` check the exact JSON of every event and command).
+- Contract tests across the public API go in `crates/<crate>/tests/` (for example `tests/it/contract.rs` and `tests/it/contract_commands.rs` of `jarvis-protocol` check the exact JSON of every event and command).
 - Helpers shared by several test files go in `tests/support/<name>.rs`, included with `#[path]`: a file in a subfolder is not compiled as a test of its own. The Rust Book uses `tests/common/mod.rs` (ch. 11.3); this repository has no `mod.rs`. Items there are `pub(crate)` (`unreachable_pub` refuses `pub`):
 
 ```rust
-// crates/jarvis-core/tests/agent_loop.rs
-#[path = "support/fakes.rs"]
-mod fakes;
+// crates/jarvis-voice/tests/capture.rs
+#[path = "support/audio.rs"]
+mod audio;
 ```
+
+- A crate with many test files links them as one binary, as `jarvis-core` and `jarvis-protocol` do: `tests/it/main.rs` declares a module per file, and `tests/it/support.rs` each helper once, so no file is compiled twice (clippy `duplicate_mod`):
+
+```rust
+// crates/jarvis-core/tests/it/support.rs
+#[path = "../support/fakes.rs"]
+pub(crate) mod fakes;
+
+// crates/jarvis-core/tests/it/agent_loop.rs
+use crate::support::fakes;
+```
+
 - Every new behaviour and every bug fix gets a test that fails without the change.
 - Code that reads untrusted input (the model's stream and tool calls, a transcript) gets [`proptest`](https://docs.rs/proptest) properties next to its examples, in the same `mod tests`: the same output whatever the cutting of a stream (`SentenceSplitter`, `ChatStream`, cuts inside a UTF-8 character included), an oracle written from the contract (`ui_show`'s schema), and no panic on any `String` or bytes. Keep the default 256 cases; run more locally with `PROPTEST_CASES=20000`. A failing case is saved in `proptest-regressions/`: turn it into a named `#[test]` with the fix.
 - A generator follows the format's specification, not intuition: CommonMark reads `<à@jarvis.fr>` as text, because an address autolink is ASCII only. Check the spec before calling such a failure a bug.

@@ -9,6 +9,7 @@ use tokio_util::sync::CancellationToken;
 use super::deferred::Deferred;
 use super::parts::Parts;
 use super::plan::{Within, run_plan};
+use super::seen::Seen;
 use super::stop::{Stop, race};
 
 /// Runs `action` as the turn's only step. A tool that is not one of the
@@ -43,7 +44,7 @@ pub(super) async fn run(
     };
     // No model reads the results: the conversation is dropped with the turn.
     let mut messages = Vec::new();
-    let mut untrusted_sources = Vec::new();
+    let mut seen = Seen::default();
     // Only the plugin's own tool runs, never one of the core's that end a
     // turn (`listen.pause`, `turn.stop`): the turn ends with its result.
     // A window's action names its tool: nothing is deferred, nothing loads.
@@ -53,12 +54,13 @@ pub(super) async fn run(
         Within {
             turn,
             deferred: &deferred,
+            reading: None,
         },
         vec![(String::new(), call)],
         cancel,
         events,
         &mut messages,
-        &mut untrusted_sources,
+        &mut seen,
     )
     .await?;
     Ok(())

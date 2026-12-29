@@ -11,13 +11,15 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Weak};
 
-use jarvis_protocol::{Event, ListenState, VoiceLink, WakeSource};
+use jarvis_protocol::{Event, ListenState, TurnId, VoiceLink, WakeSource};
 use parking_lot::Mutex;
 
 use crate::events::EventBus;
 
 mod follow_up;
 mod journal;
+mod key;
+mod partial;
 mod question;
 mod rest;
 mod schedule;
@@ -27,9 +29,9 @@ mod transition;
 mod utterance;
 
 pub use follow_up::{Cue, FollowUp, Said};
-pub(crate) use follow_up::{Exchange, FLOW_CHARS, REPLY_WORDS};
+pub(crate) use follow_up::{Exchange, FLOW_CHARS, Heard, REPLY_WORDS};
 use journal::{Marks, OnSpeech, OnTranscript};
-use schedule::{Deadline, Opener, Timers, Utterance};
+use schedule::{Deadline, Key, Opener, Timers, Utterance};
 pub use timeouts::{ListenTimeouts, SESSION_END};
 use transition::{Request, Rest, next};
 
@@ -59,7 +61,7 @@ use transition::{Request, Rest, next};
 /// (EF-28); for [`ListenTimeouts::session_end`], the conversation closes as
 /// `listen.stop` closes it, and the next wake opens a new one (ADR-0083);
 /// neither while a turn runs or Jarvis speaks. Only a pause asked for
-/// (« pause », `listen.pause`) leads to `Paused`, which keeps the
+/// (« pause », `listen.pause`, `conversation.suspend`) leads to `Paused`, which keeps the
 /// conversation for as long as it lasts. Only what addresses Jarvis counts
 /// as an exchange: a request accepted (its turn), an answer, a card
 /// answered. Speech alone holds neither the rest nor the window: a
@@ -109,6 +111,8 @@ pub struct ListenController {
     /// published and changes no state. Set by [`sleep`](Self::sleep),
     /// cleared by [`awaken`](Self::awaken).
     asleep: AtomicBool,
+    /// See [`set_hands_free`](Self::set_hands_free); `true` at start.
+    hands_free: AtomicBool,
     /// The controller itself, for the timers' tasks.
     me: Weak<Self>,
 }
@@ -137,6 +141,7 @@ impl ListenController {
             session_ended: tokio::sync::Notify::new(),
             session_due: AtomicBool::new(false),
             asleep: AtomicBool::new(false),
+            hands_free: AtomicBool::new(true),
             me: me.clone(),
         })
     }
@@ -182,6 +187,10 @@ impl ListenController {
     /// with no window and no conversation.
     pub async fn wake(&self, source: WakeSource) -> ListenState {
         let _order = self.order.lock().await;
+        // The name heard just before the microphone was cut.
+        if source == WakeSource::WakeWord && !self.hands_free.load(Ordering::Acquire) {
+            return self.state();
+        }
         let state = if self.asleep.load(Ordering::Acquire) {
             self.state()
         } else {
@@ -204,7 +213,7 @@ impl ListenController {
 
     /// Stops listening and keeps the conversation (EF-26), for as long as
     /// the pause lasts: only the user asks for it (« pause »,
-    /// `listen.pause`). At rest, nothing changes. Returns the new state.
+    /// `listen.pause`, `conversation.suspend`). At rest, nothing changes. Returns the new state.
     pub async fn pause(&self) -> ListenState {
         self.apply(Request::Pause).await
     }
@@ -325,7 +334,11 @@ impl ListenController {
             };
             if heard {
                 timers.heard_since_wake = timers.heard_since_wake.saturating_add(1);
-                if !timers.follows_up() {
+                // A command over a card leaves its window for the answer:
+                // « merci » is none.
+                let to_a_card = timers.opened_by == Opener::Question
+                    && said.follow_up == FollowUp::Answers(Cue::Command);
+                if !timers.follows_up() && timers.key == Key::Up && !to_a_card {
                     timers.window = None;
                     decision = OnTranscript::HeardLast;
                 }
@@ -350,22 +363,29 @@ impl ListenController {
         self.arm_exchange(&mut timers);
     }
 
-    /// A turn started (a request, an exchange): the return to rest and the
-    /// conversation's end wait for its end, however long its tools take.
-    pub async fn on_turn_started(&self) {
+    /// Turn `turn_id` started (a request, an exchange): the return to rest and
+    /// the conversation's end wait for its end, however long its tools take.
+    pub async fn on_turn_started(&self, turn_id: TurnId) {
         let _order = self.order.lock().await;
         let mut timers = self.timers.lock();
-        timers.turn_running = true;
+        timers.running_turn = Some(turn_id);
         self.hold(&mut timers);
     }
 
-    /// The turn ended: its answer is an exchange, and in a conversation a
-    /// follow-up window of [`ListenTimeouts::follow_up`] opens, so an
-    /// answer only shown (the voice off) gets one too. A spoken answer
-    /// opens it again from the end of its speech.
-    pub async fn on_turn_ended(&self) {
+    /// Turn `turn_id` ended: its answer is an exchange, and in a conversation a
+    /// follow-up window of [`ListenTimeouts::follow_up`] opens, so an answer
+    /// only shown (the voice off) gets one too. A spoken answer opens it again
+    /// from the end of its speech. A late end for an earlier turn is ignored,
+    /// so it never makes the controller think the running turn ended.
+    pub async fn on_turn_ended(&self, turn_id: &TurnId) {
         let _order = self.order.lock().await;
-        self.timers.lock().turn_running = false;
+        {
+            let mut timers = self.timers.lock();
+            if timers.running_turn.as_ref() != Some(turn_id) {
+                return;
+            }
+            timers.running_turn = None;
+        }
         self.answered_in_order().await;
     }
 
@@ -375,6 +395,7 @@ impl ListenController {
         let _order = self.order.lock().await;
         let mut timers = self.timers.lock();
         timers.speaking = true;
+        timers.speech_cut = false;
         self.hold(&mut timers);
     }
 
@@ -388,11 +409,20 @@ impl ListenController {
 
     /// Jarvis finished speaking (`tts.ended`: an answer, a reminder): an
     /// exchange, and in a conversation a follow-up window of
-    /// [`ListenTimeouts::follow_up`] opens.
+    /// [`ListenTimeouts::follow_up`] opens, unless `listen.wake` cut this
+    /// speech.
     pub async fn on_answer_spoken(&self) {
         let _order = self.order.lock().await;
-        self.timers.lock().speaking = false;
-        self.answered_in_order().await;
+        let cut = {
+            let mut timers = self.timers.lock();
+            timers.speaking = false;
+            std::mem::take(&mut timers.speech_cut)
+        };
+        if cut {
+            self.cut_spoken_in_order().await;
+        } else {
+            self.answered_in_order().await;
+        }
     }
 
     /// An answer came (a turn's, or a command's confirmation), an exchange:
@@ -404,28 +434,6 @@ impl ListenController {
     pub(crate) async fn answered(&self) {
         let _order = self.order.lock().await;
         self.answered_in_order().await;
-    }
-
-    /// [`answered`](Self::answered), with `order` held by the caller.
-    async fn answered_in_order(&self) {
-        let rest = {
-            let mut timers = self.timers.lock();
-            self.arm_exchange(&mut timers);
-            if self.state() != ListenState::Active {
-                return;
-            }
-            if timers.follows_up() {
-                let follow_up = self.timeouts.lock().follow_up;
-                self.arm(&mut timers, Deadline::Window, follow_up);
-                timers.opened_by = Opener::Answer;
-                false
-            } else {
-                !timers.busy()
-            }
-        };
-        if rest {
-            self.apply_in_order(Request::Rest(Rest::NoFollowUp)).await;
-        }
     }
 
     /// Tells the voice the new state, then records and publishes it.
@@ -447,7 +455,7 @@ impl ListenController {
             *self.state.lock() = after;
             let (turn_running, speaking) = {
                 let timers = self.timers.lock();
-                (timers.turn_running, timers.speaking)
+                (timers.turn_running(), timers.speaking)
             };
             tracing::info!(
                 from = ?before,

@@ -16,11 +16,12 @@
 //! as Jarvis does, with [`StreamingTransducer::load`] on its parent.
 
 use std::path::{Path, PathBuf};
-#[cfg(target_os = "linux")]
 use std::time::Duration;
 
+use jarvis_protocol::{Lang, VoiceEvent};
 use jarvis_voice::{
-    SAMPLE_RATE, STT_MODEL_ID, StreamingTransducer, SttEngine, SystemPriority, Transcript,
+    Block, EndpointSettings, Endpointer, SAMPLE_RATE, STT_MODEL_ID, SileroVadSettings, SpeechEvent,
+    StreamingTransducer, SttEngine, SystemPriority, Transcript,
 };
 
 #[path = "support/audio.rs"]
@@ -137,6 +138,54 @@ fn the_final_text_does_not_depend_on_how_the_audio_is_cut() {
     }
     engine.reset();
     assert_eq!(finals(&replay(&mut engine, &samples, FRAME)), reference);
+}
+
+/// The push-to-talk key let go on the last word: no silence follows it, and
+/// the model's last chunk, which holds the end of the request, is not full.
+#[test]
+#[ignore = "needs the Nemotron model (JARVIS_TEST_STT_MODEL)"]
+fn a_sentence_cut_where_it_ends_keeps_its_last_words() {
+    // The detector's settings (ADR-0033).
+    let settings = EndpointSettings::with_detector(&SileroVadSettings {
+        threshold: 0.5,
+        min_silence: Duration::from_millis(500),
+        min_speech: Duration::from_millis(250),
+        max_speech: Duration::from_secs(20),
+        threads: 1,
+    });
+    let mut endpointer = Endpointer::new(transducer(), &settings, Lang::Fr).unwrap();
+    // Each sentence's end, from the corpus's `reference.jsonl`.
+    for (name, end_ms, last) in [
+        ("fr-timer.wav", 2_740, "minutes"),
+        ("fr-reminder.wav", 2_701, "heures"),
+        ("fr-lights.wav", 2_824, "plaît"),
+    ] {
+        let samples = wav(name);
+        let mut end = 0;
+        for piece in samples[..end_ms * 16].chunks(FRAME) {
+            let speech = [SpeechEvent::Start {
+                from: 0,
+                detected_at: FRAME as u64,
+            }];
+            let speech = if end == 0 { &speech[..] } else { &[] };
+            end += piece.len() as u64;
+            let block = Block {
+                samples: piece,
+                speech,
+                end,
+                read_at_ms: 10_000,
+            };
+            assert_eq!(endpointer.accept(&block).unwrap(), None);
+        }
+        let Some(VoiceEvent::Final { text, .. }) = endpointer.finish(end, 10_000).unwrap() else {
+            panic!("no text for {name}");
+        };
+        assert_eq!(
+            words(&text).last().map(String::as_str),
+            Some(last),
+            "{text}"
+        );
+    }
 }
 
 /// Processor time this process used so far, from `/proc/self/stat`

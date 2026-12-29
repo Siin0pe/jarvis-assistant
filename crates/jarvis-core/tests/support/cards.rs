@@ -1,8 +1,11 @@
 //! A double of the orchestrator's validation cards (`Cards`), for its test
 //! files: included by `orchestrator.rs`, which re-exports it.
 
-use jarvis_core::{Cards, SpokenAnswer, StepVerb};
-use jarvis_protocol::{PermissionRequest, PlanId, TurnId, UserDecision};
+use jarvis_core::{Cards, EventBus, SpokenAnswer, StepVerb};
+use jarvis_protocol::{
+    AlwaysOffer, Event, PermissionReason, PermissionRequest, PlanId, PlannedCall, PluginId,
+    ToolCall, ToolCallId, ToolPlan, TurnId, UserDecision,
+};
 use parking_lot::Mutex;
 
 /// Validation cards a test opens for a turn; records each decision.
@@ -24,9 +27,50 @@ impl FakeCards {
         *self.open.lock() = Some(turn_id);
     }
 
+    /// Opens the card of a deletion that the running turn `turn_id` asks, its
+    /// plan told on `bus` as the agent does, and lets the orchestrator read
+    /// it: a card not seen asked takes no spoken « oui ».
+    pub(crate) async fn ask(&self, bus: &EventBus, turn_id: &TurnId) {
+        let plan = deletion();
+        self.open(turn_id.clone());
+        *self.pending.lock() = vec![PermissionRequest::new(plan.clone())];
+        bus.publish(Some(turn_id.clone()), Event::ToolPlan { plan });
+        for _ in 0..100 {
+            tokio::task::yield_now().await;
+        }
+    }
+
     /// The decisions made, in order.
     pub(crate) fn decided(&self) -> Vec<(TurnId, UserDecision)> {
         self.decided.lock().clone()
+    }
+}
+
+/// A plan of one step, which deletes a file.
+fn deletion() -> ToolPlan {
+    ToolPlan {
+        id: PlanId::new("p1"),
+        calls: vec![PlannedCall {
+            call: ToolCall {
+                id: ToolCallId::new("c1"),
+                plugin_id: PluginId::new("jarvis.files"),
+                tool: "files.delete".to_owned(),
+                arguments: serde_json::json!({ "path": "a.txt" }),
+                decision: None,
+                summary: None,
+                label: None,
+            },
+            summary: "Supprimer a.txt".to_owned(),
+            read_only: false,
+            reason: Some(PermissionReason::DeleteFile),
+            needs_validation: true,
+            value: None,
+            folder: None,
+            always: AlwaysOffer::Never,
+            connection: None,
+        }],
+        announcement: "Je vais supprimer a.txt, je le fais ?".to_owned(),
+        untrusted_sources: Vec::new(),
     }
 }
 
@@ -42,6 +86,10 @@ impl Cards for FakeCards {
         if open.as_ref() != Some(turn_id) {
             return SpokenAnswer::NoCard;
         }
+        let on_screen = |card: &PermissionRequest| !card.spoken_yes;
+        if decision != UserDecision::Deny && self.pending.lock().first().is_some_and(on_screen) {
+            return SpokenAnswer::OnScreenOnly;
+        }
         *open = None;
         self.decided.lock().push((turn_id.clone(), decision));
         SpokenAnswer::Decided
@@ -56,5 +104,12 @@ impl Cards for FakeCards {
 
     fn pending(&self) -> Vec<PermissionRequest> {
         self.pending.lock().clone()
+    }
+
+    fn close_turn(&self, turn_id: &TurnId) {
+        let mut open = self.open.lock();
+        if open.as_ref() == Some(turn_id) {
+            *open = None;
+        }
     }
 }

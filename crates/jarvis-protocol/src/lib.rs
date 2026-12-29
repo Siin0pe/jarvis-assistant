@@ -29,16 +29,20 @@
 //! ```
 
 #![forbid(unsafe_code)]
+pub mod attachment;
 pub mod autostart;
 pub mod chat;
 pub mod command;
 pub mod connection;
+pub mod context_size;
 pub mod cpu;
+pub mod display;
 pub mod event;
 pub mod feed;
 pub mod folder;
 pub mod gpu;
 pub mod history;
+pub mod i18n;
 pub mod ids;
 pub mod mcp;
 pub mod memory;
@@ -53,14 +57,19 @@ pub mod pipe;
 pub mod plugin;
 pub mod popup;
 pub mod process;
+mod required;
+pub mod said_length;
 pub mod screen_reading;
 pub mod settings;
 pub mod shortcut;
+pub mod spoken_name;
+pub mod stop_words;
 pub mod theme;
 pub mod tool;
 pub mod traits;
 pub mod turn;
 pub mod units;
+pub mod upcoming;
 pub mod update;
 pub mod verdict;
 pub mod voice;
@@ -69,6 +78,7 @@ pub mod voice_models;
 #[cfg(any(test, feature = "mock"))]
 pub mod mock;
 
+pub use attachment::{AttachedFiles, AttachedFilesError};
 pub use autostart::Autostart;
 pub use chat::{
     ChatError, ChatEvent, ChatFinish, ChatMessage, ChatRequest, FinishReason, RequestedToolCall,
@@ -78,31 +88,40 @@ pub use command::{Command, CommandError, CommandOutcome, CoreStatus, HudScreen};
 pub use connection::{
     CONNECTION_OWNER_PREFIX, CONNECTION_TEXT_MAX_CHARS, CONNECTION_URL_MAX_BYTES, CatalogueEntry,
     CatalogueId, CatalogueSignIn, ClientRegistration, ConnectError, Connection,
-    ConnectionAuthorization, ConnectionChange, ConnectionFailure, ConnectionInfo,
+    ConnectionAuthorization, ConnectionCard, ConnectionChange, ConnectionFailure, ConnectionInfo,
     ConnectionInputError, ConnectionMetadata, ConnectionReading, ConnectionSearch, ConnectionState,
     ConnectionStore, ConnectionText, ConnectionTool, ConnectionUrl, ConnectionVault, FoundServer,
     McpConnector, RegistryEntry, RegistryError, RegistryRemote, ServerOrigin, ServerRegistry,
 };
+pub use context_size::ContextSize;
 pub use cpu::{CpuProbe, Hardware};
+pub use display::{DisplayMode, DisplaySettings, PixelSize, ScreenInfo};
 pub use event::{EVENT_TYPES, Event, EventEnvelope, HudView};
 pub use feed::Feed;
 pub use folder::JarvisFolder;
-pub use gpu::{GpuProbe, GpuSample};
+pub use gpu::{GpuBackend, GpuProbe, GpuSample, GraphicsCard, GraphicsChoice};
 pub use history::{
-    HISTORY_PAGE_MAX, HISTORY_PREVIEW_CHARS, HistoryCursor, HistoryPage, HistoryQuery, PageSize,
-    SessionHead, SessionSummary,
+    Exchange, HISTORY_PAGE_MAX, HISTORY_PREVIEW_CHARS, HistoryCursor, HistoryPage, HistoryQuery,
+    PageSize, RECENT_EXCHANGES_MAX, SessionHead, SessionSummary,
+};
+pub use i18n::{
+    CATALOGUE_MAX_BYTES, Catalogue, CatalogueError, CatalogueSource, Catalogues, FALLBACK_LANGUAGE,
+    MessageArgs, PluginCatalogues,
 };
 pub use ids::{
     ConnectionId, MemoryId, ModelProfileId, NoticeId, PlanId, PluginId, PopupId, SessionId,
     ToolCallId, TurnId,
 };
-pub use mcp::{AttachedServer, McpLauncher, McpSession, NoticeSender, ServerHost};
+pub use mcp::{
+    AttachedServer, CallObject, McpLauncher, McpSession, NextEventRequest, NoticeSender, ServerHost,
+};
 pub use memory::{
-    MEMORY_ITEM_MAX_BYTES, MemoryCursor, MemoryItem, MemoryKind, MemoryPage, MemoryStore,
+    MEMORY_ITEM_MAX_BYTES, MemoryCursor, MemoryItem, MemoryKind, MemoryPage, MemoryRewrite,
+    MemoryStore,
 };
 pub use model::{
-    CATALOGUE_CONTEXT, CUSTOM_PROFILE, CatalogueModel, CatalogueTier, LOCAL_MODEL_SERVER,
-    ModelHealth, ModelProfile, ModelStrength, ProfileOrigin, SavedProfiles,
+    CATALOGUE_CONTEXT, CUSTOM_PROFILE, CatalogueModel, CatalogueTier, LARGE_CONTEXT,
+    LOCAL_MODEL_SERVER, ModelHealth, ModelProfile, ModelStrength, ProfileOrigin, SavedProfiles,
 };
 pub use model_file::{ModelFileError, ModelFileHead, ModelFiles};
 pub use model_install::{
@@ -113,15 +132,15 @@ pub use models_folder::{
     MissingModels, ModelsFolder, ModelsFolderCheck, ModelsFolderCopy, ModelsFolderDestination,
     ModelsFolderError, ModelsFolderFailure, ModelsFolderInfo, ModelsFolderMove, ModelsFolderPlace,
     ModelsFolderProblem, ModelsFolderProgress, ModelsFolderReport, ModelsFolderState,
-    ModelsLocation, ModelsPath, ModelsRelocation, WantedModels,
+    ModelsLocation, ModelsPath, ModelsRelocation, PreviousModelsFolder, WantedModels,
 };
 pub use notice::{
     Notice, NoticeAction, NoticeLevel, PLUGIN_NOTICE_CLEAR_METHOD, PLUGIN_NOTICE_METHOD,
     PluginNotice, PluginNoticeAction, PluginNoticeClear,
 };
 pub use onboarding::{
-    MINIMUM_DRIVER_MAJOR, MachineState, NvidiaCard, OnboardingProgress, OnboardingState,
-    OnboardingStep, Processor,
+    MINIMUM_DRIVER_MAJOR, MachineState, OnboardingProgress, OnboardingState, OnboardingStep,
+    Processor,
 };
 pub use permission::{
     AlwaysOffer, Decision, PermissionReason, PermissionRequest, PermissionRule, PermissionSettings,
@@ -129,12 +148,12 @@ pub use permission::{
 };
 pub use pipe::{Hello, PipeFrame, check_version};
 pub use plugin::{
-    CORE_PLUGIN, CORE_TOOLS, CoreToolName, DuplicateKind, EngineSurface, EventScope, FrontSurface,
-    HookTopic, InterfaceSurface, ManifestError, McpServerDecl, PLUGIN_API, PluginIcon, PluginInfo,
-    PluginManifest, PluginMeta, PluginPermission, PluginState, PluginWindow, RadialAction,
-    RadialEntry, RequirementError, Requirements, SettingDecl, SettingKind, SettingValue, Shortcut,
-    THEME_TOKENS, ToolAccess, ToolConfirmation, ToolEffect, ToolPolicy, ToolRules, WIDGET_COMMANDS,
-    Widget, WidgetSlot, event_scope,
+    CORE_PLUGIN, CORE_TOOLS, CoreToolName, DuplicateKind, EngineSurface, EventScope, FileOpener,
+    FrontSurface, HookTopic, InterfaceSurface, ManifestError, McpServerDecl, PLUGIN_API,
+    PluginIcon, PluginInfo, PluginManifest, PluginMeta, PluginPermission, PluginState,
+    PluginWindow, RadialAction, RadialEntry, RequirementError, Requirements, SUGGESTION_MAX_CHARS,
+    SettingDecl, SettingKind, SettingValue, Shortcut, THEME_TOKENS, ToolAccess, ToolConfirmation,
+    ToolEffect, ToolPolicy, ToolRules, WIDGET_COMMANDS, Widget, WidgetSlot, event_scope,
 };
 pub use popup::{
     AnswerPart, ChangeStatus, DiffLine, FileChangePopup, LookMode, LookRect, OfficeApp,
@@ -148,17 +167,19 @@ pub use settings::{AudioDevice, CoreSettings, FunctionBar, QuietHours, SettingsE
 pub use shortcut::{ShortcutAction, ShortcutState, ShortcutStatus, Shortcuts};
 pub use theme::{Appearance, Theme};
 pub use tool::{
-    Localized, MCP_META_TURN_ID, ToolCall, ToolContent, ToolLabel, ToolOutcome, ToolResult,
-    ToolSpec, Undo, link_line, link_line_len,
+    Awaits, Localized, MCP_META_ANSWER, MCP_META_AWAITS, MCP_META_LANG, MCP_META_NAMES,
+    MCP_META_TURN_ID, ToolCall, ToolContent, ToolLabel, ToolOutcome, ToolResult, ToolSpec, Undo,
+    link_line, link_line_len,
 };
 pub use traits::{
-    AnswerStream, ChatModel, Engine, EngineError, EngineEvent, McpServerSpec, ModelEndpoint,
-    ModelError, ModelServer, PermissionStore, PluginEngineSpec, PluginNoticeMessage, PluginStore,
-    ProfileStore, RecordedSettings, RequestedAction, SecretValues, SessionStore, SettingsStore,
-    SkillDoc, StoreError, TokenUsage, TurnContext, VoiceError, VoiceLink,
+    AnswerStream, ChatModel, Engine, EngineError, EngineEvent, LaunchSettings, McpServerSpec,
+    ModelEndpoint, ModelError, ModelServer, PermissionStore, PluginEngineSpec, PluginNoticeMessage,
+    PluginStore, ProfileStore, RecordedSettings, RequestedAction, SecretValues, SessionStore,
+    SettingsStore, SkillDoc, StoreError, TokenUsage, TurnContext, VoiceError, VoiceLink,
 };
 pub use turn::{LatencyStats, Session, TURN_SPAN, Turn, TurnError, TurnStatus, UserInput};
 pub use units::{Bytes, Gib, Mib, Millis, Timestamp};
+pub use upcoming::{PLUGIN_UPCOMING_METHOD, PluginUpcoming, UpcomingItem};
 pub use update::{
     AvailableUpdate, DownloadOutcome, UpdateChannel, UpdateNotes, UpdateState, Updater,
     UpdaterError,
@@ -172,4 +193,4 @@ pub use voice_models::{VoiceEngine, VoiceModelSpec, VoiceModels, VoiceModelsErro
 /// Version of the protocol exchanged between components.
 ///
 /// Bump it on any breaking change to a serialized type.
-pub const PROTOCOL_VERSION: u32 = 59;
+pub const PROTOCOL_VERSION: u32 = 85;

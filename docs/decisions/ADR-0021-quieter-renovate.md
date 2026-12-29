@@ -1,6 +1,6 @@
 # ADR-0021: A weekly, grouped Renovate
 
-- Status: Accepted
+- Status: Accepted; the MSRV check in CI superseded by [ADR-0152](ADR-0152-three-ci-checks-removed.md)
 - Date: 2026-12-05
 - Tickets: JAR-53
 - Extends: [ADR-0019](ADR-0019-renovate-dependency-updates.md) (its configuration of Renovate)

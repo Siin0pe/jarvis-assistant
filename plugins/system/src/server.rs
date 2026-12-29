@@ -1,22 +1,30 @@
 //! The MCP side: the tools, their arguments from the model, their results.
 
-use jarvis_protocol_derive::WireName;
+mod specs;
+
+use std::collections::BTreeMap;
+
+use jarvis_protocol::MCP_META_NAMES;
 use rmcp::ServerHandler;
 use rmcp::handler::server::tool::parse_json_object;
 use rmcp::model::{
     CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, ErrorData,
-    ListToolsResult, PaginatedRequestParams, ServerCapabilities, ServerConfig, Tool,
+    ListToolsResult, MetaObject, PaginatedRequestParams, ServerCapabilities, ServerConfig,
 };
 use rmcp::service::{RequestContext, RoleServer};
 use serde::Deserialize;
-use serde_json::{Map, Value, json};
+use serde_json::{Map, Number, Value};
 use tokio_util::sync::CancellationToken;
 
+use self::specs::{SystemTool, tools};
+use crate::calculate::calculate;
 use crate::clock::time;
+use crate::duration::{Asked, duration, when};
 use crate::error::SystemError;
 use crate::launch::{open_app, open_folder};
 use crate::readings::{disks, machine, programs};
 use crate::volume::{read_volume, set_volume};
+use crate::window_actions::{WindowPlace, close_window, minimize_all, place_window};
 
 /// The system plugin's server.
 #[derive(Debug, Clone, Copy, Default)]
@@ -30,6 +38,33 @@ struct NoArgs {}
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct TimeArgs {
     time_zone: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ExpressionArgs {
+    expression: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct DurationArgs {
+    start: String,
+    end: String,
+    #[serde(default, rename = "pauseMinutes")]
+    pause_minutes: u32,
+    #[serde(default)]
+    times: u32,
+    #[serde(rename = "perHour")]
+    per_hour: Option<Number>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct WhenArgs {
+    asked: Asked,
+    known: String,
+    lasts: String,
 }
 
 #[derive(Deserialize)]
@@ -50,110 +85,38 @@ struct PathArgs {
     path: String,
 }
 
-/// The tools of this plugin. Each name is written once, here: the list
-/// served, the dispatch and the tests read it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, WireName)]
-#[wire_name(get = "name", from = "from_name", all = "ALL")]
-enum SystemTool {
-    #[serde(rename = "system.time")]
-    Time,
-    #[serde(rename = "system.disks")]
-    Disks,
-    #[serde(rename = "system.machine")]
-    Machine,
-    #[serde(rename = "system.programs")]
-    Programs,
-    #[serde(rename = "system.volume")]
-    Volume,
-    #[serde(rename = "system.set_volume")]
-    SetVolume,
-    #[serde(rename = "system.open_app")]
-    OpenApp,
-    #[serde(rename = "system.open_folder")]
-    OpenFolder,
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PlaceWindowArgs {
+    id: String,
+    place: WindowPlace,
 }
 
-/// The arguments a call may leave out.
-const OPTIONAL: &[&str] = &["timeZone"];
-
-/// One tool, every argument of which is required but the [`OPTIONAL`] ones.
-fn tool(name: &'static str, description: &'static str, properties: &Value) -> Tool {
-    let required: Vec<&String> = properties
-        .as_object()
-        .into_iter()
-        .flat_map(Map::keys)
-        .filter(|name| !OPTIONAL.contains(&name.as_str()))
-        .collect();
-    let schema = rmcp::object!({
-        "type": "object",
-        "required": required,
-        "properties": properties,
-        "additionalProperties": false
-    });
-    Tool::new(name, description, schema)
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct WindowIdArgs {
+    id: String,
 }
 
-/// What the folder argument accepts, as the model reads it.
-const PATH: &str = "An absolute path, or a usual folder by its name: \"bureau\" (desktop), \
-\"documents\", \"téléchargements\" (downloads), \"images\", \"musique\", \"vidéos\", \
-\"dossier personnel\" (home), in French or in English, alone or followed by the rest of the \
-path. Never guess the user's folder.";
+/// What a successful tool call returns: the text for the model, and the
+/// names of the objects it lists for the permission card (ADR-0112).
+struct Reply {
+    text: String,
+    names: BTreeMap<String, String>,
+}
 
-fn tools() -> Vec<Tool> {
-    SystemTool::ALL
-        .into_iter()
-        .map(|each| {
-            let (description, properties) = match each {
-                SystemTool::Time => (
-                    "Give the date, time and weekday, here or in another city or country. \
-                     Never work out a time difference yourself. \
-                     Example: \"quel jour sommes-nous ?\" → {}; \
-                     \"quelle heure est-il à Tokyo ?\" → {\"timeZone\":\"Asia/Tokyo\"}.",
-                    json!({ "timeZone": {
-                        "type": "string",
-                        "description": "Only for another place: its IANA time zone.",
-                    } }),
-                ),
-                SystemTool::Disks => (
-                    "Give each disk's free and total space. \
-                     Example: \"combien de place reste-t-il sur mon disque ?\" → {}.",
-                    json!({}),
-                ),
-                SystemTool::Machine => (
-                    "Give the system, the processor, the memory used and free, and the battery. \
-                     Example: \"il me reste combien de batterie ?\" → {}.",
-                    json!({}),
-                ),
-                SystemTool::Programs => (
-                    "List the programs running, the largest in memory first. \
-                     Example: \"quels programmes sont ouverts ?\" → {}.",
-                    json!({}),
-                ),
-                SystemTool::Volume => (
-                    "Give the sound's volume in percent and whether it is muted. \
-                     Example: \"le son est à combien ?\" → {}.",
-                    json!({}),
-                ),
-                SystemTool::SetVolume => (
-                    "Set the sound's volume, from 0 to 100 percent. \
-                     Example: \"mets le son à 30\" → {\"level\":30}.",
-                    json!({ "level": { "type": "integer", "minimum": 0, "maximum": 100 } }),
-                ),
-                SystemTool::OpenApp => (
-                    "Open an application of the Start menu by its name. \
-                     Example: \"ouvre la calculatrice\" → {\"name\":\"calculatrice\"}; \
-                     \"lance Word\" → {\"name\":\"Word\"}.",
-                    json!({ "name": { "type": "string" } }),
-                ),
-                SystemTool::OpenFolder => (
-                    "Open a folder in the file manager. \
-                     Example: \"ouvre mes téléchargements\" → {\"path\":\"téléchargements\"}.",
-                    json!({ "path": { "type": "string", "description": PATH } }),
-                ),
-            };
-            tool(each.name(), description, &properties)
-        })
-        .collect()
+impl Reply {
+    fn text(text: String) -> Self {
+        Self {
+            text,
+            names: BTreeMap::new(),
+        }
+    }
+}
+
+/// A result with no names.
+fn plain(result: Result<String, SystemError>) -> Result<Reply, SystemError> {
+    result.map(Reply::text)
 }
 
 /// Parses the arguments of `name` and does it. Blocking.
@@ -161,7 +124,7 @@ fn run(
     name: &str,
     arguments: Map<String, Value>,
     cancel: &CancellationToken,
-) -> Result<Result<String, SystemError>, ErrorData> {
+) -> Result<Result<Reply, SystemError>, ErrorData> {
     // Nothing is started for a call nobody waits for any more.
     if cancel.is_cancelled() {
         return Err(ErrorData::internal_error("cancelled", None));
@@ -173,18 +136,58 @@ fn run(
         ));
     };
     Ok(match tool {
-        SystemTool::Time => time(
+        SystemTool::Time => plain(time(
             parse_json_object::<TimeArgs>(arguments)?
                 .time_zone
                 .as_deref(),
-        ),
-        SystemTool::Disks => parse_json_object::<NoArgs>(arguments).map(|_none| disks())?,
-        SystemTool::Machine => parse_json_object::<NoArgs>(arguments).map(|_none| machine())?,
-        SystemTool::Programs => parse_json_object::<NoArgs>(arguments).map(|_none| programs())?,
-        SystemTool::Volume => parse_json_object::<NoArgs>(arguments).map(|_none| read_volume())?,
-        SystemTool::SetVolume => set_volume(parse_json_object::<LevelArgs>(arguments)?.level),
-        SystemTool::OpenApp => open_app(&parse_json_object::<NameArgs>(arguments)?.name),
-        SystemTool::OpenFolder => open_folder(&parse_json_object::<PathArgs>(arguments)?.path),
+        )),
+        SystemTool::Calculate => plain(calculate(
+            &parse_json_object::<ExpressionArgs>(arguments)?.expression,
+        )),
+        SystemTool::Duration => {
+            let args = parse_json_object::<DurationArgs>(arguments)?;
+            plain(duration(
+                &args.start,
+                &args.end,
+                args.pause_minutes,
+                args.times,
+                args.per_hour.as_ref(),
+            ))
+        }
+        SystemTool::When => {
+            let args = parse_json_object::<WhenArgs>(arguments)?;
+            plain(when(args.asked, &args.known, &args.lasts))
+        }
+        SystemTool::Disks => parse_json_object::<NoArgs>(arguments).map(|_none| plain(disks()))?,
+        SystemTool::Machine => {
+            parse_json_object::<NoArgs>(arguments).map(|_none| plain(machine()))?
+        }
+        SystemTool::Programs => parse_json_object::<NoArgs>(arguments).map(|_none| {
+            programs().map(|programs| Reply {
+                text: programs.text,
+                names: programs.names,
+            })
+        })?,
+        SystemTool::Volume => {
+            parse_json_object::<NoArgs>(arguments).map(|_none| plain(read_volume()))?
+        }
+        SystemTool::SetVolume => {
+            plain(set_volume(parse_json_object::<LevelArgs>(arguments)?.level))
+        }
+        SystemTool::OpenApp => plain(open_app(&parse_json_object::<NameArgs>(arguments)?.name)),
+        SystemTool::OpenFolder => {
+            plain(open_folder(&parse_json_object::<PathArgs>(arguments)?.path))
+        }
+        SystemTool::PlaceWindow => {
+            let args = parse_json_object::<PlaceWindowArgs>(arguments)?;
+            plain(place_window(&args.id, args.place))
+        }
+        SystemTool::MinimizeAll => {
+            parse_json_object::<NoArgs>(arguments).map(|_none| plain(minimize_all()))?
+        }
+        SystemTool::CloseWindow => plain(close_window(
+            &parse_json_object::<WindowIdArgs>(arguments)?.id,
+        )),
     })
 }
 
@@ -213,14 +216,33 @@ impl ServerHandler for SystemServer {
             .await
             .map_err(|error| ErrorData::internal_error(error.to_string(), None))??;
         Ok(match done {
-            Ok(text) => CallToolResult::success(vec![ContentBlock::text(text)]).into(),
+            Ok(reply) => completed(reply),
             Err(error) => CallToolResult::error(vec![ContentBlock::text(error.to_string())]).into(),
         })
     }
 }
 
+/// A successful result, with the names of the objects it lists in `_meta`
+/// (ADR-0112).
+fn completed(reply: Reply) -> CallToolResponse {
+    let mut result = CallToolResult::success(vec![ContentBlock::text(reply.text)]);
+    if !reply.names.is_empty() {
+        let names = reply
+            .names
+            .into_iter()
+            .map(|(id, name)| (id, Value::String(name)))
+            .collect();
+        let mut meta = Map::with_capacity(1);
+        meta.insert(MCP_META_NAMES.to_owned(), Value::Object(names));
+        result.meta = Some(MetaObject(meta));
+    }
+    result.into()
+}
+
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
+
     use super::*;
 
     /// A small model copies an example better than it follows a rule.
@@ -232,6 +254,21 @@ mod tests {
         for tool in tools() {
             let description = tool.description.as_deref().unwrap_or_default();
             assert!(description.contains("Example: \""), "{}", tool.name);
+        }
+    }
+
+    /// Asked to show itself larger, the model must not take another window for
+    /// Jarvis's own.
+    #[test]
+    fn the_tools_on_one_window_say_it_is_never_jarvis_s_own() {
+        for tool in tools() {
+            if ["system.place_window", "system.close_window"].contains(&tool.name.as_ref()) {
+                let description = tool.description.as_deref().unwrap_or_default();
+                assert!(
+                    description.contains("another application, never Jarvis's own"),
+                    "{description}"
+                );
+            }
         }
     }
 
@@ -253,6 +290,19 @@ mod tests {
     }
 
     #[test]
+    fn a_reply_with_names_puts_them_in_meta() {
+        let response = completed(Reply {
+            text: "ok".to_owned(),
+            names: BTreeMap::from([("w1".to_owned(), "Notes".to_owned())]),
+        });
+        let CallToolResponse::Complete(result) = response else {
+            panic!("a completed result");
+        };
+        let meta = result.meta.expect("names in _meta");
+        assert_eq!(meta.0[MCP_META_NAMES]["w1"], "Notes");
+    }
+
+    #[test]
     fn an_unknown_argument_or_a_text_volume_is_refused() {
         let refused = |name: &str, arguments: Value| {
             let Value::Object(arguments) = arguments else {
@@ -263,5 +313,18 @@ mod tests {
         assert!(refused("system.time", json!({ "command": "format c:" })));
         assert!(refused("system.set_volume", json!({ "level": "fort" })));
         assert!(refused("system.run", json!({})));
+        assert!(refused(
+            "system.place_window",
+            json!({ "id": "w1", "place": "top_left" })
+        ));
+        assert!(refused(
+            "system.place_window",
+            json!({ "id": "w1", "place": "left", "extra": true })
+        ));
+        assert!(refused("system.minimize_all", json!({ "id": "w1" })));
+        assert!(refused(
+            "system.close_window",
+            json!({ "id": "w1", "force": true })
+        ));
     }
 }

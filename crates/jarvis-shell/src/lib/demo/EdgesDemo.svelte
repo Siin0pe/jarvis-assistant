@@ -9,12 +9,17 @@
   // - `?demo=edges_down`: the model server given up;
   // - `?demo=edges_indicators`: a minute of telemetry, then a written answer
   //   during which the indicators move.
+  // `&accounts=1` adds a connected Google Agenda and Gmail, for the account
+  // suggestions at rest (`?demo=edges&fixture=long_answer&accounts=1`).
   // The header's clock reads the mockup's Tuesday, 1 December 2026, 09:42,
   // moved by the demo clock. Dev only.
   import { onDestroy } from "svelte";
   import type { Send } from "../bridge/send";
   import type { Clock } from "../clock";
   import { Navigator } from "../nav/navigator.svelte";
+  import type { Command } from "../protocol/Command";
+  import type { CommandOutcome } from "../protocol/CommandOutcome";
+  import type { FunctionBar } from "../protocol/FunctionBar";
   import Fullscreen from "../screens/Fullscreen.svelte";
   import { HudStore } from "../stores/hud.svelte";
   import { loadFixture } from "./fixtures";
@@ -38,15 +43,54 @@
     edges_indicators: { fixture: "indicators", plugins: true },
   };
 
-  const shown = CASES[new URLSearchParams(location.search).get("demo") ?? ""] ?? CASES.edges;
-  const send: Send = shown.plugins ? demoSend : refuseAll;
+  const search = new URLSearchParams(location.search);
+  const shown = CASES[search.get("demo") ?? ""] ?? CASES.edges;
+  const fixture = search.get("fixture") ?? shown.fixture;
+  const theme = search.get("theme");
+  if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme;
+  const barParam = search.get("bar");
+  const bar: FunctionBar | null = barParam === "left" || barParam === "top" || barParam === "right" ? barParam : null;
+  const base: Send = shown.plugins ? demoSend : refuseAll;
+  const CONNECTIONS: CommandOutcome = {
+    status: "connections",
+    connections: [
+      {
+        connection: {
+          id: "demo-calendar",
+          name: "Google Agenda",
+          url: "https://calendarmcp.googleapis.com/mcp/v1",
+          publisher: "Google",
+        },
+        state: {
+          status: "connected",
+          tools: [{ name: "list_events", description: "", confirm: "online_service" }],
+        },
+      },
+      {
+        connection: {
+          id: "demo-gmail",
+          name: "Gmail",
+          url: "https://gmailmcp.googleapis.com/mcp/v1",
+          publisher: "Google",
+        },
+        state: {
+          status: "connected",
+          tools: [{ name: "search_threads", description: "", confirm: "online_service" }],
+        },
+      },
+    ],
+  };
+  const accounts = search.get("accounts") === "1";
+  const send: Send = accounts
+    ? (command: Command) => (command.type === "connection.list" ? Promise.resolve(CONNECTIONS) : base(command))
+    : base;
   const nav = new Navigator({ reduce: async () => {}, restore: async () => {}, reduced: async () => false });
 
   void (async () => {
     const params = parseDemoParams(location.search);
-    const events = await loadFixture(shown.fixture);
+    const events = await loadFixture(fixture);
     if (params === null || events === null || events.length === 0) {
-      failure = `no fixture named ${shown.fixture}`;
+      failure = `no fixture named ${fixture}`;
       return;
     }
     const clock = new ReplayClock(events[0].tsMs, params.atMs, params.speed);
@@ -57,11 +101,24 @@
     failure = e instanceof Error ? e.message : String(e);
   });
 
+  $effect(() => {
+    const settings = replay?.store.state.settings;
+    if (bar !== null && replay !== null && settings != null && settings.functionBar !== bar) {
+      replay.store.state.settings = { ...settings, functionBar: bar };
+    }
+  });
+
   onDestroy(() => stop());
 </script>
 
 {#if failure !== null}
   <p role="alert">{failure}</p>
 {:else if replay !== null}
-  <Fullscreen {nav} store={replay.store} {send} wallClock={replay.wallClock} />
+  <Fullscreen
+    {nav}
+    store={replay.store}
+    {send}
+    wallClock={replay.wallClock}
+    appearance={theme === "light" ? "light" : "dark"}
+  />
 {/if}

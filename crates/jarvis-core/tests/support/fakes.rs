@@ -1,11 +1,7 @@
 //! Doubles of the agent loop's ports: a scripted model, recorded tools and
-//! a configurable gate. Shared by the loop's test files through `#[path]`.
+//! a configurable gate. Shared by the loop's test files.
 
-#![allow(
-    dead_code,
-    reason = "each test file uses a different part of the doubles"
-)]
-
+use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -17,10 +13,11 @@ use jarvis_core::{
 use jarvis_protocol::ToolOutcome;
 pub(crate) use jarvis_protocol::mock::{MockAnswer as Answer, MockChatModel};
 use jarvis_protocol::{
-    ChatEvent, ChatFinish, ChatMessage, Decision, Engine, EngineError, EngineEvent, FinishReason,
-    Lang, ModelProfile, ModelProfileId, PluginEngineSpec, PluginId, PluginNoticeMessage,
-    ProfileOrigin, RequestedToolCall, SessionId, TokenUsage, ToolCall, ToolContent, ToolResult,
-    ToolSpec, Turn, TurnContext, TurnId, TurnStatus, UserInput,
+    Awaits, ChatEvent, ChatFinish, ChatMessage, Decision, Engine, EngineError, EngineEvent,
+    FinishReason, Lang, Localized, ModelProfile, ModelProfileId, PluginEngineSpec, PluginId,
+    PluginNoticeMessage, ProfileOrigin, RequestedToolCall, SessionId, TokenUsage, ToolCall,
+    ToolCallId, ToolContent, ToolResult, ToolSpec, Turn, TurnContext, TurnId, TurnStatus,
+    UserInput,
 };
 use parking_lot::Mutex;
 use serde_json::json;
@@ -78,8 +75,16 @@ pub(crate) fn finished(reason: FinishReason, tool_calls: Vec<RequestedToolCall>)
 pub(crate) enum Behavior {
     /// Returns this content.
     Returns(Vec<ToolContent>),
+    /// Returns this content, with the names of the objects it lists.
+    Named(Vec<ToolContent>, BTreeMap<String, String>),
     /// Returns this content after running this long.
     Takes(Duration, Vec<ToolContent>),
+    /// Fails with this message.
+    Fails(String),
+    /// Succeeds, and waits for the user's answer.
+    Asks(Awaits),
+    /// Succeeds, with the answer to say to the user.
+    Writes(Localized),
     /// Never answers.
     Hangs,
 }
@@ -89,6 +94,7 @@ pub(crate) enum Behavior {
 pub(crate) struct FakeTools {
     pub(crate) tools: Mutex<Vec<(RegisteredTool, Behavior)>>,
     pub(crate) calls: Mutex<Vec<ToolCall>>,
+    pub(crate) langs: Mutex<Vec<Lang>>,
     pub(crate) cancelled: Mutex<Vec<CancellationToken>>,
     pub(crate) registered: Mutex<Vec<PluginId>>,
 }
@@ -133,6 +139,24 @@ pub(crate) fn returns(text: &str) -> Behavior {
     }])
 }
 
+/// A tool returning `text`, with `names` of the objects it lists.
+pub(crate) fn returns_named(text: &str, names: &[(&str, &str)]) -> Behavior {
+    Behavior::Named(
+        vec![ToolContent::Text {
+            text: text.to_owned(),
+        }],
+        names
+            .iter()
+            .map(|(id, name)| ((*id).to_owned(), (*name).to_owned()))
+            .collect(),
+    )
+}
+
+/// A tool failing with `error`.
+pub(crate) fn fails(error: &str) -> Behavior {
+    Behavior::Fails(error.to_owned())
+}
+
 #[async_trait]
 impl ToolExecutor for FakeTools {
     async fn tools(&self) -> Vec<RegisteredTool> {
@@ -146,12 +170,14 @@ impl ToolExecutor for FakeTools {
     async fn call(
         &self,
         _turn_id: &TurnId,
+        lang: Lang,
         call: &ToolCall,
         cancel: CancellationToken,
     ) -> ToolResult {
         // A tool logs as a plugin's host will: its lines must carry the turn.
         tracing::info!(tool = %call.tool, "the fake tool ran");
         self.calls.lock().push(call.clone());
+        self.langs.lock().push(lang);
         self.cancelled.lock().push(cancel);
         let behavior = self
             .tools
@@ -166,6 +192,20 @@ impl ToolExecutor for FakeTools {
                 content,
                 outcome: ToolOutcome::Done,
                 undo: None,
+                receipt: None,
+                awaits: None,
+                answer: None,
+                names: None,
+            },
+            Behavior::Named(content, names) => ToolResult {
+                call_id: call.id.clone(),
+                content,
+                outcome: ToolOutcome::Done,
+                undo: None,
+                receipt: None,
+                awaits: None,
+                answer: None,
+                names: Some(names),
             },
             Behavior::Takes(duration, content) => {
                 tokio::time::sleep(duration).await;
@@ -174,8 +214,46 @@ impl ToolExecutor for FakeTools {
                     content,
                     outcome: ToolOutcome::Done,
                     undo: None,
+                    receipt: None,
+                    awaits: None,
+                    answer: None,
+                    names: None,
                 }
             }
+            Behavior::Asks(awaits) => ToolResult {
+                call_id: call.id.clone(),
+                content: vec![ToolContent::Text {
+                    text: "asked".to_owned(),
+                }],
+                outcome: ToolOutcome::Done,
+                undo: None,
+                awaits: Some(awaits),
+                receipt: None,
+                answer: None,
+                names: None,
+            },
+            Behavior::Writes(answer) => ToolResult {
+                call_id: call.id.clone(),
+                content: vec![ToolContent::Text {
+                    text: "for the model".to_owned(),
+                }],
+                outcome: ToolOutcome::Done,
+                undo: None,
+                awaits: None,
+                answer: Some(answer),
+                receipt: None,
+                names: None,
+            },
+            Behavior::Fails(message) => ToolResult {
+                call_id: call.id.clone(),
+                content: vec![ToolContent::Text { text: message }],
+                outcome: ToolOutcome::Failed,
+                undo: None,
+                receipt: None,
+                awaits: None,
+                answer: None,
+                names: None,
+            },
             Behavior::Hangs => std::future::pending().await,
         }
     }
@@ -211,6 +289,8 @@ pub(crate) struct FakeGate {
     /// The tools the user set to « Jamais ».
     pub(crate) never: Vec<String>,
     pub(crate) plans: Mutex<Vec<Vec<ToolCall>>>,
+    /// The names each plan's calls carry, as the gate received them.
+    pub(crate) named: Mutex<Vec<HashMap<ToolCallId, String>>>,
     /// The plugins each plan turns on that the user left off, by name.
     pub(crate) plugins_off: Mutex<Vec<String>>,
     /// The slow tools, each saying « {lang:?}: {tool} » as it starts.
@@ -221,6 +301,13 @@ pub(crate) struct FakeGate {
     pub(crate) live: Vec<String>,
     /// The tools that change nothing.
     pub(crate) reads: Vec<String>,
+    /// The tools whose result is text from outside.
+    pub(crate) untrusted: Vec<String>,
+    /// The tools of outside text each plan was told were read before it.
+    pub(crate) sources: Mutex<Vec<Vec<String>>>,
+    /// The tool that opens the attached files of each extension, by its
+    /// argument `path`.
+    pub(crate) opens: Vec<(&'static str, &'static str)>,
 }
 
 impl FakeGate {
@@ -251,6 +338,8 @@ impl PlanGate for FakeGate {
         _cancel: &CancellationToken,
     ) -> Vec<Reviewed> {
         self.plans.lock().push(calls.clone());
+        self.sources.lock().push(facts.untrusted_sources.to_vec());
+        self.named.lock().push(facts.named.clone());
         self.plugins_off
             .lock()
             .extend(facts.plugins_off.values().cloned());
@@ -261,7 +350,10 @@ impl PlanGate for FakeGate {
             .into_iter()
             .filter(|call| self.forget.as_ref() != Some(&call.tool))
             .map(|mut call| {
-                if self.confirm {
+                // As the real gate: a link is always asked on a card.
+                let link_refused =
+                    call.tool == "connections.link" && self.refuse.contains(&call.tool);
+                if self.confirm || link_refused {
                     call.decision = Some(Decision::Ask);
                 }
                 let verdict = if self.refuse.contains(&call.tool) {
@@ -272,6 +364,18 @@ impl PlanGate for FakeGate {
                 Reviewed { call, verdict }
             })
             .collect()
+    }
+
+    /// Only for a refused change, as the real gate gives one.
+    fn receipt(
+        &self,
+        call: &ToolCall,
+        outcome: ToolOutcome,
+        _name: Option<&str>,
+        _lang: Lang,
+    ) -> Option<String> {
+        (outcome == ToolOutcome::Refused && !self.changes_nothing(call))
+            .then(|| "Une action".to_owned())
     }
 
     async fn unseen(&self, call: ToolCall, _lang: Lang) -> Option<ToolCall> {
@@ -286,6 +390,22 @@ impl PlanGate for FakeGate {
 
     fn live_data(&self, _plugin: &PluginId, tool: &str) -> bool {
         self.live.iter().any(|live| live == tool)
+    }
+
+    fn opens(&self, _plugin: &PluginId, tool: &str, extension: &str) -> Option<String> {
+        self.opens
+            .contains(&(extension, tool))
+            .then(|| "path".to_owned())
+    }
+
+    fn reads_file(&self, call: &ToolCall) -> Option<String> {
+        let opens = self.opens.iter().any(|(_, tool)| *tool == call.tool);
+        let path = call.arguments.get("path")?.as_str()?;
+        opens.then(|| path.to_owned())
+    }
+
+    fn untrusted_output(&self, call: &ToolCall) -> bool {
+        self.untrusted.contains(&call.tool)
     }
 
     fn never(&self, tool: &str) -> bool {
@@ -334,6 +454,7 @@ pub(crate) fn context(request: &str, history: Vec<Turn>) -> TurnContext {
     let current = turn(
         "t9",
         UserInput::Text {
+            attachments: None,
             text: request.to_owned(),
         },
         "",
@@ -364,6 +485,17 @@ pub(crate) async fn run(engine: &AgentLoop, context: TurnContext) -> Vec<EngineE
     .expect("the turn never ended")
 }
 
+/// Whether a call of `events` ended refused by the user.
+pub(crate) fn refused_by_user(events: &[EngineEvent]) -> bool {
+    events.iter().any(|event| {
+        matches!(event, EngineEvent::ToolResult { result, .. }
+        if result.outcome == ToolOutcome::Refused
+            && result.content.iter().any(|part| {
+                matches!(part, ToolContent::Text { text } if text.contains("the user refused"))
+            }))
+    })
+}
+
 pub(crate) fn status(events: &[EngineEvent]) -> (TurnStatus, Option<String>) {
     match events.last() {
         Some(EngineEvent::Done { status, error, .. }) => (*status, error.clone()),
@@ -389,10 +521,19 @@ pub(crate) fn tool_names(request: &jarvis_protocol::ChatRequest) -> Vec<&str> {
         .collect()
 }
 
+/// Twelve steps with a different call each: the same one would end the turn
+/// sooner.
+pub(crate) fn twelve_searches() -> Vec<Answer> {
+    (0..12)
+        .map(|n| calls(&[("files.search", &format!(r#"{{"page":{n}}}"#))]))
+        .collect()
+}
+
 /// The text of a message, images left out.
 pub(crate) fn text_of(message: &ChatMessage) -> String {
     match message {
         ChatMessage::System(text)
+        | ChatMessage::Context(text)
         | ChatMessage::Assistant { text, .. }
         | ChatMessage::Tool { text, .. } => text.clone(),
         ChatMessage::User(parts) => parts
@@ -403,4 +544,14 @@ pub(crate) fn text_of(message: &ChatMessage) -> String {
             })
             .collect(),
     }
+}
+
+/// What Jarvis told the model beside the words of the current request: the
+/// time, the memories, its own context.
+pub(crate) fn told(request: &jarvis_protocol::ChatRequest) -> String {
+    let context = request
+        .messages
+        .iter()
+        .find(|message| matches!(message, ChatMessage::Context(_)));
+    text_of(context.expect("a context"))
 }

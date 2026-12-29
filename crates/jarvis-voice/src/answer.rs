@@ -10,47 +10,19 @@
 //! (Jarvis's own « Non, non. ») stays under its short phrase rule, while the
 //! recovery, which hears only the user's speech the stream gave no text
 //! for, reads « stop, stop » as « stop ».
+//!
+//! Each language's spellings sit in its own module (`fr.rs`, `en.rs`).
+
+mod en;
+mod fr;
+mod short;
 
 use jarvis_protocol::Lang;
+use jarvis_protocol::stop_words::{ARRETE, OverVoice, over_voice};
 
 use crate::words::normalize_words;
 
-/// Spellings of « oui », as [`normalize_words`] writes them, French and English. A
-/// recognizer writes the casual forms too.
-const YES: [&str; 10] = [
-    "oui", "ouais", "ouai", "ouaip", "ouii", "yes", "yeah", "yep", "yup", "yea",
-];
-
-/// Spellings of « non », French and English.
-const NO: [&str; 6] = ["non", "nan", "no", "nope", "nah", "nono"];
-
-/// Spellings of « stop »: the imperative of « stopper » too.
-const STOP: [&str; 3] = ["stop", "stoppe", "stopp"];
-
-/// The French way of saying it that counts in a text read whole, never in
-/// the one word the echo filter reads. The imperative only: Jarvis
-/// says « arrêt » too.
-const STOP_FR: &str = "arrête";
-
-/// A short answer said alone.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum ShortAnswer {
-    /// « oui », « yes ».
-    Yes,
-    /// « non », « no ».
-    No,
-    /// « stop »: cuts Jarvis.
-    Stop,
-}
-
-/// Whether Jarvis's voice is playing, for [`ShortAnswer::counts`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum JarvisVoice {
-    /// The voice is playing a sentence.
-    Speaking,
-    /// The voice has finished, was cut or never started.
-    Finished,
-}
+pub use self::short::{JarvisVoice, ShortAnswer};
 
 impl ShortAnswer {
     /// The answer `text`, written in `lang`, says alone: every word of it is
@@ -66,7 +38,7 @@ impl ShortAnswer {
     fn of_words(words: &[String]) -> Option<Self> {
         let mut answer = None;
         for word in words {
-            let this = if word == STOP_FR {
+            let this = if over_voice(word) == Some(OverVoice::CutsReadWhole) {
                 Self::Stop
             } else {
                 Self::of_word(word)?
@@ -81,11 +53,11 @@ impl ShortAnswer {
 
     /// The answer one word, cut as [`normalize_words`] cuts, says.
     pub(crate) fn of_word(word: &str) -> Option<Self> {
-        if YES.contains(&word) {
+        if fr::YES.contains(&word) || en::YES.contains(&word) {
             Some(Self::Yes)
-        } else if NO.contains(&word) {
+        } else if fr::NO.contains(&word) || en::NO.contains(&word) {
             Some(Self::No)
-        } else if STOP.contains(&word) {
+        } else if over_voice(word) == Some(OverVoice::Cuts) {
             Some(Self::Stop)
         } else {
             None
@@ -96,12 +68,9 @@ impl ShortAnswer {
     /// it.
     #[must_use]
     pub const fn word(self, lang: Lang) -> &'static str {
-        match (self, lang) {
-            (Self::Yes, Lang::Fr) => "oui",
-            (Self::Yes, Lang::En) => "yes",
-            (Self::No, Lang::Fr) => "non",
-            (Self::No, Lang::En) => "no",
-            (Self::Stop, _) => "stop",
+        match lang {
+            Lang::Fr => fr::word(self),
+            Lang::En => en::word(self),
         }
     }
 
@@ -111,8 +80,8 @@ impl ShortAnswer {
     /// says; « arrête » it drops when Jarvis has just said it.
     #[must_use]
     pub(crate) fn word_heard(self, text: &str, lang: Lang) -> &'static str {
-        if self == Self::Stop && normalize_words(text, lang).iter().all(|w| w == STOP_FR) {
-            STOP_FR
+        if self == Self::Stop && normalize_words(text, lang).iter().all(|w| w == ARRETE) {
+            ARRETE
         } else {
             self.word(lang)
         }

@@ -23,14 +23,9 @@
 //! calls. Without a call it would say the same answer twice.
 //!
 //! The model still reads its whole text in the conversation: only what the
-//! user sees and hears is cut. One exception: on a request for a figure that
-//! changes (`agent/live.rs`), what it writes before its call comes from
-//! memory, « le bitcoin est à 101 950 dollars » just before the call that
-//! says 47 558. It is dropped for the model too, which would otherwise
-//! repeat it later.
+//! user sees and hears is cut.
 
-use super::super::claims::{self, Watch};
-use super::super::live;
+use super::super::claims::{self, Given, Watch};
 use crate::SentenceSplitter;
 
 /// What a step lets out of its text, one state at a time.
@@ -49,10 +44,12 @@ enum Release {
     Claimed,
     /// Nothing goes out: the second try of an answer already said.
     Held,
-    /// The request asks for a figure that changes, and no tool gave it yet:
-    /// the step waits for its end. What comes before a call is dropped, and an
-    /// answer that gives a figure is cut.
-    UntilChecked,
+    /// The plugins' words are said in place of the step's
+    /// (`StepText::replaced_by`).
+    Replaced,
+    /// Nothing goes out until the step ends: the second try of an awaited
+    /// tool, whose action claims are cut.
+    UntilEnded,
 }
 
 /// How the model ended a step.
@@ -84,6 +81,13 @@ pub(super) struct StepText {
     sent: usize,
     release: Release,
     splitter: SentenceSplitter,
+    /// What the model was given, against which its claims are read.
+    given: Given,
+    /// The plugins' words, until they go out (`written.rs`).
+    instead: Option<String>,
+    /// Whether the step goes on from words already said: what it adds starts
+    /// on its own line.
+    adds: bool,
 }
 
 impl StepText {
@@ -93,7 +97,15 @@ impl StepText {
             sent: 0,
             release,
             splitter: SentenceSplitter::new(),
+            given: Given::default(),
+            instead: None,
+            adds: false,
         }
+    }
+
+    /// This step, its claims read as those of an answer to `given`.
+    pub(super) fn given(self, given: Given) -> Self {
+        Self { given, ..self }
     }
 
     /// A step of a turn where a tool ran (`acted`) waits until it proves to
@@ -111,14 +123,32 @@ impl StepText {
         Self::with(Release::Open)
     }
 
+    /// A step whose text gives way to `words`. They go out as soon as it
+    /// writes a second line: it is telling a list, and the user need not wait
+    /// for its end. The step itself is never cut, as it may still call a tool.
+    pub(super) fn replaced_by(words: String) -> Self {
+        Self {
+            instead: Some(words),
+            ..Self::with(Release::Replaced)
+        }
+    }
+
+    /// A step that goes on from words already said.
+    pub(super) fn added() -> Self {
+        Self {
+            adds: true,
+            ..Self::open()
+        }
+    }
+
     /// The second try of an answer already said: nothing of it goes out.
     pub(super) fn held() -> Self {
         Self::with(Release::Held)
     }
 
-    /// A step that owes a figure no tool gave yet (`Release::UntilChecked`).
-    pub(super) fn until_checked() -> Self {
-        Self::with(Release::UntilChecked)
+    /// The second try of an awaited tool (`Release::UntilEnded`).
+    pub(super) fn until_ended() -> Self {
+        Self::with(Release::UntilEnded)
     }
 
     /// The text of a step of a turn where a tool ran (`acted`): held when
@@ -144,7 +174,7 @@ impl StepText {
             // for the whole answer (ENF-01).
             Release::UntilSentence if !closed.is_empty() => Release::Open,
             Release::Judging(watch) => match closed.first() {
-                Some(first) if claims::matches(first, watch) => Release::Claimed,
+                Some(first) if claims::matches(first, self.given, watch) => Release::Claimed,
                 None if claims::could_begin(&self.text, watch) => Release::Judging(watch),
                 Some(_) | None => Release::Open,
             },
@@ -156,7 +186,11 @@ impl StepText {
             | Release::Judging(_)
             | Release::Claimed
             | Release::Held
-            | Release::UntilChecked => None,
+            | Release::UntilEnded => None,
+            Release::Replaced => {
+                let lists = self.text.trim().contains('\n');
+                lists.then(|| self.instead.take()).flatten()
+            }
         }
     }
 
@@ -166,27 +200,41 @@ impl StepText {
     /// nor between tools (ADR-0118). An answer cut by the length limit keeps
     /// its text, never asked again.
     pub(super) fn finish(mut self, end: StepEnd) -> Ended {
-        if self.release == Release::UntilChecked {
+        if self.release == Release::Replaced {
+            // Only what the user heard stays before a call.
             if end == StepEnd::Calls {
                 self.text.clear();
-            } else if live::gives_figure(&self.text)
-                || claims::matches(&self.text, Watch::ActionOnly)
-            {
+            }
+            return Ended::Kept {
+                text: self.text,
+                rest: None,
+            };
+        }
+        if self.release == Release::UntilEnded {
+            if end == StepEnd::Calls {
+                self.text.clear();
+            } else if claims::matches(&self.text, self.given, Watch::ActionOnly) {
                 return Ended::Cut;
             }
         }
         let claims = match self.release {
             Release::Claimed => true,
-            Release::Judging(watch) => claims::matches(&self.text, watch),
-            Release::Open | Release::UntilSentence | Release::Held | Release::UntilChecked => false,
+            Release::Judging(watch) => claims::matches(&self.text, self.given, watch),
+            Release::Open
+            | Release::UntilSentence
+            | Release::Held
+            | Release::UntilEnded
+            | Release::Replaced => false,
         };
         if claims && end == StepEnd::Answer {
             return Ended::Cut;
         }
         let drop_on_calls = match self.release {
-            Release::Held | Release::Claimed | Release::UntilSentence | Release::UntilChecked => {
-                true
-            }
+            Release::Held
+            | Release::Claimed
+            | Release::UntilSentence
+            | Release::UntilEnded
+            | Release::Replaced => true,
             Release::Judging(_) => claims,
             Release::Open => false,
         };
@@ -208,7 +256,16 @@ impl StepText {
 
     fn take(&mut self) -> Option<String> {
         let out = self.text.get(self.sent..).filter(|out| !out.is_empty())?;
-        let out = out.to_owned();
+        let out = if self.adds {
+            let added = out.trim_start();
+            if added.is_empty() {
+                return None;
+            }
+            self.adds = false;
+            format!("\n{added}")
+        } else {
+            out.to_owned()
+        };
         self.sent = self.text.len();
         Some(out)
     }

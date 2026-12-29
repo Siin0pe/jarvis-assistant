@@ -6,9 +6,9 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use anyhow::Context as _;
-use jarvis_core::{EventBus, OwnFolders, PermissionGate};
-use jarvis_protocol::{Lang, PermissionSettings};
-use jarvis_storage::{ConfigPermissions, DataDir, load_permissions};
+use jarvis_core::{Delivery, EventBus, ObjectReader, OwnFolders, PermissionGate, ToolRegistry};
+use jarvis_protocol::{Catalogues, Lang, NoticeLevel, PermissionSettings};
+use jarvis_storage::{ConfigPermissions, DataDir, ValueRules, load_permissions};
 
 use crate::builtin_plugins::PluginSources;
 use crate::system_paths::{SystemPaths, default_protected_folders};
@@ -17,24 +17,33 @@ use crate::system_paths::{SystemPaths, default_protected_folders};
 /// spec's defaults: each tool at its default permission, this system's
 /// protected folders (ADR-0024). The data folder and the
 /// installation's folders, `exe_dir` the folder of Jarvis's executable, are
-/// refused whatever they say (ADR-0077).
+/// refused whatever they say (ADR-0077). A notice names the tools whose
+/// rules on one value the file still holds (ADR-0161).
 pub(super) fn permission_gate(
     data: &DataDir,
     exe_dir: &Path,
     plugins: &PluginSources,
     bus: &EventBus,
+    registry: &Arc<ToolRegistry>,
+    catalogues: &Catalogues,
     language: Lang,
 ) -> anyhow::Result<PermissionGate> {
     let file = data.permissions_file();
-    let settings = load_permissions(&file)
+    let (settings, value_rules) = load_permissions(&file)
         .with_context(|| format!("permissions: cannot read {}", file.display()))?
-        .unwrap_or_else(|| PermissionSettings {
-            revision: 0,
-            rules: Vec::new(),
-            protected_folders: default_protected_folders(),
-            forbidden_folders: Vec::new(),
-            folder_deletion: false,
-        });
+        .map_or_else(
+            || {
+                let defaults = PermissionSettings {
+                    revision: 0,
+                    rules: Vec::new(),
+                    protected_folders: default_protected_folders(),
+                    forbidden_folders: Vec::new(),
+                    folder_deletion: false,
+                };
+                (defaults, ValueRules::default())
+            },
+            |stored| (stored.settings, stored.value_rules),
+        );
     let installation = installation_folders(exe_dir, plugins);
     let installation: Vec<String> = installation
         .iter()
@@ -43,7 +52,7 @@ pub(super) fn permission_gate(
     let installation: Vec<&str> = installation.iter().map(String::as_str).collect();
     let models = data.models_dir();
     let models = models.to_string_lossy();
-    PermissionGate::new(
+    let gate = PermissionGate::new(
         bus.clone(),
         Arc::new(SystemPaths),
         Arc::new(ConfigPermissions::new(&file)),
@@ -53,15 +62,67 @@ pub(super) fn permission_gate(
             installation: &installation,
         },
         settings,
-        language,
     )
+    .map(|gate| gate.with_objects(Arc::clone(registry) as Arc<dyn ObjectReader>))
     .with_context(|| {
         format!(
             "permissions: {} cannot be used (a folder that cannot be resolved, or a rule \
              that is refused)",
             file.display()
         )
-    })
+    })?;
+    match texts::value_rules(catalogues, language, &value_rules) {
+        Ok(Some(notice)) => bus.notify(NoticeLevel::Warning, notice, Delivery::Shown),
+        Ok(None) => {}
+        Err(err) => {
+            tracing::error!(error = %err, "the value rules notice cannot be written");
+        }
+    }
+    Ok(gate)
+}
+
+mod texts {
+    use std::collections::BTreeSet;
+
+    use jarvis_protocol::{CatalogueError, Catalogues, Lang, MessageArgs};
+    use jarvis_storage::ValueRules;
+
+    /// The notice on the rules on one value the file still holds, naming the
+    /// tools alone; `None` when it holds none.
+    ///
+    /// # Errors
+    ///
+    /// [`CatalogueError`] when a message is missing or cannot be formatted.
+    pub(super) fn value_rules(
+        catalogues: &Catalogues,
+        lang: Lang,
+        rules: &ValueRules,
+    ) -> Result<Option<String>, CatalogueError> {
+        let ValueRules { blocked, ignored } = rules;
+        if blocked.is_empty() && ignored.is_empty() {
+            return Ok(None);
+        }
+        let mut said =
+            vec![catalogues.format(lang, "permission-value-rules-intro", &MessageArgs::new())?];
+        let sentence =
+            |id: &str, tools: &BTreeSet<String>| -> Result<Option<String>, CatalogueError> {
+                if tools.is_empty() {
+                    return Ok(None);
+                }
+                let names: Vec<&str> = tools.iter().map(String::as_str).collect();
+                let names = names.join(", ");
+                let args = MessageArgs::new().text("tools", &names);
+                catalogues.format(lang, id, &args).map(Some)
+            };
+        if let Some(sentence) = sentence("permission-value-rules-blocked", blocked)? {
+            said.push(sentence);
+        }
+        if let Some(sentence) = sentence("permission-value-rules-ignored", ignored)? {
+            said.push(sentence);
+        }
+        said.push(catalogues.format(lang, "permission-value-rules-fix", &MessageArgs::new())?);
+        Ok(Some(said.join(" ")))
+    }
 }
 
 /// The installation's folders (ADR-0077): the folder of Jarvis's executable,
@@ -87,6 +148,52 @@ mod tests {
     use jarvis_plugins::StdioLauncher;
 
     use super::*;
+
+    #[test]
+    fn the_notice_names_the_tools_and_leaves_out_an_empty_list() {
+        let catalogues = crate::i18n::catalogues().unwrap();
+        let tools = |names: &[&str]| names.iter().map(|&name| name.to_owned()).collect();
+        assert_eq!(
+            texts::value_rules(&catalogues, Lang::Fr, &ValueRules::default()).unwrap(),
+            None
+        );
+        let both = ValueRules {
+            blocked: tools(&["files.delete", "mail.send"]),
+            ignored: tools(&["files.write"]),
+        };
+        assert_eq!(
+            texts::value_rules(&catalogues, Lang::Fr, &both)
+                .unwrap()
+                .as_deref(),
+            Some(
+                "Je ne lis plus les règles sur une valeur. Outils bloqués : files.delete, \
+                 mail.send. Autorisations oubliées : files.write. Règle-les dans Fonctions ; un \
+                 outil absent de cette page se corrige dans permissions.toml, Jarvis fermé."
+            )
+        );
+        assert_eq!(
+            texts::value_rules(&catalogues, Lang::En, &both)
+                .unwrap()
+                .as_deref(),
+            Some(
+                "I no longer read rules on a value. Blocked tools: files.delete, mail.send. \
+                 Forgotten permissions: files.write. Set them in Fonctions; a tool missing from \
+                 that page is corrected in permissions.toml, with Jarvis closed."
+            )
+        );
+        let blocked_only = ValueRules {
+            ignored: tools(&[]),
+            ..both
+        };
+        let said = texts::value_rules(&catalogues, Lang::En, &blocked_only)
+            .unwrap()
+            .unwrap();
+        assert!(
+            said.contains("Blocked tools: files.delete, mail.send."),
+            "{said}"
+        );
+        assert!(!said.contains("Forgotten"), "{said}");
+    }
 
     #[test]
     fn the_installation_is_the_executable_folder_and_the_plugins_manifests() {

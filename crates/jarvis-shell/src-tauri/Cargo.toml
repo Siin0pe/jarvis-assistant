@@ -49,13 +49,11 @@ tauri-plugin-single-instance = "2.5.5"
 # system's browser, never in the webview; `capabilities/default.json` lets
 # it open http(s) addresses only, with the default program.
 tauri-plugin-opener = "2.7.3"
-# The system's file picker for « Apporter mon modèle » (JAR-265): the HUD
-# never reads the file itself, it sends the chosen path to the core.
+# The system's file picker for « Apporter mon modèle » (JAR-265) and the
+# files of a request (JAR-465): the HUD never reads a file itself, it sends
+# the chosen paths to the core. Its save dialog, opened from Rust alone, says
+# where a pasted image goes (ADR-0126).
 tauri-plugin-dialog = "2.9.0"
-# Unicode canonical caseless matching for the first-launch models folder
-# comparisons (JAR-516, ADR-0129).
-caseless.workspace = true
-unicode-normalization.workspace = true
 # Jarvis's start with the computer (JAR-189, ADR-0050): the crate under
 # `tauri-plugin-autostart`, used directly because the plugin cannot keep the
 # Windows entry to the current user. 0.6.1 or later quotes the program's path.
@@ -65,6 +63,7 @@ auto-launch = "0.6.1"
 # build has an update key, which the release workflow injects (JAR-35).
 tauri-plugin-updater = "2.14.1"
 parking_lot.workspace = true
+futures.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tokio = { workspace = true, features = ["macros", "rt", "sync"] }
@@ -81,7 +80,7 @@ jarvis-protocol = { workspace = true, features = ["mock"] }
 # the word error rate as the recognizer bench counts it.
 jarvis-bench.workspace = true
 tempfile.workspace = true
-tokio = { workspace = true, features = ["full"] }
+tokio = { workspace = true, features = ["full", "test-util"] }
 # The chain's logs in the recette, filtered by `RUST_LOG` (JAR-139).
 tracing-subscriber = { workspace = true, features = ["env-filter"] }
 
@@ -90,7 +89,14 @@ tracing-subscriber = { workspace = true, features = ["env-filter"] }
 # features only concern Linux.
 [target.'cfg(windows)'.dependencies]
 known-folders.workspace = true
+# Windows' own counters of a graphics card (JAR-509, ADR-0125): the memory
+# and load of the card Vulkan computes on. Without `chrono`, which only its
+# dates need.
+wmi = { version = "0.18", default-features = false }
 rfd = { version = "0.18", default-features = false }
+# The user's interface language, for a start failure before `config.toml`
+# can be read (JAR-754).
+sys-locale = "0.3"
 
 [target.'cfg(any(windows, target_os = "linux"))'.dependencies]
 # The graphics card's memory and load (JAR-166): NVML is loaded from the

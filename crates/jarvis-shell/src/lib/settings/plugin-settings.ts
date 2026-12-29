@@ -4,6 +4,7 @@
 // empty, and an empty field leaves it as it is.
 
 import type { CommandError } from "../protocol/CommandError";
+import type { Lang } from "../protocol/Lang";
 import type { SettingDecl } from "../protocol/SettingDecl";
 import type { SettingValue } from "../protocol/SettingValue";
 import { texts } from "../texts";
@@ -31,6 +32,7 @@ export function valuesOf(
   decls: readonly SettingDecl[],
   draft: Draft,
   secretsSet: readonly string[],
+  language: Lang,
 ): { values: Record<string, SettingValue | null> } | { problem: string } {
   const values: Record<string, SettingValue | null> = {};
   for (const decl of decls) {
@@ -42,13 +44,13 @@ export function valuesOf(
     const text = typeof field === "string" ? field.trim() : "";
     if (text === "") {
       if (decl.kind === "secret" && secretsSet.includes(decl.key)) continue;
-      if (decl.required) return { problem: texts.functions.settings.required(decl.label) };
+      if (decl.required) return { problem: texts.functions.settings.required(decl.label[language] ?? decl.label.en) };
       if (decl.kind !== "secret") values[decl.key] = null;
       continue;
     }
     if (decl.kind === "number") {
       const number = Number(text.replace(",", "."));
-      if (!Number.isFinite(number)) return { problem: texts.functions.settings.notNumber(decl.label) };
+      if (!Number.isFinite(number)) return { problem: texts.functions.settings.notNumber(decl.label[language] ?? decl.label.en) };
       values[decl.key] = number;
     } else {
       values[decl.key] = text;

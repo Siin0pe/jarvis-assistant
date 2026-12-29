@@ -10,7 +10,7 @@ import PluginFrame from "./PluginFrame.svelte";
 
 const REMINDERS = {
   manifest: {
-    plugin: { id: "jarvis.reminders", name: "Rappels" },
+    plugin: { id: "jarvis.reminders", name: { en: "Rappels" } },
     engine: { tools: [] },
     front: { widgets: [], popups: [], window: { page: "window/index.html" } },
   },

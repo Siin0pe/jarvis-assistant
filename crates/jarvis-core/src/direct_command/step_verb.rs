@@ -1,133 +1,57 @@
 //! The verbs of the steps a card asks about, as the user says them back
 //! with their « oui »: « oui, supprime-le », « euh, oui, annule ». The
-//! card compares the verb with its own steps (ADR-0130).
+//! card compares the verb with its own steps (ADR-0157). The forms and
+//! phrases of each language live in its module (`fr.rs`, `en.rs`).
 
 use std::sync::LazyLock;
 
-/// What a step does, by the verb its card's question starts with.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum StepVerb {
-    /// « supprime », « efface ».
-    Delete,
-    /// « annule ». Said without a « oui », it may as well refuse the card:
-    /// it confirms only beside one, in all its forms.
-    Cancel,
-    /// « retire », « enlève ».
-    Remove,
-    /// « modifie ».
-    Edit,
-    /// « remplace ».
-    Replace,
-    /// « écris ».
-    Write,
-    /// « envoie ».
-    Send,
-    /// « change ».
-    Change,
-    /// « active ».
-    Enable,
-    /// « ajoute ».
-    Add,
-    /// « crée ».
-    Create,
-    /// « déplace ».
-    Move,
-    /// « renomme ».
-    Rename,
-}
-
-/// A verb's forms, folded as `words` folds a transcript.
-struct Forms {
-    /// Said to Jarvis: « annule », « cancel ».
-    imperatives: &'static [&'static str],
-    /// In French, a question's first word; in English, the imperative is.
-    infinitives: &'static [&'static str],
-}
+use super::step::Phrases;
+pub use super::step::StepVerb;
+use super::{en, fr};
 
 impl StepVerb {
-    const ALL: [Self; 13] = [
-        Self::Delete,
-        Self::Cancel,
-        Self::Remove,
-        Self::Edit,
-        Self::Replace,
-        Self::Write,
-        Self::Send,
-        Self::Change,
-        Self::Enable,
-        Self::Add,
-        Self::Create,
-        Self::Move,
-        Self::Rename,
-    ];
-
-    const fn forms(self) -> Forms {
-        let (imperatives, infinitives): (&[&str], &[&str]) = match self {
-            Self::Delete => (&["supprime", "efface", "delete"], &["supprimer", "effacer"]),
-            Self::Cancel => (&["annule", "cancel"], &["annuler"]),
-            Self::Remove => (&["retire", "enleve", "remove"], &["retirer", "enlever"]),
-            Self::Edit => (&["modifie", "edit"], &["modifier"]),
-            Self::Replace => (&["remplace", "replace"], &["remplacer"]),
-            Self::Write => (&["ecris", "write"], &["ecrire"]),
-            Self::Send => (&["envoie", "send"], &["envoyer"]),
-            Self::Change => (&["change"], &["changer"]),
-            Self::Enable => (&["active", "enable"], &["activer"]),
-            Self::Add => (&["ajoute", "add"], &["ajouter"]),
-            Self::Create => (&["cree", "create"], &["creer"]),
-            Self::Move => (&["deplace", "move"], &["deplacer"]),
-            Self::Rename => (&["renomme", "rename"], &["renommer"]),
-        };
-        Forms {
-            imperatives,
-            infinitives,
-        }
-    }
-
     /// Whether a question that starts with `word`, folded, asks for this:
     /// « annuler » (un rappel), « cancel » (a reminder).
     pub(crate) fn starts(self, word: &str) -> bool {
-        let forms = self.forms();
-        forms.infinitives.contains(&word) || forms.imperatives.contains(&word)
+        [fr::forms(self), en::forms(self)]
+            .into_iter()
+            .any(|forms| forms.infinitives.contains(&word) || forms.imperatives.contains(&word))
     }
-}
-
-/// How a verb is said back to a card, each phrase as its folded words.
-pub(super) struct Phrases {
-    pub(super) verb: StepVerb,
-    /// Enough to confirm: « supprime-le », « tu peux l'envoyer ».
-    pub(super) alone: Vec<Vec<String>>,
-    /// Counts only beside a « oui ». The verb by itself may be what the
-    /// microphone keeps of Jarvis's own « Je vais supprimer… », and
-    /// « supprime les… » the start of « … photos seulement », cut by a
-    /// pause.
-    pub(super) beside: Vec<Vec<String>>,
 }
 
 /// The phrases of every verb, put together once.
 pub(super) static PHRASES: LazyLock<Vec<Phrases>> =
     LazyLock::new(|| StepVerb::ALL.map(phrases).into());
 
+/// `words` of every language's list, French then English.
+fn all<'a>(fr: &'a [&'a str], en: &'a [&'a str]) -> impl Iterator<Item = &'a str> {
+    fr.iter().chain(en).copied()
+}
+
+/// The words of `pattern` with `verb` in its place.
+fn filled(pattern: &str, verb: &str) -> Vec<String> {
+    pattern
+        .replace("{}", verb)
+        .split(' ')
+        .map(str::to_owned)
+        .collect()
+}
+
+/// The verbs, objects and patterns of the languages combine: a transcript may
+/// mix them (« delete ça », « supprime it »).
 fn phrases(verb: StepVerb) -> Phrases {
-    let Forms {
-        imperatives,
-        infinitives,
-    } = verb.forms();
-    let split = |phrase: String| phrase.split(' ').map(str::to_owned).collect::<Vec<_>>();
+    let (french, english) = (fr::forms(verb), en::forms(verb));
     let mut alone = Vec::new();
     let mut beside = Vec::new();
-    for imperative in imperatives {
-        beside.push(split((*imperative).to_owned()));
-        beside.push(split(format!("{imperative} ca")));
-        for object in ["la", "les", "them"] {
-            beside.push(split(format!("{imperative} {object}")));
-        }
-        for object in ["le", "it"] {
-            alone.push(split(format!("{imperative} {object}")));
+    for imperative in all(french.imperatives, english.imperatives) {
+        beside.push(filled("{}", imperative));
+        for object in all(fr::OBJECTS, en::OBJECTS) {
+            beside.push(filled(&format!("{{}} {object}"), imperative));
         }
     }
-    for infinitive in infinitives {
-        for object in ["", "l'", "le ", "la ", "les "] {
-            alone.push(split(format!("tu peux {object}{infinitive}")));
+    for infinitive in all(french.infinitives, english.infinitives) {
+        for pattern in all(fr::ALONE, en::ALONE) {
+            alone.push(filled(pattern, infinitive));
         }
     }
     if verb == StepVerb::Cancel {
@@ -145,24 +69,8 @@ fn phrases(verb: StepVerb) -> Phrases {
 pub(super) fn negated() -> impl Iterator<Item = Vec<String>> {
     StepVerb::ALL
         .into_iter()
-        .flat_map(|verb| verb.forms().imperatives)
-        .flat_map(|verb| {
-            [
-                format!("{verb} pas"),
-                format!("{verb} pas ca"),
-                format!("ne {verb} pas"),
-                format!("ne {verb} pas ca"),
-                format!("n'{verb} pas"),
-                format!("ne le {verb} pas"),
-                format!("ne la {verb} pas"),
-                format!("ne les {verb} pas"),
-                format!("ne l'{verb} pas"),
-                format!("don't {verb}"),
-                format!("don't {verb} it"),
-                format!("don't {verb} them"),
-            ]
-        })
-        .map(|phrase| phrase.split(' ').map(str::to_owned).collect())
+        .flat_map(|verb| all(fr::forms(verb).imperatives, en::forms(verb).imperatives))
+        .flat_map(|verb| all(fr::NEGATED, en::NEGATED).map(move |pattern| filled(pattern, verb)))
 }
 
 /// Every way to say `verb` and nothing else: « annule », « annule-le ».

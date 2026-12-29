@@ -35,10 +35,7 @@ impl SystemLoginItem {
         let program = if let Some(appimage) = appimage {
             PathBuf::from(appimage)
         } else {
-            let running = std::env::current_exe().context("cannot locate the Jarvis executable")?;
-            // The start entry runs the default build, which picks the
-            // `x86-64-v3` one again at each start.
-            crate::launch::entry_program(&running)
+            std::env::current_exe().context("cannot locate the Jarvis executable")?
         };
         let program = program
             .to_str()

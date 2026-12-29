@@ -7,7 +7,7 @@
 ## Context
 
 A revision sheet and a set of exercises are documents the user prints or keeps: titles, a box of
-what to remember, coloured code, definitions, pitfalls, a summary. A small local model writes
+what to remember, code examples, definitions, pitfalls, a summary. A small local model writes
 content well enough, but not a layout: given free text and a file type to choose, it leaves the
 type out or writes a page of Markdown. The plugin needs a layout that does not depend on the
 model, and a PDF by default, since that is what a student opens and prints.
@@ -36,9 +36,10 @@ a format that fails on a Linux machine without one.
    course uses it (`→` as `->`, `≤` as `<=`) and shown as `?` otherwise.
 4. **A written document opens with the system's program** (the `open` crate, from
    `jarvis_study::opening` only), unless the model passes `open: false`.
-5. **The exercises' correction is a second file of the same format**, `<name>-corrige.<extension>`,
+5. **The exercises' correction is a second file of the same format**, `<name><suffix>.<extension>` (the suffix is the document language's: `-corrige`, `-answers`),
    its path derived from the exercises', so the tool declares one path and the gate checks the
-   folder of both files.
+   folder of both files. The card names the exercises only, so the correction replaces no file:
+   when its path is taken, the call is refused and writes nothing.
 
 ## Consequences
 
@@ -46,5 +47,4 @@ a format that fails on a Linux machine without one.
 - A course in a script outside Latin-1 (Greek letters in a formula, Chinese) loses those
   characters in the PDF; the HTML, Word and Markdown files keep them. Embedding a font with a wider
   coverage is the way out if a user needs it.
-- Code colouring is a small scanner per family of languages (C-like, scripts, SQL), not a parser:
-  a token it misreads only takes the wrong colour.
+- Code is shown in a single colour, in every format.

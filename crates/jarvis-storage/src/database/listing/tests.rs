@@ -1,15 +1,13 @@
 use super::*;
-use crate::database::fixtures::session;
+use crate::database::fixtures::{save, session};
 use jarvis_protocol::{HISTORY_PREVIEW_CHARS, PageSize};
 
 #[test]
 fn list_pages_and_filters() {
     let mut db = Database::open_in_memory().unwrap();
-    db.save_session(&session("old", &["rappel 50% fait"], 1_000))
-        .unwrap();
-    db.save_session(&session("mid", &["météo"], 2_000)).unwrap();
-    db.save_session(&session("new", &["mail à Paul"], 3_000))
-        .unwrap();
+    save(&mut db, &session("old", &["rappel 50% fait"], 1_000)).unwrap();
+    save(&mut db, &session("mid", &["météo"], 2_000)).unwrap();
+    save(&mut db, &session("new", &["mail à Paul"], 3_000)).unwrap();
 
     let HistoryPage {
         sessions: page,
@@ -69,10 +67,9 @@ fn sessions_of_the_same_instant_across_a_page_boundary_are_all_listed() {
     // the last of page 1) would be skipped.
     let mut db = Database::open_in_memory().unwrap();
     for id in ["a", "b", "c"] {
-        db.save_session(&session(id, &["même instant"], 2_000))
-            .unwrap();
+        save(&mut db, &session(id, &["même instant"], 2_000)).unwrap();
     }
-    db.save_session(&session("old", &["avant"], 1_000)).unwrap();
+    save(&mut db, &session("old", &["avant"], 1_000)).unwrap();
 
     let mut listed = Vec::new();
     let mut after = None;
@@ -99,10 +96,8 @@ fn sessions_of_the_same_instant_across_a_page_boundary_are_all_listed() {
 #[test]
 fn search_ignores_the_case_of_letters_beyond_ascii() {
     let mut db = Database::open_in_memory().unwrap();
-    db.save_session(&session("weather", &["météo à Lyon"], 1_000))
-        .unwrap();
-    db.save_session(&session("letter", &["Écrire une lettre"], 2_000))
-        .unwrap();
+    save(&mut db, &session("weather", &["météo à Lyon"], 1_000)).unwrap();
+    save(&mut db, &session("letter", &["Écrire une lettre"], 2_000)).unwrap();
     let search = |query| {
         db.list_sessions(&HistoryQuery {
             query: Some(query),
@@ -125,8 +120,11 @@ fn search_covers_only_the_first_request() {
     // The documented contract of `history.list` (ADR-0012): the preview
     // of the first request is searched, not later requests nor answers.
     let mut db = Database::open_in_memory().unwrap();
-    db.save_session(&session("s1", &["météo à Lyon", "et Paris ?"], 1_000))
-        .unwrap();
+    save(
+        &mut db,
+        &session("s1", &["météo à Lyon", "et Paris ?"], 1_000),
+    )
+    .unwrap();
     let search = |q| {
         db.list_sessions(&HistoryQuery {
             query: Some(q),
@@ -145,7 +143,7 @@ fn search_covers_only_the_first_request() {
 fn preview_is_cut_at_120_characters() {
     let mut db = Database::open_in_memory().unwrap();
     let long = "é".repeat(200);
-    db.save_session(&session("s1", &[&long], 1_000)).unwrap();
+    save(&mut db, &session("s1", &[&long], 1_000)).unwrap();
     let HistoryPage { sessions: page, .. } = db.list_sessions(&HistoryQuery::default()).unwrap();
     assert_eq!(page[0].preview.chars().count(), HISTORY_PREVIEW_CHARS);
 }
@@ -153,8 +151,8 @@ fn preview_is_cut_at_120_characters() {
 #[test]
 fn an_underscore_in_the_query_is_literal() {
     let mut db = Database::open_in_memory().unwrap();
-    db.save_session(&session("under", &["a_b"], 1_000)).unwrap();
-    db.save_session(&session("any", &["axb"], 2_000)).unwrap();
+    save(&mut db, &session("under", &["a_b"], 1_000)).unwrap();
+    save(&mut db, &session("any", &["axb"], 2_000)).unwrap();
 
     let HistoryPage { sessions: page, .. } = db
         .list_sessions(&HistoryQuery {
@@ -171,10 +169,8 @@ fn an_underscore_in_the_query_is_literal() {
 #[test]
 fn a_backslash_in_the_query_is_literal() {
     let mut db = Database::open_in_memory().unwrap();
-    db.save_session(&session("path", &["C:\\temp"], 1_000))
-        .unwrap();
-    db.save_session(&session("plain", &["C:temp"], 2_000))
-        .unwrap();
+    save(&mut db, &session("path", &["C:\\temp"], 1_000)).unwrap();
+    save(&mut db, &session("plain", &["C:temp"], 2_000)).unwrap();
 
     let HistoryPage { sessions: page, .. } = db
         .list_sessions(&HistoryQuery {
@@ -192,7 +188,7 @@ fn a_backslash_in_the_query_is_literal() {
 fn a_listed_session_with_a_negative_time_is_an_error() {
     let mut db = Database::open_in_memory().unwrap();
     let saved = session("s1", &["a"], 1_000);
-    db.save_session(&saved).unwrap();
+    save(&mut db, &saved).unwrap();
     db.conn
         .execute("UPDATE sessions SET updated_at_ms = -1", [])
         .unwrap();

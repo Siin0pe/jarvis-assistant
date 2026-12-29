@@ -1,5 +1,5 @@
 // Fails when a Rust source file or a HUD source file (`.ts` / `.svelte`,
-// excluding generated protocol bindings and test files) passes 500 lines
+// excluding generated protocol bindings and test files) passes 800 lines
 // (docs/rules/code.md, « Module layout »: split it as soon as it gets there),
 // and when an exception of `ALLOWED` no longer applies (the file is shorter,
 // or gone): an exception that no longer applies is removed, as `#[expect]`
@@ -10,8 +10,8 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-/** The most lines a Rust file may have. */
-export const MAX_LINES = 500;
+/** The most lines a source file may have (ADR-0150). */
+export const MAX_LINES = 800;
 
 /**
  * Files allowed past `MAX_LINES`, each with its reason (AGENTS.md, « Checks

@@ -2,13 +2,6 @@
 //! that stand in for the file system, the settings, and the agent loop with
 //! the gate and fake tools.
 
-#![allow(
-    dead_code,
-    clippy::unwrap_used,
-    clippy::expect_used,
-    reason = "test support code, each test file using part of it"
-)]
-
 use std::io;
 use std::sync::Arc;
 
@@ -18,13 +11,13 @@ use std::time::Duration;
 use jarvis_core::{AgentLoop, EventBus, OwnFolders, PathResolver, PermissionGate};
 use jarvis_protocol::mock::MockChatModel;
 use jarvis_protocol::{
-    Command, CommandOutcome, Decision, Engine, Event, EventEnvelope, Lang, Localized,
-    PermissionReason, PermissionRule, PermissionSettings, PermissionStore, PluginEngineSpec,
-    PluginId, StoreError, ToolAccess, ToolLabel, ToolPlan, ToolPolicy, UserDecision,
+    Command, CommandOutcome, Decision, Engine, Event, EventEnvelope, Localized, PermissionReason,
+    PermissionRule, PermissionSettings, PermissionStore, PluginEngineSpec, PluginId, StoreError,
+    ToolAccess, ToolLabel, ToolPlan, ToolPolicy, UserDecision,
 };
 use tokio::sync::broadcast::Receiver;
 
-use crate::fakes::{self, FakeTools, returns};
+use crate::support::fakes::{self, FakeTools, returns};
 
 /// The Jarvis data folder of the tests.
 pub(crate) const DATA: &str = "/data/jarvis";
@@ -90,8 +83,6 @@ pub(crate) fn with_rules(rules: Vec<PermissionRule>) -> PermissionSettings {
 pub(crate) fn whole(tool: &str, effect: Decision) -> PermissionRule {
     PermissionRule {
         tool: tool.to_owned(),
-        argument: None,
-        pattern: None,
         effect,
     }
 }
@@ -124,17 +115,17 @@ pub(crate) fn policies() -> Vec<ToolPolicy> {
             confirm: Some(PermissionReason::DeleteFile),
             confirm_when: None,
             access: ToolAccess::Changes,
-            summary: Some(Localized {
-                en: "Delete {/path}".to_owned(),
-                fr: "Supprimer {/path}".to_owned(),
-            }),
+            summary: Some(Localized::en_fr("Delete {/path}", "Supprimer {/path}")),
             paths: vec!["/path".to_owned()],
             ids: Vec::new(),
             always_allow_by: None,
             content_by: None,
             untrusted_output: false,
             live_data: false,
+            opens: Vec::new(),
             slow: None,
+            receipt: None,
+            suggestion: None,
             label: None,
         },
         ToolPolicy {
@@ -142,10 +133,7 @@ pub(crate) fn policies() -> Vec<ToolPolicy> {
             confirm: None,
             confirm_when: None,
             access: ToolAccess::Reads,
-            summary: Some(Localized {
-                en: "Read {/path}".to_owned(),
-                fr: "Lire {/path}".to_owned(),
-            }),
+            summary: Some(Localized::en_fr("Read {/path}", "Lire {/path}")),
             paths: vec!["/path".to_owned()],
             ids: Vec::new(),
             always_allow_by: None,
@@ -153,11 +141,11 @@ pub(crate) fn policies() -> Vec<ToolPolicy> {
             // A file holds text the user may not have written.
             untrusted_output: true,
             live_data: false,
+            opens: Vec::new(),
             slow: None,
-            label: Some(ToolLabel {
-                en: "Read a file".to_owned(),
-                fr: "Lire un fichier".to_owned(),
-            }),
+            receipt: None,
+            suggestion: None,
+            label: Some(ToolLabel::en_fr("Read a file", "Lire un fichier")),
         },
     ]
 }
@@ -203,7 +191,6 @@ pub(crate) async fn setup_resolving(
             installation: &[INSTALLATION],
         },
         settings,
-        Lang::Fr,
     )
     .unwrap();
     let model = fakes::model(answers);

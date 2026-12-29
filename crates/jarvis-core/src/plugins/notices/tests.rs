@@ -1,6 +1,9 @@
 use std::sync::Arc;
 
-use jarvis_protocol::{Localized, NoticeLevel, PluginNoticeAction, PluginNoticeClear};
+use jarvis_protocol::{
+    CoreSettings, Lang, Localized, NoticeLevel, PluginNoticeAction, PluginNoticeClear,
+    PluginUpcoming, Theme, Timestamp, UpcomingItem,
+};
 use serde_json::json;
 use tokio::sync::broadcast::error::TryRecvError;
 
@@ -8,10 +11,7 @@ use super::*;
 
 /// `en` and `fr`, as a plugin sends a text.
 fn both(en: &str, fr: &str) -> Localized {
-    Localized {
-        en: en.to_owned(),
-        fr: fr.to_owned(),
-    }
+    Localized::en_fr(en, fr)
 }
 
 fn notice(text: &str, tag: Option<&str>) -> PluginNoticeMessage {
@@ -33,7 +33,7 @@ fn relay_with_voice(bus: &EventBus, voice_output: bool) -> NoticeRelay {
         bus.clone(),
         HashSet::from([PluginId::new("jarvis.mail")]),
         Arc::new(move || voice_output),
-        Lang::Fr,
+        Upcoming::new(bus.clone()),
     )
 }
 
@@ -93,13 +93,13 @@ fn shows_a_notice_and_its_buttons_in_the_settings_language() {
         (Lang::En, "New mail", "Read"),
         (Lang::Fr, "Nouveau mail", "Lire"),
     ] {
-        let bus = EventBus::new();
+        let bus = EventBus::with_theme_and_language(Theme::default(), lang);
         let mut events = bus.subscribe();
         let relay = NoticeRelay::new(
-            bus,
+            bus.clone(),
             HashSet::from([PluginId::new("jarvis.mail")]),
             Arc::new(|| true),
-            lang,
+            Upcoming::new(bus),
         );
         let mail = PluginNoticeMessage::Show(PluginNotice {
             level: NoticeLevel::Info,
@@ -116,6 +116,39 @@ fn shows_a_notice_and_its_buttons_in_the_settings_language() {
         assert_eq!(notice.actions[0].label, label, "{lang:?}");
         assert_eq!(notice.actions[0].tool, "mail.read");
     }
+}
+
+#[test]
+fn a_relayed_notice_follows_a_language_change_on_the_bus() {
+    let bus = EventBus::new();
+    let mut events = bus.subscribe();
+    let relay = relay(&bus);
+    bus.publish(
+        None,
+        Event::SettingsChanged {
+            settings: CoreSettings {
+                language: Lang::En,
+                ..CoreSettings::default()
+            },
+        },
+    );
+    assert!(matches!(
+        events.try_recv().unwrap().event,
+        Event::SettingsChanged { .. }
+    ));
+    let mail = PluginNoticeMessage::Show(PluginNotice {
+        level: NoticeLevel::Info,
+        text: both("New mail", "Nouveau mail"),
+        spoken: false,
+        actions: vec![button()],
+        tag: None,
+    });
+    relay.apply(PluginId::new("jarvis.mail"), mail);
+    let Event::Notice { notice } = next(&mut events) else {
+        panic!("no notice");
+    };
+    assert_eq!(notice.text, "New mail");
+    assert_eq!(notice.actions[0].label, "Read");
 }
 
 #[test]
@@ -212,4 +245,34 @@ async fn the_relay_ends_when_no_plugin_can_send_any_more() {
     let task = tokio::spawn(relay(&bus).run(received));
     drop(send);
     task.await.unwrap();
+}
+
+#[test]
+fn what_comes_next_needs_the_notify_right() {
+    let bus = EventBus::new();
+    let mut events = bus.subscribe();
+    let upcoming = Upcoming::new(bus.clone());
+    let (mail, files) = (PluginId::new("jarvis.mail"), PluginId::new("jarvis.files"));
+    upcoming.open(&mail);
+    upcoming.open(&files);
+    let relay = NoticeRelay::new(
+        bus,
+        HashSet::from([mail.clone()]),
+        Arc::new(|| true),
+        upcoming,
+    );
+    let pushed = |title: &str| {
+        PluginNoticeMessage::Upcoming(PluginUpcoming {
+            next: Some(UpcomingItem {
+                at_ms: Timestamp::new(10),
+                title: title.to_owned(),
+            }),
+        })
+    };
+    relay.apply(files, pushed("from files"));
+    relay.apply(mail, pushed("from mail"));
+    assert!(matches!(
+        next(&mut events),
+        Event::UpcomingChanged { next: Some(item) } if item.title == "from mail"
+    ));
 }

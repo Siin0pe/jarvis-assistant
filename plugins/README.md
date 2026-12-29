@@ -1,14 +1,24 @@
 # Plugins
 
-Built-in Jarvis plugins: `jarvis.files`, `jarvis.websearch`, `jarvis.reminders`, `jarvis.office`, `jarvis.study`, `jarvis.writing`, `jarvis.screen`, and `echo`, the test plugin.
+Built-in Jarvis plugins: `jarvis.files`, `jarvis.mail`, `jarvis.websearch`, `jarvis.reminders`, `jarvis.office`, `jarvis.study`, `jarvis.writing`, `jarvis.screen`, `jarvis.music`, `jarvis.system`, `jarvis.mail_templates`, `jarvis.notes`, and `echo`, the test plugin.
 They are loaded by the core's `PluginHost`. Each plugin lives in its own folder.
 
 - `echo/`: the test plugin, never shipped.
+- `system/`: `jarvis.system` tells the time, works out calculations, reads the
+  disks and the machine, reads and sets the volume, opens applications and
+  folders, and lists, minimizes, places and closes windows (the windows are
+  Windows only); on by default.
 - `screen/`: `jarvis.screen` looks at a zone of the screen and gives the image
   to the model's vision projector, through Windows Graphics Capture. Windows
   only.
 - `files/`: `jarvis.files` lists, searches, reads, writes, renames, moves and
-  deletes files ([ADR-0063](../docs/decisions/ADR-0063-files-plugin.md)).
+  deletes files ([ADR-0063](../docs/decisions/ADR-0063-files-plugin.md)), and
+  shows the model an image
+  ([ADR-0126](../docs/decisions/ADR-0126-attached-files.md)). A tool that
+  reads one file lists in `opens` the kinds the core opens with it when the
+  user attaches one: no kind may have two. It gives the whole text: the core
+  reads a long one in parts
+  ([ADR-0179](../docs/decisions/ADR-0179-long-file-read-in-parts.md)).
 - `websearch/`: `jarvis.websearch` searches the web with `DuckDuckGo`'s HTML
   page, Wikipedia as its fallback, with no API key, and reads one public page as its article text and a
   source link; on by default, read-only, its output untrusted
@@ -40,10 +50,20 @@ They are loaded by the core's `PluginHost`. Each plugin lives in its own folder.
   selection through UI Automation and falls back on the clipboard, which it
   saves and puts back afterwards; Linux and macOS answer « unavailable on
   this system ».
+- `music/`: `jarvis.music` plays, pauses and skips in the player already open
+  (Spotify, a browser…) and says what is playing, through the system's media
+  controls, with no account
+  ([ADR-0158](../docs/decisions/ADR-0158-music-through-the-systems-media-controls.md)).
+- `mail/`: `jarvis.mail` reads an IMAP mailbox over implicit TLS, without
+  changing it, gathers a mail's conversation, and sends a mail over SMTP, each
+  one asked on a card that shows it whole. The account is its settings, the
+  password in the system credential store; it keeps no file
+  ([ADR-0162](../docs/decisions/ADR-0162-mail-plugin-for-other-providers.md)).
 - `mail-templates/`: `jarvis.mail_templates` keeps the user's mail templates,
   with fields written in braces (`{prénom}`), and fills one, naming the fields
   still without a value. It sends nothing: the model sends the filled mail with
-  the send tool of the user's mail connection (Gmail, Outlook)
+  the send tool of the user's mail (`mail.send`, or a Gmail or Outlook
+  connection's)
   ([ADR-0098](../docs/decisions/ADR-0098-mail-templates-plugin.md)).
 - `notes/`: `jarvis.notes` keeps the user's notes on the computer, lists and
   searches them, and reads, changes and removes them; its window does the same

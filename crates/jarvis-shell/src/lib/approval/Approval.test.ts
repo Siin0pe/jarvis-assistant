@@ -2,8 +2,8 @@
 // The approval card in place: it opens on `permission.request`, closes on
 // `permission.decision` only, offers the answers the core takes, and sends
 // `permission.decide`.
-import { flushSync } from "svelte";
-import { describe, expect, it, vi } from "vitest";
+import { flushSync, mount, unmount } from "svelte";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Send } from "../bridge/send";
 import { loadFixture } from "../demo/fixtures";
 import type { Command } from "../protocol/Command";
@@ -11,8 +11,14 @@ import type { EventEnvelope } from "../protocol/EventEnvelope";
 import { HudStore } from "../stores/hud.svelte";
 import { settings } from "../stores/test/settings";
 import { texts } from "../texts";
-import { find, render } from "../ui/test/mount";
+import { find, render, text } from "../ui/test/mount";
+import { AT_REST } from "../popups/motion";
+import PopupFrame from "../popups/PopupFrame.svelte";
+import frameSource from "../popups/PopupFrame.svelte?raw";
+import fullscreenSource from "../screens/Fullscreen.svelte?raw";
+import waitingSource from "../screens/Waiting.svelte?raw";
 import Approval from "./Approval.svelte";
+import { ENTER_MS, LEAVE_MS, progress } from "./card";
 
 /** A store fed by `fixture` up to `atMs` after its first event, on a clock stopped there. */
 async function replayed(fixture: string, atMs: number) {
@@ -34,6 +40,8 @@ function sender(): { send: Send; sent: Command[] } {
   const sent: Command[] = [];
   return { sent, send: vi.fn(async (command: Command) => (sent.push(command), { status: "accepted" as const })) };
 }
+
+afterEach(() => vi.restoreAllMocks());
 
 const buttons = (root: HTMLElement) => [...root.querySelectorAll("button")].map((b) => b.textContent?.trim());
 
@@ -102,6 +110,148 @@ describe("the approval card", () => {
     expect(root.querySelector("[role=dialog]")).toBeNull();
   });
 
+  it("offers to link an account with « Lier ma boîte » and « Pas maintenant »", async () => {
+    const gives = "Je pourrai lire tes mails et écrire des brouillons.";
+    const { store } = await replayed("permission_command", 3_000);
+    const request = store.state.turn!.permission!;
+    const [planned] = request.plan.calls;
+    const call = { ...planned.call, pluginId: "jarvis.core", tool: "connections.link", arguments: { account: "gmail" } };
+    call.summary = "Lier ta boîte Gmail";
+    const plan = { ...request.plan, id: "plan-link", calls: [{ ...planned, call, value: gives, folder: null }] };
+    const card = { plan, always: "never" as const, spokenYes: true };
+    store.receive({ seq: 9_000, tsMs: 9_000, turnId: "turn-link", event: { type: "turn.started", input: { source: "text", text: "Lis mes mails" } } });
+    store.receive({ seq: 9_001, tsMs: 9_001, turnId: "turn-link", event: { type: "permission.request", request: card } });
+    const { send, sent } = sender();
+    const root = render(Approval, { store, send });
+    expect(find(root, "h2").textContent).toBe("Lier ta boîte Gmail ?");
+    expect(find(root, ".gives").textContent).toBe(gives);
+    expect(root.querySelector("code")).toBeNull();
+    expect(buttons(root)).toEqual(["Lier ma boîte", "Pas maintenant"]);
+    find(root, "button").click();
+    await vi.waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]).toMatchObject({ planId: "plan-link", decision: "allow_once" });
+  });
+
+  /** A card asking to add a server a search of the turn found. */
+  function connectionProposal(official: boolean) {
+    return {
+      service: "Notion",
+      server: {
+        url: "https://mcp.notion.com/mcp",
+        publisher: official ? "notion.com" : "carnet.example",
+        origin: "registry" as const,
+        official,
+      },
+    };
+  }
+
+  it("shows the server a search found and adds it only on a click", async () => {
+    const connection = connectionProposal(true);
+    const { store } = await replayed("permission_command", 3_000);
+    const request = store.state.turn!.permission!;
+    const [planned] = request.plan.calls;
+    const call = {
+      ...planned.call,
+      pluginId: "jarvis.core",
+      tool: "connections.add",
+      arguments: { url: connection.server.url },
+    };
+    call.summary = "Ajouter la connexion Notion";
+    const plan = {
+      ...request.plan,
+      id: "plan-find",
+      calls: [
+        {
+          ...planned,
+          call,
+          summary: "Ajouter la connexion Notion",
+          reason: "sensitive_setting" as const,
+          value: connection.server.url,
+          folder: null,
+          always: "never" as const,
+          connection,
+        },
+      ],
+    };
+    const card = { plan, always: "never" as const, spokenYes: false };
+    store.receive({
+      seq: 9_000,
+      tsMs: 9_000,
+      turnId: "turn-find",
+      event: { type: "turn.started", input: { source: "text", text: "Connecte-toi à Notion" } },
+    });
+    store.receive({
+      seq: 9_001,
+      tsMs: 9_001,
+      turnId: "turn-find",
+      event: { type: "permission.request", request: card },
+    });
+    const { send, sent } = sender();
+    const root = render(Approval, { store, send });
+    expect(find(root, "h2").textContent).toBe("Notion");
+    expect(root.textContent).toContain("https://mcp.notion.com/mcp");
+    expect(root.textContent).toContain(texts.connections.dialog.official);
+    expect(root.textContent).toContain(texts.connections.dialog.origins.registry);
+    expect(root.textContent).toContain(texts.connections.dialog.yourAccount("Notion"));
+    expect(find(root, ".gives").textContent).toBe(texts.connections.dialog.opensText);
+    expect(buttons(root)).toEqual([texts.approval.addConnection, texts.approval.no]);
+    const dialog = find(root, "[role=dialog]");
+    dialog.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    expect(sent).toEqual([]);
+    find(root, "button").click();
+    await vi.waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]).toMatchObject({ planId: "plan-find", decision: "allow_once" });
+  });
+
+  it("warns of an unofficial server and offers « Ajouter quand même »", async () => {
+    const connection = connectionProposal(false);
+    const { store } = await replayed("permission_command", 3_000);
+    const request = store.state.turn!.permission!;
+    const [planned] = request.plan.calls;
+    const call = {
+      ...planned.call,
+      pluginId: "jarvis.core",
+      tool: "connections.add",
+      arguments: { url: connection.server.url },
+    };
+    call.summary = "Ajouter la connexion Notion";
+    const plan = {
+      ...request.plan,
+      id: "plan-unofficial",
+      calls: [
+        {
+          ...planned,
+          call,
+          summary: "Ajouter la connexion Notion",
+          reason: "sensitive_setting" as const,
+          value: connection.server.url,
+          folder: null,
+          always: "never" as const,
+          connection,
+        },
+      ],
+    };
+    const card = { plan, always: "never" as const, spokenYes: false };
+    store.receive({
+      seq: 9_100,
+      tsMs: 9_100,
+      turnId: "turn-unofficial",
+      event: { type: "turn.started", input: { source: "text", text: "Connecte-toi à Notion" } },
+    });
+    store.receive({
+      seq: 9_101,
+      tsMs: 9_101,
+      turnId: "turn-unofficial",
+      event: { type: "permission.request", request: card },
+    });
+    const root = render(Approval, { store, send: sender().send });
+    expect(root.textContent).toContain(texts.connections.dialog.unofficial);
+    expect(find(root, ".connection-warning").textContent).toContain(texts.connections.dialog.beforeContinuing);
+    expect(find(root, ".connection-warning").textContent).toContain(texts.connections.dialog.unofficialAdvice);
+    expect(root.textContent).toContain(texts.connections.dialog.unknownSignIn);
+    expect(buttons(root)).toEqual([texts.approval.addConnectionAnyway, texts.approval.no]);
+  });
+
   it("offers « always » for the whole tool, never after text from outside", async () => {
     const always = ["Lancer", "Non", "Toujours pour cet outil"];
     const command = await replayed("permission_command", 3_000);
@@ -146,6 +296,130 @@ describe("the approval card", () => {
     expect(sent).toHaveLength(1);
   });
 
+  const web = () =>
+    render(PopupFrame, { placement: "center", title: "Web", motion: AT_REST, onclose: () => {}, children: text("x") });
+
+  /** Records how each dialog is opened, and where the focus was asked for, in order. */
+  function openings(): string[] {
+    const log: string[] = [];
+    const { show, showModal } = HTMLDialogElement.prototype;
+    const { focus } = HTMLElement.prototype;
+    vi.spyOn(HTMLDialogElement.prototype, "showModal").mockImplementation(function (this: HTMLDialogElement) {
+      log.push("modal");
+      showModal.call(this);
+    });
+    vi.spyOn(HTMLDialogElement.prototype, "show").mockImplementation(function (this: HTMLDialogElement) {
+      log.push("beside");
+      show.call(this);
+    });
+    vi.spyOn(HTMLElement.prototype, "focus").mockImplementation(function (this: HTMLElement, options) {
+      if (this.classList.contains("card")) log.push("card");
+      focus.call(this, options);
+    });
+    return log;
+  }
+
+  it("makes an open centred popup non-modal before it takes the focus, then modal again", async () => {
+    const log = openings();
+    const { store, advance } = await replayed("permission_command", 1_000);
+    const popup = web();
+    const root = render(Approval, { store, send: sender().send });
+    advance(3_000);
+    // A modal dialog leaves the card inert: it must be gone first.
+    expect(log).toEqual(["modal", "beside", "card"]);
+    expect(document.activeElement).toBe(find(root, "[role=dialog]"));
+    expect(find<HTMLDialogElement>(popup, "dialog").open).toBe(true);
+    advance(6_000);
+    expect(log).toEqual(["modal", "beside", "card", "modal"]);
+    expect(document.activeElement).toBe(find(popup, "h2"));
+  });
+
+  it("keeps the focus when a popup opens while it waits, which is not modal", async () => {
+    const log = openings();
+    const { store, advance } = await replayed("permission_command", 1_000);
+    const root = render(Approval, { store, send: sender().send });
+    advance(3_000);
+    web();
+    // `show` moves the focus in a browser: the card asks for it again.
+    expect(log).toEqual(["card", "beside", "card"]);
+    expect(document.activeElement).toBe(find(root, "[role=dialog]"));
+  });
+
+  function button(parent: Element = document.body): HTMLButtonElement {
+    const element = document.createElement("button");
+    parent.append(element);
+    element.focus();
+    return element;
+  }
+
+  it("gives a popup opened from the page the focus while it waits", async () => {
+    const { store, advance } = await replayed("permission_command", 1_000);
+    render(Approval, { store, send: sender().send });
+    advance(3_000);
+    button();
+    const popup = web();
+    expect(document.activeElement).toBe(find(popup, "h2"));
+  });
+
+  it("keeps the user's place inside the popup once it leaves", async () => {
+    const { store, advance } = await replayed("permission_command", 1_000);
+    const popup = web();
+    const source = button(find(popup, "dialog"));
+    render(Approval, { store, send: sender().send });
+    advance(3_000);
+    advance(6_000);
+    expect(document.activeElement).toBe(source);
+  });
+
+  it("closes a popup opened while it waited back to where the card sent the focus", async () => {
+    const { store, advance } = await replayed("permission_command", 1_000);
+    const elsewhere = button();
+    render(Approval, { store, send: sender().send });
+    advance(3_000);
+    const target = document.createElement("div");
+    document.body.append(target);
+    const popup = mount(PopupFrame, {
+      target,
+      props: { placement: "center", title: "Web", motion: AT_REST, onclose: () => {}, children: text("x") },
+    });
+    flushSync();
+    advance(6_000);
+    void unmount(popup);
+    flushSync();
+    expect(document.activeElement).toBe(elsewhere);
+  });
+
+  it("keeps a popup's way back when the user moved the focus while it waited", async () => {
+    const { store, advance } = await replayed("permission_command", 1_000);
+    const opener = button();
+    const target = document.createElement("div");
+    document.body.append(target);
+    const popup = mount(PopupFrame, {
+      target,
+      props: { placement: "center", title: "Web", motion: AT_REST, onclose: () => {}, children: text("x") },
+    });
+    flushSync();
+    render(Approval, { store, send: sender().send });
+    advance(3_000);
+    const passing = button();
+    advance(6_000);
+    passing.remove();
+    void unmount(popup);
+    flushSync();
+    expect(document.activeElement).toBe(opener);
+  });
+
+  it("is drawn over a popup that stood aside, on every screen", () => {
+    // happy-dom paints nothing: the layers are read in the styles.
+    const layer = (source: string, selector: string) =>
+      Number(source.split(`\n  ${selector} {`)[1]?.split("}")[0].match(/z-index: (\d+);/)?.[1]);
+    const popup = layer(frameSource, ".center");
+    expect(layer(fullscreenSource, ".approval")).toBeGreaterThan(popup);
+    // Same layer, later in the page: the notices are drawn over the card.
+    expect(layer(fullscreenSource, ":global(body:not(:has(dialog.center))) .approval:not(:empty) ~ .notices")).toBe(layer(fullscreenSource, ".approval"));
+    expect(layer(waitingSource, ".bottom:has(.approval:not(:empty))")).toBeGreaterThan(popup);
+  });
+
   it("gives the focus back where it was once the card leaves", async () => {
     const { store, advance } = await replayed("permission_command", 1_000);
     const elsewhere = document.createElement("button");
@@ -179,5 +453,207 @@ describe("the approval card", () => {
     find(root, "button").click();
     await vi.waitFor(() => expect(find(root, "[role=alert]").textContent).toBe(texts.approval.refused));
     expect(find<HTMLButtonElement>(root, "button").getAttribute("aria-disabled")).not.toBe("true");
+  });
+
+  /** A card asked at 1 000 ms and answered 100 ms later, during its entry. */
+  async function answeredWhileEntering(reducedMotion: boolean) {
+    let now = 1_000;
+    const store = new HudStore({ now: () => now });
+    store.state.settings = settings({ reducedMotion });
+    const root = render(Approval, { store, send: sender().send });
+    const plan = { id: "plan-quick", calls: [], announcement: "", untrustedSources: [] };
+    const receive = (seq: number, event: EventEnvelope["event"]) =>
+      store.receive({ seq, tsMs: now, turnId: "turn-1", event });
+    receive(1, { type: "turn.started", input: { source: "text", text: "x" } });
+    receive(2, { type: "permission.request", request: { plan, always: "never", spokenYes: true } });
+    flushSync();
+    expect(find(root, "[role=dialog]")).not.toBeNull();
+    now = 1_100;
+    receive(3, { type: "permission.decision", planId: plan.id, decision: "deny", rejected: [] });
+    flushSync();
+    const leave = () => {
+      now = 1_100 + LEAVE_MS;
+    };
+    return { root, leave };
+  }
+
+  it("leaves from the opacity it had reached when answered during its entry", async () => {
+    const { root, leave } = await answeredWhileEntering(false);
+    const opacity = Number(find(root, "[role=dialog]").style.opacity);
+    expect(opacity).toBeCloseTo(progress(1_100, 1_000, ENTER_MS), 10);
+    expect(opacity).toBeLessThan(1);
+    leave();
+    await vi.waitFor(() => expect(root.querySelector("[role=dialog]")).toBeNull());
+  });
+
+  it("is gone at once when answered during its entry with less motion", async () => {
+    const { root } = await answeredWhileEntering(true);
+    expect(root.querySelector("[role=dialog]")).toBeNull();
+  });
+
+  /** A non-risky card (Enter runs it when focused), opened on a fresh store. */
+  function openSafeCard(planId = "plan-safe") {
+    const store = new HudStore({ now: () => 0 });
+    store.state.settings = settings({ reducedMotion: true });
+    const plan = {
+      id: planId,
+      calls: [
+        {
+          call: {
+            id: "call-1",
+            pluginId: "jarvis.notes",
+            tool: "notes.add",
+            arguments: {},
+            decision: null,
+            summary: "Ajouter une note",
+          },
+          summary: "ajouter une note",
+          readOnly: false,
+          reason: null,
+          needsValidation: true,
+          value: null,
+          folder: null,
+          always: "tool" as const,
+          connection: null,
+        },
+      ],
+      announcement: "",
+      untrustedSources: [],
+    };
+    const open = () => {
+      store.receive({ seq: 1, tsMs: 0, turnId: "turn-1", event: { type: "turn.started", input: { source: "text", text: "x" } } });
+      store.receive({
+        seq: 2,
+        tsMs: 1,
+        turnId: "turn-1",
+        event: { type: "permission.request", request: { plan, always: "tool", spokenYes: true } },
+      });
+      flushSync();
+    };
+    const close = () => {
+      store.receive({
+        seq: 3,
+        tsMs: 2,
+        turnId: "turn-1",
+        event: { type: "permission.decision", planId, decision: "deny", rejected: [] },
+      });
+      flushSync();
+    };
+    return { store, open, close };
+  }
+
+  const key = (key: string, init: KeyboardEventInit = {}) =>
+    new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...init });
+
+  it("answers nothing to a key held since before the card, or that ends a composition", async () => {
+    const { store, open } = openSafeCard();
+    const { send, sent } = sender();
+    const root = render(Approval, { store, send });
+    open();
+    const dialog = find(root, "[role=dialog]");
+    for (const name of ["Enter", "Escape"]) {
+      dialog.dispatchEvent(key(name, { repeat: true }));
+      dialog.dispatchEvent(key(name, { isComposing: true }));
+    }
+    expect(sent).toEqual([]);
+
+    // A new press still runs it.
+    dialog.dispatchEvent(key("Enter"));
+    await vi.waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]).toMatchObject({ decision: "allow_once" });
+  });
+
+  it("presses no button with a held Enter, and leaves a new press to the button", () => {
+    const { store, open } = openSafeCard();
+    const root = render(Approval, { store, send: sender().send });
+    open();
+    const button = find<HTMLButtonElement>(root, "button");
+    const held = key("Enter", { repeat: true });
+    button.dispatchEvent(held);
+    expect(held.defaultPrevented).toBe(true);
+    const pressed = key("Enter");
+    button.dispatchEvent(pressed);
+    expect(pressed.defaultPrevented).toBe(false);
+  });
+
+  it("leaves the focus on a filled text field when keepTypingFocus is set, so Enter sends nothing", () => {
+    const { store, open, close } = openSafeCard();
+    const { send, sent } = sender();
+    const onunfocused = vi.fn();
+    const input = document.createElement("input");
+    input.type = "text";
+    input.value = "facture";
+    document.body.append(input);
+    input.focus();
+
+    const root = render(Approval, { store, send, keepTypingFocus: true, onunfocused });
+    open();
+
+    expect(find(root, "[role=dialog]")).not.toBeNull();
+    expect(document.activeElement).toBe(input);
+    expect(onunfocused).toHaveBeenCalledWith(true);
+
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    expect(sent).toEqual([]);
+
+    close();
+    expect(root.querySelector("[role=dialog]")).toBeNull();
+    expect(onunfocused).toHaveBeenLastCalledWith(false);
+  });
+
+  it("leaves the focus on a filled textarea or a shortcut being recorded when keepTypingFocus is set", () => {
+    const area = document.createElement("textarea");
+    area.value = "brouillon";
+    document.body.append(area);
+    area.focus();
+    const first = openSafeCard("plan-area");
+    render(Approval, { store: first.store, send: sender().send, keepTypingFocus: true });
+    first.open();
+    expect(document.activeElement).toBe(area);
+
+    const recorder = document.createElement("button");
+    recorder.setAttribute("data-recording-shortcut", "");
+    document.body.append(recorder);
+    recorder.focus();
+    const second = openSafeCard("plan-shortcut");
+    render(Approval, { store: second.store, send: sender().send, keepTypingFocus: true });
+    second.open();
+    expect(document.activeElement).toBe(recorder);
+  });
+
+  it("takes the focus from an empty text field or a non-text control even with keepTypingFocus", () => {
+    const empty = document.createElement("input");
+    empty.type = "search";
+    empty.value = "";
+    document.body.append(empty);
+    empty.focus();
+    const onunfocused = vi.fn();
+    const first = openSafeCard("plan-empty");
+    const firstRoot = render(Approval, { store: first.store, send: sender().send, keepTypingFocus: true, onunfocused });
+    first.open();
+    expect(document.activeElement).toBe(find(firstRoot, "[role=dialog]"));
+    expect(onunfocused).not.toHaveBeenCalled();
+
+    const radio = document.createElement("input");
+    radio.type = "radio";
+    radio.value = "16gb";
+    document.body.append(radio);
+    radio.focus();
+    const second = openSafeCard("plan-radio");
+    const secondRoot = render(Approval, { store: second.store, send: sender().send, keepTypingFocus: true });
+    second.open();
+    expect(document.activeElement).toBe(find(secondRoot, "[role=dialog]"));
+  });
+
+  it("still takes the focus from a filled text field by default", () => {
+    const input = document.createElement("input");
+    input.type = "text";
+    input.value = "facture";
+    document.body.append(input);
+    input.focus();
+    const { store, open } = openSafeCard("plan-default");
+    const root = render(Approval, { store, send: sender().send });
+    open();
+    expect(document.activeElement).toBe(find(root, "[role=dialog]"));
   });
 });

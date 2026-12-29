@@ -28,8 +28,9 @@ commands (ADR-0005), and the shell holds no business logic.
      Flat fields, not a `HudView`: the unit variants of an internally tagged enum take any field
      (AGENTS.md), and a plugin's widget is not a screen to open from here. The core publishes it
      as `ui.show`, which the
-     HUD already follows for « Jarvis, plein écran » (JAR-136): the main window comes back full
-     screen, or the HUD reduces itself to the orb. During the first launch, which a `ui.show`
+     HUD already follows for « Jarvis, plein écran » (JAR-136): the main window comes back
+     according to the display settings ([ADR-0136](ADR-0136-display-settings.md)), or the HUD
+     reduces itself to the orb. During the first launch, which a `ui.show`
      never leaves (JAR-158), the full screen asked still brings the main window back on it.
      `PROTOCOL_VERSION` goes to 19.
    - The listening item sends `listen.pause` while a conversation listens (« Mettre l'écoute en
@@ -68,8 +69,9 @@ commands (ADR-0005), and the shell holds no business logic.
   the main window hide it instead of quitting.
 - The menu's views reach the HUD as a spoken `ui.show` does, so a view opened from the tray and one
   asked aloud cannot drift apart; a `ui.show` is a last value the HUD follows once per event.
-- The menu's language is the answers' language at start (`CoreSettings::language`), as the
-  shortcuts' notices; a change in the settings shows at the next start.
+- The menu's and the tooltip's language is the answers' language in use
+  (`CoreSettings::language`): they follow `settings.changed` without a restart, and a
+  shortcut's notice is written in the language in use when it is shown (JAR-754).
 - On Linux without an AppIndicator host (a bare X server), the icon exists but nothing displays
   it: the captures of JAR-186 run under Xvfb with a tray host.
 

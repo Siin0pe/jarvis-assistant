@@ -51,7 +51,9 @@ impl ModelsFolder {
         if !ends {
             return Err("invalid value: modelsFolder must end in Jarvis/models");
         }
-        Ok(Self(path))
+        // Rebuilt from its components so a trailing separator or `.` never
+        // makes a symlink check follow a link it must refuse.
+        Ok(Self(path.components().collect()))
     }
 
     /// The folder the models go to when the user chooses `chosen`: the
@@ -119,9 +121,8 @@ impl<'de> Deserialize<'de> for ModelsFolder {
     }
 }
 
-/// An absolute path ending in `models`, without `..`, stored in
-/// `config.toml` as the models folder a move left (`previousModelsFolder`,
-/// ADR-0128). Unlike [`ModelsFolder`], it keeps the default
+/// An absolute path ending in `models`, without `..`: a move's destination,
+/// and the value inside [`PreviousModelsFolder`] (ADR-0128). Unlike [`ModelsFolder`], it keeps the default
 /// `<data>/models/` whatever the data folder is named.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ModelsPath(PathBuf);
@@ -150,7 +151,9 @@ impl ModelsPath {
         if !ends_models {
             return Err("invalid value: previousModelsFolder must end in models");
         }
-        Ok(Self(path))
+        // Rebuilt from its components: a trailing separator or `.` would make
+        // the cleanup follow a link it must refuse.
+        Ok(Self(path.components().collect()))
     }
 
     /// The path.
@@ -179,6 +182,37 @@ impl<'de> Deserialize<'de> for ModelsPath {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> std::result::Result<Self, D::Error> {
         let text = String::deserialize(deserializer)?;
         Self::parse(&text).map_err(<D::Error as serde::de::Error>::custom)
+    }
+}
+
+/// The models folder a move left behind (`previousModelsFolder` in
+/// `config.toml`, ADR-0128), and the only folder [`ModelsRelocation::cleanup`]
+/// may delete files from.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct PreviousModelsFolder(ModelsPath);
+
+impl PreviousModelsFolder {
+    /// Reads `text` as a previous models folder: an absolute path ending in
+    /// `models`, without `..`.
+    ///
+    /// # Errors
+    ///
+    /// An `invalid value` message naming the rule `text` breaks.
+    pub fn parse(text: &str) -> std::result::Result<Self, &'static str> {
+        ModelsPath::parse(text).map(Self)
+    }
+
+    /// The path.
+    #[must_use]
+    pub fn path(&self) -> &Path {
+        self.0.path()
+    }
+
+    /// The path as text with this system's separator.
+    #[must_use]
+    pub fn text(&self) -> String {
+        self.0.text()
     }
 }
 
@@ -431,7 +465,7 @@ pub trait ModelsRelocation: Send + Sync {
     ///
     /// [`ModelsFolderFailure::Folder`] when the disk of `previous` is absent
     /// or it cannot be read or cleaned; the caller keeps the key to try again.
-    async fn cleanup(&self, previous: &str) -> Result<(), ModelsFolderError>;
+    async fn cleanup(&self, previous: &PreviousModelsFolder) -> Result<(), ModelsFolderError>;
 }
 
 #[cfg(test)]

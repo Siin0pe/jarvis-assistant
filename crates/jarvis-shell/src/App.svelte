@@ -15,6 +15,7 @@
   import { tauriWindowFit } from "./lib/windows/fit";
   import { ORB_WINDOW, currentWindowLabel, tauriWindowSwitch } from "./lib/windows/switch";
   import { Visibility } from "./lib/windows/visibility.svelte";
+  import { setLanguage } from "./lib/language.svelte";
   import { texts } from "./lib/texts";
 
   type View =
@@ -25,10 +26,13 @@
   // `import.meta.env.DEV` is `false` in a production build: Vite drops the
   // demo branch and the demo modules with it.
   const demo = import.meta.env.DEV && new URLSearchParams(location.search).has("demo");
-  const bridgePage = import.meta.env.DEV && new URLSearchParams(location.search).has("bridge");
   const label = currentWindowLabel();
   // Once the windows have moved, the shell looks at them again.
-  const windows = tauriWindowSwitch(() => visibility.report());
+  const windows = tauriWindowSwitch(
+    () => visibility.report(),
+    // Full screen until the settings say otherwise, as Jarvis opens.
+    () => (live?.state.settings?.display.mode ?? "fullscreen") === "fullscreen",
+  );
   const fit = label === ORB_WINDOW ? tauriWindowFit() : undefined;
 
   let view: View | null = $state(null);
@@ -41,11 +45,10 @@
     feedError = null;
   });
 
-  let Bridge: Component<{ store: HudStore; send: typeof send; error: string | null }> | null = $state(null);
-
+  // Every text follows the language of the settings, without a restart.
   $effect(() => {
-    if (!import.meta.env.DEV || !bridgePage) return;
-    void import("./lib/bridge/Live.svelte").then((page) => (Bridge = page.default));
+    const shown = view?.kind === "replay" ? view.store : live;
+    setLanguage(shown?.state.settings?.language);
   });
 
   // Each window tells the core whether it is seen (§ 6.7); outside Tauri
@@ -121,17 +124,14 @@
     store={live}
     visible={visibility.visible}
     {send}
+    feedFailed={feedError !== null}
     onopen={() =>
       windows.restore().catch((e: unknown) => console.error("the main window could not be shown", e))}
   />
 {:else}
-  {#if Bridge !== null && live !== null}
-    <Bridge store={live} {send} error={feedError} />
-  {:else}
-    <MainWindow store={live} {send} {windows} />
-    {#if feedError !== null}
-      <p class="feed-error" role="alert">{texts.bridge.feedFailed}</p>
-    {/if}
+  <MainWindow store={live} {send} {windows} />
+  {#if feedError !== null}
+    <p class="feed-error" role="alert">{texts.bridge.feedFailed}</p>
   {/if}
 {/if}
 
@@ -146,7 +146,7 @@
     top: var(--space-24);
     transform: translateX(-50%);
     margin: 0;
-    padding: var(--space-8) var(--space-14);
+    padding: var(--space-8) var(--space-12);
     font-size: var(--text-small);
     color: var(--color-danger);
     background: var(--color-surface);

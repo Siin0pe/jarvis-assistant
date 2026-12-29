@@ -1,6 +1,6 @@
 # ADR-0019: Automatic dependency updates with Renovate
 
-- Status: Accepted; its configuration extended by [ADR-0021](ADR-0021-quieter-renovate.md) (weekly schedule, grouping, release age, MSRV holds)
+- Status: Accepted; its configuration extended by [ADR-0021](ADR-0021-quieter-renovate.md) (weekly schedule, grouping, release age, MSRV holds); the MSRV check in CI superseded by [ADR-0152](ADR-0152-three-ci-checks-removed.md)
 - Date: 2026-12-04
 - Tickets: JAR-53
 

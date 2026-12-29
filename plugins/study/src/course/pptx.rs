@@ -3,7 +3,6 @@
 use std::path::Path;
 
 use jarvis_ooxml::Package;
-use jarvis_ooxml::xml::Element;
 use tokio_util::sync::CancellationToken;
 
 use crate::course::limit::{Extracted, Taken, take};
@@ -28,10 +27,9 @@ pub(crate) fn read(
             return Err(StudyError::Cancelled);
         }
         let slide = package.load(part)?;
-        let mut text = String::new();
-        if let Some(root) = slide.root() {
-            collect(root, &mut text);
-        }
+        let text = slide
+            .root()
+            .map_or_default(|root| jarvis_ooxml::pptx::paragraphs(root).join("\n"));
         let Taken { text, cut } = take(text, max_text.saturating_sub(used));
         used = used.saturating_add(text.len());
         pages.push(Page {
@@ -51,22 +49,4 @@ pub(crate) fn read(
         total,
         truncated,
     })
-}
-
-/// Appends what `element` says to `text`: its runs, `<a:br>` as a line break,
-/// `<a:tab>` as a tab, and a line break after each paragraph.
-fn collect(element: &Element, text: &mut String) {
-    match element.local_name() {
-        "t" => text.push_str(&element.text()),
-        "br" => text.push('\n'),
-        "tab" => text.push('\t'),
-        name => {
-            for child in element.elements() {
-                collect(child, text);
-            }
-            if name == "p" {
-                text.push('\n');
-            }
-        }
-    }
 }

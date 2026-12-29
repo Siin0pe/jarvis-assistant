@@ -207,7 +207,6 @@ fn no_card_or_unknown_memory_still_proposes_the_smallest_and_accuses_nobody() {
     assert!(!machine.driver_too_old);
     assert_eq!(machine.proposed_profile, Some(ModelProfileId::new("4gb")));
     assert!(!machine.below_smallest_tier);
-    assert_eq!(machine.brought_model_max_mib, None);
     // A catalogue with no tier proposes nothing.
     assert_eq!(propose_profile(Some(Mib::new(32_760)), &[]), None);
 }
@@ -226,7 +225,8 @@ fn a_driver_older_than_the_cuda_build_is_flagged_and_an_unreadable_one_is_not() 
 
 #[test]
 fn the_machine_carries_the_card_the_driver_and_the_proposal() {
-    let card = NvidiaCard {
+    let card = GraphicsCard {
+        backend: jarvis_protocol::GpuBackend::Cuda,
         name: Some("NVIDIA GeForce RTX 5080".to_owned()),
         vram_total_mib: Some(jarvis_protocol::Mib::new(16_303)),
         vram_free_mib: Some(jarvis_protocol::Mib::new(14_100)),
@@ -240,7 +240,6 @@ fn the_machine_carries_the_card_the_driver_and_the_proposal() {
     assert!(machine.driver_too_old);
     assert_eq!(machine.proposed_profile, Some(ModelProfileId::new("16gb")));
     assert!(!machine.below_smallest_tier);
-    assert_eq!(machine.brought_model_max_mib, Some(Mib::new(15_279)));
 }
 
 #[test]
@@ -253,12 +252,12 @@ fn a_brought_model_may_fill_the_card_less_the_room_fit_leaves_free() {
         brought_model_max_mib(Some(Mib::new(8_187))),
         Some(Mib::new(7_163))
     );
-    // A card smaller than the room left free takes no file at all.
+    // A card smaller than the room left free warns on any file.
     assert_eq!(
         brought_model_max_mib(Some(Mib::new(512))),
         Some(Mib::new(0))
     );
-    // Memory unknown: no size refused.
+    // Memory unknown: no warning.
     assert_eq!(brought_model_max_mib(None), None);
 }
 
@@ -268,6 +267,7 @@ fn model(profile: &str, card_gib: u32) -> CatalogueModel {
         name: profile.to_owned(),
         download_bytes: jarvis_protocol::Bytes::new(0),
         vram_mib: jarvis_protocol::Mib::new(0),
+        context_bytes_per_token: jarvis_protocol::Bytes::new(0),
         card_gib: jarvis_protocol::Gib::new(card_gib),
         strength: jarvis_protocol::ModelStrength::Balanced,
         fits: true,
@@ -294,7 +294,8 @@ fn the_proposals_go_from_the_card_s_model_to_the_lightest() {
 fn a_model_fits_the_card_its_tier_is_for_and_the_proposed_one_always_does() {
     let card = |mib: u32| {
         machine(
-            Some(NvidiaCard {
+            Some(GraphicsCard {
+                backend: jarvis_protocol::GpuBackend::Cuda,
                 name: Some("NVIDIA GeForce RTX 5080".to_owned()),
                 vram_total_mib: Some(Mib::new(mib)),
                 vram_free_mib: None,
@@ -327,7 +328,8 @@ fn a_model_fits_the_card_its_tier_is_for_and_the_proposed_one_always_does() {
 fn a_large_model_fits_with_ram_offload_when_gpu_and_ram_suffice() {
     let at = |vram_mib: u32, ram_mib: u32| {
         machine(
-            Some(NvidiaCard {
+            Some(GraphicsCard {
+                backend: jarvis_protocol::GpuBackend::Cuda,
                 name: Some("NVIDIA GeForce RTX 5080".to_owned()),
                 vram_total_mib: Some(Mib::new(vram_mib)),
                 vram_free_mib: None,
@@ -420,4 +422,69 @@ fn the_medium_recognition_model_is_recommended_on_a_processor_with_avx2() {
         RecognitionModel::Light
     );
     assert_eq!(recommended_recognition(None), RecognitionModel::Light);
+}
+
+/// The context Automatic gives a model using `vram_mib` at 32k and `per_token`
+/// bytes of context, on a card of `card_mib`.
+fn automatic(vram_mib: u32, per_token: u64, card_mib: Option<u32>) -> u32 {
+    context_size(
+        ContextSize::Automatic,
+        Mib::new(vram_mib),
+        Bytes::new(per_token),
+        card_mib.map(Mib::new),
+    )
+}
+
+#[test]
+fn automatic_takes_128k_only_when_the_model_and_its_context_fit_the_card() {
+    const SMALL: u32 = 32_768;
+    const LARGE: u32 = 131_072;
+    // The video memory NVML reports for cards of 8, 12, 16 and 24 GB.
+    let cards = [8_188, 12_282, 16_303, 24_564];
+    for (model, vram_mib, per_token, expected) in [
+        ("4b", 4_301, 17_408, [LARGE, LARGE, LARGE, LARGE]),
+        ("9b", 6_861, 17_408, [SMALL, LARGE, LARGE, LARGE]),
+        ("9b q8", 10_035, 17_408, [SMALL, SMALL, LARGE, LARGE]),
+        ("27b", 14_848, 34_816, [SMALL, SMALL, SMALL, LARGE]),
+        ("35b iq3", 15_360, 10_880, [SMALL, SMALL, SMALL, LARGE]),
+        ("35b", 21_709, 10_880, [SMALL, SMALL, SMALL, LARGE]),
+        ("glimmer", 22_016, 7_072, [SMALL, SMALL, SMALL, LARGE]),
+    ] {
+        for (card, size) in cards.into_iter().zip(expected) {
+            assert_eq!(
+                automatic(vram_mib, per_token, Some(card)),
+                size,
+                "{model} on {card} MiB"
+            );
+        }
+    }
+}
+
+#[test]
+fn automatic_keeps_the_room_fit_leaves_free() {
+    // 4 301 + 1 632 more at 128k + 1 024 free.
+    assert_eq!(automatic(4_301, 17_408, Some(6_957)), 131_072);
+    assert_eq!(automatic(4_301, 17_408, Some(6_956)), 32_768);
+}
+
+#[test]
+fn automatic_keeps_32k_on_an_unknown_card() {
+    assert_eq!(automatic(4_301, 17_408, None), 32_768);
+}
+
+#[test]
+fn a_size_chosen_by_hand_is_kept_whatever_the_card() {
+    for (choice, tokens) in [
+        (ContextSize::K32, 32_768),
+        (ContextSize::K128, 131_072),
+        (ContextSize::K256, 262_144),
+    ] {
+        let size = context_size(
+            choice,
+            Mib::new(21_709),
+            Bytes::new(10_880),
+            Some(Mib::new(4_096)),
+        );
+        assert_eq!(size, tokens);
+    }
 }

@@ -125,9 +125,7 @@ impl Scene {
 pub fn cancel(scene: &Scene, settings: &CancellerSettings, read: usize) -> Vec<f32> {
     assert!(read > 0, "read at least one sample at a time");
     let buffer = Duration::from_secs_f64(crate::wav::seconds(scene.played.len()) + 1.0);
-    let Ok((mut reference, reader)) = EchoReference::new(buffer) else {
-        unreachable!("a buffer of at least a second is valid");
-    };
+    let (mut reference, reader) = EchoReference::new(buffer);
     // The speaker hands the speech to the output as it starts playing.
     reference.push(&scene.played);
     let mut canceller = EchoCanceller::new(reader, settings);
@@ -196,7 +194,7 @@ fn white_noise(len: usize, rms: f64) -> Vec<f32> {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{Duration, Mixing, Room, Scene, erle_db, power};
 
     #[expect(clippy::cast_precision_loss, reason = "a test signal of a few seconds")]
     fn tone(len: usize) -> Vec<f32> {

@@ -21,6 +21,7 @@
         "autoPauseMs": 60000,
         "followUpMs": 20000,
         "wakeWord": false,
+        "pushToTalk": false,
         "inputDevice": null,
         "voices": {},
         "voiceOutput": true,
@@ -34,7 +35,17 @@
         "reducedMotion": false,
         "showTelemetry": true,
         "functionBar": "left",
+        "display": {
+          "mode": "fullscreen",
+          "screen": null,
+          "resolution": null,
+          "windowSize": null,
+          "hideUpcoming": false,
+          "minimalView": false
+        },
         "screenReading": "precise",
+        "contextSize": "automatic",
+        "graphics": "automatic",
         "shortcuts": {
           "wake": "Control+Space",
           "pause": "Control+Shift+KeyP",
@@ -56,6 +67,7 @@
         "autoPauseMs": 60000,
         "followUpMs": 20000,
         "wakeWord": true,
+        "pushToTalk": false,
         "inputDevice": null,
         "voices": {},
         "voiceOutput": true,
@@ -69,7 +81,17 @@
         "reducedMotion": false,
         "showTelemetry": true,
         "functionBar": "left",
+        "display": {
+          "mode": "fullscreen",
+          "screen": null,
+          "resolution": null,
+          "windowSize": null,
+          "hideUpcoming": false,
+          "minimalView": false
+        },
         "screenReading": "precise",
+        "contextSize": "automatic",
+        "graphics": "automatic",
         "shortcuts": {
           "wake": "Control+Space",
           "pause": "Control+Shift+KeyP",
@@ -100,6 +122,7 @@
         "autoPauseMs": 60000,
         "followUpMs": 20000,
         "wakeWord": true,
+        "pushToTalk": false,
         "inputDevice": null,
         "voices": {},
         "voiceOutput": false,
@@ -113,7 +136,17 @@
         "reducedMotion": false,
         "showTelemetry": true,
         "functionBar": "left",
+        "display": {
+          "mode": "fullscreen",
+          "screen": null,
+          "resolution": null,
+          "windowSize": null,
+          "hideUpcoming": false,
+          "minimalView": false
+        },
         "screenReading": "precise",
+        "contextSize": "automatic",
+        "graphics": "automatic",
         "shortcuts": {
           "wake": "Control+Space",
           "pause": "Control+Shift+KeyP",
@@ -144,6 +177,7 @@
         "autoPauseMs": 60000,
         "followUpMs": 20000,
         "wakeWord": true,
+        "pushToTalk": false,
         "inputDevice": null,
         "voices": {},
         "voiceOutput": true,
@@ -157,7 +191,17 @@
         "reducedMotion": false,
         "showTelemetry": true,
         "functionBar": "left",
+        "display": {
+          "mode": "fullscreen",
+          "screen": null,
+          "resolution": null,
+          "windowSize": null,
+          "hideUpcoming": false,
+          "minimalView": false
+        },
         "screenReading": "precise",
+        "contextSize": "automatic",
+        "graphics": "automatic",
         "shortcuts": {
           "wake": "Control+Space",
           "pause": "Control+Shift+KeyP",

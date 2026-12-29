@@ -244,6 +244,7 @@ where
                 | CommandOutcome::TurnStarted { .. }
                 | CommandOutcome::ToolAnswered { .. }
                 | CommandOutcome::Profiles { .. }
+                | CommandOutcome::ProfileAdded { .. }
                 | CommandOutcome::Plugins { .. }
                 | CommandOutcome::Memory { .. }
                 | CommandOutcome::Sessions { .. }
@@ -261,7 +262,8 @@ where
                 | CommandOutcome::PluginSettings { .. }
                 | CommandOutcome::PermissionSettings { .. }
                 | CommandOutcome::Shortcuts { .. }
-                | CommandOutcome::Autostart { .. } => {
+                | CommandOutcome::Autostart { .. }
+                | CommandOutcome::Screens { .. } => {
                     bail!("the core answered status with another command's answer")
                 }
             }

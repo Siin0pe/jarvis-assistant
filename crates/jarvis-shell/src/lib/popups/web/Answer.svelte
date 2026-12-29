@@ -77,7 +77,7 @@
     background: none;
     color: var(--color-accent);
     font: inherit;
-    font-size: var(--text-caption);
+    font-size: var(--text-small);
     text-decoration: underline;
     text-underline-offset: 2px;
     cursor: pointer;

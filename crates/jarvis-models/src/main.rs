@@ -2,22 +2,23 @@
 //! `models.lock` and checks them.
 //!
 //! ```text
-//! jarvis-models list  [--manifest <file>]
-//! jarvis-models fetch [--manifest <file>] [--dest <folder>] [<id>…]
+//! jarvis-models list
+//! jarvis-models fetch [--dest <folder>] [<id>…]
 //! ```
 //!
 //! `fetch` installs every model but the language models and their vision
 //! projectors (tens of gigabytes: name the ones wanted), or the ones named,
 //! into `--dest`, by default the models folder the running application
-//! records in `models-folder.txt`, else `<data>/models/` (`JARVIS_DATA_DIR`
-//! moves the data folder). It goes on after a model fails and exits with an
-//! error if any did. Without `--manifest`, it reads the manifest built into
-//! the binary.
+//! records in `models-folder.txt` (refused if that folder is missing, so an
+//! absent disk is never recreated: ADR-0128), else `<data>/models/`
+//! (`JARVIS_DATA_DIR` moves the data folder). It goes on after a model fails
+//! and exits with an error if any did. It reads the manifest built into the
+//! binary.
 
 #![forbid(unsafe_code)]
 use std::fs;
 use std::io::Write as _;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use anyhow::{Context as _, bail};
@@ -39,9 +40,44 @@ fn default_models_dir() -> anyhow::Result<PathBuf> {
             .context("no data folder: pass --dest")?
             .join("Jarvis"),
     };
+    models_dir_from_data(&root)
+}
+
+/// Resolves the models folder from the data folder `root`: reads
+/// `models-folder.txt` when present and refuses a pointed folder that does
+/// not exist (ADR-0128: its disk may be absent, so it is never recreated);
+/// without the pointer, returns `<root>/models`, which `Installer::open`
+/// may create.
+fn models_dir_from_data(root: &Path) -> anyhow::Result<PathBuf> {
     let pointer = root.join(MODELS_FOLDER_FILE);
     match fs::read(&pointer) {
-        Ok(bytes) => read_pointer(&bytes),
+        Ok(bytes) => {
+            let folder = read_pointer(&bytes)?;
+            let meta = fs::symlink_metadata(&folder).map_err(|err| {
+                if err.kind() == std::io::ErrorKind::NotFound {
+                    anyhow::anyhow!(
+                        "{MODELS_FOLDER_FILE} points to missing folder {} \
+                         (reconnect its disk, or pass --dest)",
+                        folder.display()
+                    )
+                } else {
+                    anyhow::Error::new(err).context(format!("cannot read {}", folder.display()))
+                }
+            })?;
+            if meta.file_type().is_symlink() {
+                bail!(
+                    "{MODELS_FOLDER_FILE} points to symbolic link {}",
+                    folder.display()
+                );
+            }
+            if !meta.is_dir() {
+                bail!(
+                    "{MODELS_FOLDER_FILE} points to {}, which is not a folder",
+                    folder.display()
+                );
+            }
+            Ok(folder)
+        }
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(root.join("models")),
         Err(err) => Err(err).with_context(|| format!("cannot read {}", pointer.display())),
     }
@@ -67,7 +103,7 @@ fn read_pointer(bytes: &[u8]) -> anyhow::Result<PathBuf> {
     if text.is_empty() {
         bail!("{MODELS_FOLDER_FILE} is empty");
     }
-    let folder = PathBuf::from(text);
+    let folder: PathBuf = Path::new(text).components().collect();
     if !folder.is_absolute() {
         bail!("{MODELS_FOLDER_FILE} names a relative folder");
     }
@@ -75,8 +111,8 @@ fn read_pointer(bytes: &[u8]) -> anyhow::Result<PathBuf> {
 }
 
 const USAGE: &str = "usage:
-  jarvis-models list  [--manifest <file>]
-  jarvis-models fetch [--manifest <file>] [--dest <folder>] [<id>...]";
+  jarvis-models list
+  jarvis-models fetch [--dest <folder>] [<id>...]";
 
 #[derive(Debug)]
 enum Action {
@@ -87,15 +123,9 @@ enum Action {
     },
 }
 
-#[derive(Debug)]
-struct Args {
-    action: Action,
-    manifest: Option<PathBuf>,
-}
-
-fn parse_args() -> anyhow::Result<Args> {
+fn parse_args() -> anyhow::Result<Action> {
     let mut parser = lexopt::Parser::from_env();
-    let action = match parser.next()? {
+    let mut action = match parser.next()? {
         Some(Value(word)) if word == "list" => Action::List,
         Some(Value(word)) if word == "fetch" => Action::Fetch {
             dest: None,
@@ -103,19 +133,14 @@ fn parse_args() -> anyhow::Result<Args> {
         },
         _ => bail!("{USAGE}"),
     };
-    let mut args = Args {
-        action,
-        manifest: None,
-    };
     while let Some(arg) = parser.next()? {
-        match (arg, &mut args.action) {
-            (Long("manifest"), _) => args.manifest = Some(parser.value()?.into()),
+        match (arg, &mut action) {
             (Long("dest"), Action::Fetch { dest, .. }) => *dest = Some(parser.value()?.into()),
             (Value(id), Action::Fetch { ids, .. }) => ids.push(id.string()?),
             (arg, _) => bail!("{}\n{USAGE}", arg.unexpected()),
         }
     }
-    Ok(args)
+    Ok(action)
 }
 
 #[tokio::main]
@@ -129,12 +154,9 @@ async fn main() -> anyhow::Result<ExitCode> {
         .with_writer(std::io::stderr)
         .init();
 
-    let args = parse_args()?;
-    let manifest = match &args.manifest {
-        Some(path) => Manifest::load(path)?,
-        None => Manifest::bundled()?,
-    };
-    match args.action {
+    let action = parse_args()?;
+    let manifest = Manifest::bundled()?;
+    match action {
         Action::List => list(&manifest),
         Action::Fetch { dest, ids } => fetch(&manifest, dest, &ids).await,
     }
@@ -211,7 +233,20 @@ fn megabytes(bytes: u64) -> f64 {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{MODELS_FOLDER_FILE, Manifest, fetch, models_dir_from_data, read_pointer};
+    use std::fs;
+    use std::path::Path;
+
+    fn encode_pointer(folder: &Path) -> Vec<u8> {
+        let mut bytes = vec![0xFF, 0xFE];
+        for unit in folder.to_string_lossy().encode_utf16() {
+            bytes.extend_from_slice(&unit.to_le_bytes());
+        }
+        for unit in "\r\n".encode_utf16() {
+            bytes.extend_from_slice(&unit.to_le_bytes());
+        }
+        bytes
+    }
 
     /// No lock is held across a download: the future of `fetch` can move
     /// between threads.
@@ -225,15 +260,32 @@ mod tests {
     #[test]
     fn the_pointer_is_read_as_utf16le_with_its_bom_and_line_end() {
         let folder = std::env::temp_dir().join("Jarvis").join("models");
-        let mut bytes = vec![0xFF, 0xFE];
-        for unit in folder.to_string_lossy().encode_utf16() {
-            bytes.extend_from_slice(&unit.to_le_bytes());
-        }
-        for unit in "\r\n".encode_utf16() {
-            bytes.extend_from_slice(&unit.to_le_bytes());
-        }
+        let bytes = encode_pointer(&folder);
         assert_eq!(read_pointer(&bytes).unwrap(), folder);
         assert!(read_pointer(&bytes[2..]).is_err(), "no BOM accepted");
         assert!(read_pointer(&[0xFF, 0xFE, 0x00]).is_err());
+    }
+
+    #[test]
+    fn a_missing_folder_named_by_the_pointer_is_refused_and_never_created() {
+        let temp = tempfile::tempdir().unwrap();
+        let data = temp.path().join("data");
+        fs::create_dir_all(&data).unwrap();
+        // Without a pointer, the default `<data>/models` is returned even
+        // before it exists so `Installer::open` can create it.
+        assert_eq!(models_dir_from_data(&data).unwrap(), data.join("models"));
+
+        let missing = temp.path().join("unplugged").join("Jarvis").join("models");
+        fs::write(data.join(MODELS_FOLDER_FILE), encode_pointer(&missing)).unwrap();
+        assert!(models_dir_from_data(&data).is_err());
+        assert!(!missing.exists(), "the missing pointed folder was created");
+
+        fs::create_dir_all(&missing).unwrap();
+        assert_eq!(models_dir_from_data(&data).unwrap(), missing);
+
+        let file = temp.path().join("not-a-dir");
+        fs::write(&file, b"file").unwrap();
+        fs::write(data.join(MODELS_FOLDER_FILE), encode_pointer(&file)).unwrap();
+        assert!(models_dir_from_data(&data).is_err());
     }
 }

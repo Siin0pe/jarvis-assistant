@@ -102,12 +102,19 @@ pub fn demo_store() -> Result<MockSessionStore, StoreError> {
                 content: vec![ToolContent::Text { text: "ok".into() }],
                 outcome: ToolOutcome::Done,
                 undo: None,
+                // As the core words a change with no receipt of its own.
+                receipt: (call.decision == Some(crate::verdict::Decision::Ask))
+                    .then(|| format!("Fait : {}", call.summary.as_deref().unwrap_or_default())),
+                awaits: None,
+                answer: None,
+                names: None,
             })
             .collect();
         let turn = Turn {
             id: TurnId::new(format!("demo-turn-{index:02}")),
             session_id: session_id.clone(),
             input: UserInput::Text {
+                attachments: None,
                 text: past.request.into(),
             },
             lang: Lang::Fr,

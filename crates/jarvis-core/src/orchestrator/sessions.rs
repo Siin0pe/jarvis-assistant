@@ -9,7 +9,7 @@
 use std::sync::Arc;
 
 use jarvis_protocol::{
-    CommandError, CommandOutcome, HistoryCursor, PageSize, SessionId, StoreError,
+    CommandError, CommandOutcome, Event, HistoryCursor, PageSize, SessionId, StoreError,
 };
 
 use super::Orchestrator;
@@ -41,10 +41,22 @@ impl Orchestrator {
     /// ADR-0039): the close never waits for the disk.
     pub async fn close_session(&self) {
         let closed = {
-            // Held while the session changes: no turn starts in between.
+            // Held while the session changes: no turn starts in between, and
+            // any draining turn task finishes before the session is replaced
+            // or Jarvis shuts down (ADR-0165).
             let _running = self.interrupt_held().await;
+            self.wait_draining().await;
             let profile = self.profiles.active();
-            self.shared.lock().take(&profile)
+            self.settle_pending_switch();
+            let mut shared = self.shared.lock();
+            let closed = shared.take(&profile);
+            self.bus.publish(
+                None,
+                Event::SessionChanged {
+                    exchanges: Vec::new(),
+                },
+            );
+            closed
         };
         self.remember(&closed);
     }
@@ -73,7 +85,14 @@ impl Orchestrator {
         };
         // Held while the session changes, as `close_session` holds it.
         let closed = match self.interrupt_for_change().await {
-            Ok(_running) => self.shared.lock().resume(session),
+            Ok(_running) => {
+                self.settle_pending_switch();
+                let mut shared = self.shared.lock();
+                let closed = shared.resume(session);
+                let exchanges = shared.session.recent_exchanges();
+                self.bus.publish(None, Event::SessionChanged { exchanges });
+                closed
+            }
             Err(error) => return CommandOutcome::Rejected { error },
         };
         self.remember(&closed);
@@ -110,27 +129,42 @@ impl Orchestrator {
             Err(error) => return CommandOutcome::Rejected { error },
         };
         let profile = self.profiles.active();
-        let closed = self.shared.lock().take(&profile);
+        self.settle_pending_switch();
+        let closed = {
+            let mut shared = self.shared.lock();
+            let closed = shared.take(&profile);
+            self.bus.publish(
+                None,
+                Event::SessionChanged {
+                    exchanges: Vec::new(),
+                },
+            );
+            closed
+        };
         match self.sessions.delete(session_id.clone()).await {
             // Its turns may all have been waiting to be written: deleted
             // before they were, it is no less gone.
             Ok(_) => CommandOutcome::Accepted,
             Err(err) => {
                 // The new empty session gives nothing to the memory.
-                drop(self.shared.lock().reopen(closed));
+                let mut shared = self.shared.lock();
+                drop(shared.reopen(closed));
+                let exchanges = shared.session.recent_exchanges();
+                self.bus.publish(None, Event::SessionChanged { exchanges });
                 unavailable(&err)
             }
         }
     }
 
-    /// Hands a closed session's requests to the memory (ADR-0039), once
-    /// the manager has written its turns. A deleted session gives none.
+    /// Hands a closed session's requests since it was opened to the memory
+    /// (ADR-0039), once the manager has written its turns. A deleted session
+    /// gives none.
     fn remember(&self, closed: &OpenSession) {
         let sessions = Arc::clone(&self.sessions);
         self.memory.keep_after(
             async move { sessions.flush().await },
             closed.id(),
-            &closed.history(),
+            &closed.context_since_opened(),
         );
     }
 

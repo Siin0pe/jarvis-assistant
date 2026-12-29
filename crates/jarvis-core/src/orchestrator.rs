@@ -7,8 +7,8 @@ use std::time::Instant;
 
 use jarvis_protocol::{
     CommandError, Engine, Event, Lang, ListenState, ModelHealth, ModelProfileId, ModelServer,
-    NoticeLevel, RequestedAction, Session, SessionId, SettingsStore, TURN_SPAN, TurnId, UserInput,
-    VoiceLink,
+    NoticeLevel, RequestedAction, Session, SessionId, SettingsStore, TURN_SPAN, TurnContext,
+    TurnId, UserInput, VoiceLink, VoiceMode,
 };
 use parking_lot::Mutex;
 use tokio::task::JoinHandle;
@@ -32,9 +32,12 @@ mod card_answer;
 mod commands;
 mod config;
 mod confirmation;
+mod continuation;
 mod direct;
 mod first_launch;
 mod interrupt;
+mod markdown;
+mod microphone;
 mod pending_wait;
 mod ports;
 mod profile_switch;
@@ -43,30 +46,38 @@ mod said;
 mod sessions;
 mod settings;
 mod speech;
+mod spoken;
+mod spoken_question;
 mod state;
 mod theme;
 mod tool_names;
 mod turn;
 mod turn_log;
 mod turn_speech;
+mod typed;
 mod voice;
+mod voice_output;
 mod voice_replies;
 mod voices;
 mod wait;
 
+use crate::messages;
 pub use config::OrchestratorConfig;
-pub use ports::{Cards, OrchestratorPorts, Profiles, SpokenAnswer};
+pub use ports::{AddedProfile, BetweenAnswers, Cards, OrchestratorPorts, Profiles, SpokenAnswer};
 use running::{Running, Slot};
+pub(crate) use spoken_question::said_whole;
 use state::Shared;
 pub use state::TurnMeasures;
 
 /// Conducts the turns of one session.
 ///
 /// One turn runs at a time. A new request first interrupts the running turn:
-/// its `turn.ended { interrupted }` is published before the new
-/// `turn.started`, and its partial answer stays in the session for the next
-/// turn. Interrupting cancels the engine (model request and tools) and stops
-/// the voice; the engine ends within 200 ms (spec §6.2).
+/// the core closes the interrupted turn itself (`turn.ended { interrupted }`,
+/// partial answer kept) before publishing the new `turn.started`, and lets the
+/// old task drain in the background without holding the running lock
+/// (ADR-0165). Interrupting cancels the engine (model request and tools),
+/// closes open cards, and silences the voice for that turn within 200 ms
+/// (spec §6.2).
 ///
 /// Inputs: its methods, the HUD and CLI commands
 /// ([`try_handle`](Self::try_handle)) and the voice's events
@@ -87,6 +98,13 @@ pub struct Orchestrator {
     bus: EventBus,
     shared: Arc<Mutex<Shared>>,
     running: tokio::sync::Mutex<Slot>,
+    /// Interrupted turn tasks draining after the core closed their turn:
+    /// profile switches, session changes, updates and shutdown wait for them
+    /// (ADR-0165).
+    draining: TaskTracker,
+    /// Serializes callers waiting for `draining` to empty so one cannot reopen
+    /// the tracker while another awaits it.
+    drain_wait: tokio::sync::Mutex<()>,
     /// The last turn's hush token, cancelled by `speech.stop`: its wait is
     /// no longer said aloud. Read without waiting for `running`, which a
     /// turn being replaced holds.
@@ -94,10 +112,11 @@ pub struct Orchestrator {
     /// Held while a setting or the theme is recorded: one record at a
     /// time, each of the value in use.
     settings_write: Arc<tokio::sync::Mutex<()>>,
-    /// Held by `voice.ptt` from a press or a release to its last voice
-    /// call: a quick tap must not let the release overtake the press,
-    /// which would leave the key held and the microphone in `Ptt`.
-    ptt: tokio::sync::Mutex<()>,
+    /// The microphone's mode last published. Held by `voice.ptt` and
+    /// `voice.mute` to their last voice call: a quick tap must not let
+    /// the release overtake the press, nor a press reopen a microphone
+    /// being cut.
+    microphone: tokio::sync::Mutex<VoiceMode>,
     /// The records spoken commands started, waited for at the end.
     records: TaskTracker,
     /// The profile the model last asked to switch to once its answer ends,
@@ -156,9 +175,11 @@ impl Orchestrator {
             bus,
             shared: Arc::new(Mutex::new(shared)),
             running: tokio::sync::Mutex::default(),
+            draining: TaskTracker::new(),
+            drain_wait: tokio::sync::Mutex::default(),
             hush: Mutex::new(CancellationToken::new()),
             settings_write: Arc::default(),
-            ptt: tokio::sync::Mutex::new(()),
+            microphone: tokio::sync::Mutex::new(VoiceMode::Listen),
             records: TaskTracker::new(),
             pending_profile: Mutex::new(profile_switch::PendingSwitch::default()),
             shortcut_keys: OnceLock::new(),
@@ -280,11 +301,7 @@ impl Orchestrator {
                 );
                 if !was_down && matches!(health, ModelHealth::Down { .. }) && !profiles.switching()
                 {
-                    bus.notify(
-                        NoticeLevel::Error,
-                        model_down_text(lang).to_owned(),
-                        Delivery::Spoken,
-                    );
+                    bus.notify(NoticeLevel::Error, model_down_text(lang), Delivery::Spoken);
                 }
                 if updates.changed().await.is_err() {
                     return;
@@ -293,14 +310,15 @@ impl Orchestrator {
         })
     }
 
-    /// Starts a turn, after interrupting the running one. `speech_end_ms`
-    /// is when a spoken request ended, for its first word (ENF-01).
+    /// Starts a turn, after interrupting the running one. `spoken` is
+    /// when a spoken request was said, for its first word (ENF-01) and the
+    /// request it may go on with (ADR-0133).
     async fn start(
         &self,
         input: UserInput,
-        speech_end_ms: Option<jarvis_protocol::Timestamp>,
+        spoken: Option<spoken::SpokenAt>,
     ) -> Result<TurnId, CommandError> {
-        self.start_with(input, speech_end_ms, None, None).await
+        self.start_with(input, spoken, None, None).await
     }
 
     /// [`start`](Self::start), with `instruction` added to the system
@@ -310,12 +328,12 @@ impl Orchestrator {
     async fn start_with(
         &self,
         input: UserInput,
-        speech_end_ms: Option<jarvis_protocol::Timestamp>,
+        spoken: Option<spoken::SpokenAt>,
         instruction: Option<&'static str>,
         action: Option<RequestedAction>,
     ) -> Result<TurnId, CommandError> {
-        // Held while one turn replaces another: the wait inside is the end
-        // of an interrupted turn, which the engine bounds (200 ms, ADR-0016).
+        // Serializes turn starts without waiting for the previous turn's task
+        // to drain (ADR-0165).
         let mut running = self.running.lock().await;
         if running.installing() {
             return Err(CommandError::UpdateInstalling);
@@ -326,8 +344,10 @@ impl Orchestrator {
             // The turn before a failed install may still be sounding.
             self.voice.stop().await;
         }
+        self.settle_calls(spoken.and_then(|spoken| spoken.start_ms))
+            .await;
         let profile = self.profiles.active();
-        let mut context = self.shared.lock().begin(input, profile, speech_end_ms);
+        let mut context = self.shared.lock().begin_request(input, profile, spoken);
         // Read in the history this turn gets: a session closed meanwhile
         // leaves no answer to shorten.
         let answered = context
@@ -338,12 +358,17 @@ impl Orchestrator {
             .extra_context
             .extend(instruction.filter(|_| answered).map(str::to_owned));
         context.action = action;
+        Ok(self.launch(&mut running, context).await)
+    }
+
+    /// Runs the turn of `context`, the previous one ended, in `running`.
+    async fn launch(&self, running: &mut Slot, context: TurnContext) -> TurnId {
         let turn_id = context.turn.id.clone();
         let started_at_ms = context.turn.started_at_ms;
         let lang = context.turn.lang;
         // A request is an exchange: the automatic pause waits for the
         // turn's end.
-        self.listen.on_turn_started().await;
+        self.listen.on_turn_started(turn_id.clone()).await;
         self.bus.publish(
             Some(turn_id.clone()),
             Event::TurnStarted {
@@ -364,14 +389,15 @@ impl Orchestrator {
         // the application's logger keeps it under any filter.
         let span = tracing::error_span!(TURN_SPAN, turn_id = %turn_id.as_str());
         let stream = span.in_scope(|| self.engine.run_turn(context, cancel.clone()));
+        let log = turn_log::TurnLog {
+            bus: self.bus.clone(),
+            shared: Arc::clone(&self.shared),
+            turn_id: turn_id.clone(),
+            started: Instant::now(),
+            listen: Arc::clone(&self.listen),
+        };
         let relay = turn::Relay {
-            log: turn_log::TurnLog {
-                bus: self.bus.clone(),
-                shared: Arc::clone(&self.shared),
-                turn_id: turn_id.clone(),
-                started: Instant::now(),
-                listen: Arc::clone(&self.listen),
-            },
+            log: log.clone(),
             voice: Arc::clone(&self.voice),
             lang,
             cancel: cancel.clone(),
@@ -384,9 +410,10 @@ impl Orchestrator {
             turn_id: turn_id.clone(),
             started_at_ms,
             cancel: cancel.drop_guard(),
+            log,
             task,
         });
-        Ok(turn_id)
+        turn_id
     }
 
     /// The id of the turn that runs, `None` once it ended: an ended turn
@@ -401,10 +428,7 @@ impl Orchestrator {
 }
 
 /// The notice that says the model server is down, in the answers' language.
-fn model_down_text(lang: Lang) -> &'static str {
-    match lang {
-        // Also a first start that fails: nothing about earlier attempts.
-        Lang::Fr => "Le modèle est arrêté. Relance-le dans les réglages.",
-        Lang::En => "The model is down. Restart it in the settings.",
-    }
+// Also a first start that fails: nothing about earlier attempts.
+fn model_down_text(lang: Lang) -> String {
+    messages::model_down(lang)
 }

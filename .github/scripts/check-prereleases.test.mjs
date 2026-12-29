@@ -1,7 +1,17 @@
 import assert from "node:assert/strict";
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 
-import { isPrerelease, refusedPrereleases, unusedExceptions } from "./check-prereleases.mjs";
+import {
+  isPrerelease,
+  readNpmState,
+  refusedNpmPrereleases,
+  refusedPrereleases,
+  unusedExceptions,
+} from "./check-prereleases.mjs";
 
 /** Packages as `cargo metadata` lists them. */
 const PACKAGES = [
@@ -57,4 +67,106 @@ test("an exception no longer locked is reported", () => {
   const all = ["ptts 0.4.0-rc.3"];
   assert.deepEqual(unusedExceptions(stable), all);
   assert.deepEqual(unusedExceptions(PACKAGES.slice(1)), all);
+});
+
+test("direct npm dependencies that are stable pass, ignoring transitive pre-releases", () => {
+  const manifests = [
+    { dir: "", manifest: { devDependencies: { eslint: "^10.0.0" } } },
+    { dir: "crates/jarvis-shell", manifest: { dependencies: { svelte: "^5.0.0" } } },
+  ];
+  const lock = {
+    packages: {
+      "node_modules/eslint": { version: "10.17.0" },
+      "node_modules/svelte": { version: "5.60.2" },
+      "node_modules/transitive-dep": { version: "1.0.0-alpha.1" },
+    },
+  };
+  assert.deepEqual(refusedNpmPrereleases(manifests, lock), []);
+});
+
+test("a direct npm pre-release fails in any dependency section", () => {
+  for (const section of ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies"]) {
+    const manifests = [{ dir: "crates/jarvis-shell", manifest: { [section]: { vite: "^8.0.0-beta.1" } } }];
+    const lock = {
+      packages: {
+        "node_modules/vite": { version: "8.0.0-beta.1" },
+      },
+    };
+    assert.deepEqual(refusedNpmPrereleases(manifests, lock), ["vite 8.0.0-beta.1"], section);
+  }
+});
+
+test("workspace node_modules takes precedence over root node_modules", () => {
+  const manifests = [{ dir: "crates/jarvis-shell", manifest: { dependencies: { svelte: "^5.0.0" } } }];
+
+  const localPrerelease = {
+    packages: {
+      "node_modules/svelte": { version: "5.60.2" },
+      "crates/jarvis-shell/node_modules/svelte": { version: "5.61.0-next.1" },
+    },
+  };
+  assert.deepEqual(refusedNpmPrereleases(manifests, localPrerelease), ["svelte 5.61.0-next.1"]);
+
+  const localStable = {
+    packages: {
+      "node_modules/svelte": { version: "5.61.0-next.1" },
+      "crates/jarvis-shell/node_modules/svelte": { version: "5.60.2" },
+    },
+  };
+  assert.deepEqual(refusedNpmPrereleases(manifests, localStable), []);
+});
+
+test("a direct npm dependency missing from package-lock.json fails closed", () => {
+  const manifests = [{ dir: "crates/jarvis-shell", manifest: { dependencies: { ghost: "^1.0.0" } } }];
+  assert.throws(
+    () => refusedNpmPrereleases(manifests, { packages: {} }),
+    /ghost \(crates\/jarvis-shell\/package\.json\)/,
+  );
+  assert.throws(
+    () => refusedNpmPrereleases(manifests, { packages: { "node_modules/ghost": {} } }),
+    /ghost \(crates\/jarvis-shell\/package\.json\)/,
+  );
+  assert.throws(() => refusedNpmPrereleases(manifests, {}), /expected a packages object/);
+  assert.throws(() => refusedNpmPrereleases(manifests, { packages: [] }), /expected a packages object/);
+});
+
+test("readNpmState normalizes relative workspace paths and fails closed on unsupported workspaces", () => {
+  const root = mkdtempSync(join(tmpdir(), "jarvis-prereleases-"));
+  try {
+    mkdirSync(join(root, "crates", "jarvis-shell"), { recursive: true });
+    writeFileSync(
+      join(root, "package.json"),
+      JSON.stringify({ workspaces: ["./crates/jarvis-shell"] }),
+    );
+    writeFileSync(
+      join(root, "crates", "jarvis-shell", "package.json"),
+      JSON.stringify({ dependencies: { svelte: "^5.0.0" } }),
+    );
+    writeFileSync(
+      join(root, "package-lock.json"),
+      JSON.stringify({
+        packages: {
+          "node_modules/svelte": { version: "5.60.2" },
+          "crates/jarvis-shell/node_modules/svelte": { version: "5.61.0-next.1" },
+        },
+      }),
+    );
+
+    const { manifests, packageLock } = readNpmState(root);
+    assert.deepEqual(refusedNpmPrereleases(manifests, packageLock), ["svelte 5.61.0-next.1"]);
+
+    writeFileSync(
+      join(root, "package.json"),
+      JSON.stringify({ workspaces: { packages: ["crates/jarvis-shell"] } }),
+    );
+    assert.throws(() => readNpmState(root), /unsupported workspaces field/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("the repository's locked direct npm dependencies hold no pre-release", () => {
+  const repoRoot = fileURLToPath(new URL("../..", import.meta.url));
+  const { manifests, packageLock } = readNpmState(repoRoot);
+  assert.deepEqual(refusedNpmPrereleases(manifests, packageLock), []);
 });

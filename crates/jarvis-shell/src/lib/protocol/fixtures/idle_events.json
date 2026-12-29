@@ -17,6 +17,7 @@
       "vramUsedMib": 15200,
       "vramTotalMib": 24576,
       "gpuPercent": 1.5,
+      "gpuName": null,
       "cpuPercent": 2.0,
       "tokensPerSecond": 32.0,
       "lastFirstTokenMs": 420,

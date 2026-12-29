@@ -1,4 +1,7 @@
-use jarvis_protocol::{PluginId, ToolCallId};
+use jarvis_protocol::{
+    ConnectionSearch, ConnectionState, ConnectionText, ConnectionUrl, FoundServer, PluginId,
+    ServerOrigin, ToolCallId, TurnId,
+};
 use parking_lot::Mutex;
 
 use super::*;
@@ -15,13 +18,23 @@ fn call(arguments: Value) -> ToolCall {
     }
 }
 
+fn find(arguments: Value) -> ToolCall {
+    ToolCall {
+        tool: CONNECTIONS_FIND.to_owned(),
+        ..call(arguments)
+    }
+}
+
 fn gmail() -> Value {
     json!({ "url": "https://gmailmcp.googleapis.com/mcp/v1" })
 }
 
 /// Records what it is asked to add.
 #[derive(Default)]
-struct Recorder(Mutex<Vec<Proposed>>);
+struct Recorder(
+    Mutex<Vec<Proposed>>,
+    Mutex<Vec<watch::Sender<ConnectionState>>>,
+);
 
 #[async_trait]
 impl ConnectionControl for Recorder {
@@ -29,10 +42,20 @@ impl ConnectionControl for Recorder {
         Vec::new()
     }
 
-    async fn add_proposed(self: Arc<Self>, proposed: Proposed) -> Result<String, String> {
-        let name = proposed.name.to_string();
+    fn linkable(&self) -> Vec<LinkableAccount> {
+        Vec::new()
+    }
+
+    async fn link(self: Arc<Self>, _account: CatalogueId) -> Result<Linking, String> {
+        Err("not linked in these tests".to_owned())
+    }
+
+    async fn add_proposed(self: Arc<Self>, proposed: Proposed) -> Result<Linking, String> {
+        let name = proposed.name.clone();
         self.0.lock().push(proposed);
-        Ok(format!("{name} added"))
+        let (sender, state) = watch::channel(ConnectionState::Connected { tools: Vec::new() });
+        self.1.lock().push(sender);
+        Ok(Linking { name, state })
     }
 }
 
@@ -40,6 +63,36 @@ fn bound(recorder: &Arc<Recorder>) -> ConnectionLink {
     let link = ConnectionLink::default();
     let control: Arc<dyn ConnectionControl> = Arc::clone(recorder) as _;
     link.bind(Arc::downgrade(&control));
+    link
+}
+
+/// Starts and follows an allowed `connections.add` to its end.
+async fn added(link: &ConnectionLink, call: &ToolCall) -> Result<String, String> {
+    start(link, call).await?.ended().await
+}
+
+/// A search that always gives `result`, and records the services asked.
+struct Finder {
+    result: ConnectionSearch,
+    asked: Mutex<Vec<String>>,
+}
+
+#[async_trait]
+impl ConnectionFinder for Finder {
+    async fn search_service(
+        &self,
+        service: &ConnectionText,
+        _cancel: &CancellationToken,
+    ) -> ConnectionSearch {
+        self.asked.lock().push(service.to_string());
+        self.result.clone()
+    }
+}
+
+fn bound_finder(finder: &Arc<Finder>) -> ConnectionLink {
+    let link = ConnectionLink::default();
+    let finder: Arc<dyn ConnectionFinder> = Arc::clone(finder) as _;
+    link.bind_finder(Arc::downgrade(&finder));
     link
 }
 
@@ -82,11 +135,28 @@ fn the_arguments_name_no_permission_and_nothing_else() {
 }
 
 #[test]
+fn find_takes_a_service_name_and_nothing_else() {
+    assert_eq!(check(&find(json!({ "service": "Notion" }))), Ok(()));
+    for arguments in [
+        json!({}),
+        json!({ "service": "" }),
+        json!({ "service": "Notion", "url": "https://mcp.notion.com/mcp" }),
+        json!({ "service": "a".repeat(81) }),
+    ] {
+        assert!(check(&find(arguments.clone())).is_err(), "{arguments}");
+    }
+}
+
+#[test]
 fn another_plugins_tool_of_the_same_name_is_not_the_cores() {
     let mut other = call(json!({}));
     other.plugin_id = PluginId::new("jarvis.mail");
     assert!(!is_add(&other));
     assert_eq!(check(&other), Ok(()));
+    let mut other_find = find(json!({ "service": "Notion" }));
+    other_find.plugin_id = PluginId::new("jarvis.mail");
+    assert!(!is_find(&other_find));
+    assert_eq!(check(&other_find), Ok(()));
 }
 
 #[test]
@@ -106,22 +176,32 @@ fn the_card_names_the_host_and_what_it_reaches() {
 }
 
 #[test]
-fn the_tool_is_offered_only_once_something_answers_it() {
-    assert!(!ConnectionLink::default().offers_tool());
+fn the_tools_are_offered_only_once_something_answers_them() {
+    let empty = ConnectionLink::default();
+    assert!(!empty.offers_tool());
+    assert!(!empty.offers_find());
     let recorder = Arc::new(Recorder::default());
-    assert!(bound(&recorder).offers_tool());
+    let bound = bound(&recorder);
+    assert!(bound.offers_tool());
+    assert!(!bound.offers_find());
+    let finder = Arc::new(Finder {
+        result: ConnectionSearch::NotFound,
+        asked: Mutex::new(Vec::new()),
+    });
+    let found = bound_finder(&finder);
+    assert!(!found.offers_tool());
+    assert!(found.offers_find());
 }
 
 #[tokio::test]
-async fn a_connection_confirmed_on_its_card_is_added() {
+async fn a_connection_confirmed_on_its_card_is_added_and_followed() {
     let recorder = Arc::new(Recorder::default());
     let link = bound(&recorder);
     let mut asked = call(gmail());
     asked.decision = Some(Decision::Ask);
-    assert_eq!(
-        run(&link, &asked).await,
-        Ok("gmailmcp.googleapis.com added".to_owned())
-    );
+    let said = added(&link, &asked).await.expect("added");
+    assert!(said.contains("gmailmcp.googleapis.com"), "{said}");
+    assert!(said.contains("connected"), "{said}");
     let added = recorder.0.lock().clone();
     assert_eq!(added, [Proposed::read(&gmail()).expect("readable")]);
 }
@@ -133,7 +213,73 @@ async fn a_connection_the_gate_did_not_ask_is_never_added() {
     for decision in [None, Some(Decision::Allow)] {
         let mut unasked = call(gmail());
         unasked.decision = decision;
-        assert!(run(&link, &unasked).await.is_err(), "{decision:?}");
+        assert!(added(&link, &unasked).await.is_err(), "{decision:?}");
     }
     assert!(recorder.0.lock().is_empty());
+}
+
+#[tokio::test]
+async fn a_search_gives_the_server_and_keeps_it_for_the_turn() {
+    let server = FoundServer {
+        url: ConnectionUrl::parse("https://mcp.notion.com/mcp").expect("a url"),
+        publisher: "notion.com".to_owned(),
+        origin: ServerOrigin::Registry,
+        official: true,
+    };
+    let finder = Arc::new(Finder {
+        result: ConnectionSearch::Found {
+            servers: vec![server.clone()],
+        },
+        asked: Mutex::new(Vec::new()),
+    });
+    let link = bound_finder(&finder);
+    let turn = TurnId::new("t1");
+    let said = run_find(
+        &link,
+        &turn,
+        &find(json!({ "service": "Notion" })),
+        &CancellationToken::new(),
+    )
+    .await
+    .expect("found");
+    assert!(said.contains("service: Notion"), "{said}");
+    assert!(said.contains("url: https://mcp.notion.com/mcp"), "{said}");
+    assert!(said.contains("publisher: notion.com"), "{said}");
+    assert!(said.contains("official: yes"), "{said}");
+    assert_eq!(finder.asked.lock().as_slice(), ["Notion"]);
+    let cards = link.found(&turn);
+    assert_eq!(cards.len(), 1);
+    assert_eq!(cards[0].service.as_str(), "Notion");
+    assert_eq!(cards[0].server, server);
+    link.forget_found(&turn);
+    assert_eq!(link.found(&turn).len(), 0);
+}
+
+#[tokio::test]
+async fn nothing_found_or_an_unreachable_registry_asks_for_the_address() {
+    for (result, expected) in [
+        (ConnectionSearch::NotFound, "No reliable server was found"),
+        (
+            ConnectionSearch::RegistryUnreachable,
+            "MCP registry could not be read",
+        ),
+    ] {
+        let finder = Arc::new(Finder {
+            result,
+            asked: Mutex::new(Vec::new()),
+        });
+        let link = bound_finder(&finder);
+        let turn = TurnId::new("t1");
+        let said = run_find(
+            &link,
+            &turn,
+            &find(json!({ "service": "Notion" })),
+            &CancellationToken::new(),
+        )
+        .await
+        .expect("an answer");
+        assert!(said.contains(expected), "{said}");
+        assert!(said.contains("ask them for the server's address"), "{said}");
+        assert_eq!(link.found(&turn).len(), 0);
+    }
 }

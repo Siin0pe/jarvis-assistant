@@ -124,6 +124,15 @@ describe("the journey's download step", () => {
     expect(() => button(root, "Réessayer")).toThrow("nothing says Réessayer");
   });
 
+  it("says the models could not be read, and stops saying it reads them", () => {
+    const root = render(DownloadStep, { install: { ...install("failed", []), error: "folder" }, send: sink().send });
+
+    expect(root.textContent).not.toContain("Lecture des modèles…");
+    expect(root.querySelector('[role="progressbar"]')).toBeNull();
+    expect(find(root, '[role="alert"]').textContent).toBe("Jarvis ne peut pas écrire dans le dossier des modèles.");
+    expect(button(root, "Réessayer").disabled).toBe(false);
+  });
+
   it("pauses a running download and resumes a paused one, at the bytes kept", async () => {
     const running = sink();
     const going = render(DownloadStep, { install: downloading(), send: running.send });

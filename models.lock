@@ -23,18 +23,6 @@ version = 1
 # Voice activity detection (JAR-84)
 
 [[models]]
-id = "silero-vad-v5"
-description = "Silero VAD v5.1.2, voice activity detection named by the spec (§6.1), replaced by v6.3 (ADR-0033)"
-license = "MIT"
-homepage = "https://github.com/snakers4/silero-vad"
-
-[[models.files]]
-name = "silero_vad.onnx"
-url = "https://raw.githubusercontent.com/snakers4/silero-vad/v5.1.2/src/silero_vad/data/silero_vad.onnx"
-size = 2327524
-sha256 = "2623a2953f6ff3d2c1e61740c6cdb7168133479b267dfef114a4a3cc5bdd788f"
-
-[[models]]
 id = "silero-vad-v6"
 description = "Silero VAD v6.3, voice activity detection, chosen over v5 by the bench of JAR-84 (ADR-0033)"
 license = "MIT"
@@ -46,18 +34,6 @@ name = "silero_vad.onnx"
 url = "https://raw.githubusercontent.com/snakers4/silero-vad/v6.3/src/silero_vad/data/silero_vad.onnx"
 size = 2204103
 sha256 = "f6f4407b41e05e277e7f5cfd9b9ae957b1dfe763c6076a934734c0b448e09b31"
-
-[[models]]
-id = "ten-vad"
-description = "TEN VAD, voice activity detection, candidate against Silero (sherpa-onnx export)"
-license = "Apache-2.0 with additional conditions (see the LICENSE of TEN-framework/ten-vad)"
-homepage = "https://github.com/TEN-framework/ten-vad"
-
-[[models.files]]
-name = "ten-vad.onnx"
-url = "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/ten-vad.onnx"
-size = 332211
-sha256 = "718cb7eef47e3cf5ddbe7e967a7503f46b8b469c0706872f494dfa921b486206"
 
 # Streaming speech recognition (JAR-85)
 
@@ -120,7 +96,7 @@ sha256 = "37fb3f2a7bcb85e5fff3f1f66be04e6fbb05077a22f56d177fe85704e945fb31"
 
 [[models]]
 id = "parakeet-tdt-0.6b-v3-int8"
-description = "Parakeet TDT 0.6B v3 int8, offline: the heavy recognition model's second pass, and a bench model on a sliding window (sherpa-onnx)"
+description = "Parakeet TDT 0.6B v3 int8, offline: the heavy recognition model's second pass (sherpa-onnx)"
 license = "CC-BY-4.0"
 homepage = "https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3"
 app = "listening"
@@ -151,7 +127,7 @@ sha256 = "d58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d"
 
 [[models]]
 id = "canary-180m-flash-int8"
-description = "Canary 180M Flash int8 (en, es, de, fr), offline: the medium recognition model's second pass, and a bench model on a sliding window (sherpa-onnx)"
+description = "Canary 180M Flash int8 (en, es, de, fr), offline: the medium recognition model's second pass (sherpa-onnx)"
 license = "CC-BY-4.0"
 homepage = "https://huggingface.co/nvidia/canary-180m-flash"
 app = "listening"
@@ -161,87 +137,6 @@ name = "sherpa-onnx-nemo-canary-180m-flash-en-es-de-fr-int8.tar.bz2"
 url = "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-canary-180m-flash-en-es-de-fr-int8.tar.bz2"
 size = 153692328
 sha256 = "7a38ed8b13f014ad632b09ff8d22e0c6f1359dd046af9235d281dfae841b9ab9"
-unpack = "tar_bz2"
-
-# Speech synthesis (JAR-86): two Piper voices per language, under licenses
-# that allow any use (each voice's MODEL_CARD in rhasspy/piper-voices).
-
-[[models]]
-id = "piper-fr-siwis-medium"
-description = "Piper voice fr_FR siwis medium, female (sherpa-onnx)"
-license = "CC-BY-4.0 (SIWIS dataset)"
-homepage = "https://huggingface.co/rhasspy/piper-voices/tree/main/fr/fr_FR/siwis/medium"
-
-[[models.files]]
-name = "vits-piper-fr_FR-siwis-medium.tar.bz2"
-url = "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-fr_FR-siwis-medium.tar.bz2"
-size = 67207459
-sha256 = "375909aa30842b3a4efa10b1beb1d761af792960ae6873b4d53889f96c66195b"
-unpack = "tar_bz2"
-
-[[models]]
-id = "piper-fr-upmc-medium"
-description = "Piper voice fr_FR upmc medium, two speakers: Jessica and Pierre (sherpa-onnx)"
-license = "CC-BY-SA-4.0 (UPMC datasets)"
-homepage = "https://huggingface.co/rhasspy/piper-voices/tree/main/fr/fr_FR/upmc/medium"
-
-[[models.files]]
-name = "vits-piper-fr_FR-upmc-medium.tar.bz2"
-url = "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-fr_FR-upmc-medium.tar.bz2"
-size = 80422639
-sha256 = "e9830a331a16f6cc5ef3116a287065e015d3495c3f56b974889a266da7f89a7f"
-unpack = "tar_bz2"
-
-[[models]]
-id = "piper-en-joe-medium"
-description = "Piper voice en_US joe medium, male (sherpa-onnx)"
-license = "CC0-1.0 (dataset)"
-homepage = "https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/joe/medium"
-
-[[models.files]]
-name = "vits-piper-en_US-joe-medium.tar.bz2"
-url = "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-en_US-joe-medium.tar.bz2"
-size = 67169394
-sha256 = "261b903a1fb2ce621e2b5b14233cd41223c3b9f9590f896c11daee4df22d9bd3"
-unpack = "tar_bz2"
-
-[[models]]
-id = "piper-en-kristin-medium"
-description = "Piper voice en_US kristin medium, female (sherpa-onnx)"
-license = "Public domain (dataset)"
-homepage = "https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/kristin/medium"
-
-[[models.files]]
-name = "vits-piper-en_US-kristin-medium.tar.bz2"
-url = "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-en_US-kristin-medium.tar.bz2"
-size = 67259230
-sha256 = "c2206f572df2956c50b1ae3367eebce3853c663e890cba8048cd62b1e4dbe6c7"
-unpack = "tar_bz2"
-
-[[models]]
-id = "pocket-tts-int8"
-description = "Kyutai Pocket TTS int8, English only in this export (sherpa-onnx; JAR-86)"
-license = "CC-BY-4.0"
-homepage = "https://huggingface.co/kyutai/pocket-tts"
-
-[[models.files]]
-name = "sherpa-onnx-pocket-tts-int8-2026-01-26.tar.bz2"
-url = "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/sherpa-onnx-pocket-tts-int8-2026-01-26.tar.bz2"
-size = 98337865
-sha256 = "f4da7c7bd465f7b91e89191487fe90504396a51d6f0bcf94d0787633e2657293"
-unpack = "tar_bz2"
-
-[[models]]
-id = "supertonic-3-int8"
-description = "Supertone Supertonic 3 int8, 31 languages with French, no phonemizer (sherpa-onnx; JAR-86)"
-license = "OpenRAIL-M (weights), MIT (code)"
-homepage = "https://huggingface.co/Supertone/supertonic-3"
-
-[[models.files]]
-name = "sherpa-onnx-supertonic-3-tts-int8-2026-05-11.tar.bz2"
-url = "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/sherpa-onnx-supertonic-3-tts-int8-2026-05-11.tar.bz2"
-size = 128774318
-sha256 = "82fa96f91c4ef8abaae3a14a3f4153facf88bed821d1f7331cec2700f432c427"
 unpack = "tar_bz2"
 
 # The voices of Jarvis: Kyutai's Pocket TTS (ADR-0042, replacing ADR-0032's
@@ -501,21 +396,6 @@ name = "Marius"
 lang = "en"
 engine = "pocket"
 speaker = 0
-
-# The bench's keyword spotter (`jarvis-bench chain idle`)
-
-[[models]]
-id = "kws-zipformer-gigaspeech-3.3m"
-description = "sherpa-onnx KeywordSpotter, English Zipformer 3.3M (GigaSpeech), for the bench's listening chain at rest; no Jarvis binary loads it"
-license = "Apache-2.0"
-homepage = "https://github.com/k2-fsa/sherpa-onnx"
-
-[[models.files]]
-name = "sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01.tar.bz2"
-url = "https://github.com/k2-fsa/sherpa-onnx/releases/download/kws-models/sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01.tar.bz2"
-size = 17626723
-sha256 = "f170013b4716e41b62b9bfd809687c207cef798ef9bc6534d524e17af9b6561a"
-unpack = "tar_bz2"
 
 # Language models and their vision projectors, one per GPU memory tier
 # (JAR-253, from the catalogue research of 2026-12-09). Sizes and digests

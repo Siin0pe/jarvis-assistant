@@ -1,12 +1,13 @@
 // @vitest-environment happy-dom
 // The bottom of the full screen: the answer written from the
 // deltas, a stopped or failed turn, and the keyboard entry's commands.
-import { flushSync, tick } from "svelte";
+import { flushSync, tick, type ComponentProps } from "svelte";
 import { describe, expect, it, vi } from "vitest";
 import type { Send } from "../../bridge/send";
 import type { Clock } from "../../clock";
 import { loadFixture } from "../../demo/fixtures";
 import type { Command } from "../../protocol/Command";
+import type { CommandOutcome } from "../../protocol/CommandOutcome";
 import { apply, initialState, type HudState, type TurnView } from "../../stores/hud";
 import { find, render } from "../../ui/test/mount";
 import Answer from "./Answer.svelte";
@@ -240,8 +241,85 @@ describe("the answer", () => {
     expect(request.getAttribute("role")).toBe("region");
     expect(request.getAttribute("aria-label")).toBe("Ta demande");
     expect(request.textContent).toMatch(/^« Bon alors écoute, .* cet après-midi \? »$/);
-    expect(request.nextElementSibling).toBe(find(root, ".answer"));
+    expect(request.parentElement?.nextElementSibling).toBe(find(root, ".answer").parentElement);
+    // Each box's own frame draws its keyboard focus (`style.test.ts`).
+    expect(request.parentElement?.classList).toContain("frame");
+    expect(find(root, ".answer").parentElement?.classList).toContain("frame");
     expect(request.contains(find(root, ".answer"))).toBe(false);
+  });
+
+  it("shows the partial text in the request box before any turn exists", () => {
+    const root = render(Answer, { turn: null, clock: { now: () => 0 }, partial: "bonjour" });
+    expect(find(root, ".request").textContent).toBe("« bonjour… »");
+    expect(find(root, ".partial")).not.toBeNull();
+    expect(root.querySelector(".answer")).toBeNull();
+    expect(root.querySelector("[aria-live]")).toBeNull();
+  });
+
+  it("hides a finished answer while the partial lasts and brings it back when cleared", () => {
+    const state = stateWith("Une réponse.");
+    apply(state, {
+      seq: 3,
+      tsMs: 2,
+      turnId: "t",
+      event: {
+        type: "turn.ended",
+        status: "done",
+        latency: { firstTokenMs: null, firstWordMs: null, totalMs: 0 },
+        error: null,
+      },
+    });
+    const props = liveProps<{ turn: TurnView | null; clock: Clock; partial: string }>({
+      turn: state.turn,
+      clock: { now: () => 0 },
+      partial: "bonjour",
+    });
+    const root = render(Answer, props);
+    expect(find(root, ".request").textContent).toBe("« bonjour… »");
+    expect(root.querySelector(".answer")).toBeNull();
+    props.partial = "";
+    flushSync();
+    expect(find(root, ".request").textContent).toBe("« ? »");
+    expect(find(root, ".answer")).not.toBeNull();
+  });
+
+  it("shows the names of the files with their own request, never with the one being spoken", () => {
+    const { turn } = stateWith("Une réponse.");
+    if (turn === null) throw new Error("no turn");
+    const props = liveProps<{ turn: TurnView | null; clock: Clock; partial: string }>({
+      turn: { ...turn, input: { source: "text", text: "", attachments: ["/notes/cours.pdf"] } },
+      clock: { now: () => 0 },
+      partial: "",
+    });
+    const root = render(Answer, props);
+    expect(find(root, ".request").textContent).toContain("cours.pdf");
+    props.partial = "bonjour";
+    flushSync();
+    expect(find(root, ".request").textContent).toBe("« bonjour… »");
+  });
+
+  it("keeps a running answer while the request line changes, then replaces it in place", () => {
+    const state = stateWith("Une réponse.");
+    const props = liveProps<{
+      turn: TurnView | null;
+      clock: Clock;
+      partial: string;
+      reducedMotion: boolean;
+    }>({
+      turn: state.turn,
+      clock: { now: () => 0 },
+      partial: "bonjour",
+      reducedMotion: true,
+    });
+    const root = render(Answer, props);
+    expect(find(root, ".request").textContent).toBe("« bonjour… »");
+    expect(find(root, ".answer")).not.toBeNull();
+    const request = find(root, ".request");
+    props.partial = "";
+    props.turn = { ...turnOf(state), input: { source: "voice", text: "bonjour toi", lang: "fr" } };
+    flushSync();
+    expect(find(root, ".request")).toBe(request);
+    expect(request.textContent).toBe("« bonjour toi »");
   });
 
   it("shows Markdown as plain text without its marks, and HTML never as markup", () => {
@@ -278,7 +356,7 @@ describe("the keyboard entry", () => {
       sent.push(command);
       return answer;
     });
-    const root = render(Composer, { turn, send, ready });
+    const root = render(Composer, { turn, send, ready, speaking: false, listening: false });
     return { root, sent };
   }
 
@@ -292,7 +370,7 @@ describe("the keyboard entry", () => {
     input.dispatchEvent(new Event("input", { bubbles: true }));
     find<HTMLFormElement>(root, "form").requestSubmit();
     await vi.waitFor(() => expect(root.querySelector("input")).toBeNull());
-    expect(sent).toEqual([{ type: "turn.submit", text: "Quelle heure est-il ?" }]);
+    expect(sent).toEqual([{ type: "turn.submit", text: "Quelle heure est-il ?", attachments: null }]);
   });
 
   it("is not opened by a shortcut or by Space", () => {
@@ -341,7 +419,7 @@ describe("the keyboard entry", () => {
 
   it("disables the open field and its button once the model cannot answer", async () => {
     const send = vi.fn<Send>(async () => ({ status: "turn_started", turnId: "t2" }));
-    const props = liveProps<{ turn: TurnView | null; send: Send; ready: boolean }>({ turn: null, send, ready: true });
+    const props = liveProps<ComponentProps<typeof Composer>>({ turn: null, send, ready: true, speaking: false, listening: false });
     const root = render(Composer, props);
     key(document.body, { key: "Q" });
     props.ready = false;
@@ -353,13 +431,79 @@ describe("the keyboard entry", () => {
     expect(send).not.toHaveBeenCalled();
   });
 
-  it("offers « Arrêter » during a turn, which interrupts that turn", async () => {
+  function button(root: ParentNode, name: string): HTMLButtonElement {
+    const found = [...root.querySelectorAll("button")].find((b) => b.textContent?.trim() === name);
+    if (found === undefined) throw new Error(`no « ${name} »`);
+    return found;
+  }
+
+  it("offers « Arrêter » during a turn, as one command of the core", async () => {
     const { state } = await replay("typed_stop", 4_000);
     const { root, sent } = mountComposer(turnOf(state), { status: "accepted" });
-    const stop = [...root.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Arrêter");
-    if (stop === undefined) throw new Error("no « Arrêter »");
-    stop.click();
-    await vi.waitFor(() => expect(sent).toEqual([{ type: "turn.interrupt", turnId: "turn-8" }]));
+    button(root, "Arrêter").click();
+    // The focus stays on it while the core answers.
+    expect(button(root, "Arrêter").disabled).toBe(false);
+    await vi.waitFor(() => expect(button(root, "Arrêter").getAttribute("aria-disabled")).toBe("false"));
+    expect(sent).toEqual([{ type: "conversation.suspend" }]);
+  });
+
+  it("offers « Arrêter » while an answer is still spoken once its turn ended", async () => {
+    const send = vi.fn<Send>(async () => ({ status: "accepted" }));
+    const root = render(Composer, { turn: null, send, ready: true, speaking: true, listening: true });
+    button(root, "Arrêter").click();
+    await vi.waitFor(() => expect(send.mock.calls).toEqual([[{ type: "conversation.suspend" }]]));
+  });
+
+  it("names the button for the pause when Jarvis is silent and listens", async () => {
+    const send = vi.fn<Send>(async () => ({ status: "accepted" }));
+    const root = render(Composer, { turn: null, send, ready: true, speaking: false, listening: true });
+    expect([...root.querySelectorAll("button")].map((b) => b.textContent?.trim())).not.toContain("Arrêter");
+    button(root, "Mettre l'écoute en pause").click();
+    await vi.waitFor(() => expect(send.mock.calls).toEqual([[{ type: "conversation.suspend" }]]));
+  });
+
+  it("gives its focus to « Écrire » once there is nothing left to pause", async () => {
+    const send = vi.fn<Send>(async () => ({ status: "accepted" }));
+    const props = liveProps<ComponentProps<typeof Composer>>({ turn: null, send, ready: true, speaking: false, listening: true });
+    const root = render(Composer, props);
+    button(root, "Mettre l'écoute en pause").focus();
+    props.listening = false;
+    flushSync();
+    await vi.waitFor(() => expect(document.activeElement).toBe(find(root, "button.open")));
+  });
+
+  it("marks « Envoyer » pending with aria-disabled while a request is on its way, and sends once", async () => {
+    let answer: (outcome: CommandOutcome) => void = () => {};
+    const sent: Command[] = [];
+    const send = vi.fn<Send>(
+      (command) =>
+        new Promise<CommandOutcome>((resolve) => {
+          sent.push(command);
+          answer = resolve;
+        }),
+    );
+    const root = render(Composer, { turn: null, send, ready: true, speaking: false, listening: false });
+    key(document.body, { key: "a" });
+    const form = find<HTMLFormElement>(root, "form");
+    form.requestSubmit();
+    flushSync();
+    const submit = find<HTMLButtonElement>(root, "button[type=submit]");
+    expect(submit.getAttribute("aria-disabled")).toBe("true");
+    expect(submit.disabled).toBe(false);
+    form.requestSubmit();
+    await tick();
+    expect(sent).toHaveLength(1);
+    answer({ status: "turn_started", turnId: "t2" });
+    await vi.waitFor(() => expect(root.querySelector("input")).toBeNull());
+  });
+
+  it("says why when Jarvis could not be reached", async () => {
+    const send = vi.fn<Send>(async () => {
+      throw new Error("out of reach");
+    });
+    const root = render(Composer, { turn: null, send, ready: true, speaking: true, listening: false });
+    button(root, "Arrêter").click();
+    await vi.waitFor(() => expect(root.querySelector("[role=alert]")).not.toBeNull());
   });
 
   it("offers no « Arrêter » once the turn ended", async () => {

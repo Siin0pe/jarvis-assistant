@@ -63,6 +63,22 @@ fn keeps_abbreviations_and_initials() {
 }
 
 #[test]
+fn keeps_abbreviations_of_eras_and_pages_in_their_sentence() {
+    assert_eq!(
+        split("Il est né en 100 av. J.-C. et mort en 44 av. J.-C. selon les textes."),
+        ["Il est né en 100 av. J.-C. et mort en 44 av. J.-C. selon les textes."]
+    );
+    assert_eq!(
+        split("Il a vécu apr. J.-C. selon les textes."),
+        ["Il a vécu apr. J.-C. selon les textes."]
+    );
+    assert_eq!(
+        split("Voir p. 12 pour le détail. Puis tourner la page."),
+        ["Voir p. 12 pour le détail.", "Puis tourner la page."]
+    );
+}
+
+#[test]
 fn keeps_runs_of_marks_together() {
     assert_eq!(
         split("Attends... Bon ! Quoi ?! Oui… Non."),
@@ -122,6 +138,24 @@ fn waits_when_a_dot_may_be_a_decimal_point() {
     assert_eq!(splitter.feed("Il fait 21."), Vec::<String>::new());
     assert_eq!(splitter.feed("5 degrés. "), Vec::<String>::new());
     assert_eq!(splitter.feed("Ok"), ["Il fait 21.5 degrés."]);
+}
+
+#[test]
+fn tells_which_sentences_start_a_line() {
+    let mut splitter = SentenceSplitter::new();
+    let mut sentences = Vec::new();
+    for delta in ["Un. Deux.", "\n", "Trois.", "\n\nQua", "tre."] {
+        sentences.extend(splitter.feed_lines(delta));
+    }
+    sentences.extend(splitter.flush_lines());
+    let breaks: Vec<(&str, usize)> = sentences
+        .iter()
+        .map(|sentence| (sentence.text.as_str(), sentence.breaks))
+        .collect();
+    assert_eq!(
+        breaks,
+        [("Un.", 0), ("Deux.", 0), ("Trois.", 1), ("Quatre.", 2)]
+    );
 }
 
 #[test]

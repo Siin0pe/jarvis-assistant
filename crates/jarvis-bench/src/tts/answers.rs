@@ -91,7 +91,7 @@ pub fn load(path: &Path) -> Result<Vec<Answer>, AnswersError> {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{Answer, AnswersError, Lang, Path, load};
 
     fn load_text(text: &str) -> Result<Vec<Answer>, AnswersError> {
         let dir = tempfile::tempdir().unwrap();

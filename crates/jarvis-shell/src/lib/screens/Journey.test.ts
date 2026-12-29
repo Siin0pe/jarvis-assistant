@@ -5,9 +5,11 @@
 import { flushSync, mount, unmount } from "svelte";
 import { describe, expect, it } from "vitest";
 import type { Send } from "../bridge/send";
+import { LANGUAGES } from "../i18n";
 import type { Command } from "../protocol/Command";
 import type { CommandError } from "../protocol/CommandError";
 import type { CommandOutcome } from "../protocol/CommandOutcome";
+import type { CoreSettings } from "../protocol/CoreSettings";
 import type { InstallPhase } from "../protocol/InstallPhase";
 import type { MachineState } from "../protocol/MachineState";
 import type { ModelInstall } from "../protocol/ModelInstall";
@@ -48,6 +50,7 @@ function onCard(step: OnboardingStep, profileChosen = false): OnboardingState {
     machine: {
       card: {
         name: "NVIDIA GeForce RTX 5080",
+        backend: "cuda",
         vramTotalMib: 16_303,
         vramFreeMib: 14_100,
         driverVersion: "580.65.06",
@@ -58,7 +61,6 @@ function onCard(step: OnboardingStep, profileChosen = false): OnboardingState {
       driverTooOld: false,
       proposedProfile: "16gb",
       belowSmallestTier: false,
-      broughtModelMaxMib: 15_279,
       recommendedRecognition: "medium",
     },
     models: [
@@ -67,6 +69,7 @@ function onCard(step: OnboardingStep, profileChosen = false): OnboardingState {
         name: "Qwen3.5-4B",
         downloadBytes: 3_413_361_504,
         vramMib: 4_301,
+        contextBytesPerToken: 17_408,
         cardGib: 4,
         strength: "toolUse",
         fits: true,
@@ -77,6 +80,7 @@ function onCard(step: OnboardingStep, profileChosen = false): OnboardingState {
         name: "Qwen3.8-27B",
         downloadBytes: 14_074_000_992,
         vramMib: 14_848,
+        contextBytesPerToken: 34_816,
         cardGib: 16,
         strength: "largeDense",
         fits: true,
@@ -87,6 +91,7 @@ function onCard(step: OnboardingStep, profileChosen = false): OnboardingState {
         name: "Qwen4-35B-A3B",
         downloadBytes: 33_512_032_704,
         vramMib: 21_709,
+        contextBytesPerToken: 10_880,
         cardGib: 32,
         strength: "mostCapable",
         fits: false,
@@ -164,6 +169,7 @@ function machine(overrides: Partial<MachineState> = {}): MachineState {
   return {
     card: {
       name: "NVIDIA GeForce RTX 5080",
+      backend: "cuda",
       vramTotalMib: 16_303,
       vramFreeMib: 15_279,
       driverVersion: "580.65.06",
@@ -174,7 +180,6 @@ function machine(overrides: Partial<MachineState> = {}): MachineState {
     driverTooOld: false,
     proposedProfile: "16gb",
     belowSmallestTier: false,
-    broughtModelMaxMib: 15_279,
     recommendedRecognition: "medium",
     ...overrides,
   };
@@ -201,6 +206,80 @@ describe("the journey's frame", () => {
 
     expect(root.textContent).toContain("Jarvis répond à ta voix et agit pour toi.");
     expect(root.querySelector(".lead")).toBeNull();
+  });
+
+  /** A core that keeps the settings it accepts, for the language choice. */
+  function settingsCore(
+    start: CoreSettings = settings({ revision: 4 }),
+    refusal?: CommandOutcome,
+  ): { send: Send; sent: Command[]; held: () => CoreSettings } {
+    const sent: Command[] = [];
+    let held = start;
+    const send: Send = async (command) => {
+      sent.push(command);
+      if (command.type === "settings.get") return { status: "settings", settings: held };
+      if (command.type === "settings.update") {
+        if (refusal !== undefined) return refusal;
+        held = { ...command.settings, revision: held.revision + 1 };
+        return { status: "accepted" };
+      }
+      return { status: "accepted" };
+    };
+    return { send, sent, held: () => held };
+  }
+
+  it("offers the language on the first screen and the welcome step, from Lang's list", async () => {
+    const current = settings({ revision: 4 });
+    for (const step of ["folder", "welcome"] as const) {
+      const { send } = settingsCore(current);
+      const root = render(Journey, { journey: journey(step), settings: current, send });
+      const buttons = [...root.querySelectorAll<HTMLButtonElement>(".language")];
+      expect(buttons.map((one) => one.textContent?.trim())).toEqual(
+        LANGUAGES.map((language) => texts.languages.name(language)),
+      );
+      expect(buttons.filter((one) => one.getAttribute("aria-pressed") === "true").map((one) => one.textContent?.trim())).toEqual([
+        texts.languages.name(current.language),
+      ]);
+    }
+  });
+
+  it("sends the language chosen on the first screen, applied at once", async () => {
+    const current = settings({ revision: 4 });
+    const { send, sent, held } = settingsCore(current);
+    const chosen = LANGUAGES.find((language) => language !== current.language);
+    if (chosen === undefined) throw new Error("only one language");
+    const root = render(Journey, { journey: journey("folder"), settings: current, send });
+
+    button(root, texts.languages.name(chosen)).click();
+    await settled();
+
+    expect(sent).toContainEqual({
+      type: "settings.update",
+      settings: { ...current, language: chosen },
+    });
+    expect(held().language).toBe(chosen);
+    expect(
+      [...root.querySelectorAll<HTMLButtonElement>('.language[aria-pressed="true"]')].map((one) => one.textContent?.trim()),
+    ).toEqual([texts.languages.name(chosen)]);
+  });
+
+  it("keeps the language and says why when the first screen's choice is refused", async () => {
+    const current = settings({ revision: 4 });
+    const { send } = settingsCore(current, {
+      status: "rejected",
+      error: { code: "invalid_argument", reason: "x" },
+    });
+    const chosen = LANGUAGES.find((language) => language !== current.language);
+    if (chosen === undefined) throw new Error("only one language");
+    const root = render(Journey, { journey: journey("folder"), settings: current, send });
+
+    button(root, texts.languages.name(chosen)).click();
+    await settled();
+
+    expect(find(root, '[role="alert"]').textContent).toBe(texts.voice.refused.other);
+    expect(
+      [...root.querySelectorAll<HTMLButtonElement>('.language[aria-pressed="true"]')].map((one) => one.textContent?.trim()),
+    ).toEqual([texts.languages.name(current.language)]);
   });
 
   it("mounts the folder step inside the frame, on the core's folder", () => {
@@ -249,7 +328,7 @@ describe("the journey's frame", () => {
     ]);
   });
 
-  it("sends the choice to the next step without an NVIDIA card", () => {
+  it("sends the choice to the next step without a graphics card", () => {
     const root = render(Journey, { journey: machineStep(machine({ card: null })) });
 
     expect([...root.querySelectorAll(".part .label")].map((label) => label.textContent)).toEqual([
@@ -257,12 +336,12 @@ describe("the journey's frame", () => {
       "Mémoire vive",
     ]);
     expect(find(root, ".advice").textContent).toBe(
-      "Aucune carte NVIDIA trouvée : les réponses seront plus lentes.",
+      "Aucune carte graphique compatible trouvée : les réponses seront plus lentes.",
     );
   });
 
   it("says a memory it could not read and sends the choice to the next step", () => {
-    const card = { name: "NVIDIA GeForce RTX 5080", vramTotalMib: null, vramFreeMib: null, driverVersion: null };
+    const card = { name: "NVIDIA GeForce RTX 5080", backend: "cuda" as const, vramTotalMib: null, vramFreeMib: null, driverVersion: null };
     const root = render(Journey, { journey: machineStep(machine({ card })) });
 
     expect(find(root, ".part.card .name").textContent).toBe("NVIDIA GeForce RTX 5080");

@@ -6,9 +6,7 @@ use std::sync::mpsc as std_mpsc;
 
 use parking_lot::Mutex;
 
-use crate::history::{
-    HISTORY_PREVIEW_CHARS, HistoryCursor, HistoryPage, HistoryQuery, SessionHead, SessionSummary,
-};
+use crate::history::{HistoryCursor, HistoryPage, HistoryQuery, SessionHead, SessionSummary};
 use crate::ids::{ModelProfileId, SessionId, TurnId};
 use crate::model::{ModelProfile, SavedProfiles};
 use crate::settings::CoreSettings;
@@ -117,7 +115,7 @@ pub struct MockSettingsStore {
     autostart_asked: Mutex<bool>,
     onboarding: Mutex<Option<crate::OnboardingProgress>>,
     models_folder: Mutex<Option<crate::ModelsFolder>>,
-    previous_models_folder: Mutex<Option<crate::ModelsPath>>,
+    previous_models_folders: Mutex<Vec<crate::PreviousModelsFolder>>,
     last_destination: Mutex<Option<crate::ModelsPath>>,
     shortcuts: Mutex<BTreeMap<ShortcutAction, String>>,
     saves: Mutex<u32>,
@@ -136,7 +134,7 @@ impl MockSettingsStore {
             autostart_asked: Mutex::default(),
             onboarding: Mutex::default(),
             models_folder: Mutex::default(),
-            previous_models_folder: Mutex::default(),
+            previous_models_folders: Mutex::default(),
             last_destination: Mutex::default(),
             shortcuts: Mutex::default(),
             saves: Mutex::default(),
@@ -196,10 +194,10 @@ impl MockSettingsStore {
         self.models_folder.lock().clone()
     }
 
-    /// The previous models folder recorded, `None` when none was.
+    /// The previous models folders recorded, empty when none are pending.
     #[must_use]
-    pub fn previous_models_folder(&self) -> Option<crate::ModelsPath> {
-        self.previous_models_folder.lock().clone()
+    pub fn previous_models_folders(&self) -> Vec<crate::PreviousModelsFolder> {
+        self.previous_models_folders.lock().clone()
     }
 
     /// The destination of the last models folder record.
@@ -268,21 +266,30 @@ impl SettingsStore for MockSettingsStore {
         &self,
         folder: Option<&crate::ModelsFolder>,
         destination: &crate::ModelsPath,
-        previous: Option<&crate::ModelsPath>,
+        previous: Option<&crate::PreviousModelsFolder>,
     ) -> Result<(), StoreError> {
         self.record(|| {
             *self.models_folder.lock() = folder.cloned();
-            *self.previous_models_folder.lock() = previous.cloned();
+            let mut pending = self.previous_models_folders.lock();
+            pending.retain(|entry| entry.path() != destination.path());
+            if let Some(previous) = previous
+                && previous.path() != destination.path()
+                && !pending.iter().any(|entry| entry.path() == previous.path())
+            {
+                pending.push(previous.clone());
+            }
             *self.last_destination.lock() = Some(destination.clone());
         })
     }
 
-    fn clear_previous_models_folder(&self, previous: &crate::ModelsPath) -> Result<(), StoreError> {
+    fn clear_previous_models_folder(
+        &self,
+        previous: &crate::PreviousModelsFolder,
+    ) -> Result<(), StoreError> {
         self.record(|| {
-            let mut slot = self.previous_models_folder.lock();
-            if slot.as_ref() == Some(previous) {
-                *slot = None;
-            }
+            self.previous_models_folders
+                .lock()
+                .retain(|entry| entry != previous);
         })
     }
 }
@@ -389,12 +396,7 @@ impl SessionStore for MockSessionStore {
                 // As storage: the preview only, not the whole request.
                 query.query.is_none_or(|text| {
                     session.turns.first().is_some_and(|turn| {
-                        let preview: String = turn
-                            .input
-                            .text()
-                            .chars()
-                            .take(HISTORY_PREVIEW_CHARS)
-                            .collect();
+                        let preview: String = turn.input.preview();
                         preview
                             .to_ascii_lowercase()
                             .contains(&text.to_ascii_lowercase())
@@ -403,13 +405,10 @@ impl SessionStore for MockSessionStore {
             })
             .map(|session| SessionSummary {
                 id: session.id.clone(),
-                preview: session.turns.first().map_or_default(|turn| {
-                    turn.input
-                        .text()
-                        .chars()
-                        .take(HISTORY_PREVIEW_CHARS)
-                        .collect()
-                }),
+                preview: session
+                    .turns
+                    .first()
+                    .map_or_default(|turn| turn.input.preview()),
                 turn_count: u32::try_from(session.turns.len()).unwrap_or(u32::MAX),
                 created_at_ms: session.created_at_ms,
                 updated_at_ms: session.updated_at_ms,

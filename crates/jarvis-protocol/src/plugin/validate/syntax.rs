@@ -1,7 +1,7 @@
 //! The syntax of the strings a manifest carries: names, hosts, colours,
 //! shortcuts, paths and templates, as the validation rules read them.
 
-use crate::plugin::manifest::ManifestError;
+use crate::plugin::manifest_error::ManifestError;
 
 /// Text with `{/pointer}` placeholders: braces balanced, never nested,
 /// each holding a JSON pointer.

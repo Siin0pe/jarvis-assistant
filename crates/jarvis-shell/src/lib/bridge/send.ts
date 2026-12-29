@@ -1,5 +1,6 @@
 // The HUD's one way to send a command to the core: every screen
-// calls `send`, and nothing else in the HUD calls Tauri's `invoke`.
+// calls `send`. The other Tauri commands are no message to the core: the
+// feed's (`feed.ts`) and a pasted image's (`fullscreen/answer/clipboard.ts`).
 //
 // The core answers every command it can read with a `CommandOutcome`, a
 // refusal included (`{ status: "rejected", error }`): screens read the

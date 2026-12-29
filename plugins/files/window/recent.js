@@ -2,6 +2,9 @@
 // changes, and each one as a line of the list. Kept apart from the page so
 // the HUD's tests read it.
 
+import { translator } from "./jarvis-texts.js";
+import catalogues from "./texts.js";
+
 /**
  * @typedef {"write" | "rename" | "move" | "delete"} Action
  * @typedef {{ at: number, action: Action, path: string, to?: string }} Change
@@ -47,42 +50,31 @@ export function split(path) {
   return { name: path.slice(cut + 1), folder: path.slice(0, cut) || path.slice(0, cut + 1) };
 }
 
-const FR = {
-  lang: "fr",
-  title: "Fichiers",
-  listTitle: "Derniers changements",
-  loading: "Lecture des derniers changements…",
-  failed: "Jarvis n'a pas pu lire ses derniers changements.",
-  empty: "Jarvis n'a encore rien changé dans tes fichiers.",
-  read: "Lire les derniers changements de fichiers",
-  foldersTitle: "Dossiers",
-  foldersText: "Choisis dans Confidentialité les dossiers que Jarvis peut lire et changer.",
-  folders: "Ouvrir Confidentialité",
-  /** @type {Record<Action, string>} */
-  actions: { write: "Écrit", rename: "Renommé", move: "Déplacé", delete: "Supprimé" },
-};
-
-/** @type {typeof FR} */
-const EN = {
-  lang: "en",
-  title: "Files",
-  listTitle: "Last changes",
-  loading: "Reading the last changes…",
-  failed: "Jarvis could not read its last changes.",
-  empty: "Jarvis has not changed any of your files yet.",
-  read: "Read the last changes to files",
-  foldersTitle: "Folders",
-  foldersText: "Choose in Privacy the folders Jarvis may read and change.",
-  folders: "Open Privacy",
-  actions: { write: "Written", rename: "Renamed", move: "Moved", delete: "Deleted" },
-};
-
 /**
- * The window's words in `lang`: French, or English for any other language.
+ * The window's words in `lang`, from the plugin's catalogues; English for any
+ * language it does not have.
  * @param {string} lang
  */
 export function words(lang) {
-  return lang.toLowerCase().startsWith("fr") ? FR : EN;
+  const t = translator(catalogues, lang);
+  return {
+    lang: t.lang,
+    title: t("window-title"),
+    listTitle: t("window-list-title"),
+    loading: t("window-loading"),
+    failed: t("window-failed"),
+    empty: t("window-empty"),
+    read: t("window-read"),
+    foldersTitle: t("window-folders-title"),
+    foldersText: t("window-folders-text"),
+    folders: t("window-folders"),
+    actions: {
+      write: t("window-action-write"),
+      rename: t("window-action-rename"),
+      move: t("window-action-move"),
+      delete: t("window-action-delete"),
+    },
+  };
 }
 
 /**

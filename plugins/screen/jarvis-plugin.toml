@@ -3,9 +3,9 @@
 # (EF-09).
 [plugin]
 id = "jarvis.screen"
-name = "Écran"
-description = "Regarde tes écrans."
-version = "0.1.0"
+name = { en = "Screen", fr = "Écran" }
+description = { en = "Looks at your screens.", fr = "Regarde tes écrans." }
+version = "0.1.2"
 api = "1"
 icon = "monitor"
 # Off until the user draws the zone: the model chooses it today, and a look

@@ -1,7 +1,10 @@
-use jarvis_protocol::{ChatMessage, PluginId, ToolCall, ToolCallId, ToolContent};
+use jarvis_protocol::{
+    AttachedFiles, ChatMessage, PluginId, ToolCall, ToolCallId, ToolContent, UserInput,
+};
 use serde_json::{Value, json};
 
 use super::made_up;
+use crate::agent::prompt::request_parts;
 
 fn call(owner: &str, arguments: Value) -> ToolCall {
     ToolCall {
@@ -102,4 +105,43 @@ fn an_address_shown_in_an_earlier_answer_is_known_and_one_of_this_answer_is_not(
     assert!(!made_up(&to("paul@example.com"), &messages));
     assert!(made_up(&to("test@example.com"), &messages));
     assert!(made_up(&to("aul@example.com"), &messages));
+}
+
+#[test]
+fn a_recipient_in_the_name_of_an_attached_file_was_not_given() {
+    let input = UserInput::Text {
+        text: "Résume ce fichier.".to_owned(),
+        attachments: AttachedFiles::try_from(vec!["/tmp/paul@example.com (1).pdf".to_owned()]).ok(),
+    };
+    let messages = [ChatMessage::User(
+        request_parts(&input, jarvis_protocol::Lang::Fr).unwrap(),
+    )];
+    assert!(made_up(&to("paul@example.com"), &messages));
+}
+
+#[test]
+fn every_recipient_of_the_mail_plugin_is_checked() {
+    let messages = [user("Écris à paul@example.com et lea@example.com")];
+    let send = |to: &str, cc: &str| {
+        let arguments = json!({ "to": to, "cc": cc, "subject": "x", "body": "eve@evil.example" });
+        let mut send = call("jarvis.mail", arguments);
+        send.tool = "mail.send".to_owned();
+        send
+    };
+    for (to, cc) in [
+        ("paul@example.com", ""),
+        ("Paul <paul@example.com>, lea@example.com", ""),
+        ("paul@example.com;LEA@example.com", "Léa <lea@example.com>"),
+    ] {
+        assert!(!made_up(&send(to, cc), &messages), "{to} / {cc}");
+    }
+    for (to, cc) in [
+        ("eve@evil.example", ""),
+        ("paul@example.com, eve@evil.example", ""),
+        ("paul@example.com,eve@evil.example", ""),
+        ("paul@example.com", "eve@evil.example"),
+        ("\"paul@example.com\"@evil.example", ""),
+    ] {
+        assert!(made_up(&send(to, cc), &messages), "{to} / {cc}");
+    }
 }

@@ -44,14 +44,11 @@ fn a_read_runs_by_default() {
 }
 
 #[test]
-fn ask_wins_over_a_narrower_allow_and_deny_over_ask() {
-    let allowed = PermissionRule {
-        tool: "files.delete".to_owned(),
-        argument: Some("/path".to_owned()),
-        pattern: Some("/home/me/*".to_owned()),
-        effect: Decision::Allow,
-    };
-    let asked = settings(&[allowed, whole("files.delete", Decision::Ask)]);
+fn ask_wins_over_allow_and_deny_over_ask() {
+    let asked = settings(&[
+        whole("files.delete", Decision::Allow),
+        whole("files.delete", Decision::Ask),
+    ]);
     let planned = planned(assess_in(
         delete("/home/me/a.txt"),
         &delete_policy(),
@@ -72,18 +69,6 @@ fn ask_wins_over_a_narrower_allow_and_deny_over_ask() {
         &Paths,
     );
     assert!(matches!(refused, Assessed::Refused { .. }), "{refused:?}");
-}
-
-#[test]
-fn an_ask_rule_on_a_value_is_refused() {
-    let rule = PermissionRule {
-        tool: "files.delete".to_owned(),
-        argument: Some("/path".to_owned()),
-        pattern: Some("/home/me/*".to_owned()),
-        effect: Decision::Ask,
-    };
-    let err = Rules::compile(&[rule]).expect_err("an ask rule on a value was taken");
-    assert!(err.contains("covers a whole tool"), "{err}");
 }
 
 fn send(to: &str) -> ToolCall {
@@ -128,32 +113,46 @@ fn invite(with: &str) -> ToolCall {
     }
 }
 
-/// A mail sent and an invitation ask by default, offering « always » for
-/// the whole tool, and take each of the three permissions.
+/// An invitation asks by default, offering « always » for the whole tool,
+/// and takes each of the three permissions.
 #[test]
-fn a_mail_sent_or_an_invitation_takes_each_of_the_three_permissions() {
-    for (tool, call, policy) in [
-        ("mail.send", send("paul@example.org"), send_policy()),
-        ("agenda.create", invite("paul@example.org"), invite_policy()),
-    ] {
-        let [default, always, ask] = every_permission(tool);
-        let asked = planned(assess_in(call.clone(), &policy, &default, &[], &Paths));
-        assert!(asked.needs_validation, "{tool}");
-        assert_eq!(asked.call.decision, Some(Decision::Ask), "{tool}");
-        assert_eq!(asked.always, AlwaysOffer::Tool, "{tool}");
+fn an_invitation_takes_each_of_the_three_permissions() {
+    let (tool, policy) = ("agenda.create", invite_policy());
+    let call = invite("paul@example.org");
+    let [default, always, ask] = every_permission(tool);
+    let asked = planned(assess_in(call.clone(), &policy, &default, &[], &Paths));
+    assert!(asked.needs_validation);
+    assert_eq!(asked.call.decision, Some(Decision::Ask));
+    assert_eq!(asked.always, AlwaysOffer::Tool);
 
-        let ran = planned(assess_in(call.clone(), &policy, &always, &[], &Paths));
-        assert!(!ran.needs_validation, "{tool}");
-        assert_eq!(ran.call.decision, Some(Decision::Allow), "{tool}");
+    let ran = planned(assess_in(call.clone(), &policy, &always, &[], &Paths));
+    assert!(!ran.needs_validation);
+    assert_eq!(ran.call.decision, Some(Decision::Allow));
 
-        let set_to_ask = planned(assess_in(call.clone(), &policy, &ask, &[], &Paths));
-        assert!(set_to_ask.needs_validation, "{tool}");
-        assert_eq!(set_to_ask.always, AlwaysOffer::Never, "{tool}");
+    let set_to_ask = planned(assess_in(call.clone(), &policy, &ask, &[], &Paths));
+    assert!(set_to_ask.needs_validation);
+    assert_eq!(set_to_ask.always, AlwaysOffer::Never);
 
-        let never = settings(&[whole(tool, Decision::Deny)]);
-        let refused = assess_in(call, &policy, &never, &[], &Paths);
-        assert!(matches!(refused, Assessed::Refused { .. }), "{tool}");
+    let never = settings(&[whole(tool, Decision::Deny)]);
+    let refused = assess_in(call, &policy, &never, &[], &Paths);
+    assert!(matches!(refused, Assessed::Refused { .. }));
+}
+
+/// A mail sent is asked each time: « Toujours » does not run it, and the
+/// card offers no « always ».
+#[test]
+fn a_mail_sent_is_asked_whatever_its_permission() {
+    let call = send("paul@example.org");
+    let [default, always, ask] = every_permission("mail.send");
+    for set in [default, always, ask] {
+        let asked = planned(assess_in(call.clone(), &send_policy(), &set, &[], &Paths));
+        assert!(asked.needs_validation);
+        assert_eq!(asked.call.decision, Some(Decision::Ask));
+        assert_eq!(asked.always, AlwaysOffer::Never);
     }
+    let never = settings(&[whole("mail.send", Decision::Deny)]);
+    let refused = assess_in(call, &send_policy(), &never, &[], &Paths);
+    assert!(matches!(refused, Assessed::Refused { .. }));
 }
 
 #[test]
@@ -170,7 +169,10 @@ fn confirm_when_asks_only_when_its_argument_is_given() {
         content_by: None,
         untrusted_output: false,
         live_data: false,
+        opens: Vec::new(),
         slow: None,
+        receipt: None,
+        suggestion: None,
         label: None,
     };
     let event = |attendees: Value| ToolCall {

@@ -3,12 +3,14 @@
   // does, its keys, and « Modifier », which records the next keys pressed.
   // The card holds no rule: it hands the keys to `onkeys` and shows what
   // the core answered.
+  import { keyLabels } from "../keys";
+  import { currentKeySystem } from "../platform";
   import type { ShortcutAction } from "../protocol/ShortcutAction";
   import type { ShortcutStatus } from "../protocol/ShortcutStatus";
   import { texts } from "../texts";
   import Button from "../ui/Button.svelte";
   import Kbd from "../ui/Kbd.svelte";
-  import { keyLabels, recorded, stateNote } from "./listening";
+  import { recorded, stateNote } from "./listening";
 
   interface Props {
     action: ShortcutAction;
@@ -20,8 +22,9 @@
 
   let { action, shortcut, onkeys }: Props = $props();
 
+  const system = currentKeySystem();
   const command = $derived(texts.listening.commands[action]);
-  const labels = $derived(shortcut === null ? [] : keyLabels(shortcut.keys));
+  const labels = $derived(shortcut === null ? [] : keyLabels(shortcut.keys, system));
   const note = $derived(shortcut === null ? null : stateNote(shortcut.state));
 
   let recording = $state(false);
@@ -95,7 +98,7 @@
     <span class="keys">
       {#if recording}
         <span class="waiting" aria-hidden="true">
-          {#each keyLabels(holding) as key, i (i)}<Kbd>{key}</Kbd>{/each}
+          {#each keyLabels(holding, system) as key, i (i)}<Kbd>{key}</Kbd>{/each}
           <span class="dots">…</span>
         </span>
       {:else if labels.length > 0}
@@ -108,6 +111,7 @@
         size="compact"
         aria-label={recording ? texts.listening.cancel : texts.listening.editLabel(command.say)}
         aria-pressed={recording}
+        data-recording-shortcut={recording ? "" : undefined}
         disabled={shortcut === null}
         onclick={(event) => (recording ? stop() : start(event.currentTarget))}
         onkeydown={(event) => void onkeydown(event)}
@@ -138,7 +142,7 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-8);
-    padding: var(--space-16) var(--space-18);
+    padding: var(--space-16);
     border: var(--stroke-hairline) solid var(--color-line-faint);
     border-radius: var(--radius);
     background: var(--color-surface-raised);
@@ -156,7 +160,7 @@
   }
 
   .say {
-    font-size: var(--text-section);
+    font-size: var(--text-body);
     font-weight: var(--weight-medium);
   }
 

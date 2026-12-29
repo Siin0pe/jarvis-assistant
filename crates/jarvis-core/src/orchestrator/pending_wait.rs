@@ -3,7 +3,10 @@
 //! on before playback begins (ADR-0118).
 
 use jarvis_protocol::{NoticeId, ToolCallId};
-use tokio_util::sync::DropGuard;
+use tokio_util::sync::{CancellationToken, DropGuard};
+
+use super::turn_log::TurnLog;
+use crate::events::Delivery;
 
 /// However its wait ends, an announcement not yet playing is never said: the
 /// guard cancels its token when the pending wait goes, so no way out of a
@@ -12,15 +15,28 @@ pub(super) struct PendingWait {
     pub(super) notice: NoticeId,
     /// Cancels the announcement's relevance token when dropped.
     pub(super) _cancel_on_drop: DropGuard,
-    /// When the announcement came from a slow tool (`ToolSlow`), that call's
-    /// id so its `ToolResult` dismisses the announcement at once.
+    /// When the announcement came from a slow tool (`ToolSlow`) or one that
+    /// waits for the user (`ToolAwaitsUser`), that call's id, so its
+    /// `ToolResult` dismisses the announcement at once.
     pub(super) for_call: Option<ToolCallId>,
+}
+
+impl PendingWait {
+    /// Shows `text`, never said aloud, while `for_call` waits for the user
+    /// (`ToolAwaitsUser`). Returns `None` once the turn has closed.
+    pub(super) fn shown(log: &TurnLog, text: String, for_call: Option<ToolCallId>) -> Option<Self> {
+        let notice = log.notify_wait(text, Delivery::Shown)?;
+        Some(Self {
+            notice,
+            // Nothing was queued in the voice.
+            _cancel_on_drop: CancellationToken::new().drop_guard(),
+            for_call,
+        })
+    }
 }
 
 #[cfg(test)]
 mod tests {
-    use tokio_util::sync::CancellationToken;
-
     use super::*;
 
     #[test]

@@ -1,10 +1,5 @@
 //! A plugin host on the fake MCP launcher, and waits on its events. Shared
-//! by the plugin tests through `#[path]`, with `fakes.rs` and `mcp.rs`.
-
-#![allow(
-    dead_code,
-    reason = "each test file uses a different part of the doubles"
-)]
+//! by the plugin tests, with `fakes.rs` and `mcp.rs`.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -12,13 +7,13 @@ use std::time::Duration;
 
 use jarvis_core::{AgentLoop, BuiltinPlugin, EventBus, PluginHost, ToolExecutor, ToolRegistry};
 use jarvis_protocol::{
-    Engine, Event, EventEnvelope, Lang, McpServerSpec, Notice, PLUGIN_API, PluginEngineSpec,
-    PluginId, PluginManifest, PluginMeta, PluginPermission, PluginState,
+    Engine, Event, EventEnvelope, Lang, Localized, McpServerSpec, Notice, PLUGIN_API,
+    PluginEngineSpec, PluginId, PluginManifest, PluginMeta, PluginPermission, PluginState, Theme,
 };
 use tokio::sync::broadcast;
 
-use crate::fakes::{FakeGate, model};
-use crate::mcp::{FakeLauncher, FakePluginStore};
+use crate::support::fakes::{FakeGate, model};
+use crate::support::mcp::{FakeLauncher, FakePluginStore};
 
 pub(crate) const WAIT: Duration = Duration::from_secs(5);
 
@@ -33,8 +28,8 @@ pub(crate) fn plugin(
         manifest: PluginManifest {
             plugin: PluginMeta {
                 id: plugin_id.clone(),
-                name: id.trim_start_matches("jarvis.").to_owned(),
-                description: String::new(),
+                name: Localized::new(id.trim_start_matches("jarvis.")),
+                description: Localized::new(""),
                 version: "0.1.0".to_owned(),
                 api: PLUGIN_API.to_owned(),
                 default_enabled: enabled,
@@ -86,13 +81,22 @@ pub(crate) fn setup(
     plugins: Vec<BuiltinPlugin>,
     store: FakePluginStore,
 ) -> Setup {
+    setup_in(Lang::Fr, launcher, plugins, store)
+}
+
+pub(crate) fn setup_in(
+    language: Lang,
+    launcher: Arc<FakeLauncher>,
+    plugins: Vec<BuiltinPlugin>,
+    store: FakePluginStore,
+) -> Setup {
     let registry = Arc::new(ToolRegistry::new(launcher.clone()));
     let engine: Arc<dyn Engine> = Arc::new(AgentLoop::new(
         model(Vec::new()),
         registry.clone(),
         FakeGate::allowing(),
     ));
-    let bus = EventBus::new();
+    let bus = EventBus::with_theme_and_language(Theme::default(), language);
     let events = bus.subscribe();
     let store = Arc::new(store);
     let voice = Arc::new(AtomicBool::new(true));
@@ -105,7 +109,6 @@ pub(crate) fn setup(
         registry.clone(),
         bus.clone(),
         store.clone(),
-        Lang::Fr,
         voice_output,
         plugins,
     );

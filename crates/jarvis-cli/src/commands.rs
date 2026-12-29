@@ -34,6 +34,7 @@ where
         | CommandOutcome::TurnStarted { .. }
         | CommandOutcome::ToolAnswered { .. }
         | CommandOutcome::Profiles { .. }
+        | CommandOutcome::ProfileAdded { .. }
         | CommandOutcome::Plugins { .. }
         | CommandOutcome::Memory { .. }
         | CommandOutcome::Sessions { .. }
@@ -51,7 +52,8 @@ where
         | CommandOutcome::PluginSettings { .. }
         | CommandOutcome::PermissionSettings { .. }
         | CommandOutcome::Shortcuts { .. }
-        | CommandOutcome::Autostart { .. } => {
+        | CommandOutcome::Autostart { .. }
+        | CommandOutcome::Screens { .. } => {
             bail!("the core answered status with another command's answer")
         }
     }
@@ -71,11 +73,7 @@ where
     S: AsyncRead + AsyncWrite + Unpin + Send,
     O: Write + Send,
 {
-    let outcome = session
-        .request(Command::TurnSubmit {
-            text: text.to_owned(),
-        })
-        .await?;
+    let outcome = session.request(Command::typed(text.to_owned())).await?;
     let turn_id = match outcome {
         CommandOutcome::TurnStarted { turn_id } => turn_id,
         // A typed « oui » or « non » that answers an open card is accepted
@@ -91,6 +89,7 @@ where
         CommandOutcome::Status { .. }
         | CommandOutcome::ToolAnswered { .. }
         | CommandOutcome::Profiles { .. }
+        | CommandOutcome::ProfileAdded { .. }
         | CommandOutcome::Plugins { .. }
         | CommandOutcome::Memory { .. }
         | CommandOutcome::Sessions { .. }
@@ -108,7 +107,8 @@ where
         | CommandOutcome::PluginSettings { .. }
         | CommandOutcome::PermissionSettings { .. }
         | CommandOutcome::Shortcuts { .. }
-        | CommandOutcome::Autostart { .. } => {
+        | CommandOutcome::Autostart { .. }
+        | CommandOutcome::Screens { .. } => {
             bail!("the core answered turn.submit with another command's answer")
         }
     };
@@ -184,6 +184,7 @@ where
         | CommandOutcome::TurnStarted { .. }
         | CommandOutcome::ToolAnswered { .. }
         | CommandOutcome::Profiles { .. }
+        | CommandOutcome::ProfileAdded { .. }
         | CommandOutcome::Plugins { .. }
         | CommandOutcome::Memory { .. }
         | CommandOutcome::Sessions { .. }
@@ -201,7 +202,8 @@ where
         | CommandOutcome::PluginSettings { .. }
         | CommandOutcome::PermissionSettings { .. }
         | CommandOutcome::Shortcuts { .. }
-        | CommandOutcome::Autostart { .. } => {
+        | CommandOutcome::Autostart { .. }
+        | CommandOutcome::Screens { .. } => {
             bail!("the core answered the command with another command's answer")
         }
     }

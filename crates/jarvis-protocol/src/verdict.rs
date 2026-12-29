@@ -57,16 +57,21 @@ pub enum PermissionReason {
     /// A setting about privacy, data sent online, or listening and stopping
     /// (ADR-0055), changed by the model with `settings.set`, a plugin the
     /// user left off, turned on with `plugins.enable` (ADR-0099), or a
-    /// connection added with `connections.add` (ADR-0105): asked each time,
-    /// whatever the tool's permission.
+    /// connection added with `connections.add` (ADR-0105) or linked with
+    /// `connections.link` (ADR-0134): asked each time, whatever the tool's
+    /// permission.
     SensitiveSetting,
     /// A tool of a connection (ADR-0102): it acts on an account online, and
     /// what its server says it does is not trusted.
     OnlineService,
-    /// A tool of a connection that sends or deletes (ADR-0122): it cannot be
-    /// taken back, and a text read online may have asked for it, so it is
-    /// asked each time, whatever the tool's permission.
+    /// A tool of a connection that may not be taken back, judged by its server
+    /// and its name (ADR-0122): a text read online may have asked for it, so
+    /// it is asked each time, whatever the tool's permission.
     OnlineIrreversible,
+    /// Asking an open window to close (ADR-0149): it stays on the computer,
+    /// asks by default, and the user may set it to « Toujours » in
+    /// « Fonctions ».
+    CloseWindow,
 }
 
 impl PermissionReason {
@@ -77,7 +82,8 @@ impl PermissionReason {
     pub const fn this_time_only(self) -> bool {
         matches!(
             self,
-            Self::DeleteFolder
+            Self::SendMail
+                | Self::DeleteFolder
                 | Self::ProtectedFolder
                 | Self::SensitiveSetting
                 | Self::OnlineIrreversible
@@ -95,7 +101,8 @@ impl PermissionReason {
             | Self::DeleteFolder
             | Self::DeleteData
             | Self::EditDocument
-            | Self::ProtectedFolder => true,
+            | Self::ProtectedFolder
+            | Self::CloseWindow => true,
             Self::SystemCommand
             | Self::SendMail
             | Self::Invite
@@ -105,8 +112,8 @@ impl PermissionReason {
         }
     }
 
-    /// Whether the call deletes something: « supprime » answers its card, as
-    /// « oui » does (ADR-0130).
+    /// Whether the call deletes something: « oui, supprime-le » answers its
+    /// card, as « oui » does (ADR-0157).
     #[must_use]
     pub const fn deletes(self) -> bool {
         match self {
@@ -116,6 +123,7 @@ impl PermissionReason {
             | Self::Invite
             | Self::EditDocument
             | Self::ProtectedFolder
+            | Self::CloseWindow
             | Self::SensitiveSetting
             | Self::OnlineService
             | Self::OnlineIrreversible => false,
@@ -129,18 +137,19 @@ mod tests {
 
     #[test]
     fn only_a_filled_or_protected_folder_a_sensitive_setting_or_a_sending_counts_once() {
+        assert!(PermissionReason::SendMail.this_time_only());
         assert!(PermissionReason::DeleteFolder.this_time_only());
         assert!(PermissionReason::OnlineIrreversible.this_time_only());
         assert!(PermissionReason::ProtectedFolder.this_time_only());
         assert!(PermissionReason::SensitiveSetting.this_time_only());
         for reason in [
-            PermissionReason::SendMail,
             PermissionReason::DeleteFile,
             PermissionReason::DeleteData,
             PermissionReason::SystemCommand,
             PermissionReason::Invite,
             PermissionReason::EditDocument,
             PermissionReason::OnlineService,
+            PermissionReason::CloseWindow,
         ] {
             assert!(!reason.this_time_only(), "{reason:?}");
         }
@@ -154,6 +163,7 @@ mod tests {
             PermissionReason::DeleteData,
             PermissionReason::EditDocument,
             PermissionReason::ProtectedFolder,
+            PermissionReason::CloseWindow,
         ] {
             assert!(reason.stays_on_the_computer(), "{reason:?}");
         }

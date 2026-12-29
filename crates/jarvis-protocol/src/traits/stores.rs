@@ -97,9 +97,11 @@ pub trait SettingsStore: Send + Sync {
 
     /// Records a models folder move in one atomic write (ADR-0128):
     /// `modelsFolder` (`None` removes it, for the default `<data>/models/`),
-    /// `previousModelsFolder` (`None` removes it), and rewrites `customModel`
-    /// when the file names one inside `previous` to its place under
-    /// `destination`, keeping the rest of the file.
+    /// adds `previous` to `previousModelsFolder` (deduplicated, keeping
+    /// existing entries when `previous` is `None` and removing `destination`
+    /// if it returned there), and rewrites `customModel` when the file names
+    /// one inside `previous` to its place under `destination`, keeping the
+    /// rest of the file.
     ///
     /// # Errors
     ///
@@ -108,17 +110,19 @@ pub trait SettingsStore: Send + Sync {
         &self,
         folder: Option<&crate::ModelsFolder>,
         destination: &crate::ModelsPath,
-        previous: Option<&crate::ModelsPath>,
+        previous: Option<&crate::PreviousModelsFolder>,
     ) -> Result<(), StoreError>;
 
-    /// Removes `previousModelsFolder` once its cleanup succeeded, when the
-    /// key still names `previous`, keeping the rest of the file. A newer
-    /// move that recorded another folder in the meantime keeps its key.
+    /// Removes `previous` from `previousModelsFolder` once its cleanup
+    /// succeeded, keeping any other pending folders and the rest of the file.
     ///
     /// # Errors
     ///
     /// [`StoreError::Write`] when the file cannot be read or written.
-    fn clear_previous_models_folder(&self, previous: &crate::ModelsPath) -> Result<(), StoreError>;
+    fn clear_previous_models_folder(
+        &self,
+        previous: &crate::PreviousModelsFolder,
+    ) -> Result<(), StoreError>;
 }
 
 /// Where the core's `PermissionGate` records the permission

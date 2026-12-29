@@ -70,3 +70,17 @@ To update a folder: copy the new upstream commit over it, apply the changes belo
   - `src/lib.rs`: the rolling condition takes a `jiff::civil::DateTime` (the local wall clock) in place of `chrono::DateTime<Local>`; `write` reads `jiff::ZonedDateTime::now().datetime()`; `RollingFrequency::equivalent_datetime` truncates with `Date::at`, which cannot fail, where chrono's `with_ymd_and_hms(…).unwrap()` panicked on a local time skipped by a DST change. The crate's own tests take the same dates through `jiff::civil::date(…).at(…)`; they pass (`cargo test --manifest-path vendor/rolling-file/Cargo.toml`).
 - It replaces the crates.io crate through `[patch.crates-io]`. `cargo tree -i chrono --target all --all-features` is empty (`Cargo.lock` still lists `chrono` as an optional dependency of `serde_with` that no build turns on).
 - **To update**: when a release of `rolling-file` drops `chrono`, remove the folder and its `[patch.crates-io]` line.
+
+## `dua-trash/`: the recycle bin, on `jiff` 1
+
+`files.delete` sends a filled folder to the recycle bin through it ([ADR-0130](../docs/decisions/ADR-0130-filled-folder-deletion.md)). On Linux, the published 0.1.0, the only version, asks for `jiff` 0.2 beside the workspace's `jiff` 1: `deny.toml` refuses a crate locked twice ([ADR-0164](../docs/decisions/ADR-0164-dependency-checks.md)).
+
+- **Source**: the crates.io package `dua-trash` 0.1.0, upstream [Byron/dua-cli](https://github.com/Byron/dua-cli), folder `crates/dua-trash`, at commit `32614f4e77aa7827ddf3692082604b3321296d13` (`.cargo_vcs_info.json`).
+- **License**: MIT (`LICENSE`, copied from the repository's root: the package holds none).
+- **Copied**: the package's `Cargo.toml` (as cargo normalized it for crates.io), `src/`.
+- **Left out**: the integration tests (`tests/`).
+- **Changed**, each marked « Jarvis: »:
+  - `Cargo.toml`: `jiff = "1"` in place of `jiff = "0.2.18"`, and no `[[test]]`.
+  - `src/freedesktop/mod.rs`: the trash's date reads `jiff::ZonedDateTime::now()`, the name `jiff` 1 gives `Zoned`. The code of Windows and macOS is untouched.
+- It replaces the crates.io crate through `[patch.crates-io]`.
+- **To update**: when a release of `dua-trash` takes `jiff` 1, remove the folder and its `[patch.crates-io]` line.

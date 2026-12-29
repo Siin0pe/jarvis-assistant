@@ -8,11 +8,11 @@ use std::collections::HashMap;
 
 use async_trait::async_trait;
 use jarvis_protocol::{
-    EngineError, Lang, McpSession, PluginEngineSpec, PluginId, PluginNoticeMessage, ProcessExit,
-    ToolCall, ToolCallId, ToolPolicy, ToolResult, ToolSpec, TurnId,
+    ConnectionCard, EngineError, Lang, McpSession, PluginEngineSpec, PluginId, PluginNoticeMessage,
+    ProcessExit, ToolCall, ToolCallId, ToolOutcome, ToolPolicy, ToolResult, ToolSpec, TurnId,
 };
 use serde_json::Value;
-use tokio::sync::mpsc;
+use tokio::sync::{mpsc, watch};
 use tokio_util::sync::CancellationToken;
 
 /// A tool a plugin offers, with the plugin it belongs to.
@@ -30,12 +30,13 @@ pub trait ToolExecutor: Send + Sync {
     /// The tools of the enabled plugins.
     async fn tools(&self) -> Vec<RegisteredTool>;
 
-    /// Runs one call, allowed by the gate, and returns its result. When
-    /// `cancel` fires the executor stops the call (MCP
-    /// `notifications/cancelled`). The loop also stops waiting after 30 s.
+    /// Runs one call, allowed by the gate, with the turn's language, and
+    /// returns its result. When `cancel` fires the executor stops the call
+    /// (MCP `notifications/cancelled`). The loop also stops waiting after 30 s.
     async fn call(
         &self,
         turn_id: &TurnId,
+        lang: Lang,
         call: &ToolCall,
         cancel: CancellationToken,
     ) -> ToolResult;
@@ -125,6 +126,10 @@ pub struct PlanFacts<'a> {
     /// For each call that names an object by its id alone, the object's name
     /// in the listing that gave the id: the card says which one it acts on.
     pub named: &'a HashMap<ToolCallId, String>,
+    /// The servers a search of this turn found, with the service searched:
+    /// the card of a `connections.add` takes its fields from these, never
+    /// from the model's arguments (ADR-0178).
+    pub found: &'a [ConnectionCard],
 }
 
 /// The permission gate (ADR-0007, ADR-0010).
@@ -150,6 +155,24 @@ pub trait PlanGate: Send + Sync {
     /// `None` for any other call, which goes through
     /// [`review`](Self::review) in a turn. By default, none runs unseen.
     async fn unseen(&self, _call: ToolCall, _lang: Lang) -> Option<ToolCall> {
+        None
+    }
+
+    /// The call as it runs when `call` may run unasked, outside any turn:
+    /// only when a whole-tool `allow` rule (« Toujours ») covers the tool
+    /// and the gate assesses it as `Planned` without validation (ADR-0084,
+    /// ADR-0151). An argument-only rule, « Demander », « Jamais », a missing
+    /// or unknown policy, or anything that asks every time returns `None`
+    /// without opening a card. By default, none runs unasked.
+    async fn unasked(&self, _call: ToolCall) -> Option<ToolCall> {
+        None
+    }
+
+    /// Signals whenever the gate's rules or tool policies change, so a
+    /// background reader can drop an item as soon as its right is withdrawn
+    /// or read it as soon as « Toujours » is granted. `None` for a double
+    /// whose rights never change.
+    fn changes(&self) -> Option<watch::Receiver<u64>> {
         None
     }
 
@@ -180,9 +203,36 @@ pub trait PlanGate: Send + Sync {
         false
     }
 
+    /// The argument that takes the path of a file whose name ends with
+    /// `extension` (lowercase, without its dot), when `tool` of `plugin` opens
+    /// such a file (its manifest's `opens`, ADR-0126). By default, none.
+    fn opens(&self, _plugin: &PluginId, _tool: &str, _extension: &str) -> Option<String> {
+        None
+    }
+
+    /// The path of the file `call` reads, when its tool is one that opens the
+    /// user's files (its manifest's `opens`, ADR-0126). By default, none.
+    fn reads_file(&self, _call: &ToolCall) -> Option<String> {
+        None
+    }
+
     /// The sentence that says the wait of `call`, in `lang`, when its tool
     /// is slow (its manifest's `slow`, ADR-0108). By default, none.
     fn slow(&self, _call: &ToolCall, _lang: Lang) -> Option<String> {
+        None
+    }
+
+    /// What the user is told of `call`, which ended as `outcome`, in `lang`
+    /// (ADR-0132): what was done, else the step that was not; `name` is the
+    /// object it names by its id ([`PlanFacts::named`]). `None` for a call
+    /// that changes nothing. By default, none.
+    fn receipt(
+        &self,
+        _call: &ToolCall,
+        _outcome: ToolOutcome,
+        _name: Option<&str>,
+        _lang: Lang,
+    ) -> Option<String> {
         None
     }
 

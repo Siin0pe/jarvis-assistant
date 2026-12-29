@@ -245,6 +245,27 @@ export const RESPONSIBILITIES = [
     reason: "DuckDuckGo searched and a page read over HTTP",
   },
 
+  // Mail: the only modules of the plugin that open a connection, through
+  // the system's TLS.
+  {
+    pkg: "jarvis-mail",
+    crate: "reqwest",
+    module: "jarvis_mail::discovery",
+    reason: "ADR-0162: Thunderbird's autoconfig database asked over HTTPS when no server is typed",
+  },
+  {
+    pkg: "jarvis-mail",
+    crate: "tokio_native_tls",
+    module: "jarvis_mail::imap::tls",
+    reason: "the IMAP server reached over implicit TLS (RFC 8314), its certificate checked by the system",
+  },
+  {
+    pkg: "jarvis-mail",
+    crate: "lettre",
+    module: "jarvis_mail::smtp",
+    reason: "the SMTP server that sends a mail the user approved, over TLS checked by the system",
+  },
+
   // The CLI's logger: its own stderr edge, as `jarvis-storage` owns the
   // application's logger.
   {
@@ -275,6 +296,18 @@ export const RESPONSIBILITIES = [
     crate: "tauri",
     module: "jarvis_shell_lib::hud_windows",
     reason: "ADR-0044 and ADR-0049: the HUD's two windows",
+  },
+  {
+    pkg: "jarvis-shell",
+    crate: "tauri",
+    module: "jarvis_shell_lib::pasted_image",
+    reason: "ADR-0126: the command that saves a pasted image where the user says",
+  },
+  {
+    pkg: "jarvis-shell",
+    crate: "tauri_plugin_dialog",
+    module: "jarvis_shell_lib::pasted_image",
+    reason: "ADR-0126: the save dialog, opened from Rust and never by the page",
   },
   {
     pkg: "jarvis-shell",
@@ -345,6 +378,13 @@ export const RESPONSIBILITIES = [
   },
   {
     pkg: "jarvis-shell",
+    crate: "wmi",
+    module: "jarvis_shell_lib::gpu::wmi",
+    platforms: ["windows"],
+    reason: "Windows' counters of the card Vulkan computes on (ADR-0125)",
+  },
+  {
+    pkg: "jarvis-shell",
     crate: "known_folders",
     module: "jarvis_shell_lib::system_paths",
     platforms: ["windows"],
@@ -385,6 +425,20 @@ export const RESPONSIBILITIES = [
     reason: "the Windows clipboard, read, written and put back without unsafe code of the plugin's own",
   },
   {
+    pkg: "jarvis-writing",
+    crate: "winsafe",
+    module: "jarvis_writing::selection::windows::clipboard",
+    platforms: ["windows"],
+    reason: "the copy keys sent to the application that holds the selection",
+  },
+  {
+    pkg: "jarvis-writing",
+    crate: "winsafe",
+    module: "jarvis_writing::selection::windows::focus",
+    platforms: ["windows"],
+    reason: "the focus given back to the window that holds the selection",
+  },
+  {
     pkg: "jarvis-desktop",
     crate: "known_folders",
     module: "jarvis_desktop::windows::apps",
@@ -392,10 +446,29 @@ export const RESPONSIBILITIES = [
     reason: "the Start menu's folders from the Known Folders API, never an environment variable",
   },
   {
+    pkg: "jarvis-desktop",
+    crate: "winsafe",
+    module: "jarvis_desktop::windows::window",
+    platforms: ["windows"],
+    reason: "the open windows, listed and brought to the front without unsafe code of the crate's own (ADR-0147)",
+  },
+  {
+    pkg: "jarvis-system",
+    crate: "calculette",
+    module: "jarvis_system::calculate",
+    reason: "the calculations, exact and with their units",
+  },
+  {
     pkg: "jarvis-system",
     crate: "sysinfo",
     module: "jarvis_system::readings",
     reason: "the disks, processor, memory and programs the model asks about",
+  },
+  {
+    pkg: "jarvis-music",
+    crate: "nowplaying",
+    module: "jarvis_music::players::system",
+    reason: "ADR-0158: the players the system lists, through its media controls",
   },
   {
     pkg: "jarvis-screen",
@@ -418,7 +491,7 @@ export const RESPONSIBILITIES = [
     pkg: "jarvis-bench",
     crate: "sherpa_onnx",
     module: "jarvis_bench",
-    reason: "docs/architecture.md: the bench replays models through sherpa-onnx",
+    reason: "docs/architecture.md: the version of sherpa-onnx under the recognizer, written in the bench's reports",
   },
   {
     pkg: "jarvis-bench",

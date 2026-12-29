@@ -1,22 +1,13 @@
 //! An orchestrator over the real agent loop, with the protocol's mock
 //! voice and scripted model, and helpers to read its events. Shared by the
-//! orchestrator's test files through `#[path]`, next to `fakes.rs`.
+//! orchestrator's test files, next to `fakes.rs`.
 //!
 //! The files: [`clock`] the tests' time, [`setup`] the orchestrator and its
 //! ports, [`events`] what a test sends and reads, [`driven`] an engine the
 //! test drives, and [`profiles`] the profiles a switch sees.
 //!
 //! Each file is named by `#[path]`, as [`cards`] is. They are re-exported
-//! whole: a test file uses only a part of the support.
-
-#![allow(
-    dead_code,
-    reason = "each test file uses a different part of the support"
-)]
-#![expect(
-    unused_imports,
-    reason = "a test file uses only the re-exports it needs"
-)]
+//! whole, so a test imports from one place.
 
 #[path = "cards.rs"]
 mod cards;
@@ -39,6 +30,6 @@ pub(crate) use events::{
 };
 pub(crate) use profiles::FakeProfiles;
 pub(crate) use setup::{
-    Setup, config, setup, setup_engine, setup_engine_clocked, setup_engine_on,
+    Setup, config, setup, setup_config, setup_engine, setup_engine_clocked, setup_engine_on,
     setup_engine_recording, setup_engine_with_cards, setup_engine_with_voice, setup_with,
 };

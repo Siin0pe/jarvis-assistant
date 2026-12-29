@@ -9,6 +9,7 @@
   import MainWindow from "../windows/MainWindow.svelte";
   import OrbWindow from "../windows/OrbWindow.svelte";
   import type { WindowSwitch } from "../windows/switch";
+  import { announced } from "./announce";
   import { loadFixture } from "./fixtures";
   import { demoSend } from "./outcomes";
   import { parseDemoParams } from "./params";
@@ -45,13 +46,13 @@
 {#if store !== null && page !== undefined}
   {#if page.fullscreen}
     <div class="main">
-      <MainWindow {windows} {store} send={demoSend} />
+      <MainWindow {windows} {store} send={announced(demoSend)} />
     </div>
   {:else}
     <div class="desktop">
       <div class="app" aria-hidden="true"></div>
       <div class="orb-window">
-        <OrbWindow onopen={() => {}} {store} send={demoSend} />
+        <OrbWindow onopen={() => {}} {store} send={announced(demoSend)} />
       </div>
     </div>
   {/if}

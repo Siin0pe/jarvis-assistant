@@ -16,28 +16,31 @@ use std::sync::Arc;
 
 use jarvis_protocol::{
     Command, CommandError, CommandOutcome, Connection, ConnectionId, ConnectionInfo,
-    ConnectionState, ConnectionStore, ConnectionText, ConnectionUrl, Event, Lang, McpConnector,
+    ConnectionState, ConnectionStore, ConnectionText, ConnectionUrl, Event, McpConnector,
     ServerHost,
 };
 use parking_lot::Mutex;
 use uuid::Uuid;
 
 use crate::events::EventBus;
+use crate::permissions::PermissionGate;
 
 mod catalogue;
+mod linked;
 mod official;
 mod policy;
 mod proposed;
 mod run;
 mod search;
 mod state;
+mod words;
 
 #[cfg(test)]
 mod tests;
 
 pub use run::CONNECT_TIMEOUT;
 pub use search::ServerSearch;
-use state::{Entry, Inner};
+use state::{Entry, Inner, unknown};
 
 /// Hosts the connections.
 #[derive(Clone)]
@@ -60,20 +63,12 @@ impl ConnectionHost {
         servers: Arc<dyn ServerHost>,
         store: Arc<dyn ConnectionStore>,
         bus: EventBus,
-        language: Lang,
         recorded: Vec<Connection>,
     ) -> Self {
         let entries = recorded
             .into_iter()
             .map(catalogue::moved)
-            .map(|connection| {
-                let entry = Entry {
-                    connection,
-                    state: ConnectionState::Disconnected,
-                    run: None,
-                };
-                (entry.connection.id.clone(), entry)
-            })
+            .map(|connection| (connection.id.clone(), Entry::disconnected(connection)))
             .collect();
         Self {
             inner: Arc::new(Inner {
@@ -81,11 +76,21 @@ impl ConnectionHost {
                 servers,
                 store,
                 bus,
-                language,
+                permissions: std::sync::OnceLock::new(),
                 entries: Mutex::new(entries),
                 changes: tokio::sync::Mutex::new(()),
             }),
         }
+    }
+
+    /// Gives the host the permission gate whose rules a removed connection
+    /// forgets (ADR-0177).
+    #[must_use]
+    pub fn with_permissions(self, permissions: PermissionGate) -> Self {
+        if self.inner.permissions.set(permissions).is_err() {
+            tracing::warn!("the connection host already has a permission gate");
+        }
+        self
     }
 
     /// Connects every recorded connection, each on its own and without a
@@ -109,7 +114,7 @@ impl ConnectionHost {
             .values()
             .map(|entry| ConnectionInfo {
                 connection: entry.connection.clone(),
-                state: entry.state.clone(),
+                state: entry.state.borrow().clone(),
             })
             .collect()
     }
@@ -179,14 +184,10 @@ impl ConnectionHost {
             connection: connection.clone(),
             state: ConnectionState::Disconnected,
         };
-        self.inner.entries.lock().insert(
-            connection.id.clone(),
-            Entry {
-                connection,
-                state: ConnectionState::Disconnected,
-                run: None,
-            },
-        );
+        self.inner
+            .entries
+            .lock()
+            .insert(connection.id.clone(), Entry::disconnected(connection));
         self.inner.bus.publish(
             None,
             Event::ConnectionState {
@@ -249,7 +250,11 @@ impl ConnectionHost {
         let store = Arc::clone(&self.inner.store);
         let removed = id.clone();
         blocking(move || store.remove_connection(&removed)).await?;
-        self.inner.entries.lock().remove(id);
+        let removed = self.inner.entries.lock().remove(id);
+        let tools = removed.map_or_else(Vec::new, |entry| entry.tools);
+        if let Some(permissions) = self.inner.permissions.get() {
+            permissions.forget_tools(&tools).await;
+        }
         self.inner.bus.publish(
             None,
             Event::ConnectionRemoved {
@@ -325,10 +330,7 @@ impl ConnectionHost {
                 connections: self.list(),
             },
             Command::ConnectionCatalogue => CommandOutcome::ConnectionCatalogue {
-                entries: catalogue::entries()
-                    .into_iter()
-                    .filter(|entry| self.inner.connector.can_sign_in(&entry.url))
-                    .collect(),
+                entries: self.inner.offered().collect(),
             },
             Command::ConnectionInspect { url } => answer(self.inspect(&url).await),
             Command::ConnectionAdd {
@@ -359,10 +361,4 @@ async fn blocking(
     };
     tracing::warn!(error = %failed, "the connections cannot be recorded");
     Err(CommandError::ConnectionsUnavailable)
-}
-
-fn unknown(id: &ConnectionId) -> CommandError {
-    CommandError::UnknownConnection {
-        connection_id: id.clone(),
-    }
 }

@@ -9,10 +9,9 @@
 use std::time::Duration;
 
 use jarvis_plugins::{PLUGIN_EXIT_GRACE, StdioLauncher};
-use jarvis_protocol::ToolOutcome;
 use jarvis_protocol::{
-    EngineError, McpLauncher, McpServerSpec, McpSession, PluginId, PluginNoticeMessage, ToolCall,
-    ToolCallId, ToolContent, ToolResult, TurnId,
+    EngineError, Lang, McpLauncher, McpServerSpec, McpSession, PluginId, PluginNoticeMessage,
+    ToolCall, ToolCallId, ToolContent, ToolOutcome, ToolResult, TurnId,
 };
 use serde_json::{Value, json};
 use tokio::sync::mpsc;
@@ -70,6 +69,7 @@ async fn run(session: &dyn McpSession, tool: &str, arguments: Value) -> ToolResu
         WAIT,
         session.call(
             &TurnId::new("t-7"),
+            Lang::Fr,
             &call(tool, arguments),
             CancellationToken::new(),
         ),
@@ -132,7 +132,7 @@ async fn a_cancelled_call_returns_at_once_and_tells_the_server() {
     let (session, mut notices) = start().await;
     let cancel = CancellationToken::new();
     let (turn_id, wait) = (TurnId::new("t-7"), call("echo.wait", json!({})));
-    let waiting = session.call(&turn_id, &wait, cancel.clone());
+    let waiting = session.call(&turn_id, Lang::Fr, &wait, cancel.clone());
     let canceller = async {
         tokio::time::sleep(Duration::from_millis(200)).await;
         cancel.cancel();
@@ -145,7 +145,7 @@ async fn a_cancelled_call_returns_at_once_and_tells_the_server() {
     // The server saw `notifications/cancelled`: its handler's token fired.
     let told = next_notice(&mut notices).await;
     assert!(
-        matches!(&told, PluginNoticeMessage::Show(notice) if notice.text.en == "cancelled"),
+        matches!(&told, PluginNoticeMessage::Show(notice) if notice.text.get(Lang::En) == "cancelled"),
         "{told:?}"
     );
     session.stop().await;
@@ -163,7 +163,7 @@ async fn a_notice_reaches_the_core() {
     assert_eq!(text(&sent), "sent");
     let notice = next_notice(&mut notices).await;
     assert!(
-        matches!(&notice, PluginNoticeMessage::Show(notice) if notice.text.fr == "bonjour"),
+        matches!(&notice, PluginNoticeMessage::Show(notice) if notice.text.get(Lang::Fr) == "bonjour"),
         "{notice:?}"
     );
     session.stop().await;

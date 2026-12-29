@@ -1,12 +1,16 @@
 // The reminders as the window shows them: read from `reminders.list`'s
 // text, one line per reminder (`store.rs`, `list`), and the words of the
-// window in French and in English.
+// window, from the plugin's catalogues.
 
-/** `- <id>: « <text> » (<repeat>), next <next>`, the text kept whole. */
-const LINE = /^- ([^:\s]+): « (.*) » \(([^()]*)\), next (.*)$/;
+import { translator } from "./jarvis-texts.js";
+import catalogues from "./texts.js";
 
-/** `2026-12-10 09:00 (UTC+01:00)`, an occurrence in the reminder's zone. */
-const STAMP = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})/;
+/** `- <id>: « <text> » (<repeat>), <next>`, the text kept whole. */
+const LINE = /^- ([^:\s]+): « (.*) » \(([^()]*)\), ((?:rings|postponed to|already rung).*)$/;
+
+/** `2026-12-10 09:00 (UTC+01:00)`, an occurrence in the reminder's zone, after its
+ * day when it is near (`today, `). */
+const STAMP = /^(?:rings|postponed to) (?:today, |tomorrow, )?(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})/;
 
 /**
  * @typedef {{ y: number, m: number, d: number, h: number, min: number }} Stamp
@@ -37,7 +41,7 @@ export function parseList(text) {
     const [, id, said, repeat, next] = found;
     /** @type {Kind} */
     const kind = next === "already rung" ? "rung" : next.startsWith("postponed to ") ? "postponed" : "due";
-    const stamp = STAMP.exec(next.replace(/^postponed to /, ""));
+    const stamp = STAMP.exec(next);
     const at =
       stamp === null
         ? null
@@ -47,91 +51,55 @@ export function parseList(text) {
   return reminders;
 }
 
-/** @type {{ fr: Words, en: Words }} */
-const WORDS = {
-  fr: {
-    list: "Lister les rappels",
-    create: (text) => `Créer le rappel « ${text} »`,
-    done: (text) => `Marquer « ${text} » comme fait`,
-    later: (text) => `Décaler « ${text} »`,
-    doneButton: "Fait",
-    hourButton: "Dans 1 h",
-    tomorrowButton: "Demain",
-    doneFor: (text) => `Marquer « ${text} » comme fait`,
-    hourFor: (text) => `Décaler « ${text} » d'une heure`,
-    tomorrowFor: (text) => `Décaler « ${text} » à demain`,
-    what: "Rappel",
-    when: "Quand",
-    add: "Ajouter",
-    listTitle: "Rappels à venir",
-    none: "Aucun rappel à venir.",
-    loading: "Lecture des rappels…",
-    failed: "Jarvis n'a pas pu lire tes rappels.",
-    refused: "Jarvis n'a pas pu faire ce changement.",
-    missing: "Écris le rappel et choisis quand.",
-    rung: "Déjà sonné",
-    postponed: (when) => `Décalé à ${when}`,
-    repeats: {
-      once: "",
-      "every day": "tous les jours",
-      "every weekday": "en semaine",
-      "every month": "tous les mois",
-      "every year": "tous les ans",
-    },
-    every: (days) => `chaque ${days}`,
-    days: {
-      Monday: "lundi",
-      Tuesday: "mardi",
-      Wednesday: "mercredi",
-      Thursday: "jeudi",
-      Friday: "vendredi",
-      Saturday: "samedi",
-      Sunday: "dimanche",
-    },
-    locale: "fr-FR",
-  },
-  en: {
-    list: "List the reminders",
-    create: (text) => `Create the reminder "${text}"`,
-    done: (text) => `Mark "${text}" as done`,
-    later: (text) => `Postpone "${text}"`,
-    doneButton: "Done",
-    hourButton: "In 1 h",
-    tomorrowButton: "Tomorrow",
-    doneFor: (text) => `Mark "${text}" as done`,
-    hourFor: (text) => `Postpone "${text}" by an hour`,
-    tomorrowFor: (text) => `Postpone "${text}" to tomorrow`,
-    what: "Reminder",
-    when: "When",
-    add: "Add",
-    listTitle: "Upcoming reminders",
-    none: "No upcoming reminder.",
-    loading: "Reading the reminders…",
-    failed: "Jarvis could not read your reminders.",
-    refused: "Jarvis could not make this change.",
-    missing: "Write the reminder and choose when.",
-    rung: "Already rung",
-    postponed: (when) => `Postponed to ${when}`,
-    repeats: {
-      once: "",
-      "every day": "every day",
-      "every weekday": "on weekdays",
-      "every month": "every month",
-      "every year": "every year",
-    },
-    every: (days) => `every ${days}`,
-    days: {},
-    locale: "en-GB",
-  },
-};
-
 /**
- * The window's words in `lang`, French for any language it does not have.
+ * The window's words in `lang`, from the plugin's catalogues; English for any
+ * language it does not have.
  * @param {string} lang
  * @returns {Words}
  */
 export function words(lang) {
-  return lang === "en" ? WORDS.en : WORDS.fr;
+  const t = translator(catalogues, lang);
+  return {
+    list: t("window-list"),
+    create: (text) => t("window-create", { text }),
+    done: (text) => t("window-done", { text }),
+    later: (text) => t("window-later", { text }),
+    doneButton: t("window-done-button"),
+    hourButton: t("window-hour-button"),
+    tomorrowButton: t("window-tomorrow-button"),
+    doneFor: (text) => t("window-done-for", { text }),
+    hourFor: (text) => t("window-hour-for", { text }),
+    tomorrowFor: (text) => t("window-tomorrow-for", { text }),
+    what: t("window-what"),
+    when: t("window-when"),
+    add: t("window-add"),
+    listTitle: t("window-list-title"),
+    none: t("window-none"),
+    loading: t("window-loading"),
+    failed: t("window-failed"),
+    refused: t("window-refused"),
+    missing: t("window-missing"),
+    rung: t("window-rung"),
+    postponed: (when) => t("window-postponed", { when }),
+    repeats: {
+      once: "",
+      "every day": t("window-repeat-day"),
+      "every weekday": t("window-repeat-weekday"),
+      "every month": t("window-repeat-month"),
+      "every year": t("window-repeat-year"),
+    },
+    every: (days) => t("window-repeat-every", { days }),
+    days: {
+      Monday: t("window-day-monday"),
+      Tuesday: t("window-day-tuesday"),
+      Wednesday: t("window-day-wednesday"),
+      Thursday: t("window-day-thursday"),
+      Friday: t("window-day-friday"),
+      Saturday: t("window-day-saturday"),
+      Sunday: t("window-day-sunday"),
+    },
+    locale: t("window-locale"),
+  };
 }
 
 /**

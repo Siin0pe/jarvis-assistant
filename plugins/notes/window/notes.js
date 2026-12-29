@@ -1,6 +1,9 @@
 // The notes as the window shows them: read from the texts of `notes.list`
-// and `notes.read` (`server.rs`, `note.rs`), and the words of the window in
-// French and in English.
+// and `notes.read` (`server.rs`, `note.rs`), and the words of the window, from
+// the plugin's catalogues.
+
+import { translator } from "./jarvis-texts.js";
+import catalogues from "./texts.js";
 
 /** `- n1: « <start of the text> » (<date>)`. */
 const ENTRY = /^- (n\d+): « (.*) » \((\d{4}-\d{2}-\d{2})\)$/;
@@ -69,93 +72,51 @@ export function dayText(date, locale) {
   return new Intl.DateTimeFormat(locale, { dateStyle: "long", timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`));
 }
 
-/** @type {{ fr: Words, en: Words }} */
-const WORDS = {
-  fr: {
-    lang: "fr",
-    locale: "fr-FR",
-    list: "Lister les notes",
-    search: "Chercher dans les notes",
-    read: "Lire une note",
-    add: (text) => `Noter « ${text} »`,
-    update: (text) => `Modifier la note « ${text} »`,
-    remove: (text) => `Effacer la note « ${text} »`,
-    newTitle: "Nouvelle note",
-    editTitle: "Modifier la note",
-    body: "Texte",
-    searchLabel: "Chercher dans les notes",
-    listTitle: "Mes notes",
-    addButton: "Ajouter",
-    saveButton: "Enregistrer",
-    cancelButton: "Annuler",
-    editButton: "Modifier",
-    removeButton: "Effacer",
-    confirmButton: "Effacer",
-    keepButton: "Garder",
-    editFor: (text) => `Modifier la note « ${text} »`,
-    removeFor: (text) => `Effacer la note « ${text} »`,
-    confirmFor: (text) => `Effacer la note « ${text} » pour de bon`,
-    keepFor: (text) => `Garder la note « ${text} »`,
-    question: "Effacer cette note ?",
-    removing: "Effacement demandé pour cette note.",
-    none: "Aucune note pour l'instant.",
-    noMatch: "Aucune note ne contient ces mots.",
-    loading: "Lecture des notes…",
-    failed: "Jarvis n'a pas pu lire tes notes.",
-    unread: "Jarvis n'a pas pu lire cette note.",
-    refused: "Jarvis n'a pas pu faire ce changement.",
-    missing: "Écris le texte de la note.",
-    unsaved: "Enregistre ou annule d'abord la modification en cours.",
-    moved: "Cette note a changé entre-temps. Enregistre encore pour la remplacer par ton texte, ou annule.",
-    reloaded: "Cette note a changé entre-temps. Voici son texte actuel.",
-    cut: (count) => `Seules les ${count} notes les plus récentes sont affichées. Cherche un mot pour trouver les autres.`,
-  },
-  en: {
-    lang: "en",
-    locale: "en-GB",
-    list: "List the notes",
-    search: "Search the notes",
-    read: "Read a note",
-    add: (text) => `Take the note "${text}"`,
-    update: (text) => `Change the note "${text}"`,
-    remove: (text) => `Delete the note "${text}"`,
-    newTitle: "New note",
-    editTitle: "Edit the note",
-    body: "Text",
-    searchLabel: "Search the notes",
-    listTitle: "My notes",
-    addButton: "Add",
-    saveButton: "Save",
-    cancelButton: "Cancel",
-    editButton: "Edit",
-    removeButton: "Delete",
-    confirmButton: "Delete",
-    keepButton: "Keep",
-    editFor: (text) => `Edit the note "${text}"`,
-    removeFor: (text) => `Delete the note "${text}"`,
-    confirmFor: (text) => `Delete the note "${text}" for good`,
-    keepFor: (text) => `Keep the note "${text}"`,
-    question: "Delete this note?",
-    removing: "Removal asked for this note.",
-    none: "No note yet.",
-    noMatch: "No note holds these words.",
-    loading: "Reading the notes…",
-    failed: "Jarvis could not read your notes.",
-    unread: "Jarvis could not read this note.",
-    refused: "Jarvis could not make this change.",
-    missing: "Write the note's text.",
-    unsaved: "Save or cancel the change in progress first.",
-    moved: "This note changed in the meantime. Save again to replace it with your text, or cancel.",
-    reloaded: "This note changed in the meantime. Here is its current text.",
-    cut: (count) => `Only the ${count} newest notes are shown. Search a word to find the others.`,
-  },
-};
-
 /**
- * The window's words in `lang`, French for any language it does not have.
+ * The window's words in `lang`, from the plugin's catalogues; English for any
+ * language it does not have.
  * @param {string} lang
  * @returns {Words}
  */
 export function words(lang) {
-  return lang === "en" ? WORDS.en : WORDS.fr;
+  const t = translator(catalogues, lang);
+  return {
+    lang: t.lang,
+    locale: t("window-locale"),
+    list: t("window-list"),
+    search: t("window-search"),
+    read: t("window-read"),
+    add: (text) => t("window-add", { text }),
+    update: (text) => t("window-update", { text }),
+    remove: (text) => t("window-remove", { text }),
+    newTitle: t("window-new-title"),
+    editTitle: t("window-edit-title"),
+    body: t("window-body"),
+    searchLabel: t("window-search-label"),
+    listTitle: t("window-list-title"),
+    addButton: t("window-add-button"),
+    saveButton: t("window-save-button"),
+    cancelButton: t("window-cancel-button"),
+    editButton: t("window-edit-button"),
+    removeButton: t("window-remove-button"),
+    confirmButton: t("window-confirm-button"),
+    keepButton: t("window-keep-button"),
+    editFor: (text) => t("window-edit-for", { text }),
+    removeFor: (text) => t("window-remove-for", { text }),
+    confirmFor: (text) => t("window-confirm-for", { text }),
+    keepFor: (text) => t("window-keep-for", { text }),
+    question: t("window-question"),
+    removing: t("window-removing"),
+    none: t("window-none"),
+    noMatch: t("window-no-match"),
+    loading: t("window-loading"),
+    failed: t("window-failed"),
+    unread: t("window-unread"),
+    refused: t("window-refused"),
+    missing: t("window-missing"),
+    unsaved: t("window-unsaved"),
+    moved: t("window-moved"),
+    reloaded: t("window-reloaded"),
+    cut: (count) => t("window-cut", { count }),
+  };
 }

@@ -97,16 +97,14 @@ mod vad;
 mod wake;
 mod words;
 
-pub use aec::{
-    CancellerSettings, EchoCanceller, EchoReference, EchoTap, ReferenceError, ReferenceReader,
-};
+pub use aec::{CancellerSettings, EchoCanceller, EchoReference, EchoTap, ReferenceReader};
 pub use answer::{JarvisVoice, ShortAnswer};
 pub use capture::{
     AudioBackend, AudioCapture, CaptureError, CaptureSettings, InputDevice, ReadReport, SampleSink,
     StopReporter, StreamFormat, SystemAudio,
 };
 pub use clock::{Clock, SteppedClock, SystemClock, Worker, WorkerGuard};
-pub use echo::{ECHO_RUN_WORDS, EchoError, EchoFilter, EchoSettings, Heard, SHORT_PHRASE_WORDS};
+pub use echo::{ECHO_RUN_WORDS, EchoFilter, EchoSettings, Heard, SHORT_PHRASE_WORDS};
 pub use history::{AudioHistory, HistoryError};
 pub use kernels::{CpuFeatures, int8_kernels_usable};
 pub use levels::{InputMeter, LEVELS_INTERVAL, Levels};
@@ -126,9 +124,8 @@ pub use stt::{
 #[cfg(any(test, feature = "mock"))]
 pub use stt::{ScriptedStt, ScriptedUtterance};
 pub use tts::{
-    AudioOutput, CatalogVoice, OutputError, Speaker, SpeakerError, SpeakerSettings, Speech,
-    StartedVoices, SystemOutput, TtsEngine, TtsError, VoiceCatalog, VoiceSetupError, VoiceSwitch,
-    Voices,
+    AudioOutput, CatalogVoice, OutputError, Speaker, SpeakerError, Speech, StartedVoices,
+    SystemOutput, TtsEngine, TtsError, VoiceCatalog, VoiceSetupError, VoiceSwitch, Voices,
 };
 pub use vad::{FRAME_SAMPLES, Frame, SAMPLE_RATE, Vad};
 pub use wake::{Addressing, REQUEST_CHARS, REQUEST_CHARS_AT_HEAD};

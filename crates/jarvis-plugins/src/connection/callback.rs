@@ -3,9 +3,10 @@
 //! code, or the refusal.
 
 use std::net::Ipv4Addr;
+use std::sync::LazyLock;
 use std::time::Duration;
 
-use jarvis_protocol::{ConnectError, ConnectionFailure, Lang};
+use jarvis_protocol::{Catalogues, ConnectError, ConnectionFailure, Lang, MessageArgs};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::task::JoinSet;
@@ -115,14 +116,38 @@ async fn read_one(mut stream: TcpStream, lang: Lang) -> Option<Result<Answer, Ca
         respond(&mut stream, "404 Not Found", "").await;
         return None;
     };
-    let page = match (&outcome, lang) {
-        (Ok(_), Lang::Fr) => "Connexion faite. Tu peux fermer cette page.",
-        (Ok(_), Lang::En) => "Signed in. You can close this page.",
-        (Err(_), Lang::Fr) => "Connexion refusée. Tu peux fermer cette page.",
-        (Err(_), Lang::En) => "Sign-in refused. You can close this page.",
-    };
-    respond(&mut stream, "200 OK", page).await;
+    let page = closing_page(lang, outcome.is_ok());
+    respond(&mut stream, "200 OK", &page).await;
     Some(outcome)
+}
+
+/// The catalogues of the page the browser shows after a sign-in
+/// (`texts/<lang>.ftl`), built into the program.
+static PAGES: LazyLock<Option<Catalogues>> = LazyLock::new(|| {
+    Catalogues::parse(Lang::ALL.map(|lang| (lang, page_source(lang))))
+        .inspect_err(|error| tracing::error!(%error, "cannot read the sign-in page's catalogues"))
+        .ok()
+});
+
+const fn page_source(lang: Lang) -> &'static str {
+    match lang {
+        Lang::Fr => include_str!("../../texts/fr.ftl"),
+        Lang::En => include_str!("../../texts/en.ftl"),
+    }
+}
+
+/// What the page says in `lang` of a sign-in that succeeded or not; its
+/// message id if the catalogues lack it, which the tests refuse.
+fn closing_page(lang: Lang, signed_in: bool) -> String {
+    let id = if signed_in {
+        "sign-in-done"
+    } else {
+        "sign-in-refused"
+    };
+    PAGES
+        .as_ref()
+        .and_then(|catalogues| catalogues.format(lang, id, &MessageArgs::new()).ok())
+        .unwrap_or_else(|| id.to_owned())
 }
 
 /// The request's head, up to the empty line, at most [`HEAD_MAX_BYTES`].
@@ -290,5 +315,19 @@ mod tests {
         let answer = waiting.await.unwrap().unwrap();
         assert_eq!(answer.code, "c0de");
         assert_eq!(answer.state, "s1");
+    }
+
+    #[test]
+    fn the_closing_page_is_worded_in_every_language() {
+        for lang in Lang::ALL {
+            let alone = Catalogues::parse([(Lang::En, page_source(lang))]).unwrap();
+            for id in ["sign-in-done", "sign-in-refused"] {
+                assert!(alone.has(Lang::En, id), "{lang:?} {id}");
+            }
+        }
+        assert_eq!(
+            closing_page(Lang::En, false),
+            "Sign-in refused. You can close this page."
+        );
     }
 }

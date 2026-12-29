@@ -165,3 +165,19 @@ describe("the orb on the app's store", () => {
     expect(ticksDeg(root)).not.toBe(before);
   });
 });
+
+describe("the orb's label at rest", () => {
+  it("says that the microphone does not listen by itself", () => {
+    const store = new HudStore({ now: () => 0 });
+    const root = render(Orb, { store });
+    for (const [mode, label] of [
+      ["muted", "Au repos, micro coupé"],
+      ["ptt", "Au repos, appuyer pour parler"],
+      ["listen", "Au repos, attend « Jarvis »"],
+    ] as const) {
+      store.state.voiceMode = mode;
+      flushSync();
+      expect(find(root, '[role="status"]').textContent).toBe(label);
+    }
+  });
+});

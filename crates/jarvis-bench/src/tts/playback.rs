@@ -14,8 +14,7 @@ use tokio_util::sync::CancellationToken;
 
 use jarvis_voice::clock::Clock;
 
-/// One synthesis, as the queue asked for it: two short sentences joined
-/// count as one.
+/// One synthesis, as the queue asked for it.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SentenceTiming {
@@ -143,7 +142,10 @@ pub(crate) fn seconds_of(speech: &Speech) -> f64 {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{
+        Arc, AudioOutput, CancellationToken, Clock, Duration, Mutex, RealTime, SharedLog, Speech,
+        mpsc,
+    };
     use jarvis_voice::clock::SteppedClock;
 
     /// `seconds` of a constant level at 16 kHz.

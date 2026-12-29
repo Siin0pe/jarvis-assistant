@@ -5,7 +5,8 @@
   // core stays at the centre with one panel or none. The entry plays once
   // (`entry.ts`); afterwards a panel slides in with its first line and out
   // when the next turn leaves it empty, and its lines grow in
-  // (`panels/motion.ts`), all on the store's clock.
+  // (`panels/motion.ts`), all on the store's clock. The minimal view keeps
+  // the core alone, in its place.
   import { untrack } from "svelte";
   import type { HudStore } from "../stores/hud.svelte";
   import { stillMotion } from "../still";
@@ -18,12 +19,18 @@
   import { activityMoves, panelMotion } from "./panels/motion";
   import SourcesPanel from "./panels/SourcesPanel.svelte";
   import { sourcesOf, type Source } from "./panels/sources";
-  import { LAYOUT, linkPoints, type Link } from "./links";
+  import { LAYOUT, LINK_DROP, linkPoints, type Link } from "./links";
+  import { NARROW_PANELS, type NarrowCore } from "./stage";
 
   let {
     store,
     openedAtMs,
     framed = false,
+    panelTop = LAYOUT.panelTop,
+    panelMaxHeight = null,
+    hideActivity = false,
+    hidePanels = false,
+    narrowCore = null,
   }: {
     store: HudStore;
     /** When the screen opened, on the store's clock; now when not given. */
@@ -34,6 +41,16 @@
      * clock (a stopped demo clock, the core's clock aligned on its snapshot).
      */
     framed?: boolean;
+    /** The panels' top, in the layer's px (`stage.ts`). */
+    panelTop?: number;
+    /** The panels' maximum height, in the layer's px; `null` when unbounded. */
+    panelMaxHeight?: number | null;
+    /** Hides the Activity panel while recent exchanges are recalled in its place. */
+    hideActivity?: boolean;
+    /** Hides both panels and their links, in the minimal view. */
+    hidePanels?: boolean;
+    /** The core's own place when the layer is not scaled (`stage.ts`). */
+    narrowCore?: NarrowCore | null;
   } = $props();
 
   const activity = $derived(activityRows(store.state.turn, store.state.settings?.language));
@@ -77,8 +94,10 @@
   );
   const firstSource = $derived(sourcesShown.reduce<number | null>((first, s) => first ?? s.shownAtMs, null));
   const sourcesPanel = $derived(panelMotion(firstSource, heldSources?.leftAtMs ?? null, now, still));
-  const showActivity = $derived(activityShown.rows.length > 0 && activityPanel.present);
-  const showSources = $derived(sourcesShown.length > 0 && sourcesPanel.present);
+  const showActivity = $derived(
+    !hidePanels && !hideActivity && activityShown.rows.length > 0 && activityPanel.present,
+  );
+  const showSources = $derived(!hidePanels && sourcesShown.length > 0 && sourcesPanel.present);
 
   $effect(() => {
     // A framed screen does not play the entry; less motion (the system's or
@@ -118,8 +137,8 @@
     }
   });
 
-  const left = $derived(linkPoints("left", width));
-  const right = $derived(linkPoints("right", width));
+  const left = $derived(linkPoints("left", width, panelTop));
+  const right = $derived(linkPoints("right", width, panelTop));
   /** How far each panel has come in, its entry and its own motion together. */
   const leftIn = $derived(Math.min(entry.left, sourcesPanel.opacity));
   const rightIn = $derived(Math.min(entry.right, activityPanel.opacity));
@@ -142,21 +161,30 @@
   class:bare={framed}
   bind:clientWidth={width}
   style:--core-top="{LAYOUT.coreTop}px"
-  style:--panel-top="{LAYOUT.panelTop}px"
-  style:--panel-margin="{LAYOUT.panelMargin}px"
-  style:--panel-width="{LAYOUT.panelWidth}px"
+  style:--panel-top="{panelTop}px"
+  style:--panel-max-height={panelMaxHeight === null ? null : `${panelMaxHeight}px`}
+  style:--panel-margin="{narrowCore === null ? LAYOUT.panelMargin : NARROW_PANELS.margin}px"
+  style:--panel-width="{narrowCore === null ? LAYOUT.panelWidth : NARROW_PANELS.width}px"
 >
-  <svg class="links" {width} height={LAYOUT.coreTop + LAYOUT.coreSize} aria-hidden="true">
-    {#if showSources}{@render line(left, sourcesPanel.opacity)}{/if}
-    {#if showActivity}{@render line(right, activityPanel.opacity)}{/if}
+  <svg
+    class="links"
+    {width}
+    height={Math.max(LAYOUT.coreTop + LAYOUT.coreSize, Math.ceil(panelTop + LINK_DROP))}
+    aria-hidden="true"
+  >
+    {#if showSources && left !== null}{@render line(left, sourcesPanel.opacity)}{/if}
+    {#if showActivity && right !== null}{@render line(right, activityPanel.opacity)}{/if}
   </svg>
 
   <div
     class="core"
     style:opacity={entry.core}
-    style:transform={entry.core === 1
-      ? null
-      : `translateX(-50%) scale(${0.82 + 0.18 * entry.core}) rotate(${-20 * (1 - entry.core)}deg)`}
+    style:top={narrowCore === null ? null : `${narrowCore.top}px`}
+    style:transform={narrowCore !== null
+      ? `translateX(-50%) scale(${narrowCore.scale})`
+      : entry.core === 1
+        ? null
+        : `translateX(-50%) scale(${0.82 + 0.18 * entry.core}) rotate(${-20 * (1 - entry.core)}deg)`}
   >
     <CentralCore {store} />
   </div>
@@ -188,8 +216,11 @@
     );
     color: var(--color-text);
   }
+  /* Inside `Fullscreen.svelte`, the stage scales down on short windows while
+     the frame itself clips at the window's edges. */
   .bare {
     background: none;
+    overflow: visible;
   }
   /* Centred across; its top and the panels' places come from `LAYOUT`. */
   .core {
@@ -197,6 +228,7 @@
     left: 50%;
     top: var(--core-top);
     transform: translateX(-50%);
+    transform-origin: 50% 0;
   }
   .links {
     position: absolute;
@@ -217,6 +249,13 @@
     position: absolute;
     top: var(--panel-top);
     width: var(--panel-width);
+    display: flex;
+    flex-direction: column;
+    max-height: var(--panel-max-height, none);
+  }
+  /* A panel past its room keeps its frame and scrolls inside it. */
+  .side > :global(*) {
+    min-height: 0;
   }
   .left {
     left: var(--panel-margin);

@@ -2,7 +2,8 @@
 
 use super::*;
 use jarvis_protocol::{
-    CoreSettings, Lang, ModelProfile, ModelsFolder, ModelsPath, ProfileOrigin, Shortcuts,
+    CoreSettings, Lang, ModelProfile, ModelsFolder, ModelsPath, PreviousModelsFolder,
+    ProfileOrigin, Shortcuts,
 };
 
 fn profile(name: &str) -> ModelProfile {
@@ -30,7 +31,7 @@ fn saved_config(path: &std::path::Path) -> Config {
         onboarding: None,
         custom_model: None,
         models_folder: None,
-        previous_models_folder: None,
+        previous_models_folder: Vec::new(),
         plugins: std::collections::BTreeMap::new(),
         plugin_settings: std::collections::BTreeMap::new(),
         connections: std::collections::BTreeMap::new(),
@@ -358,8 +359,9 @@ fn records_the_models_folder_and_the_previous_one_together() {
     let path = temp.path().join("config.toml");
     let chosen = temp.path().join("chosen").join("Jarvis").join("models");
     let folder = ModelsFolder::parse(chosen.to_str().unwrap()).unwrap();
+    let destination = ModelsPath::parse(chosen.to_str().unwrap()).unwrap();
     let old = temp.path().join("old").join("models");
-    let previous = ModelsPath::parse(old.to_str().unwrap()).unwrap();
+    let previous = PreviousModelsFolder::parse(old.to_str().unwrap()).unwrap();
     std::fs::write(
         &path,
         "# mine\nautostartAsked = true\n\n[settings]\nlanguage = \"en\"\n",
@@ -368,7 +370,7 @@ fn records_the_models_folder_and_the_previous_one_together() {
     let store = ConfigStore::new(&path);
 
     store
-        .save_models_folder(Some(&folder), &previous, Some(&previous))
+        .save_models_folder(Some(&folder), &destination, Some(&previous))
         .unwrap();
     let text = std::fs::read_to_string(&path).unwrap();
     assert!(
@@ -379,15 +381,15 @@ fn records_the_models_folder_and_the_previous_one_together() {
     assert!(text.contains("previousModelsFolder = "), "{text}");
     let read = Config::load(&path).unwrap();
     assert_eq!(read.models_folder, Some(folder));
-    assert_eq!(read.previous_models_folder, Some(previous.clone()));
+    assert_eq!(read.previous_models_folder, vec![previous.clone()]);
 
     store.clear_previous_models_folder(&previous).unwrap();
     let text = std::fs::read_to_string(&path).unwrap();
     assert!(!text.contains("previousModelsFolder"), "{text}");
     assert!(text.contains("modelsFolder = "), "{text}");
-    assert_eq!(Config::load(&path).unwrap().previous_models_folder, None);
+    assert_eq!(Config::load(&path).unwrap().previous_models_folder, []);
 
-    store.save_models_folder(None, &previous, None).unwrap();
+    store.save_models_folder(None, &destination, None).unwrap();
     let text = std::fs::read_to_string(&path).unwrap();
     assert!(!text.contains("modelsFolder"), "{text}");
     assert!(
@@ -396,7 +398,7 @@ fn records_the_models_folder_and_the_previous_one_together() {
     );
     let read = Config::load(&path).unwrap();
     assert_eq!(read.models_folder, None);
-    assert_eq!(read.previous_models_folder, None);
+    assert_eq!(read.previous_models_folder, []);
 }
 
 #[test]
@@ -405,7 +407,7 @@ fn a_move_rewrites_a_custom_model_inside_the_old_folder_in_the_same_write() {
     let path = temp.path().join("config.toml");
     let old = temp.path().join("old").join("models");
     let new = temp.path().join("new").join("Jarvis").join("models");
-    let previous = ModelsPath::parse(old.to_str().unwrap()).unwrap();
+    let previous = PreviousModelsFolder::parse(old.to_str().unwrap()).unwrap();
     let destination = ModelsPath::parse(new.to_str().unwrap()).unwrap();
     let folder = ModelsFolder::parse(new.to_str().unwrap()).unwrap();
     let custom = old.join("mine").join("model.gguf");
@@ -451,8 +453,8 @@ fn a_stale_cleanup_keeps_the_previous_folder_a_newer_move_recorded() {
     let path = temp.path().join("config.toml");
     let old = temp.path().join("old").join("models");
     let newer = temp.path().join("new").join("models");
-    let old = ModelsPath::parse(old.to_str().unwrap()).unwrap();
-    let newer = ModelsPath::parse(newer.to_str().unwrap()).unwrap();
+    let old = PreviousModelsFolder::parse(old.to_str().unwrap()).unwrap();
+    let newer = PreviousModelsFolder::parse(newer.to_str().unwrap()).unwrap();
     let destination = ModelsPath::parse(
         temp.path()
             .join("dest")
@@ -470,9 +472,236 @@ fn a_stale_cleanup_keeps_the_previous_folder_a_newer_move_recorded() {
     store.clear_previous_models_folder(&old).unwrap();
     assert_eq!(
         Config::load(&path).unwrap().previous_models_folder,
-        Some(newer.clone())
+        vec![newer.clone()]
     );
 
     store.clear_previous_models_folder(&newer).unwrap();
-    assert_eq!(Config::load(&path).unwrap().previous_models_folder, None);
+    assert_eq!(Config::load(&path).unwrap().previous_models_folder, []);
+}
+
+#[test]
+fn a_second_move_keeps_earlier_previous_folders_until_each_is_cleaned() {
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("config.toml");
+    let first_path = temp.path().join("a").join("models");
+    let second_path = temp.path().join("b").join("Jarvis").join("models");
+    let first = PreviousModelsFolder::parse(first_path.to_str().unwrap()).unwrap();
+    let second = PreviousModelsFolder::parse(second_path.to_str().unwrap()).unwrap();
+    let second_folder = ModelsFolder::parse(second.path().to_str().unwrap()).unwrap();
+    let second_dest = ModelsPath::parse(second.path().to_str().unwrap()).unwrap();
+    let third_path = temp.path().join("c").join("Jarvis").join("models");
+    let third_folder = ModelsFolder::parse(third_path.to_str().unwrap()).unwrap();
+    let third_dest = ModelsPath::parse(third_path.to_str().unwrap()).unwrap();
+    let store = ConfigStore::new(&path);
+    let saved_key = |text: &str| {
+        text.parse::<toml::Table>()
+            .unwrap()
+            .remove("previousModelsFolder")
+    };
+
+    // First move: one previous folder is written as a plain string so older
+    // versions still start.
+    store
+        .save_models_folder(Some(&second_folder), &second_dest, Some(&first))
+        .unwrap();
+    let text = std::fs::read_to_string(&path).unwrap();
+    assert!(
+        matches!(saved_key(&text), Some(toml::Value::String(_))),
+        "{text}"
+    );
+    assert_eq!(
+        Config::load(&path).unwrap().previous_models_folder,
+        vec![first.clone()]
+    );
+
+    // Second move before the first was cleaned: both stay as a list.
+    store
+        .save_models_folder(Some(&third_folder), &third_dest, Some(&second))
+        .unwrap();
+    let text = std::fs::read_to_string(&path).unwrap();
+    assert!(
+        matches!(saved_key(&text), Some(toml::Value::Array(_))),
+        "{text}"
+    );
+    assert_eq!(
+        Config::load(&path).unwrap().previous_models_folder,
+        vec![first.clone(), second.clone()]
+    );
+
+    // A move with no copy (`previous: None`) keeps the pending list intact.
+    let fourth_path = temp.path().join("d").join("Jarvis").join("models");
+    let fourth_folder = ModelsFolder::parse(fourth_path.to_str().unwrap()).unwrap();
+    let fourth_dest = ModelsPath::parse(fourth_path.to_str().unwrap()).unwrap();
+    store
+        .save_models_folder(Some(&fourth_folder), &fourth_dest, None)
+        .unwrap();
+    assert_eq!(
+        Config::load(&path).unwrap().previous_models_folder,
+        vec![first.clone(), second.clone()]
+    );
+
+    // Moving back to a folder that was pending removes it from the list.
+    store
+        .save_models_folder(Some(&second_folder), &second_dest, None)
+        .unwrap();
+    let text = std::fs::read_to_string(&path).unwrap();
+    assert!(
+        matches!(saved_key(&text), Some(toml::Value::String(_))),
+        "{text}"
+    );
+    assert_eq!(
+        Config::load(&path).unwrap().previous_models_folder,
+        vec![first.clone()]
+    );
+
+    // Add `second` back, then clear `first`: `second` stays as a single string.
+    store
+        .save_models_folder(Some(&third_folder), &third_dest, Some(&second))
+        .unwrap();
+    store.clear_previous_models_folder(&first).unwrap();
+    let text = std::fs::read_to_string(&path).unwrap();
+    assert!(
+        matches!(saved_key(&text), Some(toml::Value::String(_))),
+        "{text}"
+    );
+    assert_eq!(
+        Config::load(&path).unwrap().previous_models_folder,
+        vec![second.clone()]
+    );
+
+    store.clear_previous_models_folder(&second).unwrap();
+    assert_eq!(Config::load(&path).unwrap().previous_models_folder, []);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_brought_model_through_a_symlink_is_rewritten_on_move() {
+    use std::os::unix::fs::symlink;
+
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("config.toml");
+    let real_old = temp.path().join("real").join("Jarvis").join("models");
+    std::fs::create_dir_all(real_old.join("mine")).unwrap();
+    std::fs::write(real_old.join("mine").join("model.gguf"), b"weights").unwrap();
+    let link_root = temp.path().join("link");
+    symlink(temp.path().join("real"), &link_root).unwrap();
+    let linked_old = link_root.join("Jarvis").join("models");
+
+    let new = temp.path().join("new").join("Jarvis").join("models");
+    let folder = ModelsFolder::parse(new.to_str().unwrap()).unwrap();
+    let destination = ModelsPath::parse(new.to_str().unwrap()).unwrap();
+    let expected = new
+        .join("mine")
+        .join("model.gguf")
+        .to_string_lossy()
+        .into_owned();
+    let store = ConfigStore::new(&path);
+
+    // `customModel` goes through the link while `previous` is the real path.
+    let linked_custom = linked_old.join("mine").join("model.gguf");
+    std::fs::write(
+        &path,
+        format!("customModel = {:?}\n", linked_custom.to_string_lossy()),
+    )
+    .unwrap();
+    let previous = PreviousModelsFolder::parse(real_old.to_str().unwrap()).unwrap();
+    store
+        .save_models_folder(Some(&folder), &destination, Some(&previous))
+        .unwrap();
+    assert_eq!(
+        Config::load(&path).unwrap().custom_model.as_deref(),
+        Some(expected.as_str())
+    );
+
+    // And the reverse: `previous` goes through the link while `customModel` is
+    // the real path.
+    let real_custom = real_old.join("mine").join("model.gguf");
+    std::fs::write(
+        &path,
+        format!("customModel = {:?}\n", real_custom.to_string_lossy()),
+    )
+    .unwrap();
+    let linked_previous = PreviousModelsFolder::parse(linked_old.to_str().unwrap()).unwrap();
+    store
+        .save_models_folder(Some(&folder), &destination, Some(&linked_previous))
+        .unwrap();
+    assert_eq!(
+        Config::load(&path).unwrap().custom_model.as_deref(),
+        Some(expected.as_str())
+    );
+
+    // A symlink to a subfolder or directly to the GGUF inside `previous`
+    // follows the move too, so cleanup does not break it.
+    let sub_link = temp.path().join("linked-sub");
+    symlink(real_old.join("mine"), &sub_link).unwrap();
+    let sub_custom = sub_link.join("model.gguf");
+    std::fs::write(
+        &path,
+        format!("customModel = {:?}\n", sub_custom.to_string_lossy()),
+    )
+    .unwrap();
+    store
+        .save_models_folder(Some(&folder), &destination, Some(&previous))
+        .unwrap();
+    assert_eq!(
+        Config::load(&path).unwrap().custom_model.as_deref(),
+        Some(expected.as_str())
+    );
+
+    let file_link = temp.path().join("linked-model.gguf");
+    symlink(&real_custom, &file_link).unwrap();
+    std::fs::write(
+        &path,
+        format!("customModel = {:?}\n", file_link.to_string_lossy()),
+    )
+    .unwrap();
+    store
+        .save_models_folder(Some(&folder), &destination, Some(&previous))
+        .unwrap();
+    assert_eq!(
+        Config::load(&path).unwrap().custom_model.as_deref(),
+        Some(expected.as_str())
+    );
+
+    // A symlink inside `previous` pointing to a GGUF outside it stays put.
+    let outside = temp.path().join("outside.gguf");
+    std::fs::write(&outside, b"outside").unwrap();
+    let link_inside = real_old.join("escape.gguf");
+    symlink(&outside, &link_inside).unwrap();
+    let escape = link_inside.to_string_lossy().into_owned();
+    std::fs::write(
+        &path,
+        format!("customModel = {:?}\n", link_inside.to_string_lossy()),
+    )
+    .unwrap();
+    store
+        .save_models_folder(Some(&folder), &destination, Some(&previous))
+        .unwrap();
+    assert_eq!(
+        Config::load(&path).unwrap().custom_model.as_deref(),
+        Some(escape.as_str())
+    );
+}
+
+#[test]
+fn a_delay_at_the_toml_integer_limit_saves_and_one_above_it_fails() {
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("config.toml");
+    let store = ConfigStore::new(&path);
+    let max = jarvis_protocol::Millis::new(i64::MAX.unsigned_abs());
+    let at_limit = CoreSettings {
+        auto_pause_ms: max,
+        ..CoreSettings::default()
+    };
+    SettingsStore::save_settings(&store, &at_limit).unwrap();
+    assert_eq!(Config::load(&path).unwrap().settings.auto_pause_ms, max);
+
+    let above_limit = CoreSettings {
+        auto_pause_ms: jarvis_protocol::Millis::new(i64::MAX.unsigned_abs() + 1),
+        ..CoreSettings::default()
+    };
+    assert!(matches!(
+        SettingsStore::save_settings(&store, &above_limit),
+        Err(StoreError::Write(_))
+    ));
 }

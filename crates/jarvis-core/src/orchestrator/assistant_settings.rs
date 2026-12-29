@@ -8,19 +8,22 @@ use std::sync::{Arc, Weak};
 
 use async_trait::async_trait;
 use jarvis_protocol::{
-    CommandOutcome, Event, EventEnvelope, Lang, ModelProfileId, NoticeLevel, Theme, TurnId,
-    TurnStatus,
+    CommandOutcome, Event, EventEnvelope, HudView, Lang, ModelProfileId, NoticeLevel, Theme,
+    TurnId, TurnStatus,
 };
 use serde_json::{Map, Value, json};
 use tokio::sync::broadcast::{self, error::RecvError};
+use tokio::sync::watch;
 use tracing::Instrument;
 
 use super::Orchestrator;
 use super::profile_switch::Asked;
+use super::running::Slot;
 use crate::events::Delivery;
+use crate::messages;
 use crate::settings_tool::{
     Change, NewValue, SETTINGS, Setting, SettingsControl, SettingsLink, ShortcutKeys, Target,
-    check_ceiling, with_core, wording,
+    with_core, wording,
 };
 
 impl Orchestrator {
@@ -72,6 +75,20 @@ impl Orchestrator {
         );
     }
 
+    /// Shows Jarvis's own window, whose mode or minimal view was just asked
+    /// for: from the orb, the change would not be seen. `done` is what the
+    /// model reads, with what is shown now.
+    fn show_window(&self, done: String) -> String {
+        self.bus.publish(
+            None,
+            Event::UiShow {
+                view: HudView::Fullscreen,
+            },
+        );
+        done + ". Jarvis's own window is shown, not the orb: only if the user asked for the small \
+                round orb, open it with ui.show."
+    }
+
     /// Switches the profile once `turn_id` has answered: a switch restarts
     /// the model, which still has this answer to give. An answer that does
     /// not end normally (interrupted, failed) leaves the profile.
@@ -87,8 +104,14 @@ impl Orchestrator {
         // missed.
         let mut events = self.bus.subscribe();
         let task = async move {
+            let recorded = |turn: &TurnId| self.shared.lock().status_of(turn);
             let mut waited = turn_id;
-            let mut status = ended(&mut events, &waited).await;
+            let mut status = ended(&mut events, &waited, recorded).await;
+            // The last turn waited for whose end was seen `done`.
+            let mut answered = None;
+            if status == Some(TurnStatus::Done) {
+                answered = Some(waited.clone());
+            }
             loop {
                 match status {
                     Some(TurnStatus::Done) => {}
@@ -124,39 +147,26 @@ impl Orchestrator {
                 if let Some(next) = next {
                     drop(running);
                     waited = next;
-                    status = ended(&mut events, &waited).await;
+                    status = ended(&mut events, &waited, recorded).await;
+                    if status == Some(TurnStatus::Done) {
+                        answered = Some(waited.clone());
+                    }
                     continue;
                 }
                 // Judged once: an earlier turn's end says nothing more.
                 status = Some(TurnStatus::Done);
-                let (target, revision) = self.pending_profile.lock().target();
-                // None when cancelled, or already switched from the HUD: no
-                // `profile.changed` would follow.
-                let before = self.profiles.active().name;
-                if let Some(profile) = target.filter(|target| *target != before) {
-                    let accepted = self.profiles.select(&profile).await;
-                    // Not held while the new model loads: the user can still
-                    // ask and interrupt.
+                // An interrupted turn still drains: waited for without the
+                // lock, so requests go on, then judged again (ADR-0165).
+                if !self.draining.is_empty() {
                     drop(running);
-                    match accepted {
-                        // Said once the new model runs; a switch that fails is
-                        // told by the profiles themselves.
-                        Ok(()) => {
-                            if switched(&mut events, &profile).await {
-                                self.tell_changed(setting, &json!(before), &json!(profile));
-                            }
-                        }
-                        Err(error) => {
-                            tracing::warn!(%error, "the profile did not change");
-                            let lang = self.settings().language;
-                            self.bus.notify(
-                                NoticeLevel::Warning,
-                                profile_refused(lang),
-                                Delivery::Shown,
-                            );
-                        }
-                    }
+                    self.wait_draining().await;
+                    continue;
                 }
+                if self.drop_unanswered(answered.as_ref()) {
+                    return;
+                }
+                let (target, revision) = self.pending_profile.lock().target();
+                self.switch_to(target, running, &mut events, setting).await;
                 // A later request replaced this one: apply it too.
                 if self.pending_profile.lock().finish(revision) {
                     return;
@@ -165,14 +175,105 @@ impl Orchestrator {
         };
         tokio::spawn(task.in_current_span());
     }
+
+    /// Notes, before the session is replaced, that the turn of the last
+    /// profile request did not end `done`: its status goes with the session.
+    pub(super) fn settle_pending_switch(&self) {
+        let mut pending = self.pending_profile.lock();
+        if pending
+            .asked_in()
+            .is_some_and(|asked| self.ended_without_answer(asked))
+        {
+            pending.mark_unanswered();
+        }
+    }
+
+    fn ended_without_answer(&self, turn_id: &TurnId) -> bool {
+        self.shared
+            .lock()
+            .status_of(turn_id)
+            .is_some_and(|end| end.is_final() && end != TurnStatus::Done)
+    }
+
+    /// Gives the change up when the last request for it, made while an
+    /// earlier turn drained, was cut or failed; `answered` is the turn
+    /// already seen `done`.
+    fn drop_unanswered(&self, answered: Option<&TurnId>) -> bool {
+        let mut pending = self.pending_profile.lock();
+        let Some(asked) = pending.asked_in().cloned() else {
+            return false;
+        };
+        if answered == Some(&asked) {
+            return false;
+        }
+        let dropped = (pending.is_unanswered() || self.ended_without_answer(&asked))
+            && pending.abandon(&asked);
+        if dropped {
+            tracing::info!("the answer did not end: the profile stays");
+        }
+        dropped
+    }
+
+    /// Switches to `target`, holding `running` until the switch is accepted,
+    /// then says the change once the new model runs.
+    async fn switch_to(
+        &self,
+        target: Option<ModelProfileId>,
+        running: tokio::sync::MutexGuard<'_, Slot>,
+        events: &mut broadcast::Receiver<EventEnvelope>,
+        setting: &'static Setting,
+    ) {
+        // None when cancelled, or already switched from the HUD: no
+        // `profile.changed` would follow.
+        let before = self.profiles.active().name;
+        let Some(profile) = target.filter(|target| *target != before) else {
+            return;
+        };
+        // Only what follows this request tells how its switch ends.
+        *events = events.resubscribe();
+        let accepted = self.profiles.select(&profile).await;
+        // Not held while the new model loads: the user can still ask and
+        // interrupt.
+        drop(running);
+        match accepted {
+            // Said once the new model runs; a switch that fails is told by
+            // the profiles themselves.
+            Ok(()) => {
+                let active = || self.profiles.active().name;
+                let mut switching = self.profiles.switch_running();
+                if switch_result(events, &mut switching, &profile, active).await
+                    == SwitchResult::Switched
+                {
+                    self.tell_changed(setting, &json!(before), &json!(profile));
+                }
+            }
+            Err(error) => {
+                tracing::warn!(%error, "the profile did not change");
+                let lang = self.settings().language;
+                self.bus
+                    .notify(NoticeLevel::Warning, profile_refused(lang), Delivery::Shown);
+            }
+        }
+    }
 }
 
-/// How `turn_id` ended; `None` when its end was not seen.
+/// How `turn_id` ended; `None` when its end cannot be known. `recorded`
+/// reads its status in the session: its end may have been published before
+/// `events` was subscribed to, or be among the events it lagged past.
 async fn ended(
     events: &mut broadcast::Receiver<EventEnvelope>,
     turn_id: &TurnId,
+    recorded: impl Fn(&TurnId) -> Option<TurnStatus>,
 ) -> Option<TurnStatus> {
+    let mut look = true;
     loop {
+        if look {
+            let status = recorded(turn_id)?;
+            if status.is_final() {
+                return Some(status);
+            }
+            look = false;
+        }
         match events.recv().await {
             Ok(envelope) if envelope.turn_id.as_ref() == Some(turn_id) => {
                 if let Event::TurnEnded { status, .. } = envelope.event {
@@ -180,23 +281,52 @@ async fn ended(
                 }
             }
             Ok(_) => {}
-            Err(RecvError::Lagged(_) | RecvError::Closed) => return None,
+            Err(RecvError::Lagged(_)) => look = true,
+            Err(RecvError::Closed) => return None,
         }
     }
 }
 
-/// Whether the switch to `profile` happened: `profile.changed`, or the
-/// profiles' error notice when it did not.
-async fn switched(
+/// What became of the switch to a profile.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+enum SwitchResult {
+    /// The new profile runs.
+    Switched,
+    /// The switch did not happen.
+    Refused,
+}
+
+/// How the switch to `profile` ended: `profile.changed` when it happened,
+/// or the end of the switch with another profile `active`. No notice is
+/// read: many say nothing of the switch.
+async fn switch_result(
     events: &mut broadcast::Receiver<EventEnvelope>,
+    running: &mut watch::Receiver<bool>,
     profile: &ModelProfileId,
-) -> bool {
+    active: impl Fn() -> ModelProfileId,
+) -> SwitchResult {
+    let of = |now: &ModelProfileId| {
+        if now == profile {
+            SwitchResult::Switched
+        } else {
+            SwitchResult::Refused
+        }
+    };
     loop {
-        match events.recv().await.map(|envelope| envelope.event) {
-            Ok(Event::ProfileChanged { profile: now }) => return &now == profile,
-            Ok(Event::Notice { notice }) if notice.level == NoticeLevel::Error => return false,
-            Ok(_) | Err(RecvError::Lagged(_)) => {}
-            Err(RecvError::Closed) => return false,
+        tokio::select! {
+            // A switch publishes before it ends: its event is read first.
+            biased;
+            envelope = events.recv() => match envelope.map(|envelope| envelope.event) {
+                Ok(Event::ProfileChanged { profile: now }) => return of(&now),
+                Ok(_) | Err(RecvError::Lagged(_)) => {}
+                Err(RecvError::Closed) => return SwitchResult::Refused,
+            },
+            ended = async { running.wait_for(|running| !running).await.map(|_| ()) } => {
+                return match ended {
+                    Ok(()) => of(&active()),
+                    Err(_) => SwitchResult::Refused,
+                };
+            }
         }
     }
 }
@@ -208,12 +338,9 @@ impl SettingsControl for Orchestrator {
         let mut settings = Map::new();
         for setting in SETTINGS {
             let value = self.value_in(&in_use, setting);
-            let mut entry = json!({ "value": value, "takes": setting.takes });
+            let mut entry = json!({ "value": value, "takes": setting.takes() });
             if setting.needs_card {
                 entry["needsUserApproval"] = json!(true);
-            }
-            if let Some(ceiling) = setting.ceiling_ms {
-                entry["atMost"] = json!(ceiling);
             }
             settings.insert(setting.key.to_owned(), entry);
         }
@@ -256,15 +383,22 @@ impl SettingsControl for Orchestrator {
             after,
         } = change;
         let before = self.current(setting);
+        // Asked from the orb, neither would be seen.
+        let displays = setting.shows_window;
         // Not for the profile, which changes after the answer: asking for the
         // one in use cancels a pending change.
         if before == after && !matches!(&value, NewValue::Profile(_)) {
-            return Ok(format!("{} is already {after}", setting.key));
+            let already = format!("{} is already {after}", setting.key);
+            return Ok(if displays {
+                self.show_window(already)
+            } else {
+                already
+            });
         }
         match value {
             NewValue::Core(pointer, value) => {
                 let settings = with_core(&self.settings(), pointer, &value)
-                    .map_err(|err| format!("{} takes {}: {err}", setting.key, setting.takes))?;
+                    .map_err(|err| format!("{} takes {}: {err}", setting.key, setting.takes()))?;
                 if let CommandOutcome::Rejected { error } = self.update_settings(settings).await {
                     return Err(format!("{} is refused: {error}", setting.key));
                 }
@@ -315,50 +449,91 @@ impl SettingsControl for Orchestrator {
             }
         }
         self.tell_changed(setting, &before, &after);
-        Ok(format!("{} was {before}, now {after}", setting.key))
+        let now = format!("{} was {before}, now {after}", setting.key);
+        Ok(if displays { self.show_window(now) } else { now })
     }
 }
 
-/// The notice of a change the model made, the values in words. It offers to
-/// ask for the old value back only when the model may ask for it (ADR-0055).
+/// The notice of a change the model made, the values in words, with how to
+/// undo it.
 fn changed(lang: Lang, setting: &Setting, before: &Value, after: &Value) -> String {
-    let may_ask = check_ceiling(setting, before).is_ok();
     let (before, after) = (
         wording::said(lang, setting, before),
         wording::said(lang, setting, after),
     );
-    let undo = match (lang, may_ask) {
-        (Lang::Fr, true) => {
-            format!("demande-moi de remettre « {before} », ou passe par les Réglages")
-        }
-        (Lang::Fr, false) => "passe par les Réglages".to_owned(),
-        (Lang::En, true) => format!("ask me to put \"{before}\" back, or use the settings screen"),
-        (Lang::En, false) => "use the settings screen".to_owned(),
-    };
     let name = wording::name(lang, setting);
-    match lang {
-        Lang::Fr => {
-            let from = wording::from(&before);
-            format!(
-                "J'ai passé le réglage {name} {from} à {after}. Pour revenir en arrière, {undo}."
-            )
-        }
-        Lang::En => {
-            format!("I changed the {name} from {before} to {after}. To undo it, {undo}.")
-        }
-    }
+    let from = wording::from(lang, &before);
+    messages::setting_changed_notice(lang, &name, &from, &before, &after)
 }
 
 fn profile_refused(lang: Lang) -> String {
-    match lang {
-        Lang::Fr => "Je n'ai pas pu changer de modèle.".to_owned(),
-        Lang::En => "I could not switch the model.".to_owned(),
-    }
+    messages::model_switch_refused(lang)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A turn can end before the task that waits for it subscribes, since
+    /// the core closes an interrupted turn without its tools (ADR-0165).
+    #[tokio::test]
+    async fn an_end_published_before_the_subscription_is_read_in_the_session() {
+        let bus = crate::events::EventBus::new();
+        let mut events = bus.subscribe();
+        let turn = TurnId::new("t1");
+        let seen = tokio::time::timeout(
+            std::time::Duration::from_secs(5),
+            ended(&mut events, &turn, |_| Some(TurnStatus::Interrupted)),
+        )
+        .await;
+        assert_eq!(seen, Ok(Some(TurnStatus::Interrupted)));
+    }
+
+    /// Jarvis's own error notices, as for a plugin given up, say nothing of
+    /// a switch: its `profile.changed` still makes it a success.
+    #[tokio::test]
+    async fn an_error_notice_does_not_make_the_switch_fail() {
+        let bus = crate::events::EventBus::new();
+        let mut events = bus.subscribe();
+        let (_running, mut switching) = watch::channel(true);
+        let profile = ModelProfileId::new("light");
+        bus.notify(
+            NoticeLevel::Error,
+            "the plugin failed".to_owned(),
+            Delivery::Shown,
+        );
+        bus.publish(
+            None,
+            Event::ProfileChanged {
+                profile: profile.clone(),
+            },
+        );
+        let result = tokio::time::timeout(
+            std::time::Duration::from_secs(5),
+            switch_result(&mut events, &mut switching, &profile, || {
+                ModelProfileId::new("standard")
+            }),
+        )
+        .await;
+        assert_eq!(result, Ok(SwitchResult::Switched));
+    }
+
+    #[tokio::test]
+    async fn a_switch_that_ends_on_another_profile_is_refused() {
+        let bus = crate::events::EventBus::new();
+        let mut events = bus.subscribe();
+        let (running, mut switching) = watch::channel(true);
+        running.send_replace(false);
+        let profile = ModelProfileId::new("light");
+        let result = tokio::time::timeout(
+            std::time::Duration::from_secs(5),
+            switch_result(&mut events, &mut switching, &profile, || {
+                ModelProfileId::new("standard")
+            }),
+        )
+        .await;
+        assert_eq!(result, Ok(SwitchResult::Refused));
+    }
 
     /// The English notice of `key` changing from `before` to `after`.
     fn notice(key: &str, before: &Value, after: &Value) -> String {
@@ -391,6 +566,12 @@ mod tests {
                 "I changed the return to rest from 60 seconds to 120 seconds. To undo it, ask me to put \"60 seconds\" back, or use the settings screen.",
             ),
             (
+                "autoPauseMs",
+                json!(3_600_000),
+                json!(300_000),
+                "I changed the return to rest from 3600 seconds to 300 seconds. To undo it, ask me to put \"3600 seconds\" back, or use the settings screen.",
+            ),
+            (
                 "echoCancellation",
                 json!(true),
                 json!(false),
@@ -401,32 +582,6 @@ mod tests {
                 json!("Control+Shift+KeyS"),
                 json!("Control+Alt+KeyS"),
                 "I changed the stop shortcut from Ctrl+Shift+S to Ctrl+Alt+S. To undo it, ask me to put \"Ctrl+Shift+S\" back, or use the settings screen.",
-            ),
-        ] {
-            assert_eq!(notice(key, &before, &after), expected, "{key}");
-        }
-    }
-
-    #[test]
-    fn the_english_notice_offers_no_undo_past_the_ceiling_exactly() {
-        for (key, before, after, expected) in [
-            (
-                "idleTimeoutMs",
-                json!(90_000),
-                json!(80_000),
-                "I changed the wait after \"Jarvis\" from 90 seconds to 80 seconds. To undo it, use the settings screen.",
-            ),
-            (
-                "followUpMs",
-                json!(300_000),
-                json!(200_000),
-                "I changed the listening after an answer from 300 seconds to 200 seconds. To undo it, use the settings screen.",
-            ),
-            (
-                "autoPauseMs",
-                json!(3_600_000),
-                json!(300_000),
-                "I changed the return to rest from 3600 seconds to 300 seconds. To undo it, use the settings screen.",
             ),
         ] {
             assert_eq!(notice(key, &before, &after), expected, "{key}");

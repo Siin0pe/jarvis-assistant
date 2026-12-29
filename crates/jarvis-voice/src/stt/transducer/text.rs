@@ -1,5 +1,5 @@
-//! The text of a hypothesis as Jarvis gives it: without the model's tags,
-//! with the language a tag names. Pure text, apart from sherpa-onnx.
+//! The text of a hypothesis as Jarvis gives it: without the model's tags
+//! and with the language a tag names. Pure text, apart from sherpa-onnx.
 
 use jarvis_protocol::Lang;
 
@@ -20,10 +20,13 @@ pub(super) fn clean_text(raw: &str) -> (String, Option<Lang>) {
         match after[tag_len..].chars().next() {
             // `<fr-FR>`, `<unk>`: a tag of the model.
             Some('>') if tag_len > 0 => {
-                match after[..tag_len].split(['-', '_']).next() {
-                    Some("fr") => lang = Some(Lang::Fr),
-                    Some("en") => lang = Some(Lang::En),
-                    _ => {}
+                if let Some(found) = Lang::from_code(
+                    after[..tag_len]
+                        .split(['-', '_'])
+                        .next()
+                        .unwrap_or_default(),
+                ) {
+                    lang = Some(found);
                 }
                 rest = &after[tag_len + 1..];
             }

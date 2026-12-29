@@ -1,19 +1,22 @@
-//! What the host answers to the model's `connections.add`, once the user
-//! confirmed it on its card (ADR-0105): the connection is recorded, then
+//! What the host answers to the model's `connections.add` and
+//! `connections.link` (`linked`), once the user confirmed them on their card.
+//! For the first (ADR-0105, ADR-0178), the connection is recorded, then
 //! connected, its sign-in page opening in the browser when its server asks
-//! one.
+//! one; the caller follows its state.
 
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use jarvis_protocol::{CommandError, ConnectionState};
+use jarvis_protocol::{CatalogueId, CommandError};
 
 use super::ConnectionHost;
 use super::state::Inner;
-use crate::connections_tool::{ConnectionControl, ConnectionLink, KnownConnection, Proposed};
+use crate::connections_tool::{
+    ConnectionControl, ConnectionLink, KnownConnection, LinkableAccount, Linking, Proposed,
+};
 
 impl ConnectionHost {
-    /// Answers the `connections.add` of those who hold `link`.
+    /// Answers the `connections.add` and `connections.link` of those who hold `link`.
     pub fn answer_tool(&self, link: &ConnectionLink) {
         let control: Arc<dyn ConnectionControl> = Arc::clone(&self.inner) as _;
         link.bind(Arc::downgrade(&control));
@@ -28,12 +31,20 @@ impl ConnectionControl for Inner {
             .values()
             .map(|entry| KnownConnection {
                 name: entry.connection.name.clone(),
-                connected: matches!(entry.state, ConnectionState::Connected { .. }),
+                connected: entry.is_connected(),
             })
             .collect()
     }
 
-    async fn add_proposed(self: Arc<Self>, proposed: Proposed) -> Result<String, String> {
+    fn linkable(&self) -> Vec<LinkableAccount> {
+        self.unlinked()
+    }
+
+    async fn link(self: Arc<Self>, account: CatalogueId) -> Result<Linking, String> {
+        ConnectionHost { inner: self }.link(account).await
+    }
+
+    async fn add_proposed(self: Arc<Self>, proposed: Proposed) -> Result<Linking, String> {
         let host = ConnectionHost { inner: self };
         let Proposed { name, url } = proposed;
         let connection = match host.record(name, url, None).await {
@@ -49,18 +60,19 @@ impl ConnectionControl for Inner {
                 return Err("the connection could not be recorded".to_owned());
             }
         };
-        if let Err(err) = host.connect(&connection.id).await {
-            tracing::warn!(error = %err, "a proposed connection did not start connecting");
-            return Err(format!(
-                "the {} connection is added but could not connect; the user connects it from \
-                 Fonctions",
-                connection.name
-            ));
+        match host.sign_in(&connection.id).await {
+            Ok(state) => Ok(Linking {
+                name: connection.name,
+                state,
+            }),
+            Err(err) => {
+                tracing::warn!(error = %err, "a proposed connection did not start connecting");
+                Err(format!(
+                    "the {} connection is added but could not connect; the user connects it \
+                     from Fonctions",
+                    connection.name
+                ))
+            }
         }
-        Ok(format!(
-            "The {} connection is added and connecting. If its server asks, its sign-in page \
-             opens in the browser. Its tools come with the next request once it is connected.",
-            connection.name
-        ))
     }
 }

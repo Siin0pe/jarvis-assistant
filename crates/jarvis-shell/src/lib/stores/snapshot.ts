@@ -7,16 +7,19 @@ import type { Session } from "../protocol/Session";
 import type { Turn } from "../protocol/Turn";
 import type { TurnId } from "../protocol/TurnId";
 import { addDelta, emptyAnswer, type Answer } from "./answer";
+import { exchangesFromSession } from "./exchanges";
 import type { HudState, ToolStep, TurnView } from "./hud";
 import type { Snapshot } from "./source";
 
 /**
  * Replaces in `state` what the snapshot carries: the listening state, the
- * model, the voice, the profile, the theme, the update, the settings, the
- * version that runs, the shortcuts, the notices, whether Jarvis speaks, the
- * first-launch journey, and the turn shown (the running one, else the last
- * one of the open conversation). The rest
- * (levels, telemetry, plugins, connections, view) stays as it was until its next event.
+ * model, the voice, the microphone's mode, the profile, the theme, the update, the settings, the
+ * version that runs, the shortcuts, the notices, what comes next, whether
+ * Jarvis speaks, the first-launch journey, and the turn shown (the running one, else the last
+ * one of the open conversation). When events were lost (`missed > 0`), open
+ * popups close as on `popup.closed` and the event-only maps (`plugins`,
+ * `connections`, `modelsFolder`) clear so open screens read them again;
+ * levels, telemetry and the view asked stay as they were until their next event.
  * The events that follow go on from the snapshot's `seq`: the ones it
  * already holds are skipped, and the events lost before it are counted in
  * `lostEvents`.
@@ -25,9 +28,19 @@ export function reload(state: HudState, snapshot: Snapshot): void {
   const { status, session, tsMs } = snapshot;
   state.seq = snapshot.seq;
   state.lostEvents += snapshot.missed;
-  if (snapshot.missed > 0) state.reloaded = { missed: snapshot.missed, atMs: tsMs };
+  if (snapshot.missed > 0) {
+    state.reloaded = { missed: snapshot.missed, atMs: tsMs };
+    for (const popup of state.popups) {
+      if (popup.closedAtMs === null) popup.closedAtMs = tsMs;
+    }
+    state.plugins = {};
+    state.connections = {};
+    state.modelsFolder = null;
+  }
   if (state.listen?.value !== status.listen) state.listen = { value: status.listen, sinceMs: tsMs };
+  state.partial = null;
   state.voiceOutput = status.voiceOutput;
+  state.voiceMode = status.voiceMode;
   state.profile = status.profile;
   state.model = status.model;
   state.modelRestarts += 1;
@@ -40,8 +53,11 @@ export function reload(state: HudState, snapshot: Snapshot): void {
   state.shortcuts = status.shortcuts;
   state.onboarding = status.onboarding;
   state.notices = [...status.notices];
+  state.upcoming = status.upcoming;
   if (state.speaking.value !== status.speaking) state.speaking = { value: status.speaking, sinceMs: tsMs };
   state.turn = turnShown(session, status.activeTurn, status.pendingRequests, tsMs);
+  state.exchanges = exchangesFromSession(session);
+  if (state.exchanges.length > 0 || state.turn !== null) state.lastActivityAtMs = tsMs;
 }
 
 function turnShown(

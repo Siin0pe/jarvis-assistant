@@ -17,10 +17,12 @@ use crate::shortcut::{ShortcutAction, ShortcutState, ShortcutStatus, Shortcuts};
 use crate::theme::{Appearance, Theme};
 use crate::voice::{Lang, ListenState, VoiceHealth, VoiceInfo, VoiceMode};
 
+mod display;
 mod memory;
 mod onboarding;
 mod plugins;
 
+pub use display::display_screens;
 pub use onboarding::{onboarding, onboarding_restarted};
 
 /// `status` of a core at rest, the model and the voice ready, after a
@@ -54,6 +56,7 @@ pub fn at_rest() -> CoreStatus {
         models: Some(models_installed()),
         settings: demo_settings(),
         shortcuts: demo_shortcuts(),
+        upcoming: None,
     }
 }
 
@@ -183,31 +186,22 @@ pub fn shortcut_set() -> Vec<CommandOutcome> {
     ]
 }
 
-/// `permission.settings` on Windows, the reference system: two rules that
-/// allow one exact value each, one tool set to « Toujours », the spec's
-/// protected folders and one folder the user forbids.
+/// `permission.settings` on Windows, the reference system: one tool set to
+/// « Demander », one to « Toujours », the spec's protected folders and one
+/// folder the user forbids.
 #[must_use]
 pub fn permission_settings() -> CommandOutcome {
-    let rule = |tool: &str, value: Option<(&str, &str)>| PermissionRule {
+    let rule = |tool: &str, effect| PermissionRule {
         tool: tool.to_owned(),
-        argument: value.map(|(argument, _)| argument.to_owned()),
-        pattern: value.map(|(_, pattern)| pattern.to_owned()),
-        effect: Decision::Allow,
+        effect,
     };
     let home = r"C:\Users\Lea";
     CommandOutcome::PermissionSettings {
         settings: PermissionSettings {
             revision: 3,
             rules: vec![
-                rule("mail.send", Some(("/to", "paul.martin@exemple.fr"))),
-                rule(
-                    "files.delete",
-                    Some((
-                        "/path",
-                        &format!(r"{home}\Documents\Brouillons\rapport-v1.docx"),
-                    )),
-                ),
-                rule("web.search", None),
+                rule("mail.send", Decision::Ask),
+                rule("web.search", Decision::Allow),
             ],
             protected_folders: vec![
                 r"C:\Windows".to_owned(),
@@ -231,8 +225,8 @@ pub fn permission_update() -> CommandOutcome {
     CommandOutcome::Accepted
 }
 
-/// `plugin.enable`, `plugin.disable`, `theme.select`, `memory.forget` and
-/// `memory.clear`: accepted; the change itself is reported by events
+/// `plugin.enable`, `plugin.disable`, `theme.select`, `memory.update`,
+/// `memory.forget` and `memory.clear`: accepted; the change itself is reported by events
 /// (`plugin.state`, `theme.changed`) or by the list the settings read again.
 #[must_use]
 pub fn accepted() -> CommandOutcome {
@@ -313,6 +307,7 @@ pub fn all() -> Vec<(&'static str, CommandOutcome)> {
             autostart_on(),
         ),
         ("autostart.ask", autostart_ask()),
+        (Command::DisplayScreens.name(), display_screens()),
         (Command::OnboardingGet.name(), onboarding()),
         (
             Command::OnboardingGo {
@@ -391,8 +386,8 @@ fn taken() -> Vec<(&'static str, CommandOutcome)> {
     ]
 }
 
-/// The memory's scripted answers: both erasures taken; the list
-/// is a sequence, its first page then an empty last one.
+/// The memory's scripted answers: a correction and both erasures taken; the
+/// list is a sequence, its first page then an empty last one.
 fn memory_answers() -> Vec<(&'static str, CommandOutcome)> {
     vec![
         (
@@ -403,6 +398,14 @@ fn memory_answers() -> Vec<(&'static str, CommandOutcome)> {
             accepted(),
         ),
         (Command::MemoryClear.name(), accepted()),
+        (
+            Command::MemoryUpdate {
+                id: MemoryId::new("mem-partiel"),
+                content: String::new(),
+            }
+            .name(),
+            accepted(),
+        ),
     ]
 }
 

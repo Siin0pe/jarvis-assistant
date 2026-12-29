@@ -1,0 +1,72 @@
+# Jarvis's mail plugin (spec §6.4.2, EF-20): reads an IMAP mailbox over
+# implicit TLS and sends a mail over SMTP, for the accounts that take an
+# address and a password (ADR-0162). It has no tool that changes the mailbox,
+# and reading marks no mail as read. Each mail sent is asked on a card that
+# shows it whole (`send_mail`), whatever the tool's permission. The mails it
+# reads are untrusted output. The account is the plugin's settings: the
+# password goes to the system credential store, and the server reads them as
+# `JARVIS_SETTING_<KEY>`.
+[plugin]
+id = "jarvis.mail"
+name = { en = "Mail", fr = "Mail" }
+description = { en = "Reads your mailbox with your address and password, and sends a mail after your approval on each send.", fr = "Lit ta boîte avec ton adresse et ton mot de passe, et envoie un mail après ton accord à chaque envoi." }
+version = "0.1.5"
+api = "1"
+icon = "pen"
+# The user turns it on once the account is set: it reaches a mail server.
+defaultEnabled = false
+permissions = ["mail", "network"]
+
+[engine]
+mcp = [{ name = "mail", bin = "jarvis-mail" }]
+tools = [
+  { name = "mail.list", label = { en = "List mails", fr = "Lister des mails" }, access = "reads", untrustedOutput = true, summary = { en = "List mails", fr = "Lister des mails" } },
+  { name = "mail.thread", label = { en = "Read a mail thread", fr = "Lire un fil de mails" }, access = "reads", untrustedOutput = true, summary = { en = "Read a mail thread", fr = "Lire un fil de mails" } },
+  # The card shows the whole mail: recipients, copies, subject and text.
+  { name = "mail.send", label = { en = "Send a mail", fr = "Envoyer un mail" }, confirm = "send_mail", summary = { en = 'Send to {/to} the mail "{/subject}"', fr = "Envoyer à {/to} le mail « {/subject} »" }, receipt = { en = "Email sent", fr = "Mail envoyé" } },
+]
+
+[[settings]]
+key = "address"
+label = { en = "E-mail address", fr = "Adresse mail" }
+kind = "text"
+required = true
+
+[[settings]]
+key = "password"
+label = { en = "Password (sometimes an app password)", fr = "Mot de passe (parfois un mot de passe d'application)" }
+kind = "secret"
+required = true
+
+[[settings]]
+key = "username"
+label = { en = "Username (if it is not the address)", fr = "Identifiant (si ce n'est pas l'adresse)" }
+kind = "text"
+
+[[settings]]
+key = "host"
+label = { en = "IMAP server", fr = "Serveur IMAP" }
+kind = "text"
+
+[[settings]]
+key = "port"
+label = { en = "IMAP port", fr = "Port IMAP" }
+kind = "number"
+default = 993
+
+[[settings]]
+key = "smtp_host"
+label = { en = "SMTP server (sending)", fr = "Serveur SMTP (envoi)" }
+kind = "text"
+
+[[settings]]
+key = "smtp_port"
+label = { en = "SMTP port (empty: 587 with STARTTLS, 465 otherwise)", fr = "Port SMTP (vide : 587 en starttls, 465 sinon)" }
+kind = "number"
+
+[[settings]]
+key = "smtp_security"
+label = { en = "Sending encryption (auto: STARTTLS on port 587, TLS otherwise)", fr = "Chiffrement de l'envoi (auto : STARTTLS sur le port 587, TLS sinon)" }
+kind = "choice"
+options = ["auto", "tls", "starttls"]
+default = "auto"

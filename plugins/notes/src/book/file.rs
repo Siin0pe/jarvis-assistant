@@ -3,12 +3,11 @@
 
 use std::borrow::Cow;
 use std::fs;
-use std::io::{self, Write as _};
+use std::io;
 use std::path::{Path, PathBuf};
 
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
-use tempfile::NamedTempFile;
 
 use super::Book;
 use crate::error::NotesError;
@@ -55,14 +54,13 @@ impl Book {
     }
 
     /// Writes the record, crash safe: a temporary file in the same folder,
-    /// synced, then renamed into place, as `jarvis.reminders` writes its file.
+    /// synced, then renamed into place.
     ///
     /// # Errors
     ///
     /// [`NotesError::Io`] when the folder or the file cannot be written.
     pub(crate) fn save(&self, folder: &Path) -> Result<(), NotesError> {
         let path = folder.join(FILE_NAME);
-        fs::create_dir_all(folder).map_err(io_at(folder))?;
         let file = File {
             version: VERSION,
             next: self.next,
@@ -76,31 +74,13 @@ impl Book {
                 })
                 .collect(),
         };
-        let mut temporary = NamedTempFile::new_in(folder).map_err(io_at(folder))?;
         // Built whole, then written once: the file is not buffered.
         let mut bytes = serde_json::to_vec_pretty(&file).map_err(|error| NotesError::Io {
             path: path.clone(),
             source: io::Error::other(error),
         })?;
         bytes.push(b'\n');
-        temporary.write_all(&bytes).map_err(io_at(&path))?;
-        temporary.as_file().sync_all().map_err(io_at(&path))?;
-        // `keep` then `std::fs::rename`, for the reasons `jarvis.reminders`'
-        // store gives: `persist` is refused on Windows while the file is read,
-        // and `keep` clears the temporary attribute first.
-        let kept = temporary
-            .into_temp_path()
-            .keep()
-            .map_err(|error| NotesError::Io {
-                path: path.clone(),
-                source: error.error,
-            })?;
-        if let Err(source) = fs::rename(&kept, &path) {
-            if let Err(cleanup) = fs::remove_file(&kept) {
-                drop(cleanup);
-            }
-            return Err(NotesError::Io { path, source });
-        }
+        jarvis_plugin_kit::write_atomic(&path, &bytes).map_err(io_at(&path))?;
         Ok(())
     }
 }
@@ -163,7 +143,7 @@ fn io_at(path: &Path) -> impl Fn(io::Error) -> NotesError + '_ {
 mod tests {
     use jiff::civil::date;
 
-    use super::*;
+    use super::{Book, FILE_NAME, NotesError, fs};
 
     #[test]
     fn a_book_round_trips_with_its_next_id() {

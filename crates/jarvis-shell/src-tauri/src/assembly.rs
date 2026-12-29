@@ -23,22 +23,25 @@ use jarvis_core::{
     ConnectionHost, EventBus, JourneyHost, LanguageGate, Memory, ModelInstaller,
     ModelsFolderService, Onboarding, Orchestrator, OrchestratorConfig, OrchestratorPorts,
     PermissionGate, PluginHost, ProfileManager, Profiles, RecognitionChoice, ServerSearch,
-    SessionManager, StatusBoard, Telemetry, ToolRegistry, UpdateManager,
+    SessionManager, StatusBoard, Telemetry, ToolRegistry, UpcomingReader, UpcomingWatch,
+    UpdateManager,
 };
 use jarvis_model::{Launcher, LlamaServerConfig, LlamaServerManager};
 use jarvis_protocol::{
-    CoreSettings, CoreStatus, CpuProbe, Engine, GpuProbe, ModelServer, ModelStore, ModelsLocation,
-    PluginStore, ProfileStore, ServerHost, SettingsStore, Updater, VoiceLink,
+    Catalogues, CoreSettings, CoreStatus, CpuProbe, Engine, GpuProbe, LaunchSettings, ModelServer,
+    ModelStore, ModelsLocation, PluginStore, ProfileStore, ServerHost, SettingsStore, Updater,
+    VoiceLink,
 };
-use jarvis_storage::{Config, ConfigStore, DataDir, Secrets};
+use jarvis_storage::{Config, ConfigStore, DataDir};
 use jarvis_voice::{VoiceParts, VoiceServiceClient};
 
 use crate::builtin_plugins::PluginSources;
 use crate::clock::SystemClock;
 use crate::cpu::SystemCpu;
 use crate::gpu;
+use crate::i18n;
 use crate::plugin_windows::PluginWindows;
-use config::{shown_theme, system_time_zone};
+use config::{config_store, shown_theme, system_time_zone};
 use connections::connection_host;
 use database::open_database;
 use engine::agent_loop;
@@ -76,6 +79,8 @@ pub struct Jarvis {
     autostart_asked: bool,
     /// Every record in `config.toml`.
     store: Arc<ConfigStore>,
+    /// The shell's Fluent catalogues (ADR-0175).
+    catalogues: Arc<Catalogues>,
     bus: EventBus,
     profiles: Arc<ProfileManager>,
     server: Arc<LlamaServerManager>,
@@ -112,8 +117,10 @@ pub struct Jarvis {
     windows: PluginWindows,
     /// The connections to MCP servers online (`connection.*`).
     connections: ConnectionHost,
+    /// Reads permitted connected upcoming sources (Google Agenda) in the background.
+    upcoming: UpcomingWatch,
     /// The search for a service's server (`connection.search`).
-    search: ServerSearch,
+    search: Arc<ServerSearch>,
 }
 
 impl std::fmt::Debug for Jarvis {
@@ -167,11 +174,13 @@ impl Jarvis {
         let custom_model = config.custom_model.clone();
         let previous_models_folder = config.previous_models_folder.clone();
         let recorded = connections::recorded(&config);
-        let (settings, saved_profiles) = config.into_parts();
+        let (mut settings, saved_profiles) = config.into_parts();
         // A choice written in the file; a first start seeds the catalogue
         // without writing one, so the journey still records the user's
         // (ADR-0072).
         let profile_chosen = saved_profiles.active.is_some();
+        let chosen_profile = saved_profiles.active.clone();
+        let builtin_catalogue = saved_profiles.profiles.is_empty();
         // A first start has no profile: the catalogue, one per card size,
         // and the GGUF file the user brought beside it.
         let manifest = jarvis_models::Manifest::bundled().context("models.lock")?;
@@ -197,33 +206,49 @@ impl Jarvis {
             )
             .context("model server")?,
         );
-        // `status` reads the recorded theme before any `theme.select`.
-        let bus = EventBus::with_theme(theme);
         // One store for every record in `config.toml`: they are made one at
         // a time.
-        // The plugins' secrets go to the system credential store; without
-        // one, a plugin's secret setting is refused, never kept in a file.
-        let store = match Secrets::system() {
-            Ok(secrets) => ConfigStore::new(&config_file).with_secrets(secrets),
-            Err(err) => {
-                tracing::warn!(error = %err, "no credential store: the plugins' secrets cannot be kept");
-                ConfigStore::new(&config_file)
-            }
-        };
-        let store = Arc::new(store);
+        let store = Arc::new(config_store(&config_file));
+        config::preselect_language(
+            &mut settings,
+            &config_file,
+            crate::start_failure::system_locale(),
+            &*store,
+        );
+        // `status` reads the recorded theme before any `theme.select`, and
+        // notices written before any `settings.changed` use the recorded language.
+        let bus = EventBus::with_theme_and_language(theme, settings.language);
+        let catalogues =
+            Arc::new(i18n::catalogues().context("texts: the shell's catalogues cannot be read")?);
         let exe_dir = exe_dir()?;
         let installation = permissions::installation_folders(&exe_dir, plugins);
         let mut forbidden = vec![data.root().to_path_buf()];
-        forbidden.extend(installation.iter().cloned());
-        let permissions = permission_gate(data, &exe_dir, plugins, &bus, settings.language)?;
+        forbidden.extend(installation);
+        let registry = Arc::new(ToolRegistry::new(Arc::clone(&plugins.launcher)));
+        let permissions = permission_gate(
+            data,
+            &exe_dir,
+            plugins,
+            &bus,
+            &registry,
+            catalogues.as_ref(),
+            settings.language,
+        )?;
         let profiles = ProfileManager::new(
             Arc::clone(&server) as Arc<dyn ModelServer>,
             Arc::clone(&store) as Arc<dyn ProfileStore>,
             saved_profiles,
             bus.clone(),
-            settings.language,
         )
         .with_context(|| format!("model profile: {}", config_file.display()))?;
+        // « Contexte » sizes the built-in catalogue only: the `ctxSize` of
+        // a profile of `config.toml` is the user's.
+        if builtin_catalogue {
+            profiles.size_context_of(&jarvis_models::catalogue::models(
+                &manifest,
+                chosen_profile.as_ref(),
+            ));
+        }
         // The model file the user brings is read by the models' adapter,
         // never by the core.
         profiles.model_files(Arc::new(jarvis_models::DiskModelFiles));
@@ -236,8 +261,6 @@ impl Jarvis {
         // The profile's files, checked now rather than when the model starts
         // in the background. The key is drawn at each launch: none here.
         journey::check_active_profile(&profiles, program, &models_dir)?;
-
-        let registry = Arc::new(ToolRegistry::new(Arc::clone(&plugins.launcher)));
         let (engine, links) = agent_loop(&server, &registry, &permissions, &memory)?;
         let engine = Arc::new(engine);
         // The agent loop also takes the connections' servers in.
@@ -264,20 +287,34 @@ impl Jarvis {
         ));
         orchestrator.answer_settings_tools(&links.settings);
         orchestrator.answer_memory_tool(&links.memory);
+        profiles.restart_between_answers(Arc::<Orchestrator>::downgrade(&orchestrator));
         let (plugins, windows) = plugin_host(HostPorts {
             sources: plugins,
             choices: &plugin_choices,
             engine,
-            registry,
+            registry: Arc::clone(&registry),
             bus: &bus,
             store: Arc::clone(&store) as Arc<dyn PluginStore>,
             orchestrator: &orchestrator,
+            catalogues: catalogues.as_ref(),
             language: settings.language,
         });
         orchestrator.answer_plugins(&plugins, &links.plugins);
+        let upcoming = UpcomingWatch::new(
+            plugins.upcoming(),
+            registry as Arc<dyn UpcomingReader>,
+            Arc::new(permissions.clone()),
+            bus.clone(),
+            Arc::new(SystemClock),
+            {
+                let orchestrator = Arc::clone(&orchestrator);
+                Arc::new(move || orchestrator.settings().display.hide_upcoming)
+            },
+        );
         let (connections, search) =
-            connection_host(servers, &store, &bus, settings.language, recorded);
+            connection_host(servers, &store, &bus, permissions.clone(), recorded);
         connections.answer_tool(&links.connections);
+        ServerSearch::answer_tool(&search, &links.connections);
         let version = updater.current_version();
         let status = StatusBoard::new(
             bus.clone(),
@@ -285,7 +322,7 @@ impl Jarvis {
             Arc::new(permissions.clone()),
             version,
         );
-        let gpu: Arc<dyn GpuProbe> = gpu::system();
+        let gpu: Arc<dyn GpuProbe> = gpu::system(Arc::clone(&server));
         let cpu: Arc<dyn CpuProbe> = Arc::new(SystemCpu::default());
         let telemetry = telemetry::of(&bus, &orchestrator, &voice, &gpu, &cpu);
         let recognition = Arc::new(RecognitionChoice::new(settings.recognition_model));
@@ -308,9 +345,9 @@ impl Jarvis {
             .set_models_location(Arc::new(models_location::ShellModelsLocation::new(
                 Arc::clone(&store),
                 manifest,
-                data.root().to_path_buf(),
-                models_dir.clone(),
-                installation,
+                jarvis_models::DefaultFolder::new(data.default_models_dir()),
+                jarvis_models::CurrentFolder::new(models_dir.clone()),
+                forbidden.clone(),
             )) as Arc<dyn ModelsLocation>);
         // During the first-launch journey Jarvis is not awake: no
         // conversation, no model; `start` wakes him once it is over.
@@ -335,6 +372,7 @@ impl Jarvis {
             settings,
             autostart_asked,
             store,
+            catalogues,
             bus,
             profiles,
             server,
@@ -354,6 +392,7 @@ impl Jarvis {
             plugins,
             windows,
             connections,
+            upcoming,
             search,
         })
     }
@@ -380,6 +419,11 @@ impl Jarvis {
     /// the computer.
     pub(crate) fn autostart_asked(&self) -> bool {
         self.autostart_asked
+    }
+
+    /// The shell's Fluent catalogues.
+    pub(crate) fn catalogues(&self) -> Arc<Catalogues> {
+        Arc::clone(&self.catalogues)
     }
 
     /// Where a change of the settings is recorded: `config.toml`, one key
@@ -434,13 +478,17 @@ impl Jarvis {
     ///
     /// When the model server does not start; its state is `down` then.
     pub async fn start(&self) -> anyhow::Result<()> {
+        // Before the machine is read, which can take seconds.
+        self.profiles
+            .follow_launch_settings(&self.bus, LaunchSettings::from(&self.settings));
         // The card, the processor and the memory, once: the journey's
         // machine step and the tier it proposes.
         self.onboarding
             .detect_machine(self.gpu.as_ref(), self.cpu.as_ref())
             .await;
-        // The largest model file the user may bring, and on a first launch
-        // the recognition model the processor gets (ADR-0114).
+        // The card's memory, for context sizing and the brought-model
+        // warning, and on a first launch the recognition model the processor
+        // gets (ADR-0114).
         self.onboarding
             .apply_machine(&self.profiles, &self.orchestrator)
             .await;
@@ -450,8 +498,12 @@ impl Jarvis {
         // The relays run as long as the server and the voice publish.
         drop(self.orchestrator.relay_model_health(self.server.as_ref()));
         drop(self.orchestrator.listen());
+        // Before the voice opens the microphone: push to talk is recorded.
+        self.orchestrator.follow_microphone().await;
         // Returns at once: each plugin starts on its own task.
         self.plugins.start();
+        // Subscribes ahead of the connections so no `Connected` event is missed.
+        self.upcoming.start();
         // Returns at once too: each connection connects on its own task.
         self.connections.start();
         // Returns at once: the folder a move left is cleaned on its own task.
@@ -466,7 +518,7 @@ impl Jarvis {
         // And the recognition model chosen in the settings (ADR-0100).
         Arc::clone(&self.recognition).follow(&self.bus, Arc::clone(&self.models));
         self.profiles
-            .follow_screen_reading(&self.bus, self.settings.screen_reading);
+            .follow_context_size(&self.bus, self.settings.context_size);
         // Checks now and every 6 hours, on its own task.
         self.updates.start().await;
         let voice = async {

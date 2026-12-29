@@ -10,7 +10,7 @@ mod macos;
 #[cfg(windows)]
 mod windows;
 
-pub(crate) use ports::Capturer;
+pub(crate) use ports::{Capturer, Shot};
 
 #[cfg(target_os = "linux")]
 pub(crate) use linux::SystemCapturer;

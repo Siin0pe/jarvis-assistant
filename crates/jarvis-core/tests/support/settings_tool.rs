@@ -1,12 +1,6 @@
 //! The doubles of the settings tools' test files: Jarvis as the shell
 //! assembles it.
 
-#![allow(
-    dead_code,
-    clippy::unwrap_used,
-    reason = "test support code, each file using a part of it"
-)]
-
 use std::sync::Arc;
 
 use jarvis_core::{
@@ -14,15 +8,13 @@ use jarvis_core::{
     PermissionGate, Profiles, SessionManager, SettingsLink,
 };
 use jarvis_protocol::mock::{MockMemoryStore, MockSessionStore, MockSettingsStore, MockVoiceLink};
-use jarvis_protocol::{
-    Engine as _, EventEnvelope, Lang, PermissionSettings, PluginEngineSpec, PluginId,
-};
+use jarvis_protocol::{Engine, EventEnvelope, PermissionSettings, PluginEngineSpec, PluginId};
 use jarvis_protocol::{ToolAccess, ToolPolicy};
 use tokio::sync::broadcast;
 
-use crate::fakes::{self, Answer, FakeTools, MockChatModel, calls, returns};
-use crate::gates::{DATA, MODELS, Paths, Saved};
-use crate::support::{self, FakeProfiles, FixedClock};
+use crate::support::fakes::{self, Answer, FakeTools, MockChatModel, calls, returns};
+use crate::support::orchestrator::{self as support, FakeProfiles, FixedClock};
+use crate::support::permissions::{DATA, MODELS, Paths, Saved};
 
 pub(crate) struct Setup<P = FakeProfiles> {
     pub(crate) orchestrator: Arc<Orchestrator>,
@@ -57,6 +49,18 @@ pub(crate) async fn setup_with_profiles<P: Profiles + 'static>(
     fetched: &str,
     profiles: Arc<P>,
 ) -> Setup<P> {
+    setup_with_engine(answers, permissions, fetched, profiles, |engine| engine).await
+}
+
+/// [`setup_with_profiles`] with the agent loop wrapped by `wrap`, for a test
+/// that holds a turn's engine.
+pub(crate) async fn setup_with_engine<P: Profiles + 'static>(
+    answers: Vec<Answer>,
+    permissions: PermissionSettings,
+    fetched: &str,
+    profiles: Arc<P>,
+    wrap: impl FnOnce(Arc<dyn Engine>) -> Arc<dyn Engine>,
+) -> Setup<P> {
     let bus = EventBus::new();
     let events = bus.subscribe();
     let saved = Arc::new(Saved::default());
@@ -70,7 +74,6 @@ pub(crate) async fn setup_with_profiles<P: Profiles + 'static>(
             installation: &[],
         },
         permissions,
-        Lang::Fr,
     )
     .unwrap();
     let model = fakes::model(answers);
@@ -100,7 +103,10 @@ pub(crate) async fn setup_with_profiles<P: Profiles + 'static>(
                 content_by: None,
                 untrusted_output: true,
                 live_data: false,
+                opens: Vec::new(),
                 slow: None,
+                receipt: None,
+                suggestion: None,
                 label: None,
             }],
         })
@@ -110,7 +116,7 @@ pub(crate) async fn setup_with_profiles<P: Profiles + 'static>(
     let voice = Arc::new(MockVoiceLink::default());
     let orchestrator = Arc::new(Orchestrator::new(
         OrchestratorPorts {
-            engine: Arc::new(engine),
+            engine: wrap(Arc::new(engine)),
             voice: voice.clone(),
             profiles: profiles.clone(),
             cards: Arc::new(gate.clone()),

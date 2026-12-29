@@ -2,12 +2,12 @@
 import { describe, expect, it } from "vitest";
 import type { PluginInfo } from "../protocol/PluginInfo";
 import type { PluginMeta } from "../protocol/PluginMeta";
-import { accesses, alsoOff, alsoOn, isOn, pluginRefusal, stateLine } from "./functions";
+import { accesses, alsoOn, isOn, pluginRefusal, stateLine } from "./functions";
 
 const meta = (permissions: PluginMeta["permissions"], hosts: string[] = []): PluginMeta => ({
   id: "jarvis.x",
-  name: "X",
-  description: "Fait une chose.",
+  name: { en: "X" },
+  description: { en: "Fait une chose." },
   version: "0.1.0",
   api: "1",
   defaultEnabled: true,
@@ -83,7 +83,7 @@ describe("plugin state", () => {
 describe("what a plugin needs", () => {
   const info = (id: string, name: string, requires: string[]): PluginInfo => ({
     manifest: {
-      plugin: { ...meta([]), id, name, requires },
+      plugin: { ...meta([]), id, name: { en: name }, requires },
       engine: null,
       front: null,
       interface: null,
@@ -103,16 +103,9 @@ describe("what a plugin needs", () => {
     expect(alsoOn(mail, plugins, () => false)).toEqual([]);
   });
 
-  it("names the plugins on that turning it off turns off", () => {
-    expect(alsoOff(files, plugins, () => true)).toEqual(["Bureautique", "Révisions"]);
-    expect(alsoOff(files, plugins, (one) => one !== study)).toEqual(["Bureautique"]);
-    expect(alsoOff(study, plugins, () => true)).toEqual([]);
-  });
-
   it("ends on a cycle", () => {
     const a = info("jarvis.a", "A", ["jarvis.b"]);
     const b = info("jarvis.b", "B", ["jarvis.a"]);
     expect(alsoOn(a, [a, b], () => false)).toEqual(["B"]);
-    expect(alsoOff(a, [a, b], () => true)).toEqual(["B"]);
   });
 });

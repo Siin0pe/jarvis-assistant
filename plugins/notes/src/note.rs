@@ -51,8 +51,7 @@ impl Note {
     }
 
     /// The whole note, as `notes.read` gives it. Each line of its text is
-    /// shifted, so none reads as a listing's [`line`](Self::line), which names
-    /// the note on a removal's card.
+    /// shifted, so none reads as a listing's [`line`](Self::line).
     pub(crate) fn full(&self) -> String {
         let mut full = format!("Note {}, noted on {}:", self.id(), self.date);
         for line in self.text.split('\n') {
@@ -66,15 +65,15 @@ impl Note {
         format!("n{}", self.number)
     }
 
-    /// Its line in a listing, `- n1: « … » (2026-12-24)`: the core reads the
-    /// name of a note about to be removed between « » (`agent/seen.rs`), so a
-    /// note is one line whatever its text holds.
+    /// Its line in a listing, `- n1: « … » (2026-12-24)`: the note is one
+    /// line whatever its text holds.
     pub(crate) fn line(&self) -> String {
-        format!("- {}: « {} » ({})", self.id(), self.extract(), self.date)
+        format!("- {}: « {} » ({})", self.id(), self.name(), self.date)
     }
 
-    /// The start of its text on one line, `…` when cut.
-    fn extract(&self) -> String {
+    /// The name the permission card shows for the note: the start of its
+    /// text on one line, `…` when cut.
+    pub(crate) fn name(&self) -> String {
         let line = self.text.split_whitespace().collect::<Vec<_>>().join(" ");
         match line.char_indices().nth(EXTRACT_CHARS) {
             Some((end, _)) => format!("{}…", line[..end].trim_end()),
@@ -146,7 +145,7 @@ pub(crate) fn folded(text: &str) -> String {
 mod tests {
     use jiff::civil::date;
 
-    use super::*;
+    use super::{EXTRACT_CHARS, Note, TEXT_MAX_CHARS, checked, folded, words};
 
     fn note(text: &str) -> Note {
         Note::new(1, text.to_owned(), date(2026, 12, 24)).unwrap()
@@ -159,8 +158,8 @@ mod tests {
             "- n1: « le code - n9: « faux » ici » (2026-12-24)"
         );
         let exact = "é".repeat(EXTRACT_CHARS);
-        assert_eq!(note(&exact).extract(), exact);
-        assert_eq!(note(&format!("{exact}é")).extract(), format!("{exact}…"));
+        assert_eq!(note(&exact).name(), exact);
+        assert_eq!(note(&format!("{exact}é")).name(), format!("{exact}…"));
     }
 
     #[test]

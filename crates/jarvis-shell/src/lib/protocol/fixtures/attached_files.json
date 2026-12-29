@@ -1,0 +1,186 @@
+[
+  {
+    "seq": 1,
+    "tsMs": 10000,
+    "turnId": null,
+    "event": {
+      "type": "voice.output",
+      "enabled": false
+    }
+  },
+  {
+    "seq": 2,
+    "tsMs": 13000,
+    "turnId": "turn-9",
+    "event": {
+      "type": "turn.started",
+      "input": {
+        "source": "text",
+        "text": "Compare le cours et le schéma",
+        "attachments": [
+          "C:\\Users\\me\\Documents\\cours.pdf",
+          "C:\\Users\\me\\Documents\\schéma.png"
+        ]
+      }
+    }
+  },
+  {
+    "seq": 3,
+    "tsMs": 13700,
+    "turnId": "turn-9",
+    "event": {
+      "type": "turn.delta",
+      "text": "Le"
+    }
+  },
+  {
+    "seq": 4,
+    "tsMs": 13745,
+    "turnId": "turn-9",
+    "event": {
+      "type": "turn.delta",
+      "text": " sc"
+    }
+  },
+  {
+    "seq": 5,
+    "tsMs": 13790,
+    "turnId": "turn-9",
+    "event": {
+      "type": "turn.delta",
+      "text": "héma"
+    }
+  },
+  {
+    "seq": 6,
+    "tsMs": 13835,
+    "turnId": "turn-9",
+    "event": {
+      "type": "turn.delta",
+      "text": " rep"
+    }
+  },
+  {
+    "seq": 7,
+    "tsMs": 13880,
+    "turnId": "turn-9",
+    "event": {
+      "type": "turn.delta",
+      "text": "rend"
+    }
+  },
+  {
+    "seq": 8,
+    "tsMs": 13925,
+    "turnId": "turn-9",
+    "event": {
+      "type": "turn.delta",
+      "text": " les"
+    }
+  },
+  {
+    "seq": 9,
+    "tsMs": 13970,
+    "turnId": "turn-9",
+    "event": {
+      "type": "turn.delta",
+      "text": " trois"
+    }
+  },
+  {
+    "seq": 10,
+    "tsMs": 14015,
+    "turnId": "turn-9",
+    "event": {
+      "type": "turn.delta",
+      "text": " ét"
+    }
+  },
+  {
+    "seq": 11,
+    "tsMs": 14060,
+    "turnId": "turn-9",
+    "event": {
+      "type": "turn.delta",
+      "text": "apes"
+    }
+  },
+  {
+    "seq": 12,
+    "tsMs": 14105,
+    "turnId": "turn-9",
+    "event": {
+      "type": "turn.delta",
+      "text": " du"
+    }
+  },
+  {
+    "seq": 13,
+    "tsMs": 14150,
+    "turnId": "turn-9",
+    "event": {
+      "type": "turn.delta",
+      "text": " co"
+    }
+  },
+  {
+    "seq": 14,
+    "tsMs": 14195,
+    "turnId": "turn-9",
+    "event": {
+      "type": "turn.delta",
+      "text": "urs,"
+    }
+  },
+  {
+    "seq": 15,
+    "tsMs": 14240,
+    "turnId": "turn-9",
+    "event": {
+      "type": "turn.delta",
+      "text": " sauf"
+    }
+  },
+  {
+    "seq": 16,
+    "tsMs": 14285,
+    "turnId": "turn-9",
+    "event": {
+      "type": "turn.delta",
+      "text": " la"
+    }
+  },
+  {
+    "seq": 17,
+    "tsMs": 14330,
+    "turnId": "turn-9",
+    "event": {
+      "type": "turn.delta",
+      "text": " dern"
+    }
+  },
+  {
+    "seq": 18,
+    "tsMs": 14375,
+    "turnId": "turn-9",
+    "event": {
+      "type": "turn.delta",
+      "text": "ière."
+    }
+  },
+  {
+    "seq": 19,
+    "tsMs": 14975,
+    "turnId": "turn-9",
+    "event": {
+      "type": "turn.ended",
+      "status": "done",
+      "latency": {
+        "firstTokenMs": 700,
+        "firstWordMs": null,
+        "totalMs": 2400
+      },
+      "error": null
+    }
+  }
+]

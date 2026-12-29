@@ -8,7 +8,7 @@ use crate::plugin::{
     EngineSurface, FrontSurface, McpServerDecl, PLUGIN_API, PluginIcon, PluginInfo, PluginManifest,
     PluginMeta, PluginPermission, PluginState, PluginWindow, ToolAccess, ToolPolicy,
 };
-use crate::tool::ToolLabel;
+use crate::tool::{Localized, ToolLabel};
 use crate::verdict::PermissionReason;
 
 /// One tool of a plugin: its name, its French label, what it does to the
@@ -21,17 +21,23 @@ fn tool(name: &str, fr: &str, access: ToolAccess, confirm: Option<PermissionReas
         confirm_when: None,
         access,
         summary: None,
-        label: Some(ToolLabel {
-            en: name.to_owned(),
-            fr: fr.to_owned(),
-        }),
+        label: Some(ToolLabel::en_fr(name, fr)),
         paths: Vec::new(),
         always_allow_by: None,
         content_by: None,
         untrusted_output: false,
         live_data: false,
+        opens: Vec::new(),
         slow: None,
+        receipt: None,
+        suggestion: None,
     }
+}
+
+/// A tool that offers a request on the full screen at rest.
+fn suggested(mut tool: ToolPolicy, en: &str, fr: &str) -> ToolPolicy {
+    tool.suggestion = Some(Localized::en_fr(en, fr));
+    tool
 }
 
 /// One built-in plugin of `plugin.list`, running, with one MCP server.
@@ -47,8 +53,8 @@ fn plugin(
         manifest: PluginManifest {
             plugin: PluginMeta {
                 id: PluginId::new(format!("jarvis.{name}")),
-                name: title.to_owned(),
-                description: description.to_owned(),
+                name: Localized::new(title),
+                description: Localized::new(description),
                 version: "0.1.0".to_owned(),
                 api: PLUGIN_API.to_owned(),
                 default_enabled: true,
@@ -87,7 +93,7 @@ fn files() -> PluginInfo {
     let mut files = plugin(
         "files",
         "Fichiers et écran",
-        "Lit et modifie tes fichiers, lance des commandes, regarde une zone de l'écran. Seules les suppressions et les commandes te demandent ton accord.",
+        "Reads and edits your files, runs commands, looks at a region of the screen. Only deletions and commands ask for your agreement.",
         vec![Files, Screen, SystemCommands],
         &[],
         vec![
@@ -144,7 +150,7 @@ fn mail_templates() -> PluginInfo {
     let mut templates = plugin(
         "mail_templates",
         "Modèles de mails",
-        "Garde tes modèles de mails avec des champs à remplir, comme {prénom}, et les remplit pour un envoi par ta connexion Gmail ou Outlook.",
+        "Keeps your mail templates with fields to fill in, such as {first name}, and fills them for sending with your Gmail or Outlook connection.",
         Vec::new(),
         &[],
         vec![
@@ -183,16 +189,20 @@ fn notes() -> PluginInfo {
     let mut notes = plugin(
         "notes",
         "Mes notes",
-        "Garde tes notes sur cet ordinateur, et les retrouve, les modifie et les efface à ta demande.",
+        "Keeps your notes on this computer, and finds, changes and deletes them when you ask.",
         Vec::new(),
         &[],
         vec![
             tool("notes.add", "Prendre une note", ToolAccess::Changes, None),
-            tool(
-                "notes.list",
-                "Lister ou chercher les notes",
-                ToolAccess::Reads,
-                None,
+            suggested(
+                tool(
+                    "notes.list",
+                    "Lister ou chercher les notes",
+                    ToolAccess::Reads,
+                    None,
+                ),
+                "List my notes",
+                "Quelles sont mes notes ?",
             ),
             tool("notes.read", "Lire une note", ToolAccess::Reads, None),
             tool(
@@ -218,15 +228,19 @@ fn reminders() -> PluginInfo {
     let mut reminders = plugin(
         "reminders",
         "Rappels",
-        "Crée, liste, modifie et reporte tes rappels, et les fait sonner à l'heure.",
+        "Creates, lists, changes and postpones your reminders, and rings them on time.",
         vec![PluginPermission::Notify],
         &[],
         vec![
-            tool(
-                "reminders.list",
-                "Lister les rappels",
-                ToolAccess::Reads,
-                None,
+            suggested(
+                tool(
+                    "reminders.list",
+                    "Lister les rappels",
+                    ToolAccess::Reads,
+                    None,
+                ),
+                "What are my reminders?",
+                "Quels sont mes rappels ?",
             ),
             tool(
                 "reminders.create",
@@ -262,15 +276,19 @@ pub(super) fn plugin_list() -> CommandOutcome {
             plugin(
                 "websearch",
                 "Recherche web",
-                "Cherche sur le web et lit les pages utiles quand tu poses une question d'actualité.",
+                "Searches the web and reads useful pages when you ask a question about current events.",
                 vec![Network],
                 &["api.search.brave.com"],
                 vec![
-                    tool(
-                        "websearch.search",
-                        "Chercher sur le web",
-                        ToolAccess::Reads,
-                        None,
+                    suggested(
+                        tool(
+                            "websearch.search",
+                            "Chercher sur le web",
+                            ToolAccess::Reads,
+                            None,
+                        ),
+                        "Search the latest news",
+                        "Cherche les dernières nouvelles",
                     ),
                     tool(
                         "websearch.read",
@@ -284,7 +302,7 @@ pub(super) fn plugin_list() -> CommandOutcome {
             plugin(
                 "office",
                 "Documents Office",
-                "Rédige et retouche tes documents Word, PowerPoint et Excel en gardant leur mise en forme. Dans Word, tout passe en suivi des modifications.",
+                "Writes and edits your Word, PowerPoint and Excel documents while keeping their formatting. In Word, everything goes into tracked changes.",
                 vec![Office],
                 &[],
                 vec![

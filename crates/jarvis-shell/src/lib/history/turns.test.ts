@@ -1,4 +1,6 @@
+// @vitest-environment happy-dom
 // What a past turn shows: its actions by outcome, never raw arguments.
+import { setLanguage } from "../language.svelte";
 import { describe, expect, it } from "vitest";
 import type { Turn } from "../protocol/Turn";
 import { texts } from "../texts";
@@ -42,7 +44,7 @@ describe("actionsOf", () => {
       ["Faire a", "done"],
       ["Faire b", "agreed"],
       ["Faire c", "refused"],
-      ["Faire d", "notDone"],
+      ["Faire d", "failed"],
       ["Faire e", "pending"],
       // The result says it, whatever the call's decision: the core keeps a
       // refused call in its turn.
@@ -50,10 +52,33 @@ describe("actionsOf", () => {
     ]);
   });
 
+  it("names an action that changed something by its receipt, whatever its summary", () => {
+    const actions = actionsOf(
+      turn({
+        toolCalls: [call("a", "allow"), call("b", "ask"), call("c", "allow"), call("d", "allow")],
+        toolResults: [
+          { ...result("a"), receipt: "Rappel annulé" },
+          { ...result("b"), receipt: "Fichier écrit" },
+          { ...result("c", "failed"), receipt: "Créer un rappel" },
+          result("d"),
+        ],
+      }),
+    );
+    expect(actions.map((a) => [a.text, a.receipt, a.outcome])).toEqual([
+      ["Rappel annulé", true, "done"],
+      ["Fichier écrit", true, "agreed"],
+      ["Créer un rappel", true, "failed"],
+      ["Faire d", false, "done"],
+    ]);
+  });
+
   it("names a call without a summary by its tool's label, never by its arguments nor its identifier", () => {
     const labelled = { ...call("a", "allow", null), label: { en: "Read a file", fr: "Lire un fichier" } };
     const [named] = actionsOf(turn({ toolCalls: [labelled], toolResults: [result("a")] }));
     expect(named.text).toBe("Lire un fichier");
+    setLanguage("en");
+    expect(actionsOf(turn({ toolCalls: [labelled], toolResults: [result("a")] }))[0].text).toBe("Read a file");
+    setLanguage("fr");
     const [bare] = actionsOf(turn({ toolCalls: [call("a", "allow", null)], toolResults: [result("a")] }));
     expect(bare.text).toBe(texts.history.tool);
   });

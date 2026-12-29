@@ -4,11 +4,13 @@
   // step may come from (ADR-0030), and the answers the core takes
   // (ADR-0010, ADR-0028). It shows what it is given and calls `onanswer`;
   // `Approval.svelte` opens it, closes it and sends the answer.
+  import { cardArrives } from "../popups/card-waits";
   import Button from "../ui/Button.svelte";
+  import { stopHeldEnter } from "../ui/held";
   import type { PermissionRequest } from "../protocol/PermissionRequest";
   import type { UserDecision } from "../protocol/UserDecision";
   import { texts } from "../texts";
-  import { askedCalls, enterRuns, keyAnswer, question, quoted, voiceHint } from "./card";
+  import { askedCalls, connectionCard, enterRuns, keyAnswer, linkedAccount, question, quoted, voiceHint } from "./card";
 
   let {
     request,
@@ -17,6 +19,8 @@
     shown = 1,
     busy = false,
     error = null,
+    keepTypingFocus = false,
+    onunfocused,
   }: {
     /** The card's request, from `permission.request`. */
     request: PermissionRequest;
@@ -30,33 +34,71 @@
     busy?: boolean;
     /** Why the last answer did not go through. */
     error?: string | null;
+    /** Leaves the focus on a filled text field or a shortcut being recorded. */
+    keepTypingFocus?: boolean;
+    /** Reports whether the card opened without taking the focus, then `false` on exit. */
+    onunfocused?: (unfocused: boolean) => void;
   } = $props();
 
   const id = $derived(`approval-${request.plan.id}`);
   const asked = $derived(askedCalls(request));
+  const account = $derived(linkedAccount(request));
+  const connection = $derived(connectionCard(request));
   const hint = $derived(voiceHint(request, listening));
   const sources = $derived(request.plan.untrustedSources);
 
+  const TEXT_INPUT_TYPES = new Set(["text", "search", "url", "email", "tel", "password", "number"]);
+
+  /** Whether the user is typing in `element`, or recording a shortcut on it. */
+  function isTyping(element: Element | null): boolean {
+    if (element === null) return false;
+    if (element instanceof HTMLTextAreaElement) {
+      return !element.disabled && !element.readOnly && element.value.trim() !== "";
+    }
+    if (element instanceof HTMLInputElement) {
+      return TEXT_INPUT_TYPES.has(element.type) && !element.disabled && !element.readOnly && element.value.trim() !== "";
+    }
+    if (element instanceof HTMLElement) {
+      if (element.hasAttribute("data-recording-shortcut")) return true;
+      if (element.isContentEditable) return (element.textContent ?? "").trim() !== "";
+    }
+    return false;
+  }
+
   /**
    * The card takes the focus on arrival (a non-modal dialog, ENF-07) and
-   * gives it back where it was when it leaves. A focus the user moved
-   * elsewhere stays: only one still inside the card, or lost to the page,
-   * goes back (the rule of `PopupFrame`).
+   * gives it back where it was when it leaves. When `keepTypingFocus` is set,
+   * a filled text field or a shortcut being recorded keeps the focus so Enter
+   * never runs the step by mistake. A focus the user moved elsewhere stays:
+   * only one still inside the card, or lost to the page, goes back (the rule
+   * of `PopupFrame`).
    */
   function present(node: HTMLElement) {
     const before = document.activeElement;
-    node.focus({ preventScroll: true });
+    const defer = keepTypingFocus && isTyping(before);
+    // First: a modal popup would leave the card inert, and its focus refused.
+    const leave = cardArrives();
+    if (defer) {
+      onunfocused?.(true);
+    } else {
+      node.focus({ preventScroll: true });
+    }
     return {
       destroy() {
+        if (defer) onunfocused?.(false);
         const active = document.activeElement;
         const ours = active === null || active === document.body || node.contains(active);
         if (ours && before instanceof HTMLElement && before.isConnected) before.focus({ preventScroll: true });
+        // Last: a popup that comes back modal takes the focus from the page under it.
+        leave();
       },
     };
   }
 
   function onkeydown(event: KeyboardEvent): void {
-    if (event.defaultPrevented) return;
+    // An answer is a new press: a key held since before the card, or one that
+    // ends a composition, answers nothing.
+    if (event.defaultPrevented || event.repeat || event.isComposing) return;
     // Enter on a button presses that button; on the card itself it runs,
     // when the step is not risky.
     if (event.key === "Enter" && event.target !== event.currentTarget) return;
@@ -71,6 +113,7 @@
 
 <div
   class="card"
+  data-approval-card
   role="dialog"
   aria-labelledby="{id}-title"
   aria-describedby="{id}-body"
@@ -78,18 +121,54 @@
   style:opacity={shown}
   style:transform={shown < 1 ? `translateY(${(1 - shown) * 14}px)` : undefined}
   use:present
+  onkeydowncapture={stopHeldEnter}
   {onkeydown}
 >
   <p class="kicker" id="{id}-title">{texts.approval.waiting}</p>
   <div class="calls" id="{id}-body">
     {#each asked as call (call.call.id)}
       <div class="call">
-        <h2>{question(call)}</h2>
-        {#if call.value !== null}
-          <code class="value">{call.value}</code>
-        {/if}
-        {#if call.folder !== null}
-          <p class="folder">{texts.approval.folder} <code>{call.folder}</code></p>
+        {#if call.connection !== null}
+          <h2>{call.connection.service}</h2>
+          <p
+            class="tag"
+            class:trusted={call.connection.server.official}
+            class:warned={!call.connection.server.official}
+          >
+            {call.connection.server.official
+              ? texts.connections.dialog.official
+              : texts.connections.dialog.unofficial}
+          </p>
+          <p class="gives">{texts.connections.dialog.opensText}</p>
+          <dl class="facts">
+            <dt>{texts.connections.address}</dt>
+            <dd><code>{call.connection.server.url}</code></dd>
+            <dt>{texts.connections.dialog.foundIn}</dt>
+            <dd>{texts.connections.dialog.origins[call.connection.server.origin]}</dd>
+            <dt>{texts.connections.dialog.signIn}</dt>
+            <dd>
+              {call.connection.server.official
+                ? texts.connections.dialog.yourAccount(call.connection.service)
+                : texts.connections.dialog.unknownSignIn}
+            </dd>
+          </dl>
+          {#if !call.connection.server.official}
+            <p class="connection-warning" role="note">
+              <strong>{texts.connections.dialog.beforeContinuing}</strong>
+              {" "}{texts.connections.dialog.unofficialAdvice}
+            </p>
+          {/if}
+        {:else}
+          <h2>{question(call)}</h2>
+          {#if call.value !== null && account !== null}
+            <!-- What linking the account gives, in Jarvis's words: a sentence. -->
+            <p class="gives">{call.value}</p>
+          {:else if call.value !== null}
+            <code class="value">{call.value}</code>
+          {/if}
+          {#if call.folder !== null}
+            <p class="folder">{texts.approval.folder} <code>{call.folder}</code></p>
+          {/if}
         {/if}
       </div>
     {/each}
@@ -105,9 +184,17 @@
     <!-- `aria-disabled`, not `disabled`: the button pressed keeps the focus,
          so a second answer or Escape still reaches the card. -->
     <Button variant="primary" aria-disabled={busy} onclick={() => { if (!busy) onanswer("allow_once"); }}>
-      {texts.approval.run}
+      {connection !== null
+        ? connection.server.official
+          ? texts.approval.addConnection
+          : texts.approval.addConnectionAnyway
+        : account === null
+          ? texts.approval.run
+          : texts.approval.link[account]}
     </Button>
-    <Button aria-disabled={busy} onclick={() => { if (!busy) onanswer("deny"); }}>{texts.approval.no}</Button>
+    <Button aria-disabled={busy} onclick={() => { if (!busy) onanswer("deny"); }}>
+      {account === null ? texts.approval.no : texts.approval.notNow}
+    </Button>
   </div>
   {#if request.always !== "never"}
     <Button size="compact" aria-disabled={busy} onclick={() => { if (!busy) onanswer("always_allow"); }}>
@@ -125,7 +212,7 @@
 </div>
 
 <style>
-  /* The mockup's card: amber hairline, dark scrim, 12 px chamfers. The shape
+  /* The mockup's card: amber hairline, opaque ground, 12 px chamfers. The shape
      is drawn on `::before` and `::after`, so the focus ring is not cut
      (WCAG 2.4.7, as the buttons). */
   .card {
@@ -143,10 +230,10 @@
     box-sizing: border-box;
     width: 400px;
     max-width: 100%;
-    padding: 22px;
+    padding: var(--space-24);
     display: flex;
     flex-direction: column;
-    gap: var(--space-14);
+    gap: var(--space-12);
     color: var(--color-text);
     font-family: var(--font-sans);
   }
@@ -166,7 +253,7 @@
 
   .card::after {
     inset: 1px;
-    background: var(--color-scrim);
+    background: var(--color-surface);
   }
 
   /* Focused on arrival so its keys answer and a screen reader reads it:
@@ -191,27 +278,27 @@
   .call {
     display: flex;
     flex-direction: column;
-    gap: var(--space-10);
+    gap: var(--space-8);
   }
 
   .calls {
-    gap: var(--space-14);
+    gap: var(--space-12);
   }
 
   h2 {
-    font-size: 19px;
+    font-size: var(--text-heading);
     font-weight: var(--weight-medium);
     overflow-wrap: anywhere;
   }
 
   code {
     font-family: ui-monospace, "SF Mono", Consolas, monospace;
-    font-size: var(--text-caption);
+    font-size: var(--text-small);
     overflow-wrap: anywhere;
   }
 
   .value {
-    padding: var(--space-10) var(--space-12);
+    padding: var(--space-8) var(--space-12);
     background: var(--color-accent-fill);
     color: var(--color-text);
     /* A mail keeps its lines, and a long one scrolls inside the card. */
@@ -220,9 +307,51 @@
     overflow-y: auto;
   }
 
+  .gives {
+    color: var(--color-text-soft);
+    line-height: 1.5;
+  }
+
+  .tag {
+    font-size: var(--text-small);
+    color: var(--color-text-soft);
+  }
+
+  .tag.trusted {
+    color: var(--color-success);
+  }
+
+  .tag.warned {
+    color: var(--color-warning);
+  }
+
+  .facts {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--space-8) var(--space-16);
+    margin: 0;
+    font-size: var(--text-small);
+  }
+
+  .facts dt {
+    color: var(--color-text-muted);
+  }
+
+  .facts dd {
+    margin: 0;
+    color: var(--color-text-soft);
+    overflow-wrap: anywhere;
+  }
+
+  .connection-warning {
+    font-size: var(--text-small);
+    color: var(--color-warning);
+    line-height: 1.5;
+  }
+
   .folder,
   .hint {
-    font-size: var(--text-caption);
+    font-size: var(--text-small);
     color: var(--color-text-muted);
   }
 
@@ -231,12 +360,12 @@
   }
 
   .untrusted {
-    font-size: var(--text-caption);
+    font-size: var(--text-small);
     color: var(--color-warning);
   }
 
   .error {
-    font-size: var(--text-caption);
+    font-size: var(--text-small);
     color: var(--color-danger);
   }
 

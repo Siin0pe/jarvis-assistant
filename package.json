@@ -13,7 +13,7 @@
     "tauri": "npm run tauri -w jarvis-shell --",
     "check": "npm run check -w jarvis-shell",
     "test": "npm test -w jarvis-shell",
-    "prepare": "node .github/scripts/install-hooks.mjs",
+    "prepare": "node .github/scripts/plugins-bundle/window-script.mjs && node .github/scripts/install-hooks.mjs",
     "ci": "node .github/scripts/local-ci.mjs"
   }
 }

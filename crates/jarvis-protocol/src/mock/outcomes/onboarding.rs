@@ -2,10 +2,11 @@
 //! the catalogue the model step lists.
 
 use crate::command::CommandOutcome;
+use crate::gpu::{GpuBackend, GraphicsCard};
 use crate::ids::ModelProfileId;
 use crate::model::{CatalogueModel, ModelStrength};
 use crate::onboarding::{
-    MINIMUM_DRIVER_MAJOR, MachineState, NvidiaCard, OnboardingState, OnboardingStep, Processor,
+    MINIMUM_DRIVER_MAJOR, MachineState, OnboardingState, OnboardingStep, Processor,
 };
 
 /// `onboarding.restart`: the journey opened again at its first step, held in
@@ -35,8 +36,9 @@ pub fn onboarding() -> CommandOutcome {
             open: true,
             relaunched: false,
             machine: Some(MachineState {
-                card: Some(NvidiaCard {
+                card: Some(GraphicsCard {
                     name: Some("NVIDIA GeForce RTX 5080".to_owned()),
+                    backend: GpuBackend::Cuda,
                     vram_total_mib: Some(crate::Mib::new(16_303)),
                     vram_free_mib: Some(crate::Mib::new(14_100)),
                     driver_version: Some("580.65.06".to_owned()),
@@ -52,7 +54,6 @@ pub fn onboarding() -> CommandOutcome {
                 driver_too_old: false,
                 proposed_profile: Some(ModelProfileId::new("16gb")),
                 below_smallest_tier: false,
-                brought_model_max_mib: Some(crate::Mib::new(15_279)),
                 recommended_recognition: crate::RecognitionModel::Medium,
             }),
             models: vec![
@@ -123,6 +124,11 @@ fn demo_model(
         name: name.to_owned(),
         download_bytes: crate::Bytes::new(download_bytes),
         vram_mib: crate::Mib::new(vram_mib),
+        context_bytes_per_token: crate::Bytes::new(match profile {
+            "16gb" => 34_816,
+            "32gb" => 10_880,
+            _ => 17_408,
+        }),
         card_gib: crate::Gib::new(card_gib),
         strength,
         fits,

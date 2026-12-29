@@ -4,6 +4,7 @@
 use std::fmt::Write as _;
 use std::future::Future;
 
+use jarvis_protocol::{Lang, MCP_META_LANG};
 use jarvis_protocol_derive::WireName;
 use jiff::ZonedDateTime;
 use rmcp::ServerHandler;
@@ -19,7 +20,7 @@ use serde_json::{Map, Value};
 use crate::config::MAX_QUERY_CHARS;
 use crate::{
     ApiAnswer, Error, Page, SearchEngine, SearchFailure, SearchReport, WebSearch,
-    browser_search_url,
+    browser_search_url, words,
 };
 
 /// The tools of this plugin, in the order the model sees them: each name
@@ -55,7 +56,11 @@ impl WebSearchServer {
         Self { engine }
     }
 
-    async fn search(&self, arguments: &Map<String, Value>) -> Result<CallToolResponse, ErrorData> {
+    async fn search(
+        &self,
+        arguments: &Map<String, Value>,
+        lang: Lang,
+    ) -> Result<CallToolResponse, ErrorData> {
         let arguments: SearchArgs = parse(arguments)?;
         let query = arguments.query.trim();
         if query.is_empty() {
@@ -67,14 +72,14 @@ impl WebSearchServer {
                 None,
             ));
         }
-        let content = match self.engine.search(query).await {
-            Ok(report) => search_content(query, &report),
+        let content = match self.engine.search(query, lang).await {
+            Ok(report) => search_content(query, lang, &report),
             Err(Error::Unavailable { first, fallback }) => vec![
                 ContentBlock::text(format!(
                     "The web search could not be done: {}. Open this search in the browser instead.",
                     unavailable_cause(first, fallback)
                 )),
-                browser_link(query),
+                browser_link(query, lang),
             ],
             Err(error) => return Err(ErrorData::invalid_params(error.to_string(), None)),
         };
@@ -134,7 +139,7 @@ impl ServerHandler for WebSearchServer {
     async fn call_tool(
         &self,
         request: CallToolRequestParams,
-        _context: RequestContext<RoleServer>,
+        context: RequestContext<RoleServer>,
     ) -> Result<CallToolResponse, ErrorData> {
         let arguments = request.arguments.clone().unwrap_or_default();
         let Some(tool) = WebSearchTool::from_name(request.name.as_ref()) else {
@@ -144,11 +149,23 @@ impl ServerHandler for WebSearchServer {
             ));
         };
         match tool {
-            WebSearchTool::Search => self.search(&arguments).await,
+            WebSearchTool::Search => {
+                let lang = lang_from_meta(context.meta.get(MCP_META_LANG));
+                self.search(&arguments, lang).await
+            }
             WebSearchTool::Read => self.read(&arguments).await,
             WebSearchTool::QueryApi => self.query_api(&arguments).await,
         }
     }
+}
+
+/// The language carried in `_meta["jarvis/lang"]` (ADR-0169), defaulting to
+/// French when absent or unreadable (for example from a standalone client).
+fn lang_from_meta(value: Option<&Value>) -> Lang {
+    value
+        .and_then(Value::as_str)
+        .and_then(Lang::from_code)
+        .unwrap_or(Lang::Fr)
 }
 
 /// The arguments of `websearch.search`, from the model.
@@ -255,7 +272,7 @@ fn parse<T: DeserializeOwned>(arguments: &Map<String, Value>) -> Result<T, Error
 
 /// What a search gives: the results as text and, when `DuckDuckGo` gave
 /// none, why, and the same search to open in the browser.
-fn search_content(query: &str, report: &SearchReport) -> Vec<ContentBlock> {
+fn search_content(query: &str, lang: Lang, report: &SearchReport) -> Vec<ContentBlock> {
     let Some(refused) = report.refused else {
         return vec![ContentBlock::text(search_text(query, report))];
     };
@@ -270,7 +287,7 @@ fn search_content(query: &str, report: &SearchReport) -> Vec<ContentBlock> {
             search_text(query, report)
         )
     };
-    vec![ContentBlock::text(text), browser_link(query)]
+    vec![ContentBlock::text(text), browser_link(query, lang)]
 }
 
 /// What the model does with results that are only addresses. In the tool's
@@ -329,11 +346,11 @@ fn unavailable_cause(first: SearchFailure, fallback: SearchFailure) -> String {
 }
 
 /// The same search on `DuckDuckGo`'s page, to open in the browser.
-fn browser_link(query: &str) -> ContentBlock {
-    let title = format!("Rechercher « {query} » sur le web");
+fn browser_link(query: &str, lang: Lang) -> ContentBlock {
+    let (title, description) = words::browser_link(lang, query);
     let link = Resource::new(browser_search_url(query), title.clone())
         .with_title(title)
-        .with_description("Ouvrir cette recherche dans le navigateur");
+        .with_description(description);
     ContentBlock::resource_link(link)
 }
 
@@ -381,6 +398,11 @@ fn api_text(answer: &ApiAnswer, now: &ZonedDateTime) -> String {
         answer.site,
         answer.text
     );
+    if !answer.missing.is_empty() {
+        text.push_str("\n[No field at ");
+        text.push_str(&answer.missing.join(", "));
+        text.push_str(": no field was picked out of the answer.]");
+    }
     if answer.truncated {
         text.push_str("\n[The answer was cut: call again with the fields you need.]");
     }
@@ -395,92 +417,4 @@ fn read_failure(address: &str, error: &Error) -> String {
 }
 
 #[cfg(test)]
-mod order_tests {
-    use super::{QUERY_API, READ_FIGURES, READ_NEXT, WebSearchTool, api_text, search_text, tools};
-    use crate::ApiAnswer;
-    use crate::report::{SearchEngine, SearchHit, SearchReport};
-
-    #[test]
-    fn the_tools_served_are_every_name_in_order() {
-        let served: Vec<String> = tools().into_iter().map(|tool| tool.name.into()).collect();
-        let named: Vec<&str> = WebSearchTool::ALL.iter().map(WebSearchTool::name).collect();
-        assert_eq!(served, named);
-    }
-
-    /// A search whose snippets hold no answer is followed by a page read:
-    /// the model calls `websearch.read` only when the descriptions say so
-    /// (JAR-469, measured in `docs/research/core-and-model.md`).
-    #[test]
-    fn the_descriptions_send_the_model_to_read_the_page() {
-        let described: Vec<String> = tools()
-            .into_iter()
-            .map(|tool| tool.description.unwrap_or_default().into_owned())
-            .collect();
-        let [search, read, _] = described.as_slice() else {
-            panic!("search, read, then query_api");
-        };
-        assert!(search.contains("call websearch.read on the most relevant result"));
-        assert!(search.contains("never send the user to a site you can read"));
-        assert!(read.contains("after websearch.search when the snippets do not answer"));
-    }
-
-    #[test]
-    fn an_answer_comes_under_the_date_and_ends_with_how_to_read_it() {
-        let mut answer = ApiAnswer {
-            url: "https://api.example.com/".into(),
-            site: "api.example.com".into(),
-            text: r#"{"chance":12}"#.into(),
-            truncated: false,
-        };
-        let now = "2026-12-22T22:05[Europe/Paris]".parse().unwrap();
-        let text = api_text(&answer, &now);
-        assert!(text.starts_with(
-            "Today is Tuesday 2026-12-22, 22:05. From api.example.com:\n{\"chance\":12}"
-        ));
-        assert!(text.ends_with(READ_FIGURES));
-        assert!(!text.contains("was cut"));
-        answer.truncated = true;
-        assert!(api_text(&answer, &now).contains("was cut"));
-    }
-
-    /// A quote or a space the model has to encode is left out with the filter
-    /// around it: the fuel prices were then those of other towns.
-    #[test]
-    fn the_addresses_given_need_no_encoding() {
-        let addresses: Vec<&str> = QUERY_API
-            .split_whitespace()
-            .filter(|word| word.starts_with("https://"))
-            .collect();
-        assert_eq!(addresses.len(), 10);
-        for address in addresses {
-            assert_eq!(url::Url::parse(address).unwrap().as_str(), address);
-        }
-    }
-
-    /// « Qui a gagné la Coupe du monde 2026 ? » was answered from memory:
-    /// « elle n'a pas encore eu lieu » (JAR-498).
-    #[test]
-    fn the_description_sends_recent_facts_to_the_web_and_no_others() {
-        let tools = tools();
-        let search = tools[0].description.as_deref().unwrap_or_default();
-        assert!(search.contains("Never say a recent event has not happened yet without searching"));
-        assert!(search.contains("Facts that never change"));
-    }
-
-    #[test]
-    fn results_end_with_what_to_do_next_and_no_result_does_not() {
-        let hit = SearchHit {
-            title: "20 Minutes".into(),
-            url: "https://www.20minutes.fr/".into(),
-            snippet: "L'actualité du jour".into(),
-        };
-        let mut report = SearchReport {
-            engine: SearchEngine::DuckDuckGo,
-            hits: vec![hit],
-            refused: None,
-        };
-        assert!(search_text("actus", &report).ends_with(READ_NEXT));
-        report.hits.clear();
-        assert!(!search_text("actus", &report).contains(READ_NEXT));
-    }
-}
+mod tests;

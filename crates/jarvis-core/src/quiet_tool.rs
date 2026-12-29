@@ -12,6 +12,7 @@
 //!
 //! A leaf: the agent loop, the permission gate and the orchestrator name it.
 
+use crate::messages;
 use jarvis_protocol::{CORE_PLUGIN, CoreToolName, Lang, ToolCall, ToolSpec};
 use serde::Deserialize;
 use serde_json::json;
@@ -90,11 +91,8 @@ pub(crate) fn result(quiet: Quiet) -> &'static str {
 
 /// The phrase that confirms a pause, in `lang`: the same for the direct
 /// command and the tool.
-pub(crate) fn paused_text(lang: Lang) -> &'static str {
-    match lang {
-        Lang::Fr => "Je me mets en pause.",
-        Lang::En => "Pausing.",
-    }
+pub(crate) fn paused_text(lang: Lang) -> String {
+    messages::paused(lang)
 }
 
 /// Whether the arguments of `call` can be read.

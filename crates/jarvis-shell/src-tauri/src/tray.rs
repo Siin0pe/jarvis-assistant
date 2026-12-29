@@ -13,7 +13,7 @@
 //! capability grants anything for it.
 //!
 //! Per system (ADR-0048): on Linux the icon is an AppIndicator, which reports no click and shows
-//! no tooltip, so « Ouvrir en plein écran » in its menu is the way back; on Windows
+//! no tooltip, so « Ouvrir Jarvis » in its menu is the way back; on Windows
 //! the user, not Jarvis, decides whether the icon stays in view.
 
 mod follow;
@@ -22,7 +22,7 @@ mod menu;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use jarvis_protocol::{Lang, ListenState};
+use jarvis_protocol::{Catalogues, Lang, ListenState};
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Manager, Runtime};
@@ -44,14 +44,16 @@ pub(crate) struct Tray<R: Runtime> {
 }
 
 /// The listening item and the icon, whose words follow the listening
-/// state, and « Redémarrer et installer », in the menu while an update
-/// waits.
+/// state and the language, and « Redémarrer et installer », in the menu
+/// while an update waits.
 struct NativeShown<R: Runtime> {
     app: AppHandle<R>,
     listen: MenuItem<R>,
     icon: TrayIcon<R>,
     menu: Menu<R>,
     install: MenuItem<R>,
+    /// Every item of the menu, for the words of a language change.
+    items: Vec<(Item, MenuItem<R>)>,
     /// Whether `install` is in `menu`; changed on the main thread only.
     install_shown: Arc<AtomicBool>,
 }
@@ -90,10 +92,24 @@ impl<R: Runtime> Shown for NativeShown<R> {
         let changed = self.app.run_on_main_thread(move || {
             actions.settle(listen);
             let lang = actions.lang();
-            if let Err(err) = item.set_text(menu::label(lang, Item::Listen, listen)) {
+            let label = match menu::label(actions.catalogues(), lang, Item::Listen, listen) {
+                Ok(text) => text,
+                Err(err) => {
+                    tracing::error!(error = %err, "the tray menu's listening item cannot be written");
+                    return;
+                }
+            };
+            let tooltip = match menu::tooltip(actions.catalogues(), lang, listen) {
+                Ok(text) => text,
+                Err(err) => {
+                    tracing::error!(error = %err, "the tray icon's tooltip cannot be written");
+                    return;
+                }
+            };
+            if let Err(err) = item.set_text(label) {
                 tracing::warn!(error = %err, "the tray menu's listening item could not change");
             }
-            if let Err(err) = icon.set_tooltip(Some(menu::tooltip(lang, listen))) {
+            if let Err(err) = icon.set_tooltip(Some(tooltip)) {
                 tracing::debug!(error = %err, "the tray icon's tooltip could not change");
             }
         });
@@ -113,6 +129,44 @@ impl<R: Runtime> Shown for NativeShown<R> {
             tracing::debug!(error = %err, "the tray menu cannot follow: the application ends");
         }
     }
+
+    fn show_language(&self, actions: &Arc<Actions>, lang: Lang) {
+        let items = self.items.clone();
+        let icon = self.icon.clone();
+        let actions = Arc::clone(actions);
+        let changed = self.app.run_on_main_thread(move || {
+            actions.set_lang(lang);
+            let listen = actions.listen();
+            let labels = match menu::labels(actions.catalogues(), lang, listen) {
+                Ok(labels) => labels,
+                Err(err) => {
+                    tracing::error!(error = %err, "the tray menu's words cannot be written");
+                    return;
+                }
+            };
+            let tooltip = match menu::tooltip(actions.catalogues(), lang, listen) {
+                Ok(text) => text,
+                Err(err) => {
+                    tracing::error!(error = %err, "the tray icon's tooltip cannot be written");
+                    return;
+                }
+            };
+            for (item, handle) in items {
+                let Some((_, text)) = labels.iter().find(|(each, _)| *each == item) else {
+                    continue;
+                };
+                if let Err(err) = handle.set_text(text.as_str()) {
+                    tracing::warn!(error = %err, ?item, "a tray menu item's words could not change");
+                }
+            }
+            if let Err(err) = icon.set_tooltip(Some(tooltip)) {
+                tracing::debug!(error = %err, "the tray icon's tooltip could not change");
+            }
+        });
+        if let Err(err) = changed {
+            tracing::debug!(error = %err, "the tray menu cannot follow: the application ends");
+        }
+    }
 }
 
 /// The native menu, built in `lang` while Jarvis is `listen`, with
@@ -121,29 +175,28 @@ struct Built<R: Runtime> {
     menu: Menu<R>,
     listen: MenuItem<R>,
     install: MenuItem<R>,
+    items: Vec<(Item, MenuItem<R>)>,
     install_shown: Arc<AtomicBool>,
 }
 
 /// Builds the tray's menu.
 fn build_menu<R: Runtime>(
     app: &AppHandle<R>,
+    catalogues: &Catalogues,
     lang: Lang,
     listen: ListenState,
     waits: bool,
 ) -> anyhow::Result<Built<R>> {
-    let item = |item: Item| {
-        MenuItem::with_id(
-            app,
-            item.id(),
-            menu::label(lang, item, listen),
-            true,
-            None::<&str>,
-        )
+    let item = |item: Item| -> anyhow::Result<MenuItem<R>> {
+        let text = menu::label(catalogues, lang, item, listen)?;
+        let built = MenuItem::with_id(app, item.id(), text, true, None::<&str>)?;
+        Ok(built)
     };
     let tray_menu = Menu::new(app)?;
     let install_item = item(Item::Install)?;
     let install_shown = Arc::new(AtomicBool::new(false));
     place_install(&tray_menu, &install_item, &install_shown, waits);
+    let mut items = vec![(Item::Install, install_item.clone())];
     let mut listen_item = None;
     for each in Item::ALL {
         if each.while_update_waits() {
@@ -155,14 +208,16 @@ fn build_menu<R: Runtime>(
         let built = item(each)?;
         tray_menu.append(&built)?;
         if each == Item::Listen {
-            listen_item = Some(built);
+            listen_item = Some(built.clone());
         }
+        items.push((each, built));
     }
     let listen_item = listen_item.ok_or_else(|| anyhow::anyhow!("no listening item"))?;
     Ok(Built {
         menu: tray_menu,
         listen: listen_item,
         install: install_item,
+        items,
         install_shown,
     })
 }
@@ -184,10 +239,12 @@ pub(crate) fn install<R: Runtime>(
     let events = jarvis.bus().subscribe();
     let listen = jarvis.orchestrator().listen_state();
     let waits = update_waits(jarvis.status().update.as_ref());
+    let catalogues = jarvis.catalogues();
     let sink: CommandSink = to_core(Arc::clone(jarvis.orchestrator()), "tray");
     let exit = app.clone();
     let actions = Arc::new(Actions::new(
         lang,
+        Arc::clone(&catalogues),
         listen,
         sink,
         Box::new(move || exit.exit(0)),
@@ -197,12 +254,13 @@ pub(crate) fn install<R: Runtime>(
         menu: tray_menu,
         listen: listen_item,
         install: install_item,
+        items,
         install_shown,
-    } = build_menu(app, lang, listen, waits)?;
+    } = build_menu(app, &catalogues, lang, listen, waits)?;
 
     let mut builder = TrayIconBuilder::with_id(TRAY_ID)
         .menu(&tray_menu)
-        .tooltip(menu::tooltip(lang, listen))
+        .tooltip(menu::tooltip(&catalogues, lang, listen)?)
         // The left click opens the main window; the menu is the right
         // click's (Windows, macOS; Linux shows it on any click).
         .show_menu_on_left_click(false)
@@ -247,6 +305,7 @@ pub(crate) fn install<R: Runtime>(
         icon: icon.clone(),
         menu: tray_menu,
         install: install_item,
+        items,
         install_shown,
     });
     let status = Arc::clone(jarvis);
@@ -255,6 +314,7 @@ pub(crate) fn install<R: Runtime>(
         move || Seen {
             listen: status.orchestrator().listen_state(),
             update_waits: update_waits(status.status().update.as_ref()),
+            language: status.bus().language(),
         },
         actions,
         shown,

@@ -43,7 +43,7 @@ fn gives(message: &ChatMessage, markup: &str) -> bool {
             ToolContent::Image { .. } | ToolContent::ResourceLink { .. } => false,
         }),
         ChatMessage::Tool { text, .. } => text.contains(markup),
-        ChatMessage::System(_) | ChatMessage::Assistant { .. } => false,
+        ChatMessage::System(_) | ChatMessage::Context(_) | ChatMessage::Assistant { .. } => false,
     }
 }
 
@@ -74,7 +74,7 @@ mod tests {
     }
 
     fn runs(arguments: Value, messages: &[ChatMessage]) -> bool {
-        let (run, refused) = split(vec![call(arguments)], messages);
+        let (run, refused) = split(vec![call(arguments)], messages, &[], false);
         assert_eq!(run.len() + refused.len(), 1);
         !run.is_empty()
     }

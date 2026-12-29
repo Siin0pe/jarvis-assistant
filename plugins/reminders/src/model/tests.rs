@@ -4,7 +4,7 @@
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
 
-use super::*;
+use super::{DayName, MAX_TEXT_CHARS, Reminder, RemindersError, Repeat, parse_at};
 
 /// A reminder in `Europe/Paris`, unless `zone` says otherwise.
 fn reminder(at: &str, repeat: Repeat, days: &[DayName]) -> Reminder {

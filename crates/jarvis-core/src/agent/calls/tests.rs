@@ -93,6 +93,10 @@ fn writes_results_for_the_model() {
         ],
         outcome: ToolOutcome::Done,
         undo: None,
+        receipt: None,
+        awaits: None,
+        answer: None,
+        names: None,
     };
     assert_eq!(result_text(&with_image), "capture\n(image attached below)");
 }

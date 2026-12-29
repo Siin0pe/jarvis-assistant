@@ -1,27 +1,18 @@
 //! The revision sheet: the structure the model fills, checked and turned into
 //! a [`Document`] the plugin lays out itself.
 
+use jarvis_protocol::Lang;
 use serde::Deserialize;
 
-use crate::document::{Callout, CodeExample, Definition, Document, Format, Language, Part, Tone};
+use crate::document::{
+    Callout, CodeExample, DEFAULT_LANGUAGE, Definition, Document, Format, Labels, Part, Tone,
+};
 use crate::error::StudyError;
 
 /// The most text a sheet may hold, all its fields together: 32 KiB, proposed.
 /// A sheet of a few pages is far below, and the core bounds the model's whole
 /// answer by the profile's context.
 pub const MAX_SHEET_BYTES: usize = 32 * 1024;
-
-/// The longest title a sheet or an exercises document takes: 200 characters,
-/// proposed, the call rule's longest request when « Jarvis » does not open
-/// the sentence.
-pub const MAX_TITLE_CHARS: usize = 200;
-
-/// The most sections a sheet holds: 16, proposed, a chapter's worth.
-pub const MAX_SECTIONS: usize = 16;
-
-/// The most entries of one list (points, definitions, examples, key points,
-/// pitfalls): 16, proposed, what one page of a sheet shows.
-pub const MAX_LIST_ITEMS: usize = 16;
 
 /// The arguments of `study.write_sheet`, from the model.
 #[derive(Debug, Deserialize)]
@@ -37,7 +28,7 @@ pub(crate) struct SheetArgs {
     pub(crate) open: bool,
     /// The language of the labels the plugin adds.
     #[serde(default)]
-    pub(crate) language: Language,
+    pub(crate) language: Option<Lang>,
     /// The sheet's title.
     pub(crate) title: String,
     /// The course it comes from.
@@ -108,11 +99,12 @@ impl SheetArgs {
     ///
     /// # Errors
     ///
-    /// [`StudyError::Invalid`] when the title is empty or too long, when there
-    /// is no section, too many, or one without content, when a list is too
-    /// long, or when the whole text is past [`MAX_SHEET_BYTES`].
+    /// [`StudyError::Invalid`] when the title is empty, when there is no
+    /// section or one without content, or when the whole text is past
+    /// [`MAX_SHEET_BYTES`].
     pub(crate) fn document(&self) -> Result<Document, StudyError> {
-        let labels = self.language.labels();
+        let language = self.language.unwrap_or(DEFAULT_LANGUAGE);
+        let labels = Labels::new(language);
         let mut budget = Budget::new("sheet", MAX_SHEET_BYTES);
         let title = checked_title(&self.title, "sheet")?;
         budget.take(&title)?;
@@ -123,39 +115,38 @@ impl SheetArgs {
                     .to_owned(),
             ));
         }
-        check_count(self.sections.len(), MAX_SECTIONS, "sections")?;
         let mut parts = Vec::new();
-        let key_points = budget.list(&self.key_points, "keyPoints")?;
+        let key_points = budget.list(&self.key_points)?;
         if !key_points.is_empty() {
             parts.push(Part::Callout(Callout {
                 tone: Tone::Key,
-                title: labels.key_points.to_owned(),
+                title: labels.key_points,
                 items: key_points,
             }));
         }
         for (index, section) in self.sections.iter().enumerate() {
-            section.parts(index + 1, &mut budget, labels.source, &mut parts)?;
+            section.parts(index + 1, &mut budget, &labels.source, &mut parts)?;
         }
-        let pitfalls = budget.list(&self.pitfalls, "pitfalls")?;
+        let pitfalls = budget.list(&self.pitfalls)?;
         if !pitfalls.is_empty() {
             parts.push(Part::Callout(Callout {
                 tone: Tone::Warning,
-                title: labels.pitfalls.to_owned(),
+                title: labels.pitfalls,
                 items: pitfalls,
             }));
         }
         if let Some(summary) = budget.optional(self.summary.as_deref())? {
             parts.push(Part::Callout(Callout {
                 tone: Tone::Summary,
-                title: labels.summary.to_owned(),
+                title: labels.summary,
                 items: vec![summary],
             }));
         }
         Ok(Document {
-            kind: labels.sheet.to_owned(),
+            kind: labels.sheet,
             title,
             course,
-            language: self.language,
+            language,
             parts,
         })
     }
@@ -179,9 +170,7 @@ impl SectionArgs {
         }
         budget.take(heading)?;
         let text = budget.optional(self.text.as_deref())?;
-        let points = budget.list(&self.points, "points")?;
-        check_count(self.definitions.len(), MAX_LIST_ITEMS, "definitions")?;
-        check_count(self.examples.len(), MAX_LIST_ITEMS, "examples")?;
+        let points = budget.list(&self.points)?;
         let mut definitions = Vec::new();
         for definition in &self.definitions {
             let term = budget.optional(Some(definition.term.as_str()))?;
@@ -232,17 +221,11 @@ pub(crate) fn paragraphs(text: &str) -> impl Iterator<Item = Part> + '_ {
 ///
 /// # Errors
 ///
-/// [`StudyError::Invalid`] when the title is empty or longer than
-/// [`MAX_TITLE_CHARS`] characters.
+/// [`StudyError::Invalid`] when the title is empty.
 pub(crate) fn checked_title(title: &str, what: &str) -> Result<String, StudyError> {
     let title = title.split_whitespace().collect::<Vec<_>>().join(" ");
     if title.is_empty() {
         return Err(StudyError::Invalid(format!("the {what}'s title is empty")));
-    }
-    if title.chars().count() > MAX_TITLE_CHARS {
-        return Err(StudyError::Invalid(format!(
-            "the {what}'s title is longer than {MAX_TITLE_CHARS} characters"
-        )));
     }
     Ok(title)
 }
@@ -315,14 +298,12 @@ impl Budget {
         }
     }
 
-    /// A list of points named `what`, its blank entries left out.
+    /// A list of points, its blank entries left out.
     ///
     /// # Errors
     ///
-    /// [`StudyError::Invalid`] when it holds more than [`MAX_LIST_ITEMS`]
-    /// entries or the document is past its bound.
-    pub(crate) fn list(&mut self, items: &[String], what: &str) -> Result<Vec<String>, StudyError> {
-        check_count(items.len(), MAX_LIST_ITEMS, what)?;
+    /// [`StudyError::Invalid`] when the document is past its bound.
+    pub(crate) fn list(&mut self, items: &[String]) -> Result<Vec<String>, StudyError> {
         let mut kept = Vec::with_capacity(items.len());
         for item in items {
             if let Some(item) = self.optional(Some(item.as_str()))? {
@@ -360,7 +341,10 @@ impl Budget {
 mod tests {
     use serde_json::json;
 
-    use super::*;
+    use super::{
+        Callout, CodeExample, Definition, Format, MAX_SHEET_BYTES, Part, SheetArgs, StudyError,
+        Tone,
+    };
 
     fn args(value: serde_json::Value) -> SheetArgs {
         serde_json::from_value(value).expect("the arguments parse")
@@ -462,11 +446,9 @@ mod tests {
     #[test]
     fn a_sheet_past_its_limits_is_refused() {
         let long = "x".repeat(MAX_SHEET_BYTES);
-        let too_many: Vec<String> = (0..=MAX_LIST_ITEMS).map(|n| format!("point {n}")).collect();
         for value in [
             json!({ "path": "/c/f.pdf", "title": "T", "sections": [{ "heading": "A", "points": [long] }] }),
-            json!({ "path": "/c/f.pdf", "title": "T", "sections": [{ "heading": "A", "points": too_many }] }),
-            json!({ "path": "/c/f.pdf", "title": "x".repeat(MAX_TITLE_CHARS + 1), "sections": [{ "heading": "A", "points": ["x"] }] }),
+            json!({ "path": "/c/f.pdf", "title": long, "sections": [{ "heading": "A", "points": ["x"] }] }),
         ] {
             let error = args(value).document().expect_err("the sheet is refused");
             assert!(matches!(error, StudyError::Invalid(_)), "{error:?}");

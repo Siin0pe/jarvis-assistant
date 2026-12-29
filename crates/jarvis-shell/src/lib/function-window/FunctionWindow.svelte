@@ -5,6 +5,7 @@
   // title bar moves it with the mouse, its handle with the arrows; the
   // parent keeps it inside the full screen and keeps where it was left.
   // Escape or the cross closes it. A click in it brings it to the front.
+  import { localized } from "../localized";
   import type { Send } from "../bridge/send";
   import type { EventEnvelope } from "../protocol/EventEnvelope";
   import type { PluginInfo } from "../protocol/PluginInfo";
@@ -55,7 +56,7 @@
   } = $props();
 
   const titleId = $props.id();
-  const name = $derived(plugin.manifest.plugin.name);
+  const name = $derived(localized(plugin.manifest.plugin.name, lang));
   /** Where the pointer grabbed the window, from its corner; `null` when it is not moving. */
   let grab: Point | null = $state(null);
 
@@ -136,20 +137,12 @@
      cut, drawn on `::before` and `::after` so nothing focusable is clipped
      (WCAG 2.4.7). */
   .window {
-    --clip-window: polygon(
-      var(--chamfer-md) 0,
-      100% 0,
-      100% calc(100% - var(--chamfer-md)),
-      calc(100% - var(--chamfer-md)) 100%,
-      0 100%,
-      0 var(--chamfer-md)
-    );
     position: absolute;
     isolation: isolate;
     box-sizing: border-box;
     display: flex;
     flex-direction: column;
-    padding: var(--space-8) var(--space-18) var(--space-16);
+    padding: var(--space-8) var(--space-16) var(--space-16);
     color: var(--color-text);
     filter: drop-shadow(var(--shadow-card));
     transition: opacity var(--duration-word) var(--ease-out);
@@ -166,7 +159,7 @@
     content: "";
     position: absolute;
     z-index: -1;
-    clip-path: var(--clip-window);
+    clip-path: var(--clip-chamfer-md);
   }
 
   .window::before {
@@ -176,14 +169,14 @@
 
   .window::after {
     inset: var(--stroke-hairline);
-    background: var(--color-scrim);
+    background: var(--color-surface);
   }
 
   header {
     display: flex;
     align-items: center;
     gap: var(--space-4);
-    margin: 0 calc(-1 * var(--space-10)) var(--space-12) calc(-1 * var(--space-12));
+    margin: 0 calc(-1 * var(--space-8)) var(--space-12) calc(-1 * var(--space-12));
     padding-bottom: var(--space-4);
     border-bottom: var(--stroke-hairline) solid var(--color-line-faint);
     cursor: grab;
@@ -202,7 +195,7 @@
     overflow: hidden;
     color: var(--color-accent);
     font-family: var(--font-condensed);
-    font-size: var(--text-section);
+    font-size: var(--text-body);
     font-weight: var(--weight-medium);
     letter-spacing: var(--tracking-condensed);
     text-overflow: ellipsis;

@@ -97,8 +97,9 @@ pub fn permission_ask() -> Vec<EventEnvelope> {
             value: Some("C:\\Users\\me\\Documents\\brouillon.docx".into()),
             folder: None,
             always: AlwaysOffer::Tool,
+            connection: None,
         }],
-        announcement: "Je vais supprimer brouillon.docx, d'accord ?".into(),
+        announcement: "Je vais supprimer brouillon.docx, je le fais ?".into(),
         untrusted_sources: Vec::new(),
     };
     let request = PermissionRequest::new(plan.clone());
@@ -142,6 +143,10 @@ pub fn permission_ask() -> Vec<EventEnvelope> {
                         arguments: json!({ "path": "C:\\Users\\me\\Documents\\brouillon.docx" }),
                         label: "Restaurer brouillon.docx".into(),
                     }),
+                    receipt: Some("Supprimé : brouillon.docx".into()),
+                    awaits: None,
+                    answer: None,
+                    names: None,
                 },
                 duration_ms: None,
             },
@@ -191,6 +196,7 @@ pub fn interrupted_turn() -> Vec<EventEnvelope> {
             0,
             Event::TurnStarted {
                 input: UserInput::Text {
+                    attachments: None,
                     text: "Résume rapport.pdf".into(),
                 },
             },
@@ -215,6 +221,7 @@ pub fn interrupted_turn() -> Vec<EventEnvelope> {
             1,
             Event::TurnStarted {
                 input: UserInput::Text {
+                    attachments: None,
                     text: "Non, juste la conclusion".into(),
                 },
             },
@@ -248,6 +255,7 @@ pub fn failed_turn() -> Vec<EventEnvelope> {
             0,
             Event::TurnStarted {
                 input: UserInput::Text {
+                    attachments: None,
                     text: "Résume ce PDF".into(),
                 },
             },

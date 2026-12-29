@@ -47,6 +47,18 @@ describe("windowSwitch", () => {
     expect(log).toEqual(["main.show", "main.unminimize", "main.fullscreen(true)", "main.focus", "orb.hide"]);
   });
 
+  it("leaves its size to the shell in a mode that does not fill the screen", async () => {
+    const { windows, log } = fakeWindows([MAIN_WINDOW, ORB_WINDOW]);
+    let fills = false;
+    const moves = windowSwitch(windows, undefined, () => fills);
+    await moves.restore();
+    expect(log).toEqual(["main.show", "main.unminimize", "main.focus", "orb.hide"]);
+    // The mode is read at each switch: the user may have changed it.
+    fills = true;
+    await moves.restore();
+    expect(log).toContain("main.fullscreen(true)");
+  });
+
   it("still comes back, focused, when full screen is refused", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const { windows, log } = fakeWindows([MAIN_WINDOW, ORB_WINDOW], { refuseFullscreen: true });

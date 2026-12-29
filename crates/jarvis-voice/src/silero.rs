@@ -13,7 +13,7 @@ use std::time::Duration;
 
 use sherpa_onnx::{SileroVadModelConfig, VadModelConfig, VoiceActivityDetector};
 
-use crate::vad::{FRAME_SAMPLES, Frame, SAMPLE_RATE, Vad, samples_in};
+use crate::vad::{FRAME_SAMPLES, Frame, SAMPLE_RATE, Vad};
 
 /// Samples per window of Silero VAD (v5 and v6) at 16 kHz: one [`Frame`].
 #[expect(
@@ -25,8 +25,7 @@ const WINDOW_SAMPLES: i32 = FRAME_SAMPLES as i32;
 
 /// Settings of the detector.
 ///
-/// No default on purpose: the values are chosen by the speech detection bench,
-/// not here.
+/// No default on purpose: the values come from ADR-0033, not from here.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SileroVadSettings {
     /// Speech probability above which a window is speech, in `(0, 1)`.
@@ -40,41 +39,6 @@ pub struct SileroVadSettings {
     pub max_speech: Duration,
     /// Threads of ONNX Runtime for this model.
     pub threads: u16,
-}
-
-impl SileroVadSettings {
-    /// Refuses a value sherpa-onnx would refuse without saying why.
-    ///
-    /// [`SileroVad::open`] runs it first; other detectors with the same
-    /// hysteresis (the bench's TEN VAD) run it too.
-    ///
-    /// # Errors
-    ///
-    /// [`VadError::InvalidSettings`], naming the setting and its range.
-    pub fn check(&self) -> Result<(), VadError> {
-        let reason = if !(self.threshold > 0.0 && self.threshold < 1.0) {
-            "threshold must be between 0 and 1, both excluded"
-        } else if self.min_silence.is_zero() || self.min_speech.is_zero() {
-            "min_silence and min_speech must be longer than zero"
-        } else if self.max_speech <= self.min_speech {
-            "max_speech must be longer than min_speech"
-        } else if samples_in(
-            self.max_speech.saturating_add(self.min_silence),
-            SAMPLE_RATE,
-        )
-        .is_none()
-        {
-            // The detector keeps the speech under way and the silence that
-            // ends it, in samples: a buffer that a `usize` cannot count
-            // cannot be allocated either.
-            "max_speech and min_silence must fit in the detector's buffer"
-        } else if self.threads == 0 {
-            "threads must be at least 1"
-        } else {
-            return Ok(());
-        };
-        Err(VadError::InvalidSettings { reason })
-    }
 }
 
 /// Why the detector could not start.
@@ -92,12 +56,6 @@ pub enum VadError {
     PathNotUtf8 {
         /// Path of the model.
         path: PathBuf,
-    },
-    /// A setting outside its range, found before loading the model.
-    #[error("invalid speech detection settings: {reason}")]
-    InvalidSettings {
-        /// Which setting, and the range it must be in.
-        reason: &'static str,
     },
     /// sherpa-onnx refused the model, for example a file that is not an ONNX
     /// model. sherpa-onnx writes the cause to its standard error only, so
@@ -126,12 +84,10 @@ impl SileroVad {
     ///
     /// # Errors
     ///
-    /// [`VadError::InvalidSettings`] when a setting is out of its range,
     /// [`VadError::ModelNotFound`] when `model` is not a file,
     /// [`VadError::PathNotUtf8`] when its path is not UTF-8, and
     /// [`VadError::Refused`] when sherpa-onnx refuses the model.
     pub fn open(model: &Path, settings: &SileroVadSettings) -> Result<Self, VadError> {
-        settings.check()?;
         if !model.is_file() {
             return Err(VadError::ModelNotFound {
                 path: model.to_owned(),
@@ -157,8 +113,7 @@ impl SileroVad {
             ..VadModelConfig::default()
         };
         // The buffer keeps the audio of the segment being detected: the
-        // longest one, plus the silence that ends it. `check` has refused a
-        // sum that does not fit.
+        // longest one, plus the silence that ends it.
         let buffer = settings
             .max_speech
             .saturating_add(settings.min_silence)
@@ -201,41 +156,6 @@ mod tests {
             min_speech: Duration::from_millis(250),
             max_speech: Duration::from_secs(20),
             threads: 1,
-        }
-    }
-
-    type Change = fn(&mut SileroVadSettings);
-
-    /// Each value is refused before the model is read: the folder holds none.
-    #[test]
-    fn settings_out_of_range_are_refused() {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let path = dir.path().join("silero_vad.onnx");
-        let cases: [(&str, Change); 9] = [
-            ("threshold", |s| s.threshold = 0.0),
-            ("threshold", |s| s.threshold = 1.0),
-            ("threshold", |s| s.threshold = f32::NAN),
-            ("min_silence", |s| s.min_silence = Duration::ZERO),
-            ("min_speech", |s| s.min_speech = Duration::ZERO),
-            ("max_speech", |s| s.max_speech = s.min_speech),
-            // A buffer of the speech and its end silence that a `usize`
-            // cannot count: refused, never an overflow panic.
-            ("max_speech", |s| s.max_speech = Duration::MAX),
-            ("min_silence", |s| {
-                s.min_silence = Duration::MAX.saturating_sub(Duration::from_secs(1));
-                s.max_speech = Duration::MAX;
-            }),
-            ("threads", |s| s.threads = 0),
-        ];
-        for (name, change) in cases {
-            let mut wrong = settings();
-            change(&mut wrong);
-            match SileroVad::open(&path, &wrong) {
-                Err(VadError::InvalidSettings { reason }) => {
-                    assert!(reason.contains(name), "{name}: {reason}");
-                }
-                other => panic!("{name}: {other:?}"),
-            }
         }
     }
 

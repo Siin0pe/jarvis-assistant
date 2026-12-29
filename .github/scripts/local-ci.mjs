@@ -16,6 +16,10 @@ import { MODULES_VERSION } from "./module-graph.mjs";
 /** Clippy and rustdoc deny every warning, as CI does. */
 const DENY_WARNINGS = { RUSTFLAGS: "-D warnings", RUSTDOCFLAGS: "-D warnings" };
 
+/** Nextest filter of the voice model tests that run in CI and locally. */
+export const VOICE_MODEL_FILTER =
+  "package(jarvis-voice) and not binary(stt_model) and not binary(short_words_model) and not binary(pocket_model) and not binary(wake_transcript_model)";
+
 /** The steps, each a command and what installs its tool when it is missing. */
 export const STEPS = [
   { name: "format", cmd: ["cargo", "fmt", "--all", "--", "--check"] },
@@ -25,37 +29,56 @@ export const STEPS = [
     cmd: ["cargo", "nextest", "run", "--workspace", "--all-features"],
     install: "cargo install cargo-nextest --locked",
   },
+  {
+    name: "voice model tests",
+    cmd: [
+      "cargo", "nextest", "run", "--workspace", "--all-features",
+      "--run-ignored", "only", "-E", VOICE_MODEL_FILTER,
+    ],
+    install: "node .github/scripts/sherpa-onnx.mjs <folder>",
+  },
   { name: "doctests", cmd: ["cargo", "test", "--doc", "--workspace", "--all-features"] },
   { name: "docs", cmd: ["cargo", "doc", "--workspace", "--no-deps", "--all-features"], env: DENY_WARNINGS },
   { name: "generated bindings unchanged", cmd: ["node", ".github/scripts/check-generated-bindings.mjs"] },
   { name: "HUD check", cmd: ["npm", "run", "check"] },
   { name: "HUD lint", cmd: ["npm", "run", "lint", "-w", "jarvis-shell"] },
   { name: "HUD tests", cmd: ["npm", "test", "-w", "jarvis-shell"] },
-  { name: "HUD capture bench list", cmd: ["node", "--test", "crates/jarvis-shell/bench/list.test.mjs"] },
+  { name: "HUD capture bench list", cmd: ["npm", "run", "test:bench", "-w", "jarvis-shell"] },
+  { name: "HUD build", cmd: ["npm", "run", "build"] },
   { name: "script tests", cmd: ["node", "--test", ".github/scripts/**/*.test.mjs"] },
+  { name: "i18n catalogues", cmd: ["node", ".github/scripts/check-i18n.mjs"] },
   {
     name: "module cycles",
     cmd: ["node", ".github/scripts/check-module-cycles.mjs"],
     install: `cargo install cargo-modules@${MODULES_VERSION} --locked`,
   },
-  { name: "parent imports", cmd: ["node", ".github/scripts/check-parent-imports.mjs"] },
   {
     name: "crate responsibilities",
     cmd: ["node", ".github/scripts/check-crate-responsibilities.mjs"],
     install: `cargo install cargo-modules@${MODULES_VERSION} --locked`,
   },
   { name: "crate graph", cmd: ["node", ".github/scripts/check-crate-graph.mjs"] },
-  { name: "OS-less code", cmd: ["node", ".github/scripts/check-os-less.mjs"] },
   { name: "file length", cmd: ["node", ".github/scripts/check-file-length.mjs"] },
   { name: "agent files", cmd: ["node", ".github/scripts/check-agent-docs.mjs"] },
   { name: "Tauri versions", cmd: ["node", ".github/scripts/check-tauri-versions.mjs"] },
   { name: "app version", cmd: ["node", ".github/scripts/check-release-version.mjs"] },
   { name: "pre-releases", cmd: ["node", ".github/scripts/check-prereleases.mjs"] },
   {
+    name: "unused dependencies",
+    cmd: ["node", ".github/scripts/check-unused-dependencies.mjs"],
+    install: "cargo install cargo-machete@0.10.1 --locked",
+  },
+  {
+    name: "features",
+    cmd: ["node", ".github/scripts/check-features.mjs"],
+    install: "cargo install cargo-hack@0.6.48 --locked",
+  },
+  {
     name: "dependencies",
     cmd: [
       "cargo", "deny", "--all-features", "check",
       "-D", "advisory-not-detected", "-D", "license-exception-not-encountered",
+      "-D", "unmatched-skip", "-D", "unnecessary-skip",
     ],
     install: "cargo install cargo-deny --locked",
   },
@@ -74,10 +97,31 @@ export function ciChecks(workflow) {
   return commands;
 }
 
+/** The `-E` filter expressions of the `--run-ignored only` nextest steps in `workflow`. */
+export function voiceModelFilters(workflow) {
+  const filters = [];
+  for (const [, , filter] of workflow.matchAll(
+    /^\s*(?:- )?run:\s+cargo nextest run\b[^\n]*--run-ignored\s+only\s+-E\s+(['"])([^'"]+)\1\s*$/gm,
+  )) {
+    filters.push(filter);
+  }
+  return filters;
+}
+
 /** The commands of `commands` that no step of `steps` runs. */
 export function missingSteps(commands, steps) {
   const runs = new Set(steps.map(({ cmd }) => cmd.join(" ")));
   return commands.filter((command) => !runs.has(command.join(" ")));
+}
+
+/**
+ * On Windows, only `npm` is a `.cmd` shim (Node refuses to spawn `.cmd`
+ * without a shell). `cargo` and `node` are executables: spawning them directly
+ * keeps arguments with spaces and parentheses (such as nextest's `-E` filter)
+ * intact instead of passing them unquoted through `cmd.exe`.
+ */
+export function needsShell(program, platform = process.platform) {
+  return platform === "win32" && program === "npm";
 }
 
 function run({ name, cmd, env, install }) {
@@ -86,11 +130,10 @@ function run({ name, cmd, env, install }) {
   const result = spawnSync(program, args, {
     stdio: "inherit",
     env: { ...process.env, ...env },
-    // `npm` and `cargo` subcommands are `.cmd` shims or need PATHEXT on Windows.
-    shell: process.platform === "win32",
+    shell: needsShell(program),
   });
   if (result.status === 0) return true;
-  console.error(`\n✗ ${name} failed${install ? ` (its tool missing? ${install})` : ""}`);
+  console.error(`\n✗ ${name} failed${install ? ` (missing tool or setup? ${install})` : ""}`);
   return false;
 }
 

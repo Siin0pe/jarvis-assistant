@@ -45,7 +45,7 @@
   /* The parts read as one list, divided by hairlines; no card, no box. */
   .parts {
     max-width: 560px;
-    margin: var(--space-28) 0 0;
+    margin: var(--space-24) 0 0;
     padding: 0;
     list-style: none;
   }
@@ -91,7 +91,7 @@
 
   .figures {
     display: flex;
-    gap: var(--space-20);
+    gap: var(--space-16);
     margin: 0;
     white-space: nowrap;
   }
@@ -99,7 +99,7 @@
   .figure {
     display: flex;
     align-items: baseline;
-    gap: var(--space-6);
+    gap: var(--space-4);
   }
 
   .value {
@@ -117,7 +117,7 @@
 
   .advice {
     max-width: 560px;
-    margin: var(--space-20) 0 0;
+    margin: var(--space-16) 0 0;
     font-size: var(--text-body);
     line-height: var(--leading-body);
     color: var(--color-warning);
@@ -125,7 +125,7 @@
 
   .reading {
     max-width: 560px;
-    margin: var(--space-28) 0 0;
+    margin: var(--space-24) 0 0;
     font-size: var(--text-body);
     color: var(--color-text-muted);
   }

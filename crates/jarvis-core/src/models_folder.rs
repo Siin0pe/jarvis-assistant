@@ -10,7 +10,8 @@ use std::time::Instant;
 use jarvis_protocol::{
     Command, CommandError, CommandOutcome, Event, ModelsFolder, ModelsFolderCheck,
     ModelsFolderCopy, ModelsFolderFailure, ModelsFolderInfo, ModelsFolderMove,
-    ModelsFolderProgress, ModelsFolderState, ModelsPath, ModelsRelocation, SettingsStore,
+    ModelsFolderProgress, ModelsFolderState, ModelsPath, ModelsRelocation, PreviousModelsFolder,
+    SettingsStore,
 };
 use parking_lot::Mutex;
 use tokio::task::JoinHandle;
@@ -44,9 +45,9 @@ struct Inner {
     location: Arc<dyn ModelsRelocation>,
     installer: Arc<ModelInstaller>,
     gate: Arc<ModelsMoveGate>,
-    /// The previous models folder `config.toml` still names, until the
-    /// start's cleanup removes it.
-    previous: Mutex<Option<ModelsPath>>,
+    /// The previous models folders `config.toml` still names, until the
+    /// start's cleanup removes each one.
+    previous: Mutex<Vec<PreviousModelsFolder>>,
     state: Mutex<State>,
     /// Held while the previous folder is cleaned: a move back into it would
     /// have its files deleted.
@@ -70,15 +71,15 @@ impl std::fmt::Debug for ModelsFolderService {
 
 impl ModelsFolderService {
     /// The service over `location`, recording through `store` and pausing
-    /// `installer`, with `previous` to clean at the next start when a move
-    /// left one.
+    /// `installer`, with `previous` folders to clean at the next start when
+    /// earlier moves left any.
     #[must_use]
     pub fn new(
         bus: EventBus,
         store: Arc<dyn SettingsStore>,
         location: Arc<dyn ModelsRelocation>,
         installer: Arc<ModelInstaller>,
-        previous: Option<ModelsPath>,
+        previous: Vec<PreviousModelsFolder>,
     ) -> Self {
         Self {
             inner: Arc::new(Inner {
@@ -106,11 +107,12 @@ impl ModelsFolderService {
         Arc::clone(&self.inner.gate)
     }
 
-    /// Cleans the previous models folder a move left, then removes
-    /// `previousModelsFolder` from `config.toml`; a missing or unreadable
-    /// previous folder keeps the key for the next start. Every file is read
-    /// again first, which takes minutes: on a task of its own, so that the
-    /// model starts meanwhile. A move is refused as busy until it ends.
+    /// Cleans every previous models folder earlier moves left, removing each
+    /// cleaned one from `previousModelsFolder` in `config.toml`; a missing or
+    /// unreadable previous folder stays in the list for the next start. Every
+    /// file is read again first, which takes minutes: on a task of its own,
+    /// so that the model starts meanwhile. A move is refused as busy until
+    /// every cleanup ends.
     #[must_use]
     pub fn start(&self) -> JoinHandle<()> {
         // Taken before the task runs: no move starts in between.
@@ -123,33 +125,32 @@ impl ModelsFolderService {
     }
 
     async fn clean_previous(&self) {
-        let previous = self.inner.previous.lock().take();
-        let Some(previous) = previous else {
-            return;
-        };
-        match self.inner.location.cleanup(&previous.text()).await {
-            Ok(()) => {
-                let store = Arc::clone(&self.inner.store);
-                let written = tokio::task::spawn_blocking(move || {
-                    store.clear_previous_models_folder(&previous)
-                })
-                .await;
-                match written {
-                    Ok(Ok(())) => {}
-                    Ok(Err(err)) => {
-                        tracing::warn!(error = %err, "cannot clear previousModelsFolder");
-                    }
-                    Err(err) => {
-                        tracing::warn!(error = %err, "the previous models folder record task failed");
+        let pending = std::mem::take(&mut *self.inner.previous.lock());
+        for previous in pending {
+            match self.inner.location.cleanup(&previous).await {
+                Ok(()) => {
+                    let store = Arc::clone(&self.inner.store);
+                    let written = tokio::task::spawn_blocking(move || {
+                        store.clear_previous_models_folder(&previous)
+                    })
+                    .await;
+                    match written {
+                        Ok(Ok(())) => {}
+                        Ok(Err(err)) => {
+                            tracing::warn!(error = %err, "cannot clear previousModelsFolder");
+                        }
+                        Err(err) => {
+                            tracing::warn!(error = %err, "the previous models folder record task failed");
+                        }
                     }
                 }
-            }
-            Err(error) => {
-                tracing::warn!(
-                    failure = ?error.failure,
-                    reason = %error.reason,
-                    "the previous models folder was not cleaned; the next start tries again"
-                );
+                Err(error) => {
+                    tracing::warn!(
+                        failure = ?error.failure,
+                        reason = %error.reason,
+                        "the previous models folder was not cleaned; the next start tries again"
+                    );
+                }
             }
         }
     }
@@ -258,11 +259,10 @@ impl ModelsFolderService {
             self.publish(&state);
         }
         let service = self.clone();
-        let old_folder = info.folder;
         let destination = destination.folder;
         tokio::spawn(async move {
             service
-                .run_move(id, cancel, folder, old_folder, destination)
+                .run_move(id, cancel, folder, info, destination)
                 .await;
         });
         CommandOutcome::Accepted
@@ -273,7 +273,7 @@ impl ModelsFolderService {
         id: u64,
         cancel: CancellationToken,
         folder: Option<String>,
-        old_folder: String,
+        current: ModelsFolderInfo,
         destination: String,
     ) {
         self.inner.installer.pause_for_move().await;
@@ -328,7 +328,7 @@ impl ModelsFolderService {
                     self.finish_cancelled(id).await;
                     return;
                 }
-                self.commit_move(id, folder.as_deref(), &old_folder, moved, copied)
+                self.commit_move(id, folder.as_deref(), &current, moved, copied)
                     .await;
             }
         }
@@ -338,7 +338,7 @@ impl ModelsFolderService {
         &self,
         id: u64,
         chosen: Option<&str>,
-        old_folder: &str,
+        current: &ModelsFolderInfo,
         moved: String,
         copied: bool,
     ) {
@@ -363,10 +363,10 @@ impl ModelsFolderService {
             }
         };
         let previous = if copied {
-            match ModelsPath::parse(old_folder) {
+            match PreviousModelsFolder::parse(&current.folder) {
                 Ok(path) => Some(path),
                 Err(reason) => {
-                    tracing::error!(%reason, path = %old_folder, "the old folder path cannot be recorded");
+                    tracing::error!(%reason, path = %current.folder, "the old folder path cannot be recorded");
                     self.finish_failed(id, ModelsFolderFailure::Other).await;
                     return;
                 }

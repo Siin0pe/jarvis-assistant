@@ -28,7 +28,8 @@ model: string,
  */
 mmproj: string | null, 
 /**
- * Context size, in tokens (32 768 for the catalogue profiles).
+ * Context size, in tokens: 32 768 for the catalogue profiles until a
+ * launch gives the one « Contexte » chooses.
  */
 ctxSize: number, 
 /**

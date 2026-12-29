@@ -9,12 +9,28 @@ use std::collections::VecDeque;
 use std::sync::Arc;
 
 use jarvis_protocol::{
-    HistoryCursor, HistoryPage, HistoryQuery, ModelProfileId, PageSize, Session, SessionHead,
-    SessionId, SessionStore, StoreError, Timestamp, Turn, TurnId, TurnStatus,
+    CoreToolName, Exchange, HistoryCursor, HistoryPage, HistoryQuery, ModelProfileId, PageSize,
+    RECENT_EXCHANGES_MAX, Session, SessionHead, SessionId, SessionStore, StoreError, Timestamp,
+    Turn, TurnId, TurnStatus, UserInput,
 };
 use parking_lot::Mutex;
 use tokio::sync::watch;
 use uuid::Uuid;
+
+/// Whether `tool` only loads a tool or a skill, which does nothing.
+pub(crate) fn only_loads(tool: &str) -> bool {
+    [CoreToolName::LoadSkill, CoreToolName::ToolsLoad]
+        .iter()
+        .any(|loader| loader.as_str() == tool)
+}
+
+/// Whether `turn` was stopped, or failed, before it said or did anything:
+/// no exchange, as when the user goes on speaking over a held step.
+pub(crate) fn cut_unheard(turn: &Turn) -> bool {
+    matches!(turn.status, TurnStatus::Interrupted | TurnStatus::Failed)
+        && turn.tool_calls.iter().all(|call| only_loads(&call.tool))
+        && turn.output.is_empty()
+}
 
 /// The conversation in progress: its turns are shared with the engine, which
 /// reads them as history ([`TurnContext::history`](jarvis_protocol::TurnContext::history))
@@ -23,6 +39,12 @@ use uuid::Uuid;
 pub(crate) struct OpenSession {
     head: SessionHead,
     turns: Vec<Arc<Turn>>,
+    /// How many of `turns` were read back by `history.resume`.
+    resumed: usize,
+    /// The turns whose request a later one holds whole (ADR-0133): shown in
+    /// the history, and never read by the model, which would do both. Not
+    /// recorded: a conversation opened again shows them to the model.
+    replaced: Vec<TurnId>,
 }
 
 impl OpenSession {
@@ -37,7 +59,9 @@ impl OpenSession {
                 created_at_ms: session.created_at_ms,
                 updated_at_ms: session.updated_at_ms,
             },
+            resumed: session.turns.len(),
             turns: session.turns.into_iter().map(Arc::new).collect(),
+            replaced: Vec::new(),
         }
     }
 
@@ -51,6 +75,8 @@ impl OpenSession {
                 updated_at_ms: now,
             },
             turns: Vec::new(),
+            resumed: 0,
+            replaced: Vec::new(),
         }
     }
 
@@ -63,9 +89,31 @@ impl OpenSession {
         &self.head
     }
 
-    /// The turns so far, for the next turn's history: one pointer each.
-    pub(crate) fn history(&self) -> Vec<Arc<Turn>> {
-        self.turns.clone()
+    /// The turns the next one reads as history: those not replaced, one
+    /// pointer each.
+    pub(crate) fn context(&self) -> Vec<Arc<Turn>> {
+        self.not_replaced(&self.turns)
+    }
+
+    /// The `turns` no later one replaced.
+    fn not_replaced(&self, turns: &[Arc<Turn>]) -> Vec<Arc<Turn>> {
+        turns
+            .iter()
+            .filter(|turn| !self.replaced.contains(&turn.id))
+            .cloned()
+            .collect()
+    }
+
+    /// The turn `id` is replaced: the next one holds its request.
+    pub(crate) fn replace(&mut self, id: TurnId) {
+        self.replaced.push(id);
+    }
+
+    /// The turns since the conversation was opened, those not replaced: what
+    /// the memory takes at its close. A resumed one gave its earlier requests
+    /// when it closed then, and they may have been corrected or forgotten since.
+    pub(crate) fn context_since_opened(&self) -> Vec<Arc<Turn>> {
+        self.not_replaced(self.turns.get(self.resumed..).unwrap_or_default())
     }
 
     /// Adds `turn` on `profile` at `now`.
@@ -83,6 +131,11 @@ impl OpenSession {
     /// The turn `id`, shared: a record of it copies a pointer.
     pub(crate) fn turn(&self, id: &TurnId) -> Option<&Arc<Turn>> {
         self.turns.iter().rev().find(|turn| &turn.id == id)
+    }
+
+    /// The last turn, whatever became of it.
+    pub(crate) fn last(&self) -> Option<&Turn> {
+        self.turns.last().map(Arc::as_ref)
     }
 
     /// The last turn that answered something, shared: « répète » reads it
@@ -119,6 +172,34 @@ impl OpenSession {
         self.turns.iter().any(|turn| !turn.output.trim().is_empty())
     }
 
+    /// The most recent answered turns, oldest first, at most
+    /// [`RECENT_EXCHANGES_MAX`]: carried by `session.changed` for the full
+    /// screen's recent exchanges.
+    pub(crate) fn recent_exchanges(&self) -> Vec<Exchange> {
+        let mut recent: Vec<Exchange> = self
+            .turns
+            .iter()
+            .rev()
+            .filter(|turn| turn.status.is_final() && !turn.output.trim().is_empty())
+            .take(RECENT_EXCHANGES_MAX)
+            .map(|turn| Exchange {
+                // Cloned because the open session keeps its turns as history.
+                turn_id: turn.id.clone(),
+                request: match &turn.input {
+                    UserInput::Notice { .. } => None,
+                    // Files sent alone: their names, as in the history.
+                    UserInput::Text { text, .. } if text.is_empty() => Some(turn.input.preview()),
+                    UserInput::Text { text, .. }
+                    | UserInput::Voice { text, .. }
+                    | UserInput::Action { text, .. } => Some(text.clone()),
+                },
+                answer: turn.output.clone(),
+            })
+            .collect();
+        recent.reverse();
+        recent
+    }
+
     /// The turn `id`, to change. Copied first only when an engine still
     /// reads it as history ([`Arc::make_mut`]): a first word heard after the
     /// turn's end, while the next turn runs.
@@ -130,12 +211,34 @@ impl OpenSession {
             .map(Arc::make_mut)
     }
 
+    /// Forgets all that the results await: the user left. Not only what
+    /// `agent/pending.rs` would read now, as a turn that waits on a card may
+    /// be cut before it did anything, and is then no exchange. Gives the
+    /// turns changed.
+    pub(crate) fn forget_awaited(&mut self) -> Vec<TurnId> {
+        self.turns
+            .iter_mut()
+            .filter(|turn| {
+                turn.tool_results
+                    .iter()
+                    .any(|result| result.awaits.is_some())
+            })
+            .map(|turn| {
+                let turn = Arc::make_mut(turn);
+                for result in &mut turn.tool_results {
+                    result.awaits = None;
+                }
+                turn.id.clone()
+            })
+            .collect()
+    }
+
     /// The session as it stands, one pointer per turn: taken under a lock,
     /// turned into a [`Session`] after it.
     pub(crate) fn snapshot(&self) -> Snapshot {
         Snapshot {
             head: self.head.clone(),
-            turns: self.history(),
+            turns: self.turns.clone(),
         }
     }
 }
@@ -438,7 +541,7 @@ pub(crate) async fn read<T: Send + 'static>(
 
 /// Runs a call of the store on a blocking thread. A panic there is the
 /// call's failure, made by `failed`, not a panic of the caller.
-async fn blocking<T: Send + 'static>(
+pub(crate) async fn blocking<T: Send + 'static>(
     work: impl FnOnce() -> Result<T, StoreError> + Send + 'static,
     failed: fn(String) -> StoreError,
 ) -> Result<T, StoreError> {

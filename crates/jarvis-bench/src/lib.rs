@@ -13,11 +13,6 @@
 //! - [`tts`]: the speech synthesis bench: answers spoken through
 //!   the sentence queue, time to the first sound and gaps between
 //!   sentences.
-//! - [`vad`]: the speech detection bench: speech start and end,
-//!   triggers on noise, time per 32 ms frame.
-//! - [`chain`]: the voice chain prototype: CPU of capture, speech
-//!   detection and wake word at rest, and the delay from `tts.stop()` to
-//!   silence, with a paced microphone and loudspeaker.
 //! - [`echo`]: the echo cancellation bench: Jarvis's voice through
 //!   a simulated room under a person's voice, echo removed and voice kept.
 //! - [`samples`]: the voice test's sentence spoken with each voice of
@@ -26,7 +21,7 @@
 //!   recording sessions: wakes on the name, on traps and on the room, and
 //!   the word error rate in a conversation, as counts only.
 //!
-//! The real engines, run by sherpa-onnx, are in [`engines`]. The [`fake`]
+//! The real recognizer, run by sherpa-onnx, is in [`engines`]. The [`fake`]
 //! recognizer says a script at known delays: it takes the bench
 //! through every step without a model. The bench hears one microphone
 //! stream.
@@ -67,7 +62,6 @@
 //! ```
 
 #![forbid(unsafe_code)]
-pub mod chain;
 pub mod corpus;
 pub mod echo;
 pub mod engines;
@@ -80,7 +74,6 @@ pub mod replay;
 pub mod report;
 pub mod samples;
 pub mod tts;
-pub mod vad;
 pub mod wav;
 
 pub use replay::{Clock, Recognizer, Replayer};

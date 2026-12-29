@@ -8,7 +8,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use jarvis_plugins::{
-    Browser, HttpConnector, KnownFailure, Offered, RegisteredClient, RegisteredServer, Reworded,
+    Browser, HttpConnector, Kept, KnownFailure, Offered, RegisteredClient, RegisteredServer,
+    Reworded,
 };
 use jarvis_protocol::{
     ClientRegistration, ConnectError, Connection, ConnectionFailure, ConnectionId, ConnectionText,
@@ -18,10 +19,16 @@ use jarvis_protocol::{
 use parking_lot::Mutex;
 use tokio_util::sync::CancellationToken;
 
+#[path = "connection/agenda.rs"]
+mod agenda;
 #[path = "connection/approval.rs"]
 mod approval;
 #[path = "connection/fake.rs"]
 mod fake;
+#[path = "connection/object_lookup.rs"]
+mod object_lookup;
+#[path = "connection/translated.rs"]
+mod translated;
 
 use fake::{Behaviour, Fake};
 
@@ -104,6 +111,7 @@ async fn calls_the_tool(session: &dyn jarvis_protocol::McpSession, connection: &
     let result = session
         .call(
             &TurnId::new("turn-1"),
+            Lang::Fr,
             &call(connection),
             CancellationToken::new(),
         )
@@ -285,13 +293,14 @@ async fn an_address_nobody_answers_is_unreachable() {
 /// what the build has.
 /// The fake's tool, one argument kept from the model.
 const OFFERED: Offered = Offered {
-    left_out: &[],
+    kept: Kept::AllBut(&[]),
     reworded: &[Reworded {
         tool: fake::TOOL,
         description: "Today's events",
         without: &["draftId"],
         described: &[],
     }],
+    translated: &[],
 };
 
 fn registered(origin: reqwest::Url, client: Option<RegisteredClient>) -> Vec<RegisteredServer> {
@@ -305,6 +314,8 @@ fn registered(origin: reqwest::Url, client: Option<RegisteredClient>) -> Vec<Reg
             means: "Link another account.",
         }],
         offered: OFFERED,
+        object_lookup: None,
+        next_event: None,
     }]
 }
 
@@ -360,6 +371,7 @@ async fn a_registered_client_signs_in_without_a_401_and_refreshes_with_its_secre
     let failed = session
         .call(
             &TurnId::new("turn-1"),
+            Lang::Fr,
             &call(&connection),
             CancellationToken::new(),
         )

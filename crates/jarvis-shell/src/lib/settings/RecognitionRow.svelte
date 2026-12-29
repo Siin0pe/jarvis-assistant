@@ -8,15 +8,14 @@
   // so, and in the settings a line says how far it is; the journey shows that
   // in its download bar, with its label above the list (`stacked`).
   import type { Send } from "../bridge/send";
-  import type { CommandOutcome } from "../protocol/CommandOutcome";
   import type { CoreSettings } from "../protocol/CoreSettings";
   import type { ModelInstall } from "../protocol/ModelInstall";
   import type { RecognitionModel } from "../protocol/RecognitionModel";
   import { texts } from "../texts";
   import Select from "../ui/Select.svelte";
   import SettingRow from "../ui/SettingRow.svelte";
-  import { isRecognitionModel, recognitionDownload, recognitionOptions, recognitionRefusal } from "./recognition";
-  import { newest } from "./revision";
+  import { SettingChoice } from "./choice.svelte";
+  import { isRecognitionModel, recognitionDownload, recognitionOptions } from "./recognition";
 
   let {
     settings,
@@ -39,57 +38,28 @@
     recommended?: RecognitionModel | null;
   } = $props();
 
-  let read: CoreSettings | null = $state(null);
-  /** The model sent and accepted, shown until the core reports a newer revision. */
-  let asked: { model: RecognitionModel; revision: number } | null = $state(null);
-  let busy = $state(false);
-  let problem: string | null = $state(null);
+  // The row stays mounted on one core: `send` never changes.
+  // svelte-ignore state_referenced_locally
+  const choice = new SettingChoice<"recognitionModel", RecognitionModel>(send,
+    () => settings,
+    (shown, model) => ({ ...shown, recognitionModel: model }),
+    texts.recognition,
+    () => changed?.(),
+  );
 
-  const core = $derived(newest(read, settings));
-  const chosen = $derived.by(() => {
-    if (core === null) return null;
-    return asked !== null && core.revision <= asked.revision ? asked.model : core.recognitionModel;
-  });
+  const chosen = $derived(choice.shown?.recognitionModel ?? null);
   let value = $derived(chosen ?? "light");
   const options = $derived(recognitionOptions(chosen, models, recommended));
   const download = $derived(stacked ? null : recognitionDownload(models));
-
-  async function load(): Promise<void> {
-    try {
-      const outcome = await send({ type: "settings.get" });
-      if (outcome.status === "settings") read = outcome.settings;
-    } catch {
-      // The row stays disabled until a reading comes.
-    }
-  }
+  const problem = $derived(choice.problem?.text ?? null);
 
   async function choose(model: RecognitionModel): Promise<void> {
-    const base = core;
-    if (base === null || chosen === null || model === chosen) return;
-    busy = true;
-    problem = null;
-    let outcome: CommandOutcome;
-    try {
-      outcome = await send({ type: "settings.update", settings: { ...base, recognitionModel: model } });
-    } catch {
-      outcome = { status: "rejected", error: { code: "unavailable", command: "settings.update" } };
-      problem = texts.recognition.unreachable;
-    }
-    busy = false;
-    if (outcome.status === "accepted") {
-      asked = { model, revision: base.revision };
-      void load();
-      changed?.();
-      return;
-    }
-    if (outcome.status === "rejected") {
-      problem ??= recognitionRefusal(outcome.error);
-      if (outcome.error.code === "conflict") void load();
-    }
+    if (choice.busy || chosen === null || model === chosen) return;
+    await choice.choose("recognitionModel", model);
     value = chosen ?? "light";
   }
 
-  void load();
+  void choice.load();
 </script>
 
 <SettingRow label={texts.recognition.label} help={problem ?? download ?? texts.recognition.help} {stacked}>
@@ -100,11 +70,11 @@
       {options}
       bind:value
       invalid={problem !== null}
-      disabled={core === null}
-      aria-disabled={busy || undefined}
+      disabled={choice.shown === null}
+      aria-disabled={choice.busy || undefined}
       onchange={(event) => {
         const picked = event.currentTarget.value;
-        if (!busy && isRecognitionModel(picked)) void choose(picked);
+        if (!choice.busy && isRecognitionModel(picked)) void choose(picked);
       }}
     />
   {/snippet}

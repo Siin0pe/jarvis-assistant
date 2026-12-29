@@ -2,9 +2,8 @@
 
 `corpus.tsv` lists the sentences, tab-separated: language, what is expected
 (`call`, `mention` or `none`) and the text. The speech comes from the voices
-`jarvis-bench tts` already runs (Kyutai's Pocket TTS predefined voices, the
-Coqui CSS10 VITS voice): no voice is cloned, no recording of a person is
-used, and no audio is committed.
+`jarvis-bench tts` runs (Kyutai's Pocket TTS predefined voices): no voice is
+cloned, no recording of a person is used, and no audio is committed.
 
     python clips.py answers <corpus.tsv> <lang> <spelling> <answers.jsonl>
     python clips.py clips <corpus.tsv> <lang> <voice> <tts wav folder> <out folder>

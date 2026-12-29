@@ -4,10 +4,11 @@
 
 use std::path::Path;
 
+use jarvis_protocol::Lang;
 use serde::Deserialize;
 use tokio_util::sync::CancellationToken;
 
-use crate::document::{CodeExample, Document, Format, Language, Part};
+use crate::document::{CodeExample, DEFAULT_LANGUAGE, Document, Format, Labels, Part};
 use crate::error::StudyError;
 use crate::output;
 use crate::sheet::{self, Budget, ExampleArgs, check_count, checked_title, paragraphs};
@@ -18,10 +19,6 @@ pub const MAX_EXERCISES_BYTES: usize = 32 * 1024;
 
 /// The most exercises one call writes: 20, proposed, a session's worth.
 pub const MAX_EXERCISES: usize = 20;
-
-/// The suffix the correction's file name takes: `exercices.pdf` becomes
-/// `exercices-corrige.pdf`, in the same folder and format.
-pub const CORRECTION_SUFFIX: &str = "-corrige";
 
 /// The arguments of `study.write_exercises`, from the model.
 #[derive(Debug, Deserialize)]
@@ -37,7 +34,7 @@ pub(crate) struct ExercisesArgs {
     pub(crate) open: bool,
     /// The language of the labels the plugin adds.
     #[serde(default)]
-    pub(crate) language: Language,
+    pub(crate) language: Option<Lang>,
     /// The exercises' title.
     pub(crate) title: String,
     /// The course they come from.
@@ -102,12 +99,13 @@ impl ExercisesArgs {
     ///
     /// # Errors
     ///
-    /// [`StudyError::Invalid`] when the title is empty or too long, when
+    /// [`StudyError::Invalid`] when the title is empty, when
     /// there is no exercise or more than [`MAX_EXERCISES`], when a statement
     /// or an answer is empty, or when a document is past
     /// [`MAX_EXERCISES_BYTES`].
     pub(crate) fn documents(&self) -> Result<(Document, Document), StudyError> {
-        let labels = self.language.labels();
+        let language = self.language.unwrap_or(DEFAULT_LANGUAGE);
+        let labels = Labels::new(language);
         let title = checked_title(&self.title, "exercises")?;
         if self.exercises.is_empty() {
             return Err(StudyError::Invalid(
@@ -117,6 +115,9 @@ impl ExercisesArgs {
         check_count(self.exercises.len(), MAX_EXERCISES, "exercises")?;
         let mut questions = Budget::new("exercises", MAX_EXERCISES_BYTES);
         let mut answers = Budget::new("correction", MAX_EXERCISES_BYTES);
+        // Each document shows the title.
+        questions.take(&title)?;
+        answers.take(&title)?;
         let course = questions.optional(self.course.as_deref())?;
         let mut exercise_parts = Vec::new();
         let mut answer_parts = Vec::new();
@@ -130,31 +131,31 @@ impl ExercisesArgs {
             {
                 number += 1;
                 if first {
-                    exercise_parts.push(Part::Heading(labels.levels[level.index()].to_owned()));
+                    exercise_parts.push(Part::Heading(labels.levels[level.index()].clone()));
                     first = false;
                 }
                 let name = format!("{} {number}", labels.exercise);
                 exercise.statement_parts(
                     &name,
                     &mut questions,
-                    labels.source,
+                    &labels.source,
                     &mut exercise_parts,
                 )?;
                 exercise.answer_parts(name, &mut answers, &mut answer_parts)?;
             }
         }
         let exercises = Document {
-            kind: labels.exercises.to_owned(),
+            kind: labels.exercises,
             title: title.clone(),
             course: course.clone(),
-            language: self.language,
+            language,
             parts: exercise_parts,
         };
         let correction = Document {
-            kind: labels.correction.to_owned(),
+            kind: labels.correction,
             title,
             course,
-            language: self.language,
+            language,
             parts: answer_parts,
         };
         Ok((exercises, correction))
@@ -227,43 +228,58 @@ impl ExerciseArgs {
 }
 
 /// Writes the exercises at `path` and their correction beside it, named
-/// `<stem>-corrige.<extension>`, both in `format`.
+/// `<stem><suffix>.<extension>`, both in `format`.
 ///
-/// Both documents are checked before either file is written. The pair is not
-/// atomic: a failure on the correction leaves the exercises file written, and
-/// [`StudyError::Partial`] says so. A cancel before the first write writes
-/// nothing; once the first file is written the call finishes both.
+/// Both documents are checked before either file is written. The correction
+/// is written first and replaces no file, since the card names the exercises
+/// only. When the exercises then fail, that new correction is removed, so the
+/// same call can be tried again. A cancel before the first write writes
+/// nothing; once it is written the call goes on to the exercises.
 ///
 /// # Errors
 ///
 /// The errors of [`ExercisesArgs::documents`], [`StudyError::Invalid`] when
 /// the path does not suit the format, [`StudyError::Cancelled`] when the call
-/// is cancelled before the first file is written, [`StudyError::Partial`]
-/// when the exercises are written but the correction is not, and the errors
-/// of [`output::write`] when the exercises cannot be written.
+/// is cancelled before the first file is written,
+/// [`StudyError::CorrectionExists`] when the correction's path is taken,
+/// [`StudyError::Save`] when the correction cannot be written,
+/// [`StudyError::Partial`] when the exercises cannot be written and the new
+/// correction cannot be removed, and the errors of [`output::write`].
 pub(crate) fn write(
     args: &ExercisesArgs,
     cancel: &CancellationToken,
 ) -> Result<String, StudyError> {
     let (exercises, correction) = args.documents()?;
     args.format.check_path(&args.path)?;
-    let correction_path = correction_path(&args.path)?;
+    let suffix = Labels::new(correction.language).correction_suffix;
+    let correction_path = correction_path(&args.path, &suffix)?;
     if cancel.is_cancelled() {
         return Err(StudyError::Cancelled);
     }
-    output::write(&args.path, args.format, &exercises)?;
-    match output::write(&correction_path, args.format, &correction) {
-        Ok(()) => Ok(correction_path),
-        Err(error) => Err(StudyError::Partial {
-            exercises: args.path.clone(),
+    output::write_new(&correction_path, args.format, &correction)?;
+    let Err(error) = output::write(&args.path, args.format, &exercises) else {
+        return Ok(correction_path);
+    };
+    Err(discard(correction_path, error))
+}
+
+/// Removes the correction whose exercises failed with `error`, and gives the
+/// error to report: `error` once no correction stays, else
+/// [`StudyError::Partial`].
+fn discard(correction: String, error: StudyError) -> StudyError {
+    match std::fs::remove_file(&correction) {
+        Err(removal) if removal.kind() != std::io::ErrorKind::NotFound => StudyError::Partial {
+            correction,
+            removal,
             source: Box::new(error),
-        }),
+        },
+        Ok(()) | Err(_) => error,
     }
 }
 
 /// The correction's path: the exercises file's folder and stem, then
-/// [`CORRECTION_SUFFIX`], then the same extension.
-fn correction_path(path: &str) -> Result<String, StudyError> {
+/// `suffix`, then the same extension.
+fn correction_path(path: &str, suffix: &str) -> Result<String, StudyError> {
     let candidate = Path::new(path);
     if !candidate.is_absolute() {
         return Err(StudyError::Invalid(format!(
@@ -281,10 +297,7 @@ fn correction_path(path: &str) -> Result<String, StudyError> {
     let folder = candidate
         .parent()
         .ok_or_else(|| StudyError::Invalid(format!("{path:?} has no folder")))?;
-    let correction = folder.join(format!(
-        "{stem}{CORRECTION_SUFFIX}.{}",
-        extension.to_ascii_lowercase()
-    ));
+    let correction = folder.join(format!("{stem}{suffix}.{}", extension.to_ascii_lowercase()));
     correction.into_string().map_err(|not_utf8| {
         StudyError::Invalid(format!("{} is not a UTF-8 path", not_utf8.display()))
     })
@@ -294,7 +307,10 @@ fn correction_path(path: &str) -> Result<String, StudyError> {
 mod tests {
     use serde_json::json;
 
-    use super::*;
+    use super::{
+        CancellationToken, CodeExample, ExercisesArgs, MAX_EXERCISES_BYTES, Part, StudyError,
+        correction_path, discard, write,
+    };
 
     fn path_in(dir: &std::path::Path, name: &str) -> String {
         dir.join(name).to_string_lossy().into_owned()
@@ -402,6 +418,22 @@ mod tests {
     }
 
     #[test]
+    fn the_title_counts_in_both_documents_bounds() {
+        // The title leaves 100 bytes: only the document given more is refused.
+        let past = "x".repeat(101);
+        for (statement, answer, refused) in [
+            (past.as_str(), "y", "the exercises is longer"),
+            ("y", past.as_str(), "the correction is longer"),
+        ] {
+            let exercises = json!([{ "level": "easy", "statement": statement, "answer": answer }]);
+            let mut long = args("/c/exercices.md", &exercises);
+            long.title = "x".repeat(MAX_EXERCISES_BYTES - 100);
+            let error = long.documents().expect_err("the document is refused");
+            assert!(error.to_string().contains(refused), "{error}");
+        }
+    }
+
+    #[test]
     fn a_cancelled_call_writes_nothing() {
         let dir = tempfile::tempdir().expect("a folder");
         let path = path_in(dir.path(), "exercices.md");
@@ -414,31 +446,69 @@ mod tests {
     }
 
     #[test]
-    fn a_failed_correction_says_the_exercises_were_written() {
+    fn an_existing_correction_is_kept_and_nothing_is_written() {
         let dir = tempfile::tempdir().expect("a folder");
         let path = path_in(dir.path(), "exercices.md");
-        // A folder where the correction's file must go: the second write
-        // fails after the first one succeeded.
-        std::fs::create_dir(dir.path().join("exercices-corrige.md")).expect("a folder");
+        let correction = dir.path().join("exercices-corrige.md");
+        std::fs::write(&correction, "écrit à la main").expect("a correction");
         let error = write(&args(&path, &two_exercises()), &CancellationToken::new())
-            .expect_err("the correction cannot be written");
+            .expect_err("the correction's path is taken");
+        assert!(
+            matches!(error, StudyError::CorrectionExists { .. }),
+            "{error:?}"
+        );
+        assert_eq!(
+            std::fs::read_to_string(&correction).expect("the correction reads"),
+            "écrit à la main"
+        );
+        assert!(!std::path::Path::new(&path).exists());
+    }
+
+    #[test]
+    fn a_correction_that_cannot_be_removed_is_reported() {
+        let dir = tempfile::tempdir().expect("a folder");
+        let failed = || StudyError::Invalid("not written".to_owned());
+        let gone = path_in(dir.path(), "absent-corrige.md");
+        let error = discard(gone, failed());
+        assert!(matches!(error, StudyError::Invalid(_)), "{error:?}");
+        // `remove_file` refuses a folder.
+        let folder = path_in(dir.path(), "exercices-corrige.md");
+        std::fs::create_dir(&folder).expect("a folder");
+        let error = discard(folder, failed());
         assert!(matches!(error, StudyError::Partial { .. }), "{error:?}");
-        assert!(std::path::Path::new(&path).exists());
+    }
+
+    #[test]
+    fn failed_exercises_leave_no_correction_behind() {
+        let dir = tempfile::tempdir().expect("a folder");
+        let path = path_in(dir.path(), "exercices.md");
+        // A folder where the exercises must go: their write fails after the
+        // correction's succeeded.
+        std::fs::create_dir(&path).expect("a folder");
+        let error = write(&args(&path, &two_exercises()), &CancellationToken::new())
+            .expect_err("the exercises cannot be written");
+        assert!(matches!(error, StudyError::Invalid(_)), "{error:?}");
+        assert!(!dir.path().join("exercices-corrige.md").exists());
+        std::fs::remove_dir(&path).expect("the folder goes");
+        write(&args(&path, &two_exercises()), &CancellationToken::new())
+            .expect("the second try writes the pair");
     }
 
     #[test]
     fn the_correction_keeps_the_stem_the_folder_and_the_extension() {
         let dir = tempfile::tempdir().expect("a folder");
         assert_eq!(
-            correction_path(&path_in(dir.path(), "Cours.PDF")).expect("a correction path"),
+            correction_path(&path_in(dir.path(), "Cours.PDF"), "-corrige")
+                .expect("a correction path"),
             path_in(dir.path(), "Cours-corrige.pdf")
         );
         assert_eq!(
-            correction_path(&path_in(dir.path(), "a.b.docx")).expect("a correction path"),
+            correction_path(&path_in(dir.path(), "a.b.docx"), "-corrige")
+                .expect("a correction path"),
             path_in(dir.path(), "a.b-corrige.docx")
         );
         for path in ["exercices.pdf", "/tmp/exercices"] {
-            let error = correction_path(path).expect_err("the path is refused");
+            let error = correction_path(path, "-corrige").expect_err("the path is refused");
             assert!(matches!(error, StudyError::Invalid(_)), "{error:?}");
         }
     }

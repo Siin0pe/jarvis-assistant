@@ -1,5 +1,5 @@
-//! The email address of a person in a call to a connection: a recipient, a
-//! guest. It comes from the user, typed or said aloud, from what Jarvis
+//! The e-mail address of a person in a call to a connection, or in a mail the
+//! mail plugin sends: a recipient, a guest. It comes from the user, typed or said aloud, from what Jarvis
 //! remembers of them, or from a tool (the mail to answer). What the model
 //! writes while it answers does not count: it filled in `test@example.com`
 //! (JAR-489). An earlier answer does: the user read the address there and
@@ -11,27 +11,46 @@ use serde_json::Value;
 use unicode_normalization::UnicodeNormalization as _;
 
 use super::named::names_whole;
+use crate::agent::prompt::is_attached_paths;
+use crate::mail_plugin;
 
-/// How « @ » is said, in French and in English.
-const SAID_AT: [&str; 3] = ["arobase", "arrobase", "at"];
+mod en;
+mod fr;
 
-/// How the other signs of an address are said.
-const SAID_SIGNS: [&str; 5] = ["point", "dot", "tiret", "dash", "underscore"];
+/// The arguments of the mail plugin's sending that name who gets the mail,
+/// each a list in one text.
+const RECIPIENTS: [&str; 2] = ["to", "cc"];
 
-/// Whether `call`, to a connection, holds an email address that `messages`
-/// give nowhere.
+/// Whether `call`, to a connection or sending a mail, holds an e-mail address
+/// that `messages` give nowhere.
 pub(super) fn made_up(call: &ToolCall, messages: &[ChatMessage]) -> bool {
-    call.plugin_id.as_str().starts_with(CONNECTION_OWNER_PREFIX) && {
-        let request = messages
+    let request = messages
+        .iter()
+        .rposition(|message| matches!(message, ChatMessage::User(_)))
+        .unwrap_or(0);
+    let earlier = &messages[..request];
+    let known = |address: &str| {
+        earlier.iter().any(|m| answered(m, address)) || messages.iter().any(|m| gives(m, address))
+    };
+    if mail_plugin::is_send(call) {
+        RECIPIENTS
             .iter()
-            .rposition(|message| matches!(message, ChatMessage::User(_)))
-            .unwrap_or(0);
-        let earlier = &messages[..request];
-        holds_unknown(&call.arguments, &|address| {
-            earlier.iter().any(|m| answered(m, address))
-                || messages.iter().any(|m| gives(m, address))
-        })
+            .filter_map(|&name| call.arguments.get(name)?.as_str())
+            .flat_map(listed)
+            .any(|address| !known(&address))
+    } else {
+        call.plugin_id.as_str().starts_with(CONNECTION_OWNER_PREFIX)
+            && holds_unknown(&call.arguments, &known)
     }
+}
+
+/// Every word of `text` that holds an « @ », lowercase: « Paul
+/// <paul@example.com>, lea@example.com » gives both addresses. A word that
+/// is no address is checked too, so none slips through.
+fn listed(text: &str) -> impl Iterator<Item = String> {
+    text.split(|c: char| c.is_whitespace() || ",;<>()\"".contains(c))
+        .filter(|word| word.contains('@'))
+        .map(str::to_lowercase)
 }
 
 /// Whether a text of `value`, at any depth, is an address that is not
@@ -66,10 +85,14 @@ fn answered(message: &ChatMessage, address: &str) -> bool {
 fn gives(message: &ChatMessage, address: &str) -> bool {
     match message {
         ChatMessage::User(parts) => parts.iter().any(|part| match part {
-            ToolContent::Text { text } => names_whole(text, address) || says(text, address),
+            ToolContent::Text { text } => {
+                !is_attached_paths(text) && (names_whole(text, address) || says(text, address))
+            }
             ToolContent::Image { .. } | ToolContent::ResourceLink { .. } => false,
         }),
-        ChatMessage::System(text) | ChatMessage::Tool { text, .. } => names_whole(text, address),
+        ChatMessage::System(text) | ChatMessage::Context(text) | ChatMessage::Tool { text, .. } => {
+            names_whole(text, address)
+        }
         ChatMessage::Assistant { .. } => false,
     }
 }
@@ -83,14 +106,24 @@ fn says(text: &str, address: &str) -> bool {
         text.split(|c: char| !c.is_alphanumeric())
             .filter(|word| !word.is_empty())
     };
-    if !words().any(|word| SAID_AT.contains(&word)) {
+    if !words().any(is_at_word) {
         return false;
     }
     let said: String = words()
-        .filter(|word| !SAID_AT.contains(word) && !SAID_SIGNS.contains(word))
+        .filter(|word| !is_at_word(word) && !is_sign_word(word))
         .flat_map(letters)
         .collect();
     said.contains(&letters(address).collect::<String>())
+}
+
+/// Whether `word` says « @ » in either language.
+fn is_at_word(word: &str) -> bool {
+    fr::SAID_AT.contains(&word) || en::SAID_AT.contains(&word)
+}
+
+/// Whether `word` says another sign of an address in either language.
+fn is_sign_word(word: &str) -> bool {
+    fr::SAID_SIGNS.contains(&word) || en::SAID_SIGNS.contains(&word)
 }
 
 /// The letters and digits of `text`, without their accents.

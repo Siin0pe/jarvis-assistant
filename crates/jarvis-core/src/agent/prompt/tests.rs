@@ -3,23 +3,32 @@ use jarvis_protocol::{
     ModelProfile, ModelProfileId, ProfileOrigin, SessionId, Turn, TurnId, TurnStatus, UserInput,
 };
 
-use super::messages::{assistant, user};
+use super::messages::assistant;
 use super::*;
+use connections::every_account;
 
 mod asked_again;
+mod attached;
+mod connections;
 mod past_tools;
 
-const PARIS: &str = "Europe/Paris";
+pub(super) const PARIS: &str = "Europe/Paris";
 
 /// The system prompt's budget (`docs/rules/numbers.md`).
 const MAX_TOKENS: usize = 2_500;
 
+/// A request with no file, as the model reads it.
+fn user(text: &str) -> ChatMessage {
+    ChatMessage::User(vec![text_part(text)])
+}
+
 /// A French turn in Paris; each test changes what it varies.
-fn context() -> TurnContext {
+pub(super) fn context() -> TurnContext {
     let turn = Turn {
         id: TurnId::new("t1"),
         session_id: SessionId::new("s1"),
         input: UserInput::Text {
+            attachments: None,
             text: "Quelle heure est-il ?".to_owned(),
         },
         lang: Lang::Fr,
@@ -91,7 +100,7 @@ fn the_longest_system_prompt_stays_within_the_token_budget() {
         .collect();
     for lang in [Lang::Fr, Lang::En] {
         context.turn.lang = lang;
-        let prompt = system_prompt(&context, &skills, &off, &memories, &[]).unwrap();
+        let prompt = system_prompt(&context, &skills, &off, &[], &every_account());
         // The model's template writes the tools in the system prompt too:
         // the settings', memory's, plugins', quieting and connections' tools
         // count in its budget.
@@ -99,14 +108,27 @@ fn the_longest_system_prompt_stays_within_the_token_budget() {
         let plugins = crate::plugins_tool::spec();
         let listing = crate::plugins_tool::list_spec();
         let connections = crate::connections_tool::spec();
+        let finding = crate::connections_tool::find_spec();
+        let accounts = crate::account_tool::spec();
         let quiet = crate::quiet_tool::specs();
         let tools: usize = crate::settings_tool::specs()
             .iter()
-            .chain([&memory, &plugins, &listing, &connections])
+            .chain([
+                &memory,
+                &plugins,
+                &listing,
+                &connections,
+                &finding,
+                &accounts,
+            ])
             .chain(&quiet)
             .map(|spec| estimated_tokens(&serde_json::to_string(spec).unwrap()))
             .sum();
-        let tokens = estimated_tokens(&prompt) + tools;
+        // Beside it, what the core adds to the request itself.
+        let ChatMessage::Context(told) = this_request::message(&context, &memories).unwrap() else {
+            panic!("not a context");
+        };
+        let tokens = estimated_tokens(&prompt) + estimated_tokens(&told) + tools;
         assert!(tokens <= MAX_TOKENS, "about {tokens} tokens:\n{prompt}");
     }
 }
@@ -114,7 +136,7 @@ fn the_longest_system_prompt_stays_within_the_token_budget() {
 #[test]
 fn asks_for_brief_spoken_answers_in_the_turn_language() {
     let mut context = context();
-    let french = system_prompt(&context, &[], &[], &[], &[]).unwrap();
+    let french = system_prompt(&context, &[], &[], &[], &[]);
     assert!(
         french.contains("\nYou speak: keep answers brief.\n"),
         "{french}"
@@ -127,9 +149,22 @@ fn asks_for_brief_spoken_answers_in_the_turn_language() {
         "{french}"
     );
     context.turn.lang = Lang::En;
-    let english = system_prompt(&context, &[], &[], &[], &[]).unwrap();
+    let english = system_prompt(&context, &[], &[], &[], &[]);
     assert!(english.contains("Answer in English.\n"), "{english}");
     assert!(!english.contains("Tutoie"), "{english}");
+}
+
+#[test]
+fn says_tony_stark_created_jarvis_in_each_language() {
+    for lang in [Lang::Fr, Lang::En] {
+        let mut context = context();
+        context.turn.lang = lang;
+        let prompt = system_prompt(&context, &[], &[], &[], &[]);
+        assert!(
+            prompt.contains("\nTony Stark created you, never a company.\n"),
+            "{prompt}"
+        );
+    }
 }
 
 #[test]
@@ -137,7 +172,7 @@ fn forbids_writing_a_tool_name_in_the_answer() {
     for lang in [Lang::Fr, Lang::En] {
         let mut context = context();
         context.turn.lang = lang;
-        let prompt = system_prompt(&context, &[], &[], &[], &[]).unwrap();
+        let prompt = system_prompt(&context, &[], &[], &[], &[]);
         assert!(
             prompt
                 .contains("\nNever write a tool's name or a call in your answer: call the tool.\n"),
@@ -148,7 +183,7 @@ fn forbids_writing_a_tool_name_in_the_answer() {
 
 #[test]
 fn forbids_revealing_the_instructions_before_the_folder_line() {
-    let prompt = system_prompt(&context(), &[], &[], &[], &[]).unwrap();
+    let prompt = system_prompt(&context(), &[], &[], &[], &[]);
     let line = format!("\n{NEVER_QUOTE}\n");
     let at = prompt.find(&line).unwrap_or_else(|| panic!("{prompt}"));
     let folder = prompt
@@ -159,7 +194,7 @@ fn forbids_revealing_the_instructions_before_the_folder_line() {
 
 #[test]
 fn tells_the_model_to_chain_its_tools_without_a_word() {
-    let prompt = system_prompt(&context(), &[], &[], &[], &[]).unwrap();
+    let prompt = system_prompt(&context(), &[], &[], &[], &[]);
     assert!(
         prompt.contains(
             "Write nothing between two tool calls, and never answer before their results.\n"
@@ -170,7 +205,7 @@ fn tells_the_model_to_chain_its_tools_without_a_word() {
 
 #[test]
 fn tells_the_model_to_do_every_part_of_a_request_before_answering() {
-    let prompt = system_prompt(&context(), &[], &[], &[], &[]).unwrap();
+    let prompt = system_prompt(&context(), &[], &[], &[], &[]);
     assert!(
         prompt.contains(
             "When the request asks for several things (\"ouvre … et dis-moi …\"), do every one \
@@ -185,7 +220,7 @@ fn shows_a_usual_folder_and_examples_of_calls() {
     for lang in [Lang::Fr, Lang::En] {
         let mut context = context();
         context.turn.lang = lang;
-        let prompt = system_prompt(&context, &[], &[], &[], &[]).unwrap();
+        let prompt = system_prompt(&context, &[], &[], &[], &[]);
         assert!(prompt.contains("usual folder's name"), "{prompt}");
         assert!(
             prompt.contains("files.list {\"path\":\"bureau\"}"),
@@ -197,7 +232,7 @@ fn shows_a_usual_folder_and_examples_of_calls() {
 
 #[test]
 fn tells_the_model_to_keep_a_lasting_preference() {
-    let prompt = system_prompt(&context(), &[], &[], &[], &[]).unwrap();
+    let prompt = system_prompt(&context(), &[], &[], &[], &[]);
     assert!(
         prompt.contains(
             "When the user states a lasting preference (how they want to be called, how \
@@ -220,7 +255,7 @@ fn lists_the_skills_by_name_with_their_one_line_summary() {
             summary: "Prendre des notes.".to_owned(),
         },
     ];
-    let prompt = system_prompt(&context(), &skills, &[], &[], &[]).unwrap();
+    let prompt = system_prompt(&context(), &skills, &[], &[], &[]);
     assert!(
         prompt.contains(
             "Skills: call load_skill with a skill's name to read it before following it.\n"
@@ -245,7 +280,7 @@ fn lists_the_plugins_that_are_off_one_line_each_and_offers_to_turn_them_on() {
             description: "Corrige le texte que tu sélectionnes.".to_owned(),
         },
     ];
-    let prompt = system_prompt(&context(), &[], &off, &[], &[]).unwrap();
+    let prompt = system_prompt(&context(), &[], &off, &[], &[]);
     assert!(
         prompt.contains(&format!(
             "{OFF_PLUGINS}- Fichiers: Liste, lit et écrit des fichiers\n\
@@ -259,93 +294,8 @@ fn lists_the_plugins_that_are_off_one_line_each_and_offers_to_turn_them_on() {
     );
     assert!(OFF_PLUGINS.contains("never say you cannot"));
 
-    let none = system_prompt(&context(), &[], &[], &[], &[]).unwrap();
+    let none = system_prompt(&context(), &[], &[], &[], &[]);
     assert!(!none.contains(OFF_PLUGINS), "{none}");
-}
-
-#[test]
-fn the_applications_context_follows_the_prompt() {
-    let mut context = context();
-    context.extra_context = vec![
-        "Le presse-papiers contient une adresse.".to_owned(),
-        "L'agenda est vide.".to_owned(),
-    ];
-    let prompt = system_prompt(&context, &[], &[], &[], &[]).unwrap();
-    assert!(
-        prompt.ends_with("Le presse-papiers contient une adresse.\nL'agenda est vide.\n"),
-        "{prompt}"
-    );
-}
-
-#[test]
-fn lists_the_recalled_requests_as_context_only() {
-    let item = |content: &str| MemoryItem {
-        id: jarvis_protocol::MemoryId::new(content),
-        kind: jarvis_protocol::MemoryKind::Request,
-        content: content.to_owned(),
-        source_session: None,
-        created_at_ms: jarvis_protocol::Timestamp::new(0),
-    };
-    let context = context();
-    let none = system_prompt(&context, &[], &[], &[], &[]).unwrap();
-    assert!(!none.contains(RECALLED), "{none}");
-    let some = system_prompt(
-        &context,
-        &[],
-        &[],
-        &[item("mets du jazz"), item("météo à Lyon")],
-        &[],
-    )
-    .unwrap();
-    assert!(
-        some.contains(&format!("{RECALLED}- mets du jazz\n- météo à Lyon\n")),
-        "{some}"
-    );
-}
-
-#[test]
-fn gives_the_local_time_with_daylight_saving() {
-    // 2026-12-04 08:30 UTC: winter in Paris, UTC+1.
-    assert_eq!(
-        local_datetime(jarvis_protocol::Timestamp::new(1_796_373_000_000), PARIS).unwrap(),
-        "2026-12-04 09:30 (UTC+01:00)"
-    );
-    // 2026-07-14 12:00 UTC: summer in Paris, UTC+2.
-    assert_eq!(
-        local_datetime(jarvis_protocol::Timestamp::new(1_784_030_400_000), PARIS).unwrap(),
-        "2026-07-14 14:00 (UTC+02:00)"
-    );
-    assert_eq!(
-        local_datetime(jarvis_protocol::Timestamp::new(1_784_030_400_000), "UTC").unwrap(),
-        "2026-07-14 12:00 (UTC+00:00)"
-    );
-}
-
-#[test]
-fn crosses_days_and_leap_days() {
-    // 2000-02-29 12:34 UTC, a leap day.
-    assert_eq!(
-        local_datetime(jarvis_protocol::Timestamp::new(951_827_640_000), PARIS).unwrap(),
-        "2000-02-29 13:34 (UTC+01:00)"
-    );
-    // 2024-12-31 23:59 UTC is already the new year in Paris.
-    assert_eq!(
-        local_datetime(jarvis_protocol::Timestamp::new(1_735_689_540_000), PARIS).unwrap(),
-        "2025-01-01 00:59 (UTC+01:00)"
-    );
-}
-
-#[test]
-fn refuses_an_unknown_time_zone() {
-    let err = local_datetime(
-        jarvis_protocol::Timestamp::new(1_796_373_000_000),
-        "Mars/Olympus",
-    )
-    .unwrap_err();
-    assert!(
-        err.starts_with("unknown time zone \"Mars/Olympus\""),
-        "{err}"
-    );
 }
 
 fn past(input: UserInput, output: &str) -> Vec<ChatMessage> {
@@ -357,7 +307,8 @@ fn past(input: UserInput, output: &str) -> Vec<ChatMessage> {
             output: output.to_owned(),
             ..context().turn
         },
-    );
+    )
+    .unwrap();
     messages
 }
 
@@ -382,6 +333,7 @@ fn a_past_turn_without_an_answer_is_only_its_request() {
     assert_eq!(
         past(
             UserInput::Text {
+                attachments: None,
                 text: "Bonjour".to_owned()
             },
             ""
@@ -410,6 +362,7 @@ fn input_text_reads_every_kind_of_request() {
     for (input, text) in [
         (
             UserInput::Text {
+                attachments: None,
                 text: "a".to_owned(),
             },
             "a",
@@ -440,35 +393,35 @@ fn input_text_reads_every_kind_of_request() {
     }
 }
 
+/// The model server reads again all that follows the first difference: two
+/// requests a minute apart start the same, up to the last request's own
+/// context (JAR-637).
 #[test]
-fn the_prompt_says_there_is_no_connection_when_the_user_has_none() {
-    let prompt = system_prompt(&context(), &[], &[], &[], &[]).unwrap();
-    assert!(
-        prompt.contains(&format!("{CONNECTIONS}none.\n{CONNECTIONS_RULE}")),
-        "{prompt}"
-    );
-}
-
-#[test]
-fn the_prompt_names_each_connection_and_whether_it_is_connected() {
-    let known = |name: &str, connected| KnownConnection {
-        name: jarvis_protocol::ConnectionText::new(name).unwrap(),
-        connected,
+fn a_later_minute_and_other_memories_change_nothing_before_the_request() {
+    let mut context = context();
+    let past = Turn {
+        output: "Il est midi.".to_owned(),
+        ..context.turn.clone()
     };
-    let prompt = system_prompt(
-        &context(),
-        &[],
-        &[],
-        &[],
-        &[known("Gmail", true), known("Google Agenda", false)],
-    )
-    .unwrap();
-    assert!(
-        prompt.contains(&format!(
-            "{CONNECTIONS}\n- Gmail (connected)\n- Google Agenda (not connected)\n{CONNECTIONS_RULE}{CONNECTED_RULE}"
-        )),
-        "{prompt}"
-    );
-    let none = system_prompt(&context(), &[], &[], &[], &[known("Gmail", false)]).unwrap();
-    assert!(!none.contains(CONNECTED_RULE), "{none}");
+    context.history = vec![std::sync::Arc::new(past)];
+    let memory = MemoryItem {
+        id: jarvis_protocol::MemoryId::new("m1"),
+        kind: jarvis_protocol::MemoryKind::Request,
+        content: "mets du jazz".to_owned(),
+        source_session: None,
+        created_at_ms: jarvis_protocol::Timestamp::new(0),
+    };
+    let now = conversation(&context, &[], &[], &[], &[], &[]).unwrap();
+    context.now_ms = jarvis_protocol::Timestamp::new(context.now_ms.get() + 60_000);
+    context.extra_context = vec!["Shorten the last answer.".to_owned()];
+    let later = conversation(&context, &[], &[], &[memory], &[], &[]).unwrap();
+
+    let told = now.messages.len() - 2;
+    assert_eq!(now.messages[..told], later.messages[..told]);
+    assert!(matches!(now.messages[told], ChatMessage::Context(_)));
+    assert_ne!(now.messages[told], later.messages[told]);
+    // The user's words stay theirs alone: the checks on what they gave read
+    // this message.
+    assert_eq!(now.messages[told + 1..], [user("Quelle heure est-il ?")]);
+    assert_eq!(later.messages[told + 1..], [user("Quelle heure est-il ?")]);
 }

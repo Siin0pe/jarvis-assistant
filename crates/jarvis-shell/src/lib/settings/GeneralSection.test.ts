@@ -1,9 +1,11 @@
 // @vitest-environment happy-dom
 // « Général » against a fake core: the light theme, the place of the bar of
 // functions and « Relancer l'accueil ».
+import { setLanguage } from "../language.svelte";
 import { flushSync } from "svelte";
 import { describe, expect, it, vi } from "vitest";
 import type { Send } from "../bridge/send";
+import { LANGUAGES } from "../i18n";
 import type { Command } from "../protocol/Command";
 import type { CommandOutcome } from "../protocol/CommandOutcome";
 import type { CoreStatus } from "../protocol/CoreStatus";
@@ -77,6 +79,34 @@ describe("GeneralSection", () => {
     expect(sent.at(-1)).toEqual({ type: "theme.select", theme: { pluginId: "jarvis.neon", appearance: "light" } });
     expect(theme.appearance).toBe("light");
     expect(switches(root)["Thème clair"]).toBe(true);
+  });
+
+  it("marks the theme switch pending with aria-disabled, and sends once while a change is on its way", async () => {
+    let answer: (outcome: CommandOutcome) => void = () => {};
+    const sent: Command[] = [];
+    const send = vi.fn((command: Command): Promise<CommandOutcome> => {
+      sent.push(command);
+      if (command.type === "status") return Promise.resolve(STATUS);
+      if (command.type === "theme.select") return new Promise((resolve) => (answer = resolve));
+      return Promise.resolve({ status: "rejected", error: { code: "unavailable", command: command.type } });
+    });
+    const theme = new ThemeChoice(send);
+    void theme.load();
+    const root = render(GeneralSection, { hud: initialState(), send, theme });
+    await settle();
+    const input = [...root.querySelectorAll<HTMLInputElement>("input[role=switch]")].find(
+      (one) => root.querySelector(`label[for="${one.id}"]`)?.textContent === "Thème clair",
+    );
+    if (input === undefined) throw new Error("no theme switch");
+    input.click();
+    flushSync();
+    expect(input.getAttribute("aria-disabled")).toBe("true");
+    expect(input.hasAttribute("disabled")).toBe(false);
+    input.click();
+    flushSync();
+    expect(sent.filter((command) => command.type === "theme.select")).toHaveLength(1);
+    answer({ status: "accepted" });
+    await settle();
   });
 
   it("keeps the theme when the core refuses it", async () => {
@@ -171,8 +201,9 @@ describe("GeneralSection", () => {
 
     expect(sent).toContainEqual({ type: "settings.update", settings: { ...read, functionBar: "right" } });
     expect(barList(root).value).toBe("right");
-    // Read again after the change, so the next one is sent at the new revision.
-    expect(sent.filter((c) => c.type === "settings.get")).toHaveLength(2);
+    // Both rows read the settings on mount, and the bar reads them again after
+    // the change, so the next one is sent at the new revision.
+    expect(sent.filter((c) => c.type === "settings.get")).toHaveLength(3);
   });
 
   it("leaves the bar where the core keeps it when the change is refused", async () => {
@@ -187,5 +218,29 @@ describe("GeneralSection", () => {
 
     expect(barList(root).value).toBe("top");
     expect(root.textContent).toContain(texts.functionBar.refused.conflict);
+  });
+});
+
+describe("the language of the bar's sides", () => {
+  it("follows a change while the section is open", async () => {
+    const { root } = mount({});
+    await settle();
+    setLanguage("en");
+    flushSync();
+    expect([...root.querySelectorAll("option")].map((option) => option.textContent)).toContain("Left");
+    setLanguage("fr");
+  });
+});
+
+describe("the language row", () => {
+  it("is shown in « Général » with the languages of the core's settings", async () => {
+    const read = settings({ revision: 7 });
+    const { root } = mount({ "settings.get": { status: "settings", settings: read } });
+    await settle();
+    const label = [...root.querySelectorAll("label")].find((one) => one.textContent === texts.language.title);
+    expect(label).toBeDefined();
+    const list = find<HTMLSelectElement>(root, `#${CSS.escape(label?.htmlFor ?? "")}`);
+    expect([...list.options].map((option) => option.value)).toEqual([...LANGUAGES]);
+    expect(list.value).toBe(read.language);
   });
 });

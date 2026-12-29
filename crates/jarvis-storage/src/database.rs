@@ -1,8 +1,8 @@
 //! The SQLite database `jarvis.db`: sessions, turns and long-term memory.
 //!
 //! The schema is versioned with `PRAGMA user_version` through
-//! `rusqlite_migration`. A migration, once released, is never edited: a
-//! change adds a new one at the end of the migration list.
+//! `rusqlite_migration`. A migration, once released, is never edited or
+//! reordered: a change adds a new one at the end of `MIGRATIONS`.
 //!
 //! Each turn is stored as the JSON of [`Turn`](jarvis_protocol::Turn), next to the columns used for
 //! sorting and listing, so the protocol type stays the single definition.
@@ -26,10 +26,15 @@ pub use self::error::{MigrationError, SqliteError};
 use crate::error::Result;
 use sql::Db;
 
-/// Schema migrations, oldest first.
-const MIGRATION_LIST: &[M<'static>] = &[
-    M::up(
-        "CREATE TABLE sessions (
+/// Schema migrations, oldest first. A released migration is never edited or
+/// reordered: a change appends a new entry at the end of this vector.
+///
+/// Built once in a `LazyLock` because `M::up_with_hook` is not `const`.
+static MIGRATIONS: LazyLock<Migrations<'static>> = LazyLock::new(|| {
+    Migrations::new(vec![
+        // 1: initial schema (sessions, turns, memory).
+        M::up(
+            "CREATE TABLE sessions (
         id            TEXT PRIMARY KEY NOT NULL,
         profile       TEXT NOT NULL,
         preview       TEXT NOT NULL,
@@ -54,22 +59,23 @@ const MIGRATION_LIST: &[M<'static>] = &[
         source_session TEXT REFERENCES sessions (id) ON DELETE SET NULL,
         created_at_ms  INTEGER NOT NULL
     ) STRICT;",
-    ),
-    // A session's delete clears the source of its memory items
-    // (`ON DELETE SET NULL`): found by this index, not by a scan.
-    M::up("CREATE INDEX memory_by_source ON memory_items (source_session);"),
-    // The memory listed newest first, an item found by its content
-    // (a request remembered again is not kept twice), and searched by
-    // words for the recall. The search index copies the content: an
-    // external-content FTS5 table would follow `memory_items`' rowid, which
-    // `VACUUM` may change on a table whose key is not an integer
-    // (sqlite.org/fts5.html §4.4.3, sqlite.org/lang_vacuum.html). A new
-    // item reaches it by a trigger; `forget` and `clear` delete from both
-    // tables themselves: `id` is not indexed in FTS5, so a delete trigger
-    // would scan the whole index once per row, and `memory.clear` would
-    // take quadratic time. Jarvis never changes an item's content.
-    M::up(
-        "CREATE INDEX memory_by_date ON memory_items (created_at_ms DESC, id);
+        ),
+        // 2: a session's delete clears the source of its memory items
+        // (`ON DELETE SET NULL`): found by this index, not by a scan.
+        M::up("CREATE INDEX memory_by_source ON memory_items (source_session);"),
+        // 3: the memory listed newest first, an item found by its content
+        // (a request remembered again is not kept twice), and searched by
+        // words for the recall. The search index copies the content: an
+        // external-content FTS5 table would follow `memory_items`' rowid, which
+        // `VACUUM` may change on a table whose key is not an integer
+        // (sqlite.org/fts5.html §4.4.3, sqlite.org/lang_vacuum.html). A new
+        // item reaches it by a trigger; `forget` and `clear` delete from both
+        // tables themselves: `id` is not indexed in FTS5, so a delete trigger
+        // would scan the whole index once per row, and `memory.clear` would
+        // take quadratic time. No trigger follows a change of content:
+        // `update_memory` rewrites the entry itself.
+        M::up(
+            "CREATE INDEX memory_by_date ON memory_items (created_at_ms DESC, id);
     CREATE INDEX memory_by_content ON memory_items (content);
 
     CREATE VIRTUAL TABLE memory_search USING fts5 (
@@ -82,14 +88,14 @@ const MIGRATION_LIST: &[M<'static>] = &[
     CREATE TRIGGER memory_search_insert AFTER INSERT ON memory_items BEGIN
         INSERT INTO memory_search (id, content) VALUES (new.id, new.content);
     END;",
-    ),
-    // A recorded turn is JSON, read back into `Turn`, which refuses
-    // an unknown field: each tool result's `isError` becomes its `outcome`.
-    // A refusal recorded before reads as a failure: the old shape did not
-    // say which it was.
-    M::up(
-        // `json()`: a subquery gives back text, which would be stored as one.
-        "UPDATE turns SET data = json_set(data, '$.toolResults', json((
+        ),
+        // 4: a recorded turn is JSON, read back into `Turn`, which refuses
+        // an unknown field: each tool result's `isError` becomes its `outcome`.
+        // A refusal recorded before reads as a failure: the old shape did not
+        // say which it was.
+        M::up(
+            // `json()`: a subquery gives back text, which would be stored as one.
+            "UPDATE turns SET data = json_set(data, '$.toolResults', json((
         SELECT json_group_array(json_set(
             json_remove(result.value, '$.isError'),
             '$.outcome',
@@ -98,21 +104,15 @@ const MIGRATION_LIST: &[M<'static>] = &[
         FROM json_each(turns.data, '$.toolResults') AS result
     )))
     WHERE json_array_length(data, '$.toolResults') > 0;",
-    ),
-];
-
-/// The migrations, built once: the last one adds the folded preview with a
-/// hook that fills the sessions already stored.
-static MIGRATIONS: LazyLock<Migrations<'static>> = LazyLock::new(|| {
-    let mut migrations = MIGRATION_LIST.to_vec();
-    // `history.list` searches the preview folded by Rust, since
-    // SQLite's `LIKE` folds ASCII alone. The column is written with the
-    // preview from then on; the hook fills the sessions stored before.
-    migrations.push(M::up_with_hook(
-        "ALTER TABLE sessions ADD COLUMN preview_folded TEXT NOT NULL DEFAULT '';",
-        fill_folded_previews,
-    ));
-    Migrations::new(migrations)
+        ),
+        // 5: `history.list` searches the preview folded by Rust, since
+        // SQLite's `LIKE` folds ASCII alone. The column is written with the
+        // preview from then on; the hook fills the sessions stored before.
+        M::up_with_hook(
+            "ALTER TABLE sessions ADD COLUMN preview_folded TEXT NOT NULL DEFAULT '';",
+            fill_folded_previews,
+        ),
+    ])
 });
 
 /// The folding migration's hook: the preview of every session stored before
@@ -242,6 +242,81 @@ mod tests {
             )
             .unwrap();
         assert_eq!(folded, "météo à lyon");
+    }
+
+    #[test]
+    fn a_frozen_v5_database_opens_without_replaying_earlier_migrations() {
+        use jarvis_protocol::HistoryQuery;
+
+        // Frozen schema of a database already at `user_version = 5` on a user's
+        // machine (migrations 1 through 5 applied, including `preview_folded`).
+        // Built from literal DDL rather than `MIGRATIONS.to_version(5)` so that
+        // inserting a new migration ahead of version 5 shifts the `ALTER TABLE
+        // sessions ADD COLUMN preview_folded` migration to version 6 and makes
+        // `Database::open` fail on the duplicate column.
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("jarvis.db");
+        {
+            let conn = Connection::open(&path).unwrap();
+            conn.execute_batch(
+                "CREATE TABLE sessions (
+                    id             TEXT PRIMARY KEY NOT NULL,
+                    profile        TEXT NOT NULL,
+                    preview        TEXT NOT NULL,
+                    created_at_ms  INTEGER NOT NULL,
+                    updated_at_ms  INTEGER NOT NULL,
+                    preview_folded TEXT NOT NULL DEFAULT ''
+                ) STRICT;
+                CREATE INDEX sessions_by_update ON sessions (updated_at_ms DESC);
+
+                CREATE TABLE turns (
+                    id            TEXT PRIMARY KEY NOT NULL,
+                    session_id    TEXT NOT NULL REFERENCES sessions (id) ON DELETE CASCADE,
+                    position      INTEGER NOT NULL,
+                    started_at_ms INTEGER NOT NULL,
+                    data          TEXT NOT NULL,
+                    UNIQUE (session_id, position)
+                ) STRICT;
+
+                CREATE TABLE memory_items (
+                    id             TEXT PRIMARY KEY NOT NULL,
+                    kind           TEXT NOT NULL,
+                    content        TEXT NOT NULL,
+                    source_session TEXT REFERENCES sessions (id) ON DELETE SET NULL,
+                    created_at_ms  INTEGER NOT NULL
+                ) STRICT;
+                CREATE INDEX memory_by_source ON memory_items (source_session);
+                CREATE INDEX memory_by_date ON memory_items (created_at_ms DESC, id);
+                CREATE INDEX memory_by_content ON memory_items (content);
+
+                CREATE VIRTUAL TABLE memory_search USING fts5 (
+                    id UNINDEXED,
+                    content,
+                    tokenize = 'unicode61 remove_diacritics 2'
+                );
+                CREATE TRIGGER memory_search_insert AFTER INSERT ON memory_items BEGIN
+                    INSERT INTO memory_search (id, content) VALUES (new.id, new.content);
+                END;
+
+                INSERT INTO sessions (
+                    id, profile, preview, preview_folded, created_at_ms, updated_at_ms
+                ) VALUES ('s1', 'local', 'MÉTÉO à Lyon', 'météo à lyon', 1, 2);
+
+                PRAGMA user_version = 5;",
+            )
+            .unwrap();
+        }
+
+        let db = Database::open(&path).unwrap();
+        let page = db
+            .list_sessions(&HistoryQuery {
+                query: Some("MÉTÉO"),
+                ..HistoryQuery::default()
+            })
+            .unwrap();
+        assert_eq!(page.sessions.len(), 1);
+        assert_eq!(page.sessions[0].id.as_str(), "s1");
+        assert_eq!(page.sessions[0].preview, "MÉTÉO à Lyon");
     }
 
     #[test]

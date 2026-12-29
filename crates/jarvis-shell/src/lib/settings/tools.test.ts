@@ -1,5 +1,7 @@
+// @vitest-environment happy-dom
 // A tool's permission in « Fonctions »: read from the rules and the tool's
 // default, and written as one rule on the whole tool (ADR-0084).
+import { setLanguage } from "../language.svelte";
 import { describe, expect, it } from "vitest";
 import type { PermissionRule } from "../protocol/PermissionRule";
 import type { PermissionSettings } from "../protocol/PermissionSettings";
@@ -17,6 +19,7 @@ const policy = (name: string, readOnly: boolean, confirm: ToolPolicy["confirm"] 
   alwaysAllowBy: null,
   untrustedOutput: false,
   liveData: false,
+  opens: [],
 });
 
 const settings = (rules: PermissionRule[] = []): PermissionSettings => ({
@@ -29,8 +32,6 @@ const settings = (rules: PermissionRule[] = []): PermissionSettings => ({
 
 const whole = (tool: string, effect: PermissionRule["effect"]): PermissionRule => ({
   tool,
-  argument: null,
-  pattern: null,
   effect,
 });
 
@@ -58,10 +59,13 @@ describe("risk", () => {
 });
 
 describe("toolTitle", () => {
-  it("prefers the French label, then the summary, then the name", () => {
+  it("reads the label in the HUD's language, then the summary, then the name", () => {
     expect(toolTitle({ ...READ, label: { en: "Read", fr: "Lire un fichier" } })).toBe("Lire un fichier");
     expect(toolTitle({ ...READ, summary: { en: "Read {/path}", fr: "Lire {/path}" } })).toBe("Lire {/path}");
     expect(toolTitle(READ)).toBe("files.read");
+    setLanguage("en");
+    expect(toolTitle({ ...READ, label: { en: "Read", fr: "Lire un fichier" } })).toBe("Read");
+    setLanguage("fr");
   });
 });
 
@@ -83,11 +87,6 @@ describe("level", () => {
     expect(level(settings([whole("files.read", "allow"), whole("files.read", "ask")]), READ)).toBe("ask");
   });
 
-  it("ignores a rule on a value", () => {
-    const value: PermissionRule = { tool: "files.read", argument: "/path", pattern: "/a", effect: "deny" };
-    expect(level(settings([value]), READ)).toBe("always");
-  });
-
   it("takes each of the three choices on a tool that sends a mail", () => {
     for (const wanted of ["always", "ask", "never"] as const) {
       expect(level(withLevel(settings(), SEND, wanted), SEND)).toBe(wanted);
@@ -97,17 +96,17 @@ describe("level", () => {
 });
 
 describe("withLevel", () => {
-  const value: PermissionRule = { tool: "files.delete", argument: "/path", pattern: "/a", effect: "allow" };
+  const other = whole("mail.send", "allow");
 
-  it("replaces the tool's whole rules by one, and keeps the rules on a value", () => {
-    const before = settings([value, whole("files.delete", "deny")]);
-    expect(withLevel(before, DELETE, "never").rules).toEqual([value, whole("files.delete", "deny")]);
+  it("replaces the tool's rules by one, and keeps the other tools' rules", () => {
+    const before = settings([other, whole("files.delete", "allow"), whole("files.delete", "deny")]);
+    expect(withLevel(before, DELETE, "never").rules).toEqual([other, whole("files.delete", "deny")]);
     expect(withLevel(before, READ, "ask").rules).toEqual([...before.rules, whole("files.read", "ask")]);
   });
 
   it("writes no rule for what the tool's default already does", () => {
-    const before = settings([value, whole("files.delete", "deny")]);
-    expect(withLevel(before, DELETE, "ask").rules).toEqual([value]);
+    const before = settings([other, whole("files.delete", "deny")]);
+    expect(withLevel(before, DELETE, "ask").rules).toEqual([other]);
     expect(withLevel(settings([whole("files.read", "ask")]), READ, "always").rules).toEqual([]);
   });
 

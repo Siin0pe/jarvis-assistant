@@ -28,10 +28,7 @@ fn the_spoken_step_names_files_and_folders_never_their_path() {
         "Supprimer me, qui contient les dossiers protégés .ssh, docs"
     );
     // A tool with no template is said by its label.
-    let label = ToolLabel {
-        en: "Delete a file".to_owned(),
-        fr: "Supprimer un fichier".to_owned(),
-    };
+    let label = ToolLabel::en_fr("Delete a file", "Supprimer un fichier");
     let labelled = ToolPolicy {
         summary: None,
         label: Some(label),

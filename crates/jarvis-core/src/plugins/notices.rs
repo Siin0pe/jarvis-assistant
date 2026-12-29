@@ -1,18 +1,20 @@
 //! The plugins' notices (`notifications/jarvis/notice`), shown in the HUD:
 //! only from a plugin with the `notify` right, a later one with the same tag
 //! replacing the earlier, `notice_clear` closing it, and said aloud only
-//! when the answers are (quiet hours are not built yet).
+//! when the answers are (quiet hours are not built yet). What a plugin has
+//! next (`notifications/jarvis/upcoming`) needs the same right.
 
 use std::collections::HashSet;
 use std::sync::Arc;
 
 use jarvis_protocol::{
-    Event, Lang, Notice, NoticeAction, NoticeId, PluginId, PluginNotice, PluginNoticeMessage,
+    Event, Notice, NoticeAction, NoticeId, PluginId, PluginNotice, PluginNoticeMessage,
 };
 use tokio::sync::mpsc;
 use uuid::Uuid;
 
 use crate::events::EventBus;
+use crate::upcoming::Upcoming;
 
 /// Whether the answers are said aloud (`voice.output`, EF-14), read at
 /// each spoken notice: the orchestrator's setting, given by the application.
@@ -31,24 +33,23 @@ pub(crate) struct NoticeRelay {
     /// The plugins with the `notify` right.
     allowed: HashSet<PluginId>,
     voice_output: VoiceOutput,
-    /// The language a notice is shown in: the answers' language (EF-03).
-    language: Lang,
+    upcoming: Upcoming,
 }
 
 impl NoticeRelay {
     /// A relay to `bus` for the plugins in `allowed`, showing each notice
-    /// in `language`.
+    /// in the bus's language.
     pub(crate) fn new(
         bus: EventBus,
         allowed: HashSet<PluginId>,
         voice_output: VoiceOutput,
-        language: Lang,
+        upcoming: Upcoming,
     ) -> Self {
         Self {
             bus,
             allowed,
             voice_output,
-            language,
+            upcoming,
         }
     }
 
@@ -63,20 +64,20 @@ impl NoticeRelay {
     /// dropped and logged, without its text: it may hold user content.
     pub(crate) fn apply(&self, plugin_id: PluginId, message: PluginNoticeMessage) {
         if !self.allowed.contains(&plugin_id) {
-            tracing::warn!(plugin_id = %plugin_id, "notice of a plugin without the notify right dropped");
+            tracing::warn!(plugin_id = %plugin_id, "notification of a plugin without the notify right dropped");
             return;
         }
         match message {
             PluginNoticeMessage::Show(notice) => self.show(plugin_id, notice),
             PluginNoticeMessage::Clear(clear) => self.bus.dismiss(tagged(&plugin_id, &clear.tag)),
+            PluginNoticeMessage::Upcoming(pushed) => self.upcoming.set(&plugin_id, pushed.next),
         }
     }
 
     fn show(&self, plugin_id: PluginId, notice: PluginNotice) {
         let too_long = notice
             .text
-            .both()
-            .iter()
+            .values()
             .any(|text| text.chars().count() > TEXT_CHARS);
         if too_long || notice.actions.len() > ACTIONS {
             tracing::warn!(plugin_id = %plugin_id, actions = notice.actions.len(), "plugin notice too long, dropped");
@@ -93,7 +94,7 @@ impl NoticeRelay {
             }
             None => NoticeId::new(Uuid::now_v7().to_string()),
         };
-        let lang = self.language;
+        let lang = self.bus.language();
         let notice = Notice {
             id,
             plugin_id: Some(plugin_id),

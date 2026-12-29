@@ -1,9 +1,11 @@
 //! From `rmcp`'s types to the protocol's, and back: the tools a server lists,
 //! the calls to them and their results.
 
-use jarvis_protocol::ToolOutcome;
+use std::collections::BTreeMap;
+
 use jarvis_protocol::{
-    MCP_META_TURN_ID, ToolCall, ToolCallId, ToolContent, ToolResult, ToolSpec, TurnId,
+    Awaits, Lang, Localized, MCP_META_ANSWER, MCP_META_AWAITS, MCP_META_LANG, MCP_META_NAMES,
+    MCP_META_TURN_ID, ToolCall, ToolCallId, ToolContent, ToolOutcome, ToolResult, ToolSpec, TurnId,
 };
 use rmcp::model::{
     CallToolRequestParams, CallToolResult, ContentBlock, MetaObject, RequestMetaObject, Tool,
@@ -22,13 +24,15 @@ pub(crate) fn tool_spec(tool: Tool) -> ToolSpec {
     }
 }
 
-/// The `tools/call` request of `call`, the turn's id in `_meta` (ENF-10).
+/// The `tools/call` request of `call`, with the turn's id (ENF-10) and
+/// language (ADR-0169) in `_meta`.
 ///
 /// # Errors
 ///
 /// The text of the error result when the arguments are not a JSON object.
 pub(crate) fn call_params(
     turn_id: &TurnId,
+    lang: Lang,
     call: &ToolCall,
 ) -> Result<CallToolRequestParams, String> {
     let arguments = match &call.arguments {
@@ -36,15 +40,38 @@ pub(crate) fn call_params(
         Value::Null => None,
         _other => return Err("the arguments must be a JSON object".to_owned()),
     };
-    let mut meta = serde_json::Map::new();
+    let mut params = CallToolRequestParams::new(call.tool.clone());
+    params.arguments = arguments;
+    params.meta = Some(turn_meta(turn_id, lang));
+    Ok(params)
+}
+
+/// The `tools/call` request for a translated action (ADR-0148), carrying the
+/// target server tool's name, its translated arguments, and the turn's id and
+/// language.
+pub(crate) fn translated_params(
+    turn_id: &TurnId,
+    lang: Lang,
+    tool: &'static str,
+    arguments: serde_json::Map<String, Value>,
+) -> CallToolRequestParams {
+    let mut params = CallToolRequestParams::new(tool);
+    params.arguments = Some(arguments);
+    params.meta = Some(turn_meta(turn_id, lang));
+    params
+}
+
+fn turn_meta(turn_id: &TurnId, lang: Lang) -> RequestMetaObject {
+    let mut meta = serde_json::Map::with_capacity(2);
     meta.insert(
         MCP_META_TURN_ID.to_owned(),
         Value::String(turn_id.as_str().to_owned()),
     );
-    let mut params = CallToolRequestParams::new(call.tool.clone());
-    params.arguments = arguments;
-    params.meta = Some(RequestMetaObject(MetaObject(meta)));
-    Ok(params)
+    meta.insert(
+        MCP_META_LANG.to_owned(),
+        Value::String(lang.code().to_owned()),
+    );
+    RequestMetaObject(MetaObject(meta))
 }
 
 /// The result the model reads. Content the protocol has no place for
@@ -83,17 +110,69 @@ pub(crate) fn tool_result(call_id: &ToolCallId, result: CallToolResult) -> ToolR
             text: structured.to_string(),
         });
     }
+    // A plugin never says « refused »: that is the core's word.
+    let outcome = if result.is_error.unwrap_or(false) {
+        ToolOutcome::Failed
+    } else {
+        ToolOutcome::Done
+    };
+    // A failed call waits for nothing, answers nothing and names nothing.
+    let mut meta = result.meta.filter(|_| outcome == ToolOutcome::Done);
+    let awaits = meta.as_mut().and_then(awaited);
+    let answer = meta.as_mut().and_then(answer);
+    let names = meta.as_mut().and_then(names);
     ToolResult {
         call_id: call_id.clone(),
         content,
-        // A plugin never says « refused »: that is the core's word.
-        outcome: if result.is_error.unwrap_or(false) {
-            ToolOutcome::Failed
-        } else {
-            ToolOutcome::Done
-        },
+        outcome,
         undo: None,
+        receipt: None,
+        awaits,
+        answer,
+        names,
     }
+}
+
+/// What the result's `_meta` says the plugin waits for, within its bounds;
+/// `None` for none, or one the protocol cannot read.
+fn awaited(meta: &mut MetaObject) -> Option<Awaits> {
+    let value = meta.0.remove(MCP_META_AWAITS)?;
+    let awaits = serde_json::from_value::<Awaits>(value)
+        .ok()
+        .and_then(Awaits::bounded);
+    if awaits.is_none() {
+        // Never the value: a plugin's words may hold the user's content.
+        tracing::warn!("a result's jarvis/awaits is not one Jarvis takes");
+    }
+    awaits
+}
+
+/// The answer to the user the result's `_meta` holds, `None` for none or one
+/// the protocol cannot read: the model then answers.
+fn answer(meta: &mut MetaObject) -> Option<Localized> {
+    let value = meta.0.remove(MCP_META_ANSWER)?;
+    let answer = serde_json::from_value(value).ok();
+    if answer.is_none() {
+        // Never the value: it holds the user's content.
+        tracing::warn!("a result's jarvis/answer is not one Jarvis takes");
+    }
+    answer
+}
+
+/// The names of the objects the result lists, from its `_meta`, cleaned and
+/// without those that are invisible.
+fn names(meta: &mut MetaObject) -> Option<BTreeMap<String, String>> {
+    let value = meta.0.remove(MCP_META_NAMES)?;
+    let Ok(raw) = serde_json::from_value::<BTreeMap<String, String>>(value) else {
+        // Never the value: a plugin's names may hold the user's content.
+        tracing::warn!("a result's jarvis/names is not one Jarvis takes");
+        return None;
+    };
+    let names: BTreeMap<String, String> = raw
+        .into_iter()
+        .filter_map(|(id, name)| crate::name::cleaned(&name).map(|name| (id, name)))
+        .collect();
+    (!names.is_empty()).then_some(names)
 }
 
 /// An error result with `text`, for the model.
@@ -103,6 +182,10 @@ pub(crate) fn error_result(call_id: &ToolCallId, text: impl Into<String>) -> Too
         content: vec![ToolContent::Text { text: text.into() }],
         outcome: ToolOutcome::Failed,
         undo: None,
+        receipt: None,
+        awaits: None,
+        answer: None,
+        names: None,
     }
 }
 
@@ -132,21 +215,37 @@ mod tests {
     }
 
     #[test]
-    fn a_call_carries_its_arguments_and_the_turn_id() {
-        let params = call_params(&TurnId::new("t-7"), &call(json!({ "text": "salut" }))).unwrap();
+    fn a_call_carries_its_arguments_the_turn_id_and_the_language() {
+        let params = call_params(
+            &TurnId::new("t-7"),
+            Lang::En,
+            &call(json!({ "text": "hello" })),
+        )
+        .unwrap();
         let wire = serde_json::to_value(&params).unwrap();
         assert_eq!(wire["name"], "echo.say");
-        assert_eq!(wire["arguments"], json!({ "text": "salut" }));
+        assert_eq!(wire["arguments"], json!({ "text": "hello" }));
         assert_eq!(wire["_meta"][MCP_META_TURN_ID], "t-7");
+        assert_eq!(wire["_meta"][MCP_META_LANG], "en");
+
+        let translated = translated_params(
+            &TurnId::new("t-8"),
+            Lang::Fr,
+            "update_doc",
+            serde_json::Map::new(),
+        );
+        let wire = serde_json::to_value(&translated).unwrap();
+        assert_eq!(wire["_meta"][MCP_META_TURN_ID], "t-8");
+        assert_eq!(wire["_meta"][MCP_META_LANG], "fr");
     }
 
     #[test]
     fn arguments_that_are_not_an_object_are_refused() {
         assert_eq!(
-            call_params(&TurnId::new("t"), &call(json!(["a"]))).unwrap_err(),
+            call_params(&TurnId::new("t"), Lang::Fr, &call(json!(["a"]))).unwrap_err(),
             "the arguments must be a JSON object"
         );
-        let none = call_params(&TurnId::new("t"), &call(Value::Null)).unwrap();
+        let none = call_params(&TurnId::new("t"), Lang::Fr, &call(Value::Null)).unwrap();
         assert!(none.arguments.is_none());
     }
 
@@ -180,6 +279,101 @@ mod tests {
         assert!(
             matches!(&converted.content[2], ToolContent::Text { text } if text.contains("audio"))
         );
+    }
+
+    #[test]
+    fn the_answer_written_for_the_user_is_read_from_a_successful_result() {
+        let read = |answer: Value, is_error: bool| {
+            let result: CallToolResult = serde_json::from_value(json!({
+                "content": [{ "type": "text", "text": "ok" }],
+                "isError": is_error,
+                "_meta": { "jarvis/answer": answer },
+            }))
+            .unwrap();
+            tool_result(&ToolCallId::new("c1"), result).answer
+        };
+        let written = json!({ "en": "Today.", "fr": "Aujourd'hui." });
+        let answer = read(written.clone(), false).expect("written");
+        assert_eq!(answer.get(Lang::En), "Today.");
+        assert_eq!(answer.get(Lang::Fr), "Aujourd'hui.");
+        assert_eq!(read(written, true), None);
+        let english_only = read(json!({ "en": "Today." }), false).expect("English only");
+        assert_eq!(english_only.get(Lang::Fr), "Today.");
+        for bad in [
+            json!("Today."),
+            json!({ "fr": "Aujourd'hui" }),
+            json!({ "en": "a", "fr": "b", "de": "c" }),
+        ] {
+            assert_eq!(read(bad, false), None);
+        }
+    }
+
+    #[test]
+    fn the_awaited_answer_of_a_successful_result_is_read_within_its_bounds() {
+        let read = |meta: Value, is_error: bool| {
+            let result: CallToolResult = serde_json::from_value(json!({
+                "content": [{ "type": "text", "text": "ok" }],
+                "isError": is_error,
+                "_meta": meta,
+            }))
+            .unwrap();
+            tool_result(&ToolCallId::new("c1"), result).awaits
+        };
+        let declared = json!({ "jarvis/awaits": {
+            "tool": "study.quiz_answer",
+            "arguments": { "quizId": "q1" },
+            "question": "Qui a écrit ?",
+        }});
+        let awaits = read(declared.clone(), false).expect("declared");
+        assert_eq!(awaits.tool, "study.quiz_answer");
+        assert_eq!(awaits.arguments, json!({ "quizId": "q1" }));
+        assert_eq!(awaits.question.as_deref(), Some("Qui a écrit ?"));
+        assert_eq!(read(declared, true), None);
+        for bad in [
+            json!({}),
+            json!({ "jarvis/awaits": "study.quiz_answer" }),
+            json!({ "jarvis/awaits": { "tool": "t", "arguments": {}, "plugin": "other" } }),
+            json!({ "jarvis/awaits": { "tool": "t", "arguments": { "a": "x".repeat(1_000) } } }),
+        ] {
+            assert_eq!(read(bad.clone(), false), None, "{bad}");
+        }
+    }
+
+    #[test]
+    fn the_names_in_a_successful_result_are_read_cleaned_and_invisible_ones_ignored() {
+        let read = |names: Value, is_error: bool| {
+            let result: CallToolResult = serde_json::from_value(json!({
+                "content": [{ "type": "text", "text": "ok" }],
+                "isError": is_error,
+                "_meta": { "jarvis/names": names },
+            }))
+            .unwrap();
+            tool_result(&ToolCallId::new("c1"), result).names
+        };
+        let names = read(
+            json!({
+                "r1": "Frais\u{202e}2026",
+                "r2": "\u{200b}",
+                "r3": "  Rendez-vous  ",
+            }),
+            false,
+        );
+        assert_eq!(
+            names,
+            Some(BTreeMap::from([
+                ("r1".to_owned(), "Frais 2026".to_owned()),
+                ("r3".to_owned(), "Rendez-vous".to_owned()),
+            ]))
+        );
+        assert!(read(json!({ "r2": "\u{200b}" }), false).is_none());
+        assert!(read(json!({ "r1": "Rendez-vous" }), true).is_none());
+        for bad in [
+            json!(["r1", "Rendez-vous"]),
+            json!("Rendez-vous"),
+            json!({ "r1": 42 }),
+        ] {
+            assert!(read(bad, false).is_none());
+        }
     }
 
     #[test]

@@ -34,7 +34,7 @@
   import type { MachineState } from "../protocol/MachineState";
   import type { ModelInstall } from "../protocol/ModelInstall";
   import type { ModelItem } from "../protocol/ModelItem";
-  import type { NvidiaCard } from "../protocol/NvidiaCard";
+  import type { GraphicsCard } from "../protocol/GraphicsCard";
   import type { Processor } from "../protocol/Processor";
   import type { ModelProfile } from "../protocol/ModelProfile";
   import type { OnboardingState } from "../protocol/OnboardingState";
@@ -75,12 +75,13 @@
   /**
    * The machine the demo core reports, by `&machine=`: a healthy
    * RTX 5080 beside a Ryzen 9 by default, or one of the three cases the
-   * machine step explains. The laptop without an NVIDIA card gives no core
+   * machine step explains. The laptop without a graphics card gives no core
    * count, as a system that does not report it.
    */
   function machineFrom(asked: string | null): MachineState {
-    const card = (name: string, vramTotalMib: number, driverVersion: string): NvidiaCard => ({
+    const card = (name: string, vramTotalMib: number, driverVersion: string): GraphicsCard => ({
       name,
+      backend: "cuda",
       vramTotalMib,
       vramFreeMib: vramTotalMib - 1_024,
       driverVersion,
@@ -96,7 +97,6 @@
           driverTooOld: false,
           proposedProfile: "4gb",
           belowSmallestTier: false,
-          broughtModelMaxMib: null,
           recommendedRecognition: "medium",
         };
       case "small":
@@ -108,7 +108,6 @@
           driverTooOld: false,
           proposedProfile: "4gb",
           belowSmallestTier: true,
-          broughtModelMaxMib: 2_559,
           recommendedRecognition: "medium",
         };
       case "old":
@@ -120,7 +119,6 @@
           driverTooOld: true,
           proposedProfile: "16gb-qwen4",
           belowSmallestTier: false,
-          broughtModelMaxMib: 15_279,
           recommendedRecognition: "medium",
         };
       default:
@@ -132,7 +130,6 @@
           driverTooOld: false,
           proposedProfile: "16gb-qwen4",
           belowSmallestTier: false,
-          broughtModelMaxMib: 15_279,
           recommendedRecognition: "medium",
         };
     }
@@ -181,12 +178,12 @@
   const machine = machineFrom(query.get("machine") ?? (query.get("card") === "4" ? "small" : null));
   const cardGib = Number.parseInt(machine.proposedProfile ?? "4", 10);
   const catalogue: CatalogueModel[] = [
-    { profile: "4gb", name: "Qwen3.5-4B", downloadBytes: 3_413_361_504, vramMib: 4_301, cardGib: 4, strength: "toolUse", fits: cardGib >= 4, fitsDisk: true },
-    { profile: "8gb", name: "Qwen3.5-9B", downloadBytes: 6_598_688_544, vramMib: 6_861, cardGib: 8, strength: "balanced", fits: cardGib >= 8, fitsDisk: true },
-    { profile: "12gb", name: "Qwen3.5-9B", downloadBytes: 10_445_668_128, vramMib: 10_035, cardGib: 12, strength: "precision", fits: cardGib >= 12, fitsDisk: true },
-    { profile: "16gb-qwen4", name: "Qwen4-35B-A3B", downloadBytes: 37_912_595_968, vramMib: 15_360, cardGib: 16, strength: "fastLarge", fits: cardGib >= 16, fitsDisk: true },
-    { profile: "16gb", name: "Qwen3.8-27B", downloadBytes: 14_074_000_992, vramMib: 14_848, cardGib: 16, strength: "largeDense", fits: cardGib >= 16, fitsDisk: true },
-    { profile: "32gb", name: "Qwen4-35B-A3B", downloadBytes: 33_512_032_704, vramMib: 21_709, cardGib: 32, strength: "mostCapable", fits: false, fitsDisk: true },
+    { profile: "4gb", name: "Qwen3.5-4B", downloadBytes: 3_413_361_504, vramMib: 4_301, contextBytesPerToken: 17_408, cardGib: 4, strength: "toolUse", fits: cardGib >= 4, fitsDisk: true },
+    { profile: "8gb", name: "Qwen3.5-9B", downloadBytes: 6_598_688_544, vramMib: 6_861, contextBytesPerToken: 17_408, cardGib: 8, strength: "balanced", fits: cardGib >= 8, fitsDisk: true },
+    { profile: "12gb", name: "Qwen3.5-9B", downloadBytes: 10_445_668_128, vramMib: 10_035, contextBytesPerToken: 17_408, cardGib: 12, strength: "precision", fits: cardGib >= 12, fitsDisk: true },
+    { profile: "16gb-qwen4", name: "Qwen4-35B-A3B", downloadBytes: 37_912_595_968, vramMib: 15_360, contextBytesPerToken: 10_880, cardGib: 16, strength: "fastLarge", fits: cardGib >= 16, fitsDisk: true },
+    { profile: "16gb", name: "Qwen3.8-27B", downloadBytes: 14_074_000_992, vramMib: 14_848, contextBytesPerToken: 34_816, cardGib: 16, strength: "largeDense", fits: cardGib >= 16, fitsDisk: true },
+    { profile: "32gb", name: "Qwen4-35B-A3B", downloadBytes: 33_512_032_704, vramMib: 21_709, contextBytesPerToken: 10_880, cardGib: 32, strength: "mostCapable", fits: false, fitsDisk: true },
   ];
 
   const broughtPath = "/home/user/Models/my-model.gguf";
@@ -252,6 +249,7 @@
     autoPauseMs: 60_000,
     followUpMs: 20_000,
     wakeWord: true,
+    pushToTalk: false,
     inputDevice: null,
     voices: {},
     voiceOutput: true,
@@ -265,7 +263,10 @@
     reducedMotion: false,
     showTelemetry: true,
     functionBar: "left",
+    display: { mode: "fullscreen", screen: null, resolution: null, windowSize: null, hideUpcoming: false, minimalView: false },
     screenReading: "fast",
+    contextSize: "automatic",
+    graphics: "automatic",
     shortcuts: {
       wake: "Control+Space",
       pause: "Control+Shift+KeyP",
@@ -319,7 +320,12 @@
         if (bad) {
           return { status: "rejected", error: { code: "not_a_gguf", path: command.path } };
         }
-        return { status: "profiles", profiles: [...catalogueProfiles(), customProfile], active };
+        return {
+          status: "profile_added",
+          profiles: [...catalogueProfiles(), customProfile],
+          active,
+          exceedsCard: false,
+        };
       case "onboarding.go": {
         const from = STEPS.indexOf(journey.step);
         const to = STEPS.indexOf(command.step);

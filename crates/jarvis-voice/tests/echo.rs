@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 
 use jarvis_protocol::Lang::{self, En, Fr};
 use jarvis_protocol::TurnId;
-use jarvis_voice::{EchoError, EchoFilter, EchoSettings, Heard, SHORT_PHRASE_WORDS};
+use jarvis_voice::{EchoFilter, EchoSettings, Heard, SHORT_PHRASE_WORDS};
 
 /// Jarvis's sentence, then transcripts of its echo.
 const ECHOES: &[(Lang, &str, &[&str])] = &[
@@ -71,10 +71,22 @@ const ECHOES: &[(Lang, &str, &[&str])] = &[
             "je continue",
         ],
     ),
+    // A confirmation card's question (ADR-0157).
+    (
+        Fr,
+        "Je vais supprimer notes.txt, je le fais ?",
+        &["je vais supprimer notes txt", "je le fais", "le fais"],
+    ),
 ];
 
 /// Jarvis's sentence, then what a user says over it.
 const INTERRUPTIONS: &[(Lang, &str, &[&str])] = &[
+    // What accepts a card is never taken for its question.
+    (
+        Fr,
+        "Je vais supprimer notes.txt, je le fais ?",
+        &["d'accord", "ok d'accord", "supprime le", "vas y"],
+    ),
     (
         Fr,
         "Il est dix heures douze et il fait beau à Paris.",
@@ -116,20 +128,13 @@ const INTERRUPTIONS: &[(Lang, &str, &[&str])] = &[
     ),
 ];
 
-fn filter(settings: EchoSettings) -> EchoFilter {
-    match EchoFilter::new(settings) {
-        Ok(filter) => filter,
-        Err(error) => panic!("settings refused: {error}"),
-    }
-}
-
 fn turn(id: &str) -> TurnId {
     TurnId::new(id)
 }
 
 /// A filter that is hearing Jarvis say `sentence`, in `lang`, at `now`.
 fn speaking(settings: EchoSettings, lang: Lang, sentence: &str, now: Instant) -> EchoFilter {
-    let mut filter = filter(settings);
+    let mut filter = EchoFilter::new(settings);
     filter.said(&turn("a"), sentence, lang, now);
     filter
 }
@@ -241,7 +246,7 @@ fn yes_or_no_alone_counts_only_once_jarvis_has_finished() {
         assert_eq!(asked.judge(text, Fr, after), Heard::User, "{text:?}");
     }
     // Nothing said yet: the user's.
-    let quiet = filter(EchoSettings::default());
+    let quiet = EchoFilter::new(EchoSettings::default());
     assert_eq!(quiet.judge("oui", Fr, now), Heard::User);
 }
 
@@ -379,20 +384,6 @@ fn a_transcript_without_words_is_nothing() {
     let filter = speaking(EchoSettings::default(), Fr, "Bonjour.", now);
     assert_eq!(filter.judge(" … ", Fr, now), Heard::Nothing);
     assert_eq!(filter.judge("", Fr, now), Heard::Nothing);
-}
-
-#[test]
-fn a_share_out_of_range_is_refused() {
-    for echo_share in [0.0, -0.5, 1.01, f32::NAN] {
-        let settings = EchoSettings {
-            echo_share,
-            ..EchoSettings::default()
-        };
-        assert_eq!(
-            EchoFilter::new(settings).err(),
-            Some(EchoError::ShareOutOfRange)
-        );
-    }
 }
 
 #[test]

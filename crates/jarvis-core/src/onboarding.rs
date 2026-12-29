@@ -108,8 +108,8 @@ impl Onboarding {
     /// Reads the card, the processor and the memory once, at start, logs
     /// what it read, and publishes the journey's state with what the
     /// machine step shows and the tier the catalogue proposes.
-    /// A machine without NVML, or with no NVIDIA card, answers no
-    /// card; a value the system did not give stays unknown.
+    /// A machine without a dedicated card answers none; a value the system
+    /// did not give stays unknown.
     pub async fn detect_machine(&self, gpu: &dyn GpuProbe, cpu: &dyn CpuProbe) {
         let (card, hardware) = tokio::join!(gpu.card(), cpu.hardware());
         let machine = policy::machine(card, hardware, &self.tiers);
@@ -117,6 +117,7 @@ impl Onboarding {
         let processor = machine.processor.as_ref();
         tracing::info!(
             card = card.and_then(|card| card.name.as_deref()),
+            backend = ?card.map(|card| card.backend),
             vram_total_mib = card
                 .and_then(|card| card.vram_total_mib)
                 .map(jarvis_protocol::Mib::get),
@@ -152,13 +153,19 @@ impl Onboarding {
     }
 
     /// Applies what the machine read decides beyond the journey's state:
-    /// the largest model file the user may bring (`profiles`), and on a
-    /// first launch the recognition model recommended for the processor,
-    /// put in the settings through `orchestrator` so it downloads with the
-    /// journey's other models (ADR-0114).
+    /// the card's video memory (`profiles`, for context sizing and the
+    /// brought-model warning), and on a first launch the recognition model
+    /// recommended for the processor, put in the settings through
+    /// `orchestrator` so it downloads with the journey's other models
+    /// (ADR-0114).
     pub async fn apply_machine(&self, profiles: &ProfileManager, orchestrator: &Orchestrator) {
         let machine = self.journey.lock().machine.clone();
-        profiles.limit_brought_model(machine.and_then(|machine| machine.brought_model_max_mib));
+        profiles.card_memory(
+            machine
+                .as_ref()
+                .and_then(|machine| machine.card.as_ref())
+                .and_then(|card| card.vram_total_mib),
+        );
         if let Some(model) = self.first_launch_recognition()
             && let CommandOutcome::Rejected { error } =
                 orchestrator.preselect_recognition(model).await

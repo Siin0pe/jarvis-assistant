@@ -6,15 +6,14 @@ import type { CatalogueModel } from "../protocol/CatalogueModel";
 import type { CommandError } from "../protocol/CommandError";
 import type { ModelProfile } from "../protocol/ModelProfile";
 import type { OnboardingState } from "../protocol/OnboardingState";
+import { fileName } from "../file-name";
 import { texts } from "../texts";
 import {
   addRefusal,
-  bringHint,
   cardMemory,
   catalogueRow,
   customProfiles,
   customRow,
-  fileName,
   initialModelChoice,
   modelRows,
   otherRows,
@@ -22,12 +21,16 @@ import {
   recommendedRow,
 } from "./model-step";
 
+/** Each profile's video memory per token of context, as the catalogue gives it. */
+const PER_TOKEN: Record<string, number> = { "4gb": 17_408, "8gb": 17_408, "12gb": 17_408, "16gb": 34_816, "32gb": 10_880 };
+
 function model(profile: string, name: string, cardGib: number, fits = true): CatalogueModel {
   return {
     profile,
     name,
     downloadBytes: 1_000_000_000,
     vramMib: cardGib * 1024,
+    contextBytesPerToken: PER_TOKEN[profile] ?? 0,
     cardGib,
     strength: "balanced",
     fits,
@@ -51,6 +54,7 @@ function journey(over: Partial<OnboardingState> = {}): OnboardingState {
     machine: {
       card: {
         name: "NVIDIA GeForce RTX 5080",
+        backend: "cuda",
         vramTotalMib: 16_303,
         vramFreeMib: 14_100,
         driverVersion: "580.65.06",
@@ -61,7 +65,6 @@ function journey(over: Partial<OnboardingState> = {}): OnboardingState {
       driverTooOld: false,
       proposedProfile: "16gb",
       belowSmallestTier: false,
-      broughtModelMaxMib: 15_279,
       recommendedRecognition: "medium",
     },
     models: MODELS,
@@ -215,27 +218,11 @@ describe("the model step's list", () => {
     expect(addRefusal({ code: "split_gguf", path: "/home/me/m-00001-of-00002.gguf" })).toBe(
       texts.journey.modelStep.splitGguf("m-00001-of-00002.gguf"),
     );
-    expect(
-      addRefusal({ code: "model_too_large", path: "C:\\Modeles\\gros.gguf", sizeMib: 20_480, maxMib: 15_279 }),
-    ).toBe("gros.gguf fait 20 Go : ta carte en prend 14,9 Go au plus.");
-    // A file a MiB past the limit never reads as small as it.
-    expect(
-      addRefusal({ code: "model_too_large", path: "/m.gguf", sizeMib: 15_280, maxMib: 15_279 }),
-    ).toBe("m.gguf fait 15 Go : ta carte en prend 14,9 Go au plus.");
     expect(addRefusal({ code: "invalid_argument", reason: "no" })).toBe(
       texts.journey.modelStep.unreadable,
     );
     expect(addRefusal({ code: "unavailable", command: "profile.add" })).toBe(
       texts.journey.modelStep.refused,
-    );
-  });
-
-  it("says under the button what file it takes, with the card's largest once read", () => {
-    expect(bringHint(journey())).toBe(
-      "Un modèle de conversation, en un seul fichier .gguf de 14,9 Go au plus.",
-    );
-    expect(bringHint(journey({ machine: null }))).toBe(
-      "Un modèle de conversation, en un seul fichier .gguf.",
     );
   });
 });

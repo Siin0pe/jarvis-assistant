@@ -1,5 +1,6 @@
 //! The catalogue (ADR-0104): the MCP servers online Jarvis knows, offered
-//! in this order: Google Agenda, then Gmail.
+//! in this order: Google Agenda, Gmail, Google Drive, Google Sheets, Google
+//! Docs, then Google Slides.
 //!
 //! Each address is Google's whole endpoint (`/mcp/v1`), whose sending tools
 //! ask an approval: Jarvis's own card gives it (ADR-0122). A connection
@@ -18,14 +19,14 @@ struct Known {
     publisher: &'static str,
     url: &'static str,
     /// Its address before (ADR-0104), which a recorded connection may have.
-    before: &'static str,
+    before: Option<&'static str>,
     reads: &'static [ConnectionReading],
     changes: &'static [ConnectionChange],
     sign_in: CatalogueSignIn,
 }
 
 /// The servers, in the order they are offered.
-const KNOWN: [Known; 2] = [
+const KNOWN: [Known; 6] = [
     // https://developers.google.com/workspace/guides/mcp-server-tools:
     // get_event, list_calendars, list_events, search_events, suggest_time;
     // create_event, update_event, respond_to_event.
@@ -34,7 +35,7 @@ const KNOWN: [Known; 2] = [
         name: "Google Agenda",
         publisher: "Google",
         url: "https://calendarmcp.googleapis.com/mcp/v1",
-        before: "https://calendarmcp.googleapis.com/mcp/v1self",
+        before: Some("https://calendarmcp.googleapis.com/mcp/v1self"),
         reads: &[
             ConnectionReading::Events,
             ConnectionReading::Calendars,
@@ -56,7 +57,7 @@ const KNOWN: [Known; 2] = [
         name: "Gmail",
         publisher: "Google",
         url: "https://gmailmcp.googleapis.com/mcp/v1",
-        before: "https://gmailmcp.googleapis.com/mcp/v1self",
+        before: Some("https://gmailmcp.googleapis.com/mcp/v1self"),
         reads: &[
             ConnectionReading::Mail,
             ConnectionReading::Drafts,
@@ -73,6 +74,71 @@ const KNOWN: [Known; 2] = [
         ],
         sign_in: CatalogueSignIn::ClientOfJarvis,
     },
+    // The same page (ADR-0145): search_files, list_recent_files,
+    // get_file_metadata, read_file_content; create_file, copy_file,
+    // update_file, share_file, trash_file.
+    Known {
+        id: CatalogueId::GoogleDrive,
+        name: "Google Drive",
+        publisher: "Google",
+        url: "https://drivemcp.googleapis.com/mcp/v1",
+        before: None,
+        reads: &[ConnectionReading::Files],
+        changes: &[
+            ConnectionChange::CreateFiles,
+            ConnectionChange::UpdateFiles,
+            ConnectionChange::ShareFiles,
+            ConnectionChange::TrashFiles,
+        ],
+        sign_in: CatalogueSignIn::ClientOfJarvis,
+    },
+    // The same page (ADR-0146): get_spreadsheet, get_values;
+    // append_values, update_values, update_formulas, batch_clear_values.
+    Known {
+        id: CatalogueId::GoogleSheets,
+        name: "Google Sheets",
+        publisher: "Google",
+        url: "https://sheetsmcp.googleapis.com/mcp/v1",
+        before: None,
+        reads: &[ConnectionReading::Spreadsheets],
+        changes: &[
+            ConnectionChange::AppendRows,
+            ConnectionChange::WriteCells,
+            ConnectionChange::WriteFormulas,
+            ConnectionChange::ClearCells,
+        ],
+        sign_in: CatalogueSignIn::ClientOfJarvis,
+    },
+    // The same page (ADR-0148): read_doc; append_to_doc, replace_in_doc
+    // (translated to update_doc right before sending).
+    Known {
+        id: CatalogueId::GoogleDocs,
+        name: "Google Docs",
+        publisher: "Google",
+        url: "https://docsmcp.googleapis.com/mcp/v1",
+        before: None,
+        reads: &[ConnectionReading::Documents],
+        changes: &[
+            ConnectionChange::AppendToDocuments,
+            ConnectionChange::ReplaceInDocuments,
+        ],
+        sign_in: CatalogueSignIn::ClientOfJarvis,
+    },
+    // The same page (ADR-0148): read_presentation, read_slide_page;
+    // replace_in_slides, add_slide (translated to update_presentation).
+    Known {
+        id: CatalogueId::GoogleSlides,
+        name: "Google Slides",
+        publisher: "Google",
+        url: "https://slidesmcp.googleapis.com/mcp/v1",
+        before: None,
+        reads: &[ConnectionReading::Presentations],
+        changes: &[
+            ConnectionChange::ReplaceInPresentations,
+            ConnectionChange::AddSlides,
+        ],
+        sign_in: CatalogueSignIn::ClientOfJarvis,
+    },
 ];
 
 /// The catalogue, in the order it is offered (`connection.catalogue`).
@@ -80,12 +146,20 @@ pub(crate) fn entries() -> Vec<CatalogueEntry> {
     KNOWN.iter().filter_map(entry).collect()
 }
 
+/// The catalogue's server at `url`, if it is one.
+pub(super) fn server(url: &ConnectionUrl) -> Option<CatalogueId> {
+    KNOWN
+        .iter()
+        .find(|known| known.url == url.as_str())
+        .map(|known| known.id)
+}
+
 /// `connection` at its server's address of today: the account, its id and
 /// its sign-in stay the same.
 pub(super) fn moved(mut connection: Connection) -> Connection {
     let now = KNOWN
         .iter()
-        .find(|known| known.before == connection.url.as_str())
+        .find(|known| known.before == Some(connection.url.as_str()))
         .and_then(entry);
     if let Some(now) = now {
         connection.url = now.url;
@@ -120,6 +194,8 @@ fn entry(known: &Known) -> Option<CatalogueEntry> {
 
 #[cfg(test)]
 mod tests {
+    use jarvis_protocol::Lang;
+
     use super::*;
 
     #[test]
@@ -138,9 +214,32 @@ mod tests {
     }
 
     #[test]
+    fn a_server_is_the_catalogues_by_its_whole_address() {
+        let at = |url: &str| server(&ConnectionUrl::parse(url).expect("an address"));
+        for entry in entries() {
+            assert_eq!(server(&entry.url), Some(entry.id));
+        }
+        assert_eq!(at("https://mcp.example.com/mcp/v1"), None);
+        assert_eq!(
+            at("https://gmailmcp.googleapis.com.example.com/mcp/v1"),
+            None
+        );
+    }
+
+    #[test]
     fn every_known_server_is_offered_agenda_first() {
         let ids: Vec<CatalogueId> = entries().iter().map(|entry| entry.id).collect();
-        assert_eq!(ids, [CatalogueId::GoogleCalendar, CatalogueId::Gmail]);
+        assert_eq!(
+            ids,
+            [
+                CatalogueId::GoogleCalendar,
+                CatalogueId::Gmail,
+                CatalogueId::GoogleDrive,
+                CatalogueId::GoogleSheets,
+                CatalogueId::GoogleDocs,
+                CatalogueId::GoogleSlides,
+            ]
+        );
     }
 
     #[test]
@@ -149,6 +248,16 @@ mod tests {
             assert_eq!(entry.publisher.as_str(), "Google");
             assert!(entry.url.as_str().ends_with("/mcp/v1"), "{}", entry.url);
             assert_eq!(entry.sign_in, CatalogueSignIn::ClientOfJarvis);
+        }
+    }
+
+    #[test]
+    fn a_receipt_names_an_account_as_its_entry_does() {
+        for entry in entries() {
+            assert_eq!(
+                crate::account_tool::account_name(entry.id, Lang::Fr),
+                entry.name.as_str()
+            );
         }
     }
 

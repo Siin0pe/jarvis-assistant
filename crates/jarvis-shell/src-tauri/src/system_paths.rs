@@ -252,8 +252,8 @@ mod tests {
         }
     }
 
-    /// A tool that writes the file at `/path` with no card.
-    fn write_policy() -> ToolPolicy {
+    /// `files.write`, which runs with no card.
+    fn files_write() -> ToolPolicy {
         ToolPolicy {
             name: "files.write".to_owned(),
             confirm: None,
@@ -266,7 +266,10 @@ mod tests {
             content_by: None,
             untrusted_output: false,
             live_data: false,
+            opens: Vec::new(),
             slow: None,
+            receipt: None,
+            suggestion: None,
             label: None,
         }
     }
@@ -282,14 +285,13 @@ mod tests {
         let ssh = dir.join(".ssh");
         let bus = EventBus::new();
         let mut events = bus.subscribe();
-        let models = dir.join("models");
         let gate = PermissionGate::new(
             bus,
             std::sync::Arc::new(SystemPaths),
             std::sync::Arc::new(NoStore),
             jarvis_core::OwnFolders {
                 data: dir.join("data").to_str().unwrap(),
-                models: models.to_str().unwrap(),
+                models: dir.join("models").to_str().unwrap(),
                 installation: &[],
             },
             PermissionSettings {
@@ -299,11 +301,10 @@ mod tests {
                 forbidden_folders: Vec::new(),
                 folder_deletion: false,
             },
-            Lang::Fr,
         )
         .unwrap();
         let plugin = PluginId::new("jarvis.files");
-        gate.register(&plugin, vec![write_policy()]);
+        gate.register(&plugin, vec![files_write()]);
         let write = |path: PathBuf| ToolCall {
             id: ToolCallId::new("call"),
             plugin_id: plugin.clone(),
@@ -331,6 +332,7 @@ mod tests {
                             settings_now: &std::collections::HashMap::new(),
                             plugins_off: &std::collections::HashMap::new(),
                             named: &std::collections::HashMap::new(),
+                            found: &[],
                         },
                         &tokio_util::sync::CancellationToken::new(),
                     )

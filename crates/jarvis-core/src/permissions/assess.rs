@@ -14,6 +14,7 @@ use serde_json::Value;
 use super::content;
 use super::ports::PathResolver;
 use super::rules::Rules;
+use crate::account_tool;
 use crate::connections_tool;
 use crate::memory_tool;
 use crate::plugins_tool;
@@ -25,10 +26,12 @@ mod policy;
 mod shown;
 mod summary;
 
+use crate::messages;
 use folders::Place;
 pub(super) use folders::{FolderKey, Folders};
 pub(super) use policy::{core_policy, is_core};
 use shown::shown;
+pub(super) use summary::brief;
 use summary::{fill, last_name, spoken};
 
 /// A call assessed: what the plan shows of it, or why it is refused.
@@ -204,16 +207,8 @@ pub(super) fn assess(
         call.decision = Some(Decision::Deny);
         return Assessed::FolderDeletionOff(call);
     }
-    // What the user approves is what the tool may do: a folder filled since,
-    // by an earlier call of this step even, is not deleted as an empty one.
-    if let Some(key) = policy
-        .content_by
-        .as_deref()
-        .and_then(|p| p.strip_prefix('/'))
-        && let Some(arguments) = call.arguments.as_object_mut()
-    {
-        arguments.insert(key.to_owned(), Value::Bool(filled));
-    }
+    // What the user approves is what the tool may do.
+    content::write(&mut call, policy, filled);
     if filled {
         call.label = Some(content::label());
     }
@@ -229,7 +224,7 @@ pub(super) fn assess(
         confirm_reason(&call, policy)
     };
     // The tool's permission (ADR-0084): « Demander » set by the user asks,
-    // « Toujours » or a rule on this precise value runs, and with neither
+    // « Toujours » runs, and with neither
     // the tool keeps its default: it asks when it has a reason to.
     let asked_by_rule = effect == Some(Decision::Ask);
     let needs_validation = reason.is_some_and(PermissionReason::this_time_only)
@@ -261,6 +256,7 @@ pub(super) fn assess(
             value: shown.value,
             folder: shown.folder,
             always: shown.always,
+            connection: None,
         },
         said,
     )
@@ -302,57 +298,45 @@ fn sentences(
     filled: bool,
     held: &[String],
 ) -> (String, String) {
-    let content = if filled { content::suffix(lang) } else { "" };
+    let whole = |step: String| {
+        if filled {
+            messages::with_content(lang, &step)
+        } else {
+            step
+        }
+    };
     let summary = policy.summary.as_ref().map_or_else(
         || call.tool.clone(),
         |template| fill(template.get(lang), &call.arguments),
     );
     (
-        with_held(lang, summary + content, held),
-        said(lang, policy, &call.arguments, content, held),
+        with_held(lang, whole(summary), held),
+        said_with_held(lang, whole(said(lang, policy, &call.arguments)), held),
     )
 }
 
 /// The step as Jarvis says it in `lang`: its template filled with each
-/// path's name, else the tool's label, else words; then `content`, what a
-/// deleted folder takes along, and the protected folders among it, each by
-/// its name.
-fn said(
-    lang: Lang,
-    policy: &ToolRules,
-    arguments: &Value,
-    content: &str,
-    held: &[String],
-) -> String {
-    let said = policy.summary.as_ref().map_or_else(
+/// path's name, else the tool's label, else words.
+fn said(lang: Lang, policy: &ToolRules, arguments: &Value) -> String {
+    policy.summary.as_ref().map_or_else(
         || {
             policy.label.as_ref().map_or_else(
-                || match lang {
-                    Lang::Fr => "Utiliser un outil".to_owned(),
-                    Lang::En => "Use a tool".to_owned(),
-                },
-                |label| match lang {
-                    Lang::Fr => label.fr.clone(),
-                    Lang::En => label.en.clone(),
-                },
+                || messages::use_a_tool(lang),
+                |label| label.get(lang).to_owned(),
             )
         },
         |template| spoken(template.get(lang), arguments, &policy.paths),
-    );
-    let said = said + content;
+    )
+}
+
+/// `said`, then the protected folders the call takes along or could return,
+/// in `lang`, each by its name.
+fn said_with_held(lang: Lang, said: String, held: &[String]) -> String {
     let names: Vec<&str> = held.iter().map(|folder| last_name(folder)).collect();
-    match (names.as_slice(), lang) {
-        ([], _) => said,
-        ([one], Lang::Fr) => format!("{said}, qui contient le dossier protégé {one}"),
-        ([one], Lang::En) => format!("{said}, which holds the protected folder {one}"),
-        (several, Lang::Fr) => format!(
-            "{said}, qui contient les dossiers protégés {}",
-            several.join(", ")
-        ),
-        (several, Lang::En) => format!(
-            "{said}, which holds the protected folders {}",
-            several.join(", ")
-        ),
+    match names.as_slice() {
+        [] => said,
+        [one] => messages::said_holds_one(lang, &said, one),
+        several => messages::said_holds_several(lang, &said, &several.join(", ")),
     }
 }
 
@@ -360,18 +344,10 @@ fn said(
 /// return, in `lang`, so the user sees what goes with a parent folder
 /// (ADR-0054).
 fn with_held(lang: Lang, summary: String, held: &[String]) -> String {
-    match (held, lang) {
-        ([], _) => summary,
-        ([one], Lang::Fr) => format!("{summary} (contient le dossier protégé {one})"),
-        ([one], Lang::En) => format!("{summary} (holds the protected folder {one})"),
-        (several, Lang::Fr) => format!(
-            "{summary} (contient les dossiers protégés {})",
-            several.join(", ")
-        ),
-        (several, Lang::En) => format!(
-            "{summary} (holds the protected folders {})",
-            several.join(", ")
-        ),
+    match held {
+        [] => summary,
+        [one] => messages::summary_holds_one(lang, &summary, one),
+        several => messages::summary_holds_several(lang, &summary, &several.join(", ")),
     }
 }
 
@@ -408,13 +384,14 @@ fn confirm_reason(call: &ToolCall, policy: &ToolRules) -> Option<PermissionReaso
 }
 
 /// Whether the arguments of a core step can be read: `memory.remember`,
-/// `plugins.enable`, `listen.pause`, `turn.stop` and `connections.add` check
-/// their own; any other call passes.
+/// `plugins.enable`, `listen.pause`, `turn.stop`, `connections.find` and
+/// `connections.add` check their own; any other call passes.
 fn check_core_arguments(call: &ToolCall) -> Result<(), String> {
     memory_tool::check(call)
         .and_then(|()| plugins_tool::check(call))
         .and_then(|()| quiet_tool::check(call))
         .and_then(|()| connections_tool::check(call))
+        .and_then(|()| account_tool::check(call))
 }
 
 #[cfg(test)]

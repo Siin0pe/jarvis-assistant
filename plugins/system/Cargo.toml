@@ -15,7 +15,12 @@ path = "src/main.rs"
 [dependencies]
 # The battery, the volume, the applications and the folders, the same on every system.
 jarvis-desktop.workspace = true
+# A name as it is heard, shared with the files plugin.
+jarvis-spoken.workspace = true
+jarvis-protocol.workspace = true
 jiff.workspace = true
+calculette.workspace = true
+regex.workspace = true
 rmcp = { workspace = true, features = ["server", "transport-io"] }
 # Each tool's name written once.
 jarvis-protocol-derive.workspace = true
@@ -26,11 +31,8 @@ sysinfo = { workspace = true, features = ["disk", "system"] }
 thiserror.workspace = true
 tokio = { workspace = true, features = ["macros", "rt"] }
 tokio-util.workspace = true
-# A name's accents taken off, to compare it as it is heard.
-unicode-normalization.workspace = true
 
 [dev-dependencies]
-jarvis-protocol.workspace = true
 tempfile.workspace = true
 
 [lints]

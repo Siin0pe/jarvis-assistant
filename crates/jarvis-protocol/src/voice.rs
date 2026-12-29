@@ -32,7 +32,7 @@ pub enum WakeSource {
     Shortcut,
 }
 
-/// How the microphone is used (`voice.set_mode`).
+/// How the microphone is used (`voice.mode`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 #[ts(export)]
@@ -46,11 +46,14 @@ pub enum VoiceMode {
 }
 
 /// Language of a request or an answer (EF-03).
+///
+/// `ALL` is the single list of languages the HUD reads, in the order it offers
+/// them (ADR-0175).
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, TS, WireName,
 )]
 #[serde(rename_all = "snake_case")]
-#[wire_name(get = "code", from = "from_code")]
+#[wire_name(get = "code", from = "from_code", all = "ALL")]
 #[ts(export)]
 pub enum Lang {
     /// French.
@@ -68,9 +71,22 @@ pub enum Lang {
 /// with the listening models and transcribes alone while another one
 /// downloads; the others are downloaded when chosen.
 #[derive(
-    Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, TS,
+    Debug,
+    Clone,
+    Copy,
+    Default,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Hash,
+    Serialize,
+    Deserialize,
+    TS,
+    WireName,
 )]
 #[serde(rename_all = "snake_case")]
+#[wire_name(all = "ALL")]
 #[ts(export)]
 pub enum RecognitionModel {
     /// Nemotron alone: no download of its own, the least memory.
@@ -84,9 +100,6 @@ pub enum RecognitionModel {
 }
 
 impl RecognitionModel {
-    /// The three, from the lightest.
-    pub const ALL: [Self; 3] = [Self::Light, Self::Medium, Self::Heavy];
-
     /// The `models.lock` id of the model it adds: Nemotron for the light
     /// one, the second pass's model for the others.
     #[must_use]
@@ -176,6 +189,13 @@ pub enum VoiceEvent {
     /// The wake word was heard.
     #[serde(rename = "voice.wake")]
     Wake,
+    /// Partial transcript of the utterance under way, sent while its text
+    /// changes and before its `voice.final`. Never logged.
+    #[serde(rename = "voice.partial")]
+    Partial {
+        /// The text heard so far.
+        text: String,
+    },
     /// Final transcript of an utterance.
     #[serde(rename = "voice.final")]
     Final {
@@ -183,6 +203,13 @@ pub enum VoiceEvent {
         text: String,
         /// The language it was said in.
         lang: Lang,
+        /// Start of its first speech, in milliseconds since the Unix epoch:
+        /// a « oui » begun before a card asked is not for it (ADR-0157), and
+        /// speech begun before any answer may go on with the last request
+        /// (ADR-0133).
+        /// `None` when it opened on Jarvis's own voice: when the user began
+        /// is not known.
+        speech_start_ms: Option<crate::Timestamp>,
         /// End of speech, in milliseconds since the Unix epoch: the start of
         /// the latency measures (ENF-01).
         speech_end_ms: crate::Timestamp,
@@ -190,6 +217,14 @@ pub enum VoiceEvent {
     /// The user spoke over Jarvis.
     #[serde(rename = "voice.bargein")]
     BargeIn,
+    /// The release of the push-to-talk key was applied
+    /// (`VoiceLink::push_to_talk`): the transcript of the utterance it
+    /// ended, if any, was sent before, and nothing more comes of it.
+    #[serde(rename = "voice.released")]
+    Released {
+        /// The number of the press, as the core gave it.
+        press: u32,
+    },
     /// Speech started for a turn.
     #[serde(rename = "tts.started")]
     TtsStarted {
@@ -204,14 +239,23 @@ pub enum VoiceEvent {
         /// The turn being spoken.
         turn_id: TurnId,
         /// Which of the turn's sentences, in the order the voice took them
-        /// (`VoiceLink::speak`), from 0. Sentences joined into one sound
-        /// give the last one's.
+        /// (`VoiceLink::speak`), from 0.
         index: u32,
     },
     /// Speech ended for a turn.
     #[serde(rename = "tts.ended")]
     TtsEnded {
         /// The turn that was spoken.
+        turn_id: TurnId,
+    },
+    /// A turn ended without making any sound: stopped before its first sample,
+    /// failed on every sentence, or had nothing speakable. A turn that already
+    /// sounded and was replaced by another turn before its `end_turn` arrived
+    /// may also receive `tts.silent`, which is harmless because releasing the
+    /// answer text is idempotent.
+    #[serde(rename = "tts.silent")]
+    TtsSilent {
+        /// The turn that ended without sound.
         turn_id: TurnId,
     },
     /// The chain's state changed: microphone unplugged, service restarted.
@@ -228,7 +272,7 @@ mod tests {
 
     #[test]
     fn a_language_code_and_a_listen_state_name_are_what_serde_writes() {
-        for lang in [Lang::Fr, Lang::En] {
+        for lang in Lang::ALL {
             assert_eq!(serde_json::to_value(lang).unwrap(), lang.code());
             assert_eq!(Lang::from_code(lang.code()), Some(lang));
         }
@@ -240,10 +284,11 @@ mod tests {
     }
 
     #[test]
-    fn a_final_transcript_carries_its_language_and_end() {
+    fn a_final_transcript_carries_its_language_and_times() {
         let event = VoiceEvent::Final {
             text: "bonjour".into(),
             lang: Lang::En,
+            speech_start_ms: Some(crate::Timestamp::new(1_796_302_799_000)),
             speech_end_ms: crate::Timestamp::new(1_796_302_800_000),
         };
         assert_eq!(
@@ -252,6 +297,7 @@ mod tests {
                 "type": "voice.final",
                 "text": "bonjour",
                 "lang": "en",
+                "speechStartMs": 1_796_302_799_000u64,
                 "speechEndMs": 1_796_302_800_000u64,
             })
         );

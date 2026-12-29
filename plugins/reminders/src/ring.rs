@@ -4,14 +4,19 @@
 //! The task starts in `on_initialized`, the only point an MCP server gets its
 //! client's peer. Its notices go through a bounded queue and it waits when
 //! the queue is full, so none is dropped.
+//!
+//! At each turn it also sends the reminder that rings next, or that none
+//! will (JAR-543): the core drops a notice past its own queue, so what comes
+//! next is sent again at most [`MAX_SLEEP`] later.
 
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
 use jarvis_protocol::{
-    Localized, NoticeLevel, PLUGIN_NOTICE_CLEAR_METHOD, PLUGIN_NOTICE_METHOD, PluginNotice,
-    PluginNoticeAction, PluginNoticeClear, PluginNoticeMessage,
+    Localized, NoticeLevel, PLUGIN_NOTICE_CLEAR_METHOD, PLUGIN_NOTICE_METHOD,
+    PLUGIN_UPCOMING_METHOD, PluginNotice, PluginNoticeAction, PluginNoticeClear,
+    PluginNoticeMessage, PluginUpcoming,
 };
 use rmcp::model::{CustomNotification, ServerNotification};
 use rmcp::service::RoleServer;
@@ -23,6 +28,7 @@ use crate::error::RemindersError;
 use crate::names::{DONE, SNOOZE};
 use crate::store::file::FILE_NAME;
 use crate::store::{Due, Store};
+use crate::words;
 
 /// The minutes « Plus tard » waits, from the design's example (« dans dix
 /// minutes »); proposed.
@@ -33,6 +39,13 @@ pub(crate) const SNOOZE_MINUTES: u32 = 10;
 /// suspended and ignores a change of the system's time: without this bound a
 /// reminder due during a suspend would ring when the full wait had passed.
 const MAX_SLEEP: Duration = Duration::from_secs(60);
+
+/// The tag of the notice sent when the scheduler cannot work out when a
+/// reminder rings.
+const SCHEDULE_ERROR_TAG: &str = "reminders-schedule-error";
+
+/// The tag of the notice sent when the reminders file cannot be saved.
+const SAVE_ERROR_TAG: &str = "reminders-save-error";
 
 /// The clock the scheduler reads.
 pub(crate) trait Clock: Send + Sync {
@@ -82,7 +95,7 @@ impl std::fmt::Debug for Reminders {
 impl Reminders {
     /// The reminders of `folder`, read at once so a file this build cannot
     /// use refuses the start.
-    fn open(folder: PathBuf, clock: Arc<dyn Clock>) -> Result<Self, RemindersError> {
+    pub(crate) fn open(folder: PathBuf, clock: Arc<dyn Clock>) -> Result<Self, RemindersError> {
         let state = Store::load(&folder)?;
         Ok(Self {
             folder,
@@ -151,24 +164,127 @@ pub(crate) fn open(folder: PathBuf) -> Result<Reminders, RemindersError> {
     Reminders::open(folder, Arc::new(SystemClock))
 }
 
+/// Whether the in-memory state still owes a disk write, and whether the
+/// current save failure episode was already announced.
+#[derive(Default)]
+enum SaveState {
+    #[default]
+    Saved,
+    Pending,
+    FailedNotified,
+}
+
+/// Tracks failures across turns of [`schedule`] so each episode sends one
+/// error notice and a failed save is retried on every later turn.
+#[derive(Default)]
+struct Episodes {
+    save: SaveState,
+    schedule_failed: bool,
+}
+
+impl Episodes {
+    fn mark_dirty(&mut self) {
+        if matches!(self.save, SaveState::Saved) {
+            self.save = SaveState::Pending;
+        }
+    }
+
+    async fn try_save(
+        &mut self,
+        reminders: &Arc<Reminders>,
+        notices: &mpsc::Sender<PluginNoticeMessage>,
+        client_gone: &mut bool,
+    ) {
+        if matches!(self.save, SaveState::Saved) {
+            return;
+        }
+        if reminders.save().await.is_ok() {
+            self.save = SaveState::Saved;
+            return;
+        }
+        if matches!(self.save, SaveState::Pending) && !*client_gone {
+            if notices
+                .send(PluginNoticeMessage::Show(save_error_notice()))
+                .await
+                .is_err()
+            {
+                *client_gone = true;
+            }
+            self.save = SaveState::FailedNotified;
+        }
+    }
+
+    /// Announces a schedule calculation error once per episode, then waits
+    /// [`MAX_SLEEP`] (or a wake, client disconnect, or stop) before retrying.
+    /// Returns `false` when the scheduler must stop.
+    async fn wait_after_schedule_error(
+        &mut self,
+        reminders: &Reminders,
+        notices: &mpsc::Sender<PluginNoticeMessage>,
+        stop: &CancellationToken,
+    ) -> bool {
+        if !self.schedule_failed {
+            if notices
+                .send(PluginNoticeMessage::Show(schedule_error_notice()))
+                .await
+                .is_err()
+            {
+                return false;
+            }
+            self.schedule_failed = true;
+        }
+        if notices.is_closed() {
+            return false;
+        }
+        wait_next(reminders, notices, stop, MAX_SLEEP).await
+    }
+}
+
+/// Waits for `wait`, a reschedule, a client disconnect, or a stop; returns
+/// `false` when the scheduler must stop.
+async fn wait_next(
+    reminders: &Reminders,
+    notices: &mpsc::Sender<PluginNoticeMessage>,
+    stop: &CancellationToken,
+    wait: Duration,
+) -> bool {
+    tokio::select! {
+        () = stop.cancelled() => false,
+        () = notices.closed() => false,
+        () = reminders.wake.notified() => true,
+        () = tokio::time::sleep(wait) => true,
+    }
+}
+
 /// Rings every reminder that comes due, as the design asks: the missed ones
-/// together at the start, then each at its own time.
+/// together at the start, then each at its own time. A calculation or save
+/// failure announces one error notice per episode and retries at most every
+/// [`MAX_SLEEP`] instead of stopping the scheduler.
 pub(crate) async fn schedule(
     reminders: Arc<Reminders>,
     notices: mpsc::Sender<PluginNoticeMessage>,
     stop: CancellationToken,
 ) {
+    let mut episodes = Episodes::default();
     loop {
         let now = reminders.clock.now_ms();
         let due = {
             let state = reminders.state.lock().await;
             state.due(now)
         };
-        let due = match due {
-            Ok(due) => due,
-            // A stored reminder that cannot be read was refused at the
-            // start; nothing useful is left to do here.
-            Err(_broken) => return,
+        let Ok(due) = due else {
+            let mut client_gone = false;
+            episodes
+                .try_save(&reminders, &notices, &mut client_gone)
+                .await;
+            if client_gone
+                || !episodes
+                    .wait_after_schedule_error(&reminders, &notices, &stop)
+                    .await
+            {
+                return;
+            }
+            continue;
         };
         // At least once: a reminder is shown, then marked rung, so neither a
         // failed save nor a client gone halfway loses one. A crash between
@@ -189,48 +305,56 @@ pub(crate) async fn schedule(
             }
             rung.push(reminder);
         }
+        let mut mark_failed = false;
         if !rung.is_empty() {
-            {
-                let mut state = reminders.state.lock().await;
-                for reminder in &rung {
-                    if state.mark_rung(reminder, now).is_err() {
-                        return;
-                    }
+            let mut state = reminders.state.lock().await;
+            for reminder in &rung {
+                if state.mark_rung(reminder, now).is_err() {
+                    mark_failed = true;
+                } else {
+                    episodes.mark_dirty();
                 }
             }
-            // A failed save keeps the state in memory, and the next save
-            // writes it: no reminder rings twice in this run, and none is
-            // lost.
-            if reminders.save().await.is_err() {
-                continue;
-            }
         }
+        episodes
+            .try_save(&reminders, &notices, &mut client_gone)
+            .await;
         if client_gone {
             return;
         }
+        if mark_failed {
+            if !episodes
+                .wait_after_schedule_error(&reminders, &notices, &stop)
+                .await
+            {
+                return;
+            }
+            continue;
+        }
         let next = {
             let state = reminders.state.lock().await;
-            state.next_due()
+            state.next_up()
         };
-        let next = match next {
-            Ok(next) => next,
-            Err(_broken) => return,
+        let Ok(next) = next else {
+            if !episodes
+                .wait_after_schedule_error(&reminders, &notices, &stop)
+                .await
+            {
+                return;
+            }
+            continue;
         };
-        let wait =
-            next.map(|next| Duration::from_millis(next.saturating_sub(now).max(1)).min(MAX_SLEEP));
-        tokio::select! {
-            () = stop.cancelled() => return,
-            () = reminders.wake.notified() => {}
-            () = sleep(wait) => {}
+        episodes.schedule_failed = false;
+        let wait = next.as_ref().map_or(MAX_SLEEP, |next| {
+            Duration::from_millis(next.at_ms.get().saturating_sub(now).max(1)).min(MAX_SLEEP)
+        });
+        let upcoming = PluginNoticeMessage::Upcoming(PluginUpcoming { next });
+        if notices.send(upcoming).await.is_err() {
+            return;
         }
-    }
-}
-
-/// Sleeps for `wait`, or for ever when no reminder will ring again.
-async fn sleep(wait: Option<Duration>) {
-    match wait {
-        Some(wait) => tokio::time::sleep(wait).await,
-        None => std::future::pending().await,
+        if !wait_next(&reminders, &notices, &stop, wait).await {
+            return;
+        }
     }
 }
 
@@ -268,6 +392,9 @@ fn notification(message: &PluginNoticeMessage) -> Option<CustomNotification> {
         PluginNoticeMessage::Clear(clear) => {
             (PLUGIN_NOTICE_CLEAR_METHOD, serde_json::to_value(clear))
         }
+        PluginNoticeMessage::Upcoming(upcoming) => {
+            (PLUGIN_UPCOMING_METHOD, serde_json::to_value(upcoming))
+        }
     };
     match params {
         Ok(params) => Some(CustomNotification::new(method, Some(params))),
@@ -280,30 +407,48 @@ fn notification(message: &PluginNoticeMessage) -> Option<CustomNotification> {
 /// The notice that rings `due`, in each language, with a button to mark it
 /// done and one to postpone it.
 fn notice(due: &Due) -> PluginNotice {
-    let end = if due.text.ends_with('.') { "" } else { "." };
-    let both = |en: String, fr: String| Localized { en, fr };
-    let action = |en: &str, fr: &str, tool: &str, arguments| PluginNoticeAction {
-        label: both(en.to_owned(), fr.to_owned()),
+    let action = |label: Localized, tool: &str, arguments| PluginNoticeAction {
+        label,
         tool: tool.to_owned(),
         arguments,
     };
     PluginNotice {
         level: NoticeLevel::Info,
-        text: both(
-            format!("Reminder: {}{end}", due.text),
-            format!("Rappel : {}{end}", due.text),
-        ),
+        text: words::rings(&due.text),
         spoken: true,
         actions: vec![
-            action("Done", "C'est fait", DONE, json!({ "id": &due.id })),
+            action(words::done(), DONE, json!({ "id": &due.id })),
             action(
-                "Later",
-                "Plus tard",
+                words::later(),
                 SNOOZE,
                 json!({ "id": &due.id, "minutes": SNOOZE_MINUTES }),
             ),
         ],
         tag: Some(tag(&due.id)),
+    }
+}
+
+/// The notice sent once per episode when the scheduler cannot work out when a
+/// reminder rings; carries no reminder text.
+fn schedule_error_notice() -> PluginNotice {
+    PluginNotice {
+        level: NoticeLevel::Error,
+        text: words::schedule_error(),
+        spoken: true,
+        actions: Vec::new(),
+        tag: Some(SCHEDULE_ERROR_TAG.to_owned()),
+    }
+}
+
+/// The notice sent once per episode when the reminders file cannot be saved;
+/// carries no reminder text.
+fn save_error_notice() -> PluginNotice {
+    PluginNotice {
+        level: NoticeLevel::Error,
+        text: words::save_error(),
+        spoken: true,
+        actions: Vec::new(),
+        tag: Some(SAVE_ERROR_TAG.to_owned()),
     }
 }
 

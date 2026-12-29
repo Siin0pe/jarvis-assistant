@@ -4,18 +4,18 @@
   // manifest's `permissions`, a row of labels with the granted ones filled;
   // then its tools with their permission, and its own settings when its
   // manifest declares some. Off, its tools are dimmed and it names the
-  // functions its switch turns on too; a switch-off that would turn off
-  // functions needing it waits for the user's answer.
+  // functions its switch turns on too.
   import type { Send } from "../bridge/send";
+  import type { Lang } from "../protocol/Lang";
   import type { PermissionSettings } from "../protocol/PermissionSettings";
   import type { PluginInfo } from "../protocol/PluginInfo";
   import type { PluginState } from "../protocol/PluginState";
   import type { ToolPolicy } from "../protocol/ToolPolicy";
   import { texts } from "../texts";
   import type { ToolLevel } from "../texts/plugins";
-  import Button from "../ui/Button.svelte";
   import Switch from "../ui/Switch.svelte";
   import { accesses, stateLine } from "./functions";
+  import { localized } from "../localized";
   import PluginSettingsForm from "./PluginSettingsForm.svelte";
   import ToolList from "./ToolList.svelte";
 
@@ -26,18 +26,15 @@
     switching,
     refusal,
     alsoOn,
-    neededBy,
     settings,
     permissionsFailed,
     busy,
     notice,
+    language,
     send,
     ontoggle,
-    onconfirmoff,
-    oncanceloff,
     onlevel,
     onallask,
-    onremoverule,
     onretry,
   }: {
     info: PluginInfo;
@@ -50,25 +47,23 @@
     refusal: string | null;
     /** The plugins it needs that are off, by name. */
     alsoOn: string[];
-    /** The plugins on that need it, by name, while its switch-off waits. */
-    neededBy: string[] | null;
     /** The permissions, once read. */
     settings: PermissionSettings | null;
     permissionsFailed: boolean;
     /** A permission change is on its way. */
     busy: boolean;
     notice: { text: string; problem: boolean } | null;
+    /** The settings' language, for the plugin's own texts. */
+    language: Lang;
     send: Send;
     ontoggle: (on: boolean) => void;
-    onconfirmoff: () => void;
-    oncanceloff: () => void;
     onlevel: (policy: ToolPolicy, wanted: ToolLevel) => void;
     onallask: (policies: ToolPolicy[]) => void;
-    onremoverule: (index: number, value: string) => Promise<boolean>;
     onretry: () => void;
   } = $props();
 
   const meta = $derived(info.manifest.plugin);
+  const name = $derived(localized(meta.name, language));
   const tools = $derived(info.manifest.engine?.tools ?? []);
   const line = $derived(stateLine(pluginState));
   const hasSettings = $derived(info.manifest.settings.length > 0);
@@ -89,8 +84,8 @@
 <section class="card" class:off={!on} aria-labelledby="{id}-name">
   <div class="head">
     <div class="text">
-      <h3 id="{id}-name">{meta.name}</h3>
-      <p class="description">{meta.description}</p>
+      <h3 id="{id}-name">{name}</h3>
+      <p class="description">{localized(meta.description, language)}</p>
       <p class="meta">{texts.functions.version(meta.version)} · <span class:problem={line.problem}>{line.text}</span></p>
       {#if !on && alsoOn.length > 0}
         <p class="also">{texts.functions.alsoOn(alsoOn)}</p>
@@ -98,8 +93,8 @@
     </div>
     <Switch
       bind:checked={shown}
-      label={texts.functions.enable(meta.name)}
-      disabled={switching}
+      label={texts.functions.enable(name)}
+      pending={switching}
       onchange={() => {
         const wanted = shown;
         shown = on;
@@ -107,15 +102,6 @@
       }}
     />
   </div>
-  {#if neededBy !== null}
-    <div class="confirm" role="alert">
-      <p>{texts.functions.neededBy(neededBy, meta.name)}</p>
-      <div class="actions">
-        <Button variant="warning" onclick={onconfirmoff}>{texts.functions.offAll(neededBy.length)}</Button>
-        <Button onclick={oncanceloff}>{texts.functions.cancel}</Button>
-      </div>
-    </div>
-  {/if}
   <p class="refusal" role="status">{refusal ?? ""}</p>
 
   <h4>{texts.functions.access.title}</h4>
@@ -155,10 +141,10 @@
   >
     {#if tab === "settings" && hasSettings}
       {#key meta.id}
-        <PluginSettingsForm pluginId={meta.id} decls={info.manifest.settings} {send} />
+        <PluginSettingsForm pluginId={meta.id} decls={info.manifest.settings} {language} {send} />
       {/key}
     {:else}
-      <ToolList {tools} {settings} {permissionsFailed} {busy} {notice} {onlevel} {onallask} {onremoverule} {onretry} />
+      <ToolList {tools} {settings} {permissionsFailed} {busy} {notice} {onlevel} {onallask} {onretry} />
     {/if}
   </div>
 </section>
@@ -169,7 +155,7 @@
     grid-template-columns: minmax(0, 1fr) auto;
     gap: var(--space-24);
     align-items: start;
-    padding-bottom: var(--space-20);
+    padding-bottom: var(--space-16);
     border-bottom: var(--stroke-hairline) solid var(--color-line-faint);
   }
 
@@ -180,47 +166,28 @@
   }
 
   h3 {
-    font-size: var(--text-subtitle);
+    font-size: var(--text-heading);
     font-weight: var(--weight-semibold);
     line-height: var(--leading-title);
   }
 
   .description {
-    margin-top: var(--space-6);
+    margin-top: var(--space-4);
     font-size: var(--text-body);
     line-height: var(--leading-body);
     color: var(--color-text-soft);
   }
 
   .meta {
-    margin-top: var(--space-6);
+    margin-top: var(--space-4);
     font-size: var(--text-small);
     color: var(--color-text-muted);
   }
 
   .also {
-    margin-top: var(--space-6);
+    margin-top: var(--space-4);
     font-size: var(--text-small);
     color: var(--color-accent);
-  }
-
-  .confirm {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-10) var(--space-16);
-    align-items: center;
-    justify-content: space-between;
-    margin-top: var(--space-16);
-    padding: var(--space-12) var(--space-16);
-    border: var(--stroke-hairline) solid var(--color-line);
-    border-left-color: var(--color-warning);
-    border-radius: var(--radius);
-    font-size: var(--text-small);
-  }
-
-  .confirm .actions {
-    display: flex;
-    gap: var(--space-8);
   }
 
   .refusal {
@@ -229,12 +196,12 @@
   }
 
   .refusal:not(:empty) {
-    padding-top: var(--space-10);
+    padding-top: var(--space-8);
   }
 
   h4 {
-    margin: var(--space-28) 0 var(--space-10);
-    font-size: var(--text-section);
+    margin: var(--space-24) 0 var(--space-8);
+    font-size: var(--text-body);
     font-weight: var(--weight-semibold);
   }
 
@@ -248,7 +215,7 @@
   }
 
   .access li {
-    padding: var(--space-4) var(--space-10);
+    padding: var(--space-4) var(--space-8);
     font-size: var(--text-small);
     color: var(--color-text-muted);
     border: var(--stroke-hairline) solid var(--color-line-faint);
@@ -269,15 +236,15 @@
   .tabs {
     display: flex;
     gap: var(--space-4);
-    margin-top: var(--space-20);
+    margin-top: var(--space-16);
     border-bottom: var(--stroke-hairline) solid var(--color-line-faint);
   }
 
   .tabs button {
     min-height: var(--target-min);
-    padding: var(--space-10) var(--space-12);
+    padding: var(--space-8) var(--space-12);
     font: inherit;
-    font-size: var(--text-section);
+    font-size: var(--text-body);
     font-weight: var(--weight-semibold);
     color: var(--color-text-muted);
     background: transparent;

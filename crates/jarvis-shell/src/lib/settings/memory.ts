@@ -4,7 +4,8 @@
 // refused. Pure: the section only renders these.
 
 import type { CommandError } from "../protocol/CommandError";
-import { LOCALE, texts } from "../texts";
+import { dateFormat } from "../language.svelte";
+import { texts } from "../texts";
 
 /**
  * How many memory items one `memory.list` asks for: 30, the history's page,
@@ -14,13 +15,13 @@ import { LOCALE, texts } from "../texts";
 export const MEMORY_PAGE_SIZE = 30;
 
 // Built once: a formatter costs far more to build than to use.
-const dateThisYear = new Intl.DateTimeFormat(LOCALE, { day: "numeric", month: "long" });
-const dateOtherYear = new Intl.DateTimeFormat(LOCALE, { day: "numeric", month: "long", year: "numeric" });
+const dateThisYear = dateFormat({ day: "numeric", month: "long" });
+const dateOtherYear = dateFormat({ day: "numeric", month: "long", year: "numeric" });
 
-/** The day of `ms` as French writes it: « 28 novembre », « 1er novembre 2025 ». */
+/** The day of `ms` as the language writes it: « 28 novembre », « 1er novembre 2025 ». */
 function dayText(ms: number, nowMs: number): string {
   const sameYear = new Date(ms).getFullYear() === new Date(nowMs).getFullYear();
-  return (sameYear ? dateThisYear : dateOtherYear)
+  return (sameYear ? dateThisYear : dateOtherYear)()
     .formatToParts(ms)
     .map((part) => (part.type === "day" ? texts.history.dayOfMonth(part.value) : part.value))
     .join("");
@@ -36,13 +37,18 @@ export function countLabel(shown: number, total: number): string {
   return texts.memory.shown(shown, total);
 }
 
-/** Why `memory.forget` or `memory.clear` was refused, for the user. */
+/** Why `memory.update`, `memory.forget` or `memory.clear` was refused, for the user. */
 export function memoryRefusal(error: CommandError): string {
   switch (error.code) {
     case "memory_unavailable":
       return texts.memory.refused.unavailable;
     case "unknown_memory_item":
       return texts.memory.refused.gone;
+    case "memory_item_exists":
+      return texts.memory.refused.exists;
+    // The core's own sentence: the limit the corrected text breaks.
+    case "invalid_argument":
+      return error.reason;
     default:
       return texts.memory.refused.other;
   }

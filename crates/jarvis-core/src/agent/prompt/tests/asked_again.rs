@@ -15,6 +15,7 @@ fn after_disks(request: &str, outcome: ToolOutcome) -> Vec<ChatMessage> {
     let mut context = context();
     context.history = vec![Arc::new(Turn {
         input: UserInput::Text {
+            attachments: None,
             text: DISKS.to_owned(),
         },
         output: DISKS_ANSWER.to_owned(),
@@ -23,14 +24,22 @@ fn after_disks(request: &str, outcome: ToolOutcome) -> Vec<ChatMessage> {
             content: Vec::new(),
             outcome,
             undo: None,
+            receipt: None,
+            awaits: None,
+            answer: None,
+            names: None,
         }],
         ..context.turn.clone()
     })];
     context.turn.input = UserInput::Text {
+        attachments: None,
         text: request.to_owned(),
     };
-    let mut messages = conversation(&context, &[], &[], &[], &[]).unwrap().messages;
-    messages.remove(0);
+    let mut messages = conversation(&context, &[], &[], &[], &[], &[])
+        .unwrap()
+        .messages;
+    // The system prompt and the request's context are not the subject here.
+    messages.retain(|message| !matches!(message, ChatMessage::System(_) | ChatMessage::Context(_)));
     messages
 }
 
@@ -61,6 +70,7 @@ fn a_request_on_something_else_or_with_nothing_read_is_sent_alone() {
     for (request, outcome) in [
         ("Merci !", ToolOutcome::Done),
         ("Et merci !", ToolOutcome::Done),
+        ("Et thanks !", ToolOutcome::Done),
         ("Et raconte-moi une blague sur les chats", ToolOutcome::Done),
         ("Quelle est la capitale de l'Australie ?", ToolOutcome::Done),
         // No tool read anything then: nothing is out of date.

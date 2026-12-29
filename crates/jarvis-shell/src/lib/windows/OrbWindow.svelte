@@ -5,8 +5,8 @@
   // grows to hold them, then shrinks back to the orb (`fit.ts`).
   //
   // A right click on the orb, the Menu key or Shift+F10 opens its menu:
-  // an HTML menu in this window, for the tray icon's actions
-  // (ADR-0051). Every item asks the core through `send`, or ends Jarvis as
+  // an HTML menu in this window, for the tray icon's actions and Jarvis's
+  // voice, cut or restored (ADR-0051). Every item asks the core through `send`, or ends Jarvis as
   // the tray's « Quitter » does (`windows/quit.ts`); the menu decides
   // nothing (`reduced/orb_menu.ts`). The focus comes back to the orb when
   // the menu closes.
@@ -16,7 +16,9 @@
   import NoticeStack from "../notices/NoticeStack.svelte";
   import Orb from "../orb/Orb.svelte";
   import OrbMenu from "../reduced/OrbMenu.svelte";
-  import { choose, type OrbMenuItem } from "../reduced/orb_menu";
+  import Reply from "../reduced/Reply.svelte";
+  import { choose, type OrbMenuItem, type OrbMenuState } from "../reduced/orb_menu";
+  import { drawTheme } from "../settings/theme.svelte";
   import type { HudStore } from "../stores/hud.svelte";
   import { texts } from "../texts";
   import { quit as endJarvis, type Quit } from "./quit";
@@ -29,6 +31,7 @@
     fit,
     visible = true,
     quit = endJarvis,
+    feedFailed = false,
   }: {
     /** Brings the main window back. */
     onopen: () => void;
@@ -42,13 +45,21 @@
     visible?: boolean;
     /** Ends Jarvis, as the tray icon's « Quitter » does; a fake in tests. */
     quit?: Quit;
+    /** Whether the core's event feed is broken: the orb says so too. */
+    feedFailed?: boolean;
   } = $props();
+
+  // From the store alone: this window may not send `status` (`may_send`).
+  drawTheme(() => store?.state.theme ?? null);
 
   // The orb inside the button's hairline border.
   const ORB_SIZE = 78;
 
-  /** The listening state the menu's listening item follows. */
-  const listen = $derived(store?.state.listen?.value ?? null);
+  /** The state the menu's listening and voice items follow. */
+  const core = $derived<OrbMenuState>({
+    listen: store?.state.listen?.value ?? null,
+    voiceOutput: store?.state.voiceOutput ?? null,
+  });
   let content: HTMLElement | undefined = $state();
   let orbButton: HTMLButtonElement | undefined = $state();
   let menuRoot: HTMLElement | undefined = $state();
@@ -90,7 +101,7 @@
   async function chooseItem(item: OrbMenuItem): Promise<void> {
     // Read now, with the words the user chose: the state may change while
     // the menu closes.
-    const choice = choose(item, listen);
+    const choice = choose(item, core);
     await closeMenu();
     if (send === undefined) return;
     if (choice.kind === "quit") {
@@ -104,7 +115,9 @@
     }
     try {
       const outcome = await send(choice.command);
-      if (outcome.status === "rejected") menuError = texts.orb.menu.refused;
+      if (outcome.status === "rejected") {
+        menuError = outcome.error.code === "microphone_closed" ? texts.orb.menu.closed : texts.orb.menu.refused;
+      }
     } catch (e: unknown) {
       console.error(`${choice.command.type} did not reach the core`, e);
       menuError = texts.orb.menu.unsent;
@@ -161,14 +174,18 @@
     {/if}
     {#if store !== null}
       <NoticeStack notices={store.state.notices} {send} />
+      <Reply {store} {visible} onclose={() => orbButton?.focus()} />
     {/if}
     {#if send !== undefined && menuOpen}
       <div class="menu-root" bind:this={menuRoot}>
-        <OrbMenu {listen} onchoose={(item) => void chooseItem(item)} onclose={() => void closeMenu()} />
+        <OrbMenu {core} onchoose={(item) => void chooseItem(item)} onclose={() => void closeMenu()} />
       </div>
     {/if}
     {#if menuError !== null}
       <p class="menu-error" role="alert">{menuError}</p>
+    {/if}
+    {#if feedFailed}
+      <p class="feed-error" role="alert">{texts.bridge.feedFailed}</p>
     {/if}
     <button
       type="button"
@@ -227,7 +244,17 @@
   /* An item the core refused: above the orb, where the menu was. */
   .menu-error {
     margin: 0;
-    padding: var(--space-10) var(--space-16);
+    padding: var(--space-8) var(--space-16);
+    font-size: var(--text-small);
+    color: var(--color-danger);
+    background: var(--color-scrim);
+    border: var(--stroke-hairline) solid var(--color-danger-line);
+  }
+
+  .feed-error {
+    max-width: 340px;
+    margin: 0;
+    padding: var(--space-8) var(--space-16);
     font-size: var(--text-small);
     color: var(--color-danger);
     background: var(--color-scrim);

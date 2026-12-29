@@ -5,8 +5,8 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use jarvis_core::{EventBus, ModelInstaller, ModelsFolderService, Orchestrator, ProfileManager};
-use jarvis_models::DiskModelsLocation;
-use jarvis_protocol::{ModelsPath, ModelsRelocation, SettingsStore};
+use jarvis_models::{CurrentFolder, DefaultFolder, DiskModelsLocation};
+use jarvis_protocol::{ModelsRelocation, PreviousModelsFolder, SettingsStore};
 use jarvis_storage::{ConfigStore, DataDir};
 
 /// The models folder service for `models_dir`, with its forbidden folders
@@ -23,13 +23,13 @@ pub(super) fn models_folder(
     bus: &EventBus,
     store: &Arc<ConfigStore>,
     installer: &Arc<ModelInstaller>,
-    previous: Option<ModelsPath>,
+    previous: Vec<PreviousModelsFolder>,
     profiles: &Arc<ProfileManager>,
     orchestrator: &Arc<Orchestrator>,
 ) -> Arc<ModelsFolderService> {
     let location: Arc<dyn ModelsRelocation> = Arc::new(DiskModelsLocation::new(
-        models_dir,
-        data.default_models_dir(),
+        CurrentFolder::new(models_dir),
+        DefaultFolder::new(data.default_models_dir()),
         forbidden,
     ));
     let service = Arc::new(ModelsFolderService::new(

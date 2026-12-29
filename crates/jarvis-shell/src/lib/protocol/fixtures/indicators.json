@@ -35,28 +35,115 @@
     "tsMs": 10000,
     "turnId": null,
     "event": {
-      "type": "telemetry.tick",
-      "vramUsedMib": 14541,
-      "vramTotalMib": 24576,
-      "gpuPercent": 1.0,
-      "cpuPercent": 4.0,
-      "tokensPerSecond": 36.0,
-      "lastFirstTokenMs": 480,
-      "lastFirstWordMs": null,
-      "contextUsedTokens": 18200,
-      "contextMaxTokens": 32768
+      "type": "onboarding.state",
+      "state": {
+        "steps": [
+          "folder",
+          "welcome",
+          "machine",
+          "model",
+          "voice",
+          "microphone",
+          "download",
+          "ready"
+        ],
+        "step": "model",
+        "open": false,
+        "relaunched": false,
+        "machine": {
+          "card": {
+            "name": "NVIDIA GeForce RTX 5080",
+            "backend": "cuda",
+            "vramTotalMib": 16303,
+            "vramFreeMib": 14100,
+            "driverVersion": "580.65.06"
+          },
+          "processor": {
+            "name": "AMD Ryzen 9 9950X 16-Core Processor",
+            "cores": 16,
+            "threads": 32,
+            "avx2": true
+          },
+          "memoryTotalMib": 65536,
+          "driverMinimum": 580,
+          "driverTooOld": false,
+          "proposedProfile": "16gb",
+          "belowSmallestTier": false,
+          "recommendedRecognition": "medium"
+        },
+        "models": [
+          {
+            "profile": "4gb",
+            "name": "Qwen3.5-4B",
+            "downloadBytes": 3413361504,
+            "vramMib": 4301,
+            "contextBytesPerToken": 17408,
+            "cardGib": 4,
+            "strength": "toolUse",
+            "fits": true,
+            "fitsDisk": true
+          },
+          {
+            "profile": "8gb",
+            "name": "Qwen3.5-9B",
+            "downloadBytes": 6598688544,
+            "vramMib": 6861,
+            "contextBytesPerToken": 17408,
+            "cardGib": 8,
+            "strength": "balanced",
+            "fits": true,
+            "fitsDisk": true
+          },
+          {
+            "profile": "12gb",
+            "name": "Qwen3.5-9B",
+            "downloadBytes": 10445668128,
+            "vramMib": 10035,
+            "contextBytesPerToken": 17408,
+            "cardGib": 12,
+            "strength": "precision",
+            "fits": true,
+            "fitsDisk": true
+          },
+          {
+            "profile": "16gb",
+            "name": "Qwen3.8-27B",
+            "downloadBytes": 14074000992,
+            "vramMib": 14848,
+            "contextBytesPerToken": 34816,
+            "cardGib": 16,
+            "strength": "largeDense",
+            "fits": true,
+            "fitsDisk": true
+          },
+          {
+            "profile": "32gb",
+            "name": "Qwen4-35B-A3B",
+            "downloadBytes": 33512032704,
+            "vramMib": 21709,
+            "contextBytesPerToken": 10880,
+            "cardGib": 32,
+            "strength": "mostCapable",
+            "fits": false,
+            "fitsDisk": true
+          }
+        ],
+        "profileChosen": false,
+        "modelsFolder": null
+      }
     }
   },
   {
     "seq": 5,
-    "tsMs": 11000,
+    "tsMs": 10000,
     "turnId": null,
     "event": {
       "type": "telemetry.tick",
       "vramUsedMib": 14541,
       "vramTotalMib": 24576,
-      "gpuPercent": 1.5,
-      "cpuPercent": 5.0,
+      "gpuPercent": 1.0,
+      "gpuName": "NVIDIA GeForce RTX 4090",
+      "cpuPercent": 4.0,
       "tokensPerSecond": 36.0,
       "lastFirstTokenMs": 480,
       "lastFirstWordMs": null,
@@ -66,14 +153,15 @@
   },
   {
     "seq": 6,
-    "tsMs": 12000,
+    "tsMs": 11000,
     "turnId": null,
     "event": {
       "type": "telemetry.tick",
       "vramUsedMib": 14541,
       "vramTotalMib": 24576,
-      "gpuPercent": 2.0,
-      "cpuPercent": 6.0,
+      "gpuPercent": 1.5,
+      "gpuName": "NVIDIA GeForce RTX 4090",
+      "cpuPercent": 5.0,
       "tokensPerSecond": 36.0,
       "lastFirstTokenMs": 480,
       "lastFirstWordMs": null,
@@ -83,14 +171,15 @@
   },
   {
     "seq": 7,
-    "tsMs": 13000,
+    "tsMs": 12000,
     "turnId": null,
     "event": {
       "type": "telemetry.tick",
       "vramUsedMib": 14541,
       "vramTotalMib": 24576,
-      "gpuPercent": 2.5,
-      "cpuPercent": 7.0,
+      "gpuPercent": 2.0,
+      "gpuName": "NVIDIA GeForce RTX 4090",
+      "cpuPercent": 6.0,
       "tokensPerSecond": 36.0,
       "lastFirstTokenMs": 480,
       "lastFirstWordMs": null,
@@ -100,14 +189,15 @@
   },
   {
     "seq": 8,
-    "tsMs": 14000,
+    "tsMs": 13000,
     "turnId": null,
     "event": {
       "type": "telemetry.tick",
       "vramUsedMib": 14541,
       "vramTotalMib": 24576,
-      "gpuPercent": 3.0,
-      "cpuPercent": 8.0,
+      "gpuPercent": 2.5,
+      "gpuName": "NVIDIA GeForce RTX 4090",
+      "cpuPercent": 7.0,
       "tokensPerSecond": 36.0,
       "lastFirstTokenMs": 480,
       "lastFirstWordMs": null,
@@ -117,14 +207,15 @@
   },
   {
     "seq": 9,
-    "tsMs": 15000,
+    "tsMs": 14000,
     "turnId": null,
     "event": {
       "type": "telemetry.tick",
       "vramUsedMib": 14541,
       "vramTotalMib": 24576,
-      "gpuPercent": 1.0,
-      "cpuPercent": 4.0,
+      "gpuPercent": 3.0,
+      "gpuName": "NVIDIA GeForce RTX 4090",
+      "cpuPercent": 8.0,
       "tokensPerSecond": 36.0,
       "lastFirstTokenMs": 480,
       "lastFirstWordMs": null,
@@ -134,14 +225,15 @@
   },
   {
     "seq": 10,
-    "tsMs": 16000,
+    "tsMs": 15000,
     "turnId": null,
     "event": {
       "type": "telemetry.tick",
       "vramUsedMib": 14541,
       "vramTotalMib": 24576,
-      "gpuPercent": 1.5,
-      "cpuPercent": 5.0,
+      "gpuPercent": 1.0,
+      "gpuName": "NVIDIA GeForce RTX 4090",
+      "cpuPercent": 4.0,
       "tokensPerSecond": 36.0,
       "lastFirstTokenMs": 480,
       "lastFirstWordMs": null,
@@ -151,14 +243,15 @@
   },
   {
     "seq": 11,
-    "tsMs": 17000,
+    "tsMs": 16000,
     "turnId": null,
     "event": {
       "type": "telemetry.tick",
       "vramUsedMib": 14541,
       "vramTotalMib": 24576,
-      "gpuPercent": 2.0,
-      "cpuPercent": 6.0,
+      "gpuPercent": 1.5,
+      "gpuName": "NVIDIA GeForce RTX 4090",
+      "cpuPercent": 5.0,
       "tokensPerSecond": 36.0,
       "lastFirstTokenMs": 480,
       "lastFirstWordMs": null,
@@ -168,14 +261,15 @@
   },
   {
     "seq": 12,
-    "tsMs": 18000,
+    "tsMs": 17000,
     "turnId": null,
     "event": {
       "type": "telemetry.tick",
       "vramUsedMib": 14541,
       "vramTotalMib": 24576,
-      "gpuPercent": 2.5,
-      "cpuPercent": 7.0,
+      "gpuPercent": 2.0,
+      "gpuName": "NVIDIA GeForce RTX 4090",
+      "cpuPercent": 6.0,
       "tokensPerSecond": 36.0,
       "lastFirstTokenMs": 480,
       "lastFirstWordMs": null,
@@ -185,14 +279,15 @@
   },
   {
     "seq": 13,
-    "tsMs": 19000,
+    "tsMs": 18000,
     "turnId": null,
     "event": {
       "type": "telemetry.tick",
       "vramUsedMib": 14541,
       "vramTotalMib": 24576,
-      "gpuPercent": 3.0,
-      "cpuPercent": 8.0,
+      "gpuPercent": 2.5,
+      "gpuName": "NVIDIA GeForce RTX 4090",
+      "cpuPercent": 7.0,
       "tokensPerSecond": 36.0,
       "lastFirstTokenMs": 480,
       "lastFirstWordMs": null,
@@ -202,14 +297,15 @@
   },
   {
     "seq": 14,
-    "tsMs": 20000,
+    "tsMs": 19000,
     "turnId": null,
     "event": {
       "type": "telemetry.tick",
       "vramUsedMib": 14541,
       "vramTotalMib": 24576,
-      "gpuPercent": 1.0,
-      "cpuPercent": 4.0,
+      "gpuPercent": 3.0,
+      "gpuName": "NVIDIA GeForce RTX 4090",
+      "cpuPercent": 8.0,
       "tokensPerSecond": 36.0,
       "lastFirstTokenMs": 480,
       "lastFirstWordMs": null,
@@ -219,14 +315,15 @@
   },
   {
     "seq": 15,
-    "tsMs": 21000,
+    "tsMs": 20000,
     "turnId": null,
     "event": {
       "type": "telemetry.tick",
       "vramUsedMib": 14541,
       "vramTotalMib": 24576,
-      "gpuPercent": 1.5,
-      "cpuPercent": 5.0,
+      "gpuPercent": 1.0,
+      "gpuName": "NVIDIA GeForce RTX 4090",
+      "cpuPercent": 4.0,
       "tokensPerSecond": 36.0,
       "lastFirstTokenMs": 480,
       "lastFirstWordMs": null,
@@ -236,14 +333,15 @@
   },
   {
     "seq": 16,
-    "tsMs": 22000,
+    "tsMs": 21000,
     "turnId": null,
     "event": {
       "type": "telemetry.tick",
       "vramUsedMib": 14541,
       "vramTotalMib": 24576,
-      "gpuPercent": 2.0,
-      "cpuPercent": 6.0,
+      "gpuPercent": 1.5,
+      "gpuName": "NVIDIA GeForce RTX 4090",
+      "cpuPercent": 5.0,
       "tokensPerSecond": 36.0,
       "lastFirstTokenMs": 480,
       "lastFirstWordMs": null,
@@ -253,14 +351,15 @@
   },
   {
     "seq": 17,
-    "tsMs": 23000,
+    "tsMs": 22000,
     "turnId": null,
     "event": {
       "type": "telemetry.tick",
       "vramUsedMib": 14541,
       "vramTotalMib": 24576,
-      "gpuPercent": 2.5,
-      "cpuPercent": 7.0,
+      "gpuPercent": 2.0,
+      "gpuName": "NVIDIA GeForce RTX 4090",
+      "cpuPercent": 6.0,
       "tokensPerSecond": 36.0,
       "lastFirstTokenMs": 480,
       "lastFirstWordMs": null,
@@ -270,14 +369,15 @@
   },
   {
     "seq": 18,
-    "tsMs": 24000,
+    "tsMs": 23000,
     "turnId": null,
     "event": {
       "type": "telemetry.tick",
       "vramUsedMib": 14541,
       "vramTotalMib": 24576,
-      "gpuPercent": 3.0,
-      "cpuPercent": 8.0,
+      "gpuPercent": 2.5,
+      "gpuName": "NVIDIA GeForce RTX 4090",
+      "cpuPercent": 7.0,
       "tokensPerSecond": 36.0,
       "lastFirstTokenMs": 480,
       "lastFirstWordMs": null,
@@ -287,14 +387,15 @@
   },
   {
     "seq": 19,
-    "tsMs": 25000,
+    "tsMs": 24000,
     "turnId": null,
     "event": {
       "type": "telemetry.tick",
       "vramUsedMib": 14541,
       "vramTotalMib": 24576,
-      "gpuPercent": 1.0,
-      "cpuPercent": 4.0,
+      "gpuPercent": 3.0,
+      "gpuName": "NVIDIA GeForce RTX 4090",
+      "cpuPercent": 8.0,
       "tokensPerSecond": 36.0,
       "lastFirstTokenMs": 480,
       "lastFirstWordMs": null,
@@ -304,14 +405,15 @@
   },
   {
     "seq": 20,
-    "tsMs": 26000,
+    "tsMs": 25000,
     "turnId": null,
     "event": {
       "type": "telemetry.tick",
       "vramUsedMib": 14541,
       "vramTotalMib": 24576,
-      "gpuPercent": 1.5,
-      "cpuPercent": 5.0,
+      "gpuPercent": 1.0,
+      "gpuName": "NVIDIA GeForce RTX 4090",
+      "cpuPercent": 4.0,
       "tokensPerSecond": 36.0,
       "lastFirstTokenMs": 480,
       "lastFirstWordMs": null,
@@ -321,14 +423,15 @@
   },
   {
     "seq": 21,
-    "tsMs": 27000,
+    "tsMs": 26000,
     "turnId": null,
     "event": {
       "type": "telemetry.tick",
       "vramUsedMib": 14541,
       "vramTotalMib": 24576,
-      "gpuPercent": 2.0,
-      "cpuPercent": 6.0,
+      "gpuPercent": 1.5,
+      "gpuName": "NVIDIA GeForce RTX 4090",
+      "cpuPercent": 5.0,
       "tokensPerSecond": 36.0,
       "lastFirstTokenMs": 480,
       "lastFirstWordMs": null,
@@ -338,14 +441,15 @@
   },
   {
     "seq": 22,
-    "tsMs": 28000,
+    "tsMs": 27000,
     "turnId": null,
     "event": {
       "type": "telemetry.tick",
       "vramUsedMib": 14541,
       "vramTotalMib": 24576,
-      "gpuPercent": 2.5,
-      "cpuPercent": 7.0,
+      "gpuPercent": 2.0,
+      "gpuName": "NVIDIA GeForce RTX 4090",
+      "cpuPercent": 6.0,
       "tokensPerSecond": 36.0,
       "lastFirstTokenMs": 480,
       "lastFirstWordMs": null,
@@ -355,14 +459,15 @@
   },
   {
     "seq": 23,
-    "tsMs": 29000,
+    "tsMs": 28000,
     "turnId": null,
     "event": {
       "type": "telemetry.tick",
       "vramUsedMib": 14541,
       "vramTotalMib": 24576,
-      "gpuPercent": 3.0,
-      "cpuPercent": 8.0,
+      "gpuPercent": 2.5,
+      "gpuName": "NVIDIA GeForce RTX 4090",
+      "cpuPercent": 7.0,
       "tokensPerSecond": 36.0,
       "lastFirstTokenMs": 480,
       "lastFirstWordMs": null,
@@ -372,14 +477,15 @@
   },
   {
     "seq": 24,
-    "tsMs": 30000,
+    "tsMs": 29000,
     "turnId": null,
     "event": {
       "type": "telemetry.tick",
       "vramUsedMib": 14541,
       "vramTotalMib": 24576,
-      "gpuPercent": 1.0,
-      "cpuPercent": 4.0,
+      "gpuPercent": 3.0,
+      "gpuName": "NVIDIA GeForce RTX 4090",
+      "cpuPercent": 8.0,
       "tokensPerSecond": 36.0,
       "lastFirstTokenMs": 480,
       "lastFirstWordMs": null,
@@ -389,14 +495,15 @@
   },
   {
     "seq": 25,
-    "tsMs": 31000,
+    "tsMs": 30000,
     "turnId": null,
     "event": {
       "type": "telemetry.tick",
       "vramUsedMib": 14541,
       "vramTotalMib": 24576,
-      "gpuPercent": 1.5,
-      "cpuPercent": 5.0,
+      "gpuPercent": 1.0,
+      "gpuName": "NVIDIA GeForce RTX 4090",
+      "cpuPercent": 4.0,
       "tokensPerSecond": 36.0,
       "lastFirstTokenMs": 480,
       "lastFirstWordMs": null,
@@ -406,14 +513,15 @@
   },
   {
     "seq": 26,
-    "tsMs": 32000,
+    "tsMs": 31000,
     "turnId": null,
     "event": {
       "type": "telemetry.tick",
       "vramUsedMib": 14541,
       "vramTotalMib": 24576,
-      "gpuPercent": 2.0,
-      "cpuPercent": 6.0,
+      "gpuPercent": 1.5,
+      "gpuName": "NVIDIA GeForce RTX 4090",
+      "cpuPercent": 5.0,
       "tokensPerSecond": 36.0,
       "lastFirstTokenMs": 480,
       "lastFirstWordMs": null,
@@ -423,14 +531,15 @@
   },
   {
     "seq": 27,
-    "tsMs": 33000,
+    "tsMs": 32000,
     "turnId": null,
     "event": {
       "type": "telemetry.tick",
       "vramUsedMib": 14541,
       "vramTotalMib": 24576,
-      "gpuPercent": 2.5,
-      "cpuPercent": 7.0,
+      "gpuPercent": 2.0,
+      "gpuName": "NVIDIA GeForce RTX 4090",
+      "cpuPercent": 6.0,
       "tokensPerSecond": 36.0,
       "lastFirstTokenMs": 480,
       "lastFirstWordMs": null,
@@ -440,14 +549,15 @@
   },
   {
     "seq": 28,
-    "tsMs": 34000,
+    "tsMs": 33000,
     "turnId": null,
     "event": {
       "type": "telemetry.tick",
       "vramUsedMib": 14541,
       "vramTotalMib": 24576,
-      "gpuPercent": 3.0,
-      "cpuPercent": 8.0,
+      "gpuPercent": 2.5,
+      "gpuName": "NVIDIA GeForce RTX 4090",
+      "cpuPercent": 7.0,
       "tokensPerSecond": 36.0,
       "lastFirstTokenMs": 480,
       "lastFirstWordMs": null,
@@ -457,14 +567,15 @@
   },
   {
     "seq": 29,
-    "tsMs": 35000,
+    "tsMs": 34000,
     "turnId": null,
     "event": {
       "type": "telemetry.tick",
       "vramUsedMib": 14541,
       "vramTotalMib": 24576,
-      "gpuPercent": 1.0,
-      "cpuPercent": 4.0,
+      "gpuPercent": 3.0,
+      "gpuName": "NVIDIA GeForce RTX 4090",
+      "cpuPercent": 8.0,
       "tokensPerSecond": 36.0,
       "lastFirstTokenMs": 480,
       "lastFirstWordMs": null,
@@ -474,14 +585,15 @@
   },
   {
     "seq": 30,
-    "tsMs": 36000,
+    "tsMs": 35000,
     "turnId": null,
     "event": {
       "type": "telemetry.tick",
       "vramUsedMib": 14541,
       "vramTotalMib": 24576,
-      "gpuPercent": 1.5,
-      "cpuPercent": 5.0,
+      "gpuPercent": 1.0,
+      "gpuName": "NVIDIA GeForce RTX 4090",
+      "cpuPercent": 4.0,
       "tokensPerSecond": 36.0,
       "lastFirstTokenMs": 480,
       "lastFirstWordMs": null,
@@ -491,14 +603,15 @@
   },
   {
     "seq": 31,
-    "tsMs": 37000,
+    "tsMs": 36000,
     "turnId": null,
     "event": {
       "type": "telemetry.tick",
       "vramUsedMib": 14541,
       "vramTotalMib": 24576,
-      "gpuPercent": 2.0,
-      "cpuPercent": 6.0,
+      "gpuPercent": 1.5,
+      "gpuName": "NVIDIA GeForce RTX 4090",
+      "cpuPercent": 5.0,
       "tokensPerSecond": 36.0,
       "lastFirstTokenMs": 480,
       "lastFirstWordMs": null,
@@ -508,14 +621,15 @@
   },
   {
     "seq": 32,
-    "tsMs": 38000,
+    "tsMs": 37000,
     "turnId": null,
     "event": {
       "type": "telemetry.tick",
       "vramUsedMib": 14541,
       "vramTotalMib": 24576,
-      "gpuPercent": 2.5,
-      "cpuPercent": 7.0,
+      "gpuPercent": 2.0,
+      "gpuName": "NVIDIA GeForce RTX 4090",
+      "cpuPercent": 6.0,
       "tokensPerSecond": 36.0,
       "lastFirstTokenMs": 480,
       "lastFirstWordMs": null,
@@ -525,14 +639,15 @@
   },
   {
     "seq": 33,
-    "tsMs": 39000,
+    "tsMs": 38000,
     "turnId": null,
     "event": {
       "type": "telemetry.tick",
       "vramUsedMib": 14541,
       "vramTotalMib": 24576,
-      "gpuPercent": 3.0,
-      "cpuPercent": 8.0,
+      "gpuPercent": 2.5,
+      "gpuName": "NVIDIA GeForce RTX 4090",
+      "cpuPercent": 7.0,
       "tokensPerSecond": 36.0,
       "lastFirstTokenMs": 480,
       "lastFirstWordMs": null,
@@ -542,14 +657,15 @@
   },
   {
     "seq": 34,
-    "tsMs": 40000,
+    "tsMs": 39000,
     "turnId": null,
     "event": {
       "type": "telemetry.tick",
       "vramUsedMib": 14541,
       "vramTotalMib": 24576,
-      "gpuPercent": 1.0,
-      "cpuPercent": 4.0,
+      "gpuPercent": 3.0,
+      "gpuName": "NVIDIA GeForce RTX 4090",
+      "cpuPercent": 8.0,
       "tokensPerSecond": 36.0,
       "lastFirstTokenMs": 480,
       "lastFirstWordMs": null,
@@ -559,14 +675,15 @@
   },
   {
     "seq": 35,
-    "tsMs": 41000,
+    "tsMs": 40000,
     "turnId": null,
     "event": {
       "type": "telemetry.tick",
       "vramUsedMib": 14541,
       "vramTotalMib": 24576,
-      "gpuPercent": 1.5,
-      "cpuPercent": 5.0,
+      "gpuPercent": 1.0,
+      "gpuName": "NVIDIA GeForce RTX 4090",
+      "cpuPercent": 4.0,
       "tokensPerSecond": 36.0,
       "lastFirstTokenMs": 480,
       "lastFirstWordMs": null,
@@ -576,14 +693,15 @@
   },
   {
     "seq": 36,
-    "tsMs": 42000,
+    "tsMs": 41000,
     "turnId": null,
     "event": {
       "type": "telemetry.tick",
       "vramUsedMib": 14541,
       "vramTotalMib": 24576,
-      "gpuPercent": 2.0,
-      "cpuPercent": 6.0,
+      "gpuPercent": 1.5,
+      "gpuName": "NVIDIA GeForce RTX 4090",
+      "cpuPercent": 5.0,
       "tokensPerSecond": 36.0,
       "lastFirstTokenMs": 480,
       "lastFirstWordMs": null,
@@ -593,14 +711,15 @@
   },
   {
     "seq": 37,
-    "tsMs": 43000,
+    "tsMs": 42000,
     "turnId": null,
     "event": {
       "type": "telemetry.tick",
       "vramUsedMib": 14541,
       "vramTotalMib": 24576,
-      "gpuPercent": 2.5,
-      "cpuPercent": 7.0,
+      "gpuPercent": 2.0,
+      "gpuName": "NVIDIA GeForce RTX 4090",
+      "cpuPercent": 6.0,
       "tokensPerSecond": 36.0,
       "lastFirstTokenMs": 480,
       "lastFirstWordMs": null,
@@ -610,14 +729,15 @@
   },
   {
     "seq": 38,
-    "tsMs": 44000,
+    "tsMs": 43000,
     "turnId": null,
     "event": {
       "type": "telemetry.tick",
       "vramUsedMib": 14541,
       "vramTotalMib": 24576,
-      "gpuPercent": 3.0,
-      "cpuPercent": 8.0,
+      "gpuPercent": 2.5,
+      "gpuName": "NVIDIA GeForce RTX 4090",
+      "cpuPercent": 7.0,
       "tokensPerSecond": 36.0,
       "lastFirstTokenMs": 480,
       "lastFirstWordMs": null,
@@ -627,14 +747,15 @@
   },
   {
     "seq": 39,
-    "tsMs": 45000,
+    "tsMs": 44000,
     "turnId": null,
     "event": {
       "type": "telemetry.tick",
       "vramUsedMib": 14541,
       "vramTotalMib": 24576,
-      "gpuPercent": 1.0,
-      "cpuPercent": 4.0,
+      "gpuPercent": 3.0,
+      "gpuName": "NVIDIA GeForce RTX 4090",
+      "cpuPercent": 8.0,
       "tokensPerSecond": 36.0,
       "lastFirstTokenMs": 480,
       "lastFirstWordMs": null,
@@ -644,14 +765,15 @@
   },
   {
     "seq": 40,
-    "tsMs": 46000,
+    "tsMs": 45000,
     "turnId": null,
     "event": {
       "type": "telemetry.tick",
       "vramUsedMib": 14541,
       "vramTotalMib": 24576,
-      "gpuPercent": 1.5,
-      "cpuPercent": 5.0,
+      "gpuPercent": 1.0,
+      "gpuName": "NVIDIA GeForce RTX 4090",
+      "cpuPercent": 4.0,
       "tokensPerSecond": 36.0,
       "lastFirstTokenMs": 480,
       "lastFirstWordMs": null,
@@ -661,14 +783,15 @@
   },
   {
     "seq": 41,
-    "tsMs": 47000,
+    "tsMs": 46000,
     "turnId": null,
     "event": {
       "type": "telemetry.tick",
       "vramUsedMib": 14541,
       "vramTotalMib": 24576,
-      "gpuPercent": 2.0,
-      "cpuPercent": 6.0,
+      "gpuPercent": 1.5,
+      "gpuName": "NVIDIA GeForce RTX 4090",
+      "cpuPercent": 5.0,
       "tokensPerSecond": 36.0,
       "lastFirstTokenMs": 480,
       "lastFirstWordMs": null,
@@ -678,14 +801,15 @@
   },
   {
     "seq": 42,
-    "tsMs": 48000,
+    "tsMs": 47000,
     "turnId": null,
     "event": {
       "type": "telemetry.tick",
       "vramUsedMib": 14541,
       "vramTotalMib": 24576,
-      "gpuPercent": 2.5,
-      "cpuPercent": 7.0,
+      "gpuPercent": 2.0,
+      "gpuName": "NVIDIA GeForce RTX 4090",
+      "cpuPercent": 6.0,
       "tokensPerSecond": 36.0,
       "lastFirstTokenMs": 480,
       "lastFirstWordMs": null,
@@ -695,14 +819,15 @@
   },
   {
     "seq": 43,
-    "tsMs": 49000,
+    "tsMs": 48000,
     "turnId": null,
     "event": {
       "type": "telemetry.tick",
       "vramUsedMib": 14541,
       "vramTotalMib": 24576,
-      "gpuPercent": 3.0,
-      "cpuPercent": 8.0,
+      "gpuPercent": 2.5,
+      "gpuName": "NVIDIA GeForce RTX 4090",
+      "cpuPercent": 7.0,
       "tokensPerSecond": 36.0,
       "lastFirstTokenMs": 480,
       "lastFirstWordMs": null,
@@ -712,14 +837,15 @@
   },
   {
     "seq": 44,
-    "tsMs": 50000,
+    "tsMs": 49000,
     "turnId": null,
     "event": {
       "type": "telemetry.tick",
       "vramUsedMib": 14541,
       "vramTotalMib": 24576,
-      "gpuPercent": 1.0,
-      "cpuPercent": 4.0,
+      "gpuPercent": 3.0,
+      "gpuName": "NVIDIA GeForce RTX 4090",
+      "cpuPercent": 8.0,
       "tokensPerSecond": 36.0,
       "lastFirstTokenMs": 480,
       "lastFirstWordMs": null,
@@ -729,14 +855,15 @@
   },
   {
     "seq": 45,
-    "tsMs": 51000,
+    "tsMs": 50000,
     "turnId": null,
     "event": {
       "type": "telemetry.tick",
       "vramUsedMib": 14541,
       "vramTotalMib": 24576,
-      "gpuPercent": 1.5,
-      "cpuPercent": 5.0,
+      "gpuPercent": 1.0,
+      "gpuName": "NVIDIA GeForce RTX 4090",
+      "cpuPercent": 4.0,
       "tokensPerSecond": 36.0,
       "lastFirstTokenMs": 480,
       "lastFirstWordMs": null,
@@ -746,14 +873,15 @@
   },
   {
     "seq": 46,
-    "tsMs": 52000,
+    "tsMs": 51000,
     "turnId": null,
     "event": {
       "type": "telemetry.tick",
       "vramUsedMib": 14541,
       "vramTotalMib": 24576,
-      "gpuPercent": 2.0,
-      "cpuPercent": 6.0,
+      "gpuPercent": 1.5,
+      "gpuName": "NVIDIA GeForce RTX 4090",
+      "cpuPercent": 5.0,
       "tokensPerSecond": 36.0,
       "lastFirstTokenMs": 480,
       "lastFirstWordMs": null,
@@ -763,14 +891,15 @@
   },
   {
     "seq": 47,
-    "tsMs": 53000,
+    "tsMs": 52000,
     "turnId": null,
     "event": {
       "type": "telemetry.tick",
       "vramUsedMib": 14541,
       "vramTotalMib": 24576,
-      "gpuPercent": 2.5,
-      "cpuPercent": 7.0,
+      "gpuPercent": 2.0,
+      "gpuName": "NVIDIA GeForce RTX 4090",
+      "cpuPercent": 6.0,
       "tokensPerSecond": 36.0,
       "lastFirstTokenMs": 480,
       "lastFirstWordMs": null,
@@ -780,14 +909,15 @@
   },
   {
     "seq": 48,
-    "tsMs": 54000,
+    "tsMs": 53000,
     "turnId": null,
     "event": {
       "type": "telemetry.tick",
       "vramUsedMib": 14541,
       "vramTotalMib": 24576,
-      "gpuPercent": 3.0,
-      "cpuPercent": 8.0,
+      "gpuPercent": 2.5,
+      "gpuName": "NVIDIA GeForce RTX 4090",
+      "cpuPercent": 7.0,
       "tokensPerSecond": 36.0,
       "lastFirstTokenMs": 480,
       "lastFirstWordMs": null,
@@ -797,14 +927,15 @@
   },
   {
     "seq": 49,
-    "tsMs": 55000,
+    "tsMs": 54000,
     "turnId": null,
     "event": {
       "type": "telemetry.tick",
       "vramUsedMib": 14541,
       "vramTotalMib": 24576,
-      "gpuPercent": 1.0,
-      "cpuPercent": 4.0,
+      "gpuPercent": 3.0,
+      "gpuName": "NVIDIA GeForce RTX 4090",
+      "cpuPercent": 8.0,
       "tokensPerSecond": 36.0,
       "lastFirstTokenMs": 480,
       "lastFirstWordMs": null,
@@ -814,81 +945,14 @@
   },
   {
     "seq": 50,
-    "tsMs": 56000,
-    "turnId": null,
-    "event": {
-      "type": "telemetry.tick",
-      "vramUsedMib": 14541,
-      "vramTotalMib": 24576,
-      "gpuPercent": 1.5,
-      "cpuPercent": 5.0,
-      "tokensPerSecond": 36.0,
-      "lastFirstTokenMs": 480,
-      "lastFirstWordMs": null,
-      "contextUsedTokens": 18200,
-      "contextMaxTokens": 32768
-    }
-  },
-  {
-    "seq": 51,
-    "tsMs": 57000,
-    "turnId": null,
-    "event": {
-      "type": "telemetry.tick",
-      "vramUsedMib": 14541,
-      "vramTotalMib": 24576,
-      "gpuPercent": 2.0,
-      "cpuPercent": 6.0,
-      "tokensPerSecond": 36.0,
-      "lastFirstTokenMs": 480,
-      "lastFirstWordMs": null,
-      "contextUsedTokens": 18200,
-      "contextMaxTokens": 32768
-    }
-  },
-  {
-    "seq": 52,
-    "tsMs": 58000,
-    "turnId": null,
-    "event": {
-      "type": "telemetry.tick",
-      "vramUsedMib": 14541,
-      "vramTotalMib": 24576,
-      "gpuPercent": 2.5,
-      "cpuPercent": 7.0,
-      "tokensPerSecond": 36.0,
-      "lastFirstTokenMs": 480,
-      "lastFirstWordMs": null,
-      "contextUsedTokens": 18200,
-      "contextMaxTokens": 32768
-    }
-  },
-  {
-    "seq": 53,
-    "tsMs": 59000,
-    "turnId": null,
-    "event": {
-      "type": "telemetry.tick",
-      "vramUsedMib": 14541,
-      "vramTotalMib": 24576,
-      "gpuPercent": 3.0,
-      "cpuPercent": 8.0,
-      "tokensPerSecond": 36.0,
-      "lastFirstTokenMs": 480,
-      "lastFirstWordMs": null,
-      "contextUsedTokens": 18200,
-      "contextMaxTokens": 32768
-    }
-  },
-  {
-    "seq": 54,
-    "tsMs": 60000,
+    "tsMs": 55000,
     "turnId": null,
     "event": {
       "type": "telemetry.tick",
       "vramUsedMib": 14541,
       "vramTotalMib": 24576,
       "gpuPercent": 1.0,
+      "gpuName": "NVIDIA GeForce RTX 4090",
       "cpuPercent": 4.0,
       "tokensPerSecond": 36.0,
       "lastFirstTokenMs": 480,
@@ -898,14 +962,15 @@
     }
   },
   {
-    "seq": 55,
-    "tsMs": 61000,
+    "seq": 51,
+    "tsMs": 56000,
     "turnId": null,
     "event": {
       "type": "telemetry.tick",
       "vramUsedMib": 14541,
       "vramTotalMib": 24576,
       "gpuPercent": 1.5,
+      "gpuName": "NVIDIA GeForce RTX 4090",
       "cpuPercent": 5.0,
       "tokensPerSecond": 36.0,
       "lastFirstTokenMs": 480,
@@ -915,14 +980,15 @@
     }
   },
   {
-    "seq": 56,
-    "tsMs": 62000,
+    "seq": 52,
+    "tsMs": 57000,
     "turnId": null,
     "event": {
       "type": "telemetry.tick",
       "vramUsedMib": 14541,
       "vramTotalMib": 24576,
       "gpuPercent": 2.0,
+      "gpuName": "NVIDIA GeForce RTX 4090",
       "cpuPercent": 6.0,
       "tokensPerSecond": 36.0,
       "lastFirstTokenMs": 480,
@@ -932,14 +998,15 @@
     }
   },
   {
-    "seq": 57,
-    "tsMs": 63000,
+    "seq": 53,
+    "tsMs": 58000,
     "turnId": null,
     "event": {
       "type": "telemetry.tick",
       "vramUsedMib": 14541,
       "vramTotalMib": 24576,
       "gpuPercent": 2.5,
+      "gpuName": "NVIDIA GeForce RTX 4090",
       "cpuPercent": 7.0,
       "tokensPerSecond": 36.0,
       "lastFirstTokenMs": 480,
@@ -949,14 +1016,15 @@
     }
   },
   {
-    "seq": 58,
-    "tsMs": 64000,
+    "seq": 54,
+    "tsMs": 59000,
     "turnId": null,
     "event": {
       "type": "telemetry.tick",
       "vramUsedMib": 14541,
       "vramTotalMib": 24576,
       "gpuPercent": 3.0,
+      "gpuName": "NVIDIA GeForce RTX 4090",
       "cpuPercent": 8.0,
       "tokensPerSecond": 36.0,
       "lastFirstTokenMs": 480,
@@ -966,7 +1034,97 @@
     }
   },
   {
+    "seq": 55,
+    "tsMs": 60000,
+    "turnId": null,
+    "event": {
+      "type": "telemetry.tick",
+      "vramUsedMib": 14541,
+      "vramTotalMib": 24576,
+      "gpuPercent": 1.0,
+      "gpuName": "NVIDIA GeForce RTX 4090",
+      "cpuPercent": 4.0,
+      "tokensPerSecond": 36.0,
+      "lastFirstTokenMs": 480,
+      "lastFirstWordMs": null,
+      "contextUsedTokens": 18200,
+      "contextMaxTokens": 32768
+    }
+  },
+  {
+    "seq": 56,
+    "tsMs": 61000,
+    "turnId": null,
+    "event": {
+      "type": "telemetry.tick",
+      "vramUsedMib": 14541,
+      "vramTotalMib": 24576,
+      "gpuPercent": 1.5,
+      "gpuName": "NVIDIA GeForce RTX 4090",
+      "cpuPercent": 5.0,
+      "tokensPerSecond": 36.0,
+      "lastFirstTokenMs": 480,
+      "lastFirstWordMs": null,
+      "contextUsedTokens": 18200,
+      "contextMaxTokens": 32768
+    }
+  },
+  {
+    "seq": 57,
+    "tsMs": 62000,
+    "turnId": null,
+    "event": {
+      "type": "telemetry.tick",
+      "vramUsedMib": 14541,
+      "vramTotalMib": 24576,
+      "gpuPercent": 2.0,
+      "gpuName": "NVIDIA GeForce RTX 4090",
+      "cpuPercent": 6.0,
+      "tokensPerSecond": 36.0,
+      "lastFirstTokenMs": 480,
+      "lastFirstWordMs": null,
+      "contextUsedTokens": 18200,
+      "contextMaxTokens": 32768
+    }
+  },
+  {
+    "seq": 58,
+    "tsMs": 63000,
+    "turnId": null,
+    "event": {
+      "type": "telemetry.tick",
+      "vramUsedMib": 14541,
+      "vramTotalMib": 24576,
+      "gpuPercent": 2.5,
+      "gpuName": "NVIDIA GeForce RTX 4090",
+      "cpuPercent": 7.0,
+      "tokensPerSecond": 36.0,
+      "lastFirstTokenMs": 480,
+      "lastFirstWordMs": null,
+      "contextUsedTokens": 18200,
+      "contextMaxTokens": 32768
+    }
+  },
+  {
     "seq": 59,
+    "tsMs": 64000,
+    "turnId": null,
+    "event": {
+      "type": "telemetry.tick",
+      "vramUsedMib": 14541,
+      "vramTotalMib": 24576,
+      "gpuPercent": 3.0,
+      "gpuName": "NVIDIA GeForce RTX 4090",
+      "cpuPercent": 8.0,
+      "tokensPerSecond": 36.0,
+      "lastFirstTokenMs": 480,
+      "lastFirstWordMs": null,
+      "contextUsedTokens": 18200,
+      "contextMaxTokens": 32768
+    }
+  },
+  {
+    "seq": 60,
     "tsMs": 64500,
     "turnId": "turn-21",
     "event": {
@@ -978,7 +1136,7 @@
     }
   },
   {
-    "seq": 60,
+    "seq": 61,
     "tsMs": 65000,
     "turnId": null,
     "event": {
@@ -986,6 +1144,7 @@
       "vramUsedMib": 17400,
       "vramTotalMib": 24576,
       "gpuPercent": 72.0,
+      "gpuName": "NVIDIA GeForce RTX 4090",
       "cpuPercent": 48.0,
       "tokensPerSecond": 31.0,
       "lastFirstTokenMs": 410,
@@ -995,7 +1154,7 @@
     }
   },
   {
-    "seq": 61,
+    "seq": 62,
     "tsMs": 65500,
     "turnId": "turn-21",
     "event": {
@@ -1004,7 +1163,7 @@
     }
   },
   {
-    "seq": 62,
+    "seq": 63,
     "tsMs": 66000,
     "turnId": null,
     "event": {
@@ -1012,6 +1171,7 @@
       "vramUsedMib": 17400,
       "vramTotalMib": 24576,
       "gpuPercent": 93.0,
+      "gpuName": "NVIDIA GeForce RTX 4090",
       "cpuPercent": 61.0,
       "tokensPerSecond": 36.5,
       "lastFirstTokenMs": 410,
@@ -1021,7 +1181,7 @@
     }
   },
   {
-    "seq": 63,
+    "seq": 64,
     "tsMs": 66500,
     "turnId": "turn-21",
     "event": {
@@ -1030,7 +1190,7 @@
     }
   },
   {
-    "seq": 64,
+    "seq": 65,
     "tsMs": 67000,
     "turnId": null,
     "event": {
@@ -1038,6 +1198,7 @@
       "vramUsedMib": 17400,
       "vramTotalMib": 24576,
       "gpuPercent": 95.0,
+      "gpuName": "NVIDIA GeForce RTX 4090",
       "cpuPercent": 55.0,
       "tokensPerSecond": 39.0,
       "lastFirstTokenMs": 410,
@@ -1047,7 +1208,7 @@
     }
   },
   {
-    "seq": 65,
+    "seq": 66,
     "tsMs": 67500,
     "turnId": "turn-21",
     "event": {
@@ -1056,7 +1217,7 @@
     }
   },
   {
-    "seq": 66,
+    "seq": 67,
     "tsMs": 68000,
     "turnId": null,
     "event": {
@@ -1064,6 +1225,7 @@
       "vramUsedMib": 17400,
       "vramTotalMib": 24576,
       "gpuPercent": 91.0,
+      "gpuName": "NVIDIA GeForce RTX 4090",
       "cpuPercent": 52.0,
       "tokensPerSecond": 40.5,
       "lastFirstTokenMs": 410,
@@ -1073,7 +1235,7 @@
     }
   },
   {
-    "seq": 67,
+    "seq": 68,
     "tsMs": 68500,
     "turnId": "turn-21",
     "event": {
@@ -1082,7 +1244,7 @@
     }
   },
   {
-    "seq": 68,
+    "seq": 69,
     "tsMs": 69000,
     "turnId": null,
     "event": {
@@ -1090,6 +1252,7 @@
       "vramUsedMib": 17400,
       "vramTotalMib": 24576,
       "gpuPercent": 94.0,
+      "gpuName": "NVIDIA GeForce RTX 4090",
       "cpuPercent": 57.0,
       "tokensPerSecond": 38.0,
       "lastFirstTokenMs": 410,
@@ -1099,7 +1262,7 @@
     }
   },
   {
-    "seq": 69,
+    "seq": 70,
     "tsMs": 69500,
     "turnId": "turn-21",
     "event": {
@@ -1108,7 +1271,7 @@
     }
   },
   {
-    "seq": 70,
+    "seq": 71,
     "tsMs": 70000,
     "turnId": null,
     "event": {
@@ -1116,6 +1279,7 @@
       "vramUsedMib": 17400,
       "vramTotalMib": 24576,
       "gpuPercent": 92.0,
+      "gpuName": "NVIDIA GeForce RTX 4090",
       "cpuPercent": 50.0,
       "tokensPerSecond": 38.5,
       "lastFirstTokenMs": 410,
@@ -1125,7 +1289,7 @@
     }
   },
   {
-    "seq": 71,
+    "seq": 72,
     "tsMs": 70500,
     "turnId": "turn-21",
     "event": {
@@ -1134,7 +1298,7 @@
     }
   },
   {
-    "seq": 72,
+    "seq": 73,
     "tsMs": 70800,
     "turnId": "turn-21",
     "event": {
@@ -1149,7 +1313,7 @@
     }
   },
   {
-    "seq": 73,
+    "seq": 74,
     "tsMs": 71800,
     "turnId": null,
     "event": {
@@ -1157,6 +1321,7 @@
       "vramUsedMib": 17400,
       "vramTotalMib": 24576,
       "gpuPercent": 22.0,
+      "gpuName": "NVIDIA GeForce RTX 4090",
       "cpuPercent": 14.0,
       "tokensPerSecond": 38.5,
       "lastFirstTokenMs": 410,
@@ -1166,7 +1331,7 @@
     }
   },
   {
-    "seq": 74,
+    "seq": 75,
     "tsMs": 72800,
     "turnId": null,
     "event": {
@@ -1174,6 +1339,7 @@
       "vramUsedMib": 14541,
       "vramTotalMib": 24576,
       "gpuPercent": 3.0,
+      "gpuName": "NVIDIA GeForce RTX 4090",
       "cpuPercent": 6.0,
       "tokensPerSecond": 38.5,
       "lastFirstTokenMs": 410,
@@ -1183,7 +1349,7 @@
     }
   },
   {
-    "seq": 75,
+    "seq": 76,
     "tsMs": 73800,
     "turnId": null,
     "event": {
@@ -1191,6 +1357,7 @@
       "vramUsedMib": 14541,
       "vramTotalMib": 24576,
       "gpuPercent": 1.0,
+      "gpuName": "NVIDIA GeForce RTX 4090",
       "cpuPercent": 4.0,
       "tokensPerSecond": 38.5,
       "lastFirstTokenMs": 410,

@@ -2,39 +2,50 @@
   // The bottom of the full screen (mockup `01-plein-ecran.png`):
   // the request between quotes, then the answer written word by word, each
   // word fading in (at the pace of the voice when it reads the answer,
-  // `reveal.ts`), a caret after it while the turn runs, and how it ended
-  // when it was stopped or failed. Each has its own box with a height of
-  // whole lines (`size.ts`), so a long request never runs into the answer
+  // `reveal.ts`), a caret after it while the turn runs or until the first
+  // word shows, and how it ended when it was stopped or failed. Each has its
+  // own box with a height of whole lines (`size.ts`), so a long request never runs into the answer
   // and a long answer never falls under the footer: the request
   // shows its first lines and scrolls; a long answer is written smaller and
   // scrolls in place, following the last word unless the user scrolled up
   // (`follow.ts`). The model's text is shown as plain text, its Markdown
-  // marks hidden (`shownWord`): never `{@html}`. Once it has text, the
+  // marks hidden (`shownWord`): never `{@html}`. Once it has text or a receipt, the
   // answer lights up under the pointer; a click, or Enter while it has the
   // focus, opens it whole in a large panel (`AnswerPanel`), which follows
   // the text as it goes on: all of it received, ahead of the voice too.
+  // Under the words, a receipt per action done, failed or refused, as soon as
+  // the core sends it (ADR-0132): last in the box, so they stay in view.
   import { untrack } from "svelte";
   import type { Clock } from "../../clock";
   import { shownWord } from "../../stores/answer";
   import { isRunning, type TurnView } from "../../stores/hud";
+  import { briefReceipts, receiptLines, receiptsOf } from "../../receipts";
   import { stillMotion } from "../../still";
   import { texts } from "../../texts";
+  import FileChips from "../../ui/FileChips.svelte";
+  import ReceiptLine from "../../ui/ReceiptLine.svelte";
   import AnswerPanel from "./AnswerPanel.svelte";
   import { Follow, atBottom } from "./follow";
   import { FrameTime } from "./frames.svelte";
   import { Reveal, WORD_FADE_MS, WORD_STEP_MS, opacityAt, shownCount } from "./reveal";
-  import { requestOf } from "./request";
+  import { filesOf, requestOf } from "./request";
   import { ANSWER_LINES, REQUEST_LINES, answerSize } from "./size";
 
   let {
     turn,
     clock,
+    partial = "",
     reducedMotion = false,
+    lines = ANSWER_LINES,
   }: {
     turn: TurnView | null;
     clock: Clock;
+    /** The request being spoken, as `listen.partial` gives it; empty when none. */
+    partial?: string;
     /** The core's `reducedMotion` setting; the system's preference also counts (ENF-07). */
     reducedMotion?: boolean;
+    /** The answer's lines at 28 px before it scrolls (`size.ts`). */
+    lines?: number;
   } = $props();
 
   // The clock of a window does not change: read once.
@@ -55,12 +66,21 @@
   // Words before this one have faded in: they are drawn once and left alone.
   const settled = $derived(still ? count : shownCount(schedule.times, frame.now - WORD_FADE_MS));
   const lastAt = $derived(still ? null : (schedule.times.at(-1) ?? null));
-  const size = $derived(answerSize(words));
+  const receipts = $derived(receiptsOf(turn));
+  const room = $derived(receiptLines(lines));
+  const brief = $derived(briefReceipts(receipts, room));
+  // Together they keep to the room: a receipt alone has all of it.
+  const receiptClamp = $derived(receipts.length > 1 ? 1 : room);
+  const size = $derived(answerSize(words, lines, Math.min(receipts.length, room)));
   const running = $derived(isRunning(turn));
   // Frames only while a word is due or fading: the caret blinks in CSS, so
   // a turn waiting on a card asks for no frame (ENF-02).
   const moving = $derived(lastAt !== null && frame.now < lastAt + WORD_FADE_MS);
   const request = $derived(turn === null ? null : requestOf(turn.input));
+  const files = $derived(turn === null ? [] : filesOf(turn.input));
+  const requesting = $derived(request !== null || files.length > 0 || partial !== "");
+  // A finished answer gives way to the request being spoken; a running one stays.
+  const answerShown = $derived(turn !== null && (running || partial === ""));
   const ending = $derived(endingOf(turn));
 
   $effect(() => {
@@ -79,11 +99,11 @@
     following = true;
   });
 
-  // The last word, a new line, the caret or the ending can each push the
+  // The last word, a new line, the caret, the ending or a receipt can each push the
   // text down: the last line comes to the bottom, smoothly unless the user
   // asks for less motion.
   $effect(() => {
-    void [count, running, ending];
+    void [count, running, ending, receipts.length];
     repin();
   });
 
@@ -117,6 +137,7 @@
 
   $effect(() => {
     void request;
+    void partial;
     onrequestscroll();
   });
 
@@ -128,8 +149,18 @@
 
   // The whole answer, large.
   let whole = $state(false);
+  // Closed with its turn: left open, it would come back over the next one's
+  // answer and take the focus. By id: a reload makes a new object for the
+  // same turn (`stores/snapshot.ts`), still being read.
+  const turnId = $derived(turn?.id ?? null);
+  $effect(() => {
+    void turnId;
+    whole = false;
+  });
   const hintId = $props.id();
-  const openable = $derived(turn !== null && turn.text.trim() !== "");
+  const written = $derived(turn !== null && turn.text.trim() !== "");
+  // A receipt cut or only counted is read whole there, before any word too.
+  const openable = $derived(written || receipts.length > 0);
 
   function openWhole(): void {
     // A click that ends a selection of words leaves them selected.
@@ -155,62 +186,79 @@
     style:opacity>{shownWord(words[i].text)}</span
   >{" "}{/snippet}
 
-{#if turn !== null}
-  <div class="conversation" style:--request-lines={REQUEST_LINES} style:--answer-lines={ANSWER_LINES}>
-    {#if request !== null}
-      <!-- Focusable once it scrolls, so a long request scrolls with the keyboard too. -->
-      <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-      <div
-        class="request scroll"
-        class:scrolled={requestScrolled}
-        class:below={requestBelow}
-        bind:this={requestBox}
-        onscroll={onrequestscroll}
-        role="region"
-        aria-label={texts.answer.request}
-        tabindex={requestBelow || requestScrolled ? 0 : -1}
-      >
-        <p>« {request} »</p>
+{#if turn !== null || partial !== ""}
+  <div class="conversation" style:--request-lines={REQUEST_LINES} style:--answer-lines={lines}>
+    {#if requesting}
+      <div class="frame request-frame">
+        <!-- Focusable once it scrolls, so a long request scrolls with the keyboard too. -->
+        <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+        <div
+          class="request scroll"
+          class:scrolled={requestScrolled}
+          class:below={requestBelow}
+          bind:this={requestBox}
+          onscroll={onrequestscroll}
+          role="region"
+          aria-label={texts.answer.request}
+          tabindex={requestBelow || requestScrolled ? 0 : -1}
+        >
+          {#if partial !== ""}
+            <p class="partial">{texts.quoted(`${partial}…`)}</p>
+          {:else if request !== null}
+              <p>{texts.quoted(request)}</p>
+            {/if}{#if partial === "" && files.length > 0}<FileChips paths={files} />{/if}
+        </div>
       </div>
     {/if}
-    {#if count > 0 || running || ending !== null}
-      <!-- Focusable so a long answer scrolls with the keyboard too, and opens
-           large with Enter: a region keeps its words read, which a button's
-           role would hide behind its label. -->
-      <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions, a11y_click_events_have_key_events -->
-      <div
-        class="answer scroll"
-        class:scrolled
-        class:below={!following}
-        class:compact={size === "compact"}
-        class:openable
-        bind:this={box}
-        {onscroll}
-        onclick={openWhole}
-        {onkeydown}
-        role="region"
-        aria-label={texts.answer.region}
-        aria-describedby={openable ? hintId : undefined}
-        tabindex={count > 0 ? 0 : -1}
-      >
-        <p class="text-answer" bind:this={text}>
-          {#each { length: settled }, i}{@render word(i)}{/each}{#each { length: count - settled }, j}{@render word(
-              settled + j,
-              opacityAt(schedule.times[settled + j] ?? 0, frame.now),
-            )}{/each}{#if running}<span class="caret" aria-hidden="true">▍</span>{/if}<span
-              class="ending"
-              class:failed={ending?.failed ?? false}
-              role="status">{ending?.text ?? ""}</span
-            >
-        </p>
+    {#if answerShown && (openable || running || ending !== null)}
+      <div class="frame answer-frame">
+        <!-- Focusable so a long answer scrolls with the keyboard too, and opens
+             large with Enter: a region keeps its words read, which a button's
+             role would hide behind its label. -->
+        <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions, a11y_click_events_have_key_events -->
+        <div
+          class="answer scroll"
+          class:scrolled
+          class:below={!following}
+          class:compact={size === "compact"}
+          class:openable
+          bind:this={box}
+          {onscroll}
+          onclick={openWhole}
+          {onkeydown}
+          role="region"
+          aria-label={texts.answer.region}
+          aria-describedby={openable ? hintId : undefined}
+          tabindex={openable ? 0 : -1}
+        >
+          <p class="text-answer" bind:this={text}>
+            {#each { length: settled }, i}{@render word(i)}{/each}{#each { length: count - settled }, j}{@render word(
+                settled + j,
+                opacityAt(schedule.times[settled + j] ?? 0, frame.now),
+              )}{/each}{#if running || (written && count === 0 && ending === null)}<span class="caret" aria-hidden="true">▍</span>{/if}<span
+                class="ending"
+                class:failed={ending?.failed ?? false}
+                role="status">{ending?.text ?? ""}</span
+              >
+          </p>
+          <!-- Mounted before its first line, so a screen reader hears it. -->
+          <ul class="receipts" style:--receipt-lines={receiptClamp} aria-label={texts.answer.receipts} aria-live="polite">
+            {#each brief.shown as receipt (receipt.id)}
+              <li><ReceiptLine text={receipt.text} outcome={receipt.outcome} /></li>
+            {/each}
+            {#if brief.others > 0}
+              <li class="others">{texts.answer.otherReceipts(brief.others, brief.othersNotDone, brief.shown.length === 0)}</li>
+            {/if}
+          </ul>
+        </div>
       </div>
     {/if}
   </div>
-  {#if openable}
+  {#if openable && answerShown}
     <span class="visually-hidden" id={hintId}>{texts.answer.open}</span>
   {/if}
-  {#if whole && openable}
-    <AnswerPanel {request} text={turn.text} onclose={() => (whole = false)} />
+  {#if whole && openable && answerShown}
+    <AnswerPanel {request} text={turn?.text ?? ""} {receipts} onclose={() => (whole = false)} />
   {/if}
 {/if}
 
@@ -228,13 +276,32 @@
     margin: 0;
   }
 
+  /* Each box sits in a frame that draws its keyboard focus: the box's fade
+     is a mask, which would cut its own outline away. */
+  .frame {
+    /* Never squeezed by the other box: each keeps its own height. */
+    flex-shrink: 0;
+  }
+
+  .frame:has(> .scroll:focus-visible) {
+    outline: var(--focus-ring);
+    outline-offset: var(--space-4);
+  }
+
+  .request-frame {
+    width: 100%;
+  }
+
+  .answer-frame {
+    /* `size.ts` counts what the box's lines of this width hold. */
+    max-width: 820px;
+  }
+
   /* The request and the answer each scroll in a box of whole lines, the
      heights `stage.ts` keeps room for, so neither runs into the
      other nor under the footer. No scroll bar: a short fade at the edge
      says there is more, and the wheel and the keyboard still scroll. */
   .scroll {
-    /* Never squeezed by the other box: each keeps its own height. */
-    flex-shrink: 0;
     max-height: calc(var(--lines) * var(--line));
     /* The fade at an edge with more text past it: a third of a line, so
        the lines in the box stay readable. */
@@ -256,7 +323,7 @@
   }
 
   /* The text is as tall as its lines. Saira's glyph boxes are taller than
-     its leading (39 px for a line of 35 px at 25 px), and each word's span
+     its leading (44 px for a line of 39 px at 28 px), and each word's span
      would add the difference under the last line: the box would scroll
      that far with every line in view, take the fade of a hidden line, and
      draw its first line faded and raised. The glyphs' ink stays inside the
@@ -279,35 +346,35 @@
   }
 
   .scroll:focus-visible {
-    outline: var(--focus-ring);
-    outline-offset: var(--space-4);
+    outline: none;
   }
 
   .request {
     --lines: var(--request-lines);
-    --line: calc(var(--leading-body) * var(--text-section));
+    --line: calc(var(--leading-body) * var(--text-body));
     /* Half its last line, so a request cut there reads as going on. */
     --fade-bottom: calc(var(--line) / 2);
-    width: 100%;
-    font-size: var(--text-section);
+    font-size: var(--text-body);
     line-height: var(--leading-body);
     color: var(--color-text-muted);
     overflow-wrap: anywhere;
   }
 
+  .partial {
+    font-style: italic;
+  }
+
   .answer {
-    --size: var(--text-answer);
+    --size: var(--text-title);
     --line: calc(var(--leading-answer) * var(--size));
     /* At the mockup's size, whatever the size: it never grows over the
-       footer (`stage.ts`'s `CHIPS_FROM_BOTTOM`); written smaller, more
+       footer (`stage.ts`'s `chipsFromBottom`); written smaller, more
        lines show in the same box. */
     --lines: var(--answer-lines);
-    max-height: calc(var(--lines) * var(--leading-answer) * var(--text-answer));
+    max-height: calc(var(--lines) * var(--leading-answer) * var(--text-title));
     /* A whole line: the words that went up fade out, and a smaller line
        cut at the box's top never shows half its letters sharp. */
     --fade-top: var(--line);
-    /* `size.ts` counts what the box's lines of this width hold. */
-    max-width: 820px;
   }
 
   /* An answer that opens large: under the pointer, a faint glow of the
@@ -326,7 +393,7 @@
 
   /* A long answer: smaller, so more of it fits in the same box. */
   .answer.compact {
-    --size: var(--text-subtitle);
+    --size: var(--text-heading);
   }
 
 
@@ -336,6 +403,25 @@
     transition: font-size var(--duration-word) var(--ease-fade);
     text-wrap: pretty;
     overflow-wrap: anywhere;
+  }
+
+  .receipts {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--text-body);
+    line-height: var(--leading-body);
+    color: var(--color-text-soft);
+  }
+
+  /* A long one (a mail to many people) never pushes the answer out: whole in
+     the large panel and in the history. */
+  .receipts li {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: var(--receipt-lines);
+    line-clamp: var(--receipt-lines);
+    overflow: hidden;
   }
 
   /* The mockup's caret: shown, then hidden, each half of 1 s. Stopped with

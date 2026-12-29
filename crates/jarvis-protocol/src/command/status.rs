@@ -12,6 +12,7 @@ use crate::permission::PermissionRequest;
 use crate::settings::CoreSettings;
 use crate::shortcut::ShortcutStatus;
 use crate::theme::Theme;
+use crate::upcoming::UpcomingItem;
 use crate::update::UpdateState;
 use crate::voice::{ListenState, VoiceHealth, VoiceMode};
 
@@ -22,7 +23,7 @@ use crate::voice::{ListenState, VoiceHealth, VoiceMode};
 pub struct CoreStatus {
     /// Listening state.
     pub listen: ListenState,
-    /// Microphone mode.
+    /// Microphone mode (`voice.mode`), whether or not a key is held.
     pub voice_mode: VoiceMode,
     /// `false` when the assistant's voice is cut (EF-14).
     pub voice_output: bool,
@@ -63,4 +64,7 @@ pub struct CoreStatus {
     /// Each global shortcut and whether it works (`shortcuts.state`), kept
     /// by the bus; empty until the shell published one.
     pub shortcuts: Vec<ShortcutStatus>,
+    /// What comes next (`upcoming.changed`), kept by the bus; `None` when
+    /// nothing is to come.
+    pub upcoming: Option<UpcomingItem>,
 }

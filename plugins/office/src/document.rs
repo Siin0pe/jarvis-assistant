@@ -69,7 +69,7 @@ impl Selector {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{Kind, Selector};
 
     #[test]
     fn a_window_name_stays_a_name() {

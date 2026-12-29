@@ -21,7 +21,7 @@ describe("formatClock", () => {
 
   it("writes them in English when Jarvis speaks English", () => {
     const at = new Date(2026, 11, 1, 21, 5).getTime();
-    expect(formatClock(at, "en")).toMatchObject({ time: "21:05", date: "Tuesday, December 1" });
+    expect(formatClock(at, "en")).toMatchObject({ time: "21:05", date: "Tuesday 1 December" });
   });
 
   it("wakes at the next minute", () => {
@@ -35,6 +35,7 @@ function tick(fields: Partial<Telemetry> = {}): Telemetry {
     vramUsedMib: 14_541,
     vramTotalMib: 24_576,
     gpuPercent: null,
+    gpuName: null,
     cpuPercent: 11.6,
     tokensPerSecond: 38,
     lastFirstWordMs: null,
@@ -121,8 +122,8 @@ function plugin(id: string, name: string, permissions: PluginPermission[], windo
     manifest: {
       plugin: {
         id,
-        name,
-        description: "",
+        name: { en: name },
+        description: { en: "" },
         version: "0.1.0",
         api: "1",
         defaultEnabled: true,

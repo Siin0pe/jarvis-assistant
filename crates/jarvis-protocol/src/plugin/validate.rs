@@ -13,12 +13,15 @@ use super::interface::{
     event_scope,
 };
 use super::manifest::{
-    DuplicateKind, EngineSurface, ManifestError, PLUGIN_API, PluginManifest, PluginPermission,
+    EngineSurface, PLUGIN_API, PluginManifest, PluginPermission, SUGGESTION_MAX_CHARS,
 };
+use super::manifest_error::{DuplicateKind, ManifestError};
 use super::rules::ToolRules;
 use super::settings::SettingKind;
+use crate::connection::is_invisible;
 use crate::event::EVENT_TYPES;
 use crate::ids::PluginId;
+use crate::tool::Localized;
 
 mod syntax;
 
@@ -83,11 +86,11 @@ impl PluginManifest {
             return Err(bad_id());
         }
         // The only label of the plugin's switch and chip (ENF-07).
-        if meta.name.trim().is_empty() {
+        if meta.name.values().any(|text| text.trim().is_empty()) {
             return Err(ManifestError::EmptyLabel(meta.id.to_string()));
         }
         // Shown under the name in the settings (EF-11): never a blank line.
-        if meta.description.trim().is_empty() {
+        if meta.description.values().any(|text| text.trim().is_empty()) {
             return Err(ManifestError::NoDescription(meta.id.to_string()));
         }
         self.validate_requires()?;
@@ -283,7 +286,7 @@ impl PluginManifest {
         )?;
         for setting in &self.settings {
             name_check("setting", &setting.key, Dots::Refused)?;
-            if setting.label.trim().is_empty() {
+            if setting.label.values().any(|label| label.trim().is_empty()) {
                 return Err(ManifestError::EmptyLabel(setting.key.clone()));
             }
             let is_choice = setting.kind == SettingKind::Choice;
@@ -345,33 +348,51 @@ fn validate_engine(engine: &EngineSurface) -> Result<(), ManifestError> {
         }
         // A label shown blank would be an activity row with no words.
         if let Some(label) = &tool.label
-            && (label.en.trim().is_empty() || label.fr.trim().is_empty())
+            && label.values().any(|text| text.trim().is_empty())
         {
             return Err(ManifestError::EmptyLabel(tool.name.clone()));
         }
         // A blank sentence would make the wait silent.
         if let Some(slow) = &tool.slow
-            && (slow.en.trim().is_empty() || slow.fr.trim().is_empty())
+            && slow.values().any(|text| text.trim().is_empty())
         {
             return Err(ManifestError::EmptyLabel(tool.name.clone()));
+        }
+        // The HUD sends the text its button shows: nothing blank, truncated,
+        // broken over lines, drawn as nothing or reordering what is read.
+        if let Some(suggestion) = &tool.suggestion {
+            let valid = |text: &str| {
+                !text.trim().is_empty()
+                    && text.chars().count() <= SUGGESTION_MAX_CHARS
+                    && !text.chars().any(|c| {
+                        c.is_control() || is_invisible(c) || matches!(c, '\u{2028}' | '\u{2029}')
+                    })
+            };
+            if !suggestion.values().all(valid) {
+                return Err(ManifestError::BadSuggestion(tool.name.clone()));
+            }
         }
         // What belongs to one kind of tool only (a confirmation, a wait
         // sentence) is checked by parsing the tool as the gate keeps it.
         ToolRules::check(tool)?;
-        // Each language is a template of its own, and none is left blank.
-        if let Some(summary) = &tool.summary
-            && let Some(bad) = summary
-                .both()
-                .into_iter()
-                .find(|text| text.trim().is_empty() || !is_template(text))
-        {
+        if let Some(bad) = tool.summary.as_ref().and_then(bad_template) {
             return Err(ManifestError::BadSummary(bad.to_owned()));
+        }
+        if let Some(bad) = tool.receipt.as_ref().and_then(bad_template) {
+            return Err(ManifestError::BadReceipt(bad.to_owned()));
         }
     }
     if let Some(skills) = &engine.skills {
         relative(skills)?;
     }
     Ok(())
+}
+
+/// The first language of `text` that is blank or no template: each one is a
+/// template of its own.
+fn bad_template(text: &Localized) -> Option<&str> {
+    text.values()
+        .find(|text| text.trim().is_empty() || !is_template(text))
 }
 
 fn unique<'a>(
@@ -462,7 +483,7 @@ mod tests {
     #[test]
     fn a_setting_key_is_one_slug() {
         let result = PluginManifest::from_toml(&format!(
-            "{BASE}[engine]\nskills = \"skills/\"\n[[settings]]\nkey = \"a.b\"\nlabel = \"L\"\nkind = \"text\"\n"
+            "{BASE}[engine]\nskills = \"skills/\"\n[[settings]]\nkey = \"a.b\"\nlabel = {{ en = \"L\", fr = \"L\" }}\nkind = \"text\"\n"
         ));
         assert!(matches!(
             result,
@@ -471,5 +492,69 @@ mod tests {
                 ..
             })
         ));
+    }
+
+    #[test]
+    fn a_setting_label_requires_english_and_refuses_blank_texts() {
+        let labelled = |label: &str| {
+            PluginManifest::from_toml(&format!(
+                "{BASE}[engine]\nskills = \"skills/\"\n[[settings]]\nkey = \"k\"\nlabel = {label}\nkind = \"text\"\n"
+            ))
+        };
+        assert!(labelled("{ en = \"Label\", fr = \"Libellé\" }").is_ok());
+        assert!(labelled("{ en = \"Label\" }").is_ok());
+        for blank in [
+            "{ en = \" \", fr = \"Libellé\" }",
+            "{ en = \"Label\", fr = \"\" }",
+        ] {
+            assert!(
+                matches!(labelled(blank), Err(ManifestError::EmptyLabel(key)) if key == "k"),
+                "{blank}"
+            );
+        }
+        assert!(matches!(
+            labelled("\"Label\""),
+            Err(ManifestError::Parse(_))
+        ));
+        assert!(matches!(
+            labelled("{ fr = \"Libellé\" }"),
+            Err(ManifestError::Parse(_))
+        ));
+    }
+
+    #[test]
+    fn a_suggestion_is_a_short_phrase_in_both_languages() {
+        let valid = |en: &str, fr: &str| {
+            manifest(
+                &format!(
+                    "[engine]\nskills = \"skills/\"\ntools = [{{ name = \"x.do\", suggestion = {{ en = \"{en}\", fr = \"{fr}\" }} }}]\n"
+                ),
+                "",
+                "",
+            )
+        };
+        assert!(valid("What time is it?", "Quelle heure est-il ?").is_ok());
+        let long_en = "a".repeat(SUGGESTION_MAX_CHARS);
+        let long_fr = "é".repeat(SUGGESTION_MAX_CHARS);
+        assert!(valid(&long_en, &long_fr).is_ok());
+        let too_long_en = "a".repeat(SUGGESTION_MAX_CHARS + 1);
+        let too_long_fr = "é".repeat(SUGGESTION_MAX_CHARS + 1);
+        for (en, fr) in [
+            ("", "Quelle heure est-il ?"),
+            ("What time is it?", "   "),
+            (too_long_en.as_str(), "Quelle heure est-il ?"),
+            ("What time is it?", too_long_fr.as_str()),
+            // TOML escapes, read by the parser as the characters themselves.
+            ("What time\\nis it?", "Quelle heure est-il ?"),
+            ("What time is it?", "Quelle heure\\t est-il ?"),
+            ("\\u200B", "Quelle heure est-il ?"),
+            ("What time is it?", "Quelle heure \\u202E est-il ?"),
+            ("What time\\u2028is it?", "Quelle heure est-il ?"),
+        ] {
+            assert!(
+                matches!(valid(en, fr), Err(ManifestError::BadSuggestion(name)) if name == "x.do"),
+                "{en:?} / {fr:?}"
+            );
+        }
     }
 }

@@ -2,21 +2,21 @@
 //! model fills a structure it has seen far more reliably than one it has only
 //! read about.
 
+use jarvis_protocol::Lang;
 use rmcp::model::Tool;
 
 use crate::document::Format;
 use crate::exercises::MAX_EXERCISES;
-use crate::sheet::{MAX_LIST_ITEMS, MAX_SECTIONS};
 
 use super::names::{WRITE_EXERCISES, WRITE_SHEET};
 
 /// What the sheet's description says.
 const SHEET: &str = concat!(
     "Write a revision sheet of the course you read. The plugin lays it out itself: a title, ",
-    "a box of key points, the sections with their points, definitions and coloured code, a box ",
+    "a box of key points, the sections with their points, definitions and code, a box ",
     "of pitfalls and a summary. You only fill the fields: never write Markdown, HTML or layout. ",
-    "Write it beside the course: the course's folder, the course's name followed by ' - fiche', ",
-    "and the format's extension. 'format' is \"pdf\" unless the user asks for Word (\"docx\"), ",
+    "Write it beside the course: the course's folder, the course's name followed by ' - ' and ",
+    "\"revision sheet\" in the user's language, and the format's extension. 'format' is \"pdf\" unless the user asks for Word (\"docx\"), ",
     "Markdown (\"md\") or a web page (\"html\"). The file opens once written. Text between ",
     "backticks is shown as code. Put the course's page of each section in 'pages'. A file at ",
     "'path' is replaced; the user is asked first. To change a Word sheet afterwards, ",
@@ -34,15 +34,16 @@ const SHEET: &str = concat!(
 /// What the exercises' description says.
 const EXERCISES: &str = concat!(
     "Write exercises on the course you read and their correction, as two separate files laid ",
-    "out by the plugin: the exercises grouped by level, then the correction beside them as ",
-    "'<name>-corrige' with the same extension. Each exercise comes from the course: a statement ",
+    "out by the plugin: the exercises grouped by level, then the correction beside them, named ",
+    "after them with a short suffix in the document's language. Each exercise comes from the course: a statement ",
     "the user can do without the correction, its level (\"easy\": a direct question on the ",
     "course, \"medium\": two notions together, \"hard\": a problem to solve), its worked answer ",
     "and the course's page. Give 3 to 6 exercises of mixed levels unless the user asks ",
     "otherwise. You only fill the fields: never write Markdown, HTML or layout. Write them ",
-    "beside the course, named after it followed by ' - exercices'. 'format' is \"pdf\" unless ",
-    "the user asks for \"docx\", \"md\" or \"html\". The exercises open once written. Files at ",
-    "either path are replaced; the user is asked first. Example: ",
+    "beside the course, named after it followed by ' - ' and \"exercises\" in the user's language. 'format' is \"pdf\" unless ",
+    "the user asks for \"docx\", \"md\" or \"html\". The exercises open once written. A file ",
+    "at 'path' is replaced; the user is asked first. The correction replaces no file: when its ",
+    "file already exists, nothing is written, so give another name. Example: ",
     r#"{"path": "C:\\Cours\\TP Pointeurs - exercices.pdf", "title": "Les pointeurs en C", "#,
     r#""course": "TP Pointeurs", "exercises": [{"level": "easy", "statement": "Que vaut `*p` "#,
     r#"après ce code ?", "code": "int x = 3;\nint *p = &x;", "codeLanguage": "c", "#,
@@ -57,7 +58,6 @@ pub(super) fn write_sheet() -> Tool {
     let list = |description: &str| {
         serde_json::json!({
             "type": "array",
-            "maxItems": MAX_LIST_ITEMS,
             "items": { "type": "string" },
             "description": description
         })
@@ -81,7 +81,6 @@ pub(super) fn write_sheet() -> Tool {
                 "sections": {
                     "type": "array",
                     "minItems": 1,
-                    "maxItems": MAX_SECTIONS,
                     "items": {
                         "type": "object",
                         "properties": {
@@ -90,7 +89,6 @@ pub(super) fn write_sheet() -> Tool {
                             "points": list("Its points, one short sentence each."),
                             "definitions": {
                                 "type": "array",
-                                "maxItems": MAX_LIST_ITEMS,
                                 "items": {
                                     "type": "object",
                                     "properties": {
@@ -103,7 +101,6 @@ pub(super) fn write_sheet() -> Tool {
                             },
                             "examples": {
                                 "type": "array",
-                                "maxItems": MAX_LIST_ITEMS,
                                 "items": example()
                             },
                             "pages": { "type": "string", "description": "The course's pages: \"page 3\"." }
@@ -187,8 +184,7 @@ fn open() -> serde_json::Value {
 fn language() -> serde_json::Value {
     serde_json::json!({
         "type": "string",
-        "enum": ["fr", "en"],
-        "default": "fr",
+        "enum": Lang::ALL.map(|lang| lang.code()),
         "description": "The language of the titles the plugin adds: the user's."
     })
 }
@@ -209,7 +205,7 @@ fn example() -> serde_json::Value {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{EXERCISES, Format, SHEET};
     use crate::exercises::ExercisesArgs;
     use crate::sheet::SheetArgs;
 

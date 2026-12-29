@@ -15,6 +15,7 @@ use jarvis_protocol::{
 use super::Orchestrator;
 use crate::events::Delivery;
 use crate::listen::ListenTimeouts;
+use crate::messages;
 
 impl Orchestrator {
     /// The settings in use (`settings.get`).
@@ -30,7 +31,8 @@ impl Orchestrator {
     /// client read (`conflict` when another change came first), each value
     /// ([`CoreSettings::check`]), the shortcuts' keys, which only
     /// `shortcut.set` changes since the system must accept them first, and
-    /// a new microphone, which must be one the voice lists. Then the
+    /// a new microphone, which must be one the voice lists. A voice that refuses
+    /// the microphone's mode refuses the change of `pushToTalk`. Then the
     /// settings apply at once: the answers' language and the thinking mode
     /// from the next turn, the listening timers from the next window, the
     /// voice off at once (as `voice.output`), and the voice's own settings
@@ -45,26 +47,34 @@ impl Orchestrator {
         // a shortcut, another update): this one was checked against older
         // settings. No lock waits for them, so a slow record never delays
         // the next change (§6.1: a voice cut stops within 100 ms).
-        let applied = self.change_settings(|in_use| {
-            if in_use.revision != current.revision {
-                return Err(CommandError::Conflict {
-                    current: in_use.revision,
-                });
-            }
-            *in_use = CoreSettings {
-                revision: in_use.revision,
-                ..settings
-            };
-            if in_use.voice_output != current.voice_output {
-                self.bus.publish(
-                    None,
-                    Event::VoiceOutput {
-                        enabled: in_use.voice_output,
-                    },
-                );
-            }
-            Ok(true)
-        });
+        let push_to_talk = settings.push_to_talk;
+        let change = || {
+            self.change_settings(|in_use| {
+                if in_use.revision != current.revision {
+                    return Err(CommandError::Conflict {
+                        current: in_use.revision,
+                    });
+                }
+                *in_use = CoreSettings {
+                    revision: in_use.revision,
+                    ..settings
+                };
+                if in_use.voice_output != current.voice_output {
+                    self.bus.publish(
+                        None,
+                        Event::VoiceOutput {
+                            enabled: in_use.voice_output,
+                        },
+                    );
+                }
+                Ok(true)
+            })
+        };
+        let applied = if push_to_talk == current.push_to_talk {
+            change()
+        } else {
+            self.change_push_to_talk(push_to_talk, change).await
+        };
         let applied = match applied {
             Ok(Some(applied)) => applied,
             // Never: an update always reports a change.
@@ -74,7 +84,7 @@ impl Orchestrator {
         // A later change may have turned the voice back on since this one:
         // the value in force decides, never the one this change carried.
         if current.voice_output && !self.voice_output() {
-            self.voice.stop().await;
+            self.cut_voice().await;
         }
         let configure = async {
             // The settings in use now, not `applied`: a later change may
@@ -98,7 +108,7 @@ impl Orchestrator {
     /// `settings.changed` goes out under the same lock, so clients get the
     /// changes in revision order. Returns the new settings, `None` when
     /// nothing changed.
-    fn change_settings<E>(
+    pub(super) fn change_settings<E>(
         &self,
         change: impl FnOnce(&mut CoreSettings) -> Result<bool, E>,
     ) -> Result<Option<CoreSettings>, E> {
@@ -178,78 +188,6 @@ impl Orchestrator {
         });
     }
 
-    /// Turns the spoken answers on or off (`voice.output`, EF-14), and
-    /// records the choice in `config.toml` for the next start.
-    ///
-    /// Off, the voice stops at once, the sentence being spoken included, and
-    /// the rest of the answer is only shown. Back on, only the sentences that
-    /// come next are spoken: past answers are never read again.
-    ///
-    /// The change applies before it is recorded, so a slow disk never delays
-    /// it (§6.1: speech stops within 100 ms). It stands whatever happens to
-    /// the file: a failed record is logged and shown as a notice.
-    pub async fn set_voice_output(&self, enabled: bool) {
-        self.apply_voice_output(enabled).await;
-        self.voice_record().await;
-    }
-
-    /// The part of [`set_voice_output`](Self::set_voice_output) that takes
-    /// effect at once, without the disk: the caller records after it
-    /// ([`record_voice_output_apart`](Self::record_voice_output_apart)).
-    pub(super) async fn apply_voice_output(&self, enabled: bool) {
-        let Ok(_) = self.change_settings(|in_use| {
-            self.bus.publish(None, Event::VoiceOutput { enabled });
-            // The same value again changes no setting: no new revision,
-            // which would refuse a settings screen's next save.
-            let changed = in_use.voice_output != enabled;
-            in_use.voice_output = enabled;
-            Ok::<_, Infallible>(changed)
-        });
-        // A later change may have turned the voice back on since this one:
-        // the value in force decides, never the one this change asked for.
-        if !enabled && !self.voice_output() {
-            self.voice.stop().await;
-        }
-    }
-
-    /// The record of the voice output in use, a future that owns what it
-    /// needs: awaited by `voice.output`, spawned for a spoken command. One
-    /// record at a time, each saving the value in use when it starts:
-    /// whatever order the changes came in, the last record saves the last
-    /// value, and the file never ends on an older one.
-    fn voice_record(&self) -> impl Future<Output = ()> + Send + 'static {
-        let one_at_a_time = Arc::clone(&self.settings_write);
-        let shared = Arc::clone(&self.shared);
-        let store = Arc::clone(&self.settings);
-        let bus = self.bus.clone();
-        async move {
-            let _one_at_a_time = one_at_a_time.lock().await;
-            let (enabled, language) = {
-                let shared = shared.lock();
-                let in_use = &shared.config.settings;
-                (in_use.voice_output, in_use.language)
-            };
-            if let Err(failure) = save(store, move |store| store.save_voice_output(enabled)).await {
-                tracing::error!(enabled, error = %failure, "cannot record the voice output");
-                // Never said aloud once the voice is cut.
-                bus.notify(
-                    NoticeLevel::Warning,
-                    voice_not_recorded(language, enabled),
-                    Delivery::as_answers(enabled),
-                );
-            }
-        }
-    }
-
-    /// Records the voice output in a task of its own, for a spoken command:
-    /// the voice's events are handled one at a time, and « stop » must not
-    /// wait for the disk. Tracked, so that
-    /// [`flush_settings`](Self::flush_settings) waits for it. One task per
-    /// command said, so their number follows the pace of speech.
-    pub(super) fn record_voice_output_apart(&self) {
-        self.records.spawn(self.voice_record());
-    }
-
     /// Waits for the records spoken commands started (the end of Jarvis).
     pub async fn flush_settings(&self) {
         self.records.close();
@@ -260,7 +198,7 @@ impl Orchestrator {
     /// Records the settings in use: the store writes the keys that differ
     /// from what the file holds, so a failed record is written by the next
     /// change. One record at a time, as the voice output's.
-    async fn record_settings(&self) {
+    pub(super) async fn record_settings(&self) {
         let _one_at_a_time = self.settings_write.lock().await;
         let settings = self.settings();
         let language = settings.language;
@@ -281,17 +219,11 @@ impl Orchestrator {
     ) -> Result<(), String> {
         save(Arc::clone(&self.settings), record).await
     }
-
-    /// Whether the answers are spoken (EF-14).
-    #[must_use]
-    pub fn voice_output(&self) -> bool {
-        self.shared.lock().config.settings.voice_output
-    }
 }
 
 /// Runs `record` on `store` off the async threads (blocking file I/O); the
 /// failure, of the record or of its task, as text.
-async fn save(
+pub(super) async fn save(
     store: Arc<dyn SettingsStore>,
     record: impl FnOnce(&dyn SettingsStore) -> Result<(), StoreError> + Send + 'static,
 ) -> Result<(), String> {
@@ -302,40 +234,15 @@ async fn save(
     }
 }
 
-/// The notice of a voice choice that will not survive a restart, in the
-/// answers' language.
-fn voice_not_recorded(lang: Lang, enabled: bool) -> String {
-    match (lang, enabled) {
-        (Lang::Fr, true) => {
-            "Ma voix est rallumée, mais elle sera coupée au prochain démarrage.".to_owned()
-        }
-        (Lang::Fr, false) => {
-            "Ma voix est coupée, mais elle reviendra au prochain démarrage.".to_owned()
-        }
-        (Lang::En, true) => "My voice is back on, but it will be off at the next start.".to_owned(),
-        (Lang::En, false) => "My voice is off, but it will be back at the next start.".to_owned(),
-    }
-}
-
 /// The notice of voice settings the voice did not take (a voice it cannot
 /// load): the other settings apply.
 fn voice_refused(lang: Lang) -> String {
-    match lang {
-        Lang::Fr => "Les réglages sont appliqués, sauf ceux de la voix.".to_owned(),
-        Lang::En => "The settings apply, except the voice's.".to_owned(),
-    }
+    messages::voice_settings_refused(lang)
 }
 
 /// The notice of settings that apply now but will not survive a restart.
 fn settings_not_recorded(lang: Lang) -> String {
-    match lang {
-        Lang::Fr => "Les réglages sont appliqués, mais je n'ai pas pu les enregistrer : ils \
-                     seront perdus au prochain démarrage."
-            .to_owned(),
-        Lang::En => "The settings apply, but I could not save them: they will be lost at the \
-                     next start."
-            .to_owned(),
-    }
+    messages::settings_not_recorded(lang)
 }
 
 #[cfg(test)]
@@ -357,7 +264,7 @@ mod tests {
     use crate::events::EventBus;
     use crate::memory::Memory;
     use crate::orchestrator::{
-        Cards, OrchestratorConfig, OrchestratorPorts, Profiles, SpokenAnswer,
+        AddedProfile, Cards, OrchestratorConfig, OrchestratorPorts, Profiles, SpokenAnswer,
     };
     use crate::sessions::SessionManager;
 
@@ -387,8 +294,15 @@ mod tests {
             vec![profile()]
         }
 
-        async fn add(&self, path: &str) -> Result<ModelProfile, CommandError> {
-            Ok(ModelProfile::custom(path))
+        async fn add(&self, path: &str) -> Result<AddedProfile, CommandError> {
+            Ok(AddedProfile {
+                profile: ModelProfile::custom(path),
+                exceeds_card: false,
+            })
+        }
+
+        fn switch_running(&self) -> tokio::sync::watch::Receiver<bool> {
+            tokio::sync::watch::channel(false).1
         }
 
         async fn select(&self, _profile: &ModelProfileId) -> Result<(), CommandError> {
@@ -416,6 +330,8 @@ mod tests {
         fn pending(&self) -> Vec<PermissionRequest> {
             Vec::new()
         }
+
+        fn close_turn(&self, _turn_id: &TurnId) {}
     }
 
     /// A clock stopped at one instant.
@@ -485,6 +401,20 @@ mod tests {
             !orchestrator.listen.hears_requests(),
             "the window kept the 8 s default: the change's delays were not installed"
         );
+    }
+
+    #[tokio::test]
+    async fn a_settings_update_publishes_the_new_language_on_the_bus() {
+        let orchestrator = orchestrator();
+        let settings = CoreSettings {
+            language: Lang::En,
+            ..orchestrator.settings()
+        };
+        assert_eq!(
+            orchestrator.update_settings(settings).await,
+            CommandOutcome::Accepted
+        );
+        assert_eq!(orchestrator.bus.language(), Lang::En);
     }
 
     #[test]

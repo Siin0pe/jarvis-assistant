@@ -48,7 +48,7 @@
 </script>
 
 <section aria-labelledby="folders-title">
-  <h2 id="folders-title" class="text-title">{texts.permissions.foldersTitle}</h2>
+  <h2 id="folders-title" class="text-heading">{texts.permissions.foldersTitle}</h2>
 
   <div class="group">
     <SwitchRow
@@ -120,7 +120,7 @@
 
 
   h2 + .group {
-    margin-top: var(--space-14);
+    margin-top: var(--space-12);
   }
 
   .group + .group {
@@ -134,8 +134,8 @@
 
   .help,
   .empty {
-    margin: var(--space-2) 0 var(--space-10);
-    font-size: var(--text-caption);
+    margin: var(--space-4) 0 var(--space-8);
+    font-size: var(--text-small);
     color: var(--color-text-muted);
   }
 
@@ -151,7 +151,7 @@
     gap: var(--space-16);
     align-items: center;
     min-height: var(--target-compact);
-    padding: var(--space-6) 0;
+    padding: var(--space-4) 0;
     border-top: var(--stroke-hairline) solid var(--color-line-faint);
   }
 
@@ -173,7 +173,7 @@
   .add {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
-    gap: var(--space-10);
+    gap: var(--space-8);
     align-items: start;
     margin-top: var(--space-12);
   }

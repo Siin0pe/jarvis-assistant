@@ -2,6 +2,58 @@
 
 The notes of each release, newest first: the updater shows them in the app, and the Release on GitHub carries them, so they are written in plain English, for the people who use Jarvis. A section says what changes for them, without ticket or pull request numbers. Its heading is the version exactly, without the `v` of the tag (`## 0.2.0`, `## 0.2.0-beta.1`). A tag whose version has no section here, or an empty one, stops the release (`.github/scripts/release-notes.mjs`).
 
+## 1.0.0-beta.2
+
+- Mail: a new "Chiffrement de l'envoi" setting chooses TLS or STARTTLS, so a server that asks for STARTTLS on another port than 587, such as 25 or 2525, can now send. Mail is never sent unencrypted. A port you had already entered is kept: if the SMTP port field shows 465 and you choose STARTTLS, empty it.
+- Mail: enter your IMAP and SMTP servers in "Fonctions". When the IMAP server is missing, Jarvis shows the servers Thunderbird's database finds for your address's domain; they are used only once you enter them. If you had set only your address and password, add the servers after the update. Some providers ask for an app password.
+
+## 1.0.0-beta.1
+
+- Mail: a new function reads and sends the mail of Free, Orange, Wanadoo and other providers that take a password. Turn it on in "Fonctions" and enter your address and password (Gmail and Orange want an app password). Every mail is shown whole and waits for your approval.
+- AMD graphics cards can now run the model, instead of the processor. A new setting, "Carte graphique", chooses between automatic, CUDA, Vulkan and processor.
+- A minimal view of the full screen keeps only the orb and the subtitles: use the corner button, Ctrl+E, "Affichage", or ask for it.
+- At rest, the full screen suggests up to three requests under the last answer.
+- A new, calmer look: fewer text sizes, one frame shape and solid panels.
+- Ask in words to go full screen, windowed, borderless, larger or back to the orb, and Jarvis changes its own window.
+- Saying "stop" while Jarvis speaks silences it at once, and a new request no longer waits for the previous one to finish.
+- Calls such as "Jarvis s'il te plaît" or "Jarvis à midi" are now heard.
+- The voice reads "1 000 €", "21.5 °C", dotted numbers, phone numbers and names like "Monsieur X" correctly, and no longer glues a tool's name to the next word.
+- Reminders: lengths such as "une dizaine de minutes" or "1,5 heure" are understood or nothing is created, you can extend a running timer, and Jarvis reads back exactly what was saved, with the day before the date.
+- "Après-demain" is no longer taken for "demain".
+- Jarvis answers faster in a long conversation, runs several look-ups at once, and stops when it keeps repeating the same step.
+- Saying "non" to a card ends the request there, with no other attempt.
+- A card is no longer approved by a key held down, nor by a spoken "oui" when part of it was not read aloud. It stays usable over an open popup.
+- Asking to open an application that is already open behind another window no longer starts a second one.
+- Permissions now apply to a whole tool. Turning a function off no longer asks for confirmation, and Jarvis says which other functions stopped with it.
+- A model file of your own that is larger than your graphics card is accepted with a warning instead of refused. Bringing a new file while yours is in use now loads it.
+- Moving the models folder can no longer delete it when the same folder is reached through another path, such as a network share.
+- Web search ignores the system proxy, so that it cannot reach addresses on your own network, and reads figures from public sources more reliably.
+- Files and Office: a rename that only changes capitals works, Word text boxes are read once, and replacing text in Word handles "^" as written.
+- The light theme applies to the small orb window too, the keyboard keeps its place after you change a setting, and arrows work in the history search field.
+- When the model server fails or the conversation is too long, Jarvis says why.
+- Asked about its own instructions, Jarvis is no longer stopped beforehand: it is still told not to quote them, but may sum them up.
+
+## 0.1.0-beta.12
+
+- Connections: Google Drive, Docs and Sheets join Google Agenda and Gmail. Jarvis finds a file, reads it, and changes a document or a table after a card that names it. Google Slides is listed too, but does not work yet.
+- Adding a connection takes one field: search a service by its name or paste an address. Its rights are shown first, a failure is explained, and an example to try is offered once it is ready.
+- Ask for your mail or your calendar with no account linked: Jarvis offers to link it, then goes on with your request.
+- Notes: a new function keeps your notes, with its own window.
+- On Windows, place, minimize or close an open window by voice.
+- Calculations are worked out by a real calculator instead of by the model, and "3.500" or "2,500" is read as you mean it.
+- Full screen: a large clock, your next reminder, your next Google Agenda event if you always allow its reading, and your latest exchanges on the right.
+- A "Parler" button starts listening, even while Jarvis speaks. You can also cut the microphone or Jarvis's voice in one click, or choose to hold a key to talk.
+- Jarvis goes quiet first when you interrupt it. The "Arrêter" button now also pauses listening: say "Jarvis" to take up the conversation.
+- The voice skips code blocks and goes on with the rest of the answer, and no longer says the technical name of a tool.
+- Jarvis no longer narrates each step, nor says it has no access to something it then shows you.
+- Reminders: changing the length of a running timer keeps it, a timer starts at once, and Jarvis no longer keeps a day you never said.
+- Settings, "Mémoire": correct something Jarvis remembers without deleting it.
+- Quiz: your answer is passed to the quiz, which corrects it, instead of being judged by Jarvis alone.
+- Settings: choose how much of a conversation the model keeps in mind (32k, 128k or 256k).
+- The small window shows your request and the answer, and a card waiting for your approval shows on every screen.
+- Every screen can be used with the keyboard alone or with the sound off.
+- Linux: volume, applications and battery work by voice.
+
 ## 0.1.0-beta.11
 
 - First launch: Jarvis asks where to put its models before downloading anything, shows the space they need, and waits until the disk has enough room.
@@ -78,7 +130,7 @@ The notes of each release, newest first: the updater shows them in the app, and 
 
 - Mail and Calendar are removed. They will come back as connections to the services you use, such as Gmail, Outlook and Google Calendar. Jarvis starts as before if you had turned them on.
 - Connections: Jarvis knows how to connect to online services that speak MCP, with the sign-in in your browser and the keys in the Windows credential vault. The screen to add one comes in the next beta.
-- Mail templates: keep the emails you write again and again, with the words that change in braces, such as {prénom}. Jarvis fills one in, asks you for what is missing, and, once connections can be added, sends it through your Gmail or Outlook connection after you approve it. Turn it on in "Fonctions".
+- Mail templates: keep the e-mails you write again and again, with the words that change in braces, such as {prénom}. Jarvis fills one in, asks you for what is missing, and, once connections can be added, sends it through your Gmail or Outlook connection after you approve it. Turn it on in "Fonctions".
 - Permissions are set tool by tool in "Fonctions": always, ask or never, for every tool. The global validation mode is gone. Jarvis never changes a permission itself.
 - When a function you need is turned off, Jarvis names it and offers to turn it on, instead of saying it cannot. You confirm on a card.
 - A plugin can need another one: turning it on turns on the other too.
@@ -108,7 +160,7 @@ The notes of each release, newest first: the updater shows them in the app, and 
 ## 0.1.0-beta.5
 
 - Every plugin is installed: Mail, Calendar, Study, Office, Writing and Screen join Files, Reminders and Web search. They start turned off, except Reminders and Web search: turn them on in "Fonctions".
-- Mail: Jarvis reads your inbox, sums up a thread, files your emails by your rules and can undo a filing. It writes from your templates and shows you each email for approval before sending it.
+- Mail: Jarvis reads your inbox, sums up a thread, files your e-mails by your rules and can undo a filing. It writes from your templates and shows you each e-mail for approval before sending it.
 - Calendar: your schedule, free slots and an announcement before each event, on your computer or on a CalDAV calendar. Each invitation is shown to you before it goes out.
 - Plugin accounts are set in each plugin's settings, and passwords go into the Windows credential vault.
 - The model fits entirely on an 8 GB graphics card: answers come faster and the voice keeps up with the text.

@@ -17,6 +17,7 @@ import type { ModelsFolderCheck } from "./ModelsFolderCheck";
 import type { OnboardingState } from "./OnboardingState";
 import type { PermissionSettings } from "./PermissionSettings";
 import type { PluginInfo } from "./PluginInfo";
+import type { ScreenInfo } from "./ScreenInfo";
 import type { Session } from "./Session";
 import type { SessionSummary } from "./SessionSummary";
 import type { SettingValue } from "./SettingValue";
@@ -49,7 +50,20 @@ profiles: Array<ModelProfile>,
 /**
  * The active one.
  */
-active: ModelProfileId, } | { "status": "plugins", 
+active: ModelProfileId, } | { "status": "profile_added", 
+/**
+ * The profiles.
+ */
+profiles: Array<ModelProfile>, 
+/**
+ * The active one.
+ */
+active: ModelProfileId, 
+/**
+ * The file is larger than the card holds (its video memory less what
+ * the model server leaves free): it may still run, slower.
+ */
+exceedsCard: boolean, } | { "status": "plugins", 
 /**
  * The built-in plugins.
  */
@@ -120,7 +134,16 @@ check: ModelsFolderCheck, } | { "status": "autostart",
 /**
  * Jarvis's start with the computer.
  */
-autostart: Autostart, } | { "status": "onboarding", 
+autostart: Autostart, } | { "status": "screens", 
+/**
+ * The screens, from left to right.
+ */
+screens: Array<ScreenInfo>, 
+/**
+ * Whether Jarvis can choose the screen of his windows: `false` in
+ * a Wayland session, where the system places them.
+ */
+placeable: boolean, } | { "status": "onboarding", 
 /**
  * Where the journey stands.
  */

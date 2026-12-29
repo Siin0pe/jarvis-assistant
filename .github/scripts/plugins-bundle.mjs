@@ -34,6 +34,7 @@ import {
   withPlugins,
 } from "./plugins-bundle/plan.mjs";
 import { HELD, SHIPPED } from "./plugins-bundle/shipped.mjs";
+import { copyWindowScripts } from "./plugins-bundle/window-script.mjs";
 
 export { HELD, SHIPPED };
 
@@ -54,7 +55,8 @@ export async function shippedPlugins(root = PLUGINS, shipped = SHIPPED) {
       if (needs.programs.length === 0) {
         throw new Error(`plugins/${folder} names no program to ship`);
       }
-      return { folder, ...needs, ...manifestIdentity(text) };
+      const texts = existsSync(join(root, folder, "texts")) ? "texts" : null;
+      return { folder, ...needs, texts, ...manifestIdentity(text) };
     }),
   );
   const unshipped = unshippedRequirements(plugins);
@@ -75,6 +77,7 @@ export function packageArguments(plugins) {
  * of the configuration that names them.
  */
 export async function stage(plugins, { root = PLUGINS, release, tauriFolder, triple }) {
+  await copyWindowScripts(root);
   const plan = stagingPlan(plugins, triple);
   await mkdir(join(tauriFolder, "binaries"), { recursive: true });
   for (const { program, destination } of plan.programs) {

@@ -42,9 +42,7 @@ async fn ready(setup: &Setup) -> (Jarvis, Receiver<EventEnvelope>) {
 /// Types `text` in the HUD.
 async fn submit(jarvis: &Jarvis, text: &str) -> CommandOutcome {
     jarvis
-        .handle(Command::TurnSubmit {
-            text: text.to_owned(),
-        })
+        .handle(Command::typed(text.to_owned()))
         .await
         .unwrap()
 }
@@ -245,8 +243,7 @@ async fn a_typed_non_refuses_the_open_card() {
     let seen = answer_card("non").await;
     assert_eq!(decided(&seen), Some(UserDecision::Deny));
     assert!(!shown(&seen), "{seen:?}");
-    // The model read the refusal.
-    // The core's words, never the model's (`fake_llama`).
+    // The core's words: the model is not asked again after a « non ».
     assert_eq!(text_of(&seen), "D'accord, je ne le fais pas.");
 }
 

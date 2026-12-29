@@ -69,12 +69,6 @@ pub struct Recording {
 }
 
 impl Recording {
-    /// Its utterances as `(start, end)` in seconds.
-    #[must_use]
-    pub fn bounds(&self) -> Vec<(f64, f64)> {
-        self.utterances.iter().map(|u| (u.start, u.end)).collect()
-    }
-
     /// Words of the reference, normalized, in the order they are said.
     #[must_use]
     pub fn reference_words(&self) -> Vec<ReferenceWord> {
@@ -308,7 +302,7 @@ pub(crate) fn word_ends(utterance: &Utterance, lengths: &[usize]) -> Vec<f64> {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{CorpusError, Lang, REFERENCE_FILE, Utterance, load, reference_words, wav};
     use crate::wav::SAMPLE_RATE;
 
     fn utterance(audio: &str, start: f64, end: f64, text: &str) -> Utterance {

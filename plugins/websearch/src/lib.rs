@@ -4,10 +4,11 @@
 //!
 //! Its MCP server is started by the plugin host as a child process
 //! ([ADR-0004](../../../docs/decisions/ADR-0004-built-in-plugins-as-mcp-servers.md)).
-//! The two tools are `websearch.search` and `websearch.read`; a page read is
-//! returned as an MCP `resource_link` besides the text the model reads, so
-//! the HUD can show it as a source. Their output comes from outside
-//! and the manifest says so (`untrustedOutput`, [ADR-0030]).
+//! The three tools are `websearch.search`, `websearch.read` and
+//! `websearch.query_api`; a page read is returned as an MCP `resource_link`
+//! besides the text the model reads, so the HUD can show it as a source. Their
+//! output comes from outside and the manifest says so (`untrustedOutput`,
+//! [ADR-0030]).
 //!
 //! Every request has the 30 s a tool gets (spec §6.2); a page is read up to
 //! [`MAX_PAGE_BYTES`] and its cleaned text up to [`MAX_TEXT_BYTES`]. Searches
@@ -20,7 +21,9 @@
 //! ```no_run
 //! # async fn run() -> Result<(), jarvis_websearch::Error> {
 //! let engine = jarvis_websearch::WebSearch::new(jarvis_websearch::Config::duckduckgo()?)?;
-//! let report = engine.search("délais de connexion").await?;
+//! let report = engine
+//!     .search("délais de connexion", jarvis_protocol::Lang::Fr)
+//!     .await?;
 //! println!("{} results", report.hits.len());
 //! # Ok(())
 //! # }
@@ -42,6 +45,7 @@ mod report;
 mod search;
 mod tools;
 mod wikipedia;
+mod words;
 
 pub use api::{ApiAnswer, MAX_ANSWER_BYTES};
 pub use client::WebSearch;

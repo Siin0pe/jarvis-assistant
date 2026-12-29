@@ -11,6 +11,8 @@
   import type { CoreSettings } from "../protocol/CoreSettings";
   import type { ShortcutAction } from "../protocol/ShortcutAction";
   import type { ShortcutStatus } from "../protocol/ShortcutStatus";
+  import { keyLabels } from "../keys";
+  import { currentKeySystem } from "../platform";
   import type { HudState } from "../stores/hud";
   import { texts } from "../texts";
   import Button from "../ui/Button.svelte";
@@ -18,10 +20,12 @@
   import SettingRow from "../ui/SettingRow.svelte";
   import RecognitionRow from "./RecognitionRow.svelte";
   import ShortcutCard from "./ShortcutCard.svelte";
-  import { ACTIONS, autoPauseOptions, keyLabels, settingsRefusal, shortcutOf, shortcutRefusal } from "./listening";
+  import { ACTIONS, autoPauseOptions, settingsRefusal, shortcutOf, shortcutRefusal } from "./listening";
   import { newest } from "./revision";
 
   let { hud, send }: { hud: HudState; send: Send } = $props();
+
+  const system = currentKeySystem();
 
   type Loaded<T> = { kind: "loading" } | { kind: "failed" } | { kind: "ready"; value: T };
 
@@ -86,7 +90,7 @@
     // A new shortcut raises the settings' revision: read it again, or the
     // next settings.update would be refused as a conflict.
     void loadSettings();
-    announced = texts.listening.changed(texts.listening.commands[action].say, keyLabels(keys).join(" + "));
+    announced = texts.listening.changed(texts.listening.commands[action].say, keyLabels(keys, system).join(" + "));
     return null;
   }
 
@@ -175,11 +179,11 @@
   .commands {
     display: flex;
     flex-direction: column;
-    gap: var(--space-10);
+    gap: var(--space-8);
   }
 
   .rows {
-    margin-top: var(--space-18);
+    margin-top: var(--space-16);
   }
 
   .note {

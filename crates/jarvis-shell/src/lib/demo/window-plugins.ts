@@ -26,7 +26,7 @@ export function reminders(): WindowPlugin {
   ]);
   function listed(): string {
     if (list.size === 0) return "No reminder.";
-    return [...list].map(([id, [text, repeat, next]]) => `- ${id}: « ${text} » (${repeat}), next ${next} (UTC+01:00)`).join("\n");
+    return [...list].map(([id, [text, repeat, next]]) => `- ${id}: « ${text} » (${repeat}), rings ${next} (UTC+01:00)`).join("\n");
   }
   return {
     id: "jarvis.reminders" as PluginId,
@@ -102,8 +102,11 @@ export function study(): WindowPlugin {
           plugin: {
             ...model.manifest.plugin,
             id: "jarvis.study" as PluginId,
-            name: "Révisions",
-            description: "Lit tes cours, écrit une fiche et des exercices corrigés, te fait réviser par un quiz oral et garde tes fiches question-réponse à revoir.",
+            name: { en: "Study", fr: "Révisions" },
+            description: {
+              en: "Reads your courses, writes a revision sheet and corrected exercises, quizzes you orally and keeps your question-and-answer cards to review.",
+              fr: "Lit tes cours, écrit une fiche de révision et des exercices corrigés, t'interroge à l'oral et garde tes fiches question-réponse à revoir.",
+            },
             defaultEnabled: false,
             permissions: ["files"],
             icon: "book",

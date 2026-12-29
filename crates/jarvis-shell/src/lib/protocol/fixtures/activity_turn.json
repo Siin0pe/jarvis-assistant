@@ -233,10 +233,11 @@
             "needsValidation": true,
             "value": null,
             "folder": null,
-            "always": "never"
+            "always": "never",
+            "connection": null
           }
         ],
-        "announcement": "Je vais lancer npm test, d'accord ?",
+        "announcement": "Je vais lancer npm test, je le fais ?",
         "untrustedSources": []
       }
     }
@@ -271,10 +272,11 @@
               "needsValidation": true,
               "value": null,
               "folder": null,
-              "always": "never"
+              "always": "never",
+              "connection": null
             }
           ],
-          "announcement": "Je vais lancer npm test, d'accord ?",
+          "announcement": "Je vais lancer npm test, je le fais ?",
           "untrustedSources": []
         },
         "always": "never",

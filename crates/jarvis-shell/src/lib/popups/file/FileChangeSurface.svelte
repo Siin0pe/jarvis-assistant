@@ -22,6 +22,8 @@
     motion: FrameMotion;
     /** The HUD's clock, in ms. */
     nowMs: number;
+    /** The calendar's time, in ms since the epoch, as `changedAtMs`. */
+    calendarMs: number;
     /** When the popup was shown, on the same clock. */
     shownAtMs: number;
     reducedMotion: boolean;
@@ -29,7 +31,7 @@
     onclose: () => void;
   }
 
-  let { popup, pluginId, send, motion, nowMs, shownAtMs, reducedMotion, privacy, onclose }: Props = $props();
+  let { popup, pluginId, send, motion, nowMs, calendarMs, shownAtMs, reducedMotion, privacy, onclose }: Props = $props();
 
   const change = $derived(fileChangeOf(popup));
   const status = $derived(fileStatusOf(popup, shownAtMs));
@@ -40,7 +42,7 @@
   placement="orb"
   width={520}
   title={texts.popups.file.title(change.file)}
-  subtitle={texts.popups.file.subtitle(change.folder, sinceText(change.changedAtMs, nowMs))}
+  subtitle={texts.popups.file.subtitle(change.folder, sinceText(change.changedAtMs, calendarMs))}
   {privacy}
   {motion}
   {onclose}
@@ -54,7 +56,7 @@
 
 <style>
   .undone {
-    margin: var(--space-14) 0 0;
+    margin: var(--space-12) 0 0;
     font-size: var(--text-small);
     color: var(--color-success);
   }
@@ -65,6 +67,6 @@
   }
 
   .actions-wrap {
-    margin-top: var(--space-14);
+    margin-top: var(--space-12);
   }
 </style>

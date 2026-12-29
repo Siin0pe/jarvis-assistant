@@ -3,9 +3,9 @@
 # tool's caller asked for; the settings show it as reaching any host.
 [plugin]
 id = "jarvis.websearch"
-name = "Recherche web"
-description = "Cherche sur le web et lit une page pour en citer les sources."
-version = "0.1.0"
+name = { en = "Web search", fr = "Recherche web" }
+description = { en = "Searches the web and reads a page to cite its sources.", fr = "Cherche sur le web et lit une page pour citer ses sources." }
+version = "0.1.5"
 api = "1"
 icon = "search"
 defaultEnabled = true
@@ -14,7 +14,7 @@ permissions = ["network"]
 [engine]
 mcp = [{ name = "websearch", bin = "jarvis-websearch" }]
 tools = [
-  { name = "websearch.search", label = { en = "Search the web", fr = "Chercher sur le web" }, access = "reads", untrustedOutput = true, summary = { en = 'Search the web for "{/query}"', fr = "Chercher « {/query} » sur le web" } },
+  { name = "websearch.search", label = { en = "Search the web", fr = "Chercher sur le web" }, access = "reads", suggestion = { en = "Search the latest news", fr = "Cherche les dernières nouvelles" }, untrustedOutput = true, summary = { en = 'Search the web for "{/query}"', fr = "Chercher « {/query} » sur le web" } },
   { name = "websearch.read", label = { en = "Read a web page", fr = "Lire une page web" }, access = "reads", untrustedOutput = true, summary = { en = "Read {/url}", fr = "Lire {/url}" } },
   { name = "websearch.query_api", label = { en = "Get live figures", fr = "Lire des données en direct" }, access = "reads", untrustedOutput = true, liveData = true, summary = { en = "Ask {/url}", fr = "Demander à {/url}" } },
 ]

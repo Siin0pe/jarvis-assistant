@@ -2,9 +2,13 @@
 
 use std::collections::BTreeMap;
 
+use jarvis_protocol_derive::WireName;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use crate::context_size::ContextSize;
+use crate::display::DisplaySettings;
+use crate::gpu::GraphicsChoice;
 use crate::screen_reading::ScreenReading;
 use crate::shortcut::Shortcuts;
 use crate::update::UpdateChannel;
@@ -24,8 +28,11 @@ pub struct QuietHours {
 /// Where the full screen's bar of functions sits, one icon per function
 /// with a window: down the left side, across the top, or down the right
 /// side.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[derive(
+    Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize, TS, WireName,
+)]
 #[serde(rename_all = "camelCase")]
+#[wire_name(all = "ALL")]
 #[ts(export)]
 pub enum FunctionBar {
     /// Down the left side, the default.
@@ -71,7 +78,12 @@ pub struct CoreSettings {
     /// only the shortcut and the HUD wake him, and nothing is transcribed
     /// at rest.
     pub wake_word: bool,
+    /// Push to talk (ADR-0124), `false` by default: when on, Jarvis hears
+    /// only while the key or the button is held, neither his name nor a
+    /// follow-up.
+    pub push_to_talk: bool,
     /// Microphone, by `AudioDevice::id`; `None` follows the system default.
+    #[serde(deserialize_with = "crate::required::option")]
     pub input_device: Option<String>,
     /// Voice by language: the id of a voice model of `models.lock`
     /// (ADR-0035). A missing one uses the language's first voice there; a
@@ -98,6 +110,7 @@ pub struct CoreSettings {
     /// is recalled; what was kept stays listed until it is erased.
     pub memory: bool,
     /// When nothing is said aloud.
+    #[serde(deserialize_with = "crate::required::option")]
     pub quiet_hours: Option<QuietHours>,
     /// Check for updates every 6 hours (§6.8).
     pub auto_update_check: bool,
@@ -108,17 +121,27 @@ pub struct CoreSettings {
     pub update_channel: UpdateChannel,
     /// Fewer animations in the HUD (ENF-07); the system setting also counts.
     pub reduced_motion: bool,
-    /// The model's telemetry at the bottom of the full screen (EF-13):
-    /// graphics memory, speed and context; `true` by default.
+    /// The telemetry at the bottom of the full screen (EF-13): the
+    /// processor's and the graphics card's load, and the model's speed;
+    /// `true` by default.
     pub show_telemetry: bool,
     /// Where the full screen's bar of functions sits; on the left by
     /// default.
     pub function_bar: FunctionBar,
+    /// How the main window takes a screen, which one, and at what size
+    /// (« Affichage »). Applied at once.
+    pub display: DisplaySettings,
     /// How finely the model reads a screen capture (« Lecture de
     /// l'écran »); by default, the one the vision projector's place gives
     /// ([`ScreenReading::for_projector`]). A change starts the model server
     /// again.
     pub screen_reading: ScreenReading,
+    /// The context the model is launched with (« Contexte »), chosen by
+    /// Jarvis by default. A change of the size starts the model server again.
+    pub context_size: ContextSize,
+    /// What the language model runs on (« Carte graphique »), chosen by
+    /// Jarvis by default. A change starts the model server again.
+    pub graphics: GraphicsChoice,
     /// The keys of the global shortcuts. Read at start; only
     /// `shortcut.set` changes them, once the system accepts the keys, so
     /// `settings.update` must leave them as they are.
@@ -134,6 +157,7 @@ impl Default for CoreSettings {
             auto_pause_ms: crate::Millis::new(60_000),
             follow_up_ms: crate::Millis::new(20_000),
             wake_word: true,
+            push_to_talk: false,
             input_device: None,
             voices: BTreeMap::new(),
             voice_output: true,
@@ -147,7 +171,10 @@ impl Default for CoreSettings {
             reduced_motion: false,
             show_telemetry: true,
             function_bar: FunctionBar::Left,
+            display: DisplaySettings::default(),
             screen_reading: ScreenReading::default(),
+            context_size: ContextSize::default(),
+            graphics: GraphicsChoice::default(),
             shortcuts: Shortcuts::default(),
         }
     }
@@ -155,6 +182,11 @@ impl Default for CoreSettings {
 
 /// Minutes in a day: [`QuietHours`] counts from 0 to this, excluded.
 const MINUTES_A_DAY: u16 = 24 * 60;
+
+/// Largest integer a JSON number carries without rounding (IEEE 754
+/// `2^53 - 1`, `docs/rules/code.md`), also within `config.toml`'s signed
+/// 64-bit integer range.
+const MAX_DELAY_MS: u64 = (1_u64 << 53) - 1;
 
 /// Why `settings.update` refuses a value; the message is shown to
 /// the user, in the HUD's error.
@@ -164,6 +196,11 @@ pub enum SettingsError {
     /// moment it starts: no request could ever be heard.
     #[error("{0} cannot be 0")]
     NoDelay(&'static str),
+    /// A listening delay above `2^53 - 1`, which JSON numbers in the HUD
+    /// cannot carry without rounding and `config.toml` cannot hold past
+    /// `i64::MAX`.
+    #[error("{0} is above the maximum safe integer (9007199254740991)")]
+    DelayTooLarge(&'static str),
     /// A time of `quietHours` past the day's last minute.
     #[error("quiet hours go from minute 0 to 1439 of the day, not {0}")]
     QuietHours(u16),
@@ -183,6 +220,9 @@ impl CoreSettings {
         ] {
             if delay == crate::Millis::new(0) {
                 return Err(SettingsError::NoDelay(key));
+            }
+            if delay.get() > MAX_DELAY_MS {
+                return Err(SettingsError::DelayTooLarge(key));
             }
         }
         if let Some(hours) = self.quiet_hours {
@@ -208,8 +248,8 @@ pub struct AudioDevice {
     /// The system default.
     pub is_default: bool,
     /// A noise suppressor reshapes the voice on this microphone (a known
-    /// virtual device, or a signal gated to digital silence between the
-    /// words): Jarvis hears it badly, and the HUD offers a direct one.
+    /// virtual device, told by its name): Jarvis hears it badly, and the HUD
+    /// offers a direct one.
     pub processed: bool,
 }
 
@@ -249,6 +289,27 @@ mod tests {
             ),
             (
                 CoreSettings {
+                    idle_timeout_ms: crate::Millis::new(MAX_DELAY_MS + 1),
+                    ..base.clone()
+                },
+                SettingsError::DelayTooLarge("idleTimeoutMs"),
+            ),
+            (
+                CoreSettings {
+                    follow_up_ms: crate::Millis::new(MAX_DELAY_MS + 1),
+                    ..base.clone()
+                },
+                SettingsError::DelayTooLarge("followUpMs"),
+            ),
+            (
+                CoreSettings {
+                    auto_pause_ms: crate::Millis::new(MAX_DELAY_MS + 1),
+                    ..base.clone()
+                },
+                SettingsError::DelayTooLarge("autoPauseMs"),
+            ),
+            (
+                CoreSettings {
                     quiet_hours: Some(QuietHours {
                         start_min: 1_320,
                         end_min: 1_440,
@@ -267,6 +328,7 @@ mod tests {
     fn the_bounds_themselves_pass() {
         let settings = CoreSettings {
             idle_timeout_ms: crate::Millis::new(1),
+            follow_up_ms: crate::Millis::new(MAX_DELAY_MS),
             quiet_hours: Some(QuietHours {
                 start_min: 0,
                 end_min: 1_439,

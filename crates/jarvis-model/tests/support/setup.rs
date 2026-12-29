@@ -6,10 +6,6 @@
     clippy::expect_used,
     reason = "test support code outside #[test] functions"
 )]
-#![allow(
-    dead_code,
-    reason = "each test file uses a different part of the support"
-)]
 
 use std::fs::{self, File, OpenOptions, TryLockError};
 use std::io;
@@ -22,11 +18,12 @@ use jarvis_protocol::{ModelHealth, ModelProfile, ModelProfileId, ProfileOrigin};
 use parking_lot::Mutex;
 use tokio::sync::watch;
 
-use crate::fake_server::FakeLauncher;
+use crate::support::fake_server::FakeLauncher;
 
 pub(crate) fn timings() -> Timings {
     Timings {
         start_timeout: Duration::from_secs(2),
+        device_listing: Duration::from_millis(200),
         start_poll: Duration::from_millis(20),
         health_interval: Duration::from_millis(50),
         max_health_failures: 3,

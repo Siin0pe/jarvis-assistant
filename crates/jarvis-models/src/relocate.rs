@@ -7,7 +7,7 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use jarvis_protocol::{
     ModelsFolderCopy, ModelsFolderDestination, ModelsFolderError, ModelsFolderFailure,
-    ModelsFolderInfo, ModelsFolderProgress, ModelsRelocation,
+    ModelsFolderInfo, ModelsFolderProgress, ModelsRelocation, PreviousModelsFolder,
 };
 use tokio_util::sync::CancellationToken;
 
@@ -15,15 +15,20 @@ use crate::space::{FreeSpace, system_free_space};
 
 mod check;
 mod copy;
+mod destination;
+mod folders;
 mod io;
+
+pub use destination::{CheckedDestination, check_destination};
+pub use folders::{CurrentFolder, DefaultFolder, Destination};
 
 /// The models folder on the disk: `current` in use, `default` for
 /// `<data>/models/`, and the folders a destination may not sit in
 /// (Jarvis's data and installation folders).
 #[derive(Clone)]
 pub struct DiskModelsLocation {
-    current: std::path::PathBuf,
-    default: std::path::PathBuf,
+    current: CurrentFolder,
+    default: DefaultFolder,
     forbidden: Vec<std::path::PathBuf>,
     free_space: FreeSpace,
 }
@@ -42,13 +47,13 @@ impl DiskModelsLocation {
     /// `forbidden` folders a chosen destination may not sit in.
     #[must_use]
     pub fn new(
-        current: impl Into<std::path::PathBuf>,
-        default: impl Into<std::path::PathBuf>,
+        current: CurrentFolder,
+        default: DefaultFolder,
         forbidden: Vec<std::path::PathBuf>,
     ) -> Self {
         Self {
-            current: current.into(),
-            default: default.into(),
+            current,
+            default,
             forbidden,
             free_space: Arc::new(system_free_space),
         }
@@ -134,12 +139,9 @@ impl ModelsRelocation for DiskModelsLocation {
         .map_err(|err| join_error(&err))?
     }
 
-    async fn cleanup(&self, previous: &str) -> Result<(), ModelsFolderError> {
-        let (current, default, previous) = (
-            self.current.clone(),
-            self.default.clone(),
-            previous.to_owned(),
-        );
+    async fn cleanup(&self, previous: &PreviousModelsFolder) -> Result<(), ModelsFolderError> {
+        let (current, default, previous) =
+            (self.current.clone(), self.default.clone(), previous.clone());
         tokio::task::spawn_blocking(move || copy::cleanup(&current, &default, &previous))
             .await
             .map_err(|err| join_error(&err))?

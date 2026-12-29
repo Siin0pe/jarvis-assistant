@@ -1,6 +1,10 @@
 // The revision cards as the window shows them: read from the texts of
 // `study.decks` and `study.cards_due` (`cards.rs`, `decks_text` and
-// `due_text`), and the words of the window in French and in English.
+// `due_text`), and the words of the window,
+// from the plugin's catalogues.
+
+import { translator } from "./jarvis-texts.js";
+import catalogues from "./texts.js";
 
 /** `- « <name> »: <n> card(s), <m> due today`, the name kept whole. */
 const DECK = /^- « (.*) »: (\d+) cards?, (\d+) due today$/;
@@ -54,77 +58,43 @@ export function parseDue(text) {
   return cards;
 }
 
-/** @type {{ fr: Words, en: Words }} */
-const WORDS = {
-  fr: {
-    decks: "Lister les paquets de révision",
-    due: "Lister les fiches du jour",
-    add: (front) => `Ajouter la fiche « ${front} »`,
-    known: (front) => `Noter « ${front} » comme sue`,
-    again: (front) => `Noter « ${front} » à revoir`,
-    show: "Voir la réponse",
-    showFor: (front) => `Voir la réponse à « ${front} »`,
-    knownButton: "Je savais",
-    knownFor: (front) => `Je savais « ${front} »`,
-    againButton: "À revoir",
-    againFor: (front) => `Revoir « ${front} » demain`,
-    dueTitle: "Fiches du jour",
-    decksTitle: "Paquets",
-    addTitle: "Ajouter une fiche",
-    front: "Question",
-    back: "Réponse",
-    deck: "Paquet",
-    addButton: "Ajouter",
-    noDue: "Aucune fiche à revoir aujourd'hui.",
-    noDeck: "Aucun paquet.",
-    count: ({ cards, due }) => {
-      const total = cards === 1 ? "1 fiche" : `${cards} fiches`;
-      return due === 0 ? total : `${total} · ${due} à revoir`;
-    },
-    loading: "Lecture des fiches…",
-    failed: "Jarvis n'a pas pu lire tes fiches.",
-    refused: "Jarvis n'a pas pu faire ce changement.",
-    missing: "Écris la question, la réponse et le paquet.",
-    locale: "fr-FR",
-  },
-  en: {
-    decks: "List the revision decks",
-    due: "List today's cards",
-    add: (front) => `Add the card "${front}"`,
-    known: (front) => `Count "${front}" as known`,
-    again: (front) => `Count "${front}" to review again`,
-    show: "Show the answer",
-    showFor: (front) => `Show the answer to "${front}"`,
-    knownButton: "I knew it",
-    knownFor: (front) => `I knew "${front}"`,
-    againButton: "Again",
-    againFor: (front) => `Review "${front}" again tomorrow`,
-    dueTitle: "Today's cards",
-    decksTitle: "Decks",
-    addTitle: "Add a card",
-    front: "Question",
-    back: "Answer",
-    deck: "Deck",
-    addButton: "Add",
-    noDue: "No card to review today.",
-    noDeck: "No deck.",
-    count: ({ cards, due }) => {
-      const total = cards === 1 ? "1 card" : `${cards} cards`;
-      return due === 0 ? total : `${total} · ${due} to review`;
-    },
-    loading: "Reading the cards…",
-    failed: "Jarvis could not read your cards.",
-    refused: "Jarvis could not make this change.",
-    missing: "Write the question, the answer and the deck.",
-    locale: "en-GB",
-  },
-};
-
 /**
- * The window's words in `lang`, French for any language it does not have.
+ * The window's words in `lang`, from the plugin's catalogues; English for any
+ * language it does not have.
  * @param {string} lang
  * @returns {Words}
  */
 export function words(lang) {
-  return lang === "en" ? WORDS.en : WORDS.fr;
+  const t = translator(catalogues, lang);
+  return {
+    decks: t("window-decks"),
+    due: t("window-due"),
+    add: (front) => t("window-add", { front }),
+    known: (front) => t("window-known", { front }),
+    again: (front) => t("window-again", { front }),
+    show: t("window-show"),
+    showFor: (front) => t("window-show-for", { front }),
+    knownButton: t("window-known-button"),
+    knownFor: (front) => t("window-known-for", { front }),
+    againButton: t("window-again-button"),
+    againFor: (front) => t("window-again-for", { front }),
+    dueTitle: t("window-due-title"),
+    decksTitle: t("window-decks-title"),
+    addTitle: t("window-add-title"),
+    front: t("window-front"),
+    back: t("window-back"),
+    deck: t("window-deck"),
+    addButton: t("window-add-button"),
+    noDue: t("window-no-due"),
+    noDeck: t("window-no-deck"),
+    count: ({ cards, due }) => {
+      const total = t("window-cards", { cards });
+      return due === 0 ? total : t("window-cards-due", { total, due });
+    },
+    loading: t("window-loading"),
+    failed: t("window-failed"),
+    refused: t("window-refused"),
+    missing: t("window-missing"),
+    locale: t("window-locale"),
+  };
 }

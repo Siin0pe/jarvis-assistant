@@ -8,11 +8,23 @@ use jarvis_protocol::{
     CommandError, Engine, ModelProfile, ModelProfileId, PermissionRequest, PlanId, SettingsStore,
     TurnId, UserDecision, VoiceLink,
 };
+use tokio::sync::watch;
 
 use crate::StepVerb;
 use crate::clock::Clock;
 use crate::memory::Memory;
 use crate::sessions::SessionManager;
+
+/// The place between two answers, owned by the
+/// [`Orchestrator`](crate::Orchestrator): what restarts the model server of
+/// its own accord asks for it, so it never does under an answer.
+#[async_trait]
+pub trait BetweenAnswers: Send + Sync {
+    /// Runs `restart` while no request is being started. Not run while an answer
+    /// other than `ended`, the last one seen ending, is under way: an end is
+    /// published before its task is over.
+    async fn between_answers(&self, ended: Option<TurnId>, restart: Box<dyn FnOnce() + Send>);
+}
 
 /// What an [`Orchestrator`](crate::Orchestrator) drives, given by the
 /// application (`Jarvis::assemble`, ADR-0022).
@@ -46,6 +58,17 @@ impl std::fmt::Debug for OrchestratorPorts {
     }
 }
 
+/// What [`Profiles::add`] recorded for a GGUF file the user brought.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AddedProfile {
+    /// The profile added or replaced under
+    /// [`CUSTOM_PROFILE`](jarvis_protocol::CUSTOM_PROFILE).
+    pub profile: ModelProfile,
+    /// The file is larger than the card holds (its video memory less what
+    /// the model server leaves free): it may still run, slower.
+    pub exceeds_card: bool,
+}
+
 /// The model profiles (EF-12), owned by the
 /// [`ProfileManager`](crate::ProfileManager):
 /// `Orchestrator → ProfileManager → ModelServer` in the design. The
@@ -67,22 +90,28 @@ pub trait Profiles: Send + Sync {
     ///
     /// # Errors
     ///
-    /// [`CommandError::NotAGguf`] when the first bytes are not `GGUF`, and
+    /// [`CommandError::NotAGguf`] when the first bytes are not `GGUF`,
+    /// [`CommandError::SplitGguf`] when it is one part of a split model, and
     /// [`CommandError::InvalidArgument`] when the path is not an absolute
     /// readable file or the record failed.
-    async fn add(&self, path: &str) -> Result<ModelProfile, CommandError>;
+    async fn add(&self, path: &str) -> Result<AddedProfile, CommandError>;
 
     /// Switches to `profile`. The orchestrator has checked the name, then
     /// interrupted the running turn. Returns once the switch is accepted:
     /// `profile.changed` or a notice follows on the bus. The active profile
     /// starts its server again when it is `down`, and changes nothing
-    /// otherwise.
+    /// otherwise. `custom` with another file brought since is not the active
+    /// profile: it is a switch.
     ///
     /// # Errors
     ///
     /// [`CommandError::UnknownProfile`] when no profile has that name, and
     /// [`CommandError::InvalidArgument`] while another switch runs.
     async fn select(&self, profile: &ModelProfileId) -> Result<(), CommandError>;
+
+    /// Whether a switch runs on after `select`: `false` once it ended,
+    /// failed or not, and [`active`](Self::active) tells which profile runs.
+    fn switch_running(&self) -> watch::Receiver<bool>;
 
     /// Whether a switch is under way: it says itself how it ends, so a
     /// `down` it goes through is not announced.
@@ -107,10 +136,13 @@ pub trait Cards: Send + Sync {
     /// Answers « oui » to the open card of `turn_id`, as
     /// [`decide_open`](Self::decide_open), for words that name a step
     /// (« oui, supprime-le », « oui, annule »): only when all the card asks
-    /// is what `verb` says (ADR-0130).
+    /// is what `verb` says (ADR-0157).
     fn confirm_step(&self, turn_id: &TurnId, verb: StepVerb, heard: &[PlanId]) -> SpokenAnswer;
     /// The cards waiting for an answer, as announced (`status`).
     fn pending(&self) -> Vec<PermissionRequest>;
+    /// Drops any open card belonging to `turn_id` when the core closes that
+    /// turn, so a late « oui » or click can never accept it (ADR-0165).
+    fn close_turn(&self, turn_id: &TurnId);
 }
 
 /// What a spoken answer did to a card ([`Cards::decide_open`],
@@ -125,9 +157,11 @@ pub enum SpokenAnswer {
     /// that asks something else ([`Cards::confirm_step`]): they answer
     /// nothing, a card stays open, and they are a request for the model.
     AnotherStep,
-    /// A « oui » the card does not take by voice (ADR-0106): it names
-    /// untrusted sources (ADR-0030), and its step sends something out of the
-    /// computer, is not said in one sentence, or is not heard. It is
-    /// answered on screen; the card stays open. A « non » is always taken.
+    /// A « oui » the card does not take by voice: the voice cannot say its
+    /// announcement whole (ADR-0156), it adds a connection (ADR-0105), or it
+    /// names untrusted sources (ADR-0030) and its step sends something out of
+    /// the computer, is not said in one sentence, or is not heard (ADR-0106).
+    /// It is answered on screen; the card stays open. A « non » is always
+    /// taken.
     OnScreenOnly,
 }

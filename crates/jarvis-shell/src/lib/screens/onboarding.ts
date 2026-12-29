@@ -1,7 +1,8 @@
-// What the first launch shows of `models.state`: one row per part
+// What the download step shows of `models.state`: one row per part
 // of the models Jarvis needs (a voice per language), the whole's progress in
 // gigabytes and the core's time left. Pure: the screen only renders these.
 
+import { LANGUAGES } from "../i18n";
 import type { ModelInstall } from "../protocol/ModelInstall";
 import type { ModelItem } from "../protocol/ModelItem";
 import type { ModelPart } from "../protocol/ModelPart";
@@ -38,9 +39,9 @@ export function installRows(install: ModelInstall | null): InstallRow[] {
       continue;
     }
     // A voice is named by its language, as the mockup's « Voix française ».
-    for (const lang of ["fr", "en"] as const) {
+    for (const lang of LANGUAGES) {
       const group = items.filter((item) => item.part === "voice" && item.lang === lang);
-      if (group.length > 0) rows.push(groupRow(`voice-${lang}`, voiceLabel(lang), group));
+      if (group.length > 0) rows.push(groupRow(`voice-${lang}`, texts.onboarding.parts.voiceOf(lang), group));
     }
     const other = items.filter((item) => item.part === "voice" && item.lang === null);
     if (other.length > 0) rows.push(groupRow("voice", texts.onboarding.parts.voice, other));
@@ -83,10 +84,6 @@ function partLabel(part: ModelPart): string {
   }
 }
 
-function voiceLabel(lang: "fr" | "en"): string {
-  return lang === "fr" ? texts.onboarding.parts.voiceFr : texts.onboarding.parts.voiceEn;
-}
-
 /** A row's bytes: « 7,4 Go sur 11,6 Go » while some are still to get, its
  * size alone once every model of the part is installed.
  */
@@ -124,9 +121,4 @@ export function remainingText(install: ModelInstall | null): string | null {
     case "failed":
       return null;
   }
-}
-
-/** « Continuer » waits for the core to report every model ready. */
-export function canContinue(install: ModelInstall | null): boolean {
-  return install?.phase === "ready";
 }

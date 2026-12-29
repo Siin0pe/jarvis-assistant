@@ -1,4 +1,5 @@
 use std::fs;
+use std::io::Write as _;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -6,6 +7,7 @@ use jarvis_protocol::TURN_SPAN;
 use serde_json::Value;
 
 use super::filter::filter;
+use super::redact::Redacted;
 use super::*;
 use crate::error::StorageError;
 use crate::logs::test_support::lines;
@@ -282,6 +284,84 @@ fn a_panic_without_a_text_is_logged_as_a_panic_without_a_message() {
         "{}",
         lines[0]
     );
+}
+
+#[test]
+fn a_built_panic_message_is_not_logged() {
+    std::panic::set_hook(Box::new(|_info| {}));
+    log_panics();
+
+    let temp = tempfile::tempdir().unwrap();
+    let files = LogFiles::new(temp.path(), LOG_FILES_KEPT).unwrap();
+    write_logs(&files, "", || {
+        let request = String::from("call Alex");
+        let result = std::panic::catch_unwind(|| panic!("no tool for {request}"));
+        assert!(result.is_err());
+    });
+    drop(std::panic::take_hook());
+
+    let logged = fs::read_to_string(files.current()).unwrap();
+    assert!(!logged.contains("call Alex"), "{logged}");
+    assert_eq!(
+        lines(&files.current())[0]["fields"]["panic"],
+        "a built message, not logged"
+    );
+}
+
+#[test]
+fn a_task_error_is_logged_without_the_panic_message() {
+    std::panic::set_hook(Box::new(|_info| {}));
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .build()
+        .unwrap();
+    let request = String::from("call Alex");
+    let error = runtime
+        .block_on(async {
+            let task: tokio::task::JoinHandle<()> =
+                tokio::spawn(async move { panic!("no tool for {request}") });
+            task.await
+        })
+        .unwrap_err();
+    drop(std::panic::take_hook());
+    // The message is in both texts of tokio's error: what the markers follow.
+    assert!(error.to_string().contains("call Alex"), "{error}");
+    assert!(format!("{error:?}").contains("call Alex"), "{error:?}");
+
+    let temp = tempfile::tempdir().unwrap();
+    let files = LogFiles::new(temp.path(), LOG_FILES_KEPT).unwrap();
+    write_logs(&files, "", || {
+        tracing::warn!(%error, "a task failed");
+        tracing::warn!(?error, "a task failed");
+        tracing::error_span!("task", failure = %error).in_scope(|| {
+            tracing::warn!("in the span of the failure: {error}");
+        });
+    });
+
+    let logged = fs::read_to_string(files.current()).unwrap();
+    assert!(!logged.contains("call Alex"), "{logged}");
+    let lines = lines(&files.current());
+    assert_eq!(lines.len(), 3, "{lines:?}");
+    let shown = lines[0]["fields"]["error"].as_str().unwrap();
+    assert!(
+        shown.ends_with("panicked with message [panic message left out]"),
+        "{shown}"
+    );
+    assert_eq!(
+        lines[1]["fields"]["error"],
+        "JoinError::Panic([panic message left out]"
+    );
+}
+
+#[test]
+fn a_line_that_cannot_be_read_is_replaced_whole() {
+    let mut written = Vec::new();
+    Redacted(&mut written)
+        .write_all(b"panicked with message \"call Alex\"\n")
+        .unwrap();
+    let written = String::from_utf8(written).unwrap();
+    assert!(!written.contains("call Alex"), "{written}");
+    let line: Value = serde_json::from_str(&written).unwrap();
+    assert_eq!(line["level"], "ERROR");
 }
 
 #[test]

@@ -78,7 +78,8 @@
             "needsValidation": false,
             "value": null,
             "folder": null,
-            "always": "never"
+            "always": "never",
+            "connection": null
           },
           {
             "call": {
@@ -97,7 +98,8 @@
             "needsValidation": false,
             "value": null,
             "folder": null,
-            "always": "never"
+            "always": "never",
+            "connection": null
           }
         ],
         "announcement": "Je cherche les horaires de la piscine.",

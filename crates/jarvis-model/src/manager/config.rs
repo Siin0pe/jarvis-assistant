@@ -15,6 +15,9 @@ pub struct Timings {
     /// the margin covers slower machines, and the HUD shows `starting`
     /// meanwhile.
     pub start_timeout: Duration,
+    /// Longest wait for llama-server to list its devices before a launch:
+    /// 10 s. Past it, the launch leaves the card to llama-server.
+    pub device_listing: Duration,
     /// Delay between two `/health` checks while the model loads: 500 ms.
     pub start_poll: Duration,
     /// Delay between two `/health` checks once ready: 10 s.
@@ -33,6 +36,7 @@ impl Default for Timings {
     fn default() -> Self {
         Self {
             start_timeout: Duration::from_secs(120),
+            device_listing: Duration::from_secs(10),
             start_poll: Duration::from_millis(500),
             health_interval: Duration::from_secs(10),
             max_health_failures: 3,
@@ -73,6 +77,7 @@ mod tests {
     fn the_default_timings_are_the_decided_ones() {
         let timings = Timings::default();
         assert_eq!(timings.start_timeout, Duration::from_secs(120));
+        assert_eq!(timings.device_listing, Duration::from_secs(10));
         assert_eq!(timings.start_poll, Duration::from_millis(500));
         assert_eq!(timings.health_interval, Duration::from_secs(10));
         assert_eq!(timings.max_health_failures, 3);

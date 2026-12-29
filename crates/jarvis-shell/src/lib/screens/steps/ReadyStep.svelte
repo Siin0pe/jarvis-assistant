@@ -5,9 +5,10 @@
   // « Jarvis » — the word that the wake word was not tried. The step has no
   // button of its own: the frame's « Terminer » ends the journey through
   // `onboarding.finish`, and the core then opens the HUD (ADR-0072 point 6).
+  import { keyLabels } from "../../keys";
+  import { currentKeySystem } from "../../platform";
   import type { ShortcutAction } from "../../protocol/ShortcutAction";
   import type { ShortcutStatus } from "../../protocol/ShortcutStatus";
-  import { keyLabels } from "../../settings/listening";
   import { texts } from "../../texts";
   import Kbd from "../../ui/Kbd.svelte";
 
@@ -23,6 +24,7 @@
 
   /** The three shortcuts, in the core's order. */
   const ORDER: readonly ShortcutAction[] = ["wake", "pause", "stop"];
+  const system = currentKeySystem();
 
   /** What to draw: the shortcuts the core names, each with its keys as a keyboard shows them. */
   const rows = $derived(
@@ -30,7 +32,7 @@
       const shortcut = shortcuts?.find((one) => one.action === action);
       return shortcut === undefined
         ? []
-        : [{ action, state: shortcut.state, labels: keyLabels(shortcut.keys) }];
+        : [{ action, state: shortcut.state, labels: keyLabels(shortcut.keys, system) }];
     }),
   );
 </script>
@@ -70,7 +72,7 @@
 
   <div class="example">
     <p class="note">{texts.journey.ready.exampleLabel}</p>
-    <p class="sentence">« {texts.journey.ready.example} »</p>
+    <p class="sentence">{texts.quoted(texts.journey.ready.example)}</p>
   </div>
 
   {#if wakeSkipped}
@@ -105,7 +107,7 @@
   }
 
   .row {
-    padding: var(--space-10) 0;
+    padding: var(--space-8) 0;
     border-top: var(--stroke-hairline) solid var(--color-line-faint);
   }
 
@@ -134,7 +136,7 @@
   }
 
   .plus {
-    font-size: var(--text-caption);
+    font-size: var(--text-small);
     color: var(--color-text-muted);
   }
 
@@ -151,7 +153,7 @@
 
   .note {
     margin: var(--space-12) 0 0;
-    font-size: var(--text-caption);
+    font-size: var(--text-small);
     line-height: var(--leading-list);
     color: var(--color-text-muted);
   }

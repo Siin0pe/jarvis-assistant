@@ -1,0 +1,19 @@
+// What the window that adds a connection shows.
+
+import type { CatalogueId } from "../../protocol/CatalogueId";
+import type { ConnectionId } from "../../protocol/ConnectionId";
+import type { ConnectionInfo } from "../../protocol/ConnectionInfo";
+import type { FoundServer } from "../../protocol/FoundServer";
+import type { Service } from "../connections";
+
+export type View =
+  | { kind: "choose" }
+  | { kind: "reading" }
+  | { kind: "searching"; typed: string }
+  | { kind: "servers"; typed: string; servers: readonly FoundServer[] }
+  | { kind: "found"; service: Service }
+  | { kind: "unread"; title: string; advice: string | null; again: { run: () => void; label: string } | null }
+  | { kind: "added"; service: CatalogueId | null; name: string; connectionId: ConnectionId }
+  | { kind: "rights"; service: Service }
+  | { kind: "unsupported"; name: string }
+  | { kind: "follow"; service: Service; info: ConnectionInfo };

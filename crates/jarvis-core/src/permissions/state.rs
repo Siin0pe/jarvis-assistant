@@ -5,10 +5,13 @@ use std::borrow::Cow;
 use std::collections::HashMap;
 use std::path::Path;
 
-use jarvis_protocol::{Lang, PermissionSettings, PluginId, ToolCall, ToolEffect, ToolRules};
+use jarvis_protocol::{
+    Lang, PermissionSettings, PluginId, ToolCall, ToolEffect, ToolOutcome, ToolRules,
+};
 
 use super::assess::{self, FolderKey};
 use super::ports::PathResolver;
+use super::receipt::receipt;
 use super::rules::Rules;
 
 /// What a review reads, as one immutable snapshot: it never sees settings
@@ -16,12 +19,16 @@ use super::rules::Rules;
 #[derive(Debug, Clone)]
 pub(super) struct State {
     pub(super) settings: PermissionSettings,
-    /// The settings' rules, compiled.
+    /// The settings' rules, checked.
     pub(super) rules: Rules,
     /// The settings' folder lists, canonical and folded once.
     pub(super) folders: FolderKeys,
     /// The tools of the enabled plugins.
     pub(super) policies: HashMap<(PluginId, String), ToolRules>,
+    /// The tools of the plugins turned off since the start, for their
+    /// receipts alone: a plugin turned off while its card was open still
+    /// tells what was not done.
+    pub(super) left: HashMap<(PluginId, String), ToolRules>,
 }
 
 impl State {
@@ -73,6 +80,26 @@ impl State {
             .any(|((owner, name), policy)| policy.live_data && owner == plugin && name == tool)
     }
 
+    /// The argument of `tool` of `plugin` that takes the path of a file with
+    /// this `extension`, when it opens such a file (ADR-0126).
+    pub(super) fn opens(&self, plugin: &PluginId, tool: &str, extension: &str) -> Option<String> {
+        self.policies
+            .iter()
+            .find(|((owner, name), _)| owner == plugin && name == tool)
+            .and_then(|(_, rules)| rules.opens.as_ref())
+            .filter(|opener| opener.extensions.iter().any(|known| known == extension))
+            .map(|opener| opener.argument.clone())
+    }
+
+    /// The path of the file `call` reads, when its tool opens the user's files
+    /// (ADR-0126).
+    pub(super) fn reads_file(&self, call: &ToolCall) -> Option<String> {
+        let rules = self.policy(call)?;
+        let opener = rules.opens.as_ref()?;
+        let path = call.arguments.get(&opener.argument)?.as_str()?;
+        Some(path.to_owned())
+    }
+
     /// The sentence that says the wait of `call`, in `lang`, when its tool
     /// is slow (ADR-0108).
     pub(super) fn slow(&self, call: &ToolCall, lang: Lang) -> Option<String> {
@@ -80,21 +107,35 @@ impl State {
         policy.effect.slow().map(|slow| slow.get(lang).to_owned())
     }
 
+    /// What the user is told of `call`, ended as `outcome` (ADR-0132): `None`
+    /// for a tool that changes nothing, or that no manifest describes.
+    pub(super) fn receipt(
+        &self,
+        call: &ToolCall,
+        outcome: ToolOutcome,
+        name: Option<&str>,
+        lang: Lang,
+    ) -> Option<String> {
+        let policy = self.policy(call).or_else(|| {
+            self.left
+                .get(&(call.plugin_id.clone(), call.tool.clone()))
+                .map(Cow::Borrowed)
+        })?;
+        receipt(call, &policy, outcome, name, lang)
+    }
+
     /// The tool `name` as the card names it in `lang`: its label, as the
     /// user reads it in « Fonctions »; its name for a tool no manifest
     /// labels.
     pub(super) fn named(&self, name: &str, lang: Lang) -> String {
+        if let Some(label) = assess::core_policy(name).and_then(|rules| rules.label) {
+            return label.get(lang).to_owned();
+        }
         self.policies
             .iter()
             .find(|((_, tool), _)| tool == name)
             .and_then(|(_, rules)| rules.label.as_ref())
-            .map_or_else(
-                || name.to_owned(),
-                |label| match lang {
-                    Lang::Fr => label.fr.clone(),
-                    Lang::En => label.en.clone(),
-                },
-            )
+            .map_or_else(|| name.to_owned(), |label| label.get(lang).to_owned())
     }
 }
 
@@ -137,7 +178,7 @@ fn keys(resolver: &dyn PathResolver, folders: &[String]) -> std::io::Result<Vec<
 
 #[cfg(test)]
 mod tests {
-    use jarvis_protocol::{CORE_PLUGIN, Localized, PluginId, ToolEffect};
+    use jarvis_protocol::{CORE_PLUGIN, FileOpener, Localized, PluginId, ToolEffect};
 
     use super::*;
     use crate::permissions::test_support::call;
@@ -157,6 +198,7 @@ mod tests {
                 forbidden: Vec::new(),
             },
             policies: HashMap::new(),
+            left: HashMap::new(),
         }
     }
 
@@ -169,6 +211,7 @@ mod tests {
             ToolRules {
                 untrusted_output: true,
                 live_data: false,
+                opens: None,
                 ids: Vec::new(),
                 always_allow_by: None,
                 content_by: None,
@@ -229,8 +272,10 @@ mod tests {
     fn a_result_with_no_policy_is_taken_for_text_from_outside() {
         let state = state();
         assert!(state.untrusted_output(&call("jarvis.web", "web.fetch")));
-        // A core tool is trusted; a name that is none has no policy either.
+        // A core tool is trusted unless it says otherwise; a name that is
+        // none has no policy either.
         assert!(!state.untrusted_output(&call(CORE_PLUGIN, "ui.show")));
+        assert!(state.untrusted_output(&call(CORE_PLUGIN, "connections.find")));
         assert!(state.untrusted_output(&call(CORE_PLUGIN, "web.fetch")));
     }
 
@@ -241,7 +286,13 @@ mod tests {
             ("reminders.list", ToolEffect::Reads { slow: None }),
             ("files.list", ToolEffect::ReadsShallow { slow: None }),
             ("mail.fill", ToolEffect::ChangesNothing),
-            ("reminders.cancel", ToolEffect::Changes { confirm: None }),
+            (
+                "reminders.cancel",
+                ToolEffect::Changes {
+                    confirm: None,
+                    receipt: None,
+                },
+            ),
         ] {
             state.policies.insert(
                 (PluginId::new("jarvis.some"), tool.to_owned()),
@@ -262,14 +313,58 @@ mod tests {
     }
 
     #[test]
+    fn a_tool_opens_the_kinds_its_manifest_lists_for_its_own_plugin() {
+        let mut state = state();
+        let files = PluginId::new("jarvis.files");
+        state.policies.insert(
+            (files.clone(), "files.read".to_owned()),
+            ToolRules {
+                opens: Some(FileOpener {
+                    argument: "path".to_owned(),
+                    extensions: vec!["png".to_owned(), "txt".to_owned()],
+                }),
+                ..assess::core_policy("ui.show").expect("a core tool")
+            },
+        );
+        let opens = |plugin: &PluginId, tool, extension| state.opens(plugin, tool, extension);
+        assert_eq!(opens(&files, "files.read", "txt").as_deref(), Some("path"));
+        assert_eq!(opens(&files, "files.read", "docx"), None);
+        assert_eq!(opens(&files, "files.list", "txt"), None);
+        let other = PluginId::new("jarvis.other");
+        assert_eq!(opens(&other, "files.read", "txt"), None);
+
+        // The file such a tool reads, whatever its kind.
+        let mut read = call("jarvis.files", "files.read");
+        assert_eq!(state.reads_file(&read), None);
+        read.arguments = serde_json::json!({ "path": "/home/me/notes.conf" });
+        assert_eq!(
+            state.reads_file(&read).as_deref(),
+            Some("/home/me/notes.conf")
+        );
+        read.tool = "files.list".to_owned();
+        assert_eq!(state.reads_file(&read), None);
+    }
+
+    #[test]
+    fn a_core_tool_is_named_by_its_label_in_the_turns_language() {
+        let state = state();
+        assert_eq!(
+            state.named("connections.find", Lang::Fr),
+            "Chercher un serveur"
+        );
+        assert_eq!(state.named("connections.find", Lang::En), "Find a server");
+        assert_eq!(state.named("other.tool", Lang::Fr), "other.tool");
+    }
+
+    #[test]
     fn a_slow_tool_says_its_wait_in_the_turns_language() {
         let mut state = state();
         let look = ToolRules {
             effect: ToolEffect::Reads {
-                slow: Some(Localized {
-                    en: "I'm looking at your screen.".to_owned(),
-                    fr: "Je regarde ton écran.".to_owned(),
-                }),
+                slow: Some(Localized::en_fr(
+                    "I'm looking at your screen.",
+                    "Je regarde ton écran.",
+                )),
             },
             ..assess::core_policy("ui.show").expect("a core tool")
         };

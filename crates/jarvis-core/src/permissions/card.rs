@@ -2,9 +2,11 @@
 //! review, answered by `permission.decide` or a spoken « oui » / « non »
 //! (ADR-0106), closed whichever way the wait ends. A card that adds a
 //! connection (ADR-0105) takes only « non » by voice: its « oui » is a
-//! click on what the user reads. A leaf of the gate: the
-//! open cards and the rules of their answers live here, and the gate only
-//! delegates to them.
+//! click on what the user reads. One that links an account Jarvis knows
+//! (ADR-0134) takes both: the user still signs in in the browser. A card
+//! whose announcement the voice cannot say whole takes only « non » too
+//! (ADR-0156). A leaf of the gate: the open cards and the rules of their answers live here, and
+//! the gate only delegates to them.
 
 use std::collections::HashMap;
 
@@ -19,7 +21,7 @@ use tokio_util::sync::CancellationToken;
 use crate::connections_tool;
 use crate::direct_command::{StepVerb, only_does};
 use crate::events::EventBus;
-use crate::orchestrator::SpokenAnswer;
+use crate::orchestrator::{SpokenAnswer, said_whole};
 
 /// An open card: its calls, and where its answer goes.
 #[derive(Debug)]
@@ -72,24 +74,32 @@ impl OpenCards {
         let (send, receive) = oneshot::channel();
         let mut request = PermissionRequest::new(plan.clone());
         request.spoken_yes &= !adds_connection(plan);
-        self.0.lock().insert(
-            plan.id.clone(),
-            Card {
-                turn_id: turn_id.clone(),
-                calls: to_validate,
-                request: request.clone(),
-                answer: send,
-            },
-        );
+        request.spoken_yes &= said_whole(&plan.announcement);
+        {
+            let mut open = self.0.lock();
+            if cancel.is_cancelled() {
+                return None;
+            }
+            open.insert(
+                plan.id.clone(),
+                Card {
+                    turn_id: turn_id.clone(),
+                    calls: to_validate,
+                    request: request.clone(),
+                    answer: send,
+                },
+            );
+            bus.publish(Some(turn_id.clone()), Event::PermissionRequest { request });
+        }
         // Closes a card that was not answered (the turn ended, or this wait
         // was dropped): a late answer then gets `unknown_plan`.
         scopeguard::defer! {
             self.0.lock().remove(&plan.id);
         }
-        bus.publish(Some(turn_id.clone()), Event::PermissionRequest { request });
         let answer = tokio::select! {
-            answer = receive => answer.ok(),
+            biased;
             () = cancel.cancelled() => None,
+            answer = receive => answer.ok(),
         }?;
         bus.publish(
             Some(turn_id.clone()),
@@ -100,6 +110,13 @@ impl OpenCards {
             },
         );
         Some(answer)
+    }
+
+    /// Closes every open card belonging to `turn_id` at once (ADR-0165), so
+    /// neither a spoken « oui » nor `permission.decide` can accept a card of
+    /// a turn the core has already closed.
+    pub(super) fn close_turn(&self, turn_id: &TurnId) {
+        self.0.lock().retain(|_, card| &card.turn_id != turn_id);
     }
 
     /// The cards waiting for an answer, as they were announced, by plan id:
@@ -158,7 +175,7 @@ impl OpenCards {
 
     /// « Oui, annule » said to the open card of `turn_id`: a spoken « oui »,
     /// taken only when every step the card asks for does what `verb` says.
-    /// A mail is never sent on « vas-y supprime » (ADR-0130).
+    /// A mail is never sent on « vas-y supprime » (ADR-0157).
     pub(super) fn confirm_step(
         &self,
         turn_id: &TurnId,

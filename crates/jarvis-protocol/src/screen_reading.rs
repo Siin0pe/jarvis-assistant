@@ -2,6 +2,7 @@
 //! the visual tokens llama-server gives one image (`--image-max-tokens`),
 //! and where the vision projector runs, which sets the default (ADR-0088).
 
+use jarvis_protocol_derive::WireName;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -23,8 +24,9 @@ pub const PROJECTOR_PLACE: ProjectorPlace = ProjectorPlace::Gpu;
 /// How finely the model reads a screen capture (« Lecture de l'écran »):
 /// fast, or precise enough for small figures. Times measured on the 8 GB
 /// profile with the projector on the processor (ADR-0088).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS, WireName)]
 #[serde(rename_all = "camelCase")]
+#[wire_name(all = "ALL")]
 #[ts(export)]
 pub enum ScreenReading {
     /// 512 visual tokens per image: about 8 s per screen; titles and lines

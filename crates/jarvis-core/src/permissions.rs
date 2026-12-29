@@ -9,16 +9,22 @@
 mod always;
 mod assess;
 mod card;
+mod change_card;
 mod connections_card;
 mod content;
+mod docs_card;
+mod drive_card;
 mod named_card;
 mod own;
 mod plugins_card;
 mod ports;
+mod receipt;
 mod review;
 mod rules;
 mod sending_card;
 mod settings_card;
+mod sheets_card;
+mod slides_card;
 mod spoken;
 mod state;
 #[cfg(test)]
@@ -28,7 +34,7 @@ mod untrusted;
 use std::collections::HashMap;
 use std::convert::Infallible;
 use std::path::Path;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use arc_swap::ArcSwap;
 use jarvis_protocol::{
@@ -37,15 +43,17 @@ use jarvis_protocol::{
     UserDecision,
 };
 use parking_lot::Mutex;
+use tokio::sync::watch;
 
 use crate::agent::{Reviewed, Verdict};
 use crate::direct_command::StepVerb;
 use crate::events::{Delivery, EventBus};
+use crate::messages;
 use crate::orchestrator::{Cards, SpokenAnswer};
 use assess::Assessed;
 use card::{Answer, OpenCards};
 pub use own::OwnFolders;
-pub use ports::PathResolver;
+pub use ports::{ObjectReader, PathResolver};
 use rules::Rules;
 use state::{FolderKeys, State};
 
@@ -66,6 +74,7 @@ impl std::fmt::Debug for PermissionGate {
 struct Inner {
     bus: EventBus,
     resolver: Arc<dyn PathResolver>,
+    objects: OnceLock<Arc<dyn ObjectReader>>,
     store: Arc<dyn PermissionStore>,
     /// The Jarvis data folder, canonical: a path in it is refused, whatever
     /// the settings say and the user answers (ADR-0028).
@@ -89,30 +98,30 @@ struct Inner {
     /// Held while saving: the saves run one at a time, each of the settings
     /// as they are once it holds it, so the last one written is the newest.
     saving: tokio::sync::Mutex<()>,
-    /// Language of the gate's notices: the answers' language (EF-03).
-    language: Lang,
+    /// Bumped whenever the gate's rules or tool policies change, so a
+    /// background reader drops or refreshes its data at once (ADR-0151).
+    changes: watch::Sender<u64>,
 }
 
 impl PermissionGate {
     /// A gate applying `settings`, read at start from `permissions.toml`
     /// (or the defaults), recording changes through `store`. A path in one
     /// of Jarvis's `own` folders, its data, its models or its installation,
-    /// is refused whatever the settings say. Its notices are in `language`.
+    /// is refused whatever the settings say.
     ///
     /// # Errors
     ///
     /// When a protected folder or one of Jarvis's own folders cannot be
-    /// resolved, or a rule is refused (`InvalidData`: it could never match,
-    /// names no tool, asks, or is not a valid glob): Jarvis cannot read its
-    /// settings. A models folder that cannot be resolved yet is kept as
-    /// written, so a missing disk does not stop the start (ADR-0128).
+    /// resolved, or a rule is refused (`InvalidData`: it names no tool, so it
+    /// could never match): Jarvis cannot read its settings. A models folder
+    /// that cannot be resolved yet is kept as written, so a missing disk does
+    /// not stop the start (ADR-0128).
     pub fn new(
         bus: EventBus,
         resolver: Arc<dyn PathResolver>,
         store: Arc<dyn PermissionStore>,
         own: OwnFolders<'_>,
         settings: PermissionSettings,
-        language: Lang,
     ) -> std::io::Result<Self> {
         let data_folder = resolver.canonicalize(own.data)?;
         let data_dir = Arc::new(assess::FolderKey::new(Path::new(&data_folder)));
@@ -139,12 +148,13 @@ impl PermissionGate {
             })
             .collect::<std::io::Result<Arc<[_]>>>()?;
         let folders = FolderKeys::of(resolver.as_ref(), &settings)?;
-        let rules = Rules::compile(&settings.rules)
+        let rules = Rules::new(&settings.rules)
             .map_err(|err| std::io::Error::new(std::io::ErrorKind::InvalidData, err))?;
         Ok(Self {
             inner: Arc::new(Inner {
                 bus,
                 resolver,
+                objects: OnceLock::new(),
                 store,
                 data_dir,
                 models_dir,
@@ -155,13 +165,52 @@ impl PermissionGate {
                     rules,
                     folders,
                     policies: HashMap::new(),
+                    left: HashMap::new(),
                 }),
                 changing: Mutex::new(()),
                 open: OpenCards::default(),
                 saving: tokio::sync::Mutex::new(()),
-                language,
+                changes: watch::channel(0).0,
             }),
         })
+    }
+
+    /// Sets the port that reads an online object's name from its server before
+    /// a card is shown (for example a Google Drive file's title, ADR-0145).
+    #[must_use]
+    pub fn with_objects(self, objects: Arc<dyn ObjectReader>) -> Self {
+        if self.inner.objects.set(objects).is_err() {
+            tracing::warn!("the permission gate already has an object reader");
+        }
+        self
+    }
+
+    /// Forgets the rules of `tools`, the tools of a removed connection
+    /// (ADR-0177): another server's tool of the same name keeps its default
+    /// permission, and every other rule stays. Nothing is recorded when no
+    /// rule named one of them.
+    pub async fn forget_tools(&self, tools: &[String]) {
+        if tools.is_empty() {
+            return;
+        }
+        let forgotten = self
+            .change(|state| {
+                if !state.rules.forget(tools) {
+                    return Ok::<_, Infallible>(false);
+                }
+                state
+                    .settings
+                    .rules
+                    .retain(|rule| !tools.contains(&rule.tool));
+                state.settings.revision = state.settings.revision.wrapping_add(1);
+                Ok(true)
+            })
+            .unwrap_or_else(|never| match never {});
+        if !forgotten {
+            return;
+        }
+        self.notify_changed();
+        self.record().await;
     }
 
     /// Handles `permission.decide`, `permission.settings` and
@@ -193,12 +242,12 @@ impl PermissionGate {
     }
 
     /// Replaces the settings (`permission.update`), then records them. The
-    /// patterns are compiled and the folders resolved first, off the async
+    /// rules are checked and the folders resolved first, off the async
     /// threads and outside the lock; the revision is then checked and the
     /// settings applied at once, under it.
     async fn update(&self, settings: PermissionSettings) -> Result<(), CommandError> {
         let invalid = |reason: String| CommandError::InvalidArgument { reason };
-        let rules = Rules::compile(&settings.rules).map_err(invalid)?;
+        let rules = Rules::new(&settings.rules).map_err(|err| invalid(err.to_string()))?;
         let resolver = Arc::clone(&self.inner.resolver);
         // The settings move to the blocking thread and back: nothing copied.
         let (settings, folders) = tokio::task::spawn_blocking(move || {
@@ -221,6 +270,7 @@ impl PermissionGate {
             state.folders = folders;
             Ok(())
         })?;
+        self.notify_changed();
         self.record().await;
         Ok(())
     }
@@ -236,12 +286,29 @@ impl PermissionGate {
         Ok(value)
     }
 
+    /// Signals subscribers that the gate's rules or policies changed.
+    fn notify_changed(&self) {
+        self.inner
+            .changes
+            .send_modify(|version| *version = version.wrapping_add(1));
+    }
+
     /// Assesses each call of a step on a blocking thread, on a snapshot of
     /// the state: resolving paths reads the file system, and no lock is held
     /// meanwhile. If that thread panics, nothing is reviewed, so nothing
     /// runs.
     async fn assess(&self, calls: Vec<ToolCall>, lang: Lang) -> Vec<Assessed> {
-        let state = self.inner.state.load_full();
+        self.assess_with(self.inner.state.load_full(), calls, lang)
+            .await
+    }
+
+    /// Assesses `calls` against `state`, already snapshotted by the caller.
+    async fn assess_with(
+        &self,
+        state: Arc<State>,
+        calls: Vec<ToolCall>,
+        lang: Lang,
+    ) -> Vec<Assessed> {
         let resolver = Arc::clone(&self.inner.resolver);
         let data_dir = Arc::clone(&self.inner.data_dir);
         let models_dir = Arc::clone(&self.inner.models_dir);
@@ -287,30 +354,35 @@ impl PermissionGate {
     /// Adds the « always allow » rules of the calls the user allowed;
     /// `true` when there is a new one to record.
     fn always_allow(&self, calls: &[&ToolCall]) -> bool {
-        self.change(|state| {
-            let mut added: Vec<PermissionRule> = Vec::new();
-            for rule in calls.iter().filter_map(|call| always::always_allow(call)) {
-                if !state.settings.rules.contains(&rule) && !added.contains(&rule) {
-                    added.push(rule);
-                }
-            }
-            if added.is_empty() {
-                return Ok(false);
-            }
-            for rule in added {
-                // An escaped value is always a valid glob; a failure is
-                // logged and the answer counts once.
-                match state.rules.push(rule.clone()) {
-                    Ok(()) => state.settings.rules.push(rule),
-                    Err(err) => {
-                        tracing::error!(error = %err, "an always allow rule did not compile");
+        let added = self
+            .change(|state| {
+                let mut added: Vec<PermissionRule> = Vec::new();
+                for rule in calls.iter().filter_map(|call| always::always_allow(call)) {
+                    if !state.settings.rules.contains(&rule) && !added.contains(&rule) {
+                        added.push(rule);
                     }
                 }
-            }
-            state.settings.revision = state.settings.revision.wrapping_add(1);
-            Ok::<_, Infallible>(true)
-        })
-        .unwrap_or_else(|never| match never {})
+                if added.is_empty() {
+                    return Ok(false);
+                }
+                for rule in added {
+                    // A call whose tool is no tool's name: logged, and the
+                    // answer counts once.
+                    match state.rules.push(rule.clone()) {
+                        Ok(()) => state.settings.rules.push(rule),
+                        Err(err) => {
+                            tracing::error!(error = %err, "an always allow rule was refused");
+                        }
+                    }
+                }
+                state.settings.revision = state.settings.revision.wrapping_add(1);
+                Ok::<_, Infallible>(true)
+            })
+            .unwrap_or_else(|never| match never {});
+        if added {
+            self.notify_changed();
+        }
+        added
     }
 
     /// Records the settings, off the async threads and outside the state's
@@ -328,20 +400,15 @@ impl PermissionGate {
         tracing::warn!(%error, "permission settings not saved");
         self.inner.bus.notify(
             NoticeLevel::Warning,
-            not_saved(self.inner.language).to_owned(),
+            not_saved(self.inner.bus.language()),
             Delivery::Shown,
         );
     }
 }
 
 /// What the user reads when the permission settings could not be saved.
-fn not_saved(lang: Lang) -> &'static str {
-    match lang {
-        Lang::Fr => {
-            "Je n'ai pas pu enregistrer les autorisations : elles valent jusqu'à la fermeture de Jarvis."
-        }
-        Lang::En => "I could not save the permissions: they apply until Jarvis closes.",
-    }
+fn not_saved(lang: Lang) -> String {
+    messages::permissions_not_saved(lang)
 }
 
 impl PermissionGate {
@@ -406,5 +473,9 @@ impl Cards for PermissionGate {
     /// A HUD that reloads shows these cards again.
     fn pending(&self) -> Vec<PermissionRequest> {
         self.inner.open.pending()
+    }
+
+    fn close_turn(&self, turn_id: &TurnId) {
+        self.inner.open.close_turn(turn_id);
     }
 }

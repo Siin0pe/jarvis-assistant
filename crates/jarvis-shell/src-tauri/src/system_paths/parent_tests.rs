@@ -42,7 +42,10 @@ fn policy(name: &str, access: ToolAccess) -> ToolPolicy {
         content_by: None,
         untrusted_output: false,
         live_data: false,
+        opens: Vec::new(),
         slow: None,
+        receipt: None,
+        suggestion: None,
         label: None,
     }
 }
@@ -78,7 +81,6 @@ fn machine() -> Machine {
             forbidden_folders: vec![text(&dir.join("work").join("vault"))],
             folder_deletion: false,
         },
-        Lang::Fr,
     )
     .unwrap();
     gate.register(
@@ -122,6 +124,7 @@ impl Machine {
                     settings_now: &HashMap::new(),
                     plugins_off: &HashMap::new(),
                     named: &HashMap::new(),
+                    found: &[],
                 },
                 &CancellationToken::new(),
             )

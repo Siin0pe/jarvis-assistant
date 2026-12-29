@@ -19,7 +19,7 @@ French accuracy stays far from §6.1's 12 % on this corpus (17.4 % WER), but mos
 - One measure at a time, under the bench lock shared with the speech synthesis bench (JAR-86), never while a compilation ran (the script waited for it). Before 20:55 on 2026-12-05, a process of another project used one core of four: the measures taken then were discarded and redone.
 - Replay **paced** at real time in 20 ms frames, as a microphone delivers them (`Pace::Paced`). RTF is the engine's compute time over the audio's length; the delays are measured from the end of each reference utterance. A model with RTF > 1 falls behind and its delays grow without bound (the 20 to 40 s delays below).
 - Under load: `stress-ng --cpu 4` started by the bench (`--load-cpu 4`), at the same priority; or at `nice 10` with the bench at `nice 0`, which lowers the load rather than raising the voice: not a measure of any system's setting ([s2-voice-chain.md](s2-voice-chain.md#the-voice-threads-priority)).
-- WER after the bench's normalization (case, punctuation, numbers spelled out). Language: the model's when it gives one, otherwise found in the text by function words (`metrics/language.rs`); Nemotron in sherpa-onnx 2.0.3 writes no language tag.
+- WER after the bench's normalization (case, punctuation, numbers spelled out). Language: only the label the model gives when it writes one (`metrics/language.rs`); Nemotron in sherpa-onnx 2.0.3 writes no language tag, so the bench counts no language for it.
 - « Early finals »: final texts given while the speaker was still inside a reference utterance, that is, an utterance cut by a pause. An upper bound: a final given late, once the next utterance has started, also counts.
 
 ### Corpus
@@ -65,7 +65,7 @@ WER on the French corpus split by speech kind:
 - **Parakeet v3** detects the language itself and cannot be told it: on real French speech it switched to English and wrote translated sentences (89.7 % WER on one meeting). Disqualified for a bilingual assistant.
 - **Canary** must be told the language beforehand (`src_lang`), which a bilingual assistant does not know, and is too slow.
 - Parakeet and Canary transcribe only whole audio: the bench passes them over the stream in a sliding window (re-transcribed every second, partials of the words two passes agree on), cut by the `SpeechDetector`. That costs a pass per second of speech.
-- **Language**: Nemotron gives no language tag in sherpa-onnx 2.0.3; found in its text, the language of its final texts was right 47 of 49 times in French, 20 of 22 in English. No measured model gives a usable language: JAR-96 detects it from the text, or JAR-15's wake word fixes it.
+- **Language**: Nemotron gives no language tag in sherpa-onnx 2.0.3, so the bench counts no language for it; the earlier figures (47 of 49 in French, 20 of 22 in English) came from function words, since removed. No measured model gives a usable language: JAR-96 detects it from the text, or JAR-15's wake word fixes it.
 
 ### Nemotron, threads and load
 
@@ -121,6 +121,49 @@ Nemotron 1.12 s, 3 threads, French, first replay:
 
 **Recommended: 800 ms.** 500 ms cuts half the meeting utterances at a hesitation; 1,200 ms gains 2 points of WER but adds 0.4 s to every answer, against ENF-01's 1.5 s median for the first word heard. The final text arrives about 1.2 s after the silence ends: the 1.12 s chunk must fill before the end is seen. Real commands are shorter and have fewer pauses than meetings: JAR-76 can re-check 800 ms on them.
 
+### A sentence cut by a hesitation
+
+JAR-423, 2026-12-24, on the listening chain (`OfflineListening`: Silero v6, Nemotron, light model, in a conversation), with the audio of three synthetic French voices (Piper siwis, tom and upmc). **Synthetic speech, not spontaneous speech**: it shows what the rule does with the recognizer's text, not how long people hesitate.
+
+- 30 requests said in two parts with 1.1, 1.4, 1.7 or 2 s of silence between them (« Mets un minuteur de, euh … dix minutes »).
+- 36 finished requests.
+
+| End of utterance | Cut requests that reach the core whole | Finished requests: final after the end of speech, median / longest |
+|---|--:|--:|
+| 800 ms for every text | 2 of 30 | 1.07 / 1.08 s |
+| 2 s when the text stops in the middle of a sentence | **19 of 30** | 1.07 / 1.53 s |
+
+The 11 requests still cut end on a word the recognizer changed or left out (« la recette des » written « la recetter ») or on a finished word (« est-ce que tu peux »); the core joins their rest when the model has not answered yet ([ADR-0133](../decisions/ADR-0133-unfinished-requests.md)), which this chain does not measure. Three finished requests wait longer because the last word is not decoded yet when 800 ms have passed: the text then stops on « à », and the wait brings « Lyon », which the 800 ms rule lost.
+
+#### An order that ends on its pronoun
+
+JAR-423, 2026-12-26, same chain and voices (Nemotron alone, no second pass), on a 4-core cloud machine. The recognizer writes « ouvre-le » as « ouvre le » too, and may not have decoded « calculatrice » of « ouvre la calculatrice » when 800 ms have passed. 28 sentences by 3 voices, each at 4 places of the recognizer's 1.12 s chunk.
+
+| End of utterance after « ouvre le », « ferme la »… | 264 clips of 22 orders with a noun (« ouvre la calculatrice »), cut on « la » | 72 clips of 6 orders with a pronoun (« ouvre-le »): final after the end of speech, median |
+|---|--:|--:|
+| 2 s, as any text that ends on « le » | 0 | 2.34 s |
+| 800 ms, as a finished text | **0** | **1.18 s** |
+
+10 of the 72 clips and 2 of the 264 gave no text, with either rule. A pause between « ouvre la » and « porte » is not measured here: the core joins the two, unless the model has answered or called a tool meanwhile. The speech is synthetic, and a slower machine may decode the noun later.
+
+#### What the model makes of a joined request
+
+JAR-423, 2026-12-24, Qwen3.5 4B and 9B Q4_K_M (the files of `models.lock`) on llama-server b13551, processor only, thinking off, with the tools of four plugins and the prompt of `scripts/s1-bench`: `joined-bench.mjs`, 20 pairs of sentences, 2 passes on the 4B and 1 on the 9B. A line passes when the calls are the right ones.
+
+| Request, then what is said within 3 s | Joined, start in the history | Joined, start left out | Replaced by the second sentence |
+|---|--:|--:|--:|
+| Taken back: « Mets le son à trente », « non attends à cinquante » | 14 of 24 | 11 of 24 | **18 of 24** |
+| Someone else speaks: « tu viens manger c'est prêt » | 3 of 6 | **6 of 6** | 3 of 6 |
+| A second request | 6 of 6 | 6 of 6 | 6 of 6 |
+| Cut in its middle: « Quelle heure est-il à », « Tokyo » | 21 of 24 | 20 of 24 | 20 of 24 |
+
+- A correction joined to its request gave both calls in 10 answers of 48, and other wrong answers in 13: so it replaces it.
+- No run did the cut start and the whole request both. The start is left out for the second line, where the model that read it was wrong half the time: a call nobody asked for, or none at all.
+- On cut requests the three ways are within one or two answers: a model that reads « Quelle heure est-il à » in the history understands « Tokyo ». The join is worth its other effects: one whole request in the history, and a rest heard when the window has closed.
+- Small samples, and written sentences: the list of correction words was written with the same phrases in mind. Real corrections stay to be measured.
+
+Of 248 texts of sentences finished or cut, given alone to the recognizer (sherpa-onnx 1.13.8, the same model), none ended with a punctuation mark; in the chain, 2 of the 36 finished ones did. Its absence says nothing.
+
 ## Why the first measure was slow
 
 This bench first measured Nemotron 560 ms int8 at RTF 1.12 to 1.25 on one stream, where sherpa-onnx's own Python decoder ran the same files under 1. Every setting was compared:
@@ -147,7 +190,7 @@ An A/B on the same 74 s of real French speech, unpaced, 3 threads:
 
 ## A short take's recovery off the listening thread (JAR-126)
 
-JAR-98 transcribes a short word the stream gave no text for (« oui », « stop ») again on its own: the take said twice, then three times, in a fresh stream, about 3 to 4 s of audio per try. Decoded at once, it held the listening thread for seconds. Four ways were measured with `examples/short_recovery_cost.rs`: 74 s of real French speech fed at the microphone's pace (20 ms frames, 3 threads), a recovery asked at 10 s then every 15 s (5 takes from JAR-98's clips, both tries decoded, the worst case). « Lag » is how far the listening thread falls behind the microphone; « longest block » is the longest the thread spent on one 20 ms frame.
+JAR-98 transcribes a short word the stream gave no text for (« oui », « stop ») again on its own: the take said twice, then three times, in a fresh stream, about 3 to 4 s of audio per try. Decoded at once, it held the listening thread for seconds. Four ways were measured with `jarvis-voice`'s `examples/short_recovery_cost.rs` (removed; last in commit `9e2ca7d0`): 74 s of real French speech fed at the microphone's pace (20 ms frames, 3 threads), a recovery asked at 10 s then every 15 s (5 takes from JAR-98's clips, both tries decoded, the worst case). « Lag » is how far the listening thread falls behind the microphone; « longest block » is the longest the thread spent on one 20 ms frame.
 
 | Way | Ambient load (9 to 13, other workers) | + `stress-ng --cpu 4` (load 17) |
 |---|---|---|

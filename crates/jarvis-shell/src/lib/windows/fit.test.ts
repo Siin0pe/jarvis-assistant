@@ -86,6 +86,28 @@ describe("fitting the window", () => {
     expect(fake.log).toEqual(["size 200x96", "at 896,1000", "size 96x96", "at 1000,1000"]);
   });
 
+  it("keeps the corner it was moved to since, off an unplugged screen for one", async () => {
+    const fake = fakeWindow({ x: 1000, y: 1000 }, { x: 96, y: 96 });
+    const fit = new WindowFit(fake.window);
+    await fit.fit({ x: 200, y: 96 });
+    await fit.fit({ x: 96, y: 96 });
+    fake.state.at = { x: 3000, y: 500 };
+    await fit.fit({ x: 200, y: 96 });
+    expect(fake.log.at(-1)).toBe("at 2896,500");
+  });
+
+  it("keeps the corner on a screen of another scale", async () => {
+    const fake = fakeWindow({ x: 1000, y: 1000 }, { x: 96, y: 96 });
+    let scale = 1;
+    const fit = new WindowFit({ ...fake.window, scaleFactor: async () => scale });
+    await fit.fit({ x: 200, y: 96 });
+    // Windows resizes a window that enters a screen of another scale.
+    scale = 2;
+    fake.state.at = { x: 3000, y: 500 };
+    await fit.fit({ x: 96, y: 96 });
+    expect(fake.log.at(-1)).toBe("at 3208,500");
+  });
+
   it("still applies a size asked while a change failed, then reports the failure", async () => {
     const fake = fakeWindow({ x: 1000, y: 1000 }, { x: 96, y: 96 });
     let fail = true;

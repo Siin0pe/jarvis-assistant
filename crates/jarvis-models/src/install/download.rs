@@ -15,14 +15,8 @@ use crate::record;
 use super::Installer;
 use super::folders::replace_with_archive;
 use super::io::blocking;
-use super::read::{matches, reuse_from_sibling};
+use super::read::{LocalFile, Match, matches, reuse_from_sibling};
 use super::state::Outcome;
-
-enum LocalFile {
-    Present,
-    Reused,
-    Missing,
-}
 
 impl Installer {
     pub(super) async fn install_file(
@@ -36,17 +30,19 @@ impl Installer {
         // Owned copies moved into the blocking task: `self`, `dir` and `file`
         // stay borrowed here for the download fallback below.
         let (dest, folder, expected) = (self.dest.clone(), dir.clone(), file.clone());
+        let cancel = watch.cancel.clone();
         let local = blocking(&target, move || {
-            if matches(&folder.join(&expected.name), &expected)? {
-                record::write(&folder, &expected)?;
-                return Ok(LocalFile::Present);
+            match matches(&folder.join(&expected.name), &expected, &cancel)? {
+                Match::Same => {
+                    record::write(&folder, &expected)?;
+                    return Ok(LocalFile::Present);
+                }
+                // The file and its record stay: nothing says it changed.
+                Match::Stopped => return Ok(LocalFile::Stopped),
+                Match::Differs => {}
             }
             record::remove(&folder, &expected)?;
-            if reuse_from_sibling(&dest, &folder, &expected)? {
-                Ok(LocalFile::Reused)
-            } else {
-                Ok(LocalFile::Missing)
-            }
+            reuse_from_sibling(&dest, &folder, &expected, &cancel)
         })
         .await?;
         match local {
@@ -60,6 +56,7 @@ impl Installer {
                 info!(model = %model.id, file = %file.name, "reused from sibling model");
                 return Ok(Outcome::Installed);
             }
+            LocalFile::Stopped => return Ok(Outcome::Stopped),
             LocalFile::Missing => {}
         }
         let Some(part) = self.fetch(model, file, watch).await? else {

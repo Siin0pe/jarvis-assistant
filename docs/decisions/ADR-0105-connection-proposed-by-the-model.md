@@ -1,6 +1,6 @@
 # ADR-0105: The model proposes a connection, which the user adds with a click on a card
 
-- Status: Proposed; point 7 to be replaced in part by [ADR-0140](ADR-0140-mcp-server-search.md)
+- Status: Proposed; point 7 replaced by [ADR-0140](ADR-0140-mcp-server-search.md) and [ADR-0178](ADR-0178-found-server-card-and-resume.md)
 - Date: 2026-12-14
 - Ticket: JAR-395
 
@@ -19,7 +19,7 @@ A connection is an MCP server online that reaches the user's account ([ADR-0102]
 
 7. **The address comes from the user** (JAR-489). A `connections.add` whose host is in none of the user's messages is not run and shows no card (`agent/given.rs`). In a real conversation the model made up a host to « send a mail », and a name nobody owns today may be bought tomorrow. A tool's result does not count: it may repeat the model's own words or hold text from outside. The user can always type an address in « Fonctions ».
 
-8. **A person's address is never made up** (JAR-489). A call to a connection with an argument that is an email address (a recipient, a guest) runs only when the user gave the address, typed or said aloud (« paul arobase example point com »), or when the system prompt or a tool's result of the request holds it (`agent/given/people.rs`). In a real conversation the model filled in `test@example.com`. Here a tool's result counts, since an answer to a mail takes its address from the mail; the card still names the recipient.
+8. **A person's address is never made up** (JAR-489). A call to a connection with an argument that is an e-mail address (a recipient, a guest) runs only when the user gave the address, typed or said aloud (« paul arobase example point com »), or when the system prompt or a tool's result of the request holds it (`agent/given/people.rs`). In a real conversation the model filled in `test@example.com`. Here a tool's result counts, since an answer to a mail takes its address from the mail; the card still names the recipient.
 
 ## Consequences
 

@@ -8,11 +8,12 @@ use jarvis_protocol::{
     ChatMessage, CoreToolName, RequestedToolCall, ToolCall, ToolOutcome, Turn, UserInput,
 };
 
-use super::messages::{assistant, input_text, user};
+use super::messages::assistant;
+use super::request::request_parts;
 
 /// What a past call answered, as the model reads it: never what the tool
 /// gave, which is out of date, may be long, and would let an id or an
-/// address of an earlier turn pass for one read now (`seen.rs`, `given.rs`).
+/// address of an earlier turn pass for one read now (`tool_ids.rs`, `given.rs`).
 pub(super) const RAN: &str = "Done.";
 
 /// The longest arguments of a past call given again, in bytes of JSON
@@ -21,18 +22,24 @@ pub(super) const RAN: &str = "Done.";
 pub(super) const MAX_ARGUMENTS: usize = 1_000;
 
 /// Pushes `turn` into the conversation. A notice was said by Jarvis itself:
-/// it is an answer alone.
-pub(super) fn push(messages: &mut Vec<ChatMessage>, turn: &Turn) {
+/// it is an answer alone. The files attached to a request stay with it: the
+/// next one may go on about them.
+///
+/// # Errors
+///
+/// See [`request_parts`].
+pub(super) fn push(messages: &mut Vec<ChatMessage>, turn: &Turn) -> Result<(), String> {
     match &turn.input {
         UserInput::Notice { text, .. } => messages.push(assistant(text)),
         input @ (UserInput::Text { .. } | UserInput::Voice { .. } | UserInput::Action { .. }) => {
-            messages.push(user(input_text(input)));
+            messages.push(ChatMessage::User(request_parts(input, turn.lang)?));
             push_calls(messages, turn);
             if !turn.output.is_empty() {
                 messages.push(assistant(&turn.output));
             }
         }
     }
+    Ok(())
 }
 
 /// Pushes the calls of `turn` that ran, as one plan, each with [`RAN`].
@@ -62,7 +69,7 @@ fn push_calls(messages: &mut Vec<ChatMessage>, turn: &Turn) {
 
 /// Whether `call` did what it asked. One refused or failed is told by the
 /// answer.
-fn ran(call: &ToolCall, turn: &Turn) -> bool {
+pub(in crate::agent) fn ran(call: &ToolCall, turn: &Turn) -> bool {
     turn.tool_results
         .iter()
         .any(|result| result.call_id == call.id && result.outcome == ToolOutcome::Done)

@@ -1,7 +1,10 @@
 use rmcp::handler::server::tool::parse_json_object;
 use serde_json::{Map, Value, json};
 
-use super::*;
+use super::{
+    CellContent, CellValue, DocumentArgs, Edit, EditArgs, EmptyArgs, Format, PptxEditArgs,
+    PptxReadArgs, PresentationEdit, XlsxReadArgs, XlsxWriteArgs,
+};
 
 fn args(value: Value) -> Map<String, Value> {
     serde_json::from_value(value).expect("an object")
@@ -79,11 +82,11 @@ fn a_replacement_needs_both_texts_but_may_replace_with_nothing() {
     .plan()
     .expect("an empty replacement deletes the text");
     assert_eq!(
-        deleted.edits,
-        [Edit::Replace {
+        deleted,
+        Edit::Replace {
             find: "old".to_owned(),
             replace: String::new(),
-        }]
+        }
     );
 }
 
@@ -129,14 +132,14 @@ fn a_format_needs_a_text_and_something_to_change() {
     .plan()
     .expect("a known field is enough");
     assert_eq!(
-        bold.edits,
-        [Edit::Format {
+        bold,
+        Edit::Format {
             find: "old".to_owned(),
             format: Format {
                 bold: Some(true),
                 ..Format::default()
             },
-        }]
+        }
     );
 }
 

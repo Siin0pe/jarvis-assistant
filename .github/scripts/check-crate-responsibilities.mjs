@@ -24,8 +24,8 @@
 // neither `libc` nor `windows-sys` on this workspace, even when a module
 // imports it, so neither is in the map.
 //
-// Linux and Windows run this check in CI (`rust-linux` and `rust`); macOS is
-// out of CI (ADR-0069), so an entry that names macOS is checked only
+// Linux and Windows run this check in CI (`rust-linux` and `module-cycles`);
+// macOS is out of CI (ADR-0069), so an entry that names macOS is checked only
 // when someone runs the script there.
 //
 // clippy's `disallowed_*` lints and `cargo deny`'s bans apply per crate, not
@@ -40,14 +40,17 @@
 // The map itself (`RESPONSIBILITIES`) is in
 // `check-crate-responsibilities/responsibilities.mjs`, a leaf.
 
-import { execFileSync } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 
 import { cargoMetadata } from "./cargo-metadata.mjs";
-import { graphGap, moduleTargets, versionGap } from "./module-graph.mjs";
+import { graphGap, moduleTargets, readGraphs, versionGap } from "./module-graph.mjs";
 import { RESPONSIBILITIES } from "./check-crate-responsibilities/responsibilities.mjs";
 
 export { RESPONSIBILITIES };
+
+const run = promisify(execFile);
 
 const NODE = /^\s*"([^"]+)"\s*\[label="([^"]*)"/;
 const EXTERNAL = /label="external [^|]*\|([^"]+)"/;
@@ -197,7 +200,7 @@ function workspaceTargets() {
 }
 
 function moduleGraph({ pkg, select }) {
-  return execFileSync(
+  return run(
     "cargo",
     [
       "modules",
@@ -209,7 +212,7 @@ function moduleGraph({ pkg, select }) {
       "--no-owns",
       "--no-sysroot",
     ],
-    { encoding: "utf8", maxBuffer: 256 * 1024 * 1024, stdio: ["ignore", "pipe", "inherit"] },
+    { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 },
   );
 }
 
@@ -237,33 +240,42 @@ export function modulesGap(dot) {
   return null;
 }
 
-function main() {
+/**
+ * Whether the check fails on `targets`, their graphs read from `graphOf`,
+ * against `responsibilities`; what it found is written to `report`.
+ */
+export async function checkResponsibilities(
+  targets,
+  graphOf,
+  report = console,
+  responsibilities = RESPONSIBILITIES,
+) {
   let failed = false;
-  const version = execFileSync("cargo", ["modules", "--version"], { encoding: "utf8" });
-  const wrongVersion = versionGap(version);
-  if (wrongVersion !== null) {
-    console.error(wrongVersion);
-    process.exit(1);
+  let graphs;
+  try {
+    graphs = await readGraphs(targets, graphOf, report);
+  } catch (error) {
+    report.error(error.message);
+    return true;
   }
-  const targets = workspaceTargets();
   // Every crate root of the workspace, the shell's library included, is
   // internal: only an item cargo-modules labels `external` is outside.
   const crates = [...new Set(targets.map((target) => target.root))];
   const uses = [];
   const modulesByPkg = new Map();
-  for (const target of targets) {
-    const dot = moduleGraph(target);
+  for (const [index, target] of targets.entries()) {
+    const dot = graphs[index];
     const gap = graphGap(dot, target.root);
     if (gap !== null) {
       failed = true;
-      console.error(`${target.name}: ${gap}`);
+      report.error(`${target.name}: ${gap}`);
       continue;
     }
     const modules = modulesByPkg.get(target.pkg) ?? new Set();
     const empty = modulesGap(dot);
     if (empty !== null) {
       failed = true;
-      console.error(`${target.name}: ${empty}`);
+      report.error(`${target.name}: ${empty}`);
       continue;
     }
     for (const module of targetModules(dot)) modules.add(module);
@@ -271,25 +283,41 @@ function main() {
     uses.push(...parseExternalUses(dot, target.pkg, crates));
   }
 
-  const found = [...violations(uses), ...staleEntries(uses, modulesByPkg)];
-  for (const message of found) console.error(message);
+  const found = [
+    ...violations(uses, responsibilities),
+    ...staleEntries(uses, modulesByPkg, responsibilities),
+  ];
+  for (const message of found) report.error(message);
   if (found.length > 0) failed = true;
   if (!failed) {
     const mapped = uses.filter((use) =>
-      RESPONSIBILITIES.some((entry) => entry.crate === use.crate),
+      responsibilities.some((entry) => entry.crate === use.crate),
     );
-    console.log(
-      `${mapped.length} uses of an outside crate, ${RESPONSIBILITIES.length} responsibilities`,
+    report.log(
+      `${mapped.length} uses of an outside crate, ${responsibilities.length} responsibilities`,
     );
   }
   if (failed) {
-    console.error(
+    report.error(
       "Keep an outside crate in the module that owns it (docs/rules/code.md, « Edges hold the outside »).",
     );
+  }
+  return failed;
+}
+
+async function main() {
+  const version = execFileSync("cargo", ["modules", "--version"], { encoding: "utf8" });
+  const wrongVersion = versionGap(version);
+  if (wrongVersion !== null) {
+    console.error(wrongVersion);
     process.exit(1);
+  }
+  // Not process.exit: it can cut what is still being written to a pipe.
+  if (await checkResponsibilities(workspaceTargets(), moduleGraph)) {
+    process.exitCode = 1;
   }
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  main();
+  await main();
 }

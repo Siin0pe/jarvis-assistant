@@ -15,15 +15,15 @@ fn policy(access: ToolAccess) -> ToolPolicy {
         content_by: None,
         untrusted_output: false,
         live_data: false,
+        opens: Vec::new(),
         slow: None,
+        receipt: None,
+        suggestion: None,
     }
 }
 
 fn said() -> Localized {
-    Localized {
-        en: "Looking.".to_owned(),
-        fr: "Je regarde.".to_owned(),
-    }
+    Localized::en_fr("Looking.", "Je regarde.")
 }
 
 #[test]
@@ -108,7 +108,97 @@ fn each_access_becomes_its_effect() {
     );
     assert_eq!(
         effect(ToolAccess::Changes),
-        ToolEffect::Changes { confirm: None }
+        ToolEffect::Changes {
+            confirm: None,
+            receipt: None
+        }
     );
     assert!(effect(ToolAccess::ReadsShallow).shallow());
+}
+
+#[test]
+fn only_a_read_of_one_path_opens_attached_files() {
+    let opens = |access, paths: &[&str], extension: &str| {
+        ToolRules::try_from(ToolPolicy {
+            opens: vec![extension.to_owned()],
+            paths: paths.iter().map(|&path| path.to_owned()).collect(),
+            untrusted_output: true,
+            ..policy(access)
+        })
+    };
+    assert_eq!(
+        opens(ToolAccess::Reads, &["/path"], "docx").unwrap().opens,
+        Some(FileOpener {
+            argument: "path".to_owned(),
+            extensions: vec!["docx".to_owned()],
+        })
+    );
+    // A change must never run because a file was attached, and a path that is
+    // not one argument cannot be filled in.
+    for (access, paths) in [
+        (ToolAccess::Changes, &["/path"][..]),
+        (ToolAccess::ChangesNothing, &["/path"]),
+        (ToolAccess::Reads, &[]),
+        (ToolAccess::Reads, &["/from", "/to"]),
+        (ToolAccess::Reads, &["/file/path"]),
+        (ToolAccess::Reads, &["/"]),
+    ] {
+        assert!(
+            matches!(
+                opens(access, paths, "docx"),
+                Err(ManifestError::OpensMoreThanAFile(_))
+            ),
+            "{access:?} {paths:?}"
+        );
+    }
+    for bad in ["", ".docx", "DOCX", "tar.gz", "*"] {
+        assert!(
+            matches!(
+                opens(ToolAccess::Reads, &["/path"], bad),
+                Err(ManifestError::BadExtension(_))
+            ),
+            "{bad:?}"
+        );
+    }
+    let trusted = ToolPolicy {
+        opens: vec!["docx".to_owned()],
+        paths: vec!["/path".to_owned()],
+        ..policy(ToolAccess::Reads)
+    };
+    assert!(matches!(
+        ToolRules::try_from(trusted),
+        Err(ManifestError::OpensAsTrusted(_))
+    ));
+    let none = ToolPolicy {
+        paths: vec!["/path".to_owned()],
+        ..policy(ToolAccess::Reads)
+    };
+    assert_eq!(ToolRules::try_from(none).unwrap().opens, None);
+}
+
+#[test]
+fn a_receipt_belongs_to_a_tool_that_changes_something() {
+    let told = |access| ToolPolicy {
+        receipt: Some(said()),
+        ..policy(access)
+    };
+    assert_eq!(
+        ToolRules::try_from(told(ToolAccess::Changes))
+            .unwrap()
+            .effect,
+        ToolEffect::Changes {
+            confirm: None,
+            receipt: Some(said()),
+        }
+    );
+    for access in [
+        ToolAccess::Reads,
+        ToolAccess::ReadsShallow,
+        ToolAccess::ChangesNothing,
+    ] {
+        assert!(matches!(
+            ToolRules::check(&told(access)),
+            Err(ManifestError::ReceiptWithoutChange(_))
+        ));
+    }
 }

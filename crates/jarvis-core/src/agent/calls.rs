@@ -8,7 +8,12 @@ use jarvis_protocol::{
     PluginId, RequestedToolCall, ToolCall, ToolCallId, ToolContent, ToolResult, TurnId,
 };
 use jarvis_protocol::{ToolOutcome, link_line};
-use serde_json::Value;
+use serde_json::{Value, json};
+
+use super::attached::extension;
+use super::ports::PlanGate;
+
+use crate::mail_plugin;
 
 /// Reads the model's tool calls during one turn, giving each a unique id.
 #[derive(Debug)]
@@ -34,6 +39,11 @@ impl<'a> CallReader<'a> {
         self.owners = owners;
     }
 
+    /// Whether the mail plugin gives one of the turn's tools.
+    pub(crate) fn serves_mail(&self) -> bool {
+        mail_plugin::serves(&self.owners)
+    }
+
     /// Turns one of the model's calls into a protocol call, or says what is
     /// wrong with it: an unknown tool, or arguments that are not a JSON
     /// object. The arguments stay a JSON value here: each tool parses them
@@ -50,16 +60,8 @@ impl<'a> CallReader<'a> {
         };
         match serde_json::from_str::<Value>(raw) {
             Ok(arguments @ Value::Object(_)) => {
-                self.made += 1;
-                Ok(ToolCall {
-                    id: ToolCallId::new(format!("{}.{}", self.turn_id.as_str(), self.made)),
-                    plugin_id: plugin_id.clone(),
-                    tool: requested.name.clone(),
-                    arguments,
-                    decision: None,
-                    summary: None,
-                    label: None,
-                })
+                let plugin_id = plugin_id.clone();
+                Ok(self.numbered(plugin_id, requested.name.clone(), arguments))
             }
             Ok(_) => Err(format!(
                 "arguments of {} are not a JSON object",
@@ -71,6 +73,38 @@ impl<'a> CallReader<'a> {
             )),
         }
     }
+
+    /// The call that opens the file at `path`, attached to the request, with
+    /// the tool that says it opens this kind of file; `None` when no running
+    /// tool does. Of two, the first by name, so the same file is always
+    /// opened the same way.
+    pub(crate) fn opening(&mut self, gate: &dyn PlanGate, path: &str) -> Option<ToolCall> {
+        let extension = extension(path)?.to_ascii_lowercase();
+        let (tool, plugin_id, argument) = self
+            .owners
+            .iter()
+            .filter_map(|(tool, plugin)| {
+                let argument = gate.opens(plugin, tool, &extension)?;
+                Some((tool, plugin, argument))
+            })
+            .min_by_key(|(tool, ..)| *tool)?;
+        let (tool, plugin_id) = (tool.clone(), plugin_id.clone());
+        Some(self.numbered(plugin_id, tool, json!({ argument: path })))
+    }
+
+    /// The turn's next call.
+    fn numbered(&mut self, plugin_id: PluginId, tool: String, arguments: Value) -> ToolCall {
+        self.made += 1;
+        ToolCall {
+            id: ToolCallId::new(format!("{}.{}", self.turn_id.as_str(), self.made)),
+            plugin_id,
+            tool,
+            arguments,
+            decision: None,
+            summary: None,
+            label: None,
+        }
+    }
 }
 
 /// A successful result made of one text.
@@ -80,6 +114,10 @@ pub(crate) fn text_result(call_id: &ToolCallId, text: String) -> ToolResult {
         content: vec![ToolContent::Text { text }],
         outcome: ToolOutcome::Done,
         undo: None,
+        receipt: None,
+        awaits: None,
+        answer: None,
+        names: None,
     }
 }
 

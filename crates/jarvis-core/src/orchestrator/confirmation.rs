@@ -5,7 +5,7 @@
 
 use jarvis_protocol::Lang;
 
-use crate::quiet_tool;
+use crate::{messages, quiet_tool};
 
 /// A ready-made phrase that confirms a direct command.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -20,7 +20,8 @@ pub(super) enum Confirmation {
     NothingSaid,
     /// « répète » while a turn runs.
     StillAnswering,
-    /// « oui » to a card that names untrusted sources (ADR-0030).
+    /// « oui » to a card that takes it on screen only
+    /// ([`SpokenAnswer::OnScreenOnly`](super::SpokenAnswer::OnScreenOnly)).
     OnScreen,
     /// A typed « oui » or « non » while a turn runs with no card open:
     /// the turn goes on.
@@ -38,43 +39,35 @@ pub(super) enum Confirmation {
     Relaunching,
     /// A spoken request while the model cannot answer it: no turn starts.
     ModelNotReady,
+    /// A typed request with more files than one takes: no turn starts.
+    TooManyFiles,
+    /// A typed request with more images than the model can look at together:
+    /// no turn starts.
+    TooManyImages,
     /// A spoken request while an update is installed: no turn starts.
     UpdateInstalling,
 }
 
 impl Confirmation {
     /// The phrase, in `lang`.
-    pub(super) fn text(self, lang: Lang) -> &'static str {
-        match (self, lang) {
-            (Self::Paused, _) => quiet_tool::paused_text(lang),
-            (Self::Here, Lang::Fr) => "Oui, je suis là.",
-            (Self::Here, Lang::En) => "Yes, I'm here.",
-            (Self::Goodbye, Lang::Fr) => "Au revoir.",
-            (Self::Goodbye, Lang::En) => "Goodbye.",
-            (Self::NothingSaid, Lang::Fr) => "Je n'ai encore rien répondu.",
-            (Self::NothingSaid, Lang::En) => "I haven't answered anything yet.",
-            (Self::StillAnswering, Lang::Fr) => "Je n'ai pas fini de répondre.",
-            (Self::StillAnswering, Lang::En) => "I'm not done answering yet.",
-            (Self::OnScreen, Lang::Fr) => "Confirme celle-là à l'écran.",
-            (Self::OnScreen, Lang::En) => "Confirm that one on screen.",
-            (Self::NoCardOpen, Lang::Fr) => "Je ne t'avais rien demandé.",
-            (Self::NoCardOpen, Lang::En) => "I hadn't asked you anything.",
-            (Self::Unclear, Lang::Fr) => "Je n'ai pas compris si je dois le faire.",
-            (Self::Unclear, Lang::En) => "I didn't get whether to do it.",
-            (Self::NewConversation, Lang::Fr) => "Nouvelle conversation.",
-            (Self::NewConversation, Lang::En) => "New conversation.",
-            (Self::VoiceOff, Lang::Fr) => "Ma voix est coupée : je réponds par écrit.",
-            (Self::VoiceOff, Lang::En) => "My voice is off: I'll answer in writing.",
-            (Self::VoiceOn, Lang::Fr) => "Ma voix est rallumée.",
-            (Self::VoiceOn, Lang::En) => "My voice is back on.",
-            (Self::Relaunching, Lang::Fr) => "Je le relance.",
-            (Self::Relaunching, Lang::En) => "Restarting it.",
-            (Self::ModelNotReady, Lang::Fr) => "Le modèle n'est pas encore prêt.",
-            (Self::ModelNotReady, Lang::En) => "The model isn't ready yet.",
-            (Self::UpdateInstalling, Lang::Fr) => {
-                "Jarvis se met à jour : redemande dans un instant."
-            }
-            (Self::UpdateInstalling, Lang::En) => "Jarvis is updating: ask again in a moment.",
+    pub(super) fn text(self, lang: Lang) -> String {
+        match self {
+            Self::Paused => quiet_tool::paused_text(lang),
+            Self::Here => messages::here(lang),
+            Self::Goodbye => messages::goodbye(lang),
+            Self::NothingSaid => messages::nothing_said(lang),
+            Self::StillAnswering => messages::still_answering(lang),
+            Self::OnScreen => messages::confirm_on_screen(lang),
+            Self::NoCardOpen => messages::no_card_open(lang),
+            Self::Unclear => messages::unclear_answer(lang),
+            Self::NewConversation => messages::new_conversation(lang),
+            Self::VoiceOff => messages::voice_off(lang),
+            Self::VoiceOn => messages::voice_on(lang),
+            Self::Relaunching => messages::relaunching(lang),
+            Self::ModelNotReady => messages::model_not_ready(lang),
+            Self::TooManyFiles => messages::too_many_files(lang),
+            Self::TooManyImages => messages::too_many_images(lang),
+            Self::UpdateInstalling => messages::update_installing(lang),
         }
     }
 }
@@ -112,7 +105,7 @@ mod tests {
             (
                 Confirmation::Unclear,
                 "Je n'ai pas compris si je dois le faire.",
-                "I didn't get whether to do it.",
+                "I didn't understand your answer.",
             ),
             (
                 Confirmation::NewConversation,
@@ -138,6 +131,16 @@ mod tests {
                 Confirmation::ModelNotReady,
                 "Le modèle n'est pas encore prêt.",
                 "The model isn't ready yet.",
+            ),
+            (
+                Confirmation::TooManyFiles,
+                "Je prends 10 fichiers au plus par demande.",
+                "I take 10 files at most per request.",
+            ),
+            (
+                Confirmation::TooManyImages,
+                "Je regarde 4 images au plus par demande.",
+                "I look at 4 images at most per request.",
             ),
             (
                 Confirmation::UpdateInstalling,

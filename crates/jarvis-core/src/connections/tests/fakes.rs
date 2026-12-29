@@ -2,17 +2,20 @@
 //! and a store in memory.
 
 use std::sync::Arc;
+
+use tokio::sync::Notify;
 use tokio_util::sync::CancellationToken;
 
 use async_trait::async_trait;
 use jarvis_protocol::{
     AttachedServer, ClientRegistration, ConnectError, ConnectionAuthorization, ConnectionFailure,
-    ConnectionMetadata, EngineError, McpSession, PluginId, ProcessExit, StoreError, ToolCall,
-    ToolResult, ToolSpec, TurnId,
+    ConnectionMetadata, EngineError, Lang, McpSession, PermissionSettings, PermissionStore,
+    PluginId, ProcessExit, StoreError, ToolCall, ToolResult, ToolSpec, TurnId,
 };
 use parking_lot::Mutex;
 
 use super::super::*;
+use crate::permissions::PathResolver;
 
 /// A server with one tool, stopped on demand.
 pub(super) struct FakeSession {
@@ -29,6 +32,7 @@ impl McpSession for FakeSession {
     async fn call(
         &self,
         _turn: &TurnId,
+        _lang: Lang,
         call: &ToolCall,
         _cancel: CancellationToken,
     ) -> ToolResult {
@@ -56,10 +60,14 @@ pub(super) struct Script {
     pub(super) signed_in: Vec<ConnectionId>,
     pub(super) asks_sign_in: bool,
     pub(super) refuses_sign_in: bool,
+    /// Holds a sign-in open until it is notified.
+    pub(super) hold_sign_in: Option<Arc<Notify>>,
     pub(super) unreachable: bool,
     /// The one server this build has no client for.
     pub(super) no_client_for: Option<ConnectionUrl>,
     pub(super) authorizations: usize,
+    /// The language each authorization was given.
+    pub(super) languages: Vec<Lang>,
     pub(super) forgotten: Vec<ConnectionId>,
     /// The last server given, to make it stop.
     pub(super) last: Option<CancellationToken>,
@@ -108,9 +116,17 @@ impl McpConnector for FakeConnector {
         }))
     }
 
-    async fn authorize(&self, connection: &Connection, _lang: Lang) -> Result<(), ConnectError> {
+    async fn authorize(&self, connection: &Connection, lang: Lang) -> Result<(), ConnectError> {
+        let hold = {
+            let mut script = self.0.lock();
+            script.authorizations += 1;
+            script.languages.push(lang);
+            script.hold_sign_in.clone()
+        };
+        if let Some(hold) = hold {
+            hold.notified().await;
+        }
         let mut script = self.0.lock();
-        script.authorizations += 1;
         if script.refuses_sign_in {
             return Err(ConnectError::Failed {
                 failure: ConnectionFailure::AuthorizationRefused,
@@ -171,6 +187,31 @@ impl ServerHost for FakeServers {
             .find(|(id, _, _)| id == owner)
             .map(|(_, session, _)| Arc::clone(session))?;
         Some(session.stopped().await)
+    }
+}
+
+/// Resolves every absolute path to itself.
+#[derive(Debug)]
+pub(super) struct Paths;
+
+impl PathResolver for Paths {
+    fn canonicalize(&self, path: &str) -> std::io::Result<String> {
+        Ok(path.to_owned())
+    }
+
+    fn holds_entries(&self, _canonical: &str) -> std::io::Result<bool> {
+        Ok(false)
+    }
+}
+
+/// Records what the permission gate saves.
+#[derive(Default)]
+pub(super) struct PermissionSaves(pub(super) Mutex<Vec<PermissionSettings>>);
+
+impl PermissionStore for PermissionSaves {
+    fn save(&self, settings: &PermissionSettings) -> Result<(), StoreError> {
+        self.0.lock().push(settings.clone());
+        Ok(())
     }
 }
 

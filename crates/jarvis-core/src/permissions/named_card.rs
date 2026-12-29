@@ -6,6 +6,7 @@
 use jarvis_protocol::{Lang, PlannedCall};
 
 use crate::agent::PlanFacts;
+use crate::messages;
 
 /// Adds to each of `calls`, and to its sentence in `said` (same order), the
 /// name of the object it acts on, when `facts` holds it.
@@ -14,14 +15,16 @@ pub(super) fn word(calls: &mut [PlannedCall], said: &mut [String], facts: &PlanF
         let Some(name) = facts.named.get(&planned.call.id) else {
             continue;
         };
-        let name = match facts.lang {
-            Lang::Fr => format!(" : « {name} »"),
-            Lang::En => format!(": “{name}”"),
-        };
+        let name = quoted(name, facts.lang);
         planned.summary.push_str(&name);
         planned.call.summary = Some(planned.summary.clone());
         said.push_str(&name);
     }
+}
+
+/// `name` as it follows the sentence that acts on it, quoted as `lang` does.
+pub(super) fn quoted(name: &str, lang: Lang) -> String {
+    messages::name_after(lang, name)
 }
 
 #[cfg(test)]
@@ -54,6 +57,7 @@ mod tests {
             value: None,
             folder: None,
             always: AlwaysOffer::Tool,
+            connection: None,
         }
     }
 
@@ -66,6 +70,7 @@ mod tests {
             settings_now: &HashMap::new(),
             plugins_off: &HashMap::new(),
             named: &named,
+            found: &[],
         };
         let mut calls = [cancel("c1"), cancel("c2")];
         let mut said = ["Annuler un rappel", "Annuler un rappel"].map(str::to_owned);

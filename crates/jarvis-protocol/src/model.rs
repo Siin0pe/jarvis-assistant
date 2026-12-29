@@ -139,6 +139,9 @@ pub struct CatalogueModel {
     /// The video memory the model uses at a 32k context with vision, in
     /// MiB, as the research note estimates it.
     pub vram_mib: crate::Mib,
+    /// The video memory each token of context takes beyond `vramMib`'s 32k
+    /// (the KV cache in `q8_0`), computed from the model file's header.
+    pub context_bytes_per_token: crate::Bytes,
     /// The size of the card the tier is for, in GiB.
     pub card_gib: crate::Gib,
     /// What the model does best.
@@ -168,7 +171,8 @@ pub struct ModelProfile {
     pub model: String,
     /// Vision projector file, when the model has one (EF-09).
     pub mmproj: Option<String>,
-    /// Context size, in tokens (32 768 for the catalogue profiles).
+    /// Context size, in tokens: 32 768 for the catalogue profiles until a
+    /// launch gives the one « Contexte » chooses.
     pub ctx_size: u32,
     /// Always `true` in lot 1: no online model.
     pub local: bool,
@@ -197,6 +201,10 @@ pub const LOCAL_MODEL_SERVER: &str = "http://127.0.0.1:8080";
 /// The context, in tokens, every profile of the catalogue and a brought
 /// model are sized for (spec §6.3).
 pub const CATALOGUE_CONTEXT: u32 = 32_768;
+
+/// The « 128k » of the context setting, which Automatic takes when the card
+/// holds it (ADR-0141).
+pub const LARGE_CONTEXT: u32 = 4 * CATALOGUE_CONTEXT;
 
 impl ModelProfile {
     /// The profile of a GGUF file the user brought, at an

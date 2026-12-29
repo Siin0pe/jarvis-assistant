@@ -79,11 +79,7 @@ pub(super) fn open(files: &LogFiles) -> Result<BasicRollingFileAppender> {
     if files.rotate_at_bytes == 0 {
         return Err(StorageError::LogFiles("the rotation size is zero"));
     }
-    let io = |path: &Path| {
-        let path = path.to_path_buf();
-        move |source| StorageError::Io { path, source }
-    };
-    fs::create_dir_all(&files.dir).map_err(io(&files.dir))?;
+    fs::create_dir_all(&files.dir).map_err(|source| StorageError::io(&files.dir, source))?;
     let current = files.current();
     // Opens the file now: one it cannot write is an error at start.
     BasicRollingFileAppender::new(
@@ -92,7 +88,7 @@ pub(super) fn open(files: &LogFiles) -> Result<BasicRollingFileAppender> {
         // Counts the rotated files only.
         files.files - 1,
     )
-    .map_err(io(&current))
+    .map_err(|source| StorageError::io(&current, source))
 }
 
 #[cfg(test)]

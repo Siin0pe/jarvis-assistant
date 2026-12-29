@@ -1,20 +1,22 @@
 //! What opens: an application chosen among those the system's menu
-//! shows, or a folder the gate checked. Nothing the model writes is run: an
-//! application's name only picks one of those the system lists, and
+//! shows, or one already open, whose window is brought to the front; or a
+//! folder the gate checked. Nothing the model writes is run: an
+//! application's name only picks one of those the system lists or shows, and
 //! a folder is opened only when it is a folder.
 
 use std::fs;
 use std::io::ErrorKind;
 use std::path::Path;
 
-use jarvis_desktop::{App, applications, open_application};
-use unicode_normalization::UnicodeNormalization as _;
-use unicode_normalization::char::is_combining_mark;
+use jarvis_desktop::{
+    App, DesktopError, RaiseOutcome, Window, applications, open_application, open_windows,
+    raise_window,
+};
+use jarvis_spoken::spoken;
 
 use crate::error::SystemError;
-
-/// Closest names given at most when no application has the name asked.
-const NEAR_MAX: usize = 5;
+use crate::names::{NEAR_MAX, near};
+use crate::taskbar::window_of;
 
 /// Entries of a folder read at most for the names heard the same as a
 /// missing one, proposed: as many as `files.list` reads (ADR-0063).
@@ -23,15 +25,74 @@ const ENTRIES_MAX: usize = 1_000;
 /// Opens the application named `name`, case ignored: the one of that name,
 /// else the only one heard the same (« bloc notes » for `Bloc-notes`), else
 /// the shortest whose name starts with it, else the shortest that holds it.
+/// An application already open has its window brought to the front instead,
+/// one the menu does not list included. It is never opened a second time
+/// because the system kept that window behind: the answer says so (JAR-648).
 ///
 /// # Errors
 ///
 /// No application has a name close to it, several are heard the same, this
 /// system lists none, or the system refuses to open it.
 pub fn open_app(name: &str) -> Result<String, SystemError> {
-    let apps = applications()?;
-    let app = choose(&apps, name)?;
-    open_application(app)?;
+    // A system that cannot list its windows opens the application, as it
+    // does when none is open.
+    open_or_raise(
+        name,
+        applications(),
+        || open_windows().unwrap_or_default(),
+        raise_window,
+        open_application,
+    )
+}
+
+/// How many times the windows are read, proposed: once, and once more when the
+/// one found was closed meanwhile, as another of the same application may be
+/// open (a splash screen, then the main window).
+const READS_MAX: usize = 2;
+
+/// [`open_app`] among the `listed` applications and the open `windows`,
+/// through `raise` and `open`.
+fn open_or_raise(
+    name: &str,
+    listed: Result<Vec<App>, DesktopError>,
+    windows: impl Fn() -> Vec<Window>,
+    raise: impl Fn(&Window) -> Result<RaiseOutcome, DesktopError>,
+    open: impl Fn(&App) -> Result<(), DesktopError>,
+) -> Result<String, SystemError> {
+    let (apps, unlisted) = match listed {
+        Ok(apps) => (apps, None),
+        Err(error) => (Vec::new(), Some(error)),
+    };
+    let chosen = choose(&apps, name);
+    let menu = chosen.as_ref().ok().copied();
+    // Never the window's own name: a program writes it as it likes, and this
+    // answer is not marked as text from outside.
+    let shown = menu.map_or(name, |app| &app.name);
+    for _read in 0..READS_MAX {
+        let windows = windows();
+        let Some(window) = window_of(&windows, &apps, menu, name) else {
+            break;
+        };
+        match raise(window)? {
+            RaiseOutcome::InFront => {
+                return Ok(format!(
+                    "{shown} was already open: its window is now in front."
+                ));
+            }
+            RaiseOutcome::Behind => {
+                return Ok(format!(
+                    "{shown} was already open, so it was not opened again. Its window did \
+                     not come to the front: the user can click it in the taskbar."
+                ));
+            }
+            RaiseOutcome::Gone => {}
+        }
+    }
+    if let Some(error) = unlisted {
+        return Err(error.into());
+    }
+    let app = chosen?;
+    open(app)?;
     Ok(format!("{} is opening.", app.name))
 }
 
@@ -70,59 +131,7 @@ fn choose<'a>(apps: &'a [App], name: &str) -> Result<&'a App, SystemError> {
     // once would open an application nobody named.
     let found = shortest(&|candidate| candidate.starts_with(&exact))
         .or_else(|| shortest(&|candidate| candidate.contains(&exact)));
-    found.ok_or_else(|| no_app(near(apps, &wanted)))
-}
-
-/// `name` as it is heard: lower case, no accent however it is written
-/// (macOS and some archives keep it apart from its letter), « œ » as « oe »,
-/// and one space for any run of spaces, hyphens and underscores, which
-/// speech does not tell apart (`Jarvis assistant` for `jarvis-assistant`).
-/// The files plugin's `path.rs` holds the same rule: change both.
-fn spoken(name: &str) -> String {
-    let bare = name
-        .nfd()
-        .filter(|letter| !is_combining_mark(*letter))
-        .collect::<String>()
-        .to_lowercase()
-        .replace('œ', "oe")
-        .replace('æ', "ae");
-    bare.split(|letter: char| letter.is_whitespace() || matches!(letter, '-' | '_'))
-        .filter(|word| !word.is_empty())
-        .collect::<Vec<_>>()
-        .join(" ")
-}
-
-/// Letters two words must start with alike to be close.
-const SHARED_START: usize = 4;
-
-/// The names of `apps` with a word that starts like a word of `wanted`
-/// (its first [`SHARED_START`] letters), at most [`NEAR_MAX`], sorted.
-fn near(apps: &[App], wanted: &str) -> Vec<String> {
-    let words: Vec<&str> = wanted
-        .split(|letter: char| !letter.is_alphanumeric())
-        .filter(|word| word.chars().count() >= SHARED_START)
-        .collect();
-    let mut names: Vec<String> = apps
-        .iter()
-        .filter(|app| {
-            let candidate = spoken(&app.name);
-            words.iter().any(|word| {
-                candidate
-                    .split(|letter: char| !letter.is_alphanumeric())
-                    .any(|part| shared_start(part, word) >= SHARED_START)
-            })
-        })
-        .map(|app| app.name.clone())
-        .collect();
-    names.sort();
-    names.dedup();
-    names.truncate(NEAR_MAX);
-    names
-}
-
-/// How many letters `a` and `b` start with alike.
-fn shared_start(a: &str, b: &str) -> usize {
-    a.chars().zip(b.chars()).take_while(|(x, y)| x == y).count()
+    found.ok_or_else(|| no_app(near(apps.iter().map(|app| app.name.as_str()), &wanted)))
 }
 
 /// The folders of the nearest existing folder above `path` whose name is
@@ -190,7 +199,10 @@ pub fn open_folder(path: &str) -> Result<String, SystemError> {
 
 #[cfg(test)]
 mod tests {
+    use std::cell::RefCell;
     use std::path::PathBuf;
+
+    use jarvis_desktop::{AppName, Place};
 
     use super::*;
 
@@ -202,6 +214,94 @@ mod tests {
                 shortcut: PathBuf::from(format!("{name}.lnk")),
             })
             .collect()
+    }
+
+    #[test]
+    fn an_open_application_is_opened_again_only_when_its_window_is_gone() {
+        let window = |app: &str| Window {
+            id: 1,
+            app: AppName::Program(app.to_owned()),
+            described: None,
+            program: app.to_owned(),
+            title: "A title".to_owned(),
+            place: Place::Minimized,
+            pinned: false,
+        };
+        // What is said, then what was done.
+        let asked = |name: &str, menu: &[&str], outcome: RaiseOutcome| {
+            let done = RefCell::new(Vec::new());
+            // Read last first: closed once its window is gone.
+            let windows = RefCell::new(vec![vec![window("Music Player")]]);
+            let said = open_or_raise(
+                name,
+                Ok(apps(menu)),
+                || windows.borrow_mut().pop().unwrap_or_default(),
+                |window| {
+                    done.borrow_mut().push(format!("raise {}", window.program));
+                    Ok(outcome)
+                },
+                |app| {
+                    done.borrow_mut().push(format!("open {}", app.name));
+                    Ok(())
+                },
+            );
+            (said.ok(), done.into_inner())
+        };
+        let front = |name: &str| {
+            let said = format!("{name} was already open: its window is now in front.");
+            (Some(said), vec!["raise Music Player".to_owned()])
+        };
+        assert_eq!(
+            asked("music", &["Music"], RaiseOutcome::InFront),
+            front("Music")
+        );
+        // In no menu: said as it was asked, never as its window says.
+        assert_eq!(asked("music", &[], RaiseOutcome::InFront), front("music"));
+        let (said, done) = asked("music", &["Music"], RaiseOutcome::Behind);
+        assert_eq!(done, ["raise Music Player"]);
+        let said = said.expect("said");
+        assert!(said.starts_with("Music was already open"), "{said}");
+        assert!(said.contains("not opened again"), "{said}");
+        assert!(said.contains("did not come to the front"), "{said}");
+        assert_eq!(
+            asked("music", &["Music"], RaiseOutcome::Gone),
+            (
+                Some("Music is opening.".to_owned()),
+                vec!["raise Music Player".to_owned(), "open Music".to_owned()]
+            )
+        );
+        assert_eq!(
+            asked("word", &["Word"], RaiseOutcome::InFront).1,
+            ["open Word"]
+        );
+    }
+
+    #[test]
+    fn another_window_of_the_application_is_raised_when_the_first_one_is_gone() {
+        let window = |id| Window {
+            id,
+            app: AppName::Program("Music".to_owned()),
+            described: None,
+            program: "music".to_owned(),
+            title: "A title".to_owned(),
+            place: Place::Minimized,
+            pinned: false,
+        };
+        let reads = RefCell::new(vec![vec![window(2)], vec![window(1), window(2)]]);
+        let said = open_or_raise(
+            "music",
+            Ok(apps(&["Music"])),
+            || reads.borrow_mut().pop().unwrap_or_default(),
+            |window| {
+                Ok(if window.id == 1 {
+                    RaiseOutcome::Gone
+                } else {
+                    RaiseOutcome::InFront
+                })
+            },
+            |app| panic!("{} was opened a second time", app.name),
+        );
+        assert!(said.expect("said").contains("now in front"));
     }
 
     #[test]

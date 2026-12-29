@@ -1,8 +1,11 @@
 //! The policy of the core's own tools, which no manifest describes.
 
-use jarvis_protocol::{CORE_PLUGIN, CoreToolName, Localized, ToolCall, ToolEffect, ToolRules};
+use jarvis_protocol::{
+    CORE_PLUGIN, CoreToolName, Lang, Localized, ToolCall, ToolEffect, ToolRules,
+};
 
 use crate::core_label::core_label;
+use crate::messages;
 
 /// A tool that only reads or shows, with nothing to confirm.
 fn reads(tool: CoreToolName) -> ToolRules {
@@ -15,22 +18,22 @@ fn reads(tool: CoreToolName) -> ToolRules {
         content_by: None,
         untrusted_output: false,
         live_data: false,
+        opens: None,
         label: Some(core_label(tool)),
     }
 }
 
-/// A summary template, in English and in French.
-fn summary(en: &str, fr: &str) -> Localized {
-    Localized {
-        en: en.to_owned(),
-        fr: fr.to_owned(),
-    }
+/// A summary or a receipt template, in English and in French.
+fn template(words: fn(Lang, &str) -> String, pointer: &str) -> Localized {
+    messages::localized(|lang| words(lang, pointer))
 }
 
 /// The policy of the core's own tools: they only read or show, except
-/// `settings.set`, `memory.remember`, `plugins.enable` and
-/// `connections.add`, steps like any other. « Always » covers one setting only
-/// (ADR-0010), and nothing for a preference: each one is the user's words.
+/// `settings.set`, `memory.remember`, `plugins.enable`, `connections.add`
+/// and `connections.link`, steps like any other; `connections.find` reads
+/// the registry and gives text from outside. « Always » covers one
+/// setting only (ADR-0010), and nothing for a preference: each one is the
+/// user's words.
 /// A name that is no core tool has no policy, so its call never runs, as
 /// for a plugin's tool no manifest describes (ADR-0053): the gate
 /// knows nothing of it, and a permissive default would let it through.
@@ -38,33 +41,57 @@ pub(in crate::permissions) fn core_policy(tool: &str) -> Option<ToolRules> {
     let name = CoreToolName::from_name(tool)?;
     Some(match name {
         CoreToolName::MemoryRemember => ToolRules {
-            effect: ToolEffect::Changes { confirm: None },
-            summary: Some(summary("Remember \"{/text}\"", "Retenir « {/text} »")),
+            effect: ToolEffect::Changes {
+                confirm: None,
+                receipt: Some(template(messages::remembered_receipt, "{/text}")),
+            },
+            summary: Some(template(messages::remember_step, "{/text}")),
             ids: Vec::new(),
             always_allow_by: Some("/text".to_owned()),
             content_by: None,
             ..reads(name)
         },
+        // The receipt names the plugin by its manifest's name, as the loop
+        // found it: the model may give its identifier.
         CoreToolName::PluginsEnable => ToolRules {
-            effect: ToolEffect::Changes { confirm: None },
-            summary: Some(summary(
-                "Turn on the plugin {/plugin}",
-                "Activer la fonction {/plugin}",
-            )),
+            effect: ToolEffect::Changes {
+                confirm: None,
+                receipt: Some(messages::localized(messages::plugin_turned_on)),
+            },
+            summary: Some(template(messages::turn_on_plugin, "{/plugin}")),
+            ..reads(name)
+        },
+        CoreToolName::ConnectionsFind => ToolRules {
+            untrusted_output: true,
             ..reads(name)
         },
         CoreToolName::ConnectionsAdd => ToolRules {
-            effect: ToolEffect::Changes { confirm: None },
-            // `connections_card` words the card.
-            summary: Some(summary(
-                "Add the connection {/name}",
-                "Ajouter la connexion {/name}",
-            )),
+            effect: ToolEffect::Changes {
+                confirm: None,
+                receipt: None,
+            },
+            // `connections_card` words the card, and `connections_tool`
+            // the receipt, from the address.
+            summary: Some(messages::localized(messages::tool_connections_add)),
+            ..reads(name)
+        },
+        CoreToolName::ConnectionsLink => ToolRules {
+            effect: ToolEffect::Changes {
+                confirm: None,
+                receipt: None,
+            },
+            // `connections_card` words the card, and `account_tool` the
+            // receipt, from the account.
+            summary: Some(messages::localized(messages::tool_connections_link)),
             ..reads(name)
         },
         CoreToolName::SettingsSet => ToolRules {
-            effect: ToolEffect::Changes { confirm: None },
-            // No template: `settings_card` words each change.
+            effect: ToolEffect::Changes {
+                confirm: None,
+                receipt: None,
+            },
+            // No template: `settings_card` words each change, and
+            // `settings_tool::changed` its receipt.
             ids: Vec::new(),
             always_allow_by: Some("/key".to_owned()),
             content_by: None,
@@ -95,14 +122,18 @@ mod tests {
     use crate::memory_tool::MEMORY_REMEMBER;
     use crate::permissions::test_support::call;
     use crate::settings_tool::SETTINGS_SET;
+    use jarvis_protocol::Lang;
 
     #[test]
     fn every_core_tool_has_a_label_in_both_languages() {
         for tool in CoreToolName::ALL {
             let tool = tool.as_str();
             let label = core_policy(tool).expect(tool).label.expect(tool);
-            assert!(!label.en.is_empty() && !label.fr.is_empty(), "{tool}");
-            assert_ne!(label.en, label.fr, "{tool}");
+            assert!(
+                !label.get(Lang::En).is_empty() && !label.get(Lang::Fr).is_empty(),
+                "{tool}"
+            );
+            assert_ne!(label.get(Lang::En), label.get(Lang::Fr), "{tool}");
         }
     }
 
@@ -167,8 +198,16 @@ mod tests {
         assert!(!enable.effect.reads_only(), "it starts a plugin");
         assert_eq!(enable.always_allow_by, None);
         let summary = enable.summary.expect("a summary");
-        assert_eq!(summary.en, "Turn on the plugin {/plugin}");
-        assert_eq!(summary.fr, "Activer la fonction {/plugin}");
+        assert_eq!(summary.get(Lang::En), "Turn on the plugin {/plugin}");
+        assert_eq!(summary.get(Lang::Fr), "Activer la fonction {/plugin}");
+    }
+
+    #[test]
+    fn finding_a_server_reads_with_untrusted_output() {
+        let find = core_policy(CoreToolName::ConnectionsFind.as_str()).expect("a core tool");
+        assert!(find.effect.reads_only(), "it records no connection");
+        assert_eq!(find.always_allow_by, None);
+        assert!(find.untrusted_output, "the registry picks the address");
     }
 
     #[test]
@@ -177,6 +216,14 @@ mod tests {
         assert!(!add.effect.reads_only(), "it adds a connection");
         assert_eq!(add.always_allow_by, None);
         assert!(!add.untrusted_output, "the core's own tool");
+    }
+
+    #[test]
+    fn linking_an_account_is_a_step_with_no_always() {
+        let link = core_policy(CoreToolName::ConnectionsLink.as_str()).expect("a core tool");
+        assert!(!link.effect.reads_only(), "it links an account");
+        assert_eq!(link.always_allow_by, None);
+        assert!(!link.untrusted_output, "the core's own tool");
     }
 
     #[test]
@@ -202,7 +249,7 @@ mod tests {
             remember
                 .summary
                 .as_ref()
-                .is_some_and(|summary| summary.both().iter().all(|text| text.contains("{/text}"))),
+                .is_some_and(|summary| summary.values().all(|text| text.contains("{/text}"))),
             "{remember:?}"
         );
         assert!(!remember.untrusted_output, "the core's own tool");

@@ -4,11 +4,14 @@
 use std::sync::Arc;
 use std::time::Instant;
 
-use jarvis_protocol::{Event, LatencyStats, Millis, TokenUsage, TurnId, TurnStatus};
+use jarvis_protocol::{
+    Event, HudView, LatencyStats, Millis, NoticeId, NoticeLevel, TokenUsage, ToolCall, ToolResult,
+    TurnId, TurnStatus,
+};
 use parking_lot::Mutex;
 
 use super::state::Shared;
-use crate::events::EventBus;
+use crate::events::{Delivery, EventBus};
 use crate::listen::ListenController;
 
 /// Where a turn is recorded: the session (which queues it for the store
@@ -26,52 +29,171 @@ pub(super) struct TurnLog {
 
 impl TurnLog {
     /// Closes the turn in the session, records it and the engine's token
-    /// counts (`usage`, for the telemetry), and publishes `turn.ended`.
+    /// counts (`usage`, for the telemetry), and publishes `turn.ended` once.
+    ///
+    /// Returns `true` when this call won the race to close the turn, or
+    /// `false` when another caller (interruption, normal end or panic guard)
+    /// already closed it (ADR-0165).
     pub(super) async fn end(
         &self,
         status: TurnStatus,
-        first_token_ms: Option<Millis>,
         error: Option<String>,
         usage: Option<TokenUsage>,
-    ) {
-        let latency = {
-            // One lock for the first word and the end (which records): a
-            // first word heard meanwhile is either in this latency or
-            // recorded after it, never lost nor overtaken.
-            let mut shared = self.shared.lock();
-            let latency = LatencyStats {
-                first_token_ms,
-                // Set by `tts.started`; a first word heard after the end is
-                // added to the session's turn.
-                first_word_ms: shared.first_word_ms(&self.turn_id),
-                total_ms: self.elapsed_ms(),
-            };
-            shared.measured(&self.turn_id, usage);
-            shared.end(&self.turn_id, status, latency);
-            latency
+    ) -> bool {
+        // An engine that broke its contract still has its turn closed.
+        let status = if status.is_final() {
+            status
+        } else {
+            tracing::error!(?status, "the engine ended the turn on no end");
+            TurnStatus::Failed
         };
-        self.publish(Event::TurnEnded {
-            status,
-            latency,
-            error,
-        });
-        self.listen.on_turn_ended().await;
+        let closed = {
+            // One lock for « already closed? », the first token and first word,
+            // the end (which records), and publishing `turn.ended`: only one
+            // caller closes the turn, a first word heard meanwhile is either in
+            // this latency or recorded after it, `session_at` sees both the
+            // ended turn and its `seq` or neither, and `turn.ended` always
+            // precedes the next `turn.started` and any `session.changed`.
+            let mut shared = self.shared.lock();
+            if shared.is_open(&self.turn_id) {
+                let latency = LatencyStats {
+                    first_token_ms: shared.first_token_ms(&self.turn_id),
+                    // Set by `tts.started`; a first word heard after the end is
+                    // added to the session's turn.
+                    first_word_ms: shared.first_word_ms(&self.turn_id),
+                    total_ms: self.elapsed_ms(),
+                };
+                shared.measured(&self.turn_id, usage);
+                // An answer that ends by itself has let all of it out.
+                let held = std::mem::take(&mut shared.held);
+                if status == TurnStatus::Interrupted && !held.is_empty() {
+                    shared.append(&self.turn_id, &held);
+                    self.publish(Event::TurnDelta { text: held });
+                }
+                let ended = shared.end(&self.turn_id, status, latency);
+                if ended {
+                    // Before `turn.ended`: the draining task comes too late.
+                    if let Some(id) = shared.wait_notice.take() {
+                        self.publish(Event::NoticeClosed { id });
+                    }
+                    self.publish(Event::TurnEnded {
+                        status,
+                        latency,
+                        error,
+                    });
+                }
+                ended
+            } else {
+                false
+            }
+        };
+        if closed {
+            self.listen.on_turn_ended(&self.turn_id).await;
+        }
+        closed
     }
 
-    /// Adds `text` to the turn's answer and publishes it; the first one
-    /// sets the turn's first token.
-    pub(super) fn delta(&self, text: String, first_token_ms: &mut Option<Millis>) {
-        // Appended and published under one lock: a reader of the session and
-        // the bus's `seq` together (`Orchestrator::session_at`) sees both or
-        // neither.
+    /// Adds `text` to the turn's answer and publishes it while the turn is
+    /// still open; the first one sets the turn's first token. Returns `false`
+    /// when the turn has already closed. `held` is the text that still
+    /// waits after it.
+    pub(super) fn delta(&self, text: String, held: String) -> bool {
+        // Checked, appended and published under one lock: a closed turn writes
+        // nothing more, and a reader of the session and the bus's `seq`
+        // together (`Orchestrator::session_at`) sees both or neither.
         let mut shared = self.shared.lock();
-        if first_token_ms.is_none() {
-            let elapsed = self.elapsed_ms();
-            *first_token_ms = Some(elapsed);
-            shared.first_token(elapsed);
+        if !shared.is_open(&self.turn_id) {
+            return false;
         }
+        shared.first_token(&self.turn_id, self.elapsed_ms());
         shared.append(&self.turn_id, &text);
+        shared.held = held;
         self.publish(Event::TurnDelta { text });
+        true
+    }
+
+    /// Keeps the text that waits while this turn is still open, for its
+    /// interruption to write.
+    pub(super) fn hold(&self, held: String) {
+        let mut shared = self.shared.lock();
+        if shared.is_open(&self.turn_id) {
+            shared.held = held;
+        }
+    }
+
+    /// Whether this turn is still open (not ended yet).
+    pub(super) fn is_open(&self) -> bool {
+        self.shared.lock().is_open(&self.turn_id)
+    }
+
+    /// Publishes `event` for this turn only while it is still open.
+    pub(super) fn publish_if_open(&self, event: Event) -> bool {
+        let shared = self.shared.lock();
+        if !shared.is_open(&self.turn_id) {
+            return false;
+        }
+        self.publish(event);
+        true
+    }
+
+    /// Shows the notice of a wait while this turn is still open; the close
+    /// of the turn closes it, unless [`close_wait`](Self::close_wait) did.
+    pub(super) fn notify_wait(&self, text: String, delivery: Delivery) -> Option<NoticeId> {
+        let mut shared = self.shared.lock();
+        if !shared.is_open(&self.turn_id) {
+            return None;
+        }
+        let id = self.bus.notify_turn(
+            Some(self.turn_id.clone()),
+            NoticeLevel::Info,
+            text,
+            delivery,
+        );
+        shared.wait_notice = Some(id.clone());
+        Some(id)
+    }
+
+    /// Closes the wait notice `id`, unless the close of its turn did.
+    pub(super) fn close_wait(&self, id: NoticeId) {
+        let mut shared = self.shared.lock();
+        if shared.wait_notice.as_ref() == Some(&id) {
+            shared.wait_notice = None;
+            self.publish(Event::NoticeClosed { id });
+        }
+    }
+
+    /// Records `call` and publishes `tool.call` (and `ui.show` when `view` is
+    /// set) atomically while this turn is still open.
+    pub(super) fn record_call_and_publish(&self, call: ToolCall, view: Option<HudView>) -> bool {
+        let mut shared = self.shared.lock();
+        if !shared.is_open(&self.turn_id) {
+            return false;
+        }
+        shared.record_call(&self.turn_id, call.clone());
+        self.publish(Event::ToolCall { call });
+        if let Some(view) = view {
+            self.publish(Event::UiShow { view });
+        }
+        true
+    }
+
+    /// Records `result` and publishes `tool.result` atomically while this turn
+    /// is still open.
+    pub(super) fn record_result_and_publish(
+        &self,
+        result: ToolResult,
+        duration_ms: Option<Millis>,
+    ) -> bool {
+        let mut shared = self.shared.lock();
+        if !shared.is_open(&self.turn_id) {
+            return false;
+        }
+        shared.record_result(&self.turn_id, result.clone());
+        self.publish(Event::ToolResult {
+            result,
+            duration_ms,
+        });
+        true
     }
 
     pub(super) fn publish(&self, event: Event) {

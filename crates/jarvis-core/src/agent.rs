@@ -21,21 +21,24 @@ use crate::memory_tool::MemoryLink;
 use crate::plugins_tool::PluginLink;
 use crate::settings_tool::SettingsLink;
 
+mod attached;
 mod calls;
 mod claims;
 mod given;
-mod leak;
-mod live;
+mod outside_turn;
+mod pending;
 mod ports;
 mod prompt;
 mod run;
-mod seen;
-mod unseen;
+mod tool_ids;
 
+pub(crate) use attached::is_image;
 pub(crate) use calls::error_result;
+pub(crate) use prompt::IMAGES_MAX;
 pub(crate) use run::TOOL_TIMEOUT;
 mod skills;
 
+pub use claims::{Claim, claim};
 pub use ports::{PlanFacts, PlanGate, RegisteredTool, Reviewed, ToolExecutor, Verdict};
 
 /// Runs turns: asks the model, has every tool call reviewed by the gate,
@@ -92,7 +95,7 @@ impl AgentLoop {
     }
 
     /// The same loop, recalling from `memory` the earlier requests relevant
-    /// to each turn, given to the model with the system prompt (EF-29, spec
+    /// to each turn, given to the model beside the request (EF-29, spec
     /// §6.2 step 1).
     #[must_use]
     pub fn with_memory(mut self, memory: Arc<Memory>) -> Self {
@@ -174,7 +177,7 @@ impl Engine for AgentLoop {
     }
 
     async fn run_unseen(&self, action: &RequestedAction, lang: Lang) -> Option<ToolResult> {
-        unseen::run(&self.parts, action, lang).await
+        outside_turn::run(&self.parts, action, lang).await
     }
 
     fn take_notices(&self) -> Option<mpsc::Receiver<(PluginId, PluginNoticeMessage)>> {

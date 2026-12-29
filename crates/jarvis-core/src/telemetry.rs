@@ -188,6 +188,7 @@ impl Sources {
             vram_used_mib: gpu.vram_used_mib,
             vram_total_mib: gpu.vram_total_mib,
             gpu_percent: gpu.gpu_percent,
+            gpu_name: gpu.name,
             cpu_percent,
             tokens_per_second: measures.tokens_per_second,
             last_first_token_ms: measures.first_token_ms,

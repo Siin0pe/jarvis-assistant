@@ -2,6 +2,7 @@
 
 use std::future::Future;
 use std::io;
+use std::process::ExitStatus;
 
 use process_wrap::tokio::{ChildWrapper, CommandWrap};
 
@@ -27,6 +28,16 @@ pub(crate) trait System {
     fn spawn(
         command: CommandWrap,
     ) -> impl Future<Output = io::Result<Box<dyn ChildWrapper>>> + Send;
+
+    /// Waits until the child, the program that was started, exits: what it
+    /// started does not delay it.
+    ///
+    /// Cancel safe: a later call waits again.
+    ///
+    /// # Errors
+    ///
+    /// The [`io::Error`] of the wait.
+    fn wait(child: &mut dyn ChildWrapper) -> impl Future<Output = io::Result<ExitStatus>> + Send;
 
     /// Kills the child and what it started, without waiting. A child
     /// already ending is not an error: it is still waited for.

@@ -45,6 +45,26 @@ describe("coreCenter", () => {
     }
   });
 
+  it("never asks for the voice while the microphone is closed", async () => {
+    const cut = await stateAt("microphone_modes", 1_500);
+    expect(coreCenter(cut, coreMode(cut))).toEqual({ title: "Micro coupé", caption: "Rétablis-le pour me parler" });
+    const open = await stateAt("microphone_modes", 3_000);
+    expect(coreCenter(open, coreMode(open)).caption).toBe("Dis « Jarvis » pour commencer");
+    const held = await stateAt("microphone_modes");
+    expect(coreCenter(held, coreMode(held)).caption).toBe("Maintiens Espace pour parler");
+    // A state with nothing to say to the voice keeps its words.
+    expect(coreCenter(cut, "thinking")).toEqual({ title: "Je réfléchis", caption: null });
+  });
+
+  it("says why a spoken answer is not heard when a card waits and the microphone is cut", async () => {
+    const state = await stateAt("permission_ask", 1_000);
+    state.voiceMode = "muted";
+    expect(coreCenter(state, coreMode(state))).toEqual({
+      title: "J'attends ta réponse",
+      caption: "Micro coupé : réponds sur la carte",
+    });
+  });
+
   it("names the step the core runs while Jarvis thinks", async () => {
     const searching = await stateAt("tool_turn", 1_500);
     expect(coreCenter(searching, coreMode(searching))).toEqual({

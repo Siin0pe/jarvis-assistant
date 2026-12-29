@@ -43,7 +43,7 @@ mod registry;
 mod vault;
 
 pub use browser::{Browser, SystemBrowser};
-pub use google::google_servers;
+pub use google::{google_agenda_next_event, google_servers};
 pub use registered::{RegisteredClient, RegisteredServer};
 pub use registry::McpRegistry;
 
@@ -124,6 +124,7 @@ impl HttpConnector {
             .map_err(|err| failure::auth(&err))?;
         manager.set_credential_store(vault::VaultCredentials::new(
             Arc::clone(&self.vault),
+            // A copy: the store outlives the borrowed connection.
             connection.id.clone(),
         ));
         Ok(manager)
@@ -223,6 +224,7 @@ impl McpConnector for HttpConnector {
             .await
             .map_err(|err| failure::auth(&err))?;
         if !resolution.source.is_discovered() {
+            // Copies, here and below: the trait lends the URL.
             return Ok(ConnectionMetadata {
                 url: url.clone(),
                 authorization: None,
@@ -250,6 +252,7 @@ impl McpConnector for HttpConnector {
                 issuer: metadata.issuer,
                 scopes: registered.map_or_else(
                     || metadata.scopes_supported.unwrap_or_default(),
+                    // A copy: the server keeps its scopes for the sign-in.
                     |server| server.scopes.clone(),
                 ),
                 registration,
@@ -319,8 +322,14 @@ impl McpConnector for HttpConnector {
             stop,
         );
         let known = registered.map_or(&[][..], |server| server.known_failures);
+        let object_lookup = registered.and_then(|server| server.object_lookup);
+        let next_event = registered.and_then(|server| server.next_event);
         Ok(Box::new(
-            session.with_known_failures(known).with_offered(offered),
+            session
+                .with_known_failures(known)
+                .with_offered(offered)
+                .with_object_lookup(object_lookup)
+                .with_next_event(next_event),
         ))
     }
 
@@ -384,6 +393,7 @@ impl McpConnector for HttpConnector {
 
     async fn forget(&self, connection: &Connection) -> Result<(), ConnectError> {
         let vault = Arc::clone(&self.vault);
+        // A copy: the blocking task takes its own.
         let id = connection.id.clone();
         match tokio::task::spawn_blocking(move || vault.clear(&id)).await {
             Ok(Ok(())) => Ok(()),

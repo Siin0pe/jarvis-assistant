@@ -30,13 +30,11 @@ pub fn read(dir: &Path) -> Result<Vec<SkillDoc>> {
 /// [`read`], each skill resolving inside `root`, already resolved: the
 /// plugin's folder, so that a skill may link elsewhere in its own plugin.
 pub(crate) fn read_within(root: &Path, dir: &Path) -> Result<Vec<SkillDoc>> {
-    let io = |path: &Path| {
-        let path = path.to_path_buf();
-        move |source| StorageError::io(&path, source)
-    };
     let mut skills = Vec::new();
-    for entry in fs::read_dir(dir).map_err(io(dir))? {
-        let path = entry.map_err(io(dir))?.path();
+    for entry in fs::read_dir(dir).map_err(|source| StorageError::io(dir, source))? {
+        let path = entry
+            .map_err(|source| StorageError::io(dir, source))?
+            .path();
         if path.extension().is_none_or(|ext| ext != "md") {
             continue;
         }
@@ -53,7 +51,7 @@ pub(crate) fn read_within(root: &Path, dir: &Path) -> Result<Vec<SkillDoc>> {
         };
         let name = name.to_owned();
         let file = inside(root, &path)?;
-        let text = fs::read_to_string(&file).map_err(io(&path))?;
+        let text = fs::read_to_string(&file).map_err(|source| StorageError::io(&path, source))?;
         skills.push(SkillDoc { name, text });
     }
     skills.sort_by(|a, b| a.name.cmp(&b.name));

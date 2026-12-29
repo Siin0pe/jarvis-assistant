@@ -9,8 +9,10 @@ members = [
     "crates/jarvis-model",
     "crates/jarvis-process",
     "crates/jarvis-plugins",
+    "crates/jarvis-plugin-kit",
     "crates/jarvis-ooxml",
     "crates/jarvis-desktop",
+    "crates/jarvis-spoken",
     "plugins/echo",
     "plugins/screen",
     "plugins/files",
@@ -19,6 +21,8 @@ members = [
     "plugins/reminders",
     "plugins/study",
     "plugins/writing",
+    "plugins/mail",
+    "plugins/music",
     "plugins/mail-templates",
     "plugins/notes",
     "plugins/system",
@@ -34,7 +38,7 @@ members = [
 exclude = ["vendor", ".claude"]
 
 [workspace.package]
-version = "0.1.0-beta.11"
+version = "1.0.0-beta.1"
 edition = "2024"
 rust-version = "1.101"
 license = "MIT"
@@ -50,8 +54,10 @@ jarvis-core = { path = "crates/jarvis-core" }
 jarvis-model = { path = "crates/jarvis-model" }
 jarvis-process = { path = "crates/jarvis-process" }
 jarvis-plugins = { path = "crates/jarvis-plugins" }
+jarvis-plugin-kit = { path = "crates/jarvis-plugin-kit" }
 jarvis-ooxml = { path = "crates/jarvis-ooxml" }
 jarvis-desktop = { path = "crates/jarvis-desktop" }
+jarvis-spoken = { path = "crates/jarvis-spoken" }
 jarvis-echo = { path = "plugins/echo" }
 # Without its downloads: a member that needs them adds `features = ["download"]`.
 jarvis-models = { path = "crates/jarvis-models", default-features = false }
@@ -87,6 +93,11 @@ ts-rs = { version = "12", features = ["serde-json-impl", "no-serde-warnings"] }
 # Build-time check of the protocol's serde attributes (crates/jarvis-protocol/build.rs).
 syn = { version = "2", features = ["full"] }
 
+# Localization catalogues in the Fluent format (ADR-0175).
+fluent-bundle = "0.16"
+# Locale identifiers for Fluent bundles; parsing a language code needs no macro.
+unic-langid = "0.9"
+
 # Storage
 # `bundled` compiles SQLite from source: no system SQLite needed on Windows.
 rusqlite = { version = "0.43", features = ["bundled"] }
@@ -110,6 +121,11 @@ linkify = "0.12"
 # Local date and time in the user's time zone, for the system prompt
 # (JAR-59). Bundles the time zone database on Windows.
 jiff = "1"
+# Numbers said as words, French and English, in a delay (JAR-526).
+text2num = "2"
+# A unit of time with a typing mistake, « minuttes » (JAR-526). Already
+# compiled for `clap`.
+strsim = "0.11"
 # Mutexes without poisoning: a panic releases the lock, so no
 # `PoisonError` handling is needed. Tauri's `tao` still brings its own 0.12.
 parking_lot = "0.13"
@@ -126,6 +142,11 @@ known-folders = "1"
 # dangling ones included, a path to create resolved through its existing
 # folders; its `dunce` feature gives `C:\…` rather than `\\?\C:\…` on Windows.
 soft-canonicalize = { version = "0.5", default-features = false }
+# Whether two paths lead to the same file or folder, by the system's own
+# identity (volume and file index on Windows, device and inode on Unix): a
+# network share or a bind mount gives one folder a second path that no
+# canonical form joins (JAR-684). MIT, already compiled for `walkdir`.
+same-file = "1"
 # Unicode canonical caseless matching (case folding and NFD), to compare
 # a path with a protected folder as Windows and macOS may see it: case
 # ignored (JAR-8), an accent composed or not (macOS, JAR-122).
@@ -133,9 +154,22 @@ caseless = "0.2"
 # NFC, to match a `deny` rule whatever way an accent is written (macOS,
 # JAR-122). Already compiled for `caseless`.
 unicode-normalization = "0.1"
-# The globs of the permission rules, matched against canonical paths and
-# values (JAR-8).
-globset = "0.4"
+# The invisible characters a confirmation card refuses (ADR-0146); already in
+# the tree through `url`.
+icu_properties = "2.4"
+# Dates and times written in the user's language from CLDR, for what a plugin
+# says itself (ADR-0166).
+icu_calendar = "2.4"
+icu_datetime = "2.4"
+icu_list = "2.4"
+icu_locale_core = "2.4"
+# From `jiff`'s dates to ICU's, by `jiff`'s author.
+jiff-icu = "1"
+# Exact calculations with units, for `system.calculate` (JAR-567): no file
+# nor network, and limits on the length and size of a calculation.
+calculette = "0.2.0"
+# The numbers copied from the user in a calculation. Already compiled for `tauri`.
+regex = "1.13"
 # Plugin versions, parsed as SemVer 2.0.0 (JAR-59).
 semver = "1"
 # Page addresses of the web search plugin (JAR-24), parsed and its query
@@ -195,10 +229,33 @@ base64 = "0.22"
 # `SHERPA_ONNX_LIB_DIR` (.github/scripts/sherpa-onnx.mjs).
 sherpa-onnx = { version = "2.0.3", default-features = false, features = ["static"] }
 
+# The mail plugin: IMAP over implicit TLS. `imap-proto` parses the server's
+# responses (nom only, MIT or Apache-2.0): every IMAP client crate
+# (`async-imap`, `imap`, `imap-types`) needs `chrono`, which stays out
+# (ADR-0162). TLS through `tokio-native-tls`, the system's TLS (`SChannel` on
+# Windows, OpenSSL on Linux) and its trust store, as `jarvis.websearch`'s
+# `reqwest` uses `native-tls`; `mail-parser` decodes MIME (0.11: 1.0 needs
+# Rust 1.98).
+imap-proto = "0.17"
+# The parser `imap-proto` is built on, to tell a response cut short from a
+# malformed one (`nom::Err::Incomplete`).
+nom = "8"
+tokio-native-tls = "0.3"
+mail-parser = { version = "0.11", default-features = false, features = ["full_encoding"] }
+# The mail plugin's sending: SMTP over implicit TLS or STARTTLS through the
+# system's TLS, and the message builder that encodes headers and text. MIT,
+# no `chrono`.
+lettre = { version = "0.11", default-features = false, features = ["builder", "smtp-transport", "tokio1", "tokio1-native-tls"] }
+
 # Tests
 # Property tests of untrusted inputs (JAR-55). Without the default `fork`
 # and `timeout`: no test runs in a child process.
 proptest = { version = "1.12", default-features = false, features = ["std"] }
+# The mail plugin's test server speaks a real STARTTLS, with a certificate made
+# at each run so that no key is committed. `rustls` on the server's side: a
+# `native-tls` identity on Windows takes RSA keys only.
+rcgen = { version = "0.14", default-features = false, features = ["crypto", "ring"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }
 
 # Errors and logging
 anyhow = "1"
@@ -325,9 +382,11 @@ opt-level = 3
 # unmaintained (RUSTSEC-2024-0436), which they now take from `pastey`, its
 # maintained fork: same names and versions, an update, not a mask (ADR-0042,
 # the maintainers' agreement of 2026-12-06). `rolling-file` likewise takes `jiff`
-# in place of `chrono`, unmaintained (RUSTSEC-2026-0543). Origin and changes:
-# vendor/README.md.
+# in place of `chrono`, unmaintained (RUSTSEC-2026-0543), and `dua-trash` takes
+# `jiff` 1 in place of 0.2, which would be locked twice (ADR-0164). Origin and
+# changes: vendor/README.md.
 [patch.crates-io]
+dua-trash = { path = "vendor/dua-trash" }
 pulp = { path = "vendor/pulp" }
 rolling-file = { path = "vendor/rolling-file" }
 tokenizers = { path = "vendor/tokenizers" }

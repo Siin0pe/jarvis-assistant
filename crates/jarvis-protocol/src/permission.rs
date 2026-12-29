@@ -3,6 +3,7 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use crate::connection::ConnectionCard;
 use crate::ids::PlanId;
 use crate::tool::ToolCall;
 /// Defined in the leaf `verdict`, which `plugin` and `tool` import too:
@@ -40,6 +41,10 @@ pub struct PlannedCall {
     /// What « always allow » would keep for this call, so the card offers
     /// it only when the core would (ADR-0010, ADR-0028).
     pub always: AlwaysOffer,
+    /// The connection found by a search of this turn, when the call adds
+    /// it: its service, address, origin and whether it is official, from
+    /// the search and never from the model's arguments (ADR-0178).
+    pub connection: Option<ConnectionCard>,
 }
 
 /// What « always allow » keeps for a call, as the card offers it.
@@ -98,7 +103,7 @@ pub struct ToolPlan {
     /// "Je vais …", the sentence Jarvis says, written apart from the
     /// summaries: a file by its name, and a question at the end when a card
     /// waits, for example "Je vais supprimer brouillon.docx et envoyer le
-    /// mail à Paul, d'accord ?"
+    /// mail à Paul, je le fais ?"
     pub announcement: String,
     /// The tools whose results, text from outside (`untrustedOutput`), the
     /// model read earlier in this turn, in the order first read, each by its
@@ -137,11 +142,13 @@ pub struct PermissionRequest {
     /// ([`AlwaysOffer::of_card`]); never after text from outside. The core
     /// takes « always » on a card that does not offer it as « once ».
     pub always: AlwaysOffer,
-    /// Whether a « oui » said aloud answers the card. Without text from
-    /// outside, always. After it (ADR-0030), only for steps that stay on the
-    /// computer, said in one sentence, and once Jarvis has said that
-    /// sentence aloud, which the core checks: the « oui » then answers what
-    /// the user heard (ADR-0106). Otherwise the « oui » is given on screen.
+    /// Whether a « oui » said aloud answers the card. Never when the voice
+    /// cannot say the announcement whole, spaces aside (ADR-0156), nor for a
+    /// card that adds a connection (ADR-0105). For the other cards: without
+    /// text from outside, always; after it (ADR-0030), only for steps that stay
+    /// on the computer, said in one sentence, and once Jarvis has said that
+    /// sentence aloud, which the core checks: the « oui » then answers what the
+    /// user heard (ADR-0106). Otherwise the « oui » is given on screen.
     pub spoken_yes: bool,
 }
 
@@ -202,18 +209,13 @@ pub enum UserDecision {
     /// « Toujours » (ADR-0084). Never for a call in a protected folder nor a
     /// sensitive setting: these run this time only.
     AlwaysAllow,
-    /// Run none of them; the model is told the user refused.
+    /// Run none of them; each is recorded as refused by the user.
     Deny,
 }
 
-/// A rule of `permissions.toml` (spec §6.6), for example "always allow
-/// `files.delete` when `/path` is in `C:\\Users\\me\\Documents\\Drafts\\*`",
-/// "always allow `web.search`" (no argument, no pattern), or "always ask
-/// before `files.write`".
-///
-/// A rule with no argument is the tool's own permission, set in the
-/// settings' plugin page: `allow` (« Toujours »), `ask` (« Demander ») or
-/// `deny` (« Jamais ») for every call of the tool, any tool (ADR-0084). A
+/// A rule of `permissions.toml` (spec §6.6): the tool's own permission, set
+/// in the settings' plugin page: `allow` (« Toujours »), `ask` (« Demander »)
+/// or `deny` (« Jamais ») for every call of the tool, any tool (ADR-0084). A
 /// tool without one keeps its default: « Demander » when it has a reason to
 /// confirm (`ToolPolicy::confirm`), « Toujours » otherwise.
 ///
@@ -225,20 +227,8 @@ pub enum UserDecision {
 pub struct PermissionRule {
     /// Tool name.
     pub tool: String,
-    /// JSON pointer of the argument the rule looks at, for example `/path` or
-    /// `/to`. `None`, with no `pattern`: every call of the tool.
-    pub argument: Option<String>,
-    /// Glob matched against that argument, after path canonicalization.
-    /// Set exactly when `argument` is. An `allow` rule matches a string
-    /// only. A `deny` rule also matches a list holding a string it names,
-    /// and any value it cannot read: a number, a boolean, `null`, an object,
-    /// or a list holding one or another list. On the way to the argument it
-    /// follows a list by index or through each element, and matches what it
-    /// cannot follow: a value that is no object (ADR-0058).
-    pub pattern: Option<String>,
-    /// What to do when it matches. `deny` wins over `ask`, which wins over
-    /// `allow`. An `ask` covers a whole tool only (ADR-0084); one on an
-    /// argument is refused ([`Self::check`]).
+    /// What a call of the tool gets. `deny` wins over `ask`, which wins over
+    /// `allow`.
     pub effect: Decision,
 }
 
@@ -246,19 +236,9 @@ pub struct PermissionRule {
 /// `invalid_argument` with it).
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum RuleError {
-    /// `argument` and `pattern` must be set together.
-    #[error("rule for {0}: argument and pattern go together")]
-    Incomplete(String),
-    /// `argument` is not a JSON pointer.
-    #[error("rule for {0}: the argument must be a JSON pointer")]
-    BadPointer(String),
     /// `tool` is blank or has spaces around it: no call has that name.
     #[error("rule for {0:?}: the tool must be a tool's name")]
     NoTool(String),
-    /// An `ask` rule on an argument: a tool is asked as a whole or not at
-    /// all (ADR-0084).
-    #[error("rule for {0}: an ask rule covers a whole tool")]
-    AskValue(String),
 }
 
 impl PermissionRule {
@@ -266,31 +246,12 @@ impl PermissionRule {
     ///
     /// # Errors
     ///
-    /// - [`RuleError::NoTool`] when `tool` is blank or padded with spaces;
-    /// - [`RuleError::AskValue`] for an `ask` rule on an argument;
-    /// - [`RuleError::BadPointer`] when `argument` is not a JSON pointer;
-    /// - [`RuleError::Incomplete`] when only one of `argument` and `pattern`
-    ///   is set, or the pattern is blank.
+    /// [`RuleError::NoTool`] when `tool` is blank or padded with spaces.
     pub fn check(&self) -> Result<(), RuleError> {
         if self.tool.is_empty() || self.tool.trim() != self.tool {
             return Err(RuleError::NoTool(self.tool.clone()));
         }
-        if self.effect == Decision::Ask && (self.argument.is_some() || self.pattern.is_some()) {
-            return Err(RuleError::AskValue(self.tool.clone()));
-        }
-        match (&self.argument, &self.pattern) {
-            (Some(argument), Some(pattern)) => {
-                if !argument.starts_with('/') {
-                    return Err(RuleError::BadPointer(self.tool.clone()));
-                }
-                if pattern.trim().is_empty() {
-                    return Err(RuleError::Incomplete(self.tool.clone()));
-                }
-                Ok(())
-            }
-            (None, None) => Ok(()),
-            _ => Err(RuleError::Incomplete(self.tool.clone())),
-        }
+        Ok(())
     }
 }
 
@@ -326,174 +287,4 @@ pub struct PermissionSettings {
 }
 
 #[cfg(test)]
-mod tests {
-    use serde_json::json;
-
-    use super::*;
-    use crate::ids::{PluginId, ToolCallId};
-
-    fn planned(needs_validation: bool, always: AlwaysOffer) -> PlannedCall {
-        PlannedCall {
-            call: ToolCall {
-                id: ToolCallId::new("c1"),
-                plugin_id: PluginId::new("jarvis.files"),
-                tool: "files.delete".into(),
-                arguments: json!({}),
-                decision: None,
-                summary: None,
-                label: None,
-            },
-            summary: "supprimer a.txt".into(),
-            read_only: false,
-            reason: None,
-            needs_validation,
-            value: None,
-            folder: None,
-            always,
-        }
-    }
-
-    /// « Always » on a card would be silently partial if one call to
-    /// validate could not keep it: the card then offers it to none.
-    #[test]
-    fn a_card_offers_always_only_when_every_asked_call_does() {
-        use AlwaysOffer::{Never, Tool};
-        let card = |calls: &[(bool, AlwaysOffer)]| {
-            let calls: Vec<_> = calls
-                .iter()
-                .map(|&(asked, always)| planned(asked, always))
-                .collect();
-            AlwaysOffer::of_card(&calls)
-        };
-        assert_eq!(card(&[]), Never);
-        assert_eq!(card(&[(true, Tool)]), Tool);
-        assert_eq!(card(&[(true, Tool), (true, Tool)]), Tool);
-        assert_eq!(card(&[(true, Tool), (true, Never)]), Never);
-        assert_eq!(card(&[(true, Never), (true, Tool)]), Never);
-        // A call that runs without validation does not count.
-        assert_eq!(card(&[(true, Tool), (false, Never)]), Tool);
-    }
-
-    /// After text from outside, no lasting rule: it may have chosen the
-    /// value (ADR-0030).
-    #[test]
-    fn a_card_after_untrusted_text_never_offers_always() {
-        let plan = |sources: Vec<String>| ToolPlan {
-            id: PlanId::new("p1"),
-            calls: vec![planned(true, AlwaysOffer::Tool)],
-            announcement: String::new(),
-            untrusted_sources: sources,
-        };
-        assert_eq!(
-            PermissionRequest::new(plan(Vec::new())).always,
-            AlwaysOffer::Tool
-        );
-        let after_a_mail = PermissionRequest::new(plan(vec!["mail.read".into()]));
-        assert_eq!(after_a_mail.always, AlwaysOffer::Never);
-    }
-
-    /// A « oui » said aloud answers a card after text from outside only for
-    /// a step that stays on the computer, said in one sentence (ADR-0106).
-    #[test]
-    fn a_spoken_yes_after_untrusted_text_needs_a_local_step_said_in_one_sentence() {
-        let card = |reason: Option<PermissionReason>, announcement: &str, sources: &[&str]| {
-            let mut call = planned(true, AlwaysOffer::Never);
-            call.reason = reason;
-            PermissionRequest::new(ToolPlan {
-                id: PlanId::new("p1"),
-                calls: vec![call],
-                announcement: announcement.to_owned(),
-                untrusted_sources: sources.iter().map(|&source| source.to_owned()).collect(),
-            })
-            .spoken_yes
-        };
-        let edit = Some(PermissionReason::EditDocument);
-        let replace = "Je vais remplacer « hello world » par « Bonjour le Monde », d'accord ?";
-        let read = ["writing.get_selection"];
-        assert!(card(edit, replace, &[]));
-        assert!(card(edit, replace, &read));
-        assert!(card(
-            Some(PermissionReason::DeleteFile),
-            "Je vais supprimer a.txt, d'accord ?",
-            &read
-        ));
-        // A step that sends something out is answered on screen.
-        assert!(!card(Some(PermissionReason::SendMail), replace, &read));
-        assert!(!card(Some(PermissionReason::OnlineService), replace, &read));
-        assert!(!card(Some(PermissionReason::SystemCommand), replace, &read));
-        // So is a step asked with no reason: what it does is not known.
-        assert!(!card(None, replace, &read));
-        // And one that is not said in one sentence.
-        let two = "Je vais remplacer « Salut. Ça va ? » par « Bonjour », d'accord ?";
-        assert!(!card(edit, two, &read));
-        assert!(!card(
-            edit,
-            "Je vais remplacer « a\nb » par « c », d'accord ?",
-            &read
-        ));
-        assert!(!card(edit, "", &read));
-        // Without text from outside, a « oui » said aloud always answers.
-        assert!(card(Some(PermissionReason::SendMail), two, &[]));
-    }
-
-    #[test]
-    fn a_rule_needs_a_pattern_that_is_not_blank() {
-        let blank_pattern = PermissionRule {
-            tool: "files.delete".into(),
-            argument: Some("/path".into()),
-            pattern: Some("  ".into()),
-            effect: Decision::Allow,
-        };
-        assert_eq!(
-            blank_pattern.check(),
-            Err(RuleError::Incomplete("files.delete".into()))
-        );
-        let blank_argument = PermissionRule {
-            tool: "files.delete".into(),
-            argument: Some(String::new()),
-            pattern: Some("x".into()),
-            effect: Decision::Allow,
-        };
-        assert!(matches!(
-            blank_argument.check(),
-            Err(RuleError::BadPointer(_))
-        ));
-    }
-
-    /// « Demander » is a whole tool's permission (ADR-0084).
-    #[test]
-    fn an_ask_rule_covers_a_whole_tool_only() {
-        let whole = PermissionRule {
-            tool: "files.write".into(),
-            argument: None,
-            pattern: None,
-            effect: Decision::Ask,
-        };
-        assert_eq!(whole.check(), Ok(()));
-        let on_a_value = PermissionRule {
-            argument: Some("/path".into()),
-            pattern: Some("/home/me/*".into()),
-            ..whole
-        };
-        assert_eq!(
-            on_a_value.check(),
-            Err(RuleError::AskValue("files.write".into()))
-        );
-    }
-
-    #[test]
-    fn a_refused_rule_says_what_to_fix() {
-        assert_eq!(
-            RuleError::AskValue("files.write".into()).to_string(),
-            "rule for files.write: an ask rule covers a whole tool"
-        );
-        assert_eq!(
-            RuleError::Incomplete("files.delete".into()).to_string(),
-            "rule for files.delete: argument and pattern go together"
-        );
-        assert_eq!(
-            RuleError::BadPointer("files.delete".into()).to_string(),
-            "rule for files.delete: the argument must be a JSON pointer"
-        );
-    }
-}
+mod tests;

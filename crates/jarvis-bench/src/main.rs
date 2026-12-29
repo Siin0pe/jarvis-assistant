@@ -4,15 +4,9 @@
 //! ```text
 //! jarvis-bench stt --corpus crates/jarvis-bench/corpus/ci --out reports --load-cpu 4
 //! jarvis-bench tts --answers crates/jarvis-bench/corpus/tts/answers.jsonl --out reports \
-//!     --engine pocket --model <dir> --voice en=<wav> --threads 2
+//!     --engine kyutai-pocket --voice fr=<voice folder> --voice en=<voice folder> --threads 2
 //! jarvis-bench stt --corpus <dir> --out reports --engine transducer \
 //!     --model <models>/nemotron-3.5-asr-streaming-560ms-int8 --threads 2
-//! jarvis-bench stt --corpus <dir> --out reports --engine canary --lang fr \
-//!     --model <models>/canary-180m-flash-int8 --vad-model <models>/silero-vad-v5/silero_vad.onnx
-//! jarvis-bench chain idle --recording <wav> --vad-model <models>/silero-vad-v6/silero_vad.onnx \
-//!     --kws-model <models>/kws-zipformer-gigaspeech-3.3m --out reports
-//! jarvis-bench chain stop --answers crates/jarvis-bench/corpus/tts/answers.jsonl \
-//!     --voice-model <a VITS voice folder> --out reports
 //! jarvis-bench samples --models <models> --out samples
 //! jarvis-bench recordings --session <dir> --models <models> --recognition light,medium,heavy --out reports
 //! ```
@@ -44,12 +38,6 @@ enum Command {
     /// Speech synthesis: time to the first sound, gaps between sentences,
     /// real-time factor, CPU and memory.
     Tts(tts_command::TtsArgs),
-    /// Speech detection: start and end of speech, triggers on noise, time
-    /// per frame.
-    Vad(jarvis_bench::vad::VadArgs),
-    /// The voice chain prototype: CPU of the listening chain at rest, and
-    /// the delay from `tts.stop()` to silence.
-    Chain(jarvis_bench::chain::ChainArgs),
     /// Echo cancellation: Jarvis's voice through a simulated room under a
     /// person's voice, cleaned by the canceller; echo removed, voice kept,
     /// and corpora for `stt` to measure the word error rate.
@@ -74,8 +62,6 @@ fn main() -> anyhow::Result<()> {
     match Cli::parse().command {
         Command::Stt(args) => stt_command::stt(&args),
         Command::Tts(args) => tts_command::tts(&args),
-        Command::Vad(args) => jarvis_bench::vad::run(&args),
-        Command::Chain(args) => jarvis_bench::chain::run(&args),
         Command::Echo(args) => jarvis_bench::echo::run::run(&args),
         Command::Samples(args) => jarvis_bench::samples::run(&args),
         Command::Recordings(args) => jarvis_bench::recordings::run(&args),

@@ -14,7 +14,6 @@
   import Button from "../../ui/Button.svelte";
   import {
     addRefusal,
-    bringHint,
     customProfiles,
     initialModelChoice,
     modelRows,
@@ -53,9 +52,10 @@
   let busy = $state(false);
   /** Why the last command did not work, for the user. */
   let problem = $state<string | null>(null);
+  /** Non-blocking warning about the model just brought (e.g. exceeds card memory). */
+  let warning = $state<string | null>(null);
 
   const rows = $derived(modelRows(journey, listed ?? []));
-  const hint = $derived(bringHint(journey));
   const recommended = $derived(recommendedRow(rows));
   const others = $derived(otherRows(rows, recommended));
   // The step shows the frame's selection; until the frame has one, the one
@@ -90,6 +90,7 @@
   /** Chooses a row: view state only, sent by the frame on « Suivant ». */
   function choose(row: ModelRow): void {
     if (row.reason !== null || busy) return;
+    warning = null;
     onchoose(row.profile);
   }
 
@@ -103,13 +104,15 @@
     if (busy) return;
     busy = true;
     problem = null;
+    warning = null;
     try {
       const path = await pick();
       if (path === null) return;
       const outcome = await send({ type: "profile.add", path });
-      if (outcome.status === "profiles") {
+      if (outcome.status === "profile_added") {
         listed = outcome.profiles;
         active = outcome.active;
+        warning = outcome.exceedsCard ? texts.journey.modelStep.exceedsCard : null;
         const added = customProfiles(outcome.profiles)[0];
         if (added !== undefined) onchoose(added.name);
       } else if (outcome.status === "rejected") {
@@ -136,7 +139,11 @@
       name="journey-model"
       value={row.profile}
       checked={selected === row.profile}
-      disabled={busy || row.reason !== null}
+      disabled={row.reason !== null}
+      aria-disabled={busy || undefined}
+      onclick={(event) => {
+        if (busy) event.preventDefault();
+      }}
       onchange={() => choose(row)}
     />
     <span class="text">
@@ -172,7 +179,7 @@
       {#if busy}<p class="note">{texts.journey.modelStep.checking}</p>{/if}
     </div>
   </div>
-  <p class="hint" id="journey-model-hint">{hint}</p>
+  <p class="hint" id="journey-model-hint">{texts.journey.modelStep.bringHint}</p>
 {/snippet}
 
 <div class="step">
@@ -185,7 +192,10 @@
           name="journey-model"
           value={recommended.profile}
           checked={selected === recommended.profile}
-          disabled={busy}
+          aria-disabled={busy || undefined}
+          onclick={(event) => {
+            if (busy) event.preventDefault();
+          }}
           onchange={() => choose(recommended)}
         />
         <span class="text">
@@ -228,6 +238,14 @@
     <Button size="compact" onclick={() => void load()}>{texts.journey.modelStep.retry}</Button>
   {/if}
 
+  <!-- Mounted before the warning comes: a screen reader misses a live
+       region inserted with its text already in it. -->
+  <div role="status">
+    {#if warning !== null}
+      <p class="warning">{warning}</p>
+    {/if}
+  </div>
+
   {#if problem !== null}
     <p class="problem" role="alert">{problem}</p>
   {/if}
@@ -250,8 +268,8 @@
 
   .recommended {
     display: flex;
-    gap: var(--space-14);
-    padding: var(--space-16) var(--space-18);
+    gap: var(--space-12);
+    padding: var(--space-16);
     border: var(--stroke-hairline) solid var(--color-line);
     border-radius: var(--radius);
     cursor: pointer;
@@ -267,7 +285,7 @@
   }
 
   .title {
-    font-size: var(--text-subtitle);
+    font-size: var(--text-heading);
     line-height: var(--leading-title);
     color: var(--color-text);
   }
@@ -279,7 +297,7 @@
   }
 
   .others {
-    margin-top: var(--space-20);
+    margin-top: var(--space-16);
   }
 
   summary {
@@ -300,7 +318,7 @@
     content: "";
     width: 6px;
     height: 6px;
-    margin: 0 var(--space-10) 0 2px;
+    margin: 0 var(--space-8) 0 2px;
     border-right: var(--stroke-hairline) solid currentcolor;
     border-bottom: var(--stroke-hairline) solid currentcolor;
     transform: rotate(-45deg);
@@ -320,8 +338,8 @@
 
   .row {
     display: flex;
-    gap: var(--space-14);
-    padding: var(--space-10) 0;
+    gap: var(--space-12);
+    padding: var(--space-8) 0;
     border-top: var(--stroke-hairline) solid var(--color-line-faint);
     cursor: pointer;
   }
@@ -340,6 +358,16 @@
     height: 18px;
     margin: 2px 0 0;
     accent-color: var(--color-accent);
+  }
+
+  input[aria-disabled="true"] {
+    cursor: not-allowed;
+    opacity: var(--opacity-disabled);
+  }
+
+  .row:has(input[aria-disabled="true"]),
+  .recommended:has(input[aria-disabled="true"]) {
+    cursor: not-allowed;
   }
 
   .text {
@@ -394,6 +422,13 @@
     font-size: var(--text-small);
     line-height: var(--leading-list);
     color: var(--color-text-muted);
+  }
+
+  .warning {
+    margin: var(--space-12) 0 0;
+    font-size: var(--text-small);
+    line-height: var(--leading-list);
+    color: var(--color-warning);
   }
 
   .problem {

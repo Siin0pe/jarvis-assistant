@@ -12,7 +12,7 @@ describe("sender", () => {
       calls.push([name, args]);
       return answer;
     });
-    const command: Command = { type: "turn.submit", text: "Bonjour" };
+    const command: Command = { type: "turn.submit", text: "Bonjour", attachments: null };
     expect(await send(command)).toBe(answer);
     expect(calls).toEqual([[COMMAND, { command }]]);
   });

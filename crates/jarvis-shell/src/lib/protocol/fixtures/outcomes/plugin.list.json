@@ -5,8 +5,12 @@
       "manifest": {
         "plugin": {
           "id": "jarvis.websearch",
-          "name": "Recherche web",
-          "description": "Cherche sur le web et lit les pages utiles quand tu poses une question d'actualité.",
+          "name": {
+            "en": "Recherche web"
+          },
+          "description": {
+            "en": "Searches the web and reads useful pages when you ask a question about current events."
+          },
           "version": "0.1.0",
           "api": "1",
           "defaultEnabled": true,
@@ -43,7 +47,12 @@
               "ids": [],
               "alwaysAllowBy": null,
               "untrustedOutput": false,
-              "liveData": false
+              "liveData": false,
+              "opens": [],
+              "suggestion": {
+                "en": "Search the latest news",
+                "fr": "Cherche les dernières nouvelles"
+              }
             },
             {
               "name": "websearch.read",
@@ -59,7 +68,8 @@
               "ids": [],
               "alwaysAllowBy": null,
               "untrustedOutput": false,
-              "liveData": false
+              "liveData": false,
+              "opens": []
             }
           ]
         },
@@ -75,8 +85,12 @@
       "manifest": {
         "plugin": {
           "id": "jarvis.files",
-          "name": "Fichiers et écran",
-          "description": "Lit et modifie tes fichiers, lance des commandes, regarde une zone de l'écran. Seules les suppressions et les commandes te demandent ton accord.",
+          "name": {
+            "en": "Fichiers et écran"
+          },
+          "description": {
+            "en": "Reads and edits your files, runs commands, looks at a region of the screen. Only deletions and commands ask for your agreement."
+          },
           "version": "0.1.0",
           "api": "1",
           "defaultEnabled": true,
@@ -113,7 +127,8 @@
               "ids": [],
               "alwaysAllowBy": null,
               "untrustedOutput": false,
-              "liveData": false
+              "liveData": false,
+              "opens": []
             },
             {
               "name": "files.read",
@@ -129,7 +144,8 @@
               "ids": [],
               "alwaysAllowBy": null,
               "untrustedOutput": false,
-              "liveData": false
+              "liveData": false,
+              "opens": []
             },
             {
               "name": "files.write",
@@ -145,7 +161,8 @@
               "ids": [],
               "alwaysAllowBy": null,
               "untrustedOutput": false,
-              "liveData": false
+              "liveData": false,
+              "opens": []
             },
             {
               "name": "files.delete",
@@ -161,7 +178,8 @@
               "ids": [],
               "alwaysAllowBy": null,
               "untrustedOutput": false,
-              "liveData": false
+              "liveData": false,
+              "opens": []
             },
             {
               "name": "system.run",
@@ -177,7 +195,8 @@
               "ids": [],
               "alwaysAllowBy": null,
               "untrustedOutput": false,
-              "liveData": false
+              "liveData": false,
+              "opens": []
             },
             {
               "name": "files.recent",
@@ -193,7 +212,8 @@
               "ids": [],
               "alwaysAllowBy": null,
               "untrustedOutput": false,
-              "liveData": false
+              "liveData": false,
+              "opens": []
             }
           ]
         },
@@ -215,8 +235,12 @@
       "manifest": {
         "plugin": {
           "id": "jarvis.office",
-          "name": "Documents Office",
-          "description": "Rédige et retouche tes documents Word, PowerPoint et Excel en gardant leur mise en forme. Dans Word, tout passe en suivi des modifications.",
+          "name": {
+            "en": "Documents Office"
+          },
+          "description": {
+            "en": "Writes and edits your Word, PowerPoint and Excel documents while keeping their formatting. In Word, everything goes into tracked changes."
+          },
           "version": "0.1.0",
           "api": "1",
           "defaultEnabled": true,
@@ -251,7 +275,8 @@
               "ids": [],
               "alwaysAllowBy": null,
               "untrustedOutput": false,
-              "liveData": false
+              "liveData": false,
+              "opens": []
             },
             {
               "name": "docx.edit",
@@ -267,7 +292,8 @@
               "ids": [],
               "alwaysAllowBy": null,
               "untrustedOutput": false,
-              "liveData": false
+              "liveData": false,
+              "opens": []
             }
           ]
         },
@@ -283,8 +309,12 @@
       "manifest": {
         "plugin": {
           "id": "jarvis.reminders",
-          "name": "Rappels",
-          "description": "Crée, liste, modifie et reporte tes rappels, et les fait sonner à l'heure.",
+          "name": {
+            "en": "Rappels"
+          },
+          "description": {
+            "en": "Creates, lists, changes and postpones your reminders, and rings them on time."
+          },
           "version": "0.1.0",
           "api": "1",
           "defaultEnabled": true,
@@ -319,7 +349,12 @@
               "ids": [],
               "alwaysAllowBy": null,
               "untrustedOutput": false,
-              "liveData": false
+              "liveData": false,
+              "opens": [],
+              "suggestion": {
+                "en": "What are my reminders?",
+                "fr": "Quels sont mes rappels ?"
+              }
             },
             {
               "name": "reminders.create",
@@ -335,7 +370,8 @@
               "ids": [],
               "alwaysAllowBy": null,
               "untrustedOutput": false,
-              "liveData": false
+              "liveData": false,
+              "opens": []
             },
             {
               "name": "reminders.update",
@@ -351,7 +387,8 @@
               "ids": [],
               "alwaysAllowBy": null,
               "untrustedOutput": false,
-              "liveData": false
+              "liveData": false,
+              "opens": []
             },
             {
               "name": "reminders.done",
@@ -367,7 +404,8 @@
               "ids": [],
               "alwaysAllowBy": null,
               "untrustedOutput": false,
-              "liveData": false
+              "liveData": false,
+              "opens": []
             }
           ]
         },
@@ -389,8 +427,12 @@
       "manifest": {
         "plugin": {
           "id": "jarvis.mail_templates",
-          "name": "Modèles de mails",
-          "description": "Garde tes modèles de mails avec des champs à remplir, comme {prénom}, et les remplit pour un envoi par ta connexion Gmail ou Outlook.",
+          "name": {
+            "en": "Modèles de mails"
+          },
+          "description": {
+            "en": "Keeps your mail templates with fields to fill in, such as {first name}, and fills them for sending with your Gmail or Outlook connection."
+          },
           "version": "0.1.0",
           "api": "1",
           "defaultEnabled": true,
@@ -423,7 +465,8 @@
               "ids": [],
               "alwaysAllowBy": null,
               "untrustedOutput": false,
-              "liveData": false
+              "liveData": false,
+              "opens": []
             },
             {
               "name": "mail_templates.add",
@@ -439,7 +482,8 @@
               "ids": [],
               "alwaysAllowBy": null,
               "untrustedOutput": false,
-              "liveData": false
+              "liveData": false,
+              "opens": []
             },
             {
               "name": "mail_templates.update",
@@ -455,7 +499,8 @@
               "ids": [],
               "alwaysAllowBy": null,
               "untrustedOutput": false,
-              "liveData": false
+              "liveData": false,
+              "opens": []
             },
             {
               "name": "mail_templates.remove",
@@ -471,7 +516,8 @@
               "ids": [],
               "alwaysAllowBy": null,
               "untrustedOutput": false,
-              "liveData": false
+              "liveData": false,
+              "opens": []
             }
           ]
         },
@@ -493,8 +539,12 @@
       "manifest": {
         "plugin": {
           "id": "jarvis.notes",
-          "name": "Mes notes",
-          "description": "Garde tes notes sur cet ordinateur, et les retrouve, les modifie et les efface à ta demande.",
+          "name": {
+            "en": "Mes notes"
+          },
+          "description": {
+            "en": "Keeps your notes on this computer, and finds, changes and deletes them when you ask."
+          },
           "version": "0.1.0",
           "api": "1",
           "defaultEnabled": true,
@@ -527,7 +577,8 @@
               "ids": [],
               "alwaysAllowBy": null,
               "untrustedOutput": false,
-              "liveData": false
+              "liveData": false,
+              "opens": []
             },
             {
               "name": "notes.list",
@@ -543,7 +594,12 @@
               "ids": [],
               "alwaysAllowBy": null,
               "untrustedOutput": false,
-              "liveData": false
+              "liveData": false,
+              "opens": [],
+              "suggestion": {
+                "en": "List my notes",
+                "fr": "Quelles sont mes notes ?"
+              }
             },
             {
               "name": "notes.read",
@@ -559,7 +615,8 @@
               "ids": [],
               "alwaysAllowBy": null,
               "untrustedOutput": false,
-              "liveData": false
+              "liveData": false,
+              "opens": []
             },
             {
               "name": "notes.update",
@@ -575,7 +632,8 @@
               "ids": [],
               "alwaysAllowBy": null,
               "untrustedOutput": false,
-              "liveData": false
+              "liveData": false,
+              "opens": []
             },
             {
               "name": "notes.remove",
@@ -591,7 +649,8 @@
               "ids": [],
               "alwaysAllowBy": null,
               "untrustedOutput": false,
-              "liveData": false
+              "liveData": false,
+              "opens": []
             }
           ]
         },

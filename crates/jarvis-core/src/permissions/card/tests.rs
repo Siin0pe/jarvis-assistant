@@ -85,17 +85,14 @@ async fn a_mistyped_call_id_leaves_the_card_open() {
 
 #[tokio::test]
 async fn words_that_name_a_step_answer_only_a_card_that_asks_just_it() {
-    use PermissionReason::{DeleteData, DeleteFile, DeleteFolder, ProtectedFolder, SendMail};
+    use PermissionReason::{CloseWindow, DeleteData, DeleteFile, ProtectedFolder, SendMail};
     use SpokenAnswer::{AnotherStep, Decided};
 
     let cancel = "Annuler un rappel : « Prendre une douche »";
     let mail = "Envoyer « Bonjour » à Paul";
+    let close = "Fermer une fenêtre : « Word: Rapport »";
     for (steps, verb, answer) in [
-        (
-            vec![(DeleteFolder, "Supprimer a")],
-            StepVerb::Delete,
-            Decided,
-        ),
+        (vec![(DeleteFile, "Supprimer a")], StepVerb::Delete, Decided),
         (
             vec![(DeleteFile, "Supprimer a"), (DeleteData, cancel)],
             StepVerb::Delete,
@@ -113,12 +110,14 @@ async fn words_that_name_a_step_answer_only_a_card_that_asks_just_it() {
             Decided,
         ),
         (vec![(SendMail, mail)], StepVerb::Send, Decided),
+        (vec![(CloseWindow, close)], StepVerb::Close, Decided),
+        (vec![(CloseWindow, close)], StepVerb::Delete, AnotherStep),
         (vec![(SendMail, mail)], StepVerb::Delete, AnotherStep),
         // « oui, annule » to a mail: maybe a refusal, never a sending.
         (vec![(SendMail, mail)], StepVerb::Cancel, AnotherStep),
         // A mail among the deletions: these words do not cover it.
         (
-            vec![(DeleteFolder, "Supprimer a"), (SendMail, mail)],
+            vec![(DeleteFile, "Supprimer a"), (SendMail, mail)],
             StepVerb::Delete,
             AnotherStep,
         ),
@@ -168,6 +167,7 @@ fn asked(reason: PermissionReason) -> PlannedCall {
         value: None,
         folder: None,
         always: AlwaysOffer::Never,
+        connection: None,
     }
 }
 
@@ -178,7 +178,7 @@ fn local_after_untrusted() -> ToolPlan {
     ToolPlan {
         id: PlanId::new("p1"),
         calls: vec![call],
-        announcement: "Je vais remplacer « hello world » par « Bonjour », d'accord ?".to_owned(),
+        announcement: "Je vais remplacer « hello world » par « Bonjour », je le fais ?".to_owned(),
         untrusted_sources: vec!["writing.get_selection".to_owned()],
     }
 }
@@ -258,6 +258,111 @@ async fn a_spoken_yes_answers_a_card_without_untrusted_text_heard_or_not() {
     );
 }
 
+/// A spoken « oui » to a card announced as `announcement` is refused, with
+/// and without text from outside, even heard; a « non » is taken.
+async fn assert_only_a_no_by_voice(announcement: &str) {
+    for untrusted in [true, false] {
+        let mut plan = local_after_untrusted();
+        plan.announcement = announcement.to_owned();
+        if !untrusted {
+            plan.untrusted_sources.clear();
+        }
+        let heard = [plan.id.clone()];
+        assert_eq!(
+            spoken(plan.clone(), UserDecision::AllowOnce, &heard).await,
+            (SpokenAnswer::OnScreenOnly, None),
+            "{announcement} (untrusted: {untrusted})"
+        );
+        assert_eq!(
+            spoken(plan, UserDecision::Deny, &heard).await,
+            (SpokenAnswer::Decided, Some(UserDecision::Deny)),
+            "{announcement} (untrusted: {untrusted})"
+        );
+    }
+}
+
+#[tokio::test]
+async fn a_spoken_yes_never_accepts_a_value_holding_html() {
+    assert_only_a_no_by_voice(
+        "Je vais remplacer « a » par « b <span title=\"c\">d</span> », je le fais ?",
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn a_spoken_yes_never_accepts_a_value_holding_an_image() {
+    assert_only_a_no_by_voice("Je vais remplacer « a » par « b ![c](d.png) », je le fais ?").await;
+}
+
+#[tokio::test]
+async fn a_spoken_yes_never_accepts_a_value_holding_an_address() {
+    for address in [
+        "<https://example.com/a>",
+        "https://example.com/a",
+        "[b](https://example.com/a)",
+    ] {
+        assert_only_a_no_by_voice(&format!(
+            "Je vais remplacer « a » par « {address} », je le fais ?"
+        ))
+        .await;
+    }
+}
+
+#[tokio::test]
+async fn a_spoken_yes_never_accepts_a_question_the_voice_would_not_say() {
+    assert_only_a_no_by_voice("Je vais remplacer « a » par « ui.show », je le fais ?").await;
+}
+
+#[tokio::test]
+async fn an_announcement_in_plain_words_takes_a_spoken_yes() {
+    for untrusted in [true, false] {
+        let mut plan = local_after_untrusted();
+        if !untrusted {
+            plan.untrusted_sources.clear();
+        }
+        let heard = [plan.id.clone()];
+        assert_eq!(
+            spoken(plan, UserDecision::AllowOnce, &heard).await,
+            (SpokenAnswer::Decided, Some(UserDecision::AllowOnce)),
+            "untrusted: {untrusted}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn a_step_confirmed_by_its_verb_needs_the_whole_announcement_too() {
+    for (announcement, answer) in [
+        (
+            "Je vais supprimer *.txt, je le fais ?",
+            SpokenAnswer::OnScreenOnly,
+        ),
+        (
+            "Je vais supprimer a.txt, je le fais ?",
+            SpokenAnswer::Decided,
+        ),
+    ] {
+        let turn = TurnId::new("t1");
+        let cards = Arc::new(OpenCards::default());
+        let bus = EventBus::new();
+        let mut events = bus.subscribe();
+        let mut plan = plan();
+        plan.calls = vec![asked(PermissionReason::DeleteFile)];
+        plan.announcement = announcement.to_owned();
+        let waiting = opened(&cards, &bus, &plan, &turn);
+        while !matches!(
+            events.recv().await.unwrap().event,
+            Event::PermissionRequest { .. }
+        ) {}
+        let heard = [plan.id.clone()];
+        assert_eq!(cards.confirm_step(&turn, StepVerb::Delete, &heard), answer);
+        if answer == SpokenAnswer::OnScreenOnly {
+            assert_eq!(cards.pending().len(), 1, "still open");
+            cards.decide_spoken(&turn, UserDecision::Deny, &[]);
+        }
+        waiting.await.unwrap().unwrap();
+    }
+}
+
 #[test]
 fn a_card_nobody_opened_is_unknown_and_pending_is_empty() {
     let cards = OpenCards::default();
@@ -299,6 +404,7 @@ async fn a_card_that_adds_a_connection_takes_only_a_no_by_voice() {
         value: None,
         folder: None,
         always: AlwaysOffer::Never,
+        connection: None,
     });
     let turn = TurnId::new("t1");
     let waiting = opened(&cards, &bus, &plan, &turn);
@@ -321,4 +427,51 @@ async fn a_card_that_adds_a_connection_takes_only_a_no_by_voice() {
         SpokenAnswer::Decided
     );
     assert_eq!(waiting.await.unwrap().unwrap().decision, UserDecision::Deny);
+}
+
+#[tokio::test]
+async fn a_cancelled_turn_opens_no_late_card() {
+    let cards = Arc::new(OpenCards::default());
+    let bus = EventBus::new();
+    let mut events = bus.subscribe();
+    let cancel = CancellationToken::new();
+    cancel.cancel();
+
+    let answer = cards
+        .ask(&bus, &TurnId::new("t1"), &plan(), Vec::new(), &cancel)
+        .await;
+    assert!(answer.is_none());
+    assert_eq!(cards.pending(), [] as [PermissionRequest; 0]);
+    assert!(events.try_recv().is_err(), "no PermissionRequest published");
+}
+
+#[tokio::test]
+async fn closing_a_turn_drops_its_open_card() {
+    let cards = Arc::new(OpenCards::default());
+    let bus = EventBus::new();
+    let mut events = bus.subscribe();
+    let plan = plan();
+    let turn = TurnId::new("t1");
+    let waiting = opened(&cards, &bus, &plan, &turn);
+    while !matches!(
+        events.recv().await.unwrap().event,
+        Event::PermissionRequest { .. }
+    ) {}
+    assert_eq!(cards.pending().len(), 1);
+
+    cards.close_turn(&turn);
+    assert_eq!(cards.pending(), [] as [PermissionRequest; 0]);
+    assert_eq!(
+        cards.decide_spoken(
+            &turn,
+            UserDecision::AllowOnce,
+            std::slice::from_ref(&plan.id)
+        ),
+        SpokenAnswer::NoCard
+    );
+    assert_eq!(
+        cards.decide(&plan.id, UserDecision::AllowOnce, Vec::new()),
+        Err(CommandError::UnknownPlan { plan_id: plan.id })
+    );
+    assert!(waiting.await.unwrap().is_none());
 }

@@ -1,6 +1,7 @@
 //! The window a card's question opens: the turn waits for the user, so the
 //! answer needs no « Jarvis », however many requests came without it.
 
+use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 use jarvis_protocol::ListenState;
@@ -8,7 +9,7 @@ use tokio::time::Instant;
 
 use super::ListenController;
 use super::follow_up::{Cue, FollowUp, Said};
-use super::schedule::{Deadline, Opener, Timers};
+use super::schedule::{Deadline, Key, Opener, Timers};
 
 impl ListenController {
     /// Jarvis asked for the user's answer on a card and is silent (the
@@ -20,12 +21,28 @@ impl ListenController {
     /// past 3 requests without « Jarvis » (`FOLLOW_UPS_WITHOUT_WAKE`), where
     /// an answer has no window, it hears only a direct command (« oui »,
     /// « non », « stop »): a television takes the card's place no more.
+    ///
+    /// A question cut by `listen.wake` leaves the window that wake opened:
+    /// the user is about to speak, of the card or of anything else.
     pub async fn on_question(&self) {
         let _order = self.order.lock().await;
+        let cut = {
+            let mut timers = self.timers.lock();
+            timers.speaking = false;
+            std::mem::take(&mut timers.speech_cut)
+        };
+        if cut {
+            self.cut_spoken_in_order().await;
+            return;
+        }
         let mut timers = self.timers.lock();
-        timers.speaking = false;
         self.arm_exchange(&mut timers);
-        if self.state() == ListenState::Active {
+        // The window of the push-to-talk key ends with it, and a closed
+        // microphone hears nothing in one.
+        if self.state() == ListenState::Active
+            && timers.key == Key::Up
+            && self.hands_free.load(Ordering::Acquire)
+        {
             let timeouts = *self.timeouts.lock();
             let lasts = timeouts.auto_pause.max(timeouts.follow_up);
             self.arm(&mut timers, Deadline::Window, lasts);
@@ -36,7 +53,8 @@ impl ListenController {
     /// The card is answered, by voice or on screen: the window its question
     /// opened closes, and an utterance started in it is no request either.
     /// The turn carries out what was approved, and a remark to someone else
-    /// must not replace it. A window a wake opened stays.
+    /// must not replace it. A window a wake or the push-to-talk key opened
+    /// stays.
     pub async fn on_question_answered(&self) {
         let _order = self.order.lock().await;
         let mut timers = self.timers.lock();
@@ -52,7 +70,9 @@ impl ListenController {
     /// opens.
     pub async fn on_question_outlived(&self) {
         let _order = self.order.lock().await;
-        self.timers.lock().speaking = false;
+        let mut timers = self.timers.lock();
+        timers.speaking = false;
+        timers.speech_cut = false;
     }
 }
 

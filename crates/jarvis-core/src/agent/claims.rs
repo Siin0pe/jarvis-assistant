@@ -21,6 +21,10 @@
 
 use jarvis_protocol::Thinking;
 
+mod announcements;
+mod en;
+mod files;
+mod fr;
 mod mail;
 mod own;
 mod passive;
@@ -31,6 +35,7 @@ pub(super) mod words;
 pub(super) use mail::{MailClaim, claimed as mail_claimed};
 pub(super) use own::says_it_changed;
 
+use announcements::{ANNOUNCEMENTS, NOTHING_TO_CALL, WAITS_FOR_THE_USER, announces_after};
 use phrases::{
     ACTION_CLAIMS, ACTION_PARTICIPLES, AUXILIARY_ADVERBS, NO_ACTION_AFTER_FUTURE, PRONOUN_ADVERBS,
     PRONOUN_PAST, PUT_DETERMINERS, PUT_PAST, REFUSAL_CLAIMS, SENTENCE_LEADS, WHOLE_SENTENCE_CLAIMS,
@@ -44,7 +49,7 @@ pub(super) const SECOND_TRY_THINKING_TOKENS: u32 = 32;
 
 /// What an answer with no tool call claimed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Claim {
+pub enum Claim {
     /// It said it did, noted or will do something (« J'ai annulé… »,
     /// « Je l'ai… », « C'est fait », « Je vais… »): asked again once, and
     /// replaced by an honest notice when the second try still calls no tool
@@ -67,20 +72,46 @@ pub(super) enum Watch {
     ActionOnly,
 }
 
+/// What the model was given before it answers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(super) enum Given {
+    /// The request alone.
+    #[default]
+    Request,
+    /// Files too, which the core opened: the answer also tells what they say.
+    /// « Le document a été modifié le 3 mars » is then a fact of the file's,
+    /// as is a sentence it quotes, and « j'ai ouvert le document » is true.
+    Files,
+}
+
 /// The thinking to ask an answer again with, when it claimed an action or a
 /// refusal, called no tool, and nothing ran or was asked again this turn;
 /// `None` otherwise. After a tool ran, « c'est noté » reports it, and a
 /// second try could run it twice; with thinking on, the model already
 /// thought.
-pub(super) fn second_try(text: &str, thinking: Thinking, acted_or_asked: bool) -> Option<Thinking> {
-    (!acted_or_asked && thinking == Thinking::Off && claim(text).is_some())
+pub(super) fn second_try(
+    text: &str,
+    given: Given,
+    thinking: Thinking,
+    acted_or_asked: bool,
+) -> Option<Thinking> {
+    (!acted_or_asked && thinking == Thinking::Off && claim_given(text, given).is_some())
         .then_some(Thinking::Budget(SECOND_TRY_THINKING_TOKENS))
 }
 
 /// What `text` claims, if anything, judged sentence by sentence: a question
 /// claims nothing, and an action claim wins over a refusal.
-pub(super) fn claim(text: &str) -> Option<Claim> {
-    let text = normalize(text);
+#[must_use]
+pub fn claim(text: &str) -> Option<Claim> {
+    claim_given(text, Given::Request)
+}
+
+/// What `text` claims ([`claim`]), as an answer to `given`.
+pub(super) fn claim_given(text: &str, given: Given) -> Option<Claim> {
+    let mut text = normalize(text);
+    if given == Given::Files {
+        text = files::unquoted(&text);
+    }
     let mut splitter = crate::SentenceSplitter::new();
     let mut sentences = splitter.feed(&text);
     sentences.extend(splitter.flush());
@@ -92,7 +123,15 @@ pub(super) fn claim(text: &str) -> Option<Claim> {
         {
             continue;
         }
-        if action_in(sentence) {
+        let own;
+        let (sentence, passive) = match given {
+            Given::Request => (sentence, passive::claimed(sentence)),
+            Given::Files => {
+                own = files::own_words(sentence);
+                (own.as_str(), false)
+            }
+        };
+        if passive || action_in(sentence) {
             return Some(Claim::Action);
         }
         refusal |= REFUSAL_CLAIMS
@@ -103,11 +142,50 @@ pub(super) fn claim(text: &str) -> Option<Claim> {
     refusal.then_some(Claim::Refusal)
 }
 
-/// Whether `sentence`, normalized, claims an action.
+/// Whether `answer`, given after a tool ran, ends by announcing a step and
+/// calls nothing to do it: « Je vais essayer de naviguer vers ta page. » and
+/// nothing follows (JAR-527). Only its last sentence counts: what comes
+/// before tells what the tool read, and a question hands over to the user. Nor
+/// does a colon announce a step: what follows it is the answer (« Je vais
+/// faire simple : … »), and what comes after one is reported.
+pub(super) fn announces(answer: &str) -> bool {
+    let answer = normalize(answer);
+    let mut splitter = crate::SentenceSplitter::new();
+    let mut sentences = splitter.feed(&answer);
+    sentences.extend(splitter.flush());
+    let Some(last) = sentences
+        .iter()
+        .map(|sentence| sentence.trim())
+        .rfind(|sentence| sentence.contains(char::is_alphabetic))
+    else {
+        return false;
+    };
+    let told = last.trim_end_matches(['»', '"', '”', ')', ' ']);
+    if told.ends_with('?')
+        || told.contains(": ")
+        || WAITS_FOR_THE_USER.iter().any(|words| last.contains(words))
+    {
+        return false;
+    }
+    ANNOUNCEMENTS.iter().any(|pattern| {
+        found(last, pattern, Future::NoAction)
+            && last.split_once(pattern).is_some_and(|(before, after)| {
+                announces_after(before, pattern)
+                    && !before.contains(['«', '"', '“'])
+                    && !NOTHING_TO_CALL.iter().any(|words| {
+                        after.strip_prefix(words).is_some_and(|rest| {
+                            !rest.chars().next().is_some_and(char::is_alphanumeric)
+                        })
+                    })
+            })
+    })
+}
+
+/// Whether `sentence`, normalized, claims an action in the first person, or
+/// as a whole (« C'est fait »).
 fn action_in(sentence: &str) -> bool {
     let bare = sentence.trim_end_matches(|c: char| !c.is_alphanumeric());
     whole_sentence(bare)
-        || passive::claimed(sentence)
         || put_claim(sentence)
         || ACTION_CLAIMS
             .iter()
@@ -148,11 +226,13 @@ fn whole_sentence(bare: &str) -> bool {
 
 /// Whether « j'ai mis » in `sentence` puts something (`PUT_DETERMINERS`).
 fn put_claim(sentence: &str) -> bool {
-    sentence.match_indices(PUT_PAST).any(|(at, _)| {
-        let after = &sentence[at + PUT_PAST.len()..];
-        starts_a_word(sentence, at)
-            && !subordinate(&sentence[..at])
-            && PUT_DETERMINERS.iter().any(|word| after.starts_with(word))
+    PUT_PAST.iter().any(|past| {
+        sentence.match_indices(past).any(|(at, _)| {
+            let after = &sentence[at + past.len()..];
+            starts_a_word(sentence, at)
+                && !subordinate(&sentence[..at])
+                && PUT_DETERMINERS.iter().any(|word| after.starts_with(word))
+        })
     })
 }
 
@@ -173,9 +253,10 @@ fn found(sentence: &str, pattern: &str, future: Future) -> bool {
         let end = at + pattern.len();
         let after = &sentence[end..];
         let whole = starts_a_word(sentence, at)
-            && (pattern.ends_with(' ') || !after.chars().next().is_some_and(char::is_alphanumeric));
+            && (pattern.ends_with([' ', '\''])
+                || !after.chars().next().is_some_and(char::is_alphanumeric));
         let no_action = future == Future::NoAction
-            && ["je vais ", "i will ", "i'll "].contains(&pattern)
+            && ANNOUNCEMENTS.contains(&pattern)
             && NO_ACTION_AFTER_FUTURE.iter().any(|words| {
                 // Whole words (« bien » is not the start of « bientôt »), and
                 // no verb after them: « Je vais bien noter » acts.
@@ -191,22 +272,14 @@ fn found(sentence: &str, pattern: &str, future: Future) -> bool {
 /// does: an infinitive (« bien noter », « mieux faire ») or « sûr » (« bien
 /// sûr, j'annule »).
 fn acts_after(rest: &str) -> bool {
-    let next: String = rest
-        .trim_start()
-        .chars()
-        .take_while(|c| c.is_alphabetic())
-        .collect();
-    next == "sûr"
-        || ["er", "ir", "re", "oir"]
-            .iter()
-            .any(|end| next.chars().count() > 3 && next.ends_with(end))
+    fr::acts_after(rest) || en::acts_after(rest)
 }
 
 /// Whether `text` makes a claim that `watch` watches for.
-pub(super) fn matches(text: &str, watch: Watch) -> bool {
+pub(super) fn matches(text: &str, given: Given, watch: Watch) -> bool {
     match watch {
-        Watch::Any => claim(text).is_some(),
-        Watch::ActionOnly => claim(text) == Some(Claim::Action),
+        Watch::Any => claim_given(text, given).is_some(),
+        Watch::ActionOnly => claim_given(text, given) == Some(Claim::Action),
     }
 }
 
@@ -222,7 +295,7 @@ pub(super) fn could_begin(text: &str, watch: Watch) -> bool {
     if ACTION_CLAIMS.iter().any(starts_or_begins)
         || WHOLE_SENTENCE_CLAIMS.iter().any(starts_or_begins)
         || PRONOUN_PAST.iter().any(starts_or_begins)
-        || starts_or_begins(&PUT_PAST)
+        || PUT_PAST.iter().any(starts_or_begins)
         || SENTENCE_LEADS.iter().any(starts_or_begins)
         || AUXILIARY_ADVERBS
             .iter()

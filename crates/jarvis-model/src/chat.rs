@@ -79,19 +79,12 @@ impl LlamaClient {
     }
 }
 
-/// The error an answer of status `status` and body `body` says: a request
-/// past the context when llama-server names it so, the status and the
-/// server's message otherwise (the whole body when it is not the OpenAI
-/// error body).
+/// The error an answer of status `status` and body `body` says
+/// ([`wire::ErrorDetail::into_chat_error`]), with the whole body as the
+/// message when it is not the OpenAI error body.
 fn status_error(status: u16, body: String) -> ChatError {
     match serde_json::from_str::<wire::ErrorBody>(&body) {
-        Ok(error) if error.error.kind.as_deref() == Some(wire::CONTEXT_FULL) => {
-            ChatError::ContextFull(error.error.message)
-        }
-        Ok(error) => ChatError::Status {
-            status,
-            message: error.error.message,
-        },
+        Ok(body) => body.error.into_chat_error(status),
         Err(_not_the_error_body) => ChatError::Status {
             status,
             message: body,

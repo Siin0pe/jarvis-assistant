@@ -5,7 +5,8 @@
 //! [`Command`] and gives the service that owns it, in this order:
 //! [`Jarvis`] (`status`, the orchestrator's, the permission gate's),
 //! then the [`ShortcutService`], the start with the computer
-//! (`autostart`) and Jarvis's folders (`folder.open`). `hud.visibility`
+//! (`autostart`), Jarvis's folders (`folder.open`) and the computer's screens
+//! (`display.screens`). `hud.visibility`
 //! goes first through the shell's [`HudPresence`], which records it under
 //! the label of the window that sent it; the core hears whether any window
 //! is seen from [`crate::presence::tell_core`]. The orb's window sends
@@ -32,6 +33,7 @@ use crate::autostart::AutostartService;
 use crate::feed::{CoreState, FeedSink, Feeds, SinkClosed, Snapshots};
 use crate::folders::FolderService;
 use crate::hud_windows;
+use crate::hud_windows::display::ScreenService;
 use crate::presence::FromWindow;
 use crate::restart;
 use crate::routing::{Handler, try_route};
@@ -59,6 +61,7 @@ pub(crate) struct Bridge {
     pub(crate) presence: Arc<HudPresence>,
     pub(crate) autostart: Arc<AutostartService>,
     pub(crate) folders: Arc<FolderService>,
+    pub(crate) screens: Arc<ScreenService>,
 }
 
 /// Gives `command` to each of `services` in turn; one that none handles is
@@ -121,6 +124,7 @@ pub(crate) async fn command<R: Runtime>(
             &bridge.shortcuts,
             &bridge.autostart,
             &bridge.folders,
+            &bridge.screens,
         ],
         command,
     )
@@ -137,27 +141,11 @@ pub(crate) async fn command<R: Runtime>(
     outcome
 }
 
-/// Logs a refusal the HUD shows in the user's words: its code, and the
-/// core's reason where it gives one, never the values it carries (keys, a
-/// path), which may hold what the user wrote.
+/// Logs a refusal the HUD shows in the user's words: the command and the
+/// code, never the values or the reason it carries (keys, a path, a
+/// microphone's name), which may hold what the user wrote.
 fn log_refusal(command: &str, error: &CommandError) {
-    // `tracing` records an `Option` field only when it is `Some`.
-    tracing::info!(
-        command,
-        code = error.code(),
-        reason = core_reason(error),
-        "the core refused a command"
-    );
-}
-
-/// The reason the core wrote for a refusal, when it wrote one.
-fn core_reason(error: &CommandError) -> Option<&str> {
-    match error {
-        CommandError::InvalidArgument { reason }
-        | CommandError::OnboardingRefused { reason, .. }
-        | CommandError::VoiceUnavailable { reason } => Some(reason),
-        _ => None,
-    }
+    tracing::info!(command, code = error.code(), "the core refused a command");
 }
 
 /// The HUD opens its event feed: the core's state, then the bus's events,
@@ -213,7 +201,8 @@ mod tests {
     use super::*;
     use jarvis_core::EventBus;
     use jarvis_protocol::mock::MockSettingsStore;
-    use jarvis_protocol::{Lang, ShortcutAction, ShortcutState, Shortcuts};
+    use jarvis_protocol::{ShortcutAction, ShortcutState, Shortcuts};
+    use jarvis_storage::logs::{LOG_FILES_KEPT, LogFiles};
     use parking_lot::Mutex;
 
     use crate::shortcuts;
@@ -253,7 +242,7 @@ mod tests {
                 anyhow::bail!("a Wayland session")
             },
             &Shortcuts::default(),
-            Lang::Fr,
+            Arc::new(crate::i18n::catalogues().unwrap()),
             Arc::new(|_| {}),
             Arc::new(MockSettingsStore::new(true)),
             Arc::new(|_, _| {}),
@@ -271,14 +260,6 @@ mod tests {
             other.seen.lock().is_empty(),
             "never given a handled command"
         );
-    }
-
-    #[tokio::test]
-    async fn the_core_comes_before_the_shortcuts() {
-        let core = Stub::new(|_| true);
-        let shortcuts = shortcuts();
-        let outcome = route(&[&core, &shortcuts], Command::ShortcutList).await;
-        assert_eq!(outcome, CommandOutcome::Accepted);
     }
 
     #[tokio::test]
@@ -314,21 +295,25 @@ mod tests {
     }
 
     #[test]
-    fn a_refusal_logs_the_cores_reason_but_never_the_users_values() {
-        let invalid = CommandError::InvalidArgument {
-            reason: "a model switch is already running".into(),
-        };
-        assert_eq!(
-            core_reason(&invalid),
-            Some("a model switch is already running")
+    fn a_refusal_logs_its_command_and_its_code_alone() {
+        let temp = tempfile::tempdir().unwrap();
+        let files = LogFiles::new(temp.path(), LOG_FILES_KEPT).unwrap();
+        // The application's logger: nextest gives each test its process.
+        let guard = jarvis_storage::logs::init(&files).unwrap();
+        log_refusal(
+            "settings.update",
+            &CommandError::InvalidArgument {
+                reason: "no microphone named « Casque d'Alex »".into(),
+            },
         );
-        let keys = CommandError::ShortcutInvalid {
-            keys: "Control+A".into(),
-        };
-        assert_eq!(core_reason(&keys), None);
-        let path = CommandError::NotAGguf {
-            path: "C:/Users/me/model.bin".into(),
-        };
-        assert_eq!(core_reason(&path), None);
+        drop(guard);
+
+        let logged = std::fs::read_to_string(files.current()).unwrap();
+        assert!(
+            logged.contains(r#""command":"settings.update""#),
+            "{logged}"
+        );
+        assert!(logged.contains(r#""code":"invalid_argument""#), "{logged}");
+        assert!(!logged.contains("Casque"), "{logged}");
     }
 }

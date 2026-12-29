@@ -3,6 +3,8 @@
 // about a given plugin: every line comes from `plugin.list`.
 
 import type { CommandError } from "../protocol/CommandError";
+import { localized } from "../localized";
+import type { Lang } from "../protocol/Lang";
 import type { PluginInfo } from "../protocol/PluginInfo";
 import type { PluginMeta } from "../protocol/PluginMeta";
 import type { PluginPermission } from "../protocol/PluginPermission";
@@ -92,50 +94,24 @@ export function pluginRefusal(error: CommandError): string {
   }
 }
 
-/**
- * The plugins reached from `start` by `next`, directly or not, `start`
- * left out, in the list's order: what a plugin needs, or what needs it.
- */
-function reached(
-  start: PluginInfo,
-  plugins: readonly PluginInfo[],
-  next: (info: PluginInfo) => PluginInfo[],
-): PluginInfo[] {
-  const seen = new Set<PluginInfo>([start]);
-  const queue = [start];
-  for (let info = queue.shift(); info !== undefined; info = queue.shift()) {
-    for (const other of next(info)) {
-      if (!seen.has(other)) {
-        seen.add(other);
-        queue.push(other);
-      }
-    }
-  }
-  return plugins.filter((info) => info !== start && seen.has(info));
-}
-
 /** The names of the plugins `info` needs, directly or not, that are off: its switch turns them on too. */
 export function alsoOn(
   info: PluginInfo,
   plugins: readonly PluginInfo[],
   isOnNow: (info: PluginInfo) => boolean,
+  language?: Lang | null,
 ): string[] {
-  const needs = (of: PluginInfo) =>
-    plugins.filter((other) => of.manifest.plugin.requires.includes(other.manifest.plugin.id));
-  return reached(info, plugins, needs)
-    .filter((other) => !isOnNow(other))
-    .map((other) => other.manifest.plugin.name);
-}
-
-/** The names of the plugins on that need `info`, directly or not: turning it off turns them off. */
-export function alsoOff(
-  info: PluginInfo,
-  plugins: readonly PluginInfo[],
-  isOnNow: (info: PluginInfo) => boolean,
-): string[] {
-  const neededBy = (of: PluginInfo) =>
-    plugins.filter((other) => other.manifest.plugin.requires.includes(of.manifest.plugin.id));
-  return reached(info, plugins, neededBy)
-    .filter((other) => isOnNow(other))
-    .map((other) => other.manifest.plugin.name);
+  const seen = new Set<PluginInfo>([info]);
+  const queue = [info];
+  for (let current = queue.shift(); current !== undefined; current = queue.shift()) {
+    for (const other of plugins) {
+      if (current.manifest.plugin.requires.includes(other.manifest.plugin.id) && !seen.has(other)) {
+        seen.add(other);
+        queue.push(other);
+      }
+    }
+  }
+  return plugins
+    .filter((other) => other !== info && seen.has(other) && !isOnNow(other))
+    .map((other) => localized(other.manifest.plugin.name, language));
 }

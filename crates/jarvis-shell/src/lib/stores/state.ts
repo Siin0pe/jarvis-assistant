@@ -7,6 +7,7 @@ import type { ConnectionId } from "../protocol/ConnectionId";
 import type { ConnectionState } from "../protocol/ConnectionState";
 import type { CoreSettings } from "../protocol/CoreSettings";
 import type { Event } from "../protocol/Event";
+import type { Exchange } from "../protocol/Exchange";
 import type { HudView } from "../protocol/HudView";
 import type { LatencyStats } from "../protocol/LatencyStats";
 import type { ListenState } from "../protocol/ListenState";
@@ -31,10 +32,12 @@ import type { ToolPlan } from "../protocol/ToolPlan";
 import type { ToolResult } from "../protocol/ToolResult";
 import type { TurnId } from "../protocol/TurnId";
 import type { TurnStatus } from "../protocol/TurnStatus";
+import type { UpcomingItem } from "../protocol/UpcomingItem";
 import type { UpdateState } from "../protocol/UpdateState";
 import type { UserDecision } from "../protocol/UserDecision";
 import type { UserInput } from "../protocol/UserInput";
 import type { VoiceHealth } from "../protocol/VoiceHealth";
+import type { VoiceMode } from "../protocol/VoiceMode";
 import type { WakeSource } from "../protocol/WakeSource";
 
 /** The fields of one event type, without its tag. */
@@ -100,7 +103,7 @@ export interface TurnView {
    * What it did last: answer text (`turn.delta`), or a step of work
    * (`turn.working`, a plan, a tool's call, progress or result). The voice
    * stays on from a turn's first sound to its last (`speech.state`), tools
-   * included, so this tells a turn that speaks from one that works.
+   * included but for a card's question, so this tells a turn that speaks from one that works.
    */
   activity: "none" | "text" | "work";
   /** `tsMs` of `turn.started`. */
@@ -149,12 +152,23 @@ export interface PopupView {
   closedAtMs: number | null;
 }
 
-/**
- * The popups the HUD keeps. The core opens at most 64 (ADR-0067), so the
+/** The popups the HUD keeps. The core opens at most 64 (ADR-0067), so the
  * HUD holds no more than that: a closed popup stays until its leave has
  * been drawn, and the oldest goes when a new one would pass the bound.
  */
 export const POPUPS_KEPT = 64;
+
+/**
+ * Most recent answered exchanges shown on the right of the full screen
+ * (proposed: LangChain's `ConversationBufferWindowMemory` default `k = 5`).
+ */
+export const RECENT_EXCHANGES_MAX = 5;
+
+/**
+ * Answered exchanges kept in the store: one past `RECENT_EXCHANGES_MAX` so
+ * excluding the finished turn still shown at the bottom leaves 5 exchanges.
+ */
+export const RECENT_EXCHANGES_KEPT = RECENT_EXCHANGES_MAX + 1;
 
 /** A boolean state and when it last changed, for animations. */
 export interface Since<T> {
@@ -174,6 +188,8 @@ export interface HudState {
   reloaded: { missed: number; atMs: number } | null;
   /** Listening state. */
   listen: Since<ListenState> | null;
+  /** The partial text of the request being spoken (`listen.partial`); `null` when none. */
+  partial: string | null;
   /**
    * The last wake (`listen.woke`): the wake word or the shortcut. Sent at
    * every wake, also in a conversation already listening, so the orb and
@@ -191,8 +207,22 @@ export interface HudState {
   levels: { input: number; output: number; atMs: number };
   /** The turn shown. */
   turn: TurnView | null;
+  /**
+   * Answered exchanges of the open conversation, oldest first: loaded from a
+   * snapshot, extended on `turn.ended` (by `turnId`), and replaced whole on
+   * `session.changed`. Kept to `RECENT_EXCHANGES_KEPT` so excluding the turn
+   * shown at the bottom still leaves `RECENT_EXCHANGES_MAX`.
+   */
+  exchanges: Exchange[];
+  /**
+   * `tsMs` of the last turn start, turn end, voice end, or loaded session
+   * exchanges, for the recent exchanges' 1-minute fade timer; `null` before any.
+   */
+  lastActivityAtMs: number | null;
   /** Notices open, oldest first. */
   notices: Notice[];
+  /** What comes next (`upcoming.changed`); `null` when nothing is to come. */
+  upcoming: UpcomingItem | null;
   /** The popups a plugin showed, oldest first, closed ones until their leave ends. */
   popups: PopupView[];
   /** The last telemetry tick. */
@@ -233,6 +263,8 @@ export interface HudState {
   update: UpdateState | null;
   /** `false` when answers are text only. */
   voiceOutput: boolean | null;
+  /** The microphone's mode, whether or not push to talk is held. */
+  voiceMode: VoiceMode | null;
   /** View the core asked to open last. */
   view: Since<HudView> | null;
   /** Global shortcuts. */
@@ -260,12 +292,16 @@ export function initialState(): HudState {
     lostEvents: 0,
     reloaded: null,
     listen: null,
+    partial: null,
     woke: null,
     speaking: { value: false, sinceMs: 0 },
     speechTurn: null,
     levels: { input: 0, output: 0, atMs: 0 },
     turn: null,
+    exchanges: [],
+    lastActivityAtMs: null,
     notices: [],
+    upcoming: null,
     popups: [],
     telemetry: null,
     history: [],
@@ -280,6 +316,7 @@ export function initialState(): HudState {
     version: null,
     update: null,
     voiceOutput: null,
+    voiceMode: null,
     view: null,
     shortcuts: null,
     models: null,

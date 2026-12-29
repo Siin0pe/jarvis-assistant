@@ -8,7 +8,8 @@
 //! strings, checked later by the agent loop (ADR-0007).
 
 use jarvis_protocol::{
-    ChatMessage, ChatRequest, RequestedToolCall, Thinking, ToolContent, ToolSpec, link_line,
+    ChatError, ChatMessage, ChatRequest, RequestedToolCall, Thinking, ToolContent, ToolSpec,
+    link_line,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -41,6 +42,8 @@ pub(super) fn request_body(request: &ChatRequest) -> Value {
 fn message(message: &ChatMessage) -> Value {
     match message {
         ChatMessage::System(text) => json!({ "role": "system", "content": text }),
+        // The assistant's: templates refuse a system message that is not first.
+        ChatMessage::Context(text) => json!({ "role": "assistant", "content": text }),
         ChatMessage::User(parts) => json!({
             "role": "user",
             "content": parts.iter().map(content_part).collect::<Vec<_>>(),
@@ -97,6 +100,9 @@ pub(super) struct Chunk {
     pub(super) choices: Vec<Choice>,
     pub(super) usage: Option<Usage>,
     pub(super) timings: Option<Timings>,
+    /// An error after the answer started: llama-server sends it as a last
+    /// payload, the HTTP status being already 200.
+    pub(super) error: Option<ErrorDetail>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -163,15 +169,37 @@ pub(super) struct ErrorBody {
 
 #[derive(Debug, Deserialize)]
 pub(super) struct ErrorDetail {
+    /// The HTTP status of the error, also given inside a stream.
+    pub(super) code: Option<u16>,
     pub(super) message: String,
     /// llama-server's kind of error, such as `exceed_context_size_error`.
     #[serde(rename = "type", default)]
     pub(super) kind: Option<String>,
 }
 
+impl ErrorDetail {
+    /// The error it says, for an answer of status `status`: a request past
+    /// the context when llama-server says so, the status and its message
+    /// otherwise.
+    pub(super) fn into_chat_error(self, status: u16) -> ChatError {
+        if self.kind.as_deref() == Some(CONTEXT_FULL) || self.message == CONTEXT_FULL_DECODING {
+            ChatError::ContextFull(self.message)
+        } else {
+            ChatError::Status {
+                status,
+                message: self.message,
+            }
+        }
+    }
+}
+
 /// llama-server's kind of error for a request past the context (its
 /// `ERROR_TYPE_EXCEED_CONTEXT_SIZE`, an HTTP 400).
-pub(super) const CONTEXT_FULL: &str = "exceed_context_size_error";
+const CONTEXT_FULL: &str = "exceed_context_size_error";
+
+/// llama-server's message when the context fills while it decodes, sent as a
+/// plain `server_error` (b13551, `tools/server/server-context.cpp`).
+const CONTEXT_FULL_DECODING: &str = "Context size has been exceeded.";
 
 #[cfg(test)]
 mod tests {

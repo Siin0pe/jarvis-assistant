@@ -18,6 +18,7 @@
 //! The recognizer loads first thing on the thread, which raises
 //! it above other programs as it does (ADR-0035).
 
+mod cut;
 mod gate;
 
 use std::sync::Arc;
@@ -28,15 +29,16 @@ use jarvis_protocol::{Lang, RecognitionModel, VoiceEvent, VoiceHealth, VoiceMode
 use tokio::sync::mpsc::UnboundedSender;
 
 use super::config::{ECHO_TAIL, READ_EVERY, capture_settings, detector_settings};
-use super::control::{Command, Gate, Wanted};
+use super::control::{Command, Gate, Key, Wanted};
 use super::events;
 use super::hearing::{Hearing, Read};
 use super::ports::{ListeningParts, LoadRecognizer, VoiceStartError};
 use crate::aec::{CancellerSettings, EchoCanceller, ReferenceReader};
-use crate::capture::{AudioBackend, AudioCapture, CaptureError, GatedMicrophones};
+use crate::capture::{AudioBackend, AudioCapture, CaptureError};
 use crate::clock::{Clock, epoch_ms};
 use crate::levels::{InputMeter, Levels};
 use crate::speech::SpeechDetector;
+use crate::tts::Speaker;
 use crate::vad::Vad;
 
 /// The running listening thread. Dropping it ends the thread at its next
@@ -44,8 +46,6 @@ use crate::vad::Vad;
 pub(super) struct Listening {
     /// The microphones, for `input_devices`.
     audio: Arc<dyn AudioBackend>,
-    /// The microphones whose signal showed a noise gate, for `input_devices`.
-    gated: GatedMicrophones,
 }
 
 impl std::fmt::Debug for Listening {
@@ -58,10 +58,10 @@ impl std::fmt::Debug for Listening {
 pub(super) struct Start {
     /// What the core asked so far.
     pub(super) wanted: Wanted,
-    /// Whether the voice speaks: only then does the thread report the
-    /// microphone in `voice.health`, which would otherwise hide why the
-    /// voice failed.
-    pub(super) speech_ready: bool,
+    /// The voice, which a barge-in stops; `None` when it did not start.
+    /// Only with one does the thread report the microphone in
+    /// `voice.health`, which would otherwise hide why the voice failed.
+    pub(super) speaker: Option<Arc<Speaker>>,
     /// What the loudspeaker plays, for the echo canceller; `None` without
     /// a voice.
     pub(super) reference: Option<ReferenceReader>,
@@ -87,17 +87,16 @@ impl Listening {
     ) -> Result<(Self, Option<VoiceHealth>), VoiceStartError> {
         let Start {
             wanted,
-            speech_ready,
+            speaker,
             reference,
             commands,
             clock,
         } = start;
-        let detector = SpeechDetector::new(parts.vad, &detector_settings())
-            .map_err(|error| VoiceStartError::Thread(error.to_string()))?;
+        let detector = SpeechDetector::new(parts.vad, &detector_settings());
         let gate = Gate {
             mode: wanted.mode,
             listen: wanted.listen,
-            pressed: false,
+            pressed: wanted.key.pressed,
             wake_word: wanted.wake_word,
         };
         let canceller = reference.map(|reference| {
@@ -107,8 +106,6 @@ impl Listening {
             canceller
         });
         let audio = Arc::clone(&parts.audio);
-        let gated = GatedMicrophones::default();
-        let thread_gated = gated.clone();
         let device = wanted.device;
         let meter = levels.input_meter();
         let recognizer = parts.recognizer;
@@ -126,7 +123,6 @@ impl Listening {
                 let mut thread = Thread {
                     audio,
                     device,
-                    gated: thread_gated,
                     capture: None,
                     canceller,
                     detector,
@@ -134,7 +130,7 @@ impl Listening {
                     recognition: None,
                     meter,
                     gate,
-                    speech_ready,
+                    speaker,
                     unheard: None,
                     started: false,
                     lang,
@@ -142,7 +138,7 @@ impl Listening {
                     clock,
                 };
                 // Without a recognizer, requests are typed: the HUD says why.
-                match recognizer.map(|load| hearing(load, lang)) {
+                match recognizer.map(|load| thread.hearing(load)) {
                     Some(Ok(hearing)) => {
                         thread.hearing = Some(hearing);
                         thread.recognition = Some(recognition);
@@ -176,29 +172,18 @@ impl Listening {
             VoiceStartError::Thread("the listening thread ended while it started".to_owned())
         })?;
         let audio = parts.audio;
-        Ok((Self { audio, gated }, health))
+        Ok((Self { audio }, health))
     }
 
-    /// The microphones, and those whose signal showed a noise gate.
-    pub(super) fn audio(&self) -> (Arc<dyn AudioBackend>, GatedMicrophones) {
-        (Arc::clone(&self.audio), self.gated.clone())
+    /// The microphones.
+    pub(super) fn audio(&self) -> Arc<dyn AudioBackend> {
+        Arc::clone(&self.audio)
     }
-}
-
-/// Loads the recognizer, or says why it cannot, for `voice.health`.
-fn hearing(load: LoadRecognizer, lang: Lang) -> Result<Hearing, String> {
-    let failed = |error: &dyn std::fmt::Display| {
-        tracing::warn!(%error, "no speech recognition");
-        format!("speech recognition: {error}")
-    };
-    let engine = load().map_err(|error| failed(&error))?;
-    Hearing::on(engine, lang).map_err(|error| failed(&error))
 }
 
 struct Thread {
     audio: Arc<dyn AudioBackend>,
     device: Option<String>,
-    gated: GatedMicrophones,
     /// `None` while muted or after the microphone was lost.
     capture: Option<AudioCapture>,
     /// `None` without a voice: nothing to remove.
@@ -210,7 +195,8 @@ struct Thread {
     recognition: Option<RecognitionModel>,
     meter: InputMeter,
     gate: Gate,
-    speech_ready: bool,
+    /// The voice, which a barge-in stops; `None` when it did not start.
+    speaker: Option<Arc<Speaker>>,
     /// Why requests are not heard: the recognizer did not load.
     unheard: Option<VoiceHealth>,
     /// The start is over: a command may open the microphone.
@@ -270,9 +256,6 @@ impl Thread {
             };
             raw.clear();
             let read = capture.read(&mut raw);
-            if read.as_ref().is_ok_and(|report| report.gated) {
-                self.gated.add(capture.device());
-            }
             // The echo filter compares its own readings; the levels are
             // measured on the clock a test can step.
             let now = Instant::now();
@@ -322,10 +305,17 @@ impl Thread {
     fn apply(&mut self, command: Command) {
         let was_open = self.gate.open();
         let now = Instant::now();
+        let released = match command {
+            Command::PushToTalk(Key {
+                pressed: false,
+                press,
+            }) => Some(press),
+            _ => None,
+        };
         match command {
             Command::Mode(mode) => self.gate.mode = mode,
             Command::Listen(listen) => self.gate.listen = listen,
-            Command::PushToTalk(pressed) => self.gate.pressed = pressed,
+            Command::PushToTalk(key) => self.gate.pressed = key.pressed,
             Command::WakeWord(on) => self.gate.wake_word = on,
             Command::Device(device) => {
                 if device != self.device {
@@ -391,6 +381,10 @@ impl Thread {
             self.open();
         }
         self.gate_moved(was_open, now);
+        if let Some(press) = released {
+            // After the transcript of what the key ended.
+            self.send(VoiceEvent::Released { press });
+        }
     }
 
     /// Opens the microphone again: after a mute, a change of microphone, or
@@ -420,11 +414,22 @@ impl Thread {
     /// the settings: Jarvis hears requests and his name with it from then
     /// on. It replaces another model's, and the utterance under way, heard
     /// by that one, is dropped with it. A model that fails to load leaves
-    /// the recognizer in place, if there is one. The thread reads no
-    /// microphone while the model loads: the capture ring holds 4 s, and
-    /// the audio past them is dropped and counted.
+    /// the recognizer in place, if there is one.
+    ///
+    /// Mid-session, this runs on the listening thread (17.5 s measured for
+    /// Nemotron on the reference machine), which reads neither commands
+    /// nor the microphone meanwhile: muting (the microphone stays open,
+    /// unread), push-to-talk, spoken « stop » and barge-in all wait, while
+    /// the Stop button (`VoiceLink::stop`, `VoiceLink::stop_turn`) calls
+    /// `Speaker` directly and acts straight away. Only the first 4 s of
+    /// audio stay in the capture ring (later audio is dropped and
+    /// counted); once loading returns, that same loop iteration reads and
+    /// processes them before any queued command, a mute included, judged
+    /// with the push-to-talk key and mode from before the load. (At start,
+    /// `Listening::start` drains commands before opening the microphone,
+    /// so a mute prevents it from opening.)
     fn load_recognizer(&mut self, load: LoadRecognizer, model: RecognitionModel) {
-        match hearing(load, self.lang) {
+        match self.hearing(load) {
             Ok(hearing) => {
                 if self.hearing.is_some() {
                     self.end_audio();
@@ -454,7 +459,7 @@ impl Thread {
     }
 
     fn report(&self, health: VoiceHealth) {
-        if self.speech_ready {
+        if self.speaker.is_some() {
             self.send(VoiceEvent::Health { health });
         }
     }
@@ -463,8 +468,12 @@ impl Thread {
     /// utterance under way is dropped with the audio.
     fn end_audio(&mut self) {
         self.restart_canceller();
+        let mut out = Vec::new();
         if let Some(hearing) = self.hearing.as_mut() {
-            hearing.drop_utterance();
+            hearing.drop_utterance(&mut out);
+        }
+        for event in out {
+            events::send(&self.events, event);
         }
         if self.detector.reset().is_some() {
             tracing::debug!("utterance dropped: the microphone stopped");

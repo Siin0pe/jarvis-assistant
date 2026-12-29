@@ -118,6 +118,22 @@ fn recognizes_each_family_as_a_transcript_writes_it() {
 }
 
 #[test]
+fn a_command_and_the_name_are_recognized_as_they_are_misheard() {
+    for (text, command) in [
+        ("Pose.", Pause),
+        ("Jarvis, pose !", Pause),
+        ("Jarvise, pose.", Pause),
+        ("Pose, Jarvisse.", Pause),
+        ("Jarvisse, stop !", Interrupt),
+        ("Stop, Jarvise.", Interrupt),
+        ("J’arvis, stop.", Interrupt),
+        ("Merci Jarvi.", CloseFollowUp),
+    ] {
+        assert_eq!(DirectCommand::recognize(text), Some(command), "{text}");
+    }
+}
+
+#[test]
 fn a_phrase_close_to_a_command_goes_to_the_model() {
     for text in [
         "",
@@ -145,6 +161,9 @@ fn a_phrase_close_to_a_command_goes_to_the_model() {
         "Mets la musique en pause.",
         "Mets-toi en pause dans dix minutes.",
         "Pause the music.",
+        "Jarvis, pose une question.",
+        "Pose le téléphone.",
+        "Jarvisse",
         "Arrête d'écouter la radio.",
         "Arrête de m'écouter quand je chante.",
         "Stop listening to me when I sing.",
@@ -204,6 +223,7 @@ fn stop_said_several_times_or_with_its_other_phrases_is_one_interrupt() {
         "Stop, stop, stop !",
         "Stop. Stop.",
         "Jarvis, stop, Jarvis, stop.",
+        "Jarvisse, stop, Jarvise, stop.",
         "Stop, arrête.",
         "Arrête, arrête !",
         "Tais-toi, tais-toi.",
@@ -246,10 +266,13 @@ fn interrupt_phrase() -> impl Strategy<Value = String> {
 fn phrase_of(
     wanted: impl Fn(DirectCommand) -> bool,
 ) -> impl Strategy<Value = (String, DirectCommand)> {
-    let phrases: Vec<_> = PHRASES
+    let stops = STOP_PHRASES.iter().map(|(phrase, _)| (*phrase, Interrupt));
+    let others = PHRASES
         .iter()
-        .filter(|(command, _)| wanted(*command))
-        .flat_map(|(command, phrases)| phrases.iter().map(|phrase| (*phrase, *command)))
+        .flat_map(|(command, phrases)| phrases.iter().map(|phrase| (*phrase, *command)));
+    let phrases: Vec<_> = stops
+        .chain(others)
+        .filter(|(_, command)| wanted(*command))
         .collect();
     (
         select(phrases),
@@ -285,7 +308,7 @@ fn marks() -> impl Strategy<Value = String> {
 fn name() -> impl Strategy<Value = String> {
     prop_oneof![
         Just(String::new()),
-        select(vec!["Jarvis", "jarvis", "JARVIS"]).prop_map(str::to_owned),
+        select(vec!["Jarvis", "jarvis", "JARVIS", "Jarvise", "Jarvisse",]).prop_map(str::to_owned),
     ]
 }
 
@@ -295,7 +318,7 @@ fn other_word() -> impl Strategy<Value = String> {
         let word = words(word).concat();
         let said_with = (YES_COMPANIONS.iter().chain(&*NO_COMPANIONS))
             .chain(step_verb::PHRASES.iter().flat_map(|verb| &verb.beside));
-        word != NAME
+        !is_spoken_name(&word)
             && !HESITATIONS.contains(&word.as_str())
             && !(SPLIT_PHRASES.iter().map(|(phrase, _)| phrase))
                 .chain(said_with)
@@ -368,6 +391,17 @@ fn a_pause_asked_with_a_few_more_words_is_a_pause() {
         assert_eq!(
             DirectCommand::recognize(text),
             Some(DirectCommand::Pause),
+            "{text}"
+        );
+    }
+}
+
+#[test]
+fn a_step_said_back_may_mix_the_two_languages() {
+    for text in ["delete ça", "supprime it", "delete le"] {
+        assert_eq!(
+            DirectCommand::over_a_card(text),
+            Some(DirectCommand::ConfirmStep(StepVerb::Delete)),
             "{text}"
         );
     }

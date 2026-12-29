@@ -1,7 +1,6 @@
-// Every text the HUD shows, in French as the mockups; another language
-// swaps these modules (HUD rules, § 2). The words are split by
-// domain under `texts/`, and the first-launch journey and the
-// privacy page have their own modules there.
+// Every text the HUD shows, read from the Fluent catalogues in the language
+// of the settings (ADR-0175, HUD rules, § 2): each member is a getter, so
+// read it where it is shown. The words are split by domain under `texts/`.
 
 import { chrome } from "./texts/chrome";
 import { conversation } from "./texts/conversation";
@@ -9,10 +8,8 @@ import { firstLaunch } from "./texts/first-launch";
 import { history } from "./texts/history";
 import { settings } from "./texts/settings";
 
+export { locale } from "./language.svelte";
 export type { ActionOutcome, BadgeState, TurnEnd } from "./texts/vocabulary";
-
-/** The locale dates and times are written in (`Intl`). */
-export const LOCALE = "fr-FR";
 
 export const texts = {
   ...chrome,
@@ -22,5 +19,4 @@ export const texts = {
   ...settings,
 } as const;
 
-export { journeyTexts, refusalTexts } from "./texts/bridge";
-export { coreTexts, panelTexts } from "./texts/core";
+export { closedTexts, coreTexts, panelTexts } from "./texts/core";

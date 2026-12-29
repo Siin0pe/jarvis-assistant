@@ -9,6 +9,7 @@ use super::error::CommandError;
 use super::status::CoreStatus;
 use crate::autostart::Autostart;
 use crate::connection::{CatalogueEntry, ConnectionInfo, ConnectionMetadata, ConnectionSearch};
+use crate::display::ScreenInfo;
 use crate::history::{HistoryCursor, SessionSummary};
 use crate::ids::{ModelProfileId, TurnId};
 use crate::memory::{MemoryCursor, MemoryItem};
@@ -56,6 +57,17 @@ pub enum CommandOutcome {
         profiles: Vec<ModelProfile>,
         /// The active one.
         active: ModelProfileId,
+    },
+    /// Answer to `profile.add`: the profiles with the brought model added or
+    /// replaced, and whether the file exceeds what the card holds.
+    ProfileAdded {
+        /// The profiles.
+        profiles: Vec<ModelProfile>,
+        /// The active one.
+        active: ModelProfileId,
+        /// The file is larger than the card holds (its video memory less what
+        /// the model server leaves free): it may still run, slower.
+        exceeds_card: bool,
     },
     /// Answer to `plugin.list`.
     Plugins {
@@ -129,6 +141,14 @@ pub enum CommandOutcome {
     Autostart {
         /// Jarvis's start with the computer.
         autostart: Autostart,
+    },
+    /// Answer to `display.screens`.
+    Screens {
+        /// The screens, from left to right.
+        screens: Vec<ScreenInfo>,
+        /// Whether Jarvis can choose the screen of his windows: `false` in
+        /// a Wayland session, where the system places them.
+        placeable: bool,
     },
     /// Answer to the `onboarding.*` commands: the journey once changed.
     Onboarding {

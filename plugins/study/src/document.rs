@@ -8,8 +8,10 @@
 mod format;
 mod language;
 
+use jarvis_protocol::Lang;
+
 pub(crate) use self::format::Format;
-pub(crate) use self::language::Language;
+pub(crate) use self::language::{DEFAULT_LANGUAGE, Labels, say};
 
 /// A document ready to render.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -22,7 +24,7 @@ pub(crate) struct Document {
     /// The course it comes from, shown under the title.
     pub(crate) course: Option<String>,
     /// The language of the document, for the HTML `lang` attribute.
-    pub(crate) language: Language,
+    pub(crate) language: Lang,
     /// The parts, in reading order.
     pub(crate) parts: Vec<Part>,
 }
@@ -57,7 +59,7 @@ pub(crate) struct Definition {
     pub(crate) meaning: String,
 }
 
-/// A code example, coloured by its language.
+/// A code example.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct CodeExample {
     /// The language's name, as the model gave it: `c`, `python`, `sql`.
@@ -122,7 +124,7 @@ pub(crate) fn plain(text: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{inline, plain};
 
     #[test]
     fn text_between_backticks_is_code() {

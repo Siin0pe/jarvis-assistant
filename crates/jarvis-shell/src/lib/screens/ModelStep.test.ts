@@ -14,6 +14,9 @@ import { texts } from "../texts";
 import { find, render } from "../ui/test/mount";
 import ModelStep from "./steps/ModelStep.svelte";
 
+/** Each profile's video memory per token of context, as the catalogue gives it. */
+const PER_TOKEN: Record<string, number> = { "4gb": 17_408, "8gb": 17_408, "12gb": 17_408, "16gb": 34_816, "32gb": 10_880 };
+
 function model(
   profile: string,
   name: string,
@@ -27,6 +30,7 @@ function model(
     name,
     downloadBytes,
     vramMib,
+    contextBytesPerToken: PER_TOKEN[profile] ?? 0,
     cardGib,
     strength: "balanced",
     fits,
@@ -51,6 +55,7 @@ function journey(over: Partial<OnboardingState> = {}): OnboardingState {
     machine: {
       card: {
         name: "NVIDIA GeForce RTX 5080",
+        backend: "cuda",
         vramTotalMib: 16_303,
         vramFreeMib: 14_100,
         driverVersion: "580.65.06",
@@ -61,7 +66,6 @@ function journey(over: Partial<OnboardingState> = {}): OnboardingState {
       driverTooOld: false,
       proposedProfile: "16gb",
       belowSmallestTier: false,
-      broughtModelMaxMib: 15_279,
       recommendedRecognition: "medium",
     },
     models: MODELS,
@@ -233,9 +237,10 @@ describe("the model step", () => {
 
   it("adds the GGUF file the user brings and selects it, keeping the file where it is", async () => {
     const add: CommandOutcome = {
-      status: "profiles",
+      status: "profile_added",
       profiles: [...MODELS.map((one) => catalogueProfile(one.profile)), CUSTOM],
       active: "8gb",
+      exceedsCard: false,
     };
     const { send, sent } = core(add);
     const onchoose = vi.fn();
@@ -255,6 +260,7 @@ describe("the model step", () => {
     expect(onchoose).toHaveBeenCalledWith("custom");
     expect(root.textContent).toContain("mine.gguf");
     expect(radios(root)["custom"]).toBeDefined();
+    expect(root.querySelector(".warning")).toBeNull();
   });
 
   it("says a file that is not a GGUF by its name", async () => {
@@ -282,29 +288,124 @@ describe("the model step", () => {
     );
   });
 
-  it("says a file too large for the card with both sizes", async () => {
-    const add: CommandOutcome = {
-      status: "rejected",
-      error: { code: "model_too_large", path: "/home/me/Modeles/gros.gguf", sizeMib: 20_480, maxMib: 15_279 },
+  it("warns without blocking when the brought model exceeds the card's memory, and clears on another choice", async () => {
+    let exceeds = true;
+    const send: Send = async (command) => {
+      if (command.type === "profile.list") {
+        return {
+          status: "profiles",
+          profiles: MODELS.map((one) => catalogueProfile(one.profile)),
+          active: "8gb",
+        };
+      }
+      if (command.type === "profile.add") {
+        return {
+          status: "profile_added",
+          profiles: [...MODELS.map((one) => catalogueProfile(one.profile)), CUSTOM],
+          active: "8gb",
+          exceedsCard: exceeds,
+        };
+      }
+      return { status: "accepted" };
     };
-    const { send } = core(add);
+    const onchoose = vi.fn();
     const root = render(ModelStep, {
       journey: journey(),
       choice: null,
-      onchoose: () => {},
+      onchoose,
       send,
       pick: async () => "/home/me/Modeles/gros.gguf",
     });
     await settled();
 
-    [...root.querySelectorAll("button")]
-      .find((one) => one.textContent?.trim() === texts.journey.modelStep.bring)
-      ?.click();
+    const bringButton = [...root.querySelectorAll("button")].find(
+      (one) => one.textContent?.trim() === texts.journey.modelStep.bring,
+    );
+    bringButton?.click();
     await settled();
 
-    expect(find(root, '[role="alert"]').textContent).toBe(
-      "gros.gguf fait 20 Go : ta carte en prend 14,9 Go au plus.",
+    expect(onchoose).toHaveBeenCalledWith("custom");
+    expect(radios(root)["custom"]?.disabled).toBe(false);
+    expect(find(root, '[role="status"] > .warning').textContent).toBe(
+      "Ce modèle dépasse la mémoire de ta carte : il sera lent.",
     );
+    expect(root.querySelector('[role="alert"]')).toBeNull();
+
+    // Choosing another model clears the warning.
+    radios(root)["8gb"]?.click();
+    flushSync();
+    expect(root.querySelector(".warning")).toBeNull();
+
+    // Bringing a smaller model afterwards keeps no stale warning.
+    bringButton?.click();
+    await settled();
+    expect(root.querySelector(".warning")).not.toBeNull();
+    exceeds = false;
+    bringButton?.click();
+    await settled();
+    expect(root.querySelector(".warning")).toBeNull();
+  });
+
+  it("marks the model radios pending with aria-disabled, cancels a click, and sends no second bring", async () => {
+    let answer: (outcome: CommandOutcome) => void = () => {};
+    const sent: Command[] = [];
+    const send: Send = (command) => {
+      sent.push(command);
+      if (command.type === "profile.list") {
+        return Promise.resolve({
+          status: "profiles",
+          profiles: MODELS.map((one) => catalogueProfile(one.profile)),
+          active: "8gb",
+        });
+      }
+      if (command.type === "profile.add") return new Promise<CommandOutcome>((done) => (answer = done));
+      return Promise.resolve({ status: "accepted" });
+    };
+    const onchoose = vi.fn();
+    const broughtPath = CUSTOM.origin.kind === "brought" ? CUSTOM.origin.modelPath : "";
+    const pick = vi.fn(async () => broughtPath);
+    const root = render(ModelStep, { journey: journey(), choice: null, onchoose, send, pick });
+    await settled();
+
+    const bring = [...root.querySelectorAll("button")].find(
+      (one) => one.textContent?.trim() === texts.journey.modelStep.bring,
+    );
+    if (bring === undefined) throw new Error("no bring button");
+    bring.click();
+    await settled();
+
+    const pending = radios(root);
+    for (const value of ["16gb", "8gb"]) {
+      expect(pending[value]?.getAttribute("aria-disabled")).toBe("true");
+      expect(pending[value]?.hasAttribute("disabled")).toBe(false);
+    }
+    expect(pending["32gb"]?.disabled).toBe(true);
+
+    // happy-dom does not give the check back to the other radio of the group
+    // when the click is cancelled, as a browser does: only this one is asserted.
+    pending["8gb"]?.click();
+    flushSync();
+    expect(radios(root)["8gb"]?.checked).toBe(false);
+    // The recommended radio, apart from the folded rows, cancels its click too.
+    const click = new MouseEvent("click", { bubbles: true, cancelable: true });
+    pending["16gb"]?.dispatchEvent(click);
+    expect(click.defaultPrevented).toBe(true);
+    expect(onchoose).not.toHaveBeenCalled();
+
+    bring.click();
+    flushSync();
+    expect(pick).toHaveBeenCalledTimes(1);
+    expect(sent.filter((command) => command.type === "profile.add")).toHaveLength(1);
+
+    answer({
+      status: "profile_added",
+      profiles: [...MODELS.map((one) => catalogueProfile(one.profile)), CUSTOM],
+      active: "8gb",
+      exceedsCard: false,
+    });
+    await settled();
+    expect(radios(root)["16gb"]?.hasAttribute("aria-disabled")).toBe(false);
+    expect(onchoose).toHaveBeenCalledWith("custom");
   });
 
   it("shows under the button what file it takes, tied to the button", async () => {
@@ -314,7 +415,7 @@ describe("the model step", () => {
 
     const hint = find(root, "#journey-model-hint");
     expect(hint.textContent).toBe(
-      "Un modèle de conversation, en un seul fichier .gguf de 14,9 Go au plus.",
+      "Un modèle de conversation, en un seul fichier .gguf.",
     );
     const bring = find(root, "[data-model-bring]");
     expect(bring.getAttribute("aria-describedby")).toBe("journey-model-hint");

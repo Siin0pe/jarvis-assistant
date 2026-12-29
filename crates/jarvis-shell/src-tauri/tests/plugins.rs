@@ -119,9 +119,7 @@ async fn a_plugin_enabled_from_the_hud_runs_the_models_call_and_stays_enabled() 
     assert_eq!(handle(&jarvis, enable).await, CommandOutcome::Accepted);
     until(&mut events, running).await;
 
-    let submit = Command::TurnSubmit {
-        text: "Perroquet".to_owned(),
-    };
+    let submit = Command::typed("Perroquet".to_owned());
     let outcome = handle(&jarvis, submit).await;
     assert!(
         matches!(outcome, CommandOutcome::TurnStarted { .. }),

@@ -8,8 +8,10 @@
   import { type Snippet, untrack } from "svelte";
   import { send as coreSend, type Send } from "../bridge/send";
   import { systemClock, type Clock } from "../clock";
+  import { leaveFilledField } from "../nav/focus";
   import { Navigator } from "../nav/navigator.svelte";
   import { FULLSCREEN, type Screen } from "../nav/screen";
+  import NoticeStack from "../notices/NoticeStack.svelte";
   import Popups from "../popups/Popups.svelte";
   import { initialState, type HudState } from "../stores/hud";
   import type { HudStore } from "../stores/hud.svelte";
@@ -17,8 +19,9 @@
   import History from "../screens/History.svelte";
   import Journey from "../screens/Journey.svelte";
   import Settings from "../screens/Settings.svelte";
+  import Waiting from "../screens/Waiting.svelte";
   import AutostartQuestion from "../settings/AutostartQuestion.svelte";
-  import { ThemeChoice } from "../settings/theme.svelte";
+  import { drawTheme, ThemeChoice } from "../settings/theme.svelte";
   import { texts } from "../texts";
   import type { WindowSwitch } from "./switch";
 
@@ -62,10 +65,7 @@
 
   $effect(() => theme.follow(state.theme));
 
-  // The tokens' `[data-theme]` sets, on the whole document.
-  $effect(() => {
-    document.documentElement.dataset.theme = theme.appearance;
-  });
+  drawTheme(() => theme.current);
 
   // Runs again on a new `ui.show` only: `follow` reads the screen too.
   $effect(() => {
@@ -85,7 +85,12 @@
   });
 
   function onkeydown(event: KeyboardEvent): void {
-    if (event.defaultPrevented || event.repeat) return;
+    // A key of an input method's composition is the field's, not the window's.
+    if (event.defaultPrevented || event.repeat || event.isComposing) return;
+    if (nav.screen.name === "settings" && leaveFilledField(event)) {
+      event.preventDefault();
+      return;
+    }
     void nav.key(event.key);
   }
 </script>
@@ -101,25 +106,39 @@
 {:else if nav.screen.name === "history"}
   <History {nav} {send} {clock} />
 {:else if state.onboarding !== null}
-  <Journey
-    journey={state.onboarding}
-    install={state.models}
-    profile={state.profile}
-    level={state.levels.input}
-    woke={state.woke}
-    settings={state.settings}
-    shortcuts={state.shortcuts}
-    {send}
-    reducedMotion={state.settings?.reducedMotion ?? false}
-  />
+  <!-- The notices take a band of their own above the journey: they never
+       cover a step's buttons. -->
+  <div class="journey-window">
+    <div class="journey-notices" class:shown={state.notices.length > 0}>
+      <NoticeStack notices={state.notices} {send} actions />
+    </div>
+    <div class="journey-frame">
+      <Journey
+        journey={state.onboarding}
+        install={state.models}
+        profile={state.profile}
+        level={state.levels.input}
+        woke={state.woke}
+        settings={state.settings}
+        shortcuts={state.shortcuts}
+        {send}
+        reducedMotion={state.settings?.reducedMotion ?? false}
+      />
+    </div>
+  </div>
 {:else}
   <Fullscreen {nav} {store} {send} {children} appearance={theme.appearance} />
+{/if}
+
+{#if store !== null && (nav.screen.name === "settings" || nav.screen.name === "history")}
+  <Waiting {store} {nav} {send} />
 {/if}
 
 <!-- A plugin's popup sits over whatever screen is shown. -->
 <Popups
   popups={state.popups}
-  {clock}
+  clock={store?.clock ?? clock}
+  calendar={clock}
   {send}
   reducedMotion={state.settings?.reducedMotion ?? false}
 />
@@ -135,13 +154,41 @@
     outline: none;
   }
 
+  /* Notices during the first-launch journey (e.g. a brought model failing to
+     start): in the flow, so the journey gets the height left under them. Past
+     two fifths of the window they scroll. */
+  .journey-window {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    background: var(--color-bg);
+  }
+
+  .journey-notices {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    align-items: flex-end;
+    max-height: 40%;
+    overflow-y: auto;
+  }
+
+  .journey-notices.shown {
+    padding: var(--space-12) var(--space-24);
+  }
+
+  .journey-frame {
+    flex: 1;
+    min-height: 0;
+  }
+
   .failure {
     position: fixed;
     left: 50%;
-    bottom: var(--space-72);
+    bottom: var(--space-64);
     transform: translateX(-50%);
     margin: 0;
-    padding: var(--space-8) var(--space-14);
+    padding: var(--space-8) var(--space-12);
     font-size: var(--text-small);
     color: var(--color-danger);
     background: var(--color-surface);

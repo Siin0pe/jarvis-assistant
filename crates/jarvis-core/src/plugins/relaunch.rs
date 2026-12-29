@@ -7,7 +7,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use async_trait::async_trait;
-use jarvis_protocol::{PluginId, PluginInfo, PluginState};
+use jarvis_protocol::{Lang, PluginId, PluginInfo, PluginState};
 use parking_lot::Mutex;
 use tokio::sync::Notify;
 
@@ -48,11 +48,14 @@ impl PluginHost {
         plugins
             .iter()
             .find(|(_, entry)| is_named(&entry.plugin.manifest, said))
-            .map(|(id, entry)| (id.clone(), entry.plugin.manifest.plugin.name.clone()))
+            .map(|(id, entry)| {
+                let name = entry.plugin.manifest.plugin.name.get(Lang::En);
+                (id.clone(), name.to_owned())
+            })
             .ok_or_else(|| {
                 let names: Vec<&str> = plugins
                     .values()
-                    .map(|entry| entry.plugin.manifest.plugin.name.as_str())
+                    .map(|entry| entry.plugin.manifest.plugin.name.get(Lang::En))
                     .collect();
                 format!("no such plugin; the plugins are: {}", names.join(", "))
             })
@@ -155,13 +158,13 @@ fn check_ready(plugins: &BTreeMap<PluginId, Entry>, id: &PluginId, required: &[P
             PluginState::Running => {}
             PluginState::Starting | PluginState::Restarting { .. } => waiting = true,
             PluginState::Failed { reason } => {
-                let dep_name = &dep_entry.plugin.manifest.plugin.name;
+                let dep_name = dep_entry.plugin.manifest.plugin.name.get(Lang::En);
                 return Ready::Failed(format!(
                     "required plugin {dep_name} could not start: {reason}"
                 ));
             }
             PluginState::Disabled => {
-                let dep_name = &dep_entry.plugin.manifest.plugin.name;
+                let dep_name = dep_entry.plugin.manifest.plugin.name.get(Lang::En);
                 return Ready::Failed(format!(
                     "required plugin {dep_name} was turned off before starting"
                 ));

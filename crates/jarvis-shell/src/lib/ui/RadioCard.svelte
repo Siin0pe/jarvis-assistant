@@ -13,22 +13,39 @@
     title: string;
     description?: string;
     disabled?: boolean;
+    /** A command is on its way: the card reads as disabled but keeps the focus. */
+    pending?: boolean;
     aside?: Snippet;
     onchange?: HTMLInputAttributes["onchange"];
   }
 
-  let { name, value, group = $bindable(), title, description, disabled = false, aside, onchange }: Props = $props();
+  let {
+    name,
+    value,
+    group = $bindable(),
+    title,
+    description,
+    disabled = false,
+    pending = false,
+    aside,
+    onchange,
+  }: Props = $props();
   const descriptionId = $props.id();
 </script>
 
-<label class="card" class:disabled>
+<label class="card" class:disabled={disabled || pending}>
   <input
     type="radio"
     {name}
     {value}
     {disabled}
+    aria-disabled={pending || undefined}
     bind:group
     aria-describedby={description ? descriptionId : undefined}
+    onclick={(event) => {
+      // A click or an arrow key would still check it: the choice stays on what was sent.
+      if (pending) event.preventDefault();
+    }}
     {onchange}
   />
   <span>
@@ -42,9 +59,9 @@
   .card {
     display: grid;
     grid-template-columns: 22px minmax(0, 1fr) auto;
-    gap: var(--space-14);
+    gap: var(--space-12);
     align-items: start;
-    padding: var(--space-16) var(--space-18);
+    padding: var(--space-16);
     border: var(--stroke-hairline) solid var(--color-line-faint);
     border-radius: var(--radius);
     background: var(--color-surface-raised);
@@ -83,9 +100,13 @@
     outline: none;
   }
 
+  input[aria-disabled="true"] {
+    opacity: var(--opacity-disabled);
+  }
+
   .title {
     display: block;
-    font-size: var(--text-lead);
+    font-size: var(--text-body);
     font-weight: var(--weight-semibold);
   }
 

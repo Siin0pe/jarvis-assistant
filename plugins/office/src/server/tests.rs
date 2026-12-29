@@ -6,7 +6,7 @@ use serde_json::json;
 
 use jarvis_plugins::test_support::{complete, request, text_of};
 
-use super::*;
+use super::{CANCELLED, CancellationToken, OfficeServer};
 use fakes::{Failure, FakeExcel, FakePowerPoint, FakeWord};
 
 /// A server over the three fakes, with one document each.
@@ -90,7 +90,7 @@ async fn docx_edit_dispatches_the_plan() {
     assert_eq!(text_of(&result), "changed");
     assert_eq!(
         *edited.lock(),
-        vec!["the window \"Rapport.docx\":1".to_owned()]
+        vec!["the window \"Rapport.docx\"".to_owned()]
     );
 }
 

@@ -7,7 +7,7 @@ use parking_lot::Mutex;
 use tokio_util::sync::CancellationToken;
 
 use crate::document::{Kind, OpenDocument, Selector};
-use crate::edit::EditPlan;
+use crate::edit::Edit;
 use crate::error::OfficeError;
 use crate::excel::{Cell, CellWrite, Excel, Sheet};
 use crate::powerpoint::{PowerPoint, PresentationEdit, Shape, Slide};
@@ -120,16 +120,14 @@ impl Word for FakeWord {
     fn edit(
         &self,
         selector: &Selector,
-        plan: &EditPlan,
+        _edit: &Edit,
         _cancel: &CancellationToken,
-    ) -> Result<Vec<String>, OfficeError> {
+    ) -> Result<String, OfficeError> {
         if let Some(failure) = self.failure {
             return Err(failure.error());
         }
-        self.edited
-            .lock()
-            .push(format!("{}:{}", selector.describe(), plan.edits.len()));
-        Ok(vec!["changed".to_owned()])
+        self.edited.lock().push(selector.describe());
+        Ok("changed".to_owned())
     }
 }
 

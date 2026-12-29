@@ -48,11 +48,10 @@ use tokio::sync::{mpsc, watch};
 use tokio_util::sync::CancellationToken;
 
 use crate::aec::ReferenceReader;
-use crate::capture::GatedMicrophones;
 use crate::levels::Levels;
 use crate::reading::spoken;
 use crate::tts::{Speaker, VoiceSwitch};
-use control::{Command, CommandSender};
+use control::{Command, CommandSender, Key};
 use listening::Listening;
 pub use offline::{Listen, OfflineListening};
 pub use ports::{ListeningParts, LoadRecognizer, SpeechParts, VoiceParts, VoiceStartError};
@@ -95,6 +94,7 @@ struct State {
     commands: Option<CommandSender>,
     mode: VoiceMode,
     listen: ListenState,
+    key: Key,
     /// The microphone, the voices and the echo canceller last asked for:
     /// by the start, or by a `configure`, which may come while the parts
     /// open.
@@ -138,6 +138,7 @@ impl VoiceServiceClient {
                 commands: None,
                 mode: VoiceMode::Listen,
                 listen: ListenState::Idle,
+                key: Key::default(),
                 device: None,
                 voices: BTreeMap::new(),
                 echo_cancellation: true,
@@ -317,13 +318,15 @@ impl VoiceServiceClient {
         // keeps the sentence as written.
         let text = spoken(text, lang);
         // Never waits: the speaker's queue takes the sentence at once.
-        let queued = match still_relevant {
-            Some(token) => speaker.speak_while(text.clone(), turn_id.clone(), lang, token),
-            None => speaker.speak(text.clone(), turn_id.clone(), lang),
-        };
-        queued.map_err(|error| VoiceError::Synthesis(error.to_string()))?;
+        let queued = speaker
+            .enqueue(text.clone(), turn_id.clone(), lang, still_relevant)
+            .map_err(|error| VoiceError::Synthesis(error.to_string()))?;
+        if !queued {
+            return Ok(());
+        }
         // Its echo may come back: the listening thread's filter knows the
-        // words it hears.
+        // words it hears. A sentence of a silenced turn is never heard, and
+        // the user's words like it are no echo.
         self.to_listening(Command::Said {
             turn_id,
             text,
@@ -369,6 +372,26 @@ impl VoiceLink for VoiceServiceClient {
         }
     }
 
+    async fn stop_turn(&self, turn_id: TurnId) {
+        if let Ok(speaker) = self.speaker() {
+            speaker.stop_turn(turn_id.clone());
+        }
+        // What the next turn says is another speech, however long this one's
+        // task takes to end.
+        self.to_listening(Command::TurnEnded(turn_id));
+    }
+
+    async fn release_turn(&self, turn_id: TurnId) {
+        if let Ok(speaker) = self.speaker()
+            && let Err(error) = speaker.release_turn(turn_id.clone())
+        {
+            tracing::warn!(%error, "cannot release the stopped turn");
+        }
+        // A sentence the task handed over as the stop came may be told to the
+        // listening thread after it: only now does no more of it come.
+        self.to_listening(Command::TurnEnded(turn_id));
+    }
+
     async fn set_mode(&self, mode: VoiceMode) -> Result<(), VoiceError> {
         {
             let mut state = self.state.lock();
@@ -385,8 +408,9 @@ impl VoiceLink for VoiceServiceClient {
         state.send(Command::Listen(listen));
     }
 
-    async fn push_to_talk(&self, pressed: bool) {
-        self.to_listening(Command::PushToTalk(pressed));
+    async fn push_to_talk(&self, pressed: bool, press: u32) {
+        let key = Key { pressed, press };
+        self.state.lock().push_to_talk(key, &self.events);
     }
 
     /// Applies the voices, the microphone, the echo canceller and the
@@ -442,23 +466,13 @@ impl VoiceLink for VoiceServiceClient {
     /// parts reach without a listening model.
     async fn input_devices(&self) -> Vec<AudioDevice> {
         let listening = self.state.lock().listening.as_ref().map(Listening::audio);
-        // Before the listening thread opens no microphone has shown a gate.
-        let Some((audio, gated)) = listening.or_else(|| {
-            self.parts
-                .microphones()
-                .map(|audio| (audio, GatedMicrophones::default()))
-        }) else {
+        let Some(audio) = listening.or_else(|| self.parts.microphones()) else {
             return Vec::new();
         };
         // Listing asks the audio system: off the async threads.
         let listed = tokio::task::spawn_blocking(move || audio.input_devices()).await;
         match listed {
-            Ok(Ok(mut devices)) => {
-                for device in &mut devices {
-                    device.processed |= gated.contains(&device.id);
-                }
-                devices
-            }
+            Ok(Ok(devices)) => devices,
             Ok(Err(error)) => {
                 tracing::warn!(%error, "cannot list the microphones");
                 Vec::new()
@@ -491,5 +505,42 @@ impl VoiceLink for VoiceServiceClient {
 
     fn take_events(&self) -> Option<mpsc::UnboundedReceiver<VoiceEvent>> {
         self.receiver.lock().take()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use jarvis_models::ManifestVoiceModels;
+
+    use super::*;
+    use crate::clock::SystemClock;
+
+    /// The listening thread is told the end of a stopped turn twice: at the
+    /// stop, and once its task sends nothing more.
+    #[tokio::test]
+    async fn the_end_of_a_stopped_turn_is_told_again_once_its_task_ends() {
+        // Nothing is opened: no model is read.
+        let dir = std::path::Path::new("");
+        let models = Arc::new(ManifestVoiceModels::bundled(dir));
+        let voice = VoiceServiceClient::new(Arc::new(SystemVoice::new(dir, models)));
+        let (commands, told) = control::commands(Arc::new(SystemClock::start()));
+        voice.state.lock().commands = Some(commands);
+        let turn = TurnId::new("t1");
+        let said = Command::Said {
+            turn_id: turn.clone(),
+            text: "Bonjour.".to_owned(),
+            lang: Lang::Fr,
+        };
+
+        voice.stop_turn(turn.clone()).await;
+        // Handed over as the stop came, told just after it.
+        voice.to_listening(said.clone());
+        voice.release_turn(turn.clone()).await;
+
+        let ended = Command::TurnEnded(turn);
+        assert_eq!(
+            told.try_iter().collect::<Vec<_>>(),
+            [ended.clone(), said, ended]
+        );
     }
 }

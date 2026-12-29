@@ -223,8 +223,7 @@ impl TransducerSettings {
     pub const fn language_option(&self) -> &'static str {
         match self.lang {
             None => "auto",
-            Some(Lang::Fr) => "fr",
-            Some(Lang::En) => "en",
+            Some(lang) => lang.code(),
         }
     }
 }
