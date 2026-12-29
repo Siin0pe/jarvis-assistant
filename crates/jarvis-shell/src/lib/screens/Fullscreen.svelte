@@ -35,10 +35,12 @@
   import { activityRows } from "../fullscreen/panels/activity";
   import {
     NARROW_PANELS,
+    NOTICES,
     PANEL_MIN_TOP,
     cardPlace,
     chipsFromBottom,
     narrowCore,
+    noticesWidth,
     panelMaxHeight,
     panelTop,
     stageOffset,
@@ -516,7 +518,7 @@
   {/if}
 
   {#if store !== null}
-    <div class="notices">
+    <div class="notices" style:right="{NOTICES.margin}px" style:--notices-width="{noticesWidth(width, actionPlace)}px">
       <NoticeStack
         notices={store.state.notices}
         {send}
@@ -658,7 +660,6 @@
 
   .notices {
     position: absolute;
-    right: var(--space-48);
     top: 120px;
   }
 

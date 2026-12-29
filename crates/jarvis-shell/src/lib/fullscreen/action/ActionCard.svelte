@@ -62,7 +62,7 @@
     {#if card.outcome === null}
       <StatusBadge badge="working" {still} /> <span lang={card.lang}>{card.text}</span>
     {:else}
-      <ReceiptLine text={card.text} lang={card.lang} outcome={card.outcome} />
+      <ReceiptLine text={card.text} lang={card.lang} outcome={card.outcome} cut />
     {/if}
   </p>
   <Button size="compact" onclick={onclose}>{texts.popups.close}</Button>
@@ -96,7 +96,7 @@
   }
 
   /* A long text ends in an ellipsis: the whole request and receipt are in
-     the answer below. */
+     the answer's panel. How the action ended comes first (`cut`). */
   .request,
   .name,
   .result {

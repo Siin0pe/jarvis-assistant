@@ -130,6 +130,9 @@ const CARD_WIDTH = 480;
  */
 const CARD_ROOMY = { width: 360, height: 336 } as const;
 
+/** The notices' own width and their distance from the window's side, in px (`NoticeStack.svelte` holds the width too). */
+export const NOTICES = { width: 340, margin: 48 } as const;
+
 /** Where the action's card sits, in px on screen: over the core, on its centre. */
 export interface CardPlace {
   centreY: number;
@@ -164,4 +167,10 @@ export function cardPlace(width: number, height: number, smallCore: NarrowCore |
     maxHeight,
     compact: wide < CARD_ROOMY.width || maxHeight < CARD_ROOMY.height,
   };
+}
+
+/** The notices' width on a window `width` px wide, in px: narrower than their own where they would cover the action's card. */
+export function noticesWidth(width: number, card: CardPlace | null): number {
+  if (card === null) return NOTICES.width;
+  return Math.min(NOTICES.width, Math.floor(width / 2 - card.width / 2 - GAP - NOTICES.margin));
 }

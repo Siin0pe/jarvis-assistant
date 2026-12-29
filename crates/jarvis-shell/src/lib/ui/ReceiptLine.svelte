@@ -6,13 +6,25 @@
   import type { Lang } from "../protocol/Lang";
   import type { ActionOutcome } from "../texts";
 
-  /** `lang` is the language of `text`, the core's words; how it ended is the HUD's (WCAG 3.1.2). */
-  let { text, lang, outcome }: { text: string; lang: Lang | undefined; outcome: ActionOutcome } = $props();
+  let {
+    text,
+    lang,
+    outcome,
+    cut = false,
+  }: {
+    text: string;
+    /** The language of `text`, the core's words; how it ended is the HUD's (WCAG 3.1.2). */
+    lang: Lang | undefined;
+    outcome: ActionOutcome;
+    /** Whether a long text is cut: how it ended then comes first, so it always shows. */
+    cut?: boolean;
+  } = $props();
 
   const done = $derived(outcome === "done" || outcome === "agreed");
+  const before = $derived(cut ? texts.history.actionFirst[outcome] : "");
 </script>
 
-<span class="receipt" class:done><span class="mark" aria-hidden="true">{done ? "✓" : "✕"}</span> <span {lang}>{text}</span>{texts.history.action[outcome]}</span>
+<span class="receipt" class:done><span class="mark" aria-hidden="true">{done ? "✓" : "✕"}</span> {before === "" ? "" : `${before} `}<span {lang}>{text}</span>{before === "" ? texts.history.action[outcome] : ""}</span>
 
 <style>
   .receipt {

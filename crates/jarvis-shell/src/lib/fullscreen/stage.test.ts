@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { LAYOUT, linkPoints } from "./links";
-import { NARROW_PANELS, PANEL_MIN_TOP, cardPlace, chipsFromBottom, narrowCore, panelMaxHeight, panelTop, stageOffset, stageScale } from "./stage";
+import { NARROW_PANELS, NOTICES, PANEL_MIN_TOP, cardPlace, chipsFromBottom, narrowCore, noticesWidth, panelMaxHeight, panelTop, stageOffset, stageScale } from "./stage";
 
 describe("stageScale", () => {
   it("keeps the mockup's size once the core fits above the chips", () => {
@@ -147,6 +147,21 @@ describe("cardPlace", () => {
     // 431 px wide but 215 px high, then 346 px high, which holds the large one.
     expect(cardPlace(1151, 640, small(1151, 640))).toMatchObject({ compact: true });
     expect(cardPlace(1366, 768, small(1366, 768))).toMatchObject({ compact: false });
+  });
+
+  it("is never under the notices, which keep their own width where there is room", () => {
+    for (const width of [960, 1000, 1100, 1151, 1152, 1200, 1255, 1280, 1920]) {
+      for (const height of [600, 800, 1200]) {
+        const place = cardPlace(width, height, small(width, height));
+        const notices = noticesWidth(width, place);
+        const left = width - NOTICES.margin - notices;
+        expect(left, `${width}×${height}`).toBeGreaterThanOrEqual(width / 2 + place!.width / 2 + 8);
+        expect(notices).toBeGreaterThanOrEqual(260);
+      }
+    }
+    expect(noticesWidth(960, cardPlace(960, 600, small(960, 600)))).toBe(304);
+    expect(noticesWidth(1920, cardPlace(1920, 1080, null))).toBe(NOTICES.width);
+    expect(noticesWidth(0, null)).toBe(NOTICES.width);
   });
 
   it("is not placed before the window has a size", () => {

@@ -42,6 +42,14 @@ export const history = {
       get failed() { return msg("past-history-action-failed"); },
       get pending() { return msg("past-history-action-pending"); },
     } satisfies Record<ActionOutcome, string>,
+    /** How an action ended, before its words: where a long text may be cut. */
+    actionFirst: {
+      done: "",
+      agreed: "",
+      get refused() { return msg("past-history-actionFirst-refused"); },
+      get failed() { return msg("past-history-actionFirst-failed"); },
+      get pending() { return msg("past-history-actionFirst-pending"); },
+    } satisfies Record<ActionOutcome, string>,
     get actionsLabel() { return msg("past-history-actionsLabel"); },
     end: {
       get interrupted() { return msg("past-history-end-interrupted"); },

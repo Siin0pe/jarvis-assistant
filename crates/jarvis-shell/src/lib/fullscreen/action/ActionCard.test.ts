@@ -33,9 +33,9 @@ describe("the action's card", () => {
 
   it.each([
     ["done", "✓ Déplacé : facture.pdf"],
-    ["refused", "✕ Déplacé : facture.pdf, refusé"],
-    ["failed", "✕ Déplacé : facture.pdf, échec"],
-  ] as const)("says how an action ended: %s", (outcome, line) => {
+    ["refused", "✕ Refusé : Déplacé : facture.pdf"],
+    ["failed", "✕ Échec : Déplacé : facture.pdf"],
+  ] as const)("says how an action ended, before the text a small card cuts: %s", (outcome, line) => {
     const { root, words } = shown({ outcome, text: "Déplacé : facture.pdf" });
     expect(find(root, ".result").textContent).toBe(line);
     expect(words()).not.toContain(texts.badge.working);
@@ -47,6 +47,8 @@ describe("the action's card", () => {
     const name = find(root, "h2");
     expect(find(root, "section").getAttribute("aria-labelledby")).toBe(name.id);
     expect(name.lang).toBe("en");
+    const refused = find(shown({ outcome: "refused" }).root, ".result [lang]");
+    expect(refused.textContent).toBe(RUNNING.text);
     expect(find(root, ".request").lang).toBe("fr");
     expect(find(root, ".result [lang]").getAttribute("lang")).toBe("fr");
   });

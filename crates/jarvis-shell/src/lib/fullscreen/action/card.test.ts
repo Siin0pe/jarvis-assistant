@@ -142,6 +142,22 @@ describe("the action's card", () => {
     expect(card(...first, plan("b"), call("b"), result("b", "done", "deux"))).toMatchObject({ key: "t/b", text: "deux" });
   });
 
+  it("is the second of two actions announced together, done in the same millisecond", () => {
+    const both = plan("a");
+    both.plan.calls.push(...plan("b").plan.calls);
+    const state = initialState();
+    const events: Event[] = [
+      { type: "turn.started", lang: "fr", input: { source: "text", text: "un rappel et une note" } },
+      both,
+      call("a"),
+      result("a", "done", "un"),
+      call("b"),
+      result("b", "done", "deux"),
+    ];
+    events.forEach((event, seq) => apply(state, { seq, tsMs: 1_000, turnId: "t", event }));
+    expect(actionCard(state.turn, nameOf)).toMatchObject({ key: "t/b", text: "deux", outcome: "done" });
+  });
+
   it("is the last to end, not the last in the turn: a rule's refusal comes after the planned calls", () => {
     const refused = result("x", "refused", "étape x");
     expect(card(plan("b"), refused, call("b"), result("b", "done", "deux"))).toMatchObject({ key: "t/b", outcome: "done" });

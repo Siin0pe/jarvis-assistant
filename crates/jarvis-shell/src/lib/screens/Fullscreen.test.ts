@@ -8,10 +8,11 @@ import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Send } from "../bridge/send";
 import { loadFixture } from "../demo/fixtures";
-import { cardPlace, narrowCore } from "../fullscreen/stage";
+import { NOTICES, cardPlace, narrowCore } from "../fullscreen/stage";
 import { IDLE_HIDE_MS } from "../fullscreen/exchanges/visibility";
 import { Navigator } from "../nav/navigator.svelte";
 import { DEFAULT_SECTION } from "../nav/screen";
+import noticeStack from "../notices/NoticeStack.svelte?raw";
 import { CLOSED_KEY } from "../notices/update";
 import onboardingFixture from "../protocol/fixtures/outcomes/onboarding.get.json";
 import pluginList from "../protocol/fixtures/outcomes/plugin.list.json";
@@ -811,6 +812,16 @@ describe("the action's card", () => {
     localStorage.clear();
   });
 
+  it("keeps the notices clear of the card on the smallest window", async () => {
+    sized(960, 600);
+    const { root } = await at(6_000);
+    const { style } = find(root, ".notices");
+    expect(style.getPropertyValue("--notices-width")).toBe("304px");
+    expect(style.right).toBe(`${NOTICES.margin}px`);
+    // happy-dom lays nothing out: the stack's own style takes that width, or its own elsewhere.
+    expect(noticeStack).toContain(`width: var(--notices-width, ${NOTICES.width}px);`);
+  });
+
   it("follows the core: running, done, then the next action's own end", async () => {
     const { play, root } = await at(2_000);
     expect(words(root)).toContain("Rappels En cours Créer le rappel « appeler le garage »");
@@ -822,11 +833,11 @@ describe("the action's card", () => {
     play(9_000);
     expect(words(root)).toBeNull();
     play(12_000);
-    expect(words(root)).toContain("Documents Office ✕ Modifier budget.docx, refusé");
+    expect(words(root)).toContain("Documents Office ✕ Refusé : Modifier budget.docx");
     play(17_000);
     expect(words(root)).toBeNull();
     play(18_000);
-    expect(words(root)).toContain("Fichiers et écran ✕ Déplacer facture.pdf vers Compta, échec");
+    expect(words(root)).toContain("Fichiers et écran ✕ Échec : Déplacer facture.pdf vers Compta");
     play(28_000);
     expect(words(root)).toContain("Google Agenda ✓ Événement créé");
   });
@@ -855,7 +866,7 @@ describe("the action's card", () => {
     const again = await open();
     expect(words(again)).toBeNull();
     play(12_000);
-    expect(words(again)).toContain("refusé");
+    expect(words(again)).toContain("Refusé");
   });
 
   it("keeps the focus on its button when the action ends, and gives it to the heading when it goes", async () => {

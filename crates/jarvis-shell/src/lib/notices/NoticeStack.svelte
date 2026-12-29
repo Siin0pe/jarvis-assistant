@@ -212,7 +212,8 @@
 
 <style>
   .notices {
-    width: 340px;
+    /* The full screen narrows it, to leave its core's column clear. */
+    width: var(--notices-width, 340px);
     display: flex;
     flex-direction: column;
     gap: var(--space-8);
