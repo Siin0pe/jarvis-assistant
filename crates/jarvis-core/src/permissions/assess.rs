@@ -21,6 +21,7 @@ use crate::plugins_tool;
 use crate::quiet_tool;
 use crate::settings_tool;
 
+mod case_change;
 mod folders;
 mod policy;
 mod shown;
@@ -171,7 +172,7 @@ pub(super) fn assess(
     // included.
     call.label.clone_from(&policy.label);
     let Judged {
-        canonical,
+        mut canonical,
         in_protected,
         held,
         filled,
@@ -179,6 +180,8 @@ pub(super) fn assess(
         Ok(judged) => judged,
         Err(reason) => return refused(call, reason),
     };
+    // Before the rewrite, while the arguments still read as the call wrote them.
+    case_change::keep_new_case(&call.arguments, &mut canonical);
     for (pointer, canonical) in canonical {
         if let Some(value) = call.arguments.pointer_mut(pointer) {
             *value = Value::String(canonical);
