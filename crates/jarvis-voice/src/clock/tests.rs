@@ -156,3 +156,80 @@ fn a_clock_behind_its_port_registers_a_worker() {
     release.send(()).expect("the worker is still there");
     worker.join().expect("the worker ends");
 }
+
+/// A worker blocked on an empty channel lets a step pass; one with a message
+/// to take holds it until it has moved (ADR-0194).
+#[test]
+fn a_step_waits_for_a_blocked_worker_only_while_a_message_waits_for_it() {
+    let clock = Arc::new(SteppedClock::with_hang_timeout(Duration::from_millis(100)));
+    let queue = clock.register_queue(1).expect("a stepped clock watches it");
+    let (ready, registered) = mpsc::channel();
+    let (release, released) = mpsc::channel::<()>();
+    let worker_clock = Arc::clone(&clock);
+    let worker = std::thread::spawn(move || {
+        let _worker = worker_clock.worker();
+        worker_clock.queue_event(queue, QueueEvent::BlockedReceive);
+        ready.send(()).expect("the test drives the clock");
+        // Never resumes: stands for a receiver that has not woken yet.
+        let _released = released.recv();
+    });
+    registered.recv().expect("the worker registered");
+    clock.advance(Duration::from_millis(10));
+    assert_eq!(clock.now(), Duration::from_millis(10));
+    clock.queue_event(queue, QueueEvent::Offered);
+    let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        clock.advance(Duration::from_millis(10));
+    }));
+    release.send(()).expect("the worker is still there");
+    worker.join().expect("the worker ends");
+    let payload = outcome.expect_err("the step waits for the receiver");
+    let text = panic_message(payload.as_ref());
+    assert!(text.contains("did not sleep again or finish"), "{text}");
+}
+
+/// A worker in a send holds a step only once the channel has room for it: a
+/// withdrawn offer makes none, a taken message does (ADR-0194).
+#[test]
+fn a_step_waits_for_a_sending_worker_only_once_there_is_room() {
+    let clock = Arc::new(SteppedClock::with_hang_timeout(Duration::from_millis(100)));
+    let queue = clock.register_queue(1).expect("a stepped clock watches it");
+    // One message buffered, and the worker's own.
+    clock.queue_event(queue, QueueEvent::Offered);
+    clock.queue_event(queue, QueueEvent::Offered);
+    let (ready, registered) = mpsc::channel();
+    let (release, released) = mpsc::channel::<()>();
+    let worker_clock = Arc::clone(&clock);
+    let worker = std::thread::spawn(move || {
+        let _worker = worker_clock.worker();
+        worker_clock.queue_event(queue, QueueEvent::BlockedSend);
+        ready.send(()).expect("the test drives the clock");
+        // Never resumes: stands for a sender that has not woken yet.
+        let _released = released.recv();
+    });
+    registered.recv().expect("the worker registered");
+    clock.queue_event(queue, QueueEvent::Offered);
+    clock.queue_event(queue, QueueEvent::Withdrawn);
+    clock.advance(Duration::from_millis(10));
+    assert_eq!(clock.now(), Duration::from_millis(10));
+    clock.queue_event(queue, QueueEvent::Taken);
+    let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        clock.advance(Duration::from_millis(10));
+    }));
+    release.send(()).expect("the worker is still there");
+    worker.join().expect("the worker ends");
+    let payload = outcome.expect_err("the step waits for the sender");
+    let text = panic_message(payload.as_ref());
+    assert!(text.contains("did not sleep again or finish"), "{text}");
+}
+
+/// A worker that ended before the test waited for it still counts: a short
+/// operation can finish a thread first.
+#[test]
+fn a_finished_worker_counts_as_registered() {
+    let clock = Arc::new(SteppedClock::with_hang_timeout(Duration::from_millis(100)));
+    let worker_clock = Arc::clone(&clock);
+    std::thread::spawn(move || drop(worker_clock.worker()))
+        .join()
+        .expect("the worker ends");
+    clock.wait_for_workers(1);
+}
