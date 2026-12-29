@@ -1,7 +1,7 @@
 //! Mock [`KnownServices`] for tests outside `jarvis-plugins`: the six
 //! catalogue entries and the official registry services the core's tests
-//! exercise. A test in `jarvis-plugins` checks that the catalogue's names and
-//! addresses stay in step with the adapter's.
+//! exercise. A test in `jarvis-plugins` checks that they stay in step with the
+//! adapter's.
 
 use crate::connection::{
     CatalogueEntry, CatalogueId, CatalogueSignIn, ConnectionChange, ConnectionReading,

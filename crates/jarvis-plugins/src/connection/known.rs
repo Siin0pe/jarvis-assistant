@@ -233,16 +233,13 @@ mod tests {
     }
 
     #[test]
-    fn the_catalogues_names_match_the_protocols_mock() {
-        fn pairs(known: &KnownServices) -> Vec<(CatalogueId, &str, &str)> {
-            known
-                .entries()
-                .map(|entry| (entry.id, entry.name.as_str(), entry.url.as_str()))
-                .collect()
-        }
+    fn the_protocols_mock_matches_this_adapter() {
         let adapter = known_services();
         let mock = jarvis_protocol::mock::known_services();
-        assert_eq!(pairs(&adapter), pairs(&mock));
+        assert_eq!(adapter.servers, mock.servers);
+        for line in &mock.official {
+            assert!(adapter.official.contains(line), "{}", line.entry);
+        }
     }
 
     #[test]
