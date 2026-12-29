@@ -278,7 +278,7 @@ mod tests {
             };
             assert!(offered.contains(&suggestion.tool), "{}", suggestion.tool);
             for phrase in [suggestion.en, suggestion.fr] {
-                assert!(!phrase.trim().is_empty());
+                assert_ne!(phrase.trim(), "");
                 assert!(phrase.chars().count() <= SUGGESTION_MAX_CHARS, "{phrase}");
             }
         }
