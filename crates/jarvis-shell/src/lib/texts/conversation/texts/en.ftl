@@ -133,5 +133,3 @@ conversation-popups-office-changes = { $count ->
 }
 conversation-popups-office-showIn = Show in { $app }
 conversation-popups-office-slideAdded = Slide { $slide } added to { $document }
-conversation-suggestions-accounts-list_events = What's on my calendar?
-conversation-suggestions-accounts-search_threads = Search my e-mails

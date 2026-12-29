@@ -483,7 +483,7 @@ describe("recent exchanges on the right of the full screen", () => {
       turnId: "t2",
       event: {
         type: "permission.request",
-        request: { plan: { id: "p1", calls: [], announcement: "", untrustedSources: [] }, always: "never", spokenYes: true },
+        request: { plan: { id: "p1", calls: [], announcement: "", untrustedSources: [] }, always: "never", spokenYes: true, links: null },
       },
     });
     flushSync();
@@ -693,7 +693,7 @@ describe("the minimal view", () => {
     receive({ type: "model.health", health: { state: "down", reason: "stopped" } }, null);
     receive({
       type: "permission.request",
-      request: { plan: { id: "p1", calls: [], announcement: "", untrustedSources: [] }, always: "never", spokenYes: true },
+      request: { plan: { id: "p1", calls: [], announcement: "", untrustedSources: [] }, always: "never", spokenYes: true, links: null },
     });
     expect(find(root, ".notices").textContent).toContain("Panne.");
     expect(find(root, "header [role='status']").textContent?.trim()).not.toBe("");
@@ -893,7 +893,7 @@ describe("the suggestions at rest", () => {
 
     const state = {
       status: "connected" as const,
-      tools: [{ name: "search_threads", description: "", confirm: "online_service" as const }],
+      tools: [{ name: "search_threads", description: "", confirm: "online_service" as const, suggestion: { en: "Search my e-mails", fr: "Cherche dans mes e-mails" } }],
     };
     connections = {
       status: "connections",
@@ -929,7 +929,7 @@ describe("the suggestions at rest", () => {
           connection: { kind: "online", id: "gmail", name: "Gmail", url: "https://example.test/mcp/v1", publisher: "Google" },
           state: {
             status: "connected",
-            tools: [{ name: "search_threads", description: "", confirm: "online_service" }],
+            tools: [{ name: "search_threads", description: "", confirm: "online_service", suggestion: { en: "Search my e-mails", fr: "Cherche dans mes e-mails" } }],
           },
         },
       ],
@@ -1037,7 +1037,7 @@ describe("the suggestions at rest", () => {
       connections: [
         {
           connection: { kind: "online", id: "gmail", name: "Gmail", url: "https://example.test/mcp/v1", publisher: "Google" },
-          state: { status: "connected", tools: [{ name: "search_threads", description: "", confirm: "online_service" }] },
+          state: { status: "connected", tools: [{ name: "search_threads", description: "", confirm: "online_service", suggestion: { en: "Search my e-mails", fr: "Cherche dans mes e-mails" } }] },
         },
       ],
     };

@@ -38,7 +38,7 @@ pub use address::{
 pub use catalogue::{
     CatalogueEntry, CatalogueId, CatalogueSignIn, ConnectionChange, ConnectionReading,
 };
-pub use known::{KnownServer, KnownServices, OfficialService};
+pub use known::{KnownServer, KnownServices, KnownSuggestion, OfficialService};
 pub use ports::{
     ConnectError, ConnectionConsent, ConnectionSecret, ConnectionStore, ConnectionVault,
     McpConnector,

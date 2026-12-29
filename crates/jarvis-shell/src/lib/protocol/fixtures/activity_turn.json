@@ -281,7 +281,8 @@
           "untrustedSources": []
         },
         "always": "never",
-        "spokenYes": true
+        "spokenYes": true,
+        "links": null
       }
     }
   },

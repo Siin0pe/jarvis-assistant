@@ -104,6 +104,7 @@ export function connectionTools(state: ConnectionState): ToolPolicy[] {
     liveData: false,
     hearsRequest: false,
     opens: [],
+    suggestion: tool.suggestion,
   }));
 }
 

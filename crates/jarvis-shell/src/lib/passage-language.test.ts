@@ -79,6 +79,7 @@ function deletionRequest(): PermissionRequest {
     },
     always: "tool",
     spokenYes: true,
+    links: null,
   };
 }
 
