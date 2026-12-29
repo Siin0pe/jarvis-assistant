@@ -13,6 +13,7 @@ mod access;
 mod core;
 mod interface;
 mod manifest;
+mod manifest_error;
 mod requirements;
 mod rules;
 mod settings;
@@ -25,11 +26,12 @@ pub use interface::{
     THEME_TOKENS, WIDGET_COMMANDS, Widget, WidgetSlot, event_scope,
 };
 pub use manifest::{
-    DuplicateKind, EngineSurface, HookTopic, ManifestError, McpServerDecl, PLUGIN_API, PluginIcon,
-    PluginManifest, PluginMeta, PluginPermission, SUGGESTION_MAX_CHARS, ToolPolicy,
+    EngineSurface, HookTopic, McpServerDecl, PLUGIN_API, PluginIcon, PluginManifest, PluginMeta,
+    PluginPermission, SUGGESTION_MAX_CHARS, ToolPolicy,
 };
+pub use manifest_error::{DuplicateKind, ManifestError};
 pub use requirements::{RequirementError, Requirements};
-pub use rules::{ToolConfirmation, ToolEffect, ToolRules};
+pub use rules::{FileOpener, ToolConfirmation, ToolEffect, ToolRules};
 pub use settings::{SettingDecl, SettingKind, SettingValue};
 
 /// Lifecycle of a plugin, published with `plugin.state`.

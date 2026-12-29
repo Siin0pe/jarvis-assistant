@@ -93,6 +93,7 @@ fn reminders() -> plugin_host::Setup {
             always_allow_by: None,
             untrusted_output: false,
             live_data: false,
+            opens: Vec::new(),
             slow: None,
             receipt: None,
             suggestion: None,

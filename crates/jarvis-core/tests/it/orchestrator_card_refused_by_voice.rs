@@ -75,9 +75,7 @@ async fn cancel_alone_decides_nothing_on_a_card_that_cancels() {
 #[tokio::test(start_paused = true)]
 async fn a_refusal_typed_closes_the_card_too() {
     let s = Asked::start(false).await;
-    let typed = Command::TurnSubmit {
-        text: "laisse tomber".into(),
-    };
+    let typed = Command::typed("laisse tomber".into());
     assert_eq!(
         s.orchestrator.try_handle(typed).await,
         Ok(CommandOutcome::Accepted)

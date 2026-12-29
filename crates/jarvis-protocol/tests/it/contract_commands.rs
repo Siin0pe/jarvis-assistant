@@ -78,12 +78,10 @@ fn a_command_no_service_handles_yet_is_refused_by_name() {
 
 #[test]
 fn commands_from_the_hud_parse() {
-    let submit = json!({ "type": "turn.submit", "text": "ouvre Word" });
+    let submit = json!({ "type": "turn.submit", "text": "ouvre Word", "attachments": null });
     assert_eq!(
         serde_json::from_value::<Command>(submit).unwrap(),
-        Command::TurnSubmit {
-            text: "ouvre Word".into()
-        }
+        Command::typed("ouvre Word".into())
     );
     // `rejected` may be left out.
     let decide = json!({ "type": "permission.decide", "planId": "p1", "decision": "deny" });
@@ -137,7 +135,7 @@ fn turn_submit_carries_only_typed_text() {
             "{input} accepted"
         );
     }
-    let both = json!({ "type": "turn.submit", "text": "salut", "input": { "source": "text" } });
+    let both = json!({ "type": "turn.submit", "text": "salut", "attachments": null, "input": { "source": "text" } });
     assert!(serde_json::from_value::<Command>(both).is_err());
 }
 
@@ -175,13 +173,12 @@ fn unknown_pipe_frame_fields_are_refused() {
         "command": { "type": "turn.interrupt", "turnId": "t1", "x": 1 },
     });
     assert!(serde_json::from_value::<PipeFrame>(nested).is_err());
-    let ok =
-        json!({ "kind": "request", "id": 1, "command": { "type": "turn.submit", "text": "hi" } });
+    let ok = json!({ "kind": "request", "id": 1, "command": { "type": "turn.submit", "text": "hi", "attachments": null } });
     assert_eq!(
         serde_json::from_value::<PipeFrame>(ok).unwrap(),
         PipeFrame::Request {
             id: 1,
-            command: Command::TurnSubmit { text: "hi".into() },
+            command: Command::typed("hi".into()),
         }
     );
 }
@@ -280,6 +277,18 @@ fn a_page_is_for_the_settings_only() {
 }
 
 #[test]
+fn submit_accepts_paths_separately_and_refuses_reader_instructions() {
+    let wire = json!({"type":"turn.submit", "text":"Read", "attachments":["/tmp/file.pdf"]});
+    let command = serde_json::from_value::<Command>(wire.clone()).unwrap();
+    assert_eq!(serde_json::to_value(command).unwrap(), wire);
+    assert!(
+        serde_json::from_value::<Command>(json!({"type":"turn.submit","text":"Read",
+        "attachments":[{"path":"/tmp/file.pdf","reader":"other"}]}))
+        .is_err()
+    );
+}
+
+#[test]
 fn a_command_says_null_and_leaves_no_optional_field_out() {
     let settings = serde_json::to_value(Command::SettingsUpdate {
         settings: Box::default(),
@@ -294,6 +303,7 @@ fn a_command_says_null_and_leaves_no_optional_field_out() {
     let show = json!({ "type": "hud.show", "screen": "orb", "page": null });
     let check = json!({ "type": "modelsFolder.check", "folder": null });
     let folder_move = json!({ "type": "modelsFolder.move", "folder": null });
+    let submit = json!({ "type": "turn.submit", "text": "hi", "attachments": null });
     let connection = json!({
         "type": "connection.add",
         "name": "Notion",
@@ -314,6 +324,7 @@ fn a_command_says_null_and_leaves_no_optional_field_out() {
         (&check, "", "folder"),
         (&folder_move, "", "folder"),
         (&connection, "", "publisher"),
+        (&submit, "", "attachments"),
     ] {
         let mut wire = command.clone();
         let parsed = serde_json::from_value::<Command>(wire.clone());

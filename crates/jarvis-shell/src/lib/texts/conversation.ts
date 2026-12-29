@@ -95,9 +95,22 @@ export const conversation = {
     get wakeRefused() { return msg("conversation-microphone-wakeRefused"); },
     get wakeUnreachable() { return msg("conversation-microphone-wakeUnreachable"); },
   },
+  /** The files attached to a request. */
+  files: {
+    get attached() { return msg("conversation-files-attached"); },
+    remove: (name: string) => msg("conversation-files-remove", { name }),
+  },
   entry: {
     /** The button that opens the field. */
     get open() { return msg("conversation-entry-open"); },
+    /** « + », read by a screen reader and shown under the pointer. */
+    get attach() { return msg("conversation-entry-attach"); },
+    get paste() { return msg("conversation-entry-paste"); },
+    get pasteFailed() { return msg("conversation-entry-pasteFailed"); },
+    get pasteNothing() { return msg("conversation-entry-pasteNothing"); },
+    get pasteFile() { return msg("conversation-entry-pasteFile"); },
+    get saveFailed() { return msg("conversation-entry-saveFailed"); },
+    get pickFailed() { return msg("conversation-entry-pickFailed"); },
     /** The field's name, read by a screen reader. */
     get label() { return msg("conversation-entry-label"); },
     get placeholder() { return msg("conversation-entry-placeholder"); },

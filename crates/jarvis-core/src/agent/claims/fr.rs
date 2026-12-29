@@ -273,6 +273,12 @@ pub(super) const NO_ACTION_AFTER_FUTURE: &[&str] = &[
     "te répondre",
     "te donner",
     "te résumer",
+    // « Je vais te la décrire : un chat dort. », of an attached image.
+    "décrire",
+    "te décrire",
+    "te la décrire",
+    "te le décrire",
+    "te les décrire",
 ];
 
 /// Words right before a claim that make it a condition or a reported
@@ -416,3 +422,30 @@ pub(super) fn acts_after(rest: &str) -> bool {
             .iter()
             .any(|end| next.chars().count() > 3 && next.ends_with(end))
 }
+
+/// What follows [`NOT_SEEN`] at once when it is the file sent: « je ne vois pas de
+/// chat sur l'image » describes the image.
+pub(super) const NOT_ATTACHED: &[&str] = &[
+    "pas d'image",
+    "aucune image",
+    "pas de photo",
+    "aucune photo",
+    "pas de pièce jointe",
+    "aucune pièce jointe",
+    "pas de fichier",
+    "aucun fichier",
+    "pas l'image",
+    "pas la pièce jointe",
+];
+
+/// How an answer says it opened something.
+pub(super) const OPENED: &[&str] = &["j'ai ouvert "];
+
+/// The words before the file it opened.
+pub(super) const FILE_DETERMINERS: &[&str] =
+    &["le ", "la ", "l'", "les ", "ton ", "ta ", "tes ", "ce "];
+
+/// The file, as an answer names it: the start of the word, plural or not.
+pub(super) const FILE_NAMES: &[&str] = &[
+    "document", "fichier", "image", "photo", "pièce", "pdf", "texte", "tableau", "cours",
+];

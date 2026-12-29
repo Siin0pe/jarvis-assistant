@@ -114,6 +114,7 @@ pub fn demo_store() -> Result<MockSessionStore, StoreError> {
             id: TurnId::new(format!("demo-turn-{index:02}")),
             session_id: session_id.clone(),
             input: UserInput::Text {
+                attachments: None,
                 text: past.request.into(),
             },
             lang: Lang::Fr,

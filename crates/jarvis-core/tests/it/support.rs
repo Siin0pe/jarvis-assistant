@@ -9,6 +9,13 @@
 pub(crate) mod asked;
 #[expect(
     clippy::expect_used,
+    clippy::panic,
+    reason = "test support code outside #[test] functions"
+)]
+#[path = "../support/attached.rs"]
+pub(crate) mod attached;
+#[expect(
+    clippy::expect_used,
     reason = "test support code outside #[test] functions"
 )]
 #[path = "../support/fakes.rs"]

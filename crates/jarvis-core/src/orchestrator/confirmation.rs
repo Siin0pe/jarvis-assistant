@@ -39,6 +39,11 @@ pub(super) enum Confirmation {
     Relaunching,
     /// A spoken request while the model cannot answer it: no turn starts.
     ModelNotReady,
+    /// A typed request with more files than one takes: no turn starts.
+    TooManyFiles,
+    /// A typed request with more images than the model can look at together:
+    /// no turn starts.
+    TooManyImages,
     /// A spoken request while an update is installed: no turn starts.
     UpdateInstalling,
 }
@@ -60,6 +65,8 @@ impl Confirmation {
             Self::VoiceOn => messages::voice_on(lang),
             Self::Relaunching => messages::relaunching(lang),
             Self::ModelNotReady => messages::model_not_ready(lang),
+            Self::TooManyFiles => messages::too_many_files(lang),
+            Self::TooManyImages => messages::too_many_images(lang),
             Self::UpdateInstalling => messages::update_installing(lang),
         }
     }
@@ -124,6 +131,16 @@ mod tests {
                 Confirmation::ModelNotReady,
                 "Le modèle n'est pas encore prêt.",
                 "The model isn't ready yet.",
+            ),
+            (
+                Confirmation::TooManyFiles,
+                "Je prends 10 fichiers au plus par demande.",
+                "I take 10 files at most per request.",
+            ),
+            (
+                Confirmation::TooManyImages,
+                "Je regarde 4 images au plus par demande.",
+                "I look at 4 images at most per request.",
             ),
             (
                 Confirmation::UpdateInstalling,

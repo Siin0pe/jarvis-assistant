@@ -103,9 +103,7 @@ async fn a_typed_request_gets_its_answer_end_to_end_while_the_voice_failed() {
 
     let outcome = jarvis
         .orchestrator()
-        .try_handle(Command::TurnSubmit {
-            text: "Bonjour".to_owned(),
-        })
+        .try_handle(Command::typed("Bonjour".to_owned()))
         .await
         .unwrap();
     let CommandOutcome::TurnStarted { turn_id } = outcome else {
@@ -153,9 +151,7 @@ async fn a_request_without_a_running_model_is_refused() {
 
     let outcome = jarvis
         .orchestrator()
-        .try_handle(Command::TurnSubmit {
-            text: "Bonjour".to_owned(),
-        })
+        .try_handle(Command::typed("Bonjour".to_owned()))
         .await
         .unwrap();
     assert_eq!(

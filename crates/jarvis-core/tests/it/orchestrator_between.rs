@@ -125,6 +125,7 @@ async fn a_request_made_during_an_install_is_refused_and_starts_no_turn() {
     for command in [
         Command::TurnSubmit {
             text: "trois".to_owned(),
+            attachments: None,
         },
         Command::ToolRun {
             plugin_id: PluginId::new("jarvis.reminders"),

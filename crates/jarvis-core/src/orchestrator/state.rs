@@ -506,6 +506,7 @@ mod tests {
         let mut shared = shared();
         let context = shared.begin(
             UserInput::Text {
+                attachments: None,
                 text: "Bonjour".to_owned(),
             },
             profile("standard"),
@@ -538,6 +539,7 @@ mod tests {
         assert_eq!(spoken.turn.lang, Lang::En);
         let typed = shared.begin(
             UserInput::Text {
+                attachments: None,
                 text: "Bonjour".to_owned(),
             },
             profile("standard"),
@@ -553,6 +555,7 @@ mod tests {
         let first = shared
             .begin(
                 UserInput::Text {
+                    attachments: None,
                     text: "un".to_owned(),
                 },
                 profile.clone(),
@@ -569,6 +572,7 @@ mod tests {
         let second = shared
             .begin(
                 UserInput::Text {
+                    attachments: None,
                     text: "deux".to_owned(),
                 },
                 profile.clone(),

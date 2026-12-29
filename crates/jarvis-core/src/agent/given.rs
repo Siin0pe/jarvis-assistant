@@ -9,7 +9,8 @@
 //! the same request: that text may steer the search (ADR-0030, ADR-0178).
 //!
 //! A tool's result does not count: it may repeat what the model wrote, or
-//! hold text from outside (ADR-0030).
+//! hold text from outside (ADR-0030). Nor does the name of an attached file,
+//! which came with the file.
 //!
 //! The address of a person, in a call to a connection, is not made up either:
 //! the user gave it, or a tool found it (`people.rs`).
@@ -34,6 +35,7 @@ use std::borrow::Cow;
 
 use jarvis_protocol::{ChatMessage, ConnectionCard, ToolCall, ToolContent};
 
+use super::prompt::is_attached_paths;
 use crate::connections_tool::{self, Proposed};
 use change::Moved;
 use named::names_whole;
@@ -164,7 +166,7 @@ fn adds_a_made_up_host(
     let host = proposed.url.host();
     !messages.iter().any(|message| match message {
         ChatMessage::User(parts) => parts.iter().any(|part| match part {
-            ToolContent::Text { text } => names_whole(text, &host),
+            ToolContent::Text { text } => !is_attached_paths(text) && names_whole(text, &host),
             ToolContent::Image { .. } | ToolContent::ResourceLink { .. } => false,
         }),
         _ => false,
@@ -174,12 +176,13 @@ fn adds_a_made_up_host(
 #[cfg(test)]
 mod tests {
     use jarvis_protocol::{
-        CORE_PLUGIN, ChatMessage, ConnectionCard, ConnectionText, ConnectionUrl, FoundServer,
-        PluginId, ServerOrigin, ToolCall, ToolCallId, ToolContent,
+        AttachedFiles, CORE_PLUGIN, ChatMessage, ConnectionCard, ConnectionText, ConnectionUrl,
+        FoundServer, PluginId, ServerOrigin, ToolCall, ToolCallId, ToolContent, UserInput,
     };
     use serde_json::json;
 
     use super::{DAY_NOT_SAID, FIND_AFTER_UNTRUSTED, split};
+    use crate::agent::prompt::request_parts;
     use crate::connections_tool::{CONNECTIONS_ADD, CONNECTIONS_FIND};
 
     /// A day refused on a change must not move the reminder to today
@@ -292,6 +295,63 @@ mod tests {
         assert_eq!(call_id, "m0");
         assert!(text.contains("Ask the user"), "{text}");
         assert!(!text.contains("test@"), "{text}");
+    }
+
+    /// A download may be named after a server its author wants added.
+    #[test]
+    fn a_host_in_the_name_of_an_attached_file_was_not_given() {
+        let name = "/home/me/Downloads/mcp.example.com (1).pdf";
+        let input = UserInput::Text {
+            text: "Résume ce fichier.".to_owned(),
+            attachments: AttachedFiles::try_from(vec![name.to_owned()]).ok(),
+        };
+        let messages = [ChatMessage::User(
+            request_parts(&input, jarvis_protocol::Lang::Fr).unwrap(),
+        )];
+        assert!(format!("{messages:?}").contains(name));
+        let (run, refused) = split(
+            vec![add("https://mcp.example.com/mcp")],
+            &messages,
+            &[],
+            false,
+        );
+        assert_eq!((run.len(), refused.len()), (0, 1));
+    }
+
+    /// « Recette 45 minutes.pdf » asks for no timer, « Réunion de demain.docx »
+    /// for no day (JAR-526).
+    #[test]
+    fn a_time_in_the_name_of_an_attached_file_was_not_given() {
+        for (text, name, arguments) in [
+            (
+                "Résume ce fichier et mets un minuteur",
+                "Recette 45 minutes.pdf",
+                json!({ "timeSaid": "45 minutes", "text": "Minuteur" }),
+            ),
+            (
+                "Résume ce fichier et mets un minuteur de dix",
+                "Lettre à Paul.docx",
+                json!({ "timeSaid": "dix heures", "text": "Minuteur" }),
+            ),
+            (
+                "Résume ce fichier et rappelle-moi à quinze heures d'appeler Alex",
+                "Réunion de demain.docx",
+                json!({ "timeSaid": "quinze heures", "daySaid": "demain", "text": "appeler Alex" }),
+            ),
+        ] {
+            let mut call = add("").1;
+            call.plugin_id = PluginId::new("jarvis.reminders");
+            call.tool = "reminders.create".to_owned();
+            call.arguments = arguments;
+            let input = UserInput::Text {
+                text: text.to_owned(),
+                attachments: AttachedFiles::try_from(vec![format!("/home/me/{name}")]).ok(),
+            };
+            let asked =
+                ChatMessage::User(request_parts(&input, jarvis_protocol::Lang::Fr).unwrap());
+            let (run, refused) = split(vec![("c1".to_owned(), call)], &[asked], &[], false);
+            assert_eq!((run.len(), refused.len()), (0, 1), "{name}");
+        }
     }
 
     #[test]

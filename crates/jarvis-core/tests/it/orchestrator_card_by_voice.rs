@@ -57,7 +57,7 @@ async fn an_agreement_after_the_question_accepts_its_card() {
 
         // Typed, nothing is his echo.
         let s = Asked::start(true).await;
-        let typed = Command::TurnSubmit { text: words.into() };
+        let typed = Command::typed(words.into());
         s.takes(typed).await;
         s.accepted();
     }

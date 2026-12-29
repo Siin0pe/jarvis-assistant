@@ -15,10 +15,11 @@ use jarvis_core::{
 };
 use jarvis_protocol::mock::{MockChatModel, MockServerRegistry};
 use jarvis_protocol::{
-    AttachedServer, ClientRegistration, ConnectError, Connection, ConnectionAuthorization,
-    ConnectionMetadata, ConnectionStore, ConnectionUrl, Engine as _, EngineError, EngineEvent,
-    Lang, McpConnector, McpSession, PluginId, ProcessExit, RegistryEntry, RegistryRemote,
-    ServerHost, ServerRegistry, StoreError, ToolCall, ToolResult, ToolSpec, TurnId, TurnStatus,
+    AttachedFiles, AttachedServer, ClientRegistration, ConnectError, Connection,
+    ConnectionAuthorization, ConnectionMetadata, ConnectionStore, ConnectionUrl, Engine as _,
+    EngineError, EngineEvent, Lang, McpConnector, McpSession, PluginId, ProcessExit, RegistryEntry,
+    RegistryRemote, ServerHost, ServerRegistry, StoreError, ToolCall, ToolResult, ToolSpec, TurnId,
+    TurnStatus, UserInput,
 };
 use parking_lot::Mutex;
 use tokio::sync::Notify;
@@ -313,6 +314,38 @@ async fn a_search_after_text_from_outside_does_not_start() {
         model.requests()
     );
     assert_eq!(said(&events), "Demande-moi l'adresse du serveur.");
+}
+
+/// What a file attached to the request holds comes from outside too: the core
+/// opens it before the first step (ADR-0126).
+#[tokio::test]
+async fn a_search_after_an_attached_file_does_not_start() {
+    let model = fakes::model(vec![
+        calls(&[("connections.find", r#"{"service":"Notion"}"#)]),
+        says(&["Demande-moi l'adresse du serveur."]),
+    ]);
+    let gate = Arc::new(FakeGate {
+        untrusted: vec!["files.read".to_owned()],
+        opens: vec![("txt", "files.read")],
+        ..FakeGate::default()
+    });
+    let tools = FakeTools::new(&[("jarvis.files", "files.read", returns(NOTION))]);
+    let connector = Connector {
+        asks_sign_in: false,
+        hold: Mutex::new(None),
+        signed_in: Mutex::new(false),
+    };
+    let setup = setup(&model, &tools, &gate, connector);
+
+    let mut asked = context("Lis ce fichier et connecte Notion.", vec![]);
+    asked.turn.input = UserInput::Text {
+        text: "Lis ce fichier et connecte Notion.".to_owned(),
+        attachments: AttachedFiles::try_from(vec!["/home/me/notes.txt".to_owned()]).ok(),
+    };
+    run(&setup.engine, asked).await;
+
+    assert_eq!(gate.plans(), [["files.read"]]);
+    assert_eq!(setup.registry.asked().len(), 0);
 }
 
 #[tokio::test]

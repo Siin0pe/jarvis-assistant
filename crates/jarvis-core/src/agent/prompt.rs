@@ -14,18 +14,28 @@ mod fr;
 mod messages;
 mod numbers;
 mod past_turn;
+mod request;
 mod this_request;
 
 use asked_again::{AskedAgain, EARLIER_ANSWERS};
-pub(crate) use budget::{Conversation, PromptBudget, bound, estimated_tokens, fits, tool_tokens};
+pub(crate) use budget::{
+    Conversation, IMAGES_MAX, PromptBudget, bound, estimated_tokens, fits, tool_tokens,
+};
 pub(crate) use messages::input_text;
 use messages::text_part;
+pub(super) use past_turn::ran;
+pub(super) use request::{OpenedFiles, is_attached_paths, opened_earlier_note, request_parts};
 
 /// Sent after the 12th tool step, with the tools removed, so the model says
 /// what it did and what is left instead of going on (spec §6.2).
 pub(crate) const WRAP_UP: &str = "You reached the limit of 12 tool steps for this request. \
 Do not call any tool. In one or two short spoken sentences, say what you did and what is \
 left to do.";
+
+/// Ends a turn whose model kept asking to open again the image it
+/// has, in place of an answer about the image attached (ADR-0126).
+pub(crate) const ANSWER_FROM_IMAGE: &str = "Do not call any tool. Answer the user's request now, \
+from the image attached to it if you see one; if you see none, say so and describe nothing.";
 
 /// Sent in place of [`WRAP_UP`] when the same call kept giving nothing new
 /// (`run/repeat.rs`).
@@ -221,7 +231,8 @@ pub(crate) fn system_prompt(
 ///
 /// # Errors
 ///
-/// The reason, when the local time cannot be given.
+/// The reason, when the local time cannot be given, or a request's files (see
+/// [`request_parts`]).
 pub(crate) fn conversation(
     context: &TurnContext,
     skills: &[SkillEntry],
@@ -234,22 +245,26 @@ pub(crate) fn conversation(
     let mut messages = vec![ChatMessage::System(system)];
     let mut history_turns = Vec::with_capacity(context.history.len());
     let request = input_text(&context.turn.input);
+    let attachments = context.turn.input.attachments();
     let mut out_of_date = false;
     for (index, past) in context.history.iter().enumerate() {
         let last = index + 1 == context.history.len();
         match AskedAgain::of(request, input_text(&past.input), past, last) {
             AskedAgain::No => {}
             AskedAgain::TakenUp => out_of_date = true,
+            // The same words about other files ask something else.
+            AskedAgain::SameWords if past.input.attachments() != attachments => {}
             AskedAgain::SameWords => continue,
         }
         let before = messages.len();
-        past_turn::push(&mut messages, past);
+        past_turn::push(&mut messages, past)?;
         history_turns.push(messages.len() - before);
     }
     messages.push(this_request::message(context, memories)?);
-    let mut parts = vec![text_part(&numbers::plain(request, context.turn.lang))];
+    let mut parts = request_parts(&context.turn.input, context.turn.lang)?;
     if out_of_date {
-        parts.push(text_part(EARLIER_ANSWERS));
+        // Before the files, which are not out of date.
+        parts.insert(1, text_part(EARLIER_ANSWERS));
     }
     messages.push(ChatMessage::User(parts));
     Ok(Conversation {

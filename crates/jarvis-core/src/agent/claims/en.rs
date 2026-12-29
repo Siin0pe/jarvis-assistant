@@ -180,6 +180,7 @@ pub(super) const NO_ACTION_AFTER_FUTURE: &[&str] = &[
     "give you",
     "summarize",
     "summarise",
+    "describe",
 ];
 
 /// Words right before a claim that make it a condition or a reported
@@ -289,3 +290,32 @@ pub(super) const MAIL_NOT_CLAIMED: &[&str] =
 pub(super) fn acts_after(_rest: &str) -> bool {
     false
 }
+
+/// What follows [`NOT_SEEN`] at once when it is the file sent: « je ne vois pas de
+/// chat sur l'image » describes the image.
+pub(super) const NOT_ATTACHED: &[&str] = &[
+    "any image",
+    "an image",
+    "the image",
+    "any attachment",
+    "an attachment",
+    "the attachment",
+];
+
+/// How an answer says it opened something.
+pub(super) const OPENED: &[&str] = &["i've opened ", "i have opened ", "i opened "];
+
+/// The words before the file it opened.
+pub(super) const FILE_DETERMINERS: &[&str] = &["the ", "your "];
+
+/// The file, as an answer names it: the start of the word, plural or not.
+pub(super) const FILE_NAMES: &[&str] = &[
+    "document",
+    "file",
+    "image",
+    "photo",
+    "picture",
+    "attachment",
+    "pdf",
+    "text",
+];

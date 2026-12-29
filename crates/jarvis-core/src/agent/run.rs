@@ -17,12 +17,15 @@ use crate::account_tool;
 
 mod action;
 mod answer;
+mod attached;
 mod declined;
 mod deferred;
 mod ending;
 mod exact;
 mod execute;
 mod mail;
+mod on_image;
+mod opened_earlier;
 mod parts;
 mod plan;
 mod repeat;
@@ -36,6 +39,7 @@ mod written;
 pub(crate) use execute::TOOL_TIMEOUT;
 
 use answer::{Answer, answer};
+use attached::{Opening, open};
 use deferred::Deferred;
 use mail::MailWork;
 pub(crate) use parts::Parts;
@@ -43,7 +47,6 @@ use plan::{Within, run_plan};
 use repeat::Repeats;
 use retry::{Next, Retry};
 use said::StepText;
-use seen::Seen;
 use stop::{Stop, emit};
 use tools::{PreparedTurn, prepare, refresh_tools};
 use written::Written;
@@ -160,9 +163,9 @@ async fn turn(
     let (mut retried, mut acted, mut mail) = (false, false, MailWork::default());
     let thinking = Thinking::from_setting(context.thinking);
     let mut reader = CallReader::new(owners, &context.turn.id);
-    // The tools whose results, text from outside, the model has read in
-    // this turn (ADR-0030), and the names its plugins gave their objects.
-    let mut seen = Seen::default();
+    let messages = &mut request.messages;
+    let opening = &mut open(parts, context, &mut reader, messages, cancel, events).await?;
+    retry.after_opening(opening.end);
     let (mut repeats, mut written) = (Repeats::default(), Written::default());
     for _ in 0..MAX_STEPS {
         let size = context.profile.ctx_size;
@@ -210,16 +213,17 @@ async fn turn(
             let calls = paired(model_ids, read);
             deferred.set_room(budget.tools_share(), &request.tools);
             let messages = &request.messages;
-            let tainted = !seen.untrusted_sources.is_empty();
-            let aside = set_aside(parts, context, &deferred, calls, messages, &reader, tainted);
+            let aside = set_aside(parts, context, &deferred, calls, messages, &reader, opening);
             acted |= aside.acted;
             let within = Within::new(&context.turn, &deferred);
-            let (messages, seen) = (&mut request.messages, &mut seen);
+            let (messages, seen) = (&mut request.messages, &mut opening.seen);
+            // Before the images of the calls that run, which a message of the
+            // user's holds: every call is answered first.
+            messages.extend(aside.answers);
             let calls = aside.calls;
             let proposed: Vec<String> = calls.iter().map(|(_, call)| call.tool.clone()).collect();
             let outcome = run_plan(parts, within, calls, cancel, events, messages, seen).await?;
             written.note(outcome.words, outcome.calls);
-            request.messages.extend(aside.answers);
             mail = mail.max(outcome.mail);
             if let Some(next) = retry.after_plan(&proposed, outcome.end, outcome.changed) {
                 let ended = finish_no_calls(next, &retry, lang, cancel, events).await;
@@ -237,6 +241,7 @@ async fn turn(
             if let Some(quiet) = outcome.quiet {
                 return ending::end_quietly(quiet, context, said, cancel, events).await;
             }
+            opening.on_image.settle(&mut request, with_tools);
             if repeats.note(aside.counted, &outcome.done, &aside.loading) {
                 break;
             }
@@ -247,8 +252,7 @@ async fn turn(
 
     let did = (mail, acted, written.into_waiting());
     let last = Last(request, history_turns, budget, repeats, retry, did, reader);
-    let usage_end = wrap_up(parts, last, lang, cancel, events).await?;
-    *usage = usage_end.or(*usage);
+    *usage = (wrap_up(parts, last, lang, cancel, events).await?).or(*usage);
     Ok(())
 }
 
@@ -293,7 +297,8 @@ fn read_calls(
 
 /// The calls of one answer, those that must not run answered instead.
 struct SetAside {
-    /// The answer's calls as `repeat.rs` counts them, those set aside too.
+    /// The answer's calls as `repeat.rs` counts them, those set aside too;
+    /// `on_image.rs` counts those it holds back.
     counted: Vec<repeat::Tried>,
     calls: Vec<(String, ToolCall)>,
     answers: Vec<ChatMessage>,
@@ -309,7 +314,8 @@ struct SetAside {
 
 /// Sets aside the calls with an address nobody gave (`given`) and those that
 /// link an account already linked (`account_tool`) or one the user said « not
-/// now » to (`declined`); holds those of a tool not loaded yet.
+/// now » to (`declined`); holds those of a tool not loaded yet. `answers`:
+/// those of the calls that already are (`on_image`).
 fn set_aside(
     parts: &Parts,
     context: &TurnContext,
@@ -317,16 +323,22 @@ fn set_aside(
     calls: Vec<(String, ToolCall)>,
     messages: &[ChatMessage],
     reader: &CallReader<'_>,
-    tainted: bool,
+    opening: &mut Opening,
 ) -> SetAside {
+    let (calls, mut answers) = opening.on_image.split(&*parts.gate, calls, messages);
     let counted = repeat::tries(&calls);
     let found = parts.connections_tool.found(&context.turn.id);
-    let (calls, mut answers) = given::split(calls, messages, &found, tainted);
+    let (calls, not_given) = given::split(
+        calls,
+        messages,
+        &found,
+        !opening.seen.untrusted_sources.is_empty(),
+    );
     let linkable = parts.connections_tool.linkable();
     let (calls, linked) = account_tool::split_linked(calls, &linkable, reader.serves_mail());
     let already_linked = !linked.is_empty();
     let (calls, refused) = declined::split(calls, context, messages);
-    answers.extend(linked.into_iter().chain(refused));
+    answers.extend(not_given.into_iter().chain(linked).chain(refused));
     let acted = !calls.is_empty();
     // A deferred tool called without loading it is loaded, not run.
     let (calls, mut held, loading) = deferred.hold(calls);

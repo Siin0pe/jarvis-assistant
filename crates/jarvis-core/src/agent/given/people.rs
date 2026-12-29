@@ -11,6 +11,7 @@ use serde_json::Value;
 use unicode_normalization::UnicodeNormalization as _;
 
 use super::named::names_whole;
+use crate::agent::prompt::is_attached_paths;
 use crate::mail_plugin;
 
 mod en;
@@ -84,7 +85,9 @@ fn answered(message: &ChatMessage, address: &str) -> bool {
 fn gives(message: &ChatMessage, address: &str) -> bool {
     match message {
         ChatMessage::User(parts) => parts.iter().any(|part| match part {
-            ToolContent::Text { text } => names_whole(text, address) || says(text, address),
+            ToolContent::Text { text } => {
+                !is_attached_paths(text) && (names_whole(text, address) || says(text, address))
+            }
             ToolContent::Image { .. } | ToolContent::ResourceLink { .. } => false,
         }),
         ChatMessage::System(text) | ChatMessage::Context(text) | ChatMessage::Tool { text, .. } => {

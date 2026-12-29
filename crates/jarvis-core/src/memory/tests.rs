@@ -27,7 +27,10 @@ fn turn(id: &str, input: UserInput, status: TurnStatus, ended_at_ms: u64) -> Arc
 }
 
 fn text(text: &str) -> UserInput {
-    UserInput::Text { text: text.into() }
+    UserInput::Text {
+        attachments: None,
+        text: text.into(),
+    }
 }
 
 #[test]

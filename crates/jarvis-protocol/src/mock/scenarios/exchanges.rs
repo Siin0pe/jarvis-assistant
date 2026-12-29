@@ -47,6 +47,7 @@ pub fn recent_exchanges() -> Vec<EventEnvelope> {
             Event::TurnStarted {
                 input: UserInput::Text {
                     text: "Et pour demain ?".to_owned(),
+                    attachments: None,
                 },
             },
         )

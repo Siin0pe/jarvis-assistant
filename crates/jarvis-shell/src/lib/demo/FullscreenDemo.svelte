@@ -7,6 +7,7 @@
   // the minimal view. Commands go nowhere: the replay plays the core's
   // answer. Dev only.
   import { onDestroy } from "svelte";
+  import { filesOf } from "../fullscreen/answer/request";
   import { Navigator } from "../nav/navigator.svelte";
   import type { EventEnvelope } from "../protocol/EventEnvelope";
   import Fullscreen from "../screens/Fullscreen.svelte";
@@ -20,6 +21,7 @@
 
   let store: HudStore | null = $state(null);
   let draft: string | undefined = $state();
+  let attached: readonly string[] | undefined = $state();
   let failure: string | null = $state(null);
   let stop = () => {};
   let destroyed = false;
@@ -35,7 +37,7 @@
     if (replay === null) throw new Error(`no fixture named ${name}`);
     if (destroyed) return replay.stop();
     stop = replay.stop;
-    if (params.atMs !== null) draft = typed(replay.events, params.atMs);
+    if (params.atMs !== null) ({ draft, attached } = typed(replay.events, params.atMs) ?? {});
     if (new URLSearchParams(location.search).has("minimal")) showMinimal(replay.store);
     store = replay.store;
   })().catch((e: unknown) => {
@@ -48,15 +50,18 @@
     if (settings !== null) replayed.state.settings = { ...settings, display: { ...settings.display, minimalView: true } };
   }
 
-  /** What the user has typed `atMs` into the fixture: its first typed request, before it is sent. */
-  function typed(events: EventEnvelope[], atMs: number): string | undefined {
+  /** What the user has typed `atMs` into the fixture, and its files: its first typed request, before it is sent. */
+  function typed(events: EventEnvelope[], atMs: number): { draft: string; attached: readonly string[] } | undefined {
     const sent = events.find((e) => e.event.type === "turn.started");
     if (sent?.event.type !== "turn.started" || sent.event.input.source !== "text") return undefined;
     const text = sent.event.input.text;
     const sentMs = sent.tsMs - events[0].tsMs;
     const fromMs = sentMs - TYPING.pauseMs - text.length * TYPING.perCharMs;
     if (fromMs < 0 || atMs < fromMs || atMs >= sentMs) return undefined;
-    return text.slice(0, Math.floor((atMs - fromMs) / TYPING.perCharMs));
+    return {
+      draft: text.slice(0, Math.floor((atMs - fromMs) / TYPING.perCharMs)),
+      attached: filesOf(sent.event.input),
+    };
   }
 
   onDestroy(() => {
@@ -68,5 +73,5 @@
 {#if failure !== null}
   <p role="alert">{failure}</p>
 {:else if store !== null}
-  <Fullscreen {nav} {store} {send} {draft} />
+  <Fullscreen {nav} {store} {send} {draft} {attached} />
 {/if}

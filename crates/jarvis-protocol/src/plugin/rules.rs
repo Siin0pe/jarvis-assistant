@@ -7,7 +7,8 @@
 //! no decision can meet a combination the manifest's check refuses.
 
 use super::access::ToolAccess;
-use super::manifest::{ManifestError, ToolPolicy};
+use super::manifest::ToolPolicy;
+use super::manifest_error::ManifestError;
 use crate::tool::{Localized, ToolLabel};
 use crate::verdict::PermissionReason;
 
@@ -33,6 +34,17 @@ pub struct ToolRules {
     pub untrusted_output: bool,
     /// Whether it gives figures that change (`ToolPolicy::live_data`).
     pub live_data: bool,
+    /// The attached files it opens, if any (`ToolPolicy::opens`).
+    pub opens: Option<FileOpener>,
+}
+
+/// The files a tool opens when the user attaches one (ADR-0126).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FileOpener {
+    /// The name of the argument that takes the file's path.
+    pub argument: String,
+    /// The extensions, lowercase and without their dot.
+    pub extensions: Vec<String>,
 }
 
 /// What a tool does to the data, and what goes with it.
@@ -114,7 +126,9 @@ impl ToolRules {
     /// wait sentence on
     /// a tool announced already ([`ManifestError::SlowAnnounced`]), a receipt
     /// on a tool that changes nothing
-    /// ([`ManifestError::ReceiptWithoutChange`]).
+    /// ([`ManifestError::ReceiptWithoutChange`]), or files opened by a tool
+    /// that does more than read one ([`ManifestError::OpensMoreThanAFile`],
+    /// [`ManifestError::OpensAsTrusted`], [`ManifestError::BadExtension`]).
     pub fn check(policy: &ToolPolicy) -> Result<(), ManifestError> {
         let name = || policy.name.clone();
         if policy.confirm.is_none() && policy.confirm_when.is_some() {
@@ -122,6 +136,17 @@ impl ToolRules {
         }
         if policy.receipt.is_some() && policy.access != ToolAccess::Changes {
             return Err(ManifestError::ReceiptWithoutChange(name()));
+        }
+        if !policy.opens.is_empty() {
+            if !policy.access.reads_only() || path_argument(&policy.paths).is_none() {
+                return Err(ManifestError::OpensMoreThanAFile(name()));
+            }
+            if !policy.untrusted_output {
+                return Err(ManifestError::OpensAsTrusted(name()));
+            }
+            if let Some(bad) = policy.opens.iter().find(|name| !is_extension(name)) {
+                return Err(ManifestError::BadExtension(bad.clone()));
+            }
         }
         let (confirm, slow) = (policy.confirm.is_some(), policy.slow.is_some());
         match policy.access {
@@ -140,6 +165,23 @@ impl ToolRules {
             | ToolAccess::Changes => Ok(()),
         }
     }
+}
+
+/// The one argument that is a path, when `paths` points to one and it is not
+/// inside another.
+fn path_argument(paths: &[String]) -> Option<&str> {
+    let [pointer] = paths else { return None };
+    let name = pointer.strip_prefix('/')?;
+    // `~` escapes a character of a pointer: no argument of ours has one.
+    (!name.is_empty() && !name.contains(['/', '~'])).then_some(name)
+}
+
+/// Whether `name` is an extension as `opens` writes one.
+fn is_extension(name: &str) -> bool {
+    !name.is_empty()
+        && name
+            .bytes()
+            .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit())
 }
 
 impl TryFrom<ToolPolicy> for ToolRules {
@@ -166,9 +208,16 @@ impl TryFrom<ToolPolicy> for ToolRules {
             always_allow_by,
             untrusted_output,
             live_data,
+            opens,
             slow,
             suggestion: _,
         } = policy;
+        let opens = path_argument(&paths)
+            .filter(|_| !opens.is_empty())
+            .map(|argument| FileOpener {
+                argument: argument.to_owned(),
+                extensions: opens,
+            });
         let effect = match access {
             ToolAccess::Reads => ToolEffect::Reads { slow },
             ToolAccess::ReadsShallow => ToolEffect::ReadsShallow { slow },
@@ -190,6 +239,7 @@ impl TryFrom<ToolPolicy> for ToolRules {
             always_allow_by,
             untrusted_output,
             live_data,
+            opens,
         })
     }
 }

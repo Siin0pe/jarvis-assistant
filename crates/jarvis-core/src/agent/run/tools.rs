@@ -14,6 +14,7 @@ use super::super::ports::RegisteredTool;
 use super::super::prompt::{self, PromptBudget};
 use super::super::skills::{LOAD_SKILL, load_skill_schema};
 use super::deferred::Deferred;
+use super::opened_earlier::remind;
 use super::parts::Parts;
 use super::retry::Retry;
 use super::stop::{Stop, race};
@@ -172,22 +173,23 @@ pub(super) async fn prepare(
         mail_plugin::serves(&owners),
     );
     let prompt::Conversation {
-        messages,
+        mut messages,
         history_turns,
     } = prompt::conversation(context, &skills, &off, &memories, &connections, &linkable)
         .map_err(Stop::Failed)?;
+    let input = prompt::input_text(&context.turn.input);
+    let pending = pending::read(&context.history, input, &owners);
+    // Reading a course again would end the wait for the answer to its quiz.
+    if pending.is_none() {
+        remind(&*parts.gate, context, &mut messages).map_err(Stop::Failed)?;
+    }
     let request = ChatRequest {
         model: context.profile.name.as_str().to_owned(),
         messages,
         tools: specs,
         thinking: Thinking::from_setting(context.thinking),
     };
-    let input = prompt::input_text(&context.turn.input);
-    let retry = if let Some(pending) = pending::read(&context.history, input, &owners) {
-        Retry::awaiting(pending)
-    } else {
-        Retry::default()
-    };
+    let retry = pending.map_or_else(Retry::default, Retry::awaiting);
     let with_tools = budget.less_tools(&request.tools);
     Ok(PreparedTurn {
         owners,

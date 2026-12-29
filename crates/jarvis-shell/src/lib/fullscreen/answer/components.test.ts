@@ -283,6 +283,21 @@ describe("the answer", () => {
     expect(find(root, ".answer")).not.toBeNull();
   });
 
+  it("shows the names of the files with their own request, never with the one being spoken", () => {
+    const { turn } = stateWith("Une réponse.");
+    if (turn === null) throw new Error("no turn");
+    const props = liveProps<{ turn: TurnView | null; clock: Clock; partial: string }>({
+      turn: { ...turn, input: { source: "text", text: "", attachments: ["/notes/cours.pdf"] } },
+      clock: { now: () => 0 },
+      partial: "",
+    });
+    const root = render(Answer, props);
+    expect(find(root, ".request").textContent).toContain("cours.pdf");
+    props.partial = "bonjour";
+    flushSync();
+    expect(find(root, ".request").textContent).toBe("« bonjour… »");
+  });
+
   it("keeps a running answer while the request line changes, then replaces it in place", () => {
     const state = stateWith("Une réponse.");
     const props = liveProps<{
@@ -355,7 +370,7 @@ describe("the keyboard entry", () => {
     input.dispatchEvent(new Event("input", { bubbles: true }));
     find<HTMLFormElement>(root, "form").requestSubmit();
     await vi.waitFor(() => expect(root.querySelector("input")).toBeNull());
-    expect(sent).toEqual([{ type: "turn.submit", text: "Quelle heure est-il ?" }]);
+    expect(sent).toEqual([{ type: "turn.submit", text: "Quelle heure est-il ?", attachments: null }]);
   });
 
   it("is not opened by a shortcut or by Space", () => {

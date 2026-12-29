@@ -301,8 +301,13 @@ pub(crate) struct FakeGate {
     pub(crate) live: Vec<String>,
     /// The tools that change nothing.
     pub(crate) reads: Vec<String>,
-    /// The tools whose results are text from outside.
+    /// The tools whose result is text from outside.
     pub(crate) untrusted: Vec<String>,
+    /// The tools of outside text each plan was told were read before it.
+    pub(crate) sources: Mutex<Vec<Vec<String>>>,
+    /// The tool that opens the attached files of each extension, by its
+    /// argument `path`.
+    pub(crate) opens: Vec<(&'static str, &'static str)>,
 }
 
 impl FakeGate {
@@ -333,6 +338,7 @@ impl PlanGate for FakeGate {
         _cancel: &CancellationToken,
     ) -> Vec<Reviewed> {
         self.plans.lock().push(calls.clone());
+        self.sources.lock().push(facts.untrusted_sources.to_vec());
         self.named.lock().push(facts.named.clone());
         self.plugins_off
             .lock()
@@ -386,6 +392,22 @@ impl PlanGate for FakeGate {
         self.live.iter().any(|live| live == tool)
     }
 
+    fn opens(&self, _plugin: &PluginId, tool: &str, extension: &str) -> Option<String> {
+        self.opens
+            .contains(&(extension, tool))
+            .then(|| "path".to_owned())
+    }
+
+    fn reads_file(&self, call: &ToolCall) -> Option<String> {
+        let opens = self.opens.iter().any(|(_, tool)| *tool == call.tool);
+        let path = call.arguments.get("path")?.as_str()?;
+        opens.then(|| path.to_owned())
+    }
+
+    fn untrusted_output(&self, call: &ToolCall) -> bool {
+        self.untrusted.contains(&call.tool)
+    }
+
     fn never(&self, tool: &str) -> bool {
         self.never.iter().any(|never| never == tool)
     }
@@ -396,10 +418,6 @@ impl PlanGate for FakeGate {
         } else {
             Vec::new()
         }
-    }
-
-    fn untrusted_output(&self, call: &ToolCall) -> bool {
-        self.untrusted.contains(&call.tool)
     }
 }
 
@@ -436,6 +454,7 @@ pub(crate) fn context(request: &str, history: Vec<Turn>) -> TurnContext {
     let current = turn(
         "t9",
         UserInput::Text {
+            attachments: None,
             text: request.to_owned(),
         },
         "",
@@ -499,6 +518,14 @@ pub(crate) fn tool_names(request: &jarvis_protocol::ChatRequest) -> Vec<&str> {
         .tools
         .iter()
         .map(|tool| tool.name.as_str())
+        .collect()
+}
+
+/// Twelve steps with a different call each: the same one would end the turn
+/// sooner.
+pub(crate) fn twelve_searches() -> Vec<Answer> {
+    (0..12)
+        .map(|n| calls(&[("files.search", &format!(r#"{{"page":{n}}}"#))]))
         .collect()
 }
 

@@ -6,7 +6,8 @@ use tokio_util::sync::CancellationToken;
 use walkdir::WalkDir;
 
 use crate::error::FilesError;
-use crate::path::{LIST_MAX, absolute, found, text};
+use crate::path::{LIST_MAX, Opened, READ_MAX_BYTES, TEXT_MAX_BYTES, absolute, found};
+use crate::picture::{Picture, picture};
 
 /// Search results at most, proposed (ADR-0063).
 pub const SEARCH_MAX_RESULTS: usize = 100;
@@ -90,13 +91,40 @@ pub fn search(path: &str, query: &str, cancel: &CancellationToken) -> Result<Str
     Ok(hits.join("\n"))
 }
 
-/// The text of a file.
+/// What a call gives the model.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Content {
+    /// A text: a file's, a list, what a change did.
+    Text(String),
+    /// An image the model can look at.
+    Image(Picture),
+}
+
+/// The UTF-8 text file at `path`, or the image there. What is valid text is
+/// text, whatever its first letters: « BMW » starts as a BMP image does.
 ///
 /// # Errors
 ///
-/// The path is refused, or it is not a small UTF-8 file.
-pub fn read(path: &str) -> Result<String, FilesError> {
-    text(absolute(path)?)
+/// The path is refused, or the file is neither, or is over
+/// [`TEXT_MAX_BYTES`] for a text and [`READ_MAX_BYTES`] for an image.
+pub fn read(path: &str) -> Result<Content, FilesError> {
+    let path = absolute(path)?;
+    let too_large = |path| FilesError::TooLargeToRead {
+        path,
+        text: TEXT_MAX_BYTES,
+        image: READ_MAX_BYTES,
+    };
+    let bytes = Opened::at(path)?
+        .whole(READ_MAX_BYTES)
+        .map_err(|error| match error {
+            FilesError::TooLarge { path, .. } => too_large(path),
+            other => other,
+        })?;
+    match String::from_utf8(bytes) {
+        Ok(text) if text.len() as u64 > TEXT_MAX_BYTES => Err(too_large(path.to_owned())),
+        Ok(text) => Ok(Content::Text(text)),
+        Err(not_text) => picture(path, not_text.into_bytes()).map(Content::Image),
+    }
 }
 
 #[cfg(test)]
@@ -202,5 +230,49 @@ mod tests {
         let root = dir.path().to_string_lossy();
         let found = search(&root, "secret", &CancellationToken::new()).expect("searched");
         assert_eq!(found, "Nothing found.");
+    }
+
+    /// A white pixel, as a BMP.
+    const PIXEL: &[u8] = b"BM\x3a\0\0\0\0\0\0\0\x36\0\0\0\x28\0\0\0\x01\0\0\0\x01\0\0\0\
+        \x01\0\x18\0\0\0\0\0\x04\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\xff\xff\xff\0";
+
+    #[test]
+    fn a_file_is_told_by_its_bytes_whatever_its_name() {
+        let dir = tempfile::tempdir().expect("a folder");
+        let image = dir.path().join("photo.txt");
+        fs::write(&image, PIXEL).expect("written");
+        let shown = read(&image.to_string_lossy()).expect("read");
+        assert!(matches!(shown, Content::Image(_)), "{shown:?}");
+        // A text that starts as a BMP, a GIF or a WebP image does.
+        for text in ["BMW 2024", "GIF animés", "Format: WEBP"] {
+            let file = dir.path().join("notes.png");
+            fs::write(&file, text).expect("written");
+            assert_eq!(
+                read(&file.to_string_lossy()).expect("read"),
+                Content::Text(text.to_owned())
+            );
+        }
+    }
+
+    #[test]
+    fn a_text_is_read_up_to_its_limit_and_an_image_up_to_a_larger_one() {
+        let dir = tempfile::tempdir().expect("a folder");
+        let refused = |name: &str, content: &[u8]| {
+            let file = dir.path().join(name);
+            fs::write(&file, content).expect("written");
+            read(&file.to_string_lossy()).err().map(|e| e.to_string())
+        };
+        let text = vec![b'a'; usize::try_from(TEXT_MAX_BYTES).expect("small") + 1];
+        assert_eq!(refused("long.txt", &text[1..]), None);
+        let over = refused("long.txt", &text).expect("over the limit");
+        let both = "too large: 256.0 KiB at most for a text, 8.0 MiB for an image";
+        assert!(over.ends_with(both), "{over}");
+        // An image of the same size is no text over its limit.
+        let mut image = PIXEL.to_vec();
+        image.resize(text.len(), 0);
+        assert_eq!(refused("photo.bmp", &image), None);
+        image.resize(usize::try_from(READ_MAX_BYTES).expect("small") + 1, 0);
+        let over = refused("photo.bmp", &image).expect("over the limit");
+        assert!(over.ends_with(both), "{over}");
     }
 }

@@ -624,6 +624,15 @@ describe("recent exchanges of the open conversation", () => {
     expect(state.exchanges).toHaveLength(1);
   });
 
+  it("names the files sent with no text", () => {
+    const state = initialState();
+    const input = { source: "text" as const, text: "", attachments: ["C:\\a\\cours.pdf", "/b/fiche.txt"] };
+    apply(state, envelope(1, { type: "turn.started", input }, "t1"));
+    apply(state, envelope(2, { type: "turn.delta", text: "Deux cours." }, "t1"));
+    apply(state, envelope(3, ended, "t1"));
+    expect(state.exchanges[0]?.request).toBe("cours.pdf, fiche.txt");
+  });
+
   it("a_deleted_session_leaves_no_exchange", () => {
     const state = initialState();
     let seq = runTurn(state, 1, "t1", "Bonjour", "Salut.");

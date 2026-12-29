@@ -26,7 +26,7 @@
     sending = true;
     error = null;
     try {
-      const outcome = await send({ type: "turn.submit", text });
+      const outcome = await send({ type: "turn.submit", text, attachments: null });
       error = refusal(outcome);
     } catch {
       error = texts.entry.unreachable;

@@ -26,7 +26,9 @@ mod updates;
 mod voice_settings;
 
 pub use activity::activity_turn;
-pub use answers::{answer_stream, live_transcript, long_answer, long_request, typed_stop};
+pub use answers::{
+    answer_stream, attached_files, live_transcript, long_answer, long_request, typed_stop,
+};
 pub use cards::{permission_command, permission_untrusted};
 pub use edges::{indicators, model_down, model_starting, web_search};
 pub use exchanges::recent_exchanges;
@@ -74,6 +76,7 @@ pub fn all() -> Vec<(&'static str, Vec<EventEnvelope>)> {
         ("long_answer", long_answer()),
         ("long_request", long_request()),
         ("typed_stop", typed_stop()),
+        ("attached_files", attached_files()),
         ("model_starting", model_starting()),
         ("model_down", model_down()),
         ("web_search", web_search()),

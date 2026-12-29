@@ -842,7 +842,7 @@ describe("the suggestions at rest", () => {
     button.click();
     await vi.waitFor(() => expect(button.getAttribute("aria-disabled")).toBeNull());
     expect(sent.filter((command) => command.type === "turn.submit")).toEqual([
-      { type: "turn.submit", text: "Cherche les dernières nouvelles" },
+      { type: "turn.submit", text: "Cherche les dernières nouvelles", attachments: null },
     ]);
 
     store.receive({

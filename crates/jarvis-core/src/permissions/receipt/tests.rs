@@ -20,6 +20,7 @@ fn cancel() -> ToolRules {
         always_allow_by: None,
         untrusted_output: false,
         live_data: false,
+        opens: None,
     }
 }
 

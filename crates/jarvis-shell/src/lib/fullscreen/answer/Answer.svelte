@@ -22,12 +22,13 @@
   import { briefReceipts, receiptLines, receiptsOf } from "../../receipts";
   import { stillMotion } from "../../still";
   import { texts } from "../../texts";
+  import FileChips from "../../ui/FileChips.svelte";
   import ReceiptLine from "../../ui/ReceiptLine.svelte";
   import AnswerPanel from "./AnswerPanel.svelte";
   import { Follow, atBottom } from "./follow";
   import { FrameTime } from "./frames.svelte";
   import { Reveal, WORD_FADE_MS, WORD_STEP_MS, opacityAt, shownCount } from "./reveal";
-  import { requestOf } from "./request";
+  import { filesOf, requestOf } from "./request";
   import { ANSWER_LINES, REQUEST_LINES, answerSize } from "./size";
 
   let {
@@ -76,7 +77,8 @@
   // a turn waiting on a card asks for no frame (ENF-02).
   const moving = $derived(lastAt !== null && frame.now < lastAt + WORD_FADE_MS);
   const request = $derived(turn === null ? null : requestOf(turn.input));
-  const requesting = $derived(request !== null || partial !== "");
+  const files = $derived(turn === null ? [] : filesOf(turn.input));
+  const requesting = $derived(request !== null || files.length > 0 || partial !== "");
   // A finished answer gives way to the request being spoken; a running one stays.
   const answerShown = $derived(turn !== null && (running || partial === ""));
   const ending = $derived(endingOf(turn));
@@ -203,8 +205,8 @@
           {#if partial !== ""}
             <p class="partial">{texts.quoted(`${partial}…`)}</p>
           {:else if request !== null}
-            <p>{texts.quoted(request)}</p>
-          {/if}
+              <p>{texts.quoted(request)}</p>
+            {/if}{#if partial === "" && files.length > 0}<FileChips paths={files} />{/if}
         </div>
       </div>
     {/if}

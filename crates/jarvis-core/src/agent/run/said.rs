@@ -25,7 +25,7 @@
 //! The model still reads its whole text in the conversation: only what the
 //! user sees and hears is cut.
 
-use super::super::claims::{self, Watch};
+use super::super::claims::{self, Given, Watch};
 use crate::SentenceSplitter;
 
 /// What a step lets out of its text, one state at a time.
@@ -81,6 +81,8 @@ pub(super) struct StepText {
     sent: usize,
     release: Release,
     splitter: SentenceSplitter,
+    /// What the model was given, against which its claims are read.
+    given: Given,
     /// The plugins' words, until they go out (`written.rs`).
     instead: Option<String>,
     /// Whether the step goes on from words already said: what it adds starts
@@ -95,9 +97,15 @@ impl StepText {
             sent: 0,
             release,
             splitter: SentenceSplitter::new(),
+            given: Given::default(),
             instead: None,
             adds: false,
         }
+    }
+
+    /// This step, its claims read as those of an answer to `given`.
+    pub(super) fn given(self, given: Given) -> Self {
+        Self { given, ..self }
     }
 
     /// A step of a turn where a tool ran (`acted`) waits until it proves to
@@ -166,7 +174,7 @@ impl StepText {
             // for the whole answer (ENF-01).
             Release::UntilSentence if !closed.is_empty() => Release::Open,
             Release::Judging(watch) => match closed.first() {
-                Some(first) if claims::matches(first, watch) => Release::Claimed,
+                Some(first) if claims::matches(first, self.given, watch) => Release::Claimed,
                 None if claims::could_begin(&self.text, watch) => Release::Judging(watch),
                 Some(_) | None => Release::Open,
             },
@@ -205,13 +213,13 @@ impl StepText {
         if self.release == Release::UntilEnded {
             if end == StepEnd::Calls {
                 self.text.clear();
-            } else if claims::matches(&self.text, Watch::ActionOnly) {
+            } else if claims::matches(&self.text, self.given, Watch::ActionOnly) {
                 return Ended::Cut;
             }
         }
         let claims = match self.release {
             Release::Claimed => true,
-            Release::Judging(watch) => claims::matches(&self.text, watch),
+            Release::Judging(watch) => claims::matches(&self.text, self.given, watch),
             Release::Open
             | Release::UntilSentence
             | Release::Held

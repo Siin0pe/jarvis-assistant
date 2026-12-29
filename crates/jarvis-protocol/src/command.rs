@@ -1,22 +1,23 @@
 //! Commands sent to the core by the HUD (Tauri IPC) and the CLI (named pipe,
 //! framed by [`PipeFrame`](crate::PipeFrame)), and their answers.
 
+use std::collections::BTreeMap;
+
 use jarvis_protocol_derive::WireName;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use crate::attachment::AttachedFiles;
 use crate::connection::{ConnectionText, ConnectionUrl};
+use crate::folder::JarvisFolder;
+use crate::history::{HistoryCursor, PageSize};
 use crate::ids::{
     ConnectionId, MemoryId, ModelProfileId, NoticeId, PlanId, PluginId, PopupId, SessionId,
     ToolCallId, TurnId,
 };
 use crate::memory::MemoryCursor;
-use crate::permission::{PermissionSettings, UserDecision};
-use std::collections::BTreeMap;
-
-use crate::folder::JarvisFolder;
-use crate::history::{HistoryCursor, PageSize};
 use crate::onboarding::OnboardingStep;
+use crate::permission::{PermissionSettings, UserDecision};
 use crate::plugin::SettingValue;
 use crate::settings::CoreSettings;
 use crate::shortcut::ShortcutAction;
@@ -25,48 +26,48 @@ use crate::voice::Lang;
 
 mod error;
 mod outcome;
-mod status;
-
-pub use status::CoreStatus;
-
 mod screen;
-pub use screen::HudScreen;
+mod status;
+mod typed;
 
 pub use error::CommandError;
 pub use outcome::CommandOutcome;
+pub use screen::HudScreen;
+pub use status::CoreStatus;
 
 /// Commands accepted by the core (spec §6.7).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS, WireName)]
-// `name()`: the command's `type` on the wire (`memory.list`), read from each
-// variant's `rename`; it names a command in an error or a log line
-// without its arguments, which may hold what the user typed.
+// `name()`: the command's `type` on the wire (`memory.list`), read from each variant's `rename`;
+// it names a command in an error or a log line without its arguments, which may be private.
 #[wire_name(get = "name")]
-// Unknown fields are refused (ADR-0007 §6). ts-rs does not read
-// `deny_unknown_fields` on an enum (`no-serde-warnings` keeps it quiet);
-// serde applies it, except on unit variants (`status`…), whose extra fields
-// are ignored: they carry no data, so nothing can be smuggled through them.
+// Unknown fields are refused (ADR-0007 §6). ts-rs does not read `deny_unknown_fields` on an enum
+// (`no-serde-warnings` keeps it quiet); serde applies it, except on unit variants (`status`…),
+// whose extra fields are ignored: they carry no data, so nothing can be smuggled through them.
 #[serde(tag = "type", rename_all_fields = "camelCase", deny_unknown_fields)]
 #[ts(export)]
 pub enum Command {
     /// Current state of the core (EF-16 `jarvis status`, HUD reload).
     #[serde(rename = "status")]
     Status,
-    /// Start a turn (EF-02, EF-16). While a turn runs, it is interrupted
-    /// first and the new one continues the same session, as a spoken request
-    /// does: the user is never told to wait. While a card is open, "oui" or
-    /// "non" answers it instead (reply `accepted`), as when said aloud. While
-    /// a turn runs, a "oui" or "non" that answers nothing (no card open, or
-    /// a "oui" to a card that names untrusted sources, ADR-0030) is refused
-    /// with `invalid_argument`, its reason for the user, and the turn goes on.
+    /// Start a turn (EF-02, EF-16). While a turn runs, it is interrupted first and the new one
+    /// continues the same session, as a spoken request does: the user is never told to wait. While
+    /// a card is open, "oui" or "non" answers it instead (reply `accepted`), as when said aloud.
+    /// While a turn runs, a "oui" or "non" that answers nothing (no card open, or a "oui" to a
+    /// card that names untrusted sources, ADR-0030) is refused with `invalid_argument`, its reason
+    /// for the user, and the turn goes on.
     ///
-    /// Only typed text: the core builds the other [`UserInput`](crate::UserInput) sources
-    /// itself (voice from `voice.final`, action from `tool.run`, notice
-    /// from a plugin), so the HUD or the CLI can never pass a request off
-    /// as a plugin's or as Jarvis's own words (ADR-0007 §6).
+    /// Only typed text and the paths of files: the core builds the other
+    /// [`UserInput`](crate::UserInput) sources itself (voice from `voice.final`, action from
+    /// `tool.run`, notice from a plugin), so the HUD or the CLI can never pass a request off as a
+    /// plugin's or as Jarvis's own words (ADR-0007 §6).
     #[serde(rename = "turn.submit")]
     TurnSubmit {
-        /// The request, as typed.
+        /// The request, as typed; empty when files are sent alone.
         text: String,
+        /// The files the user attached, their paths alone; `null` for none. A request with files
+        /// always starts a turn, its text never answers a card.
+        #[serde(deserialize_with = "crate::required::option")]
+        attachments: Option<AttachedFiles>,
     },
     /// Stop a turn (EF-05): the model request, the running tools (MCP
     /// `notifications/cancelled`) and the speech. `turn.ended { interrupted }`

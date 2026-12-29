@@ -32,6 +32,7 @@ fn turn(plugin: &str, tool: &str, outcome: ToolOutcome, awaits: Option<Awaits>) 
         session_id: SessionId::new("s1"),
         input: UserInput::Text {
             text: "Interroge-moi.".to_owned(),
+            attachments: None,
         },
         lang: Lang::Fr,
         output: "Qui a écrit ?".to_owned(),
@@ -130,6 +131,7 @@ fn a_wait_declared_by_a_request_that_left_is_not_taken_up_again() {
     let score = Turn {
         input: UserInput::Text {
             text: "Arrête le quiz, j'ai combien ?".to_owned(),
+            attachments: None,
         },
         ..asked()
     };
@@ -146,6 +148,7 @@ fn a_turn_cut_before_it_did_anything_is_no_exchange() {
     let left = Turn {
         input: UserInput::Text {
             text: "Arrête le quiz".to_owned(),
+            attachments: None,
         },
         ..cut
     };

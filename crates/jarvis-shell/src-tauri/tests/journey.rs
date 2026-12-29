@@ -42,9 +42,7 @@ async fn ready(setup: &Setup) -> (Jarvis, Receiver<EventEnvelope>) {
 /// Types `text` in the HUD.
 async fn submit(jarvis: &Jarvis, text: &str) -> CommandOutcome {
     jarvis
-        .handle(Command::TurnSubmit {
-            text: text.to_owned(),
-        })
+        .handle(Command::typed(text.to_owned()))
         .await
         .unwrap()
 }

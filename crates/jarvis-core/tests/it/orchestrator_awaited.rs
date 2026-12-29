@@ -99,6 +99,7 @@ async fn a_word_said_to_leave_frees_the_next_request() {
 async fn a_pause_or_a_stop_from_the_screen_frees_the_next_request() {
     let typed = Command::TurnSubmit {
         text: "pause".to_owned(),
+        attachments: None,
     };
     for command in [typed, Command::ListenPause, Command::ConversationSuspend] {
         let (mut s, first) = asked(&["Bravo."]).await;

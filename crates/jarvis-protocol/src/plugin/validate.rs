@@ -13,9 +13,9 @@ use super::interface::{
     event_scope,
 };
 use super::manifest::{
-    DuplicateKind, EngineSurface, ManifestError, PLUGIN_API, PluginManifest, PluginPermission,
-    SUGGESTION_MAX_CHARS,
+    EngineSurface, PLUGIN_API, PluginManifest, PluginPermission, SUGGESTION_MAX_CHARS,
 };
+use super::manifest_error::{DuplicateKind, ManifestError};
 use super::rules::ToolRules;
 use super::settings::SettingKind;
 use crate::connection::is_invisible;

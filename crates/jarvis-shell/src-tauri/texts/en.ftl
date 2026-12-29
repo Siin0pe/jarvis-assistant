@@ -39,3 +39,6 @@ start-failure-title = Jarvis could not start
 start-failure-fix-toml = Fix the line shown below, then start Jarvis again.
 start-failure-restart = Start Jarvis again. If the error comes back, reinstall it.
 start-failure-detail = Details:
+
+## Pasted image
+save-image = Save the image to attach

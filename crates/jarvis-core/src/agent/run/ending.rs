@@ -6,6 +6,7 @@ use jarvis_protocol::{EngineEvent, Lang, TurnContext};
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
+use super::super::attached::file_name;
 use super::stop::{Stop, emit};
 use crate::messages;
 use crate::quiet_tool::{self, Quiet};
@@ -76,6 +77,39 @@ pub(super) async fn say_refused(
 ) -> Result<(), Stop> {
     let text = messages::declined(lang);
     emit(events, cancel, EngineEvent::TextDelta(text)).await
+}
+
+/// Why the model does not see an attached image, as far as the core knows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Unseen {
+    /// The model in use has no vision projector.
+    BlindModel,
+    /// No running tool opens it.
+    NoTool,
+}
+
+/// Says that the images at `paths` cannot be seen, and why, in the turn's
+/// language. Jarvis says it, before the model answers: left to itself, the
+/// model described something else.
+pub(super) async fn say_unseen(
+    lang: Lang,
+    why: Unseen,
+    paths: &[&str],
+    cancel: &CancellationToken,
+    events: &mpsc::Sender<EngineEvent>,
+) -> Result<(), Stop> {
+    // A name came with its file: on one line, whatever it holds.
+    let names: String = paths
+        .iter()
+        .map(|path| file_name(path))
+        .collect::<Vec<_>>()
+        .join(", ")
+        .replace(char::is_control, " ");
+    let text = match why {
+        Unseen::BlindModel => messages::images_unseen(lang, &names),
+        Unseen::NoTool => messages::images_not_opened(lang, &names),
+    };
+    emit(events, cancel, EngineEvent::TextDelta(text + "\n")).await
 }
 
 /// Ends the turn after an answer cut by its length limit: on the plugins'

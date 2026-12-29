@@ -252,15 +252,14 @@ struct PlanState<'a> {
     tools_joined: bool,
     changed: bool,
     mail: MailWork,
-    images: Vec<ToolContent>,
+    answers: Vec<CallAnswer>,
     done: Vec<(String, u64)>,
     words: PlanWords,
-    messages: &'a mut Vec<ChatMessage>,
     seen: &'a mut Seen,
 }
 
 impl<'a> PlanState<'a> {
-    fn new(messages: &'a mut Vec<ChatMessage>, seen: &'a mut Seen) -> Self {
+    fn new(seen: &'a mut Seen) -> Self {
         Self {
             end: PlanEnd::Refused,
             ran: Calls::NoneRan,
@@ -268,10 +267,9 @@ impl<'a> PlanState<'a> {
             tools_joined: false,
             changed: false,
             mail: MailWork::default(),
-            images: Vec::new(),
+            answers: Vec::new(),
             done: Vec::new(),
             words: PlanWords::default(),
-            messages,
             seen,
         }
     }
@@ -322,8 +320,8 @@ impl<'a> PlanState<'a> {
         self.record_result(ctx, model_id, &call, result, None).await
     }
 
-    /// Writes the call's receipt (ADR-0132), emits `ToolResult` and appends
-    /// the tool message for the model.
+    /// Writes the call's receipt (ADR-0132), emits `ToolResult` and keeps what
+    /// the model reads of the call.
     async fn record_result(
         &mut self,
         ctx: RunCtx<'_>,
@@ -351,33 +349,21 @@ impl<'a> PlanState<'a> {
         self.ran = self.ran.max(Calls::of(result.outcome));
         self.words
             .take(&*ctx.parts.gate, call, &mut result, ctx.within.turn.lang);
-        let text = result_text(&result);
+        let answer = CallAnswer::of(model_id, &result);
         self.done
-            .extend(repeat::succeeded(&model_id, &result, &text));
-        self.images.extend(
-            result
-                .content
-                .iter()
-                .filter(|part| matches!(part, ToolContent::Image { .. }))
-                .cloned(),
-        );
+            .extend(repeat::succeeded(&answer.call_id, &result, &answer.text));
+        self.answers.push(answer);
         // The result moves into its event: only its images were copied.
         emit(
             ctx.events,
             ctx.cancel,
             EngineEvent::ToolResult { result, duration },
         )
-        .await?;
-        self.messages.push(ChatMessage::Tool {
-            call_id: model_id,
-            text,
-        });
-        Ok(())
+        .await
     }
 
-    fn finish(self) -> PlanOutcome {
-        self.messages.extend(images_message(self.images));
-        PlanOutcome {
+    fn finish(self) -> (PlanOutcome, Vec<CallAnswer>) {
+        let outcome = PlanOutcome {
             end: self.end,
             calls: self.ran,
             quiet: self.quiet,
@@ -386,7 +372,8 @@ impl<'a> PlanState<'a> {
             mail: self.mail,
             done: self.done,
             words: self.words,
-        }
+        };
+        (outcome, self.answers)
     }
 }
 
@@ -450,6 +437,63 @@ fn stronger(one: Option<Quiet>, other: Option<Quiet>) -> Option<Quiet> {
     }
 }
 
+/// What the model reads of one call.
+pub(super) struct CallAnswer {
+    /// The model's id for the call.
+    call_id: String,
+    text: String,
+    /// The images of the result, which `text` announces.
+    images: Vec<ToolContent>,
+    /// Whether the call succeeded and gave nothing but images.
+    images_alone: bool,
+}
+
+impl CallAnswer {
+    fn of(call_id: String, result: &ToolResult) -> Self {
+        // The result itself goes to the HUD: only its images are copied.
+        let images: Vec<ToolContent> = result
+            .content
+            .iter()
+            .filter(|part| matches!(part, ToolContent::Image { .. }))
+            .cloned()
+            .collect();
+        Self {
+            call_id,
+            text: result_text(result),
+            images_alone: result.outcome == ToolOutcome::Done
+                && !images.is_empty()
+                && images.len() == result.content.len(),
+            images,
+        }
+    }
+
+    /// The images, when the call gave nothing else; the whole answer
+    /// otherwise.
+    pub(super) fn into_images(self) -> Result<Vec<ToolContent>, Self> {
+        if self.images_alone {
+            Ok(self.images)
+        } else {
+            Err(self)
+        }
+    }
+}
+
+/// Gives the model `answers`: a tool message each, then their images.
+pub(super) fn push_answers(
+    messages: &mut Vec<ChatMessage>,
+    answers: impl IntoIterator<Item = CallAnswer>,
+) {
+    let mut images = Vec::new();
+    for answer in answers {
+        images.extend(answer.images);
+        messages.push(ChatMessage::Tool {
+            call_id: answer.call_id,
+            text: answer.text,
+        });
+    }
+    messages.extend(images_message(images));
+}
+
 /// The message that gives the model `images`, if any: chat tool messages
 /// carry text only, so images follow as a user message.
 fn images_message(images: Vec<ToolContent>) -> Option<ChatMessage> {
@@ -462,14 +506,8 @@ fn images_message(images: Vec<ToolContent>) -> Option<ChatMessage> {
     })
 }
 
-/// Has the calls of one answer reviewed together, then runs the allowed
-/// ones—adjacent reads together in the turn's task, changes and core or
-/// unknown tools one at a time as barriers (ADR-0168)—and gives every result
-/// to the model in call order. A call whose result is text from outside
-/// joins the turn's `untrusted_sources` in that same order, and a result's
-/// names join its names, which the next steps' plans carry. Returns how an
-/// allowed `listen.pause` or `turn.stop` ends the turn, and whether new
-/// tools joined (`plugins.enable`, `connections.link`, a connection added).
+/// Runs the calls of one answer ([`run_calls`]) and gives every result to the
+/// model, in call order.
 pub(super) async fn run_plan(
     parts: &Parts,
     within: Within<'_>,
@@ -479,9 +517,30 @@ pub(super) async fn run_plan(
     messages: &mut Vec<ChatMessage>,
     seen: &mut Seen,
 ) -> Result<PlanOutcome, Stop> {
+    let (outcome, answers) = run_calls(parts, within, calls, cancel, events, seen).await?;
+    push_answers(messages, answers);
+    Ok(outcome)
+}
+
+/// Has `calls` reviewed together, then runs the allowed ones—adjacent reads
+/// together in the turn's task, changes and core or unknown tools one at a
+/// time as barriers (ADR-0168)—and returns what the model reads of each, in
+/// call order. A call whose result is text from outside joins the turn's
+/// `untrusted_sources` in that same order, and a result's names join its
+/// names, which the next steps' plans carry. Returns how an allowed
+/// `listen.pause` or `turn.stop` ends the turn, and whether new tools joined
+/// (`plugins.enable`, `connections.link`, a connection added).
+pub(super) async fn run_calls(
+    parts: &Parts,
+    within: Within<'_>,
+    calls: Vec<(String, ToolCall)>,
+    cancel: &CancellationToken,
+    events: &mpsc::Sender<EngineEvent>,
+    seen: &mut Seen,
+) -> Result<(PlanOutcome, Vec<CallAnswer>), Stop> {
     // Every call of the answer waits for its tool to load: no plan to review.
     if calls.is_empty() {
-        return Ok(PlanOutcome::empty());
+        return Ok((PlanOutcome::empty(), Vec::new()));
     }
     let turn_id = &within.turn.id;
     // Cloned for `gate.review`, which takes ownership while `calls` keeps any
@@ -513,7 +572,7 @@ pub(super) async fn run_plan(
         named: &named,
         plugins_off: &plugins_off,
     };
-    let mut state = PlanState::new(messages, seen);
+    let mut state = PlanState::new(seen);
     for step in partition(&*parts.gate, calls, reviewed) {
         match step {
             PlanStep::Reads(reads) => {
@@ -556,9 +615,9 @@ pub(super) async fn run_plan(
             }
         }
     }
-    let mut outcome = state.finish();
+    let (mut outcome, answers) = state.finish();
     if account_card && outcome.end == PlanEnd::UserRefused {
         outcome.end = PlanEnd::NotNow;
     }
-    Ok(outcome)
+    Ok((outcome, answers))
 }

@@ -281,6 +281,7 @@ async fn a_size_chosen_during_an_answer_is_launched_after_it() {
         Event::TurnStarted {
             input: UserInput::Text {
                 text: "passe le contexte à 128k".to_owned(),
+                attachments: None,
             },
         },
     );

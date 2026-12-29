@@ -242,6 +242,7 @@ async fn a_typed_request_is_not_gone_on_with() {
     let (mut rig, _) = Rig::started().await;
     let typed = UserInput::Text {
         text: "Bonjour".to_owned(),
+        attachments: None,
     };
     rig.orchestrator.submit(typed).await.unwrap();
     until(&mut rig.events, |envelope| {

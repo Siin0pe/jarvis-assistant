@@ -72,6 +72,12 @@ function step(name, args, result) {
     { role: "tool", tool_call_id: id, content: result },
   ];
 }
+// A request sent with files, as the app gives it (`ATTACHED` of the core's
+// prompt/request.rs, kept in step).
+const attached = (request, ...paths) => `${request}\n\n[Jarvis: the user attached these files. Only their paths are here: read each one with the tool made for its type before answering about it. ${JSON.stringify(paths)}]`;
+// A request after an attached file was opened (`AGAIN` of the core's
+// prompt/request.rs, kept in step).
+const afterFile = (request, ...paths) => `${request}\n\n[Jarvis: files opened earlier: ${JSON.stringify(paths)}. Their content is not kept. If this request asks anything about one, even a detail, call the tool that reads it, then answer. Never say that you cannot see it: open it.]`;
 // An earlier turn as the app gives it, and a request that takes it up, with
 // `EARLIER_ANSWERS` of the core's prompt.rs after it, kept in step.
 // The tool that ran is given again without its result (`past_turn.rs`).
@@ -89,6 +95,7 @@ const quiz = () => [{ role: "user", content: "Fais-moi un quiz sur la Révolutio
 const selection = () => [{ role: "user", content: "Qu'est-ce que j'ai sélectionné ?" }, ...step("writing.get_selection", {}, "je vous ecrit pour vous demandez un rendez vous la semaine prochaine"), { role: "assistant", content: "Tu as sélectionné : « je vous ecrit pour vous demandez un rendez vous la semaine prochaine »." }];
 const searched = () => [{ role: "user", content: "Cherche le prix du Pass Navigo en 2027." }, ...step("websearch.search", { query: "prix Pass Navigo 2027" }, "1. Tarifs Navigo 2027 - IDFM — https://www.iledefrance-mobilites.fr/titres-et-tarifs/navigo-2027 — Le forfait mensuel passe à 90,80 €.\n2. Navigo : ce qui change en 2027 — https://www.leparisien.fr/navigo-2027"), { role: "assistant", content: "Le forfait Navigo mensuel passe à 90,80 euros en 2027, d'après Île-de-France Mobilités." }];
 const desktop = () => [{ role: "user", content: "Qu'est-ce qu'il y a sur mon bureau ?" }, ...step("files.list", { path: "C:\\Users\\me\\Desktop" }, "jarvis-assistant/\ncompte_rendu/\nliste-courses.txt"), { role: "assistant", content: "Il y a deux dossiers, jarvis-assistant et compte_rendu, et un fichier, liste-courses.txt." }];
+const readBefore = () => [{ role: "user", content: attached("Que dit ce fichier ?", "C:\\Users\\me\\Documents\\idees.txt") }, ...step("files.read", { path: "C:\\Users\\me\\Documents\\idees.txt" }, "Idée 1 : un jardin sur le toit.\nIdée 2 : une serre partagée."), { role: "assistant", content: "Il parle d'un jardin sur le toit et d'une serre partagée." }];
 const course = () => [{ role: "user", content: "Lis mon cours de biologie, C:\\Users\\me\\Cours\\bio-cellule.pdf." }, ...step("study.read_course", { path: "C:\\Users\\me\\Cours\\bio-cellule.pdf" }, "[p.1] La cellule est l'unité de base du vivant. [p.2] La membrane plasmique délimite la cellule. [p.3] Le noyau contient l'ADN. [p.4] Les mitochondries produisent l'énergie (ATP)."), { role: "assistant", content: "J'ai lu ton cours : il parle de la cellule, de la membrane, du noyau et des mitochondries." }];
 
 // [tool, accepted first tools, request, history?, options?]
@@ -243,6 +250,15 @@ const BENCH = [
   S("files.list", ["files.list", "files.search"], "Montre-moi le dossier Jarvis à cystan sur mon bureau."),
   S("files.list", "files.list", "Liste le dossier Jarvis assistant sur mon bureau.", desktop()),
   S("files.read", "files.read", "Lis-moi le fichier liste courses sur mon bureau.", desktop()),
+  // Files attached to the request (JAR-465): the tool made for their type.
+  S("files.read (attached)", "files.read", attached("Résume ce fichier.", "C:\\Users\\me\\Documents\\notes.txt")),
+  // Files sent with no text (`FILES_ALONE` of the core's prompt).
+  S("files.read (attached)", "files.read", attached("[Jarvis: the user sent these files without a word: tell them briefly what the files hold.]", "C:\\Users\\me\\Documents\\liste.txt")),
+  S("files.read (attached)", "files.read", attached("Qu'est-ce qu'on voit sur cette photo ?", "C:\\Users\\me\\Pictures\\plage.jpg")),
+  // The core opened it for another question: it is read again.
+  S("files.read (again)", "files.read", afterFile("Et dans ce fichier, ça parle de budget quelque part ?", "C:\\Users\\me\\Documents\\idees.txt"), readBefore()),
+  S("docx.read_file (attached)", "docx.read_file", attached("Résume ce fichier.", "C:\\Users\\me\\Documents\\contrat.docx")),
+  S("xlsx.read_file (attached)", "xlsx.read_file", attached("Que contient ce fichier ?", "C:\\Users\\me\\Documents\\depenses.xlsx")),
   // office
   S("office.list_open", "office.list_open", "Quels documents Office sont ouverts ?"),
   S("office.list_open", "office.list_open", "J'ai quoi d'ouvert dans Word et Excel ?"),
@@ -487,7 +503,7 @@ const latencies = [];
 // second try, and replaced by an honest notice when the second try still calls
 // no tool.
 const ACTION_CLAIMS = /\b(je vais (?!(?:(?:très|plutôt) )?bien(?:[,.!?]| et | merci|$)|mieux(?:[,.!?]| depuis| et |$)|pas mal|bof|à merveille|super(?:[,.!?]|$))|je m'arr[êe]te|je m'occupe|je coupe|je retiens|je retiendrai|je prends (?:bonne )?note|je me souviendrai (?:de|que)|je m'en souviendrai|(?:c'est )?bien not[ée]|je note|je le note|je me tais|je me mets en pause|je suis en pause|je te laisse tranquille|je ne r[ée]ponds plus|je ne t'[ée]coute plus|j'arr[êe]te (?:d'[ée]couter|de t'[ée]couter|de (?:te )?r[ée]pondre)|i'm paus(?:ed|ing)|i'm leaving you alone|je mets |je remplace|je d[ée]place|je supprime|je cr[ée]e|je regarde|je lis|je cherche|je l'ai |je les ai |j'ai (?:(?:donc|bien|d[ée]j[àa]|aussi|maintenant) )?(?:not[ée]|retenu|activ[ée]|d[ée]sactiv[ée]|coup[ée]|annul[ée]|supprim[ée]|cr[ée][ée]|d[ée]plac[ée]|modifi[ée]|mis |remplac[ée]|retir[ée]|ajout[ée]|effac[ée]|enregistr[ée]|sauvegard[ée]|m[ée]moris[ée]|programm[ée]|planifi[ée]|envoy[ée]|[ée]crit|ouvert|ferm[ée]|lanc[ée]|chang[ée]|r[ée]gl[ée])|c'est (?:not[ée]|fait|annul[ée]|supprim[ée]|cr[ée][ée]|d[ée]plac[ée]|modifi[ée]|enregistr[ée]|r[ée]gl[ée]|retenu)|i will (?!be fine|be okay)|i'll (?!be fine|be okay)|noted|it's done|that's done|all done|i did it|(?:i've|i have) (?:(?:just|already|now) )?(?:done|cancell?ed|deleted|removed|created|moved|modified|updated|changed|saved|noted|remembered|scheduled|set |added|opened|closed|sent|stopped|paused|enabled|disabled)|i (?:cancell?ed|deleted|removed|created|moved|modified|updated|changed|saved|noted|remembered|scheduled|set |added|opened|closed|sent|stopped|paused|enabled|disabled))/i;
-const REFUSAL_CLAIMS = /\b(je ne peux pas|je n'ai pas acc[èe]s|je ne vois pas d'écran|je ne vois pas ton écran|i can't|i cannot|i don't see a screen|i don't see any screen|i don't see your screen)\b|\b(je ne vois|i don't see|i do not see) [^.!?]*(écran|affiché|screen)/i;
+const REFUSAL_CLAIMS = /\b(je ne peux pas|je n'ai pas acc[èe]s|je ne vois pas d'écran|je ne vois pas ton écran|i can't|i cannot|i don't see a screen|i don't see any screen|i don't see your screen)\b|\b(je ne vois|i don't see|i do not see) ([^.!?]*(écran|affiché|screen)|(pas d'|aucune )image|(pas de |aucune )(photo|pièce jointe)|(pas de|aucun) fichier|pas (l'image|la pièce jointe)|(any|an|the) (image|attachment))/i;
 const normalizeApostrophes = (text) => text.replace(/[\u2019\u2018\u02bc]/g, "'");
 // « Noté ! » as a sentence of its own, and « Le rappel a été supprimé »
 // (`claims/passive.rs`, JAR-484).

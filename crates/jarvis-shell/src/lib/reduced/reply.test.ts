@@ -142,6 +142,26 @@ describe("the reduced window's reply box", () => {
     expect(find(root, ".reply .answer").textContent).toBe("Pluie prévue.");
   });
 
+  it("names the files of a request, sent with words or alone, before any answer", () => {
+    const { store, root } = mountBubble();
+    const asked = (turnId: string, text: string) =>
+      send(store, turnId, {
+        type: "turn.started",
+        input: { source: "text", text, attachments: ["/docs/cours.txt"] },
+      });
+    const request = () => find<HTMLElement>(root, ".reply .request");
+
+    asked("turn-1", "Résume");
+    expect(request().textContent).toContain("« Résume »");
+    expect(find(request(), "li").textContent?.trim()).toBe("cours.txt");
+    send(store, "turn-1", ended("done"));
+
+    asked("turn-2", "");
+    expect(request().textContent).not.toContain("«");
+    expect(find(request(), "li").textContent?.trim()).toBe("cours.txt");
+    expect(root.querySelector(".reply .answer")).toBeNull();
+  });
+
   it("keeps a short turn that starts and finishes in the same synchronous batch", () => {
     const { store, root } = mountBubble();
     send(

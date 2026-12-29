@@ -1,7 +1,7 @@
 //! The context budget of a request: how many estimated tokens one
 //! request may carry, and how a conversation that outgrows it is cut.
 
-use jarvis_protocol::{ChatMessage, ToolContent, ToolSpec, link_line_len};
+use jarvis_protocol::{ChatMessage, ScreenReading, ToolContent, ToolSpec, link_line_len};
 
 /// The profile's context size the budget is computed from (spec §6.3).
 pub(crate) const CONTEXT_TOKENS: usize = jarvis_protocol::CATALOGUE_CONTEXT as usize;
@@ -34,6 +34,11 @@ impl PromptBudget {
         Self {
             tokens: self.tokens.saturating_sub(taken),
         }
+    }
+
+    /// The most images of a turn a request keeps ([`drop_old_images`]).
+    pub(crate) fn images_max(self) -> usize {
+        (self.tokens / 2 / IMAGE_TOKENS).max(1)
     }
 
     /// The estimated tokens the tools' definitions may take (proposed): half
@@ -77,6 +82,9 @@ pub(crate) fn fits(
     Ok(())
 }
 
+/// The bytes of text one token is estimated to take.
+const BYTES_PER_TOKEN: usize = 3;
+
 /// The tokens a text is estimated to take: one per 3 bytes of UTF-8, the
 /// estimate the system prompt's budget test uses. A cautious estimate for
 /// prose, not a bound: digits, emoji or non-Latin text can take more.
@@ -87,7 +95,7 @@ pub(crate) fn estimated_tokens(text: &str) -> usize {
 /// [`estimated_tokens`] of a length already counted, without building the
 /// text.
 fn estimated_bytes(bytes: usize) -> usize {
-    bytes.div_ceil(3)
+    bytes.div_ceil(BYTES_PER_TOKEN)
 }
 
 /// The tokens a tool's input schema is estimated to take, counted as it is
@@ -113,10 +121,16 @@ fn schema_tokens(schema: &serde_json::Value) -> usize {
     estimated_bytes(count.0)
 }
 
-/// The tokens an image is estimated to take (proposed): a 1920×1080 screen
-/// capture at one token per 32×32 pixels. The server reads the picture, not
-/// its base64 text, which would count a capture for the whole context.
-const IMAGE_TOKENS: usize = 2_048;
+/// The tokens an image is estimated to take: the most the server gives one
+/// (`--image-max-tokens`), in the reading that gives the most. It reads the
+/// picture, not its base64 text, which would count a capture for the whole
+/// context.
+const IMAGE_TOKENS: usize = ScreenReading::Precise.image_max_tokens() as usize;
+
+/// The most images one request may be about, so that the model still sees
+/// the first when it answers: what half the budget holds
+/// ([`drop_old_images`]) once the tools took their half.
+pub(crate) const IMAGES_MAX: usize = PROMPT_TOKENS / 2 / 2 / IMAGE_TOKENS;
 
 /// The estimated tokens of one message.
 fn message_tokens(message: &ChatMessage) -> usize {
@@ -146,16 +160,30 @@ fn part_tokens(part: &ToolContent) -> usize {
     }
 }
 
-/// Replaces a screen capture of the turn taken out of the request.
-const IMAGE_REMOVED: &str = "[An older image was removed to fit the context.]";
+/// Replaces an image of the turn taken out of the request.
+const IMAGE_REMOVED: &str = "[An older image was removed to fit the context: you cannot see it \
+any more. Tell the user which images your answer is about.]";
 
-/// Keeps the newest images the turn's tools returned, as many as half the
-/// budget holds and one at least (proposed), and replaces the older ones by a
-/// note: they would otherwise push the whole history and every result out.
-/// `turn` is the messages that follow the current request.
+/// Keeps as many images of the turn as half the budget holds, and one at
+/// least (proposed), and replaces the others by a note: they would otherwise
+/// push the whole history and every result out. The images of the request,
+/// the first message of `turn`, are what the user asks about, so they keep
+/// their place and the tools' older ones leave first. The newest of the tools'
+/// always stays, or the model would never see what it just asked for.
 fn drop_old_images(turn: &mut [ChatMessage], budget: PromptBudget) {
-    let mut left = (budget.tokens / 2 / IMAGE_TOKENS).max(1);
-    for message in turn.iter_mut().rev() {
+    let Some((request, after)) = turn.split_first_mut() else {
+        return;
+    };
+    let most = budget.images_max();
+    let attached = keep_newest_images(std::slice::from_mut(request), most);
+    keep_newest_images(after, (most - attached).max(1));
+}
+
+/// Keeps the newest `most` images of `messages` and replaces the older ones by
+/// a note; returns how many it kept.
+fn keep_newest_images(messages: &mut [ChatMessage], most: usize) -> usize {
+    let mut kept = 0;
+    for message in messages.iter_mut().rev() {
         let ChatMessage::User(parts) = message else {
             continue;
         };
@@ -163,8 +191,8 @@ fn drop_old_images(turn: &mut [ChatMessage], budget: PromptBudget) {
             if !matches!(part, ToolContent::Image { .. }) {
                 continue;
             }
-            if left > 0 {
-                left -= 1;
+            if kept < most {
+                kept += 1;
             } else {
                 *part = ToolContent::Text {
                     text: IMAGE_REMOVED.to_owned(),
@@ -172,6 +200,7 @@ fn drop_old_images(turn: &mut [ChatMessage], budget: PromptBudget) {
             }
         }
     }
+    kept
 }
 
 /// Tells the model that a tool result was cut to fit the context.
@@ -192,7 +221,8 @@ pub(crate) struct Conversation {
 /// Brings a request towards `budget`: removes the turn's older images, cuts
 /// each tool result to half of it at most (proposed), so one result never
 /// pushes the whole conversation out, then drops the oldest history turns,
-/// whole, then shortens the longest tool results. An image removed or a result
+/// whole, then shortens the long tool results, the oldest first: a file read in
+/// several calls keeps the part just read. An image removed or a result
 /// cut tells the model so. The system prompt, the current request and the
 /// arguments of the turn's calls are never cut, so a request made of them
 /// alone may still pass the budget.
@@ -203,7 +233,7 @@ pub(crate) fn bound(
 ) {
     // The system prompt, the history, the request's context, then the request.
     let request = 2 + history_turns.iter().sum::<usize>();
-    if let Some(turn) = messages.get_mut(request + 1..) {
+    if let Some(turn) = messages.get_mut(request..) {
         drop_old_images(turn, budget);
     }
     let most = budget.tokens / 2;
@@ -231,24 +261,31 @@ pub(crate) fn bound(
     history_turns.drain(..turns);
 
     while total > budget.tokens {
-        // The longest result still longer than the note that would replace it.
-        let Some(text) = messages
+        let mut results: Vec<&mut String> = messages.iter_mut().filter_map(shortenable).collect();
+        let longest = results.iter().map(|text| text.len()).max().unwrap_or(0);
+        // The oldest of the long ones (at least half the longest, proposed),
+        // so a short one is never cut to spare a long one.
+        let Some(text) = results
             .iter_mut()
-            .filter_map(|message| match message {
-                ChatMessage::Tool { text, .. } if text.len() > TRUNCATED.len() => Some(text),
-                ChatMessage::System(_)
-                | ChatMessage::Context(_)
-                | ChatMessage::User(_)
-                | ChatMessage::Assistant { .. }
-                | ChatMessage::Tool { .. } => None,
-            })
-            .max_by_key(|text| text.len())
+            .find(|text| text.len() >= longest.div_ceil(2))
         else {
             break;
         };
         let before = estimated_tokens(text);
         truncate(text, total - budget.tokens);
         total -= before - estimated_tokens(text);
+    }
+}
+
+/// The text of a tool result longer than the note that would replace it.
+fn shortenable(message: &mut ChatMessage) -> Option<&mut String> {
+    match message {
+        ChatMessage::Tool { text, .. } if text.len() > TRUNCATED.len() => Some(text),
+        ChatMessage::System(_)
+        | ChatMessage::Context(_)
+        | ChatMessage::User(_)
+        | ChatMessage::Assistant { .. }
+        | ChatMessage::Tool { .. } => None,
     }
 }
 

@@ -109,6 +109,24 @@ describe("History", () => {
     expect(find(root, "article .end").textContent).not.toBe("");
   });
 
+  it("shows the files sent with a request between its text and its time", async () => {
+    const attachments = ["C:\\Users\\me\\Documents\\cours.pdf"];
+    const { root } = await withTurns(([turn]) => [
+      { ...turn, input: { source: "text", text: "Résume ce cours.", attachments } },
+    ]);
+    const chips = find(root, "article .request + .files");
+    expect(chips.textContent).toContain("cours.pdf");
+    expect(chips.nextElementSibling?.tagName).toBe("TIME");
+  });
+
+  it("names a conversation opened by files alone after them", async () => {
+    const attachments = ["/home/me/cours.pdf", "/home/me/fiche.txt"];
+    const { root } = await withTurns(([turn]) => [{ ...turn, input: { source: "text", text: "", attachments } }]);
+    expect(find(root, "article h1").textContent).toBe("cours.pdf, fiche.txt");
+    expect(root.querySelector("article .request")).toBeNull();
+    expect(find(root, "article .files").textContent).toContain("fiche.txt");
+  });
+
   it("opens the conversation chosen", async () => {
     const { root, sent } = await screen("history");
     const buttons = [...root.querySelectorAll<HTMLButtonElement>("[data-history-list] button")];

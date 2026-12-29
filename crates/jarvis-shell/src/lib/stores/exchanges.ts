@@ -3,6 +3,8 @@
 // `turnId`, and filtered to exclude the turn currently shown at the bottom of
 // the full screen.
 
+import { fileName } from "../file-name";
+import { filesOf } from "../fullscreen/answer/request";
 import type { Exchange } from "../protocol/Exchange";
 import type { Session } from "../protocol/Session";
 import type { Turn } from "../protocol/Turn";
@@ -10,9 +12,10 @@ import type { TurnId } from "../protocol/TurnId";
 import type { UserInput } from "../protocol/UserInput";
 import { RECENT_EXCHANGES_KEPT, RECENT_EXCHANGES_MAX } from "./state";
 
-/** What the user asked; `null` for a notice spoken by Jarvis. */
+/** What the user asked, or the names of the files sent alone; `null` for a notice spoken by Jarvis. */
 export function exchangeRequest(input: UserInput): string | null {
-  return input.source === "notice" ? null : input.text;
+  if (input.source === "notice") return null;
+  return input.text || filesOf(input).map(fileName).join(", ");
 }
 
 /** Whether a turn has finished (done, interrupted or failed). */

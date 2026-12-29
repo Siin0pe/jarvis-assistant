@@ -3,6 +3,8 @@
 use std::io;
 use std::path::PathBuf;
 
+use bytesize::ByteSize;
+
 /// A refused or failed operation, as the model reads it.
 #[derive(Debug, thiserror::Error)]
 pub enum FilesError {
@@ -27,10 +29,54 @@ pub enum FilesError {
     /// A folder, a device or a pipe where a file is needed.
     #[error("{0:?} is not a regular file")]
     NotAFile(PathBuf),
-    /// Over [`READ_MAX_BYTES`](crate::READ_MAX_BYTES).
-    #[error("{0:?} is too large")]
-    TooLarge(PathBuf),
-    /// Bytes that are not UTF-8 text.
+    /// Over the limit of what is read or written.
+    #[error("{path:?} is too large: {} at most", ByteSize(*max))]
+    TooLarge {
+        /// The file.
+        path: PathBuf,
+        /// The limit, in bytes.
+        max: u64,
+    },
+    /// Over the limit of what is opened, which depends on what it is.
+    #[error(
+        "{path:?} is too large: {} at most for a text, {} for an image",
+        ByteSize(*text),
+        ByteSize(*image)
+    )]
+    TooLargeToRead {
+        /// The file.
+        path: PathBuf,
+        /// The limit of a text, in bytes.
+        text: u64,
+        /// The limit of an image, in bytes.
+        image: u64,
+    },
+    /// An image of a kind the model is not given.
+    #[error(
+        "you do not see {path:?}: it is an image of the kind {kind}, and only PNG, JPEG, WebP and \
+         BMP can be opened. The user can save it as one of them"
+    )]
+    NotShown {
+        /// The file.
+        path: PathBuf,
+        /// Its kind, a MIME type.
+        kind: &'static str,
+    },
+    /// An image that would take too much memory once decoded.
+    #[error(
+        "{0:?} is an image with too many pixels to be opened. The user can save a smaller copy of \
+         it"
+    )]
+    TooManyPixels(PathBuf),
+    /// An image that cannot be decoded.
+    #[error("{path:?} is a damaged image: {source}")]
+    Damaged {
+        /// The file.
+        path: PathBuf,
+        /// What is wrong with it.
+        source: image::ImageError,
+    },
+    /// Bytes that are not UTF-8 text, nor an image `files.read` shows.
     #[error("{0:?} is not UTF-8 text")]
     NotText(PathBuf),
     /// The file is marked read-only.

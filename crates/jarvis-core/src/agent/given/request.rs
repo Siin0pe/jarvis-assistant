@@ -2,6 +2,8 @@
 
 use jarvis_protocol::{ChatMessage, ToolContent};
 
+use crate::agent::prompt::is_attached_paths;
+
 mod en;
 mod fr;
 
@@ -9,7 +11,8 @@ mod fr;
 /// and a question of Jarvis just before it with what it answers: « Demain à 9
 /// heures ? », « Oui ». The question may stand anywhere in what Jarvis said
 /// since: a sentence or a notice may follow it. An older request is left out:
-/// its words are its own.
+/// its words are its own. So are the names of the files attached: « Recette 45
+/// minutes.pdf » asks for no timer of 45 minutes.
 pub(super) fn parts(messages: &[ChatMessage]) -> Vec<Part<'_>> {
     let mut parts = Vec::new();
     // Whether the message read is after the request, and whether a question
@@ -23,8 +26,12 @@ pub(super) fn parts(messages: &[ChatMessage]) -> Vec<Part<'_>> {
                     break;
                 }
                 parts.extend(held.iter().filter_map(|part| match part {
-                    ToolContent::Text { text } => Some(Part::Said(text)),
-                    ToolContent::Image { .. } | ToolContent::ResourceLink { .. } => None,
+                    ToolContent::Text { text } if !is_attached_paths(text) => {
+                        Some(Part::Said(text))
+                    }
+                    ToolContent::Text { .. }
+                    | ToolContent::Image { .. }
+                    | ToolContent::ResourceLink { .. } => None,
                 }));
                 request = false;
                 question = false;

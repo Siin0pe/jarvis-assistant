@@ -38,7 +38,7 @@ fn commands_use_spec_names() {
         (Command::ListenWake, "listen.wake"),
         (Command::VoiceMute { muted: true }, "voice.mute"),
         (Command::VoicePtt { pressed: true }, "voice.ptt"),
-        (Command::TurnSubmit { text: "hi".into() }, "turn.submit"),
+        (Command::typed("hi".into()), "turn.submit"),
         (
             Command::TurnInterrupt {
                 turn_id: TurnId::new("t1"),

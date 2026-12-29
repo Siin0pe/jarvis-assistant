@@ -187,7 +187,9 @@ impl OpenSession {
                 turn_id: turn.id.clone(),
                 request: match &turn.input {
                     UserInput::Notice { .. } => None,
-                    UserInput::Text { text }
+                    // Files sent alone: their names, as in the history.
+                    UserInput::Text { text, .. } if text.is_empty() => Some(turn.input.preview()),
+                    UserInput::Text { text, .. }
                     | UserInput::Voice { text, .. }
                     | UserInput::Action { text, .. } => Some(text.clone()),
                 },

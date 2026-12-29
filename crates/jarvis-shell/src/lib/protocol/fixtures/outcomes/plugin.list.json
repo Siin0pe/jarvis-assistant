@@ -48,6 +48,7 @@
               "alwaysAllowBy": null,
               "untrustedOutput": false,
               "liveData": false,
+              "opens": [],
               "suggestion": {
                 "en": "Search the latest news",
                 "fr": "Cherche les dernières nouvelles"
@@ -67,7 +68,8 @@
               "ids": [],
               "alwaysAllowBy": null,
               "untrustedOutput": false,
-              "liveData": false
+              "liveData": false,
+              "opens": []
             }
           ]
         },
@@ -125,7 +127,8 @@
               "ids": [],
               "alwaysAllowBy": null,
               "untrustedOutput": false,
-              "liveData": false
+              "liveData": false,
+              "opens": []
             },
             {
               "name": "files.read",
@@ -141,7 +144,8 @@
               "ids": [],
               "alwaysAllowBy": null,
               "untrustedOutput": false,
-              "liveData": false
+              "liveData": false,
+              "opens": []
             },
             {
               "name": "files.write",
@@ -157,7 +161,8 @@
               "ids": [],
               "alwaysAllowBy": null,
               "untrustedOutput": false,
-              "liveData": false
+              "liveData": false,
+              "opens": []
             },
             {
               "name": "files.delete",
@@ -173,7 +178,8 @@
               "ids": [],
               "alwaysAllowBy": null,
               "untrustedOutput": false,
-              "liveData": false
+              "liveData": false,
+              "opens": []
             },
             {
               "name": "system.run",
@@ -189,7 +195,8 @@
               "ids": [],
               "alwaysAllowBy": null,
               "untrustedOutput": false,
-              "liveData": false
+              "liveData": false,
+              "opens": []
             },
             {
               "name": "files.recent",
@@ -205,7 +212,8 @@
               "ids": [],
               "alwaysAllowBy": null,
               "untrustedOutput": false,
-              "liveData": false
+              "liveData": false,
+              "opens": []
             }
           ]
         },
@@ -267,7 +275,8 @@
               "ids": [],
               "alwaysAllowBy": null,
               "untrustedOutput": false,
-              "liveData": false
+              "liveData": false,
+              "opens": []
             },
             {
               "name": "docx.edit",
@@ -283,7 +292,8 @@
               "ids": [],
               "alwaysAllowBy": null,
               "untrustedOutput": false,
-              "liveData": false
+              "liveData": false,
+              "opens": []
             }
           ]
         },
@@ -340,6 +350,7 @@
               "alwaysAllowBy": null,
               "untrustedOutput": false,
               "liveData": false,
+              "opens": [],
               "suggestion": {
                 "en": "What are my reminders?",
                 "fr": "Quels sont mes rappels ?"
@@ -359,7 +370,8 @@
               "ids": [],
               "alwaysAllowBy": null,
               "untrustedOutput": false,
-              "liveData": false
+              "liveData": false,
+              "opens": []
             },
             {
               "name": "reminders.update",
@@ -375,7 +387,8 @@
               "ids": [],
               "alwaysAllowBy": null,
               "untrustedOutput": false,
-              "liveData": false
+              "liveData": false,
+              "opens": []
             },
             {
               "name": "reminders.done",
@@ -391,7 +404,8 @@
               "ids": [],
               "alwaysAllowBy": null,
               "untrustedOutput": false,
-              "liveData": false
+              "liveData": false,
+              "opens": []
             }
           ]
         },
@@ -451,7 +465,8 @@
               "ids": [],
               "alwaysAllowBy": null,
               "untrustedOutput": false,
-              "liveData": false
+              "liveData": false,
+              "opens": []
             },
             {
               "name": "mail_templates.add",
@@ -467,7 +482,8 @@
               "ids": [],
               "alwaysAllowBy": null,
               "untrustedOutput": false,
-              "liveData": false
+              "liveData": false,
+              "opens": []
             },
             {
               "name": "mail_templates.update",
@@ -483,7 +499,8 @@
               "ids": [],
               "alwaysAllowBy": null,
               "untrustedOutput": false,
-              "liveData": false
+              "liveData": false,
+              "opens": []
             },
             {
               "name": "mail_templates.remove",
@@ -499,7 +516,8 @@
               "ids": [],
               "alwaysAllowBy": null,
               "untrustedOutput": false,
-              "liveData": false
+              "liveData": false,
+              "opens": []
             }
           ]
         },
@@ -559,7 +577,8 @@
               "ids": [],
               "alwaysAllowBy": null,
               "untrustedOutput": false,
-              "liveData": false
+              "liveData": false,
+              "opens": []
             },
             {
               "name": "notes.list",
@@ -576,6 +595,7 @@
               "alwaysAllowBy": null,
               "untrustedOutput": false,
               "liveData": false,
+              "opens": [],
               "suggestion": {
                 "en": "List my notes",
                 "fr": "Quelles sont mes notes ?"
@@ -595,7 +615,8 @@
               "ids": [],
               "alwaysAllowBy": null,
               "untrustedOutput": false,
-              "liveData": false
+              "liveData": false,
+              "opens": []
             },
             {
               "name": "notes.update",
@@ -611,7 +632,8 @@
               "ids": [],
               "alwaysAllowBy": null,
               "untrustedOutput": false,
-              "liveData": false
+              "liveData": false,
+              "opens": []
             },
             {
               "name": "notes.remove",
@@ -627,7 +649,8 @@
               "ids": [],
               "alwaysAllowBy": null,
               "untrustedOutput": false,
-              "liveData": false
+              "liveData": false,
+              "opens": []
             }
           ]
         },

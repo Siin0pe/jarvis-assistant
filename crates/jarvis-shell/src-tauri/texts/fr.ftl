@@ -39,3 +39,6 @@ start-failure-title = Jarvis n'a pas pu démarrer
 start-failure-fix-toml = Corrige la ligne indiquée ci-dessous, puis relance Jarvis.
 start-failure-restart = Relance Jarvis. Si l'erreur revient, réinstalle-le.
 start-failure-detail = Détail :
+
+## Image collée
+save-image = Enregistrer l'image à joindre

@@ -100,6 +100,7 @@ pub(super) fn for_tool(server: Option<CatalogueId>, spec: &ToolSpec) -> ToolPoli
         always_allow_by: None,
         untrusted_output: true,
         live_data: false,
+        opens: Vec::new(),
         slow: None,
         receipt,
         suggestion: None,

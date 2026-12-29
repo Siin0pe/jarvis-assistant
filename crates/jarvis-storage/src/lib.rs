@@ -45,6 +45,7 @@ pub mod skills;
 mod toml_file;
 pub mod update_notes;
 
+pub use atomic::write_atomic;
 pub use config::Config;
 pub use config_store::ConfigStore;
 pub use database::Database;

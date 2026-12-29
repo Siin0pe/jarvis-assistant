@@ -40,6 +40,7 @@ function tool(name: string, suggestion?: Localized): ToolPolicy {
     alwaysAllowBy: null,
     untrustedOutput: false,
     liveData: false,
+    opens: [],
     ...(suggestion === undefined ? {} : { suggestion }),
   };
 }
@@ -174,15 +175,15 @@ describe("the suggestions' row", () => {
 
     button.click();
     await answered();
-    expect(sent).toEqual([{ type: "turn.submit", text: "Quelle heure est-il ?" }]);
+    expect(sent).toEqual([{ type: "turn.submit", text: "Quelle heure est-il ?", attachments: null }]);
 
     const enter = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true });
     button.dispatchEvent(enter);
     expect(enter.defaultPrevented).toBe(true);
     await answered();
     expect(sent).toEqual([
-      { type: "turn.submit", text: "Quelle heure est-il ?" },
-      { type: "turn.submit", text: "Quelle heure est-il ?" },
+      { type: "turn.submit", text: "Quelle heure est-il ?", attachments: null },
+      { type: "turn.submit", text: "Quelle heure est-il ?", attachments: null },
     ]);
   });
 

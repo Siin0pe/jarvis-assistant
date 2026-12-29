@@ -45,16 +45,10 @@ impl Orchestrator {
     /// The command itself, when it is not the orchestrator's.
     pub async fn try_handle(&self, command: Command) -> Result<CommandOutcome, Command> {
         let outcome = match command {
-            // Typed text only: the core alone builds the other sources. A
-            // pause, or a « oui » or « non » while a turn runs, is handled
+            // Typed text and paths only: the core alone builds the other
+            // sources. A pause, or a « oui » or « non » while a turn runs, is handled
             // first, with or without a model.
-            Command::TurnSubmit { text } => match self.typed_answer(&text).await {
-                Some(outcome) => outcome,
-                None => match self.model_ready() {
-                    Ok(()) => started(self.submit(UserInput::Text { text }).await),
-                    Err(error) => CommandOutcome::Rejected { error },
-                },
-            },
+            Command::TurnSubmit { text, attachments } => self.submit_typed(text, attachments).await,
             Command::TurnInterrupt { turn_id } => accepted(self.interrupt(&turn_id).await),
             Command::SpeechStop => {
                 self.stop_speech().await;
@@ -233,7 +227,7 @@ impl Orchestrator {
     }
 }
 
-fn started(result: Result<TurnId, CommandError>) -> CommandOutcome {
+pub(super) fn started(result: Result<TurnId, CommandError>) -> CommandOutcome {
     match result {
         Ok(turn_id) => CommandOutcome::TurnStarted { turn_id },
         Err(error) => CommandOutcome::Rejected { error },

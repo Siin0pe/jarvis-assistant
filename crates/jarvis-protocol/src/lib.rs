@@ -29,6 +29,7 @@
 //! ```
 
 #![forbid(unsafe_code)]
+pub mod attachment;
 pub mod autostart;
 pub mod chat;
 pub mod command;
@@ -77,6 +78,7 @@ pub mod voice_models;
 #[cfg(any(test, feature = "mock"))]
 pub mod mock;
 
+pub use attachment::{AttachedFiles, AttachedFilesError};
 pub use autostart::Autostart;
 pub use chat::{
     ChatError, ChatEvent, ChatFinish, ChatMessage, ChatRequest, FinishReason, RequestedToolCall,
@@ -146,12 +148,12 @@ pub use permission::{
 };
 pub use pipe::{Hello, PipeFrame, check_version};
 pub use plugin::{
-    CORE_PLUGIN, CORE_TOOLS, CoreToolName, DuplicateKind, EngineSurface, EventScope, FrontSurface,
-    HookTopic, InterfaceSurface, ManifestError, McpServerDecl, PLUGIN_API, PluginIcon, PluginInfo,
-    PluginManifest, PluginMeta, PluginPermission, PluginState, PluginWindow, RadialAction,
-    RadialEntry, RequirementError, Requirements, SUGGESTION_MAX_CHARS, SettingDecl, SettingKind,
-    SettingValue, Shortcut, THEME_TOKENS, ToolAccess, ToolConfirmation, ToolEffect, ToolPolicy,
-    ToolRules, WIDGET_COMMANDS, Widget, WidgetSlot, event_scope,
+    CORE_PLUGIN, CORE_TOOLS, CoreToolName, DuplicateKind, EngineSurface, EventScope, FileOpener,
+    FrontSurface, HookTopic, InterfaceSurface, ManifestError, McpServerDecl, PLUGIN_API,
+    PluginIcon, PluginInfo, PluginManifest, PluginMeta, PluginPermission, PluginState,
+    PluginWindow, RadialAction, RadialEntry, RequirementError, Requirements, SUGGESTION_MAX_CHARS,
+    SettingDecl, SettingKind, SettingValue, Shortcut, THEME_TOKENS, ToolAccess, ToolConfirmation,
+    ToolEffect, ToolPolicy, ToolRules, WIDGET_COMMANDS, Widget, WidgetSlot, event_scope,
 };
 pub use popup::{
     AnswerPart, ChangeStatus, DiffLine, FileChangePopup, LookMode, LookRect, OfficeApp,
@@ -191,4 +193,4 @@ pub use voice_models::{VoiceEngine, VoiceModelSpec, VoiceModels, VoiceModelsErro
 /// Version of the protocol exchanged between components.
 ///
 /// Bump it on any breaking change to a serialized type.
-pub const PROTOCOL_VERSION: u32 = 83;
+pub const PROTOCOL_VERSION: u32 = 84;
