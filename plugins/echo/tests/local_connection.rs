@@ -53,7 +53,10 @@ impl Browser for NoBrowser {
 }
 
 fn connector(vault: StaticVault) -> HttpConnector {
-    HttpConnector::new(Arc::new(vault) as Arc<dyn ConnectionVault>, Arc::new(NoBrowser))
+    HttpConnector::new(
+        Arc::new(vault) as Arc<dyn ConnectionVault>,
+        Arc::new(NoBrowser),
+    )
 }
 
 fn local(id: &str, program: &str, env: &[&str]) -> Connection {
@@ -86,7 +89,10 @@ async fn connects_to_a_local_program_and_calls_its_tool() {
         (id.clone(), ConnectionSecret::Environment(env[0].clone())),
         "value".to_owned(),
     );
-    let session = connector(StaticVault(entries)).connect(&connection).await.unwrap();
+    let session = connector(StaticVault(entries))
+        .connect(&connection)
+        .await
+        .unwrap();
     let names: Vec<&str> = session
         .tools()
         .iter()

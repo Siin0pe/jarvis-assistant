@@ -94,7 +94,10 @@ pub(super) async fn connect(
     let variables = environment(vault, id, env, &program_path).await?;
     let program = Program {
         path: program_path.clone(),
-        args: args.iter().map(|arg| OsString::from(arg.as_str())).collect(),
+        args: args
+            .iter()
+            .map(|arg| OsString::from(arg.as_str()))
+            .collect(),
         env: variables,
         environment: Environment::Explicit,
     };
@@ -173,7 +176,10 @@ fn resolve_program(command: &ConnectionCommand) -> Option<PathBuf> {
 
 fn resolve_with(command: &str, path: Option<&OsStr>, pathext: Option<&OsStr>) -> Option<PathBuf> {
     let given = Path::new(command);
-    if given.components().count() > 1 || given.is_absolute() {
+    let explicit_path = given.is_absolute()
+        || given.components().count() > 1
+        || command.chars().any(std::path::is_separator);
+    if explicit_path {
         return candidates(given.to_path_buf(), pathext)
             .into_iter()
             .find(|candidate| is_executable(candidate));
@@ -356,11 +362,7 @@ mod tests {
             Ok(())
         }
 
-        fn clear(
-            &self,
-            _id: &ConnectionId,
-            _secret: &ConnectionSecret,
-        ) -> Result<(), StoreError> {
+        fn clear(&self, _id: &ConnectionId, _secret: &ConnectionSecret) -> Result<(), StoreError> {
             Ok(())
         }
     }
@@ -391,6 +393,8 @@ mod tests {
             Some(program)
         );
         assert_eq!(resolve_with("jarvis-missing-test", Some(path), None), None);
+        assert_eq!(resolve_with("jarvis-local-test/", Some(path), None), None);
+        assert_eq!(resolve_with("jarvis-local-test/.", Some(path), None), None);
     }
 
     #[cfg(unix)]
@@ -413,7 +417,11 @@ mod tests {
         std::fs::write(&program, "@echo off\r\n").unwrap();
         let path = dir.path().as_os_str();
         assert_eq!(
-            resolve_with("jarvis-local-test", Some(path), Some(OsStr::new(".EXE;.CMD"))),
+            resolve_with(
+                "jarvis-local-test",
+                Some(path),
+                Some(OsStr::new(".EXE;.CMD"))
+            ),
             Some(program)
         );
     }
@@ -442,7 +450,9 @@ mod tests {
         let inherited = inherited_names();
         for (key, _) in &vars {
             let allowed = same_name(key, OsStr::new("NOTES_KEY"))
-                || inherited.iter().any(|&name| same_name(key, OsStr::new(name)));
+                || inherited
+                    .iter()
+                    .any(|&name| same_name(key, OsStr::new(name)));
             assert!(allowed, "unexpected inherited variable: {key:?}");
         }
     }

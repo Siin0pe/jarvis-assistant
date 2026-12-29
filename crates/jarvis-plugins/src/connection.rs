@@ -272,18 +272,17 @@ impl McpConnector for HttpConnector {
     }
 
     async fn connect(&self, connection: &Connection) -> Result<Box<dyn McpSession>, ConnectError> {
-        let Connection::Online { id, url, .. } = connection else {
-            let Connection::Local {
+        let (id, url) = match connection {
+            Connection::Online { id, url, .. } => (id, url),
+            Connection::Local {
                 id,
                 command,
                 args,
                 env,
                 ..
-            } = connection
-            else {
-                unreachable!();
-            };
-            return local::connect(&self.vault, id, command, args, env, client_info()).await;
+            } => {
+                return local::connect(&self.vault, id, command, args, env, client_info()).await;
+            }
         };
         let mut manager = self.manager(connection).await?;
         // Kept tokens configure the client; without any, the requests go
