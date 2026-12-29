@@ -36,6 +36,7 @@ mod memory;
 mod memory_tool;
 mod messages;
 mod model_install;
+mod model_markup;
 mod models_folder;
 mod models_move;
 mod onboarding;
