@@ -206,6 +206,12 @@ pub enum ManifestError {
         /// The tool name.
         tool: String,
     },
+    /// A tool that sets `pathLookup` without declaring any `paths`.
+    #[error("tool {0} says pathLookup without paths")]
+    PathLookupWithoutPaths(String),
+    /// A tool that confirms a change and asks to resolve dictated folder names.
+    #[error("tool {0} confirms a change and cannot use pathLookup = \"spokenFolders\"")]
+    SpokenFoldersWithConfirm(String),
 }
 
 #[cfg(test)]

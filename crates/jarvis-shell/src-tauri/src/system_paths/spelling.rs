@@ -1,11 +1,17 @@
 //! A path as a model writes it, turned into the path it means before the
 //! gate checks it: a usual folder named in French or in English (« bureau »,
-//! `downloads`), `~`, quotes around it, and a name whose case is wrong. The
-//! gate checks and the tool gets the result, never the text, so this widens
-//! nothing (ADR-0007).
+//! `downloads`), `~`, quotes around it, a name whose case is wrong, and
+//! (when reading or opening) a dictated folder name whose accents or
+//! separators differ from the single matching directory on disk. The gate
+//! checks and the tool gets the result, never the text, so this widens
+//! nothing (ADR-0007, ADR-0092).
 
+use std::ffi::OsString;
 use std::fs;
 use std::path::{Component, Path, PathBuf};
+
+use jarvis_core::PathLookup;
+use jarvis_spoken::spoken;
 
 mod en;
 mod fr;
@@ -150,11 +156,22 @@ pub(crate) fn usb_key(
     Some(Ok(path))
 }
 
+/// Result of matching one missing path segment against a folder's entries.
+enum NameMatch {
+    /// No entry matched.
+    None,
+    /// Exactly one entry matched.
+    One(OsString),
+    /// Two or more entries matched: ambiguous, so nothing is chosen.
+    Ambiguous,
+}
+
 /// `path` with each name that does not exist replaced by the one name of
-/// its folder that differs only by case, where there is exactly one: a
-/// case-sensitive system finds `~/documents/Notes.txt` as `~/Documents/notes.txt`.
-/// A name with no such match, and everything after it, is kept as given.
-pub(crate) fn matched_case(path: PathBuf) -> PathBuf {
+/// its folder that matches it: exact on disk first, then differing only by
+/// case, then (under [`PathLookup::SpokenFolders`]) the one directory heard
+/// the same (case, accents, spaces, hyphens and underscores ignored).
+/// A name with no unique match, and everything after it, is kept as given.
+pub(crate) fn matched_name(path: PathBuf, lookup: PathLookup) -> PathBuf {
     if fs::symlink_metadata(&path).is_ok() {
         return path;
     }
@@ -170,7 +187,16 @@ pub(crate) fn matched_case(path: PathBuf) -> PathBuf {
             matched = given;
             continue;
         }
-        if let Some(found) = only_case_match(&matched, &name.to_string_lossy()) {
+        let name_text = name.to_string_lossy();
+        let found = match only_case_match(&matched, &name_text) {
+            NameMatch::One(found) => Some(found),
+            NameMatch::Ambiguous => None,
+            NameMatch::None => match lookup {
+                PathLookup::Exact => None,
+                PathLookup::SpokenFolders => only_spoken_folder_match(&matched, &name_text),
+            },
+        };
+        if let Some(found) = found {
             matched.push(found);
         } else {
             matched.push(name);
@@ -181,14 +207,40 @@ pub(crate) fn matched_case(path: PathBuf) -> PathBuf {
     matched
 }
 
-/// The one entry of `folder` whose name is `name` but for its case.
-fn only_case_match(folder: &Path, name: &str) -> Option<std::ffi::OsString> {
+/// The entry of `folder` whose name is `name` but for its case.
+fn only_case_match(folder: &Path, name: &str) -> NameMatch {
     let wanted = name.to_lowercase();
-    let mut matches = fs::read_dir(folder)
-        .ok()?
+    let Ok(entries) = fs::read_dir(folder) else {
+        return NameMatch::None;
+    };
+    let mut matches = entries
         .filter_map(Result::ok)
         .map(|entry| entry.file_name())
         .filter(|entry| entry.to_string_lossy().to_lowercase() == wanted);
+    let Some(first) = matches.next() else {
+        return NameMatch::None;
+    };
+    if matches.next().is_some() {
+        NameMatch::Ambiguous
+    } else {
+        NameMatch::One(first)
+    }
+}
+
+/// The one directory (or link to a directory) of `folder` whose name is
+/// heard the same as `name` (`jarvis_spoken::spoken`). A link is allowed so
+/// `soft_canonicalize` follows it and the gate checks its real target.
+fn only_spoken_folder_match(folder: &Path, name: &str) -> Option<OsString> {
+    let wanted = spoken(name);
+    if wanted.is_empty() {
+        return None;
+    }
+    let mut matches = fs::read_dir(folder)
+        .ok()?
+        .filter_map(Result::ok)
+        .filter(|entry| spoken(&entry.file_name().to_string_lossy()) == wanted)
+        .filter(|entry| fs::metadata(entry.path()).is_ok_and(|meta| meta.is_dir()))
+        .map(|entry| entry.file_name());
     let first = matches.next()?;
     matches.next().is_none().then_some(first)
 }
@@ -278,9 +330,12 @@ mod tests {
         std::fs::create_dir(dir.join("Notes")).unwrap();
         std::fs::write(dir.join("Notes").join("Plan.txt"), "").unwrap();
         // A case-insensitive system finds the given spelling as it is.
-        let found = matched_case(dir.join("notes").join("plan.txt"));
+        let found = matched_name(dir.join("notes").join("plan.txt"), PathLookup::Exact);
         assert!(found.is_file(), "{found:?}");
-        let to_create = matched_case(dir.join("NOTES").join("new").join("a.txt"));
+        let to_create = matched_name(
+            dir.join("NOTES").join("new").join("a.txt"),
+            PathLookup::Exact,
+        );
         assert!(
             to_create.ends_with(Path::new("new").join("a.txt")),
             "{to_create:?}"
@@ -294,7 +349,7 @@ mod tests {
         #[cfg(unix)]
         assert_eq!(to_create, dir.join("Notes").join("new").join("a.txt"));
         assert_eq!(
-            matched_case(dir.join("missing").join("x")),
+            matched_name(dir.join("missing").join("x"), PathLookup::Exact),
             dir.join("missing").join("x")
         );
     }
@@ -321,5 +376,104 @@ mod tests {
             usb_key("documents/clé usb.txt", || panic!("no drive is read")),
             None
         );
+    }
+
+    #[test]
+    fn a_dictated_folder_resolves_only_under_spoken_folders_and_when_unique() {
+        let temp = tempfile::tempdir().unwrap();
+        let dir = soft_canonicalize::soft_canonicalize(temp.path()).unwrap();
+        for folder in [
+            "jarvis-assistant",
+            "jarvis-assistant/sous-dossier",
+            "Été_2026",
+            "E\u{301}tude-1",
+            "Œuvres-complètes",
+            "mes-notes",
+            "mes_notes",
+            "_",
+        ] {
+            std::fs::create_dir_all(dir.join(folder)).unwrap();
+        }
+        std::fs::write(
+            dir.join("jarvis-assistant")
+                .join("sous-dossier")
+                .join("plan.txt"),
+            "",
+        )
+        .unwrap();
+        // A regular file heard the same does not resolve and does not hide a folder.
+        std::fs::write(dir.join("jarvis_assistant"), "").unwrap();
+        std::fs::write(dir.join("compte-rendu.txt"), "").unwrap();
+
+        for (dictated, real) in [
+            ("Jarvis assistant", "jarvis-assistant"),
+            ("ete 2026", "Été_2026"),
+            ("ete-2026", "Été_2026"),
+            ("étude 1", "E\u{301}tude-1"),
+            ("etude_1", "E\u{301}tude-1"),
+            ("oeuvres completes", "Œuvres-complètes"),
+        ] {
+            assert_eq!(
+                matched_name(dir.join(dictated), PathLookup::SpokenFolders),
+                dir.join(real),
+                "{dictated}"
+            );
+            assert_eq!(
+                matched_name(dir.join(dictated), PathLookup::Exact),
+                dir.join(dictated),
+                "exact must not resolve {dictated}"
+            );
+        }
+
+        // Nested dictated folders resolve down to the file inside.
+        assert_eq!(
+            matched_name(
+                dir.join("Jarvis assistant")
+                    .join("sous dossier")
+                    .join("plan.txt"),
+                PathLookup::SpokenFolders
+            ),
+            dir.join("jarvis-assistant")
+                .join("sous-dossier")
+                .join("plan.txt")
+        );
+
+        // Exact files, missing files, ambiguous folders and separator-only names stay as given.
+        for unchanged in ["jarvis_assistant", "compte rendu.txt", "mes notes", "-"] {
+            assert_eq!(
+                matched_name(dir.join(unchanged), PathLookup::SpokenFolders),
+                dir.join(unchanged),
+                "{unchanged}"
+            );
+        }
+    }
+
+    #[test]
+    fn exact_and_case_matches_win_over_a_spoken_folder_match() {
+        let temp = tempfile::tempdir().unwrap();
+        let dir = soft_canonicalize::soft_canonicalize(temp.path()).unwrap();
+        std::fs::create_dir(dir.join("jarvis-assistant")).unwrap();
+        std::fs::create_dir(dir.join("Jarvis assistant")).unwrap();
+
+        assert_eq!(
+            matched_name(dir.join("Jarvis assistant"), PathLookup::SpokenFolders),
+            dir.join("Jarvis assistant")
+        );
+
+        #[cfg(unix)]
+        {
+            // Case-only match beats spoken match when both exist.
+            assert_eq!(
+                matched_name(dir.join("JARVIS ASSISTANT"), PathLookup::SpokenFolders),
+                dir.join("Jarvis assistant")
+            );
+            // Case ambiguity between a folder and a file resolves nothing.
+            std::fs::create_dir(dir.join("Notes")).unwrap();
+            std::fs::write(dir.join("notes"), "").unwrap();
+            assert_eq!(
+                matched_name(dir.join("NOTES"), PathLookup::SpokenFolders),
+                dir.join("NOTES")
+            );
+        }
     }
 }

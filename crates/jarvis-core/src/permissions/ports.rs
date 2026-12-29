@@ -10,22 +10,25 @@ use async_trait::async_trait;
 use jarvis_protocol::{CallObject, ToolCall, TurnId};
 use tokio_util::sync::CancellationToken;
 
+pub use jarvis_protocol::PathLookup;
+
 /// Resolves paths for the protected folder check (ADR-0007, input handling
 /// §3): links followed, `..` and alternate spellings removed, so a path
 /// cannot reach a protected folder another way.
 pub trait PathResolver: Send + Sync + Debug {
-    /// The canonical, absolute form of `path`. A path that does not exist yet
-    /// (a file to create) resolves through its nearest existing folder.
+    /// The canonical, absolute form of `path`, under `lookup`. A path that
+    /// does not exist yet (a file to create) resolves through its nearest
+    /// existing folder.
     ///
     /// # Errors
     ///
     /// When the path cannot be resolved, for example a relative path or a
     /// drive that does not exist: the call is then refused.
-    fn canonicalize(&self, path: &str) -> io::Result<String>;
+    fn canonicalize(&self, path: &str, lookup: PathLookup) -> io::Result<String>;
 
-    /// Whether `path`, written as for [`canonicalize`](Self::canonicalize), is
-    /// a folder that holds something. `false` for an empty folder, a file, or
-    /// a path that does not exist.
+    /// Whether `path`, written as for [`canonicalize`](Self::canonicalize)
+    /// under [`PathLookup::Exact`], is a folder that holds something. `false`
+    /// for an empty folder, a file, or a path that does not exist.
     ///
     /// # Errors
     ///

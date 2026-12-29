@@ -23,6 +23,7 @@ fn tool(name: &str, fr: &str, access: ToolAccess, confirm: Option<PermissionReas
         summary: None,
         label: Some(ToolLabel::en_fr(name, fr)),
         paths: Vec::new(),
+        path_lookup: None,
         always_allow_by: None,
         content_by: None,
         untrusted_output: false,

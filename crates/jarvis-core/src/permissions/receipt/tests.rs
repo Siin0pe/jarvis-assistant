@@ -1,4 +1,4 @@
-use jarvis_protocol::{CORE_PLUGIN, Localized, PluginManifest, ToolConfirmation};
+use jarvis_protocol::{CORE_PLUGIN, Localized, PathLookup, PluginManifest, ToolConfirmation};
 use serde_json::json;
 
 use super::*;
@@ -16,6 +16,7 @@ fn cancel() -> ToolRules {
         summary: None,
         label: Some(ToolLabel::en_fr("Cancel a reminder", "Annuler un rappel")),
         paths: Vec::new(),
+        path_lookup: PathLookup::Exact,
         ids: vec!["/id".to_owned()],
         always_allow_by: None,
         content_by: None,

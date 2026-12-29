@@ -237,6 +237,7 @@ fn policy(name: &str, access: ToolAccess) -> ToolPolicy {
         access,
         summary: None,
         paths: Vec::new(),
+        path_lookup: None,
         ids: Vec::new(),
         always_allow_by: None,
         content_by: None,
