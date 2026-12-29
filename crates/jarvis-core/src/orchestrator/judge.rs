@@ -41,6 +41,9 @@ impl Orchestrator {
         lang: Lang,
         spoken: SpokenAt,
     ) {
+        if self.turn_started_after(spoken.end_ms).await {
+            return;
+        }
         let said = Said::as_read(&text, FollowUp::Reply);
         match intent {
             Some(SpokenIntent::Stop) => {
@@ -50,24 +53,15 @@ impl Orchestrator {
             }
             Some(SpokenIntent::Pause) => {
                 self.listen.forget_transcript(said).await;
-                if self.turn_started_after(spoken.end_ms).await {
-                    return;
-                }
                 self.close_request();
                 self.interrupt_said(spoken.end_ms).await;
                 self.pause(lang).await;
             }
-            Some(SpokenIntent::Request) => {
-                if self.turn_started_after(spoken.end_ms).await {
-                    self.listen.forget_transcript(said).await;
-                    return;
-                }
-                match self.hears(&text, spoken).await {
-                    Heard::AsRest => self.on_rest(text, lang, spoken).await,
-                    Heard::Request => self.on_said(text, lang, spoken).await,
-                    Heard::No => {}
-                }
-            }
+            Some(SpokenIntent::Request) => match self.hears(&text, spoken).await {
+                Heard::AsRest => self.on_rest(text, lang, spoken).await,
+                Heard::Request => self.on_said(text, lang, spoken).await,
+                Heard::No => {}
+            },
             Some(SpokenIntent::Nothing) | None => {
                 self.listen.forget_transcript(said).await;
                 self.listen.settle().await;

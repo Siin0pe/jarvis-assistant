@@ -11,8 +11,10 @@ use crate::support::fakes;
 use crate::support::orchestrator as support;
 
 use fakes::{Answer, FakeTools, says, text};
-use jarvis_protocol::{Event, Lang, ListenState, SpokenIntent, TurnStatus};
-use support::{Setup, ask, eventually, said, setup, until_ended, wake};
+use jarvis_protocol::{
+    Event, Lang, ListenState, SpokenIntent, Timestamp, TurnStatus, VoiceEvent,
+};
+use support::{NOW_MS, Setup, ask, eventually, said, setup, until_ended, wake};
 
 async fn thinking(answers: Vec<Answer>) -> (Setup, jarvis_protocol::TurnId) {
     let mut s = setup(answers, FakeTools::new(&[]), true);
@@ -20,6 +22,7 @@ async fn thinking(answers: Vec<Answer>) -> (Setup, jarvis_protocol::TurnId) {
     wake(&s.orchestrator, &mut s.events).await;
     let turn = s.orchestrator.submit(ask("résume le mail")).await.unwrap();
     eventually(|| s.model.requests().len() == 1).await;
+    while s.events.try_recv().is_ok() {}
     (s, turn)
 }
 
@@ -114,4 +117,63 @@ async fn a_judge_without_an_answer_leaves_the_turn_running() {
     }
     assert_eq!(s.orchestrator.active_turn(), Some(turn.clone()));
     s.orchestrator.interrupt(&turn).await.unwrap();
+}
+
+#[tokio::test]
+async fn a_late_judge_answer_is_ignored_by_a_turn_started_since() {
+    let mut s = setup(
+        vec![
+            Answer::Hang(Vec::new()),
+            Answer::Hang(Vec::new()),
+            says(&["Il est midi."]),
+        ],
+        FakeTools::new(&[]),
+        true,
+    );
+    let _listener = s.orchestrator.listen().unwrap();
+    wake(&s.orchestrator, &mut s.events).await;
+    let first = s.orchestrator.submit(ask("résume le mail")).await.unwrap();
+    eventually(|| s.model.requests().len() == 1).await;
+    while s.events.try_recv().is_ok() {}
+
+    let gate = s.judge.gate_next();
+    s.judge.queue(Some(SpokenIntent::Stop));
+    s.voice.emit(VoiceEvent::Final {
+        text: "Tais-toi.".to_owned(),
+        lang: Lang::Fr,
+        speech_start_ms: Some(Timestamp::new(NOW_MS - 2_000)),
+        speech_end_ms: Timestamp::new(NOW_MS - 1_000),
+    });
+    gate.called().await;
+
+    s.orchestrator.interrupt(&first).await.unwrap();
+    while s.events.try_recv().is_ok() {}
+    s.voice.emit(said("Quelle heure est-il ?", Lang::Fr));
+    let started = support::until(&mut s.events, |envelope| {
+        matches!(envelope.event, Event::TurnStarted { .. })
+    })
+    .await;
+    let second = started.last().unwrap().turn_id.clone().unwrap();
+    eventually(|| s.model.requests().len() == 2).await;
+    while s.events.try_recv().is_ok() {}
+
+    s.judge.queue(Some(SpokenIntent::Request));
+    gate.release();
+    for _ in 0..100 {
+        tokio::task::yield_now().await;
+    }
+
+    s.voice.emit(said("à Paris", Lang::Fr));
+    let joined = support::until(&mut s.events, |envelope| {
+        matches!(envelope.event, Event::TurnStarted { .. })
+    })
+    .await;
+    let last = joined.last().unwrap();
+    let Event::TurnStarted { input, .. } = &last.event else {
+        unreachable!("the last event is the one waited for");
+    };
+    assert_eq!(input.text(), "Quelle heure est-il ? à Paris");
+    let joined_id = last.turn_id.clone().unwrap();
+    assert_ne!(joined_id, second);
+    until_ended(&mut s.events, &joined_id).await;
 }
