@@ -137,6 +137,24 @@ describe("connections in « Fonctions »", () => {
     expect(root.querySelectorAll(".row")[1].textContent).toContain("Connexion · 1 outil · Connectée");
   });
 
+  it("reads a local program as a program, in the list and on its page", async () => {
+    const notes: ConnectionInfo = {
+      connection: { kind: "local", id: "l1", name: "Notes", command: "npx", args: [], env: [] },
+      state: { status: "failed", failure: "timed_out" },
+    };
+    const { root } = mount({ "connection.list": { status: "connections", connections: [notes] } });
+    await settle();
+    const row = [...root.querySelectorAll<HTMLButtonElement>("button.row")].find((one) =>
+      one.textContent?.includes("Notes"),
+    );
+    expect(row?.textContent).toContain(texts.connections.local.failures.timed_out);
+
+    row?.click();
+    flushSync();
+    expect(find(root, ".card .meta .problem").textContent).toBe(texts.connections.local.failures.timed_out);
+    expect(find(root, ".card dt").textContent).toBe(texts.connections.local.program);
+  });
+
   it("shows a disconnected connection's page and connects it", async () => {
     const { root, sent, store } = await openAgenda({ "connection.connect": { status: "accepted" } });
     expect(find(root, ".card h3").textContent).toBe("Agenda");

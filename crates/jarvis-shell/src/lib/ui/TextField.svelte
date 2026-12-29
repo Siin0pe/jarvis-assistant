@@ -4,7 +4,7 @@
   import type { HTMLInputAttributes } from "svelte/elements";
 
   interface Props extends Omit<HTMLInputAttributes, "type" | "value"> {
-    type?: "text" | "search";
+    type?: "text" | "search" | "password";
     value?: string;
     label: string;
     /** Shows the label above the field; hidden, it still names the field. */

@@ -59,7 +59,7 @@
   const connection = $derived(info.connection);
   const publisher = $derived(connection.kind === "online" ? connection.publisher : null);
   const address = $derived(connection.kind === "online" ? connection.url : connection.command);
-  const line = $derived(connectionLine(info.state));
+  const line = $derived(connectionLine(info.state, connection.kind === "local"));
   const connected = $derived(isConnected(info.state));
   const pending = $derived(isPending(info.state));
   const tools = $derived(connectionTools(info.state));
@@ -83,7 +83,7 @@
     <p class="meta">{texts.connections.tag} · <span class:problem={line.problem} role="status">{line.text}</span></p>
   </div>
   <dl class="address">
-    <dt>{texts.connections.address}</dt>
+    <dt>{connection.kind === "online" ? texts.connections.address : texts.connections.local.program}</dt>
     <dd>{address}</dd>
   </dl>
   {#if info.state.status === "authorizing"}
