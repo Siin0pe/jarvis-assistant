@@ -11,7 +11,7 @@ use jarvis_protocol::{
 use super::assess::brief;
 use super::{named_card, sending_card};
 use crate::messages;
-use crate::{account_tool, connections_tool, settings_tool};
+use crate::{account_tool, connections_tool, memory_tool, settings_tool};
 
 /// The receipt of `call`, which ended as `outcome`, in `lang`: what was done,
 /// else the step that was not. `name` is the object the call names by its id
@@ -39,9 +39,10 @@ pub(super) fn receipt(
     if online && receipt.is_none() {
         return None;
     }
-    let connection = connections_tool::receipt(call, done, lang)
-        .or_else(|| account_tool::receipt(call, done, lang));
-    if let Some(said) = connection {
+    let own = connections_tool::receipt(call, done, lang)
+        .or_else(|| account_tool::receipt(call, done, lang))
+        .or_else(|| memory_tool::receipt(call, done, lang));
+    if let Some(said) = own {
         return Some(said);
     }
     // A mail names who gets it, as its card did. Of a server Jarvis does not

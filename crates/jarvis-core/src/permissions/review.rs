@@ -48,9 +48,21 @@ impl PlanGate for PermissionGate {
                 }),
             }
         }
+        // A procedure cannot be created or changed after text from outside
+        // (ADR-0183): refused without a card.
+        untrusted::refuse_procedures_after_untrusted(
+            &mut planned,
+            &mut said,
+            &mut reviewed,
+            facts.untrusted_sources,
+        );
         // A step that follows text from outside asks a card (ADR-0030): the
         // model may be carrying out that text.
         untrusted::ask_core_steps_after_untrusted(&mut planned, facts.untrusted_sources);
+        // A procedure always asks a card with its task and steps, with no
+        // « toujours », whatever the tool's permission (ADR-0183; « Jamais »
+        // was already refused in `assess`).
+        untrusted::ask_for_procedures(&mut planned, &mut said, facts.lang);
         // A plugin left off turns on only on the user's « oui » (ADR-0099).
         plugins_card::ask_to_turn_on(&mut planned, facts);
         // A connection is added only on the user's click (ADR-0105).

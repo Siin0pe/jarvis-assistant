@@ -112,6 +112,12 @@ static MIGRATIONS: LazyLock<Migrations<'static>> = LazyLock::new(|| {
             "ALTER TABLE sessions ADD COLUMN preview_folded TEXT NOT NULL DEFAULT '';",
             fill_folded_previews,
         ),
+        // 6: procedures taught by the user keep the short name of their task
+        // beside their steps.
+        M::up(
+            "ALTER TABLE memory_items ADD COLUMN task TEXT;
+    CREATE INDEX memory_by_procedure_task ON memory_items (task) WHERE kind = 'procedure';",
+        ),
     ])
 });
 
@@ -317,6 +323,35 @@ mod tests {
         assert_eq!(page.sessions.len(), 1);
         assert_eq!(page.sessions[0].id.as_str(), "s1");
         assert_eq!(page.sessions[0].preview, "MÉTÉO à Lyon");
+    }
+
+    #[test]
+    fn a_v5_database_gains_the_task_column_and_keeps_its_memories() {
+        use jarvis_protocol::{MemoryId, MemoryItem, MemoryKind, PageSize, Timestamp};
+
+        let mut conn = Connection::open_in_memory().unwrap();
+        MIGRATIONS.to_version(&mut conn, 5).unwrap();
+        conn.execute(
+            "INSERT INTO memory_items (id, kind, content, created_at_ms)
+             VALUES ('m1', 'preference', 'sois bref', 1)",
+            [],
+        )
+        .unwrap();
+        let mut db = Database::init(conn).unwrap();
+        let procedure = MemoryItem {
+            id: MemoryId::new("p1"),
+            kind: MemoryKind::Procedure,
+            content: "d'abord un plan puis des exemples".into(),
+            task: Some("fiche de révision".into()),
+            source_session: None,
+            created_at_ms: Timestamp::new(2),
+        };
+        db.remember(std::slice::from_ref(&procedure)).unwrap();
+        let listed = db.list_memory(None, PageSize::new(10).unwrap()).unwrap();
+        assert_eq!(listed.items.len(), 2);
+        assert_eq!(listed.items[0], procedure);
+        assert_eq!(listed.items[1].id.as_str(), "m1");
+        assert_eq!(listed.items[1].task, None);
     }
 
     #[test]

@@ -511,6 +511,35 @@ describe("MemorySection, correcting a memory", () => {
     expect(find(root, ".live").textContent).toContain("Ce souvenir n'existe plus.");
     expect(document.activeElement).toBe(button(row(root, "deux"), "Modifier"));
   });
+
+  it("shows a procedure with its task heading and keeps that task when edited", async () => {
+    const procedure: MemoryItem = {
+      id: "p1",
+      kind: "procedure",
+      task: "fiche de révision",
+      content: "Fais d'abord un plan, puis ajoute des exemples.",
+      sourceSession: null,
+      createdAtMs: at(28),
+    };
+    const { send, sent } = core({ lists: [page([procedure], 1, null)] });
+    const root = await mounted(send);
+
+    const entry = row(root, "Fais d'abord un plan");
+    expect(entry.querySelector(".task")?.textContent).toBe("Procédure · fiche de révision");
+
+    const field = await correct(root, "Fais d'abord un plan");
+    expect(find(root, "li.item .task").textContent).toBe("Procédure · fiche de révision");
+
+    await type(field, "Fais un plan, des exemples et un résumé.", "Enter");
+
+    expect(sent.find((c) => c.type === "memory.update")).toEqual({
+      type: "memory.update",
+      id: "p1",
+      content: "Fais un plan, des exemples et un résumé.",
+    });
+    const updated = row(root, "un résumé");
+    expect(updated.querySelector(".task")?.textContent).toBe("Procédure · fiche de révision");
+  });
 });
 
 /** The checkbox of « Retenir tes demandes », by its label. */

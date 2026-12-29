@@ -1,6 +1,6 @@
 # ADR-0106: A spoken « oui » answers a card after text from outside when Jarvis said its step aloud and the step stays on the computer
 
-- Status: Accepted; amends point 3 of [ADR-0030](ADR-0030-untrusted-sources-on-the-card.md) for the spoken « oui »; « without untrusted sources, it is true » (point 1) superseded by [ADR-0156](ADR-0156-spoken-yes-needs-the-whole-announcement.md)
+- Status: Accepted; amends point 3 of [ADR-0030](ADR-0030-untrusted-sources-on-the-card.md) for the spoken « oui »; « without untrusted sources, it is true » (point 1) superseded by [ADR-0156](ADR-0156-spoken-yes-needs-the-whole-announcement.md); a card that teaches a procedure takes its « oui » on screen only ([ADR-0183](ADR-0183-spoken-procedures-in-memory.md))
 - Date: 2026-12-14
 - Ticket: JAR-443
 

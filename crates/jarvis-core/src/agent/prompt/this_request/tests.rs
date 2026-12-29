@@ -1,7 +1,7 @@
 use jarvis_protocol::{ChatMessage, MemoryItem, TurnContext};
 
 use super::super::tests::{PARIS, context};
-use super::{RECALLED, local_datetime, message};
+use super::{PROCEDURES, RECALLED, local_datetime, message};
 
 /// What the model is told beside the request.
 fn told(context: &TurnContext, memories: &[MemoryItem]) -> String {
@@ -31,17 +31,49 @@ fn lists_the_recalled_requests_as_context_only() {
         id: jarvis_protocol::MemoryId::new(content),
         kind: jarvis_protocol::MemoryKind::Request,
         content: content.to_owned(),
+        task: None,
         source_session: None,
         created_at_ms: jarvis_protocol::Timestamp::new(0),
     };
     let context = context();
     let none = told(&context, &[]);
     assert!(!none.contains(RECALLED), "{none}");
+    assert!(!none.contains(PROCEDURES), "{none}");
     let some = told(&context, &[item("mets du jazz"), item("météo à Lyon")]);
     assert!(
         some.contains(&format!("{RECALLED}\n- mets du jazz\n- météo à Lyon]")),
         "{some}"
     );
+}
+
+#[test]
+fn lists_recalled_procedures_under_their_own_heading_before_other_memories() {
+    let procedure = MemoryItem {
+        id: jarvis_protocol::MemoryId::new("p1"),
+        kind: jarvis_protocol::MemoryKind::Procedure,
+        content: "un plan puis des exemples".to_owned(),
+        task: Some("fiche de révision".to_owned()),
+        source_session: None,
+        created_at_ms: jarvis_protocol::Timestamp::new(0),
+    };
+    let preference = MemoryItem {
+        id: jarvis_protocol::MemoryId::new("m1"),
+        kind: jarvis_protocol::MemoryKind::Preference,
+        content: "sois bref".to_owned(),
+        task: None,
+        source_session: None,
+        created_at_ms: jarvis_protocol::Timestamp::new(0),
+    };
+    let context = context();
+    let both = told(&context, &[procedure.clone(), preference]);
+    let expected = format!(
+        "{PROCEDURES}\n- fiche de révision: un plan puis des exemples\n{RECALLED}\n- sois bref]"
+    );
+    assert!(both.contains(&expected), "{both}");
+
+    let only_procedure = told(&context, &[procedure]);
+    assert!(only_procedure.contains(PROCEDURES), "{only_procedure}");
+    assert!(!only_procedure.contains(RECALLED), "{only_procedure}");
 }
 
 #[test]

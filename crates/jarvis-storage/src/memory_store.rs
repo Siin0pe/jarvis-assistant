@@ -114,6 +114,7 @@ mod tests {
             id: MemoryId::new("m1"),
             kind: MemoryKind::Request,
             content: "mets du jazz".into(),
+            task: None,
             source_session: Some(SessionId::new("never recorded")),
             created_at_ms: jarvis_protocol::Timestamp::new(1_000),
         };

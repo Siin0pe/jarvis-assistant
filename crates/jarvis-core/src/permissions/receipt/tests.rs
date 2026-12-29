@@ -120,6 +120,11 @@ fn each_core_tool_that_changes_something_words_its_receipt() {
             "Retenu : « Je préfère le thé »",
         ),
         (
+            "memory.remember",
+            json!({ "task": "fiche de révision", "text": "Un plan puis des exemples." }),
+            "Procédure retenue pour « fiche de révision »",
+        ),
+        (
             "plugins.enable",
             json!({ "plugin": "Fichiers" }),
             "Fonction activée",
