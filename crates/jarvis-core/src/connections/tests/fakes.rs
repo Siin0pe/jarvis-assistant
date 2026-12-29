@@ -10,11 +10,11 @@ use tokio_util::sync::CancellationToken;
 
 use async_trait::async_trait;
 use jarvis_protocol::{
-    AccountAddress, AttachedServer, ClientRegistration, ConnectError, ConnectionArgument,
-    ConnectionAuthorization, ConnectionCommand, ConnectionConsent, ConnectionFailure,
-    ConnectionMetadata, ConnectionSecret, ConnectionVault, EngineError, Lang, McpSession,
-    PermissionSettings, PermissionStore, PluginId, ProcessExit, StoreError, ToolCall, ToolResult,
-    ToolSpec, TurnId,
+    AccountAddress, AttachedServer, CallCard, CallRefusal, ClientRegistration, ConnectError,
+    ConnectionArgument, ConnectionAuthorization, ConnectionCommand, ConnectionConsent,
+    ConnectionFailure, ConnectionMetadata, ConnectionSecret, ConnectionVault, EngineError, Lang,
+    McpSession, PermissionSettings, PermissionStore, PluginId, ProcessExit, StoreError, ToolCall,
+    ToolResult, ToolSpec, TurnId,
 };
 use parking_lot::Mutex;
 
@@ -36,6 +36,14 @@ impl McpSession for FakeSession {
 
     fn account(&self) -> Option<&AccountAddress> {
         self.account.as_ref()
+    }
+
+    fn refusal(&self, _call: &ToolCall) -> Option<CallRefusal> {
+        None
+    }
+
+    fn card(&self, _call: &ToolCall, _object: Option<&str>, _lang: Lang) -> Option<CallCard> {
+        None
     }
 
     async fn call(

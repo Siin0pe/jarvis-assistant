@@ -4,8 +4,8 @@
 use async_trait::async_trait;
 use jarvis_protocol::connection::outlook::{CREATE_EVENT, SEND_MESSAGE, UPDATE_EVENT};
 use jarvis_protocol::{
-    AccountAddress, Lang, McpSession, ProcessExit, ToolCall, ToolContent, ToolOutcome, ToolResult,
-    ToolSpec, TurnId,
+    AccountAddress, CallCard, CallRefusal, Lang, McpSession, ProcessExit, ToolCall, ToolContent,
+    ToolOutcome, ToolResult, ToolSpec, TurnId,
 };
 use jiff::tz::TimeZone;
 use tokio_util::sync::CancellationToken;
@@ -50,6 +50,16 @@ impl McpSession for OutlookSession {
 
     fn account(&self) -> Option<&AccountAddress> {
         self.account.as_ref()
+    }
+
+    /// Nothing is refused from the arguments alone: Outlook's cards show
+    /// every one of them.
+    fn refusal(&self, _call: &ToolCall) -> Option<CallRefusal> {
+        None
+    }
+
+    fn card(&self, _call: &ToolCall, _object: Option<&str>, _lang: Lang) -> Option<CallCard> {
+        None
     }
 
     async fn call(

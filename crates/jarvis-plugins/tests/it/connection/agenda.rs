@@ -54,6 +54,7 @@ async fn agenda_session(
         parameters: vec![("access_type", "offline")],
         offered: Offered::default(),
         object_lookup: None,
+        cards: None,
         next_event: Some(google_agenda_next_event()),
         account: None,
     }]);

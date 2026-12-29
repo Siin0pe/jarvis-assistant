@@ -319,6 +319,7 @@ fn registered(origin: reqwest::Url, client: Option<RegisteredClient>) -> Vec<Reg
         parameters: vec![("access_type", "offline")],
         offered: OFFERED,
         object_lookup: None,
+        cards: None,
         next_event: None,
         account: None,
     }]

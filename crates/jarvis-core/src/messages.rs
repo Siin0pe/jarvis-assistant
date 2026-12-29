@@ -215,37 +215,6 @@ messages! {
     field_bcc() => "field-bcc";
     field_subject() => "field-subject";
     field_reply() => "field-reply";
-    replacement(find: &str, replace: &str) => "replacement";
-    replacement_empty(find: &str) => "replacement-empty";
-    doc_append(name: &str) => "doc-append";
-    doc_replace(name: &str) => "doc-replace";
-    slide_replace(name: &str) => "slide-replace";
-    slide_add(name: &str) => "slide-add";
-    slide_added_text(title: &str, text: &str) => "slide-added-text";
-    role_view() => "role-view";
-    role_comment() => "role-comment";
-    role_edit() => "role-edit";
-    file_create() => "file-create";
-    file_create_named(title: &str) => "file-create-named";
-    file_type(mime: &str) => "file-type";
-    file_copy_as(file: &str, title: &str) => "file-copy-as";
-    file_copy(file: &str) => "file-copy";
-    file_rename(file: &str, title: &str) => "file-rename";
-    file_update(file: &str) => "file-update";
-    file_new_name(title: &str) => "file-new-name";
-    file_description_cleared() => "file-description-cleared";
-    file_description(description: &str) => "file-description";
-    file_starred() => "file-starred";
-    file_unstarred() => "file-unstarred";
-    file_share(file: &str, email: &str, role: &str) => "file-share";
-    file_share_detail(file: &str, email: &str, role: &str) => "file-share-detail";
-    file_trash(file: &str) => "file-trash";
-    cells_clear(name: &str, ranges: &str, count: i64) => "cells-clear";
-    rows_append(name: &str, range: &str, count: i64) => "rows-append";
-    cells_write(name: &str, range: &str) => "cells-write";
-    formulas_write(name: &str, range: &str, count: i64) => "formulas-write";
-    cell_unchanged() => "cell-unchanged";
-    cell_empty() => "cell-empty";
     step_set_setting(name: &str, value: &str) => "step-set-setting";
     value_on() => "value-on";
     value_off() => "value-off";
@@ -463,17 +432,6 @@ mod tests {
                 .filter_map(|line| line.split_once(" =").map(|(id, _)| id))
                 .collect();
             assert_eq!(written, declared, "{lang:?}");
-        }
-    }
-
-    #[test]
-    fn a_count_picks_the_words_of_each_language() {
-        for (lang, count, said) in [
-            (Lang::Fr, 1, "Ajouter une ligne à « Bilan » (plage A1)"),
-            (Lang::Fr, 0, "Ajouter 0 lignes à « Bilan » (plage A1)"),
-            (Lang::En, 3, "Add 3 rows to “Bilan” (range A1)"),
-        ] {
-            assert_eq!(rows_append(lang, "Bilan", "A1", count), said);
         }
     }
 

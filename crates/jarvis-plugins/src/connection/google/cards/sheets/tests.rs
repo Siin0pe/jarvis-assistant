@@ -1,41 +1,30 @@
 use jarvis_protocol::connection::sheets;
-use jarvis_protocol::{AlwaysOffer, Decision, PermissionReason};
+use jarvis_protocol::{CONNECTION_OWNER_PREFIX, Decision, PluginId, ToolCallId};
 use serde_json::json;
 
-use super::{
-    CONNECTION_OWNER_PREFIX, HashMap, Lang, PlannedCall, ToolCall, ToolCallId, Value, invalid_call,
-    parse, word,
-};
-use crate::permissions::test_support;
+use super::*;
 
 fn call(tool: &str, arguments: Value) -> ToolCall {
-    let owner = format!("{CONNECTION_OWNER_PREFIX}sheets-1");
     ToolCall {
+        id: ToolCallId::new("c1"),
+        plugin_id: PluginId::new(format!("{CONNECTION_OWNER_PREFIX}sheets-1")),
+        tool: tool.to_owned(),
         arguments,
         decision: Some(Decision::Ask),
-        ..test_support::call(&owner, tool)
+        summary: None,
+        label: None,
     }
 }
 
 fn worded(tool: &str, arguments: Value, lang: Lang) -> (String, Option<String>) {
-    let mut calls = [PlannedCall {
-        call: call(tool, arguments),
-        summary: tool.to_owned(),
-        read_only: false,
-        reason: Some(PermissionReason::OnlineService),
-        needs_validation: true,
-        value: Some("raw".to_owned()),
-        folder: None,
-        always: AlwaysOffer::Tool,
-        connection: None,
-    }];
-    let mut said = ["Utiliser un outil".to_owned()];
-    let objects = HashMap::from([(ToolCallId::new("c1"), "Dépenses".to_owned())]);
-    word(&mut calls, &mut said, &objects, lang);
-    let ([planned], [said]) = (calls, said);
-    assert_eq!(planned.summary, said);
-    assert!(!said.contains("raw-id"));
-    (said, planned.value)
+    let shown = card(&call(tool, arguments), Some("Dépenses"), lang).expect("a card");
+    assert!(!shown.title.contains("raw-id"));
+    let value = match shown.detail {
+        CardDetail::Empty => None,
+        CardDetail::Text(text) => Some(text),
+        CardDetail::EveryArgument => panic!("this card words its own detail"),
+    };
+    (shown.title, value)
 }
 
 #[test]
@@ -234,18 +223,6 @@ fn every_tool_that_changes_a_spreadsheet_has_its_card() {
 
 #[test]
 fn a_tool_whose_spreadsheet_was_not_named_is_left_as_it_was() {
-    let mut calls = [PlannedCall {
-        call: call("update_values", json!({ "range": "A1", "values": [["a"]] })),
-        summary: "update_values".to_owned(),
-        read_only: false,
-        reason: Some(PermissionReason::OnlineService),
-        needs_validation: true,
-        value: None,
-        folder: None,
-        always: AlwaysOffer::Tool,
-        connection: None,
-    }];
-    let mut said = ["Utiliser un outil".to_owned()];
-    word(&mut calls, &mut said, &HashMap::new(), Lang::Fr);
-    assert_eq!(said, ["Utiliser un outil"]);
+    let call = call("update_values", json!({ "range": "A1", "values": [["a"]] }));
+    assert_eq!(card(&call, None, Lang::Fr), None);
 }

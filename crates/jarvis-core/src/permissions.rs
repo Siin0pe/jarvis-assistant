@@ -9,11 +9,8 @@
 mod always;
 mod assess;
 mod card;
-mod change_card;
 mod connections_card;
 mod content;
-mod docs_card;
-mod drive_card;
 mod named_card;
 mod own;
 mod plugins_card;
@@ -22,9 +19,8 @@ mod receipt;
 mod review;
 mod rules;
 mod sending_card;
+mod session_card;
 mod settings_card;
-mod sheets_card;
-mod slides_card;
 mod spoken;
 mod state;
 #[cfg(test)]
@@ -175,8 +171,9 @@ impl PermissionGate {
         })
     }
 
-    /// Sets the port that reads an online object's name from its server before
-    /// a card is shown (for example a Google Drive file's title, ADR-0145).
+    /// Sets the port to the server that answers for a call: it refuses what
+    /// a card could not show, names an online object and words its card
+    /// (for example a Google Drive file's title, ADR-0145).
     #[must_use]
     pub fn with_objects(self, objects: Arc<dyn ObjectReader>) -> Self {
         if self.inner.objects.set(objects).is_err() {

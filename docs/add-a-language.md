@@ -37,7 +37,7 @@ asks for:
 
 - `crates/jarvis-core/src/messages.rs`;
 - `crates/jarvis-shell/src-tauri/src/i18n.rs`;
-- `crates/jarvis-plugins/src/connection/callback.rs`;
+- `crates/jarvis-plugins/src/texts.rs`;
 - `plugins/reminders/src/words.rs`;
 - `plugins/weather/src/words.rs`;
 - `plugins/websearch/src/words.rs`;

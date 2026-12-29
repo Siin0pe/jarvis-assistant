@@ -2,6 +2,7 @@
 //! offered, and `update_presentation` is hidden behind `replace_in_slides`
 //! and `add_slide`, translated right before sending.
 
+use jarvis_protocol::ObjectKind;
 use jarvis_protocol::connection::slides::{self, AddSlideArguments, ReplaceArguments};
 use serde_json::{Map, Value, json};
 use uuid::Uuid;
@@ -103,6 +104,7 @@ pub(super) const OFFERED: Offered = Offered {
 pub(super) const OBJECT: ObjectLookup = ObjectLookup {
     tools: slides::CHANGES,
     lookup_tool: slides::READ_PRESENTATION,
+    kind: ObjectKind::Presentation,
     id_arg: "presentationId",
     fields: &["title"],
     name_pointer: "/content/title",

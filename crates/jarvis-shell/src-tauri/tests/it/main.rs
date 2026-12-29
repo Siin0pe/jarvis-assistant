@@ -10,6 +10,7 @@ use std::path::Path;
 
 mod assembly;
 mod awakening;
+mod connection_cards;
 mod journey;
 mod plugins;
 mod support;

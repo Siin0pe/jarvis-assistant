@@ -120,7 +120,10 @@ async fn docs_session_offers_translated_actions_never_update_doc_and_reads_title
         Some(Decision::Ask),
         json!({ "documentId": "doc-1", "text": "Suite" }),
     );
-    assert_eq!(session.object_tool(&append), Some("read_doc"));
+    assert_eq!(
+        session.object_tool(&append).map(|tool| tool.name),
+        Some("read_doc")
+    );
     assert_eq!(
         session
             .object(&TurnId::new("t1"), &append, CancellationToken::new())
@@ -277,7 +280,10 @@ async fn slides_session_names_the_presentation_and_sends_one_update_per_change()
         Some(Decision::Ask),
         json!({ "presentationId": "p-1", "find": "2025", "replace": "2026" }),
     );
-    assert_eq!(session.object_tool(&replace), Some("read_presentation"));
+    assert_eq!(
+        session.object_tool(&replace).map(|tool| tool.name),
+        Some("read_presentation")
+    );
     assert_eq!(
         session
             .object(&TurnId::new("t1"), &replace, CancellationToken::new())

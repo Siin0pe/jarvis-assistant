@@ -1,9 +1,7 @@
-use jarvis_protocol::{AlwaysOffer, Decision, PermissionReason, PluginId, ToolCall};
+use jarvis_protocol::{CONNECTION_OWNER_PREFIX, Decision, PluginId, ToolCallId};
 use serde_json::json;
 
-use super::{
-    CONNECTION_OWNER_PREFIX, HashMap, Lang, PlannedCall, ToolCallId, Value, invalid_call, word,
-};
+use super::*;
 
 fn make_call(tool: &str, arguments: Value) -> ToolCall {
     ToolCall {
@@ -17,25 +15,28 @@ fn make_call(tool: &str, arguments: Value) -> ToolCall {
     }
 }
 
-fn worded(tool: &str, file: Option<&str>, arguments: Value, lang: Lang) -> (PlannedCall, String) {
-    let mut calls = [PlannedCall {
-        call: make_call(tool, arguments),
+/// What a step shows once the gate applied the card, from the words it had.
+struct Shown {
+    summary: String,
+    value: Option<String>,
+}
+
+fn worded(tool: &str, file: Option<&str>, arguments: Value, lang: Lang) -> (Shown, String) {
+    let mut shown = Shown {
         summary: tool.to_owned(),
-        read_only: false,
-        reason: Some(PermissionReason::OnlineService),
-        needs_validation: true,
         value: Some("raw".to_owned()),
-        folder: None,
-        always: AlwaysOffer::Tool,
-        connection: None,
-    }];
-    let mut said = ["Utiliser un outil".to_owned()];
-    let objects = file.map_or_else(HashMap::new, |name| {
-        HashMap::from([(ToolCallId::new("c1"), name.to_owned())])
-    });
-    word(&mut calls, &mut said, &objects, lang);
-    let ([call], [said]) = (calls, said);
-    (call, said)
+    };
+    let mut said = "Utiliser un outil".to_owned();
+    if let Some(worded) = card(&make_call(tool, arguments), file, lang) {
+        shown.value = match worded.detail {
+            CardDetail::Empty => None,
+            CardDetail::Text(text) => Some(text),
+            CardDetail::EveryArgument => panic!("the gate writes this detail"),
+        };
+        said.clone_from(&worded.title);
+        shown.summary = worded.title;
+    }
+    (shown, said)
 }
 
 fn assert_refused_naming(tool: &str, cases: &[(Value, &str)]) {
@@ -401,50 +402,31 @@ fn trash_file_refuses_wrong_type_null_empty_and_unknown_arguments() {
 
 #[test]
 fn mistyped_create_file_is_never_refused_and_lists_its_raw_values() {
-    for (arguments, expected_value) in [
-        (
-            json!({ "title": "Notes.txt", "textContent": 42 }),
-            "textContent : 42\ntitle : Notes.txt",
-        ),
-        (
-            json!({ "title": "Notes.txt", "textContent": null }),
-            "textContent : null\ntitle : Notes.txt",
-        ),
-        (
-            json!({ "title": "Notes.txt", "contentMimeType": 99 }),
-            "contentMimeType : 99\ntitle : Notes.txt",
-        ),
-        (
-            json!({ "title": "Notes.txt", "contentMimeType": null }),
-            "contentMimeType : null\ntitle : Notes.txt",
-        ),
-        (json!({ "title": 42 }), "title : 42"),
-        (json!({ "title": null }), "title : null"),
-        (json!({ "title": "" }), "title : "),
-        (json!({ "textContent": "Bonjour" }), "textContent : Bonjour"),
+    for arguments in [
+        json!({ "title": "Notes.txt", "textContent": 42 }),
+        json!({ "title": "Notes.txt", "textContent": null }),
+        json!({ "title": "Notes.txt", "contentMimeType": 99 }),
+        json!({ "title": "Notes.txt", "contentMimeType": null }),
+        json!({ "title": 42 }),
+        json!({ "title": null }),
+        json!({ "title": "" }),
+        json!({ "textContent": "Bonjour" }),
     ] {
         assert_eq!(
             invalid_call(&make_call("create_file", arguments.clone())),
             None,
             "{arguments}"
         );
-        let (call_fr, said_fr) = worded("create_file", None, arguments.clone(), Lang::Fr);
-        assert_eq!(said_fr, "Créer un fichier", "{arguments}");
-        assert_eq!(call_fr.summary, said_fr, "{arguments}");
-        assert_eq!(
-            call_fr.value.as_deref(),
-            Some(expected_value),
-            "{arguments}"
-        );
-
-        let (call_en, said_en) = worded("create_file", None, arguments.clone(), Lang::En);
-        assert_eq!(said_en, "Create a file", "{arguments}");
-        // English writes no space before the colon.
-        let expected_en = expected_value.replace(" : ", ": ");
-        assert_eq!(
-            call_en.value.as_deref(),
-            Some(expected_en.as_str()),
-            "{arguments}"
-        );
+        // The raw values are the gate's to write.
+        for (lang, title) in [(Lang::Fr, "Créer un fichier"), (Lang::En, "Create a file")] {
+            assert_eq!(
+                card(&make_call("create_file", arguments.clone()), None, lang),
+                Some(CallCard {
+                    title: title.to_owned(),
+                    detail: CardDetail::EveryArgument,
+                }),
+                "{arguments}"
+            );
+        }
     }
 }

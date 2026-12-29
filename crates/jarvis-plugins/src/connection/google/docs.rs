@@ -2,6 +2,7 @@
 //! offered directly, and `update_doc` is hidden behind `append_to_doc` and
 //! `replace_in_doc`, translated right before sending.
 
+use jarvis_protocol::ObjectKind;
 use jarvis_protocol::connection::docs::{self, AppendArguments, ReplaceArguments};
 use serde_json::{Map, Value, json};
 
@@ -75,6 +76,7 @@ pub(super) const OFFERED: Offered = Offered {
 pub(super) const OBJECT: ObjectLookup = ObjectLookup {
     tools: docs::CHANGES,
     lookup_tool: docs::READ_DOC,
+    kind: ObjectKind::Document,
     id_arg: "documentId",
     fields: &[],
     name_pointer: "/content/title",

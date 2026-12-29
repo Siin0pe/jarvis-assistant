@@ -4,18 +4,13 @@
 //! the range, and every cell written, one row of the table per line. A call
 //! the card cannot show whole is refused.
 
-use std::collections::HashMap;
-
-use crate::messages;
 use jarvis_protocol::connection::{is_invisible, reorders_text, sheets};
-use jarvis_protocol::{CONNECTION_OWNER_PREFIX, Lang, PlannedCall, ToolCall, ToolCallId};
+use jarvis_protocol::{CallCard, CallRefusal, CardDetail, Lang, ToolCall};
 use serde::Deserialize;
 use serde::de::IgnoredAny;
 use serde_json::{Number, Value};
 
-/// The tool that reads a spreadsheet's title, which tells these calls apart
-/// from another server's tools of the same names.
-pub(super) const LOOKUP_TOOL: &str = sheets::GET_SPREADSHEET;
+use super::messages;
 
 /// A cell as the model sent it; a list or an object is not one.
 #[derive(Debug, Deserialize)]
@@ -95,8 +90,23 @@ fn parse(call: &ToolCall) -> Option<Result<Change, String>> {
 }
 
 /// Why a Sheets change cannot run, `None` when its card can show all of it.
-pub(super) fn invalid_call(call: &ToolCall) -> Option<String> {
+fn invalid_call(call: &ToolCall) -> Option<String> {
     parse(call)?.err()
+}
+
+/// Why a change is refused, card or not.
+pub(super) fn refusal(call: &ToolCall) -> Option<CallRefusal> {
+    invalid_call(call).map(CallRefusal::Always)
+}
+
+/// The card of a Sheets change, `name` the title read from Google; `None` for
+/// another tool, or without the title.
+pub(super) fn card(call: &ToolCall, name: Option<&str>, lang: Lang) -> Option<CallCard> {
+    let name = name?;
+    let change = parse(call)?.ok()?;
+    let (title, detail) = wording(&change, name, lang);
+    let detail = detail.map_or(CardDetail::Empty, CardDetail::Text);
+    Some(CallCard { title, detail })
 }
 
 /// The range and rows of a write that takes values only.
@@ -189,37 +199,6 @@ fn is_blank(text: &str) -> bool {
 fn is_formula(text: &str) -> bool {
     let text = text.trim_start();
     text.starts_with('=') || (text.starts_with(['+', '-']) && text.chars().any(char::is_alphabetic))
-}
-
-/// Rewrites each Sheets change of `calls` whose spreadsheet Google named in
-/// `objects`, and its spoken sentence in `said` (same order).
-pub(super) fn word(
-    calls: &mut [PlannedCall],
-    said: &mut [String],
-    objects: &HashMap<ToolCallId, String>,
-    lang: Lang,
-) {
-    for (planned, said) in calls.iter_mut().zip(said) {
-        if !planned
-            .call
-            .plugin_id
-            .as_str()
-            .starts_with(CONNECTION_OWNER_PREFIX)
-        {
-            continue;
-        }
-        let Some(name) = objects.get(&planned.call.id) else {
-            continue;
-        };
-        let Some(Ok(change)) = parse(&planned.call) else {
-            continue;
-        };
-        let (title, detail) = wording(&change, name, lang);
-        planned.value = detail;
-        planned.call.summary = Some(title.clone());
-        said.clone_from(&title);
-        planned.summary = title;
-    }
 }
 
 /// The card's sentence and the cells it writes, one row per line.

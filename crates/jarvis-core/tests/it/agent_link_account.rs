@@ -20,10 +20,10 @@ use jarvis_core::{
 };
 use jarvis_protocol::mock::{MockChatModel, known_services};
 use jarvis_protocol::{
-    AttachedServer, CatalogueId, ChatMessage, Command, CommandOutcome, ConnectError, Connection,
-    ConnectionId, ConnectionMetadata, ConnectionState, ConnectionStore, ConnectionUrl, EngineError,
-    EngineEvent, Lang, MailUse, McpConnector, McpSession, PluginId, ProcessExit, ServerHost,
-    StoreError, ToolCall, ToolResult, ToolSpec, Turn, TurnId,
+    AttachedServer, CallCard, CallRefusal, CatalogueId, ChatMessage, Command, CommandOutcome,
+    ConnectError, Connection, ConnectionId, ConnectionMetadata, ConnectionState, ConnectionStore,
+    ConnectionUrl, EngineError, EngineEvent, Lang, MailUse, McpConnector, McpSession, PluginId,
+    ProcessExit, ServerHost, StoreError, ToolCall, ToolResult, ToolSpec, Turn, TurnId,
 };
 use parking_lot::Mutex;
 use tokio_util::sync::CancellationToken;
@@ -38,6 +38,14 @@ struct Gmail([ToolSpec; 1]);
 impl McpSession for Gmail {
     fn tools(&self) -> &[ToolSpec] {
         &self.0
+    }
+
+    fn refusal(&self, _call: &ToolCall) -> Option<CallRefusal> {
+        None
+    }
+
+    fn card(&self, _call: &ToolCall, _object: Option<&str>, _lang: Lang) -> Option<CallCard> {
+        None
     }
 
     async fn call(&self, _: &TurnId, _: Lang, _: &ToolCall, _: CancellationToken) -> ToolResult {
