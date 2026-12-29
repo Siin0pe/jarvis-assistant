@@ -227,7 +227,7 @@ fn server(known: &Known) -> Option<KnownServer> {
 
 #[cfg(test)]
 mod tests {
-    use jarvis_protocol::SUGGESTION_MAX_CHARS;
+    use jarvis_protocol::{Lang, SUGGESTION_MAX_CHARS};
 
     use super::super::google::google_servers;
     use super::*;
@@ -283,6 +283,20 @@ mod tests {
             }
         }
         assert_eq!(suggestions.len(), 2);
+    }
+
+    #[test]
+    fn a_suggestion_is_said_in_every_language() {
+        let known = known_services();
+        for server in &known.servers {
+            let Some(suggestion) = server.suggestion else {
+                continue;
+            };
+            let said = known.suggestion(&server.entry.url, suggestion.tool);
+            let said = serde_json::to_value(said).unwrap();
+            let languages = said.as_object().map(serde_json::Map::len);
+            assert_eq!(languages, Some(Lang::ALL.len()), "{}", suggestion.tool);
+        }
     }
 
     #[test]

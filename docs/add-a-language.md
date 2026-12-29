@@ -47,7 +47,8 @@ Add `es = "…"` to every `{ en, fr }` table of each
 `plugins/*/jarvis-plugin.toml`, names and descriptions included: the tests
 refuse a shipped plugin that lacks one (only a third-party plugin falls back to
 English). Add the language to `KnownSuggestion` in
-`crates/jarvis-protocol/src/connection/known.rs`, its phrases to the catalogue
+`crates/jarvis-protocol/src/connection/known.rs` and to
+`KnownServices::suggestion` beside it, its phrases to the catalogue
 of `crates/jarvis-plugins/src/connection/known.rs`, and both to the test copy in
 `crates/jarvis-protocol/src/mock/known.rs`. Add the installer's language to
 `bundle.windows.nsis.languages` in `crates/jarvis-shell/src-tauri/tauri.conf.json`.
