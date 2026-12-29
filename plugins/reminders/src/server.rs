@@ -8,7 +8,8 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use jarvis_protocol::{
-    Localized, MCP_META_ANSWER, MCP_META_NAMES, MCP_META_SAID, MCP_META_TURN_ID, SaidTurn,
+    Localized, MCP_META_ANSWER, MCP_META_NAMES, MCP_META_SAID, MCP_META_TURN_ID, MCP_META_UNRUN,
+    SaidTurn,
 };
 use parking_lot::Mutex;
 use rmcp::ServerHandler;
@@ -395,7 +396,7 @@ impl ServerHandler for RemindersServer {
             .and_then(|said| Vec::<SaidTurn>::deserialize(said).ok())
             .unwrap_or_default();
         if let Err(told) = given::check(tool, &mut arguments, &said) {
-            return Ok(CallToolResult::error(vec![ContentBlock::text(told)]).into());
+            return Ok(unrun(&told));
         }
         let turn = context.meta.get(MCP_META_TURN_ID).and_then(Value::as_str);
         match tool {
@@ -480,6 +481,16 @@ fn said_answer(
 /// The tool result of a refusal or a failure, which the model reads.
 fn failure(error: &RemindersError) -> CallToolResponse {
     CallToolResult::error(vec![ContentBlock::text(error.to_string())]).into()
+}
+
+/// The error of a call refused before it ran: the core lets no claim of an
+/// action stand on it (ADR-0180).
+fn unrun(told: &str) -> CallToolResponse {
+    let mut result = CallToolResult::error(vec![ContentBlock::text(told)]);
+    let mut meta = Map::with_capacity(1);
+    meta.insert(MCP_META_UNRUN.to_owned(), Value::Bool(true));
+    result.meta = Some(MetaObject(meta));
+    result.into()
 }
 
 /// A cancelled call's error.

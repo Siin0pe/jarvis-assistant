@@ -81,6 +81,8 @@ pub(crate) enum Behavior {
     Takes(Duration, Vec<ToolContent>),
     /// Fails with this message.
     Fails(String),
+    /// Refuses with this message: its server ran nothing (ADR-0180).
+    Unrun(String),
     /// Succeeds, and waits for the user's answer.
     Asks(Awaits),
     /// Succeeds, with the answer to say to the user.
@@ -264,6 +266,16 @@ impl ToolExecutor for FakeTools {
                 call_id: call.id.clone(),
                 content: vec![ToolContent::Text { text: message }],
                 outcome: ToolOutcome::Failed,
+                undo: None,
+                receipt: None,
+                awaits: None,
+                answer: None,
+                names: None,
+            },
+            Behavior::Unrun(message) => ToolResult {
+                call_id: call.id.clone(),
+                content: vec![ToolContent::Text { text: message }],
+                outcome: ToolOutcome::Refused,
                 undo: None,
                 receipt: None,
                 awaits: None,

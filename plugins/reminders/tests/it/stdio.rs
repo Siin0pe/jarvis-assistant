@@ -282,11 +282,11 @@ async fn the_users_words_check_and_add_the_time_once_a_turn() {
     });
 
     let (outcome, told) = answered(&*session, "t1", &[], "reminders.create", timer.clone()).await;
-    assert_eq!(outcome, ToolOutcome::Failed, "{told}");
+    assert_eq!(outcome, ToolOutcome::Refused, "{told}");
     let unsaid = said("mets un minuteur de dix");
     let (outcome, told) =
         answered(&*session, "t1", &unsaid, "reminders.create", timer.clone()).await;
-    assert_eq!(outcome, ToolOutcome::Failed, "{told}");
+    assert_eq!(outcome, ToolOutcome::Refused, "{told}");
     let asked = said("mets un minuteur de dix minutes");
     let (outcome, told) = answered(&*session, "t1", &asked, "reminders.create", timer).await;
     assert_eq!(outcome, ToolOutcome::Done, "{told}");

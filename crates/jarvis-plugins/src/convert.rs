@@ -5,8 +5,8 @@ use std::collections::BTreeMap;
 
 use jarvis_protocol::{
     Awaits, Lang, Localized, MCP_META_ANSWER, MCP_META_AWAITS, MCP_META_LANG, MCP_META_NAMES,
-    MCP_META_SAID, MCP_META_TURN_ID, SaidTurn, ToolCall, ToolCallId, ToolContent, ToolOutcome,
-    ToolResult, ToolSpec, TurnId,
+    MCP_META_SAID, MCP_META_TURN_ID, MCP_META_UNRUN, SaidTurn, ToolCall, ToolCallId, ToolContent,
+    ToolOutcome, ToolResult, ToolSpec, TurnId,
 };
 use rmcp::model::{
     CallToolRequestParams, CallToolResult, ContentBlock, MetaObject, RequestMetaObject, Tool,
@@ -123,11 +123,19 @@ pub(crate) fn tool_result(call_id: &ToolCallId, result: CallToolResult) -> ToolR
             text: structured.to_string(),
         });
     }
-    // A plugin never says « refused »: that is the core's word.
-    let outcome = if result.is_error.unwrap_or(false) {
-        ToolOutcome::Failed
-    } else {
+    // A plugin says « refused » only of a failure it ran nothing of
+    // (ADR-0180): a success never reads so.
+    let unrun = result
+        .meta
+        .as_ref()
+        .and_then(|meta| meta.0.get(MCP_META_UNRUN))
+        == Some(&Value::Bool(true));
+    let outcome = if result.is_error != Some(true) {
         ToolOutcome::Done
+    } else if unrun {
+        ToolOutcome::Refused
+    } else {
+        ToolOutcome::Failed
     };
     // A failed call waits for nothing, answers nothing and names nothing.
     let mut meta = result.meta.filter(|_| outcome == ToolOutcome::Done);
@@ -271,6 +279,21 @@ mod tests {
         );
         let none = call_params(&TurnId::new("t"), Lang::Fr, &call(Value::Null)).unwrap();
         assert!(none.arguments.is_none());
+    }
+
+    #[test]
+    fn a_failure_that_ran_nothing_is_refused_and_a_success_never_is() {
+        let outcome = |is_error: bool| {
+            let result: CallToolResult = serde_json::from_value(json!({
+                "content": [],
+                "isError": is_error,
+                "_meta": { MCP_META_UNRUN: true }
+            }))
+            .unwrap();
+            tool_result(&ToolCallId::new("c1"), result).outcome
+        };
+        assert_eq!(outcome(true), ToolOutcome::Refused);
+        assert_eq!(outcome(false), ToolOutcome::Done);
     }
 
     #[test]

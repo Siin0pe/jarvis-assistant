@@ -170,8 +170,8 @@ pub use shortcut::{ShortcutAction, ShortcutState, ShortcutStatus, Shortcuts};
 pub use theme::{Appearance, Theme};
 pub use tool::{
     Awaits, Localized, MCP_META_ANSWER, MCP_META_AWAITS, MCP_META_LANG, MCP_META_NAMES,
-    MCP_META_SAID, MCP_META_TURN_ID, ToolCall, ToolContent, ToolLabel, ToolOutcome, ToolResult,
-    ToolSpec, Undo, link_line, link_line_len,
+    MCP_META_SAID, MCP_META_TURN_ID, MCP_META_UNRUN, ToolCall, ToolContent, ToolLabel, ToolOutcome,
+    ToolResult, ToolSpec, Undo, link_line, link_line_len,
 };
 pub use traits::{
     AnswerStream, ChatModel, Engine, EngineError, EngineEvent, LaunchSettings, McpServerSpec,

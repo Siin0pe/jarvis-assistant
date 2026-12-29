@@ -5,8 +5,8 @@ use crate::support::fakes;
 
 use std::sync::Arc;
 
-use fakes::{FakeGate, FakeTools, agent, calls, context, returns, run, says, status};
-use jarvis_protocol::TurnStatus;
+use fakes::{Behavior, FakeGate, FakeTools, agent, calls, context, returns, run, says, status};
+use jarvis_protocol::{EngineEvent, TurnStatus};
 
 #[tokio::test]
 async fn the_reminders_alone_hear_what_the_user_said() {
@@ -36,4 +36,35 @@ async fn the_reminders_alone_hear_what_the_user_said() {
     };
     assert_eq!(tool, "reminders.create");
     assert_eq!(said[0].said, request);
+}
+
+#[tokio::test]
+async fn a_call_the_reminders_ran_nothing_of_backs_no_claim() {
+    let claim = "C'est noté, j'ai ajouté cinq minutes.";
+    let model = fakes::model(vec![
+        calls(&[("reminders.update", r#"{"id":"r1"}"#)]),
+        says(&[claim]),
+        says(&[claim]),
+    ]);
+    let tools = FakeTools::new(&[(
+        "jarvis.reminders",
+        "reminders.update",
+        Behavior::Unrun("Not run.".to_owned()),
+    )]);
+    let events = run(
+        &agent(&model, &tools, &Arc::new(FakeGate::default())),
+        context("Prolonge le minuteur.", vec![]),
+    )
+    .await;
+
+    let shown: String = events
+        .iter()
+        .filter_map(|event| match event {
+            EngineEvent::TextDelta(text) => Some(text.as_str()),
+            _ => None,
+        })
+        .collect();
+    assert!(!shown.contains(claim), "{shown}");
+    assert_eq!(model.requests().len(), 3, "the claim is asked again");
+    assert_eq!(status(&events).0, TurnStatus::Done);
 }

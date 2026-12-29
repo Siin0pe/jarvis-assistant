@@ -240,8 +240,9 @@ pub struct ToolResult {
     pub call_id: ToolCallId,
     /// Content of the result, or a description of the error (MCP content).
     pub content: Vec<ToolContent>,
-    /// How the call ended. The core alone says `refused`: a plugin's
-    /// result is `done` or `failed`.
+    /// How the call ended. A plugin's result is `done` or `failed`, and
+    /// `refused` for a failure that says it ran nothing
+    /// (`_meta["jarvis/unrun"]`, ADR-0180).
     pub outcome: ToolOutcome,
     /// How to undo what the tool did, when it can be undone (writes backed
     /// up, ADR-0007): the HUD shows an "Annuler" button that sends
@@ -337,7 +338,8 @@ pub enum ToolOutcome {
     /// The tool ran and failed, ran over 30 s, or could not be run.
     Failed,
     /// The call never ran: the permission gate refused it, for the user's
-    /// answer, a rule, a guarded folder, or a call it could not check.
+    /// answer, a rule, a guarded folder, or a call it could not check, or its
+    /// server said it ran nothing (`_meta["jarvis/unrun"]`, ADR-0180).
     Refused,
 }
 
@@ -474,6 +476,11 @@ pub const MCP_META_ANSWER: &str = "jarvis/answer";
 /// Key of the MCP `_meta` field of a `tools/call` result that holds the
 /// names of the objects it lists, an object from identifier to name.
 pub const MCP_META_NAMES: &str = "jarvis/names";
+
+/// Key of the MCP `_meta` field of a failed `tools/call` result that says
+/// `true` when the server ran nothing: the call reads as `refused`, and backs
+/// no claim of an action (ADR-0180).
+pub const MCP_META_UNRUN: &str = "jarvis/unrun";
 
 #[cfg(test)]
 mod tests {
@@ -642,6 +649,7 @@ mod tests {
         assert_eq!(MCP_META_LANG, "jarvis/lang");
         assert_eq!(MCP_META_SAID, "jarvis/said");
         assert_eq!(MCP_META_NAMES, "jarvis/names");
+        assert_eq!(MCP_META_UNRUN, "jarvis/unrun");
     }
 
     #[test]

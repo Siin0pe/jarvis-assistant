@@ -78,7 +78,8 @@ struct RunCtx<'a> {
 /// What became of a plan's calls: the most that one of them reached.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub(super) enum PlanEnd {
-    /// It held none: each waits for its tool to load.
+    /// It held none, each waiting for its tool to load, or their server ran
+    /// nothing of them.
     Empty,
     /// None ran: a rule refused them all.
     Refused,
@@ -136,6 +137,13 @@ pub(super) struct PlanOutcome {
 }
 
 impl PlanOutcome {
+    /// Whether an answer with calls left to run or, `loading`, to load backs a
+    /// claim of an action: one its server ran nothing of does not, as one
+    /// refused before the plan (ADR-0180).
+    pub(super) fn backs_claim(&self, loading: bool) -> bool {
+        loading || self.end != PlanEnd::Empty
+    }
+
     /// The outcome of a plan that holds no call.
     fn empty() -> Self {
         Self {
@@ -277,7 +285,7 @@ struct PlanState<'a> {
 impl<'a> PlanState<'a> {
     fn new(seen: &'a mut Seen, reading: Option<&'a mut Reading>) -> Self {
         Self {
-            end: PlanEnd::Refused,
+            end: PlanEnd::Empty,
             ran: Calls::NoneRan,
             quiet: None,
             tools_joined: false,
@@ -310,7 +318,10 @@ impl<'a> PlanState<'a> {
             duration += started.elapsed();
         }
         self.quiet = stronger(self.quiet, quiet_tool::quiet(&call));
-        self.end = self.end.max(PlanEnd::Failed);
+        // One its server ran nothing of leaves the plan as if it held it not.
+        if result.outcome != ToolOutcome::Refused {
+            self.end = self.end.max(PlanEnd::Failed);
+        }
         if result.outcome == ToolOutcome::Done {
             self.end = PlanEnd::Ran;
             self.tools_joined |= plugins_tool::is_enable(&call)
@@ -335,6 +346,7 @@ impl<'a> PlanState<'a> {
             call,
             reason,
         } = refused;
+        self.end = self.end.max(PlanEnd::Refused);
         let reason = match &reason {
             Refusal::Rule(reason) => reason.as_str(),
             Refusal::User => {
@@ -630,10 +642,10 @@ pub(super) async fn run_calls(
                 }
             }
             PlanStep::Change(change) => {
-                state.changed = true;
                 if connections_tool::is_find(&change.call)
                     && !state.seen.untrusted_sources.is_empty()
                 {
+                    state.changed = true;
                     state
                         .record_refused(
                             ctx,
@@ -648,6 +660,7 @@ pub(super) async fn run_calls(
                 }
                 announce_start(ctx, &change.call).await?;
                 let (result, duration) = run_call(ctx, &change.call).await?;
+                state.changed |= result.outcome != ToolOutcome::Refused;
                 state.record_ran(ctx, change, result, duration).await?;
             }
             PlanStep::Refused(refused) => {

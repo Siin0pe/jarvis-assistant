@@ -20,7 +20,7 @@ A model writes a day the user never said, another number or unit for a delay, or
 ## Consequences
 
 - Each check exists once. A new phrasing changes the plugin alone.
-- A refusal now comes after the permission gate, as a failed tool call.
+- A refusal now comes after the permission gate. The plugin marks it `_meta["jarvis/unrun"]` (`MCP_META_UNRUN`): the call reads as `refused` and, as before the gate, backs no claim of an action. Only a failed result is read so.
 - A restart of the plugin forgets the times added in the turn.
 - The words reach a plugin process: it keeps and logs none.
 
