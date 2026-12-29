@@ -37,6 +37,9 @@ pub struct ToolRules {
     pub untrusted_output: bool,
     /// Whether it gives figures that change (`ToolPolicy::live_data`).
     pub live_data: bool,
+    /// Whether it receives what the user said and may mark a refused call
+    /// unrun (`ToolPolicy::hears_request`).
+    pub hears_request: bool,
     /// What it does for the user's mails (`ToolPolicy::mail`).
     pub mail: Option<MailUse>,
     /// The attached files it opens, if any (`ToolPolicy::opens`).
@@ -214,6 +217,7 @@ impl TryFrom<ToolPolicy> for ToolRules {
             content_by,
             untrusted_output,
             live_data,
+            hears_request,
             mail,
             opens,
             slow,
@@ -247,6 +251,7 @@ impl TryFrom<ToolPolicy> for ToolRules {
             content_by,
             untrusted_output,
             live_data,
+            hears_request,
             mail,
             opens,
         })

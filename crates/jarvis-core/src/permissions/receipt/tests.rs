@@ -21,6 +21,7 @@ fn cancel() -> ToolRules {
         content_by: None,
         untrusted_output: false,
         live_data: false,
+        hears_request: false,
         mail: None,
         opens: None,
     }

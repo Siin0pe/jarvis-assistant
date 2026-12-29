@@ -48,6 +48,7 @@
               "alwaysAllowBy": null,
               "untrustedOutput": false,
               "liveData": false,
+              "hearsRequest": false,
               "opens": [],
               "suggestion": {
                 "en": "Search the latest news",
@@ -69,6 +70,7 @@
               "alwaysAllowBy": null,
               "untrustedOutput": false,
               "liveData": false,
+              "hearsRequest": false,
               "opens": []
             }
           ]
@@ -128,6 +130,7 @@
               "alwaysAllowBy": null,
               "untrustedOutput": false,
               "liveData": false,
+              "hearsRequest": false,
               "opens": []
             },
             {
@@ -145,6 +148,7 @@
               "alwaysAllowBy": null,
               "untrustedOutput": false,
               "liveData": false,
+              "hearsRequest": false,
               "opens": []
             },
             {
@@ -162,6 +166,7 @@
               "alwaysAllowBy": null,
               "untrustedOutput": false,
               "liveData": false,
+              "hearsRequest": false,
               "opens": []
             },
             {
@@ -179,6 +184,7 @@
               "alwaysAllowBy": null,
               "untrustedOutput": false,
               "liveData": false,
+              "hearsRequest": false,
               "opens": []
             },
             {
@@ -196,6 +202,7 @@
               "alwaysAllowBy": null,
               "untrustedOutput": false,
               "liveData": false,
+              "hearsRequest": false,
               "opens": []
             },
             {
@@ -213,6 +220,7 @@
               "alwaysAllowBy": null,
               "untrustedOutput": false,
               "liveData": false,
+              "hearsRequest": false,
               "opens": []
             }
           ]
@@ -276,6 +284,7 @@
               "alwaysAllowBy": null,
               "untrustedOutput": false,
               "liveData": false,
+              "hearsRequest": false,
               "opens": []
             },
             {
@@ -293,6 +302,7 @@
               "alwaysAllowBy": null,
               "untrustedOutput": false,
               "liveData": false,
+              "hearsRequest": false,
               "opens": []
             }
           ]
@@ -350,6 +360,7 @@
               "alwaysAllowBy": null,
               "untrustedOutput": false,
               "liveData": false,
+              "hearsRequest": false,
               "opens": [],
               "suggestion": {
                 "en": "What are my reminders?",
@@ -371,6 +382,7 @@
               "alwaysAllowBy": null,
               "untrustedOutput": false,
               "liveData": false,
+              "hearsRequest": false,
               "opens": []
             },
             {
@@ -388,6 +400,7 @@
               "alwaysAllowBy": null,
               "untrustedOutput": false,
               "liveData": false,
+              "hearsRequest": false,
               "opens": []
             },
             {
@@ -405,6 +418,7 @@
               "alwaysAllowBy": null,
               "untrustedOutput": false,
               "liveData": false,
+              "hearsRequest": false,
               "opens": []
             }
           ]
@@ -466,6 +480,7 @@
               "alwaysAllowBy": null,
               "untrustedOutput": false,
               "liveData": false,
+              "hearsRequest": false,
               "opens": []
             },
             {
@@ -483,6 +498,7 @@
               "alwaysAllowBy": null,
               "untrustedOutput": false,
               "liveData": false,
+              "hearsRequest": false,
               "opens": []
             },
             {
@@ -500,6 +516,7 @@
               "alwaysAllowBy": null,
               "untrustedOutput": false,
               "liveData": false,
+              "hearsRequest": false,
               "opens": []
             },
             {
@@ -517,6 +534,7 @@
               "alwaysAllowBy": null,
               "untrustedOutput": false,
               "liveData": false,
+              "hearsRequest": false,
               "opens": []
             }
           ]
@@ -578,6 +596,7 @@
               "alwaysAllowBy": null,
               "untrustedOutput": false,
               "liveData": false,
+              "hearsRequest": false,
               "opens": []
             },
             {
@@ -595,6 +614,7 @@
               "alwaysAllowBy": null,
               "untrustedOutput": false,
               "liveData": false,
+              "hearsRequest": false,
               "opens": [],
               "suggestion": {
                 "en": "List my notes",
@@ -616,6 +636,7 @@
               "alwaysAllowBy": null,
               "untrustedOutput": false,
               "liveData": false,
+              "hearsRequest": false,
               "opens": []
             },
             {
@@ -633,6 +654,7 @@
               "alwaysAllowBy": null,
               "untrustedOutput": false,
               "liveData": false,
+              "hearsRequest": false,
               "opens": []
             },
             {
@@ -650,6 +672,7 @@
               "alwaysAllowBy": null,
               "untrustedOutput": false,
               "liveData": false,
+              "hearsRequest": false,
               "opens": []
             }
           ]

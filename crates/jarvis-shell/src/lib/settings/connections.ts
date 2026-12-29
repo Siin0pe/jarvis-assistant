@@ -102,6 +102,7 @@ export function connectionTools(state: ConnectionState): ToolPolicy[] {
     alwaysAllowBy: null,
     untrustedOutput: true,
     liveData: false,
+    hearsRequest: false,
     opens: [],
   }));
 }

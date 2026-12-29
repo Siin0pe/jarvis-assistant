@@ -6,8 +6,8 @@ use std::collections::HashMap;
 use std::path::Path;
 
 use jarvis_protocol::{
-    CONNECTION_OWNER_PREFIX, Lang, MailUse, PermissionSettings, PluginId, ToolCall, ToolEffect,
-    ToolOutcome, ToolRules,
+    CONNECTION_OWNER_PREFIX, CORE_PLUGIN, Lang, MailUse, PermissionSettings, PluginId, ToolCall,
+    ToolEffect, ToolOutcome, ToolRules,
 };
 
 use super::assess::{self, FolderKey};
@@ -101,6 +101,37 @@ impl State {
             .chain(&self.left)
             .find(|((owner, name), _)| owner == plugin && name == tool)
             .and_then(|(_, policy)| policy.mail)
+    }
+
+    /// Whether `tool` of `plugin` receives what the user said and may mark a
+    /// refused call unrun (its manifest's `hearsRequest`, ADR-0182, ADR-0184).
+    /// Never a core tool, which no manifest lists.
+    pub(super) fn hears(&self, plugin: &PluginId, tool: &str) -> bool {
+        if plugin.as_str() == CORE_PLUGIN {
+            return false;
+        }
+        self.policies
+            .iter()
+            .find(|((owner, name), _)| owner == plugin && name == tool)
+            .is_some_and(|(_, policy)| policy.hears_request)
+    }
+
+    /// Whether `tool` hears the user's request and changes something: a past
+    /// call to it marks that earlier request as handled (`SaidTurn::done`).
+    /// Kept after a plugin is turned off so an earlier turn still counts,
+    /// while an active policy for the same owner shadows its stale entry.
+    pub(super) fn changes_heard(&self, tool: &str) -> bool {
+        let is_changing_heard = |policy: &ToolRules| {
+            policy.hears_request && matches!(policy.effect, ToolEffect::Changes { .. })
+        };
+        self.policies.iter().any(|((owner, name), policy)| {
+            owner.as_str() != CORE_PLUGIN && name == tool && is_changing_heard(policy)
+        }) || self.left.iter().any(|((owner, name), policy)| {
+            owner.as_str() != CORE_PLUGIN
+                && name == tool
+                && !self.policies.keys().any(|(p, n)| p == owner && n == name)
+                && is_changing_heard(policy)
+        })
     }
 
     /// The argument of `tool` of `plugin` that takes the path of a file with
@@ -201,7 +232,7 @@ fn keys(resolver: &dyn PathResolver, folders: &[String]) -> std::io::Result<Vec<
 
 #[cfg(test)]
 mod tests {
-    use jarvis_protocol::{CORE_PLUGIN, FileOpener, Localized, PluginId, ToolEffect};
+    use jarvis_protocol::{FileOpener, Localized, PluginId, ToolEffect};
 
     use super::*;
     use crate::permissions::test_support::call;
@@ -238,6 +269,80 @@ mod tests {
         );
         assert_eq!(state.mail(&plugin, "post.deliver"), Some(MailUse::Sends));
         assert_eq!(state.mail(&plugin, "post.read"), None);
+    }
+
+    #[test]
+    fn hears_and_changes_heard_follow_hears_request_and_effect() {
+        let mut state = state();
+        let plugin = PluginId::new("jarvis.reminders");
+        let other = PluginId::new("jarvis.notes");
+        let change = ToolEffect::Changes {
+            confirm: None,
+            receipt: None,
+        };
+        for (owner, name, hears_request, effect) in [
+            (&plugin, "reminders.create", true, change.clone()),
+            (
+                &plugin,
+                "reminders.list",
+                true,
+                ToolEffect::Reads { slow: None },
+            ),
+            (&plugin, "reminders.peek", true, ToolEffect::ChangesNothing),
+            (&other, "notes.add", false, change),
+        ] {
+            state.policies.insert(
+                (owner.clone(), name.to_owned()),
+                ToolRules {
+                    hears_request,
+                    effect,
+                    ..assess::core_policy("ui.show").expect("a core tool")
+                },
+            );
+        }
+        assert!(state.hears(&plugin, "reminders.create"));
+        assert!(state.hears(&plugin, "reminders.list"));
+        assert!(!state.hears(&other, "reminders.create"));
+        assert!(!state.hears(&other, "notes.add"));
+        assert!(!state.hears(&plugin, "unknown"));
+        assert!(state.changes_heard("reminders.create"));
+        assert!(!state.changes_heard("reminders.list"));
+        assert!(!state.changes_heard("reminders.peek"));
+        assert!(!state.changes_heard("notes.add"));
+        assert!(!state.changes_heard("unknown"));
+    }
+
+    #[test]
+    fn changes_heard_keeps_disabled_plugins_and_shadows_only_their_own_owner() {
+        let mut state = state();
+        let reminders = PluginId::new("jarvis.reminders");
+        let other = PluginId::new("jarvis.notes");
+        let change = ToolEffect::Changes {
+            confirm: None,
+            receipt: None,
+        };
+        let rule = |hears_request, effect| ToolRules {
+            hears_request,
+            effect,
+            ..assess::core_policy("ui.show").expect("a core tool")
+        };
+        // A disabled plugin's changing tool that hears still counts.
+        state.left.insert(
+            (reminders.clone(), "reminders.create".to_owned()),
+            rule(true, change.clone()),
+        );
+        assert!(state.changes_heard("reminders.create"));
+        // Another owner with the same tool name does not hide it.
+        state
+            .policies
+            .insert((other, "reminders.create".to_owned()), rule(false, change));
+        assert!(state.changes_heard("reminders.create"));
+        // Re-registering the same owner without `hearsRequest` shadows `left`.
+        state.policies.insert(
+            (reminders, "reminders.create".to_owned()),
+            rule(false, ToolEffect::Reads { slow: None }),
+        );
+        assert!(!state.changes_heard("reminders.create"));
     }
 
     #[test]

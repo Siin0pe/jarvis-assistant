@@ -71,7 +71,8 @@ struct RunCtx<'a> {
     named: &'a HashMap<ToolCallId, String>,
     /// The plugin that « plugins.enable » turns on, by call.
     plugins_off: &'a HashMap<ToolCallId, String>,
-    /// What the user said, for the reminders (ADR-0182).
+    /// What the user said, for tools declaring `hearsRequest` (ADR-0182,
+    /// ADR-0184).
     said: &'a [SaidTurn],
 }
 
@@ -576,7 +577,7 @@ pub(super) async fn run_plan(
     messages: &mut Vec<ChatMessage>,
     seen: &mut Seen,
 ) -> Result<PlanOutcome, Stop> {
-    let said = said::for_calls(&calls, messages);
+    let said = said::for_calls(&*parts.gate, &calls, messages);
     let (outcome, answers) = run_calls(parts, within, &said, calls, cancel, events, seen).await?;
     push_answers(messages, answers);
     Ok(outcome)

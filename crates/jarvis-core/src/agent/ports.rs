@@ -42,8 +42,8 @@ pub trait ToolExecutor: Send + Sync {
         cancel: CancellationToken,
     ) -> ToolResult;
 
-    /// [`call`](Self::call), with what the user said, for the plugin that
-    /// checks a day or a time against it (ADR-0182).
+    /// [`call`](Self::call), with what the user said, for a tool whose
+    /// manifest declares `hearsRequest` (ADR-0182, ADR-0184).
     async fn call_with_said(
         &self,
         turn_id: &TurnId,
@@ -227,6 +227,21 @@ pub trait PlanGate: Send + Sync {
     /// `mail`), kept after the plugin is turned off. By default, nothing.
     fn mail(&self, _plugin: &PluginId, _tool: &str) -> Option<MailUse> {
         None
+    }
+
+    /// Whether `tool` of `plugin` receives what the user said and may mark a
+    /// refused call unrun (its manifest's `hearsRequest`, ADR-0182, ADR-0184).
+    /// By default, no.
+    fn hears(&self, _plugin: &PluginId, _tool: &str) -> bool {
+        false
+    }
+
+    /// Whether `tool` hears the user's request (`hearsRequest`) and changes
+    /// something (`access = "changes"`): a past call to it marks that earlier
+    /// request as handled (`SaidTurn::done`, ADR-0182, ADR-0184). By default,
+    /// no.
+    fn changes_heard(&self, _tool: &str) -> bool {
+        false
     }
 
     /// The argument that takes the path of a file whose name ends with
