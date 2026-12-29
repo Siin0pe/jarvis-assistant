@@ -12,8 +12,8 @@
 //! hold text from outside (ADR-0030). Nor does the name of an attached file,
 //! which came with the file.
 //!
-//! The address of a person, in a call to a connection, is not made up either:
-//! the user gave it, or a tool found it (`people.rs`).
+//! The address of a person, in a call to a connection or a mail a plugin
+//! sends, is not made up either: the user gave it, or a tool found it (`people.rs`).
 //!
 //! Nor does a call run whose text goes on with the model's own markup
 //! (`markup.rs`).
@@ -55,9 +55,11 @@ type Calls = Vec<(String, ToolCall)>;
 
 /// Splits `calls` into those that may run and the answers to those that hold
 /// an address made up, or the model's own markup, as far as `messages` tell,
-/// or a search after text from outside (`untrusted`).
+/// or a search after text from outside (`untrusted`). `sends` tells a plugin's
+/// tool that sends a mail.
 pub(super) fn split(
     calls: Calls,
+    sends: &dyn Fn(&ToolCall) -> bool,
     messages: &[ChatMessage],
     found: &[ConnectionCard],
     untrusted: bool,
@@ -65,7 +67,7 @@ pub(super) fn split(
     let mut run = Calls::new();
     let mut refused = Vec::new();
     for (call_id, call) in calls {
-        match refusal(&call, messages, found, untrusted) {
+        match refusal(&call, sends(&call), messages, found, untrusted) {
             None => run.push((call_id, call)),
             Some(text) => refused.push(ChatMessage::Tool {
                 call_id,
@@ -79,6 +81,7 @@ pub(super) fn split(
 /// Why `call` may not run, for the model to read, if it holds what nobody gave.
 fn refusal(
     call: &ToolCall,
+    sends: bool,
     messages: &[ChatMessage],
     found: &[ConnectionCard],
     untrusted: bool,
@@ -88,7 +91,7 @@ fn refusal(
     }
     if adds_a_made_up_host(call, messages, found) {
         Some(NOT_GIVEN)
-    } else if people::made_up(call, messages) {
+    } else if people::made_up(call, sends, messages) {
         Some(NOBODY_GAVE)
     } else {
         markup::leaked(call, messages).then_some(MARKUP_LEAKED)
@@ -189,6 +192,7 @@ mod tests {
         ];
         let (run, refused) = split(
             vec![add("https://mail-interface.example/")],
+            &|_| false,
             &messages,
             &[],
             false,
@@ -211,7 +215,13 @@ mod tests {
         let mut search = draft.clone();
         search.arguments = json!({ "query": "Paul" });
         let calls = vec![("m0".to_owned(), draft), ("m1".to_owned(), search)];
-        let (run, refused) = split(calls, &[user("écris un mail de test")], &[], false);
+        let (run, refused) = split(
+            calls,
+            &|_| false,
+            &[user("écris un mail de test")],
+            &[],
+            false,
+        );
         assert_eq!(run.iter().map(|(id, _)| id).collect::<Vec<_>>(), ["m1"]);
         let [ChatMessage::Tool { call_id, text }] = refused.as_slice() else {
             unreachable!("one answer to one call: {refused:?}");
@@ -235,6 +245,7 @@ mod tests {
         assert!(format!("{messages:?}").contains(name));
         let (run, refused) = split(
             vec![add("https://mcp.example.com/mcp")],
+            &|_| false,
             &messages,
             &[],
             false,
@@ -247,6 +258,7 @@ mod tests {
         let messages = [user("ajoute le serveur mcp.example.com")];
         let (run, refused) = split(
             vec![add("https://mcp.example.com/mcp")],
+            &|_| false,
             &messages,
             &[],
             false,
@@ -261,6 +273,7 @@ mod tests {
         let found = [found("Notion", "https://mcp.notion.com/mcp")];
         let (run, refused) = split(
             vec![add("https://mcp.notion.com/mcp")],
+            &|_| false,
             &messages,
             &found,
             false,
@@ -276,6 +289,7 @@ mod tests {
         // Same host, another path.
         let (run, refused) = split(
             vec![add("https://mcp.notion.com/other")],
+            &|_| false,
             &messages,
             &found,
             false,
@@ -295,6 +309,7 @@ mod tests {
         ];
         let (run, refused) = split(
             vec![add("https://mcp.notion.com/mcp")],
+            &|_| false,
             &trapped,
             &[],
             false,
@@ -306,13 +321,13 @@ mod tests {
     #[test]
     fn a_search_after_text_from_outside_does_not_start() {
         let messages = [user("Connecte-toi à Notion")];
-        let (run, refused) = split(vec![find("Notion")], &messages, &[], true);
+        let (run, refused) = split(vec![find("Notion")], &|_| false, &messages, &[], true);
         assert!(run.is_empty(), "{run:?}");
         assert!(matches!(
             refused.as_slice(),
             [ChatMessage::Tool { text, .. }] if text == FIND_AFTER_UNTRUSTED
         ));
-        let (run, refused) = split(vec![find("Notion")], &messages, &[], false);
+        let (run, refused) = split(vec![find("Notion")], &|_| false, &messages, &[], false);
         assert_eq!(run.len(), 1);
         assert!(refused.is_empty(), "{refused:?}");
     }

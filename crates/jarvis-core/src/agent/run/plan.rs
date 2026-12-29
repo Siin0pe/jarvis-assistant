@@ -330,7 +330,8 @@ impl<'a> PlanState<'a> {
             self.tools_joined |= plugins_tool::is_enable(&call)
                 || account_tool::is_link(&call)
                 || connections_tool::is_add(&call);
-            self.mail = self.mail.max(MailWork::of(&call));
+            let declared = ctx.parts.gate.mail(&call.plugin_id, &call.tool);
+            self.mail = self.mail.max(MailWork::of(&call, declared));
         }
         // Read by the model from here on, whatever it says.
         if ctx.parts.gate.untrusted_output(&call)

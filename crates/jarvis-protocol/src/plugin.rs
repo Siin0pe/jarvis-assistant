@@ -19,7 +19,7 @@ mod rules;
 mod settings;
 mod validate;
 
-pub use access::ToolAccess;
+pub use access::{MailUse, ToolAccess};
 pub use core::{CORE_PLUGIN, CORE_TOOLS, CoreToolName};
 pub use interface::{
     EventScope, FrontSurface, InterfaceSurface, PluginWindow, RadialAction, RadialEntry, Shortcut,

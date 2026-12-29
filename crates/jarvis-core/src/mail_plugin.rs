@@ -1,49 +1,37 @@
-//! The built-in mail plugin, `jarvis.mail` (IMAP and SMTP, ADR-0162), where
-//! the core has to know it: the guards of the connections that send a mail
-//! hold for it too, and while it serves the turn a Gmail account never linked
-//! is not proposed.
+//! The one rule the core holds for a mail plugin (ADR-0162): while one serves
+//! the turn, a Gmail account never linked is not proposed. A plugin is one for
+//! this when a tool of its declares `mail`; no id or tool name says it.
 //!
-//! A leaf beside `connections_tool`: the agent loop's guards name it.
+//! A leaf beside `connections_tool`: the agent loop names it.
 
-use std::collections::HashMap;
-
-use jarvis_protocol::{CatalogueId, PluginId, ToolCall};
+use jarvis_protocol::{CONNECTION_OWNER_PREFIX, CatalogueId, MailUse, PluginId};
 
 use crate::connections_tool::LinkableAccount;
 
-/// The plugin's id.
-const PLUGIN: &str = "jarvis.mail";
-
-/// Its tool that sends a mail.
-const SEND: &str = "mail.send";
-
-/// What the model reads when it asks to link the Gmail the plugin stands in
+/// What the model reads when it asks to link the Gmail a mail plugin stands in
 /// for.
-pub(crate) const GMAIL_GIVES_WAY: &str = "Not run: Gmail is not offered while the Mail plugin \
-     is on; use its tools for the user's mails. To link Gmail instead, the user turns the Mail \
-     plugin off in Fonctions.";
+pub(crate) const GMAIL_GIVES_WAY: &str = "Not run: Gmail is not offered while another mail \
+     function is on; use its tools for the user's mails. To link Gmail instead, the user turns \
+     that function off in Fonctions.";
 
-/// Whether the plugin, serving, stands in for `account`: a Gmail never linked.
+/// Whether a mail plugin, serving, stands in for `account`: a Gmail never
+/// linked.
 pub(crate) fn stands_in(account: &LinkableAccount) -> bool {
     account.id == CatalogueId::Gmail && !account.recorded
 }
 
-/// Whether `owner` is the mail plugin.
-pub(crate) fn is_plugin(owner: &PluginId) -> bool {
-    owner.as_str() == PLUGIN
+/// Whether one of the turn's `tools` is a plugin's that declares `mail`. A
+/// connection's does not count: Gmail's own would hide Gmail.
+pub(crate) fn serves<'a>(
+    tools: impl IntoIterator<Item = (&'a PluginId, &'a str)>,
+    mail: impl Fn(&PluginId, &str) -> Option<MailUse>,
+) -> bool {
+    tools.into_iter().any(|(owner, tool)| {
+        !owner.as_str().starts_with(CONNECTION_OWNER_PREFIX) && mail(owner, tool).is_some()
+    })
 }
 
-/// Whether `call` is the plugin's sending of a mail.
-pub(crate) fn is_send(call: &ToolCall) -> bool {
-    is_plugin(&call.plugin_id) && call.tool == SEND
-}
-
-/// Whether the plugin gives one of the turn's tools.
-pub(crate) fn serves(owners: &HashMap<String, PluginId>) -> bool {
-    owners.values().any(is_plugin)
-}
-
-/// The accounts of `linkable` the model may propose: with the mail plugin
+/// The accounts of `linkable` the model may propose: with a mail plugin
 /// serving, a Gmail account never linked is left out, so « lis mes mails »
 /// reads the mailbox the user set up. One already recorded can still be
 /// reconnected.
@@ -66,6 +54,19 @@ mod tests {
             id,
             name: ConnectionText::new("Gmail").unwrap(),
             recorded,
+        }
+    }
+
+    #[test]
+    fn a_plugin_that_declares_mail_serves_whatever_its_name() {
+        let mail = |_: &PluginId, tool: &str| (tool == "post.read").then_some(MailUse::Reads);
+        for (owner, tool, expected) in [
+            ("acme.post", "post.read", true),
+            ("acme.post", "post.stamp", false),
+            ("mcp:gmail", "post.read", false),
+        ] {
+            let owner = PluginId::new(owner);
+            assert_eq!(serves([(&owner, tool)], mail), expected, "{owner:?} {tool}");
         }
     }
 

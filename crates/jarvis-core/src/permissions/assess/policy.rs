@@ -18,6 +18,7 @@ fn reads(tool: CoreToolName) -> ToolRules {
         content_by: None,
         untrusted_output: false,
         live_data: false,
+        mail: None,
         opens: None,
         label: Some(core_label(tool)),
     }
