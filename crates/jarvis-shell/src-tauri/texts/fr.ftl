@@ -40,5 +40,12 @@ start-failure-fix-toml = Corrige la ligne indiquée ci-dessous, puis relance Jar
 start-failure-restart = Relance Jarvis. Si l'erreur revient, réinstalle-le.
 start-failure-detail = Détail :
 
+## Programme MCP local
+local-program-title = Ajouter ce programme ?
+local-program-intro = Jarvis va lancer ce programme sur ton ordinateur :
+local-program-warning = Ses outils demanderont ton accord à chaque action. Mets les clés dans les variables, jamais dans les arguments.
+local-program-allow = Ajouter
+local-program-cancel = Annuler
+
 ## Image collée
 save-image = Enregistrer l'image à joindre

@@ -37,6 +37,7 @@ use jarvis_voice::{VoiceParts, VoiceServiceClient};
 
 use crate::builtin_plugins::PluginSources;
 use crate::clock::SystemClock;
+use crate::connection_consent::NativeConsent;
 use crate::cpu::SystemCpu;
 use crate::gpu;
 use crate::i18n;
@@ -121,6 +122,8 @@ pub struct Jarvis {
     upcoming: UpcomingWatch,
     /// The search for a service's server (`connection.search`).
     search: Arc<ServerSearch>,
+    /// The native dialog that confirms a local MCP program (`connection.add_local`).
+    local_consent: Arc<NativeConsent>,
 }
 
 impl std::fmt::Debug for Jarvis {
@@ -173,7 +176,7 @@ impl Jarvis {
         let onboarding_progress = config.onboarding;
         let custom_model = config.custom_model.clone();
         let previous_models_folder = config.previous_models_folder.clone();
-        let recorded = connections::recorded(&config);
+        let recorded = connections::recorded(&config)?;
         let (mut settings, saved_profiles) = config.into_parts();
         // A choice written in the file; a first start seeds the catalogue
         // without writing one, so the journey still records the user's
@@ -311,8 +314,21 @@ impl Jarvis {
                 Arc::new(move || orchestrator.settings().display.hide_upcoming)
             },
         );
-        let (connections, search) =
-            connection_host(servers, &store, &bus, permissions.clone(), recorded);
+        let local_consent = Arc::new(NativeConsent::new(
+            {
+                let orchestrator = Arc::clone(&orchestrator);
+                Arc::new(move || orchestrator.settings().language)
+            },
+            Arc::clone(&catalogues),
+        ));
+        let (connections, search) = connection_host(
+            servers,
+            &store,
+            &bus,
+            permissions.clone(),
+            recorded,
+            Arc::clone(&local_consent) as Arc<dyn jarvis_protocol::ConnectionConsent>,
+        );
         connections.answer_tool(&links.connections);
         ServerSearch::answer_tool(&search, &links.connections);
         let version = updater.current_version();
@@ -394,6 +410,7 @@ impl Jarvis {
             connections,
             upcoming,
             search,
+            local_consent,
         })
     }
 
@@ -401,6 +418,12 @@ impl Jarvis {
     /// `jarvis-plugin` scheme serves.
     pub(crate) fn plugin_windows(&self) -> &PluginWindows {
         &self.windows
+    }
+
+    /// The native local-program dialog, bound to the application once Tauri
+    /// is built.
+    pub(crate) fn local_consent(&self) -> &NativeConsent {
+        &self.local_consent
     }
 
     /// The orchestrator: `turn.submit` and the other commands go to it.

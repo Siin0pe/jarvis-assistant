@@ -57,7 +57,7 @@ connectionId: ConnectionId, } | { "code": "connection_exists",
 /**
  * The connection that has it.
  */
-connectionId: ConnectionId, } | { "code": "connections_unavailable" } | { "code": "connection_failed", 
+connectionId: ConnectionId, } | { "code": "connection_not_confirmed" } | { "code": "connections_unavailable" } | { "code": "connection_failed", 
 /**
  * Why.
  */

@@ -56,6 +56,7 @@
     connections: [
       {
         connection: {
+          kind: "online",
           id: "demo-calendar",
           name: "Google Agenda",
           url: "https://calendarmcp.googleapis.com/mcp/v1",
@@ -68,6 +69,7 @@
       },
       {
         connection: {
+          kind: "online",
           id: "demo-gmail",
           name: "Gmail",
           url: "https://gmailmcp.googleapis.com/mcp/v1",

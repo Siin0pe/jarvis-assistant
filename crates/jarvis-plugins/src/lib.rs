@@ -96,6 +96,7 @@ impl McpLauncher for StdioLauncher {
                 .iter()
                 .map(|(name, value)| (name.into(), value.into()))
                 .collect(),
+            environment: jarvis_process::Environment::Inherited,
         };
         // Cancel safe from here on: dropping `child` kills the process.
         let mut child = Child::spawn(program, Pipes::Stdio)

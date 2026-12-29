@@ -155,16 +155,27 @@ pub(super) fn server(url: &ConnectionUrl) -> Option<CatalogueId> {
 }
 
 /// `connection` at its server's address of today: the account, its id and
-/// its sign-in stay the same.
-pub(super) fn moved(mut connection: Connection) -> Connection {
+/// its sign-in stay the same. A local connection is left as it is.
+pub(super) fn moved(connection: Connection) -> Connection {
+    let Connection::Online {
+        id,
+        name,
+        url,
+        publisher,
+    } = connection
+    else {
+        return connection;
+    };
     let now = KNOWN
         .iter()
-        .find(|known| known.before == Some(connection.url.as_str()))
+        .find(|known| known.before == Some(url.as_str()))
         .and_then(entry);
-    if let Some(now) = now {
-        connection.url = now.url;
+    Connection::Online {
+        id,
+        name,
+        url: now.map_or(url, |known| known.url),
+        publisher,
     }
-    connection
 }
 
 /// `known` as the protocol carries it; `None`, logged, for a name or an
@@ -200,7 +211,7 @@ mod tests {
 
     #[test]
     fn a_recorded_connection_moves_to_the_address_that_sends() {
-        let at = |url: &str| Connection {
+        let at = |url: &str| Connection::Online {
             id: jarvis_protocol::ConnectionId::new("mail-1"),
             name: ConnectionText::new("Gmail").expect("a name"),
             url: ConnectionUrl::parse(url).expect("an address"),

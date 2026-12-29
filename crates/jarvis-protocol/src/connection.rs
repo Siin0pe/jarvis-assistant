@@ -1,11 +1,12 @@
-//! The connections (ADR-0102): MCP servers online that Jarvis reaches over
-//! Streamable HTTP, beside the built-in plugins, and signs in to with the
-//! authorization of the MCP specification (OAuth 2.1).
+//! The connections (ADR-0102, ADR-0181): MCP servers online that Jarvis
+//! reaches over Streamable HTTP and signs in to with the authorization of the
+//! MCP specification (OAuth 2.1), or local MCP servers the user added as a
+//! program over stdio.
 //!
-//! A connection is the user's data: its name, its address and its publisher
-//! are recorded in `config.toml`, its tokens in the system credential store.
-//! Its tools go through the same permission gate as a plugin's, and what they
-//! return is text from outside (ADR-0030).
+//! A connection is the user's data: its name and address or program are
+//! recorded in `config.toml`, its tokens and environment variable values in
+//! the system credential store. Its tools go through the same permission gate
+//! as a plugin's, and what they return is text from outside (ADR-0030).
 
 use icu_properties::CodePointSetData;
 use icu_properties::props::DefaultIgnorableCodePoint;
@@ -27,13 +28,18 @@ pub mod slides;
 
 pub use account::{ACCOUNT_ADDRESS_MAX_CHARS, AccountAddress};
 pub use address::{
-    CONNECTION_TEXT_MAX_CHARS, CONNECTION_URL_MAX_BYTES, ConnectionInputError, ConnectionText,
-    ConnectionUrl,
+    CONNECTION_ENV_MAX, CONNECTION_ENV_VALUE_MAX_CHARS, CONNECTION_PROGRAM_MAX_BYTES,
+    CONNECTION_TEXT_MAX_CHARS, CONNECTION_URL_MAX_BYTES, ConnectionArgument, ConnectionCommand,
+    ConnectionEnvName, ConnectionEnvValue, ConnectionEnvVariable, ConnectionInputError,
+    ConnectionText, ConnectionUrl, validate_local,
 };
 pub use catalogue::{
     CatalogueEntry, CatalogueId, CatalogueSignIn, ConnectionChange, ConnectionReading,
 };
-pub use ports::{ConnectError, ConnectionStore, ConnectionVault, McpConnector};
+pub use ports::{
+    ConnectError, ConnectionConsent, ConnectionSecret, ConnectionStore, ConnectionVault,
+    McpConnector,
+};
 pub use record::{
     ClientRegistration, Connection, ConnectionAuthorization, ConnectionFailure, ConnectionInfo,
     ConnectionMetadata, ConnectionState, ConnectionTool,

@@ -347,7 +347,7 @@
     {:else if view.kind === "follow" && shown !== null}
       {@const service = view.service}
       {@const connection = view.info.connection}
-      {@const catalogued = entryAt(known, connection.url)?.id ?? null}
+      {@const catalogued = connection.kind === "online" ? (entryAt(known, connection.url)?.id ?? null) : null}
       <ServiceHeader
         service={catalogued}
         name={connection.name}

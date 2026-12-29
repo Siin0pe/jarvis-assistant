@@ -31,6 +31,7 @@ export const connectionTexts = {
       get tool_taken() { return msg("functions-connections-failures-tool_taken"); },
       get timed_out() { return msg("functions-connections-failures-timed_out"); },
       get lost() { return msg("functions-connections-failures-lost"); },
+      get command_not_found() { return msg("functions-connections-failures-command_not_found"); },
     } satisfies Record<ConnectionFailure, string>,
     publisher: (name: string) => msg("functions-connections-publisher", { name }),
     get address() { return msg("functions-connections-address"); },
@@ -151,6 +152,7 @@ export const connectionTexts = {
       get tool_taken() { return msg("functions-connections-adviceBeforeAdding-tool_taken"); },
       get timed_out() { return msg("functions-connections-adviceBeforeAdding-timed_out"); },
       get lost() { return msg("functions-connections-adviceBeforeAdding-lost"); },
+      get command_not_found() { return msg("functions-connections-adviceBeforeAdding-command_not_found"); },
     } satisfies Record<ConnectionFailure, string>,
     /** What to do after a connection that could not be made. */
     advice: {
@@ -165,6 +167,7 @@ export const connectionTexts = {
       get tool_taken() { return msg("functions-connections-advice-tool_taken"); },
       get timed_out() { return msg("functions-connections-advice-timed_out"); },
       get lost() { return msg("functions-connections-advice-lost"); },
+      get command_not_found() { return msg("functions-connections-advice-command_not_found"); },
     } satisfies Record<ConnectionFailure, string>,
     /** What a known server reads, after « Lit ». */
     reading: {

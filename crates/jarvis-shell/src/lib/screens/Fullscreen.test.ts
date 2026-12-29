@@ -899,7 +899,7 @@ describe("the suggestions at rest", () => {
       status: "connections",
       connections: [
         {
-          connection: { id: "gmail", name: "Gmail", url: "https://example.test/mcp/v1", publisher: "Google" },
+          connection: { kind: "online", id: "gmail", name: "Gmail", url: "https://example.test/mcp/v1", publisher: "Google" },
           state,
         },
       ],
@@ -926,7 +926,7 @@ describe("the suggestions at rest", () => {
       status: "connections",
       connections: [
         {
-          connection: { id: "gmail", name: "Gmail", url: "https://example.test/mcp/v1", publisher: "Google" },
+          connection: { kind: "online", id: "gmail", name: "Gmail", url: "https://example.test/mcp/v1", publisher: "Google" },
           state: {
             status: "connected",
             tools: [{ name: "search_threads", description: "", confirm: "online_service" }],
@@ -1036,7 +1036,7 @@ describe("the suggestions at rest", () => {
       status: "connections",
       connections: [
         {
-          connection: { id: "gmail", name: "Gmail", url: "https://example.test/mcp/v1", publisher: "Google" },
+          connection: { kind: "online", id: "gmail", name: "Gmail", url: "https://example.test/mcp/v1", publisher: "Google" },
           state: { status: "connected", tools: [{ name: "search_threads", description: "", confirm: "online_service" }] },
         },
       ],

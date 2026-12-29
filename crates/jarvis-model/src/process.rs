@@ -77,6 +77,7 @@ impl Launcher for SystemLauncher {
                 (API_KEY_ENV.into(), spec.api_key.clone().into()),
                 (CUDA_ORDER.0.into(), CUDA_ORDER.1.into()),
             ],
+            environment: jarvis_process::Environment::Inherited,
         };
         Ok(Box::new(
             Child::spawn_reporting(program, Pipes::Drained, server_log::report).await?,
@@ -88,6 +89,7 @@ impl Launcher for SystemLauncher {
             path: program.to_owned(),
             args: LIST_ARGS.map(Into::into).to_vec(),
             env: vec![(CUDA_ORDER.0.into(), CUDA_ORDER.1.into())],
+            environment: jarvis_process::Environment::Inherited,
         };
         let output = Child::output(program, LIST_BYTES).await?;
         if !output.status.success() {

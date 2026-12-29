@@ -1,16 +1,20 @@
 //! The fakes of the connections' tests: a server, a connector, an engine
 //! and a store in memory.
 
+use std::collections::HashMap;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use tokio::sync::Notify;
 use tokio_util::sync::CancellationToken;
 
 use async_trait::async_trait;
 use jarvis_protocol::{
-    AccountAddress, AttachedServer, ClientRegistration, ConnectError, ConnectionAuthorization,
-    ConnectionFailure, ConnectionMetadata, EngineError, Lang, McpSession, PermissionSettings,
-    PermissionStore, PluginId, ProcessExit, StoreError, ToolCall, ToolResult, ToolSpec, TurnId,
+    AccountAddress, AttachedServer, ClientRegistration, ConnectError, ConnectionArgument,
+    ConnectionAuthorization, ConnectionCommand, ConnectionConsent, ConnectionFailure,
+    ConnectionMetadata, ConnectionSecret, ConnectionVault, EngineError, Lang, McpSession,
+    PermissionSettings, PermissionStore, PluginId, ProcessExit, StoreError, ToolCall, ToolResult,
+    ToolSpec, TurnId,
 };
 use parking_lot::Mutex;
 
@@ -76,6 +80,10 @@ pub(super) struct Script {
     /// The language each authorization was given.
     pub(super) languages: Vec<Lang>,
     pub(super) forgotten: Vec<ConnectionId>,
+    /// How many times a local connection was connected.
+    pub(super) local_connects: usize,
+    /// Holds the next connection open until it is notified.
+    pub(super) hold_connect: Option<Arc<Notify>>,
     /// The last server given, to make it stop.
     pub(super) last: Option<CancellationToken>,
 }
@@ -101,6 +109,16 @@ impl McpConnector for FakeConnector {
     }
 
     async fn connect(&self, connection: &Connection) -> Result<Box<dyn McpSession>, ConnectError> {
+        let hold = {
+            let mut script = self.0.lock();
+            if connection.is_local() {
+                script.local_connects += 1;
+            }
+            script.hold_connect.clone()
+        };
+        if let Some(hold) = hold {
+            hold.notified().await;
+        }
         let mut script = self.0.lock();
         if script.unreachable {
             return Err(ConnectError::Failed {
@@ -108,7 +126,7 @@ impl McpConnector for FakeConnector {
                 detail: "refused".to_owned(),
             });
         }
-        if script.asks_sign_in && !script.signed_in.contains(&connection.id) {
+        if script.asks_sign_in && !script.signed_in.contains(connection.id()) {
             return Err(ConnectError::AuthorizationRequired);
         }
         let gone = CancellationToken::new();
@@ -141,14 +159,14 @@ impl McpConnector for FakeConnector {
                 detail: "access_denied".to_owned(),
             });
         }
-        script.signed_in.push(connection.id.clone());
+        script.signed_in.push(connection.id().clone());
         Ok(())
     }
 
     async fn forget(&self, connection: &Connection) -> Result<(), ConnectError> {
         let mut script = self.0.lock();
-        script.signed_in.retain(|id| id != &connection.id);
-        script.forgotten.push(connection.id.clone());
+        script.signed_in.retain(|id| id != connection.id());
+        script.forgotten.push(connection.id().clone());
         Ok(())
     }
 }
@@ -222,7 +240,16 @@ impl PermissionStore for PermissionSaves {
 #[derive(Default)]
 pub(super) struct MemoryStore {
     pub(super) saved: Mutex<Vec<Connection>>,
-    pub(super) refuses: bool,
+    pub(super) refuses: AtomicBool,
+}
+
+impl MemoryStore {
+    pub(super) fn refusing() -> Self {
+        Self {
+            refuses: AtomicBool::new(true),
+            ..Self::default()
+        }
+    }
 }
 
 impl ConnectionStore for MemoryStore {
@@ -231,7 +258,7 @@ impl ConnectionStore for MemoryStore {
     }
 
     fn save_connection(&self, connection: &Connection) -> Result<(), StoreError> {
-        if self.refuses {
+        if self.refuses.load(Ordering::Relaxed) {
             return Err(StoreError::Write("read-only".to_owned()));
         }
         self.saved.lock().push(connection.clone());
@@ -239,7 +266,82 @@ impl ConnectionStore for MemoryStore {
     }
 
     fn remove_connection(&self, id: &ConnectionId) -> Result<(), StoreError> {
-        self.saved.lock().retain(|connection| &connection.id != id);
+        self.saved.lock().retain(|connection| connection.id() != id);
         Ok(())
+    }
+}
+
+/// A vault in memory: the values saved for a connection and variable.
+#[derive(Default)]
+pub(super) struct MemoryVault {
+    pub(super) values: Mutex<HashMap<(ConnectionId, ConnectionSecret), String>>,
+    pub(super) refuses_write: AtomicBool,
+    pub(super) refuses_clear: AtomicBool,
+}
+
+impl ConnectionVault for MemoryVault {
+    fn load(
+        &self,
+        id: &ConnectionId,
+        secret: &ConnectionSecret,
+    ) -> Result<Option<String>, StoreError> {
+        Ok(self
+            .values
+            .lock()
+            .get(&(id.clone(), secret.clone()))
+            .cloned())
+    }
+
+    fn save(
+        &self,
+        id: &ConnectionId,
+        secret: &ConnectionSecret,
+        value: &str,
+    ) -> Result<(), StoreError> {
+        if self.refuses_write.load(Ordering::Relaxed) {
+            return Err(StoreError::Write("vault refused".to_owned()));
+        }
+        self.values
+            .lock()
+            .insert((id.clone(), secret.clone()), value.to_owned());
+        Ok(())
+    }
+
+    fn clear(&self, id: &ConnectionId, secret: &ConnectionSecret) -> Result<(), StoreError> {
+        if self.refuses_clear.load(Ordering::Relaxed) {
+            return Err(StoreError::Write("vault refused".to_owned()));
+        }
+        self.values.lock().remove(&(id.clone(), secret.clone()));
+        Ok(())
+    }
+}
+
+/// A native dialog the test controls.
+pub(super) struct FakeConsent {
+    pub(super) allow: bool,
+    pub(super) seen: Mutex<Vec<(String, Vec<String>)>>,
+}
+
+impl FakeConsent {
+    pub(super) fn new(allow: bool) -> Self {
+        Self {
+            allow,
+            seen: Mutex::new(Vec::new()),
+        }
+    }
+}
+
+#[async_trait]
+impl ConnectionConsent for FakeConsent {
+    async fn confirm_local(
+        &self,
+        command: &ConnectionCommand,
+        args: &[ConnectionArgument],
+    ) -> bool {
+        self.seen.lock().push((
+            command.as_str().to_owned(),
+            args.iter().map(|arg| arg.as_str().to_owned()).collect(),
+        ));
+        self.allow
     }
 }

@@ -97,7 +97,7 @@ impl McpConnector for Servers {
     }
 
     async fn connect(&self, connection: &Connection) -> Result<Box<dyn McpSession>, ConnectError> {
-        let url = connection.url.as_str().to_owned();
+        let url = connection.url().unwrap().as_str().to_owned();
         self.connected.lock().push(url.clone());
         self.reached.notify_one();
         match self.by_url.get(&url).copied().unwrap_or_default() {

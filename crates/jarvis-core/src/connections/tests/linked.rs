@@ -66,7 +66,7 @@ fn gmail_recorded() -> Connection {
         .into_iter()
         .find(|entry| entry.id == CatalogueId::Gmail)
         .unwrap();
-    Connection {
+    Connection::Online {
         id: ConnectionId::new("mail-1"),
         name: gmail.name,
         url: gmail.url,
@@ -126,8 +126,8 @@ async fn linking_ends_once_the_user_signed_in_and_the_tools_are_there() {
     assert_eq!(setup.servers.attached.lock().len(), 1, "its tools joined");
     let listed = setup.host.list();
     assert_eq!(listed.len(), 1);
-    assert_eq!(listed[0].connection.id, id);
-    assert_eq!(listed[0].connection.name.as_str(), "Gmail");
+    assert_eq!(listed[0].connection.id(), &id);
+    assert_eq!(listed[0].connection.name().as_str(), "Gmail");
     assert_eq!(
         linkable(&link),
         [
@@ -202,7 +202,7 @@ async fn disconnecting_in_the_settings_ends_the_wait() {
 #[tokio::test]
 async fn an_account_is_not_linked_without_the_users_yes_nor_a_client() {
     let mut without_gmail = asks_sign_in();
-    without_gmail.no_client_for = Some(gmail_recorded().url);
+    without_gmail.no_client_for = gmail_recorded().url().cloned();
     let setup = setup(without_gmail, Vec::new());
     let link = bound(&setup);
     assert_eq!(

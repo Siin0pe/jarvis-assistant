@@ -103,7 +103,7 @@ async fn calendar_with_no_known_right_is_not_read() {
     );
     let direct_control = Arc::new(CalendarControl::default());
     direct_control.set_next(Some(item(NOW_MS + HOUR_MS, "Sans politique")));
-    let owner = calendar_connection().id.owner();
+    let owner = calendar_connection().id().owner();
     s.registry
         .attach(
             &owner,
@@ -247,7 +247,7 @@ async fn disconnected_calendar_removes_its_event() {
     settle().await;
 
     s.connections
-        .disconnect(&calendar_connection().id)
+        .disconnect(calendar_connection().id())
         .await
         .unwrap();
     assert_eq!(s.wait_upcoming().await, Some(reminder));
@@ -316,7 +316,7 @@ async fn calendar_rereads_on_unmask_write_event_start_and_five_minutes() {
         Event::ToolCall {
             call: ToolCall {
                 id: call_id.clone(),
-                plugin_id: calendar_connection().id.owner(),
+                plugin_id: calendar_connection().id().owner(),
                 tool: "create_event".to_owned(),
                 arguments: json!({}),
                 decision: None,

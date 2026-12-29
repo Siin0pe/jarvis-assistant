@@ -85,7 +85,7 @@
     "connection.add": {
       status: "connection",
       connection: {
-        connection: { id: "demo-gmail", name: "Gmail", url: GMAIL, publisher: "Google" },
+        connection: { kind: "online", id: "demo-gmail", name: "Gmail", url: GMAIL, publisher: "Google" },
         state: { status: "disconnected" },
       },
     },

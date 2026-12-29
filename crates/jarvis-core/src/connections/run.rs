@@ -6,14 +6,15 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use jarvis_protocol::{
-    AttachedServer, ConnectError, Connection, ConnectionFailure, ConnectionState, ConnectionTool,
-    McpSession,
+    AttachedServer, ConnectError, Connection, ConnectionFailure, ConnectionId, ConnectionState,
+    ConnectionTool, McpSession, PermissionReason, ToolPolicy, ToolSpec,
 };
 use tokio_util::sync::CancellationToken;
 use tracing::Instrument;
 
 use super::state::{Inner, Run};
 use super::{catalogue, policy, words};
+use crate::plugins::restarts::{AfterCrash, Restarts};
 
 /// How long reaching a connection's server and listing its tools may take:
 /// 30 s, a plugin server's start (spec §6.4). The sign-in in the browser is
@@ -24,7 +25,7 @@ pub const CONNECT_TIMEOUT: Duration = Duration::from_secs(30);
 /// may a sign-in page open in the browser.
 pub(super) fn launch(inner: &Arc<Inner>, connection: Connection, interactive: bool) -> Run {
     let cancel = CancellationToken::new();
-    let span = tracing::info_span!("connection", connection_id = %connection.id);
+    let span = tracing::info_span!("connection", connection_id = %connection.id());
     let task = tokio::spawn(
         run(Arc::clone(inner), connection, interactive, cancel.clone()).instrument(span),
     );
@@ -59,74 +60,154 @@ async fn run(
     interactive: bool,
     cancel: CancellationToken,
 ) {
-    let id = connection.id.clone();
-    let Some(outcome) = cancel
-        .run_until_cancelled(connected(&inner, &connection, interactive))
-        .await
-    else {
-        return;
-    };
-    let session = match outcome {
-        Ok(session) => session,
-        Err(state) => {
-            inner.set_state(&id, state);
+    let id = connection.id().clone();
+    let local = connection.is_local();
+    let mut restarts = Restarts::default();
+    let mut restarting = false;
+    loop {
+        let outcome = cancel
+            .run_until_cancelled(connected(&inner, &connection, interactive))
+            .await;
+        let Some(outcome) = outcome else {
+            return;
+        };
+        let session = match outcome {
+            Ok(session) => session,
+            Err(state) => {
+                if restarting && local {
+                    if let Err(state) = restarted_after_failure(&id, state, &mut restarts, &inner) {
+                        inner.set_state(&id, state);
+                        return;
+                    }
+                    continue;
+                }
+                inner.set_state(&id, state);
+                return;
+            }
+        };
+        if cancel.is_cancelled() {
+            session.stop().await;
             return;
         }
-    };
-    let server = catalogue::server(&connection.url);
-    let tools: Vec<ConnectionTool> = session
-        .tools()
+        // A copy: the engine takes the session.
+        inner.set_account(&id, session.account().cloned());
+        let (tools, policies) = describe_tools(&connection, session.tools());
+        let owner = id.owner();
+        let attached = inner
+            .servers
+            .attach(AttachedServer {
+                owner: owner.clone(),
+                session,
+                tools: policies,
+            })
+            .await;
+        if let Err(err) = attached {
+            tracing::warn!(error = %err, "the connection's tools are refused");
+            inner.set_state(
+                &id,
+                ConnectionState::Failed {
+                    failure: ConnectionFailure::ToolTaken,
+                },
+            );
+            return;
+        }
+        if cancel.is_cancelled() {
+            inner.servers.detach(&owner).await;
+            return;
+        }
+        if local {
+            restarts.started(tokio::time::Instant::now());
+        }
+        tracing::info!(tools = tools.len(), "connection ready");
+        inner.set_state(&id, ConnectionState::Connected { tools });
+        let stopped = cancel
+            .run_until_cancelled(inner.servers.stopped(&owner))
+            .await;
+        let Some(Some(exit)) = stopped else {
+            return;
+        };
+        tracing::warn!(status = %exit.status, "the connection's server went away");
+        inner.servers.detach(&owner).await;
+        if cancel.is_cancelled() {
+            return;
+        }
+        if !local {
+            inner.set_state(
+                &id,
+                ConnectionState::Failed {
+                    failure: ConnectionFailure::Lost,
+                },
+            );
+            return;
+        }
+        match restarts.crashed(tokio::time::Instant::now()) {
+            AfterCrash::Restart(_attempt) => {
+                restarting = true;
+                inner.set_state(&id, ConnectionState::Connecting);
+            }
+            AfterCrash::GiveUp => {
+                inner.set_state(
+                    &id,
+                    ConnectionState::Failed {
+                        failure: ConnectionFailure::Lost,
+                    },
+                );
+                return;
+            }
+        }
+    }
+}
+
+/// The tools and gate policies of a connected session.
+fn describe_tools(
+    connection: &Connection,
+    specs: &[ToolSpec],
+) -> (Vec<ConnectionTool>, Vec<ToolPolicy>) {
+    let local = connection.is_local();
+    let server = connection.url().and_then(catalogue::server);
+    let tools = specs
         .iter()
         .map(|spec| ConnectionTool {
             name: spec.name.clone(),
             description: spec.description.clone(),
-            confirm: Some(policy::reason(server, &spec.name)),
+            confirm: Some(if local {
+                PermissionReason::OnlineService
+            } else {
+                policy::reason(server, &spec.name)
+            }),
         })
         .collect();
-    let unnamed = words::unnamed(server, session.tools());
+    let unnamed = words::unnamed(server, specs);
     if !unnamed.is_empty() {
         tracing::warn!(tools = ?unnamed, "tools of a known server have no words of their own");
     }
-    let policies = session
-        .tools()
+    let policies = specs
         .iter()
-        .map(|spec| policy::for_tool(server, spec))
-        .collect();
-    // A copy: the engine takes the session.
-    inner.set_account(&id, session.account().cloned());
-    let owner = id.owner();
-    let attached = inner
-        .servers
-        .attach(AttachedServer {
-            owner: owner.clone(),
-            session,
-            tools: policies,
+        .map(|spec| {
+            if local {
+                policy::for_local_tool(spec)
+            } else {
+                policy::for_tool(server, spec)
+            }
         })
-        .await;
-    if let Err(err) = attached {
-        tracing::warn!(error = %err, "the connection's tools are refused");
-        inner.set_state(
-            &id,
-            ConnectionState::Failed {
-                failure: ConnectionFailure::ToolTaken,
-            },
-        );
-        return;
-    }
-    tracing::info!(tools = tools.len(), "connection ready");
-    inner.set_state(&id, ConnectionState::Connected { tools });
-    let stopped = cancel
-        .run_until_cancelled(inner.servers.stopped(&owner))
-        .await;
-    if let Some(Some(exit)) = stopped {
-        tracing::warn!(status = %exit.status, "the connection's server went away");
-        inner.servers.detach(&owner).await;
-        inner.set_state(
-            &id,
-            ConnectionState::Failed {
-                failure: ConnectionFailure::Lost,
-            },
-        );
+        .collect();
+    (tools, policies)
+}
+
+/// A restart attempt of a local server that could not connect: counts as a
+/// crash, and gives the failure when no restart is left.
+fn restarted_after_failure(
+    id: &ConnectionId,
+    state: ConnectionState,
+    restarts: &mut Restarts,
+    inner: &Inner,
+) -> Result<(), ConnectionState> {
+    match restarts.crashed(tokio::time::Instant::now()) {
+        AfterCrash::Restart(_attempt) => {
+            inner.set_state(id, ConnectionState::Connecting);
+            Ok(())
+        }
+        AfterCrash::GiveUp => Err(state),
     }
 }
 
@@ -137,7 +218,7 @@ async fn connected(
     connection: &Connection,
     interactive: bool,
 ) -> Result<Box<dyn McpSession>, ConnectionState> {
-    let id = &connection.id;
+    let id = connection.id();
     inner.set_state(id, ConnectionState::Connecting);
     match connect(inner, connection).await {
         Ok(session) => return Ok(session),

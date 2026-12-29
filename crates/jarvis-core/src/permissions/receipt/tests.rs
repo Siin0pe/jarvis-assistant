@@ -351,3 +351,37 @@ fn a_mail_of_a_known_server_says_to_whom_in_its_own_words() {
         Some("Transférer un mail à paul@example.com, lea@example.com")
     );
 }
+
+#[test]
+fn a_local_connection_never_says_online_on_failure_or_refusal() {
+    let rules = ToolRules {
+        effect: ToolEffect::Changes {
+            confirm: Some(ToolConfirmation {
+                reason: PermissionReason::OnlineService,
+                when: None,
+            }),
+            receipt: Some(messages::localized(messages::local_action_done)),
+        },
+        label: None,
+        ..cancel()
+    };
+    let local = call(&format!("{CONNECTION_OWNER_PREFIX}local-1"), "read_note");
+    assert_eq!(
+        receipt(&local, &rules, Done, None, Lang::Fr).as_deref(),
+        Some("Fait : Une action")
+    );
+    assert_eq!(
+        receipt(&local, &rules, Done, None, Lang::En).as_deref(),
+        Some("Done: An action")
+    );
+    for outcome in [Failed, Refused] {
+        assert_eq!(
+            receipt(&local, &rules, outcome, None, Lang::Fr).as_deref(),
+            Some("Une action")
+        );
+        assert_eq!(
+            receipt(&local, &rules, outcome, None, Lang::En).as_deref(),
+            Some("An action")
+        );
+    }
+}

@@ -6,8 +6,9 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, OnceLock};
 
 use jarvis_protocol::{
-    AccountAddress, CommandError, Connection, ConnectionId, ConnectionState, ConnectionStore,
-    Event, McpConnector, ServerHost,
+    AccountAddress, CommandError, Connection, ConnectionConsent, ConnectionEnvName, ConnectionId,
+    ConnectionSecret, ConnectionState, ConnectionStore, ConnectionVault, Event, McpConnector,
+    ServerHost, StoreError,
 };
 use parking_lot::Mutex;
 use tokio::sync::watch;
@@ -61,6 +62,8 @@ pub(crate) struct Inner {
     pub(super) store: Arc<dyn ConnectionStore>,
     pub(super) bus: EventBus,
     pub(super) permissions: OnceLock<PermissionGate>,
+    pub(super) vault: OnceLock<Arc<dyn ConnectionVault>>,
+    pub(super) consent: OnceLock<Arc<dyn ConnectionConsent>>,
     pub(super) entries: Mutex<BTreeMap<ConnectionId, Entry>>,
     /// One change at a time: a connect racing a remove of the same
     /// connection would leave a server without its record.
@@ -115,4 +118,56 @@ pub(super) fn unknown(id: &ConnectionId) -> CommandError {
     CommandError::UnknownConnection {
         connection_id: id.clone(),
     }
+}
+
+/// Runs `work` on the store off the async threads (blocking file I/O).
+pub(super) async fn blocking(
+    work: impl FnOnce() -> Result<(), StoreError> + Send + 'static,
+) -> Result<(), CommandError> {
+    let failed = match tokio::task::spawn_blocking(work).await {
+        Ok(Ok(())) => return Ok(()),
+        Ok(Err(err)) => err.to_string(),
+        Err(err) => err.to_string(),
+    };
+    tracing::warn!(error = %failed, "the connections cannot be recorded");
+    Err(CommandError::ConnectionsUnavailable)
+}
+
+/// Erases `names` from `vault` for `id`, logging each failure without the
+/// value.
+pub(super) async fn clear_names(
+    vault: &Arc<dyn ConnectionVault>,
+    id: &ConnectionId,
+    names: &[ConnectionEnvName],
+) {
+    for name in names {
+        let vault_for_clear = Arc::clone(vault);
+        // Copies: the blocking task owns its names.
+        let id_for_clear = id.clone();
+        let secret = ConnectionSecret::Environment(name.clone());
+        let result =
+            tokio::task::spawn_blocking(move || vault_for_clear.clear(&id_for_clear, &secret))
+                .await;
+        let error = match result {
+            Ok(Ok(())) => continue,
+            Ok(Err(err)) => err.to_string(),
+            Err(err) => err.to_string(),
+        };
+        tracing::warn!(
+            connection_id = %id,
+            error = %error,
+            "a local connection's variable could not be erased"
+        );
+    }
+}
+
+/// Erases the variables of a removed local connection.
+pub(super) async fn clear_env_secrets(inner: &Inner, connection: &Connection) {
+    let Connection::Local { id, env, .. } = connection else {
+        return;
+    };
+    let Some(vault) = inner.vault.get().cloned() else {
+        return;
+    };
+    clear_names(&vault, id, env).await;
 }

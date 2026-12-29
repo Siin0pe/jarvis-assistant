@@ -38,7 +38,7 @@ const WEB: PluginInfo = {
 };
 
 const AGENDA: ConnectionInfo = {
-  connection: { id: "c1", name: "Agenda", url: "https://agenda.example/mcp", publisher: "Exemple" },
+  connection: { kind: "online", id: "c1", name: "Agenda", url: "https://agenda.example/mcp", publisher: "Exemple" },
   state: { status: "disconnected" },
 };
 
@@ -226,7 +226,7 @@ describe("connections in « Fonctions »", () => {
 
   it("reads the connection list again when the core publishes an unknown connection id", async () => {
     const NOTES: ConnectionInfo = {
-      connection: { id: "c2", name: "Notes", url: "https://notes.example/mcp", publisher: null },
+      connection: { kind: "online", id: "c2", name: "Notes", url: "https://notes.example/mcp", publisher: null },
       state: { status: "disconnected" },
     };
     let reads = 0;
