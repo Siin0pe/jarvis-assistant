@@ -3,7 +3,7 @@ use std::collections::HashSet;
 use rmcp::model::Tool;
 use serde_json::{Value, json};
 
-use super::*;
+use super::{AGENDA, DRIVE, GMAIL, Offered, SERVERS, SHEETS, client, docs, servers, slides};
 
 fn drive_tool(name: &str, properties: &Value) -> Tool {
     let Ok(tool) = serde_json::from_value(json!({

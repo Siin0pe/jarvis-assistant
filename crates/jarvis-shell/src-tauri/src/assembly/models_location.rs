@@ -161,7 +161,10 @@ impl ModelsLocation for ShellModelsLocation {
 mod tests {
     use jarvis_protocol::ModelProfileId;
 
-    use super::*;
+    use super::{
+        Arc, ConfigStore, CurrentFolder, DefaultFolder, ModelsFolderProblem, ModelsLocation, Path,
+        PathBuf, ShellModelsLocation, WantedModels,
+    };
 
     fn location(temp: &tempfile::TempDir) -> (ShellModelsLocation, Arc<ConfigStore>, PathBuf) {
         location_for(temp, jarvis_models::Manifest::bundled().unwrap())

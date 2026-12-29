@@ -243,7 +243,10 @@ pub struct Session {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{
+        AttachedFiles, HISTORY_PREVIEW_CHARS, LatencyStats, PluginId, SessionId, Timestamp, Turn,
+        TurnError, TurnId, TurnStatus, UserInput,
+    };
     use crate::voice::Lang;
 
     fn running() -> Turn {

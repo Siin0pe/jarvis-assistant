@@ -1,4 +1,4 @@
-use super::*;
+use super::{Database, HistoryCursor, HistoryQuery};
 use crate::database::fixtures::{save, session};
 use jarvis_protocol::{HISTORY_PREVIEW_CHARS, PageSize};
 

@@ -137,7 +137,10 @@ mod tests {
     use jarvis_protocol::{ToolCallId, ToolContent, ToolOutcome};
     use serde_json::json;
 
-    use super::*;
+    use super::{
+        LOAD_SKILL, LoadSkillArgs, PluginId, RwLock, SkillDoc, Skills, ToolCall, Value, from_docs,
+        load,
+    };
 
     fn doc(name: &str, text: &str) -> SkillDoc {
         SkillDoc {

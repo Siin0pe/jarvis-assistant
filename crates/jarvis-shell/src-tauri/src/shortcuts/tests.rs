@@ -14,7 +14,11 @@ use tracing::subscriber::NoSubscriber;
 use tracing_subscriber::fmt::MakeWriter;
 
 use super::fake::{FakeKeys, recording};
-use super::*;
+use super::{
+    Asker, Catalogues, Command, CommandError, CommandOutcome, Event, EventBus, KeysChanged, Mutex,
+    NoticeLevel, SettingsStore, ShortcutAction, ShortcutKeys, ShortcutService, ShortcutStatus,
+    Shortcuts,
+};
 
 fn catalogues() -> Arc<Catalogues> {
     Arc::new(crate::i18n::catalogues().unwrap())

@@ -273,7 +273,7 @@ pub enum ModelHealth {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{ModelHealth, ProfileOrigin};
 
     #[test]
     fn the_kind_of_a_model_health_is_its_serialized_state() {

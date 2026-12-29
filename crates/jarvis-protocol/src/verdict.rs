@@ -147,7 +147,7 @@ impl PermissionReason {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::PermissionReason;
 
     #[test]
     fn only_a_filled_or_protected_folder_a_sensitive_setting_or_a_sending_counts_once() {

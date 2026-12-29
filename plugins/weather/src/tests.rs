@@ -3,7 +3,10 @@ use rmcp::service::RoleClient;
 use rmcp::{ClientHandler, ServiceExt as _};
 use tokio::sync::mpsc;
 
-use super::*;
+use super::{
+    Config, CustomNotification, Duration, NotificationContext, PLUGIN_NOTICE_CLEAR_METHOD,
+    PLUGIN_WEATHER_METHOD, PluginNoticeClear, PluginWeather, UNKNOWN_CITY, WeatherServer,
+};
 use crate::test_server::Server;
 
 struct Client(mpsc::Sender<CustomNotification>);

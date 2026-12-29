@@ -41,7 +41,7 @@ pub(crate) fn ask_text(words: &[String]) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::ask_text;
 
     #[test]
     fn the_words_of_a_request_are_joined_with_one_space() {

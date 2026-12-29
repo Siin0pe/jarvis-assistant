@@ -173,7 +173,9 @@ impl VoiceCatalog {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{
+        BTreeMap, CatalogVoice, Lang, PathBuf, VoiceCatalog, VoiceEngine, VoiceSetupError,
+    };
 
     fn voice(id: &str, lang: Lang) -> CatalogVoice {
         CatalogVoice {

@@ -119,7 +119,10 @@ pub fn read(path: &str) -> Result<Content, FilesError> {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{
+        CancellationToken, Content, LIST_MAX, READ_MAX_BYTES, SEARCH_MAX_RESULTS, fs, list, read,
+        search,
+    };
 
     #[test]
     fn a_list_does_not_go_down() {

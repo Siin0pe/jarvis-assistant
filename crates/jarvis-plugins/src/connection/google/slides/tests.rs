@@ -1,7 +1,7 @@
 use jarvis_protocol::{PluginId, ToolCall, ToolCallId, TurnId};
 use rmcp::model::{CallToolResult, Tool};
 
-use super::*;
+use super::{OBJECT, OFFERED, Value, json};
 
 fn raw_tool(name: &str, properties: &Value) -> Tool {
     serde_json::from_value(json!({

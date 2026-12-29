@@ -1,6 +1,9 @@
 //! The commands over a player of the test.
 
-use super::*;
+use super::{
+    ANSWER_WAIT, Action, CHANGE_WAIT, COMMAND_WAIT, Duration, Instant, MusicError, PLAYERS_MAX,
+    Player, Players, SETTLED, State, act, left_out, playing, sleep, started_again,
+};
 use crate::players::fake::{Desk, Takes, song};
 
 #[tokio::test(start_paused = true)]

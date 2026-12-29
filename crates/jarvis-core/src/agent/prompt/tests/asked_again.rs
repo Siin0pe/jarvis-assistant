@@ -4,7 +4,10 @@ use std::sync::Arc;
 
 use jarvis_protocol::{ToolCallId, ToolOutcome, ToolResult};
 
-use super::*;
+use super::{
+    ChatMessage, EARLIER_ANSWERS, HashMap, Turn, UserInput, assistant, context, conversation,
+    text_part, user,
+};
 
 const DISKS: &str = "Il reste combien de place sur mes disques ?";
 const DISKS_ANSWER: &str = "Il te reste 431 Go.";

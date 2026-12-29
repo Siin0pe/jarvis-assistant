@@ -243,7 +243,10 @@ fn completed(reply: Reply) -> CallToolResponse {
 mod tests {
     use serde_json::json;
 
-    use super::*;
+    use super::{
+        BTreeMap, CancellationToken, MCP_META_NAMES, Reply, SystemTool, Value, completed, run,
+        tools,
+    };
 
     /// A small model copies an example better than it follows a rule.
     #[test]

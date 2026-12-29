@@ -204,7 +204,7 @@ mod tests {
 
     use jarvis_desktop::{AppName, Place};
 
-    use super::*;
+    use super::{App, RaiseOutcome, SystemError, Window, choose, fs, open_folder, open_or_raise};
 
     fn apps(names: &[&str]) -> Vec<App> {
         names

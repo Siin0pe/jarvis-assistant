@@ -117,7 +117,7 @@ fn positive(count: usize) -> Option<u32> {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{CpuProbe, SystemCpu, positive};
 
     #[tokio::test]
     async fn the_machine_reads_its_processor_and_its_memory() {

@@ -157,7 +157,10 @@ fn player(session: MediaSession) -> Player {
 mod tests {
     use nowplaying::PlaybackState;
 
-    use super::*;
+    use super::{
+        Action, MediaSession, MediaSource, MusicError, NAMELESS, PlaybackStatus, State, first,
+        player, refusal, shown,
+    };
 
     fn session(id: &str, status: PlaybackStatus) -> MediaSession {
         MediaSession {

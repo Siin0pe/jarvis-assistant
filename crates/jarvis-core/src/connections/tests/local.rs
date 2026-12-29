@@ -12,7 +12,10 @@ use jarvis_protocol::{
 use tokio::sync::Notify;
 
 use super::fakes::FakeConsent;
-use super::*;
+use super::{
+    Command, CommandError, ConnectionId, ConnectionInfo, ConnectionState, ConnectionText,
+    PermissionReason, Script, Setup, setup, states_until,
+};
 use crate::connections_tool::ConnectionLink;
 
 fn attach_consent(setup: &Setup, allow: bool) -> Arc<FakeConsent> {

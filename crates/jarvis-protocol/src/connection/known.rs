@@ -136,7 +136,10 @@ impl KnownServices {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{
+        CatalogueEntry, CatalogueId, Connection, ConnectionUrl, KnownServer, KnownServices,
+        KnownSuggestion, Localized, OfficialService,
+    };
     use crate::connection::{
         CatalogueSignIn, ConnectionChange, ConnectionCommand, ConnectionReading, ConnectionText,
     };

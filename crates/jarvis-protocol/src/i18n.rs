@@ -449,7 +449,11 @@ fn language_identifier(lang: Lang) -> LanguageIdentifier {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{
+        BTreeMap, CATALOGUE_MAX_BYTES, Catalogue, CatalogueError, CatalogueSource, Catalogues,
+        Lang, LanguageIdentifier, MESSAGE_MAX_OPENERS, MessageArgs, PluginCatalogues, PluginId,
+        plugin_catalogue,
+    };
 
     fn both() -> Catalogues {
         Catalogues::parse([

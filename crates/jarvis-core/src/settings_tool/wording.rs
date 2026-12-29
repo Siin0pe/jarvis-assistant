@@ -118,7 +118,9 @@ fn seconds_said(lang: Lang, ms: u64) -> String {
 mod tests {
     use serde_json::json;
 
-    use super::*;
+    use super::{
+        Change, Lang, Setting, Value, en, fr, messages, name, question, said, step, value,
+    };
     use crate::settings_tool::{SETTINGS, change};
 
     fn setting(key: &str) -> &'static Setting {

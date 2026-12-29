@@ -57,7 +57,7 @@ impl Refusal {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{CommandError, Lang, Refusal, TurnId, Uuid, is_test_speech, test_speech_id};
 
     #[test]
     fn each_refusal_explains_itself_in_the_users_language() {

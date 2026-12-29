@@ -1,6 +1,6 @@
 //! The names of the model files' rule, tested alone.
 
-use super::*;
+use super::{Path, ProfileError, folder, is_plain, model_file};
 
 #[test]
 fn a_plain_name_is_one_name() {

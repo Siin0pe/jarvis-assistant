@@ -148,7 +148,10 @@ mod tests {
 
     use jarvis_protocol::{ConnectionCommand, ConnectionText, ConnectionUrl};
 
-    use super::*;
+    use super::{
+        ConfigStore, Connection, ConnectionArgument, ConnectionEnvName, ConnectionId,
+        ConnectionSecret, ConnectionStore, ConnectionVault, Secrets, secret_name,
+    };
     use crate::config_store::test_files::write;
 
     fn agenda(id: &str) -> Connection {

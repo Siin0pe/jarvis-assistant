@@ -258,7 +258,9 @@ mod tests {
         TurnId, UserDecision,
     };
 
-    use super::*;
+    use super::{
+        Arc, CommandError, CommandOutcome, CoreSettings, Lang, Orchestrator, voice_refused,
+    };
     use crate::WakeSource;
     use crate::clock::Clock;
     use crate::events::EventBus;

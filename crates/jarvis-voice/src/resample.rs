@@ -161,7 +161,7 @@ impl FftState {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::Resampler;
     use crate::test_signal::{rms, sine};
 
     /// Feeds blocks of uneven sizes, as a real device does.

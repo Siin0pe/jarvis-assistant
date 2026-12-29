@@ -114,7 +114,7 @@ pub struct ShortcutStatus {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{ShortcutAction, Shortcuts};
 
     #[test]
     fn a_shortcut_reads_and_sets_each_action() {

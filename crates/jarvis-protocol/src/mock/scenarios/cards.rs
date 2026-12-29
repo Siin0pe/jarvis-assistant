@@ -250,7 +250,10 @@ pub fn permission_untrusted() -> Vec<EventEnvelope> {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{
+        AlwaysOffer, Event, EventEnvelope, PermissionRequest, permission_command,
+        permission_untrusted,
+    };
 
     fn card(events: &[EventEnvelope]) -> &PermissionRequest {
         events

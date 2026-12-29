@@ -1,4 +1,4 @@
-use super::*;
+use super::{Database, SessionId};
 use crate::database::fixtures::{head, save, session};
 use jarvis_protocol::{HistoryQuery, LatencyStats, MemoryId, MemoryItem, MemoryKind, PageSize};
 

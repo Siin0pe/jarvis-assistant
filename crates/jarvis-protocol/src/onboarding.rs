@@ -224,7 +224,7 @@ impl<'de> Deserialize<'de> for OnboardingProgress {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{OnboardingProgress, OnboardingStep};
 
     #[test]
     fn the_steps_are_in_the_order_of_the_journey_and_each_knows_the_next() {

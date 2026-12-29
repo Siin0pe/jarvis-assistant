@@ -230,7 +230,9 @@ impl TransducerSettings {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{
+        Duration, Lang, REPLAY_MAX, STT_MODEL_ID, SttError, TransducerFiles, TransducerSettings,
+    };
 
     #[test]
     fn the_bench_settings_are_valid() {

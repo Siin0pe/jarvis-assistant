@@ -183,7 +183,10 @@ pub struct SessionHead {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{
+        Exchange, HISTORY_PAGE_MAX, HistoryCursor, HistoryQuery, Lang, PageSize, SessionId,
+        SessionSummary, TurnId,
+    };
 
     #[test]
     fn a_page_holds_1_to_100_sessions() {

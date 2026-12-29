@@ -136,7 +136,7 @@ impl Requirements {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{PluginId, RequirementError, Requirements};
 
     fn id(name: &str) -> PluginId {
         PluginId::new(format!("jarvis.{name}"))

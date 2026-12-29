@@ -50,7 +50,7 @@ pub enum Feed {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{EventEnvelope, Feed};
     use crate::event::Event;
 
     #[test]

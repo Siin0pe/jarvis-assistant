@@ -472,7 +472,10 @@ fn profile_refused(lang: Lang) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{
+        Delivery, Event, Lang, ModelProfileId, NoticeLevel, SETTINGS, SwitchResult, TurnId,
+        TurnStatus, Value, changed, ended, json, switch_result, watch,
+    };
 
     /// A turn can end before the task that waits for it subscribes, since
     /// the core closes an interrupted turn without its tools (ADR-0165).

@@ -151,7 +151,7 @@ impl LanguageSelection for JourneySelection {
 mod tests {
     use jarvis_protocol::{ModelItem, ModelPart, ModelProfileId, ProfileOrigin};
 
-    use super::*;
+    use super::{InstallPhase, ModelInstall, ModelItemStatus, ModelProfile, profile_models_ready};
 
     fn item(model_id: &str, status: ModelItemStatus) -> ModelItem {
         ModelItem {

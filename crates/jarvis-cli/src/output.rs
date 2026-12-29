@@ -29,7 +29,7 @@ pub(crate) fn report(err: &anyhow::Error) {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{error, paused, stopped};
 
     #[test]
     fn an_error_is_written_in_one_line_with_its_causes() {

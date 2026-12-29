@@ -67,7 +67,7 @@ fn path_at<'a>(canonical: &'a [(&String, String)], wanted: &str) -> Option<&'a s
 mod tests {
     use serde_json::json;
 
-    use super::*;
+    use super::{FROM, Path, TO, keep_new_case};
 
     /// `name` in a folder, in this system's spelling.
     fn inside(name: &str) -> String {

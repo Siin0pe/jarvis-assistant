@@ -102,7 +102,7 @@ pub(super) fn place<R: Runtime>(
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{PhysicalPosition, PhysicalRect, PhysicalSize, bottom_right, configured_size};
     use crate::hud_windows::names::ORB_WINDOW;
 
     fn area(x: i32, y: i32, width: u32, height: u32) -> PhysicalRect<i32, u32> {

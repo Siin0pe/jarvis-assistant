@@ -137,7 +137,11 @@ mod tests {
     use jarvis_protocol::{CORE_PLUGIN, PluginId, ToolCallId};
     use serde_json::json;
 
-    use super::*;
+    use super::{
+        AlwaysOffer, Decision, Lang, PermissionReason, PlannedCall, ToolCall, Verdict,
+        ask_core_steps_after_untrusted, ask_for_earlier_ids, ask_for_procedures,
+        refuse_procedures_after_untrusted,
+    };
     use crate::permissions::assess::core_policy;
 
     fn planned(tool: &str, plugin: &str) -> PlannedCall {

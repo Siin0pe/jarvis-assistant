@@ -60,7 +60,7 @@ impl Restarts {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{AfterCrash, CALM, Duration, Instant, RESTARTS, Restarts};
 
     #[test]
     fn three_restarts_then_gives_up() {

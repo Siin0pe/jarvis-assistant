@@ -92,7 +92,7 @@ fn sky(code: u8) -> Option<Sky> {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{Sky, current, place};
 
     #[test]
     fn reads_the_first_place_with_its_region_and_country() {

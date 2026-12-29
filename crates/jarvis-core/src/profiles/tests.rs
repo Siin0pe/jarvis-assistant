@@ -1,6 +1,6 @@
 use jarvis_protocol::{Lang, ProfileOrigin};
 
-use super::*;
+use super::{HashMap, ModelProfile, ModelProfileId, texts};
 
 fn profile(name: &str, origin: ProfileOrigin) -> ModelProfile {
     ModelProfile {

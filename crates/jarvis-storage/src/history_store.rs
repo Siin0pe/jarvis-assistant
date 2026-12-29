@@ -77,7 +77,7 @@ impl SessionStore for HistoryStore {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{Database, HistoryQuery, HistoryStore, SessionHead, SessionId, SessionStore, Turn};
     use jarvis_protocol::{Lang, ModelProfileId, TurnId, TurnStatus, UserInput};
 
     #[test]

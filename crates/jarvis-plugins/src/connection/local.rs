@@ -340,7 +340,11 @@ mod tests {
 
     use jarvis_protocol::StoreError;
 
-    use super::*;
+    use super::{
+        Arc, ConnectionEnvName, ConnectionFailure, ConnectionId, ConnectionSecret, ConnectionVault,
+        OsStr, Path, PathBuf, environment, get_env, inherited_names, io, resolve_with, same_name,
+        start_failure,
+    };
 
     struct StaticVault(HashMap<(ConnectionId, ConnectionSecret), String>);
 

@@ -165,7 +165,7 @@ fn level(rms: f64) -> u8 {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{Duration, Levels, VoiceLevels, level};
 
     const BLOCK: Duration = Duration::from_millis(10);
 

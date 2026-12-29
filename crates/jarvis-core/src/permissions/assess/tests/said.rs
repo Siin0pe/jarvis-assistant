@@ -1,6 +1,9 @@
 //! The step as Jarvis says it: a file or a folder by its name.
 
-use super::*;
+use super::{
+    Assessed, Lang, PathBuf, Paths, ToolLabel, ToolPolicy, assess_in, assess_in_lang, delete,
+    delete_policy, said, settings,
+};
 
 #[test]
 fn the_spoken_step_names_files_and_folders_never_their_path() {

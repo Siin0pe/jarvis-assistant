@@ -287,7 +287,11 @@ async fn respond(stream: &mut TcpStream, status: &str, text: &str) {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{
+        Answer, AsyncWriteExt, CALLBACK_PATH, Callback, CallbackError, Catalogues, Ipv4Addr,
+        Ipv6Addr, Lang, SocketAddr, TcpStream, closing_page, page_source, parse_redirect,
+        request_target,
+    };
 
     #[test]
     fn reads_the_code_the_state_and_the_issuer() {

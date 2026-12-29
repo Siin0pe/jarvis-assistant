@@ -3,7 +3,10 @@ use std::path::PathBuf;
 use jarvis_protocol::VoiceEngine;
 
 use super::fake::{FakeLoader, FakePriority, Shared};
-use super::*;
+use super::{
+    Arc, BTreeMap, CatalogVoice, Lang, StartedVoices, TtsEngine, TtsError, VoiceCatalog,
+    VoiceModel, VoiceSetupError, Voices,
+};
 
 fn voice(id: &str, lang: Lang, speaker: u32) -> CatalogVoice {
     CatalogVoice {

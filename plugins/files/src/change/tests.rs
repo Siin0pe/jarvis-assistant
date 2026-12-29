@@ -1,4 +1,7 @@
-use super::*;
+use super::{
+    FilesError, Path, Recycled, Removed, Rename, TEXT_MAX_BYTES, bin, delete, fs, move_to, remove,
+    rename, write,
+};
 
 fn folder_with(files: &[(&str, &str)]) -> tempfile::TempDir {
     let dir = tempfile::tempdir().expect("a folder");

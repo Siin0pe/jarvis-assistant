@@ -264,7 +264,7 @@ impl From<RequirementError> for CommandError {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{CommandError, ShortcutAction, TurnId};
 
     #[test]
     fn an_errors_code_is_its_name_on_the_wire() {

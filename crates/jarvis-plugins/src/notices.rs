@@ -105,7 +105,10 @@ mod tests {
     use tracing::subscriber::NoSubscriber;
     use tracing::{Dispatch, Event, Level, Metadata, Subscriber, span};
 
-    use super::*;
+    use super::{
+        CustomNotification, NoticeLevel, Notices, PLUGIN_NOTICE_CLEAR_METHOD, PLUGIN_NOTICE_METHOD,
+        PLUGIN_UPCOMING_METHOD, PLUGIN_WEATHER_METHOD, PluginId, PluginNoticeMessage,
+    };
     use jarvis_protocol::Lang;
 
     /// Keeps a second subscriber alive so another test's thread cannot cache

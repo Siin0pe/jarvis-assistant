@@ -70,7 +70,9 @@ mod tests {
     use jarvis_protocol::mock::outcomes;
     use tauri::utils::config::WindowConfig;
 
-    use super::*;
+    use super::{
+        AtStart, DisplaySettings, MAIN_WINDOW, ORB_WINDOW, OnboardingState, Opening, WayBack,
+    };
 
     /// The configuration of each system: macOS's windows replace the common
     /// ones whole.

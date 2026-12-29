@@ -12,7 +12,7 @@ pub(super) fn folded(text: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::folded;
 
     #[test]
     fn folds_the_case_of_every_letter_and_composes_them() {

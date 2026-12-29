@@ -202,7 +202,7 @@ fn entry(value: Value) -> Option<RegistryEntry> {
 mod tests {
     use serde_json::json;
 
-    use super::*;
+    use super::{RegistryEntry, RegistryRemote, Value, read};
 
     fn listed(server: &Value, status: &str) -> Value {
         json!({

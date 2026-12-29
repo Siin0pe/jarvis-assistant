@@ -257,9 +257,9 @@ impl ShownNames {
 
 #[cfg(test)]
 mod tests {
-    use proptest::prelude::*;
+    use proptest::prelude::{any, prop, prop_assert_eq, proptest};
 
-    use super::*;
+    use super::{Arc, Lang, ShownNames, SpokenTool, ToolLabel, ToolNames};
     use crate::sentence::SentenceSplitter;
 
     fn names(lang: Lang) -> Arc<ToolNames> {
