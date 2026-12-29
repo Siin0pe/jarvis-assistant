@@ -1,6 +1,9 @@
 //! The English words of the day and time a user says.
 
-use jiff::civil::Weekday;
+use icu_locale_core::{Locale, locale};
+use text2num::Language;
+
+use super::span::Span;
 
 pub(super) const STARTS: &[&str] = &["until", "after", "before"];
 
@@ -59,11 +62,62 @@ pub(super) const HOUR_SIGNS: &[&str] = &["am", "pm"];
 
 pub(super) const ORDINAL_ENDINGS: &[&str] = &["st", "nd", "rd", "th"];
 
+pub(super) const WEEKDAY_LEADS: &[&str] = &["on", "this", "next", "for"];
+
+/// The words from here on are folded.
+pub(super) const BEFORE_A_DAY: &[&str] = &["for", "to", "on", "the"];
+
+pub(super) const THE: &[&str] = &["the"];
+
+pub(super) const AFTER_A_DAY: &[&str] = &["morning", "afternoon", "evening", "please"];
+
 #[rustfmt::skip]
-pub(super) const WEEKDAYS: &[(&str, Weekday)] = &[
-    ("monday", Weekday::Monday), ("tuesday", Weekday::Tuesday), ("wednesday", Weekday::Wednesday),
-    ("thursday", Weekday::Thursday), ("friday", Weekday::Friday), ("saturday", Weekday::Saturday),
-    ("sunday", Weekday::Sunday),
+pub(super) const PARTS_OF_A_DAY: &[&[&str]] = &[
+    &["in", "the", "morning"], &["in", "the", "afternoon"], &["in", "the", "evening"],
+    &["in", "the", "night"], &["in", "the", "early"], &["in", "the", "late"],
 ];
 
-pub(super) const WEEKDAY_LEADS: &[&str] = &["on", "this", "next", "for"];
+pub(super) const YESTERDAY: &[&str] = &["yesterday"];
+
+pub(super) const A_DAY_LATER: &[&[&str]] = &[&["day", "after"]];
+
+pub(super) const A_DAY_EARLIER: &[&[&str]] = &[&["day", "before"]];
+
+pub(super) const FROM_TODAY: &[&str] = &["in"];
+
+#[rustfmt::skip]
+pub(super) const SPANS: &[(&str, Span)] = &[
+    ("day", Span::Days), ("days", Span::Days), ("week", Span::Weeks), ("weeks", Span::Weeks),
+    ("month", Span::Months), ("months", Span::Months), ("year", Span::Years),
+    ("years", Span::Years),
+];
+
+pub(super) const ONE: &[&str] = &["a", "one"];
+
+pub(super) const OF_A_MONTH: &[&str] = &["of"];
+
+pub(super) const TYPED_MONTHS: &[(&str, i8)] = &[];
+
+pub(super) const LOCALES: &[Locale] = &[locale!("en")];
+
+pub(super) const NUMBERS: &[fn() -> Language] = &[Language::english];
+
+pub(super) const HOUR_GOES_ON: &[&str] = &["am", "pm", "m", "p", "o", "clock", "past"];
+
+pub(super) const HOUR_LEADS_ON: &[&str] = &["at", "around", "in", "the", "to"];
+
+#[rustfmt::skip]
+pub(super) const HOUR_REST: &[&str] = &[
+    "thirty", "fifteen", "forty", "fifty", "noon", "midnight", "morning", "afternoon", "evening",
+    "sharp",
+];
+
+pub(super) const REMINDS: &[[&str; 2]] = &[["remind", "me"]];
+
+pub(super) const PARTS_OF_AN_HOUR: &[&str] = &["half", "quarter"];
+
+pub(super) const AT: &[&str] = &["at", "around"];
+
+pub(super) const NOON: &[&str] = &["noon"];
+
+pub(super) const HOURS: &[&str] = &[];
