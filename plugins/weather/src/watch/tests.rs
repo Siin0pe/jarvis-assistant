@@ -1,7 +1,6 @@
 use jarvis_protocol::Sky;
 
 use super::*;
-use crate::client::Config;
 use crate::test_server::Server;
 
 const START: u64 = 1_796_112_000_000;
