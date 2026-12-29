@@ -108,6 +108,8 @@ mod other;
 use self::other as system;
 
 #[cfg(test)]
+mod case_change_tests;
+#[cfg(test)]
 mod parent_tests;
 
 #[cfg(test)]

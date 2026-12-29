@@ -9,7 +9,8 @@ use serde_json::json;
 use jarvis_plugins::test_support::{complete, request, text_of};
 
 use super::{
-    CANCELLED, CallToolResult, CancellationToken, Selection, Window, WritingError, WritingServer,
+    CANCELLED, CallToolResult, CancellationToken, ReplaceArgs, Selection, Window, Work,
+    WritingError, WritingServer, run,
 };
 use crate::selection::text::{normalize, selected};
 
@@ -297,6 +298,60 @@ async fn a_cancelled_call_touches_no_selection() {
         .expect_err("the call is cancelled");
     assert!(error.message.contains(CANCELLED), "{error:?}");
     assert!(desk.written.lock().is_empty());
+}
+
+#[test]
+fn run_refuses_a_cancelled_call_before_touching_the_selection() {
+    /// A selection backend that ignores cancellation, so only `run`'s own
+    /// guard stops a cancelled call.
+    #[derive(Debug, Default)]
+    struct UncheckedSelection {
+        touched: Mutex<bool>,
+    }
+
+    impl Selection for UncheckedSelection {
+        fn read(&self, _cancel: &CancellationToken) -> Result<String, WritingError> {
+            *self.touched.lock() = true;
+            Ok("Bonjour".to_owned())
+        }
+
+        fn replace(
+            &self,
+            _expected: &str,
+            _text: &str,
+            _cancel: &CancellationToken,
+        ) -> Result<(), WritingError> {
+            *self.touched.lock() = true;
+            Ok(())
+        }
+
+        fn focused(&self) -> Option<Window> {
+            Some(APP)
+        }
+
+        fn focus(&self, _window: Window, _cancel: &CancellationToken) -> Result<(), WritingError> {
+            *self.touched.lock() = true;
+            Ok(())
+        }
+    }
+
+    let selection = UncheckedSelection::default();
+    let origin = Mutex::new(Some(JARVIS));
+    let cancel = CancellationToken::new();
+    cancel.cancel();
+
+    for job in [
+        Work::Get,
+        Work::Replace(ReplaceArgs {
+            original: "Bonjour".to_owned(),
+            text: "Salut".to_owned(),
+        }),
+    ] {
+        let error =
+            run(&selection, &origin, job, &cancel).expect_err("a cancelled call stops at run");
+        assert!(matches!(error, WritingError::Cancelled), "{error:?}");
+    }
+    assert!(!*selection.touched.lock());
 }
 
 #[tokio::test]

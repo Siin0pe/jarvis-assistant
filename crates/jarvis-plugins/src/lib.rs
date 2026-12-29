@@ -48,7 +48,6 @@ mod approval;
 mod connection;
 mod convert;
 mod describe;
-mod known_failure;
 mod name;
 mod notices;
 mod object_lookup;
@@ -62,7 +61,6 @@ pub use connection::{
     McpRegistry, RegisteredClient, RegisteredServer, SystemBrowser, google_agenda_next_event,
     google_servers,
 };
-pub use known_failure::KnownFailure;
 use notices::Notices;
 pub use object_lookup::ObjectLookup;
 pub use offered::{Kept, Offered, Reworded, Translated};

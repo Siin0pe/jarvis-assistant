@@ -72,6 +72,10 @@ pub enum PermissionReason {
     /// asks by default, and the user may set it to « Toujours » in
     /// « Fonctions ».
     CloseWindow,
+    /// Writing a formula to a spreadsheet cell: a formula can reach the
+    /// network (`WEBSERVICE`), so it is asked each time, whatever the tool's
+    /// permission, and does not stay on the computer.
+    WriteFormula,
 }
 
 impl PermissionReason {
@@ -87,6 +91,7 @@ impl PermissionReason {
                 | Self::ProtectedFolder
                 | Self::SensitiveSetting
                 | Self::OnlineIrreversible
+                | Self::WriteFormula
         )
     }
 
@@ -108,7 +113,8 @@ impl PermissionReason {
             | Self::Invite
             | Self::SensitiveSetting
             | Self::OnlineService
-            | Self::OnlineIrreversible => false,
+            | Self::OnlineIrreversible
+            | Self::WriteFormula => false,
         }
     }
 
@@ -126,7 +132,8 @@ impl PermissionReason {
             | Self::CloseWindow
             | Self::SensitiveSetting
             | Self::OnlineService
-            | Self::OnlineIrreversible => false,
+            | Self::OnlineIrreversible
+            | Self::WriteFormula => false,
         }
     }
 }
@@ -142,6 +149,7 @@ mod tests {
         assert!(PermissionReason::OnlineIrreversible.this_time_only());
         assert!(PermissionReason::ProtectedFolder.this_time_only());
         assert!(PermissionReason::SensitiveSetting.this_time_only());
+        assert!(PermissionReason::WriteFormula.this_time_only());
         for reason in [
             PermissionReason::DeleteFile,
             PermissionReason::DeleteData,
@@ -173,6 +181,8 @@ mod tests {
             PermissionReason::Invite,
             PermissionReason::SensitiveSetting,
             PermissionReason::OnlineService,
+            PermissionReason::OnlineIrreversible,
+            PermissionReason::WriteFormula,
         ] {
             assert!(!reason.stays_on_the_computer(), "{reason:?}");
         }

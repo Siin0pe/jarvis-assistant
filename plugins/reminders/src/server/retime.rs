@@ -1,6 +1,7 @@
 //! The date a change gives a reminder, out of the user's own words: time added
 //! or taken off moves the end it has, a timer's new length is counted from now,
-//! and any other change of a reminder takes the model's date.
+//! and any other change of a reminder takes the hour of the model's date, on the
+//! day the user named (`said/calendar.rs`) or on the model's.
 
 use crate::said_length::Shift;
 use jiff::ZonedDateTime;
@@ -9,6 +10,7 @@ use jiff::civil::DateTime;
 use super::args::UpdateArgs;
 use crate::error::RemindersError;
 use crate::model::{self, Reminder, Repeat};
+use crate::said::WrongDay;
 use crate::store;
 
 /// When a changed reminder rings.
@@ -94,7 +96,14 @@ pub(super) fn new_date(
     }
     if let Some(at) = at.transpose()? {
         let at = if once {
-            said.date(at, now.datetime())?
+            match said.date(at, now.datetime()) {
+                // The day kept is the reminder's, not the next one.
+                Err(wrong @ WrongDay::LeftOut { .. }) => {
+                    stays_on_its_day(reminder, at, now_ms)?;
+                    return Err(wrong.into());
+                }
+                date => date?,
+            }
         } else {
             at
         };

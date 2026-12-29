@@ -6,7 +6,6 @@ use reqwest::Url;
 
 use super::account::AccountLookup;
 use super::registered::{RegisteredClient, RegisteredServer};
-use crate::known_failure::KnownFailure;
 use crate::object_lookup::ObjectLookup;
 use crate::offered::{Kept, Offered, Reworded};
 use crate::session::NextEventReader;
@@ -17,15 +16,6 @@ mod slides;
 mod translated;
 
 pub use agenda::google_agenda_next_event;
-
-/// Google answers this for an account made without a Gmail address. Read
-/// alone, it had the model send the user to look for a setting (JAR-489).
-const NO_MAILBOX: KnownFailure = KnownFailure {
-    says: "Gmail is not enabled for this Google Account",
-    means: "The linked Google account has no Gmail mailbox. No setting to turn on fixes it, and \
-         calling again fails the same way. Tell the user to open Fonctions, remove Gmail, click \
-         Lier, and choose a Google account that has a Gmail mailbox (an address in @gmail.com).",
-};
 
 /// The arguments of a mail the card cannot show: a draft known by its id, a
 /// page of HTML, a file as base64.
@@ -333,7 +323,6 @@ const DRIVE_OBJECT: ObjectLookup = ObjectLookup {
 struct GoogleServer {
     origin: &'static str,
     scopes: &'static [&'static str],
-    known_failures: &'static [KnownFailure],
     offered: Offered,
     object_lookup: Option<ObjectLookup>,
     next_event: Option<NextEventReader>,
@@ -356,7 +345,6 @@ const SERVERS: [GoogleServer; 6] = [
             "https://www.googleapis.com/auth/calendar.events.readonly",
             "https://www.googleapis.com/auth/calendar.events",
         ],
-        known_failures: &[],
         offered: AGENDA,
         object_lookup: None,
         next_event: Some(agenda::READER),
@@ -370,7 +358,6 @@ const SERVERS: [GoogleServer; 6] = [
             "https://www.googleapis.com/auth/gmail.modify",
             "https://www.googleapis.com/auth/gmail.settings.basic",
         ],
-        known_failures: &[NO_MAILBOX],
         offered: GMAIL,
         object_lookup: None,
         next_event: None,
@@ -382,7 +369,6 @@ const SERVERS: [GoogleServer; 6] = [
             "https://www.googleapis.com/auth/drive.readonly",
             "https://www.googleapis.com/auth/drive.file",
         ],
-        known_failures: &[],
         offered: DRIVE,
         object_lookup: Some(DRIVE_OBJECT),
         next_event: None,
@@ -391,7 +377,6 @@ const SERVERS: [GoogleServer; 6] = [
     GoogleServer {
         origin: "https://sheetsmcp.googleapis.com",
         scopes: &["https://www.googleapis.com/auth/spreadsheets"],
-        known_failures: &[],
         offered: SHEETS,
         object_lookup: Some(SHEETS_OBJECT),
         next_event: None,
@@ -400,7 +385,6 @@ const SERVERS: [GoogleServer; 6] = [
     GoogleServer {
         origin: "https://docsmcp.googleapis.com",
         scopes: &["https://www.googleapis.com/auth/documents"],
-        known_failures: &[],
         offered: docs::OFFERED,
         object_lookup: Some(docs::OBJECT),
         next_event: None,
@@ -409,7 +393,6 @@ const SERVERS: [GoogleServer; 6] = [
     GoogleServer {
         origin: "https://slidesmcp.googleapis.com",
         scopes: &["https://www.googleapis.com/auth/presentations"],
-        known_failures: &[],
         offered: slides::OFFERED,
         object_lookup: Some(slides::OBJECT),
         next_event: None,
@@ -463,7 +446,6 @@ fn servers(client: Option<&RegisteredClient>) -> Vec<RegisteredServer> {
                 client: client.cloned(),
                 scopes: known.scopes.iter().map(|&scope| scope.to_owned()).collect(),
                 parameters: PARAMETERS.to_vec(),
-                known_failures: known.known_failures,
                 offered: known.offered,
                 object_lookup: known.object_lookup,
                 next_event: known.next_event,

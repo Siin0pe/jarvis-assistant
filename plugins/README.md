@@ -34,7 +34,7 @@ They are loaded by the core's `PluginHost`. Each plugin lives in its own folder.
   open is read and edited as OOXML on every system, as tracked changes, by
   `docx.read_file` and `docx.edit_file`
   ([ADR-0065](../docs/decisions/ADR-0065-office-files-by-path.md)), and an Excel
-  file by `xlsx.read_file` and `xlsx.write_file`
+  file by `xlsx.read_file`, `xlsx.write_file` and `xlsx.write_formula_file`
   ([ADR-0119](../docs/decisions/ADR-0119-excel-files-by-path.md)), and a
   PowerPoint one by `pptx.read_file` and `pptx.edit_file`
   ([ADR-0120](../docs/decisions/ADR-0120-powerpoint-files-by-path.md)).

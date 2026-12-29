@@ -6,7 +6,6 @@
 use jarvis_protocol::ConnectionUrl;
 use reqwest::Url;
 
-use crate::known_failure::KnownFailure;
 use crate::object_lookup::ObjectLookup;
 use crate::offered::Offered;
 use crate::session::NextEventReader;
@@ -41,8 +40,6 @@ pub struct RegisteredServer {
     /// What the authorization server wants on the sign-in page's address
     /// beyond OAuth's own parameters.
     pub parameters: Vec<(&'static str, &'static str)>,
-    /// The errors of its tools whose own words mislead.
-    pub known_failures: &'static [KnownFailure],
     /// The tools the model gets.
     pub offered: Offered,
     /// How to read the name of an object before the permission card shows.
@@ -81,7 +78,6 @@ mod tests {
             }),
             scopes: vec!["mail.read".to_owned()],
             parameters: vec![("access_type", "offline")],
-            known_failures: &[],
             offered: Offered::default(),
             object_lookup: None,
             next_event: None,

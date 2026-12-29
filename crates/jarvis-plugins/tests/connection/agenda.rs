@@ -52,7 +52,6 @@ async fn agenda_session(
         client: Some(known_client()),
         scopes: vec!["https://www.googleapis.com/auth/calendar.events.readonly".to_owned()],
         parameters: vec![("access_type", "offline")],
-        known_failures: &[],
         offered: Offered::default(),
         object_lookup: None,
         next_event: Some(google_agenda_next_event()),
