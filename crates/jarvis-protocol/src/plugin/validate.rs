@@ -13,7 +13,7 @@ use super::interface::{
     event_scope,
 };
 use super::manifest::{
-    EngineSurface, PLUGIN_API, PluginManifest, PluginPermission, SUGGESTION_MAX_CHARS,
+    EngineSurface, PLUGIN_API, PluginManifest, PluginPermission, SUGGESTION_MAX_CHARS, ToolPolicy,
 };
 use super::manifest_error::{DuplicateKind, ManifestError};
 use super::rules::ToolRules;
@@ -339,21 +339,8 @@ fn validate_engine(engine: &EngineSurface) -> Result<(), ManifestError> {
         {
             return Err(ManifestError::BadPointer(pointer.clone()));
         }
-        // The gate writes this argument, for a deletion it judges on a path: a
-        // key of the arguments themselves, which holds nothing else declared.
         if let Some(pointer) = &tool.content_by
-            && !(pointer
-                .strip_prefix('/')
-                .is_some_and(|key| !key.is_empty() && !key.contains(['/', '~']))
-                && tool.confirm.is_some_and(PermissionReason::deletes)
-                && !tool.paths.is_empty()
-                && !tool
-                    .paths
-                    .iter()
-                    .chain(&tool.ids)
-                    .chain(&tool.confirm_when)
-                    .chain(&tool.always_allow_by)
-                    .any(|other| other == pointer))
+            && !writable_by_the_gate(tool, pointer)
         {
             return Err(ManifestError::BadPointer(pointer.clone()));
         }
@@ -422,6 +409,22 @@ fn unique<'a>(
     Ok(())
 }
 
+/// Whether the gate may write the argument at `pointer` of `tool`
+/// (`content_by`): one key, of a deletion with a path, that holds nothing else.
+fn writable_by_the_gate(tool: &ToolPolicy, pointer: &String) -> bool {
+    let one_key = pointer
+        .strip_prefix('/')
+        .is_some_and(|key| !key.is_empty() && !key.contains(['/', '~']));
+    let deletes = tool.confirm.is_some_and(PermissionReason::deletes) && !tool.paths.is_empty();
+    let taken = tool
+        .paths
+        .iter()
+        .chain(&tool.ids)
+        .chain(&tool.confirm_when)
+        .chain(&tool.always_allow_by)
+        .any(|other| other == pointer);
+    one_key && deletes && !taken
+}
 #[cfg(test)]
 mod tests {
     use super::*;
