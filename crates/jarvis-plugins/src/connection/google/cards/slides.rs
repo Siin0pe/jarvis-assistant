@@ -10,10 +10,6 @@ use jarvis_protocol::{CallCard, CallRefusal, CardDetail, Lang, ToolCall};
 use super::change::{check_shown, replacement};
 use super::messages;
 
-/// The tool that reads a presentation's title, which tells these calls apart
-/// from another server's tools of the same names.
-pub(super) const LOOKUP_TOOL: &str = slides::READ_PRESENTATION;
-
 /// A change the card can show whole.
 enum Change {
     Replace { find: String, replace: String },
