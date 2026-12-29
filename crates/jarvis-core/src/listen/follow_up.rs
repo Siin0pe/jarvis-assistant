@@ -6,7 +6,7 @@
 //! words themselves, and a word list misses the user's real replies: only a
 //! flow of speech and a text without words are dropped. What guards a
 //! conversation from a television is the bound of requests without the
-//! wake word (`FOLLOW_UPS_WITHOUT_WAKE`, ADR-0097, ADR-0190). A pure
+//! wake word (`FOLLOW_UPS_WITHOUT_WAKE`, ADR-0097, ADR-0193). A pure
 //! function on the text, French and English.
 
 mod lexicon;

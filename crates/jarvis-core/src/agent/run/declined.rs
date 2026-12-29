@@ -1,5 +1,5 @@
 //! An account the user said « Pas maintenant » to is not offered again in the
-//! conversation (ADR-0134, ADR-0190): the model is told on every request that
+//! conversation (ADR-0134, ADR-0193): the model is told on every request that
 //! the account can be linked, so without this the card would open at each
 //! request about mail. The user links it from Fonctions or in a new
 //! conversation.

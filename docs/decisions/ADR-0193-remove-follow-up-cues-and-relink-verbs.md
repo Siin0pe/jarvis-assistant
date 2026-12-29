@@ -1,4 +1,4 @@
-# ADR-0190: Remove follow-up journal cues and account-relinking verbs
+# ADR-0193: Remove follow-up journal cues and account-relinking verbs
 
 - Status: Proposed
 - Date: 2026-12-29
