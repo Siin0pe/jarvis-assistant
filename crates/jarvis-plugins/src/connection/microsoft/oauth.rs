@@ -14,11 +14,6 @@ use reqwest::{Client, Url};
 use super::client::MicrosoftClient;
 use super::failure::MicrosoftError;
 
-/// The rights asked: a refresh token, the account's address, reading mails and
-/// writing drafts, and sending a mail. A sign-in kept without one of them must
-/// not be used (`tokens`).
-pub(super) const SCOPES: [&str; 4] = ["offline_access", "User.Read", "Mail.ReadWrite", "Mail.Send"];
-
 /// What the token endpoint gave. No `Debug`: it holds tokens.
 pub(super) struct Tokens {
     pub(super) access: String,
@@ -57,11 +52,13 @@ fn refused(reason: &str) -> MicrosoftError {
     MicrosoftError::Refused(reason.to_owned())
 }
 
-/// The sign-in page of the application `id`, answered at `redirect`.
+/// The sign-in page of the application `id`, answered at `redirect` with
+/// `scopes`.
 pub(super) fn page(
     client: &MicrosoftClient,
     id: &str,
     redirect: String,
+    scopes: &[&str],
 ) -> Result<Page, MicrosoftError> {
     let authorize = AuthUrl::new(client.authorize.as_str().to_owned()).map_err(address)?;
     let oauth = BasicClient::new(ClientId::new(id.to_owned()))
@@ -70,7 +67,7 @@ pub(super) fn page(
     let (challenge, verifier) = PkceCodeChallenge::new_random_sha256();
     let (url, state) = oauth
         .authorize_url(CsrfToken::new_random)
-        .add_scopes(SCOPES.map(|scope| Scope::new(scope.to_owned())))
+        .add_scopes(scopes.iter().map(|&scope| Scope::new(scope.to_owned())))
         .set_pkce_challenge(challenge)
         .url();
     Ok(Page {

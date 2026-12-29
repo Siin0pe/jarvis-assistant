@@ -7,7 +7,7 @@
 use std::borrow::Cow;
 
 use crate::messages;
-use jarvis_protocol::connection::gmail;
+use jarvis_protocol::connection::{gmail, outlook};
 use jarvis_protocol::{CONNECTION_OWNER_PREFIX, Lang, PermissionReason, PlannedCall, ToolCall};
 use serde_json::{Map, Value};
 
@@ -31,7 +31,7 @@ pub(super) fn word(calls: &mut [PlannedCall], said: &mut [String], lang: Lang) {
             ),
             // Its `to` may be a date, a folder or an account.
             Some(PermissionReason::OnlineIrreversible) if connected => {
-                Some(messages::use_tool_online(lang, &planned.call.tool))
+                Some(title(&planned.call.tool, lang))
             }
             _ => None,
         };
@@ -48,6 +48,17 @@ pub(super) fn word(calls: &mut [PlannedCall], said: &mut [String], lang: Lang) {
         planned.call.summary = Some(title.clone());
         said.clone_from(&title);
         planned.summary = title;
+    }
+}
+
+/// What a call that cannot be taken back does, on one line.
+fn title(tool: &str, lang: Lang) -> String {
+    match tool {
+        // Jarvis's own tools (ADR-0189): their step is known, asked each time
+        // since Microsoft mails the guests.
+        outlook::CREATE_EVENT => messages::calendar_create_event_step(lang),
+        outlook::UPDATE_EVENT => messages::calendar_update_event_step(lang),
+        _ => messages::use_tool_online(lang, tool),
     }
 }
 
@@ -353,5 +364,15 @@ mod tests {
             json!({ "path": "notes.txt" }),
         );
         assert_eq!((call.value, said.as_str()), (None, "Utiliser un outil"));
+    }
+
+    #[test]
+    fn an_outlook_event_asked_each_time_keeps_its_step_as_title() {
+        assert_eq!(title(outlook::CREATE_EVENT, Lang::Fr), "Créer un événement");
+        assert_eq!(
+            title(outlook::UPDATE_EVENT, Lang::Fr),
+            "Modifier un événement"
+        );
+        assert!(title("move_file", Lang::Fr).contains("move_file"));
     }
 }

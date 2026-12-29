@@ -26,6 +26,8 @@ pub enum CatalogueId {
     GoogleSlides,
     /// Outlook.com and Hotmail mail, over Microsoft Graph (ADR-0189).
     Outlook,
+    /// Outlook.com and Hotmail calendar, over Microsoft Graph (ADR-0189).
+    OutlookCalendar,
 }
 
 /// What a server of the catalogue can read.
