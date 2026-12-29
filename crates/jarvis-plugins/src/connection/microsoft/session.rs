@@ -8,6 +8,7 @@ use jarvis_protocol::{
 };
 use tokio_util::sync::CancellationToken;
 
+use super::aliases::Aliases;
 use super::graph::Graph;
 use super::tools;
 
@@ -15,6 +16,7 @@ pub(super) struct OutlookSession {
     tools: Vec<ToolSpec>,
     account: Option<AccountAddress>,
     graph: Graph,
+    aliases: Aliases,
     stop: CancellationToken,
 }
 
@@ -24,6 +26,7 @@ impl OutlookSession {
             tools: tools::specs(),
             account,
             graph,
+            aliases: Aliases::default(),
             stop: CancellationToken::new(),
         }
     }
@@ -50,7 +53,7 @@ impl McpSession for OutlookSession {
             biased;
             () = cancel.cancelled() => Err("the call was cancelled".to_owned()),
             () = self.stop.cancelled() => Err("Outlook is disconnected.".to_owned()),
-            done = tools::run(&self.graph, &call.tool, &call.arguments) => done,
+            done = tools::run(&self.graph, &self.aliases, &call.tool, &call.arguments) => done,
         };
         let (text, outcome) = match done {
             Ok(text) => (text, ToolOutcome::Done),

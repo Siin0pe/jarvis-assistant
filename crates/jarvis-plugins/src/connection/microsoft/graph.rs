@@ -1,6 +1,6 @@
 //! The requests to Microsoft Graph, each with the connection's access token.
 
-use reqwest::{Client, RequestBuilder, StatusCode, Url};
+use reqwest::{Client, RequestBuilder, Response, StatusCode, Url};
 use serde_json::Value;
 
 use super::access::Access;
@@ -49,12 +49,24 @@ impl Graph {
         Some(url)
     }
 
-    /// The JSON answer of the request `build` makes. A token Graph refuses is
-    /// renewed once: a refused request did nothing.
+    /// The JSON answer of the request `build` makes.
     pub(super) async fn send(
         &self,
         build: impl Fn(&Client) -> RequestBuilder,
     ) -> Result<Value, GraphError> {
+        self.request(build)
+            .await?
+            .json()
+            .await
+            .map_err(|_quotes_the_answer| GraphError::NoAnswer)
+    }
+
+    /// The successful answer to the request `build` makes. A token Graph
+    /// refuses is renewed once: a refused request did nothing.
+    pub(super) async fn request(
+        &self,
+        build: impl Fn(&Client) -> RequestBuilder,
+    ) -> Result<Response, GraphError> {
         let mut renewed = false;
         loop {
             let token = self.access.token().await?;
@@ -72,10 +84,7 @@ impl Graph {
             if !status.is_success() {
                 return Err(GraphError::Status(status));
             }
-            return response
-                .json()
-                .await
-                .map_err(|_quotes_the_answer| GraphError::NoAnswer);
+            return Ok(response);
         }
     }
 }

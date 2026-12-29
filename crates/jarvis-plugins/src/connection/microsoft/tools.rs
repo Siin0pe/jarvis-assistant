@@ -9,6 +9,7 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
+use super::aliases::Aliases;
 use super::failure::MicrosoftError;
 use super::graph::{Graph, GraphError};
 
@@ -36,7 +37,7 @@ pub(super) fn specs() -> Vec<ToolSpec> {
         spec(
             SEARCH_MESSAGES,
             "Finds and lists the user's Outlook e-mails. Without `query`, the latest of the inbox. \
-             Gives each e-mail's messageId, sender, subject, date and extract: often enough to \
+             Gives each e-mail's id, sender, subject, date and extract: often enough to \
              answer.",
             json!({
                 "type": "object",
@@ -52,7 +53,7 @@ pub(super) fn specs() -> Vec<ToolSpec> {
              outlook_search_messages: load and call it first. Never ask the user for an id.",
             json!({
                 "type": "object",
-                "properties": { "messageId": text("The e-mail's messageId.") },
+                "properties": { "messageId": text("The e-mail's id, as outlook_search_messages gave it.") },
                 "required": ["messageId"],
             }),
         ),
@@ -125,6 +126,8 @@ struct Recipient {
 
 #[derive(Serialize)]
 struct Address {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    name: Option<String>,
     address: String,
 }
 
@@ -132,21 +135,52 @@ struct Address {
 pub(super) type Refusal = String;
 
 fn arguments<T: DeserializeOwned>(arguments: &Value) -> Result<T, Refusal> {
-    T::deserialize(arguments).map_err(|err| format!("Nothing was done: {err}."))
+    // serde's message is left out: it quotes the value, and the guard on
+    // made-up addresses reads tool results as a source.
+    T::deserialize(arguments).map_err(|_quotes_the_value| {
+        "Nothing was done: an argument is missing, unknown or of the wrong type.".to_owned()
+    })
 }
 
-fn recipients(addresses: Vec<String>) -> Result<Vec<Recipient>, Refusal> {
-    addresses
-        .into_iter()
-        .map(|address| match AccountAddress::parse(&address) {
-            Some(_) => Ok(Recipient {
-                email_address: Address { address },
-            }),
-            None => Err(format!(
-                "Nothing was done: `{address}` is not one e-mail address."
-            )),
+/// The recipients of `field`. A refusal names the position and never the
+/// value, which would then count as an address a tool gave.
+fn recipients(field: &str, given: &[String]) -> Result<Vec<Recipient>, Refusal> {
+    given
+        .iter()
+        .enumerate()
+        .map(|(index, text)| {
+            recipient(text).ok_or_else(|| {
+                format!(
+                    "Nothing was done: item {} of `{field}` is not one e-mail address.",
+                    index + 1
+                )
+            })
         })
         .collect()
+}
+
+/// One person, as an address or as « Alex <alex@example.com> », the form the
+/// results give.
+fn recipient(text: &str) -> Option<Recipient> {
+    let text = text.trim();
+    let (name, address) = match text
+        .strip_suffix('>')
+        .and_then(|text| text.rsplit_once('<'))
+    {
+        Some((name, address)) => (name.trim(), address),
+        None => ("", text),
+    };
+    // A second person in the name would be left out without a word.
+    if name.contains(['<', '>', '@']) {
+        return None;
+    }
+    AccountAddress::parse(address)?;
+    Some(Recipient {
+        email_address: Address {
+            name: (!name.is_empty()).then(|| name.to_owned()),
+            address: address.to_owned(),
+        },
+    })
 }
 
 /// `query` as Graph's `$search` takes it: in double quotes, its own quotes
@@ -157,10 +191,15 @@ fn quoted(query: &str) -> String {
 }
 
 /// Runs the tool `name` with what the model gave.
-pub(super) async fn run(graph: &Graph, name: &str, given: &Value) -> Result<String, Refusal> {
+pub(super) async fn run(
+    graph: &Graph,
+    aliases: &Aliases,
+    name: &str,
+    given: &Value,
+) -> Result<String, Refusal> {
     match name {
-        SEARCH_MESSAGES => search(graph, arguments(given)?).await,
-        GET_MESSAGE => read(graph, &arguments(given)?).await,
+        SEARCH_MESSAGES => search(graph, aliases, arguments(given)?).await,
+        GET_MESSAGE => read(graph, aliases, &arguments(given)?).await,
         CREATE_DRAFT => draft(graph, arguments(given)?).await,
         _ => Err(format!("Nothing was done: there is no tool `{name}`.")),
     }
@@ -172,7 +211,7 @@ fn address(graph: &Graph, segments: &[&str]) -> Result<reqwest::Url, Refusal> {
         .ok_or_else(|| "Nothing was done: this is not an id of an e-mail.".to_owned())
 }
 
-async fn search(graph: &Graph, search: Search) -> Result<String, Refusal> {
+async fn search(graph: &Graph, aliases: &Aliases, search: Search) -> Result<String, Refusal> {
     let top = search
         .count
         .unwrap_or(PAGE_MESSAGES)
@@ -205,7 +244,7 @@ async fn search(graph: &Graph, search: Search) -> Result<String, Refusal> {
         .iter()
         .map(|mail| {
             json!({
-                "messageId": mail["id"],
+                "id": mail["id"].as_str().map(|id| aliases.of(id)),
                 "from": person(&mail["from"]),
                 "to": people(&mail["toRecipients"]),
                 "subject": mail["subject"],
@@ -219,8 +258,13 @@ async fn search(graph: &Graph, search: Search) -> Result<String, Refusal> {
     Ok(json!({ "emails": mails }).to_string())
 }
 
-async fn read(graph: &Graph, read: &Read) -> Result<String, Refusal> {
-    let mut url = address(graph, &["me", "messages", &read.message_id])?;
+async fn read(graph: &Graph, aliases: &Aliases, read: &Read) -> Result<String, Refusal> {
+    let graph_id = aliases.graph_id(&read.message_id).ok_or_else(|| {
+        "Nothing was done: list the e-mails with outlook_search_messages, then use an id it \
+         gave."
+            .to_owned()
+    })?;
+    let mut url = address(graph, &["me", "messages", &graph_id])?;
     url.query_pairs_mut().append_pair("$select", READ);
     let mail = graph
         .send(|http| {
@@ -230,7 +274,7 @@ async fn read(graph: &Graph, read: &Read) -> Result<String, Refusal> {
         .await
         .map_err(|err| said(&err))?;
     Ok(json!({
-        "messageId": read.message_id,
+        "id": read.message_id,
         "from": person(&mail["from"]),
         "to": people(&mail["toRecipients"]),
         "cc": people(&mail["ccRecipients"]),
@@ -248,13 +292,14 @@ async fn draft(graph: &Graph, draft: Draft) -> Result<String, Refusal> {
             content_type: "Text",
             content: draft.body,
         },
-        to_recipients: recipients(draft.to)?,
-        cc_recipients: recipients(draft.cc)?,
-        bcc_recipients: recipients(draft.bcc)?,
+        to_recipients: recipients("to", &draft.to)?,
+        cc_recipients: recipients("cc", &draft.cc)?,
+        bcc_recipients: recipients("bcc", &draft.bcc)?,
     };
     let url = address(graph, &["me", "messages"])?;
+    // The status says the draft is saved: a lost body must not ask for a second.
     graph
-        .send(|http| http.post(url.clone()).json(&message))
+        .request(|http| http.post(url.clone()).json(&message))
         .await
         .map_err(|err| said(&err))?;
     Ok("The e-mail is saved in the user's Outlook drafts. It was not sent.".to_owned())
@@ -319,9 +364,18 @@ mod tests {
 
     #[test]
     fn a_recipient_is_one_address() {
-        assert!(recipients(vec!["paul@example.com".to_owned()]).is_ok());
-        for wrong in ["Paul", "a@example.com, b@example.com"] {
-            assert!(recipients(vec![wrong.to_owned()]).is_err(), "{wrong}");
+        for one in ["paul@example.com", "Paul <paul@example.com>"] {
+            assert!(recipients("to", &[one.to_owned()]).is_ok(), "{one}");
         }
+        for wrong in [
+            "Paul",
+            "a@example.com, b@example.com",
+            "A <a@example.com>, B <b@example.com>",
+        ] {
+            let refusal = recipients("to", &[wrong.to_owned()]).err().unwrap();
+            assert!(!refusal.contains(wrong), "{refusal}");
+        }
+        let wrong_type = arguments::<Draft>(&json!({ "to": "x@example.com" }));
+        assert!(!wrong_type.err().unwrap().contains("x@example.com"));
     }
 }

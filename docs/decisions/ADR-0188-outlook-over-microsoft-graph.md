@@ -17,7 +17,7 @@ Microsoft refuses passwords over IMAP and publishes no MCP server for a personal
 3. **Personal accounts first, on `/consumers`.** Microsoft 365 is a separate task.
 4. **The credential store keeps the refresh token alone**, cut past 1,280 UTF-16 characters: pieces under a generation, then the header naming them, then the old pieces erased. The access token stays in memory. One lock per connection covers refreshing, signing in again and forgetting.
 5. **The client is compiled into the official builds** (`JARVIS_MICROSOFT_CLIENT_ID`, [ADR-0121](ADR-0121-google-client-of-jarvis.md)). A build without it does not offer Outlook.
-6. **Three tools, prefixed `outlook_`**: find, read, write a draft. None sends, moves or deletes. The rights asked are `offline_access`, `User.Read` and `Mail.ReadWrite`. They go through the permission gate as any connection's tool, their output untrusted, the ids from a tool result only.
+6. **Three tools, prefixed `outlook_`**: find, read, write a draft. None sends, moves or deletes. The rights asked are `offline_access`, `User.Read` and `Mail.ReadWrite`. They go through the permission gate as any connection's tool, their output untrusted, the ids from a tool result only. A mail's id is a short one the session maps to Graph's, long and sometimes ended by « = », so that a later request keeps it ([ADR-0180](ADR-0180-earlier-ids-to-read-again.md)).
 7. While a mail plugin serves, an Outlook mailbox never linked is not proposed, as Gmail.
 
 ## Consequences

@@ -18,6 +18,7 @@ use super::browser::{self, Browser};
 use super::callback::{Callback, CallbackError};
 
 mod access;
+mod aliases;
 mod client;
 mod failure;
 mod graph;

@@ -221,7 +221,7 @@ fn answer(url: &Url, seen: &Seen, state: &mut State) -> (&'static str, String, S
         ),
         "/v1.0/me/messages" | "/v1.0/me/mailFolders/inbox/messages" => ok(json!({
             "value": [{
-                "id": "AAk=_1",
+                "id": "AAk=/../_1",
                 "subject": "Invoice",
                 "from": { "emailAddress": { "name": "Alex", "address": "alex@example.com" } },
                 "receivedDateTime": "2026-12-01T10:00:00Z",
@@ -399,15 +399,24 @@ async fn finds_reads_and_drafts_mails() {
     );
     assert!(!search.line.contains("orderby"), "{}", search.line);
 
+    // The id given is one a later turn keeps: letters and digits (ADR-0180).
+    let listed: Value = serde_json::from_str(&text(&found)).unwrap();
+    let id = listed["emails"][0]["id"].as_str().unwrap();
+    assert!(id.bytes().all(|byte| byte.is_ascii_alphanumeric()), "{id}");
+
     let read = call(
         session.as_ref(),
         outlook::GET_MESSAGE,
-        json!({ "messageId": "a/../b" }),
+        json!({ "messageId": id }),
     )
     .await;
     assert!(text(&read).contains("The whole text"), "{read:?}");
     let one = &fake.requests("GET /v1.0/me/messages/")[0];
-    assert!(one.line.contains("/messages/a%2F..%2Fb?"), "{}", one.line);
+    assert!(
+        one.line.contains("/messages/AAk=%2F..%2F_1?"),
+        "{}",
+        one.line
+    );
     assert!(one.head.contains("outlook.body-content-type=\"text\""));
 
     let draft = call(
