@@ -1,7 +1,8 @@
 # AGENTS.md: crates/jarvis-models/
 
-Rules for work on the models installed by the application: manifest, downloads and `models.lock`. The root [AGENTS.md](../../AGENTS.md) and the theme files of [docs/rules/](../../docs/rules/) apply as well.
+Rules for installed models: manifest, downloads, `models.lock`, catalogue; see [AGENTS.md](../../AGENTS.md), [docs/rules/](../../docs/rules/).
 
-- **A `ready` phase speaks only for the models the installer listed**: the language model and its projector join the list when the journey wants them, so a phase can read `ready` while they are not listed yet. The download step and `onboarding.finish` wait for the active profile's models to be listed `ready`, never for the phase alone.
-- **Re-read what a download changes when `models.state` changes**: a list read when a step mounts goes stale as downloads end; the journey's voice step reads `voice.list` again when a voice's state changes, so a voice just downloaded can be chosen and tested at once.
-- **Read the network while the disk writes, and measure the disk with `fsync` before judging a download**: the body goes through a bounded queue to a blocking thread that hashes and writes it; a download's time says nothing until the disk's own speed is known.
+- **A `ready` phase speaks only for the models the installer listed**: language model and projector join later; download step and `onboarding.finish` wait for active profile's models to be `ready`, never the phase alone.
+- **Re-read what a download changes when `models.state` changes**: a list read at mount goes stale; the voice step re-reads `voice.list` on voice state changes so a new voice is usable at once.
+- **Read the network while the disk writes, and measure the disk with `fsync` before judging a download**: a bounded queue feeds a blocking hash-and-write thread; download time needs disk speed first.
+- **Declare a new catalogue format's internal markup**: a model whose chat template differs from `crates/jarvis-core/src/model_markup.rs` adds its format there, or its tags escape call refusal and voice muting.
