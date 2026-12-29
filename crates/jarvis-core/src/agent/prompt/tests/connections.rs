@@ -54,6 +54,11 @@ fn the_prompt_names_each_connection_and_whether_it_is_connected() {
     );
     let none = system_prompt(&context(), &[], &[], &[known("Gmail", false)], &[]);
     assert!(!none.contains(CONNECTED_RULE), "{none}");
+    assert_eq!(
+        CONNECTED_RULE,
+        "A request about a connected account goes to that account's own tools; when they are \
+         not offered yet, load them first with tools.load.\n"
+    );
 }
 
 #[test]
