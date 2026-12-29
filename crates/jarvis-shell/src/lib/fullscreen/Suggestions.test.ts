@@ -22,7 +22,7 @@ import Suggestions from "./Suggestions.svelte";
 import { setLanguage } from "../language.svelte";
 import { suggestionsFor } from "./suggestions";
 
-const NO_RULES: PermissionSettings = { revision: 0, rules: [], protectedFolders: [], forbiddenFolders: [] };
+const NO_RULES: PermissionSettings = { revision: 0, rules: [], protectedFolders: [], forbiddenFolders: [], folderDeletion: false };
 
 function denied(...tools: string[]): PermissionSettings {
   return { ...NO_RULES, rules: tools.map((tool) => ({ tool, effect: "deny" as const })) };

@@ -382,9 +382,11 @@ opt-level = 3
 # unmaintained (RUSTSEC-2024-0436), which they now take from `pastey`, its
 # maintained fork: same names and versions, an update, not a mask (ADR-0042,
 # the maintainers' agreement of 2026-12-06). `rolling-file` likewise takes `jiff`
-# in place of `chrono`, unmaintained (RUSTSEC-2026-0543). Origin and changes:
-# vendor/README.md.
+# in place of `chrono`, unmaintained (RUSTSEC-2026-0543), and `dua-trash` takes
+# `jiff` 1 in place of 0.2, which would be locked twice (ADR-0164). Origin and
+# changes: vendor/README.md.
 [patch.crates-io]
+dua-trash = { path = "vendor/dua-trash" }
 pulp = { path = "vendor/pulp" }
 rolling-file = { path = "vendor/rolling-file" }
 tokenizers = { path = "vendor/tokenizers" }

@@ -13,11 +13,12 @@ use super::interface::{
     event_scope,
 };
 use super::manifest::{
-    EngineSurface, PLUGIN_API, PluginManifest, PluginPermission, SUGGESTION_MAX_CHARS,
+    EngineSurface, PLUGIN_API, PluginManifest, PluginPermission, SUGGESTION_MAX_CHARS, ToolPolicy,
 };
 use super::manifest_error::{DuplicateKind, ManifestError};
 use super::rules::ToolRules;
 use super::settings::SettingKind;
+use crate::PermissionReason;
 use crate::connection::is_invisible;
 use crate::event::EVENT_TYPES;
 use crate::ids::PluginId;
@@ -338,6 +339,11 @@ fn validate_engine(engine: &EngineSurface) -> Result<(), ManifestError> {
         {
             return Err(ManifestError::BadPointer(pointer.clone()));
         }
+        if let Some(pointer) = &tool.content_by
+            && !writable_by_the_gate(tool, pointer)
+        {
+            return Err(ManifestError::BadPointer(pointer.clone()));
+        }
         // A label shown blank would be an activity row with no words.
         if let Some(label) = &tool.label
             && label.values().any(|text| text.trim().is_empty())
@@ -401,6 +407,23 @@ fn unique<'a>(
         }
     }
     Ok(())
+}
+
+/// Whether the gate may write the argument at `pointer` of `tool`
+/// (`content_by`): one key, of a deletion with a path, that holds nothing else.
+fn writable_by_the_gate(tool: &ToolPolicy, pointer: &String) -> bool {
+    let one_key = pointer
+        .strip_prefix('/')
+        .is_some_and(|key| !key.is_empty() && !key.contains(['/', '~']));
+    let deletes = tool.confirm.is_some_and(PermissionReason::deletes) && !tool.paths.is_empty();
+    let taken = tool
+        .paths
+        .iter()
+        .chain(&tool.ids)
+        .chain(&tool.confirm_when)
+        .chain(&tool.always_allow_by)
+        .any(|other| other == pointer);
+    one_key && deletes && !taken
 }
 
 #[cfg(test)]

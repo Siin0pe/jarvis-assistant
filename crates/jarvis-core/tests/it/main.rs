@@ -95,6 +95,7 @@ mod permissions_always;
 mod permissions_concurrency;
 mod permissions_connections;
 mod permissions_drive_objects;
+mod permissions_folder_deletion;
 mod permissions_installation;
 mod permissions_link_account;
 mod permissions_load;

@@ -66,7 +66,7 @@ const connection = (id: string, name: string, state: ConnectionInfo["state"]): C
 
 const PERMISSIONS: CommandOutcome = {
   status: "permission_settings",
-  settings: { revision: 1, rules: [], protectedFolders: [], forbiddenFolders: [] },
+  settings: { revision: 1, rules: [], protectedFolders: [], forbiddenFolders: [], folderDeletion: false },
   dataFolder: "C:\\data",
 };
 

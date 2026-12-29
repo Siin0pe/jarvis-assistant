@@ -9,7 +9,7 @@ use jarvis_protocol::{
 };
 
 use super::assess::brief;
-use super::{named_card, sending_card};
+use super::{content, named_card, sending_card};
 use crate::messages;
 use crate::{account_tool, connections_tool, memory_tool, settings_tool};
 
@@ -66,6 +66,9 @@ pub(super) fn receipt(
     }
     if let Some(template) = receipt {
         let mut said = brief(template.get(lang), &call.arguments, &rules.paths);
+        if content::approved(call, rules) {
+            said = messages::with_content(lang, &said);
+        }
         if let Some(name) = name {
             said.push_str(&named_card::quoted(name, lang));
         }
@@ -98,6 +101,9 @@ fn step(call: &ToolCall, rules: &ToolRules, name: Option<&str>, lang: Lang) -> S
     }
     if let Some(template) = &rules.summary {
         let mut step = brief(template.get(lang), &call.arguments, &rules.paths);
+        if content::approved(call, rules) {
+            step = messages::with_content(lang, &step);
+        }
         if let Some(name) = name {
             step.push_str(&named_card::quoted(name, lang));
         }

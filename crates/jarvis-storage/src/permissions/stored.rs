@@ -45,6 +45,7 @@ struct FileSettings {
     rules: Vec<FileRule>,
     protected_folders: Vec<String>,
     forbidden_folders: Vec<String>,
+    folder_deletion: bool,
 }
 
 /// A rule as the file may hold it. `argument` and `pattern` are read for
@@ -60,8 +61,9 @@ struct FileRule {
 }
 
 /// Parses `text`, the content of `permissions.toml` at `path`. A file
-/// without `forbiddenFolders` reads it as empty, and [`DROPPED_KEY`] is
-/// ignored. Any other missing key, or an unknown one, is still an error.
+/// without `forbiddenFolders` reads it as empty, one without
+/// `folderDeletion` as off (ADR-0130), and [`DROPPED_KEY`] is ignored. Any
+/// other missing key, or an unknown one, is still an error.
 ///
 /// # Errors
 ///
@@ -73,6 +75,9 @@ pub(super) fn parse(path: &Path, text: &str) -> Result<StoredPermissions> {
     table
         .entry("forbiddenFolders")
         .or_insert_with(|| toml::Value::Array(Vec::new()));
+    table
+        .entry("folderDeletion")
+        .or_insert(toml::Value::Boolean(false));
     let file: FileSettings = table
         .try_into()
         .map_err(|source| StorageError::toml_read(path, text, source))?;
@@ -119,6 +124,7 @@ pub(super) fn parse(path: &Path, text: &str) -> Result<StoredPermissions> {
             rules,
             protected_folders: file.protected_folders,
             forbidden_folders: file.forbidden_folders,
+            folder_deletion: file.folder_deletion,
         },
         value_rules,
     })

@@ -49,7 +49,7 @@ const CONNECTED: ConnectionState = {
 
 const PERMISSIONS: CommandOutcome = {
   status: "permission_settings",
-  settings: { revision: 2, rules: [], protectedFolders: [], forbiddenFolders: [] },
+  settings: { revision: 2, rules: [], protectedFolders: [], forbiddenFolders: [], folderDeletion: false },
   dataFolder: "C:\\data",
 };
 
@@ -197,6 +197,7 @@ describe("connections in « Fonctions »", () => {
         rules: [{ tool: "events.create", effect: "allow" }],
         protectedFolders: [],
         forbiddenFolders: [],
+        folderDeletion: false,
       },
     });
   });

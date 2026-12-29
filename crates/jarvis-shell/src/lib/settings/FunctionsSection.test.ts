@@ -81,6 +81,7 @@ const SETTINGS: PermissionSettings = {
   rules: [{ tool: "mail.send", effect: "allow" }],
   protectedFolders: [],
   forbiddenFolders: [],
+  folderDeletion: false,
 };
 
 const PERMISSIONS: CommandOutcome = { status: "permission_settings", settings: SETTINGS, dataFolder: "C:\\data" };

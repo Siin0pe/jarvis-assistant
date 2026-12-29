@@ -95,6 +95,27 @@ pub enum FilesError {
         /// The system's reason.
         source: io::Error,
     },
+    /// The folder holds something, and the gate saw an empty one: nothing is
+    /// deleted.
+    #[error(
+        "{0:?} was not deleted: it holds files, and it was empty when its deletion was \
+         checked. Call files.delete on it again, alone, so that the user is asked"
+    )]
+    NotEmpty(PathBuf),
+    /// The user approved a folder with its content, and something else is
+    /// there now: nothing is deleted.
+    #[error("{0:?} was not deleted: it is no longer the folder the user approved")]
+    NoLongerAFolder(PathBuf),
+    /// The recycle bin does not take the folder, which is still there.
+    #[error(
+        "{path:?} is still there: it holds files and the recycle bin did not take it ({source})"
+    )]
+    NoBin {
+        /// The folder, still there.
+        path: PathBuf,
+        /// The system's reason.
+        source: io::Error,
+    },
     /// The plugin's journal is not one this build can read.
     #[error("{path:?} is not a readable journal: {reason}")]
     Unreadable {

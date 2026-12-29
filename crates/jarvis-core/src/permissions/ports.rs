@@ -1,7 +1,7 @@
 //! What the permission gate needs from outside the core: the canonical form
-//! of a path, and the name of an online object read from its server before a
-//! card is shown (ADR-0023, ADR-0145). The core reads no file and reaches no
-//! server on its own.
+//! of a path, whether a folder is empty, and the name of an online object read
+//! from its server before a card is shown (ADR-0023, ADR-0130, ADR-0145). The
+//! core reads no file and reaches no server on its own.
 
 use std::fmt::Debug;
 use std::io;
@@ -22,6 +22,18 @@ pub trait PathResolver: Send + Sync + Debug {
     /// When the path cannot be resolved, for example a relative path or a
     /// drive that does not exist: the call is then refused.
     fn canonicalize(&self, path: &str) -> io::Result<String>;
+
+    /// Whether `path`, written as for [`canonicalize`](Self::canonicalize), is
+    /// a folder that holds something. `false` for an empty folder, a file, or
+    /// a path that does not exist.
+    ///
+    /// # Errors
+    ///
+    /// When the folder cannot be read, or `path` is itself a link to a folder
+    /// that holds something: the call is then refused, as the user could not
+    /// be told what goes, or would lose another folder than the one they see
+    /// (ADR-0130).
+    fn holds_entries(&self, path: &str) -> io::Result<bool>;
 }
 
 /// Reads the name of the object a tool call acts on from its server before the

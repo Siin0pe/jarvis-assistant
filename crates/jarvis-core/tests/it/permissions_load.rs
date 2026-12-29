@@ -51,6 +51,10 @@ impl PathResolver for GoneOnePath {
         }
         Ok(path.to_owned())
     }
+
+    fn holds_entries(&self, _path: &str) -> io::Result<bool> {
+        Ok(false)
+    }
 }
 
 #[test]

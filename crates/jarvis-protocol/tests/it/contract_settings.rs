@@ -155,7 +155,8 @@ fn permission_settings_and_rules() {
             { "tool": "web.search", "effect": "allow" }
         ],
         "protectedFolders": [],
-        "forbiddenFolders": []
+        "forbiddenFolders": [],
+        "folderDeletion": false
     }))
     .unwrap();
     assert_eq!(settings.rules[1].tool, "web.search");
@@ -167,7 +168,8 @@ fn permission_settings_and_rules() {
             "revision": 2,
             "rules": [{ "tool": "mail.send", "argument": "/to", "effect": "allow" }],
             "protectedFolders": [],
-            "forbiddenFolders": []
+            "forbiddenFolders": [],
+            "folderDeletion": false
         }
     });
     let refused = serde_json::from_value::<Command>(on_a_value).unwrap_err();
@@ -178,6 +180,7 @@ fn permission_settings_and_rules() {
         "rules": [],
         "protectedFolders": [],
         "forbiddenFolders": [],
+        "folderDeletion": false,
         "unknown": true
     });
     assert!(serde_json::from_value::<PermissionSettings>(unknown).is_err());

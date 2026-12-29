@@ -22,7 +22,8 @@
     ],
     "forbiddenFolders": [
       "C:\\Users\\Lea\\Documents\\Banque"
-    ]
+    ],
+    "folderDeletion": false
   },
   "dataFolder": "C:\\Users\\Lea\\AppData\\Local\\Jarvis"
 }

@@ -89,6 +89,7 @@ fn send_policy() -> ToolPolicy {
         )),
         paths: Vec::new(),
         always_allow_by: Some("/to".to_owned()),
+        content_by: None,
         ..delete_policy()
     }
 }
@@ -165,6 +166,7 @@ fn confirm_when_asks_only_when_its_argument_is_given() {
         paths: Vec::new(),
         ids: Vec::new(),
         always_allow_by: None,
+        content_by: None,
         untrusted_output: false,
         live_data: false,
         opens: Vec::new(),
