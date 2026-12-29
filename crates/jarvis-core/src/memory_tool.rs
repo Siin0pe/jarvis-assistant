@@ -64,8 +64,8 @@ pub(crate) enum Remembered {
 pub(crate) fn spec() -> ToolSpec {
     ToolSpec {
         name: MEMORY_REMEMBER.to_owned(),
-        description: "Remember a lasting preference or a task procedure for later conversations; \
-                      never a one-off request."
+        description: "Keep a lasting preference or task procedure. Call it when asked to \
+                      remember, never for a one-off request."
             .to_owned(),
         input_schema: json!({
             "type": "object",
