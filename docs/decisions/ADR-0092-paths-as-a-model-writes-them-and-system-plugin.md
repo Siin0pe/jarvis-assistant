@@ -1,6 +1,6 @@
 # ADR-0092: A path is read as a model writes it before the gate checks it, and the system plugin is a closed list of commands
 
-- Status: Proposed; the calculation retry sentence of point 7 superseded by [ADR-0171](ADR-0171-remove-keyword-guesses.md)
+- Status: Proposed; point 7 superseded by [ADR-0186](ADR-0186-numbers-read-two-ways-rewritten-until-measured.md)
 - Date: 2026-12-13
 - Ticket: JAR-401, JAR-710
 
