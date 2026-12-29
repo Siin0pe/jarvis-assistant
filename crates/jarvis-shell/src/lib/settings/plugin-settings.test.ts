@@ -13,6 +13,11 @@ const decl = (key: string, kind: SettingDecl["kind"], required = false, value: S
   required,
 });
 
+/** `valuesOf`'s answer, its problem said in `language`. */
+function answer(result: ReturnType<typeof valuesOf>, language: "en" | "fr" = "fr") {
+  return "problem" in result ? { problem: result.problem(language) } : result;
+}
+
 const DECLS = [decl("region", "choice", false, "a"), decl("token", "secret", true), decl("count", "number"), decl("safe", "bool")];
 
 describe("draftOf", () => {
@@ -23,28 +28,28 @@ describe("draftOf", () => {
 
 describe("valuesOf", () => {
   it("sends every value, an empty optional field as null", () => {
-    expect(valuesOf(DECLS, { region: "b", token: "k", count: "", safe: false }, [], "fr")).toEqual({
+    expect(answer(valuesOf(DECLS, { region: "b", token: "k", count: "", safe: false }, []))).toEqual({
       values: { region: "b", token: "k", count: null, safe: false },
     });
   });
 
   it("leaves a kept secret as it is when its field is empty", () => {
-    expect(valuesOf(DECLS, { region: "a", token: "", count: "2,5", safe: true }, ["token"], "fr")).toEqual({
+    expect(answer(valuesOf(DECLS, { region: "a", token: "", count: "2,5", safe: true }, ["token"]))).toEqual({
       values: { region: "a", count: 2.5, safe: true },
     });
   });
 
   it("says which field is missing or not a number", () => {
-    expect(valuesOf(DECLS, { region: "a", token: "", count: "", safe: true }, [], "fr")).toEqual({
+    expect(answer(valuesOf(DECLS, { region: "a", token: "", count: "", safe: true }, []))).toEqual({
       problem: "TOKEN : obligatoire.",
     });
-    expect(valuesOf(DECLS, { region: "a", token: "k", count: "dix", safe: true }, [], "fr")).toEqual({
+    expect(answer(valuesOf(DECLS, { region: "a", token: "k", count: "dix", safe: true }, []))).toEqual({
       problem: "COUNT : écris un nombre.",
     });
   });
 
   it("names a field in the settings' language", () => {
-    expect(valuesOf(DECLS, { region: "a", token: "", count: "", safe: true }, [], "en")).toEqual({
+    expect(answer(valuesOf(DECLS, { region: "a", token: "", count: "", safe: true }, []), "en")).toEqual({
       problem: "English token : obligatoire.",
     });
   });

@@ -18,6 +18,7 @@ fn cancel() -> ToolRules {
         paths: Vec::new(),
         ids: vec!["/id".to_owned()],
         always_allow_by: None,
+        content_by: None,
         untrusted_output: false,
         live_data: false,
         opens: None,
@@ -112,12 +113,42 @@ fn a_file_is_said_by_its_name() {
 }
 
 #[test]
+fn a_folder_deleted_with_its_content_says_so() {
+    let mut rules = cancel();
+    rules.paths = vec!["/path".to_owned()];
+    rules.content_by = Some("/withContent".to_owned());
+    rules.summary = Some(Localized::en_fr("Delete {/path}", "Supprimer {/path}"));
+    rules.effect = ToolEffect::Changes {
+        confirm: None,
+        receipt: Some(Localized::en_fr("Deleted: {/path}", "Supprimé : {/path}")),
+    };
+    let mut deleted = call("jarvis.files", "files.delete");
+    for (content, outcome, said) in [
+        (true, Done, "Supprimé : Vacances et tout ce qu'il contient"),
+        (true, Failed, "Supprimer Vacances et tout ce qu'il contient"),
+        (false, Done, "Supprimé : Vacances"),
+    ] {
+        deleted.arguments =
+            json!({ "path": r"C:\Users\me\Documents\Vacances", "withContent": content });
+        assert_eq!(
+            receipt(&deleted, &rules, outcome, None, Lang::Fr).as_deref(),
+            Some(said)
+        );
+    }
+}
+
+#[test]
 fn each_core_tool_that_changes_something_words_its_receipt() {
     for (tool, arguments, said) in [
         (
             "memory.remember",
             json!({ "text": "Je préfère le thé" }),
             "Retenu : « Je préfère le thé »",
+        ),
+        (
+            "memory.remember",
+            json!({ "task": "fiche de révision", "text": "Un plan puis des exemples." }),
+            "Procédure retenue pour « fiche de révision »",
         ),
         (
             "plugins.enable",

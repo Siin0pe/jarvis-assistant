@@ -1,7 +1,7 @@
 <script lang="ts">
   // The first step: one field for a service's name or a server's address,
-  // over the services Jarvis knows, the servers a search found, or what came
-  // of what was typed. Arrows move the choice in a list, Enter applies it.
+  // over the services and programs Jarvis knows, the servers a search found, or
+  // what came of what was typed. Arrows move the choice in a list, Enter applies it.
   import type { Snippet } from "svelte";
   import type { CatalogueEntry } from "../../protocol/CatalogueEntry";
   import type { ConnectionInfo } from "../../protocol/ConnectionInfo";
@@ -11,6 +11,7 @@
   import TextField from "../../ui/TextField.svelte";
   import ChoiceList from "../ChoiceList.svelte";
   import { addedAt, looksLikeAddress, matching } from "../connections";
+  import { addedProgram, matchingPrograms, type KnownProgram } from "./programs";
 
   let {
     value = $bindable(""),
@@ -19,6 +20,7 @@
     invalid = false,
     onedit,
     onpick,
+    onprogram,
     onenter,
     servers = null,
     onserver,
@@ -31,6 +33,7 @@
     /** The field changed: what came of the last text goes. */
     onedit: () => void;
     onpick: (entry: CatalogueEntry) => void;
+    onprogram: (program: KnownProgram) => void;
     /** Enter with nothing in a list to choose. */
     onenter: (typed: string) => void;
     /** The servers to choose from, when a search found several. */
@@ -48,6 +51,7 @@
     return 0;
   });
   const shown = $derived(matching(entries, value));
+  const programs = $derived(matchingPrograms(value));
   const dialog = texts.connections.dialog;
   const choices = $derived(
     servers !== null
@@ -61,13 +65,23 @@
           ...choiceState(server.url),
         }))
       : children === undefined
-        ? shown.map((entry) => ({
-            key: entry.id,
-            service: entry.id,
-            name: entry.name,
-            what: dialog.summary[entry.id],
-            ...choiceState(entry.url),
-          }))
+        ? [
+            ...shown.map((entry) => ({
+              key: entry.id,
+              service: entry.id,
+              name: entry.name,
+              what: dialog.summary[entry.id],
+              ...choiceState(entry.url),
+            })),
+            ...programs.map((program) => ({
+              key: program.id,
+              service: null,
+              letter: program.name.charAt(0),
+              name: program.name,
+              what: dialog.programs[program.id],
+              ...choiceMark(addedProgram(connections, program) !== null),
+            })),
+          ]
         : [],
   );
   const listed = $derived(choices.length > 0);
@@ -75,13 +89,17 @@
 
   /** Whether the server at `url` is already among the connections. */
   function choiceState(url: string): { done: boolean; go: string } {
-    const done = addedAt(connections, url) !== null;
+    return choiceMark(addedAt(connections, url) !== null);
+  }
+
+  function choiceMark(done: boolean): { done: boolean; go: string } {
     return { done, go: done ? dialog.added : dialog.choose };
   }
 
   function pick(index: number): void {
     if (servers !== null) onserver(servers[index]);
-    else onpick(shown[index]);
+    else if (index < shown.length) onpick(shown[index]);
+    else onprogram(programs[index - shown.length]);
   }
 
   function onkeydown(event: KeyboardEvent): void {

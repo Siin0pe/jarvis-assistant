@@ -144,7 +144,8 @@ pub struct PermissionRequest {
     pub always: AlwaysOffer,
     /// Whether a « oui » said aloud answers the card. Never when the voice
     /// cannot say the announcement whole, spaces aside (ADR-0156), nor for a
-    /// card that adds a connection (ADR-0105). For the other cards: without
+    /// card that adds a connection (ADR-0105) or teaches a procedure (ADR-0183).
+    /// For the other cards: without
     /// text from outside, always; after it (ADR-0030), only for steps that stay
     /// on the computer, said in one sentence, and once Jarvis has said that
     /// sentence aloud, which the core checks: the « oui » then answers what the
@@ -279,6 +280,11 @@ pub struct PermissionSettings {
     /// Empty unless the user fills it; a `permissions.toml` without it
     /// reads as empty.
     pub forbidden_folders: Vec<String>,
+    /// Whether Jarvis may delete a folder that is not empty (ADR-0130). Off,
+    /// such a call is refused with no question and the settings open on this
+    /// switch; on, it is asked each time. Off unless the user turns it on; a
+    /// `permissions.toml` without it reads as off.
+    pub folder_deletion: bool,
 }
 
 #[cfg(test)]

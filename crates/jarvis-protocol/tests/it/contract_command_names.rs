@@ -206,6 +206,7 @@ fn commands_use_spec_names() {
                     rules: vec![],
                     protected_folders: vec![r"C:\Windows".into()],
                     forbidden_folders: Vec::new(),
+                    folder_deletion: false,
                 },
             },
             "permission.update",

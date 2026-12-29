@@ -72,6 +72,7 @@ fn memory_pages_with_a_cursor_and_a_total() {
         id: MemoryId::new("m2"),
         kind: MemoryKind::Request,
         content: "mets la musique".into(),
+        task: None,
         source_session: Some(SessionId::new("s1")),
         created_at_ms: jarvis_protocol::Timestamp::new(1_000),
     };

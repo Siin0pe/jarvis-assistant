@@ -39,6 +39,7 @@ fn policy(name: &str, access: ToolAccess) -> ToolPolicy {
         summary: None,
         paths: vec!["/path".to_owned()],
         always_allow_by: None,
+        content_by: None,
         untrusted_output: false,
         live_data: false,
         opens: Vec::new(),
@@ -78,6 +79,7 @@ fn machine() -> Machine {
             rules: Vec::new(),
             protected_folders: vec![text(&dir.join("home").join(".ssh"))],
             forbidden_folders: vec![text(&dir.join("work").join("vault"))],
+            folder_deletion: false,
         },
     )
     .unwrap();

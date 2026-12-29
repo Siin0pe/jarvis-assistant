@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { DEFAULT_SECTION, FULLSCREEN, SETTINGS_SECTIONS, fromKey, fromView, section, type Screen } from "./screen";
+import { DEFAULT_SECTION, FOLDERS_PAGE, FULLSCREEN, SETTINGS_SECTIONS, fromKey, fromView, section, type Screen } from "./screen";
 
 describe("fromView", () => {
   it("reduces to the orb", () => {
@@ -16,6 +16,13 @@ describe("fromView", () => {
         screen: { name: "settings", section: s },
       });
     }
+  });
+
+  it("opens the folders of the privacy section, where a refused deletion brings the user", () => {
+    expect(fromView(FULLSCREEN, { view: "settings", page: FOLDERS_PAGE })).toEqual({
+      kind: "show",
+      screen: { name: "settings", section: "privacy", folders: true },
+    });
   });
 
   it("opens the default section for no page or one the HUD does not know", () => {

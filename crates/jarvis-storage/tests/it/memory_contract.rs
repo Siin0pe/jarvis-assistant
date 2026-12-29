@@ -14,7 +14,19 @@ fn item(id: &str, kind: MemoryKind, content: &str, source: Option<&str>, at: u64
         id: MemoryId::new(id),
         kind,
         content: content.into(),
+        task: None,
         source_session: source.map(SessionId::new),
+        created_at_ms: jarvis_protocol::Timestamp::new(at),
+    }
+}
+
+fn procedure(id: &str, task: &str, content: &str, at: u64) -> MemoryItem {
+    MemoryItem {
+        id: MemoryId::new(id),
+        kind: MemoryKind::Procedure,
+        content: content.into(),
+        task: Some(task.into()),
+        source_session: None,
         created_at_ms: jarvis_protocol::Timestamp::new(at),
     }
 }
@@ -269,4 +281,96 @@ fn a_correction_to_another_items_text_or_of_no_item_changes_nothing() {
     assert_eq!(same.unwrap(), MemoryRewrite::Done);
     assert_eq!(db.list_memory(None, page(10)).unwrap().items, kept);
     assert_eq!(db.recall("jazz", 4).unwrap(), &kept[..1]);
+}
+
+#[test]
+fn procedures_replace_by_task_and_two_tasks_may_share_the_same_steps() {
+    let mut db = Database::open_in_memory().unwrap();
+    db.remember(&[
+        procedure("p1", "fiche de révision", "un plan", 1),
+        procedure("p2", "Fiches de revision", "un plan puis des exemples", 2),
+        procedure("p3", "résumé", "un plan puis des exemples", 3),
+        item(
+            "r1",
+            MemoryKind::Request,
+            "un plan puis des exemples",
+            None,
+            4,
+        ),
+    ])
+    .unwrap();
+
+    let listed = db.list_memory(None, page(10)).unwrap();
+    assert_eq!(
+        listed.items,
+        [
+            item(
+                "r1",
+                MemoryKind::Request,
+                "un plan puis des exemples",
+                None,
+                4
+            ),
+            procedure("p3", "résumé", "un plan puis des exemples", 3),
+            procedure("p1", "Fiches de revision", "un plan puis des exemples", 2),
+        ]
+    );
+    // Editing a procedure to another task's steps succeeds; editing a request
+    // to another request's text is still refused.
+    assert_eq!(
+        db.update_memory(&MemoryId::new("p1"), "commence par un titre")
+            .unwrap(),
+        MemoryRewrite::Done
+    );
+    assert_eq!(
+        db.update_memory(&MemoryId::new("p3"), "commence par un titre")
+            .unwrap(),
+        MemoryRewrite::Done
+    );
+}
+
+#[test]
+fn procedures_are_recalled_before_preferences_only_when_every_task_word_matches() {
+    let mut db = Database::open_in_memory().unwrap();
+    db.remember(&[
+        item(
+            "req",
+            MemoryKind::Request,
+            "fais une fiche de révision",
+            None,
+            9,
+        ),
+        item("pref", MemoryKind::Preference, "sois bref", None, 8),
+        procedure("sheet", "fiche de révision", "un plan puis un exemple", 1),
+        procedure("summary", "résumé", "trois points clés", 2),
+    ])
+    .unwrap();
+
+    let ids = |query: &str, k: usize| -> Vec<String> {
+        db.recall(query, k)
+            .unwrap()
+            .into_iter()
+            .map(|item| item.id.as_str().to_owned())
+            .collect()
+    };
+    assert_eq!(
+        ids("Fais-moi des fiches de revision sur la chimie", 4),
+        ["sheet", "pref", "req"],
+        "matching procedure comes before preferences and requests"
+    );
+    assert_eq!(
+        ids("fais une fiche sur la chimie", 4),
+        ["pref", "req"],
+        "partial task match does not recall the procedure"
+    );
+    assert_eq!(
+        ids("donne trois points clés", 4),
+        ["pref"],
+        "words in the steps alone do not recall the procedure"
+    );
+    assert_eq!(
+        ids("Fais-moi des fiches de revision", 1),
+        ["sheet"],
+        "the bound keeps the matching procedure ahead of preferences"
+    );
 }

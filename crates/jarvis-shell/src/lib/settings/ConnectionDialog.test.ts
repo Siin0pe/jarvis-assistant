@@ -160,7 +160,7 @@ describe("the window that adds a connection", () => {
 
   it("filters the known services and chooses one with the arrows and Enter", async () => {
     const { dialog } = await open();
-    expect(options(dialog())).toEqual(["Google Agenda", "Gmail"]);
+    expect(options(dialog())).toEqual(["Google Agenda", "Gmail", "Playwright", "Git"]);
     await type(dialog(), "gmail");
     expect(options(dialog())).toEqual(["Gmail"]);
 
@@ -171,9 +171,21 @@ describe("the window that adds a connection", () => {
     expect(active).toMatch(/-gmail$/);
     expect(dialog().querySelector('[aria-selected="true"]')?.id).toBe(active);
     await press(dialog(), "ArrowUp");
-    await press(dialog(), "ArrowUp");
     await press(dialog(), "Enter");
     expect(dialog().textContent).toContain(texts.connections.dialog.knownBy("Google"));
+  });
+
+  it("scrolls the list to the choice the arrows reach", async () => {
+    const scrolled = vi.spyOn(HTMLElement.prototype, "scrollIntoView");
+    const { dialog } = await open();
+    await press(dialog(), "ArrowUp");
+    expect(scrolled.mock.contexts.at(-1)).toBe(dialog().querySelector('[aria-selected="true"]'));
+  });
+
+  it.each(["Microsoft", "web", "Node"])("searches for « %s », which no program is named", async (word) => {
+    const { dialog, sent } = await open();
+    await enter(dialog(), word);
+    expect(sent).toContainEqual({ type: "connection.search", service: word });
   });
 
   it("shows the rights before anything is added, then adds, connects and follows", async () => {
@@ -232,7 +244,7 @@ describe("the window that adds a connection", () => {
     const { dialog, sent } = await open({
       "connection.catalogue": { status: "rejected", error: { code: "unavailable", command: "connection.catalogue" } },
     });
-    expect(options(dialog())).toEqual([]);
+    expect(options(dialog())).toEqual(["Playwright", "Git"]);
     await enter(dialog(), NOTES);
     expect(sent.at(-1)).toEqual({ type: "connection.inspect", url: NOTES });
     expect(hasButton(dialog(), "Se connecter")).toBe(true);
@@ -366,7 +378,7 @@ describe("the window that adds a connection", () => {
     await settle();
     expect(readings(sent)).toEqual([]);
     if (way === "Escape") expect(root.querySelector("dialog")).toBeNull();
-    else expect(options(dialog())).toHaveLength(2);
+    else expect(options(dialog())).toHaveLength(4);
   });
 
   it("keeps waiting on the first search cancel across repeated edits before searching again", async () => {
@@ -463,7 +475,7 @@ describe("the window that adds a connection", () => {
     answer(METADATA);
     await settle();
     expect(hasButton(dialog(), "Se connecter")).toBe(false);
-    expect(options(dialog())).toHaveLength(2);
+    expect(options(dialog())).toHaveLength(4);
   });
 
   it("stops at a server Jarvis cannot register with, nothing added", async () => {
@@ -533,7 +545,7 @@ describe("the window that adds a connection", () => {
     expect(hasButton(dialog(), "Réessayer")).toBe(false);
     button(dialog(), "Choisir un autre service").click();
     await settle();
-    expect(options(dialog())).toHaveLength(2);
+    expect(options(dialog())).toHaveLength(4);
   });
 
   it("opens the page again with no failure in between", async () => {

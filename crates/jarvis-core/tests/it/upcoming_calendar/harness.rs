@@ -72,6 +72,10 @@ impl PathResolver for FakePaths {
     fn canonicalize(&self, path: &str) -> io::Result<String> {
         Ok(path.to_owned())
     }
+
+    fn holds_entries(&self, _path: &str) -> std::io::Result<bool> {
+        Ok(false)
+    }
 }
 
 #[derive(Debug, Default)]
@@ -463,6 +467,7 @@ impl Setup {
                 rules,
                 protected_folders: Vec::new(),
                 forbidden_folders: Vec::new(),
+                folder_deletion: false,
             },
         )
         .expect("valid permission gate");

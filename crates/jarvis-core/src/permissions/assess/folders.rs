@@ -49,7 +49,7 @@ impl FolderKey {
     }
 }
 
-/// The folders rule 1 checks.
+/// The folders rule 1 checks, and whether one may be deleted filled.
 #[derive(Debug, Clone, Copy)]
 pub(in crate::permissions) struct Folders<'a> {
     /// Jarvis's data folder: a path in it is refused, whatever the answer.
@@ -65,6 +65,9 @@ pub(in crate::permissions) struct Folders<'a> {
     pub(in crate::permissions) forbidden: &'a [FolderKey],
     /// The protected folders: a path in one is asked, every time.
     pub(in crate::permissions) protected: &'a [FolderKey],
+    /// Whether the user lets Jarvis delete a folder that is not empty
+    /// (`PermissionSettings::folder_deletion`, ADR-0130).
+    pub(in crate::permissions) filled_deletion: bool,
 }
 
 /// Where a canonical path is, for rule 1.
@@ -175,6 +178,7 @@ mod tests {
             installation: &keys(&["/apps/jarvis"]),
             forbidden: &keys(&["/real/secret/vault"]),
             protected: &keys(&["/real/secret", "/data"]),
+            filled_deletion: false,
         }
         .place(Path::new(path), false)
     }
@@ -187,6 +191,7 @@ mod tests {
             installation: &keys(&["/apps/jarvis"]),
             forbidden: &keys(&["/home/me/docs/vault"]),
             protected: &keys(&["/home/me/.ssh", "/home/me/docs"]),
+            filled_deletion: false,
         }
         .place(Path::new(path), true)
     }
@@ -209,6 +214,7 @@ mod tests {
             installation: &[],
             forbidden: &[],
             protected: &keys(&["/home/me/Caf\u{e9}"]),
+            filled_deletion: false,
         };
         assert_eq!(
             folders.place(Path::new("/home/me/CAFE\u{301}/notes.txt"), false),
@@ -285,6 +291,7 @@ mod tests {
             installation: &[],
             forbidden: &[],
             protected: &keys(&["/home/me/Caf\u{e9}/keys"]),
+            filled_deletion: false,
         };
         let parent = Path::new("/home/me/CAFE\u{301}");
         assert_eq!(folders.place(parent, true), Place::HoldsProtected);
@@ -324,6 +331,7 @@ mod tests {
             installation: &[],
             forbidden: &[],
             protected: &[],
+            filled_deletion: false,
         };
         assert_eq!(
             folders.place(Path::new("/mnt/usb/Jarvis/models/a.gguf"), false),

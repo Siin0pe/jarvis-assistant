@@ -1822,6 +1822,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "dua-trash"
+version = "0.1.0"
+dependencies = [
+ "dirs 6.0.0",
+ "jiff 1.1.1",
+ "log",
+ "objc2",
+ "objc2-foundation",
+ "percent-encoding",
+ "rustix",
+ "windows",
+]
+
+[[package]]
 name = "dunce"
 version = "1.0.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3560,6 +3574,7 @@ version = "1.0.0-beta.2"
 dependencies = [
  "base64 0.22.1",
  "bytesize",
+ "dua-trash",
  "image",
  "infer",
  "jarvis-plugin-kit",
@@ -3820,6 +3835,7 @@ dependencies = [
  "toml",
  "ts-rs",
  "unic-langid",
+ "unicode-normalization",
  "url",
 ]
 

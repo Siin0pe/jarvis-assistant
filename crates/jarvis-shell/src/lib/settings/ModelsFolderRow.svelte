@@ -9,7 +9,7 @@ import type { Send } from "../bridge/send";
 import type { ModelsFolderState } from "../protocol/ModelsFolderState";
 import type { HudState } from "../stores/hud";
 import { stillMotion } from "../still";
-import { texts } from "../texts";
+import { type Sentence, texts } from "../texts";
 import Button from "../ui/Button.svelte";
 import ProgressBar from "../ui/ProgressBar.svelte";
 import { volumeText } from "../screens/volume";
@@ -36,7 +36,7 @@ let plan = $state<{ folder: string; neededBytes: number; freeBytes: number | nul
 /** The state read by the last check, before the event says otherwise. */
 let loading = $state(true);
 let readFailed = $state(false);
-let problem = $state<string | null>(null);
+let problem = $state<Sentence | null>(null);
 let busy = $state(false);
 let seen: ModelsFolderState | null = null;
 let checkGen = 0;
@@ -70,7 +70,7 @@ const blocked = $derived(busy || moving !== null || restarting !== null);
 const announcement = $derived.by(() => {
   if (loading && shown === null) return texts.modelsFolder.loading;
   if (readFailed) return texts.modelsFolder.loadFailed;
-  if (problem !== null) return problem;
+  if (problem !== null) return problem();
   if (moving !== null) return texts.modelsFolder.moving(moving.destination);
   if (restarting !== null) return texts.modelsFolder.restarting;
   if (cancelled) return texts.modelsFolder.cancelled;
@@ -127,7 +127,7 @@ async function check(folder: string | null, refresh = false): Promise<void> {
       const { moving } = outcome.check.state;
       if (!refresh || moving.phase !== "moving" || moving.destination !== plan?.folder) plan = null;
     } else if (outcome.status === "rejected") {
-      if (!refresh || shown === null) problem = refusalText(outcome.error);
+      if (!refresh || shown === null) problem = () => refusalText(outcome.error);
       if (shown === null) readFailed = true;
     } else if (shown === null) {
       readFailed = true;
@@ -147,7 +147,7 @@ async function open(): Promise<void> {
   } catch {
     accepted = false;
   }
-  if (!accepted) problem = texts.modelsFolder.openFailed;
+  if (!accepted) problem = () => texts.modelsFolder.openFailed;
 }
 
 async function move(folder: string | null): Promise<void> {
@@ -157,13 +157,15 @@ async function move(folder: string | null): Promise<void> {
   try {
     const checked = await send({ type: "modelsFolder.check", folder });
     if (checked.status !== "models_folder") {
-      problem = checked.status === "rejected" ? refusalText(checked.error) : texts.modelsFolder.refused;
+      problem =
+        checked.status === "rejected" ? () => refusalText(checked.error) : () => texts.modelsFolder.refused;
       return;
     }
     const destination = checked.check.destination;
     if (destination !== null && destination.failure !== null) {
       plan = null;
-      problem = texts.modelsFolder.failures[destination.failure];
+      const { failure } = destination;
+      problem = () => texts.modelsFolder.failures[failure];
       return;
     }
     plan =
@@ -175,10 +177,10 @@ async function move(folder: string | null): Promise<void> {
             freeBytes: destination.freeBytes,
           };
     const outcome = await send({ type: "modelsFolder.move", folder });
-    if (outcome.status === "rejected") problem = refusalText(outcome.error);
-    else if (outcome.status !== "accepted") problem = texts.modelsFolder.refused;
+    if (outcome.status === "rejected") problem = () => refusalText(outcome.error);
+    else if (outcome.status !== "accepted") problem = () => texts.modelsFolder.refused;
   } catch {
-    problem = texts.modelsFolder.unreachable;
+    problem = () => texts.modelsFolder.unreachable;
   } finally {
     busy = false;
   }
@@ -190,7 +192,7 @@ async function choose(): Promise<void> {
   try {
     picked = await pick();
   } catch {
-    problem = texts.modelsFolder.refused;
+    problem = () => texts.modelsFolder.refused;
     return;
   }
   if (picked !== null) await move(picked);
@@ -202,9 +204,9 @@ async function cancel(): Promise<void> {
   problem = null;
   try {
     const outcome = await send({ type: "modelsFolder.cancel" });
-    if (outcome.status === "rejected") problem = texts.modelsFolder.cancelFailed;
+    if (outcome.status === "rejected") problem = () => texts.modelsFolder.cancelFailed;
   } catch {
-    problem = texts.modelsFolder.cancelFailed;
+    problem = () => texts.modelsFolder.cancelFailed;
   } finally {
     busy = false;
   }
@@ -258,7 +260,7 @@ void check(null);
         <p class="status problem">{texts.modelsFolder.failed} {failure}</p>
       {/if}
     {/if}
-    <p class="status problem">{problem ?? ""}</p>
+    <p class="status problem">{problem?.() ?? ""}</p>
     <p class="visually-hidden" role="status">{announcement}</p>
   </div>
   <div class="actions">

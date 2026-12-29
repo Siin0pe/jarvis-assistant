@@ -44,6 +44,7 @@ pub(super) fn memory_list() -> CommandOutcome {
             id: MemoryId::new(id),
             kind: MemoryKind::Request,
             content: content.to_owned(),
+            task: None,
             source_session: None,
             created_at_ms: crate::Timestamp::new(created_at_ms),
         })

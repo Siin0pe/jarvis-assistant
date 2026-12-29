@@ -4,7 +4,10 @@ use parking_lot::Mutex;
 
 use crate::history::PageSize;
 use crate::ids::MemoryId;
-use crate::memory::{MemoryCursor, MemoryItem, MemoryKind, MemoryPage, MemoryRewrite, MemoryStore};
+use crate::memory::{
+    MemoryCursor, MemoryItem, MemoryKind, MemoryPage, MemoryRewrite, MemoryStore, same_task,
+    task_words_match,
+};
 use crate::traits::StoreError;
 
 use super::refusal::Refusal;
@@ -59,7 +62,29 @@ impl MemoryStore for MockMemoryStore {
         self.refusal.check(StoreError::Write)?;
         let mut kept = self.items.lock();
         for item in items {
-            match kept.iter_mut().find(|old| old.content == item.content) {
+            if item.kind == MemoryKind::Procedure {
+                match kept.iter_mut().find(|old| {
+                    old.kind == MemoryKind::Procedure
+                        && old
+                            .task
+                            .as_deref()
+                            .zip(item.task.as_deref())
+                            .is_some_and(|(a, b)| same_task(a, b))
+                }) {
+                    Some(old) => {
+                        old.task.clone_from(&item.task);
+                        old.content.clone_from(&item.content);
+                        old.created_at_ms = item.created_at_ms;
+                        old.source_session.clone_from(&item.source_session);
+                    }
+                    None => kept.push(item.clone()),
+                }
+                continue;
+            }
+            match kept
+                .iter_mut()
+                .find(|old| old.kind != MemoryKind::Procedure && old.content == item.content)
+            {
                 Some(old) => {
                     old.created_at_ms = item.created_at_ms;
                     old.source_session.clone_from(&item.source_session);
@@ -76,18 +101,37 @@ impl MemoryStore for MockMemoryStore {
     fn recall(&self, query: &str, k: usize) -> Result<Vec<MemoryItem>, StoreError> {
         self.refusal.check(StoreError::Read)?;
         self.recalls.lock().push(query.to_owned());
-        let asked = words(query);
-        let shares = |item: &MemoryItem| words(&item.content).iter().any(|w| asked.contains(w));
-        let mut found: Vec<MemoryItem> = self
-            .items
-            .lock()
+        let items = self.items.lock().clone();
+        let mut procedures: Vec<MemoryItem> = items
             .iter()
-            .filter(|item| item.kind == MemoryKind::Preference || shares(item))
+            .filter(|item| {
+                item.kind == MemoryKind::Procedure
+                    && item
+                        .task
+                        .as_deref()
+                        .is_some_and(|task| task_words_match(task, query))
+            })
             .cloned()
             .collect();
-        found.sort_by_key(|item| (item.kind != MemoryKind::Preference, !shares(item)));
-        found.truncate(k);
-        Ok(found)
+        procedures.sort_by(|a, b| {
+            b.created_at_ms
+                .cmp(&a.created_at_ms)
+                .then_with(|| a.id.cmp(&b.id))
+        });
+        let asked = words(query);
+        let shares = |item: &MemoryItem| words(&item.content).iter().any(|w| asked.contains(w));
+        let mut others: Vec<MemoryItem> = items
+            .iter()
+            .filter(|item| {
+                item.kind != MemoryKind::Procedure
+                    && (item.kind == MemoryKind::Preference || shares(item))
+            })
+            .cloned()
+            .collect();
+        others.sort_by_key(|item| (item.kind != MemoryKind::Preference, !shares(item)));
+        procedures.extend(others);
+        procedures.truncate(k);
+        Ok(procedures)
     }
 
     fn list(
@@ -132,10 +176,23 @@ impl MemoryStore for MockMemoryStore {
         let Some(at) = kept.iter().position(|item| &item.id == id) else {
             return Ok(MemoryRewrite::Unknown);
         };
-        if kept
-            .iter()
-            .any(|item| item.content == content && &item.id != id)
-        {
+        let target = &kept[at];
+        let duplicate = if target.kind == MemoryKind::Procedure {
+            kept.iter().any(|item| {
+                item.kind == MemoryKind::Procedure
+                    && item
+                        .task
+                        .as_deref()
+                        .zip(target.task.as_deref())
+                        .is_some_and(|(a, b)| same_task(a, b))
+                    && &item.id != id
+            })
+        } else {
+            kept.iter().any(|item| {
+                item.kind != MemoryKind::Procedure && item.content == content && &item.id != id
+            })
+        };
+        if duplicate {
             return Ok(MemoryRewrite::Duplicate);
         }
         content.clone_into(&mut kept[at].content);

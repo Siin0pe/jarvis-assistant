@@ -13,7 +13,7 @@
   import type { Send } from "../bridge/send";
   import type { CoreSettings } from "../protocol/CoreSettings";
   import type { HudState } from "../stores/hud";
-  import { texts } from "../texts";
+  import { type Sentence, texts } from "../texts";
   import Button from "../ui/Button.svelte";
   import Checkbox from "../ui/Checkbox.svelte";
   import ProgressBar from "../ui/ProgressBar.svelte";
@@ -35,9 +35,9 @@
   /** The automatic check sent and accepted, shown until the core reports a newer revision. */
   let asked = $state<{ autoUpdateCheck: boolean; revision: number } | null>(null);
   /** A `settings.update` refused, or the core out of reach. */
-  let refusal = $state<string | null>(null);
+  let refusal = $state<Sentence | null>(null);
   /** A `update.check` or `update.install` refused, or the core out of reach. */
-  let commandError = $state<string | null>(null);
+  let commandError = $state<Sentence | null>(null);
   /** Bumped to draw the checkbox again from the core's value after a refusal. */
   let resets = $state(0);
   let pendingCheck = $state(false);
@@ -116,13 +116,13 @@
     const base = core;
     if (base === null) return;
     refusal = null;
-    let text: string | null;
+    let text: Sentence | null;
     try {
       const outcome = await send({ type: "settings.update", settings: { ...base, autoUpdateCheck: on } });
-      text = outcome.status === "rejected" ? settingsRefusal(outcome.error) : null;
+      text = outcome.status === "rejected" ? () => settingsRefusal(outcome.error) : null;
       if (outcome.status === "rejected" && outcome.error.code === "conflict") void loadSettings();
     } catch {
-      text = texts.updates.refused.unreachable;
+      text = () => texts.updates.refused.unreachable;
     }
     if (text === null) {
       asked = { autoUpdateCheck: on, revision: base.revision };
@@ -143,11 +143,12 @@
     try {
       const outcome = await send({ type: "update.check" });
       if (outcome.status === "rejected") {
-        commandError = commandRefusal(outcome.error);
+        const { error } = outcome;
+        commandError = () => commandRefusal(error);
         pendingCheck = false;
       }
     } catch {
-      commandError = texts.updates.refused.unreachable;
+      commandError = () => texts.updates.refused.unreachable;
       pendingCheck = false;
     }
   }
@@ -159,11 +160,12 @@
     try {
       const outcome = await send({ type: "update.install" });
       if (outcome.status === "rejected") {
-        commandError = commandRefusal(outcome.error);
+        const { error } = outcome;
+        commandError = () => commandRefusal(error);
         pendingInstall = false;
       }
     } catch {
-      commandError = texts.updates.refused.unreachable;
+      commandError = () => texts.updates.refused.unreachable;
       pendingInstall = false;
     }
   }
@@ -291,10 +293,10 @@
 
   <div class="live" role="status">
     {#if commandError !== null}
-      <p class="note problem">{commandError}</p>
+      <p class="note problem">{commandError()}</p>
     {/if}
     {#if refusal !== null}
-      <p class="note problem">{refusal}</p>
+      <p class="note problem">{refusal()}</p>
     {/if}
   </div>
 </section>

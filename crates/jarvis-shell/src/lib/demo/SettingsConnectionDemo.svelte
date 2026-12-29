@@ -1,5 +1,5 @@
 <script lang="ts">
-  // `?demo=settings_connection[_rights|_address|_waiting|_ready][_light]&t=2000`:
+  // `?demo=settings_connection[_rights|_address|_waiting|_ready|_program|_program_missing][_light]&t=2000`:
   // the window that adds a connection, opened over « Fonctions » and played
   // up to one screen. Its answers are written here: no fixture scripts the
   // `connection.*` commands. The `theme_switch` stream is light from 1 s to
@@ -89,6 +89,13 @@
         state: { status: "disconnected" },
       },
     },
+    "connection.add_local": {
+      status: "connection",
+      connection: {
+        connection: { kind: "local", id: "demo-notes", name: "Mes notes", command: "npx", args: [], env: [] },
+        state: { status: "disconnected" },
+      },
+    },
     "connection.connect": { status: "accepted" },
     "connection.disconnect": { status: "accepted" },
   };
@@ -112,7 +119,11 @@
     if (command.type === "connection.connect") {
       const seq = (store.state.seq ?? 0) + 1;
       const state: ConnectionState =
-        screen === "ready" ? { status: "connected", tools: [] } : { status: "authorizing" };
+        screen === "ready"
+          ? { status: "connected", tools: [] }
+          : screen === "program_missing"
+            ? { status: "failed", failure: "command_not_found" }
+            : { status: "authorizing" };
       const event = { type: "connection.state" as const, connectionId: command.connectionId, state };
       setTimeout(() => store.receive({ seq, tsMs: seq, turnId: null, event }), 0);
     }
@@ -146,7 +157,21 @@
     };
     const dialog = texts.connections.dialog;
     const searched = SEARCHES[screen]?.typed;
-    if (screen === "address") {
+    if (screen === "program" || screen === "program_missing") {
+      (await button(texts.connections.local.open)).click();
+      (await button(texts.connections.local.addVariable)).click();
+      await drawn(() => root?.querySelector("fieldset input"));
+      const fields = [...(root?.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("dialog input, dialog textarea") ?? [])];
+      ["Mes notes", "npx", "-y\n@example/notes", "NOTES_KEY", "demo"].forEach((value, index) => {
+        fields[index].value = value;
+        fields[index].dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      await tick();
+      if (screen === "program_missing") {
+        (await button(texts.connections.local.add)).click();
+        await button(texts.connections.local.change);
+      }
+    } else if (screen === "address") {
       await enter(ADDRESS);
       await button(texts.connections.connect);
     } else if (screen === "searching") {

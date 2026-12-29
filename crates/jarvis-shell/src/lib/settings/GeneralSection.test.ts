@@ -232,6 +232,29 @@ describe("the language of the bar's sides", () => {
   });
 });
 
+describe("the refusals on screen", () => {
+  it("follow a change of language", async () => {
+    const { root } = mount({
+      "onboarding.restart": { status: "rejected", error: { code: "onboarding_refused", step: "welcome", reason: "x" } },
+      "theme.select": { status: "rejected", error: { code: "invalid_argument", reason: "x" } },
+    });
+    await settle();
+    click(root, "Thème clair");
+    await settle();
+    [...root.querySelectorAll("button")].find((one) => one.textContent?.trim() === texts.general.restart.action)?.click();
+    await settle();
+    const french = [texts.theme.refused, texts.general.restart.refused];
+    for (const sentence of french) expect(root.textContent).toContain(sentence);
+
+    setLanguage("en");
+    flushSync();
+
+    for (const sentence of [texts.theme.refused, texts.general.restart.refused]) expect(root.textContent).toContain(sentence);
+    for (const sentence of french) expect(root.textContent).not.toContain(sentence);
+    setLanguage("fr");
+  });
+});
+
 describe("the language row", () => {
   it("is shown in « Général » with the languages of the core's settings", async () => {
     const read = settings({ revision: 7 });

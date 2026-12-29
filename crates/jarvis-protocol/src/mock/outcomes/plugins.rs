@@ -24,6 +24,7 @@ fn tool(name: &str, fr: &str, access: ToolAccess, confirm: Option<PermissionReas
         label: Some(ToolLabel::en_fr(name, fr)),
         paths: Vec::new(),
         always_allow_by: None,
+        content_by: None,
         untrusted_output: false,
         live_data: false,
         opens: Vec::new(),

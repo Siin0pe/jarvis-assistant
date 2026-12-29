@@ -14,7 +14,7 @@
   import { keyLabels } from "../keys";
   import { currentKeySystem } from "../platform";
   import type { HudState } from "../stores/hud";
-  import { texts } from "../texts";
+  import { type Sentence, texts } from "../texts";
   import Button from "../ui/Button.svelte";
   import Select from "../ui/Select.svelte";
   import SettingRow from "../ui/SettingRow.svelte";
@@ -35,7 +35,7 @@
   let accepted = $state<Partial<Record<ShortcutAction, string>>>({});
   /** An automatic pause sent and accepted, shown until the core reports a newer revision. */
   let asked = $state<{ ms: number; revision: number } | null>(null);
-  let pauseRefusal: string | null = $state(null);
+  let pauseRefusal: Sentence | null = $state(null);
   /** The last change of keys, read by a screen reader. */
   let announced = $state("");
   /** Bumped to draw the list again from the core's value after a refusal. */
@@ -77,12 +77,12 @@
     }
   }
 
-  async function setKeys(action: ShortcutAction, keys: string): Promise<string | null> {
+  async function setKeys(action: ShortcutAction, keys: string): Promise<Sentence | null> {
     try {
       const outcome = await send({ type: "shortcut.set", action, keys });
-      if (outcome.status === "rejected") return shortcutRefusal(outcome.error);
+      if (outcome.status === "rejected") return () => shortcutRefusal(outcome.error);
     } catch {
-      return texts.listening.refused.unreachable;
+      return () => texts.listening.refused.unreachable;
     }
     // The shell reports its shortcuts before it answers: keys it already
     // reported need no overlay, which would hide its later state.
@@ -98,13 +98,13 @@
     const base = core;
     if (base === null || Number.isNaN(ms)) return;
     pauseRefusal = null;
-    let refusal: string | null;
+    let refusal: Sentence | null;
     try {
       const outcome = await send({ type: "settings.update", settings: { ...base, autoPauseMs: ms } });
-      refusal = outcome.status === "rejected" ? settingsRefusal(outcome.error) : null;
+      refusal = outcome.status === "rejected" ? () => settingsRefusal(outcome.error) : null;
       if (outcome.status === "rejected" && outcome.error.code === "conflict") void loadSettings();
     } catch {
-      refusal = texts.listening.autoPause.unreachable;
+      refusal = () => texts.listening.autoPause.unreachable;
     }
     if (refusal === null) {
       asked = { ms, revision: base.revision };
@@ -164,7 +164,7 @@
   </div>
   <div class="live" role="status">
     {#if pauseRefusal !== null}
-      <p class="note problem">{pauseRefusal}</p>
+      <p class="note problem">{pauseRefusal()}</p>
     {:else if core === null && read.kind === "failed"}
       <p class="note problem">{texts.listening.autoPause.loadFailed}</p>
     {/if}

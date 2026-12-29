@@ -742,7 +742,7 @@ describe("the suggestions at rest", () => {
   const PLUGINS = pluginList as unknown as CommandOutcome;
   const PERMISSIONS: CommandOutcome = {
     status: "permission_settings",
-    settings: { revision: 0, rules: [], protectedFolders: [], forbiddenFolders: [] },
+    settings: { revision: 0, rules: [], protectedFolders: [], forbiddenFolders: [], folderDeletion: false },
     dataFolder: "C:\\Users\\me\\AppData\\Local\\Jarvis",
   };
   const CONNECTIONS: CommandOutcome = { status: "connections", connections: [] };

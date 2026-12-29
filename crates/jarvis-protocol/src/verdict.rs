@@ -28,8 +28,13 @@ pub enum Decision {
 #[serde(rename_all = "snake_case")]
 #[ts(export)]
 pub enum PermissionReason {
-    /// A file deletion.
+    /// A deletion of one file, or of one empty folder.
     DeleteFile,
+    /// A deletion of a folder and of everything it holds (ADR-0130): the gate
+    /// gives this reason, in place of [`DeleteFile`](Self::DeleteFile), to a
+    /// call on a folder that is not empty. Asked each time, whatever the
+    /// tool's permission.
+    DeleteFolder,
     /// A deletion of the user's data that is not a file: a reminder
     /// cancelled, a mail template removed (ADR-0112).
     DeleteData,
@@ -78,6 +83,7 @@ impl PermissionReason {
         matches!(
             self,
             Self::SendMail
+                | Self::DeleteFolder
                 | Self::ProtectedFolder
                 | Self::SensitiveSetting
                 | Self::OnlineIrreversible
@@ -92,6 +98,7 @@ impl PermissionReason {
     pub const fn stays_on_the_computer(self) -> bool {
         match self {
             Self::DeleteFile
+            | Self::DeleteFolder
             | Self::DeleteData
             | Self::EditDocument
             | Self::ProtectedFolder
@@ -110,7 +117,7 @@ impl PermissionReason {
     #[must_use]
     pub const fn deletes(self) -> bool {
         match self {
-            Self::DeleteFile | Self::DeleteData => true,
+            Self::DeleteFile | Self::DeleteFolder | Self::DeleteData => true,
             Self::SystemCommand
             | Self::SendMail
             | Self::Invite
@@ -129,8 +136,9 @@ mod tests {
     use super::*;
 
     #[test]
-    fn only_a_protected_folder_a_sensitive_setting_or_a_sending_counts_once() {
+    fn only_a_filled_or_protected_folder_a_sensitive_setting_or_a_sending_counts_once() {
         assert!(PermissionReason::SendMail.this_time_only());
+        assert!(PermissionReason::DeleteFolder.this_time_only());
         assert!(PermissionReason::OnlineIrreversible.this_time_only());
         assert!(PermissionReason::ProtectedFolder.this_time_only());
         assert!(PermissionReason::SensitiveSetting.this_time_only());
@@ -151,6 +159,7 @@ mod tests {
     fn a_step_that_sends_something_out_does_not_stay_on_the_computer() {
         for reason in [
             PermissionReason::DeleteFile,
+            PermissionReason::DeleteFolder,
             PermissionReason::DeleteData,
             PermissionReason::EditDocument,
             PermissionReason::ProtectedFolder,

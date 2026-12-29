@@ -94,6 +94,7 @@ fn deleting_a_session_removes_its_turns_and_keeps_its_memory_unsourced() {
         id: MemoryId::new("m1"),
         kind: MemoryKind::Preference,
         content: "café sans sucre".into(),
+        task: None,
         source_session: Some(gone.id.clone()),
         created_at_ms: jarvis_protocol::Timestamp::new(1_500),
     };

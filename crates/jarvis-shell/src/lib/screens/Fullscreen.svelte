@@ -144,7 +144,7 @@
   // A refusal is about the view it was asked on.
   $effect(() => {
     void minimal;
-    display.problem = null;
+    display.clearProblem();
   });
 
   function toggleMinimal(): void {

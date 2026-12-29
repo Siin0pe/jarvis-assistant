@@ -26,7 +26,7 @@
   import type { WakeSource } from "../protocol/WakeSource";
   import type { Since } from "../stores/hud";
   import { stillMotion } from "../still";
-  import { texts } from "../texts";
+  import { type Sentence, texts } from "../texts";
   import Button from "../ui/Button.svelte";
   import logo from "../../../src-tauri/icons/icon.svg";
   import { mayFinish, mayGoNext, nextStep, previousStep, stepPosition } from "./journey";
@@ -113,7 +113,7 @@
   /** The move asked for and not answered yet; one at a time. */
   let pending = $state<OnboardingStep | "finish" | null>(null);
   /** Why the last move did not work, for the user. */
-  let problem = $state<string | null>(null);
+  let problem = $state<Sentence | null>(null);
   /** The model the user picked in the model step, before it is sent. */
   let modelChoice = $state<ModelProfileId | null>(null);
   /** The microphone step heard one « Jarvis ». */
@@ -138,24 +138,25 @@
   });
 
   /** Sends one of the journey's commands; answers why it was refused, if so. */
-  async function submit(command: Command, step: OnboardingStep): Promise<string | null> {
+  async function submit(command: Command, step: OnboardingStep): Promise<Sentence | null> {
     const outcome = await send(command);
     if (outcome.status !== "rejected") return null;
     if (outcome.error.code === "onboarding_refused") {
-      return texts.journey.refused(texts.journey.steps[step]);
+      return () => texts.journey.refused(texts.journey.steps[step]);
     }
     // The disk has no room for the downloads (ADR-0129).
     if (outcome.error.code === "models_folder_refused") {
-      if (outcome.error.reason !== "disk_full") {
-        return texts.journey.folderStep.refused[outcome.error.reason];
+      const { reason } = outcome.error;
+      if (reason !== "disk_full") {
+        return () => texts.journey.folderStep.refused[reason];
       }
       return journey.step === "model"
-        ? texts.journey.modelStep.chosenNoRoom
-        : texts.journey.folderStep.noRoom;
+        ? () => texts.journey.modelStep.chosenNoRoom
+        : () => texts.journey.folderStep.noRoom;
     }
     return command.type === "profile.select"
-      ? texts.journey.profileRefused
-      : texts.journey.unreachable;
+      ? () => texts.journey.profileRefused
+      : () => texts.journey.unreachable;
   }
 
   async function go(step: OnboardingStep): Promise<void> {
@@ -165,7 +166,7 @@
     try {
       problem = await submit({ type: "onboarding.go", step }, step);
     } catch {
-      problem = texts.journey.unreachable;
+      problem = () => texts.journey.unreachable;
     } finally {
       pending = null;
     }
@@ -181,7 +182,7 @@
     pending = target;
     problem = null;
     try {
-      let refusal: string | null = null;
+      let refusal: Sentence | null = null;
       // Leaving the model step writes the choice: the one the user picked,
       // or the profile the core's card proposes (ADR-0072 point 2), never
       // the first start's seeded default.
@@ -196,7 +197,7 @@
       }
       problem = refusal;
     } catch {
-      problem = texts.journey.unreachable;
+      problem = () => texts.journey.unreachable;
     } finally {
       pending = null;
     }
@@ -209,7 +210,7 @@
     try {
       problem = await submit({ type: "onboarding.finish" }, journey.step);
     } catch {
-      problem = texts.journey.unreachable;
+      problem = () => texts.journey.unreachable;
     } finally {
       pending = null;
     }
@@ -302,7 +303,7 @@
   <footer class="foot">
     <p class="visually-hidden" role="status">{announcement}</p>
     {#if problem !== null}
-      <p class="problem" role="alert">{problem}</p>
+      <p class="problem" role="alert">{problem()}</p>
     {/if}
     <div class="actions">
       <Button onclick={previous} disabled={before === null} aria-disabled={pending !== null}>
