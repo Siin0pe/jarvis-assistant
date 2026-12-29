@@ -184,26 +184,27 @@ jobs:
           done
           wc -l "$clips/clips.tsv"
           python - "$clips" <<'PY'
-          import json, sys, wave, shutil
+          import json, sys, wave
           from pathlib import Path
           clips = Path(sys.argv[1])
           rows = [line.split("\t", 4) for line in (clips / "clips.tsv").read_text(encoding="utf-8").splitlines()]
           for lang in ("fr", "en"):
               out = clips.parent / f"calls-{lang}"
               out.mkdir()
+              calls = [(file, text) for file, row_lang, _, expect, text in rows if row_lang == lang and expect == "call"]
               with open(out / "reference.jsonl", "w", encoding="utf-8") as reference:
-                  for file, row_lang, _, expect, text in rows:
-                      if row_lang == lang and expect == "call":
-                          shutil.copy(clips / file, out / file)
-                          with wave.open(str(out / file)) as audio:
-                              seconds = audio.getnframes() / audio.getframerate()
-                              params, frames = audio.getparams(), audio.readframes(audio.getnframes())
+                  for file, text in calls:
+                      with wave.open(str(clips / file)) as audio:
+                          params = audio.getparams()
+                          frames = audio.readframes(params.nframes)
                       # Silence after the speech, as the microphone goes on: without
                       # it the recognizer never writes the last words.
                       with wave.open(str(out / file), "wb") as padded:
                           padded.setparams(params)
                           padded.writeframes(frames + bytes(2 * params.framerate * params.sampwidth * params.nchannels))
-                          reference.write(json.dumps({"audio": file, "start": 0.0, "end": seconds, "lang": lang, "text": text}, ensure_ascii=False) + "\n")
+                      line = {"audio": file, "start": 0.0, "end": params.nframes / params.framerate, "lang": lang, "text": text}
+                      reference.write(json.dumps(line, ensure_ascii=False) + "\n")
+              print(lang, len(calls), "calls")
           PY
       - name: Measure with the name boosted, then without
         env:
