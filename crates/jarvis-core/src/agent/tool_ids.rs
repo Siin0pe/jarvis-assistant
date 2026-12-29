@@ -59,7 +59,7 @@ pub(super) fn checked(
 
 /// `call` when every argument at `pointers` appeared in a tool result of
 /// `messages`, else why not; an id of an earlier request serves only a call
-/// that `looks_up` (ADR-0179). An argument left out is the tool's to refuse.
+/// that `looks_up` (ADR-0180). An argument left out is the tool's to refuse.
 fn by_pointers(
     call: ToolCall,
     pointers: &[String],

@@ -1,5 +1,5 @@
 //! The ids an online account's tool gave in an earlier request of the
-//! conversation (ADR-0179): « lis mes mails », then « ouvre le deuxième »,
+//! conversation (ADR-0180): « lis mes mails », then « ouvre le deuxième »,
 //! needs the id of the second one, and the model made one up without it.
 //!
 //! Only the ids are given again, in the places and the order the tool gave

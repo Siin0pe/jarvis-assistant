@@ -16,7 +16,7 @@ use super::request::request_parts;
 /// What a past call answered, as the model reads it: never what the tool
 /// gave, which is out of date, may be long, and would let an id or an
 /// address of an earlier turn pass for one read now (`tool_ids.rs`, `given.rs`).
-/// An online account's result keeps its ids alone, to read again (ADR-0179).
+/// An online account's result keeps its ids alone, to read again (ADR-0180).
 pub(super) const RAN: &str = "Done.";
 
 /// The longest arguments of a past call given again, and the longest ids it
