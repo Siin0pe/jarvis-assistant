@@ -72,7 +72,7 @@ describe("the card's rules", () => {
       call.arguments = { account };
       expect(linkedAccount(card)).toBe(account);
     }
-    call.arguments = { account: "outlook" };
+    call.arguments = { account: "outlook_calendar" };
     expect(linkedAccount(card)).toBeNull();
     // Another plugin's tool of the same name is not the core's.
     call.arguments = { account: "gmail" };
