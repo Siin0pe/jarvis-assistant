@@ -32,7 +32,7 @@ impl std::fmt::Debug for JudgeGate {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("JudgeGate")
             .field("open", &self.open.load(Ordering::Acquire))
-            .finish()
+            .finish_non_exhaustive()
     }
 }
 
