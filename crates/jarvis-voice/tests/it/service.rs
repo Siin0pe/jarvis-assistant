@@ -5,7 +5,10 @@
 //! recognizer and the core; a voice over Jarvis cuts him, his own echo does
 //! not; the wake word wakes him at rest.
 
-#![expect(clippy::unwrap_used, reason = "test support code outside #[test] functions")]
+#![expect(
+    clippy::unwrap_used,
+    reason = "test support code outside #[test] functions"
+)]
 
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
