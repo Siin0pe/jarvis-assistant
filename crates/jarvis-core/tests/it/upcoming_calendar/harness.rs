@@ -20,7 +20,7 @@ use jarvis_core::{
     PermissionGate, PlanFacts, PlanGate, PluginHost, Reviewed, ToolRegistry, UpcomingReader,
     UpcomingWatch,
 };
-use jarvis_protocol::mock::MockChatModel;
+use jarvis_protocol::mock::{MockChatModel, known_services};
 use jarvis_protocol::{
     Command, CommandOutcome, ConnectError, Connection, ConnectionId, ConnectionMetadata,
     ConnectionState, ConnectionStore, ConnectionText, ConnectionUrl, Decision, Engine, Event,
@@ -504,6 +504,7 @@ impl Setup {
             Arc::new(MemoryConnectionStore),
             bus.clone(),
             recorded,
+            Arc::new(known_services()),
         );
         let clock = Arc::new(ManualClock::new(NOW_MS));
         let hidden_flag = Arc::new(AtomicBool::new(hidden));

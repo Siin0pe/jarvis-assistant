@@ -62,10 +62,12 @@ fn linkable(link: &ConnectionLink) -> Vec<CatalogueId> {
 }
 
 fn gmail_recorded() -> Connection {
-    let gmail = catalogue::entries()
+    let gmail = known_services()
+        .servers
         .into_iter()
-        .find(|entry| entry.id == CatalogueId::Gmail)
-        .unwrap();
+        .find(|known| known.entry.id == CatalogueId::Gmail)
+        .unwrap()
+        .entry;
     Connection::Online {
         id: ConnectionId::new("mail-1"),
         name: gmail.name,

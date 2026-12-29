@@ -100,7 +100,7 @@ pub(crate) fn receipt(call: &ToolCall, done: bool, lang: Lang) -> Option<String>
 }
 
 /// The name of `account` for the user: in French, the one its entry of the
-/// catalogue has, which a test of `connections/catalogue.rs` holds.
+/// catalogue has, which a test of `connections/tests.rs` holds.
 pub(crate) fn account_name(account: CatalogueId, lang: Lang) -> String {
     let name = match account {
         CatalogueId::GoogleCalendar => return messages::account_google_calendar(lang),

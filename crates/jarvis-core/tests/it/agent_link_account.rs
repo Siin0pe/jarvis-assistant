@@ -18,7 +18,7 @@ use jarvis_core::{
     AgentLoop, ConnectionHost, ConnectionLink, EventBus, PlanFacts, PlanGate, RegisteredTool,
     Reviewed, Verdict,
 };
-use jarvis_protocol::mock::MockChatModel;
+use jarvis_protocol::mock::{MockChatModel, known_services};
 use jarvis_protocol::{
     AttachedServer, CatalogueId, ChatMessage, Command, CommandOutcome, ConnectError, Connection,
     ConnectionId, ConnectionMetadata, ConnectionState, ConnectionStore, ConnectionUrl, EngineError,
@@ -154,6 +154,7 @@ fn unlinked_from(
         Arc::new(NoStore),
         EventBus::new(),
         Vec::new(),
+        Arc::new(known_services()),
     );
     let link = ConnectionLink::default();
     host.answer_tool(&link);

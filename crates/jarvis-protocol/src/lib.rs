@@ -95,8 +95,8 @@ pub use connection::{
     ConnectionEnvVariable, ConnectionFailure, ConnectionInfo, ConnectionInputError,
     ConnectionMetadata, ConnectionReading, ConnectionSearch, ConnectionSecret, ConnectionState,
     ConnectionStore, ConnectionText, ConnectionTool, ConnectionUrl, ConnectionVault, FoundServer,
-    McpConnector, RegistryEntry, RegistryError, RegistryRemote, ServerOrigin, ServerRegistry,
-    validate_local,
+    KnownServer, KnownServices, McpConnector, OfficialService, RegistryEntry, RegistryError,
+    RegistryRemote, ServerOrigin, ServerRegistry, validate_local,
 };
 pub use context_size::ContextSize;
 pub use cpu::{CpuProbe, Hardware};

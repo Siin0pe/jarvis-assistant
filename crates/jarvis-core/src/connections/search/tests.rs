@@ -1,7 +1,7 @@
 //! The search with a fake registry and fake servers: the sorting rules, the
 //! official list, the check of each server, a registry down, a stop.
 
-use jarvis_protocol::mock::MockServerRegistry;
+use jarvis_protocol::mock::{MockServerRegistry, known_services};
 use jarvis_protocol::{CatalogueId, RegistryRemote};
 
 use super::*;
@@ -49,6 +49,7 @@ fn setup(registry: MockServerRegistry, servers: Arc<Servers>) -> Setup {
         search: ServerSearch::new(
             Arc::clone(&servers) as Arc<dyn McpConnector>,
             Arc::clone(&registry) as Arc<dyn ServerRegistry>,
+            Arc::new(known_services()),
         ),
         servers,
         registry,
@@ -332,10 +333,11 @@ async fn a_catalogue_service_is_given_without_asking_the_registry() {
         ("Slides", CatalogueId::GoogleSlides),
     ] {
         let setup = listing(Vec::new());
-        let entry = catalogue::entries()
-            .into_iter()
-            .find(|entry| entry.id == id);
-        let url = entry.map(|entry| entry.url.as_str().to_owned()).unwrap();
+        let url = known_services()
+            .entries()
+            .find(|entry| entry.id == id)
+            .map(|entry| entry.url.as_str().to_owned())
+            .unwrap();
         assert_eq!(urls(search(&setup, service).await), [url], "{service}");
         assert_eq!(setup.registry.asked(), [] as [String; 0]);
     }

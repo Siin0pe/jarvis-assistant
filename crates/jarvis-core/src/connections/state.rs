@@ -7,8 +7,8 @@ use std::sync::{Arc, OnceLock};
 
 use jarvis_protocol::{
     AccountAddress, CommandError, Connection, ConnectionConsent, ConnectionEnvName, ConnectionId,
-    ConnectionSecret, ConnectionState, ConnectionStore, ConnectionVault, Event, McpConnector,
-    ServerHost, StoreError,
+    ConnectionSecret, ConnectionState, ConnectionStore, ConnectionVault, Event, KnownServices,
+    McpConnector, ServerHost, StoreError,
 };
 use parking_lot::Mutex;
 use tokio::sync::watch;
@@ -61,6 +61,7 @@ pub(crate) struct Inner {
     pub(super) servers: Arc<dyn ServerHost>,
     pub(super) store: Arc<dyn ConnectionStore>,
     pub(super) bus: EventBus,
+    pub(super) known: Arc<KnownServices>,
     pub(super) permissions: OnceLock<PermissionGate>,
     pub(super) vault: OnceLock<Arc<dyn ConnectionVault>>,
     pub(super) consent: OnceLock<Arc<dyn ConnectionConsent>>,

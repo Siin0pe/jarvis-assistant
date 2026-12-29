@@ -6,6 +6,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
 
+use jarvis_protocol::mock::known_services;
 use jarvis_protocol::{
     CatalogueId, ConnectionFailure, CoreSettings, Decision, EventEnvelope, Lang, PermissionReason,
     PermissionRule, PermissionSettings, PermissionStore, ToolAccess, ToolCall, ToolCallId,
@@ -84,6 +85,7 @@ fn setup_with_rules(
         Arc::clone(&store) as Arc<dyn ConnectionStore>,
         bus.clone(),
         recorded,
+        Arc::new(known_services()),
     )
     .with_permissions(gate.clone())
     .with_vault(Arc::clone(&vault) as Arc<dyn ConnectionVault>);
@@ -178,6 +180,7 @@ async fn a_connection_that_cannot_be_recorded_is_not_kept() {
         Arc::new(MemoryStore::refusing()),
         EventBus::new(),
         Vec::new(),
+        Arc::new(known_services()),
     );
     assert_eq!(
         host.add(name(), url(), None).await.err(),
@@ -233,11 +236,12 @@ async fn connects_after_a_sign_in_and_gives_untrusted_tools_to_the_gate() {
 
 #[tokio::test]
 async fn a_known_servers_tool_with_no_words_is_logged_and_another_servers_is_not() {
-    let gmail = catalogue::entries()
-        .into_iter()
+    let gmail = known_services()
+        .entries()
         .find(|entry| entry.id == CatalogueId::Gmail)
         .unwrap()
-        .url;
+        .url
+        .clone();
     for (address, logged) in [(gmail, true), (url(), false)] {
         let (captured, _guard) = logs::Captured::start();
         let mut setup = setup(Script::default(), Vec::new());
@@ -514,12 +518,14 @@ async fn a_connection_the_user_confirmed_is_recorded_then_signed_in_once() {
 
 #[tokio::test]
 async fn a_known_server_this_build_cannot_sign_in_to_is_not_offered() {
-    let gmail = catalogue::entries()
-        .into_iter()
+    let gmail = known_services()
+        .entries()
         .find(|entry| entry.id == CatalogueId::Gmail)
-        .unwrap();
+        .unwrap()
+        .url
+        .clone();
     let script = Script {
-        no_client_for: Some(gmail.url),
+        no_client_for: Some(gmail),
         ..Script::default()
     };
     let answered = setup(script, Vec::new())
@@ -710,6 +716,16 @@ async fn removing_a_connection_forgets_its_tools_rules_and_keeps_the_builtin_one
     // Removing a connection with no rule of its own records nothing more.
     setup.host.remove(&id_b).await.unwrap();
     assert_eq!(setup.permission_saves.0.lock().len(), 1);
+}
+
+#[test]
+fn a_receipt_names_an_account_as_its_entry_does() {
+    for entry in known_services().entries() {
+        assert_eq!(
+            crate::account_tool::account_name(entry.id, Lang::Fr),
+            entry.name.as_str()
+        );
+    }
 }
 
 #[tokio::test]
