@@ -437,6 +437,8 @@ export const settings = {
     remembered: (day: string) => msg("settings-memory-remembered", { day }),
     /** Names a procedure's task above its steps: « Procédure · fiche de révision ». */
     procedureFor: (task: string) => msg("settings-memory-procedureFor", { task }),
+    procedureLabel: (task: string, content: string) =>
+      msg("settings-memory-procedureLabel", { task, content }),
     get edit() { return msg("settings-memory-edit"); },
     /** Names the button for a screen reader, with the item's text. */
     editThis: (content: string) => msg("settings-memory-editThis", { content }),

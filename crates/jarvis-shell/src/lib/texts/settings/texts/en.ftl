@@ -312,6 +312,7 @@ settings-recognition-inProgress = { $name } (in progress)
 settings-recognition-downloading = Downloading the model: { $percent }%. The light model listens in the meantime.
 settings-memory-remembered = Remembered on { $day }
 settings-memory-procedureFor = Procedure · { $task }
+settings-memory-procedureLabel = { $task }: { $content }
 settings-memory-editThis = Edit the memory: { $content }
 settings-memory-forgetThis = Forget the memory: { $content }
 settings-memory-shown = { $count ->

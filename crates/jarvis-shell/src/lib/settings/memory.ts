@@ -40,7 +40,7 @@ export function procedureTask(item: MemoryItem): string | null {
 
 /** How a screen reader identifies `item` on its Edit and Forget buttons. */
 export function itemLabel(item: MemoryItem): string {
-  return item.kind === "procedure" && item.task ? `${item.task} : ${item.content}` : item.content;
+  return item.kind === "procedure" && item.task ? texts.memory.procedureLabel(item.task, item.content) : item.content;
 }
 
 /** « 5 souvenirs affichés sur 38 »: the items listed, against the core's total. */
