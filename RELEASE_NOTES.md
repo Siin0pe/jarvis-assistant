@@ -5,7 +5,9 @@ The notes of each release, newest first: the updater shows them in the app, and 
 ## 1.0.0-beta.2
 
 - Jarvis now speaks English as well as French: choose the language on first launch or in "Settings", "General". The screens, cards, notices, tray menu and functions follow it at once, and a new installation starts in your system's language.
-- Attach up to 10 files, 4 of them images, to a typed request with "+", or paste text or an image. Jarvis reads them before answering when the matching function is on in "Functions": "Files" for images and text, "Office documents" for Word, Excel and PowerPoint, "Study" for PDF. Images need a model that can see them, and a long text is still cut.
+- Attach up to 10 files, 4 of them images, to a typed request with "+", or paste text or an image. Jarvis reads them before answering when the matching function is on in "Functions": "Files" for images and text, "Office documents" for Word, Excel and PowerPoint, "Study" for PDF. Images need a model that can see them.
+- A long file is now read whole, in parts, with its answer built from what Jarvis kept of each part; this takes a while. Past 256 KiB read in one request, Jarvis says it reads only the beginning.
+- Jarvis refuses to rewrite a long file if that would drop more than half of it.
 - The full screen shows your words while you are still speaking.
 - A new "Music" function says what is playing and plays, pauses or skips in the player already open. It cannot search for a song or an artist.
 - After an action that changes something, a short line under the answer says what was done, refused or failed, and it stays in the history.
