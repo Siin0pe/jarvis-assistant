@@ -63,8 +63,9 @@ llama-server.
 - `holdout.jsonl`: invented phrases the claim rules were not written from
   (JAR-517), to measure what `claims.rs` misses and flags wrongly. A phrase
   that serves to write a rule leaves this file and joins `BENCH`, and another
-  takes its place when its family would fall under ten. **Not
-  measured yet.** The measure, against a running llama-server:
+  takes its place when its family would fall under ten. Its rates
+  are in `docs/research/core-and-model.md` (JAR-618). The measure, against a
+  running llama-server:
   1. `HOLDOUT=scripts/s1-bench/holdout.jsonl DUMP=answers.jsonl node
      scripts/s1-bench/tools-bench.mjs <base-url> 3`, without `GUARD`: the
      first answer is judged. Start from no `answers.jsonl`: `DUMP` appends.
