@@ -181,6 +181,7 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0178](ADR-0178-found-server-card-and-resume.md) | `connections.find` searches and gives the model only service, address, publisher and official; a found address works for the turn only and its card comes from the search; `connections.add` waits for the connection and resumes the request | Proposed, replaces point 7 of [0105](ADR-0105-connection-proposed-by-the-model.md), extends [0134](ADR-0134-account-linked-for-a-request.md) |
 | [0179](ADR-0179-long-file-read-in-parts.md) | A file too long for the request is read whole by the core, in parts of 24,000 bytes, each in a request of its own that says what the part is about and copies what helps; a copied sentence stays only when the part holds it; 256 KiB a turn, past which Jarvis says that it read the beginning only; `files.write` never drops more than half of a long file | Proposed, amends the read limit of point 8 of [0063](ADR-0063-files-plugin.md), completes [0126](ADR-0126-attached-files.md) |
 | [0180](ADR-0180-earlier-ids-to-read-again.md) | The ids an online account gave in an earlier request are given again, alone, to look an object up; a change still needs an id read in its own request | Proposed, amends point 3 of [0112](ADR-0112-ids-come-from-a-tool.md) |
+| [0180](ADR-0180-reminders-check-what-the-user-said.md) | `jarvis.reminders` alone receives what the user said (`_meta["jarvis/said"]`) and holds every check of a day, a delay or a time added, which it writes itself and counts once a turn | Proposed, amends [0046](ADR-0046-plugin-servers-client.md) |
 
 ## Template
 
@@ -203,4 +204,3 @@ What it makes easier or harder.
 ## Sources
 Primary sources only.
 ```
-| [0180](ADR-0180-reminders-check-what-the-user-said.md) | `jarvis.reminders` alone receives what the user said (`_meta["jarvis/said"]`) and holds every check of a day, a delay or a time added, which it writes itself and counts once a turn | Proposed, amends [0046](ADR-0046-plugin-servers-client.md) |
