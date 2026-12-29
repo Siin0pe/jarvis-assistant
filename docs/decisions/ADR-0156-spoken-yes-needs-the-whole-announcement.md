@@ -1,6 +1,6 @@
 # ADR-0156: A spoken « oui » answers a card only when the voice says its whole announcement
 
-- Status: Proposed
+- Status: Proposed; a card that teaches a procedure takes its « oui » on screen only ([ADR-0183](ADR-0183-spoken-procedures-in-memory.md))
 - Date: 2026-12-26
 - Ticket: JAR-646
 - Supersedes: point 1 of [ADR-0106](ADR-0106-spoken-yes-to-a-step-heard.md), « without untrusted sources, it is true »

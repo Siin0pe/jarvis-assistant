@@ -5,7 +5,8 @@
 //! click on what the user reads. One that links an account Jarvis knows
 //! (ADR-0134) takes both: the user still signs in in the browser. A card
 //! whose announcement the voice cannot say whole takes only « non » too
-//! (ADR-0156). A leaf of the gate: the open cards and the rules of their answers live here, and
+//! (ADR-0156), and so does one that teaches a procedure (ADR-0183). A leaf
+//! of the gate: the open cards and the rules of their answers live here, and
 //! the gate only delegates to them.
 
 use std::collections::HashMap;
