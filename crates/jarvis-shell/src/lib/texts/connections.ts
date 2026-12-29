@@ -8,6 +8,7 @@ import type { ConnectionFailure } from "../protocol/ConnectionFailure";
 import type { ConnectionReading } from "../protocol/ConnectionReading";
 import type { ServerOrigin } from "../protocol/ServerOrigin";
 import type { FieldProblem } from "../settings/connect/local";
+import type { ProgramId } from "../settings/connect/programs";
 
 export const connectionTexts = {
   connections: {
@@ -72,6 +73,11 @@ export const connectionTexts = {
         get google_docs() { return msg("functions-connections-dialog-summary-google_docs"); },
         get google_slides() { return msg("functions-connections-dialog-summary-google_slides"); },
       } satisfies Record<CatalogueId, string>,
+      /** What each known program does, and what it needs to run. */
+      programs: {
+        get playwright() { return msg("functions-connections-dialog-programs-playwright"); },
+        get git() { return msg("functions-connections-dialog-programs-git"); },
+      } satisfies Record<ProgramId, string>,
       get choose() { return msg("functions-connections-dialog-choose"); },
       get added() { return msg("functions-connections-dialog-added"); },
       get enterAddress() { return msg("functions-connections-dialog-enterAddress"); },

@@ -24,6 +24,7 @@ ADR-0102 made a connection an MCP server online reached by its address. A user a
 
 - `PROTOCOL_VERSION` is 85: `Connection` becomes a tagged union, `connection.add_local`, `connection_not_confirmed` and `command_not_found` are added. Version 86 adds `argument_refused`, so that the HUD tells it apart from a server that does not answer.
 - The HUD form takes the program, one argument per line and the variables apart; it reads no line of shell. A local connection is changed by removing it and adding it again.
+- The local servers the window offers by name are listed in the HUD (`settings/connect/programs.ts`), not in the core's catalogue ([ADR-0104](ADR-0104-connection-catalogue.md)): choosing one fills the form, with no package version pinned, so it is added by `connection.add_local` and its dialog, and the model reads none of them.
 - `docs/architecture/plugins.md`, `docs/architecture/core.md` and `docs/rules/numbers.md` describe local connections.
 
 ## Sources

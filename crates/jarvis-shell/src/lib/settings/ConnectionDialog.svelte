@@ -8,7 +8,8 @@
   // connecter » (`connection.add`, then `connection.connect`). After a failure
   // « Réessayer » only connects; after a refused command it repeats that one.
   // « Annuler » and « Rouvrir la page » sign out first. A program installed on
-  // the computer has its own form (`connection.add_local`, ADR-0181); after its
+  // the computer has its own form (`connection.add_local`, ADR-0181), which a
+  // known program fills (`connect/programs.ts`); after its
   // failure, « Changer le programme » removes it and shows the form again.
   // Each step is a
   // component of `connect/`. Mounted while open: it opens modal,
@@ -33,6 +34,7 @@
   import FoundStep from "./connect/FoundStep.svelte";
   import { emptyDraft, readDraft, type LocalProblem } from "./connect/local";
   import LocalStep from "./connect/LocalStep.svelte";
+  import { addedProgram, programDraft, type KnownProgram } from "./connect/programs";
   import { isOfficial, letterOf, signInName } from "./connect/server";
   import ReadyStep from "./connect/ReadyStep.svelte";
   import RightsStep from "./connect/RightsStep.svelte";
@@ -275,6 +277,14 @@
     view = { kind: "local" };
   }
 
+  /** The form filled with a known program: « Ajouter » sends it as a typed one. */
+  function program(known: KnownProgram): void {
+    const existing = addedProgram(connections, known);
+    if (existing !== null) return added(null, existing.connection.name, existing.connection.id);
+    draft = programDraft(known);
+    local();
+  }
+
   async function addLocal(): Promise<void> {
     if (working) return;
     const read = readDraft(draft);
@@ -459,6 +469,7 @@
         invalid={view.kind === "unread"}
         onedit={edited}
         onpick={pick}
+        onprogram={program}
         onenter={entered}
         servers={view.kind === "servers" ? view.servers : null}
         onserver={(server) => view.kind === "servers" && void lookup.choose(view.typed, server)}

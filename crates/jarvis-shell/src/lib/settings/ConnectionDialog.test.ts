@@ -160,7 +160,7 @@ describe("the window that adds a connection", () => {
 
   it("filters the known services and chooses one with the arrows and Enter", async () => {
     const { dialog } = await open();
-    expect(options(dialog())).toEqual(["Google Agenda", "Gmail"]);
+    expect(options(dialog())).toEqual(["Google Agenda", "Gmail", "Playwright", "Git"]);
     await type(dialog(), "gmail");
     expect(options(dialog())).toEqual(["Gmail"]);
 
@@ -170,7 +170,6 @@ describe("the window that adds a connection", () => {
     const active = field.getAttribute("aria-activedescendant") ?? "";
     expect(active).toMatch(/-gmail$/);
     expect(dialog().querySelector('[aria-selected="true"]')?.id).toBe(active);
-    await press(dialog(), "ArrowUp");
     await press(dialog(), "ArrowUp");
     await press(dialog(), "Enter");
     expect(dialog().textContent).toContain(texts.connections.dialog.knownBy("Google"));
