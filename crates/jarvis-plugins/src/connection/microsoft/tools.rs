@@ -131,8 +131,11 @@ struct Mail {
 struct NewMessage {
     subject: String,
     body: Body,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
     to_recipients: Vec<Recipient>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
     cc_recipients: Vec<Recipient>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
     bcc_recipients: Vec<Recipient>,
 }
 

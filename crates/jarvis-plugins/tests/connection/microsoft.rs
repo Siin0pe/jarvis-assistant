@@ -464,6 +464,8 @@ async fn sends_a_mail_and_never_says_a_possible_one_was_not_sent() {
         posted["message"]["toRecipients"],
         json!([{ "emailAddress": { "address": "alex@example.com" } }])
     );
+    assert!(posted["message"].get("ccRecipients").is_none());
+    assert!(posted["message"].get("bccRecipients").is_none());
 
     fake.state.lock().fault = Fault::FailsSending("403 Forbidden");
     let refused = deliver().await;
