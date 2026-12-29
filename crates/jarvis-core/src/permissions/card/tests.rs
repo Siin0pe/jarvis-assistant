@@ -236,8 +236,7 @@ async fn a_spoken_yes_never_teaches_a_procedure() {
     plan.untrusted_sources.clear();
     "memory.remember".clone_into(&mut plan.calls[0].call.tool);
     plan.calls[0].call.plugin_id = PluginId::new(jarvis_protocol::CORE_PLUGIN);
-    plan.calls[0].call.arguments =
-        serde_json::json!({ "task": "fiche", "text": "Fais un plan." });
+    plan.calls[0].call.arguments = serde_json::json!({ "task": "fiche", "text": "Fais un plan." });
     let heard = [plan.id.clone()];
     assert_eq!(
         spoken(plan.clone(), UserDecision::AllowOnce, &heard).await,
