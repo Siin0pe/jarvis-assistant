@@ -1,7 +1,8 @@
 //! The system's recycle bin (ADR-0130), through `dua-trash`: the Shell's
 //! `ITransferSource::RecycleItem` on Windows, the freedesktop trash on Linux,
 //! `NSFileManager` on macOS. Each is asked to recycle and nothing else, and
-//! fails where there is no bin (a network share, some USB keys). Never
+//! should fail where there is no bin (a network share, some USB keys): what
+//! Windows does with a bin turned off or too small is not documented. Never
 //! `IFileOperation::DeleteItem`, which deletes for good what it cannot
 //! recycle.
 
@@ -25,8 +26,7 @@ pub(crate) enum Recycled {
 ///
 /// # Errors
 ///
-/// [`FilesError::NoBin`] when the system refuses and `target` is still
-/// there: nothing is deleted.
+/// [`FilesError::NoBin`] when `target` is still there.
 pub(crate) fn recycle(target: &Path) -> Result<Recycled, FilesError> {
     outcome(target, trash(target).map(|item| item.trashed_path))
 }

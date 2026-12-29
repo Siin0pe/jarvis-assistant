@@ -154,3 +154,31 @@ async fn a_refusal_deletes_nothing() {
     turn.await.unwrap();
     assert_eq!(ran(&s.tools), Vec::<String>::new());
 }
+
+#[tokio::test]
+async fn turned_off_while_the_card_is_open_a_yes_deletes_nothing() {
+    let mut s = deleting(&["/real/a/full"], on(settings())).await;
+    let request = context("supprime le dossier a", vec![]);
+    let turn_id = request.turn.id.clone();
+    let turn = tokio::spawn({
+        let engine = Arc::clone(&s.engine);
+        async move { run(&engine, request).await }
+    });
+    next_card(&mut s.events).await;
+    let outcome = s
+        .gate
+        .try_handle(Command::PermissionUpdate {
+            settings: settings(),
+        })
+        .await
+        .unwrap();
+    assert_eq!(outcome, CommandOutcome::Accepted);
+    assert_eq!(
+        s.gate.decide_open(&turn_id, UserDecision::AllowOnce, &[]),
+        SpokenAnswer::Decided
+    );
+    turn.await.unwrap();
+    assert_eq!(ran(&s.tools), Vec::<String>::new());
+    let result = text_of(s.model.requests()[1].messages.last().unwrap());
+    assert!(result.contains("Nothing was deleted"), "{result}");
+}

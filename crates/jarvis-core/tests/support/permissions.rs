@@ -42,11 +42,11 @@ impl PathResolver for Paths {
     }
 
     /// A folder called `full` holds something; `unreadable` cannot be read.
-    fn holds_entries(&self, canonical: &str) -> io::Result<bool> {
-        if canonical.ends_with("/unreadable") {
+    fn holds_entries(&self, path: &str) -> io::Result<bool> {
+        if path.ends_with("/unreadable") {
             return Err(io::Error::other("access denied"));
         }
-        Ok(canonical.ends_with("/full"))
+        Ok(path.ends_with("/full"))
     }
 }
 

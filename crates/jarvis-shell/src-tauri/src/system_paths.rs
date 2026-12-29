@@ -2,6 +2,7 @@
 //! paths, and the protected folders of this system by default.
 
 use std::io;
+use std::path::PathBuf;
 
 use jarvis_core::PathResolver;
 
@@ -20,44 +21,58 @@ mod spelling;
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 pub(crate) struct SystemPaths;
 
+/// `path` as a model writes it, spelled as the disk has it, links kept.
+fn spelled(path: &str) -> io::Result<PathBuf> {
+    // A USB key is read from the drives plugged in now, the rest from the
+    // user's usual folders.
+    let spelled = match spelling::usb_key(path, drives::removable) {
+        Some(Ok(on_key)) => on_key,
+        Some(Err(reason)) => return Err(io::Error::new(io::ErrorKind::NotFound, reason)),
+        None => spelling::spelled(path, KnownFolders::of_this_user),
+    };
+    let path = spelling::matched_case(spelled);
+    // A relative path would depend on Jarvis's working folder.
+    if !path.is_absolute() {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "the path is not absolute",
+        ));
+    }
+    Ok(path)
+}
+
 impl PathResolver for SystemPaths {
     fn canonicalize(&self, path: &str) -> io::Result<String> {
-        // A USB key is read from the drives plugged in now, the rest from
-        // the user's usual folders.
-        let spelled = match spelling::usb_key(path, drives::removable) {
-            Some(Ok(on_key)) => on_key,
-            Some(Err(reason)) => return Err(io::Error::new(io::ErrorKind::NotFound, reason)),
-            None => spelling::spelled(path, KnownFolders::of_this_user),
-        };
-        let path = spelling::matched_case(spelled);
-        // A relative path would depend on Jarvis's working folder.
-        if !path.is_absolute() {
-            return Err(io::Error::new(
-                io::ErrorKind::InvalidInput,
-                "the path is not absolute",
-            ));
-        }
-        soft_canonicalize::soft_canonicalize(path)?
+        soft_canonicalize::soft_canonicalize(spelled(path)?)?
             .into_string()
             .map_err(|_not_utf8| {
                 io::Error::new(io::ErrorKind::InvalidData, "the path is not UTF-8")
             })
     }
 
-    fn holds_entries(&self, canonical: &str) -> io::Result<bool> {
-        match std::fs::read_dir(canonical) {
+    fn holds_entries(&self, path: &str) -> io::Result<bool> {
+        // Without the `/` or `/.` at its end, which would follow a link.
+        let path: PathBuf = spelled(path)?.components().collect();
+        let filled = match std::fs::read_dir(&path) {
             // One entry that cannot be read is still an entry.
-            Ok(mut entries) => Ok(entries.next().is_some()),
+            Ok(mut entries) => entries.next().is_some(),
             Err(err)
                 if matches!(
                     err.kind(),
                     io::ErrorKind::NotADirectory | io::ErrorKind::NotFound
                 ) =>
             {
-                Ok(false)
+                false
             }
-            Err(err) => Err(err),
+            Err(err) => return Err(err),
+        };
+        // A junction of Windows is one too.
+        if filled && std::fs::symlink_metadata(&path)?.is_symlink() {
+            return Err(io::Error::other(
+                "it is a link to another folder, which is not empty",
+            ));
         }
+        Ok(filled)
     }
 }
 
@@ -185,6 +200,24 @@ mod tests {
                 "{name}"
             );
         }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_link_to_a_filled_folder_is_not_deleted_as_that_folder() {
+        let temp = tempfile::tempdir().unwrap();
+        let dir = canonical(temp.path());
+        std::fs::create_dir_all(dir.join("archive").join("sub")).unwrap();
+        std::fs::create_dir(dir.join("empty")).unwrap();
+        std::os::unix::fs::symlink(dir.join("archive"), dir.join("photos")).unwrap();
+        std::os::unix::fs::symlink(dir.join("empty"), dir.join("nothing")).unwrap();
+        let holds = |name: &str| SystemPaths.holds_entries(dir.join(name).to_str().unwrap());
+        for name in ["photos", "photos/", "photos/."] {
+            assert!(holds(name).is_err(), "{name}");
+        }
+        // A folder below a link is the one named.
+        assert!(!holds("photos/sub").unwrap());
+        assert!(!holds("nothing").unwrap());
     }
 
     #[cfg(unix)]

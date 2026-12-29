@@ -148,7 +148,7 @@ fn judge_paths<'a>(
         }
         canonical_paths.push((pointer, canonical));
     }
-    let filled = takes_content(call, policy, &canonical_paths, resolver)?;
+    let filled = takes_content(call, policy, resolver)?;
     Ok(Judged {
         canonical: canonical_paths,
         in_protected,
@@ -263,25 +263,28 @@ pub(super) fn assess(
 }
 
 /// Whether `call` deletes, by the reason of its `policy`, a folder that is
-/// not empty among its canonical `paths`. Blocking: it reads the folder.
+/// not empty. Blocking: it reads the folder.
 ///
 /// # Errors
 ///
-/// Why, for the model, when a folder cannot be read: what goes with it is
-/// not known.
+/// Why, for the model, when a folder cannot be read or is reached by a link.
 fn takes_content(
     call: &ToolCall,
     policy: &ToolRules,
-    paths: &[(&String, String)],
     resolver: &dyn PathResolver,
 ) -> Result<bool, String> {
     if !confirm_reason(call, policy).is_some_and(PermissionReason::deletes) {
         return Ok(false);
     }
-    for (_, path) in paths {
+    // `judge_paths` refused a path that is missing or is no text.
+    let sent = policy
+        .paths
+        .iter()
+        .filter_map(|pointer| call.arguments.pointer(pointer)?.as_str());
+    for path in sent {
         if resolver
             .holds_entries(path)
-            .map_err(|err| format!("cannot read what {path} holds: {err}"))?
+            .map_err(|err| format!("cannot read what {path:?} holds: {err}"))?
         {
             return Ok(true);
         }

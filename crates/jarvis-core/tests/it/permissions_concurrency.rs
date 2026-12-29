@@ -91,8 +91,8 @@ impl PathResolver for SlowPaths {
         Paths.canonicalize(path)
     }
 
-    fn holds_entries(&self, canonical: &str) -> io::Result<bool> {
-        Paths.holds_entries(canonical)
+    fn holds_entries(&self, path: &str) -> io::Result<bool> {
+        Paths.holds_entries(path)
     }
 }
 

@@ -18,6 +18,7 @@ use super::manifest::{
 use super::manifest_error::{DuplicateKind, ManifestError};
 use super::rules::ToolRules;
 use super::settings::SettingKind;
+use crate::PermissionReason;
 use crate::connection::is_invisible;
 use crate::event::EVENT_TYPES;
 use crate::ids::PluginId;
@@ -338,11 +339,21 @@ fn validate_engine(engine: &EngineSurface) -> Result<(), ManifestError> {
         {
             return Err(ManifestError::BadPointer(pointer.clone()));
         }
-        // The gate writes this argument: a key of the arguments themselves.
+        // The gate writes this argument, for a deletion it judges on a path: a
+        // key of the arguments themselves, which holds nothing else declared.
         if let Some(pointer) = &tool.content_by
-            && !pointer
+            && !(pointer
                 .strip_prefix('/')
                 .is_some_and(|key| !key.is_empty() && !key.contains(['/', '~']))
+                && tool.confirm.is_some_and(PermissionReason::deletes)
+                && !tool.paths.is_empty()
+                && !tool
+                    .paths
+                    .iter()
+                    .chain(&tool.ids)
+                    .chain(&tool.confirm_when)
+                    .chain(&tool.always_allow_by)
+                    .any(|other| other == pointer))
         {
             return Err(ManifestError::BadPointer(pointer.clone()));
         }

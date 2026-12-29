@@ -106,3 +106,56 @@ async fn a_file_written_through_the_server_is_read_back_and_journaled() {
         "{stored}"
     );
 }
+
+/// Only a call the gate marked takes a folder with its content.
+#[cfg(target_os = "linux")]
+#[tokio::test]
+async fn a_filled_folder_goes_to_the_bin_only_with_its_content_approved() {
+    let (sender, _notices) = mpsc::channel(8);
+    // The journal and the recycle bin are the test's own.
+    let data = tempfile::tempdir().expect("a data folder");
+    let own = data.path().to_string_lossy().into_owned();
+    let server = McpServerSpec {
+        name: "files".to_owned(),
+        command: env!("CARGO_BIN_EXE_jarvis-files").to_owned(),
+        args: Vec::new(),
+        env: vec![
+            ("JARVIS_DATA_DIR".to_owned(), own.clone()),
+            ("XDG_DATA_HOME".to_owned(), own),
+        ],
+    };
+    let plugin = PluginId::new("jarvis.files");
+    let session = timeout(WAIT, StdioLauncher.start(&plugin, &server, sender))
+        .await
+        .expect("the start took too long")
+        .expect("the files server starts");
+    let dir = tempfile::tempdir().expect("a folder");
+    let photos = dir.path().join("photos");
+    std::fs::create_dir(&photos).expect("created");
+    std::fs::write(photos.join("a.txt"), "kept").expect("written");
+    let turn = TurnId::new("t-1");
+    for (arguments, gone) in [
+        (json!({ "path": photos }), false),
+        (json!({ "path": photos, "withContent": false }), false),
+        (json!({ "path": photos, "withContent": true }), true),
+    ] {
+        let call = ToolCall {
+            id: ToolCallId::new("call-delete"),
+            plugin_id: plugin.clone(),
+            tool: "files.delete".to_owned(),
+            arguments,
+            decision: None,
+            summary: None,
+            label: None,
+        };
+        let result = timeout(
+            WAIT,
+            session.call(&turn, Lang::Fr, &call, CancellationToken::new()),
+        )
+        .await
+        .expect("the call took too long");
+        assert_eq!(!photos.exists(), gone, "{result:?}");
+    }
+    let binned = data.path().join("Trash/files/photos/a.txt");
+    assert_eq!(std::fs::read_to_string(binned).expect("in the bin"), "kept");
+}

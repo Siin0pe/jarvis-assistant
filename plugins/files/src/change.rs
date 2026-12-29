@@ -155,7 +155,7 @@ pub fn move_to(from: &str, to: &str) -> Result<String, FilesError> {
 /// Deletes one file or one empty folder for good. A folder that holds
 /// something goes to the recycle bin with its content, and only
 /// `with_content`: the gate says so when the user approved it (ADR-0130),
-/// and a folder filled since is left as it is. Never a tree lost for good.
+/// and a folder filled since is left as it is.
 ///
 /// # Errors
 ///
@@ -163,17 +163,7 @@ pub fn move_to(from: &str, to: &str) -> Result<String, FilesError> {
 /// `false`, the recycle bin does not take the folder, or the
 /// system fails.
 pub fn delete(path: &str, with_content: bool) -> Result<String, FilesError> {
-    Ok(match remove(absolute(path)?, with_content)? {
-        Removed::ForGood => format!("Deleted {path}."),
-        Removed::Recycled(Recycled::InBin(_)) => format!(
-            "Moved {path} and everything in it to the recycle bin, where the user can restore it."
-        ),
-        Removed::Recycled(Recycled::Unseen) => format!(
-            "{path} and everything in it are no longer there, but they were not seen in the \
-             recycle bin: they may be deleted for good. Tell the user so, and to look in the \
-             recycle bin. Never say that they can be restored."
-        ),
-    })
+    Ok(remove(absolute(path)?, with_content)?.told(path))
 }
 
 /// What [`delete`] did of its target.
@@ -185,9 +175,30 @@ enum Removed {
     Recycled(Recycled),
 }
 
+impl Removed {
+    /// What the model reads of it, for `path`.
+    fn told(&self, path: &str) -> String {
+        match self {
+            Self::ForGood => format!("Deleted {path}."),
+            Self::Recycled(Recycled::InBin(_)) => format!(
+                "Moved {path} and everything in it to the recycle bin, where the user can \
+                 restore it."
+            ),
+            Self::Recycled(Recycled::Unseen) => format!(
+                "{path} and everything in it are no longer there, but they were not seen in the \
+                 recycle bin: they may be deleted for good. Tell the user so, and to look in the \
+                 recycle bin. Never say that they can be restored."
+            ),
+        }
+    }
+}
+
 /// [`delete`], on a checked path.
 fn remove(target: &Path, with_content: bool) -> Result<Removed, FilesError> {
     if !found(target)?.is_dir() {
+        if with_content {
+            return Err(FilesError::NoLongerAFolder(target.to_owned()));
+        }
         fs::remove_file(target).map_err(FilesError::io(target))?;
         return Ok(Removed::ForGood);
     }

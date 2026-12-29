@@ -112,11 +112,7 @@ said-holds-several = { $said }, which holds the protected folders { $folders }
 summary-holds-one = { $summary } (holds the protected folder { $folder })
 summary-holds-several = { $summary } (holds the protected folders { $folders })
 with-content = { $step } and everything in it
-delete-folders =
-    { $count ->
-        [1] Delete a folder and everything in it
-       *[other] Delete { $count } folders and everything in them
-    }
+delete-folder = Delete a folder and everything in it
 folder-deletion-switch = Delete folders that are not empty
 receipt-sent = { $done } to { $to }
 receipt-done = Done: { $step }

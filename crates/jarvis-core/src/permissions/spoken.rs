@@ -23,7 +23,9 @@ pub(super) const ANNOUNCEMENT_CHARS: usize = FLOW_CHARS;
 /// `calls`, in the same order), in the turn's language: every step is said
 /// in it. Past `ANNOUNCEMENT_CHARS`, the names of the steps alone: each
 /// tool's label, a step as it is said for a tool that declares none, or that
-/// acts online or sends a mail: who gets a mail is said, or a « oui » would send it unheard.
+/// acts online, sends a mail or deletes a folder with its content: who gets
+/// the mail and which folder goes are said, or a « oui » would accept them
+/// unheard (ADR-0130).
 pub(super) fn announcement(
     facts: &PlanFacts<'_>,
     calls: &[PlannedCall],
@@ -54,14 +56,6 @@ pub(super) fn announcement(
     if whole.chars().count() <= ANNOUNCEMENT_CHARS {
         return whole;
     }
-    // Folders that go with their content are counted: a « oui » must not
-    // take more than what was heard (ADR-0130).
-    let with_content = content::label();
-    let folders = calls
-        .iter()
-        .filter(|planned| planned.call.label.as_ref() == Some(&with_content))
-        .count();
-    let folders = content::name(lang, folders);
     let mut names: Vec<&str> = Vec::new();
     for (planned, said) in calls.iter().zip(said) {
         let name = planned
@@ -71,15 +65,11 @@ pub(super) fn announcement(
             .filter(|_| {
                 let owner = planned.call.plugin_id.as_str();
                 let sends = planned.reason == Some(PermissionReason::SendMail);
-                !sends && !owner.starts_with(CONNECTION_OWNER_PREFIX)
+                !(sends
+                    || content::is_named(&planned.call)
+                    || owner.starts_with(CONNECTION_OWNER_PREFIX))
             })
-            .map_or(said.as_str(), |label| {
-                if *label == with_content {
-                    folders.as_str()
-                } else {
-                    label.get(lang)
-                }
-            });
+            .map_or(said.as_str(), |label| label.get(lang));
         if !names.contains(&name) {
             names.push(name);
         }
@@ -251,27 +241,20 @@ mod tests {
     }
 
     #[test]
-    fn past_its_bound_the_announcement_still_says_that_folders_go_with_their_content() {
+    fn past_its_bound_each_folder_deleted_with_its_content_is_still_named() {
         let filled = |name: &str| {
-            let mut call = asked(delete(&format!(
-                "Supprimer {name} et tout ce qu'il contient"
-            )));
+            let said = format!("Supprimer {name} et tout ce qu'il contient");
+            let mut call = asked(delete(&said));
             call.call.label = Some(content::label());
             call
         };
         let long = "a".repeat(ANNOUNCEMENT_CHARS);
         assert_eq!(
-            spoken(Lang::Fr, &[filled(&long)]),
-            "Supprimer un dossier et tout ce qu'il contient, je le fais ?"
-        );
-        let three = [filled(&long), filled("Vacances"), filled("Photos")];
-        assert_eq!(
-            spoken(Lang::Fr, &three),
-            "Supprimer 3 dossiers et tout ce qu'ils contiennent, je le fais ?"
-        );
-        assert_eq!(
-            spoken(Lang::En, &three),
-            "Delete 3 folders and everything in them, shall I?"
+            spoken(Lang::Fr, &[filled(&long), filled("Photos")]),
+            format!(
+                "Supprimer {long} et tout ce qu'il contient et supprimer Photos et tout ce \
+                 qu'il contient, je le fais ?"
+            )
         );
     }
 

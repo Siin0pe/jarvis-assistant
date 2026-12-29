@@ -2,7 +2,7 @@
 //! gate tells the tool that the user approved it, and the words the card,
 //! Jarvis's sentence and the receipt add for it.
 
-use jarvis_protocol::{Lang, ToolCall, ToolLabel, ToolRules};
+use jarvis_protocol::{ToolCall, ToolLabel, ToolRules};
 use serde_json::Value;
 
 use crate::messages;
@@ -34,10 +34,11 @@ fn key(rules: &ToolRules) -> Option<&str> {
 /// The step's name, in place of the tool's label: that one does not say that
 /// the content goes too.
 pub(super) fn label() -> ToolLabel {
-    messages::label(|lang| name(lang, 1))
+    messages::label(messages::delete_folder)
 }
 
-/// `folders` such steps, by one name.
-pub(super) fn name(lang: Lang, folders: usize) -> String {
-    messages::delete_folders(lang, i64::try_from(folders).unwrap_or(i64::MAX))
+/// Whether the gate named `call` so: the user is asked for a folder and its
+/// content, whatever other reason the card gives (a protected folder).
+pub(super) fn is_named(call: &ToolCall) -> bool {
+    call.label.as_ref() == Some(&label())
 }

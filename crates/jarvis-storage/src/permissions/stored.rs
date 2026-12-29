@@ -62,7 +62,8 @@ struct FileRule {
 
 /// Parses `text`, the content of `permissions.toml` at `path`. A file
 /// without `forbiddenFolders` reads it as empty, one without
-/// `folderDeletion` as off (ADR-0130), and [`DROPPED_KEY`] is ignored. Any other missing key, or an unknown one, is still an error.
+/// `folderDeletion` as off (ADR-0130), and [`DROPPED_KEY`] is ignored. Any
+/// other missing key, or an unknown one, is still an error.
 ///
 /// # Errors
 ///

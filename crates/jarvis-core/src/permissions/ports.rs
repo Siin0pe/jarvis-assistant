@@ -23,15 +23,17 @@ pub trait PathResolver: Send + Sync + Debug {
     /// drive that does not exist: the call is then refused.
     fn canonicalize(&self, path: &str) -> io::Result<String>;
 
-    /// Whether `canonical`, as [`canonicalize`](Self::canonicalize) gave it,
-    /// is a folder that holds something. `false` for an empty folder, a file,
-    /// or a path that does not exist.
+    /// Whether `path`, written as for [`canonicalize`](Self::canonicalize), is
+    /// a folder that holds something. `false` for an empty folder, a file, or
+    /// a path that does not exist.
     ///
     /// # Errors
     ///
-    /// When the folder cannot be read: the call is then refused, as the user
-    /// could not be told what goes with it (ADR-0130).
-    fn holds_entries(&self, canonical: &str) -> io::Result<bool>;
+    /// When the folder cannot be read, or `path` is itself a link to a folder
+    /// that holds something: the call is then refused, as the user could not
+    /// be told what goes, or would lose another folder than the one they see
+    /// (ADR-0130).
+    fn holds_entries(&self, path: &str) -> io::Result<bool>;
 }
 
 /// Reads the name of the object a tool call acts on from its server before the

@@ -234,7 +234,7 @@ fn what_became_of_a_folder_is_read_on_the_disk_not_in_the_bins_answer() {
         let Err(error @ FilesError::NoBin { .. }) = refused else {
             panic!("{refused:?}");
         };
-        assert!(error.to_string().contains("was not deleted"), "{error}");
+        assert!(error.to_string().contains("is still there"), "{error}");
     }
 
     // Moved, then an error or a path that holds nothing: neither « not
@@ -246,4 +246,26 @@ fn what_became_of_a_folder_is_read_on_the_disk_not_in_the_bins_answer() {
     }
     let seen = bin::outcome(&folder, Ok(binned.clone())).expect("moved");
     assert_eq!(seen, Recycled::InBin(binned));
+}
+
+#[test]
+fn only_a_folder_seen_in_the_bin_is_said_to_be_restored() {
+    let restored = "the user can restore it";
+    let binned = Removed::Recycled(Recycled::InBin(Path::new("/bin/a").to_owned()));
+    assert!(binned.told("/a").contains(restored));
+    assert!(!Removed::ForGood.told("/a").contains(restored));
+    let unseen = Removed::Recycled(Recycled::Unseen).told("/a");
+    assert!(!unseen.contains(restored), "{unseen}");
+    assert!(unseen.contains("may be deleted for good"), "{unseen}");
+}
+
+#[test]
+fn a_file_put_where_the_approved_folder_was_is_kept() {
+    let dir = folder_with(&[("photos", "a file now")]);
+    let refused = delete(&at(&dir, "photos"), true);
+    assert!(
+        matches!(refused, Err(FilesError::NoLongerAFolder(_))),
+        "{refused:?}"
+    );
+    assert!(dir.path().join("photos").exists());
 }

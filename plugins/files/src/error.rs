@@ -95,16 +95,20 @@ pub enum FilesError {
         /// The system's reason.
         source: io::Error,
     },
-    /// The folder holds something, and its deletion was approved for an
-    /// empty one: nothing is deleted.
+    /// The folder holds something, and the gate saw an empty one: nothing is
+    /// deleted.
     #[error(
-        "{0:?} was not deleted: it holds files, and the user approved deleting an empty folder. \
-         Call files.delete on it again, alone, so that they are asked"
+        "{0:?} was not deleted: it holds files, and it was empty when its deletion was \
+         checked. Call files.delete on it again, alone, so that the user is asked"
     )]
     NotEmpty(PathBuf),
-    /// The recycle bin does not take the folder: nothing is deleted.
+    /// The user approved a folder with its content, and something else is
+    /// there now: nothing is deleted.
+    #[error("{0:?} was not deleted: it is no longer the folder the user approved")]
+    NoLongerAFolder(PathBuf),
+    /// The recycle bin does not take the folder, which is still there.
     #[error(
-        "{path:?} was not deleted: it holds files and the recycle bin does not take it ({source})"
+        "{path:?} is still there: it holds files and the recycle bin did not take it ({source})"
     )]
     NoBin {
         /// The folder, still there.

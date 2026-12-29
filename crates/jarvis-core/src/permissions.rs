@@ -439,11 +439,19 @@ impl PermissionGate {
                 self.record().await;
             }
         }
+        // The user may have turned the switch off while the card was open.
+        let turned_off = !self.inner.state.load().settings.folder_deletion;
         calls
             .into_iter()
             .map(|call| {
                 let verdict = if refused(&call.call) {
                     Verdict::UserRefused
+                } else if turned_off && content::is_named(&call.call) {
+                    Verdict::Refuse {
+                        reason: "the user turned off the deletion of a folder with its content \
+                                 before answering. Nothing was deleted"
+                            .to_owned(),
+                    }
                 } else {
                     Verdict::Allow
                 };

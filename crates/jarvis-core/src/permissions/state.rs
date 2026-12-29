@@ -251,7 +251,7 @@ mod tests {
                 Ok(path.to_owned())
             }
 
-            fn holds_entries(&self, _canonical: &str) -> std::io::Result<bool> {
+            fn holds_entries(&self, _path: &str) -> std::io::Result<bool> {
                 Ok(false)
             }
         }

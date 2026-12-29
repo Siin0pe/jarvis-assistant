@@ -48,7 +48,6 @@ pub(in crate::permissions) fn core_policy(tool: &str) -> Option<ToolRules> {
             summary: Some(template(messages::remember_step, "{/text}")),
             ids: Vec::new(),
             always_allow_by: Some("/text".to_owned()),
-            content_by: None,
             ..reads(name)
         },
         // The receipt names the plugin by its manifest's name, as the loop
@@ -94,7 +93,6 @@ pub(in crate::permissions) fn core_policy(tool: &str) -> Option<ToolRules> {
             // `settings_tool::changed` its receipt.
             ids: Vec::new(),
             always_allow_by: Some("/key".to_owned()),
-            content_by: None,
             ..reads(name)
         },
         // `listen.pause` and `turn.stop` only take a capability away, as
