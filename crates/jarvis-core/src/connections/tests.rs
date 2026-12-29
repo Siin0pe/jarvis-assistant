@@ -557,6 +557,7 @@ fn connection_tool(name: &str) -> ToolPolicy {
         content_by: None,
         untrusted_output: true,
         live_data: false,
+        mail: None,
         slow: None,
         receipt: None,
         suggestion: None,

@@ -3,7 +3,8 @@
 //! card each time; the account is its settings, the password a secret.
 
 use jarvis_protocol::{
-    PermissionReason, PluginManifest, PluginPermission, SettingKind, SettingValue, ToolAccess,
+    MailUse, PermissionReason, PluginManifest, PluginPermission, SettingKind, SettingValue,
+    ToolAccess,
 };
 
 const MANIFEST: &str = include_str!("../../jarvis-plugin.toml");
@@ -39,6 +40,16 @@ fn the_readers_read_the_mails_are_untrusted_and_a_send_asks_each_time() {
                 false,
                 Some(PermissionReason::SendMail)
             ),
+        ]
+    );
+    // The core's guards on mails go by what each tool declares.
+    let mails: Vec<_> = engine.tools.iter().map(|tool| tool.mail).collect();
+    assert_eq!(
+        mails,
+        [
+            Some(MailUse::Reads),
+            Some(MailUse::Reads),
+            Some(MailUse::Sends)
         ]
     );
     let settings: Vec<(&str, SettingKind, bool)> = manifest

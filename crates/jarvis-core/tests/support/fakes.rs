@@ -14,10 +14,10 @@ use jarvis_protocol::ToolOutcome;
 pub(crate) use jarvis_protocol::mock::{MockAnswer as Answer, MockChatModel};
 use jarvis_protocol::{
     Awaits, ChatEvent, ChatFinish, ChatMessage, Decision, Engine, EngineError, EngineEvent,
-    FinishReason, Lang, Localized, ModelProfile, ModelProfileId, PluginEngineSpec, PluginId,
-    PluginNoticeMessage, ProfileOrigin, RequestedToolCall, SaidResult, SaidTurn, SessionId,
-    TokenUsage, ToolCall, ToolCallId, ToolContent, ToolResult, ToolSpec, Turn, TurnContext, TurnId,
-    TurnStatus, UserInput,
+    FinishReason, Lang, Localized, MailUse, ModelProfile, ModelProfileId, PluginEngineSpec,
+    PluginId, PluginNoticeMessage, ProfileOrigin, RequestedToolCall, SaidResult, SaidTurn,
+    SessionId, TokenUsage, ToolCall, ToolCallId, ToolContent, ToolResult, ToolSpec, Turn,
+    TurnContext, TurnId, TurnStatus, UserInput,
 };
 use parking_lot::Mutex;
 use serde_json::json;
@@ -325,6 +325,8 @@ pub(crate) struct FakeGate {
     pub(crate) live: Vec<String>,
     /// The tools that change nothing.
     pub(crate) reads: Vec<String>,
+    /// What each of these tools does for mails.
+    pub(crate) mail: Vec<(&'static str, MailUse)>,
     /// The tools whose result is text from outside.
     pub(crate) untrusted: Vec<String>,
     /// The tools of outside text each plan was told were read before it.
@@ -414,6 +416,13 @@ impl PlanGate for FakeGate {
 
     fn live_data(&self, _plugin: &PluginId, tool: &str) -> bool {
         self.live.iter().any(|live| live == tool)
+    }
+
+    fn mail(&self, _plugin: &PluginId, tool: &str) -> Option<MailUse> {
+        self.mail
+            .iter()
+            .find(|(known, _)| *known == tool)
+            .map(|&(_, mail)| mail)
     }
 
     fn opens(&self, _plugin: &PluginId, tool: &str, extension: &str) -> Option<String> {

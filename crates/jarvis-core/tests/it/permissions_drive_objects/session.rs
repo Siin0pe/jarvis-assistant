@@ -177,6 +177,7 @@ pub(crate) fn policy(tool: &str) -> ToolPolicy {
         content_by: None,
         untrusted_output: true,
         live_data: false,
+        mail: None,
         opens: Vec::new(),
         slow: None,
         receipt: None,

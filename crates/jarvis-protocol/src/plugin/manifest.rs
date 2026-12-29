@@ -16,7 +16,7 @@ use serde::de::{MapAccess, Visitor};
 use serde::{Deserialize, Deserializer, Serialize};
 use ts_rs::TS;
 
-use super::access::ToolAccess;
+use super::access::{MailUse, ToolAccess};
 use super::interface::{FrontSurface, InterfaceSurface};
 use super::settings::SettingDecl;
 use crate::ids::PluginId;
@@ -271,6 +271,13 @@ pub struct ToolPolicy {
     /// request for one of these is never answered from memory.
     #[serde(default)]
     pub live_data: bool,
+    /// What the tool does for the user's mails: `reads`, `drafts` or `sends`.
+    /// Without it, the tool is taken to touch no mail. A tool that sends
+    /// names its recipients in `to` and `cc`, so an address nothing gave is
+    /// refused before the card.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub mail: Option<MailUse>,
     /// The extensions of the files the tool opens, lowercase and without
     /// their dot, for example `["docx"]`: the core reads such a file with it
     /// as soon as the user attaches it to a request, before the model answers

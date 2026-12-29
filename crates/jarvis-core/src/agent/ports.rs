@@ -8,9 +8,9 @@ use std::collections::HashMap;
 
 use async_trait::async_trait;
 use jarvis_protocol::{
-    ConnectionCard, EngineError, Lang, McpSession, PluginEngineSpec, PluginId, PluginNoticeMessage,
-    ProcessExit, SaidResult, SaidTurn, ToolCall, ToolCallId, ToolOutcome, ToolPolicy, ToolResult,
-    ToolSpec, TurnId,
+    ConnectionCard, EngineError, Lang, MailUse, McpSession, PluginEngineSpec, PluginId,
+    PluginNoticeMessage, ProcessExit, SaidResult, SaidTurn, ToolCall, ToolCallId, ToolOutcome,
+    ToolPolicy, ToolResult, ToolSpec, TurnId,
 };
 use serde_json::Value;
 use tokio::sync::{mpsc, watch};
@@ -221,6 +221,12 @@ pub trait PlanGate: Send + Sync {
     /// `liveData`). By default, no.
     fn live_data(&self, _plugin: &PluginId, _tool: &str) -> bool {
         false
+    }
+
+    /// What `tool` of `plugin` does for the user's mails (its manifest's
+    /// `mail`), kept after the plugin is turned off. By default, nothing.
+    fn mail(&self, _plugin: &PluginId, _tool: &str) -> Option<MailUse> {
+        None
     }
 
     /// The argument that takes the path of a file whose name ends with

@@ -132,6 +132,7 @@ pub(crate) fn policies() -> Vec<ToolPolicy> {
             content_by: None,
             untrusted_output: false,
             live_data: false,
+            mail: None,
             opens: Vec::new(),
             slow: None,
             receipt: None,
@@ -151,6 +152,7 @@ pub(crate) fn policies() -> Vec<ToolPolicy> {
             // A file holds text the user may not have written.
             untrusted_output: true,
             live_data: false,
+            mail: None,
             opens: Vec::new(),
             slow: None,
             receipt: None,

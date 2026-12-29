@@ -2,8 +2,8 @@
 //! it asks for, give it the results, until it answers.
 
 use jarvis_protocol::{
-    ChatMessage, ChatRequest, EngineEvent, FinishReason, Lang, RequestedToolCall, Thinking,
-    TokenUsage, ToolCall, ToolContent, TurnContext, TurnStatus,
+    ChatMessage, ChatRequest, EngineEvent, FinishReason, Lang, MailUse, RequestedToolCall,
+    Thinking, TokenUsage, ToolCall, ToolContent, TurnContext, TurnStatus,
 };
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
@@ -329,14 +329,18 @@ fn set_aside(
     let (calls, mut answers) = opening.on_image.split(&*parts.gate, calls, messages);
     let counted = repeat::tries(&calls);
     let found = parts.connections_tool.found(&context.turn.id);
+    let sends =
+        |call: &ToolCall| parts.gate.mail(&call.plugin_id, &call.tool) == Some(MailUse::Sends);
     let (calls, not_given) = given::split(
         calls,
+        &sends,
         messages,
         &found,
         !opening.seen.untrusted_sources.is_empty(),
     );
     let linkable = parts.connections_tool.linkable();
-    let (calls, linked) = account_tool::split_linked(calls, &linkable, reader.serves_mail());
+    let (calls, linked) =
+        account_tool::split_linked(calls, &linkable, reader.serves_mail(&*parts.gate));
     let already_linked = !linked.is_empty();
     let (calls, refused) = declined::split(calls, context, messages);
     answers.extend(not_given.into_iter().chain(linked).chain(refused));
@@ -419,7 +423,8 @@ async fn correct_mail(
         return Ok(());
     };
     // A mailbox is linked, or the mail plugin reads one.
-    let linked = reader.serves_mail() || parts.connections_tool.known().iter().any(|c| c.connected);
+    let linked = reader.serves_mail(&*parts.gate)
+        || parts.connections_tool.known().iter().any(|c| c.connected);
     match mail.correction(claim, lang, linked) {
         Some(correction) => emit(events, cancel, EngineEvent::TextDelta(correction)).await,
         None => Ok(()),

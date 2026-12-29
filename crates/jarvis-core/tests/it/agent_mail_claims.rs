@@ -4,7 +4,23 @@
 use crate::support::fakes;
 
 use fakes::{FakeGate, FakeTools, agent, calls, context, returns, run, says};
-use jarvis_protocol::EngineEvent;
+use std::sync::Arc;
+
+use jarvis_protocol::{EngineEvent, MailUse};
+
+/// A gate that knows what each tool of these turns declares for mails.
+fn gate() -> Arc<FakeGate> {
+    Arc::new(FakeGate {
+        mail: vec![
+            ("create_draft", MailUse::Drafts),
+            ("send_message", MailUse::Sends),
+            ("mail.thread", MailUse::Reads),
+            ("mail.send", MailUse::Sends),
+            ("post.deliver", MailUse::Sends),
+        ],
+        ..FakeGate::default()
+    })
+}
 
 const HINT: &str = " Lie d'abord ta boîte mail dans « Fonctions ».";
 
@@ -25,7 +41,7 @@ async fn said_after(tool: Option<(&str, &str)>, answer: &str) -> String {
         ("mcp:gmail", "search_threads", returns("1 thread")),
     ]);
     let events = run(
-        &agent(&model, &tools, &FakeGate::allowing()),
+        &agent(&model, &tools, &gate()),
         context("Peux-tu envoyer un mail ?", vec![]),
     )
     .await;
@@ -104,7 +120,7 @@ async fn the_mail_plugins_send_and_reading_back_a_report_as_a_connections_do() {
             ("jarvis.mail", "mail.send", returns("Mail sent.")),
         ]);
         let events = run(
-            &agent(&model, &tools, &FakeGate::allowing()),
+            &agent(&model, &tools, &gate()),
             context("Qu'en est-il du mail à Paul ?", vec![]),
         )
         .await;
@@ -117,4 +133,24 @@ async fn the_mail_plugins_send_and_reading_back_a_report_as_a_connections_do() {
             .collect();
         assert_eq!(said, expected, "{tool:?}");
     }
+}
+
+#[tokio::test]
+async fn any_plugin_that_declares_a_sending_backs_the_report() {
+    let answer = "Le mail a été envoyé.";
+    let model = fakes::model(vec![calls(&[("post.deliver", "{}")]), says(&[answer])]);
+    let tools = FakeTools::new(&[("acme.post", "post.deliver", returns("Delivered."))]);
+    let events = run(
+        &agent(&model, &tools, &gate()),
+        context("Envoie le mail à Paul.", vec![]),
+    )
+    .await;
+    let said: String = events
+        .iter()
+        .filter_map(|event| match event {
+            EngineEvent::TextDelta(text) => Some(text.as_str()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(said, answer);
 }

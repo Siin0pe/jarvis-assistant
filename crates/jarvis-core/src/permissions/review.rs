@@ -7,7 +7,7 @@ use std::convert::Infallible;
 
 use async_trait::async_trait;
 use jarvis_protocol::{
-    CallObject, Decision, Event, HudView, Lang, PlanId, PlannedCall, PluginId, ToolCall,
+    CallObject, Decision, Event, HudView, Lang, MailUse, PlanId, PlannedCall, PluginId, ToolCall,
     ToolCallId, ToolOutcome, ToolPlan, ToolPolicy, ToolRules, TurnId,
 };
 use tokio::sync::watch;
@@ -291,6 +291,10 @@ impl PlanGate for PermissionGate {
 
     fn live_data(&self, plugin: &PluginId, tool: &str) -> bool {
         self.inner.state.load().live_data(plugin, tool)
+    }
+
+    fn mail(&self, plugin: &PluginId, tool: &str) -> Option<MailUse> {
+        self.inner.state.load().mail(plugin, tool)
     }
 
     fn opens(&self, plugin: &PluginId, tool: &str, extension: &str) -> Option<String> {

@@ -3,10 +3,9 @@
 //! turn ends (JAR-489). The answer is not asked again: its tools ran, and a
 //! second try could run them twice.
 
-use jarvis_protocol::{CONNECTION_OWNER_PREFIX, CORE_PLUGIN, Lang, ToolCall};
+use jarvis_protocol::{CONNECTION_OWNER_PREFIX, CORE_PLUGIN, Lang, MailUse, ToolCall};
 
 use super::super::claims::MailClaim;
-use crate::mail_plugin;
 use crate::messages;
 
 /// The most a turn's successful calls did for a mail, least first.
@@ -15,44 +14,32 @@ pub(super) enum MailWork {
     /// No tool ran, or only the core's, which touch no mail.
     #[default]
     Nothing,
-    /// A plugin's tool: it may have filled a mail template; only the mail
-    /// plugin's sends.
+    /// A plugin's tool that declares no mail: it may have filled a mail
+    /// template.
     Plugin,
-    /// A connection's tool, or the mail plugin's reading: it may have read a
-    /// mail already sent.
+    /// A connection's tool, or one that reads mails: it may have read a mail
+    /// already sent.
     Connection,
-    /// A connection wrote a draft.
+    /// A tool wrote a draft.
     Draft,
-    /// A connection or the mail plugin sent a mail.
+    /// A tool sent a mail.
     Sent,
 }
 
 impl MailWork {
-    /// What `call`, once it succeeded, did for a mail. A connection's tools
-    /// are known by their names only (`create_draft`, `send_message`).
-    pub(super) fn of(call: &ToolCall) -> Self {
+    /// What `call`, once it succeeded, did for a mail, its tool declaring
+    /// `declared`.
+    pub(super) fn of(call: &ToolCall, declared: Option<MailUse>) -> Self {
         let owner = call.plugin_id.as_str();
         if owner == CORE_PLUGIN {
             return Self::Nothing;
         }
-        if mail_plugin::is_plugin(&call.plugin_id) {
-            return if mail_plugin::is_send(call) {
-                Self::Sent
-            } else {
-                Self::Connection
-            };
-        }
-        if !owner.starts_with(CONNECTION_OWNER_PREFIX) {
-            return Self::Plugin;
-        }
-        let name = call.tool.to_lowercase();
-        let has = |words: &[&str]| words.iter().any(|word| name.contains(word));
-        if has(&["send", "reply", "forward"]) {
-            Self::Sent
-        } else if has(&["create_draft", "update_draft"]) {
-            Self::Draft
-        } else {
-            Self::Connection
+        match declared {
+            Some(MailUse::Sends) => Self::Sent,
+            Some(MailUse::Drafts) => Self::Draft,
+            Some(MailUse::Reads) => Self::Connection,
+            None if owner.starts_with(CONNECTION_OWNER_PREFIX) => Self::Connection,
+            None => Self::Plugin,
         }
     }
 

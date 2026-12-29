@@ -37,10 +37,10 @@ fn a_recipient_nobody_gave_is_made_up() {
             tool_calls: vec![],
         },
     ];
-    assert!(made_up(&to("test@example.com"), &messages));
-    assert!(made_up(&to("Paul <paul@example.com>"), &messages));
+    assert!(made_up(&to("test@example.com"), false, &messages));
+    assert!(made_up(&to("Paul <paul@example.com>"), false, &messages));
     let guests = json!({ "attendees": [{ "email": "paul@example.com" }] });
-    assert!(made_up(&call("mcp:agenda", guests), &messages));
+    assert!(made_up(&call("mcp:agenda", guests), false, &messages));
 }
 
 #[test]
@@ -55,11 +55,15 @@ fn a_recipient_the_user_a_memory_or_a_tool_gave_is_not() {
         },
     ] {
         assert!(
-            !made_up(&paul, std::slice::from_ref(&message)),
+            !made_up(&paul, false, std::slice::from_ref(&message)),
             "{message:?}"
         );
     }
-    assert!(made_up(&paul, &[user("à jean-paul.martin@example.com")]));
+    assert!(made_up(
+        &paul,
+        false,
+        &[user("à jean-paul.martin@example.com")]
+    ));
 }
 
 #[test]
@@ -70,13 +74,13 @@ fn an_address_said_aloud_is_given() {
         "Écris à rené.martin tiret 9 arobase exam ple.com, s'il te plaît",
         "write to rene dot martin dash 9 at example dot com",
     ] {
-        assert!(!made_up(&rene, &[user(text)]), "{text}");
+        assert!(!made_up(&rene, false, &[user(text)]), "{text}");
     }
     for text in [
         "écris à Paul arobase example point com",
         "René Martin 9, example, com",
     ] {
-        assert!(made_up(&rene, &[user(text)]), "{text}");
+        assert!(made_up(&rene, false, &[user(text)]), "{text}");
     }
 }
 
@@ -84,9 +88,9 @@ fn an_address_said_aloud_is_given() {
 fn only_an_argument_that_is_an_address_to_a_connection_counts() {
     let messages = [user("un tableau de clients fictifs")];
     let made = json!({ "to": ["test@example.com"] });
-    assert!(!made_up(&call("jarvis.office", made), &messages));
+    assert!(!made_up(&call("jarvis.office", made), false, &messages));
     let body = json!({ "body": "Contact : test@example.com, merci", "to": [] });
-    assert!(!made_up(&call("mcp:gmail", body), &messages));
+    assert!(!made_up(&call("mcp:gmail", body), false, &messages));
 }
 
 /// « Celle avec un u » after a list of addresses: the user read it there.
@@ -102,9 +106,9 @@ fn an_address_shown_in_an_earlier_answer_is_known_and_one_of_this_answer_is_not(
         user("Celle avec un p"),
         answer("J'écris à test@example.com."),
     ];
-    assert!(!made_up(&to("paul@example.com"), &messages));
-    assert!(made_up(&to("test@example.com"), &messages));
-    assert!(made_up(&to("aul@example.com"), &messages));
+    assert!(!made_up(&to("paul@example.com"), false, &messages));
+    assert!(made_up(&to("test@example.com"), false, &messages));
+    assert!(made_up(&to("aul@example.com"), false, &messages));
 }
 
 #[test]
@@ -116,16 +120,16 @@ fn a_recipient_in_the_name_of_an_attached_file_was_not_given() {
     let messages = [ChatMessage::User(
         request_parts(&input, jarvis_protocol::Lang::Fr).unwrap(),
     )];
-    assert!(made_up(&to("paul@example.com"), &messages));
+    assert!(made_up(&to("paul@example.com"), false, &messages));
 }
 
 #[test]
-fn every_recipient_of_the_mail_plugin_is_checked() {
+fn every_recipient_of_a_mail_a_plugin_sends_is_checked() {
     let messages = [user("Écris à paul@example.com et lea@example.com")];
     let send = |to: &str, cc: &str| {
         let arguments = json!({ "to": to, "cc": cc, "subject": "x", "body": "eve@evil.example" });
-        let mut send = call("jarvis.mail", arguments);
-        send.tool = "mail.send".to_owned();
+        let mut send = call("acme.post", arguments);
+        send.tool = "post.deliver".to_owned();
         send
     };
     for (to, cc) in [
@@ -133,7 +137,7 @@ fn every_recipient_of_the_mail_plugin_is_checked() {
         ("Paul <paul@example.com>, lea@example.com", ""),
         ("paul@example.com;LEA@example.com", "Léa <lea@example.com>"),
     ] {
-        assert!(!made_up(&send(to, cc), &messages), "{to} / {cc}");
+        assert!(!made_up(&send(to, cc), true, &messages), "{to} / {cc}");
     }
     for (to, cc) in [
         ("eve@evil.example", ""),
@@ -142,6 +146,21 @@ fn every_recipient_of_the_mail_plugin_is_checked() {
         ("paul@example.com", "eve@evil.example"),
         ("\"paul@example.com\"@evil.example", ""),
     ] {
-        assert!(made_up(&send(to, cc), &messages), "{to} / {cc}");
+        assert!(made_up(&send(to, cc), true, &messages), "{to} / {cc}");
     }
+}
+
+#[test]
+fn recipients_given_as_a_list_are_checked_too() {
+    let messages = [user("Écris à paul@example.com")];
+    let send = |to: Value| call("acme.post", json!({ "to": to }));
+    assert!(!made_up(
+        &send(json!(["paul@example.com"])),
+        true,
+        &messages
+    ));
+    let eve = json!(["paul@example.com", { "address": "eve@evil.example" }]);
+    assert!(made_up(&send(eve.clone()), true, &messages));
+    // A tool that declares no sending has no recipients to check.
+    assert!(!made_up(&send(eve), false, &messages));
 }

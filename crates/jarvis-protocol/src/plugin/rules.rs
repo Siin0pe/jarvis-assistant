@@ -37,6 +37,8 @@ pub struct ToolRules {
     pub untrusted_output: bool,
     /// Whether it gives figures that change (`ToolPolicy::live_data`).
     pub live_data: bool,
+    /// What it does for the user's mails (`ToolPolicy::mail`).
+    pub mail: Option<MailUse>,
     /// The attached files it opens, if any (`ToolPolicy::opens`).
     pub opens: Option<FileOpener>,
 }
@@ -212,6 +214,7 @@ impl TryFrom<ToolPolicy> for ToolRules {
             content_by,
             untrusted_output,
             live_data,
+            mail,
             opens,
             slow,
             suggestion: _,
@@ -244,6 +247,7 @@ impl TryFrom<ToolPolicy> for ToolRules {
             content_by,
             untrusted_output,
             live_data,
+            mail,
             opens,
         })
     }
