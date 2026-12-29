@@ -53,7 +53,7 @@ async fn a_judged_pause_pauses_listening_and_ends_the_turn() {
             ..
         }
     ));
-    assert_eq!(s.orchestrator.listen_state(), ListenState::Paused);
+    eventually(|| s.orchestrator.listen_state() == ListenState::Paused).await;
 }
 
 #[tokio::test]

@@ -62,7 +62,7 @@ impl Orchestrator {
                     self.listen.forget_transcript(said).await;
                     return;
                 }
-                let _ = self.listen.hears_final(said).await;
+                self.listen.hears_final(said).await;
                 self.on_said(text, lang, spoken).await;
             }
             Some(SpokenIntent::Nothing) | None => {

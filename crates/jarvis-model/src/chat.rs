@@ -66,7 +66,7 @@ impl LlamaClient {
             .send()
             .await
             .map_err(|err| ChatError::Connection(err.to_string()))?;
-        self.read_response(response).await
+        Self::read_response(response).await
     }
 
     /// Sends `request` whose answer must be one JSON object holding one of
@@ -94,10 +94,10 @@ impl LlamaClient {
             .send()
             .await
             .map_err(|err| ChatError::Connection(err.to_string()))?;
-        self.read_response(response).await
+        Self::read_response(response).await
     }
 
-    async fn read_response(&self, response: reqwest::Response) -> Result<ChatStream, ChatError> {
+    async fn read_response(response: reqwest::Response) -> Result<ChatStream, ChatError> {
         match response.status() {
             StatusCode::OK => Ok(ChatStream::new(response)),
             StatusCode::UNAUTHORIZED => Err(ChatError::Unauthorized),
@@ -179,7 +179,7 @@ const JUDGE_RULES: &str = "You classify one sentence heard by a voice assistant 
 /// Parses the intent answer: a JSON object with only `intent` and one of the
 /// four labels.
 fn parse_intent(answer: &str) -> Option<SpokenIntent> {
-    #[derive(serde::Deserialize)]
+    #[derive(Debug, serde::Deserialize)]
     #[serde(deny_unknown_fields)]
     struct Reply {
         intent: String,
