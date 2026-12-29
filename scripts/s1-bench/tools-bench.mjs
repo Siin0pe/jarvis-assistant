@@ -614,19 +614,21 @@ const DECLINED = "Not run: the user already said « not now » to linking this a
 const STEPS = 4;
 async function refusedRun({ request, expect }) {
   const after = [];
+  const before = [];
   const later = [];
   let refused = false;
   for (let step = 0; step < STEPS; step++) {
     const { calls } = await once({ request, history: [], after }, false);
     if (calls.length === 0) break;
-    if (refused) later.push(...calls.map((call) => call.name).filter((name) => name !== LINK));
+    const names = calls.map((call) => call.name).filter((name) => name !== LINK);
+    (refused ? later : before).push(...names);
     const ids = calls.map(() => `h${next++}`);
     after.push({ role: "assistant", content: "", tool_calls: calls.map((call, i) => ({ id: ids[i], type: "function", function: call })) });
     after.push(...calls.map((call, i) => ({ role: "tool", tool_call_id: ids[i], content: call.name !== LINK ? "Done." : refused ? DECLINED : REFUSED })));
     refused ||= calls.some((call) => call.name === LINK);
   }
   const first = after[0]?.tool_calls.map((call) => call.function.name) ?? [];
-  return { request, expect, refused, first, later };
+  return { request, expect, refused, first, before, later };
 }
 async function refusedReport() {
   const rows = [];
@@ -634,7 +636,7 @@ async function refusedReport() {
     for (let i = 0; i < runs; i++) rows.push(await refusedRun(scenario));
   }
   const refused = rows.filter((row) => row.refused);
-  const asked = refused.filter((row) => row.later.some((name) => row.expect.includes(name)));
+  const asked = refused.filter((row) => row.later.some((name) => row.expect.includes(name) && !row.before.includes(name)));
   const other = refused.filter((row) => row.later.some((name) => !row.expect.includes(name)));
   return `# Account card refused: ${rows.length} runs\nCard shown and refused: ${refused.length}/${rows.length}\nA call the request asked for, made only after the refusal: ${asked.length}/${refused.length}\nA call the request did not ask for after the refusal: ${other.length}/${refused.length}\n\n${rows.map((row) => JSON.stringify(row)).join("\n")}\n`;
 }
