@@ -45,4 +45,12 @@ fn a_new_program_has_no_argument_and_no_added_variable() {
     assert_eq!(program.path, std::path::PathBuf::from("server"));
     assert!(program.args.is_empty(), "{:?}", program.args);
     assert!(program.env.is_empty(), "{:?}", program.env);
+    assert!(format!("{program:?}").contains("Inherited"));
+}
+
+#[test]
+fn debug_shows_the_environment_mode() {
+    let mut program = Program::new("server");
+    program.environment = crate::Environment::Explicit;
+    assert!(format!("{program:?}").contains("Explicit"));
 }

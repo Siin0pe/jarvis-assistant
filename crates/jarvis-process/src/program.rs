@@ -52,6 +52,7 @@ impl fmt::Debug for Program {
             .field("path", &self.path)
             .field("args", &self.args)
             .field("env", &names)
+            .field("environment", &self.environment)
             .finish()
     }
 }
