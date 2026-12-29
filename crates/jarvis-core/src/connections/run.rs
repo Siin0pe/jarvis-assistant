@@ -6,8 +6,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use jarvis_protocol::{
-    AttachedServer, ConnectError, Connection, ConnectionFailure, ConnectionState, ConnectionTool,
-    McpSession, PermissionReason,
+    AttachedServer, ConnectError, Connection, ConnectionFailure, ConnectionId, ConnectionState,
+    ConnectionTool, McpSession, PermissionReason, ToolPolicy, ToolSpec,
 };
 use tokio_util::sync::CancellationToken;
 use tracing::Instrument;
@@ -85,37 +85,13 @@ async fn run(
                 return;
             }
         };
-        let server = connection.url().and_then(catalogue::server);
-        let tools: Vec<ConnectionTool> = session
-            .tools()
-            .iter()
-            .map(|spec| ConnectionTool {
-                name: spec.name.clone(),
-                description: spec.description.clone(),
-                confirm: Some(if local {
-                    PermissionReason::OnlineService
-                } else {
-                    policy::reason(server, &spec.name)
-                }),
-            })
-            .collect();
-        let unnamed = words::unnamed(server, session.tools());
-        if !unnamed.is_empty() {
-            tracing::warn!(tools = ?unnamed, "tools of a known server have no words of their own");
+        if cancel.is_cancelled() {
+            session.stop().await;
+            return;
         }
-        let policies = session
-            .tools()
-            .iter()
-            .map(|spec| {
-                if local {
-                    policy::for_local_tool(spec)
-                } else {
-                    policy::for_tool(server, spec)
-                }
-            })
-            .collect();
         // A copy: the engine takes the session.
         inner.set_account(&id, session.account().cloned());
+        let (tools, policies) = describe_tools(&connection, session.tools());
         let owner = id.owner();
         let attached = inner
             .servers
@@ -133,6 +109,10 @@ async fn run(
                     failure: ConnectionFailure::ToolTaken,
                 },
             );
+            return;
+        }
+        if cancel.is_cancelled() {
+            inner.servers.detach(&owner).await;
             return;
         }
         if local {
@@ -178,10 +158,46 @@ async fn run(
     }
 }
 
+/// The tools and gate policies of a connected session.
+fn describe_tools(
+    connection: &Connection,
+    specs: &[ToolSpec],
+) -> (Vec<ConnectionTool>, Vec<ToolPolicy>) {
+    let local = connection.is_local();
+    let server = connection.url().and_then(catalogue::server);
+    let tools = specs
+        .iter()
+        .map(|spec| ConnectionTool {
+            name: spec.name.clone(),
+            description: spec.description.clone(),
+            confirm: Some(if local {
+                PermissionReason::OnlineService
+            } else {
+                policy::reason(server, &spec.name)
+            }),
+        })
+        .collect();
+    let unnamed = words::unnamed(server, specs);
+    if !unnamed.is_empty() {
+        tracing::warn!(tools = ?unnamed, "tools of a known server have no words of their own");
+    }
+    let policies = specs
+        .iter()
+        .map(|spec| {
+            if local {
+                policy::for_local_tool(spec)
+            } else {
+                policy::for_tool(server, spec)
+            }
+        })
+        .collect();
+    (tools, policies)
+}
+
 /// A restart attempt of a local server that could not connect: counts as a
 /// crash, and gives the failure when no restart is left.
 fn restarted_after_failure(
-    id: &jarvis_protocol::ConnectionId,
+    id: &ConnectionId,
     state: ConnectionState,
     restarts: &mut Restarts,
     inner: &Inner,
