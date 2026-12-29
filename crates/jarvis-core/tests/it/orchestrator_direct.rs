@@ -307,7 +307,7 @@ async fn oui_with_no_card_open_goes_to_the_model() {
 }
 
 #[tokio::test]
-async fn pause_and_goodbye_are_confirmed_in_the_users_language() {
+async fn a_pause_pauses_and_a_goodbye_is_confirmed_in_the_users_language() {
     let mut s = setup(Vec::new(), FakeTools::new(&[]), true);
     let _listener = s.orchestrator.listen().unwrap();
     wake(&s.orchestrator, &mut s.events).await;

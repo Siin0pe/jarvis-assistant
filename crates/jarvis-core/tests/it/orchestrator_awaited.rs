@@ -1,5 +1,5 @@
 //! What leaves a plugin's wait without the model: « stop » and « merci » said,
-//! « pause » said or typed, « Arrêter » and the pause of the HUD. The next
+//! « pause » judged while Jarvis speaks, « Arrêter » and the pause of the HUD. The next
 //! request is answered at once, and the turn recorded again without it
 //! (JAR-478, ADR-0155).
 
@@ -96,6 +96,9 @@ async fn a_word_said_to_leave_frees_the_next_request() {
         ("Merci.", None),
     ] {
         let (mut s, first) = asked(&["Bravo."]).await;
+        s.voice.emit(VoiceEvent::TtsStarted {
+            turn_id: first.clone(),
+        });
         if let Some(intent) = intent {
             s.judge.queue(Some(intent));
         }
