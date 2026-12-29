@@ -192,6 +192,10 @@ impl PlanGate for PermissionGate {
         self.inner.state.load().ids(call)
     }
 
+    fn looks_up(&self, call: &ToolCall) -> bool {
+        self.inner.state.load().looks_up(call)
+    }
+
     fn live_data(&self, plugin: &PluginId, tool: &str) -> bool {
         self.inner.state.load().live_data(plugin, tool)
     }

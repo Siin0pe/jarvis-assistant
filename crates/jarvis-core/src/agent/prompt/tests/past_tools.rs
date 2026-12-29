@@ -59,6 +59,49 @@ fn after_calls(calls: &[(&str, Value, ToolOutcome)]) -> Vec<ChatMessage> {
 }
 
 #[test]
+fn an_online_accounts_result_keeps_its_ids_and_a_plugins_none() {
+    const LISTED: &str = r#"{"threads":[{"id":"1a2b","subject":"Facture"}]}"#;
+    let read_again = |plugin: &str| {
+        let id = ToolCallId::new("t1.1");
+        let turn = Turn {
+            tool_calls: vec![ToolCall {
+                id: id.clone(),
+                plugin_id: PluginId::new(plugin),
+                tool: "search_threads".to_owned(),
+                arguments: json!({}),
+                decision: None,
+                summary: None,
+                label: None,
+            }],
+            tool_results: vec![ToolResult {
+                call_id: id,
+                content: vec![text_part(LISTED)],
+                outcome: ToolOutcome::Done,
+                undo: None,
+                receipt: None,
+                awaits: None,
+                answer: None,
+                names: None,
+            }],
+            ..context().turn
+        };
+        let mut messages = Vec::new();
+        past_turn::push(&mut messages, &turn).unwrap();
+        messages
+            .into_iter()
+            .find_map(|message| match message {
+                ChatMessage::Tool { text, .. } => Some(text),
+                _ => None,
+            })
+            .unwrap()
+    };
+    let online = read_again(&format!("{}1", jarvis_protocol::CONNECTION_OWNER_PREFIX));
+    assert!(online.contains("1a2b"), "{online}");
+    assert!(!online.contains("Facture"), "{online}");
+    assert_eq!(read_again("jarvis.mail"), RAN);
+}
+
+#[test]
 fn a_loaded_tool_is_given_again_after_the_step_that_loaded_it() {
     let messages = after_calls(&[
         (
