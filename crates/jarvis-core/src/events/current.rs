@@ -7,8 +7,7 @@ use std::collections::VecDeque;
 
 use jarvis_protocol::{
     Event, Lang, ModelInstall, Notice, NoticeId, OnboardingState, PopupId, ShortcutStatus, Theme,
-    UpcomingItem, UpdateState, VoiceHealth,
-    WeatherReading,
+    UpcomingItem, UpdateState, VoiceHealth, WeatherReading,
 };
 
 /// Open notices kept: [`EVENTS_KEPT`](super::EVENTS_KEPT), the oldest
