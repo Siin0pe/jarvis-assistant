@@ -297,6 +297,14 @@ impl PlanGate for PermissionGate {
         self.inner.state.load().mail(plugin, tool)
     }
 
+    fn hears(&self, plugin: &PluginId, tool: &str) -> bool {
+        self.inner.state.load().hears(plugin, tool)
+    }
+
+    fn changes_heard(&self, tool: &str) -> bool {
+        self.inner.state.load().changes_heard(tool)
+    }
+
     fn opens(&self, plugin: &PluginId, tool: &str, extension: &str) -> Option<String> {
         self.inner.state.load().opens(plugin, tool, extension)
     }

@@ -40,6 +40,7 @@ function tool(name: string, suggestion?: Localized): ToolPolicy {
     alwaysAllowBy: null,
     untrustedOutput: false,
     liveData: false,
+    hearsRequest: false,
     opens: [],
     ...(suggestion === undefined ? {} : { suggestion }),
   };

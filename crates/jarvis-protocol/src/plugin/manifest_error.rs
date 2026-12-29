@@ -197,6 +197,15 @@ pub enum ManifestError {
     /// Keys that are not modifiers then one key, such as `Ctrl+Shift+R`.
     #[error("shortcut {0} is not modifiers then one key")]
     BadShortcut(String),
+    /// A tool of a plugin not allowed to receive the user's words declares
+    /// `hearsRequest` (ADR-0182, ADR-0184).
+    #[error("plugin {plugin} tool {tool} may not declare hearsRequest")]
+    HearsRequestReserved {
+        /// The plugin id.
+        plugin: String,
+        /// The tool name.
+        tool: String,
+    },
 }
 
 #[cfg(test)]

@@ -101,6 +101,14 @@ untrustedOutput: boolean,
  */
 liveData: boolean, 
 /**
+ * `true` when the tool receives what the user said in the conversation
+ * (`_meta["jarvis/said"]`) and may mark a refused call as unrun
+ * (`_meta["jarvis/unrun"]`, ADR-0182, ADR-0184). Reserved to the
+ * built-in plugins allowed to read the user's words; refused on any
+ * other plugin's manifest.
+ */
+hearsRequest: boolean, 
+/**
  * What the tool does for the user's mails: `reads`, `drafts` or `sends`.
  * Without it, the tool is taken to touch no mail. A tool that sends
  * names its recipients in `to` and `cc`, so an address nothing gave is

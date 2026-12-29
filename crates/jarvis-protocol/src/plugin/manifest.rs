@@ -271,6 +271,13 @@ pub struct ToolPolicy {
     /// request for one of these is never answered from memory.
     #[serde(default)]
     pub live_data: bool,
+    /// `true` when the tool receives what the user said in the conversation
+    /// (`_meta["jarvis/said"]`) and may mark a refused call as unrun
+    /// (`_meta["jarvis/unrun"]`, ADR-0182, ADR-0184). Reserved to the
+    /// built-in plugins allowed to read the user's words; refused on any
+    /// other plugin's manifest.
+    #[serde(default)]
+    pub hears_request: bool,
     /// What the tool does for the user's mails: `reads`, `drafts` or `sends`.
     /// Without it, the tool is taken to touch no mail. A tool that sends
     /// names its recipients in `to` and `cc`, so an address nothing gave is
@@ -344,6 +351,7 @@ mod tests {
         assert_eq!(policy.paths, Vec::<String>::new());
         assert_eq!(policy.always_allow_by, None);
         assert!(!policy.untrusted_output);
+        assert!(!policy.hears_request);
         assert_eq!(policy.suggestion, None);
     }
 }

@@ -327,6 +327,8 @@ pub(crate) struct FakeGate {
     pub(crate) reads: Vec<String>,
     /// What each of these tools does for mails.
     pub(crate) mail: Vec<(&'static str, MailUse)>,
+    /// The tools that receive what the user said (ADR-0182, ADR-0184).
+    pub(crate) hears: Vec<String>,
     /// The tools whose result is text from outside.
     pub(crate) untrusted: Vec<String>,
     /// The tools of outside text each plan was told were read before it.
@@ -423,6 +425,14 @@ impl PlanGate for FakeGate {
             .iter()
             .find(|(known, _)| *known == tool)
             .map(|&(_, mail)| mail)
+    }
+
+    fn hears(&self, _plugin: &PluginId, tool: &str) -> bool {
+        self.hears.iter().any(|heard| heard == tool)
+    }
+
+    fn changes_heard(&self, tool: &str) -> bool {
+        self.hears.iter().any(|heard| heard == tool) && !self.reads.iter().any(|read| read == tool)
     }
 
     fn opens(&self, _plugin: &PluginId, tool: &str, extension: &str) -> Option<String> {
