@@ -99,3 +99,25 @@ async fn after_a_read_a_change_the_reminders_ran_nothing_of_backs_no_claim() {
     assert_eq!(model.requests().len(), 4, "the claim is asked again");
     assert_eq!(status(&events).0, TurnStatus::Done);
 }
+
+#[tokio::test]
+async fn the_mark_of_another_server_is_not_read() {
+    let claim = "C'est noté, j'ai ajouté la note.";
+    let model = fakes::model(vec![
+        calls(&[("notes.add", r#"{"text":"le chien"}"#)]),
+        says(&[claim]),
+    ]);
+    let tools = FakeTools::new(&[(
+        "jarvis.notes",
+        "notes.add",
+        Behavior::Unrun("Not run.".to_owned()),
+    )]);
+    let events = run(
+        &agent(&model, &tools, &Arc::new(FakeGate::default())),
+        context("Note le chien.", vec![]),
+    )
+    .await;
+
+    assert_eq!(model.requests().len(), 2, "the claim is not asked again");
+    assert_eq!(status(&events).0, TurnStatus::Done);
+}

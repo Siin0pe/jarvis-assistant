@@ -25,6 +25,7 @@ pub struct SaidTurn {
 /// What came of a call sent with what the user said.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SaidResult {
+    /// The result of the call.
     pub result: ToolResult,
     /// Whether the server says it ran nothing of the call
     /// ([`crate::MCP_META_UNRUN`]).
