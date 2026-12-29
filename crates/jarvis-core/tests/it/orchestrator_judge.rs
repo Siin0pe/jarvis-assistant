@@ -59,7 +59,7 @@ async fn a_judged_pause_pauses_listening_and_ends_the_turn() {
 
 #[tokio::test]
 async fn a_judged_nothing_leaves_the_turn_running() {
-    let (mut s, turn) = thinking(vec![Answer::Hang(text(&["Bonjour."]))]).await;
+    let (s, turn) = thinking(vec![Answer::Hang(text(&["Bonjour."]))]).await;
     s.judge.queue(Some(SpokenIntent::Nothing));
     s.voice.emit(said("Il fait beau.", Lang::Fr));
     eventually(|| !s.judge.calls().is_empty()).await;
@@ -101,12 +101,12 @@ async fn stop_alone_does_not_ask_the_short_request() {
             ..
         }
     ));
-    assert!(s.judge.calls().is_empty());
+    assert_eq!(s.judge.calls(), Vec::new());
 }
 
 #[tokio::test]
 async fn a_judge_without_an_answer_leaves_the_turn_running() {
-    let (mut s, turn) = thinking(vec![Answer::Hang(text(&["Bonjour."]))]).await;
+    let (s, turn) = thinking(vec![Answer::Hang(text(&["Bonjour."]))]).await;
     s.judge.queue(None);
     s.voice.emit(said("Tais-toi.", Lang::Fr));
     eventually(|| !s.judge.calls().is_empty()).await;
