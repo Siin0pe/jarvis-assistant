@@ -82,6 +82,7 @@ struct Rig {
 mod at_rest;
 mod over_voice;
 mod second_pass;
+mod silent_turn;
 
 const T0: u64 = 1_700_000_000_000;
 

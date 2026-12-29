@@ -18,6 +18,9 @@
 //!
 //! [ADR-0080]: https://github.com/Siin0pe/jarvis-assistant/blob/main/docs/decisions/ADR-0080-wake-by-transcript.md
 //!
+//! While Jarvis is silent, a stop that opens the utterance ends the turn that
+//! thinks, before the transcript ([`silent_turn`], ADR-0188).
+//!
 //! Barge-in comes from the text: as soon as the text of an utterance
 //! heard over Jarvis's voice is not his own echo, Jarvis stops. Speech
 //! alone is not enough: what AEC3 leaves of his voice (ADR-0036) still
@@ -41,6 +44,7 @@ use crate::vad::{SAMPLE_RATE, Vad, samples_in};
 use crate::wake::Addressing;
 use one_speech::OneSpeech;
 use over_voice::{AfterEcho, after_echo};
+use silent_turn::SilentTurn;
 use whole::Whole;
 
 /// One block the listening thread read.
@@ -75,6 +79,8 @@ pub(super) struct Hearing {
     /// it: once a « stop » cuts it, the next answer may start while the
     /// stop's text is still to come, and the stop is not for that answer.
     over: Option<TurnId>,
+    /// The turn that runs, for a stop said while Jarvis is silent.
+    silent: SilentTurn,
     /// The turn's words and its questions, one speech for `over` and `filter`.
     speech: OneSpeech,
     /// The language of what Jarvis said last: a partial text has none yet.
@@ -150,6 +156,7 @@ impl Hearing {
             filter,
             sounding: None,
             over: None,
+            silent: SilentTurn::default(),
             speech: OneSpeech::default(),
             said_lang: lang,
             feeding: false,
@@ -217,9 +224,28 @@ impl Hearing {
     /// turn's words) at its own `tts.ended` or `tts.silent`: he speaks until
     /// then.
     pub(super) fn turn_ended(&mut self, turn_id: &TurnId, now: Instant) {
+        self.silent.turn_ended(turn_id);
         self.speech.ended(turn_id);
         if self.sounding.is_none() {
             (self.filter).stopped(&self.speech.turn_of(turn_id), now);
+        }
+    }
+
+    /// `turn_id` starts to run.
+    pub(super) fn turn_started(&mut self, turn_id: TurnId) {
+        self.silent.turn_started(turn_id);
+    }
+
+    /// Appends `voice.stop_heard` when the partial text just shown opens on a
+    /// stop. That text is the user's words, without Jarvis's echo, heard
+    /// with the gate open. While his voice sounds, the barge-in judges
+    /// instead.
+    fn judge_silent_stop(&mut self, end: u64, read_at_ms: u64, out: &mut Vec<VoiceEvent>) {
+        if self.sounding.is_some() || self.barged {
+            return;
+        }
+        if let Some(partial) = self.partial.as_deref() {
+            out.extend(self.silent.stop_heard(partial, end, read_at_ms));
         }
     }
 
@@ -279,6 +305,10 @@ impl Hearing {
             self.barged = false;
             self.echo_words = 0;
             self.over = None;
+            self.silent.utterance_over();
+            if let Some(SpeechEvent::Start { at }) = self.speech_start {
+                self.silent.utterance_starts(at);
+            }
             Block {
                 samples: &self.audio,
                 speech: &replay,
@@ -289,6 +319,12 @@ impl Hearing {
         if self.over.is_none() {
             self.over = self.sounding_turn();
         }
+        // Once an utterance ended, the next one is the next speech start's.
+        for event in read.speech {
+            if let SpeechEvent::Start { at } = event {
+                self.silent.utterance_starts(*at);
+            }
+        }
         match self.endpointer.accept(&block) {
             Ok(Some(event)) => {
                 self.judge_final(&event, read, out);
@@ -297,10 +333,12 @@ impl Hearing {
                 self.barged = false;
                 self.echo_words = 0;
                 self.over = self.sounding_turn();
+                self.silent.utterance_over();
             }
             Ok(None) => {
                 self.judge_partial(read.now, out);
                 self.emit_partial(read.requests, read.now, out);
+                self.judge_silent_stop(end, read.at_ms, out);
             }
             Err(error) => {
                 tracing::warn!(%error, "speech recognition failed");
@@ -541,6 +579,7 @@ mod one_speech;
 mod over_voice;
 mod partial;
 mod replay;
+mod silent_turn;
 #[cfg(test)]
 mod tests;
 mod whole;

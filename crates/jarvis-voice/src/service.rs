@@ -52,8 +52,8 @@ use crate::levels::Levels;
 use crate::reading::spoken;
 use crate::tts::{Speaker, VoiceSwitch};
 use control::{Command, CommandSender, Key};
-use listening::Listening;
 pub use hearing::opens_on_stop;
+use listening::Listening;
 pub use offline::{Listen, OfflineListening};
 pub use ports::{ListeningParts, LoadRecognizer, SpeechParts, VoiceParts, VoiceStartError};
 use probe::Probe;
@@ -365,6 +365,10 @@ impl VoiceLink for VoiceServiceClient {
         {
             tracing::warn!(%error, "cannot end the spoken turn");
         }
+    }
+
+    async fn turn_started(&self, turn_id: TurnId) {
+        self.to_listening(Command::TurnStarted(turn_id));
     }
 
     async fn stop(&self) {

@@ -8,7 +8,7 @@
 //! the user speaks. With `--played`, each trap's sentence is said over a
 //! voice standing for Jarvis's, cleaned by the echo canceller: the user
 //! cutting Jarvis and going on ([`over_voice`]). Each recording's replay in
-//! a conversation counts the stops heard: missed on a sentence that opens
+//! a conversation, a silent turn running, counts the stops heard: missed on a sentence that opens
 //! on one, wrong on any other.
 //!
 //! ```text
@@ -34,7 +34,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use anyhow::Context as _;
-use jarvis_protocol::{Lang, RecognitionModel, VoiceEvent};
+use jarvis_protocol::{Lang, RecognitionModel, TurnId, VoiceEvent};
 use jarvis_voice::{
     FRAME_SAMPLES, Listen, OfflineListening, SystemVoice, VoiceParts, opens_on_stop,
 };
@@ -177,7 +177,9 @@ fn run_model(
                 .filter(|(_, event)| *event == VoiceEvent::Wake)
                 .map(|(at, _)| at)
                 .collect();
-            // The series too: a stop heard in it is a wrong one.
+            // The series too: a stop heard in it is a wrong one. A turn
+            // runs, silent, so a stop may be told ahead of its transcript.
+            listening.turn_started(&TurnId::new("thinking"));
             let requests = player.play(&mut listening, &samples, |_| Listen::Requests);
             let stop = stop_heard(&requests);
             let replayed = (clip.section != Section::Series).then_some(requests);
@@ -228,9 +230,11 @@ fn run_model(
     })
 }
 
-/// Whether a stop was heard among `events`: a transcript that opens on one.
+/// Whether a stop was heard among `events`: told ahead of its transcript, or
+/// a transcript that opens on one.
 fn stop_heard(events: &[(f64, VoiceEvent)]) -> bool {
     events.iter().any(|(_, event)| match event {
+        VoiceEvent::StopHeard { .. } => true,
         VoiceEvent::Final { text, .. } => opens_on_stop(text),
         _ => false,
     })

@@ -322,6 +322,9 @@ pub trait VoiceLink: Send + Sync {
     /// without a sound ends the one that sounds first, whose `tts.ended`
     /// comes ahead of the `tts.silent`; that turn may go on, and end again.
     async fn end_turn(&self, turn_id: TurnId);
+    /// `turn_id` starts to run: a stop heard from now on, in an utterance
+    /// begun after it, is for it ([`VoiceEvent::StopHeard`]).
+    async fn turn_started(&self, _turn_id: TurnId) {}
     /// Stops speech within 100 ms and empties the queue (`tts.stop`).
     async fn stop(&self);
     /// Stops speech within 100 ms, empties the queue, and keeps `turn_id`

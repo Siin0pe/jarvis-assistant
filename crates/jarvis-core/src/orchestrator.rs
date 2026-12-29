@@ -369,6 +369,7 @@ impl Orchestrator {
         // A request is an exchange: the automatic pause waits for the
         // turn's end.
         self.listen.on_turn_started(turn_id.clone()).await;
+        self.voice.turn_started(turn_id.clone()).await;
         self.bus.publish(
             Some(turn_id.clone()),
             Event::TurnStarted {

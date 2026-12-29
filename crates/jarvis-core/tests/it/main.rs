@@ -79,6 +79,7 @@ mod orchestrator_question_heard;
 mod orchestrator_quiet;
 mod orchestrator_settings;
 mod orchestrator_stop;
+mod orchestrator_stop_heard;
 mod orchestrator_tool_names;
 mod orchestrator_tool_run;
 mod orchestrator_turn_ending;
