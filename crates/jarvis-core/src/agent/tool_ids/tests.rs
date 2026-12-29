@@ -234,6 +234,18 @@ fn a_replayed_plugin_id_allows_a_change_marked_earlier_and_matches_keys_only() {
 }
 
 #[test]
+fn an_online_account_never_matches_a_replayed_plugin_id() {
+    let map = std::collections::BTreeMap::from([(ID.to_owned(), "Garage".to_owned())]);
+    let (replayed, _) = earlier_ids::given_named(&map, 1_000).unwrap();
+    let messages = [listed(&replayed)];
+
+    let mut online = cancel(&json!(ID));
+    online.plugin_id = PluginId::new(format!("{CONNECTION_OWNER_PREFIX}1"));
+    assert!(by_pointers(online.clone(), &ids(), false, &messages).is_err());
+    assert!(by_pointers(online, &ids(), true, &messages).is_err());
+}
+
+#[test]
 fn earlier_names_keep_the_latest_and_yield_to_current_turn_names() {
     let plugin = PluginId::new("jarvis.reminders");
     let mut earlier = earlier_ids::ReplayedNames::default();

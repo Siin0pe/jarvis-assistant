@@ -11,7 +11,7 @@
 use std::collections::HashMap;
 use std::collections::hash_map::Entry;
 
-use jarvis_protocol::{ChatMessage, PluginId, ToolCall, ToolCallId};
+use jarvis_protocol::{CONNECTION_OWNER_PREFIX, ChatMessage, PluginId, ToolCall, ToolCallId};
 use serde_json::Value;
 
 use super::earlier_ids::{self, ReplayedNames};
@@ -93,6 +93,7 @@ fn by_pointers(
     looks_up: bool,
     messages: &[ChatMessage],
 ) -> Result<CheckedCall, String> {
+    let online = call.plugin_id.as_str().starts_with(CONNECTION_OWNER_PREFIX);
     let mut from_earlier = false;
     for pointer in pointers {
         let id = match call.arguments.pointer(pointer) {
@@ -105,7 +106,7 @@ fn by_pointers(
         }
         if messages
             .iter()
-            .any(|message| holds_earlier(message, &id, looks_up))
+            .any(|message| holds_earlier(message, &id, looks_up, online))
         {
             if !looks_up {
                 from_earlier = true;
@@ -164,13 +165,13 @@ fn holds_current(message: &ChatMessage, id: &str) -> bool {
 
 /// Whether `message` is a replayed earlier-turn tool result holding `id`:
 /// - built-in plugin `{id: name}` replay: exact JSON key match only (never
-///   matching free-text names, ADR-0184);
+///   matching free-text names or online account calls, ADR-0184);
 /// - online account id replay: whole-word match, only when `looks_up`
 ///   (ADR-0180).
-fn holds_earlier(message: &ChatMessage, id: &str, looks_up: bool) -> bool {
+fn holds_earlier(message: &ChatMessage, id: &str, looks_up: bool, online: bool) -> bool {
     match message {
         ChatMessage::Tool { text, .. } => {
-            earlier_ids::has_named_id(text, id)
+            (!online && earlier_ids::has_named_id(text, id))
                 || (looks_up && earlier_ids::are_in(text) && contains_word(text, id))
         }
         _ => false,
