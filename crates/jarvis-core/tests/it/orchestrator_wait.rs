@@ -1,7 +1,7 @@
-//! The wait announcement of a slow turn, on tokio's paused clock:
-//! `turn.working` at 1.5 s without text or at a tool call, one spoken notice
-//! at 6 s, nothing when the answer comes quickly, and no timer left once the
-//! turn ends, is interrupted or « stop » is said.
+//! The wait of a slow turn, on tokio's paused clock: `turn.working` at 1.5 s
+//! without text or at a tool call, no word said unless a slow tool declares
+//! its sentence, nothing when the answer comes quickly, and no timer left
+//! once the turn ends, is interrupted or « stop » is said.
 
 #![expect(
     clippy::unwrap_used,
@@ -55,6 +55,15 @@ impl Setup {
     /// due on the way.
     async fn at(&self, millis: u64) {
         tokio::time::sleep_until(self.t0 + Duration::from_millis(millis)).await;
+    }
+
+    /// The engine calls a tool that declares its wait's sentence.
+    fn look(&self) {
+        self.engine.send(EngineEvent::ToolUse(tool_call()));
+        self.engine.send(EngineEvent::ToolSlow {
+            call_id: ToolCallId::new("c1"),
+            text: "Je regarde ton écran.".into(),
+        });
     }
 }
 
@@ -158,15 +167,6 @@ fn tool_result(id: &str) -> EngineEvent {
     }
 }
 
-/// The spoken announcement of a French turn, as seen.
-fn spoken_notice(spoken: bool) -> Seen {
-    Seen::Notice {
-        text: "Je m'en occupe.".into(),
-        spoken,
-        of_turn: true,
-    }
-}
-
 /// A plan announced by the permission gate.
 fn plan(id: &str, announcement: &str, needs_validation: bool) -> Event {
     Event::ToolPlan {
@@ -190,33 +190,19 @@ fn plan(id: &str, announcement: &str, needs_validation: bool) -> Event {
 }
 
 #[tokio::test(start_paused = true)]
-async fn a_slow_turn_shows_it_at_1_5_s_then_says_it_once_at_6_s() {
+async fn a_slow_turn_is_shown_at_1_5_s_and_says_nothing() {
     let s = setup(true);
     s.ask("cherche la météo").await;
 
     s.at(1_499).await;
     assert_eq!(s.seen().await, []);
-    s.at(6_000).await;
-    assert_eq!(
-        s.seen().await,
-        [(1_500, Seen::Working), (6_000, spoken_notice(true))]
-    );
-    assert_eq!(s.voice.spoken().len(), 1);
-    assert_eq!(s.voice.spoken()[0].1, "Je m'en occupe.");
-    // Said once: a minute more of waiting says nothing.
     s.at(66_000).await;
-    assert_eq!(s.seen().await, []);
-    // The answer closes the notice.
+    assert_eq!(s.seen().await, [(1_500, Seen::Working)]);
+    assert_eq!(s.voice.spoken(), Vec::new());
     s.engine
         .send(EngineEvent::TextDelta("Il fera beau.".into()));
     s.engine.send(done(TurnStatus::Done));
-    assert_eq!(
-        s.seen().await,
-        [
-            (66_000, Seen::Closed),
-            (66_000, Seen::Ended(TurnStatus::Done))
-        ]
-    );
+    assert_eq!(s.seen().await, [(66_000, Seen::Ended(TurnStatus::Done))]);
 }
 
 #[tokio::test(start_paused = true)]
@@ -233,12 +219,12 @@ async fn a_quick_answer_announces_nothing() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn an_answer_under_way_is_never_cut_by_the_spoken_one() {
+async fn a_pause_in_the_answer_shows_the_turn_working_again() {
     let s = setup(true);
     s.ask("raconte").await;
     s.at(1_000).await;
     s.engine.send(EngineEvent::TextDelta("Alors, ".into()));
-    // No text for 1.5 s after the last: shown again, never said.
+    // No text for 1.5 s after the last: shown again.
     s.at(20_000).await;
     s.engine.send(done(TurnStatus::Done));
     assert_eq!(
@@ -251,7 +237,7 @@ async fn an_answer_under_way_is_never_cut_by_the_spoken_one() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn a_tool_call_shows_it_at_once_and_a_long_tool_is_said_once() {
+async fn a_tool_call_shows_it_at_once_and_a_long_tool_says_nothing() {
     let s = setup(true);
     s.ask("cherche la météo").await;
     s.at(200).await;
@@ -260,13 +246,9 @@ async fn a_tool_call_shows_it_at_once_and_a_long_tool_is_said_once() {
     s.engine.send(done(TurnStatus::Done));
     assert_eq!(
         s.seen().await,
-        [
-            (200, Seen::Working),
-            (6_000, spoken_notice(true)),
-            (7_000, Seen::Closed),
-            (7_000, Seen::Ended(TurnStatus::Done))
-        ]
+        [(200, Seen::Working), (7_000, Seen::Ended(TurnStatus::Done))]
     );
+    assert_eq!(s.voice.spoken(), Vec::new());
 }
 
 /// A slow tool's sentence, as seen (ADR-0108).
@@ -279,18 +261,15 @@ fn slow_notice() -> Seen {
 }
 
 #[tokio::test(start_paused = true)]
-async fn a_slow_tool_says_its_sentence_at_once_in_the_waits_place() {
+async fn a_slow_tool_says_its_sentence_at_once_and_once_per_turn() {
     let s = setup(true);
     s.ask("regarde mon écran").await;
     s.at(200).await;
-    s.engine.send(EngineEvent::ToolUse(tool_call()));
-    s.engine.send(EngineEvent::ToolSlow {
-        call_id: ToolCallId::new("c1"),
-        text: "Je regarde ton écran.".into(),
-    });
-    // The look lasts a minute: neither the 6 s announcement nor a second
-    // slow call of the turn says more.
+    s.look();
+    // The first look returns, which closes its notice: a second slow call
+    // of the turn says nothing more.
     s.at(30_000).await;
+    s.engine.send(tool_result("c1"));
     s.engine.send(EngineEvent::ToolSlow {
         call_id: ToolCallId::new("c2"),
         text: "Je regarde ton écran.".into(),
@@ -304,10 +283,26 @@ async fn a_slow_tool_says_its_sentence_at_once_in_the_waits_place() {
         [
             (200, Seen::Working),
             (200, slow_notice()),
-            (60_000, Seen::Closed),
+            (30_000, Seen::Closed),
             (60_000, Seen::Ended(TurnStatus::Done))
         ]
     );
+    let said: Vec<_> = s.voice.spoken().into_iter().map(|sent| sent.1).collect();
+    assert_eq!(said, ["Je regarde ton écran.", "Je vois un mail."]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_slow_tool_called_late_in_a_silent_turn_says_its_sentence() {
+    let s = setup(true);
+    s.ask("regarde mon écran").await;
+    s.at(10_000).await;
+    s.look();
+    assert_eq!(
+        s.seen().await,
+        [(1_500, Seen::Working), (10_000, slow_notice())]
+    );
+    assert_eq!(s.voice.spoken().len(), 1);
+    assert_eq!(s.voice.spoken()[0].1, "Je regarde ton écran.");
 }
 
 #[tokio::test(start_paused = true)]
@@ -362,7 +357,7 @@ async fn a_slow_tool_is_only_shown_when_the_answers_are_not_spoken() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn a_plan_announced_keeps_the_wait_unsaid() {
+async fn a_card_keeps_a_slow_tools_sentence_unsaid() {
     let s = setup(true);
     let turn_id = s.ask("supprime a.txt").await;
     s.at(500).await;
@@ -371,6 +366,8 @@ async fn a_plan_announced_keeps_the_wait_unsaid() {
         Some(turn_id),
         plan("p1", "Je vais supprimer a.txt, je le fais ?", true),
     );
+    s.at(1_000).await;
+    s.look();
     s.at(30_000).await;
     s.engine.send(done(TurnStatus::Done));
     assert_eq!(
@@ -394,19 +391,17 @@ async fn only_a_plan_of_this_turn_counts() {
     );
     s.bus
         .publish(None, plan("p3", "Je vais lire c.txt, je le fais ?", true));
-    s.at(1_499).await;
+    s.at(1_000).await;
     assert_eq!(s.seen().await, []);
-    s.at(6_000).await;
+    s.look();
     assert_eq!(
         s.seen().await,
-        [(1_500, Seen::Working), (6_000, spoken_notice(true))]
+        [(1_000, Seen::Working), (1_000, slow_notice())]
     );
-    assert_eq!(s.voice.spoken().len(), 1);
-    assert_eq!(s.voice.spoken()[0].1, "Je m'en occupe.");
 }
 
 #[tokio::test(start_paused = true)]
-async fn a_relay_behind_the_bus_keeps_the_wait_unsaid() {
+async fn a_relay_behind_the_bus_keeps_a_slow_tools_sentence_unsaid() {
     let s = setup(true);
     s.ask("cherche la météo").await;
     s.at(500).await;
@@ -420,13 +415,15 @@ async fn a_relay_behind_the_bus_keeps_the_wait_unsaid() {
             },
         );
     }
+    s.at(1_000).await;
+    s.look();
     s.at(10_000).await;
     s.engine.send(done(TurnStatus::Done));
     assert_eq!(
         s.seen().await,
         [
             (500, Seen::Lagged),
-            (1_500, Seen::Working),
+            (1_000, Seen::Working),
             (10_000, Seen::Ended(TurnStatus::Done))
         ]
     );
@@ -472,11 +469,13 @@ async fn an_interrupted_turn_announces_nothing_more() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn speech_stop_keeps_the_wait_unsaid() {
+async fn speech_stop_keeps_a_slow_tools_sentence_unsaid() {
     let s = setup(true);
     s.ask("cherche la météo").await;
     s.at(2_000).await;
     s.orchestrator.stop_speech().await;
+    s.at(3_000).await;
+    s.look();
     s.at(10_000).await;
     s.engine.send(done(TurnStatus::Done));
     assert_eq!(
@@ -489,27 +488,11 @@ async fn speech_stop_keeps_the_wait_unsaid() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn with_the_voice_off_the_wait_is_only_shown() {
-    let s = setup(false);
-    s.ask("cherche la météo").await;
-    s.at(6_001).await;
-    s.engine.send(done(TurnStatus::Done));
-    assert_eq!(
-        s.seen().await,
-        [
-            (1_500, Seen::Working),
-            (6_000, spoken_notice(false)),
-            (6_001, Seen::Closed),
-            (6_001, Seen::Ended(TurnStatus::Done))
-        ]
-    );
-    assert_eq!(s.voice.spoken(), Vec::new());
-}
-
-#[tokio::test(start_paused = true)]
 async fn an_interrupted_turn_closes_its_notice() {
     let s = setup(true);
-    let turn_id = s.ask("cherche la météo").await;
+    let turn_id = s.ask("regarde mon écran").await;
+    s.at(200).await;
+    s.look();
     s.at(7_000).await;
     s.orchestrator.interrupt(&turn_id).await.unwrap();
     let seen = s.seen().await;

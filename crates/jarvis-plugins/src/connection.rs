@@ -309,7 +309,7 @@ impl McpConnector for HttpConnector {
             }
         };
         if Microsoft::serves(url) {
-            return self.microsoft.connect(id, &self.vault).await;
+            return self.microsoft.connect(id, url, &self.vault).await;
         }
         let mut manager = self.manager(connection).await?;
         // Kept tokens configure the client; without any, the requests go
@@ -395,6 +395,7 @@ impl McpConnector for HttpConnector {
                 .microsoft
                 .authorize(
                     connection.id(),
+                    url,
                     &self.vault,
                     &self.browser,
                     self.authorization_wait,

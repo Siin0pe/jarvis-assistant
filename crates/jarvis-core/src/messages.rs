@@ -104,7 +104,6 @@ messages! {
     voices_unreadable() => "voices-unreadable";
     theme_not_recorded() => "theme-not-recorded";
     model_down() => "model-down";
-    working_on_it() => "working-on-it";
     part_not_read() => "part-not-read";
     voice_on_not_recorded() => "voice-on-not-recorded";
     voice_off_not_recorded() => "voice-off-not-recorded";
@@ -168,6 +167,7 @@ messages! {
     account_linked(name: &str) => "account-linked";
     account_link(name: &str) => "account-link";
     account_google_calendar() => "account-google-calendar";
+    account_outlook_calendar() => "account-outlook-calendar";
     account_awaited(name: &str) => "account-awaited";
     connection_card(host: &str) => "connection-card";
     connection_added(host: &str) => "connection-added";
@@ -176,6 +176,8 @@ messages! {
     link_gmail_gives() => "link-gmail-gives";
     link_outlook_title() => "link-outlook-title";
     link_outlook_gives() => "link-outlook-gives";
+    link_outlook_calendar_title() => "link-outlook-calendar-title";
+    link_outlook_calendar_gives() => "link-outlook-calendar-gives";
     link_calendar_title() => "link-calendar-title";
     link_calendar_gives() => "link-calendar-gives";
     link_drive_title() => "link-drive-title";

@@ -76,19 +76,21 @@ mod tests {
             vec![
                 account(CatalogueId::Gmail, false),
                 account(CatalogueId::Outlook, false),
+                account(CatalogueId::OutlookCalendar, false),
                 account(CatalogueId::GoogleDrive, false),
             ]
         };
         let ids = |left: Vec<LinkableAccount>| left.iter().map(|a| a.id).collect::<Vec<_>>();
         assert_eq!(
             ids(proposable(accounts(), true)),
-            [CatalogueId::GoogleDrive]
+            [CatalogueId::OutlookCalendar, CatalogueId::GoogleDrive]
         );
         assert_eq!(
             ids(proposable(accounts(), false)),
             [
                 CatalogueId::Gmail,
                 CatalogueId::Outlook,
+                CatalogueId::OutlookCalendar,
                 CatalogueId::GoogleDrive
             ]
         );

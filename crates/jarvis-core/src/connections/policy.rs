@@ -80,7 +80,10 @@ pub(super) fn reason(server: Option<CatalogueId>, tool: &str) -> PermissionReaso
     let holds = |words: &[&str]| words.iter().any(|word| name.contains(word));
     let unknown = server.is_none()
         && (holds(&WRITES) || !REVERSIBLE_VERBS.contains(&first_word(tool).as_str()));
-    if holds(&IRREVERSIBLE) || unknown {
+    // Graph mails the guests itself (ADR-0189): an event is never written unasked.
+    let mails_guests = server == Some(CatalogueId::OutlookCalendar)
+        && matches!(tool, outlook::CREATE_EVENT | outlook::UPDATE_EVENT);
+    if holds(&IRREVERSIBLE) || unknown || mails_guests {
         PermissionReason::OnlineIrreversible
     } else {
         PermissionReason::OnlineService
@@ -127,7 +130,12 @@ const KNOWN_IDS: [&str; 2] = ["calendarId", "colorId"];
 fn given_ids(server: Option<CatalogueId>, spec: &ToolSpec) -> Vec<String> {
     if !matches!(
         server,
-        Some(CatalogueId::Gmail | CatalogueId::GoogleCalendar | CatalogueId::Outlook)
+        Some(
+            CatalogueId::Gmail
+                | CatalogueId::GoogleCalendar
+                | CatalogueId::Outlook
+                | CatalogueId::OutlookCalendar
+        )
     ) {
         return Vec::new();
     }
@@ -285,6 +293,16 @@ mod tests {
         assert_eq!(mail_use(outlook::SEND_MESSAGE), Some(MailUse::Sends));
         assert_eq!(mail_use(outlook::CREATE_DRAFT), Some(MailUse::Drafts));
         assert_eq!(mail_use(outlook::SEARCH_MESSAGES), None);
+
+        for &tool in outlook::CALENDAR_OFFERED {
+            let writes = [outlook::CREATE_EVENT, outlook::UPDATE_EVENT].contains(&tool);
+            assert_eq!(
+                reason(Some(CatalogueId::OutlookCalendar), tool).this_time_only(),
+                writes,
+                "{tool}"
+            );
+            assert_eq!(mail_use(tool), None, "{tool}");
+        }
     }
 
     #[test]
@@ -315,6 +333,10 @@ mod tests {
         assert_eq!(
             ids(Some(CatalogueId::Outlook), &["messageId"]),
             ["/messageId"]
+        );
+        assert_eq!(
+            ids(Some(CatalogueId::OutlookCalendar), &["eventId"]),
+            ["/eventId"]
         );
         // The user may paste a file's link, and another server's names say
         // nothing sure.

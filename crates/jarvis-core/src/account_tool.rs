@@ -1,7 +1,7 @@
 //! The core tool that links an account Jarvis knows (ADR-0134): « lis mes
 //! mails » with no mailbox linked. `connections.link` takes an account of the
 //! catalogue (Gmail, Google Agenda, Google Drive, Sheets, Docs, Slides,
-//! Outlook), never
+//! Outlook, Agenda Outlook), never
 //! an address. The gate asks it on a card whatever the tool's permission
 //! (`permissions/connections_card.rs`);
 //! once allowed, the sign-in page opens in the browser, and the call ends
@@ -61,6 +61,7 @@ pub(crate) fn spec() -> ToolSpec {
                         CatalogueId::GoogleDocs,
                         CatalogueId::GoogleSlides,
                         CatalogueId::Outlook,
+                        CatalogueId::OutlookCalendar,
                     ],
                 },
             },
@@ -112,6 +113,7 @@ pub(crate) fn account_name(account: CatalogueId, lang: Lang) -> String {
         CatalogueId::GoogleDocs => "Google Docs",
         CatalogueId::GoogleSlides => "Google Slides",
         CatalogueId::Outlook => "Outlook",
+        CatalogueId::OutlookCalendar => return messages::account_outlook_calendar(lang),
     };
     name.to_owned()
 }
@@ -267,7 +269,8 @@ fn linked(account: CatalogueId, name: &str) -> String {
         | CatalogueId::GoogleDrive
         | CatalogueId::GoogleSheets
         | CatalogueId::GoogleDocs
-        | CatalogueId::GoogleSlides => "",
+        | CatalogueId::GoogleSlides
+        | CatalogueId::OutlookCalendar => "",
     };
     format!(
         "{name} is linked and its tools are available. Go on with the user's request now, with \

@@ -15,7 +15,8 @@ use serde::{Deserialize, Serialize};
 struct Header {
     generation: u8,
     parts: u16,
-    /// Signed in with the right to send. A header written before it has none:
+    /// Signed in with the rights asked now, the right to send among a
+    /// mailbox's. A header written before it has none:
     /// that sign-in is not used, and the user signs in once more.
     #[serde(default)]
     sends: bool,

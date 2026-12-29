@@ -30,7 +30,7 @@
 
 use std::collections::HashMap;
 use std::sync::Arc;
-use std::sync::mpsc::{self, Receiver, Sender, SyncSender, TrySendError};
+use std::sync::mpsc::TrySendError;
 use std::thread::JoinHandle;
 
 use jarvis_protocol::{Lang, TurnId, VoiceEvent};
@@ -38,6 +38,7 @@ use parking_lot::Mutex;
 use tokio_util::sync::CancellationToken;
 
 use super::ports::{AudioOutput, Speech, TtsEngine};
+use crate::channel::{self, Receiver, Sender, SyncSender};
 use crate::clock::Clock;
 use crate::priority::{SystemPriority, raise_voice_thread};
 
@@ -129,8 +130,8 @@ impl Speaker {
         clock: Arc<dyn Clock>,
         events: impl FnMut(VoiceEvent) + Send + 'static,
     ) -> Result<Self, SpeakerError> {
-        let (commands, from_core) = mpsc::channel();
-        let (to_playback, from_synthesis) = mpsc::sync_channel(1);
+        let (commands, from_core) = channel::channel(&clock);
+        let (to_playback, from_synthesis) = channel::sync_channel(&clock, 1);
         let wake = to_playback.clone();
         let playback_clock = Arc::clone(&clock);
         let playback = std::thread::Builder::new()
@@ -440,7 +441,7 @@ fn synthesize(
             .send(ToPlayback::SentenceEnd(sentence.stop))
             .is_ok()
     };
-    for command in commands {
+    for command in commands.iter() {
         let open = match command {
             ToSynthesis::Sentence(sentence) => speak(sentence),
             ToSynthesis::EndTurn { turn_id, stopped } => playback

@@ -104,7 +104,7 @@ pub enum EngineEvent {
     /// An allowed call starts whose tool is slow (its manifest's `slow`),
     /// or gave a long file that the core reads in parts (ADR-0179):
     /// the sentence that says the wait, in the turn's language, said by
-    /// the core in place of the spoken wait announcement (ADR-0108).
+    /// the core, never the model (ADR-0108).
     ToolSlow {
         /// The slow call, so its [`EngineEvent::ToolResult`] closes its own
         /// wait notice even when adjacent reads run together.

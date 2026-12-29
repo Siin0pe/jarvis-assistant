@@ -102,7 +102,7 @@ async fn the_wait_is_shown_never_said_and_closed_by_the_calls_result() {
     assert_eq!(w.notice.text, AWAITED);
     assert!(!w.notice.spoken, "« stop » in it would end the turn");
     after(60_000).await;
-    assert_eq!(w.voice.spoken(), [], "nor « Je m'en occupe »");
+    assert_eq!(w.voice.spoken(), []);
 
     w.engine.send(EngineEvent::ToolResult {
         result: ToolResult {
