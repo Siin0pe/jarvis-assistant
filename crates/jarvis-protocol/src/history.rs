@@ -256,6 +256,7 @@ mod tests {
                 "turnId": "t1",
                 "request": "Quelle heure est-il ?",
                 "answer": "Il est 9 h 30.",
+                "lang": "en",
             })
         );
         assert_eq!(serde_json::from_value::<Exchange>(value).unwrap(), exchange);
@@ -263,6 +264,7 @@ mod tests {
             "turnId": "t1",
             "request": null,
             "answer": "Bonjour.",
+            "lang": "fr",
             "extra": true,
         });
         assert!(serde_json::from_value::<Exchange>(extra).is_err());

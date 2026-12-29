@@ -70,6 +70,7 @@ describe("coreCenter", () => {
     expect(coreCenter(searching, coreMode(searching))).toEqual({
       title: "Je réfléchis",
       caption: "Chercher les horaires de la piscine",
+      captionLang: "fr",
     });
     const reading = await stateAt("tool_turn", 2_500);
     expect(coreCenter(reading, coreMode(reading)).caption).toBe("Lire la page de la piscine");

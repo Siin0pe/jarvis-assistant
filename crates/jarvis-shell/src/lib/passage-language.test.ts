@@ -3,20 +3,28 @@
 // their language (WCAG 3.1.2): the settings' for tool labels and suggestions,
 // the turn's for what was asked, answered and done.
 import { describe, expect, it, vi } from "vitest";
+import Approval from "./approval/Approval.svelte";
 import ApprovalCard from "./approval/ApprovalCard.svelte";
 import type { Send } from "./bridge/send";
 import Answer from "./fullscreen/answer/Answer.svelte";
+import AnswerPanel from "./fullscreen/answer/AnswerPanel.svelte";
+import CentralCore from "./fullscreen/core/CentralCore.svelte";
 import { coreCenter } from "./fullscreen/core/mode";
 import RecentExchanges from "./fullscreen/exchanges/RecentExchanges.svelte";
 import { activityRows } from "./fullscreen/panels/activity";
 import ActivityPanel from "./fullscreen/panels/ActivityPanel.svelte";
 import Suggestions from "./fullscreen/Suggestions.svelte";
+import type { SessionActions } from "./history/actions.svelte";
+import type { SessionReader } from "./history/session.svelte";
+import SessionDetail from "./history/SessionDetail.svelte";
 import { actionsOf } from "./history/turns";
 import { localizedIn } from "./localized";
 import type { Event } from "./protocol/Event";
 import type { PermissionRequest } from "./protocol/PermissionRequest";
 import type { Turn } from "./protocol/Turn";
+import Reply from "./reduced/Reply.svelte";
 import { apply, initialState, type HudState } from "./stores/hud";
+import { HudStore } from "./stores/hud.svelte";
 import { find, render } from "./ui/test/mount";
 
 const LABEL = { en: "Read a file", fr: "Lire un fichier" };
@@ -34,6 +42,44 @@ function englishTurn(): HudState {
   ];
   events.forEach((event, i) => apply(state, { seq: i + 1, tsMs: i, turnId: "t", event }));
   return state;
+}
+
+/** A store fed an English turn, still running, its answer begun. */
+function englishStore(): HudStore {
+  const store = new HudStore({ now: () => 0 });
+  const events: Event[] = [
+    { type: "turn.started", lang: "en", input: { source: "text", text: "Read my notes" } },
+    { type: "turn.delta", text: "Here they are." },
+  ];
+  events.forEach((event, i) => store.receive({ seq: i + 1, tsMs: i, turnId: "t", event }));
+  return store;
+}
+
+/** The card of one deletion, summed up in English. */
+function deletionRequest(): PermissionRequest {
+  const summary = "Delete notes.txt";
+  return {
+    plan: {
+      id: "p",
+      calls: [
+        {
+          call: { id: "c", pluginId: "jarvis.files", tool: "files.delete", arguments: {}, decision: null, summary },
+          summary,
+          readOnly: false,
+          reason: null,
+          needsValidation: true,
+          value: null,
+          folder: null,
+          always: "tool",
+          connection: null,
+        },
+      ],
+      announcement: summary,
+      untrustedSources: [],
+    },
+    always: "tool",
+    spokenYes: true,
+  };
 }
 
 const lang = (root: ParentNode, selector: string) => find(root, selector).getAttribute("lang");
@@ -95,31 +141,60 @@ describe("the language of each passage", () => {
   });
 
   it("is the turn's on the card's question", () => {
-    const summary = "Delete notes.txt";
-    const request: PermissionRequest = {
-      plan: {
-        id: "p",
-        calls: [
-          {
-            call: { id: "c", pluginId: "jarvis.files", tool: "files.delete", arguments: {}, decision: null, summary },
-            summary,
-            readOnly: false,
-            reason: null,
-            needsValidation: true,
-            value: null,
-            folder: null,
-            always: "tool",
-            connection: null,
-          },
-        ],
-        announcement: summary,
-        untrustedSources: [],
-      },
-      always: "tool",
-      spokenYes: true,
-    };
-    const root = render(ApprovalCard, { request, lang: "en", listening: false, onanswer: () => {} });
+    const root = render(ApprovalCard, { request: deletionRequest(), lang: "en", listening: false, onanswer: () => {} });
     expect(lang(root, "h2")).toBe("en");
+  });
+
+  it("is the turn's on the card the store opens", () => {
+    const store = englishStore();
+    store.receive({ seq: 3, tsMs: 3, turnId: "t", event: { type: "permission.request", request: deletionRequest() } });
+    const root = render(Approval, { store, send: vi.fn<Send>(async () => ({ status: "accepted" })) });
+    expect(lang(root, "h2")).toBe("en");
+  });
+
+  it("is the turn's on the reduced window's request and answer", () => {
+    const root = render(Reply, { store: englishStore() });
+    expect(lang(root, ".request p")).toBe("en");
+    expect(lang(root, ".answer p")).toBe("en");
+  });
+
+  it("is the turn's on the whole answer's panel, its subtitle too", () => {
+    const root = render(AnswerPanel, { request: "Read", text: "Done.", lang: "en", receipts: [], onclose: () => {} });
+    expect(lang(root, ".subtitle")).toBe("en");
+    expect(lang(root, ".text-answer")).toBe("en");
+  });
+
+  it("is the step's on the core's caption", () => {
+    const store = new HudStore({ now: () => 0 });
+    const call = { id: "a", pluginId: "jarvis.files", tool: "files.list", arguments: {}, decision: null, summary: "List the folder" };
+    store.receive({ seq: 1, tsMs: 1, turnId: "t", event: { type: "turn.started", lang: "en", input: { source: "text", text: "List" } } });
+    store.receive({ seq: 2, tsMs: 2, turnId: "t", event: { type: "tool.call", call } });
+    const root = render(CentralCore, { store });
+    expect(lang(root, ".caption")).toBe("en");
+  });
+
+  it("is each turn's in a past conversation", () => {
+    const turn: Turn = {
+      id: "t",
+      sessionId: "s",
+      input: { source: "text", text: "Read my notes" },
+      lang: "en",
+      output: "Here they are.",
+      status: "done",
+      toolCalls: [],
+      toolResults: [],
+      latency: null,
+      startedAtMs: 0,
+      endedAtMs: 1,
+    };
+    const session = { id: "s", turns: [turn], profile: "p", createdAtMs: 0, updatedAtMs: 1 };
+    const root = render(SessionDetail, {
+      reader: { loading: false, failure: null, session } as unknown as SessionReader,
+      actions: { busy: false, confirming: null, failure: null } as unknown as SessionActions,
+      nowMs: 1,
+      listed: true,
+    });
+    for (const selector of ["h1", ".request", ".answer"]) expect(lang(root, selector)).toBe("en");
   });
 
   it("is the turn's on a past action, the settings' on a tool's label alone", () => {
