@@ -23,9 +23,9 @@ pub(super) const ANNOUNCEMENT_CHARS: usize = FLOW_CHARS;
 /// `calls`, in the same order), in the turn's language: every step is said
 /// in it. Past `ANNOUNCEMENT_CHARS`, the names of the steps alone: each
 /// tool's label, a step as it is said for a tool that declares none, or that
-/// acts online, sends a mail or deletes a folder with its content: who gets
-/// the mail and which folder goes are said, or a « oui » would accept them
-/// unheard (ADR-0130).
+/// acts online, sends a mail or deletes a folder with its content: who gets a
+/// mail Jarvis knows to be one and which folder goes are said, or a « oui »
+/// would accept them unheard (ADR-0130).
 pub(super) fn announcement(
     facts: &PlanFacts<'_>,
     calls: &[PlannedCall],

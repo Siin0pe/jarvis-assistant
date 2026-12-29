@@ -365,7 +365,7 @@ fn a_mail_of_a_known_server_says_to_whom_in_its_own_words() {
     let rules = ToolRules {
         effect: ToolEffect::Changes {
             confirm: Some(ToolConfirmation {
-                reason: PermissionReason::OnlineIrreversible,
+                reason: PermissionReason::SendMail,
                 when: None,
             }),
             receipt: Some(Localized::en_fr("Email forwarded", "Mail transféré")),
