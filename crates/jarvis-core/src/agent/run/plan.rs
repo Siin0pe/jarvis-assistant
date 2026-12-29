@@ -380,8 +380,7 @@ impl<'a> PlanState<'a> {
         // built-in plugin calls with trusted output also keep them in memory
         // so later turns can replay `{id: name}` (ADR-0184).
         if let Some(names) = result.names.take() {
-            if result.outcome == ToolOutcome::Done
-                && trusted_plugin_output(&*ctx.parts.gate, call)
+            if result.outcome == ToolOutcome::Done && trusted_plugin_output(&*ctx.parts.gate, call)
             {
                 // `seen.names` keeps the turn-local copy; `names` moves into
                 // `call_names` for replay in later turns.

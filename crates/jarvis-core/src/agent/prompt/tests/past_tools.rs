@@ -176,9 +176,15 @@ fn a_builtin_plugins_remembered_names_replay_compactly_and_keep_the_latest() {
         .collect();
     assert_eq!(tool_texts.len(), 2);
     // Only `{id: name}` is replayed, never the dated result text.
-    assert!(tool_texts[0].contains(r#"{"r1":"Ancien"}"#), "{tool_texts:?}");
+    assert!(
+        tool_texts[0].contains(r#"{"r1":"Ancien"}"#),
+        "{tool_texts:?}"
+    );
     assert!(!tool_texts[0].contains("tomorrow 09:00"), "{tool_texts:?}");
-    assert!(tool_texts[1].contains(r#"{"r1":"Nouveau"}"#), "{tool_texts:?}");
+    assert!(
+        tool_texts[1].contains(r#"{"r1":"Nouveau"}"#),
+        "{tool_texts:?}"
+    );
     // Latest replayed name wins without erasing to `None`.
     assert_eq!(replayed.get(&plugin, "r1"), Some("Nouveau"));
 }

@@ -453,8 +453,7 @@ fn reminder_name(state: &Store, id: &str) -> BTreeMap<String, String> {
         .reminders
         .iter()
         .find(|one| one.id == id)
-        .map(|one| BTreeMap::from([(one.id.clone(), one.text.clone())]))
-        .unwrap_or_default()
+        .map_or_default(|one| BTreeMap::from([(one.id.clone(), one.text.clone())]))
 }
 
 /// What Jarvis says of the reminder `id`, just changed.

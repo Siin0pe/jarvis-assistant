@@ -148,9 +148,7 @@ pub(super) fn has_named_id(text: &str, id: &str) -> bool {
     let Some(json) = text.strip_prefix(EARLIER_NAMED) else {
         return false;
     };
-    serde_json::from_str::<BTreeMap<String, String>>(json)
-        .ok()
-        .is_some_and(|map| map.contains_key(id))
+    serde_json::from_str::<BTreeMap<String, String>>(json).is_ok_and(|map| map.contains_key(id))
 }
 
 /// `value` with nothing but its ids and what leads to them.

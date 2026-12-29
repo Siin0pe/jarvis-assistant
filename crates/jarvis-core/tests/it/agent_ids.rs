@@ -290,7 +290,11 @@ async fn an_earlier_plugin_id_is_replayed_and_forces_a_named_card_even_on_always
         .await
         .unwrap();
 
-    let first_events = run(&engine, turn_context("t1", "Quels sont mes rappels ?", vec![])).await;
+    let first_events = run(
+        &engine,
+        turn_context("t1", "Quels sont mes rappels ?", vec![]),
+    )
+    .await;
     assert_eq!(status(&first_events).0, TurnStatus::Done);
     let first_turn = recorded_turn("t1", "Quels sont mes rappels ?", &first_events);
 
@@ -320,7 +324,10 @@ async fn an_earlier_plugin_id_is_replayed_and_forces_a_named_card_even_on_always
     let planned = &request.plan.calls[0];
     assert!(planned.needs_validation);
     assert_eq!(planned.reason, Some(PermissionReason::EarlierId));
-    assert_eq!(planned.summary, "Modifier un rappel : « Appeler le garage »");
+    assert_eq!(
+        planned.summary,
+        "Modifier un rappel : « Appeler le garage »"
+    );
 
     assert_eq!(
         permissions::decide(&gate, &request.plan, UserDecision::AllowOnce, Vec::new()).await,
@@ -376,7 +383,12 @@ async fn a_tool_set_to_never_stays_refused_with_an_earlier_id() {
         found: &[],
     };
     let reviewed = gate
-        .review(&TurnId::new("t2"), vec![call], &facts, &CancellationToken::new())
+        .review(
+            &TurnId::new("t2"),
+            vec![call],
+            &facts,
+            &CancellationToken::new(),
+        )
         .await;
     assert_eq!(reviewed.len(), 1);
     assert!(matches!(reviewed[0].verdict, Verdict::Refuse { .. }));

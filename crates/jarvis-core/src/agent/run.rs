@@ -217,12 +217,8 @@ async fn turn(
             deferred.set_room(budget.tools_share(), &request.tools);
             let messages = &request.messages;
             let aside = set_aside(parts, context, &deferred, calls, messages, &reader, opening);
-            let within = Within::new(
-                &context.turn,
-                &deferred,
-                reading.within(with_tools),
-                &earlier_ids,
-            );
+            let files = reading.within(with_tools);
+            let within = Within::new(&context.turn, &deferred, files, &earlier_ids);
             let (messages, seen) = (&mut request.messages, &mut opening.seen);
             // Before the images of the calls that run, which a message of the
             // user's holds: every call is answered first.
@@ -237,15 +233,9 @@ async fn turn(
                 let ended = finish_no_calls(next, &retry, lang, cancel, events).await;
                 return ended.map(drop);
             }
-            if outcome.tools_joined || aside.already_linked {
-                let refreshed =
-                    refresh_tools(parts, context, budget, &mut deferred, &mut request, cancel)
-                        .await?;
-                reader.set_owners(refreshed.owners);
-                with_tools = refreshed.with_tools;
-            } else if deferred.add_asked(&mut request.tools) {
-                with_tools = budget.less_tools(&request.tools);
-            }
+            let joined = outcome.tools_joined || aside.already_linked;
+            let tools = (&mut deferred, &mut reader, &mut with_tools);
+            update_tools(parts, context, budget, tools, &mut request, joined, cancel).await?;
             if let Some(quiet) = outcome.quiet {
                 return ending::end_quietly(quiet, context, said, cancel, events).await;
             }
@@ -382,6 +372,28 @@ fn paired(
         calls.push((model_id, checked.call));
     }
     (calls, earlier_ids)
+}
+
+/// Updates the offered tools after a plan ran: refreshes all tools when a
+/// plugin or account joined, else adds any deferred tools loaded this step.
+async fn update_tools(
+    parts: &Parts,
+    context: &TurnContext,
+    budget: prompt::PromptBudget,
+    tools: (&mut Deferred, &mut CallReader<'_>, &mut prompt::PromptBudget),
+    request: &mut ChatRequest,
+    joined: bool,
+    cancel: &CancellationToken,
+) -> Result<(), Stop> {
+    let (deferred, reader, with_tools) = tools;
+    if joined {
+        let refreshed = refresh_tools(parts, context, budget, deferred, request, cancel).await?;
+        reader.set_owners(refreshed.owners);
+        *with_tools = refreshed.with_tools;
+    } else if deferred.add_asked(&mut request.tools) {
+        *with_tools = budget.less_tools(&request.tools);
+    }
+    Ok(())
 }
 
 /// Applies `next` after a step with no tool call: returns `Some(thinking)`
