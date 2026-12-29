@@ -1,4 +1,4 @@
-# ADR-0184: Tools declare `hearsRequest` instead of the core naming reminders
+# ADR-0191: Tools declare `hearsRequest` instead of the core naming reminders
 
 - Status: Proposed
 - Date: 2026-12-29

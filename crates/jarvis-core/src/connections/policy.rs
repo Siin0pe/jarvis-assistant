@@ -8,7 +8,7 @@
 //! of another server unless its name says it only reads, drafts or labels: a
 //! catalogue server's name can only make a tool asked more, never less.
 
-use jarvis_protocol::connection::gmail;
+use jarvis_protocol::connection::{gmail, outlook};
 use jarvis_protocol::{CatalogueId, MailUse, PermissionReason, ToolAccess, ToolPolicy, ToolSpec};
 
 use super::words::{self, Words};
@@ -58,15 +58,22 @@ const WRITES: [&str; 8] = [
     "create", "add", "update", "set", "write", "insert", "upload", "edit",
 ];
 
-/// Gmail's tools that send a mail to the recipients their arguments name.
-const SENDS_MAIL: [&str; 2] = [gmail::SEND_MESSAGE, gmail::FORWARD];
+/// Whether `tool` of `server` sends a mail to the recipients its arguments
+/// name.
+fn sends_mail(server: Option<CatalogueId>, tool: &str) -> bool {
+    match server {
+        Some(CatalogueId::Gmail) => [gmail::SEND_MESSAGE, gmail::FORWARD].contains(&tool),
+        Some(CatalogueId::Outlook) => tool == outlook::SEND_MESSAGE,
+        _ => false,
+    }
+}
 
 /// Why `tool`, of the catalogue's `server` or of another one, asks. The
 /// catalogue's servers offer a closed list of tools, so a name is enough to
-/// tell which of them cannot be taken back, and which of Gmail's send a mail.
+/// tell which of them cannot be taken back, and which of a mailbox's send a mail.
 /// Another server's name does not say what it sends, nor what its `to` is.
 pub(super) fn reason(server: Option<CatalogueId>, tool: &str) -> PermissionReason {
-    if server == Some(CatalogueId::Gmail) && SENDS_MAIL.contains(&tool) {
+    if sends_mail(server, tool) {
         return PermissionReason::SendMail;
     }
     let name = tool.to_lowercase();
@@ -265,15 +272,15 @@ mod tests {
     }
 
     #[test]
-    fn outlooks_tools_ask_by_default_and_its_draft_is_a_draft() {
-        use jarvis_protocol::connection::outlook;
-
-        for tool in outlook::OFFERED {
-            assert!(
-                !reason(Some(CatalogueId::Outlook), tool).this_time_only(),
+    fn outlooks_sending_alone_is_asked_each_time_and_its_draft_is_a_draft() {
+        for &tool in outlook::OFFERED {
+            assert_eq!(
+                reason(Some(CatalogueId::Outlook), tool).this_time_only(),
+                tool == outlook::SEND_MESSAGE,
                 "{tool}"
             );
         }
+        assert_eq!(mail_use(outlook::SEND_MESSAGE), Some(MailUse::Sends));
         assert_eq!(mail_use(outlook::CREATE_DRAFT), Some(MailUse::Drafts));
         assert_eq!(mail_use(outlook::SEARCH_MESSAGES), None);
     }
@@ -323,15 +330,21 @@ mod tests {
             };
             for_tool(server, &spec).confirm
         };
-        let sending: Vec<&str> = gmail::OFFERED
-            .iter()
-            .copied()
-            .filter(|tool| asks(Some(CatalogueId::Gmail), tool) == Some(PermissionReason::SendMail))
-            .collect();
-        assert_eq!(sending, [gmail::SEND_MESSAGE, gmail::FORWARD]);
+        let sending = |server, offered: &[&'static str]| -> Vec<&'static str> {
+            offered
+                .iter()
+                .copied()
+                .filter(|tool| asks(Some(server), tool) == Some(PermissionReason::SendMail))
+                .collect()
+        };
+        let mut names = sending(CatalogueId::Gmail, gmail::OFFERED);
+        assert_eq!(names, [gmail::SEND_MESSAGE, gmail::FORWARD]);
+        let from_outlook = sending(CatalogueId::Outlook, outlook::OFFERED);
+        assert_eq!(from_outlook, [outlook::SEND_MESSAGE]);
+        names.extend(from_outlook);
         // The same names elsewhere may send anything, or nothing.
         for server in [None, Some(CatalogueId::GoogleCalendar)] {
-            for tool in sending.iter().chain(&["delete_forwarding_rule"]) {
+            for tool in names.iter().chain(&["delete_forwarding_rule"]) {
                 assert_eq!(
                     asks(server, tool),
                     Some(PermissionReason::OnlineIrreversible),

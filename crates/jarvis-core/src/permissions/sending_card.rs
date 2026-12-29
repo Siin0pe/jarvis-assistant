@@ -196,6 +196,21 @@ mod tests {
     }
 
     #[test]
+    fn an_outlook_sending_names_who_gets_the_mail_and_shows_it_whole() {
+        let (call, said) = worded(
+            jarvis_protocol::connection::outlook::SEND_MESSAGE,
+            PermissionReason::SendMail,
+            json!({ "to": ["paul@example.com"], "subject": "Devis", "body": "Bonjour." }),
+        );
+        assert_eq!(said, "Envoyer un mail à paul@example.com");
+        assert_eq!(call.summary, said);
+        assert_eq!(
+            call.value.as_deref(),
+            Some("À : paul@example.com\nObjet : Devis\n\nBonjour.")
+        );
+    }
+
+    #[test]
     fn a_mail_a_plugin_sends_is_shown_whole() {
         let mut calls = [PlannedCall {
             call: ToolCall {

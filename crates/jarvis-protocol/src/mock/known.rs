@@ -132,7 +132,7 @@ const SERVERS: [ServerSpec; 7] = [
         before: None,
         also: &["hotmail", "outlook.com"],
         reads: &[ConnectionReading::Mail, ConnectionReading::Drafts],
-        changes: &[ConnectionChange::WriteDrafts],
+        changes: &[ConnectionChange::WriteDrafts, ConnectionChange::SendMail],
         suggestion: None,
     },
 ];

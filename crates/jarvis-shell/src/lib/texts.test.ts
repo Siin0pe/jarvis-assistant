@@ -12,6 +12,7 @@ import { texts } from "./texts";
 // Vite reads the options of `import.meta.glob` from the source: each call writes them as a literal.
 const french = import.meta.glob<string>("./texts/*/texts/fr.ftl", { query: "?raw", import: "default", eager: true });
 const english = import.meta.glob<string>("./texts/*/texts/en.ftl", { query: "?raw", import: "default", eager: true });
+const catalogue = import.meta.glob<string>("../../../jarvis-models/src/catalogue.rs", { query: "?raw", import: "default", eager: true });
 const modules = import.meta.glob<string>("./texts/*.ts", { query: "?raw", import: "default", eager: true });
 /** The HUD's other sources: the demo and the specimen pages are data, not texts. */
 const sources = import.meta.glob<string>(
@@ -194,6 +195,16 @@ describe("the HUD's texts", () => {
     }
     const keys = "Control+Shift+Alt+Option+Space+Enter+Escape+Backspace+Tab+Delete+Insert+Home+End+PageUp+PageDown+Numpad1";
     expect(keyLabels(keys, "windows")).toHaveLength(keys.split("+").length);
+  });
+
+  it("name no model of the catalogue, whose names come from the core", () => {
+    const names = Object.values(catalogue).join("").matchAll(/model_name: "([A-Za-z-]*[A-Za-z])/g);
+    const words = new Set([...names].flatMap((name) => name[1].split("-")));
+    expect(words.size).toBeGreaterThan(0);
+    for (const [file, source] of Object.entries({ ...french, ...english })) {
+      // A version may follow the word, as in « Qwen4 »; a letter may not.
+      for (const word of words) expect(source, file).not.toMatch(new RegExp(`(?<!\\p{L})${word}(?!\\p{L})`, "iu"));
+    }
   });
 
   it("speak to the user in the second person singular, in French", () => {

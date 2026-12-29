@@ -11,6 +11,8 @@ pub const SEARCH_MESSAGES: &str = "outlook_search_messages";
 pub const GET_MESSAGE: &str = "outlook_get_message";
 /// Writes a draft.
 pub const CREATE_DRAFT: &str = "outlook_create_draft";
+/// Sends a mail, after its card (ADR-0122).
+pub const SEND_MESSAGE: &str = "outlook_send_message";
 
 /// The tools the model gets.
-pub const OFFERED: &[&str] = &[SEARCH_MESSAGES, GET_MESSAGE, CREATE_DRAFT];
+pub const OFFERED: &[&str] = &[SEARCH_MESSAGES, GET_MESSAGE, CREATE_DRAFT, SEND_MESSAGE];

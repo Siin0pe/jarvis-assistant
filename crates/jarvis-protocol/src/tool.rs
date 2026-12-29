@@ -460,7 +460,7 @@ pub const MCP_META_LANG: &str = "jarvis/lang";
 
 /// Key of the MCP `_meta` field carrying what the user said, a list of
 /// [`SaidTurn`](crate::SaidTurn), on a `tools/call` to a tool declaring
-/// `hearsRequest` (ADR-0182, ADR-0184).
+/// `hearsRequest` (ADR-0182, ADR-0191).
 pub const MCP_META_SAID: &str = "jarvis/said";
 
 /// Key of the MCP `_meta` field of a `tools/call` result that holds an

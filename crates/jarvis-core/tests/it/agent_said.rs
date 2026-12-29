@@ -1,5 +1,5 @@
 //! The user's words go only to a tool whose manifest declares `hearsRequest`
-//! (ADR-0182, ADR-0184), and only such a tool may mark a refused call unrun.
+//! (ADR-0182, ADR-0191), and only such a tool may mark a refused call unrun.
 
 use crate::support::fakes;
 use crate::support::permissions::{DATA, INSTALLATION, MODELS, Paths, Saved, settings};

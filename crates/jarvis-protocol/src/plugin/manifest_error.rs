@@ -198,7 +198,7 @@ pub enum ManifestError {
     #[error("shortcut {0} is not modifiers then one key")]
     BadShortcut(String),
     /// A tool of a plugin not allowed to receive the user's words declares
-    /// `hearsRequest` (ADR-0182, ADR-0184).
+    /// `hearsRequest` (ADR-0182, ADR-0191).
     #[error("plugin {plugin} tool {tool} may not declare hearsRequest")]
     HearsRequestReserved {
         /// The plugin id.

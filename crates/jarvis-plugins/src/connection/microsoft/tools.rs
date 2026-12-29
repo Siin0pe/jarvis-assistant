@@ -1,10 +1,16 @@
 //! Outlook's tools as the model gets them, and the Graph requests they make
-//! (ADR-0189). None sends, moves or deletes a mail. A recipient's argument is
+//! (ADR-0189). None moves or deletes a mail, and only `outlook_send_message`
+//! sends one, after its card (ADR-0122). A recipient's argument is
 //! named as the card reads it (`to`, `cc`, `bcc`, `subject`, `body`), not as
 //! Graph does.
 
-use jarvis_protocol::connection::outlook::{CREATE_DRAFT, GET_MESSAGE, SEARCH_MESSAGES};
+use std::time::Duration;
+
+use jarvis_protocol::connection::outlook::{
+    CREATE_DRAFT, GET_MESSAGE, SEARCH_MESSAGES, SEND_MESSAGE,
+};
 use jarvis_protocol::{AccountAddress, ToolSpec};
+use reqwest::StatusCode;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -17,6 +23,15 @@ use super::graph::{Graph, GraphError};
 /// default page of messages
 /// (<https://learn.microsoft.com/en-us/graph/api/user-list-messages>).
 const PAGE_MESSAGES: u8 = 10;
+
+/// The most a sending waits for Microsoft: a tool's time (30 s, spec §6.2)
+/// less a margin, so that « may have been sent » arrives before the core gives
+/// up on the call, as the mail plugin does.
+const SEND_LIMIT: Duration = Duration::from_secs(27);
+
+/// What the model reads of a mail that may have left.
+pub(super) const MAYBE_SENT: &str = "The e-mail may have been sent: Outlook did not confirm it. \
+     Do not send it again: tell the user, who can look in the sent items.";
 
 /// What the list of mails reads of each.
 const LISTED: &str = "id,subject,from,toRecipients,receivedDateTime,bodyPreview,isRead,isDraft";
@@ -32,6 +47,20 @@ pub(super) fn specs() -> Vec<ToolSpec> {
         name: name.to_owned(),
         description: description.to_owned(),
         input_schema,
+    };
+    // What a mail to write holds, sent or kept as a draft.
+    let mail = || {
+        json!({
+            "type": "object",
+            "properties": {
+                "to": people("The recipients' e-mail addresses."),
+                "cc": people("The copies' e-mail addresses."),
+                "bcc": people("The hidden copies' e-mail addresses."),
+                "subject": text("The subject."),
+                "body": text("The whole text, plain text, no Markdown."),
+            },
+            "required": ["subject", "body"],
+        })
     };
     vec![
         spec(
@@ -60,17 +89,13 @@ pub(super) fn specs() -> Vec<ToolSpec> {
         spec(
             CREATE_DRAFT,
             "Writes an e-mail into the user's Outlook drafts. It is not sent.",
-            json!({
-                "type": "object",
-                "properties": {
-                    "to": people("The recipients' e-mail addresses."),
-                    "cc": people("The copies' e-mail addresses."),
-                    "bcc": people("The hidden copies' e-mail addresses."),
-                    "subject": text("The subject."),
-                    "body": text("The whole text, plain text, no Markdown."),
-                },
-                "required": ["subject", "body"],
-            }),
+            mail(),
+        ),
+        spec(
+            SEND_MESSAGE,
+            "Sends an e-mail from the user's Outlook mailbox, once they confirm it. Call it \
+             only when the user asks to send one.",
+            mail(),
         ),
     ]
 }
@@ -90,7 +115,7 @@ struct Read {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Draft {
+struct Mail {
     #[serde(default)]
     to: Vec<String>,
     #[serde(default)]
@@ -106,9 +131,19 @@ struct Draft {
 struct NewMessage {
     subject: String,
     body: Body,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
     to_recipients: Vec<Recipient>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
     cc_recipients: Vec<Recipient>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
     bcc_recipients: Vec<Recipient>,
+}
+
+/// The body of `sendMail`, which keeps the mail in the sent items by default
+/// (<https://learn.microsoft.com/en-us/graph/api/user-sendmail>).
+#[derive(Serialize)]
+struct Sending {
+    message: NewMessage,
 }
 
 #[derive(Serialize)]
@@ -207,6 +242,7 @@ pub(super) async fn run(
         SEARCH_MESSAGES => search(graph, aliases, arguments(given)?).await,
         GET_MESSAGE => read(graph, aliases, &arguments(given)?).await,
         CREATE_DRAFT => draft(graph, arguments(given)?).await,
+        SEND_MESSAGE => send(graph, arguments(given)?).await,
         _ => Err(format!("Nothing was done: there is no tool `{name}`.")),
     }
 }
@@ -291,17 +327,21 @@ async fn read(graph: &Graph, aliases: &Aliases, read: &Read) -> Result<String, R
     .to_string())
 }
 
-async fn draft(graph: &Graph, draft: Draft) -> Result<String, Refusal> {
-    let message = NewMessage {
-        subject: draft.subject,
+fn message(mail: Mail) -> Result<NewMessage, Refusal> {
+    Ok(NewMessage {
+        subject: mail.subject,
         body: Body {
             content_type: "Text",
-            content: draft.body,
+            content: mail.body,
         },
-        to_recipients: recipients("to", &draft.to)?,
-        cc_recipients: recipients("cc", &draft.cc)?,
-        bcc_recipients: recipients("bcc", &draft.bcc)?,
-    };
+        to_recipients: recipients("to", &mail.to)?,
+        cc_recipients: recipients("cc", &mail.cc)?,
+        bcc_recipients: recipients("bcc", &mail.bcc)?,
+    })
+}
+
+async fn draft(graph: &Graph, draft: Mail) -> Result<String, Refusal> {
+    let message = message(draft)?;
     let url = address(graph, &["me", "messages"])?;
     // The status says the draft is saved: a lost body must not ask for a second.
     graph
@@ -309,6 +349,47 @@ async fn draft(graph: &Graph, draft: Draft) -> Result<String, Refusal> {
         .await
         .map_err(|err| said(&err))?;
     Ok("The e-mail is saved in the user's Outlook drafts. It was not sent.".to_owned())
+}
+
+async fn send(graph: &Graph, mail: Mail) -> Result<String, Refusal> {
+    if mail.to.is_empty() && mail.cc.is_empty() && mail.bcc.is_empty() {
+        return Err("Nothing was done: the e-mail has no recipient.".to_owned());
+    }
+    let sending = Sending {
+        message: message(mail)?,
+    };
+    let url = address(graph, &["me", "sendMail"])?;
+    let answered = tokio::time::timeout(
+        SEND_LIMIT,
+        graph.request(|http| http.post(url.clone()).json(&sending)),
+    )
+    .await;
+    match answered {
+        Ok(Ok(_accepted)) => Ok("Outlook took the e-mail and sends it.".to_owned()),
+        Ok(Err(err)) if never_left(&err) => Err(format!("The e-mail was not sent. {}", said(&err))),
+        Ok(Err(err)) => {
+            tracing::warn!(error = %err, "an Outlook sending was not confirmed");
+            Err(MAYBE_SENT.to_owned())
+        }
+        Err(_elapsed) => {
+            tracing::warn!("an Outlook sending got no answer in time");
+            Err(MAYBE_SENT.to_owned())
+        }
+    }
+}
+
+/// Whether a failed sending surely sent nothing: no token was had, or Graph
+/// refused the request. A server's error or a lost answer may follow a mail
+/// that left.
+fn never_left(err: &GraphError) -> bool {
+    match err {
+        GraphError::Account(_) => true,
+        GraphError::Status(status) => {
+            status.is_redirection()
+                || (status.is_client_error() && *status != StatusCode::REQUEST_TIMEOUT)
+        }
+        GraphError::NoAnswer => false,
+    }
 }
 
 /// A Graph recipient on one line: its name and address.
@@ -359,7 +440,24 @@ mod tests {
         assert_eq!(names, OFFERED);
         assert!(arguments::<Search>(&json!({ "folder": "junk" })).is_err());
         assert!(arguments::<Read>(&json!({ "messageId": "1", "raw": true })).is_err());
-        assert!(arguments::<Draft>(&json!({ "subject": "s", "body": "b", "send": true })).is_err());
+        assert!(arguments::<Mail>(&json!({ "subject": "s", "body": "b", "send": true })).is_err());
+    }
+
+    #[test]
+    fn only_a_refusal_before_or_by_graph_says_a_mail_never_left() {
+        let status = |code: u16| GraphError::Status(StatusCode::from_u16(code).unwrap());
+        for err in [
+            GraphError::Account(MicrosoftError::SignIn),
+            status(302),
+            status(400),
+            status(403),
+            status(429),
+        ] {
+            assert!(never_left(&err), "{err}");
+        }
+        for err in [GraphError::NoAnswer, status(408), status(500), status(504)] {
+            assert!(!never_left(&err), "{err}");
+        }
     }
 
     #[test]
@@ -385,7 +483,7 @@ mod tests {
             let refusal = recipients("to", &[wrong.to_owned()]).err().unwrap();
             assert!(!refusal.contains(wrong), "{refusal}");
         }
-        let wrong_type = arguments::<Draft>(&json!({ "to": "x@example.com" }));
+        let wrong_type = arguments::<Mail>(&json!({ "to": "x@example.com" }));
         assert!(!wrong_type.err().unwrap().contains("x@example.com"));
     }
 }

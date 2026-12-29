@@ -85,7 +85,7 @@ fn a_receipt_is_a_template_in_each_language() {
 
 #[test]
 fn hears_request_is_reserved_to_the_reminders_plugin() {
-    // Another plugin may not ask for what the user said (ADR-0182, ADR-0184).
+    // Another plugin may not ask for what the user said (ADR-0182, ADR-0191).
     let refused = tool(", hearsRequest = true");
     assert!(
         matches!(

@@ -44,7 +44,7 @@ Run from the repository root.
 | Check that each outside crate stays in the module that owns it | `node .github/scripts/check-crate-responsibilities.mjs` (the same cargo-modules graph; the map is in `check-crate-responsibilities/responsibilities.mjs`) |
 | Check that a workspace crate depends only on the crates its entry allows | `node .github/scripts/check-crate-graph.mjs` (the allowed edges and their reasons are in `check-crate-graph/graph.mjs`) |
 | Check that no Rust file passes 800 lines | `node .github/scripts/check-file-length.mjs` |
-| Check the files agents read: the root `AGENTS.md` at or below 6 KiB, each bullet at or below 500 characters, each rule file under its byte ceiling, each `AGENTS.md` chain within 32 KiB, a `CLAUDE.md` beside each `AGENTS.md`, no rule written twice, no broken link or reference, every cited repository path present, and every `node` file/glob and `npm` script in `Commands` present | `node .github/scripts/check-agent-docs.mjs` (ADR-0176) |
+| Check the files agents read: the root `AGENTS.md` at or below 6 KiB, each bullet at or below 500 characters, each rule file under its byte ceiling, each `AGENTS.md` chain within 32 KiB, a `CLAUDE.md` beside each `AGENTS.md`, no rule written twice, no ADR number taken twice, no broken link or reference, every cited repository path present, and every `node` file/glob and `npm` script in `Commands` present | `node .github/scripts/check-agent-docs.mjs` (ADR-0176) |
 | Test the CI scripts | `node --test ".github/scripts/**/*.test.mjs"` |
 | Check that no dependency is unused | `node .github/scripts/check-unused-dependencies.mjs` ([cargo-machete](https://github.com/bnjbvr/cargo-machete); `cargo install cargo-machete@0.10.1 --locked`) |
 | Check that each feature of a crate builds alone | `node .github/scripts/check-features.mjs` ([cargo-hack](https://github.com/taiki-e/cargo-hack); `cargo install cargo-hack@0.6.48 --locked`) |
@@ -263,7 +263,7 @@ Once, by the repository owner: generate the update key with `npx tauri signer ge
 
 For Google Agenda and Gmail, once too: create Jarvis's Google client ([steps](research/connections.md), [ADR-0121](decisions/ADR-0121-google-client-of-jarvis.md)) and add the repository secrets `JARVIS_GOOGLE_CLIENT_ID` and `JARVIS_GOOGLE_CLIENT_SECRET` (the repository's, not the `release` environment's: the build job reads them before the approval). Never write them in a file of the repository. Without them the build works, and does not offer Google Agenda nor Gmail.
 
-For Outlook, once too: register Jarvis in Microsoft Entra ([ADR-0189](decisions/ADR-0189-outlook-over-microsoft-graph.md)): accounts « Any Entra ID tenant + personal Microsoft accounts », platform « Mobile and desktop applications » with the redirect `http://localhost/callback`, no secret, delegated Graph permissions `User.Read` and `Mail.ReadWrite`; then add its application id as the repository secret `JARVIS_MICROSOFT_CLIENT_ID`. Without it the build works, and does not offer Outlook.
+For Outlook, once too: register Jarvis in Microsoft Entra ([ADR-0189](decisions/ADR-0189-outlook-over-microsoft-graph.md)): accounts « Any Entra ID tenant + personal Microsoft accounts », platform « Mobile and desktop applications » with the redirect `http://localhost/callback`, no secret, delegated Graph permissions `User.Read`, `Mail.ReadWrite` and `Mail.Send`; then add its application id as the repository secret `JARVIS_MICROSOFT_CLIENT_ID`. Without it the build works, and does not offer Outlook.
 
 For each release:
 
