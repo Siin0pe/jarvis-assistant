@@ -333,7 +333,9 @@ mod tests {
         );
         assert!(state.changes_heard("reminders.create"));
         // Another owner with the same tool name does not hide it.
-        state.policies.insert((other, "reminders.create".to_owned()), rule(false, change));
+        state
+            .policies
+            .insert((other, "reminders.create".to_owned()), rule(false, change));
         assert!(state.changes_heard("reminders.create"));
         // Re-registering the same owner without `hearsRequest` shadows `left`.
         state.policies.insert(
