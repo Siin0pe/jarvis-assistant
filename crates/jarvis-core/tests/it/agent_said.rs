@@ -194,7 +194,7 @@ async fn a_tool_without_hears_request_gets_no_words_and_its_unrun_is_ignored() {
     )
     .await;
 
-    assert!(tools.heard.lock().is_empty());
+    assert_eq!(*tools.heard.lock(), Vec::new());
     assert_eq!(model.requests().len(), 2, "the claim is not asked again");
     assert_eq!(status(&events).0, TurnStatus::Done);
 }
