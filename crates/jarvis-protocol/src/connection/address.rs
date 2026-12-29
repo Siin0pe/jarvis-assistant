@@ -403,7 +403,7 @@ impl fmt::Display for ConnectionEnvName {
 /// The value of a local MCP server's environment variable: kept in the
 /// credential store, never in `config.toml`, at most
 /// [`CONNECTION_ENV_VALUE_MAX_CHARS`] characters.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[derive(Clone, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 #[serde(try_from = "String", into = "String")]
 #[ts(export, type = "string")]
 pub struct ConnectionEnvValue(String);
@@ -415,7 +415,7 @@ impl ConnectionEnvValue {
     ///
     /// A [`ConnectionInputError`] saying what does not fit.
     pub fn new(text: &str) -> Result<Self, ConnectionInputError> {
-        if text.chars().count() > CONNECTION_ENV_VALUE_MAX_CHARS {
+        if text.encode_utf16().count() > CONNECTION_ENV_VALUE_MAX_CHARS {
             return Err(ConnectionInputError::EnvValueTooLong);
         }
         if text.contains('\0') {
@@ -445,9 +445,9 @@ impl From<ConnectionEnvValue> for String {
     }
 }
 
-impl fmt::Display for ConnectionEnvValue {
+impl fmt::Debug for ConnectionEnvValue {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.0)
+        f.write_str("ConnectionEnvValue(<redacted>)")
     }
 }
 

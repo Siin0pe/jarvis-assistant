@@ -177,6 +177,14 @@ fn a_local_program_and_its_variables_keep_their_bounds_and_visible_chars() {
         ConnectionEnvValue::new(&"x".repeat(CONNECTION_ENV_VALUE_MAX_CHARS + 1)),
         Err(ConnectionInputError::EnvValueTooLong)
     );
+    // Each non-BMP character takes two UTF-16 code units in Windows' vault.
+    let emoji = "😀".repeat(CONNECTION_ENV_VALUE_MAX_CHARS / 2 + 1);
+    assert_eq!(
+        ConnectionEnvValue::new(&emoji),
+        Err(ConnectionInputError::EnvValueTooLong)
+    );
+    let secret = ConnectionEnvValue::new("s3cr3t-token").unwrap();
+    assert!(!format!("{secret:?}").contains("s3cr3t-token"));
     let names: Vec<ConnectionEnvName> = (0..=CONNECTION_ENV_MAX)
         .map(|n| ConnectionEnvName::new(&format!("KEY_{n}")).unwrap())
         .collect();
