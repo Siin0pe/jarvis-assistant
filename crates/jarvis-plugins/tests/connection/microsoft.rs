@@ -479,7 +479,7 @@ async fn a_redirect_with_another_state_keeps_nothing() {
         "{refused:?}"
     );
     assert!(fake.requests("POST /token").is_empty());
-    assert!(kept(&vault).is_empty());
+    assert_eq!(kept(&vault), Vec::<String>::new());
 }
 
 #[tokio::test]
@@ -503,7 +503,7 @@ async fn a_sign_out_during_a_refresh_leaves_nothing_kept() {
     forgetting.await.unwrap().unwrap();
     // The connection under way may end either way; the store may not.
     let _connected = connecting.await.unwrap();
-    assert!(kept(&vault).is_empty());
+    assert_eq!(kept(&vault), Vec::<String>::new());
     assert!(
         !vault
             .0
