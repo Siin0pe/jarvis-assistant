@@ -15,8 +15,8 @@ pub(crate) use jarvis_protocol::mock::{MockAnswer as Answer, MockChatModel};
 use jarvis_protocol::{
     Awaits, ChatEvent, ChatFinish, ChatMessage, Decision, Engine, EngineError, EngineEvent,
     FinishReason, Lang, Localized, ModelProfile, ModelProfileId, PluginEngineSpec, PluginId,
-    PluginNoticeMessage, ProfileOrigin, RequestedToolCall, SessionId, TokenUsage, ToolCall,
-    ToolCallId, ToolContent, ToolResult, ToolSpec, Turn, TurnContext, TurnId, TurnStatus,
+    PluginNoticeMessage, ProfileOrigin, RequestedToolCall, SaidTurn, SessionId, TokenUsage,
+    ToolCall, ToolCallId, ToolContent, ToolResult, ToolSpec, Turn, TurnContext, TurnId, TurnStatus,
     UserInput,
 };
 use parking_lot::Mutex;
@@ -94,6 +94,8 @@ pub(crate) enum Behavior {
 pub(crate) struct FakeTools {
     pub(crate) tools: Mutex<Vec<(RegisteredTool, Behavior)>>,
     pub(crate) calls: Mutex<Vec<ToolCall>>,
+    /// What came of the user's words with each call that had some.
+    pub(crate) heard: Mutex<Vec<(String, Vec<SaidTurn>)>>,
     pub(crate) langs: Mutex<Vec<Lang>>,
     pub(crate) cancelled: Mutex<Vec<CancellationToken>>,
     pub(crate) registered: Mutex<Vec<PluginId>>,
@@ -159,6 +161,20 @@ pub(crate) fn fails(error: &str) -> Behavior {
 
 #[async_trait]
 impl ToolExecutor for FakeTools {
+    async fn call_with_said(
+        &self,
+        turn_id: &TurnId,
+        lang: Lang,
+        said: &[SaidTurn],
+        call: &ToolCall,
+        cancel: CancellationToken,
+    ) -> ToolResult {
+        if !said.is_empty() {
+            self.heard.lock().push((call.tool.clone(), said.to_vec()));
+        }
+        self.call(turn_id, lang, call, cancel).await
+    }
+
     async fn tools(&self) -> Vec<RegisteredTool> {
         self.tools
             .lock()

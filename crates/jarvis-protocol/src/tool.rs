@@ -458,6 +458,11 @@ pub const MCP_META_TURN_ID: &str = "jarvis/turnId";
 /// `tools/call` (`"fr"` or `"en"`, [`Lang::code`], ADR-0169).
 pub const MCP_META_LANG: &str = "jarvis/lang";
 
+/// Key of the MCP `_meta` field carrying what the user said, a list of
+/// [`SaidTurn`](crate::SaidTurn), on a `tools/call` to the reminders alone
+/// (ADR-0180).
+pub const MCP_META_SAID: &str = "jarvis/said";
+
 /// Key of the MCP `_meta` field of a `tools/call` result that holds an
 /// [`Awaits`].
 pub const MCP_META_AWAITS: &str = "jarvis/awaits";
@@ -635,6 +640,7 @@ mod tests {
     fn the_mcp_turn_id_meta_is_jarvis_turn_id() {
         assert_eq!(MCP_META_TURN_ID, "jarvis/turnId");
         assert_eq!(MCP_META_LANG, "jarvis/lang");
+        assert_eq!(MCP_META_SAID, "jarvis/said");
         assert_eq!(MCP_META_NAMES, "jarvis/names");
     }
 

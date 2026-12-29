@@ -31,6 +31,7 @@ mod pending;
 mod ports;
 mod prompt;
 mod run;
+mod said;
 mod tool_ids;
 
 pub(crate) use attached::is_image;

@@ -112,7 +112,7 @@ fn shared_unit(before: &[&str], rest: &[&str], sum: Sum) -> Option<Duration> {
 /// beside it. For a reminder, « dans » must announce it, or nobody can count
 /// it: « 9 heures 30 minutes » is an hour.
 #[must_use]
-pub fn is_unread(said: &str, timer: bool, start: bool) -> bool {
+pub(crate) fn is_unread(said: &str, timer: bool, start: bool) -> bool {
     let words = words(said);
     let words: Vec<&str> = words.iter().map(String::as_str).collect();
     let found = scan(&words);
@@ -155,7 +155,7 @@ fn is_nearly_a_unit(words: &[&str], at: usize) -> bool {
 /// Whether `said` holds lengths, and `request` each of them, in any words:
 /// « 90 minutes » and « 1h30 ».
 #[must_use]
-pub fn lasts_as_long(request: &str, said: &str) -> bool {
+pub(crate) fn lasts_as_long(request: &str, said: &str) -> bool {
     let wanted = lengths(said).read;
     let asked = lengths(request).read;
     !wanted.is_empty() && wanted.iter().all(|length| asked.contains(length))
@@ -166,7 +166,7 @@ pub fn lasts_as_long(request: &str, said: &str) -> bool {
 /// gives none; a number it holds alone, or with a typing mistake, gives
 /// itself.
 #[must_use]
-pub fn gives(request: &str, said: &str) -> bool {
+pub(crate) fn gives(request: &str, said: &str) -> bool {
     if lengths(said).read.is_empty() || lasts_as_long(request, said) {
         return true;
     }

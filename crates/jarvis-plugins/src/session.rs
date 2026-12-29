@@ -5,7 +5,7 @@ use async_trait::async_trait;
 use jarvis_process::Child;
 use jarvis_protocol::{
     AccountAddress, CallObject, Lang, McpSession, NextEventRequest, PluginId, ProcessExit,
-    Timestamp, ToolCall, ToolResult, ToolSpec, TurnId, UpcomingItem,
+    SaidTurn, Timestamp, ToolCall, ToolResult, ToolSpec, TurnId, UpcomingItem,
 };
 use rmcp::model::{CallToolRequestParams, CallToolResponse, CallToolResult};
 use rmcp::service::{RoleClient, RunningService, ServiceError};
@@ -370,11 +370,22 @@ impl McpSession for RmcpSession {
         call: &ToolCall,
         cancel: CancellationToken,
     ) -> ToolResult {
+        self.call_with_said(turn_id, lang, &[], call, cancel).await
+    }
+
+    async fn call_with_said(
+        &self,
+        turn_id: &TurnId,
+        lang: Lang,
+        said: &[SaidTurn],
+        call: &ToolCall,
+        cancel: CancellationToken,
+    ) -> ToolResult {
         if self.offered.is_target(&call.tool) {
             let reason = format!("Nothing was done: `{}` is not offered here.", call.tool);
             return convert::error_result(&call.id, reason);
         }
-        let params = match self.offered.translate(&call.tool, &call.arguments) {
+        let mut params = match self.offered.translate(&call.tool, &call.arguments) {
             Some(Ok(translated)) => {
                 convert::translated_params(turn_id, lang, translated.tool, translated.arguments)
             }
@@ -394,6 +405,7 @@ impl McpSession for RmcpSession {
                 params
             }
         };
+        convert::add_said(&mut params, said);
         let result = tokio::select! {
             // Dropping the request tells the server (`notifications/cancelled`).
             () = cancel.cancelled() => convert::error_result(&call.id, "the call was cancelled"),

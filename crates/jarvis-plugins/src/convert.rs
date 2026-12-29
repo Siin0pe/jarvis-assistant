@@ -5,7 +5,8 @@ use std::collections::BTreeMap;
 
 use jarvis_protocol::{
     Awaits, Lang, Localized, MCP_META_ANSWER, MCP_META_AWAITS, MCP_META_LANG, MCP_META_NAMES,
-    MCP_META_TURN_ID, ToolCall, ToolCallId, ToolContent, ToolOutcome, ToolResult, ToolSpec, TurnId,
+    MCP_META_SAID, MCP_META_TURN_ID, SaidTurn, ToolCall, ToolCallId, ToolContent, ToolOutcome,
+    ToolResult, ToolSpec, TurnId,
 };
 use rmcp::model::{
     CallToolRequestParams, CallToolResult, ContentBlock, MetaObject, RequestMetaObject, Tool,
@@ -59,6 +60,18 @@ pub(crate) fn translated_params(
     params.arguments = Some(arguments);
     params.meta = Some(turn_meta(turn_id, lang));
     params
+}
+
+/// Adds what the user said to `params` (ADR-0180): nothing for an empty list.
+pub(crate) fn add_said(params: &mut CallToolRequestParams, said: &[SaidTurn]) {
+    if said.is_empty() {
+        return;
+    }
+    // Strings, booleans and lists of them: the conversion does not fail, and
+    // were it to, the reminders would refuse the words sent without it.
+    if let (Some(meta), Ok(said)) = (&mut params.meta, serde_json::to_value(said)) {
+        meta.0.0.insert(MCP_META_SAID.to_owned(), said);
+    }
 }
 
 fn turn_meta(turn_id: &TurnId, lang: Lang) -> RequestMetaObject {
@@ -228,6 +241,17 @@ mod tests {
         assert_eq!(wire["_meta"][MCP_META_TURN_ID], "t-7");
         assert_eq!(wire["_meta"][MCP_META_LANG], "en");
 
+        let mut with_said = call_params(&TurnId::new("t-9"), Lang::Fr, &call(json!({}))).unwrap();
+        add_said(&mut with_said, &[]);
+        let wire = serde_json::to_value(&with_said).unwrap();
+        assert!(wire["_meta"].get(MCP_META_SAID).is_none(), "{wire}");
+        let said = SaidTurn {
+            said: "dix minutes".to_owned(),
+            ..SaidTurn::default()
+        };
+        add_said(&mut with_said, &[said]);
+        let wire = serde_json::to_value(&with_said).unwrap();
+        assert_eq!(wire["_meta"][MCP_META_SAID][0]["said"], "dix minutes");
         let translated = translated_params(
             &TurnId::new("t-8"),
             Lang::Fr,

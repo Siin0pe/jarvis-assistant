@@ -81,16 +81,15 @@ there.
 - `crates/jarvis-core/src/agent/claims.rs`
 - `crates/jarvis-core/src/agent/pending.rs`
 - `crates/jarvis-core/src/agent/run/declined.rs`
-- `crates/jarvis-core/src/agent/given/change.rs`
-- `crates/jarvis-core/src/agent/given/day.rs`
-- `crates/jarvis-core/src/agent/given/number.rs`
 - `crates/jarvis-core/src/agent/given/people.rs`
-- `crates/jarvis-core/src/agent/given/request.rs`
-- `crates/jarvis-core/src/agent/given/unit.rs`
 - `crates/jarvis-voice/src/wake/address/lexicon.rs`
+- `plugins/reminders/src/given/change.rs`
+- `plugins/reminders/src/given/delay.rs`
+- `plugins/reminders/src/given/request.rs`
+- `plugins/reminders/src/said/day.rs`
 
 Some word lists still hold both languages in one file, and take the new words
-there: `crates/jarvis-protocol/src/said_length/`,
+there: `plugins/reminders/src/said_length/`,
 `plugins/reminders/src/said.rs` and `plugins/reminders/src/said/`,
 `plugins/system/src/calculate/words.rs` and
 `crates/jarvis-shell/src-tauri/src/system_paths/spelling.rs` (the usual

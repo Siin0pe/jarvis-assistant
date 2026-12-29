@@ -1,11 +1,11 @@
-//! The calls a request allows beside a change: a creation, and the same change
-//! twice.
+//! The calls a request allows beside a change: a creation, and a new timer the
+//! user wants.
 
-use jarvis_protocol::{ChatMessage, RequestedToolCall, ToolCall};
+use jarvis_protocol::ToolCall;
 use serde_json::json;
 
-use super::super::{Moved, REMINDER_CREATE, is_repeated, moved};
-use super::{dialogue, update};
+use super::super::Moved;
+use super::{REMINDER_CREATE, dialogue, moved, update};
 
 /// The creation of a timer of five minutes.
 fn create() -> ToolCall {
@@ -122,44 +122,4 @@ fn a_new_timer_is_still_created() {
         none,
         "minuteur 5 minutes"
     ]));
-}
-
-/// Asked twice in one turn, « rajoute cinq minutes » would add ten.
-#[test]
-fn a_length_is_added_once_a_turn() {
-    let call = |id: &str, said: &str| update(json!({ "id": id, "timeSaid": said }));
-    let answered = |text: &str| {
-        let mut messages = dialogue(&["rajoute 5 minutes"]);
-        messages.push(ChatMessage::Assistant {
-            text: String::new(),
-            tool_calls: vec![RequestedToolCall {
-                id: "a".to_owned(),
-                name: "reminders.update".to_owned(),
-                arguments: json!({ "id": "r1", "timeSaid": "rajoute 5 minutes" }).to_string(),
-            }],
-        });
-        messages.push(ChatMessage::Tool {
-            call_id: "a".to_owned(),
-            text: text.to_owned(),
-        });
-        messages
-    };
-    let again = call("r1", "5 minutes de plus");
-    let mut done = answered("Reminder updated: was « Minuteur »");
-    assert!(is_repeated(&again, &[], &done));
-    assert!(!is_repeated(&call("r2", "rajoute 5 minutes"), &[], &done));
-    assert!(!is_repeated(&call("r1", "20 minutes"), &[], &done));
-    for failed in [
-        "Not run. Nothing was changed.",
-        "the plugin refused the call: text",
-    ] {
-        assert!(!is_repeated(&again, &[], &answered(failed)), "{failed}");
-    }
-    done.extend(dialogue(&["rajoute encore 5 minutes"]));
-    assert!(!is_repeated(&again, &[], &done), "a new request");
-    assert!(is_repeated(
-        &again,
-        &[("b".to_owned(), again.clone())],
-        &done
-    ));
 }

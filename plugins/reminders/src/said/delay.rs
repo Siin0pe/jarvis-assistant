@@ -1,6 +1,6 @@
 //! A length the user said, « dans dix minutes », counted from now, so the
 //! reminder rings that long after and not at the date the model worked out
-//! (JAR-526). `jarvis_protocol::said_length` reads it.
+//! (JAR-526). `crate::said_length` reads it.
 
 use std::time::Duration;
 

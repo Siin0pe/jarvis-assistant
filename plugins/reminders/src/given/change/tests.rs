@@ -1,14 +1,17 @@
 //! What a call that changes a timer is told, against what the user asked.
 
-use jarvis_protocol::{
-    ChatMessage, PluginId, RequestedToolCall, ToolCall, ToolCallId, ToolContent,
-};
+use jarvis_protocol::{PluginId, SaidTurn, ToolCall, ToolCallId};
 use serde_json::{Value, json};
 
-use super::{HOW_MUCH, Moved, REMINDER_CREATE, REMINDER_SNOOZE, REMINDER_UPDATE, moved};
+use super::{HOW_MUCH, Moved};
+use crate::names::RemindersTool;
 
 mod calls;
 mod open;
+
+const REMINDER_CREATE: &str = "reminders.create";
+const REMINDER_UPDATE: &str = "reminders.update";
+const REMINDER_SNOOZE: &str = "reminders.snooze";
 
 fn update(arguments: Value) -> ToolCall {
     ToolCall {
@@ -22,25 +25,40 @@ fn update(arguments: Value) -> ToolCall {
     }
 }
 
-/// The messages of `turns`, the user's and Jarvis's one after the other. A « ✓ »
+/// What the words of `turns` make of `call`, its new words shown as the
+/// request to write them.
+fn moved(call: &ToolCall, turns: &[SaidTurn]) -> Moved {
+    let tool = RemindersTool::from_name(&call.tool).expect("a reminders tool");
+    let arguments = call.arguments.as_object().expect("an object");
+    match super::moved(tool, arguments, turns) {
+        Moved::Rewrite { words, .. } => Moved::Wrong(format!("timeSaid \"{words}\"").into()),
+        other => other,
+    }
+}
+
+/// The turns of `texts`, the user's and Jarvis's one after the other. A « ✓ »
 /// before Jarvis's text is a change that ran.
-fn dialogue(turns: &[&str]) -> Vec<ChatMessage> {
-    let message = |(at, text): (usize, &&str)| {
-        if at % 2 == 0 {
-            let text = (*text).to_owned();
-            return ChatMessage::User(vec![ToolContent::Text { text }]);
-        }
-        let ran = RequestedToolCall {
-            id: "p1".to_owned(),
-            name: REMINDER_UPDATE.to_owned(),
-            arguments: "{}".to_owned(),
-        };
-        ChatMessage::Assistant {
-            text: text.trim_start_matches('✓').to_owned(),
-            tool_calls: text.starts_with('✓').then_some(ran).into_iter().collect(),
-        }
-    };
-    turns.iter().enumerate().map(message).collect()
+fn dialogue(texts: &[&str]) -> Vec<SaidTurn> {
+    let mut turns: Vec<SaidTurn> = (0..texts.len())
+        .step_by(2)
+        .map(|at| {
+            let before = at.checked_sub(1).map_or("", |before| texts[before]);
+            let before = before.trim_start_matches('✓');
+            let answer = texts.get(at + 1);
+            SaidTurn {
+                said: texts[at].to_owned(),
+                before: before.to_owned(),
+                questions: before
+                    .contains('?')
+                    .then(|| before.to_owned())
+                    .into_iter()
+                    .collect(),
+                done: answer.is_some_and(|text| text.starts_with('✓')),
+            }
+        })
+        .collect();
+    turns.reverse();
+    turns
 }
 
 /// The words a call with a date alone is told to write.
@@ -614,13 +632,9 @@ fn how_much_is_read_through_what_jarvis_adds() {
     let call = update(json!({ "id": "r1", "at": "2026-12-26T03:02" }));
     let turns = ["décale le minuteur", "Je t'écoute.", "une heure"];
     assert!(matches!(moved(&call, &dialogue(&turns)), Moved::Wrong(_)));
-    let mut messages = dialogue(&["prolonge le minuteur", "De combien ?", "5 minutes"]);
-    let mut later = messages[1].clone();
-    if let ChatMessage::Assistant { text, .. } = &mut later {
-        "Dis-moi.".clone_into(text);
-    }
-    messages.insert(2, later);
-    let told = moved(&call, &messages);
+    let mut turns = dialogue(&["prolonge le minuteur", "De combien ?", "5 minutes"]);
+    "Dis-moi.".clone_into(&mut turns[0].before);
+    let told = moved(&call, &turns);
     assert!(
         matches!(&told, Moved::Wrong(told) if told.contains("rajoute 5 minutes")),
         "{told:?}"
@@ -652,29 +666,4 @@ fn a_finished_request_is_not_read_again() {
     }
     let named = [&turns[..4], &["le 20 minutes", "D'accord.", "15 minutes"]].concat();
     assert_eq!(moved(&whole, &dialogue(&named)), Moved::Right);
-}
-
-/// A note follows the user's words in the same message.
-#[test]
-fn a_note_after_the_words_changes_nothing() {
-    let call = update(json!({ "id": "r1", "at": "2026-12-26T03:02" }));
-    let noted = |turns: &[&str]| {
-        let mut messages = dialogue(turns);
-        if let Some(ChatMessage::User(parts)) = messages.last_mut() {
-            parts.push(ToolContent::Text {
-                text: "[Jarvis: the answers above are from earlier]".to_owned(),
-            });
-        }
-        moved(&call, &messages)
-    };
-    let more = noted(&["prolonge le minuteur", "De combien ?", "5 minutes"]);
-    assert!(matches!(more, Moved::Wrong(told) if told.contains("rajoute 5 minutes")));
-    let hour = [
-        "mets un minuteur de dix minutes",
-        "✓C'est fait.",
-        "non, plutôt cinq",
-        "✓C'est fait.",
-        "repousse le rappel du dentiste à 9 heures",
-    ];
-    assert_eq!(noted(&hour), Moved::Untold);
 }

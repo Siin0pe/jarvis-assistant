@@ -3,11 +3,12 @@
 
 use std::time::Duration;
 
-use jarvis_protocol::{CORE_PLUGIN, EngineEvent, Lang, ToolCall, ToolResult, Turn};
+use jarvis_protocol::{CORE_PLUGIN, EngineEvent, Lang, SaidTurn, ToolCall, ToolResult, Turn};
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
 use super::super::calls::{error_result, text_result};
+use super::super::said::REMINDERS_PLUGIN;
 use super::super::skills::{self, LOAD_SKILL};
 use super::deferred::{Deferred, TOOLS_LOAD};
 use super::parts::Parts;
@@ -32,6 +33,7 @@ pub(super) async fn execute(
     deferred: &Deferred,
     turn: &Turn,
     call: &ToolCall,
+    said: &[SaidTurn],
     cancel: &CancellationToken,
     events: &mpsc::Sender<EngineEvent>,
 ) -> Option<ToolResult> {
@@ -114,9 +116,15 @@ pub(super) async fn execute(
                 Err(reason) => error_result(&call.id, &reason),
             };
         }
+        // The user's words go to the reminders alone (ADR-0180).
+        let said = if call.plugin_id.as_str() == REMINDERS_PLUGIN {
+            said
+        } else {
+            &[]
+        };
         parts
             .tools
-            .call(turn_id, turn.lang, call, cancel.clone())
+            .call_with_said(turn_id, turn.lang, said, call, cancel.clone())
             .await
     };
     tokio::select! {

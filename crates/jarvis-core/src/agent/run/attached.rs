@@ -96,7 +96,8 @@ pub(super) async fn open(
     let deferred = Deferred::default();
     let within = Within::new(&context.turn, &deferred, reading);
     let mut read = Seen::default();
-    let (outcome, answers) = run_calls(parts, within, calls, cancel, events, &mut read).await?;
+    let (outcome, answers) =
+        run_calls(parts, within, &[], calls, cancel, events, &mut read).await?;
 
     let mut images: Vec<ToolContent> = Vec::new();
     let (mut tool_calls, mut told) = (Vec::new(), Vec::new());

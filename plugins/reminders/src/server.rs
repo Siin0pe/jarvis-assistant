@@ -7,7 +7,10 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use jarvis_protocol::{Localized, MCP_META_ANSWER, MCP_META_NAMES};
+use jarvis_protocol::{
+    Localized, MCP_META_ANSWER, MCP_META_NAMES, MCP_META_SAID, MCP_META_TURN_ID, SaidTurn,
+};
+use parking_lot::Mutex;
 use rmcp::ServerHandler;
 use rmcp::handler::server::tool::parse_json_object;
 use rmcp::model::{
@@ -15,16 +18,20 @@ use rmcp::model::{
     ListToolsResult, MetaObject, PaginatedRequestParams, ServerCapabilities, ServerConfig,
 };
 use rmcp::service::{NotificationContext, RequestContext, RoleServer};
+use serde::Deserialize as _;
 use serde_json::{Map, Value};
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
 use crate::error::RemindersError;
+use crate::given;
 use crate::model::{Repeat, system_zone};
 use crate::names::RemindersTool;
 use crate::period::Period;
 use crate::ring::{self, Reminders, SNOOZE_MINUTES};
+use crate::said::SaidTime;
+use crate::said_length::Shift;
 use crate::spoken;
 use crate::store::{Change, NewReminder, Store};
 use crate::wanted::{lines, names};
@@ -51,6 +58,32 @@ const COUNTED_FROM_NOW: &str = " It rings after that delay, counted from now. Th
 const COUNTED_FROM_ITS_END: &str = " The time was added to its old end, or taken off it. The user \
      only needs to hear the new time: list nothing, and work nothing out.";
 
+/// The times added or taken off in the last turn that changed one, so that
+/// each counts once. Kept in memory: a restart of the plugin forgets it.
+#[derive(Debug, Default)]
+struct Added {
+    turn: String,
+    changes: Vec<(String, Shift)>,
+}
+
+impl Added {
+    fn holds(&self, turn: &str, id: &str, shift: Shift) -> bool {
+        self.turn == turn
+            && self
+                .changes
+                .iter()
+                .any(|(done, by)| done == id && *by == shift)
+    }
+
+    fn record(&mut self, turn: &str, id: &str, shift: Shift) {
+        if self.turn != turn {
+            turn.clone_into(&mut self.turn);
+            self.changes.clear();
+        }
+        self.changes.push((id.to_owned(), shift));
+    }
+}
+
 /// Cancels the server's tasks when the last clone of it goes.
 struct Stop(CancellationToken);
 
@@ -66,6 +99,8 @@ pub struct RemindersServer {
     reminders: Arc<Reminders>,
     stop: Arc<Stop>,
     started: Arc<AtomicBool>,
+    /// Read and written under the reminders' lock.
+    added: Arc<Mutex<Added>>,
 }
 
 impl std::fmt::Debug for RemindersServer {
@@ -86,6 +121,7 @@ impl RemindersServer {
             reminders: Arc::new(ring::open(folder.into())?),
             stop: Arc::new(Stop(CancellationToken::new())),
             started: Arc::new(AtomicBool::new(false)),
+            added: Arc::default(),
         })
     }
 
@@ -182,10 +218,11 @@ impl RemindersServer {
         Ok(listed(&state, &arguments, now).unwrap_or_else(|error| failure(&error)))
     }
 
-    /// Changes a reminder.
+    /// Changes a reminder, for the turn `turn`.
     async fn update(
         &self,
         arguments: Map<String, Value>,
+        turn: Option<&str>,
         cancel: &CancellationToken,
     ) -> Result<CallToolResponse, ErrorData> {
         let arguments: UpdateArgs = parse_json_object(arguments)?;
@@ -203,6 +240,10 @@ impl RemindersServer {
             else {
                 return Ok(failure(&RemindersError::Unknown(arguments.id)));
             };
+            let added = turn.zip(arguments.time_said.as_ref().and_then(SaidTime::shift));
+            if added.is_some_and(|(turn, by)| self.added.lock().holds(turn, &arguments.id, by)) {
+                return Ok(failure(&RemindersError::AlreadyAdded));
+            }
             let date = match retime::new_date(reminder, &arguments, now) {
                 Ok(date) => date,
                 Err(error) => return Ok(failure(&error)),
@@ -231,6 +272,9 @@ impl RemindersServer {
                     }),
                 None => state.update(&arguments.id, change, now),
             };
+            if let Some((turn, by)) = added.filter(|_| done.is_ok()) {
+                self.added.lock().record(turn, &arguments.id, by);
+            }
             let said = noted_answer(&state, &arguments.id, now);
             (done, said, ends.is_some())
         };
@@ -336,7 +380,7 @@ impl ServerHandler for RemindersServer {
         request: CallToolRequestParams,
         context: RequestContext<RoleServer>,
     ) -> Result<CallToolResponse, ErrorData> {
-        let arguments = request.arguments.unwrap_or_default();
+        let mut arguments = request.arguments.unwrap_or_default();
         let cancel = context.ct.clone();
         let Some(tool) = RemindersTool::from_name(request.name.as_ref()) else {
             return Err(ErrorData::invalid_params(
@@ -344,10 +388,20 @@ impl ServerHandler for RemindersServer {
                 None,
             ));
         };
+        // Another shape is no words: a day or a time is then refused.
+        let said = context
+            .meta
+            .get(MCP_META_SAID)
+            .and_then(|said| Vec::<SaidTurn>::deserialize(said).ok())
+            .unwrap_or_default();
+        if let Err(told) = given::check(tool, &mut arguments, &said) {
+            return Ok(CallToolResult::error(vec![ContentBlock::text(told)]).into());
+        }
+        let turn = context.meta.get(MCP_META_TURN_ID).and_then(Value::as_str);
         match tool {
             RemindersTool::Create => self.create(arguments, &cancel).await,
             RemindersTool::List => self.list(arguments, &cancel).await,
-            RemindersTool::Update => self.update(arguments, &cancel).await,
+            RemindersTool::Update => self.update(arguments, turn, &cancel).await,
             RemindersTool::Done => self.done(arguments, &cancel).await,
             RemindersTool::Snooze => self.snooze(arguments, &cancel).await,
             RemindersTool::Cancel => self.cancel(arguments, &cancel).await,

@@ -50,7 +50,7 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0043](ADR-0043-listening-thread-recognizer-and-barge-in.md) | The listening thread runs the recognizer, the echo canceller and the echo filter; barge-in comes from the text the `EchoFilter` judges the user's, not from speech detected alone | Proposed |
 | [0044](ADR-0044-hud-windows-per-system.md) | The HUD's two windows, `main` and the reduced `orb`, switched by the HUD itself; what each window option does on Windows, Linux and macOS | Proposed |
 | [0045](ADR-0045-hud-event-feed.md) | The HUD receives the core's events over a Tauri channel it opens, one message in flight until it acknowledges, with a snapshot of the core first and after every lag | Proposed |
-| [0046](ADR-0046-plugin-servers-client.md) | The plugins' MCP servers are reached through a protocol port, implemented with rmcp in `jarvis-plugins`; child processes that die with Jarvis move to `jarvis-process` | Proposed, amended by [0169](ADR-0169-turn-language-in-tool-call-meta.md) |
+| [0046](ADR-0046-plugin-servers-client.md) | The plugins' MCP servers are reached through a protocol port, implemented with rmcp in `jarvis-plugins`; child processes that die with Jarvis move to `jarvis-process` | Proposed, amended by [0169](ADR-0169-turn-language-in-tool-call-meta.md) and [0180](ADR-0180-reminders-check-what-the-user-said.md) |
 | [0047](ADR-0047-models-installed-by-the-application.md) | The application installs the models of `models.lock` that have an `app` part, one at a time, reported as `models.state` with pause and resume (`models.download`, `models.pause`); a record of each checked file spares a start from hashing them again | Proposed |
 | [0048](ADR-0048-tray-icon-per-system.md) | Jarvis's icon in the notification area is built by the shell from Rust; its menu sends `hud.show` and `listen.pause` / `listen.wake`, « Quitter » ends the application; Linux's AppIndicator reports no click and shows no tooltip, and Windows lets only the user keep the icon in view | Proposed |
 | [0049](ADR-0049-hud-window-lifecycle.md) | Closing the main window hides Jarvis to the notification area, and ends it only without an icon there; minimizing is the system's; a window is seen while its page says so and the shell finds it on screen | Proposed |
@@ -203,3 +203,4 @@ What it makes easier or harder.
 ## Sources
 Primary sources only.
 ```
+| [0180](ADR-0180-reminders-check-what-the-user-said.md) | `jarvis.reminders` alone receives what the user said (`_meta["jarvis/said"]`) and holds every check of a day, a delay or a time added, which it writes itself and counts once a turn | Proposed, amends [0046](ADR-0046-plugin-servers-client.md) |

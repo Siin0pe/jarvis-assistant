@@ -17,6 +17,7 @@ use crate::connection::AccountAddress;
 use crate::ids::{PluginId, TurnId};
 use crate::plugin::ToolPolicy;
 use crate::process::ProcessExit;
+use crate::said::SaidTurn;
 use crate::tool::{ToolCall, ToolResult, ToolSpec};
 use crate::traits::{EngineError, McpServerSpec, PluginNoticeMessage};
 use crate::units::Timestamp;
@@ -149,6 +150,20 @@ pub trait McpSession: Send + Sync {
         call: &ToolCall,
         cancel: CancellationToken,
     ) -> ToolResult;
+
+    /// [`call`](Self::call), with what the user said in
+    /// `_meta["jarvis/said"]` ([`crate::MCP_META_SAID`], ADR-0180). A session
+    /// with no such field sends the call without it.
+    async fn call_with_said(
+        &self,
+        turn_id: &TurnId,
+        lang: Lang,
+        _said: &[SaidTurn],
+        call: &ToolCall,
+        cancel: CancellationToken,
+    ) -> ToolResult {
+        self.call(turn_id, lang, call, cancel).await
+    }
 
     /// Waits until the server stops, and says how. A server stops on its
     /// own when its process exits or crashes, or when it closes its output;

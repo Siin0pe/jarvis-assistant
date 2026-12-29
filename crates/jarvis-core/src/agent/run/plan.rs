@@ -9,8 +9,8 @@ use std::time::Duration;
 
 use futures::future::try_join_all;
 use jarvis_protocol::{
-    ChatMessage, Decision, EngineEvent, ToolCall, ToolCallId, ToolContent, ToolOutcome, ToolResult,
-    Turn,
+    ChatMessage, Decision, EngineEvent, SaidTurn, ToolCall, ToolCallId, ToolContent, ToolOutcome,
+    ToolResult, Turn,
 };
 use tokio::sync::mpsc;
 use tokio::time::Instant;
@@ -19,6 +19,7 @@ use tokio_util::sync::CancellationToken;
 use super::super::calls::{USER_REFUSED, refused_result, result_text};
 use super::super::given;
 use super::super::ports::{PlanFacts, PlanGate, Reviewed, Verdict};
+use super::super::said;
 use super::super::tool_ids;
 use super::deferred::Deferred;
 use super::exact::PlanWords;
@@ -70,6 +71,8 @@ struct RunCtx<'a> {
     named: &'a HashMap<ToolCallId, String>,
     /// The plugin that « plugins.enable » turns on, by call.
     plugins_off: &'a HashMap<ToolCallId, String>,
+    /// What the user said, for the reminders (ADR-0180).
+    said: &'a [SaidTurn],
 }
 
 /// What became of a plan's calls: the most that one of them reached.
@@ -430,6 +433,7 @@ async fn run_call(ctx: RunCtx<'_>, call: &ToolCall) -> Result<(ToolResult, Durat
         ctx.deferred,
         ctx.turn,
         call,
+        ctx.said,
         ctx.cancel,
         ctx.events,
     )
@@ -540,7 +544,8 @@ pub(super) async fn run_plan(
     messages: &mut Vec<ChatMessage>,
     seen: &mut Seen,
 ) -> Result<PlanOutcome, Stop> {
-    let (outcome, answers) = run_calls(parts, within, calls, cancel, events, seen).await?;
+    let said = said::for_calls(&calls, messages);
+    let (outcome, answers) = run_calls(parts, within, &said, calls, cancel, events, seen).await?;
     push_answers(messages, answers);
     Ok(outcome)
 }
@@ -560,6 +565,7 @@ pub(super) async fn run_calls(
         deferred,
         mut reading,
     }: Within<'_>,
+    said: &[SaidTurn],
     calls: Vec<(String, ToolCall)>,
     cancel: &CancellationToken,
     events: &mpsc::Sender<EngineEvent>,
@@ -604,6 +610,7 @@ pub(super) async fn run_calls(
         events,
         named: &named,
         plugins_off: &plugins_off,
+        said,
     };
     let mut state = PlanState::new(seen, reading);
     for step in partition(&*parts.gate, calls, reviewed) {

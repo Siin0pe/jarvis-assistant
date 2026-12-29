@@ -27,7 +27,7 @@ const ARTICLES: &[&str] = &[
 /// does not say how much: « prolonge le minuteur », « rajoute du temps », and
 /// not « ajoute un minuteur en plus ».
 #[must_use]
-pub fn lacks_a_length(text: &str) -> bool {
+pub(crate) fn lacks_a_length(text: &str) -> bool {
     let words = changed_words(text);
     let words: Vec<&str> = words.iter().map(String::as_str).collect();
     if change_of(&words) != Change::AddedUnsaid {
@@ -52,7 +52,7 @@ pub fn lacks_a_length(text: &str) -> bool {
 /// (`false`): « raccourcis le minuteur », « décale-le plus tôt ». `None` when
 /// it does neither for sure.
 #[must_use]
-pub fn takes_time_off(text: &str) -> Option<bool> {
+pub(crate) fn takes_time_off(text: &str) -> Option<bool> {
     let words = changed_words(text);
     let mut left: Vec<&str> = words.iter().map(String::as_str).collect();
     if !lacks_a_length(text) {
@@ -85,7 +85,7 @@ pub fn takes_time_off(text: &str) -> Option<bool> {
 /// The length `text` answers with, to a question about one: « une heure » is no
 /// hour of the clock there, « 9h30 » still is.
 #[must_use]
-pub fn answered_length(text: &str) -> Option<Duration> {
+pub(crate) fn answered_length(text: &str) -> Option<Duration> {
     whole_length(text).or_else(|| {
         let words = changed_words(text);
         let words: Vec<&str> = words.iter().map(String::as_str).collect();
@@ -143,7 +143,7 @@ const YES_OR_NONE: &[&str] = &[
 /// Whether `text` only names a reminder, as the answer to « Lequel ? »: « le
 /// minuteur de vingt minutes », and not « le riz, mais dix minutes ».
 #[must_use]
-pub fn names_one(text: &str) -> bool {
+pub(crate) fn names_one(text: &str) -> bool {
     let words = changed_words(text);
     let words: Vec<&str> = words.iter().map(String::as_str).collect();
     let answers =
@@ -208,7 +208,7 @@ const BESIDE_A_NUMBER: &[&str] = &[
 /// minutes », « non, plutôt cinq ». After « une heure », « plutôt trente » may
 /// be minutes: it is asked.
 #[must_use]
-pub fn corrected_length(text: &str, before: &str) -> Option<Duration> {
+pub(crate) fn corrected_length(text: &str, before: &str) -> Option<Duration> {
     let words = changed_words(text);
     let words: Vec<&str> = words.iter().map(String::as_str).collect();
     let [number] = amounts(&words)[..] else {
@@ -295,7 +295,7 @@ const BESIDE_A_LENGTH: &[&str] = &[
 /// Whether `text` gives a length and says nothing else: « euh, cinq minutes
 /// stp », and not « pâtes dix minutes ».
 #[must_use]
-pub fn says_only_a_length(text: &str) -> bool {
+pub(crate) fn says_only_a_length(text: &str) -> bool {
     changed_words(text).iter().all(|word| {
         let word = word.as_str();
         word.contains(|c: char| c.is_ascii_digit())
@@ -309,7 +309,7 @@ pub fn says_only_a_length(text: &str) -> bool {
 
 /// Whether `text` holds no number and no length.
 #[must_use]
-pub fn mentions_none(text: &str) -> bool {
+pub(crate) fn mentions_none(text: &str) -> bool {
     let words = changed_words(text);
     let words: Vec<&str> = words.iter().map(String::as_str).collect();
     amounts(&words).is_empty()
@@ -318,7 +318,7 @@ pub fn mentions_none(text: &str) -> bool {
 /// Whether `text` holds `length`, or its number alone: « rajoute cinq minutes,
 /// non dix » holds ten minutes.
 #[must_use]
-pub fn mentions(text: &str, length: Duration) -> bool {
+pub(crate) fn mentions(text: &str, length: Duration) -> bool {
     let words = changed_words(text);
     let words: Vec<&str> = words.iter().map(String::as_str).collect();
     amounts(&words).iter().any(|amount| {
