@@ -11,14 +11,13 @@ use async_trait::async_trait;
 use futures::stream::{self, StreamExt};
 use jarvis_protocol::{
     ClientRegistration, Command, CommandOutcome, ConnectError, Connection, ConnectionId,
-    ConnectionSearch, ConnectionText, ConnectionUrl, FoundServer, McpConnector, RegistryEntry,
-    ServerOrigin, ServerRegistry,
+    ConnectionSearch, ConnectionText, ConnectionUrl, FoundServer, KnownServices, McpConnector,
+    RegistryEntry, ServerOrigin, ServerRegistry,
 };
 use parking_lot::Mutex;
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
-use super::{catalogue, official};
 use crate::connections_tool::{ConnectionFinder, ConnectionLink};
 
 /// How long one server of the registry has to answer in MCP, the sign-in
@@ -44,6 +43,7 @@ const QUERY_MIN_CHARS: usize = 3;
 pub struct ServerSearch {
     connector: Arc<dyn McpConnector>,
     registry: Arc<dyn ServerRegistry>,
+    known: Arc<KnownServices>,
     /// Cancels the commands' searches under way, then is replaced.
     commands: Mutex<CancellationToken>,
 }
@@ -55,12 +55,18 @@ impl std::fmt::Debug for ServerSearch {
 }
 
 impl ServerSearch {
-    /// Searches `registry`, and asks its servers through `connector`.
+    /// Searches `known` first, then `registry`, and asks its servers through
+    /// `connector`.
     #[must_use]
-    pub fn new(connector: Arc<dyn McpConnector>, registry: Arc<dyn ServerRegistry>) -> Self {
+    pub fn new(
+        connector: Arc<dyn McpConnector>,
+        registry: Arc<dyn ServerRegistry>,
+        known: Arc<KnownServices>,
+    ) -> Self {
         Self {
             connector,
             registry,
+            known,
             commands: Mutex::default(),
         }
     }
@@ -110,7 +116,7 @@ impl ServerSearch {
             return found(known);
         }
         let name = service.as_str();
-        let official = official::of(name);
+        let official = self.known.official(name);
         // A listed service is asked by its entry's name, never by the word.
         let query = official.map_or_else(|| name_shaped(name), |line| line.entry.to_owned());
         if query.chars().count() < QUERY_MIN_CHARS {
@@ -136,7 +142,7 @@ impl ServerSearch {
                 continue;
             };
             let url = addresses(entry).find(|url| {
-                !catalogued(url) && official.is_none_or(|line| line.serves(&url.host()))
+                !self.catalogued(url) && official.is_none_or(|line| line.serves(&url.host()))
             });
             if let Some(url) = url
                 && !candidates.iter().any(|candidate| candidate.url == url)
@@ -173,25 +179,38 @@ impl ServerSearch {
     /// asked: anyone else's server of that name is not a substitute.
     fn known(&self, service: &str) -> Option<Vec<FoundServer>> {
         let wanted = name_shaped(service);
-        let mut entries = catalogue::entries()
-            .into_iter()
-            .filter(|entry| {
-                name_shaped(entry.name.as_str()) == wanted
-                    || other_names(entry.id).contains(&wanted.as_str())
+        let mut servers = self
+            .known
+            .servers
+            .iter()
+            .filter(|known| {
+                name_shaped(known.entry.name.as_str()) == wanted
+                    || known.also.contains(&wanted.as_str())
             })
             .peekable();
-        entries.peek()?;
+        servers.peek()?;
         Some(
-            entries
-                .filter(|entry| self.connector.can_sign_in(&entry.url))
-                .map(|entry| FoundServer {
-                    publisher: entry.url.host(),
-                    url: entry.url,
+            servers
+                .filter(|known| self.connector.can_sign_in(&known.entry.url))
+                .map(|known| FoundServer {
+                    publisher: known.entry.url.host(),
+                    // A copy: the search returns owned results while keeping `self.known`.
+                    url: known.entry.url.clone(),
                     origin: ServerOrigin::Catalogue,
                     official: true,
                 })
                 .collect(),
         )
+    }
+
+    /// Whether `url` is on a catalogue server's host. A registry entry there is
+    /// left out: Jarvis asks for the sign-in of a registered client before it
+    /// sends anything, so the check would not prove the address speaks MCP.
+    fn catalogued(&self, url: &ConnectionUrl) -> bool {
+        // `host.` is the same host as `host`.
+        let host = url.host();
+        let host = host.trim_end_matches('.');
+        self.known.entries().any(|entry| entry.url.host() == host)
     }
 
     /// `server`, when it answers.
@@ -260,30 +279,6 @@ fn found(servers: Vec<FoundServer>) -> ConnectionSearch {
         ConnectionSearch::NotFound
     } else {
         ConnectionSearch::Found { servers }
-    }
-}
-
-/// Whether `url` is on a catalogue server's host. A registry entry there is
-/// left out: Jarvis asks for the sign-in of a registered client before it
-/// sends anything, so the check would not prove the address speaks MCP.
-fn catalogued(url: &ConnectionUrl) -> bool {
-    // `host.` is the same host as `host`.
-    let host = url.host();
-    let host = host.trim_end_matches('.');
-    catalogue::entries()
-        .iter()
-        .any(|entry| entry.url.host() == host)
-}
-
-/// What a catalogue server is also called, [`name_shaped`].
-const fn other_names(id: jarvis_protocol::CatalogueId) -> &'static [&'static str] {
-    match id {
-        jarvis_protocol::CatalogueId::GoogleCalendar => &["google-calendar"],
-        jarvis_protocol::CatalogueId::Gmail => &["google-mail"],
-        jarvis_protocol::CatalogueId::GoogleDrive => &["drive"],
-        jarvis_protocol::CatalogueId::GoogleSheets => &["sheets"],
-        jarvis_protocol::CatalogueId::GoogleDocs => &["docs"],
-        jarvis_protocol::CatalogueId::GoogleSlides => &["slides"],
     }
 }
 

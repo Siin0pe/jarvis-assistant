@@ -8,7 +8,7 @@ use jarvis_protocol::{CatalogueEntry, CatalogueId, CommandError, ConnectionId, C
 use tokio::sync::watch;
 
 use super::state::{Inner, unknown};
-use super::{ConnectionHost, catalogue, run};
+use super::{ConnectionHost, run};
 use crate::connections_tool::{LinkableAccount, Linking};
 
 impl Inner {
@@ -34,9 +34,11 @@ impl Inner {
 
     /// The catalogue, without the servers this build cannot sign in to.
     pub(super) fn offered(&self) -> impl Iterator<Item = CatalogueEntry> {
-        catalogue::entries()
-            .into_iter()
+        self.known
+            .entries()
             .filter(|entry| self.connector.can_sign_in(&entry.url))
+            // A copy: the callers own their entries, `self.known` keeps the list.
+            .cloned()
     }
 }
 

@@ -18,7 +18,7 @@ use std::sync::Arc;
 use jarvis_protocol::{
     Command, CommandError, CommandOutcome, Connection, ConnectionConsent, ConnectionId,
     ConnectionInfo, ConnectionState, ConnectionStore, ConnectionText, ConnectionUrl,
-    ConnectionVault, Event, McpConnector, ServerHost,
+    ConnectionVault, Event, KnownServices, McpConnector, ServerHost,
 };
 use parking_lot::Mutex;
 use uuid::Uuid;
@@ -26,10 +26,8 @@ use uuid::Uuid;
 use crate::events::EventBus;
 use crate::permissions::PermissionGate;
 
-mod catalogue;
 mod linked;
 mod local;
-mod official;
 mod policy;
 mod proposed;
 mod run;
@@ -59,17 +57,19 @@ impl std::fmt::Debug for ConnectionHost {
 impl ConnectionHost {
     /// A host for the `recorded` connections, none connected yet:
     /// [`start`](Self::start) does. Their servers are reached through
-    /// `connector`, their tools given to `servers`.
+    /// `connector`, their tools given to `servers`, and the catalogue comes
+    /// from `known` (ADR-0187).
     pub fn new(
         connector: Arc<dyn McpConnector>,
         servers: Arc<dyn ServerHost>,
         store: Arc<dyn ConnectionStore>,
         bus: EventBus,
         recorded: Vec<Connection>,
+        known: Arc<KnownServices>,
     ) -> Self {
         let entries = recorded
             .into_iter()
-            .map(catalogue::moved)
+            .map(|connection| known.moved(connection))
             .map(|connection| (connection.id().clone(), Entry::disconnected(connection)))
             .collect();
         Self {
@@ -78,6 +78,7 @@ impl ConnectionHost {
                 servers,
                 store,
                 bus,
+                known,
                 permissions: std::sync::OnceLock::new(),
                 vault: std::sync::OnceLock::new(),
                 consent: std::sync::OnceLock::new(),
