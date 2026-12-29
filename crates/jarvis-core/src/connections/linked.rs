@@ -37,6 +37,7 @@ impl Inner {
         self.known
             .entries()
             .filter(|entry| self.connector.can_sign_in(&entry.url))
+            // A copy: the callers own their entries, `self.known` keeps the list.
             .cloned()
     }
 }

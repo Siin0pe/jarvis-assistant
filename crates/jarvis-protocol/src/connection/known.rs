@@ -89,6 +89,7 @@ impl KnownServices {
             .servers
             .iter()
             .find(|known| known.before.as_ref() == Some(&url))
+            // A copy: the connection owns its address, the catalogue keeps its own.
             .map(|known| known.entry.url.clone());
         Connection::Online {
             id,
