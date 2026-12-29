@@ -24,6 +24,9 @@ pub struct ModelRun {
     pub audio_s: f64,
     /// Time inside the chain, in seconds.
     pub busy_s: f64,
+    /// Whether Jarvis's voice played alone (`--played`) cut him; `None`
+    /// without `--played`.
+    pub over_voice_alone_cut: Option<bool>,
     /// Each session's tallies, in the order given.
     pub sessions: Vec<Tally>,
 }
@@ -66,7 +69,7 @@ pub struct RecordingsReport {
 }
 
 /// The measures of the report, one row each, a cell per tally.
-const ROWS: [Row; 18] = [
+const ROWS: [Row; 20] = [
     ("Name alone: woken at rest", |t| share(t.name_clips_woken)),
     ("Name alone: a call in a conversation", |t| {
         share(t.name_clips_called)
@@ -120,6 +123,12 @@ const ROWS: [Row; 18] = [
     ),
     ("Stops: missed", |t| share(t.stops_missed)),
     ("Stops: wrong", |t| share(t.stops_wrong)),
+    ("Stops over Jarvis's voice: missed", |t| {
+        share(t.over_stops_missed)
+    }),
+    ("Stops over Jarvis's voice: wrong", |t| {
+        share(t.over_stops_wrong)
+    }),
 ];
 
 impl RecordingsReport {
@@ -163,11 +172,18 @@ impl RecordingsReport {
             let cells: Vec<String> = tallies.iter().map(cell).collect();
             md.push(format!("| {name} | {} |", cells.join(" | ")));
         }
-        md.push("\n| Model | Load (s) | Real-time factor | Audio (min) |".to_owned());
-        md.push("|---|---:|---:|---:|".to_owned());
+        md.push(
+            "\n| Model | Load (s) | Real-time factor | Audio (min) | Voice alone cut |".to_owned(),
+        );
+        md.push("|---|---:|---:|---:|---:|".to_owned());
         for run in &self.runs {
+            let alone = match run.over_voice_alone_cut {
+                Some(true) => "yes",
+                Some(false) => "no",
+                None => "–",
+            };
             md.push(format!(
-                "| {:?} | {:.1} | {:.3} | {:.1} |",
+                "| {:?} | {:.1} | {:.3} | {:.1} | {alone} |",
                 run.recognition,
                 run.load_s,
                 run.real_time_factor(),
@@ -184,7 +200,9 @@ impl RecordingsReport {
              1.5 s after it, through a simulated room and the echo canceller, Jarvis cut \
              100 ms after the barge-in; his words kept are more than 2 words beyond the \
              sentence. A stop is missed when a sentence that opens on one gives none in a \
-             conversation, wrong when any other recording gives one. \
+             conversation, wrong when any other recording gives one. Over Jarvis's voice, a \
+             stop is missed when a trap opening on one fails to cut him, and wrong when the \
+             room replayed over his voice or his voice alone cuts him. \
              Real-time factor: time inside the chain / audio given.\n"
                 .to_owned(),
         );
@@ -262,4 +280,68 @@ fn room(tally: &Tally) -> String {
         per_hour(tally.ambient_requests),
         tally.ambient_seconds / 60.0
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use jarvis_protocol::RecognitionModel;
+
+    use super::{ModelRun, RecordingsReport};
+    use crate::machine::Machine;
+    use crate::recordings::score::{Share, Tally};
+
+    #[test]
+    fn markdown_reports_over_voice_stops_and_voice_alone_cut() {
+        let tally = Tally {
+            over_stops_missed: Share { of: 4, did: 1 },
+            over_stops_wrong: Share { of: 2, did: 0 },
+            ..Tally::default()
+        };
+        let machine = Machine {
+            host: "bench".to_owned(),
+            cpu: "test".to_owned(),
+            logical_cores: 4,
+            cpu_features: Vec::new(),
+            memory_gib: 16.0,
+            os: "freebsd".to_owned(),
+            kernel: "1.0".to_owned(),
+            load_average: [0.0; 3],
+        };
+        let report = RecordingsReport {
+            machine,
+            recordings: 6,
+            runs: vec![
+                ModelRun {
+                    recognition: RecognitionModel::Light,
+                    load_s: 1.0,
+                    audio_s: 60.0,
+                    busy_s: 6.0,
+                    over_voice_alone_cut: Some(false),
+                    sessions: vec![tally.clone()],
+                },
+                ModelRun {
+                    recognition: RecognitionModel::Medium,
+                    load_s: 2.0,
+                    audio_s: 60.0,
+                    busy_s: 12.0,
+                    over_voice_alone_cut: Some(true),
+                    sessions: vec![tally.clone()],
+                },
+                ModelRun {
+                    recognition: RecognitionModel::Heavy,
+                    load_s: 3.0,
+                    audio_s: 60.0,
+                    busy_s: 18.0,
+                    over_voice_alone_cut: None,
+                    sessions: vec![tally],
+                },
+            ],
+        };
+        let md = report.markdown();
+        assert!(md.contains("| Stops over Jarvis's voice: missed | 1/4 (25 %) |"));
+        assert!(md.contains("| Stops over Jarvis's voice: wrong | 0/2 (0 %) |"));
+        assert!(md.contains("| Light | 1.0 | 0.100 | 1.0 | no |"));
+        assert!(md.contains("| Medium | 2.0 | 0.200 | 1.0 | yes |"));
+        assert!(md.contains("| Heavy | 3.0 | 0.300 | 1.0 | – |"));
+    }
 }

@@ -7,7 +7,9 @@
 //! middle, then in a conversation, as when the shortcut opens one while
 //! the user speaks. With `--played`, each trap's sentence is said over a
 //! voice standing for Jarvis's, cleaned by the echo canceller: the user
-//! cutting Jarvis and going on ([`over_voice`]). Each recording's replay in
+//! cutting Jarvis and going on ([`over_voice`]), while room recordings over
+//! that voice and the voice alone count wrong cuts, and stop traps that fail
+//! to cut him count missed stops. Each recording's replay in
 //! a conversation, a silent turn running, counts the stops heard: missed on a sentence that opens
 //! on one, wrong on any other.
 //!
@@ -165,6 +167,9 @@ fn run_model(
         }
         None => None,
     };
+    let over_voice_alone_cut = voice
+        .as_ref()
+        .map(|voice| over_voice::without_user(&mut listening, voice, &[]).barged);
     let mut tallies = Vec::new();
     for session in sessions {
         let mut tally = Tally::default();
@@ -194,10 +199,11 @@ fn run_model(
                 });
                 Opened::of(&events, wav::seconds(middle))
             });
-            let over = voice
-                .as_ref()
-                .filter(|_| clip.section == Section::Trap)
-                .map(|voice| over_voice::replay(&mut listening, voice, &samples));
+            let over = voice.as_ref().and_then(|voice| match clip.section {
+                Section::Trap => Some(over_voice::replay(&mut listening, voice, &samples)),
+                Section::Ambient => Some(over_voice::without_user(&mut listening, voice, &samples)),
+                Section::Series | Section::SeriesClip => None,
+            });
             tally.add(
                 clip,
                 &ClipRun {
@@ -226,6 +232,7 @@ fn run_model(
         load_s,
         audio_s: wav::seconds(player.fed),
         busy_s: player.busy.as_secs_f64(),
+        over_voice_alone_cut,
         sessions: tallies,
     })
 }

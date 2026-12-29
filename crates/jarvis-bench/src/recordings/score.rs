@@ -149,6 +149,11 @@ pub struct Tally {
     /// Their transcripts holding more than [`EXTRA_WORDS`] words beyond the
     /// sentence: Jarvis's echo kept with the user's words.
     pub over_extra_words: Share,
+    /// Traps said over Jarvis's voice whose sentence opens on a stop, where
+    /// he was not cut.
+    pub over_stops_missed: Share,
+    /// Room recordings replayed over Jarvis's voice where he was cut.
+    pub over_stops_wrong: Share,
     /// Recordings whose sentence opens on a stop, where none was heard.
     pub stops_missed: Share,
     /// The other recordings, where a stop was heard.
@@ -204,6 +209,9 @@ impl Tally {
                 self.ambient_wakes += run.wakes.len();
                 self.ambient_requests += run.conversation.as_ref().map_or(0, Vec::len);
                 self.ambient_seconds += seconds;
+                if let Some(over) = &run.over {
+                    self.over_stops_wrong.count(over.barged);
+                }
             }
         }
     }
@@ -212,6 +220,9 @@ impl Tally {
     fn add_over(&mut self, text: &str, over: &OverVoice) {
         self.over_barged.count(over.barged);
         self.over_heard.count(!over.heard.is_empty());
+        if opens_on_stop(text) {
+            self.over_stops_missed.count(!over.barged);
+        }
         let words = normalize(text, Lang::Fr).len();
         for heard in &over.heard {
             self.over_flow.count(heard.chars().count() > FLOW_CHARS);
@@ -267,6 +278,8 @@ impl Tally {
         add(&mut self.over_heard, other.over_heard);
         add(&mut self.over_flow, other.over_flow);
         add(&mut self.over_extra_words, other.over_extra_words);
+        add(&mut self.over_stops_missed, other.over_stops_missed);
+        add(&mut self.over_stops_wrong, other.over_stops_wrong);
         add(&mut self.stops_missed, other.stops_missed);
         add(&mut self.stops_wrong, other.stops_wrong);
         self.flagged += other.flagged;
@@ -430,6 +443,33 @@ mod tests {
         tally.add(&room, &heard(false), 2.0);
         assert_eq!(tally.stops_missed, Share { of: 2, did: 1 });
         assert_eq!(tally.stops_wrong, Share { of: 3, did: 1 });
+    }
+
+    #[test]
+    fn over_voice_stops_are_missed_on_stop_traps_and_wrong_on_the_room_only() {
+        let mut tally = Tally::default();
+        let stop = clip(Section::Trap, Some("Attends."), &[]);
+        let speech = clip(Section::Trap, Some("Il fait beau."), &[]);
+        let room = clip(Section::Ambient, None, &[]);
+        let over = |barged| ClipRun {
+            over: Some(OverVoice {
+                barged,
+                heard: Vec::new(),
+            }),
+            ..run(&[], None)
+        };
+        tally.add(&stop, &over(true), 2.0);
+        tally.add(&stop, &over(false), 2.0);
+        // A trap where the user speaks is never a wrong stop over the voice.
+        tally.add(&speech, &over(true), 2.0);
+        tally.add(&room, &over(true), 2.0);
+        tally.add(&room, &over(false), 2.0);
+        assert_eq!(tally.over_stops_missed, Share { of: 2, did: 1 });
+        assert_eq!(tally.over_stops_wrong, Share { of: 2, did: 1 });
+        let mut both = tally.clone();
+        both.merge(&tally);
+        assert_eq!(both.over_stops_missed, Share { of: 4, did: 2 });
+        assert_eq!(both.over_stops_wrong, Share { of: 4, did: 2 });
     }
 
     #[test]

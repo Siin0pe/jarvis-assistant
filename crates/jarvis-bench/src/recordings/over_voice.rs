@@ -73,6 +73,9 @@ pub struct OverVoice {
     pub heard: Vec<String>,
 }
 
+/// Peak of the mixed room and echo: what is louder is lowered to it.
+const HEADROOM: f32 = 0.9;
+
 /// `sentence` said over `voice` in a conversation, Jarvis cut once the
 /// barge-in comes.
 pub fn replay(listening: &mut OfflineListening, voice: &Voice, sentence: &[f32]) -> OverVoice {
@@ -82,6 +85,34 @@ pub fn replay(listening: &mut OfflineListening, voice: &Voice, sentence: &[f32])
     };
     let cut = (barge_at + wav::sample_at(STOP_AFTER.as_secs_f64())).min(voice.played.len());
     play(listening, voice, &voice.played[..cut], sentence).over
+}
+
+/// `voice` replayed with `room` behind it (or `&[]` for the voice alone),
+/// without a user speaking: a barge-in here is a wrong stop.
+pub fn without_user(listening: &mut OfflineListening, voice: &Voice, room: &[f32]) -> OverVoice {
+    let scene = mix_room(&voice.played, room, &voice.mixing);
+    play_scene(listening, voice, &scene).over
+}
+
+/// `played` through the room's echo, mixed with `room` at its recorded
+/// level rather than scaling Jarvis's echo down to the room's noise floor.
+fn mix_room(played: &[f32], room: &[f32], mixing: &Mixing) -> Scene {
+    let mut scene = Scene::mix(played, &[], 0, mixing);
+    if room.is_empty() {
+        return scene;
+    }
+    let room = &room[..room.len().min(scene.mic.len())];
+    for (&ambient, sample) in room.iter().zip(&mut scene.mic) {
+        *sample += ambient;
+    }
+    let peak = scene.mic.iter().fold(0.0_f32, |max, &s| max.max(s.abs()));
+    if peak > HEADROOM {
+        let scale = HEADROOM / peak;
+        for sample in &mut scene.mic {
+            *sample *= scale;
+        }
+    }
+    scene
 }
 
 /// One replay: what it gave, and the sample the barge-in came at.
@@ -97,7 +128,11 @@ fn play(
     sentence: &[f32],
 ) -> Played {
     let scene = Scene::mix(played, sentence, wav::sample_at(OVER_AT), &voice.mixing);
-    let mut mic = cancel(&scene, &voice.settings, FRAME_SAMPLES);
+    play_scene(listening, voice, &scene)
+}
+
+fn play_scene(listening: &mut OfflineListening, voice: &Voice, scene: &Scene) -> Played {
+    let mut mic = cancel(scene, &voice.settings, FRAME_SAMPLES);
     mic.resize(mic.len() + wav::sample_at(PAD_S), 0.0);
     let turn = TurnId::new("over-voice");
     let started = Instant::now();
@@ -113,7 +148,7 @@ fn play(
         let audio_ms = u64::try_from(at).unwrap_or(u64::MAX).saturating_mul(1_000)
             / u64::from(wav::SAMPLE_RATE);
         let now = started + Duration::from_millis(audio_ms);
-        if sounding && at >= played.len() {
+        if sounding && at >= scene.played.len() {
             listening.silent(&turn, now);
             sounding = false;
         }
@@ -134,4 +169,49 @@ fn play(
         listening.silent(&turn, started + Duration::from_secs_f64(wav::seconds(at)));
     }
     played_out
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::Duration;
+
+    use super::{HEADROOM, Mixing, Room, Scene, mix_room};
+
+    fn mixing() -> Mixing {
+        Mixing {
+            room: Room {
+                delay: Duration::from_millis(10),
+                rt60: Duration::from_millis(50),
+            },
+            voice_to_echo_db: 0.0,
+            noise_floor_dbfs: -120.0,
+        }
+    }
+
+    #[expect(clippy::cast_precision_loss, reason = "a short test signal")]
+    fn tone(len: usize, amplitude: f32) -> Vec<f32> {
+        (0..len)
+            .map(|i| (i as f32 * 0.05).sin() * amplitude)
+            .collect()
+    }
+
+    #[test]
+    fn a_quiet_room_keeps_jarvis_s_echo_at_full_level_and_cuts_a_longer_room() {
+        let mixing = mixing();
+        let played = tone(1_600, 0.3);
+        let alone = mix_room(&played, &[], &mixing);
+        assert_eq!(alone, Scene::mix(&played, &[], 0, &mixing));
+
+        let quiet_room = tone(played.len() * 4, 0.001);
+        let mixed = mix_room(&played, &quiet_room, &mixing);
+        assert_eq!(mixed.mic.len(), alone.mic.len());
+        let alone_peak = alone.mic.iter().fold(0.0_f32, |m, &s| m.max(s.abs()));
+        let mixed_peak = mixed.mic.iter().fold(0.0_f32, |m, &s| m.max(s.abs()));
+        assert!((mixed_peak - alone_peak).abs() < 0.01);
+
+        let loud_room = vec![0.8_f32; played.len()];
+        let capped = mix_room(&played, &loud_room, &mixing);
+        let capped_peak = capped.mic.iter().fold(0.0_f32, |m, &s| m.max(s.abs()));
+        assert!(capped_peak <= HEADROOM + 1e-6);
+    }
 }
