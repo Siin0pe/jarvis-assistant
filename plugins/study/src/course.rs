@@ -17,7 +17,7 @@ use crate::error::StudyError;
 pub use self::model::{Course, Kind, Page};
 
 /// The most text one `study.read_course` call returns: 256 KiB, the file
-/// read limit proposed in ADR-0063, which a course of 20 pages stays far
+/// write limit proposed in ADR-0063, which a course of 20 pages stays far
 /// below (proposed).
 pub const MAX_TEXT_BYTES: usize = 256 * 1024;
 

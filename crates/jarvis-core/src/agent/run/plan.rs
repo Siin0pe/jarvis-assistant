@@ -23,6 +23,7 @@ use super::super::tool_ids;
 use super::deferred::Deferred;
 use super::exact::PlanWords;
 use super::execute::execute;
+use super::long_file::Reading;
 use super::mail::MailWork;
 use super::parts::Parts;
 use super::repeat;
@@ -34,16 +35,26 @@ use crate::plugins_tool;
 use crate::quiet_tool::{self, Quiet};
 use crate::settings_tool;
 
-/// The turn a plan runs in, and the tools it may load.
-#[derive(Clone, Copy)]
+/// The turn a plan runs in, the tools it may load, and what reads its long
+/// files; `None` for a plugin surface's action, whose result the model does
+/// not read.
 pub(super) struct Within<'a> {
     pub(super) turn: &'a Turn,
     pub(super) deferred: &'a Deferred,
+    pub(super) reading: Option<&'a mut Reading>,
 }
 
 impl<'a> Within<'a> {
-    pub(super) const fn new(turn: &'a Turn, deferred: &'a Deferred) -> Self {
-        Self { turn, deferred }
+    pub(super) const fn new(
+        turn: &'a Turn,
+        deferred: &'a Deferred,
+        reading: &'a mut Reading,
+    ) -> Self {
+        Self {
+            turn,
+            deferred,
+            reading: Some(reading),
+        }
     }
 }
 
@@ -51,7 +62,8 @@ impl<'a> Within<'a> {
 #[derive(Clone, Copy)]
 struct RunCtx<'a> {
     parts: &'a Parts,
-    within: Within<'a>,
+    turn: &'a Turn,
+    deferred: &'a Deferred,
     cancel: &'a CancellationToken,
     events: &'a mpsc::Sender<EngineEvent>,
     /// What the turn last called the object a call names by its id alone.
@@ -256,10 +268,11 @@ struct PlanState<'a> {
     done: Vec<(String, u64)>,
     words: PlanWords,
     seen: &'a mut Seen,
+    reading: Option<&'a mut Reading>,
 }
 
 impl<'a> PlanState<'a> {
-    fn new(seen: &'a mut Seen) -> Self {
+    fn new(seen: &'a mut Seen, reading: Option<&'a mut Reading>) -> Self {
         Self {
             end: PlanEnd::Refused,
             ran: Calls::NoneRan,
@@ -271,18 +284,28 @@ impl<'a> PlanState<'a> {
             done: Vec::new(),
             words: PlanWords::default(),
             seen,
+            reading,
         }
     }
 
-    /// Records the result of one allowed call that ran, in call order.
+    /// Records the result of one allowed call that ran, in call order: a long
+    /// file is read in parts here, one at a time, so that the files of a plan
+    /// share the request's room in that order. Its call lasts until then.
     async fn record_ran(
         &mut self,
         ctx: RunCtx<'_>,
         ran_call: AllowedCall,
-        result: ToolResult,
-        duration: Duration,
+        mut result: ToolResult,
+        mut duration: Duration,
     ) -> Result<(), Stop> {
         let AllowedCall { model_id, call } = ran_call;
+        if let Some(reading) = &mut self.reading {
+            let started = Instant::now();
+            reading
+                .fit(ctx.parts, &call, &mut result, ctx.cancel, ctx.events)
+                .await?;
+            duration += started.elapsed();
+        }
         self.quiet = stronger(self.quiet, quiet_tool::quiet(&call));
         self.end = self.end.max(PlanEnd::Failed);
         if result.outcome == ToolOutcome::Done {
@@ -344,11 +367,11 @@ impl<'a> PlanState<'a> {
             call,
             result.outcome,
             name.map(String::as_str),
-            ctx.within.turn.lang,
+            ctx.turn.lang,
         );
         self.ran = self.ran.max(Calls::of(result.outcome));
         self.words
-            .take(&*ctx.parts.gate, call, &mut result, ctx.within.turn.lang);
+            .take(&*ctx.parts.gate, call, &mut result, ctx.turn.lang);
         let answer = CallAnswer::of(model_id, &result);
         self.done
             .extend(repeat::succeeded(&answer.call_id, &result, &answer.text));
@@ -382,7 +405,7 @@ impl<'a> PlanState<'a> {
 async fn announce_start(ctx: RunCtx<'_>, call: &ToolCall) -> Result<(), Stop> {
     // Cloned so the caller keeps `call` for execution and post-execution recording.
     emit(ctx.events, ctx.cancel, EngineEvent::ToolUse(call.clone())).await?;
-    if let Some(text) = ctx.parts.gate.slow(call, ctx.within.turn.lang) {
+    if let Some(text) = ctx.parts.gate.slow(call, ctx.turn.lang) {
         emit(
             ctx.events,
             ctx.cancel,
@@ -404,8 +427,8 @@ async fn run_call(ctx: RunCtx<'_>, call: &ToolCall) -> Result<(ToolResult, Durat
     let started = Instant::now();
     let result = execute(
         ctx.parts,
-        ctx.within.deferred,
-        ctx.within.turn,
+        ctx.deferred,
+        ctx.turn,
         call,
         ctx.cancel,
         ctx.events,
@@ -532,7 +555,11 @@ pub(super) async fn run_plan(
 /// (`plugins.enable`, `connections.link`, a connection added).
 pub(super) async fn run_calls(
     parts: &Parts,
-    within: Within<'_>,
+    Within {
+        turn,
+        deferred,
+        mut reading,
+    }: Within<'_>,
     calls: Vec<(String, ToolCall)>,
     cancel: &CancellationToken,
     events: &mpsc::Sender<EngineEvent>,
@@ -542,37 +569,43 @@ pub(super) async fn run_calls(
     if calls.is_empty() {
         return Ok((PlanOutcome::empty(), Vec::new()));
     }
-    let turn_id = &within.turn.id;
     // Cloned for `gate.review`, which takes ownership while `calls` keeps any
     // call the gate leaves out of its answer.
     let plan: Vec<ToolCall> = calls.iter().map(|(_, call)| call.clone()).collect();
     let settings_now = settings_tool::current_values(&parts.settings, &plan);
-    let plugins_off = parts.plugins_tool.left_off(&plan, within.turn.lang);
+    let plugins_off = parts.plugins_tool.left_off(&plan, turn.lang);
     let mut named = tool_ids::names(&*parts.gate, &plan, &seen.names);
-    let still_on = parts.plugins_tool.still_on(&plan, within.turn.lang);
-    let found = parts.connections_tool.found(turn_id);
+    let still_on = parts.plugins_tool.still_on(&plan, turn.lang);
+    let found = parts.connections_tool.found(&turn.id);
     let facts = PlanFacts {
-        lang: within.turn.lang,
+        lang: turn.lang,
         untrusted_sources: &seen.untrusted_sources,
         settings_now: &settings_now,
         plugins_off: &plugins_off,
         named: &named,
         found: &found,
     };
-    let reviewed = race(cancel, parts.gate.review(turn_id, plan, &facts, cancel)).await?;
+    let reviewed = race(cancel, parts.gate.review(&turn.id, plan, &facts, cancel)).await?;
+    if let Some(reading) = &mut reading {
+        let files = reviewed.iter().filter(|one| {
+            matches!(one.verdict, Verdict::Allow) && parts.gate.reads_file(&one.call).is_some()
+        });
+        reading.expect(files.count());
+    }
     let account_card = asks_an_account_alone(&reviewed);
     // Only for the receipts: the gate has already reviewed the plan.
     named.extend(still_on);
 
     let ctx = RunCtx {
         parts,
-        within,
+        turn,
+        deferred,
         cancel,
         events,
         named: &named,
         plugins_off: &plugins_off,
     };
-    let mut state = PlanState::new(seen);
+    let mut state = PlanState::new(seen, reading);
     for step in partition(&*parts.gate, calls, reviewed) {
         match step {
             PlanStep::Reads(reads) => {

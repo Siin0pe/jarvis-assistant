@@ -2,7 +2,7 @@
 //! request too long for the model's context, and a turn that `listen.pause`
 //! or `turn.stop` ends.
 
-use jarvis_protocol::{EngineEvent, Lang, TurnContext};
+use jarvis_protocol::{EngineEvent, Lang, ToolCallId, TurnContext};
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
@@ -109,6 +109,37 @@ pub(super) async fn say_unseen(
         Unseen::BlindModel => messages::images_unseen(lang, &names),
         Unseen::NoTool => messages::images_not_opened(lang, &names),
     };
+    emit(events, cancel, EngineEvent::TextDelta(text + "\n")).await
+}
+
+/// Says that the long file `call_id` opened is being read whole, in the turn's
+/// language: it takes a minute. The orchestrator says it once a turn, and
+/// not after other words of the turn (ADR-0108); the step shows its progress.
+pub(super) async fn say_reading_whole(
+    lang: Lang,
+    call_id: ToolCallId,
+    cancel: &CancellationToken,
+    events: &mpsc::Sender<EngineEvent>,
+) -> Result<(), Stop> {
+    let slow = EngineEvent::ToolSlow {
+        call_id,
+        text: messages::long_file_reading(lang),
+    };
+    emit(events, cancel, slow).await
+}
+
+/// Says that only the beginning of the file `name` is read, in the
+/// turn's language. Jarvis says it: told by a note alone, the model answers as
+/// if it had read the whole file.
+pub(super) async fn say_partly_read(
+    lang: Lang,
+    name: &str,
+    cancel: &CancellationToken,
+    events: &mpsc::Sender<EngineEvent>,
+) -> Result<(), Stop> {
+    // A name came with its file: on one line, whatever it holds.
+    let name = name.replace(char::is_control, " ");
+    let text = messages::long_file_partly_read(lang, &name);
     emit(events, cancel, EngineEvent::TextDelta(text + "\n")).await
 }
 

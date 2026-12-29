@@ -33,9 +33,15 @@ pub struct Rename {
     pub to: String,
 }
 
+/// From how many bytes a file is long enough for a write to keep half of its
+/// text at least (proposed): a list or a short note is rewritten freely.
+const LONG_BYTES: usize = 2_000;
+
 /// Writes `content` to the file and returns the unified diff of the change.
 /// A file that is not small UTF-8 text is left alone: its change could not
-/// be shown, nor undone.
+/// be shown, nor undone. So is a long one that would lose more than half of
+/// its text: a model given a part of a file, or a few sentences of it, writes
+/// that part back as the whole (ADR-0179).
 ///
 /// # Errors
 ///
@@ -55,6 +61,10 @@ pub fn write(path: &str, content: &str) -> Result<String, FilesError> {
     };
     if old.as_ref().is_some_and(|(_, mode)| mode.readonly()) {
         return Err(FilesError::ReadOnly(target.to_owned()));
+    }
+    let long = old.as_ref().map(|(text, _)| text.len());
+    if long.is_some_and(|long| long > LONG_BYTES && content.len() < long / 2) {
+        return Err(FilesError::LosesText(target.to_owned()));
     }
     let Some(folder) = target.parent() else {
         return Err(FilesError::NotAFile(target.to_owned()));

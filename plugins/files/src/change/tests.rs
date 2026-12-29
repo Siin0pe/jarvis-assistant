@@ -31,6 +31,25 @@ fn a_write_returns_what_it_changed() {
 }
 
 #[test]
+fn a_write_never_drops_most_of_a_long_file() {
+    let folder = tempfile::tempdir().expect("folder");
+    let file = folder.path().join("notes.txt");
+    let path = file.to_str().expect("a path");
+    let long = "une ligne\n".repeat(400);
+    fs::write(&file, &long).expect("written");
+
+    let some = "une ligne\n".repeat(199);
+    let refused = write(path, &some).expect_err("most of the text lost");
+    assert!(matches!(refused, FilesError::LosesText(_)), "{refused}");
+    assert!(refused.to_string().contains("Do not delete it"));
+    assert_eq!(fs::read_to_string(&file).expect("read"), long);
+
+    // Half of it stays, and a short file is rewritten as the user wants.
+    write(path, &"une ligne\n".repeat(200)).expect("half kept");
+    write(path, "vide").expect("a short file");
+}
+
+#[test]
 fn a_write_over_the_limit_is_refused_and_the_file_is_kept() {
     let dir = folder_with(&[("a.txt", "one\n")]);
     let over = "a".repeat(usize::try_from(TEXT_MAX_BYTES).expect("small") + 1);
