@@ -495,6 +495,31 @@ async fn a_call_refused_before_its_card_makes_no_lookup_and_no_card() {
 }
 
 #[tokio::test]
+async fn a_call_refused_before_its_card_asks_none_even_without_a_lookup() {
+    let drive = DriveSession::new(
+        DRIVE_TOOLS,
+        LookupMode::Named("Contrat.pdf".to_owned()),
+        &[],
+    )
+    .refusing(|_| Some(CallRefusal::BeforeCard("nothing was done".to_owned())));
+    let (gate, _reg, mut events, _saved) =
+        wired_gate(permissions::settings(), drive, "mcp:drive").await;
+    let verdict = review_one(
+        &gate,
+        call("mcp:drive", "c1", "trash_file", json!({ "fileId": "f1" })),
+        &CancellationToken::new(),
+    )
+    .await;
+    assert_eq!(
+        verdict,
+        Verdict::Refuse {
+            reason: "nothing was done".to_owned()
+        }
+    );
+    assert!(events.try_recv().is_err(), "no card published");
+}
+
+#[tokio::test]
 async fn a_refusal_before_the_card_does_not_hold_a_call_that_asks_none() {
     let drive = DriveSession::new(
         DRIVE_TOOLS,

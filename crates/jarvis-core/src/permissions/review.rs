@@ -424,6 +424,10 @@ impl PermissionGate {
                 .object_tool(&item.call)
                 .filter(|_| item.needs_validation);
             let Some(lookup) = lookup else {
+                if let Some(reason) = refused_before_card.filter(|_| item.needs_validation) {
+                    refuse_call(reviewed, item.call, reason);
+                    continue;
+                }
                 cards.push(card_of(session.as_ref(), &item.call, None, lang));
                 kept_planned.push(item);
                 kept_said.push(spoken);
