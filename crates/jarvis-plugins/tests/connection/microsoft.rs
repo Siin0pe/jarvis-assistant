@@ -453,9 +453,9 @@ async fn sends_a_mail_and_never_says_a_possible_one_was_not_sent() {
     let connector = fake.connector(&vault, Arc::new(IdleBrowser));
     let session = connector.connect(&mailbox()).await.unwrap();
     let mail = json!({ "to": ["alex@example.com"], "subject": "Hello", "body": "Hi" });
-    let send = || call(session.as_ref(), outlook::SEND_MESSAGE, mail.clone());
+    let deliver = || call(session.as_ref(), outlook::SEND_MESSAGE, mail.clone());
 
-    let sent = send().await;
+    let sent = deliver().await;
     assert_eq!(sent.outcome, ToolOutcome::Done, "{sent:?}");
     let posted: Value =
         serde_json::from_str(&fake.requests("POST /v1.0/me/sendMail ")[0].body).unwrap();
@@ -466,12 +466,12 @@ async fn sends_a_mail_and_never_says_a_possible_one_was_not_sent() {
     );
 
     fake.state.lock().fault = Fault::FailsSending("403 Forbidden");
-    let refused = send().await;
+    let refused = deliver().await;
     assert_eq!(refused.outcome, ToolOutcome::Failed);
     assert!(text(&refused).contains("was not sent"), "{refused:?}");
 
     fake.state.lock().fault = Fault::FailsSending("503 Service Unavailable");
-    let unconfirmed = send().await;
+    let unconfirmed = deliver().await;
     assert_eq!(unconfirmed.outcome, ToolOutcome::Failed);
     assert!(
         text(&unconfirmed).contains("may have been sent"),
