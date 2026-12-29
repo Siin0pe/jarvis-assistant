@@ -20,7 +20,7 @@ heard! {
     HOUR_ANNOUNCERS: &'static str;
 
     /// The hours said as words after one of [`HOUR_ANNOUNCERS`], « vingt et une » included.
-    CLOCK_NUMBERS: &'static str;
+    pub(super) CLOCK_NUMBERS: &'static str;
 }
 
 heard! {
@@ -33,7 +33,7 @@ heard! {
     /// What follows the number of an hour of the clock.
     HOUR_SIGNS: &'static str;
     /// How a day of the month ends: « 1er », « 15th ».
-    ORDINAL_ENDINGS: &'static str;
+    pub(super) ORDINAL_ENDINGS: &'static str;
 }
 
 /// Whether `text`, normalized, surely gives an hour of the clock and no date:
@@ -94,16 +94,21 @@ fn is_hour(word: &str) -> bool {
     word.parse::<u8>().is_ok_and(|hour| hour < 24)
 }
 
-/// When the hour of `at` next comes, seen from `now`, when `at` is on another
-/// date.
-pub(super) fn contradicted(at: DateTime, now: DateTime) -> Option<DateTime> {
+/// When the hour of `at` next comes, seen from `now`.
+pub(super) fn next(at: DateTime, now: DateTime) -> DateTime {
     let today = now.date().to_datetime(at.time());
     // The present minute is not past, as `Store::create` reads it.
-    let next = if today.checked_add(1.minute()).ok()? > now {
-        today
-    } else {
-        today.checked_add(1.day()).ok()?
-    };
+    let is_ahead = today.checked_add(1.minute()).is_ok_and(|end| end > now);
+    if is_ahead {
+        return today;
+    }
+    // Only past the year 9999.
+    today.checked_add(1.day()).unwrap_or(today)
+}
+
+/// [`next`], when `at` is on another date.
+pub(super) fn contradicted(at: DateTime, now: DateTime) -> Option<DateTime> {
+    let next = next(at, now);
     (at.date() != next.date()).then_some(next)
 }
 

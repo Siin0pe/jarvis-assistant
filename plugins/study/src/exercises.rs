@@ -281,11 +281,6 @@ fn discard(correction: String, error: StudyError) -> StudyError {
 /// `suffix`, then the same extension.
 fn correction_path(path: &str, suffix: &str) -> Result<String, StudyError> {
     let candidate = Path::new(path);
-    if !candidate.is_absolute() {
-        return Err(StudyError::Invalid(format!(
-            "{path:?} is not an absolute path"
-        )));
-    }
     let extension = candidate
         .extension()
         .and_then(std::ffi::OsStr::to_str)
@@ -507,9 +502,7 @@ mod tests {
                 .expect("a correction path"),
             path_in(dir.path(), "a.b-corrige.docx")
         );
-        for path in ["exercices.pdf", "/tmp/exercices"] {
-            let error = correction_path(path, "-corrige").expect_err("the path is refused");
-            assert!(matches!(error, StudyError::Invalid(_)), "{error:?}");
-        }
+        let error = correction_path("/tmp/exercices", "-corrige").expect_err("the path is refused");
+        assert!(matches!(error, StudyError::Invalid(_)), "{error:?}");
     }
 }

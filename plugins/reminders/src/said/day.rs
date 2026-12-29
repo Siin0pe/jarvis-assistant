@@ -1,6 +1,6 @@
 //! The day the user's words name, if any.
 
-use super::words::split;
+use super::words::{fold, split};
 use crate::heard::heard;
 
 mod en;
@@ -107,13 +107,36 @@ pub(crate) fn names(text: &str, day: Day) -> bool {
         })
 }
 
+/// Whether `word`, lower case, is tomorrow.
+pub(super) fn is_tomorrow(word: &str) -> bool {
+    fr::TOMORROW.contains(&word) || en::TOMORROW.contains(&word)
+}
+
+/// The words of `text` that count from another day than today: « la veille »,
+/// « le lendemain », « deux jours avant ».
+pub(crate) fn from_another(text: &str) -> Option<String> {
+    let text = fold(text);
+    let words = split(&text);
+    words.iter().enumerate().find_map(|(at, word)| {
+        let before = at.checked_sub(1).map_or("", |before| words[before]);
+        if fr::is_beside_another(before, word) {
+            return Some(format!("{before} {word}").trim_start().to_owned());
+        }
+        let after = &words[at + 1..];
+        let counts = fr::SPANS.contains(word) && fr::counts_from_another(after)
+            || en::SPANS.contains(word) && en::counts_from_another(after);
+        counts.then(|| format!("{word} {}", after[0]))
+    })
+}
+
 /// The day `word` names after the two words `before` it. The words of both
 /// languages combine: « après tomorrow » is the day after.
 fn day_of(before: [&str; 2], word: &str) -> Option<Day> {
     if fr::DAY_AFTER_TOMORROW.contains(&word) || en::DAY_AFTER_TOMORROW.contains(&word) {
         return Some(Day::AfterTomorrow);
     }
-    if !fr::NEXT_DAY.contains(&word) && !en::NEXT_DAY.contains(&word) {
+    let next = is_tomorrow(word) || fr::NEXT_DAY.contains(&word) || en::NEXT_DAY.contains(&word);
+    if !next {
         return None;
     }
     if fr::puts_off_a_day(before) || en::puts_off_a_day(before) {
@@ -125,7 +148,7 @@ fn day_of(before: [&str; 2], word: &str) -> Option<Day> {
 
 #[cfg(test)]
 mod tests {
-    use super::names_another_time;
+    use super::{from_another, names_another_time};
 
     #[test]
     fn today_is_no_other_day() {
@@ -141,6 +164,37 @@ mod tests {
         }
         for text in ["demain", "ce soir", "le 25", "vendredi", "2026-12-25"] {
             assert!(names_another_time(text, 24), "{text}");
+        }
+    }
+
+    #[test]
+    fn a_day_that_counts_from_another_is_told_from_today() {
+        for (text, words) in [
+            (
+                "j'ai un vol le 3, rappelle-moi la veille à 18h",
+                "la veille",
+            ),
+            ("l'avant-veille", "avant veille"),
+            ("Le lendemain", "le lendemain"),
+            ("deux jours avant", "jours avant"),
+            ("une semaine après", "semaine apres"),
+            ("le jour d'avant", "jour d"),
+            ("trois jours plus tard", "jours plus"),
+            ("the day before at 6", "day before"),
+            ("two days later", "days later"),
+        ] {
+            assert_eq!(from_another(text).as_deref(), Some(words), "{text}");
+        }
+        for text in [
+            "demain à 9 h",
+            "après-demain",
+            "avant-hier",
+            "the day after tomorrow",
+            "dans deux jours à 9 h",
+            "une heure avant",
+            "demain à 9h de mettre le PC en veille",
+        ] {
+            assert_eq!(from_another(text), None, "{text}");
         }
     }
 }

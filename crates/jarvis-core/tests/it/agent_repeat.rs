@@ -8,7 +8,7 @@ use fakes::{
     Answer, Behavior, FakeGate, FakeTools, MockChatModel, agent, calls, context, returns, run,
     says, status, text_of,
 };
-use jarvis_protocol::{EngineEvent, TurnStatus};
+use jarvis_protocol::{EngineEvent, MailUse, TurnStatus};
 
 /// `times` answers asking for `tool` with `arguments`, then a last one in
 /// words.
@@ -135,8 +135,12 @@ async fn a_success_claimed_when_no_call_ran_is_replaced_after_a_repetition() {
 
 #[tokio::test]
 async fn a_mail_said_sent_after_a_repetition_is_corrected() {
+    let gate = FakeGate {
+        mail: vec![("create_draft", MailUse::Drafts)],
+        ..FakeGate::default()
+    };
     let call = ("create_draft", "{}");
-    let said = said_after_repeating(FakeGate::default(), 4, call, "Le mail a été envoyé.").await;
+    let said = said_after_repeating(gate, 4, call, "Le mail a été envoyé.").await;
     assert!(
         said.contains("Je corrige : c'est un brouillon, il n'est pas envoyé."),
         "{said}"

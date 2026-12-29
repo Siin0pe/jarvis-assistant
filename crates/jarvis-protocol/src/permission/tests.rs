@@ -105,6 +105,7 @@ fn a_spoken_yes_after_untrusted_text_needs_a_local_step_said_in_one_sentence() {
     assert!(!card(Some(PermissionReason::SendMail), replace, &read));
     assert!(!card(Some(PermissionReason::OnlineService), replace, &read));
     assert!(!card(Some(PermissionReason::SystemCommand), replace, &read));
+    assert!(!card(Some(PermissionReason::WriteFormula), replace, &read));
     // So is a step asked with no reason: what it does is not known.
     assert!(!card(None, replace, &read));
     // And one that is not said in one sentence.

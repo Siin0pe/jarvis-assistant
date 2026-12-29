@@ -22,8 +22,8 @@ use jarvis_protocol::mock::MockChatModel;
 use jarvis_protocol::{
     AttachedServer, CatalogueId, ChatMessage, Command, CommandOutcome, ConnectError, Connection,
     ConnectionId, ConnectionMetadata, ConnectionState, ConnectionStore, ConnectionUrl, EngineError,
-    EngineEvent, Lang, McpConnector, McpSession, PluginId, ProcessExit, ServerHost, StoreError,
-    ToolCall, ToolResult, ToolSpec, Turn, TurnId,
+    EngineEvent, Lang, MailUse, McpConnector, McpSession, PluginId, ProcessExit, ServerHost,
+    StoreError, ToolCall, ToolResult, ToolSpec, Turn, TurnId,
 };
 use parking_lot::Mutex;
 use tokio_util::sync::CancellationToken;
@@ -232,7 +232,10 @@ async fn the_request_goes_on_in_the_same_turn_once_the_mailbox_is_linked() {
 #[tokio::test(start_paused = true)]
 async fn with_the_mail_plugin_serving_gmail_is_not_proposed() {
     let model = fakes::model(vec![calls(&[LINK]), says(&["Voilà."])]);
-    let gate = FakeGate::allowing();
+    let gate = Arc::new(FakeGate {
+        mail: vec![("mail.list", MailUse::Reads)],
+        ..FakeGate::default()
+    });
     let (engine, host, tools) = unlinked(&model, &gate);
     let list = RegisteredTool {
         plugin_id: PluginId::new("jarvis.mail"),
@@ -250,7 +253,7 @@ async fn with_the_mail_plugin_serving_gmail_is_not_proposed() {
     assert_eq!(host.list(), []);
     // The call is answered with why, never « already linked ».
     let answered = text_of(model.requests()[1].messages.last().unwrap());
-    assert!(answered.contains("turns the Mail plugin off"), "{answered}");
+    assert!(answered.contains("turns that function off"), "{answered}");
     let system = text_of(&model.requests()[0].messages[0]);
     assert!(
         system.contains("Accounts not connected: Google Agenda, Google Drive"),

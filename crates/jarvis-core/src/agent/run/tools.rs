@@ -9,6 +9,7 @@ use jarvis_protocol::{
 };
 use tokio_util::sync::CancellationToken;
 
+use super::super::calls;
 use super::super::pending;
 use super::super::ports::RegisteredTool;
 use super::super::prompt::{self, PromptBudget};
@@ -62,9 +63,12 @@ pub(super) fn offered_tools(
             CoreTool::Accounts,
             !mail_plugin::proposable(
                 parts.connections_tool.linkable(),
-                registered
-                    .iter()
-                    .any(|tool| mail_plugin::is_plugin(&tool.plugin_id)),
+                mail_plugin::serves(
+                    registered
+                        .iter()
+                        .map(|tool| (&tool.plugin_id, tool.spec.name.as_str())),
+                    |owner, tool| parts.gate.mail(owner, tool),
+                ),
             )
             .is_empty(),
         ),
@@ -172,7 +176,7 @@ pub(super) async fn prepare(
     );
     let linkable = mail_plugin::proposable(
         parts.connections_tool.linkable(),
-        mail_plugin::serves(&owners),
+        calls::serves_mail(&owners, &*parts.gate),
     );
     let prompt::Conversation {
         mut messages,
@@ -250,7 +254,7 @@ pub(super) async fn refresh_tools(
         &parts.connections_tool.known(),
         &mail_plugin::proposable(
             parts.connections_tool.linkable(),
-            mail_plugin::serves(&owners),
+            calls::serves_mail(&owners, &*parts.gate),
         ),
     );
     if let Some(first) = request.messages.first_mut() {

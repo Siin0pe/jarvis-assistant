@@ -171,6 +171,16 @@ fn a_sheet_that_is_not_a_docx_is_refused() {
 }
 
 #[test]
+fn a_relative_path_is_refused() {
+    let error = write("sheet.docx", &[Block::Title("Fiche".to_owned())])
+        .expect_err("a relative path is refused");
+    assert!(
+        matches!(&error, Error::Invalid(message) if message.contains("not an absolute path")),
+        "{error:?}"
+    );
+}
+
+#[test]
 fn a_file_that_is_not_a_package_is_refused() {
     let dir = tempfile::tempdir().expect("a folder");
     let path = dir.path().join("broken.docx");

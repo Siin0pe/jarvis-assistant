@@ -1,5 +1,6 @@
-//! The e-mail address of a person in a call to a connection, or in a mail the
-//! mail plugin sends: a recipient, a guest. It comes from the user, typed or said aloud, from what Jarvis
+//! The e-mail address of a person in a call to a connection, or in a mail a
+//! plugin's tool sends: a recipient, a guest. It comes from the user, typed or
+//! said aloud, from what Jarvis
 //! remembers of them, or from a tool (the mail to answer). What the model
 //! writes while it answers does not count: it filled in `test@example.com`
 //! (JAR-489). An earlier answer does: the user read the address there and
@@ -12,18 +13,16 @@ use unicode_normalization::UnicodeNormalization as _;
 
 use super::named::names_whole;
 use crate::agent::prompt::is_attached_paths;
-use crate::mail_plugin;
 
 mod en;
 mod fr;
 
-/// The arguments of the mail plugin's sending that name who gets the mail,
-/// each a list in one text.
+/// The arguments of a plugin's sending that name who gets the mail.
 const RECIPIENTS: [&str; 2] = ["to", "cc"];
 
-/// Whether `call`, to a connection or sending a mail, holds an e-mail address
-/// that `messages` give nowhere.
-pub(super) fn made_up(call: &ToolCall, messages: &[ChatMessage]) -> bool {
+/// Whether `call`, to a connection or sending a mail (`sends`), holds an
+/// e-mail address that `messages` give nowhere.
+pub(super) fn made_up(call: &ToolCall, sends: bool, messages: &[ChatMessage]) -> bool {
     let request = messages
         .iter()
         .rposition(|message| matches!(message, ChatMessage::User(_)))
@@ -32,15 +31,25 @@ pub(super) fn made_up(call: &ToolCall, messages: &[ChatMessage]) -> bool {
     let known = |address: &str| {
         earlier.iter().any(|m| answered(m, address)) || messages.iter().any(|m| gives(m, address))
     };
-    if mail_plugin::is_send(call) {
-        RECIPIENTS
-            .iter()
-            .filter_map(|&name| call.arguments.get(name)?.as_str())
-            .flat_map(listed)
-            .any(|address| !known(&address))
+    if call.plugin_id.as_str().starts_with(CONNECTION_OWNER_PREFIX) {
+        holds_unknown(&call.arguments, &known)
     } else {
-        call.plugin_id.as_str().starts_with(CONNECTION_OWNER_PREFIX)
-            && holds_unknown(&call.arguments, &known)
+        sends
+            && RECIPIENTS
+                .iter()
+                .filter_map(|&name| call.arguments.get(name))
+                .any(|recipients| lists_unknown(recipients, &known))
+    }
+}
+
+/// Whether a text of `value`, at any depth, lists an address that is not
+/// `known`: a plugin takes its recipients as one text or as several.
+fn lists_unknown(value: &Value, known: &dyn Fn(&str) -> bool) -> bool {
+    match value {
+        Value::String(text) => listed(text).any(|address| !known(&address)),
+        Value::Array(items) => items.iter().any(|item| lists_unknown(item, known)),
+        Value::Object(fields) => fields.values().any(|field| lists_unknown(field, known)),
+        Value::Null | Value::Bool(_) | Value::Number(_) => false,
     }
 }
 

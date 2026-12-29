@@ -108,6 +108,8 @@ mod other;
 use self::other as system;
 
 #[cfg(test)]
+mod case_change_tests;
+#[cfg(test)]
 mod parent_tests;
 
 #[cfg(test)]
@@ -320,6 +322,7 @@ mod tests {
             content_by: None,
             untrusted_output: false,
             live_data: false,
+            mail: None,
             opens: Vec::new(),
             slow: None,
             receipt: None,

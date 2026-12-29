@@ -74,7 +74,7 @@ mod tests {
     }
 
     fn runs(arguments: Value, messages: &[ChatMessage]) -> bool {
-        let (run, refused) = split(vec![call(arguments)], messages, &[], false);
+        let (run, refused) = split(vec![call(arguments)], &|_| false, messages, &[], false);
         assert_eq!(run.len() + refused.len(), 1);
         !run.is_empty()
     }

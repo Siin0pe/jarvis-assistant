@@ -142,6 +142,98 @@ fn a_whole_new_length_is_written_from_the_users_words() {
     );
 }
 
+/// What `daySaid` is, the call of `tool` checked against `request`.
+fn day_kept(tool: RemindersTool, request: &str, written: &str) -> Value {
+    let mut arguments = object(json!({ "daySaid": written }));
+    check(tool, &mut arguments, &[turn(request)]).expect("runs");
+    arguments["daySaid"].clone()
+}
+
+#[test]
+fn the_day_after_another_is_not_written_as_tomorrow() {
+    for (request, written, expected) in [
+        (
+            "J'ai une fête le 3 janvier, rappelle-moi le lendemain à 9 h",
+            "demain",
+            "le lendemain",
+        ),
+        (
+            "J'ai une fête demain, rappelle-moi le lendemain",
+            "demain",
+            "le lendemain",
+        ),
+        (
+            "Et le surlendemain à 9 h",
+            "après-demain",
+            "le surlendemain",
+        ),
+        ("Rappelle-moi Demain à 9 h", "demain", "demain"),
+        ("Remind me tomorrow at 9", "demain", "demain"),
+        (
+            "Rappelle-moi après-demain à 9 h",
+            "après-demain",
+            "après-demain",
+        ),
+        ("Le lendemain à 9 h", "le lendemain", "le lendemain"),
+        ("Rappelle-moi à 9 h", "", ""),
+        // A weekday still corrects the model's date.
+        ("Lundi à 9 h, la valise pour le lendemain", "lundi", "lundi"),
+    ] {
+        for tool in [RemindersTool::Create, RemindersTool::Update] {
+            assert_eq!(day_kept(tool, request, written), expected, "{request}");
+        }
+    }
+}
+
+#[test]
+fn a_reminder_put_off_by_days_is_not_counted_from_today() {
+    for (request, written, expected) in [
+        (
+            "Repousse le dentiste de deux jours",
+            "dans deux jours",
+            "deux jours",
+        ),
+        (
+            "Push the meeting in Paris back by a week",
+            "in a week",
+            "a week",
+        ),
+        (
+            "Mets-le dans dix minutes",
+            "dans dix minutes",
+            "dans dix minutes",
+        ),
+    ] {
+        assert_eq!(
+            day_kept(RemindersTool::Update, request, written),
+            expected,
+            "{request}"
+        );
+    }
+    // A new reminder has no other day to count from.
+    for (request, written) in [
+        ("Rappelle-moi d'ici trois jours", "dans trois jours"),
+        ("Mets un minuteur de dix minutes", "dans dix minutes"),
+    ] {
+        assert_eq!(
+            day_kept(RemindersTool::Create, request, written),
+            written,
+            "{request}"
+        );
+    }
+}
+
+/// The plugin does not count the days of a reminder that comes back.
+#[test]
+fn the_day_of_a_reminder_that_comes_back_stays() {
+    let request = "Chaque mois je paie le 3, rappelle-moi la veille à 9 h";
+    for (repeat, expected) in [("monthly", "le 3"), ("once", "la veille")] {
+        let mut arguments = object(json!({ "daySaid": "le 3", "repeat": repeat }));
+        check(RemindersTool::Create, &mut arguments, &[turn(request)]).expect("runs");
+        assert_eq!(arguments["daySaid"], expected, "{repeat}");
+    }
+}
+
 #[test]
 fn words_with_nothing_to_check_them_against_are_refused() {
     for arguments in [json!({ "daySaid": "" }), json!({ "timeSaid": "5 minutes" })] {

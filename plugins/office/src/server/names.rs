@@ -26,10 +26,14 @@ pub(super) enum OfficeTool {
     XlsxRead,
     #[serde(rename = "xlsx.write")]
     XlsxWrite,
+    #[serde(rename = "xlsx.write_formula")]
+    XlsxWriteFormula,
     #[serde(rename = "xlsx.read_file")]
     XlsxReadFile,
     #[serde(rename = "xlsx.write_file")]
     XlsxWriteFile,
+    #[serde(rename = "xlsx.write_formula_file")]
+    XlsxWriteFormulaFile,
     #[serde(rename = "pptx.read_file")]
     PptxReadFile,
     #[serde(rename = "pptx.edit_file")]

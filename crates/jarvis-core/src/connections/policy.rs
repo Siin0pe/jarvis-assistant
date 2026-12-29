@@ -9,7 +9,7 @@
 //! catalogue server's name can only make a tool asked more, never less.
 
 use jarvis_protocol::connection::gmail;
-use jarvis_protocol::{CatalogueId, PermissionReason, ToolAccess, ToolPolicy, ToolSpec};
+use jarvis_protocol::{CatalogueId, MailUse, PermissionReason, ToolAccess, ToolPolicy, ToolSpec};
 
 use super::words::{self, Words};
 use crate::messages;
@@ -80,6 +80,20 @@ pub(super) fn reason(server: Option<CatalogueId>, tool: &str) -> PermissionReaso
     }
 }
 
+/// What a connection's tool does for mails: its server declares nothing
+/// Jarvis trusts, so only its name tells (`send_message`, `create_draft`).
+fn mail_use(tool: &str) -> Option<MailUse> {
+    let name = tool.to_lowercase();
+    let holds = |words: &[&str]| words.iter().any(|word| name.contains(word));
+    if holds(&["send", "reply", "forward"]) {
+        Some(MailUse::Sends)
+    } else if holds(&["create_draft", "update_draft"]) {
+        Some(MailUse::Drafts)
+    } else {
+        None
+    }
+}
+
 /// The first word of a tool's name, lowercased: it ends at a separator, a
 /// digit or a capital (`getEvent`).
 fn first_word(tool: &str) -> String {
@@ -138,6 +152,7 @@ pub(super) fn for_tool(server: Option<CatalogueId>, spec: &ToolSpec) -> ToolPoli
         content_by: None,
         untrusted_output: true,
         live_data: false,
+        mail: mail_use(&spec.name),
         opens: Vec::new(),
         slow: None,
         receipt,
@@ -162,6 +177,7 @@ pub(super) fn for_local_tool(spec: &ToolSpec) -> ToolPolicy {
         content_by: None,
         untrusted_output: true,
         live_data: false,
+        mail: mail_use(&spec.name),
         opens: Vec::new(),
         slow: None,
         receipt: Some(messages::localized(messages::local_action_done)),
@@ -201,6 +217,28 @@ mod tests {
         let receipt = policy.receipt.expect("a receipt");
         assert!(!receipt.get(jarvis_protocol::Lang::Fr).contains("en ligne"));
         assert!(!receipt.get(jarvis_protocol::Lang::En).contains("online"));
+    }
+
+    #[test]
+    fn a_connection_tool_says_by_its_name_alone_what_it_does_for_mails() {
+        for (name, expected) in [
+            ("send_message", Some(MailUse::Sends)),
+            ("Reply_All", Some(MailUse::Sends)),
+            ("forward", Some(MailUse::Sends)),
+            ("create_draft", Some(MailUse::Drafts)),
+            ("update_draft", Some(MailUse::Drafts)),
+            ("search_threads", None),
+            ("delete_draft", None),
+        ] {
+            let spec = ToolSpec {
+                name: name.to_owned(),
+                description: String::new(),
+                input_schema: serde_json::json!({ "type": "object" }),
+            };
+            let known = for_tool(Some(CatalogueId::Gmail), &spec);
+            assert_eq!(known.mail, expected, "{name}");
+            assert_eq!(for_local_tool(&spec).mail, expected, "{name}");
+        }
     }
 
     #[test]

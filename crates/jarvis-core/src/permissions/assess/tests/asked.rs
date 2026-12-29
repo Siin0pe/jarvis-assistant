@@ -1,6 +1,8 @@
 //! Each tool's permission (ADR-0084): « Demander » asks, « Toujours » runs,
 //! a mail sent and an invitation included (EF-20).
 
+use jarvis_protocol::{PermissionRequest, PlanId, ToolPlan};
+
 use super::*;
 
 fn read_policy() -> ToolPolicy {
@@ -155,6 +157,90 @@ fn a_mail_sent_is_asked_whatever_its_permission() {
     assert!(matches!(refused, Assessed::Refused { .. }));
 }
 
+/// An Excel formula is asked each time: « Toujours » does not run it, the
+/// card offers no « always », and shows sheet, cell, workbook then formula.
+#[test]
+fn a_formula_is_asked_whatever_its_permission() {
+    let policy = ToolPolicy {
+        name: "xlsx.write_formula".to_owned(),
+        confirm: Some(PermissionReason::WriteFormula),
+        summary: Some(summary(
+            "Write a formula in {/sheet}!{/cell} of {/document}: \"{/formula}\"",
+            "Écrire une formule dans {/sheet}!{/cell} de {/document} : « {/formula} »",
+        )),
+        paths: Vec::new(),
+        ..delete_policy()
+    };
+    let call = ToolCall {
+        plugin_id: PluginId::new("jarvis.office"),
+        tool: "xlsx.write_formula".to_owned(),
+        arguments: json!({
+            "document": "Budget.xlsx",
+            "sheet": "Janvier",
+            "cell": "B13",
+            "formula": "=SUM(B2:B12)"
+        }),
+        ..delete("/real/a.txt")
+    };
+    let [default, always, ask] = every_permission("xlsx.write_formula");
+    for set in [default, always, ask] {
+        let asked = planned(assess_in(call.clone(), &policy, &set, &[], &Paths));
+        assert!(asked.needs_validation);
+        assert_eq!(asked.reason, Some(PermissionReason::WriteFormula));
+        assert_eq!(asked.call.decision, Some(Decision::Ask));
+        assert_eq!(asked.always, AlwaysOffer::Never);
+        assert_eq!(
+            asked.summary,
+            "Écrire une formule dans Janvier!B13 de Budget.xlsx : « =SUM(B2:B12) »"
+        );
+    }
+    let never = settings(&[whole("xlsx.write_formula", Decision::Deny)]);
+    let refused = assess_in(call, &policy, &never, &[], &Paths);
+    assert!(matches!(refused, Assessed::Refused { .. }));
+}
+
+/// A formula written to a file inside a protected folder keeps `WriteFormula`:
+/// it stays asked each time and still refuses a spoken « oui » after untrusted
+/// text (ADR-0106).
+#[test]
+fn a_formula_in_a_protected_folder_keeps_its_reason_and_refuses_spoken_yes() {
+    let policy = ToolPolicy {
+        name: "xlsx.write_formula_file".to_owned(),
+        confirm: Some(PermissionReason::WriteFormula),
+        summary: Some(summary(
+            "Write a formula in {/sheet}!{/cell} of {/path}: \"{/formula}\"",
+            "Écrire une formule dans {/sheet}!{/cell} de {/path} : « {/formula} »",
+        )),
+        paths: vec!["/path".to_owned()],
+        ..delete_policy()
+    };
+    let call = ToolCall {
+        plugin_id: PluginId::new("jarvis.office"),
+        tool: "xlsx.write_formula_file".to_owned(),
+        arguments: json!({
+            "path": "/real/secret/budget.xlsx",
+            "sheet": "Janvier",
+            "cell": "B13",
+            "formula": "=SUM(B2:B12)"
+        }),
+        ..delete("/real/a.txt")
+    };
+    let protected = [PathBuf::from("/real/secret")];
+    for set in every_permission("xlsx.write_formula_file") {
+        let asked = planned(assess_in(call.clone(), &policy, &set, &protected, &Paths));
+        assert!(asked.needs_validation);
+        assert_eq!(asked.reason, Some(PermissionReason::WriteFormula));
+        assert_eq!(asked.always, AlwaysOffer::Never);
+        let plan = ToolPlan {
+            id: PlanId::new("p1"),
+            announcement: "Je vais écrire une formule, je le fais ?".to_owned(),
+            calls: vec![asked],
+            untrusted_sources: vec!["Lire un mail".to_owned()],
+        };
+        assert!(!PermissionRequest::new(plan).spoken_yes);
+    }
+}
+
 #[test]
 fn confirm_when_asks_only_when_its_argument_is_given() {
     let invite = ToolPolicy {
@@ -169,6 +255,7 @@ fn confirm_when_asks_only_when_its_argument_is_given() {
         content_by: None,
         untrusted_output: false,
         live_data: false,
+        mail: None,
         opens: Vec::new(),
         slow: None,
         receipt: None,

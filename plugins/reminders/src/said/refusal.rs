@@ -95,6 +95,27 @@ pub enum WrongDay {
         /// The next time that weekday comes at that hour.
         next: Date,
     },
+    /// The day the user said, counted by the plugin, has passed: « hier ».
+    #[error(
+        "nothing was changed: the day in daySaid, at that hour, is over. If you wrote a year the \
+         user did not say, call the tool again now without it. Otherwise tell the user that the \
+         moment they gave has passed, and ask when they want it."
+    )]
+    Over,
+    /// The date is on a past day and `daySaid` is empty: the model left out the
+    /// day the user said, « le 3 janvier », and wrote this year.
+    #[error(
+        "nothing was changed: {at} in \"at\" is past, and daySaid is empty. Do not ask the user. \
+         Read their request again: if it says a day (« le 3 janvier », « demain »), call the tool \
+         again now with these words in daySaid, and the date is counted from them. If it says no \
+         day, \"at\" is {next}."
+    )]
+    LeftOut {
+        /// The day the model gave.
+        at: Date,
+        /// The next time the hour comes, in the reminder's time zone.
+        next: DateTime,
+    },
     /// The user gave an hour and no day, and the date is not the next time
     /// that hour comes: the model chose the day alone.
     #[error(

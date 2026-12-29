@@ -6,8 +6,8 @@ use std::collections::HashMap;
 use std::path::Path;
 
 use jarvis_protocol::{
-    CONNECTION_OWNER_PREFIX, Lang, PermissionSettings, PluginId, ToolCall, ToolEffect, ToolOutcome,
-    ToolRules,
+    CONNECTION_OWNER_PREFIX, Lang, MailUse, PermissionSettings, PluginId, ToolCall, ToolEffect,
+    ToolOutcome, ToolRules,
 };
 
 use super::assess::{self, FolderKey};
@@ -91,6 +91,16 @@ impl State {
         self.policies
             .iter()
             .any(|((owner, name), policy)| policy.live_data && owner == plugin && name == tool)
+    }
+
+    /// What `tool` of `plugin` does for the user's mails. A plugin turned off
+    /// while its call ran still tells: a mail it sent is not said unsent.
+    pub(super) fn mail(&self, plugin: &PluginId, tool: &str) -> Option<MailUse> {
+        self.policies
+            .iter()
+            .chain(&self.left)
+            .find(|((owner, name), _)| owner == plugin && name == tool)
+            .and_then(|(_, policy)| policy.mail)
     }
 
     /// The argument of `tool` of `plugin` that takes the path of a file with
@@ -213,6 +223,21 @@ mod tests {
             policies: HashMap::new(),
             left: HashMap::new(),
         }
+    }
+
+    #[test]
+    fn a_plugin_turned_off_still_tells_what_its_tool_did_for_mails() {
+        let mut state = state();
+        let plugin = PluginId::new("acme.post");
+        state.left.insert(
+            (plugin.clone(), "post.deliver".to_owned()),
+            ToolRules {
+                mail: Some(MailUse::Sends),
+                ..assess::core_policy("settings.set").expect("a core tool")
+            },
+        );
+        assert_eq!(state.mail(&plugin, "post.deliver"), Some(MailUse::Sends));
+        assert_eq!(state.mail(&plugin, "post.read"), None);
     }
 
     #[test]

@@ -1,5 +1,7 @@
 //! The user's words made comparable.
 
+use unicode_normalization::{UnicodeNormalization as _, char::is_combining_mark};
+
 use super::{en, fr};
 use crate::heard::heard;
 
@@ -18,5 +20,13 @@ pub(super) fn normalize(text: &str) -> String {
 pub(super) fn split(text: &str) -> Vec<&str> {
     text.split(|c: char| !c.is_alphanumeric())
         .filter(|word| !word.is_empty())
+        .collect()
+}
+
+/// `text` in lowercase and without accents: « Fevrier » is « février ».
+pub(super) fn fold(text: &str) -> String {
+    text.to_lowercase()
+        .nfd()
+        .filter(|letter| !is_combining_mark(*letter))
         .collect()
 }
