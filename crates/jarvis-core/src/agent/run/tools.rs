@@ -209,7 +209,7 @@ pub(super) async fn prepare(
         tools: specs,
         thinking: Thinking::from_setting(context.thinking),
     };
-    let retry = pending.map_or_else(Retry::default, Retry::awaiting);
+    let retry = Retry::new(input, pending);
     let with_tools = budget.less_tools(&request.tools);
     Ok(PreparedTurn {
         owners,

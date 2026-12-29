@@ -1,6 +1,7 @@
 # ADR-0158: The music is driven through the system's media controls, not Spotify's API
 
 - Status: Proposed
+- Its six phrases amended by [ADR-0192](ADR-0192-an-answer-stands-beside-what-was-done.md)
 - Date: 2026-12-25
 - Tickets: JAR-534, JAR-553
 

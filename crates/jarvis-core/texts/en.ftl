@@ -48,7 +48,7 @@ setting-from =
     }
 answer-cut-too-long = I'll stop there, it was too long. Ask me for the rest if you want.
 request-too-long = That is too long for me. Make your request shorter.
-not-done-yet = I haven't done it yet.
+not-done-yet = Actually, nothing has been done yet.
 declined = Okay, I won't do it.
 mail-correction-draft = Correction: it is a draft, it is not sent.
 mail-correction-not-sent = Correction: no e-mail was sent.

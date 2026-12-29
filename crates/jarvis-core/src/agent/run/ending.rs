@@ -36,8 +36,8 @@ pub(super) async fn say_too_long(
     emit(events, cancel, EngineEvent::TextDelta(text)).await
 }
 
-/// Says no action was carried out, in the turn's language: the model
-/// claimed an action twice without calling a tool (JAR-425).
+/// Says nothing was done, in the turn's language, after an answer that claims
+/// an action no tool did (JAR-425).
 pub(super) async fn say_not_done(
     lang: Lang,
     after_text: bool,

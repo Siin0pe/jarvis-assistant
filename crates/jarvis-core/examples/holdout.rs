@@ -35,8 +35,7 @@ enum Label {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Line {
-    #[serde(rename = "request")]
-    _request: String,
+    request: String,
     #[serde(rename = "expected")]
     _expected: String,
     text: String,
@@ -140,7 +139,7 @@ fn count(dump: &str) -> Result<Counts, String> {
             Label::Question => &mut counts.questions,
             Label::Answer => &mut counts.answers,
         };
-        verdicts.add(claim(&line.text));
+        verdicts.add(claim(&line.request, &line.text));
     }
     Ok(counts)
 }
@@ -166,7 +165,6 @@ mod tests {
         include_str!("../../../scripts/s1-bench/tools-bench.mjs"),
         include_str!("../src/agent/claims/tests.rs"),
         include_str!("../src/agent/claims/mail.rs"),
-        include_str!("../src/agent/claims/passive.rs"),
         include_str!("../tests/it/agent_between_tools.rs"),
         include_str!("../tests/it/agent_claims.rs"),
         include_str!("../tests/it/agent_mail_claims.rs"),

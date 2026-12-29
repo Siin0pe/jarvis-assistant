@@ -43,8 +43,9 @@ llama-server.
     thinking, as the agent loop does; `REFUSALS=1` asks a « je ne peux pas »
     again too.
   - `DUMP=<file>` writes every first answer with no tool call, one JSON line
-    each, so the core's own claim rules (`claims.rs`) can judge them; this
-    file reads its action phrases from the core, its other lists are copies.
+    each, for `examples/holdout.rs` to count what the claim rules say.
+  - The answers are judged by the core's own claim rules, built and run by the
+    bench (`cargo run -p jarvis-core --example claims`).
   - `RELAUNCH=1` asks `relaunch.jsonl`, requests that take up an earlier one,
     as the core sends them; `NO_AGAIN=1` sends them without the note of
     `asked_again.rs` and keeps the earlier turn of the same words.

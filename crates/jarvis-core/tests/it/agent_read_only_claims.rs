@@ -46,7 +46,10 @@ async fn a_change_claimed_after_a_reading_is_asked_again_then_denied() {
         says(&["C'est bien annulé."]),
     ])
     .await;
-    assert_eq!(said, format!("{CLAIM}\nJe ne l'ai pas encore fait."));
+    assert_eq!(
+        said,
+        format!("{CLAIM}\nEn fait, rien n'a été fait pour l'instant.")
+    );
     assert_eq!(asked, 3);
 }
 
@@ -97,6 +100,103 @@ async fn a_step_announced_after_a_reading_is_asked_again_and_called() {
         says(&["Je vais l'annuler."]),
     ])
     .await;
-    assert_eq!(said, format!("{announced}\nJe ne l'ai pas encore fait."));
+    assert_eq!(
+        said,
+        format!("{announced}\nEn fait, rien n'a été fait pour l'instant.")
+    );
     assert_eq!(asked, 3);
+}
+
+/// Said after a listing, with nothing cancelled nor created (JAR-635).
+#[tokio::test]
+async fn a_change_said_in_the_present_after_a_reading_is_asked_again() {
+    for claim in [
+        "Je vois que tu as un minuteur à 14h41. Je l'annule maintenant.",
+        "Je vois que tu as un minuteur à 14h41. Je l'annule maintenant. Ensuite, je créerai un \
+         nouveau minuteur de cinq minutes à partir de maintenant.",
+    ] {
+        let (said, asked) = turn(vec![
+            calls(&[("reminders.list", "{}")]),
+            says(&[claim]),
+            calls(&[("reminders.cancel", r#"{"id":"r1"}"#)]),
+            says(&["C'est annulé."]),
+        ])
+        .await;
+        assert_eq!((said, asked), (format!("{claim}\nC'est annulé."), 4));
+    }
+}
+
+/// The second try read, and still changed nothing.
+#[tokio::test]
+async fn a_change_claimed_after_the_second_trys_reading_is_denied() {
+    let (said, asked) = turn(vec![
+        says(&["Je l'annule."]),
+        calls(&[("reminders.list", "{}")]),
+        says(&[CLAIM]),
+    ])
+    .await;
+    assert_eq!(
+        said,
+        format!("{CLAIM}\nEn fait, rien n'a été fait pour l'instant.")
+    );
+    assert_eq!(asked, 3);
+}
+
+/// It was heard, and the second try only read.
+#[tokio::test]
+async fn a_claim_already_said_is_denied_when_its_second_try_only_reads() {
+    let question = "Tu as un rappel : « Pain ». C'est lui ?";
+    for first in [
+        vec![says(&["Parfait. ", "C'est fait."])],
+        vec![calls(&[("reminders.list", "{}")]), says(&[CLAIM])],
+    ] {
+        let mut script = first;
+        script.push(calls(&[("reminders.list", "{}")]));
+        script.push(says(&[question]));
+        let (said, _) = turn(script).await;
+        assert!(
+            said.ends_with(&format!(
+                "{question}\nEn fait, rien n'a été fait pour l'instant."
+            )),
+            "{said}"
+        );
+    }
+}
+
+/// What it read tells of changes nobody asked Jarvis for.
+#[tokio::test]
+async fn a_change_read_then_a_look_is_true() {
+    for heard in [
+        "Le rappel « Pain » a été supprimé hier. Je vais essayer de voir les autres.",
+        "J'ai noté deux rappels. Je regarde aussi les autres.",
+    ] {
+        let answer = "Tu n'en as pas d'autre.";
+        let (said, asked) = turn(vec![
+            calls(&[("reminders.list", "{}")]),
+            says(&[heard]),
+            calls(&[("reminders.list", r#"{"all":true}"#)]),
+            says(&[answer]),
+        ])
+        .await;
+        assert_eq!((said, asked), (format!("{heard}\n{answer}"), 4));
+    }
+}
+
+/// It did look, as it said.
+#[tokio::test]
+async fn a_look_announced_then_made_by_the_second_try_is_true() {
+    let answer = "Tu as un rappel : « Pain ».";
+    for first in [
+        vec![says(&["D'accord. ", "Je regarde tes rappels."])],
+        vec![
+            calls(&[("reminders.list", "{}")]),
+            says(&["La liste est cachée. Je vais essayer de l'ouvrir."]),
+        ],
+    ] {
+        let mut script = first;
+        script.push(calls(&[("reminders.list", "{}")]));
+        script.push(says(&[answer]));
+        let (said, _) = turn(script).await;
+        assert!(said.ends_with(answer), "{said}");
+    }
 }

@@ -3,6 +3,7 @@
 - Status: Proposed
 - Date: 2026-12-24
 - Ticket: JAR-527
+- Point 6 amended by [ADR-0192](ADR-0192-an-answer-stands-beside-what-was-done.md)
 - Completes: [ADR-0092](ADR-0092-paths-as-a-model-writes-them-and-system-plugin.md) (the system plugin's tools), [ADR-0137](ADR-0137-one-crate-for-the-computer.md) (the crate for the computer)
 
 ## Context

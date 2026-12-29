@@ -137,7 +137,10 @@ async fn a_call_a_hearing_tool_ran_nothing_of_backs_no_claim() {
             _ => None,
         })
         .collect();
-    assert!(!shown.contains(claim), "{shown}");
+    assert_eq!(
+        shown,
+        format!("{claim}\nEn fait, rien n'a été fait pour l'instant.")
+    );
     assert_eq!(model.requests().len(), 3, "the claim is asked again");
     assert_eq!(status(&events).0, TurnStatus::Done);
 }

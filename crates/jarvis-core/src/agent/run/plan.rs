@@ -121,6 +121,32 @@ impl Calls {
     }
 }
 
+/// Whether a turn's calls changed something the user has, least first.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Default)]
+pub(super) enum Changed {
+    /// None ran but those that only read.
+    #[default]
+    Nothing,
+    /// One that may change something failed, or only looked something up in an
+    /// online account: a second try could run it twice.
+    Maybe,
+    /// One succeeded.
+    Something,
+}
+
+impl Changed {
+    /// What `ran`, a `call` that may change something, did.
+    fn of(gate: &dyn PlanGate, call: &ToolCall, ran: &Ran) -> Self {
+        if ran.unrun {
+            Self::Nothing
+        } else if ran.result.outcome == ToolOutcome::Done && !gate.looks_up(call) {
+            Self::Something
+        } else {
+            Self::Maybe
+        }
+    }
+}
+
 /// What running one plan changes for the rest of the turn.
 pub(super) struct PlanOutcome {
     pub(super) end: PlanEnd,
@@ -129,8 +155,8 @@ pub(super) struct PlanOutcome {
     /// Whether the plugins or the connections give new tools: the loop reads
     /// them again.
     pub(super) tools_joined: bool,
-    /// Whether a call that may change something ran.
-    pub(super) changed: bool,
+    /// What its calls changed.
+    pub(super) changed: Changed,
     /// The most its successful calls did for a mail.
     pub(super) mail: MailWork,
     /// The calls that succeeded, by the model's id, each with the digest of
@@ -155,7 +181,7 @@ impl PlanOutcome {
             calls: Calls::NoneRan,
             quiet: None,
             tools_joined: false,
-            changed: false,
+            changed: Changed::Nothing,
             mail: MailWork::Nothing,
             done: Vec::new(),
             words: PlanWords::default(),
@@ -277,7 +303,7 @@ struct PlanState<'a> {
     ran: Calls,
     quiet: Option<Quiet>,
     tools_joined: bool,
-    changed: bool,
+    changed: Changed,
     mail: MailWork,
     answers: Vec<CallAnswer>,
     done: Vec<(String, u64)>,
@@ -293,7 +319,7 @@ impl<'a> PlanState<'a> {
             ran: Calls::NoneRan,
             quiet: None,
             tools_joined: false,
-            changed: false,
+            changed: Changed::Nothing,
             mail: MailWork::default(),
             answers: Vec::new(),
             done: Vec::new(),
@@ -694,7 +720,7 @@ pub(super) async fn run_calls(
                 if connections_tool::is_find(&change.call)
                     && !state.seen.untrusted_sources.is_empty()
                 {
-                    state.changed = true;
+                    state.changed = state.changed.max(Changed::Maybe);
                     state
                         .record_refused(
                             ctx,
@@ -709,7 +735,8 @@ pub(super) async fn run_calls(
                 }
                 announce_start(ctx, &change.call).await?;
                 let ran = run_call(ctx, &change.call).await?;
-                state.changed |= !ran.unrun;
+                let changed = Changed::of(&*parts.gate, &change.call, &ran);
+                state.changed = state.changed.max(changed);
                 state.record_ran(ctx, change, ran).await?;
             }
             PlanStep::Refused(refused) => {

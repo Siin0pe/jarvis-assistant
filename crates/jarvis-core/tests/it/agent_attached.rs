@@ -398,7 +398,7 @@ async fn an_act_claimed_after_the_file_was_opened_is_told_as_not_done() {
         )
         .await;
         assert!(
-            said(&events).ends_with("Je ne l'ai pas encore fait."),
+            said(&events).ends_with("En fait, rien n'a été fait pour l'instant."),
             "{claim}"
         );
     }

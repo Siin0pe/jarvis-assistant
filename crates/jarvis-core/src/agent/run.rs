@@ -177,13 +177,17 @@ async fn turn(
         let step = written.step(|| retry.step(acted, request.thinking != thinking, thinking));
         let answered = answer(parts, &request, step, cancel, events).await?;
         request.messages.truncate(kept);
-        let Answer::Given { text, finish, said } = answered else {
-            let next = retry.after_cut();
-            let Some(second) = finish_no_calls(next, &retry, lang, cancel, events).await? else {
-                return Ok(());
-            };
-            request.thinking = second;
-            continue;
+        let (text, finish, said) = match answered {
+            Answer::Given { text, finish, said } => (text, finish, said),
+            Answer::Cut(text) => {
+                let next = retry.after_cut(text);
+                let ended = finish_no_calls(next, &retry, lang, cancel, events);
+                let Some(second) = ended.await? else {
+                    return Ok(());
+                };
+                request.thinking = second;
+                continue;
+            }
         };
         *usage = finish.usage.or(*usage);
         request.thinking = thinking;
@@ -196,7 +200,7 @@ async fn turn(
         if requested.is_empty() {
             let next = retry.after_answer(&text, thinking, acted, said);
             let messages = &mut request.messages;
-            if (written.after_answer(next, &text, said, messages, cancel, events)).await? {
+            if (written.after_answer(&next, &text, said, messages, cancel, events)).await? {
                 continue;
             }
             if next == Next::Finish {
@@ -423,6 +427,13 @@ async fn finish_no_calls(
             ending::say_not_done(lang, after_text, cancel, events).await?;
             Ok(None)
         }
+        Next::SayKept { text, not_done } => {
+            emit(events, cancel, EngineEvent::TextDelta(text)).await?;
+            if not_done {
+                ending::say_not_done(lang, true, cancel, events).await?;
+            }
+            Ok(None)
+        }
         Next::SayRefused => {
             ending::say_refused(lang, cancel, events).await?;
             // A wait the « non » did not end keeps its question.
@@ -504,13 +515,16 @@ async fn wrap_up(
     // An open step is never cut.
     let step = guard.unwrap_or_else(StepText::open);
     let answered = answer(parts, &request, step, cancel, events).await?;
-    let Answer::Given { text, finish, said } = answered else {
-        if !held {
+    let (text, finish, said) = match answered {
+        Answer::Given { text, finish, said } => (text, finish, said),
+        Answer::Cut(_) if !held => {
             return Err(Stop::Failed("the wrap-up was cut".to_owned()));
         }
-        let next = retry.after_cut();
-        finish_no_calls(next, &retry, lang, cancel, events).await?;
-        return Ok(None);
+        Answer::Cut(text) => {
+            let next = retry.after_cut(text);
+            finish_no_calls(next, &retry, lang, cancel, events).await?;
+            return Ok(None);
+        }
     };
     if finish.reason == FinishReason::Length {
         ending::say_cut(lang, cancel, events).await?;

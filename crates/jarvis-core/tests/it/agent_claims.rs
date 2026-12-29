@@ -78,7 +78,10 @@ async fn a_claim_asked_again_that_still_calls_nothing_says_it_was_not_done() {
     .await;
 
     assert_eq!(model.requests().len(), 2, "asked again once, not more");
-    assert_eq!(said(&events), "Je ne l'ai pas encore fait.");
+    assert_eq!(
+        said(&events),
+        "Je vais regarder ça.\nEn fait, rien n'a été fait pour l'instant."
+    );
     assert_eq!(status(&events).0, TurnStatus::Done);
 }
 
@@ -161,16 +164,20 @@ async fn an_answer_that_claims_nothing_is_not_asked_again() {
 }
 
 #[tokio::test]
-async fn with_the_thinking_mode_on_a_claim_is_not_asked_again() {
+async fn with_the_thinking_mode_on_a_claim_is_denied_and_not_asked_again() {
     let model = fakes::model(vec![says(&["Je vais mettre en pause l'écoute."])]);
     let tools = FakeTools::new(&[]);
     let mut turn = context("Tais-toi.", vec![]);
     turn.thinking = true;
-    run(&agent(&model, &tools, &FakeGate::allowing()), turn).await;
+    let events = run(&agent(&model, &tools, &FakeGate::allowing()), turn).await;
     assert_eq!(
         thinking_of(&model),
         [Thinking::Unlimited],
         "it already thought"
+    );
+    assert_eq!(
+        said(&events),
+        "Je vais mettre en pause l'écoute.\nEn fait, rien n'a été fait pour l'instant."
     );
 }
 
@@ -237,7 +244,7 @@ async fn a_past_tense_report_after_reminders_cancel_is_not_retried() {
 }
 
 #[tokio::test]
-async fn a_repeated_past_tense_claim_without_tool_is_replaced_by_an_honest_notice() {
+async fn a_repeated_past_tense_claim_without_tool_is_followed_by_an_honest_notice() {
     let model = fakes::model(vec![
         says(&["Je l'ai donc annulé."]),
         says(&["J'ai donc annulé le rendez-vous pour dimanche."]),
@@ -251,7 +258,10 @@ async fn a_repeated_past_tense_claim_without_tool_is_replaced_by_an_honest_notic
 
     assert_eq!(model.requests().len(), 2);
     assert_eq!(used(&events), Vec::<String>::new());
-    assert_eq!(said(&events), "Je ne l'ai pas encore fait.");
+    assert_eq!(
+        said(&events),
+        "J'ai donc annulé le rendez-vous pour dimanche.\nEn fait, rien n'a été fait pour l'instant."
+    );
     assert_eq!(status(&events).0, TurnStatus::Done);
 
     let english = fakes::model(vec![
@@ -263,7 +273,10 @@ async fn a_repeated_past_tense_claim_without_tool_is_replaced_by_an_honest_notic
     let events = run(&agent(&english, &tools, &FakeGate::allowing()), turn).await;
 
     assert_eq!(english.requests().len(), 2);
-    assert_eq!(said(&events), "I haven't done it yet.");
+    assert_eq!(
+        said(&events),
+        "It's done.\nActually, nothing has been done yet."
+    );
     assert_eq!(status(&events).0, TurnStatus::Done);
 }
 
@@ -279,7 +292,10 @@ async fn a_claimed_action_followed_by_a_question_is_still_caught() {
     .await;
 
     assert_eq!(model.requests().len(), 2, "asked again");
-    assert_eq!(said(&events), "Je ne l'ai pas encore fait.");
+    assert_eq!(
+        said(&events),
+        format!("{answer}\nEn fait, rien n'a été fait pour l'instant.")
+    );
 }
 
 #[tokio::test]
@@ -316,7 +332,7 @@ async fn a_late_action_claim_whose_retry_still_calls_nothing_appends_an_honest_n
     assert_eq!(model.requests().len(), 2);
     assert_eq!(
         said(&events),
-        "Parfait. C'est fait.\nJe ne l'ai pas encore fait."
+        "Parfait. C'est fait.\nEn fait, rien n'a été fait pour l'instant."
     );
     assert_eq!(status(&events).0, TurnStatus::Done);
 }
@@ -362,4 +378,93 @@ async fn the_music_said_impossible_with_no_call_is_asked_again_and_changed() {
 
     assert_eq!(used(&events), ["music.next"]);
     assert_eq!(said(&events), "Voilà.");
+}
+
+/// Lost its text to the notice, one time in three in the app.
+#[tokio::test]
+async fn a_message_written_for_someone_is_said_whole_and_alone() {
+    for (request, answer) in [
+        (
+            "Écris un message pour Paul : la réunion tombe mal, je la reporte à jeudi.",
+            "Salut Paul, la réunion tombe mal, je la reporte à jeudi. Dis-moi si ça te va.",
+        ),
+        (
+            "Écris un message pour Paul pour dire que j'annule la réunion.",
+            "J'annule la réunion de demain, Paul. Je te recontacte vite.",
+        ),
+        ("Traduis « I will delete it ».", "Je le supprimerai."),
+    ] {
+        let model = fakes::model(vec![says(&[answer])]);
+        let events = run(
+            &agent(&model, &FakeTools::new(&[]), &FakeGate::allowing()),
+            context(request, vec![]),
+        )
+        .await;
+        assert_eq!(said(&events), answer);
+        assert_eq!(model.requests().len(), 1, "{request}");
+    }
+}
+
+/// The same message, asked in words the rule does not know: a needless second
+/// try, whose text is said.
+#[tokio::test]
+async fn a_message_taken_for_a_claim_is_still_said() {
+    let answer = "J'annule la réunion de demain, Paul.";
+    let model = fakes::model(vec![says(&[answer]), says(&[answer])]);
+    let events = run(
+        &agent(&model, &FakeTools::new(&[]), &FakeGate::allowing()),
+        context("Plus court.", vec![]),
+    )
+    .await;
+    assert!(said(&events).starts_with(answer));
+}
+
+/// Seen with the application's model: the second try thought, then wrote
+/// nothing.
+#[tokio::test]
+async fn a_second_try_that_writes_nothing_leaves_the_first_answer() {
+    for (answer, line) in [
+        (
+            "Je m'occupe de la déplacer.",
+            "\nEn fait, rien n'a été fait pour l'instant.",
+        ),
+        ("Je ne peux pas déplacer la photo.", ""),
+    ] {
+        let model = fakes::model(vec![says(&[answer]), says(&[])]);
+        let events = run(
+            &agent(&model, &FakeTools::new(&[]), &FakeGate::allowing()),
+            context("Range la photo dans Images.", vec![]),
+        )
+        .await;
+        assert_eq!(said(&events), format!("{answer}{line}"));
+        assert_eq!(model.requests().len(), 2);
+    }
+}
+
+/// Its first sentence alone claims a text that the next one gives.
+#[tokio::test]
+async fn a_text_given_after_the_sentence_that_announces_it_is_said_once() {
+    let answer = ["Je traduis ta phrase. ", "Le chat dort."];
+    let model = fakes::model(vec![says(&answer)]);
+    let events = run(
+        &agent(&model, &FakeTools::new(&[]), &FakeGate::allowing()),
+        context("Traduis « the cat sleeps ».", vec![]),
+    )
+    .await;
+    assert_eq!(said(&events), answer.concat());
+    assert_eq!(model.requests().len(), 1);
+}
+
+#[tokio::test]
+async fn a_pause_said_and_not_made_is_never_heard_before_it_is_judged() {
+    let model = fakes::model(vec![
+        says(&["Je me tais", ".", "\n"]),
+        says(&["Dis-moi quand reprendre."]),
+    ]);
+    let events = run(
+        &agent(&model, &FakeTools::new(&[]), &FakeGate::allowing()),
+        context("Tais-toi.", vec![]),
+    )
+    .await;
+    assert_eq!(said(&events), "Dis-moi quand reprendre.");
 }

@@ -1,139 +1,269 @@
-//! French words and phrases the claim rules read, lowercase with a straight
-//! apostrophe.
+//! French words the claim rules read, lowercase with a straight apostrophe.
+//! A word ending with « - » is a stem: « annul- » reads « annule », « annulé »
+//! and « annulerai ».
 
-/// Optional adverbs placed between the auxiliary and the past participle
-/// (« J'ai donc annulé », « J'ai bien noté »).
-pub(super) const AUXILIARY_ADVERBS: &[(&str, &str)] = &[
-    ("j'ai donc ", "j'ai "),
-    ("j'ai bien ", "j'ai "),
-    ("j'ai déjà ", "j'ai "),
-    ("j'ai deja ", "j'ai "),
-    ("j'ai aussi ", "j'ai "),
-    ("j'ai maintenant ", "j'ai "),
+/// How Jarvis speaks of itself.
+pub(super) const SUBJECTS: &[&str] = &["je", "j'", "laisse-moi"];
+
+/// What a tool that only reads cannot have done.
+pub(super) const CHANGES: &[&str] = &[
+    "annul-",
+    "supprim-",
+    "effac-",
+    "retir-",
+    "cré-",
+    "ajout-",
+    "rajout-",
+    "déplac-",
+    "rang-",
+    "renomm-",
+    "modifi-",
+    "remplac-",
+    "report-",
+    "programm-",
+    "planifi-",
+    "mets-",
+    "mettrai",
+    "mis",
+    "mise",
+    "remets-",
 ];
 
-/// How an answer says it does, did or will do something, French (JAR-425).
-pub(super) const ACTION_CLAIMS: &[&str] = &[
-    // Present and future.
-    "je vais ",
-    "je m'arrête",
-    "je m'arrete",
-    "je me tais",
+/// What else Jarvis does with a tool.
+pub(super) const DOES: &[&str] = &[
+    "enregistr-",
+    "sauvegard-",
+    "activ-",
+    "désactiv-",
+    "coup-",
+    "arrêt-",
+    "arret-",
+    "chang-",
+    "baiss-",
+    "augment-",
+    "démarr-",
+    "régl-",
+    "ouvr-",
+    "ferm-",
+    "lanc-",
+    "relanc-",
+    "affich-",
+    "envo-",
+    "enverrai",
+    "copi-",
+    "install-",
+    "télécharg-",
+    "export-",
+    "occup-",
+    "termin-",
+    "rappellerai",
+    "préviendrai",
+];
+
+/// What a tool that only looks does, or the core when it opens a file.
+pub(super) const LOOKS: &[&str] = &[
+    "ouvert-", "cherch-", "regard-", "vérifi-", "consult-", "navigu-",
+];
+
+/// What Jarvis keeps in mind: it may also only report what it read.
+pub(super) const KEEPS: &[&str] = &[
+    "note-",
+    "noté",
+    "notée",
+    "retiens",
+    "retiendrai",
+    "retenu",
+    "souviendrai",
+    "mémoris-",
+];
+
+/// What gives the user words: done once the words are there.
+pub(super) const WRITES: &[&str] = &["écri-", "rédig-", "corrig-", "tradui-", "reformul-"];
+
+/// How the user asks for words: not « réponds par écrit ».
+pub(super) const ASKS_FOR_WORDS: &[&str] = &[
+    "écris-",
+    "écrire",
+    "écrivez",
+    "réécri-",
+    "rédig-",
+    "corrig-",
+    "tradui-",
+    "reformul-",
+    "racont-",
+    "invent-",
+];
+
+/// What asks to be told later: the words of such a request are not to write now.
+pub(super) const REMINDS: &[&str] = &["rappel-", "préviens-", "prévenir"];
+
+/// What a request for words is about, or puts them in, besides [`THINGS`],
+/// when it asks for a tool.
+pub(super) const PLACES: &[&str] = &[
+    "note-",
+    "bureau",
+    "fiche-",
+    "liste-",
+    "heure-",
+    "date-",
+    "rendez-vous",
+];
+
+/// The words that lead to a place.
+pub(super) const INTO: &[&str] = &["dans", "sur"];
+
+/// What only Jarvis writes of when the user asks for words.
+pub(super) const DRAFTS: &[&str] = &["brouillon-"];
+
+/// The words that may stand between the subject and its verb, besides an
+/// adverb in « -ment ».
+pub(super) const BETWEEN: &[&str] = &[
+    "ai",
+    "vais",
+    "viens",
+    "essaie",
+    "essayer",
+    "de",
+    "d'",
+    "m'",
+    "me",
+    "t'",
+    "te",
+    "vous",
+    "l'",
+    "le",
+    "la",
+    "les",
+    "lui",
+    "leur",
+    "en",
+    "y",
+    "bien",
+    "bientôt",
+    "sûr",
+    "donc",
+    "déjà",
+    "deja",
+    "aussi",
+    "juste",
+    "tout",
+    "suite",
+    "maintenant",
+    "immédiatement",
+    "rapidement",
+    "simplement",
+    "également",
+];
+
+/// Those of [`BETWEEN`] that make the verb a past.
+pub(super) const PAST: &[&str] = &["ai", "viens"];
+
+/// Those of [`BETWEEN`] that a verb to come follows: any word then says a step,
+/// listed or not.
+pub(super) const TO_COME: &[&str] = &["vais"];
+
+/// What only tries, in a subject or in [`BETWEEN`]: « laisse-moi réfléchir » is
+/// a step only after a reading, or with a listed verb.
+pub(super) const TRIES: &[&str] = &["essaie", "laisse-moi"];
+
+/// The words that follow them and ask for no tool: the answer itself does
+/// them, or they say how or where Jarvis goes.
+pub(super) const NO_STEP: &[&str] = &[
+    "être",
+    "avoir",
+    "devoir",
+    "attendre",
+    "garder",
+    "laisser",
+    "rester",
+    "arriver",
+    "expliquer",
+    "raconter",
+    "dire",
+    "répondre",
+    "donner",
+    "montrer",
+    "résumer",
+    "décrire",
+    "lister",
+    "proposer",
+    "poser",
+    "aider",
+    "commencer",
+    "mieux",
+    "très",
+    "plutôt",
+    "pas",
+    "super",
+    "bof",
+    "à",
+    "au",
+    "aujourd'",
+];
+
+/// The end of an adverb that may stand there too.
+pub(super) const ADVERB_END: &str = "ment";
+
+/// The end of « j'ajouterais »: advice, not an act.
+pub(super) const ADVICE_END: &str = "rais";
+
+/// What says an action without one of its verbs.
+pub(super) const PHRASES: &[&str] = &[
     // A pause said and not made: Jarvis goes on listening (JAR-485).
-    "je me mets en pause",
+    "je me tais",
     "je suis en pause",
     "je te laisse tranquille",
     "je ne réponds plus",
     "je ne t'écoute plus",
-    "j'arrête d'écouter",
-    "j'arrête de t'écouter",
-    "j'arrête de répondre",
-    "j'arrête de te répondre",
-    "je coupe",
-    "je retiens",
-    "je retiendrai",
     "je prends note",
     "je prends bonne note",
-    // « Je me souviendrai toujours de ce film » claims nothing.
-    "je me souviendrai de",
-    "je me souviendrai que",
-    "je m'en souviendrai",
-    "je note",
-    "je le note",
-    "je mets ",
-    "je remplace",
-    "je déplace",
-    "je supprime",
-    "je crée",
-    "je regarde",
-    "je cherche",
-    "j'annule",
-    "j'active",
-    "je désactive",
-    "je lance",
-    "j'ouvre",
-    "je ferme",
-    "j'enregistre",
-    "j'envoie",
-    "je programme",
-    // The music (JAR-553). Not « je passe à la suivante »: a quiz's question.
-    "je remets la chanson",
-    "je remets la musique",
-    "je relance la musique",
+    "je l'ai fait",
+    "je les ai faits",
+    "je les ai faites",
+    "j'ai fait le nécessaire",
+    // Not « je passe à la suivante »: a quiz's question (JAR-553).
     "je passe à la chanson",
     "je passe au morceau",
-    // Past (JAR-425).
-    "j'ai noté",
-    "j'ai retenu",
-    "j'ai activé",
-    "j'ai désactivé",
-    "j'ai coupé",
-    "j'ai annulé",
-    "j'ai supprimé",
-    "j'ai créé",
-    "j'ai déplacé",
-    "j'ai modifié",
-    "j'ai mis en pause",
-    "j'ai mis à jour",
-    "j'ai remplacé",
-    "j'ai retiré",
-    "j'ai ajouté",
-    "j'ai effacé",
-    "j'ai enregistré",
-    "j'ai sauvegardé",
-    "j'ai mémorisé",
-    "j'ai programmé",
-    "j'ai planifié",
-    "j'ai envoyé",
-    "j'ai écrit",
-    "j'ai ouvert",
-    "j'ai fermé",
-    "j'ai lancé",
-    "j'ai changé",
-    "j'ai réglé",
-    "j'ai fait le nécessaire",
-    "j'ai terminé",
-    "j'ai renommé",
-    "j'ai reporté",
-    "j'ai arrêté",
-    "j'ai rajouté",
-    "j'ai copié",
-    "j'ai rangé",
-    "j'ai corrigé",
-    "j'ai rédigé",
-    "j'ai installé",
-    "j'ai téléchargé",
-    "j'ai exporté",
-    "j'ai partagé",
 ];
 
-/// Claims that count only as a whole sentence (JAR-456).
-pub(super) const WHOLE_SENTENCE_CLAIMS: &[&str] = &[
-    "c'est noté",
-    "c'est bien noté",
+/// What claims only as a clause of its own that opens its sentence: « ce
+/// bouton, c'est fait pour changer de thème » claims nothing (JAR-456).
+pub(super) const WHOLE: &[&str] = &[
     "noté",
     "bien noté",
-    "c'est fait",
-    "c'est annulé",
-    "c'est supprimé",
-    "c'est créé",
-    "c'est déplacé",
-    "c'est modifié",
-    "c'est enregistré",
-    "c'est réglé",
+    "c'est noté",
+    "c'est bien noté",
     "c'est retenu",
+    "c'est fait",
+    "c'est réglé",
     "c'est envoyé",
-    "c'est ajouté",
-    "c'est programmé",
-    "c'est planifié",
+    "c'est enregistré",
     "c'est mis à jour",
     "c'est en pause",
     "c'est terminé",
     "terminé",
 ];
 
-/// Words that may open a whole-sentence claim (« Voilà, c'est fait. »).
-pub(super) const SENTENCE_LEADS: &[&str] = &[
+/// « C'est », before one of [`CHANGES`] alone.
+pub(super) const IT_IS: &[&str] = &["c'est", "c'est bien"];
+
+/// What claims nothing, though it reads as a claim.
+pub(super) const NO_CLAIM: &[&str] = &[
+    "mis du temps",
+    "me souviendrai toujours",
+    "arrête là",
+    "arrêter là",
+    "à ta place",
+    "plein de courage",
+    "faire simple",
+];
+
+/// The words a clause of Jarvis's may follow with no comma.
+pub(super) const LEADS: &[&str] = &[
+    "oui",
+    "bien sûr",
+    "compris",
+    "entendu",
     "voilà",
     "voila",
     "ok",
@@ -142,86 +272,66 @@ pub(super) const SENTENCE_LEADS: &[&str] = &[
     "parfait",
     "très bien",
     "c'est bon",
+    "alors",
+    "donc",
+    "et",
+    "puis",
+    "ensuite",
+    "maintenant",
 ];
 
-/// The phrase that puts something, only before what it put.
-pub(super) const PUT_PAST: &[&str] = &["j'ai mis "];
-
-/// What « j'ai mis » puts when it claims an action.
-pub(super) const PUT_DETERMINERS: &[&str] = &[
-    "un ", "une ", "le ", "la ", "les ", "l'", "ton ", "ta ", "tes ", "votre ", "vos ", "ce ",
-    "cet ", "cette ", "ces ",
+/// What makes the step after it wait for the user: « dès que tu l'as choisi, je
+/// l'installe ». Not the step before it: « je te rappelle d'appeler Paul quand
+/// tu rentreras ».
+pub(super) const WAITS: &[&str] = &[
+    "envoie-moi",
+    "précise-moi",
+    "confirme-moi",
+    "quand tu",
+    "dès que tu",
+    "une fois que tu",
+    "une fois que vous",
+    "quand j'aurai",
+    "dès que j'aurai",
+    "une fois que j'aurai",
 ];
 
-/// « Je l'ai », « je les ai »: a claim only when the next word is the past
-/// participle of an action (« Je l'ai annulé »).
-pub(super) const PRONOUN_PAST: &[&str] = &[
-    "je l'ai ",
-    "je les ai ",
-    "je t'ai ",
-    "je te l'ai ",
-    "je te les ai ",
-    "je vous ai ",
-    "je vous l'ai ",
-    "je lui ai ",
-    "je leur ai ",
+/// What makes the step before it wait.
+pub(super) const WAITS_AFTER: &[&str] = &[
+    "quand tu veux",
+    "dès que tu confirmes",
+    "dès que tu me",
+    "dis-moi lequel",
+    "dis-moi laquelle",
 ];
 
-/// Adverbs between « je l'ai » and its participle.
-pub(super) const PRONOUN_ADVERBS: &[&str] =
-    &["donc ", "bien ", "déjà ", "deja ", "aussi ", "maintenant "];
+/// What also makes the step after it wait, but for « donne-moi une seconde ».
+pub(super) const GIVE_ME: &[&str] = &["donne-moi", "donnez-moi"];
 
-/// The participles, by their stem, that make « je l'ai » a claim.
-pub(super) const ACTION_PARTICIPLES: &[&str] = &[
-    "annulé",
-    "supprimé",
-    "créé",
-    "déplacé",
-    "modifié",
-    "noté",
-    "retenu",
-    "mis ",
-    "mise",
-    "enregistré",
-    "effacé",
-    "ajouté",
-    "retiré",
-    "programmé",
-    "planifié",
-    "envoyé",
-    "écrit",
-    "ouvert",
-    "fermé",
-    "lancé",
-    "changé",
-    "réglé",
-    "activé",
-    "désactivé",
-    "coupé",
-    "remplacé",
-    "sauvegardé",
-    "mémorisé",
-    "renommé",
-    "arrêté",
-    "reporté",
-    "fait",
-    "terminé",
-    "rajouté",
-    "copié",
-    "rangé",
-    "corrigé",
-    "rédigé",
-    "installé",
-    "téléchargé",
-    "exporté",
-    "partagé",
-];
+/// What makes a step wait before it or after it: « je l'annule si tu veux ».
+pub(super) const IF_YOU: &[&str] = &["si tu", "si vous"];
 
-/// What opens the subject of a passive claim.
-pub(super) const THING_DETERMINERS: &[&str] = &["le ", "la ", "les ", "l'", "ton ", "ta ", "tes "];
+/// What also makes the step after it wait, but only asks for an opinion after
+/// one: « je mets la musique, dis-moi si tu la veux plus fort ».
+pub(super) const TELL_ME: &[&str] = &["dis-moi", "dis-le-moi", "dites-moi"];
+
+/// What makes « si tu as besoin d'autre chose », after a step, a politeness.
+pub(super) const NO_WAIT: &[&str] = &["autre chose", "besoin d'autre"];
+
+/// What [`GIVE_ME`] asks for when it asks for nothing.
+pub(super) const A_MOMENT: &[&str] = &["seconde-", "instant-", "moment-", "minute-"];
+
+/// « Je note que… » reports, after a reading.
+pub(super) const THAT: &[&str] = &["que", "qu'"];
+
+/// What opens the subject of « le rappel a été supprimé ».
+pub(super) const DETERMINERS: &[&str] = &["le", "la", "les", "l'", "ton", "ta", "tes", "ce"];
+
+/// What else opens the place a request names (« dans un fichier »).
+pub(super) const ANY: &[&str] = &["un", "une", "mon", "ma", "mes", "cette"];
 
 /// The things Jarvis acts on, singular.
-pub(super) const OWN_THINGS: &[&str] = &[
+pub(super) const THINGS: &[&str] = &[
     "rappel",
     "minuteur",
     "volume",
@@ -229,6 +339,9 @@ pub(super) const OWN_THINGS: &[&str] = &[
     "fichier",
     "dossier",
     "document",
+    "image",
+    "photo",
+    "pdf",
     "fenêtre",
     "application",
     "écoute",
@@ -244,208 +357,78 @@ pub(super) const OWN_THINGS: &[&str] = &[
     "modèle",
 ];
 
-/// The auxiliaries of a passive claim, before its participle.
-pub(super) const PASSIVE_AUXILIARIES: &[&str] = &[
-    " a été ",
-    " a bien été ",
-    " ont été ",
-    " ont bien été ",
-    " est bien ",
-    " sont bien ",
+/// The auxiliaries of such a sentence, before its participle.
+pub(super) const PASSIVE: &[&str] = &[
+    "a été",
+    "a bien été",
+    "ont été",
+    "ont bien été",
+    "est bien",
+    "sont bien",
 ];
 
-/// The English participles of a passive claim are in `en.rs`.
-pub(super) const PASSIVE_PARTICIPLES: &[&str] = &[];
+/// What makes another its author.
+pub(super) const BY: &[&str] = &["par"];
 
-/// What « je vais » may introduce without acting, as whole words.
-pub(super) const NO_ACTION_AFTER_FUTURE: &[&str] = &[
-    "bien",
-    "très bien",
-    "plutôt bien",
-    "mieux",
-    "pas mal",
-    "super",
-    "bof",
-    "à merveille",
-    "te raconter",
-    "t'expliquer",
-    "te dire",
-    "te répondre",
-    "te donner",
-    "te résumer",
-    // « Je vais te la décrire : un chat dort. », of an attached image.
-    "décrire",
-    "te décrire",
-    "te la décrire",
-    "te le décrire",
-    "te les décrire",
-];
-
-/// Words right before a claim that make it a condition or a reported
-/// clause.
+/// Words right before a refusal that make it a condition or a reported clause.
 pub(super) const SUBORDINATORS: &[&str] = &["si", "que", "qu'"];
 
-/// How an answer says it cannot, when a tool might do it (JAR-486).
-pub(super) const REFUSAL_CLAIMS: &[&str] = &[
-    "je ne peux pas",
-    "je n'ai pas accès",
-    "je ne vois pas d'écran",
-    "je ne vois pas ton écran",
-];
-
-/// How an answer says what it is about to do.
-pub(super) const ANNOUNCEMENTS: &[&str] = &[
-    "je vais ",
-    "j'essaie de ",
-    "j'essaie d'",
-    "laisse-moi ",
-    "je regarde ",
-];
-
-/// Those that announce only where a clause opens.
-pub(super) const AT_A_CLAUSE_START: &[&str] = &["laisse-moi ", "je regarde "];
-
-/// Words that may open a clause before an announcement.
-pub(super) const LINKS: &[&str] = &["alors", "donc", "et", "maintenant", "ok", "puis"];
-
-/// Words that make an announcement tell when, not what comes next.
-pub(super) const TIMES: &[&str] = &["quand", "lorsque"];
-
-/// What « je vais » announces, after a tool ran, that asks for no other one.
-pub(super) const NOTHING_TO_CALL: &[&str] = &[
-    "attendre",
-    "avoir besoin",
-    "devoir",
-    "essayer de te répondre",
-    "essayer de t'expliquer",
-    "essayer de t'aider",
-    "essayer d'être",
-    "être",
-    "garder",
-    "laisser",
-    "m'arrêter là",
-    "rester",
-    "te laisser",
-];
-
-/// What makes an announcement wait for the user's answer.
-pub(super) const WAITS_FOR_THE_USER: &[&str] =
-    &["dis-moi", "dis moi", "si tu ", "quand tu ", "dès que tu "];
-
-/// The start of a past of Jarvis's own, besides `PRONOUN_PAST`.
-pub(super) const OWN_PAST: &[&str] = &["j'ai "];
-
-/// What only a tool that changes something can have done, by the stem of its
-/// participle.
-pub(super) const CHANGED: &[&str] = &[
-    "annulé",
-    "supprimé",
-    "effacé",
-    "retiré",
-    "créé",
-    "ajouté",
-    "déplacé",
-    "renommé",
-    "modifié",
-    "remplacé",
-    "reporté",
-    "programmé",
-    "planifié",
-];
+/// How an answer says it cannot, when a tool might do it.
+pub(super) const REFUSALS: &[&str] = &["je ne peux pas", "je n'ai pas accès"];
 
 /// How an answer says it does not see something.
-pub(super) const NOT_SEEN: &[&str] = &["je ne vois "];
+pub(super) const NOT_SEEN: &[&str] = &["je ne vois"];
 
 /// The words that make it the screen.
-pub(super) const ON_SCREEN: &[&str] = &["écran", "affiché"];
+pub(super) const ON_SCREEN: &[&str] = &["écran-", "affiché-", "sélection-"];
+
+/// What follows [`NOT_SEEN`] at once when it is the file sent: « je ne vois
+/// pas de chat sur l'image » describes the image.
+pub(super) const NOT_ATTACHED: &[&str] = &[
+    "pas d'image",
+    "aucune image",
+    "pas de photo-",
+    "aucune photo",
+    "pas de pièce jointe",
+    "aucune pièce jointe",
+    "pas de fichier-",
+    "aucun fichier",
+    "pas l'image",
+    "pas la pièce jointe",
+];
 
 /// The words that name a mail in an answer.
-pub(super) const MAIL_WORDS: &[&str] = &["mail", "e-mail", "email", "courriel", "brouillon"];
+pub(super) const MAILS: &[&str] = &["mail", "e-mail", "email", "courriel", "brouillon"];
+
+/// How an answer says a mail was sent.
+pub(super) const SENT: &[&str] = &["envoyé", "envoyer", "parti"];
 
 /// « Sent » with no object.
 pub(super) const SENT_ALONE: &[&str] = &["c'est envoyé"];
 
-/// How an answer says a mail was sent.
-pub(super) const MAIL_SENT: &[&str] = &[
-    "a été envoyé",
-    "a bien été envoyé",
-    "est envoyé",
-    "est bien envoyé",
-    "est parti",
-    "est bien parti",
-    "j'ai envoyé",
-    "je l'ai envoyé",
-    "je viens d'envoyer",
-    "mail envoyé",
-];
-
 /// How an answer says a mail, or its draft, was written.
-pub(super) const MAIL_WRITTEN: &[&str] = &[
-    "a été créé",
-    "a bien été créé",
-    "est créé",
-    "a été rédigé",
-    "a été enregistré",
-    "j'ai créé",
-    "j'ai rédigé",
-    "j'ai préparé",
-    "je viens de créer",
-];
+pub(super) const WRITTEN: &[&str] = &["créé", "créer", "rédigé", "préparé", "enregistré"];
+
+/// The adverbs that may stand in such a sentence.
+pub(super) const MAIL_ADVERBS: &[&str] = &["bien", "correctement"];
+
+/// Who a dictated message speaks to (« je t'ai envoyé un mail »).
+pub(super) const TO_YOU: &[&str] = &["t'", "te", "vous"];
+
+/// The words before [`SENT`] and [`WRITTEN`] when the mail is their subject.
+pub(super) const IS: &[&str] = &["été", "est"];
 
 /// What makes such a sentence a condition or a denial.
 pub(super) const MAIL_NOT_CLAIMED: &[&str] = &[
     "aucun",
     "pas",
     "jamais",
-    "n'a",
-    "n'est",
+    "n'",
     "quand",
     "lorsque",
-    "une fois",
+    "fois",
     "dès",
     "après",
     "si",
     "corbeille",
-];
-
-/// Whether what follows « je vais bien » goes on with what it does: a French
-/// infinitive (« bien noter », « mieux faire ») or « sûr » (« bien sûr,
-/// j'annule »).
-pub(super) fn acts_after(rest: &str) -> bool {
-    let next: String = rest
-        .trim_start()
-        .chars()
-        .take_while(|c| c.is_alphabetic())
-        .collect();
-    next == "sûr"
-        || ["er", "ir", "re", "oir"]
-            .iter()
-            .any(|end| next.chars().count() > 3 && next.ends_with(end))
-}
-
-/// What follows [`NOT_SEEN`] at once when it is the file sent: « je ne vois pas de
-/// chat sur l'image » describes the image.
-pub(super) const NOT_ATTACHED: &[&str] = &[
-    "pas d'image",
-    "aucune image",
-    "pas de photo",
-    "aucune photo",
-    "pas de pièce jointe",
-    "aucune pièce jointe",
-    "pas de fichier",
-    "aucun fichier",
-    "pas l'image",
-    "pas la pièce jointe",
-];
-
-/// How an answer says it opened something.
-pub(super) const OPENED: &[&str] = &["j'ai ouvert "];
-
-/// The words before the file it opened.
-pub(super) const FILE_DETERMINERS: &[&str] =
-    &["le ", "la ", "l'", "les ", "ton ", "ta ", "tes ", "ce "];
-
-/// The file, as an answer names it: the start of the word, plural or not.
-pub(super) const FILE_NAMES: &[&str] = &[
-    "document", "fichier", "image", "photo", "pièce", "pdf", "texte", "tableau", "cours",
 ];

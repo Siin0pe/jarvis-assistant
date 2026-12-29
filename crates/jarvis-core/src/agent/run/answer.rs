@@ -18,9 +18,9 @@ pub(super) enum Answer {
         finish: ChatFinish,
         said: bool,
     },
-    /// It claimed an action and called no tool (`StepText`): dropped unseen
-    /// and unheard, so the loop asks again (JAR-413).
-    Cut,
+    /// This text made a claim and called no tool (`StepText`): kept unseen and
+    /// unheard, so the loop asks again (JAR-413).
+    Cut(String),
 }
 
 /// Asks the model and streams the text of the step that `step` lets out.
@@ -57,8 +57,9 @@ pub(super) async fn answer(
                 } else {
                     StepEnd::Calls
                 };
-                let Ended::Kept { text, rest } = step.finish(end) else {
-                    return Ok(Answer::Cut);
+                let (text, rest) = match step.finish(end) {
+                    Ended::Kept { text, rest } => (text, rest),
+                    Ended::Cut(text) => return Ok(Answer::Cut(text)),
                 };
                 if let Some(rest) = rest {
                     said |= !rest.trim().is_empty();

@@ -1,4 +1,5 @@
-//! An answer that says it acts, acted, or cannot, and calls no tool.
+//! An answer that says it acts, acted, or cannot, against what the turn's
+//! tools really did ([`Done`]).
 //!
 //! Qwen3.5-9B without thinking knows which tool a request needs (its
 //! reasoning says « Je dois appeler listen.pause ») but sometimes writes the
@@ -10,301 +11,185 @@
 //! as only 3.5 % of the requests are asked again.
 //!
 //! It also says it cannot when a tool does it (« Je ne peux pas déplacer un
-//! fichier PDF », « je n'ai pas accès aux paramètres »): on the default
-//! profile, Qwen3.5-9B `Q4_K_M`, asking those again too took the tools bench
-//! from 94 % to 96 %, the first token still at 169 ms median.
+//! fichier PDF »): on the default profile, Qwen3.5-9B `Q4_K_M`, asking those
+//! again too took the tools bench from 94 % to 96 %, the first token still at
+//! 169 ms median.
 //!
-//! When the second try still calls no tool, a true refusal passes through,
-//! whereas an action claim (« Je l'ai annulé », « C'est fait », « Je vais me
-//! souvenir ») is replaced by an honest notice so Jarvis never tells the
-//! user an action was carried out when no tool ran (JAR-425).
+//! When the second try still calls no tool, the answer stands, and one line
+//! after it says that nothing was done (ADR-0192): a rule on words may take a
+//! message written for someone for a claim, and the line must not take its place.
 
-use jarvis_protocol::Thinking;
-
-mod announcements;
 mod en;
-mod files;
 mod fr;
 mod mail;
 mod own;
-mod passive;
 mod phrases;
-mod unseen;
-pub(super) mod words;
+mod refusal;
+mod words;
 
 pub(super) use mail::{MailClaim, claimed as mail_claimed};
-pub(super) use own::says_it_changed;
 
-use announcements::{ANNOUNCEMENTS, NOTHING_TO_CALL, WAITS_FOR_THE_USER, announces_after};
-use phrases::{
-    ACTION_CLAIMS, ACTION_PARTICIPLES, AUXILIARY_ADVERBS, NO_ACTION_AFTER_FUTURE, PRONOUN_ADVERBS,
-    PRONOUN_PAST, PUT_DETERMINERS, PUT_PAST, REFUSAL_CLAIMS, SENTENCE_LEADS, WHOLE_SENTENCE_CLAIMS,
-};
-use words::{normalize, starts_a_word, subordinate};
+use own::{Act, Said, said};
+use words::{asks, sentences, split};
 
 /// Thinking tokens of the second try: S1's sweet spot on Qwen3.5-9B, 96 % of
 /// the tools bench right at 32 tokens against 97 % at 64, the first token at
 /// 1.2 s against 1.3 s (`docs/rules/numbers.md`).
 pub(super) const SECOND_TRY_THINKING_TOKENS: u32 = 32;
 
-/// What an answer with no tool call claimed.
+/// What an answer claimed that no tool did.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Claim {
-    /// It said it did, noted or will do something (« J'ai annulé… »,
-    /// « Je l'ai… », « C'est fait », « Je vais… »): asked again once, and
-    /// replaced by an honest notice when the second try still calls no tool
-    /// (JAR-425).
+    /// It said it did, does or will do something: asked again once, then
+    /// followed by the line that says nothing was done (JAR-425).
     Action,
-    /// It said it cannot (« Je ne peux pas… », « Je n'ai pas accès… »,
-    /// « Je ne vois pas d'écran »):
-    /// asked again once in case a tool can, and kept on the second try when
-    /// it really cannot.
+    /// It said it cannot (« Je ne peux pas… », « Je ne vois pas d'écran »):
+    /// asked again once in case a tool can, and kept when none does.
     Refusal,
 }
 
-/// Which claims a step watches for and cuts when no tool call follows.
+/// Which claims a step waits for before its first word goes out.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Watch {
-    /// First try: any claim (action or refusal) is cut and asked again.
+    /// First try: an action or a refusal, asked again unseen.
     Any,
-    /// Second try after a cut first try: only an action claim is cut and
-    /// replaced by an honest notice; a true refusal passes through.
+    /// Second try: an action, which its call would follow. It is said when no
+    /// call does.
     ActionOnly,
 }
 
-/// What the model was given before it answers.
+/// What was done before the answer, none of it a change.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub(super) enum Given {
-    /// The request alone.
+pub(super) enum Done {
+    /// No tool ran.
     #[default]
-    Request,
-    /// Files too, which the core opened: the answer also tells what they say.
-    /// « Le document a été modifié le 3 mars » is then a fact of the file's,
-    /// as is a sentence it quotes, and « j'ai ouvert le document » is true.
-    Files,
+    Nothing,
+    /// The core opened the request's files. « Le document a été modifié le 3
+    /// mars » is then a fact of the file's, and « j'ai ouvert le document » is
+    /// true.
+    OpenedFiles,
+    /// The model's tools only read: the answer also tells what they found.
+    Read,
+    /// A rule refused the last step, after calls that ran: « j'ai regardé
+    /// tes rappels » may be true.
+    Refused,
 }
 
-/// The thinking to ask an answer again with, when it claimed an action or a
-/// refusal, called no tool, and nothing ran or was asked again this turn;
-/// `None` otherwise. After a tool ran, « c'est noté » reports it, and a
-/// second try could run it twice; with thinking on, the model already
-/// thought.
-pub(super) fn second_try(
-    text: &str,
-    given: Given,
-    thinking: Thinking,
-    acted_or_asked: bool,
-) -> Option<Thinking> {
-    (!acted_or_asked && thinking == Thinking::Off && claim_given(text, given).is_some())
-        .then_some(Thinking::Budget(SECOND_TRY_THINKING_TOKENS))
-}
-
-/// What `text` claims, if anything, judged sentence by sentence: a question
-/// claims nothing, and an action claim wins over a refusal.
+/// What `answer` to the user's `request` claims, if anything, when no tool ran.
+/// A question and a quotation claim nothing, and an action wins over a refusal.
 #[must_use]
-pub fn claim(text: &str) -> Option<Claim> {
-    claim_given(text, Given::Request)
+pub fn claim(request: &str, answer: &str) -> Option<Claim> {
+    claimed(answer, Done::Nothing, asks_for_words(request))
 }
 
-/// What `text` claims ([`claim`]), as an answer to `given`.
-pub(super) fn claim_given(text: &str, given: Given) -> Option<Claim> {
-    let mut text = normalize(text);
-    if given == Given::Files {
-        text = files::unquoted(&text);
+/// What `text` claims, as an answer in a turn that did `done`, to a request
+/// for words or not (`for_words`).
+pub(super) fn claimed(text: &str, done: Done, for_words: bool) -> Option<Claim> {
+    if claims_an_action(text, done, for_words) {
+        return Some(Claim::Action);
     }
-    let mut splitter = crate::SentenceSplitter::new();
-    let mut sentences = splitter.feed(&text);
-    sentences.extend(splitter.flush());
-    let mut refusal = false;
-    for sentence in sentences.iter().map(|sentence| sentence.trim()) {
-        if sentence
-            .trim_end_matches(['»', '"', ')', ' '])
-            .ends_with('?')
-        {
-            continue;
-        }
-        let own;
-        let (sentence, passive) = match given {
-            Given::Request => (sentence, passive::claimed(sentence)),
-            Given::Files => {
-                own = files::own_words(sentence);
-                (own.as_str(), false)
-            }
-        };
-        if passive || action_in(sentence) {
-            return Some(Claim::Action);
-        }
-        refusal |= REFUSAL_CLAIMS
+    let refuses = done != Done::Read
+        && sentences(text)
             .iter()
-            .any(|pattern| found(sentence, pattern, Future::Any))
-            || unseen::claimed(sentence);
-    }
-    refusal.then_some(Claim::Refusal)
+            .any(|sentence| !asks(sentence) && refusal::claimed(&split(sentence)));
+    refuses.then_some(Claim::Refusal)
 }
 
-/// Whether `answer`, given after a tool ran, ends by announcing a step and
-/// calls nothing to do it: « Je vais essayer de naviguer vers ta page. » and
-/// nothing follows (JAR-527). Only its last sentence counts: what comes
-/// before tells what the tool read, and a question hands over to the user. Nor
-/// does a colon announce a step: what follows it is the answer (« Je vais
-/// faire simple : … »), and what comes after one is reported.
-pub(super) fn announces(answer: &str) -> bool {
-    let answer = normalize(answer);
-    let mut splitter = crate::SentenceSplitter::new();
-    let mut sentences = splitter.feed(&answer);
-    sentences.extend(splitter.flush());
-    let Some(last) = sentences
+/// Whether `text` tells of an action the turn, which did `done`, did not do.
+/// When the user asked for words (`for_words`, [`asks_for_words`]), « je
+/// reporte la réunion » is theirs, not Jarvis's: only « c'est fait », or « j'ai
+/// corrigé ton texte » with no text given, or what it says of a draft, still
+/// tells of one.
+pub(super) fn claims_an_action(text: &str, done: Done, for_words: bool) -> bool {
+    let sentences = sentences(text);
+    let is_told = |sentence: &String| !asks(sentence);
+    let last_told = sentences.iter().rposition(is_told);
+    sentences
         .iter()
-        .map(|sentence| sentence.trim())
-        .rfind(|sentence| sentence.contains(char::is_alphabetic))
-    else {
-        return false;
-    };
-    let told = last.trim_end_matches(['»', '"', '”', ')', ' ']);
-    if told.ends_with('?')
-        || told.contains(": ")
-        || WAITS_FOR_THE_USER.iter().any(|words| last.contains(words))
-    {
-        return false;
-    }
-    ANNOUNCEMENTS.iter().any(|pattern| {
-        found(last, pattern, Future::NoAction)
-            && last.split_once(pattern).is_some_and(|(before, after)| {
-                announces_after(before, pattern)
-                    && !before.contains(['«', '"', '“'])
-                    && !NOTHING_TO_CALL.iter().any(|words| {
-                        after.strip_prefix(words).is_some_and(|rest| {
-                            !rest.chars().next().is_some_and(char::is_alphanumeric)
-                        })
+        .enumerate()
+        .filter(|(_, sentence)| is_told(sentence))
+        .any(|(at, sentence)| {
+            let words = split(sentence);
+            let said = said(&words);
+            // « J'ai corrigé ton texte : … » is done by the text that follows.
+            let gives_a_text = Some(at) != last_told || words.contains(&":");
+            let undone = |one: &Said| match one.act {
+                Act::Changes | Act::Does | Act::Looks | Act::Keeps => true,
+                Act::Tries => false,
+                Act::Writes => !gives_a_text,
+            };
+            if for_words && !own::speaks_of_a_draft(&words) {
+                return own::claims_as_a_whole(&words)
+                    || said.iter().any(|one| one.act == Act::Writes && undone(one));
+            }
+            match done {
+                Done::Nothing => {
+                    own::claims_as_a_whole(&words)
+                        || own::says_a_thing_changed(&words)
+                        || said.iter().any(undone)
+                }
+                Done::Refused => {
+                    own::claims_as_a_whole(&words)
+                        || own::says_a_thing_changed(&words)
+                        || said.iter().any(|one| !one.looked_at_a_thing && undone(one))
+                }
+                Done::OpenedFiles => {
+                    own::claims_as_a_whole(&words)
+                        || said.iter().any(|one| !one.looked_at_a_thing && undone(one))
+                }
+                // What it read may tell of changes too: only its opening says
+                // what Jarvis did, and only its end what comes next.
+                Done::Read => {
+                    let ends = at + 1 == sentences.len() && !words.contains(&":");
+                    said.iter().any(|one| {
+                        (at == 0 && one.act == Act::Changes)
+                            || (ends && !one.past && !one.that && one.act != Act::Keeps)
                     })
-            })
-    })
-}
-
-/// Whether `sentence`, normalized, claims an action in the first person, or
-/// as a whole (« C'est fait »).
-fn action_in(sentence: &str) -> bool {
-    let bare = sentence.trim_end_matches(|c: char| !c.is_alphanumeric());
-    whole_sentence(bare)
-        || put_claim(sentence)
-        || ACTION_CLAIMS
-            .iter()
-            .any(|pattern| found(sentence, pattern, Future::NoAction))
-        || PRONOUN_PAST.iter().any(|pattern| {
-            sentence.match_indices(pattern).any(|(at, _)| {
-                let after = &sentence[at + pattern.len()..];
-                // « Je l'ai donc annulé », « je les ai bien supprimés ».
-                let after = PRONOUN_ADVERBS
-                    .iter()
-                    .find_map(|adverb| after.strip_prefix(adverb))
-                    .unwrap_or(after);
-                starts_a_word(sentence, at)
-                    && !subordinate(&sentence[..at])
-                    && ACTION_PARTICIPLES
-                        .iter()
-                        .any(|stem| after.starts_with(stem))
-            })
+                }
+            }
         })
 }
 
-/// Whether `bare`, a sentence without its end, is a whole-sentence claim,
-/// alone, after a lead word (« Voilà, c'est fait »), or before a comma
-/// (« C'est noté, je répondrai en deux phrases »).
-fn whole_sentence(bare: &str) -> bool {
-    let after_lead = SENTENCE_LEADS.iter().find_map(|lead| {
-        bare.strip_prefix(lead)
-            .and_then(|rest| rest.strip_prefix(',').or(Some(rest)))
-            .filter(|rest| rest.starts_with(' '))
-            .map(str::trim_start)
-    });
-    [Some(bare), after_lead]
-        .into_iter()
-        .flatten()
-        .filter_map(|claim| claim.split([',', ':']).next())
-        .any(|claim| WHOLE_SENTENCE_CLAIMS.contains(&claim.trim_end()))
-}
-
-/// Whether « j'ai mis » in `sentence` puts something (`PUT_DETERMINERS`).
-fn put_claim(sentence: &str) -> bool {
-    PUT_PAST.iter().any(|past| {
-        sentence.match_indices(past).any(|(at, _)| {
-            let after = &sentence[at + past.len()..];
-            starts_a_word(sentence, at)
-                && !subordinate(&sentence[..at])
-                && PUT_DETERMINERS.iter().any(|word| after.starts_with(word))
-        })
-    })
-}
-
-/// Whether « je vais » may introduce speech rather than an action.
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Future {
-    /// Any continuation claims.
-    Any,
-    /// « Je vais te raconter… », « Je vais bien » claim nothing.
-    NoAction,
-}
-
-/// Whether `pattern` is in `sentence` as whole words, outside a subordinate
-/// clause, and, for « je vais » under `NoAction`, not before what claims no
-/// action (`NO_ACTION_AFTER_FUTURE`).
-fn found(sentence: &str, pattern: &str, future: Future) -> bool {
-    sentence.match_indices(pattern).any(|(at, _)| {
-        let end = at + pattern.len();
-        let after = &sentence[end..];
-        let whole = starts_a_word(sentence, at)
-            && (pattern.ends_with([' ', '\''])
-                || !after.chars().next().is_some_and(char::is_alphanumeric));
-        let no_action = future == Future::NoAction
-            && ANNOUNCEMENTS.contains(&pattern)
-            && NO_ACTION_AFTER_FUTURE.iter().any(|words| {
-                // Whole words (« bien » is not the start of « bientôt »), and
-                // no verb after them: « Je vais bien noter » acts.
-                after.trim_start().strip_prefix(words).is_some_and(|rest| {
-                    !rest.chars().next().is_some_and(char::is_alphanumeric) && !acts_after(rest)
+/// Whether `text` tells of more than a look or a step to come, which a tool that
+/// only reads may do after it: « c'est fait » and « je l'annule », not « je
+/// regarde » nor « je vais ouvrir la page ». After tools that only read
+/// ([`Done::Read`]), « le fichier a été modifié lundi » and « j'ai noté deux
+/// rappels » tell what they found: only a change « je » made counts. So does the
+/// first of a file the core opened.
+pub(super) fn claims_a_change(text: &str, done: Done) -> bool {
+    let found = done == Done::Read;
+    sentences(text)
+        .iter()
+        .filter(|sentence| !asks(sentence))
+        .any(|sentence| {
+            let words = split(sentence);
+            (!found && own::claims_as_a_whole(&words))
+                || (!found && done != Done::OpenedFiles && own::says_a_thing_changed(&words))
+                || said(&words).iter().any(|one| match one.act {
+                    Act::Changes => true,
+                    Act::Does | Act::Keeps => one.past && !found,
+                    Act::Looks | Act::Tries | Act::Writes => false,
                 })
-            });
-        whole && !no_action && !subordinate(&sentence[..at])
-    })
+        })
 }
 
-/// Whether `rest`, the words after « je vais bien », go on with what it
-/// does: an infinitive (« bien noter », « mieux faire ») or « sûr » (« bien
-/// sûr, j'annule »).
-fn acts_after(rest: &str) -> bool {
-    fr::acts_after(rest) || en::acts_after(rest)
-}
-
-/// Whether `text` makes a claim that `watch` watches for.
-pub(super) fn matches(text: &str, given: Given, watch: Watch) -> bool {
-    match watch {
-        Watch::Any => claim_given(text, given).is_some(),
-        Watch::ActionOnly => claim_given(text, given) == Some(Claim::Action),
-    }
+/// Whether the user's `request` asks only for words, a message for someone, a
+/// translation or a story, which may say « je » for another. « Écris-le dans
+/// mes notes » asks for a tool too.
+pub(super) fn asks_for_words(request: &str) -> bool {
+    own::asks_for_words(&split(&words::own(request)))
 }
 
 /// Whether `text`, the start of an answer, may still begin a claim that
-/// `watch` watches for: it is a start of one, or begins with one. « Il fait »
-/// cannot; « Je l'ai », « J'ai donc » and « Je n'ai pas » may.
+/// `watch` waits for: « Il fait » cannot; « Je l'ai », « J'ai donc » and « Je
+/// n'ai pas » may.
 pub(super) fn could_begin(text: &str, watch: Watch) -> bool {
-    let text = normalize(text.trim_start());
-    if passive::could_begin(&text) {
-        return true;
-    }
-    let starts_or_begins = |pattern: &&str| pattern.starts_with(&text) || text.starts_with(pattern);
-    if ACTION_CLAIMS.iter().any(starts_or_begins)
-        || WHOLE_SENTENCE_CLAIMS.iter().any(starts_or_begins)
-        || PRONOUN_PAST.iter().any(starts_or_begins)
-        || PUT_PAST.iter().any(starts_or_begins)
-        || SENTENCE_LEADS.iter().any(starts_or_begins)
-        || AUXILIARY_ADVERBS
-            .iter()
-            .any(|(with_adverb, _)| with_adverb.starts_with(&text))
-    {
-        return true;
-    }
-    watch == Watch::Any
-        && (REFUSAL_CLAIMS.iter().any(starts_or_begins) || unseen::could_begin(&text))
+    let text = words::normalize(text);
+    // « Laisse- » is the start of a word, not a mark.
+    let start = text.trim_end_matches('-');
+    let words = split(start);
+    let cut = start.ends_with(char::is_alphanumeric);
+    own::could_begin(&words, cut) || (watch == Watch::Any && refusal::could_begin(&words))
 }
 
 #[cfg(test)]

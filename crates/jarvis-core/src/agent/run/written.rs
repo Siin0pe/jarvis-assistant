@@ -89,7 +89,7 @@ impl Written {
     /// before what Jarvis says of it.
     pub(super) async fn after_answer(
         &mut self,
-        next: Next,
+        next: &Next,
         text: &str,
         said: bool,
         messages: &mut Vec<ChatMessage>,
@@ -99,7 +99,7 @@ impl Written {
         let all = match std::mem::take(self) {
             Self::Nothing => return Ok(false),
             Self::Said { question, .. } => {
-                if let Some(question) = question.filter(|_| !said && next == Next::Finish) {
+                if let Some(question) = question.filter(|_| !said && *next == Next::Finish) {
                     let line = format!("\n{question}");
                     emit(events, cancel, EngineEvent::TextDelta(line)).await?;
                 }
@@ -113,7 +113,7 @@ impl Written {
         }
         let words = words(&all);
         if !said {
-            let end = if next == Next::Finish { "" } else { "\n" };
+            let end = if *next == Next::Finish { "" } else { "\n" };
             let out = format!("{words}{end}");
             emit(events, cancel, EngineEvent::TextDelta(out)).await?;
         }
@@ -121,7 +121,7 @@ impl Written {
             text: words.clone(),
             tool_calls: Vec::new(),
         });
-        if next != Next::Finish {
+        if *next != Next::Finish {
             return Ok(false);
         }
         *self = Self::Said {

@@ -116,21 +116,27 @@ async fn said_after_repeating(
 }
 
 #[tokio::test]
-async fn a_success_claimed_after_a_repeated_refusal_of_a_rule_is_replaced() {
+async fn a_success_claimed_after_a_repeated_refusal_of_a_rule_is_denied() {
     let gate = FakeGate {
         forget: Some("reminders.cancel".to_owned()),
         ..FakeGate::default()
     };
     let call = ("reminders.cancel", "{}");
     let said = said_after_repeating(gate, 3, call, "C'est fait.").await;
-    assert_eq!(said, "Je ne l'ai pas encore fait.");
+    assert_eq!(
+        said,
+        "C'est fait.\nEn fait, rien n'a été fait pour l'instant."
+    );
 }
 
 #[tokio::test]
-async fn a_success_claimed_when_no_call_ran_is_replaced_after_a_repetition() {
+async fn a_success_claimed_when_no_call_ran_is_denied_after_a_repetition() {
     let call = ("create_draft", r#"{"to":["test@example.com"]}"#);
     let said = said_after_repeating(FakeGate::default(), 3, call, "C'est fait.").await;
-    assert_eq!(said, "Je ne l'ai pas encore fait.");
+    assert_eq!(
+        said,
+        "C'est fait.\nEn fait, rien n'a été fait pour l'instant."
+    );
 }
 
 #[tokio::test]
@@ -155,5 +161,8 @@ async fn a_change_claimed_after_a_repeated_reading_is_denied() {
     };
     let claim = "Je t'ai annulé le rappel « Pain ».";
     let said = said_after_repeating(gate, 4, ("reminders.list", "{}"), claim).await;
-    assert_eq!(said, format!("{claim}\nJe ne l'ai pas encore fait."));
+    assert_eq!(
+        said,
+        format!("{claim}\nEn fait, rien n'a été fait pour l'instant.")
+    );
 }

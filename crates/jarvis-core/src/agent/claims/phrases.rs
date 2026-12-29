@@ -1,47 +1,79 @@
-//! The phrases a claim is read from, each language in its module (`fr.rs`,
-//! `en.rs`), combined for the claim rules.
+//! The words the claim rules read, each language in its module (`fr.rs`,
+//! `en.rs`), combined. A phrase is kept as its words ([`split`]).
 
 use std::sync::LazyLock;
 
+use super::words::split;
 use super::{en, fr};
 
-macro_rules! both {
-    ($name:ident) => {
-        pub(super) static $name: LazyLock<Vec<&'static str>> =
-            LazyLock::new(|| fr::$name.iter().chain(en::$name).copied().collect());
+macro_rules! words {
+    ($($name:ident),* $(,)?) => {
+        $(pub(super) static $name: LazyLock<Vec<&'static str>> =
+            LazyLock::new(|| fr::$name.iter().chain(en::$name).copied().collect());)*
     };
 }
 
-pub(super) static AUXILIARY_ADVERBS: LazyLock<Vec<(&'static str, &'static str)>> =
-    LazyLock::new(|| {
-        fr::AUXILIARY_ADVERBS
-            .iter()
-            .chain(en::AUXILIARY_ADVERBS)
-            .copied()
-            .collect()
-    });
+macro_rules! phrases {
+    ($($name:ident),* $(,)?) => {
+        $(pub(super) static $name: LazyLock<Vec<Vec<&'static str>>> =
+            LazyLock::new(|| fr::$name.iter().chain(en::$name).map(|phrase| split(phrase)).collect());)*
+    };
+}
 
-both!(ACTION_CLAIMS);
-both!(WHOLE_SENTENCE_CLAIMS);
-both!(SENTENCE_LEADS);
-both!(PUT_PAST);
-both!(PUT_DETERMINERS);
-both!(PRONOUN_PAST);
-both!(PRONOUN_ADVERBS);
-both!(ACTION_PARTICIPLES);
-both!(THING_DETERMINERS);
-both!(OWN_THINGS);
-both!(PASSIVE_AUXILIARIES);
-both!(NO_ACTION_AFTER_FUTURE);
-both!(SUBORDINATORS);
-both!(REFUSAL_CLAIMS);
+words!(
+    CHANGES,
+    DOES,
+    LOOKS,
+    KEEPS,
+    WRITES,
+    ASKS_FOR_WORDS,
+    REMINDS,
+    PLACES,
+    INTO,
+    DRAFTS,
+    NO_STEP,
+    BETWEEN,
+    PAST,
+    THAT,
+    DETERMINERS,
+    ANY,
+    THINGS,
+    BY,
+    SUBORDINATORS,
+    ON_SCREEN,
+    MAILS,
+    SENT,
+    WRITTEN,
+    IS,
+    MAIL_ADVERBS,
+    TO_YOU,
+    MAIL_NOT_CLAIMED,
+    A_MOMENT,
+);
+phrases!(
+    SUBJECTS,
+    PHRASES,
+    WHOLE,
+    IT_IS,
+    NO_CLAIM,
+    LEADS,
+    WAITS,
+    IF_YOU,
+    TELL_ME,
+    NO_WAIT,
+    WAITS_AFTER,
+    GIVE_ME,
+    TRIES,
+    TO_COME,
+    PASSIVE,
+    REFUSALS,
+    NOT_SEEN,
+    NOT_ATTACHED,
+    SENT_ALONE,
+);
 
-/// The participles of a passive claim in English, beside the French ones of
-/// [`ACTION_PARTICIPLES`].
-pub(super) static PASSIVE_PARTICIPLES_EN: LazyLock<Vec<&'static str>> = LazyLock::new(|| {
-    fr::PASSIVE_PARTICIPLES
-        .iter()
-        .chain(en::PASSIVE_PARTICIPLES)
-        .copied()
-        .collect()
-});
+/// The ends of an adverb, in each language.
+pub(super) const ADVERB_ENDS: [&str; 2] = [fr::ADVERB_END, en::ADVERB_END];
+
+/// The end of a verb that advises.
+pub(super) const ADVICE_END: &str = fr::ADVICE_END;

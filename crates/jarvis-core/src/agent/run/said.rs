@@ -10,7 +10,7 @@
 //! asks the model never to write.
 //!
 //! The turn's first step, before any tool ran, streams as it comes unless its
-//! first words may begin a watched claim (`claims::second_try`): a wait there
+//! first words may begin a watched claim (`claims.rs`): a wait there
 //! would hold the first word of every direct answer that calls no tool
 //! (ENF-01). When a first step begins a claim (« Je cherche sur le web. »,
 //! « Je n'ai pas… »), it waits for its end: if tool calls follow, the claim is
@@ -25,7 +25,7 @@
 //! The model still reads its whole text in the conversation: only what the
 //! user sees and hears is cut.
 
-use super::super::claims::{self, Given, Watch};
+use super::super::claims::{self, Claim, Done, Watch};
 use crate::SentenceSplitter;
 
 /// What a step lets out of its text, one state at a time.
@@ -40,8 +40,9 @@ enum Release {
     /// cannot, or until the first sentence closes and is judged.
     Judging(Watch),
     /// The first sentence made a watched claim: the step waits for its end,
-    /// dropped when tool calls follow it, cut when none does.
-    Claimed,
+    /// dropped when tool calls follow it. When none does, a first try is cut,
+    /// and a second try goes out.
+    Claimed(Watch),
     /// Nothing goes out: the second try of an answer already said.
     Held,
     /// The plugins' words are said in place of the step's
@@ -68,9 +69,9 @@ pub(super) enum StepEnd {
 pub(super) enum Ended {
     /// The step's whole text, for the model, and what is left to send.
     Kept { text: String, rest: Option<String> },
-    /// The step claimed an action and called no tool: nothing of it went
-    /// out, and the loop asks again.
-    Cut,
+    /// The step made a watched claim and called no tool: nothing of this text
+    /// went out, and the loop asks again.
+    Cut(String),
 }
 
 /// The text of one step, and how much of it went out.
@@ -81,8 +82,10 @@ pub(super) struct StepText {
     sent: usize,
     release: Release,
     splitter: SentenceSplitter,
-    /// What the model was given, against which its claims are read.
-    given: Given,
+    /// What was done before the step, and whether the user asked for words:
+    /// its claims are read against both.
+    done: Done,
+    for_words: bool,
     /// The plugins' words, until they go out (`written.rs`).
     instead: Option<String>,
     /// Whether the step goes on from words already said: what it adds starts
@@ -97,15 +100,31 @@ impl StepText {
             sent: 0,
             release,
             splitter: SentenceSplitter::new(),
-            given: Given::default(),
+            done: Done::default(),
+            for_words: false,
             instead: None,
             adds: false,
         }
     }
 
-    /// This step, its claims read as those of an answer to `given`.
-    pub(super) fn given(self, given: Given) -> Self {
-        Self { given, ..self }
+    /// This step, its claims read against what was `done` before it, and
+    /// whether the user asked for words.
+    pub(super) fn judged(self, done: Done, for_words: bool) -> Self {
+        Self {
+            done,
+            for_words,
+            ..self
+        }
+    }
+
+    /// Whether `text`, this step's or its first sentence, makes a claim that
+    /// `watch` waits for.
+    fn claims(&self, text: &str, watch: Watch) -> bool {
+        match claims::claimed(text, self.done, self.for_words) {
+            Some(Claim::Action) => true,
+            Some(Claim::Refusal) => watch == Watch::Any,
+            None => false,
+        }
     }
 
     /// A step of a turn where a tool ran (`acted`) waits until it proves to
@@ -174,7 +193,7 @@ impl StepText {
             // for the whole answer (ENF-01).
             Release::UntilSentence if !closed.is_empty() => Release::Open,
             Release::Judging(watch) => match closed.first() {
-                Some(first) if claims::matches(first, self.given, watch) => Release::Claimed,
+                Some(first) if self.claims(first, watch) => Release::Claimed(watch),
                 None if claims::could_begin(&self.text, watch) => Release::Judging(watch),
                 Some(_) | None => Release::Open,
             },
@@ -184,7 +203,7 @@ impl StepText {
             Release::Open => self.take(),
             Release::UntilSentence
             | Release::Judging(_)
-            | Release::Claimed
+            | Release::Claimed(_)
             | Release::Held
             | Release::UntilEnded => None,
             Release::Replaced => {
@@ -213,25 +232,30 @@ impl StepText {
         if self.release == Release::UntilEnded {
             if end == StepEnd::Calls {
                 self.text.clear();
-            } else if claims::matches(&self.text, self.given, Watch::ActionOnly) {
-                return Ended::Cut;
+            } else if self.claims(&self.text, Watch::ActionOnly) {
+                return Ended::Cut(self.text);
             }
         }
         let claims = match self.release {
-            Release::Claimed => true,
-            Release::Judging(watch) => claims::matches(&self.text, self.given, watch),
+            // Its end may do what its first sentence says (« J'ai corrigé ton
+            // texte. Le voici : … »).
+            Release::Claimed(watch) | Release::Judging(watch) => self.claims(&self.text, watch),
             Release::Open
             | Release::UntilSentence
             | Release::Held
             | Release::UntilEnded
             | Release::Replaced => false,
         };
-        if claims && end == StepEnd::Answer {
-            return Ended::Cut;
+        let first_try = matches!(
+            self.release,
+            Release::Claimed(Watch::Any) | Release::Judging(Watch::Any)
+        );
+        if claims && first_try && end == StepEnd::Answer {
+            return Ended::Cut(self.text);
         }
         let drop_on_calls = match self.release {
             Release::Held
-            | Release::Claimed
+            | Release::Claimed(_)
             | Release::UntilSentence
             | Release::UntilEnded
             | Release::Replaced => true,

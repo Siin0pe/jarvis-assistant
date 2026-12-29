@@ -110,7 +110,7 @@ fn a_claim_with_no_call_is_cut_before_a_word_goes_out() {
     assert_eq!(step.feed(" accès à ton écran."), None);
     // The sentence closed: it claims an action, and the step waits for its end.
     assert_eq!(step.feed(" Désolé."), None);
-    assert_eq!(step.finish(StepEnd::Answer), Ended::Cut);
+    assert!(matches!(step.finish(StepEnd::Answer), Ended::Cut(_)));
 }
 
 #[test]
@@ -153,7 +153,7 @@ fn a_first_sentence_that_claims_nothing_goes_out_whole() {
 fn a_short_answer_that_claims_an_action_is_cut_at_its_end() {
     let mut step = judged();
     assert_eq!(step.feed("Je m'arrête"), None);
-    assert_eq!(step.finish(StepEnd::Answer), Ended::Cut);
+    assert!(matches!(step.finish(StepEnd::Answer), Ended::Cut(_)));
 }
 
 #[test]
@@ -175,15 +175,21 @@ fn a_past_tense_claim_with_adverb_is_cut_before_a_word_goes_out() {
     assert_eq!(step.feed("J'ai"), None);
     assert_eq!(step.feed(" donc"), None);
     assert_eq!(step.feed(" annulé le rendez-vous."), None);
-    assert_eq!(step.finish(StepEnd::Answer), Ended::Cut);
+    assert!(matches!(step.finish(StepEnd::Answer), Ended::Cut(_)));
 }
 
 #[test]
-fn a_second_try_cuts_an_action_claim_and_streams_a_true_refusal() {
+fn a_second_try_says_its_action_claim_at_its_end_and_streams_a_true_refusal() {
     let mut action = StepText::of_step(false, false, Some(Watch::ActionOnly));
     assert_eq!(action.feed("Je l'ai"), None);
     assert_eq!(action.feed(" donc annulé."), None);
-    assert_eq!(action.finish(StepEnd::Answer), Ended::Cut);
+    assert_eq!(
+        action.finish(StepEnd::Answer),
+        Ended::Kept {
+            text: "Je l'ai donc annulé.".to_owned(),
+            rest: Some("Je l'ai donc annulé.".to_owned()),
+        }
+    );
 
     let mut refusal = StepText::of_step(false, false, Some(Watch::ActionOnly));
     assert_eq!(refusal.feed("Je"), None);

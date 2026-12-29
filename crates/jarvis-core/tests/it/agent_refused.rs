@@ -1,5 +1,5 @@
-//! After a step that was refused, an answer that says it was done is never
-//! shown nor said: seen in the running app, « Le rappel a été annulé avec
+//! After a step that was refused, an answer that says it was done never stands
+//! alone: seen in the running app, « Le rappel a été annulé avec
 //! succès. » right after a « non » (JAR-484). After the user's « non » to the
 //! whole card, the model is not asked again: it also told of a breakdown,
 //! « une erreur système », for the user's own choice (JAR-500).
@@ -8,10 +8,10 @@ use crate::support::fakes;
 
 use std::sync::Arc;
 
-use fakes::{FakeGate, FakeTools, agent, calls, context, returns, run, says};
+use fakes::{FakeGate, FakeTools, agent, calls, context, fails, returns, run, says};
 use jarvis_protocol::{EngineEvent, Lang};
 
-const NOT_DONE: &str = "Je ne l'ai pas encore fait.";
+const NOT_DONE: &str = "En fait, rien n'a été fait pour l'instant.";
 const LEFT: &str = "D'accord, je ne le fais pas.";
 
 /// A gate where the user refuses to cancel.
@@ -95,20 +95,51 @@ async fn a_plan_partly_run_goes_on_after_a_non() {
 }
 
 #[tokio::test]
-async fn a_success_claimed_after_a_rule_refused_is_replaced_and_an_honest_answer_stays() {
-    for (answer, shown) in [
-        ("Le rappel « Pain » a été annulé avec succès.", NOT_DONE),
-        ("C'est fait.", NOT_DONE),
-        ("J'ai annulé le rappel.", NOT_DONE),
-        ("Ce rappel est protégé.", "Ce rappel est protégé."),
+async fn a_success_claimed_after_a_rule_refused_is_denied_and_an_honest_answer_stays() {
+    for (answer, denied) in [
+        ("Le rappel « Pain » a été annulé avec succès.", true),
+        ("C'est fait.", true),
+        ("J'ai annulé le rappel.", true),
+        ("Ce rappel est protégé.", false),
+        (
+            "J'ai regardé tes rappels : je n'ai pas le droit de l'annuler.",
+            false,
+        ),
     ] {
+        let shown = if denied {
+            format!("{answer}\n{NOT_DONE}")
+        } else {
+            answer.to_owned()
+        };
         let gate = FakeGate {
+            reads: vec!["reminders.list".to_owned()],
             forget: Some("reminders.cancel".to_owned()),
             ..FakeGate::default()
         };
         let (said, asked) = after_a_refusal(gate, vec![says(&[answer])]).await;
-        assert_eq!((said.as_str(), asked), (shown, 3), "{answer}");
+        assert_eq!((said, asked), (shown, 3), "{answer}");
     }
+}
+
+/// With nothing run before the refusal, it looked at nothing.
+#[tokio::test]
+async fn a_look_claimed_after_a_refusal_alone_is_denied() {
+    let answer = "J'ai regardé tes rappels.";
+    let model = fakes::model(vec![
+        calls(&[("reminders.cancel", r#"{"id":"r1"}"#)]),
+        says(&[answer]),
+    ]);
+    let tools = FakeTools::new(&[("jarvis.reminders", "reminders.cancel", returns("cancelled"))]);
+    let gate = Arc::new(FakeGate {
+        forget: Some("reminders.cancel".to_owned()),
+        ..FakeGate::default()
+    });
+    let events = run(
+        &agent(&model, &tools, &gate),
+        context("Annule mon rappel.", vec![]),
+    )
+    .await;
+    assert_eq!(said(&events), format!("{answer}\n{NOT_DONE}"));
 }
 
 #[tokio::test]
@@ -128,4 +159,55 @@ async fn no_tool_is_run_after_a_non() {
 
     assert_eq!(said(&events), LEFT);
     assert_eq!(tools.called(), Vec::<String>::new());
+}
+
+/// Something was done: the line would deny it too.
+#[tokio::test]
+async fn a_change_made_before_a_rule_refused_another_is_never_denied() {
+    let answer = "J'ai créé le rappel, mais je n'ai pas pu annuler l'autre.";
+    let model = fakes::model(vec![
+        calls(&[("reminders.create", r#"{"text":"Pain"}"#)]),
+        calls(&[("reminders.cancel", r#"{"id":"r1"}"#)]),
+        says(&[answer]),
+    ]);
+    let tools = FakeTools::new(&[
+        ("jarvis.reminders", "reminders.create", returns("created")),
+        ("jarvis.reminders", "reminders.cancel", returns("cancelled")),
+    ]);
+    let gate = Arc::new(FakeGate {
+        forget: Some("reminders.cancel".to_owned()),
+        ..FakeGate::default()
+    });
+    let events = run(
+        &agent(&model, &tools, &gate),
+        context("Crée un rappel et annule l'autre.", vec![]),
+    )
+    .await;
+    assert_eq!(said(&events), answer);
+}
+
+/// A call that failed may have changed something, so nothing is asked again:
+/// what is claimed after the refusal is still false.
+#[tokio::test]
+async fn a_claim_after_a_failed_call_then_a_refusal_is_denied() {
+    let answer = "C'est fait, j'ai annulé le rappel.";
+    let model = fakes::model(vec![
+        calls(&[("reminders.create", r#"{"text":"Pain"}"#)]),
+        calls(&[("reminders.cancel", r#"{"id":"r1"}"#)]),
+        says(&[answer]),
+    ]);
+    let tools = FakeTools::new(&[
+        ("jarvis.reminders", "reminders.create", fails("no disk")),
+        ("jarvis.reminders", "reminders.cancel", returns("cancelled")),
+    ]);
+    let gate = Arc::new(FakeGate {
+        forget: Some("reminders.cancel".to_owned()),
+        ..FakeGate::default()
+    });
+    let events = run(
+        &agent(&model, &tools, &gate),
+        context("Annule mon rappel.", vec![]),
+    )
+    .await;
+    assert_eq!(said(&events), format!("{answer}\n{NOT_DONE}"));
 }

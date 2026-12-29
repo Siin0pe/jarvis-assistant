@@ -163,7 +163,10 @@ async fn the_question_is_not_said_again_twice_in_a_row() {
     );
     for (answer, shown) in [
         ("Il est midi.", "Il est midi."),
-        ("C'est noté.", "Je ne l'ai pas encore fait."),
+        (
+            "C'est noté.",
+            "C'est noté.\nEn fait, rien n'a été fait pour l'instant.",
+        ),
     ] {
         let history = vec![asked(), reminded.clone()];
         let answers = vec![says(&[answer]), says(&[answer])];

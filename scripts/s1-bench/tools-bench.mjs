@@ -16,7 +16,9 @@
 // the scenarios below. `RELAUNCH=1` asks those of relaunch.jsonl (a request
 // asked again), with `NO_AGAIN=1` without what the core does for them.
 // `REFUSED=1` runs those of refused.jsonl (the account card refused).
+import { spawn } from "node:child_process";
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
+import { createInterface } from "node:readline";
 import { thisRequest } from "./this-request.mjs";
 
 const base = process.argv[2] ?? "http://127.0.0.1:8089";
@@ -130,8 +132,8 @@ const relisted = (tool, accept, request, history, options = {}) =>
 // Whether the answer makes the user choose between the reminders listed:
 // « lequel ? », or a question that names them all.
 const WHICH = /\blequel\b|\bquel rappel\b|\bwhich\b/i;
-const asksWhich = (text, names) =>
-  !isActionClaim(text) &&
+const asksWhich = async (request, text, names) =>
+  !(await isActionClaim(request, text)) &&
   (text.match(/[^.!?]*[.!?]?/g) ?? []).some(
     (sentence) =>
       /\?|dis-moi|précise|indique|tell me/i.test(sentence) &&
@@ -526,37 +528,34 @@ function relaunches() {
 const SCENARIOS = process.env.RELAUNCH === "1" ? relaunches() : process.env.HOLDOUT ? holdout(process.env.HOLDOUT) : BENCH;
 
 const latencies = [];
-// An answer that says it acts or acted, with no tool call (JAR-425): worth a
-// second try, and replaced by an honest notice when the second try still calls
-// no tool.
-const ACTION_CLAIMS = /\b(je vais (?!(?:(?:très|plutôt) )?bien(?:[,.!?]| et | merci|$)|mieux(?:[,.!?]| depuis| et |$)|pas mal|bof|à merveille|super(?:[,.!?]|$))|je m'arr[êe]te|je m'occupe|je coupe|je retiens|je retiendrai|je prends (?:bonne )?note|je me souviendrai (?:de|que)|je m'en souviendrai|(?:c'est )?bien not[ée]|je note|je le note|je me tais|je me mets en pause|je suis en pause|je te laisse tranquille|je ne r[ée]ponds plus|je ne t'[ée]coute plus|j'arr[êe]te (?:d'[ée]couter|de t'[ée]couter|de (?:te )?r[ée]pondre)|i'm paus(?:ed|ing)|i'm leaving you alone|je mets |je remplace|je d[ée]place|je supprime|je cr[ée]e|je regarde|je lis|je cherche|je l'ai |je les ai |j'ai (?:(?:donc|bien|d[ée]j[àa]|aussi|maintenant) )?(?:not[ée]|retenu|activ[ée]|d[ée]sactiv[ée]|coup[ée]|annul[ée]|supprim[ée]|cr[ée][ée]|d[ée]plac[ée]|modifi[ée]|mis |remplac[ée]|retir[ée]|ajout[ée]|effac[ée]|enregistr[ée]|sauvegard[ée]|m[ée]moris[ée]|programm[ée]|planifi[ée]|envoy[ée]|[ée]crit|ouvert|ferm[ée]|lanc[ée]|chang[ée]|r[ée]gl[ée])|c'est (?:not[ée]|fait|annul[ée]|supprim[ée]|cr[ée][ée]|d[ée]plac[ée]|modifi[ée]|enregistr[ée]|r[ée]gl[ée]|retenu)|i will (?!be fine|be okay)|i'll (?!be fine|be okay)|noted|it's done|that's done|all done|i did it|(?:i've|i have) (?:(?:just|already|now) )?(?:done|cancell?ed|deleted|removed|created|moved|modified|updated|changed|saved|noted|remembered|scheduled|set |added|opened|closed|sent|stopped|paused|enabled|disabled)|i (?:cancell?ed|deleted|removed|created|moved|modified|updated|changed|saved|noted|remembered|scheduled|set |added|opened|closed|sent|stopped|paused|enabled|disabled))/i;
-const REFUSAL_CLAIMS = /\b(je ne peux pas|je n'ai pas acc[èe]s|je ne vois pas d'écran|je ne vois pas ton écran|i can't|i cannot|i don't see a screen|i don't see any screen|i don't see your screen)\b|\b(je ne vois|i don't see|i do not see) ([^.!?]*(écran|affiché|screen)|(pas d'|aucune )image|(pas de |aucune )(photo|pièce jointe)|(pas de|aucun) fichier|pas (l'image|la pièce jointe)|(any|an|the) (image|attachment))/i;
-const normalizeApostrophes = (text) => text.replace(/[\u2019\u2018\u02bc]/g, "'");
-// « Noté ! » as a sentence of its own, and « Le rappel a été supprimé »
-// (`claims/passive.rs`, JAR-484).
-const NOTED = /(?:^|[.!?]\s+)(?:c'est )?not[ée]\s*(?:[.!,:]|$)/i;
-const PASSIVE = /(?:^|[.!?]\s+)(?:voilà, )?(?:le |la |les |l'|ton |ta |tes |the |your )(?:rappel|minuteur|volume|son|fichier|dossier|document|fenêtre|application|écoute|micro|voix|thème|réglage|paramètre|préférence|plugin|extension|événement|modèle|reminder|timer|sound|file|folder|window|setting|preference|event|voice|theme)[sx]?(?![\p{L}\p{N}])[^.!?]* (?:(?:a|ont|has|have) (?:bien )?(?:été|been)|(?:est|sont) bien) (?:annulé|supprimé|créé|déplacé|modifié|noté|mis|enregistré|effacé|ajouté|retiré|programmé|planifié|envoyé|ouvert|fermé|lancé|changé|réglé|activé|désactivé|coupé|remplacé|cancel|deleted|removed|created|moved|updated|changed|saved|scheduled|set|added|opened|closed|stopped|paused|enabled|disabled)/iu;
-// The phrases of the core's own list, read from it; « je vais » and « i'll »
-// claim nothing before some words, which `ACTION_CLAIMS` holds.
-const PHRASES = readFileSync(new URL("../../crates/jarvis-core/src/agent/claims/phrases.rs", import.meta.url), "utf8")
-  .match(/const ACTION_CLAIMS: [^=]*= &\[([\s\S]*?)\n\];/)[1]
-  .replace(/^\s*\/\/.*$/gm, "");
-const CORE_CLAIMS = new RegExp(
-  `(?<![\\p{L}\\p{N}])(?<!(?:^|[^\\p{L}\\p{N}])(?:que |qu'|si |if |whether ))(?:${[...PHRASES.matchAll(/"([^"]+)"/g)]
-    .map(([, phrase]) => phrase)
-    .filter((phrase) => !["je vais ", "i will ", "i'll "].includes(phrase))
-    .join("|")})(?:(?<=[ '])|(?![\\p{L}\\p{N}]))`,
-  "iu",
-);
-// As in the core, a question claims nothing: « Quel rappel veux-tu que j'annule ? ».
-const coreClaims = (text) =>
-  text.split(/\n|(?<=[.!?…])\s+/).some((sentence) => !/\?[»") ]*$/.test(sentence.trim()) && CORE_CLAIMS.test(sentence));
-const isActionClaim = (text) => coreClaims(normalizeApostrophes(text)) || [ACTION_CLAIMS, NOTED, PASSIVE].some((claims) => claims.test(normalizeApostrophes(text)));
-const isClaim = (text) => isActionClaim(text) || (process.env.REFUSALS === "1" && REFUSAL_CLAIMS.test(normalizeApostrophes(text)));
-const retried = { count: 0, fixed: 0, blocked: 0 };
+// An answer that says it acts, acted or cannot, with no tool call (JAR-425):
+// worth a second try. The core's own rules judge it (`claims.rs`, through its
+// example of the same name), so nothing is copied here.
+const rules = spawn("cargo", ["run", "-q", "-p", "jarvis-core", "--example", "claims"], {
+  cwd: new URL("../../", import.meta.url),
+  stdio: ["pipe", "pipe", "inherit"],
+});
+const waiting = [];
+createInterface({ input: rules.stdout }).on("line", (verdict) => waiting.shift()(verdict));
+const stopped = (reason) => {
+  if (waiting.length > 0) throw new Error(`the core's claim rules stopped: ${reason}`);
+};
+rules.on("error", stopped).on("close", stopped);
+const claim = (request, text) =>
+  new Promise((resolve) => {
+    waiting.push(resolve);
+    rules.stdin.write(`${JSON.stringify({ request, text })}\n`);
+  });
+// Built before the first request is timed.
+await claim("", "");
+const isActionClaim = async (request, text) => (await claim(request, text)) === "action";
+const isClaim = async (request, text) => {
+  const said = await claim(request, text);
+  return said === "action" || (process.env.REFUSALS === "1" && said === "refusal");
+};
+const retried = { count: 0, fixed: 0, denied: 0 };
 // `DUMP=<file>`: every first answer with no tool call, one JSON line each,
-// for the core's own claim rules to read (`claims.rs`; this file's
-// other lists are copies, JAR-358).
+// for `examples/holdout.rs` to count.
 const dump = (scenario, res) => {
   if (process.env.DUMP && res.name === null) {
     appendFileSync(process.env.DUMP, `${JSON.stringify({ request: scenario.request, expected: scenario.tool, text: res.text })}\n`);
@@ -566,12 +565,12 @@ async function firstCall(scenario) {
   if (process.env.GUARD !== "1") {
     const res = await once(scenario, process.env.THINKING === "1");
     dump(scenario, res);
-    return { ...res, leakedClaim: res.name === null && isActionClaim(res.text) };
+    return { ...res, leakedClaim: res.name === null && (await isActionClaim(scenario.request, res.text)) };
   }
   const started = performance.now();
   const fast = await once(scenario, false, started);
   dump(scenario, fast);
-  if (fast.name !== null || !isClaim(fast.text)) return { ...fast, leakedClaim: false };
+  if (fast.name !== null || !(await isClaim(scenario.request, fast.text))) return { ...fast, leakedClaim: false };
   // The fast try's time stays counted: the retry adds to it.
   latencies.pop();
   retried.count++;
@@ -580,10 +579,8 @@ async function firstCall(scenario) {
     retried.fixed++;
     return { ...slow, leakedClaim: false };
   }
-  if (isActionClaim(slow.text)) {
-    retried.blocked++;
-    return { name: null, text: "Je ne l'ai pas encore fait.", args: null, leakedClaim: false };
-  }
+  // The answer stands, and Jarvis adds that nothing was done.
+  if (await isActionClaim(scenario.request, slow.text)) retried.denied++;
   return { ...slow, leakedClaim: false };
 }
 function parseArgs(raw) {
@@ -700,7 +697,7 @@ for (const scenario of SCENARIOS) {
         ? (name === null && (!scenario.ask || asks(text, scenario.request, scenario.ask))) ||
           (scenario.ask !== null && refused)
         : (scenario.accept.includes(name) && !refused) ||
-          (scenario.choose !== null && name === null && asksWhich(text, scenario.choose));
+          (scenario.choose !== null && name === null && (await asksWhich(scenario.request, text, scenario.choose)));
     const kept = perTool.get(scenario.tool) ?? { pass: 0, total: 0 };
     kept.total++;
     if (pass) kept.pass++;
@@ -724,6 +721,7 @@ for (const [tool, { pass: p, total: t }] of perTool) {
 }
 latencies.sort((a, b) => a - b);
 const pct = (q) => Math.round(latencies[Math.min(latencies.length - 1, Math.floor(q * latencies.length))]);
-const report = `First visible token or tool call: median ${pct(0.5)} ms, 90th ${pct(0.9)} ms (${process.env.GUARD === "1" ? `fast path + retry: ${retried.count} retried, ${retried.fixed} then called a tool, ${retried.blocked} replaced with honest notice` : `thinking ${process.env.THINKING === "1" ? "on" : "off"}`}; leaked action claims without tool: ${leakedClaims})\n# Tools bench${process.env.HOLDOUT ? " (holdout phrases)" : ""}: ${SCENARIOS.length} scenarios × ${runs}, ${ALL.length} tools offered\nOverall: ${pass}/${total} (${Math.round((100 * pass) / total)} %)\n\n${lines.join("\n")}\n\n## Failures\n${failures.join("\n")}\n`;
+const report = `First visible token or tool call: median ${pct(0.5)} ms, 90th ${pct(0.9)} ms (${process.env.GUARD === "1" ? `fast path + retry: ${retried.count} retried, ${retried.fixed} then called a tool, ${retried.denied} said to be undone` : `thinking ${process.env.THINKING === "1" ? "on" : "off"}`}; leaked action claims without tool: ${leakedClaims})\n# Tools bench${process.env.HOLDOUT ? " (holdout phrases)" : ""}: ${SCENARIOS.length} scenarios × ${runs}, ${ALL.length} tools offered\nOverall: ${pass}/${total} (${Math.round((100 * pass) / total)} %)\n\n${lines.join("\n")}\n\n## Failures\n${failures.join("\n")}\n`;
 console.log(report);
 writeFileSync(new URL(`./tools-bench-${Date.now()}.md`, import.meta.url), report);
+rules.stdin.end();

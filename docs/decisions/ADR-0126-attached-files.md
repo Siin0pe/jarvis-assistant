@@ -3,6 +3,7 @@
 - Status: Proposed
 - Date: 2026-12-23
 - Tickets: JAR-465, JAR-461
+- What it says of claims amended by [ADR-0192](ADR-0192-an-answer-stands-beside-what-was-done.md)
 
 ## Context
 
