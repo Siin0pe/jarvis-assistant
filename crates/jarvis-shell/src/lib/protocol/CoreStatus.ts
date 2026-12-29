@@ -15,6 +15,7 @@ import type { UpcomingItem } from "./UpcomingItem";
 import type { UpdateState } from "./UpdateState";
 import type { VoiceHealth } from "./VoiceHealth";
 import type { VoiceMode } from "./VoiceMode";
+import type { WeatherReading } from "./WeatherReading";
 
 /**
  * Snapshot of the core, so a client can rebuild its state at any time.
@@ -103,4 +104,9 @@ shortcuts: Array<ShortcutStatus>,
  * What comes next (`upcoming.changed`), kept by the bus; `None` when
  * nothing is to come.
  */
-upcoming: UpcomingItem | null, };
+upcoming: UpcomingItem | null, 
+/**
+ * The latest weather (`weather.changed`), kept by the bus; `None` when
+ * no plugin has one.
+ */
+weather: WeatherReading | null, };

@@ -37,6 +37,7 @@ import type { UserInput } from "./UserInput";
 import type { VoiceHealth } from "./VoiceHealth";
 import type { VoiceMode } from "./VoiceMode";
 import type { WakeSource } from "./WakeSource";
+import type { WeatherReading } from "./WeatherReading";
 
 /**
  * Events published by the core to the HUD, the CLI and the plugins.
@@ -233,7 +234,11 @@ id: NoticeId, } | { "type": "upcoming.changed",
 /**
  * The nearest item; `None` when nothing is to come.
  */
-next: UpcomingItem | null, } | { "type": "session.changed", 
+next: UpcomingItem | null, } | { "type": "weather.changed", 
+/**
+ * The latest reading; `None` when no plugin has one.
+ */
+reading: WeatherReading | null, } | { "type": "session.changed", 
 /**
  * The new open conversation's recent answered exchanges, empty
  * when a new conversation starts or the open one was deleted.

@@ -45,6 +45,10 @@ A value is **confirmed** when the specification or the project sets it, **propos
 | Plugin restarts forgotten | after 10 min running without a crash | model server's rule, ADR-0013 | proposed |
 | Plugin that fails « again at once » | given up within 10 min of turning it on again: said, not asked | restart forgetting time, ADR-0061 | proposed |
 | Plugin start | 30 s at most for servers to start and list tools, else counted as a crash | tool timeout (§6.2) | proposed |
+| Weather read again (`REFRESH_MS`) | every 15 min, and each minute after a failed read | Open-Meteo's current weather comes from data by the quarter hour ([docs](https://open-meteo.com/en/docs)), ADR-0184 | proposed |
+| Weather too old to show (`STALE_AFTER_MS`) | 60 min | four missed reads, ADR-0184 | proposed |
+| Weather request | 30 s at most, 64 KiB of answer read (`TIMEOUT`, `BODY_BYTES`) | tool timeout (§6.2); far above the few fields asked, not measured | proposed |
+| Weather's place | 300 characters (`PLACE_CHARS`) | as the title of what comes next, ADR-0151 | proposed |
 | Plugin stop | 2 s at most (`PLUGIN_EXIT_GRACE`) after closing, then killed; plugins stop together | MCP stdio shutdown; Python SDK `PROCESS_TERMINATION_TIMEOUT` 2 s | confirmed |
 | Plugin enabled mid-turn (`plugins.enable`) | 20 s at most (`PLUGIN_ENABLE_WAIT`) for plugin and dependencies to reach `Running`, else « still starting » | shorter than `TOOL_TIMEOUT` (30 s, §6.2), ADR-0099 | proposed |
 | Plugin notices waiting for the core | 64, then a notice is dropped and logged | protocol mock capacity, ADR-0029 (`PLUGIN_NOTICES_KEPT`) | proposed |

@@ -74,6 +74,7 @@ pub mod update;
 pub mod verdict;
 pub mod voice;
 pub mod voice_models;
+pub mod weather;
 
 #[cfg(any(test, feature = "mock"))]
 pub mod mock;
@@ -194,6 +195,7 @@ pub use voice::{
     VoiceMode, WakeSource, voice_sample,
 };
 pub use voice_models::{VoiceEngine, VoiceModelSpec, VoiceModels, VoiceModelsError};
+pub use weather::{PLUGIN_WEATHER_METHOD, PluginWeather, Sky, WeatherReading};
 
 /// Version of the protocol exchanged between components.
 ///

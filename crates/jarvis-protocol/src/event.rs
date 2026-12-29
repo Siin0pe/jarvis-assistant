@@ -23,6 +23,7 @@ use crate::turn::{LatencyStats, TurnStatus, UserInput};
 use crate::upcoming::UpcomingItem;
 use crate::update::UpdateState;
 use crate::voice::{Lang, ListenState, VoiceHealth, VoiceMode, WakeSource};
+use crate::weather::WeatherReading;
 
 /// The `type` of every [`Event`], for checks such as the widgets' event lists.
 pub const EVENT_TYPES: &[&str] = &[
@@ -51,6 +52,7 @@ pub const EVENT_TYPES: &[&str] = &[
     "notice",
     "notice.closed",
     "upcoming.changed",
+    "weather.changed",
     "session.changed",
     "settings.changed",
     "update.state",
@@ -318,6 +320,12 @@ pub enum Event {
     UpcomingChanged {
         /// The nearest item; `None` when nothing is to come.
         next: Option<UpcomingItem>,
+    },
+    /// The weather changed (JAR-542): the HUD shows it under the date.
+    #[serde(rename = "weather.changed")]
+    WeatherChanged {
+        /// The latest reading; `None` when no plugin has one.
+        reading: Option<WeatherReading>,
     },
     /// The open conversation was replaced (closed, resumed, deleted, or
     /// reopened after a failed delete): carries the new session's most

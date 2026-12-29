@@ -26,6 +26,7 @@ use crate::tool::{ToolCall, ToolResult};
 use crate::turn::{Turn, TurnStatus};
 use crate::upcoming::PluginUpcoming;
 use crate::voice::{Lang, ListenState, VoiceEvent, VoiceInfo, VoiceLevels, VoiceMode};
+use crate::weather::PluginWeather;
 
 mod stores;
 
@@ -198,6 +199,8 @@ pub enum PluginNoticeMessage {
     Clear(PluginNoticeClear),
     /// [`crate::upcoming::PLUGIN_UPCOMING_METHOD`].
     Upcoming(PluginUpcoming),
+    /// [`crate::weather::PLUGIN_WEATHER_METHOD`].
+    Weather(PluginWeather),
 }
 
 /// Errors of an [`Engine`].

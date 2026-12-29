@@ -1,11 +1,11 @@
 //! The client side of a plugin's MCP session: forwards the plugin's notices
 //! (`notifications/jarvis/notice`, `notice_clear`) and what it has next
-//! (`upcoming`) to the core.
+//! (`upcoming`) or reads of the weather (`weather`) to the core.
 
 use jarvis_protocol::{
     NoticeLevel, NoticeSender, PLUGIN_NOTICE_CLEAR_METHOD, PLUGIN_NOTICE_METHOD,
-    PLUGIN_UPCOMING_METHOD, PluginId, PluginNotice, PluginNoticeClear, PluginNoticeMessage,
-    PluginUpcoming,
+    PLUGIN_UPCOMING_METHOD, PLUGIN_WEATHER_METHOD, PluginId, PluginNotice, PluginNoticeClear,
+    PluginNoticeMessage, PluginUpcoming, PluginWeather,
 };
 use rmcp::ClientHandler;
 use rmcp::model::CustomNotification;
@@ -40,6 +40,9 @@ impl Notices {
             PLUGIN_UPCOMING_METHOD => notification
                 .params_as::<PluginUpcoming>()
                 .map(|upcoming| upcoming.map(PluginNoticeMessage::Upcoming)),
+            PLUGIN_WEATHER_METHOD => notification
+                .params_as::<PluginWeather>()
+                .map(|weather| weather.map(PluginNoticeMessage::Weather)),
             _ => {
                 tracing::debug!(plugin_id = %self.plugin_id, method, "unknown plugin notification ignored");
                 return;
@@ -193,6 +196,23 @@ mod tests {
             "{kept:?}"
         );
         assert_eq!(received.try_recv().unwrap_err(), TryRecvError::Empty);
+    }
+
+    #[test]
+    fn forwards_a_reading_of_the_weather() {
+        let (sender, mut received) = mpsc::channel(4);
+        let notices = Notices::new(PluginId::new("jarvis.echo"), sender);
+        notices.forward(&CustomNotification::new(
+            PLUGIN_WEATHER_METHOD,
+            Some(json!({ "reading": {
+                "place": "Lyon", "temperatureC": 4, "sky": "rain", "readAtMs": 5
+            } })),
+        ));
+        let (_, kept) = received.try_recv().unwrap();
+        assert!(
+            matches!(&kept, PluginNoticeMessage::Weather(pushed) if pushed.reading.place == "Lyon"),
+            "{kept:?}"
+        );
     }
 
     #[test]

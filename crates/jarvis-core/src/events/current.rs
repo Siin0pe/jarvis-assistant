@@ -8,6 +8,7 @@ use std::collections::VecDeque;
 use jarvis_protocol::{
     Event, Lang, ModelInstall, Notice, NoticeId, OnboardingState, PopupId, ShortcutStatus, Theme,
     UpcomingItem, UpdateState, VoiceHealth,
+    WeatherReading,
 };
 
 /// Open notices kept: [`EVENTS_KEPT`](super::EVENTS_KEPT), the oldest
@@ -41,6 +42,8 @@ pub(crate) struct Current {
     pub(crate) notices: VecDeque<Notice>,
     /// `upcoming.changed`: what comes next.
     pub(crate) upcoming: Option<UpcomingItem>,
+    /// `weather.changed`: the latest reading.
+    pub(crate) weather: Option<WeatherReading>,
     /// `speech.state`: Jarvis's voice plays.
     pub(crate) speaking: bool,
     /// `models.state`; `None` until the installation has read what is
@@ -62,6 +65,7 @@ impl Default for Current {
             onboarding: None,
             notices: VecDeque::new(),
             upcoming: None,
+            weather: None,
             speaking: false,
             models: None,
             shortcuts: Vec::new(),
@@ -87,6 +91,7 @@ impl Current {
             }
             Event::NoticeClosed { id } => self.notices.retain(|notice| &notice.id != id),
             Event::UpcomingChanged { next } => self.upcoming.clone_from(next),
+            Event::WeatherChanged { reading } => self.weather.clone_from(reading),
             Event::SpeechState { speaking } => self.speaking = *speaking,
             Event::ModelsState { install } => self.models = Some(install.clone()),
             Event::ShortcutsState { shortcuts } => self.shortcuts.clone_from(shortcuts),

@@ -1,0 +1,27 @@
+[
+  {
+    "seq": 1,
+    "tsMs": 10000,
+    "turnId": null,
+    "event": {
+      "type": "model.health",
+      "health": {
+        "state": "ready"
+      }
+    }
+  },
+  {
+    "seq": 2,
+    "tsMs": 10000,
+    "turnId": null,
+    "event": {
+      "type": "weather.changed",
+      "reading": {
+        "place": "Lyon, Auvergne-Rhône-Alpes, France",
+        "temperatureC": 4,
+        "sky": "partly_cloudy",
+        "readAtMs": 1796112000000
+      }
+    }
+  }
+]

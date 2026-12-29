@@ -127,6 +127,7 @@
         "state": "active"
       }
     ],
-    "upcoming": null
+    "upcoming": null,
+    "weather": null
   }
 }

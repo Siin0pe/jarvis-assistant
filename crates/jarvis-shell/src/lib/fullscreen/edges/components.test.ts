@@ -103,6 +103,31 @@ describe("Header", () => {
   });
 });
 
+describe("Header's weather", () => {
+  const reading = (age: number) => ({
+    place: "Lyon, France",
+    temperatureC: 4,
+    sky: "overcast" as const,
+    readAtMs: AT - age,
+  });
+
+  it("shows a fresh reading with its place, its time and the service", () => {
+    const root = header({ weather: reading(59 * 60_000) });
+    const text = find(root, ".weather").textContent?.replace(/\s+/g, " ");
+    expect(text).toContain("4 °C");
+    expect(text).toContain("Couvert");
+    expect(text).toContain("Lyon, France");
+    expect(text).toContain("08:43");
+    expect(find(root, ".weather a").getAttribute("href")).toBe("https://open-meteo.com/");
+  });
+
+  it("shows nothing for a reading an hour old, for none, nor in the minimal view", () => {
+    expect(header({ weather: reading(60 * 60_000) }).querySelector(".weather")).toBeNull();
+    expect(header().querySelector(".weather")).toBeNull();
+    expect(header({ weather: reading(0), minimal: true }).querySelector(".weather")).toBeNull();
+  });
+});
+
 describe("FunctionBar", () => {
   const entries = [
     { id: "jarvis.reminders", name: "Rappels", icon: "bell" as const },
