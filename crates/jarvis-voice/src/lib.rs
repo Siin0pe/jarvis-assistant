@@ -111,7 +111,7 @@ pub use levels::{InputMeter, LEVELS_INTERVAL, Levels};
 pub use priority::{Priority, PriorityError, Raised, SystemPriority, ThreadPriority, VOICE_NICE};
 pub use service::{
     Listen, ListeningParts, LoadRecognizer, OfflineListening, OpenOutput, SpeechParts, SystemVoice,
-    VoiceParts, VoiceServiceClient, VoiceStartError,
+    VoiceParts, VoiceServiceClient, VoiceStartError, opens_on_stop,
 };
 pub use silero::{SileroVad, SileroVadSettings, VadError};
 pub use speech::{SpeechDetector, SpeechDetectorSettings, SpeechEvent};

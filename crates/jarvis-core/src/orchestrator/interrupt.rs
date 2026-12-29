@@ -80,6 +80,32 @@ impl Orchestrator {
         self.forget_awaited();
     }
 
+    /// `voice.stop_heard`: a stop begun at `speech_start_ms`, Jarvis silent
+    /// while `turn_id` ran, cuts it as by hand, ahead of its transcript
+    /// (ADR-0188). Nothing happens once that turn ended or was replaced, when
+    /// it started after the speech, or while a card waits: the transcript
+    /// decides there.
+    pub(super) async fn interrupt_heard(
+        &self,
+        turn_id: &TurnId,
+        speech_start_ms: jarvis_protocol::Timestamp,
+    ) {
+        let mut running = self.running.lock().await;
+        let meant = running.live_turn().is_some_and(|current| {
+            &current.turn_id == turn_id && current.started_at_ms <= speech_start_ms
+        });
+        // Not `open_card`, which takes the running lock held here.
+        if !meant || !self.cards.pending().is_empty() {
+            tracing::debug!("stop heard over no turn it can end");
+            return;
+        }
+        // Before the turn's end, which would take Jarvis back to rest and
+        // drop the transcript still to come.
+        self.listen.on_stop_heard().await;
+        self.close_request();
+        self.end_turn_in(&mut running).await;
+    }
+
     /// Interrupts whatever turn runs, as [`interrupt_current`](Self::interrupt_current)
     /// does, and keeps the running lock: no turn starts until the caller,
     /// which changes the session, drops it.

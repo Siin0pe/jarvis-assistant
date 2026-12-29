@@ -13,7 +13,7 @@ use std::time::Duration;
 
 use jarvis_protocol::Lang;
 use jarvis_protocol::spoken_name::is_spoken_name;
-use jarvis_protocol::stop_words::{STOP_PHRASES, nothing_but};
+use jarvis_protocol::stop_words::{STOP_PHRASES, nothing_but, opens_on};
 
 use crate::echo::words;
 use crate::stt::{Endpointer, SttEngine};
@@ -45,6 +45,13 @@ static STOPS: LazyLock<Vec<Vec<String>>> = LazyLock::new(|| {
 fn only_stops(text: &str) -> bool {
     let said = Addressing::keys(text);
     !said.iter().all(|word| is_spoken_name(word)) && nothing_but(&said, &*STOPS)
+}
+
+/// Whether `text` opens on a phrase that stops Jarvis, his name alone
+/// before it: « Jarvis, arrête le minuteur ».
+#[must_use]
+pub fn opens_on_stop(text: &str) -> bool {
+    opens_on(&Addressing::keys(text), &*STOPS)
 }
 
 /// The audio fed to the recognizer since the utterance began.

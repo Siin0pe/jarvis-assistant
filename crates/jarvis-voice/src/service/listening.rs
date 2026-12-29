@@ -365,6 +365,12 @@ impl Thread {
                 }
                 return;
             }
+            Command::TurnStarted(turn_id) => {
+                if let Some(hearing) = self.hearing.as_mut() {
+                    hearing.turn_started(turn_id);
+                }
+                return;
+            }
             Command::TurnEnded(turn_id) => {
                 if let Some(hearing) = self.hearing.as_mut() {
                     hearing.turn_ended(&turn_id, now);

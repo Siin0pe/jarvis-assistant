@@ -32,7 +32,8 @@ impl ListenController {
                 timers.opened_by = Opener::Answer;
                 false
             } else {
-                !timers.busy()
+                // A stop's transcript may still be to come.
+                !timers.busy() && timers.transcript.is_none()
             }
         };
         if rest {

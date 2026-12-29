@@ -150,6 +150,16 @@ pub(super) fn barge_in(marks: &Marks) {
     );
 }
 
+/// Logs a stop heard over a turn that runs, Jarvis silent.
+pub(super) fn stop_heard(marks: &Marks) {
+    tracing::info!(
+        window = ?marks.window,
+        open = marks.open,
+        speech_after_open_ms = marks.speech_after_open_ms,
+        "listening decision on a stop: its transcript is awaited"
+    );
+}
+
 /// Logs a window's end, and what decides after it.
 pub(super) fn window_end(marks: &Marks, then: &'static str) {
     tracing::info!(

@@ -7,7 +7,9 @@
 //! middle, then in a conversation, as when the shortcut opens one while
 //! the user speaks. With `--played`, each trap's sentence is said over a
 //! voice standing for Jarvis's, cleaned by the echo canceller: the user
-//! cutting Jarvis and going on ([`over_voice`]).
+//! cutting Jarvis and going on ([`over_voice`]). Each recording's replay in
+//! a conversation, a silent turn running, counts the stops heard: missed on a sentence that opens
+//! on one, wrong on any other.
 //!
 //! ```text
 //! jarvis-bench recordings --session <dir> --session <dir> --models <models> \
@@ -32,8 +34,10 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use anyhow::Context as _;
-use jarvis_protocol::{Lang, RecognitionModel, VoiceEvent};
-use jarvis_voice::{FRAME_SAMPLES, Listen, OfflineListening, SystemVoice, VoiceParts};
+use jarvis_protocol::{Lang, RecognitionModel, TurnId, VoiceEvent};
+use jarvis_voice::{
+    FRAME_SAMPLES, Listen, OfflineListening, SystemVoice, VoiceParts, opens_on_stop,
+};
 
 use crate::machine::Machine;
 use crate::wav;
@@ -173,8 +177,12 @@ fn run_model(
                 .filter(|(_, event)| *event == VoiceEvent::Wake)
                 .map(|(at, _)| at)
                 .collect();
-            let replayed = (clip.section != Section::Series)
-                .then(|| player.play(&mut listening, &samples, |_| Listen::Requests));
+            // The series too: a stop heard in it is a wrong one. A turn
+            // runs, silent, so a stop may be told ahead of its transcript.
+            listening.turn_started(&TurnId::new("thinking"));
+            let requests = player.play(&mut listening, &samples, |_| Listen::Requests);
+            let stop = stop_heard(&requests);
+            let replayed = (clip.section != Section::Series).then_some(requests);
             let opened = (clip.section == Section::Trap).then(|| {
                 let middle = samples.len() / 2;
                 let events = player.play(&mut listening, &samples, |at| {
@@ -194,6 +202,7 @@ fn run_model(
                 clip,
                 &ClipRun {
                     wakes,
+                    stop,
                     starts_per_final: replayed.as_deref().map_or_default(starts_per_final),
                     conversation: replayed.map(|events| {
                         events
@@ -218,6 +227,16 @@ fn run_model(
         audio_s: wav::seconds(player.fed),
         busy_s: player.busy.as_secs_f64(),
         sessions: tallies,
+    })
+}
+
+/// Whether a stop was heard among `events`: told ahead of its transcript, or
+/// a transcript that opens on one.
+fn stop_heard(events: &[(f64, VoiceEvent)]) -> bool {
+    events.iter().any(|(_, event)| match event {
+        VoiceEvent::StopHeard { .. } => true,
+        VoiceEvent::Final { text, .. } => opens_on_stop(text),
+        _ => false,
     })
 }
 

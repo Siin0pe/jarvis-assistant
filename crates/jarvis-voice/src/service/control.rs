@@ -48,6 +48,8 @@ pub(super) enum Command {
     Sounds(TurnId),
     /// `tts.ended`: it stopped.
     Silent(TurnId),
+    /// `VoiceLink::turn_started`.
+    TurnStarted(TurnId),
     /// `VoiceLink::end_turn`.
     TurnEnded(TurnId),
     /// A recognizer to load: its model was installed after the start, or

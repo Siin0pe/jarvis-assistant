@@ -189,6 +189,7 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0185](ADR-0185-weather-pushed-by-a-plugin.md) | The weather is a plugin of its own, off by default, which asks Open-Meteo for the city the user typed and pushes its reading (`notifications/jarvis/weather`); the core keeps it (`weather.changed`) and the full screen hides it once an hour old | Proposed |
 | [0186](ADR-0186-numbers-read-two-ways-rewritten-until-measured.md) | A calculation is worked out by a library, never by the model; a number of a request that reads two ways (3.500, 2,500) is written one way before the model reads it, until a measure without an error removes the rewrite | Proposed, supersedes point 7 of [0092](ADR-0092-paths-as-a-model-writes-them-and-system-plugin.md) |
 | [0187](ADR-0187-known-services-in-the-adapter.md) | The catalogue's Google servers and the official registry services list move from `jarvis-core` to `jarvis-plugins` (`known_services`), passed as a shared `KnownServices` protocol value to `ConnectionHost` and `ServerSearch` | Proposed, supersedes catalogue location of [0104](ADR-0104-connection-catalogue.md) and official list location of point 4 of [0140](ADR-0140-mcp-server-search.md) |
+| [0188](ADR-0188-stop-heard-while-jarvis-thinks.md) | A stop that opens a sentence, heard while Jarvis thinks, ends the turn from the partial text: the core tells the voice which turn runs, and `voice.stop_heard` names it | Proposed; extends 0043 and 0165 |
 
 ## Template
 

@@ -217,6 +217,17 @@ pub enum VoiceEvent {
     /// The user spoke over Jarvis.
     #[serde(rename = "voice.bargein")]
     BargeIn,
+    /// Jarvis silent, the utterance under way opens on a stop while a turn
+    /// runs: the core ends that turn without waiting for `voice.final`.
+    /// Sent once per utterance.
+    #[serde(rename = "voice.stop_heard")]
+    StopHeard {
+        /// The turn that ran when the utterance started.
+        turn_id: TurnId,
+        /// Start of its speech, in milliseconds since the Unix epoch: a
+        /// stop begun before the turn is not for it.
+        speech_start_ms: crate::Timestamp,
+    },
     /// The release of the push-to-talk key was applied
     /// (`VoiceLink::push_to_talk`): the transcript of the utterance it
     /// ended, if any, was sent before, and nothing more comes of it.
