@@ -287,7 +287,8 @@ async fn a_slow_tool_says_its_sentence_at_once_and_once_per_turn() {
             (60_000, Seen::Ended(TurnStatus::Done))
         ]
     );
-    assert_eq!(s.voice.spoken().len(), 1);
+    let said: Vec<_> = s.voice.spoken().into_iter().map(|sent| sent.1).collect();
+    assert_eq!(said, ["Je regarde ton écran.", "Je vois un mail."]);
 }
 
 #[tokio::test(start_paused = true)]
