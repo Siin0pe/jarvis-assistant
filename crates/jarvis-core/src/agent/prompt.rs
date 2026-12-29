@@ -1,8 +1,12 @@
 //! What the model reads at each turn: the system prompt and the conversation
 //! (spec §6.2, step 1).
 
-use jarvis_protocol::{ChatMessage, Lang, MemoryItem, TurnContext};
+use std::collections::{BTreeMap, HashMap};
+use std::sync::Arc;
 
+use jarvis_protocol::{ChatMessage, Lang, MemoryItem, ToolCallId, TurnContext};
+
+use super::earlier_ids::ReplayedNames;
 use super::skills::{LOAD_SKILL, SkillEntry};
 use crate::connections_tool::{KnownConnection, LinkableAccount};
 use crate::plugins_tool::OffPlugin;
@@ -229,9 +233,11 @@ pub(crate) fn system_prompt(
 /// The conversation: system prompt (with the plugins `off`), the session's
 /// previous turns (request, tools that ran and answer, including the part kept
 /// from an interrupted turn), then the time and the recalled
-/// `memories`, then the current request. A turn it asks again is left out, or the request says
-/// its answer is out of date ([`AskedAgain`]). [`bound`] cuts it to the
-/// profile's budget before each request.
+/// `memories`, then the current request, along with the latest `{id: name}`
+/// pairs replayed from built-in plugins' earlier calls (ADR-0184). A turn it
+/// asks again is left out, or the request says its answer is out of date
+/// ([`AskedAgain`]). [`bound`] cuts it to the profile's budget before each
+/// request.
 ///
 /// # Errors
 ///
@@ -244,10 +250,12 @@ pub(crate) fn conversation(
     memories: &[MemoryItem],
     connections: &[KnownConnection],
     linkable: &[LinkableAccount],
-) -> Result<Conversation, String> {
+    call_names: &HashMap<ToolCallId, Arc<BTreeMap<String, String>>>,
+) -> Result<(Conversation, ReplayedNames), String> {
     let system = system_prompt(context, skills, off, connections, linkable);
     let mut messages = vec![ChatMessage::System(system)];
     let mut history_turns = Vec::with_capacity(context.history.len());
+    let mut replayed = ReplayedNames::default();
     let request = input_text(&context.turn.input);
     let attachments = context.turn.input.attachments();
     let mut out_of_date = false;
@@ -261,7 +269,7 @@ pub(crate) fn conversation(
             AskedAgain::SameWords => continue,
         }
         let before = messages.len();
-        past_turn::push(&mut messages, past)?;
+        past_turn::push(&mut messages, past, call_names, &mut replayed)?;
         history_turns.push(messages.len() - before);
     }
     messages.push(this_request::message(context, memories)?);
@@ -271,10 +279,13 @@ pub(crate) fn conversation(
         parts.insert(1, text_part(EARLIER_ANSWERS));
     }
     messages.push(ChatMessage::User(parts));
-    Ok(Conversation {
-        messages,
-        history_turns,
-    })
+    Ok((
+        Conversation {
+            messages,
+            history_turns,
+        },
+        replayed,
+    ))
 }
 
 #[cfg(test)]

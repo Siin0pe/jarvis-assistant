@@ -317,6 +317,7 @@ fn lists_the_plugins_that_are_off_one_line_each_and_offers_to_turn_them_on() {
 
 fn past(input: UserInput, output: &str) -> Vec<ChatMessage> {
     let mut messages = Vec::new();
+    let mut replayed = ReplayedNames::default();
     past_turn::push(
         &mut messages,
         &Turn {
@@ -324,6 +325,8 @@ fn past(input: UserInput, output: &str) -> Vec<ChatMessage> {
             output: output.to_owned(),
             ..context().turn
         },
+        &HashMap::new(),
+        &mut replayed,
     )
     .unwrap();
     messages
@@ -429,10 +432,11 @@ fn a_later_minute_and_other_memories_change_nothing_before_the_request() {
         source_session: None,
         created_at_ms: jarvis_protocol::Timestamp::new(0),
     };
-    let now = conversation(&context, &[], &[], &[], &[], &[]).unwrap();
+    let (now, _) = conversation(&context, &[], &[], &[], &[], &[], &HashMap::new()).unwrap();
     context.now_ms = jarvis_protocol::Timestamp::new(context.now_ms.get() + 60_000);
     context.extra_context = vec!["Shorten the last answer.".to_owned()];
-    let later = conversation(&context, &[], &[], &[memory], &[], &[]).unwrap();
+    let (later, _) =
+        conversation(&context, &[], &[], &[memory], &[], &[], &HashMap::new()).unwrap();
 
     let told = now.messages.len() - 2;
     assert_eq!(now.messages[..told], later.messages[..told]);

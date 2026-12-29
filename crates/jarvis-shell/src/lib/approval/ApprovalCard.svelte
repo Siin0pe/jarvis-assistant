@@ -48,6 +48,7 @@
   const asked = $derived(askedCalls(request));
   const account = $derived(linkedAccount(request));
   const connection = $derived(connectionCard(request));
+  const earlierId = $derived(asked.some((call) => call.reason === "earlier_id"));
   const hint = $derived(voiceHint(request, listening));
   const sources = $derived(request.plan.untrustedSources);
 
@@ -176,6 +177,9 @@
         {/if}
       </div>
     {/each}
+    {#if earlierId}
+      <p class="earlier-id" role="note">{texts.approval.earlierId}</p>
+    {/if}
     {#if sources.length > 0}
       <p class="untrusted" role="note">
         <span aria-hidden="true">⚠</span>
@@ -366,6 +370,11 @@
   .untrusted {
     font-size: var(--text-small);
     color: var(--color-warning);
+  }
+
+  .earlier-id {
+    font-size: var(--text-small);
+    color: var(--color-text-soft);
   }
 
   .error {

@@ -74,6 +74,7 @@ async fn card(
             settings_now: &HashMap::new(),
             plugins_off: &HashMap::new(),
             named: &HashMap::new(),
+            earlier_ids: &[],
             found: &found,
         };
         let cancel = CancellationToken::new();

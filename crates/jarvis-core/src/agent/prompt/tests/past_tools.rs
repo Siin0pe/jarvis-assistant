@@ -54,7 +54,8 @@ fn after_calls(calls: &[(&str, Value, ToolOutcome)]) -> Vec<ChatMessage> {
         ..context().turn
     };
     let mut messages = Vec::new();
-    past_turn::push(&mut messages, &turn).unwrap();
+    let mut replayed = ReplayedNames::default();
+    past_turn::push(&mut messages, &turn, &HashMap::new(), &mut replayed).unwrap();
     messages
 }
 
@@ -86,7 +87,8 @@ fn an_online_accounts_result_keeps_its_ids_and_a_plugins_none() {
             ..context().turn
         };
         let mut messages = Vec::new();
-        past_turn::push(&mut messages, &turn).unwrap();
+        let mut replayed = ReplayedNames::default();
+        past_turn::push(&mut messages, &turn, &HashMap::new(), &mut replayed).unwrap();
         messages
             .into_iter()
             .find_map(|message| match message {
@@ -99,6 +101,86 @@ fn an_online_accounts_result_keeps_its_ids_and_a_plugins_none() {
     assert!(online.contains("1a2b"), "{online}");
     assert!(!online.contains("Facture"), "{online}");
     assert_eq!(read_again("jarvis.mail"), RAN);
+}
+
+#[test]
+fn a_builtin_plugins_remembered_names_replay_compactly_and_keep_the_latest() {
+    let plugin = PluginId::new("jarvis.reminders");
+    let first_id = ToolCallId::new("t1.1");
+    let second_id = ToolCallId::new("t1.2");
+    let turn = Turn {
+        tool_calls: vec![
+            ToolCall {
+                id: first_id.clone(),
+                plugin_id: plugin.clone(),
+                tool: "reminders.list".to_owned(),
+                arguments: json!({}),
+                decision: None,
+                summary: None,
+                label: None,
+            },
+            ToolCall {
+                id: second_id.clone(),
+                plugin_id: plugin.clone(),
+                tool: "reminders.update".to_owned(),
+                arguments: json!({ "id": "r1", "text": "Nouveau" }),
+                decision: None,
+                summary: None,
+                label: None,
+            },
+        ],
+        tool_results: vec![
+            ToolResult {
+                call_id: first_id.clone(),
+                content: vec![text_part("- r1: « Ancien » (tomorrow 09:00)")],
+                outcome: ToolOutcome::Done,
+                undo: None,
+                receipt: None,
+                awaits: None,
+                answer: None,
+                names: None,
+            },
+            ToolResult {
+                call_id: second_id.clone(),
+                content: vec![text_part("Updated.")],
+                outcome: ToolOutcome::Done,
+                undo: None,
+                receipt: None,
+                awaits: None,
+                answer: None,
+                names: None,
+            },
+        ],
+        ..context().turn
+    };
+    let call_names = HashMap::from([
+        (
+            first_id,
+            Arc::new(BTreeMap::from([("r1".to_owned(), "Ancien".to_owned())])),
+        ),
+        (
+            second_id,
+            Arc::new(BTreeMap::from([("r1".to_owned(), "Nouveau".to_owned())])),
+        ),
+    ]);
+    let mut messages = Vec::new();
+    let mut replayed = ReplayedNames::default();
+    past_turn::push(&mut messages, &turn, &call_names, &mut replayed).unwrap();
+
+    let tool_texts: Vec<&str> = messages
+        .iter()
+        .filter_map(|message| match message {
+            ChatMessage::Tool { text, .. } => Some(text.as_str()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(tool_texts.len(), 2);
+    // Only `{id: name}` is replayed, never the dated result text.
+    assert!(tool_texts[0].contains(r#"{"r1":"Ancien"}"#), "{tool_texts:?}");
+    assert!(!tool_texts[0].contains("tomorrow 09:00"), "{tool_texts:?}");
+    assert!(tool_texts[1].contains(r#"{"r1":"Nouveau"}"#), "{tool_texts:?}");
+    // Latest replayed name wins without erasing to `None`.
+    assert_eq!(replayed.get(&plugin, "r1"), Some("Nouveau"));
 }
 
 #[test]

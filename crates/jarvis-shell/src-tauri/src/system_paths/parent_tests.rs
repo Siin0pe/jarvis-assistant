@@ -125,6 +125,7 @@ impl Machine {
                     settings_now: &HashMap::new(),
                     plugins_off: &HashMap::new(),
                     named: &HashMap::new(),
+                    earlier_ids: &[],
                     found: &[],
                 },
                 &CancellationToken::new(),

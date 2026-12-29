@@ -35,8 +35,9 @@ fn after_disks(request: &str, outcome: ToolOutcome) -> Vec<ChatMessage> {
         attachments: None,
         text: request.to_owned(),
     };
-    let mut messages = conversation(&context, &[], &[], &[], &[], &[])
+    let mut messages = conversation(&context, &[], &[], &[], &[], &[], &HashMap::new())
         .unwrap()
+        .0
         .messages;
     // The system prompt and the request's context are not the subject here.
     messages.retain(|message| !matches!(message, ChatMessage::System(_) | ChatMessage::Context(_)));

@@ -99,6 +99,7 @@ privacy-logs = Journaux
 privacy-open = Ouvrir
 privacy-openFailed = Jarvis n'a pas pu ouvrir le dossier.
 conversation-approval-untrusted = Cette étape suit { $sources } : vérifie que c'est bien ta demande.
+conversation-approval-earlierId = Cet élément vient d'une demande précédente : vérifie que c'est bien le bon.
 conversation-answer-receiptsAlone = { $count ->
     [one] { $count } action
    *[other] { $count } actions

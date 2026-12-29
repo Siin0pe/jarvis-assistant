@@ -1,6 +1,6 @@
 # ADR-0180: The ids an online account gave earlier serve to read again, never to change
 
-- Status: Proposed
+- Status: Proposed; points 2 and 3 amended for built-in plugins by [ADR-0184](ADR-0184-earlier-plugin-ids-confirmed-on-card.md)
 - Date: 2026-12-29
 - Ticket: JAR-768
 - Amends: [ADR-0112](ADR-0112-ids-come-from-a-tool.md), point 3

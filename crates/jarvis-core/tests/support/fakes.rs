@@ -315,6 +315,8 @@ pub(crate) struct FakeGate {
     pub(crate) plans: Mutex<Vec<Vec<ToolCall>>>,
     /// The names each plan's calls carry, as the gate received them.
     pub(crate) named: Mutex<Vec<HashMap<ToolCallId, String>>>,
+    /// The earlier-id call ids each plan carried, as the gate received them.
+    pub(crate) earlier_ids: Mutex<Vec<Vec<ToolCallId>>>,
     /// The plugins each plan turns on that the user left off, by name.
     pub(crate) plugins_off: Mutex<Vec<String>>,
     /// The slow tools, each saying « {lang:?}: {tool} » as it starts.
@@ -366,6 +368,7 @@ impl PlanGate for FakeGate {
         self.plans.lock().push(calls.clone());
         self.sources.lock().push(facts.untrusted_sources.to_vec());
         self.named.lock().push(facts.named.clone());
+        self.earlier_ids.lock().push(facts.earlier_ids.to_vec());
         self.plugins_off
             .lock()
             .extend(facts.plugins_off.values().cloned());
@@ -451,6 +454,10 @@ impl PlanGate for FakeGate {
         } else {
             Vec::new()
         }
+    }
+
+    fn looks_up(&self, call: &ToolCall) -> bool {
+        self.reads.contains(&call.tool)
     }
 }
 

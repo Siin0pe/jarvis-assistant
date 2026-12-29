@@ -4,40 +4,52 @@
 //! With the answer alone (« Le rappel est bien programmé »), the model copied
 //! the sentence for the next request and called nothing (JAR-523).
 
+use std::collections::{BTreeMap, HashMap};
+use std::sync::Arc;
+
 use jarvis_protocol::{
-    CONNECTION_OWNER_PREFIX, ChatMessage, CoreToolName, RequestedToolCall, ToolCall, ToolContent,
-    ToolOutcome, Turn, UserInput,
+    CONNECTION_OWNER_PREFIX, ChatMessage, CoreToolName, RequestedToolCall, ToolCall, ToolCallId,
+    ToolContent, ToolOutcome, Turn, UserInput,
 };
 
-use super::super::earlier_ids;
+use super::super::earlier_ids::{self, ReplayedNames};
 use super::messages::assistant;
 use super::request::request_parts;
 
 /// What a past call answered, as the model reads it: never what the tool
 /// gave, which is out of date, may be long, and would let an id or an
 /// address of an earlier turn pass for one read now (`tool_ids.rs`, `given.rs`).
-/// An online account's result keeps its ids alone, to read again (ADR-0180).
+/// An online account's result keeps its ids alone, to read again (ADR-0180),
+/// and a built-in plugin's trusted result keeps its `{id: name}` pairs
+/// (ADR-0184).
 pub(super) const RAN: &str = "Done.";
 
-/// The longest arguments of a past call given again, and the longest ids it
-/// gave, in bytes of JSON
+/// The longest arguments of a past call given again, and the longest ids or
+/// `{id: name}` pairs it gave, in bytes of JSON
 /// (`docs/rules/numbers.md`): those of a document written are read again at
 /// every later request.
 pub(super) const MAX_ARGUMENTS: usize = 1_000;
 
 /// Pushes `turn` into the conversation. A notice was said by Jarvis itself:
 /// it is an answer alone. The files attached to a request stay with it: the
-/// next one may go on about them.
+/// next one may go on about them. Any `{id: name}` pairs replayed for a
+/// built-in plugin are recorded into `replayed` in chronological order so the
+/// card reads the latest replayed name per id.
 ///
 /// # Errors
 ///
 /// See [`request_parts`].
-pub(super) fn push(messages: &mut Vec<ChatMessage>, turn: &Turn) -> Result<(), String> {
+pub(super) fn push(
+    messages: &mut Vec<ChatMessage>,
+    turn: &Turn,
+    call_names: &HashMap<ToolCallId, Arc<BTreeMap<String, String>>>,
+    replayed: &mut ReplayedNames,
+) -> Result<(), String> {
     match &turn.input {
         UserInput::Notice { text, .. } => messages.push(assistant(text)),
         input @ (UserInput::Text { .. } | UserInput::Voice { .. } | UserInput::Action { .. }) => {
             messages.push(ChatMessage::User(request_parts(input, turn.lang)?));
-            push_calls(messages, turn);
+            push_calls(messages, turn, call_names, replayed);
             if !turn.output.is_empty() {
                 messages.push(assistant(&turn.output));
             }
@@ -51,12 +63,21 @@ pub(super) fn push(messages: &mut Vec<ChatMessage>, turn: &Turn) -> Result<(), S
 /// Without it, the model read that a deferred tool is called at once, and,
 /// that tool not being in the request, took one whose name begins alike
 /// (`listen.pause` for `list_…`).
-fn push_calls(messages: &mut Vec<ChatMessage>, turn: &Turn) {
+fn push_calls(
+    messages: &mut Vec<ChatMessage>,
+    turn: &Turn,
+    call_names: &HashMap<ToolCallId, Arc<BTreeMap<String, String>>>,
+    replayed: &mut ReplayedNames,
+) {
     let ran: Vec<_> = turn
         .tool_calls
         .iter()
         .filter(|call| ran(call, turn))
-        .filter_map(|call| Some((given_again(call)?, answered(call, turn))))
+        .filter_map(|call| {
+            let requested = given_again(call)?;
+            let text = answered(call, turn, call_names, replayed);
+            Some((requested, text))
+        })
         .collect();
     for step in
         ran.chunk_by(|(call, _), (next, _)| loads_tools(&call.name) == loads_tools(&next.name))
@@ -73,18 +94,36 @@ fn push_calls(messages: &mut Vec<ChatMessage>, turn: &Turn) {
 }
 
 /// What `call` answered, as the model reads it again: the ids an online
-/// account gave, else [`RAN`].
-fn answered(call: &ToolCall, turn: &Turn) -> String {
+/// account gave (ADR-0180), the `{id: name}` pairs a built-in plugin's trusted
+/// call gave (ADR-0184), else [`RAN`].
+fn answered(
+    call: &ToolCall,
+    turn: &Turn,
+    call_names: &HashMap<ToolCallId, Arc<BTreeMap<String, String>>>,
+    replayed: &mut ReplayedNames,
+) -> String {
     let online = call.plugin_id.as_str().starts_with(CONNECTION_OWNER_PREFIX);
-    turn.tool_results
-        .iter()
-        .filter(|result| online && result.call_id == call.id)
-        .flat_map(|result| &result.content)
-        .find_map(|content| match content {
-            ToolContent::Text { text } => earlier_ids::given(text, MAX_ARGUMENTS),
-            _ => None,
-        })
-        .unwrap_or_else(|| RAN.to_owned())
+    if online {
+        return turn
+            .tool_results
+            .iter()
+            .filter(|result| result.call_id == call.id)
+            .flat_map(|result| &result.content)
+            .find_map(|content| match content {
+                ToolContent::Text { text } => earlier_ids::given(text, MAX_ARGUMENTS),
+                _ => None,
+            })
+            .unwrap_or_else(|| RAN.to_owned());
+    }
+    if let Some(names) = call_names.get(&call.id)
+        && let Some((text, kept)) = earlier_ids::given_named(names, MAX_ARGUMENTS)
+    {
+        for (id, name) in kept {
+            replayed.record(&call.plugin_id, id, name);
+        }
+        return text;
+    }
+    RAN.to_owned()
 }
 
 /// Whether the tool `name` puts others in the request.

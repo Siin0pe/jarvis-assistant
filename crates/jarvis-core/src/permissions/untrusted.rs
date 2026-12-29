@@ -10,7 +10,9 @@
 //! and steps, with no « toujours », whatever the tool's permission (exception
 //! to ADR-0084; « Jamais » was already refused in `assess`).
 
-use jarvis_protocol::{AlwaysOffer, Decision, Lang, PermissionReason, PlannedCall, ToolCall};
+use jarvis_protocol::{
+    AlwaysOffer, Decision, Lang, PermissionReason, PlannedCall, ToolCall, ToolCallId,
+};
 
 use crate::account_tool;
 use crate::agent::{Reviewed, Verdict};
@@ -101,6 +103,32 @@ pub(super) fn ask_for_procedures(calls: &mut [PlannedCall], said: &mut [String],
         planned.call.decision = Some(Decision::Ask);
         planned.call.summary = Some(text.clone());
         planned.summary = text;
+    }
+}
+
+/// Makes each change of `calls` acting on an identifier read only in an
+/// earlier request (`earlier_ids`) wait for a card, with no « toujours »,
+/// whatever the tool's permission (ADR-0184; « Jamais » was already refused in
+/// `assess`).
+pub(super) fn ask_for_earlier_ids(calls: &mut [PlannedCall], earlier_ids: &[ToolCallId]) {
+    if earlier_ids.is_empty() {
+        return;
+    }
+    for planned in calls {
+        if planned.read_only || !earlier_ids.contains(&planned.call.id) {
+            continue;
+        }
+        planned.needs_validation = true;
+        planned.always = AlwaysOffer::Never;
+        planned.call.decision = Some(Decision::Ask);
+        // Keep a one-shot or off-computer reason (`ProtectedFolder`,
+        // `SendMail`, `WriteFormula`…) so its stricter semantics stay intact.
+        let keep = planned
+            .reason
+            .is_some_and(|reason| reason.this_time_only() || !reason.stays_on_the_computer());
+        if !keep {
+            planned.reason = Some(PermissionReason::EarlierId);
+        }
     }
 }
 
@@ -224,5 +252,38 @@ mod tests {
             assert!(!call.needs_validation, "{call:?}");
             assert_eq!(call.call.decision, Some(Decision::Allow));
         }
+    }
+
+    #[test]
+    fn a_change_with_an_earlier_id_always_asks_a_card_without_always() {
+        let mut update = planned("reminders.update", "jarvis.reminders");
+        update.call.id = ToolCallId::new("c1");
+        let mut cancel = planned("reminders.cancel", "jarvis.reminders");
+        cancel.call.id = ToolCallId::new("c2");
+        cancel.reason = Some(PermissionReason::DeleteData);
+        let mut read = planned("notes.read", "jarvis.notes");
+        read.call.id = ToolCallId::new("c3");
+        read.read_only = true;
+        let mut fresh = planned("reminders.update", "jarvis.reminders");
+        fresh.call.id = ToolCallId::new("c4");
+
+        let mut calls = [update, cancel, read, fresh];
+        ask_for_earlier_ids(
+            &mut calls,
+            &[
+                ToolCallId::new("c1"),
+                ToolCallId::new("c2"),
+                ToolCallId::new("c3"),
+            ],
+        );
+        let [update, cancel, read, fresh] = calls;
+        for asked in [&update, &cancel] {
+            assert!(asked.needs_validation);
+            assert_eq!(asked.call.decision, Some(Decision::Ask));
+            assert_eq!(asked.reason, Some(PermissionReason::EarlierId));
+            assert_eq!(asked.always, AlwaysOffer::Never);
+        }
+        assert!(!read.needs_validation);
+        assert!(!fresh.needs_validation);
     }
 }

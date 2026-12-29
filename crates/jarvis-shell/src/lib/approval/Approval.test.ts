@@ -262,6 +262,29 @@ describe("the approval card", () => {
     expect(buttons(render(Approval, { store: deletion.store, send: sender().send }))).toEqual(always);
   });
 
+  it("explains a forced confirmation for an identifier from an earlier request", async () => {
+    const { store } = await replayed("permission_ask", 1_000);
+    const card = structuredClone(store.state.turn!.permission!);
+    card.plan.calls[0].reason = "earlier_id";
+    card.plan.calls[0].always = "never";
+    card.always = "never";
+    store.receive({
+      seq: 9_200,
+      tsMs: 9_200,
+      turnId: "turn-earlier",
+      event: { type: "turn.started", lang: "fr", input: { source: "text", text: "Décale le rappel" } },
+    });
+    store.receive({
+      seq: 9_201,
+      tsMs: 9_201,
+      turnId: "turn-earlier",
+      event: { type: "permission.request", request: card },
+    });
+    const root = render(Approval, { store, send: sender().send });
+    expect(find(root, ".earlier-id").textContent).toBe(texts.approval.earlierId);
+    expect(buttons(root)).toEqual(["Lancer", "Non"]);
+  });
+
   it("warns of the text from outside the step may come from, and offers a spoken « non » only", async () => {
     const { store } = await replayed("permission_untrusted", 3_000);
     const root = render(Approval, { store, send: sender().send });
