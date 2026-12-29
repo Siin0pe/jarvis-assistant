@@ -1056,7 +1056,10 @@ describe("the suggestions at rest", () => {
     });
 
     reachable = false;
-    store.reload({ ...startSnapshot(), missed: 3, seq: 20, tsMs: 2_000 });
+    const snapshot = startSnapshot();
+    const settings = { ...snapshot.status.settings, language: "fr" as const, reducedMotion: true };
+    const status = { ...snapshot.status, listen: "idle" as const, speaking: false, model: { state: "ready" as const }, settings };
+    store.reload({ ...snapshot, missed: 3, seq: 20, tsMs: 2_000, status });
     flushSync();
     await new Promise((resolve) => setTimeout(resolve, 0));
     flushSync();
