@@ -68,7 +68,7 @@ pub enum CallObject {
 
 /// What kind of object a lookup tool names, so that the gate can say which
 /// one it could not name.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ObjectKind {
     /// A file of a drive.
     File,
