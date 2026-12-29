@@ -68,7 +68,7 @@ describe("the card's rules", () => {
     const call = card.plan.calls[0].call;
     call.pluginId = "jarvis.core";
     call.tool = "connections.link";
-    for (const account of ["gmail", "google_calendar", "google_drive", "google_sheets", "google_docs", "google_slides"]) {
+    for (const account of ["gmail", "google_calendar", "google_drive", "google_sheets", "google_docs", "google_slides", "outlook"]) {
       call.arguments = { account };
       expect(linkedAccount(card)).toBe(account);
     }

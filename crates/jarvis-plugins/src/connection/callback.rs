@@ -2,7 +2,7 @@
 //! port opened for one sign-in, whose redirect carries the authorization
 //! code, or the refusal.
 
-use std::net::Ipv4Addr;
+use std::net::{Ipv4Addr, Ipv6Addr, SocketAddr};
 use std::sync::LazyLock;
 use std::time::Duration;
 
@@ -63,7 +63,10 @@ impl CallbackError {
 #[derive(Debug)]
 pub(super) struct Callback {
     listener: TcpListener,
+    /// The same port on `::1`, when the redirect names `localhost`.
+    ipv6: Option<TcpListener>,
     port: u16,
+    host: &'static str,
 }
 
 impl Callback {
@@ -71,12 +74,32 @@ impl Callback {
     pub(super) async fn bind() -> std::io::Result<Self> {
         let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await?;
         let port = listener.local_addr()?.port();
-        Ok(Self { listener, port })
+        Ok(Self {
+            listener,
+            ipv6: None,
+            port,
+            host: "127.0.0.1",
+        })
+    }
+
+    /// Opens a port on both loopbacks for a redirect to `localhost`, which a
+    /// browser may resolve to either: Entra accepts any port of that name
+    /// alone. A machine without IPv6 listens on 127.0.0.1; a port another
+    /// program holds on `::1` fails, or the code could go to it.
+    pub(super) async fn bind_localhost() -> std::io::Result<Self> {
+        let mut callback = Self::bind().await?;
+        callback.host = "localhost";
+        match TcpListener::bind((Ipv6Addr::LOCALHOST, callback.port)).await {
+            Ok(listener) => callback.ipv6 = Some(listener),
+            Err(err) if err.kind() == std::io::ErrorKind::AddrInUse => return Err(err),
+            Err(err) => tracing::debug!(error = %err, "no IPv6 loopback for the sign-in"),
+        }
+        Ok(callback)
     }
 
     /// The redirect address the authorization server sends the answer to.
     pub(super) fn redirect_uri(&self) -> String {
-        format!("http://127.0.0.1:{}{CALLBACK_PATH}", self.port)
+        format!("http://{}:{}{CALLBACK_PATH}", self.host, self.port)
     }
 
     /// Waits for the redirect, answers the browser with a short page in
@@ -87,7 +110,7 @@ impl Callback {
         let mut reads = JoinSet::new();
         loop {
             tokio::select! {
-                accepted = self.listener.accept(), if reads.len() < CONNECTIONS_MAX => {
+                accepted = accept(&self.listener, self.ipv6.as_ref()), if reads.len() < CONNECTIONS_MAX => {
                     let (stream, _peer) = accepted.map_err(CallbackError::Io)?;
                     reads.spawn(read_one(stream, lang));
                 }
@@ -98,6 +121,20 @@ impl Callback {
                 }
             }
         }
+    }
+}
+
+/// The next connection on either loopback. Cancel safe, as `accept` is.
+async fn accept(
+    first: &TcpListener,
+    second: Option<&TcpListener>,
+) -> std::io::Result<(TcpStream, SocketAddr)> {
+    match second {
+        Some(second) => tokio::select! {
+            accepted = first.accept() => accepted,
+            accepted = second.accept() => accepted,
+        },
+        None => first.accept().await,
     }
 }
 
@@ -315,6 +352,27 @@ mod tests {
         let answer = waiting.await.unwrap().unwrap();
         assert_eq!(answer.code, "c0de");
         assert_eq!(answer.state, "s1");
+    }
+
+    #[tokio::test]
+    async fn a_localhost_redirect_is_heard_on_either_loopback() {
+        let loopbacks: [std::net::IpAddr; 2] =
+            [Ipv4Addr::LOCALHOST.into(), Ipv6Addr::LOCALHOST.into()];
+        for loopback in loopbacks {
+            let callback = Callback::bind_localhost().await.unwrap();
+            assert!(callback.redirect_uri().starts_with("http://localhost:"));
+            if loopback.is_ipv6() && callback.ipv6.is_none() {
+                continue;
+            }
+            let address = SocketAddr::new(loopback, callback.port);
+            let waiting = tokio::spawn(callback.answer(Lang::Fr));
+            let mut stream = TcpStream::connect(address).await.unwrap();
+            stream
+                .write_all(b"GET /callback?code=c0de&state=s1 HTTP/1.1\r\n\r\n")
+                .await
+                .unwrap();
+            assert_eq!(waiting.await.unwrap().unwrap().code, "c0de");
+        }
     }
 
     #[test]

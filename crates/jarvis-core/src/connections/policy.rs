@@ -112,7 +112,7 @@ const KNOWN_IDS: [&str; 2] = ["calendarId", "colorId"];
 fn given_ids(server: Option<CatalogueId>, spec: &ToolSpec) -> Vec<String> {
     if !matches!(
         server,
-        Some(CatalogueId::Gmail | CatalogueId::GoogleCalendar)
+        Some(CatalogueId::Gmail | CatalogueId::GoogleCalendar | CatalogueId::Outlook)
     ) {
         return Vec::new();
     }
@@ -257,6 +257,20 @@ mod tests {
     }
 
     #[test]
+    fn outlooks_tools_ask_by_default_and_its_draft_is_a_draft() {
+        use jarvis_protocol::connection::outlook;
+
+        for tool in outlook::OFFERED {
+            assert!(
+                !reason(Some(CatalogueId::Outlook), tool).this_time_only(),
+                "{tool}"
+            );
+        }
+        assert_eq!(mail_use(outlook::CREATE_DRAFT), Some(MailUse::Drafts));
+        assert_eq!(mail_use(outlook::SEARCH_MESSAGES), None);
+    }
+
+    #[test]
     fn an_id_of_a_mail_or_an_event_must_come_from_a_tool() {
         let ids = |server, names: &[&str]| {
             let properties: serde_json::Map<_, _> = names
@@ -280,6 +294,10 @@ mod tests {
                 &["calendarId", "colorId", "eventId"]
             ),
             ["/eventId"]
+        );
+        assert_eq!(
+            ids(Some(CatalogueId::Outlook), &["messageId"]),
+            ["/messageId"]
         );
         // The user may paste a file's link, and another server's names say
         // nothing sure.

@@ -20,6 +20,7 @@ pub(super) fn every_account() -> [LinkableAccount; 6] {
         account(jarvis_protocol::CatalogueId::GoogleSheets, "Google Sheets"),
         account(jarvis_protocol::CatalogueId::GoogleDocs, "Google Docs"),
         account(jarvis_protocol::CatalogueId::GoogleSlides, "Google Slides"),
+        account(jarvis_protocol::CatalogueId::Outlook, "Outlook"),
     ]
 }
 
@@ -82,7 +83,7 @@ fn the_prompt_offers_the_accounts_the_user_can_link() {
     let prompt = system_prompt(&context(), &[], &[], &[], &every_account());
     assert!(
         prompt.contains(&format!(
-            "{LINKABLE}Google Agenda, Gmail, Google Drive, Google Sheets, Google Docs, Google Slides{LINKABLE_RULE}"
+            "{LINKABLE}Google Agenda, Gmail, Google Drive, Google Sheets, Google Docs, Google Slides, Outlook{LINKABLE_RULE}"
         )),
         "{prompt}"
     );

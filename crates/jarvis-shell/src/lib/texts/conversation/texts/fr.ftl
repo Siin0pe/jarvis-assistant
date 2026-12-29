@@ -10,6 +10,7 @@ conversation-approval-link-google_drive = Lier mon Drive
 conversation-approval-link-google_sheets = Lier mes tableaux
 conversation-approval-link-google_docs = Lier mes documents
 conversation-approval-link-google_slides = Lier mes présentations
+conversation-approval-link-outlook = Lier ma boîte
 conversation-approval-notNow = Pas maintenant
 conversation-approval-alwaysTool = Toujours pour cet outil
 conversation-approval-folder = Dans

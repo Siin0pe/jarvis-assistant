@@ -1,14 +1,16 @@
-//! The catalogue (ADR-0104, ADR-0187): the MCP servers online Jarvis knows,
+//! The catalogue (ADR-0104, ADR-0187): the services online Jarvis knows,
 //! offered in this order: Google Agenda, Gmail, Google Drive, Google Sheets,
-//! Google Docs, then Google Slides, together with the official registry
-//! services (`official.rs`).
+//! Google Docs, Google Slides, then Outlook, which is no MCP server but
+//! Microsoft Graph (ADR-0188), together with the official registry services
+//! (`official.rs`).
 //!
-//! Each address is Google's whole endpoint (`/mcp/v1`), whose sending tools
+//! Each of Google's addresses is its whole endpoint (`/mcp/v1`), whose sending tools
 //! ask an approval: Jarvis's own card gives it (ADR-0122). A connection
 //! recorded with the older address, which cannot send, moves to it
 //! ([`KnownServices::moved`]). What an entry reads and changes is the tools
 //! the model gets.
 
+use jarvis_protocol::connection::outlook;
 use jarvis_protocol::{
     CatalogueEntry, CatalogueId, CatalogueSignIn, ConnectionChange, ConnectionInputError,
     ConnectionReading, ConnectionText, ConnectionUrl, KnownServer, KnownServices,
@@ -33,7 +35,7 @@ struct Known {
 }
 
 /// The servers, in the order they are offered.
-const KNOWN: [Known; 6] = [
+const KNOWN: [Known; 7] = [
     // https://developers.google.com/workspace/guides/mcp-server-tools:
     // get_event, list_calendars, list_events, search_events, suggest_time;
     // create_event, update_event, respond_to_event.
@@ -152,6 +154,18 @@ const KNOWN: [Known; 6] = [
         ],
         sign_in: CatalogueSignIn::ClientOfJarvis,
     },
+    // Microsoft Graph (ADR-0188): the tools are Jarvis's own.
+    Known {
+        id: CatalogueId::Outlook,
+        name: "Outlook",
+        publisher: "Microsoft",
+        url: outlook::MAILBOX_URL,
+        before: None,
+        also: &["hotmail", "outlook.com"],
+        reads: &[ConnectionReading::Mail, ConnectionReading::Drafts],
+        changes: &[ConnectionChange::WriteDrafts],
+        sign_in: CatalogueSignIn::ClientOfJarvis,
+    },
 ];
 
 /// The catalogue servers and official registry services Jarvis knows
@@ -211,6 +225,7 @@ mod tests {
                 CatalogueId::GoogleSheets,
                 CatalogueId::GoogleDocs,
                 CatalogueId::GoogleSlides,
+                CatalogueId::Outlook,
             ]
         );
     }
@@ -218,9 +233,13 @@ mod tests {
     #[test]
     fn a_google_server_is_reached_without_elicitation_with_jarviss_client() {
         for entry in known_services().entries() {
+            assert_eq!(entry.sign_in, CatalogueSignIn::ClientOfJarvis);
+            if entry.id == CatalogueId::Outlook {
+                assert_eq!(entry.publisher.as_str(), "Microsoft");
+                continue;
+            }
             assert_eq!(entry.publisher.as_str(), "Google");
             assert!(entry.url.as_str().ends_with("/mcp/v1"), "{}", entry.url);
-            assert_eq!(entry.sign_in, CatalogueSignIn::ClientOfJarvis);
         }
     }
 
@@ -243,11 +262,16 @@ mod tests {
     }
 
     #[test]
-    fn every_catalogue_server_has_its_origin_in_google_servers() {
+    fn every_google_server_of_the_catalogue_has_its_origin_in_google_servers() {
         let registered = google_servers();
         let known = known_services();
-        assert_eq!(known.servers.len(), registered.len());
-        for entry in known.entries() {
+        // Outlook is Microsoft Graph, no server of Google's (ADR-0188).
+        let google: Vec<&CatalogueEntry> = known
+            .entries()
+            .filter(|entry| entry.id != CatalogueId::Outlook)
+            .collect();
+        assert_eq!(google.len(), registered.len());
+        for entry in google {
             assert!(
                 registered.iter().any(|server| server.serves(&entry.url)),
                 "{} has no matching origin in google::SERVERS",

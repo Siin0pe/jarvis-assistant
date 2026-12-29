@@ -1,5 +1,5 @@
-//! The one rule the core holds for a mail plugin (ADR-0162): while one serves
-//! the turn, a Gmail account never linked is not proposed. A plugin is one for
+//! The one rule the core holds for a mail plugin (ADR-0162, ADR-0188): while
+//! one serves the turn, a mailbox never linked is not proposed. A plugin is one for
 //! this when a tool of its declares `mail`; no id or tool name says it.
 //!
 //! A leaf beside `connections_tool`: the agent loop names it.
@@ -8,16 +8,16 @@ use jarvis_protocol::{CONNECTION_OWNER_PREFIX, CatalogueId, MailUse, PluginId};
 
 use crate::connections_tool::LinkableAccount;
 
-/// What the model reads when it asks to link the Gmail a mail plugin stands in
+/// What the model reads when it asks to link a mailbox a mail plugin stands in
 /// for.
-pub(crate) const GMAIL_GIVES_WAY: &str = "Not run: Gmail is not offered while another mail \
-     function is on; use its tools for the user's mails. To link Gmail instead, the user turns \
-     that function off in Fonctions.";
+pub(crate) const MAILBOX_GIVES_WAY: &str = "Not run: this mailbox is not offered while another \
+     mail function is on; use its tools for the user's mails. To link this one instead, the user \
+     turns that function off in Fonctions.";
 
-/// Whether a mail plugin, serving, stands in for `account`: a Gmail never
+/// Whether a mail plugin, serving, stands in for `account`: a mailbox never
 /// linked.
 pub(crate) fn stands_in(account: &LinkableAccount) -> bool {
-    account.id == CatalogueId::Gmail && !account.recorded
+    matches!(account.id, CatalogueId::Gmail | CatalogueId::Outlook) && !account.recorded
 }
 
 /// Whether one of the turn's `tools` is a plugin's that declares `mail`. A
@@ -32,7 +32,7 @@ pub(crate) fn serves<'a>(
 }
 
 /// The accounts of `linkable` the model may propose: with a mail plugin
-/// serving, a Gmail account never linked is left out, so « lis mes mails »
+/// serving, a mailbox never linked is left out, so « lis mes mails »
 /// reads the mailbox the user set up. One already recorded can still be
 /// reconnected.
 pub(crate) fn proposable(
@@ -71,10 +71,11 @@ mod tests {
     }
 
     #[test]
-    fn only_a_gmail_never_linked_gives_way_to_the_mail_plugin() {
+    fn only_a_mailbox_never_linked_gives_way_to_the_mail_plugin() {
         let accounts = || {
             vec![
                 account(CatalogueId::Gmail, false),
+                account(CatalogueId::Outlook, false),
                 account(CatalogueId::GoogleDrive, false),
             ]
         };
@@ -85,7 +86,11 @@ mod tests {
         );
         assert_eq!(
             ids(proposable(accounts(), false)),
-            [CatalogueId::Gmail, CatalogueId::GoogleDrive]
+            [
+                CatalogueId::Gmail,
+                CatalogueId::Outlook,
+                CatalogueId::GoogleDrive
+            ]
         );
         assert_eq!(
             ids(proposable(vec![account(CatalogueId::Gmail, true)], true)),

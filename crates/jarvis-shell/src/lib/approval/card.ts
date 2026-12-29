@@ -53,6 +53,7 @@ export function linkedAccount(request: PermissionRequest): CatalogueId | null {
     case "google_sheets":
     case "google_docs":
     case "google_slides":
+    case "outlook":
       return given.account;
     default:
       return null;

@@ -21,6 +21,7 @@ mod catalogue;
 pub mod docs;
 pub mod gmail;
 mod known;
+pub mod outlook;
 mod ports;
 mod record;
 mod search;

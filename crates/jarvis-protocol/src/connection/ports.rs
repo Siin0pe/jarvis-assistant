@@ -49,6 +49,14 @@ pub trait ConnectionStore: Send + Sync {
 pub enum ConnectionSecret {
     /// The OAuth tokens, as the connector keeps them.
     OAuth,
+    /// One piece of a sign-in too long for the store to hold in one value
+    /// (ADR-0188), the pieces told apart by the writing they belong to.
+    OAuthPart {
+        /// Which of the two writings, 0 or 1.
+        generation: u8,
+        /// Its place in the value, from 0.
+        index: u16,
+    },
     /// The value of one environment variable of a local connection.
     Environment(ConnectionEnvName),
 }

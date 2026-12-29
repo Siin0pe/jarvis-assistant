@@ -26,10 +26,15 @@ rmcp = { workspace = true, features = [
     "reqwest-native-tls",
 ] }
 jiff.workspace = true
+# Outlook (ADR-0188): a public client with PKCE, without rmcp's `resource`.
+oauth2.workspace = true
 open.workspace = true
+# The lock of each Outlook connection's kept access token.
+parking_lot.workspace = true
 reqwest.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+thiserror.workspace = true
 tokio = { workspace = true, features = ["io-util", "macros", "net", "rt", "sync", "time"] }
 tokio-util.workspace = true
 tracing.workspace = true

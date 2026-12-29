@@ -545,6 +545,7 @@ async fn a_known_server_this_build_cannot_sign_in_to_is_not_offered() {
             CatalogueId::GoogleSheets,
             CatalogueId::GoogleDocs,
             CatalogueId::GoogleSlides,
+            CatalogueId::Outlook,
         ]
     );
 }

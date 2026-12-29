@@ -1,11 +1,11 @@
-//! Mock [`KnownServices`] for tests outside `jarvis-plugins`: the six
+//! Mock [`KnownServices`] for tests outside `jarvis-plugins`: the seven
 //! catalogue entries and the official registry services the core's tests
 //! exercise. A test in `jarvis-plugins` checks that they stay in step with the
 //! adapter's.
 
 use crate::connection::{
     CatalogueEntry, CatalogueId, CatalogueSignIn, ConnectionChange, ConnectionReading,
-    ConnectionText, ConnectionUrl, KnownServer, KnownServices, OfficialService,
+    ConnectionText, ConnectionUrl, KnownServer, KnownServices, OfficialService, outlook,
 };
 
 struct ServerSpec {
@@ -18,7 +18,7 @@ struct ServerSpec {
     changes: &'static [ConnectionChange],
 }
 
-const SERVERS: [ServerSpec; 6] = [
+const SERVERS: [ServerSpec; 7] = [
     ServerSpec {
         id: CatalogueId::GoogleCalendar,
         name: "Google Agenda",
@@ -109,6 +109,15 @@ const SERVERS: [ServerSpec; 6] = [
             ConnectionChange::AddSlides,
         ],
     },
+    ServerSpec {
+        id: CatalogueId::Outlook,
+        name: "Outlook",
+        url: outlook::MAILBOX_URL,
+        before: None,
+        also: &["hotmail", "outlook.com"],
+        reads: &[ConnectionReading::Mail, ConnectionReading::Drafts],
+        changes: &[ConnectionChange::WriteDrafts],
+    },
 ];
 
 const OFFICIAL: [OfficialService; 4] = [
@@ -135,11 +144,16 @@ const OFFICIAL: [OfficialService; 4] = [
 ];
 
 fn server(spec: &ServerSpec) -> Option<KnownServer> {
+    let publisher = if spec.id == CatalogueId::Outlook {
+        "Microsoft"
+    } else {
+        "Google"
+    };
     Some(KnownServer {
         entry: CatalogueEntry {
             id: spec.id,
             name: ConnectionText::new(spec.name).ok()?,
-            publisher: ConnectionText::new("Google").ok()?,
+            publisher: ConnectionText::new(publisher).ok()?,
             url: ConnectionUrl::parse(spec.url).ok()?,
             reads: spec.reads.to_vec(),
             changes: spec.changes.to_vec(),
