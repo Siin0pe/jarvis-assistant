@@ -233,3 +233,30 @@ jobs:
         with:
           name: wake
           path: ${{ runner.temp }}/results/
+
+  judge:
+    needs: stage
+    if: needs.stage.outputs.stage == 'judge'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+      - name: Judge the answers with the passive rule, then without
+        env:
+          MEASURE_ANSWERS: ${{ github.workspace }}/scripts/measures/answers.labelled.jsonl
+        run: |
+          git apply scripts/measures/42-hold.patch
+          for variant in with without; do
+            if [ "$variant" = without ]; then git apply scripts/measures/42-without-passive.patch; fi
+            echo "== $variant"
+            cargo run --locked -p jarvis-core --example holdout -- "$MEASURE_ANSWERS"
+            cargo test --locked -p jarvis-core --lib measure_the_hold -- --nocapture | grep '^HOLD' > "$RUNNER_TEMP/$variant.txt"
+            wc -l < "$RUNNER_TEMP/$variant.txt"
+          done
+          echo "== hold, with then without"
+          diff "$RUNNER_TEMP/with.txt" "$RUNNER_TEMP/without.txt" || true
+          echo "== end"
