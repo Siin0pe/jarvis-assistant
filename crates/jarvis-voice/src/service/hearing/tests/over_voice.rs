@@ -274,6 +274,29 @@ fn attends_tais_toi_and_chut_said_alone_after_echo_cut_jarvis() {
 }
 
 #[test]
+fn unsaid_stop_arriving_with_trailing_echo_in_one_chunk_cuts_jarvis() {
+    // Chunk 1 sets echo_words on the first 4 words; chunk 2 delivers trailing
+    // echo words and the stop together, as a 1.12 s streaming chunk does.
+    for (tail, word) in [
+        ("la attends", "attends"),
+        ("sur toute la chut", "chut"),
+        ("sur toute la tais-toi", "tais-toi"),
+    ] {
+        let mut rig = over_jarvis(&format!("demain il fera beau {tail}"));
+        assert_eq!(rig.read(2_000, false, true), []);
+        let mut events = rig.block(&[(800, true)], true);
+        assert_eq!(events, [], "{tail}: first chunk is echo only");
+        events.extend(rig.block(&[(1_024, true)], true));
+        events.extend(rig.read(3_000, false, true));
+        assert_eq!(
+            texts(&events),
+            ["BargeIn".to_owned(), format!("final: {word}")],
+            "{tail}"
+        );
+    }
+}
+
+#[test]
 fn attends_tais_toi_and_chut_recovered_as_short_takes_cut_jarvis_only_when_unsaid() {
     for (heard, expected, own_sentence) in [
         ("Attends, attends.", "attends", "Attends un peu."),

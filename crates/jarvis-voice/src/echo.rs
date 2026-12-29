@@ -219,7 +219,7 @@ impl EchoFilter {
     }
 
     /// Whether Jarvis says or has just said `word`.
-    fn said_word(&self, word: &str) -> bool {
+    pub(crate) fn said_word(&self, word: &str) -> bool {
         self.current
             .iter()
             .chain(&self.earlier)

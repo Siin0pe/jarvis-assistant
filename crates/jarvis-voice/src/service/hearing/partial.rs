@@ -38,21 +38,23 @@ impl Hearing {
     /// filter judges them the user's; `None` otherwise.
     fn user_partial(&self, text: &str, now: Instant) -> Option<String> {
         let lang = self.said_lang;
-        let heard = if self.echo_words == 0 {
-            self.filter.judge(text, lang, now)
-        } else if self.barged
-            || after_echo(&self.filter, self.echo_words, text, lang, now) == AfterEcho::User
+        let skip = if self.echo_words == 0 {
+            if self.filter.judge(text, lang, now) != Heard::User {
+                return None;
+            }
+            0
+        } else if self.barged {
+            self.echo_words
+        } else if let AfterEcho::User(skip) =
+            after_echo(&self.filter, self.echo_words, text, lang, now)
         {
-            Heard::User
+            skip
         } else {
-            Heard::Echo
-        };
-        if heard != Heard::User {
             return None;
-        }
+        };
         let kept = self
             .filter
-            .without_echo(after_words(text, self.echo_words, lang), lang, now);
+            .without_echo(after_words(text, skip, lang), lang, now);
         (!kept.trim().is_empty()).then_some(kept)
     }
 

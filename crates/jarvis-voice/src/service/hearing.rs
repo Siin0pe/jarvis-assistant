@@ -441,7 +441,10 @@ impl Hearing {
         match after_echo(&self.filter, self.echo_words, &text, lang, now) {
             AfterEcho::Echo(count) => self.echo_words = count,
             AfterEcho::Unsure => {}
-            AfterEcho::User => self.barge_in(out),
+            AfterEcho::User(skip) => {
+                self.echo_words = skip;
+                self.barge_in(out);
+            }
         }
     }
 
@@ -465,9 +468,12 @@ impl Hearing {
         // words after the echo cut Jarvis, or would have.
         let heard = if self.echo_words == 0 {
             self.filter.judge(text, *lang, read.now)
-        } else if self.barged
-            || after_echo(&self.filter, self.echo_words, text, *lang, read.now) == AfterEcho::User
+        } else if self.barged {
+            Heard::User
+        } else if let AfterEcho::User(skip) =
+            after_echo(&self.filter, self.echo_words, text, *lang, read.now)
         {
+            self.echo_words = skip;
             Heard::User
         } else {
             Heard::Echo
