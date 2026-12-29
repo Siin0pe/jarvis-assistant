@@ -8,6 +8,8 @@ The notes of each release, newest first: the updater shows them in the app, and 
 - Attach up to 10 files, 4 of them images, to a typed request with "+", or paste text or an image. Jarvis reads them before answering when the matching function is on in "Functions": "Files" for images and text, "Office documents" for Word, Excel and PowerPoint, "Study" for PDF. Images need a model that can see them.
 - A long file is now read whole, in parts, with its answer built from what Jarvis kept of each part; this takes a while. Past 256 KiB read in one request, Jarvis says it reads only the beginning.
 - Jarvis refuses to rewrite a long file if that would drop more than half of it.
+- A function that is on but lacks a required setting, such as Mail without an account, now shows that it needs configuring and is not used until you fill it in. It no longer takes the place of a connected Gmail.
+- With Gmail connected, Jarvis knows your address, so it can send a mail to yourself, and opens one of the mails it just listed when you say which. It also no longer pauses itself after sending one.
 - The full screen shows your words while you are still speaking.
 - A new "Music" function says what is playing and plays, pauses or skips in the player already open. It cannot search for a song or an artist.
 - After an action that changes something, a short line under the answer says what was done, refused or failed, and it stays in the history.
