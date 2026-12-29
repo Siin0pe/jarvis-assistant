@@ -52,7 +52,8 @@ fn the_card_and_jarvis_say_that_the_content_goes_too() {
     };
     assert_eq!(
         planned.summary,
-        "Supprimer /home/me/full et tout ce qu'il contient"
+        "Supprimer /home/me/full et tout ce qu'il contient, définitivement si la corbeille est \
+         désactivée ou trop petite"
     );
     assert_eq!(said, "Supprimer full et tout ce qu'il contient");
     // Said alone past the announcement's bound, its name says it too.

@@ -293,7 +293,8 @@ fn takes_content(
 }
 
 /// The step as the card shows it, then as Jarvis says it, both in `lang`.
-/// `filled`: it deletes a folder with its content, which both say.
+/// `filled`: it deletes a folder with its content, which both say. The card
+/// adds that the bin may not keep it; aloud, `announcement` says so once.
 fn sentences(
     lang: Lang,
     call: &ToolCall,
@@ -312,8 +313,12 @@ fn sentences(
         || call.tool.clone(),
         |template| fill(template.get(lang), &call.arguments),
     );
+    let mut summary = with_held(lang, whole(summary), held);
+    if filled {
+        summary.push_str(&messages::lost_without_bin(lang));
+    }
     (
-        with_held(lang, whole(summary), held),
+        summary,
         said_with_held(lang, whole(said(lang, policy, &call.arguments)), held),
     )
 }

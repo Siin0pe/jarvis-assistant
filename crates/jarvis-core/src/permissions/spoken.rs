@@ -46,11 +46,16 @@ pub(super) fn announcement(
         })
         .collect();
     let asks = calls.iter().any(|planned| planned.needs_validation);
-    let end = if asks {
+    let mut end = if asks {
         messages::plan_ask(lang)
     } else {
         ".".to_owned()
     };
+    // Said before the « oui », and once however many folders go. In the same
+    // sentence: a second one would send the card to the screen (ADR-0106).
+    if calls.iter().any(|planned| content::is_named(&planned.call)) {
+        end.insert_str(0, &messages::lost_without_bin(lang));
+    }
     let mut whole = messages::plan_start(lang, &messages::joined(lang, &steps));
     whole.push_str(&end);
     if whole.chars().count() <= ANNOUNCEMENT_CHARS {
@@ -70,7 +75,8 @@ pub(super) fn announcement(
                     || owner.starts_with(CONNECTION_OWNER_PREFIX))
             })
             .map_or(said.as_str(), |label| label.get(lang));
-        if !names.contains(&name) {
+        // Two folders of one name are two folders: each is said.
+        if content::is_named(&planned.call) || !names.contains(&name) {
             names.push(name);
         }
     }
@@ -249,11 +255,14 @@ mod tests {
             call
         };
         let long = "a".repeat(ANNOUNCEMENT_CHARS);
+        // Two folders of one name, in two places, are both said.
+        let calls = [filled(&long), filled("Photos"), filled("Photos")];
         assert_eq!(
-            spoken(Lang::Fr, &[filled(&long), filled("Photos")]),
+            spoken(Lang::Fr, &calls),
             format!(
-                "Supprimer {long} et tout ce qu'il contient et supprimer Photos et tout ce \
-                 qu'il contient, je le fais ?"
+                "Supprimer {long} et tout ce qu'il contient, supprimer Photos et tout ce qu'il \
+                 contient et supprimer Photos et tout ce qu'il contient, définitivement si la \
+                 corbeille est désactivée ou trop petite, je le fais ?"
             )
         );
     }

@@ -112,6 +112,7 @@ said-holds-several = { $said }, qui contient les dossiers protégés { $folders 
 summary-holds-one = { $summary } (contient le dossier protégé { $folder })
 summary-holds-several = { $summary } (contient les dossiers protégés { $folders })
 with-content = { $step } et tout ce qu'il contient
+lost-without-bin = , définitivement si la corbeille est désactivée ou trop petite
 delete-folder = Supprimer un dossier et tout ce qu'il contient
 folder-deletion-switch = Supprimer les dossiers remplis
 receipt-sent = { $done } à { $to }

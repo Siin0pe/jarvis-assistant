@@ -202,22 +202,43 @@ mod tests {
         }
     }
 
-    #[cfg(unix)]
+    /// Links the folder `at` to `target`; on Windows by a junction, which,
+    /// unlike a symbolic link, needs no special right.
+    fn link_folder(target: &Path, at: &Path) {
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(target, at).unwrap();
+        #[cfg(windows)]
+        {
+            let made = std::process::Command::new("cmd")
+                .args(["/D", "/C", "mklink", "/J"])
+                .args([at, target])
+                .output()
+                .unwrap();
+            assert!(made.status.success(), "{made:?}");
+        }
+    }
+
     #[test]
     fn a_link_to_a_filled_folder_is_not_deleted_as_that_folder() {
         let temp = tempfile::tempdir().unwrap();
-        let dir = canonical(temp.path());
+        let dir = temp.path();
         std::fs::create_dir_all(dir.join("archive").join("sub")).unwrap();
         std::fs::create_dir(dir.join("empty")).unwrap();
-        std::os::unix::fs::symlink(dir.join("archive"), dir.join("photos")).unwrap();
-        std::os::unix::fs::symlink(dir.join("empty"), dir.join("nothing")).unwrap();
+        link_folder(&dir.join("archive"), &dir.join("photos"));
+        link_folder(&dir.join("empty"), &dir.join("nothing"));
         let holds = |name: &str| SystemPaths.holds_entries(dir.join(name).to_str().unwrap());
-        for name in ["photos", "photos/", "photos/."] {
+        let mut written = vec!["photos", "photos/", "photos/."];
+        if cfg!(windows) {
+            written.extend(["photos\\", "PHOTOS"]);
+        }
+        for name in written {
             assert!(holds(name).is_err(), "{name}");
         }
-        // A folder below a link is the one named.
+        // The folder itself, and one below a link, are the ones named.
+        assert!(holds("archive").unwrap());
         assert!(!holds("photos/sub").unwrap());
         assert!(!holds("nothing").unwrap());
+        assert!(dir.join("archive").join("sub").exists());
     }
 
     #[cfg(unix)]

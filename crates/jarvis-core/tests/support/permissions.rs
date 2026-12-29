@@ -28,6 +28,9 @@ pub(crate) const MODELS: &str = "/data/jarvis/models";
 /// The Jarvis installation folder of the tests.
 pub(crate) const INSTALLATION: &str = "/apps/jarvis";
 
+/// A link to the filled folder `/real/a/full`.
+pub(crate) const SHORTCUT: &str = "/real/shortcut";
+
 /// Resolves an absolute path to itself, `/link` standing for `/real`;
 /// refuses a relative one.
 #[derive(Debug)]
@@ -38,11 +41,18 @@ impl PathResolver for Paths {
         if !path.starts_with('/') {
             return Err(io::Error::other("relative path"));
         }
+        if path == SHORTCUT {
+            return Ok("/real/a/full".to_owned());
+        }
         Ok(path.replacen("/link", "/real", 1))
     }
 
-    /// A folder called `full` holds something; `unreadable` cannot be read.
+    /// A folder called `full` holds something; `unreadable` cannot be read,
+    /// and a link to a filled folder is refused.
     fn holds_entries(&self, path: &str) -> io::Result<bool> {
+        if path == SHORTCUT {
+            return Err(io::Error::other("a link to another folder"));
+        }
         if path.ends_with("/unreadable") {
             return Err(io::Error::other("access denied"));
         }

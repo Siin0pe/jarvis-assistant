@@ -122,7 +122,8 @@ async fn once_the_user_turns_it_on_the_same_request_is_asked() {
     assert_eq!(plan.calls[0].reason, Some(PermissionReason::DeleteFolder));
     assert_eq!(
         plan.announcement,
-        "Je vais supprimer full et tout ce qu'il contient, je le fais ?"
+        "Je vais supprimer full et tout ce qu'il contient, définitivement si la corbeille est \
+         désactivée ou trop petite, je le fais ?"
     );
     assert_eq!(
         ran(&s.tools),
@@ -135,6 +136,40 @@ async fn once_the_user_turns_it_on_the_same_request_is_asked() {
     );
     turn.await.unwrap();
     assert_eq!(ran(&s.tools), ["/real/a/full"]);
+}
+
+/// The bin's warning stays in the question's one sentence (ADR-0106).
+#[tokio::test]
+async fn after_text_from_outside_a_spoken_yes_still_answers() {
+    let mut s = setup(
+        vec![
+            calls(&[("files.read", r#"{"path":"/real/notes.txt"}"#)]),
+            calls(&[("files.delete", r#"{"path":"/real/a/full"}"#)]),
+            says(&["ok"]),
+        ],
+        on(settings()),
+    )
+    .await;
+    let request = context("lis mes notes et supprime a", vec![]);
+    let turn_id = request.turn.id.clone();
+    let turn = tokio::spawn({
+        let engine = Arc::clone(&s.engine);
+        async move { run(&engine, request).await }
+    });
+    let plan = next_card(&mut s.events).await;
+    assert!(
+        plan.announcement.contains("corbeille"),
+        "{}",
+        plan.announcement
+    );
+    // The voice said the question to its end.
+    assert_eq!(
+        s.gate
+            .decide_open(&turn_id, UserDecision::AllowOnce, &[plan.id]),
+        SpokenAnswer::Decided
+    );
+    turn.await.unwrap();
+    assert_eq!(ran(&s.tools), ["/real/notes.txt", "/real/a/full"]);
 }
 
 #[tokio::test]
@@ -155,30 +190,58 @@ async fn a_refusal_deletes_nothing() {
     assert_eq!(ran(&s.tools), Vec::<String>::new());
 }
 
+/// The folder in the protected one keeps that reason on its card.
 #[tokio::test]
 async fn turned_off_while_the_card_is_open_a_yes_deletes_nothing() {
-    let mut s = deleting(&["/real/a/full"], on(settings())).await;
-    let request = context("supprime le dossier a", vec![]);
-    let turn_id = request.turn.id.clone();
-    let turn = tokio::spawn({
-        let engine = Arc::clone(&s.engine);
-        async move { run(&engine, request).await }
-    });
-    next_card(&mut s.events).await;
-    let outcome = s
-        .gate
-        .try_handle(Command::PermissionUpdate {
-            settings: settings(),
-        })
-        .await
-        .unwrap();
-    assert_eq!(outcome, CommandOutcome::Accepted);
-    assert_eq!(
-        s.gate.decide_open(&turn_id, UserDecision::AllowOnce, &[]),
-        SpokenAnswer::Decided
-    );
-    turn.await.unwrap();
+    for (path, reason) in [
+        ("/real/a/full", PermissionReason::DeleteFolder),
+        ("/real/secret/full", PermissionReason::ProtectedFolder),
+    ] {
+        let mut s = deleting(&[path], on(settings())).await;
+        let request = context("supprime ce dossier", vec![]);
+        let turn_id = request.turn.id.clone();
+        let turn = tokio::spawn({
+            let engine = Arc::clone(&s.engine);
+            async move { run(&engine, request).await }
+        });
+        let plan = next_card(&mut s.events).await;
+        assert_eq!(plan.calls[0].reason, Some(reason));
+        let outcome = s
+            .gate
+            .try_handle(Command::PermissionUpdate {
+                settings: settings(),
+            })
+            .await
+            .unwrap();
+        assert_eq!(outcome, CommandOutcome::Accepted);
+        assert_eq!(
+            s.gate.decide_open(&turn_id, UserDecision::AllowOnce, &[]),
+            SpokenAnswer::Decided
+        );
+        turn.await.unwrap();
+        assert_eq!(ran(&s.tools), Vec::<String>::new());
+        let result = text_of(s.model.requests()[1].messages.last().unwrap());
+        assert!(result.contains("Nothing was deleted"), "{result}");
+    }
+}
+
+#[tokio::test]
+async fn a_link_to_a_filled_folder_is_refused_with_no_card() {
+    // It resolves to a folder the user could delete by its own path.
+    let mut s = deleting(&[support::SHORTCUT], on(settings())).await;
+    tokio::time::timeout(
+        Duration::from_secs(5),
+        run(&s.engine, context("supprime ce raccourci", vec![])),
+    )
+    .await
+    .expect("refused at once, no card waits");
     assert_eq!(ran(&s.tools), Vec::<String>::new());
     let result = text_of(s.model.requests()[1].messages.last().unwrap());
-    assert!(result.contains("Nothing was deleted"), "{result}");
+    assert!(result.contains("a link to another folder"), "{result}");
+    while let Ok(envelope) = s.events.try_recv() {
+        assert!(
+            !matches!(envelope.event, Event::PermissionRequest { .. }),
+            "{envelope:?}"
+        );
+    }
 }

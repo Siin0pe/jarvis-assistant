@@ -189,6 +189,7 @@ messages! {
     summary_holds_one(summary: &str, folder: &str) => "summary-holds-one";
     summary_holds_several(summary: &str, folders: &str) => "summary-holds-several";
     with_content(step: &str) => "with-content";
+    lost_without_bin() => "lost-without-bin";
     delete_folder() => "delete-folder";
     folder_deletion_switch() => "folder-deletion-switch";
     receipt_sent(done: &str, to: &str) => "receipt-sent";

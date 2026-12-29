@@ -425,6 +425,7 @@ fn writable_by_the_gate(tool: &ToolPolicy, pointer: &String) -> bool {
         .any(|other| other == pointer);
     one_key && deletes && !taken
 }
+
 #[cfg(test)]
 mod tests {
     use super::*;

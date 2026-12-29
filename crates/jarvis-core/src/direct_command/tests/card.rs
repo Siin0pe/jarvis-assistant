@@ -110,7 +110,8 @@ fn what_is_not_plainly_a_yes_confirms_nothing() {
         "Delete them.",
         "D'accord.",
         "Je vais supprimer Vacances.",
-        "Supprimer Vacances et tout ce qu'il contient, je le fais ?",
+        "Supprimer Vacances et tout ce qu'il contient, définitivement si la corbeille est \
+         désactivée ou trop petite, je le fais ?",
         // A refusal, a doubt, another request.
         "Non, supprime pas.",
         "Ne supprime pas.",
