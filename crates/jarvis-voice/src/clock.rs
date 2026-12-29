@@ -44,6 +44,9 @@ use std::time::{Duration, Instant};
 
 use parking_lot::{Condvar, Mutex};
 
+mod queue;
+pub use queue::{QueueEvent, QueueId};
+
 /// Time as the voice sees it.
 ///
 /// A clock never goes backwards. Its origin is its own: only differences
@@ -84,6 +87,22 @@ pub trait Clock: Send + Sync + std::fmt::Debug {
     fn register_worker(&self) -> Option<Box<dyn Worker + '_>> {
         None
     }
+
+    /// Registers a channel of `capacity` messages between this clock's
+    /// workers: a [`SteppedClock`] then tells a worker blocked on it from
+    /// one still working (ADR-0194).
+    ///
+    /// The default returns `None`: a clock that never steps its sleepers
+    /// watches no channel.
+    fn register_queue(&self, _capacity: usize) -> Option<QueueId> {
+        None
+    }
+
+    /// Records what the calling thread does with a registered channel.
+    ///
+    /// The default does nothing, as [`register_queue`](Self::register_queue)
+    /// registers none.
+    fn queue_event(&self, _queue: QueueId, _event: QueueEvent) {}
 }
 
 /// A thread registered with a clock that steps its sleepers: its guard was
@@ -161,15 +180,17 @@ const HANG_TIMEOUT: Duration = Duration::from_secs(5);
 /// Each thread that sleeps on it holds a [`WorkerGuard`] for its whole
 /// life. [`advance`](Self::advance) moves time to the next deadline that is
 /// due, at most the step's target, wakes that one worker, and waits until
-/// it sleeps again or finishes; it repeats until no deadline of the step is
-/// left, then sets the clock to the target. Two sleepers due at the same
+/// it sleeps again, blocks on a channel it cannot leave, or finishes; it
+/// repeats until no deadline of the step is left, then sets the clock to the
+/// target. Two sleepers due at the same
 /// instant wake in the order their guards were taken, so a run is the same
 /// every time.
 ///
 /// One thread, the test's, calls [`advance`](Self::advance); the workers
-/// only read and sleep. A worker that waits on a channel the test never
-/// feeds, or on a condition no step can change, fails the step with the
-/// worker's id and a hint, instead of hanging the test.
+/// only read and sleep. A worker that waits on something the clock does not
+/// see (a channel not registered with it, a condition no step can change)
+/// fails the step with the worker's id and a hint, instead of hanging the
+/// test.
 #[derive(Debug)]
 pub struct SteppedClock {
     inner: Mutex<Inner>,
@@ -248,10 +269,13 @@ impl SteppedClock {
         );
         let target = inner.now.saturating_add(step);
         loop {
-            // A worker that is running is doing the step it was woken for:
-            // wait for it to sleep again or finish before moving time.
+            // A worker that can move is doing the step it was woken for, or
+            // has a message to take or room to send: wait for it to sleep,
+            // block or finish before moving time.
             let running = inner.workers.iter().find_map(|(thread, worker)| {
-                matches!(&worker.state, State::Running).then_some((*thread, worker.id))
+                inner
+                    .can_move(&worker.state)
+                    .then_some((*thread, worker.id))
             });
             if let Some((thread, id)) = running {
                 if self
@@ -292,8 +316,9 @@ impl SteppedClock {
         }
     }
 
-    /// Waits until `count` threads have registered as workers of this clock,
-    /// with [`Clock::register_worker`], before a test moves time.
+    /// Waits until `count` threads have registered as workers of this clock
+    /// with [`Clock::register_worker`], finished ones included, before a test
+    /// moves time.
     ///
     /// A test that drives several threads waits for them here: time must not
     /// pass before the threads an operation starts have registered, or a
@@ -305,11 +330,7 @@ impl SteppedClock {
     pub fn wait_for_workers(&self, count: usize) {
         let mut inner = self.inner.lock();
         loop {
-            let registered = inner
-                .workers
-                .values()
-                .filter(|worker| !matches!(worker.state, State::Done))
-                .count();
+            let registered = inner.workers.len();
             if registered >= count {
                 return;
             }
@@ -392,6 +413,37 @@ impl Clock for SteppedClock {
     fn register_worker(&self) -> Option<Box<dyn Worker + '_>> {
         Some(Box::new(self.worker()))
     }
+
+    fn register_queue(&self, capacity: usize) -> Option<QueueId> {
+        let mut inner = self.inner.lock();
+        inner.queues.push(Queue {
+            capacity,
+            offered: 0,
+        });
+        Some(QueueId(inner.queues.len() - 1))
+    }
+
+    fn queue_event(&self, QueueId(queue): QueueId, event: QueueEvent) {
+        let thread = std::thread::current().id();
+        let mut inner = self.inner.lock();
+        match event {
+            QueueEvent::Offered => {
+                if let Some(queue) = inner.queues.get_mut(queue) {
+                    queue.offered = queue.offered.saturating_add(1);
+                }
+            }
+            QueueEvent::Withdrawn | QueueEvent::Taken => {
+                if let Some(queue) = inner.queues.get_mut(queue) {
+                    queue.offered = queue.offered.saturating_sub(1);
+                }
+            }
+            QueueEvent::BlockedSend => inner.set_state(thread, State::Sending(queue)),
+            QueueEvent::BlockedReceive => inner.set_state(thread, State::Receiving(queue)),
+            QueueEvent::Resumed => inner.set_state(thread, State::Running),
+        }
+        drop(inner);
+        self.changed.notify_all();
+    }
 }
 
 /// State shared by the clock, its sleepers and the test's thread.
@@ -403,6 +455,39 @@ struct Inner {
     next_id: u64,
     /// Every worker of the clock, by thread.
     workers: HashMap<ThreadId, Registered>,
+    /// Every channel registered, at the index its [`QueueId`] holds.
+    queues: Vec<Queue>,
+}
+
+impl Inner {
+    /// Records what `thread` does; a thread that is not a worker never holds
+    /// up a step.
+    fn set_state(&mut self, thread: ThreadId, state: State) {
+        if let Some(worker) = self.workers.get_mut(&thread) {
+            worker.state = state;
+        }
+    }
+
+    /// Whether a worker in `state` goes on without time moving.
+    fn can_move(&self, state: &State) -> bool {
+        match *state {
+            State::Running => true,
+            State::Receiving(queue) => self.queues.get(queue).is_some_and(|q| q.offered > 0),
+            State::Sending(queue) => self
+                .queues
+                .get(queue)
+                .is_some_and(|q| q.offered <= q.capacity),
+            State::Asleep(_) | State::Done => false,
+        }
+    }
+}
+
+/// A channel registered with a [`SteppedClock`].
+#[derive(Debug)]
+struct Queue {
+    capacity: usize,
+    /// Messages sent or being sent, and not yet received.
+    offered: usize,
 }
 
 /// A worker of a [`SteppedClock`].
@@ -421,6 +506,10 @@ enum State {
     Running,
     /// Blocked in `sleep_until` until this deadline.
     Asleep(Duration),
+    /// In a send on this channel.
+    Sending(usize),
+    /// In a receive on this channel.
+    Receiving(usize),
     /// Its guard was dropped: the thread is done.
     Done,
 }

@@ -86,18 +86,16 @@ threads-required = "num-test-threads"
 # The voice's and the bench's real-time tests (JAR-129, ADR-0068): they check
 # a real budget or a real sound device's pace, which a stepped clock cannot
 # make reliable, so they stay on real threads. The 100 ms stop of §6.1 is
-# `speaker`, `speaker_stop` and `speaker_parts`; the bench's speech measure,
-# load and resource monitor are the rest. The speech measure stays on real
-# time: the voice's threads block on channels as well as on the clock, and a
-# stepped clock waits for any thread it woke to sleep again, so it cannot
-# drive them yet. They are marked as one group so a job that does not block
+# `speaker`, `speaker_stop` and `speaker_parts`; the bench's load, resource
+# monitor, real-time replay and system clock are the rest. They are marked as
+# one group so a job that does not block
 # the merge can run them alone; how that job is run is still open (ADR-0068, "Not decided here").
 [[profile.default.overrides]]
 filter = 'binary_id(jarvis-voice::speaker) | binary_id(jarvis-voice::speaker_stop) | binary_id(jarvis-voice::speaker_parts)'
 test-group = "real-time"
 
 [[profile.default.overrides]]
-filter = 'package(jarvis-bench) & (test(/^tts::measure::tests::/) | test(/^load::tests::/) | test(/^metrics::resources::tests::/))'
+filter = 'package(jarvis-bench) & (test(=replay::tests::the_system_clock_sleeps_until_the_deadline) | test(/^load::tests::/) | test(/^metrics::resources::tests::/))'
 test-group = "real-time"
 
 [[profile.default.overrides]]

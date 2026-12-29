@@ -194,6 +194,7 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0190](ADR-0190-a-request-over-a-card-reads-it.md) | A request said over an open card closes it with nothing run and the model reads the calls the card asked for; no phrase is added to recognise it | Proposed; extends point 3 of [0157](ADR-0157-card-answered-by-voice.md) |
 | [0191](ADR-0191-hears-request-capability.md) | Tools declare `hearsRequest` in their manifest, reserved by protocol validation to `jarvis.reminders`; the core reads `PlanGate::hears` and `PlanGate::changes_heard` instead of naming reminders *(renumbered from duplicate 0184)* | Proposed, amends decision 1 of [0182](ADR-0182-reminders-check-what-the-user-said.md) |
 | [0193](ADR-0193-remove-follow-up-cues-and-relink-verbs.md) | Follow-up journal cues (`Cue`, `speaks_to_jarvis`) and account-relinking verbs (`asks_to_link`) are removed; `FollowUp` keeps flow, empty, command and reply (`Exchange::taken_up_by` stays for `asked_again.rs`), and « Pas maintenant » holds for the whole conversation | Proposed, amends [0097](ADR-0097-follow-up-hears-every-reply.md), [0134](ADR-0134-account-linked-for-a-request.md) and [0171](ADR-0171-remove-keyword-guesses.md) |
+| [0194](ADR-0194-stepped-clock-sees-queues.md) | The stepped clock watches the speech queue's channels, so a step knows a blocked worker from a working one | Proposed, extends [0068](ADR-0068-stepped-clock.md) |
 
 ## Template
 
