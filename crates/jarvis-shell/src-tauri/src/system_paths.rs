@@ -218,7 +218,7 @@ mod tests {
 
     /// Links the folder `at` to `target`; on Windows by a junction, which,
     /// unlike a symbolic link, needs no special right.
-    fn link_folder(target: &Path, at: &Path) {
+    pub(super) fn link_folder(target: &Path, at: &Path) {
         #[cfg(unix)]
         std::os::unix::fs::symlink(target, at).unwrap();
         #[cfg(windows)]

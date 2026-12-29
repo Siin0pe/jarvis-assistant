@@ -17,7 +17,7 @@ use jarvis_protocol::{
 use tokio_util::sync::CancellationToken;
 
 use super::SystemPaths;
-use super::tests::NoStore;
+use super::tests::{NoStore, link_folder};
 
 struct Machine {
     _temp: tempfile::TempDir,
@@ -58,61 +58,7 @@ fn tool_policy(
     }
 }
 
-fn link_folder(target: &Path, at: &Path) {
-    #[cfg(unix)]
-    std::os::unix::fs::symlink(target, at).unwrap();
-    #[cfg(windows)]
-    {
-        let made = std::process::Command::new("cmd")
-            .args(["/D", "/C", "mklink", "/J"])
-            .args([at, target])
-            .output()
-            .unwrap();
-        assert!(made.status.success(), "{made:?}");
-    }
-}
-
-fn machine(rules: Vec<PermissionRule>) -> Machine {
-    let temp = tempfile::tempdir().unwrap();
-    let dir = soft_canonicalize::soft_canonicalize(temp.path()).unwrap();
-    for folder in [
-        "data",
-        "models",
-        "jarvis-assistant",
-        "mes-notes",
-        "mes_notes",
-        "notes-2",
-        "clé-ssh",
-        "mon-bureau/.ssh",
-    ] {
-        std::fs::create_dir_all(dir.join(folder)).unwrap();
-    }
-    std::fs::write(dir.join("jarvis-assistant").join("readme.txt"), "hello").unwrap();
-    link_folder(&dir.join("mon-bureau").join(".ssh"), &dir.join("mon-lien"));
-    link_folder(&dir.join("data"), &dir.join("mon-lien-data"));
-
-    let bus = EventBus::new();
-    let gate = PermissionGate::new(
-        bus.clone(),
-        Arc::new(SystemPaths),
-        Arc::new(NoStore),
-        OwnFolders {
-            data: &text(&dir.join("data")),
-            models: &text(&dir.join("models")),
-            installation: &[],
-        },
-        PermissionSettings {
-            revision: 0,
-            rules,
-            protected_folders: vec![
-                text(&dir.join("clé-ssh")),
-                text(&dir.join("mon-bureau").join(".ssh")),
-            ],
-            forbidden_folders: Vec::new(),
-            folder_deletion: false,
-        },
-    )
-    .unwrap();
+fn register_tools(gate: &PermissionGate) {
     gate.register(
         &PluginId::new("jarvis.files"),
         vec![
@@ -169,6 +115,50 @@ fn machine(rules: Vec<PermissionRule>) -> Machine {
             ("Open {/path}", "Ouvrir {/path}"),
         )],
     );
+}
+
+fn machine(rules: Vec<PermissionRule>) -> Machine {
+    let temp = tempfile::tempdir().unwrap();
+    let dir = soft_canonicalize::soft_canonicalize(temp.path()).unwrap();
+    for folder in [
+        "data",
+        "models",
+        "jarvis-assistant",
+        "mes-notes",
+        "mes_notes",
+        "notes-2",
+        "clé-ssh",
+        "mon-bureau/.ssh",
+    ] {
+        std::fs::create_dir_all(dir.join(folder)).unwrap();
+    }
+    std::fs::write(dir.join("jarvis-assistant").join("readme.txt"), "hello").unwrap();
+    link_folder(&dir.join("mon-bureau").join(".ssh"), &dir.join("mon-lien"));
+    link_folder(&dir.join("data"), &dir.join("mon-lien-data"));
+
+    let bus = EventBus::new();
+    let gate = PermissionGate::new(
+        bus.clone(),
+        Arc::new(SystemPaths),
+        Arc::new(NoStore),
+        OwnFolders {
+            data: &text(&dir.join("data")),
+            models: &text(&dir.join("models")),
+            installation: &[],
+        },
+        PermissionSettings {
+            revision: 0,
+            rules,
+            protected_folders: vec![
+                text(&dir.join("clé-ssh")),
+                text(&dir.join("mon-bureau").join(".ssh")),
+            ],
+            forbidden_folders: Vec::new(),
+            folder_deletion: false,
+        },
+    )
+    .unwrap();
+    register_tools(&gate);
     Machine {
         _temp: temp,
         dir,
