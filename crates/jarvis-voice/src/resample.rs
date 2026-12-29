@@ -161,6 +161,8 @@ impl FftState {
 
 #[cfg(test)]
 mod tests {
+    use rubato::Resampler as _;
+
     use super::Resampler;
     use crate::test_signal::{rms, sine};
 

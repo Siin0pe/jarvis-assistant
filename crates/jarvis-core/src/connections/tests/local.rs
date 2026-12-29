@@ -6,8 +6,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use jarvis_protocol::{
-    CommandOutcome, ConnectionArgument, ConnectionCommand, ConnectionConsent, ConnectionEnvName,
-    ConnectionEnvValue, ConnectionEnvVariable, ConnectionFailure, ConnectionSecret,
+    CommandOutcome, Connection, ConnectionArgument, ConnectionCommand, ConnectionConsent,
+    ConnectionEnvName, ConnectionEnvValue, ConnectionEnvVariable, ConnectionFailure,
+    ConnectionSecret,
 };
 use tokio::sync::Notify;
 

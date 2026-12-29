@@ -1,6 +1,6 @@
 use super::{Database, HistoryCursor, HistoryQuery};
 use crate::database::fixtures::{save, session};
-use jarvis_protocol::{HISTORY_PREVIEW_CHARS, PageSize};
+use jarvis_protocol::{HISTORY_PREVIEW_CHARS, HistoryPage, PageSize};
 
 #[test]
 fn list_pages_and_filters() {

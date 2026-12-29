@@ -74,7 +74,7 @@ pub(super) fn memory_list_sequence() -> Vec<CommandOutcome> {
 
 #[cfg(test)]
 mod tests {
-    use super::MemoryCursor;
+    use super::{CommandOutcome, MemoryCursor};
 
     /// The memory's first page: the mockup's rows, a total larger than the
     /// page, and a cursor after its last item.

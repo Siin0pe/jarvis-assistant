@@ -241,6 +241,7 @@ fn completed(reply: Reply) -> CallToolResponse {
 
 #[cfg(test)]
 mod tests {
+    use rmcp::model::CallToolResponse;
     use serde_json::json;
 
     use super::{
