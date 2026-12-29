@@ -28,7 +28,8 @@ Add `es.ftl` beside each `en.ftl`, with the same messages and variables:
 In every language's catalogues, also add what names the new language:
 
 - `chrome-languages-es` and `first-launch-onboarding-parts-voice-es` in the HUD;
-- an `[es]` arm to `value-language` in the core;
+- an `[es]` arm to `value-language` in the core, and its choice to `LANGUAGE`
+  in `crates/jarvis-core/src/settings_tool/table/values.rs`;
 - in the new catalogues, `locale` and `window-locale` hold its `Intl` locale.
 
 Register each new Rust catalogue in the `source` function the compiler then
@@ -101,8 +102,7 @@ folders' names and articles).
 - Add the `voiceEs` setting to `crates/jarvis-core/src/settings_tool/table.rs`,
   with its `setting-voice-es` message in the core's catalogues, declared as
   `setting_voice_es` in `crates/jarvis-core/src/messages.rs`.
-- Tell the model about it: the values of `language` in the same table
-  (`"fr" or "en"`), and the voice keys named by the description of
+- Tell the model about it: name the new voice key in the description of
   `settings.set` in `crates/jarvis-core/src/settings_tool.rs`.
 - Check that a recognition model of `models.lock` hears the language; the
   medium one hears only the languages its description names.
