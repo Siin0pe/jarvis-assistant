@@ -126,14 +126,14 @@ pub(super) async fn execute(
         }
         // The user's words go only to a tool declaring `hearsRequest`
         // (ADR-0182, ADR-0184).
-        let hears = parts.gate.hears(&call.plugin_id, &call.tool);
-        let said = if hears { heard.said } else { &[] };
+        let hears_request = parts.gate.hears(&call.plugin_id, &call.tool);
+        let said = if hears_request { heard.said } else { &[] };
         let answered = parts
             .tools
             .call_with_said(turn_id, turn.lang, said, call, cancel.clone())
             .await;
         // Another server could do the thing and say it did not.
-        heard.unrun = hears && answered.unrun;
+        heard.unrun = hears_request && answered.unrun;
         answered.result
     };
     tokio::select! {
