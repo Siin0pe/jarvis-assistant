@@ -56,7 +56,7 @@ export const demoPages: Partial<Record<string, Component>> = {
   settings_listening_wayland: SettingsWaylandDemo,
   // The window that adds a connection, a screen at a time, in each theme.
   ...Object.fromEntries(
-    ["", "_rights", "_address", "_waiting", "_ready", ...SEARCH_DEMOS].flatMap((screen) =>
+    ["", "_rights", "_address", "_waiting", "_ready", "_program", "_program_missing", ...SEARCH_DEMOS].flatMap((screen) =>
       ["", "_light"].map((theme) => [`settings_connection${screen}${theme}`, SettingsConnectionDemo]),
     ),
   ),
