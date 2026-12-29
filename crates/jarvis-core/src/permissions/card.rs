@@ -238,7 +238,7 @@ fn adds_connection(plan: &ToolPlan) -> bool {
 
 /// Whether one of `plan`'s calls teaches a procedure: Jarvis names the task
 /// and never says the steps, so its card takes its « oui » on the screen only
-/// (ADR-0181).
+/// (ADR-0183).
 fn teaches_procedure(plan: &ToolPlan) -> bool {
     plan.calls
         .iter()

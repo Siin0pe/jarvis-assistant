@@ -144,7 +144,7 @@ pub struct PermissionRequest {
     pub always: AlwaysOffer,
     /// Whether a « oui » said aloud answers the card. Never when the voice
     /// cannot say the announcement whole, spaces aside (ADR-0156), nor for a
-    /// card that adds a connection (ADR-0105) or teaches a procedure (ADR-0181).
+    /// card that adds a connection (ADR-0105) or teaches a procedure (ADR-0183).
     /// For the other cards: without
     /// text from outside, always; after it (ADR-0030), only for steps that stay
     /// on the computer, said in one sentence, and once Jarvis has said that
