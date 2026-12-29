@@ -116,6 +116,7 @@ messages! {
     permissions_not_saved() => "permissions-not-saved";
     memory_refusal_empty() => "memory-refusal-empty";
     memory_refusal_preference_too_long(max: i64) => "memory-refusal-preference-too-long";
+    memory_refusal_procedure_too_long(max: i64) => "memory-refusal-procedure-too-long";
     memory_refusal_too_long() => "memory-refusal-too-long";
     preference_noted(text: &str) => "preference-noted";
     procedure_noted(task: &str) => "procedure-noted";

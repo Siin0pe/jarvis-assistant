@@ -35,6 +35,7 @@ model-switch-refused = I could not switch the model.
 permissions-not-saved = I could not save the permissions: they apply until Jarvis closes.
 memory-refusal-empty = Write the text of the memory.
 memory-refusal-preference-too-long = A preference holds { $max } characters at most: shorten it.
+memory-refusal-procedure-too-long = A procedure holds { $max } characters at most: shorten it.
 memory-refusal-too-long = This text is too long: shorten it.
 preference-noted = Noted: { $text }. To forget it, open the memory settings.
 procedure-noted = Procedure noted for “{ $task }”. To edit or forget it, open the memory settings.

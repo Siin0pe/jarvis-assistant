@@ -35,6 +35,7 @@ model-switch-refused = Je n'ai pas pu changer de modèle.
 permissions-not-saved = Je n'ai pas pu enregistrer les autorisations : elles valent jusqu'à la fermeture de Jarvis.
 memory-refusal-empty = Écris le texte du souvenir.
 memory-refusal-preference-too-long = Une préférence tient en { $max } caractères au plus : raccourcis-la.
+memory-refusal-procedure-too-long = Une procédure tient en { $max } caractères au plus : raccourcis-la.
 memory-refusal-too-long = Ce texte est trop long : raccourcis-le.
 preference-noted = C'est noté : { $text }. Pour l'oublier, ouvre « Écoute et mémoire ».
 procedure-noted = Procédure notée pour « { $task } ». Pour la modifier ou l'oublier, ouvre « Écoute et mémoire ».
