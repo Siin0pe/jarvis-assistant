@@ -551,7 +551,7 @@ describe("the snapshot a HUD starts from", () => {
     reload(state, { ...feed, status: { ...feed.status, weather } });
     expect(state.weather).toEqual(weather);
 
-    apply(state, { ts: 0, type: "weather.changed", reading: null });
+    apply(state, envelope(feed.seq + 1, { type: "weather.changed", reading: null }, null));
     expect(state.weather).toBeNull();
   });
 
