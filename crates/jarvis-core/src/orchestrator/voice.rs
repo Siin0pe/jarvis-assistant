@@ -18,7 +18,7 @@
 
 use std::sync::{Arc, Weak};
 
-use jarvis_protocol::{Event, ListenState, TurnId, VoiceEvent, WakeSource};
+use jarvis_protocol::{Event, Lang, ListenState, TurnId, VoiceEvent, WakeSource};
 use tokio::task::JoinHandle;
 
 use super::Orchestrator;
