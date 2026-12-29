@@ -11,9 +11,7 @@ use crate::support::fakes;
 use crate::support::orchestrator as support;
 
 use fakes::{Answer, FakeTools, says, text};
-use jarvis_protocol::{
-    Event, Lang, ListenState, SpokenIntent, Timestamp, TurnStatus, VoiceEvent,
-};
+use jarvis_protocol::{Event, Lang, ListenState, SpokenIntent, Timestamp, TurnStatus, VoiceEvent};
 use support::{NOW_MS, Setup, ask, eventually, said, setup, until_ended, wake};
 
 async fn thinking(answers: Vec<Answer>) -> (Setup, jarvis_protocol::TurnId) {
