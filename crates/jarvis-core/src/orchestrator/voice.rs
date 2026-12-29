@@ -18,7 +18,7 @@
 
 use std::sync::{Arc, Weak};
 
-use jarvis_protocol::{Event, ListenState, TurnId, VoiceEvent, WakeSource};
+use jarvis_protocol::{Event, Lang, ListenState, TurnId, VoiceEvent, WakeSource};
 use tokio::task::JoinHandle;
 
 use super::Orchestrator;
@@ -63,7 +63,7 @@ impl Orchestrator {
         }))
     }
 
-    async fn on_voice(&self, event: VoiceEvent) {
+    async fn on_voice(self: &Arc<Self>, event: VoiceEvent) {
         match event {
             VoiceEvent::Wake => {
                 // Called by his name: a request of its own follows.
@@ -80,28 +80,7 @@ impl Orchestrator {
                     start_ms: speech_start_ms,
                     end_ms: speech_end_ms,
                 };
-                let heard = self.hears(&text, spoken).await;
-                if heard == Heard::AsRest {
-                    self.on_rest(text, lang, spoken).await;
-                } else if heard == Heard::Request {
-                    self.on_said(text, lang, spoken).await;
-                } else if self.stops_outside_window(&text).await {
-                    tracing::debug!("stop outside a listening window");
-                    self.interrupt_said(speech_end_ms).await;
-                } else {
-                    // Never the transcript: it is what the user said (ENF-10).
-                    tracing::info!(state = ?self.listen.state(), "not a request, voice ignored");
-                }
-                // The final request replaces the partial text shown.
-                self.bus.publish(
-                    None,
-                    Event::ListenPartial {
-                        text: String::new(),
-                    },
-                );
-                // A request that closed the window and started nothing
-                // leaves nothing to end the listening.
-                self.listen.settle().await;
+                self.on_final(text, lang, spoken).await;
             }
             VoiceEvent::Partial { text } => self.listen.partial(text),
             VoiceEvent::StopHeard {
@@ -175,9 +154,40 @@ impl Orchestrator {
         }
     }
 
+    /// A final transcript: judged while Jarvis is busy, else a rest, a
+    /// request or a stop outside a window, then the partial text cleared.
+    async fn on_final(self: &Arc<Self>, text: String, lang: Lang, spoken: SpokenAt) {
+        if self.judged_while_busy(&text).await {
+            self.judge_spoken(text, lang, spoken);
+        } else {
+            let heard = self.hears(&text, spoken).await;
+            if heard == Heard::AsRest {
+                self.on_rest(text, lang, spoken).await;
+            } else if heard == Heard::Request {
+                self.on_said(text, lang, spoken).await;
+            } else if self.stops_outside_window(&text).await {
+                tracing::debug!("stop outside a listening window");
+                self.interrupt_said(spoken.end_ms).await;
+            } else {
+                // Never the transcript: it is what the user said (ENF-10).
+                tracing::info!(state = ?self.listen.state(), "not a request, voice ignored");
+            }
+        }
+        // The final request replaces the partial text shown.
+        self.bus.publish(
+            None,
+            Event::ListenPartial {
+                text: String::new(),
+            },
+        );
+        // A request that closed the window and started nothing
+        // leaves nothing to end the listening.
+        self.listen.settle().await;
+    }
+
     /// What `text`, said at `spoken`, is to Jarvis: the rest of the last
     /// request, or one the listening window hears.
-    async fn hears(&self, text: &str, spoken: SpokenAt) -> Heard {
+    pub(super) async fn hears(&self, text: &str, spoken: SpokenAt) -> Heard {
         match DirectCommand::recognize(text) {
             // « Le fichier notes.txt… tu peux le supprimer »: with no card
             // to answer, these words are for the model, joined or not. What is

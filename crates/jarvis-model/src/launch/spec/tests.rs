@@ -108,10 +108,12 @@ fn each_screen_reading_bounds_an_image_by_its_tokens() {
 }
 
 #[test]
-fn serves_one_turn_at_a_time() {
+fn serves_four_turns_at_once_with_the_full_context() {
     let dir = models();
     let args = args(&spec(&profile(), dir.path()).unwrap());
-    assert!(has_pair(&args, "--parallel", "1"));
+    assert!(has_pair(&args, "--parallel", "4"));
+    assert!(args.contains(&"--kv-unified".to_owned()));
+    assert!(has_pair(&args, "--ctx-size", "32768"));
 }
 
 #[test]

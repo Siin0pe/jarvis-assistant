@@ -1,5 +1,5 @@
 //! What leaves a plugin's wait without the model: « stop » and « merci » said,
-//! « pause » said or typed, « Arrêter » and the pause of the HUD. The next
+//! « pause » judged while Jarvis speaks, « Arrêter » and the pause of the HUD. The next
 //! request is answered at once, and the turn recorded again without it
 //! (JAR-478, ADR-0155).
 
@@ -17,7 +17,8 @@ use std::time::Duration;
 
 use fakes::{Answer, Behavior, FakeTools, calls, says, text};
 use jarvis_protocol::{
-    Awaits, Command, CommandOutcome, Event, Lang, Timestamp, TurnId, VoiceEvent, VoiceHealth,
+    Awaits, Command, CommandOutcome, Event, Lang, SpokenIntent, Timestamp, TurnId, VoiceEvent,
+    VoiceHealth,
 };
 use serde_json::json;
 use support::{NOW_MS, Setup, ask, said, setup, spoken_turn, until, until_ended, wake};
@@ -87,8 +88,20 @@ async fn an_answer_is_held_to_the_question_until_the_user_leaves() {
 
 #[tokio::test]
 async fn a_word_said_to_leave_frees_the_next_request() {
-    for words in ["Stop.", "Arrête.", "Attends.", "Pause.", "Merci."] {
+    for (words, intent) in [
+        ("Stop.", None),
+        ("Arrête.", Some(SpokenIntent::Stop)),
+        ("Attends.", Some(SpokenIntent::Stop)),
+        ("Pause.", Some(SpokenIntent::Pause)),
+        ("Merci.", None),
+    ] {
         let (mut s, first) = asked(&["Bravo."]).await;
+        s.voice.emit(VoiceEvent::TtsStarted {
+            turn_id: first.clone(),
+        });
+        if let Some(intent) = intent {
+            s.judge.queue(Some(intent));
+        }
         s.voice.emit(said(words, Lang::Fr));
         left(&s, &first).await;
         assert_eq!(next_request(&mut s).await, 1, "{words}");
@@ -97,11 +110,7 @@ async fn a_word_said_to_leave_frees_the_next_request() {
 
 #[tokio::test]
 async fn a_pause_or_a_stop_from_the_screen_frees_the_next_request() {
-    let typed = Command::TurnSubmit {
-        text: "pause".to_owned(),
-        attachments: None,
-    };
-    for command in [typed, Command::ListenPause, Command::ConversationSuspend] {
+    for command in [Command::ListenPause, Command::ConversationSuspend] {
         let (mut s, first) = asked(&["Bravo."]).await;
         assert_eq!(
             s.orchestrator.try_handle(command.clone()).await,
@@ -189,7 +198,7 @@ async fn thanks_over_a_card_leaves_the_wait_and_keeps_the_card() {
 
 #[tokio::test(start_paused = true)]
 async fn leaving_over_a_card_reaches_a_question_asked_two_turns_ago() {
-    for words in ["Merci.", "Pause.", "Stop."] {
+    for words in ["Merci.", "Stop."] {
         let s = Asked::later_in_a_quiz().await;
         s.sounds(500).await;
         s.hears(VoiceEvent::BargeIn).await;

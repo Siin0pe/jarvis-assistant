@@ -50,22 +50,16 @@ fn a_stop_said_after_jarvis_s_echo_cuts_him_with_its_first_word() {
 }
 
 #[test]
-fn the_name_said_after_jarvis_s_echo_cuts_him_and_wakes_him_with_the_request() {
+fn the_name_said_after_jarvis_s_echo_wakes_him_without_cutting_him() {
     let mut rig = over_jarvis("demain il fera beau sur toute la Jarvis, quelle heure est-il ?");
     rig.names = true;
-    let blocks = replay(&mut rig, 3_000, false);
-    let cut = blocks
-        .iter()
-        .position(|events| events.contains(&VoiceEvent::BargeIn))
-        .expect("the name cuts Jarvis");
-    assert!(cut <= by_word(8) + 2, "cut at block {cut}");
-    let mut events: Vec<VoiceEvent> = blocks.into_iter().flatten().collect();
+    let mut events: Vec<VoiceEvent> = replay(&mut rig, 3_000, false)
+        .into_iter()
+        .flatten()
+        .collect();
     events.extend(rig.read(3_000, false, false));
     // The request is the user's words, without his echo.
-    assert_eq!(
-        texts(&events),
-        ["BargeIn", "Wake", "final: quelle heure est-il ?"]
-    );
+    assert_eq!(texts(&events), ["Wake", "final: quelle heure est-il ?"]);
 }
 
 #[test]
@@ -76,10 +70,7 @@ fn a_request_said_after_jarvis_s_echo_in_a_conversation_is_the_user_s_words() {
         .flatten()
         .collect();
     events.extend(rig.read(3_000, false, true));
-    assert_eq!(
-        texts(&events),
-        ["BargeIn", "final: attends quelle heure est-il ?"]
-    );
+    assert_eq!(texts(&events), ["final: attends quelle heure est-il ?"]);
     // The speech began on his echo: the user's start is not known.
     assert_eq!(speech_ms(&events), [None]);
 }

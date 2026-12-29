@@ -7,7 +7,8 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use jarvis_protocol::{
-    AnswerStream, ChatError, ChatModel, ChatRequest, ModelEndpoint, ModelServer,
+    AnswerStream, ChatError, ChatEvent, ChatMessage, ChatModel, ChatRequest, Lang, ModelEndpoint,
+    ModelServer, SpeechJudge, SpokenIntent, Thinking, ToolContent,
 };
 use reqwest::header::CONTENT_TYPE;
 use reqwest::{Client, StatusCode};
@@ -65,6 +66,38 @@ impl LlamaClient {
             .send()
             .await
             .map_err(|err| ChatError::Connection(err.to_string()))?;
+        Self::read_response(response).await
+    }
+
+    /// Sends `request` whose answer must be one JSON object holding one of
+    /// `choices` in its `intent` field (`response_format` with a JSON
+    /// schema).
+    ///
+    /// # Errors
+    ///
+    /// The same as [`chat`](Self::chat).
+    pub async fn chat_choices(
+        &self,
+        endpoint: &ModelEndpoint,
+        request: &ChatRequest,
+        choices: &[&str],
+    ) -> Result<ChatStream, ChatError> {
+        let mut builder = self
+            .client
+            .post(format!("{}/v1/chat/completions", endpoint.base_url))
+            .header(CONTENT_TYPE, "application/json")
+            .body(wire::request_body_choices(request, choices).to_string());
+        if let Some(key) = &endpoint.api_key {
+            builder = builder.bearer_auth(key);
+        }
+        let response = builder
+            .send()
+            .await
+            .map_err(|err| ChatError::Connection(err.to_string()))?;
+        Self::read_response(response).await
+    }
+
+    async fn read_response(response: reqwest::Response) -> Result<ChatStream, ChatError> {
         match response.status() {
             StatusCode::OK => Ok(ChatStream::new(response)),
             StatusCode::UNAUTHORIZED => Err(ChatError::Unauthorized),
@@ -126,5 +159,99 @@ impl ChatModel for LocalModel {
             .ok_or_else(|| ChatError::Connection("the model server is not ready".to_owned()))?;
         let stream = self.client.chat(&endpoint, request).await?;
         Ok(Box::new(stream))
+    }
+}
+
+/// The four labels of the short intent request, in the words the model must
+/// answer with.
+const INTENT_LABELS: [&str; 4] = ["stop", "pause", "rien", "demande"];
+
+/// What the short intent request tells the model. It names no phrase of the
+/// user: each sentence is read on its own.
+const JUDGE_RULES: &str = "You classify one sentence heard by a voice assistant while it is \
+     thinking or speaking. Answer only with JSON: {\"intent\":\"...\"}.\n\
+     stop: the user tells the assistant to stop now.\n\
+     pause: the user tells the assistant to pause or stop listening.\n\
+     rien: the sentence is not addressed to the assistant, is background speech or his own \
+     voice, or asks nothing.\n\
+     demande: the user asks the assistant something new.";
+
+/// Parses the intent answer: a JSON object with only `intent` and one of the
+/// four labels.
+fn parse_intent(answer: &str) -> Option<SpokenIntent> {
+    #[derive(Debug, serde::Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Reply {
+        intent: String,
+    }
+    let reply: Reply = serde_json::from_str(answer.trim()).ok()?;
+    match reply.intent.as_str() {
+        "stop" => Some(SpokenIntent::Stop),
+        "pause" => Some(SpokenIntent::Pause),
+        "rien" => Some(SpokenIntent::Nothing),
+        "demande" => Some(SpokenIntent::Request),
+        _ => None,
+    }
+}
+
+#[async_trait]
+impl SpeechJudge for LocalModel {
+    async fn judge(&self, model: &str, text: &str, lang: Lang) -> Option<SpokenIntent> {
+        let endpoint = self.server.endpoint().await?;
+        let request = ChatRequest {
+            model: model.to_owned(),
+            messages: vec![
+                ChatMessage::System(format!(
+                    "{JUDGE_RULES}\nThe sentence is in {}.",
+                    lang.code()
+                )),
+                ChatMessage::User(vec![ToolContent::Text {
+                    text: text.to_owned(),
+                }]),
+            ],
+            tools: Vec::new(),
+            thinking: Thinking::Off,
+        };
+        let mut stream = self
+            .client
+            .chat_choices(&endpoint, &request, &INTENT_LABELS)
+            .await
+            .ok()?;
+        let mut answer = String::new();
+        loop {
+            match stream.next().await {
+                Ok(Some(ChatEvent::Text(text))) => answer.push_str(&text),
+                Ok(Some(ChatEvent::Finished(_)) | None) => break,
+                Ok(Some(_)) => {}
+                Err(_) => return None,
+            }
+        }
+        parse_intent(&answer)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::parse_intent;
+    use jarvis_protocol::SpokenIntent;
+
+    #[test]
+    fn the_intent_answer_reads_each_label_and_refuses_the_rest() {
+        for (answer, intent) in [
+            ("{\"intent\":\"stop\"}", SpokenIntent::Stop),
+            ("{\"intent\":\"pause\"}", SpokenIntent::Pause),
+            ("{\"intent\":\"rien\"}", SpokenIntent::Nothing),
+            ("{\"intent\":\"demande\"}", SpokenIntent::Request),
+        ] {
+            assert_eq!(parse_intent(answer), Some(intent), "{answer}");
+        }
+        for answer in [
+            "",
+            "stop",
+            "{\"intent\":\"other\"}",
+            "{\"intent\":\"stop\",\"why\":\"x\"}",
+        ] {
+            assert_eq!(parse_intent(answer), None, "{answer}");
+        }
     }
 }

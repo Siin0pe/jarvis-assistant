@@ -404,6 +404,30 @@ pub trait ChatModel: Send + Sync {
     async fn chat(&self, request: &ChatRequest) -> Result<Box<dyn AnswerStream>, ChatError>;
 }
 
+/// What a sentence heard while Jarvis thinks or speaks asks for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum SpokenIntent {
+    /// Stop Jarvis now, without the model's own answer.
+    Stop,
+    /// Pause listening and stop the current turn.
+    Pause,
+    /// Nothing addressed to Jarvis: another voice, background speech or an
+    /// empty remark.
+    Nothing,
+    /// A new request for the model.
+    Request,
+}
+
+/// The short model request that judges a sentence heard while Jarvis thinks
+/// or speaks. `jarvis-model` implements it for llama-server's spare slots.
+#[async_trait]
+pub trait SpeechJudge: Send + Sync {
+    /// Judges `text`, said in `lang`, on the model named `model`. `None`
+    /// when the model is not ready or its answer cannot be read: the caller
+    /// leaves the running turn alone.
+    async fn judge(&self, model: &str, text: &str, lang: Lang) -> Option<SpokenIntent>;
+}
+
 /// A streamed answer of the model.
 #[async_trait]
 pub trait AnswerStream: Send {

@@ -2,16 +2,16 @@
 //! sending them to the model, in French and English, on fixed word
 //! families. Only an utterance that is nothing but the
 //! command counts: « stop, en fait cherche-moi… » is a request for the model.
-//! « stop » said several times, or with its other phrases (« stop, stop »,
-//! « stop, arrête »), is still a stop: it is never a request. A « oui » is read
-//! the same way (« ouais, vas-y »), and with the verb of the step it accepts
+//! « stop » said several times (« stop, stop ») is still a stop: it is never
+//! a request. A « oui » is read the same way
+//! (« ouais, vas-y »), and with the verb of the step it accepts
 //! (« euh, oui, annule »).
 
 use std::sync::LazyLock;
 
 use caseless::Caseless;
 use jarvis_protocol::spoken_name::is_spoken_name;
-use jarvis_protocol::stop_words::{STOP_PHRASES, nothing_but};
+use jarvis_protocol::stop_words::{STOP, nothing_but};
 use jarvis_protocol::{PermissionReason, PlannedCall, ToolPlan};
 use unicode_normalization::UnicodeNormalization;
 use unicode_normalization::char::is_combining_mark;
@@ -29,23 +29,21 @@ pub(crate) use refusal::Refusal;
 pub use step_verb::StepVerb;
 
 /// Each command's phrases in every language, French then English, but those of
-/// [`DirectCommand::Interrupt`], the protocol's [`STOP_PHRASES`]. Every
+/// [`DirectCommand::Interrupt`], the single word [`STOP`]. Every
 /// language is checked whatever the transcript's: speech recognition may tag a
 /// short word with the wrong one. A phrase belongs to one command only. Keep
 /// the lists short: anything else goes to the model.
 static PHRASES: LazyLock<Vec<(DirectCommand, &'static [&'static str])>> =
     LazyLock::new(|| fr::PHRASES.iter().chain(en::PHRASES).copied().collect());
 
-/// The words of each phrase of [`STOP_PHRASES`] and [`PHRASES`] and its
-/// command, split once.
+/// The words of [`STOP`] and of each phrase of [`PHRASES`] and its command,
+/// split once.
 static SPLIT_PHRASES: LazyLock<Vec<(Vec<String>, DirectCommand)>> = LazyLock::new(|| {
-    let stops = STOP_PHRASES
-        .iter()
-        .map(|(phrase, _)| (words(phrase), DirectCommand::Interrupt));
+    let stop = vec![(vec![STOP.to_owned()], DirectCommand::Interrupt)];
     let others = PHRASES
         .iter()
         .flat_map(|(command, phrases)| phrases.iter().map(|phrase| (words(phrase), *command)));
-    stops.chain(others).collect()
+    stop.into_iter().chain(others).collect()
 });
 
 /// What a « oui » may be said with, split once.
@@ -87,10 +85,9 @@ impl DirectCommand {
     /// ```
     /// use jarvis_core::DirectCommand;
     ///
-    /// assert_eq!(DirectCommand::recognize("Jarvis, pause !"), Some(DirectCommand::Pause));
+    /// assert_eq!(DirectCommand::recognize("Jarvis, stop !"), Some(DirectCommand::Interrupt));
     /// assert_eq!(DirectCommand::recognize("C’est bon, merci."), None);
     /// assert_eq!(DirectCommand::recognize("Stop le minuteur."), None);
-    /// assert_eq!(DirectCommand::recognize("Stop, stop !"), Some(DirectCommand::Interrupt));
     /// assert_eq!(DirectCommand::recognize("Ouais, vas-y."), Some(DirectCommand::Yes));
     /// ```
     #[must_use]
@@ -135,7 +132,7 @@ impl DirectCommand {
 }
 
 /// The command `said` asks for with several phrases one after the other:
-/// « stop, arrête », « ouais, vas-y », « oui, annule ».
+/// « stop, stop », « ouais, vas-y », « oui, annule ».
 fn in_a_row(said: &[String]) -> Option<DirectCommand> {
     use DirectCommand::{ConfirmStep, Interrupt, Yes};
     let of = |wanted: DirectCommand| {

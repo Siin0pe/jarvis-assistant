@@ -60,23 +60,15 @@ fn at_rest_the_second_pass_writes_a_call_s_request_and_hears_nothing_else() {
 /// rest.
 #[test]
 fn a_stop_never_waits_for_the_second_pass() {
-    for text in [
-        "Stop, arrête-toi",
-        "Jarvis, stop, tais-toi",
-        "be quiet, stop it",
-        "J'arvis, ça suffit",
-    ] {
+    for text in ["Stop", "Jarvis, stop, stop"] {
         let mut rig = two_pass(text, "autre chose");
         assert_eq!(texts(&rig.utterance(true)), [format!("final: {text}")]);
         assert_eq!(rig.asked.load(Ordering::SeqCst), 0, "{text}");
     }
-    for text in ["Jarvis, stop, tais-toi", "OK Jarvis, stop, tais-toi"] {
+    for text in ["Jarvis, stop, stop", "OK Jarvis, stop, stop"] {
         let mut rig = two_pass(text, "Jarvis, autre chose.");
         rig.names = true;
-        assert_eq!(
-            texts(&rig.utterance(false)),
-            ["Wake", "final: stop, tais-toi"]
-        );
+        assert_eq!(texts(&rig.utterance(false)), ["Wake", "final: stop, stop"]);
         assert_eq!(rig.asked.load(Ordering::SeqCst), 0, "{text}");
     }
 }

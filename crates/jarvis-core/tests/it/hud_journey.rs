@@ -1,6 +1,6 @@
 //! What the HUD receives for a spoken exchange, from the core itself: the
 //! wake word, a request that calls a tool, its answer spoken,
-//! then « Jarvis, pause ». The events are the ones the orchestrator
+//! then a pause from the HUD. The events are the ones the orchestrator
 //! publishes on the fake voice, in the order it publishes them; the HUD's
 //! test replays them through its store and checks the orb and the central
 //! core go through every state (`src/lib/stores/journey.test.ts`).
@@ -19,7 +19,7 @@ use crate::support::orchestrator as support;
 
 use fakes::{FakeTools, calls, returns, says};
 use jarvis_protocol::{
-    Event, EventEnvelope, Lang, LatencyStats, ListenState, TurnId, VoiceEvent, WakeSource,
+    Command, Event, EventEnvelope, Lang, LatencyStats, ListenState, TurnId, VoiceEvent, WakeSource,
 };
 use support::{next, said, setup, until, until_ended, woke};
 
@@ -126,8 +126,11 @@ async fn a_spoken_exchange_publishes_every_state_the_hud_draws() {
         );
     }
 
-    // « Jarvis, pause » in the follow-up window.
-    s.voice.emit(said("Jarvis, pause.", Lang::Fr));
+    // A pause from the HUD in the follow-up window.
+    s.orchestrator
+        .try_handle(Command::ListenPause)
+        .await
+        .unwrap();
     seen.extend(
         until(&mut s.events, |envelope| {
             envelope.event

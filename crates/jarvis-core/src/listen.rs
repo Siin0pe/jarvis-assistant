@@ -60,8 +60,9 @@ use transition::{Request, Rest, next};
 /// exchange for [`ListenTimeouts::auto_pause`], Jarvis goes back to rest
 /// (EF-28); for [`ListenTimeouts::session_end`], the conversation closes as
 /// `listen.stop` closes it, and the next wake opens a new one (ADR-0083);
-/// neither while a turn runs or Jarvis speaks. Only a pause asked for
-/// (« pause », `listen.pause`, `conversation.suspend`) leads to `Paused`, which keeps the
+/// neither while a turn runs or Jarvis speaks. Only a pause asked for (the
+/// short intent request's `pause`, `listen.pause`, `conversation.suspend`)
+/// leads to `Paused`, which keeps the
 /// conversation for as long as it lasts. Only what addresses Jarvis counts
 /// as an exchange: a request accepted (its turn), an answer, a card
 /// answered. Speech alone holds neither the rest nor the window: a
@@ -166,6 +167,13 @@ impl ListenController {
         self.state() == ListenState::Active && self.timers.lock().window.is_some()
     }
 
+    /// Whether a turn runs or Jarvis speaks: a sentence heard now is judged
+    /// by the short intent request before it acts.
+    #[must_use]
+    pub fn busy(&self) -> bool {
+        self.timers.lock().busy()
+    }
+
     /// Wakes Jarvis (EF-01): from `Idle`, goes on with the conversation
     /// kept at rest or opens one, resumes the paused one (EF-26), and opens
     /// a listening window of
@@ -212,8 +220,9 @@ impl ListenController {
     }
 
     /// Stops listening and keeps the conversation (EF-26), for as long as
-    /// the pause lasts: only the user asks for it (« pause »,
-    /// `listen.pause`, `conversation.suspend`). At rest, nothing changes. Returns the new state.
+    /// the pause lasts: only the user asks for it (the short intent request's
+    /// `pause`, `listen.pause`, `conversation.suspend`). At rest, nothing
+    /// changes. Returns the new state.
     pub async fn pause(&self) -> ListenState {
         self.apply(Request::Pause).await
     }
@@ -352,6 +361,18 @@ impl ListenController {
                 .await;
         }
         heard
+    }
+
+    /// Consumes the utterance's transcript without counting it as a request:
+    /// the short intent request judged it as nothing, a stop or a pause.
+    pub(crate) async fn forget_transcript(&self, said: Said) {
+        let _order = self.order.lock().await;
+        let state = self.state();
+        let mut timers = self.timers.lock();
+        let marks = Marks::of(&timers, tokio::time::Instant::now());
+        timers.utterance = None;
+        timers.transcript = None;
+        journal::transcript(state, &marks, &said, OnTranscript::Ignored);
     }
 
     /// An exchange that is not a turn happened now (a card answered by

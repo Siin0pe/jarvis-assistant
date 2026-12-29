@@ -13,7 +13,7 @@ mod fr;
 
 use std::time::Duration;
 
-use jarvis_protocol::stop_words::{OverVoice, STOP_PHRASES};
+use jarvis_protocol::stop_words::STOP;
 use jarvis_protocol::{
     CommandError, Lang, Millis, ModelProfile, Timestamp, ToolCall, Turn, TurnContext, TurnStatus,
     UserInput,
@@ -23,7 +23,7 @@ use super::Orchestrator;
 use super::spoken::SpokenAt;
 use super::state::{OpenRequest, Shared};
 use super::turn_log::TurnLog;
-use crate::direct_command::{Refusal, StepVerb, without_hesitations, without_name, words};
+use crate::direct_command::{Refusal, StepVerb, without_hesitations, without_name};
 use crate::sessions::only_loads;
 
 /// Longest time from a turn's start to speech that goes on with its
@@ -39,13 +39,9 @@ const ENDS_WITHIN: Duration = Duration::from_millis(200);
 /// adds to one; the same number.
 const RESTS_IN_A_ROW: u8 = 3;
 
-/// Whether `word`, without accents, cuts Jarvis said alone: « stop »,
-/// « arrête ». The other stops open a request too (« silence radio… »).
+/// Whether `word`, without accents, cuts Jarvis said alone: « stop ».
 fn cuts(word: &str) -> bool {
-    STOP_PHRASES
-        .iter()
-        .filter(|(_, over)| *over != OverVoice::NoCut)
-        .any(|(phrase, _)| words(phrase) == [word])
+    word == STOP
 }
 
 /// Whether `rest`, in `lang`, takes back the request it follows.

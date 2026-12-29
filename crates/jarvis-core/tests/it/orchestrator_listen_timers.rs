@@ -4,9 +4,9 @@
 //! speech started in one; the end of a window, « merci » and a minute
 //! without an exchange take Jarvis back to rest, the conversation kept
 //! (EF-28), whatever voice talks in the room without a request; a voice
-//! test from the settings is no answer and opens no window; « arrête de
-//! m'écouter » pauses, what is said next opens no turn, and the pause keeps
-//! the conversation however long it lasts; after three requests in a row
+//! test from the settings is no answer and opens no window; a pause keeps
+//! the conversation, what is said next opens no turn, and it lasts however
+//! long; after three requests in a row
 //! without the wake word, the answer takes Jarvis back to rest; five
 //! minutes without an exchange close the conversation (ADR-0083); a reply
 //! in a follow-up window starts its turn, a flow of speech none; a last request that starts nothing takes Jarvis back to rest.
@@ -302,12 +302,15 @@ async fn a_voice_talking_in_the_room_does_not_hold_the_return_to_rest() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn stop_listening_to_me_pauses_and_the_pause_keeps_the_conversation() {
+async fn a_pause_keeps_the_conversation() {
     let (mut s, _listener) = woken_for(&["Un.", "Il est midi."]).await;
     s.voice.emit(said("Compte avec moi.", Lang::Fr));
     turn_for(&mut s, "Compte avec moi.").await;
     let conversation = s.orchestrator.session().id;
-    s.voice.emit(said("Arrête de m'écouter.", Lang::Fr));
+    assert_eq!(
+        s.orchestrator.try_handle(Command::ListenPause).await,
+        Ok(CommandOutcome::Accepted)
+    );
     until(&mut s.events, |envelope| {
         envelope.event
             == Event::ListenState {

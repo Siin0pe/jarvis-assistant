@@ -99,7 +99,7 @@ pub(in crate::permissions) fn core_policy(tool: &str) -> Option<ToolRules> {
             ..reads(name)
         },
         // `listen.pause` and `turn.stop` only take a capability away, as
-        // the direct commands « pause » and « stop » do with no card:
+        // the short intent request's pause and « stop » do with no card:
         // nothing to announce or confirm, even after text from outside
         // asked for it.
         CoreToolName::UiShow

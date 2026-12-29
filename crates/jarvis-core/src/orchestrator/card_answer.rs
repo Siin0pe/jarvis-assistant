@@ -176,7 +176,6 @@ impl Orchestrator {
             DirectCommand::ConfirmStep(verb) => (UserDecision::AllowOnce, Some(verb)),
             DirectCommand::Interrupt
             | DirectCommand::CloseFollowUp
-            | DirectCommand::Pause
             | DirectCommand::EndSession
             | DirectCommand::Repeat
             | DirectCommand::Shorter

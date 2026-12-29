@@ -1,6 +1,6 @@
 # ADR-0188: A stop heard while Jarvis thinks ends the turn before its transcript
 
-- Status: Proposed
+- Status: Proposed; the immediate stop lexicon is « stop » alone per [ADR-0195](ADR-0195-four-slots-and-a-short-intent-request.md)
 - Date: 2026-12-29
 - Ticket: JAR-657
 - Extends: [ADR-0043](ADR-0043-listening-thread-recognizer-and-barge-in.md) (interruption from the partial text) and [ADR-0165](ADR-0165-non-blocking-turn-interruption.md) (how a turn is closed)
