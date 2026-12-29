@@ -74,7 +74,7 @@ async fn a_stop_heard_while_jarvis_thinks_ends_the_turn_before_its_transcript() 
     let mut s = listening(vec![thinking()]).await;
     s.voice.emit(said("Résume le mail.", Lang::Fr));
     let (turn, _) = started(&mut s).await;
-    assert_eq!(s.voice.started(), [turn.clone()]);
+    assert_eq!(s.voice.started(), std::slice::from_ref(&turn));
 
     s.voice.emit(stop_heard(&turn, NOW_MS));
     let seen = until_ended(&mut s.events, &turn).await;
