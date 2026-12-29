@@ -6,7 +6,8 @@ use serde_json::json;
 
 use jarvis_plugins::test_support::{complete, request, text_of};
 
-use super::{CANCELLED, CancellationToken, OfficeServer};
+use super::{CANCELLED, CancellationToken, OfficeServer, Work, run};
+use crate::error::OfficeError;
 use fakes::{Failure, FakeExcel, FakePowerPoint, FakeWord};
 
 /// A server over the three fakes, with one document each.
@@ -313,6 +314,24 @@ async fn a_cancelled_call_touches_no_document() {
         .await
         .expect_err("the call is cancelled");
     assert!(error.message.contains(CANCELLED), "{error:?}");
+    assert!(edited.lock().is_empty());
+}
+
+#[test]
+fn run_refuses_a_cancelled_call_before_touching_word() {
+    let (word, edited) = FakeWord::new();
+    let server = OfficeServer::new(word, FakePowerPoint::empty(), FakeExcel::empty());
+    let args = serde_json::from_value(json!({
+        "document": "Rapport.docx",
+        "action": "replace",
+        "find": "old",
+        "replace": "new"
+    }))
+    .expect("the edit arguments parse");
+    let cancel = CancellationToken::new();
+    cancel.cancel();
+    let error = run(&server, Work::Edit(args), &cancel).expect_err("a cancelled call stops at run");
+    assert!(matches!(error, OfficeError::Cancelled), "{error:?}");
     assert!(edited.lock().is_empty());
 }
 

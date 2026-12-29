@@ -43,10 +43,6 @@ pub fn initial(stored: Option<OnboardingProgress>) -> JourneyStart {
     JourneyStart { step, open }
 }
 
-/// **The microphone step may be passed** (« Passer »). The wake on the name
-/// then stays on and the microphone on the system's.
-pub const MICROPHONE_MAY_BE_PASSED: bool = true;
-
 /// **The language model downloads in the background from the voice step.**
 /// The first step after which the language model and its vision projector are
 /// wanted: the user has chosen the folder first, then the model, and the
@@ -96,15 +92,15 @@ pub fn may_leave(step: OnboardingStep, facts: Facts) -> Result<(), &'static str>
     match step {
         // Welcome and the machine inform; no result blocks the journey. The
         // room on the models' disk is checked apart (`check_room`), as it
-        // reads the disk. The voice step accepts what is preselected.
+        // reads the disk. The voice step accepts what is preselected. The
+        // microphone step may be passed (ADR-0072).
         OnboardingStep::Folder
         | OnboardingStep::Welcome
         | OnboardingStep::Machine
-        | OnboardingStep::Voice => Ok(()),
+        | OnboardingStep::Voice
+        | OnboardingStep::Microphone => Ok(()),
         OnboardingStep::Model if facts.profile_chosen => Ok(()),
         OnboardingStep::Model => Err("a model profile must be chosen first (profile.select)"),
-        OnboardingStep::Microphone if MICROPHONE_MAY_BE_PASSED => Ok(()),
-        OnboardingStep::Microphone => Err("the wake word must be heard first"),
         OnboardingStep::Download if facts.models_ready => Ok(()),
         OnboardingStep::Download => Err("the models are not all installed yet"),
         // The last step is left by `onboarding.finish`, not by a move.

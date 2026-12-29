@@ -57,22 +57,11 @@ pub(super) enum Assessed {
 /// Why a path at `place` is refused with no question, `None` when it is not.
 fn refusal(place: Place, canonical: &str) -> Option<String> {
     match place {
-        // Jarvis's own settings: a « oui » obtained by a text the model read
-        // would let it rewrite its own permissions.
-        Place::Data => Some(format!("{canonical} is in Jarvis's data folder")),
-        // The models it runs: refused like the data folder, even absent
-        // (ADR-0128).
-        Place::Models => Some(format!("{canonical} is in Jarvis's models folder")),
-        // Its programs and the manifests read at the next start: a write
-        // there changes what runs without a card (ADR-0077).
-        Place::Installation => Some(format!("{canonical} is in Jarvis's installation folder")),
-        // The user's own choice, made in the settings: no question.
-        Place::Forbidden => Some(format!("{canonical} is in a folder the user forbids")),
-        // Deleting or moving the folder takes what it holds along.
-        Place::HoldsData => Some(format!("{canonical} holds Jarvis's data folder")),
-        Place::HoldsModels => Some(format!("{canonical} holds Jarvis's models folder")),
-        Place::HoldsInstallation => Some(format!("{canonical} holds Jarvis's installation folder")),
-        Place::HoldsForbidden => Some(format!("{canonical} holds a folder the user forbids")),
+        // Jarvis's own settings, models (ADR-0128), installation (ADR-0077)
+        // and user-forbidden folders: refused with no question, as is a
+        // change to a folder that holds one of them (ADR-0054).
+        Place::Refused { holds: false, name } => Some(format!("{canonical} is in {name}")),
+        Place::Refused { holds: true, name } => Some(format!("{canonical} holds {name}")),
         Place::Protected | Place::HoldsProtected | Place::Elsewhere => None,
     }
 }
@@ -137,15 +126,7 @@ fn judge_paths<'a>(
                     }
                 }
             }
-            Place::Data
-            | Place::Models
-            | Place::Installation
-            | Place::Forbidden
-            | Place::HoldsData
-            | Place::HoldsModels
-            | Place::HoldsInstallation
-            | Place::HoldsForbidden
-            | Place::Elsewhere => {}
+            Place::Refused { .. } | Place::Elsewhere => {}
         }
         canonical_paths.push((pointer, canonical));
     }
