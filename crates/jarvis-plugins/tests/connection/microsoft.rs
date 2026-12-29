@@ -214,11 +214,10 @@ fn answer(url: &Url, seen: &Seen, state: &mut State) -> (&'static str, String, S
             ("401 Unauthorized", String::new(), String::new())
         }
         "/v1.0/me" => ok(json!({ "userPrincipalName": "me@example.com" })),
-        "/v1.0/me/messages" if seen.line.starts_with("POST") => (
-            "201 Created",
-            String::new(),
-            json!({ "id": "draft-1" }).to_string(),
-        ),
+        // Its body is lost: the status alone says the draft is saved.
+        "/v1.0/me/messages" if seen.line.starts_with("POST") => {
+            ("201 Created", String::new(), String::new())
+        }
         "/v1.0/me/messages" | "/v1.0/me/mailFolders/inbox/messages" => ok(json!({
             "value": [{
                 "id": "AAk=/../_1",
@@ -400,7 +399,7 @@ async fn finds_reads_and_drafts_mails() {
     assert!(!search.line.contains("orderby"), "{}", search.line);
 
     // The id given is one a later turn keeps: letters and digits (ADR-0180).
-    let listed: Value = serde_json::from_str(&text(&found)).unwrap();
+    let listed: Value = serde_json::from_str(text(&found)).unwrap();
     let id = listed["emails"][0]["id"].as_str().unwrap();
     assert!(id.bytes().all(|byte| byte.is_ascii_alphanumeric()), "{id}");
 

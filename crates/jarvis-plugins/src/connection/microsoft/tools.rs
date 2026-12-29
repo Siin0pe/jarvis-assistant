@@ -170,6 +170,12 @@ fn recipient(text: &str) -> Option<Recipient> {
         Some((name, address)) => (name.trim(), address),
         None => ("", text),
     };
+    // Some senders' name is their own address, in another case or in quotes.
+    let name = if name.trim_matches(['\'', '"']).eq_ignore_ascii_case(address) {
+        ""
+    } else {
+        name
+    };
     // A second person in the name would be left out without a word.
     if name.contains(['<', '>', '@']) {
         return None;
@@ -364,7 +370,11 @@ mod tests {
 
     #[test]
     fn a_recipient_is_one_address() {
-        for one in ["paul@example.com", "Paul <paul@example.com>"] {
+        for one in [
+            "paul@example.com",
+            "Paul <paul@example.com>",
+            "'Paul@example.com' <paul@example.com>",
+        ] {
             assert!(recipients("to", &[one.to_owned()]).is_ok(), "{one}");
         }
         for wrong in [
