@@ -88,7 +88,7 @@ fn fill_with(template: &str, arguments: &Value, string: impl Fn(&str, &str) -> S
 mod tests {
     use serde_json::json;
 
-    use super::*;
+    use super::{brief, fill, spoken};
 
     #[test]
     fn a_receipt_shortens_its_paths_and_keeps_the_folders_of_a_move() {

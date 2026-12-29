@@ -164,7 +164,10 @@ pub(crate) fn tooltip(
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{
+        Catalogues, Choice, Command, HudScreen, Item, Lang, ListenState, UpdateState, choose,
+        label, labels, tooltip, update_waits,
+    };
 
     fn texts() -> Catalogues {
         crate::i18n::catalogues().unwrap()

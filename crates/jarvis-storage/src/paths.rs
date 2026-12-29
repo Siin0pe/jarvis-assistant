@@ -281,7 +281,7 @@ impl DataDir {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{DataDir, Path, PluginId};
 
     #[test]
     fn files_live_under_the_root() {

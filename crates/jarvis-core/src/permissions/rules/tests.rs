@@ -3,7 +3,7 @@
 use jarvis_protocol::{PluginId, ToolCallId};
 use serde_json::{Value, json};
 
-use super::*;
+use super::{Decision, PermissionRule, RuleError, Rules, ToolCall};
 
 pub(in crate::permissions) fn call(tool: &str, arguments: Value) -> ToolCall {
     ToolCall {

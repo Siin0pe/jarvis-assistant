@@ -199,7 +199,9 @@ pub(super) enum Deadline {
 mod tests {
     use tokio_util::sync::CancellationToken;
 
-    use super::*;
+    use super::{
+        Deadline, Duration, Instant, Key, Opener, TRANSCRIPT_WAIT, Timers, TurnId, Utterance,
+    };
 
     #[test]
     fn each_deadline_has_its_own_slot() {

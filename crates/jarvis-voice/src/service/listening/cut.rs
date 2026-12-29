@@ -40,7 +40,7 @@ fn cut(speaker: Option<&Speaker>, mut to_core: impl FnMut(VoiceEvent)) {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{VoiceEvent, cut};
 
     #[test]
     fn a_barge_in_without_a_voice_is_still_told_to_the_core() {

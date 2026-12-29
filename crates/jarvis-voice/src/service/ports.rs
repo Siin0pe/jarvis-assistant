@@ -147,7 +147,7 @@ impl VoiceStartError {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{CaptureError, VoiceHealth, VoiceStartError};
 
     #[test]
     fn a_missing_microphone_is_no_device_and_the_rest_a_failure() {

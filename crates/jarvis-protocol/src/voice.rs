@@ -279,7 +279,7 @@ pub enum VoiceEvent {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{Lang, ListenState, VoiceEvent, VoiceHealth, VoiceLevels};
 
     #[test]
     fn a_language_code_and_a_listen_state_name_are_what_serde_writes() {

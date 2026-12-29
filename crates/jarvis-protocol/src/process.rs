@@ -31,7 +31,7 @@ impl fmt::Debug for ProcessExit {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::ProcessExit;
 
     #[test]
     fn debug_hides_the_error_line() {

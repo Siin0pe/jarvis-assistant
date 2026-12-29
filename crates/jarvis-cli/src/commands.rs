@@ -270,7 +270,7 @@ fn or_none<T: std::fmt::Display>(value: Option<&T>) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{ModelHealth, model, printable};
 
     #[test]
     fn nothing_a_terminal_obeys_is_printed() {

@@ -142,7 +142,7 @@ impl Whole {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::Whole;
 
     #[test]
     fn audio_past_the_longest_utterance_is_dropped_until_the_next_one() {

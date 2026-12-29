@@ -42,7 +42,7 @@ impl fmt::Debug for AccountAddress {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{ACCOUNT_ADDRESS_MAX_CHARS, AccountAddress};
 
     #[test]
     fn only_one_whole_address_is_kept() {

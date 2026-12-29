@@ -60,7 +60,7 @@ pub(super) fn is_accent(c: char) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::readable;
 
     /// `text` as said, its spaces tidied as the filter does.
     fn said(text: &str) -> Option<String> {

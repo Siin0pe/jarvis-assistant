@@ -26,7 +26,7 @@ pub(super) fn also_disabled(lang: Lang, names: &[String]) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{Lang, also_disabled};
 
     fn names(items: &[&str]) -> Vec<String> {
         items.iter().map(|&item| item.to_owned()).collect()

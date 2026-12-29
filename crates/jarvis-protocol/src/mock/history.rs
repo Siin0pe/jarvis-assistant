@@ -258,7 +258,10 @@ pub fn all() -> Result<Vec<(&'static str, Exchanges)>, StoreError> {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{
+        Command, CommandOutcome, DEMO_MIDNIGHT_MS, DEMO_NOW_MS, HOUR_MS, HistoryQuery, PASTS,
+        SessionId, SessionStore, all, demo_store,
+    };
 
     #[test]
     fn the_demo_now_is_the_morning_of_7_december_2026_in_paris() {

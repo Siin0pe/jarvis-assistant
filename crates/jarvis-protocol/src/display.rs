@@ -99,7 +99,7 @@ pub struct ScreenInfo {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{DisplaySettings, PixelSize};
 
     #[test]
     fn an_empty_size_does_not_exist() {

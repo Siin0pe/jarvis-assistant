@@ -49,7 +49,7 @@ fn theme_not_recorded(lang: Lang) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{Lang, theme_not_recorded};
 
     #[test]
     fn a_theme_that_cannot_be_saved_says_so_in_the_users_language() {

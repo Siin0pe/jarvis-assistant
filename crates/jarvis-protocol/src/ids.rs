@@ -79,7 +79,7 @@ string_id!(
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{SessionId, TurnId};
 
     #[test]
     fn an_id_keeps_the_text_it_was_given() {

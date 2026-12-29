@@ -85,7 +85,7 @@ fn parsed(written: &str) -> Result<Time, SystemError> {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{Asked, Number, SystemError, duration, when};
 
     #[test]
     fn a_night_ends_the_next_day() {

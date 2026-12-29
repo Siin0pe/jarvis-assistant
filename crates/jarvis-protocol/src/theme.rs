@@ -50,7 +50,7 @@ pub struct Theme {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{Appearance, Theme};
 
     #[test]
     fn the_default_theme_is_dark_and_jarvis() {

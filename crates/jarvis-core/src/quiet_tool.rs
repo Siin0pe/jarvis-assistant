@@ -118,7 +118,7 @@ mod tests {
     use jarvis_protocol::{PluginId, ToolCallId};
     use serde_json::Value;
 
-    use super::*;
+    use super::{CORE_PLUGIN, LISTEN_PAUSE, Quiet, TURN_STOP, ToolCall, check, json, quiet, specs};
 
     fn call(tool: &str, arguments: Value) -> ToolCall {
         ToolCall {

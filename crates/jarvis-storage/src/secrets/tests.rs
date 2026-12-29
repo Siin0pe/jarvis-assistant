@@ -1,4 +1,6 @@
-use super::*;
+#[cfg(target_os = "linux")]
+use super::system;
+use super::{Arc, CredentialStore, SecretError, Secrets};
 
 fn secrets() -> Secrets {
     let store: Arc<CredentialStore> = keyring_core::mock::Store::new().unwrap();

@@ -47,7 +47,7 @@ fn llama_server_in(from_env: Option<&OsStr>, exe_dir: &Path) -> PathBuf {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{OsStr, Path, PathBuf, llama_server_in};
 
     #[test]
     fn an_installed_jarvis_finds_llama_server_beside_its_executable() {

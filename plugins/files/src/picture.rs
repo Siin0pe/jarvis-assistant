@@ -181,7 +181,10 @@ mod tests {
 
     use image::{GrayAlphaImage, Rgb, RgbImage, RgbaImage};
 
-    use super::*;
+    use super::{
+        Cursor, DECODING, DynamicImage, FilesError, ImageFormat, LumaA, PIXELS_MAX, Path, Rgba,
+        WIDTH_MAX, fitted, picture,
+    };
 
     const KINDS: [ImageFormat; 4] = [
         ImageFormat::Png,

@@ -91,7 +91,7 @@ mod tests {
 
     use jarvis_protocol::Mib;
 
-    use super::*;
+    use super::{Arc, CardUse, Duration, Latest, Mutex, REFRESH};
 
     fn using(mib: u32) -> CardUse {
         CardUse {

@@ -75,7 +75,7 @@ where
 mod tests {
     use jarvis_protocol::CommandError;
 
-    use super::*;
+    use super::{Arc, Command, CommandOutcome, PRESSES_KEPT, in_order, log_answer, mpsc};
     use crate::shortcuts::tests::Captured;
 
     #[test]

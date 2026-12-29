@@ -80,7 +80,7 @@ impl Labels {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{Labels, Lang};
 
     #[test]
     fn every_language_names_every_label() {

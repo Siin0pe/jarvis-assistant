@@ -93,7 +93,10 @@ fn label(
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{
+        Catalogues, Lang, ShortcutAction, ShortcutState, ShortcutStatus, not_recorded, not_working,
+        shown,
+    };
 
     fn texts() -> Catalogues {
         crate::i18n::catalogues().unwrap()

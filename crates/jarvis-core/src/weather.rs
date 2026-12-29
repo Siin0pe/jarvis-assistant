@@ -110,7 +110,10 @@ mod tests {
     use jarvis_protocol::{Sky, Timestamp};
     use tokio::sync::broadcast::error::TryRecvError;
 
-    use super::*;
+    use super::{
+        CLOCK_BACK_MS, Event, EventBus, LATEST_MS, PLACE_CHARS, PluginId, WeatherBoard,
+        WeatherReading,
+    };
 
     fn reading(read_at: u64, place: &str) -> WeatherReading {
         WeatherReading {

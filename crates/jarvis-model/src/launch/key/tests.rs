@@ -1,6 +1,6 @@
 //! The key's test.
 
-use super::*;
+use super::new_api_key;
 
 #[test]
 fn api_keys_are_random_and_long() {

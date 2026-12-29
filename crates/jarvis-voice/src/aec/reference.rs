@@ -168,7 +168,7 @@ impl ReferenceReader {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{Duration, EchoReference, Ordering, ReferenceReader, SAMPLE_RATE};
 
     fn pair(capacity: usize) -> (EchoReference, ReferenceReader) {
         let buffer = Duration::from_micros(capacity as u64 * 1_000_000 / u64::from(SAMPLE_RATE));

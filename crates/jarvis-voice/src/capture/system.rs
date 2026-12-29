@@ -220,7 +220,9 @@ impl CpalInput {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{
+        AudioBackend, CaptureError, ErrorKind, SystemAudio, classify, is_glitch, processed_by_name,
+    };
 
     #[test]
     fn the_known_suppressors_are_found_by_their_name() {

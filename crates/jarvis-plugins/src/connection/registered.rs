@@ -69,7 +69,7 @@ impl RegisteredServer {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{ConnectionUrl, Offered, RegisteredClient, RegisteredServer, Url};
 
     fn server() -> RegisteredServer {
         RegisteredServer {

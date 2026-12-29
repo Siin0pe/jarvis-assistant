@@ -111,7 +111,7 @@ pub(crate) fn table_in<'a>(parent: &'a mut Item, key: &str) -> Option<&'a mut It
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{Value, changed_keys, set_value, write_keys};
     use toml_edit::DocumentMut;
 
     fn table(text: &str) -> toml::Table {

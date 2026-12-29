@@ -201,7 +201,10 @@ fn invalid(reason: String) -> CommandError {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{
+        BTreeMap, RecordedSettings, SettingDecl, SettingKind, SettingValue, check, env_name,
+        lacks_required, with_defaults,
+    };
     use jarvis_protocol::Localized;
 
     fn decl(key: &str, kind: SettingKind, default: Option<SettingValue>) -> SettingDecl {

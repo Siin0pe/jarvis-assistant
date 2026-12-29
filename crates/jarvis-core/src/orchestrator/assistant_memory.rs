@@ -88,7 +88,7 @@ fn remembered_procedure(lang: Lang, task: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{Lang, remembered, remembered_procedure};
 
     #[test]
     fn a_remembered_preference_is_told_in_the_settings_language() {

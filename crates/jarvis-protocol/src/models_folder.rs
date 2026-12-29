@@ -470,7 +470,7 @@ pub trait ModelsRelocation: Send + Sync {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{ModelsFolder, ModelsPath};
 
     #[test]
     fn a_chosen_folder_gets_jarvis_models_below_it() {

@@ -45,7 +45,7 @@ impl EventBus {
 mod tests {
     use jarvis_protocol::{LookMode, LookRect, ScreenLookPopup};
 
-    use super::*;
+    use super::{Event, EventBus, PluginId, PopupId, PopupSurface, PrivacyNote};
 
     fn look() -> PopupSurface {
         PopupSurface::ScreenLook(ScreenLookPopup {

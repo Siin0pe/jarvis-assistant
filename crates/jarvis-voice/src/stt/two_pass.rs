@@ -66,7 +66,7 @@ mod tests {
     use std::cell::RefCell;
     use std::time::Duration;
 
-    use super::*;
+    use super::{Lang, Retranscriber, SttEngine, TwoPass};
     use crate::stt::ScriptedStt;
 
     /// Answers with the samples' count, and records the language.

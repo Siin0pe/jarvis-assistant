@@ -1,6 +1,9 @@
 //! The protected folders a call takes along, named on its card.
 
-use super::*;
+use super::{
+    Lang, PathBuf, Paths, PermissionReason, ToolCall, ToolPolicy, assess_in, assess_in_lang,
+    delete, delete_policy, json, planned, settings, summary,
+};
 
 #[test]
 fn the_card_of_a_deleted_parent_names_the_protected_folder_that_goes_with_it() {

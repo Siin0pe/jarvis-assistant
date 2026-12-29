@@ -187,7 +187,7 @@ impl Database {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{Connection, Database, MIGRATIONS};
 
     #[test]
     fn a_turn_recorded_with_is_error_is_read_with_its_outcome() {

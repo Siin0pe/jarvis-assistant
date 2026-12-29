@@ -163,7 +163,7 @@ fn heard(name: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{MusicError, Player, State, TEXT_MAX_CHARS, Track, meant, names};
 
     fn player(name: &str) -> Player {
         Player {

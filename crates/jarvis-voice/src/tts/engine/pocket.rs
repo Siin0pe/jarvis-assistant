@@ -285,7 +285,10 @@ impl<Q: CpuBackend> VoiceModel for PocketVoice<Q> {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{
+        CatalogVoice, Lang, MODEL_FILE, Path, PocketLoader, Precision, TOKENIZER_FILE, VoiceEngine,
+        VoiceLoader, VoiceModel, VoiceSetupError, has_words,
+    };
 
     fn voice(dir: &Path) -> CatalogVoice {
         CatalogVoice {

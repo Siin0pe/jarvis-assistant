@@ -150,7 +150,7 @@ fn percent(load: u32) -> Option<f32> {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{NvmlProbe, OnceCell, card, mib, percent};
 
     #[tokio::test]
     async fn an_nvml_that_did_not_start_gives_no_value_every_time() {

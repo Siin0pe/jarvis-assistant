@@ -147,7 +147,7 @@ mod tests {
 
     use jarvis_plugins::StdioLauncher;
 
-    use super::*;
+    use super::{Lang, Path, PluginSources, ValueRules, installation_folders, texts};
 
     #[test]
     fn the_notice_names_the_tools_and_leaves_out_an_empty_list() {

@@ -224,7 +224,7 @@ pub enum RadialAction {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{EventScope, WidgetSlot, event_scope};
 
     #[test]
     fn a_widget_slot_is_its_dotted_name() {

@@ -1,6 +1,9 @@
 use std::cell::{Cell, RefCell};
 
-use super::*;
+use super::{
+    Closing, Command, DisplayMode, HudPresence, HudScreen, HudWindow, Look, MAIN_WINDOW,
+    ORB_WINDOW, WindowAction, action, bring_back, look, may_send, reduce, restore,
+};
 
 /// A window that keeps its state and logs what is done to it, refusing
 /// full screen when `refuses` says so.

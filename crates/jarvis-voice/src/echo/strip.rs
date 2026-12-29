@@ -99,7 +99,7 @@ mod tests {
 
     use jarvis_protocol::TurnId;
 
-    use super::*;
+    use super::{EchoFilter, Instant, Lang};
     use crate::echo::EchoSettings;
 
     fn speaking(sentence: &str) -> (EchoFilter, Instant) {

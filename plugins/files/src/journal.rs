@@ -168,7 +168,7 @@ pub(crate) fn recent_text(journal: &Journal) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{Action, Change, FILE_NAME, FilesError, JOURNAL_MAX, Journal, fs, recent_text};
 
     fn change(n: u64) -> Change {
         Change {

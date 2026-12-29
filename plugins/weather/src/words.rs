@@ -30,7 +30,7 @@ pub(crate) fn unknown_city() -> Localized {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{Lang, unknown_city};
 
     #[test]
     fn every_language_has_its_words() {

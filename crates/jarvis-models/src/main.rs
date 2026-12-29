@@ -24,7 +24,7 @@ use std::process::ExitCode;
 use anyhow::{Context as _, bail};
 use jarvis_models::{Installer, Manifest, Model, Outcome};
 use jarvis_protocol::ModelPart;
-use lexopt::prelude::*;
+use lexopt::prelude::{Long, Value, ValueExt};
 
 /// The pointer `DataDir::create` writes in the data folder for the Windows
 /// uninstaller (ADR-0128).

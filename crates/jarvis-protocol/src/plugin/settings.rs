@@ -81,7 +81,7 @@ impl SettingValue {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{Localized, SettingDecl, SettingKind, SettingValue};
 
     fn decl(kind: SettingKind, options: &[&str]) -> SettingDecl {
         SettingDecl {

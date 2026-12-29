@@ -51,7 +51,9 @@ mod tests {
     use jarvis_model::{DeviceId, DeviceMemory};
     use jarvis_protocol::Mib;
 
-    use super::*;
+    use super::{
+        Device, GpuBackend, GraphicsCard, Placement, RunningServer, described, nvidia_index,
+    };
 
     fn on(placement: Placement) -> RunningServer {
         RunningServer {

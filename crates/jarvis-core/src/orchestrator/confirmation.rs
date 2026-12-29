@@ -74,7 +74,7 @@ impl Confirmation {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{Confirmation, Lang};
 
     #[test]
     fn every_confirmation_is_written_in_the_users_language() {

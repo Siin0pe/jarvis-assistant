@@ -124,7 +124,11 @@ fn os_error(error: Error) -> io::Error {
 mod tests {
     use windows_sys::Win32::System::Threading::GetProcessInformation;
 
-    use super::*;
+    use super::{
+        GetCurrentProcess, PROCESS_POWER_THROTTLING_CURRENT_VERSION,
+        PROCESS_POWER_THROTTLING_EXECUTION_SPEED, PROCESS_POWER_THROTTLING_STATE,
+        ProcessPowerThrottling, io, raise_current, state_size,
+    };
 
     /// The process's power throttling, as Windows reads it back.
     #[expect(

@@ -1,6 +1,8 @@
 use parking_lot::Mutex;
 
-use super::*;
+use super::{
+    Arc, Command, CommandError, CommandOutcome, FolderService, Handler, JarvisFolder, PathBuf,
+};
 
 /// The folders under a fake root, and every path the fake file manager
 /// was asked to open; `broken` makes it refuse.

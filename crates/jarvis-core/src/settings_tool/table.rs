@@ -438,7 +438,7 @@ fn quiet_hours(lang: Lang, value: &Json) -> Option<String> {
 mod tests {
     use std::collections::HashSet;
 
-    use super::*;
+    use super::{Lang, SETTINGS, Target};
 
     #[test]
     fn every_key_is_unique_and_readable_by_the_model() {

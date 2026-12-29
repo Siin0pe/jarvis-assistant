@@ -6,7 +6,7 @@ use std::fs;
 
 use jarvis_protocol::{OnboardingProgress, OnboardingStep, SettingsStore};
 
-use super::*;
+use super::{Config, ConfigStore};
 use crate::StorageError;
 use crate::config_store::test_files::write;
 

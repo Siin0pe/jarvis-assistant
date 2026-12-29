@@ -7,7 +7,10 @@ use jarvis_protocol::{
 use serde_json::json;
 use tokio::sync::broadcast::error::TryRecvError;
 
-use super::*;
+use super::{
+    ACTIONS, Event, EventBus, HashSet, NoticeRelay, PluginId, PluginNotice, PluginNoticeMessage,
+    Upcoming, WeatherBoard, mpsc,
+};
 
 /// `en` and `fr`, as a plugin sends a text.
 fn both(en: &str, fr: &str) -> Localized {

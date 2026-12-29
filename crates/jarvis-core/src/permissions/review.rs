@@ -560,7 +560,7 @@ fn refuse_call(reviewed: &mut Vec<Reviewed>, mut call: ToolCall, reason: String)
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{FOLDERS_PAGE, Lang, messages};
 
     #[test]
     fn the_switch_is_where_and_as_the_hud_has_it() {

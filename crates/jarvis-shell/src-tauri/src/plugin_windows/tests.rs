@@ -1,6 +1,8 @@
 use std::fs;
 
-use super::*;
+use super::{
+    CATALOGUE_MAX_BYTES, PAGE_CSP, PluginManifest, PluginWindows, StatusCode, header, respond,
+};
 
 /// A plugins' folder holding `jarvis.notes` in `notes/`, its window page in
 /// `notes/window/`, a manifest beside it and a secret one level up.

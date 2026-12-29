@@ -79,7 +79,7 @@ pub(crate) fn decimal_words(int: &str, frac: &str, lang: Lang) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{Lang, normalize_words};
 
     fn norm(text: &str, lang: Lang) -> String {
         normalize_words(text, lang).join(" ")
