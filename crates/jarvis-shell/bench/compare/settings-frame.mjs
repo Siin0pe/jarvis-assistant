@@ -40,7 +40,7 @@ export default {
     {
       name: "settings-notice",
       mockup: "settings-notice",
-      demo: { demo: "settings_waiting", t: 500 },
+      demo: null,
       pairs: [...BASE, NOTICE],
     },
     {

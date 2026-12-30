@@ -23,7 +23,7 @@ export default {
     {
       name: "sources-popup",
       mockup: "sources-popup",
-      demo: { demo: "popup_web", t: 2600 },
+      demo: null,
       pairs: [BOX, TITLE, PROSE, ASIDE, SOURCE, CLOSE],
     },
     {

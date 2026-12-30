@@ -1,6 +1,6 @@
 // Tests of the comparison bench's rules and zone list: `node --test`.
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import { test } from "node:test";
 
 import { ZONES } from "./compare-zones.mjs";
@@ -170,5 +170,23 @@ test("every journey step where the mockup shows the download bar compares it", (
     const step = Number(state.name.split("-")[1]);
     const compared = state.pairs.some((one) => one.name === "journey.download");
     assert.equal(compared, step >= 2 && step <= 5, state.name);
+  }
+});
+
+test("every zone opens a demo page or a fixture that exists", async () => {
+  const fixtures = new Set(
+    (await readdir(new URL("../src/lib/protocol/fixtures/", import.meta.url))).map((file) => file.replace(/\.json$/, "")),
+  );
+  const source = await readFile(new URL("../src/lib/demo/pages.ts", import.meta.url), "utf8");
+  const pages = new Set([...source.matchAll(/^ {2}([a-z0-9_]+):/gm)].map((found) => found[1]));
+  // `pages.ts` builds these names from the screens of one component.
+  const built = /^settings_(connection|theme)(_[a-z]+)*$/;
+  for (const zone of ZONES) {
+    for (const { name, demo } of zone.states) {
+      if (demo === null) continue;
+      const where = `${zone.name}/${name}`;
+      assert.ok(pages.has(demo.demo) || fixtures.has(demo.demo) || built.test(demo.demo), `${where}: ${demo.demo}`);
+      if (demo.query?.fixture !== undefined) assert.ok(fixtures.has(demo.query.fixture), `${where}: ${demo.query.fixture}`);
+    }
   }
 });
