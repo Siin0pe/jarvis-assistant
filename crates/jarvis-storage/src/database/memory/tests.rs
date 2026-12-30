@@ -115,6 +115,40 @@ fn recall_ranks_by_shared_words_ignoring_case_and_accents() {
     assert_eq!(db.recall("lea", 4).unwrap()[0].id.as_str(), "m1");
 }
 
+/// A request woken by name carries it: the name matches no past request,
+/// and takes neither a preference nor a procedure that names Jarvis away.
+#[test]
+fn recall_searches_past_requests_without_jarvis_s_name() {
+    let mut db = with_session();
+    let preference = MemoryItem {
+        kind: MemoryKind::Preference,
+        ..item("m1", "appelle-moi Alex", 1)
+    };
+    let procedure = MemoryItem {
+        kind: MemoryKind::Procedure,
+        task: Some("saluer Jarvis".to_owned()),
+        ..item("m2", "dis bonjour", 2)
+    };
+    db.remember(&[
+        preference.clone(),
+        procedure.clone(),
+        item("m3", "Jarvis, envoie un mail", 3),
+    ])
+    .unwrap();
+    assert_eq!(
+        db.recall("Jarvis, mets du jazz", 4).unwrap(),
+        std::slice::from_ref(&preference)
+    );
+    assert_eq!(
+        db.recall("Jarvis.", 4).unwrap(),
+        std::slice::from_ref(&preference)
+    );
+    assert_eq!(
+        db.recall("Jarvis, saluer Jarvis", 4).unwrap(),
+        [procedure, preference]
+    );
+}
+
 #[test]
 fn recall_reads_no_syntax_from_the_query() {
     let mut db = with_session();

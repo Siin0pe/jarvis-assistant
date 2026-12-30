@@ -153,16 +153,6 @@ async fn a_clear_waits_for_the_write_a_list_is_awaiting() {
     assert_eq!(store.items(), []);
 }
 
-/// The name a request was woken by recalls nothing.
-#[tokio::test]
-async fn jarvis_s_name_is_no_word_to_recall_by() {
-    let store = Arc::new(MockMemoryStore::new());
-    let memory = Memory::new(store.clone());
-    memory.recall("Jarvis, quelle heure est-il ?").await;
-    memory.recall("Jarvis.").await;
-    assert_eq!(store.recalls(), ["quelle heure est-il ?"]);
-}
-
 /// A preference the model remembered is kept under its own kind, dated
 /// by the clock, and recalled by its words as a request is.
 #[tokio::test]

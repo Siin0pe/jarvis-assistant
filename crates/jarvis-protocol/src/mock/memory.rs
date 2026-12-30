@@ -8,6 +8,7 @@ use crate::memory::{
     MemoryCursor, MemoryItem, MemoryKind, MemoryPage, MemoryRewrite, MemoryStore, same_task,
     task_words_match,
 };
+use crate::spoken_name::is_spoken_name;
 use crate::traits::StoreError;
 
 use super::refusal::Refusal;
@@ -118,7 +119,8 @@ impl MemoryStore for MockMemoryStore {
                 .cmp(&a.created_at_ms)
                 .then_with(|| a.id.cmp(&b.id))
         });
-        let asked = words(query);
+        let mut asked = words(query);
+        asked.retain(|word| !is_spoken_name(word));
         let shares = |item: &MemoryItem| words(&item.content).iter().any(|w| asked.contains(w));
         let mut others: Vec<MemoryItem> = items
             .iter()

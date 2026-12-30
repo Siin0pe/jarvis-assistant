@@ -3,6 +3,7 @@
 //! recalled by task words for procedures and by words through SQLite's FTS5
 //! for the rest.
 
+use jarvis_protocol::spoken_name::is_spoken_name;
 use jarvis_protocol::{
     MemoryCursor, MemoryId, MemoryItem, MemoryKind, MemoryPage, MemoryRewrite, PageSize, SessionId,
     same_task, task_words_match,
@@ -382,14 +383,28 @@ fn remember_procedure(
 
 /// An FTS5 query matching any word of `query`, each quoted so that no
 /// character of the user's text is read as FTS5 syntax (`AND`, `*`, `"`,
-/// `:`); `None` when it has no word.
+/// `:`); `None` when it has no word. Jarvis's name is left out: every request
+/// woken by it carries it (ADR-0197), and it would match every item that
+/// does. The name alone gives the empty phrase, which matches no item and
+/// still lets the preferences through.
 fn match_any_word(query: &str) -> Option<String> {
     let words: Vec<String> = query
         .split(|c: char| !c.is_alphanumeric())
         .filter(|word| !word.is_empty())
         .map(|word| format!("\"{word}\""))
         .collect();
-    (!words.is_empty()).then(|| words.join(" OR "))
+    if words.is_empty() {
+        return None;
+    }
+    let asked: Vec<String> = words
+        .into_iter()
+        .filter(|word| !is_spoken_name(&word.trim_matches('"').to_lowercase()))
+        .collect();
+    Some(if asked.is_empty() {
+        "\"\"".to_owned()
+    } else {
+        asked.join(" OR ")
+    })
 }
 
 fn read_item(row: &rusqlite::Row<'_>) -> rusqlite::Result<MemoryItem> {

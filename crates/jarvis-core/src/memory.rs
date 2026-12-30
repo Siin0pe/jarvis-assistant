@@ -14,7 +14,6 @@ use std::future::Future;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
-use jarvis_protocol::spoken_name::is_spoken_name;
 use jarvis_protocol::{
     CommandError, CommandOutcome, Lang, MemoryCursor, MemoryId, MemoryItem, MemoryKind,
     MemoryRewrite, MemoryStore, PageSize, SessionId, StoreError, Timestamp, Turn, TurnStatus,
@@ -25,7 +24,7 @@ use tokio::sync::Mutex as AsyncMutex;
 use tokio::task::JoinHandle;
 use uuid::Uuid;
 
-use crate::direct_command::{DirectCommand, without_hesitations, without_name, words};
+use crate::direct_command::{DirectCommand, without_hesitations, without_name};
 use crate::memory_tool;
 use crate::sessions::{blocking, read};
 
@@ -222,11 +221,11 @@ impl Memory {
     /// the memory is off or cannot be read (logged): a turn never fails for
     /// its memory, and never waits for a keep under way.
     pub async fn recall(&self, request: &str) -> Vec<MemoryItem> {
-        let request = without_the_name(request);
-        if !self.is_enabled() || request.is_empty() {
+        if !self.is_enabled() || request.trim().is_empty() {
             return Vec::new();
         }
         let store = Arc::clone(&self.store);
+        let request = request.to_owned();
         read(move || store.recall(&request, RECALL_K))
             .await
             .unwrap_or_else(|err| {
@@ -455,19 +454,6 @@ fn requests(session: &SessionId, turns: &[Arc<Turn>]) -> Vec<MemoryItem> {
             created_at_ms: at,
         })
         .collect()
-}
-
-/// `request` without the words that are Jarvis's name: a request woken by it
-/// carries it (ADR-0197), and it would recall every item that does.
-fn without_the_name(request: &str) -> String {
-    let kept: Vec<&str> = request
-        .split_whitespace()
-        .filter(|token| {
-            let said = words(token);
-            said.is_empty() || !said.iter().all(|word| is_spoken_name(word))
-        })
-        .collect();
-    kept.join(" ")
 }
 
 fn rejected(error: CommandError) -> CommandOutcome {
