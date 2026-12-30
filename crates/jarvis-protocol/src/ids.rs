@@ -73,7 +73,7 @@ string_id!(
     ConnectionId
 );
 string_id!(
-    /// A server or service of the catalogue, for example `google_calendar`.
+    /// A server or service of the catalogue.
     CatalogueId
 );
 

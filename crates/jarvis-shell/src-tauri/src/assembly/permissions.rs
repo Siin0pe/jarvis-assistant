@@ -21,8 +21,7 @@ use crate::system_paths::{SystemPaths, default_protected_folders};
 /// rules on one value the file still holds (ADR-0161).
 pub(super) fn permission_gate(
     data: &DataDir,
-    exe_dir: &Path,
-    plugins: &PluginSources,
+    installation: &[PathBuf],
     bus: &EventBus,
     registry: &Arc<ToolRegistry>,
     catalogues: &Catalogues,
@@ -45,7 +44,6 @@ pub(super) fn permission_gate(
             },
             |stored| (stored.settings, stored.value_rules),
         );
-    let installation = installation_folders(exe_dir, plugins);
     let installation: Vec<String> = installation
         .iter()
         .map(|folder| folder.to_string_lossy().into_owned())

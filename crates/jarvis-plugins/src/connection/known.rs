@@ -533,7 +533,9 @@ mod tests {
             ("outlook_calendar", outlook::CALENDAR_OFFERED),
         ] {
             let known = known_services();
-            let server = known.service(&CatalogueId::new(id)).expect("a catalogue service");
+            let server = known
+                .service(&CatalogueId::new(id))
+                .expect("a catalogue service");
             for tool in offered {
                 assert!(server.tool(tool).is_some(), "{id}: {tool}");
             }

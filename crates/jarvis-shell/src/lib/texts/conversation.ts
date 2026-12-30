@@ -2,9 +2,6 @@
 // entry. Part of `texts`.
 
 import { msg } from "../language.svelte";
-import type { DiffLine } from "../protocol/DiffLine";
-import type { LookMode } from "../protocol/LookMode";
-import { PRIVACY } from "./privacy";
 
 export const conversation = {
   approval: {

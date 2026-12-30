@@ -117,6 +117,7 @@ mod spoken_folder_tests;
 #[cfg(test)]
 mod tests {
     use std::path::{Path, PathBuf};
+    use std::sync::Arc;
 
     use jarvis_core::{EventBus, PermissionGate, PlanFacts, PlanGate, Verdict};
     use jarvis_protocol::{

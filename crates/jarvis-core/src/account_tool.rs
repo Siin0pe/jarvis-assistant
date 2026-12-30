@@ -107,7 +107,9 @@ pub(crate) fn account_name(
     lang: Lang,
     known: &KnownServices,
 ) -> Option<String> {
-    known.service(account).map(|server| server.entry.name.get(lang).to_owned())
+    known
+        .service(account)
+        .map(|server| server.entry.name.get(lang).to_owned())
 }
 
 /// Whether the arguments of `call` can be read and name a catalogue account.
