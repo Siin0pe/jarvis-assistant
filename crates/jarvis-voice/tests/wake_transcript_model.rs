@@ -249,15 +249,15 @@ async fn the_name_in_the_transcript_wakes_jarvis_and_nothing_else_does() {
         }
         after.await.unwrap();
         let delay = woke.map(|at| at.as_secs_f64());
-        if clip.expect != "none" {
+        if clip.expect == "none" {
+            tally.others += 1;
+            tally.false_wakes += u32::from(delay.is_some());
+        } else {
             tally.named += 1;
             if let Some(delay) = delay {
                 tally.woken += 1;
                 tally.delays.push(delay);
             }
-        } else {
-            tally.others += 1;
-            tally.false_wakes += u32::from(delay.is_some());
         }
         println!(
             "{:<8} {:<4} {:<10} woke={:<5} delay={:<6} request={:?} | {}",
