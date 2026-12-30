@@ -6,9 +6,12 @@
 //! depends on only beside its reason. The gate keeps `ToolRules` alone, so
 //! no decision can meet a combination the manifest's check refuses.
 
+use std::collections::HashSet;
+
 use super::access::{MailUse, PathLookup, ToolAccess};
+use super::card::{CardField, CardFieldKind};
 use super::manifest::ToolPolicy;
-use super::manifest_error::ManifestError;
+use super::manifest_error::{DuplicateKind, ManifestError};
 use crate::tool::{Localized, ToolLabel};
 use crate::verdict::PermissionReason;
 
@@ -45,6 +48,8 @@ pub struct ToolRules {
     pub mail: Option<MailUse>,
     /// The attached files it opens, if any (`ToolPolicy::opens`).
     pub opens: Option<FileOpener>,
+    /// The fields of the tool's approval card, in order (`ToolPolicy::card`).
+    pub card: Vec<CardField>,
 }
 
 /// The files a tool opens when the user attaches one (ADR-0126).
@@ -143,6 +148,38 @@ impl ToolRules {
     /// [`ManifestError::OpensAsTrusted`], [`ManifestError::BadExtension`]).
     pub fn check(policy: &ToolPolicy) -> Result<(), ManifestError> {
         let name = || policy.name.clone();
+        if !policy.card.is_empty() && policy.access.reads_only() {
+            return Err(ManifestError::CardOnRead(name()));
+        }
+        let mut card_fields = HashSet::new();
+        for field in &policy.card {
+            let one_key = field
+                .at
+                .strip_prefix('/')
+                .is_some_and(|key| !key.is_empty() && !key.contains(['/', '~']));
+            if !one_key {
+                return Err(ManifestError::BadPointer(field.at.clone()));
+            }
+            if !card_fields.insert(field.at.as_str()) {
+                return Err(ManifestError::Duplicate {
+                    kind: DuplicateKind::CardField,
+                    name: field.at.clone(),
+                });
+            }
+            if field.kind == CardFieldKind::Text && field.label.is_some() {
+                return Err(ManifestError::CardTextWithLabel(name()));
+            }
+            let needs_label = field.kind != CardFieldKind::Text;
+            match &field.label {
+                Some(label) => {
+                    if label.values().any(|text| text.trim().is_empty()) {
+                        return Err(ManifestError::EmptyLabel(name()));
+                    }
+                }
+                None if needs_label => return Err(ManifestError::EmptyLabel(name())),
+                None => {}
+            }
+        }
         if policy.confirm.is_none() && policy.confirm_when.is_some() {
             return Err(ManifestError::ConfirmWhenWithoutConfirm(name()));
         }
@@ -232,6 +269,7 @@ impl TryFrom<ToolPolicy> for ToolRules {
             opens,
             slow,
             suggestion: _,
+            card,
         } = policy;
         let opens = path_argument(&paths)
             .filter(|_| !opens.is_empty())
@@ -270,6 +308,7 @@ impl TryFrom<ToolPolicy> for ToolRules {
             hears_request,
             mail,
             opens,
+            card,
         })
     }
 }

@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 mod access;
+pub(crate) mod card;
 mod core;
 mod interface;
 mod manifest;
@@ -20,6 +21,7 @@ mod settings;
 mod validate;
 
 pub use access::{MailUse, PathLookup, ToolAccess};
+pub use card::{CardField, CardFieldKind};
 pub use core::{CORE_PLUGIN, CORE_TOOLS, CoreToolName};
 pub use interface::{FrontSurface, PluginWindow};
 pub use manifest::{

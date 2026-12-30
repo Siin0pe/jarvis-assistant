@@ -11,6 +11,7 @@ use super::address::ConnectionUrl;
 use super::catalogue::CatalogueEntry;
 use super::record::Connection;
 use crate::ids::CatalogueId;
+use crate::plugin::card::CardField;
 use crate::tool::{Localized, ToolLabel};
 use crate::verdict::PermissionReason;
 
@@ -47,6 +48,8 @@ pub struct KnownTool {
     pub receipt: Option<Localized>,
     /// Why it asks, when its name alone would not say.
     pub confirm: Option<PermissionReason>,
+    /// The fields of its approval card, in order (`CardField`).
+    pub card: Vec<CardField>,
 }
 
 /// The rule of a catalogue service's id arguments: those ending in `Id`,

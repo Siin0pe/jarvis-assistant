@@ -33,6 +33,7 @@ fn tool(name: &str, fr: &str, access: ToolAccess, confirm: Option<PermissionReas
         slow: None,
         receipt: None,
         suggestion: None,
+        card: Vec::new(),
     }
 }
 

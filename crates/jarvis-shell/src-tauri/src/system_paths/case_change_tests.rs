@@ -39,6 +39,7 @@ fn files_move() -> ToolPolicy {
         receipt: None,
         suggestion: None,
         label: None,
+        card: Vec::new(),
     }
 }
 

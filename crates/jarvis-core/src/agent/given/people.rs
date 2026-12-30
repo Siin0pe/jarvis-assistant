@@ -7,7 +7,9 @@
 //! went on (« celle avec un u »), and the results of that turn's tools are
 //! no longer in the messages (JAR-488).
 
-use jarvis_protocol::{CONNECTION_OWNER_PREFIX, ChatMessage, ToolCall, ToolContent};
+use jarvis_protocol::{
+    CONNECTION_OWNER_PREFIX, CardField, CardFieldKind, ChatMessage, ToolCall, ToolContent,
+};
 use serde_json::Value;
 use unicode_normalization::UnicodeNormalization as _;
 
@@ -17,12 +19,28 @@ use crate::agent::prompt::is_attached_paths;
 mod en;
 mod fr;
 
-/// The arguments of a plugin's sending that name who gets the mail.
+/// The arguments of a plugin's sending with no card declaration that name who
+/// gets the mail.
 const RECIPIENTS: [&str; 2] = ["to", "cc"];
 
-/// Whether `call`, to a connection or sending a mail (`sends`), holds an
-/// e-mail address that `messages` give nowhere.
-pub(super) fn made_up(call: &ToolCall, sends: bool, messages: &[ChatMessage]) -> bool {
+/// Why a call may not run for who it names.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum NotGiven {
+    /// An address that `messages` give nowhere.
+    NobodyGave,
+    /// A declared `people` field is missing, empty or unreadable.
+    UnreadablePeople,
+}
+
+/// Why `call` may not run: a connection checks every address it holds, a
+/// plugin tool checks its declared `people` fields, or `to`/`cc` when it sends
+/// with no such declaration (`sends`).
+pub(super) fn refusal(
+    call: &ToolCall,
+    sends: bool,
+    card: &[CardField],
+    messages: &[ChatMessage],
+) -> Option<NotGiven> {
     let request = messages
         .iter()
         .rposition(|message| matches!(message, ChatMessage::User(_)))
@@ -32,14 +50,61 @@ pub(super) fn made_up(call: &ToolCall, sends: bool, messages: &[ChatMessage]) ->
         earlier.iter().any(|m| answered(m, address)) || messages.iter().any(|m| gives(m, address))
     };
     if call.plugin_id.as_str().starts_with(CONNECTION_OWNER_PREFIX) {
-        holds_unknown(&call.arguments, &known)
-    } else {
-        sends
-            && RECIPIENTS
-                .iter()
-                .filter_map(|&name| call.arguments.get(name))
-                .any(|recipients| lists_unknown(recipients, &known))
+        return holds_unknown(&call.arguments, &known).then_some(NotGiven::NobodyGave);
     }
+    let people: Vec<&CardField> = card
+        .iter()
+        .filter(|field| field.kind == CardFieldKind::People)
+        .collect();
+    if !people.is_empty() {
+        let mut named = false;
+        for field in people {
+            let Some(value) = call.arguments.pointer(&field.at) else {
+                continue;
+            };
+            if !readable_people(value) {
+                return Some(NotGiven::UnreadablePeople);
+            }
+            if lists_unknown(value, &known) {
+                return Some(NotGiven::NobodyGave);
+            }
+            named = true;
+        }
+        return (!named).then_some(NotGiven::UnreadablePeople);
+    }
+    (sends
+        && RECIPIENTS
+            .iter()
+            .filter_map(|&name| call.arguments.get(name))
+            .any(|recipients| lists_unknown(recipients, &known)))
+    .then_some(NotGiven::NobodyGave)
+}
+
+/// `refusal` for a call with no card declaration, which tests use.
+#[cfg(test)]
+pub(super) fn made_up(call: &ToolCall, sends: bool, messages: &[ChatMessage]) -> bool {
+    refusal(call, sends, &[], messages).is_some()
+}
+
+/// Whether a `people` field holds one or more readable addresses in text or
+/// in a non-empty list of readable addresses.
+fn readable_people(value: &Value) -> bool {
+    match value {
+        Value::String(text) => has_address(text),
+        Value::Array(items) => !items.is_empty() && items.iter().all(readable_person),
+        _ => false,
+    }
+}
+
+/// Whether a list item of a `people` field is a readable text with an
+/// address.
+fn readable_person(value: &Value) -> bool {
+    matches!(value, Value::String(text) if has_address(text))
+}
+
+/// Whether `text` holds at least one address.
+fn has_address(text: &str) -> bool {
+    listed(text).any(|word| address(&word).is_some())
 }
 
 /// Whether a text of `value`, at any depth, lists an address that is not

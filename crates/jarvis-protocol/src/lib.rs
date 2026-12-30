@@ -154,11 +154,11 @@ pub use permission::{
 };
 pub use pipe::{Hello, PipeFrame, check_version};
 pub use plugin::{
-    CORE_PLUGIN, CORE_TOOLS, CoreToolName, DuplicateKind, EngineSurface, FileOpener, FrontSurface,
-    MailUse, ManifestError, McpServerDecl, PLUGIN_API, PathLookup, PluginIcon, PluginInfo,
-    PluginManifest, PluginMeta, PluginPermission, PluginState, PluginWindow, RequirementError,
-    Requirements, SUGGESTION_MAX_CHARS, SettingDecl, SettingKind, SettingValue, ToolAccess,
-    ToolConfirmation, ToolEffect, ToolPolicy, ToolRules,
+    CORE_PLUGIN, CORE_TOOLS, CardField, CardFieldKind, CoreToolName, DuplicateKind, EngineSurface,
+    FileOpener, FrontSurface, MailUse, ManifestError, McpServerDecl, PLUGIN_API, PathLookup,
+    PluginIcon, PluginInfo, PluginManifest, PluginMeta, PluginPermission, PluginState,
+    PluginWindow, RequirementError, Requirements, SUGGESTION_MAX_CHARS, SettingDecl, SettingKind,
+    SettingValue, ToolAccess, ToolConfirmation, ToolEffect, ToolPolicy, ToolRules,
 };
 pub use process::ProcessExit;
 pub use said::{SaidResult, SaidTurn};
@@ -195,4 +195,4 @@ pub use weather::{PLUGIN_WEATHER_METHOD, PluginWeather, Sky, WeatherReading};
 /// Version of the protocol exchanged between components.
 ///
 /// Bump it on any breaking change to a serialized type.
-pub const PROTOCOL_VERSION: u32 = 98;
+pub const PROTOCOL_VERSION: u32 = 99;

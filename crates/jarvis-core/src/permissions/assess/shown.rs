@@ -107,6 +107,7 @@ mod tests {
             receipt: None,
             suggestion: None,
             label: None,
+            card: Vec::new(),
         }
     }
 

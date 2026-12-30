@@ -10,7 +10,7 @@
 id = "jarvis.mail"
 name = { en = "Mail", fr = "Mail" }
 description = { en = "Reads your mailbox with your address and password, and sends a mail after your approval on each send.", fr = "Lit ta boîte avec ton adresse et ton mot de passe, et envoie un mail après ton accord à chaque envoi." }
-version = "0.1.6"
+version = "0.1.7"
 api = "1"
 icon = "pen"
 # The user turns it on once the account is set: it reaches a mail server.
@@ -23,7 +23,7 @@ tools = [
   { name = "mail.list", mail = "reads", label = { en = "List mails", fr = "Lister des mails" }, access = "reads", untrustedOutput = true, summary = { en = "List mails", fr = "Lister des mails" } },
   { name = "mail.thread", mail = "reads", label = { en = "Read a mail thread", fr = "Lire un fil de mails" }, access = "reads", untrustedOutput = true, summary = { en = "Read a mail thread", fr = "Lire un fil de mails" } },
   # The card shows the whole mail: recipients, copies, subject and text.
-  { name = "mail.send", mail = "sends", label = { en = "Send a mail", fr = "Envoyer un mail" }, confirm = "send_mail", summary = { en = 'Send to {/to} the mail "{/subject}"', fr = "Envoyer à {/to} le mail « {/subject} »" }, receipt = { en = "Email sent", fr = "Mail envoyé" } },
+  { name = "mail.send", mail = "sends", label = { en = "Send an email", fr = "Envoyer un mail" }, confirm = "send_mail", summary = { en = 'Send to {/to} the mail "{/subject}"', fr = "Envoyer à {/to} le mail « {/subject} »" }, receipt = { en = "Email sent", fr = "Mail envoyé" }, card = [{ at = "/to", kind = "people", label = { en = "To", fr = "À" } }, { at = "/cc", kind = "people", label = { en = "Cc", fr = "Copie" } }, { at = "/subject", label = { en = "Subject", fr = "Objet" } }, { at = "/reply", label = { en = "In reply to the mail", fr = "En réponse au mail" } }, { at = "/body", kind = "text" }] },
 ]
 
 [[settings]]

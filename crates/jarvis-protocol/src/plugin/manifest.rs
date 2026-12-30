@@ -17,6 +17,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 use ts_rs::TS;
 
 use super::access::{MailUse, PathLookup, ToolAccess};
+use super::card::CardField;
 use super::interface::FrontSurface;
 use super::settings::SettingDecl;
 use crate::ids::PluginId;
@@ -278,8 +279,8 @@ pub struct ToolPolicy {
     pub hears_request: bool,
     /// What the tool does for the user's mails: `reads`, `drafts` or `sends`.
     /// Without it, the tool is taken to touch no mail. A tool that sends
-    /// names its recipients in `to` and `cc`, so an address nothing gave is
-    /// refused before the card.
+    /// names its recipients in its `card` fields of kind `people`, so an
+    /// address nothing gave is refused before the card.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub mail: Option<MailUse>,
@@ -306,6 +307,12 @@ pub struct ToolPolicy {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub suggestion: Option<Localized>,
+    /// The fields of the tool's approval card, in the order they read: the
+    /// labels, the people an action goes to (`people`) and the long texts
+    /// (`text`), last after an empty line. An argument no field names is
+    /// shown raw after them. Only for a tool that does not only read.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub card: Vec<CardField>,
 }
 
 /// One MCP server of a plugin.

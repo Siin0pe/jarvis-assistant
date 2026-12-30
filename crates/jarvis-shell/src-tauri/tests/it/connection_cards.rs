@@ -162,6 +162,7 @@ fn policy(name: &str) -> ToolPolicy {
         slow: None,
         receipt: None,
         suggestion: None,
+        card: Vec::new(),
     }
 }
 
