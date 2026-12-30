@@ -13,11 +13,13 @@ The core rewrote each number of a request that reads two ways (3.500, 2,500) bef
 
 1. **The model reads the request's text as it is**, in the current request and in earlier turns. The rewrite and its tables by language are removed, without replacement or measure.
 
-The calculation stays as in point 1 of ADR-0186: a library works it out, and `system.calculate` still refuses a number that reads two ways. No tool, model call or request is added.
+The calculation stays as in point 1 of ADR-0186: a library works it out, and `system.calculate` still refuses the numbers it refused: a comma before three digits (`2,500`), or a point before two digits and a zero (`3.500`). No tool, model call or request is added.
 
 ## Consequences
 
 - « 2,500 kilos » said in French may be read 2,500: the model may then count with a value a thousand times too large, or the reverse for 3.500.
+- A number the calculator does not refuse is counted with a decimal point: « 3.475 » copied by the model from a French request is 3.475, not 3475.
+- A timer of « 1,500 seconds » or « 3.500 secondes » is refused and nothing is created: the reminders plugin now hears the thousands sign, which it does not read.
 - Not measured: how often each model errs.
 
 ## Rejected
