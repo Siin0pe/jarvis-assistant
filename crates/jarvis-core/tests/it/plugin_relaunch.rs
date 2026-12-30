@@ -160,7 +160,7 @@ async fn a_dismissed_notice_asks_nothing_any_more() {
 async fn ask_the_model_to_turn_mail_on(plugins: &plugin_host::Setup) {
     let link = PluginLink::default();
     let model = model(vec![
-        calls(&[("plugins.enable", r#"{"plugin":"Mail"}"#)]),
+        calls(&[("plugins.enable", r#"{"plugin":"jarvis.mail"}"#)]),
         says(&["C'est fait."]),
     ]);
     let engine = AgentLoop::new(model, FakeTools::new(&[]), FakeGate::allowing())
@@ -239,7 +239,7 @@ async fn ask_for_a_file(
 /// The model turns the files plugin on, then says so.
 fn turns_files_on() -> Vec<fakes::Answer> {
     vec![
-        calls(&[("plugins.enable", r#"{"plugin":"files"}"#)]),
+        calls(&[("plugins.enable", r#"{"plugin":"jarvis.files"}"#)]),
         says(&["La fonction est activée, redemande-moi le fichier."]),
     ]
 }
@@ -275,11 +275,11 @@ async fn a_plugin_left_off_is_offered_in_the_prompt_and_turned_on_after_the_user
 
     let system = text_of(&model.requests()[0].messages[0]);
     assert!(
-        system.contains("never say you cannot; call plugins.enable with its name"),
+        system.contains("never say you cannot; call plugins.enable with its id"),
         "{system}"
     );
     assert!(
-        system.contains("\n- files: Écrit des fichiers\n"),
+        system.contains("\n- jarvis.files: Écrit des fichiers\n"),
         "{system}"
     );
     assert_eq!(*gate.plugins_off.lock(), ["files"], "the card names it");
@@ -302,7 +302,7 @@ async fn enabling_a_plugin_off_refreshes_the_turns_tools_and_resumes_the_request
         ..FakeGate::default()
     });
     let scripted = model(vec![
-        calls(&[("plugins.enable", r#"{"plugin":"files"}"#)]),
+        calls(&[("plugins.enable", r#"{"plugin":"jarvis.files"}"#)]),
         calls(&[(
             "files.write",
             r#"{"path":"documents/courses.txt","content":"lait, pain"}"#,
@@ -382,6 +382,27 @@ async fn a_plugin_enable_that_fails_to_start_reports_the_error_and_adds_no_tools
         tool_result(&model)
     );
     assert!(!tool_names(&model.requests()[1]).contains(&"files.write"));
+}
+
+#[tokio::test]
+async fn an_unknown_plugin_id_lists_the_plugins() {
+    let plugins = files(false);
+    plugins.host.start();
+    let model = ask_for_a_file(
+        &plugins,
+        vec![
+            calls(&[("plugins.enable", r#"{"plugin":"nope"}"#)]),
+            says(&["Je ne connais pas ce plugin."]),
+        ],
+        FakeTools::new(&[]),
+        FakeGate::allowing(),
+    )
+    .await;
+    assert!(
+        tool_result(&model).contains("no such plugin; the plugins are: jarvis.files"),
+        "{}",
+        tool_result(&model)
+    );
 }
 
 #[tokio::test]
@@ -478,7 +499,7 @@ async fn asking_for_the_plugins_calls_the_listing_tool_which_changes_nothing() {
         .expect("the tool's result");
     assert_eq!(
         listed,
-        "- mail (off; plugins.enable asks the user to turn it on). Its tools: Read a mail.\n"
+        "- mail (jarvis.mail, off; plugins.enable asks the user to turn it on). Its tools: Read a mail.\n"
     );
     assert_eq!(plugins.host.list()[0].state, PluginState::Disabled);
 }

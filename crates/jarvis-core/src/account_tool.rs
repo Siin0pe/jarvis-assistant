@@ -124,9 +124,11 @@ pub(crate) fn check(call: &ToolCall, known: &KnownServices) -> Result<(), String
     }
     let account = account(call)?;
     if known.service(&account).is_none() {
+        let ids: Vec<&str> = known.entries().map(|entry| entry.id.as_str()).collect();
         return Err(format!(
-            "connections.link takes one account it lists: {}",
-            account.as_str()
+            "connections.link takes one account it lists: {}; the accounts are: {}",
+            account.as_str(),
+            ids.join(", ")
         ));
     }
     Ok(())

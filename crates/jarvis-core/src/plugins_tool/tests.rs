@@ -3,7 +3,7 @@ use jarvis_protocol::{PluginId, ToolCallId};
 use super::{
     Arc, CORE_PLUGIN, HashMap, Lang, OffPlugin, PLUGINS_ENABLE, PLUGINS_LIST, PluginControl,
     PluginInfo, PluginLink, PluginState, SpokenTool, ToolCall, Value, async_trait, check, describe,
-    is_enable, is_list, is_named, json,
+    is_enable, is_id, is_list, json,
 };
 
 fn call(arguments: Value) -> ToolCall {
@@ -23,13 +23,13 @@ fn named_call(tool: &str, arguments: Value) -> ToolCall {
 }
 
 #[test]
-fn reads_one_plugin_name_and_nothing_else() {
-    assert_eq!(check(&call(json!({ "plugin": "Mail" }))), Ok(()));
+fn reads_one_plugin_id_and_nothing_else() {
+    assert_eq!(check(&call(json!({ "plugin": "jarvis.mail" }))), Ok(()));
     for arguments in [
         json!({}),
         json!({ "plugin": "  " }),
         json!({ "plugin": 3 }),
-        json!({ "plugin": "Mail", "force": true }),
+        json!({ "plugin": "jarvis.mail", "force": true }),
     ] {
         assert!(check(&call(arguments.clone())).is_err(), "{arguments}");
     }
@@ -46,7 +46,11 @@ fn another_plugins_tool_of_the_same_name_is_not_the_cores() {
 #[test]
 fn listing_the_plugins_takes_no_argument() {
     assert_eq!(check(&named_call(PLUGINS_LIST, json!({}))), Ok(()));
-    for arguments in [json!({ "plugin": "Mail" }), json!("all"), json!(null)] {
+    for arguments in [
+        json!({ "plugin": "jarvis.mail" }),
+        json!("all"),
+        json!(null),
+    ] {
         assert!(
             check(&named_call(PLUGINS_LIST, arguments.clone())).is_err(),
             "{arguments}"
@@ -103,9 +107,9 @@ fn the_list_gives_each_plugin_its_state_and_its_tools_by_label() {
     let text = describe(&[mail, files, failed]);
     assert_eq!(
         text,
-        "- Mail (on): Reads the mail. Its tools: Search the mails, mail.sort.\n\
-         - Files (off; plugins.enable asks the user to turn it on): Reads the files.\n\
-         - Notes (stopped after failing; it can be restarted): Reads the notes.\n"
+        "- Mail (jarvis.mail, on): Reads the mail. Its tools: Search the mails, mail.sort.\n\
+         - Files (jarvis.files, off; plugins.enable asks the user to turn it on): Reads the files.\n\
+         - Notes (jarvis.notes, stopped after failing; it can be restarted): Reads the notes.\n"
     );
     assert!(
         !text.contains("crashed"),
@@ -180,15 +184,15 @@ fn the_plugins_off_are_those_left_off_and_those_given_up() {
         link.off(),
         [
             OffPlugin {
-                name: "Files".to_owned(),
+                id: "jarvis.files".to_owned(),
                 description: "Reads the files.".to_owned(),
             },
             OffPlugin {
-                name: "Agenda".to_owned(),
+                id: "jarvis.agenda".to_owned(),
                 description: "Reads the agenda.".to_owned(),
             },
             OffPlugin {
-                name: "Notes".to_owned(),
+                id: "jarvis.notes".to_owned(),
                 description: "Reads the notes.".to_owned(),
             },
         ]
@@ -203,16 +207,16 @@ fn only_turning_on_a_plugin_left_off_is_marked_for_a_card() {
     list.id = ToolCallId::new("c0");
     let mut plan = vec![list];
     for (id, said) in [
-        ("c1", "files"),
-        ("c2", "Notes"),
-        ("c3", "Mail"),
-        ("c4", "FILES"),
+        ("c1", "jarvis.files"),
+        ("c2", "jarvis.notes"),
+        ("c3", "jarvis.mail"),
+        ("c4", "JARVIS.FILES"),
     ] {
         let mut enable = call(json!({ "plugin": said }));
         enable.id = ToolCallId::new(id);
         plan.push(enable);
     }
-    let mut other = named_call(PLUGINS_ENABLE, json!({ "plugin": "Files" }));
+    let mut other = named_call(PLUGINS_ENABLE, json!({ "plugin": "jarvis.files" }));
     other.id = ToolCallId::new("c5");
     other.plugin_id = PluginId::new("jarvis.other");
     plan.push(other);
@@ -239,12 +243,12 @@ fn only_turning_on_a_plugin_left_off_is_marked_for_a_card() {
 }
 
 #[test]
-fn a_plugin_is_named_by_its_name_or_its_id_whatever_the_case() {
+fn a_plugin_is_its_id_whatever_the_case() {
     let files = plugin("Files", PluginState::Disabled, None).manifest;
-    for said in ["Files", "files", " FILES ", "jarvis.files", "Jarvis.Files"] {
-        assert!(is_named(&files, said), "{said}");
+    for said in ["jarvis.files", "JARVIS.FILES", " Jarvis.Files "] {
+        assert!(is_id(&files, said), "{said}");
     }
-    for said in ["file", "jarvis", "mail"] {
-        assert!(!is_named(&files, said), "{said}");
+    for said in ["files", "Files", "file", "jarvis", "mail"] {
+        assert!(!is_id(&files, said), "{said}");
     }
 }

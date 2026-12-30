@@ -48,6 +48,27 @@ fn takes_an_account_of_the_catalogue_and_nothing_else() {
 }
 
 #[test]
+fn an_unknown_account_lists_the_accounts_it_takes() {
+    let err = check(
+        &call(CORE_PLUGIN, json!({ "account": "yahoo" })),
+        &jarvis_protocol::mock::known_services(),
+    )
+    .unwrap_err();
+    for id in [
+        "gmail",
+        "google_calendar",
+        "google_drive",
+        "google_sheets",
+        "google_docs",
+        "google_slides",
+        "outlook",
+        "outlook_calendar",
+    ] {
+        assert!(err.contains(id), "{id} in {err}");
+    }
+}
+
+#[test]
 fn the_schema_lists_the_accounts_as_the_arguments_read_them() {
     let known = jarvis_protocol::mock::known_services();
     let accounts: Vec<CatalogueId> = known.entries().map(|entry| entry.id.clone()).collect();

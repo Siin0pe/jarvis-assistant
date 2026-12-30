@@ -58,7 +58,7 @@ struct FindArgs {
     service: String,
 }
 
-/// The service `call` asks to find a server for.
+/// The service identifier `call` asks to find a server for.
 ///
 /// # Errors
 ///
@@ -66,9 +66,9 @@ struct FindArgs {
 /// field.
 pub(crate) fn find_service(call: &ToolCall) -> Result<ConnectionText, String> {
     let FindArgs { service } = FindArgs::deserialize(&call.arguments)
-        .map_err(|err| format!("connections.find takes the service's name: {err}"))?;
+        .map_err(|err| format!("connections.find takes the service's identifier: {err}"))?;
     ConnectionText::new(&service)
-        .map_err(|err| format!("connections.find takes a shorter service name: {err}"))
+        .map_err(|err| format!("connections.find takes a shorter service identifier: {err}"))
 }
 
 /// The arguments of `connections.add`, parsed strictly: the model's output
@@ -159,7 +159,8 @@ pub(crate) fn spec() -> ToolSpec {
 pub(crate) fn find_spec() -> ToolSpec {
     ToolSpec {
         name: CONNECTIONS_FIND.to_owned(),
-        description: "Find a service's MCP server to connect it, or when one is missing."
+        description: "Find a service's MCP server to connect it, or when one is missing. \
+                      Give the service's identifier."
             .to_owned(),
         input_schema: json!({
             "type": "object",
@@ -204,6 +205,11 @@ pub(crate) trait ConnectionFinder: Send + Sync {
         service: &ConnectionText,
         cancel: &CancellationToken,
     ) -> ConnectionSearch;
+
+    /// The identifiers of the services a search knows, for an unknown one.
+    fn known_service_ids(&self) -> Vec<String> {
+        Vec::new()
+    }
 }
 
 /// Adds and connects a connection the user confirmed, and lists the
@@ -502,13 +508,13 @@ pub(crate) async fn run_find(
     if let ConnectionSearch::Found { servers } = &result {
         link.remember_found(turn_id, &service, servers);
     }
-    Ok(found_text(&service, &result))
+    Ok(found_text(&service, &result, &finder.known_service_ids()))
 }
 
 /// What the model reads of `result` for `service`: only the service, each
 /// server's address, publisher and whether it is official, never what its
-/// publisher wrote.
-fn found_text(service: &ConnectionText, result: &ConnectionSearch) -> String {
+/// publisher wrote; an unknown service is given the identifiers Jarvis knows.
+fn found_text(service: &ConnectionText, result: &ConnectionSearch, ids: &[String]) -> String {
     match result {
         ConnectionSearch::Found { servers } => {
             let multiple = servers.len() > 1;
@@ -535,10 +541,17 @@ fn found_text(service: &ConnectionText, result: &ConnectionSearch) -> String {
             });
             text
         }
-        ConnectionSearch::NotFound => format!(
-            "No reliable server was found for {service}. Tell the user so, and ask them for the \
-             server's address."
-        ),
+        ConnectionSearch::NotFound => {
+            let known = if ids.is_empty() {
+                String::new()
+            } else {
+                format!(" Known services: {}.", ids.join(", "))
+            };
+            format!(
+                "No reliable server was found for {service}.{known} Tell the user so, and ask \
+                 them for the server's address."
+            )
+        }
         ConnectionSearch::RegistryUnreachable => format!(
             "The MCP registry could not be read, so no server was found for {service}. Tell the \
              user so, and ask them for the server's address."

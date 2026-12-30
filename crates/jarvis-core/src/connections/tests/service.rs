@@ -95,7 +95,6 @@ fn a_test_service_is_described_without_any_core_line() {
                 },
             },
             before: None,
-            also: &[],
             suggestion: None,
             tools: vec![KnownTool {
                 name: "do_thing".to_owned(),

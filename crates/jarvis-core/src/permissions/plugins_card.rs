@@ -44,7 +44,7 @@ mod tests {
             id: ToolCallId::new(id),
             plugin_id: PluginId::new(plugin),
             tool: tool.to_owned(),
-            arguments: json!({ "plugin": "files" }),
+            arguments: json!({ "plugin": "jarvis.files" }),
             decision: Some(Decision::Allow),
             summary: None,
             label: None,
@@ -62,7 +62,7 @@ mod tests {
         }
     }
 
-    /// `off` also stands for the names: no step here is named by an id.
+    /// `off` also holds the names the card shows, keyed by the call id.
     fn facts<'a>(
         lang: Lang,
         settings_now: &'a HashMap<ToolCallId, serde_json::Value>,

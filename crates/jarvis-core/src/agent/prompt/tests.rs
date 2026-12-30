@@ -90,7 +90,7 @@ fn the_longest_system_prompt_stays_within_the_token_budget() {
         summary: "Écrire un mail à un contact, avec son objet et son texte.".to_owned(),
     }];
     let off = [OffPlugin {
-        name: "Bureautique".to_owned(),
+        id: "jarvis.office".to_owned(),
         description: "Lit et modifie tes documents Word, PowerPoint et Excel.".to_owned(),
     }];
     // As many recalled requests as the memory gives, each as long as
@@ -265,7 +265,7 @@ fn shows_a_usual_folder_without_examples_of_calls() {
 #[test]
 fn names_no_example_tool_or_service_whether_plugins_are_on_or_off() {
     let off = [OffPlugin {
-        name: "Fichiers".to_owned(),
+        id: "jarvis.files".to_owned(),
         description: "Liste et lit les fichiers.".to_owned(),
     }];
     for plugins in [&[][..], &off[..]] {
@@ -340,19 +340,19 @@ fn lists_the_skills_by_name_with_their_one_line_summary() {
 fn lists_the_plugins_that_are_off_one_line_each_and_offers_to_turn_them_on() {
     let off = [
         OffPlugin {
-            name: "Fichiers".to_owned(),
+            id: "jarvis.files".to_owned(),
             description: "Liste, lit et écrit des fichiers.".to_owned(),
         },
         OffPlugin {
-            name: "Rédaction".to_owned(),
+            id: "jarvis.writing".to_owned(),
             description: "Corrige le texte que tu sélectionnes.".to_owned(),
         },
     ];
     let prompt = system_prompt(&context(), &[], &off, &[], &[]);
     assert!(
         prompt.contains(&format!(
-            "{OFF_PLUGINS}- Fichiers: Liste, lit et écrit des fichiers\n\
-             - Rédaction: Corrige le texte que tu sélectionnes\n"
+            "{OFF_PLUGINS}- jarvis.files: Liste, lit et écrit des fichiers\n\
+             - jarvis.writing: Corrige le texte que tu sélectionnes\n"
         )),
         "{prompt}"
     );
