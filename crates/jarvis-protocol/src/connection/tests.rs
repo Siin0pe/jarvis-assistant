@@ -213,6 +213,22 @@ fn a_connection_owns_its_tools_under_an_id_no_plugin_has() {
 }
 
 #[test]
+fn a_service_icon_is_a_bounded_svg_path() {
+    let icon = ServiceIcon::new("  M3 6h18v13H3z  ").unwrap();
+    assert_eq!(icon.as_str(), "M3 6h18v13H3z");
+    assert_eq!(ServiceIcon::new(""), Err(ConnectionInputError::Empty));
+    assert_eq!(
+        ServiceIcon::new("M3 6h18v13H3z\"/><script>"),
+        Err(ConnectionInputError::BadIcon)
+    );
+    assert_eq!(
+        ServiceIcon::new(&"M".repeat(SERVICE_ICON_MAX_CHARS + 1)),
+        Err(ConnectionInputError::TooLong)
+    );
+    assert!(ServiceIcon::new(&"M".repeat(SERVICE_ICON_MAX_CHARS)).is_ok());
+}
+
+#[test]
 fn a_state_is_tagged_by_its_status() {
     let failed = ConnectionState::Failed {
         failure: ConnectionFailure::AuthorizationTimedOut,
