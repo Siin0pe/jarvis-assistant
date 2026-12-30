@@ -14,7 +14,7 @@
   import type { EventEnvelope } from "../protocol/EventEnvelope";
   import type { PluginInfo } from "../protocol/PluginInfo";
   import { texts } from "../texts";
-  import { isReady, lookOf, PAGE_ORIGIN, pageUrl, placeOf, WINDOW_API, WindowHost, type Place, type ToPage } from "./host";
+  import { isReady, lookOf, PAGE_ORIGIN, pageUrl, placeOf, themeOf, WINDOW_API, WindowHost, type Place, type ToPage } from "./host";
 
   let {
     plugin,
@@ -55,6 +55,12 @@
     if (frame !== undefined) post({ type: "hello", api: WINDOW_API, lang, ...lookOf(frame) });
   }
 
+  // The sizes follow the window: the page takes their values again, with no
+  // `hello`, which would rebuild its lists and lose the focus in them.
+  function onresize(): void {
+    if (frame !== undefined && loaded) post({ type: "theme", theme: themeOf(frame) });
+  }
+
   function onmessage(event: MessageEvent): void {
     if (frame === undefined || event.source !== frame.contentWindow || event.origin !== PAGE_ORIGIN) return;
     if (isReady(event.data)) {
@@ -81,8 +87,7 @@
   });
 </script>
 
-<!-- The sizes follow the window: the page takes them again. -->
-<svelte:window {onmessage} onresize={() => loaded && hello()} />
+<svelte:window {onmessage} {onresize} />
 
 {#if src !== null}
   <iframe

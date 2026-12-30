@@ -46,6 +46,7 @@ export function connect(port, doc, { onhello, onchanged }) {
       onhello(data);
       port.post({ type: "ready" });
     }
+    else if (data.type === "theme") takeLook(doc, data);
     else if (data.type === "changed") onchanged();
     else if (data.type === "result") {
       const resolve = waiting.get(data.id);

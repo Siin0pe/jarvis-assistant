@@ -78,7 +78,7 @@ describe("PluginFrame", () => {
     expect(iframe.hasAttribute("aria-busy")).toBe(false);
   });
 
-  it("sends the look again when the window is resized, the sizes having followed it", () => {
+  it("sends the tokens alone when the window is resized, so the page draws nothing again", () => {
     const iframe = frame();
     const post = vi.fn();
     Object.defineProperty(iframe, "contentWindow", { value: { postMessage: post } as unknown as Window });
@@ -88,7 +88,7 @@ describe("PluginFrame", () => {
     flushSync();
     post.mockClear();
     window.dispatchEvent(new Event("resize"));
-    expect(post.mock.calls.map(([message]) => (message as { type: string }).type)).toEqual(["hello"]);
+    expect(post.mock.calls.map(([message]) => (message as { type: string }).type)).toEqual(["theme"]);
   });
 
   it("opens the place a page asks for only while its frame has the focus", () => {

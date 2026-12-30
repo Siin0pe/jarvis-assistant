@@ -98,6 +98,8 @@ export type CallOutcome =
 
 /** What the HUD tells the page. */
 export type ToPage =
+  /** The tokens' values alone, after a resize: the page does not draw its content again. */
+  | { type: "theme"; theme: Record<string, string> }
   /** The HUD's language and look, at load and at each change of theme. */
   | ({ type: "hello"; api: number; lang: string } & Look)
   /** The answer to a `call`, once: the tool's text, empty when it gave none. */
