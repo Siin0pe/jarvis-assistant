@@ -66,7 +66,7 @@ fn a_calculation_written_in_words_is_refused() {
 fn what_has_no_sure_result_says_why() {
     for (expression, why) in [
         ("1 / 0", "division by zero"),
-        ("100 USD to EUR", "exchange rate"),
+        ("100 USD → EUR", "exchange rate"),
         ("sin(30)", "sin(30°)"),
         ("100 / 5 kg", "two ways"),
         (
