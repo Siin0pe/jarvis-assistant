@@ -346,6 +346,7 @@
   }
 
   .history {
+    min-height: var(--target-compact);
     flex: none;
     align-self: flex-end;
     padding: var(--space-4) var(--space-8);

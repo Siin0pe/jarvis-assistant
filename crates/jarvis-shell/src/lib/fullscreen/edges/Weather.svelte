@@ -78,7 +78,11 @@
     overflow-wrap: anywhere;
   }
 
+  /* A link inside a line of text: as tall as its click target. */
   a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--target-inline);
     font-size: var(--text-small);
     color: var(--color-text-muted);
   }
