@@ -300,6 +300,12 @@ jobs:
         if: steps.changes.outputs.code == 'true'
         run: node .github/scripts/check-i18n.mjs
 
+      - name: Check that no provider or plugin name returns to the core, the protocol or the HUD
+        if: steps.changes.outputs.code == 'true'
+        # crates/jarvis-core/AGENTS.md, « The core holds no business features »:
+        # the names and their exceptions are in the script.
+        run: node .github/scripts/check-core-names.mjs
+
       - name: Check the files agents read
         # ADR-0176: runs unconditionally (documentation-only pull requests
         # included) so AGENTS.md, CLAUDE.md and docs/rules/ are always checked.
