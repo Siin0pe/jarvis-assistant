@@ -1,8 +1,11 @@
-//! Open-Meteo's two answers: the place found for a city, and the current
+//! Open-Meteo's two answers: the places found for a city, and the current
 //! weather there. A field the plugin does not read is left aside.
 
 use jarvis_protocol::Sky;
 use serde::Deserialize;
+
+/// The most places one geocoding answer is asked for and listed.
+pub(crate) const PLACES_MAX: usize = 5;
 
 /// A place the geocoding found.
 #[derive(Debug, Clone, PartialEq)]
@@ -40,24 +43,33 @@ struct Current {
     weather_code: u8,
 }
 
-/// The first place of a geocoding answer; `None` when there is none.
-pub(crate) fn place(body: &[u8]) -> Result<Option<Place>, serde_json::Error> {
+/// The places of a geocoding answer, each with its region and country.
+pub(crate) fn places(body: &[u8]) -> Result<Vec<Place>, serde_json::Error> {
     let found: Found = serde_json::from_slice(body)?;
-    Ok(found.results.into_iter().next().map(|first| {
-        let mut label = first.name;
-        for part in [first.admin1, first.country].into_iter().flatten() {
-            // A city that names its region is written once.
-            if !label.split(", ").any(|written| written == part) {
-                label.push_str(", ");
-                label.push_str(&part);
+    Ok(found
+        .results
+        .into_iter()
+        .take(PLACES_MAX)
+        .map(|found| {
+            let mut label = found.name;
+            for part in [found.admin1, found.country]
+                .into_iter()
+                .flatten()
+                .filter(|part| !part.trim().is_empty())
+            {
+                // A city that names its region is written once.
+                if !label.split(", ").any(|written| written == part) {
+                    label.push_str(", ");
+                    label.push_str(&part);
+                }
             }
-        }
-        Place {
-            latitude: first.latitude,
-            longitude: first.longitude,
-            label,
-        }
-    }))
+            Place {
+                latitude: found.latitude,
+                longitude: found.longitude,
+                label,
+            }
+        })
+        .collect())
 }
 
 /// The temperature, in whole degrees Celsius, and the sky of a forecast
@@ -92,21 +104,41 @@ fn sky(code: u8) -> Option<Sky> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Sky, current, place};
+    use super::{PLACES_MAX, Sky, current, places};
 
     #[test]
-    fn reads_the_first_place_with_its_region_and_country() {
-        let body = r#"{"results":[{"id":1,"name":"Lyon","latitude":45.7,"longitude":4.8,
-            "admin1":"Auvergne-Rhône-Alpes","country":"France"}]}"#;
+    fn reads_every_place_with_its_region_and_country() {
+        let body = r#"{"results":[
+            {"id":1,"name":"Saint-Denis","latitude":-20.9,"longitude":55.5,
+             "admin1":"La Réunion","country":"France"},
+            {"id":2,"name":"Saint-Denis","latitude":48.9,"longitude":2.3,
+             "admin1":"Île-de-France","country":"France"}
+        ]}"#;
+        let labels: Vec<String> = places(body.as_bytes())
+            .unwrap()
+            .into_iter()
+            .map(|place| place.label)
+            .collect();
         assert_eq!(
-            place(body.as_bytes()).unwrap().unwrap().label,
-            "Lyon, Auvergne-Rhône-Alpes, France"
+            labels,
+            [
+                "Saint-Denis, La Réunion, France".to_owned(),
+                "Saint-Denis, Île-de-France, France".to_owned()
+            ]
         );
         let body = br#"{"results":[{"name":"Paris","latitude":48.8,"longitude":2.3,
             "admin1":"Paris"}]}"#;
-        assert_eq!(place(body).unwrap().unwrap().label, "Paris");
-        assert_eq!(place(br#"{"generationtime_ms":0.1}"#).unwrap(), None);
-        assert!(place(b"<html>").is_err());
+        assert_eq!(places(body).unwrap()[0].label, "Paris");
+        assert!(places(br#"{"generationtime_ms":0.1}"#).unwrap().is_empty());
+        assert!(places(b"<html>").is_err());
+        let many = format!(
+            "{{\"results\":[{}]}}",
+            (0..PLACES_MAX + 1)
+                .map(|index| format!(r#"{{"name":"P{index}","latitude":0,"longitude":0}}"#))
+                .collect::<Vec<_>>()
+                .join(",")
+        );
+        assert_eq!(places(many.as_bytes()).unwrap().len(), PLACES_MAX);
     }
 
     #[test]

@@ -1,6 +1,6 @@
 # ADR-0185: The weather is a plugin of its own, which pushes what it read from Open-Meteo
 
-- Status: Proposed
+- Status: Proposed; the choice of the first place in point 3 superseded by [ADR-0208](ADR-0208-missing-choice-asked-not-guessed.md)
 - Date: 2026-12-29
 - Ticket: JAR-542
 - Completes: [ADR-0151](ADR-0151-upcoming-item-pushed-by-plugins.md) (a datum pushed by a plugin)

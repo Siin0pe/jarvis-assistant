@@ -6,7 +6,7 @@
 id = "jarvis.weather"
 name = { en = "Weather", fr = "Météo" }
 description = { en = "Shows the weather of your city under the date. Sends the city name, then its coordinates, to Open-Meteo (location data based on GeoNames).", fr = "Affiche la météo de ta ville sous la date. Envoie le nom de la ville, puis ses coordonnées, à Open-Meteo (lieux d'après GeoNames)." }
-version = "0.1.0"
+version = "0.1.1"
 api = "1"
 defaultEnabled = false
 permissions = ["network", "notify"]

@@ -3,8 +3,6 @@
 
 use std::num::NonZeroU32;
 
-use serde_json::Value;
-
 /// The longest screen name the model reads: a monitor's name comes from its
 /// EDID, whose display product name descriptor holds 13 characters (VESA
 /// E-EDID 1.4); the margin covers a system's own label.
@@ -75,7 +73,7 @@ impl Screens {
                         count: self.0.len(),
                     })
             }
-            Choice::Current => Ok(self
+            Choice::ActiveWindow => Ok(self
                 .numbered()
                 .find(|(_index, display)| display.active)
                 .or_else(|| self.numbered().find(|(_index, display)| display.primary))
@@ -134,11 +132,10 @@ pub(crate) fn shown_name(name: &str) -> String {
 }
 
 /// Which screens a look captures.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Choice {
     /// The screen of the active window, or the primary screen.
-    #[default]
-    Current,
+    ActiveWindow,
     /// One screen, by its number in `screen.list`.
     Number(NonZeroU32),
     /// Every screen.
@@ -148,29 +145,9 @@ pub(crate) enum Choice {
 /// The word the model writes for every screen.
 pub(crate) const ALL: &str = "all";
 
-impl TryFrom<Value> for Choice {
-    type Error = ScreenError;
-
-    fn try_from(value: Value) -> Result<Self, Self::Error> {
-        match value {
-            Value::String(word) if word == ALL => Ok(Self::All),
-            Value::Number(number) => number
-                .as_u64()
-                .and_then(|number| u32::try_from(number).ok())
-                .and_then(NonZeroU32::new)
-                .map(Self::Number)
-                .ok_or(ScreenError::Shape),
-            _other => Err(ScreenError::Shape),
-        }
-    }
-}
-
 /// Why a screen cannot be chosen.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub(crate) enum ScreenError {
-    /// The argument is neither a screen's number nor `"all"`.
-    #[error("screen is a number from screen.list, or \"all\"")]
-    Shape,
     /// A number past the last screen.
     #[error("there is no screen {number}: {count} screens are connected, see screen.list")]
     Unknown {
@@ -186,7 +163,7 @@ pub(crate) enum ScreenError {
 
 #[cfg(test)]
 pub(crate) mod tests {
-    use super::{Choice, Display, NAME_CHARS, NonZeroU32, ScreenError, Screens, Value, shown_name};
+    use super::{Choice, Display, NAME_CHARS, NonZeroU32, ScreenError, Screens, shown_name};
 
     /// Three screens as a desk holds them: the primary in the middle, a
     /// portrait one on its left, a smaller one on its right with the active
@@ -244,20 +221,20 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn no_choice_is_the_screen_of_the_active_window() {
+    fn the_active_window_target_is_its_screen() {
         let screens = Screens::new(desk());
-        let chosen = screens.chosen(Choice::Current).expect("a screen");
+        let chosen = screens.chosen(Choice::ActiveWindow).expect("a screen");
         assert_eq!(names(&chosen), [(3, "Right".to_owned())]);
     }
 
     #[test]
-    fn with_no_active_window_the_primary_screen_is_chosen() {
+    fn an_active_window_target_without_a_window_is_the_primary_screen() {
         let mut displays = desk();
         for display in &mut displays {
             display.active = false;
         }
         let screens = Screens::new(displays);
-        let chosen = screens.chosen(Choice::Current).expect("a screen");
+        let chosen = screens.chosen(Choice::ActiveWindow).expect("a screen");
         assert_eq!(names(&chosen), [(2, "Middle".to_owned())]);
     }
 
@@ -292,27 +269,8 @@ pub(crate) mod tests {
     #[test]
     fn no_screen_is_an_error_whatever_the_choice() {
         let screens = Screens::new(Vec::new());
-        assert_eq!(screens.chosen(Choice::Current), Err(ScreenError::None));
+        assert_eq!(screens.chosen(Choice::ActiveWindow), Err(ScreenError::None));
         assert_eq!(screens.chosen(Choice::All), Err(ScreenError::None));
-    }
-
-    #[test]
-    fn the_choice_is_a_positive_number_or_all() {
-        assert_eq!(Choice::try_from(Value::from("all")), Ok(Choice::All));
-        assert_eq!(
-            Choice::try_from(Value::from(2)),
-            Ok(Choice::Number(NonZeroU32::new(2).expect("not zero")))
-        );
-        for wrong in [
-            Value::from(0),
-            Value::from(-1),
-            Value::from(1.5),
-            Value::from("2"),
-            Value::from("All"),
-            Value::Null,
-        ] {
-            assert_eq!(Choice::try_from(wrong), Err(ScreenError::Shape));
-        }
     }
 
     #[test]

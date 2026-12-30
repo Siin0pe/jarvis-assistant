@@ -62,12 +62,13 @@ impl Screen {
                 "Looks at a screen and returns its image to the model. You cannot see the \
                  screen otherwise: call it whenever the user talks about what is on the \
                  screen (« à l'écran », « ce que je vois », an error or a window shown). \
-                 With no screen it looks at the screen of the active window, and past \
-                 Jarvis's own window when that one hides it; give a number \
-                 from screen.list for another one, or \"all\" when the request may be on \
-                 any of them. Omit x, y, width and height for the whole screen. A large \
-                 capture is sent smaller: to read small text, look again at a zone, in the \
-                 screen's own pixels.",
+                 Give the target: {\"kind\":\"active_window\"} for the screen of the window \
+                 in use, {\"kind\":\"screen\",\"number\":N} from screen.list for another \
+                 one, or {\"kind\":\"all\"} when the request may be on any of them. When \
+                 Jarvis's own window hides that screen, the window behind is captured and \
+                 the result says so. Omit x, y, width and height for the whole screen. A \
+                 large capture is sent smaller: to read small text, look again at a zone, in \
+                 the screen's own pixels.",
                 look::schema(),
             ),
         ]
@@ -236,7 +237,13 @@ mod tests {
             .dispatch(
                 request(
                     "screen.look",
-                    Some(json!({ "x": 0, "y": 0, "width": 1, "height": 1 })),
+                    Some(json!({
+                        "target": { "kind": "active_window" },
+                        "x": 0,
+                        "y": 0,
+                        "width": 1,
+                        "height": 1
+                    })),
                 ),
                 CancellationToken::new(),
             )
@@ -344,7 +351,7 @@ mod tests {
     }
 
     #[test]
-    fn the_look_takes_an_optional_screen_and_zone_and_no_other_field() {
+    fn the_look_takes_a_required_target_and_optional_zone_and_no_other_field() {
         let tools = Screen::tools();
         let look = tools
             .iter()
@@ -358,10 +365,14 @@ mod tests {
             look.input_schema["properties"]["width"]["minimum"],
             serde_json::json!(1)
         );
+        assert_eq!(look.input_schema["required"], serde_json::json!(["target"]));
         assert_eq!(
-            look.input_schema["properties"]["screen"]["anyOf"][1]["enum"],
-            serde_json::json!(["all"])
+            look.input_schema["properties"]["target"]["properties"]["kind"]["enum"],
+            serde_json::json!(["active_window", "screen", "all"])
         );
-        assert!(look.input_schema.get("required").is_none());
+        assert_eq!(
+            look.input_schema["properties"]["target"]["required"],
+            serde_json::json!(["kind"])
+        );
     }
 }

@@ -19,6 +19,8 @@ pub(crate) enum Turn {
     Reading(WeatherReading),
     /// No place has the city's name: said once.
     UnknownCity,
+    /// Several places have the city's name, as their labels: said once.
+    SeveralCities(Vec<String>),
 }
 
 /// The weather of one city.
@@ -29,7 +31,7 @@ pub(crate) struct Watch {
     /// Found once: the city does not change while the plugin runs.
     place: Option<Place>,
     reading: Option<WeatherReading>,
-    /// Nothing more is asked: the city is blank or names no place.
+    /// Nothing more is asked: the city is blank, names no place or names several.
     given_up: bool,
 }
 
@@ -59,22 +61,40 @@ impl Watch {
         });
         // Why a read failed is not kept: an error of the request quotes the
         // city or its coordinates.
-        if due && let Ok(Read::NoPlace) = self.read(now).await {
-            self.given_up = true;
-            return Turn::UnknownCity;
+        if due {
+            match self.read(now).await {
+                Ok(Read::NoPlace) => {
+                    self.given_up = true;
+                    return Turn::UnknownCity;
+                }
+                Ok(Read::Several(labels)) => {
+                    self.given_up = true;
+                    return Turn::SeveralCities(labels);
+                }
+                Ok(Read::Done) | Err(_) => {}
+            }
         }
         // A copy: the reading is kept for the next turns.
         self.reading.clone().map_or(Turn::Nothing, Turn::Reading)
     }
 
     async fn read(&mut self, now: Timestamp) -> Result<Read, ReadError> {
-        let place = if let Some(place) = &self.place {
-            place
-        } else {
-            let Some(found) = self.open_meteo.place(&self.city).await? else {
+        if self.place.is_none() {
+            let mut places = self.open_meteo.places(&self.city).await?.into_iter();
+            let Some(first) = places.next() else {
                 return Ok(Read::NoPlace);
             };
-            self.place.insert(found)
+            let rest: Vec<Place> = places.collect();
+            if !rest.is_empty() {
+                let labels = std::iter::once(first.label)
+                    .chain(rest.into_iter().map(|place| place.label))
+                    .collect();
+                return Ok(Read::Several(labels));
+            }
+            self.place.insert(first);
+        }
+        let Some(place) = &self.place else {
+            return Ok(Read::NoPlace);
         };
         if let Some((temperature_c, sky)) = self.open_meteo.current(place).await? {
             self.reading = Some(WeatherReading {
@@ -92,6 +112,7 @@ impl Watch {
 enum Read {
     Done,
     NoPlace,
+    Several(Vec<String>),
 }
 
 #[cfg(test)]

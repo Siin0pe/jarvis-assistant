@@ -6,9 +6,6 @@ use std::sync::LazyLock;
 
 use jarvis_protocol::{Catalogues, Lang, MessageArgs};
 
-/// The language of a document no one named one for.
-pub(crate) const DEFAULT_LANGUAGE: Lang = Lang::Fr;
-
 /// The plugin's catalogues, built into its program.
 static CATALOGUES: LazyLock<Option<Catalogues>> =
     LazyLock::new(|| Catalogues::parse(Lang::ALL.map(|lang| (lang, source(lang)))).ok());

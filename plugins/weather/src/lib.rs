@@ -91,21 +91,36 @@ impl ServerHandler for WeatherServer {
 
 /// Takes a turn each [`TURN`] until the client is gone.
 async fn run(mut watch: Watch, peer: Peer<RoleServer>) {
-    // An earlier run may have said that its city names no place.
-    let mut clear = notification(
-        PLUGIN_NOTICE_CLEAR_METHOD,
-        &PluginNoticeClear {
-            tag: UNKNOWN_CITY.to_owned(),
-        },
-    );
+    // An earlier run may have said that its city names no place or several.
+    let mut clear = vec![
+        notification(
+            PLUGIN_NOTICE_CLEAR_METHOD,
+            &PluginNoticeClear {
+                tag: UNKNOWN_CITY.to_owned(),
+            },
+        ),
+        notification(
+            PLUGIN_NOTICE_CLEAR_METHOD,
+            &PluginNoticeClear {
+                tag: SEVERAL_CITIES.to_owned(),
+            },
+        ),
+    ];
     loop {
         let (cleared, pushed) = match watch.turn(now()).await {
-            Turn::Nothing => (None, None),
+            Turn::Nothing => (Vec::new(), None),
             Turn::Reading(reading) => (
-                clear.take(),
+                std::mem::take(&mut clear).into_iter().flatten().collect(),
                 notification(PLUGIN_WEATHER_METHOD, &PluginWeather { reading }),
             ),
-            Turn::UnknownCity => (None, notification(PLUGIN_NOTICE_METHOD, &unknown_city())),
+            Turn::UnknownCity => (
+                Vec::new(),
+                notification(PLUGIN_NOTICE_METHOD, &unknown_city()),
+            ),
+            Turn::SeveralCities(places) => (
+                Vec::new(),
+                notification(PLUGIN_NOTICE_METHOD, &several_cities(&places)),
+            ),
         };
         for notification in cleared.into_iter().chain(pushed) {
             let sent = peer
@@ -122,6 +137,9 @@ async fn run(mut watch: Watch, peer: Peer<RoleServer>) {
 /// The tag of the notice of a city no place has.
 const UNKNOWN_CITY: &str = "unknown-city";
 
+/// The tag of the notice of a city several places bear.
+const SEVERAL_CITIES: &str = "several-cities";
+
 /// The notice of a city no place has.
 fn unknown_city() -> PluginNotice {
     PluginNotice {
@@ -130,6 +148,17 @@ fn unknown_city() -> PluginNotice {
         spoken: true,
         actions: Vec::new(),
         tag: Some(UNKNOWN_CITY.to_owned()),
+    }
+}
+
+/// The notice of a city several places bear, with their labels.
+fn several_cities(places: &[String]) -> PluginNotice {
+    PluginNotice {
+        level: NoticeLevel::Error,
+        text: words::several_cities(places),
+        spoken: true,
+        actions: Vec::new(),
+        tag: Some(SEVERAL_CITIES.to_owned()),
     }
 }
 

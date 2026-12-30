@@ -21,7 +21,7 @@ const SHEET: &str = concat!(
     "backticks is shown as code. Put the course's page of each section in 'pages'. A file at ",
     "'path' is replaced; the user is asked first. To change a Word sheet afterwards, ",
     "docx.edit_file on that path. Example: ",
-    r#"{"path": "C:\\Cours\\TP Pointeurs - fiche.pdf", "format": "pdf", "title": "Les pointeurs en C", "#,
+    r#"{"path": "C:\\Cours\\TP Pointeurs - fiche.pdf", "format": "pdf", "language": "fr", "title": "Les pointeurs en C", "#,
     r#""course": "TP Pointeurs", "keyPoints": ["Un pointeur contient une adresse."], "#,
     r#""sections": [{"heading": "Déclarer un pointeur", "points": ["`int *p;` déclare un "#,
     r#"pointeur vers un int."], "definitions": [{"term": "Adresse", "meaning": "La place d'une "#,
@@ -44,7 +44,7 @@ const EXERCISES: &str = concat!(
     "the user asks for \"docx\", \"md\" or \"html\". The exercises open once written. A file ",
     "at 'path' is replaced; the user is asked first. The correction replaces no file: when its ",
     "file already exists, nothing is written, so give another name. Example: ",
-    r#"{"path": "C:\\Cours\\TP Pointeurs - exercices.pdf", "title": "Les pointeurs en C", "#,
+    r#"{"path": "C:\\Cours\\TP Pointeurs - exercices.pdf", "language": "fr", "title": "Les pointeurs en C", "#,
     r#""course": "TP Pointeurs", "exercises": [{"level": "easy", "statement": "Que vaut `*p` "#,
     r#"après ce code ?", "code": "int x = 3;\nint *p = &x;", "codeLanguage": "c", "#,
     r#""answer": "3 : p pointe sur x.", "pages": "page 2"}, {"level": "hard", "statement": "#,
@@ -112,7 +112,7 @@ pub(super) fn write_sheet() -> Tool {
                 "pitfalls": list("The mistakes to avoid, one short sentence each."),
                 "summary": { "type": "string", "description": "The sheet in two or three sentences." }
             },
-            "required": ["path", "title", "sections"],
+            "required": ["path", "language", "title", "sections"],
             "additionalProperties": false
         }),
     )
@@ -155,7 +155,7 @@ pub(super) fn write_exercises() -> Tool {
                     }
                 }
             },
-            "required": ["path", "title", "exercises"],
+            "required": ["path", "language", "title", "exercises"],
             "additionalProperties": false
         }),
     )
@@ -185,7 +185,7 @@ fn language() -> serde_json::Value {
     serde_json::json!({
         "type": "string",
         "enum": Lang::ALL.map(|lang| lang.code()),
-        "description": "The language of the titles the plugin adds: the user's."
+        "description": "The language of the text the plugin adds: the user's."
     })
 }
 
