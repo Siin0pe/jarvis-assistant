@@ -334,7 +334,7 @@ mod tests {
             offered
                 .iter()
                 .copied()
-                .filter(|tool| asks(Some(id), *tool) == Some(PermissionReason::SendMail))
+                .filter(|tool| asks(Some(id), tool) == Some(PermissionReason::SendMail))
                 .collect()
         };
         let mut names = sending("gmail", jarvis_protocol::connection::gmail::OFFERED);

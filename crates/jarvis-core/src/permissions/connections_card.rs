@@ -262,7 +262,7 @@ mod tests {
                 .entry
                 .link;
             assert_eq!(link.action.get(lang), action, "{account} {lang:?}");
-            assert!(!link.gives.get(lang).is_empty());
+            assert_ne!(link.gives.get(lang), "");
         }
     }
 

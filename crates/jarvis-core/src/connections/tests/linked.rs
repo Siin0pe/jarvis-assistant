@@ -58,7 +58,10 @@ async fn the_model_learns_the_address_of_a_connected_account() {
 }
 
 fn linkable(link: &ConnectionLink) -> Vec<CatalogueId> {
-    link.linkable().iter().map(|account| account.id.clone()).collect()
+    link.linkable()
+        .iter()
+        .map(|account| account.id.clone())
+        .collect()
 }
 
 fn gmail_recorded() -> Connection {

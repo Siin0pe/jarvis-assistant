@@ -42,20 +42,20 @@ async fn an_account_linked_before_and_its_saved_permission_still_work() {
         matches!(state, ConnectionState::Connected { .. })
     })
     .await;
-    let attached = setup.servers.attached.lock();
-    let (owner, _, policies) = &attached[0];
-    let policy = &policies[0];
-    assert_eq!(
-        policy.label.as_ref().map(|l| l.get(Lang::Fr)),
-        Some("Créer un événement")
-    );
-    assert_eq!(
-        policy.receipt.as_ref().map(|r| r.get(Lang::En)),
-        Some("Event created")
-    );
-    let policies = policies.clone();
-    let owner = owner.clone();
-    drop(attached);
+    let (owner, policies) = {
+        let attached = setup.servers.attached.lock();
+        let (owner, _, policies) = &attached[0];
+        let policy = &policies[0];
+        assert_eq!(
+            policy.label.as_ref().map(|l| l.get(Lang::Fr)),
+            Some("Créer un événement")
+        );
+        assert_eq!(
+            policy.receipt.as_ref().map(|r| r.get(Lang::En)),
+            Some("Event created")
+        );
+        (owner.clone(), policies.clone())
+    };
     setup.gate.register(&owner, policies);
     let call = ToolCall {
         id: ToolCallId::new("c1"),
