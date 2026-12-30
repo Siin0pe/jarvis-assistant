@@ -172,6 +172,11 @@ async fn a_typed_phrase_other_than_yes_or_no_opens_a_request_and_closes_the_card
     assert_eq!(s.cards.decided(), []);
     let turn_id = s.turn_id.clone();
     assert!(ended(&s.seen(), &turn_id), "the model reads it");
+    let extra = s.engine.extra_context().join("\n");
+    assert!(
+        extra.contains(r#"files.delete {"path":"notes.txt"}"#),
+        "{extra}"
+    );
 }
 
 #[tokio::test(start_paused = true)]
