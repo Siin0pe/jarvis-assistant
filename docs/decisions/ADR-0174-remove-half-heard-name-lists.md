@@ -1,6 +1,6 @@
 # ADR-0174: The name is heard only in its spellings, and the sound lists are removed
 
-- Status: Proposed
+- Status: Proposed; the call rule of point 4 superseded by [ADR-0197](ADR-0197-the-name-heard-is-enough.md)
 - Date: 2026-12-28
 - Ticket: JAR-734
 - Supersedes: the sound lists of point 3 of [ADR-0094](ADR-0094-name-boosted-and-heard.md)

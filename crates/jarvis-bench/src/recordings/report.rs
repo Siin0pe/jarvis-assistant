@@ -68,7 +68,7 @@ pub struct RecordingsReport {
 /// The measures of the report, one row each, a cell per tally.
 const ROWS: [Row; 18] = [
     ("Name alone: woken at rest", |t| share(t.name_clips_woken)),
-    ("Name alone: a call in a conversation", |t| {
+    ("Name alone: heard in a conversation", |t| {
         share(t.name_clips_called)
     }),
     ("Names in a row: woken", |t| share(t.series_names_woken)),
@@ -78,10 +78,10 @@ const ROWS: [Row; 18] = [
     ("Name to wake, median / p90 (s of audio)", |t| {
         delays(&t.wake_delays_s)
     }),
-    ("Traps with no call in their words: woken", |t| {
+    ("Traps with no name in their words: woken", |t| {
         share(t.traps_woken)
     }),
-    ("Traps that read as a call written right", |t| {
+    ("Traps that say the name written right", |t| {
         share(t.traps_called_in_words)
     }),
     ("Room: wakes / requests heard, per hour", room),
@@ -176,8 +176,8 @@ impl RecordingsReport {
         }
         md.push(
             "\nA wake is given to the latest name said before it, within 4 s; the delay is in \
-             audio time, the chain's own time aside. A trap whose words read as a call even \
-             written right is a rule's verdict, not the recognizer's. The word error rate \
+             audio time, the chain's own time aside. A trap whose words say the name, \
+             written right, is a verdict on its text, not the recognizer's. The word error rate \
              compares each trap's sentence with the requests a conversation heard of it. \
              A trap replayed with the conversation opened at its middle stands for the \
              shortcut pressed while the user speaks. A trap over Jarvis's voice starts \

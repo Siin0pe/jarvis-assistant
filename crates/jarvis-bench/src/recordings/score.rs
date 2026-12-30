@@ -3,7 +3,7 @@
 //! conversation, stops missed and wrong. Counts only: no transcript leaves this module.
 
 use jarvis_protocol::VoiceEvent;
-use jarvis_voice::{Addressing, opens_on_stop};
+use jarvis_voice::{names_jarvis, opens_on_stop};
 use serde::Serialize;
 
 use super::labels::{Clip, Section};
@@ -13,7 +13,7 @@ use crate::metrics::wer::{WerCounts, word_errors};
 
 /// How long after a name's start its wake may come and still be its own,
 /// in seconds: the name, the endpointer's end silence (800 ms, the text of
-/// a call ending on the name), one chunk of Nemotron (1.12 s) and the
+/// a sentence ending on the name), one chunk of Nemotron (1.12 s) and the
 /// detector's delays, with a margin.
 pub const WAKE_WITHIN_S: f64 = 4.0;
 
@@ -71,18 +71,19 @@ impl Opened {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum TrapKind {
-    /// No call in the words (« Gervais », « J'ai demandé à Jarvis de… »).
+    /// No name in the words (« Gervais »).
     NotACall,
-    /// The words read as a call even written right (« Jarvis, Siri,
-    /// Alexa, ils se ressemblent tous un peu. »).
+    /// The words say the name, written right (« J'ai demandé à Jarvis
+    /// de… »).
     CallInWords,
 }
 
 impl TrapKind {
     fn of(text: &str) -> Self {
-        match Addressing::read(text) {
-            Addressing::Call { .. } => Self::CallInWords,
-            Addressing::NotACall => Self::NotACall,
+        if names_jarvis(text) {
+            Self::CallInWords
+        } else {
+            Self::NotACall
         }
     }
 }
@@ -110,7 +111,7 @@ impl Share {
 pub struct Tally {
     /// Clips of the name alone that woke Jarvis at rest.
     pub name_clips_woken: Share,
-    /// Clips of the name alone whose conversation text reads as a call.
+    /// Clips of the name alone whose conversation text says the name.
     pub name_clips_called: Share,
     /// Names of the series said in a row that woke Jarvis, within
     /// [`WAKE_WITHIN_S`] of their start.
@@ -119,9 +120,9 @@ pub struct Tally {
     pub series_extra_wakes: usize,
     /// Delay from each name's start to its wake, in seconds of audio.
     pub wake_delays_s: Vec<f64>,
-    /// Traps with no call in their words that woke Jarvis.
+    /// Traps with no name in their words that woke Jarvis.
     pub traps_woken: Share,
-    /// Traps whose words read as a call, written right.
+    /// Traps whose words say the name, written right.
     pub traps_called_in_words: Share,
     /// Wakes in the room's recordings.
     pub ambient_wakes: usize,
@@ -171,9 +172,7 @@ impl Tally {
             Section::SeriesClip => {
                 self.name_clips_woken.count(!run.wakes.is_empty());
                 if let Some(heard) = &run.conversation {
-                    let called = heard
-                        .iter()
-                        .any(|said| matches!(Addressing::read(said), Addressing::Call { .. }));
+                    let called = heard.iter().any(|said| names_jarvis(said));
                     self.name_clips_called.count(called);
                 }
             }
@@ -379,11 +378,11 @@ mod tests {
     }
 
     #[test]
-    fn a_trap_that_reads_as_a_call_is_kept_apart_from_the_recognizer() {
+    fn a_trap_that_says_the_name_is_kept_apart_from_the_recognizer() {
         let mut tally = Tally::default();
         let mention = clip(
             Section::Trap,
-            Some("Mon collègue a installé Jarvis hier soir."),
+            Some("Mon collègue a installé Gervais hier soir."),
             &[],
         );
         let call = clip(
@@ -393,7 +392,7 @@ mod tests {
         );
         tally.add(
             &mention,
-            &run(&[1.0], Some(&["mon collègue a installé jarvis hier soir"])),
+            &run(&[1.0], Some(&["mon collègue a installé gervais hier soir"])),
             3.0,
         );
         tally.add(&call, &run(&[1.0], None), 3.0);

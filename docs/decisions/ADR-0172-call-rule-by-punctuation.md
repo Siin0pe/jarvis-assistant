@@ -1,6 +1,6 @@
 # ADR-0172: The call to Jarvis is read by punctuation
 
-- Status: Proposed; the sounds of the half-heard name of point 2 removed by [ADR-0174](ADR-0174-remove-half-heard-name-lists.md)
+- Status: Proposed; the sounds of the half-heard name of point 2 removed by [ADR-0174](ADR-0174-remove-half-heard-name-lists.md); superseded by [ADR-0197](ADR-0197-the-name-heard-is-enough.md)
 - Date: 2026-12-28
 - Ticket: JAR-733
 - Amends: point 2 of [ADR-0080](ADR-0080-wake-by-transcript.md) and point 3 of [ADR-0094](ADR-0094-name-boosted-and-heard.md)

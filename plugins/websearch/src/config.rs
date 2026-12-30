@@ -56,8 +56,7 @@ pub const MAX_PAGE_BYTES: usize = 2 * 1024 * 1024;
 /// cut there.
 pub const MAX_TEXT_BYTES: usize = 96 * 1024;
 
-/// The longest query the tool takes: the call rule's longest
-/// request, 400 characters.
+/// The longest query the tool takes, 400 characters.
 pub const MAX_QUERY_CHARS: usize = 400;
 
 /// How many results a search returns: the first page `DuckDuckGo`'s HTML

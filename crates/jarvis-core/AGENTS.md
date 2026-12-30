@@ -27,7 +27,6 @@ Rules for work on the core: orchestrator, listening, events, permissions and the
 - **A listening window's start mark follows the detector**: the next `voice.speech_start` replaces the mark unless the window ended during it, since the detector restarts inside one utterance after a pause; a gate opening during an utterance sends `voice.speech_start` then.
 - **Hold a listening timer only by what addresses Jarvis** (an accepted request, a running turn, its own voice), never by speech detected: any voice makes `voice.speech_start`, and a television would keep the conversation awake (EF-28 counts exchanges). A request heard holds the return to rest through its turn. After `FOLLOW_UPS_WITHOUT_WAKE` heard without « Jarvis », the window closes and the answer opens none.
 - **In a window an answer opened, hear every reply but a flow of speech** (`FollowUp::read`), and an utterance that cut Jarvis (`on_barge_in`) even as a flow: a word list that judges a reply drops the user's own (ADR-0097, ADR-0193).
-- **Read a word rule on a transcript in the sentence of each occurrence it judges**: the call rule (`Addressing`) reads each « Jarvis » set apart by punctuation (sentence start after interjections or a comma, before punctuation or end), first call wins, so « Demande à Jarvis. Jarvis, éteins la lumière. » is a call and « Jarvis a dit… » opens nothing.
 
 ## The model and its prompt
 

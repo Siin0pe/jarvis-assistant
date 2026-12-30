@@ -29,11 +29,11 @@ use crate::vad::Vad;
 /// listening thread's gate says.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Listen {
-    /// At rest, the name listened for: only a call opens a turn, with
+    /// At rest, the name listened for: only the name opens a turn, with
     /// `voice.wake`.
     Names,
     /// A conversation listens (the follow-up window after an answer): every
-    /// utterance is a request, and a call opens the window again.
+    /// utterance is a request, and the name opens the window again.
     Requests,
 }
 
