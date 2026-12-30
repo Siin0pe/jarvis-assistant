@@ -136,8 +136,7 @@ pub(super) fn for_tool(server: Option<&KnownServer>, spec: &ToolSpec) -> ToolPol
     let Words { label, receipt } = words::of(server, &spec.name);
     let card = server
         .and_then(|server| server.tool(&spec.name))
-        .map(|tool| tool.card.clone())
-        .unwrap_or_default();
+        .map_or_default(|tool| tool.card.clone());
     ToolPolicy {
         ids: given_ids(server, spec),
         name: spec.name.clone(),

@@ -17,6 +17,7 @@ use uuid::Uuid;
 
 use super::assess::{self, Assessed};
 use super::spoken::announcement;
+use super::state::State;
 use super::{
     PermissionGate, connections_card, named_card, plugins_card, sending_card, session_card,
     settings_card, untrusted,
@@ -24,6 +25,16 @@ use super::{
 use crate::account_tool;
 use crate::agent::{PlanFacts, PlanGate, Reviewed, TOOL_TIMEOUT, Verdict};
 use crate::messages;
+
+/// Whether a call's card declares a `people` field.
+fn has_people(state: &State, call: &ToolCall) -> bool {
+    state.policy(call).is_some_and(|rules| {
+        rules
+            .card
+            .iter()
+            .any(|field| field.kind == CardFieldKind::People)
+    })
+}
 
 /// The place of the HUD's settings where the user lets Jarvis delete a
 /// folder that is not empty: « Accès aux dossiers », in « Confidentialité »
@@ -195,17 +206,9 @@ impl PlanGate for PermissionGate {
             return reviewed;
         }
 
-        let has_people = |call: &ToolCall| {
-            state.policy(call).is_some_and(|rules| {
-                rules
-                    .card
-                    .iter()
-                    .any(|field| field.kind == CardFieldKind::People)
-            })
-        };
         let plan = ToolPlan {
             id: PlanId::new(Uuid::now_v7().to_string()),
-            announcement: announcement(facts, &planned, &said, &has_people),
+            announcement: announcement(facts, &planned, &said, &|call| has_people(&state, call)),
             calls: planned,
             untrusted_sources: {
                 let state = self.inner.state.load();
@@ -318,8 +321,7 @@ impl PlanGate for PermissionGate {
             .state
             .load()
             .policy(call)
-            .map(|policy| policy.card.clone())
-            .unwrap_or_default()
+            .map_or_default(|policy| policy.card.clone())
     }
 
     fn hears(&self, plugin: &PluginId, tool: &str) -> bool {

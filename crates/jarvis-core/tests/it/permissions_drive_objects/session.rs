@@ -232,9 +232,7 @@ pub(crate) fn policy(tool: &str) -> ToolPolicy {
         slow: None,
         receipt: None,
         suggestion: None,
-        card: declared
-            .map(|declared| declared.card.clone())
-            .unwrap_or_default(),
+        card: declared.map_or_default(|declared| declared.card.clone()),
     }
 }
 
