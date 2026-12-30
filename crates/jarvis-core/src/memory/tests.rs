@@ -61,6 +61,7 @@ fn keeps_each_request_answered_to_its_end_once() {
         done("t8", text("oui")),
         done("t9", text("Plus court.")),
         turn("t10", text(&fits), TurnStatus::Done, 7),
+        done("t11", text("Jarvis.")),
     ];
     let items = requests(&SessionId::new("s1"), &turns);
     let kept: Vec<(&str, u64)> = items
@@ -150,6 +151,16 @@ async fn a_clear_waits_for_the_write_a_list_is_awaiting() {
     list.await;
     assert_eq!(clearing.await.unwrap(), CommandOutcome::Accepted);
     assert_eq!(store.items(), []);
+}
+
+/// The name a request was woken by recalls nothing.
+#[tokio::test]
+async fn jarvis_s_name_is_no_word_to_recall_by() {
+    let store = Arc::new(MockMemoryStore::new());
+    let memory = Memory::new(store.clone());
+    memory.recall("Jarvis, quelle heure est-il ?").await;
+    memory.recall("Jarvis.").await;
+    assert_eq!(store.recalls(), ["quelle heure est-il ?"]);
 }
 
 /// A preference the model remembered is kept under its own kind, dated
