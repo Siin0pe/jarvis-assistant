@@ -12,11 +12,11 @@ use jarvis_core::{
     EventBus, ObjectReader, OwnFolders, PermissionGate, PlanFacts, PlanGate, Reviewed,
     ToolRegistry, Verdict,
 };
-use jarvis_protocol::connection::gmail;
+use jarvis_protocol::connection::{gmail, outlook};
 use jarvis_protocol::{
-    CallCard, CallObject, CallRefusal, CardDetail, Lang, McpSession, ObjectKind, ObjectTool,
-    PermissionReason, PermissionSettings, PluginId, ProcessExit, ToolAccess, ToolCall, ToolCallId,
-    ToolContent, ToolOutcome, ToolPolicy, ToolResult, ToolSpec, TurnId,
+    CallCard, CallObject, CallRefusal, CardDetail, CatalogueId, Lang, McpSession, ObjectKind,
+    ObjectTool, PermissionReason, PermissionSettings, PluginId, ProcessExit, ToolAccess, ToolCall,
+    ToolCallId, ToolContent, ToolOutcome, ToolPolicy, ToolResult, ToolSpec, TurnId,
 };
 use parking_lot::Mutex;
 use serde_json::{Value, json};
@@ -193,20 +193,34 @@ pub(crate) fn policy(tool: &str) -> ToolPolicy {
     ]
     .iter()
     .any(|word| lower.contains(word));
+    let known = jarvis_protocol::mock::known_services();
+    let service = match tool {
+        gmail::SEND_MESSAGE | gmail::FORWARD | gmail::CREATE_DRAFT => Some("gmail"),
+        outlook::SEND_MESSAGE | outlook::CREATE_DRAFT => Some("outlook"),
+        _ => None,
+    };
+    let declared = service
+        .and_then(|id| known.service(&CatalogueId::new(id)))
+        .and_then(|server| server.tool(tool));
     ToolPolicy {
         ids: Vec::new(),
         name: tool.to_owned(),
-        confirm: Some(if matches!(tool, gmail::SEND_MESSAGE | gmail::FORWARD) {
-            PermissionReason::SendMail
-        } else if irreversible {
-            PermissionReason::OnlineIrreversible
-        } else {
-            PermissionReason::OnlineService
-        }),
+        confirm: Some(
+            if matches!(
+                tool,
+                gmail::SEND_MESSAGE | gmail::FORWARD | outlook::SEND_MESSAGE
+            ) {
+                PermissionReason::SendMail
+            } else if irreversible {
+                PermissionReason::OnlineIrreversible
+            } else {
+                PermissionReason::OnlineService
+            },
+        ),
         confirm_when: None,
         access: ToolAccess::Changes,
         summary: None,
-        label: None,
+        label: declared.and_then(|declared| declared.label.clone()),
         paths: Vec::new(),
         path_lookup: None,
         always_allow_by: None,
@@ -218,6 +232,9 @@ pub(crate) fn policy(tool: &str) -> ToolPolicy {
         slow: None,
         receipt: None,
         suggestion: None,
+        card: declared
+            .map(|declared| declared.card.clone())
+            .unwrap_or_default(),
     }
 }
 

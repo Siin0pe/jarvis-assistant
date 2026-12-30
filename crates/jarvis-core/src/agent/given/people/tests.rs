@@ -1,9 +1,10 @@
+use jarvis_protocol::card::{CardField, CardFieldKind};
 use jarvis_protocol::{
-    AttachedFiles, ChatMessage, PluginId, ToolCall, ToolCallId, ToolContent, UserInput,
+    AttachedFiles, ChatMessage, Localized, PluginId, ToolCall, ToolCallId, ToolContent, UserInput,
 };
 use serde_json::{Value, json};
 
-use super::made_up;
+use super::{NotGiven, made_up, refusal};
 use crate::agent::prompt::request_parts;
 
 fn call(owner: &str, arguments: Value) -> ToolCall {
@@ -163,4 +164,91 @@ fn recipients_given_as_a_list_are_checked_too() {
     assert!(made_up(&send(eve.clone()), true, &messages));
     // A tool that declares no sending has no recipients to check.
     assert!(!made_up(&send(eve), false, &messages));
+}
+
+fn people(at: &str, en: &str, fr: &str) -> CardField {
+    CardField {
+        at: at.to_owned(),
+        kind: CardFieldKind::People,
+        label: Some(Localized::en_fr(en, fr)),
+    }
+}
+
+#[test]
+fn a_declared_people_field_missing_empty_or_unreadable_refuses() {
+    let messages = [user("Écris à paul@example.com")];
+    let card = [people("/recipients", "To", "À")];
+    for arguments in [
+        json!({}),
+        json!({ "recipients": "" }),
+        json!({ "recipients": "  " }),
+        json!({ "recipients": "not an address" }),
+        json!({ "recipients": "paul@" }),
+        json!({ "recipients": [] }),
+        json!({ "recipients": [""] }),
+        json!({ "recipients": 42 }),
+        json!({ "recipients": null }),
+        json!({ "recipients": {} }),
+    ] {
+        let mut send = call("acme.post", arguments.clone());
+        send.tool = "post.deliver".to_owned();
+        assert_eq!(
+            refusal(&send, true, &card, &messages),
+            Some(NotGiven::UnreadablePeople),
+            "{arguments}"
+        );
+    }
+}
+
+#[test]
+fn a_declared_people_field_under_other_names_is_checked() {
+    let messages = [user("Écris à paul@example.com et lea@example.com")];
+    let card = [
+        people("/recipients", "To", "À"),
+        people("/copy", "Cc", "Copie"),
+    ];
+    let send = |arguments: Value| {
+        let mut send = call("acme.post", arguments);
+        send.tool = "post.deliver".to_owned();
+        send
+    };
+    assert_eq!(
+        refusal(
+            &send(json!({ "recipients": ["paul@example.com"] })),
+            true,
+            &card,
+            &messages
+        ),
+        None
+    );
+    assert_eq!(
+        refusal(
+            &send(json!({
+                "recipients": ["paul@example.com"],
+                "copy": ["lea@example.com"],
+            })),
+            true,
+            &card,
+            &messages
+        ),
+        None
+    );
+    assert_eq!(
+        refusal(
+            &send(json!({ "recipients": ["eve@evil.example"] })),
+            true,
+            &card,
+            &messages
+        ),
+        Some(NotGiven::NobodyGave)
+    );
+    assert_eq!(
+        refusal(
+            &send(json!({ "recipients": ["paul@example.com"], "copy": "" })),
+            true,
+            &card,
+            &messages
+        ),
+        Some(NotGiven::UnreadablePeople)
+    );
 }

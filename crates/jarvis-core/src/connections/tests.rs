@@ -607,6 +607,7 @@ fn connection_tool(name: &str) -> ToolPolicy {
         receipt: None,
         suggestion: None,
         label: None,
+        card: Vec::new(),
     }
 }
 

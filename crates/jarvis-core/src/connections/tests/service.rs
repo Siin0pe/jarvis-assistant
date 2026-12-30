@@ -101,6 +101,7 @@ fn a_test_service_is_described_without_any_core_line() {
                 label: Some(ToolLabel::en_fr("Do a thing", "Faire une chose")),
                 receipt: Some(Localized::en_fr("Thing done", "Chose faite")),
                 confirm: None,
+                card: Vec::new(),
             }],
             ids: KnownIds {
                 required: false,

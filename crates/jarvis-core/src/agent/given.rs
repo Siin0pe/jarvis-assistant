@@ -22,6 +22,7 @@ mod markup;
 mod named;
 mod people;
 
+use jarvis_protocol::card::CardField;
 use jarvis_protocol::{ChatMessage, ConnectionCard, ToolCall, ToolContent};
 
 use super::prompt::is_attached_paths;
@@ -46,6 +47,10 @@ const NOBODY_GAVE: &str = "Not run: an e-mail address in the arguments was given
      is never guessed. Nothing was written or sent. Ask the user for the address, or call a \
      tool that can find it and use its result.";
 
+/// What the model reads for a people field missing, empty or unreadable.
+const UNREADABLE_PEOPLE: &str = "Not run: a recipients field is missing, empty or unreadable. \
+     Nothing was done. Ask the user who it is for, or call the tool again with the addresses.";
+
 /// What the model reads for a call whose text holds its own markup.
 const MARKUP_LEAKED: &str = "Not run: a text of the arguments goes on with internal model \
      markup. Nothing was done. Call the tool again with the text alone.";
@@ -56,10 +61,11 @@ type Calls = Vec<(String, ToolCall)>;
 /// Splits `calls` into those that may run and the answers to those that hold
 /// an address made up, or the model's own markup, as far as `messages` tell,
 /// or a search after text from outside (`untrusted`). `sends` tells a plugin's
-/// tool that sends a mail.
-pub(super) fn split(
+/// tool that sends a mail; `card` gives the fields its approval card declares.
+pub(super) fn split_with(
     calls: Calls,
     sends: &dyn Fn(&ToolCall) -> bool,
+    card: &dyn Fn(&ToolCall) -> Vec<CardField>,
     messages: &[ChatMessage],
     found: &[ConnectionCard],
     untrusted: bool,
@@ -67,7 +73,8 @@ pub(super) fn split(
     let mut run = Calls::new();
     let mut refused = Vec::new();
     for (call_id, call) in calls {
-        match refusal(&call, sends(&call), messages, found, untrusted) {
+        let fields = card(&call);
+        match refusal(&call, sends(&call), &fields, messages, found, untrusted) {
             None => run.push((call_id, call)),
             Some(text) => refused.push(ChatMessage::Tool {
                 call_id,
@@ -78,10 +85,23 @@ pub(super) fn split(
     (run, refused)
 }
 
+/// `split_with` for a call with no card declaration, which tests use.
+#[cfg(test)]
+pub(super) fn split(
+    calls: Calls,
+    sends: &dyn Fn(&ToolCall) -> bool,
+    messages: &[ChatMessage],
+    found: &[ConnectionCard],
+    untrusted: bool,
+) -> (Calls, Vec<ChatMessage>) {
+    split_with(calls, sends, &|_| Vec::new(), messages, found, untrusted)
+}
+
 /// Why `call` may not run, for the model to read, if it holds what nobody gave.
 fn refusal(
     call: &ToolCall,
     sends: bool,
+    card: &[CardField],
     messages: &[ChatMessage],
     found: &[ConnectionCard],
     untrusted: bool,
@@ -91,8 +111,11 @@ fn refusal(
     }
     if adds_a_made_up_host(call, messages, found) {
         Some(NOT_GIVEN)
-    } else if people::made_up(call, sends, messages) {
-        Some(NOBODY_GAVE)
+    } else if let Some(refused) = people::refusal(call, sends, card, messages) {
+        Some(match refused {
+            people::NotGiven::NobodyGave => NOBODY_GAVE,
+            people::NotGiven::UnreadablePeople => UNREADABLE_PEOPLE,
+        })
     } else {
         markup::leaked(call, messages).then_some(MARKUP_LEAKED)
     }
@@ -183,7 +206,11 @@ mod tests {
 
     #[test]
     fn the_refusals_name_no_service_or_business_object() {
-        for text in [super::NOT_GIVEN, super::NOBODY_GAVE] {
+        for text in [
+            super::NOT_GIVEN,
+            super::NOBODY_GAVE,
+            super::UNREADABLE_PEOPLE,
+        ] {
             for word in ["Gmail", "Outlook", "Google Agenda", "mails", "events"] {
                 assert!(!text.contains(word), "{word} in {text}");
             }

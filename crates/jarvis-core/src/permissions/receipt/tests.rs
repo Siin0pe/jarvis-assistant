@@ -1,4 +1,6 @@
-use jarvis_protocol::{CORE_PLUGIN, Localized, PathLookup, PluginManifest, ToolConfirmation};
+use jarvis_protocol::{
+    CORE_PLUGIN, CatalogueId, Localized, PathLookup, PluginManifest, ToolConfirmation,
+};
 use serde_json::json;
 
 use super::*;
@@ -41,6 +43,7 @@ fn cancel() -> ToolRules {
         hears_request: false,
         mail: None,
         opens: None,
+        card: Vec::new(),
     }
 }
 
@@ -379,6 +382,11 @@ fn a_mail_sent_says_to_whom_with_its_copies() {
 
 #[test]
 fn a_mail_of_a_known_server_says_to_whom_in_its_own_words() {
+    let known = jarvis_protocol::mock::known_services();
+    let gmail = known
+        .service(&CatalogueId::new("gmail"))
+        .expect("Gmail is known");
+    let forward = gmail.tool("forward").expect("a known tool");
     let rules = ToolRules {
         effect: ToolEffect::Changes {
             confirm: Some(ToolConfirmation {
@@ -387,6 +395,8 @@ fn a_mail_of_a_known_server_says_to_whom_in_its_own_words() {
             }),
             receipt: Some(Localized::en_fr("Email forwarded", "Mail transféré")),
         },
+        label: forward.label.clone(),
+        card: forward.card.clone(),
         ..cancel()
     };
     let mut forward = call(&format!("{CONNECTION_OWNER_PREFIX}mail"), "forward");
@@ -400,6 +410,62 @@ fn a_mail_of_a_known_server_says_to_whom_in_its_own_words() {
         said(Failed).as_deref(),
         Some("Transférer un mail à paul@example.com, lea@example.com")
     );
+}
+
+#[test]
+fn a_test_sending_tool_with_other_field_names_says_its_receipt() {
+    let manifest = PluginManifest::from_toml(
+        r#"
+[plugin]
+id = "jarvis.post"
+name = "Post"
+description = "Posts a message."
+version = "0.1.0"
+api = "1"
+[engine]
+mcp = [{ name = "post", bin = "jarvis-post" }]
+[[engine.tools]]
+name = "post.deliver"
+confirm = "send_mail"
+mail = "sends"
+label = { en = "Post it", fr = "Poster" }
+receipt = { en = "Posted", fr = "Posté" }
+[[engine.tools.card]]
+at = "/recipients"
+kind = "people"
+label = { en = "To", fr = "À" }
+[[engine.tools.card]]
+at = "/copy"
+kind = "people"
+label = { en = "Cc", fr = "Copie" }
+[[engine.tools.card]]
+at = "/message"
+kind = "text"
+"#,
+    )
+    .unwrap();
+    let engine = manifest.engine.unwrap();
+    let rules = ToolRules::try_from(engine.tools[0].clone()).unwrap();
+    let mut deliver = call("jarvis.post", "post.deliver");
+    deliver.arguments = json!({
+        "recipients": ["paul@example.com"],
+        "copy": ["lea@example.com"],
+        "message": "Salut",
+    });
+    for (outcome, lang, said) in [
+        (Done, Lang::Fr, "Posté à paul@example.com, lea@example.com"),
+        (
+            Failed,
+            Lang::En,
+            "Post it to paul@example.com, lea@example.com",
+        ),
+    ] {
+        assert_eq!(
+            receipt(&deliver, &rules, outcome, None, lang).as_deref(),
+            Some(said),
+            "{outcome:?} {lang:?}"
+        );
+    }
 }
 
 #[test]

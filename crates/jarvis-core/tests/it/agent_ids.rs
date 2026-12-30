@@ -220,6 +220,7 @@ fn reminder_policies() -> Vec<ToolPolicy> {
         receipt: None,
         suggestion: None,
         label: None,
+        card: Vec::new(),
     };
     vec![
         ToolPolicy {

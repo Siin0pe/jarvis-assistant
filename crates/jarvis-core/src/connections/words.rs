@@ -190,12 +190,14 @@ mod tests {
                 label: None,
                 receipt: Some(Localized::en_fr("Done", "Fait")),
                 confirm: None,
+                card: Vec::new(),
             },
             KnownTool {
                 name: "only_label".to_owned(),
                 label: Some(ToolLabel::en_fr("Do it", "Le faire")),
                 receipt: None,
                 confirm: None,
+                card: Vec::new(),
             },
         ];
         let receipt = of(Some(&server), "only_receipt");

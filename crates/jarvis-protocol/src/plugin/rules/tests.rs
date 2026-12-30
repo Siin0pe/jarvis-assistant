@@ -21,6 +21,7 @@ fn policy(access: ToolAccess) -> ToolPolicy {
         slow: None,
         receipt: None,
         suggestion: None,
+        card: Vec::new(),
     }
 }
 
@@ -272,5 +273,63 @@ fn path_lookup_defaults_by_access_and_checks_manifest_declarations() {
     assert!(matches!(
         ToolRules::try_from(confirmed),
         Err(ManifestError::SpokenFoldersWithConfirm(_))
+    ));
+}
+
+#[test]
+fn a_tools_card_fields_are_checked_and_kept_in_order() {
+    let field = |at: &str, kind: CardFieldKind, label: Option<Localized>| CardField {
+        at: at.to_owned(),
+        kind,
+        label,
+    };
+    let valid = ToolPolicy {
+        card: vec![
+            field(
+                "/to",
+                CardFieldKind::People,
+                Some(Localized::en_fr("To", "À")),
+            ),
+            field("/body", CardFieldKind::Text, None),
+        ],
+        ..policy(ToolAccess::Changes)
+    };
+    let rules = ToolRules::try_from(valid).unwrap();
+    assert_eq!(rules.card.len(), 2);
+    assert_eq!(rules.card[0].kind, CardFieldKind::People);
+    for (card, bad) in [
+        (
+            vec![field("/to/x", CardFieldKind::People, Some(said()))],
+            "pointer",
+        ),
+        (
+            vec![field("/to/", CardFieldKind::People, Some(said()))],
+            "pointer",
+        ),
+        (
+            vec![
+                field("/to", CardFieldKind::People, Some(said())),
+                field("/to", CardFieldKind::Line, Some(said())),
+            ],
+            "duplicate",
+        ),
+        (vec![field("/to", CardFieldKind::People, None)], "label"),
+        (
+            vec![field("/body", CardFieldKind::Text, Some(said()))],
+            "text",
+        ),
+    ] {
+        let result = ToolRules::check(&ToolPolicy {
+            card,
+            ..policy(ToolAccess::Changes)
+        });
+        assert!(result.is_err(), "{bad}");
+    }
+    assert!(matches!(
+        ToolRules::check(&ToolPolicy {
+            card: vec![field("/to", CardFieldKind::People, Some(said()))],
+            ..policy(ToolAccess::Reads)
+        }),
+        Err(ManifestError::CardOnRead(_))
     ));
 }

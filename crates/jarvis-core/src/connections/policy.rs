@@ -134,6 +134,10 @@ fn given_ids(server: Option<&KnownServer>, spec: &ToolSpec) -> Vec<String> {
 /// it.
 pub(super) fn for_tool(server: Option<&KnownServer>, spec: &ToolSpec) -> ToolPolicy {
     let Words { label, receipt } = words::of(server, &spec.name);
+    let card = server
+        .and_then(|server| server.tool(&spec.name))
+        .map(|tool| tool.card.clone())
+        .unwrap_or_default();
     ToolPolicy {
         ids: given_ids(server, spec),
         name: spec.name.clone(),
@@ -153,6 +157,7 @@ pub(super) fn for_tool(server: Option<&KnownServer>, spec: &ToolSpec) -> ToolPol
         slow: None,
         receipt,
         suggestion: None,
+        card,
     }
 }
 
@@ -179,6 +184,7 @@ pub(super) fn for_local_tool(spec: &ToolSpec) -> ToolPolicy {
         slow: None,
         receipt: Some(messages::localized(messages::local_action_done)),
         suggestion: None,
+        card: Vec::new(),
     }
 }
 

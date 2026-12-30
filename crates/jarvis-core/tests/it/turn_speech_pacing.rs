@@ -47,6 +47,7 @@ fn policy_changes(name: &str, fr_summary: &str, confirm: Option<PermissionReason
         receipt: None,
         suggestion: None,
         label: None,
+        card: Vec::new(),
     }
 }
 
@@ -70,6 +71,7 @@ fn policy_slow_read(name: &str, fr_slow: &str) -> ToolPolicy {
         label: None,
         receipt: None,
         suggestion: None,
+        card: Vec::new(),
     }
 }
 

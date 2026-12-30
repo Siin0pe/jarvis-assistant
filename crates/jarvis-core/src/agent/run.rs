@@ -328,9 +328,11 @@ fn set_aside(
     let found = parts.connections_tool.found(&context.turn.id);
     let sends =
         |call: &ToolCall| parts.gate.mail(&call.plugin_id, &call.tool) == Some(MailUse::Sends);
-    let (calls, not_given) = given::split(
+    let card = |call: &ToolCall| parts.gate.card(call);
+    let (calls, not_given) = given::split_with(
         calls,
         &sends,
+        &card,
         messages,
         &found,
         !opening.seen.untrusted_sources.is_empty(),

@@ -55,6 +55,7 @@ fn tool_policy(
         receipt: None,
         suggestion: None,
         label: None,
+        card: Vec::new(),
     }
 }
 

@@ -36,6 +36,7 @@ fn policy(name: &str, access: ToolAccess, hears_request: bool) -> ToolPolicy {
         opens: Vec::new(),
         slow: None,
         suggestion: None,
+        card: Vec::new(),
     }
 }
 

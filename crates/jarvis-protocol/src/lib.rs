@@ -31,6 +31,7 @@
 #![forbid(unsafe_code)]
 pub mod attachment;
 pub mod autostart;
+pub mod card;
 pub mod chat;
 pub mod command;
 pub mod connection;
@@ -80,6 +81,7 @@ pub mod mock;
 
 pub use attachment::{AttachedFiles, AttachedFilesError};
 pub use autostart::Autostart;
+pub use card::{CardField, CardFieldKind};
 pub use chat::{
     ChatError, ChatEvent, ChatFinish, ChatMessage, ChatRequest, FinishReason, RequestedToolCall,
     Thinking,
@@ -195,4 +197,4 @@ pub use weather::{PLUGIN_WEATHER_METHOD, PluginWeather, Sky, WeatherReading};
 /// Version of the protocol exchanged between components.
 ///
 /// Bump it on any breaking change to a serialized type.
-pub const PROTOCOL_VERSION: u32 = 98;
+pub const PROTOCOL_VERSION: u32 = 99;

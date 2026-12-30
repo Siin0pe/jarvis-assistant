@@ -4,7 +4,7 @@
 //! card waits for the answer, a full stop when the step runs. Past
 //! `ANNOUNCEMENT_CHARS`, Jarvis says only the names of the steps.
 
-use jarvis_protocol::{CONNECTION_OWNER_PREFIX, Lang, PermissionReason, PlannedCall};
+use jarvis_protocol::{CONNECTION_OWNER_PREFIX, Lang, PermissionReason, PlannedCall, ToolCall};
 
 use super::content;
 use crate::agent::PlanFacts;
@@ -30,6 +30,7 @@ pub(super) fn announcement(
     facts: &PlanFacts<'_>,
     calls: &[PlannedCall],
     said: &[String],
+    has_people: &dyn Fn(&ToolCall) -> bool,
 ) -> String {
     let lang = facts.lang;
     let steps: Vec<String> = calls
@@ -74,7 +75,8 @@ pub(super) fn announcement(
             .as_ref()
             .filter(|_| {
                 let owner = planned.call.plugin_id.as_str();
-                let sends = planned.reason == Some(PermissionReason::SendMail);
+                let sends =
+                    planned.reason == Some(PermissionReason::SendMail) || has_people(&planned.call);
                 !(sends
                     || content::is_named(&planned.call)
                     || owner.starts_with(CONNECTION_OWNER_PREFIX))
@@ -171,7 +173,7 @@ mod tests {
             found: &[],
         };
         let said: Vec<String> = calls.iter().map(|call| call.summary.clone()).collect();
-        announcement(&facts, calls, &said)
+        announcement(&facts, calls, &said, &|_| false)
     }
 
     fn set(key: &str, value: &serde_json::Value) -> PlannedCall {

@@ -10,6 +10,7 @@
 //! ([`KnownServices::moved`]). What an entry reads and changes is the tools
 //! the model gets.
 
+use jarvis_protocol::card::CardField;
 use jarvis_protocol::connection::{agenda, gmail, outlook};
 use jarvis_protocol::{
     CatalogueEntry, CatalogueId, CatalogueSignIn, ConnectionChange, ConnectionInputError,
@@ -412,6 +413,15 @@ fn server(known: &Known) -> Option<KnownServer> {
                     label: tool.label.map(|(en, fr)| ToolLabel::en_fr(en, fr)),
                     receipt: tool.receipt.map(|(en, fr)| Localized::en_fr(en, fr)),
                     confirm: tool.confirm,
+                    card: tool
+                        .card
+                        .iter()
+                        .map(|field| CardField {
+                            at: field.at.to_owned(),
+                            kind: field.kind,
+                            label: field.label.map(|(en, fr)| Localized::en_fr(en, fr)),
+                        })
+                        .collect(),
                 })
                 .collect(),
             ids: KnownIds {

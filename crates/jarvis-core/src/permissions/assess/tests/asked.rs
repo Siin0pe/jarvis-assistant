@@ -262,6 +262,7 @@ fn confirm_when_asks_only_when_its_argument_is_given() {
         receipt: None,
         suggestion: None,
         label: None,
+        card: Vec::new(),
     };
     let event = |attendees: Value| ToolCall {
         tool: "agenda.create".to_owned(),

@@ -4,7 +4,54 @@
 //! service keeps the generic receipt.
 
 use jarvis_protocol::PermissionReason;
+use jarvis_protocol::card::CardFieldKind;
 use jarvis_protocol::connection::{agenda, docs, gmail, outlook, sheets, slides};
+
+/// One field of a tool's card, as the service declares it.
+pub(super) struct CardFieldDecl {
+    pub(super) at: &'static str,
+    pub(super) kind: CardFieldKind,
+    pub(super) label: Option<(&'static str, &'static str)>,
+}
+
+const fn line(at: &'static str, en: &'static str, fr: &'static str) -> CardFieldDecl {
+    CardFieldDecl {
+        at,
+        kind: CardFieldKind::Line,
+        label: Some((en, fr)),
+    }
+}
+
+const fn people(at: &'static str, en: &'static str, fr: &'static str) -> CardFieldDecl {
+    CardFieldDecl {
+        at,
+        kind: CardFieldKind::People,
+        label: Some((en, fr)),
+    }
+}
+
+const fn text(at: &'static str) -> CardFieldDecl {
+    CardFieldDecl {
+        at,
+        kind: CardFieldKind::Text,
+        label: None,
+    }
+}
+
+const MAIL_FIELDS: &[CardFieldDecl] = &[
+    people("/to", "To", "À"),
+    people("/cc", "Cc", "Copie"),
+    people("/bcc", "Bcc", "Copie cachée"),
+    line("/subject", "Subject", "Objet"),
+    text("/body"),
+];
+
+const FORWARD_FIELDS: &[CardFieldDecl] = &[
+    people("/to", "To", "À"),
+    people("/cc", "Cc", "Copie"),
+    people("/bcc", "Bcc", "Copie cachée"),
+    text("/forwardText"),
+];
 
 /// One tool of a service, as the service declares it.
 pub(super) struct Tool {
@@ -15,6 +62,8 @@ pub(super) struct Tool {
     pub(super) receipt: Option<(&'static str, &'static str)>,
     /// Why it asks when its name would say otherwise.
     pub(super) confirm: Option<PermissionReason>,
+    /// The fields of its card, in order.
+    pub(super) card: &'static [CardFieldDecl],
 }
 
 const fn lookup(name: &'static str) -> Tool {
@@ -23,6 +72,7 @@ const fn lookup(name: &'static str) -> Tool {
         label: None,
         receipt: None,
         confirm: None,
+        card: &[],
     }
 }
 
@@ -36,6 +86,22 @@ const fn change(
         label: Some(label),
         receipt: Some(receipt),
         confirm: None,
+        card: &[],
+    }
+}
+
+const fn change_with_card(
+    name: &'static str,
+    label: (&'static str, &'static str),
+    receipt: (&'static str, &'static str),
+    card: &'static [CardFieldDecl],
+) -> Tool {
+    Tool {
+        name,
+        label: Some(label),
+        receipt: Some(receipt),
+        confirm: None,
+        card,
     }
 }
 
@@ -43,12 +109,14 @@ const fn sent(
     name: &'static str,
     label: (&'static str, &'static str),
     receipt: (&'static str, &'static str),
+    card: &'static [CardFieldDecl],
 ) -> Tool {
     Tool {
         name,
         label: Some(label),
         receipt: Some(receipt),
         confirm: Some(PermissionReason::SendMail),
+        card,
     }
 }
 
@@ -62,6 +130,7 @@ const fn asked_each_time(
         label: Some(label),
         receipt: Some(receipt),
         confirm: Some(PermissionReason::OnlineIrreversible),
+        card: &[],
     }
 }
 
@@ -103,10 +172,11 @@ pub(super) const GMAIL: &[Tool] = &[
     lookup(gmail::LIST_FILTERS),
     lookup(gmail::LIST_LABELS),
     lookup(gmail::SEARCH_THREADS),
-    change(
+    change_with_card(
         gmail::CREATE_DRAFT,
         ("Create a draft", "Créer un brouillon"),
         ("Draft created", "Brouillon créé"),
+        MAIL_FIELDS,
     ),
     change(
         gmail::UPDATE_DRAFT,
@@ -117,6 +187,7 @@ pub(super) const GMAIL: &[Tool] = &[
         gmail::SEND_MESSAGE,
         ("Send an email", "Envoyer un mail"),
         ("Email sent", "Mail envoyé"),
+        MAIL_FIELDS,
     ),
     change(
         "reply",
@@ -127,6 +198,7 @@ pub(super) const GMAIL: &[Tool] = &[
         gmail::FORWARD,
         ("Forward an email", "Transférer un mail"),
         ("Email forwarded", "Mail transféré"),
+        FORWARD_FIELDS,
     ),
     change(
         gmail::CREATE_LABEL,
@@ -388,15 +460,17 @@ pub(super) const SLIDES: &[Tool] = &[
 pub(super) const OUTLOOK: &[Tool] = &[
     lookup(outlook::SEARCH_MESSAGES),
     lookup(outlook::GET_MESSAGE),
-    change(
+    change_with_card(
         outlook::CREATE_DRAFT,
         ("Create a draft", "Créer un brouillon"),
         ("Draft created", "Brouillon créé"),
+        MAIL_FIELDS,
     ),
     sent(
         outlook::SEND_MESSAGE,
         ("Send an e-mail", "Envoyer un mail"),
         ("E-mail sent", "Mail envoyé"),
+        MAIL_FIELDS,
     ),
 ];
 

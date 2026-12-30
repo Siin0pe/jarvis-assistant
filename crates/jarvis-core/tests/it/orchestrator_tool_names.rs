@@ -99,6 +99,7 @@ fn reminders() -> plugin_host::Setup {
             slow: None,
             receipt: None,
             suggestion: None,
+            card: Vec::new(),
         }],
     });
     plugin_host::setup(

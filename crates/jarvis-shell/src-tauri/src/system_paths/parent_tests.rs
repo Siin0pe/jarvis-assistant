@@ -49,6 +49,7 @@ fn policy(name: &str, access: ToolAccess) -> ToolPolicy {
         receipt: None,
         suggestion: None,
         label: None,
+        card: Vec::new(),
     }
 }
 

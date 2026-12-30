@@ -139,6 +139,7 @@ pub(crate) fn policies() -> Vec<ToolPolicy> {
             receipt: None,
             suggestion: None,
             label: None,
+            card: Vec::new(),
         },
         ToolPolicy {
             name: "files.read".to_owned(),
@@ -160,6 +161,7 @@ pub(crate) fn policies() -> Vec<ToolPolicy> {
             receipt: None,
             suggestion: None,
             label: Some(ToolLabel::en_fr("Read a file", "Lire un fichier")),
+            card: Vec::new(),
         },
     ]
 }

@@ -111,6 +111,7 @@ pub(crate) async fn setup_with_engine<P: Profiles + 'static>(
                 receipt: None,
                 suggestion: None,
                 label: None,
+                card: Vec::new(),
             }],
         })
         .await
