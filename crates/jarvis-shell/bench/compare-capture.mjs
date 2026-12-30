@@ -152,8 +152,12 @@ export async function openHudPage(browser, { base, demo, width, height, theme })
     );
     const alert = await page.locator("main > [role=alert]").textContent({ timeout: 1 }).catch(() => null);
     if (alert !== null) throw new Error(`HUD demo did not render: ${alert}`);
-    // The plugin page of a function window is a frame of its own.
+    // The plugin page of a function window is a frame of its own, and marks
+    // itself busy while it loads its data.
     for (const frame of page.frames()) {
+      await frame.waitForFunction(() => document.querySelector('[aria-busy="true"]') === null, null, {
+        timeout: RENDER_TIMEOUT_MS,
+      });
       await frame.addStyleTag({ content: FREEZE_STYLE });
       await frame.evaluate(async () => {
         await document.fonts.ready;

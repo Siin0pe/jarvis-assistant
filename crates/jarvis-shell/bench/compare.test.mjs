@@ -1,6 +1,7 @@
 // Tests of the comparison bench's rules and zone list: `node --test`.
 import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
+import path from "node:path";
 import { test } from "node:test";
 
 import { ZONES } from "./compare-zones.mjs";
@@ -14,6 +15,8 @@ import {
   themedDemo,
   formatNoDemoLine,
   formatPropertyLine,
+  isMockupPage,
+  mockupFolder,
   parseSizes,
   parseThemes,
   selectStates,
@@ -187,6 +190,26 @@ test("every zone opens a demo page or a fixture that exists", async () => {
       const where = `${zone.name}/${name}`;
       assert.ok(pages.has(demo.demo) || fixtures.has(demo.demo) || built.test(demo.demo), `${where}: ${demo.demo}`);
       if (demo.query?.fixture !== undefined) assert.ok(fixtures.has(demo.query.fixture), `${where}: ${demo.query.fixture}`);
+    }
+  }
+});
+
+test("a relative mockup folder is read from where the command was typed", () => {
+  assert.equal(mockupFolder("../mockup", "/work/repo"), path.resolve("/work/mockup"));
+});
+
+test("only the mockup's page is taken for the mockup, not the HUD's", async () => {
+  const hud = await readFile(new URL("../index.html", import.meta.url), "utf8");
+  assert.equal(isMockupPage(hud), false);
+  assert.equal(isMockupPage('<div id="app"></div><button class="simbtn">Simuler</button>'), true);
+});
+
+test("a mockup at rest is compared with a HUD at rest", () => {
+  const resting = ["bar-top", "bar-right", "minimal"];
+  for (const zone of ZONES) {
+    for (const state of zone.states) {
+      if (state.demo === null || !resting.includes(state.mockup)) continue;
+      assert.equal(state.demo.query?.fixture, "rest", `${zone.name}/${state.name}`);
     }
   }
 });

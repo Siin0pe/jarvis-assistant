@@ -1,6 +1,8 @@
 // The HUD comparison bench's rules: what a zone may declare, the tolerances
 // and the report lines. Pure functions, tested by `compare.test.mjs`.
 
+import path from "node:path";
+
 /** The window sizes the comparison runs by default. */
 export const SIZES = Object.freeze([
   Object.freeze({ name: "1440x900", width: 1440, height: 900 }),
@@ -72,6 +74,28 @@ export const PROPERTIES = Object.freeze({
 
 /** Properties measured from the element's rectangle. */
 export const GEOMETRY = Object.freeze(["left", "top", "right", "bottom", "width", "height"]);
+
+/**
+ * The mockup folder, a relative one read from where the command was typed:
+ * `npm -w` runs the script from the workspace and keeps that place in
+ * `INIT_CWD`.
+ *
+ * @param {string} folder
+ * @param {string} cwd
+ */
+export function mockupFolder(folder, cwd) {
+  return path.resolve(cwd, folder);
+}
+
+/**
+ * Whether an `index.html` is the validated mockup: it holds the app's root and
+ * the « Simuler » button the bench drives, which the HUD's own page does not.
+ *
+ * @param {string} html
+ */
+export function isMockupPage(html) {
+  return html.includes('id="app"') && html.includes('class="simbtn"');
+}
 
 /**
  * A comparison pair of one mockup element and one HUD element.

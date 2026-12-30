@@ -4,7 +4,7 @@
 // or unreadable page. `--mockup` names the folder holding the mockup's
 // `index.html`; `--list` prints the zones and their states.
 
-import { mkdir, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -25,6 +25,8 @@ import {
   formatNoDemoLine,
   formatPropertyLine,
   formatSummary,
+  isMockupPage,
+  mockupFolder,
   parseSizes,
   parseThemes,
   selectStates,
@@ -92,15 +94,11 @@ async function main() {
         `(for example: npm run compare -w jarvis-shell -- --mockup <folder> --only <zone>)\n${USAGE}`,
     );
   }
-  const mockupDir = path.resolve(folder);
-  const entry = path.join(mockupDir, "index.html");
-  const found = await stat(entry).then(
-    (info) => info.isFile(),
-    () => false,
-  );
-  if (!found) {
+  const mockupDir = mockupFolder(folder, process.env.INIT_CWD ?? process.cwd());
+  const html = await readFile(path.join(mockupDir, "index.html"), "utf8").catch(() => null);
+  if (html === null || !isMockupPage(html)) {
     throw new Error(
-      `${mockupDir} has no index.html; pass --mockup with the folder of the validated mockup, ` +
+      `${mockupDir} has no index.html of the mockup; pass --mockup with the folder of the validated mockup, ` +
         `the one that holds index.html and src/`,
     );
   }
