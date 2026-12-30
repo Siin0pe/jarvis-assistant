@@ -78,15 +78,21 @@ pub(crate) fn places(body: &[u8]) -> Result<Vec<Place>, serde_json::Error> {
         .collect())
 }
 
-/// The places `city` names: those bearing its name, written before any comma,
-/// when some do, a town and its airport once. The geocoding has already applied
-/// the region and country after the comma, but it also answers districts and
-/// longer names (« Paris 17 », « Parisot » for « Paris »).
+/// The places `city` names, a town and its airport once. When some answers
+/// bear its name, written before any comma, the longer names holding it go
+/// (« Lyons », « Parisot » for « Paris »). A region or country after the comma,
+/// which the geocoding has already applied, leaves that name alone (no
+/// district). Without one, another name stays: « Londres » answers « London ».
 pub(crate) fn named(mut places: Vec<Place>, city: &str) -> Vec<Place> {
-    let name = city.split(',').next().unwrap_or(city).trim().to_lowercase();
-    let bears_it = |place: &Place| place.name.to_lowercase() == name;
-    if places.iter().any(bears_it) {
-        places.retain(bears_it);
+    let (name, qualified) = city
+        .split_once(',')
+        .map_or((city, false), |(name, _)| (name, true));
+    let name = name.trim().to_lowercase();
+    if places.iter().any(|place| place.name.to_lowercase() == name) {
+        places.retain(|place| {
+            let other = place.name.to_lowercase();
+            other == name || (!qualified && !other.contains(&name))
+        });
     }
     let mut seen = Vec::new();
     places.retain(|place| {
@@ -175,13 +181,22 @@ mod tests {
             {"name":"Lyon 3eme","latitude":45.7,"longitude":4.8,"country":"France"},
             {"name":"Lyon","latitude":34.2,"longitude":-90.5,"admin1":"Mississippi"}
         ]}"#;
+        let found = places(body.as_bytes()).unwrap();
         let labels = |city: &str| -> Vec<String> {
-            named(places(body.as_bytes()).unwrap(), city)
+            named(found.clone(), city)
                 .into_iter()
                 .map(|place| place.label)
                 .collect()
         };
         assert_eq!(labels("lyon , France"), ["Lyon, France", "Lyon, Mississippi"]);
+        let body = r#"{"results":[
+            {"name":"Londres","latitude":51.5,"longitude":-0.1},
+            {"name":"London","latitude":43.0,"longitude":-81.2},
+            {"name":"London Beach","latitude":51.0,"longitude":0.7}
+        ]}"#;
+        let london = named(places(body.as_bytes()).unwrap(), "London");
+        assert_eq!(london.len(), 2);
+        assert_eq!(london[0].label, "Londres");
         // No place bears the name as written: every answer stays.
         assert_eq!(labels("Lugdunum").len(), 3);
     }

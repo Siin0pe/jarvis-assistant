@@ -77,12 +77,24 @@ async fn a_city_shared_by_several_places_sends_their_names_once() {
         running.waiting().await.unwrap();
     });
     let client = Client(sender).serve(to_server).await.unwrap();
-    let notification = tokio::time::timeout(Duration::from_secs(10), received.recv())
-        .await
-        .unwrap()
-        .unwrap();
-    assert_eq!(notification.method, PLUGIN_NOTICE_METHOD);
-    let notice: PluginNotice = serde_json::from_value(notification.params.unwrap()).unwrap();
+    // The other city notice is cleared too, in either order of handling.
+    let mut notice = None;
+    let mut cleared = None;
+    for _ in 0..2 {
+        let notification = tokio::time::timeout(Duration::from_secs(10), received.recv())
+            .await
+            .unwrap()
+            .unwrap();
+        let params = notification.params.unwrap();
+        if notification.method == PLUGIN_NOTICE_METHOD {
+            notice = Some(serde_json::from_value::<PluginNotice>(params).unwrap());
+        } else {
+            assert_eq!(notification.method, PLUGIN_NOTICE_CLEAR_METHOD);
+            cleared = Some(serde_json::from_value::<PluginNoticeClear>(params).unwrap());
+        }
+    }
+    assert_eq!(cleared.expect("a clear").tag, UNKNOWN_CITY);
+    let notice = notice.expect("a notice");
     assert_eq!(notice.tag.as_deref(), Some(SEVERAL_CITIES));
     assert!(notice.spoken);
     let text = notice.text.get(Lang::En);
@@ -92,6 +104,35 @@ async fn a_city_shared_by_several_places_sends_their_names_once() {
         "{text}"
     );
     assert_eq!(open_meteo.requests().len(), 1);
+    client.cancel().await.unwrap();
+    serving.await.unwrap();
+}
+
+#[tokio::test]
+async fn an_unknown_city_clears_the_shared_city_notice() {
+    let open_meteo = Server::start().await;
+    open_meteo.find_no_place();
+    let server = WeatherServer::new("Nulle-Part", open_meteo.config()).unwrap();
+    let (to_server, from_client) = tokio::io::duplex(4096);
+    let (sender, mut received) = mpsc::channel(4);
+    let serving = tokio::spawn(async move {
+        let running = server.serve(from_client).await.unwrap();
+        running.waiting().await.unwrap();
+    });
+    let client = Client(sender).serve(to_server).await.unwrap();
+    let mut tags = Vec::new();
+    for _ in 0..2 {
+        let notification = tokio::time::timeout(Duration::from_secs(10), received.recv())
+            .await
+            .unwrap()
+            .unwrap();
+        if notification.method == PLUGIN_NOTICE_CLEAR_METHOD {
+            let params = notification.params.unwrap();
+            let cleared: PluginNoticeClear = serde_json::from_value(params).unwrap();
+            tags.push(cleared.tag);
+        }
+    }
+    assert_eq!(tags, [SEVERAL_CITIES.to_owned()]);
     client.cancel().await.unwrap();
     serving.await.unwrap();
 }
