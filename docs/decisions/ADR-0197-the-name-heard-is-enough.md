@@ -20,7 +20,10 @@
 ## Consequences
 
 - Speaking of Jarvis without speaking to him wakes him, which EF-25 refused.
-- A name said alone costs a turn.
+- A name said alone costs a turn. What is said while that turn runs is judged by the short intent request ([ADR-0195](ADR-0195-four-slots-and-a-short-intent-request.md)).
+- In a conversation, a mention is a wake: it opens the window again and closes the last request, so its rest is no longer joined to it.
+- A direct command after a greeting (« Hey Jarvis, merci ») goes to the model at rest, as in a conversation.
+- The memory takes the name out of the words it recalls by, and keeps no request that is the name alone.
 - « Stop » cuts at rest only when it opens the text, the name alone before it (« stop », « Jarvis, stop »), as in a conversation: « Hey Jarvis, stop » goes to the model.
 - The bench's traps that say the name count as such (`TrapKind::CallInWords`).
 - Not measured: wakes and false wakes.

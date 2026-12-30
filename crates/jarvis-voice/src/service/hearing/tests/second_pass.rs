@@ -59,6 +59,27 @@ fn at_rest_the_second_pass_writes_a_named_request_and_hears_nothing_else() {
     assert_eq!(rig.asked.load(Ordering::SeqCst), 0);
 }
 
+#[test]
+fn at_rest_a_second_pass_that_drops_the_name_leaves_the_stream_s_text() {
+    let mut rig = two_pass("Jarvis, quelle heure est-il ?", "Quelle heure est-il ?");
+    rig.names = true;
+    assert_eq!(
+        texts(&rig.utterance(false)),
+        ["Wake", "final: Jarvis, quelle heure est-il ?"]
+    );
+    assert_eq!(rig.asked.load(Ordering::SeqCst), 1);
+}
+
+#[test]
+fn a_mention_in_a_conversation_is_a_wake_too() {
+    let mut rig = two_pass("Jarvis a dit non", "Jarvis a dit non.");
+    rig.names = true;
+    assert_eq!(
+        texts(&rig.utterance(true)),
+        ["Wake", "final: Jarvis a dit non."]
+    );
+}
+
 /// A stop is obeyed on the stream's text, in a conversation and at rest.
 #[test]
 fn a_stop_never_waits_for_the_second_pass() {
