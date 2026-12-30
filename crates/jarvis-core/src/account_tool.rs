@@ -124,11 +124,9 @@ pub(crate) fn check(call: &ToolCall, known: &KnownServices) -> Result<(), String
     }
     let account = account(call)?;
     if known.service(&account).is_none() {
-        let ids: Vec<&str> = known.entries().map(|entry| entry.id.as_str()).collect();
         return Err(format!(
-            "connections.link takes one account it lists: {}; the accounts are: {}",
-            account.as_str(),
-            ids.join(", ")
+            "connections.link takes one account it lists: {}",
+            account.as_str()
         ));
     }
     Ok(())
@@ -140,7 +138,9 @@ type Calls = Vec<(String, ToolCall)>;
 /// Splits `calls` into those that may run and the answers to each
 /// `connections.link` of an account not among the `linkable` ones, or of the
 /// mailbox a mail plugin stands in for when `mail_served`: no card offers to
-/// link either. Arguments that cannot be read are the gate's to refuse.
+/// link either. An account that is not linkable, an unknown id among them, is
+/// answered with the ids that are. Arguments that cannot be read are the
+/// gate's to refuse.
 pub(crate) fn split_linked(
     calls: Calls,
     linkable: &[LinkableAccount],
@@ -151,22 +151,36 @@ pub(crate) fn split_linked(
     for (call_id, call) in calls {
         let named = is_link(&call).then(|| account(&call).ok()).flatten();
         let refusal = named.and_then(|id| match linkable.iter().find(|known| known.id == id) {
-            None => Some(NOT_LINKABLE),
+            None => Some(not_linkable(linkable, mail_served)),
             Some(known) if mail_served && mail_plugin::stands_in(known) => {
-                Some(mail_plugin::MAILBOX_GIVES_WAY)
+                Some(mail_plugin::MAILBOX_GIVES_WAY.to_owned())
             }
             Some(_) => None,
         });
-        if let Some(refusal) = refusal {
-            linked.push(ChatMessage::Tool {
-                call_id,
-                text: refusal.to_owned(),
-            });
+        if let Some(text) = refusal {
+            linked.push(ChatMessage::Tool { call_id, text });
         } else {
             run.push((call_id, call));
         }
     }
     (run, linked)
+}
+
+/// [`NOT_LINKABLE`], with the ids of the accounts that can be linked.
+fn not_linkable(linkable: &[LinkableAccount], mail_served: bool) -> String {
+    let ids: Vec<&str> = linkable
+        .iter()
+        .filter(|account| !(mail_served && mail_plugin::stands_in(account)))
+        .map(|account| account.id.as_str())
+        .collect();
+    if ids.is_empty() {
+        NOT_LINKABLE.to_owned()
+    } else {
+        format!(
+            "{NOT_LINKABLE} Accounts that can be linked: {}.",
+            ids.join(", ")
+        )
+    }
 }
 
 /// An account being linked, from its card's « oui » until it is linked or

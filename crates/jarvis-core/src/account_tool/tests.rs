@@ -48,27 +48,6 @@ fn takes_an_account_of_the_catalogue_and_nothing_else() {
 }
 
 #[test]
-fn an_unknown_account_lists_the_accounts_it_takes() {
-    let err = check(
-        &call(CORE_PLUGIN, json!({ "account": "yahoo" })),
-        &jarvis_protocol::mock::known_services(),
-    )
-    .unwrap_err();
-    for id in [
-        "gmail",
-        "google_calendar",
-        "google_drive",
-        "google_sheets",
-        "google_docs",
-        "google_slides",
-        "outlook",
-        "outlook_calendar",
-    ] {
-        assert!(err.contains(id), "{id} in {err}");
-    }
-}
-
-#[test]
 fn the_schema_lists_the_accounts_as_the_arguments_read_them() {
     let known = jarvis_protocol::mock::known_services();
     let accounts: Vec<CatalogueId> = known.entries().map(|entry| entry.id.clone()).collect();
@@ -112,15 +91,20 @@ fn an_account_already_linked_gets_no_card() {
         ),
         // Unreadable: the gate refuses it with its reason.
         ("m3".to_owned(), call(CORE_PLUGIN, json!({}))),
+        (
+            "m4".to_owned(),
+            call(CORE_PLUGIN, json!({ "account": "yahoo" })),
+        ),
     ];
     let (run, linked) = split_linked(calls, &[agenda], false);
     let run: Vec<&str> = run.iter().map(|(id, _)| id.as_str()).collect();
     assert_eq!(run, ["m2", "m3"]);
+    let text = format!("{NOT_LINKABLE} Accounts that can be linked: google_calendar.");
     assert_eq!(
         linked,
-        [ChatMessage::Tool {
-            call_id: "m1".to_owned(),
-            text: NOT_LINKABLE.to_owned()
-        }]
+        ["m1", "m4"].map(|call_id| ChatMessage::Tool {
+            call_id: call_id.to_owned(),
+            text: text.clone()
+        })
     );
 }
