@@ -762,8 +762,8 @@ fn a_receipt_names_an_account_as_its_entry_does() {
     let known = known_services();
     for entry in known.entries() {
         assert_eq!(
-            crate::account_tool::account_name(&entry.id, Lang::Fr, &known),
-            entry.name.get(Lang::Fr)
+            crate::account_tool::account_name(&entry.id, Lang::Fr, &known).as_deref(),
+            Some(entry.name.get(Lang::Fr))
         );
     }
 }

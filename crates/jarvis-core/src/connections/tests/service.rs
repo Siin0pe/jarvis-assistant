@@ -129,7 +129,7 @@ fn a_test_service_is_described_without_any_core_line() {
     );
     assert_eq!(
         crate::account_tool::account_name(&CatalogueId::new("test_service"), Lang::Fr, &known),
-        "Service de test"
+        Some("Service de test".to_owned())
     );
     let plan = ToolPlan {
         id: PlanId::new("p1"),

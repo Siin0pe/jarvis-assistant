@@ -92,8 +92,7 @@ pub(crate) fn receipt(
         return None;
     }
     let account = account(call).ok()?;
-    let service = known.service(&account)?;
-    let name = service.entry.name.get(lang);
+    let name = account_name(&account, lang, known)?;
     Some(if done {
         messages::account_linked(lang, &name)
     } else {
@@ -101,12 +100,14 @@ pub(crate) fn receipt(
     })
 }
 
-/// The name of `account` for the user, from its service's description.
-pub(crate) fn account_name(account: &CatalogueId, lang: Lang, known: &KnownServices) -> String {
-    known.service(account).map_or_else(
-        || account.as_str().to_owned(),
-        |server| server.entry.name.get(lang).to_owned(),
-    )
+/// The name of `account` for the user, from its service's description;
+/// `None` for an account Jarvis does not know.
+pub(crate) fn account_name(
+    account: &CatalogueId,
+    lang: Lang,
+    known: &KnownServices,
+) -> Option<String> {
+    known.service(account).map(|server| server.entry.name.get(lang).to_owned())
 }
 
 /// Whether the arguments of `call` can be read and name a catalogue account.
