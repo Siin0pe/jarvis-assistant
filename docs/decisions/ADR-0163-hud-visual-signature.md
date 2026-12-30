@@ -20,8 +20,8 @@ The frames and the opaque panels depart from the mockups.
 ## Consequences
 
 - From 1,152 to 1,296 px of width, Sources and Activity cover the outer rings of the central core instead of showing them through. Under 1,152 px and under 1005 px of height, the panels keep their text size, narrow to 264 px past the function bar, and the core shrinks to fit between them.
-- Under 720 px of height, the answer shows two lines, so the panels have 170 px at 960 × 600; past it they scroll inside their frame.
-- The full screen writes an answer at 28 px (21 px when long) and keeps 337 px under the core, which is drawn a little smaller.
+- Under 720 px of height, the answer shows two lines, so the panels have 206 px at 960 × 600; past it they scroll inside their frame.
+- The full screen writes an answer at 28 px (21 px when long) and keeps 327 px under the core at 1440 × 900, which is drawn a little smaller.
 
 ## Considered and rejected
 

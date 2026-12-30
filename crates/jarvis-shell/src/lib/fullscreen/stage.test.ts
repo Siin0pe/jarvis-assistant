@@ -72,8 +72,8 @@ describe("panelTop and panelMaxHeight", () => {
       expect(max).not.toBeNull();
       expect((top + max!) * scale + offset).toBeCloseTo(height - chipsFromBottom(height), 6);
     }
-    // At 960×600, the answer holds two lines: 351 px above, 170 px under 181 px.
-    expect(panelMaxHeight(600)! * stageScale(600)).toBeCloseTo(170, 6);
+    // At 960×600, the answer holds two lines: 387 px above, 206 px under 181 px.
+    expect(panelMaxHeight(600, 5 / 6)! * stageScale(600, 5 / 6)).toBeCloseTo(206, 6);
   });
 
   it("leave the panels at the mockup's top from 1005 px high and above", () => {
