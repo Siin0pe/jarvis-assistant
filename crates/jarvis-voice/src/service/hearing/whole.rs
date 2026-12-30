@@ -1,12 +1,11 @@
 //! The audio of the utterance under way, kept for the second pass of the
 //! medium and heavy recognition models (ADR-0100): once the stream ends a
 //! request, the second pass transcribes that audio again, and its text is
-//! the request. A short answer keeps the stream's text, which is told the
-//! user's language; so does a stop, obeyed without waiting; so does an
-//! utterance past
-//! [`SECOND_PASS_LONGEST`], whose second pass would hold the listening
-//! thread too long, and one that began on Jarvis's echo, whose words after
-//! the echo only the stream's text tells apart.
+//! the request (ADR-0211). The stream's text stands for a stop, obeyed
+//! without waiting; for an utterance past [`SECOND_PASS_LONGEST`], whose
+//! second pass would hold the listening thread too long; for one that began
+//! on Jarvis's echo, whose words after the echo only the stream's text tells
+//! apart; and when the second pass hears no word.
 
 use std::time::Duration;
 
@@ -17,7 +16,7 @@ use jarvis_protocol::stop_words::STOP;
 use crate::echo::words;
 use crate::stt::{Endpointer, SttEngine};
 use crate::vad::{SAMPLE_RATE, samples_in};
-use crate::wake::{keys, names_jarvis};
+use crate::wake::keys;
 
 /// The longest utterance the second pass transcribes again: Canary takes
 /// about 1.2 s for it with two threads on a Ryzen 5 5500X3D, well within
@@ -26,10 +25,6 @@ use crate::wake::{keys, names_jarvis};
 ///
 /// [stt-models.md]: https://github.com/Siin0pe/jarvis-assistant/blob/main/docs/research/stt-models.md
 pub(super) const SECOND_PASS_LONGEST: Duration = Duration::from_secs(8);
-
-/// The fewest words of the stream's text the second pass transcribes
-/// again: « stop » or a short word keep the stream's.
-pub(super) const SECOND_PASS_FEWEST_WORDS: usize = 3;
 
 /// Whether `text` is nothing but « stop » and Jarvis's name, one stop at
 /// least: « Jarvis, stop, stop ».
@@ -90,27 +85,9 @@ impl Whole {
         self.audio.extend_from_slice(samples);
     }
 
-    /// The second pass's text for the utterance whose stream text is
-    /// `text`, in `lang`; `None` when the stream's text stands. `echo_words`
-    /// of Jarvis's echo were taken out of it.
-    pub(super) fn again(
-        &self,
-        endpointer: &mut Endpointer<Box<dyn SttEngine>>,
-        text: &str,
-        lang: Lang,
-        echo_words: usize,
-    ) -> Option<String> {
-        if self.over || self.audio.is_empty() || echo_words > 0 {
-            return None;
-        }
-        if words(text, lang).len() < SECOND_PASS_FEWEST_WORDS || only_stops(text) {
-            return None;
-        }
-        endpointer.retranscribe(&self.audio)
-    }
-
-    /// The request at rest of `text`, the stream's, which says the name:
-    /// the second pass's text when it says the name too, otherwise `text`.
+    /// The request of the utterance whose stream text is `text`, in `lang`:
+    /// the second pass's text, or `text` where it stands. `echo_words` of
+    /// Jarvis's echo were taken out of it.
     pub(super) fn request(
         &self,
         endpointer: &mut Endpointer<Box<dyn SttEngine>>,
@@ -118,8 +95,12 @@ impl Whole {
         lang: Lang,
         echo_words: usize,
     ) -> String {
-        self.again(endpointer, text, lang, echo_words)
-            .filter(|again| names_jarvis(again))
+        if self.over || self.audio.is_empty() || echo_words > 0 || only_stops(text) {
+            return text.to_owned();
+        }
+        endpointer
+            .retranscribe(&self.audio)
+            .filter(|again| !words(again, lang).is_empty())
             .unwrap_or_else(|| text.to_owned())
     }
 }

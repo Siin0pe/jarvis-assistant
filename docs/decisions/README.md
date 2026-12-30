@@ -212,6 +212,7 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0209](ADR-0209-no-word-rule-for-a-request-asked-again.md) | No word rule spots a request asked again: no note beside it, and every earlier turn stays in the messages | Proposed, amends point 1 of [0193](ADR-0193-remove-follow-up-cues-and-relink-verbs.md) |
 | [0210](ADR-0210-lines-under-the-clock.md) | Lines under the clock: a plugin declares `[home]` (`line`, `credit`) and pushes `notifications/jarvis/home_line`; the core keeps one per running or watched source, publishes `home.changed { lines }`, and hides each source by a per-source setting that also stops reading a hidden connected source; weather, reminders and the connected calendar use it | Proposed, supersedes the display of [0151](ADR-0151-upcoming-item-pushed-by-plugins.md) and [0185](ADR-0185-weather-pushed-by-a-plugin.md), amends [0136](ADR-0136-display-settings.md) |
 | [0212](ADR-0212-calculation-in-symbols-only.md) | `system.calculate` reads figures and symbols only: no word table, and `3.500` is read with a decimal point | Proposed, supersedes part of [0186](ADR-0186-numbers-read-two-ways-rewritten-until-measured.md) |
+| [0211](ADR-0211-second-pass-text-replaces-the-stream-s.md) | The second pass's text replaces the stream's whenever it has a word: no word count, and at rest it need not say the name again | Proposed, amends point 4 of [0100](ADR-0100-recognition-model-choice-and-second-pass.md) |
 
 ## Template
 

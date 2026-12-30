@@ -1,6 +1,6 @@
 # ADR-0100: Three recognition models to choose from: Nemotron's stream alone, or with a second pass by Canary or Parakeet
 
-- Status: Proposed
+- Status: Proposed; the word rules of point 4 superseded by [ADR-0211](ADR-0211-second-pass-text-replaces-the-stream-s.md)
 - Date: 2026-12-14
 - Ticket: JAR-419
 - Amends: point 1 of [ADR-0034](ADR-0034-voice-models.md) (Nemotron 3.5 ASR Streaming, one model for French and English): Nemotron stays the stream, and the medium and heavy models add a second pass. The rest of ADR-0034 stands.
