@@ -11,7 +11,7 @@ use std::time::Duration;
 
 use jarvis_protocol::Lang;
 use jarvis_protocol::spoken_name::is_spoken_name;
-use jarvis_protocol::stop_words::STOP;
+use jarvis_protocol::stop_words::{HESITATIONS, STOP};
 
 use crate::echo::words;
 use crate::stt::{Endpointer, SttEngine};
@@ -27,9 +27,10 @@ use crate::wake::keys;
 pub(super) const SECOND_PASS_LONGEST: Duration = Duration::from_secs(8);
 
 /// Whether `text` is nothing but « stop » and Jarvis's name, one stop at
-/// least: « Jarvis, stop, stop ».
+/// least, hesitations aside: « Jarvis, euh, stop ».
 fn only_stops(text: &str) -> bool {
-    let said = keys(text);
+    let mut said = keys(text);
+    said.retain(|word| !HESITATIONS.contains(&word.as_str()));
     said.iter().any(|word| word == STOP)
         && said.iter().all(|word| word == STOP || is_spoken_name(word))
 }

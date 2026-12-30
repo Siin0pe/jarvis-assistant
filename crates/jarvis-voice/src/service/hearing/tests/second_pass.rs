@@ -109,7 +109,7 @@ fn a_mention_in_a_conversation_is_a_wake_too() {
 /// A stop is obeyed on the stream's text, in a conversation and at rest.
 #[test]
 fn a_stop_never_waits_for_the_second_pass() {
-    for text in ["Stop", "Jarvis, stop, stop"] {
+    for text in ["Stop", "Jarvis, stop, stop", "Euh, stop", "Jarvis, stop, um"] {
         let mut rig = two_pass(text, "autre chose");
         assert_eq!(texts(&rig.utterance(true)), [format!("final: {text}")]);
         assert_eq!(rig.asked.load(Ordering::SeqCst), 0, "{text}");
