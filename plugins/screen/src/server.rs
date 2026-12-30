@@ -221,6 +221,10 @@ mod tests {
         request
     }
 
+    fn window() -> Value {
+        json!({ "target": { "kind": "active_window" } })
+    }
+
     fn complete(response: CallToolResponse) -> CallToolResult {
         match response {
             CallToolResponse::Complete(result) => result,
@@ -275,7 +279,7 @@ mod tests {
         let cancel = CancellationToken::new();
         cancel.cancel();
         let err = screen
-            .dispatch(request("screen.look", None), cancel)
+            .dispatch(request("screen.look", Some(window())), cancel)
             .await
             .expect_err("a cancelled look is refused");
         assert!(err.message.contains(look::CANCELLED), "{err:?}");
@@ -293,7 +297,7 @@ mod tests {
         };
         let (result, ()) = tokio::time::timeout(Duration::from_secs(2), async {
             tokio::join!(
-                screen.dispatch(request("screen.look", None), cancel.clone()),
+                screen.dispatch(request("screen.look", Some(window())), cancel.clone()),
                 canceller
             )
         })
