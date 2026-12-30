@@ -134,6 +134,9 @@ export async function openHudPage(browser, { base, demo, width, height, theme })
   // Canvases read the theme as they are built, and some demos write it back to
   // dark: every write of it keeps the wanted one.
   await page.addInitScript(holdTheme, tone);
+  // A demo without its own clock shows the mockup's date, not today's. Timers
+  // keep running.
+  await page.clock.setFixedTime(MOCKUP_TIME);
   const url = new URL(demoPath(themedDemo(demo, theme), demo.t), base).href;
   try {
     await page.goto(url, { waitUntil: "domcontentloaded", timeout: 120_000 });
