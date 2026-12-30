@@ -156,9 +156,9 @@ pub use pipe::{Hello, PipeFrame, check_version};
 pub use plugin::{
     CORE_PLUGIN, CORE_TOOLS, CardField, CardFieldKind, CoreToolName, DuplicateKind, EngineSurface,
     FileOpener, FrontSurface, MailUse, ManifestError, McpServerDecl, PLUGIN_API, PathLookup,
-    PluginIcon, PluginInfo, PluginManifest, PluginMeta, PluginPermission, PluginState, PluginWindow,
-    RequirementError, Requirements, SUGGESTION_MAX_CHARS, SettingDecl, SettingKind, SettingValue,
-    ToolAccess, ToolConfirmation, ToolEffect, ToolPolicy, ToolRules,
+    PluginIcon, PluginInfo, PluginManifest, PluginMeta, PluginPermission, PluginState,
+    PluginWindow, RequirementError, Requirements, SUGGESTION_MAX_CHARS, SettingDecl, SettingKind,
+    SettingValue, ToolAccess, ToolConfirmation, ToolEffect, ToolPolicy, ToolRules,
 };
 pub use process::ProcessExit;
 pub use said::{SaidResult, SaidTurn};
