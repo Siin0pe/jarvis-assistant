@@ -1,20 +1,9 @@
 //! The follow-up rule on transcripts written as Nemotron writes them:
-//! flows of speech past `FLOW_CHARS`, hesitation sounds, replies and
-//! exchange word overlap for `Exchange::taken_up_by`.
+//! flows of speech past `FLOW_CHARS`, hesitation sounds and replies.
 
 use proptest::prelude::*;
 
 use super::*;
-
-const WEATHER: Exchange<'static> = Exchange {
-    request: "Quel temps fera-t-il demain à Lyon ?",
-    answer: "Demain à Lyon, il fera 12 degrés avec de la pluie l'après-midi.",
-};
-
-const WEATHER_EN: Exchange<'static> = Exchange {
-    request: "What's the weather tomorrow in London?",
-    answer: "Tomorrow in London it will rain, around twelve degrees.",
-};
 
 #[test]
 fn a_sentence_within_the_flow_limit_is_a_reply() {
@@ -38,27 +27,6 @@ fn a_flow_of_speech_is_no_reply_whatever_it_says() {
     assert_eq!(FollowUp::read(said), FollowUp::Flow);
     let reply: String = "a".repeat(FLOW_CHARS);
     assert_eq!(FollowUp::read(&reply), FollowUp::Reply);
-}
-
-#[test]
-fn an_exchange_is_taken_up_by_a_shared_word() {
-    assert!(WEATHER.taken_up_by("Et à Paris, il fera combien de degrés ?"));
-    assert!(WEATHER.taken_up_by("Il pleuvra aussi à Lyon le lendemain ou pas de pluie ?"));
-    assert!(WEATHER_EN.taken_up_by("Will it be colder tomorrow evening than today?"));
-}
-
-#[test]
-fn a_question_on_another_subject_takes_nothing_up() {
-    assert!(!WEATHER.taken_up_by("C'est quoi la capitale de l'Australie ?"));
-}
-
-#[test]
-fn only_common_words_shared_take_nothing_up() {
-    let exchange = Exchange {
-        request: "Comment faire une pâte à crêpes ?",
-        answer: "Voilà comment faire : de la farine, des œufs et du lait.",
-    };
-    assert!(!exchange.taken_up_by("Voilà comment faire la différence entre les deux équipes."));
 }
 
 /// Whether `said` holds only sounds, read with the words the rule reads:

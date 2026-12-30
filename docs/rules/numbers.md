@@ -17,7 +17,7 @@ A value is **confirmed** when the specification or project sets it, **proposed**
 | Listening after Jarvis spoke, without the wake word | 20 s (`followUpMs`) | project default, ADR-0083 | confirmed |
 | Journey's « Dis Jarvis » wait before offering retry or pass | 8 s (`WAKE_WAIT_MS`), then « Réessayer » and « Passer » | `idleTimeoutMs` (§6.1) | proposed |
 | Requests in a row heard without the wake word, after the one said with it | 3 (`FOLLOW_UPS_WITHOUT_WAKE`), then « Jarvis » is needed again | unsourced, unmeasured: bounds turns a television starts | proposed |
-| A follow-up heard as a reply | 200 characters at most (`FLOW_CHARS`); asked-again: 4 words (`REPLY_WORDS`), 5-letter shared stem (`STEM_CHARS`) | 200: ADR-0097; 4, 5: no source, ADR-0097/0193; to measure | proposed |
+| A follow-up heard as a reply | 200 characters at most (`FLOW_CHARS`) | ADR-0097 | proposed |
 | A step's announcement said whole | 200 characters at most (`ANNOUNCEMENT_CHARS`, `FLOW_CHARS`); past it, Jarvis names the steps | ADR-0106 | confirmed |
 | A yes that may be a card's question heard back (`RINGS_FOR`, `NEW_PHRASES`) | ignored until 500 ms after the question; two accepting phrases he did not say count at once | living-room reverberation 0.5 s, unmeasured, ADR-0157 | proposed |
 | Back to rest without an exchange | 1 min (`autoPauseMs`) | EF-28 | confirmed |

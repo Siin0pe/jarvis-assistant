@@ -45,9 +45,6 @@ llama-server.
   - `DUMP=<file>` writes every first answer with no tool call, one JSON line
     each, so the core's own claim rules (`claims.rs`) can judge them; this
     file reads its action phrases from the core, its other lists are copies.
-  - `RELAUNCH=1` asks `relaunch.jsonl`, requests that take up an earlier one,
-    as the core sends them; `NO_AGAIN=1` sends them without the note of
-    `asked_again.rs` and keeps the earlier turn of the same words.
   - `REFUSED=1` runs `refused.jsonl`, requests of two actions whose account
     card is refused, and counts the calls made after the refusal (JAR-654).
   - `DESC=desc.json` overrides tool descriptions (`desc.json` holds none
