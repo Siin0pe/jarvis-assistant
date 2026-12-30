@@ -16,10 +16,10 @@ import type { Snapshot } from "./source";
  * model, the voice, the microphone's mode, the profile, the theme, the update, the settings, the
  * version that runs, the shortcuts, the notices, what comes next, whether
  * Jarvis speaks, the first-launch journey, and the turn shown (the running one, else the last
- * one of the open conversation). When events were lost (`missed > 0`), open
- * popups close as on `popup.closed` and the event-only maps (`plugins`,
- * `connections`, `modelsFolder`) clear so open screens read them again;
- * levels, telemetry and the view asked stay as they were until their next event.
+ * one of the open conversation). When events were lost (`missed > 0`), the
+ * event-only maps (`plugins`, `connections`, `modelsFolder`) clear so open
+ * screens read them again; levels, telemetry and the view asked stay as they
+ * were until their next event.
  * The events that follow go on from the snapshot's `seq`: the ones it
  * already holds are skipped, and the events lost before it are counted in
  * `lostEvents`.
@@ -30,9 +30,6 @@ export function reload(state: HudState, snapshot: Snapshot): void {
   state.lostEvents += snapshot.missed;
   if (snapshot.missed > 0) {
     state.reloaded = { missed: snapshot.missed, atMs: tsMs };
-    for (const popup of state.popups) {
-      if (popup.closedAtMs === null) popup.closedAtMs = tsMs;
-    }
     state.plugins = {};
     state.connections = {};
     state.modelsFolder = null;

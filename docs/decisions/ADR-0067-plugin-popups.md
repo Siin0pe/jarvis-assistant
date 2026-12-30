@@ -1,6 +1,6 @@
 # ADR-0067: Plugin popups: a closed list of typed surfaces, a closed privacy note
 
-- Status: Proposed
+- Status: Abandoned (JAR-620): the popup surfaces, their protocol types and events, `popup.close`, `PrivacyNote` and `[[front.popups]]` are removed; the guarantee stays: a plugin injects no HTML into the HUD and writes no privacy promise in Jarvis's name.
 - Date: 2026-12-09
 - Ticket: JAR-169
 

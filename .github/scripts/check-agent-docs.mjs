@@ -62,7 +62,7 @@ export const MAX_BYTES = new Map([
   ["crates/jarvis-protocol/AGENTS.md", 1614],
   ["crates/jarvis-shell/AGENTS.md", 1515],
   ["crates/jarvis-shell/src-tauri/AGENTS.md", 7020],
-  ["crates/jarvis-shell/src/AGENTS.md", 14164],
+  ["crates/jarvis-shell/src/AGENTS.md", 14172],
   ["crates/jarvis-storage/AGENTS.md", 5436],
   ["crates/jarvis-voice/AGENTS.md", 9923],
   ["docs/AGENTS.md", 3694],
@@ -71,7 +71,7 @@ export const MAX_BYTES = new Map([
   ["docs/rules/concurrency.md", 9058],
   ["docs/rules/dependencies.md", 3865],
   ["docs/rules/numbers.md", 29248],
-  ["docs/rules/security.md", 5124],
+  ["docs/rules/security.md", 5363],
   ["docs/rules/tests.md", 10772],
   ["plugins/AGENTS.md", 5064],
 ]);

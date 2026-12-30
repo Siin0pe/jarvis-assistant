@@ -134,11 +134,8 @@ function plugin(id: string, name: string, permissions: PluginPermission[], windo
       },
       engine: null,
       front: {
-        widgets: [],
-        popups: [],
         ...(window ? { window: { page: "window/index.html" } } : {}),
       },
-      interface: null,
       settings: [],
     },
     state: { status: "running" },

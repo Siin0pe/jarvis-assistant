@@ -31,7 +31,6 @@
             }
           ],
           "skills": "skills/",
-          "hooks": [],
           "tools": [
             {
               "name": "websearch.search",
@@ -76,7 +75,6 @@
           ]
         },
         "front": null,
-        "interface": null,
         "settings": []
       },
       "state": {
@@ -113,7 +111,6 @@
             }
           ],
           "skills": "skills/",
-          "hooks": [],
           "tools": [
             {
               "name": "files.search",
@@ -226,13 +223,10 @@
           ]
         },
         "front": {
-          "widgets": [],
-          "popups": [],
           "window": {
             "page": "window/index.html"
           }
         },
-        "interface": null,
         "settings": []
       },
       "state": {
@@ -267,7 +261,6 @@
             }
           ],
           "skills": "skills/",
-          "hooks": [],
           "tools": [
             {
               "name": "docx.read",
@@ -308,7 +301,6 @@
           ]
         },
         "front": null,
-        "interface": null,
         "settings": []
       },
       "state": {
@@ -343,7 +335,6 @@
             }
           ],
           "skills": "skills/",
-          "hooks": [],
           "tools": [
             {
               "name": "reminders.list",
@@ -424,13 +415,10 @@
           ]
         },
         "front": {
-          "widgets": [],
-          "popups": [],
           "window": {
             "page": "window/index.html"
           }
         },
-        "interface": null,
         "settings": []
       },
       "state": {
@@ -463,7 +451,6 @@
             }
           ],
           "skills": "skills/",
-          "hooks": [],
           "tools": [
             {
               "name": "mail_templates.list",
@@ -540,13 +527,10 @@
           ]
         },
         "front": {
-          "widgets": [],
-          "popups": [],
           "window": {
             "page": "window/index.html"
           }
         },
-        "interface": null,
         "settings": []
       },
       "state": {
@@ -579,7 +563,6 @@
             }
           ],
           "skills": "skills/",
-          "hooks": [],
           "tools": [
             {
               "name": "notes.add",
@@ -678,13 +661,10 @@
           ]
         },
         "front": {
-          "widgets": [],
-          "popups": [],
           "window": {
             "page": "window/index.html"
           }
         },
-        "interface": null,
         "settings": []
       },
       "state": {

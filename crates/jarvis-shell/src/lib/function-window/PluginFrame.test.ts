@@ -12,7 +12,7 @@ const REMINDERS = {
   manifest: {
     plugin: { id: "jarvis.reminders", name: { en: "Rappels" } },
     engine: { tools: [] },
-    front: { widgets: [], popups: [], window: { page: "window/index.html" } },
+    front: { window: { page: "window/index.html" } },
   },
   state: { status: "running" },
 } as unknown as PluginInfo;

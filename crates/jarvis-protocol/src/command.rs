@@ -14,8 +14,8 @@ use crate::connection::{
 use crate::folder::JarvisFolder;
 use crate::history::{HistoryCursor, PageSize};
 use crate::ids::{
-    ConnectionId, MemoryId, ModelProfileId, NoticeId, PlanId, PluginId, PopupId, SessionId,
-    ToolCallId, TurnId,
+    ConnectionId, MemoryId, ModelProfileId, NoticeId, PlanId, PluginId, SessionId, ToolCallId,
+    TurnId,
 };
 use crate::memory::MemoryCursor;
 use crate::onboarding::OnboardingStep;
@@ -226,13 +226,6 @@ pub enum Command {
         /// The notice.
         id: NoticeId,
     },
-    /// The user closed a popup; `popup.closed` follows. A popup
-    /// already closed changes nothing.
-    #[serde(rename = "popup.close")]
-    PopupClose {
-        /// The popup.
-        popup_id: PopupId,
-    },
     /// Read the core settings.
     #[serde(rename = "settings.get")]
     SettingsGet,
@@ -278,7 +271,7 @@ pub enum Command {
     /// publishes it as `ui.show`, which the HUD follows (the tray
     /// icon's menu). Flat fields, not a [`HudView`](crate::HudView): an
     /// internally tagged enum's unit variant takes any field, and a plugin's
-    /// widget is not the user's to open from here.
+    /// window is not the user's to open from here.
     #[serde(rename = "hud.show")]
     HudShow {
         /// The screen.

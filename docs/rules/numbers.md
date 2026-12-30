@@ -69,7 +69,7 @@ A value is **confirmed** when the specification or project sets it, **proposed**
 | `jarvis.notes` limits | 500 notes (`MAX_NOTES`) of 4,000 characters (`TEXT_MAX_CHARS`), 50 listed per call (`MAX_LISTED`), extract 80 characters (`EXTRACT_CHARS`) | mail template 4,000; revision cards 50; rest round bounds, ADR-0139 | proposed |
 | `jarvis.study` revision cards | 5 Leitner boxes, due again 1, 2, 4, 7 and 14 days by box (`INTERVAL_DAYS`), unknown back to first box; 2,000 cards (`MAX_CARDS`) in 50 decks (`MAX_DECKS`), deck name 80 (`DECK_MAX_CHARS`), side 500 (`SIDE_MAX_CHARS`), 50 cards listed (`MAX_DUE_LISTED`) | boxes/days: five-box [Leitner schedule](https://www.savemyexams.com/learning-hub/revision-tips/what-is-the-leitner-system/); name: mail templates 80; rest round | proposed |
 | HUD animation | ≤ 30 fps, frozen when hidden | §6.5 | confirmed |
-| HUD transitions | 0.2–0.5 s; popups, panels, card, notices, orb menu arrive in 0.4 s (`--duration-enter`); fades and leaves take 0.25 s (`--duration-word`); notices and orb menu leave at once | JAR-574 | confirmed |
+| HUD transitions | 0.2–0.5 s; panels, card, notices, orb menu arrive in 0.4 s (`--duration-enter`); fades and leaves take 0.25 s (`--duration-word`); notices and orb menu leave at once | JAR-574 | confirmed |
 | Telemetry tick | every 1 s, only while HUD visible | §6.7 | confirmed |
 | Indicators' curves (CPU, GPU, tokens/s) | ticks of the last 60 s | project default: one minute of telemetry ticks | confirmed |
 | A hole in an indicator's curve | ticks more than 2 s apart not joined (`HOLE_MS`) | twice the tick, so one late tick joins | proposed |

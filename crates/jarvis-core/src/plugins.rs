@@ -29,7 +29,6 @@ use crate::weather::WeatherBoard;
 mod builtin;
 mod notices;
 mod offer;
-mod popups;
 mod registry;
 mod relaunch;
 pub(crate) mod restarts;

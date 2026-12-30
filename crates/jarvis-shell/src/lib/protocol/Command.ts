@@ -20,7 +20,6 @@ import type { PageSize } from "./PageSize";
 import type { PermissionSettings } from "./PermissionSettings";
 import type { PlanId } from "./PlanId";
 import type { PluginId } from "./PluginId";
-import type { PopupId } from "./PopupId";
 import type { SessionId } from "./SessionId";
 import type { SettingValue } from "./SettingValue";
 import type { ShortcutAction } from "./ShortcutAction";
@@ -140,11 +139,7 @@ theme: Theme, } | { "type": "notice.dismiss",
 /**
  * The notice.
  */
-id: NoticeId, } | { "type": "popup.close", 
-/**
- * The popup.
- */
-popupId: PopupId, } | { "type": "settings.get" } | { "type": "settings.update", 
+id: NoticeId, } | { "type": "settings.get" } | { "type": "settings.update", 
 /**
  * The new settings, with the revision they were read at. Boxed:
  * the largest command by far, it would make every `Command` as big.

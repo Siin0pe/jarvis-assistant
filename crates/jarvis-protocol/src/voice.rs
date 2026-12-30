@@ -28,7 +28,7 @@ pub enum ListenState {
 pub enum WakeSource {
     /// The wake word « Jarvis » (`voice.wake`).
     WakeWord,
-    /// The activation shortcut, or `listen.wake` from the HUD or a widget.
+    /// The activation shortcut, or `listen.wake` from the HUD.
     Shortcut,
 }
 

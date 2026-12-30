@@ -17,7 +17,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 use ts_rs::TS;
 
 use super::access::{MailUse, PathLookup, ToolAccess};
-use super::interface::{FrontSurface, InterfaceSurface};
+use super::interface::FrontSurface;
 use super::settings::SettingDecl;
 use crate::ids::PluginId;
 use crate::tool::{Localized, ToolLabel};
@@ -64,12 +64,10 @@ where
 pub struct PluginManifest {
     /// Identity and rights.
     pub plugin: PluginMeta,
-    /// Engine surface: MCP servers, skills, hooks.
+    /// Engine surface: MCP servers, skills and tool policies.
     pub engine: Option<EngineSurface>,
-    /// Front surface: HUD widgets.
+    /// Front surface: the plugin's window.
     pub front: Option<FrontSurface>,
-    /// Interface surface: theme and radial menu.
-    pub interface: Option<InterfaceSurface>,
     /// Settings the user fills in the HUD (`[[settings]]`).
     #[serde(default)]
     pub settings: Vec<SettingDecl>,
@@ -163,8 +161,7 @@ pub enum PluginPermission {
     Agenda,
     /// The clipboard (selected text).
     Clipboard,
-    /// The conversation: requests and answers, and notices, for
-    /// widgets that show them.
+    /// The conversation: requests and answers, and notices.
     Conversation,
     /// Notices outside a turn ([`crate::notice::PLUGIN_NOTICE_METHOD`]),
     /// for example a new mail; spoken ones obey quiet hours.
@@ -181,10 +178,6 @@ pub struct EngineSurface {
     pub mcp: Vec<McpServerDecl>,
     /// Folder of Markdown skills, relative to the plugin.
     pub skills: Option<String>,
-    /// Turn events the plugin subscribes to. None is called yet, so a
-    /// manifest that names one is refused (ADR-0062).
-    #[serde(default)]
-    pub hooks: Vec<HookTopic>,
     /// What the `PermissionGate` must know about the tools.
     #[serde(default)]
     pub tools: Vec<ToolPolicy>,
@@ -329,19 +322,6 @@ pub struct McpServerDecl {
     pub name: String,
     /// Binary name, shipped as a sidecar.
     pub bin: String,
-}
-
-/// Turn events open to plugins: planned, a manifest that names one is refused
-/// for now (ADR-0062).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
-#[ts(export)]
-pub enum HookTopic {
-    /// Before the engine runs: may add context, read-only.
-    #[serde(rename = "turn.before")]
-    TurnBefore,
-    /// After `turn.ended`.
-    #[serde(rename = "turn.after")]
-    TurnAfter,
 }
 
 #[cfg(test)]

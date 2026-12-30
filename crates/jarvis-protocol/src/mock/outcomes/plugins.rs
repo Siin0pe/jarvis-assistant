@@ -78,11 +78,9 @@ fn plugin(
                     bin: format!("jarvis-{name}"),
                 }],
                 skills: Some("skills/".to_owned()),
-                hooks: Vec::new(),
                 tools,
             }),
             front: None,
-            interface: None,
             settings: Vec::new(),
         },
         state: PluginState::Running,
@@ -140,8 +138,6 @@ fn files() -> PluginInfo {
 /// The page every window of the demo's plugins names.
 fn window() -> FrontSurface {
     FrontSurface {
-        widgets: Vec::new(),
-        popups: Vec::new(),
         window: Some(PluginWindow {
             page: "window/index.html".to_owned(),
         }),

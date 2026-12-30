@@ -84,10 +84,6 @@ export function fromView(screen: Screen, view: HudView): Move {
       return { kind: "show", screen: { name: "history" } };
     case "back":
       return closes(screen) ? { kind: "back" } : { kind: "stay" };
-    case "widget":
-      // A plugin's widget sits in the full screen's slots: the
-      // core never asks for one through `ui.show` today.
-      return { kind: "stay" };
   }
 }
 

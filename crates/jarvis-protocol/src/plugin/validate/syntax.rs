@@ -1,5 +1,5 @@
-//! The syntax of the strings a manifest carries: names, hosts, colours,
-//! shortcuts, paths and templates, as the validation rules read them.
+//! The syntax of the strings a manifest carries: names, hosts, paths and
+//! templates, as the validation rules read them.
 
 use crate::plugin::manifest_error::ManifestError;
 
@@ -22,42 +22,6 @@ pub(super) fn is_template(s: &str) -> bool {
         rest = &after[close + 1..];
     }
     true
-}
-
-/// The keys the shell can register, and only those (`shortcuts/keys.rs`,
-/// `global-hotkey`'s spellings): a test of the shell compares the two.
-pub(super) fn is_shortcut(keys: &str) -> bool {
-    let parts: Vec<&str> = keys.split('+').collect();
-    let Some((key, modifiers)) = parts.split_last() else {
-        return false;
-    };
-    let mut seen = Vec::new();
-    for modifier in modifiers {
-        if !["Ctrl", "Alt", "Shift", "Super"].contains(modifier) || seen.contains(modifier) {
-            return false;
-        }
-        seen.push(modifier);
-    }
-    // `F1` to `F24`, written without a leading zero.
-    let function = key
-        .strip_prefix('F')
-        .filter(|n| !n.starts_with('0'))
-        .and_then(|n| n.parse::<u8>().ok())
-        .is_some_and(|n| (1..=24).contains(&n));
-    let character = key.len() == 1
-        && key
-            .chars()
-            .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit());
-    let has = |modifier: &'static str| seen.contains(&modifier);
-    // A key alone, or with Shift alone, would be taken from what is typed.
-    let modified = has("Ctrl") || has("Alt") || has("Super");
-    // Windows reads Ctrl+Alt on a character key as AltGr.
-    let alt_gr = character && has("Ctrl") && has("Alt") && !has("Super");
-    (character || function || *key == "Space") && modified && !alt_gr
-}
-
-pub(super) fn is_hex_color(s: &str) -> bool {
-    s.len() == 7 && s.starts_with('#') && s[1..].bytes().all(|b| b.is_ascii_hexdigit())
 }
 
 pub(super) fn is_slug(s: &str) -> bool {

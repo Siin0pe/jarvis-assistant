@@ -94,7 +94,6 @@ describe("what a plugin needs", () => {
       plugin: { ...meta([]), id, name: { en: name }, requires },
       engine: null,
       front: null,
-      interface: null,
       settings: [],
     },
     state: { status: "disabled" },

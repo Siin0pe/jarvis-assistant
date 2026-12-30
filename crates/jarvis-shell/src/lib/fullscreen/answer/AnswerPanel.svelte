@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The whole answer in a large panel, in the popups' frame: the request
+  // The whole answer in a large panel, in PopupFrame: the request
   // above it, every line of the text readable and scrolling, closed by its
   // button or Escape. Plain text, its Markdown marks hidden (`shownText`),
   // then the receipts of what was done.

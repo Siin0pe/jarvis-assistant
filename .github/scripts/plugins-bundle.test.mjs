@@ -246,8 +246,8 @@ test("a manifest names its id and the plugins it requires, in its [plugin] secti
     "[plugin]",
     'id = "jarvis.study"',
     'requires = ["jarvis.office", "jarvis.files"] # a comment',
-    "[[front.popups]]",
-    'id = "not-this"',
+    "[[settings]]",
+    'key = "not-this"',
   ].join("\n");
   assert.deepEqual(manifestIdentity(manifest), { id: "jarvis.study", requires: ["jarvis.office", "jarvis.files"] });
   assert.deepEqual(manifestIdentity('[plugin]\nid = "jarvis.x"\nrequires = []'), { id: "jarvis.x", requires: [] });

@@ -66,12 +66,12 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0059](ADR-0059-stop-keys-and-readable-setting-card.md) | The model never takes the stop shortcut's keys, even while they are off; the settings card reads in words, with units, in the turn's language | Accepted |
 | [0060](ADR-0060-where-the-builds-plugins-are-read.md) | The build's plugins: folders in the application's resources, servers' programs beside the executable, the user's choice in `config.toml` | Proposed, decisions 1 to 3 amended by 0138 |
 | [0061](ADR-0061-plugins-restarted-by-voice.md) | A plugin given up is turned on again by voice: « oui, relance-le » or `plugins.enable`, never asked twice in a row | Proposed, validation mode superseded by 0084 |
-| [0062](ADR-0062-turn-hooks-refused.md) | A manifest that names a turn hook is refused until something calls it | Proposed |
+| [0062](ADR-0062-turn-hooks-refused.md) | A manifest that names a turn hook is refused until something calls it | Abandoned by JAR-620: hooks are removed and refused as a retired surface |
 | [0063](ADR-0063-files-plugin.md) | What `jarvis.files` may do: no recursion in a read-only tool, nothing overwritten but by a write, off by default | Proposed |
 | [0064](ADR-0064-tool-labels.md) | A tool has a label in each language, optional in the manifest; the HUD picks the settings' language | Proposed |
 | [0065](ADR-0065-office-files-by-path.md) | A `.docx` that is not open is reached by its own tools, on a `path` the gate canonicalizes and checks; the COM tools never open a file | Proposed |
 | [0066](ADR-0066-update-manager.md) | Updates from GitHub Releases through an `Updater` port, a core `UpdateManager` and a Tauri adapter; no `jarvis-update` crate; never installed during a turn | Proposed |
-| [0067](ADR-0067-plugin-popups.md) | Plugin popups: a closed list of typed surfaces, a closed privacy note, buttons that are tools | Proposed |
+| [0067](ADR-0067-plugin-popups.md) | Plugin popups: a closed list of typed surfaces, a closed privacy note, buttons that are tools | Abandoned by JAR-620: popups are removed |
 | [0068](ADR-0068-stepped-clock.md) | A `Clock` port for the voice and its benches, stepped by the test; real-time tests kept apart | Accepted |
 | [0069](ADR-0069-macos-out-of-ci.md) | macOS no longer built nor tested in CI, no macOS release; Jarvis stays multi-OS by design, Windows the reference, Linux checked | Accepted |
 | [0070](ADR-0070-llama-server-cuda-sidecar.md) | The release ships the CUDA build of llama-server (llama.cpp b13098, CUDA 13.5, native Blackwell code) and NVIDIA's runtime files as a Tauri sidecar and resources, added by the release's `--config`; a missing or old driver is said in the `down` reason | Proposed |
