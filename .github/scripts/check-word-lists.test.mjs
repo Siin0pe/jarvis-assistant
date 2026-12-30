@@ -43,6 +43,11 @@ const RAW: &str = r"a\u{62}";
   assert.deepEqual(words(FR, source), ["d’", "j'ai", "nouveau ?", "oui, merci", "salut!", "rendez-vous"]);
 });
 
+test("a sign beside a word does not hide it", () => {
+  const source = 'const WORDS: &[&str] = &["% de", "°c", "salut…", "merci;", "oui\\u{a0}?"];\n';
+  assert.deepEqual(words(FR, source), ["% de", "°c", "salut…", "merci;", "oui\u00a0?"]);
+});
+
 test("a unit symbol is not a French word", () => {
   assert.deepEqual(words(OTHER, 'const UNITS: &[&str] = &["µg", "µs", "nᵉ"];\n'), []);
 });

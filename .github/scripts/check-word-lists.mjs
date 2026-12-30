@@ -38,7 +38,7 @@ export const NAMED = [
 const LANGUAGES_FIXTURE = "crates/jarvis-shell/src/lib/protocol/fixtures/languages.json";
 
 /** Words as speech is written: small letters, with the signs a phrase or a template takes. */
-const WORDS = /^[\p{Ll}\p{M}\d '’.,?!{}-]*\p{Ll}[\p{Ll}\p{M}\d '’.,?!{}-]*$/u;
+const WORDS = /^[\p{Ll}\p{M}\d \u00a0\u202f'’.,;?!…%°{}-]*\p{Ll}[\p{Ll}\p{M}\d \u00a0\u202f'’.,;?!…%°{}-]*$/u;
 
 /** A French accented letter, or an elision (« l' », « j'ai »): a French word wherever it is. */
 const FRENCH = /[àâäçéèêëîïôöùûüÿœæ]|(?<![\p{L}])(?:[cdjlmnst]|qu)['’]/u;
