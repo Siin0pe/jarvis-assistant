@@ -1,4 +1,8 @@
 //! What a plugin adds to the HUD (spec §6.4): its `[front.window]`.
+//!
+//! A plugin injects no HTML into the HUD and writes no privacy promise in
+//! Jarvis's name: its window is its own page in a sandboxed frame, and no
+//! type here carries a privacy line.
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;

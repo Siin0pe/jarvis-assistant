@@ -368,9 +368,9 @@ const fn variant(command: &Command) -> usize {
         Command::MemoryUpdate { .. } => 65,
         Command::ConversationSuspend => 66,
         Command::DisplayScreens => 67,
-        Command::ConnectionAddLocal { .. } => 68,
+        Command::ConnectionAddLocal { .. } => 24,
     }
 }
 
 /// How many commands [`variant`] numbers.
-const COMMANDS: usize = 69;
+const COMMANDS: usize = 68;

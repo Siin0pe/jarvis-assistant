@@ -99,6 +99,12 @@ fn unknown_fields_are_refused() {
         PluginManifest::from_toml(&unknown_front),
         Err(ManifestError::Parse(_))
     ));
+    for extra in ["[engine]\nunknown = true\n", "[unknown]\n"] {
+        assert!(matches!(
+            PluginManifest::from_toml(&format!("{MINIMAL}{extra}")),
+            Err(ManifestError::Parse(_))
+        ));
+    }
 }
 
 #[test]
