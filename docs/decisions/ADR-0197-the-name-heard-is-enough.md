@@ -4,6 +4,7 @@
 - Date: 2026-12-30
 - Ticket: JAR-795
 - Supersedes: [ADR-0172](ADR-0172-call-rule-by-punctuation.md), the call rule of point 2 of [ADR-0080](ADR-0080-wake-by-transcript.md) and of point 4 of [ADR-0174](ADR-0174-remove-half-heard-name-lists.md)
+- Amends: points 4 and 6 of [ADR-0043](ADR-0043-listening-thread-recognizer-and-barge-in.md)
 
 ## Context
 
@@ -22,6 +23,7 @@
 - Speaking of Jarvis without speaking to him wakes him, which EF-25 refused.
 - A name said alone costs a turn. What is said while that turn runs is judged by the short intent request ([ADR-0195](ADR-0195-four-slots-and-a-short-intent-request.md)).
 - In a conversation, a mention is a wake: it opens the window again and closes the last request, so its rest is no longer joined to it.
+- Over an open card, the name alone calls Jarvis back to it: the card stays and waits for its answer.
 - A direct command after a greeting (« Hey Jarvis, merci ») goes to the model at rest, as in a conversation.
 - The memory takes the name out of the words it searches past requests by, and keeps no request that is the name alone.
 - « Stop » cuts at rest only when it opens the text, the name alone before it (« stop », « Jarvis, stop »), as in a conversation: « Hey Jarvis, stop » goes to the model.

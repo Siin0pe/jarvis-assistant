@@ -140,6 +140,21 @@ async fn other_words_over_the_question_end_the_turn_and_accept_nothing() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn the_name_alone_leaves_the_card_waiting_for_its_answer() {
+    let mut s = Asked::start(true).await;
+    s.sounds(500).await;
+    s.is_silent().await;
+    after(50_000).await;
+    s.hears(VoiceEvent::Wake).await;
+    s.hears(said("Jarvis.", Lang::Fr)).await;
+    assert_eq!(s.cards.decided(), []);
+    let turn_id = s.turn_id.clone();
+    assert!(!ended(&s.seen(), &turn_id), "the card still waits");
+    s.hears(said("Oui.", Lang::Fr)).await;
+    s.accepted();
+}
+
+#[tokio::test(start_paused = true)]
 async fn the_question_is_the_first_word_heard_of_its_turn() {
     let mut s = Asked::start(true).await;
     s.seen();
