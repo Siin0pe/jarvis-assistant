@@ -195,7 +195,7 @@ fn tools() -> Vec<Tool> {
             },
             "language": {
                 "type": "string",
-                "enum": Lang::ALL.map(Lang::code),
+                "enum": Lang::ALL.map(|lang| lang.code()),
                 "description": "The language of the search: the user's."
             }
         },
