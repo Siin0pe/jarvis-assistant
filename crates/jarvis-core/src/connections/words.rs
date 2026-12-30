@@ -47,8 +47,8 @@ pub(super) fn of(server: Option<&KnownServer>, tool: &str) -> Words {
 
 #[cfg(test)]
 mod tests {
-    use jarvis_protocol::{KnownTool, Lang};
     use jarvis_protocol::mock::known_services;
+    use jarvis_protocol::{KnownTool, Lang};
 
     use super::*;
 
