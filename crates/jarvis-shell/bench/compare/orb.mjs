@@ -24,7 +24,7 @@ const REPLY_TEXT = pair(
 const NOTICES = pair("orb.notices", "#notices-orb", ".orb-window .notices", ["right", "bottom", "width"], { anchor: ANCHOR });
 const NOTICE = pair(
   "orb.notice",
-  "#notices-orb .notice.error",
+  "#notices-orb .notice[data-tone='error']",
   ".orb-window .notices .notice.error",
   ["right", "width", "background-color", "border-left-color", "border-left-width"],
   { anchor: ANCHOR },
