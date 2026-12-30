@@ -3,13 +3,12 @@ use jarvis_protocol::{
     ModelProfile, ModelProfileId, ProfileOrigin, SessionId, Turn, TurnId, TurnStatus, UserInput,
 };
 
-use super::messages::assistant;
+use super::messages::{assistant, text_part};
 use super::{
     Arc, BTreeMap, CONNECTED_RULE, CONNECTIONS, CONNECTIONS_RULE, ChatMessage, HashMap,
     KnownConnection, LINKABLE, LINKABLE_RULE, Lang, LinkableAccount, MemoryItem, NEVER_QUOTE,
     OFF_PLUGINS, OffPlugin, OpenedFiles, ReplayedNames, SkillEntry, TurnContext, conversation,
-    input_text, is_attached_paths, past_turn, request_parts, system_prompt, text_part,
-    this_request,
+    input_text, is_attached_paths, past_turn, request_parts, system_prompt, this_request,
 };
 use connections::every_account;
 
