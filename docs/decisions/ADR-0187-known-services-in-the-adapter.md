@@ -19,7 +19,7 @@
 ## Consequences
 
 - `jarvis-core` no longer holds Google endpoints, search aliases, tool words, link cards or official registry service tables; `connections/catalogue.rs` and `connections/official.rs` are removed.
-- `PROTOCOL_VERSION` is 96: `CatalogueEntry` carries its localized texts and `ServiceIcon`, `PermissionRequest.links` is the localized link-button label and `CatalogueId` is a text of the same stored value. No stored data migrates; offered order, endpoints, and host checks (`ServerSearch::catalogued`) are unchanged.
+- `PROTOCOL_VERSION` is 97: `CatalogueEntry` carries its localized texts and `ServiceIcon`, `PermissionRequest.links` is the localized link-button label and `CatalogueId` is a text of the same stored value. No stored data migrates; offered order, endpoints, and host checks (`ServerSearch::catalogued`) are unchanged.
 - Adding an official registry service touches only `crates/jarvis-plugins/src/connection/known/official.rs` (plus `jarvis-protocol`'s mock if a core test searches for it). Adding a catalogue service touches `jarvis-plugins`' `connection/known.rs` and `connection/known/tools.rs`, plus its test copy in the protocol mock; no production line of the core, protocol or HUD changes.
 - `account_tool.rs`, `connections/policy.rs`, `connections/words.rs` and `permissions/connections_card.rs` remain in `jarvis-core` and read the service's declaration.
 
