@@ -44,7 +44,7 @@ fn declined(call: &ToolCall, context: &TurnContext, messages: &[ChatMessage]) ->
     let Ok(account) = account_tool::account(call) else {
         return false;
     };
-    declined_now(messages) || declined_before(&context.history, account)
+    declined_now(messages) || declined_before(&context.history, &account)
 }
 
 /// Whether the user refused to link an account in the turn under way: its
@@ -72,13 +72,14 @@ fn declined_now(messages: &[ChatMessage]) -> bool {
 
 /// Whether the last card for `account` in the conversation was refused: a
 /// « oui » given since counts more than an older « non ».
-fn declined_before(history: &[Arc<Turn>], account: CatalogueId) -> bool {
+fn declined_before(history: &[Arc<Turn>], account: &CatalogueId) -> bool {
     history
         .iter()
         .rev()
         .find_map(|turn| {
             let call = turn.tool_calls.iter().rfind(|call| {
-                account_tool::is_link(call) && account_tool::account(call) == Ok(account)
+                account_tool::is_link(call)
+                    && account_tool::account(call).is_ok_and(|named| &named == account)
             })?;
             // Not the whole result: it also holds its receipt (ADR-0132).
             let refused = refused_result(&call.id, USER_REFUSED);

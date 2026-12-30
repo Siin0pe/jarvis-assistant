@@ -20,7 +20,7 @@ pub(super) struct Words {
 /// The tools of the catalogue's `server` that its description does not name:
 /// the service added or renamed them, and their receipt says « Fait : Une
 /// action en ligne ». None for another server, of which Jarvis knows no tool.
-pub(super) fn unnamed(server: Option<&KnownServer>, tools: &[ToolSpec]) -> Vec<&str> {
+pub(super) fn unnamed<'a>(server: Option<&KnownServer>, tools: &'a [ToolSpec]) -> Vec<&'a str> {
     let Some(server) = server else {
         return Vec::new();
     };

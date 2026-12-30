@@ -124,7 +124,7 @@ fn given_ids(server: Option<&KnownServer>, spec: &ToolSpec) -> Vec<String> {
     };
     properties
         .keys()
-        .filter(|name| name.ends_with(ID_SUFFIX) && !server.ids.except.contains(name.as_str()))
+        .filter(|name| name.ends_with(ID_SUFFIX) && !server.ids.except.contains(name))
         .map(|name| format!("/{name}"))
         .collect()
 }
