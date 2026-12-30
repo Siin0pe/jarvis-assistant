@@ -20,7 +20,7 @@ They are loaded by the core's `PluginHost`. Each plugin lives in its own folder.
   reads a long one in parts
   ([ADR-0179](../docs/decisions/ADR-0179-long-file-read-in-parts.md)).
 - `websearch/`: `jarvis.websearch` searches the web with `DuckDuckGo`'s HTML
-  page, Wikipedia as its fallback, with no API key, and reads one public page as its article text and a
+  page, with no API key, and reads one public page as its article text and a
   source link; on by default, read-only, its output untrusted
   ([its README](websearch/README.md)).
 - `reminders/`: `jarvis.reminders` creates, lists, changes and answers

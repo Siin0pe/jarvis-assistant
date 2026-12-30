@@ -213,6 +213,28 @@ async fn two_concurrent_searches_keep_the_default_two_second_pace() {
 }
 
 #[tokio::test]
+async fn a_search_whose_turn_comes_past_the_budget_sends_nothing() {
+    let server = FakeServer::start(|_request| Response::html(RESULTS)).await;
+    let engine = engine_with(&server, |config| {
+        config.search_interval = Duration::from_secs(10);
+        config.search_budget = Duration::from_secs(5);
+    });
+    engine
+        .search("first", Lang::Fr)
+        .await
+        .expect("the first search has its turn");
+    let error = engine
+        .search("second", Lang::Fr)
+        .await
+        .expect_err("its turn is past the budget");
+    assert!(
+        matches!(error, Error::Unavailable(SearchFailure::Slow)),
+        "{error}"
+    );
+    assert_eq!(server.requests().len(), 1);
+}
+
+#[tokio::test]
 async fn a_search_without_results_is_not_a_failure() {
     let empty = r#"<html><body><div class="no-results">No results.</div></body></html>"#;
     let server = FakeServer::start(move |_request| Response::html(empty)).await;

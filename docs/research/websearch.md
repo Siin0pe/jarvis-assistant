@@ -87,10 +87,10 @@ the fourth refused) for automated traffic, and refuses the address, the lite
 endpoint included, for more than 7 minutes. The headers are not what it
 refuses: the same requests, spaced, were answered. A model that searches
 several times in one turn makes such a burst. The plugin therefore spaces
-its requests to `DuckDuckGo` (2 s at least), tries a refused one once more,
-and has a second engine for when the block holds.
+its requests to `DuckDuckGo` (2 s at least) and sends each search once
+([ADR-0202](../decisions/ADR-0202-one-search-try-and-api-answers-as-they-come.md)).
 
-## The fallback engine: terms that allow a program
+## Other engines: terms that allow a program
 
 Asked on 2026-12-14 for an engine a program may query with no key:
 
