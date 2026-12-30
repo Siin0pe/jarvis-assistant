@@ -3,6 +3,7 @@
 //! learnt and forgotten.
 
 use std::convert::Infallible;
+use std::sync::Arc;
 
 use async_trait::async_trait;
 use jarvis_protocol::{
