@@ -11,12 +11,11 @@
 //! account Jarvis knows and says what linking it gives.
 
 use jarvis_protocol::{
-    AlwaysOffer, CatalogueId, ConnectionCard, Decision, Lang, PermissionReason, PlannedCall,
+    AlwaysOffer, ConnectionCard, Decision, KnownServices, Lang, PermissionReason, PlannedCall,
 };
 
 use crate::account_tool;
 use crate::connections_tool::{self, Proposed};
-use crate::messages;
 
 /// Makes each `connections.add` of `calls` wait for the user's « oui » on
 /// a card worded in `lang`; `found` names the servers a search of the turn
@@ -44,7 +43,12 @@ pub(super) fn ask_to_add(calls: &mut [PlannedCall], found: &[ConnectionCard], la
 /// Makes each `connections.link` of `calls` wait for the user's « oui » on
 /// a card worded in `lang`, and Jarvis say the account's name (`said`, one
 /// sentence per call, in the same order).
-pub(super) fn ask_to_link(calls: &mut [PlannedCall], said: &mut [String], lang: Lang) {
+pub(super) fn ask_to_link(
+    calls: &mut [PlannedCall],
+    said: &mut [String],
+    lang: Lang,
+    known: &KnownServices,
+) {
     for (planned, said) in calls.iter_mut().zip(said) {
         if !account_tool::is_link(&planned.call) {
             continue;
@@ -53,7 +57,10 @@ pub(super) fn ask_to_link(calls: &mut [PlannedCall], said: &mut [String], lang: 
         let Ok(account) = account_tool::account(&planned.call) else {
             continue;
         };
-        let (text, gives) = account_card(account, lang);
+        let Some(service) = known.service(&account) else {
+            continue;
+        };
+        let (text, gives) = account_card(&service.entry.link, lang);
         text.clone_into(said);
         ask(planned, text, gives);
     }
@@ -71,28 +78,13 @@ fn ask(planned: &mut PlannedCall, text: String, value: String) {
     planned.summary = text;
 }
 
-/// A message of the account card, in the language asked.
-type Words = fn(Lang) -> String;
-
-/// What the card of `account` asks, then what linking it gives and what
-/// happens next.
-fn account_card(account: CatalogueId, lang: Lang) -> (String, String) {
-    let (title, gives): (Words, Words) = match account {
-        CatalogueId::Gmail => (messages::link_gmail_title, messages::link_gmail_gives),
-        CatalogueId::GoogleCalendar => {
-            (messages::link_calendar_title, messages::link_calendar_gives)
-        }
-        CatalogueId::GoogleDrive => (messages::link_drive_title, messages::link_drive_gives),
-        CatalogueId::GoogleSheets => (messages::link_sheets_title, messages::link_sheets_gives),
-        CatalogueId::GoogleDocs => (messages::link_docs_title, messages::link_docs_gives),
-        CatalogueId::GoogleSlides => (messages::link_slides_title, messages::link_slides_gives),
-        CatalogueId::Outlook => (messages::link_outlook_title, messages::link_outlook_gives),
-        CatalogueId::OutlookCalendar => (
-            messages::link_outlook_calendar_title,
-            messages::link_outlook_calendar_gives,
-        ),
-    };
-    (title(lang), gives(lang))
+/// What the card of a service's account asks, then what linking it gives and
+/// what happens next.
+fn account_card(link: &jarvis_protocol::ServiceLink, lang: Lang) -> (String, String) {
+    (
+        link.title.get(lang).to_owned(),
+        link.gives.get(lang).to_owned(),
+    )
 }
 
 #[cfg(test)]
@@ -204,7 +196,12 @@ mod tests {
             let mut calls = [planned(CORE_PLUGIN, "connections.link")];
             calls[0].call.arguments = json!({ "account": account });
             let mut said = ["Lier un compte".to_owned()];
-            ask_to_link(&mut calls, &mut said, Lang::Fr);
+            ask_to_link(
+                &mut calls,
+                &mut said,
+                Lang::Fr,
+                &jarvis_protocol::mock::known_services(),
+            );
             let [call] = calls;
             assert!(call.needs_validation, "{account}");
             assert_eq!(call.call.decision, Some(Decision::Ask), "{account}");
@@ -215,6 +212,57 @@ mod tests {
             let value = call.value.expect("what linking it gives");
             assert!(value.contains(gives), "{value}");
             assert!(value.contains("je reprends ta demande"), "{value}");
+        }
+    }
+
+    #[test]
+    fn google_and_outlook_link_cards_keep_their_words_in_both_languages() {
+        for (account, lang, title, action) in [
+            ("gmail", Lang::Fr, "Lier ta boîte Gmail", "Lier ma boîte"),
+            (
+                "gmail",
+                Lang::En,
+                "Link your Gmail mailbox",
+                "Link my mailbox",
+            ),
+            (
+                "google_calendar",
+                Lang::En,
+                "Link your Google Calendar",
+                "Link my calendar",
+            ),
+            (
+                "outlook",
+                Lang::Fr,
+                "Lier ta boîte Outlook",
+                "Lier ma boîte",
+            ),
+            (
+                "outlook_calendar",
+                Lang::En,
+                "Link your Outlook calendar",
+                "Link my calendar",
+            ),
+        ] {
+            let mut calls = [planned(CORE_PLUGIN, "connections.link")];
+            calls[0].call.arguments = json!({ "account": account });
+            let mut said = [String::new()];
+            ask_to_link(
+                &mut calls,
+                &mut said,
+                lang,
+                &jarvis_protocol::mock::known_services(),
+            );
+            assert_eq!(calls[0].summary, title, "{account} {lang:?}");
+            assert_eq!(said[0], title, "{account} {lang:?}");
+            let known = jarvis_protocol::mock::known_services();
+            let link = &known
+                .service(&jarvis_protocol::CatalogueId::new(account))
+                .expect("a service")
+                .entry
+                .link;
+            assert_eq!(link.action.get(lang), action, "{account} {lang:?}");
+            assert!(!link.gives.get(lang).is_empty());
         }
     }
 

@@ -6,6 +6,8 @@
   import type { CatalogueEntry } from "../../protocol/CatalogueEntry";
   import type { ConnectionInfo } from "../../protocol/ConnectionInfo";
   import type { FoundServer } from "../../protocol/FoundServer";
+  import { language } from "../../language.svelte";
+  import { localized } from "../../localized";
   import { menuTarget } from "../../nav/menu";
   import { texts } from "../../texts";
   import TextField from "../../ui/TextField.svelte";
@@ -57,7 +59,7 @@
     servers !== null
       ? servers.map((server) => ({
           key: server.url,
-          service: null,
+          icon: null,
           letter: server.publisher.charAt(0),
           name: server.publisher,
           what: server.official ? server.url : `${dialog.unofficial} · ${server.url}`,
@@ -68,14 +70,14 @@
         ? [
             ...shown.map((entry) => ({
               key: entry.id,
-              service: entry.id,
-              name: entry.name,
-              what: dialog.summary[entry.id],
+              icon: entry.icon,
+              name: localized(entry.name, language()),
+              what: localized(entry.summary, language()),
               ...choiceState(entry.url),
             })),
             ...programs.map((program) => ({
               key: program.id,
-              service: null,
+              icon: null,
               letter: program.name.charAt(0),
               name: program.name,
               what: dialog.programs[program.id],

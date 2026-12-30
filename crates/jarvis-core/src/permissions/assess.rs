@@ -7,7 +7,7 @@
 use std::path::Path;
 
 use jarvis_protocol::{
-    AlwaysOffer, Decision, Lang, PermissionReason, PlannedCall, ToolCall, ToolRules,
+    AlwaysOffer, Decision, KnownServices, Lang, PermissionReason, PlannedCall, ToolCall, ToolRules,
 };
 use serde_json::Value;
 
@@ -148,6 +148,7 @@ pub(super) fn assess(
     rules: &Rules,
     folders: &Folders<'_>,
     resolver: &dyn PathResolver,
+    known: &KnownServices,
 ) -> Assessed {
     // The label comes from the tool's declaration alone, refused calls
     // included.
@@ -177,7 +178,7 @@ pub(super) fn assess(
     };
     // A preference the model may not remember (blank, too long, an unknown
     // field) is refused with no question, like a setting it may not change.
-    if let Err(reason) = check_core_arguments(&call) {
+    if let Err(reason) = check_core_arguments(&call, known) {
         return refused(call, reason);
     }
 
@@ -385,12 +386,12 @@ fn confirm_reason(call: &ToolCall, policy: &ToolRules) -> Option<PermissionReaso
 /// Whether the arguments of a core step can be read: `memory.remember`,
 /// `plugins.enable`, `listen.pause`, `turn.stop`, `connections.find` and
 /// `connections.add` check their own; any other call passes.
-fn check_core_arguments(call: &ToolCall) -> Result<(), String> {
+fn check_core_arguments(call: &ToolCall, known: &KnownServices) -> Result<(), String> {
     memory_tool::check(call)
         .and_then(|()| plugins_tool::check(call))
         .and_then(|()| quiet_tool::check(call))
         .and_then(|()| connections_tool::check(call))
-        .and_then(|()| account_tool::check(call))
+        .and_then(|()| account_tool::check(call, known))
 }
 
 #[cfg(test)]

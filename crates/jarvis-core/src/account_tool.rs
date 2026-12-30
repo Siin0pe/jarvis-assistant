@@ -12,8 +12,8 @@
 //! connection host: the agent loop and the permission gate name it.
 
 use jarvis_protocol::{
-    CORE_PLUGIN, CatalogueId, ChatMessage, ConnectionState, CoreToolName, Decision, Lang, ToolCall,
-    ToolSpec,
+    CORE_PLUGIN, CatalogueId, ChatMessage, ConnectionState, CoreToolName, Decision, KnownServices,
+    Lang, Localized, ToolCall, ToolSpec,
 };
 use serde::Deserialize;
 use serde_json::json;
@@ -41,8 +41,9 @@ struct LinkArgs {
     account: CatalogueId,
 }
 
-/// The tool as the model sees it.
-pub(crate) fn spec() -> ToolSpec {
+/// The tool as the model sees it, offering `accounts`.
+pub(crate) fn spec(accounts: &[CatalogueId]) -> ToolSpec {
+    let listed: Vec<&str> = accounts.iter().map(CatalogueId::as_str).collect();
     ToolSpec {
         name: CONNECTIONS_LINK.to_owned(),
         description: "Link an account: the user confirms.".to_owned(),
@@ -53,16 +54,7 @@ pub(crate) fn spec() -> ToolSpec {
             "properties": {
                 "account": {
                     "type": "string",
-                    "enum": [
-                        CatalogueId::Gmail,
-                        CatalogueId::GoogleCalendar,
-                        CatalogueId::GoogleDrive,
-                        CatalogueId::GoogleSheets,
-                        CatalogueId::GoogleDocs,
-                        CatalogueId::GoogleSlides,
-                        CatalogueId::Outlook,
-                        CatalogueId::OutlookCalendar,
-                    ],
+                    "enum": listed,
                 },
             },
             "required": ["account"],
@@ -90,11 +82,18 @@ pub(crate) fn account(call: &ToolCall) -> Result<CatalogueId, String> {
 /// What the user is told of `call`, a `connections.link`: the account linked
 /// when it is `done`, else the step that was not. `None` for any other call,
 /// and for an account Jarvis does not know.
-pub(crate) fn receipt(call: &ToolCall, done: bool, lang: Lang) -> Option<String> {
+pub(crate) fn receipt(
+    call: &ToolCall,
+    done: bool,
+    lang: Lang,
+    known: &KnownServices,
+) -> Option<String> {
     if !is_link(call) {
         return None;
     }
-    let name = account_name(account(call).ok()?, lang);
+    let account = account(call).ok()?;
+    let service = known.service(&account)?;
+    let name = service.entry.name.get(lang);
     Some(if done {
         messages::account_linked(lang, &name)
     } else {
@@ -102,32 +101,32 @@ pub(crate) fn receipt(call: &ToolCall, done: bool, lang: Lang) -> Option<String>
     })
 }
 
-/// The name of `account` for the user: in French, the one its entry of the
-/// catalogue has, which a test of `connections/tests.rs` holds.
-pub(crate) fn account_name(account: CatalogueId, lang: Lang) -> String {
-    let name = match account {
-        CatalogueId::GoogleCalendar => return messages::account_google_calendar(lang),
-        CatalogueId::Gmail => "Gmail",
-        CatalogueId::GoogleDrive => "Google Drive",
-        CatalogueId::GoogleSheets => "Google Sheets",
-        CatalogueId::GoogleDocs => "Google Docs",
-        CatalogueId::GoogleSlides => "Google Slides",
-        CatalogueId::Outlook => "Outlook",
-        CatalogueId::OutlookCalendar => return messages::account_outlook_calendar(lang),
-    };
-    name.to_owned()
+/// The name of `account` for the user, from its service's description.
+pub(crate) fn account_name(account: &CatalogueId, lang: Lang, known: &KnownServices) -> String {
+    known.service(account).map_or_else(
+        || account.as_str().to_owned(),
+        |server| server.entry.name.get(lang).to_owned(),
+    )
 }
 
-/// Whether the arguments of `call` can be read.
+/// Whether the arguments of `call` can be read and name a catalogue account.
 ///
 /// # Errors
 ///
-/// A reason the model can read, as [`account`] gives it.
-pub(crate) fn check(call: &ToolCall) -> Result<(), String> {
+/// A reason the model can read, as [`account`] gives it, or that the account
+/// is not one Jarvis knows.
+pub(crate) fn check(call: &ToolCall, known: &KnownServices) -> Result<(), String> {
     if !is_link(call) {
         return Ok(());
     }
-    account(call).map(drop)
+    let account = account(call)?;
+    if known.service(&account).is_none() {
+        return Err(format!(
+            "connections.link takes one account it lists: {}",
+            account.as_str()
+        ));
+    }
+    Ok(())
 }
 
 /// The calls of one answer, each with the model's id for it.
@@ -168,8 +167,9 @@ pub(crate) fn split_linked(
 /// An account being linked, from its card's « oui » until it is linked or
 /// cannot be.
 pub(crate) struct Started {
-    account: CatalogueId,
     linking: Linking,
+    /// What the model reads beyond « it is linked », from the service.
+    note: String,
     /// When the turn stops waiting ([`LINK_WAIT`]).
     until: Instant,
 }
@@ -189,6 +189,7 @@ pub(crate) async fn start(link: &ConnectionLink, call: &ToolCall) -> Result<Star
         return Err("an account is linked only once the user confirms it on its card".to_owned());
     }
     let control = link.control().ok_or("the connections cannot be reached")?;
+    let note = control.linked_note(&account);
     let until = Instant::now() + LINK_WAIT;
     let linking = tokio::spawn(control.link(account).in_current_span())
         .await
@@ -197,8 +198,8 @@ pub(crate) async fn start(link: &ConnectionLink, call: &ToolCall) -> Result<Star
             "the account could not be linked".to_owned()
         })??;
     Ok(Started {
-        account,
         linking,
+        note,
         until,
     })
 }
@@ -241,8 +242,8 @@ impl Started {
     /// that does not answer.
     pub(crate) async fn ended(self) -> Result<String, String> {
         let Self {
-            account,
             linking: Linking { name, mut state },
+            note,
             until,
         } = self;
         let Ok(ended) = tokio::time::timeout_at(until, state.wait_for(is_over)).await else {
@@ -250,7 +251,9 @@ impl Started {
             return Err(format!("{name} is not linked yet: its sign-in did not end"));
         };
         let failure = match ended.as_deref() {
-            Ok(ConnectionState::Connected { .. }) => return Ok(linked(account, name.as_str())),
+            Ok(ConnectionState::Connected { .. }) => {
+                return Ok(linked(name.as_str(), &note));
+            }
             Ok(ConnectionState::Failed { failure }) => Some(*failure),
             // Disconnected or removed by the user meanwhile.
             Ok(_) | Err(_) => None,
@@ -260,22 +263,30 @@ impl Started {
 }
 
 /// What the model reads once `account`, known as `name`, is linked.
-fn linked(account: CatalogueId, name: &str) -> String {
-    let drafts = match account {
-        CatalogueId::Gmail | CatalogueId::Outlook => {
-            " A mail you write as a draft is not sent: say it is in the user's drafts."
-        }
-        CatalogueId::GoogleCalendar
-        | CatalogueId::GoogleDrive
-        | CatalogueId::GoogleSheets
-        | CatalogueId::GoogleDocs
-        | CatalogueId::GoogleSlides
-        | CatalogueId::OutlookCalendar => "",
-    };
+fn linked(name: &str, note: &str) -> String {
     format!(
         "{name} is linked and its tools are available. Go on with the user's request now, with \
-         them; when they are not offered yet, load them first with tools.load.{drafts}"
+         them; when they are not offered yet, load them first with tools.load.{note}"
     )
+}
+
+/// The label of the card's account-link button when `plan` asks to link one
+/// account alone (ADR-0134), from its service's description.
+pub(crate) fn link_label(
+    plan: &jarvis_protocol::ToolPlan,
+    known: &KnownServices,
+) -> Option<Localized> {
+    let mut asked = plan.calls.iter().filter(|call| call.needs_validation);
+    let (Some(only), None) = (asked.next(), asked.next()) else {
+        return None;
+    };
+    if !is_link(&only.call) {
+        return None;
+    }
+    let account = account(&only.call).ok()?;
+    known
+        .service(&account)
+        .map(|server| server.entry.link.action.clone())
 }
 
 #[cfg(test)]

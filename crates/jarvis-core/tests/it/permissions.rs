@@ -403,6 +403,7 @@ async fn the_settings_name_the_data_folder_apart_canonical() {
             installation: &[],
         },
         settings(),
+        Arc::new(jarvis_protocol::mock::known_services()),
     )
     .unwrap();
     let CommandOutcome::PermissionSettings {
@@ -445,6 +446,7 @@ async fn a_not_saved_notice_follows_a_language_change_on_the_bus() {
             installation: &[],
         },
         settings(),
+        Arc::new(jarvis_protocol::mock::known_services()),
     )
     .unwrap();
     bus.publish(

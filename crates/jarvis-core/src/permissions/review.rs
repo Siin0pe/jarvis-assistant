@@ -20,6 +20,7 @@ use super::{
     PermissionGate, connections_card, named_card, plugins_card, sending_card, session_card,
     settings_card, untrusted,
 };
+use crate::account_tool;
 use crate::agent::{PlanFacts, PlanGate, Reviewed, TOOL_TIMEOUT, Verdict};
 use crate::messages;
 
@@ -149,7 +150,7 @@ impl PlanGate for PermissionGate {
         // A connection is added only on the user's click (ADR-0105).
         connections_card::ask_to_add(&mut planned, facts.found, facts.lang);
         // A known account is linked only on the user's « oui » (ADR-0134).
-        connections_card::ask_to_link(&mut planned, &mut said, facts.lang);
+        connections_card::ask_to_link(&mut planned, &mut said, facts.lang, &self.inner.known);
         settings_card::word(&mut planned, facts);
         // Each step's server refuses what a card could not show, names an
         // online object known only by an id, without which the step is
@@ -218,10 +219,11 @@ impl PlanGate for PermissionGate {
         let answer = if to_validate.is_empty() {
             None
         } else {
+            let links = account_tool::link_label(&plan, &self.inner.known);
             let Some(answer) = self
                 .inner
                 .open
-                .ask(bus, turn_id, &plan, to_validate, cancel)
+                .ask(bus, turn_id, &plan, to_validate, links, cancel)
                 .await
             else {
                 reviewed.extend(plan.calls.into_iter().map(|call| Reviewed {
@@ -328,7 +330,10 @@ impl PlanGate for PermissionGate {
         name: Option<&str>,
         lang: Lang,
     ) -> Option<String> {
-        self.inner.state.load().receipt(call, outcome, name, lang)
+        self.inner
+            .state
+            .load()
+            .receipt(call, outcome, name, lang, &self.inner.known)
     }
 
     fn never(&self, tool: &str) -> bool {

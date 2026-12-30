@@ -1,0 +1,417 @@
+//! The tools of the catalogue's services: their words for the user in each
+//! language, and the reason they ask when their name alone would not say
+//! (ADR-0132, ADR-0122). A lookup has no words; an unknown tool of a known
+//! service keeps the generic receipt.
+
+use jarvis_protocol::PermissionReason;
+use jarvis_protocol::connection::{agenda, docs, gmail, outlook, sheets, slides};
+
+/// One tool of a service, as the service declares it.
+pub(super) struct Tool {
+    pub(super) name: &'static str,
+    /// Its short name for the activity and the step before it ran.
+    pub(super) label: Option<(&'static str, &'static str)>,
+    /// What was done.
+    pub(super) receipt: Option<(&'static str, &'static str)>,
+    /// Why it asks when its name would say otherwise.
+    pub(super) confirm: Option<PermissionReason>,
+}
+
+const fn lookup(name: &'static str) -> Tool {
+    Tool {
+        name,
+        label: None,
+        receipt: None,
+        confirm: None,
+    }
+}
+
+const fn change(
+    name: &'static str,
+    label: (&'static str, &'static str),
+    receipt: (&'static str, &'static str),
+) -> Tool {
+    Tool {
+        name,
+        label: Some(label),
+        receipt: Some(receipt),
+        confirm: None,
+    }
+}
+
+const fn sent(
+    name: &'static str,
+    label: (&'static str, &'static str),
+    receipt: (&'static str, &'static str),
+) -> Tool {
+    Tool {
+        name,
+        label: Some(label),
+        receipt: Some(receipt),
+        confirm: Some(PermissionReason::SendMail),
+    }
+}
+
+const fn asked_each_time(
+    name: &'static str,
+    label: (&'static str, &'static str),
+    receipt: (&'static str, &'static str),
+) -> Tool {
+    Tool {
+        name,
+        label: Some(label),
+        receipt: Some(receipt),
+        confirm: Some(PermissionReason::OnlineIrreversible),
+    }
+}
+
+/// Google Agenda's tools.
+pub(super) const AGENDA: &[Tool] = &[
+    lookup(agenda::GET_EVENT),
+    lookup(agenda::LIST_CALENDARS),
+    lookup(agenda::LIST_EVENTS),
+    lookup(agenda::SEARCH_EVENTS),
+    lookup(agenda::SUGGEST_TIME),
+    change(
+        agenda::CREATE_EVENT,
+        ("Create an event", "Créer un événement"),
+        ("Event created", "Événement créé"),
+    ),
+    change(
+        agenda::UPDATE_EVENT,
+        ("Change an event", "Modifier un événement"),
+        ("Event changed", "Événement modifié"),
+    ),
+    change(
+        "delete_event",
+        ("Delete an event", "Supprimer un événement"),
+        ("Event deleted", "Événement supprimé"),
+    ),
+    change(
+        agenda::RESPOND_TO_EVENT,
+        ("Answer an invitation", "Répondre à une invitation"),
+        ("Invitation answered", "Réponse à l'invitation envoyée"),
+    ),
+];
+
+/// Gmail's tools.
+pub(super) const GMAIL: &[Tool] = &[
+    lookup(gmail::GET_DRAFT),
+    lookup(gmail::GET_MESSAGE),
+    lookup(gmail::GET_THREAD),
+    lookup(gmail::LIST_DRAFTS),
+    lookup(gmail::LIST_FILTERS),
+    lookup(gmail::LIST_LABELS),
+    lookup(gmail::SEARCH_THREADS),
+    change(
+        gmail::CREATE_DRAFT,
+        ("Create a draft", "Créer un brouillon"),
+        ("Draft created", "Brouillon créé"),
+    ),
+    change(
+        gmail::UPDATE_DRAFT,
+        ("Change a draft", "Modifier un brouillon"),
+        ("Draft changed", "Brouillon modifié"),
+    ),
+    sent(
+        gmail::SEND_MESSAGE,
+        ("Send an email", "Envoyer un mail"),
+        ("Email sent", "Mail envoyé"),
+    ),
+    change(
+        "reply",
+        ("Answer an email", "Répondre à un mail"),
+        ("Answer sent", "Réponse envoyée"),
+    ),
+    sent(
+        gmail::FORWARD,
+        ("Forward an email", "Transférer un mail"),
+        ("Email forwarded", "Mail transféré"),
+    ),
+    change(
+        gmail::CREATE_LABEL,
+        ("Create a label", "Créer un libellé"),
+        ("Label created", "Libellé créé"),
+    ),
+    change(
+        gmail::UPDATE_LABEL,
+        ("Change a label", "Modifier un libellé"),
+        ("Label changed", "Libellé modifié"),
+    ),
+    change(
+        gmail::CREATE_FILTER,
+        ("Create an email filter", "Créer un filtre de mails"),
+        ("Email filter created", "Filtre de mails créé"),
+    ),
+    change(
+        gmail::UPDATE_MESSAGE_LABELS,
+        ("Change an email's labels", "Changer les libellés d'un mail"),
+        ("Email labels changed", "Libellés du mail changés"),
+    ),
+    change(
+        gmail::LABEL_MESSAGE,
+        ("Label an email", "Ajouter un libellé à un mail"),
+        ("Email labelled", "Libellé ajouté au mail"),
+    ),
+    change(
+        gmail::LABEL_THREAD,
+        (
+            "Label a conversation",
+            "Ajouter un libellé à une conversation",
+        ),
+        ("Conversation labelled", "Libellé ajouté à la conversation"),
+    ),
+    change(
+        gmail::UNLABEL_MESSAGE,
+        (
+            "Remove a label from an email",
+            "Retirer un libellé d'un mail",
+        ),
+        ("Label removed from the email", "Libellé retiré du mail"),
+    ),
+    change(
+        gmail::UNLABEL_THREAD,
+        (
+            "Remove a label from a conversation",
+            "Retirer un libellé d'une conversation",
+        ),
+        (
+            "Label removed from the conversation",
+            "Libellé retiré de la conversation",
+        ),
+    ),
+    change(
+        gmail::MARK_MESSAGE_SPAM,
+        ("Mark an email as spam", "Signaler un mail comme spam"),
+        ("Email marked as spam", "Mail signalé comme spam"),
+    ),
+    change(
+        gmail::MARK_THREAD_SPAM,
+        (
+            "Mark a conversation as spam",
+            "Signaler une conversation comme spam",
+        ),
+        (
+            "Conversation marked as spam",
+            "Conversation signalée comme spam",
+        ),
+    ),
+    change(
+        gmail::UNMARK_MESSAGE_SPAM,
+        ("Take an email out of spam", "Sortir un mail des spams"),
+        ("Email taken out of spam", "Mail sorti des spams"),
+    ),
+    change(
+        gmail::UNMARK_THREAD_SPAM,
+        (
+            "Take a conversation out of spam",
+            "Sortir une conversation des spams",
+        ),
+        (
+            "Conversation taken out of spam",
+            "Conversation sortie des spams",
+        ),
+    ),
+    change(
+        gmail::TRASH_MESSAGE,
+        (
+            "Move an email to the trash",
+            "Mettre un mail à la corbeille",
+        ),
+        ("Email moved to the trash", "Mail mis à la corbeille"),
+    ),
+    change(
+        gmail::TRASH_THREAD,
+        (
+            "Move a conversation to the trash",
+            "Mettre une conversation à la corbeille",
+        ),
+        (
+            "Conversation moved to the trash",
+            "Conversation mise à la corbeille",
+        ),
+    ),
+    change(
+        gmail::UNTRASH_MESSAGE,
+        (
+            "Take an email out of the trash",
+            "Sortir un mail de la corbeille",
+        ),
+        ("Email taken out of the trash", "Mail sorti de la corbeille"),
+    ),
+    change(
+        gmail::UNTRASH_THREAD,
+        (
+            "Take a conversation out of the trash",
+            "Sortir une conversation de la corbeille",
+        ),
+        (
+            "Conversation taken out of the trash",
+            "Conversation sortie de la corbeille",
+        ),
+    ),
+];
+
+/// Google Drive's tools.
+pub(super) const DRIVE: &[Tool] = &[
+    lookup("get_file_metadata"),
+    lookup("list_recent_files"),
+    lookup("read_file_content"),
+    lookup("search_files"),
+    change(
+        "create_file",
+        ("Create a file", "Créer un fichier"),
+        ("File created", "Fichier créé"),
+    ),
+    change(
+        "copy_file",
+        ("Copy a file", "Copier un fichier"),
+        ("File copied", "Fichier copié"),
+    ),
+    change(
+        "update_file",
+        ("Change a file", "Modifier un fichier"),
+        ("File changed", "Fichier modifié"),
+    ),
+    change(
+        "share_file",
+        ("Share a file", "Partager un fichier"),
+        ("File shared", "Fichier partagé"),
+    ),
+    change(
+        "trash_file",
+        (
+            "Move a file to the trash",
+            "Mettre un fichier à la corbeille",
+        ),
+        ("File moved to the trash", "Fichier mis à la corbeille"),
+    ),
+];
+
+/// Google Sheets' tools.
+pub(super) const SHEETS: &[Tool] = &[
+    lookup(sheets::GET_SPREADSHEET),
+    lookup("get_values"),
+    change(
+        sheets::APPEND_VALUES,
+        (
+            "Add rows to a spreadsheet",
+            "Ajouter des lignes à un tableau",
+        ),
+        (
+            "Rows added to the spreadsheet",
+            "Lignes ajoutées au tableau",
+        ),
+    ),
+    change(
+        sheets::UPDATE_VALUES,
+        ("Write in a spreadsheet", "Écrire dans un tableau"),
+        (
+            "Cells written in the spreadsheet",
+            "Cases écrites dans le tableau",
+        ),
+    ),
+    change(
+        sheets::UPDATE_FORMULAS,
+        (
+            "Write formulas in a spreadsheet",
+            "Écrire des formules dans un tableau",
+        ),
+        (
+            "Formulas written in the spreadsheet",
+            "Formules écrites dans le tableau",
+        ),
+    ),
+    change(
+        sheets::BATCH_CLEAR_VALUES,
+        (
+            "Empty cells of a spreadsheet",
+            "Vider des cases d'un tableau",
+        ),
+        (
+            "Cells of the spreadsheet emptied",
+            "Cases du tableau vidées",
+        ),
+    ),
+];
+
+/// Google Docs' tools.
+pub(super) const DOCS: &[Tool] = &[
+    lookup(docs::READ_DOC),
+    change(
+        docs::APPEND_TO_DOC,
+        ("Add text to a document", "Ajouter du texte à un document"),
+        ("Text added to the document", "Texte ajouté au document"),
+    ),
+    change(
+        docs::REPLACE_IN_DOC,
+        (
+            "Replace text in a document",
+            "Remplacer du texte dans un document",
+        ),
+        (
+            "Replacement run in the document",
+            "Remplacement effectué dans le document",
+        ),
+    ),
+];
+
+/// Google Slides' tools.
+pub(super) const SLIDES: &[Tool] = &[
+    lookup(slides::READ_PRESENTATION),
+    lookup(slides::READ_SLIDE_PAGE),
+    change(
+        slides::ADD_SLIDE,
+        (
+            "Add a slide to a presentation",
+            "Ajouter une diapo à une présentation",
+        ),
+        (
+            "Slide added to the presentation",
+            "Diapo ajoutée à la présentation",
+        ),
+    ),
+    change(
+        slides::REPLACE_IN_SLIDES,
+        (
+            "Replace text in a presentation",
+            "Remplacer du texte dans une présentation",
+        ),
+        (
+            "Replacement run in the presentation",
+            "Remplacement effectué dans la présentation",
+        ),
+    ),
+];
+
+/// Outlook's tools.
+pub(super) const OUTLOOK: &[Tool] = &[
+    lookup(outlook::SEARCH_MESSAGES),
+    lookup(outlook::GET_MESSAGE),
+    change(
+        outlook::CREATE_DRAFT,
+        ("Create a draft", "Créer un brouillon"),
+        ("Draft created", "Brouillon créé"),
+    ),
+    sent(
+        outlook::SEND_MESSAGE,
+        ("Send an e-mail", "Envoyer un mail"),
+        ("E-mail sent", "Mail envoyé"),
+    ),
+];
+
+/// Outlook Calendar's tools.
+pub(super) const OUTLOOK_CALENDAR: &[Tool] = &[
+    lookup(outlook::LIST_EVENTS),
+    lookup(outlook::GET_EVENT),
+    asked_each_time(
+        outlook::CREATE_EVENT,
+        ("Create an event", "Créer un événement"),
+        ("Event created", "Événement créé"),
+    ),
+    asked_each_time(
+        outlook::UPDATE_EVENT,
+        ("Change an event", "Modifier un événement"),
+        ("Event changed", "Événement modifié"),
+    ),
+];

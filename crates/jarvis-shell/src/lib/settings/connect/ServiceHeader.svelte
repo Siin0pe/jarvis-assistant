@@ -1,17 +1,16 @@
 <script lang="ts">
   // A service's icon and name, and how far to trust its server.
-  import type { CatalogueId } from "../../protocol/CatalogueId";
   import ServiceIcon from "./ServiceIcon.svelte";
 
   let {
-    service,
+    icon,
     name,
     tag = null,
     trusted = false,
     warned = false,
     letter,
   }: {
-    service: CatalogueId | null;
+    icon: string | null;
     name: string;
     tag?: string | null;
     trusted?: boolean;
@@ -21,7 +20,7 @@
 </script>
 
 <div class="who">
-  <ServiceIcon {service} {letter} />
+  <ServiceIcon {icon} {letter} />
   <div class="about">
     <p class="name">{name}</p>
     {#if tag !== null}

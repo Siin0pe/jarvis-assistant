@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use anyhow::Context as _;
 use jarvis_core::{Delivery, EventBus, ObjectReader, OwnFolders, PermissionGate, ToolRegistry};
-use jarvis_protocol::{Catalogues, Lang, NoticeLevel, PermissionSettings};
+use jarvis_protocol::{Catalogues, KnownServices, Lang, NoticeLevel, PermissionSettings};
 use jarvis_storage::{ConfigPermissions, DataDir, ValueRules, load_permissions};
 
 use crate::builtin_plugins::PluginSources;
@@ -27,6 +27,7 @@ pub(super) fn permission_gate(
     registry: &Arc<ToolRegistry>,
     catalogues: &Catalogues,
     language: Lang,
+    known: Arc<KnownServices>,
 ) -> anyhow::Result<PermissionGate> {
     let file = data.permissions_file();
     let (settings, value_rules) = load_permissions(&file)
@@ -62,6 +63,7 @@ pub(super) fn permission_gate(
             installation: &installation,
         },
         settings,
+        known,
     )
     .map(|gate| gate.with_objects(Arc::clone(registry) as Arc<dyn ObjectReader>))
     .with_context(|| {

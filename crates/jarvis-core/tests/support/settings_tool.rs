@@ -74,6 +74,7 @@ pub(crate) async fn setup_with_engine<P: Profiles + 'static>(
             installation: &[],
         },
         permissions,
+        Arc::new(jarvis_protocol::mock::known_services()),
     )
     .unwrap();
     let model = fakes::model(answers);

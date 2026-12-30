@@ -731,6 +731,7 @@ async fn manifest_access_decides_parallelism_not_tool_name_and_core_tools_stay_a
             installation: &[perm::INSTALLATION],
         },
         perm::settings(),
+        Arc::new(jarvis_protocol::mock::known_services()),
     )
     .unwrap();
     let engine = AgentLoop::new(model, tools.clone(), Arc::new(gate));

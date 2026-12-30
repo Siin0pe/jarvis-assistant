@@ -66,7 +66,7 @@
   {#if service.kind === "found"}
     <ServiceHeader {...foundHeader(service.server, name)} />
   {:else}
-    <ServiceHeader service={null} name={name.trim() || service.url} tag={dialog.typed} />
+    <ServiceHeader icon={null} name={name.trim() || service.url} tag={dialog.typed} />
   {/if}
   <div class="can">
     <div>

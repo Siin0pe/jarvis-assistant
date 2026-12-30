@@ -1,19 +1,18 @@
 <script lang="ts">
   // A service already among the connections: the way to its page.
-  import type { CatalogueId } from "../../protocol/CatalogueId";
   import { texts } from "../../texts";
   import Button from "../../ui/Button.svelte";
   import Actions from "./Actions.svelte";
   import ServiceHeader from "./ServiceHeader.svelte";
 
   let {
-    service,
+    icon,
     name,
     connected,
     onshow,
     onanother,
   }: {
-    service: CatalogueId | null;
+    icon: string | null;
     name: string;
     connected: boolean;
     onshow: () => void;
@@ -22,7 +21,7 @@
 </script>
 
 <ServiceHeader
-  {service}
+  {icon}
   {name}
   tag={connected ? texts.connections.dialog.addedConnected : texts.connections.dialog.added}
   trusted

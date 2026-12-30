@@ -372,6 +372,7 @@ mod tests {
                 forbidden_folders: Vec::new(),
                 folder_deletion: false,
             },
+            Arc::new(jarvis_plugins::known_services()),
         )
         .unwrap();
         let plugin = PluginId::new("jarvis.files");

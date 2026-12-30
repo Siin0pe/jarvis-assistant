@@ -213,6 +213,7 @@ async fn the_real_gate_grants_words_and_done_from_the_manifest_alone() {
             installation: &[INSTALLATION],
         },
         settings(),
+        Arc::new(jarvis_protocol::mock::known_services()),
     )
     .unwrap();
     let model = fakes::model(vec![

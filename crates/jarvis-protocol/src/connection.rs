@@ -28,6 +28,7 @@ mod search;
 pub mod sheets;
 pub mod slides;
 
+pub use crate::ids::CatalogueId;
 pub use account::{ACCOUNT_ADDRESS_MAX_CHARS, AccountAddress};
 pub use address::{
     CONNECTION_ENV_MAX, CONNECTION_ENV_VALUE_MAX_CHARS, CONNECTION_PROGRAM_MAX_BYTES,
@@ -36,9 +37,11 @@ pub use address::{
     ConnectionText, ConnectionUrl, validate_local,
 };
 pub use catalogue::{
-    CatalogueEntry, CatalogueId, CatalogueSignIn, ConnectionChange, ConnectionReading,
+    CatalogueEntry, CatalogueSignIn, ConnectionChange, ConnectionReading, ServiceIcon, ServiceLink,
 };
-pub use known::{KnownServer, KnownServices, KnownSuggestion, OfficialService};
+pub use known::{
+    KnownIds, KnownServer, KnownServices, KnownSuggestion, KnownTool, OfficialService,
+};
 pub use ports::{
     ConnectError, ConnectionConsent, ConnectionSecret, ConnectionStore, ConnectionVault,
     McpConnector,

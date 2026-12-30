@@ -25,7 +25,15 @@ fn deletion(path: &str, on: bool, rules: &Rules) -> Assessed {
     // The model says the content goes too: the gate alone decides it.
     let mut call = delete(path);
     call.arguments["withContent"] = json!(true);
-    assess(call, &policy, Lang::Fr, rules, &folders, &Paths)
+    assess(
+        call,
+        &policy,
+        Lang::Fr,
+        rules,
+        &folders,
+        &Paths,
+        &jarvis_protocol::mock::known_services(),
+    )
 }
 
 #[test]
@@ -125,6 +133,7 @@ fn a_tool_that_does_not_delete_is_not_held_back_by_a_filled_folder() {
         &rules,
         &folders,
         &Paths,
+        &jarvis_protocol::mock::known_services(),
     );
     assert!(!planned(moved).needs_validation);
 }
@@ -147,7 +156,15 @@ fn a_tool_cannot_pass_the_switch_by_naming_its_deletion_otherwise() {
         })
         .expect("a valid policy");
         let rules = settings(&[]);
-        let off = assess(call.clone(), &policy, Lang::Fr, &rules, &folders, &Paths);
+        let off = assess(
+            call.clone(),
+            &policy,
+            Lang::Fr,
+            &rules,
+            &folders,
+            &Paths,
+            &jarvis_protocol::mock::known_services(),
+        );
         assert!(matches!(off, Assessed::FolderDeletionOff(_)), "{off:?}");
     }
 }

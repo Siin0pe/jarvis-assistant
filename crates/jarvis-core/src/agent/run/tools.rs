@@ -4,8 +4,8 @@
 use std::collections::HashMap;
 
 use jarvis_protocol::{
-    CORE_PLUGIN, CORE_TOOLS, ChatMessage, ChatRequest, MemoryItem, PluginId, Thinking, ToolSpec,
-    TurnContext,
+    CORE_PLUGIN, CORE_TOOLS, CatalogueId, ChatMessage, ChatRequest, MemoryItem, PluginId, Thinking,
+    ToolSpec, TurnContext,
 };
 use tokio_util::sync::CancellationToken;
 
@@ -51,6 +51,15 @@ pub(super) fn offered_tools(
     with_skills: bool,
 ) -> (HashMap<String, PluginId>, Vec<ToolSpec>) {
     registered.retain(|tool| !parts.gate.never(&tool.spec.name));
+    let linkable = mail_plugin::proposable(
+        parts.connections_tool.linkable(),
+        mail_plugin::serves(
+            registered
+                .iter()
+                .map(|tool| (&tool.plugin_id, tool.spec.name.as_str())),
+            |owner, tool| parts.gate.mail(owner, tool),
+        ),
+    );
     let offered: Vec<CoreTool> = [
         (CoreTool::Settings, parts.settings.is_bound()),
         (CoreTool::Memory, parts.memory_tool.is_bound()),
@@ -60,25 +69,14 @@ pub(super) fn offered_tools(
             parts.connections_tool.offers_find(),
         ),
         (CoreTool::Connections, parts.connections_tool.offers_tool()),
-        (
-            CoreTool::Accounts,
-            !mail_plugin::proposable(
-                parts.connections_tool.linkable(),
-                mail_plugin::serves(
-                    registered
-                        .iter()
-                        .map(|tool| (&tool.plugin_id, tool.spec.name.as_str())),
-                    |owner, tool| parts.gate.mail(owner, tool),
-                ),
-            )
-            .is_empty(),
-        ),
+        (CoreTool::Accounts, !linkable.is_empty()),
         (CoreTool::Skills, with_skills),
     ]
     .into_iter()
     .filter_map(|(tool, on)| on.then_some(tool))
     .collect();
-    tool_specs(registered, &offered)
+    let accounts: Vec<CatalogueId> = linkable.into_iter().map(|account| account.id).collect();
+    tool_specs_for(registered, &offered, &accounts)
 }
 
 /// The tools the model is offered for a turn, and the owner of each name:
@@ -90,6 +88,15 @@ pub(super) fn offered_tools(
 pub(super) fn tool_specs(
     registered: Vec<RegisteredTool>,
     offered: &[CoreTool],
+) -> (HashMap<String, PluginId>, Vec<ToolSpec>) {
+    tool_specs_for(registered, offered, &[])
+}
+
+/// As [`tool_specs`], offering `accounts` for `connections.link`.
+pub(super) fn tool_specs_for(
+    registered: Vec<RegisteredTool>,
+    offered: &[CoreTool],
+    accounts: &[CatalogueId],
 ) -> (HashMap<String, PluginId>, Vec<ToolSpec>) {
     let mut owners: HashMap<String, PluginId> = HashMap::new();
     let mut specs: Vec<ToolSpec> = Vec::new();
@@ -111,7 +118,7 @@ pub(super) fn tool_specs(
             CoreTool::Plugins => core.extend([plugins_tool::list_spec(), plugins_tool::spec()]),
             CoreTool::ConnectionsFind => core.push(connections_tool::find_spec()),
             CoreTool::Connections => core.push(connections_tool::spec()),
-            CoreTool::Accounts => core.push(account_tool::spec()),
+            CoreTool::Accounts => core.push(account_tool::spec(accounts)),
             CoreTool::Skills => core.push(ToolSpec {
                 name: LOAD_SKILL.to_owned(),
                 description: "Read a skill: instructions for a kind of task.".to_owned(),

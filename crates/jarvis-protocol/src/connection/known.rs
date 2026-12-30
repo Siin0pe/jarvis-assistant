@@ -7,9 +7,11 @@
 //! reads them without holding provider data itself (ADR-0023).
 
 use super::address::ConnectionUrl;
-use super::catalogue::{CatalogueEntry, CatalogueId};
+use super::catalogue::CatalogueEntry;
 use super::record::Connection;
-use crate::tool::Localized;
+use crate::ids::CatalogueId;
+use crate::tool::{Localized, ToolLabel};
+use crate::verdict::PermissionReason;
 
 /// One MCP server of the catalogue, with its previous address and the other
 /// names a search matches for it.
@@ -25,6 +27,40 @@ pub struct KnownServer {
     pub also: &'static [&'static str],
     /// The request the full screen offers at rest for this server (ADR-0167).
     pub suggestion: Option<KnownSuggestion>,
+    /// The tools of the service whose words and reasons Jarvis knows.
+    pub tools: Vec<KnownTool>,
+    /// Which arguments name an object by an id only the server gives.
+    pub ids: KnownIds,
+    /// Whether the service is a mailbox a mail plugin stands in for.
+    pub mailbox: bool,
+    /// What the model reads once one of its accounts is linked.
+    pub linked_note: Option<Localized>,
+}
+
+/// What Jarvis knows of one tool of a catalogue service: its words for the
+/// user and, where the tool needs another reason than its name gives, why it
+/// asks.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct KnownTool {
+    /// The tool's name, as the server lists it.
+    pub name: String,
+    /// Its short name for the activity, for a change.
+    pub label: Option<ToolLabel>,
+    /// What was done, for a change; `None` for a lookup.
+    pub receipt: Option<Localized>,
+    /// Why it asks, when its name alone would not say.
+    pub confirm: Option<PermissionReason>,
+}
+
+/// The rule of a catalogue service's id arguments: those ending in `Id`,
+/// except the fixed ones its declaration names, must come from a tool result
+/// (ADR-0112).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct KnownIds {
+    /// Whether the rule applies to this service.
+    pub required: bool,
+    /// The argument names whose value the user may choose freely.
+    pub except: Vec<String>,
 }
 
 /// The request offered at rest for one tool of a catalogue server.
@@ -49,6 +85,14 @@ pub struct OfficialService {
     pub entry: &'static str,
     /// The domain its server is on, or a subdomain of it.
     pub domain: &'static str,
+}
+
+impl KnownServer {
+    /// The tool `name`, when the service declares its words.
+    #[must_use]
+    pub fn tool(&self, name: &str) -> Option<&KnownTool> {
+        self.tools.iter().find(|tool| tool.name == name)
+    }
 }
 
 impl OfficialService {
@@ -79,11 +123,14 @@ impl KnownServices {
     /// The catalogue's server at `url`, if it is one. Compares the whole
     /// address, since a server of the catalogue has a lighter permission gate.
     #[must_use]
-    pub fn server(&self, url: &ConnectionUrl) -> Option<CatalogueId> {
-        self.servers
-            .iter()
-            .find(|known| known.entry.url == *url)
-            .map(|known| known.entry.id)
+    pub fn server(&self, url: &ConnectionUrl) -> Option<&KnownServer> {
+        self.servers.iter().find(|known| known.entry.url == *url)
+    }
+
+    /// The catalogue's server with `id`, if it is one.
+    #[must_use]
+    pub fn service(&self, id: &CatalogueId) -> Option<&KnownServer> {
+        self.servers.iter().find(|known| &known.entry.id == id)
     }
 
     /// The request offered at rest for `tool` of the server at `url`.
@@ -137,8 +184,8 @@ impl KnownServices {
 #[cfg(test)]
 mod tests {
     use super::{
-        CatalogueEntry, CatalogueId, Connection, ConnectionUrl, KnownServer, KnownServices,
-        KnownSuggestion, Localized, OfficialService,
+        CatalogueEntry, CatalogueId, Connection, ConnectionUrl, KnownIds, KnownServer,
+        KnownServices, KnownSuggestion, Localized, OfficialService,
     };
     use crate::connection::{
         CatalogueSignIn, ConnectionChange, ConnectionCommand, ConnectionReading, ConnectionText,
@@ -149,14 +196,23 @@ mod tests {
         KnownServices {
             servers: vec![KnownServer {
                 entry: CatalogueEntry {
-                    id: CatalogueId::Gmail,
-                    name: ConnectionText::new("Gmail").expect("a name"),
+                    id: CatalogueId::new("gmail"),
+                    name: Localized::en_fr("Gmail", "Gmail"),
+                    connection_name: ConnectionText::new("Gmail").expect("a name"),
                     publisher: ConnectionText::new("Google").expect("a publisher"),
                     url: ConnectionUrl::parse("https://gmailmcp.googleapis.com/mcp/v1")
                         .expect("an address"),
                     reads: vec![ConnectionReading::Mail],
                     changes: vec![ConnectionChange::SendMail],
                     sign_in: CatalogueSignIn::ClientOfJarvis,
+                    summary: Localized::en_fr("Your e-mails", "Tes mails"),
+                    example: None,
+                    icon: crate::connection::ServiceIcon::new("M3 6h18v13H3z").expect("an icon"),
+                    link: crate::connection::ServiceLink {
+                        title: Localized::en_fr("Link your Gmail mailbox", "Lier ta boîte Gmail"),
+                        gives: Localized::en_fr("Read your e-mails", "Lire tes mails"),
+                        action: Localized::en_fr("Link my mailbox", "Lier ma boîte"),
+                    },
                 },
                 before: Some(
                     ConnectionUrl::parse("https://gmailmcp.googleapis.com/mcp/v1self")
@@ -168,6 +224,13 @@ mod tests {
                     en: "Search my e-mails",
                     fr: "Cherche dans mes e-mails",
                 }),
+                tools: Vec::new(),
+                ids: KnownIds {
+                    required: true,
+                    except: vec!["calendarId".to_owned(), "colorId".to_owned()],
+                },
+                mailbox: true,
+                linked_note: None,
             }],
             official: vec![OfficialService {
                 names: &["notion"],
@@ -209,7 +272,12 @@ mod tests {
         let known = sample();
         let at = |url: &str| known.server(&ConnectionUrl::parse(url).expect("an address"));
         for entry in known.entries() {
-            assert_eq!(known.server(&entry.url), Some(entry.id));
+            assert_eq!(
+                known
+                    .server(&entry.url)
+                    .map(|server| server.entry.id.clone()),
+                Some(entry.id.clone())
+            );
         }
         assert_eq!(at("https://gmailmcp.googleapis.com/mcp/v2"), None);
         assert_eq!(at("https://gmailmcp.googleapis.com/mcp/v1self"), None);

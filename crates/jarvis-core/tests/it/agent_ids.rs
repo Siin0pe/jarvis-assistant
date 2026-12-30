@@ -253,6 +253,7 @@ fn reminders_gate(
             installation: &[permissions::INSTALLATION],
         },
         settings,
+        Arc::new(jarvis_protocol::mock::known_services()),
     )?;
     Ok((gate, events))
 }

@@ -228,6 +228,7 @@ impl Jarvis {
         let mut forbidden = vec![data.root().to_path_buf()];
         forbidden.extend(installation);
         let registry = Arc::new(ToolRegistry::new(Arc::clone(&plugins.launcher)));
+        let known = Arc::new(jarvis_plugins::known_services());
         let permissions = permission_gate(
             data,
             &exe_dir,
@@ -236,6 +237,7 @@ impl Jarvis {
             &registry,
             catalogues.as_ref(),
             settings.language,
+            Arc::clone(&known),
         )?;
         let profiles = ProfileManager::new(
             Arc::clone(&server) as Arc<dyn ModelServer>,
@@ -329,6 +331,7 @@ impl Jarvis {
             permissions.clone(),
             recorded,
             Arc::clone(&local_consent) as Arc<dyn jarvis_protocol::ConnectionConsent>,
+            known,
         );
         connections.answer_tool(&links.connections);
         ServerSearch::answer_tool(&search, &links.connections);

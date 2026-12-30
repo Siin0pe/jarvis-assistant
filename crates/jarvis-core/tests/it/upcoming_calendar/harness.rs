@@ -485,6 +485,7 @@ impl Setup {
                 forbidden_folders: Vec::new(),
                 folder_deletion: false,
             },
+            Arc::new(jarvis_protocol::mock::known_services()),
         )
         .expect("valid permission gate");
         let launcher = Arc::new(RemindersLauncher::default());

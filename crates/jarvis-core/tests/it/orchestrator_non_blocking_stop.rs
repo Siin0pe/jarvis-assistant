@@ -506,6 +506,7 @@ async fn a_spoken_yes_after_interruption_never_accepts_the_old_turns_card() {
                 installation: &[gates::INSTALLATION],
             },
             gates::settings(),
+            Arc::new(jarvis_protocol::mock::known_services()),
         )
         .unwrap(),
     );

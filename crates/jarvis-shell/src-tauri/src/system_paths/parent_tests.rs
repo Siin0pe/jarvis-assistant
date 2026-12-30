@@ -84,6 +84,7 @@ fn machine() -> Machine {
             forbidden_folders: vec![text(&dir.join("work").join("vault"))],
             folder_deletion: false,
         },
+        Arc::new(jarvis_plugins::known_services()),
     )
     .unwrap();
     gate.register(

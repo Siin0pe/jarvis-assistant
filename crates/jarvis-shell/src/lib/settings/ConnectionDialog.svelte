@@ -238,7 +238,7 @@
       service.kind === "known"
         ? {
             type: "connection.add",
-            name: service.entry.name,
+            name: service.entry.connection_name,
             url: service.entry.url,
             publisher: service.entry.publisher,
           }
@@ -267,7 +267,7 @@
         listed?.status === "connections"
           ? listed.connections.find((info) => info.connection.id === twin.connectionId)
           : undefined;
-      added(entry?.id ?? null, found?.connection.name ?? entry?.name ?? name.trim(), twin.connectionId);
+      added(entry?.id ?? null, found?.connection.name ?? entry?.connection_name ?? name.trim(), twin.connectionId);
     } else problem = () => refusalOf(outcome);
   }
 
@@ -410,7 +410,7 @@
       {@const service = view.service}
       <RightsStep {service} bind:name {working} problem={problem?.() ?? null} onconnect={() => void add(service)} onback={home} />
     {:else if view.kind === "unsupported"}
-      <ServiceHeader service={null} name={view.name} />
+      <ServiceHeader icon={null} name={view.name} />
       <FailureStep
         title={heading(texts.connections.failures.authorization_unsupported)}
         advice={texts.connections.adviceBeforeAdding.authorization_unsupported}
@@ -420,9 +420,9 @@
     {:else if view.kind === "follow" && shown !== null}
       {@const service = view.service}
       {@const connection = view.info.connection}
-      {@const catalogued = connection.kind === "online" ? (entryAt(known, connection.url)?.id ?? null) : null}
+      {@const catalogued = connection.kind === "online" ? (entryAt(known, connection.url) ?? null) : null}
       <ServiceHeader
-        service={catalogued}
+        icon={catalogued?.icon ?? null}
         name={connection.name}
         letter={service === null || service.kind === "found" ? letterOf(connection.name) : undefined}
       />
@@ -434,7 +434,7 @@
           {onclose}
         />
       {:else if shown.kind === "connected"}
-        <ReadyStep service={catalogued} name={connection.name} ontry={tryIt} onfinish={onclose} />
+        <ReadyStep example={catalogued?.example ?? null} name={connection.name} ontry={tryIt} onfinish={onclose} />
       {:else if shown.kind === "failed"}
         {@const unsupported = shown.failure === "authorization_unsupported"}
         {@const program = connection.kind === "local"}
@@ -516,8 +516,10 @@
     </Actions>
   {:else if view.kind === "added"}
     {@const connectionId = view.connectionId}
+    {@const addedIcon =
+      view.service === null ? null : (known.find((entry) => entry.id === view.service)?.icon ?? null)}
     <AddedStep
-      service={view.service}
+      icon={addedIcon}
       name={view.name}
       connected={isOn(connectionId)}
       onshow={() => show(connectionId)}

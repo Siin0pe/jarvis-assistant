@@ -57,21 +57,54 @@
       entries: [
         {
           id: "google_calendar",
-          name: "Google Agenda",
+          name: { en: "Google Calendar", fr: "Google Agenda" },
+          connectionName: "Google Agenda",
           publisher: "Google",
           url: "https://calendarmcp.googleapis.com/mcp/v1",
           reads: ["events", "calendars", "free_time"],
           changes: ["create_events", "update_events", "answer_invitations"],
           signIn: "client_of_jarvis",
+          summary: {
+            en: "Your events and availability",
+            fr: "Tes événements et tes disponibilités",
+          },
+          example: { en: "What do I have tomorrow?", fr: "Qu'est-ce que j'ai demain ?" },
+          icon: "M4 6h16v14H4zM4 10h16M8 3v5M16 3v5M8 14h3M13 14h3M8 17h3",
+          link: {
+            title: { en: "Link your Google Calendar", fr: "Lier ton agenda Google" },
+            gives: {
+              en: "I will be able to read your events.",
+              fr: "Je pourrai lire tes événements.",
+            },
+            action: { en: "Link my calendar", fr: "Lier mon agenda" },
+          },
         },
         {
           id: "gmail",
-          name: "Gmail",
+          name: { en: "Gmail", fr: "Gmail" },
+          connectionName: "Gmail",
           publisher: "Google",
           url: GMAIL,
           reads: ["mail", "drafts", "labels", "filters"],
           changes: ["write_drafts", "send_mail", "label_mail", "create_filters", "mark_spam", "trash_mail"],
           signIn: "client_of_jarvis",
+          summary: {
+            en: "Your e-mails and drafts. Requires a Gmail mailbox.",
+            fr: "Tes mails et tes brouillons. Il faut une boîte Gmail.",
+          },
+          example: {
+            en: "Did I get any important e-mails today?",
+            fr: "J'ai reçu des e-mails importants aujourd'hui ?",
+          },
+          icon: "M3 6h18v13H3zM3 7l9 7 9-7",
+          link: {
+            title: { en: "Link your Gmail mailbox", fr: "Lier ta boîte Gmail" },
+            gives: {
+              en: "I will be able to read your e-mails.",
+              fr: "Je pourrai lire tes mails.",
+            },
+            action: { en: "Link my mailbox", fr: "Lier ma boîte" },
+          },
         },
       ],
     },

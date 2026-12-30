@@ -2,7 +2,6 @@
 // entry, and the popups a plugin shows. Part of `texts`.
 
 import { msg } from "../language.svelte";
-import type { CatalogueId } from "../protocol/CatalogueId";
 import type { DiffLine } from "../protocol/DiffLine";
 import type { LookMode } from "../protocol/LookMode";
 import { PRIVACY } from "./privacy";
@@ -17,17 +16,6 @@ export const conversation = {
     get addConnection() { return msg("conversation-approval-addConnection"); },
     /** On a card that adds another server than the service's (ADR-0178). */
     get addConnectionAnyway() { return msg("conversation-approval-addConnectionAnyway"); },
-    /** On a card that links an account (ADR-0134), in place of « Lancer » and « Non ». */
-    link: {
-      get gmail() { return msg("conversation-approval-link-gmail"); },
-      get google_calendar() { return msg("conversation-approval-link-google_calendar"); },
-      get google_drive() { return msg("conversation-approval-link-google_drive"); },
-      get google_sheets() { return msg("conversation-approval-link-google_sheets"); },
-      get google_docs() { return msg("conversation-approval-link-google_docs"); },
-      get google_slides() { return msg("conversation-approval-link-google_slides"); },
-      get outlook() { return msg("conversation-approval-link-outlook"); },
-      get outlook_calendar() { return msg("conversation-approval-link-outlook_calendar"); },
-    } satisfies Record<CatalogueId, string>,
     get notNow() { return msg("conversation-approval-notNow"); },
     /** « Toujours », for the whole tool, as in « Fonctions » (ADR-0084). */
     get alwaysTool() { return msg("conversation-approval-alwaysTool"); },

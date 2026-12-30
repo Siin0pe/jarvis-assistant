@@ -160,6 +160,7 @@ fn machine(rules: Vec<PermissionRule>) -> Machine {
             forbidden_folders: Vec::new(),
             folder_deletion: false,
         },
+        Arc::new(jarvis_plugins::known_services()),
     )
     .unwrap();
     register_tools(&gate);

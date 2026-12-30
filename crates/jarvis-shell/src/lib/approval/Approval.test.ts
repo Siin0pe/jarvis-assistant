@@ -118,7 +118,12 @@ describe("the approval card", () => {
     const call = { ...planned.call, pluginId: "jarvis.core", tool: "connections.link", arguments: { account: "gmail" } };
     call.summary = "Lier ta boîte Gmail";
     const plan = { ...request.plan, id: "plan-link", calls: [{ ...planned, call, value: gives, folder: null }] };
-    const card = { plan, always: "never" as const, spokenYes: true, links: "gmail" as const };
+    const card = {
+      plan,
+      always: "never" as const,
+      spokenYes: true,
+      links: { en: "Link my mailbox", fr: "Lier ma boîte" },
+    };
     store.receive({ seq: 9_000, tsMs: 9_000, turnId: "turn-link", event: { type: "turn.started", lang: "fr", input: { source: "text", text: "Lis mes mails" } } });
     store.receive({ seq: 9_001, tsMs: 9_001, turnId: "turn-link", event: { type: "permission.request", request: card } });
     const { send, sent } = sender();

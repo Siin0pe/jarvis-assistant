@@ -230,22 +230,39 @@ fn a_state_is_tagged_by_its_status() {
 #[test]
 fn a_catalogue_entry_names_what_it_reads_changes_and_how_it_signs_in() {
     let entry = CatalogueEntry {
-        id: CatalogueId::GoogleCalendar,
-        name: ConnectionText::new("Google Agenda").unwrap(),
+        id: CatalogueId::new("google_calendar"),
+        name: crate::tool::Localized::en_fr("Google Calendar", "Google Agenda"),
+        connection_name: ConnectionText::new("Google Agenda").unwrap(),
         publisher: ConnectionText::new("Google").unwrap(),
         url: ConnectionUrl::parse("https://calendarmcp.googleapis.com/mcp/v1self").unwrap(),
         reads: vec![ConnectionReading::Events, ConnectionReading::FreeTime],
         changes: vec![ConnectionChange::AnswerInvitations],
         sign_in: CatalogueSignIn::ClientOfJarvis,
+        summary: crate::tool::Localized::en_fr("Your events", "Tes événements"),
+        example: None,
+        icon: crate::connection::ServiceIcon::new("M4 6h16v14H4z").unwrap(),
+        link: crate::connection::ServiceLink {
+            title: crate::tool::Localized::en_fr("Link your calendar", "Lier ton agenda"),
+            gives: crate::tool::Localized::en_fr("Read your events", "Lire tes événements"),
+            action: crate::tool::Localized::en_fr("Link my calendar", "Lier mon agenda"),
+        },
     };
     let wire = json!({
         "id": "google_calendar",
-        "name": "Google Agenda",
+        "name": { "en": "Google Calendar", "fr": "Google Agenda" },
+        "connectionName": "Google Agenda",
         "publisher": "Google",
         "url": "https://calendarmcp.googleapis.com/mcp/v1self",
         "reads": ["events", "free_time"],
         "changes": ["answer_invitations"],
         "signIn": "client_of_jarvis",
+        "summary": { "en": "Your events", "fr": "Tes événements" },
+        "icon": "M4 6h16v14H4z",
+        "link": {
+            "title": { "en": "Link your calendar", "fr": "Lier ton agenda" },
+            "gives": { "en": "Read your events", "fr": "Lire tes événements" },
+            "action": { "en": "Link my calendar", "fr": "Lier mon agenda" }
+        }
     });
     assert_eq!(serde_json::to_value(&entry).unwrap(), wire);
     assert_eq!(
