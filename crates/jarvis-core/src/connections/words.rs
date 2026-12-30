@@ -39,18 +39,15 @@ pub(super) fn of(server: Option<&KnownServer>, tool: &str) -> Words {
             receipt: Some(messages::localized(messages::online_action_done)),
         };
     };
-    match (&known.label, &known.receipt) {
-        (Some(label), Some(receipt)) => Words {
-            label: Some(label.clone()),
-            receipt: Some(receipt.clone()),
-        },
-        _ => Words::default(),
+    Words {
+        label: known.label.clone(),
+        receipt: known.receipt.clone(),
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use jarvis_protocol::Lang;
+    use jarvis_protocol::{KnownTool, Lang};
     use jarvis_protocol::mock::known_services;
 
     use super::*;
@@ -178,6 +175,41 @@ mod tests {
             .expect("gmail");
         assert_eq!(unnamed(Some(gmail), &tools), ["send_later"]);
         assert_eq!(unnamed(None, &tools), [""; 0]);
+    }
+
+    #[test]
+    fn a_tool_keeps_the_words_its_service_declares() {
+        let mut server = known_services()
+            .servers
+            .into_iter()
+            .find(|server| server.entry.id.as_str() == "gmail")
+            .expect("gmail");
+        server.tools = vec![
+            KnownTool {
+                name: "only_receipt".to_owned(),
+                label: None,
+                receipt: Some(Localized::en_fr("Done", "Fait")),
+                confirm: None,
+            },
+            KnownTool {
+                name: "only_label".to_owned(),
+                label: Some(ToolLabel::en_fr("Do it", "Le faire")),
+                receipt: None,
+                confirm: None,
+            },
+        ];
+        let receipt = of(Some(&server), "only_receipt");
+        assert_eq!(receipt.label, None);
+        assert_eq!(
+            receipt.receipt.as_ref().map(|r| r.get(Lang::Fr)),
+            Some("Fait")
+        );
+        let label = of(Some(&server), "only_label");
+        assert_eq!(
+            label.label.as_ref().map(|l| l.get(Lang::Fr)),
+            Some("Le faire")
+        );
+        assert_eq!(label.receipt, None);
     }
 
     #[test]
