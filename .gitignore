@@ -36,5 +36,6 @@ dist/
 # Personal AI agent notes (not shared)
 CLAUDE.local.md
 
-# HUD capture bench output (npm run screens)
+# HUD capture bench output (npm run screens) and comparison output (npm run compare)
 crates/jarvis-shell/screens/
+crates/jarvis-shell/compare/

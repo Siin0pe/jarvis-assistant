@@ -65,6 +65,56 @@ export async function sideBySide(page, { board, crop, hud, title, screenWidth })
 }
 
 /**
+ * Sets two same-size captures side by side, the mockup on the left and the
+ * HUD on the right, under a title naming the state, size and theme.
+ *
+ * @param {import("playwright").Page} page A blank page.
+ * @param {{ left: Buffer, right: Buffer, title: string }} input
+ * @returns {Promise<Buffer>} A PNG.
+ */
+export async function sideBySideCaptures(page, { left, right, title }) {
+  const dataUrl = await page.evaluate(
+    async ({ left, right, title, margin, band }) => {
+      const load = async (/** @type {string} */ src) => {
+        const image = new Image();
+        image.src = src;
+        await image.decode();
+        return image;
+      };
+      const [a, b] = await Promise.all([load(left), load(right)]);
+      const width = Math.max(a.naturalWidth, b.naturalWidth);
+      const height = Math.max(a.naturalHeight, b.naturalHeight);
+      const canvas = document.createElement("canvas");
+      canvas.width = margin * 3 + width + b.naturalWidth;
+      canvas.height = band + margin + height;
+      const g = /** @type {CanvasRenderingContext2D} */ (canvas.getContext("2d"));
+      g.fillStyle = "#11171c";
+      g.fillRect(0, 0, canvas.width, canvas.height);
+      g.fillStyle = "#e6f1f5";
+      g.textBaseline = "middle";
+      g.font = "600 22px sans-serif";
+      g.fillText(title, margin, band / 2 + 4);
+      g.font = "16px sans-serif";
+      g.fillStyle = "#9fb4bd";
+      g.textAlign = "right";
+      g.fillText("Mockup", margin + a.naturalWidth, band / 2 + 4);
+      g.fillText("HUD", canvas.width - margin, band / 2 + 4);
+      g.drawImage(a, margin, band);
+      g.drawImage(b, margin * 2 + width, band);
+      return canvas.toDataURL("image/png");
+    },
+    {
+      left: pngUrl(left),
+      right: pngUrl(right),
+      title,
+      margin: MARGIN,
+      band: TITLE_BAND,
+    },
+  );
+  return Buffer.from(dataUrl.slice(dataUrl.indexOf(",") + 1), "base64");
+}
+
+/**
  * The RGBA pixels of a PNG scaled to `width` (height in proportion).
  *
  * @param {import("playwright").Page} page A blank page.

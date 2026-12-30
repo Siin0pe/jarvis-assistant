@@ -4,7 +4,7 @@
 
 ## HUD
 
-Status: **built**: the window, the design tokens, the store and demo mode, the commands' bridge and its typed client `send`, the capture bench `npm run screens` (captures beside the mockups, GIFs stepped on the demo clock), the base components;
+Status: **built**: the window, the design tokens, the store and demo mode, the commands' bridge and its typed client `send`, the capture bench `npm run screens` (captures beside the mockups, GIFs stepped on the demo clock), the comparison bench `npm run compare` (the validated mockup and HUD side by side, each property measured against its tolerance), the base components;
 navigation and the two windows, the main window full screen with its central core, its request and answer word by word, keyboard entry, header, bar of functions and the functions' windows, telemetry, Activity and Sources panels;
 the orb and its seven states, the notices, the orb's right-click menu, usable from the keyboard;
 the settings (functions and the light theme, model and voice, listening and memory, « Confidentialité », updates), the history screen, and the waiting layer over both (approval card, notices and answer line);
