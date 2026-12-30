@@ -10,6 +10,9 @@ pub(crate) const PLACES_MAX: usize = 5;
 /// A place the geocoding found.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Place {
+    name: String,
+    /// The second-level region, which the label leaves out.
+    department: Option<String>,
     pub(crate) latitude: f64,
     pub(crate) longitude: f64,
     /// Its name, region and country, as shown.
@@ -29,6 +32,7 @@ struct Match {
     latitude: f64,
     longitude: f64,
     admin1: Option<String>,
+    admin2: Option<String>,
     country: Option<String>,
 }
 
@@ -51,7 +55,7 @@ pub(crate) fn places(body: &[u8]) -> Result<Vec<Place>, serde_json::Error> {
         .into_iter()
         .take(PLACES_MAX)
         .map(|found| {
-            let mut label = found.name;
+            let mut label = found.name.clone();
             for part in [found.admin1, found.country]
                 .into_iter()
                 .flatten()
@@ -64,12 +68,34 @@ pub(crate) fn places(body: &[u8]) -> Result<Vec<Place>, serde_json::Error> {
                 }
             }
             Place {
+                name: found.name,
+                department: found.admin2,
                 latitude: found.latitude,
                 longitude: found.longitude,
                 label,
             }
         })
         .collect())
+}
+
+/// The places `city` names: those bearing its name, written before any comma,
+/// when some do, a town and its airport once. The geocoding has already applied
+/// the region and country after the comma, but it also answers districts and
+/// longer names (« Paris 17 », « Parisot » for « Paris »).
+pub(crate) fn named(mut places: Vec<Place>, city: &str) -> Vec<Place> {
+    let name = city.split(',').next().unwrap_or(city).trim().to_lowercase();
+    let bears_it = |place: &Place| place.name.to_lowercase() == name;
+    if places.iter().any(bears_it) {
+        places.retain(bears_it);
+    }
+    let mut seen = Vec::new();
+    places.retain(|place| {
+        let key = (place.label.clone(), place.department.clone());
+        let new = !seen.contains(&key);
+        seen.push(key);
+        new
+    });
+    places
 }
 
 /// The temperature, in whole degrees Celsius, and the sky of a forecast
@@ -104,7 +130,7 @@ fn sky(code: u8) -> Option<Sky> {
 
 #[cfg(test)]
 mod tests {
-    use super::{PLACES_MAX, Sky, current, places};
+    use super::{PLACES_MAX, Sky, current, named, places};
 
     #[test]
     fn reads_every_place_with_its_region_and_country() {
@@ -133,12 +159,31 @@ mod tests {
         assert!(places(b"<html>").is_err());
         let many = format!(
             "{{\"results\":[{}]}}",
-            (0..PLACES_MAX + 1)
+            (0..=PLACES_MAX)
                 .map(|index| format!(r#"{{"name":"P{index}","latitude":0,"longitude":0}}"#))
                 .collect::<Vec<_>>()
                 .join(",")
         );
         assert_eq!(places(many.as_bytes()).unwrap().len(), PLACES_MAX);
+    }
+
+    #[test]
+    fn a_city_keeps_the_places_of_its_name_each_once() {
+        let body = r#"{"results":[
+            {"name":"Lyon","latitude":45.7,"longitude":4.8,"admin2":"Rhône","country":"France"},
+            {"name":"Lyon","latitude":45.7,"longitude":5.0,"admin2":"Rhône","country":"France"},
+            {"name":"Lyon 3eme","latitude":45.7,"longitude":4.8,"country":"France"},
+            {"name":"Lyon","latitude":34.2,"longitude":-90.5,"admin1":"Mississippi"}
+        ]}"#;
+        let labels = |city: &str| -> Vec<String> {
+            named(places(body.as_bytes()).unwrap(), city)
+                .into_iter()
+                .map(|place| place.label)
+                .collect()
+        };
+        assert_eq!(labels("lyon , France"), ["Lyon, France", "Lyon, Mississippi"]);
+        // No place bears the name as written: every answer stays.
+        assert_eq!(labels("Lugdunum").len(), 3);
     }
 
     #[test]

@@ -92,20 +92,7 @@ impl ServerHandler for WeatherServer {
 /// Takes a turn each [`TURN`] until the client is gone.
 async fn run(mut watch: Watch, peer: Peer<RoleServer>) {
     // An earlier run may have said that its city names no place or several.
-    let mut clear = vec![
-        notification(
-            PLUGIN_NOTICE_CLEAR_METHOD,
-            &PluginNoticeClear {
-                tag: UNKNOWN_CITY.to_owned(),
-            },
-        ),
-        notification(
-            PLUGIN_NOTICE_CLEAR_METHOD,
-            &PluginNoticeClear {
-                tag: SEVERAL_CITIES.to_owned(),
-            },
-        ),
-    ];
+    let mut clear = vec![clear_notice(UNKNOWN_CITY), clear_notice(SEVERAL_CITIES)];
     loop {
         let (cleared, pushed) = match watch.turn(now()).await {
             Turn::Nothing => (Vec::new(), None),
@@ -113,12 +100,13 @@ async fn run(mut watch: Watch, peer: Peer<RoleServer>) {
                 std::mem::take(&mut clear).into_iter().flatten().collect(),
                 notification(PLUGIN_WEATHER_METHOD, &PluginWeather { reading }),
             ),
+            // The other city notice, left by an earlier run, goes.
             Turn::UnknownCity => (
-                Vec::new(),
+                clear_notice(SEVERAL_CITIES).into_iter().collect(),
                 notification(PLUGIN_NOTICE_METHOD, &unknown_city()),
             ),
             Turn::SeveralCities(places) => (
-                Vec::new(),
+                clear_notice(UNKNOWN_CITY).into_iter().collect(),
                 notification(PLUGIN_NOTICE_METHOD, &several_cities(&places)),
             ),
         };
@@ -160,6 +148,16 @@ fn several_cities(places: &[String]) -> PluginNotice {
         actions: Vec::new(),
         tag: Some(SEVERAL_CITIES.to_owned()),
     }
+}
+
+/// The removal of the notice tagged `tag`.
+fn clear_notice(tag: &str) -> Option<CustomNotification> {
+    notification(
+        PLUGIN_NOTICE_CLEAR_METHOD,
+        &PluginNoticeClear {
+            tag: tag.to_owned(),
+        },
+    )
 }
 
 fn notification(method: &str, params: &impl serde::Serialize) -> Option<CustomNotification> {

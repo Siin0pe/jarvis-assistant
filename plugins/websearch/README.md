@@ -51,7 +51,7 @@ Stock prices have no source here: no free API without a key whose terms allow it
 ## When the engine blocks a search
 
 `DuckDuckGo` refuses requests it takes for automation: it answers `202 Accepted` with its challenge page, `429 Too Many Requests`, or a success whose page is the challenge (`challenge-form`, `anomaly.js`).
-A search is one request: nothing is tried again and no other engine is asked. The tool then says why in one sentence (refused as automated traffic after several searches in a row, no answer in time, no network, an error answer, an answer it could not read) and returns a `resource_link` (titled in the turn's language) to the same search on `https://duckduckgo.com/`, so the answer offers to open it in the browser, where the block does not apply. The tool never fails for a search the engine refuses, and never names a step the user cannot take.
+A search is one request: nothing is tried again and no other engine is asked. The tool then says why in one sentence (refused as automated traffic after several searches in a row, no answer in time, no network, an error answer, an answer it could not read) and returns a `resource_link` (titled in the call's language) to the same search on `https://duckduckgo.com/`, so the answer offers to open it in the browser, where the block does not apply. The tool never fails for a search the engine refuses, and never names a step the user cannot take.
 
 ## Limits
 

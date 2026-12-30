@@ -4,7 +4,7 @@
 use jarvis_protocol::{Timestamp, WeatherReading};
 
 use crate::client::{OpenMeteo, ReadError};
-use crate::forecast::Place;
+use crate::forecast::{self, Place};
 
 /// The age at which a reading is read again: Open-Meteo's current weather
 /// comes from data by the quarter hour (<https://open-meteo.com/en/docs>).
@@ -80,7 +80,8 @@ impl Watch {
 
     async fn read(&mut self, now: Timestamp) -> Result<Read, ReadError> {
         if self.place.is_none() {
-            let mut places = self.open_meteo.places(&self.city).await?.into_iter();
+            let found = self.open_meteo.places(&self.city).await?;
+            let mut places = forecast::named(found, &self.city).into_iter();
             let Some(first) = places.next() else {
                 return Ok(Read::NoPlace);
             };
@@ -91,7 +92,7 @@ impl Watch {
                     .collect();
                 return Ok(Read::Several(labels));
             }
-            self.place.insert(first);
+            self.place = Some(first);
         }
         let Some(place) = &self.place else {
             return Ok(Read::NoPlace);
