@@ -280,7 +280,7 @@ fn the_end_silence_alone_ends_an_utterance_whatever_its_last_word() {
             ("quelle heure est-il", Lang::Fr),
             ("mets un minuteur euh", Lang::Fr),
             ("ouvre le dossier de", Lang::Fr),
-            ("set a timer for", Lang::En),
+            ("set a timer for the", Lang::En),
         ] {
             let stt = engine(vec![utterance(text, Some(lang), 500)], 100, 10_000);
             let settings = EndpointSettings {

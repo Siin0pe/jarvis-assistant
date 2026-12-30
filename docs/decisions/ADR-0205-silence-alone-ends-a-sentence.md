@@ -17,6 +17,7 @@ An utterance that stopped on a hesitation or an open word waited longer than any
 ## Consequences
 
 - A hesitating sentence is cut earlier: on synthetic French, 2 requests of 30 reach the model whole, against 19 ([stt-bench.md](../research/stt-bench.md), « A sentence cut by a hesitation »). The join of point 2 of ADR-0133 takes up those resumed in time.
+- Over a card, « oui, euh » is read as « oui » after the end silence: a refusal said after it comes too late.
 
 ## Sources
 
