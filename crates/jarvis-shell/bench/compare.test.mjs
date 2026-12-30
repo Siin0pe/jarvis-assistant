@@ -163,3 +163,12 @@ test("a light capture asks the demo for the light theme", () => {
   });
   assert.deepEqual(themedDemo({ demo: "edges" }, "dark"), { demo: "edges" });
 });
+
+test("every journey step where the mockup shows the download bar compares it", () => {
+  const journey = ZONES.find((zone) => zone.name === "journey");
+  for (const state of journey.states) {
+    const step = Number(state.name.split("-")[1]);
+    const compared = state.pairs.some((one) => one.name === "journey.download");
+    assert.equal(compared, step >= 2 && step <= 5, state.name);
+  }
+});
