@@ -8,20 +8,11 @@ use crate::stt::model::TransducerSettings;
 use crate::stt::ports::SttError;
 use crate::vad::{SAMPLE_RATE, samples_in};
 
-/// Silence that ends an utterance whose text stops in the middle of a
-/// sentence: long enough to look for a word, to be measured on spontaneous
-/// speech (`docs/rules/numbers.md`).
-const UNFINISHED_SILENCE: Duration = Duration::from_secs(2);
-
 /// The silences that end an utterance.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct EndpointSettings {
     /// Silence after speech with text that ends the utterance.
     pub end_silence: Duration,
-    /// The same silence after a text that stops in the middle of a sentence
-    /// (« Mets un minuteur de… »): the user looks for a word. « Ouvre-le »
-    /// is whole (ADR-0133, point 1).
-    pub unfinished_silence: Duration,
     /// Silence that drops an utterance in which nothing was recognized: a
     /// cough, a noise.
     pub silence_without_text: Duration,
@@ -49,8 +40,7 @@ impl EndpointSettings {
     /// the settings it runs with: with [ADR-0033]'s, it reports an end after
     /// 500 ms of silence and a start after 250 ms of speech, so
     /// `voice.final` comes 1.05 s after the end of speech, which it
-    /// carries. A text that stops in the middle of a sentence ends after
-    /// 2 s instead (ADR-0133), so its `voice.final` comes 2.25 s after.
+    /// carries.
     ///
     /// [ADR-0033]: https://github.com/Siin0pe/jarvis-assistant/blob/main/docs/decisions/ADR-0033-silero-vad-v6.md
     /// [ADR-0034]: https://github.com/Siin0pe/jarvis-assistant/blob/main/docs/decisions/ADR-0034-voice-models.md
@@ -58,7 +48,6 @@ impl EndpointSettings {
     pub const fn with_detector(detector: &SileroVadSettings) -> Self {
         Self {
             end_silence: TransducerSettings::NEMOTRON.end_silence,
-            unfinished_silence: UNFINISHED_SILENCE,
             silence_without_text: TransducerSettings::NEMOTRON.silence_without_text,
             max_utterance: TransducerSettings::NEMOTRON.max_utterance,
             detector_silence: detector.min_silence,
@@ -73,14 +62,9 @@ impl EndpointSettings {
                 reason: "end_silence and silence_without_text must be longer than zero",
             });
         }
-        if self.unfinished_silence < self.end_silence {
+        if self.max_utterance <= self.end_silence {
             return Err(SttError::InvalidSettings {
-                reason: "unfinished_silence must be at least end_silence",
-            });
-        }
-        if self.max_utterance <= self.unfinished_silence {
-            return Err(SttError::InvalidSettings {
-                reason: "max_utterance must be longer than unfinished_silence",
+                reason: "max_utterance must be longer than end_silence",
             });
         }
         let samples = |duration: Duration| {
@@ -92,7 +76,6 @@ impl EndpointSettings {
         };
         Ok(Limits {
             end_wait: samples(self.end_silence.saturating_add(self.detector_start))?,
-            unfinished_wait: samples(self.unfinished_silence.saturating_add(self.detector_start))?,
             silence_without_text: samples(self.silence_without_text)?,
             max_utterance: samples(self.max_utterance)?,
             detector_silence: samples(self.detector_silence)?,
@@ -106,7 +89,7 @@ impl EndpointSettings {
     /// holds stays a value (such settings are refused).
     pub(crate) fn longest_quiet(&self) -> Duration {
         self.silence_without_text
-            .max(self.unfinished_silence.saturating_add(self.detector_start))
+            .max(self.end_silence.saturating_add(self.detector_start))
             .saturating_add(self.detector_silence)
     }
 }

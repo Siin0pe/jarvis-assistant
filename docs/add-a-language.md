@@ -65,7 +65,6 @@ Where the turn's language picks the module, the compiler asks for the new arm:
 - `crates/jarvis-core/src/orchestrator/continuation.rs`
 - `crates/jarvis-core/src/settings_tool/wording.rs`
 - `crates/jarvis-voice/src/reading.rs`
-- `crates/jarvis-voice/src/stt/endpoint/unfinished.rs`
 - `crates/jarvis-voice/src/words.rs`
 - `crates/jarvis-voice/src/words/number.rs`
 - `crates/jarvis-voice/src/tts/engine.rs`

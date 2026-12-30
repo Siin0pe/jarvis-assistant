@@ -6,10 +6,9 @@
 //! and the transcripts of the [`SttEngine`], and decides with the silences
 //! the transcription bench chose ([ADR-0034]) when the request is over: a
 //! pause shorter than [`EndpointSettings::end_silence`] in the middle of a
-//! question does not end it, and a text that stops in the middle of a
-//! sentence ([`unfinished`]) waits longer. At the end it flushes the recognizer, so the
-//! last words come at once instead of waiting for the model's next chunk
-//! (lead 2 of `docs/research/s2-voice-chain.md`).
+//! question does not end it, whatever word the text stops on. At the end it
+//! flushes the recognizer, so the last words come at once instead of waiting
+//! for the model's next chunk (lead 2 of `docs/research/s2-voice-chain.md`).
 //!
 //! While Jarvis speaks or waits for an answer, or listens for his name
 //! ([`Endpointer::recover_short_words`]), speech that ends with no text is
@@ -26,7 +25,6 @@ use tracing::debug;
 
 pub use self::settings::EndpointSettings;
 use self::state::{Limits, Utterance};
-use self::unfinished::{is_unfinished, is_whole_order};
 use super::ports::{SttEngine, SttError};
 use super::short::{Recovered, ShortRecovery, ShortWord};
 use crate::speech::SpeechEvent;
@@ -97,8 +95,7 @@ impl<E: SttEngine> Endpointer<E> {
     /// # Errors
     ///
     /// [`SttError::InvalidSettings`] when a silence is zero or
-    /// `max_utterance` is not longer than `unfinished_silence`, or that one
-    /// is shorter than `end_silence`.
+    /// `max_utterance` is not longer than `end_silence`.
     pub fn new(mut engine: E, settings: &EndpointSettings, lang: Lang) -> Result<Self, SttError> {
         let limits = settings.in_samples()?;
         engine.set_language(lang);
@@ -328,12 +325,7 @@ impl<E: SttEngine> Endpointer<E> {
             // Without a speech end from the detector, the text's last change.
             let end = u.speech_end.or(u.text_at)?;
             let silence = now.saturating_sub(end);
-            // The text is read only once the shorter silence is over.
-            let over = silence >= self.limits.end_wait
-                && (silence >= self.limits.unfinished_wait
-                    || !is_unfinished(u.last_text(), self.lang)
-                    || is_whole_order(&u.text(), self.lang));
-            over.then_some(Ending::Close(end))
+            (silence >= self.limits.end_wait).then_some(Ending::Close(end))
         } else {
             // A short answer waits as long as a request would: speech that
             // goes on after a pause (« non… mets plutôt un minuteur ») is one
@@ -438,4 +430,3 @@ mod short_tests;
 mod state;
 #[cfg(test)]
 mod tests;
-mod unfinished;
