@@ -76,7 +76,7 @@ pub(super) fn offered_tools(
     .filter_map(|(tool, on)| on.then_some(tool))
     .collect();
     let accounts: Vec<CatalogueId> = linkable.into_iter().map(|account| account.id).collect();
-    tool_specs_for(registered, &offered, &accounts)
+    tool_specs(registered, &offered, &accounts)
 }
 
 /// The tools the model is offered for a turn, and the owner of each name:
@@ -86,14 +86,6 @@ pub(super) fn offered_tools(
 /// settings' tools, `memory.remember`, `plugins.list` and `plugins.enable`,
 /// `connections.find`, `connections.add`, `connections.link`, `load_skill`.
 pub(super) fn tool_specs(
-    registered: Vec<RegisteredTool>,
-    offered: &[CoreTool],
-) -> (HashMap<String, PluginId>, Vec<ToolSpec>) {
-    tool_specs_for(registered, offered, &[])
-}
-
-/// As [`tool_specs`], offering `accounts` for `connections.link`.
-pub(super) fn tool_specs_for(
     registered: Vec<RegisteredTool>,
     offered: &[CoreTool],
     accounts: &[CatalogueId],
