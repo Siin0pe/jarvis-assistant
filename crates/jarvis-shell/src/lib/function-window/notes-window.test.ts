@@ -152,10 +152,10 @@ describe("the notes' window", () => {
     hud.hear(answer(2, LIST));
     await settle();
     expect(hud.posted[2]).toMatchObject({ arguments: { query: "code" } });
-    hud.hear(answer(3, "No note holds every word of the query: call notes.list without `query` to see them all."));
+    hud.hear(answer(3, "No note holds the text of the query."));
     await settle();
     expect(texts()).toEqual([]);
-    expect(status()).toBe("Aucune note ne contient ces mots.");
+    expect(status()).toBe("Aucune note ne contient ce texte.");
   });
 
   it("adds one with Ctrl + Enter, not with Enter alone, then empties the editor", async () => {

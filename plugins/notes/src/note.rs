@@ -81,10 +81,9 @@ impl Note {
         }
     }
 
-    /// Whether it holds every one of `words`, each already [`folded`].
-    pub(crate) fn holds_all(&self, words: &[&str]) -> bool {
-        let text = folded(&self.text);
-        words.iter().all(|word| text.contains(word))
+    /// Whether its text holds `query`, already [`folded`].
+    pub(crate) fn holds(&self, query: &str) -> bool {
+        folded(&self.text).contains(query)
     }
 }
 
@@ -108,29 +107,6 @@ fn checked(mut text: String) -> Result<String, NotesError> {
     Ok(text)
 }
 
-/// The French words cut before an apostrophe: a note need not hold them.
-const ELIDED: [&str; 12] = [
-    "c", "d", "j", "l", "m", "n", "s", "t", "qu", "jusqu", "lorsqu", "puisqu",
-];
-
-/// The words of a [`folded`] query: punctuation and apostrophes separate them,
-/// and an elided word is left out, so « l'entrée ? » is found in « d’entrée ».
-pub(crate) fn words(query: &str) -> Vec<&str> {
-    query
-        .split(|letter: char| !letter.is_alphanumeric() && !is_apostrophe(letter))
-        .map(|piece| match piece.split_once(is_apostrophe) {
-            Some((head, rest)) if ELIDED.contains(&head) => rest,
-            _ => piece,
-        })
-        .flat_map(|piece| piece.split(is_apostrophe))
-        .filter(|word| !word.is_empty())
-        .collect()
-}
-
-fn is_apostrophe(letter: char) -> bool {
-    matches!(letter, '\'' | '’')
-}
-
 /// `text` as a search compares it: no case, no accent.
 pub(crate) fn folded(text: &str) -> String {
     text.nfd()
@@ -145,7 +121,7 @@ pub(crate) fn folded(text: &str) -> String {
 mod tests {
     use jiff::civil::date;
 
-    use super::{EXTRACT_CHARS, Note, TEXT_MAX_CHARS, checked, folded, words};
+    use super::{EXTRACT_CHARS, Note, TEXT_MAX_CHARS, checked, folded};
 
     fn note(text: &str) -> Note {
         Note::new(1, text.to_owned(), date(2026, 12, 24)).unwrap()
@@ -180,20 +156,13 @@ mod tests {
     }
 
     #[test]
-    fn a_search_ignores_case_and_accents_and_wants_every_word() {
+    fn a_search_wants_the_text_as_given_whatever_the_case_and_accents() {
         let note = note("Le Code de l’entrée a changé : sœur");
-        for found in ["code CHANGE", "l'entrée ?", "soeur", "cha"] {
-            assert!(note.holds_all(&words(&folded(found))), "{found}");
+        for found in ["code DE", "l’entree a", "soeur", "cha"] {
+            assert!(note.holds(&folded(found)), "{found}");
         }
-        assert!(!note.holds_all(&words("code garage")));
-    }
-
-    #[test]
-    fn a_search_does_not_want_the_elided_words() {
-        assert_eq!(
-            words("l'entree qu’il d'aujourd'hui"),
-            ["entree", "il", "aujourd", "hui"]
-        );
-        assert!(note("code d'entrée").holds_all(&words(&folded("L’entrée"))));
+        for missed in ["code changé", "entrée ?", "l'entrée"] {
+            assert!(!note.holds(&folded(missed)), "{missed}");
+        }
     }
 }

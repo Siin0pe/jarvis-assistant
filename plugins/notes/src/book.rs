@@ -4,7 +4,7 @@
 use jiff::civil::Date;
 
 use crate::error::NotesError;
-use crate::note::{MAX_NOTES, Note, folded, words};
+use crate::note::{MAX_NOTES, Note, folded};
 
 mod file;
 
@@ -79,15 +79,14 @@ impl Book {
         Ok(&self.notes[self.index(id)?])
     }
 
-    /// The notes holding every word of `query`, the newest first; all of them
-    /// when it holds no word.
+    /// The notes holding the text `query`, the newest first; all of them when
+    /// it is blank.
     pub(crate) fn search(&self, query: &str) -> Vec<&Note> {
-        let query = folded(query);
-        let words = words(&query);
+        let query = folded(query.trim());
         self.notes
             .iter()
             .rev()
-            .filter(|note| words.is_empty() || note.holds_all(&words))
+            .filter(|note| note.holds(&query))
             .collect()
     }
 
@@ -133,7 +132,7 @@ mod tests {
         assert_eq!(book.remove("n2").unwrap().text, "deux");
         assert_eq!(book.add("trois".to_owned(), day).unwrap().id(), "n3");
         assert_eq!(ids(&book.search(" ")), ["n3", "n1"]);
-        assert_eq!(ids(&book.search("TROIS")), ["n3"]);
+        assert_eq!(ids(&book.search(" TROIS ")), ["n3"]);
         assert!(book.note("n2").is_err());
         assert!(book.note("1").is_err());
     }

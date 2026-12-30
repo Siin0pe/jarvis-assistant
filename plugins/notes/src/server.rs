@@ -116,8 +116,7 @@ impl NotesServer {
         let found = book.search(arguments.query.as_deref().unwrap_or_default());
         if found.is_empty() {
             return Ok((
-                "No note holds every word of the query: call notes.list without `query` to see them all."
-                    .to_owned(),
+                "No note holds the text of the query.".to_owned(),
                 BTreeMap::new(),
             ));
         }
@@ -376,5 +375,12 @@ mod tests {
         assert_eq!(text.lines().count(), MAX_LISTED + 1);
         assert!(text.contains("\n- n52: « note 52 »"), "{text}");
         assert!(!text.contains("- n2: "), "{text}");
+        // A search that finds them all is cut the same way.
+        let query = Some("NOTE".to_owned());
+        let found = server.list(ListArgs { query }).await.unwrap().0;
+        assert_eq!(found, text);
+        let query = Some("2 note".to_owned());
+        let found = server.list(ListArgs { query }).await.unwrap().0;
+        assert_eq!(found, "No note holds the text of the query.");
     }
 }

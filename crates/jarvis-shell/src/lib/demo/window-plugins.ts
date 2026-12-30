@@ -183,9 +183,9 @@ export function notes(): WindowPlugin {
   }
   function listed(query: string): string {
     if (list.size === 0) return "The user has no note.";
-    const words = query.toLowerCase().split(/\s+/);
-    const found = [...list].reverse().filter(([, [text]]) => words.every((word) => text.toLowerCase().includes(word)));
-    if (found.length === 0) return "No note holds every word of the query.";
+    const wanted = query.trim().toLowerCase();
+    const found = [...list].reverse().filter(([, [text]]) => text.toLowerCase().includes(wanted));
+    if (found.length === 0) return "No note holds the text of the query.";
     return [`${found.length} notes, the newest first:`, ...found.map(([id, [text, date]]) => line(id, text, date))].join("\n");
   }
   return {

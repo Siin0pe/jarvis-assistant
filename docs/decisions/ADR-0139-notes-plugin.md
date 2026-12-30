@@ -1,6 +1,6 @@
 # ADR-0139: Notes are a plugin of their own, apart from reminders and memory
 
-- Status: Proposed
+- Status: Proposed, the search of point 3 superseded by [0201](ADR-0201-note-searched-by-its-text.md)
 - Date: 2026-12-24
 - Ticket: JAR-576 (part of JAR-547)
 
