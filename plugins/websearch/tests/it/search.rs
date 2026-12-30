@@ -1,18 +1,17 @@
-//! `websearch.search`: the `DuckDuckGo` HTML page and its results, the
-//! second try, the Wikipedia fallback and the pace between searches. Every
-//! test uses a local fake server, never the network.
+//! `websearch.search`: the `DuckDuckGo` HTML page and its results, the one
+//! try of a search and the pace between searches. Every test uses a local
+//! fake server, never the network.
 
 #![expect(clippy::expect_used, reason = "test helpers outside #[test] functions")]
 
-use crate::support::http::{FakeServer, Request, Response};
+use crate::support::http::{FakeServer, Response};
 
 use std::collections::HashMap;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use jarvis_protocol::Lang;
-use jarvis_websearch::{Config, Error, SearchEngine, SearchFailure, WebSearch, browser_search_url};
+use jarvis_websearch::{Config, Error, SearchFailure, WebSearch, browser_search_url};
 use tokio::time::Instant;
 use url::Url;
 
@@ -49,16 +48,10 @@ const CHALLENGE: &str = r#"<html><body>
 <form id="challenge-form" action="//duckduckgo.com/anomaly.js" method="POST"></form>
 </body></html>"#;
 
-/// What French Wikipedia's `list=search` answers in `formatversion=2`.
-const WIKIPEDIA: &str = r#"{"batchcomplete":true,"continue":{"sroffset":10,"continue":"-||"},
-"query":{"searchinfo":{"totalhits":206},"search":[
-{"ns":0,"title":"Clavier d'ordinateur","pageid":8720,"snippet":"Un <span class=\"searchmatch\">clavier</span> ergonomique réduit la fatigue."},
-{"ns":0,"title":"Ergonomie","pageid":4242,"snippet":""}]}}"#;
-
-/// The pace of the tests: short, so a second try does not slow the suite.
+/// The pace of the tests: short, so it does not slow the suite.
 const INTERVAL: Duration = Duration::from_millis(20);
 
-/// An engine whose two endpoints are paths of `server`.
+/// An engine whose endpoint is a path of `server`.
 fn engine(server: &FakeServer) -> WebSearch {
     engine_with(server, |_config| {})
 }
@@ -66,49 +59,29 @@ fn engine(server: &FakeServer) -> WebSearch {
 fn engine_with(server: &FakeServer, adjust: impl FnOnce(&mut Config)) -> WebSearch {
     let mut config = Config::duckduckgo().expect("the default configuration");
     config.search_endpoint = Url::parse(&server.url("/html/")).expect("the fake address");
-    let fallback = Url::parse(&server.url("/w/api.php")).expect("the fake address");
-    config.set_fallback_endpoint(fallback);
     config.search_interval = INTERVAL;
     adjust(&mut config);
     WebSearch::new(config).expect("the client builds")
 }
 
-/// Whether `request` went to the fallback.
-fn to_wikipedia(request: &Request) -> bool {
-    request.path.starts_with("/w/api.php")
-}
-
-/// The fallback's answer, and `first` for `DuckDuckGo`.
-fn with_wikipedia(
-    first: impl Fn() -> Response + Send + Sync + 'static,
-) -> impl Fn(&Request) -> Response + Send + Sync + 'static {
-    move |request| {
-        if to_wikipedia(request) {
-            Response::html(WIKIPEDIA).typed("application/json; charset=utf-8")
-        } else {
-            first()
-        }
-    }
-}
-
 #[tokio::test]
 async fn a_search_posts_the_query_and_reads_its_results() {
     let server = FakeServer::start(|_request| Response::html(RESULTS)).await;
-    let report = engine(&server)
+    let hits = engine(&server)
         .search("rust book & tests", Lang::Fr)
         .await
         .expect("the search succeeds");
 
-    assert_eq!(report.hits.len(), 2, "{:?}", report.hits);
-    assert_eq!(report.hits[0].title, "The Rust Book");
-    assert_eq!(report.hits[0].url, "https://doc.rust-lang.org/book/");
+    assert_eq!(hits.len(), 2, "{hits:?}");
+    assert_eq!(hits[0].title, "The Rust Book");
+    assert_eq!(hits[0].url, "https://doc.rust-lang.org/book/");
     assert_eq!(
-        report.hits[0].snippet,
+        hits[0].snippet,
         "The official Rust book, from start to finish."
     );
-    assert_eq!(report.hits[1].title, "Direct & result");
-    assert_eq!(report.hits[1].url, "https://example.org/direct?a=1&b=2");
-    assert_eq!(report.hits[1].snippet, "A direct result.");
+    assert_eq!(hits[1].title, "Direct & result");
+    assert_eq!(hits[1].url, "https://example.org/direct?a=1&b=2");
+    assert_eq!(hits[1].snippet, "A direct result.");
 
     let request = server.requests().pop().expect("one request");
     assert_eq!(request.method, "POST");
@@ -141,182 +114,45 @@ async fn a_search_posts_the_query_and_reads_its_results() {
 }
 
 #[tokio::test]
-async fn a_blocked_search_is_tried_again_then_asked_of_wikipedia() {
+async fn a_refused_search_is_one_request_and_says_why() {
+    for (answer, why) in [
+        (
+            Response::status(202).typed("text/html"),
+            SearchFailure::Blocked,
+        ),
+        (Response::html(CHALLENGE), SearchFailure::Blocked),
+        (Response::status(429), SearchFailure::Blocked),
+        (Response::status(503), SearchFailure::Status(503)),
+    ] {
+        let server = FakeServer::start(move |_request| answer.clone()).await;
+        let error = engine(&server)
+            .search("rust", Lang::Fr)
+            .await
+            .expect_err("the engine refuses");
+        assert!(
+            matches!(error, Error::Unavailable(failure) if failure == why),
+            "{error}"
+        );
+        assert_eq!(server.requests().len(), 1);
+    }
+}
+
+#[tokio::test]
+async fn a_slow_engine_is_given_up_after_one_request() {
     let server =
-        FakeServer::start(with_wikipedia(|| Response::status(202).typed("text/html"))).await;
-    let report = engine(&server)
-        .search("clavier ergonomique", Lang::Fr)
-        .await
-        .expect("the fallback answers");
-
-    assert_eq!(report.engine, SearchEngine::Wikipedia);
-    assert_eq!(report.refused, Some(SearchFailure::Blocked));
-    assert_eq!(report.hits.len(), 2, "{:?}", report.hits);
-    assert_eq!(report.hits[0].title, "Clavier d'ordinateur");
-    assert_eq!(report.hits[0].url, server.url("/wiki/Clavier_d'ordinateur"));
-    assert_eq!(
-        report.hits[0].snippet,
-        "Un clavier ergonomique réduit la fatigue."
-    );
-    assert_eq!(report.hits[1].snippet, "");
-
-    let requests = server.requests();
-    let paths: Vec<&str> = requests
-        .iter()
-        .map(|request| request.path.split('?').next().unwrap_or_default())
-        .collect();
-    assert_eq!(paths, ["/html/", "/html/", "/w/api.php"]);
-    let fallback = &requests[2];
-    assert_eq!(fallback.method, "GET");
-    let query: HashMap<String, String> = Url::parse(&server.url(&fallback.path))
-        .expect("the request's address")
-        .query_pairs()
-        .into_owned()
-        .collect();
-    assert_eq!(query.get("action").map(String::as_str), Some("query"));
-    assert_eq!(query.get("list").map(String::as_str), Some("search"));
-    assert_eq!(
-        query.get("srsearch").map(String::as_str),
-        Some("clavier ergonomique")
-    );
-    // Wikimedia's User-Agent policy: the client and a contact address.
-    assert!(
-        fallback
-            .headers
-            .get("user-agent")
-            .is_some_and(|value| value.starts_with("Jarvis/") && value.contains("https://")),
-        "{:?}",
-        fallback.headers
-    );
-}
-
-#[tokio::test]
-async fn a_challenge_page_with_status_200_is_also_a_block() {
-    let server = FakeServer::start(with_wikipedia(|| Response::html(CHALLENGE))).await;
-    let report = engine(&server)
-        .search("rust", Lang::Fr)
-        .await
-        .expect("the fallback answers");
-    assert_eq!(report.engine, SearchEngine::Wikipedia);
-    assert_eq!(report.refused, Some(SearchFailure::Blocked));
-}
-
-#[tokio::test]
-async fn a_rate_limit_is_also_a_block() {
-    let server = FakeServer::start(with_wikipedia(|| Response::status(429))).await;
-    let report = engine(&server)
-        .search("rust", Lang::Fr)
-        .await
-        .expect("the fallback answers");
-    assert_eq!(report.refused, Some(SearchFailure::Blocked));
-}
-
-#[tokio::test]
-async fn a_search_refused_once_succeeds_on_its_second_try() {
-    let tries = Arc::new(AtomicUsize::new(0));
-    let counted = Arc::clone(&tries);
-    let server = FakeServer::start(move |request| {
-        if to_wikipedia(request) {
-            return Response::status(500);
-        }
-        if counted.fetch_add(1, Ordering::SeqCst) == 0 {
-            Response::status(202).typed("text/html")
-        } else {
-            Response::html(RESULTS)
-        }
-    })
-    .await;
-    let report = engine(&server)
-        .search("rust book", Lang::Fr)
-        .await
-        .expect("the second try succeeds");
-    assert_eq!(report.engine, SearchEngine::DuckDuckGo);
-    assert_eq!(report.refused, None);
-    assert_eq!(report.hits.len(), 2);
-    assert_eq!(tries.load(Ordering::SeqCst), 2);
-    assert!(
-        server
-            .requests()
-            .iter()
-            .all(|request| !to_wikipedia(request))
-    );
-}
-
-#[tokio::test]
-async fn a_slow_engine_is_given_up_for_wikipedia_within_the_budget() {
-    let server = FakeServer::start(with_wikipedia(|| {
-        Response::html(RESULTS).delayed(Duration::from_secs(5))
-    }))
-    .await;
+        FakeServer::start(|_request| Response::html(RESULTS).delayed(Duration::from_secs(5))).await;
     let engine = engine_with(&server, |config| {
         config.search_timeout = Duration::from_millis(300);
-        config.search_budget = Duration::from_secs(2);
     });
-    let started = Instant::now();
-    let report = engine
+    let error = engine
         .search("rust", Lang::Fr)
         .await
-        .expect("the fallback answers");
-    assert_eq!(report.engine, SearchEngine::Wikipedia);
-    assert_eq!(report.refused, Some(SearchFailure::Slow));
+        .expect_err("the engine does not answer in time");
     assert!(
-        started.elapsed() < Duration::from_secs(2),
-        "{:?}",
-        started.elapsed()
-    );
-}
-
-#[tokio::test]
-async fn neither_engine_answering_says_why_for_each() {
-    let server = FakeServer::start(|request| {
-        if to_wikipedia(request) {
-            Response::status(503)
-        } else {
-            Response::status(202).typed("text/html")
-        }
-    })
-    .await;
-    let error = engine(&server)
-        .search("rust", Lang::Fr)
-        .await
-        .expect_err("no engine answers");
-    assert!(
-        matches!(
-            error,
-            Error::Unavailable {
-                first: SearchFailure::Blocked,
-                fallback: SearchFailure::Status(503),
-            }
-        ),
+        matches!(error, Error::Unavailable(SearchFailure::Slow)),
         "{error}"
     );
-}
-
-#[tokio::test]
-async fn a_wikipedia_error_answer_is_an_unreadable_fallback() {
-    let server = FakeServer::start(|request| {
-        if to_wikipedia(request) {
-            Response::html(r#"{"error":{"code":"badvalue","info":"Unrecognized value"}}"#)
-                .typed("application/json")
-        } else {
-            Response::status(202).typed("text/html")
-        }
-    })
-    .await;
-    let error = engine(&server)
-        .search("rust", Lang::Fr)
-        .await
-        .expect_err("no engine answers");
-    assert!(
-        matches!(
-            error,
-            Error::Unavailable {
-                fallback: SearchFailure::Unreadable,
-                ..
-            }
-        ),
-        "{error}"
-    );
+    assert_eq!(server.requests().len(), 1);
 }
 
 #[tokio::test]
@@ -349,8 +185,6 @@ async fn two_concurrent_searches_keep_the_default_two_second_pace() {
     let default_interval = config.search_interval;
     assert_eq!(default_interval, Duration::from_secs(2));
     config.search_endpoint = Url::parse(&server.url("/html/")).expect("the fake address");
-    let fallback = Url::parse(&server.url("/w/api.php")).expect("the fake address");
-    config.set_fallback_endpoint(fallback);
     config = config.with_private_addresses_for_tests();
     let engine = WebSearch::new(config).expect("the client builds");
 
@@ -382,11 +216,11 @@ async fn two_concurrent_searches_keep_the_default_two_second_pace() {
 async fn a_search_without_results_is_not_a_failure() {
     let empty = r#"<html><body><div class="no-results">No results.</div></body></html>"#;
     let server = FakeServer::start(move |_request| Response::html(empty)).await;
-    let report = engine(&server)
+    let hits = engine(&server)
         .search("nothing at all", Lang::Fr)
         .await
         .expect("an empty page is a result");
-    assert_eq!(report.hits, Vec::new());
+    assert_eq!(hits, Vec::new());
 }
 
 #[tokio::test]
@@ -421,47 +255,4 @@ async fn a_query_past_the_call_rule_is_refused() {
         .expect_err("a 401-character query is refused");
     assert!(matches!(error, Error::QueryTooLong), "{error}");
     assert_eq!(server.requests(), Vec::new());
-}
-
-#[tokio::test]
-async fn search_uses_the_accept_language_and_wikipedia_of_the_requested_language() {
-    let server = FakeServer::start(|request| {
-        if request.path.starts_with("/w/") {
-            Response::html(WIKIPEDIA).typed("application/json; charset=utf-8")
-        } else {
-            Response::status(202).typed("text/html")
-        }
-    })
-    .await;
-    let engine = engine_with(&server, |config| {
-        config.fallback_endpoint_fr = Url::parse(&server.url("/w/fr/api.php")).expect("fr");
-        config.fallback_endpoint_en = Url::parse(&server.url("/w/en/api.php")).expect("en");
-    });
-
-    engine
-        .search("keyboard", Lang::En)
-        .await
-        .expect("english fallback answers");
-    engine
-        .search("clavier", Lang::Fr)
-        .await
-        .expect("french fallback answers");
-
-    let requests = server.requests();
-    assert_eq!(
-        requests[0]
-            .headers
-            .get("accept-language")
-            .map(String::as_str),
-        Some("en-US,en;q=0.9")
-    );
-    assert!(requests[2].path.starts_with("/w/en/api.php?"));
-    assert_eq!(
-        requests[3]
-            .headers
-            .get("accept-language")
-            .map(String::as_str),
-        Some("fr-FR,fr;q=0.9,en;q=0.8")
-    );
-    assert!(requests[5].path.starts_with("/w/fr/api.php?"));
 }

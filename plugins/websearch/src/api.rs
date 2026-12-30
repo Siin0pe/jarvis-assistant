@@ -1,9 +1,6 @@
 //! `websearch.query_api`: ask a public JSON API, and give the model its
 //! answer whole when it is short, else the fields it asks for.
 
-mod rows;
-
-use jiff::ZonedDateTime;
 use serde_json::Value;
 
 use crate::body::read_limited;
@@ -23,8 +20,8 @@ pub struct ApiAnswer {
     pub url: String,
     /// Its host, named as the source.
     pub site: String,
-    /// The fields asked for, one by line, or the whole answer as compact
-    /// JSON when none was asked or one is missing.
+    /// The fields asked for, one by line, or the whole answer as it came
+    /// when none was asked or one is missing.
     pub text: String,
     /// The fields asked for that the answer does not have, in their order.
     pub missing: Vec<String>,
@@ -34,10 +31,9 @@ pub struct ApiAnswer {
 
 impl WebSearch {
     /// Asks `address` and keeps `fields`, each a JSON Pointer (RFC 6901)
-    /// into the answer as the model reads it (parallel lists as rows, dates
-    /// with their weekday); the whole answer when there is none or when one
-    /// is missing: the model then reads the right name instead of guessing
-    /// again.
+    /// into the answer; the whole answer, as it came, when there is none or
+    /// when one is missing: the model then reads the right name instead of
+    /// guessing again.
     ///
     /// # Errors
     ///
@@ -52,8 +48,9 @@ impl WebSearch {
             return Err(Error::AnswerTooLong);
         }
         let answer: Value = serde_json::from_slice(&body).map_err(Error::NotJson)?;
-        let answer = rows::readable(answer, ZonedDateTime::now().date());
-        let (kept, missing) = kept(&answer, fields);
+        // Nothing is replaced: the parse above took the body as UTF-8.
+        let whole = String::from_utf8_lossy_owned(body);
+        let (kept, missing) = kept(&answer, whole, fields);
         let (text, truncated) = truncate(kept, MAX_ANSWER_BYTES);
         Ok(ApiAnswer {
             site: site_of(&url),
@@ -65,9 +62,9 @@ impl WebSearch {
     }
 }
 
-/// `fields` of `answer`, one by line, and those it does not have; `answer`
-/// whole when there is none, or when one is missing.
-fn kept(answer: &Value, fields: &[String]) -> (String, Vec<String>) {
+/// `fields` of `answer`, one by line, and those it does not have; `whole`
+/// when there is none, or when one is missing.
+fn kept(answer: &Value, whole: String, fields: &[String]) -> (String, Vec<String>) {
     let mut lines = Vec::new();
     let mut missing = Vec::new();
     for field in fields {
@@ -77,7 +74,7 @@ fn kept(answer: &Value, fields: &[String]) -> (String, Vec<String>) {
         }
     }
     let text = if lines.is_empty() || !missing.is_empty() {
-        answer.to_string()
+        whole
     } else {
         lines.join("\n")
     };
