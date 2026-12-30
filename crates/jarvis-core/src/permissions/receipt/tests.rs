@@ -171,7 +171,7 @@ fn each_core_tool_that_changes_something_words_its_receipt() {
         ),
         (
             "plugins.enable",
-            json!({ "plugin": "Fichiers" }),
+            json!({ "plugin": "jarvis.files" }),
             "Fonction activée",
         ),
         (

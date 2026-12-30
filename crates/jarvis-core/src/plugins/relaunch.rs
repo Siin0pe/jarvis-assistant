@@ -13,7 +13,7 @@ use tokio::sync::Notify;
 
 use super::PluginHost;
 use super::state::{Entry, Inner};
-use crate::plugins_tool::{PluginControl, PluginLink, SpokenTool, is_named};
+use crate::plugins_tool::{PluginControl, PluginLink, SpokenTool, is_id};
 
 /// How long `plugins.enable` waits for the newly started plugin (and any
 /// plugins it requires) to register their tools within the same turn
@@ -42,22 +42,22 @@ impl PluginHost {
         }
     }
 
-    /// The plugin whose name or id is `said`, whatever the case.
+    /// The plugin whose id is `said`, whatever the case.
     fn find(&self, said: &str) -> Result<(PluginId, String), String> {
         let plugins = self.inner.plugins.lock();
         plugins
             .iter()
-            .find(|(_, entry)| is_named(&entry.plugin.manifest, said))
+            .find(|(_, entry)| is_id(&entry.plugin.manifest, said))
             .map(|(id, entry)| {
                 let name = entry.plugin.manifest.plugin.name.get(Lang::En);
                 (id.clone(), name.to_owned())
             })
             .ok_or_else(|| {
-                let names: Vec<&str> = plugins
+                let ids: Vec<&str> = plugins
                     .values()
-                    .map(|entry| entry.plugin.manifest.plugin.name.get(Lang::En))
+                    .map(|entry| entry.plugin.manifest.plugin.id.as_str())
                     .collect();
-                format!("no such plugin; the plugins are: {}", names.join(", "))
+                format!("no such plugin; the plugins are: {}", ids.join(", "))
             })
     }
 }

@@ -1,6 +1,6 @@
 # ADR-0187: Move the connection catalogue and official services list from the core to `jarvis-plugins`
 
-- Status: Proposed
+- Status: Proposed; the search aliases (`also`) of `KnownServer` are removed by [ADR-0207](ADR-0207-plugin-and-service-by-identifier.md)
 - Date: 2026-12-29
 - Tickets: JAR-724, JAR-793
 - Supersedes (in part): point 1 of [ADR-0104](ADR-0104-connection-catalogue.md) ("The catalogue lives in the core") and point 4 of [ADR-0140](ADR-0140-mcp-server-search.md) ("« Officiel » comes from a list written in the core")

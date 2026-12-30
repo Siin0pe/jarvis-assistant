@@ -91,15 +91,20 @@ fn an_account_already_linked_gets_no_card() {
         ),
         // Unreadable: the gate refuses it with its reason.
         ("m3".to_owned(), call(CORE_PLUGIN, json!({}))),
+        (
+            "m4".to_owned(),
+            call(CORE_PLUGIN, json!({ "account": "yahoo" })),
+        ),
     ];
     let (run, linked) = split_linked(calls, &[agenda], false);
     let run: Vec<&str> = run.iter().map(|(id, _)| id.as_str()).collect();
     assert_eq!(run, ["m2", "m3"]);
+    let text = format!("{NOT_LINKABLE} Accounts that can be linked: google_calendar.");
     assert_eq!(
         linked,
-        [ChatMessage::Tool {
-            call_id: "m1".to_owned(),
-            text: NOT_LINKABLE.to_owned()
-        }]
+        ["m1", "m4"].map(|call_id| ChatMessage::Tool {
+            call_id: call_id.to_owned(),
+            text: text.clone()
+        })
     );
 }

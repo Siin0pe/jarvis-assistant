@@ -53,7 +53,7 @@ left to do.";
 /// Introduces the plugins that are off: a request one of them serves gets
 /// the plugin offered, never « I cannot » (ADR-0099).
 pub(crate) const OFF_PLUGINS: &str = "Plugins installed but off: when a request needs one, \
-never say you cannot; call plugins.enable with its name, and the user turns it on from a card.\n";
+never say you cannot; call plugins.enable with its id, and the user turns it on from a card.\n";
 
 /// Introduces the user's online accounts: the model claims none that is not
 /// listed, and describes no screen it was not told of (JAR-447: it said « you
@@ -185,7 +185,7 @@ pub(crate) fn system_prompt(
         for plugin in off {
             let description = plugin.description.trim().trim_end_matches('.');
             let separator = if description.is_empty() { "" } else { ": " };
-            prompt.extend(["- ", plugin.name.as_str(), separator, description, "\n"]);
+            prompt.extend(["- ", plugin.id.as_str(), separator, description, "\n"]);
         }
     }
     prompt.push_str(CONNECTIONS);
