@@ -41,9 +41,7 @@ fn recover_in(
     engine.start_short(short.word(speech)?, Lang::Fr);
     loop {
         if let ShortStep::Done(heard) = engine.step_short().unwrap() {
-            return heard.and_then(|heard| {
-                (!heard.text.trim().is_empty()).then_some(heard.text)
-            });
+            return heard.and_then(|heard| (!heard.text.trim().is_empty()).then_some(heard.text));
         }
     }
 }
@@ -136,10 +134,7 @@ fn only_the_last_seconds_are_kept_and_a_gap_starts_afresh() {
         Some("non".to_owned())
     );
     // Speech that is no longer kept gives nothing.
-    assert_eq!(
-        recover_in(&mut short, &mut stt, 0..position(1_000)),
-        None
-    );
+    assert_eq!(recover_in(&mut short, &mut stt, 0..position(1_000)), None);
 }
 
 #[test]

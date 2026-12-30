@@ -55,20 +55,8 @@ mod tests {
             assert_eq!(ShortAnswer::of_word(word), Some(answer), "{word}");
         }
         for word in [
-            "ouais",
-            "ouai",
-            "ouaip",
-            "ouii",
-            "nan",
-            "nono",
-            "yeah",
-            "yep",
-            "yup",
-            "yea",
-            "nope",
-            "nah",
-            "arrete",
-            "stoppe",
+            "ouais", "ouai", "ouaip", "ouii", "nan", "nono", "yeah", "yep", "yup", "yea", "nope",
+            "nah", "arrete", "stoppe",
         ] {
             assert_eq!(ShortAnswer::of_word(word), None, "{word}");
         }
