@@ -203,7 +203,7 @@
 
   @keyframes beat {
     50% {
-      opacity: 0.35;
+      opacity: var(--opacity-beat);
     }
   }
 

@@ -13,7 +13,7 @@
     display: inline-block;
     padding: var(--space-4) var(--space-8);
     border: var(--stroke-hairline) solid var(--color-line-strong);
-    border-bottom-width: 2px;
+    border-bottom-width: var(--stroke-mark);
     border-radius: var(--radius);
     background: var(--color-surface);
     color: var(--color-text);

@@ -251,7 +251,7 @@
     color: var(--color-text-muted);
     background: transparent;
     border: 0;
-    border-bottom: 2px solid transparent;
+    border-bottom: var(--stroke-mark) solid transparent;
     cursor: pointer;
   }
 

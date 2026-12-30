@@ -26,10 +26,10 @@
     flex: none;
     width: var(--space-24);
     height: var(--space-24);
-    border: 2px solid var(--color-line-faint);
+    border: var(--stroke-mark) solid var(--color-line-faint);
     border-top-color: var(--color-accent);
     border-radius: 50%;
-    animation: turn 1s linear infinite;
+    animation: turn var(--duration-caret) linear infinite;
   }
 
   .still {

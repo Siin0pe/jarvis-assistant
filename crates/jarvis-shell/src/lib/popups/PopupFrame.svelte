@@ -284,7 +284,7 @@
 
   /* Over the HUD's own layers when not modal, under the approval card. */
   .center {
-    z-index: 90;
+    z-index: var(--layer-dialog);
     inset: 0;
     width: min(1200px, calc(100vw - 2 * var(--space-32)));
     height: min(732px, calc(100vh - 2 * var(--space-32)));

@@ -14,7 +14,7 @@
 <style>
   svg {
     flex: none;
-    border-bottom: 1px solid color-mix(in srgb, currentcolor 18%, transparent);
+    border-bottom: var(--stroke-hairline) solid var(--color-sparkline);
   }
 
   path {
