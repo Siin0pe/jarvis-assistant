@@ -290,6 +290,7 @@ pub(crate) async fn wired_gate(
             installation: &[INSTALLATION],
         },
         settings,
+        Arc::new(jarvis_protocol::mock::known_services()),
     )
     .unwrap()
     .with_objects(Arc::clone(&registry) as Arc<dyn ObjectReader>);

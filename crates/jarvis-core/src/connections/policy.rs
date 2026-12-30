@@ -8,8 +8,7 @@
 //! of another server unless its name says it only reads, drafts or labels: a
 //! catalogue server's name can only make a tool asked more, never less.
 
-use jarvis_protocol::connection::{gmail, outlook};
-use jarvis_protocol::{CatalogueId, MailUse, PermissionReason, ToolAccess, ToolPolicy, ToolSpec};
+use jarvis_protocol::{KnownServer, MailUse, PermissionReason, ToolAccess, ToolPolicy, ToolSpec};
 
 use super::words::{self, Words};
 use crate::messages;
@@ -58,32 +57,22 @@ const WRITES: [&str; 8] = [
     "create", "add", "update", "set", "write", "insert", "upload", "edit",
 ];
 
-/// Whether `tool` of `server` sends a mail to the recipients its arguments
-/// name.
-fn sends_mail(server: Option<CatalogueId>, tool: &str) -> bool {
-    match server {
-        Some(CatalogueId::Gmail) => [gmail::SEND_MESSAGE, gmail::FORWARD].contains(&tool),
-        Some(CatalogueId::Outlook) => tool == outlook::SEND_MESSAGE,
-        _ => false,
-    }
-}
-
-/// Why `tool`, of the catalogue's `server` or of another one, asks. The
-/// catalogue's servers offer a closed list of tools, so a name is enough to
-/// tell which of them cannot be taken back, and which of a mailbox's send a mail.
-/// Another server's name does not say what it sends, nor what its `to` is.
-pub(super) fn reason(server: Option<CatalogueId>, tool: &str) -> PermissionReason {
-    if sends_mail(server, tool) {
-        return PermissionReason::SendMail;
+/// Why `tool`, of the catalogue's `server` or of another one, asks. A
+/// catalogue service may declare why a tool asks; otherwise the catalogue's
+/// servers offer a closed list of tools, so a name is enough to tell which
+/// of them cannot be taken back. Another server's name says nothing.
+pub(super) fn reason(server: Option<&KnownServer>, tool: &str) -> PermissionReason {
+    if let Some(reason) = server
+        .and_then(|server| server.tool(tool))
+        .and_then(|tool| tool.confirm)
+    {
+        return reason;
     }
     let name = tool.to_lowercase();
     let holds = |words: &[&str]| words.iter().any(|word| name.contains(word));
     let unknown = server.is_none()
         && (holds(&WRITES) || !REVERSIBLE_VERBS.contains(&first_word(tool).as_str()));
-    // Graph mails the guests itself (ADR-0189): an event is never written unasked.
-    let mails_guests = server == Some(CatalogueId::OutlookCalendar)
-        && matches!(tool, outlook::CREATE_EVENT | outlook::UPDATE_EVENT);
-    if holds(&IRREVERSIBLE) || unknown || mails_guests {
+    if holds(&IRREVERSIBLE) || unknown {
         PermissionReason::OnlineIrreversible
     } else {
         PermissionReason::OnlineService
@@ -119,24 +108,15 @@ fn first_word(tool: &str) -> String {
 /// The end of the name of an argument that holds an object's id.
 const ID_SUFFIX: &str = "Id";
 
-/// Those that no tool has to give first: the main calendar is `primary` or
-/// the account's address, and the colours are a fixed list.
-const KNOWN_IDS: [&str; 2] = ["calendarId", "colorId"];
-
-/// The arguments of `spec` that name a mail, a thread or an event by an id
-/// only `server` gives, as JSON pointers: the model passes one it read, never
-/// one it made up (ADR-0112). None for a file, whose id the user may give in
-/// a link, nor for a server Jarvis does not know, whose names say nothing.
-fn given_ids(server: Option<CatalogueId>, spec: &ToolSpec) -> Vec<String> {
-    if !matches!(
-        server,
-        Some(
-            CatalogueId::Gmail
-                | CatalogueId::GoogleCalendar
-                | CatalogueId::Outlook
-                | CatalogueId::OutlookCalendar
-        )
-    ) {
+/// The arguments of `spec` that name an object by an id only `server` gives,
+/// as JSON pointers: the model passes one it read, never one it made up
+/// (ADR-0112). None for a file, whose id the user may give in a link, nor
+/// for a server Jarvis does not know, whose names say nothing.
+fn given_ids(server: Option<&KnownServer>, spec: &ToolSpec) -> Vec<String> {
+    let Some(server) = server else {
+        return Vec::new();
+    };
+    if !server.ids.required {
         return Vec::new();
     }
     let Some(properties) = spec.input_schema["properties"].as_object() else {
@@ -144,7 +124,7 @@ fn given_ids(server: Option<CatalogueId>, spec: &ToolSpec) -> Vec<String> {
     };
     properties
         .keys()
-        .filter(|name| name.ends_with(ID_SUFFIX) && !KNOWN_IDS.contains(&name.as_str()))
+        .filter(|name| name.ends_with(ID_SUFFIX) && !server.ids.except.contains(name))
         .map(|name| format!("/{name}"))
         .collect()
 }
@@ -152,7 +132,7 @@ fn given_ids(server: Option<CatalogueId>, spec: &ToolSpec) -> Vec<String> {
 /// The gate's metadata for `spec`, a tool of a connection's server: the
 /// catalogue's `server`, or another one. Its words and why it asks depend on
 /// it.
-pub(super) fn for_tool(server: Option<CatalogueId>, spec: &ToolSpec) -> ToolPolicy {
+pub(super) fn for_tool(server: Option<&KnownServer>, spec: &ToolSpec) -> ToolPolicy {
     let Words { label, receipt } = words::of(server, &spec.name);
     ToolPolicy {
         ids: given_ids(server, spec),
@@ -206,16 +186,30 @@ pub(super) fn for_local_tool(spec: &ToolSpec) -> ToolPolicy {
 
 #[cfg(test)]
 mod tests {
+    use jarvis_protocol::connection::outlook;
+    use jarvis_protocol::mock::known_services;
+
     use super::*;
+
+    fn server(id: &str) -> Option<KnownServer> {
+        known_services()
+            .servers
+            .into_iter()
+            .find(|server| server.entry.id.as_str() == id)
+    }
+
+    fn spec(name: &str) -> ToolSpec {
+        ToolSpec {
+            name: name.to_owned(),
+            description: String::new(),
+            input_schema: serde_json::json!({ "type": "object" }),
+        }
+    }
 
     #[test]
     fn a_connection_tool_is_a_change_that_asks_by_default() {
-        let spec = ToolSpec {
-            name: "events.create".to_owned(),
-            description: "Creates an event.".to_owned(),
-            input_schema: serde_json::json!({ "type": "object" }),
-        };
-        let policy = for_tool(Some(CatalogueId::GoogleCalendar), &spec);
+        let server = server("google_calendar");
+        let policy = for_tool(server.as_ref(), &spec("events.create"));
         assert_eq!(policy.confirm, Some(PermissionReason::OnlineService));
         assert!(!policy.access.reads_only());
         assert!(policy.untrusted_output);
@@ -224,12 +218,7 @@ mod tests {
 
     #[test]
     fn a_local_connections_tool_asks_by_default_and_allows_always() {
-        let spec = ToolSpec {
-            name: "delete_everything".to_owned(),
-            description: "Changes something.".to_owned(),
-            input_schema: serde_json::json!({ "type": "object" }),
-        };
-        let policy = for_local_tool(&spec);
+        let policy = for_local_tool(&spec("delete_everything"));
         assert_eq!(policy.confirm, Some(PermissionReason::OnlineService));
         assert!(!policy.confirm.unwrap().this_time_only());
         assert!(!policy.access.reads_only());
@@ -251,26 +240,20 @@ mod tests {
             ("search_threads", None),
             ("delete_draft", None),
         ] {
-            let spec = ToolSpec {
-                name: name.to_owned(),
-                description: String::new(),
-                input_schema: serde_json::json!({ "type": "object" }),
-            };
-            let known = for_tool(Some(CatalogueId::Gmail), &spec);
+            let tool = spec(name);
+            let gmail = server("gmail");
+            let known = for_tool(gmail.as_ref(), &tool);
             assert_eq!(known.mail, expected, "{name}");
-            assert_eq!(for_local_tool(&spec).mail, expected, "{name}");
+            assert_eq!(for_local_tool(&tool).mail, expected, "{name}");
         }
     }
 
     #[test]
     fn a_lookup_jarvis_knows_is_judged_as_any_other_tool() {
-        let spec = ToolSpec {
-            name: "search_threads".to_owned(),
-            description: "Searches.".to_owned(),
-            input_schema: serde_json::json!({ "type": "object" }),
-        };
-        let known = for_tool(Some(CatalogueId::Gmail), &spec);
-        let other = for_tool(None, &spec);
+        let tool = spec("search_threads");
+        let gmail = server("gmail");
+        let known = for_tool(gmail.as_ref(), &tool);
+        let other = for_tool(None, &tool);
         assert_eq!(known.receipt, None);
         assert_eq!(
             ToolPolicy {
@@ -283,9 +266,10 @@ mod tests {
 
     #[test]
     fn outlooks_sending_alone_is_asked_each_time_and_its_draft_is_a_draft() {
+        let outlook = server("outlook");
         for &tool in outlook::OFFERED {
             assert_eq!(
-                reason(Some(CatalogueId::Outlook), tool).this_time_only(),
+                reason(outlook.as_ref(), tool).this_time_only(),
                 tool == outlook::SEND_MESSAGE,
                 "{tool}"
             );
@@ -294,10 +278,11 @@ mod tests {
         assert_eq!(mail_use(outlook::CREATE_DRAFT), Some(MailUse::Drafts));
         assert_eq!(mail_use(outlook::SEARCH_MESSAGES), None);
 
+        let calendar = server("outlook_calendar");
         for &tool in outlook::CALENDAR_OFFERED {
             let writes = [outlook::CREATE_EVENT, outlook::UPDATE_EVENT].contains(&tool);
             assert_eq!(
-                reason(Some(CatalogueId::OutlookCalendar), tool).this_time_only(),
+                reason(calendar.as_ref(), tool).this_time_only(),
                 writes,
                 "{tool}"
             );
@@ -307,72 +292,69 @@ mod tests {
 
     #[test]
     fn an_id_of_a_mail_or_an_event_must_come_from_a_tool() {
-        let ids = |server, names: &[&str]| {
+        let ids = |id: Option<&str>, names: &[&str]| {
             let properties: serde_json::Map<_, _> = names
                 .iter()
                 .map(|&name| (name.to_owned(), serde_json::json!({ "type": "string" })))
                 .collect();
-            let spec = ToolSpec {
+            let tool = ToolSpec {
                 name: "get".to_owned(),
                 description: String::new(),
                 input_schema: serde_json::json!({ "type": "object", "properties": properties }),
             };
-            for_tool(server, &spec).ids
+            let server = id.and_then(server);
+            for_tool(server.as_ref(), &tool).ids
         };
         assert_eq!(
-            ids(Some(CatalogueId::Gmail), &["threadId", "body", "labelIds"]),
+            ids(Some("gmail"), &["threadId", "body", "labelIds"]),
             ["/threadId"]
         );
         assert_eq!(
             ids(
-                Some(CatalogueId::GoogleCalendar),
+                Some("google_calendar"),
                 &["calendarId", "colorId", "eventId"]
             ),
             ["/eventId"]
         );
-        assert_eq!(
-            ids(Some(CatalogueId::Outlook), &["messageId"]),
-            ["/messageId"]
-        );
-        assert_eq!(
-            ids(Some(CatalogueId::OutlookCalendar), &["eventId"]),
-            ["/eventId"]
-        );
+        assert_eq!(ids(Some("outlook"), &["messageId"]), ["/messageId"]);
+        assert_eq!(ids(Some("outlook_calendar"), &["eventId"]), ["/eventId"]);
         // The user may paste a file's link, and another server's names say
         // nothing sure.
-        assert_eq!(ids(Some(CatalogueId::GoogleDrive), &["fileId"]), [""; 0]);
+        assert_eq!(ids(Some("google_drive"), &["fileId"]), [""; 0]);
         assert_eq!(ids(None, &["threadId"]), [""; 0]);
     }
 
     #[test]
     fn only_the_mail_servers_own_sending_tools_send_a_mail() {
-        let asks = |server, tool: &str| {
-            let spec = ToolSpec {
-                name: tool.to_owned(),
-                description: String::new(),
-                input_schema: serde_json::json!({ "type": "object" }),
-            };
-            for_tool(server, &spec).confirm
+        let asks = |id: Option<&str>, tool: &str| {
+            let server = id.and_then(server);
+            for_tool(server.as_ref(), &spec(tool)).confirm
         };
-        let sending = |server, offered: &[&'static str]| -> Vec<&'static str> {
+        let sending = |id: &str, offered: &[&'static str]| -> Vec<&'static str> {
             offered
                 .iter()
                 .copied()
-                .filter(|tool| asks(Some(server), tool) == Some(PermissionReason::SendMail))
+                .filter(|tool| asks(Some(id), tool) == Some(PermissionReason::SendMail))
                 .collect()
         };
-        let mut names = sending(CatalogueId::Gmail, gmail::OFFERED);
-        assert_eq!(names, [gmail::SEND_MESSAGE, gmail::FORWARD]);
-        let from_outlook = sending(CatalogueId::Outlook, outlook::OFFERED);
+        let mut names = sending("gmail", jarvis_protocol::connection::gmail::OFFERED);
+        assert_eq!(
+            names,
+            [
+                jarvis_protocol::connection::gmail::SEND_MESSAGE,
+                jarvis_protocol::connection::gmail::FORWARD
+            ]
+        );
+        let from_outlook = sending("outlook", outlook::OFFERED);
         assert_eq!(from_outlook, [outlook::SEND_MESSAGE]);
         names.extend(from_outlook);
         // The same names elsewhere may send anything, or nothing.
-        for server in [None, Some(CatalogueId::GoogleCalendar)] {
+        for id in [None, Some("google_calendar")] {
             for tool in names.iter().chain(&["delete_forwarding_rule"]) {
                 assert_eq!(
-                    asks(server, tool),
+                    asks(id, tool),
                     Some(PermissionReason::OnlineIrreversible),
-                    "{server:?} {tool}"
+                    "{id:?} {tool}"
                 );
             }
         }
@@ -380,7 +362,7 @@ mod tests {
 
     #[test]
     fn a_tool_that_sends_shares_or_deletes_is_asked_each_time() {
-        let server = Some(CatalogueId::Gmail);
+        let gmail = server("gmail");
         for tool in [
             "send_message",
             "sendMail",
@@ -410,7 +392,7 @@ mod tests {
             "merge_branches",
             "move_file",
         ] {
-            assert!(reason(server, tool).this_time_only(), "{tool}");
+            assert!(reason(gmail.as_ref(), tool).this_time_only(), "{tool}");
         }
         for tool in [
             "create_draft",
@@ -427,7 +409,7 @@ mod tests {
             "read_slide_page",
             "add_slide",
         ] {
-            assert!(!reason(server, tool).this_time_only(), "{tool}");
+            assert!(!reason(gmail.as_ref(), tool).this_time_only(), "{tool}");
         }
     }
 

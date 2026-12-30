@@ -20,16 +20,39 @@ import FunctionsSection from "./FunctionsSection.svelte";
 
 const entry = (id: CatalogueEntry["id"], name: string, url: string): CatalogueEntry => ({
   id,
-  name,
+  name: { en: name, fr: name },
+  connectionName: name,
   publisher: "Google",
   url,
   reads: ["mail"],
   changes: ["write_drafts"],
   signIn: "client_of_jarvis",
+  summary: { en: name, fr: name },
+  icon: "M3 6h18v13H3z",
+  link: {
+    title: { en: "Link it", fr: "Le lier" },
+    gives: { en: "It gives access", fr: "Ça donne accès" },
+    action: { en: "Link", fr: "Lier" },
+  },
 });
 
-const AGENDA = entry("google_calendar", "Google Agenda", "https://calendarmcp.googleapis.com/mcp/v1");
-const GMAIL = entry("gmail", "Gmail", "https://gmailmcp.googleapis.com/mcp/v1");
+const AGENDA: CatalogueEntry = {
+  ...entry("google_calendar", "Google Agenda", "https://calendarmcp.googleapis.com/mcp/v1"),
+  name: { en: "Google Calendar", fr: "Google Agenda" },
+  summary: { en: "Your events and availability", fr: "Tes événements et tes disponibilités" },
+  example: { en: "What do I have tomorrow?", fr: "Qu'est-ce que j'ai demain ?" },
+};
+const GMAIL: CatalogueEntry = {
+  ...entry("gmail", "Gmail", "https://gmailmcp.googleapis.com/mcp/v1"),
+  summary: {
+    en: "Your e-mails and drafts. Requires a Gmail mailbox.",
+    fr: "Tes mails et tes brouillons. Il faut une boîte Gmail.",
+  },
+  example: {
+    en: "Did I get any important e-mails today?",
+    fr: "J'ai reçu des e-mails importants aujourd'hui ?",
+  },
+};
 
 const info = (id: string, name: string, url: string): ConnectionInfo => ({
   connection: { kind: "online", id, name, url, publisher: null },
@@ -127,10 +150,10 @@ const connectionCommands = (sent: Command[]) =>
 /** `service` chosen, added and connected. */
 async function ready(service: CatalogueEntry, answers: Answers) {
   const window = await open({
-    "connection.add": { status: "connection", connection: info("c2", service.name, service.url) },
+    "connection.add": { status: "connection", connection: info("c2", service.connectionName, service.url) },
     ...answers,
   });
-  await enter(window.dialog(), service.name);
+  await enter(window.dialog(), service.connectionName);
   button(window.dialog(), texts.connections.connect).click();
   await settle();
   publish(window.store, { status: "connected", tools: [] });
@@ -175,12 +198,31 @@ describe("the window that adds a connection", () => {
     expect(dialog().textContent).toContain(texts.connections.dialog.knownBy("Google"));
   });
 
+  it("shows a test service from what its catalogue entry carries", async () => {
+    const custom: CatalogueEntry = {
+      ...entry("service_de_test", "Service de test", "https://test.example/mcp"),
+      name: { en: "Test service", fr: "Service de test" },
+      summary: { en: "Un service de test", fr: "Un service de test" },
+      icon: "M1 2h3v4H1z",
+    };
+    const { dialog } = await open({
+      "connection.catalogue": { status: "connection_catalogue", entries: [custom] },
+    });
+    const option = [...dialog().querySelectorAll('[role="option"]')].find(
+      (one) => one.querySelector(".name")?.textContent === "Service de test",
+    );
+    expect(option?.querySelector(".what")?.textContent).toBe("Un service de test");
+    expect(option?.querySelector("svg path")?.getAttribute("d")).toBe("M1 2h3v4H1z");
+  });
+
   it("tells under Gmail that a Gmail mailbox is required, before linking", async () => {
     const { dialog } = await open();
     const gmail = [...dialog().querySelectorAll('[role="option"]')].find(
       (option) => option.querySelector(".name")?.textContent === "Gmail",
     );
-    expect(gmail?.querySelector(".what")?.textContent).toBe(texts.connections.dialog.summary.gmail);
+    expect(gmail?.querySelector(".what")?.textContent).toBe(
+      "Tes mails et tes brouillons. Il faut une boîte Gmail.",
+    );
     expect(gmail?.querySelector(".what")?.textContent).toContain("Il faut une boîte Gmail.");
   });
 
@@ -723,7 +765,7 @@ describe("the window that adds a connection", () => {
   it.each([
     [AGENDA, "Qu'est-ce que j'ai demain ?"],
     [GMAIL, "J'ai reçu des e-mails importants aujourd'hui ?"],
-  ])("offers the example of $name once connected, and sends it with « Essayer »", async (service, example) => {
+  ])("offers the example of $connectionName once connected, and sends it with « Essayer »", async (service, example) => {
     const window = await ready(service, { "turn.submit": { status: "accepted" } });
     expect(window.dialog().textContent).toContain(`« ${example} »`);
     const described = button(window.dialog(), "Essayer").getAttribute("aria-describedby") ?? "";

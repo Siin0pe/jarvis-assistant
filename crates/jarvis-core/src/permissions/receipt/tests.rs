@@ -6,6 +6,23 @@ use crate::permissions::assess::core_policy;
 use crate::permissions::test_support::call;
 use ToolOutcome::{Done, Failed, Refused};
 
+fn receipt(
+    call: &ToolCall,
+    rules: &ToolRules,
+    outcome: ToolOutcome,
+    name: Option<&str>,
+    lang: Lang,
+) -> Option<String> {
+    super::receipt(
+        call,
+        rules,
+        outcome,
+        name,
+        lang,
+        &jarvis_protocol::mock::known_services(),
+    )
+}
+
 /// `reminders.cancel` as its manifest describes it.
 fn cancel() -> ToolRules {
     ToolRules {

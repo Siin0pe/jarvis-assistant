@@ -5,26 +5,21 @@ use super::*;
 
 /// The accounts of the catalogue, none linked.
 pub(super) fn every_account() -> [LinkableAccount; 8] {
-    let account = |id, name: &str| LinkableAccount {
-        id,
+    let account = |id: &str, name: &str| LinkableAccount {
+        id: jarvis_protocol::CatalogueId::new(id),
         name: jarvis_protocol::ConnectionText::new(name).unwrap(),
         recorded: false,
+        mailbox: matches!(id, "gmail" | "outlook"),
     };
     [
-        account(
-            jarvis_protocol::CatalogueId::GoogleCalendar,
-            "Google Agenda",
-        ),
-        account(jarvis_protocol::CatalogueId::Gmail, "Gmail"),
-        account(jarvis_protocol::CatalogueId::GoogleDrive, "Google Drive"),
-        account(jarvis_protocol::CatalogueId::GoogleSheets, "Google Sheets"),
-        account(jarvis_protocol::CatalogueId::GoogleDocs, "Google Docs"),
-        account(jarvis_protocol::CatalogueId::GoogleSlides, "Google Slides"),
-        account(jarvis_protocol::CatalogueId::Outlook, "Outlook"),
-        account(
-            jarvis_protocol::CatalogueId::OutlookCalendar,
-            "Agenda Outlook",
-        ),
+        account("google_calendar", "Google Agenda"),
+        account("gmail", "Gmail"),
+        account("google_drive", "Google Drive"),
+        account("google_sheets", "Google Sheets"),
+        account("google_docs", "Google Docs"),
+        account("google_slides", "Google Slides"),
+        account("outlook", "Outlook"),
+        account("outlook_calendar", "Agenda Outlook"),
     ]
 }
 

@@ -2,6 +2,8 @@
 
 import type { CatalogueEntry } from "../../protocol/CatalogueEntry";
 import type { FoundServer } from "../../protocol/FoundServer";
+import { language } from "../../language.svelte";
+import { localized } from "../../localized";
 import { texts } from "../../texts";
 import { proposedName, type Service } from "../connections";
 
@@ -13,8 +15,8 @@ export function isOfficial(service: Service): boolean {
 /** The header of a server of the catalogue. */
 export function knownHeader(entry: CatalogueEntry) {
   return {
-    service: entry.id,
-    name: entry.name,
+    icon: entry.icon,
+    name: localized(entry.name, language()),
     tag: texts.connections.dialog.knownBy(entry.publisher),
     trusted: true,
   };
@@ -28,7 +30,7 @@ export function letterOf(name: string): string {
 /** The header of a server a search found, under the service's name as typed. */
 export function foundHeader(server: FoundServer, name: string) {
   return {
-    service: null,
+    icon: null,
     name,
     letter: letterOf(name),
     tag: server.official ? texts.connections.dialog.official : texts.connections.dialog.unofficial,

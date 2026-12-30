@@ -110,6 +110,7 @@ async fn wire(
             installation: &[perm::INSTALLATION],
         },
         perm::settings(),
+        Arc::new(jarvis_protocol::mock::known_services()),
     )
     .unwrap();
     let voice = Arc::new(MockVoiceLink::default());

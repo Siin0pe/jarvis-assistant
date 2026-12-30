@@ -184,7 +184,11 @@ impl ServerSearch {
             .servers
             .iter()
             .filter(|known| {
-                name_shaped(known.entry.name.as_str()) == wanted
+                known
+                    .entry
+                    .name
+                    .values()
+                    .any(|text| name_shaped(text) == wanted)
                     || known.also.contains(&wanted.as_str())
             })
             .peekable();

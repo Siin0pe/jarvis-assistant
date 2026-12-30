@@ -94,8 +94,9 @@ pub use connection::{
     ConnectionEnvVariable, ConnectionFailure, ConnectionInfo, ConnectionInputError,
     ConnectionMetadata, ConnectionReading, ConnectionSearch, ConnectionSecret, ConnectionState,
     ConnectionStore, ConnectionText, ConnectionTool, ConnectionUrl, ConnectionVault, FoundServer,
-    KnownServer, KnownServices, KnownSuggestion, McpConnector, OfficialService, RegistryEntry,
-    RegistryError, RegistryRemote, ServerOrigin, ServerRegistry, validate_local,
+    KnownIds, KnownServer, KnownServices, KnownSuggestion, KnownTool, McpConnector,
+    OfficialService, RegistryEntry, RegistryError, RegistryRemote, SERVICE_ICON_MAX_CHARS,
+    ServerOrigin, ServerRegistry, ServiceIcon, ServiceLink, validate_local,
 };
 pub use context_size::ContextSize;
 pub use cpu::{CpuProbe, Hardware};
@@ -194,4 +195,4 @@ pub use weather::{PLUGIN_WEATHER_METHOD, PluginWeather, Sky, WeatherReading};
 /// Version of the protocol exchanged between components.
 ///
 /// Bump it on any breaking change to a serialized type.
-pub const PROTOCOL_VERSION: u32 = 96;
+pub const PROTOCOL_VERSION: u32 = 97;

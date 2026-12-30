@@ -23,6 +23,7 @@ use crate::{PlanFacts, PlanGate};
 mod fakes;
 mod linked;
 mod local;
+mod service;
 
 use fakes::{FakeConnector, FakeServers, MemoryStore, MemoryVault, Paths, PermissionSaves, Script};
 
@@ -77,6 +78,7 @@ fn setup_with_rules(
             forbidden_folders: Vec::new(),
             folder_deletion: false,
         },
+        Arc::new(jarvis_protocol::mock::known_services()),
     )
     .expect("a valid permission gate");
     let host = ConnectionHost::new(
@@ -238,7 +240,7 @@ async fn connects_after_a_sign_in_and_gives_untrusted_tools_to_the_gate() {
 async fn a_known_servers_tool_with_no_words_is_logged_and_another_servers_is_not() {
     let gmail = known_services()
         .entries()
-        .find(|entry| entry.id == CatalogueId::Gmail)
+        .find(|entry| entry.id == CatalogueId::new("gmail"))
         .unwrap()
         .url
         .clone();
@@ -277,7 +279,7 @@ async fn a_catalogue_servers_tool_carries_its_suggestion_and_another_servers_non
     let known = known_services();
     let gmail = known
         .entries()
-        .find(|entry| entry.id == CatalogueId::Gmail)
+        .find(|entry| entry.id == CatalogueId::new("gmail"))
         .unwrap()
         .url
         .clone();
@@ -554,7 +556,7 @@ async fn a_connection_the_user_confirmed_is_recorded_then_signed_in_once() {
 async fn a_known_server_this_build_cannot_sign_in_to_is_not_offered() {
     let gmail = known_services()
         .entries()
-        .find(|entry| entry.id == CatalogueId::Gmail)
+        .find(|entry| entry.id == CatalogueId::new("gmail"))
         .unwrap()
         .url
         .clone();
@@ -570,17 +572,17 @@ async fn a_known_server_this_build_cannot_sign_in_to_is_not_offered() {
     let CommandOutcome::ConnectionCatalogue { entries } = answered else {
         panic!("{answered:?}");
     };
-    let offered: Vec<CatalogueId> = entries.iter().map(|entry| entry.id).collect();
+    let offered: Vec<CatalogueId> = entries.iter().map(|entry| entry.id.clone()).collect();
     assert_eq!(
         offered,
         [
-            CatalogueId::GoogleCalendar,
-            CatalogueId::GoogleDrive,
-            CatalogueId::GoogleSheets,
-            CatalogueId::GoogleDocs,
-            CatalogueId::GoogleSlides,
-            CatalogueId::Outlook,
-            CatalogueId::OutlookCalendar,
+            CatalogueId::new("google_calendar"),
+            CatalogueId::new("google_drive"),
+            CatalogueId::new("google_sheets"),
+            CatalogueId::new("google_docs"),
+            CatalogueId::new("google_slides"),
+            CatalogueId::new("outlook"),
+            CatalogueId::new("outlook_calendar"),
         ]
     );
 }
@@ -757,10 +759,11 @@ async fn removing_a_connection_forgets_its_tools_rules_and_keeps_the_builtin_one
 
 #[test]
 fn a_receipt_names_an_account_as_its_entry_does() {
-    for entry in known_services().entries() {
+    let known = known_services();
+    for entry in known.entries() {
         assert_eq!(
-            crate::account_tool::account_name(entry.id, Lang::Fr),
-            entry.name.as_str()
+            crate::account_tool::account_name(&entry.id, Lang::Fr, &known).as_deref(),
+            Some(entry.name.get(Lang::Fr))
         );
     }
 }

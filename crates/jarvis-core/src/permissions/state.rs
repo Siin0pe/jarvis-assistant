@@ -6,8 +6,8 @@ use std::collections::HashMap;
 use std::path::Path;
 
 use jarvis_protocol::{
-    CONNECTION_OWNER_PREFIX, CORE_PLUGIN, Lang, MailUse, PermissionSettings, PluginId, ToolCall,
-    ToolEffect, ToolOutcome, ToolRules,
+    CONNECTION_OWNER_PREFIX, CORE_PLUGIN, KnownServices, Lang, MailUse, PermissionSettings,
+    PluginId, ToolCall, ToolEffect, ToolOutcome, ToolRules,
 };
 
 use super::assess::{self, FolderKey};
@@ -169,13 +169,14 @@ impl State {
         outcome: ToolOutcome,
         name: Option<&str>,
         lang: Lang,
+        known: &KnownServices,
     ) -> Option<String> {
         let policy = self.policy(call).or_else(|| {
             self.left
                 .get(&(call.plugin_id.clone(), call.tool.clone()))
                 .map(Cow::Borrowed)
         })?;
-        receipt(call, &policy, outcome, name, lang)
+        receipt(call, &policy, outcome, name, lang, known)
     }
 
     /// The tool `name` as the card names it in `lang`: its label, as the

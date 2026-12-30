@@ -14,6 +14,8 @@ import type { ConnectionState } from "../protocol/ConnectionState";
 import type { FoundServer } from "../protocol/FoundServer";
 import type { PermissionSettings } from "../protocol/PermissionSettings";
 import type { ToolPolicy } from "../protocol/ToolPolicy";
+import { language } from "../language.svelte";
+import { localized } from "../localized";
 import { texts } from "../texts";
 import { level } from "./tools";
 
@@ -180,7 +182,7 @@ export function looksLikeAddress(input: string): boolean {
 export function matching(entries: readonly CatalogueEntry[], query: string): CatalogueEntry[] {
   const wanted = query.trim().toLowerCase();
   return entries.filter((entry) =>
-    [entry.name, entry.publisher, texts.connections.dialog.summary[entry.id]]
+    [localized(entry.name, language()), entry.publisher, localized(entry.summary, language())]
       .join(" ")
       .toLowerCase()
       .includes(wanted),

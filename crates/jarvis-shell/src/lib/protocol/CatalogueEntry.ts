@@ -5,6 +5,9 @@ import type { ConnectionChange } from "./ConnectionChange";
 import type { ConnectionReading } from "./ConnectionReading";
 import type { ConnectionText } from "./ConnectionText";
 import type { ConnectionUrl } from "./ConnectionUrl";
+import type { Localized } from "./Localized";
+import type { ServiceIcon } from "./ServiceIcon";
+import type { ServiceLink } from "./ServiceLink";
 
 /**
  * One server of the catalogue, as `connection.catalogue` lists it.
@@ -15,9 +18,13 @@ export type CatalogueEntry = {
  */
 id: CatalogueId, 
 /**
- * Its name, as the user knows it (« Google Agenda »).
+ * Its name for the user, in each language (« Google Agenda »).
  */
-name: ConnectionText, 
+name: Localized, 
+/**
+ * Its name as the connection records it (« Google Agenda »).
+ */
+connectionName: ConnectionText, 
 /**
  * Who publishes the server (« Google »).
  */
@@ -37,4 +44,20 @@ changes: Array<ConnectionChange>,
 /**
  * How Jarvis signs in to it.
  */
-signIn: CatalogueSignIn, };
+signIn: CatalogueSignIn, 
+/**
+ * What the service opens, one line in the list of the add window.
+ */
+summary: Localized, 
+/**
+ * The request « Essayer » offers once connected, when it has one.
+ */
+example?: Localized, 
+/**
+ * Its icon, drawn by the HUD.
+ */
+icon: ServiceIcon, 
+/**
+ * The words of the card that links one of its accounts.
+ */
+link: ServiceLink, };

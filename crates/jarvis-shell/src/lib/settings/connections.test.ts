@@ -128,14 +128,30 @@ describe("connections", () => {
   });
 
   it("filters the known servers by name, publisher or what they open", () => {
+    const summaries: Record<string, string> = {
+      google_calendar: "Tes événements et tes disponibilités",
+      gmail: "Tes mails et tes brouillons",
+      google_drive: "Tes fichiers et leurs contenus",
+      google_sheets: "Tes tableaux et leurs cellules",
+      google_docs: "Tes documents et leur texte",
+      google_slides: "Tes présentations et leurs diapos",
+    };
     const entry = (id: CatalogueEntry["id"], name: string): CatalogueEntry => ({
       id,
-      name,
+      name: { en: name, fr: name },
+      connectionName: name,
       publisher: "Google",
       url: `https://${id}.example/mcp`,
       reads: [],
       changes: [],
       signIn: "client_of_jarvis",
+      summary: { en: name, fr: summaries[id] ?? name },
+      icon: "M3 6h18v13H3z",
+      link: {
+        title: { en: "Link it", fr: "Le lier" },
+        gives: { en: "It gives access", fr: "Ça donne accès" },
+        action: { en: "Link", fr: "Lier" },
+      },
     });
     const entries = [
       entry("google_calendar", "Google Agenda"),

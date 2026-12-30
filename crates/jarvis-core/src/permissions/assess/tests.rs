@@ -86,7 +86,15 @@ fn assess_in_lang(
     };
     // The tests write what a manifest says; the gate judges it parsed.
     let rules = ToolRules::try_from(policy.clone()).expect("a policy the manifest's check accepts");
-    assess(call, &rules, lang, settings, &folders, resolver)
+    assess(
+        call,
+        &rules,
+        lang,
+        settings,
+        &folders,
+        resolver,
+        &jarvis_protocol::mock::known_services(),
+    )
 }
 
 /// A summary template, in English and in French.
@@ -424,9 +432,16 @@ fn a_shallow_read_of_a_parent_folder_is_not_judged() {
 fn pause_and_stop_take_no_argument_at_the_gate() {
     for tool in [quiet_tool::LISTEN_PAUSE, quiet_tool::TURN_STOP] {
         let mut call = crate::permissions::test_support::call(jarvis_protocol::CORE_PLUGIN, tool);
-        assert_eq!(check_core_arguments(&call), Ok(()), "{tool}");
+        assert_eq!(
+            check_core_arguments(&call, &jarvis_protocol::mock::known_services()),
+            Ok(()),
+            "{tool}"
+        );
         call.arguments = json!({ "minutes": 10 });
-        assert!(check_core_arguments(&call).is_err(), "{tool}");
+        assert!(
+            check_core_arguments(&call, &jarvis_protocol::mock::known_services()).is_err(),
+            "{tool}"
+        );
     }
 }
 

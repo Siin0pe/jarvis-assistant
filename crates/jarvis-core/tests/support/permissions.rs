@@ -207,6 +207,7 @@ pub(crate) async fn setup_resolving(
             installation: &[INSTALLATION],
         },
         settings,
+        Arc::new(jarvis_protocol::mock::known_services()),
     )
     .unwrap();
     let model = fakes::model(answers);

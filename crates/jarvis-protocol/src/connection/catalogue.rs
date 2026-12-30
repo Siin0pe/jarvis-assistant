@@ -6,29 +6,8 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use super::address::{ConnectionText, ConnectionUrl};
-
-/// A server of the catalogue.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
-#[serde(rename_all = "snake_case")]
-#[ts(export)]
-pub enum CatalogueId {
-    /// Google Agenda, Google's MCP server for Google Calendar.
-    GoogleCalendar,
-    /// Gmail, Google's MCP server for Gmail.
-    Gmail,
-    /// Google Drive, Google's MCP server for Google Drive.
-    GoogleDrive,
-    /// Google Sheets, Google's MCP server for Google Sheets.
-    GoogleSheets,
-    /// Google Docs, Google's MCP server for Google Docs.
-    GoogleDocs,
-    /// Google Slides, Google's MCP server for Google Slides.
-    GoogleSlides,
-    /// Outlook.com and Hotmail mail, over Microsoft Graph (ADR-0189).
-    Outlook,
-    /// Outlook.com and Hotmail calendar, over Microsoft Graph (ADR-0189).
-    OutlookCalendar,
-}
+use crate::ids::CatalogueId;
+use crate::tool::Localized;
 
 /// What a server of the catalogue can read.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
@@ -122,6 +101,98 @@ pub enum CatalogueSignIn {
     ClientOfJarvis,
 }
 
+/// The longest drawing of a service's icon, in characters.
+pub const SERVICE_ICON_MAX_CHARS: usize = 1024;
+
+/// A service's icon: an SVG path, drawn by the HUD in the stroke of its
+/// icons. Bounded and checked as path data alone, never HTML.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(try_from = "String", into = "String")]
+#[ts(export, type = "string")]
+pub struct ServiceIcon(String);
+
+impl ServiceIcon {
+    /// `path` when it is SVG path data that fits.
+    ///
+    /// # Errors
+    ///
+    /// A [`ConnectionInputError`](super::ConnectionInputError) saying what
+    /// does not fit.
+    pub fn new(path: &str) -> Result<Self, super::ConnectionInputError> {
+        let path = path.trim();
+        if path.is_empty() {
+            return Err(super::ConnectionInputError::Empty);
+        }
+        if path.chars().count() > SERVICE_ICON_MAX_CHARS {
+            return Err(super::ConnectionInputError::TooLong);
+        }
+        if !path.chars().all(|ch| {
+            matches!(
+                ch,
+                'M' | 'm'
+                    | 'L'
+                    | 'l'
+                    | 'H'
+                    | 'h'
+                    | 'V'
+                    | 'v'
+                    | 'C'
+                    | 'c'
+                    | 'S'
+                    | 's'
+                    | 'Q'
+                    | 'q'
+                    | 'T'
+                    | 't'
+                    | 'A'
+                    | 'a'
+                    | 'Z'
+                    | 'z'
+                    | 'E'
+                    | 'e'
+                    | '0'..='9' | '.' | ',' | '-' | '+' | ' '
+            )
+        }) {
+            return Err(super::ConnectionInputError::BadIcon);
+        }
+        Ok(Self(path.to_owned()))
+    }
+
+    /// The path data.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl TryFrom<String> for ServiceIcon {
+    type Error = super::ConnectionInputError;
+
+    fn try_from(path: String) -> Result<Self, Self::Error> {
+        Self::new(&path)
+    }
+}
+
+impl From<ServiceIcon> for String {
+    fn from(icon: ServiceIcon) -> Self {
+        icon.0
+    }
+}
+
+/// The words of an account's link card, in each language: what the card
+/// asks, what linking gives and the button's label.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[ts(export)]
+pub struct ServiceLink {
+    /// The card's question, for example « Lier ta boîte Gmail ».
+    pub title: Localized,
+    /// What linking it gives, under the question.
+    pub gives: Localized,
+    /// The button that links it, for example « Lier ma boîte ».
+    pub action: Localized,
+}
+
 /// One server of the catalogue, as `connection.catalogue` lists it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -129,8 +200,10 @@ pub enum CatalogueSignIn {
 pub struct CatalogueEntry {
     /// Which server.
     pub id: CatalogueId,
-    /// Its name, as the user knows it (« Google Agenda »).
-    pub name: ConnectionText,
+    /// Its name for the user, in each language (« Google Agenda »).
+    pub name: Localized,
+    /// Its name as the connection records it (« Google Agenda »).
+    pub connection_name: ConnectionText,
     /// Who publishes the server (« Google »).
     pub publisher: ConnectionText,
     /// The address of its MCP endpoint.
@@ -141,4 +214,14 @@ pub struct CatalogueEntry {
     pub changes: Vec<ConnectionChange>,
     /// How Jarvis signs in to it.
     pub sign_in: CatalogueSignIn,
+    /// What the service opens, one line in the list of the add window.
+    pub summary: Localized,
+    /// The request « Essayer » offers once connected, when it has one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub example: Option<Localized>,
+    /// Its icon, drawn by the HUD.
+    pub icon: ServiceIcon,
+    /// The words of the card that links one of its accounts.
+    pub link: ServiceLink,
 }

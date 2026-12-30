@@ -25,6 +25,7 @@ fn load_rule(rule: PermissionRule) -> std::io::Result<PermissionGate> {
             rules: vec![rule],
             ..settings()
         },
+        Arc::new(jarvis_protocol::mock::known_services()),
     )
 }
 
@@ -70,6 +71,7 @@ fn a_gate_refuses_to_start_when_a_folder_cannot_be_resolved() {
                 installation: &[],
             },
             settings,
+            Arc::new(jarvis_protocol::mock::known_services()),
         )
     };
 
@@ -98,6 +100,7 @@ fn a_gate_refuses_to_start_when_a_folder_cannot_be_resolved() {
             installation: &["/nope"],
         },
         settings(),
+        Arc::new(jarvis_protocol::mock::known_services()),
     )
     .unwrap_err();
     assert_eq!(installation.kind(), io::ErrorKind::NotFound);
@@ -115,6 +118,7 @@ fn a_missing_models_folder_does_not_stop_the_gate() {
             installation: &[],
         },
         settings(),
+        Arc::new(jarvis_protocol::mock::known_services()),
     );
     assert!(gate.is_ok());
 }

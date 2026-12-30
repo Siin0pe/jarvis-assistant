@@ -117,6 +117,7 @@ mod spoken_folder_tests;
 #[cfg(test)]
 mod tests {
     use std::path::{Path, PathBuf};
+    use std::sync::Arc;
 
     use jarvis_core::{EventBus, PermissionGate, PlanFacts, PlanGate, Verdict};
     use jarvis_protocol::{
@@ -372,6 +373,7 @@ mod tests {
                 forbidden_folders: Vec::new(),
                 folder_deletion: false,
             },
+            Arc::new(jarvis_plugins::known_services()),
         )
         .unwrap();
         let plugin = PluginId::new("jarvis.files");

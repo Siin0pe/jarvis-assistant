@@ -4,8 +4,8 @@
 //! model's answer, so they hold when the answer is wrong.
 
 use jarvis_protocol::{
-    CONNECTION_OWNER_PREFIX, Lang, PermissionReason, ToolCall, ToolEffect, ToolLabel, ToolOutcome,
-    ToolRules,
+    CONNECTION_OWNER_PREFIX, KnownServices, Lang, PermissionReason, ToolCall, ToolEffect,
+    ToolLabel, ToolOutcome, ToolRules,
 };
 
 use super::assess::brief;
@@ -23,6 +23,7 @@ pub(super) fn receipt(
     outcome: ToolOutcome,
     name: Option<&str>,
     lang: Lang,
+    known: &KnownServices,
 ) -> Option<String> {
     let ToolEffect::Changes { receipt, confirm } = &rules.effect else {
         return None;
@@ -37,7 +38,7 @@ pub(super) fn receipt(
         return None;
     }
     let own = connections_tool::receipt(call, done, lang)
-        .or_else(|| account_tool::receipt(call, done, lang))
+        .or_else(|| account_tool::receipt(call, done, lang, known))
         .or_else(|| memory_tool::receipt(call, done, lang));
     if let Some(said) = own {
         return Some(said);

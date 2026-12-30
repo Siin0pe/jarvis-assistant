@@ -195,6 +195,7 @@ async fn gate(
             forbidden_folders: Vec::new(),
             folder_deletion: false,
         },
+        Arc::new(jarvis_plugins::known_services()),
     )
     .unwrap()
     .with_objects(Arc::clone(&registry) as Arc<dyn ObjectReader>);

@@ -2,7 +2,6 @@
 // their page and the window that adds one. Part of `texts`.
 
 import { msg } from "../language.svelte";
-import type { CatalogueId } from "../protocol/CatalogueId";
 import type { ConnectionChange } from "../protocol/ConnectionChange";
 import type { ConnectionFailure } from "../protocol/ConnectionFailure";
 import type { ConnectionReading } from "../protocol/ConnectionReading";
@@ -64,17 +63,6 @@ export const connectionTexts = {
       get placeholder() { return msg("functions-connections-dialog-placeholder"); },
       get knownOne() { return msg("functions-connections-dialog-knownOne"); },
       get knownMany() { return msg("functions-connections-dialog-knownMany"); },
-      /** What each server of the catalogue opens, under its name. */
-      summary: {
-        get google_calendar() { return msg("functions-connections-dialog-summary-google_calendar"); },
-        get gmail() { return msg("functions-connections-dialog-summary-gmail"); },
-        get google_drive() { return msg("functions-connections-dialog-summary-google_drive"); },
-        get google_sheets() { return msg("functions-connections-dialog-summary-google_sheets"); },
-        get google_docs() { return msg("functions-connections-dialog-summary-google_docs"); },
-        get google_slides() { return msg("functions-connections-dialog-summary-google_slides"); },
-        get outlook() { return msg("functions-connections-dialog-summary-outlook"); },
-        get outlook_calendar() { return msg("functions-connections-dialog-summary-outlook_calendar"); },
-      } satisfies Record<CatalogueId, string>,
       /** What each known program does, and what it needs to run. */
       programs: {
         get playwright() { return msg("functions-connections-dialog-programs-playwright"); },
@@ -134,17 +122,6 @@ export const connectionTexts = {
       get reopen() { return msg("functions-connections-dialog-reopen"); },
       get ready() { return msg("functions-connections-dialog-ready"); },
       get forExample() { return msg("functions-connections-dialog-forExample"); },
-      /** What « Essayer » sends, one request per known service. */
-      examples: {
-        get google_calendar() { return msg("functions-connections-dialog-examples-google_calendar"); },
-        get gmail() { return msg("functions-connections-dialog-examples-gmail"); },
-        get google_drive() { return msg("functions-connections-dialog-examples-google_drive"); },
-        get google_sheets() { return msg("functions-connections-dialog-examples-google_sheets"); },
-        get google_docs() { return msg("functions-connections-dialog-examples-google_docs"); },
-        get google_slides() { return msg("functions-connections-dialog-examples-google_slides"); },
-        get outlook() { return msg("functions-connections-dialog-examples-outlook"); },
-        get outlook_calendar() { return msg("functions-connections-dialog-examples-outlook_calendar"); },
-      } satisfies Record<CatalogueId, string>,
       quoted: (request: string) => msg("functions-connections-dialog-quoted", { request }),
       askAnything: (name: string) => msg("functions-connections-dialog-askAnything", { name }),
       get try() { return msg("functions-connections-dialog-try"); },

@@ -1,11 +1,10 @@
 <script lang="ts" module>
-  import type { CatalogueId } from "../protocol/CatalogueId";
-
   /** One choice of the list. */
   export interface Choice {
     /** Names the choice's id, `{list id}-{key}`. */
     key: string;
-    service: CatalogueId | null;
+    /** The icon's SVG path, `null` for a letter or the globe. */
+    icon: string | null;
     /** The letter drawn for a service with no icon. */
     letter?: string;
     name: string;
@@ -62,7 +61,7 @@
       onclick={() => onpick(index)}
       onkeydown={(event) => onkeydown(event, index)}
     >
-      <ServiceIcon service={choice.service} letter={choice.letter} />
+      <ServiceIcon icon={choice.icon} letter={choice.letter} />
       <div class="about">
         <p class="name">{choice.name}</p>
         <p class="what" class:warned={choice.warned}>{choice.what}</p>

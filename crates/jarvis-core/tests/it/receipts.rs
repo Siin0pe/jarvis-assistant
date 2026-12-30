@@ -47,7 +47,15 @@ async fn receipts(
         installation: &[],
     };
     let saved = Arc::new(Saved::default());
-    let gate = PermissionGate::new(bus, Arc::new(Paths), saved, own, settings()).unwrap();
+    let gate = PermissionGate::new(
+        bus,
+        Arc::new(Paths),
+        saved,
+        own,
+        settings(),
+        Arc::new(jarvis_protocol::mock::known_services()),
+    )
+    .unwrap();
     let tools: Vec<_> = behaviors
         .iter()
         .map(|(name, behavior)| (plugin.as_str(), *name, behavior.clone()))
@@ -256,8 +264,15 @@ async fn a_plugin_turned_off_while_its_card_is_open_still_says_what_was_not_done
         installation: &[],
     };
     let saved = Arc::new(Saved::default());
-    let gate =
-        PermissionGate::new(EventBus::new(), Arc::new(Paths), saved, own, settings()).unwrap();
+    let gate = PermissionGate::new(
+        EventBus::new(),
+        Arc::new(Paths),
+        saved,
+        own,
+        settings(),
+        Arc::new(jarvis_protocol::mock::known_services()),
+    )
+    .unwrap();
     gate.register(&plugin, manifest.engine.unwrap().tools);
     gate.unregister(&plugin);
     let call = |tool: &str| ToolCall {

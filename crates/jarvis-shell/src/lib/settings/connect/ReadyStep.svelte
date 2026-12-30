@@ -1,20 +1,22 @@
 <script lang="ts">
   // The last step: the service is connected. A known service gives a request
   // to try; a server added by its address only finishes.
-  import type { CatalogueId } from "../../protocol/CatalogueId";
+  import type { Localized } from "../../protocol/Localized";
+  import { language } from "../../language.svelte";
+  import { localized } from "../../localized";
   import { type Sentence, texts } from "../../texts";
   import Button from "../../ui/Button.svelte";
   import Actions from "./Actions.svelte";
   import AlertBox from "./AlertBox.svelte";
 
   let {
-    service,
+    example: entryExample,
     name,
     ontry,
     onfinish,
   }: {
-    /** The catalogue's entry at this address, `null` for any other server. */
-    service: CatalogueId | null;
+    /** The request the catalogue entry offers, `null` for any other server. */
+    example: Localized | null;
     name: string;
     /** Sends the example; why Jarvis did not take it, else `null`. */
     ontry: (example: string) => Promise<Sentence | null>;
@@ -23,7 +25,9 @@
   const id = $props.id();
 
   const dialog = texts.connections.dialog;
-  const example = $derived(service === null ? null : dialog.examples[service]);
+  const example = $derived(
+    entryExample === null ? null : localized(entryExample, language()),
+  );
 
   /** The example is on its way to Jarvis. */
   let working = $state(false);
