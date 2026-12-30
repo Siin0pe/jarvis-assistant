@@ -32,7 +32,6 @@ export const EXCEPTIONS = [
     reason: "current occurrences, until the provider moves to its plugin",
     files: {
       "crates/jarvis-core/src/account_tool.rs": 5,
-      "crates/jarvis-core/src/agent/given.rs": 1,
       "crates/jarvis-core/src/agent/prompt.rs": 1,
       "crates/jarvis-core/src/connections/policy.rs": 5,
       "crates/jarvis-core/src/connections/words.rs": 77,
@@ -59,7 +58,6 @@ export const EXCEPTIONS = [
     reason: "current occurrences, until the provider moves to its plugin",
     files: {
       "crates/jarvis-core/src/account_tool.rs": 22,
-      "crates/jarvis-core/src/agent/given.rs": 1,
       "crates/jarvis-core/src/connections/policy.rs": 1,
       "crates/jarvis-core/src/connections/search.rs": 2,
       "crates/jarvis-core/src/connections/words.rs": 18,
@@ -110,7 +108,6 @@ export const EXCEPTIONS = [
     reason: "current occurrences, until the plugin identifier leaves the core, the protocol and the HUD",
     files: {
       "crates/jarvis-protocol/src/plugin/manifest.rs": 1,
-      "crates/jarvis-shell/src/lib/popups/office/changes.ts": 1,
     },
   },
   {
@@ -147,7 +144,6 @@ export const EXCEPTIONS = [
     reason: "current occurrences, until the provider moves to its plugin",
     files: {
       "crates/jarvis-core/src/account_tool.rs": 10,
-      "crates/jarvis-core/src/agent/given.rs": 1,
       "crates/jarvis-core/src/connections/policy.rs": 8,
       "crates/jarvis-core/src/connections/words.rs": 27,
       "crates/jarvis-core/src/mail_plugin.rs": 1,
