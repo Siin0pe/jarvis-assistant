@@ -85,13 +85,14 @@ async function main() {
     }
     return;
   }
-  if (values.mockup === undefined || values.mockup.trim() === "") {
+  const folder = values.mockup ?? process.env.HUD_MOCKUP;
+  if (folder === undefined || folder.trim() === "") {
     throw new Error(
       `missing --mockup; pass the folder that contains the validated mockup's index.html ` +
-        `(for example: HUD_MOCKUP=<folder> npm run compare -w jarvis-shell -- --mockup "$HUD_MOCKUP" --only <zone>)\n${USAGE}`,
+        `(for example: npm run compare -w jarvis-shell -- --mockup <folder> --only <zone>)\n${USAGE}`,
     );
   }
-  const mockupDir = path.resolve(values.mockup);
+  const mockupDir = path.resolve(folder);
   const entry = path.join(mockupDir, "index.html");
   const found = await stat(entry).then(
     (info) => info.isFile(),
