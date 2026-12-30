@@ -26,7 +26,6 @@
 #![forbid(unsafe_code)]
 mod chat;
 mod devices;
-mod driver;
 mod health;
 mod launch;
 mod manager;

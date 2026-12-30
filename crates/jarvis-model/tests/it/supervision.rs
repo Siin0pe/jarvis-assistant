@@ -143,6 +143,28 @@ async fn the_last_error_line_reaches_the_down_reason_but_no_log() {
 }
 
 #[tokio::test]
+async fn a_start_that_fails_gives_the_servers_own_error_as_it_is() {
+    let s = setup(timings());
+    let status = "exit code: 0xc0000135";
+    let line = "CUDA error: CUDA driver version is insufficient";
+    {
+        let mut state = s.fake.state();
+        state.exit_after = Some(0);
+        state.exit = (status.to_owned(), Some(line.to_owned()));
+    }
+
+    s.manager.start(&s.profile).await.unwrap_err();
+
+    let ModelHealth::Down { reason } = s.manager.health().await else {
+        panic!("not down");
+    };
+    assert_eq!(
+        reason,
+        format!("llama-server exited while loading: {status} ({line})")
+    );
+}
+
+#[tokio::test]
 async fn the_restart_count_starts_again_once_stable() {
     let mut timings = timings();
     timings.stable_after = Duration::from_millis(100);
