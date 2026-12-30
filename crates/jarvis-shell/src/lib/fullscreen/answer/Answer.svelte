@@ -395,7 +395,7 @@
 
   /* A long answer: smaller, so more of it fits in the same box. */
   .answer.compact {
-    --size: var(--text-heading);
+    --size: var(--text-subtitle);
   }
 
 

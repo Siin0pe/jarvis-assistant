@@ -96,7 +96,7 @@
     margin-top: var(--space-4);
     padding-left: var(--space-12);
     border-left: var(--stroke-hairline) solid var(--color-line);
-    font-size: var(--text-micro);
+    font-size: var(--text-small);
   }
   .steps > li + li > .inner::before {
     content: "";
@@ -130,7 +130,7 @@
   }
   .earlier,
   .earlier-steps {
-    font-size: var(--text-micro);
+    font-size: var(--text-small);
     color: var(--color-text-muted);
   }
   .earlier {

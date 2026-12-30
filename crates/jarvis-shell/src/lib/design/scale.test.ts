@@ -2,7 +2,13 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { ENTER_MS } from "../approval/card";
 import { THEME_TOKENS } from "../function-window/host";
+import { GAP, KEY_STEP } from "../function-window/place";
+import { STATUS_FADE_MS } from "../fullscreen/panels/motion";
+import { WORD_FADE_MS } from "../fullscreen/answer/reveal";
+import { FADE_MS } from "../orb/motion";
+import { SIZES, sized, unit } from "./scale";
 
 const shell = fileURLToPath(new URL("../../..", import.meta.url));
 const plugins = join(shell, "../../plugins");
@@ -23,6 +29,11 @@ const sources = [
     .flatMap((plugin) => files(join(plugins, plugin.name, "window"))),
 ].map((file) => ({ file, name: relative(shell, file).split(sep).join("/"), css: readFileSync(file, "utf8") }));
 
+/** The value `tokens.css` gives `token`. */
+function declaration(token: string): string | undefined {
+  return new RegExp(`${token}:\\s*([^;]+);`).exec(tokens)?.[1];
+}
+
 /** The values of the tokens `--<family>-*`, by the end of their name. */
 function scale(family: string): Record<string, string> {
   return Object.fromEntries(
@@ -31,20 +42,93 @@ function scale(family: string): Record<string, string> {
 }
 
 describe("the design scale", () => {
-  it("has seven text sizes", () => {
+  it("has five text sizes, each with its floor", () => {
     expect(scale("text")).toEqual({
-      micro: "12px",
-      small: "14px",
-      body: "16px",
-      heading: "20px",
-      title: "28px",
-      display: "44px",
-      clock: "57px",
+      small: "max(12px, 12 * var(--p))",
+      body: "max(13px, 14 * var(--p))",
+      heading: "max(15px, 17 * var(--p))",
+      subtitle: "max(18px, 21 * var(--p))",
+      title: "max(23px, 28 * var(--p))",
     });
   });
 
-  it("has eight spaces on a 4 px grid", () => {
-    expect(scale("space")).toEqual(Object.fromEntries([4, 8, 12, 16, 24, 32, 48, 64].map((n) => [`${n}`, `${n}px`])));
+  it("has seven spaces on a 4 px grid, and the screen's margins", () => {
+    expect(scale("space")).toEqual(
+      Object.fromEntries([4, 8, 12, 16, 24, 32, 48].map((n) => [`${n}`, `calc(${n} * var(--p))`])),
+    );
+    expect(scale("edge")).toEqual({ x: "calc(56 * var(--p))", y: "calc(36 * var(--p))" });
+  });
+
+  it("has click targets of 40, 32 and 24 px, and icons of 18 and 14", () => {
+    expect(scale("target")).toEqual({
+      min: "max(34px, 40 * var(--p))",
+      compact: "max(28px, 32 * var(--p))",
+      inline: "24px",
+    });
+    expect(declaration("--icon")).toBe("max(16px, 18 * var(--p))");
+    expect(declaration("--icon-small")).toBe("max(12px, 14 * var(--p))");
+  });
+
+  it("follows the window: 1 at 1440×900, a third up and a half down, 0.8 at least", () => {
+    expect(unit(1440, 900)).toBe(1);
+    expect(unit(1920, 1080)).toBeCloseTo(1.067, 3);
+    expect(unit(1280, 800)).toBeCloseTo(0.944, 3);
+    expect(unit(960, 600)).toBeCloseTo(0.833, 3);
+    expect(unit(320, 200)).toBe(0.8);
+    // The narrower side decides.
+    expect(unit(2880, 900)).toBe(1);
+  });
+
+  // A function's page gets these values: a size that read the viewport would
+  // be measured on its own frame.
+  it("reads no viewport nor container in a token", () => {
+    const sizes = [...tokens.matchAll(/--(?:text|space|target|icon|edge)[a-z0-9-]*:\s*([^;]+);/g)].map((m) => m[1]);
+    expect(sizes.filter((value) => /\d(?:v[a-z]+|cq[a-z]+|%|r?em)/.test(value))).toEqual([]);
+  });
+
+  it("copies no size nor duration into the code that differs from the sheet", () => {
+    for (const [token, { size, floor }] of Object.entries(SIZES)) {
+      const written = floor > 0 ? `max(${floor}px, ${size} * var(--p))` : `calc(${size} * var(--p))`;
+      expect(declaration(token), token).toBe(written);
+    }
+    expect(sized("--text-body", 2)).toBe(28);
+    expect(sized("--text-body", 0.5)).toBe(13);
+    expect([GAP, KEY_STEP].map((n) => `calc(${n} * var(--p))`)).toEqual([
+      declaration("--space-12"),
+      declaration("--space-16"),
+    ]);
+    const ms = (token: string) => Number.parseFloat(declaration(token) ?? "") * 1000;
+    expect(ms("--duration-enter")).toBe(ENTER_MS);
+    expect(ms("--duration-fade")).toBe(FADE_MS);
+    expect([ms("--duration-word"), ms("--duration-word")]).toEqual([WORD_FADE_MS, STATUS_FADE_MS]);
+  });
+
+  it("copies the HUD's button and field into the kit of a function's page", () => {
+    // A component's `<style>`, or the whole sheet.
+    const read = (path: string) => {
+      const source = readFileSync(join(shell, path), "utf8");
+      return (/<style>([\s\S]*)<\/style>/.exec(source)?.[1] ?? source).replace(/\/\*[\s\S]*?\*\//g, "");
+    };
+    /** The value `property` takes in the blocks of `selector`, the last one winning. */
+    const value = (css: string, selector: string, property: string) =>
+      [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+        .filter(([, head]) => head.split(",").some((part) => part.trim() === selector))
+        .flatMap(([, , body]) => [...body.matchAll(new RegExp(`(?<![-\\w])${property}:\\s*([^;]+);`, "g"))])
+        .at(-1)?.[1];
+    const kit = read("src/lib/function-window/kit.css");
+    const button = read("src/lib/ui/Button.svelte");
+    const field = read("src/lib/ui/TextField.svelte");
+    // The kit's plain button is the HUD's compact one; its primary, the regular one.
+    for (const property of ["min-height", "padding", "font-size"]) {
+      expect(value(kit, "button", property), property).toBe(value(button, ".compact", property));
+    }
+    for (const property of ["min-height", "padding", "font-size"]) {
+      const hud = value(button, ".button", property);
+      expect(value(kit, "button.primary", property), property).toBe(hud);
+    }
+    for (const property of ["min-height", "padding", "font", "border", "background"]) {
+      expect(value(kit, "input", property), property).toBe(value(field, "input", property));
+    }
   });
 
   // A `var()` of a token that does not exist drops its declaration silently.
@@ -52,7 +136,7 @@ describe("the design scale", () => {
     const declarations = (css: string) => [...css.matchAll(/(--[a-z0-9-]+):/g)].map((m) => m[1]);
     const declared = new Set(declarations(tokens));
     const families =
-      "text|space|tracking|color|clip|chamfer|bracket|shadow|leading|font|weight|duration|ease|stroke|radius|target|focus|opacity|icon|field|control|switch|layer";
+      "text|space|edge|tracking|color|clip|chamfer|bracket|shadow|leading|font|weight|duration|ease|stroke|radius|target|focus|opacity|icon|field|control|switch|layer";
     const used = new RegExp(`var\\(\\s*(--(?:${families})-[a-z0-9-]+)(?=[\\s,)])`, "g");
     // A component may declare its own (`--clip-card`), in the same file.
     const unknown = sources.flatMap(({ name, css }) => {
@@ -111,6 +195,18 @@ describe("the design scale", () => {
     const written = sources
       .filter(({ file }) => file !== tokensFile && !file.endsWith(".test.ts"))
       .flatMap(({ name, css }) => [...css.matchAll(literal)].map((m) => `${name}: ${m[0]}`));
+    expect(written).toEqual([]);
+  });
+
+  // `calc()` and `max()` included: a size is a token, or follows one.
+  it("sizes every text with a token", () => {
+    const written = sources
+      .filter(({ file }) => file !== tokensFile && !file.endsWith(".test.ts"))
+      .flatMap(({ name, css }) =>
+        [...css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/(?<![-\w])font-size:\s*([^;}]+)[;}]/g)]
+          .filter((m) => !/^(var\(--text-[a-z]+\)|var\(--size\)|inherit)$/.test(m[1].trim()))
+          .map((m) => `${name}: ${m[1]}`),
+      );
     expect(written).toEqual([]);
   });
 });

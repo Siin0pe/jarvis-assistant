@@ -81,7 +81,8 @@
   });
 </script>
 
-<svelte:window {onmessage} />
+<!-- The sizes follow the window: the page takes them again. -->
+<svelte:window {onmessage} onresize={() => loaded && hello()} />
 
 {#if src !== null}
   <iframe

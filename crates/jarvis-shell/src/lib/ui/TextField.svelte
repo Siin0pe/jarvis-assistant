@@ -52,8 +52,8 @@
 
   input {
     box-sizing: border-box;
-    min-height: var(--target-min);
-    padding: 0 var(--space-16);
+    min-height: var(--field-min);
+    padding: 0 var(--space-12);
     border: var(--stroke-hairline) solid var(--color-line-faint);
     border-radius: var(--radius);
     background: var(--color-surface-raised);

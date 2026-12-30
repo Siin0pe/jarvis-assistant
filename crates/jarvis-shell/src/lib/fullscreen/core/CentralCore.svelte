@@ -165,7 +165,7 @@
     text-align: center;
   }
   .title {
-    font-size: var(--text-heading);
+    font-size: var(--text-subtitle);
     font-weight: var(--weight-light);
     line-height: var(--leading-title);
     color: var(--color-text);

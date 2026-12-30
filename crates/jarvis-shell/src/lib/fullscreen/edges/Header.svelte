@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The full screen's header: the clock (57 px) and date (20 px) in the top
+  // The full screen's header: the clock and date in the top
   // left corner, and the corner actions in the top right one, with the
   // model's state under them, small, while it is not ready.
   // No brand nor tagline on screen: the
@@ -126,9 +126,9 @@
 <style>
   header {
     position: absolute;
-    left: var(--space-48);
-    right: var(--space-48);
-    top: var(--space-32);
+    left: var(--edge-x);
+    right: var(--edge-x);
+    top: var(--edge-y);
     display: flex;
     justify-content: space-between;
     align-items: flex-start;
@@ -143,11 +143,11 @@
     max-width: 320px;
   }
 
-  /* The actions' 44 px targets reach past the header's right edge, so their
-     20 px icons line up with the margin, 48 px in like the clock. */
+  /* The actions' targets reach past the header's right edge, so their icons
+     line up with the margin, like the clock. */
   .actions {
-    margin-right: calc(-1 * (var(--target-min) - 20px) / 2);
-    margin-top: calc(-1 * (var(--target-min) - 20px) / 2);
+    margin-right: calc(-1 * (var(--target-min) - var(--icon)) / 2);
+    margin-top: calc(-1 * (var(--target-min) - var(--icon)) / 2);
   }
 
   .end {
@@ -214,7 +214,7 @@
   }
 
   .time {
-    font-size: var(--text-clock);
+    font-size: var(--text-title);
     font-weight: var(--weight-light);
     line-height: 1;
   }

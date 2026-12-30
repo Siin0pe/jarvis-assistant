@@ -422,7 +422,7 @@
     color: var(--color-text-muted);
   }
 
-  /* `PopupWeb`'s « Fermer les sources »: 44 px, on the darkest ground. */
+  /* `PopupWeb`'s « Fermer les sources », on the darkest ground. */
   .close {
     flex: none;
     width: var(--target-min);

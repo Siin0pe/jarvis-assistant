@@ -394,6 +394,6 @@
   }
 
   .keys {
-    font-size: var(--text-micro);
+    font-size: var(--text-small);
   }
 </style>

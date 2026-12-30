@@ -77,7 +77,7 @@
   }
   .site {
     display: block;
-    font-size: var(--text-micro);
+    font-size: var(--text-small);
     color: var(--color-text-muted);
   }
 </style>

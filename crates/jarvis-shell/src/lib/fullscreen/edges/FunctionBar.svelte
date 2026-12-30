@@ -120,8 +120,8 @@
   }
 
   .icon {
-    width: 20px;
-    height: 20px;
+    width: var(--icon);
+    height: var(--icon);
   }
 
   .initial {

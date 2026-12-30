@@ -185,7 +185,7 @@
     color: var(--color-accent);
   }
 
-  /* The ring is a box on the 44 px target, not on the 20 px drawing. */
+  /* The ring is a box on the target, not on the drawing. */
   .action:focus-visible {
     outline-offset: calc(-1 * var(--focus-offset));
   }
@@ -201,8 +201,8 @@
   }
 
   svg {
-    width: 20px;
-    height: 20px;
+    width: var(--icon);
+    height: var(--icon);
     fill: none;
     stroke: currentColor;
     stroke-width: var(--stroke-icon);
@@ -321,7 +321,7 @@
 
   .plus {
     color: var(--color-text-muted);
-    font-size: var(--text-micro);
+    font-size: var(--text-small);
   }
 
   dd {

@@ -404,6 +404,7 @@ export const THEME_TOKENS = [
   "--layer-under",
   "--clip-chamfer-sm",
   "--clip-chamfer-edge-sm",
+  "--target-min",
   "--target-compact",
   "--field-min",
   "--focus-ring",

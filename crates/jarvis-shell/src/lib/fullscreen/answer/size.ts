@@ -6,7 +6,7 @@
 // size follows the words received: it changes once, when they pass what
 // the box's lines hold, the text easing to its new size.
 
-/** Lines of the request (16 px) shown before it scrolls: `stage.ts` keeps room for them. */
+/** Lines of the request (the body text) shown before it scrolls: `stage.ts` keeps room for them. */
 export const REQUEST_LINES = 2;
 
 /** Lines of the answer at 28 px shown before it scrolls: `stage.ts` keeps room for them. */

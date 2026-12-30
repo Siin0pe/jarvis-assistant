@@ -363,7 +363,7 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-32);
-    padding: var(--space-32) var(--space-32) var(--space-64);
+    padding: var(--space-32) var(--space-32) var(--space-48);
     box-sizing: border-box;
     border-right: var(--stroke-hairline) solid var(--color-line-faint);
   }
@@ -464,7 +464,7 @@
     max-width: 760px;
     min-height: 100%;
     margin: 0 auto;
-    padding: var(--space-64);
+    padding: var(--space-48);
     box-sizing: border-box;
   }
 
@@ -485,7 +485,7 @@
     align-items: center;
     gap: var(--space-16);
     min-height: calc(var(--target-min) + 2 * var(--space-16));
-    padding: var(--space-16) var(--space-64);
+    padding: var(--space-16) var(--space-48);
     box-sizing: border-box;
     border-top: var(--stroke-hairline) solid var(--color-line-faint);
   }
