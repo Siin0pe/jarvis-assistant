@@ -139,7 +139,7 @@ The top-level modules of each library (or binary) root, from its `mod` declarati
 
 **`jarvis-storage`** (14 modules; `src/lib.rs`): `config`, `config_store`, `confined`, `database`, `error`, `history_store`, `logs`, `memory_store`, `paths`, `permissions`, `plugins`, `secrets`, `skills`, `toml_file`.
 
-**`jarvis-model`** (6 modules; `src/lib.rs`): `chat`, `driver`, `health`, `launch`, `manager`, `process`.
+**`jarvis-model`** (7 modules; `src/lib.rs`): `chat`, `devices`, `health`, `launch`, `manager`, `process`, `server_log`.
 
 **`jarvis-process`** (6 modules; `src/lib.rs`): `linux`, `unix`, `windows`, `output`, `program`, `system` (the `System` trait of `system/contract.rs`, a leaf each system's adapter implements in `system/{linux,macos,windows}.rs`, selected as `Current`; any other system stops the build in `system/unsupported.rs`).
 
