@@ -57,6 +57,6 @@ export default {
     name: `journey-${index}`,
     mockup: `journey-${index}`,
     demo: { demo: "journey", query: { step }, t },
-    pairs: index === 2 ? NO_LEAD : index >= 2 && index <= 5 ? [...BASE, DOWNLOAD] : BASE,
+    pairs: index === 2 ? [...NO_LEAD, DOWNLOAD] : index > 2 && index <= 5 ? [...BASE, DOWNLOAD] : BASE,
   })),
 };
