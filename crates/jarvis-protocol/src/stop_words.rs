@@ -9,13 +9,6 @@ use crate::spoken_name::is_spoken_name;
 /// « stop », the only phrase that cuts Jarvis at once, without the model.
 pub const STOP: &str = "stop";
 
-/// The sounds of someone who hesitates, French then English, which change
-/// neither a command nor a stop: « euh, stop ». « ah » and « oh » are not
-/// here: « ah oui ? » is no « oui ».
-pub const HESITATIONS: &[&str] = &[
-    "euh", "heu", "hum", "hmm", "hm", "mmh", "mh", "mm", "bah", "ben", "uh", "um",
-];
-
 /// Whether `said`, the words of a transcript, is nothing but `phrases`, each
 /// split into words as `said` is, and Jarvis's name, in any order: « stop,
 /// stop », « stop, Jarvis, stop ». True of no word at all.

@@ -11,7 +11,7 @@ use std::sync::LazyLock;
 
 use caseless::Caseless;
 use jarvis_protocol::spoken_name::is_spoken_name;
-use jarvis_protocol::stop_words::{HESITATIONS, STOP, nothing_but};
+use jarvis_protocol::stop_words::{STOP, nothing_but};
 use jarvis_protocol::{PermissionReason, PlannedCall, ToolPlan};
 use unicode_normalization::UnicodeNormalization;
 use unicode_normalization::char::is_combining_mark;
@@ -57,6 +57,16 @@ static AGREES: LazyLock<Vec<Vec<String>>> =
 /// What a « non » may be said with, split once.
 static NO_COMPANIONS: LazyLock<Vec<Vec<String>>> =
     LazyLock::new(|| companions::no().map(words).collect());
+
+/// The sounds of someone who hesitates, which change no command: « euh,
+/// oui ». « ah » and « oh » are not here: « ah oui ? » is no « oui ».
+static HESITATIONS: LazyLock<Vec<&'static str>> = LazyLock::new(|| {
+    fr::HESITATIONS
+        .iter()
+        .chain(en::HESITATIONS)
+        .copied()
+        .collect()
+});
 
 impl DirectCommand {
     /// The command `text` asks for, or `None` when it is anything else, to

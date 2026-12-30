@@ -38,6 +38,9 @@ pub(super) const PHRASES: &[(DirectCommand, &[&str])] = &[
     (DirectCommand::Presence, &["are you there"]),
 ];
 
+/// Sounds of someone who hesitates, in English.
+pub(super) const HESITATIONS: &[&str] = &["uh", "um"];
+
 /// What a « yes » may be said with in English, and is none without it.
 pub(super) const YES_COMPANIONS: &[&str] = &[
     "please",

@@ -50,6 +50,11 @@ pub(super) const PHRASES: &[(DirectCommand, &[&str])] = &[
     (DirectCommand::Presence, &["es-tu là", "tu es là"]),
 ];
 
+/// Sounds of someone who hesitates, in French.
+pub(super) const HESITATIONS: &[&str] = &[
+    "euh", "heu", "hum", "hmm", "hm", "mmh", "mh", "mm", "bah", "ben",
+];
+
 /// What a « oui » may be said with in French, and is none without it.
 pub(super) const YES_COMPANIONS: &[&str] = &[
     "s'il te plaît",
