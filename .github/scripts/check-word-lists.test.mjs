@@ -34,6 +34,19 @@ const PAIRS: &[(&str, &str)] = &[("don't {}", "j'ai ")];
   assert.deepEqual(words(FR, source), ["stop", "no", "never mind", "don't {}", "j'ai "]);
 });
 
+test("an escape or a punctuation mark does not hide a word", () => {
+  const source = String.raw`
+const WORDS: &[&str] = &["d\u{2019}", "j\'ai", "nouveau ?", "oui, merci", "salut!", "rendez-\
+    vous"];
+const RAW: &str = r"a\u{62}";
+`;
+  assert.deepEqual(words(FR, source), ["d’", "j'ai", "nouveau ?", "oui, merci", "salut!", "rendez-vous"]);
+});
+
+test("a unit symbol is not a French word", () => {
+  assert.deepEqual(words(OTHER, 'const UNITS: &[&str] = &["µg", "µs", "nᵉ"];\n'), []);
+});
+
 test("texts, technical names, attributes, comments and tests are not words", () => {
   const source = `
 // "comment"
@@ -60,6 +73,7 @@ test("only the Rust sources of the four trees are read", () => {
   const source = 'const WORDS: &[&str] = &["merci"];\n';
   assert.deepEqual(words("plugins/foo/src/fr.rs", source), ["merci"]);
   assert.deepEqual(words("crates/jarvis-protocol/src/stop_words.rs", source), ["merci"]);
+  assert.deepEqual(words("crates/jarvis-voice/src/reading/regnal.rs", source), ["merci"]);
   assert.deepEqual(words("crates/jarvis-shell/src-tauri/src/foo/fr.rs", source), []);
   assert.deepEqual(words("crates/jarvis-core/src/foo/tests/fr.rs", source), []);
 });

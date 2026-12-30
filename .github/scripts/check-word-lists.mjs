@@ -31,16 +31,17 @@ const ZONES = /^(?:crates\/jarvis-(?:core|voice|protocol)|plugins\/[^/]+)\/src\/
 export const NAMED = [
   "crates/jarvis-protocol/src/spoken_name.rs",
   "crates/jarvis-protocol/src/stop_words.rs",
+  "crates/jarvis-voice/src/reading/regnal.rs",
 ];
 
 /** `Lang::ALL`, as the protocol writes it for the HUD. */
 const LANGUAGES_FIXTURE = "crates/jarvis-shell/src/lib/protocol/fixtures/languages.json";
 
 /** Words as speech is written: small letters, with the signs a phrase or a template takes. */
-const WORDS = /^[\p{Ll}\p{M}\d '’.{}-]*\p{Ll}[\p{Ll}\p{M}\d '’.{}-]*$/u;
+const WORDS = /^[\p{Ll}\p{M}\d '’.,?!{}-]*\p{Ll}[\p{Ll}\p{M}\d '’.,?!{}-]*$/u;
 
-/** An accented letter, or an elision (« l' », « j'ai »): a French word wherever it is. */
-const FRENCH = /(?![a-z])\p{Ll}|(?<![\p{L}])(?:[cdjlmnst]|qu)['’]/u;
+/** A French accented letter, or an elision (« l' », « j'ai »): a French word wherever it is. */
+const FRENCH = /[àâäçéèêëîïôöùûüÿœæ]|(?<![\p{L}])(?:[cdjlmnst]|qu)['’]/u;
 
 /** Whether `path` is read: a Rust source of a zone, outside tests. */
 function read(path) {
@@ -56,7 +57,7 @@ export function isLanguageModule(path, languages) {
   );
 }
 
-/** `masked` with each attribute blanked: its strings are lint reasons and schema texts. */
+/** Where each attribute of `masked` starts and ends: its strings are lint reasons and schema texts. */
 function attributeRanges(masked) {
   const ranges = [];
   for (const match of masked.matchAll(/#!?\[/g)) {
@@ -70,6 +71,23 @@ function attributeRanges(masked) {
     }
   }
   return ranges;
+}
+
+/** The text a non-raw literal stands for: `d\u{2019}` is « d’ ». */
+function unescaped(text) {
+  return text.replace(
+    /\\(?:u\{([0-9a-fA-F_]+)\}|x([0-7][0-9a-fA-F])|\r?\n\s*|([\s\S]))/g,
+    (escape, unicode, ascii, char) => {
+      const hex = unicode?.replaceAll("_", "") ?? ascii;
+      if (hex !== undefined) {
+        const code = Number.parseInt(hex, 16);
+        return code <= 0x10ffff ? String.fromCodePoint(code) : escape;
+      }
+      if (char === undefined) return ""; // a line continuation
+      // A line break, a tab and a NUL are no part of a word.
+      return "nrt0".includes(char) ? "\n" : char;
+    },
+  );
 }
 
 /** The string literals of `source` outside tests and attributes, with their line and array depth. */
@@ -88,7 +106,8 @@ function literals(source) {
         if (masked[index] === "[") depth++;
         else if (masked[index] === "]") depth--;
       }
-      return { start, text, line, listed: depth > 0 };
+      const raw = /^(?:b|c)?r/.test(code.slice(start, start + 2));
+      return { start, text: raw ? text : unescaped(text), line, listed: depth > 0 };
     })
     .filter(({ start }) => !attributes.some(([from, to]) => start > from && start < to));
 }
