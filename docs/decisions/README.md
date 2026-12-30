@@ -200,6 +200,7 @@ Open questions and leads that still need a prototype stay in [research/](../rese
 | [0196](ADR-0196-no-example-calls-in-the-prompt.md) | The system prompt gives no example call and names no plugin tool or service; an address refusal names no service | Proposed, supersedes part of point 3 of [0092](ADR-0092-paths-as-a-model-writes-them-and-system-plugin.md) |
 | [0199](ADR-0199-application-opened-by-its-exact-name.md) | `system.open_app` takes an application by its whole name, case ignored; any other name is answered with the list; uninstallers are listed and a title is given whole | Proposed, supersedes part of points 1 and 3 of [0147](ADR-0147-open-windows.md) and of point 4 of [0092](ADR-0092-paths-as-a-model-writes-them-and-system-plugin.md) |
 | [0202](ADR-0202-one-search-try-and-api-answers-as-they-come.md) | A web search is one request to DuckDuckGo, with no second try and no fallback; an API's answer is given as it came | Proposed, supersedes part of point 2 of [0169](ADR-0169-turn-language-in-tool-call-meta.md) |
+| [0200](ADR-0200-player-meant-by-its-exact-name.md) | A music player is meant by its whole name, case ignored; with no name « pause » is for all that play, and a command that could be for several players asks none and lists them | Proposed, supersedes part of 0158 |
 
 ## Template
 
@@ -222,4 +223,3 @@ What it makes easier or harder.
 ## Sources
 Primary sources only.
 ```
-| [0200](ADR-0200-player-meant-by-its-exact-name.md) | A music player is meant by its whole name, case ignored; with no name « pause » is for all that play, and a command that could be for several players asks none and lists them | Proposed, supersedes part of 0158 |
