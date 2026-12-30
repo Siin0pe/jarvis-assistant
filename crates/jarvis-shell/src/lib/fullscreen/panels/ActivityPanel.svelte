@@ -95,7 +95,7 @@
   .steps {
     margin-top: var(--space-4);
     padding-left: var(--space-12);
-    border-left: 1px solid var(--color-line);
+    border-left: var(--stroke-hairline) solid var(--color-line);
     font-size: var(--text-micro);
   }
   .steps > li + li > .inner::before {

@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
-import { join, relative } from "node:path";
+import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { THEME_TOKENS } from "../function-window/host";
@@ -15,12 +15,13 @@ function files(dir: string): string[] {
 
 const tokensFile = join(shell, "src/lib/design/tokens.css");
 const tokens = readFileSync(tokensFile, "utf8");
+// Named with `/` on every system: the tests match folders by name.
 const sources = [
   ...files(join(shell, "src")),
   ...readdirSync(plugins, { withFileTypes: true })
     .filter((plugin) => plugin.isDirectory() && existsSync(join(plugins, plugin.name, "window")))
     .flatMap((plugin) => files(join(plugins, plugin.name, "window"))),
-].map((file) => ({ file, name: relative(shell, file), css: readFileSync(file, "utf8") }));
+].map((file) => ({ file, name: relative(shell, file).split(sep).join("/"), css: readFileSync(file, "utf8") }));
 
 /** The values of the tokens `--<family>-*`, by the end of their name. */
 function scale(family: string): Record<string, string> {
@@ -51,7 +52,7 @@ describe("the design scale", () => {
     const declarations = (css: string) => [...css.matchAll(/(--[a-z0-9-]+):/g)].map((m) => m[1]);
     const declared = new Set(declarations(tokens));
     const families =
-      "text|space|tracking|color|clip|chamfer|bracket|shadow|leading|font|weight|duration|ease|stroke|radius|target|focus|opacity|icon|field|control|switch";
+      "text|space|tracking|color|clip|chamfer|bracket|shadow|leading|font|weight|duration|ease|stroke|radius|target|focus|opacity|icon|field|control|switch|layer";
     const used = new RegExp(`var\\(\\s*(--(?:${families})-[a-z0-9-]+)(?=[\\s,)])`, "g");
     // A component may declare its own (`--clip-card`), in the same file.
     const unknown = sources.flatMap(({ name, css }) => {
@@ -62,6 +63,25 @@ describe("the design scale", () => {
     });
     expect(unknown).toEqual([]);
     expect(THEME_TOKENS.filter((token) => !declared.has(token))).toEqual([]);
+  });
+
+  it("reads every named value somewhere in the HUD or in a function's sheet", () => {
+    const declared = new Set([...tokens.matchAll(/(--[a-z0-9-]+):/g)].map((m) => m[1]));
+    const stripped = (text: string) => text.replace(/\/\*[\s\S]*?\*\//g, "");
+    const usesVar = /var\(\s*(--[a-z0-9-]+)(?=[\s,)])/g;
+    const quotedName = /["'`](--[a-z0-9-]+)["'`]/g;
+    const read = new Set<string>();
+    for (const { file, name, css } of sources) {
+      // Demo pages and specimen boards are not shipped; tests do not count as readers.
+      if (name.endsWith(".test.ts") || name.startsWith("src/lib/demo/") || name.startsWith("src/lib/design/specimen/")) {
+        continue;
+      }
+      const text = stripped(css);
+      for (const match of text.matchAll(usesVar)) read.add(match[1]);
+      // A token a function's page reads is named in `THEME_TOKENS` (`host.ts`).
+      if (file !== tokensFile) for (const match of text.matchAll(quotedName)) read.add(match[1]);
+    }
+    expect([...declared].filter((token) => !read.has(token))).toEqual([]);
   });
 
   it("keeps the frame's edge when the system forces its colors", () => {

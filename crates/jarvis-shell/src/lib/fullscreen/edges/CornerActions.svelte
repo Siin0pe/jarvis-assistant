@@ -174,7 +174,7 @@
     background: transparent;
     /* The accent, dimmed at rest and lit on hover or focus (ENF-07: 3:1
        at rest, 4.5:1 lit; `contrast.test.mjs` checks both themes). */
-    color: rgb(var(--color-accent-rgb) / var(--icon-rest-alpha));
+    color: var(--color-accent-rest);
     cursor: pointer;
     transition: color var(--duration-switch) var(--ease-fade);
   }
@@ -205,7 +205,7 @@
     height: 20px;
     fill: none;
     stroke: currentColor;
-    stroke-width: 1.5;
+    stroke-width: var(--stroke-icon);
     stroke-linecap: round;
     stroke-linejoin: round;
   }
@@ -216,7 +216,7 @@
     top: 100%;
     /* In the top right corner: it opens toward the screen. */
     right: 0;
-    z-index: 1;
+    z-index: var(--layer-raised);
     padding: var(--space-4) var(--space-8);
     border: var(--stroke-hairline) solid var(--color-line);
     background: var(--color-surface-raised);
@@ -240,7 +240,7 @@
     position: absolute;
     top: 100%;
     right: 0;
-    z-index: 2;
+    z-index: var(--layer-popover);
     isolation: isolate;
     display: block;
     margin-top: var(--space-4);
@@ -276,7 +276,7 @@
   .help::after {
     content: "";
     position: absolute;
-    z-index: -1;
+    z-index: var(--layer-under);
     clip-path: var(--clip-chamfer-md);
   }
 

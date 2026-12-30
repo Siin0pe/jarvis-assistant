@@ -5,9 +5,7 @@ use jarvis_protocol::Lang;
 use rmcp::model::ContentBlock;
 use serde_json::json;
 
-use super::{
-    QUERY_API, READ_FIGURES, READ_NEXT, WebSearchTool, api_text, browser_link, search_text, tools,
-};
+use super::{QUERY_API, WebSearchTool, api_text, browser_link, search_text, tools};
 use crate::ApiAnswer;
 use crate::report::SearchHit;
 
@@ -45,7 +43,7 @@ fn the_descriptions_send_the_model_to_read_the_page() {
 }
 
 #[test]
-fn an_answer_comes_under_the_date_and_ends_with_how_to_read_it() {
+fn an_answer_holds_only_the_figures_under_the_date() {
     let mut answer = ApiAnswer {
         url: "https://api.example.com/".into(),
         site: "api.example.com".into(),
@@ -54,15 +52,10 @@ fn an_answer_comes_under_the_date_and_ends_with_how_to_read_it() {
         truncated: false,
     };
     let now = "2026-12-22T22:05[Europe/Paris]".parse().unwrap();
-    let text = api_text(&answer, &now);
-    assert!(
-        text.starts_with(
-            "Today is Tuesday 2026-12-22, 22:05. From api.example.com:\n{\"chance\":12}"
-        )
+    assert_eq!(
+        api_text(&answer, &now),
+        "Today is Tuesday 2026-12-22, 22:05. From api.example.com:\n{\"chance\":12}"
     );
-    assert!(text.ends_with(READ_FIGURES));
-    assert!(!text.contains("was cut"));
-    assert!(!text.contains("No field"));
     answer.missing = vec!["/rain".into(), "/wind".into()];
     assert!(api_text(&answer, &now).contains("[No field at /rain, /wind:"));
     answer.truncated = true;
@@ -94,14 +87,20 @@ fn the_description_sends_recent_facts_to_the_web_and_no_others() {
 }
 
 #[test]
-fn results_end_with_what_to_do_next_and_no_result_does_not() {
+fn a_search_result_holds_only_the_results() {
     let hit = SearchHit {
         title: "20 Minutes".into(),
         url: "https://www.20minutes.fr/".into(),
         snippet: "L'actualité du jour".into(),
     };
-    assert!(search_text("actus", &[hit]).ends_with(READ_NEXT));
-    assert!(!search_text("actus", &[]).contains(READ_NEXT));
+    assert_eq!(
+        search_text("actus", &[hit]),
+        "Search results from DuckDuckGo for \"actus\":\n\n1. 20 Minutes\n   https://www.20minutes.fr/\n   L'actualité du jour"
+    );
+    assert_eq!(
+        search_text("actus", &[]),
+        "No results from DuckDuckGo for \"actus\"."
+    );
 }
 
 #[test]

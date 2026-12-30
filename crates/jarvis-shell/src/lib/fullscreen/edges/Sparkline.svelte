@@ -14,13 +14,13 @@
 <style>
   svg {
     flex: none;
-    border-bottom: 1px solid color-mix(in srgb, currentcolor 18%, transparent);
+    border-bottom: var(--stroke-hairline) solid var(--color-sparkline);
   }
 
   path {
     fill: none;
     stroke: var(--color-accent);
-    stroke-width: 1;
+    stroke-width: var(--stroke-hairline);
     stroke-linecap: round;
     stroke-linejoin: round;
   }

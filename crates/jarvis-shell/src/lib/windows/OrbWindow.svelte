@@ -287,6 +287,6 @@
     height: 22px;
     border-radius: 50%;
     background: var(--color-accent);
-    opacity: 0.6;
+    opacity: var(--opacity-core);
   }
 </style>

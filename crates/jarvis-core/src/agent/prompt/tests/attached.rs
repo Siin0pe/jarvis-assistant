@@ -12,8 +12,8 @@ use serde_json::json;
 use super::super::past_turn::RAN;
 use super::super::request::{ATTACHED, FILES_ALONE, UNREAD, opened_earlier_note};
 use super::{
-    ChatMessage, EARLIER_ANSWERS, HashMap, OpenedFiles, ReplayedNames, Turn, UserInput, assistant,
-    context, conversation, is_attached_paths, past_turn, request_parts, text_part,
+    ChatMessage, HashMap, OpenedFiles, ReplayedNames, Turn, UserInput, assistant, context,
+    conversation, is_attached_paths, past_turn, request_parts, text_part,
 };
 
 const QUESTION: &str = "Résume ce document";
@@ -46,7 +46,6 @@ fn after(earlier: UserInput, request: UserInput) -> Vec<ChatMessage> {
     context.history = vec![Arc::new(Turn {
         input: earlier,
         output: "Voilà.".to_owned(),
-        // It read something: asked again, it is read again.
         tool_results: vec![ToolResult {
             call_id: ToolCallId::new("c1"),
             content: Vec::new(),
@@ -80,10 +79,7 @@ fn a_follow_up_still_has_the_files_of_the_request_before() {
         [
             read_with_file(QUESTION, COURSE),
             assistant("Voilà."),
-            ChatMessage::User(vec![
-                text_part("Et la deuxième partie ?"),
-                text_part(EARLIER_ANSWERS),
-            ]),
+            ChatMessage::User(vec![text_part("Et la deuxième partie ?")]),
         ]
     );
 }
@@ -142,24 +138,26 @@ fn a_past_request_has_its_files_and_the_call_that_read_them() {
     );
 }
 
+/// The same request again keeps the earlier turn, where the names of its
+/// files stay known as paths, not as the user's words.
 #[test]
-fn the_same_words_about_another_file_are_another_request() {
+fn the_same_request_again_keeps_the_earlier_turn_and_its_note_on_files() {
+    let messages = after(with_file(QUESTION, COURSE), with_file(QUESTION, COURSE));
     assert_eq!(
-        after(with_file(QUESTION, COURSE), with_file(QUESTION, SHEET)),
+        messages,
         [
             read_with_file(QUESTION, COURSE),
             assistant("Voilà."),
-            read_with_file(QUESTION, SHEET),
+            read_with_file(QUESTION, COURSE),
         ]
     );
-}
-
-#[test]
-fn the_same_request_about_the_same_file_is_asked_again() {
-    assert_eq!(
-        after(with_file(QUESTION, COURSE), with_file(QUESTION, COURSE)),
-        [read_with_file(QUESTION, COURSE)]
-    );
+    let ChatMessage::User(parts) = &messages[0] else {
+        panic!("the earlier request is a user message");
+    };
+    let [_, ToolContent::Text { text: note }] = parts.as_slice() else {
+        panic!("the request, then its paths: {parts:?}");
+    };
+    assert!(is_attached_paths(note), "{note}");
 }
 
 #[test]
@@ -228,24 +226,6 @@ fn the_note_on_opened_files_is_still_not_the_users_words() {
             "{note}"
         );
     }
-}
-
-/// « Et celle-ci ? » with a new file: the words on earlier answers come before
-/// the file, which is not one of them.
-#[test]
-fn the_new_file_comes_after_the_words_on_earlier_answers() {
-    let ChatMessage::User(parts) = &after(
-        with_file(QUESTION, COURSE),
-        with_file("Et celui-ci ?", SHEET),
-    )[2] else {
-        panic!("the request is a user message");
-    };
-    let [question, earlier, ToolContent::Text { text: note }] = parts.as_slice() else {
-        panic!("three parts: {parts:?}");
-    };
-    assert_eq!(*question, text_part("Et celui-ci ?"));
-    assert_eq!(*earlier, text_part(EARLIER_ANSWERS));
-    assert!(is_attached_paths(note), "{note}");
 }
 
 /// As for a file sent with the request: a name in it is not the user's words

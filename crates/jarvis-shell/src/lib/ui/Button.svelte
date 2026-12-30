@@ -65,7 +65,7 @@
     content: "";
     position: absolute;
     inset: 0;
-    z-index: -1;
+    z-index: var(--layer-under);
     border: var(--stroke-hairline) solid var(--button-edge, var(--color-line-strong));
     background: transparent;
     clip-path: var(--clip-chamfer-sm);
@@ -76,7 +76,7 @@
     content: "";
     position: absolute;
     inset: 0;
-    z-index: -1;
+    z-index: var(--layer-under);
     background: var(--button-edge, var(--color-line-strong));
     clip-path: var(--clip-chamfer-edge-sm);
   }
@@ -135,7 +135,7 @@
   }
 
   .warning:hover::before {
-    background: color-mix(in srgb, var(--color-warning) 12%, transparent);
+    background: var(--color-warning-fill);
   }
 
   .button:disabled,

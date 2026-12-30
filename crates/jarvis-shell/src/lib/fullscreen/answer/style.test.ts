@@ -28,7 +28,7 @@ describe("the answer's style", () => {
   });
 
   it("fades the top line only once the box scrolled", () => {
-    expect(declarations(".scroll")["--top"]).toBe("black");
+    expect(declarations(".scroll")["--top"]).toBe("var(--color-mask)");
     expect(declarations(".scroll.scrolled")["--top"]).toBe("transparent");
   });
 

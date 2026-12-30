@@ -30,7 +30,7 @@
 
   .warning {
     border-color: var(--color-warning);
-    background: color-mix(in srgb, var(--color-warning) 12%, transparent);
+    background: var(--color-warning-fill);
   }
 
   .warning .title {
