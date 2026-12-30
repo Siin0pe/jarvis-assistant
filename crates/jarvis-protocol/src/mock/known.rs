@@ -436,15 +436,7 @@ fn server(spec: &ServerSpec) -> Option<KnownServer> {
             linked_note: spec.linked_note.map(Localized::new),
         })
     };
-    read()
-        .inspect_err(|err| {
-            tracing::error!(
-                server = spec.name,
-                error = %err,
-                "a server of the catalogue is unreadable"
-            );
-        })
-        .ok()
+    read().ok()
 }
 
 /// Known services for tests that cannot depend on `jarvis-plugins`.
