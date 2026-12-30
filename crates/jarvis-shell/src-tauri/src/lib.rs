@@ -94,7 +94,7 @@ pub fn builder(feeds: Feeds) -> tauri::Builder<tauri::Wry> {
             bridge::feed_ack,
             pasted_image::save_image
         ])
-        // Opens a popup's links in the system's browser; the main
+        // Opens the HUD's external links in the system's browser; the main
         // window's capability scopes it to http(s).
         // Without its page script, which would hand every `_blank` or
         // Ctrl-clicked link to the opener: the HUD opens only the links it

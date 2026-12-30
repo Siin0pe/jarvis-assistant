@@ -51,7 +51,7 @@ impl StatusBoard {
         }
     }
 
-    /// Handles `status`, `notice.dismiss` and `popup.close`; gives any other command back,
+    /// Handles `status` and `notice.dismiss`; gives any other command back,
     /// as [`Orchestrator::try_handle`] does.
     ///
     /// # Errors
@@ -64,10 +64,6 @@ impl StatusBoard {
             }),
             Command::NoticeDismiss { id } => {
                 self.bus.dismiss(id);
-                Ok(CommandOutcome::Accepted)
-            }
-            Command::PopupClose { popup_id } => {
-                self.bus.close_popup(popup_id);
                 Ok(CommandOutcome::Accepted)
             }
             other => Err(other),

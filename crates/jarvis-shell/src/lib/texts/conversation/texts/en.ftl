@@ -1,4 +1,4 @@
-# The HUD's texts (ADR-0175): the approval card, the answer, the entry, the popups and the privacy page.
+# The HUD's texts (ADR-0175): the approval card, the answer, the entry and the privacy page.
 conversation-approval-waiting = I am waiting for your answer
 conversation-approval-run = Run
 conversation-approval-no = No
@@ -69,29 +69,6 @@ conversation-voiceOutput-restore = Restore the sound
 conversation-voiceOutput-refused = The voice did not change. Try again in a moment.
 conversation-voiceOutput-unreachable = Jarvis is not responding: the voice has not changed.
 conversation-popups-close = Close
-conversation-popups-refused = Jarvis could not do it. Try again in a moment.
-conversation-popups-web-sources = Sources
-conversation-popups-web-noLink = address cannot be opened
-conversation-popups-screen-title = Look at the screen
-conversation-popups-screen-modes-zone = Area
-conversation-popups-screen-modes-window = Window
-conversation-popups-screen-modes-screen = Entire screen
-conversation-popups-screen-lookingArea = Jarvis is looking at the chosen area.
-conversation-popups-file-since-seconds = a few seconds ago
-conversation-popups-file-since-minute = a minute ago
-conversation-popups-file-since-hour = an hour ago
-conversation-popups-file-diff = Changed lines
-conversation-popups-file-kinds-kept = unchanged
-conversation-popups-file-kinds-removed = removed
-conversation-popups-file-kinds-added = added
-conversation-popups-file-undo = Undo the change
-conversation-popups-file-undone = Change undone.
-conversation-popups-file-open = Open the file
-conversation-popups-office-tracked = Tracked changes on.
-conversation-popups-office-list = Changes
-conversation-popups-office-acceptAll = Accept all
-conversation-popups-office-open = Open in Office
-conversation-popups-office-cancel = Cancel
 privacy-eraseTitle = Erase
 privacy-memories = Memories
 privacy-conversations = History
@@ -114,23 +91,3 @@ conversation-answer-receiptsNotDone = { $actions }, { $count ->
     [one] { $count } failed or refused
    *[other] { $count } failed or refused
 }
-conversation-popups-web-query = Search: { $query }
-conversation-popups-web-cite = Source { $number }: { $title }
-conversation-popups-web-unknownCite = Source { $number } not found
-conversation-popups-file-title = Jarvis changed { $file }
-conversation-popups-file-subtitle = In { $folder }, { $since }
-conversation-popups-file-since-minutes = { $count ->
-    [one] { $count } minute ago
-   *[other] { $count } minutes ago
-}
-conversation-popups-file-since-hours = { $count ->
-    [one] { $count } hour ago
-   *[other] { $count } hours ago
-}
-conversation-popups-file-line = line { $line }
-conversation-popups-office-changes = { $count ->
-    [one] { $count } change in { $document }
-   *[other] { $count } changes in { $document }
-}
-conversation-popups-office-showIn = Show in { $app }
-conversation-popups-office-slideAdded = Slide { $slide } added to { $document }

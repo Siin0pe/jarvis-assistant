@@ -610,7 +610,7 @@
     pointer-events: auto;
   }
 
-  /* Over the function windows and the popups (`PopupFrame`). */
+  /* Over the function windows and the answer frame (`PopupFrame`). */
   .approval {
     z-index: 100;
     position: absolute;
@@ -626,7 +626,7 @@
 
   /*
    * While a card waits, over it: a notice's buttons stay reachable. Not with a
-   * centred popup open, whose close button they would cover.
+   * centred answer panel open, whose close button they would cover.
    */
   :global(body:not(:has(dialog.center))) .approval:not(:empty) ~ .notices {
     z-index: 100;

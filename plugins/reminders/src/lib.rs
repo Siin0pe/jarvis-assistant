@@ -12,8 +12,7 @@
 //!
 //! The data is the plugin's own: `reminders.json` under
 //! `<data folder>/plugin-data/jarvis.reminders/`, written on a temporary file,
-//! synced and renamed into place, so a crash never leaves half a file. The
-//! HUD's list widget is a follow-up: this build has no widget.
+//! synced and renamed into place, so a crash never leaves half a file.
 //!
 //! ```
 //! assert_eq!(jarvis_reminders::MAX_TEXT_CHARS, 250);

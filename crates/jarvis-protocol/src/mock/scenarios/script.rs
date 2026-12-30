@@ -114,8 +114,6 @@ fn outside_turn(event: &Event) -> bool {
             | Event::WeatherChanged { .. }
             | Event::SessionChanged { .. }
             | Event::ModelsState { .. }
-            | Event::PopupShown { .. }
-            | Event::PopupClosed { .. }
     )
 }
 

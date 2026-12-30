@@ -105,7 +105,6 @@ mod permissions_parents;
 mod permissions_spoken;
 mod permissions_undeclared;
 mod permissions_unseen;
-mod plugin_popups;
 mod plugin_relaunch;
 mod plugin_requirements;
 mod plugin_restarts;

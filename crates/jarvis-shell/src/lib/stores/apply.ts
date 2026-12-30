@@ -13,7 +13,6 @@ import { addDelta, emptyAnswer, free, reach } from "./answer";
 import { exchangeRequest, recordExchange } from "./exchanges";
 import {
   HISTORY_MS,
-  POPUPS_KEPT,
   RECENT_EXCHANGES_KEPT,
   type HudState,
   type ToolStep,
@@ -146,30 +145,6 @@ export function apply(state: HudState, envelope: EventEnvelope): void {
     case "modelsFolder.state":
       state.modelsFolder = event.state;
       return;
-    case "popup.shown":
-      state.popups.push({
-        id: event.popupId,
-        pluginId: event.pluginId,
-        surface: event.surface,
-        privacy: event.privacy,
-        shownAtMs: at,
-        closedAtMs: null,
-      });
-      if (state.popups.length > POPUPS_KEPT) {
-        state.popups = state.popups.slice(state.popups.length - POPUPS_KEPT);
-      }
-      return;
-    case "popup.closed": {
-      // The close is idempotent: a popup already closed keeps its first time.
-      for (let i = state.popups.length - 1; i >= 0; i--) {
-        const popup = state.popups[i];
-        if (popup?.id === event.popupId && popup.closedAtMs === null) {
-          popup.closedAtMs = at;
-          return;
-        }
-      }
-      return;
-    }
     default:
       applyToTurn(state.turn, envelope.turnId, event, at);
       if (event.type === "turn.ended") {

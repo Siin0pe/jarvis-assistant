@@ -49,10 +49,6 @@ describe("fromView", () => {
     expect(fromView(FULLSCREEN, { view: "back" })).toEqual({ kind: "stay" });
     expect(fromView({ name: "onboarding" }, { view: "back" })).toEqual({ kind: "stay" });
   });
-
-  it("leaves a widget to the full screen", () => {
-    expect(fromView(FULLSCREEN, { view: "widget", pluginId: "jarvis.web", widgetId: "results" })).toEqual({ kind: "stay" });
-  });
 });
 
 describe("fromKey", () => {

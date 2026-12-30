@@ -15,7 +15,7 @@
 </script>
 
 <script lang="ts">
-  // The frame every plugin popup shares: its place, its heading,
+  // The frame of the answer panel: its place, its heading,
   // the close button and Escape, the keyboard focus, and the privacy line at
   // the bottom that says where the data went. What it holds is a surface
   // component that receives typed data only; the frame

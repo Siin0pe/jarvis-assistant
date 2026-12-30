@@ -49,7 +49,7 @@ pub struct TurnContext {
     pub profile: ModelProfile,
     /// Context the core gives the model with this request only
     /// (« plus court » asks to shorten the last answer), read-only.
-    /// Plugins' `turn.before` context is planned (ADR-0062).
+    /// Plugins receive no turn hook.
     pub extra_context: Vec<String>,
     /// Now, in milliseconds since the Unix epoch, and the IANA time zone:
     /// the model turns "demain à 9 h" into a date with them.

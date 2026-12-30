@@ -105,7 +105,7 @@ fn publish_state(inner: &Inner, plugin_id: &PluginId, entry: &mut Entry, state: 
 async fn run(inner: Arc<Inner>, plugin: Arc<BuiltinPlugin>, cancel: CancellationToken) {
     let id = plugin.manifest.plugin.id.clone();
     let Some(spec) = plugin.engine.as_ref() else {
-        // Nothing to start: a widget, a theme.
+        // Nothing to start: no MCP server.
         set_state(&inner, &id, PluginState::Running);
         return;
     };

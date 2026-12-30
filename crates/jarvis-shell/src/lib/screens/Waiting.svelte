@@ -79,7 +79,7 @@
 </div>
 
 <style>
-  /* No box of its own: a fixed one would hold the card's `z-index` under the popups. */
+  /* No box of its own: a fixed one would hold the card's `z-index` under the answer frame. */
   .waiting {
     display: contents;
     pointer-events: none;
@@ -107,7 +107,7 @@
     pointer-events: auto;
   }
 
-  /* Over the popups (`PopupFrame`). */
+  /* Over the answer frame (`PopupFrame`). */
   .bottom:has(.approval:not(:empty)) {
     z-index: 100;
   }

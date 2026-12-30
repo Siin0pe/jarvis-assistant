@@ -21,9 +21,6 @@ import type { OnboardingState } from "../protocol/OnboardingState";
 import type { PermissionRequest } from "../protocol/PermissionRequest";
 import type { PluginId } from "../protocol/PluginId";
 import type { PluginState } from "../protocol/PluginState";
-import type { PopupId } from "../protocol/PopupId";
-import type { PopupSurface } from "../protocol/PopupSurface";
-import type { PrivacyNote } from "../protocol/PrivacyNote";
 import type { ShortcutStatus } from "../protocol/ShortcutStatus";
 import type { Theme } from "../protocol/Theme";
 import type { ToolCall } from "../protocol/ToolCall";
@@ -138,31 +135,6 @@ export interface TurnView {
 }
 
 /**
- * A popup a plugin showed (ADR-0067): its typed surface, the
- * privacy note the HUD words, and when the core opened and closed it.
- */
-export interface PopupView {
-  /** The core's id, what `popup.close` names. */
-  id: PopupId;
-  /** The plugin that showed it, whose tools its buttons run. */
-  pluginId: PluginId;
-  /** What to draw, already typed and checked by the core. */
-  surface: PopupSurface;
-  /** What the HUD says left the computer, from the closed list. */
-  privacy: PrivacyNote;
-  /** `tsMs` of its `popup.shown`, for its entry. */
-  shownAtMs: number;
-  /** `tsMs` of its `popup.closed`; `null` while it is open. */
-  closedAtMs: number | null;
-}
-
-/** The popups the HUD keeps. The core opens at most 64 (ADR-0067), so the
- * HUD holds no more than that: a closed popup stays until its leave has
- * been drawn, and the oldest goes when a new one would pass the bound.
- */
-export const POPUPS_KEPT = 64;
-
-/**
  * Most recent answered exchanges shown on the right of the full screen
  * (proposed: LangChain's `ConversationBufferWindowMemory` default `k = 5`).
  */
@@ -229,8 +201,6 @@ export interface HudState {
   upcoming: UpcomingItem | null;
   /** The latest weather (`weather.changed`); `null` when there is none. */
   weather: WeatherReading | null;
-  /** The popups a plugin showed, oldest first, closed ones until their leave ends. */
-  popups: PopupView[];
   /** The last telemetry tick. */
   telemetry: Telemetry | null;
   /**
@@ -309,7 +279,6 @@ export function initialState(): HudState {
     notices: [],
     upcoming: null,
     weather: null,
-    popups: [],
     telemetry: null,
     history: [],
     model: null,
