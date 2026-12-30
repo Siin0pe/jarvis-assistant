@@ -11,7 +11,7 @@ The system prompt named `files.list`, `system.disks`, mails, the agenda and Driv
 
 ## Decision
 
-1. **The system prompt gives no example call, no example request and no plugin tool or service of its own.** It still says that a path may be a usual folder's name, and names the accounts from the user's state. The core's own tools (`connections.link`, `memory.remember`) stay named.
+1. **The system prompt gives no example call, no example request and no plugin tool or service of its own.** It still says that a path may be a usual folder's name, and names the accounts from the user's state. The core's own tools stay named.
 2. **An address refusal names no service and no business object.** It still says that an address is never guessed.
 3. **The rest of point 3 of ADR-0092 stays**: the examples in the tool descriptions of the files and system plugins are not changed here.
 
