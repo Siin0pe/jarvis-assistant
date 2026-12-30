@@ -11,6 +11,7 @@ import {
   ZONE_NAMES,
   checkZones,
   compareValue,
+  themedDemo,
   formatNoDemoLine,
   formatPropertyLine,
   parseSizes,
@@ -152,4 +153,13 @@ test("a colour is compared whatever way Chromium writes it", () => {
   assert.equal(compareValue("color", "color(srgb 1 0.5 0 / 0.5)", "rgba(255, 128, 0, 0.5)").ok, true);
   assert.equal(compareValue("color", "rgb(1, 2, 3)", "rgba(1, 2, 3, 1)").ok, true);
   assert.equal(compareValue("color", "rgb(1, 2, 3)", "rgb(1, 2, 4)").ok, false);
+});
+
+test("a light capture asks the demo for the light theme", () => {
+  assert.equal(themedDemo({ demo: "notes_window" }, "light").demo, "notes_window_light");
+  assert.deepEqual(themedDemo({ demo: "edges", query: { fixture: "rest" } }, "light").query, {
+    fixture: "rest",
+    theme: "light",
+  });
+  assert.deepEqual(themedDemo({ demo: "edges" }, "dark"), { demo: "edges" });
 });

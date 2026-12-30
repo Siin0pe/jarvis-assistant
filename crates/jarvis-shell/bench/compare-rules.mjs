@@ -364,6 +364,23 @@ export function parseThemes(input) {
   return THEMES.filter((theme) => wanted.includes(theme));
 }
 
+/** The demo pages that pick the light theme by their name (`demo/pages.ts`). */
+const LIGHT_BY_NAME =
+  /^(function_window|function_window_study|mail_templates_window|files_window|notes_window|settings_connection(_[a-z]+)*)$/;
+
+/**
+ * The demo entry to open for a theme: the light page of a demo that has one,
+ * else the same page asked for the light theme.
+ *
+ * @param {{ demo: string, query?: Record<string, string> }} demo
+ * @param {string} theme
+ */
+export function themedDemo(demo, theme) {
+  if (theme !== "light") return demo;
+  if (LIGHT_BY_NAME.test(demo.demo)) return { ...demo, demo: `${demo.demo}_light` };
+  return { ...demo, query: { ...demo.query, theme: "light" } };
+}
+
 /**
  * Judges one measured property against its tolerance.
  *

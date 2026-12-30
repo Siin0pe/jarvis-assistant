@@ -6,6 +6,7 @@
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
+import { themedDemo } from "./compare-rules.mjs";
 import { demoPath } from "./list.mjs";
 import { MOCKUP_TIME } from "./compare-mockup.mjs";
 
@@ -129,7 +130,12 @@ export async function openHudPage(browser, { base, demo, width, height, theme })
   );
   const page = await context.newPage();
   const errors = watch(page);
-  const url = new URL(demoPath(demo, demo.t), base).href;
+  const tone = theme === "light" ? "light" : "dark";
+  // Canvases and plugin frames read the theme as they are built.
+  await page.addInitScript((wanted) => {
+    document.documentElement.dataset.theme = wanted;
+  }, tone);
+  const url = new URL(demoPath(themedDemo(demo, theme), demo.t), base).href;
   try {
     await page.goto(url, { waitUntil: "domcontentloaded", timeout: 120_000 });
     await page.waitForFunction(
@@ -150,7 +156,7 @@ export async function openHudPage(browser, { base, demo, width, height, theme })
     });
     await page.evaluate((tone) => {
       document.documentElement.dataset.theme = tone;
-    }, theme === "light" ? "light" : "dark");
+    }, tone);
   } catch (error) {
     await context.close();
     throw error;
