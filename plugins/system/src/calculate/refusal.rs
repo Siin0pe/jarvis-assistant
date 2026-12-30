@@ -21,7 +21,7 @@ pub(super) fn sentence(error: &Error) -> String {
         Error::UnexpectedNumber => "a number is there with no sign before it".into(),
         Error::UnexpectedEnd => "its end is missing".into(),
         Error::TimeOfDay => "a time of day is no quantity: a duration is written 8 h 40 min, \
-                             and the time between two of them 21:00 to 05:30"
+                             and the time between two of them 21:00 → 05:30"
             .into(),
         Error::Units(one, other) => format!(
             "{} and {} do not measure the same thing",

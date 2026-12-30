@@ -18,7 +18,7 @@ Both are removed without replacement or measure (developer, 2026-12-30). The lib
 
 ## Consequences
 
-- A calculation written in words is refused, even where the model used to write it: « 80 kg to pounds », « 3 fois 2 », « € ».
+- A calculation written in words is refused, even where the model used to write it: « 80 kg to pounds », « 3 fois 2 », « 3 x 2 », « € », « $ », « £ ».
 - « 3.500 » copied from a French request is counted as 3.5, and « 2,500 » as 2500.
 - Not measured: how often each model writes words, or copies such a number.
 
