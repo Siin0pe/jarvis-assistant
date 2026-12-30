@@ -31,8 +31,9 @@ use named::names_whole;
 /// What the model reads for an address the user did not give. It never
 /// repeats the address.
 const NOT_GIVEN: &str = "Not run: the user gave no such address, and one is never guessed. \
-     Nothing was added. To link an account, call connections.link when offered, else the user \
-     opens Fonctions and clicks Lier; for a server, ask the user for its address.";
+     Nothing was added. To link an account listed as not connected, call connections.link when \
+     offered, else the user opens Fonctions and clicks Lier; for any other server, ask the user \
+     for its address.";
 
 /// What the model reads for a search after text from outside in the same
 /// request. It never runs.
@@ -42,8 +43,8 @@ pub(crate) const FIND_AFTER_UNTRUSTED: &str = "Not run: text from outside was re
 
 /// What the model reads for a person's address nobody gave.
 const NOBODY_GAVE: &str = "Not run: an e-mail address in the arguments was given by nobody, and one \
-     is never guessed. Nothing was written or sent. Ask the user for the address, or find it \
-     in a tool's result.";
+     is never guessed. Nothing was written or sent. Ask the user for the address, or call a \
+     tool that can find it and use its result.";
 
 /// What the model reads for a call whose text holds its own markup.
 const MARKUP_LEAKED: &str = "Not run: a text of the arguments goes on with internal model \
