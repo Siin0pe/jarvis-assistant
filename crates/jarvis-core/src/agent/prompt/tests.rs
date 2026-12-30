@@ -7,9 +7,9 @@ use super::messages::assistant;
 use super::{
     Arc, BTreeMap, CONNECTED_RULE, CONNECTIONS, CONNECTIONS_RULE, ChatMessage, EARLIER_ANSWERS,
     HashMap, KnownConnection, LINKABLE, LINKABLE_RULE, Lang, LinkableAccount, MemoryItem,
-    OFF_PLUGINS, OffPlugin, OpenedFiles, ReplayedNames, SkillEntry, TurnContext,
-    conversation, input_text, is_attached_paths, past_turn, request_parts, system_prompt,
-    text_part, this_request,
+    OFF_PLUGINS, OffPlugin, OpenedFiles, ReplayedNames, SkillEntry, TurnContext, conversation,
+    input_text, is_attached_paths, past_turn, request_parts, system_prompt, text_part,
+    this_request,
 };
 use connections::every_account;
 
