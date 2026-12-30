@@ -15,6 +15,7 @@
     "test": "vitest run && node --test src/lib/design/contrast.test.mjs src/lib/design/base.test.mjs scripts/installer-images.test.mjs scripts/installer-hooks.test.mjs",
     "tauri": "tauri",
     "screens": "node bench/screens.mjs",
+    "precompare": "node ../../.github/scripts/plugins-bundle/window-script.mjs",
     "compare": "node bench/compare.mjs",
     "screens:publish": "node bench/publish.mjs",
     "keyboard": "node bench/keyboard.mjs",
