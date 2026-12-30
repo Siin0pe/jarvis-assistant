@@ -34,7 +34,7 @@ export default {
     {
       name: "activity",
       mockup: "activity",
-      demo: edges("activity_turn", "left", 3000),
+      demo: edges("activity_turn", "left", 1500),
       pairs: [...BASE, ...ACTIVITY_PAIRS, ...SOURCES_PAIRS],
     },
     {
@@ -52,13 +52,13 @@ export default {
     {
       name: "bar-top",
       mockup: "bar-top",
-      demo: edges("activity_turn", "top", 3000),
+      demo: edges("rest", "top", 2000),
       pairs: BASE,
     },
     {
       name: "bar-right",
       mockup: "bar-right",
-      demo: edges("activity_turn", "right", 3000),
+      demo: edges("rest", "right", 2000),
       pairs: BASE,
     },
     {

@@ -35,7 +35,8 @@ const SHORTCUT = pair(
 );
 const MEMORY_ROW = pair(
   "memory.item",
-  "#settings main .two > div:last-child .row",
+  // Past the switch row: a stored memory is the row that can be forgotten.
+  '#settings main .two > div:last-child .row:has([data-act="mem-del"])',
   `${SECOND} li.item`,
   [...RECT, "font-size", "color"],
 );

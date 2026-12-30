@@ -2,7 +2,8 @@ import { pair } from "../compare-rules.mjs";
 
 const RECT = ["left", "top", "width", "height"];
 const ANCHOR = { mockup: ".orbbtn", hud: ".orb-window .orb" };
-const ORB = pair("orb.box", "#orb .orbbtn", ".orb-window .orb", RECT);
+// Where the orb sits belongs to the demo page: only its size is compared.
+const ORB = pair("orb.box", "#orb .orbbtn", ".orb-window .orb", ["width", "height"]);
 
 const CARD = pair("orb.card", "#card-orb:not([hidden])", ".orb-window .card[data-approval-card]", ["right", "bottom", "width"], {
   anchor: ANCHOR,

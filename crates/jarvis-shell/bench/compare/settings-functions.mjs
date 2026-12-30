@@ -9,7 +9,8 @@ const NAME = pair(
   "functions.name",
   "#settings main .fn .disc-btn > span",
   `${MAIN} .list li.item .name`,
-  [...RECT, "font-size", "font-weight", "color"],
+  // The mockup's span holds the help line too: no width or height to compare.
+  ["left", "top", "font-size", "font-weight", "color"],
 );
 const SWITCH = pair(
   "functions.switch",

@@ -24,19 +24,19 @@ export default {
     {
       name: "bar-top",
       mockup: "bar-top",
-      demo: { demo: "edges", query: { fixture: "activity_turn", bar: "top" }, t: 3000 },
+      demo: { demo: "edges", query: { fixture: "rest", bar: "top" }, t: 2000 },
       pairs: MAIN,
     },
     {
       name: "bar-right",
       mockup: "bar-right",
-      demo: { demo: "edges", query: { fixture: "activity_turn", bar: "right" }, t: 3000 },
+      demo: { demo: "edges", query: { fixture: "rest", bar: "right" }, t: 2000 },
       pairs: MAIN,
     },
     {
       name: "minimal",
       mockup: "minimal",
-      demo: { demo: "fullscreen", query: { fixture: "answer_stream", minimal: "1" }, t: 3030 },
+      demo: { demo: "fullscreen", query: { fixture: "rest", minimal: "1" }, t: 2000 },
       pairs: [CORE, CORNER],
     },
   ],

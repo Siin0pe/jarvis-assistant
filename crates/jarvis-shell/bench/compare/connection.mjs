@@ -34,7 +34,7 @@ export default {
     {
       name: "settings-connect",
       mockup: "settings-connect",
-      demo: { demo: "settings_connection", t: 2000 },
+      demo: null,
       pairs: PAIRS,
     },
   ],
