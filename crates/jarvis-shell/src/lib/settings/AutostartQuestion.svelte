@@ -64,7 +64,7 @@
      bottom right. */
   .question {
     position: fixed;
-    left: calc(var(--space-24) + var(--space-64));
+    left: calc(var(--space-24) + var(--space-16) + var(--space-48));
     top: 120px;
     width: min(360px, calc(50% - 192px));
   }
