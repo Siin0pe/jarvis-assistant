@@ -131,10 +131,9 @@ export async function openHudPage(browser, { base, demo, width, height, theme })
   const page = await context.newPage();
   const errors = watch(page);
   const tone = theme === "light" ? "light" : "dark";
-  // Canvases and plugin frames read the theme as they are built.
-  await page.addInitScript((wanted) => {
-    document.documentElement.dataset.theme = wanted;
-  }, tone);
+  // Canvases read the theme as they are built, and some demos write it back to
+  // dark: every write of it keeps the wanted one.
+  await page.addInitScript(holdTheme, tone);
   const url = new URL(demoPath(themedDemo(demo, theme), demo.t), base).href;
   try {
     await page.goto(url, { waitUntil: "domcontentloaded", timeout: 120_000 });
@@ -166,6 +165,34 @@ export async function openHudPage(browser, { base, demo, width, height, theme })
     errors,
     close: () => context.close(),
   };
+}
+
+/**
+ * Runs in each page before its scripts and pins the top document's theme.
+ *
+ * @param {string} wanted
+ */
+function holdTheme(wanted) {
+  if (window !== window.top) return;
+  const pin = () => {
+    const root = document.documentElement;
+    const data = root.dataset;
+    data.theme = wanted;
+    Object.defineProperty(root, "dataset", {
+      value: new Proxy(data, {
+        set: (target, key, value) => {
+          target[key] = key === "theme" ? wanted : value;
+          return true;
+        },
+      }),
+    });
+  };
+  if (document.documentElement !== null) return pin();
+  new MutationObserver((_, observer) => {
+    if (document.documentElement === null) return;
+    observer.disconnect();
+    pin();
+  }).observe(document, { childList: true });
 }
 
 /**
