@@ -1,4 +1,4 @@
-# ADR-0196: Only an exact « oui » or « non » answers a card by voice
+# ADR-0197: Only an exact « oui » or « non » answers a card by voice
 
 - Status: Proposed
 - Date: 2026-12-30
