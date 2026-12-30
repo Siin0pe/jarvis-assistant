@@ -22,7 +22,8 @@ const CHIP = pair(
   "files.chip",
   "#main .tray .chip",
   ".fullscreen footer .composer .above button",
-  [...RECT, ...TYPE, "background-color"],
+  // No width: the two sides attach files with different names.
+  ["left", "top", "height", ...TYPE, "background-color"],
 );
 const BASE = [ENTRY, INPUT, MAIN, MIC, SOUND];
 

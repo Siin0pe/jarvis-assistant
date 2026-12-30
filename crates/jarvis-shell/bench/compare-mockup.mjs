@@ -61,7 +61,7 @@ export const MOCKUP_STATES = Object.freeze({
   "orb-menu": ["view:orb", 300, "~.orbbtn", 300],
   "orb-card": ["view:orb", "say:Lance les tests de l'API", 5000],
   "orb-answer": ["view:orb", "say:Quelle heure est-il ?", 9000],
-  "orb-notices": ["view:orb", "ring", "err", 500],
+  "orb-notices": ["view:orb", "ring", "upd", "warn", "err", 500],
   "bar-top": ["view:settings", "@section|affichage", 100, "@set|cote|Haut", "view:main", 300],
   "bar-right": ["view:settings", "@section|affichage", 100, "@set|cote|Droite", "view:main", 300],
   "bar-top-fn": ["view:settings", "@section|affichage", 100, "@set|cote|Haut", "view:main", 300, "@panel|fn:rappels", 400],
