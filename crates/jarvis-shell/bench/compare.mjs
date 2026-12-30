@@ -146,10 +146,12 @@ async function main() {
       await vite.close();
       throw new Error("Vite did not give a local address");
     }
-    const browser = await chromium.launch();
-    const benchContext = await browser.newContext();
-    const bench = await benchContext.newPage();
+    let browser;
+    let benchContext;
     try {
+      browser = await chromium.launch();
+      benchContext = await browser.newContext();
+      const bench = await benchContext.newPage();
       for (const { zone, state } of runnable) {
         for (const size of sizes) {
           for (const theme of themes) {
@@ -274,8 +276,8 @@ async function main() {
         }
       }
     } finally {
-      await benchContext.close().catch(() => {});
-      await browser.close().catch(() => {});
+      await benchContext?.close().catch(() => {});
+      await browser?.close().catch(() => {});
       await vite.close().catch(() => {});
     }
   }
