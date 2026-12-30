@@ -31,8 +31,8 @@ const STEM_CHARS: usize = 5;
 /// What a transcript heard in a follow-up window is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum FollowUp {
-    /// A direct command (« merci », « stop », « oui »), or an answer to an
-    /// open card.
+    /// A direct command (« merci », « stop », « oui »), which includes an
+    /// answer to an open card.
     Command,
     /// A reply to Jarvis: a request.
     Reply,
