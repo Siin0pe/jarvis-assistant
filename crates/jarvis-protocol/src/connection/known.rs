@@ -3,8 +3,9 @@
 //!
 //! These are plain values, never sent on the wire (no `Serialize`, no
 //! `Deserialize`, no `Default`): `jarvis-plugins` provides them, the shell
-//! shares one value between `ConnectionHost` and `ServerSearch`, and the core
-//! reads them without holding provider data itself (ADR-0023).
+//! shares one value between `ConnectionHost`, `ServerSearch` and
+//! `PermissionGate`, and the core reads them without holding provider data
+//! itself (ADR-0023).
 
 use super::address::ConnectionUrl;
 use super::catalogue::CatalogueEntry;

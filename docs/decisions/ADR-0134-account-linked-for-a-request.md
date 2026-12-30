@@ -27,7 +27,7 @@ With no mailbox linked, « lis mes mails » gets « I cannot », or at best the 
 - « Lis mes mails » with no mailbox takes one « oui » and one sign-in; the user does not repeat the request.
 - The prompt and the tool take about 150 estimated tokens while an account is not linked, and nothing after. The longest prompt stays within its 2,500 tokens.
 - The turn stays open during the sign-in, so for up to 10 minutes if the page is left open or closed. A reminder still shows meanwhile, and a sentence said without « Jarvis » outside a listening window is ignored, except « stop ». Inside a window (8 s after a wake, 20 s after he spoke), one heard as a request ends the turn, as in any turn.
-- The HUD knows the card by `PermissionRequest.links`, the account the core reads from the card's one call (JAR-726, protocol version 94).
+- The HUD knows the card by `PermissionRequest.links`, the localized label of its button from the service's description (protocol version 96; the account stayed readable from the card's one call in version 94).
 - The tool and the prompt's line are not measured on the tools bench against Qwen3.5-9B yet. The bench holds five requests for them.
 
 ## Alternatives considered
