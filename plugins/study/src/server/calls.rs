@@ -11,7 +11,6 @@ use tokio_util::sync::CancellationToken;
 
 use crate::StudyError;
 use crate::course::{self, Course};
-use crate::document::DEFAULT_LANGUAGE;
 use crate::exercises::{self, ExercisesArgs};
 use crate::opening;
 use crate::output;
@@ -97,14 +96,10 @@ pub(super) async fn dispatch(
             Job::Read(parse_json_object(request.arguments.unwrap_or_default())?)
         }
         StudyTool::WriteSheet => {
-            let mut args: SheetArgs = parse_json_object(request.arguments.unwrap_or_default())?;
-            args.language = args.language.or(turn_language);
-            Job::Write(args)
+            Job::Write(parse_json_object(request.arguments.unwrap_or_default())?)
         }
         StudyTool::WriteExercises => {
-            let mut args: ExercisesArgs = parse_json_object(request.arguments.unwrap_or_default())?;
-            args.language = args.language.or(turn_language);
-            Job::WriteExercises(args)
+            Job::WriteExercises(parse_json_object(request.arguments.unwrap_or_default())?)
         }
         StudyTool::QuizStart => {
             Job::QuizStart(parse_json_object(request.arguments.unwrap_or_default())?)
@@ -136,10 +131,17 @@ pub(super) async fn dispatch(
         Job::QuizStart(args) => Ok(quiz_call(quizzes, &args.quiz_id, |quizzes| {
             quizzes.start(&args.quiz_id, args.questions)
         })),
-        Job::QuizAnswer(args) => Ok(quiz_call(quizzes, &args.quiz_id, |quizzes| {
-            let lang = turn_language.unwrap_or(DEFAULT_LANGUAGE);
-            quizzes.answer(&args.quiz_id, args.correct, lang)
-        })),
+        Job::QuizAnswer(args) => {
+            let Some(lang) = turn_language else {
+                return Err(ErrorData::invalid_params(
+                    "the request has no language",
+                    None,
+                ));
+            };
+            Ok(quiz_call(quizzes, &args.quiz_id, |quizzes| {
+                quizzes.answer(&args.quiz_id, args.correct, lang)
+            }))
+        }
         Job::QuizScore(args) => Ok(quiz_call(quizzes, &args.quiz_id, |quizzes| {
             quizzes.score(&args.quiz_id)
         })),

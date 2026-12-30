@@ -8,7 +8,7 @@ The design of the plugins is in [docs/architecture/plugins.md](../../docs/archit
 
 | Tool | Argument | What it gives |
 |---|---|---|
-| `websearch.search` | `query`: the words to search for, at most 400 characters | The first results of `DuckDuckGo`, each with its title, address and snippet |
+| `websearch.search` | `query`: the words to search for, at most 400 characters; `language`: `fr` or `en` | The first results of `DuckDuckGo`, each with its title, address and snippet |
 | `websearch.read` | `url`: the `http` or `https` address of a page | The page's title, site and address, then its main text; beside the text, the page as an MCP `resource_link` |
 
 | `websearch.query_api` | `url`: the address of a public JSON API; `fields`, optional: the JSON Pointers to keep of a long answer | The answer under today's date, and its site as an MCP `resource_link` |
@@ -17,7 +17,7 @@ The tools take only these arguments: an unknown field, an empty query or address
 
 ### `websearch.search`
 
-The query is posted to `DuckDuckGo`'s HTML page, `https://html.duckduckgo.com/html/`, as the form `ddgs` sends (`q`, and an empty `b`), with the headers of a browser posting that page's own form: a browser `User-Agent`, `Accept-Language` following `_meta["jarvis/lang"]` (`fr-FR,fr;q=0.9,en;q=0.8` in French, `en-US,en;q=0.9` in English, defaulting to French when absent), and the page as `Origin` and `Referer`. That page needs no key and answers a client it does not take for a browser with its anomaly challenge.
+The query is posted to `DuckDuckGo`'s HTML page, `https://html.duckduckgo.com/html/`, as the form `ddgs` sends (`q`, and an empty `b`), with the headers of a browser posting that page's own form: a browser `User-Agent`, `Accept-Language` following the call's `language` (`fr-FR,fr;q=0.9,en;q=0.8` in French, `en-US,en;q=0.9` in English), and the page as `Origin` and `Referer`. That page needs no key and answers a client it does not take for a browser with its anomaly challenge.
 Two requests to `DuckDuckGo` leave at least 2 s apart, whichever searches they belong to: the endpoint answers a few searches in a burst, then takes the connection for automated traffic and refuses it for minutes (see [When the engine blocks a search](#when-the-engine-blocks-a-search)).
 The plugin reads each `div.result` block of the answer, skips the advertisements (`result--ad`), decodes the address behind `DuckDuckGo`'s `/l/?uddg=` redirect, keeps each address once and stops at 10 results, the first page the endpoint returns.
 The model reads them as a numbered list under « Search results from DuckDuckGo for "…" »; a search with no result says so.
@@ -51,7 +51,7 @@ Stock prices have no source here: no free API without a key whose terms allow it
 ## When the engine blocks a search
 
 `DuckDuckGo` refuses requests it takes for automation: it answers `202 Accepted` with its challenge page, `429 Too Many Requests`, or a success whose page is the challenge (`challenge-form`, `anomaly.js`).
-A search is one request: nothing is tried again and no other engine is asked. The tool then says why in one sentence (refused as automated traffic after several searches in a row, no answer in time, no network, an error answer, an answer it could not read) and returns a `resource_link` (titled in the turn's language) to the same search on `https://duckduckgo.com/`, so the answer offers to open it in the browser, where the block does not apply. The tool never fails for a search the engine refuses, and never names a step the user cannot take.
+A search is one request: nothing is tried again and no other engine is asked. The tool then says why in one sentence (refused as automated traffic after several searches in a row, no answer in time, no network, an error answer, an answer it could not read) and returns a `resource_link` (titled in the call's language) to the same search on `https://duckduckgo.com/`, so the answer offers to open it in the browser, where the block does not apply. The tool never fails for a search the engine refuses, and never names a step the user cannot take.
 
 ## Limits
 

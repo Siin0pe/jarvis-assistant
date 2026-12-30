@@ -103,13 +103,13 @@ async fn a_search_reaches_the_model_with_its_results() {
         ["websearch.search", "websearch.read", "websearch.query_api"]
     );
     let schema = &session.tools()[0].input_schema;
-    assert_eq!(schema["required"], json!(["query"]));
+    assert_eq!(schema["required"], json!(["query", "language"]));
     assert_eq!(schema["additionalProperties"], json!(false));
 
     let found = run(
         session.as_ref(),
         "websearch.search",
-        json!({ "query": "rust book" }),
+        json!({ "query": "rust book", "language": "fr" }),
     )
     .await;
     assert_eq!(found.outcome, ToolOutcome::Done);
@@ -133,7 +133,7 @@ async fn a_blocked_search_gives_text_and_a_link_to_open_in_the_browser() {
     let blocked = run(
         session.as_ref(),
         "websearch.search",
-        json!({ "query": "fromage qui pue" }),
+        json!({ "query": "fromage qui pue", "language": "fr" }),
     )
     .await;
     assert_eq!(blocked.outcome, ToolOutcome::Done);
@@ -152,7 +152,7 @@ async fn a_blocked_search_gives_text_and_a_link_to_open_in_the_browser() {
 }
 
 #[tokio::test]
-async fn an_english_search_sends_english_accept_language_and_browser_link() {
+async fn the_language_given_by_the_model_sets_accept_language_and_browser_link() {
     let server = FakeServer::start(|_request| {
         Response::status(202)
             .typed("text/html")
@@ -160,11 +160,11 @@ async fn an_english_search_sends_english_accept_language_and_browser_link() {
     })
     .await;
     let session = start(&server).await;
-    let found = run_in(
+    // The request's metadata says French; the call's language is the one used.
+    let found = run(
         session.as_ref(),
-        Lang::En,
         "websearch.search",
-        json!({ "query": "rust book" }),
+        json!({ "query": "rust book", "language": "en" }),
     )
     .await;
     assert_eq!(found.outcome, ToolOutcome::Done);
@@ -179,6 +179,22 @@ async fn an_english_search_sends_english_accept_language_and_browser_link() {
             .map(String::as_str),
         Some("en-US,en;q=0.9")
     );
+    session.stop().await;
+}
+
+#[tokio::test]
+async fn a_search_without_a_language_is_refused_before_any_request() {
+    let server = FakeServer::start(|_request| Response::html(RESULTS)).await;
+    let session = start(&server).await;
+    let refused = run(
+        session.as_ref(),
+        "websearch.search",
+        json!({ "query": "rust book" }),
+    )
+    .await;
+    assert_eq!(refused.outcome, ToolOutcome::Failed, "{refused:?}");
+    assert!(text(&refused).contains("language"), "{refused:?}");
+    assert_eq!(server.requests().len(), 0);
     session.stop().await;
 }
 

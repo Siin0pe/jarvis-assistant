@@ -28,7 +28,7 @@ reqwest = { workspace = true, features = [
 rmcp = { workspace = true, features = ["server", "transport-io"] }
 # The local date an API's answer is read at.
 jiff.workspace = true
-# The turn's language carried in MCP `_meta` (ADR-0169).
+# The language the model gives a search (ADR-0208).
 jarvis-protocol.workspace = true
 # Each tool's name written once (JAR-312).
 jarvis-protocol-derive.workspace = true

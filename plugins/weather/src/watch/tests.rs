@@ -70,6 +70,25 @@ async fn a_redirect_is_not_followed() {
 }
 
 #[tokio::test]
+async fn a_city_shared_by_several_places_lists_them_without_choosing_one() {
+    let server = Server::start().await;
+    server.find_several();
+    let mut watch = watch(&server, "Saint-Denis");
+    assert_eq!(
+        watch.turn(at(0)).await,
+        Turn::SeveralCities(vec![
+            "Saint-Denis, La Réunion, France".to_owned(),
+            "Saint-Denis, Île-de-France, France".to_owned()
+        ])
+    );
+    assert_eq!(watch.turn(at(REFRESH_MS)).await, Turn::Nothing);
+    let requests = server.requests();
+    assert_eq!(requests.len(), 1);
+    assert!(requests[0].contains("name=Saint-Denis&"), "{}", requests[0]);
+    assert!(requests[0].contains("count=5"), "{}", requests[0]);
+}
+
+#[tokio::test]
 async fn an_unknown_city_is_said_once_and_asked_no_more() {
     let server = Server::start().await;
     server.find_no_place();
