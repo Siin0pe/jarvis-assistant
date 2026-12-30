@@ -88,7 +88,7 @@
      a screen reader still reads the name. */
   .tooltip {
     position: absolute;
-    z-index: 1;
+    z-index: var(--layer-raised);
     bottom: 100%;
     left: 0;
     padding: var(--space-4) var(--space-8);

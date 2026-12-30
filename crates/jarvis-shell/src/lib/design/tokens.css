@@ -41,14 +41,6 @@
   --color-danger-line: rgb(255 138 122 / 0.5);
   --color-danger-fill: rgb(255 138 122 / 0.12);
 
-  /* A diff (« fichier modifié »): a removed line and an added one, each text on its ground. */
-  --color-diff-removed: #3a1a14;
-  --color-diff-removed-text: #ffb3aa;
-  --color-diff-added: #0e3242;
-  --color-diff-added-text: #9fe6fa;
-  /* What lies outside a selection of the screen (`PopupEcran`). */
-  --color-dim: rgb(0 0 0 / 0.32);
-
   /* Shadows */
   --shadow-popup: 0 30px 80px rgb(0 0 0 / 0.16);
   --shadow-card: 0 24px 60px rgb(0 0 0 / 0.2);
@@ -79,12 +71,6 @@
   --color-danger-line: rgb(179 38 30 / 0.5);
   --color-danger-fill: rgb(179 38 30 / 0.08);
 
-  --color-diff-removed: #fbe3df;
-  --color-diff-removed-text: #8c1d13;
-  --color-diff-added: #dcf0f7;
-  --color-diff-added-text: #064a61;
-  --color-dim: rgb(11 31 41 / 0.24);
-
   --shadow-popup: 0 30px 80px rgb(11 31 41 / 0.12);
   --shadow-card: 0 24px 60px rgb(11 31 41 / 0.14);
   --shadow-window: 0 20px 50px rgb(11 31 41 / 0.2);
@@ -97,11 +83,21 @@
  */
 :root,
 [data-theme] {
-  /* Lines: the accent at three strengths. */
+  /* Lines and rings: the accent at its strengths. */
   --color-line-faint: rgb(var(--color-accent-rgb) / 0.16);
+  --color-line-soft: rgb(var(--color-accent-rgb) / 0.2);
+  --color-line-mid: rgb(var(--color-accent-rgb) / 0.25);
   --color-line: rgb(var(--color-accent-rgb) / 0.3);
   --color-line-strong: rgb(var(--color-accent-rgb) / 0.35);
+  /* The corner icons at rest, the warning's edge and ground, the progress
+     bar's sweep and the telemetry curves. */
+  --color-accent-rest: rgb(var(--color-accent-rgb) / var(--icon-rest-alpha));
+  --color-warning-line: color-mix(in srgb, var(--color-warning) 45%, transparent);
+  --color-warning-fill: color-mix(in srgb, var(--color-warning) 12%, transparent);
+  --color-shine: color-mix(in srgb, var(--color-text) 70%, transparent);
+  --color-sparkline: color-mix(in srgb, var(--color-text) 18%, transparent);
   --shadow-glow: 0 0 80px rgb(var(--color-accent-rgb) / 0.16);
+  --shadow-glow-wait: 0 0 80px color-mix(in srgb, var(--color-warning) 16%, transparent);
   /* A hovered outlined control: the accent, faint. */
   --color-accent-fill: rgb(var(--color-accent-rgb) / 0.12);
   --focus-ring: 1px solid var(--color-accent);
@@ -118,12 +114,25 @@
   --space-48: 48px;
   --space-64: 64px;
 
+  /* The fades of the answer and of the history use only this mask's alpha, never its colour. */
+  --color-mask: #000;
+
+  /* Layers: the chamfers' own ground, the HUD's raised parts, their popovers,
+     a centred dialog, and the approval card over all. */
+  --layer-under: -1;
+  --layer-raised: 1;
+  --layer-popover: 2;
+  --layer-dialog: 90;
+  --layer-approval: 100;
+
   /* Shapes: corners stay sharp, 2 px at most; panels cut a corner instead. */
   --radius: 2px;
   --chamfer-sm: 6px;
   --chamfer-md: 8px;
   --stroke-hairline: 1px;
-  --stroke-ring: 3px;
+  --stroke-mark: 2px;
+  /* The line icons. */
+  --stroke-icon: 1.5px;
   --focus-offset: 2px;
   /* The full screen's and the cards' chamfered controls sit 3 px from their ring. */
   --focus-offset-chamfer: 3px;
@@ -159,8 +168,12 @@
     0 100%,
     0 var(--chamfer-md)
   );
-  /* A control that cannot be used yet. */
+  /* A control that cannot be used yet, a beating mark, the full screen's
+     links and the reduced window's core. */
   --opacity-disabled: 0.45;
+  --opacity-beat: 0.35;
+  --opacity-link: 0.55;
+  --opacity-core: 0.6;
   /* The full screen's corner actions: the accent at this opacity at rest,
      full on hover or focus (`contrast.test.mjs` checks both themes). */
   --icon-rest-alpha: 0.7;
@@ -183,16 +196,15 @@
   --duration-word: 0.25s;
   --duration-fade: 0.6s;
   --duration-enter: 0.4s;
-  --duration-draw: 0.8s;
   --duration-caret: 1s;
-  --duration-boot: 1.2s;
+  --duration-turn: 1s;
   --duration-beat: 1.6s;
   --duration-shine: 1.8s;
 
   /* Type */
   --font-sans: "Saira", system-ui, sans-serif;
   --font-condensed: "Saira Condensed", "Saira", system-ui, sans-serif;
-  /* Code (a diff): the system's own, as the mockups; no font is shipped for it. */
+  /* Code (a tool's call): the system's own, as the mockups; no font is shipped for it. */
   --font-mono: ui-monospace, "SF Mono", Consolas, monospace;
   --weight-light: 300;
   --weight-regular: 400;

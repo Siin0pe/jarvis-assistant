@@ -252,13 +252,13 @@
   .card::after {
     content: "";
     position: absolute;
-    z-index: -1;
+    z-index: var(--layer-under);
     clip-path: var(--clip-card);
   }
 
   .card::before {
     inset: 0;
-    background: color-mix(in srgb, var(--color-warning) 45%, transparent);
+    background: var(--color-warning-line);
   }
 
   .card::after {
@@ -302,7 +302,7 @@
   }
 
   code {
-    font-family: ui-monospace, "SF Mono", Consolas, monospace;
+    font-family: var(--font-mono);
     font-size: var(--text-small);
     overflow-wrap: anywhere;
   }

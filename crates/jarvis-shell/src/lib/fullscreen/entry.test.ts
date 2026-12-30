@@ -58,8 +58,6 @@ describe("the entry's timings", () => {
 
   it("match the motion tokens", () => {
     expect(token("ease-out")).toBe(`cubic-bezier(${UP.join(", ")})`);
-    expect(ms(token("duration-boot"))).toBe(ENTRY.core.durationMs);
-    expect(ms(token("duration-draw"))).toBe(ENTRY.links.durationMs);
     expect(ms(token("duration-enter"))).toBe(ENTRY.left.durationMs);
     expect(ms(token("duration-enter"))).toBe(ENTRY.right.durationMs);
     expect(ms(token("duration-enter"))).toBe(ENTER.durationMs);

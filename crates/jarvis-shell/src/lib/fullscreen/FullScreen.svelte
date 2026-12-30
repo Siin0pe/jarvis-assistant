@@ -239,8 +239,8 @@
   polyline {
     fill: none;
     stroke: var(--color-accent);
-    stroke-opacity: 0.55;
-    stroke-width: 1;
+    stroke-opacity: var(--opacity-link);
+    stroke-width: var(--stroke-hairline);
   }
   circle {
     fill: var(--color-accent);

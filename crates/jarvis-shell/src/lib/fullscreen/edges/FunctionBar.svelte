@@ -60,7 +60,7 @@
     display: flex;
     gap: var(--space-4);
     /* The frame isolates the bar: its tooltips stay over the panels. */
-    z-index: 1;
+    z-index: var(--layer-raised);
     padding: var(--space-4);
   }
 
@@ -82,7 +82,7 @@
     /* The accent, dimmed at rest and lit on hover, focus or while its
        window is open (ENF-07: 3:1 at rest, 4.5:1 lit; `contrast.test.mjs`
        checks both themes). */
-    color: rgb(var(--color-accent-rgb) / var(--icon-rest-alpha));
+    color: var(--color-accent-rest);
     cursor: pointer;
     transition: color var(--duration-switch) var(--ease-fade);
   }
@@ -142,7 +142,7 @@
 
   .tooltip {
     position: absolute;
-    z-index: 1;
+    z-index: var(--layer-raised);
     padding: var(--space-4) var(--space-8);
     border: var(--stroke-hairline) solid var(--color-line);
     background: var(--color-surface-raised);

@@ -612,7 +612,7 @@
 
   /* Over the function windows and the answer frame (`PopupFrame`). */
   .approval {
-    z-index: 100;
+    z-index: var(--layer-approval);
     position: absolute;
     right: var(--space-32);
     bottom: 140px;
@@ -629,7 +629,7 @@
    * centred answer panel open, whose close button they would cover.
    */
   :global(body:not(:has(dialog.center))) .approval:not(:empty) ~ .notices {
-    z-index: 100;
+    z-index: var(--layer-approval);
   }
 
   footer {

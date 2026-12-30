@@ -176,7 +176,7 @@ a:hover {
 .chamfered::after {
   content: "";
   position: absolute;
-  z-index: -1;
+  z-index: var(--layer-under);
   clip-path: var(--clip-chamfer-md);
 }
 

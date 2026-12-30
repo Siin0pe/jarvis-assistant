@@ -313,13 +313,13 @@
     scrollbar-width: none;
     /* Words above the top, or below the bottom, are cut by a fade, not a
        hard edge: with no scroll bar, it says there is more. */
-    --top: black;
-    --bottom: black;
+    --top: var(--color-mask);
+    --bottom: var(--color-mask);
     mask-image: linear-gradient(
       to bottom,
       var(--top),
-      black var(--fade-top),
-      black calc(100% - var(--fade-bottom)),
+      var(--color-mask) var(--fade-top),
+      var(--color-mask) calc(100% - var(--fade-bottom)),
       var(--bottom)
     );
   }
@@ -390,7 +390,7 @@
 
   .answer.openable:hover {
     background-color: var(--color-accent-fill);
-    text-shadow: 0 0 var(--space-12) rgb(var(--color-accent-rgb) / 0.35);
+    text-shadow: 0 0 var(--space-12) var(--color-line-strong);
   }
 
   /* A long answer: smaller, so more of it fits in the same box. */
