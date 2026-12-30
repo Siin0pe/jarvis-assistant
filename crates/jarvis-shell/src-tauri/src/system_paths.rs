@@ -6,9 +6,6 @@ use std::path::PathBuf;
 
 use jarvis_core::{PathLookup, PathResolver};
 
-use self::spelling::KnownFolders;
-
-mod drives;
 mod spelling;
 
 /// Resolves paths on the real file system with `soft-canonicalize`: links
@@ -16,21 +13,14 @@ mod spelling;
 /// protected folder resolves into it), a path that does not exist yet
 /// resolved through its nearest existing folder, and on Windows the usual
 /// `C:\…` form rather than `\\?\C:\…` (its `dunce` feature). The text is
-/// first read as a model writes it (`spelling`): a usual folder's name,
-/// `~`, quotes, a name whose case is wrong.
+/// taken as written; a dictated folder segment resolves only under
+/// [`PathLookup::SpokenFolders`].
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 pub(crate) struct SystemPaths;
 
-/// `path` as a model writes it, spelled as the disk has it, links kept.
-fn spelled(path: &str, lookup: PathLookup) -> io::Result<PathBuf> {
-    // A USB key is read from the drives plugged in now, the rest from the
-    // user's usual folders.
-    let spelled = match spelling::usb_key(path, drives::removable) {
-        Some(Ok(on_key)) => on_key,
-        Some(Err(reason)) => return Err(io::Error::new(io::ErrorKind::NotFound, reason)),
-        None => spelling::spelled(path, KnownFolders::of_this_user),
-    };
-    let path = spelling::matched_name(spelled, lookup);
+/// `path` as written, with a dictated folder resolved under `lookup`.
+fn resolved(path: &str, lookup: PathLookup) -> io::Result<PathBuf> {
+    let path = spelling::matched_name(PathBuf::from(path), lookup);
     // A relative path would depend on Jarvis's working folder.
     if !path.is_absolute() {
         return Err(io::Error::new(
@@ -43,7 +33,7 @@ fn spelled(path: &str, lookup: PathLookup) -> io::Result<PathBuf> {
 
 impl PathResolver for SystemPaths {
     fn canonicalize(&self, path: &str, lookup: PathLookup) -> io::Result<String> {
-        soft_canonicalize::soft_canonicalize(spelled(path, lookup)?)?
+        soft_canonicalize::soft_canonicalize(resolved(path, lookup)?)?
             .into_string()
             .map_err(|_not_utf8| {
                 io::Error::new(io::ErrorKind::InvalidData, "the path is not UTF-8")
@@ -52,7 +42,7 @@ impl PathResolver for SystemPaths {
 
     fn holds_entries(&self, path: &str) -> io::Result<bool> {
         // Without the `/` or `/.` at its end, which would follow a link.
-        let path: PathBuf = spelled(path, PathLookup::Exact)?.components().collect();
+        let path: PathBuf = resolved(path, PathLookup::Exact)?.components().collect();
         let filled = match std::fs::read_dir(&path) {
             // One entry that cannot be read is still an entry.
             Ok(mut entries) => entries.next().is_some(),
@@ -172,25 +162,35 @@ mod tests {
     }
 
     #[test]
-    fn a_usual_folder_named_by_the_model_is_the_users_folder() {
-        let home = dirs::home_dir().unwrap();
+    fn a_folder_name_or_quoted_path_is_not_resolved() {
+        for text in [
+            "bureau",
+            "mon bureau/notes.txt",
+            "Documents/notes.txt",
+            "« dossier personnel »",
+            "~",
+            "clé USB",
+            "\"/tmp/notes.txt\"",
+        ] {
+            assert!(
+                SystemPaths.canonicalize(text, PathLookup::Exact).is_err(),
+                "{text}"
+            );
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_name_in_the_wrong_case_is_kept_as_written() {
+        let temp = tempfile::tempdir().unwrap();
+        let dir = canonical(temp.path());
+        std::fs::create_dir(dir.join("Notes")).unwrap();
+        let wrong = dir.join("notes").join("a.txt");
         assert_eq!(
             SystemPaths
-                .canonicalize("« dossier personnel »", PathLookup::Exact)
+                .canonicalize(wrong.to_str().unwrap(), PathLookup::Exact)
                 .unwrap(),
-            canonical(&home).to_string_lossy()
-        );
-        let documents = dirs::document_dir().unwrap_or_else(|| home.join("Documents"));
-        let spelled = if dirs::document_dir().is_some() {
-            "Documents/notes.txt"
-        } else {
-            "~/Documents/notes.txt"
-        };
-        assert_eq!(
-            SystemPaths
-                .canonicalize(spelled, PathLookup::Exact)
-                .unwrap(),
-            canonical(&documents.join("notes.txt")).to_string_lossy()
+            wrong.to_string_lossy()
         );
     }
 

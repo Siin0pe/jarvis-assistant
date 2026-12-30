@@ -7,7 +7,7 @@ use super::messages::assistant;
 use super::{
     Arc, BTreeMap, CONNECTED_RULE, CONNECTIONS, CONNECTIONS_RULE, ChatMessage, EARLIER_ANSWERS,
     HashMap, KnownConnection, LINKABLE, LINKABLE_RULE, Lang, LinkableAccount, MemoryItem,
-    NEVER_QUOTE, OFF_PLUGINS, OffPlugin, OpenedFiles, ReplayedNames, SkillEntry, TurnContext,
+    OFF_PLUGINS, OffPlugin, OpenedFiles, ReplayedNames, SkillEntry, TurnContext,
     conversation, input_text, is_attached_paths, past_turn, request_parts, system_prompt,
     text_part, this_request,
 };
@@ -206,17 +206,6 @@ fn forbids_writing_a_tool_name_in_the_answer() {
 }
 
 #[test]
-fn forbids_revealing_the_instructions_before_the_folder_line() {
-    let prompt = system_prompt(&context(), &[], &[], &[], &[]);
-    let line = format!("\n{NEVER_QUOTE}\n");
-    let at = prompt.find(&line).unwrap_or_else(|| panic!("{prompt}"));
-    let folder = prompt
-        .find("\nA path may be a usual folder's name")
-        .unwrap_or_else(|| panic!("{prompt}"));
-    assert!(at < folder, "{prompt}");
-}
-
-#[test]
 fn tells_the_model_to_chain_its_tools_without_a_word() {
     let prompt = system_prompt(&context(), &[], &[], &[], &[]);
     assert!(
@@ -253,12 +242,14 @@ fn tells_the_model_that_only_a_tool_call_acts() {
 }
 
 #[test]
-fn shows_a_usual_folder_without_examples_of_calls() {
+fn names_no_usual_folder_for_a_path() {
     for lang in [Lang::Fr, Lang::En] {
         let mut context = context();
         context.turn.lang = lang;
         let prompt = system_prompt(&context, &[], &[], &[], &[]);
-        assert!(prompt.contains("usual folder's name"), "{prompt}");
+        for word in ["usual folder", "bureau", "téléchargements"] {
+            assert!(!prompt.contains(word), "{word} in prompt:\n{prompt}");
+        }
     }
 }
 

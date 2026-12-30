@@ -63,9 +63,9 @@ pub enum MailUse {
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub enum PathLookup {
-    /// Only exact names and case differences: used for Jarvis's own folders,
-    /// guarded folder lists, and tools that change files so an approximate
-    /// match never redirects a write, move, rename or deletion.
+    /// Only exact names: used for Jarvis's own folders, guarded folder lists,
+    /// and tools that change files so an approximate match never redirects a
+    /// write, move, rename or deletion.
     Exact,
     /// Also matches a missing folder segment against the single directory in
     /// its parent heard the same (case, accents and separators ignored): used

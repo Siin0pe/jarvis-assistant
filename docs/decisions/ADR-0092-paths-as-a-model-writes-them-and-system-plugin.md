@@ -1,6 +1,6 @@
 # ADR-0092: A path is read as a model writes it before the gate checks it, and the system plugin is a closed list of commands
 
-- Status: Proposed; point 7 superseded by [ADR-0186](ADR-0186-numbers-read-two-ways-rewritten-until-measured.md), the system prompt's calls of point 3 by [ADR-0196](ADR-0196-no-example-calls-in-the-prompt.md), « uninstallers left out » of point 4 by [ADR-0199](ADR-0199-application-opened-by-its-exact-name.md)
+- Status: Proposed; point 7 superseded by [ADR-0186](ADR-0186-numbers-read-two-ways-rewritten-until-measured.md), the system prompt's calls of point 3 by [ADR-0196](ADR-0196-no-example-calls-in-the-prompt.md), « uninstallers left out » of point 4 by [ADR-0199](ADR-0199-application-opened-by-its-exact-name.md), the usual folder names and case correction of point 1 and the usual folder names of point 3 by [ADR-0204](ADR-0204-paths-taken-as-written.md)
 - Date: 2026-12-13
 - Ticket: JAR-401, JAR-472, JAR-710
 
