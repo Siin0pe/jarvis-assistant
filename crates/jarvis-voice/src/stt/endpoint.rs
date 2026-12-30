@@ -14,8 +14,8 @@
 //! While Jarvis speaks or waits for an answer, or listens for his name
 //! ([`Endpointer::recover_short_words`]), speech that ends with no text is
 //! transcribed again on its own ([`ShortTake`](super::ShortTake)) when an utterance with text
-//! would end: « oui », « non », « stop » or the name said alone gives its
-//! `voice.final`. The take is decoded a chunk per block while the
+//! would end: its text goes as `voice.final` as heard, or « Jarvis » at
+//! rest. The take is decoded a chunk per block while the
 //! stream goes on, so the listening thread never waits for it, but
 //! for its first 3 chunks while Jarvis speaks.
 //!
@@ -127,14 +127,13 @@ impl<E: SttEngine> Endpointer<E> {
     }
 
     /// Recovers short words said alone, as `word` says: speech that ends
-    /// with no text is transcribed again on its own, and gives
-    /// `voice.final` with the word it says when that word counts (« stop »
-    /// while Jarvis speaks; « oui », « non » and « stop » once he has
-    /// finished; the name at rest). `None` stops it, and keeps no audio:
-    /// call it with `None` when Jarvis neither speaks, waits for an answer
-    /// (the « Je continue ? » card, the follow-up window) nor listens for
-    /// his name; a take being transcribed is then dropped. A take
-    /// transcribed while `word` changes is read as it is once it is over.
+    /// with no text is transcribed again on its own, and its text gives
+    /// `voice.final` as heard, or « Jarvis » at rest when a copy says the
+    /// name. `None` stops it, and keeps no audio: call it with `None` when
+    /// Jarvis neither speaks nor waits for a request (the « Je continue ? »
+    /// card, the follow-up window) nor listens for his name; a take being
+    /// transcribed is then dropped. A take transcribed while `word` changes
+    /// is read as it is once it is over.
     pub fn recover_short_words(&mut self, word: Option<ShortWord>) {
         match (word, &mut self.answers) {
             (Some(word), Some(answers)) => answers.set_word(word),
@@ -270,24 +269,22 @@ impl<E: SttEngine> Endpointer<E> {
         }
     }
 
-    /// Decodes one more chunk of the short take under way, and gives the
-    /// short answer it says once it is over: in the block that ends it, so
-    /// a « stop » cuts the voice as soon as its text is known (§6.2).
-    /// `None` while the take goes on, or when it gave no answer.
+    /// Decodes one more chunk of the short take under way, and gives its
+    /// text as heard once it is over: in the block that ends it, so a
+    /// « stop » cuts the voice as soon as its text is known (§6.2). `None`
+    /// while the take goes on, or when it heard no word.
     ///
     /// Speech heard meanwhile does not drop the take: a cough or an echo
     /// would otherwise cancel a « stop ». A request the stream heard
-    /// meanwhile wins over the answer (« non… mets plutôt un minuteur »),
+    /// meanwhile wins over the short take (« non… mets plutôt un minuteur »),
     /// and its text is kept.
     fn step_recovery(&mut self, block: &Block<'_>) -> Option<Result<Option<VoiceEvent>, SttError>> {
         let answers = self.answers.as_mut()?;
         let lang = self.lang;
-        let (word, end) = match answers.step(&mut self.engine, lang) {
+        let (text, end) = match answers.step(&mut self.engine) {
             Ok(None) => return None,
             Ok(Some(_)) if self.utterance.has_text() => return None,
-            Ok(Some(Recovered {
-                word, speech_end, ..
-            })) => (word, speech_end),
+            Ok(Some(Recovered { text, speech_end })) => (text, speech_end),
             Err(error) => {
                 // As for any error of the engine: the stream holds the
                 // same word, never let it come later.
@@ -302,7 +299,7 @@ impl<E: SttEngine> Endpointer<E> {
         self.engine.reset();
         self.reopen(block.end);
         Some(Ok(Some(VoiceEvent::Final {
-            text: word.to_owned(),
+            text,
             lang,
             speech_start_ms: Some(ms_at(start, block)),
             speech_end_ms: ms_at(end, block),

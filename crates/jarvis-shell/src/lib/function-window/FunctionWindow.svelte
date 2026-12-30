@@ -158,7 +158,7 @@
   .window::after {
     content: "";
     position: absolute;
-    z-index: -1;
+    z-index: var(--layer-under);
     clip-path: var(--clip-chamfer-md);
   }
 
@@ -215,7 +215,7 @@
     padding: calc((var(--target-min) - 20px) / 2);
     border: 0;
     background: transparent;
-    color: rgb(var(--color-accent-rgb) / var(--icon-rest-alpha));
+    color: var(--color-accent-rest);
     cursor: inherit;
     transition: color var(--duration-switch) var(--ease-fade);
   }
@@ -241,7 +241,7 @@
     height: 100%;
     fill: none;
     stroke: currentColor;
-    stroke-width: 1.5;
+    stroke-width: var(--stroke-icon);
     stroke-linecap: round;
   }
 

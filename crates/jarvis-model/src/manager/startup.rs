@@ -4,7 +4,6 @@ use jarvis_protocol::{LaunchSettings, ModelEndpoint, ModelError, ModelProfile};
 use tokio_util::sync::CancellationToken;
 
 use super::state::{Inner, Serving};
-use crate::driver::driver_hint;
 use crate::health;
 use crate::launch::{LaunchSpec, new_api_key};
 use crate::process::{ProcessExit, ServerProcess};
@@ -50,16 +49,9 @@ impl LaunchFailure {
 /// `reason`, followed by the last error line of llama-server when there is
 /// one. Only for the `down` state, never for a log (ADR-0013).
 pub(super) fn down_reason(reason: &str, last_error_line: Option<&str>) -> String {
-    // A missing or old NVIDIA driver is said in words: the status
-    // is in `reason`, and the sentence holds none of the line.
-    let hint = driver_hint(reason, last_error_line);
-    let reason = match last_error_line {
+    match last_error_line {
         Some(line) => format!("{reason} ({line})"),
         None => reason.to_owned(),
-    };
-    match hint {
-        Some(hint) => format!("{hint}. {reason}"),
-        None => reason,
     }
 }
 

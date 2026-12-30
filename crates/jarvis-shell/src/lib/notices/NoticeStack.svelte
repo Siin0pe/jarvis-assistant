@@ -232,8 +232,8 @@
     box-sizing: border-box;
     padding: var(--space-12) calc(var(--space-12) + var(--target-compact)) var(--space-12) var(--space-16);
     background: var(--color-scrim);
-    border: var(--stroke-hairline) solid rgb(var(--color-accent-rgb) / 0.2);
-    border-left: 2px solid var(--level);
+    border: var(--stroke-hairline) solid var(--color-line-soft);
+    border-left: var(--stroke-mark) solid var(--level);
     animation: up var(--duration-enter) var(--ease-out) both;
   }
 

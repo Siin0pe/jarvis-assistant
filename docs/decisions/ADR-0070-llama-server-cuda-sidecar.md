@@ -1,6 +1,6 @@
 # ADR-0070: The release ships the CUDA build of llama-server as a sidecar
 
-- Status: Proposed
+- Status: Proposed; the sentence about the driver in the `down` reason is superseded by [ADR-0203](ADR-0203-server-error-shown-as-it-is.md)
 - Date: 2026-12-09
 - Ticket: JAR-252 (JAR-35 builds the release, JAR-62 / ADR-0022 point 4 looks for the program)
 

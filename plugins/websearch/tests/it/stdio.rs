@@ -115,7 +115,7 @@ async fn a_search_reaches_the_model_with_its_results() {
     assert_eq!(found.outcome, ToolOutcome::Done);
     assert_eq!(
         text(&found),
-        "Search results from DuckDuckGo for \"rust book\":\n\n1. The Rust Book\n   https://doc.rust-lang.org/book/\n   The official Rust book.\n\nThese are addresses, not the answer. If the snippets above do not state it, call websearch.read on one of them now, then answer with what the page says."
+        "Search results from DuckDuckGo for \"rust book\":\n\n1. The Rust Book\n   https://doc.rust-lang.org/book/\n   The official Rust book."
     );
     assert_eq!(found.content.len(), 1);
     session.stop().await;

@@ -13,6 +13,14 @@ const ASIDE = pair("reader.aside", "#modal .split > div:last-child", "dialog.pop
 const SOURCE = pair("reader.source", "#modal .split li.row", "dialog.popup .sources li", [...RECT, "font-size", "color"]);
 const CLOSE = pair("reader.close", "#modal .split .ib", "dialog.popup .aside .close", [...RECT, "font-size", "color"]);
 
+// The veil behind a centred window.
+const VEIL = pair(
+  "reader.voile",
+  "#modal",
+  { selector: "dialog.popup", pseudo: "::backdrop" },
+  ["background-color"],
+);
+
 const ANSWER_BOX = pair("reader.box", "#modal .win", "dialog.popup", RECT);
 const ANSWER_PROSE = pair("reader.answer", "#modal .prose", "dialog.popup .body .whole", [...RECT, "font-size", "color"]);
 const ANSWER_CLOSE = pair("reader.close", "#modal .ib", "dialog.popup header .close", [...RECT, "font-size", "color"]);
@@ -24,13 +32,13 @@ export default {
       name: "sources-popup",
       mockup: "sources-popup",
       demo: null,
-      pairs: [BOX, TITLE, PROSE, ASIDE, SOURCE, CLOSE],
+      pairs: [VEIL, BOX, TITLE, PROSE, ASIDE, SOURCE, CLOSE],
     },
     {
       name: "answer-popup",
       mockup: "answer-popup",
-      demo: null,
-      pairs: [ANSWER_BOX, TITLE, ANSWER_PROSE, ANSWER_CLOSE],
+      demo: { demo: "fullscreen", query: { fixture: "long_answer" }, t: 20000, click: ".openable" },
+      pairs: [VEIL, ANSWER_BOX, TITLE, ANSWER_PROSE, ANSWER_CLOSE],
     },
   ],
 };

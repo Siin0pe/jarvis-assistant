@@ -114,7 +114,7 @@
     flex-direction: column;
     padding: var(--space-4) 0;
     background: var(--color-scrim);
-    border: var(--stroke-hairline) solid rgb(var(--color-accent-rgb) / 0.2);
+    border: var(--stroke-hairline) solid var(--color-line-soft);
     box-shadow: var(--shadow-window);
     animation: up var(--duration-enter) var(--ease-out) both;
   }

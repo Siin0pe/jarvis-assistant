@@ -47,7 +47,7 @@ pub(super) fn after_echo(
 }
 
 /// Whether the user's words `said`, in `lang`, stop Jarvis however few they
-/// are: « stop » in one of its spellings, or his name.
+/// are: « stop », or his name.
 fn cuts_at_once(said: &str, lang: Lang) -> bool {
     names_jarvis(said)
         || words(said, lang)

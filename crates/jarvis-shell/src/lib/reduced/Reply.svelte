@@ -239,8 +239,8 @@
     gap: var(--space-8);
     padding: var(--space-12) var(--space-16);
     background: var(--color-scrim);
-    border: var(--stroke-hairline) solid rgb(var(--color-accent-rgb) / 0.2);
-    border-left: 2px solid var(--color-accent);
+    border: var(--stroke-hairline) solid var(--color-line-soft);
+    border-left: var(--stroke-mark) solid var(--color-accent);
     box-shadow: var(--shadow-card);
     animation: up var(--duration-enter) var(--ease-out) both;
   }

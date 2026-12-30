@@ -1,5 +1,5 @@
 //! Refusing a card aloud, and the words that decide nothing (ADR-0157,
-//! ADR-0209).
+//! ADR-0210).
 
 use crate::support::asked;
 use crate::support::orchestrator as support;

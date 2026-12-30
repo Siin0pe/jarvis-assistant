@@ -64,7 +64,6 @@ Where the turn's language picks the module, the compiler asks for the new arm:
 - `crates/jarvis-core/src/agent/prompt/numbers.rs`
 - `crates/jarvis-core/src/orchestrator/continuation.rs`
 - `crates/jarvis-core/src/settings_tool/wording.rs`
-- `crates/jarvis-voice/src/answer.rs`
 - `crates/jarvis-voice/src/reading.rs`
 - `crates/jarvis-voice/src/stt/endpoint/unfinished.rs`
 - `crates/jarvis-voice/src/words.rs`
@@ -81,6 +80,7 @@ chain its list with the others, or Jarvis does not understand the language
 there.
 
 - `crates/jarvis-protocol/src/stop_words.rs`
+- `crates/jarvis-voice/src/answer.rs`
 - `crates/jarvis-core/src/sentence.rs`
 - `crates/jarvis-core/src/direct_command.rs`
 - `crates/jarvis-core/src/listen/follow_up/lexicon.rs`

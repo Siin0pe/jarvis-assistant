@@ -166,7 +166,7 @@
     padding: 0;
     border: 0;
     background: transparent;
-    color: rgb(var(--color-accent-rgb) / var(--icon-rest-alpha));
+    color: var(--color-accent-rest);
     cursor: pointer;
     transition: color var(--duration-switch) var(--ease-fade);
   }
@@ -194,7 +194,7 @@
     height: 20px;
     fill: none;
     stroke: currentColor;
-    stroke-width: 1.5;
+    stroke-width: var(--stroke-icon);
     stroke-linecap: round;
     stroke-linejoin: round;
   }
@@ -204,7 +204,7 @@
     /* Against the button: the pointer can move onto it (WCAG 1.4.13). */
     bottom: 100%;
     left: 50%;
-    z-index: 1;
+    z-index: var(--layer-raised);
     transform: translateX(-50%);
     padding: var(--space-4) var(--space-8);
     border: var(--stroke-hairline) solid var(--color-line);

@@ -125,7 +125,7 @@
     padding: var(--space-4) var(--space-4) var(--space-32);
     margin: 0 calc(-1 * var(--space-4));
     scroll-padding-bottom: var(--space-32);
-    mask-image: linear-gradient(to bottom, black calc(100% - var(--space-32)), transparent);
+    mask-image: linear-gradient(to bottom, var(--color-mask) calc(100% - var(--space-32)), transparent);
   }
 
   h2 {

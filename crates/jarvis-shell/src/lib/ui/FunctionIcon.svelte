@@ -41,7 +41,7 @@
     height: 100%;
     fill: none;
     stroke: currentColor;
-    stroke-width: 1.5;
+    stroke-width: var(--stroke-icon);
     stroke-linecap: round;
     stroke-linejoin: round;
   }

@@ -18,8 +18,8 @@ export default defineConfig((env) =>
       include: ["src/**/*.test.ts"],
       environment: "node",
       // Vitest empties every stylesheet a test imports; the sheet the HUD
-      // sends a plugin's page is text the tests read.
-      css: { include: [/function-window\/kit\.css/] },
+      // sends a plugin's page and the tokens are text the tests read.
+      css: { include: [/function-window\/kit\.css/, /design\/tokens\.css/] },
     },
   }),
 );

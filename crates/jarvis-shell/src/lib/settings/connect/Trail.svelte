@@ -28,7 +28,7 @@
 
   li {
     padding-top: var(--space-4);
-    border-top: 2px solid var(--color-line-faint);
+    border-top: var(--stroke-mark) solid var(--color-line-faint);
   }
 
   .past {

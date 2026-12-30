@@ -62,7 +62,7 @@
     position: absolute;
     inset: 0 auto 0 0;
     width: 30%;
-    background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--color-text) 70%, transparent), transparent);
+    background: linear-gradient(90deg, transparent, var(--color-shine), transparent);
     animation: shine var(--duration-shine) var(--ease-pulse) infinite;
   }
 

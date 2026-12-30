@@ -543,7 +543,7 @@
   }
 
   .window::backdrop {
-    background: var(--color-scrim);
+    background: var(--color-backdrop);
   }
 
   .window[open] {
