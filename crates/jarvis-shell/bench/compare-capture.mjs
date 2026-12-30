@@ -133,7 +133,11 @@ export async function openHudPage(browser, { base, demo, width, height, theme })
   try {
     await page.goto(url, { waitUntil: "domcontentloaded", timeout: 120_000 });
     await page.waitForFunction(
-      () => document.documentElement.dataset.demo !== undefined && document.querySelector('[aria-busy="true"]') === null,
+      // Some demos load their fixture after `data-demo`: wait for the screen too.
+      () =>
+        document.documentElement.dataset.demo !== undefined &&
+        document.querySelector("main > *") !== null &&
+        document.querySelector('[aria-busy="true"]') === null,
       null,
       { timeout: RENDER_TIMEOUT_MS },
     );
