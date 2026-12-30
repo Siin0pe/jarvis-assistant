@@ -11,9 +11,12 @@ export const PROVIDERS = [
   "google",
   "gmail",
   "googleapis",
+  "googlemail",
+  "googleusercontent",
   "outlook",
   "hotmail",
   "microsoft",
+  "microsoftonline",
   "open-meteo",
   "duckduckgo",
 ];
@@ -31,9 +34,9 @@ export const EXCEPTIONS = [
       "crates/jarvis-core/src/account_tool.rs": 5,
       "crates/jarvis-core/src/agent/given.rs": 1,
       "crates/jarvis-core/src/agent/prompt.rs": 1,
-      "crates/jarvis-core/src/connections_tool.rs": 2,
       "crates/jarvis-core/src/connections/policy.rs": 5,
       "crates/jarvis-core/src/connections/words.rs": 77,
+      "crates/jarvis-core/src/connections_tool.rs": 2,
       "crates/jarvis-core/src/mail_plugin.rs": 3,
       "crates/jarvis-core/src/messages.rs": 88,
       "crates/jarvis-core/src/permissions/connections_card.rs": 3,
@@ -45,6 +48,10 @@ export const EXCEPTIONS = [
       "crates/jarvis-shell/src/lib/settings/connect/ServiceIcon.svelte": 1,
       "crates/jarvis-shell/src/lib/texts/connections.ts": 4,
       "crates/jarvis-shell/src/lib/texts/conversation.ts": 2,
+      "crates/jarvis-shell/src/lib/texts/conversation/texts/en.ftl": 1,
+      "crates/jarvis-shell/src/lib/texts/conversation/texts/fr.ftl": 1,
+      "crates/jarvis-shell/src/lib/texts/functions/texts/en.ftl": 4,
+      "crates/jarvis-shell/src/lib/texts/functions/texts/fr.ftl": 4,
     },
   },
   {
@@ -76,6 +83,10 @@ export const EXCEPTIONS = [
       "crates/jarvis-shell/src/lib/settings/connect/ServiceIcon.svelte": 5,
       "crates/jarvis-shell/src/lib/texts/connections.ts": 20,
       "crates/jarvis-shell/src/lib/texts/conversation.ts": 10,
+      "crates/jarvis-shell/src/lib/texts/conversation/texts/en.ftl": 5,
+      "crates/jarvis-shell/src/lib/texts/conversation/texts/fr.ftl": 5,
+      "crates/jarvis-shell/src/lib/texts/functions/texts/en.ftl": 13,
+      "crates/jarvis-shell/src/lib/texts/functions/texts/fr.ftl": 13,
     },
   },
   {
@@ -83,6 +94,8 @@ export const EXCEPTIONS = [
     reason: "current occurrences, until the provider moves to its plugin",
     files: {
       "crates/jarvis-protocol/src/connection/catalogue.rs": 2,
+      "crates/jarvis-shell/src/lib/texts/functions/texts/en.ftl": 2,
+      "crates/jarvis-shell/src/lib/texts/functions/texts/fr.ftl": 2,
     },
   },
   {
@@ -125,6 +138,8 @@ export const EXCEPTIONS = [
     reason: "current occurrences, until the provider moves to its plugin",
     files: {
       "crates/jarvis-shell/src/lib/fullscreen/edges/Weather.svelte": 1,
+      "crates/jarvis-shell/src/lib/texts/chrome/texts/en.ftl": 1,
+      "crates/jarvis-shell/src/lib/texts/chrome/texts/fr.ftl": 1,
     },
   },
   {
@@ -145,6 +160,10 @@ export const EXCEPTIONS = [
       "crates/jarvis-shell/src/lib/settings/connect/ServiceIcon.svelte": 2,
       "crates/jarvis-shell/src/lib/texts/connections.ts": 8,
       "crates/jarvis-shell/src/lib/texts/conversation.ts": 4,
+      "crates/jarvis-shell/src/lib/texts/conversation/texts/en.ftl": 2,
+      "crates/jarvis-shell/src/lib/texts/conversation/texts/fr.ftl": 2,
+      "crates/jarvis-shell/src/lib/texts/functions/texts/en.ftl": 6,
+      "crates/jarvis-shell/src/lib/texts/functions/texts/fr.ftl": 6,
     },
   },
 ];

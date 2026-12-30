@@ -54,6 +54,36 @@ test("a provider name is found in camel case and around a name, not inside anoth
   );
 });
 
+test("a provider name is found inside a camel-case identifier and under its other spellings", () => {
+  const source = "fn connectGmail() {} enum P { SignInGoogle } mod open_meteo; struct OpenMeteo;";
+  const names = { providers: ["gmail", "google", "open-meteo"], pluginIds: [] };
+  assert.deepEqual(
+    occurrencesIn("crates/jarvis-core/src/a.rs", source, names).map(({ name }) => name),
+    ["gmail", "google", "open-meteo", "open-meteo"],
+  );
+});
+
+test("the HUD's text catalogues are read", () => {
+  assert.deepEqual(namesIn("crates/jarvis-shell/src/lib/texts/a/texts/fr.ftl", "a = Google"), [
+    [1, "google", "provider"],
+  ]);
+});
+
+test("only what a test build alone compiles is left out", () => {
+  for (const gate of ["not(test)", 'any(test, feature = "x")', "all(windows, not(test))"]) {
+    const source = `#[cfg(${gate})]\nconst A: &str = "Google";`;
+    assert.deepEqual(namesIn("crates/jarvis-core/src/a.rs", source), [[2, "google", "provider"]], gate);
+  }
+  assert.deepEqual(namesIn("crates/jarvis-core/src/a.rs", '#[cfg(all(windows, test))]\nconst A: &str = "Google";'), []);
+});
+
+test("a cfg(test) field or variant does not hide the code after it", () => {
+  for (const holder of ["struct S { #[cfg(test)] probe: u8, }", "enum E { A, #[cfg(test)] Probe }"]) {
+    const source = `${holder}\nfn production() { let _ = "Google"; }`;
+    assert.deepEqual(namesIn("crates/jarvis-core/src/a.rs", source), [[2, "google", "provider"]], holder);
+  }
+});
+
 test("a plugin identifier is not matched inside a longer identifier", () => {
   const source = "const A: &str = \"jarvis.mail_templates\"; const B: &str = \"jarvis.mail\";";
   assert.deepEqual(namesIn("crates/jarvis-protocol/src/a.rs", source), [
@@ -136,8 +166,9 @@ test("an exception excuses its exact count, and an occurrence past it fails with
   assert.deepEqual(problems(files, exceptions, NAMES), []);
   exceptions[0].files["crates/jarvis-core/src/a.rs"] = 1;
   const found = problems(files, exceptions, NAMES);
-  assert.equal(found.length, 1);
-  assert.match(found[0], /^crates\/jarvis-core\/src\/a\.rs:2: provider name `google`/);
+  assert.equal(found.length, 2);
+  assert.match(found[0], /^crates\/jarvis-core\/src\/a\.rs:1: provider name `google`.*2 in this file, 1 allowed/);
+  assert.match(found[1], /^crates\/jarvis-core\/src\/a\.rs:2: provider name `google`/);
 });
 
 test("a new occurrence in another file fails with its file and line", () => {

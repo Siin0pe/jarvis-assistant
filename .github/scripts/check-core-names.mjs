@@ -23,7 +23,7 @@ export { EXCEPTIONS, PROVIDERS };
 export const ZONES = [
   "crates/jarvis-core/src/",
   "crates/jarvis-protocol/src/",
-  "crates/jarvis-shell/src/lib/",
+  "crates/jarvis-shell/src/",
 ];
 
 /** Folders left out: generated protocol bindings and the HUD's demo data. */
@@ -32,7 +32,8 @@ export const EXCLUDED = [
   "crates/jarvis-shell/src/lib/demo/",
 ];
 
-const SOURCE_EXTENSIONS = /\.(?:rs|ts|svelte)$/;
+/** The code and the text catalogues (`.ftl`) of a zone. */
+const SOURCE_EXTENSIONS = /\.(?:rs|ts|js|mjs|svelte|css|json|ftl)$/;
 
 /** Whether `path` is read: a source file of a zone outside tests, fixtures and generated bindings. */
 export function excluded(path) {
@@ -151,8 +152,17 @@ function matching(text, from, open, close) {
   return -1;
 }
 
-/** The end of the item starting at `start` in `masked`, or -1. */
+/** The keywords that start an item or a statement, whose commas do not end it. */
+const ITEM =
+  /^(?:pub(?:\s*\([^)]*\))?\s+)?(?:(?:async|unsafe|default)\s+)*(?:fn|mod|struct|enum|union|impl|trait|type|use|static|const|let|extern|macro_rules)\b/;
+
+/**
+ * The end of what an attribute gates from `start` in `masked`, or -1: an item
+ * ends at its block or `;`; a field, variant or arm also at its `,` or at the
+ * brace that closes what holds it.
+ */
 function itemEnd(masked, start) {
+  const item = ITEM.test(masked.slice(start, start + 80));
   let parens = 0;
   let brackets = 0;
   for (let index = start; index < masked.length; index++) {
@@ -167,12 +177,38 @@ function itemEnd(masked, start) {
         return close === -1 ? -1 : close + 1;
       }
       if (char === ";") return index + 1;
+      if (!item && (char === "," || char === "}")) return index;
     }
   }
   return -1;
 }
 
-/** The ranges of the items gated by a `cfg` that names `test`. */
+/** The comma-separated terms of a `cfg` list, outside nested parentheses. */
+function terms(list) {
+  const found = [];
+  let depth = 0;
+  let from = 0;
+  for (let index = 0; index < list.length; index++) {
+    if (list[index] === "(") depth++;
+    else if (list[index] === ")") depth--;
+    else if (list[index] === "," && depth === 0) {
+      found.push(list.slice(from, index));
+      from = index + 1;
+    }
+  }
+  found.push(list.slice(from));
+  return found;
+}
+
+/** Whether a `cfg` predicate holds only in a test build: `test`, or an `all` with such a term. */
+function requiresTest(predicate) {
+  const text = predicate.trim();
+  if (text === "test") return true;
+  const all = /^all\s*\(([\s\S]*)\)$/.exec(text);
+  return all !== null && terms(all[1]).some(requiresTest);
+}
+
+/** The ranges of what a `cfg` gates out of every build but a test one. */
 function cfgTestRanges(source) {
   const masked = maskNonCode(source);
   const ranges = [];
@@ -182,7 +218,7 @@ function cfgTestRanges(source) {
     const open = masked.indexOf("(", match.index);
     const close = matching(masked, open, "(", ")");
     if (close === -1) continue;
-    if (!/\btest\b/.test(masked.slice(open + 1, close))) continue;
+    if (!requiresTest(masked.slice(open + 1, close))) continue;
     let after = close + 1;
     while (after < masked.length && /\s/.test(masked[after])) after++;
     if (masked[after] !== "]") continue;
@@ -201,7 +237,7 @@ function cfgTestRanges(source) {
   return ranges;
 }
 
-/** `source` with every item of a `#[cfg(test)]` or `#[cfg(all(test, …))]` gated block blanked. */
+/** `source` with everything a `#[cfg(test)]` or `#[cfg(all(test, …))]` gates blanked. */
 export function stripTestCode(source) {
   const ranges = cfgTestRanges(source);
   if (ranges.length === 0) return source;
@@ -225,6 +261,17 @@ function eitherCase(term) {
     .join("");
 }
 
+/** A provider name as a regex source: `open-meteo` also reads `open_meteo` and `OpenMeteo`. */
+function providerPattern(name) {
+  return name.split("-").map(eitherCase).join("[-_]?");
+}
+
+/** What `match` is looked up by: a provider's name without its separators. */
+function spelling(kind, match) {
+  const lower = match.toLowerCase();
+  return kind === "providers" ? lower.replace(/[-_]/g, "") : lower;
+}
+
 /** The provider and plugin identifier patterns of `names`. */
 export function nameMatchers({ providers = PROVIDERS, pluginIds = [] } = {}) {
   const sorted = (list) => [...new Set(list)].sort((a, b) => b.length - a.length);
@@ -235,7 +282,8 @@ export function nameMatchers({ providers = PROVIDERS, pluginIds = [] } = {}) {
       providerList.length === 0
         ? null
         : new RegExp(
-            `(?<![A-Za-z])(?:${providerList.map(eitherCase).join("|")})(?![a-z])`,
+            // A name starts a word, or a camel-case part (`connectGmail`).
+            `(?:(?<![A-Za-z])|(?<=[a-z])(?=[A-Z]))(?:${providerList.map(providerPattern).join("|")})(?![a-z])`,
             "g",
           ),
     plugins:
@@ -254,8 +302,8 @@ export function occurrencesIn(path, source, names = { providers: PROVIDERS, plug
   const text = path.endsWith(".rs") ? stripTestCode(source) : source;
   const matchers = nameMatchers(names);
   const canonical = {
-    providers: new Map(names.providers.map((name) => [name.toLowerCase(), name])),
-    plugins: new Map(names.pluginIds.map((name) => [name.toLowerCase(), name])),
+    providers: new Map(names.providers.map((name) => [spelling("providers", name), name])),
+    plugins: new Map(names.pluginIds.map((name) => [spelling("plugins", name), name])),
   };
   const occurrences = [];
   text.split("\n").forEach((line, index) => {
@@ -265,7 +313,7 @@ export function occurrencesIn(path, source, names = { providers: PROVIDERS, plug
       regex.lastIndex = 0;
       let match;
       while ((match = regex.exec(line)) !== null) {
-        const name = canonical[kind].get(match[0].toLowerCase());
+        const name = canonical[kind].get(spelling(kind, match[0]));
         if (name === undefined) continue;
         occurrences.push({
           path,
@@ -325,17 +373,15 @@ export function problems(
     }
   }
   const known = new Set([...names.providers, ...names.pluginIds]);
-  const used = new Map();
+  // Past its count, every line of the name is given: nothing tells the added one apart.
   for (const occurrence of occurrences) {
     const key = `${occurrence.name}\t${occurrence.path}`;
-    const seen = used.get(key) ?? 0;
-    if (seen < (allowed.get(key) ?? 0)) {
-      used.set(key, seen + 1);
-      continue;
-    }
+    const count = allowed.get(key) ?? 0;
+    if (actual.get(key) <= count) continue;
     const what = occurrence.kind === "provider" ? "provider name" : "plugin identifier";
     found.push(
-      `${occurrence.path}:${occurrence.line}: ${what} \`${occurrence.name}\` in the core, the protocol or the HUD: ` +
+      `${occurrence.path}:${occurrence.line}: ${what} \`${occurrence.name}\` in the core, the protocol or the HUD ` +
+        `(${actual.get(key)} in this file, ${count} allowed): ` +
         "keep it in its plugin (crates/jarvis-core/AGENTS.md, « The core holds no business features »)",
     );
   }
