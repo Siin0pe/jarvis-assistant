@@ -192,7 +192,7 @@ async function main() {
                 { name: "HUD", errors: hudErrors },
               ]) {
                 for (const message of side.errors) {
-                  lines.push(formatErrorLine(zone.name, state.name, size.name, theme, `${side.name} ${message}`));
+                  lines.push(formatErrorLine(zone.name, state.name, size.name, theme, `${side.name} ${scrub(message, base, mockupDir)}`));
                   failures += 1;
                 }
               }

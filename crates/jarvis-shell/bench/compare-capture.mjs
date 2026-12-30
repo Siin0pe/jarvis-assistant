@@ -139,7 +139,8 @@ export async function openHudPage(browser, { base, demo, width, height, theme })
   await page.clock.setFixedTime(MOCKUP_TIME);
   const url = new URL(demoPath(themedDemo(demo, theme), demo.t), base).href;
   try {
-    await page.goto(url, { waitUntil: "domcontentloaded", timeout: 120_000 });
+    // Idle, so a section that loads its data through a late module is loaded.
+    await page.goto(url, { waitUntil: "networkidle", timeout: 120_000 });
     await page.waitForFunction(
       // Some demos load their fixture after `data-demo`: wait for the screen too.
       () =>
@@ -151,9 +152,14 @@ export async function openHudPage(browser, { base, demo, width, height, theme })
     );
     const alert = await page.locator("main > [role=alert]").textContent({ timeout: 1 }).catch(() => null);
     if (alert !== null) throw new Error(`HUD demo did not render: ${alert}`);
-    await page.addStyleTag({ content: FREEZE_STYLE });
+    // The plugin page of a function window is a frame of its own.
+    for (const frame of page.frames()) {
+      await frame.addStyleTag({ content: FREEZE_STYLE });
+      await frame.evaluate(async () => {
+        await document.fonts.ready;
+      });
+    }
     await page.evaluate(async () => {
-      await document.fonts.ready;
       await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
     });
     await page.evaluate((tone) => {
