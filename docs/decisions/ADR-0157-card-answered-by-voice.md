@@ -1,6 +1,6 @@
 # ADR-0157: A confirmation card is answered aloud, while its question is said or after it
 
-- Status: Proposed; amends point 4 of [ADR-0043](ADR-0043-listening-thread-recognizer-and-barge-in.md) (a barge-in ends the turn) and point 3 of [ADR-0079](ADR-0079-announcement-written-to-be-heard.md) (the question's last words); points 5 to 7 and the consequences on short answers amended by [ADR-0197](ADR-0197-card-answered-by-exact-yes-or-no.md)
+- Status: Proposed; amends point 4 of [ADR-0043](ADR-0043-listening-thread-recognizer-and-barge-in.md) (a barge-in ends the turn) and point 3 of [ADR-0079](ADR-0079-announcement-written-to-be-heard.md) (the question's last words); points 5 to 7 and 10 and the consequences on short answers amended by [ADR-0197](ADR-0197-card-answered-by-exact-yes-or-no.md)
 - Date: 2026-12-25
 - Ticket: JAR-634
 

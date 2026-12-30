@@ -3,7 +3,7 @@
 - Status: Proposed
 - Date: 2026-12-30
 - Ticket: JAR-825
-- Amends: points 5 to 7 and the consequences about short answers of [ADR-0157](ADR-0157-card-answered-by-voice.md), point 1 of [ADR-0190](ADR-0190-a-request-over-a-card-reads-it.md) and point 5 of [ADR-0133](ADR-0133-unfinished-requests.md)
+- Amends: points 5 to 7 and 10 of [ADR-0157](ADR-0157-card-answered-by-voice.md), point 1 of [ADR-0190](ADR-0190-a-request-over-a-card-reads-it.md) and points 5 and 8 of [ADR-0133](ADR-0133-unfinished-requests.md)
 
 ## Context
 
