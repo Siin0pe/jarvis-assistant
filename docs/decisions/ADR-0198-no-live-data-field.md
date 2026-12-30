@@ -17,7 +17,7 @@
 ## Consequences
 
 - A manifest of API 1 that writes `liveData` no longer loads.
-- `PROTOCOL_VERSION` is 97.
+- `PROTOCOL_VERSION` is 98.
 
 ## Considered and rejected
 
