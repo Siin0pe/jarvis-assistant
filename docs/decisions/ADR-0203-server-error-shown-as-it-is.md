@@ -15,7 +15,7 @@ The `down` reason is Jarvis's line about the exit, the status and the last error
 
 ## Consequences
 
-- A driver too old shows the raw error, with no advice, in the `down` reason. The machine step of the first launch still says that the driver is older than the minimum.
+- A driver too old gives the raw error, with no advice, in the `down` reason. `jarvis-cli` prints that reason; the app's screens show their own message for `down`, not the reason. The machine step of the first launch still says that the driver is older than the minimum.
 
 ## Rejected
 
