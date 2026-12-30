@@ -36,20 +36,22 @@ async fn only_a_question_said_whole_counts_as_heard() {
     s.sounds(500).await;
     s.hears(VoiceEvent::BargeIn).await;
     s.is_silent().await;
-    s.hears(said("Oui, vas-y.", Lang::Fr)).await;
+    s.hears(said("Oui.", Lang::Fr)).await;
     s.accepted();
     assert_eq!(*s.cards.heard.lock(), []);
 
-    // Words over it that the voice did not take for a cut, then none heard.
-    for sounding in [true, false] {
-        let s = Asked::start(true).await;
-        if sounding {
-            s.sounds(500).await;
-        }
-        s.hears(said("Oui, vas-y.", Lang::Fr)).await;
-        s.accepted();
-        assert_eq!(*s.cards.heard.lock(), [], "sounding: {sounding}");
-    }
+    // A « oui » heard while the question still sounds answers nothing; once
+    // the question ended, it is heard.
+    let mut s = Asked::start(true).await;
+    s.sounds(500).await;
+    s.hears(said("Oui.", Lang::Fr)).await;
+    assert_eq!(s.cards.decided(), []);
+    let turn_id = s.turn_id.clone();
+    assert!(!ended(&s.seen(), &turn_id), "the card waits");
+    s.is_silent().await;
+    s.hears(said("Oui.", Lang::Fr)).await;
+    s.accepted();
+    assert_eq!(*s.cards.heard.lock(), [plan().id]);
 }
 
 #[tokio::test(start_paused = true)]
@@ -64,7 +66,7 @@ async fn a_question_that_never_sounded_opens_a_window_and_was_not_heard() {
         |envelope: &EventEnvelope| matches!(envelope.event, Event::SpeechSentence { .. });
     assert!(!s.seen().iter().any(released), "it is not the answer");
     after(9_000).await;
-    s.hears(said("Oui, supprime-le.", Lang::Fr)).await;
+    s.hears(said_at("Oui.", 500)).await;
     s.accepted();
     assert_eq!(*s.cards.heard.lock(), []);
 }
@@ -123,57 +125,43 @@ async fn an_echo_whose_transcript_comes_after_the_question_stopped_accepts_nothi
         s.accepted();
     }
 
-    // Words over his voice cut it, his echo or the user's: one new word
-    // is not enough, a second is.
+    // A « oui » heard while his voice is cut rings for 500 ms after it.
     let s = Asked::start(true).await;
     s.sounds(500).await;
     s.clock.advance(1_000);
     s.hears(VoiceEvent::BargeIn).await;
-    s.hears(said_at("Confirme.", 900)).await;
-    // The word that cut him, his own misheard, sounds a little longer.
-    let at = |ms| Timestamp::new(NOW_MS + ms);
-    s.hears(said_during("Ok.", at(800)..at(1_100))).await;
-    s.hears(said_at("Ouais.", 900)).await;
-    s.hears(said_at("Euh, oui.", 900)).await;
-    s.hears(said_at("D'accord.", 900)).await;
-    s.hears(said_at("Supprime-le.", 1_400)).await;
-    s.hears(said_at("Bien sûr, oui.", 900)).await;
-    s.hears(said_at("Oui, fais-le.", 1_400)).await;
+    s.hears(said_at("Oui.", 900)).await;
     assert_eq!(s.cards.decided(), []);
-    s.hears(said_at("Oui, supprime-le.", 900)).await;
+    s.hears(said_at("Oui.", 1_500)).await;
     s.accepted();
 }
 
 #[tokio::test(start_paused = true)]
-async fn the_end_of_his_question_misheard_accepts_nothing() {
-    // « … Louis, je le fais ? » heard « Oui, fais-le »: judged once he is
-    // silent, it ends with his voice or rings after it.
-    for end_ms in [900, 1_000, 1_499] {
-        let mut s = Asked::start(true).await;
-        s.sounds(500).await;
-        s.clock.advance(1_000);
-        s.is_silent().await;
-        s.hears(said_at("Oui, fais-le.", end_ms)).await;
-        assert_eq!(s.cards.decided(), [], "{end_ms}");
-        let turn_id = s.turn_id.clone();
-        let seen = s.seen();
-        assert!(!ended(&seen, &turn_id), "{end_ms}: the card waits");
-        assert!(
-            seen.iter()
-                .any(|envelope| matches!(&envelope.event, Event::Notice { notice } if notice.text.contains("pas compris"))),
-            "{end_ms}: the user knows"
-        );
-        s.hears(said_at("Oui, fais-le.", 1_500)).await;
-        s.accepted();
-    }
+async fn a_yes_ended_before_the_question_ends_accepts_nothing() {
+    let mut s = Asked::start(true).await;
+    s.sounds(500).await;
+    s.clock.advance(1_000);
+    s.is_silent().await;
+    s.hears(said_at("Oui.", 900)).await;
+    assert_eq!(s.cards.decided(), []);
+    let turn_id = s.turn_id.clone();
+    let seen = s.seen();
+    assert!(!ended(&seen, &turn_id), "the card waits");
+    assert!(
+        seen.iter()
+            .any(|envelope| matches!(&envelope.event, Event::Notice { notice } if notice.text.contains("pas compris"))),
+        "{seen:?}"
+    );
+    s.hears(said_at("Oui.", 1_500)).await;
+    s.accepted();
 }
 
-/// The voice takes « je le fais » out of « Vas-y, je le fais », what the
+/// The voice takes « je le fais » out of « Oui, je le fais », what the
 /// microphone keeps of « … Vassy, je le fais ? »: only its start tells.
 #[tokio::test(start_paused = true)]
 async fn an_answer_begun_on_his_voice_may_lack_his_words() {
     let at = |ms| Timestamp::new(NOW_MS + ms);
-    for words in ["Vas-y.", "D'accord.", "Euh, oui."] {
+    for words in ["Euh, oui.", "Oui, Jarvis."] {
         let s = Asked::start(true).await;
         s.sounds(500).await;
         s.clock.advance(1_000);
@@ -222,7 +210,7 @@ async fn a_wake_over_the_question_keeps_its_own_window() {
 
 #[tokio::test(start_paused = true)]
 async fn a_yes_said_before_the_card_opened_is_for_another_one() {
-    for words in ["Oui !", "Oui, supprime-le."] {
+    for words in ["Oui !", "Euh, oui."] {
         let mut s = Asked::start(true).await;
         s.hears(said_earlier(words)).await;
         assert_eq!(s.cards.decided(), [], "{words}");
@@ -242,7 +230,7 @@ async fn a_yes_said_before_the_card_opened_is_for_another_one() {
 #[tokio::test(start_paused = true)]
 async fn a_yes_begun_before_the_card_opened_does_not_accept_it() {
     for voice_output in [false, true] {
-        for words in ["Oui.", "Oui, vas-y.", "Oui, supprime-le."] {
+        for words in ["Oui.", "Euh, oui."] {
             let mut s = Asked::start(voice_output).await;
             s.hears(said_around(words)).await;
             assert_eq!(s.cards.decided(), [], "{words}");
@@ -251,7 +239,11 @@ async fn a_yes_begun_before_the_card_opened_does_not_accept_it() {
             assert!(!ended(&seen, &turn_id), "{words}: the card still waits");
             let told = |envelope: &EventEnvelope| matches!(&envelope.event, Event::Notice { notice } if notice.text.contains("pas compris"));
             assert!(seen.iter().any(told), "{words}: {seen:?}");
-            s.hears(said_at("Oui, vas-y.", 2_000)).await;
+            if voice_output {
+                s.sounds(500).await;
+                s.is_silent().await;
+            }
+            s.hears(said_at("Oui.", 2_000)).await;
             s.accepted();
         }
     }
@@ -262,22 +254,14 @@ async fn a_yes_begun_before_the_card_opened_does_not_accept_it() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn another_step_begun_before_the_card_is_a_request() {
-    let mut s = Asked::start(false).await;
-    *s.cards.another_step.lock() = true;
-    s.hears(said_around("Oui, annule-le.")).await;
-    assert_eq!(s.cards.decided(), []);
-    let turn_id = s.turn_id.clone();
-    assert!(ended(&s.seen(), &turn_id), "the model reads it");
-}
-
-#[tokio::test(start_paused = true)]
 async fn a_yes_after_the_echo_of_his_voice_answers_the_card() {
     // The microphone heard his first words, then the user's: when theirs
     // began is not known.
     let s = Asked::start(true).await;
+    s.sounds(500).await;
+    s.is_silent().await;
     s.hears(VoiceEvent::Final {
-        text: "Oui, vas-y.".into(),
+        text: "Oui.".into(),
         lang: Lang::Fr,
         speech_start_ms: None,
         speech_end_ms: Timestamp::new(NOW_MS + 1),
@@ -296,9 +280,9 @@ async fn a_yes_begun_before_the_next_card_does_not_accept_it() {
     s.asks_again().await;
     s.hears(VoiceEvent::BargeIn).await;
     let around = Timestamp::new(NOW_MS + 4_999)..Timestamp::new(NOW_MS + 5_001);
-    s.hears(said_during("Oui, vas-y.", around)).await;
+    s.hears(said_during("Oui.", around)).await;
     assert_eq!(s.cards.decided(), []);
-    s.hears(said_at("Oui, vas-y.", 6_000)).await;
+    s.hears(said_at("Oui.", 6_000)).await;
     s.accepted();
 }
 
@@ -335,7 +319,7 @@ async fn a_yes_with_no_card_seen_open_answers_none_that_opens_meanwhile() {
     s.is_silent().await;
     // The card opens as the answer is read: it is not in the list yet.
     s.cards.pending.lock().clear();
-    s.hears(said("Oui, vas-y.", Lang::Fr)).await;
+    s.hears(said("Oui.", Lang::Fr)).await;
     assert_eq!(s.cards.decided(), []);
 }
 
@@ -356,13 +340,13 @@ async fn a_question_the_voice_refuses_waits_for_the_words_before_it() {
         // His words, heard as a yes, count as the user's: they cut him.
         s.clock.advance(1_000);
         s.hears(VoiceEvent::BargeIn).await;
-        s.hears(said_at("Vas-y.", now - 100)).await;
+        s.hears(said_at("Oui.", now - 100)).await;
         assert_eq!(s.cards.decided(), []);
         s.hears(VoiceEvent::TtsSilent { turn_id }).await;
         s.hears(said_at("Oui.", now + 499)).await;
         assert_eq!(s.cards.decided(), []);
     }
-    s.hears(said_at("Oui, d'accord.", 2_500)).await;
+    s.hears(said_at("Oui.", 2_500)).await;
     s.accepted();
 }
 

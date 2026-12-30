@@ -192,8 +192,8 @@ impl Orchestrator {
             // « Le fichier notes.txt… tu peux le supprimer »: with no card
             // to answer, these words are for the model, joined or not. What is
             // begun once a card asked is never joined (`opens_card`).
-            None | Some(DirectCommand::ConfirmStep(_)) => {}
             Some(_) => self.close_request(),
+            None => {}
         }
         let said = self.said(text).await;
         // A flow of speech or a sound is left to the window's own rules.
@@ -279,14 +279,10 @@ impl Orchestrator {
     }
 
     /// What `text` is if a window an answer opened hears it: a direct
-    /// command always answers (« merci », « stop », « oui »), and so does
-    /// what answers the open card only (« d'accord », « annule »); anything
-    /// else is read by [`Said::read`].
+    /// command always answers (« merci », « stop », « oui »); anything else is
+    /// read by [`Said::read`].
     async fn said(&self, text: &str) -> Said {
-        if DirectCommand::recognize(text).is_some()
-            || self.agreement(text).await.is_some()
-            || self.refusal(text).await.is_some()
-        {
+        if DirectCommand::recognize(text).is_some() {
             return Said::as_read(text, FollowUp::Command);
         }
         Said::read(text)

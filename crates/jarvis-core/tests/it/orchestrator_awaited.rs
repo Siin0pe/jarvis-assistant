@@ -210,7 +210,7 @@ async fn leaving_over_a_card_reaches_a_question_asked_two_turns_ago() {
 
 #[tokio::test(start_paused = true)]
 async fn an_answer_to_a_card_is_not_taken_as_leaving() {
-    for (words, accepts) in [("Oui, supprime-le.", true), ("Annule.", false)] {
+    for (words, accepts) in [("Oui.", true), ("Non.", false)] {
         let s = Asked::during_a_quiz().await;
         s.sounds(500).await;
         // Over the question: the turn goes on.

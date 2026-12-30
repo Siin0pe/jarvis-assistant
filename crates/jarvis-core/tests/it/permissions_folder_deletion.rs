@@ -1,6 +1,6 @@
 //! Deleting a folder that is not empty (ADR-0130), through the agent loop and
 //! the real gate: off, the settings open on the switch and nothing runs; on,
-//! a card asks each time, and « oui, supprime-le » answers it.
+//! a card asks each time, and « oui » answers it.
 
 use crate::support::fakes;
 use crate::support::permissions as support;
@@ -9,7 +9,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use fakes::{calls, context, run, says, text_of};
-use jarvis_core::{Cards, SpokenAnswer, StepVerb};
+use jarvis_core::{Cards, SpokenAnswer};
 use jarvis_protocol::{
     Command, CommandOutcome, Event, HudView, PermissionReason, PermissionSettings, UserDecision,
 };
@@ -131,7 +131,7 @@ async fn once_the_user_turns_it_on_the_same_request_is_asked() {
         "nothing before the answer"
     );
     assert_eq!(
-        s.gate.confirm_step(&turn_id, StepVerb::Delete, &[]),
+        s.gate.decide_open(&turn_id, UserDecision::AllowOnce, &[]),
         SpokenAnswer::Decided
     );
     turn.await.unwrap();

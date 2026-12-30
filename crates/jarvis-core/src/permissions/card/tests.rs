@@ -4,7 +4,7 @@ use jarvis_protocol::{PermissionReason, PlannedCall, PluginId, ToolCall};
 
 use super::{
     AlwaysOffer, Answer, CancellationToken, CommandError, Event, EventBus, OpenCards,
-    PermissionRequest, PlanId, SpokenAnswer, StepVerb, ToolCallId, ToolPlan, TurnId, UserDecision,
+    PermissionRequest, PlanId, SpokenAnswer, ToolCallId, ToolPlan, TurnId, UserDecision,
 };
 
 fn plan() -> ToolPlan {
@@ -84,71 +84,6 @@ async fn a_mistyped_call_id_leaves_the_card_open() {
         .decide(&plan.id, UserDecision::Deny, Vec::new())
         .unwrap();
     assert_eq!(waiting.await.unwrap().unwrap().decision, UserDecision::Deny);
-}
-
-#[tokio::test]
-async fn words_that_name_a_step_answer_only_a_card_that_asks_just_it() {
-    use PermissionReason::{CloseWindow, DeleteData, DeleteFile, ProtectedFolder, SendMail};
-    use SpokenAnswer::{AnotherStep, Decided};
-
-    let cancel = "Annuler un rappel : « Prendre une douche »";
-    let mail = "Envoyer « Bonjour » à Paul";
-    let close = "Fermer une fenêtre : « Word: Rapport »";
-    for (steps, verb, answer) in [
-        (vec![(DeleteFile, "Supprimer a")], StepVerb::Delete, Decided),
-        (
-            vec![(DeleteFile, "Supprimer a"), (DeleteData, cancel)],
-            StepVerb::Delete,
-            Decided,
-        ),
-        (
-            vec![(ProtectedFolder, "Supprimer a")],
-            StepVerb::Delete,
-            Decided,
-        ),
-        (vec![(DeleteData, cancel)], StepVerb::Cancel, Decided),
-        (
-            vec![(DeleteData, "Cancel a reminder")],
-            StepVerb::Cancel,
-            Decided,
-        ),
-        (vec![(SendMail, mail)], StepVerb::Send, Decided),
-        (vec![(CloseWindow, close)], StepVerb::Close, Decided),
-        (vec![(CloseWindow, close)], StepVerb::Delete, AnotherStep),
-        (vec![(SendMail, mail)], StepVerb::Delete, AnotherStep),
-        // « oui, annule » to a mail: maybe a refusal, never a sending.
-        (vec![(SendMail, mail)], StepVerb::Cancel, AnotherStep),
-        // A mail among the deletions: these words do not cover it.
-        (
-            vec![(DeleteFile, "Supprimer a"), (SendMail, mail)],
-            StepVerb::Delete,
-            AnotherStep,
-        ),
-    ] {
-        let turn = TurnId::new("t1");
-        let cards = Arc::new(OpenCards::default());
-        let bus = EventBus::new();
-        let mut events = bus.subscribe();
-        let mut plan = plan();
-        plan.calls = steps
-            .iter()
-            .map(|(reason, question)| PlannedCall {
-                summary: (*question).to_owned(),
-                ..asked(*reason)
-            })
-            .collect();
-        let waiting = opened(&cards, &bus, &plan, &turn);
-        while !matches!(
-            events.recv().await.unwrap().event,
-            Event::PermissionRequest { .. }
-        ) {}
-        assert_eq!(cards.confirm_step(&turn, verb, &[]), answer, "{steps:?}");
-        if answer == AnotherStep {
-            assert_eq!(cards.pending().len(), 1, "still open");
-            cards.decide_spoken(&turn, UserDecision::Deny, &[]);
-        }
-        waiting.await.unwrap().unwrap();
-    }
 }
 
 /// A step the card asks for, for `reason`.
@@ -349,40 +284,6 @@ async fn an_announcement_in_plain_words_takes_a_spoken_yes() {
             (SpokenAnswer::Decided, Some(UserDecision::AllowOnce)),
             "untrusted: {untrusted}"
         );
-    }
-}
-
-#[tokio::test]
-async fn a_step_confirmed_by_its_verb_needs_the_whole_announcement_too() {
-    for (announcement, answer) in [
-        (
-            "Je vais supprimer *.txt, je le fais ?",
-            SpokenAnswer::OnScreenOnly,
-        ),
-        (
-            "Je vais supprimer a.txt, je le fais ?",
-            SpokenAnswer::Decided,
-        ),
-    ] {
-        let turn = TurnId::new("t1");
-        let cards = Arc::new(OpenCards::default());
-        let bus = EventBus::new();
-        let mut events = bus.subscribe();
-        let mut plan = plan();
-        plan.calls = vec![asked(PermissionReason::DeleteFile)];
-        plan.announcement = announcement.to_owned();
-        let waiting = opened(&cards, &bus, &plan, &turn);
-        while !matches!(
-            events.recv().await.unwrap().event,
-            Event::PermissionRequest { .. }
-        ) {}
-        let heard = [plan.id.clone()];
-        assert_eq!(cards.confirm_step(&turn, StepVerb::Delete, &heard), answer);
-        if answer == SpokenAnswer::OnScreenOnly {
-            assert_eq!(cards.pending().len(), 1, "still open");
-            cards.decide_spoken(&turn, UserDecision::Deny, &[]);
-        }
-        waiting.await.unwrap().unwrap();
     }
 }
 

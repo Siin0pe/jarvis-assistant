@@ -26,8 +26,8 @@ pub(super) enum Confirmation {
     /// A typed « oui » or « non » while a turn runs with no card open:
     /// the turn goes on.
     NoCardOpen,
-    /// « annule » to a card that asks to cancel something: yes or no. The
-    /// phrase holds neither word, which its echo would answer.
+    /// A « oui » the card did not take (said too early, or over Jarvis's
+    /// voice): the card stays open and the user says it again.
     Unclear,
     /// « nouvelle conversation »: a new session opened.
     NewConversation,

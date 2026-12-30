@@ -20,7 +20,6 @@ use tokio::sync::oneshot;
 use tokio_util::sync::CancellationToken;
 
 use crate::connections_tool;
-use crate::direct_command::{StepVerb, only_does};
 use crate::events::EventBus;
 use crate::memory_tool;
 use crate::orchestrator::{SpokenAnswer, said_whole};
@@ -173,43 +172,10 @@ impl OpenCards {
         decision: UserDecision,
         heard: &[PlanId],
     ) -> SpokenAnswer {
-        self.decide_if(turn_id, decision, heard, |_| true)
-    }
-
-    /// « Oui, annule » said to the open card of `turn_id`: a spoken « oui »,
-    /// taken only when every step the card asks for does what `verb` says.
-    /// A mail is never sent on « vas-y supprime » (ADR-0157).
-    pub(super) fn confirm_step(
-        &self,
-        turn_id: &TurnId,
-        verb: StepVerb,
-        heard: &[PlanId],
-    ) -> SpokenAnswer {
-        let answer = self.decide_if(turn_id, UserDecision::AllowOnce, heard, |plan| {
-            only_does(plan, verb)
-        });
-        match answer {
-            SpokenAnswer::NoCard => SpokenAnswer::AnotherStep,
-            answer => answer,
-        }
-    }
-
-    /// [`decide_spoken`](Self::decide_spoken), for a card whose plan
-    /// `answers` accepts, checked under the lock that closes the card.
-    fn decide_if(
-        &self,
-        turn_id: &TurnId,
-        decision: UserDecision,
-        heard: &[PlanId],
-        answers: impl FnOnce(&ToolPlan) -> bool,
-    ) -> SpokenAnswer {
         let mut open = self.0.lock();
         let Some((plan_id, card)) = open.iter().find(|(_, card)| &card.turn_id == turn_id) else {
             return SpokenAnswer::NoCard;
         };
-        if !answers(&card.request.plan) {
-            return SpokenAnswer::AnotherStep;
-        }
         let untrusted = !card.request.plan.untrusted_sources.is_empty();
         let taken = card.request.spoken_yes && (!untrusted || heard.contains(plan_id));
         if decision != UserDecision::Deny && !taken {

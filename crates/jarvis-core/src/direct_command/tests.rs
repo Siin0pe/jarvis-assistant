@@ -3,10 +3,7 @@ use std::collections::HashSet;
 use proptest::prelude::{Just, Strategy, any, prop, prop_assert_eq, prop_oneof, proptest};
 use proptest::sample::select;
 
-use super::{
-    DirectCommand, HESITATIONS, NO_COMPANIONS, PHRASES, SPLIT_PHRASES, STOP, StepVerb,
-    YES_COMPANIONS, is_spoken_name, step_verb, words,
-};
+use super::{DirectCommand, HESITATIONS, PHRASES, SPLIT_PHRASES, STOP, is_spoken_name, words};
 
 use DirectCommand::{
     CloseFollowUp, EndSession, Interrupt, MuteVoice, NewConversation, No, Presence, Repeat,
@@ -14,7 +11,6 @@ use DirectCommand::{
 };
 
 mod card;
-mod refusal;
 
 #[test]
 fn recognizes_each_family_as_a_transcript_writes_it() {
@@ -307,12 +303,11 @@ fn name() -> impl Strategy<Value = String> {
 fn other_word() -> impl Strategy<Value = String> {
     "[a-zA-Zéàç]{1,8}".prop_filter("not part of a command", |word| {
         let word = words(word).concat();
-        let said_with = (YES_COMPANIONS.iter().chain(&*NO_COMPANIONS))
-            .chain(step_verb::PHRASES.iter().flat_map(|verb| &verb.beside));
         !is_spoken_name(&word)
             && !HESITATIONS.contains(&word.as_str())
-            && !(SPLIT_PHRASES.iter().map(|(phrase, _)| phrase))
-                .chain(said_with)
+            && !SPLIT_PHRASES
+                .iter()
+                .map(|(phrase, _)| phrase)
                 .any(|phrase| phrase.contains(&word))
     })
 }
@@ -369,16 +364,5 @@ proptest! {
     ) {
         let marked = format!("{before}{text}{after}");
         prop_assert_eq!(DirectCommand::recognize(&marked), DirectCommand::recognize(&text), "{:?}", marked);
-    }
-}
-
-#[test]
-fn a_step_said_back_may_mix_the_two_languages() {
-    for text in ["delete ça", "supprime it", "delete le"] {
-        assert_eq!(
-            DirectCommand::over_a_card(text),
-            Some(DirectCommand::ConfirmStep(StepVerb::Delete)),
-            "{text}"
-        );
     }
 }
