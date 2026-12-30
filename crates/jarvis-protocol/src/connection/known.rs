@@ -10,8 +10,8 @@
 use super::address::ConnectionUrl;
 use super::catalogue::CatalogueEntry;
 use super::record::Connection;
-use crate::card::CardField;
 use crate::ids::CatalogueId;
+use crate::plugin::card::CardField;
 use crate::tool::{Localized, ToolLabel};
 use crate::verdict::PermissionReason;
 

@@ -4,8 +4,8 @@
 //! service keeps the generic receipt.
 
 use crate::PermissionReason;
-use crate::card::CardFieldKind;
 use crate::connection::{agenda, docs, gmail, outlook, sheets, slides};
+use crate::plugin::card::CardFieldKind;
 
 /// One field of a tool's card, as the service declares it.
 pub(super) struct CardFieldDecl {

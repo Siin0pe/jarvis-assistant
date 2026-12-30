@@ -7,9 +7,8 @@
 use std::collections::HashMap;
 
 use async_trait::async_trait;
-use jarvis_protocol::card::CardField;
 use jarvis_protocol::{
-    ConnectionCard, EngineError, Lang, MailUse, McpSession, PluginEngineSpec, PluginId,
+    CardField, ConnectionCard, EngineError, Lang, MailUse, McpSession, PluginEngineSpec, PluginId,
     PluginNoticeMessage, ProcessExit, SaidResult, SaidTurn, ToolCall, ToolCallId, ToolOutcome,
     ToolPolicy, ToolResult, ToolSpec, TurnId,
 };

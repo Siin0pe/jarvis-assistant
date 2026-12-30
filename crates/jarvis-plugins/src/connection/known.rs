@@ -10,12 +10,11 @@
 //! ([`KnownServices::moved`]). What an entry reads and changes is the tools
 //! the model gets.
 
-use jarvis_protocol::card::CardField;
 use jarvis_protocol::connection::{agenda, gmail, outlook};
 use jarvis_protocol::{
-    CatalogueEntry, CatalogueId, CatalogueSignIn, ConnectionChange, ConnectionInputError,
-    ConnectionReading, ConnectionText, ConnectionUrl, KnownIds, KnownServer, KnownServices,
-    KnownSuggestion, KnownTool, Localized, ServiceIcon, ServiceLink, ToolLabel,
+    CardField, CatalogueEntry, CatalogueId, CatalogueSignIn, ConnectionChange,
+    ConnectionInputError, ConnectionReading, ConnectionText, ConnectionUrl, KnownIds, KnownServer,
+    KnownServices, KnownSuggestion, KnownTool, Localized, ServiceIcon, ServiceLink, ToolLabel,
 };
 
 mod official;

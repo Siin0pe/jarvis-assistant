@@ -8,10 +8,10 @@ use std::borrow::Cow;
 use std::collections::HashSet;
 
 use crate::messages;
-use jarvis_protocol::card::{CardField, CardFieldKind};
 use jarvis_protocol::connection::outlook;
 use jarvis_protocol::{
-    CONNECTION_OWNER_PREFIX, Lang, PermissionReason, PlannedCall, ToolCall, ToolLabel, ToolRules,
+    CONNECTION_OWNER_PREFIX, CardField, CardFieldKind, Lang, PermissionReason, PlannedCall,
+    ToolCall, ToolLabel, ToolRules,
 };
 use serde_json::{Map, Value};
 

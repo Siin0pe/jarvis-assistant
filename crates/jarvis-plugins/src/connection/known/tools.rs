@@ -3,9 +3,8 @@
 //! (ADR-0132, ADR-0122). A lookup has no words; an unknown tool of a known
 //! service keeps the generic receipt.
 
-use jarvis_protocol::PermissionReason;
-use jarvis_protocol::card::CardFieldKind;
 use jarvis_protocol::connection::{agenda, docs, gmail, outlook, sheets, slides};
+use jarvis_protocol::{CardFieldKind, PermissionReason};
 
 /// One field of a tool's card, as the service declares it.
 pub(super) struct CardFieldDecl {

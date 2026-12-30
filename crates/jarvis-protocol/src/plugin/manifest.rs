@@ -17,9 +17,9 @@ use serde::{Deserialize, Deserializer, Serialize};
 use ts_rs::TS;
 
 use super::access::{MailUse, PathLookup, ToolAccess};
+use super::card::CardField;
 use super::interface::FrontSurface;
 use super::settings::SettingDecl;
-use crate::card::CardField;
 use crate::ids::PluginId;
 use crate::tool::{Localized, ToolLabel};
 use crate::verdict::PermissionReason;

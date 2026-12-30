@@ -5,11 +5,11 @@
 use std::convert::Infallible;
 
 use async_trait::async_trait;
-use jarvis_protocol::card::{CardField, CardFieldKind};
 use jarvis_protocol::{
-    CONNECTION_OWNER_PREFIX, CallCard, CallObject, CallRefusal, Decision, Event, HudView, Lang,
-    MailUse, McpSession, ObjectKind, ObjectTool, PlanId, PlannedCall, PluginId, ToolCall,
-    ToolCallId, ToolOutcome, ToolPlan, ToolPolicy, ToolRules, TurnId,
+    CONNECTION_OWNER_PREFIX, CallCard, CallObject, CallRefusal, CardField, CardFieldKind,
+    Decision, Event, HudView, Lang, MailUse, McpSession, ObjectKind, ObjectTool, PlanId,
+    PlannedCall, PluginId, ToolCall, ToolCallId, ToolOutcome, ToolPlan, ToolPolicy, ToolRules,
+    TurnId,
 };
 use tokio::sync::watch;
 use tokio_util::sync::CancellationToken;

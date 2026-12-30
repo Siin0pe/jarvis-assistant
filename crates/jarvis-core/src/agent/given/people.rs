@@ -7,8 +7,9 @@
 //! went on (« celle avec un u »), and the results of that turn's tools are
 //! no longer in the messages (JAR-488).
 
-use jarvis_protocol::card::{CardField, CardFieldKind};
-use jarvis_protocol::{CONNECTION_OWNER_PREFIX, ChatMessage, ToolCall, ToolContent};
+use jarvis_protocol::{
+    CONNECTION_OWNER_PREFIX, CardField, CardFieldKind, ChatMessage, ToolCall, ToolContent,
+};
 use serde_json::Value;
 use unicode_normalization::UnicodeNormalization as _;
 

@@ -9,9 +9,9 @@
 use std::collections::HashSet;
 
 use super::access::{MailUse, PathLookup, ToolAccess};
+use super::card::{CardField, CardFieldKind};
 use super::manifest::ToolPolicy;
 use super::manifest_error::{DuplicateKind, ManifestError};
-use crate::card::{CardField, CardFieldKind};
 use crate::tool::{Localized, ToolLabel};
 use crate::verdict::PermissionReason;
 

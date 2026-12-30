@@ -3,12 +3,12 @@
 //! exercise. A test in `jarvis-plugins` checks that they stay in step with the
 //! adapter's.
 
-use crate::card::CardField;
 use crate::connection::{
     CatalogueEntry, CatalogueId, CatalogueSignIn, ConnectionChange, ConnectionReading,
     ConnectionText, ConnectionUrl, KnownIds, KnownServer, KnownServices, KnownSuggestion,
     KnownTool, OfficialService, ServiceIcon, ServiceLink, agenda, gmail, outlook,
 };
+use crate::plugin::card::CardField;
 use crate::tool::{Localized, ToolLabel};
 
 mod tools;

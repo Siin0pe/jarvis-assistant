@@ -22,8 +22,7 @@ mod markup;
 mod named;
 mod people;
 
-use jarvis_protocol::card::CardField;
-use jarvis_protocol::{ChatMessage, ConnectionCard, ToolCall, ToolContent};
+use jarvis_protocol::{CardField, ChatMessage, ConnectionCard, ToolCall, ToolContent};
 
 use super::prompt::is_attached_paths;
 use crate::connections_tool::{self, Proposed};

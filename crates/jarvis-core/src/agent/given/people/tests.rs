@@ -1,6 +1,6 @@
-use jarvis_protocol::card::{CardField, CardFieldKind};
 use jarvis_protocol::{
-    AttachedFiles, ChatMessage, Localized, PluginId, ToolCall, ToolCallId, ToolContent, UserInput,
+    AttachedFiles, CardField, CardFieldKind, ChatMessage, Localized, PluginId, ToolCall,
+    ToolCallId, ToolContent, UserInput,
 };
 use serde_json::{Value, json};
 
