@@ -161,7 +161,8 @@ mod tests {
         let body = br#"{"results":[{"name":"Paris","latitude":48.8,"longitude":2.3,
             "admin1":"Paris"}]}"#;
         assert_eq!(places(body).unwrap()[0].label, "Paris");
-        assert!(places(br#"{"generationtime_ms":0.1}"#).unwrap().is_empty());
+        let none = places(br#"{"generationtime_ms":0.1}"#).unwrap();
+        assert_eq!(none, Vec::new());
         assert!(places(b"<html>").is_err());
         let many = format!(
             "{{\"results\":[{}]}}",
@@ -188,7 +189,10 @@ mod tests {
                 .map(|place| place.label)
                 .collect()
         };
-        assert_eq!(labels("lyon , France"), ["Lyon, France", "Lyon, Mississippi"]);
+        assert_eq!(
+            labels("lyon , France"),
+            ["Lyon, France", "Lyon, Mississippi"]
+        );
         let body = r#"{"results":[
             {"name":"Londres","latitude":51.5,"longitude":-0.1},
             {"name":"London","latitude":43.0,"longitude":-81.2},
@@ -197,6 +201,9 @@ mod tests {
         let london = named(places(body.as_bytes()).unwrap(), "London");
         assert_eq!(london.len(), 2);
         assert_eq!(london[0].label, "Londres");
+        let canada = named(places(body.as_bytes()).unwrap(), "London, Canada");
+        assert_eq!(canada.len(), 1);
+        assert_eq!(canada[0].label, "London");
         // No place bears the name as written: every answer stays.
         assert_eq!(labels("Lugdunum").len(), 3);
     }
