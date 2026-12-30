@@ -195,7 +195,7 @@ impl Orchestrator {
         if DirectCommand::recognize(text).is_some() {
             self.close_request();
         }
-        let said = self.said(text);
+        let said = Self::said(text);
         // A flow of speech or a sound is left to the window's own rules.
         if matches!(said.follow_up, FollowUp::Command | FollowUp::Reply)
             && self.goes_on(spoken.start_ms)
@@ -281,7 +281,7 @@ impl Orchestrator {
     /// What `text` is if a window an answer opened hears it: a direct
     /// command always answers (« merci », « stop », « oui »); anything else is
     /// read by [`Said::read`].
-    fn said(&self, text: &str) -> Said {
+    fn said(text: &str) -> Said {
         if DirectCommand::recognize(text).is_some() {
             return Said::as_read(text, FollowUp::Command);
         }
