@@ -1,5 +1,6 @@
-//! Short words said alone, « oui », « non », « stop », recovered on
-//! Nemotron when the stream gives them no text, and short noises ignored.
+//! Short words said alone, recovered on Nemotron when the stream gives them
+//! no text, and short noises: a noise transcribed as a word is counted, as
+//! it opens a turn (accepted loss).
 //!
 //! Ignored by default, as `stt_model.rs`: the model is too large for CI. They
 //! run on the bench machine with the model of `models.lock` and a folder of
@@ -22,8 +23,8 @@ use std::time::{Duration, Instant};
 
 use jarvis_protocol::Lang;
 use jarvis_voice::{
-    JarvisVoice, SAMPLE_RATE, ShortAnswer, ShortStep, ShortTake, StreamingTransducer, SttEngine,
-    SystemPriority,
+    SAMPLE_RATE, ShortStep, ShortTake, StreamingTransducer, SttEngine, SystemPriority,
+    normalize_words,
 };
 
 #[path = "support/audio.rs"]
@@ -40,8 +41,9 @@ fn env_dir(name: &str) -> PathBuf {
     std::env::var_os(name).map_or_else(|| panic!("set {name}"), PathBuf::from)
 }
 
-/// What a clip says, from its name: `None` for a noise.
-fn expected(path: &Path) -> Option<ShortAnswer> {
+/// What a clip says, from its name, normalized as the echo filter reads a
+/// transcript: `None` for a noise.
+fn expected(path: &Path) -> Option<String> {
     let stem = path
         .file_stem()
         .and_then(|s| s.to_str())
@@ -51,9 +53,9 @@ fn expected(path: &Path) -> Option<ShortAnswer> {
     }
     let word = stem.rsplit('-').next().unwrap_or_default();
     let word = word.trim_end_matches(|c: char| c.is_ascii_digit());
-    // Read as the code reads it, so a spelling it knows names a clip.
-    let answer = ShortAnswer::read(word, speaker_lang(path));
-    Some(answer.unwrap_or_else(|| panic!("{} says an unknown word: {word}", path.display())))
+    let heard = normalize_words(word, speaker_lang(path)).join(" ");
+    assert!(!heard.is_empty(), "{} names no word", path.display());
+    Some(heard)
 }
 
 /// The language of the clip's speaker, the user's language setting.
@@ -74,8 +76,8 @@ fn speaker_lang(path: &Path) -> Lang {
 struct Outcome {
     /// The stream's text for the take, if any.
     stream: Option<String>,
-    /// The answer recovered from the take alone, when the stream gave none.
-    recovered: Option<ShortAnswer>,
+    /// The text recovered from the take alone, when the stream gave none.
+    recovered: Option<String>,
     /// The time the recovery took.
     took: Duration,
     /// The longest step of the recovery: the longest the listening thread
@@ -84,23 +86,17 @@ struct Outcome {
 }
 
 impl Outcome {
-    /// The answer the listening loop acts on: the stream's text read as a
-    /// short answer, else the recovered one.
-    fn answer(&self, lang: Lang) -> Option<ShortAnswer> {
-        self.stream
-            .as_deref()
-            .and_then(|text| ShortAnswer::read(text, lang))
-            .or(self.recovered)
+    /// The text the listening loop acts on, normalized: the stream's else
+    /// the recovered one.
+    fn answer(&self, lang: Lang) -> Option<String> {
+        let text = self.stream.as_deref().or(self.recovered.as_deref())?;
+        let heard = normalize_words(text, lang).join(" ");
+        (!heard.is_empty()).then_some(heard)
     }
 }
 
 #[expect(clippy::unwrap_used, reason = "test helper")]
-fn listen(
-    engine: &mut StreamingTransducer,
-    clip: &[f32],
-    voice: JarvisVoice,
-    lang: Lang,
-) -> Outcome {
+fn listen(engine: &mut StreamingTransducer, clip: &[f32], lang: Lang) -> Outcome {
     engine.reset();
     let mut take = ShortTake::default();
     let mut texts = Vec::new();
@@ -138,9 +134,9 @@ fn listen(
             }
         }
     }
-    let recovered = heard.and_then(|heard| {
-        ShortAnswer::read(&heard.text, heard.lang.unwrap_or(lang)).filter(|a| a.counts(voice))
-    });
+    let recovered = heard
+        .map(|heard| heard.text)
+        .filter(|text| !text.trim().is_empty());
     Outcome {
         stream: texts.pop(),
         recovered,
@@ -172,16 +168,16 @@ fn transducer() -> StreamingTransducer {
     StreamingTransducer::load(dir.parent().unwrap(), &SystemPriority).unwrap()
 }
 
-/// Every clip is replayed: a clip read as another answer, or a noise read
-/// as one, fails the test; a word heard as nothing is only counted, since
-/// synthetic voices say some words badly (the Coqui CSS10 voice's lone
-/// words are mostly unheard, by the stream too). Each answer must be
-/// recognized at least once.
+/// Every clip is replayed: a clip read as another word fails the test; a
+/// word heard as nothing is only counted, since synthetic voices say some
+/// words badly (the Coqui CSS10 voice's lone words are mostly unheard, by
+/// the stream too). Each word must be recognized at least once. A noise
+/// transcribed as a word is counted, not a failure.
 #[test]
 #[ignore = "needs the speech recognition model and the clips"]
 fn short_words_alone_are_recognized_and_short_noises_ignored() {
     let mut engine = transducer();
-    let (mut wrong, mut missed) = (Vec::new(), Vec::new());
+    let (mut wrong, mut missed, mut opened) = (Vec::new(), Vec::new(), Vec::new());
     let mut recognized = Vec::new();
     let (mut words, mut from_stream, mut recovered) = (0, 0, 0);
     let mut times = Vec::new();
@@ -189,7 +185,7 @@ fn short_words_alone_are_recognized_and_short_noises_ignored() {
         let name = path.file_name().unwrap().to_string_lossy().into_owned();
         let want = expected(&path);
         let lang = speaker_lang(&path);
-        let outcome = listen(&mut engine, &clip, JarvisVoice::Finished, lang);
+        let outcome = listen(&mut engine, &clip, lang);
         println!(
             "{name:32} stream {:20} recovered {:12} in {:>5} ms, longest step {:>4} ms",
             format!("{:?}", outcome.stream),
@@ -200,52 +196,53 @@ fn short_words_alone_are_recognized_and_short_noises_ignored() {
         if outcome.stream.is_none() {
             times.push(outcome.took);
         }
+        let got = outcome.answer(lang);
         if want.is_some() {
             words += 1;
             from_stream += usize::from(outcome.stream.is_some());
-            recovered += usize::from(outcome.stream.is_none() && outcome.recovered == want);
+            recovered += usize::from(outcome.stream.is_none() && got == want);
         }
-        match outcome.answer(lang) {
-            got if got == want => recognized.extend(got),
-            None => missed.push(name),
-            got => wrong.push(format!("{name}: {got:?} for {want:?}")),
+        match (got, want) {
+            (got, want) if got == want => {
+                if let Some(got) = got {
+                    recognized.push(got);
+                }
+            }
+            (None, Some(_)) => missed.push(name),
+            (Some(got), None) => opened.push(format!("{name}: {got}")),
+            (got, Some(want)) => wrong.push(format!("{name}: {got:?} for {want:?}")),
         }
     }
     times.sort();
     println!(
         "{words} words: {from_stream} with text from the stream, {recovered} recovered, \
-         {} missed {missed:?}; recovery time median {:?}, max {:?}",
+         {} missed {missed:?}, {} noises transcribed {opened:?}; recovery time median {:?}, max {:?}",
         missed.len(),
+        opened.len(),
         times.get(times.len() / 2),
         times.last()
     );
     assert_eq!(wrong, Vec::<String>::new());
-    for answer in [ShortAnswer::Yes, ShortAnswer::No, ShortAnswer::Stop] {
-        assert!(recognized.contains(&answer), "{answer:?} never recognized");
+    for answer in ["oui", "non", "stop"] {
+        assert!(
+            recognized.iter().any(|got| got == answer),
+            "{answer} never recognized"
+        );
     }
 }
 
 #[test]
 #[ignore = "needs the speech recognition model and the clips"]
-fn while_jarvis_speaks_only_stop_is_recovered() {
+fn a_stop_clip_is_recovered_as_heard() {
     let mut engine = transducer();
     let mut stops = 0;
     for (path, clip) in clips() {
-        let outcome = listen(
-            &mut engine,
-            &clip,
-            JarvisVoice::Speaking,
-            speaker_lang(&path),
-        );
-        let recovered = outcome.recovered;
-        assert!(
-            recovered.is_none() || recovered == Some(ShortAnswer::Stop),
-            "{}: {recovered:?}",
-            path.display()
-        );
-        stops += usize::from(recovered == Some(ShortAnswer::Stop));
+        let lang = speaker_lang(&path);
+        if expected(&path).as_deref() != Some("stop") {
+            continue;
+        }
+        let outcome = listen(&mut engine, &clip, lang);
+        stops += usize::from(outcome.answer(lang).as_deref() == Some("stop"));
     }
-    // « stop » is still recovered while Jarvis speaks, not only the others
-    // refused.
-    assert!(stops > 0, "no « stop » recovered while Jarvis speaks");
+    assert!(stops > 0, "no stop recovered");
 }

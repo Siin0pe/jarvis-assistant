@@ -398,9 +398,8 @@ impl Hearing {
         }
     }
 
-    /// Short words said alone are recovered: « stop » while
-    /// Jarvis's voice sounds, « oui », « non » and « stop » once it has
-    /// finished, while a transcript is a request, and his name at rest.
+    /// Short words said alone are recovered: while Jarvis's voice sounds,
+    /// while a transcript is a request, and his name at rest.
     fn short_words(&mut self, read: &Read<'_>) {
         let word = if self.sounding.is_some() {
             Some(ShortWord::Answer(JarvisVoice::Speaking))
