@@ -85,14 +85,6 @@ impl State {
                 })
     }
 
-    /// Whether `tool` of `plugin` gives figures that change. Never a core
-    /// tool, which no manifest lists.
-    pub(super) fn live_data(&self, plugin: &PluginId, tool: &str) -> bool {
-        self.policies
-            .iter()
-            .any(|((owner, name), policy)| policy.live_data && owner == plugin && name == tool)
-    }
-
     /// What `tool` of `plugin` does for the user's mails. A plugin turned off
     /// while its call ran still tells: a mail it sent is not said unsent.
     pub(super) fn mail(&self, plugin: &PluginId, tool: &str) -> Option<MailUse> {
@@ -354,7 +346,6 @@ mod tests {
             (PluginId::new(CORE_PLUGIN), "settings.set".to_owned()),
             ToolRules {
                 untrusted_output: true,
-                live_data: false,
                 opens: None,
                 ids: Vec::new(),
                 always_allow_by: None,

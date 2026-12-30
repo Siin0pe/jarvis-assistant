@@ -103,7 +103,6 @@ export function connectionTools(state: ConnectionState): ToolPolicy[] {
     ids: [],
     alwaysAllowBy: null,
     untrustedOutput: true,
-    liveData: false,
     hearsRequest: false,
     opens: [],
     suggestion: tool.suggestion,

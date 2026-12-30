@@ -1,5 +1,5 @@
-//! A manifest that declares a surface Jarvis no longer reads is refused, and
-//! the error names the section to remove.
+//! A manifest that declares a surface or field Jarvis no longer reads is
+//! refused, and the error names what to remove.
 
 use jarvis_protocol::{ManifestError, PluginManifest};
 
@@ -29,6 +29,14 @@ fn retired_surfaces_are_refused_with_their_name() {
         ),
         ("engine.hooks", "[engine]\nhooks = []\n"),
         ("engine.hooks", "[engine]\nhooks = [\"turn.before\"]\n"),
+        (
+            "engine.tools.liveData",
+            "[engine]\ntools = [{ name = \"x.a\", access = \"reads\" }, { name = \"x.b\", access = \"reads\", liveData = true }]\n",
+        ),
+        (
+            "engine.tools.liveData",
+            "[engine]\n[[engine.tools]]\nname = \"x.a\"\nliveData = false\n",
+        ),
     ] {
         let error = manifest(extra).expect_err(extra);
         assert!(

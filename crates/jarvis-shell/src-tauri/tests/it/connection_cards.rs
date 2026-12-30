@@ -156,7 +156,6 @@ fn policy(name: &str) -> ToolPolicy {
         always_allow_by: None,
         content_by: None,
         untrusted_output: true,
-        live_data: false,
         hears_request: false,
         mail: None,
         opens: Vec::new(),
