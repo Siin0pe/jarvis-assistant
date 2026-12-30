@@ -53,7 +53,7 @@ pub enum UserInput {
         /// The language it was said in.
         lang: Lang,
     },
-    /// A plugin's widget button or radial menu entry (`tool.run`).
+    /// A plugin's window button (`tool.run`).
     Action {
         /// The plugin.
         plugin_id: PluginId,

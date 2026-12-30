@@ -1,0 +1,46 @@
+//! A manifest that declares a surface Jarvis no longer reads is refused, and
+//! the error names the section to remove.
+
+use jarvis_protocol::{ManifestError, PluginManifest};
+
+const BASE: &str = "[plugin]\nid = \"jarvis.x\"\nname = \"X\"\ndescription = \"D\"\nversion = \"0.1.0\"\napi = \"1\"\n";
+
+fn manifest(extra: &str) -> Result<PluginManifest, ManifestError> {
+    PluginManifest::from_toml(&format!("{BASE}{extra}"))
+}
+
+#[test]
+fn retired_surfaces_are_refused_with_their_name() {
+    for (expected, extra) in [
+        (
+            "front.popups",
+            "[front]\n[[front.popups]]\nid = \"look\"\nsurface = \"screen_look\"\n",
+        ),
+        ("front.popups", "[front]\npopups = []\n"),
+        (
+            "front.widgets",
+            "[front]\nwidgets = [{ id = \"w\", entry = \"w.js\", slot = \"panel.left\" }]\n",
+        ),
+        ("front.widgets", "[front]\nwidgets = []\n"),
+        ("interface", "[interface]\n"),
+        (
+            "interface",
+            "[interface]\nshortcuts = [{ id = \"s\", label = \"L\", keys = \"Ctrl+Shift+S\", action = { prompt = \"x\" } }]\n",
+        ),
+        ("engine.hooks", "[engine]\nhooks = []\n"),
+        ("engine.hooks", "[engine]\nhooks = [\"turn.before\"]\n"),
+    ] {
+        let error = manifest(extra).expect_err(extra);
+        assert!(
+            matches!(&error, ManifestError::RetiredSurface(surface) if surface.as_str() == expected),
+            "{extra}: {error:?}"
+        );
+        assert!(error.to_string().contains(expected), "{extra}: {error}");
+    }
+}
+
+#[test]
+fn a_plugin_window_is_still_a_contribution() {
+    let valid = "[plugin]\nid = \"jarvis.x\"\nname = \"X\"\ndescription = \"D\"\nversion = \"0.1.0\"\napi = \"1\"\nicon = \"bell\"\n[front.window]\npage = \"window/index.html\"\n";
+    assert!(PluginManifest::from_toml(valid).is_ok());
+}

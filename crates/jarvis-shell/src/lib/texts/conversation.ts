@@ -1,5 +1,5 @@
-// What a conversation shows: the approval card, the answer, the keyboard
-// entry, and the popups a plugin shows. Part of `texts`.
+// What a conversation shows: the approval card, the answer and the keyboard
+// entry. Part of `texts`.
 
 import { msg } from "../language.svelte";
 import type { DiffLine } from "../protocol/DiffLine";
@@ -136,73 +136,5 @@ export const conversation = {
   popups: {
     /** The frame's close button, read by a screen reader (the glyph is ×). */
     get close() { return msg("conversation-popups-close"); },
-    /** The privacy line, by the note the plugin picked. */
-    privacy: PRIVACY,
-    /** Shown on a popup whose command the core refused. */
-    get refused() { return msg("conversation-popups-refused"); },
-    /** Shown on a popup whose command never reached the core. */
-    get unreachable() { return msg("shared-unreachable"); },
-    web: {
-      get sources() { return msg("conversation-popups-web-sources"); },
-      /** Under « Sources »: what was sent to the search service. */
-      query: (query: string) => msg("conversation-popups-web-query", { query }),
-      /** A citation's name for a screen reader: « Source 1 : Brave Search API… ». */
-      cite: (number: number, title: string) => msg("conversation-popups-web-cite", { number: String(number), title }),
-      /** A source whose address is not a web page: shown, not linked. */
-      get noLink() { return msg("conversation-popups-web-noLink"); },
-      /** The answer cites a source the list does not have. */
-      unknownCite: (number: number) => msg("conversation-popups-web-unknownCite", { number: String(number) }),
-      /** What leaves the computer for a web search: the query only. */
-      privacy: PRIVACY.only_query_sent,
-    },
-    /** « Regarder l'écran » (`PopupEcran`). */
-    screen: {
-      /** The card's heading before the plugin sends the question. */
-      get title() { return msg("conversation-popups-screen-title"); },
-      modes: {
-        get zone() { return msg("conversation-popups-screen-modes-zone"); },
-        get window() { return msg("conversation-popups-screen-modes-window"); },
-        get screen() { return msg("conversation-popups-screen-modes-screen"); },
-      } satisfies Record<LookMode, string>,
-      /** The card while the plugin has not sent its answer. */
-      get lookingArea() { return msg("conversation-popups-screen-lookingArea"); },
-    },
-    /** « Fichier modifié » (`PopupFichier`). */
-    file: {
-      title: (file: string) => msg("conversation-popups-file-title", { file }),
-      /** Where and when: « Dans ~/projets/api, il y a quelques secondes ». */
-      subtitle: (folder: string, since: string) => msg("conversation-popups-file-subtitle", { folder, since }),
-      since: {
-        get seconds() { return msg("conversation-popups-file-since-seconds"); },
-        get minute() { return msg("conversation-popups-file-since-minute"); },
-        minutes: (n: number) => msg("conversation-popups-file-since-minutes", { count: n }),
-        get hour() { return msg("conversation-popups-file-since-hour"); },
-        hours: (n: number) => msg("conversation-popups-file-since-hours", { count: n }),
-      },
-      /** The diff, read by a screen reader. */
-      get diff() { return msg("conversation-popups-file-diff"); },
-      /** Each line's kind, read by a screen reader (the colors and the sign show it). */
-      kinds: {
-        get kept() { return msg("conversation-popups-file-kinds-kept"); },
-        get removed() { return msg("conversation-popups-file-kinds-removed"); },
-        get added() { return msg("conversation-popups-file-kinds-added"); },
-      } satisfies Record<DiffLine["kind"], string>,
-      line: (n: number) => msg("conversation-popups-file-line", { line: String(n) }),
-      get undo() { return msg("conversation-popups-file-undo"); },
-      get undone() { return msg("conversation-popups-file-undone"); },
-      get open() { return msg("conversation-popups-file-open"); },
-    },
-    /** The Office surfaces. */
-    office: {
-      changes: (count: number, document: string) => msg("conversation-popups-office-changes", { count, document }),
-      get tracked() { return msg("conversation-popups-office-tracked"); },
-      get list() { return msg("conversation-popups-office-list"); },
-      get acceptAll() { return msg("conversation-popups-office-acceptAll"); },
-      showIn: (app: string) => msg("conversation-popups-office-showIn", { app }),
-      /** A button whose surface does not name its application. */
-      get open() { return msg("conversation-popups-office-open"); },
-      get cancel() { return msg("conversation-popups-office-cancel"); },
-      slideAdded: (slide: number, document: string) => msg("conversation-popups-office-slideAdded", { slide: String(slide), document }),
-    },
   },
 } as const;

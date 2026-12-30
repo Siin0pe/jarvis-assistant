@@ -6,7 +6,7 @@ use jarvis_protocol::{
     Command, ConnectionArgument, ConnectionCommand, ConnectionEnvName, ConnectionEnvValue,
     ConnectionEnvVariable, ConnectionId, ConnectionText, ConnectionUrl, HudScreen, JarvisFolder,
     Lang, MemoryId, ModelProfileId, NoticeId, OnboardingStep, PageSize, PermissionSettings, PlanId,
-    PluginId, PopupId, SessionId, ShortcutAction, Theme, TurnId, UserDecision,
+    PluginId, SessionId, ShortcutAction, Theme, TurnId, UserDecision,
 };
 use serde_json::json;
 
@@ -217,12 +217,6 @@ fn commands_use_spec_names() {
             },
             "notice.dismiss",
         ),
-        (
-            Command::PopupClose {
-                popup_id: PopupId::new("p1"),
-            },
-            "popup.close",
-        ),
         (Command::SettingsGet, "settings.get"),
         (Command::ShortcutList, "shortcut.list"),
         (
@@ -330,8 +324,7 @@ const fn variant(command: &Command) -> usize {
         Command::PluginConfigure { .. } => 20,
         Command::ThemeSelect { .. } => 21,
         Command::NoticeDismiss { .. } => 22,
-        Command::PopupClose { .. } => 23,
-        Command::SettingsGet => 24,
+        Command::SettingsGet => 23,
         Command::SettingsUpdate { .. } => 25,
         Command::AudioDevices => 26,
         Command::VoiceList => 27,
@@ -375,9 +368,9 @@ const fn variant(command: &Command) -> usize {
         Command::MemoryUpdate { .. } => 65,
         Command::ConversationSuspend => 66,
         Command::DisplayScreens => 67,
-        Command::ConnectionAddLocal { .. } => 68,
+        Command::ConnectionAddLocal { .. } => 24,
     }
 }
 
 /// How many commands [`variant`] numbers.
-const COMMANDS: usize = 69;
+const COMMANDS: usize = 68;

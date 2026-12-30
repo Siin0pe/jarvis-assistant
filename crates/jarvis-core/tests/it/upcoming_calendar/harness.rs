@@ -387,7 +387,6 @@ fn reminders_plugin() -> BuiltinPlugin {
             },
             engine: None,
             front: None,
-            interface: None,
             settings: Vec::new(),
         },
         engine: Some(PluginEngineSpec {

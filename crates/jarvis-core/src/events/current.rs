@@ -6,21 +6,13 @@
 use std::collections::VecDeque;
 
 use jarvis_protocol::{
-    Event, Lang, ModelInstall, Notice, NoticeId, OnboardingState, PopupId, ShortcutStatus, Theme,
+    Event, Lang, ModelInstall, Notice, NoticeId, OnboardingState, ShortcutStatus, Theme,
     UpcomingItem, UpdateState, VoiceHealth, WeatherReading,
 };
 
 /// Open notices kept: [`EVENTS_KEPT`](super::EVENTS_KEPT), the oldest
 /// dropped past it, so that notices nobody closes never grow the memory.
 const NOTICES_KEPT: usize = super::EVENTS_KEPT;
-
-/// Popups kept open in the state, as for the notices: past it the oldest is
-/// forgotten (its `popup.close` then changes nothing), so that popups nobody
-/// closes never grow the memory.
-///
-/// 64: the bound of [`PLUGIN_NOTICES_KEPT`](crate::PLUGIN_NOTICES_KEPT)
-/// (ADR-0029).
-const POPUPS_KEPT: usize = 64;
 
 /// The last value of each state only events carry. The model's health is
 /// not here: the orchestrator keeps it, to refuse a request it cannot run.
@@ -50,8 +42,6 @@ pub(crate) struct Current {
     pub(crate) models: Option<ModelInstall>,
     /// `shortcuts.state`; empty until the shell registered them.
     pub(crate) shortcuts: Vec<ShortcutStatus>,
-    /// `popup.shown` not yet `popup.closed`, oldest first.
-    popups: VecDeque<PopupId>,
 }
 
 impl Default for Current {
@@ -68,7 +58,6 @@ impl Default for Current {
             speaking: false,
             models: None,
             shortcuts: Vec::new(),
-            popups: VecDeque::new(),
         }
     }
 }
@@ -94,13 +83,6 @@ impl Current {
             Event::SpeechState { speaking } => self.speaking = *speaking,
             Event::ModelsState { install } => self.models = Some(install.clone()),
             Event::ShortcutsState { shortcuts } => self.shortcuts.clone_from(shortcuts),
-            Event::PopupShown { popup_id, .. } => {
-                if self.popups.len() == POPUPS_KEPT {
-                    self.popups.pop_front();
-                }
-                self.popups.push_back(popup_id.clone());
-            }
-            Event::PopupClosed { popup_id } => self.popups.retain(|open| open != popup_id),
             Event::TurnStarted { .. }
             | Event::TurnDelta { .. }
             | Event::TurnWorking
@@ -129,11 +111,6 @@ impl Current {
             | Event::ModelsFolderState { .. }
             | Event::SessionChanged { .. } => {}
         }
-    }
-
-    /// Whether the popup `id` is open.
-    pub(crate) fn has_popup(&self, id: &PopupId) -> bool {
-        self.popups.contains(id)
     }
 
     /// Whether the notice `id` is open.

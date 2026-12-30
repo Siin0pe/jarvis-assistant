@@ -55,10 +55,6 @@ string_id!(
     PluginId
 );
 string_id!(
-    /// One popup shown by a plugin (`popup.shown`, `popup.close`).
-    PopupId
-);
-string_id!(
     /// A model profile, by its name (`profile.select`).
     ModelProfileId
 );

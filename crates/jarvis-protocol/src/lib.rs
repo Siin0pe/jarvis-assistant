@@ -55,7 +55,6 @@ pub mod onboarding;
 pub mod permission;
 pub mod pipe;
 pub mod plugin;
-pub mod popup;
 pub mod process;
 mod required;
 pub mod said;
@@ -115,8 +114,8 @@ pub use i18n::{
     MessageArgs, PluginCatalogues,
 };
 pub use ids::{
-    ConnectionId, MemoryId, ModelProfileId, NoticeId, PlanId, PluginId, PopupId, SessionId,
-    ToolCallId, TurnId,
+    ConnectionId, MemoryId, ModelProfileId, NoticeId, PlanId, PluginId, SessionId, ToolCallId,
+    TurnId,
 };
 pub use mcp::{
     AttachedServer, CallCard, CallObject, CallRefusal, CardDetail, McpLauncher, McpSession,
@@ -155,18 +154,11 @@ pub use permission::{
 };
 pub use pipe::{Hello, PipeFrame, check_version};
 pub use plugin::{
-    CORE_PLUGIN, CORE_TOOLS, CoreToolName, DuplicateKind, EngineSurface, EventScope, FileOpener,
-    FrontSurface, HookTopic, InterfaceSurface, MailUse, ManifestError, McpServerDecl, PLUGIN_API,
-    PathLookup, PluginIcon, PluginInfo, PluginManifest, PluginMeta, PluginPermission, PluginState,
-    PluginWindow, RadialAction, RadialEntry, RequirementError, Requirements, SUGGESTION_MAX_CHARS,
-    SettingDecl, SettingKind, SettingValue, Shortcut, THEME_TOKENS, ToolAccess, ToolConfirmation,
-    ToolEffect, ToolPolicy, ToolRules, WIDGET_COMMANDS, Widget, WidgetSlot, event_scope,
-};
-pub use popup::{
-    AnswerPart, ChangeStatus, DiffLine, FileChangePopup, LookMode, LookRect, OfficeApp,
-    OfficeChangesPopup, PopupAction, PopupActionRole, PopupDecl, PopupError, PopupSurface,
-    PopupSurfaceKind, PrivacyNote, ScreenExchange, ScreenLookPopup, SlideRender, SourcesPopup,
-    WebSource,
+    CORE_PLUGIN, CORE_TOOLS, CoreToolName, DuplicateKind, EngineSurface, FileOpener, FrontSurface,
+    MailUse, ManifestError, McpServerDecl, PLUGIN_API, PathLookup, PluginIcon, PluginInfo,
+    PluginManifest, PluginMeta, PluginPermission, PluginState, PluginWindow, RequirementError,
+    Requirements, SUGGESTION_MAX_CHARS, SettingDecl, SettingKind, SettingValue, ToolAccess,
+    ToolConfirmation, ToolEffect, ToolPolicy, ToolRules,
 };
 pub use process::ProcessExit;
 pub use said::{SaidResult, SaidTurn};

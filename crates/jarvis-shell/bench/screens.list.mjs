@@ -282,40 +282,6 @@ export default [
     animation: { fromMs: 0, durationMs: 4000, fps: 15 },
     tickets: ["JAR-134"],
   },
-  // The popup frame of each surface, at rest (opened at 0.3 s,
-  // entered by 1 s), beside its mockup. Two GIFs show the open and the close, modal and not.
-  // The web search popup: at rest once its sources are in
-  // (2.5 s), then with the second citation pointed at, its source put
-  // forward; the GIF runs its whole timeline (`WEB_TIMELINE`): the entry,
-  // the sources one after another, each citation pointed at, the close.
-  {
-    name: "popup-web",
-    title: "Recherche web : réponse et sources (?demo=popup_web)",
-    demo: "popup_web",
-    t: 2600,
-    mockup: { board: "05-popups-web-ecran-fichiers.png", x: 0, y: 0, width: 1223, height: 764 },
-    animation: { fromMs: 0, durationMs: 6000, fps: 15 },
-    tickets: ["JAR-160", "JAR-161"],
-  },
-  {
-    name: "popup-web-cite",
-    title: "Recherche web : un renvoi pointé met sa source en avant (?demo=popup_web)",
-    demo: "popup_web",
-    t: 3600,
-    mockup: { board: "05-popups-web-ecran-fichiers.png", x: 0, y: 0, width: 1223, height: 764 },
-    tickets: ["JAR-161"],
-  },
-  // The Office cards, beside where Word stands: the changes come
-  // in one after another, then the render's card.
-  {
-    name: "popup-office",
-    title: "Modifications Office et vérification par rendu (?demo=popup_office)",
-    demo: "popup_office",
-    t: 4000,
-    mockup: { board: "06-popups-mail-office.png", x: 0, y: 776, width: 1223, height: 764 },
-    animation: { fromMs: 0, durationMs: 4200, fps: 15 },
-    tickets: ["JAR-163"],
-  },
   {
     // Mockup 02: « Lancer npm test » by the orb, the voice listening.
     name: "card-orb",

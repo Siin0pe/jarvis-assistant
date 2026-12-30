@@ -80,7 +80,6 @@ fn reminders() -> plugin_host::Setup {
     plugin.manifest.engine = Some(EngineSurface {
         mcp: Vec::new(),
         skills: None,
-        hooks: Vec::new(),
         tools: vec![ToolPolicy {
             name: "reminders.create".to_owned(),
             confirm: None,

@@ -6,7 +6,7 @@
 use crate::autostart::Autostart;
 use crate::command::{Command, CommandError, CommandOutcome, CoreStatus};
 use crate::history::PageSize;
-use crate::ids::{MemoryId, ModelProfileId, NoticeId, PlanId, PluginId, PopupId, SessionId};
+use crate::ids::{MemoryId, ModelProfileId, NoticeId, PlanId, PluginId, SessionId};
 use crate::mock::models::models_installed;
 use crate::model::{ModelHealth, ModelProfile, ProfileOrigin};
 use crate::onboarding::OnboardingStep;
@@ -363,21 +363,14 @@ pub fn all() -> Vec<(&'static str, CommandOutcome)> {
     answers
 }
 
-/// The commands the core takes with nothing to say back: a notice or a
-/// popup closed (the core's `notice.closed` and `popup.closed` follow, which a
-/// scripted stream does not send on a click), an update check or install.
+/// The commands the core takes with nothing to say back: a notice closed
+/// (the core's `notice.closed` follows, which a scripted stream does not send
+/// on a click), an update check or install.
 fn taken() -> Vec<(&'static str, CommandOutcome)> {
     vec![
         (
             Command::NoticeDismiss {
                 id: NoticeId::new("notice-r1"),
-            }
-            .name(),
-            CommandOutcome::Accepted,
-        ),
-        (
-            Command::PopupClose {
-                popup_id: PopupId::new("popup-file"),
             }
             .name(),
             CommandOutcome::Accepted,

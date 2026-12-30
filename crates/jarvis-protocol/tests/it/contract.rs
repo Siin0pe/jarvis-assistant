@@ -6,12 +6,12 @@
 use jarvis_protocol::ToolOutcome;
 use jarvis_protocol::{
     AlwaysOffer, Command, CommandOutcome, ConnectionId, ConnectionState, EVENT_TYPES, Event,
-    EventEnvelope, Exchange, Hello, InstallPhase, LatencyStats, ListenState, LookMode, LookRect,
-    ModelHealth, ModelInstall, ModelProfile, ModelProfileId, ModelsFolderInfo, ModelsFolderMove,
+    EventEnvelope, Exchange, Hello, InstallPhase, LatencyStats, ListenState, ModelHealth,
+    ModelInstall, ModelProfile, ModelProfileId, ModelsFolderInfo, ModelsFolderMove,
     ModelsFolderState, PROTOCOL_VERSION, PermissionReason, PermissionRequest, PipeFrame, PlanId,
-    PlannedCall, PluginId, PluginState, PopupId, PopupSurface, PrivacyNote, ProfileOrigin,
-    ScreenLookPopup, ToolCall, ToolCallId, ToolContent, ToolPlan, ToolResult, TurnId, TurnStatus,
-    UpcomingItem, UserDecision, UserInput, VoiceEvent, check_version,
+    PlannedCall, PluginId, PluginState, ProfileOrigin, ToolCall, ToolCallId, ToolContent, ToolPlan,
+    ToolResult, TurnId, TurnStatus, UpcomingItem, UserDecision, UserInput, VoiceEvent,
+    check_version,
 };
 use jarvis_protocol::{
     Appearance, CoreSettings, HudView, Lang, Notice, NoticeId, NoticeLevel, OnboardingState,
@@ -258,30 +258,6 @@ fn events_use_spec_names() {
             "session.changed",
         ),
         (
-            Event::PopupShown {
-                popup_id: PopupId::new("p1"),
-                plugin_id: PluginId::new("jarvis.screen"),
-                surface: PopupSurface::ScreenLook(ScreenLookPopup {
-                    mode: LookMode::Screen,
-                    area: LookRect {
-                        x: 0,
-                        y: 0,
-                        width: 1440,
-                        height: 900,
-                    },
-                    exchange: None,
-                }),
-                privacy: PrivacyNote::AnalyzedLocallyNotSaved,
-            },
-            "popup.shown",
-        ),
-        (
-            Event::PopupClosed {
-                popup_id: PopupId::new("p1"),
-            },
-            "popup.closed",
-        ),
-        (
             Event::SettingsChanged {
                 settings: CoreSettings::default(),
             },
@@ -368,7 +344,6 @@ fn events_use_spec_names() {
     for (event, name) in &cases {
         assert_eq!(type_of(event), *name);
     }
-    // Widgets validate their event lists against EVENT_TYPES: keep it complete.
     let mut expected: Vec<&str> = EVENT_TYPES.to_vec();
     let mut got: Vec<&str> = names.iter().map(String::as_str).collect();
     expected.sort_unstable();

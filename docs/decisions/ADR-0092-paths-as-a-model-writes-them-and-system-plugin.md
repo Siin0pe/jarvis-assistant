@@ -1,6 +1,6 @@
 # ADR-0092: A path is read as a model writes it before the gate checks it, and the system plugin is a closed list of commands
 
-- Status: Proposed; point 7 superseded by [ADR-0186](ADR-0186-numbers-read-two-ways-rewritten-until-measured.md)
+- Status: Proposed; point 7 superseded by [ADR-0186](ADR-0186-numbers-read-two-ways-rewritten-until-measured.md), the system prompt's calls of point 3 by [ADR-0196](ADR-0196-no-example-calls-in-the-prompt.md)
 - Date: 2026-12-13
 - Ticket: JAR-401, JAR-472, JAR-710
 

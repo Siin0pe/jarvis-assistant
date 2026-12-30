@@ -40,8 +40,8 @@ pub enum Appearance {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 #[ts(export)]
 pub struct Theme {
-    /// The plugin whose `[interface] tokens` apply over the Jarvis colors,
-    /// `None` for the Jarvis colors alone.
+    /// The plugin whose colors apply over the Jarvis ones, `None` for the
+    /// Jarvis colors alone.
     #[serde(deserialize_with = "crate::required::option")]
     pub plugin_id: Option<PluginId>,
     /// Dark or light.

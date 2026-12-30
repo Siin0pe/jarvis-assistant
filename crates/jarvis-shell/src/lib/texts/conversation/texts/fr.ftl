@@ -1,4 +1,4 @@
-# The HUD's texts (ADR-0175): the approval card, the answer, the entry, the popups and the privacy page.
+# The HUD's texts (ADR-0175): the approval card, the answer, the entry and the privacy page.
 conversation-approval-waiting = J'attends ta réponse
 conversation-approval-run = Lancer
 conversation-approval-no = Non
@@ -61,29 +61,6 @@ conversation-voiceOutput-restore = Rétablir le son
 conversation-voiceOutput-refused = La voix n'a pas changé. Réessaie dans un instant.
 conversation-voiceOutput-unreachable = Jarvis ne répond pas : la voix n'a pas changé.
 conversation-popups-close = Fermer
-conversation-popups-refused = Jarvis n'a pas pu le faire. Réessaie dans un instant.
-conversation-popups-web-sources = Sources
-conversation-popups-web-noLink = adresse non ouvrable
-conversation-popups-screen-title = Regard sur l'écran
-conversation-popups-screen-modes-zone = Zone
-conversation-popups-screen-modes-window = Fenêtre
-conversation-popups-screen-modes-screen = Écran entier
-conversation-popups-screen-lookingArea = Jarvis regarde la zone choisie.
-conversation-popups-file-since-seconds = il y a quelques secondes
-conversation-popups-file-since-minute = il y a une minute
-conversation-popups-file-since-hour = il y a une heure
-conversation-popups-file-diff = Lignes modifiées
-conversation-popups-file-kinds-kept = inchangée
-conversation-popups-file-kinds-removed = retirée
-conversation-popups-file-kinds-added = ajoutée
-conversation-popups-file-undo = Annuler la modification
-conversation-popups-file-undone = Modification annulée.
-conversation-popups-file-open = Ouvrir le fichier
-conversation-popups-office-tracked = En suivi des modifications.
-conversation-popups-office-list = Modifications
-conversation-popups-office-acceptAll = Accepter tout
-conversation-popups-office-open = Ouvrir dans Office
-conversation-popups-office-cancel = Annuler
 privacy-eraseTitle = Effacer
 privacy-memories = Souvenirs
 privacy-conversations = Historique
@@ -106,23 +83,3 @@ conversation-answer-receiptsNotDone = { $actions }, dont { $count ->
     [one] { $count } en échec ou refusée
    *[other] { $count } en échec ou refusées
 }
-conversation-popups-web-query = Recherche : { $query }
-conversation-popups-web-cite = Source { $number } : { $title }
-conversation-popups-web-unknownCite = Source { $number } introuvable
-conversation-popups-file-title = Jarvis a modifié { $file }
-conversation-popups-file-subtitle = Dans { $folder }, { $since }
-conversation-popups-file-since-minutes = { $count ->
-    [one] il y a { $count } minute
-   *[other] il y a { $count } minutes
-}
-conversation-popups-file-since-hours = { $count ->
-    [one] il y a { $count } heure
-   *[other] il y a { $count } heures
-}
-conversation-popups-file-line = ligne { $line }
-conversation-popups-office-changes = { $count ->
-    [one] { $count } modification dans { $document }
-   *[other] { $count } modifications dans { $document }
-}
-conversation-popups-office-showIn = Voir dans { $app }
-conversation-popups-office-slideAdded = Diapositive { $slide } ajoutée à { $document }
