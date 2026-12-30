@@ -250,13 +250,6 @@ fn parse<T: DeserializeOwned>(arguments: &Map<String, Value>) -> Result<T, Error
         .map_err(|error| ErrorData::invalid_params(error.to_string(), None))
 }
 
-/// What the model does with results that are only addresses. In the tool's
-/// description alone it is forgotten once the results are there: a page was
-/// read 1 time of 12 for the news of the day, against 12 of 12 with it here.
-const READ_NEXT: &str = "These are addresses, not the answer. If the snippets above do not state \
-                         it, call websearch.read on one of them now, then answer with what the \
-                         page says.";
-
 /// The results as the model reads them.
 fn search_text(query: &str, hits: &[SearchHit]) -> String {
     if hits.is_empty() {
@@ -270,8 +263,6 @@ fn search_text(query: &str, hits: &[SearchHit]) -> String {
             write!(text, "\n   {}", hit.snippet).ok();
         }
     }
-    text.push_str("\n\n");
-    text.push_str(READ_NEXT);
     text
 }
 
@@ -325,14 +316,6 @@ fn page_content(page: &Page) -> Vec<ContentBlock> {
     vec![ContentBlock::text(text), ContentBlock::resource_link(link)]
 }
 
-/// How the model reads an API's figures. At the end of the answer, where it
-/// is followed (as [`READ_NEXT`]): « oui, il va pleuvoir » was said of a 12 %
-/// chance, with 1.9 mm forecast by the same answer.
-const READ_FIGURES: &str = "Give these figures as they are, and none from memory. A chance in % \
-                            is neither yes nor no: say the figure. If two figures disagree, or \
-                            none answers the question, say so. Name the place the figures \
-                            are for.";
-
 /// What an API answered, under the local date: « le prochain jour férié » is
 /// worked out from it.
 fn api_text(answer: &ApiAnswer, now: &ZonedDateTime) -> String {
@@ -350,8 +333,6 @@ fn api_text(answer: &ApiAnswer, now: &ZonedDateTime) -> String {
     if answer.truncated {
         text.push_str("\n[The answer was cut: call again with the fields you need.]");
     }
-    text.push_str("\n\n");
-    text.push_str(READ_FIGURES);
     text
 }
 
