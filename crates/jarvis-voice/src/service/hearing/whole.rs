@@ -2,8 +2,8 @@
 //! medium and heavy recognition models (ADR-0100): once the stream ends a
 //! request, the second pass transcribes that audio again, and its text is
 //! the request. A short answer keeps the stream's text, which is told the
-//! user's language and which the short answers' rules read; so does a stop,
-//! obeyed without waiting; so does an utterance past
+//! user's language; so does a stop, obeyed without waiting; so does an
+//! utterance past
 //! [`SECOND_PASS_LONGEST`], whose second pass would hold the listening
 //! thread too long, and one that began on Jarvis's echo, whose words after
 //! the echo only the stream's text tells apart.
@@ -28,7 +28,7 @@ use crate::wake::{keys, names_jarvis};
 pub(super) const SECOND_PASS_LONGEST: Duration = Duration::from_secs(8);
 
 /// The fewest words of the stream's text the second pass transcribes
-/// again: « stop », « oui » or « non merci » keep the stream's.
+/// again: « stop » or a short word keep the stream's.
 pub(super) const SECOND_PASS_FEWEST_WORDS: usize = 3;
 
 /// Whether `text` is nothing but « stop » and Jarvis's name, one stop at

@@ -1,6 +1,6 @@
 use super::{
-    Duration, JarvisVoice, Lang, Range, Recovered, SAMPLE_RATE, ShortAnswer, ShortRecovery,
-    ShortStep, ShortTake, ShortWord, SttEngine, short_answer,
+    Duration, JarvisVoice, Lang, Range, Recovered, SAMPLE_RATE, ShortRecovery, ShortStep,
+    ShortTake, ShortWord, SttEngine,
 };
 use crate::stt::ScriptedStt;
 
@@ -31,65 +31,66 @@ fn position(ms: usize) -> u64 {
     (ms * MS) as u64
 }
 
-/// The answer the speech `speech` of `short` says, transcribed to its
-/// end, in French.
+/// The word the speech `speech` of `short` says, transcribed to its end,
+/// in French, as heard.
 fn recover_in(
     short: &mut ShortTake,
     engine: &mut ScriptedStt,
-    voice: JarvisVoice,
     speech: Range<u64>,
-) -> Option<ShortAnswer> {
+) -> Option<String> {
     engine.start_short(short.word(speech)?, Lang::Fr);
     loop {
         if let ShortStep::Done(heard) = engine.step_short().unwrap() {
-            return heard.and_then(|heard| short_answer(&heard, Lang::Fr, voice));
+            return heard.and_then(|heard| (!heard.text.trim().is_empty()).then_some(heard.text));
         }
     }
 }
 
 /// `audio` alone in a take, all of it speech.
-fn recover(engine: &mut ScriptedStt, audio: &[f32], voice: JarvisVoice) -> Option<ShortAnswer> {
+fn recover(engine: &mut ScriptedStt, audio: &[f32]) -> Option<String> {
     let mut short = ShortTake::default();
     short.push(audio, audio.len() as u64);
-    recover_in(&mut short, engine, voice, 0..audio.len() as u64)
+    recover_in(&mut short, engine, 0..audio.len() as u64)
 }
 
 #[test]
 fn a_short_take_is_transcribed_alone_with_little_silence() {
     let mut stt = engine(&["Oui."]);
-    assert_eq!(
-        recover(&mut stt, &take(300), JarvisVoice::Finished),
-        Some(ShortAnswer::Yes)
-    );
+    assert_eq!(recover(&mut stt, &take(300)), Some("Oui.".to_owned()));
     // The loud part and 100 ms on each side: 500 ms of the take's 700.
     assert_eq!(stt.short_takes(), [500 * MS]);
     assert_eq!(stt.short_langs(), [Lang::Fr]);
 }
 
 #[test]
-fn while_jarvis_speaks_only_stop_is_recovered() {
-    let mut stt = engine(&["Ouais", "Stop !"]);
-    assert_eq!(recover(&mut stt, &take(300), JarvisVoice::Speaking), None);
-    assert_eq!(
-        recover(&mut stt, &take(300), JarvisVoice::Speaking),
-        Some(ShortAnswer::Stop)
-    );
+fn a_short_take_is_passed_as_heard_without_rewrite() {
+    for heard in ["Ouais.", "Lundi.", "Deux.", "Stop !", "Oui."] {
+        let mut stt = engine(&[heard]);
+        assert_eq!(
+            recover(&mut stt, &take(300)),
+            Some(heard.to_owned()),
+            "{heard}"
+        );
+    }
 }
 
 #[test]
 fn a_click_a_long_take_or_silence_is_not_transcribed() {
     let mut stt = engine(&["oui", "oui", "oui"]);
     for audio in [take(50), take(1_600), vec![0.0; 500 * MS]] {
-        assert_eq!(recover(&mut stt, &audio, JarvisVoice::Finished), None);
+        assert_eq!(recover(&mut stt, &audio), None);
     }
     assert_eq!(stt.short_takes(), [0_usize; 0]);
 }
 
 #[test]
-fn words_that_are_no_short_answer_or_no_word_give_nothing() {
+fn an_empty_transcription_gives_nothing_and_other_words_are_kept() {
     let mut stt = engine(&["Mets un minuteur", ""]);
-    assert_eq!(recover(&mut stt, &take(300), JarvisVoice::Finished), None);
-    assert_eq!(recover(&mut stt, &take(300), JarvisVoice::Finished), None);
+    assert_eq!(
+        recover(&mut stt, &take(300)),
+        Some("Mets un minuteur".to_owned())
+    );
+    assert_eq!(recover(&mut stt, &take(300)), None);
     assert_eq!(stt.short_takes().len(), 2);
 }
 
@@ -109,16 +110,13 @@ fn only_the_speech_is_read_not_the_sound_before_it() {
     let mut stt = engine(&["stop", "stop"]);
     let speech = position(2_000)..position(2_300);
     assert_eq!(
-        recover_in(&mut short, &mut stt, JarvisVoice::Speaking, speech),
-        Some(ShortAnswer::Stop)
+        recover_in(&mut short, &mut stt, speech),
+        Some("stop".to_owned())
     );
     assert_eq!(stt.short_takes(), [500 * MS]);
     // The whole audio as speech: its loud part is too long.
     let all = 0..audio.len() as u64;
-    assert_eq!(
-        recover_in(&mut short, &mut stt, JarvisVoice::Speaking, all),
-        None
-    );
+    assert_eq!(recover_in(&mut short, &mut stt, all), None);
 }
 
 #[test]
@@ -132,19 +130,11 @@ fn only_the_last_seconds_are_kept_and_a_gap_starts_afresh() {
     let mut stt = engine(&["non"]);
     let speech = position(9_300)..position(10_000);
     assert_eq!(
-        recover_in(&mut short, &mut stt, JarvisVoice::Finished, speech),
-        Some(ShortAnswer::No)
+        recover_in(&mut short, &mut stt, speech),
+        Some("non".to_owned())
     );
     // Speech that is no longer kept gives nothing.
-    assert_eq!(
-        recover_in(
-            &mut short,
-            &mut stt,
-            JarvisVoice::Finished,
-            0..position(1_000)
-        ),
-        None
-    );
+    assert_eq!(recover_in(&mut short, &mut stt, 0..position(1_000)), None);
 }
 
 #[test]
@@ -153,16 +143,16 @@ fn a_recovery_steps_until_its_take_is_over_and_reads_it_then() {
     let mut recovery = ShortRecovery::new(ShortWord::Answer(JarvisVoice::Speaking));
     let audio = take(300);
     recovery.push(&audio, audio.len() as u64);
-    assert_eq!(recovery.step(&mut stt, Lang::Fr).unwrap(), None);
+    assert_eq!(recovery.step(&mut stt).unwrap(), None);
     recovery.start(&mut stt, 0..position(700), Lang::Fr);
     assert!(recovery.under_way());
     for _ in 0..2 {
-        assert_eq!(recovery.step(&mut stt, Lang::Fr).unwrap(), None);
+        assert_eq!(recovery.step(&mut stt).unwrap(), None);
     }
     assert_eq!(
-        recovery.step(&mut stt, Lang::Fr).unwrap(),
+        recovery.step(&mut stt).unwrap(),
         Some(Recovered {
-            word: "stop",
+            text: "stop".to_owned(),
             speech_end: position(700),
         })
     );
@@ -177,7 +167,7 @@ fn a_failed_or_cancelled_take_is_no_longer_under_way() {
     let audio = take(300);
     recovery.push(&audio, audio.len() as u64);
     recovery.start(&mut stt, 0..position(700), Lang::Fr);
-    assert!(recovery.step(&mut stt, Lang::Fr).is_err());
+    assert!(recovery.step(&mut stt).is_err());
     assert!(!recovery.under_way());
     let mut stt = engine(&["oui"]).holding_short(5);
     recovery.start(&mut stt, 0..position(700), Lang::Fr);
@@ -188,20 +178,39 @@ fn a_failed_or_cancelled_take_is_no_longer_under_way() {
 }
 
 #[test]
-fn a_take_is_read_with_the_voice_it_started_with() {
-    // Started while Jarvis spoke, which would refuse « oui »; the voice
-    // finished before the take was read, which counts.
+fn a_take_started_on_the_name_read_as_a_word_gives_its_text() {
+    // The listening state changed while the take was under way: what it
+    // hears is read as a word, as heard.
     let mut stt = engine(&["Oui."]).holding_short(1);
-    let mut recovery = ShortRecovery::new(ShortWord::Answer(JarvisVoice::Speaking));
+    let mut recovery = ShortRecovery::new(ShortWord::Name);
     let audio = take(300);
     recovery.push(&audio, audio.len() as u64);
     recovery.start(&mut stt, 0..position(700), Lang::Fr);
     recovery.set_word(ShortWord::Answer(JarvisVoice::Finished));
-    assert_eq!(recovery.step(&mut stt, Lang::Fr).unwrap(), None);
+    assert_eq!(recovery.step(&mut stt).unwrap(), None);
     assert_eq!(
-        recovery.step(&mut stt, Lang::Fr).unwrap(),
+        recovery.step(&mut stt).unwrap(),
         Some(Recovered {
-            word: "oui",
+            text: "Oui.".to_owned(),
+            speech_end: position(700),
+        })
+    );
+}
+
+#[test]
+fn while_jarvis_speaks_a_word_is_read_as_heard() {
+    let mut stt = engine(&["Ouais"]).holding_short(2);
+    let mut recovery = ShortRecovery::new(ShortWord::Answer(JarvisVoice::Speaking));
+    let audio = take(300);
+    recovery.push(&audio, audio.len() as u64);
+    recovery.start(&mut stt, 0..position(700), Lang::Fr);
+    for _ in 0..2 {
+        assert_eq!(recovery.step(&mut stt).unwrap(), None);
+    }
+    assert_eq!(
+        recovery.step(&mut stt).unwrap(),
+        Some(Recovered {
+            text: "Ouais".to_owned(),
             speech_end: position(700),
         })
     );
@@ -232,7 +241,7 @@ fn name_from(heard: &str) -> Option<Recovered> {
     let audio = take(300);
     recovery.push(&audio, audio.len() as u64);
     recovery.start(&mut stt, 0..position(700), Lang::Fr);
-    recovery.step(&mut stt, Lang::Fr).unwrap()
+    recovery.step(&mut stt).unwrap()
 }
 
 #[test]
@@ -247,7 +256,7 @@ fn at_rest_a_take_whose_copy_says_the_name_gives_it() {
         assert_eq!(
             name_from(heard),
             Some(Recovered {
-                word: "Jarvis",
+                text: "Jarvis".to_owned(),
                 speech_end: position(700),
             }),
             "{heard}"

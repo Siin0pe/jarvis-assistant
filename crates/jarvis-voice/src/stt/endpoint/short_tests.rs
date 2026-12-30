@@ -35,14 +35,14 @@ fn oui_events() -> [(u64, SpeechEvent); 2] {
 }
 
 #[test]
-fn a_short_answer_without_text_gives_its_final_at_the_end_of_speech() {
+fn a_short_word_other_than_yes_gives_its_text_as_heard() {
     let mut endpointer = endpointer(silent_engine(&["Ouais."]), Lang::Fr);
     endpointer.recover_short_words(Some(ShortWord::Answer(JarvisVoice::Finished)));
     let finals = run_word(&mut endpointer, 5_000, OUI, &oui_events());
     // When an utterance with text would end (800 ms + 250 ms after the
     // speech), with the speech's end, in the user's language; and nothing
     // more once the recognizer's own silence passes.
-    assert_eq!(finals, [(2_350, fin("oui", Lang::Fr, 1_000..1_300))]);
+    assert_eq!(finals, [(2_350, fin("Ouais.", Lang::Fr, 1_000..1_300))]);
     // The word and its 100 ms margins, transcribed once; the stream that
     // held it dropped, so its text cannot come as a second final.
     assert_eq!(
@@ -55,14 +55,15 @@ fn a_short_answer_without_text_gives_its_final_at_the_end_of_speech() {
 }
 
 #[test]
-fn while_jarvis_speaks_only_stop_gives_a_final() {
+fn a_short_take_gives_its_text_as_heard_whatever_the_voice() {
     let mut endpointer = endpointer(silent_engine(&["oui", "Stop !"]), Lang::En);
     endpointer.recover_short_words(Some(ShortWord::Answer(JarvisVoice::Speaking)));
-    assert_eq!(run_word(&mut endpointer, 3_000, OUI, &oui_events()), []);
+    let finals = run_word(&mut endpointer, 3_000, OUI, &oui_events());
+    assert_eq!(finals, [(2_350, fin("oui", Lang::En, 1_000..1_300))]);
     // A new take, as after a silence the stream was not fed.
     endpointer.reset();
     let finals = run_word(&mut endpointer, 3_000, OUI, &oui_events());
-    assert_eq!(finals, [(2_350, fin("stop", Lang::En, 1_000..1_300))]);
+    assert_eq!(finals, [(2_350, fin("Stop !", Lang::En, 1_000..1_300))]);
     assert_eq!(endpointer.engine().short_langs(), [Lang::En, Lang::En]);
 }
 
@@ -74,7 +75,7 @@ fn while_jarvis_speaks_a_take_is_over_in_the_block_that_starts_it() {
     let mut endpointer = endpointer(silent_engine(&["Stop !"]).holding_short(2), Lang::Fr);
     endpointer.recover_short_words(Some(ShortWord::Answer(JarvisVoice::Speaking)));
     let finals = run_word(&mut endpointer, 3_000, OUI, &oui_events());
-    assert_eq!(finals, [(2_350, fin("stop", Lang::Fr, 1_000..1_300))]);
+    assert_eq!(finals, [(2_350, fin("Stop !", Lang::Fr, 1_000..1_300))]);
     assert_eq!(endpointer.engine().short_steps(), 3);
 }
 
@@ -85,7 +86,7 @@ fn a_longer_take_goes_on_a_piece_per_block_after_three() {
     let mut endpointer = endpointer(silent_engine(&["Stop !"]).holding_short(5), Lang::Fr);
     endpointer.recover_short_words(Some(ShortWord::Answer(JarvisVoice::Speaking)));
     let finals = run_word(&mut endpointer, 3_000, OUI, &oui_events());
-    assert_eq!(finals, [(2_380, fin("stop", Lang::Fr, 1_000..1_300))]);
+    assert_eq!(finals, [(2_380, fin("Stop !", Lang::Fr, 1_000..1_300))]);
     assert_eq!(endpointer.engine().short_steps(), 6);
 }
 
@@ -101,14 +102,15 @@ fn short_answers_are_not_recovered_unless_asked() {
 }
 
 #[test]
-fn a_short_noise_gives_no_final() {
-    // The take is transcribed, but no word comes out, or none that is an
-    // answer.
+fn an_empty_transcription_gives_no_final_and_a_noise_word_is_kept_as_heard() {
+    // The take is transcribed, but no word comes out; a noise transcribed
+    // as a word goes to the core as heard.
     let mut endpointer = endpointer(silent_engine(&["", "euh"]), Lang::Fr);
     endpointer.recover_short_words(Some(ShortWord::Answer(JarvisVoice::Finished)));
     assert_eq!(run_word(&mut endpointer, 5_000, OUI, &oui_events()), []);
     endpointer.reset();
-    assert_eq!(run_word(&mut endpointer, 5_000, OUI, &oui_events()), []);
+    let finals = run_word(&mut endpointer, 5_000, OUI, &oui_events());
+    assert_eq!(finals, [(2_350, fin("euh", Lang::Fr, 1_000..1_300))]);
     assert_eq!(endpointer.engine().short_takes().len(), 2);
 }
 
@@ -191,7 +193,7 @@ fn the_stream_goes_on_while_a_held_short_take_is_transcribed() {
     // the recovery started at 2.35 s, with the speech's own end.
     assert_eq!(
         finals(results),
-        [(2_650, fin("stop", Lang::Fr, 1_000..1_300))]
+        [(2_650, fin("Stop !", Lang::Fr, 1_000..1_300))]
     );
 }
 
@@ -261,14 +263,13 @@ fn stopping_the_recovery_drops_the_short_take_under_way() {
 }
 
 #[test]
-fn a_held_take_is_read_with_the_voice_it_has_once_over() {
-    // « oui » asked while Jarvis speaks, over once he has finished: it
-    // counts.
+fn a_held_take_is_read_once_its_steps_are_done() {
     let stt = silent_engine(&["oui"]).holding_short(HELD_STEPS);
     let mut endpointer = endpointer(stt, Lang::Fr);
     endpointer.recover_short_words(Some(ShortWord::Answer(JarvisVoice::Speaking)));
     assert_eq!(run_word(&mut endpointer, 2_400, OUI, &oui_events()), []);
-    endpointer.recover_short_words(Some(ShortWord::Answer(JarvisVoice::Finished)));
-    let finals = run(&mut endpointer, 2_400, 2_000, &[]);
-    assert_eq!(finals, [(2_630, fin("oui", Lang::Fr, 1_000..1_300))]);
+    assert_eq!(
+        run(&mut endpointer, 2_400, 2_000, &[]),
+        [(2_630, fin("oui", Lang::Fr, 1_000..1_300))]
+    );
 }
