@@ -29,7 +29,7 @@
   import { files, mailTemplates, notes, reminders, study } from "./window-plugins";
 
   const demo = new URLSearchParams(location.search).get("demo") ?? "";
-  const light = demo.endsWith("_light");
+  const light = demo.endsWith("_light") || new URLSearchParams(location.search).get("theme") === "light";
   const side: FunctionBar = demo.endsWith("_top") ? "top" : demo.endsWith("_right") ? "right" : "left";
   const plugin = demo.startsWith("function_window_study")
     ? study()

@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use anyhow::Context as _;
 use jarvis_core::{Delivery, EventBus, ObjectReader, OwnFolders, PermissionGate, ToolRegistry};
-use jarvis_protocol::{Catalogues, Lang, NoticeLevel, PermissionSettings};
+use jarvis_protocol::{Catalogues, KnownServices, Lang, NoticeLevel, PermissionSettings};
 use jarvis_storage::{ConfigPermissions, DataDir, ValueRules, load_permissions};
 
 use crate::builtin_plugins::PluginSources;
@@ -21,12 +21,12 @@ use crate::system_paths::{SystemPaths, default_protected_folders};
 /// rules on one value the file still holds (ADR-0161).
 pub(super) fn permission_gate(
     data: &DataDir,
-    exe_dir: &Path,
-    plugins: &PluginSources,
+    installation: &[PathBuf],
     bus: &EventBus,
     registry: &Arc<ToolRegistry>,
     catalogues: &Catalogues,
     language: Lang,
+    known: Arc<KnownServices>,
 ) -> anyhow::Result<PermissionGate> {
     let file = data.permissions_file();
     let (settings, value_rules) = load_permissions(&file)
@@ -44,7 +44,6 @@ pub(super) fn permission_gate(
             },
             |stored| (stored.settings, stored.value_rules),
         );
-    let installation = installation_folders(exe_dir, plugins);
     let installation: Vec<String> = installation
         .iter()
         .map(|folder| folder.to_string_lossy().into_owned())
@@ -62,6 +61,7 @@ pub(super) fn permission_gate(
             installation: &installation,
         },
         settings,
+        known,
     )
     .map(|gate| gate.with_objects(Arc::clone(registry) as Arc<dyn ObjectReader>))
     .with_context(|| {

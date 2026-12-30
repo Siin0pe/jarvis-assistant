@@ -530,9 +530,9 @@ async fn link_in_settings(host: &ConnectionHost) {
     };
     let gmail = entries
         .into_iter()
-        .find(|entry| entry.id == CatalogueId::Gmail)
+        .find(|entry| entry.id == CatalogueId::new("gmail"))
         .expect("Gmail is in the catalogue");
-    host.add(gmail.name, gmail.url, Some(gmail.publisher))
+    host.add(gmail.connection_name, gmail.url, Some(gmail.publisher))
         .await
         .expect("added");
     let id = host.list()[0].connection.id().clone();

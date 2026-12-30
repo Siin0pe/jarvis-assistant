@@ -226,6 +226,12 @@ pub(crate) trait ConnectionControl: Send + Sync {
     /// connecting it, its sign-in page opening in the browser; says why not
     /// otherwise.
     async fn link(self: Arc<Self>, account: CatalogueId) -> Result<Linking, String>;
+
+    /// What the model reads once `account` is linked, from its service's
+    /// description; empty for none.
+    fn linked_note(&self, _account: &CatalogueId) -> String {
+        String::new()
+    }
 }
 
 /// An account of the catalogue the user has not linked.
@@ -236,6 +242,8 @@ pub(crate) struct LinkableAccount {
     pub(crate) name: ConnectionText,
     /// Whether the user linked it before and it is not connected now.
     pub(crate) recorded: bool,
+    /// Whether the service is a mailbox a mail plugin stands in for.
+    pub(crate) mailbox: bool,
 }
 
 /// A connection being added or linked: its name and its connection's state,

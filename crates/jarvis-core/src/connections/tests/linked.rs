@@ -58,19 +58,22 @@ async fn the_model_learns_the_address_of_a_connected_account() {
 }
 
 fn linkable(link: &ConnectionLink) -> Vec<CatalogueId> {
-    link.linkable().iter().map(|account| account.id).collect()
+    link.linkable()
+        .iter()
+        .map(|account| account.id.clone())
+        .collect()
 }
 
 fn gmail_recorded() -> Connection {
     let gmail = known_services()
         .servers
         .into_iter()
-        .find(|known| known.entry.id == CatalogueId::Gmail)
+        .find(|known| known.entry.id == CatalogueId::new("gmail"))
         .unwrap()
         .entry;
     Connection::Online {
         id: ConnectionId::new("mail-1"),
-        name: gmail.name,
+        name: gmail.connection_name,
         url: gmail.url,
         publisher: Some(gmail.publisher),
     }
@@ -97,14 +100,14 @@ async fn linking_ends_once_the_user_signed_in_and_the_tools_are_there() {
     assert_eq!(
         linkable(&link),
         [
-            CatalogueId::GoogleCalendar,
-            CatalogueId::Gmail,
-            CatalogueId::GoogleDrive,
-            CatalogueId::GoogleSheets,
-            CatalogueId::GoogleDocs,
-            CatalogueId::GoogleSlides,
-            CatalogueId::Outlook,
-            CatalogueId::OutlookCalendar,
+            CatalogueId::new("google_calendar"),
+            CatalogueId::new("gmail"),
+            CatalogueId::new("google_drive"),
+            CatalogueId::new("google_sheets"),
+            CatalogueId::new("google_docs"),
+            CatalogueId::new("google_slides"),
+            CatalogueId::new("outlook"),
+            CatalogueId::new("outlook_calendar"),
         ]
     );
     let waiting = tokio::spawn({
@@ -135,13 +138,13 @@ async fn linking_ends_once_the_user_signed_in_and_the_tools_are_there() {
     assert_eq!(
         linkable(&link),
         [
-            CatalogueId::GoogleCalendar,
-            CatalogueId::GoogleDrive,
-            CatalogueId::GoogleSheets,
-            CatalogueId::GoogleDocs,
-            CatalogueId::GoogleSlides,
-            CatalogueId::Outlook,
-            CatalogueId::OutlookCalendar,
+            CatalogueId::new("google_calendar"),
+            CatalogueId::new("google_drive"),
+            CatalogueId::new("google_sheets"),
+            CatalogueId::new("google_docs"),
+            CatalogueId::new("google_slides"),
+            CatalogueId::new("outlook"),
+            CatalogueId::new("outlook_calendar"),
         ]
     );
 }
@@ -181,7 +184,7 @@ async fn a_sign_in_refused_says_so_and_the_account_stays_to_link() {
     let said = link_gmail(&link).await.unwrap_err();
     assert!(said.contains("Gmail is not linked"), "{said}");
     assert!(said.contains("sign-in was refused"), "{said}");
-    assert!(linkable(&link).contains(&CatalogueId::Gmail));
+    assert!(linkable(&link).contains(&CatalogueId::new("gmail")));
 }
 
 #[tokio::test]
@@ -214,13 +217,13 @@ async fn an_account_is_not_linked_without_the_users_yes_nor_a_client() {
     assert_eq!(
         linkable(&link),
         [
-            CatalogueId::GoogleCalendar,
-            CatalogueId::GoogleDrive,
-            CatalogueId::GoogleSheets,
-            CatalogueId::GoogleDocs,
-            CatalogueId::GoogleSlides,
-            CatalogueId::Outlook,
-            CatalogueId::OutlookCalendar,
+            CatalogueId::new("google_calendar"),
+            CatalogueId::new("google_drive"),
+            CatalogueId::new("google_sheets"),
+            CatalogueId::new("google_docs"),
+            CatalogueId::new("google_slides"),
+            CatalogueId::new("outlook"),
+            CatalogueId::new("outlook_calendar"),
         ]
     );
     assert!(link_gmail(&link).await.is_err(), "no client for Gmail");
@@ -297,6 +300,6 @@ async fn google_agenda_and_outlook_calendar_link_side_by_side() {
             .iter()
             .all(|info| matches!(info.state, ConnectionState::Connected { .. }))
     );
-    assert!(!linkable(&link).contains(&CatalogueId::GoogleCalendar));
-    assert!(!linkable(&link).contains(&CatalogueId::OutlookCalendar));
+    assert!(!linkable(&link).contains(&CatalogueId::new("google_calendar")));
+    assert!(!linkable(&link).contains(&CatalogueId::new("outlook_calendar")));
 }

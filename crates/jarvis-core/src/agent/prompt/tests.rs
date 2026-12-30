@@ -129,7 +129,11 @@ fn the_longest_system_prompt_stays_within_the_token_budget() {
         let listing = crate::plugins_tool::list_spec();
         let connections = crate::connections_tool::spec();
         let finding = crate::connections_tool::find_spec();
-        let accounts = crate::account_tool::spec();
+        let account_ids: Vec<_> = every_account()
+            .iter()
+            .map(|account| account.id.clone())
+            .collect();
+        let accounts = crate::account_tool::spec(&account_ids);
         let quiet = crate::quiet_tool::specs();
         let tools: usize = crate::settings_tool::specs()
             .iter()

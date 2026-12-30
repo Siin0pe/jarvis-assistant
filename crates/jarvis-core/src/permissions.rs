@@ -34,9 +34,9 @@ use std::sync::{Arc, OnceLock};
 
 use arc_swap::ArcSwap;
 use jarvis_protocol::{
-    Command, CommandError, CommandOutcome, Lang, NoticeLevel, PermissionReason, PermissionRequest,
-    PermissionRule, PermissionSettings, PermissionStore, PlanId, PlannedCall, ToolCall, TurnId,
-    UserDecision,
+    Command, CommandError, CommandOutcome, KnownServices, Lang, NoticeLevel, PermissionReason,
+    PermissionRequest, PermissionRule, PermissionSettings, PermissionStore, PlanId, PlannedCall,
+    ToolCall, TurnId, UserDecision,
 };
 use parking_lot::Mutex;
 use tokio::sync::watch;
@@ -68,6 +68,7 @@ impl std::fmt::Debug for PermissionGate {
 
 struct Inner {
     bus: EventBus,
+    known: Arc<KnownServices>,
     resolver: Arc<dyn PathResolver>,
     objects: OnceLock<Arc<dyn ObjectReader>>,
     store: Arc<dyn PermissionStore>,
@@ -117,6 +118,7 @@ impl PermissionGate {
         store: Arc<dyn PermissionStore>,
         own: OwnFolders<'_>,
         settings: PermissionSettings,
+        known: Arc<KnownServices>,
     ) -> std::io::Result<Self> {
         let data_folder = resolver.canonicalize(own.data, PathLookup::Exact)?;
         let data_dir = Arc::new(assess::FolderKey::new(Path::new(&data_folder)));
@@ -148,6 +150,7 @@ impl PermissionGate {
         Ok(Self {
             inner: Arc::new(Inner {
                 bus,
+                known,
                 resolver,
                 objects: OnceLock::new(),
                 store,
@@ -309,6 +312,7 @@ impl PermissionGate {
         let data_dir = Arc::clone(&self.inner.data_dir);
         let models_dir = Arc::clone(&self.inner.models_dir);
         let installation = Arc::clone(&self.inner.installation);
+        let known = Arc::clone(&self.inner.known);
         tokio::task::spawn_blocking(move || {
             calls
                 .into_iter()
@@ -336,6 +340,7 @@ impl PermissionGate {
                             filled_deletion: state.settings.folder_deletion,
                         },
                         resolver.as_ref(),
+                        &known,
                     )
                 })
                 .collect()

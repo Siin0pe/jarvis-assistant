@@ -31,7 +31,6 @@ fn policy(name: &str, access: ToolAccess, hears_request: bool) -> ToolPolicy {
         always_allow_by: None,
         content_by: None,
         untrusted_output: false,
-        live_data: false,
         hears_request,
         mail: None,
         opens: Vec::new(),
@@ -213,6 +212,7 @@ async fn the_real_gate_grants_words_and_done_from_the_manifest_alone() {
             installation: &[INSTALLATION],
         },
         settings(),
+        Arc::new(jarvis_protocol::mock::known_services()),
     )
     .unwrap();
     let model = fakes::model(vec![

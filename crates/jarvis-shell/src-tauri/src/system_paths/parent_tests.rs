@@ -42,7 +42,6 @@ fn policy(name: &str, access: ToolAccess) -> ToolPolicy {
         always_allow_by: None,
         content_by: None,
         untrusted_output: false,
-        live_data: false,
         hears_request: false,
         mail: None,
         opens: Vec::new(),
@@ -84,6 +83,7 @@ fn machine() -> Machine {
             forbidden_folders: vec![text(&dir.join("work").join("vault"))],
             folder_deletion: false,
         },
+        Arc::new(jarvis_plugins::known_services()),
     )
     .unwrap();
     gate.register(

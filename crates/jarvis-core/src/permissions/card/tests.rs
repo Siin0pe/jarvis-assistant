@@ -29,7 +29,14 @@ fn opened(
     let turn_id = turn_id.clone();
     tokio::spawn(async move {
         cards
-            .ask(&bus, &turn_id, &plan, Vec::new(), &CancellationToken::new())
+            .ask(
+                &bus,
+                &turn_id,
+                &plan,
+                Vec::new(),
+                None,
+                &CancellationToken::new(),
+            )
             .await
     })
 }
@@ -362,7 +369,7 @@ async fn a_cancelled_turn_opens_no_late_card() {
     cancel.cancel();
 
     let answer = cards
-        .ask(&bus, &TurnId::new("t1"), &plan(), Vec::new(), &cancel)
+        .ask(&bus, &TurnId::new("t1"), &plan(), Vec::new(), None, &cancel)
         .await;
     assert!(answer.is_none());
     assert_eq!(cards.pending(), [] as [PermissionRequest; 0]);

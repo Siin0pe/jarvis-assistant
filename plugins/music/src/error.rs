@@ -22,6 +22,12 @@ pub enum MusicError {
         /// The open players.
         open: Vec<String>,
     },
+    /// The command could be for any of these players.
+    #[error(
+        "several players could be meant, so nothing was changed. Players: {}",
+        .0.join(", ")
+    )]
+    Several(Vec<String>),
     /// Asked to play while something plays already; `paused` holds what
     /// could be played besides.
     #[error(

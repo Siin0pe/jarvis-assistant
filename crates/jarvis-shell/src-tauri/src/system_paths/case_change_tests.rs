@@ -32,7 +32,6 @@ fn files_move() -> ToolPolicy {
         always_allow_by: None,
         content_by: None,
         untrusted_output: false,
-        live_data: false,
         hears_request: false,
         mail: None,
         opens: Vec::new(),
@@ -61,6 +60,7 @@ fn gate_for(root: &Path, bus: EventBus, protected: Vec<String>) -> PermissionGat
             forbidden_folders: Vec::new(),
             folder_deletion: false,
         },
+        Arc::new(jarvis_plugins::known_services()),
     )
     .unwrap();
     gate.register(&PluginId::new("jarvis.files"), vec![files_move()]);

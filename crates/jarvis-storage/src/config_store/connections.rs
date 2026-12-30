@@ -228,6 +228,22 @@ mod tests {
     }
 
     #[test]
+    fn a_connection_recorded_before_the_service_description_still_reads() {
+        let (_temp, path) = write(
+            "[connections.calendar]\nname = \"Google Agenda\"\nurl = \"https://calendarmcp.googleapis.com/mcp/v1\"\npublisher = \"Google\"\n",
+        );
+        assert_eq!(
+            ConfigStore::new(&path).connections().unwrap(),
+            [Connection::Online {
+                id: ConnectionId::new("calendar"),
+                name: ConnectionText::new("Google Agenda").unwrap(),
+                url: ConnectionUrl::parse("https://calendarmcp.googleapis.com/mcp/v1").unwrap(),
+                publisher: Some(ConnectionText::new("Google").unwrap()),
+            }]
+        );
+    }
+
+    #[test]
     fn the_tokens_go_to_the_credential_store_never_to_the_file() {
         let (_temp, path) = write("");
         let store = ConfigStore::new(&path).with_secrets(Secrets::in_memory());

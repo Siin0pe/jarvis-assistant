@@ -45,6 +45,15 @@ impl ConnectionControl for Inner {
         ConnectionHost { inner: self }.link(account).await
     }
 
+    fn linked_note(&self, account: &CatalogueId) -> String {
+        self.known
+            .service(account)
+            .and_then(|server| server.linked_note.as_ref())
+            .map_or_else(String::new, |note| {
+                note.get(jarvis_protocol::Lang::En).to_owned()
+            })
+    }
+
     async fn add_proposed(self: Arc<Self>, proposed: Proposed) -> Result<Linking, String> {
         let host = ConnectionHost { inner: self };
         let Proposed { name, url } = proposed;

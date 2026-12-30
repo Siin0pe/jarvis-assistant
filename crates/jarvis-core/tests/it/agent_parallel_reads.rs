@@ -242,7 +242,6 @@ fn policy(name: &str, access: ToolAccess) -> ToolPolicy {
         always_allow_by: None,
         content_by: None,
         untrusted_output: false,
-        live_data: false,
         hears_request: false,
         mail: None,
         opens: Vec::new(),
@@ -731,6 +730,7 @@ async fn manifest_access_decides_parallelism_not_tool_name_and_core_tools_stay_a
             installation: &[perm::INSTALLATION],
         },
         perm::settings(),
+        Arc::new(jarvis_protocol::mock::known_services()),
     )
     .unwrap();
     let engine = AgentLoop::new(model, tools.clone(), Arc::new(gate));

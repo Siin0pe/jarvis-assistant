@@ -40,7 +40,6 @@ fn policy_changes(name: &str, fr_summary: &str, confirm: Option<PermissionReason
         always_allow_by: None,
         content_by: None,
         untrusted_output: false,
-        live_data: false,
         hears_request: false,
         mail: None,
         opens: Vec::new(),
@@ -64,7 +63,6 @@ fn policy_slow_read(name: &str, fr_slow: &str) -> ToolPolicy {
         always_allow_by: None,
         content_by: None,
         untrusted_output: false,
-        live_data: false,
         hears_request: false,
         mail: None,
         opens: Vec::new(),
@@ -110,6 +108,7 @@ async fn wire(
             installation: &[perm::INSTALLATION],
         },
         perm::settings(),
+        Arc::new(jarvis_protocol::mock::known_services()),
     )
     .unwrap();
     let voice = Arc::new(MockVoiceLink::default());

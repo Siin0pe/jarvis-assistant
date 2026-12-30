@@ -156,7 +156,6 @@ fn policy(name: &str) -> ToolPolicy {
         always_allow_by: None,
         content_by: None,
         untrusted_output: true,
-        live_data: false,
         hears_request: false,
         mail: None,
         opens: Vec::new(),
@@ -195,6 +194,7 @@ async fn gate(
             forbidden_folders: Vec::new(),
             folder_deletion: false,
         },
+        Arc::new(jarvis_plugins::known_services()),
     )
     .unwrap()
     .with_objects(Arc::clone(&registry) as Arc<dyn ObjectReader>);

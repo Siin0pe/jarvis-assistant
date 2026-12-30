@@ -10,7 +10,7 @@ use super::{
     search_text, tools,
 };
 use crate::ApiAnswer;
-use crate::report::{SearchEngine, SearchHit, SearchReport};
+use crate::report::SearchHit;
 
 #[test]
 fn the_tools_served_are_every_name_in_order() {
@@ -92,14 +92,8 @@ fn results_end_with_what_to_do_next_and_no_result_does_not() {
         url: "https://www.20minutes.fr/".into(),
         snippet: "L'actualité du jour".into(),
     };
-    let mut report = SearchReport {
-        engine: SearchEngine::DuckDuckGo,
-        hits: vec![hit],
-        refused: None,
-    };
-    assert!(search_text("actus", &report).ends_with(READ_NEXT));
-    report.hits.clear();
-    assert!(!search_text("actus", &report).contains(READ_NEXT));
+    assert!(search_text("actus", &[hit]).ends_with(READ_NEXT));
+    assert!(!search_text("actus", &[]).contains(READ_NEXT));
 }
 
 #[test]

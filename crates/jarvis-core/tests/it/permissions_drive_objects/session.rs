@@ -212,7 +212,6 @@ pub(crate) fn policy(tool: &str) -> ToolPolicy {
         always_allow_by: None,
         content_by: None,
         untrusted_output: true,
-        live_data: false,
         hears_request: false,
         mail: None,
         opens: Vec::new(),
@@ -290,6 +289,7 @@ pub(crate) async fn wired_gate(
             installation: &[INSTALLATION],
         },
         settings,
+        Arc::new(jarvis_protocol::mock::known_services()),
     )
     .unwrap()
     .with_objects(Arc::clone(&registry) as Arc<dyn ObjectReader>);

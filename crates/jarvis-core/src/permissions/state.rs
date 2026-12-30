@@ -6,8 +6,8 @@ use std::collections::HashMap;
 use std::path::Path;
 
 use jarvis_protocol::{
-    CONNECTION_OWNER_PREFIX, CORE_PLUGIN, Lang, MailUse, PermissionSettings, PluginId, ToolCall,
-    ToolEffect, ToolOutcome, ToolRules,
+    CONNECTION_OWNER_PREFIX, CORE_PLUGIN, KnownServices, Lang, MailUse, PermissionSettings,
+    PluginId, ToolCall, ToolEffect, ToolOutcome, ToolRules,
 };
 
 use super::assess::{self, FolderKey};
@@ -83,14 +83,6 @@ impl State {
                 && self.policy(call).is_some_and(|policy| {
                     matches!(policy.effect, ToolEffect::Changes { receipt: None, .. })
                 })
-    }
-
-    /// Whether `tool` of `plugin` gives figures that change. Never a core
-    /// tool, which no manifest lists.
-    pub(super) fn live_data(&self, plugin: &PluginId, tool: &str) -> bool {
-        self.policies
-            .iter()
-            .any(|((owner, name), policy)| policy.live_data && owner == plugin && name == tool)
     }
 
     /// What `tool` of `plugin` does for the user's mails. A plugin turned off
@@ -169,13 +161,14 @@ impl State {
         outcome: ToolOutcome,
         name: Option<&str>,
         lang: Lang,
+        known: &KnownServices,
     ) -> Option<String> {
         let policy = self.policy(call).or_else(|| {
             self.left
                 .get(&(call.plugin_id.clone(), call.tool.clone()))
                 .map(Cow::Borrowed)
         })?;
-        receipt(call, &policy, outcome, name, lang)
+        receipt(call, &policy, outcome, name, lang, known)
     }
 
     /// The tool `name` as the card names it in `lang`: its label, as the
@@ -353,7 +346,6 @@ mod tests {
             (PluginId::new(CORE_PLUGIN), "settings.set".to_owned()),
             ToolRules {
                 untrusted_output: true,
-                live_data: false,
                 opens: None,
                 ids: Vec::new(),
                 always_allow_by: None,

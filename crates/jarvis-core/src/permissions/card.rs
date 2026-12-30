@@ -12,8 +12,8 @@
 use std::collections::HashMap;
 
 use jarvis_protocol::{
-    AlwaysOffer, CommandError, Event, PermissionRequest, PlanId, ToolCallId, ToolPlan, TurnId,
-    UserDecision,
+    AlwaysOffer, CommandError, Event, Localized, PermissionRequest, PlanId, ToolCallId, ToolPlan,
+    TurnId, UserDecision,
 };
 use parking_lot::Mutex;
 use tokio::sync::oneshot;
@@ -70,10 +70,12 @@ impl OpenCards {
         turn_id: &TurnId,
         plan: &ToolPlan,
         to_validate: Vec<ToolCallId>,
+        links: Option<Localized>,
         cancel: &CancellationToken,
     ) -> Option<Answer> {
         let (send, receive) = oneshot::channel();
         let mut request = PermissionRequest::new(plan.clone());
+        request.links = links;
         request.spoken_yes &= !adds_connection(plan);
         request.spoken_yes &= !teaches_procedure(plan);
         request.spoken_yes &= said_whole(&plan.announcement);

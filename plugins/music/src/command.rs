@@ -25,8 +25,8 @@ const SETTLED: Duration = Duration::from_millis(250);
 /// send none (its new session is not followed), and MPRIS tells no position.
 const READ_AGAIN: Duration = Duration::from_millis(500);
 
-/// Longest a command lasts in all, several slow players included: under the
-/// 30 s the host gives a tool, whose own error would say less.
+/// Longest a command lasts in all: under the 30 s the host gives a tool, whose
+/// own error would say less.
 const COMMAND_WAIT: Duration = Duration::from_secs(25);
 
 /// A song has started again when its position went back by this much at least,
@@ -59,14 +59,16 @@ fn left_out(count: usize, done: &str) -> Option<String> {
 }
 
 /// Asks the players the request is about for `action`, and says what they
-/// show after. With no name: « pause » is for everything that plays, a song
-/// is skipped where one plays, and « play » starts nothing beside what plays.
+/// show after. With no name, « pause » is for everything that plays; any
+/// other command that could be for several players asks none and lists them.
 /// Given up after [`COMMAND_WAIT`].
 pub(crate) async fn act(
     players: &impl Players,
     action: Action,
     named: Option<&str>,
 ) -> Result<String, MusicError> {
+    // A model that has no name to give may write an empty one.
+    let named = named.map(str::trim).filter(|name| !name.is_empty());
     timeout(COMMAND_WAIT, command(players, action, named))
         .await
         .map_err(|_elapsed| MusicError::NoAnswer)?
@@ -82,6 +84,9 @@ async fn command(
         open = reached(open);
     }
     let meant = meant(&open, named)?;
+    if named.is_some() {
+        only(&meant)?;
+    }
     let (paused, active): (Vec<&Player>, Vec<&Player>) = meant
         .into_iter()
         .partition(|player| player.state == State::Paused);
@@ -89,16 +94,44 @@ async fn command(
         Action::Play => play(players, &active, &paused).await,
         Action::Pause => pause(players, &active, &paused).await,
         Action::Next | Action::Previous => {
-            if active.is_empty() {
-                skip(players, action, paused.into_iter().take(1)).await
-            } else {
-                skip(players, action, active).await
-            }
+            let possible = if active.is_empty() { paused } else { active };
+            skip(players, action, only(&possible)?).await
         }
     }
 }
 
-/// Plays the first of `paused`, unless one of `active` plays.
+/// `players` with one of each id: the system may give one application twice.
+fn distinct<'a>(players: &[&'a Player]) -> Vec<&'a Player> {
+    let mut distinct: Vec<&Player> = Vec::with_capacity(players.len());
+    for &player in players {
+        if distinct.iter().all(|first| first.id != player.id) {
+            distinct.push(player);
+        }
+    }
+    distinct
+}
+
+/// The one player `players` are.
+///
+/// # Errors
+///
+/// They are several, or none.
+fn only<'a>(players: &[&'a Player]) -> Result<&'a Player, MusicError> {
+    match distinct(players).as_slice() {
+        [] => Err(MusicError::NoPlayer),
+        [one] => Ok(*one),
+        several => Err(MusicError::Several(names(several.iter().copied()))),
+    }
+}
+
+/// Says that `players` were in `state` before being asked.
+fn already(players: &[&Player], state: &str) -> String {
+    let names = names(distinct(players));
+    let was = if names.len() == 1 { "was" } else { "were" };
+    format!("{} {was} already {state}.", names.join(", "))
+}
+
+/// Plays the one paused player, unless one of `active` plays.
 async fn play(
     players: &impl Players,
     active: &[&Player],
@@ -109,18 +142,17 @@ async fn play(
         .copied()
         .filter(|player| player.state == State::Playing)
         .collect();
-    match (playing.first(), paused) {
-        (Some(first), []) => return Ok(format!("{} was already playing.", first.name)),
-        (Some(_first), _) => {
+    match (playing.is_empty(), paused) {
+        (false, []) => return Ok(already(&playing, "playing")),
+        (false, _) => {
             return Err(MusicError::AlreadyPlaying {
                 playing: names(playing),
                 paused: names(paused.iter().copied()),
             });
         }
-        (None, _) => {}
+        (true, _) => {}
     }
-    let first = paused.iter().chain(active).next();
-    let before = first.ok_or(MusicError::NoPlayer)?;
+    let before = only(&[paused, active].concat())?;
     let after = ask(players, before, Action::Play).await?;
     Ok(format!("{} is playing again.", after.name))
 }
@@ -132,8 +164,7 @@ async fn pause(
     paused: &[&Player],
 ) -> Result<String, MusicError> {
     if active.is_empty() {
-        let first = paused.first().ok_or(MusicError::NoPlayer)?;
-        return Ok(format!("{} was already paused.", first.name));
+        return Ok(already(paused, "paused"));
     }
     let mut done = Vec::new();
     let mut refused = Vec::new();
@@ -159,25 +190,18 @@ async fn pause(
     Ok(done.join(" "))
 }
 
-/// Skips in the first of `asked` that allows it: a video playing beside the
-/// music has no next song.
-async fn skip<'a>(
+/// Skips in the player `before`; its refusal is the answer.
+async fn skip(
     players: &impl Players,
     action: Action,
-    asked: impl IntoIterator<Item = &'a Player>,
+    before: &Player,
 ) -> Result<String, MusicError> {
-    let mut refused = MusicError::NoPlayer;
-    for before in asked {
-        match ask(players, before, action).await {
-            Ok(after) if after.track == before.track => {
-                return Ok(format!("Back to the start of the same song. {after}."));
-            }
-            Ok(after) => return Ok(format!("Done. {after}.")),
-            Err(error @ MusicError::NotAllowed { .. }) => refused = error,
-            Err(error) => return Err(error),
-        }
+    let after = ask(players, before, action).await?;
+    if after.track == before.track {
+        Ok(format!("Back to the start of the same song. {after}."))
+    } else {
+        Ok(format!("Done. {after}."))
     }
-    Err(refused)
 }
 
 /// Asks the player `before` for `action`, and gives it once it shows it.

@@ -50,12 +50,20 @@ const plugin = (id: string, name: string, status: PluginInfo["state"]): PluginIn
 
 const GMAIL: CatalogueEntry = {
   id: "gmail",
-  name: "Gmail",
+  name: { en: "Gmail", fr: "Gmail" },
+  connectionName: "Gmail",
   publisher: "Google",
   url: "https://gmailmcp.googleapis.com/mcp/v1",
   reads: ["mail"],
   changes: ["write_drafts"],
   signIn: "client_of_jarvis",
+  summary: { en: "Your e-mails", fr: "Tes mails" },
+  icon: "M3 6h18v13H3z",
+  link: {
+    title: { en: "Link your Gmail mailbox", fr: "Lier ta boîte Gmail" },
+    gives: { en: "Read your e-mails", fr: "Lire tes mails" },
+    action: { en: "Link my mailbox", fr: "Lier ma boîte" },
+  },
 };
 
 const connection = (id: string, name: string, state: ConnectionInfo["state"]): ConnectionInfo => ({
