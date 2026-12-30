@@ -18,7 +18,6 @@ fn reads(tool: CoreToolName) -> ToolRules {
         always_allow_by: None,
         content_by: None,
         untrusted_output: false,
-        live_data: false,
         hears_request: false,
         mail: None,
         opens: None,

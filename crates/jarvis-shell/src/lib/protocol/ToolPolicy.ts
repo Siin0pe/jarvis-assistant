@@ -106,12 +106,6 @@ contentBy?: string,
  */
 untrustedOutput: boolean, 
 /**
- * `true` when the tool gives figures that change, which the model only
- * knows out of date: weather, prices, rates. While such a tool is on, a
- * request for one of these is never answered from memory.
- */
-liveData: boolean, 
-/**
  * `true` when the tool receives what the user said in the conversation
  * (`_meta["jarvis/said"]`) and may mark a refused call as unrun
  * (`_meta["jarvis/unrun"]`, ADR-0182, ADR-0191). Reserved to the

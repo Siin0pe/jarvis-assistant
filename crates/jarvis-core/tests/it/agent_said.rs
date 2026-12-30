@@ -31,7 +31,6 @@ fn policy(name: &str, access: ToolAccess, hears_request: bool) -> ToolPolicy {
         always_allow_by: None,
         content_by: None,
         untrusted_output: false,
-        live_data: false,
         hears_request,
         mail: None,
         opens: Vec::new(),

@@ -323,8 +323,6 @@ pub(crate) struct FakeGate {
     pub(crate) slow: Vec<String>,
     /// The tools whose `/id` must come from a tool result (ADR-0112).
     pub(crate) ids: Vec<String>,
-    /// The tools that give figures that change.
-    pub(crate) live: Vec<String>,
     /// The tools that change nothing.
     pub(crate) reads: Vec<String>,
     /// What each of these tools does for mails.
@@ -417,10 +415,6 @@ impl PlanGate for FakeGate {
         self.slow
             .contains(&call.tool)
             .then(|| format!("{lang:?}: {}", call.tool))
-    }
-
-    fn live_data(&self, _plugin: &PluginId, tool: &str) -> bool {
-        self.live.iter().any(|live| live == tool)
     }
 
     fn mail(&self, _plugin: &PluginId, tool: &str) -> Option<MailUse> {
