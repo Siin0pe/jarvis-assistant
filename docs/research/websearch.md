@@ -87,16 +87,16 @@ the fourth refused) for automated traffic, and refuses the address, the lite
 endpoint included, for more than 7 minutes. The headers are not what it
 refuses: the same requests, spaced, were answered. A model that searches
 several times in one turn makes such a burst. The plugin therefore spaces
-its requests to `DuckDuckGo` (2 s at least), tries a refused one once more,
-and has a second engine for when the block holds.
+its requests to `DuckDuckGo` (2 s at least) and sends each search once
+([ADR-0202](../decisions/ADR-0202-one-search-try-and-api-answers-as-they-come.md)).
 
-## The fallback engine: terms that allow a program
+## Other engines: terms that allow a program
 
 Asked on 2026-12-14 for an engine a program may query with no key:
 
 | Engine | What its terms or docs say | Measured (home, while blocked by `DuckDuckGo`) | Verdict |
 |---|---|---|---|
-| Wikipedia (`MediaWiki` Action API, `list=search`) | The Wikimedia API access policy admits unauthenticated clients; a `User-Agent` with a contact URL or address gets 200 requests a minute, at most 3 at once; on a `429` without `Retry-After`, wait | 200, 2.3 KB of JSON, results in French | chosen: the only one allowed with no key; encyclopedic results, not the whole Web |
+| Wikipedia (`MediaWiki` Action API, `list=search`) | The Wikimedia API access policy admits unauthenticated clients; a `User-Agent` with a contact URL or address gets 200 requests a minute, at most 3 at once; on a `429` without `Retry-After`, wait | 200, 2.3 KB of JSON, results in French | the only one allowed with no key; encyclopedic results, not the whole Web; not used (ADR-0202) |
 | Mojeek | Its terms forbid scraping without consent; automated use is for its API users, with a key and paid credits | 200 with a CAPTCHA page | refused by its terms |
 | Marginalia (`api2.marginalia-search.com`) | The shared `public` key is for trying an integration, often rate-limited; keys are free for non-commercial use under CC-BY-NC-SA 4.0, by e-mail | 504 on the deprecated API | not for a shipped client without its own key |
 | Brave Search | Points programs to its Search API, with a key | 429 | refused |
@@ -104,9 +104,10 @@ Asked on 2026-12-14 for an engine a program may query with no key:
 | Startpage, Yahoo | — | 200 with a challenge; 500 | do not answer |
 
 Wikipedia gives an article, not a page of the Web: for a news query it gives
-the encyclopedic pages nearest the words. It is a fallback, and the answer
-still offers the same search in the browser, where `DuckDuckGo`'s block does
-not apply.
+the encyclopedic pages nearest the words. No fallback is asked
+([ADR-0202](../decisions/ADR-0202-one-search-try-and-api-answers-as-they-come.md));
+a refused search offers the browser, where `DuckDuckGo`'s block does not
+apply.
 
 ## Crates surveyed
 
@@ -133,12 +134,11 @@ crates.io on 2026-12-08:
 - `dom_smoothie` (with `TextMode::Formatted`) to clean a page: its title, its
   site name and its article text, with scripts, navigation and footers gone.
 - Requests to `DuckDuckGo` spaced by 2 s at least, sent with a browser's
-  headers (`Accept-Language`, `Origin`, `Referer`), and a refused or failed
-  one tried once more.
-- French Wikipedia's search as the fallback when both tries fail, and a
-  browser link (`https://duckduckgo.com/?q=…`) as an MCP `resource_link`
+  headers (`Accept-Language`, `Origin`, `Referer`), one per search.
+- A browser link (`https://duckduckgo.com/?q=…`) as an MCP `resource_link`
   whenever `DuckDuckGo` gave nothing; the text says the cause in one
-  sentence.
+  sentence. No second try and no other engine
+  ([ADR-0202](../decisions/ADR-0202-one-search-try-and-api-answers-as-they-come.md)).
 - A search request bounded by 8 s and a whole search by 27 s, inside the
   30 s a tool gets (spec §6.2); a page read has the 30 s as its timeout; a page is
   read up to 2 MiB and its text kept up to 96 KiB (proposed; see below); a
@@ -155,7 +155,7 @@ crates.io on 2026-12-08:
 - **The pace** of 2 s is the measured edge (three searches within 2 s
   answered); a user who still sees blocks after spaced searches would show
   that the endpoint counts over a longer window. A datacenter address is
-  blocked from its first request (4 of 4 above); only the fallback helps
+  blocked from its first request (4 of 4 above); only the browser link helps
   there.
 - **Client cookies and `vqd`**: `ddgs` keeps a session; this client sends one
   request. The block measured follows the rate, not the session, so a cookie
@@ -169,11 +169,6 @@ crates.io on 2026-12-08:
   runaway page reaches it; 96 KiB is the whole 32,768-token context at the
   core's one token per three bytes (JAR-201), and the core cuts a tool result
   to half of it anyway.
-- **The fallback's reach**: Wikipedia covers encyclopedic questions, not news
-  or shopping. A keyed engine (Brave, Mojeek, Marginalia) would need the
-  user's key or the project's, a choice for the settings.
-- **The fallback's language**: the plugin does not know the turn's language
-  and asks French Wikipedia.
 
 ## Sources
 

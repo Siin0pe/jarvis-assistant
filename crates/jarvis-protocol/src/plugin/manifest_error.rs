@@ -75,8 +75,9 @@ pub enum ManifestError {
         /// The value.
         value: String,
     },
-    /// A manifest section Jarvis no longer reads (`interface`, `engine.hooks`,
-    /// `front.popups` or `front.widgets`).
+    /// A manifest section or field Jarvis no longer reads (`interface`,
+    /// `engine.hooks`, `engine.tools.liveData`, `front.popups` or
+    /// `front.widgets`).
     #[error("plugin manifest declares {0}, which Jarvis no longer reads")]
     RetiredSurface(String),
     /// The plugin contributes nothing: no section, or only empty ones.

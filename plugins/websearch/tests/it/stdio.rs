@@ -34,20 +34,13 @@ const CHALLENGE: &str = r#"<html><body>
 <form id="challenge-form" action="//duckduckgo.com/anomaly.js"></form>
 </body></html>"#;
 
-const WIKIPEDIA: &str = r#"{"query":{"search":[{"title":"Fromage","snippet":"Le <span class=\"searchmatch\">fromage</span> est un aliment."}]}}"#;
-
-/// The server, its two endpoints on `server`.
+/// The server, its search endpoint on `server`.
 async fn start(server: &FakeServer) -> Box<dyn McpSession> {
     let (sender, _notices) = mpsc::channel(8);
     let server = McpServerSpec {
         name: "websearch".to_owned(),
         command: env!("CARGO_BIN_EXE_jarvis-websearch").to_owned(),
-        args: vec![
-            "--search-url".to_owned(),
-            server.url("/html/"),
-            "--fallback-url".to_owned(),
-            server.url("/w/api.php"),
-        ],
+        args: vec!["--search-url".to_owned(), server.url("/html/")],
         env: Vec::new(),
     };
     timeout(
@@ -159,44 +152,11 @@ async fn a_blocked_search_gives_text_and_a_link_to_open_in_the_browser() {
 }
 
 #[tokio::test]
-async fn a_blocked_search_gives_wikipedia_s_results_with_the_cause_and_the_link() {
-    let server = FakeServer::start(|request| {
-        if request.path.starts_with("/w/api.php") {
-            Response::html(WIKIPEDIA).typed("application/json")
-        } else {
-            Response::status(202).typed("text/html")
-        }
-    })
-    .await;
-    let session = start(&server).await;
-    let found = run(
-        session.as_ref(),
-        "websearch.search",
-        json!({ "query": "fromage" }),
-    )
-    .await;
-    assert_eq!(found.outcome, ToolOutcome::Done);
-    assert_eq!(
-        text(&found),
-        format!(
-            "DuckDuckGo takes the searches of this connection for automated traffic after several in a row and refuses them for a while, so these results come from Wikipedia.\n\nSearch results from Wikipedia for \"fromage\":\n\n1. Fromage\n   {}\n   Le fromage est un aliment.\n\nThese are addresses, not the answer. If the snippets above do not state it, call websearch.read on one of them now, then answer with what the page says.",
-            server.url("/wiki/Fromage")
-        )
-    );
-    assert_browser_link(&found, "fromage", Lang::Fr);
-    session.stop().await;
-}
-
-#[tokio::test]
 async fn an_english_search_sends_english_accept_language_and_browser_link() {
-    let server = FakeServer::start(|request| {
-        if request.path.starts_with("/w/api.php") {
-            Response::html(WIKIPEDIA).typed("application/json")
-        } else {
-            Response::status(202)
-                .typed("text/html")
-                .with_body(CHALLENGE)
-        }
+    let server = FakeServer::start(|_request| {
+        Response::status(202)
+            .typed("text/html")
+            .with_body(CHALLENGE)
     })
     .await;
     let session = start(&server).await;
@@ -208,13 +168,10 @@ async fn an_english_search_sends_english_accept_language_and_browser_link() {
     )
     .await;
     assert_eq!(found.outcome, ToolOutcome::Done);
-    assert!(
-        text(&found).contains("Search results from Wikipedia for \"rust book\""),
-        "{found:?}"
-    );
     assert_browser_link(&found, "rust book", Lang::En);
 
     let requests = server.requests();
+    assert_eq!(requests.len(), 1);
     assert_eq!(
         requests[0]
             .headers

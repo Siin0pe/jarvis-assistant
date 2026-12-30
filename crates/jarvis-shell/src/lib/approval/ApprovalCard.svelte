@@ -10,6 +10,8 @@
   import type { Lang } from "../protocol/Lang";
   import type { PermissionRequest } from "../protocol/PermissionRequest";
   import type { UserDecision } from "../protocol/UserDecision";
+  import { language } from "../language.svelte";
+  import { localized } from "../localized";
   import { texts } from "../texts";
   import { askedCalls, connectionCard, enterRuns, keyAnswer, question, quoted, voiceHint } from "./card";
 
@@ -198,7 +200,7 @@
           : texts.approval.addConnectionAnyway
         : account === null
           ? texts.approval.run
-          : texts.approval.link[account]}
+          : localized(account, language())}
     </Button>
     <Button aria-disabled={busy} onclick={() => { if (!busy) onanswer("deny"); }}>
       {account === null ? texts.approval.no : texts.approval.notNow}

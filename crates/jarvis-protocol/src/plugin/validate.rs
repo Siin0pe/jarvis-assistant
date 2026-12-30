@@ -24,16 +24,21 @@ mod syntax;
 
 use self::syntax::{Dots, is_host, is_slug, is_template, name_check, relative};
 
-/// A section of the manifest that Jarvis no longer reads: refused with its
-/// path, so a plugin author sees what to remove.
+/// A section or field of the manifest that Jarvis no longer reads: refused
+/// with its path, so a plugin author sees what to remove.
 fn retired_surface(table: &toml::Table) -> Option<&'static str> {
     if table.contains_key("interface") {
         return Some("interface");
     }
-    if let Some(toml::Value::Table(engine)) = table.get("engine")
-        && engine.contains_key("hooks")
-    {
-        return Some("engine.hooks");
+    if let Some(toml::Value::Table(engine)) = table.get("engine") {
+        if engine.contains_key("hooks") {
+            return Some("engine.hooks");
+        }
+        if let Some(toml::Value::Array(tools)) = engine.get("tools")
+            && tools.iter().any(|tool| tool.get("liveData").is_some())
+        {
+            return Some("engine.tools.liveData");
+        }
     }
     if let Some(toml::Value::Table(front)) = table.get("front") {
         for (key, surface) in [("popups", "front.popups"), ("widgets", "front.widgets")] {
@@ -69,8 +74,8 @@ impl PluginManifest {
     ///
     /// # Errors
     ///
-    /// [`ManifestError::RetiredSurface`] for a section Jarvis no longer
-    /// reads, [`ManifestError::Parse`] for invalid TOML, a missing or an
+    /// [`ManifestError::RetiredSurface`] for a section or field Jarvis no
+    /// longer reads, [`ManifestError::Parse`] for invalid TOML, a missing or an
     /// unknown field; otherwise the errors of [`PluginManifest::validate`].
     pub fn from_toml(text: &str) -> Result<Self, ManifestError> {
         let table: toml::Table = toml::from_str(text)?;

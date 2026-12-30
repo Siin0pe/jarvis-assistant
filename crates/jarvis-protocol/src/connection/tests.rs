@@ -213,6 +213,22 @@ fn a_connection_owns_its_tools_under_an_id_no_plugin_has() {
 }
 
 #[test]
+fn a_service_icon_is_a_bounded_svg_path() {
+    let icon = ServiceIcon::new("  M3 6h18v13H3z  ").unwrap();
+    assert_eq!(icon.as_str(), "M3 6h18v13H3z");
+    assert_eq!(ServiceIcon::new(""), Err(ConnectionInputError::Empty));
+    assert_eq!(
+        ServiceIcon::new("M3 6h18v13H3z\"/><script>"),
+        Err(ConnectionInputError::BadIcon)
+    );
+    assert_eq!(
+        ServiceIcon::new(&"M".repeat(SERVICE_ICON_MAX_CHARS + 1)),
+        Err(ConnectionInputError::TooLong)
+    );
+    assert!(ServiceIcon::new(&"M".repeat(SERVICE_ICON_MAX_CHARS)).is_ok());
+}
+
+#[test]
 fn a_state_is_tagged_by_its_status() {
     let failed = ConnectionState::Failed {
         failure: ConnectionFailure::AuthorizationTimedOut,
@@ -230,22 +246,39 @@ fn a_state_is_tagged_by_its_status() {
 #[test]
 fn a_catalogue_entry_names_what_it_reads_changes_and_how_it_signs_in() {
     let entry = CatalogueEntry {
-        id: CatalogueId::GoogleCalendar,
-        name: ConnectionText::new("Google Agenda").unwrap(),
+        id: CatalogueId::new("google_calendar"),
+        name: crate::tool::Localized::en_fr("Google Calendar", "Google Agenda"),
+        connection_name: ConnectionText::new("Google Agenda").unwrap(),
         publisher: ConnectionText::new("Google").unwrap(),
         url: ConnectionUrl::parse("https://calendarmcp.googleapis.com/mcp/v1self").unwrap(),
         reads: vec![ConnectionReading::Events, ConnectionReading::FreeTime],
         changes: vec![ConnectionChange::AnswerInvitations],
         sign_in: CatalogueSignIn::ClientOfJarvis,
+        summary: crate::tool::Localized::en_fr("Your events", "Tes événements"),
+        example: None,
+        icon: crate::connection::ServiceIcon::new("M4 6h16v14H4z").unwrap(),
+        link: crate::connection::ServiceLink {
+            title: crate::tool::Localized::en_fr("Link your calendar", "Lier ton agenda"),
+            gives: crate::tool::Localized::en_fr("Read your events", "Lire tes événements"),
+            action: crate::tool::Localized::en_fr("Link my calendar", "Lier mon agenda"),
+        },
     };
     let wire = json!({
         "id": "google_calendar",
-        "name": "Google Agenda",
+        "name": { "en": "Google Calendar", "fr": "Google Agenda" },
+        "connectionName": "Google Agenda",
         "publisher": "Google",
         "url": "https://calendarmcp.googleapis.com/mcp/v1self",
         "reads": ["events", "free_time"],
         "changes": ["answer_invitations"],
         "signIn": "client_of_jarvis",
+        "summary": { "en": "Your events", "fr": "Tes événements" },
+        "icon": "M4 6h16v14H4z",
+        "link": {
+            "title": { "en": "Link your calendar", "fr": "Lier ton agenda" },
+            "gives": { "en": "Read your events", "fr": "Lire tes événements" },
+            "action": { "en": "Link my calendar", "fr": "Lier mon agenda" }
+        }
     });
     assert_eq!(serde_json::to_value(&entry).unwrap(), wire);
     assert_eq!(

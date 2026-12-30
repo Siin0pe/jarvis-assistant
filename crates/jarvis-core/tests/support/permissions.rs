@@ -132,7 +132,6 @@ pub(crate) fn policies() -> Vec<ToolPolicy> {
             always_allow_by: None,
             content_by: None,
             untrusted_output: false,
-            live_data: false,
             hears_request: false,
             mail: None,
             opens: Vec::new(),
@@ -154,7 +153,6 @@ pub(crate) fn policies() -> Vec<ToolPolicy> {
             content_by: None,
             // A file holds text the user may not have written.
             untrusted_output: true,
-            live_data: false,
             hears_request: false,
             mail: None,
             opens: Vec::new(),
@@ -207,6 +205,7 @@ pub(crate) async fn setup_resolving(
             installation: &[INSTALLATION],
         },
         settings,
+        Arc::new(jarvis_protocol::mock::known_services()),
     )
     .unwrap();
     let model = fakes::model(answers);

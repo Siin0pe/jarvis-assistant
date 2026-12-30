@@ -63,6 +63,9 @@ pub enum ConnectionInputError {
     /// with a letter or an underscore.
     #[error("the variable name must be letters, digits and underscores, not starting with a digit")]
     BadEnvName,
+    /// The icon is not SVG path data.
+    #[error("the icon is not an SVG path")]
+    BadIcon,
     /// A variable's value is longer than [`CONNECTION_ENV_VALUE_MAX_CHARS`].
     #[error("a variable value is longer than {CONNECTION_ENV_VALUE_MAX_CHARS} characters")]
     EnvValueTooLong,

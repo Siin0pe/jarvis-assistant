@@ -38,8 +38,6 @@ pub struct ToolRules {
     /// Whether the result holds text from outside
     /// (`ToolPolicy::untrusted_output`).
     pub untrusted_output: bool,
-    /// Whether it gives figures that change (`ToolPolicy::live_data`).
-    pub live_data: bool,
     /// Whether it receives what the user said and may mark a refused call
     /// unrun (`ToolPolicy::hears_request`).
     pub hears_request: bool,
@@ -229,7 +227,6 @@ impl TryFrom<ToolPolicy> for ToolRules {
             always_allow_by,
             content_by,
             untrusted_output,
-            live_data,
             hears_request,
             mail,
             opens,
@@ -270,7 +267,6 @@ impl TryFrom<ToolPolicy> for ToolRules {
             always_allow_by,
             content_by,
             untrusted_output,
-            live_data,
             hears_request,
             mail,
             opens,

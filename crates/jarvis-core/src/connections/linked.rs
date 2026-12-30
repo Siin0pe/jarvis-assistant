@@ -22,12 +22,20 @@ impl Inner {
                     entry.connection.url() == Some(&account.url) && entry.is_connected()
                 })
             })
-            .map(|account| LinkableAccount {
-                id: account.id,
-                name: account.name,
-                recorded: entries
+            .map(|account| {
+                let recorded = entries
                     .values()
-                    .any(|entry| entry.connection.url() == Some(&account.url)),
+                    .any(|entry| entry.connection.url() == Some(&account.url));
+                let mailbox = self
+                    .known
+                    .service(&account.id)
+                    .is_some_and(|server| server.mailbox);
+                LinkableAccount {
+                    id: account.id,
+                    name: account.connection_name,
+                    recorded,
+                    mailbox,
+                }
             })
             .collect()
     }
@@ -47,7 +55,7 @@ impl ConnectionHost {
     /// it; gives its state to follow.
     pub(super) async fn link(&self, account: CatalogueId) -> Result<Linking, String> {
         let Some(CatalogueEntry {
-            name,
+            connection_name: name,
             url,
             publisher,
             ..

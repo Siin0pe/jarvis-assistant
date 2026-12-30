@@ -3,6 +3,7 @@
 - Status: Proposed
 - Date: 2026-12-25
 - Tickets: JAR-534, JAR-553
+- Its choice of player (point 4) is superseded by [ADR-0200](ADR-0200-player-meant-by-its-exact-name.md)
 
 ## Context
 

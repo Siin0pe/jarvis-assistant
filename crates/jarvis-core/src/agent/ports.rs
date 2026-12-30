@@ -221,12 +221,6 @@ pub trait PlanGate: Send + Sync {
         false
     }
 
-    /// Whether `tool` of `plugin` gives figures that change (its manifest's
-    /// `liveData`). By default, no.
-    fn live_data(&self, _plugin: &PluginId, _tool: &str) -> bool {
-        false
-    }
-
     /// What `tool` of `plugin` does for the user's mails (its manifest's
     /// `mail`), kept after the plugin is turned off. By default, nothing.
     fn mail(&self, _plugin: &PluginId, _tool: &str) -> Option<MailUse> {

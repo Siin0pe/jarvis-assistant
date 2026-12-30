@@ -1,6 +1,6 @@
 # ADR-0169: Turn language carried in MCP tool call metadata
 
-- Status: Proposed
+- Status: Proposed; the Wikipedia fallback of point 2 superseded by [ADR-0202](ADR-0202-one-search-try-and-api-answers-as-they-come.md)
 - Date: 2026-12-28
 - Tickets: JAR-705
 - Amends: [ADR-0082](ADR-0082-summaries-and-plugin-notices-in-each-language.md) (a plugin never knows the language in use) and [ADR-0046](ADR-0046-plugin-servers-client.md) (tool call `_meta` carries `jarvis/lang` beside `jarvis/turnId`)

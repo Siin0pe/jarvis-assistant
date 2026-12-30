@@ -337,6 +337,7 @@ async fn a_fake_name_written_inside_a_file_is_never_shown_on_the_card() {
             installation: &[INSTALLATION],
         },
         allowing(&["read_file_content"]),
+        Arc::new(jarvis_protocol::mock::known_services()),
     )
     .unwrap()
     .with_objects(Arc::clone(&registry) as Arc<dyn ObjectReader>);

@@ -4,7 +4,7 @@
 //!
 //! A leaf beside `connections_tool`: the agent loop names it.
 
-use jarvis_protocol::{CONNECTION_OWNER_PREFIX, CatalogueId, MailUse, PluginId};
+use jarvis_protocol::{CONNECTION_OWNER_PREFIX, MailUse, PluginId};
 
 use crate::connections_tool::LinkableAccount;
 
@@ -17,7 +17,7 @@ pub(crate) const MAILBOX_GIVES_WAY: &str = "Not run: this mailbox is not offered
 /// Whether a mail plugin, serving, stands in for `account`: a mailbox never
 /// linked.
 pub(crate) fn stands_in(account: &LinkableAccount) -> bool {
-    matches!(account.id, CatalogueId::Gmail | CatalogueId::Outlook) && !account.recorded
+    account.mailbox && !account.recorded
 }
 
 /// Whether one of the turn's `tools` is a plugin's that declares `mail`. A
@@ -45,15 +45,16 @@ pub(crate) fn proposable(
 
 #[cfg(test)]
 mod tests {
-    use jarvis_protocol::ConnectionText;
+    use jarvis_protocol::{CatalogueId, ConnectionText};
 
     use super::*;
 
-    fn account(id: CatalogueId, recorded: bool) -> LinkableAccount {
+    fn account(id: &str, mailbox: bool, recorded: bool) -> LinkableAccount {
         LinkableAccount {
-            id,
+            id: CatalogueId::new(id),
             name: ConnectionText::new("Gmail").unwrap(),
             recorded,
+            mailbox,
         }
     }
 
@@ -74,29 +75,28 @@ mod tests {
     fn only_a_mailbox_never_linked_gives_way_to_the_mail_plugin() {
         let accounts = || {
             vec![
-                account(CatalogueId::Gmail, false),
-                account(CatalogueId::Outlook, false),
-                account(CatalogueId::OutlookCalendar, false),
-                account(CatalogueId::GoogleDrive, false),
+                account("gmail", true, false),
+                account("outlook", true, false),
+                account("outlook_calendar", false, false),
+                account("google_drive", false, false),
             ]
         };
-        let ids = |left: Vec<LinkableAccount>| left.iter().map(|a| a.id).collect::<Vec<_>>();
+        let ids = |left: Vec<LinkableAccount>| {
+            left.iter()
+                .map(|a| a.id.as_str().to_owned())
+                .collect::<Vec<_>>()
+        };
         assert_eq!(
             ids(proposable(accounts(), true)),
-            [CatalogueId::OutlookCalendar, CatalogueId::GoogleDrive]
+            ["outlook_calendar", "google_drive"]
         );
         assert_eq!(
             ids(proposable(accounts(), false)),
-            [
-                CatalogueId::Gmail,
-                CatalogueId::Outlook,
-                CatalogueId::OutlookCalendar,
-                CatalogueId::GoogleDrive
-            ]
+            ["gmail", "outlook", "outlook_calendar", "google_drive"]
         );
         assert_eq!(
-            ids(proposable(vec![account(CatalogueId::Gmail, true)], true)),
-            [CatalogueId::Gmail]
+            ids(proposable(vec![account("gmail", true, true)], true)),
+            ["gmail"]
         );
     }
 }

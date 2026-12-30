@@ -317,26 +317,26 @@ async fn a_search_ends_once_three_servers_answered() {
 #[tokio::test]
 async fn a_catalogue_service_is_given_without_asking_the_registry() {
     for (service, id) in [
-        ("Gmail", CatalogueId::Gmail),
-        ("google agenda", CatalogueId::GoogleCalendar),
-        ("Google Calendar", CatalogueId::GoogleCalendar),
-        ("google-calendar", CatalogueId::GoogleCalendar),
-        ("google_agenda", CatalogueId::GoogleCalendar),
-        ("Google Mail", CatalogueId::Gmail),
-        ("Google Drive", CatalogueId::GoogleDrive),
-        ("Drive", CatalogueId::GoogleDrive),
-        ("Google Sheets", CatalogueId::GoogleSheets),
-        ("Sheets", CatalogueId::GoogleSheets),
-        ("Google Docs", CatalogueId::GoogleDocs),
-        ("Docs", CatalogueId::GoogleDocs),
-        ("Google Slides", CatalogueId::GoogleSlides),
-        ("Slides", CatalogueId::GoogleSlides),
-        ("Outlook", CatalogueId::Outlook),
-        ("Hotmail", CatalogueId::Outlook),
-        ("Outlook.com", CatalogueId::Outlook),
-        ("Agenda Outlook", CatalogueId::OutlookCalendar),
-        ("Outlook Calendar", CatalogueId::OutlookCalendar),
-        ("Calendrier Outlook", CatalogueId::OutlookCalendar),
+        ("Gmail", CatalogueId::new("gmail")),
+        ("gmail", CatalogueId::new("gmail")),
+        ("google agenda", CatalogueId::new("google_calendar")),
+        ("Google Calendar", CatalogueId::new("google_calendar")),
+        ("google_calendar", CatalogueId::new("google_calendar")),
+        ("google-agenda", CatalogueId::new("google_calendar")),
+        ("google_agenda", CatalogueId::new("google_calendar")),
+        ("Google Drive", CatalogueId::new("google_drive")),
+        ("google_drive", CatalogueId::new("google_drive")),
+        ("Google Sheets", CatalogueId::new("google_sheets")),
+        ("google_sheets", CatalogueId::new("google_sheets")),
+        ("Google Docs", CatalogueId::new("google_docs")),
+        ("google_docs", CatalogueId::new("google_docs")),
+        ("Google Slides", CatalogueId::new("google_slides")),
+        ("google_slides", CatalogueId::new("google_slides")),
+        ("Outlook", CatalogueId::new("outlook")),
+        ("outlook", CatalogueId::new("outlook")),
+        ("Agenda Outlook", CatalogueId::new("outlook_calendar")),
+        ("Outlook Calendar", CatalogueId::new("outlook_calendar")),
+        ("outlook_calendar", CatalogueId::new("outlook_calendar")),
     ] {
         let setup = listing(Vec::new());
         let url = known_services()
@@ -346,6 +346,48 @@ async fn a_catalogue_service_is_given_without_asking_the_registry() {
             .unwrap();
         assert_eq!(urls(search(&setup, service).await), [url], "{service}");
         assert_eq!(setup.registry.asked(), [] as [String; 0]);
+    }
+}
+
+#[tokio::test]
+async fn an_alias_is_not_a_service() {
+    for service in [
+        "Google Mail",
+        "google-mail",
+        "Drive",
+        "Sheets",
+        "Docs",
+        "Slides",
+        "Hotmail",
+        "Outlook.com",
+        "Calendrier Outlook",
+    ] {
+        let setup = listing(Vec::new());
+        assert_eq!(
+            search(&setup, service).await,
+            ConnectionSearch::NotFound,
+            "{service}"
+        );
+    }
+}
+
+#[test]
+fn the_known_ids_list_the_catalogue_and_the_official_services() {
+    let setup = listing(Vec::new());
+    let ids = setup.search.service_ids();
+    for id in [
+        "gmail",
+        "google_calendar",
+        "google_drive",
+        "google_sheets",
+        "google_docs",
+        "google_slides",
+        "outlook",
+        "outlook_calendar",
+        "notion",
+        "linear",
+    ] {
+        assert!(ids.iter().any(|listed| listed == id), "{id} in {ids:?}");
     }
 }
 

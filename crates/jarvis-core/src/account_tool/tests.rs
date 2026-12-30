@@ -18,14 +18,14 @@ fn call(plugin: &str, arguments: Value) -> ToolCall {
 #[test]
 fn takes_an_account_of_the_catalogue_and_nothing_else() {
     for (named, id) in [
-        ("gmail", CatalogueId::Gmail),
-        ("google_calendar", CatalogueId::GoogleCalendar),
-        ("google_drive", CatalogueId::GoogleDrive),
-        ("google_sheets", CatalogueId::GoogleSheets),
-        ("google_docs", CatalogueId::GoogleDocs),
-        ("google_slides", CatalogueId::GoogleSlides),
-        ("outlook", CatalogueId::Outlook),
-        ("outlook_calendar", CatalogueId::OutlookCalendar),
+        ("gmail", CatalogueId::new("gmail")),
+        ("google_calendar", CatalogueId::new("google_calendar")),
+        ("google_drive", CatalogueId::new("google_drive")),
+        ("google_sheets", CatalogueId::new("google_sheets")),
+        ("google_docs", CatalogueId::new("google_docs")),
+        ("google_slides", CatalogueId::new("google_slides")),
+        ("outlook", CatalogueId::new("outlook")),
+        ("outlook_calendar", CatalogueId::new("outlook_calendar")),
     ] {
         let call = call(CORE_PLUGIN, json!({ "account": named }));
         assert_eq!(account(&call), Ok(id));
@@ -37,7 +37,11 @@ fn takes_an_account_of_the_catalogue_and_nothing_else() {
         json!({ "account": "gmail", "url": "https://mcp.example.com/mcp" }),
     ] {
         assert!(
-            check(&call(CORE_PLUGIN, arguments.clone())).is_err(),
+            check(
+                &call(CORE_PLUGIN, arguments.clone()),
+                &jarvis_protocol::mock::known_services(),
+            )
+            .is_err(),
             "{arguments}"
         );
     }
@@ -45,14 +49,16 @@ fn takes_an_account_of_the_catalogue_and_nothing_else() {
 
 #[test]
 fn the_schema_lists_the_accounts_as_the_arguments_read_them() {
-    let schema = spec().input_schema;
+    let known = jarvis_protocol::mock::known_services();
+    let accounts: Vec<CatalogueId> = known.entries().map(|entry| entry.id.clone()).collect();
+    let schema = spec(&accounts).input_schema;
     let listed = schema["properties"]["account"]["enum"]
         .as_array()
         .expect("the accounts");
     assert_eq!(listed.len(), 8);
     for named in listed {
         let call = call(CORE_PLUGIN, json!({ "account": named }));
-        assert_eq!(check(&call), Ok(()), "{named}");
+        assert_eq!(check(&call, &known), Ok(()), "{named}");
     }
 }
 
@@ -60,15 +66,19 @@ fn the_schema_lists_the_accounts_as_the_arguments_read_them() {
 fn another_plugins_tool_of_the_same_name_is_not_the_cores() {
     let other = call("jarvis.other", json!({ "id": 3 }));
     assert!(!is_link(&other));
-    assert_eq!(check(&other), Ok(()));
+    assert_eq!(
+        check(&other, &jarvis_protocol::mock::known_services()),
+        Ok(())
+    );
 }
 
 #[test]
 fn an_account_already_linked_gets_no_card() {
     let agenda = LinkableAccount {
-        id: CatalogueId::GoogleCalendar,
+        id: CatalogueId::new("google_calendar"),
         name: ConnectionText::new("Google Agenda").expect("a name"),
         recorded: false,
+        mailbox: false,
     };
     let calls = vec![
         (
@@ -81,15 +91,20 @@ fn an_account_already_linked_gets_no_card() {
         ),
         // Unreadable: the gate refuses it with its reason.
         ("m3".to_owned(), call(CORE_PLUGIN, json!({}))),
+        (
+            "m4".to_owned(),
+            call(CORE_PLUGIN, json!({ "account": "yahoo" })),
+        ),
     ];
     let (run, linked) = split_linked(calls, &[agenda], false);
     let run: Vec<&str> = run.iter().map(|(id, _)| id.as_str()).collect();
     assert_eq!(run, ["m2", "m3"]);
+    let text = format!("{NOT_LINKABLE} Accounts that can be linked: google_calendar.");
     assert_eq!(
         linked,
-        [ChatMessage::Tool {
-            call_id: "m1".to_owned(),
-            text: NOT_LINKABLE.to_owned()
-        }]
+        ["m1", "m4"].map(|call_id| ChatMessage::Tool {
+            call_id: call_id.to_owned(),
+            text: text.clone()
+        })
     );
 }

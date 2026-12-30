@@ -74,6 +74,10 @@
     stop = started.stop;
     const { settings } = started.store.state;
     if (display !== null && settings !== null) started.store.state.settings = { ...settings, display };
+    // `&theme=light`: the theme's own switch shows what the screen wears.
+    if (new URLSearchParams(location.search).get("theme") === "light") {
+      started.store.state.theme = { pluginId: null, appearance: "light" };
+    }
     store = started.store;
   })();
 

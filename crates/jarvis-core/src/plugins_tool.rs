@@ -39,7 +39,7 @@ struct ListArgs {}
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct EnableArgs {
-    /// The plugin's name or id.
+    /// The plugin's id, as `plugins.list` gives it.
     plugin: String,
 }
 
@@ -54,7 +54,7 @@ pub(crate) fn spec() -> ToolSpec {
         input_schema: json!({
             "type": "object",
             "properties": {
-                "plugin": { "type": "string", "description": "The plugin's name, as the user says it." },
+                "plugin": { "type": "string", "description": "The plugin's id, as plugins.list gives it." },
             },
             "required": ["plugin"],
             "additionalProperties": false,
@@ -104,13 +104,13 @@ pub(crate) fn check(call: &ToolCall) -> Result<(), String> {
     named(&call.arguments).map(drop)
 }
 
-/// The plugin `plugins.enable` with `arguments` names.
+/// The plugin id `plugins.enable` with `arguments` gives.
 fn named(arguments: &Value) -> Result<String, String> {
     let EnableArgs { plugin } = EnableArgs::deserialize(arguments)
-        .map_err(|err| format!("plugins.enable takes a plugin's name: {err}"))?;
+        .map_err(|err| format!("plugins.enable takes a plugin's id: {err}"))?;
     let plugin = plugin.trim();
     if plugin.is_empty() {
-        return Err("plugins.enable needs a plugin's name".to_owned());
+        return Err("plugins.enable needs a plugin's id".to_owned());
     }
     Ok(plugin.to_owned())
 }
@@ -208,7 +208,7 @@ impl PluginLink {
                     )
                 })
                 .map(|info| OffPlugin {
-                    name: info.manifest.plugin.name.get(Lang::En).to_owned(),
+                    id: info.manifest.plugin.id.as_str().to_owned(),
                     description: info.manifest.plugin.description.get(Lang::En).to_owned(),
                 })
                 .collect()
@@ -252,7 +252,7 @@ impl PluginLink {
             .filter_map(|(call, said)| {
                 plugins
                     .iter()
-                    .find(|info| is_named(&info.manifest, &said))
+                    .find(|info| is_id(&info.manifest, &said))
                     .filter(|info| keep(&info.state))
                     .map(|info| {
                         let name = info.manifest.plugin.name.get(lang).to_owned();
@@ -279,24 +279,19 @@ impl PluginLink {
 /// A plugin that is off, as the system prompt names it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct OffPlugin {
-    /// Its name, as the settings show it.
-    pub(crate) name: String,
+    /// Its id, as `plugins.enable` takes it.
+    pub(crate) id: String,
     /// What it does, in one line.
     pub(crate) description: String,
 }
 
-/// Whether the plugin of `manifest` is the one `said` names: its name in any
-/// language or its id, with or without `jarvis.`, whatever the case.
-pub(crate) fn is_named(manifest: &PluginManifest, said: &str) -> bool {
-    let wanted = said.trim().to_lowercase();
-    let id = manifest.plugin.id.as_str().to_lowercase();
-    id == wanted
-        || id.strip_prefix("jarvis.") == Some(wanted.as_str())
-        || manifest
-            .plugin
-            .name
-            .values()
-            .any(|name| name.to_lowercase() == wanted)
+/// Whether the plugin of `manifest` has the id `said`, whatever the case.
+pub(crate) fn is_id(manifest: &PluginManifest, said: &str) -> bool {
+    manifest
+        .plugin
+        .id
+        .as_str()
+        .eq_ignore_ascii_case(said.trim())
 }
 
 /// Runs an allowed `plugins.enable` through `link`, in a task of its own: a
@@ -348,7 +343,15 @@ fn describe(plugins: &[PluginInfo]) -> String {
             PluginState::Failed { .. } => "stopped after failing; it can be restarted",
             PluginState::Disabled => "off; plugins.enable asks the user to turn it on",
         };
-        text.extend(["- ", meta.name.get(Lang::En), " (", state, ")"]);
+        text.extend([
+            "- ",
+            meta.name.get(Lang::En),
+            " (",
+            meta.id.as_str(),
+            ", ",
+            state,
+            ")",
+        ]);
         let description = meta.description.get(Lang::En).trim().trim_end_matches('.');
         if !description.is_empty() {
             text.extend([": ", description]);

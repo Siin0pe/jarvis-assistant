@@ -1,11 +1,11 @@
-//! The pace of the first engine: the least time between two of its requests.
+//! The pace of the engine: the least time between two of its requests.
 
 use std::time::Duration;
 
 use parking_lot::Mutex;
 use tokio::time::Instant;
 
-/// The least time between two requests to the first engine, shared by every
+/// The least time between two requests to the engine, shared by every
 /// search of the plugin: each request takes the next free slot.
 #[derive(Debug)]
 pub(crate) struct Pace {

@@ -48,7 +48,6 @@ fn tool_policy(
         always_allow_by: None,
         content_by: None,
         untrusted_output: false,
-        live_data: false,
         hears_request: false,
         mail: None,
         opens: Vec::new(),
@@ -160,6 +159,7 @@ fn machine(rules: Vec<PermissionRule>) -> Machine {
             forbidden_folders: Vec::new(),
             folder_deletion: false,
         },
+        Arc::new(jarvis_plugins::known_services()),
     )
     .unwrap();
     register_tools(&gate);

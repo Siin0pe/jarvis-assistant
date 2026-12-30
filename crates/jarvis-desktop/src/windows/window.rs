@@ -250,7 +250,7 @@ fn named(
     described: Option<String>,
 ) -> (AppName, Option<String>) {
     if program.is_empty() || program == STORE_FRAME {
-        return (AppName::Title(name_in(title).to_owned()), None);
+        return (AppName::Title(title.trim().to_owned()), None);
     }
     match menu {
         Some(menu) => {
@@ -262,15 +262,6 @@ fn named(
             None,
         ),
     }
-}
-
-/// The name an application writes at the end of its `title`, after what it
-/// shows (« Letter - Notes »); the whole title without one.
-fn name_in(title: &str) -> &str {
-    title
-        .rsplit_once(" - ")
-        .map_or(title, |(_, name)| name)
-        .trim()
 }
 
 /// Where the window is, and whether it covers its screen. Both areas come from
@@ -344,15 +335,9 @@ impl Drop for Attached {
 mod tests {
     use super::{
         AppName, AtomicBool, Duration, FRONT_POLL, Instant, Ordering, Place, RaiseOutcome,
-        STORE_FRAME, SystemWindows, Window, WindowManager, description, name_in, named, outcome,
+        STORE_FRAME, SystemWindows, Window, WindowManager, description, named, outcome,
         sync_channel, within,
     };
-
-    #[test]
-    fn a_title_names_its_application_last() {
-        assert_eq!(name_in("Your Music receipt - Mail"), "Mail");
-        assert_eq!(name_in("Calculator"), "Calculator");
-    }
 
     /// Paint's program calls itself « mspaint.exe » (JAR-648).
     #[test]
@@ -375,6 +360,11 @@ mod tests {
         assert_eq!(
             named(STORE_FRAME, "Calculator", None, text("Frame Host")),
             (AppName::Title("Calculator".to_owned()), None)
+        );
+        // The whole title, never the part after its last « - ».
+        assert_eq!(
+            named("", "Report - Client X", None, None),
+            (AppName::Title("Report - Client X".to_owned()), None)
         );
     }
 

@@ -140,7 +140,7 @@ fn the_arguments_name_no_permission_and_nothing_else() {
 }
 
 #[test]
-fn find_takes_a_service_name_and_nothing_else() {
+fn find_takes_a_service_identifier_and_nothing_else() {
     assert_eq!(check(&find(json!({ "service": "Notion" }))), Ok(()));
     for arguments in [
         json!({}),
@@ -258,6 +258,42 @@ async fn a_search_gives_the_server_and_keeps_it_for_the_turn() {
     assert_eq!(cards[0].server, server);
     link.forget_found(&turn);
     assert_eq!(link.found(&turn).len(), 0);
+}
+
+struct KnownFinder;
+
+#[async_trait]
+impl ConnectionFinder for KnownFinder {
+    async fn search_service(
+        &self,
+        _service: &ConnectionText,
+        _cancel: &CancellationToken,
+    ) -> ConnectionSearch {
+        ConnectionSearch::NotFound
+    }
+
+    fn known_service_ids(&self) -> Vec<String> {
+        vec!["gmail".to_owned(), "google_calendar".to_owned()]
+    }
+}
+
+#[tokio::test]
+async fn an_unknown_service_is_answered_with_the_known_identifiers() {
+    let link = ConnectionLink::default();
+    let finder: Arc<dyn ConnectionFinder> = Arc::new(KnownFinder);
+    link.bind_finder(Arc::downgrade(&finder));
+    let said = run_find(
+        &link,
+        &TurnId::new("t1"),
+        &find(json!({ "service": "unknown" })),
+        &CancellationToken::new(),
+    )
+    .await
+    .expect("an answer");
+    assert!(
+        said.contains("Known services: gmail, google_calendar"),
+        "{said}"
+    );
 }
 
 #[tokio::test]

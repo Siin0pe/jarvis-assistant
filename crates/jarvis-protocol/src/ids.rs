@@ -72,6 +72,10 @@ string_id!(
     /// when the user adds it.
     ConnectionId
 );
+string_id!(
+    /// A server or service of the catalogue.
+    CatalogueId
+);
 
 #[cfg(test)]
 mod tests {

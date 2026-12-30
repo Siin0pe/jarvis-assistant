@@ -6,6 +6,23 @@ use crate::permissions::assess::core_policy;
 use crate::permissions::test_support::call;
 use ToolOutcome::{Done, Failed, Refused};
 
+fn receipt(
+    call: &ToolCall,
+    rules: &ToolRules,
+    outcome: ToolOutcome,
+    name: Option<&str>,
+    lang: Lang,
+) -> Option<String> {
+    super::receipt(
+        call,
+        rules,
+        outcome,
+        name,
+        lang,
+        &jarvis_protocol::mock::known_services(),
+    )
+}
+
 /// `reminders.cancel` as its manifest describes it.
 fn cancel() -> ToolRules {
     ToolRules {
@@ -21,7 +38,6 @@ fn cancel() -> ToolRules {
         always_allow_by: None,
         content_by: None,
         untrusted_output: false,
-        live_data: false,
         hears_request: false,
         mail: None,
         opens: None,
@@ -155,7 +171,7 @@ fn each_core_tool_that_changes_something_words_its_receipt() {
         ),
         (
             "plugins.enable",
-            json!({ "plugin": "Fichiers" }),
+            json!({ "plugin": "jarvis.files" }),
             "Fonction activée",
         ),
         (
