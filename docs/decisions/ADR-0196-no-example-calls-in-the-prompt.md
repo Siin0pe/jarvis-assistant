@@ -1,6 +1,6 @@
 # ADR-0196: The system prompt gives no example call and names no plugin tool or service
 
-- Status: Proposed
+- Status: Proposed; the clause on a usual folder's name in point 1 superseded by [ADR-0204](ADR-0204-paths-taken-as-written.md)
 - Date: 2026-12-30
 - Ticket: JAR-890
 - Supersedes: the two calls of the system prompt in point 3 of [ADR-0092](ADR-0092-paths-as-a-model-writes-them-and-system-plugin.md)

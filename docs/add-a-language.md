@@ -94,7 +94,6 @@ there.
 - `plugins/reminders/src/said.rs`
 - `plugins/reminders/src/said_length.rs`
 - `plugins/system/src/calculate/words.rs`
-- `crates/jarvis-shell/src-tauri/src/system_paths/spelling.rs`
 
 In `jarvis.reminders`, the lists of `said` and `said_length` are chained in one
 place, the `heard!` macro of `plugins/reminders/src/heard.rs`: add `es` there,

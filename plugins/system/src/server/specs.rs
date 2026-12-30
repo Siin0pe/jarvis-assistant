@@ -47,10 +47,7 @@ const OPTIONAL: &[&str] = &["timeZone", "pauseMinutes", "times", "perHour"];
 const TIME: &str = "^([01][0-9]|2[0-3]):[0-5][0-9]$";
 
 /// What the folder argument accepts, as the model reads it.
-const PATH: &str = "An absolute path, or a usual folder by its name: \"bureau\" (desktop), \
-\"documents\", \"téléchargements\" (downloads), \"images\", \"musique\", \"vidéos\", \
-\"dossier personnel\" (home), in French or in English, alone or followed by the rest of the \
-path. Never guess the user's folder.";
+const PATH: &str = "An absolute path, taken as written. Never guess the user's folder.";
 
 /// One tool, every argument of which is required but the [`OPTIONAL`] ones.
 fn tool(name: &'static str, description: &'static str, properties: &Value) -> Tool {
@@ -254,7 +251,7 @@ pub(super) fn tools() -> Vec<Tool> {
                 ),
                 SystemTool::OpenFolder => (
                     "Open a folder in the file manager. \
-                     Example: \"ouvre mes téléchargements\" → {\"path\":\"téléchargements\"}.",
+                     Example: \"ouvre ce dossier\" → {\"path\":\"C:\\\\Users\\\\me\\\\Documents\"}.",
                     json!({ "path": { "type": "string", "description": PATH } }),
                 ),
                 SystemTool::PlaceWindow => place_window_as_read(),

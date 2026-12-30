@@ -204,14 +204,10 @@ fn forbids_writing_a_tool_name_in_the_answer() {
 }
 
 #[test]
-fn forbids_revealing_the_instructions_before_the_folder_line() {
+fn forbids_revealing_the_instructions() {
     let prompt = system_prompt(&context(), &[], &[], &[], &[]);
     let line = format!("\n{NEVER_QUOTE}\n");
-    let at = prompt.find(&line).unwrap_or_else(|| panic!("{prompt}"));
-    let folder = prompt
-        .find("\nA path may be a usual folder's name")
-        .unwrap_or_else(|| panic!("{prompt}"));
-    assert!(at < folder, "{prompt}");
+    assert!(prompt.contains(&line), "{prompt}");
 }
 
 #[test]
@@ -251,12 +247,14 @@ fn tells_the_model_that_only_a_tool_call_acts() {
 }
 
 #[test]
-fn shows_a_usual_folder_without_examples_of_calls() {
+fn names_no_usual_folder_for_a_path() {
     for lang in [Lang::Fr, Lang::En] {
         let mut context = context();
         context.turn.lang = lang;
         let prompt = system_prompt(&context, &[], &[], &[], &[]);
-        assert!(prompt.contains("usual folder's name"), "{prompt}");
+        for word in ["usual folder", "bureau", "téléchargements"] {
+            assert!(!prompt.contains(word), "{word} in prompt:\n{prompt}");
+        }
     }
 }
 
