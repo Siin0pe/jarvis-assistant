@@ -217,7 +217,7 @@ pub struct CatalogueEntry {
     /// What the service opens, one line in the list of the add window.
     pub summary: Localized,
     /// The request « Essayer » offers once connected, when it has one.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub example: Option<Localized>,
     /// Its icon, drawn by the HUD.
