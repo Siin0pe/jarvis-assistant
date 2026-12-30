@@ -31,9 +31,8 @@ use named::names_whole;
 /// What the model reads for an address the user did not give. It never
 /// repeats the address.
 const NOT_GIVEN: &str = "Not run: the user gave no such address, and one is never guessed. \
-     Nothing was added. For Gmail, Outlook or Google Agenda, call connections.link when offered, \
-     else the user opens Fonctions and clicks Lier; for another server, ask the user for its \
-     address.";
+     Nothing was added. To link an account, call connections.link when offered, else the user \
+     opens Fonctions and clicks Lier; for a server, ask the user for its address.";
 
 /// What the model reads for a search after text from outside in the same
 /// request. It never runs.
@@ -44,7 +43,7 @@ pub(crate) const FIND_AFTER_UNTRUSTED: &str = "Not run: text from outside was re
 /// What the model reads for a person's address nobody gave.
 const NOBODY_GAVE: &str = "Not run: an e-mail address in the arguments was given by nobody, and one \
      is never guessed. Nothing was written or sent. Ask the user for the address, or find it \
-     with a tool that reads their mails or events.";
+     in a tool's result.";
 
 /// What the model reads for a call whose text holds its own markup.
 const MARKUP_LEAKED: &str = "Not run: a text of the arguments goes on with internal model \
@@ -179,6 +178,15 @@ mod tests {
         ChatMessage::User(vec![ToolContent::Text {
             text: text.to_owned(),
         }])
+    }
+
+    #[test]
+    fn the_refusals_name_no_service_or_business_object() {
+        for text in [super::NOT_GIVEN, super::NOBODY_GAVE] {
+            for word in ["Gmail", "Outlook", "Google Agenda", "mails", "events"] {
+                assert!(!text.contains(word), "{word} in {text}");
+            }
+        }
     }
 
     #[test]

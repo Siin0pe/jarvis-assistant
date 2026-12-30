@@ -50,12 +50,6 @@ pub(crate) const REPEATED: &str = "You made the same tool call again and again w
 Do not call any tool. In one or two short spoken sentences, say what you found and what is \
 left to do.";
 
-/// Calls a small model copies better than it follows a rule, of tools it
-/// may not have: each says it applies when the tool is offered.
-pub(crate) const EXAMPLES: &str = "Examples, when the tool is offered: \
-\"quels fichiers sur mon bureau ?\" → files.list {\"path\":\"bureau\"}; \
-\"combien de place reste-t-il ?\" → system.disks {}.\n";
-
 /// Introduces the plugins that are off: a request one of them serves gets
 /// the plugin offered, never « I cannot » (ADR-0099).
 pub(crate) const OFF_PLUGINS: &str = "Plugins installed but off: when a request needs one, \
@@ -64,7 +58,7 @@ never say you cannot; call plugins.enable with its name, and the user turns it o
 /// Introduces the user's online accounts: the model claims none that is not
 /// listed, and describes no screen it was not told of (JAR-447: it said « you
 /// already have a Gmail connection » with none, then invented a card).
-pub(crate) const CONNECTIONS: &str = "Connections to online accounts (mail, agenda): ";
+pub(crate) const CONNECTIONS: &str = "Connections to online accounts: ";
 
 /// Follows the list of [`CONNECTIONS`].
 pub(crate) const CONNECTIONS_RULE: &str = "Never say the user has a connection that is not \
@@ -81,8 +75,8 @@ account's own tools; when they are not offered yet, load them first with tools.l
 pub(crate) const LINKABLE: &str = "Accounts not connected: ";
 
 /// Follows the names after [`LINKABLE`].
-pub(crate) const LINKABLE_RULE: &str = ". When a request needs one (mails, agenda, Drive files), \
-never say you cannot: call connections.link, then go on.\n";
+pub(crate) const LINKABLE_RULE: &str = ". When a request needs one, never say you cannot: call \
+connections.link, then go on.\n";
 
 /// The role line, before the system's name.
 const ROLE: &str = "You are Jarvis, a voice assistant running locally on the user's computer";
@@ -103,8 +97,8 @@ const NEVER_ANNOUNCE: &str = "Never announce what you are about to do: use the t
 Write nothing between two tool calls, and never answer before their results.";
 
 /// Asks for every part of a request.
-const ALL_PARTS: &str = "When the request asks for several things (\"ouvre … et dis-moi …\"), \
-do every one of them, in order, before you answer.";
+const ALL_PARTS: &str = "When the request asks for several things, do every one of them, in \
+order, before you answer.";
 
 /// Asks for one plan when several calls form one.
 const PLAN_TOOLS: &str = "Use the tools when they help. When several tool calls form one plan, \
@@ -164,7 +158,6 @@ pub(crate) fn system_prompt(
          {PREFERENCE}\n\
          {NEVER_QUOTE}\n\
          {PATH}\n\
-         {EXAMPLES}\
          The user's time zone is {zone}.\n",
         zone = context.time_zone,
         os = context.os,
