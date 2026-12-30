@@ -13,8 +13,8 @@
 //! (the conversation listens, or the push-to-talk key is held), while
 //! Jarvis speaks, so a voice over his answer cuts it whatever the listening
 //! state (EF-05, §6.1), and at rest while his name is listened for: the
-//! name is looked for in the transcript, and [`Addressing`] tells a call
-//! before `voice.wake` is sent ([ADR-0080]).
+//! name is looked for in the transcript ([`names_jarvis`]) before
+//! `voice.wake` is sent ([ADR-0080]).
 //!
 //! [ADR-0080]: https://github.com/Siin0pe/jarvis-assistant/blob/main/docs/decisions/ADR-0080-wake-by-transcript.md
 //!
@@ -41,7 +41,7 @@ use crate::echo::{EchoFilter, EchoSettings, Heard, after_words, words};
 use crate::speech::{SpeechDetector, SpeechEvent};
 use crate::stt::{Block, EndpointSettings, Endpointer, ShortWord, SttEngine, SttError};
 use crate::vad::{SAMPLE_RATE, Vad, samples_in};
-use crate::wake::Addressing;
+use crate::wake::names_jarvis;
 use one_speech::OneSpeech;
 use over_voice::{AfterEcho, after_echo};
 use silent_turn::{SilentTurn, stops_already};
@@ -62,7 +62,7 @@ pub(super) struct Read<'a> {
     pub(super) requests: bool,
     /// Whether Jarvis's name is listened for now (the listening mode, with
     /// `CoreSettings::wake_word` on): at rest, every utterance is
-    /// transcribed and a call sends `voice.wake`.
+    /// transcribed and the name sends `voice.wake`.
     pub(super) names: bool,
 }
 
@@ -455,8 +455,8 @@ impl Hearing {
     }
 
     /// The utterance ended: the user's words cut Jarvis if he still speaks,
-    /// and are a request if the gate is open; at rest, a call by his name
-    /// sends `voice.wake` (EF-25). His echo is dropped either way: Jarvis
+    /// and are a request if the gate is open; at rest, his name sends
+    /// `voice.wake` (EF-25). His echo is dropped either way: Jarvis
     /// saying his own name never wakes him.
     fn judge_final(&mut self, event: &VoiceEvent, read: &Read<'_>, out: &mut Vec<VoiceEvent>) {
         let before = out.len();
@@ -502,9 +502,9 @@ impl Hearing {
                 let echo = (words(text, *lang).len()).saturating_sub(words(said, *lang).len());
                 let start = speech_start_ms.filter(|_| !opens_on_echo(text, said, *lang));
                 if read.requests {
-                    // Called again during a conversation: the window opens
+                    // Named again during a conversation: the window opens
                     // again, and all the user's words are the request.
-                    if read.names && matches!(Addressing::read(said), Addressing::Call { .. }) {
+                    if read.names && names_jarvis(said) {
                         out.push(VoiceEvent::Wake);
                     }
                     let again = (self.whole).again(&mut self.endpointer, said, *lang, echo);
@@ -522,10 +522,9 @@ impl Hearing {
         self.clear_partial_after(out, before);
     }
 
-    /// A text heard at rest: a call sends `voice.wake`, then its request
-    /// when it says one (« Jarvis, quelle heure est-il ? »); any other
-    /// text opens nothing. `echo` words of Jarvis's were taken
-    /// out of `text`.
+    /// A text heard at rest: one that says the name sends `voice.wake`,
+    /// then the whole text as the request; any other opens nothing. `echo`
+    /// words of Jarvis's were taken out of `text`.
     fn addressed(
         &mut self,
         text: &str,
@@ -535,24 +534,21 @@ impl Hearing {
         end: Timestamp,
         out: &mut Vec<VoiceEvent>,
     ) {
-        match Addressing::read(text) {
-            Addressing::Call { request } => {
-                if self.may_cut() && stops_already(&request) {
-                    self.barge_in(out);
-                }
-                out.push(VoiceEvent::Wake);
-                if !request.is_empty() {
-                    out.push(VoiceEvent::Final {
-                        text: (self.whole).request(&mut self.endpointer, text, lang, echo, request),
-                        lang,
-                        speech_start_ms: start,
-                        speech_end_ms: end,
-                    });
-                }
-            }
-            // Never the transcript: it is what was said (ENF-10).
-            Addressing::NotACall => tracing::debug!("no call heard"),
+        // Never the transcript: it is what was said (ENF-10).
+        if !names_jarvis(text) {
+            tracing::debug!("name not heard");
+            return;
         }
+        if self.may_cut() && stops_already(text) {
+            self.barge_in(out);
+        }
+        out.push(VoiceEvent::Wake);
+        out.push(VoiceEvent::Final {
+            text: (self.whole).request(&mut self.endpointer, text, lang, echo),
+            lang,
+            speech_start_ms: start,
+            speech_end_ms: end,
+        });
     }
 
     /// Whether the utterance under way may still cut Jarvis: the turn it is

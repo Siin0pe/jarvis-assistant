@@ -6,7 +6,7 @@ use jarvis_protocol::{TurnId, VoiceEvent};
 
 use super::whole::opens_on_stop;
 use crate::stt::{Block, ms_at};
-use crate::wake::Addressing;
+use crate::wake::keys;
 
 /// The turn the core runs, and the one the utterance under way started over.
 #[derive(Debug, Default)]
@@ -78,7 +78,7 @@ impl SilentTurn {
 /// Whether `partial` opens on « stop », whatever it becomes: the only stop is
 /// « stop », counted when it opens the text with Jarvis's name before it.
 pub(super) fn stops_already(partial: &str) -> bool {
-    let words = Addressing::keys(partial);
+    let words = keys(partial);
     let Some((last, before)) = words.split_last() else {
         return false;
     };

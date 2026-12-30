@@ -59,7 +59,10 @@ fn the_name_said_after_jarvis_s_echo_wakes_him_without_cutting_him() {
         .collect();
     events.extend(rig.read(3_000, false, false));
     // The request is the user's words, without his echo.
-    assert_eq!(texts(&events), ["Wake", "final: quelle heure est-il ?"]);
+    assert_eq!(
+        texts(&events),
+        ["Wake", "final: Jarvis, quelle heure est-il ?"]
+    );
 }
 
 #[test]

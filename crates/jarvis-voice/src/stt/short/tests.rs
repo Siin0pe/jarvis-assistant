@@ -236,8 +236,8 @@ fn name_from(heard: &str) -> Option<Recovered> {
 }
 
 #[test]
-fn at_rest_a_take_whose_copy_reads_as_a_call_gives_the_name() {
-    // Each copy of the take is read alone: one heard right is enough.
+fn at_rest_a_take_whose_copy_says_the_name_gives_it() {
+    // One copy heard right is enough.
     for heard in [
         "Jarvis, Jarvis",
         "Service, Jarvis",

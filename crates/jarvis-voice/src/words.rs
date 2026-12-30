@@ -26,7 +26,7 @@ use self::token::{Token, split_words, tokenize};
 /// `text` case folded and without accents: the Unicode canonical caseless
 /// match (`caseless` for the case folding, `unicode-normalization` for
 /// NFD), then without its combining marks. The echo filter and the
-/// wake word's call rule compare words folded this way.
+/// look for Jarvis's name compare words folded this way.
 pub(crate) fn fold(text: &str) -> String {
     text.nfd()
         .default_case_fold()

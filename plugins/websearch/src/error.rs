@@ -50,7 +50,7 @@ pub enum Error {
     /// The query is empty.
     #[error("the search query is empty")]
     EmptyQuery,
-    /// The query is past the call rule's longest request.
+    /// The query is past the longest the tool takes.
     #[error("the query is longer than {MAX_QUERY_CHARS} characters")]
     QueryTooLong,
     /// No time is left in the search's budget for another request.

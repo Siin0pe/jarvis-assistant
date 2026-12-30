@@ -21,7 +21,7 @@ mod silero_model;
 mod speaker_priority;
 mod spoken;
 mod support;
-mod wake_address;
+mod wake_name;
 
 /// A file of this folder left out of the list above would never run, and a
 /// file or a folder with a `main.rs` beside it would be linked on its own.

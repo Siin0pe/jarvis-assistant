@@ -16,8 +16,7 @@
 //! with the filter that tells Jarvis's own voice from the user in its
 //! transcripts ([`EchoFilter`]), echo cancellation
 //! ([`EchoCanceller`], fed by an [`EchoTap`] on the speaker's output),
-//! and the rule that tells a call to Jarvis from a mention of
-//! him in a transcript ([`Addressing`]).
+//! and the look for Jarvis's name in a transcript ([`names_jarvis`]).
 //! [`VoiceServiceClient`] wires the chain behind the core's `VoiceLink` port,
 //! on the parts [`SystemVoice`] opens; its listening thread runs
 //! the canceller, the recognizer and the echo filter, and gives
@@ -129,5 +128,5 @@ pub use tts::{
     SystemOutput, TtsEngine, TtsError, VoiceCatalog, VoiceSetupError, VoiceSwitch, Voices,
 };
 pub use vad::{FRAME_SAMPLES, Frame, SAMPLE_RATE, Vad};
-pub use wake::{Addressing, REQUEST_CHARS, REQUEST_CHARS_AT_HEAD};
+pub use wake::names_jarvis;
 pub use words::normalize_words;

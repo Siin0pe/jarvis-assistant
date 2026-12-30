@@ -9,7 +9,7 @@
 //! ([`SttEngine::start_short`]) and read as a [`ShortAnswer`], which
 //! counts as the rule says ([`short_answer`]). At rest, the name said
 //! alone often gives no text either: its take wakes Jarvis when one of
-//! its copies reads as a call ([`name_said`]).
+//! its copies says the name ([`names_jarvis`]).
 
 use std::collections::VecDeque;
 use std::ops::{Range, RangeInclusive};
@@ -20,7 +20,7 @@ use jarvis_protocol::Lang;
 use super::ports::{ShortStep, SttEngine, SttError, Transcript};
 use crate::answer::{JarvisVoice, ShortAnswer};
 use crate::vad::{SAMPLE_RATE, samples_in};
-use crate::wake::Addressing;
+use crate::wake::names_jarvis;
 
 /// The last audio kept: a short word, its margins and the wait for the end
 /// of an utterance after it (1.05 s) fit.
@@ -118,18 +118,10 @@ pub enum ShortWord {
     Name,
 }
 
-/// The word a take of the name gives as its `voice.final`, read again as
-/// a call by the listening thread.
+/// The word a take of the name gives as its `voice.final`, which wakes
+/// Jarvis. The take is given to the model several times: one copy heard
+/// right is enough.
 const NAME: &str = "Jarvis";
-
-/// Whether a take's `text` says the name: the take is given to the model
-/// several times, so each copy, cut at its punctuation, is read alone, and
-/// one read as a call ([`Addressing`]) is enough. The whole take is never
-/// read: the comma between two copies is no comma after a call.
-fn name_said(text: &str) -> bool {
-    text.split([',', '.', '!', '?', ';'])
-        .any(|copy| matches!(Addressing::read(copy), Addressing::Call { .. }))
-}
 
 /// The short answer `transcript` says, if that answer counts while the
 /// voice is as `voice` says, read in `lang`, the user's language setting,
@@ -253,7 +245,7 @@ impl ShortRecovery {
                 ShortWord::Answer(voice) => {
                     short_answer(&heard, lang, voice)?.word_heard(&heard.text, lang)
                 }
-                ShortWord::Name => name_said(&heard.text).then_some(NAME)?,
+                ShortWord::Name => names_jarvis(&heard.text).then_some(NAME)?,
             };
             Some(Recovered { word, speech_end })
         }))

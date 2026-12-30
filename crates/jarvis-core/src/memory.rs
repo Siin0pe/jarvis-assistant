@@ -24,7 +24,7 @@ use tokio::sync::Mutex as AsyncMutex;
 use tokio::task::JoinHandle;
 use uuid::Uuid;
 
-use crate::direct_command::DirectCommand;
+use crate::direct_command::{DirectCommand, without_hesitations, without_name};
 use crate::memory_tool;
 use crate::sessions::{blocking, read};
 
@@ -424,7 +424,7 @@ impl Memory {
 /// plugin's action), answered to their end (an interrupted or failed one
 /// may be a misunderstanding), not a direct command (« oui », « plus
 /// court »: the model may have answered one, it is not a request to
-/// recall), a text [`memory_text`] takes, each once. A turn that asked to
+/// recall), more than Jarvis's name, a text [`memory_text`] takes, each once. A turn that asked to
 /// teach a procedure is left out, whatever became of the call: recalled as a
 /// request, its words would still be followed after the procedure was
 /// refused, corrected or forgotten. Each is dated by its turn's end, so the
@@ -443,6 +443,7 @@ fn requests(session: &SessionId, turns: &[Arc<Turn>]) -> Vec<MemoryItem> {
             UserInput::Action { .. } | UserInput::Notice { .. } => None,
         })
         .filter(|(text, _)| DirectCommand::recognize(text).is_none())
+        .filter(|(text, _)| !without_name(&without_hesitations(text)).is_empty())
         .filter(|(text, _)| seen.insert(text.clone()))
         .map(|(content, at)| MemoryItem {
             id: MemoryId::new(Uuid::now_v7().to_string()),

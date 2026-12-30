@@ -61,6 +61,7 @@ fn keeps_each_request_answered_to_its_end_once() {
         done("t8", text("oui")),
         done("t9", text("Plus court.")),
         turn("t10", text(&fits), TurnStatus::Done, 7),
+        done("t11", text("Jarvis.")),
     ];
     let items = requests(&SessionId::new("s1"), &turns);
     let kept: Vec<(&str, u64)> = items

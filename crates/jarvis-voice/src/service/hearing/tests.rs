@@ -446,7 +446,10 @@ fn no_partial_at_rest_even_for_a_call() {
     rig.names = true;
     let events = rig.utterance(false);
     assert_eq!(partials(&events), Vec::<String>::new(), "{events:?}");
-    assert_eq!(texts(&events), ["Wake", "final: quelle heure est-il ?"]);
+    assert_eq!(
+        texts(&events),
+        ["Wake", "final: Jarvis, quelle heure est-il ?"]
+    );
 }
 
 #[test]
