@@ -35,7 +35,6 @@ export const EXCEPTIONS = [
       "crates/jarvis-core/src/agent/prompt.rs": 1,
       "crates/jarvis-core/src/connections_tool.rs": 2,
       "crates/jarvis-core/src/mail_plugin.rs": 2,
-      "crates/jarvis-core/src/permissions/sending_card.rs": 2,
       "crates/jarvis-protocol/src/connection.rs": 1,
       "crates/jarvis-protocol/src/connection/catalogue.rs": 1,
       "crates/jarvis-protocol/src/connection/gmail.rs": 1,
