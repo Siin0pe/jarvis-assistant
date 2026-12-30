@@ -525,6 +525,22 @@ mod tests {
     }
 
     #[test]
+    fn every_offered_tool_of_google_and_outlook_is_described() {
+        for (id, offered) in [
+            ("google_calendar", agenda::OFFERED),
+            ("gmail", gmail::OFFERED),
+            ("outlook", outlook::OFFERED),
+            ("outlook_calendar", outlook::CALENDAR_OFFERED),
+        ] {
+            let known = known_services();
+            let server = known.service(&CatalogueId::new(id)).expect("a catalogue service");
+            for tool in offered {
+                assert!(server.tool(tool).is_some(), "{id}: {tool}");
+            }
+        }
+    }
+
+    #[test]
     fn every_entry_says_what_it_reads_and_changes() {
         for entry in known_services().entries() {
             assert!(!entry.reads.is_empty(), "{}", entry.name.get(Lang::En));
