@@ -17,7 +17,7 @@ A search split the query into words, dropped a list of French elided words, and 
 
 ## Consequences
 
-- A note said in other words is not found: another order, a word left out, or another apostrophe (`'` and `’` differ).
+- A note said in other words is not found: another order, a word left out, another apostrophe (`'` and `’` differ), or another spacing: a listing shows a line break as a space, which the search does not read as one.
 - The model can still list the notes without a query and pick one.
 
 ## Sources
