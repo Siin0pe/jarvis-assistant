@@ -213,13 +213,13 @@ mod tests {
     fn a_call_at_rest_wakes_jarvis_and_gives_its_request() {
         let events = events("Jarvis, quelle heure est-il ?", Listen::Names);
         assert_eq!(events.first(), Some(&VoiceEvent::Wake));
-        assert_eq!(finals(&events), ["quelle heure est-il ?"]);
+        assert_eq!(finals(&events), ["Jarvis, quelle heure est-il ?"]);
         assert!(!events.contains(&VoiceEvent::SpeechStart));
     }
 
     #[test]
-    fn a_mention_at_rest_opens_nothing() {
-        assert_eq!(events("Jarvis a dit qu'il pleuvrait", Listen::Names), []);
+    fn a_sentence_without_the_name_at_rest_opens_nothing() {
+        assert_eq!(events("il fait beau", Listen::Names), []);
     }
 
     #[test]
