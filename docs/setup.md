@@ -217,7 +217,7 @@ prints each image with its content type and exact size in bytes. For each one, c
 
 ## HUD comparison
 
-`npm run compare -w jarvis-shell -- --mockup <folder>` opens the validated mockup and a HUD demo in the same state, size and theme, writes a side-by-side image for each state under `crates/jarvis-shell/compare/` (not versioned), and prints one line per measured property with the mockup value, HUD value, delta and tolerance. `--mockup` names the folder that contains the mockup's `index.html`; without it, or when the folder has no `index.html`, the command says what to pass. Neither the mockup nor a capture is versioned.
+`npm run compare -w jarvis-shell -- --mockup <folder>` opens the validated mockup and a HUD demo in the same state, size and theme, writes a side-by-side image for each state under `crates/jarvis-shell/compare/` (not versioned), and prints one line per measured property with the mockup value, HUD value, delta and tolerance. `--mockup` names the folder that contains the mockup's `index.html`, else `HUD_MOCKUP` does; without either, or when the folder has no `index.html`, the command says what to pass. Neither the mockup nor a capture is versioned.
 
 The zones and their states are in `crates/jarvis-shell/bench/compare/`, one file per zone. Each state names its mockup script in `bench/compare-mockup.mjs`, its HUD demo or `null` when none exists (reported `sans démo`), and its pairs. A pair names the mockup and HUD selectors and the CSS properties compared: positions and sizes to 2 px, colours, strokes and font weights exactly, a displayed text size to 0.1 px, and text exactly. A pair may anchor its geometry to another element, as near the orb.
 
