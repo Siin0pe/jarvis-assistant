@@ -1,0 +1,149 @@
+// Tests of the comparison bench's rules and zone list: `node --test`.
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { test } from "node:test";
+
+import { ZONES } from "./compare-zones.mjs";
+import { MOCKUP_STATES } from "./compare-mockup.mjs";
+import {
+  SIZES,
+  THEMES,
+  ZONE_NAMES,
+  checkZones,
+  compareValue,
+  formatNoDemoLine,
+  formatPropertyLine,
+  parseSizes,
+  parseThemes,
+  selectStates,
+} from "./compare-rules.mjs";
+
+const sampleZone = () => ({
+  name: "layout",
+  states: [
+    {
+      name: "rest",
+      mockup: "rest",
+      demo: { demo: "fullscreen", query: { fixture: "rest" }, t: 2000 },
+      pairs: [{ name: "core.box", mockup: "#main .core", hud: ".core", props: ["left", "width"] }],
+    },
+  ],
+});
+
+const allZones = () => ZONE_NAMES.map((name) => (name === "layout" ? sampleZone() : { name, states: [{ ...sampleZone().states[0] }] }));
+
+test("the versioned zones cover the twenty project zones and pass their rules", () => {
+  assert.equal(checkZones(ZONES, MOCKUP_STATES), ZONES);
+  assert.deepEqual(
+    ZONES.map((zone) => zone.name),
+    [...ZONE_NAMES],
+  );
+  assert.equal(ZONES.length, 20);
+});
+
+test("a zone list that misses a project zone is refused", () => {
+  assert.throws(() => checkZones(allZones().slice(1), MOCKUP_STATES), /misses layout/);
+});
+
+test("an unknown zone, a duplicate zone or state is refused", () => {
+  assert.throws(
+    () => checkZones([{ ...sampleZone(), name: "nope" }, ...allZones().slice(1)], MOCKUP_STATES),
+    /unknown zone/,
+  );
+  assert.throws(() => checkZones([sampleZone(), sampleZone(), ...allZones().slice(2)], MOCKUP_STATES), /declared twice/);
+  const twice = sampleZone();
+  twice.states.push({ ...twice.states[0] });
+  assert.throws(() => checkZones([twice, ...allZones().slice(1)], MOCKUP_STATES), /state is declared twice/);
+});
+
+test("a typo in a state, a demo or a pair is refused by name", () => {
+  const state = sampleZone().states[0];
+  const badState = { ...sampleZone(), states: [{ ...state, pair: [] }] };
+  assert.throws(() => checkZones([badState, ...allZones().slice(1)], MOCKUP_STATES), /unknown field pair/);
+  const badMockup = { ...sampleZone(), states: [{ ...state, mockup: "nowhere" }] };
+  assert.throws(() => checkZones([badMockup, ...allZones().slice(1)], MOCKUP_STATES), /unknown mockup state nowhere/);
+  const badDemo = { ...sampleZone(), states: [{ ...state, demo: { demo: "fullscreen", t: 0, theme: "light" } }] };
+  assert.throws(() => checkZones([badDemo, ...allZones().slice(1)], MOCKUP_STATES), /unknown demo field theme/);
+  const badProp = { ...sampleZone(), states: [{ ...state, pairs: [{ ...state.pairs[0], props: ["bogus"] }] }] };
+  assert.throws(() => checkZones([badProp, ...allZones().slice(1)], MOCKUP_STATES), /unknown property "bogus"/);
+  const empty = { ...sampleZone(), states: [{ ...state, pairs: [] }] };
+  assert.throws(() => checkZones([empty, ...allZones().slice(1)], MOCKUP_STATES), /pairs must be a non-empty list/);
+});
+
+test("a null demo is accepted and reported as sans démo", () => {
+  const noDemo = { ...sampleZone(), states: [{ ...sampleZone().states[0], demo: null }] };
+  assert.doesNotThrow(() => checkZones([noDemo, ...allZones().slice(1)], MOCKUP_STATES));
+  assert.match(formatNoDemoLine("layout", "rest"), /sans démo/);
+});
+
+test("--only selects a zone, a state or a comma-separated list, in declaration order", () => {
+  assert.equal(selectStates(ZONES, undefined).length, ZONES.reduce((count, zone) => count + zone.states.length, 0));
+  assert.deepEqual(
+    selectStates(ZONES, "layout/rest").map(({ zone, state }) => `${zone.name}/${state.name}`),
+    ["layout/rest"],
+  );
+  assert.equal(selectStates(ZONES, "layout").length, ZONES[0].states.length);
+  assert.deepEqual(
+    selectStates(ZONES, "core/rest,layout/rest").map(({ zone, state }) => `${zone.name}/${state.name}`),
+    ["core/rest", "layout/rest"],
+  );
+  assert.throws(() => selectStates(ZONES, "layout/nowhere"), /unknown state nowhere in zone layout/);
+  assert.throws(() => selectStates(ZONES, "nowhere"), /unknown zone nowhere; use --list/);
+});
+
+test("--size and --theme take only declared values, in canonical order", () => {
+  assert.deepEqual(parseSizes(undefined), [...SIZES]);
+  assert.deepEqual(
+    parseSizes("960x600,1440x900").map((size) => size.name),
+    ["1440x900", "960x600"],
+  );
+  assert.throws(() => parseSizes("800x600"), /unknown size 800x600; use one of 1440x900/);
+  assert.deepEqual(parseThemes(undefined), [...THEMES]);
+  assert.deepEqual(parseThemes("light"), ["light"]);
+  assert.throws(() => parseThemes("blue"), /unknown theme blue; use dark or light/);
+});
+
+test("a position or size allows 2 px, a displayed text size 0.1 px, colours exact", () => {
+  assert.equal(compareValue("left", 478, 480).ok, true);
+  assert.equal(compareValue("left", 478, 480.01).ok, false);
+  assert.equal(compareValue("font-size", 21, 21.1).ok, true);
+  assert.equal(compareValue("font-size", 21, 21.11).ok, false);
+  assert.equal(compareValue("border-left-width", 2, 1.99).ok, false);
+  assert.equal(compareValue("color", "rgb(3, 8, 12)", "rgb(3, 8, 12)").ok, true);
+  assert.equal(compareValue("color", "rgb(3, 8, 12)", "rgb(4, 8, 12)").ok, false);
+  assert.equal(compareValue("text", "  Au   repos ", "Au repos").ok, true);
+  assert.equal(compareValue("text", "Au repos", "En pause").ok, false);
+});
+
+test("a property report line gives both values, the delta and the tolerance", () => {
+  const result = compareValue("left", 478, 480);
+  const line = formatPropertyLine({
+    zone: "layout",
+    state: "rest",
+    size: "1440x900",
+    theme: "dark",
+    pair: "core.box",
+    property: "left",
+    result,
+  });
+  assert.match(line, /^PASS layout\/rest 1440x900 dark core\.box\.left: mockup=478px hud=480px delta=2px tolerance=2px$/);
+  const failed = formatPropertyLine({
+    zone: "layout",
+    state: "rest",
+    size: "1440x900",
+    theme: "dark",
+    pair: "core.box",
+    property: "left",
+    result: compareValue("left", 478, 481),
+  });
+  assert.match(failed, /^FAIL /);
+  assert.match(failed, /delta=3px tolerance=2px/);
+});
+
+test("the comparison output and the mockup folder are not versioned", async () => {
+  const ignore = await readFile(new URL("../../../.gitignore", import.meta.url), "utf8");
+  assert.match(ignore, /^crates\/jarvis-shell\/compare\/$/m);
+  const pkg = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
+  assert.equal(pkg.scripts.compare, "node bench/compare.mjs");
+  assert.match(pkg.scripts["test:bench"], /bench\/compare\.test\.mjs/);
+});

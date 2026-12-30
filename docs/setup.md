@@ -37,6 +37,7 @@ Run from the repository root.
 | Test the rules of the capture bench's list and of the keyboard walk | `npm run test:bench -w jarvis-shell` |
 | Walk the HUD's screens with the keyboard alone (not in CI) | `npm run keyboard -w jarvis-shell` ([what it checks](research/keyboard-and-silent-use.md)) |
 | Capture the HUD's screens, beside their mockups, and their animations as GIFs | `npm run screens -w jarvis-shell` ([details](#hud-captures)) |
+| Compare the validated mockup and the HUD, measuring each property gap | `npm run compare -w jarvis-shell -- --mockup <folder>` ([details](#hud-comparison)) |
 | Show the design tokens in the HUD | `npm run dev`, then open `http://localhost:1420/?demo=tokens` (development only) |
 | Test the HUD: its components (vitest, happy-dom), then the contrast of both themes | `npm test -w jarvis-shell` |
 | Show the base components in each state | `npm run dev`, then open `http://localhost:1420/?demo=components` (`&theme=light` for the light theme; development only) |
@@ -213,6 +214,14 @@ npm run -s screens:publish -w jarvis-shell -- JAR-134
 ```
 
 prints each image with its content type and exact size in bytes. For each one, call the Linear connector's `prepare_file_upload` (file name, content type, size), send the file with `curl -X PUT --data-binary @<file>` and the signed headers it returns, verbatim, within 60 s, one file at a time, then paste the returned markdown into the ticket's comment. Never link a local file. Delete `screens/` once posted.
+
+## HUD comparison
+
+`npm run compare -w jarvis-shell -- --mockup <folder>` opens the validated mockup and a HUD demo in the same state, size and theme, writes a side-by-side image for each state under `crates/jarvis-shell/compare/` (not versioned), and prints one line per measured property with the mockup value, HUD value, delta and tolerance. `--mockup` names the folder that contains the mockup's `index.html`; without it, or when the folder has no `index.html`, the command says what to pass. Neither the mockup nor a capture is versioned.
+
+The zones and their states are in `crates/jarvis-shell/bench/compare/`, one file per zone. Each state names its mockup script in `bench/compare-mockup.mjs`, its HUD demo or `null` when none exists (reported `sans démo`), and its pairs. A pair names the mockup and HUD selectors and the CSS properties compared: positions and sizes to 2 px, colours, strokes and font weights exactly, a displayed text size to 0.1 px, and text exactly. A pair may anchor its geometry to another element, as near the orb.
+
+Options: `--only` takes a zone, `zone/state`, or a comma-separated list of both; `--size` takes `1440x900`, `1920x1080`, `1280x800` and `960x600`; `--theme` takes `dark` and `light`; `--list` prints the zones and their states. The command exits non-zero on a gap beyond tolerance, a missing element, a page error or a state without a demo. It fixes the mockup's clock, `Math.random` and CSS motion, blocks the mockup's network access, and gives the same report on two runs of the same code. It is not run in CI, which has no mockup.
 
 ## Models
 

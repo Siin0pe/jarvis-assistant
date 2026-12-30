@@ -15,9 +15,10 @@
     "test": "vitest run && node --test src/lib/design/contrast.test.mjs src/lib/design/base.test.mjs scripts/installer-images.test.mjs scripts/installer-hooks.test.mjs",
     "tauri": "tauri",
     "screens": "node bench/screens.mjs",
+    "compare": "node bench/compare.mjs",
     "screens:publish": "node bench/publish.mjs",
     "keyboard": "node bench/keyboard.mjs",
-    "test:bench": "node --test bench/list.test.mjs bench/keyboard.test.mjs"
+    "test:bench": "node --test bench/list.test.mjs bench/compare.test.mjs bench/keyboard.test.mjs"
   },
   "dependencies": {
     "@fluent/bundle": "^0.19.1",
