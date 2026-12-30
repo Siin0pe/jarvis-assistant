@@ -147,3 +147,9 @@ test("the comparison output and the mockup folder are not versioned", async () =
   assert.equal(pkg.scripts.compare, "node bench/compare.mjs");
   assert.match(pkg.scripts["test:bench"], /bench\/compare\.test\.mjs/);
 });
+
+test("a colour is compared whatever way Chromium writes it", () => {
+  assert.equal(compareValue("color", "color(srgb 1 0.5 0 / 0.5)", "rgba(255, 128, 0, 0.5)").ok, true);
+  assert.equal(compareValue("color", "rgb(1, 2, 3)", "rgba(1, 2, 3, 1)").ok, true);
+  assert.equal(compareValue("color", "rgb(1, 2, 3)", "rgb(1, 2, 4)").ok, false);
+});

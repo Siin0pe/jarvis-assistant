@@ -388,8 +388,13 @@ export function compareValue(property, mockup, hud) {
       toleranceText: numberText(rule.tolerance, rule.unit),
     };
   }
-  const m = rule.kind === "text" ? normalizedText(mockup) : String(mockup ?? "").trim();
-  const h = rule.kind === "text" ? normalizedText(hud) : String(hud ?? "").trim();
+  const read = (value) => {
+    if (rule.kind === "text") return normalizedText(value);
+    const written = String(value ?? "").trim();
+    return rule.kind === "colour" ? normalizedColour(written) : written;
+  };
+  const m = read(mockup);
+  const h = read(hud);
   const ok = m === h;
   return {
     ok,
@@ -398,6 +403,22 @@ export function compareValue(property, mockup, hud) {
     deltaText: ok ? "0" : "different",
     toleranceText: "exact",
   };
+}
+
+/**
+ * Chromium writes one colour as `rgb()`, `rgba()` or, out of `color-mix`, as
+ * `color(srgb …)`. All three become one `rgba()`; anything else is kept.
+ *
+ * @param {string} value
+ */
+function normalizedColour(value) {
+  const found = /^(rgba?|color)\((?:srgb )?([^)]*)\)$/.exec(value);
+  if (found === null || (found[1] === "color" && !value.startsWith("color(srgb "))) return value;
+  const parts = found[2].split(/[\s,/]+/).filter(Boolean).map(Number);
+  if (parts.length < 3 || parts.length > 4 || !parts.every(Number.isFinite)) return value;
+  const scale = found[1] === "color" ? 255 : 1;
+  const [red, green, blue] = parts.slice(0, 3).map((part) => Math.round(part * scale));
+  return `rgba(${red}, ${green}, ${blue}, ${Math.round((parts[3] ?? 1) * 1000) / 1000})`;
 }
 
 /**
