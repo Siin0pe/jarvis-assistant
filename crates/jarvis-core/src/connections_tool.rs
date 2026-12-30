@@ -541,17 +541,16 @@ fn found_text(service: &ConnectionText, result: &ConnectionSearch, ids: &[String
             });
             text
         }
-        ConnectionSearch::NotFound => {
-            let known = if ids.is_empty() {
-                String::new()
-            } else {
-                format!(" Known services: {}.", ids.join(", "))
-            };
-            format!(
-                "No reliable server was found for {service}.{known} Tell the user so, and ask \
-                 them for the server's address."
-            )
-        }
+        // No second search follows: this result counts as text from outside.
+        ConnectionSearch::NotFound if !ids.is_empty() => format!(
+            "No reliable server was found for {service}. Known services: {}. Tell the user so: \
+             name the one they may mean, or ask them for the server's address.",
+            ids.join(", ")
+        ),
+        ConnectionSearch::NotFound => format!(
+            "No reliable server was found for {service}. Tell the user so, and ask them for the \
+             server's address."
+        ),
         ConnectionSearch::RegistryUnreachable => format!(
             "The MCP registry could not be read, so no server was found for {service}. Tell the \
              user so, and ask them for the server's address."
