@@ -38,6 +38,7 @@
     partial = "",
     reducedMotion = false,
     lines = ANSWER_LINES,
+    perLine = undefined,
   }: {
     turn: TurnView | null;
     clock: Clock;
@@ -47,6 +48,8 @@
     reducedMotion?: boolean;
     /** The answer's lines at 28 px before it scrolls (`size.ts`). */
     lines?: number;
+    /** The characters one of those lines holds (`size.ts`'s `lineChars`). */
+    perLine?: number;
   } = $props();
 
   // The clock of a window does not change: read once.
@@ -72,7 +75,7 @@
   const brief = $derived(briefReceipts(receipts, room));
   // Together they keep to the room: a receipt alone has all of it.
   const receiptClamp = $derived(receipts.length > 1 ? 1 : room);
-  const size = $derived(answerSize(words, lines, Math.min(receipts.length, room)));
+  const size = $derived(answerSize(words, lines, Math.min(receipts.length, room), perLine));
   const running = $derived(isRunning(turn));
   // Frames only while a word is due or fading: the caret blinks in CSS, so
   // a turn waiting on a card asks for no frame (ENF-02).

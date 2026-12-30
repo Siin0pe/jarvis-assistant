@@ -39,7 +39,7 @@
     stageOffset,
     stageScale,
   } from "../fullscreen/stage";
-  import { answerLines } from "../fullscreen/answer/size";
+  import { answerLines, lineChars } from "../fullscreen/answer/size";
   import FunctionBar from "../fullscreen/edges/FunctionBar.svelte";
   import Header from "../fullscreen/edges/Header.svelte";
   import Telemetry from "../fullscreen/edges/Telemetry.svelte";
@@ -446,7 +446,7 @@
 
   <div class="bottom">
     {#if store !== null}
-      <Answer {turn} {partial} clock={store.clock} {reducedMotion} lines={answerLines(height)} />
+      <Answer {turn} {partial} clock={store.clock} {reducedMotion} lines={answerLines(height)} perLine={lineChars(p)} />
       {#if showSuggestions}
         <Suggestions {suggestions} send={send ?? coreSend} />
       {/if}
