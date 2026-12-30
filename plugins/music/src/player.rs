@@ -3,9 +3,6 @@
 
 use std::fmt;
 
-use unicode_normalization::UnicodeNormalization as _;
-use unicode_normalization::char::is_combining_mark;
-
 use crate::error::MusicError;
 
 /// Longest title, artist, album or player's name given to the model, in characters.
@@ -98,8 +95,8 @@ impl fmt::Display for Player {
     }
 }
 
-/// The players a request may be about, among `players`: those of the name
-/// given, else all. Never empty.
+/// The players a request may be about, among `players`: those whose whole name
+/// is `named`, case ignored, or all with no name. Never empty.
 ///
 /// # Errors
 ///
@@ -111,24 +108,14 @@ pub(crate) fn meant<'a>(
     if players.is_empty() {
         return Err(MusicError::NoPlayer);
     }
-    let Some((name, wanted)) = named
-        .map(|name| (name, heard(name)))
-        .filter(|(_name, wanted)| !wanted.is_empty())
-    else {
+    let Some(name) = named else {
         return Ok(players.iter().collect());
     };
-    let kept = |is: &dyn Fn(&str) -> bool| -> Vec<&'a Player> {
-        players
-            .iter()
-            .filter(|player| is(&heard(&player.name)))
-            .collect()
-    };
-    let exact = kept(&|name| name == wanted);
-    let found = if exact.is_empty() {
-        kept(&|name| close(name, &wanted))
-    } else {
-        exact
-    };
+    let wanted = name.to_lowercase();
+    let found: Vec<&Player> = players
+        .iter()
+        .filter(|player| player.name.to_lowercase() == wanted)
+        .collect();
     if found.is_empty() {
         return Err(MusicError::NotOpen {
             name: name.to_owned(),
@@ -143,21 +130,6 @@ pub(crate) fn names<'a>(players: impl IntoIterator<Item = &'a Player>) -> Vec<St
     players
         .into_iter()
         .map(|player| player.name.clone())
-        .collect()
-}
-
-/// Whether one name holds the other: « Edge » is `MSEdge` for the system, and
-/// « Google Chrome » is `Chrome`.
-fn close(name: &str, wanted: &str) -> bool {
-    !name.is_empty() && (name.contains(wanted) || wanted.contains(name))
-}
-
-/// `name` as it is heard, in one word: lower case, letters and digits only,
-/// no accent.
-fn heard(name: &str) -> String {
-    name.nfd()
-        .filter(|letter| !is_combining_mark(*letter) && letter.is_alphanumeric())
-        .flat_map(char::to_lowercase)
         .collect()
 }
 
@@ -180,18 +152,20 @@ mod tests {
     }
 
     #[test]
-    fn a_player_is_named_as_the_user_says_it() {
-        let players = [
-            player("Chrome"),
-            player("Opera GXStable"),
-            player("Spotify"),
-        ];
+    fn a_player_is_meant_by_its_whole_name_only() {
+        let players = [player("Chrome"), player("MSEdge"), player("Spotify")];
         assert_eq!(found(&players, Some("spotify")), ["Spotify"]);
-        assert_eq!(found(&players, Some("Opera GX")), ["Opera GXStable"]);
-        assert_eq!(found(&players, Some("Google Chrome")), ["Chrome"]);
-        // A model that has no name to give may write an empty one.
-        assert_eq!(found(&players, Some(" ")).len(), 3);
         assert_eq!(found(&players, None).len(), 3);
+        for part in ["Google Chrome", "Edge", "Spot", "MS Edge"] {
+            assert_eq!(
+                meant(&players, Some(part)),
+                Err(MusicError::NotOpen {
+                    name: part.to_owned(),
+                    open: names(&players),
+                }),
+                "{part}"
+            );
+        }
     }
 
     #[test]

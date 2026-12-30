@@ -1,8 +1,8 @@
 //! The commands over a player of the test.
 
 use super::{
-    ANSWER_WAIT, Action, CHANGE_WAIT, COMMAND_WAIT, Duration, Instant, MusicError, PLAYERS_MAX,
-    Player, Players, SETTLED, State, act, left_out, playing, sleep, started_again,
+    ANSWER_WAIT, Action, CHANGE_WAIT, Duration, Instant, MusicError, PLAYERS_MAX, Player, Players,
+    State, act, left_out, playing, started_again,
 };
 use crate::players::fake::{Desk, Takes, song};
 
@@ -68,17 +68,68 @@ async fn a_refusal_is_the_players() {
     );
 }
 
+/// No player is tried after another: two could be meant, none is asked.
 #[tokio::test(start_paused = true)]
-async fn a_video_beside_the_music_does_not_stop_the_next_song() {
+async fn a_command_two_players_could_take_lists_them_and_asks_none() {
     let desk = Desk::playing(&[song("One"), song("Two")], 0).beside_a_video();
+    for action in [Action::Next, Action::Previous] {
+        assert_eq!(
+            act(&desk, action, None).await,
+            Err(MusicError::Several(vec![
+                "Chrome".to_owned(),
+                "Spotify".to_owned(),
+            ]))
+        );
+    }
+    assert_eq!(desk.asked(), []);
     assert_eq!(
-        act(&desk, Action::Next, None).await,
+        act(&desk, Action::Next, Some("Spotify")).await,
         Ok("Done. Spotify is playing: \"Two\" by \"Band\".".to_owned())
     );
-    // Named, the browser alone is asked.
-    let refused = act(&desk, Action::Next, Some("Chrome")).await;
-    assert!(matches!(refused, Err(MusicError::NotAllowed { .. })));
-    assert_eq!(desk.asked(), [Action::Next]);
+}
+
+/// Neither « play » nor a skip takes the first of two paused players, and a
+/// name two players bear does not pick one of them.
+#[tokio::test(start_paused = true)]
+async fn the_first_of_several_players_is_never_taken() {
+    let player = |id: &str, name: &str| Player {
+        id: id.to_owned(),
+        name: name.to_owned(),
+        state: State::Paused,
+        position_ms: 0,
+        track: None,
+    };
+    let both = |first: &str, second: &str| {
+        Err(MusicError::Several(vec![
+            first.to_owned(),
+            second.to_owned(),
+        ]))
+    };
+    let two = Many::of(vec![player("a", "Chrome"), player("b", "Spotify")]);
+    for action in [Action::Play, Action::Next, Action::Previous] {
+        assert_eq!(act(&two, action, None).await, both("Chrome", "Spotify"));
+    }
+    assert_eq!(
+        act(&two, Action::Pause, None).await,
+        Ok("Chrome, Spotify were already paused.".to_owned())
+    );
+    let namesakes = Many::of(vec![player("a", "Chrome"), player("b", "Chrome")]);
+    for action in [Action::Play, Action::Pause, Action::Next] {
+        assert_eq!(
+            act(&namesakes, action, Some("chrome")).await,
+            both("Chrome", "Chrome")
+        );
+    }
+}
+
+/// An empty name is no name: « pause » is still for all that plays.
+#[tokio::test(start_paused = true)]
+async fn an_empty_name_is_no_name() {
+    let desk = Desk::playing(&[song("One")], 0).beside_a_video();
+    assert_eq!(
+        act(&desk, Action::Pause, Some(" ")).await,
+        Ok("Chrome is paused. Spotify is paused.".to_owned())
+    );
 }
 
 /// « Pause » twice must not play it again.
@@ -277,7 +328,7 @@ fn a_song_starts_again_only_by_a_clear_step_back_to_its_start() {
     assert!(!started_again(60_000, 50_000, after));
 }
 
-/// Players that pause at once, and take « previous » slowly to refuse it.
+/// Players that pause at once, and take any other command without doing it.
 #[derive(Debug)]
 struct Many(parking_lot::Mutex<Vec<Player>>);
 
@@ -310,36 +361,18 @@ impl Players for Many {
         std::future::ready(Ok(tokio::sync::watch::Sender::new(()).subscribe()))
     }
 
-    async fn ask(&self, player: &Player, action: Action) -> Result<(), MusicError> {
+    fn ask(&self, player: &Player, action: Action) -> impl Future<Output = Result<(), MusicError>> {
         match action {
-            Action::Play | Action::Next => Ok(()),
+            Action::Play | Action::Next | Action::Previous => {}
             Action::Pause => {
                 let mut players = self.0.lock();
                 if let Some(first) = players.iter_mut().find(|one| one.id == player.id) {
                     first.state = State::Paused;
                 }
-                Ok(())
-            }
-            Action::Previous => {
-                sleep(ANSWER_WAIT.saturating_sub(SETTLED)).await;
-                Err(MusicError::NotAllowed {
-                    player: player.name.clone(),
-                    action,
-                })
             }
         }
+        std::future::ready(Ok(()))
     }
-}
-
-/// Before the host gives up, whose error would not say that a player is slow.
-#[tokio::test(start_paused = true)]
-async fn slow_players_together_do_not_outlast_the_command() {
-    let start = Instant::now();
-    assert_eq!(
-        act(&Many::too_many(), Action::Previous, None).await,
-        Err(MusicError::NoAnswer)
-    );
-    assert_eq!(start.elapsed(), COMMAND_WAIT);
 }
 
 #[tokio::test(start_paused = true)]
