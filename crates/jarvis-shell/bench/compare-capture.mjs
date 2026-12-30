@@ -12,6 +12,8 @@ import { MOCKUP_TIME } from "./compare-mockup.mjs";
 const TIME_ZONE = "Europe/Paris";
 const LOCALE = "fr-FR";
 const RENDER_TIMEOUT_MS = 15_000;
+// A paused clock can only be set ahead of the installed one.
+const CLOCK_LEAD_MS = 60_000;
 
 // CSS animations and transitions are frozen so a capture and its measures
 // are the same on every run and match what Playwright's screenshot shows.
@@ -35,7 +37,9 @@ export async function openMockupPage(browser, { mockupDir, script, width, height
     let seed = 1;
     Math.random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   }, theme === "light" ? "Clair" : "Sombre");
-  await page.clock.install({ time: MOCKUP_TIME });
+  // Paused: the mockup only moves by `runFor`, never with the machine's load.
+  await page.clock.install({ time: MOCKUP_TIME.getTime() - CLOCK_LEAD_MS });
+  await page.clock.pauseAt(MOCKUP_TIME);
   await page.goto(pathToFileURL(path.join(mockupDir, "index.html")).href);
   await page.clock.runFor(300);
   await page.addStyleTag({ content: `.sim{visibility:hidden!important}${FREEZE_STYLE}` });
