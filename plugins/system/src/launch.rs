@@ -15,24 +15,25 @@ use jarvis_desktop::{
 use jarvis_spoken::spoken;
 
 use crate::error::SystemError;
-use crate::names::{NEAR_MAX, near};
+use crate::names::folded;
 use crate::taskbar::window_of;
+
+/// Folders heard the same as a missing one proposed at most.
+const NEAR_MAX: usize = 5;
 
 /// Entries of a folder read at most for the names heard the same as a
 /// missing one, proposed: as many as `files.list` reads (ADR-0063).
 const ENTRIES_MAX: usize = 1_000;
 
-/// Opens the application named `name`, case ignored: the one of that name,
-/// else the only one heard the same (« bloc notes » for `Bloc-notes`), else
-/// the shortest whose name starts with it, else the shortest that holds it.
+/// Opens the application of the menu whose whole name is `name`, case ignored.
 /// An application already open has its window brought to the front instead,
 /// one the menu does not list included. It is never opened a second time
 /// because the system kept that window behind: the answer says so (JAR-648).
 ///
 /// # Errors
 ///
-/// No application has a name close to it, several are heard the same, this
-/// system lists none, or the system refuses to open it.
+/// No application and no open window has this name (the error then lists the
+/// applications), this system lists none, or the system refuses to open it.
 pub fn open_app(name: &str) -> Result<String, SystemError> {
     // A system that cannot list its windows opens the application, as it
     // does when none is open.
@@ -96,42 +97,15 @@ fn open_or_raise(
     Ok(format!("{} is opening.", app.name))
 }
 
-/// The application `name` means among `apps`.
+/// The application of `apps` whose whole name is `name`.
 fn choose<'a>(apps: &'a [App], name: &str) -> Result<&'a App, SystemError> {
-    let exact = name.trim().to_lowercase();
-    let wanted = spoken(name);
-    let no_app = |near| SystemError::NoApp {
-        name: name.to_owned(),
-        near,
-    };
-    if wanted.is_empty() {
-        return Err(no_app(Vec::new()));
-    }
-    if let Some(app) = apps.iter().find(|app| app.name.to_lowercase() == exact) {
-        return Ok(app);
-    }
-    let alike: Vec<&App> = apps
-        .iter()
-        .filter(|app| spoken(&app.name) == wanted)
-        .collect();
-    match alike.as_slice() {
-        [] => {}
-        [app] => return Ok(*app),
-        several => {
-            let names = several.iter().take(NEAR_MAX);
-            return Err(no_app(names.map(|app| app.name.clone()).collect()));
-        }
-    }
-    let shortest = |matches: &dyn Fn(&str) -> bool| {
-        apps.iter()
-            .filter(|app| matches(&app.name.to_lowercase()))
-            .min_by_key(|app| (app.name.len(), app.name.clone()))
-    };
-    // A part of a name is matched as written: heard the same and partial at
-    // once would open an application nobody named.
-    let found = shortest(&|candidate| candidate.starts_with(&exact))
-        .or_else(|| shortest(&|candidate| candidate.contains(&exact)));
-    found.ok_or_else(|| no_app(near(apps.iter().map(|app| app.name.as_str()), &wanted)))
+    let wanted = folded(name);
+    apps.iter()
+        .find(|app| folded(&app.name) == wanted)
+        .ok_or_else(|| SystemError::NoApp {
+            name: name.to_owned(),
+            apps: apps.iter().map(|app| app.name.clone()).collect(),
+        })
 }
 
 /// The folders of the nearest existing folder above `path` whose name is
@@ -231,7 +205,7 @@ mod tests {
         let asked = |name: &str, menu: &[&str], outcome: RaiseOutcome| {
             let done = RefCell::new(Vec::new());
             // Read last first: closed once its window is gone.
-            let windows = RefCell::new(vec![vec![window("Music Player")]]);
+            let windows = RefCell::new(vec![vec![window("Music")]]);
             let said = open_or_raise(
                 name,
                 Ok(apps(menu)),
@@ -249,7 +223,7 @@ mod tests {
         };
         let front = |name: &str| {
             let said = format!("{name} was already open: its window is now in front.");
-            (Some(said), vec!["raise Music Player".to_owned()])
+            (Some(said), vec!["raise Music".to_owned()])
         };
         assert_eq!(
             asked("music", &["Music"], RaiseOutcome::InFront),
@@ -258,7 +232,7 @@ mod tests {
         // In no menu: said as it was asked, never as its window says.
         assert_eq!(asked("music", &[], RaiseOutcome::InFront), front("music"));
         let (said, done) = asked("music", &["Music"], RaiseOutcome::Behind);
-        assert_eq!(done, ["raise Music Player"]);
+        assert_eq!(done, ["raise Music"]);
         let said = said.expect("said");
         assert!(said.starts_with("Music was already open"), "{said}");
         assert!(said.contains("not opened again"), "{said}");
@@ -267,7 +241,7 @@ mod tests {
             asked("music", &["Music"], RaiseOutcome::Gone),
             (
                 Some("Music is opening.".to_owned()),
-                vec!["raise Music Player".to_owned(), "open Music".to_owned()]
+                vec!["raise Music".to_owned(), "open Music".to_owned()]
             )
         );
         assert_eq!(
@@ -305,42 +279,43 @@ mod tests {
     }
 
     #[test]
-    fn an_application_is_its_name_then_the_shortest_that_starts_or_holds_it() {
-        let listed = apps(&[
-            "Word",
-            "WordPad",
-            "Google Chrome",
-            "Chrome Remote Desktop",
-            "Bloc-notes",
-        ]);
+    fn an_application_is_chosen_by_its_whole_name_case_ignored() {
+        let listed = apps(&["Bloc-notes", "Microsoft Word", "WordPad"]);
         let chosen = |name: &str| choose(&listed, name).map(|app| app.name.as_str()).ok();
-        assert_eq!(chosen("word"), Some("Word"));
-        assert_eq!(chosen("WORDP"), Some("WordPad"));
-        assert_eq!(chosen("chrome"), Some("Chrome Remote Desktop"));
-        assert_eq!(chosen(" google "), Some("Google Chrome"));
-        assert_eq!(chosen("bloc"), Some("Bloc-notes"));
-        assert_eq!(chosen(""), None);
+        assert_eq!(chosen(" microsoft word "), Some("Microsoft Word"));
+        assert_eq!(chosen("WORDPAD"), Some("WordPad"));
     }
 
     #[test]
-    fn an_application_heard_the_same_is_chosen_only_when_it_is_the_only_one() {
-        let listed = apps(&["Bloc-notes", "Éditeur_photo", "A-B", "A_B", "A B C"]);
-        let chosen = |name: &str| choose(&listed, name).map(|app| app.name.as_str()).ok();
-        assert_eq!(chosen("bloc notes"), Some("Bloc-notes"));
-        assert_eq!(chosen("editeur photo"), Some("Éditeur_photo"));
-        // The exact name wins over the one heard the same.
-        assert_eq!(chosen("a_b"), Some("A_B"));
-        assert_eq!(chosen("-"), None);
-        let Err(SystemError::NoApp { near, .. }) = choose(&listed, "a b") else {
-            panic!("one of the two was chosen");
+    fn a_name_no_application_has_opens_nothing_and_lists_them_all() {
+        let listed = ["Bloc-notes", "Éditeur", "Microsoft Word", "WordPad"];
+        let window = |app: &str| Window {
+            id: 1,
+            app: AppName::Program(app.to_owned()),
+            described: None,
+            program: String::new(),
+            title: "A title".to_owned(),
+            place: Place::Minimized,
+            pinned: false,
         };
-        assert_eq!(near, ["A-B", "A_B"]);
-        // Only a part of a name heard the same: offered, never chosen.
-        let listed = apps(&["Bloc-notes Pro", "Bloc_notes Entreprise"]);
-        let Err(SystemError::NoApp { near, .. }) = choose(&listed, "bloc notes") else {
-            panic!("an application nobody named was chosen");
-        };
-        assert_eq!(near, ["Bloc-notes Pro", "Bloc_notes Entreprise"]);
+        // A start, a part, another spelling, a word of a window's name.
+        for name in ["word", "soft", "bloc notes", "editeur", "studio", ""] {
+            let refused = open_or_raise(
+                name,
+                Ok(apps(&listed)),
+                || vec![window("Microsoft Word"), window("Visual Studio")],
+                |window| panic!("{} was raised for {name:?}", window.app.as_str()),
+                |app| panic!("{} was opened for {name:?}", app.name),
+            );
+            let Err(error @ SystemError::NoApp { .. }) = refused else {
+                panic!("{name:?} was not refused");
+            };
+            let said = error.to_string();
+            assert!(
+                said.ends_with("Bloc-notes, Éditeur, Microsoft Word, WordPad"),
+                "{said}"
+            );
+        }
     }
 
     #[test]
@@ -372,15 +347,6 @@ mod tests {
             panic!("a missing separator-only folder was opened");
         };
         assert_eq!(near, Vec::<String>::new());
-    }
-
-    #[test]
-    fn an_unknown_application_names_the_closest_ones() {
-        let listed = apps(&["Calculatrice", "Calendrier", "Paint"]);
-        let Err(SystemError::NoApp { near, .. }) = choose(&listed, "calculette") else {
-            panic!("an application was chosen");
-        };
-        assert_eq!(near, ["Calculatrice"]);
     }
 
     #[test]
